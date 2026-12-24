@@ -320,6 +320,11 @@ The filter runs on the server (`combat_view.go`).
 | Speed, movement left, action, bonus action, reaction | All | Only of their own character |
 | Which character an NPC is a copy of | Yes | No |
 
+The hint of an ended concentration is told player by player (`concentration_readers.go`): the master, and each player who reads something the end changed.
+An effect everybody reads, or a condition with an outward sign that goes, is told to who sees the creature (nobody for a hidden one; on a fog map, who sees an NPC's square).
+An effect its owner alone reads, one that changes a number or a roll its owner reads, and an area a character stands in are told to that player.
+A wait that opens or closes is told to everyone, and the caster itself is told to who sees it.
+
 ## Idempotency and concurrency
 
 Every write carries `idempotency_key`.

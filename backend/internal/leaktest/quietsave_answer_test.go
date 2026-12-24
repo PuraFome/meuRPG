@@ -11,9 +11,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
-// The answer of the save that the damage of a kept save opens (RN-10): the answer changes nothing in the log of the players
-// or in the table screen, and they read the log and hear it as in a twin combat whose area does not reach the creature, but
-// for the readers of an effect its concentration held.
+// Compares the answer of a waiting save with a twin combat (RN-10).
 
 // waitedSetting is where the creature is when the area is cast, and what changes before the save is answered.
 type waitedSetting struct {

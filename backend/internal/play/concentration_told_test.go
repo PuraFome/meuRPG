@@ -11,20 +11,23 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
-// When the concentration of a hidden creature ends, the players are told the combat changed if something they read did.
-// These need the database.
+// Who the end of a hidden creature's concentration is told to. These need the database.
+
+// everyPlayer names the three players, as the tests write who is told.
+const everyPlayer = "caio ana bia"
 
 // toldHolding is whom the concentration has an effect on, and whether the players read it.
 type toldHolding struct {
 	target              string // "" for nobody
-	visible, heard      bool
+	visible             bool
+	told                string // the players told, by name
 	condition, audience string // the condition the effect leaves and who reads it ("" for none, and for all)
 	hidden              bool   // the target is hidden
 }
 
 var toldCases = map[string]toldHolding{
-	"an effect on a character":                    {target: "Toren", visible: true, heard: true},
-	"an effect on a creature":                     {target: "Draco", visible: true, heard: true},
+	"an effect on a character":                    {target: "Toren", visible: true, told: everyPlayer},
+	"an effect on a creature":                     {target: "Draco", visible: true, told: everyPlayer},
 	"an effect the master alone reads, on an NPC": {target: "Draco"},
 	"nothing held":                                {},
 }
@@ -54,16 +57,18 @@ func toldFight(t *testing.T, caster string, h toldHolding) (*armed, *playv1.Enco
 	return a, e
 }
 
-// wantPlayersHeard runs the step and checks whether each of the three players is told the combat changed.
-func (a *armed) wantPlayersHeard(t *testing.T, want bool, step func()) {
+// wantPlayersHeard runs the step and checks which of the three players are told the combat changed.
+func (a *armed) wantPlayersHeard(t *testing.T, want string, step func()) {
 	t.Helper()
 	streams := a.listen(t)
 	step()
 	heard := a.heard(t, streams)
-	_, players, _ := strings.Cut(heard, "caio[")
-	got := strings.Count(players, "EncounterChanged")
-	if (want && got < 3) || (!want && got != 0) {
-		t.Errorf("the hints = %s, want the players told: %v", heard, want)
+	for _, name := range strings.Fields(everyPlayer) {
+		_, after, _ := strings.Cut(heard, name+"[")
+		got, _, _ := strings.Cut(after, "]")
+		if told := strings.Contains(got, "EncounterChanged"); told != strings.Contains(want, name) {
+			t.Errorf("the hints = %s, want the players told: %q", heard, want)
+		}
 	}
 }
 
@@ -138,7 +143,7 @@ func TestAnEndedConcentrationTellsWhoItChanges(t *testing.T) {
 func (r concentrationRoad) run(t *testing.T, h toldHolding) {
 	t.Helper()
 	a, e := toldFight(t, r.caster, h)
-	a.wantPlayersHeard(t, h.heard, r.end(t, a, e))
+	a.wantPlayersHeard(t, h.told, r.end(t, a, e))
 	if got := a.concentratingOn(t, r.caster); got != "" {
 		t.Errorf("%s concentrates on %q, want nothing", r.caster, got)
 	}
@@ -154,7 +159,7 @@ func TestUndoOfAnAskedSaveTellsWhoItChanges(t *testing.T) {
 			if _, err := a.askConcentration(t, a.master, e, "Goblin", 10, newKey()); err != nil {
 				t.Fatalf("AskConcentrationSave() error = %v", err)
 			}
-			a.wantPlayersHeard(t, h.heard, func() { a.mustUndo(t, a.get(t, a.master)) })
+			a.wantPlayersHeard(t, h.told, func() { a.mustUndo(t, a.get(t, a.master)) })
 			if got := a.concentratingOn(t, "Goblin"); got == "" {
 				t.Error("the undo left no concentration")
 			}
@@ -169,12 +174,12 @@ func TestASaveAskedOfAHiddenCreatureThatWaits(t *testing.T) {
 	for name, end := range map[string]func(t *testing.T, a *armed, e *playv1.Encounter){
 		"taken back": func(t *testing.T, a *armed, _ *playv1.Encounter) {
 			t.Helper()
-			a.wantPlayersHeard(t, false, func() { a.mustUndo(t, a.get(t, a.master)) })
+			a.wantPlayersHeard(t, "", func() { a.mustUndo(t, a.get(t, a.master)) })
 		},
 		"the save is kept": func(t *testing.T, a *armed, e *playv1.Encounter) {
 			t.Helper()
 			w := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE)
-			a.wantPlayersHeard(t, false, func() {
+			a.wantPlayersHeard(t, "", func() {
 				if _, err := a.resolveConcentration(t, a.master, e, w.GetId(), concentrationFace(20)); err != nil {
 					t.Fatalf("ResolveConcentrationSave() error = %v", err)
 				}
@@ -206,7 +211,7 @@ func askedOfAHiddenCreature(t *testing.T) (*armed, *playv1.Encounter) {
 		return got
 	}
 	before := read()
-	a.wantPlayersHeard(t, false, func() {
+	a.wantPlayersHeard(t, "", func() {
 		if _, err := a.askConcentration(t, a.master, e, "Dragão", 10, newKey()); err != nil {
 			t.Fatalf("AskConcentrationSave() error = %v", err)
 		}
@@ -233,7 +238,7 @@ func TestASaveThatHeldTheCombatIsToldWhenItCloses(t *testing.T) {
 	if a.get(t, a.ana).GetReactionWait() == nil {
 		t.Fatal("a player reads no wait")
 	}
-	a.wantPlayersHeard(t, true, func() {
+	a.wantPlayersHeard(t, everyPlayer, func() {
 		if _, err := a.resolveConcentration(t, a.master, e, w.GetId(), concentrationFace(20)); err != nil {
 			t.Fatalf("ResolveConcentrationSave() error = %v", err)
 		}
@@ -247,10 +252,10 @@ func TestASaveThatHeldTheCombatIsToldWhenItCloses(t *testing.T) {
 func TestWhoReadsTheEndOfAnEffect(t *testing.T) {
 	t.Parallel()
 	for name, h := range map[string]toldHolding{
-		"hidden by the master, with a condition, on an NPC":       {target: "Draco", condition: "condition:restrained", heard: true},
+		"hidden by the master, with a condition, on an NPC":       {target: "Draco", condition: "condition:restrained", told: everyPlayer},
 		"hidden by the master, with a condition unseen on an NPC": {target: "Draco", condition: "condition:charmed"},
 		"read by its owner alone, on an NPC":                      {target: "Draco", visible: true, audience: "owner"},
-		"hidden by the master, on a character":                    {target: "Toren", heard: true},
+		"hidden by the master, on a character":                    {target: "Toren"},
 		"on a hidden creature":                                    {target: "Draco", visible: true, condition: "condition:restrained", hidden: true},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -270,7 +275,7 @@ func TestASaveAskedOfAHiddenCreatureAnsweredOnceItIsShown(t *testing.T) {
 			a.execSQL(t, `UPDATE combatants SET hidden = false WHERE id = $1`, a.id(t, "Dragão"))
 			w := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE)
 			before := a.logOf(t, a.ana, e)
-			a.wantPlayersHeard(t, true, func() {
+			a.wantPlayersHeard(t, everyPlayer, func() {
 				if _, err := a.resolveConcentration(t, a.master, e, w.GetId(), concentrationFace(face)); err != nil {
 					t.Fatalf("ResolveConcentrationSave() error = %v", err)
 				}
@@ -287,13 +292,13 @@ type areaHolding struct {
 	who   string // moved into the area; "" for nobody
 	spell string // the area's, "" for Silence
 	sql   string // what else holds of who
-	heard bool
+	told  string
 }
 
 var areaCases = map[string]areaHolding{
-	"a character":                      {who: "Toren", heard: true},
-	"a character, in another area":     {who: "Toren", spell: "spell:fog-cloud", heard: true},
-	"a creature in sight":              {who: "Ogro", heard: true},
+	"a character":                      {who: "Toren", told: "caio"},
+	"a character, in another area":     {who: "Toren", spell: "spell:fog-cloud", told: "caio"},
+	"a creature in sight":              {who: "Ogro"},
 	"a hidden creature":                {who: "Ogro", sql: `UPDATE combatants SET hidden = true WHERE id = $1`},
 	"a creature deafened by something": {who: "Ogro", sql: `UPDATE combatants SET conditions = ARRAY['condition:deafened'] WHERE id = $1`},
 	"nobody":                           {},
@@ -326,7 +331,7 @@ func TestAnEndedAreaTellsWhoStoodInIt(t *testing.T) {
 			t.Run(road+", "+name, func(t *testing.T) {
 				t.Parallel()
 				c, e := areaFight(t, h)
-				c.wantPlayersHeard(t, h.heard, concentrationRoads[road].end(t, c.armed, e))
+				c.wantPlayersHeard(t, h.told, concentrationRoads[road].end(t, c.armed, e))
 				if got := c.concentratingOn(t, "Goblin"); got != "" {
 					t.Errorf("Goblin concentrates on %q, want nothing", got)
 				}
@@ -342,7 +347,7 @@ func TestUndoOfAnAskedSaveTellsWhoStandsInTheArea(t *testing.T) {
 			t.Parallel()
 			c, e := areaFight(t, h)
 			concentrationRoads["an asked save"].end(t, c.armed, e)()
-			c.wantPlayersHeard(t, h.heard, func() { c.mustUndo(t, c.get(t, c.master)) })
+			c.wantPlayersHeard(t, h.told, func() { c.mustUndo(t, c.get(t, c.master)) })
 			if got := c.concentratingOn(t, "Goblin"); got == "" {
 				t.Error("the undo left no concentration")
 			}

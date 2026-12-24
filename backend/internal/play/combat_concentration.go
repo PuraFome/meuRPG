@@ -317,6 +317,7 @@ type concentrationRun struct {
 	lucky  *playv1.LuckyOffer              // or for the halfling's Lucky question, which comes first
 	held   *playv1.HeldRollOffer           // the same question, in the one shape every held roll has
 	quiet  bool                            // the window held nothing
+	shown  string                          // the creature of an asked save that held nothing and is shown since
 }
 
 // ResolveConcentrationSave implements playv1connect.CombatServiceHandler.
@@ -350,8 +351,17 @@ func (s *Service) concentrationAnswer(ctx context.Context, m authz.Membership, r
 		return connect.NewResponse(&playv1.ResolveConcentrationSaveResponse{Encounter: out, InspirationOffer: run.offer, LuckyOffer: run.lucky, HeldRollOffer: run.held}), nil
 	}
 	out, err := s.finish(ctx, m, res, func(ctx context.Context, d *encounterData) {
-		// A kept save releases nothing: of a window that holds nothing, only the master hears of it.
-		s.publishSaveAnswered(ctx, m.CampaignID, d, run.quiet, res.released)
+		// A window that held the combat is told to everyone. Of one that held nothing, the readers of what ended hear, and, for
+		// an asked save of a creature shown since, those who see it.
+		switch read := res.released; {
+		case run.shown != "":
+			read.see(run.shown)
+			s.publishReaders(ctx, m.CampaignID, d, read)
+		case run.quiet:
+			s.publishReaders(ctx, m.CampaignID, d, read)
+		default:
+			s.publishEncounterChanged(ctx, m.CampaignID, d.enc)
+		}
 		s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, !run.made.Secret && !run.made.AttackerHidden)
 	})
 	if err != nil {
@@ -463,8 +473,17 @@ func (s *Service) writeConcentrationSave(ctx context.Context, c *combatTx, call 
 		return nil, err
 	}
 	c.characterID = &reactor.CharacterID
-	run.made, run.quiet = ev, t.Quiet
+	run.made, run.quiet, run.shown = ev, t.Quiet, shownSince(w, t, reactor.ID)
 	return ev, nil
+}
+
+// shownSince is the creature of a window that held nothing when it was opened and is answered as one that did not, "" for
+// any other window.
+func shownSince(w playdb.ReactionWindow, t windowTrigger, reactor string) string {
+	if windowTriggerOf(w).Quiet && !t.Quiet {
+		return reactor
+	}
+	return ""
 }
 
 // concentrationTriggerOf is the trigger of a concentration window, refused when the window is of another

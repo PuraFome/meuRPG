@@ -182,9 +182,9 @@ func (s *Service) withoutDerivedDeaf(ctx context.Context, c *combatTx, target pl
 
 // publishConditionsSet tells the streams the conditions or the concentration of a combatant
 // changed.
-func (s *Service) publishConditionsSet(ctx context.Context, call conditionsCall, d *encounterData, released []string) {
+func (s *Service) publishConditionsSet(ctx context.Context, call conditionsCall, d *encounterData, released endReaders) {
 	campaignID := call.m.CampaignID
-	s.publishEncounterChangedFor(ctx, campaignID, d, append(released, call.combatantID)...)
+	s.publishChangedWithEnd(ctx, campaignID, d, released, call.combatantID)
 	i := slices.IndexFunc(d.cs, func(c playdb.Combatant) bool { return c.ID == call.combatantID })
 	s.publishLogChanged(ctx, campaignID, d.enc.ID, i >= 0 && !d.cs[i].Hidden)
 	if i >= 0 && call.endConcentration && d.cs[i].UserID != nil {

@@ -502,6 +502,7 @@ type undoRun struct {
 	gearOwner  string                    // the owner of the character whose swap was undone: his log changed
 	answer     *actionEvent              // the answer to a kept save that was taken back, for who is told
 	heldBy     []string                  // who a concentration that came back with that undo holds, and whose it is
+	asked      endReaders                // who reads what the undo of an asked save gives back
 }
 
 // UndoLastAction implements playv1connect.CombatServiceHandler.
@@ -589,6 +590,10 @@ func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun,
 	if last.Kind == eventLegendarySaveAnswered {
 		answered = hitIDs(ev.Hits)
 	}
+	given, err := s.askedReaders(ctx, c, last.Kind, ev.Actor)
+	if err != nil {
+		return err
+	}
 	run.heldBy, err = whoWasHeld(ctx, c, answered, func() (err error) {
 		if run.vitals, err = s.takeBackOf(ctx, c, run, last, ev); err != nil {
 			return err
@@ -604,10 +609,27 @@ func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun,
 		}
 		return s.takeBackAround(ctx, c, run, recent, last, ev)
 	})
-	if err == nil && last.Kind == eventConcentrationSaveAsked && ev.D20 != 0 && !ev.Reaction.Kept { // told whom the ask told
-		run.heldBy, err = releasedBy(ctx, c, ev.Actor)
+	if err != nil {
+		return err
 	}
+	run.asked, err = given()
 	return err
+}
+
+// askedReaders reads the combat before the undo of an asked save, and returns what says, after it, who reads what the undo
+// gave back. For any other kind it says nobody.
+func (s *Service) askedReaders(ctx context.Context, c *combatTx, kind, actor string) (func() (endReaders, error), error) {
+	if kind != eventConcentrationSaveAsked {
+		return func() (endReaders, error) { return endReaders{}, nil }, nil
+	}
+	was, err := readEndState(ctx, c)
+	return func() (endReaders, error) {
+		is, err := readEndState(ctx, c)
+		if err != nil {
+			return endReaders{}, err
+		}
+		return s.changedReaders(ctx, c, was, is, actor)
+	}, err
 }
 
 // takeBackOf takes the action back by its kind: a favor event and a gear swap have their own, the others go through takeBack.
@@ -848,7 +870,7 @@ func (s *Service) publishUndoRun(ctx context.Context, campaignID string, d *enco
 	case run.answer != nil:
 		s.publishAnswerUndone(ctx, campaignID, d, *run.answer, run.heldBy)
 	case ev.UndoneKind == eventConcentrationSaveAsked:
-		s.publishEncounterChangedFor(ctx, campaignID, d, append(run.heldBy, ev.Actor)...)
+		s.publishReaders(ctx, campaignID, d, s.askUndone(ctx, campaignID, d, ev, run.asked))
 		s.publishLogChange(ctx, campaignID, d.enc.ID, !ev.Secret, true)
 	default:
 		s.publishUndone(ctx, campaignID, d, ev)
@@ -902,6 +924,17 @@ func (s *Service) publishUndone(ctx context.Context, campaignID string, d *encou
 		return
 	}
 	s.sayOf(ctx)(campaignID, live.Event{Audience: live.Audience{Master: true}, Message: encounterChangedMessage(d.enc)})
+	told := toldOfUndo(d, ev)
+	slices.Sort(told)
+	blind := encounterChangedMessage(playdb.Encounter{ID: d.enc.ID, Mode: d.enc.Mode})
+	for _, u := range slices.Compact(told) {
+		s.sayOf(ctx)(campaignID, live.Event{Audience: live.Audience{UserID: u}, Message: blind})
+	}
+}
+
+// toldOfUndo are the players who were told of the action on a fog map: who saw it, and the owners of the player
+// characters and creatures in it unless its line was secret.
+func toldOfUndo(d *encounterData, ev actionEvent) []string {
 	told := slices.Clone(ev.SeenBy)
 	if !ev.Secret {
 		for _, id := range ev.combatantIDs() {
@@ -910,11 +943,23 @@ func (s *Service) publishUndone(ctx context.Context, campaignID string, d *encou
 			}
 		}
 	}
-	slices.Sort(told)
-	blind := encounterChangedMessage(playdb.Encounter{ID: d.enc.ID, Mode: d.enc.Mode})
-	for _, u := range slices.Compact(told) {
-		s.sayOf(ctx)(campaignID, live.Event{Audience: live.Audience{UserID: u}, Message: blind})
+	return told
+}
+
+// askUndone adds to the readers of what the undo of an asked save gives back those the undo tells of the caster's line, as
+// far as the caster's own mark allows: nobody for a hidden one.
+func (s *Service) askUndone(ctx context.Context, campaignID string, d *encounterData, ev actionEvent, r endReaders) endReaders {
+	if caster, ok := combatantByID(d.cs, ev.Actor); !ok || caster.Hidden {
+		return r
 	}
+	if f, err := s.fogSightOf(ctx, campaignID, d.enc); err != nil || f == nil || !ev.Fogged {
+		r.all = true
+		return r
+	}
+	for _, u := range toldOfUndo(d, ev) {
+		r.own = append(r.own, playdb.Combatant{UserID: &u})
+	}
+	return r
 }
 
 // takeBack puts back what the event changed, inside the undo's transaction.
