@@ -55,7 +55,7 @@ import { createEntryRPC, rerollFeatBody, spellBody } from './content-support';
 import { rerollTable } from './reroll-support';
 import { aloneFlow, damageCard, expectDashed, expectFits, otherPlayerLogFlow, rolledFlow, shootTakeOut, sneakHit, takeOutRPC, takeOutShotScale, takeOutTable, twoPartsFlow, type TakeOutOptions } from './take-out-support';
 import { openCombatPanel, openOrderRow, openTurn } from './combat-layout';
-import { scanNoMapCantrip, scanTwoHitCards } from './a11y-riders-support';
+import { emberBladeRPC, scanNoMapCantrip, scanTwoHitCards, shootRPC } from './a11y-riders-support';
 import { tvRoute } from './table-screen-support';
 import { DRAGON } from './legendary-support';
 import { waitForEncounterRevision } from './revision-support';
@@ -2827,15 +2827,7 @@ async function scanSecondCreature(browser: Browser, colorScheme: 'light' | 'dark
     const table = await tableForCombat(m, p, `Acessibilidade segunda criatura ${Date.now()}`, true, false, {
       sheet: sheetFields,
       before: async (id, page) => {
-        const second = { damage: { damageTypeKey: 'damage-type:fire', dice: '1d8', addsModifier: true }, withinFt: 5 };
-        const key = await createEntryRPC(page, id, 'tableSpell', spellBody('Lâmina de Brasa', {
-          level: 0,
-          range: { kind: 'SPELL_RANGE_KIND_TOUCH' },
-          attack: '',
-          damage: [],
-          descPt: ['A lâmina acende e a chama salta para o lado.'],
-          weaponAttack: hitDice ? { hit: { damageTypeKey: 'damage-type:fire', dice: '1d8' }, second } : { second },
-        }));
+        const key = await emberBladeRPC(page, id, hitDice);
         sheetFields.cantripKeys = [key];
         return pensantus;
       },
@@ -2894,7 +2886,7 @@ interface PushScan {
   readonly traits: readonly string[];
   /** A trait that leaves a lasting effect, beside the pushes of `traits`. */
   readonly effect?: string;
-  /** The push of `traits[0]` allows a Strength saving throw. */
+  /** The push of `traits[0]` allows a Strength saving throw; not read with an `effect`. */
   readonly save?: boolean;
 }
 
@@ -2927,15 +2919,7 @@ async function onPushOffer(browser: Browser, { who, colorScheme, width, traits, 
     campaignId = table.campaignId;
     const enc = await beginAttackCombatRPC(m, table, { Toren: 20, 'Capitão Goblin': 5, 'Goblin 1': 4, 'Goblin 2': 3 });
     const id = (label: string) => enc.combatants.find((c) => c.label === label)!.id;
-    const swing = await callRPC(p, 'meurpg.play.v1.CombatService/RollAttack', {
-      campaignId, encounterId: enc.id, attackerId: id('Toren'), attackKey: 'equipment:longbow', targetId: id('Goblin 1'), idempotencyKey: crypto.randomUUID(), d20Face: 20,
-    });
-    expect(swing.ok(), await swing.text()).toBeTruthy();
-    const pendingDamageId = ((await swing.json()).pendingDamage as { id: string }).id;
-    const rolled = await callRPC(p, 'meurpg.play.v1.CombatService/RollDamage', {
-      campaignId, encounterId: enc.id, pendingDamageId, idempotencyKey: crypto.randomUUID(), rollInApp: true,
-    });
-    expect(rolled.ok(), await rolled.text()).toBeTruthy();
+    await shootRPC(p, { campaignId, encounterId: enc.id, attackerId: id('Toren') }, id('Goblin 1'));
 
     const page = who === 'player' ? p : m;
     await openSessionPage(page, campaignId);

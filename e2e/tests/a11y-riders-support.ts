@@ -14,7 +14,7 @@ import { beginTheatreRPC, secondPlayer, startTheatreRPC } from './theatre-suppor
 // hit or a fight without a map, each scanned once on the player's page.
 
 /** A hit of Toren's longbow on `targetId` with a natural 20 and its damage rolled, through the API. */
-async function shootRPC(player: Page, ids: { campaignId: string; encounterId: string; attackerId: string }, targetId: string): Promise<void> {
+export async function shootRPC(player: Page, ids: { campaignId: string; encounterId: string; attackerId: string }, targetId: string): Promise<void> {
   const swing = await callRPC(player, 'meurpg.play.v1.CombatService/RollAttack', {
     ...ids, attackKey: 'equipment:longbow', targetId, idempotencyKey: crypto.randomUUID(), d20Face: 20,
   });
@@ -24,6 +24,20 @@ async function shootRPC(player: Page, ids: { campaignId: string; encounterId: st
     idempotencyKey: crypto.randomUUID(), rollInApp: true,
   });
   expect(rolled.ok(), await rolled.text()).toBeTruthy();
+}
+
+/** The table's cantrip "Lâmina de Brasa": a melee weapon's attack whose fire also hurts a second creature, and with
+ * `hitDice` adds to the hit. Answers its key. */
+export async function emberBladeRPC(page: Page, campaignId: string, hitDice: boolean): Promise<string> {
+  const second = { damage: { damageTypeKey: 'damage-type:fire', dice: '1d8', addsModifier: true }, withinFt: 5 };
+  return createEntryRPC(page, campaignId, 'tableSpell', spellBody('Lâmina de Brasa', {
+    level: 0,
+    range: { kind: 'SPELL_RANGE_KIND_TOUCH' },
+    attack: '',
+    damage: [],
+    descPt: ['A lâmina acende e a chama salta para o lado.'],
+    weaponAttack: hitDice ? { hit: { damageTypeKey: 'damage-type:fire', dice: '1d8' }, second } : { second },
+  }));
 }
 
 /** Boards nc-02 cards 4, 8 and 9: the attack's last step says what is left to decide, a second hit before the answer
@@ -103,15 +117,7 @@ export async function scanNoMapCantrip(browser: Browser, colorScheme: 'light' | 
       sheet: sheetFields,
       goblinHitPoints: 60,
       before: async (id, page) => {
-        const second = { damage: { damageTypeKey: 'damage-type:fire', dice: '1d8', addsModifier: true }, withinFt: 5 };
-        const key = await createEntryRPC(page, id, 'tableSpell', spellBody('Lâmina de Brasa', {
-          level: 0,
-          range: { kind: 'SPELL_RANGE_KIND_TOUCH' },
-          attack: '',
-          damage: [],
-          descPt: ['A lâmina acende e a chama salta para o lado.'],
-          weaponAttack: { hit: { damageTypeKey: 'damage-type:fire', dice: '1d8' }, second },
-        }));
+        const key = await emberBladeRPC(page, id, true);
         sheetFields.cantripKeys = [key];
         return withPushTrait(pensantus, 'Onda de Choque')(id, page);
       },
