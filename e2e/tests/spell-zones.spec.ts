@@ -1,8 +1,11 @@
 import { expect } from '@playwright/test';
 import { test } from './diagnostics';
 
+import { combatRPC } from './combat-support';
 import { openSessionPage } from './live-session-support';
-import { enterZoneRPC, expectOnMap, firstFootprint, openZoneMenu, zoneAction, zoneBadges, zoneCard, zoneOf, zoneTable, zonesPanel } from './zones-support';
+import { pensantus } from './support';
+import { secondPlayer } from './theatre-support';
+import { beamCasterTable, beamRow, enterZoneRPC, expectOnMap, firstFootprint, openZoneMenu, zoneAction, zoneBadges, zoneCard, zoneOf, zoneTable, zonesPanel } from './zones-support';
 
 // The areas that spells keep on the map (RN-37), on the two screens: the master's map and "Zonas ativas" panel, the player's
 // (name, area and caster only, a hidden caster's zone not there at all: RN-10), the move picker, the question that ends a
@@ -149,6 +152,60 @@ test(
       await expect(sheet).not.toContainText(/\bCD\b/);
       await expect(sheet.getByRole('button', { name: 'Deixar o mestre rolar por mim' })).toBeVisible();
     } finally {
+      await t.done();
+    }
+  },
+);
+
+test(
+  'o jogador que conjurou o Raio Lunar o move na própria vez pela linha da vez; quem fica na nova área faz o teste e outro jogador nunca tem a linha',
+  { tag: ['@RN-37'] },
+  async ({ browser }) => {
+    test.setTimeout(300_000);
+    let other: Awaited<ReturnType<typeof secondPlayer>> | null = null;
+    const t = await beamCasterTable(browser, 'Mover o raio na vez', {
+      join: async (master, campaignId) => {
+        other = await secondPlayer(browser, master, campaignId, { ...pensantus, name: 'Bento' }, {}, { viewport: { width: 1280, height: 900 } });
+      },
+    });
+    const bento = other!.page;
+    try {
+      // Bento stands two squares left of the beam, outside it.
+      await combatRPC(t.m, 'MoveCombatant', { campaignId: t.campaignId, encounterId: t.encounterId, combatantId: t.id('Bento'), col: 10, row: 3 });
+      await openSessionPage(bento, t.campaignId);
+
+      await expect(zoneCard(t.p, 'Raio Lunar · Folha')).toContainText('No seu turno, mova com a ação, até 18 m.');
+      await expect(zoneCard(bento, 'Raio Lunar · Folha')).toBeVisible();
+      await expect(zoneCard(bento, 'Raio Lunar · Folha')).not.toContainText('No seu turno');
+      await expect(beamRow(bento)).toHaveCount(0);
+
+      const button = t.p.getByRole('button', { name: 'Mover o Raio Lunar' });
+      await expect(beamRow(t.p)).toContainText('Até 18 m do ponto atual.');
+      await button.click();
+      const sheet = t.p.getByRole('dialog', { name: 'Mover o Raio Lunar' });
+      await expect(sheet).toContainText('Gasta a ação de Folha.');
+      const map = sheet.getByRole('group', { name: /Mapa de batalha/ });
+      await map.focus();
+      await map.press('ArrowLeft');
+      await map.press('ArrowLeft');
+      await sheet.getByRole('button', { name: 'Mover a zona' }).click();
+      await expect(sheet).toHaveCount(0);
+      await expect(button).toBeFocused();
+
+      // The creature the beam now covers is asked for its save.
+      const save = bento.getByRole('dialog', { name: 'Raio Lunar de Folha' });
+      await expect(save).toContainText('Teste de resistência de Constituição');
+      await save.getByRole('button', { name: 'Digitar o resultado' }).click();
+      await save.getByLabel(/Resultado do d20/).fill('2');
+      await save.getByRole('button', { name: 'Confirmar 2' }).click();
+      await expect(save).toContainText('Falhou');
+
+      // The action is spent: the row stays, off, with its reason.
+      await expect(beamRow(t.p)).toContainText('Você já usou a sua ação neste turno.');
+      await expect(beamRow(t.p).locator('button')).toHaveAttribute('aria-disabled', 'true');
+      await expect(beamRow(bento)).toHaveCount(0);
+    } finally {
+      await other!.close();
       await t.done();
     }
   },

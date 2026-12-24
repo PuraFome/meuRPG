@@ -210,6 +210,35 @@ describe('the legend of the zones on the map', () => {
     ]);
   });
 
+  it('gives the sphere its own look, not hashable, and a second entry for the squares near it', () => {
+    const look = ZONE_PATTERNS[zonePattern('spell:flaming-sphere')];
+    expect(look).toMatchObject({
+      name: 'dentes',
+      tint: 'light',
+      edge: 'accent',
+      veil: { tone: 'accent', pct: 72 },
+      hashable: false,
+    });
+    const sphere = spellZone({
+      ...at,
+      id: 's',
+      spellKey: 'spell:flaming-sphere',
+      spellNamePt: 'Esfera Flamejante',
+      nearSquares: [{ col: 1, row: 1 }],
+    });
+    const legend = zoneLegend([
+      zoneView(sphere, master, 0),
+      zoneView(spellZone({ ...at, id: 'w', spellKey: 'spell:web' }), master, 1),
+    ]);
+    expect(legend.map((i) => [i.key, i.name.replace(/\u00a0/g, ' '), i.letters, !!i.near])).toEqual(
+      [
+        ['spell:flaming-sphere', 'Esfera Flamejante', ['A'], false],
+        ['near', 'A até 1,5 m da esfera', ['A'], true],
+        ['spell:web', 'Raio Lunar', ['B'], false],
+      ],
+    );
+  });
+
   it('is empty with no zone', () => {
     expect(zoneLegend([])).toEqual([]);
   });

@@ -403,6 +403,7 @@ var playSubpackages = map[string][]string{
 	"puzzlekinds":  {"apiwords", "puzzlereason"}, // the kinds of puzzle: how each checks what the master wrote, starts, moves, is solved, and its fewest moves
 	"shaping":      {},                           // what play works out from plain values alone: a start's digest, a sheet's names, a spell's dice and a cast's reveal
 	"settling":     {},                           // what a change made outside a combat's write read before its transaction, against what the transaction found
+	"zonemove":     {"zonedef"},                  // moving an area by hand over plain values: how far past its range, and the place an event keeps
 	"zonedef":      {"wall"},                     // the catalog of the spell zones: what each does and the form a zone row stores
 	"spellreason":  {},                           // the sentence of a disabled spell of a turn's options, with the spell's name
 	"rulewarn":     {},                           // the master's warning over plain values: the rules a call breaks, the ones confirmed and what the event keeps

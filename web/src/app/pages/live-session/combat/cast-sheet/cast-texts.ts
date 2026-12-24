@@ -71,6 +71,7 @@ export class CastTexts {
         level: data.level,
         kind: this.choices.kind(),
         placedArea: !!this.area.flow,
+        hitsNobody: this.area.hitsNobody,
         details: this.s.details(),
         action: !!data.resume?.[0]?.actionNamePt,
       });
@@ -87,7 +88,7 @@ export class CastTexts {
       this.choices.dartsTotal(),
       data.cantripDice,
       this.choices.damageType(),
-      this.area.flow ? shapeText(this.area.shape) : '',
+      this.area.flow ? shapeText(this.area.shape, this.area.nearFt > 0) : '',
     );
     return data.npcName ? joinDots([data.npcName, facts].filter(Boolean)) : facts;
   });

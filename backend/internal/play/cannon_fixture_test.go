@@ -13,7 +13,7 @@ import (
 
 // The fixture of a creature that acts with its owner's bonus action (#874): a table feature summons a "Canhão" with one
 // ranged attack and an action the app does not roll, in the mode OWNER_BONUS_ACTION at 60 ft. Pensantus, a level 5 guardian,
-// is its owner; Toren is a druid with Moonbeam and Sálvia a wizard with Grease. The names are invented. These tests need the
+// is its owner; Toren is a druid with Moonbeam and Flaming Sphere and Sálvia a wizard with Grease. The names are invented. These tests need the
 // database (MEURPG_TEST_DATABASE_URL).
 
 const (
@@ -91,7 +91,7 @@ func newCannoneersOf(t *testing.T, entry *rulesv1.TableCreature) *cannoneers {
 	f.armed = newArmedWith(t, func(a *armed) {
 		f.cannonKey = createCannonEntry(t, a, &rulesv1.CreateTableEntryRequest{Body: &rulesv1.CreateTableEntryRequest_TableCreature{TableCreature: entry}})
 		class := createCannonEntry(t, a, &rulesv1.CreateTableEntryRequest{Body: &rulesv1.CreateTableEntryRequest_TableClass{TableClass: cannonClass(f.cannonKey)}})
-		a.toren = a.caio.caster(t, a.campaignID, "Toren", "class:druid", "race:human", 5, abilities(10, 13, 14, 16, 8), nil, nil, nil, []string{moonbeamKey})
+		a.toren = a.caio.caster(t, a.campaignID, "Toren", "class:druid", "race:human", 5, abilities(10, 13, 14, 16, 8), nil, nil, nil, []string{moonbeamKey, flamingSphereKey})
 		f.gaia = a.ana.heroSheet(t, a.campaignID, cannonOwner, &charactersv1.FullSheet{
 			BaseScores: &rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 12, Intelligence: 16, Wisdom: 10, Charisma: 8},
 			RaceKey:    "race:human", Classes: []*charactersv1.ClassLevel{{ClassKey: class, Level: 5}},

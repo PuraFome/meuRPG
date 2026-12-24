@@ -184,6 +184,13 @@
   [error]="r.zoneFlow.error()"
   (end)="r.zoneFlow.end($event)"
   (move)="r.zoneFlow.move($event)"
+  [combatants]="encounter().combatants"
+  [editing]="r.zoneFlow.editing()"
+  [editError]="r.zoneFlow.editError()"
+  [gone]="r.zoneFlow.gone()"
+  (edit)="r.zoneFlow.edit($event)"
+  (editGone)="r.zoneFlow.editGone()"
+  (save)="r.zoneFlow.save($event.zoneId, $event.members, $event.seen)"
 />
 @if (r.laptop() && !r.wideLayout()) {
   <app-combat-order-block

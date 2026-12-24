@@ -54,6 +54,7 @@ func TestUndoKindCombatantMovedForcesABigCreatureIntoAZone(t *testing.T) {
 	left := slices.Concat(
 		deltaOf("-", "db", "spell_zones[#].", "hit_marks={}"),
 		deltaOf("+", "db", "spell_zones[#].", "hit_marks."+ogre+"=1:#"),
+		deltaOf("+", "master", "combat.zones[0].", "caughtIds[0]=#"), // the master reads who the zone already caught
 	)
 	w.run(t, "a move of a big creature into a zone by its far square", left, func() {
 		c.mustMove(t, c.master, "Ogro", 17, 5)

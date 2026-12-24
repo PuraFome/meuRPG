@@ -17,6 +17,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
 	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonemove"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -101,6 +102,9 @@ type areaPlan struct {
 	// from is where the area starts: the point, or the caster's space for one centered on it.
 	from    grid.Space
 	squares []grid.Square
+	// near are the squares near a sphere that asks who is near it (zonedef/near.go), nil for any other area: the
+	// targets are then the creatures on them.
+	near    []grid.Square
 	targets []areaTarget
 	corners bool
 	// wall is how a wall was laid (Wall of Fire); nil for any other area.
@@ -143,10 +147,60 @@ func planArea(in areaInput) (areaPlan, error) {
 	if err := plan.place(in, placement, from); err != nil {
 		return areaPlan{}, err
 	}
+	if err := plan.lay(in); err != nil {
+		return areaPlan{}, err
+	}
 	if err := plan.findTargets(in, from); err != nil {
 		return areaPlan{}, err
 	}
 	return plan, nil
+}
+
+// lay narrows an area that asks who is near it to its one square, with the squares near it.
+func (p *areaPlan) lay(in areaInput) error {
+	z, ok := zonedef.OfSpell(in.sp)
+	if !ok || !in.sp.ZoneLaid || z.NearFt == 0 {
+		return nil
+	}
+	if p.near = z.NearSquares(in.terrain, p.origin); len(p.near) == 0 {
+		return badArea("this spell takes a free square of the map")
+	}
+	p.squares = []grid.Square{p.origin}
+	return nil
+}
+
+// kept are the squares the creatures of the plan stand on, and what the zone's row keeps.
+func (p *areaPlan) kept() []grid.Square {
+	if p.near != nil {
+		return p.near
+	}
+	return p.squares
+}
+
+// holding says a creature the eyes see, or one they do not, has the sphere's square in its space.
+func (p *areaPlan) holding(cs []playdb.Combatant, eyes combatViewer) func(playdb.Combatant) bool {
+	pool := coverPool(cs, eyes)
+	return func(o playdb.Combatant) bool { return placed(o) && spaceOf(pool, o).Has(p.origin) }
+}
+
+// takeFreeSquare refuses a sphere on a square held by a creature the eyes see. One they do not see there holds nothing
+// for them, so the plan does not list it either: the square reads as free.
+func (p *areaPlan) takeFreeSquare(cs []playdb.Combatant, eyes combatViewer) error {
+	on := p.holding(cs, eyes)
+	if ids := seenAmong(cs, eyes, on); len(ids) > 0 {
+		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SQUARE_OCCUPIED, "a creature holds that square",
+			func(b *playv1.EncounterBlocked) { b.CombatantIds = ids })
+	}
+	p.targets = slices.DeleteFunc(p.targets, func(t areaTarget) bool { return on(t.who) })
+	return nil
+}
+
+// laidAt are the squares of an area placed at a point: the wall's own, or the shape's.
+func (in areaInput) laidAt(area grid.Area, at grid.Square) []grid.Square {
+	if in.wall != nil {
+		return in.wall.Laid(in.terrain, at)
+	}
+	return area.FromPoint(at)
 }
 
 // place sets where the area lands from the caster's choice and its squares, walls taken out: the choice
@@ -164,11 +218,7 @@ func (p *areaPlan) place(in areaInput, placement playv1.AreaPlacement, from grid
 			return err
 		}
 		p.from = grid.Space{At: p.origin}
-		if in.wall != nil {
-			raw = in.wall.Laid(in.terrain, p.origin)
-		} else {
-			raw = area.FromPoint(p.origin)
-		}
+		raw = in.laidAt(area, p.origin)
 	case playv1.AreaPlacement_AREA_PLACEMENT_DIRECTION:
 		if in.choice.dir == nil || in.choice.origin != nil {
 			return badArea("this spell comes out of the caster: set direction")
@@ -177,7 +227,7 @@ func (p *areaPlan) place(in areaInput, placement playv1.AreaPlacement, from grid
 		p.asked, p.from = p.origin, grid.Space{At: p.origin}
 		raw = area.FromCaster(p.origin, *in.choice.dir)
 	default: // centered on the caster: it spreads from every square of it
-		if in.choice.origin != nil || in.choice.dir != nil {
+		if !in.sp.ZoneLaid && (in.choice.origin != nil || in.choice.dir != nil) { // of a spell laid as its zone, the point only says the cast lays the zone
 			return badArea("this spell is centered on the caster: set neither origin nor direction")
 		}
 		p.from = from
@@ -228,17 +278,28 @@ func (p *areaPlan) findTargets(in areaInput, from grid.Space) error {
 			continue
 		}
 		if cp.real.total() {
-			// A straight line that crosses a wall means nothing to a spell that spreads
-			// around corners: the creature is inside, with no cover of the map's, and only
-			// the master's mark counts (SRD does not give a cover for a corner).
-			if !p.corners || cp.real.source != playv1.CoverSource_COVER_SOURCE_MAP {
+			var reached bool
+			if cp, reached = p.throughTotal(cp, o); !reached {
 				continue
 			}
-			cp = markOnly(cp, o)
 		}
 		p.targets = append(p.targets, areaTarget{who: o, cp: cp, distanceFt: grid.SpaceRangeFt(p.from, space)})
 	}
 	return nil
+}
+
+// throughTotal is the cover of a creature the area reaches in spite of the total cover between it and the origin; false
+// when it does not reach it. Near a sphere the end of the turn asks the creature whatever stands between. An area that
+// spreads around corners crosses a wall, which the straight line says nothing of (the SRD gives no cover for a corner):
+// only the master's mark counts.
+func (p *areaPlan) throughTotal(cp coverPair, target playdb.Combatant) (coverPair, bool) {
+	switch {
+	case p.near != nil:
+		return coverPair{}, true
+	case p.corners && cp.real.source == playv1.CoverSource_COVER_SOURCE_MAP:
+		return markOnly(cp, target), true
+	}
+	return cp, false
 }
 
 // originStandIn is the creature that stands for the point of origin when the cover is measured. It is the
@@ -262,7 +323,7 @@ func (p *areaPlan) originStandIn(in areaInput, from grid.Space) playdb.Combatant
 // leastCover is the creature's cover from the origin, real and shown each the least over its squares in the area (false: none).
 func (p *areaPlan) leastCover(in areaInput, origin, o playdb.Combatant, space grid.Space) (best coverPair, inside bool, err error) {
 	for _, sq := range space.Squares() {
-		if !slices.Contains(p.squares, sq) {
+		if !slices.Contains(p.kept(), sq) {
 			continue
 		}
 		part := o // one square of the body, a stand-in (spaceOf)
@@ -423,9 +484,8 @@ func (s *Service) previewSpell(ctx context.Context, m authz.Membership, msg *pla
 	if err != nil {
 		return link.Spell{}, s.dbError(ctx, "read the spell", err)
 	}
-	if _, ok := zonedef.OfSpell(sp); ok && msg.GetOrigin() != nil {
-		sp.ZoneLaid = true // the preview of a cast that would lay the area as a zone
-		sp = zonedef.WithSize(sp, slotLevel)
+	if msg.GetOrigin() != nil {
+		sp = zonedef.AsZone(sp, slotLevel) // the preview of a cast that would lay the area as a zone
 	}
 	return sp, nil
 }
@@ -453,14 +513,42 @@ func (s *Service) previewPlan(
 	}
 	// The player is shown the map as they know it: a wall they have not seen is no
 	// edge of an area they are told about (RN-10).
-	terrain = planOn(v, terrain, known)
-	return planArea(areaInput{
-		v: v, terrain: terrain, cs: coverPool(cs, v), caster: caster, sp: sp, choice: choice, wall: wall,
-		cover: func(origin, target playdb.Combatant) (coverPair, error) {
-			cv := coverAgainst(terrain, origin, target, coverPool(cs, v))
-			return coverPair{real: cv, shown: cv}, nil
-		},
-	})
+	plan, err := planShown(areaInput{v: v, cs: cs, caster: caster, sp: sp, choice: choice, wall: wall}, planOn(v, terrain, known))
+	if err != nil || plan.near == nil {
+		return plan, err
+	}
+	eyes, _, err := s.actorSightFor(ctx, m, enc, cs, v, sight, caster)
+	if err != nil {
+		return areaPlan{}, s.dbError(ctx, "work out what the player sees", err)
+	}
+	err = plan.takeFreeSquare(cs, eyes)
+	return plan, err
+}
+
+// planShown places the area on the map the caller knows (shown), as its preview tells it: the cover is read on that map too.
+func planShown(in areaInput, shown grid.Terrain) (areaPlan, error) {
+	in.terrain, in.cs = shown, slices.Clone(in.cs) // who is reached is not who is told: the response names the seen alone
+	for i, o := range in.cs {
+		if m := ridingOn(in.cs, o); m != nil && !in.v.sees(*m) {
+			in.cs[i].MountedOnID = nil // on a mount they do not see, a rider takes its own square (RN-10)
+		}
+	}
+	in.cover = func(origin, target playdb.Combatant) (coverPair, error) {
+		cv := coverAgainst(shown, origin, target, coverPool(in.cs, in.v))
+		return coverPair{real: cv, shown: cv}, nil
+	}
+	return planArea(in)
+}
+
+// offTheHeld moves a sphere off a square of the real map that a creature the eyes see holds, to the last free one before
+// it on the line from the caster (the caster's own, if there is none): the cast was taken on the map the caller knows.
+func (p *areaPlan) offTheHeld(in areaInput, eyes combatViewer) {
+	if len(seenAmong(in.cs, eyes, p.holding(in.cs, eyes))) == 0 {
+		return
+	}
+	z, _ := zonedef.OfSpell(in.sp)
+	p.origin = zonemove.Area{Def: z}.Roll(in.terrain, spaceOf(in.cs, in.caster).Nearest(p.origin), p.origin, standers(in.cs, eyes, in.v), false).Stop
+	p.near, p.squares = z.NearSquares(in.terrain, p.origin), []grid.Square{p.origin}
 }
 
 // previewResponse is what the viewer is told of the plan: where it landed and who is inside, leaving
@@ -469,7 +557,7 @@ func previewResponse(plan areaPlan, sp link.Spell, caster playdb.Combatant, v co
 	counts := coverCounts(sp)
 	out := &playv1.PreviewSpellAreaResponse{
 		Origin: originProto(plan.origin), Squares: squaresProto(plan.squares), CoverCounts: counts,
-		RangeFt: placedRangeFt(sp), Moved: plan.origin != plan.asked,
+		RangeFt: placedRangeFt(sp), Moved: plan.origin != plan.asked, NearSquares: squaresProto(plan.near),
 	}
 	if w := plan.wall; w != nil {
 		out.BurningSquares, out.LengthFt = squaresProto(w.Burning(plan.origin, plan.squares)), clamp32(w.LengthFt, 0, math.MaxInt32)
@@ -507,10 +595,7 @@ func (s *Service) areaProto(ctx context.Context, res combatResult, ev actionEven
 	if err != nil {
 		return nil, s.dbError(ctx, "read the spell", err)
 	}
-	if _, ok := zonedef.OfSpell(sp); ok && ev.Placed {
-		sp.ZoneLaid = true // a placed cast of a spell that keeps its area laid it out as the zone says
-		sp = zonedef.WithSize(sp, slotLevelOf(ev))
-	}
+	sp = zonedef.AsZone(sp, slotLevelOf(ev)) // a placed cast of a spell that keeps its area laid it out as the zone says
 	terrain, err := s.terrainOf(ctx, nil, res.session.CampaignID, enc)
 	if err != nil {
 		return nil, s.dbError(ctx, "read the terrain", err)

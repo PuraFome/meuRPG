@@ -52,7 +52,7 @@ export function listOverLimit(
     SqueezedMark,
   ],
   template: `
-    <span class="cap" [id]="id + '-l'">{{ caption() }}</span>
+    <span class="cap" [id]="id + '-l'">{{ heading() || caption() }}</span>
     @if (rule().kind === 'darts') {
       <ul class="darts" [attr.aria-labelledby]="id + '-l'" [attr.aria-describedby]="describedBy()">
         @for (t of rows(); track t.id) {
@@ -135,7 +135,11 @@ export function listOverLimit(
               [attr.aria-describedby]="t.warn ? id + '-w-' + t.id : null"
               (change)="toggle.emit(t.id)"
             />
-            <app-combatant-token [initial]="initial(t.label)" [npc]="isNpc(t.id) && !isCreature(t.id)" [creature]="isCreature(t.id)" [hidden]="hidden().has(t.id)" [size]="30" />
+            @if (t.id) {
+              <app-combatant-token [initial]="initial(t.label)" [npc]="isNpc(t.id) && !isCreature(t.id)" [creature]="isCreature(t.id)" [hidden]="hidden().has(t.id)" [size]="30" />
+            } @else {
+              <span class="nobody" aria-hidden="true">–</span>
+            }
             <span class="target__text">
               <span class="target__top">
                 <b class="target__name">{{ t.label }}</b>
@@ -203,6 +207,8 @@ export class CastTargets {
   /** Why the list is empty, when it is not that nobody is in reach. */
   readonly empty = input('');
   readonly chosen = input<readonly string[]>([]);
+  /** Words for the list's caption where the screen has its own question; empty: the rule's. */
+  readonly heading = input('');
   readonly dealt = input<Dealt>(new Map());
   /** Magic Missile: how many darts the slot makes. */
   readonly total = input(0);

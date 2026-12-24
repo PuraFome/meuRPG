@@ -4,8 +4,8 @@
 INSERT INTO spell_zones (
     encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares,
     save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, created_at, def,
-    wall_side, wall_dx, wall_dy, wall_length_ft
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+    wall_side, wall_dx, wall_dy, wall_length_ft, members
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
 RETURNING *;
 
 -- name: ListSpellZones :many
@@ -45,3 +45,14 @@ WITH changed AS (
 )
 SELECT * FROM changed
 ORDER BY created_at, id;
+
+-- name: DeleteUnansweredZoneMoveWindow :exec
+-- The undo of a move of an area by hand: a window its catches opened goes, unless it was answered.
+DELETE FROM reaction_windows
+WHERE id = sqlc.arg(id) AND encounter_id = sqlc.arg(encounter_id) AND status <> 'answered';
+
+-- name: SetSpellZoneMembers :exec
+-- Who is in an area of a combat without a map.
+UPDATE spell_zones
+SET members = $2
+WHERE id = $1;

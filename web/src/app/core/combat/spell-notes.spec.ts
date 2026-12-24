@@ -216,6 +216,10 @@ describe('the notes of a spell that lays a zone', () => {
       'Um metamorfo faz o teste de resistência com desvantagem e, se falhar, volta à forma original e não muda de forma até sair da luz. O cilindro fica em penumbra: o mestre aplica isso.',
     ],
     [
+      'spell:flaming-sphere',
+      'Objetos inflamáveis que ninguém veste nem carrega pegam fogo, e a esfera ilumina: luz clara até 6 m dela, penumbra por mais 6 m: o mestre aplica isso.',
+    ],
+    [
       'spell:web',
       'Cada 1,5 m de teia exposto ao fogo queima em 1 rodada (2d4 de fogo a quem começa o turno nele), e a teia sem apoio desaba no início do próximo turno de quem conjurou: o mestre aplica isso.',
     ],
@@ -242,8 +246,12 @@ describe('the notes of a spell that lays a zone', () => {
       master_breath: 'spell:stinking-cloud',
       master_moonlight: 'spell:moonbeam',
       master_webs: 'spell:web',
+      master_ignites: 'spell:flaming-sphere',
+      master_sphere_light: 'spell:flaming-sphere', // one note says both calls
     };
     expect(Object.keys(CALL_WORDS).sort()).toEqual(Object.keys(spellOfCall).sort());
-    expect(Object.keys(ZONE_SPELL_NOTES).sort()).toEqual(Object.values(spellOfCall).sort());
+    expect(Object.keys(ZONE_SPELL_NOTES).sort()).toEqual(
+      [...new Set(Object.values(spellOfCall))].sort(),
+    );
   });
 });

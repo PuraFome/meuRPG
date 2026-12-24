@@ -137,6 +137,20 @@ describe("CombatView sheets: casting from the NPC's card", () => {
     });
   });
 
+  it('opens the area picker for a spell whose area stays around the NPC too', async () => {
+    const guardians = spell('spell:spirit-guardians', 'Guardiões Espirituais', 3, {
+      concentration: true,
+    });
+    const targets = {
+      spellKey: 'spell:spirit-guardians',
+      placement: AreaPlacement.CASTER,
+      keepsArea: true,
+    };
+    const m = await mount([guardians], [targets], {}, true);
+    await tap(m, 'spell:spirit-guardians');
+    expect(m.opened[0].component).toBe(MasterAreaCast);
+  });
+
   it('opens the cast sheet for a single target spell on a map', async () => {
     const m = await mount([holdPerson], [holdTargets], {}, true);
     await tap(m, 'spell:hold-person');

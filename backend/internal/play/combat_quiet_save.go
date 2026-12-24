@@ -136,7 +136,11 @@ func (s *Service) markUnseen(ctx context.Context, c *combatTx, sp *windowSpec) e
 	}
 	roller, _ := combatantByID(cs, by)
 	who, ok := combatantByID(cs, sp.reactor.ID)
-	if !ok || roller.UserID == nil || sp.trigger.Quiet || (!c.lateAnswer && who.UserID != nil) {
+	if !ok || sp.trigger.Quiet || (!c.lateAnswer && who.UserID != nil) {
+		return nil
+	}
+	if roller.UserID == nil { // an NPC's area: no player is told of a hidden creature
+		sp.trigger.Quiet = c.lateAnswer && who.Kind == kindNPC && who.Hidden
 		return nil
 	}
 	sp.trigger.Quiet, err = c.unseenBy(ctx, *roller.UserID, who, cs)

@@ -36,6 +36,8 @@
         [preview]="flow.preview()"
         [readOnly]="flow.step() === 'list' || placement === Placement.CASTER"
         [seen]="seen()"
+        [nearFt]="nearFt"
+        [refused]="flow.refused()"
         [wall]="flow.wall()"
         [autofocus]="placement !== Placement.CASTER"
         (place)="flow.place($event)"
@@ -48,7 +50,7 @@
       }
     </div>
     <div class="col">
-      <app-area-step #listTitle [n]="2" title="Quem está na área (você vê todos)" />
+      <app-area-step #listTitle [n]="2" [title]="words.stepTwo" />
       <!-- Said by a region that is in the page before the step flips. -->
       <div class="mr-live" role="status">
         @if (flow.step() === 'list' && (nobody() ?? warning()); as notice) {
@@ -59,11 +61,15 @@
         <app-area-list
           [rows]="rows()"
           [count]="count()"
-          heading="Na área"
+          [heading]="words.heading"
+          [empty]="words.empty"
+          [where]="words.where"
           [nobody]="nobody()"
           [npcs]="npcs()"
           [creatures]="creatures()"
+          [countOnly]="hitsNobody"
         />
+        <app-area-cast-note [shown]="hitsNobody" [more]="words.note" />
         @if (hidden().length > 0) {
           <app-hidden-switch
             class="switch"
@@ -79,7 +85,7 @@
           <p class="wait" role="status">Vendo quem está na área…</p>
         }
       } @else {
-        <p class="wait">Coloque o ponto no mapa e confirme o local para ver quem está na área.</p>
+        <p class="wait">Coloque o ponto no mapa e confirme o local para ver quem está {{ words.where }}.</p>
       }
       @if (poolStep.drawn() && poolStep.pool(); as roll) {
         <!-- Hidden on the map step, not removed. -->
@@ -102,10 +108,7 @@
       }
       <app-spell-unread [spell]="spell" [listed]="flow.step() === 'list'" />
       @if (flow.error() || error()) {
-        <div class="mr-notice mr-notice--danger" role="alert">
-          <mat-icon aria-hidden="true">error</mat-icon>
-          <p>{{ error() || flow.error() }}</p>
-        </div>
+        <app-area-refusal [text]="error() || flow.error()" [held]="!!flow.refused()" />
       }
     </div>
   </div>

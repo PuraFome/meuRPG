@@ -913,24 +913,26 @@ func TestTheTurnOptionsSayHowEachAreaSpellIsPlaced(t *testing.T) {
 	c := newAreaCave(t)
 	e := c.areaFight(t)
 	opts := c.mustOptions(t, c.ana, e, "Pensantus")
-	for key, want := range map[string]struct {
-		placement playv1.AreaPlacement
-		size      int32
-		rng       int32
-	}{
+	wantPlacements(t, opts, map[string]wantPlacement{
 		fireball:      {playv1.AreaPlacement_AREA_PLACEMENT_POINT, 20, 150},
 		burningHands:  {playv1.AreaPlacement_AREA_PLACEMENT_DIRECTION, 15, 0},
 		thunderwave:   {playv1.AreaPlacement_AREA_PLACEMENT_DIRECTION, 15, 0},
 		lightningBolt: {playv1.AreaPlacement_AREA_PLACEMENT_DIRECTION, 100, 0},
 		sleepSpell:    {playv1.AreaPlacement_AREA_PLACEMENT_POINT, 20, 90},
-	} {
-		st := spellTargetsOf(opts, key)
-		if st == nil || st.GetPlacement() != want.placement || st.GetAreaSizeFt() != want.size || st.GetRangeFt() != want.rng {
-			t.Errorf("%s: placement %v size %d range %d, want %v %d %d", key, st.GetPlacement(), st.GetAreaSizeFt(), st.GetRangeFt(), want.placement, want.size, want.rng)
-		}
+	})
+	if st := spellTargetsOf(opts, fireball); st.GetKeepsArea() || st.GetCastHitsNobody() {
+		t.Errorf("Fireball: keeps_area %v, cast_hits_nobody %v, want both false", st.GetKeepsArea(), st.GetCastHitsNobody())
 	}
 	if st := spellTargetsOf(opts, lightningBolt); st.GetAreaWidthFt() != 5 {
 		t.Errorf("Lightning Bolt's width = %d ft, want 5", st.GetAreaWidthFt())
+	}
+	for _, zc := range zoneCasters() {
+		t.Run(zc.name, func(t *testing.T) {
+			t.Parallel()
+			c := zc.cave(t)
+			e := c.passTo(t, c.zoneFight(t), zc.label)
+			wantZonePlacements(t, c.mustOptions(t, c.playerOf(zc.label), e, zc.label), zc.want)
+		})
 	}
 }
 

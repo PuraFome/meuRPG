@@ -219,8 +219,8 @@ type combatTx struct {
 	castID    string
 	// hits is what the change knows of the effects its hits leave (attack_hit_effect.go).
 	hits hitBook
-	// roller is whose roll opens windows now; lateAnswer says the change lands a save kept from an earlier cast, and unheard
-	// that it answers a window that holds nothing (combat_quiet_save.go).
+	// roller is whose roll opens windows now; lateAnswer says the change lands a save kept from an earlier cast or the damage
+	// of an area (markUnseen), and unheard that it answers a window that holds nothing (combat_quiet_save.go).
 	roller              string
 	lateAnswer, unheard bool
 	// dealer is who dealt the damage that is landing, empty for one with no attacker.

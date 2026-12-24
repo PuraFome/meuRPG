@@ -40,6 +40,21 @@ describe('the save prompt of a spell zone', () => {
     expect(zoneReasonText('', '')).toBe('');
   });
 
+  it('says the sphere ran into a creature, or that it ended its turn near it', () => {
+    const name = 'Esfera Flamejante';
+    expect(zoneReasonText('zone_ram', '', name)).toBe('A Esfera Flamejante bateu em você.');
+    expect(zoneReasonText('zone_ram', 'Goblin 2', name)).toBe(
+      'A Esfera Flamejante bateu em Goblin 2.',
+    );
+    expect(zoneReasonText('zone_end', '', name)).toBe(
+      'Você terminou o turno perto da Esfera Flamejante.',
+    );
+    expect(zoneReasonText('zone_end', 'Goblin 2', name)).toBe(
+      'Goblin 2 terminou o turno perto da Esfera Flamejante.',
+    );
+    expect(zoneReasonText('zone_end', 'Tor', 'Teia')).toBe('Tor terminou o turno na zona.');
+  });
+
   it('titles it with the zone and its caster, and with the zone alone when the caster is not seen', () => {
     expect(zoneSaveTitle(prompt(), 'Bartolo')).toBe('Raio Lunar de Bartolo');
     expect(zoneSaveTitle(prompt(), '')).toBe('Raio Lunar');

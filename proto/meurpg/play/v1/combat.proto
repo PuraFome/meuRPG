@@ -1332,23 +1332,61 @@ service CombatService {
   //     reads the request's slot as any other preview does.
   //   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_PLACED (the
   //     caster has no square), and, for a player, TARGET_OUT_OF_REACH (with
-  //     missing_ft) for an origin beyond the spell's range.
+  //     missing_ft) for an origin beyond the spell's range. For a sphere that takes a free square (Flaming Sphere),
+  //     SQUARE_OCCUPIED (`combatant_ids`), for the master too, when a creature the caster's player sees holds it (the
+  //     master's eyes for a creature of their own); one they do not see leaves the square reading as free.
   rpc PreviewSpellArea(PreviewSpellAreaRequest) returns (PreviewSpellAreaResponse);
 
   // MoveSpellZone moves the area a spell keeps on the map, for the spells that allow it
   // (Moonbeam: its caster uses an action on a later turn to move the beam up to 60 feet).
   // It costs the caster's action, and the creatures the zone now covers and had not
   // reached before are hit as the spell says. The master moves any zone without the
-  // action or the distance.
+  // action or the distance, or with `by_caster` acts for the caster: the caster's turn,
+  // action and distance then count, and the master goes past the last two by sending the
+  // rules of `MasterRuleWarning` in `confirmed_rules`. The master may undo the move.
+  // Without a map the call lists who is in the new area (`combatant_ids`) and no distance is measured: the list
+  // replaces the zone's, and who was not in it is caught as one that comes in. The master's own way there, with no
+  // cost, is SetSpellZoneMembers.
+  //
+  // On a map, the picked square of any area is refused only where the caller's map says so (as in the preview): off the
+  // map, or drawn to them as a wall (a secret door is drawn as one). The master's map is the real one. Where the picked
+  // square turns out to be blocked, the move is taken, its cost is spent, and the area stands on the last square of the
+  // straight line to it that nothing blocks (its own square, if there is none). A wall the line only crosses stops no
+  // area but the sphere.
+  //
+  // Flaming Sphere costs a bonus action and rolls up to 30 feet in a straight line to the square picked (`origin`,
+  // where the range is measured to). A wall stops it on the last square before it; the master's move of the card goes
+  // through walls. A creature standing on the square picked makes its saving throw at once (`zone_ram`), and the sphere
+  // stops on the last square of the line before it that no creature who moves it sees stands on; a creature they do not
+  // see there is hit, and the sphere goes onto its square. Creatures on the way are not hit. Without a map the call
+  // names the creature hit (`rammed_id`, none when it hits nobody), which is then the one near the sphere.
   //
   // Errors:
-  //   - `invalid_argument`: the zone is not one that moves by an action, or the square
-  //     is off the map or a wall.
-  //   - `not_found`: the zone is not in the combat (also for one a player does not see).
-  //   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN, ACTION_USED
-  //     (the action is spent), TARGET_OUT_OF_REACH (with missing_ft) beyond the 60 feet.
-  //   - `permission_denied`: the caller does not play the caster.
+  //   - `invalid_argument`: the zone is not one that moves by an action (for a player, and
+  //     with `by_caster`), or the square is off the map or a wall the caller knows.
+  //     On a map, `combatant_ids` or `rammed_id`; without one, an `origin`, more than 200 listed or one twice, a
+  //     creature the zone spares, the master without `by_caster`, `combatant_ids` for the sphere or `rammed_id` for
+  //     any other zone.
+  //   - `not_found`: the zone is not in the combat (also for one a player does not see), or a listed or rammed
+  //     combatant is not one that who moves it sees.
+  //   - `failed_precondition` (no detail): a wall is not moved.
+  //   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN, ACTION_USED or
+  //     BONUS_ACTION_USED (what the move costs is spent), TARGET_OUT_OF_REACH (with
+  //     missing_ft) beyond the range.
+  //   - `failed_precondition` (MasterRuleWarning): `by_caster` goes past a rule not confirmed.
+  //   - `permission_denied`: the caller does not play the caster, or is a player and sent
+  //     `confirmed_rules`.
   rpc MoveSpellZone(MoveSpellZoneRequest) returns (MoveSpellZoneResponse);
+
+  // PreviewSpellZoneMove says where MoveSpellZone would leave the zone, reading the map as the
+  // caller knows it (the walls and the creatures they see). It writes nothing.
+  //
+  // Errors:
+  //   - `invalid_argument`: a combat without a map, a square off the map or a wall the caller knows, or a zone
+  //     that is not moved by an action (for a player, and with `by_caster`).
+  //   - `not_found`, `permission_denied`, `failed_precondition` (NOT_ACTIVE, or a wall zone): as MoveSpellZone;
+  //     a player who does not play the caster gets MoveSpellZone's refusal.
+  rpc PreviewSpellZoneMove(PreviewSpellZoneMoveRequest) returns (PreviewSpellZoneMoveResponse);
 
   // EndSpellZone ends the area a spell keeps on the map, at the master's word (the caster's
   // concentration ended outside the app). Only the master may call it. The log tells that the
@@ -1358,6 +1396,26 @@ service CombatService {
   //   - `permission_denied`: the caller is not the master.
   //   - `not_found`: the zone is not in the combat.
   rpc EndSpellZone(EndSpellZoneRequest) returns (EndSpellZoneResponse);
+
+  // SetSpellZoneMembers says who is in the area a spell keeps in a combat without a map: the master's whole new list,
+  // inside the area or near it (the second group of a zone that has one: a wall's burning side, or who is near Flaming
+  // Sphere, which has that group alone, so a creature listed as inside it is kept as near). Only the master may
+  // call it. A creature that enters the area (it was in no group, or only near it) is caught as one that comes in on a
+  // map, once for each turn; `added` says what that brought: SAVE_ASKED, ASKED_ALREADY (this turn), NOT_ASKED or
+  // DAMAGE_DUE. One that goes near is asked nothing now. One that leaves gets nothing and keeps what holds it. A hidden
+  // creature the caster's player does not see is asked without holding the turn, and no player is told of it. The log
+  // line is the master's alone. The master may undo the edit.
+  //
+  // Errors:
+  //   - `permission_denied`: the caller is not the master, checked before anything is looked up.
+  //   - `invalid_argument`: more than 200 in `members` or `seen`, a repeated combatant, `near` on a zone with no second
+  //     group, or a creature the zone spares that the edit adds (one already listed and spared since leaves the list
+  //     with the edit, with no error).
+  //   - `not_found`: the zone is not in the combat.
+  //   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE (the combat is not running), THEATRE_ONLY (it has a map), or
+  //     ZONE_MEMBERS_CHANGED: `seen` is not the zone's list now, or `members` names a combatant that is not in the fight
+  //     (`combatant_ids` has those). Nothing is written.
+  rpc SetSpellZoneMembers(SetSpellZoneMembersRequest) returns (SetSpellZoneMembersResponse);
 
   // ResolveHiddenReveal answers the question a player's area spell opened when it
   // hit hidden creatures and the table rule is "Perguntar a cada vez" (Encounter.
@@ -2090,7 +2148,8 @@ enum EncounterBlockedReason {
   // MoveCombatant: the square is farther than the movement left. missing_ft
   // says by how much.
   ENCOUNTER_BLOCKED_REASON_TOO_FAR = 12;
-  // MoveCombatant: another combatant stands on the square.
+  // MoveCombatant: another combatant stands on the square. CastSpell and PreviewSpellArea of a sphere that takes a free
+  // square (Flaming Sphere): a creature the caster's player sees holds it (`combatant_ids`).
   ENCOUNTER_BLOCKED_REASON_SQUARE_OCCUPIED = 13;
   // RemoveCombatant: a player's combatant cannot leave an ACTIVE combat.
   ENCOUNTER_BLOCKED_REASON_PLAYER_IN_COMBAT = 14;
@@ -2503,6 +2562,9 @@ enum EncounterBlockedReason {
   ENCOUNTER_BLOCKED_REASON_COMMAND_OUT_OF_RANGE = 159;
   // An order to such a creature: its owner cannot act or is down. Only the owner and the master read it.
   ENCOUNTER_BLOCKED_REASON_COMMAND_OWNER_CANNOT_ACT = 160;
+  // SetSpellZoneMembers: the zone's list is another than the one the sheet opened on (`seen`), or names a combatant no
+  // longer in the fight (`combatant_ids` has them). Nothing is written.
+  ENCOUNTER_BLOCKED_REASON_ZONE_MEMBERS_CHANGED = 161;
   // RollAttack: a player's creature or form already holds as many as the attack takes, and this attack is on another
   // creature. It names nobody, and nothing is spent. The master is warned instead.
   ENCOUNTER_BLOCKED_REASON_ATTACK_ALREADY_HOLDS = 165;
@@ -2809,6 +2871,29 @@ message SpellZone {
   repeated SpellOrigin burning_squares = 25;
   // The side of the wall that burns; UNSPECIFIED for a zone that is no wall.
   WallSide wall_side = 26;
+  // How far one move by hand takes the zone, in feet. Read by whoever reads the zone's numbers; 0 for a zone that is
+  // not moved by hand, and with `details_hidden`.
+  int32 move_range_ft = 27;
+  // True when the caster is on turn and this reader acts for it (its player, or the master). False for every other
+  // reader and for a zone that is not moved by hand.
+  bool move_offered = 28;
+  // Why the offered move cannot be made now: ACTION_USED or BONUS_ACTION_USED. UNSPECIFIED when it can, and when
+  // `move_offered` is false; what the caster waits for is read where the turn's other waits are.
+  EncounterBlockedReason move_blocked = 29;
+  // The combatants near the burning side or the sphere that the caller sees. Empty when the zone has no such group or
+  // nobody the caller sees is in it.
+  repeated string near_ids = 30;
+  // The squares near a sphere, cut to what a player sees, as `squares`. Empty for any other zone, and in a combat
+  // without a map.
+  repeated SpellOrigin near_squares = 31;
+  // The combatants the zone spares. The master's alone: empty for a player, and for a zone that spares nobody.
+  repeated string spared_ids = 32;
+  // The combatants this zone already asked on this turn, for the sentence before "Salvar". The master's alone: empty
+  // for a player, and when it asked nobody on the turn.
+  repeated string caught_ids = 33;
+  // When the zone catches a creature, as keys: "enter", "start", "turn_end" and "travel". The master's and the
+  // caster's player's: empty for any other reader.
+  repeated string catches = 34;
 }
 
 // SpellZoneMovement says how a zone changes place while it lasts.
@@ -2822,6 +2907,8 @@ enum SpellZoneMovement {
   SPELL_ZONE_MOVEMENT_FOLLOWS_CASTER = 3;
   // It moves by itself at the start of each of the caster's turns (Cloudkill).
   SPELL_ZONE_MOVEMENT_DRIFTS = 4;
+  // The caster moves it with a bonus action on later turns (MoveSpellZone; Flaming Sphere).
+  SPELL_ZONE_MOVEMENT_BONUS_ACTION = 5;
 }
 
 // SpellZoneVisibility says who reads a zone (RN-10).
@@ -4993,6 +5080,15 @@ message SpellTargets {
   // cast at. Not empty means that the cast needs a `weapon_key`, from the target's `weapon_choices`: a
   // target with none it may take is no target of it. Empty for any other spell.
   repeated WeaponBonusAtSlot weapon_bonuses = 13;
+  // True when the cast lays an area that stays (a zone), on a map or without one. For a CASTER placement the screen
+  // then sends the caster's own square. Read by whoever reads the option; false for a spell that keeps no area.
+  bool keeps_area = 14;
+  // True when the cast itself hits no one: the screen words the note and the step after the cast by it. Sent with
+  // and without a map, to whoever reads the option; false for a spell that hits at the cast.
+  bool cast_hits_nobody = 15;
+  // How near the area a creature counts as near it, in feet (5 for Flaming Sphere). Read by whoever reads the
+  // option; 0 for a spell with no such distance.
+  int32 near_ft = 16;
 }
 
 // AreaPlacement is how a spell's area is set on a map with a grid (SRD 5.1,
@@ -6013,7 +6109,7 @@ message CastSpellRequest {
   // can see. Each one succeeds on its saving throw by itself (no roll; its save result
   // has `sculpted`) and takes no damage when the spell would deal half on a success.
   // At most 1 + the level the spell is cast at (0 for a cantrip, so 1); each must be a
-  // creature the spell reaches and the caller sees, never the caster. Refused with
+  // creature the spell reaches, on a map as its preview tells the caller, and the caller sees, never the caster. Refused with
   // `invalid_argument` for a caster without the feature (SpellOption.sculpt_spells is
   // false), a spell that is not of evocation, a creature that is not among the targets
   // or is the caster, a repeated one and too many. Empty is a cast without it.
@@ -6194,10 +6290,100 @@ message MoveSpellZoneRequest {
   string encounter_id = 2;
   // The zone (Encounter.zones.id).
   string zone_id = 3;
-  // The new point of origin.
+  // The new point of origin. Not set without a map.
   SpellOrigin origin = 4;
   // Makes a retry harmless.
   string idempotency_key = 5;
+  // The master acts for the caster ("Agir por"): the move spends the caster's economy and holds it to the range.
+  // False for the master's move of the card. A player's move is always the caster's.
+  bool by_caster = 6;
+  // Without a map: who is in the new area, at most 200 combatant IDs. Empty on a map, and when nobody is.
+  repeated string combatant_ids = 7;
+  // Without a map: the combatant the sphere hits. Empty on a map, and when it hits nobody.
+  string rammed_id = 8;
+  // The rules of `MasterRuleWarning` that the master goes past: the call refused with that warning, sent again with
+  // them. It covers only the rules it names. The master's alone: a player's call that carries it is `permission_denied`.
+  repeated MasterRule confirmed_rules = 9;
+}
+
+// SpellZoneMember is one combatant listed in an area a spell keeps in a combat without a map.
+message SpellZoneMember {
+  // The combatant (a UUID).
+  string combatant_id = 1;
+  // True for the second group: near the sphere, or on the wall's burning side. False for the ones inside.
+  bool near = 2;
+}
+
+// SetSpellZoneMembersRequest says who is in an area, in a combat without a map. The master's alone: a player's call
+// is `permission_denied` whatever the zone, before it is looked up.
+message SetSpellZoneMembersRequest {
+  string campaign_id = 1;
+  string encounter_id = 2;
+  // The zone (Encounter.zones.id).
+  string zone_id = 3;
+  // The whole new list, at most 200; empty takes everyone out.
+  repeated SpellZoneMember members = 4;
+  // Makes a retry harmless.
+  string idempotency_key = 5;
+  // The list the sheet opened on, at most 200; empty when the zone listed nobody. When the zone's list is another by
+  // then, nothing is written (ZONE_MEMBERS_CHANGED).
+  repeated SpellZoneMember seen = 6;
+}
+
+// SetSpellZoneMembersResponse returns the combat after the edit. The master reads it.
+message SetSpellZoneMembersResponse {
+  Encounter encounter = 1;
+  // What the zone did to each combatant the edit added, to a group it was not in. Empty when the edit added none.
+  repeated SpellZoneMemberAdded added = 2;
+}
+
+// SpellZoneMemberAdded is what the zone did to a combatant an edit put in it. The master reads it.
+message SpellZoneMemberAdded {
+  string combatant_id = 1;
+  SpellZoneMemberOutcome outcome = 2;
+}
+
+// SpellZoneMemberOutcome is what entering the list brought.
+enum SpellZoneMemberOutcome {
+  SPELL_ZONE_MEMBER_OUTCOME_UNSPECIFIED = 0;
+  // A saving throw is asked.
+  SPELL_ZONE_MEMBER_OUTCOME_SAVE_ASKED = 1;
+  // The zone already asked it on this turn.
+  SPELL_ZONE_MEMBER_OUTCOME_ASKED_ALREADY = 2;
+  // Entering asks nothing.
+  SPELL_ZONE_MEMBER_OUTCOME_NOT_ASKED = 3;
+  // Damage with no saving throw waits (Wall of Fire).
+  SPELL_ZONE_MEMBER_OUTCOME_DAMAGE_DUE = 4;
+}
+
+// PreviewSpellZoneMoveRequest asks where a zone would stop, on a map. It writes nothing.
+message PreviewSpellZoneMoveRequest {
+  string campaign_id = 1;
+  string encounter_id = 2;
+  // The zone (Encounter.zones.id).
+  string zone_id = 3;
+  // The square picked.
+  SpellOrigin origin = 4;
+  // As MoveSpellZoneRequest.by_caster.
+  bool by_caster = 5;
+}
+
+// PreviewSpellZoneMoveResponse is where the zone would stop, reading the map as the caller knows it.
+message PreviewSpellZoneMoveResponse {
+  // The point of origin where the zone stops.
+  SpellOrigin origin = 1;
+  // The squares it would cover there.
+  repeated SpellOrigin squares = 2;
+  // The squares near it there, as SpellZone.near_squares; empty for a zone that is no sphere.
+  repeated SpellOrigin near_squares = 3;
+  // The combatant the sphere would hit; empty when none, or one the caller does not see.
+  string rammed_id = 4;
+  // The distance to the square picked, in feet.
+  int32 distance_ft = 5;
+  // How far past the range the square picked is, in feet; 0 when it is within it.
+  int32 missing_ft = 6;
+  // True when a wall the caller knows stops the zone before the square picked.
+  bool stopped_by_wall = 7;
 }
 
 // EndSpellZoneRequest ends a zone.
@@ -6269,6 +6455,9 @@ message PreviewSpellAreaResponse {
   // The length of the wall the server laid, in feet: `wall.length_ft` with 0 taken as the full size.
   // 0 for any other spell.
   int32 length_ft = 8;
+  // The squares near the sphere, for a spell that asks who is near its area; `targets` are then the creatures near.
+  // Empty for any other spell.
+  repeated SpellOrigin near_squares = 9;
 }
 
 // AreaTarget is a creature inside a placed area.
@@ -6615,7 +6804,7 @@ message SpellCast {
   bool failed = 33;
   // Why it failed, in Portuguese. Only the master.
   string failed_why_pt = 34;
-  // The cast laid its area on the map as a zone (Encounter.zones), whose card says what the spell leaves to the master.
+  // The cast laid its area as a zone (Encounter.zones), on the map or without one, whose card says what the spell leaves to the master.
   bool zone_laid = 35;
 }
 
@@ -7316,6 +7505,19 @@ message CombatLogEntry {
   // CONDITIONS_CHANGED and ACTION_READIED: a concentration ended. Everyone who gets the entry reads it, but for one that
   // held a readied spell, and the entry of a Ready: the master and the readier's player alone (RN-10).
   bool concentration_ended = 140;
+
+  // ZONE_MEMBERS_SET: who came into and left an area's list. The master's alone; unset on every other line and for a
+  // player.
+  CombatLogZoneMembers zone_members = 137;
+}
+
+// CombatLogZoneMembers is the line of an edit of who is in an area, in a combat without a map. The master's alone.
+message CombatLogZoneMembers {
+  // The combatants the edit put inside, and the ones it took out of both groups (combatant IDs). Empty when it did not.
+  repeated string added_ids = 1;
+  repeated string removed_ids = 2;
+  // The ones the edit put in the second group. Nobody is in two of the three lists.
+  repeated string near_ids = 3;
 }
 
 // CombatLogMountSave is the line of a rider's save to stay on its mount, or of its fall.
@@ -7453,8 +7655,11 @@ enum CombatLogEffectChange {
   COMBAT_LOG_EFFECT_CHANGE_TEMP_HP = 8;
   // A spell's area moved (Moonbeam moved by its caster, Cloudkill drifting). A creature the
   // area catches (it came in, or began its turn there) is a SAVED or SAVE_FAILED line with
-  // `reason` zone_enter, zone_start, zone_cast, zone_end or zone_move, the roll, and the damage in `amount`.
+  // `reason` zone_enter, zone_start, zone_cast, zone_end, zone_move or zone_ram (a sphere run into it), the roll, and
+  // the damage in `amount`.
   COMBAT_LOG_EFFECT_CHANGE_ZONE_MOVED = 9;
+  // The master edited who is in an area (CombatLogEntry.zone_members). The master's line alone.
+  COMBAT_LOG_EFFECT_CHANGE_ZONE_MEMBERS_SET = 10;
 }
 
 // CombatLogLegendarySpent is the master's line of a spend of legendary actions.
@@ -7633,7 +7838,7 @@ message CombatLogSpell {
   // The caster stopped concentrating on a spell to cast this one. Everyone who gets the entry reads it, but for one that
   // held a readied spell: the master and the caster's player alone (RN-10).
   bool concentration_ended = 34;
-  // The cast laid its area on the map as a zone (Encounter.zones), whose card says what the spell leaves to the master.
+  // The cast laid its area as a zone (Encounter.zones), on the map or without one, whose card says what the spell leaves to the master.
   // Only the master. For everybody else it is false and means "not told", NOT "no area was laid". It says what the cast
   // did: a zone that ends or is taken away later does not change it.
   bool zone_laid = 35;

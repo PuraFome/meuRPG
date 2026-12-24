@@ -73,6 +73,7 @@ const plan = (over: Partial<ReleasePlan> = {}): ReleasePlan => ({
   placement: 0,
   onMap: false,
   wall: false,
+  heading: '',
   ...over,
 });
 

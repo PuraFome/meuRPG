@@ -22,6 +22,7 @@
   [layers]="layers()"
   [fog]="fog()"
   [showTurn]="false"
+  [chosen]="refusedFrame()"
 >
   <div class="am">
     @if (wallZones().length) {
@@ -31,9 +32,12 @@
       @if (dimPath()) {
         <path class="am__dim" [attr.d]="dimPath()" />
       }
+      <path class="am__near" [attr.d]="near().fill" />
       <path class="am__fill" [class.am__fill--on]="filled()" [attr.d]="fillPath()" />
       <path class="am__edge-halo" [attr.d]="edgePath()" />
       <path class="am__edge" [class.am__edge--moving]="!filled()" [attr.d]="edgePath()" />
+      <path class="am__edge-halo" [attr.d]="near().edge" />
+      <path class="am__edge am__edge--moving" [attr.d]="near().edge" />
     </svg>
     <svg class="am__lines" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
       @if (line(); as l) {
@@ -85,14 +89,7 @@
 </app-combat-map>
 </div>
 @if (zoomable()) {
-  <div class="zoom" role="group" aria-label="Zoom do mapa">
-    <button type="button" aria-label="Aproximar o mapa" [attr.aria-disabled]="zoom() === lastZoom ? 'true' : null" (click)="zoomBy(1)">
-      <mat-icon aria-hidden="true">zoom_in</mat-icon>
-    </button>
-    <button type="button" aria-label="Afastar o mapa" [attr.aria-disabled]="zoom() === 0 ? 'true' : null" (click)="zoomBy(-1)">
-      <mat-icon aria-hidden="true">zoom_out</mat-icon>
-    </button>
-  </div>
+  <app-area-zoom [(zoom)]="zoom" />
 }
 </div>
 
@@ -104,6 +101,9 @@
   } @else {
     <li><span class="mr-swatch sw-area" aria-hidden="true"></span>Área da magia</li>
     <li><span class="sw-diamond" aria-hidden="true"></span>Ponto de origem</li>
+    @if (near().name; as name) {
+      <li><app-zone-swatch [pattern]="0" [near]="true" />{{ name }}</li>
+    }
   }
   @if (hasHidden()) {
     <li><span class="mr-swatch sw-hidden" aria-hidden="true"></span>Escondido (só você vê)</li>
@@ -125,17 +125,7 @@
 }
 
 @if (!readOnly()) {
-  @if (isPoint() && placed()) {
-    <div class="nudge" role="group" [attr.aria-labelledby]="id + '-nudge'">
-      <span class="nudge__cap" [id]="id + '-nudge'">Ajustar o ponto, um quadrado por toque</span>
-      <div class="nudge__row">
-        <button type="button" class="nudge__btn" aria-label="Um quadrado para a esquerda" (click)="nudge(-1, 0)"><mat-icon aria-hidden="true">chevron_left</mat-icon></button>
-        <button type="button" class="nudge__btn" aria-label="Um quadrado para cima" (click)="nudge(0, -1)"><mat-icon aria-hidden="true">arrow_upward</mat-icon></button>
-        <button type="button" class="nudge__btn" aria-label="Um quadrado para baixo" (click)="nudge(0, 1)"><mat-icon aria-hidden="true">expand_more</mat-icon></button>
-        <button type="button" class="nudge__btn" aria-label="Um quadrado para a direita" (click)="nudge(1, 0)"><mat-icon aria-hidden="true">chevron_right</mat-icon></button>
-      </div>
-    </div>
-  }
+  <app-area-nudge [shown]="isPoint() && !!(placed() ?? refused())" [labelId]="id + '-nudge'" (step)="nudge($event.col, $event.row)" />
 
   <div class="center">
     <button

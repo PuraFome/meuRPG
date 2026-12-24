@@ -187,6 +187,50 @@ func TestAHiddenCastersZoneMovesWithoutAHintToThePlayers(t *testing.T) {
 	if got := heard(player); got != 0 {
 		t.Errorf("a player heard %d events of a hidden caster's zone that moved, want none", got)
 	}
+	e := c.get(t, c.master)
+	if err := c.undo(t, c.master, e, c.log(t, c.master, e).GetUndoableEventId()); err != nil {
+		t.Fatalf("UndoLastAction() error = %v", err)
+	}
+	if got := heard(master); got == 0 {
+		t.Error("the master heard nothing of the undo of the move")
+	}
+	if got := heard(player); got != 0 {
+		t.Errorf("a player heard %d events of the undo of a hidden caster's move, want none", got)
+	}
+	c.endZone(t, z.GetId())
+	if got := heard(master); got == 0 {
+		t.Error("the master heard nothing of the zone that ended")
+	}
+	if got := heard(player); got != 0 {
+		t.Errorf("a player heard %d events of a hidden caster's zone that ended, want none", got)
+	}
+}
+
+// So does the end of the concentration that held the area alone.
+func TestAHiddenCastersAreaEndsWithTheConcentrationWithoutAHintToThePlayers(t *testing.T) {
+	t.Parallel()
+	c := newCaveWith(t, 5, []string{thunderwave})
+	c.druidFight(t)
+	c.mustCastArea(t, c.master, "Druida", moonbeamKey, slotOfLevel(2), at(7, 7), nil)
+	ana, gm := c.ana.watch(t, c.campaignID), c.master.watch(t, c.campaignID)
+	for _, s := range []*watcher{ana, gm} {
+		s.ready(t)
+	}
+	if _, err := c.master.combat.EndConcentration(t.Context(), connect.NewRequest(&playv1.EndConcentrationRequest{
+		CampaignId: c.campaignID, EncounterId: c.get(t, c.master).GetId(), CombatantId: c.id(t, "Druida"), IdempotencyKey: newKey(),
+	})); err != nil {
+		t.Fatalf("EndConcentration() error = %v", err)
+	}
+	if zs := zonesOf(c.get(t, c.master), moonbeamKey); len(zs) != 0 {
+		t.Fatalf("zones = %v, want none", zs)
+	}
+	c.master.markCurrentMap(t, c.campaignID, c.mapID, ana, gm)
+	if got := ana.beforeMarker(t); len(got) != 0 {
+		t.Errorf("a player's stream heard %v, want nothing", got)
+	}
+	if got := gm.beforeMarker(t); len(got) < 2 {
+		t.Errorf("the master's stream heard %v, want the hints of the end", got)
+	}
 }
 
 // heard drains a subscription and counts the events it had.

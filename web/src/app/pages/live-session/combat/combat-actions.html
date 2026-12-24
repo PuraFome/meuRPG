@@ -101,6 +101,15 @@
           (leaveForm)="r.leaveForm()"
           (stayForm)="r.stayForm()"
         >
+          <app-zone-move-rows
+            areas
+            [zones]="e.zones"
+            [casterId]="me.id"
+            [locked]="r.waiting()?.title ?? ''"
+            [busy]="r.busy()"
+            [master]="!!r.acting()"
+            (move)="r.zoneFlow.moveAsCaster($event)"
+          />
           <app-commanded-rows
             commandedRows
             [rows]="ownerRows(r.tabs())"

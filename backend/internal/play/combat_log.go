@@ -651,6 +651,7 @@ var logHandlers = map[string]logHandler{
 	eventLastingTriggered:        effectLine,
 	eventZoneTriggered:           (*logBuilder).zoneTriggered,
 	eventZoneMoved:               effectLine,
+	eventZoneMembersSet:          zoneMembersLine,
 	eventLastingVisibility:       effectLine,
 	eventExhaustion:              effectLine,
 	eventHitRider:                (*logBuilder).hitRider,
@@ -1255,14 +1256,14 @@ func (e *logEntry) visibleToTable(v combatViewer, byID map[string]playdb.Combata
 	return visible
 }
 
-// hitsVisible says that every target of a spell is a combatant the players may see. An
-// area the server placed leaves the hidden creatures it hit out of the line, not the line.
+// hitsVisible says that every target of a spell is a combatant the players may see. An area the server placed, or keeps
+// without a map, leaves the creatures hidden at the cast out of the line, not the line.
 func (e *logEntry) hitsVisible(byID map[string]playdb.Combatant) bool {
 	if e.ev.Placed {
 		return true
 	}
 	for _, h := range e.ev.Hits {
-		if hit, ok := byID[h.Target]; !ok || hit.Hidden {
+		if hit, ok := byID[h.Target]; !h.HiddenAtCast && (!ok || hit.Hidden) {
 			return false
 		}
 	}
@@ -1387,6 +1388,9 @@ func (e *logEntry) fill(c *logViewing, out *playv1.CombatLogEntry) bool {
 
 func (e *logEntry) fillEffect(c *logViewing, out *playv1.CombatLogEntry) bool {
 	c.names.s.effectLogView(c.ctx, e, out, c.v, c.byID, c.names.campaignID)
+	if m := e.ev.ZoneMembers; m != nil { // the master's line alone (zoneMembersLine)
+		out.ZoneMembers = m.Line()
+	}
 	e.awaitedDamage(c, out.Effect)
 	return true
 }
@@ -1688,7 +1692,7 @@ func (e *logEntry) fillRemoval(c *logViewing, out *playv1.CombatLogEntry) bool {
 
 func (e *logEntry) fillSpell(c *logViewing, out *playv1.CombatLogEntry) bool {
 	out.Spell = e.spellView(c.v, c.byID)
-	out.Spell.ZoneLaid = c.v.readsZoneLaid() && zonedef.Laid(c.ctx, e.ev.Key, e.ev.Placed, e.ev.Failed, c.names.rulesContent)
+	out.Spell.ZoneLaid = c.v.readsZoneLaid() && zonedef.Laid(c.ctx, e.ev.Key, e.ev.keptArea(), e.ev.Failed, c.names.rulesContent)
 	out.FavorTextPt = favorLine(e.ev, c.v, c.actor)
 	out.CreatureAction = e.creatureActionView(c.v, c.byID)
 	return true

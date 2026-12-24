@@ -1,0 +1,219 @@
+package play
+
+// The undo of a move of an area by hand, and of the master's edit of who is in one. The move's event keeps what stood before it (the area's place and marks, and
+// what each creature its catches reached had) and what the catches opened; the undo puts all of it back in one step.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+
+	"github.com/jackc/pgx/v5"
+
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonemove"
+)
+
+// zoneMoveUndo is what the undo of a move of an area by hand puts back.
+type zoneMoveUndo = zonemove.Undo[hpState]
+
+// zoneMoveShot is what stood before a move, to tell what it changed.
+type zoneMoveShot struct {
+	place          zonemove.Place
+	creatures      []zonemove.Creature[hpState]
+	effects        []string
+	lines, windows int
+}
+
+// shootZoneMove reads what a move of the zone may change, before it changes anything.
+func shootZoneMove(ctx context.Context, c *combatTx, z *zone) (zoneMoveShot, error) {
+	creatures, effects, err := zoneMoveReach(ctx, c)
+	place := zonemove.At(z.row.ID, z.origin(), z.laid, maps.Clone(z.marks))
+	place.Members = z.members
+	return zoneMoveShot{
+		place:     place,
+		creatures: creatures, effects: effects, lines: len(c.zoneOut), windows: len(c.reactionNotes),
+	}, err
+}
+
+// zoneMoveReach reads what the catches of a move may change: the creatures and the effects on them.
+func zoneMoveReach(ctx context.Context, c *combatTx) ([]zonemove.Creature[hpState], []string, error) {
+	cs, err := listCombatants(ctx, c)
+	if err != nil {
+		return nil, nil, err
+	}
+	creatures := make([]zonemove.Creature[hpState], len(cs))
+	for i, o := range cs {
+		creatures[i] = zonemove.Creature[hpState]{ID: o.ID, Conditions: o.Conditions, Economy: zonemove.Economy{Action: o.ActionUsed, Bonus: o.BonusActionUsed}}
+		if holdsHP(o) {
+			creatures[i].HP = new(hpOf(o))
+		}
+	}
+	rows, err := c.q.ListLastingEffects(ctx, c.enc.ID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("list the effects: %w", err)
+	}
+	effects := make([]string, len(rows))
+	for i, r := range rows {
+		effects[i] = r.ID
+	}
+	return creatures, effects, nil
+}
+
+// changes is what the move changed since the shot, and marks the lines its catches left as the move's.
+func (b zoneMoveShot) changes(ctx context.Context, c *combatTx) (*zoneMoveUndo, error) {
+	creatures, effects, err := zoneMoveReach(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	out := zonemove.Changed(b.place, b.creatures, creatures, hpState.same)
+	out.Effects = zonemove.Opened(b.effects, effects)
+	for i := b.lines; i < len(c.zoneOut); i++ {
+		c.zoneOut[i].ev.ByZoneMove = true
+		if pending := c.zoneOut[i].ev.Pending; pending != "" {
+			out.Pendings = append(out.Pendings, pending)
+		}
+	}
+	for _, n := range c.reactionNotes[b.windows:] {
+		if n.opened {
+			out.Windows = append(out.Windows, n.window.ID)
+		}
+	}
+	return out, nil
+}
+
+// zoneMoveBack puts an area moved by hand back where it stood, with its marks, and takes back what its catches did and
+// what the caster spent.
+func (u *undoer) zoneMoveBack(ctx context.Context, ev actionEvent) error {
+	m := ev.ZoneMove
+	if m == nil {
+		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOTHING_TO_UNDO, "this move cannot be undone")
+	}
+	for _, step := range []func(context.Context, *zoneMoveUndo) error{u.zoneOpenedBack, u.zoneCreaturesBack, u.zonePlaceBack} {
+		if err := step(ctx, m); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// zoneOpenedBack takes away the questions, the damages and the effects the move opened.
+func (u *undoer) zoneOpenedBack(ctx context.Context, m *zoneMoveUndo) error {
+	for _, id := range m.Windows { // before the damages they may be about
+		if err := u.c.q.DeleteUnansweredZoneMoveWindow(ctx, playdb.DeleteUnansweredZoneMoveWindowParams{ID: id, EncounterID: u.c.enc.ID}); err != nil {
+			return fmt.Errorf("take the questions of the move away: %w", err)
+		}
+	}
+	for _, id := range m.Pendings {
+		if err := u.c.q.DeletePendingDamage(ctx, id); err != nil {
+			return fmt.Errorf("delete the pending damage: %w", err)
+		}
+	}
+	var targets []string
+	rows, err := u.c.q.ListLastingEffects(ctx, u.c.enc.ID)
+	if err != nil {
+		return fmt.Errorf("list the effects: %w", err)
+	}
+	for _, st := range rows {
+		if !slices.Contains(m.Effects, st.ID) {
+			continue
+		}
+		if err := u.c.q.DeleteLastingEffect(ctx, st.ID); err != nil {
+			return fmt.Errorf("take the effects of the move away: %w", err)
+		}
+		targets = append(targets, st.CombatantID)
+	}
+	return u.s.refreshCombatants(ctx, u.c, targets...)
+}
+
+// zoneCreaturesBack puts back the hit points, the conditions and the economy the move changed.
+func (u *undoer) zoneCreaturesBack(ctx context.Context, m *zoneMoveUndo) error {
+	for _, who := range u.cs {
+		if err := u.zoneCreatureBack(ctx, who, m); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (u *undoer) zoneCreatureBack(ctx context.Context, who playdb.Combatant, m *zoneMoveUndo) error {
+	if hp, ok := m.HP[who.ID]; ok {
+		if err := u.setHP(ctx, who, hp); err != nil {
+			return err
+		}
+	}
+	if before, ok := m.Conditions[who.ID]; ok {
+		if err := u.setConditionsBack(ctx, who.ID, before); err != nil {
+			return err
+		}
+	}
+	if e, ok := m.Economy[who.ID]; ok {
+		return u.setEconomy(ctx, who, e.Action, e.Bonus, who.ReactionUsed, who.Dashed)
+	}
+	return nil
+}
+
+// zonePlaceBack puts the area back on its squares, or its list without a map, with the turns it had caught each creature on.
+func (u *undoer) zonePlaceBack(ctx context.Context, m *zoneMoveUndo) error {
+	row, err := u.c.q.GetSpellZone(ctx, playdb.GetSpellZoneParams{ID: m.Zone, EncounterID: u.c.enc.ID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil // the move ended its own area (it dropped the caster): it stays ended, as in the undo of a damage
+	}
+	if err != nil {
+		return fmt.Errorf("find the spell zone: %w", err)
+	}
+	z, ok := readZone(row)
+	if !ok {
+		return nil
+	}
+	if m.Members != nil {
+		err = z.setMembers(ctx, u.c, *m.Members)
+	} else {
+		err = z.place(ctx, u.c, m.Origin(), m.Squares())
+	}
+	if err != nil {
+		return err
+	}
+	z.marks = map[string]string{}
+	maps.Copy(z.marks, m.Marks)
+	return z.writeMarks(ctx, u.c)
+}
+
+// takeBackZoneMoveCompanions takes back what goes with a move by hand: the concentrations its damage ended, wherever the
+// lines of its other catches put them, and the lines its catches left.
+func (s *Service) takeBackZoneMoveCompanions(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, ev actionEvent) error {
+	if ev.ZoneMove == nil {
+		return nil
+	}
+	at := slices.IndexFunc(recent, func(e playdb.ListRecentSessionEventsRow) bool { return e.ID == last.ID })
+	for i, row := range recent {
+		if i > at {
+			if end, ok := concentrationEndOf(row, ev.ZoneMove.Pendings...); ok {
+				if err := s.takeBackOlder(ctx, c, run, row, end); err != nil {
+					return err
+				}
+				continue
+			}
+		}
+		if leftByZoneMove(ev.ZoneMove, row, i < at) {
+			run.alsoUndone = append(run.alsoUndone, row.ID)
+		}
+	}
+	return nil
+}
+
+// leftByZoneMove says the event is a line the catches of the move left, newer or older than the move's own event.
+func leftByZoneMove(m *zoneMoveUndo, row playdb.ListRecentSessionEventsRow, newer bool) bool {
+	line, err := readEvent(row.Payload)
+	if err != nil {
+		return false
+	}
+	if newer {
+		return row.Kind == eventZoneTriggered && line.ByZoneMove
+	}
+	return row.Kind == eventLastingAdded && line.Lasting != nil &&
+		slices.ContainsFunc(line.Lasting.Effects, func(id string) bool { return slices.Contains(m.Effects, id) })
+}

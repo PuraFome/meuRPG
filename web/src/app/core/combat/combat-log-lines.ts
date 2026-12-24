@@ -32,7 +32,7 @@ import { movedText, spentText } from './combat-log-move';
 import { attackSpellLines } from './attack-spell-lines';
 import { attackText, damageNotes, modeNote, pairOf } from './combat-log-attack';
 import { contestText } from './combat-log-contest';
-import { effectEndedText, effectLine, exhaustionLogText } from './combat-log-effects';
+import { effectEndedText, effectEntryLine, exhaustionLogText } from './combat-log-effects';
 import { LogContext, LogLine, NO_CONTEXT } from './combat-log-types';
 import { gearSwapText, removedName } from './combat-log-words';
 import { MOUNT_LINES } from './combat-log-mount';
@@ -263,7 +263,7 @@ const LINE_BUILDERS: ReadonlyMap<CombatLogKind, (args: LineArgs) => LogLine | nu
   [
     CombatLogKind.EFFECT,
     ({ e, base, ctx }) => {
-      return e.effect ? effectLine(base, e.effect, ctx) : null;
+      return e.effect ? effectEntryLine(base, e, ctx) : null;
     },
   ],
   [

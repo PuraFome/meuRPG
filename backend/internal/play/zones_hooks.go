@@ -2,6 +2,7 @@ package play
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -111,8 +112,12 @@ func (s *Service) catchByID(ctx context.Context, c *combatTx, k zoneCatch, id st
 	return s.catchZone(ctx, c, cs, k)
 }
 
-// zoneSquares are the squares a zone covers when it spreads from every square of the space, after the walls cut it.
+// zoneSquares are the squares a zone keeps when it spreads from every square of the space, after the walls cut it: for
+// an area that asks who is near it, the near ones of its one square of origin.
 func zoneSquares(z *zone, terrain grid.Terrain, from grid.Space) []grid.Square {
+	if z.def.NearFt > 0 {
+		return z.def.NearSquares(terrain, from.At)
+	}
 	return terrain.OpenAround(grid.Area{Shape: z.def.Shape, SizeFt: z.sizeFt()}, from, z.def.Corners)
 }
 
@@ -223,10 +228,15 @@ func (s *Service) relocate(ctx context.Context, c *combatTx, z *zone, terrain gr
 	if err != nil {
 		return err
 	}
+	caught := 0
 	for _, who := range cs {
-		if !placed(who) || spaceOf(cs, who).Any(was) || !spaceOf(cs, who).Any(z.has) {
+		if !placed(who) || spaceOf(cs, who).Any(was) || !z.inside(cs, who) {
 			continue
 		}
+		if gone, err := z.goneAfter(ctx, c, caught); err != nil || gone {
+			return err
+		}
+		caught++
 		if err := s.catchByID(ctx, c, zoneCatch{z: z, why: zoneWhyEnter, mark: mark, round: round}, who.ID); err != nil {
 			return err
 		}
@@ -234,10 +244,26 @@ func (s *Service) relocate(ctx context.Context, c *combatTx, z *zone, terrain gr
 	return nil
 }
 
+// goneAfter says whether the zone ended with one of the catches this change has made of it: a catch may take the caster's
+// hit points, and the concentration with them. An ended zone catches nobody else.
+func (z *zone) goneAfter(ctx context.Context, c *combatTx, catches int) (bool, error) {
+	if catches == 0 {
+		return false, nil
+	}
+	_, err := c.q.GetSpellZone(ctx, playdb.GetSpellZoneParams{ID: z.row.ID, EncounterID: c.enc.ID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return true, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("find the spell zone: %w", err)
+	}
+	return false, nil
+}
+
 // zonesAtTurnStart is what the start of the turn of ids does to the zones: the ones whose time is out
 // end, the ones that drift move, and each creature that starts its turn in a zone is caught.
 func (s *Service) zonesAtTurnStart(ctx context.Context, c *combatTx, ids []string, round int32) error {
-	if isTheatre(c.enc) || len(ids) == 0 {
+	if len(ids) == 0 {
 		return nil
 	}
 	zs, err := listZones(ctx, c)
@@ -254,19 +280,27 @@ func (s *Service) zonesAtTurnStart(ctx context.Context, c *combatTx, ids []strin
 	return s.catchWhoStarts(ctx, c, zs, ids, mark, round)
 }
 
-// endsOn says whether a creature that ends its turn on the space is caught by the zone: a square of it is inside the
-// zone, or for a wall also within 10 feet of its damaging side.
+// endsOn says whether a creature that ends its turn on the space is caught by the zone on a map: a square of it is inside
+// the zone or near it, or for a wall also within 10 feet of its damaging side.
 func (z *zone) endsOn(s grid.Space) bool {
 	if z.def.Kind == zonedef.Wall {
 		return s.Any(z.hurtsAtEnd)
 	}
-	return s.Any(z.has)
+	return s.Any(z.has) || z.def.NearFt > 0 && s.Any(func(sq grid.Square) bool { return z.reach[sq] })
+}
+
+// catchesAtEnd is endsOn of the creature as it stands: without a map, the two lists say it. cs are for a rider's mount.
+func (z *zone) catchesAtEnd(cs []playdb.Combatant, who playdb.Combatant) bool {
+	if z.members != nil {
+		return z.inside(cs, who) || z.near(cs, who)
+	}
+	return placed(who) && z.endsOn(spaceOf(cs, who))
 }
 
 // zonesAtTurnEnd is what the end of a creature's part of the turn does to the zones.
 // Each zone that asks for the creatures that end their turn inside (Grease, Wall of Fire) opens its saving throw or its damage.
 func (s *Service) zonesAtTurnEnd(ctx context.Context, c *combatTx, who playdb.Combatant, round int32) error {
-	if isTheatre(c.enc) || c.enc.Status != statusActive || !placed(who) {
+	if c.enc.Status != statusActive {
 		return nil
 	}
 	zs, err := listZones(ctx, c)
@@ -280,7 +314,7 @@ func (s *Service) zonesAtTurnEnd(ctx context.Context, c *combatTx, who playdb.Co
 	}
 	mark := turnMark(round, conv.OrZero(c.enc.CurrentCombatantID)) + ":end"
 	for _, z := range zs {
-		if !z.endsOn(spaceOf(cs, who)) {
+		if !z.def.OnTurnEnd || !z.catchesAtEnd(cs, who) {
 			continue
 		}
 		if err := s.catchByID(ctx, c, zoneCatch{z: z, why: zoneWhyEnd, mark: mark, round: round}, who.ID); err != nil {
@@ -321,7 +355,7 @@ func (s *Service) driftZones(ctx context.Context, c *combatTx, zs []*zone, ids [
 	var drifting []*zone
 	for _, id := range ids {
 		for _, z := range owned(zs, id) {
-			if z.def.Movement == playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_DRIFTS {
+			if z.members == nil && z.def.Movement == playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_DRIFTS { // no drift without a map
 				drifting = append(drifting, z)
 			}
 		}

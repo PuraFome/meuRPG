@@ -2654,6 +2654,21 @@ describe('CombatView sheets: the edges (an answer that is nothing, a combat that
 });
 
 describe('CombatView sheets: moving a spell zone', () => {
+  it('without a map opens the list for the caster move, and nothing for the free one', async () => {
+    const m = await setup({
+      enc: theatre({ zones: [spellZone({ id: 'z1', moveOffered: true })] }),
+    });
+    expect(m.view.sheets.moveZone('z1', () => undefined)).toBe(false);
+    expect(m.view.sheets.moveZone('z1', () => undefined, true)).toBe(true);
+    const data = (m.opened[0].config as { data: { map: unknown } }).data;
+    expect(data.map).toBeNull();
+  });
+
+  it('with a grid and no map picture refuses, as before', async () => {
+    const m = await setup({ enc: onMap({ zones: [spellZone({ id: 'z1' })] }) });
+    expect(m.view.sheets.moveZone('z1', () => undefined, true)).toBe(false);
+  });
+
   it('opens the move sheet with its own panel class, so its header and footer stay inside the screen', async () => {
     const m = await setup({
       matches: PHONE,

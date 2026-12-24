@@ -18,6 +18,17 @@ class Host {
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `<div #bar style="position: fixed; bottom: 56px; height: 40px"></div>`,
+})
+class Fixed {
+  readonly bar = viewChild<ElementRef<HTMLElement>>('bar');
+  constructor() {
+    keepClear(() => this.bar()?.nativeElement, 'bottom');
+  }
+}
+
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<div #bar style="height: 40px"></div>`,
 })
 class Plain {
@@ -89,6 +100,15 @@ describe('keepClear', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect(document.documentElement.style.scrollPaddingBottom).toBe('76px');
+    fixture.destroy();
+    expect(document.documentElement.style.scrollPaddingBottom).toBe('');
+  });
+
+  it('keeps the room of a bar that is fixed to the foot of the screen', async () => {
+    const fixture = TestBed.createComponent(Fixed);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.documentElement.style.scrollPaddingBottom).toBe('112px');
     fixture.destroy();
     expect(document.documentElement.style.scrollPaddingBottom).toBe('');
   });

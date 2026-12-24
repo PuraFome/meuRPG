@@ -1,5 +1,7 @@
 import { WallSide } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { Square } from './combat-grid';
+import { metersText } from '../units';
+import { SPHERE_SPELL_KEY } from './sphere-spell';
 import type { ZoneView } from './zones';
 
 /**
@@ -43,6 +45,14 @@ const STROKE_FINE = 0.03;
 const LIGHT: ZoneVeil = { tone: 'surface', pct: 38 };
 const CLOUD: ZoneVeil = { tone: 'surface', pct: 72 };
 
+/** The squares near an area that asks who is near it (the sphere): a light veil and a dashed accent edge, with no pattern. */
+export const NEAR_LOOK: { readonly veil: ZoneVeil; readonly edge: 'accent' } = {
+  veil: LIGHT,
+  edge: 'accent',
+};
+/** The near squares are those within this many feet of the sphere. */
+export const NEAR_FT = 5;
+
 function tile(
   name: string,
   cls: string,
@@ -69,7 +79,7 @@ function tile(
 const legacy = (name: string, cls: string, d: string, tint: ZonePatternTile['tint']) =>
   tile(name, cls, d, tint, LIGHT, { hashable: true });
 
-/** The look of every layer the map draws: the six the app began with, then one for each of the other spells, then the wall's burning side. */
+/** The look of every layer the map draws: the six the app began with, then one for each of the other spells, the wall's burning side and the sphere. */
 export const ZONE_PATTERNS: readonly ZonePatternTile[] = [
   legacy('linhas verticais', 'vlines', 'M0.1 0V0.2', 'ink'),
   legacy('pontos', 'dots', 'M0.1 0.1h0.001', 'ink'),
@@ -113,10 +123,18 @@ export const ZONE_PATTERNS: readonly ZonePatternTile[] = [
   tile('setas para o lado', 'arrows', 'M0.06 0.04L0.14 0.1L0.06 0.16', 'accent', LIGHT, {
     dashed: true,
   }),
+  tile(
+    'dentes',
+    'teeth',
+    'M0 0.15L0.05 0.05L0.1 0.15L0.15 0.05L0.2 0.15',
+    'light',
+    { tone: 'accent', pct: 72 },
+    { edge: 'accent' },
+  ),
 ];
 
 /** The layer of a wall's burning side. */
-export const BURNING_PATTERN = ZONE_PATTERNS.length - 1;
+export const BURNING_PATTERN = ZONE_PATTERNS.findIndex((t) => t.cls === 'arrows');
 
 /** The spells the app keeps, each with a look of its own so no two share one. Any other spell takes the hash below. */
 const KNOWN: Readonly<Record<string, number>> = {
@@ -132,6 +150,7 @@ const KNOWN: Readonly<Record<string, number>> = {
   'spell:stinking-cloud': 9,
   'spell:darkness': 10,
   'spell:wall-of-fire': 11,
+  [SPHERE_SPELL_KEY]: 13,
 };
 
 const HASH_BASE = 31;
@@ -197,13 +216,18 @@ export interface ZoneLegendItem {
   readonly key: string;
   readonly name: string;
   readonly pattern: number;
+  /** The entry of the squares near the sphere: the swatch draws their veil and edge, no pattern. */
+  readonly near?: boolean;
   /** The letters of the zones of this spell on the map, in the order of the list. */
   readonly letters: readonly string[];
   /** Every zone of this spell on the map is the master's alone. */
   readonly masterOnly: boolean;
 }
 
-/** One legend entry per spell that has a zone on the map, in the order they were cast, then the burning side of a wall. */
+/**
+ * One legend entry per spell that has a zone on the map, in the order they were cast (the sphere's near squares right after
+ * the sphere), then the burning side of a wall.
+ */
 export function zoneLegend(views: readonly ZoneView[]): ZoneLegendItem[] {
   const items = new Map<string, ZoneLegendItem>();
   const burning: ZoneView[] = [];
@@ -221,6 +245,17 @@ export function zoneLegend(views: readonly ZoneView[]): ZoneLegendItem[] {
     }
   }
   const list = [...items.values()];
+  const near = views.filter((v) => v.squares.length > 0 && v.nearSquares.length > 0);
+  if (near.length > 0) {
+    list.splice(list.findIndex((i) => i.key === near[0].spellKey) + 1, 0, {
+      key: 'near',
+      name: `A até ${metersText(NEAR_FT)} da esfera`,
+      pattern: zonePattern(near[0].spellKey),
+      near: true,
+      letters: near.map((v) => v.letter),
+      masterOnly: near.every((v) => v.masterOnly !== ''),
+    });
+  }
   if (burning.length > 0) {
     list.push({
       key: 'burning',

@@ -75,6 +75,8 @@ export interface LogContext {
   readonly npcs?: ReadonlySet<string>;
   /** The combat is played without a map (RN-25): a move is "gastou 6,0 m de movimento", and the start says so. */
   readonly theatre?: boolean;
+  /** The combatants' labels by id, for a line that names them by id. */
+  readonly labels?: ReadonlyMap<string, string>;
   /** The ids of the creatures that act with their owner's bonus action (#874): their action's text is the table's, not the SRD's. */
   readonly commanded?: ReadonlySet<string>;
   /** The legendary options' names per creature (`legendaryNames`), to write a spend in Portuguese. */

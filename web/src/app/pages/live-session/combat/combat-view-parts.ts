@@ -133,7 +133,7 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
     encounter: () => this.encounter(),
     state: () => this.state(),
     isMaster: () => this.isMaster(),
-    openMove: (id, onClosed) => this.sheets.moveZone(id, onClosed),
+    openMove: (id, onClosed, byCaster) => this.sheets.moveZone(id, onClosed, byCaster),
   });
   /** The master's sun on the map: the scope and the paint strokes the map card asks for (`SunlightFlow`). */
   protected readonly sunFlow = new SunlightFlow({

@@ -1,11 +1,11 @@
 import { expect } from '@playwright/test';
 import { test } from './diagnostics';
 
-import { getEncounterRPC, passTurnsTo, passTurnsToAndWait } from './combat-support';
+import { brisa, getEncounterRPC, passTurnsTo, passTurnsToAndWait } from './combat-support';
 import { openSessionPage } from './live-session-support';
-import { callRPC } from './support';
+import { callRPC, openActionTab } from './support';
 import { combatRPC } from './combat-support';
-import { castZoneRPC, moreZonesTable, expectOnMap, zoneCard, zonesPanel, zonesRPC } from './zones-support';
+import { castZoneRPC, druid, moreZonesTable, expectOnMap, zoneCard, zoneOf, zonesPanel, zonesRPC } from './zones-support';
 
 // The eight spells that keep an area (RN-37) on the two screens, past the three the first spec covers: what the master's and
 // the player's cards read, the master's calls, the saves a player is asked and the log's lines. The table and the casts come
@@ -197,6 +197,85 @@ test(
       await expect(zoneCard(t.p, 'Crescer Espinhos · Druida')).not.toContainText('terreno difícil');
       await combatRPC(t.m, 'MoveCombatant', { campaignId: t.campaignId, encounterId: t.encounterId, combatantId: t.id('Pensantus'), col: (me.col ?? 0) + 4, row: me.row ?? 0 });
       await expect(t.m.getByText('Falta rolar o dano')).toBeVisible();
+    } finally {
+      await t.done();
+    }
+  },
+);
+
+// The two casts the screens send by themselves (RN-37): an area around the caster goes with the caster's own square, an
+// area at a point with the square picked on the map. The NPC druid stands far from the player: around the cleric only the
+// cleric is inside, and nobody is inside the druid's point.
+
+test(
+  'Espíritos Guardiões: o clérigo conjura da ficha e a área é desenhada ao redor dele',
+  { tag: ['@RN-37'] },
+  async ({ browser }) => {
+    test.setTimeout(300_000);
+    const t = await moreZonesTable(browser, 'Guardiões', [{ label: 'Druida', at: [18, 1], face: 20 }], {
+      player: { build: { ...brisa, level: 5 }, sheet: { preparedSpellKeys: ['spell:spirit-guardians'] } },
+    });
+    try {
+      await openSessionPage(t.m, t.campaignId);
+      await openSessionPage(t.p, t.campaignId);
+      await passTurnsToAndWait(t.m, t.campaignId, 'Brisa', t.p);
+      await openActionTab(t.p, 'Magias');
+      await t.p.getByRole('button', { name: 'Conjurar Espíritos Guardiões' }).click();
+      // Nothing to place: the sheet goes to who is inside, the caster alone, whom the cast does not hit.
+      const sheet = t.p.getByRole('dialog', { name: 'Conjurar Espíritos Guardiões' });
+      await expect(sheet.getByRole('note').filter({ hasText: 'A conjuração não atinge ninguém.' })).toBeVisible();
+      await expect(sheet.getByText('atinge você também')).toHaveCount(0);
+      await sheet.getByRole('button', { name: 'Conjurar Espíritos Guardiões' }).click();
+      // The sheet takes the name of what happened.
+      const cast = t.p.getByRole('dialog', { name: 'Espíritos Guardiões conjurado' });
+      await expect(cast.getByText('Você está concentrado em Espíritos Guardiões.')).toBeVisible();
+      await cast.getByRole('button', { name: 'Voltar à sua vez' }).click();
+
+      await expect(zoneCard(t.m, 'Espíritos Guardiões · Brisa')).toBeVisible();
+      await expectOnMap(t.p, 'Espíritos Guardiões · Brisa');
+      const me = (await getEncounterRPC(t.m, t.campaignId)).combatants.find((c) => c.label === 'Brisa')!;
+      const zone = await zoneOf(t.m, t.campaignId, 'spell:spirit-guardians', 'Brisa');
+      expect([zone.origin?.col ?? 0, zone.origin?.row ?? 0]).toEqual([me.col ?? 0, me.row ?? 0]);
+    } finally {
+      await t.done();
+    }
+  },
+);
+
+test(
+  'Constrição: o druida do jogador escolhe o ponto no mapa e a área fica nele',
+  { tag: ['@RN-37'] },
+  async ({ browser }) => {
+    test.setTimeout(300_000);
+    const t = await moreZonesTable(browser, 'Constrição no ponto', [{ label: 'Druida', at: [18, 1], face: 20 }], {
+      player: { build: druid('Folha'), sheet: { preparedSpellKeys: ['spell:entangle'] } },
+    });
+    try {
+      await openSessionPage(t.m, t.campaignId);
+      await openSessionPage(t.p, t.campaignId);
+      await passTurnsToAndWait(t.m, t.campaignId, 'Folha', t.p);
+      await openActionTab(t.p, 'Magias');
+      await t.p.getByRole('button', { name: 'Conjurar Constrição' }).click();
+      const sheet = t.p.getByRole('dialog', { name: 'Conjurar Constrição' });
+      const map = sheet.getByRole('application', { name: 'Mapa: escolha o ponto da Constrição' });
+      await expect(map).toBeFocused();
+      // Five squares up and two left of the druid: open floor.
+      for (const key of ['ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowLeft', 'ArrowLeft']) {
+        await map.press(key);
+      }
+      await map.press('Enter');
+      await sheet.getByRole('button', { name: 'Confirmar local' }).click();
+      await sheet.getByRole('button', { name: 'Conjurar mesmo assim' }).click();
+      // The sheet takes the name of what happened.
+      const cast = t.p.getByRole('dialog', { name: 'Constrição conjurado' });
+      await expect(cast.getByText('Você está concentrado em Constrição.')).toBeVisible();
+      await cast.getByRole('button', { name: 'Voltar à sua vez' }).click();
+
+      await expect(zoneCard(t.m, 'Constrição · Folha')).toBeVisible();
+      await expectOnMap(t.p, 'Constrição · Folha');
+      const me = (await getEncounterRPC(t.m, t.campaignId)).combatants.find((c) => c.label === 'Folha')!;
+      const zone = await zoneOf(t.m, t.campaignId, 'spell:entangle', 'Folha');
+      expect([zone.origin?.col ?? 0, zone.origin?.row ?? 0]).toEqual([(me.col ?? 0) - 2, (me.row ?? 0) - 5]);
     } finally {
       await t.done();
     }

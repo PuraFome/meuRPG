@@ -92,7 +92,7 @@ func TestACastWithNoPointOnAMapSaysNoZoneWasLaid(t *testing.T) {
 	}
 }
 
-func TestACastInAFightWithNoMapSaysNoZoneWasLaid(t *testing.T) {
+func TestACastInAFightWithNoMapSaysItsZoneWasLaid(t *testing.T) {
 	t.Parallel()
 	for _, row := range []struct {
 		spell, caster string
@@ -116,8 +116,8 @@ func TestACastInAFightWithNoMapSaysNoZoneWasLaid(t *testing.T) {
 			if err != nil {
 				t.Fatalf("CastSpell() error = %v", err)
 			}
-			if res.GetCast().GetZoneLaid() || c.zoneCastLine(t, c.master, row.spell).GetSpell().GetZoneLaid() {
-				t.Errorf("cast = %v, want no zone_laid in the answer nor on the master's line", res.GetCast())
+			if !res.GetCast().GetZoneLaid() || !c.zoneCastLine(t, c.master, row.spell).GetSpell().GetZoneLaid() {
+				t.Errorf("cast = %v, want zone_laid in the answer and on the master's line", res.GetCast())
 			}
 		})
 	}

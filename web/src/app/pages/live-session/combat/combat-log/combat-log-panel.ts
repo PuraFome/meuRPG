@@ -135,6 +135,7 @@ export class CombatLogPanel {
       npcs: this.npcs(),
       theatre: isTheatre(this.encounter()),
       legendaryNames: this.legendaryNames(),
+      labels: new Map(this.encounter().combatants.map((c) => [c.id, c.label])),
       commanded: new Set(
         this.encounter()
           .combatants.filter((c) => c.actsOnOwnerBonus)

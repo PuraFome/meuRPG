@@ -18,11 +18,12 @@ import { directionWord } from './spell-area';
  */
 
 /** "esfera de 6 m de raio", "cone de 4,5 m", "linha de 30 m × 1,5 m", "cubo de 4,5 m". */
-export function shapeText(area: AreaShape): string {
+export function shapeText(area: AreaShape, across = false): string {
   const size = metersText(area.sizeFt);
   switch (area.shape) {
     case SpellAreaShape.SPHERE:
-      return tight(`esfera de ${size} de raio`);
+      // The sphere that has squares near it (Flaming Sphere) is measured across, not by its radius.
+      return tight(across ? `esfera de ${size}` : `esfera de ${size} de raio`);
     case SpellAreaShape.CYLINDER:
       return tight(`cilindro de ${size} de raio`);
     case SpellAreaShape.CONE:
@@ -41,9 +42,15 @@ export function theSpell(name: string): string {
   return `${article(name) === 'a' ? 'A' : 'O'} ${name}`;
 }
 
-/** The step's title: "Onde ela explode" for a point, "Para onde?" for a direction. */
-export function stepOneTitle(placement: AreaPlacement): string {
-  return placement === AreaPlacement.DIRECTION ? 'Para onde?' : 'Onde ela explode';
+/**
+ * The step's title: "Para onde?" for a direction; for a point, "Onde ela aparece" when the area stays on the map
+ * (`keeps_area`), else "Onde ela explode".
+ */
+export function stepOneTitle(placement: AreaPlacement, keepsArea: boolean): string {
+  if (placement === AreaPlacement.DIRECTION) {
+    return 'Para onde?';
+  }
+  return keepsArea ? 'Onde ela aparece' : 'Onde ela explode';
 }
 
 /** "Confirmar local" or "Confirmar direção". */
@@ -64,10 +71,79 @@ export function beforeHint(placement: AreaPlacement, area: AreaShape): string {
     return `Toque no mapa para dar a direção. ${out} e não inclui o seu quadrado.`;
   }
   const n = reachSquares(area.sizeFt);
-  const word = area.shape === SpellAreaShape.CYLINDER ? 'O cilindro' : 'A esfera';
-  return tight(
-    `Toque no mapa ou arraste para escolher o ponto. ${word} tem ${metersText(area.sizeFt)} de raio (${n} ${n === 1 ? 'quadrado' : 'quadrados'}).`,
-  );
+  const squares = `${n} ${n === 1 ? 'quadrado' : 'quadrados'}`;
+  const size = metersText(area.sizeFt);
+  const shape =
+    area.shape === SpellAreaShape.CUBE
+      ? `A área tem ${size} de lado (${squares})`
+      : `${area.shape === SpellAreaShape.CYLINDER ? 'O cilindro' : 'A esfera'} tem ${size} de raio (${squares})`;
+  return tight(`Toque no mapa ou arraste para escolher o ponto. ${shape}.`);
+}
+
+/** The same for an area that takes a free square and asks who is near it (Flaming Sphere). */
+export function nearBeforeHint(rangeFt: number): string {
+  return tight(`Toque num espaço livre a até ${metersText(rangeFt)} de você.`);
+}
+
+/** The refusal of a square a creature holds, naming only who the server named to this viewer. */
+export function occupiedText(names: readonly string[]): string {
+  if (names.length === 0) {
+    return 'Esse espaço está ocupado. Escolha um espaço livre.';
+  }
+  const verb = names.length === 1 ? 'está' : 'estão';
+  return tieNumbers(`${listNames(names)} ${verb} nesse espaço. Escolha um espaço livre.`);
+}
+
+/** The words of step 2 that differ between an area with creatures inside and one that asks who is near it. */
+export interface AreaListWords {
+  readonly stepTwo: string;
+  readonly heading: string;
+  /** With nobody listed, the sentence that stands for the list; `''` where the screen asks to confirm instead. */
+  readonly empty: string;
+  /** Where the listed creatures are, for the live line. */
+  readonly where: string;
+  /** When the save comes, after "A conjuração não atinge ninguém.". */
+  readonly note: string;
+  /** The heading of the list of a cast without a map; `''` for the rule's own. */
+  readonly targetsHeading: string;
+}
+
+export const INSIDE_WORDS: AreaListWords = {
+  stepTwo: 'Quem está na área',
+  heading: 'Quem você vê na área',
+  empty: '',
+  where: 'na área',
+  note: '',
+  targetsHeading: '',
+};
+
+/**
+ * The heading of the list of a cast without a map for a spell that keeps its area on the map (`keeps_area`): the sphere,
+ * which has squares near it, asks who is near; any other asks who is in the area. `''` leaves the rule's own.
+ */
+export function targetsHeadingOf(
+  targets: { readonly nearFt: number; readonly keepsArea: boolean } | null | undefined,
+): string {
+  const near = nearWords(targets?.nearFt ?? 0);
+  if (near) {
+    return near.targetsHeading;
+  }
+  return targets?.keepsArea ? 'Quem está na área (pode ser ninguém)' : '';
+}
+
+/** The words for Flaming Sphere (`near_ft` feet), or `null` for an area with no squares near it. */
+export function nearWords(nearFt: number): AreaListWords | null {
+  if (nearFt <= 0) {
+    return null;
+  }
+  return {
+    stepTwo: 'Quem está perto dela',
+    heading: 'Quem você vê perto dela',
+    empty: 'Ninguém que você vê está perto dela.',
+    where: 'perto dela',
+    note: tight(`Quem terminar o turno a até ${metersText(nearFt)} da esfera faz o teste.`),
+    targetsHeading: 'Quem você vê perto dela',
+  };
 }
 
 /** The hint once a point or a direction is placed. */
@@ -112,12 +188,16 @@ export function announcement(
   distanceFt: number,
   direction: Direction | null,
   seen: number | null,
+  /** The count is of who is near the area, not inside it. */
+  near = false,
 ): string {
   const where =
     placement === AreaPlacement.DIRECTION
       ? `Direção: ${direction ? directionWord(direction) : ''}`
       : `Ponto a ${metersFixed(distanceFt)} de você`;
-  return tight(seen === null ? where : `${where}, ${creaturesText(seen)} na área`);
+  return tight(
+    seen === null ? where : `${where}, ${creaturesText(seen)} ${near ? 'perto dela' : 'na área'}`,
+  );
 }
 
 /** "Toren está na área.", "Você e 3 aliados estão na área": the warning a caster reads when the area holds their own side. */
@@ -204,9 +284,15 @@ export function areaRows(
   coverCounts: boolean,
   ability: string,
   placement: AreaPlacement,
+  /** A cast that lays a zone and hits nobody (`cast_hits_nobody`): no save is made now, so no cover is said. */
+  hitsNobody = false,
+  /** An area that asks who is near it (`near_ft`): each row says so, not a distance from the point. */
+  nearFt = 0,
 ): AreaRow[] {
   return targets.map((t) => {
-    const c = coverOf(t.cover, t.coverSource, coverCounts, ability);
+    const c = hitsNobody
+      ? { text: '', mark: null }
+      : coverOf(t.cover, t.coverSource, coverCounts, ability);
     const from = placement === AreaPlacement.POINT ? 'do ponto' : 'de você';
     return {
       id: t.combatantId,
@@ -217,7 +303,12 @@ export function areaRows(
       hidden: t.hidden,
       cover: c.text,
       mark: c.mark,
-      distance: t.self ? '' : tight(`a ${metersFixed(t.distanceFt)} ${from}`),
+      distance:
+        nearFt > 0
+          ? tight(`a ${metersText(nearFt)} da esfera`)
+          : t.self
+            ? ''
+            : tight(`a ${metersFixed(t.distanceFt)} ${from}`),
     };
   });
 }

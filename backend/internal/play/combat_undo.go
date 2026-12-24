@@ -41,6 +41,8 @@ var undoableKinds = []string{
 	eventFavorGranted, eventFavorPassed, eventFavorAskRefused, eventFavorPassCanceled,
 	eventCombatantsAdded, eventInitiativeSubmitted, // only the ones of a running fight (lateUndoable)
 	eventLegendarySaveAnswered,
+	eventZoneMoved, // by hand only: the drift of an area keeps nothing to put back (chainAction)
+	eventZoneMembersSet,
 }
 
 // leavesHPAlone are the undoable kinds whose undo never writes hit points: they keep no holds.
@@ -196,8 +198,9 @@ func zoneDamageLine(kind string, ev actionEvent) bool {
 
 // chainCastZoneCatch: a creature caught by a zone at the cast (Grease, Entangle) is written after the cast's own
 // event, which is what an undo acts on: the line stays, what it changed goes with the cast, and it never closes
-// the undo chain. The same holds for the answer of a player's character to that catch, and for the line of a damage
-// that asked no save (zoneDamageLine): it goes with the movement that opened it (takeBackZoneDamages). The "revealed" line of a
+// the undo chain. The same holds for the answer of a player's character to that catch, for the lines of the catches of
+// a move of an area by hand, which go with the move (the answer to one of those closes the chain), and for the line of a
+// damage that asked no save (zoneDamageLine): it goes with the movement that opened it (takeBackZoneDamages). The "revealed" line of a
 // creature an area made appear never closes the chain either; it is undone with the change it belongs to.
 func chainCastZoneCatch(c chainEvent) chainVerdict {
 	if c.row.Kind == eventCombatantHiddenSet { // the line of an area's reveal, written beside the change that made it
@@ -208,7 +211,7 @@ func chainCastZoneCatch(c chainEvent) chainVerdict {
 	if c.row.Kind != eventZoneTriggered && c.row.Kind != eventLastingSaved {
 		return chainGoOn
 	}
-	if ev, ok := c.payload(); ok && (zoneDamageLine(c.row.Kind, ev) || (ev.Lasting != nil && ev.Lasting.Reason == zoneWhyCast)) {
+	if ev, ok := c.payload(); ok && (ev.ByZoneMove || zoneDamageLine(c.row.Kind, ev) || (ev.Lasting != nil && ev.Lasting.Reason == zoneWhyCast)) {
 		return chainSkip
 	}
 	return chainGoOn
@@ -403,6 +406,11 @@ func chainAction(c chainEvent) chainVerdict {
 	// nowhere: there is nothing to put back.
 	if e.Kind == eventCombatantMoved {
 		if ev, ok := c.payload(); !ok || ev.From == nil {
+			return chainClose
+		}
+	}
+	if e.Kind == eventZoneMoved || e.Kind == eventZoneMembersSet {
+		if ev, ok := c.payload(); !ok || ev.ZoneMove == nil {
 			return chainClose
 		}
 	}
@@ -635,7 +643,11 @@ func (u *undoRun) noteSnapBack(ctx context.Context, c *combatTx, id string) erro
 // takeBackAround takes back what goes with the action (takeBackCompanions) and makes a held spell the action broke
 // wait again (brokenReadiedBack).
 func (s *Service) takeBackAround(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, ev actionEvent) error {
-	if err := s.takeBackCompanions(ctx, c, run, recent, last, ev); err != nil {
+	companions := s.takeBackCompanions
+	if last.Kind == eventZoneMoved || last.Kind == eventZoneMembersSet {
+		companions = s.takeBackZoneMoveCompanions
+	}
+	if err := companions(ctx, c, run, recent, last, ev); err != nil {
 		return err
 	}
 	if err := takeBackZoneDamages(ctx, c, run, recent, last); err != nil {
@@ -874,7 +886,10 @@ func (s *Service) followToSquare(ctx context.Context, campaignID string, d *enco
 // in it, whose own sheet it changes; the others would learn that something happened
 // out of their sight (RN-10).
 func (s *Service) publishUndone(ctx context.Context, campaignID string, d *encounterData, ev actionEvent) {
-	if ev.UndoneKind == eventLegendarySpent { // the master's text spend: nothing a player sees
+	// The master's text spend, an edit of an area no player was told of, or a hidden caster's area: the master alone. No
+	// undo goes past a change of who is hidden, so the mark of the event still holds.
+	ofZone := ev.UndoneKind == eventZoneMoved || ev.UndoneKind == eventZoneMembersSet
+	if ev.UndoneKind == eventLegendarySpent || (ofZone && ev.Secret) {
 		s.publishEncounterChangedToMaster(ctx, campaignID, d.enc)
 		return
 	}

@@ -19,6 +19,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/mirror"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -479,6 +480,7 @@ type actionEvent struct {
 	// the master's alone because a hidden creature is in it. The answer of a retry
 	// draws the area again from them.
 	Placed  bool  `json:"placed,omitempty"`
+	Listed  bool  `json:"listed,omitempty"` // a combat without a map: the zone keeps who is inside
 	AreaCol int32 `json:"area_col,omitempty"`
 	AreaRow int32 `json:"area_row,omitempty"`
 	Dx      int32 `json:"dx,omitempty"`
@@ -937,6 +939,12 @@ type actionEvent struct {
 	// Reaction is what a reaction window did (PM-04), or marks the event that
 	// stands for a held action (combat_reaction_hold.go).
 	Reaction *reactionEvent `json:"reaction,omitempty"`
+	// ZoneMove is what the undo of a move of an area by hand puts back. An area that moved by itself has none, and is not
+	// undone by itself. ByZoneMove marks the lines the catches of a move by hand left: they go with it.
+	ZoneMove   *zoneMoveUndo `json:"zone_move,omitempty"`
+	ByZoneMove bool          `json:"by_zone_move,omitempty"`
+	// ZoneMembers is what the master's edit of who is in an area did: its line and its answer.
+	ZoneMembers *zonedef.Edit `json:"zone_members,omitempty"`
 	// RulesPassed are the rules the master went past in this action, and RuleBreaker the combatant that broke them (#1257).
 	RulesPassed []playv1.MasterRule `json:"rules_passed,omitempty"`
 	// RulesCoverRestricted says the total cover of RulesPassed is read only by who knows it: RulesCoverSeenBy (user IDs).

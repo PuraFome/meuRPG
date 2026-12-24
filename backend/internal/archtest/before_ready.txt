@@ -75,6 +75,7 @@ run	internal/rules/dungeon	^(TestGolden|TestCheckCorruptionCorpus)$	cd backend &
 run	internal/rules/encounter	Characterization$	cd backend && go test ./internal/rules/encounter -run '^{test}$' -update	-
 run	internal/rules/formula	^TestCompileCharacterization$	cd backend && go test ./internal/rules/formula -run '^{test}$' -update	-
 run	internal/rules/grid	(Characterization|^TestTheAreaOriginsTheWebReadsAreTheRules)$	cd backend && go test ./internal/rules/grid -run '^{test}$' -update	-
+run	internal/rules/grid	^TestCubeAtAPointMatchesTheSquaresTheBrowserDraws$	no generator: internal/rules/grid/testdata/cube_at_point.json is written by hand; fix it with grid.Area.FromPoint and the browser's cube together (web/src/app/core/combat/spell-area.ts)	-
 run	internal/rules/puzzle	Sweep$	cd backend && go test ./internal/rules/puzzle -run '^{test}$' -update	-
 run	internal/rules/vision	Characterization$	cd backend && go test ./internal/rules/vision -run '^{test}$' -update	-
 run	migrations	^TestEveryEventKindOfTheCodeIsInTheTable$	no generator: add the kind to session_event_kinds in a new migration (docs/data/README.md)	backend/internal

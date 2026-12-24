@@ -1,28 +1,31 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
-import type { Combatant, SpellZone } from '../../../gen/meurpg/play/v1/combat_pb';
+import type {
+  Combatant,
+  PreviewSpellZoneMoveResponse,
+  SpellZone,
+} from '../../../gen/meurpg/play/v1/combat_pb';
 import type { Square } from '../../core/combat/combat-grid';
 import { DFT_PER_FOOT } from '../../core/combat/teleport-pick';
-import {
-  ZONE_MOVE_RANGE_FT,
-  zoneMovePreview,
-  zoneRangeText,
-  zoneSquareSpoken,
-} from '../../core/combat/zone-move';
+import { zoneMovePreview, zoneRangeText, zoneSquareSpoken } from '../../core/combat/zone-move';
+import { NEAR_FT } from '../../core/combat/zone-pattern';
 import type { MapLayers } from '../../core/maps/layers';
 import type { Vision } from '../../core/maps/vision';
-import { metersFixed } from '../../core/units';
+import { metersFixed, metersText } from '../../core/units';
 import { CombatMap, type Chosen, type CombatMapImage, type Reach } from '../combat-map/combat-map';
+import { ZoneSwatch } from '../combat-map/zone-layer/zone-swatch';
+import { nearPaths } from './area-near';
 import { AreaOverlay } from './area-overlay';
+import { NearOverlay } from './near-overlay';
 
 /**
  * Where a spell zone that moves goes ("Mover o Raio Lunar"), picked on the battle map the way a teleport square is: the zone's
  * current footprint stays drawn dimmed ("Ponto atual"), the footprint it would have around the picked square is the preview
- * (open floor: a wall does not cut it here, the server cuts it on commit), and the dashed ring is the reach of a player's
- * move. The master is held to no range.
+ * (open floor: a wall does not cut it here, the server cuts it on commit; the sphere is drawn where the server's `answer` says
+ * it stops), and the dashed ring is the range of the caster's move. A `rangeFt` of 0 holds nobody (the master's own move); with `warnsBeyond` a square past the ring can be picked.
  *
- * - **Pointer:** a click on a square picks it; one past the range is drawn as refused and says why.
+ * - **Pointer:** a click on a square picks it; one the range refuses is drawn as such and says why.
  * - **Keyboard:** the map is one focus stop; the arrows move the square (the first one starts from the zone's origin), Enter
  *   confirms. Every pick is spoken in the live region.
  *
@@ -31,7 +34,7 @@ import { AreaOverlay } from './area-overlay';
 @Component({
   selector: 'app-zone-move-map',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AreaOverlay, CombatMap, MatIconModule],
+  imports: [AreaOverlay, CombatMap, MatIconModule, NearOverlay, ZoneSwatch],
   template: `
     <app-combat-map
       [image]="image()"
@@ -56,7 +59,22 @@ import { AreaOverlay } from './area-overlay';
         [squares]="zone().squares"
         [origin]="zone().origin ?? null"
       />
-      @if (preview(); as p) {
+      @if (sphere()) {
+        @if (stop(); as stop) {
+          <app-near-overlay
+            [columns]="columns()"
+            [rows]="rows()"
+            [fill]="near().fill"
+            [edge]="near().edge"
+          />
+          <app-area-overlay
+            [columns]="columns()"
+            [rows]="rows()"
+            [squares]="[stop]"
+            [origin]="stop"
+          />
+        }
+      } @else if (preview(); as p) {
         <app-area-overlay
           [columns]="columns()"
           [rows]="rows()"
@@ -68,6 +86,9 @@ import { AreaOverlay } from './area-overlay';
     <ul class="mr-legend" aria-label="Legenda do mapa">
       <li><span class="zm__sw zm__sw--new" aria-hidden="true"></span>Nova posição</li>
       <li><span class="zm__sw zm__sw--now" aria-hidden="true"></span>Ponto atual</li>
+      @if (sphere()) {
+        <li class="zm__near"><app-zone-swatch [pattern]="0" [near]="true" />A até {{ nearText }}</li>
+      }
     </ul>
     @if (refusal(); as text) {
       <div class="mr-notice mr-notice--danger" role="alert">
@@ -83,6 +104,16 @@ import { AreaOverlay } from './area-overlay';
       flex-direction: column;
       gap: var(--mr-space-3);
       min-width: 0;
+    }
+
+    .zm__near app-zone-swatch {
+      margin-right: var(--mr-space-2);
+      vertical-align: middle;
+    }
+
+    /* Under the frame of the picked square, which holds the distance's label. */
+    app-area-overlay {
+      --ao-layer: 1;
     }
 
     .zm__now {
@@ -118,10 +149,18 @@ export class ZoneMoveMap {
   readonly fog = input<Vision | null>(null);
   /** The zone being moved, as the combat has it now. */
   readonly zone = input.required<SpellZone>();
-  /** The master is held to no range. */
+  /** The master reads the map: hidden creatures are drawn. */
   readonly master = input(false);
+  /** The range of the move, in feet; 0 for none. */
+  readonly rangeFt = input(0);
+  /** A square past the range can be picked, and the server warns (the master acting for the caster). */
+  readonly warnsBeyond = input(false);
   /** The square picked, as the sheet has it. */
   readonly picked = input<Square | null>(null);
+  /** The zone is Flaming Sphere: where it stops, what is near and whom it hits come from `answer`, not from the browser. */
+  readonly sphere = input(false);
+  /** The server's answer for the picked square (the sphere only). */
+  readonly answer = input<PreviewSpellZoneMoveResponse | null>(null);
 
   /** A square was picked (a click, or an arrow key); the sheet decides if it can be confirmed. */
   readonly pick = output<Square>();
@@ -129,18 +168,28 @@ export class ZoneMoveMap {
   readonly confirm = output<void>();
 
   protected readonly spoken = signal('');
+  protected readonly nearText = metersText(NEAR_FT);
+  /** Where the sphere would stand, as the server says. */
+  protected readonly stop = computed<Square | null>(() => {
+    const at = this.answer()?.origin;
+    return at ? { col: at.col, row: at.row } : null;
+  });
+  protected readonly near = computed(() => {
+    const stop = this.stop();
+    return nearPaths(this.answer(), stop ? [stop] : [], NEAR_FT);
+  });
 
   protected readonly preview = computed(() => {
     const at = this.picked();
-    return at ? zoneMovePreview(this.zone(), at, this.master()) : null;
+    return at ? this.previewOf(at) : null;
   });
-  /** The ring of a player's reach around the zone's origin; the master has none (zero radius draws nothing). */
+  /** The ring of the range around the zone's origin (zero radius draws nothing). */
   protected readonly reach = computed<Reach | null>(() => {
     const origin = this.zone().origin;
     return origin
       ? {
           origin: { col: origin.col, row: origin.row },
-          leftDft: this.master() ? 0 : ZONE_MOVE_RANGE_FT * DFT_PER_FOOT,
+          leftDft: this.rangeFt() * DFT_PER_FOOT,
           squares: [],
         }
       : null;
@@ -148,15 +197,25 @@ export class ZoneMoveMap {
   protected readonly frame = computed<Chosen | null>(() => {
     const at = this.picked();
     const p = this.preview();
-    return at && p ? { square: at, refused: !p.inRange, label: metersFixed(p.distanceFt) } : null;
+    if (!at || !p) {
+      return null;
+    }
+    const label = this.answer()?.rammedId ? 'bate' : metersFixed(p.distanceFt);
+    return { square: at, refused: p.refused, label };
   });
   protected readonly refusal = computed(() => {
     const p = this.preview();
-    return p && !p.inRange ? zoneRangeText(p, this.master()) : '';
+    const subject = this.sphere() ? 'a esfera' : undefined;
+    return p?.refused ? zoneRangeText(p, this.rangeFt(), subject) : '';
   });
 
   protected choose(square: Square): void {
-    this.spoken.set(zoneSquareSpoken(square, zoneMovePreview(this.zone(), square, this.master())));
+    this.spoken.set(zoneSquareSpoken(square, this.previewOf(square)));
     this.pick.emit(square);
+  }
+
+  private previewOf(at: Square) {
+    const limit = { rangeFt: this.rangeFt(), warnsBeyond: this.warnsBeyond() };
+    return zoneMovePreview(this.zone(), at, limit);
   }
 }

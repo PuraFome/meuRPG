@@ -467,6 +467,7 @@
     {}
   ],
   "placed": true,
+  "listed": true,
   "area_col": 1,
   "area_row": 1,
   "dx": 1,
@@ -1463,6 +1464,76 @@
       }
     ],
     "reduction": 1
+  },
+  "zone_move": {
+    "zone_id": "x",
+    "col": 1,
+    "row": 1,
+    "runs": [
+      [
+        0,
+        0,
+        0
+      ]
+    ],
+    "marks": {
+      "x": "x"
+    },
+    "members": [
+      {
+        "id": "x",
+        "near": true
+      }
+    ],
+    "hp": {
+      "x": {
+        "hp": 1,
+        "temp": 1,
+        "defeated": true,
+        "shape": {
+          "beast": "x",
+          "hp": 1
+        }
+      }
+    },
+    "conditions": {
+      "x": [
+        "x"
+      ]
+    },
+    "economy": {
+      "x": {
+        "action_used": true,
+        "bonus_action_used": true
+      }
+    },
+    "effects": [
+      "x"
+    ],
+    "pending_ids": [
+      "x"
+    ],
+    "window_ids": [
+      "x"
+    ]
+  },
+  "by_zone_move": true,
+  "zone_members": {
+    "added": [
+      "x"
+    ],
+    "removed": [
+      "x"
+    ],
+    "near": [
+      "x"
+    ],
+    "brought": [
+      {
+        "id": "x",
+        "outcome": 1
+      }
+    ]
   },
   "rules_passed": [
     1

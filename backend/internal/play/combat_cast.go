@@ -241,7 +241,9 @@ type castFlow struct {
 	terrain    grid.Terrain
 	placedArea bool
 	plan       areaPlan
-	summon     *summoning
+	// told are the creatures the caller sees in the area on the map they know, as its preview lists them.
+	told   []playdb.Combatant
+	summon *summoning
 	// steed is the bonded steed the caster rides when the cast asks for it (also_steed), and steedTarget says its lasting effect reaches it.
 	steed       *playdb.Combatant
 	steedTarget bool
@@ -534,11 +536,11 @@ func (f *castFlow) placeArea(ctx context.Context) error {
 	if f.call.answering && laysZoneOnMap(f.sp, f.c.enc) { // the answer carries no point to lay it at (ready_spell.go)
 		return badArea("this spell lays a zone on the map, which the answer cannot place")
 	}
-	// A spell that keeps its area on the map lays it only when the request chooses a point: a cast without one is the
+	// On a map, a spell that keeps its area lays it only when the request chooses a point: a cast without one is the
 	// spell as it was before the zones (its targets, its effects), and lays nothing.
-	if _, ok := zonedef.OfSpell(f.sp); ok && f.req.GetOrigin() != nil && !isTheatre(f.c.enc) {
-		f.sp.ZoneLaid = true
-		f.sp = zonedef.WithSize(f.sp, f.slotLevel)
+	// Without a map there is no point: the cast lays the zone with the listed creatures in it.
+	if theatre := isTheatre(f.c.enc); theatre || f.req.GetOrigin() != nil {
+		f.sp = zonedef.LaidFor(f.sp, f.slotLevel, theatre)
 	}
 	f.placedArea = zonedef.PlacementOf(f.sp) != playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED && !isTheatre(f.c.enc)
 	switch {
@@ -551,7 +553,7 @@ func (f *castFlow) placeArea(ctx context.Context) error {
 }
 
 // wallOfRequest reads the wall of the request.
-// A combat without a map lays nothing, so a wall has no place there.
+// A combat without a map has no squares, so a wall has no place there.
 func (f *castFlow) wallOfRequest() (*wall.Spec, error) {
 	if isTheatre(f.c.enc) {
 		if f.req.GetWall() != nil {
@@ -571,16 +573,34 @@ func (f *castFlow) planPlacedArea(ctx context.Context) error {
 	if f.sp.ZoneLaid && zonedef.PlacementOf(f.sp) == playv1.AreaPlacement_AREA_PLACEMENT_CASTER {
 		choice = areaChoice{} // centered on the caster: the point only says the cast lays the zone
 	}
-	if f.plan, err = planArea(areaInput{
+	in := areaInput{
 		v: f.v, terrain: f.terrain, cs: f.cs, caster: f.caster, sp: f.sp, choice: choice, wall: f.wall,
 		cover: func(origin, target playdb.Combatant) (coverPair, error) {
 			return f.c.coverOf(ctx, f.v, f.terrain, f.known, origin, target, f.cs)
 		},
-	}); err != nil {
+	}
+	if f.plan, err = planArea(in); err != nil {
+		return err
+	}
+	told, err := planShown(in, planOn(f.v, f.terrain, f.known)) // what is refused is asked of the map the caller knows, as the preview
+	if err != nil {
 		return err
 	}
 	if f.plan.missingFt > 0 {
 		f.c.warn.Note(rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_SPELL_RANGE, Breaker: f.caster.ID, MissingFt: f.plan.missingFt})
+	}
+	if f.plan.near != nil { // the cast of the sphere takes a free square and reaches nobody
+		eyes := f.c.actorSight(f.v, f.cs, f.caster)
+		if err := told.takeFreeSquare(f.cs, eyes); err != nil {
+			return err
+		}
+		f.plan.offTheHeld(in, eyes)
+		f.plan.targets, told.targets = nil, nil
+	}
+	for _, t := range told.targets {
+		if f.v.sees(t.who) {
+			f.told = append(f.told, t.who)
+		}
 	}
 	f.targs, f.targets = make([]playdb.Combatant, len(f.plan.targets)), make([]castAim, len(f.plan.targets))
 	for i, t := range f.plan.targets {
@@ -592,11 +612,15 @@ func (f *castFlow) planPlacedArea(ctx context.Context) error {
 // checkMembers checks the creatures Careful Spell protects and Sculpt Spells spares are among the targets:
 // an area spell on a map only knows its targets once the area is placed.
 func (f *castFlow) checkMembers(context.Context) error {
-	if err := f.meta.membersIn(f.targs); err != nil {
+	among := f.targs
+	if f.placedArea { // the creatures the preview told: the real area decides who is reached
+		among = f.told
+	}
+	if err := f.meta.membersIn(among); err != nil {
 		return err
 	}
 	var err error
-	f.c.sculpted, err = sculptedOf(f.req.GetSculptedIds(), f.sp, f.slotLevel, f.caster, f.targs, f.v)
+	f.c.sculpted, err = sculptedOf(f.req.GetSculptedIds(), f.sp, f.slotLevel, f.caster, among, f.v)
 	return err
 }
 
@@ -1139,10 +1163,13 @@ func (f *castFlow) seal(ctx context.Context) error {
 	made.Stroke = f.out.modes.strokeUsed() // the miss the caster turned into a hit: the undo gives the use back
 	made.Secret = f.hidden
 	made.SteedNote = f.steedNote
-	if f.placedArea {
+	switch {
+	case f.placedArea:
 		if err := f.sealPlaced(ctx); err != nil {
 			return err
 		}
+	case f.sp.ZoneLaid:
+		f.sealListed()
 	}
 	if err := f.giveAway(ctx); err != nil {
 		return err

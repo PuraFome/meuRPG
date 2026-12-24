@@ -14,6 +14,7 @@ const held = (kind: ReadiedKind, slotLevel = 1) =>
 const planOf = (kind: ReleasePlan['rule']['kind'], rays = false): ReleasePlan => ({
   rule: { kind, max: 3, min: 1, ...(rays ? { rays } : {}) },
   rows: [],
+  heading: '',
   total: kind === 'darts' ? 3 : 0,
   placement: AreaPlacement.UNSPECIFIED,
   onMap: false,

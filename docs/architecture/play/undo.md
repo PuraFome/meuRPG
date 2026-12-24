@@ -7,7 +7,15 @@ The code is `combat_undo.go` and `combat_undo_kinds.go`.
 ## What can be undone
 
 The last action is the session's latest `session_events` row that an undo has not yet undone (`lastAction`, looking at the latest 100 events).
-It can be undone if it is one of `undoableKinds`: an attack, a damage, an "Aplicar" or "Não aplicar", a standard or feature action (a use of a feature, `feature_used`, puts back the economy, the resource, the hit points it healed, the effect it made and the feature state), an NPC's HP adjustment, a cast spell (a teleport puts the caster back on the square it left), a Shield used or declined, a Parry used (the creature gets its reaction back and the hit waits for the window again), a death save, the conditions or concentration, a move (including a jump), a trap triggered in the combat, the start of Wild Shape or of the familiar's sight, and the master's reveal of a hider.
+It can be undone if it is one of `undoableKinds`: an attack, a damage, an "Aplicar" or "Não aplicar", a standard or feature action (a use of a feature, `feature_used`, puts back the economy, the resource, the hit points it healed, the effect it made and the feature state), an NPC's HP adjustment, a cast spell (a teleport puts the caster back on the square it left), a Shield used or declined, a Parry used (the creature gets its reaction back and the hit waits for the window again), a death save, the conditions or concentration, a move (including a jump), a trap triggered in the combat, the start of Wild Shape or of the familiar's sight, a move of a spell's area by hand, and the master's reveal of a hider.
+The move of an area by hand (`spell_zone_moved` with `zone_move` in its payload) is one step: the caster's, the master's for the caster and the master's own.
+The undo puts the area back on its squares with the turns it had caught each creature on, gives back what the move spent, and takes away what its catches did and the questions they opened.
+The lines of those catches go with it (`by_zone_move`).
+The ram of a Flaming Sphere is one of those catches: undoing the move puts back the hit points, the near squares, the bonus action and the ram's hit mark, and closes its question.
+An answer to one of those questions is a later event that cannot be undone, so once it is given the move is not undone either.
+When the move dropped the area's own caster, the area stays ended.
+The drift of an area keeps no `zone_move` and cannot be undone by itself.
+Without a map, the caster's move and the master's edit of who is in an area (`spell_zone_members_set`) keep the same `zone_move`, and their undo gives back the list and the marks in place of the squares.
 A legendary action is given back by the undo of the event that spent it (`spend_cost` on the event).
 That is the master-only text spend (`legendary_action_spent`), a legendary attack and a legendary move.
 An undo cannot cross the reset of the creature's own turn: the turn passing is the last event and closes the chain.
