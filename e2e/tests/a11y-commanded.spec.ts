@@ -201,7 +201,6 @@ async function scanCreatureStates(browser: Browser, colorScheme: 'light' | 'dark
 
     // The whole movement (25 ft) walked and both attacks of its action spent on a natural 1. The second is a blow, so a goblin
     // stands beside where it stops.
-    // A move reaches the page as a square only, with no revision: the attack's read brings the movement spent.
     await combatRPC(p, 'MoveCombatant', { campaignId, encounterId: enc.id, combatantId: cannonId, col: 11, row: 8 });
     await attack('Disparo', 'Goblin 1', 1);
     await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: enc.id, combatantId: id('Goblin 2'), col: 12, row: 8, forced: true });
