@@ -368,6 +368,7 @@ func reachable(edges map[string]map[string]string, from string) map[string]bool 
 var playSubpackages = map[string][]string{
 	"battleplan":   {},                           // what a request of the encounter builder may hold, how a saved encounter is written and read, its refusals
 	"castrow":      {},                           // the row of a cast made outside a combat: its audience and who reads it, the spell's duration and rest, the dice faces, the API names
+	"checkpin":     {},                           // the circumstances of a check kept with a roll that waits for an answer
 	"contestopts":  {},                           // the grapple, shove, Hide and Help of a combatant's turn options
 	"against":      {},                           // what a saving throw is against, from its source: a spell, an effect that lasts or a trap
 	"advantage":    {},                           // the modes, the source kinds of the API and the sentence of each source

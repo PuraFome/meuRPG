@@ -3,6 +3,7 @@ package play
 import (
 	"slices"
 
+	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/sight"
@@ -20,7 +21,7 @@ func (e eyes) hazed() eyes {
 	e.haze = e.hazeOf(e.zones)
 	e.shownHaze = e.haze
 	read := slices.DeleteFunc(slices.Clone(e.zones), func(z *zone) bool {
-		_, ok := readsZone(z, e.all, combatViewer{})
+		_, ok := readsZone(z, e.all, viewerOf(authz.Membership{}))
 		return !ok
 	})
 	if len(read) < len(e.zones) {

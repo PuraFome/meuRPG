@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
@@ -59,7 +60,7 @@ func (s *Service) unreadArea(ctx context.Context, tx pgx.Tx, campaignID, session
 // playerViewerOf is the character's player as they read who casts an area, read inside tx: the master's hidden
 // creatures and, on a map with fog, the ones in the dark to them. who is its combatant, when it has one.
 func (s *Service) playerViewerOf(ctx context.Context, tx pgx.Tx, campaignID, characterID string, enc playdb.Encounter, cs []playdb.Combatant, who playdb.Combatant) (combatViewer, error) {
-	v := combatViewer{userID: conv.OrZero(who.UserID)}
+	v := viewerOf(authz.Membership{CampaignID: campaignID, UserID: conv.OrZero(who.UserID)}) // no role: never the master
 	if who.UserID == nil {
 		chars, err := s.roster.CombatCharacters(ctx, tx, campaignID, []string{characterID})
 		if err != nil || len(chars) != 1 {
