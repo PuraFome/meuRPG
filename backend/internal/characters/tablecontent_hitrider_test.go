@@ -45,7 +45,7 @@ func TestTheHitRiderOfACreaturesAttackIsStoredAndItsEffectRefused(t *testing.T) 
 	t.Parallel()
 	h := newHarness(t)
 	master, player := h.newUser("Samuel"), h.newUser("Dona")
-	campaign := h.newCampaign(master, "Mirathel", player)
+	campaign := h.newCampaign(master, "Vale Seco", player)
 	push := &rulesv1.TableEffect{Type: "hit_rider", ForcedMove: "push", ForcedMoveFt: 5}
 	body := silverWolf()
 	body.Attacks[0].HitRider = push
