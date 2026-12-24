@@ -4,6 +4,7 @@ import {
   ElementRef,
   Injector,
   afterNextRender,
+  computed,
   effect,
   inject,
   input,
@@ -61,11 +62,17 @@ import { AreaNotice } from '../../../../shared/area-picker/area-notice';
 export class SphereSummary {
   readonly view = input<SphereMoveView | null>(null);
 
+  /** The words alone: the combat updates without changing them, and then nothing scrolls. */
+  private readonly said = computed(() => {
+    const view = this.view();
+    return view?.strong ? [view.strong, ...view.lines, view.warning?.strong ?? ''].join(' ') : '';
+  });
+
   constructor() {
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     const injector = inject(Injector);
     effect(() => {
-      if (this.view()?.strong) {
+      if (this.said()) {
         afterNextRender(() => host.scrollIntoView?.({ block: 'nearest' }), { injector });
       }
     });

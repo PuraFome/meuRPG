@@ -22,7 +22,8 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
     svg {
       position: absolute;
       inset: 0;
-      z-index: 2;
+      // Under the frame of the picked square, whose label would read through the veil.
+      z-index: 1;
       display: block;
       width: 100%;
       height: 100%;

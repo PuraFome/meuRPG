@@ -22,8 +22,8 @@ import { NearOverlay } from './near-overlay';
 /**
  * Where a spell zone that moves goes ("Mover o Raio Lunar"), picked on the battle map the way a teleport square is: the zone's
  * current footprint stays drawn dimmed ("Ponto atual"), the footprint it would have around the picked square is the preview
- * (open floor: a wall does not cut it here, the server cuts it on commit), and the dashed ring is the range of the caster's
- * move. A `rangeFt` of 0 holds nobody (the master's own move); with `warnsBeyond` a square past the ring can be picked.
+ * (open floor: a wall does not cut it here, the server cuts it on commit; the sphere is drawn where the server's `answer` says
+ * it stops), and the dashed ring is the range of the caster's move. A `rangeFt` of 0 holds nobody (the master's own move); with `warnsBeyond` a square past the ring can be picked.
  *
  * - **Pointer:** a click on a square picks it; one the range refuses is drawn as such and says why.
  * - **Keyboard:** the map is one focus stop; the arrows move the square (the first one starts from the zone's origin), Enter

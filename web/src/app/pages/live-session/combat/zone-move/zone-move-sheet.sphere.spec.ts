@@ -8,7 +8,10 @@ import { Code, ConnectError } from '@connectrpc/connect';
 import {
   CombatantKind,
   CombatantState,
+  EncounterBlockedReason,
+  EncounterBlockedSchema,
   PreviewSpellZoneMoveResponseSchema,
+  SpellZoneMovement,
   type PreviewSpellZoneMoveResponse,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
@@ -36,6 +39,7 @@ const zone = spellZone({
   origin: { col: 4, row: 4 },
   squares: [{ col: 4, row: 4 }],
   moveRangeFt: 30,
+  movement: SpellZoneMovement.BONUS_ACTION,
   saveAbility: 'DEX',
   saveAbilityNamePt: 'Destreza',
 });
@@ -51,6 +55,7 @@ async function open(
     mover?: ZoneMoveSheetData['mover'];
     map?: boolean;
     preview?: (col: number) => Promise<PreviewSpellZoneMoveResponse>;
+    move?: () => Promise<never>;
   } = {},
 ) {
   TestBed.resetTestingModule();
@@ -58,7 +63,10 @@ async function open(
     async (_c: string, _e: string, _z: string, to: { col: number }, _by?: boolean) =>
       opts.preview ? opts.preview(to.col) : answer({ origin: { col: to.col, row: 4 } }),
   );
-  const move = vi.fn(async (..._args: unknown[]) => encounter({ id: 'enc', revision: 7 }));
+  const move = vi.fn(async (..._args: unknown[]) =>
+    opts.move ? opts.move() : encounter({ id: 'enc', revision: 7 }),
+  );
+  const combat = signal(encounter({ combatants, zones: [zone], revision: 1 }));
   const data: ZoneMoveSheetData = {
     campaignId: 'c',
     encounterId: 'enc',
@@ -76,7 +84,7 @@ async function open(
             fog: null,
           },
     state: {
-      encounter: signal(encounter({ combatants, zones: [zone] })),
+      encounter: combat,
       apply: vi.fn(),
     } as never,
   };
@@ -112,7 +120,25 @@ async function open(
     confirm().click();
     await settle(fixture);
   };
-  return { fixture, el, preview, move, confirm, off, summary, status, alert, pick, tap, send };
+  const update = async (over: Parameters<typeof encounter>[0]) => {
+    combat.set(encounter({ combatants, zones: [zone], ...over }));
+    await settle(fixture);
+  };
+  return {
+    fixture,
+    el,
+    preview,
+    move,
+    confirm,
+    off,
+    summary,
+    status,
+    alert,
+    pick,
+    tap,
+    send,
+    update,
+  };
 }
 
 describe('ZoneMoveSheet for the sphere on a map', () => {
@@ -123,7 +149,7 @@ describe('ZoneMoveSheet for the sphere on a map', () => {
     expect(s.off()).toBe(true);
     expect(plain(s.confirm().textContent)).toBe('Mover a zona');
     expect(plain(s.el.querySelector('.frame__sub')?.textContent)).toBe(
-      'Para onde? Até 9 m do ponto atual. Gasta a ação de Brisa. As setas movem o quadrado.',
+      'Para onde? Até 9 m do ponto atual. Gasta a ação bônus de Brisa. As setas movem o quadrado.',
     );
   });
 
@@ -142,6 +168,57 @@ describe('ZoneMoveSheet for the sphere on a map', () => {
     await s.pick(8);
     expect(s.off()).toBe(true);
     expect(s.summary()).toBe('');
+    await s.send();
+    expect(s.move).not.toHaveBeenCalled();
+  });
+
+  it('asks again when the combat changes, and says whom it now hits', async () => {
+    let held = false;
+    const s = await open({
+      preview: async (col) =>
+        held
+          ? answer({ origin: { col: col - 1, row: 4 }, rammedId: 'tor' })
+          : answer({ origin: { col, row: 4 } }),
+    });
+    await s.pick(8);
+    expect(plain(s.confirm().textContent)).toBe('Mover a zona');
+    held = true;
+    await s.update({ revision: 2 });
+    expect(s.preview).toHaveBeenCalledTimes(2);
+    expect(plain(s.confirm().textContent)).toBe('Mover e bater');
+    expect(s.summary()).toContain('Tor está nesse espaço.');
+  });
+
+  it('scrolls to a new summary, not at every update of the combat', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    const s = await open();
+    await s.pick(8);
+    expect(scroll).toHaveBeenCalledTimes(1);
+    await s.update({});
+    expect(scroll).toHaveBeenCalledTimes(1);
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+  });
+
+  it("says the server's refusal of the move with the sphere's words and keeps the pick", async () => {
+    const s = await open({
+      move: () =>
+        Promise.reject(
+          new ConnectError('far', Code.FailedPrecondition, undefined, [
+            {
+              desc: EncounterBlockedSchema,
+              value: create(EncounterBlockedSchema, {
+                reason: EncounterBlockedReason.TARGET_OUT_OF_REACH,
+                missingFt: 5,
+              }),
+            },
+          ]),
+        ),
+    });
+    await s.pick(8);
+    await s.send();
+    expect(s.alert()).toContain('Longe demais: a esfera anda até 9 m do ponto atual.');
+    expect(s.summary()).toContain('6 m · 4 quadrados');
   });
 
   it('asks nothing on the square it stands on, or past the range', async () => {
@@ -217,6 +294,16 @@ describe('ZoneMoveSheet for the sphere without a map', () => {
     await s.send();
     expect(s.move).toHaveBeenCalledWith('c', 'enc', 'z1', { rammedId: '' });
     expect(s.preview).not.toHaveBeenCalled();
+  });
+
+  it('draws nobody as a dashed ring and goes back to it when the one chosen leaves', async () => {
+    const s = await open({ map: false });
+    expect(plain(s.el.querySelector('.target .nobody')?.textContent)).toBe('–');
+    await s.tap(3);
+    await s.update({ combatants: combatants.slice(0, 2) });
+    expect(s.status()).toBe('A esfera muda de lugar e não bate em ninguém.');
+    await s.send();
+    expect(s.move).toHaveBeenCalledWith('c', 'enc', 'z1', { rammedId: '' });
   });
 
   it('rams the one chosen', async () => {

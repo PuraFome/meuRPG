@@ -8,6 +8,7 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -96,6 +97,7 @@ export class ZoneMoveSheet {
     () => this.data.state.encounter()?.zones.find((z) => z.id === this.data.zoneId) ?? null,
   );
   protected readonly combatants = computed(() => this.data.state.encounter()?.combatants ?? []);
+  private readonly revision = computed(() => this.data.state.encounter()?.revision);
   protected readonly title = computed(() => {
     return zoneMoveTitle(this.zone()?.spellNamePt ?? '');
   });
@@ -202,6 +204,13 @@ export class ZoneMoveSheet {
 
   constructor() {
     effect(() => this.sheet.lock(this.busy()));
+    // The combat changed under the sheet: where the sphere stops and whom it hits are asked again for the square picked.
+    const opened = this.revision();
+    effect(() => {
+      if (this.revision() !== opened) {
+        untracked(() => this.askAgain());
+      }
+    });
     // The zone ended under the sheet, and what had the focus went with it.
     effect(() => {
       if (!this.zone()) {
@@ -213,12 +222,22 @@ export class ZoneMoveSheet {
   /** A square picked on the map. The sphere asks the server, unless there is nothing to ask about. */
   protected pick(square: Square): void {
     this.picked.set(square);
-    if (!this.sphere()) {
-      return;
+    if (this.sphere()) {
+      this.error.set('');
+      this.askRoll(square);
     }
-    this.error.set('');
+  }
+
+  private askRoll(square: Square): void {
     const p = this.preview();
     void this.rolls.ask(p && !p.refused && p.distanceFt > 0 ? square : null);
+  }
+
+  private askAgain(): void {
+    const at = this.picked();
+    if (at && this.sphere() && !this.busy()) {
+      this.askRoll(at);
+    }
   }
 
   protected toggle(id: string): void {

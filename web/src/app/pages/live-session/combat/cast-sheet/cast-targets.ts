@@ -118,7 +118,11 @@ export function listOverLimit(
               [attr.aria-describedby]="t.warn ? id + '-w-' + t.id : null"
               (change)="toggle.emit(t.id)"
             />
-            <app-combatant-token [initial]="initial(t.label)" [npc]="isNpc(t.id) && !isCreature(t.id)" [creature]="isCreature(t.id)" [size]="30" />
+            @if (t.id) {
+              <app-combatant-token [initial]="initial(t.label)" [npc]="isNpc(t.id) && !isCreature(t.id)" [creature]="isCreature(t.id)" [size]="30" />
+            } @else {
+              <span class="nobody" aria-hidden="true">–</span>
+            }
             <span class="target__text">
               <b class="target__name">{{ t.label }}</b>
               <span class="target__sub">{{ t.sub }}</span>
