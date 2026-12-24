@@ -73,7 +73,7 @@ func TestSpaceRoomTheMastersRefusalSaysTheSideOfABigCreature(t *testing.T) {
 	}
 }
 
-func TestSpaceRoomATokensBigCreatureGoesWhereItFits(t *testing.T) {
+func TestSpaceRoomABigCreatureStandsOnItsTokenOnlyWithRoom(t *testing.T) {
 	t.Parallel()
 	g := link.Grid{Columns: 12, Rows: 10}
 	x, y := centerOf(g, 4, 4)
@@ -85,7 +85,10 @@ func TestSpaceRoomATokensBigCreatureGoesWhereItFits(t *testing.T) {
 			shut = append(shut, grid.Square{Col: col, Row: row})
 		}
 	}
-	far := spaceFighter("big", "large", 3, 3) // its far square is the token's
+	far := spaceFighter("big", "large", 3, 3)     // its far square is the token's
+	near := spaceFighter("goblin", "small", 5, 5) // on the far square of a Large creature on the token
+	fallen := near
+	fallen.Defeated = true
 	for _, tc := range []struct {
 		name    string
 		size    string
@@ -94,10 +97,12 @@ func TestSpaceRoomATokensBigCreatureGoesWhereItFits(t *testing.T) {
 		want    *grid.Square
 	}{
 		{"room on the token", "large", floorOf(12, 10), nil, &grid.Square{Col: 4, Row: 4}},
-		{"a wall under it", "large", walled, nil, &grid.Square{Col: 3, Row: 3}},
-		{"no room within four", "large", floorOf(12, 10, shut...), nil, nil},
+		{"a wall under one square of it", "large", walled, nil, nil},
+		{"a creature under one square of it", "large", floorOf(12, 10), []playdb.Combatant{near}, nil},
+		{"a defeated one there", "large", floorOf(12, 10), []playdb.Combatant{fallen}, &grid.Square{Col: 4, Row: 4}},
 		{"one square on a wall, as before", "medium", floorOf(12, 10, shut...), nil, &grid.Square{Col: 4, Row: 4}},
 		{"one square on a big creature's square", "medium", floorOf(12, 10), []playdb.Combatant{far}, nil},
+		{"one square beside another", "medium", floorOf(12, 10), []playdb.Combatant{near}, &grid.Square{Col: 4, Row: 4}},
 	} {
 		row := playdb.InsertCombatantParams{Size: tc.size}
 		placeOnToken(&row, &joining{grid: g, tokens: tokens, terrain: tc.terrain, all: tc.all}, "c")
