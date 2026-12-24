@@ -48,7 +48,7 @@ import {
 } from './scene-support';
 import { createCapitaoRPC, createMiraRPC, playedCombatRPC, putOnStageRPC, uploadPortrait } from './stage-support';
 import { beginFogCombat, tableForFog } from './fog-support';
-import { authStatePath, callRPC, newSignedInContext, openActionTab, viaTargetList } from './support';
+import { authStatePath, callRPC, newSignedInContext, openActionTab, viaTargetList, pensantus } from './support';
 import { rollsTable, vex } from './combat-rolls-support';
 import { alliedTable, closeSheet, contestRPC, idOf, typeD20 } from './contests-support';
 import { trapRPC } from './trap-support';
@@ -78,7 +78,8 @@ import {
   tableForPuzzles,
   trapPointRPC,
 } from './puzzles-support';
-import { beginTheatreRPC, fallProneRPC, secondPlayer, theatreTable, torenTurn } from './theatre-support';
+import { beginTheatreRPC, fallProneRPC, secondPlayer, startTheatreRPC, theatreTable, torenTurn } from './theatre-support';
+import { readyAttackRPC, readiedOf, readyRPC } from './ready-support';
 import { pickRadio } from './move-support';
 import { brisa, brisaSheet, dalila, dalilaSheet } from './combat-support';
 import { featShotScale } from './feat-options-support';
@@ -1431,6 +1432,82 @@ for (const [scheme, label] of [
 }
 
 /** "Saltar" and prone without a map (#1170, #1164): the player's "Gastar movimento" in each state and the master's "Movimento". */
+/** The same on the player's cast sheet, the window of a readied attack and the master's NPC card: each draws the chips on its own. */
+async function scanTheatreDistanceRoads(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const caster = await theatreTable(browser, 'Acessibilidade distância magia', {
+    build: pensantus,
+    sheet: { ...pensantusCasting, knownSpellKeys: [...pensantusCasting.knownSpellKeys, 'spell:scorching-ray'], preparedSpellKeys: [...pensantusCasting.preparedSpellKeys, 'spell:scorching-ray'] },
+  });
+  const where = `(${colorScheme}, ${width}px)`;
+  const dress = async (t: typeof caster) => {
+    for (const page of [t.m, t.p]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme });
+      await openSessionPage(page, t.campaignId);
+    }
+  };
+  try {
+    const { m, p, table, campaignId } = caster;
+    const enc = await startTheatreRPC(m, table, [{ characterId: table.goblinId, count: 1, hidden: false }]);
+    await dress(caster);
+    await waitForEncounterRevision([m, p], await beginTheatreRPC(m, table, enc, { Pensantus: 20, Goblin: 5 }));
+    await p.getByRole('button', { name: /Raio Ardente/ }).click();
+    await p.getByRole('button', { name: 'Pôr um raio em Goblin' }).click();
+    await expect(p.getByRole('radiogroup', { name: 'Distância de Goblin' })).toBeVisible();
+    await expectScreenPasses(p, `A distância do alvo, na folha de conjurar ${where}`);
+    await endOpenSessionRPC(m, campaignId);
+  } finally {
+    await caster.done();
+  }
+
+  const fighter = await theatreTable(browser, 'Acessibilidade distância preparada', { sheet: { weaponKeys: ['equipment:dagger'], armorKey: 'equipment:chain-mail' } });
+  try {
+    const { m, p, campaignId } = fighter;
+    await dress(fighter);
+    const begun = await torenTurn(fighter);
+    const who = begun.combatants.find((c) => c.label === 'Toren')!;
+    const goblin = begun.combatants.find((c) => c.label === 'Goblin')!;
+    const scope = { campaignId, encounterId: begun.id };
+    await readyAttackRPC(p, campaignId, begun, 'Toren', goblin.id);
+    await combatRPC(p, 'EndTurn', { ...scope, expectedCombatantId: who.id });
+    const now = await getEncounterRPC(m, campaignId);
+    const readied = readiedOf(now.combatants.find((c) => c.id === who.id)!)!;
+    await readyRPC(m, 'FireReadied', { ...scope, readiedId: readied.id });
+    await expect(p.getByRole('alertdialog').getByRole('radiogroup', { name: /^Distância de/ })).toBeVisible();
+    await expectScreenPasses(p, `A distância do alvo, no ataque preparado ${where}`);
+  } finally {
+    await fighter.done();
+  }
+
+  const master = await theatreTable(browser, 'Acessibilidade distância mestre');
+  try {
+    const { m, table, campaignId } = master;
+    const started = await callRPC(m, 'meurpg.play.v1.CombatService/StartEncounter', {
+      campaignId,
+      idempotencyKey: crypto.randomUUID(),
+      name: 'Emboscada na estrada',
+      participants: [],
+      monsters: [{ creatureKey: 'creature:goblin', count: 1 }],
+      monstersHidden: false,
+      mode: 'ENCOUNTER_MODE_THEATRE',
+    });
+    expect(started.ok(), await started.text()).toBeTruthy();
+    await dress(master);
+    await waitForEncounterRevision([m], await beginTheatreRPC(m, table, (await started.json()).encounter, { Goblin: 20, Toren: 5 }));
+    await m.getByRole('radio', { name: /Arco curto/ }).click();
+    await expect(m.getByRole('radiogroup', { name: 'Distância de Toren' })).toBeVisible();
+    await expectScreenPasses(m, `A distância do alvo, no cartão do NPC ${where}`);
+  } finally {
+    await master.done();
+  }
+}
+
+for (const [scheme, width, label] of [['light', 1280, 'claro, no desktop'], ['dark', 390, 'escuro, no celular']] as const) {
+  test(`a distância do alvo na conjuração, na ação preparada e no cartão do NPC passa no axe no tema ${label}`, { tag: ['@a11y', '@MR-025', '@RN-25'] }, async ({ browser }) => {
+    await scanTheatreDistanceRoads(browser, scheme, width);
+  });
+}
+
 /** How far the target is, on the player's attack sheet (#1165): a dagger, so the sheet opens on "Junto" and reaches long and beyond. */
 async function scanTheatreDistance(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
   const t = await theatreTable(browser, 'Acessibilidade distância', { sheet: { weaponKeys: ['equipment:dagger'], armorKey: 'equipment:chain-mail' } });
