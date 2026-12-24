@@ -26,16 +26,25 @@ func TestTheDistanceOfATargetTellsNothingHidden(t *testing.T) {
 	seen, _ := w.npc("distance-seen", sheet)
 	hostile, hostileName := w.npc("distance-hostile", sheet)
 	ally, allyName := w.npc("distance-ally", sheet)
+	// Toren's wolf has Pack Tactics: it fights beside its owner, played by Caio.
+	must(m.characters.GiveCreature(ctx, rq(&charactersv1.GiveCreatureRequest{CampaignId: w.campaign, CharacterId: w.toren.GetId(), MonsterKey: "monster:wolf", Name: "Presa"})))
 	e := must(m.combat.StartEncounter(ctx, rq(&playv1.StartEncounterRequest{
 		CampaignId: w.campaign, IdempotencyKey: newKey(), Name: "Emboscada", Mode: playv1.EncounterMode_ENCOUNTER_MODE_THEATRE,
 		Participants: []*playv1.Participant{{CharacterId: seen.GetId()}, {CharacterId: hostile.GetId()}, {CharacterId: ally.GetId()}},
 	}))).GetEncounter()
-	ids := map[string]string{}
+	ids, wolf := map[string]string{}, ""
 	for _, c := range e.GetCombatants() {
-		ids[c.GetCharacterId()] = c.GetId()
+		if c.GetLabel() == "Presa" {
+			wolf = c.GetId()
+		} else {
+			ids[c.GetCharacterId()] = c.GetId()
+		}
 		face := int32(1)
-		if c.GetCharacterId() == w.toren.GetId() {
+		switch {
+		case c.GetId() == wolf:
 			face = 20
+		case c.GetCharacterId() == w.toren.GetId():
+			face = 18
 		}
 		must(m.combat.SubmitInitiative(ctx, rq(&playv1.SubmitInitiativeRequest{
 			CampaignId: w.campaign, EncounterId: e.GetId(), CombatantId: c.GetId(), IdempotencyKey: newKey(),
@@ -64,13 +73,31 @@ func TestTheDistanceOfATargetTellsNothingHidden(t *testing.T) {
 		return res.Msg, nil
 	}
 
+	// Pack Tactics: the attacker is a wolf of the player's, and the only ally beside its target is hidden.
+	must(m.combat.SetCombatantCover(ctx, rq(&playv1.SetCombatantCoverRequest{
+		CampaignId: w.campaign, EncounterId: e.GetId(), CombatantId: target, IdempotencyKey: newKey(),
+		Cover: playv1.CoverDegree_COVER_DEGREE_NONE, SetBeside: true, BesideIds: []string{friend},
+	})))
+	wolfOptions := must2(options(w.caio, wolf))
+	text := jsonOf(wolfOptions)
+	requireHolds(t, w.caio.name, "the wolf's turn options", text, []string{"Outra fonte"})
+	requireClean(t, w.caio.name, "the wolf's turn options", text, hidden)
+	bite := must(w.caio.combat.RollAttack(ctx, rq(&playv1.RollAttackRequest{
+		CampaignId: w.campaign, EncounterId: e.GetId(), AttackerId: wolf, AttackKey: wolfOptions.GetAttackTargets()[0].GetAttackKey(), TargetId: target,
+		IdempotencyKey: newKey(), Roll: &playv1.RollAttackRequest_RollInApp{RollInApp: true},
+	})))
+	answer := jsonOf(bite)
+	requireHolds(t, w.caio.name, "the wolf's roll", answer, []string{"Outra fonte", "ROLL_MODE_ADVANTAGE"})
+	requireClean(t, w.caio.name, "the wolf's roll", answer, hidden)
+	passTo(t, w, e.GetId(), toren)
+
 	// The master reads the choices and every creature.
 	masters := jsonOf(must2(options(m, toren)))
 	requireHolds(t, m.name, "the turn options", masters, []string{`"distances":`, `"atDistance":`, foe, friend})
 
 	// The attacker's player reads the choices and the entries, with the hostile as an unnamed source.
 	own := must2(options(w.caio, toren))
-	text := jsonOf(own)
+	text = jsonOf(own)
 	requireHolds(t, w.caio.name, "his turn options", text, []string{`"distances":`, `"atDistance":`, "Outra fonte"})
 	requireClean(t, w.caio.name, "his turn options", text, hidden)
 	key := ""
@@ -119,7 +146,7 @@ func TestTheDistanceOfATargetTellsNothingHidden(t *testing.T) {
 	requireClean(t, w.caio.name, "the refusal of a hidden target", err.Error(), hidden)
 
 	res := must2(roll(w.caio, playv1.AttackDistance_ATTACK_DISTANCE_IN_REACH, target))
-	answer := jsonOf(res)
+	answer = jsonOf(res)
 	requireClean(t, w.caio.name, "his roll", answer, hidden)
 	logs := ""
 	for _, p := range []*person{w.caio, w.ana} {
@@ -133,6 +160,20 @@ func TestTheDistanceOfATargetTellsNothingHidden(t *testing.T) {
 	if !strings.Contains(answer, "Outra fonte") {
 		t.Errorf("his roll holds no \"Outra fonte\", so the scan proves nothing: %s", answer)
 	}
+}
+
+// passTo passes the turns until the combatant's.
+func passTo(t *testing.T, w *world, encounter, who string) {
+	t.Helper()
+	ctx, m := t.Context(), w.master
+	for range 12 {
+		e := must(m.combat.GetEncounter(ctx, rq(&playv1.GetEncounterRequest{CampaignId: w.campaign}))).GetEncounter()
+		if e.GetCurrentCombatantId() == who {
+			return
+		}
+		must(m.combat.EndTurn(ctx, rq(&playv1.EndTurnRequest{CampaignId: w.campaign, EncounterId: encounter, ExpectedCombatantId: e.GetCurrentCombatantId(), IdempotencyKey: newKey(), DiscardPendingDamage: true})))
+	}
+	t.Fatalf("the turn of %s never came", who)
 }
 
 func must2[T any](v T, err error) T {
