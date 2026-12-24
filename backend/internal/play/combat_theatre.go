@@ -442,7 +442,7 @@ func errNoOpportunity(msg string) error {
 // mover, awake, with its reaction (an NPC's spent one is noted for the warning), able to attack with it and holding
 // a melee attack, not surprised; and a mover that is still there to be attacked (not defeated,
 // not hidden, not after the Disengage action). The reactor must sense the mover, the ranges
-// counting on a map; it does not look at reach, light, walls or fog: the master says who left whose reach.
+// counting on a map; it does not look at reach, light, walls, fog, clouds or Darkness: the master says who left whose reach.
 func (s *Service) checkReactor(ctx context.Context, c *combatTx, cs []playdb.Combatant, reactor, mover playdb.Combatant) error {
 	switch {
 	case mover.Defeated:
