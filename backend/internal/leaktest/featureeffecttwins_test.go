@@ -8,6 +8,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
+	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 )
@@ -72,9 +73,35 @@ func readFeatureEffect(t *testing.T, conditions []string, audience rulesv1.Table
 		t.Fatalf("the table screen's order has no %q, so its comparison proves nothing", name)
 	}
 	combat := proto.CloneOf(screen.GetStage().GetCombat())
-	combat.Map = nil // its ids are each table's own
+	clearOwnIDs(combat.GetMap())
 	out.reads["screen"] = combat.String()
 	return out
+}
+
+// clearOwnIDs clears what each table draws of its own in the screen's map: the ids, the addresses made of them, the
+// times and the revision, which is a hash over them. The points and the tokens are put in an order without the ids.
+func clearOwnIDs(m *playv1.TvMap) {
+	if m == nil {
+		return
+	}
+	m.Revision = 0
+	if mp := m.GetMap().GetMap(); mp != nil {
+		mp.Id, mp.CampaignId, mp.CreatedAt, mp.UpdatedAt = "", "", nil, nil
+		if img := mp.GetImage(); img != nil {
+			img.Id, img.Url, img.ThumbnailUrl = "", "", ""
+		}
+	}
+	for _, p := range m.GetMap().GetPoints() {
+		p.Id, p.MapId, p.CreatedAt, p.UpdatedAt = "", "", nil, nil
+	}
+	for _, tk := range m.GetMap().GetTokens() {
+		tk.MapId, tk.CharacterId, tk.CreatureId, tk.UpdatedAt = "", "", "", nil
+	}
+	slices.SortFunc(m.GetMap().GetPoints(), func(a, b *mapsv1.MapPoint) int { return strings.Compare(a.String(), b.String()) })
+	slices.SortFunc(m.GetMap().GetTokens(), func(a, b *mapsv1.MapToken) int { return strings.Compare(a.String(), b.String()) })
+	if v := m.GetVision(); v != nil {
+		v.TilesPath = ""
+	}
 }
 
 // effectOn is what a combatant says of the effects on it: its conditions, their names, chips and cards.

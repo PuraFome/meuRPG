@@ -6,6 +6,7 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 )
 
 // Which movement fires the mark (#868). These tests need the database.
@@ -96,20 +97,51 @@ func TestADismountFiresTheRidersMark(t *testing.T) {
 	p.npcs = append(p.npcs, &playv1.Participant{CharacterId: a.capitao.GetId()})
 	p.npcRolls = []int{6, 3}
 	p.reveal = append(p.reveal, "Capitão Goblin")
-	p.at["Capitão Goblin"] = [2]int32{5, 3}
+	p.at["Capitão Goblin"] = [2]int32{3, 4}
 	p.at["Brisa"] = [2]int32{8, 8}
 	e := a.startInOrder(t, p)
 	a.markHit(t, a.caio, e, "Toren", "Goblin")
-	a.execSQL(t, `UPDATE combatants SET mounted_on_id = $1, grid_col = 5, grid_row = 3 WHERE id = $2`, a.id(t, "Capitão Goblin"), a.id(t, "Goblin"))
+	a.execSQL(t, `UPDATE combatants SET action_used = false, attacks_made = 0 WHERE id = $1`, a.id(t, "Toren"))
+	a.markHit(t, a.caio, e, "Toren", "Capitão Goblin")
+	a.execSQL(t, `UPDATE combatants SET mounted_on_id = $1, grid_col = 3, grid_row = 4 WHERE id = $2`, a.id(t, "Capitão Goblin"), a.id(t, "Goblin"))
 	e = a.passTo(t, e, "Goblin")
 	a.wantEffects(t, e, "before the dismount", "Goblin", emberKey, 1)
 	if _, err := a.master.combat.DismountCombatant(t.Context(), connect.NewRequest(&playv1.DismountCombatantRequest{
-		CampaignId: a.campaignID, EncounterId: e.GetId(), RiderId: a.id(t, "Goblin"), Col: 5, Row: 4, IdempotencyKey: newKey(),
+		CampaignId: a.campaignID, EncounterId: e.GetId(), RiderId: a.id(t, "Goblin"), Col: 4, Row: 4, IdempotencyKey: newKey(),
 	})); err != nil {
 		t.Fatalf("DismountCombatant() error = %v", err)
 	}
 	a.wantEffects(t, e, "after the dismount", "Goblin", emberKey, 0)
+	a.wantEffects(t, e, "after the dismount, the mount", "Capitão Goblin", emberKey, 1)
 	a.wantWaiting(t, a.caio, e, "Toren", "after the dismount", 1)
+	a.undoLast(t, e)
+	a.wantEffects(t, e, "after the undo", "Goblin", emberKey, 1)
+	a.wantWaiting(t, a.caio, e, "Toren", "after the undo", 0)
+}
+
+// Getting on a mount spends the rider's movement and leaves its square: it fires too.
+func TestMountingFiresTheRidersMark(t *testing.T) {
+	t.Parallel()
+	a := markParty(t, 5)
+	ogre := a.master.sizedNPC(t, a.campaignID, "Ogro", 59, 11, rulesv1.CreatureSize_CREATURE_SIZE_LARGE)
+	p := a.markPlan(goblinThenBrisa)
+	p.npcs = append(p.npcs, &playv1.Participant{CharacterId: ogre.GetId()})
+	p.npcRolls = []int{6, 2}
+	p.reveal = append(p.reveal, "Ogro")
+	p.at["Ogro"] = [2]int32{5, 3}
+	p.at["Brisa"] = [2]int32{8, 8}
+	e := a.startInOrder(t, p)
+	a.markHit(t, a.caio, e, "Toren", "Goblin")
+	a.execSQL(t, `UPDATE combatants SET mount_kind = 'independent' WHERE id = $1`, a.id(t, "Ogro"))
+	e = a.passTo(t, e, "Goblin")
+	a.wantEffects(t, e, "before the mount", "Goblin", emberKey, 1)
+	if _, err := a.master.combat.MountCombatant(t.Context(), connect.NewRequest(&playv1.MountCombatantRequest{
+		CampaignId: a.campaignID, EncounterId: e.GetId(), RiderId: a.id(t, "Goblin"), MountId: a.id(t, "Ogro"), IdempotencyKey: newKey(),
+	})); err != nil {
+		t.Fatalf("MountCombatant() error = %v", err)
+	}
+	a.wantEffects(t, e, "after the mount", "Goblin", emberKey, 0)
+	a.wantWaiting(t, a.caio, e, "Toren", "after the mount", 1)
 	a.undoLast(t, e)
 	a.wantEffects(t, e, "after the undo", "Goblin", emberKey, 1)
 	a.wantWaiting(t, a.caio, e, "Toren", "after the undo", 0)
