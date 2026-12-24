@@ -9,7 +9,8 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
-// Who drops to 0 hit points loses every pair, however the change that dropped them ran.
+// A creature of the master's that drops to 0 hit points has no word said of it, however the change that dropped it ran: its
+// pairs are out of the count while it is defeated, and there when it stands again.
 
 // heal gives a combatant that is not a player's some hit points back.
 func (a *armed) heal(t *testing.T, e *playv1.Encounter, label string) {
@@ -65,7 +66,7 @@ func heldAgainstBardo(t *testing.T, race string, face int32) (*armed, *playv1.En
 }
 
 // The change that drops the bard releases the held attack, which stops to ask about the halfling's natural 1.
-func TestBeside_AFallIsSaidWhenTheReleasedAttackAsksAQuestion(t *testing.T) {
+func TestBeside_ACreatureDroppedAsTheReleasedAttackAsksKeepsItsPairs(t *testing.T) {
 	t.Parallel()
 	a, e, bardo := heldAgainstBardo(t, "race:halfling", 1)
 	if _, err := a.adjustHP(t, e, "Bardo", damageHP(999)); err != nil {
@@ -74,29 +75,30 @@ func TestBeside_AFallIsSaidWhenTheReleasedAttackAsksAQuestion(t *testing.T) {
 	if byLabel(t, a.get(t, a.caio), "Pipo").GetHeldRollOffer() == nil {
 		t.Fatal("the replayed attack asks nothing")
 	}
-	if said := a.fallsSaid(t, bardo); len(said) != 1 {
-		t.Errorf("the events that say the bard fell = %v, want one", said)
+	if said := a.fallsSaid(t, bardo); len(said) != 0 {
+		t.Errorf("the events that say the bard fell = %v, want none", said)
 	}
+	a.wantBeside(t, "with the bard at 0", map[string][]string{"Pipo": {}})
 	a.heal(t, e, "Bardo")
-	a.wantBeside(t, "after the fall and the heal", map[string][]string{"Pipo": {}})
+	a.wantBeside(t, "after the fall and the heal", map[string][]string{"Pipo": {"Bardo"}})
 }
 
-// The same change with a replay that resolves says the fall once, in the change's own event.
-func TestBeside_AFallIsSaidOnceWhenTheReleasedAttackResolves(t *testing.T) {
+// The same change with a replay that resolves puts its own pair on beside the bard's.
+func TestBeside_ACreatureDroppedAsTheReleasedAttackResolvesKeepsItsPairs(t *testing.T) {
 	t.Parallel()
 	a, e, bardo := heldAgainstBardo(t, "race:human", 15)
 	if _, err := a.adjustHP(t, e, "Bardo", damageHP(999)); err != nil {
 		t.Fatalf("AdjustCombatantHitPoints() error = %v", err)
 	}
-	if said := a.fallsSaid(t, bardo); len(said) != 1 || said[0] != eventHitPointsAdjusted {
-		t.Errorf("the events that say the bard fell = %v, want the hit points' own alone", said)
+	if said := a.fallsSaid(t, bardo); len(said) != 0 {
+		t.Errorf("the events that say the bard fell = %v, want none", said)
 	}
 	a.heal(t, e, "Bardo")
-	a.wantBeside(t, "after the fall and the heal", map[string][]string{"Pipo": {"Goblin"}})
+	a.wantBeside(t, "after the fall and the heal", map[string][]string{"Pipo": {"Bardo", "Goblin"}})
 }
 
-// Removing the combatant whose turn it is passes the turn, and the next one burns at the start of its own and falls.
-func TestBeside_AFallAtTheStartOfTheTurnARemovalPassesIsSaid(t *testing.T) {
+// Removing the combatant whose turn it is passes the turn, and the next one burns at the start of its own and falls (a creature's).
+func TestBeside_ACreatureDroppedAtTheStartOfTheTurnARemovalPassesKeepsItsPairs(t *testing.T) {
 	t.Parallel()
 	a := newBesideParty(t)
 	e := a.start(t, plan{
@@ -115,11 +117,11 @@ func TestBeside_AFallAtTheStartOfTheTurnARemovalPassesIsSaid(t *testing.T) {
 		t.Fatalf("Goblin 2 has %d hit points after the turn passed, want 0", hp)
 	}
 	a.heal(t, e, "Goblin 2")
-	a.wantBeside(t, "after the fall and the heal", map[string][]string{"Toren": {}})
+	a.wantBeside(t, "after the fall and the heal", map[string][]string{"Toren": {"Goblin 2"}})
 }
 
 // Ending a concentration dismisses the conjured creature whose turn it is, and the bandit after it burns and falls.
-func TestBeside_AFallAtTheStartOfTheTurnADismissalPassesIsSaid(t *testing.T) {
+func TestBeside_ACreatureDroppedAtTheStartOfTheTurnADismissalPassesKeepsItsPairs(t *testing.T) {
 	t.Parallel()
 	a := newSummoners(t)
 	e := a.banditFight(t, plan{players: map[string]int32{"Pensantus": 20, "Sálvia": 15, "Toren": 12}, theatre: true})
@@ -145,7 +147,7 @@ func TestBeside_AFallAtTheStartOfTheTurnADismissalPassesIsSaid(t *testing.T) {
 		t.Fatalf("the bandit has %d hit points after the turn passed, want 0", now)
 	}
 	a.heal(t, e, banditLabel)
-	a.wantBeside(t, "after the fall and the heal", map[string][]string{"Toren": {}})
+	a.wantBeside(t, "after the fall and the heal", map[string][]string{"Toren": {banditLabel}})
 }
 
 // The master's correction of a bard's hit points releases the damage held for its Cutting Words: the bard's pairs go.
@@ -178,7 +180,7 @@ func TestBeside_AFallByVitalsThatReleasesAHeldDamageIsSaid(t *testing.T) {
 
 // The master's correction ends the concentration behind the saving throw a turn waited for: the turn passes outside any change to the combat,
 // and the Goblin burns at the start of its own and falls.
-func TestBeside_AFallAtTheStartOfTheTurnACorrectionPassesIsSaid(t *testing.T) {
+func TestBeside_ACreatureDroppedAtTheStartOfTheTurnACorrectionPassesKeepsItsPairs(t *testing.T) {
 	t.Parallel()
 	a := fighterTable(t, "")
 	e := a.start(t, plan{
@@ -208,5 +210,5 @@ func TestBeside_AFallAtTheStartOfTheTurnACorrectionPassesIsSaid(t *testing.T) {
 		t.Fatalf("the Goblin has %d hit points after the turn passed, want 0", now)
 	}
 	a.heal(t, e, "Goblin")
-	a.wantBeside(t, "after the fall and the heal", map[string][]string{"Brisa": {}})
+	a.wantBeside(t, "after the fall and the heal", map[string][]string{"Brisa": {"Goblin"}})
 }

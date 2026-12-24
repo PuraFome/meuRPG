@@ -409,9 +409,6 @@ func (s *Service) followVitalsInCombat(ctx context.Context, tx pgx.Tx, h *hints,
 	}); err != nil {
 		return false, err
 	}
-	if err := sayCharacterFell(ctx, c, change); err != nil {
-		return false, err
-	}
 	if err := s.settleAndTell(ctx, c); err != nil {
 		return false, err
 	}
@@ -425,7 +422,7 @@ func (s *Service) settleAndTell(ctx context.Context, c *combatTx) error {
 	if err := s.settleChange(ctx, c); err != nil {
 		return err
 	}
-	if _, _, err := s.keepFallen(ctx, c, "", nil); err != nil { // who fell at the start of a turn this let pass
+	if _, err := sayDropped(ctx, c, "", nil); err != nil { // who dropped in it, and at the start of a turn this let pass
 		return err
 	}
 	if err := flushZoneLines(ctx, c); err != nil { // what a replayed action left on the map's areas

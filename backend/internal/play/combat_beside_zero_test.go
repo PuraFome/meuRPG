@@ -140,5 +140,5 @@ func TestBeside_APairOfOneSideIsNotBesideForTheRoll(t *testing.T) {
 	}
 	e = a.passTo(t, e, "Pensantus")
 	_, err := a.attack(t, a.ana, e, "Pensantus", fireBolt, "Goblin", far(farBeside, d20(10)))
-	wantCode(t, "a player's beside of an ally", err, connect.CodeFailedPrecondition)
+	wantCode(t, "a player's beside of an ally", err, connect.CodePermissionDenied)
 }

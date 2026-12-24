@@ -2,6 +2,7 @@ package play
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -171,7 +172,11 @@ func TestBeside_AFallTakesThePairsOff(t *testing.T) {
 			a.mustBeside(t, e, "Goblin", "Toren")
 			a.wantBeside(t, "the setup", map[string][]string{"Toren": {"Goblin"}})
 			fall(t, a, e)
-			a.wantBeside(t, "after the fall", map[string][]string{"Toren": {}, "Goblin": {}})
+			want := map[string][]string{"Toren": {}, "Goblin": {}}
+			if strings.HasPrefix(name, "a goblin") { // a creature that stands again is where it was
+				want = map[string][]string{"Toren": {"Goblin"}, "Goblin": {"Toren"}}
+			}
+			a.wantBeside(t, "after the fall and what follows it", want)
 		})
 	}
 }

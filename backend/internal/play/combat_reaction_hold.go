@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 
 	"connectrpc.com/connect"
@@ -130,11 +129,6 @@ func (s *Service) writeAmbient(ctx context.Context, a *ambient, w combatWrite, d
 	before := c.endedMark() // what the answers of the windows ended stays with the answer's event
 	restoreFell := c.setFellAside()
 	defer restoreFell()
-	outer := c.standing // the replay reads its own: who fell before it is the change's to say
-	defer func() { c.standing = outer }()
-	if err := s.standingOf(ctx, c, w.kind, nil); err != nil {
-		return combatResult{}, err
-	}
 	payload, err := do(c)
 	if err != nil {
 		return combatResult{}, err
@@ -155,17 +149,13 @@ func (s *Service) writeAmbient(ctx context.Context, a *ambient, w combatWrite, d
 	}
 	// The event of the replayed action carries no key: the request's own key
 	// belongs to the event that held it.
-	said, fell, err := s.keepFallen(ctx, c, w.kind, ev)
+	said, err := sayDropped(ctx, c, w.kind, ev)
 	if err != nil {
 		return combatResult{}, err
 	}
 	ev, _ = said.(actionEvent) // the same event, with who fell in it
 	if err := insertEvent(ctx, c, w.kind, &w.m.UserID, nil, c.keepRules(c.takeEnded(before, ev))); err != nil {
 		return combatResult{}, err
-	}
-	outer = maps.Clone(outer) // written: the change does not say them again
-	for _, id := range fell {
-		delete(outer, id)
 	}
 	return combatResult{}, connect.NewError(connect.CodeUnknown, &ambientDoneError{event: ev})
 }

@@ -296,10 +296,9 @@ type combatTx struct {
 	// lines (leaveFollowUp), which the undo takes away.
 	// hpBefore is the hit points of the combatants before an undoable change, to keep what it left (Holds).
 	hpBefore map[string]hpState
-	// standing are the hit points before a change to a combat without a map (standingOf); hpAfter the ones the change
-	// left (withHolds); besideRead who stands beside whom as last read (storedBeside).
-	standing      map[string]hpState
-	hpAfter       map[string]hpState
+	// dropped are who fell to 0 hit points in the change, without a map (fallOnDrop); besideRead who stands beside whom as
+	// last read (storedBeside).
+	dropped       []string
 	besideRead    *beside.State
 	endedEffects  []playdb.CombatantState
 	endedHolds    []playdb.CombatHold // the grapples the change ended (pruneHolds)
@@ -498,9 +497,6 @@ func (s *Service) changeInTx(ctx context.Context, tx pgx.Tx, h *hints, w combatW
 		return err
 	}
 	if err := s.snapshotHP(ctx, c, w); err != nil {
-		return err
-	}
-	if err := s.standingOf(ctx, c, w.kind, c.hpBefore); err != nil {
 		return err
 	}
 	payload, err := do(c)
@@ -793,7 +789,7 @@ func (r *changeRun) record(ctx context.Context, c *combatTx, w combatWrite, payl
 	if err != nil {
 		return err
 	}
-	if payload, _, err = c.svc.keepFallen(ctx, c, c.kind, payload); err != nil {
+	if payload, err = sayDropped(ctx, c, c.kind, payload); err != nil {
 		return err
 	}
 	if err := insertEvent(ctx, c, c.kind, &w.m.UserID, &w.key, c.keepRules(withEndedEffects(c, payload, 0))); err != nil {
@@ -842,11 +838,12 @@ func takeSince[S ~[]E, E any](list S, mark int) (since, before S) {
 }
 
 // setFellAside gives a replayed action an empty list of who fell, so that its lines and its event name its own falls alone
-// (takeFall empties the list). restore puts the falls of before back, then those the replay left on no line.
+// (takeFall empties the list), and of who dropped to 0 (sayDropped). restore puts the ones of before back, then those the
+// replay left unsaid.
 func (c *combatTx) setFellAside() (restore func()) {
-	before := slices.Clip(c.fell)
-	c.fell = nil
-	return func() { c.fell = append(before, c.fell...) }
+	before, dropped := slices.Clip(c.fell), slices.Clip(c.dropped)
+	c.fell, c.dropped = nil, nil
+	return func() { c.fell, c.dropped = append(before, c.fell...), append(dropped, c.dropped...) }
 }
 
 // takeEnded puts in a replayed action's event what the replay ended and the windows it made hold, for the undo of that

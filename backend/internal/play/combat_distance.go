@@ -74,7 +74,7 @@ func (f *attackFlow) takeAim(ctx context.Context) error {
 	if distance.Sent(said) != playv1.AttackDistance_ATTACK_DISTANCE_UNSPECIFIED && f.call.asReaction && !f.call.forfeit && f.readied == nil {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("an attack as a reaction takes no distance"))
 	}
-	stored, err := f.c.storedBeside(ctx)
+	stored, err := f.c.besideNow(ctx)
 	if err != nil {
 		return err
 	}
@@ -86,7 +86,7 @@ func (f *attackFlow) takeAim(ctx context.Context) error {
 // takeAims takes the distance of each target of a spell that rolls to hit, without a map; a spell with no
 // attack roll takes none (its mark is beyond_reach).
 func (f *castFlow) takeAims(ctx context.Context) error {
-	stored, err := f.c.storedBeside(ctx)
+	stored, err := f.c.besideNow(ctx)
 	if err != nil {
 		return err
 	}

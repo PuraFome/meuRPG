@@ -223,18 +223,6 @@ func (f *Fact) LeftAmong(mover string, read []*playv1.Combatant) []string {
 	return f.Left(mover, fighters)
 }
 
-// Fallen are those who had hit points before and have none now, in the order of the IDs.
-func Fallen[T any](before, now map[string]T, hp func(T) int32) []string {
-	var out []string
-	for id, was := range before {
-		if is, ok := now[id]; ok && hp(was) > 0 && hp(is) == 0 {
-			out = append(out, id)
-		}
-	}
-	slices.Sort(out)
-	return out
-}
-
 // WithFell is the fact, which may be nil, saying also who fell.
 func (f *Fact) WithFell(fell []string) *Fact {
 	out := Fact{}

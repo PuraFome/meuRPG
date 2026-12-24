@@ -60,8 +60,7 @@ var replayRestoredBy = map[string]string{
 	"endedZones":          "append only during a replay: the restored header hides what it added",
 	"fell":                "append only during a replay: the restored header hides what it added",
 	"endedHolds":          "append only during a replay: takeEnded puts the grapples the replay ended on its own event, so they go with it, and the restored header hides what it added",
-	"standing":            "writeAmbient puts it back on every return, without who a written event of the replay said fell (a clone); a replay only assigns a new map",
-	"hpAfter":             "assigned by withHolds, at the change's event, never written through",
+	"dropped":             "setFellAside sets it aside and puts it back; a replay only appends to its own empty one",
 	"besideRead":          "assigned anew by storedBeside, never written through: the restored header brings the read before the replay",
 }
 

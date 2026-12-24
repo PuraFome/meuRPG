@@ -53,6 +53,19 @@ func (c *combatTx) storedBeside(ctx context.Context) (beside.State, error) {
 	return *c.besideRead, nil
 }
 
+// besideNow is storedBeside as it counts now: the pairs of two on opposite sides, neither defeated.
+func (c *combatTx) besideNow(ctx context.Context) (beside.State, error) {
+	stored, err := c.storedBeside(ctx)
+	if err != nil || len(stored) == 0 {
+		return stored, err
+	}
+	cs, err := listCombatants(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	return stored.Among(beside.Sides(fightersOf(cs))), nil
+}
+
 func fightersOf(cs []playdb.Combatant) []beside.Fighter {
 	out := make([]beside.Fighter, len(cs))
 	for i, c := range cs {
@@ -67,7 +80,7 @@ func besideAfterAttack(ctx context.Context, c *combatTx, attacker playdb.Combata
 	if !isTheatre(c.enc) {
 		return nil, nil
 	}
-	stored, err := c.storedBeside(ctx)
+	stored, err := c.besideNow(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -112,80 +125,24 @@ func (d *encounterData) besideView(p *playv1.Combatant, c playdb.Combatant, v co
 	}
 }
 
-// hpUntouched are the kinds, beside the undoable ones that keep no hit points (leavesHPAlone), that
-// move none by themselves: nothing is read before a change of one. What it sets off reads its own: a
-// turn it passes (startTurn) and an action held for a reaction that it replays (writeAmbient).
-var hpUntouched = []string{
-	eventCoverSet, eventSideSet, eventSunlightSet, eventSurpriseSet, eventMonsterReactionSet, eventMountKindSet, eventConcentrationNameSet,
-	eventInitiativeSubmitted, eventInitiativeOrderSet, eventCombatantHiddenSet, eventCombatantsAdded, eventCombatantRemoved,
-	eventEncounterStarted, eventEncounterEnded, eventRollModeRequested, eventRollModeAnswered, eventOpportunityOffered,
-}
-
-// standingOf keeps the hit points before a change to a combat without a map, so that who falls in it
-// is said (keepFallen). before are the ones the change already read for its undo, nil for none.
-func (s *Service) standingOf(ctx context.Context, c *combatTx, kind string, before map[string]hpState) (err error) {
-	c.standing = nil
-	if !isTheatre(c.enc) || slices.Contains(leavesHPAlone, kind) || slices.Contains(hpUntouched, kind) {
-		return nil
-	}
-	if c.standing = before; before == nil {
-		c.standing, _, err = s.hpSnapshot(ctx, c)
-	}
-	return err
-}
-
-// keepFallen says in the change's event who dropped to 0 hit points in it: every pair of theirs goes. An
-// event whose kind cannot say it (nothing takes it back) is left as it is, and a beside_set says it.
-// fell are the ones it said.
-func (s *Service) keepFallen(ctx context.Context, c *combatTx, kind string, payload any) (said any, fell []string, err error) {
-	if len(c.standing) == 0 {
-		return payload, nil, nil
-	}
-	now := c.hpAfter // what withHolds read for the event's undo
-	if now == nil {
-		if now, _, err = s.hpSnapshot(ctx, c); err != nil {
-			return nil, nil, err
-		}
-	}
-	fell = beside.Fallen(c.standing, now, func(h hpState) int32 { return h.HP })
-	if len(fell) == 0 {
-		return payload, nil, nil
-	}
-	ev, ok := payload.(actionEvent)
-	if !ok || !slices.Contains(besideKinds, kind) {
-		return payload, fell, sayFell(ctx, c, fell)
-	}
-	ev.Beside = ev.Beside.WithFell(fell)
-	return ev, fell, nil
-}
-
 // saidBeside is an event that only says who stands beside whom: the master's alone to read.
 func (c *combatTx) saidBeside(f *beside.Fact) actionEvent {
 	return actionEvent{Round: c.enc.Round, Secret: true, Beside: f}
 }
 
-// sayFell writes a fall that the event of its change cannot say.
-func sayFell(ctx context.Context, c *combatTx, fell []string) error {
-	return insertEvent(ctx, c, eventBesideSet, &c.actorUserID, nil, c.saidBeside(&beside.Fact{Fell: fell}))
-}
-
-// sayCharacterFell is sayFell for a character whose hit points were written outside a change to the combat
-// (the master's correction, a trap's damage): a combat without a map it is in hears that it fell.
-func sayCharacterFell(ctx context.Context, c *combatTx, change vitalsChange) error {
-	if !isTheatre(c.enc) || change.before.GetHitPointsCurrent() == 0 || change.after.GetHitPointsCurrent() > 0 {
-		return nil
+// sayDropped says who dropped to 0 hit points in the change (fallOnDrop), in its event, or, for one that cannot say it
+// (nothing takes it back), in a beside_set of its own.
+func sayDropped(ctx context.Context, c *combatTx, kind string, payload any) (any, error) {
+	fell := c.dropped
+	c.dropped = nil
+	if len(fell) == 0 {
+		return payload, nil
 	}
-	cs, err := listCombatants(ctx, c)
-	if err != nil {
-		return err
+	if ev, ok := payload.(actionEvent); ok && slices.Contains(besideKinds, kind) {
+		ev.Beside = ev.Beside.WithFell(fell)
+		return ev, nil
 	}
-	var fell []string
-	for _, who := range cs {
-		if who.Kind == kindPlayer && who.CharacterID == change.characterID {
-			fell = append(fell, who.ID)
-		}
-	}
-	return sayFell(ctx, c, fell)
+	return payload, insertEvent(ctx, c, eventBesideSet, &c.actorUserID, nil, c.saidBeside(&beside.Fact{Fell: fell}))
 }
 
 // besideRun is what the master's list leaves to tell: the players whose view of it changed.
