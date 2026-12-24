@@ -112,7 +112,7 @@ On a [cantrip made with a weapon](attacks-and-damage.md#a-cantrip-made-with-a-we
 An option fits by the type of that hit damage (and by the school and "cantrip"):
 
 - a fixed bonus with no type, or of the hit's type, is on the cantrip's hit part (`CantripAdds.HitBonus`) and in its words (`cast_adds_pt`);
-- a bonus of another type, the weapon's included, is in `Attack.bonus_parts` and a part of its own;
+- a bonus of another type, the weapon's included, is in `Attack.bonus_parts` and a part of its own, with the key `cantrip-bonus:<feature key>`;
 - a die is a part of the damage step, of the hit's type when it has none, and a critical hit doubles it as it does the cantrip's dice, never a fixed bonus;
 - the second creature's damage and the move's take neither;
 - a cantrip that adds nothing to the hit at the character's level takes no bonus and no die.

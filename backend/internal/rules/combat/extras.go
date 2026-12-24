@@ -24,7 +24,10 @@ const (
 	ExtraDivineSmiteExtra = "divine-smite-extra"
 	// ExtraCastDie starts the key of the die a table feature's option adds to one damage roll of a cast
 	// ("cast-die:<feature>"); no typed damage-type sum covers it.
-	ExtraCastDie        = "cast-die:"
+	ExtraCastDie = "cast-die:"
+	// ExtraCantripBonus starts the key of an option's fixed bonus on a cantrip made with a weapon ("cantrip-bonus:<feature>"):
+	// that hit may also have the feature's extra damage, whose part has the feature's key.
+	ExtraCantripBonus   = "cantrip-bonus:"
 	ExtraHuntersMark    = "hunters-mark"
 	ExtraColossusSlayer = "colossus-slayer"
 	// The automatic lines.

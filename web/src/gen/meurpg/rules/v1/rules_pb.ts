@@ -3317,6 +3317,8 @@ export type Attack = Message<"meurpg.rules.v1.Attack"> & {
    * For a cantrip (kind SPELL): the fixed damages of other types than damage_type_key that each hit of it
    * also deals, from the character's always-on table options (spell_modifier). The bonus of the line's own
    * type, or of no type, is in `damage` and `damage_dice` instead. A critical hit does not double them.
+   * On a cantrip made with a weapon (weapon_key) they are the bonuses of another type than what the cantrip
+   * adds on the hit, the weapon's own type included; the others are in the words of cast_adds_pt.
    * Empty for every other line.
    *
    * @generated from field: repeated meurpg.rules.v1.AttackBonusPart bonus_parts = 39;

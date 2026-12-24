@@ -1207,8 +1207,12 @@ func storeBonusParts(ctx context.Context, c *combatTx, attack link.Attack, bonus
 func cantripParts(attack link.Attack, dies []partRecord) []partRecord {
 	var out []partRecord
 	for _, b := range attack.Bonuses {
+		key := b.Key
+		if attack.Weapon {
+			key = combat.ExtraCantripBonus + b.Key
+		}
 		out = append(out, partRecord{
-			Key: b.Key, Label: b.NamePT, Kind: partAuto, Flat: clamp32(b.Amount, 0, extraDamageMax), DamageType: b.DamageType,
+			Key: key, Label: b.NamePT, Kind: partAuto, Flat: clamp32(b.Amount, 0, extraDamageMax), DamageType: b.DamageType,
 			Source: b.Key, Selected: true, Available: true,
 		})
 	}
