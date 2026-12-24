@@ -172,6 +172,7 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   The reminder of a concentration save names the whole blow and the DC ("30 de dano, CD 15"); a character taken to 0 hit points has no reminder, as its concentration has ended.
 - **Cast sheet:** levels are radio cards with `slot-dots`; a slot with none free is dashed with "Sem espaço livre"; the last slot warns in `warning-surface`.
   With Distant Spell chosen, the targets blocked as too far are the ones the server marks beyond the doubled range, and the row has no number of its own: "Longe demais, mesmo com Magia Distante".
+  A spell that rolls to hit has the [distance row](#distance-to-the-target) in a combat without a map.
   Without a map (a combat without a map, or outside a combat where no map gives the distance) a player's ranged or touch spell with no attack roll adds, under each chosen target other than the caster (for Magic Missile, under each creature given a dart; for Twinned Spell, under the second target's pick), the chips "Ao alcance" (the default) and "Além do alcance" ("A mais de 1,5 m" for Touch), a radio group named "Distância de Orla" (`ChoiceRow`, `core/combat/reach-mark.ts`); the master, a map with both squares, a spell attack and, in a combat, a spell with an area show none (outside a combat the sheet still offers the chips for an area spell and the server ignores them).
   The sheet asks the mark under every chosen target, but for a spell whose other targets are measured from the first (Chain Lightning) only the first target's mark refuses the cast and the others' are ignored.
   A spell that lets the caster pick a damage type adds the "Tipo de dano" row. A concentration spell cast over another says so above the button.
@@ -259,11 +260,43 @@ The save a zone asks of a player is the effect-save sheet: the title "Raio Lunar
 ## Gridless combat ("teatro da mente")
 
 What depends on place does not exist without a map: no button is disabled "for lack of a map", and the mode's reason is written once ("Sem mapa, o app não sabe onde ninguém está.").
-The master has a "Teatro da mente" tag, "Gastar movimento", the offer of an opportunity attack and a per-target cover editor; target lists drop distances and say "O mestre decide quem está ao alcance." No coordinate appears on any screen.
+The master has a "Teatro da mente" tag, "Gastar movimento", the offer of an opportunity attack and the panel "Onde cada um está"; target lists show no distance in metres. No coordinate appears on any screen.
+What the app knows of where people stand is [who stands beside whom](#who-stands-beside-whom) and the [distance said](#distance-to-the-target) for each attack (RN-25).
 
 - **"Gastar movimento"** (the player's sheet) has "Andar \| Saltar" over it. "Saltar" asks "Distância \| Altura" and "Parado \| Com corrida", opens on "Parado" and reads the limit and what is left after ("Até 2,6 m parado · em passos de 1,5 m", "Depois restam"). A long jump has the box "Cai em terreno difícil"; a high jump starts at its maximum.
 - **Prone:** the sheet reads "Rastejando: o dobro" and what is left after counts the double; "Saltar" is off with "Levante-se antes de saltar.".
 - **The master's "Movimento"** card has the same "Andar \| Saltar"; the limit is text to read ("Limite do Toren: 2,6 m parado. Para você, vale o número que escolher."), and its controls stay on for a prone creature.
+
+### Who stands beside whom
+
+- **"Onde cada um está"** (`app-cover-panel`, the master's, in the map's place): the line "Sem mapa, vale o que você marca: a cobertura de cada um e quem está junto de quem, a até 1,5 m.", then a row for each creature the one on turn can aim at (everyone standing in the master's or a joint turn).
+  A row has the token, the name (with `app-hidden-tag`, "Escondido"), the cover line and swatch and, with somebody beside it, "Junto de Goblin 1" (past three names, two and "e mais N"; a screen reader hears them all), and "Mudar".
+  A row an attack or a cast marked in this turn has the tag "agora" on the success surface.
+  The foot says "Um ataque corpo a corpo de 1,5 m marca os dois sozinho. Quem gasta movimento sai de perto de todos; a cobertura fica."; with no row, "Ninguém para mirar agora.".
+- **"Onde está"** (`app-where-editor`, in the panel's place): "Cobertura" (chips "Sem", "Meia", "Três quartos", "Total", with what each gives under them) and "Junto de (a até 1,5 m)", a check box for each standing creature of the other side, then "Cancelar" and "Salvar", one call.
+  It follows the combat while open and keeps only the master's own changes over it; a refusal stays on it, naming who left.
+  It opens with the focus on the chosen cover, and closing returns the focus to the button that opened it: the row's "Mudar", or "Mais" in the order, whose item is "Cobertura e quem está junto".
+- **The sentences** (`app-beside-note`): "Lira e Goblin agora estão juntos." under the result of the attack, and "Goblin saiu de perto de Lira." under "Movimento" for whoever spent it, until the turn passes or the pair is back.
+- **The player's "Combate sem mapa"** says "**Junto de você:** Goblin 1." or "Ninguém junto de você.", then one line for each of their creatures that has somebody beside it ("Junto de Lobo 1: Goblin 1.").
+
+### Distance to the target
+
+`app-distance-row` (nm-04, nm-05) stands under the target of an attack that has a choice: the chips "Junto (1,5 m)", "Ao alcance", "Longe", "Além do alcance" that the server lists for it (a radio group "Distância de Goblin 1") and one line that follows the choice.
+
+| Choice | The line |
+| --- | --- |
+| "Junto" | "A até 1,5 m."; a ranged attack "A até 1,5 m: atirar com um inimigo junto tem desvantagem."; a thrown melee weapon "A até 1,5 m: corpo a corpo, sem arremessar." |
+| "Ao alcance" | "Até 24 m." (a thrown weapon "Até 6 m, arremessada.") |
+| "Longe" | "De 24 m a 96 m: desvantagem." |
+| "Além do alcance" | a player "Mais de 96 m: o ataque não chega." with `block`; the master "Além do alcance. O app avisa antes de rolar." with `gavel` |
+
+- A player already beside the target reads "**Vocês estão juntos**, a até 1,5 m. Para se afastar, use “Gastar movimento”." in the chips' place.
+- The row opens on "Junto" when the two are beside or the weapon is a thrown melee one, else on "Ao alcance", and opens anew when the target or the attack changes.
+- The mode, its sources, the critical and the number of d20 follow the choice.
+- A player's "Além do alcance" turns the roll buttons off, described by the line; the master's stay on and open [the warning](#the-masters-warning), which says "mais de 96 m".
+- It is on the attack sheet, the cast sheet (one row under each target of a spell that rolls to hit, with `app-ray-mode`'s "Como rolar o d20" for that target), the NPC's card and the readied attack or spell. An opportunity attack and a question about a held roll have none.
+- On the NPC's card, a melee attack with nothing to choose says "Corpo a corpo: ao rolar, o app marca Orc e Lira como juntos." (`app-melee-mark`) while the two are not beside.
+- While a player types dice on a short phone for a sheet that has the row, the typed field and "Confirmar" stay in view.
 
 ## Monsters, creatures and encounters
 
