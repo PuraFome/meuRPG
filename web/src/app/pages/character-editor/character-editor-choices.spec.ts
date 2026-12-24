@@ -1138,4 +1138,37 @@ describe('CharacterEditor, the ability score increase (#1704)', () => {
     expect(notice()).not.toContain('Confira o passo');
     expect(tab('Básico')?.getAttribute('aria-selected')).toBe('true');
   });
+
+  it('leads to the increase of another class chosen just before the tap', async () => {
+    const { tick, tap, fake, cmp, el, fixture, notice } = await quietRogue();
+    await tick('Força');
+    await wait(PAUSE);
+    cmp.fullForm.patchValue({ className: 'class:fighter' });
+    await settle(fixture);
+
+    await tap();
+
+    expect(fake.created).toEqual([]);
+    expect(notice()).toContain('Confira o passo "Habilidades"');
+    expect(notice()).not.toContain('não dá mais');
+    expect(el.querySelector('app-ability-increases .block')?.contains(document.activeElement)).toBe(
+      true,
+    );
+  });
+
+  it('says what is missing again once a tap has checked it after a failure', async () => {
+    const { tap, rename, fake, el, fixture } = await quietRogue();
+    const missing = sentence(el);
+    const real = fake.previewChoices.bind(fake);
+    fake.previewChoices = offline;
+    await rename('Outro');
+    await wait(PAUSE);
+    await settle(fixture);
+    expect(sentence(el)).toContain('Não deu para conferir');
+
+    fake.previewChoices = real;
+    await tap();
+
+    expect(sentence(el)).toBe(missing);
+  });
 });
