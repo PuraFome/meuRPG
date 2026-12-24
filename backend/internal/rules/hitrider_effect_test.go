@@ -119,7 +119,7 @@ func TestAHitRidersEffectKeyCollidesWithNone(t *testing.T) {
 
 // checkRidersEffects checks that each rider's effect is found by its key, has the feature's name and is no spell's,
 // and returns the keys.
-func checkRidersEffects(t *testing.T, c *Content, riders []HitRider) (keys []string) {
+func checkRidersEffects(t *testing.T, c *Content, riders []riderSheet) (keys []string) {
 	t.Helper()
 	for _, r := range riders {
 		keys = append(keys, r.EffectKey)
