@@ -4813,7 +4813,7 @@ message TargetInReach {
   bool not_seen = 12;
 
   // The master's alone: the attack has a thrown figure and it is the one for this target, past the melee reach on a
-  // map.
+  // map. Its dice are the attack's `Attack.app_figure`.
   bool thrown_figure = 17;
 }
 

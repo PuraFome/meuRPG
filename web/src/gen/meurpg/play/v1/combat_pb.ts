@@ -6351,7 +6351,7 @@ export type TargetInReach = Message<"meurpg.play.v1.TargetInReach"> & {
 
   /**
    * The master's alone: the attack has a thrown figure and it is the one for this target, past the melee reach on a
-   * map.
+   * map. Its dice are the attack's `Attack.app_figure`.
    *
    * @generated from field: bool thrown_figure = 17;
    */

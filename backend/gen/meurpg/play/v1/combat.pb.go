@@ -14459,7 +14459,7 @@ type TargetInReach struct {
 	// refuses it in RollAttack and CastSpell with `not_found`. Never set for a player.
 	NotSeen bool `protobuf:"varint,12,opt,name=not_seen,json=notSeen,proto3" json:"not_seen,omitempty"`
 	// The master's alone: the attack has a thrown figure and it is the one for this target, past the melee reach on a
-	// map.
+	// map. Its dice are the attack's `Attack.app_figure`.
 	ThrownFigure  bool `protobuf:"varint,17,opt,name=thrown_figure,json=thrownFigure,proto3" json:"thrown_figure,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

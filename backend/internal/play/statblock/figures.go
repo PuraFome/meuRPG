@@ -55,8 +55,8 @@ var figureKinds = map[string]rulesv1.DamageFigureKind{
 	rules.FigureThrown:            rulesv1.DamageFigureKind_DAMAGE_FIGURE_KIND_THROWN,
 }
 
-// writeFigures writes the two figures of the action on the line: a swarm's is the app's pick, a throw's waits for the
-// target, and the others are the master's choice. The one in force is the choice kept, else the first listed.
+// writeFigures writes the two figures of the action on the line: a swarm's is the app's pick, a throw's other figure is
+// written as the app's too and is in force for the targets markThrown marks, and the others are the master's choice. The one in force is the choice kept, else the first listed.
 func writeFigures(at *rulesv1.Attack, plan rules.ActionPlan, st State) {
 	other := plan.Figures.Other
 	first := figure(rulesv1.DamageFigureKind_DAMAGE_FIGURE_KIND_UNSPECIFIED, plan.Damage[0].DiceText, plan.Damage[0].Dice)
@@ -69,6 +69,7 @@ func writeFigures(at *rulesv1.Attack, plan rules.ActionPlan, st State) {
 			at.AppFigure, at.FigureInForce = second, second
 		}
 	case rules.FigureThrown:
+		at.AppFigure = second
 	default:
 		at.Figures = []*rulesv1.DamageFigure{first, second}
 		if inForce(plan, st) {

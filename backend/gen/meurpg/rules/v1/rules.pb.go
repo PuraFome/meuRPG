@@ -7355,11 +7355,12 @@ type Attack struct {
 	// the app picks the figure (a swarm, a throw) and for every other attack.
 	Figures []*DamageFigure `protobuf:"bytes,35,rep,name=figures,proto3" json:"figures,omitempty"`
 	// The figure the attack rolls now: the master's choice, else the app's pick, else the first listed. Unset for an
-	// attack with one figure. A thrown figure is told for each target (play.v1.TargetInReach.thrown_figure).
+	// attack with one figure. A thrown figure never is here: which one a target takes is in
+	// play.v1.TargetInReach.thrown_figure.
 	FigureInForce *DamageFigure `protobuf:"bytes,36,opt,name=figure_in_force,json=figureInForce,proto3" json:"figure_in_force,omitempty"`
-	// The figure the app picks, when it can tell from the creature alone; its kind says why: HALF_HIT_POINTS for a swarm
-	// at half of its hit points or fewer (temporary ones left out), UNSPECIFIED above that. Unset for any other attack,
-	// and for a thrown figure, which depends on the target.
+	// The figure the app picks. For a swarm, the one in force: its kind says why, HALF_HIT_POINTS at half of its hit
+	// points or fewer (temporary ones left out), UNSPECIFIED above that. For a thrown weapon, the thrown figure (kind
+	// THROWN), in force for the targets play.v1.TargetInReach.thrown_figure marks. Unset for any other attack.
 	AppFigure     *DamageFigure `protobuf:"bytes,37,opt,name=app_figure,json=appFigure,proto3" json:"app_figure,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
