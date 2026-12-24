@@ -23,7 +23,8 @@
 }
 
 .card > :empty,
-.panel > :empty {
+.panel > :empty,
+.tail > :empty {
   display: none;
 }
 
@@ -97,7 +98,9 @@
 }
 
 // The bodies of the two tabs, each with the card's own gap.
-.panel {
+.panel,
+.tail-home,
+.tail {
   display: flex;
   flex-direction: column;
   gap: inherit;

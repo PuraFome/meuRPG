@@ -141,15 +141,20 @@
         <p class="card__cap">Este combatente não tem ataques na ficha. Use "Dano/Cura" na ordem para ajustar os PV.</p>
       }
       @if (theatre()) {
-        <ng-container *ngTemplateOutlet="resultBox" />
-        @if (!railed) {
-          <ng-container *ngTemplateOutlet="numbers" />
-        }
-        <ng-container *ngTemplateOutlet="notices" />
-        @if (!railed) {
-          <ng-container *ngTemplateOutlet="move" />
-        }
-        <ng-container *ngTemplateOutlet="offerForm" />
+        <!-- What is not the attack stays with whichever tab is open: after the attack here, after the spells in "Magias". -->
+        <div class="tail-home">
+          <div class="tail" [appFollowTab]="tabs.on() && tabs.current() === 'spells' ? tabs.panelId('spells') : ''">
+            <ng-container *ngTemplateOutlet="resultBox" />
+            @if (!railed) {
+              <ng-container *ngTemplateOutlet="numbers" />
+            }
+            <ng-container *ngTemplateOutlet="notices" />
+            @if (!railed) {
+              <ng-container *ngTemplateOutlet="move" />
+            }
+            <ng-container *ngTemplateOutlet="offerForm" />
+          </div>
+        </div>
       }
       @if (isNpc()) {
         <app-creature-actions

@@ -7,7 +7,7 @@ import { fakeCombatClient } from '../../../../core/combat/combat-client-testing'
 import { CombatState } from '../../../../core/combat/combat-state';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { NpcCard } from './npc-card';
-import { slot, spell, turnOptions } from './npc-spells-testing';
+import { cantripAttack, slot, spell, turnOptions } from './npc-spells-testing';
 
 // The order of the parts of the NPC's card: the DOM order is the reading order. Without a map the attack comes first
 // and the numbers, the chips and "Movimento" follow its result; on a map they stand above it, as they always did.
@@ -129,7 +129,11 @@ class Host {
   readonly subject = combatant({ id: 'npc', label: 'Wight' });
   readonly enc = encounter({ combatants: [this.subject, combatant({ id: 't1', label: 'Toren' })] });
   readonly state = new CombatState();
-  readonly options = turnOptions([spell('spell:light', 'Luz', 0)], [], [slot(1, 2, 2)]);
+  readonly options = turnOptions(
+    [spell('spell:light', 'Luz', 0)],
+    [cantripAttack('spell:fire-bolt', 'Raio de Fogo')],
+    [slot(1, 2, 2)],
+  );
   readonly theatre = signal(true);
   readonly wide = signal(false);
 }

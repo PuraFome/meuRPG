@@ -61,6 +61,7 @@ import { NpcTabs } from './npc-tabs';
 import { AttackAim } from './attack-aim';
 import { AimWords } from './aim-words';
 import { AttackChoice } from './attack-choice';
+import { FollowTab } from './follow-tab';
 import { MeleeMark } from './melee-mark';
 import { RuleLine } from './rule-line';
 import { CreatureActions, type CreatureAreaRequest } from './creature-actions';
@@ -118,6 +119,7 @@ import { SqueezedMark } from '../squeezed-mark/squeezed-mark';
     CombatantTags,
     CombatantToken,
     CreatureActions,
+    FollowTab,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
