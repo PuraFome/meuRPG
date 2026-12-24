@@ -221,6 +221,9 @@ func (s *Service) zoneToMove(ctx context.Context, c *combatTx, m authz.Membershi
 	if z.def.Kind == zonedef.Wall {
 		return nil, playdb.Combatant{}, connect.NewError(connect.CodeFailedPrecondition, errors.New("a wall is not moved: end it and cast the spell again"))
 	}
+	if z.def.NearFt > 0 { // Flaming Sphere keeps its square
+		return nil, playdb.Combatant{}, connect.NewError(connect.CodeFailedPrecondition, errors.New("this area is not moved yet: end it and cast the spell again"))
+	}
 	if z.def.MoveRangeFt == 0 && forCaster {
 		return nil, playdb.Combatant{}, connect.NewError(connect.CodeInvalidArgument, errors.New("this zone is not moved by an action"))
 	}

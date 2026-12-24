@@ -1247,7 +1247,9 @@ service CombatService {
   //     reads the request's slot as any other preview does.
   //   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_PLACED (the
   //     caster has no square), and, for a player, TARGET_OUT_OF_REACH (with
-  //     missing_ft) for an origin beyond the spell's range.
+  //     missing_ft) for an origin beyond the spell's range. For a sphere that takes a free square (Flaming Sphere),
+  //     SQUARE_OCCUPIED (`combatant_ids`), for the master too, when a creature the caster's player sees holds it (the
+  //     master's eyes for a creature of their own); one they do not see leaves the square reading as free.
   rpc PreviewSpellArea(PreviewSpellAreaRequest) returns (PreviewSpellAreaResponse);
 
   // MoveSpellZone moves the area a spell keeps on the map, for the spells that allow it
@@ -1285,7 +1287,8 @@ service CombatService {
   rpc EndSpellZone(EndSpellZoneRequest) returns (EndSpellZoneResponse);
 
   // SetSpellZoneMembers says who is in the area a spell keeps in a combat without a map: the master's whole new list,
-  // inside the area or near it (the second group of a zone that has one: a wall's burning side). Only the master may
+  // inside the area or near it (the second group of a zone that has one: a wall's burning side, or who is near Flaming
+  // Sphere, which has that group alone, so a creature listed as inside it is kept as near). Only the master may
   // call it. A creature that enters the area (it was in no group, or only near it) is caught as one that comes in on a
   // map, once for each turn; `added` says what that brought: SAVE_ASKED, ASKED_ALREADY (this turn), NOT_ASKED or
   // DAMAGE_DUE. One that goes near is asked nothing now. One that leaves gets nothing and keeps what holds it. A hidden
@@ -2013,7 +2016,8 @@ enum EncounterBlockedReason {
   // MoveCombatant: the square is farther than the movement left. missing_ft
   // says by how much.
   ENCOUNTER_BLOCKED_REASON_TOO_FAR = 12;
-  // MoveCombatant: another combatant stands on the square.
+  // MoveCombatant: another combatant stands on the square. CastSpell and PreviewSpellArea of a sphere that takes a free
+  // square (Flaming Sphere): a creature the caster's player sees holds it (`combatant_ids`).
   ENCOUNTER_BLOCKED_REASON_SQUARE_OCCUPIED = 13;
   // RemoveCombatant: a player's combatant cannot leave an ACTIVE combat.
   ENCOUNTER_BLOCKED_REASON_PLAYER_IN_COMBAT = 14;

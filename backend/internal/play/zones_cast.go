@@ -89,7 +89,7 @@ func (s *Service) createZone(ctx context.Context, c *combatTx, owner playdb.Comb
 	}
 	var members []byte // NULL on a map
 	if isTheatre(c.enc) {
-		members = zonedef.Listed(idsOf(listed)).JSON()
+		members = def.Grouped(zonedef.Listed(idsOf(listed))).JSON()
 	}
 	wall := storedWall(plan.wall)
 	dc := sp.CasterDC
@@ -98,7 +98,7 @@ func (s *Service) createZone(ctx context.Context, c *combatTx, owner playdb.Comb
 	}
 	row, err := c.q.InsertSpellZone(ctx, playdb.InsertSpellZoneParams{
 		EncounterID: c.enc.ID, OwnerID: owner.ID, SpellKey: sp.Key, CastID: castID, SlotLevel: clamp32(slotLevel, 0, 9),
-		OriginCol: clamp32(plan.origin.Col, 0, 1<<30), OriginRow: clamp32(plan.origin.Row, 0, 1<<30), Squares: squaresToJSON(plan.squares),
+		OriginCol: clamp32(plan.origin.Col, 0, 1<<30), OriginRow: clamp32(plan.origin.Row, 0, 1<<30), Squares: squaresToJSON(plan.kept()),
 		SaveAbility: def.Save, SaveDc: clamp32(dc, 0, 40), DamageDice: dice, DamageType: dtype,
 		Concentration: sp.Concentration, StartedRound: c.enc.Round, EndsRound: ends, CreatedAt: c.now, Def: zonedef.Stored(sp.Key, def),
 		WallSide: wall.side, WallDx: wall.dx, WallDy: wall.dy, WallLengthFt: wall.lengthFt,

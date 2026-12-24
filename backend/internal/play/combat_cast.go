@@ -573,6 +573,12 @@ func (f *castFlow) planPlacedArea(ctx context.Context) error {
 	if f.plan.missingFt > 0 {
 		f.c.warn.Note(rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_SPELL_RANGE, Breaker: f.caster.ID, MissingFt: f.plan.missingFt})
 	}
+	if f.plan.near != nil { // the cast of the sphere takes a free square and reaches nobody
+		if err := f.plan.takeFreeSquare(f.cs, f.c.actorSight(f.v, f.cs, f.caster)); err != nil {
+			return err
+		}
+		f.plan.targets = nil
+	}
 	f.targs, f.targets = make([]playdb.Combatant, len(f.plan.targets)), make([]castAim, len(f.plan.targets))
 	for i, t := range f.plan.targets {
 		f.targs[i], f.targets[i] = t.who, castAim{id: t.who.ID}

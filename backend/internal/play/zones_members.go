@@ -122,6 +122,7 @@ func zoneToList(ctx context.Context, c *combatTx, zoneID string) (*zone, []playd
 // editedList checks the master's list against the zone and returns the one to keep. `seen` is compared with the list as
 // the master reads it: the creatures of the fight that stand. A defeated one, which that list does not show, stays where it is.
 func (z *zone) editedList(cs []playdb.Combatant, owner playdb.Combatant, asked, seen zonedef.Members) (zonedef.Members, error) {
+	asked = z.def.Grouped(asked)
 	if !z.def.HasNear() && asked.AnyNear() {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("this area has no second group"))
 	}

@@ -1,6 +1,7 @@
 package leaktest
 
 import (
+	"regexp"
 	"slices"
 	"testing"
 
@@ -83,6 +84,9 @@ func TestAPreviewOfTheSphereReadsNoHiddenCreature(t *testing.T) {
 	}
 }
 
+// tileStamp is the number of a tile of the map's picture: it is made of the image's id too, which is another in each world.
+var tileStamp = regexp.MustCompile(`"revision":\d+}`)
+
 // sphereCastRead is what each reader got of a cast, ids and times blanked.
 type sphereCastRead map[string]string
 
@@ -111,7 +115,7 @@ func sphereCast(t *testing.T, col, row int32) sphereCastRead {
 		out[p.name+"'s stream"] = bytesOf(hints)
 	}
 	for k, v := range out {
-		out[k] = normalizeRead(v)
+		out[k] = tileStamp.ReplaceAllString(normalizeRead(v), `"revision":0}`)
 	}
 	return out
 }

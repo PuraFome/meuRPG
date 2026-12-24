@@ -62,6 +62,7 @@ func (z *zone) onlySeen(view *playv1.SpellZone, v combatViewer) bool {
 		view.Origin = originProto(kept[0]) // a square the viewer reads, so the answer holds nothing of the unseen ones
 	}
 	view.BurningSquares = squaresProto(slices.DeleteFunc(z.burning(), func(sq grid.Square) bool { return !seen(sq) }))
+	view.NearSquares = z.nearSquares(seen)
 	if z.wall != nil && len(view.BurningSquares) == 0 {
 		view.WallSide = playv1.WallSide_WALL_SIDE_UNSPECIFIED // no side is told before a burning square is in sight
 	}
@@ -69,6 +70,14 @@ func (z *zone) onlySeen(view *playv1.SpellZone, v combatViewer) bool {
 		view.SizeFt = clamp32(grid.RangeFt(kept[0], kept[len(kept)-1])+grid.FeetPerSquare, 0, math.MaxInt32) // the length read, not the wall's
 	}
 	return true
+}
+
+// nearSquares are the squares near an area that asks who is near it, the ones keep takes; none for any other area.
+func (z *zone) nearSquares(keep func(grid.Square) bool) []*playv1.SpellOrigin {
+	if z.def.NearFt == 0 {
+		return nil
+	}
+	return squaresProto(slices.DeleteFunc(slices.Clone(z.laid), func(sq grid.Square) bool { return !keep(sq) }))
 }
 
 // faces says whether the square of a zone that blocks sight faces the viewer: it touches a square they see now. The
@@ -124,7 +133,8 @@ func (z *zone) view(owner playdb.Combatant, round int32, names func(string) stri
 		Shape: apiwords.Shape(shape), SizeFt: clamp32(size, 0, math.MaxInt32),
 		Origin: originProto(z.origin()), Squares: squaresProto(z.squares),
 		Concentration: z.row.Concentration, RoundsLeft: z.roundsLeft(round), Movement: z.def.Movement,
-		Visibility: playv1.SpellZoneVisibility_SPELL_ZONE_VISIBILITY_EVERYONE,
+		Visibility:  playv1.SpellZoneVisibility_SPELL_ZONE_VISIBILITY_EVERYONE,
+		NearSquares: z.nearSquares(func(grid.Square) bool { return true }),
 	}
 	if z.members != nil {
 		out.Origin, out.Squares = nil, nil // no square without a map

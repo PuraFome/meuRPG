@@ -740,7 +740,8 @@ const (
 	// MoveCombatant: the square is farther than the movement left. missing_ft
 	// says by how much.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TOO_FAR EncounterBlockedReason = 12
-	// MoveCombatant: another combatant stands on the square.
+	// MoveCombatant: another combatant stands on the square. CastSpell and PreviewSpellArea of a sphere that takes a free
+	// square (Flaming Sphere): a creature the caster's player sees holds it (`combatant_ids`).
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SQUARE_OCCUPIED EncounterBlockedReason = 13
 	// RemoveCombatant: a player's combatant cannot leave an ACTIVE combat.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_PLAYER_IN_COMBAT EncounterBlockedReason = 14

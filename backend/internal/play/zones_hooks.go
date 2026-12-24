@@ -209,7 +209,8 @@ func (s *Service) zonesAtTurnStart(ctx context.Context, c *combatTx, ids []strin
 }
 
 // endsOn says whether a creature that ends its turn now is caught by the zone.
-// It is inside the zone, or for a wall also within 10 feet of its damaging side (without a map, the near group).
+// It is inside the zone or near it, or for a wall also within 10 feet of its damaging side (without a map, the near
+// group).
 func (z *zone) endsOn(who playdb.Combatant) bool {
 	if z.def.Kind != zonedef.Wall || z.members != nil {
 		return z.inside(who) || z.near(who)

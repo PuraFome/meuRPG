@@ -38,8 +38,21 @@ func (m Members) AnyNear() bool {
 	return slices.ContainsFunc(m, func(x Member) bool { return x.Near })
 }
 
-// HasNear says the zone has a second group: the burning side of a wall.
-func (d Def) HasNear() bool { return d.Kind == Wall }
+// HasNear says the zone has a second group: the burning side of a wall, or who is near the area.
+func (d Def) HasNear() bool { return d.Kind == Wall || d.NearFt > 0 }
+
+// Grouped is the list in the groups the zone has: for an area that asks who is near it, everyone listed is near, never
+// inside.
+func (d Def) Grouped(m Members) Members {
+	if d.NearFt == 0 {
+		return m
+	}
+	out := slices.Clone(m)
+	for i := range out {
+		out[i].Near = true
+	}
+	return out
+}
 
 // Only is the list of the creatures keep takes.
 func (m Members) Only(keep func(id string) bool) Members {

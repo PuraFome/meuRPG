@@ -22,13 +22,17 @@ import (
 
 // zone is a spell_zones row with its parts read.
 type zone struct {
-	row     playdb.SpellZone
-	def     zonedef.Def
+	row playdb.SpellZone
+	def zonedef.Def
+	// squares are what the area covers, and laid what the row keeps: the same, except for an area that asks who is near
+	// it, whose row keeps the near squares (zonedef/near.go).
 	squares []grid.Square
+	laid    []grid.Square
 	in      map[grid.Square]bool
 	marks   map[string]string
 	// wall is how a wall zone was laid, nil for any other zone.
-	// reach is the squares within 10 ft of its damaging side, and the wall itself (play/wall, zones_wall.go).
+	// reach is the squares within 10 ft of its damaging side, and the wall itself (play/wall, zones_wall.go), or the squares
+	// near an area that asks who is near it.
 	wall  *wall.Spec
 	reach map[grid.Square]bool
 	// members is who is in the area of a combat without a map, which has no square; nil on a map.
@@ -44,8 +48,14 @@ func (z *zone) inside(who playdb.Combatant) bool {
 	return placed(who) && z.has(squareOfCombatant(who))
 }
 
-// near says whether a combat without a map lists the creature in the area's second group.
-func (z *zone) near(who playdb.Combatant) bool { return z.members != nil && z.members.Near(who.ID) }
+// near says whether the creature is near the area: listed in its second group without a map, standing on one of the near
+// squares on a map. A wall's damaging side is hurtsAtEnd's.
+func (z *zone) near(who playdb.Combatant) bool {
+	if z.members != nil {
+		return z.members.Near(who.ID)
+	}
+	return z.def.NearFt > 0 && placed(who) && z.reach[squareOfCombatant(who)]
+}
 
 func (z *zone) origin() grid.Square {
 	return grid.Square{Col: int(z.row.OriginCol), Row: int(z.row.OriginRow)}
@@ -94,8 +104,10 @@ func (c *combatTx) ownerGone(ctx context.Context, ownerID string) error {
 }
 
 func (z *zone) setSquares(sq []grid.Square) {
-	z.squares, z.in = sq, make(map[grid.Square]bool, len(sq))
-	for _, s := range sq {
+	z.laid = sq
+	z.squares, z.reach = z.def.Covered(z.origin(), sq)
+	z.in = make(map[grid.Square]bool, len(z.squares))
+	for _, s := range z.squares {
 		z.in[s] = true
 	}
 	if z.wall != nil {

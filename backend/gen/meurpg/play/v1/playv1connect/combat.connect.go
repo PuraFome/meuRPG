@@ -1330,7 +1330,9 @@ type CombatServiceClient interface {
 	//     reads the request's slot as any other preview does.
 	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_PLACED (the
 	//     caster has no square), and, for a player, TARGET_OUT_OF_REACH (with
-	//     missing_ft) for an origin beyond the spell's range.
+	//     missing_ft) for an origin beyond the spell's range. For a sphere that takes a free square (Flaming Sphere),
+	//     SQUARE_OCCUPIED (`combatant_ids`), for the master too, when a creature the caster's player sees holds it (the
+	//     master's eyes for a creature of their own); one they do not see leaves the square reading as free.
 	PreviewSpellArea(context.Context, *connect.Request[v1.PreviewSpellAreaRequest]) (*connect.Response[v1.PreviewSpellAreaResponse], error)
 	// MoveSpellZone moves the area a spell keeps on the map, for the spells that allow it
 	// (Moonbeam: its caster uses an action on a later turn to move the beam up to 60 feet).
@@ -1365,7 +1367,8 @@ type CombatServiceClient interface {
 	//   - `not_found`: the zone is not in the combat.
 	EndSpellZone(context.Context, *connect.Request[v1.EndSpellZoneRequest]) (*connect.Response[v1.EndSpellZoneResponse], error)
 	// SetSpellZoneMembers says who is in the area a spell keeps in a combat without a map: the master's whole new list,
-	// inside the area or near it (the second group of a zone that has one: a wall's burning side). Only the master may
+	// inside the area or near it (the second group of a zone that has one: a wall's burning side, or who is near Flaming
+	// Sphere, which has that group alone, so a creature listed as inside it is kept as near). Only the master may
 	// call it. A creature that enters the area (it was in no group, or only near it) is caught as one that comes in on a
 	// map, once for each turn; `added` says what that brought: SAVE_ASKED, ASKED_ALREADY (this turn), NOT_ASKED or
 	// DAMAGE_DUE. One that goes near is asked nothing now. One that leaves gets nothing and keeps what holds it. A hidden
@@ -3742,7 +3745,9 @@ type CombatServiceHandler interface {
 	//     reads the request's slot as any other preview does.
 	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_PLACED (the
 	//     caster has no square), and, for a player, TARGET_OUT_OF_REACH (with
-	//     missing_ft) for an origin beyond the spell's range.
+	//     missing_ft) for an origin beyond the spell's range. For a sphere that takes a free square (Flaming Sphere),
+	//     SQUARE_OCCUPIED (`combatant_ids`), for the master too, when a creature the caster's player sees holds it (the
+	//     master's eyes for a creature of their own); one they do not see leaves the square reading as free.
 	PreviewSpellArea(context.Context, *connect.Request[v1.PreviewSpellAreaRequest]) (*connect.Response[v1.PreviewSpellAreaResponse], error)
 	// MoveSpellZone moves the area a spell keeps on the map, for the spells that allow it
 	// (Moonbeam: its caster uses an action on a later turn to move the beam up to 60 feet).
@@ -3777,7 +3782,8 @@ type CombatServiceHandler interface {
 	//   - `not_found`: the zone is not in the combat.
 	EndSpellZone(context.Context, *connect.Request[v1.EndSpellZoneRequest]) (*connect.Response[v1.EndSpellZoneResponse], error)
 	// SetSpellZoneMembers says who is in the area a spell keeps in a combat without a map: the master's whole new list,
-	// inside the area or near it (the second group of a zone that has one: a wall's burning side). Only the master may
+	// inside the area or near it (the second group of a zone that has one: a wall's burning side, or who is near Flaming
+	// Sphere, which has that group alone, so a creature listed as inside it is kept as near). Only the master may
 	// call it. A creature that enters the area (it was in no group, or only near it) is caught as one that comes in on a
 	// map, once for each turn; `added` says what that brought: SAVE_ASKED, ASKED_ALREADY (this turn), NOT_ASKED or
 	// DAMAGE_DUE. One that goes near is asked nothing now. One that leaves gets nothing and keeps what holds it. A hidden

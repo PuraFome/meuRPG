@@ -14,7 +14,7 @@ import (
 
 // The spells that keep an area on the map while they last (SRD 5.1):
 // Spirit Guardians, Moonbeam, Cloudkill, Web, Grease, Entangle, Fog Cloud, Darkness, Stinking Cloud, Silence,
-// Spike Growth and Wall of Fire.
+// Spike Growth, Wall of Fire and Flaming Sphere.
 // The cast puts a zone on the map (the spell_zones table).
 // What the zone does, where it stands and how it moves is written here, one row for each spell, in our own words:
 //
@@ -49,12 +49,15 @@ import (
 //     at the cast for the creatures inside it, fire damage, half on a pass.
 //     Later hits ask no save: a creature that enters the wall, or ends its turn inside it or within 10 feet of its
 //     damaging side, takes the damage dice.
+//   - Flaming Sphere: a sphere of 5 feet of diameter, one square, on a free square. A creature that ends its turn
+//     within 5 feet of it makes a Dexterity save for fire damage, half on a pass. The cast hits nobody, nobody is
+//     spared, and the caster moves it with a bonus action.
 //
 // A creature is hit at most once on a turn by the same zone, whether it came in or began the turn
 // inside.
 // A wall hits twice when a creature enters it and ends the turn there.
 // Spike Growth has no count: it hits on every move.
-// For Spirit Guardians, Moonbeam, Cloudkill and Stinking Cloud the cast itself hits nobody: a creature standing in the area when the spell is cast is hit
+// For Spirit Guardians, Moonbeam, Cloudkill, Stinking Cloud and Flaming Sphere the cast itself hits nobody: a creature standing in the area when the spell is cast is hit
 // when it begins its turn there or comes back in.
 
 // Kind says what a zone does to the creature it catches.
@@ -139,8 +142,8 @@ type Def struct {
 	// Silences says the creatures inside the zone are deafened and immune to thunder damage, and that no spell with a
 	// verbal component is cast from inside it (Silence).
 	Silences bool
-	// call is the key of the master's call the spell leaves to the table (a line on the master's zone card).
-	call string
+	// calls are the keys of the master's calls the spell leaves to the table (lines on the master's zone card).
+	calls [2]string
 }
 
 // The sizes the spells give their areas, in feet.
@@ -156,6 +159,7 @@ const (
 	stinkingCloudFt   = 20
 	silenceFt         = 20
 	spikeGrowthFt     = 20
+	flamingSphereFt   = 5
 )
 
 // The damage Spike Growth deals for each square a creature enters in its area.
@@ -164,11 +168,12 @@ const (
 	spikeDamage = "damage-type:piercing"
 )
 
-// moveRangeFt is how far the caster moves an area with an action (Moonbeam), and DriftFt how far a
-// drifting area goes at the start of each of the caster's turns (Cloudkill).
+// moveRangeFt is how far the caster moves an area with an action (Moonbeam), sphereRangeFt how far the bonus action
+// rolls Flaming Sphere, and DriftFt how far a drifting area goes at the start of each of the caster's turns (Cloudkill).
 const (
-	moveRangeFt = 60
-	DriftFt     = 10
+	moveRangeFt   = 60
+	sphereRangeFt = 30
+	DriftFt       = 10
 )
 
 // The effects the restraining zones put on a creature (combat_effects.json).
@@ -180,15 +185,15 @@ const (
 // Defs is the table of the SRD zones, by the spell's key.
 var Defs = map[string]Def{
 	"spell:fog-cloud": {
-		Kind: open, Shape: grid.ShapeSphere, SizeFt: fogCloudFt, growsFt: fogCloudFt, Level: 1, Corners: true, Sight: sightCloud, call: "master_wind",
+		Kind: open, Shape: grid.ShapeSphere, SizeFt: fogCloudFt, growsFt: fogCloudFt, Level: 1, Corners: true, Sight: sightCloud, calls: [2]string{"master_wind"},
 		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	},
 	"spell:darkness": {
-		Kind: open, Shape: grid.ShapeSphere, SizeFt: darknessFt, Corners: true, Sight: SightDark, call: "master_light",
+		Kind: open, Shape: grid.ShapeSphere, SizeFt: darknessFt, Corners: true, Sight: SightDark, calls: [2]string{"master_light"},
 		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	},
 	"spell:stinking-cloud": {
-		Kind: Retch, OnStart: true, Shape: grid.ShapeSphere, SizeFt: stinkingCloudFt, Save: "con", Corners: true, Sight: sightCloud, call: "master_breath",
+		Kind: Retch, OnStart: true, Shape: grid.ShapeSphere, SizeFt: stinkingCloudFt, Save: "con", Corners: true, Sight: sightCloud, calls: [2]string{"master_breath"},
 		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	},
 	"spell:spike-growth": {
@@ -202,6 +207,11 @@ var Defs = map[string]Def{
 	"spell:wall-of-fire": {
 		Kind: Wall, OnCast: true, OnEnter: true, OnTurnEnd: true, Shape: grid.ShapeLine, SizeFt: wall.LineFt, Save: "dex", Sight: sightCloud,
 		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
+	},
+	"spell:flaming-sphere": {
+		Kind: Damage, OnTurnEnd: true, Shape: grid.ShapeSphere, SizeFt: flamingSphereFt, NearFt: grid.FeetPerSquare, Save: "dex",
+		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_BONUS_ACTION, MoveRangeFt: sphereRangeFt,
+		calls: [2]string{"master_ignites", "master_sphere_light"},
 	},
 	"spell:spirit-guardians": {
 		Kind: Damage, OnEnter: true, OnStart: true, Shape: grid.ShapeSphere, SizeFt: spiritGuardiansFt, Save: "wis", SparesAllies: true, Slows: true,
@@ -230,13 +240,13 @@ var Defs = map[string]Def{
 	},
 }
 
-// Of is the zone one of the twelve SRD spells keeps.
+// Of is the zone one of the thirteen SRD spells keeps.
 func Of(spellKey string) (Def, bool) {
 	d, ok := Defs[spellKey]
 	return d, ok
 }
 
-// OfSpell is the zone a spell keeps, if it keeps one: the row of the twelve SRD spells, or the table spell's own
+// OfSpell is the zone a spell keeps, if it keeps one: the row of the thirteen SRD spells, or the table spell's own
 // area, which the master wrote as the model says. Both are the same value, so the zone is made and worked the
 // same way from either.
 func OfSpell(sp link.Spell) (Def, bool) {
@@ -282,7 +292,7 @@ type storedJSON struct {
 	Corners   bool   `json:"corners,omitempty"`
 }
 
-// Stored is the definition as the zone row keeps it, nil for one of the twelve SRD spells (the code's table is its truth).
+// Stored is the definition as the zone row keeps it, nil for one of the thirteen SRD spells (the code's table is its truth).
 func Stored(spellKey string, d Def) []byte {
 	if _, srd := Of(spellKey); srd {
 		return nil
@@ -370,8 +380,10 @@ func (d Def) Notes(master bool) []string {
 	if d.Kind == Restrain {
 		out = append(out, "restrains")
 	}
-	if d.call != "" && master {
-		out = append(out, d.call)
+	for _, call := range d.calls {
+		if call != "" && master {
+			out = append(out, call)
+		}
 	}
 	return out
 }

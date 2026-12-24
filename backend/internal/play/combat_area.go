@@ -142,8 +142,11 @@ type areaPlan struct {
 	// the one the area really has.
 	asked, origin grid.Square
 	squares       []grid.Square
-	targets       []areaTarget
-	corners       bool
+	// near are the squares near a sphere that asks who is near it (zonedef/near.go), nil for any other area: the
+	// targets are then the creatures on them.
+	near    []grid.Square
+	targets []areaTarget
+	corners bool
 	// wall is how a wall was laid (Wall of Fire); nil for any other area.
 	wall *wall.Spec
 	// missingFt is how far the master's point is past the spell's range; 0 within it.
@@ -186,10 +189,46 @@ func planArea(in areaInput) (areaPlan, error) {
 		return areaPlan{}, err
 	}
 	plan.squares = in.terrain.OpenArea(plan.origin, raw, plan.corners)
+	if err := plan.lay(in); err != nil {
+		return areaPlan{}, err
+	}
 	if err := plan.findTargets(in, from); err != nil {
 		return areaPlan{}, err
 	}
 	return plan, nil
+}
+
+// lay narrows an area that asks who is near it to its one square, with the squares near it.
+func (p *areaPlan) lay(in areaInput) error {
+	z, ok := zonedef.OfSpell(in.sp)
+	if !ok || !laidAsZone(in.sp, z) || z.NearFt == 0 {
+		return nil
+	}
+	if p.near = z.NearSquares(in.terrain, p.origin); len(p.near) == 0 {
+		return badArea("this spell takes a free square of the map")
+	}
+	p.squares = []grid.Square{p.origin}
+	return nil
+}
+
+// kept are the squares the creatures of the plan stand on, and what the zone's row keeps.
+func (p *areaPlan) kept() []grid.Square {
+	if p.near != nil {
+		return p.near
+	}
+	return p.squares
+}
+
+// takeFreeSquare refuses a sphere on a square held by a creature the eyes see. One they do not see there holds nothing
+// for them, so the plan does not list it either: the square reads as free.
+func (p *areaPlan) takeFreeSquare(cs []playdb.Combatant, eyes combatViewer) error {
+	on := func(o playdb.Combatant) bool { return placed(o) && squareOfCombatant(o) == p.origin }
+	if ids := seenAmong(cs, eyes, on); len(ids) > 0 {
+		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SQUARE_OCCUPIED, "a creature holds that square",
+			func(b *playv1.EncounterBlocked) { b.CombatantIds = ids })
+	}
+	p.targets = slices.DeleteFunc(p.targets, func(t areaTarget) bool { return on(t.who) })
+	return nil
 }
 
 // place sets where the area lands from the caster's choice and returns its squares before walls
@@ -260,7 +299,7 @@ func (p *areaPlan) findTargets(in areaInput, from grid.Square) error {
 		origin.ID = in.caster.ID
 	}
 	for _, o := range in.cs {
-		if o.Defeated || !placed(o) || !slices.Contains(p.squares, squareOfCombatant(o)) {
+		if o.Defeated || !placed(o) || !slices.Contains(p.kept(), squareOfCombatant(o)) {
 			continue
 		}
 		cp, err := in.cover(origin, o)
@@ -453,13 +492,22 @@ func (s *Service) previewPlan(
 	// The player is shown the map as they know it: a wall they have not seen is no
 	// edge of an area they are told about (RN-10).
 	terrain = planOn(v, terrain, known)
-	return planArea(areaInput{
+	plan, err := planArea(areaInput{
 		v: v, terrain: terrain, cs: cs, caster: caster, sp: sp, choice: choice, wall: wall,
 		cover: func(origin, target playdb.Combatant) (coverPair, error) {
 			cv := coverAgainst(terrain, origin, target, coverPool(cs, v))
 			return coverPair{real: cv, shown: cv}, nil
 		},
 	})
+	if err != nil || plan.near == nil {
+		return plan, err
+	}
+	eyes, _, err := s.actorSightFor(ctx, m, enc, cs, v, sight, caster)
+	if err != nil {
+		return areaPlan{}, s.dbError(ctx, "work out what the player sees", err)
+	}
+	err = plan.takeFreeSquare(cs, eyes)
+	return plan, err
 }
 
 // previewResponse is what the viewer is told of the plan: where it landed and who is inside, leaving
@@ -468,7 +516,7 @@ func previewResponse(plan areaPlan, sp link.Spell, caster playdb.Combatant, v co
 	counts := coverCounts(sp)
 	out := &playv1.PreviewSpellAreaResponse{
 		Origin: originProto(plan.origin), Squares: squaresProto(plan.squares), CoverCounts: counts,
-		RangeFt: placedRangeFt(sp), Moved: plan.origin != plan.asked,
+		RangeFt: placedRangeFt(sp), Moved: plan.origin != plan.asked, NearSquares: squaresProto(plan.near),
 	}
 	if w := plan.wall; w != nil {
 		out.BurningSquares, out.LengthFt = squaresProto(w.Burning(plan.origin, plan.squares)), clamp32(w.LengthFt, 0, math.MaxInt32)

@@ -34,8 +34,8 @@ func TestThePreviewOfTheSphereShowsTheNearSquaresAndWhoIsNearAndSeen(t *testing.
 	if got := squareKeys(res.GetSquares()); !slices.Equal(got, [][2]int32{{13, 7}}) {
 		t.Errorf("squares = %v, want the picked square", got)
 	}
-	if got := squareKeys(res.GetNearSquares()); !slices.Equal(got, around(13, 7)) {
-		t.Errorf("near squares = %v, want the nine", got)
+	if got := squareKeys(res.GetNearSquares()); !slices.Equal(got, openCorridor()) {
+		t.Errorf("near squares = %v, want the open ones around it", got)
 	}
 	if got := labelsOfTargets(res); !slices.Equal(got, []string{"Goblin"}) {
 		t.Errorf("targets = %v, want the goblin alone", got)
@@ -68,8 +68,8 @@ func wantSphere(t *testing.T, who string, c *cave, z *playv1.SpellZone) {
 	if z.GetOwnerCombatantId() != c.id(t, "Toren") {
 		t.Errorf("%s: owner = %s, want Toren", who, z.GetOwnerCombatantId())
 	}
-	if got := squareKeys(z.GetNearSquares()); !slices.Equal(got, around(13, 7)) {
-		t.Errorf("%s: near squares = %v, want the nine", who, got)
+	if got := squareKeys(z.GetNearSquares()); !slices.Equal(got, openCorridor()) {
+		t.Errorf("%s: near squares = %v, want the open ones around it", who, got)
 	}
 }
 

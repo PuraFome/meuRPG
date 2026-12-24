@@ -11,7 +11,7 @@ A lasting effect belongs to one target and has its own clock; a zone has no sing
 Its life has three points, each a single call: the cast makes it (`createZone`), the end of a concentration deletes it (`endZonesOf`, called by `endConcentrationEffects`, so every way a concentration ends reaches it, `stopConcentrating` and `endConcentrationAtZero` included), and the start of the caster's turn deletes it when its round is out (`endZonesOutOfTime`).
 The foreign keys delete it with the combat or the caster.
 
-`zonedef.Defs` (`play/zonedef`) is the table of the twelve spells: kind (damage, restrain, prone, open, retch, spikes or wall), shape and size (`growsFt` is what a slot above the spell's level adds to the radius, `SizeAt`), how the cast places it (`AreaPlacement`), how it moves, the save, when it catches (`OnEnter`, `OnStart`, `OnCast`, `OnTurnEnd`), the effect a restraint puts on a creature (`RestrainKey`), whether it spares the caster's side, whether the cast still hits the creatures inside, and what it does to sight (`Sight`: none, cloud or dark).
+`zonedef.Defs` (`play/zonedef`) is the table of the thirteen spells: kind (damage, restrain, prone, open, retch, spikes or wall), shape and size (`growsFt` is what a slot above the spell's level adds to the radius, `SizeAt`), how the cast places it (`AreaPlacement`), how it moves, how far from it a creature is near it (`NearFt`), the save, when it catches (`OnEnter`, `OnStart`, `OnCast`, `OnTurnEnd`), the effect a restraint puts on a creature (`RestrainKey`), whether it spares the caster's side, whether the cast still hits the creatures inside, and what it does to sight (`Sight`: none, cloud or dark).
 Another spell with a lingering area is another row, plus its entry in the catalogue of lasting effects if it also puts an effect on its targets.
 `zonedef.Laid` is the spell laid out as its zone at a slot level: it sets `Spell.ZoneLaid` and the zone's size; `zonedef.LaidFor` is that for a cast, and in a combat without a map also marks the spell an area.
 `placementOf` and `areaOf` read the row of a laid spell, so the preview, the cast and the turn options lay the area out as the zone does.
@@ -33,6 +33,7 @@ Fog Cloud, Darkness and Silence (`zonedef.open`) catch nobody.
 Stinking Cloud (`zonedef.Retch`) catches at the start of a turn only.
 Spike Growth (`zonedef.Spikes`) catches nobody at the cast.
 Wall of Fire (`zonedef.Wall`) catches the creatures inside the wall at the cast.
+Flaming Sphere catches nobody at the cast (see [The sphere](#the-sphere)).
 Web runs `hitTarget` and `applyLastingSpell`, so the creatures inside get the web's effect.
 `createZone` keeps `plan.origin` and `plan.squares` (what `planArea` worked out, walls included), the caster's DC, the damage at the cast's slot level and the end round (`SpellEffectRounds`).
 The cast's event records every creature a catch at the cast caught, whatever its save: `made.Hits` holds one `castHit` for each, with the save of an NPC the server rolled at once (none for a creature whose save waits), and the conditions a player's character had before for Grease.
@@ -45,10 +46,20 @@ The cast's event keeps its place (`placed`, `area_col`, `area_row`).
 The cast's `cast_id` is on the zone.
 The undo of the cast deletes the zone with that id (`castEffectsBack`).
 
+### The sphere
+
+Flaming Sphere (`NearFt` 5) covers one square and asks the creatures that end their turn near it (`OnTurnEnd`, reason `zone_end`); nobody is spared, the caster included.
+
+- **Near on a map.** The near squares are the square of the sphere and the ones around it that no wall cuts off (`Def.NearSquares`, `Terrain.OpenArea`), worked out when the sphere is put there. The row's `squares` keeps them, since a row is read without the map: `setSquares` reads them into `zone.reach` and covers the origin alone (`Def.Covered`); `zone.laid` is what the row keeps, and what a move's undo saves. `zone.near` and `endsOn` read `reach`.
+- **The cast.** The point must be a free square (`areaPlan.takeFreeSquare`). A creature that the caster's player sees on it (the master's eyes for their own creature) refuses the cast and the preview with `SQUARE_OCCUPIED` and `combatant_ids`, for the master too. One they do not see leaves the square reading as free: the cast lands there, and the preview does not list it. A defeated creature holds nothing, and a point inside a wall the master picks is `invalid_argument`. The cast has no targets.
+- **The preview.** `near_squares` are worked out on the map the viewer knows, and `targets` are the creatures on them that the viewer sees; no cover is told (`cover_counts` is false).
+- **The view.** `near_ids` by `seenAmong`; `near_squares` whole for the master and the caster's player, cut to the squares another player sees. `SpellTargets.near_ft` says 5.
+- **Moving.** `MoveSpellZone` refuses it (`failed_precondition`).
+
 ### Without a grid
 
 A combat without a map (`isTheatre`) has no point to choose: every cast of a zone spell lays its zone, a readied or reaction cast included.
-The row keeps `squares` `[]`, origin 0,0 and `members` (`zonedef.Members`, migration 00389; NULL on a map), the listed targets, each `inside`; the second group, `near`, is a wall's burning side (`Def.HasNear`), and the master's edit alone writes it.
+The row keeps `squares` `[]`, origin 0,0 and `members` (`zonedef.Members`, migration 00389; NULL on a map), the listed targets, each `inside`; the second group, `near`, is a wall's burning side, which the master's edit alone writes, or who is near Flaming Sphere (`Def.HasNear`), which has that group alone: the creatures the cast lists are near, and one an edit lists as `inside` is kept `near` (`Def.Grouped`).
 `LaidFor` marks the spell an area, so no number of targets and no self-only rule refuses the list, and `aimAtCaster` adds nobody.
 `affectZone` and `catchWhoIsInside` run as on a map.
 A hidden creature the master lists stays hidden (the table rule on areas that hit hidden creatures is not asked), and the players read the line of the cast without it (`sealListed`).
@@ -293,7 +304,7 @@ The caster's own player and the master read the whole zone, and a map without th
 
 ## Tests
 
-`zones_silence_test.go` (Silence: the gate, the immunity, the deafened state, the overlap and the hidden caster), `zones_grease_test.go` (Grease: the shape, the cast, entering, the end of the turn, the end of the zone and the undo; Entangle: the shape, the cast only, the end with the concentration and the undo) and `zones_test.go` (Spirit Guardians, Moonbeam, Cloudkill, Web, the push, the forced move, the undo, the player's character, the permissions and the retry) and `zones_hidden_test.go` (the viewer matrix for a hidden caster, a revealed one and a hidden creature, and the stream hint), `zones_spikes_test.go` (Spike Growth: the area, the damage for every square, what counts as movement) and `zones_wall_test.go` with `play/wall/wall_test.go` (Wall of Fire: the geometry, the request, the cast, the later hits, the fog, the placement in the turn options and the refusal of a cast without a wall); `internal/leaktest` classifies `MoveSpellZone`.
+`zones_silence_test.go` (Silence: the gate, the immunity, the deafened state, the overlap and the hidden caster), `zones_grease_test.go` (Grease: the shape, the cast, entering, the end of the turn, the end of the zone and the undo; Entangle: the shape, the cast only, the end with the concentration and the undo) and `zones_test.go` (Spirit Guardians, Moonbeam, Cloudkill, Web, the push, the forced move, the undo, the player's character, the permissions and the retry) and `zones_hidden_test.go` (the viewer matrix for a hidden caster, a revealed one and a hidden creature, and the stream hint), `zones_spikes_test.go` (Spike Growth: the area, the damage for every square, what counts as movement) and `zones_wall_test.go` with `play/wall/wall_test.go` (Wall of Fire: the geometry, the request, the cast, the later hits, the fog, the placement in the turn options and the refusal of a cast without a wall); `internal/leaktest` classifies `MoveSpellZone`; `zones_sphere_test.go` and `zones_sphere_more_test.go` with `zonedef/sphere_test.go` and `leaktest/mapzones_sphere_test.go` are Flaming Sphere's.
 `internal/leaktest` reads the map as a player (`mapzones_test.go`): a Darkness takes a creature off a darkvision player's map while a Devil's Sight player and the master keep it, a hidden caster's Fog Cloud or Wall of Fire reaches no player but the unseen squares, a revealed caster's wall reaches a player only where they see (the master reads the burning side behind it), the damage a hidden caster's wall leaves names no caster to a player, a hidden caster's Silence deafens in the view of the master and the creature's own player alone, and a cloud that ends leaves nothing new in the streams.
 The grid cube is in `rules/grid/area_test.go`.
 

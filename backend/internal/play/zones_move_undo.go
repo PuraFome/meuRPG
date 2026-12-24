@@ -31,7 +31,7 @@ type zoneMoveShot struct {
 // shootZoneMove reads what a move of the zone may change, before it changes anything.
 func shootZoneMove(ctx context.Context, c *combatTx, z *zone) (zoneMoveShot, error) {
 	creatures, effects, err := zoneMoveReach(ctx, c)
-	place := zonemove.At(z.row.ID, z.origin(), z.squares, maps.Clone(z.marks))
+	place := zonemove.At(z.row.ID, z.origin(), z.laid, maps.Clone(z.marks))
 	place.Members = z.members
 	return zoneMoveShot{
 		place:     place,

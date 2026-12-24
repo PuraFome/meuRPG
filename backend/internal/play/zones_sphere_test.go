@@ -65,6 +65,11 @@ func around(col, row int32, without ...[2]int32) [][2]int32 {
 	return out
 }
 
+// openCorridor are the squares near a sphere at (13,7): rock closes the corridor's north side, so the row above is no part of it.
+func openCorridor(without ...[2]int32) [][2]int32 {
+	return around(13, 7, append(without, [2]int32{12, 6}, [2]int32{13, 6}, [2]int32{14, 6})...)
+}
+
 func (c *cave) wantIDs(t *testing.T, what string, got []string, labels ...string) {
 	t.Helper()
 	want := []string{}
@@ -93,7 +98,7 @@ func (c *cave) wantHP(t *testing.T, label string, want int32) {
 	}
 }
 
-// The cast on a free square leaves one zone of that square, with the nine around it near, and hits nobody.
+// The cast on a free square leaves one zone of that square, with the open ones around it near, and hits nobody.
 func TestFlamingSphereIsCastOnAFreeSquareAndHitsNobody(t *testing.T) {
 	t.Parallel()
 	c := sphereCave(t)
@@ -108,8 +113,8 @@ func TestFlamingSphereIsCastOnAFreeSquareAndHitsNobody(t *testing.T) {
 	if got := squareKeys(z.GetSquares()); !slices.Equal(got, [][2]int32{{13, 7}}) {
 		t.Errorf("squares = %v, want the picked square alone", got)
 	}
-	if got := squareKeys(z.GetNearSquares()); !slices.Equal(got, around(13, 7)) {
-		t.Errorf("near squares = %v, want the nine around (13,7)", got)
+	if got := squareKeys(z.GetNearSquares()); !slices.Equal(got, openCorridor()) {
+		t.Errorf("near squares = %v, want the open ones around (13,7)", got)
 	}
 	c.wantIDs(t, "near", z.GetNearIds(), "Goblin")
 	c.wantIDs(t, "occupants", z.GetOccupantIds())
@@ -169,6 +174,7 @@ func TestFlamingSphereAsksNobodyWhoWalksBy(t *testing.T) {
 	t.Parallel()
 	c := sphereCave(t)
 	c.zoneFight(t) // the goblin stays far, so only the ogre's turn can ask
+	c.mustMove(t, c.master, "Pensantus", 9, 7)
 	c.mustMove(t, c.master, "Ogro", 15, 7)
 	c.toughen(t, "Ogro")
 	c.castSphere(t, 2, 13, 7)
@@ -189,8 +195,13 @@ func TestFlamingSphereAsksItsOwnCaster(t *testing.T) {
 	t.Parallel()
 	c := sphereCave(t)
 	c.zoneFight(t)
-	c.castSphere(t, 2, 6, 7)
-	c.endTurnNow(t, c.caio)
+	c.castSphere(t, 2, 4, 8) // open floor on every side, with Toren at (5,7)
+	if got := squareKeys(c.oneZone(t, c.master, flamingSphereKey).GetNearSquares()); !slices.Equal(got, around(4, 8)) {
+		t.Errorf("near squares = %v, want the nine around (4,8)", got)
+	}
+	if _, err := c.endTurnRaw(t, c.caio, c.get(t, c.master), true); err != nil { // endTurn would skip the question
+		t.Fatalf("EndTurn() error = %v", err)
+	}
 	w := c.windowOf(t, c.caio, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
 	if w == nil {
 		t.Fatal("Toren's player has no question: the turn ended beside the sphere")
@@ -218,7 +229,7 @@ func TestFlamingSphereIsNotNearThroughAWall(t *testing.T) {
 	c.mustMove(t, c.master, "Goblin", 14, 8)
 	c.castSphere(t, 2, 13, 7)
 	z := c.oneZone(t, c.master, flamingSphereKey)
-	if got, want := squareKeys(z.GetNearSquares()), around(13, 7, [2]int32{14, 7}, [2]int32{13, 8}, [2]int32{14, 8}); !slices.Equal(got, want) {
+	if got, want := squareKeys(z.GetNearSquares()), openCorridor([2]int32{14, 7}, [2]int32{13, 8}, [2]int32{14, 8}); !slices.Equal(got, want) {
 		t.Errorf("near squares = %v, want %v", got, want)
 	}
 	c.wantIDs(t, "near", z.GetNearIds())

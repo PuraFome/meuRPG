@@ -8,7 +8,8 @@ import (
 )
 
 // A combat without a map keeps an area as a list of who is in it (spell_zones.members) and no square. The list has two
-// groups: inside, and near, the second group a zone may have (the burning side of a wall).
+// groups: inside, and near, the second group a zone may have (the burning side of a wall, or who is near Flaming
+// Sphere, which has that group alone).
 
 // Member is one creature of the list.
 type Member struct {
