@@ -174,6 +174,9 @@ func (s *Service) GetCreature(
 		}
 	}
 	res := creatureToProto(c)
+	if isMaster(m) {
+		fillCreatureFigures(content, res)
+	}
 	// The attacks "Criar NPC" would copy: the very sheet the creation builds, so they never differ.
 	if basic, err := npcSheetFromCreature(content, req.Msg.GetKey()); err == nil {
 		for _, a := range basic.GetAttacks() {
