@@ -67,6 +67,18 @@ func TestTheDamageOfAMarkInTheDarkToTheCasterIsTheMastersThoughAnotherPlayerSees
 	f.noWait(t)
 }
 
+// heardAt moves Brisa to the column and gives the kinds of event each stream heard up to that move, sorted.
+func (f *fogCave) heardAt(t *testing.T, marker int32, streams []*watcher) (out [][]string) {
+	t.Helper()
+	f.markEnd(t, marker)
+	for _, w := range streams {
+		k := kinds(f.collect(t, w, marker))
+		slices.Sort(k)
+		out = append(out, k)
+	}
+	return out
+}
+
 // The master's roll and discard of such a damage tell the players' streams nothing when nothing they read changed:
 // what reaches them is what a move of Brisa alone sends.
 func TestTheMastersStepsOnAQuietDamageHintNoPlayer(t *testing.T) {
@@ -90,16 +102,7 @@ func TestTheMastersStepsOnAQuietDamageHintNoPlayer(t *testing.T) {
 
 			s := f.watchAll(t)
 			streams := []*watcher{s.caio, s.ana, s.bia}
-			heard := func(marker int32) (out [][]string) {
-				f.markEnd(t, marker)
-				for _, w := range streams {
-					k := kinds(f.collect(t, w, marker))
-					slices.Sort(k)
-					out = append(out, k)
-				}
-				return out
-			}
-			alone := heard(3)
+			alone := f.heardAt(t, 3, streams)
 			if tc.discard {
 				if _, err := f.settle(t, f.master, e, got[0].GetId(), false); err != nil {
 					t.Fatalf("DiscardPendingDamage() error = %v", err)
@@ -107,7 +110,7 @@ func TestTheMastersStepsOnAQuietDamageHintNoPlayer(t *testing.T) {
 			} else {
 				f.mustDamage(t, f.master, e, got[0].GetId(), typedDamage(5))
 			}
-			after := heard(4)
+			after := f.heardAt(t, 4, streams)
 			for i, who := range []string{"Toren's player", "Pensantus's player", "Brisa's player"} {
 				if !slices.Equal(after[i], alone[i]) {
 					t.Errorf("%s hears %v, want %v, what Brisa's move alone sends", who, after[i], alone[i])
