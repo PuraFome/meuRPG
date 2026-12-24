@@ -3105,7 +3105,7 @@ for (const [scheme, theme, width] of [['light', 'claro', 1280], ['dark', 'escuro
  * hit (after the damage, with no damage, and at 0 PV). The player's page never has any of it. */
 async function scanHitReminders(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
   const where = `(${colorScheme}, ${width}px)`;
-  const t = await figureTable(browser, 'Acessibilidade lembrete do acerto', colorScheme, width);
+  const t = await figureTable(browser, 'Acessibilidade depois do acerto', colorScheme, width);
   const { m, campaignId } = t;
   const player = await newSignedInContext(browser, 'Jogador Teste', { viewport: { width: 390, height: 844 }, colorScheme });
   const p = await player.newPage();
@@ -3113,15 +3113,15 @@ async function scanHitReminders(browser: Browser, colorScheme: 'light' | 'dark',
     const npcs = [
       await createCreatureNpcRPC(m, campaignId, 'monster:shadow', 'Sombra'),
       await createCreatureNpcRPC(m, campaignId, 'monster:ettercap', 'Ettercap'),
-      await createCreatureNpcRPC(m, campaignId, 'monster:giant-rat-diseased', 'Rato doente'),
+      await createCreatureNpcRPC(m, campaignId, 'monster:giant-centipede', 'Centopeia'),
       await createCreatureNpcRPC(m, campaignId, 'monster:shadow', 'Vulto'),
     ];
     const enc = await beginPlacedCombatRPC(
       m,
       t.table,
       npcs,
-      { Sombra: 20, Ettercap: 15, 'Rato doente': 10, Vulto: 8, Pensantus: 1 },
-      { Sombra: [2, 7], Ettercap: [3, 9], 'Rato doente': [4, 7], Vulto: [3, 6], Pensantus: [3, 7] },
+      { Sombra: 20, Ettercap: 15, Centopeia: 10, Vulto: 8, Pensantus: 1 },
+      { Sombra: [2, 7], Ettercap: [3, 9], Centopeia: [4, 7], Vulto: [3, 6], Pensantus: [3, 7] },
     );
     await openSessionPage(m, campaignId);
     await waitForEncounterRevision(m, enc);
@@ -3172,7 +3172,7 @@ async function scanHitReminders(browser: Browser, colorScheme: 'light' | 'dark',
     await expectScreenPasses(m, `O lembrete de um ataque sem dano ${where}`);
     await closeReminder();
 
-    card = await cardOnTurn(m, campaignId, 'Rato doente');
+    card = await cardOnTurn(m, campaignId, 'Centopeia');
     await hit(card);
     await damage(card);
     const save = m.getByTestId('hit-rider');
