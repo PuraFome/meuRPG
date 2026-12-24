@@ -134,7 +134,8 @@ async function scorchingRay(browser: Browser, width: number, scheme: Scheme): Pr
 
     await waitForEncounterRevision(p, await setConditionsRPC(m, campaignId, encounter, 'Pensantus', []));
     sheet = await raysSheet(p, campaignId);
-    const done = p.getByRole('dialog', { name: 'Você conjurou Raio Ardente' });
+    // On a phone the sheet keeps the name it opened with, so the result is found by its heading.
+    const done = p.getByRole('dialog').filter({ has: p.getByRole('heading', { name: 'Você conjurou Raio Ardente' }) });
     if (BEFORE) {
       await single(sheet).fill('20');
     } else {
