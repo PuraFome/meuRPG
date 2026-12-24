@@ -113,7 +113,8 @@ func worldAttackRun(t *testing.T, spell bool) worldAttackRead {
 	w.hints.Settle(t)
 	sw := w.watchStream(rt.caio)
 	if spell {
-		rt.dice.ScriptFor(t, 20, 20) // the duplicates' d20: the attack's is typed
+		sw.beatAfter(t, 0, func(int64) bool { return true }) // a slow world: this one has a heartbeat more before the attack
+		rt.dice.ScriptFor(t, 20, 20)                         // the duplicates' d20: the attack's is typed
 	}
 	before := rt.entryIDs(rt.caio)
 	res := rt.mustAttack(rt.caio, labelToren, offers[0].GetAttacks()[0].GetKey(), "Esqueleto", []int32{7}, func(r *playv1.RollAttackRequest) {
@@ -132,9 +133,7 @@ func worldAttackRun(t *testing.T, spell bool) worldAttackRead {
 	case <-time.After(30 * time.Second):
 		t.Fatal("Caio's stream did not end with the session")
 	}
-	for _, ev := range sw.since(0) {
-		out.stream += eventCase(ev) + " "
-	}
+	out.stream = gameHints(sw.since(0))
 	return out
 }
 
