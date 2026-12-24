@@ -324,7 +324,8 @@ func (s *Service) readAnswer(ctx context.Context, c *combatTx, m authz.Membershi
 		if err != nil {
 			return "", "", nil, err
 		}
-		return f.Choice, f.Ability(), f, nil
+		ability := f.Ability()
+		return f.Choice, ability, f, nil
 	}
 	choice, ok := riders.ChoiceOf(row.Kind, msg.GetChoice())
 	if !ok {
