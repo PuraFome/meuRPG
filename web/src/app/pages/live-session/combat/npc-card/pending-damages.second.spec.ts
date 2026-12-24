@@ -33,7 +33,9 @@ describe("PendingDamages: the second creature of the master's own roll (#868)", 
   function open(rollDamage = vi.fn(), damage = pending, turnOptions = vi.fn()) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      providers: [{ provide: CombatClient, useValue: fakeCombatClient({ rollDamage, turnOptions }) }],
+      providers: [
+        { provide: CombatClient, useValue: fakeCombatClient({ rollDamage, turnOptions }) },
+      ],
     });
     const fixture = TestBed.createComponent(PendingDamages);
     fixture.componentRef.setInput('pendings', [damage]);
@@ -116,7 +118,7 @@ describe("PendingDamages: the second creature of the master's own roll (#868)", 
     expect(plain(el.textContent)).not.toContain('Esse combate não existe mais');
   });
 
-  it("does not cut a spell's whole name at \" com \"", async () => {
+  it('does not cut a spell\'s whole name at " com "', async () => {
     const { el, button, choose, settle } = open(vi.fn(), {
       ...(pending as object),
       actionNamePt: 'Golpe com Chamas',
