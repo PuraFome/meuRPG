@@ -302,6 +302,7 @@ export function isSpellRider(e: CombatLogEntry): boolean {
   const r = e.hitRider;
   return (
     !!r &&
+    e.key !== 'feature' &&
     r.choice === HitRiderChoice.APPLY &&
     !r.actionNamePt &&
     (r.result === HitRiderLogResult.SAVED || r.result === HitRiderLogResult.FAILED)
@@ -361,9 +362,9 @@ export function hitRiderText(e: CombatLogEntry): string {
 }
 
 /**
- * The line of the push or the pull a feature offered on a hit: "usou Puxão Sombrio em Goblin: puxão de 3 m". The feature's
- * name is empty for who may not read it (an NPC's); the roll comes for the master alone, and a stop never says what
- * stopped the creature.
+ * The line of what a feature offered on a hit: "usou Puxão Sombrio em Goblin: puxão de 3 m", or "usou Frio nos Ossos em
+ * Goblin: aplicado". The feature's name is empty for who may not read it (an NPC's); the roll and why an effect gave
+ * nothing come for the master alone, and a stop never says what stopped the creature.
  */
 function featureRiderText(e: CombatLogEntry, r: NonNullable<CombatLogEntry['hitRider']>): string {
   const target = e.targetLabel || 'alguém';
@@ -372,14 +373,17 @@ function featureRiderText(e: CombatLogEntry, r: NonNullable<CombatLogEntry['hitR
     return ` dispensou ${name} em ${target}`;
   }
   const roll = rollText(r);
-  const moved = pushText(r) || 'não saiu do lugar';
-  let result = moved;
+  const effect = r.choice === HitRiderChoice.APPLY;
+  const why = r.noEffectPt ? `, sem efeito (${r.noEffectPt})` : '';
+  const done = effect ? `aplicado${why}` : pushText(r) || 'não saiu do lugar';
+  let result = done;
   if (r.result === HitRiderLogResult.SAVED) {
+    const stayed = effect ? '' : ' e não saiu do lugar';
     result = r.resisted
       ? resistedRiderSave(target, roll, r.resistedLeft)
-      : `${target} passou no teste${roll} e não saiu do lugar`;
+      : `${target} passou no teste${roll}${stayed}`;
   } else if (r.result === HitRiderLogResult.FAILED) {
-    result = `${target} falhou no teste${roll}; ${moved}`;
+    result = `${target} falhou no teste${roll}; ${done}`;
   }
   return ` usou ${name} em ${target}: ${result}`;
 }

@@ -14,11 +14,19 @@ import { dcLabel } from '../format/save-dc';
 import { metersText } from '../units';
 import { pushText } from './combat-log-words';
 
-/** The words of the push or the pull a feature offers on a hit (#869). */
+/** The words of what a feature offers on a hit: a push, a pull or a lasting effect (#869). */
 
 export function isPull(o: HitRiderOffer): boolean {
   return o.choice === HitRiderChoice.PULL;
 }
+
+/** Whether the offer is a lasting effect (APPLY), which moves nothing. */
+export function isEffect(o: HitRiderOffer): boolean {
+  return o.choice === HitRiderChoice.APPLY;
+}
+
+/** What `decidedBy` says of a player it cannot name. */
+export const UNNAMED_PLAYER = 'O jogador';
 
 /**
  * Who answers an offer, as the card says it: the player's name when the master looks at the offer of an attacker a player
@@ -42,7 +50,7 @@ export function decidedBy(
   const owner = combatants.find(
     (c) => c.kind === CombatantKind.PLAYER && c.characterId === attacker.ownerCharacterId,
   );
-  return owner?.label ?? 'O jogador';
+  return owner?.label ?? UNNAMED_PLAYER;
 }
 
 /** The riders an attacker still has to decide on, each name once: "Explosão Repulsiva e Puxão Sombrio", or `''`. */
@@ -55,21 +63,30 @@ export function leftToDecide(e: Encounter | null | undefined, attackerId: string
 
 /** What the card says it does. With no map the master places the creature; with a save, the DC is said only when sent. */
 export function riderSentence(o: HitRiderOffer, noMap: boolean, from = ''): string {
+  const save = o.saveAbility
+    ? `Teste de ${abilityName(o.saveAbility, '')}${o.saveDc > 0 ? ` ${dcLabel(o.saveDc)}` : ''}. `
+    : '';
+  if (isEffect(o)) {
+    // The server's sentence, as it is; a map changes nothing of it.
+    return save ? `${save}Se falhar: ${o.effectTextPt}` : o.effectTextPt;
+  }
   if (noMap) {
     return 'O combate não tem mapa: o mestre posiciona a criatura.';
   }
-  if (o.saveAbility) {
-    const dc = o.saveDc > 0 ? ` ${dcLabel(o.saveDc)}` : '';
+  if (save) {
     const moved = isPull(o) ? 'puxado' : 'empurrado';
-    return `Teste de ${abilityName(o.saveAbility, '')}${dc}. Se falhar, é ${moved} até ${metersText(o.maxFt)}.`;
+    return `${save}Se falhar, é ${moved} até ${metersText(o.maxFt)}.`;
   }
   return isPull(o)
     ? `Puxa em linha reta, na ${from ? `direção de ${from}` : 'sua direção'}.`
     : `Empurra em linha reta, para longe de ${from || 'você'}.`;
 }
 
-/** "Empurrar 3 m", "Tentar puxar 1,5 m", or the verb alone with no map. */
+/** "Empurrar 3 m", "Tentar puxar 1,5 m", or the verb alone with no map; "Aplicar" or "Tentar aplicar" for an effect. */
 export function riderButton(o: HitRiderOffer, feet: number, noMap: boolean): string {
+  if (isEffect(o)) {
+    return o.saveAbility ? 'Tentar aplicar' : 'Aplicar';
+  }
   const verb = isPull(o) ? 'Puxar' : 'Empurrar';
   const said = o.saveAbility ? `Tentar ${verb.toLowerCase()}` : verb;
   return noMap ? said : `${said} ${metersText(feet)}`;
@@ -82,8 +99,17 @@ export function riderNote(entry: CombatLogEntry, name: string): string {
     return '';
   }
   const target = entry.targetLabel || 'alguém';
-  const moved = pushText(r) || 'não saiu do lugar';
   const feature = r.sourceNamePt || name;
+  // Never says why a target got nothing: an immunity is the master's alone, on the log.
+  if (r.choice === HitRiderChoice.APPLY) {
+    if (r.result === HitRiderLogResult.SAVED) {
+      return `${feature}: ${target} passou no teste.`;
+    }
+    return r.result === HitRiderLogResult.FAILED
+      ? `${feature}: ${target} falhou no teste; aplicado.`
+      : `${feature} em ${target}: aplicado.`;
+  }
+  const moved = pushText(r) || 'não saiu do lugar';
   if (r.result === HitRiderLogResult.SAVED) {
     return `${feature}: ${target} passou no teste e não saiu do lugar.`;
   }

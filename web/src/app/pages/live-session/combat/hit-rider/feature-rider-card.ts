@@ -4,7 +4,13 @@ import { MatIconModule } from '@angular/material/icon';
 import { NgTemplateOutlet } from '@angular/common';
 
 import { HitRiderChoice, type HitRiderOffer } from '../../../../../gen/meurpg/play/v1/combat_pb';
-import { isPull, riderButton, riderSentence } from '../../../../core/combat/feature-rider-text';
+import {
+  isEffect,
+  isPull,
+  riderButton,
+  riderSentence,
+  UNNAMED_PLAYER,
+} from '../../../../core/combat/feature-rider-text';
 import { isTableKey, riderOwnerKey } from '../../../../core/content/catalog';
 import { metersText, SQUARE_FT } from '../../../../core/units';
 import { CheckRow } from '../../../../shared/form-fields/check-row';
@@ -13,8 +19,8 @@ import { TableMark } from '../../../../shared/table-mark/table-mark';
 import type { FeaturePick } from './feature-rider-flow';
 
 /**
- * The card of the push or the pull one hit offers (#869, boards nc-01 and nc-02): one effect says its title, sentence,
- * distance and two buttons; several effects of the hit are check rows with one button. Nothing is sent until a button
+ * The card of what one hit of a feature offers (#869, boards nc-01 and nc-02): one effect (a push, a pull or a lasting
+ * effect) says its title, sentence, distance when it moves, and two buttons; several effects of the hit are check rows with one button. Nothing is sent until a button
  * is pressed.
  */
 @Component({
@@ -78,7 +84,7 @@ import type { FeaturePick } from './feature-rider-flow';
               </p>
               <p class="rider__hint" [id]="'rider-' + o.id">
                 {{ sentence(o) }}
-                @if (!noMap() && !o.saveAbility && !pulls(o)) {
+                @if (!noMap() && !o.saveAbility && pushes(o)) {
                   <span class="rider__wide">Para antes de uma parede ou de uma criatura.</span>
                 }
               </p>
@@ -126,7 +132,7 @@ import type { FeaturePick } from './feature-rider-flow';
     <ng-template #who>
       <p class="rider__hint rider__who">
         <mat-icon aria-hidden="true">person</mat-icon>
-        <span>{{ decider() }} decide. Você pode responder por {{ decider() }}.</span>
+        <span>{{ decider() }} decide. Você pode responder {{ forWhom() }}.</span>
       </p>
     </ng-template>
   `,
@@ -248,8 +254,15 @@ export class FeatureRiderCard {
     if (this.several()) {
       return 'gps_fixed';
     }
-    return isPull(this.offers()[0]) ? 'arrow_back' : 'arrow_forward';
+    const only = this.offers()[0];
+    if (isEffect(only)) {
+      return 'hourglass_empty';
+    }
+    return isPull(only) ? 'arrow_back' : 'arrow_forward';
   });
+  protected readonly forWhom = computed(() =>
+    this.decider() === UNNAMED_PLAYER ? 'pelo jogador' : `por ${this.decider()}`,
+  );
   protected readonly applyLabel = computed(() => {
     const picked = this.picked();
     if (picked.length === 0) {
@@ -258,11 +271,14 @@ export class FeatureRiderCard {
     if (picked.length > 1) {
       return `Aplicar ${picked.length === 2 ? 'os dois' : `os ${picked.length}`}`;
     }
-    return riderButton(picked[0], this.feet(picked[0]), this.noMap());
+    const [only] = picked;
+    const said = riderButton(only, this.feet(only), this.noMap());
+    // What is left of several effects names the lasting one; a move says its distance.
+    return this.several() && isEffect(only) ? `${said} ${only.actionNamePt}` : said;
   });
 
-  protected pulls(o: HitRiderOffer): boolean {
-    return isPull(o);
+  protected pushes(o: HitRiderOffer): boolean {
+    return !isPull(o) && !isEffect(o);
   }
 
   protected table(o: HitRiderOffer): boolean {
@@ -326,7 +342,7 @@ export class FeatureRiderCard {
     this.answer.emit(
       this.picked().map((offer) => ({
         offer,
-        choice: isPull(offer) ? HitRiderChoice.PULL : HitRiderChoice.PUSH,
+        choice: offer.choice,
         distanceFt: this.chooses(offer) ? this.feet(offer) : undefined,
       })),
     );

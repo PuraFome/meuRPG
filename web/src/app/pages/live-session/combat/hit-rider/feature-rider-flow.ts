@@ -15,9 +15,9 @@ import type { CombatClient } from '../../../../core/combat/combat-client';
 import { encounterBlocked } from '../../../../core/combat/combat-errors';
 import { hitRiderText } from '../../../../core/combat/combat-log-actions';
 import type { CombatState } from '../../../../core/combat/combat-state';
-import { isPull, riderNote } from '../../../../core/combat/feature-rider-text';
+import { isEffect, isPull, riderNote } from '../../../../core/combat/feature-rider-text';
 
-/** One offer answered on the card: PUSH, PULL or DECLINE, and how far when a distance was chosen. */
+/** One offer answered on the card: PUSH, PULL, APPLY or DECLINE, and how far when a distance was chosen. */
 export interface FeaturePick {
   readonly offer: HitRiderOffer;
   readonly choice: HitRiderChoice;
@@ -77,7 +77,7 @@ const about = (l: CombatLogEntry, o: HitRiderOffer) =>
   (!l.hitRider?.sourceNamePt || l.hitRider.sourceNamePt === o.actionNamePt);
 
 /**
- * The offers of a push or a pull over the page's life: their answers, sent one after another, and the ones that left the
+ * The offers of a feature's push, pull or lasting effect over the page's life: their answers, sent one after another, and the ones that left the
  * combat without an answer of this page. A page that opens later has seen none of them.
  */
 export class FeatureRiderFlow {
@@ -154,7 +154,7 @@ export class FeatureRiderFlow {
 
   /** What became of the offers that left: the answer's note or the log's sentence, else the notice. */
   private async tell(left: readonly Seen[], turnKey: string): Promise<void> {
-    const found: { seen: Seen; line: CombatLogEntry | undefined }[] = [];
+    const found: { seen: Seen; line: CombatLogEntry | null | undefined }[] = [];
     for (const seen of left) {
       found.push({ seen, line: await this.claim(seen) });
     }
@@ -170,11 +170,17 @@ export class FeatureRiderFlow {
     }
     for (const { seen, line } of found) {
       if (line) {
-        this.say(
-          seen.mine === undefined
-            ? `${line.actorLabel}${hitRiderText(line)}.`
-            : riderNote(line, seen.offer.actionNamePt),
-        );
+        // A note is of its turn: one the log gave only after it, or that went with it, would stay on the next.
+        if (seen.turnKey === turnKey && this.turnKey === turnKey) {
+          this.say(
+            seen.mine === undefined
+              ? `${line.actorLabel}${hitRiderText(line)}.`
+              : riderNote(line, seen.offer.actionNamePt),
+          );
+        }
+      } else if (line === null) {
+        // The log could not be read: the page does not know how it ended, and says nothing.
+        continue;
       } else if (
         // Closed by the answer to another offer of the same once-a-turn rider, within its turn.
         seen.turnKey !== turnKey ||
@@ -208,9 +214,9 @@ export class FeatureRiderFlow {
 
   /**
    * The line of the log that answers the offer, written after it was first seen. This page's earlier answers take theirs
-   * first. `undefined` when there is none, or the log cannot tell.
+   * first. `undefined` when there is none, or the first read of the log failed; `null` when the log cannot be read now.
    */
-  private async claim(seen: Seen): Promise<CombatLogEntry | undefined> {
+  private async claim(seen: Seen): Promise<CombatLogEntry | null | undefined> {
     const known = await seen.known;
     const all = await this.lines(seen.encounterId);
     for (const s of new Set([...this.owed, seen])) {
@@ -222,6 +228,9 @@ export class FeatureRiderFlow {
       }
     }
     this.owed = this.owed.filter((s) => !s.line);
+    if (!all && !seen.line) {
+      return null;
+    }
     // With no first read an old line could pass for the answer: none counts.
     return known ? seen.line : undefined;
   }
@@ -279,13 +288,20 @@ export class FeatureRiderFlow {
     }
   }
 
-  /** "Não foi possível empurrar Goblin 2. Nada mudou: tente de novo.", with the effect's name when the hit has several. */
+  /**
+   * "Não foi possível empurrar Goblin 2. Nada mudou: tente de novo.", with the effect's name first when the hit has
+   * several and the sentence does not say it.
+   */
   private refusal(refused: readonly FeaturePick[], sent: number): string {
     const said = refused.map(({ offer, choice }) => {
-      const what =
-        choice === HitRiderChoice.DECLINE
-          ? `dispensar ${offer.actionNamePt}`
-          : `${isPull(offer) ? 'puxar' : 'empurrar'} ${this.seen.get(offer.id)?.target ?? 'alguém'}`;
+      if (choice === HitRiderChoice.DECLINE) {
+        return `Não foi possível dispensar ${offer.actionNamePt}.`;
+      }
+      const target = this.seen.get(offer.id)?.target ?? 'alguém';
+      if (isEffect(offer)) {
+        return `Não foi possível aplicar ${offer.actionNamePt} em ${target}.`;
+      }
+      const what = `${isPull(offer) ? 'puxar' : 'empurrar'} ${target}`;
       return sent > 1
         ? `${offer.actionNamePt}: não foi possível ${what}.`
         : `Não foi possível ${what}.`;
@@ -352,17 +368,20 @@ export class FeatureRiderFlow {
   }
 
   /**
-   * The other offers of the rider after an accepted push or pull: gone from the reply, the same answer closed them (a
-   * once-a-turn rider) and they go with no notice; still there, the rider answers on each hit.
+   * The other offers of the rider after an accepted answer: gone from the reply, the same answer closed them (a
+   * once-a-turn rider) and they go with no notice; one still there, the rider answers on each hit. All are looked at
+   * before any is closed.
    */
   private closedWith(offer: HitRiderOffer, next: Encounter): void {
-    for (const s of this.seen.values()) {
-      if (s.offer.id === offer.id || !sameRider(s.offer, offer)) {
-        continue;
-      }
-      if (features(next).some((o) => o.id === s.offer.id)) {
-        this.eachHit.add(riderOf(offer));
-      } else if (!this.eachHit.has(riderOf(offer))) {
+    const others = [...this.seen.values()].filter(
+      (s) => s.offer.id !== offer.id && sameRider(s.offer, offer),
+    );
+    const open = features(next);
+    if (others.some((s) => open.some((o) => o.id === s.offer.id))) {
+      this.eachHit.add(riderOf(offer));
+    }
+    if (!this.eachHit.has(riderOf(offer))) {
+      for (const s of others) {
         s.done = true;
       }
     }
