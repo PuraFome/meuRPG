@@ -281,7 +281,7 @@ func (s *Service) losesMover(ctx context.Context, c *combatTx, byID map[string]p
 		return false, err
 	}
 	if o.LeftCol == nil {
-		e.fog = nil // the master offered it by hand: he says who left whose reach
+		e = e.byHand() // the master offered it by hand: he says who left whose reach
 	}
 	sheet, err := s.sheetOf(ctx, c.tx, c.session.CampaignID, r)
 	if connect.CodeOf(err) == connect.CodeNotFound {

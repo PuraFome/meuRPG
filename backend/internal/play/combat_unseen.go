@@ -54,6 +54,13 @@ func (e eyes) lostToShown(obs, subj playdb.Combatant, senses link.Senses) bool {
 	return e.look(obs, subj, senses).lost()
 }
 
+// byHand is the eyes of an opportunity attack the master offers by hand: he says who left whose reach, so no light,
+// cloud or Darkness is in its way, on any map.
+func (e eyes) byHand() eyes {
+	e.fog, e.haze = nil, nil
+	return e
+}
+
 // lost says that the map alone keeps the observer from the subject: its light, walls, clouds and magical Darkness on a
 // fog map, clouds and Darkness on one without fog. A blinded observer,
 // an invisible subject and a hider not noticed are each a source of the roll already.

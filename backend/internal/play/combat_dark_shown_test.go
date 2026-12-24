@@ -64,3 +64,38 @@ func TestUnseen_AZoneOfAHiddenCreatureShowsOnlyTheModeItGives(t *testing.T) {
 	}
 }
 
+// The master says who left whose reach: no cloud, Darkness or dark refuses an offer made by hand, on any map.
+func TestUnseen_TheMastersHandOfferPassesNoSight(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		fog   bool
+		spell string
+	}{
+		"Darkness, a map without fog": {false, darknessKey},
+		"a cloud, a map without fog":  {false, fogCloudKey},
+		"Darkness, a fog map":         {true, darknessKey},
+		"a cloud, a fog map":          {true, fogCloudKey},
+		"the dark, a fog map":         {true, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := obscureCave(t)
+			if tc.fog {
+				c = darkCave(t, c).cave
+			}
+			e := c.start(t, plan{
+				npcs:     []*playv1.Participant{{CharacterId: c.bestiaryNPC(t, "monster:bandit", "Vigia").GetId()}},
+				npcRolls: []int{2},
+				players:  map[string]int32{"Pensantus": 20, "Toren": 15, "Brisa": 1},
+				reveal:   []string{"Vigia"},
+				at:       map[string][2]int32{"Toren": {6, 7}, "Pensantus": {12, 7}, "Brisa": {3, 8}, "Vigia": {7, 7}},
+			})
+			if tc.spell != "" {
+				c.zoneAt(t, tc.spell, "Pensantus", grid.Square{Col: 6, Row: 7})
+			}
+			e = c.passTo(t, e, "Toren")
+			c.mustOffer(t, e, "Toren", "Vigia")
+			c.wantOffered(t, name, "Vigia")
+		})
+	}
+}

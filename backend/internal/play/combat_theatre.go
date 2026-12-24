@@ -489,10 +489,11 @@ func (s *Service) checkReactor(ctx context.Context, c *combatTx, cs []playdb.Com
 	return s.refuseUnsensed(ctx, c, cs, reactor, mover, sheet.Senses)
 }
 
-// refuseUnsensed refuses the offer of a reactor that does not sense the mover: ranges count on a map, light and walls do not.
+// refuseUnsensed refuses the offer of a reactor that does not sense the mover: ranges count on a map, and light, walls,
+// clouds and Darkness do not (eyes.byHand).
 func (s *Service) refuseUnsensed(ctx context.Context, c *combatTx, cs []playdb.Combatant, r, mover playdb.Combatant, senses link.Senses) error {
 	e, err := s.eyesOf(ctx, c)
-	if e.fog = nil; err == nil && !e.seesMover(r, mover, cs, senses) {
+	if err == nil && !e.byHand().seesMover(r, mover, cs, senses) {
 		return errNoOpportunity("the reactor cannot react now")
 	}
 	return err
