@@ -64,7 +64,7 @@ The browser draws what the server sends (reach from `GetMoveOptions`, totals, ve
 - **Rail:** "Turno" holds what waits for the master (held questions as cards, the answers, the damage to apply), the NPC card (compact in the rail: the bar already says "Vez do Goblin 1", so the card is named "Ações do Goblin 1" for a screen reader and draws no heading; who it is, three small boxes and the chips, then "Aplicar 5 de dano" / "Não aplicar"), the deaths block and then "Mais do combate"; "Conversa" is the session's conversation, with its unread count while it is not the open tab.
 - **Damage off turn:** the master's "Turno" draws the damage of one who is not on turn over the turn of whoever acts, below what blocks the table.
   Each card says who attacks whom ("Goblin 1 em Toren"), and the cards of one attacker stay together, the oldest first.
-  A damage with no attacker (a web that burns, a spell's zone), or whose creature left the fight, is titled "Dano em Toren", grouped by target.
+  A damage with no attacker (a web that burns, a spell's zone) is titled "Dano em Toren", grouped by target. One whose creature left the fight has the same title, and the damages of that creature stay together.
   A player character's damage still to roll gives the master the roll here, and the card of that character's own turn has the same roll.
   A healing still to roll is named as one on the card and the bar ("Cura de Brisa em Toren", "Rolar cura", "Falta rolar a cura de Brisa").
   The bar shows this damage only when the one on turn owes nothing, and only the first group: "Falta aplicar 5 de dano de Goblin 1" (or "em Toren", with no attacker in the fight), "Falta rolar o dano de Goblin 1", or "Falta a reação do alvo", which names nobody.

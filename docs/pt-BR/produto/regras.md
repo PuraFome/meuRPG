@@ -768,7 +768,7 @@ Conjurar uma segunda magia de concentração encerra a primeira, e o registro di
 Uma magia preparada mantém a concentração até ser liberada ou perdida (RN-31): preparar uma magia encerra outra concentração, e o fim da concentração faz perder a magia.
 Uma magia, ou o mestre, que encerra a concentração de uma magia de invocação (Conjurar Animais) dispensa as criaturas daquela conjuração.
 O acerto que uma delas já fez mantém o dano: as mesmas pessoas o rolam, aplicam ou descartam depois que a criatura saiu, seja de quem for a vez.
-Uma reação já perguntada ao acerto dela ainda é respondida; o dano rolado depois que a criatura saiu não pergunta nenhuma nova.
+Uma reação que o acerto dela já perguntou (Escudo Arcano) ainda é respondida. Uma perguntada na rolagem do dano (Esquiva Sobrenatural, Palavras de Interrupção) se fecha, e o dano cai como foi rolado. Um dano rolado depois que a criatura saiu não pergunta nenhuma.
 O "desfazer" do mestre devolve a concentração e as mesmas criaturas.
 Um ataque que deixa um efeito em quem acerta (Raio de Gelo, Toque Chocante, Toque Arrepiante, Raio Guiador, Flecha Ácida) só o coloca quando nenhuma reação pode mais transformar o acerto em erro.
 Uma magia que força um teste de resistência mais tarde (Esfera Flamejante, Nevasca, Terremoto) rola os testes e o dano quando é conjurada; o mestre chama os testes seguintes. Espíritos Guardiões, Raio Lunar, Névoa Mortal, Teia, Área Escorregadia, Constrição, Névoa Fétida, Crescer Espinhos e Muralha de Fogo são a exceção: o app mantém a área delas e chama os testes seguintes sozinho (RN-37).

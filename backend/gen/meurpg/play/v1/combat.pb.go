@@ -13754,7 +13754,8 @@ type GetTurnOptionsResponse struct {
 	// For each attack of options.attacks that rolls to hit, who it can target.
 	AttackTargets []*AttackTargets `protobuf:"bytes,3,rep,name=attack_targets,json=attackTargets,proto3" json:"attack_targets,omitempty"`
 	// The damage that still has to be rolled or that waits for the master to
-	// apply. The combatant's player gets their own combatant's. The master gets
+	// apply. The combatant's player gets their own combatant's and, for a
+	// character, those of its creatures that left the combat. The master gets
 	// every open damage of the fight, whichever combatant is asked about, oldest
 	// first: each names its attacker (none for a trap's, and none for some
 	// damages of a lasting effect or a spell zone).
