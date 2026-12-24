@@ -140,3 +140,54 @@ test(
     }
   },
 );
+
+test(
+  'sem mapa, num celular curto, quem digita os dois d20 vê a distância, o modo, os campos e o "Confirmar"',
+  { tag: ['@MR-025', '@RN-25'] },
+  async ({ browser }) => {
+    test.setTimeout(180_000);
+    const t = await theatreTable(browser, 'Tiro no celular curto', { sheet: { weaponKeys: ['equipment:longbow'], armorKey: 'equipment:chain-mail' } });
+    const { m, p, table, campaignId } = t;
+    try {
+      const started = await callRPC(m, 'meurpg.play.v1.CombatService/StartEncounter', {
+        campaignId,
+        idempotencyKey: crypto.randomUUID(),
+        name: 'Tiro de longe',
+        participants: [],
+        monsters: [{ creatureKey: 'monster:goblin', count: 1 }],
+        monstersHidden: false,
+        mode: 'ENCOUNTER_MODE_THEATRE',
+      });
+      expect(started.ok(), await started.text()).toBeTruthy();
+      await openSessionPage(p, campaignId);
+      await beginTheatreRPC(m, table, (await started.json()).encounter, { Toren: 20, Goblin: 5 });
+      await p.setViewportSize({ width: 390, height: 640 });
+      await p.getByRole('button', { name: 'Atacar com Arco longo' }).first().click();
+      await p.getByRole('radiogroup').getByText('Goblin', { exact: true }).click();
+      const sheet = p.getByRole('dialog', { name: /Atacar com Arco longo/ });
+      await sheet.getByRole('radio', { name: 'Longe' }).click();
+      await sheet.getByRole('button', { name: 'Digitar o resultado' }).click();
+      const fields = sheet.getByRole('textbox');
+      await expect(fields).toHaveCount(2);
+      await fields.nth(0).fill('14');
+      await fields.nth(1).fill('9');
+
+      const confirm = sheet.getByRole('button', { name: /^Confirmar/ });
+      await expect(confirm).toBeInViewport({ ratio: 1 });
+      for (const shown of [
+        sheet.getByRole('radio', { name: 'Além do alcance' }),
+        sheet.getByText('De 24 m a 96 m: desvantagem.'),
+        sheet.getByRole('radio', { name: /^Desvantagem/ }),
+        fields.nth(0),
+        fields.nth(1),
+      ]) {
+        await expect(shown).toBeInViewport({ ratio: 1 });
+      }
+      // The fields are above the buttons that stay at the foot, not under them.
+      const field = (await fields.nth(1).boundingBox())!;
+      expect(field.y + field.height).toBeLessThanOrEqual((await confirm.boundingBox())!.y);
+    } finally {
+      await t.done();
+    }
+  },
+);
