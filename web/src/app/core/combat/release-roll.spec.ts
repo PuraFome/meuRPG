@@ -2,6 +2,7 @@ import { create } from '@bufbuild/protobuf';
 
 import { DiceMode } from '../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import {
+  AttackDistance,
   AttackTargetsSchema,
   CombatantState,
   GetTurnOptionsResponseSchema,
@@ -21,6 +22,7 @@ import {
 } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { releaseAnswerOf, releaseChosenOf, releaseRollAsks, releaseRollOf } from './release-roll';
 import { tight } from '../format/text';
+import type { DistanceRow } from './reach-mark';
 import type { ReleasePlan } from './readied-release';
 
 const held = (over: Record<string, unknown> = {}) =>
@@ -270,6 +272,60 @@ describe('releaseRollOf: a levelled held spell, listed in spell_targets alone', 
       details: null,
     });
     expect(roll).toMatchObject({ kind: 'rays', bonus: 7, dice: 'lower' });
+  });
+});
+
+describe('releaseRollOf, without a map: the distance picked in the window (#983)', () => {
+  const longRange = { effect: RollMode.DISADVANTAGE, textPt: 'Além do alcance normal' };
+  const far = (id: string) => {
+    const row = reach(id, RollMode.NORMAL);
+    row.atDistance = create(TargetInReachSchema, {
+      atDistance: [
+        { distance: AttackDistance.LONG, rollMode: RollMode.DISADVANTAGE, sources: [longRange] },
+      ],
+    }).atDistance;
+    return row;
+  };
+  const picked = (ids: readonly string[]) =>
+    new Map(ids.map((id) => [id, { value: AttackDistance.LONG } as DistanceRow]));
+
+  it('asks the pair of the picked distance, with its reasons and which one counts', () => {
+    const roll = releaseRollOf({
+      readied: held(),
+      options: options('equipment:longsword', [far('ogro')]),
+      plan: null,
+      target: 'ogro',
+      details: null,
+      distances: picked(['ogro']),
+    });
+    expect(roll).toMatchObject({ kind: 'attack', faces: 2, combine: 'lower' });
+    expect(roll?.kind === 'attack' && roll.label).toContain('Role 2d20');
+    expect(roll?.kind === 'attack' && roll.hint).toContain('Conta o menor.');
+    expect(roll?.kind === 'attack' && roll.sources.map((s) => s.textPt)).toEqual([
+      longRange.textPt,
+    ]);
+  });
+
+  it('asks each ray the pair of the distance picked for its target', () => {
+    const roll = releaseRollOf({
+      readied: held({ kind: ReadiedKind.SPELL, actionKey: 'spell:scorching-ray' }),
+      options: create(GetTurnOptionsResponseSchema, {
+        options: create(TurnOptionsSchema, {}),
+        spellTargets: [
+          create(SpellTargetsSchema, {
+            spellKey: 'spell:scorching-ray',
+            targets: [far('ogro')],
+          } as never),
+        ],
+      }),
+      plan: plan({ rule: { kind: 'darts', min: 1, max: 3, rays: true }, total: 3 }),
+      pick: { chosen: [], dealt: new Map([['ogro', 3]]) },
+      target: null,
+      details: null,
+      distances: picked(['ogro']),
+    });
+    expect(roll).toMatchObject({ kind: 'rays', dice: 'lower' });
+    expect(roll?.kind === 'rays' && roll.sources.map((s) => s.textPt)).toEqual([longRange.textPt]);
   });
 });
 

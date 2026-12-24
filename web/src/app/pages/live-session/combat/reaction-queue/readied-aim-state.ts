@@ -147,6 +147,7 @@ export class ReadiedAimState {
       pick: this.pickOf(row),
       target: this.targetOf(row),
       details: this.spells().get(row.window.id)?.details() ?? null,
+      distances: this.distancesOf(row),
     };
     return this.unreadOf(row) || releaseRollOf(picked) ? picked : null;
   }

@@ -61,7 +61,8 @@ describe('D20Faces', () => {
     const text = el.textContent!.replace(/\s+/g, ' ');
     expect(text).toContain('O app sugeria Vantagem.');
     expect(text).toContain('Motivo: “ele se escondeu”');
-    expect(text).toContain('Vantagem: Alvo Derrubado a 1,5 m: vantagem');
+    expect(text).toContain('Alvo Derrubado a 1,5 m: vantagem');
+    expect(text).not.toContain('Vantagem: Alvo');
   });
 
   it('names the dice an effect added to the roll, once', () => {

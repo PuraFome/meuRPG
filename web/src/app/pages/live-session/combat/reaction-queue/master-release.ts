@@ -369,8 +369,8 @@ export class MasterRelease {
   }
 
   private base(): ReactionAnswer | null {
-    const { plan, pick, target } = this.chosen();
-    return aimedUse(plan, pick, target);
+    const { plan, pick, target, distances } = this.chosen();
+    return aimedUse(plan, pick, target, distances);
   }
 
   private async send(

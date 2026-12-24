@@ -149,6 +149,7 @@ export class ReadiedWindowSheet {
       pick: this.release(),
       target: this.target(),
       details: this.spell.details(),
+      distances: this.reach.distances(),
       faces: this.asked(),
     }),
   );
@@ -300,7 +301,8 @@ export class ReadiedWindowSheet {
       .flatMap((t) => t.targets)
       .filter((t) => t.combatantId === id)
       .map((t) => t.rollMode);
-    return `${id}|${this.release().chosen.join()}|${modes.join()}`;
+    const far = [...this.reach.distances()].map(([of, row]) => `${of}:${row.value}`);
+    return `${id}|${this.release().chosen.join()}|${modes.join()}|${far.join()}`;
   }
 
   /** "Tentar de novo": the list of creatures or the spell's details, whichever did not load. */

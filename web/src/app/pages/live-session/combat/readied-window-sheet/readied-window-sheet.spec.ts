@@ -1,3 +1,4 @@
+import { RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import { create } from '@bufbuild/protobuf';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -85,6 +86,8 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
       conditions?: string[];
       /** A combat without a map: the options of the longsword ask how far. */
       distances?: boolean;
+      /** The second distance is the long range, with disadvantage, and the table types its dice. */
+      long?: boolean;
       /** The two are beside each other now, as the options say it. */
       marked?: () => boolean;
     } = {},
@@ -106,6 +109,7 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
         reactionWindows: opts.gone ? [] : [{ ...window, ...opts.window }],
       } as never),
     );
+    const farther = opts.long ? AttackDistance.LONG : AttackDistance.BEYOND;
     const loadOptions = async () => {
       if (opts.fail) {
         throw new Error('down');
@@ -140,8 +144,11 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
                     atDistance: opts.marked?.()
                       ? [{ distance: AttackDistance.BESIDE }]
                       : [
-                          { distance: AttackDistance.IN_REACH },
-                          { distance: AttackDistance.BEYOND },
+                          { distance: AttackDistance.IN_REACH, rollMode: RollMode.NORMAL },
+                          {
+                            distance: farther,
+                            rollMode: opts.long ? RollMode.DISADVANTAGE : RollMode.NORMAL,
+                          },
                         ],
                   }),
                 ]
@@ -149,7 +156,7 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
             distances: opts.distances
               ? [
                   { distance: AttackDistance.IN_REACH, fromFt: 0, toFt: 10 },
-                  { distance: AttackDistance.BEYOND, fromFt: 10, toFt: 0 },
+                  { distance: farther, fromFt: 10, toFt: 0 },
                 ]
               : [],
           }),
@@ -165,7 +172,7 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
       reactorLabel: 'Tor',
       state,
       toMap: opts.toMap as ReadiedWindowSheetData['toMap'],
-      diceMode: DiceMode.APP,
+      diceMode: opts.long ? DiceMode.PHYSICAL : DiceMode.APP,
       preference: DicePreference.APP,
     };
     TestBed.resetTestingModule();
@@ -802,6 +809,18 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
     button('Atacar o Zumbi 1').click();
     await settle();
     expect(answerReaction.mock.calls[0][3]).toMatchObject({ distance: AttackDistance.IN_REACH });
+  });
+
+  it('without a map asks the typed step the d20 of the distance picked', async () => {
+    const { el, settle, button, fixture } = setup({ distances: true, long: true });
+    await settle();
+    el.querySelectorAll<HTMLElement>('app-distance-row [role="radio"]')[1].click();
+    fixture.detectChanges();
+    button('Atacar o Zumbi 1').click();
+    await settle();
+    expect(flat(el.querySelector('app-readied-roll-step'))).toContain(
+      'Role 2d20 para Espada longa',
+    );
   });
 
   it('without a map follows a mark made while the prompt is open', async () => {

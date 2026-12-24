@@ -22,6 +22,7 @@ import { article } from './combat-log';
 import { isPlayer } from './combat-view';
 import { type NaturalMark, naturalMark } from './natural-mark';
 import { reactionWait } from './reactions';
+import { namesItsSide } from './roll-mode';
 
 /**
  * What the contest sheets say (W7-X): the words of the grapple, the shove and the escape, as the boards draw them. The server
@@ -189,9 +190,6 @@ export function pairOf(
   });
 }
 
-/** A sentence that names its side ("Você está na penumbra: desvantagem na Percepção"), rather than a bare label. */
-const NAMES_A_SIDE = /\b(des)?vantagem\b/i;
-
 /**
  * The circumstances behind the mode, one sentence each: "Vantagem: Ajuda de Orla", "Desvantagem: Envenenado". A sentence that
  * already names its side reads as it is. A bonus an effect adds (`effect_bonus`, "Marca de Nanquim +3") says nothing of the mode: its label alone.
@@ -206,7 +204,7 @@ export function noteLines(roll: Pick<CheckRoll, 'notes'>): readonly string[] {
   for (const n of roll.notes) {
     if (n.kind === 'effect_bonus') {
       out.push(n.labelPt);
-    } else if (NAMES_A_SIDE.test(n.labelPt)) {
+    } else if (namesItsSide(n.labelPt)) {
       out.push(n.labelPt);
     } else if (!merged || !labelOnly(n)) {
       out.push(`${n.advantage ? 'Vantagem' : 'Desvantagem'}: ${n.labelPt}`);

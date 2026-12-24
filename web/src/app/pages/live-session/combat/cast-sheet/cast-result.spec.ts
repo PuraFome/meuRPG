@@ -157,7 +157,8 @@ describe('CastResult for the d20 of an attack and of a save', () => {
     expect(plain(first.textContent)).toContain('Ataque: Vantagem');
     expect(plain(first.textContent)).toContain('15vale');
     expect(plain(first.textContent)).toContain('4descartado');
-    expect(plain(first.textContent)).toContain('Vantagem: Alvo Derrubado a 1,5 m: vantagem');
+    expect(plain(first.textContent)).toContain('Alvo Derrubado a 1,5 m: vantagem');
+    expect(plain(first.textContent)).not.toContain('Vantagem: Alvo');
     expect(plain(first.textContent)).toContain('15 + 6 = 21');
   });
 
