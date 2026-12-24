@@ -15,20 +15,22 @@ import (
 // Who reads that a combatant concentrates, and on what (RN-22, RN-10), and the master's choice of the
 // second (SetConcentrationNameSeen).
 
-// readsConcentration says the viewer reads that the combatant, which they see, concentrates. The
-// concentration that holds a readied spell is the master's and the owner's (RN-10).
+// concentrationTold says the combatant concentrates on a spell that everyone who sees it is told of: the concentration that
+// holds a readied spell is the master's and the owner's (RN-10).
+func concentrationTold(c playdb.Combatant) bool {
+	return c.ConcentrationSpell != nil && *c.ConcentrationSpell != concentrationReadied
+}
+
+// readsConcentration says the viewer reads that the combatant, which they see, concentrates.
 func (v combatViewer) readsConcentration(c playdb.Combatant) bool {
-	if c.ConcentrationSpell == nil {
-		return false
-	}
-	return v.master || v.owns(c) || *c.ConcentrationSpell != concentrationReadied
+	return concentrationTold(c) || (c.ConcentrationSpell != nil && v.readsEveryConcentrationOf(c))
 }
 
 // readsConcentrationName says the viewer reads the name of what the combatant concentrates on: the
 // master and the owner always, anyone else as the master chose, or by the side when nothing was chosen.
 func (v combatViewer) readsConcentrationName(c playdb.Combatant) bool {
 	switch {
-	case v.master || v.owns(c):
+	case v.readsEveryConcentrationOf(c):
 		return true
 	case !v.readsConcentration(c):
 		return false
@@ -87,7 +89,7 @@ func (s *Service) concentrationNameIn(ctx context.Context, c *combatTx, call mas
 // concentrates on a spell they are told of, and to the master alone otherwise.
 func (s *Service) publishConcentrationName(ctx context.Context, campaignID string, d *encounterData, combatantID string) {
 	i := slices.IndexFunc(d.cs, func(c playdb.Combatant) bool { return c.ID == combatantID })
-	if i < 0 || !(combatViewer{}).readsConcentration(d.cs[i]) {
+	if i < 0 || !concentrationTold(d.cs[i]) {
 		s.publishEncounterChangedToMaster(ctx, campaignID, d.enc)
 		return
 	}

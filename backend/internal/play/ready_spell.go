@@ -336,7 +336,7 @@ func concentrationEndedFor(key string, v combatViewer, who playdb.Combatant) str
 // concentrationEndedSeen says the viewer reads that a concentration ended: everyone who reads the line, but for the one
 // that held a readied spell, which is the master's and the readier's player's (RN-10).
 func concentrationEndedSeen(key string, v combatViewer, who playdb.Combatant) bool {
-	return key != "" && (key != concentrationReadied || v.master || v.owns(who))
+	return key != "" && (key != concentrationReadied || v.readsEveryConcentrationOf(who))
 }
 
 // heldSpellOf is the spell the combatant holds readied when its concentration is the one that holds it, else "".

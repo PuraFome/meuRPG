@@ -138,7 +138,7 @@ func (wv *windowView) openOne(w playdb.ReactionWindow, order []reaction.Window, 
 func (wv *windowView) tellsWait(w playdb.ReactionWindow, reactor *playdb.Combatant) bool {
 	switch reaction.Kind(w.Kind) {
 	case reaction.EffectSave, reaction.Concentration:
-		return wv.v.master || reactor == nil || reactor.UserID != nil || reactor.Kind == kindPlayer || wv.v.sees(*reactor)
+		return reactor == nil || reactor.UserID != nil || reactor.Kind == kindPlayer || wv.v.sees(*reactor)
 	}
 	return true
 }

@@ -85,8 +85,10 @@ func (s *Service) lensFor(ctx context.Context, m authz.Membership, rows []playdb
 
 // readCarried reads, once for the answer, the combatants of the combat that carries the casts.
 func (l *castLens) readCarried(ctx context.Context, q *playdb.Queries, m authz.Membership, rows []playdb.SpellCast) error {
-	i := slices.IndexFunc(rows, func(r playdb.SpellCast) bool { return r.Concentrating && r.CarriedEncounterID != nil })
-	if l.master || i < 0 {
+	i := slices.IndexFunc(rows, func(r playdb.SpellCast) bool {
+		return r.Concentrating && r.CarriedEncounterID != nil && !l.readsRulesOf(r.CasterID)
+	})
+	if i < 0 {
 		return nil
 	}
 	cs, err := q.ListCombatants(ctx, *rows[i].CarriedEncounterID)
@@ -106,7 +108,7 @@ func (l *castLens) readCarried(ctx context.Context, q *playdb.Queries, m authz.M
 // concentrating says the viewer reads that the caster concentrates on the cast: the master and the caster's own player
 // always, anyone else, while a combat carries it, only with the name of the combatant's concentration (RN-10, RN-22).
 func (l castLens) concentrating(r playdb.SpellCast) bool {
-	return r.Concentrating && (l.master || r.CarriedEncounterID == nil || l.mine(r.CasterID) || l.named[r.CasterID])
+	return r.Concentrating && (r.CarriedEncounterID == nil || l.readsRulesOf(r.CasterID) || l.named[r.CasterID])
 }
 
 // rulesOfCasts reads the rules each cast went past from the event that recorded it.
@@ -162,8 +164,8 @@ func (l castLens) outsideOf(r playdb.SpellCast) bool {
 	return castrow.Outside(r.Audience, l.userID, l.outside)
 }
 
-// readsRulesOf says the viewer reads the rules a cast of the character went past: the master, and the player of the
-// caster, who broke them.
+// readsRulesOf says the viewer reads the rules a cast of the character went past, and always whether it is concentrated
+// on: the master, and the player of the caster.
 func (l castLens) readsRulesOf(casterID string) bool { return l.master || l.mine(casterID) }
 
 // sees says the viewer may read the cast at all: a player never reads a secret cast, nor one by an

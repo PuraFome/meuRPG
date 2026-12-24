@@ -134,6 +134,12 @@ func (v combatViewer) answersForPlayer() bool { return v.master && !v.mayGoPast(
 // readsRulesOf says whether the viewer reads the rules the combatant broke in an action: the master, and its own player.
 func (v combatViewer) readsRulesOf(breaker playdb.Combatant) bool { return v.master || v.owns(breaker) }
 
+// readsEveryConcentrationOf says the viewer reads whatever the combatant concentrates on, and its name: the master, and its
+// own player.
+func (v combatViewer) readsEveryConcentrationOf(c playdb.Combatant) bool {
+	return v.master || v.owns(c)
+}
+
 // seesAt says whether the viewer sees the combatant standing on the square, as it
 // stood there at some moment (an opportunity offer's square, a move's old one): a
 // combatant they see now, or an NPC whose square they see, whatever it is now.
