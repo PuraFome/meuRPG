@@ -87,6 +87,7 @@ async function scanCommandedScreens(browser: Browser, colorScheme: 'light' | 'da
     await scanWidths(p, 'O canhão livre, na vez do dono', () => p.getByText('Andar ou atacar gasta a sua ação bônus.'));
     await p.getByRole('button', { name: 'Usar Sinal Luminoso: Canhão' }).click();
     await expect(tab).toContainText('Age agora');
+    await expect(p.getByText('O Canhão já agiu neste turno.').first()).toBeVisible();
     await scanWidths(p, 'O canhão comandado', () => p.getByRole('heading', { name: 'O Canhão age com a sua ação bônus' }));
 
     await m.goto(sessionRoute(campaignId));
@@ -180,6 +181,7 @@ async function scanCreatureStates(browser: Browser, colorScheme: 'light' | 'dark
     });
     await p.goto(sessionRoute(campaignId));
     await tab.click();
+    await expect(block.getByRole('button', { name: 'Usar Sinal Luminoso: Canhão' })).toBeVisible();
     await state('O canhão fora da vez da dona', 'Espera a sua vez', why('Só na sua vez.'));
 
     let enc = await passTurnsToAndWait(m, campaignId, 'Sálvia', p);
@@ -194,9 +196,12 @@ async function scanCreatureStates(browser: Browser, colorScheme: 'light' | 'dark
     // A natural 20 always hits: the damage is left to roll.
     await attack('Disparo', 'Goblin 1', 20);
     await expect(block.getByRole('button', { name: 'Rolar o dano: Canhão' })).toBeVisible();
+    await expect(block.getByText('O Canhão já atacou neste turno.').first()).toBeVisible();
     await state('O canhão acertou e o dano falta', 'Age agora', block.locator('.owed').getByText('Falta rolar o dano do ataque do Canhão.'));
 
     await waitForEncounterRevision(p, await undoLast(m, campaignId, enc.id));
+    await expect(block.getByText('Falta rolar o dano do ataque do Canhão.')).toHaveCount(0);
+    await expect(block.getByText('O Canhão já atacou neste turno.')).toHaveCount(0);
     await state('O mestre desfez o ataque do canhão', 'Com o seu bônus', block.locator('.undone').getByText('O mestre desfez o ataque do Canhão: a sua ação bônus voltou.'));
 
     // The whole movement (25 ft) walked and both attacks of its action spent on a natural 1. The second is a blow, so a goblin
