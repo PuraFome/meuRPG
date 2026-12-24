@@ -1055,6 +1055,7 @@ func (f *castFlow) affectHitPoints(ctx context.Context) error {
 func (f *castFlow) rayInput(k int) rollInput {
 	in := f.call.in
 	in.dup, in.dupPin = int(f.req.GetDuplicateD20Face()), mirror.Pinned(f.req.GetDuplicatePin(), k)
+	in.dupPinReaders = mirror.PinnedReaders(f.req.GetDuplicatePin(), k)
 	if k < len(in.rays) {
 		in.typed, in.typedFaces, in.ray = 0, in.rays[k], k+1
 		in.dup = int(f.req.GetRayRolls()[k].GetDuplicateD20Face())

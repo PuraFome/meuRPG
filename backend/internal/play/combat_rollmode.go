@@ -542,7 +542,8 @@ type rollInput struct {
 	inApp bool
 	typed int
 	// dup is the typed d20 of the duplicates of Mirror Image and dupPin the one the server kept with a held roll; 0 for none.
-	dup, dupPin int
+	dup, dupPin   int
+	dupPinReaders []string // who reads the pinned face (DuplicatePin.readers)
 	// typedFaces are the faces of a physical d20 pair (advantage or disadvantage,
 	// d20_faces); typed alone is one face.
 	typedFaces []int

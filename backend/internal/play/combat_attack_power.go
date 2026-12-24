@@ -13,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
+	"github.com/PuraFome/meuRPG/backend/internal/play/mirror"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
 	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
@@ -145,7 +146,7 @@ func (f *attackFlow) pinnedRequest() *playv1.RollAttackRequest {
 		}
 	}
 	if f.dup != nil { // the duplicates' d20 is rolled once
-		pinned.DuplicatePin = &playv1.DuplicatePin{D20Faces: []int32{conv.Int32(f.dup.Face)}}
+		pinned.DuplicatePin = mirror.Pin(f.dup.Readers, f.dup.Face)
 	}
 	return pinned
 }

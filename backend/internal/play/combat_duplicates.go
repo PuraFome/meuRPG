@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/mirror"
@@ -30,8 +31,8 @@ func sparedDuplicates(attacker playdb.Combatant, pair sight.Pair) bool {
 	return pair.AttackerNeedsNoSight || slices.Contains(attacker.Conditions, condBlinded)
 }
 
-// duplicatesMet is what an attack of attacker on target would meet, before any die: nil when it meets none. reads says
-// whether v may read the effect.
+// duplicatesMet is what an attack of attacker on target would meet, before any die: nil when it meets none. It settles who
+// reads the roll (mirror.Roll.Readers), and reads says whether v does.
 func (s *Service) duplicatesMet(ctx context.Context, c *combatTx, v combatViewer, attacker, target playdb.Combatant, senses link.Senses) (met *mirror.Roll, reads bool, err error) {
 	rows, err := c.q.ListLastingEffects(ctx, c.enc.ID)
 	if err != nil {
@@ -49,10 +50,38 @@ func (s *Service) duplicatesMet(ctx context.Context, c *combatTx, v combatViewer
 	if err != nil {
 		return nil, false, err
 	}
-	return &mirror.Roll{
-		Needed: mirror.Needed(left), Left: left, ArmorClass: mirror.ArmorClass(sheet.DexMod), Effect: row.ID, Before: row.Modifiers,
-		Hidden: !row.PlayerVisible, OwnerOnly: row.Audience != "all", Bearer: conv.OrZero(target.UserID),
-	}, v.readsEffect(row, target), nil
+	met = &mirror.Roll{Needed: mirror.Needed(left), Left: left, ArmorClass: mirror.ArmorClass(sheet.DexMod), Effect: row.ID, Before: row.Modifiers}
+	if met.Readers, err = s.duplicateReaders(ctx, c, row, target); err != nil {
+		return nil, false, err
+	}
+	reads = met.Reads(v.master, v.userID)
+	return met, reads, nil
+}
+
+// duplicateReaders are the players who may read the effect now, each judged with their own viewer: those of the combatants,
+// of the living party and of the fog map's sight.
+func (s *Service) duplicateReaders(ctx context.Context, c *combatTx, row playdb.CombatantState, target playdb.Combatant) ([]string, error) {
+	cs, err := listCombatants(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	party, err := s.roster.CombatParty(ctx, c.tx, c.session.CampaignID)
+	if err != nil {
+		return nil, fmt.Errorf("list the party: %w", err)
+	}
+	var users []string
+	for _, x := range cs {
+		users = append(users, conv.OrZero(x.UserID))
+	}
+	for _, x := range party {
+		users = append(users, x.PlayerUserID)
+	}
+	if c.sight != nil {
+		users = append(users, c.sight.sight.Users()...)
+	}
+	return mirror.Readers(func(u string) bool {
+		return c.viewer(authz.Membership{CampaignID: c.session.CampaignID, UserID: u, Role: authz.RolePlayer}, cs).readsEffect(row, target)
+	}, users), nil
 }
 
 // needDuplicatesFace refuses a typed attack roll that would meet duplicates the caller reads and brings no d20 for them,
@@ -68,8 +97,8 @@ func (s *Service) needDuplicatesFace(ctx context.Context, c *combatTx, v combatV
 	return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_DUPLICATE_ROLL_NEEDED, "roll the d20 of the duplicates and send duplicate_d20_face")
 }
 
-// rollDuplicates is duplicatesMet with its d20: the face the server kept with a held roll, else the one typed by a caller
-// who reads the effect, else one the app rolls.
+// rollDuplicates is duplicatesMet with its d20: the face the server kept with a held roll, with the readers it was rolled
+// for, else the one typed by a caller who reads the effect, else one the app rolls.
 func (s *Service) rollDuplicates(ctx context.Context, c *combatTx, v combatViewer, attacker, target playdb.Combatant, senses link.Senses, in rollInput) (*mirror.Roll, bool, error) {
 	met, reads, err := s.duplicatesMet(ctx, c, v, attacker, target, senses)
 	switch {
@@ -77,6 +106,8 @@ func (s *Service) rollDuplicates(ctx context.Context, c *combatTx, v combatViewe
 		return nil, false, err
 	case in.dupPin != 0:
 		met.Face, met.Physical = in.dupPin, !in.inApp && in.dupPin == in.dup
+		met.Readers = in.dupPinReaders
+		reads = met.Reads(v.master, v.userID)
 	case in.dup != 0 && !in.inApp && reads:
 		met.Face, met.Physical = in.dup, true
 	default:
