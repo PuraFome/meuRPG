@@ -981,14 +981,25 @@ async function daggerStep(p: Page): Promise<Locator> {
   return prompt;
 }
 
+/** "Voltar" and the confirm button stand side by side inside the footer, neither over the other, and the clock's sentence wraps in it. */
+async function expectFootInside(prompt: Locator): Promise<void> {
+  const foot = prompt.locator('app-roll-picker .actions');
+  const [box, back, confirm] = await Promise.all([foot, foot.getByRole('button', { name: 'Voltar' }), foot.getByRole('button', { name: /^Confirmar/ })].map(async (el) => (await el.boundingBox())!));
+  expect(back.x + back.width, '"Voltar" ends before the confirm button').toBeLessThanOrEqual(confirm.x);
+  expect(confirm.x + confirm.width, 'the confirm button is inside the footer').toBeLessThanOrEqual(box.x + box.width + 1);
+  expect(await foot.evaluate((el) => el.scrollWidth - el.clientWidth), 'nothing sticks out of the footer').toBeLessThanOrEqual(0);
+}
+
 async function scanWeaponRollScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
   // One d20: the field, out of range, the refusal, the other device and the miss.
   await rollCase(browser, colorScheme, width, heldDagger, async ({ p, player, campaignId, scan }) => {
     const prompt = await daggerStep(p);
     const field = prompt.getByLabel(/Role 1d20 para Adaga/);
+    await expectFootInside(prompt);
     await scan(p, 'passo-d20', 'o passo do d20');
     await field.fill('23');
     await expect(prompt).toContainText('Digite um número de 1 a 20');
+    await expectFootInside(prompt);
     await expect(prompt.getByRole('button', { name: 'Confirmar', exact: true })).toHaveAttribute('aria-disabled', 'true');
     await scan(p, 'numero-fora', 'o número fora da faixa');
 
@@ -1021,6 +1032,7 @@ async function scanWeaponRollScreens(browser: Browser, colorScheme: 'light' | 'd
     await prompt.getByLabel('Resultado do d4 (Bênção)').fill('3');
     await prompt.getByLabel(/Role 1d20 para Adaga/).fill('20');
     await expect(prompt.getByRole('button', { name: /^Confirmar \d+$/ })).not.toHaveAttribute('aria-disabled', 'true');
+    await expectFootInside(prompt);
     await scan(p, 'passo-bencao', 'o d20 com o d4 da Bênção');
     await prompt.getByRole('button', { name: /^Confirmar \d+$/ }).click();
     await expect(prompt.locator('app-attack-result .pill')).toHaveText(/Crítico\s*$/);
