@@ -40,6 +40,7 @@ import { castLabel } from '../../../../core/resources/metamagic';
 import { ResourceClient } from '../../../../core/resources/resources-client';
 import { AreaList } from '../../../../shared/area-picker/area-list';
 import { AreaCastNote, AreaNotice } from '../../../../shared/area-picker/area-notice';
+import { AreaRefusal } from '../../../../shared/area-picker/area-refusal';
 import { AreaMap } from '../../../../shared/area-picker/area-map';
 import { AreaStep } from '../../../../shared/area-picker/area-step';
 import { WallControls } from '../../../../shared/area-picker/wall-controls';
@@ -115,6 +116,7 @@ let nextId = 0;
     AreaList,
     AreaCastNote,
     AreaNotice,
+    AreaRefusal,
     AreaMap,
     AreaStep,
     WallControls,

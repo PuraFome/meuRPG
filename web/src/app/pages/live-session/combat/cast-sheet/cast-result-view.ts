@@ -52,20 +52,22 @@ export function areaResultLine(
   return parts.filter((p) => p !== '').join(' · ');
 }
 
-/** The circle line of a cast sheet that is done: "3º nível", or "Truque"; a pool spell counts the creatures too. The damage
+/** The circle line of a cast sheet that is done: "3º nível", or "Truque"; a pool spell counts the creatures too, and an area
+ * whose cast hits nobody counts none. The damage
  * of a stat block action (`action`) is no spell's, and has none. */
 export function doneSubtitle(i: {
   readonly cast: SpellCast | null;
   readonly level: number;
   readonly kind: SpellKind;
   readonly placedArea: boolean;
+  readonly hitsNobody?: boolean;
   readonly details: SpellDetails | null;
   readonly action?: boolean;
 }): string {
   const s = i.cast?.slot;
   const circle = s ? circleLabel(s.level) : i.level === 0 && !i.action ? 'Truque' : '';
   const n = i.cast?.targets.length ?? 0;
-  if (i.placedArea) {
+  if (i.placedArea && !i.hitsNobody) {
     return areaResultLine(circle, i.cast, i.details);
   }
   return i.kind === 'pool' && n > 0 ? `${circle} · ${creaturesText(n)} na área` : circle;

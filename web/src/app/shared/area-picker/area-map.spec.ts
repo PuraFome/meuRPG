@@ -424,4 +424,48 @@ describe('AreaMap: a sphere with squares near it (Flaming Sphere)', () => {
     el.querySelector<HTMLButtonElement>('[aria-label="Um quadrado para a direita"]')!.click();
     expect(places.at(-1)).toEqual({ kind: 'point', square: { col: 7, row: 4 } });
   });
+
+  it('starts the arrows from the refused square', () => {
+    const { fixture, key, places } = open();
+    fixture.componentRef.setInput('refused', { col: 6, row: 4 });
+    fixture.detectChanges();
+    key('ArrowDown');
+    key('Enter');
+    expect(places.at(-1)).toEqual({ kind: 'point', square: { col: 6, row: 5 } });
+  });
+
+  it('says how many are near it', () => {
+    vi.useFakeTimers();
+    const { el, fixture, pointer } = open();
+    pointer('pointerdown', 6, 4);
+    pointer('pointerup', 6, 4);
+    fixture.componentRef.setInput(
+      'preview',
+      create(PreviewSpellAreaResponseSchema, {
+        origin: { col: 6, row: 4 },
+        squares: [{ col: 6, row: 4 }],
+        targets: [{ combatantId: 'g1' }, { combatantId: 'g2' }],
+      }),
+    );
+    fixture.detectChanges();
+    vi.advanceTimersByTime(300);
+    fixture.detectChanges();
+    expect(plain(el.querySelector('[role="status"]')?.textContent)).toContain(
+      '2 criaturas perto dela',
+    );
+    vi.useRealTimers();
+  });
+
+  it('takes the focus again when it is picked on after a read-only step', () => {
+    const { el, fixture } = open();
+    const app = el.querySelector<HTMLElement>('[role="application"]')!;
+    document.body.append(fixture.nativeElement);
+    fixture.componentRef.setInput('autofocus', true);
+    fixture.componentRef.setInput('readOnly', true);
+    fixture.detectChanges();
+    app.blur();
+    fixture.componentRef.setInput('readOnly', false);
+    fixture.detectChanges();
+    expect(document.activeElement?.getAttribute('role')).toBe('application');
+  });
 });

@@ -3,11 +3,14 @@ import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
 import { create } from '@bufbuild/protobuf';
+import { Code, ConnectError } from '@connectrpc/connect';
 
 import { HiddenAreaHitRule } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import {
   AreaPlacement,
   CombatantKind,
+  EncounterBlockedReason,
+  EncounterBlockedSchema,
   PreviewSpellAreaResponseSchema,
   SpellTargetsSchema,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
@@ -282,15 +285,64 @@ describe("MasterAreaCast: the master casts an NPC's area spell", () => {
 });
 
 describe('MasterAreaCast: Flaming Sphere', () => {
+  const targets = create(SpellTargetsSchema, {
+    placement: AreaPlacement.POINT,
+    areaShape: SpellAreaShape.SPHERE,
+    areaSizeFt: 5,
+    rangeFt: 60,
+    castHitsNobody: true,
+    nearFt: 5,
+  });
+  const held = () =>
+    new ConnectError('held', Code.FailedPrecondition, undefined, [
+      {
+        desc: EncounterBlockedSchema,
+        value: create(EncounterBlockedSchema, {
+          reason: EncounterBlockedReason.SQUARE_OCCUPIED,
+          combatantIds: ['t'],
+        }),
+      },
+    ]);
+
+  it('goes back to the map when the cast refuses the square, and names who holds it', async () => {
+    const send = vi.fn().mockRejectedValue(held());
+    const { el, button, settle } = await open(
+      HiddenAreaHitRule.REVEAL,
+      false,
+      '',
+      false,
+      send,
+      targets,
+    );
+    button('Conjurar').click();
+    await settle();
+    const alert = el.querySelector('[role="alert"]');
+    expect(plain(alert?.textContent)).toContain(
+      'Toren está nesse espaço. Escolha um espaço livre.',
+    );
+    expect(el.querySelector('.cm__frame--refused')).not.toBeNull();
+    expect(button('Confirmar local')).toBeDefined();
+  });
+
+  it('drops the refusal of a cast when the master goes back to the map', async () => {
+    const send = vi.fn().mockRejectedValue(new ConnectError('down', Code.Unavailable));
+    const { el, button, settle } = await open(
+      HiddenAreaHitRule.REVEAL,
+      false,
+      '',
+      false,
+      send,
+      targets,
+    );
+    button('Conjurar').click();
+    await settle();
+    expect(el.querySelector('[role="alert"]')).not.toBeNull();
+    button('Mudar o local').click();
+    await settle();
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+  });
+
   it("has the sphere's words, no ally warning and no switch for the hidden one near it", async () => {
-    const targets = create(SpellTargetsSchema, {
-      placement: AreaPlacement.POINT,
-      areaShape: SpellAreaShape.SPHERE,
-      areaSizeFt: 5,
-      rangeFt: 60,
-      castHitsNobody: true,
-      nearFt: 5,
-    });
     const { el } = await open(HiddenAreaHitRule.REVEAL, true, '', false, undefined, targets);
     const text = plain(el.textContent);
     expect(text).toContain('Onde ela aparece');

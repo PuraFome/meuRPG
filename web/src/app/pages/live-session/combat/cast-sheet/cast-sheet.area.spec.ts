@@ -479,7 +479,22 @@ describe('CastSheet: Flaming Sphere', () => {
     expect(button('Conjurar Bola de Fogo')).toBeDefined();
   });
 
+  it('after the cast, counts nobody and does not leave the effect to the master', async () => {
+    const { el, button, placeAt, settle } = await open({ targets: sphereTargets });
+    await placeAt(6, 4);
+    button('Confirmar local')!.click();
+    await settle();
+    button('Conjurar Bola de Fogo')!.click();
+    await settle();
+    const text = plain(el.textContent);
+    expect(text).toContain('conjurada');
+    expect(text).not.toContain('0 criaturas');
+    expect(text).not.toContain('o mestre resolve o efeito');
+  });
+
   it('goes back to the map when the cast refuses the square', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
     const castSpell = vi.fn().mockRejectedValue(
       new ConnectError('held', Code.FailedPrecondition, undefined, [
         {
@@ -501,6 +516,9 @@ describe('CastSheet: Flaming Sphere', () => {
       'Goblin 1 está nesse espaço. Escolha um espaço livre.',
     );
     expect(button('Confirmar local')!.getAttribute('aria-disabled')).toBe('true');
+    // The map pushes the notice below the fold of the sheet.
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
   });
 
   it('words the list as near, not inside, without a map', async () => {

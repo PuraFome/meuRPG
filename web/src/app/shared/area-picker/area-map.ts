@@ -4,7 +4,7 @@ import {
   DestroyRef,
   ElementRef,
   Injector,
-  afterNextRender,
+  afterRenderEffect,
   computed,
   effect,
   inject,
@@ -316,8 +316,9 @@ export class AreaMap {
   );
 
   constructor() {
-    afterNextRender(() => {
-      if (this.autofocus()) {
+    // Also when the map is picked on again after it was shown to read only (the master's dialog keeps it for both steps).
+    afterRenderEffect(() => {
+      if (this.autofocus() && !this.readOnly()) {
         this.app()?.nativeElement.focus({ preventScroll: true });
       }
     });

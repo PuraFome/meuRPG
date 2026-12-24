@@ -69,6 +69,7 @@ export class CastTexts {
         level: data.level,
         kind: this.choices.kind(),
         placedArea: !!this.area.flow,
+        hitsNobody: this.area.hitsNobody,
         details: this.s.details(),
         action: !!data.resume?.[0]?.actionNamePt,
       });

@@ -176,10 +176,7 @@
         </div>
         <app-area-cast-note [shown]="ar.noted()" [more]="ar.words.note" />
         @if (f.error()) {
-          <div class="mr-notice mr-notice--danger" role="alert">
-            <mat-icon aria-hidden="true">{{ f.refused() ? 'block' : 'error' }}</mat-icon>
-            <p>{{ f.error() }}</p>
-          </div>
+          <app-area-refusal [text]="f.error()" [held]="!!f.refused()" />
         }
       } @else if (ch.rule().kind !== 'none') {
         <app-cast-targets
@@ -339,7 +336,7 @@
         />
       }
     } @else {
-      <app-cast-result [rows]="tx.resultRows()" [plain]="tx.plain()" [sentence]="tx.sentence()" [pool]="tx.poolText()" />
+      <app-cast-result [rows]="tx.resultRows()" [plain]="tx.plain() && !ar.hitsNobody" [sentence]="tx.sentence()" [pool]="tx.poolText()" />
       @if (tx.nextRoll(); as r) {
         <div class="dmg">
           <p class="dmg__what">
