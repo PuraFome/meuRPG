@@ -40,7 +40,7 @@ export interface PrepareSpellsData {
 }
 
 /**
- * Opens "Preparar magias" (the master's: "Preparar magias · Jabuti"): a bottom sheet on a phone, a 480 px dialog from a
+ * Opens "Preparar magias" (the master's: "Preparar magias · Folhaverde"): a bottom sheet on a phone, a 480 px dialog from a
  * tablet up. It answers `'saved'` once the list was saved. Who may open it is `Character.can_prepare_spells`.
  */
 export function openPrepareSpells(

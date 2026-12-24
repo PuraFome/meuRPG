@@ -23,11 +23,11 @@ func TestTheSpellsOfTheSubclassesExpandedListAreOffered(t *testing.T) {
 			SpellsExpanded: true,
 		})
 	}
-	ember := subclass("Domínio da Brasa", "spell:burning-hands")
+	forge := subclass("Domínio da Forja Fria", "spell:burning-hands")
 	subclass("Domínio da Muralha", "spell:shield")
 
 	sheet := pensantusSheet()
-	sheet.GetFull().Classes = []*charactersv1.ClassLevel{{ClassKey: "class:cleric", Level: 3, Subclass: &charactersv1.ClassLevel_SubclassKey{SubclassKey: ember.GetKey()}}}
+	sheet.GetFull().Classes = []*charactersv1.ClassLevel{{ClassKey: "class:cleric", Level: 3, Subclass: &charactersv1.ClassLevel_SubclassKey{SubclassKey: forge.GetKey()}}}
 	sheet.GetFull().CantripKeys = []string{"spell:guidance", "spell:light", "spell:sacred-flame"}
 	sheet.GetFull().KnownSpellKeys, sheet.GetFull().PreparedSpellKeys = nil, nil
 	sheet.GetFull().SkillProficiencyKeys = []string{"skill:medicine", "skill:religion"}

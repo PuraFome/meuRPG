@@ -20,7 +20,7 @@ func expandedCleric(slug, name string, spells ...string) TableSubclass {
 
 func TestListSpellsOfTheCharactersExpandedList(t *testing.T) {
 	t.Parallel()
-	mine := expandedCleric("brasa", "Brasa", "spell:burning-hands", "spell:fireball")
+	mine := expandedCleric("forja-fria", "Domínio da Forja Fria", "spell:burning-hands", "spell:fireball")
 	other := expandedCleric("muralha", "Muralha", "spell:shield")
 	c := withOverlay(t, Overlay{Subclasses: []TableSubclass{mine, other}})
 	b := clericBuild(3)
