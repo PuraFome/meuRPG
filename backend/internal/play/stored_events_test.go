@@ -417,7 +417,11 @@ var sqlPayloadPaths = map[string][]sqlPath{
 	"free_roll_rolled":      {{"ListFreeRollEvents", "secret", "bool"}},
 	eventLastingTriggered:   {{"GetPendingDamageCaster", "pending_id", "string"}, {"GetPendingDamageCaster", "lasting", "object"}},
 	eventZoneTriggered:      {{"GetPendingDamageCaster", "pending_id", "string"}, {"GetPendingDamageCaster", "lasting", "object"}},
-	"action_undone":         {{"ListLateRolls", "undone_id", "string"}},
+	"action_undone":         {{"ListLateRolls", "undone_id", "string"}, {"ListBesideEvents", "undone_id", "string"}, {"ListBesideEvents", "undone_also", "array"}},
+	"damage_part_removed":   {{"ListBesideEvents", "undone_id", "string"}, {"ListBesideEvents", "undone_also", "array"}},
+	eventRollModeRequested:  {{"RollModeAskedFromOtherDistance", "request_id", "string"}, {"RollModeAskedFromOtherDistance", "distance", "string"}},
+	eventBesideSet:          {{"ListBesideEvents", "beside", "object"}},
+	eventAttackRolled:       {{"ListBesideEvents", "beside", "object"}},
 }
 
 type sqlPath struct{ query, key, typ string }
