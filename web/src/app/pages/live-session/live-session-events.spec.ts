@@ -1,7 +1,15 @@
+import { CombatState } from '../../core/combat/combat-state';
+import { combatant, encounter } from '../../core/combat/combat-testing';
+import { type Combatant, CombatantKind } from '../../../gen/meurpg/play/v1/combat_pb';
+import { DisabledReasonCode } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { LiveSessionEvents } from './live-session-events';
 
 /** The handlers of the page's stream, with the rest of the page faked: only what a re-read touches. */
-function setup(readSnapshot: () => Promise<boolean>, openCombat: boolean) {
+function setup(
+  readSnapshot: () => Promise<boolean>,
+  openCombat: boolean,
+  combatState?: CombatState,
+) {
   const touchLog = vi.fn();
   const calls: string[] = [];
   const services = {
@@ -11,9 +19,16 @@ function setup(readSnapshot: () => Promise<boolean>, openCombat: boolean) {
   };
   const parts = {
     scene: { refresh: () => undefined },
-    trapBoard: { refresh: () => calls.push('traps'), refreshDamages: () => undefined },
+    trapBoard: {
+      refresh: () => calls.push('traps'),
+      refreshDamages: () => undefined,
+      tokensMoved: () => undefined,
+    },
     conversation: { sync: () => calls.push('conversation') },
-    combat: { touchLog, encounter: () => (openCombat ? { id: 'e1', revision: 3 } : null) },
+    combat: combatState ?? {
+      touchLog,
+      encounter: () => (openCombat ? { id: 'e1', revision: 3 } : null),
+    },
     mapState: { refresh: () => undefined },
   };
   const ticks = { held: 0, recheck: 0 };
@@ -56,6 +71,12 @@ function setup(readSnapshot: () => Promise<boolean>, openCombat: boolean) {
     tableHandlers(): { onSceneChanged(): void; onStageChanged(): void };
     combatHandlers(g: number): {
       onEncounterChanged(c: { encounterId: string; revision: number }): void;
+      onCombatantMoved(m: {
+        encounterId: string;
+        combatantId: string;
+        col: number;
+        row: number;
+      }): void;
     };
   };
   return { priv, loader, touchLog, calls, ticks };
@@ -184,5 +205,56 @@ describe('LiveSessionEvents: a save that starts or stops failing with no die', (
     expect(casts()).toBe(1);
     expect(scene).toHaveBeenCalledTimes(1);
     expect(checks()).toBe(1);
+  });
+});
+
+describe('LiveSessionEvents: a move that changes an order to a creature', () => {
+  /** An owner, the creature they command and a third combatant, with the command facts as the server serves them. */
+  function moved(combatantId: string, facts: Partial<Combatant>) {
+    const combat = new CombatState();
+    combat.apply(
+      encounter({
+        id: 'e1',
+        combatants: [
+          combatant({ id: 'owner', label: 'Brasa', kind: CombatantKind.PLAYER, characterId: 'ch' }),
+          combatant({
+            id: 'pet',
+            label: 'Nanquim',
+            actsOnOwnerBonus: true,
+            ownerCharacterId: 'ch',
+            ...facts,
+          }),
+          combatant({ id: 'third', label: 'Goblin' }),
+        ],
+      }),
+    );
+    const { priv, loader } = setup(() => Promise.resolve(true), true, combat);
+    priv.combatHandlers(1).onCombatantMoved({ encounterId: 'e1', combatantId, col: 7, row: 8 });
+    const square = combat.encounter()?.combatants.find((c) => c.id === combatantId);
+    expect(square).toMatchObject({ col: 7, row: 8 });
+    return loader.loadCombat;
+  }
+
+  const told = [
+    { commandRangeFt: 60 },
+    { commandBlock: DisabledReasonCode.COMMAND_OUT_OF_RANGE },
+    { controlledByMe: true },
+  ];
+
+  it.each(told)('reads the combat again when the creature moves (%o)', (facts) => {
+    expect(moved('pet', facts)).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(told)('reads the combat again when its owner moves (%o)', (facts) => {
+    expect(moved('owner', facts)).toHaveBeenCalledTimes(1);
+  });
+
+  it('only patches the square of a third combatant', () => {
+    expect(moved('third', { commandRangeFt: 60 })).not.toHaveBeenCalled();
+  });
+
+  it('only patches the square on the page of a reader the server tells nothing of the order', () => {
+    expect(moved('pet', {})).not.toHaveBeenCalled();
+    expect(moved('owner', {})).not.toHaveBeenCalled();
   });
 });
