@@ -3114,3 +3114,82 @@ for (const [scheme, width] of [['light', 1280], ['dark', 390]] as const) {
     }
   });
 }
+
+// #868: the mark a weapon cantrip leaves, then the damage it opens when its bearer walks away. Pensantus (level 5) hits
+// Goblin 1; the master reads the mark's chip in the order, moves the goblin on its turn, and the player declines the
+// opportunity attack and finds the damage to roll, its sheet and the log's line.
+async function scanMoveMark(browser: Browser, scheme: 'light' | 'dark', width: number): Promise<void> {
+  const viewport = sizeOf(width);
+  const where = `(${scheme}, ${width}px)`;
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme: scheme, viewport });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme: scheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const sheet: Record<string, unknown> = { weaponKeys: ['equipment:dagger'] };
+    let key = '';
+    const table = await tableForCombat(m, p, `Acessibilidade marca ${Date.now()}`, true, false, {
+      sheet,
+      before: async (id, page) => {
+        key = await createEntryRPC(page, id, 'tableSpell', spellBody('Passo em Chamas', {
+          level: 0, range: { kind: 'SPELL_RANGE_KIND_TOUCH' }, attack: '', damage: [], descPt: ['Quem se move depois do golpe se queima.'],
+          weaponAttack: { onMove: { damageTypeKey: 'damage-type:fire', dice: '1d8', perTier: '1d8' } },
+        }));
+        sheet['cantripKeys'] = [key];
+        return pensantus;
+      },
+      goblinHitPoints: 60,
+    });
+    campaignId = table.campaignId;
+    const enc = await beginAttackCombatRPC(m, table, { Pensantus: 20, 'Goblin 1': 15, 'Capitão Goblin': 5, 'Goblin 2': 4 }, { 'Goblin 1': [6, 7], 'Goblin 2': [14, 10], 'Capitão Goblin': [14, 8] });
+    const id = (label: string) => enc.combatants.find((c) => c.label === label)!.id;
+    const ids = { campaignId, encounterId: enc.id };
+    const swing = await callRPC(p, 'meurpg.play.v1.CombatService/RollAttack', { ...ids, attackerId: id('Pensantus'), attackKey: `${key}@equipment:dagger`, targetId: id('Goblin 1'), idempotencyKey: crypto.randomUUID(), d20Face: 18 });
+    expect(swing.ok(), await swing.text()).toBeTruthy();
+    await combatRPC(p, 'RollDamage', { ...ids, pendingDamageId: ((await swing.json()).pendingDamage as { id: string }).id, rollInApp: true });
+    await passTurnsTo(m, campaignId, 'Goblin 1');
+
+    await openSessionPage(m, campaignId);
+    await openSessionPage(p, campaignId);
+    await openOrderRow(m, 'Goblin 1');
+    const chip = m.locator('app-order-list').getByText('Sofre dano se se mover').filter({ visible: true }).first();
+    await expect(chip).toBeVisible();
+    await expectScreenPasses(m, `Mestre, a marca de um truque na ordem ${where}`);
+
+    await openTurn(m);
+    await combatRPC(m, 'MoveCombatant', { ...ids, combatantId: id('Goblin 1'), col: 7, row: 7 });
+    await p.getByRole('button', { name: 'Não atacar' }).click();
+    await expect(p.getByRole('button', { name: 'Não atacar' })).toHaveCount(0);
+    const notice = p.getByTestId('owed-damage').filter({ visible: true });
+    await expect(notice).toContainText('Falta rolar o dano');
+    await expect(notice).toContainText('Passo em Chamas em Goblin 1');
+    await expectScreenPasses(p, `Jogador, o dano de uma marca a rolar ${where}`);
+
+    await notice.getByRole('button', { name: 'Rolar o dano' }).click();
+    const rolling = p.getByRole('dialog');
+    await expect(rolling).toContainText('Role o dano de Passo em Chamas');
+    await expectScreenPasses(p, `Jogador, rolar o dano de uma marca ${where}`);
+    await p.keyboard.press('Escape');
+    await expect(rolling).toHaveCount(0);
+
+    const log = await openCombatLog(p);
+    await expect(log).toContainText(/Goblin 1 se moveu: o dano de Passo em Chamas ainda vai ser rolado/i);
+    await expectScreenPasses(p, `Jogador, a linha do registro do dano que espera ${where}`);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const [scheme, width] of [['light', 390], ['dark', 1280]] as const) {
+  test(`a marca de um truque e o dano do movimento passam no axe e nas conferências de layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    await scanMoveMark(browser, scheme, width);
+  });
+}
