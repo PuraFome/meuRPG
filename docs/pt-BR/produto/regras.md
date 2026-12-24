@@ -423,7 +423,7 @@ Num mapa com a névoa ligada, o jogador recebe só o que o personagem dele vê a
 
 A visão às cegas tira os três; a visão verdadeira tira a penumbra e o escuro, não a nuvem, e a Visão do diabo tira o escuro, não a penumbra. O teste não falha sozinho: o app sabe o quadrado em que o personagem está, não o que ele procura, então o mestre diz quando falha.
 O mestre marca um teste como "Pela audição ou pelo olfato" ("A luz não conta neste teste."), numa ação de cena ou em "Pedir um teste", só para Percepção, e ele não considera a luz. A dica de um quebra-cabeça não tem essa marca.
-Se a área que encobre o personagem é uma que o jogador não vê, o motivo aparece como "Outra fonte".
+O jogador lê o motivo que vale sem as áreas que ele não vê: quando a luz ou uma área que ele vê já dá a desvantagem, ele lê essa frase, seja o que for que também cubra o personagem. O motivo aparece como "Outra fonte" só quando uma área que ele não vê é o que dá a desvantagem. O mestre lê o que vale.
 Um teste que espera uma resposta (Sortudo, um dado de Inspiração de Bardo) guarda o modo e os motivos com que foi pedido. Os dados de efeitos como Orientação, Bênção e Perdição são lidos quando a resposta chega.
 O mestre que digita os dados por um jogador lê como aquele teste vai ser rolado.
 A busca de armadilhas lê os quadrados que procura, não isto ([MR-035](historias.md#mr-035-armadilhas)), e a percepção passiva de uma armadilha não muda com esta regra.

@@ -423,7 +423,7 @@ On a map with fog on, the player receives only what their character sees now or 
 
 Blindsight takes all three away; truesight takes the dim light and the dark away, not a cloud, and Devil's Sight takes the dark away, not the dim light. The check does not fail by itself: the app knows the square the character stands on, not what it looks for, so the master says when it does.
 The master marks a check "Pela audição ou pelo olfato" ("A luz não conta neste teste."), on a scene's action or in "Pedir um teste", for Perception only, and it takes no light. A puzzle's hint has no such mark.
-If the area that obscures the character is one the player is not shown, the reason reads "Outra fonte".
+The player reads the reason that holds without the areas they are not shown: when the light or an area they see already gives the disadvantage, they read that sentence, whatever else covers the character. The reason reads "Outra fonte" only when an area they are not shown is what gives the disadvantage. The master reads what holds.
 A check that waits for an answer (Lucky, a Bardic Inspiration die) keeps the mode and the reasons it was asked with. The dice of effects such as Guidance, Bless and Bane are read when the answer comes.
 The master who types the dice for a player reads how that check will be rolled.
 A trap search reads the squares it searches, not this ([MR-035](stories.md#mr-035-traps)), and the passive notice of a trap is not changed by this rule.

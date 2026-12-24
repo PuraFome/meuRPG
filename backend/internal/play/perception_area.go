@@ -2,7 +2,6 @@ package play
 
 import (
 	"context"
-	"slices"
 
 	"github.com/jackc/pgx/v5"
 
@@ -14,47 +13,48 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules/vision"
 )
 
-// A cloud and a magical Darkness that obscure the character may be areas its player's copy of the combat does not show
-// (readsZone: the caster is one they do not see). The player then reads "Outra fonte" for the check's reason.
-
-// unreadArea says an area of the running combat that obscures the character, of the obscurity's sort, is one its player
-// does not read. A character that is not in the combat is judged against every area of the sort.
-func (s *Service) unreadArea(ctx context.Context, tx pgx.Tx, campaignID, sessionID, characterID string, obscurity vision.Obscurity) (bool, error) {
-	if obscurity != vision.ObscurityDark && obscurity != vision.ObscurityCloud {
-		return false, nil
+// asPlayerReads sets, on the light's source and the check's hide, what the character's player reads of it: what holds
+// without the areas their copy of the combat does not show (readsZone), or "Outra fonte" when only those obscure the
+// character (vision.Told).
+func (s *Service) asPlayerReads(ctx context.Context, tx pgx.Tx, campaignID, sessionID, characterID string, obscurity vision.Obscurity, light combat.Source, cm *checkMode) (combat.Source, error) {
+	hidden, err := s.hiddenAreas(ctx, tx, campaignID, sessionID, characterID)
+	if err != nil || len(hidden) == 0 {
+		return light, err
 	}
+	shown, err := s.obscurityOf(context.WithValue(ctx, leftOutKey{}, hidden), tx, campaignID, sessionID, characterID)
+	if err != nil {
+		return light, err
+	}
+	if told, ofHidden := vision.Told(obscurity, shown); ofHidden {
+		cm.hide = alsoHidden(cm.hide, func(src combat.Source) bool { return src == light })
+	} else if told != obscurity {
+		light.Against = ownLightSources[told]
+	}
+	return light, nil
+}
+
+// hiddenAreas are the areas of the running combat that change what is seen and that the character's player does not read.
+func (s *Service) hiddenAreas(ctx context.Context, tx pgx.Tx, campaignID, sessionID, characterID string) ([]string, error) {
 	q := s.queriesIn(tx)
-	enc, cs, who, inCombat, err := s.checkCombatant(ctx, q, sessionID, characterID)
+	enc, cs, who, _, err := s.checkCombatant(ctx, q, sessionID, characterID)
 	if err != nil || enc.ID == "" || enc.Status == statusEnded {
-		return false, err
+		return nil, err
 	}
 	zones, err := readZonesOf(ctx, q, enc.ID)
-	if err != nil {
-		return false, err
-	}
-	covering := slices.DeleteFunc(zones, func(z *zone) bool {
-		sort := vision.ObscurityNone
-		switch z.def.Sight {
-		case zonedef.SightNone:
-		case zonedef.SightDark:
-			sort = vision.ObscurityDark
-		default:
-			sort = vision.ObscurityCloud
-		}
-		return sort != obscurity || (inCombat && !spaceOf(cs, who).Any(z.has))
-	})
-	if len(covering) == 0 {
-		return false, nil
+	if err != nil || len(zones) == 0 {
+		return nil, err
 	}
 	v, err := s.playerViewerOf(ctx, tx, campaignID, characterID, enc, cs, who)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
-	unread := func(z *zone) bool { _, ok := readsZone(z, cs, v); return !ok }
-	if inCombat {
-		return !slices.ContainsFunc(covering, func(z *zone) bool { return !unread(z) }), nil
+	var hidden []string
+	for _, z := range zones {
+		if _, ok := readsZone(z, cs, v); !ok && z.def.Sight != zonedef.SightNone {
+			hidden = append(hidden, z.row.ID)
+		}
 	}
-	return slices.ContainsFunc(covering, unread), nil
+	return hidden, nil
 }
 
 // playerViewerOf is the character's player as they read who casts an area, read inside tx: the master's hidden

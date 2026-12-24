@@ -40,15 +40,12 @@ func (s *Service) checkModeInLight(ctx context.Context, tx pgx.Tx, campaignID, s
 		return checkMode{}, fmt.Errorf("read the light where the character stands: %w", err)
 	}
 	if kind, ok := ownLightSources[obscurity]; ok {
-		cm.Sources = append(slices.Clone(cm.Sources), combat.Source{Kind: kind, Effect: combat.ModeDisadvantage})
-		cm.Mode = combat.Resolve(cm.Sources)
-		unread, err := s.unreadArea(ctx, tx, campaignID, sessionID, characterID, obscurity)
+		light, err := s.asPlayerReads(ctx, tx, campaignID, sessionID, characterID, obscurity, combat.Source{Kind: kind, Effect: combat.ModeDisadvantage}, &cm)
 		if err != nil {
 			return checkMode{}, fmt.Errorf("read the areas the player is shown: %w", err)
 		}
-		if unread {
-			cm.hide = alsoHidden(cm.hide, func(src combat.Source) bool { return src.Kind == kind })
-		}
+		cm.Sources = append(slices.Clone(cm.Sources), light)
+		cm.Mode = combat.Resolve(cm.Sources)
 	}
 	return cm, nil
 }

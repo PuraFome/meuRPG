@@ -51,3 +51,23 @@ func TestOwnObscurity(t *testing.T) {
 		}
 	}
 }
+
+// TestTold: the reason a player reads is what obscures them without the areas they are not shown, when anything does.
+func TestTold(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name               string
+		holds, shown, told Obscurity
+		ofHidden           bool
+	}{
+		{"nothing", ObscurityNone, ObscurityNone, ObscurityNone, false},
+		{"all of it shown", ObscurityCloud, ObscurityCloud, ObscurityCloud, false},
+		{"dim light under a hidden cloud", ObscurityCloud, ObscurityDim, ObscurityDim, false},
+		{"a shown Darkness under a hidden cloud", ObscurityCloud, ObscurityDark, ObscurityDark, false},
+		{"only a hidden area", ObscurityDark, ObscurityNone, ObscurityDark, true},
+	} {
+		if told, ofHidden := Told(c.holds, c.shown); told != c.told || ofHidden != c.ofHidden {
+			t.Errorf("%s: Told() = %v, %v; want %v, %v", c.name, told, ofHidden, c.told, c.ofHidden)
+		}
+	}
+}

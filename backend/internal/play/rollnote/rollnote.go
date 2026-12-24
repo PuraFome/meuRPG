@@ -44,6 +44,10 @@ type Note struct {
 	// Shown says the source was judged readable by the roller when the note was stored. A note with neither flag has no
 	// judgement stored, and its source reads as hidden unless the note is the roller's own act (HiddenFromOwner).
 	Shown bool `json:"shown,omitempty"`
+	// PlayerKind and PlayerLabel are what a player reads in place of Kind and Label (combat.Source.ForPlayer), "" when
+	// they read those.
+	PlayerKind  string `json:"playerKind,omitempty"`
+	PlayerLabel string `json:"playerLabel,omitempty"`
 }
 
 // Judged is the note with the hiding rule's answer for its source stored.
@@ -73,6 +77,9 @@ func (n Note) GivesMode() bool { return n.Kind != EffectBonus && n.Kind != Favor
 // circumstance keeps its advantage or disadvantage), and a player's own effect of the owner's audience keeps its name.
 func (n Note) Proto(master bool) *playv1.RollNote {
 	kind, label := n.Kind, n.Label
+	if n.PlayerKind != "" && !master {
+		kind, label = n.PlayerKind, n.PlayerLabel
+	}
 	if n.HiddenFromOwner() && !master {
 		kind, label = n.maskedKind(), damagesteps.OtherSource
 	}
@@ -135,9 +142,13 @@ var CheckSources = map[string]Note{
 // roller may read it (hide: an effect the master hides, or the sun), so that the reader decides what it says (Note.Proto).
 func OfSources(sources []combat.Source, hide func(combat.Source) bool) []Note {
 	var out []Note
+	text := advantage.TextContext{Self: true, Names: func(k string) string { return k }}
 	for _, src := range sources {
-		label := advantage.TextContext{Self: true, Names: func(k string) string { return k }}.Sentence(src)
-		out = append(out, Note{Kind: src.Kind, Label: label, Adv: src.Effect == combat.ModeAdvantage}.Judged(hide != nil && hide(src)))
+		n := Note{Kind: src.Kind, Label: text.Sentence(src), Adv: src.Effect == combat.ModeAdvantage}
+		if told := src.ForPlayer(); told != src {
+			n.PlayerKind, n.PlayerLabel = told.Kind, text.Sentence(told)
+		}
+		out = append(out, n.Judged(hide != nil && hide(src)))
 	}
 	return out
 }

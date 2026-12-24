@@ -18,6 +18,19 @@ const (
 	ObscurityCloud
 )
 
+// Told is the obscurity whose reason a player reads for a check: holds is what obscures the character, shown what would
+// with only the areas the player is shown. What they are shown is the reason whenever it obscures by itself; ofHidden
+// says an area they are not shown is what makes the difference, so that they read none of the reasons.
+func Told(holds, shown Obscurity) (told Obscurity, ofHidden bool) {
+	switch {
+	case holds == ObscurityNone:
+		return ObscurityNone, false
+	case shown == ObscurityNone:
+		return holds, true
+	}
+	return shown, false
+}
+
 // OwnObscurity reads the viewer's own square. A cloud on it is what counts, and only blindsight sees through it.
 // Otherwise blindsight and truesight take it all away; darkvision sees dim light as
 // bright and darkness as dim, but sees nothing through magical darkness; devil's sight sees through any darkness.

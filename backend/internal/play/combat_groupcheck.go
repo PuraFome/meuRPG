@@ -909,7 +909,7 @@ func (s *Service) addGroupMembers(ctx context.Context, out *playv1.GroupCheckVie
 }
 
 // addLiveParts adds what is worked out on each read for a member who has not answered: on another's row, which the master
-// alone reads, whether the roll would fail with no die; on the viewer's own, what their character would roll.
+// alone reads, whether it would fail with no die and its master_option; on the viewer's own, what their character would roll.
 func (s *Service) addLiveParts(ctx context.Context, out *playv1.GroupCheckView, campaignID string, check playdb.GroupCheck, view *playv1.GroupCheckMemberView, isMine bool) error {
 	switch {
 	case !isMine:
