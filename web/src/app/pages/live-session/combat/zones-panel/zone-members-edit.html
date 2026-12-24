@@ -2,7 +2,7 @@
 <div class="ed" role="group" [attr.aria-labelledby]="id + '-t'">
   <h4 class="ed__title" [id]="id + '-t'">{{ words().title }}</h4>
   <p class="ed__text">{{ words().intro }}</p>
-  <ul class="who" [attr.role]="m.choices ? null : 'group'" [attr.aria-label]="words().listLabel">
+  <ul class="who" [attr.aria-label]="words().listLabel">
     @for (r of m.rows; track r.id) {
       <li class="who__item" [class.who__item--off]="r.spared">
         @if (m.choices) {
@@ -51,7 +51,7 @@
     }
     <div class="ed__actions">
       <button matButton="outlined" type="button" class="ed__btn" [disabled]="busy()" (click)="dismiss.emit()">Cancelar</button>
-      <button matButton="outlined" type="button" class="ed__btn" [disabled]="busy() || !m.dirty" (click)="submit()">Salvar</button>
+      <button matButton="outlined" type="button" class="ed__btn ed__save" [disabled]="busy() || !m.dirty" (click)="submit()">Salvar</button>
     </div>
   </div>
 </div>

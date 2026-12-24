@@ -183,24 +183,28 @@ export class CombatCastCalls {
   }
 
   /** `MoveSpellZone`: the caster moves an area that moves by hand (the master moves any zone, or with `byCaster` acts
-   * for the caster, past the rules he confirmed). One key per move: the same zone and square again is a retry and keeps
-   * it; after the move worked the next one is new. */
+   * for the caster, past the rules he confirmed). `to` is a square of the map or, in a combat without one, the ids of
+   * who is in the new area. One key per move: the same zone and square or list again is a retry and keeps it; after the
+   * move worked the next one is new. */
   async moveSpellZone(
     campaignId: string,
     encounterId: string,
     zoneId: string,
-    origin: { col: number; row: number },
+    to: { col: number; row: number } | readonly string[],
     byCaster = false,
     confirmedRules?: readonly MasterRule[],
   ): Promise<Encounter> {
+    const square = 'col' in to ? { col: to.col, row: to.row } : null;
+    const ids = 'col' in to ? [] : [...to];
+    const where = square ? [square.col, square.row] : ['list', ids.join(',')];
     const res = await this.base.keyed(
-      ['moveSpellZone', campaignId, encounterId, zoneId, origin.col, origin.row, byCaster],
+      ['moveSpellZone', campaignId, encounterId, zoneId, ...where, byCaster],
       (sent, rules) =>
         this.base.client.moveSpellZone({
           campaignId,
           encounterId,
           zoneId,
-          origin: { col: origin.col, row: origin.row },
+          ...(square ? { origin: square } : { combatantIds: ids }),
           idempotencyKey: sent,
           ...(byCaster ? { byCaster } : {}),
           ...confirmedBody(rules),

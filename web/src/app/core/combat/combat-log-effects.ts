@@ -192,17 +192,16 @@ function zoneMembersLine(
   const names = (ids: readonly string[]) => ids.map((id) => ctx.labels?.get(id) ?? 'alguém');
   const part = (ids: readonly string[], one: string, many: string) =>
     ids.length === 0 ? [] : [`${listNames(names(ids))} ${ids.length === 1 ? one : many}`];
-  const near = change?.nearIds ?? [];
   const sphere = e.effect?.sourceKey === 'spell:flaming-sphere';
   const parts = [
-    ...part(
-      (change?.addedIds ?? []).filter((id) => !near.includes(id)),
-      'entrou',
-      'entraram',
-    ),
+    ...part(change?.addedIds ?? [], 'entrou', 'entraram'),
     ...(sphere
-      ? part(near, 'chegou perto', 'chegaram perto')
-      : part(near, 'ficou perto do lado que queima', 'ficaram perto do lado que queima')),
+      ? part(change?.nearIds ?? [], 'chegou perto', 'chegaram perto')
+      : part(
+          change?.nearIds ?? [],
+          'ficou perto do lado que queima',
+          'ficaram perto do lado que queima',
+        )),
     ...part(change?.removedIds ?? [], 'saiu', 'saíram'),
   ];
   return {

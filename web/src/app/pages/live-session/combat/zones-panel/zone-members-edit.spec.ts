@@ -93,15 +93,39 @@ describe('ZonesPanel without a map', () => {
     expect(document.activeElement).toBe(button(el, 'Quem está na área'));
   });
 
-  it('tells the page when the zone under the edit is gone', async () => {
-    const { fixture } = await mount();
+  it('gives the focus back to "Salvar" after a refusal, which found it off', async () => {
+    const { fixture, el } = await mount();
+    button(el, 'Quem está na área').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    el.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+    fixture.detectChanges();
+    fixture.componentRef.setInput('busy', true);
+    fixture.detectChanges();
+    (document.activeElement as HTMLElement).blur(); // what a browser does when the focused button turns off
+    fixture.componentRef.setInput('editError', 'Quem está na área mudou.');
+    fixture.componentRef.setInput('busy', false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(button(el, 'Salvar'));
+  });
+
+  it('tells the page when the zone under the edit is gone, and focuses the notice', async () => {
+    const { fixture, el } = await mount();
     let gone = 0;
-    fixture.componentInstance.editGone.subscribe(() => gone++);
+    fixture.componentInstance.editGone.subscribe(() => {
+      gone++;
+      fixture.componentRef.setInput('editing', null);
+      fixture.componentRef.setInput('gone', 'Essa zona não existe mais.');
+    });
     fixture.componentRef.setInput('editing', 'z');
     fixture.detectChanges();
     fixture.componentRef.setInput('zones', []);
     fixture.detectChanges();
     await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
     expect(gone).toBe(1);
+    expect(document.activeElement).toBe(el.querySelector('.zp__gone'));
   });
 });

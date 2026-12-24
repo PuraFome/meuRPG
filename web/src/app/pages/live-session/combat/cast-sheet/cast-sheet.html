@@ -212,6 +212,7 @@
           }
         </div>
       }
+      <app-area-cast-note [shown]="ar.listNoted()" />
       @if (s.teleportFt > 0 && data.map; as m) {
         <!-- A teleport spell on the map (Passo Nebuloso): the player picks the square they land on. -->
         <app-teleport-map

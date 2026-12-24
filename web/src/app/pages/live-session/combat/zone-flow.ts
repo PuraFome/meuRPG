@@ -39,7 +39,13 @@ export class ZoneFlow {
   /** A refusal of the last save of that edit. */
   readonly editError = signal('');
   /** Said in the panel when the zone ended under its edit. */
-  readonly gone = signal('');
+  readonly gone = computed(() => (this.goneOn() === this.turn() ? ZONE_ENDED_UNDER_EDIT : ''));
+  /** The turn the zone ended on: the notice goes with it. */
+  private readonly goneOn = signal('');
+  private readonly turn = computed(() => {
+    const e = this.ctx.encounter();
+    return e ? `${e.id}:${e.round}:${e.currentCombatantId}` : 'none';
+  });
 
   readonly views = computed(() => zoneViews(this.ctx.encounter(), this.ctx.isMaster()));
 
@@ -62,14 +68,14 @@ export class ZoneFlow {
   /** Opens or closes the edit of who is in a zone. */
   edit(zoneId: string | null): void {
     this.editError.set('');
-    this.gone.set('');
+    this.goneOn.set('');
     this.editing.set(zoneId);
   }
 
   /** The zone under the edit is no longer in the list. */
   editGone(): void {
     this.edit(null);
-    this.gone.set(ZONE_ENDED_UNDER_EDIT);
+    this.goneOn.set(this.turn());
   }
 
   /** `SetSpellZoneMembers`: the edit closes when it worked; a refusal keeps it open over the list as it is now. */

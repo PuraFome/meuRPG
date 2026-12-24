@@ -12,7 +12,14 @@ import { MatIconModule } from '@angular/material/icon';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import type { Square } from '../../../../core/combat/combat-grid';
 import type { CombatState } from '../../../../core/combat/combat-state';
+import { isPlayer } from '../../../../core/combat/combat-view';
+import { isCreature } from '../../../../core/combat/creature-names';
 import { zoneMoveError } from '../../../../core/combat/zone-errors';
+import {
+  zoneMoveList,
+  zoneMoveListSpec,
+  type ZoneMover,
+} from '../../../../core/combat/zone-move-list';
 import { combatSubject, RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import {
   zoneMoveCost,
@@ -26,6 +33,7 @@ import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import type { CastMapData } from '../cast-sheet/cast-sheet';
+import { CastTargets } from '../cast-sheet/cast-targets';
 
 /** What the page hands the move picker of a zone. */
 export interface ZoneMoveSheetData {
@@ -33,8 +41,9 @@ export interface ZoneMoveSheetData {
   readonly encounterId: string;
   readonly zoneId: string;
   /** Who moves: the caster's player, the master acting for the caster ("Agir por"), or the master on his own. */
-  readonly mover: 'player' | 'actFor' | 'master';
-  readonly map: CastMapData;
+  readonly mover: ZoneMover;
+  /** `null` in a combat without a map: the sheet lists who is in the new area. */
+  readonly map: CastMapData | null;
   readonly state: CombatState;
 }
 
@@ -45,10 +54,13 @@ export interface ZoneMoveSheetData {
  * other than the current one is picked, in range for a player; the master acting for the caster may go past the range, and
  * the server's warning asks him once. The call carries one idempotency key per attempt (the client's keyed helper
  * renews it after a move worked); the sheet closes on success and says the server's refusal in place.
+ *
+ * In a combat without a map (`data.map` null) a list of combatants stands in the map's place (`zone-move-list.ts`): those
+ * inside now come marked, a line at the foot says what the move does, and the filled button is off only while busy.
  */
 @Component({
   selector: 'app-zone-move-sheet',
-  imports: [MatButtonModule, MatIconModule, SheetFrame, ZoneMoveMap],
+  imports: [CastTargets, MatButtonModule, MatIconModule, SheetFrame, ZoneMoveMap],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './zone-move-sheet.html',
   styleUrl: './zone-move-sheet.scss',
@@ -82,6 +94,9 @@ export class ZoneMoveSheet {
     const zone = this.zone();
     const of = zone?.ownerLabel ? ` de ${zone.ownerLabel}` : '';
     const cost = zone && zoneMoveCost(zone) === 'bonus' ? 'a ação bônus' : 'a ação';
+    if (!this.data.map) {
+      return `Até ${metersText(this.rangeFt())} do ponto atual. Gasta ${cost}${of}.`;
+    }
     if (this.data.mover === 'master') {
       return `Para onde? Sem limite de alcance e sem gastar ${cost}${of}. As setas movem o quadrado.`;
     }
@@ -103,13 +118,53 @@ export class ZoneMoveSheet {
     return !!p && !p.refused && p.distanceFt > 0;
   });
 
+  protected readonly spec = computed(() => zoneMoveListSpec(this.zone()?.spellKey ?? ''));
+  /** The list in the map's place; `null` with a map or once the zone is gone. */
+  protected readonly list = computed(() => {
+    const zone = this.zone();
+    return !this.data.map && zone ? zoneMoveList(zone, this.combatants(), this.data.mover) : null;
+  });
+  /** What the reader marked; `null` until the first tap, which starts from who is inside. */
+  private readonly marked = signal<readonly string[] | null>(null);
+  protected readonly chosen = computed(() => {
+    const list = this.list();
+    const ids = this.marked() ?? list?.start ?? [];
+    return ids.filter((id) => list?.rows.some((r) => r.id === id && !r.blocked));
+  });
+  protected readonly status = computed(() => {
+    const rows = this.list()?.rows ?? [];
+    return this.spec().status(
+      this.chosen().flatMap((id) => rows.find((r) => r.id === id && id)?.label ?? []),
+    );
+  });
+  protected readonly npcs = computed(
+    () => new Set(this.combatants().flatMap((c) => (isPlayer(c) ? [] : [c.id]))),
+  );
+  protected readonly creatures = computed(
+    () => new Set(this.combatants().flatMap((c) => (isCreature(c) ? [c.id] : []))),
+  );
+  /** A map waits for a square; a list may always be sent, with nobody too. */
+  protected readonly off = computed(() => this.busy() || (!!this.data.map && !this.ready()));
+  protected readonly confirmText = computed(() =>
+    this.data.map ? 'Mover a zona' : this.spec().button,
+  );
+
   constructor() {
     effect(() => this.sheet.lock(this.busy()));
   }
 
+  protected toggle(id: string): void {
+    const now = this.chosen();
+    if (this.list()?.rule.kind === 'single') {
+      this.marked.set([id]);
+      return;
+    }
+    this.marked.set(now.includes(id) ? now.filter((x) => x !== id) : [...now, id]);
+  }
+
   protected async move(): Promise<void> {
-    const at = this.picked();
-    if (this.busy() || !this.ready() || !at) {
+    const at = this.data.map ? (this.ready() ? this.picked() : null) : this.list() && this.chosen();
+    if (this.busy() || !at) {
       return;
     }
     this.busy.set(true);
@@ -128,7 +183,7 @@ export class ZoneMoveSheet {
   }
 
   /** Acting for the caster spends the caster's economy and may get the master's warning; the other moves go as they are. */
-  private send(at: Square) {
+  private send(at: Square | readonly string[]) {
     const { campaignId, encounterId, zoneId } = this.data;
     if (this.data.mover !== 'actFor') {
       return this.api.casts.moveSpellZone(campaignId, encounterId, zoneId, at);

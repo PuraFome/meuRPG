@@ -42,8 +42,6 @@ import { ActionRow } from './action-row';
 export class ZoneMoveRows {
   readonly zones = input.required<readonly SpellZone[]>();
   readonly casterId = input.required<string>();
-  /** Without a map there is no picker yet. */
-  readonly theatre = input(false);
   /** What the table waits for; empty for nothing. */
   readonly locked = input('');
   readonly busy = input(false);
@@ -51,8 +49,6 @@ export class ZoneMoveRows {
   /** The row's button: the zone's id. */
   readonly move = output<string>();
 
-  protected readonly rows = computed(() =>
-    this.theatre() ? [] : zoneMoveRows(this.zones(), this.casterId()),
-  );
+  protected readonly rows = computed(() => zoneMoveRows(this.zones(), this.casterId()));
   protected readonly past = new MasterRows(this.master, this.locked);
 }

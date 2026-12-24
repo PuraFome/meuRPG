@@ -262,6 +262,12 @@ describe('who can move or end a zone', () => {
     );
   });
 
+  it('says the same line on a card without a map', () => {
+    const v = zoneView(spellZone({ id: 'z', squares: [] }), { ...player, theatre: true });
+    expect(v.noMap).not.toBeNull();
+    expect(plain(v.moveHint)).toBe('No seu turno, mova com a ação, até 18 m.');
+  });
+
   it('tells another player (no range) and the master (the card menu) nothing', () => {
     const others = spellZone({ id: 'z', detailsHidden: true, moveRangeFt: 0 });
     expect(zoneView(others, player).moveHint).toBe('');

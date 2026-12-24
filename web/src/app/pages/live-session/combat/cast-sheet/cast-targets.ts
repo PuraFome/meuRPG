@@ -41,7 +41,7 @@ export function listOverLimit(
   selector: 'app-cast-targets',
   imports: [ChoiceRow, CombatantToken, MatIconModule, OutsideRuleNote, OverLimitLine],
   template: `
-    <span class="cap" [id]="id + '-l'">{{ caption() }}</span>
+    <span class="cap" [id]="id + '-l'">{{ heading() || caption() }}</span>
     @if (rule().kind === 'darts') {
       <ul class="darts" [attr.aria-labelledby]="id + '-l'" [attr.aria-describedby]="describedBy()">
         @for (t of rows(); track t.id) {
@@ -172,6 +172,8 @@ export class CastTargets {
   readonly rows = input.required<readonly CastTargetRow[]>();
   readonly rule = input.required<TargetRule>();
   readonly chosen = input<readonly string[]>([]);
+  /** Words for the list's caption where the screen has its own question; empty: the rule's. */
+  readonly heading = input('');
   readonly dealt = input<Dealt>(new Map());
   /** Magic Missile: how many darts the slot makes. */
   readonly total = input(0);

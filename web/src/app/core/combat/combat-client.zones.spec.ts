@@ -90,6 +90,19 @@ describe('CombatClient spell zones', () => {
     expect(moves[1].idempotencyKey).not.toBe(moves[0].idempotencyKey);
   });
 
+  it('sends a list in the place of the square without a map, keyed by the list', async () => {
+    const { client, moves } = setup([new ConnectError('lost', Code.Unavailable)]);
+    await expect(client.casts.moveSpellZone('c', 'e', 'z1', ['a'])).rejects.toBeInstanceOf(
+      ConnectError,
+    );
+    await client.casts.moveSpellZone('c', 'e', 'z1', ['a']);
+    await client.casts.moveSpellZone('c', 'e', 'z1', ['a', 'b']);
+    expect(moves[0]).toMatchObject({ combatantIds: ['a'] });
+    expect(moves[0]).not.toHaveProperty('origin');
+    expect(moves[1].idempotencyKey).toBe(moves[0].idempotencyKey);
+    expect(moves[2].idempotencyKey).not.toBe(moves[1].idempotencyKey);
+  });
+
   it('ends a zone with a key kept across retries and renewed after success', async () => {
     const { client, ends } = setup([new ConnectError('lost', Code.Unavailable)]);
     await expect(client.casts.endSpellZone('c', 'e', 'z1')).rejects.toBeInstanceOf(ConnectError);

@@ -9,6 +9,11 @@
   gap: var(--mr-space-3);
   // Room for the fixed bar.
   padding-bottom: 88px;
+
+  // The foot of the edit of an area is taller than the turn's bar.
+  &--editing {
+    padding-bottom: 216px;
+  }
 }
 
 .phone__line {

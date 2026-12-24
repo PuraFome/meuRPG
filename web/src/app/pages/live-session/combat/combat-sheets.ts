@@ -316,13 +316,15 @@ export class CombatSheets {
     ).subscribe((outcome) => req.done(outcome ?? null));
   }
 
-  /** "Mover" on a zone: the picker of its new place (a sheet on a phone, a dialog from a tablet up). `false` without a battle
-   * map. `byCaster` is the turn's row: the move spends the caster's economy, also when the master makes it. */
+  /** "Mover" on a zone: the picker of its new place (a sheet on a phone, a dialog from a tablet up). In a combat without a
+   * map the caster's move lists who is in the new area; `false` for a grid with no map picture, where there is nothing to
+   * pick on. `byCaster` is the turn's row: the move spends the caster's economy, also when the master makes it. */
   moveZone(zoneId: string, onClosed: () => void, byCaster = false): boolean {
     const e = this.ctx.encounter();
     const map = this.castMap();
     const zone = e?.zones.find((z) => z.id === zoneId);
-    if (!e || !map || !zone) {
+    const listed = !map && byCaster && this.ctx.theatre();
+    if (!e || !zone || (!map && !listed)) {
       return false;
     }
     const data: ZoneMoveSheetData = {
@@ -342,9 +344,9 @@ export class CombatSheets {
         // The phone's bottom sheet is named by this label, a dialog by its title ("Mover o Raio Lunar"): one name for both.
         ariaLabel: zoneMoveTitle(zone.spellNamePt),
         labelledBy: 'sheet-t',
-        width: '760px',
+        width: map ? '760px' : '440px',
         panelClass: 'mr-sheet-zone',
-        focus: '.cm__surface[tabindex]',
+        focus: map ? '.cm__surface[tabindex]' : 'app-cast-targets input:not(:disabled)',
       },
     ).subscribe({ complete: onClosed });
     return true;

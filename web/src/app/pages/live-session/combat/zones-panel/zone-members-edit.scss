@@ -183,4 +183,10 @@
     border-top: 1px solid var(--mr-line);
     background: var(--mr-surface);
   }
+
+  // Many changes at once scroll in their box: the foot never takes the list's room.
+  .ed__live {
+    max-height: 96px;
+    overflow-y: auto;
+  }
 }

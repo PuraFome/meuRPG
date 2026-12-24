@@ -20,6 +20,21 @@
   line-height: 20px;
 }
 
+.note,
+.status {
+  margin: 0;
+  font-size: var(--mr-font-14);
+  line-height: 19px;
+}
+
+.note {
+  color: var(--mr-ink-muted);
+}
+
+.status {
+  color: var(--mr-ink);
+}
+
 .gone {
   margin: 0;
   color: var(--mr-ink-muted);
@@ -34,6 +49,13 @@
   @media (min-width: 768px) {
     flex-direction: row-reverse;
     justify-content: flex-start;
+  }
+}
+
+// The list's sheet is narrow: the status line and the two buttons stay stacked.
+.foot--list {
+  @media (min-width: 768px) {
+    flex-direction: column;
   }
 }
 

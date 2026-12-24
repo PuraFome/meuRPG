@@ -29,7 +29,7 @@ describe('the log lines of spell zones', () => {
   it('says who came into and left an area, and who is near the burning side', () => {
     const e = effect({ change: CombatLogEffectChange.ZONE_MEMBERS_SET });
     e.zoneMembers = create(CombatLogZoneMembersSchema, {
-      addedIds: ['g3', 'g2'],
+      addedIds: ['g3'],
       removedIds: ['g1'],
       nearIds: ['g2'],
     });

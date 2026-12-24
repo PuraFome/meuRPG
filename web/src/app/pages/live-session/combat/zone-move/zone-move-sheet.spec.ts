@@ -6,6 +6,7 @@ import { By } from '@angular/platform-browser';
 
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
+import { CombatantKind, CombatantState } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { MasterRule } from '../../../../../gen/meurpg/play/v1/rule_warning_pb';
 import { answerWarnings, warningError } from '../../../../shared/rule-warning/rule-warning-testing';
 import { combatant, encounter, spellZone } from '../../../../core/combat/combat-testing';
@@ -69,6 +70,157 @@ async function open(
   };
   return { fixture, el, close, apply, move, next, buttons, byText, pick };
 }
+
+async function openList(
+  opts: {
+    mover?: ZoneMoveSheetData['mover'];
+    combatants?: ReturnType<typeof combatant>[];
+    zone?: Parameters<typeof spellZone>[0];
+    answer?: () => Promise<unknown>;
+  } = {},
+) {
+  TestBed.resetTestingModule();
+  const close = vi.fn();
+  const move = vi.fn(async (..._args: unknown[]) => {
+    await opts.answer?.();
+    return encounter({ id: 'enc', revision: 7 });
+  });
+  const combatants = opts.combatants ?? [
+    combatant({ id: 'g1', label: 'Goblin 1', kind: CombatantKind.NPC, state: CombatantState.HURT }),
+    combatant({ id: 'g2', label: 'Goblin 2', kind: CombatantKind.NPC }),
+    combatant({ id: 'g3', label: 'Goblin 3', kind: CombatantKind.NPC, hidden: true }),
+    combatant({ id: 'g4', label: 'Goblin 4', kind: CombatantKind.NPC, defeated: true }),
+    combatant({ id: 'bartolo', label: 'Bartolo', kind: CombatantKind.PLAYER }),
+  ];
+  const zone = spellZone(opts.zone ?? { id: 'z1', occupantIds: ['g1'] });
+  const state = signal(encounter({ combatants, zones: [zone] }));
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: CombatClient, useValue: fakeCombatClient({ moveSpellZone: move }) },
+      {
+        provide: MAT_DIALOG_DATA,
+        useValue: {
+          campaignId: 'c',
+          encounterId: 'enc',
+          zoneId: 'z1',
+          mover: opts.mover ?? 'player',
+          map: null,
+          state: { encounter: state, apply: vi.fn() },
+        },
+      },
+      { provide: MatDialogRef, useValue: { close } },
+    ],
+  });
+  const fixture = TestBed.createComponent(ZoneMoveSheet);
+  await settle(fixture);
+  const el = fixture.nativeElement as HTMLElement;
+  const names = () => [...el.querySelectorAll('.target__name')].map((n) => plain(n.textContent));
+  const boxes = () => [...el.querySelectorAll<HTMLInputElement>('.target input')];
+  const status = () => plain(el.querySelector('.status[role="status"]')?.textContent);
+  const confirm = () => el.querySelector<HTMLButtonElement>('.foot button')!;
+  const tap = async (i: number) => {
+    boxes()[i].click();
+    await settle(fixture);
+  };
+  return { fixture, el, close, move, state, names, boxes, status, confirm, tap };
+}
+
+describe('ZoneMoveSheet without a map', () => {
+  it('lists who is standing and seen, with those inside marked, in the words of the board', async () => {
+    const s = await openList();
+    expect(s.el.querySelector('[role="application"]')).toBeNull();
+    expect(plain(s.el.querySelector('.frame__sub')?.textContent)).toBe(
+      'Até 18 m do ponto atual. Gasta a ação de Bartolo.',
+    );
+    expect(plain(s.el.querySelector('.cap')?.textContent)).toBe(
+      'Quem fica na nova área? Marque todos.',
+    );
+    expect(plain(s.el.querySelector('.body')?.textContent)).toContain(
+      'O mestre confere quem está na área.',
+    );
+    // A player's encounter carries no hidden creature; the list draws what it is sent.
+    expect(s.names()).toEqual(['Goblin 1', 'Goblin 2', 'Goblin 3', 'Bartolo (você)']);
+    expect(s.boxes().map((b) => b.checked)).toEqual([true, false, false, false]);
+    expect(plain(s.el.textContent)).toContain('Jogador');
+    expect(plain(s.confirm().textContent)).toBe('Mover o raio');
+  });
+
+  it('says what the move does for none, one and several, with the button never off', async () => {
+    const s = await openList();
+    expect(s.status()).toBe(
+      '1 criatura na nova área. Faz o teste na primeira vez que estiver ali num turno.',
+    );
+    await s.tap(1);
+    expect(s.status()).toBe(
+      '2 criaturas na nova área. Fazem o teste na primeira vez que estiverem ali num turno.',
+    );
+    await s.tap(0);
+    await s.tap(1);
+    expect(s.status()).toBe('Ninguém na nova área.');
+    expect(s.confirm().getAttribute('aria-disabled')).toBeNull();
+    s.confirm().click();
+    await settle(s.fixture);
+    expect(s.move).toHaveBeenCalledWith('c', 'enc', 'z1', []);
+    expect(s.close).toHaveBeenCalledWith(true);
+  });
+
+  it('leaves hidden creatures out for the master acting for a player character', async () => {
+    const s = await openList({ mover: 'actFor' });
+    expect(s.names()).toEqual(['Goblin 1', 'Goblin 2', 'Bartolo']);
+    s.confirm().click();
+    await settle(s.fixture);
+    expect(s.move.mock.calls[0]).toEqual(['c', 'enc', 'z1', ['g1'], true, undefined]);
+  });
+
+  it('lists everyone for the master with his own NPC', async () => {
+    const s = await openList({
+      mover: 'actFor',
+      combatants: [
+        combatant({ id: 'bartolo', label: 'Cultista', kind: CombatantKind.NPC }),
+        combatant({ id: 'g3', label: 'Goblin 3', kind: CombatantKind.NPC, hidden: true }),
+      ],
+    });
+    expect(s.names()).toEqual(['Cultista', 'Goblin 3']);
+  });
+
+  it('does not let a spared creature be marked, and words another spell in general', async () => {
+    const s = await openList({
+      zone: {
+        id: 'z1',
+        spellKey: 'spell:table',
+        occupantIds: ['g1', 'g2'],
+        sparedIds: ['g2'],
+      },
+    });
+    expect(s.boxes()[1].disabled).toBe(true);
+    expect(s.boxes()[1].checked).toBe(false);
+    expect(plain(s.confirm().textContent)).toBe('Mover a zona');
+  });
+
+  it('keeps the pick under a refusal', async () => {
+    const s = await openList({
+      answer: async () => {
+        throw new ConnectError('no', Code.PermissionDenied);
+      },
+    });
+    await s.tap(1);
+    s.confirm().click();
+    await settle(s.fixture);
+    expect(s.el.querySelector('[role="alert"]')).not.toBeNull();
+    expect(s.boxes().map((b) => b.checked)).toEqual([true, true, false, false]);
+    expect(s.close).not.toHaveBeenCalled();
+  });
+
+  it('says a zone that is gone and keeps only "Cancelar"', async () => {
+    const s = await openList();
+    s.state.set(encounter({ combatants: [], zones: [] }));
+    await settle(s.fixture);
+    expect(plain(s.el.textContent)).toContain('Essa zona não existe mais. A tela foi atualizada.');
+    expect([...s.el.querySelectorAll('.foot button')].map((b) => plain(b.textContent))).toEqual([
+      'Cancelar',
+    ]);
+  });
+});
 
 describe('ZoneMoveSheet', () => {
   it('is named for the zone and has exactly one filled button, "Mover a zona", and "Cancelar"', async () => {

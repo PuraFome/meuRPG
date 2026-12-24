@@ -5,11 +5,18 @@ import {
   EncounterBlockedReason,
   EncounterBlockedSchema,
 } from '../../../gen/meurpg/play/v1/combat_pb';
-import { zoneEndError, zoneMoveError } from './zone-errors';
+import { zoneEndError, zoneMembersError, zoneMoveError } from './zone-errors';
 
-function blocked(reason: EncounterBlockedReason, missingFt = 0): ConnectError {
+function blocked(
+  reason: EncounterBlockedReason,
+  missingFt = 0,
+  combatantIds: string[] = [],
+): ConnectError {
   return new ConnectError('blocked', Code.FailedPrecondition, undefined, [
-    { desc: EncounterBlockedSchema, value: create(EncounterBlockedSchema, { reason, missingFt }) },
+    {
+      desc: EncounterBlockedSchema,
+      value: create(EncounterBlockedSchema, { reason, missingFt, combatantIds }),
+    },
   ]);
 }
 
@@ -17,6 +24,20 @@ describe('the words of a refused zone move or end', () => {
   it('says how far past the range the square was, in meters, and the range', () => {
     expect(zoneMoveError(blocked(EncounterBlockedReason.TARGET_OUT_OF_REACH, 10), 60)).toBe(
       'Longe demais: a área anda até 18 m do ponto atual. Faltam 3 m.',
+    );
+  });
+
+  it('names who left the combat when the list of an area changed under its edit', () => {
+    const names = (ids: readonly string[]) =>
+      ids.flatMap((id) => ({ g2: 'Goblin 2', g3: 'Goblin 3' })[id] ?? []);
+    const text = (ids: string[]) =>
+      zoneMembersError(blocked(EncounterBlockedReason.ZONE_MEMBERS_CHANGED, 0, ids), names);
+    expect(text(['g2'])).toBe(
+      'Goblin 2 saiu do combate. A lista foi atualizada: confira e salve de novo.',
+    );
+    expect(text(['g2', 'g3'])).toContain('Goblin 2 e Goblin 3 saíram do combate.');
+    expect(text(['unknown'])).toBe(
+      'Quem está na área mudou. A lista foi atualizada: confira e salve de novo.',
     );
   });
 

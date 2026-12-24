@@ -29,7 +29,7 @@ import { type ZoneNote, zoneNotice } from './zones-announce';
 /**
  * "Zonas ativas": one card per spell zone on the map (RN-37), the accessible twin of the map's drawing. A card reads the spell
  * and caster, the area in meters, the save and damage, the move per turn, the notes, the time left, the concentration and who
- * stands inside; a zone the server sent with hidden details reads name, area and caster, nothing more. The master ends a zone
+ * stands inside; a zone the server sent with hidden details reads name, area, caster and who is seen inside, no number. The master ends a zone
  * here, after a question in place, and asks to move one (`move`; the page owns what opens). A list with no zone draws nothing,
  * but the live region stays so the first zone is announced. In a combat without a map the card shows the caster's token and
  * who is listed, and the master's "Quem está na área" opens `app-zone-members-edit` under the card's name (the page holds
@@ -96,12 +96,14 @@ export class ZonesPanel {
         untracked(() => this.editGone.emit());
       }
     });
-    // When the edit closes, the focus goes back to the button that opened it.
+    // When the edit closes, the focus goes back to the button that opened it, or to the notice that its zone ended.
     let open: string | null = null;
     effect(() => {
       const id = this.editing();
       if (open !== null && id === null) {
-        this.focusLater(`[data-zone="${open}"] .zp__who, [data-zone="${open}"] .zp__more`);
+        this.focusLater(
+          `[data-zone="${open}"] .zp__who, [data-zone="${open}"] .zp__more, .zp__gone`,
+        );
       }
       open = id;
     });

@@ -137,12 +137,15 @@ describe('ZoneFlow: who is in an area', () => {
   });
 
   it('closes the edit and says so when the zone is gone', async () => {
-    const { flow } = setup(end, true, async () => {
+    const { flow, state } = setup(end, true, async () => {
       throw new ConnectError('gone', Code.NotFound);
     });
     flow.edit('z1');
     await flow.save('z1', [], []);
     expect(flow.editing()).toBeNull();
     expect(flow.gone()).toBe('Essa zona não existe mais. A tela foi atualizada.');
+    // The notice goes with the turn.
+    state.apply(encounter({ id: 'e1', revision: 12, round: 7, zones: [] }));
+    expect(flow.gone()).toBe('');
   });
 });

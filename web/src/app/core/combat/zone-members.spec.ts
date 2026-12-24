@@ -7,6 +7,7 @@ import {
   catchesLine,
   membersModel,
   membersTitle,
+  putIn,
 } from './zone-members';
 
 const source = (over: Partial<ZoneMembersSource> = {}): ZoneMembersSource => ({
@@ -99,6 +100,12 @@ describe('the edit of who is in an area: the model', () => {
     expect(m.seen).toEqual([{ combatantId: 'tor', near: false }]);
   });
 
+  it('forgets a row put back where it was, so a later change of the list is no change of the master', () => {
+    const twice = putIn(source(), putIn(source(), new Map(), 'g1', 'out'), 'g1', 'in');
+    expect(twice.size).toBe(0);
+    expect(model({ inside: [] }, twice).dirty).toBe(false);
+  });
+
   it('puts who the zone spares last, out and not sent', () => {
     const m = model({ spared: ['g1'] });
     expect(m.rows.map((r) => [r.id, r.spared, r.place])).toEqual([
@@ -163,8 +170,14 @@ describe('the edit of who is in an area: the model', () => {
   });
 
   it('says when the app asks, and words the card of each spell', () => {
-    expect(catchesLine(['enter', 'start'])).toBe('Pega quem entra e quem começa o turno ali.');
-    expect(catchesLine([])).toBe('');
+    expect(catchesLine(['enter', 'start'], 'spell:moonbeam')).toBe(
+      'Pega quem entra e quem começa o turno ali.',
+    );
+    expect(catchesLine([], 'spell:moonbeam')).toBe('');
+    expect(catchesLine(['turn_end'], 'spell:flaming-sphere')).toBe(
+      'Pega quem termina o turno a até 1,5 m dela.',
+    );
+    expect(catchesLine([], 'spell:flaming-sphere')).toBe('');
     expect(cardWords('spell:flaming-sphere').button).toBe('Quem está perto');
     expect(cardWords('spell:moonbeam').nobody).toBe('Ninguém na área.');
   });

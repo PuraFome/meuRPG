@@ -82,6 +82,8 @@ interface SpellWords {
   readonly nearHere?: string;
   readonly button?: string;
   readonly nobody?: string;
+  /** The line of when the app asks, in place of the one read from the moments. */
+  readonly when?: string;
 }
 
 const WORDS: Readonly<Record<string, SpellWords>> = {
@@ -90,6 +92,7 @@ const WORDS: Readonly<Record<string, SpellWords>> = {
     intro: 'Quem entra depois não faz teste: ela só prende quem estava ali na conjuração.',
     enterRest: () => ({ rest: 'sem teste. O terreno ali é difícil.', asks: false }),
   },
+  'spell:grease': { title: () => 'Quem está na Área Escorregadia?' },
   'spell:darkness': { title: () => 'Quem está na área da Escuridão?' },
   'spell:spirit-guardians': {
     title: (z) =>
@@ -130,6 +133,7 @@ const WORDS: Readonly<Record<string, SpellWords>> = {
     nearHere: 'Perto',
     button: 'Quem está perto',
     nobody: 'Ninguém perto dela.',
+    when: `Pega quem termina o turno a até ${metersText(SQUARE_FT)} dela.`,
   },
 };
 
@@ -154,7 +158,11 @@ export function membersTitle(z: ZoneMembersSource): MembersTitle {
 }
 
 /** "Pega quem entra e quem começa o turno ali.": when the app asks; empty when the zone sent no moment. */
-export function catchesLine(catches: readonly string[]): string {
+export function catchesLine(catches: readonly string[], spellKey: string): string {
+  const own = words(spellKey).when;
+  if (own && catches.length > 0) {
+    return own;
+  }
   const whom = (
     [
       ['enter', 'quem entra'],
@@ -191,6 +199,22 @@ export function cardWords(spellKey: string): CardWords {
 
 /** The master's own changes: where he put each combatant he touched. The rest follows the list of the server. */
 export type MembersDraft = ReadonlyMap<string, Place>;
+
+/** The draft with the combatant put there: one put back where the list has it is no change of the master's. */
+export function putIn(
+  z: ZoneMembersSource,
+  draft: MembersDraft,
+  id: string,
+  at: Place,
+): MembersDraft {
+  const next = new Map(draft);
+  if (listed(z, id) === at) {
+    next.delete(id);
+  } else {
+    next.set(id, at);
+  }
+  return next;
+}
 
 function listed(z: ZoneMembersSource, id: string): Place {
   return z.inside.includes(id) ? 'in' : z.near.includes(id) ? 'near' : 'out';
@@ -230,7 +254,7 @@ export interface MembersModel {
 }
 
 /** The state word of the row. A character whose hit points the reader sees comes with the numbers alone. */
-function healthWord(c: Combatant): string {
+export function healthWord(c: Combatant): string {
   const word = stateWord(c.state, isPlayer(c) ? c.label : '');
   const { hitPointsCurrent: now, hitPointsMax: max } = c;
   if (word || now === undefined || !max) {

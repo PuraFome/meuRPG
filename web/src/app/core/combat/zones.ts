@@ -211,7 +211,7 @@ function noMapView(zone: SpellZone, viewer: ZoneViewer): ZoneNoMap {
   ].filter((g) => g.names.length > 0);
   return {
     caster: memberToken(owner, zone.ownerLabel),
-    when: catchesLine(zone.catches ?? []),
+    when: catchesLine(zone.catches ?? [], zone.spellKey),
     groups,
     empty: groups.length > 0 ? '' : word.nobody,
     button: word.button,

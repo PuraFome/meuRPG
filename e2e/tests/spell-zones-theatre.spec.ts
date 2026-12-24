@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 
 import { test } from './diagnostics';
-import { zoneCard, zoneListTable } from './zones-support';
+import { beamListTable, beamRow, zoneCard, zoneListTable } from './zones-support';
 
 // An area a spell keeps in a combat without a map (RN-37): the card says who is in it, the master says who comes in and who
 // goes out, the app asks the saving throws, and a player reads nothing of a creature that is hidden.
@@ -51,6 +51,41 @@ test('sem mapa, o mestre diz quem está na área, quem entra faz o teste e o jog
     const save = p.getByRole('dialog', { name: 'Raio Lunar de Druida' });
     await expect(save).toBeVisible();
     await expect(save).toContainText('Você entrou na zona.');
+    await expect(p.locator('body')).not.toContainText('Espreita');
+  } finally {
+    await t.done();
+  }
+});
+
+test('sem mapa, quem conjurou move o Raio Lunar pela lista de quem vê, gasta a ação e nada diz quem está escondido', { tag: ['@combat', '@RN-37'] }, async ({ browser }) => {
+  test.setTimeout(180_000);
+  const t = await beamListTable(browser, 'Mover sem mapa');
+  const { m, p } = t;
+  try {
+    const row = p.getByRole('button', { name: 'Mover o Raio Lunar' });
+    await expect(beamRow(p)).toContainText('Até 18 m do ponto atual.');
+    await row.click();
+    const sheet = p.getByRole('dialog', { name: 'Mover o Raio Lunar' });
+    await expect(sheet).toContainText('Quem fica na nova área? Marque todos.');
+    await expect(sheet).toContainText('O mestre confere quem está na área.');
+    await expect(sheet.getByRole('application')).toHaveCount(0); // no map to pick on
+
+    // Who is inside now is marked; the hidden one is in no row and in no count.
+    const batedor = sheet.getByRole('checkbox', { name: /Batedor/ });
+    await expect(sheet.getByRole('checkbox')).toHaveCount(3);
+    await expect(batedor).toBeChecked();
+    await expect(sheet.getByRole('status')).toContainText('1 criatura na nova área.');
+    await batedor.press('Space');
+    await expect(sheet.getByRole('status')).toContainText('Ninguém na nova área.');
+    await sheet.getByRole('checkbox', { name: /Vigia/ }).press('Space');
+    await expect(sheet.getByRole('status')).toContainText('1 criatura na nova área.');
+    await expect(p.locator('body')).not.toContainText('Espreita');
+    await sheet.getByRole('button', { name: 'Mover o raio' }).click();
+
+    await expect(sheet).toHaveCount(0);
+    await expect(beamRow(p)).toContainText('Você já usou a sua ação neste turno.');
+    await expect(zoneCard(p, 'Raio Lunar · Folha')).toContainText('Aqui: Vigia');
+    await expect(zoneCard(m, 'Raio Lunar · Folha')).toContainText('Aqui: Vigia');
     await expect(p.locator('body')).not.toContainText('Espreita');
   } finally {
     await t.done();

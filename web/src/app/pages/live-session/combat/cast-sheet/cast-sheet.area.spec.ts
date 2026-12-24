@@ -389,6 +389,16 @@ describe('CastSheet: a cast that lays a zone and hits nobody', () => {
 });
 
 describe('CastSheet: an area spell without a map', () => {
+  it('says a cast that hits nobody with the list, once', async () => {
+    const { el } = await open({
+      map: false,
+      targets: create(SpellTargetsSchema, { ...fireballTargets, castHitsNobody: true }),
+    });
+    const notes = el.querySelectorAll('[role="note"]');
+    expect(notes).toHaveLength(1);
+    expect(plain(notes[0].textContent)).toContain('A conjuração não atinge ninguém.');
+  });
+
   it('keeps the list, and asks in place when nobody is ticked ("Ninguém está marcado.")', async () => {
     const { el, button, settle, castSpell } = await open({ map: false });
     expect(el.querySelector('[role="application"]')).toBeNull();

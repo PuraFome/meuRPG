@@ -1,6 +1,6 @@
 <p class="mr-visually-hidden" role="status" aria-live="polite" aria-atomic="true">{{ notice() }}</p>
 @if (gone()) {
-  <p class="mr-notice mr-notice--danger zp__gone" role="alert">{{ gone() }}</p>
+  <p class="mr-notice mr-notice--danger zp__gone" role="alert" tabindex="-1">{{ gone() }}</p>
 }
 @if (zones().length) {
   <section class="zp mr-panel" aria-labelledby="zp-title">

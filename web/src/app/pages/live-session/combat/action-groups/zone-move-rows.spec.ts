@@ -87,10 +87,9 @@ describe('ZoneMoveRows: the row that moves an area (RN-37)', () => {
     expect(moved).toEqual([]);
   });
 
-  it('is not there off turn, for another combatant or without a map', () => {
+  it('is not there off turn or for another combatant', () => {
     expect(setup({ zones: [spellZone({ id: 'z' })] }).row()).toBeNull();
     expect(setup({ casterId: 'tor' }).row()).toBeNull();
-    expect(setup({ theatre: true }).row()).toBeNull();
   });
 });
 

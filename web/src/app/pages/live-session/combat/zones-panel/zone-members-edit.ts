@@ -6,6 +6,7 @@ import {
   Injector,
   afterNextRender,
   computed,
+  effect,
   inject,
   input,
   output,
@@ -22,6 +23,7 @@ import {
   type ZoneMembersSource,
   membersModel,
   membersTitle,
+  putIn,
 } from '../../../../core/combat/zone-members';
 import { ChoiceRow } from '../../../../shared/choice-row/choice-row';
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
@@ -73,6 +75,24 @@ export class ZoneMembersEdit {
     keepClear(() => this.foot()?.nativeElement, 'bottom');
     // The page shows the title and the focus goes to the first row.
     const injector = inject(Injector);
+    // The button is off while the call is in the air, which drops the focus: a refusal gives it back.
+    effect(() => {
+      if (this.busy() || !this.error()) {
+        return;
+      }
+      afterNextRender(
+        () => {
+          const host = this.host.nativeElement;
+          if (document.activeElement === null || document.activeElement === document.body) {
+            (
+              host.querySelector<HTMLElement>('.ed__save:not(:disabled)') ??
+              host.querySelector<HTMLElement>('.ed__btn')
+            )?.focus({ preventScroll: true });
+          }
+        },
+        { injector },
+      );
+    });
     afterNextRender(
       () => {
         const host = this.host.nativeElement;
@@ -86,7 +106,7 @@ export class ZoneMembersEdit {
   }
 
   protected put(id: string, place: Place): void {
-    this.draft.update((draft) => new Map(draft).set(id, place));
+    this.draft.update((draft) => putIn(this.zone(), draft, id, place));
   }
 
   protected submit(): void {

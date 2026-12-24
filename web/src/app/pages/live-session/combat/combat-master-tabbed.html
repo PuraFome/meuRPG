@@ -1,6 +1,6 @@
 @let r = reads();
 @let e = encounter();
-<div class="phone">
+<div class="phone" [class.phone--editing]="r.zoneFlow.editing() && layout().shownPhoneTab() === 'turn'">
   <p class="phone__line">
     <mat-icon aria-hidden="true">swords</mat-icon>
     <span

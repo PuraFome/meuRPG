@@ -427,3 +427,36 @@ export async function zoneListTable(browser: Browser, name: string, options: { w
   await openSessionPage(t.p, t.campaignId);
   return { ...t, encounterId: begun.id, id };
 }
+
+/**
+ * A combat without a map (RN-37) where the player's druid, Folha, laid Raio Lunar over Batedor on an earlier turn and is on
+ * turn again, so the beam may be moved: Vigia stands outside, and Espreita stands hidden from the players.
+ */
+export async function beamListTable(browser: Browser, name: string, options: { width?: number; height?: number; colorScheme?: 'light' | 'dark' } = {}): Promise<ZoneListTable> {
+  const { width = 1280, height = width >= 768 ? 900 : 844, colorScheme = 'light' } = options;
+  const t = await theatreTable(browser, name, { build: druid('Folha'), sheet: { preparedSpellKeys: ['spell:moonbeam'] } }, false);
+  for (const page of [t.m, t.p]) {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme });
+  }
+  const npcs = [];
+  for (const label of ['Batedor', 'Vigia', 'Espreita']) {
+    npcs.push({ characterId: await createDruidRPC(t.m, t.campaignId, label), count: 1, hidden: label === 'Espreita' });
+  }
+  const started = await startTheatreRPC(t.m, t.table, npcs);
+  const begun = await beginTheatreRPC(t.m, t.table, started, { Folha: 20, Vigia: 12, Espreita: 10, Batedor: 5 });
+  const id = (label: string) => begun.combatants.find((c) => c.label === label)!.id;
+  await combatRPC(t.p, 'CastSpell', {
+    campaignId: t.campaignId,
+    encounterId: begun.id,
+    casterId: id('Folha'),
+    spellKey: 'spell:moonbeam',
+    slot: { level: 2 },
+    targets: [{ combatantId: id('Batedor') }],
+  });
+  await openSessionPage(t.m, t.campaignId);
+  await openSessionPage(t.p, t.campaignId);
+  await passTurnsTo(t.m, t.campaignId, 'Vigia');
+  await passTurnsToAndWait(t.m, t.campaignId, 'Folha', [t.m, t.p]);
+  return { ...t, encounterId: begun.id, id };
+}

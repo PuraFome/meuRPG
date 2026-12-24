@@ -82,6 +82,8 @@ export class CastArea {
   readonly hitsNobody: boolean;
   /** The note is drawn at step 2 alone. */
   readonly noted = computed(() => this.hitsNobody && this.flow?.step() === 'list');
+  /** Where nothing is placed (no map) there are no steps: the note goes with the list. */
+  readonly listNoted = computed(() => this.hitsNobody && !this.flow);
   readonly rows = computed(() => {
     const p = this.flow?.preview();
     return p
