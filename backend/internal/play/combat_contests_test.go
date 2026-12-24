@@ -11,6 +11,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // The contests and the special actions of a combat (SRD 5.1, "Contests", "Grappling",
@@ -243,7 +244,7 @@ func TestGrappleBeatingTheTargetsRollGrabsItAndTheMasterAnswersForTheNPC(t *test
 	if roll := contest.GetInitiatorRoll(); roll.GetTotal() != 18 || roll.GetFaces()[0] != 15 {
 		t.Errorf("Toren's roll = %v, want d20 15 for 18", roll)
 	}
-	if c.hasCondition(t, c.hob, condGrappled) {
+	if c.hasCondition(t, c.hob, contestrule.CondGrappled) {
 		t.Fatal("the Hobgoblin is Grappled before it answered")
 	}
 	// The action went with the attack.
@@ -274,7 +275,7 @@ func TestGrappleBeatingTheTargetsRollGrabsItAndTheMasterAnswersForTheNPC(t *test
 	if got := answered.GetContest(); got.GetWinner() != playv1.ContestWinner_CONTEST_WINNER_INITIATOR || got.GetDefenderRoll().GetTotal() != 10 {
 		t.Fatalf("answered contest = %v, want Toren to win against 10", got)
 	}
-	if !c.hasCondition(t, c.hob, condGrappled) {
+	if !c.hasCondition(t, c.hob, contestrule.CondGrappled) {
 		t.Fatal("the Hobgoblin is not Grappled after losing")
 	}
 
@@ -328,7 +329,7 @@ func TestGrappleTieOrLossChangesNothing(t *testing.T) {
 	if got := answered.GetContest().GetWinner(); got != playv1.ContestWinner_CONTEST_WINNER_TIE {
 		t.Fatalf("winner = %v, want TIE", got)
 	}
-	if c.hasCondition(t, c.hob, condGrappled) {
+	if c.hasCondition(t, c.hob, contestrule.CondGrappled) {
 		t.Error("a tie grappled the Hobgoblin")
 	}
 	var failed bool
@@ -515,7 +516,7 @@ func (c *cx) grappleWon(t *testing.T) {
 		r.InitiatorId, r.TargetId, r.Purpose = c.id(t, "Toren"), c.id(t, c.hob), playv1.ContestPurpose_CONTEST_PURPOSE_GRAPPLE
 	})
 	c.mustRespond(t, c.master, started.GetContest().GetId(), playv1.ContestSkill_CONTEST_SKILL_ATHLETICS, 2)
-	if !c.hasCondition(t, c.hob, condGrappled) {
+	if !c.hasCondition(t, c.hob, contestrule.CondGrappled) {
 		t.Fatal("the grapple did not take")
 	}
 }
@@ -539,7 +540,7 @@ func TestEscapeAgainstAFixedDCNeverShowsTheDC(t *testing.T) {
 	a := newArmed(t)
 	c := a.arena(t, arenaPlan{at: map[string][2]int32{"Brisa": {5, 3}}})
 	c.grappledByAttack(t, "Brisa", 16)
-	if !c.hasCondition(t, "Brisa", condGrappled) {
+	if !c.hasCondition(t, "Brisa", contestrule.CondGrappled) {
 		t.Fatal("Brisa is not Grappled by the attack")
 	}
 	if s := c.state(t, a.master).GetGrapples(); len(s) != 1 || s[0].GetEscapeDc() != 16 {
@@ -575,7 +576,7 @@ func TestEscapeAgainstAFixedDCNeverShowsTheDC(t *testing.T) {
 	if got := failed.GetContest(); got.GetStatus() != playv1.ContestStatus_CONTEST_STATUS_RESOLVED || got.GetWinner() != playv1.ContestWinner_CONTEST_WINNER_DEFENDER || got.GetEscapeDc() != 0 {
 		t.Fatalf("failed escape = %v, want resolved for the grappler with no DC in it", got)
 	}
-	if !c.hasCondition(t, "Brisa", condGrappled) {
+	if !c.hasCondition(t, "Brisa", contestrule.CondGrappled) {
 		t.Fatal("a failed escape freed her")
 	}
 	c.h.roller.queue(20)
@@ -594,7 +595,7 @@ func TestEscapeAgainstAFixedDCNeverShowsTheDC(t *testing.T) {
 	if escaped.GetContest().GetWinner() != playv1.ContestWinner_CONTEST_WINNER_INITIATOR {
 		t.Fatalf("escape = %v, want it to work", escaped.GetContest())
 	}
-	if c.hasCondition(t, "Brisa", condGrappled) {
+	if c.hasCondition(t, "Brisa", contestrule.CondGrappled) {
 		t.Error("Brisa is still Grappled after escaping")
 	}
 	if g := c.state(t, a.master).GetGrapples(); len(g) != 0 {
@@ -642,7 +643,7 @@ func TestAPlayerChoosesTheSkillWhenAnNPCGrapplesHer(t *testing.T) {
 	if got := answered.GetContest(); got.GetWinner() != playv1.ContestWinner_CONTEST_WINNER_INITIATOR || got.GetInitiatorRoll() != nil || got.GetDefenderRoll().GetTotal() != 11 {
 		t.Fatalf("answer = %v, want the Hobgoblin to win, Brisa to read only her own 11", got)
 	}
-	if !c.hasCondition(t, "Brisa", condGrappled) {
+	if !c.hasCondition(t, "Brisa", contestrule.CondGrappled) {
 		t.Fatal("Brisa is not Grappled")
 	}
 
@@ -660,7 +661,7 @@ func TestAPlayerChoosesTheSkillWhenAnNPCGrapplesHer(t *testing.T) {
 		t.Errorf("the grappler answers with Athletics alone, got %v", masterSide.GetAnswerOptions())
 	}
 	c.mustRespond(t, a.master, esc.GetContest().GetId(), playv1.ContestSkill_CONTEST_SKILL_ACROBATICS, 5) // the skill is forced to Athletics
-	if c.hasCondition(t, "Brisa", condGrappled) {
+	if c.hasCondition(t, "Brisa", contestrule.CondGrappled) {
 		t.Error("Brisa is still Grappled after winning the escape")
 	}
 }
@@ -704,7 +705,7 @@ func TestShoveKnocksProneOrPushesOneSquareAndABlockedPushStays(t *testing.T) {
 	}
 	view = won()
 	c.mustShove(t, a.caio, view.GetId(), playv1.ShoveOutcome_SHOVE_OUTCOME_PRONE)
-	if !c.hasCondition(t, c.hob, condProne) {
+	if !c.hasCondition(t, c.hob, contestrule.CondProne) {
 		t.Error("the Hobgoblin is not Derrubado")
 	}
 	if c.square(t, c.hob) != [2]int32{4, 3} {
@@ -782,7 +783,7 @@ func TestDraggingAGrappledCreatureHalvesTheSpeedAndLeavesItBehind(t *testing.T) 
 	if got := c.square(t, c.hob); got != [2]int32{3, 1} {
 		t.Errorf("the Hobgoblin stands on %v, want (3,1), behind Toren", got)
 	}
-	if !c.hasCondition(t, c.hob, condGrappled) {
+	if !c.hasCondition(t, c.hob, contestrule.CondGrappled) {
 		t.Error("dragging ended the grapple")
 	}
 	for _, u := range []*user{a.master, a.caio} { // the log says the drag spent twice the line
@@ -889,7 +890,7 @@ func TestAGrappleEndsWhenTheGrapplerIsIncapacitatedOrTheTargetLeavesItsReach(t *
 	})); err != nil {
 		t.Fatalf("forced move: %v", err)
 	}
-	if c.hasCondition(t, c.hob, condGrappled) {
+	if c.hasCondition(t, c.hob, contestrule.CondGrappled) {
 		t.Fatal("the Hobgoblin is still Grappled out of Toren's reach")
 	}
 
@@ -908,7 +909,7 @@ func TestAGrappleEndsWhenTheGrapplerIsIncapacitatedOrTheTargetLeavesItsReach(t *
 		}
 	}
 	set("Toren", "condition:incapacitated")
-	if c.hasCondition(t, c.hob, condGrappled) {
+	if c.hasCondition(t, c.hob, contestrule.CondGrappled) {
 		t.Error("the grapple outlived its grappler being incapacitated")
 	}
 }
@@ -988,7 +989,7 @@ func TestAGrappleEndsWhenItsGrapplerFallsToZeroHitPoints(t *testing.T) {
 	})); err != nil {
 		t.Fatalf("SetCombatantConditions() error = %v", err)
 	}
-	if c.hasCondition(t, c.hob, condGrappled) {
+	if c.hasCondition(t, c.hob, contestrule.CondGrappled) {
 		t.Error("the grapple outlived its grappler falling to 0 hit points")
 	}
 }

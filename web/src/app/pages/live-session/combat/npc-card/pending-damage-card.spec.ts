@@ -42,6 +42,10 @@ describe('pending damage card', () => {
       wildShapeHitPointsMax: 11,
     } as never);
     expect(effectLine(druid, 5)).toContain('o resto (2) passa para Nina');
+    // The temporary points go before the beast's.
+    const warded = { ...druid, hitPointsTemporary: 4 };
+    expect(effectLine(warded, 5)).toContain('depois 2');
+    expect(effectLine(warded, 9)).toContain('o resto (2) passa para Nina: 20 de 20 PV, depois 18');
   });
 
   it('builds the card of a rolled damage and of one still to roll', () => {

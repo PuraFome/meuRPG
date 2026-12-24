@@ -11,6 +11,7 @@ import (
 
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rollnote"
 )
 
@@ -32,7 +33,7 @@ func TestFavorOfTheMasterOnACombatCheckIsNotTheHolders(t *testing.T) {
 		"a hide": func(t *testing.T, e *checkEnv) error {
 			t.Helper()
 			_, err := e.master.contests.Hide(t.Context(), connect.NewRequest(&playv1.HideRequest{
-				CampaignId: e.campaignID, EncounterId: e.fight.e.GetId(), IdempotencyKey: newKey(), CombatantId: e.fight.id(t, "Toren"), ActionKey: actionHide,
+				CampaignId: e.campaignID, EncounterId: e.fight.e.GetId(), IdempotencyKey: newKey(), CombatantId: e.fight.id(t, "Toren"), ActionKey: contestrule.ActionHide,
 				Roll: rollIn(), SpendFavor: true,
 			}))
 			return err

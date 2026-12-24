@@ -43,15 +43,6 @@ import (
 //     measured to the point they asked for; the master's point past it is warned
 //     (SPELL_RANGE).
 
-// placedRangeFt is how far the point of origin may be from the caster: the spell's
-// range for a point, 0 for the rest.
-func placedRangeFt(sp link.Spell) int32 {
-	if zonedef.PlacementOf(sp) != playv1.AreaPlacement_AREA_PLACEMENT_POINT {
-		return 0
-	}
-	return clamp32(sp.RangeFt, 0, math.MaxInt32)
-}
-
 // areaChoice is what the caster chose: a point or a direction, neither for a spell
 // centered on the caster.
 type areaChoice struct {
@@ -245,7 +236,7 @@ func (p *areaPlan) settleOrigin(in areaInput, from grid.Space) error {
 	// The point must be within the spell's range, measured to the square they
 	// chose, even when a wall hides it (SRD, "Spell Range").
 	near := from.Nearest(p.asked)
-	if over := int32(grid.RangeFt(near, p.asked)) - placedRangeFt(in.sp); over > 0 { //nolint:gosec // a distance on a grid
+	if over := int32(grid.RangeFt(near, p.asked)) - zonedef.PlacedRangeFt(in.sp); over > 0 { //nolint:gosec // a distance on a grid
 		if !in.v.mayGoPast() {
 			return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_OUT_OF_REACH, "the point is beyond the spell's range",
 				func(b *playv1.EncounterBlocked) { b.MissingFt = over })
@@ -557,7 +548,7 @@ func previewResponse(plan areaPlan, sp link.Spell, caster playdb.Combatant, v co
 	counts := coverCounts(sp)
 	out := &playv1.PreviewSpellAreaResponse{
 		Origin: originProto(plan.origin), Squares: squaresProto(plan.squares), CoverCounts: counts,
-		RangeFt: placedRangeFt(sp), Moved: plan.origin != plan.asked, NearSquares: squaresProto(plan.near),
+		RangeFt: zonedef.PlacedRangeFt(sp), Moved: plan.origin != plan.asked, NearSquares: squaresProto(plan.near),
 	}
 	if w := plan.wall; w != nil {
 		out.BurningSquares, out.LengthFt = squaresProto(w.Burning(plan.origin, plan.squares)), clamp32(w.LengthFt, 0, math.MaxInt32)
@@ -700,5 +691,5 @@ func placedRangeFor(sp link.Spell, theatre bool) int32 {
 	if theatre {
 		return 0
 	}
-	return placedRangeFt(sp)
+	return zonedef.PlacedRangeFt(sp)
 }

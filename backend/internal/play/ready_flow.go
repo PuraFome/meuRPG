@@ -15,6 +15,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -181,7 +182,7 @@ func (f *readyFlow) checkAction() error {
 // Ready itself holds nothing. Hide and Help have their own calls (ContestService), which a reaction does not run, and
 // Dash and Disengage last only for the readier's own turn, which nothing it does as a reaction reaches: each would be
 // taken for nothing.
-var unreadiable = []string{standardAttack, standardCast, actionReady, actionHide, actionHelp, actionDash, actionDisengage}
+var unreadiable = []string{standardAttack, standardCast, actionReady, contestrule.ActionHide, contestrule.ActionHelp, actionDash, actionDisengage}
 
 // checkTarget checks that the creature the player named is one the caller sees.
 func (f *readyFlow) checkTarget(ctx context.Context) error {

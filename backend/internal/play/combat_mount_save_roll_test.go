@@ -8,6 +8,7 @@ import (
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -72,7 +73,7 @@ func (c *cave) saveRowOf(t *testing.T, label string) saveRow {
 		t.Fatalf("read %s: %v", label, err)
 	}
 	for _, k := range conds {
-		r.Prone = r.Prone || k == condProne
+		r.Prone = r.Prone || k == contestrule.CondProne
 	}
 	if on != nil {
 		r.MountedOnID = *on

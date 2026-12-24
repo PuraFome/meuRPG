@@ -1147,8 +1147,10 @@ export type OutsideCast = Message<"meurpg.play.v1.OutsideCast"> & {
 
   /**
    * Whether the spell lasts after the cast, and for how long (0: no time to count). The
-   * app does not count the time: the spell ends by EndActiveSpell, the caster's concentration,
-   * or the rest in `rest_ends`.
+   * spell ends by EndActiveSpell, the caster's concentration or the rest in `rest_ends`.
+   * For a concentration spell the time is what it has left: game time that moves outside
+   * a combat takes from it, and the spell ends when none is left. No other cast's time
+   * counts down here: the effects of other spells run out by themselves.
    *
    * @generated from field: bool lasts = 13;
    */
@@ -1702,8 +1704,10 @@ export const CastingEffectKindSchema: GenEnum<CastingEffectKind> = /*@__PURE__*/
  * A spell that lasts is kept until the master ends it (EndActiveSpell), the caster stops
  * concentrating, another concentration spell replaces it, or a rest long enough
  * for its whole duration (an hour for a short rest, 8 hours for a long one) ends
- * it. Durations are game time, never the wall clock: the app does not count a spell's
- * hours.
+ * it. Durations are game time, never the wall clock. Of a cast, the app counts only
+ * a concentration's time: game time that moves outside a combat takes from it, and
+ * the spell ends when none is left. The effects of other spells run out by
+ * themselves.
  *
  * A player never gets an NPC's character ID (RN-20): they name an NPC on the stage by its place
  * on it (meurpg.play.v1.StageNpc.id), in the targets they send and in everything they read.
@@ -1713,6 +1717,12 @@ export const CastingEffectKindSchema: GenEnum<CastingEffectKind> = /*@__PURE__*/
  * of the characters they may see: the player characters, and the NPCs on the stage.
  * A cast by an NPC that is not on the stage, and every target who is not on the
  * stage, never reach a player: not the cast, not its ID, not its hint on the stream.
+ * The exception is a cast a combat left, a concentration that outlived it: it is read
+ * by the players who could read its caster in that combat when it ended and by the
+ * caster's own player, and by nobody else, whether or not the caster is on the stage.
+ * Its changes are hinted to them, and to a player who could read an effect that goes
+ * with it. A caster the master hid on the stage, and a private scene that is open,
+ * still keep it from a player as above.
  * The healing a target got, its hit points and its armor class go only to the
  * master and the target's player.
  *

@@ -13,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/floors"
+	"github.com/PuraFome/meuRPG/backend/internal/play/latejoin"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/seat"
@@ -571,6 +572,13 @@ func (s *Service) addWrite(ctx context.Context, c *combatTx, parts []planned, jo
 		}
 	}
 	payload := map[string]any{"added": len(added), "hidden_added": hidden}
+	if c.enc.Status == statusActive {
+		arrived := latejoin.Arrival{Round: c.enc.Round}
+		for _, a := range added {
+			arrived.IDs = append(arrived.IDs, a.ID)
+		}
+		payload["arrived"] = arrived
+	}
 	if *joined = late != nil; late != nil {
 		if err := s.lateJoined(ctx, c, late, added); err != nil {
 			return nil, err

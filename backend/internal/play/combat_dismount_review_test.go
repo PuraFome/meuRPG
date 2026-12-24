@@ -10,6 +10,7 @@ import (
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -93,7 +94,7 @@ func TestMountedCombat_ADefeatedMountThatIsThenMarkedProneKeepsItsWindow(t *test
 	if c.windowOf(t, c.caio, reactionDismount) == nil {
 		t.Fatal("the positive control failed: no window")
 	}
-	if _, err := c.conditions(t, c.master, e, "Ogro", []string{condProne}, true, false); err != nil {
+	if _, err := c.conditions(t, c.master, e, "Ogro", []string{contestrule.CondProne}, true, false); err != nil {
 		t.Fatalf("SetCombatantConditions() error = %v", err)
 	}
 	if c.windowOf(t, c.caio, reactionDismount) == nil || c.rideRowOf(t, "Toren").MountedOn == "" {
@@ -321,7 +322,7 @@ func TestMountedCombat_AnOpenHandThatKnocksTheMountProneAsksItsRider(t *testing.
 	if _, err := a.useRider(t, a.caio, e, offers[playv1.HitRiderKind_HIT_RIDER_KIND_OPEN_HAND], playv1.HitRiderChoice_HIT_RIDER_CHOICE_PRONE); err != nil {
 		t.Fatalf("UseHitRider() error = %v", err)
 	}
-	if !slices.Contains(byLabel(t, a.get(t, a.master), "Goblin").GetConditions(), condProne) {
+	if !slices.Contains(byLabel(t, a.get(t, a.master), "Goblin").GetConditions(), contestrule.CondProne) {
 		t.Fatal("the Goblin is not prone: the setup does not test the trigger")
 	}
 	if a.windowOf(t, a.master, reactionDismount) == nil {

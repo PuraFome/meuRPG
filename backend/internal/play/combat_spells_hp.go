@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/play/aid"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
@@ -47,8 +48,8 @@ type fxTarget struct {
 
 // readFxTarget reads a target's hit points: an NPC's or a creature's from its
 // combatant row, a player's character's from its vitals. A druid in a beast form
-// has the beast's: its separate pool, without temporary hit points, which is what
-// damage and healing use (RN-02).
+// has the beast's hit points, which is what damage and healing use, and her own
+// temporary ones, which stay with her in any shape (RN-02).
 func (s *Service) readFxTarget(ctx context.Context, c *combatTx, t playdb.Combatant) (fxTarget, error) {
 	if holdsHP(t) {
 		return fxTarget{c: t, hp: int(conv.OrZero(t.HpCurrent)), max: int(conv.OrZero(t.HpMax)), temp: int(conv.OrZero(t.HpTemp))}, nil
@@ -58,7 +59,7 @@ func (s *Service) readFxTarget(ctx context.Context, c *combatTx, t playdb.Combat
 		return fxTarget{}, err
 	}
 	if w := v.GetWildShape(); w != nil {
-		return fxTarget{c: t, hp: int(w.GetHitPointsCurrent()), max: int(w.GetHitPointsMax()), bonus: int(v.GetHitPointsMaxBonus())}, nil
+		return fxTarget{c: t, hp: int(w.GetHitPointsCurrent()), max: int(w.GetHitPointsMax()), temp: int(v.GetHitPointsTemporary()), bonus: int(v.GetHitPointsMaxBonus())}, nil
 	}
 	return fxTarget{c: t, hp: int(v.GetHitPointsCurrent()), max: int(v.GetHitPointsMax()), temp: int(v.GetHitPointsTemporary()), bonus: int(v.GetHitPointsMaxBonus())}, nil
 }
@@ -372,6 +373,10 @@ const (
 // giveCondition adds the condition to a target's conditions, when it does not
 // have it and has room for it, and notes what was there for an undo.
 func (s *Service) giveCondition(ctx context.Context, c *combatTx, t playdb.Combatant, key string, h *castHit) error {
+	t, err := asNow(ctx, c, t)
+	if err != nil {
+		return err
+	}
 	if key == "" || slices.Contains(t.Conditions, key) || len(t.Conditions) >= maxConditions {
 		return nil
 	}
@@ -386,7 +391,7 @@ func (s *Service) giveCondition(ctx context.Context, c *combatTx, t playdb.Comba
 	if err := s.setCondition(ctx, c, t, append(slices.Clone(t.Conditions), key), h); err != nil {
 		return err
 	}
-	if key == condProne { // a rider knocked prone owes a save (combat_mount_save.go)
+	if key == contestrule.CondProne { // a rider knocked prone owes a save (combat_mount_save.go)
 		return s.riderProne(ctx, c, t.ID)
 	}
 	return nil
@@ -394,18 +399,17 @@ func (s *Service) giveCondition(ctx context.Context, c *combatTx, t playdb.Comba
 
 // setCondition writes a target's conditions and notes the old ones for an undo.
 func (s *Service) setCondition(ctx context.Context, c *combatTx, t playdb.Combatant, conditions []string, h *castHit) error {
-	if err := c.q.SetCombatantConditions(ctx, playdb.SetCombatantConditionsParams{ID: t.ID, Conditions: nonNil(conditions)}); err != nil {
-		return fmt.Errorf("set the conditions: %w", err)
-	}
 	h.CondSet, h.CondBefore = true, t.Conditions
-	return s.endFormIfAsleep(ctx, c, t, conditions) // a druid put to sleep is itself again (SRD)
+	who := t
+	return s.putConditions(ctx, c, &who, conditions, nil)
 }
 
 // dropToZero is Palavra de Poder Matar on a target: an NPC is defeated at 0 hit
 // points; a player's character drops to 0 with three death save failures, and
 // the master confirms the death with ConfirmDeath (RN-03: the engine never kills
 // a character by itself). A druid in a beast form loses the beast's hit points
-// instead: the form ends with nothing carried over and the druid keeps its own.
+// instead: the form ends with nothing carried over and the druid keeps its own,
+// the temporary ones too (it is no damage).
 // It returns the character's vitals after.
 func (s *Service) dropToZero(ctx context.Context, c *combatTx, t fxTarget, h *castHit) (*playv1.CharacterVitals, error) {
 	zero := int32(0)
@@ -415,14 +419,14 @@ func (s *Service) dropToZero(ctx context.Context, c *combatTx, t fxTarget, h *ca
 		if err := c.q.SetCombatantHitPoints(ctx, playdb.SetCombatantHitPointsParams{ID: t.c.ID, HpCurrent: &zero, HpTemp: &zero, Defeated: true}); err != nil {
 			return nil, fmt.Errorf("defeat the target: %w", err)
 		}
-		return nil, nil
+		return nil, s.breakConcentration(ctx, c, &t.c, nil)
 	}
 	now, err := s.vitals.GetVitalsTx(ctx, c.tx, c.session.CampaignID, t.c.CharacterID)
 	if err != nil {
 		return nil, err
 	}
 	if w := now.GetWildShape(); w != nil {
-		before, after, err := s.damageBeast(ctx, c, t.c, now, w.GetHitPointsCurrent(), &actionEvent{})
+		before, after, err := s.damageBeast(ctx, c, t.c, &playv1.CharacterVitals{WildShape: w}, w.GetHitPointsCurrent(), &actionEvent{}) // the beast's pool alone
 		if err != nil {
 			return nil, err
 		}
@@ -440,7 +444,7 @@ func (s *Service) dropToZero(ctx context.Context, c *combatTx, t fxTarget, h *ca
 	}); err != nil {
 		return nil, fmt.Errorf("fail the death saves: %w", err)
 	}
-	return after, nil
+	return after, s.breakConcentration(ctx, c, &t.c, nil)
 }
 
 // giveTempHP gives a target temporary hit points: they do not stack, so the target

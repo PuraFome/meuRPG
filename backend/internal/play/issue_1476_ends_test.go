@@ -7,6 +7,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // #1476: the other ends of a restraining hold, who is immune to what, and what a player reads and may send. These tests
@@ -61,7 +62,7 @@ func pullTorenAway(t *testing.T, c *cx) {
 func downToren(t *testing.T, c *cx) {
 	t.Helper()
 	c.correct(t, c.toren, hpIs(0))
-	c.setConditions(t, c.refresh(t), "Goblin", condProne) // any write of the combat prunes the holds
+	c.setConditions(t, c.refresh(t), "Goblin", contestrule.CondProne) // any write of the combat prunes the holds
 }
 
 func goblinTakesToren(t *testing.T, c *cx) {

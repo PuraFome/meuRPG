@@ -1581,12 +1581,13 @@ SET parts = COALESCE(sqlc.narg(parts)::JSONB, parts), part_rolls = sqlc.arg(part
     after_steps = sqlc.narg(after_steps), landed_before = sqlc.narg(landed_before)
 WHERE id = sqlc.arg(id);
 
--- name: SetPendingDamageLanding :exec
+-- name: SetPendingDamageLanding :one
 -- The damage that lands, changed on its own: a monk's Slow Fall took points off a
 -- fall (and an undo of it puts them back).
 UPDATE pending_damages
 SET amount = $2
-WHERE id = $1;
+WHERE id = $1
+RETURNING *;
 
 -- name: SetPendingDamageAmount :exec
 -- The master took an extra out: the new total and what lands.
@@ -2100,6 +2101,15 @@ JOIN encounters e ON e.id = c.encounter_id
 WHERE c.character_id = $1 AND cs.kind = 'effect' AND e.status <> 'ended'
 ORDER BY cs.created_at, cs.id;
 
+-- name: IsCharacterRaging :one
+-- Says one of the character's combatants, in a combat that is not ended, is in a rage.
+SELECT EXISTS (
+    SELECT 1 FROM combatant_states cs
+    JOIN combatants c ON c.id = cs.combatant_id
+    JOIN encounters e ON e.id = c.encounter_id
+    WHERE c.character_id = $1 AND cs.kind = 'rage' AND e.status <> 'ended'
+);
+
 -- name: ListOwnCombatEffectsOfCharacter :many
 -- The effects on a character's own combatants in the combats that are not ended: not those of its creatures, whose
 -- combatants carry their owner's character_id.
@@ -2133,6 +2143,20 @@ SELECT (payload ->> 'kind')::TEXT AS kind FROM session_events
 WHERE game_session_id = $1 AND kind = 'rest_taken'
 ORDER BY seq DESC
 LIMIT 1;
+
+-- name: IsAtEndOfShortRest :one
+-- Whether a short rest has just ended in the session: its latest rest is a short one and no
+-- combat has begun since it (a combat still in setup has no combat_begun event).
+SELECT COALESCE((
+    SELECT r.payload ->> 'kind' = 'short' AND NOT EXISTS (
+        SELECT 1 FROM session_events AS b
+        WHERE b.game_session_id = r.game_session_id AND b.kind = 'combat_begun' AND b.seq > r.seq
+    )
+    FROM session_events AS r
+    WHERE r.game_session_id = $1 AND r.kind = 'rest_taken'
+    ORDER BY r.seq DESC
+    LIMIT 1
+), FALSE)::BOOL AS at_end;
 
 -- name: HasSongOfRestSinceLatestRest :one
 -- Whether the character already regained the extra die of a bard's Song of Rest since

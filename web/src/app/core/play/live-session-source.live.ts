@@ -29,6 +29,7 @@ import {
   LiveErrorKind,
   LiveEventVm,
   LiveSessionSource,
+  type AdjustedVitalsVm,
   LiveSessionVm,
   LiveSnapshotVm,
   PartyMemberInfoVm,
@@ -36,7 +37,6 @@ import {
   ImageAudienceVm,
   ShownImageVm,
   VitalsChange,
-  VitalsVm,
 } from './live-session.types';
 
 /** "Outra perícia…": the other 16 skills with the sheet's bonus, alphabetical, the same list for everyone (RN-10). */
@@ -161,7 +161,7 @@ export class LiveSessionSourceLive implements LiveSessionSource {
     idempotencyKey: string,
     change: VitalsChange,
     expectedRevision: number,
-  ): Promise<VitalsVm> {
+  ): Promise<AdjustedVitalsVm> {
     const res = await this.play.adjustCharacterVitals({
       campaignId,
       characterId,
@@ -175,7 +175,11 @@ export class LiveSessionSourceLive implements LiveSessionSource {
       resourcesUsed: (change.resourcesUsed ?? []).map((r) => ({ key: r.key, used: r.used })),
       wildShapeHitPointsCurrent: change.wildShapeHitPointsCurrent,
     });
-    return toVitalsVm(res.vitals!);
+    return {
+      vitals: toVitalsVm(res.vitals!),
+      concentrationDc: res.concentrationDc,
+      concentrationCastId: res.concentrationCastId,
+    };
   }
 
   async endSession(campaignId: string, sessionId: string): Promise<void> {

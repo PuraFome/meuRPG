@@ -17,7 +17,7 @@ import {
 } from './levelup-support';
 import { campaignWithEmptyPlayer, setTableRulesRPC } from './table-rules-support';
 import { allowRulePickSwapRPC, doran, postureSheetRPC } from './option-swap-support';
-import { spendForRestRPC } from './rests-support';
+import { hitDiceRefusals, spendForRestRPC, takeShortRestRPC } from './rests-support';
 import { pickRadio } from './move-support';
 import { beginPowerCombatRPC, powerAttackTable, spendBreathRPC } from './power-attack-support';
 import {
@@ -1215,7 +1215,9 @@ async function scanRestScreens(browser: Browser, colorScheme: 'light' | 'dark', 
     await card.getByRole('button', { name: 'Cancelar' }).click();
     await expect(card.getByRole('alertdialog')).toHaveCount(0);
 
-    // The player's sheet of hit dice: the two ways to roll, the typed number, a die spent, no dice left.
+    // The player's sheet of hit dice: the two ways to roll, the typed number, a die spent, no dice left. The dice are
+    // spent at the end of a short rest.
+    await takeShortRestRPC(m, campaignId);
     await openSessionPage(p, campaignId);
     await openSheetTab(p);
     await p.getByRole('button', { name: 'Gastar dados de vida' }).click();
@@ -1769,6 +1771,19 @@ for (const [scheme, width] of [['light', 1280], ['dark', 390]] as const) {
     await scanLockedBardInstruments(browser, scheme, width);
   });
 }
+
+/** The sheet of hit dice with each of the two refusals of a die (#1248). */
+async function scanHitDiceRefusalScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  await hitDiceRefusals(browser, colorScheme, width, (page, what) => expectScreenPasses(page, `${what} (${colorScheme}, ${width}px)`));
+}
+
+test('as recusas de gastar dados de vida passam no axe e nas conferências de layout no tema claro, no desktop', { tag: ['@a11y', '@RN-02'] }, async ({ browser }) => {
+  await scanHitDiceRefusalScreens(browser, 'light', 1280);
+});
+
+test('as recusas de gastar dados de vida passam no axe e nas conferências de layout no tema escuro, no celular', { tag: ['@a11y', '@RN-02'] }, async ({ browser }) => {
+  await scanHitDiceRefusalScreens(browser, 'dark', 390);
+});
 
 /** The target is at least 44 px tall, and nothing of the page runs past its right edge. */
 async function expectTargetAndNoOverflow(page: Page, target: Locator): Promise<void> {

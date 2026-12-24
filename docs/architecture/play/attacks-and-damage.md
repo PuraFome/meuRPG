@@ -254,7 +254,10 @@ The master may leave a source out when applying (`ignore_modifiers`, at most `ma
 An NPC's resistances reach the master alone (RN-20).
 `leaktest.TestAMaterialResistanceIsTheMastersAlone` proves it for a wight hit by a plain and a silvered weapon: the step, its label and the amounts are the master's, and no player reads the qualifier words in the roll, the combat, the log or the stream.
 The conditions a stat block is immune to do not go through these modifiers: they ride on the traits and `immuneToCondition` reads them when a condition is given (see [Creatures](creatures.md#what-the-combat-does-with-a-creature)).
-A trap's damage on an NPC or creature goes through the same adjustment.
+A damage that is no attack goes through the same modifiers (`settleDamage`): a zone's, a trap's, an effect's at the start or the end of a turn and a Hellish Rebuke's fire.
+An NPC or a creature takes the adjusted amount at once; a player's character's pending damage keeps the amount as rolled with the steps (`landSettled`), which `ApplyPendingDamage` takes.
+A player who does not own the target reads what they would read if what is hidden from them did not exist. An NPC's or a creature's damage that its modifiers changed is read as rolled, in the combat log too (`damageHit.Shown`, `lastingEvent.Shown`). A player's character's is read as rolled until the master applies it; a zone's and an effect's line stays at the roll, and an attack's line and a trap's then give the number the master sent, else the roll through the modifiers that player reads, leaving out those of an effect that is hidden or for its owner alone (`damagesteps.ForOthers`).
+Slow Fall takes its points off a fall before the resistance: the steps are worked out again from the reduced amount (`damagesteps.Rebase`).
 
 ### Damage by parts
 
@@ -516,6 +519,9 @@ Conditions that come from lasting effects are managed there (see [Lasting effect
 The browser keeps a list of the 15 condition names in `core/combat/conditions.ts`; it must match `names_pt.json`.
 
 A concentration spell puts its name in the caster's `concentration_spell`; a second swaps it, and the log says that one ended, naming it to the master and to the caster's own player (RN-22).
+A combatant whose conditions incapacitate it (`combat.IncapacitatingConditions`) stops concentrating (`loseToIncapacity`).
+`putConditions` is the write of the master's list, of a spell's or a creature's condition and of a trap's; the effects' refresh (`refreshOne`) asks the same check after its own write.
+The master's list says the end on its own event (`conc_ended`); every other road writes its own conditions line, hidden for a hidden combatant (see [Undo](undo.md) for what comes back).
 When damage is applied to someone concentrating, the response and log carry `concentration_dc` (`combat.ConcentrationDC` of the whole blow, what temporary HP absorbed included), only for the master and the target's player.
 A spell is one source of damage however many types it deals: the reminder comes once per target and cast, on the damage that settles the cast's last pending damage for that target in any way (applied, or discarded: the DC then comes with the discard, from what landed before it, and there is none when nothing landed), with the DC from the sum of the cast's damage on the target (`pending_damages.taken`, set when damage lands and cleared by the undo).
 The save itself is `ResolveConcentrationSave` (see [Reactions](reactions.md)).

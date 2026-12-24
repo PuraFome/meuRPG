@@ -183,6 +183,38 @@ func activeCombatBlocks(ctx context.Context, q *playdb.Queries, sessionID string
 	return nil
 }
 
+// atEndOfShortRest says whether a short rest has just ended in the session: its latest rest is a short one and no combat
+// has begun since it. A combat in setup, which the players do not see, and the passing of game time do not end it.
+func atEndOfShortRest(ctx context.Context, q *playdb.Queries, sessionID string) (bool, error) {
+	at, err := q.IsAtEndOfShortRest(ctx, sessionID)
+	if err != nil {
+		return false, fmt.Errorf("read the latest rest: %w", err)
+	}
+	return at, nil
+}
+
+// mustEndShortRest refuses a hit die outside the end of a short rest (SRD 5.1, "Short Rest").
+func mustEndShortRest(ctx context.Context, q *playdb.Queries, sessionID string) error {
+	at, err := atEndOfShortRest(ctx, q, sessionID)
+	if err != nil || at {
+		return err
+	}
+	return resourceBlocked(playv1.ResourceBlockedReason_RESOURCE_BLOCKED_REASON_NO_SHORT_REST, "hit dice are spent at the end of a short rest")
+}
+
+// mustBeHurt refuses a hit die for a character at its hit point maximum: it heals the character's own hit points, in a
+// beast form too.
+func (s *Service) mustBeHurt(ctx context.Context, tx pgx.Tx, campaignID, characterID string) error {
+	current, err := s.vitals.GetVitalsTx(ctx, tx, campaignID, characterID)
+	if err != nil {
+		return err
+	}
+	if current.GetHitPointsCurrent() >= current.GetHitPointsMax() {
+		return resourceBlocked(playv1.ResourceBlockedReason_RESOURCE_BLOCKED_REASON_HIT_POINTS_FULL, "the character is at its hit point maximum")
+	}
+	return nil
+}
+
 // GetRestPreview implements playv1connect.ResourceServiceHandler.
 func (s *Service) GetRestPreview(
 	ctx context.Context,
@@ -590,7 +622,7 @@ func readHitDiceCall(ctx context.Context, req *playv1.SpendHitDiceRequest) (hitD
 }
 
 // SpendHitDice implements playv1connect.ResourceServiceHandler: a player spends one
-// hit die on a short rest.
+// hit die at the end of a short rest.
 func (s *Service) SpendHitDice(
 	ctx context.Context,
 	req *connect.Request[playv1.SpendHitDiceRequest],
@@ -618,7 +650,7 @@ func (s *Service) SpendHitDice(
 	return connect.NewResponse(spendResponse(run.after, run.ev)), nil
 }
 
-// spendHitDiceTx is the transaction of SpendHitDice (the session is locked): the retry (its author only), who may, roll, spend, write, and tell the vitals.
+// spendHitDiceTx is the transaction of SpendHitDice (the session is locked): the retry (its author only), who may, when, roll, spend, write, and tell the vitals.
 func (s *Service) spendHitDiceTx(ctx context.Context, tx pgx.Tx, h *hints, session playdb.GameSession, call hitDiceCall, run *hitDiceRun) error {
 	q := s.queries.WithTx(tx)
 	done, again, err := eventByKey(ctx, q, session.ID, call.keyText, eventHitDiceSpent, call.hash)
@@ -638,7 +670,13 @@ func (s *Service) spendHitDiceTx(ctx context.Context, tx pgx.Tx, h *hints, sessi
 	if err := activeCombatBlocks(ctx, q, session.ID); err != nil {
 		return err
 	}
+	if err := mustEndShortRest(ctx, q, session.ID); err != nil {
+		return err
+	}
 	if err := s.mustRollThisWay(ctx, tx, call.m, call.in); err != nil {
+		return err
+	}
+	if err := s.mustBeHurt(ctx, tx, call.m.CampaignID, call.charText); err != nil {
 		return err
 	}
 	if err := s.spendHitDieRolled(ctx, tx, q, session.ID, call, run); err != nil {

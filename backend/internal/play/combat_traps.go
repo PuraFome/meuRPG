@@ -17,6 +17,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/against"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/critrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/floors"
 	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
@@ -362,6 +363,11 @@ func giveTrapConditions(ctx context.Context, c *combatTx, cc *trapCaughtEvent, w
 	if len(keys) == 0 {
 		return nil
 	}
+	now, err := asNow(ctx, c, *who)
+	if err != nil {
+		return err
+	}
+	*who = now
 	merged := slices.Clone(who.Conditions)
 	for _, k := range keys {
 		if immune, err := c.immuneToCondition(ctx, *who, k); err != nil {
@@ -375,13 +381,12 @@ func giveTrapConditions(ctx context.Context, c *combatTx, cc *trapCaughtEvent, w
 	if slices.Equal(merged, who.Conditions) {
 		return nil
 	}
-	if err := c.q.SetCombatantConditions(ctx, playdb.SetCombatantConditionsParams{ID: who.ID, Conditions: merged}); err != nil {
-		return fmt.Errorf("give the trap's conditions: %w", err)
-	}
 	cc.CondSet, cc.CondBefore = true, who.Conditions
-	wasProne := slices.Contains(who.Conditions, condProne)
-	who.Conditions = merged
-	if !wasProne && slices.Contains(merged, condProne) { // a rider knocked prone owes a save (combat_mount_save.go)
+	wasProne := slices.Contains(who.Conditions, contestrule.CondProne)
+	if err := c.svc.putConditions(ctx, c, who, merged, nil); err != nil {
+		return err
+	}
+	if !wasProne && slices.Contains(merged, contestrule.CondProne) { // a rider knocked prone owes a save (combat_mount_save.go)
 		return c.svc.riderProne(ctx, c, who.ID)
 	}
 	return nil
@@ -442,14 +447,14 @@ func (s *Service) trapDamageInCombat(ctx context.Context, c *combatTx, pointID s
 	} else if holdsHP(*who) {
 		status, resolved = pendingApplied, &c.now
 	}
-	amount, err := s.afterResistance(ctx, c, *who, d.DamageType, conv.Int32(d.Amount))
+	settled, err := s.settleDamage(ctx, c, *who, d.DamageType, conv.Int32(d.Amount))
 	if err != nil {
 		return trapDamageEvent{}, err
 	}
 	p, err := c.q.InsertTrapPendingDamage(ctx, playdb.InsertTrapPendingDamageParams{
 		EncounterID: c.enc.ID, TargetID: who.ID, Status: status, Critical: d.Critical,
 		DiceCount: clamp32(d.Count, 0, 100), DiceSides: clamp32(d.Sides, 0, 100), DiceBonus: clamp32(d.Bonus, -1000, 1000),
-		DamageType: d.DamageType, Faces: faces32(d.Faces), Amount: &amount, RollTotal: new(conv.Int32(d.RollTotal)), Half: d.Half,
+		DamageType: d.DamageType, Faces: faces32(d.Faces), Amount: &settled.amount, RollTotal: new(conv.Int32(d.RollTotal)), Half: d.Half,
 		CreatedAt: c.now, ResolvedAt: resolved, TrapPointID: &pointID, CriticalMax: clamp32(d.CriticalMax, 0, 10000), CriticalMaxRule: d.MaxRule,
 	})
 	if err != nil {
@@ -457,8 +462,11 @@ func (s *Service) trapDamageInCombat(ctx context.Context, c *combatTx, pointID s
 	}
 	var hit damageHit
 	if hold {
-		hit = damageHit{Pending: p.ID, Target: who.ID, Amount: amount, Half: p.Half}
-	} else if hit, _, err = s.landDamage(ctx, c, p, who, amount); err != nil { // only an NPC or a creature takes it now
+		hit = damageHit{Pending: p.ID, Target: who.ID, Amount: settled.amount, Half: p.Half, Shown: settled.shown()}
+		if err := keepSteps(ctx, c, p.ID, settled); err != nil {
+			return trapDamageEvent{}, err
+		}
+	} else if hit, _, err = s.landSettled(ctx, c, p, who, settled); err != nil { // only an NPC or a creature takes it now
 		return trapDamageEvent{}, err
 	}
 	if hit.Applied && hit.After != nil {
@@ -829,7 +837,7 @@ type trapView struct {
 	// fallback is what the event knew.
 	status func(pendingID string) (playv1.PendingDamageStatus, bool)
 	// amount says what the master applied when it is not the rolled amount.
-	amount func(pendingID string) (int32, bool)
+	amount func(pendingID string) (applied, others int32, ok bool)
 }
 
 // firingProto is the trap's firing as the viewer gets it, built from its event.
@@ -920,9 +928,10 @@ func (v trapView) saveProto(sv saveRoll, sources []sourceRec, mine bool) *playv1
 	return r
 }
 
-// damageProto is one damage part done to the creature: where it is now, what the master applied
-// when it is not the rolled amount, and the dice for the target's own player and the master;
-// everyone else gets what the creature lost.
+// damageProto is one damage part done to the creature: where it is now, its amount (what the master
+// applied, once applied) and the dice for the target's own player and the master. The others read an
+// NPC's damage as rolled when its modifiers changed it (d.Shown), and a character's applied one without
+// the modifiers kept from them (actionEvent.forOthers).
 func (v trapView) damageProto(d trapDamageEvent, mine bool) *playv1.TrapDamageDone {
 	status := playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_ROLLED
 	if d.Applied {
@@ -931,9 +940,14 @@ func (v trapView) damageProto(d trapDamageEvent, mine bool) *playv1.TrapDamageDo
 	if now, ok := v.statusOf(d.Pending); ok {
 		status = now
 	}
-	if v.amount != nil {
-		if a, ok := v.amount(d.Pending); ok {
-			d.Amount = a // the master changed it before applying
+	if !mine && d.Shown > 0 {
+		d.Amount = d.Shown // an NPC's modifiers are kept from this reader (RN-20): as rolled
+	} else if v.amount != nil {
+		if applied, others, ok := v.amount(d.Pending); ok {
+			d.Amount = applied // the master changed it before applying
+			if !mine {
+				d.Amount = others
+			}
 		}
 	}
 	row := &playv1.TrapDamageDone{

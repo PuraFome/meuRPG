@@ -9,6 +9,7 @@ import (
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // A check a bard cuts (a contest's, of either side, and a Hide) whose roller is asked has a line like an attack's: the master reads that
@@ -84,7 +85,7 @@ var pipoChecks = []checkPath{
 	}, defenderRoll},
 	{"a Hide", func(t *testing.T, cc *cutCheck, face int) {
 		t.Helper()
-		if _, err := cc.c.hide(t, cc.c.caio, "Pipo", actionHide, face); err != nil {
+		if _, err := cc.c.hide(t, cc.c.caio, "Pipo", contestrule.ActionHide, face); err != nil {
 			t.Fatalf("Hide() error = %v", err)
 		}
 	}, hideRoll},
@@ -220,7 +221,7 @@ func TestACutCheckLineOfACreaturesCheckHasTheNumbersAtOnce(t *testing.T) {
 		{checkPath{"the Goblin's Hide", func(t *testing.T, cc *cutCheck, face int) {
 			t.Helper()
 			cc.c.advance(t, cc.roller)
-			if _, err := cc.c.hide(t, cc.c.master, cc.roller, actionHide, face); err != nil {
+			if _, err := cc.c.hide(t, cc.c.master, cc.roller, contestrule.ActionHide, face); err != nil {
 				t.Fatalf("Hide() error = %v", err)
 			}
 		}, hideRoll}, false},

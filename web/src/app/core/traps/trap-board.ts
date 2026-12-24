@@ -24,6 +24,8 @@ export class TrapBoard {
   private readonly noticersAsked = new Map<string, number>();
   private activityAsked = 0;
   private damagesAsked = 0;
+  /** A read of the waiting damages has been answered, so an empty list means none waits. */
+  private damagesKnown = false;
   private readonly open = new Set<string>();
   private movedReading = false;
   private movedAgain = false;
@@ -63,9 +65,17 @@ export class TrapBoard {
       const res = await this.traps.damages(this.campaignId());
       if (mine === this.damagesAsked) {
         this.damages.set(res.damages);
+        this.damagesKnown = true;
       }
     } catch {
       // Best effort.
+    }
+  }
+
+  /** The waiting damages again, for news that can only move what they land: nothing to ask when none waits. */
+  async refreshWaitingDamages(): Promise<void> {
+    if (!this.damagesKnown || this.damages().length > 0) {
+      await this.refreshDamages();
     }
   }
 
@@ -156,6 +166,7 @@ export class TrapBoard {
     this.damagesAsked++;
     this.activity.set([]);
     this.damages.set([]);
+    this.damagesKnown = false;
     this.noticers.set(new Map());
     this.noticersFailed.set(new Set());
     this.noticersAsked.clear();

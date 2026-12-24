@@ -3,6 +3,8 @@ package play
 import (
 	"testing"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
+
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -63,7 +65,7 @@ func neverCalls() map[string]neverCall {
 		},
 		"Hide": func(t *testing.T, c *ordered, _ *cx) error {
 			t.Helper()
-			_, err := c.action(t, c.ana, c.e, "Canhão", actionHide)
+			_, err := c.action(t, c.ana, c.e, "Canhão", contestrule.ActionHide)
 			return err
 		},
 		"Haste": func(t *testing.T, c *ordered, _ *cx) error {

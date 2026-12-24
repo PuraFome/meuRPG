@@ -13,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/command"
 	"github.com/PuraFome/meuRPG/backend/internal/play/coverwire"
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
+	"github.com/PuraFome/meuRPG/backend/internal/play/featurestate"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -70,6 +71,8 @@ var undoers = map[string]func(*undoer, context.Context, actionEvent) error{
 
 	eventCombatantMounted:    (*undoer).mountBack,
 	eventCombatantDismounted: (*undoer).dismountBack,
+
+	eventConcentrationSaveAsked: (*undoer).concentrationAsked,
 }
 
 // find is the combatant of that ID among the ones the undo found.
@@ -547,7 +550,7 @@ func (u *undoer) damageRerollBack(ctx context.Context, who playdb.Combatant, ev 
 // onceMarksBack puts the once-per-turn marks of the roll's attacker back: the entry each key the roll marked had before. An
 // event written before the feature state holds them as once_before (legacyFeatureBefore).
 func (u *undoer) onceMarksBack(ctx context.Context, who playdb.Combatant, ev actionEvent) error {
-	state := readFeatureState(who.FeatureState)
+	state := featurestate.Read(who.FeatureState)
 	now := stateNowOf(u.c.enc)
 	before := ev.FeatureBefore
 	if before == nil && ev.OnceBefore != nil {
@@ -558,10 +561,10 @@ func (u *undoer) onceMarksBack(ctx context.Context, who playdb.Combatant, ev act
 	}
 	for key, e := range before {
 		if e == nil {
-			state.del(key)
+			state.Del(key)
 			continue
 		}
-		state.set(key, *e)
+		state.Set(key, *e)
 	}
 	if err := saveFeatureState(ctx, u.c, who.ID, state, now); err != nil {
 		return fmt.Errorf("put back the once-per-turn marks: %w", err)
@@ -572,24 +575,24 @@ func (u *undoer) onceMarksBack(ctx context.Context, who playdb.Combatant, ev act
 // legacyFeatureBefore translates the once_before of an event written before the feature state into the entries to put back
 // (all of scope turn): Sneak Attack's and Colossus Slayer's, always, and the table's when the roll changed them (the whole
 // table is put back: a mark of the state that is not in it goes).
-func legacyFeatureBefore(old onceMarks, state featureState, now stateNow) map[string]*featureEntry {
-	entry := func(mark string) *featureEntry {
+func legacyFeatureBefore(old onceMarks, state featurestate.State, now featurestate.Now) map[string]*featurestate.Entry {
+	entry := func(mark string) *featurestate.Entry {
 		if mark == "" {
 			return nil
 		}
-		return &featureEntry{S: scopeTurn, At: mark, N: 1}
+		return &featurestate.Entry{S: featurestate.ScopeTurn, At: mark, N: 1}
 	}
-	out := map[string]*featureEntry{featureSneakAttack: entry(old.Sneak), featureColossusSlayer: entry(old.Colossus)}
+	out := map[string]*featurestate.Entry{featurestate.SneakAttack: entry(old.Sneak), featurestate.ColossusSlayer: entry(old.Colossus)}
 	if !old.TableChanged {
 		return out
 	}
 	for key, e := range state {
-		if _, own := out[key]; !own && e.S == scopeTurn && e.live(now) {
+		if _, own := out[key]; !own && e.S == featurestate.ScopeTurn && e.Live(now) {
 			out[key] = nil
 		}
 	}
 	for key, mark := range old.Table {
-		if key == featureSneakAttack || key == featureColossusSlayer {
+		if key == featurestate.SneakAttack || key == featurestate.ColossusSlayer {
 			continue
 		}
 		out[key] = entry(mark)
@@ -1253,7 +1256,7 @@ func (u *undoer) reactionUsed(ctx context.Context, ev actionEvent) error {
 // waited for a window waits for it again).
 func (u *undoer) fallCutsBack(ctx context.Context, ev actionEvent) error {
 	for _, cut := range ev.FallCuts {
-		if err := u.c.q.SetPendingDamageLanding(ctx, playdb.SetPendingDamageLandingParams{ID: cut.Pending, Amount: &cut.Before}); err != nil {
+		if err := setFallAmount(ctx, u.c, cut.Pending, cut.Before); err != nil {
 			return fmt.Errorf("put back the fall damage: %w", err)
 		}
 		if cut.Prev == "" {
@@ -1424,6 +1427,46 @@ func (u *undoer) endedConcentrationBack(ctx context.Context, who playdb.Combatan
 		}
 	}
 	return u.marksBack(ctx, ev.MarksBefore)
+}
+
+// endedConcentrationsBack puts back the concentrations the action ended by incapacitating their casters, never over
+// another spell one of them concentrates on since. Nor over what a cast that started a concentration of its own put
+// back (castConcentrationBack).
+func (u *undoer) endedConcentrationsBack(ctx context.Context, ev actionEvent) error {
+	if len(ev.EndedConcentrations) == 0 {
+		return nil
+	}
+	cs, err := listCombatants(ctx, u.c)
+	if err != nil {
+		return err
+	}
+	for _, e := range ev.EndedConcentrations {
+		who, ok := combatantByID(cs, e.Combatant)
+		if !ok || who.ConcentrationSpell != nil || ev.Concentrate && e.Combatant == ev.Actor {
+			continue
+		}
+		back := actionEvent{ConcEnded: e.Spell, Dismissed: e.Dismissed, Unseated: e.Unseated, MarksBefore: e.Marks}
+		if err := u.endedConcentrationBack(ctx, who, back); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// endedZonesBack gives back the areas that ended with a concentration, as they were: an area whose caster is gone, or
+// concentrates on something else by now, stays ended.
+func (u *undoer) endedZonesBack(ctx context.Context, ids []string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	rows, err := u.c.q.RestoreConcentrationZones(ctx, playdb.RestoreConcentrationZonesParams{EncounterID: u.c.enc.ID, Ids: ids})
+	if err != nil {
+		return fmt.Errorf("give back the spell zones: %w", err)
+	}
+	for _, z := range zonesOfRows(spellZones(rows)) {
+		u.c.zoneChanged(z)
+	}
+	return nil
 }
 
 func (u *undoer) wildShapeStarted(ctx context.Context, ev actionEvent) error {

@@ -20,6 +20,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/consumable"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/critdice"
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
 	"github.com/PuraFome/meuRPG/backend/internal/play/deathsave"
@@ -89,6 +90,8 @@ type logEntry struct {
 	noMap bool
 	// masterOnly is a line only the master gets, whatever the combatants.
 	masterOnly bool
+	// askedSave is the line of a concentration save the master asked, the one reaction line he can undo.
+	askedSave bool
 	// gear is the swap of a GEAR_SWAPPED line: its payload is its own type (equip_event.go).
 	gear gearSwapEvent
 	// item is the use of an item of an ITEM_* or AMMUNITION_SPENT line: its payload is its own type (charges.go).
@@ -113,6 +116,8 @@ type logEntry struct {
 	rolls      *logRolls
 	// cut is the roll that settled the question a Cutting Words line waited for, with the line as it reads then (combat_cut_pending.go).
 	cut *cutJoin
+	// falls are the events of the line that made somebody fall prone.
+	falls []*actionEvent
 	// neverRolled says the roll a Cutting Words line waits for is never written: its hold is gone with its roller or the combat.
 	neverRolled bool
 	// favor is the variant of a line about the Inspiration (combat_log_favor.go).
@@ -537,6 +542,7 @@ func (s *Service) logViewer(ctx context.Context, m authz.Membership) (combatView
 func buildLog(events []playdb.ListEncounterEventsRow) []*logEntry {
 	undone := undoneEvents(events)
 	b := &logBuilder{
+		falls:     map[string]*actionEvent{},
 		byPending: map[string]*logEntry{},
 		byFiring:  map[string]*logEntry{},
 		byCast:    map[string]*logEntry{},
@@ -564,6 +570,7 @@ func buildLog(events []playdb.ListEncounterEventsRow) []*logEntry {
 		}
 	}
 	b.joinCuts()
+	b.joinFalls(out)
 	return out
 }
 
@@ -584,6 +591,7 @@ func undoneEvents(events []playdb.ListEncounterEventsRow) map[string]bool {
 // pending damages, the trap firings and the moves that made offers were written, so that
 // a later event lands in the entry of the one it belongs to.
 type logBuilder struct {
+	falls     map[string]*actionEvent // event id -> the event, when it made somebody fall prone
 	byPending map[string]*logEntry
 	byFiring  map[string]*logEntry
 	byCast    map[string]*logEntry
@@ -677,6 +685,7 @@ var logHandlers = map[string]logHandler{
 	eventOpportunityOffered:      (*logBuilder).opportunityOffered,
 	eventReactionAnswered:        (*logBuilder).reactionAnswered,
 	eventConcentrationSaveRolled: (*logBuilder).reactionAnswered,
+	eventConcentrationSaveAsked:  (*logBuilder).concentrationAsked,
 	eventReactionDeclined:        (*logBuilder).reactionDeclined,
 	eventMountSaveRolled:         mountSaveLine,
 	eventRiderThrown:             plainLine(playv1.CombatLogKind_COMBAT_LOG_KIND_RIDER_THROWN),
@@ -702,6 +711,9 @@ func (b *logBuilder) entry(e playdb.ListEncounterEventsRow) *logEntry {
 	}
 	entry := &logEntry{id: e.ID, at: e.CreatedAt, ev: ev, hosts: []string{e.ID}, actorUser: e.ActorUserID}
 	b.noteCut(e.ID, e.Kind, ev)
+	if len(ev.Fell) > 0 {
+		b.falls[e.ID] = &ev
+	}
 	handle, ok := logHandlers[e.Kind]
 	if !ok || !handle(b, e, entry) {
 		return nil
@@ -770,8 +782,11 @@ func itemUseKind(eventKind string, use itemUseEvent) playv1.CombatLogKind {
 }
 
 // effectLine is the handler of the events of the effects that last.
-func effectLine(_ *logBuilder, e playdb.ListEncounterEventsRow, entry *logEntry) bool {
+func effectLine(b *logBuilder, e playdb.ListEncounterEventsRow, entry *logEntry) bool {
 	entry.kind = effectLogKinds[e.Kind]
+	if entry.ev.Pending != "" { // an area's or an effect's damage that waits: the master's apply of it joins the line
+		b.byPending[entry.ev.Pending] = entry
+	}
 	return true
 }
 
@@ -1168,13 +1183,30 @@ func (e *logEntry) landApplied(ev actionEvent) {
 	}
 }
 
+// reactionView is view for a reaction's line. The line of a save the master asked is the one with an undo (lastID is empty
+// for a player), and while the save waits it is the master's alone.
+func (e *logEntry) reactionView(ctx context.Context, v combatViewer, byID map[string]playdb.Combatant, names *keyNames, lastID string) (*playv1.CombatLogEntry, bool) {
+	if !v.gets(e.masterOnly) {
+		return nil, false
+	}
+	out, ok := e.reactionEntry(ctx, v, byID, names)
+	if ok {
+		out.Fell = e.fellRead(v, byID)
+	}
+	if ok && e.askedSave {
+		out.Undoable, out.Hidden = slices.Contains(e.hosts, lastID), out.Hidden || e.masterOnly
+	}
+	return out, ok
+}
+
 // view builds the entry the viewer gets, and false when they do not get it. It reads in
 // phases: who the entry is about, whether the viewer may have it at all, the fields every
 // entry has, and the fields of its kind.
 func (e *logEntry) view(ctx context.Context, v combatViewer, byID map[string]playdb.Combatant, names *keyNames, lastID string) (*playv1.CombatLogEntry, bool) {
 	if e.kind == playv1.CombatLogKind_COMBAT_LOG_KIND_REACTION_WINDOW {
-		return e.reactionEntry(ctx, v, byID, names)
+		return e.reactionView(ctx, v, byID, names, lastID)
 	}
+	all := e // the falls are judged on every creature the line holds
 	e, ok := e.forViewer(v, byID)
 	if !ok {
 		return nil, false
@@ -1189,6 +1221,7 @@ func (e *logEntry) view(ctx context.Context, v combatViewer, byID map[string]pla
 		dice: v.master || v.owns(actor), // the dice are the master's and the owner's: the master's rolls are not the players'
 	}
 	out := e.commonFields(c, visible, lastID)
+	out.Fell = all.fellRead(v, byID)
 	if !e.fill(c, out) {
 		return nil, false
 	}
@@ -1483,7 +1516,7 @@ func (e *logEntry) fillMoved(c *logViewing, out *playv1.CombatLogEntry) bool {
 }
 
 func (e *logEntry) fillContest(_ *logViewing, out *playv1.CombatLogEntry) bool {
-	out.Contest = &playv1.CombatLogContest{Line: contestLineProto[e.ev.Contest.Line]} // never a total or a DC (RN-20)
+	out.Contest = &playv1.CombatLogContest{Line: contestrule.LineProto[e.ev.Contest.Line]} // never a total or a DC (RN-20)
 	return true
 }
 
@@ -1994,7 +2027,9 @@ func (e *logEntry) damage(dice, master, targetsOwn, showDC bool, out *playv1.Com
 // damageApplied adds the master's apply of a character's damage to an attack's damage.
 func (e *logEntry) damageApplied(d *playv1.CombatLogDamage, master, targetsOwn, showDC bool) {
 	ap := e.applied
-	d.Amount = ap.Amount
+	if d.Amount = ap.Amount; !master && !targetsOwn {
+		d.Amount = ap.forOthers()
+	}
 	d.RelentlessEndurance = ap.Relentless
 	if master || targetsOwn {
 		d.Hook = hookProto(ap.Hook, "")
@@ -2051,11 +2086,11 @@ func (e *logEntry) trapEntry(ctx context.Context, v combatViewer, byID map[strin
 			}
 			return 0, false
 		},
-		amount: func(pendingID string) (int32, bool) {
+		amount: func(pendingID string) (int32, int32, bool) {
 			if dl, ok := e.pend[pendingID]; ok && dl.applied != nil {
-				return dl.applied.Amount, true
+				return dl.applied.Amount, dl.applied.forOthers(), true
 			}
-			return 0, false
+			return 0, 0, false
 		},
 	}
 	return firingProto(e.ev.Trap, e.id, names.trapName(ctx, e.ev.Trap.PointID), tv)

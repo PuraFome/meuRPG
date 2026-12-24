@@ -1199,7 +1199,7 @@ func TestSessionEventKindsMatchTheTable(t *testing.T) {
 		eventFavorPassAsked, eventFavorAskRefused, eventFavorPassCanceled, eventFavorRefundPrompted, eventFavorRefunded, eventFavorRefundKept,
 		eventItemChargeSpent, eventItemChargesRestored, eventItemDestroyed, eventDawnTaken, eventAmmunitionSpent, eventAmmunitionRecovered, eventConsumableUsed,
 		eventActionReadied, eventReadiedFired, eventReadiedLost,
-		eventNpcCheckHeld, eventNpcCheckResolved,
+		eventNpcCheckHeld, eventNpcCheckResolved, eventConcentrationSaveAsked,
 		infusion.KindInfused, infusion.KindMoved, infusion.KindEnded,
 		heldRollDroppedKind, eventLegendarySaveAnswered,
 	}

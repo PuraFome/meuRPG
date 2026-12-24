@@ -390,7 +390,7 @@ func (s *Service) firingActivity(ctx context.Context, l *activityLine, v activit
 			return f.names[id]
 		},
 		status: func(id string) (playv1.PendingDamageStatus, bool) { st, ok := f.statuses[id]; return st, ok },
-		amount: func(id string) (int32, bool) { a, ok := f.applied[id]; return a, ok },
+		amount: func(id string) (int32, int32, bool) { a, ok := f.applied[id]; return a, a, ok }, // only their own targets reach a player here
 	}), true
 }
 

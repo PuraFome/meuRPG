@@ -6,6 +6,7 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // #1252, #1209 and #1260 on creature reach, sight and holds from a hit. These tests need the database
@@ -73,7 +74,7 @@ func (a *armed) bitten(t *testing.T, e *playv1.Encounter, attacker, key, target 
 	if _, err := a.useRider(t, a.master, e, offers[0].GetId(), playv1.HitRiderChoice_HIT_RIDER_CHOICE_APPLY); err != nil {
 		t.Fatalf("UseHitRider(apply) error = %v", err)
 	}
-	if !hasCondition(a.get(t, a.master), t, target, condGrappled) {
+	if !hasCondition(a.get(t, a.master), t, target, contestrule.CondGrappled) {
 		t.Fatalf("%s is not grappled", target)
 	}
 }

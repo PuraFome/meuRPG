@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -47,7 +48,7 @@ func wantPair(t *testing.T, c *cave, toren, goblin [2]int32, usedDft int32) {
 	if err := c.h.pool.QueryRow(t.Context(), `SELECT count(*) FROM combat_holds WHERE grappled_id = $1`, c.id(t, "Goblin 1")).Scan(&holds); err != nil {
 		t.Fatalf("count the holds: %v", err)
 	}
-	if holds != 1 || !slices.Contains(c.who(t, c.master, "Goblin 1").GetConditions(), condGrappled) {
+	if holds != 1 || !slices.Contains(c.who(t, c.master, "Goblin 1").GetConditions(), contestrule.CondGrappled) {
 		t.Errorf("holds = %d, conditions = %v; want the goblin still grappled", holds, c.who(t, c.master, "Goblin 1").GetConditions())
 	}
 }

@@ -18,7 +18,7 @@ import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { BonusDie, DiceRoll, HeldRollOffer, InstantDeath, LuckyOffer, OutsideInspirationOffer, PendingDamageStatus, TrapFiring } from "./combat_pb";
 import { file_meurpg_play_v1_combat } from "./combat_pb";
-import type { AdvantageSource, RollMode } from "./combat_rolls_pb";
+import type { AdvantageSource, DamageStep, RollMode } from "./combat_rolls_pb";
 import { file_meurpg_play_v1_combat_rolls } from "./combat_rolls_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -26,7 +26,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file meurpg/play/v1/traps.proto.
  */
 export const file_meurpg_play_v1_traps: GenFile = /*@__PURE__*/
-  fileDesc("ChptZXVycGcvcGxheS92MS90cmFwcy5wcm90bxIObWV1cnBnLnBsYXkudjEiqgIKFVNlYXJjaEZvclRyYXBzUmVxdWVzdBITCgtjYW1wYWlnbl9pZBgBIAEoCRIuCgVza2lsbBgCIAEoDjIfLm1ldXJwZy5wbGF5LnYxLlRyYXBTZWFyY2hTa2lsbBIVCgtyb2xsX2luX2FwcBgDIAEoCEgAEhIKCGQyMF9mYWNlGAQgASgFSAASFwoPaWRlbXBvdGVuY3lfa2V5GAUgASgJEhcKCmQyMF9mYWNlXzIYBiABKAVIAYgBARIXCg9vdGhlcl9za2lsbF9rZXkYByABKAkSEQoJZDIwX2ZhY2VzGAggAygFEhcKD2V4dHJhX2RpZV9mYWNlcxgJIAMoBRITCgtzcGVuZF9mYXZvchgKIAEoCEIGCgRyb2xsQg0KC19kMjBfZmFjZV8yItsDChZTZWFyY2hGb3JUcmFwc1Jlc3BvbnNlEiYKBHJvbGwYASABKAsyGC5tZXVycGcucGxheS52MS5EaWNlUm9sbBIXCg9mb3VuZF9wb2ludF9pZHMYAiADKAkSFAoMc3BlbnRfYWN0aW9uGAMgASgIEi0KC3NlY29uZF9yb2xsGAQgASgLMhgubWV1cnBnLnBsYXkudjEuRGljZVJvbGwSJgoEbW9kZRgFIAEoDjIYLm1ldXJwZy5wbGF5LnYxLlJvbGxNb2RlEjAKB3NvdXJjZXMYBiADKAsyHy5tZXVycGcucGxheS52MS5BZHZhbnRhZ2VTb3VyY2USRgoRaW5zcGlyYXRpb25fb2ZmZXIYByABKAsyJy5tZXVycGcucGxheS52MS5PdXRzaWRlSW5zcGlyYXRpb25PZmZlckICGAESLAoKYm9udXNfZGljZRgIIAMoCzIYLm1ldXJwZy5wbGF5LnYxLkJvbnVzRGllEjMKC2x1Y2t5X29mZmVyGAkgASgLMhoubWV1cnBnLnBsYXkudjEuTHVja3lPZmZlckICGAESNgoPaGVsZF9yb2xsX29mZmVyGAogASgLMh0ubWV1cnBnLnBsYXkudjEuSGVsZFJvbGxPZmZlciKPAQoPRmlyZVRyYXBSZXF1ZXN0EhMKC2NhbXBhaWduX2lkGAEgASgJEg4KBm1hcF9pZBgCIAEoCRIQCghwb2ludF9pZBgDIAEoCRISCgp0YXJnZXRfaWRzGAQgAygJEhcKD2lkZW1wb3RlbmN5X2tleRgFIAEoCRIYChBleHRlbmRfZmlyaW5nX2lkGAYgASgJIj4KEEZpcmVUcmFwUmVzcG9uc2USKgoGZmlyaW5nGAEgASgLMhoubWV1cnBnLnBsYXkudjEuVHJhcEZpcmluZyK/BAoKVHJhcERhbWFnZRIKCgJpZBgBIAEoCRIUCgxlbmNvdW50ZXJfaWQYAiABKAkSFQoNdHJhcF9wb2ludF9pZBgDIAEoCRIRCgl0cmFwX25hbWUYBCABKAkSFAoMY2hhcmFjdGVyX2lkGAUgASgJEhYKDmNoYXJhY3Rlcl9uYW1lGAYgASgJEhQKDGNvbWJhdGFudF9pZBgHIAEoCRIzCgZzdGF0dXMYCCABKA4yIy5tZXVycGcucGxheS52MS5QZW5kaW5nRGFtYWdlU3RhdHVzEiYKBHJvbGwYCSABKAsyGC5tZXVycGcucGxheS52MS5EaWNlUm9sbBIOCgZhbW91bnQYCiABKAUSFwoPZGFtYWdlX3R5cGVfa2V5GAsgASgJEhYKDmRhbWFnZV90eXBlX3B0GAwgASgJEgwKBGhhbGYYDSABKAgSEAoIY3JpdGljYWwYDiABKAgSGwoOYXBwbGllZF9hbW91bnQYDyABKAVIAIgBARIuCgpjcmVhdGVkX2F0GBAgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCg5zZXNzaW9uX251bWJlchgRIAEoBRI2ChJzZXNzaW9uX3N0YXJ0ZWRfYXQYEiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjMKDWluc3RhbnRfZGVhdGgYEyABKAsyHC5tZXVycGcucGxheS52MS5JbnN0YW50RGVhdGhCEQoPX2FwcGxpZWRfYW1vdW50Ii0KFkxpc3RUcmFwRGFtYWdlc1JlcXVlc3QSEwoLY2FtcGFpZ25faWQYASABKAkiRgoXTGlzdFRyYXBEYW1hZ2VzUmVzcG9uc2USKwoHZGFtYWdlcxgBIAMoCzIaLm1ldXJwZy5wbGF5LnYxLlRyYXBEYW1hZ2UifgoWQXBwbHlUcmFwRGFtYWdlUmVxdWVzdBITCgtjYW1wYWlnbl9pZBgBIAEoCRIWCg50cmFwX2RhbWFnZV9pZBgCIAEoCRITCgZhbW91bnQYAyABKAVIAIgBARIXCg9pZGVtcG90ZW5jeV9rZXkYBCABKAlCCQoHX2Ftb3VudCJFChdBcHBseVRyYXBEYW1hZ2VSZXNwb25zZRIqCgZkYW1hZ2UYASABKAsyGi5tZXVycGcucGxheS52MS5UcmFwRGFtYWdlImAKGERpc2NhcmRUcmFwRGFtYWdlUmVxdWVzdBITCgtjYW1wYWlnbl9pZBgBIAEoCRIWCg50cmFwX2RhbWFnZV9pZBgCIAEoCRIXCg9pZGVtcG90ZW5jeV9rZXkYAyABKAkiRwoZRGlzY2FyZFRyYXBEYW1hZ2VSZXNwb25zZRIqCgZkYW1hZ2UYASABKAsyGi5tZXVycGcucGxheS52MS5UcmFwRGFtYWdlIi4KF0xpc3RUcmFwQWN0aXZpdHlSZXF1ZXN0EhMKC2NhbXBhaWduX2lkGAEgASgJIkoKGExpc3RUcmFwQWN0aXZpdHlSZXNwb25zZRIuCghhY3Rpdml0eRgBIAMoCzIcLm1ldXJwZy5wbGF5LnYxLlRyYXBBY3Rpdml0eSLMAQoMVHJhcEFjdGl2aXR5EgoKAmlkGAEgASgJEiYKAmF0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIqCgZmaXJpbmcYAyABKAsyGi5tZXVycGcucGxheS52MS5UcmFwRmlyaW5nEjAKBnNlYXJjaBgEIAEoCzIgLm1ldXJwZy5wbGF5LnYxLlRyYXBTZWFyY2hSZXN1bHQSKgoGbm90aWNlGAUgASgLMhoubWV1cnBnLnBsYXkudjEuVHJhcE5vdGljZSJhCgpUcmFwTm90aWNlEhUKDWNoYXJhY3Rlcl9pZHMYASADKAkSFwoPY2hhcmFjdGVyX25hbWVzGAIgAygJEhAKCHBvaW50X2lkGAMgASgJEhEKCXRyYXBfbmFtZRgEIAEoCSKOAgoQVHJhcFNlYXJjaFJlc3VsdBIUCgxjaGFyYWN0ZXJfaWQYASABKAkSFgoOY2hhcmFjdGVyX25hbWUYAiABKAkSLgoFc2tpbGwYAyABKA4yHy5tZXVycGcucGxheS52MS5UcmFwU2VhcmNoU2tpbGwSJgoEcm9sbBgEIAEoCzIYLm1ldXJwZy5wbGF5LnYxLkRpY2VSb2xsEi0KC3NlY29uZF9yb2xsGAUgASgLMhgubWV1cnBnLnBsYXkudjEuRGljZVJvbGwSFwoPZm91bmRfcG9pbnRfaWRzGAYgAygJEhMKC2ZvdW5kX25hbWVzGAcgAygJEhcKD290aGVyX3NraWxsX2tleRgIIAEoCSqYAQoPVHJhcFNlYXJjaFNraWxsEiEKHVRSQVBfU0VBUkNIX1NLSUxMX1VOU1BFQ0lGSUVEEAASIAocVFJBUF9TRUFSQ0hfU0tJTExfUEVSQ0VQVElPThABEiMKH1RSQVBfU0VBUkNIX1NLSUxMX0lOVkVTVElHQVRJT04QAhIbChdUUkFQX1NFQVJDSF9TS0lMTF9PVEhFUhADQrgBChJjb20ubWV1cnBnLnBsYXkudjFCClRyYXBzUHJvdG9QAVo8Z2l0aHViLmNvbS9QdXJhRm9tZS9tZXVSUEcvYmFja2VuZC9nZW4vbWV1cnBnL3BsYXkvdjE7cGxheXYxogIDTVBYqgIOTWV1cnBnLlBsYXkuVjHKAg5NZXVycGdcUGxheVxWMeICGk1ldXJwZ1xQbGF5XFYxXEdQQk1ldGFkYXRh6gIQTWV1cnBnOjpQbGF5OjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_meurpg_play_v1_combat, file_meurpg_play_v1_combat_rolls]);
+  fileDesc("ChptZXVycGcvcGxheS92MS90cmFwcy5wcm90bxIObWV1cnBnLnBsYXkudjEiqgIKFVNlYXJjaEZvclRyYXBzUmVxdWVzdBITCgtjYW1wYWlnbl9pZBgBIAEoCRIuCgVza2lsbBgCIAEoDjIfLm1ldXJwZy5wbGF5LnYxLlRyYXBTZWFyY2hTa2lsbBIVCgtyb2xsX2luX2FwcBgDIAEoCEgAEhIKCGQyMF9mYWNlGAQgASgFSAASFwoPaWRlbXBvdGVuY3lfa2V5GAUgASgJEhcKCmQyMF9mYWNlXzIYBiABKAVIAYgBARIXCg9vdGhlcl9za2lsbF9rZXkYByABKAkSEQoJZDIwX2ZhY2VzGAggAygFEhcKD2V4dHJhX2RpZV9mYWNlcxgJIAMoBRITCgtzcGVuZF9mYXZvchgKIAEoCEIGCgRyb2xsQg0KC19kMjBfZmFjZV8yItsDChZTZWFyY2hGb3JUcmFwc1Jlc3BvbnNlEiYKBHJvbGwYASABKAsyGC5tZXVycGcucGxheS52MS5EaWNlUm9sbBIXCg9mb3VuZF9wb2ludF9pZHMYAiADKAkSFAoMc3BlbnRfYWN0aW9uGAMgASgIEi0KC3NlY29uZF9yb2xsGAQgASgLMhgubWV1cnBnLnBsYXkudjEuRGljZVJvbGwSJgoEbW9kZRgFIAEoDjIYLm1ldXJwZy5wbGF5LnYxLlJvbGxNb2RlEjAKB3NvdXJjZXMYBiADKAsyHy5tZXVycGcucGxheS52MS5BZHZhbnRhZ2VTb3VyY2USRgoRaW5zcGlyYXRpb25fb2ZmZXIYByABKAsyJy5tZXVycGcucGxheS52MS5PdXRzaWRlSW5zcGlyYXRpb25PZmZlckICGAESLAoKYm9udXNfZGljZRgIIAMoCzIYLm1ldXJwZy5wbGF5LnYxLkJvbnVzRGllEjMKC2x1Y2t5X29mZmVyGAkgASgLMhoubWV1cnBnLnBsYXkudjEuTHVja3lPZmZlckICGAESNgoPaGVsZF9yb2xsX29mZmVyGAogASgLMh0ubWV1cnBnLnBsYXkudjEuSGVsZFJvbGxPZmZlciKPAQoPRmlyZVRyYXBSZXF1ZXN0EhMKC2NhbXBhaWduX2lkGAEgASgJEg4KBm1hcF9pZBgCIAEoCRIQCghwb2ludF9pZBgDIAEoCRISCgp0YXJnZXRfaWRzGAQgAygJEhcKD2lkZW1wb3RlbmN5X2tleRgFIAEoCRIYChBleHRlbmRfZmlyaW5nX2lkGAYgASgJIj4KEEZpcmVUcmFwUmVzcG9uc2USKgoGZmlyaW5nGAEgASgLMhoubWV1cnBnLnBsYXkudjEuVHJhcEZpcmluZyKiBQoKVHJhcERhbWFnZRIKCgJpZBgBIAEoCRIUCgxlbmNvdW50ZXJfaWQYAiABKAkSFQoNdHJhcF9wb2ludF9pZBgDIAEoCRIRCgl0cmFwX25hbWUYBCABKAkSFAoMY2hhcmFjdGVyX2lkGAUgASgJEhYKDmNoYXJhY3Rlcl9uYW1lGAYgASgJEhQKDGNvbWJhdGFudF9pZBgHIAEoCRIzCgZzdGF0dXMYCCABKA4yIy5tZXVycGcucGxheS52MS5QZW5kaW5nRGFtYWdlU3RhdHVzEiYKBHJvbGwYCSABKAsyGC5tZXVycGcucGxheS52MS5EaWNlUm9sbBIOCgZhbW91bnQYCiABKAUSFwoPZGFtYWdlX3R5cGVfa2V5GAsgASgJEhYKDmRhbWFnZV90eXBlX3B0GAwgASgJEgwKBGhhbGYYDSABKAgSEAoIY3JpdGljYWwYDiABKAgSGwoOYXBwbGllZF9hbW91bnQYDyABKAVIAIgBARIuCgpjcmVhdGVkX2F0GBAgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCg5zZXNzaW9uX251bWJlchgRIAEoBRI2ChJzZXNzaW9uX3N0YXJ0ZWRfYXQYEiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjMKDWluc3RhbnRfZGVhdGgYEyABKAsyHC5tZXVycGcucGxheS52MS5JbnN0YW50RGVhdGgSKQoFc3RlcHMYFCADKAsyGi5tZXVycGcucGxheS52MS5EYW1hZ2VTdGVwEh8KEmFtb3VudF9hZnRlcl9zdGVwcxgVIAEoBUgBiAEBQhEKD19hcHBsaWVkX2Ftb3VudEIVChNfYW1vdW50X2FmdGVyX3N0ZXBzIi0KFkxpc3RUcmFwRGFtYWdlc1JlcXVlc3QSEwoLY2FtcGFpZ25faWQYASABKAkiRgoXTGlzdFRyYXBEYW1hZ2VzUmVzcG9uc2USKwoHZGFtYWdlcxgBIAMoCzIaLm1ldXJwZy5wbGF5LnYxLlRyYXBEYW1hZ2UifgoWQXBwbHlUcmFwRGFtYWdlUmVxdWVzdBITCgtjYW1wYWlnbl9pZBgBIAEoCRIWCg50cmFwX2RhbWFnZV9pZBgCIAEoCRITCgZhbW91bnQYAyABKAVIAIgBARIXCg9pZGVtcG90ZW5jeV9rZXkYBCABKAlCCQoHX2Ftb3VudCJ+ChdBcHBseVRyYXBEYW1hZ2VSZXNwb25zZRIqCgZkYW1hZ2UYASABKAsyGi5tZXVycGcucGxheS52MS5UcmFwRGFtYWdlEhgKEGNvbmNlbnRyYXRpb25fZGMYAiABKAUSHQoVY29uY2VudHJhdGlvbl9jYXN0X2lkGAMgASgJImAKGERpc2NhcmRUcmFwRGFtYWdlUmVxdWVzdBITCgtjYW1wYWlnbl9pZBgBIAEoCRIWCg50cmFwX2RhbWFnZV9pZBgCIAEoCRIXCg9pZGVtcG90ZW5jeV9rZXkYAyABKAkiRwoZRGlzY2FyZFRyYXBEYW1hZ2VSZXNwb25zZRIqCgZkYW1hZ2UYASABKAsyGi5tZXVycGcucGxheS52MS5UcmFwRGFtYWdlIi4KF0xpc3RUcmFwQWN0aXZpdHlSZXF1ZXN0EhMKC2NhbXBhaWduX2lkGAEgASgJIkoKGExpc3RUcmFwQWN0aXZpdHlSZXNwb25zZRIuCghhY3Rpdml0eRgBIAMoCzIcLm1ldXJwZy5wbGF5LnYxLlRyYXBBY3Rpdml0eSLMAQoMVHJhcEFjdGl2aXR5EgoKAmlkGAEgASgJEiYKAmF0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIqCgZmaXJpbmcYAyABKAsyGi5tZXVycGcucGxheS52MS5UcmFwRmlyaW5nEjAKBnNlYXJjaBgEIAEoCzIgLm1ldXJwZy5wbGF5LnYxLlRyYXBTZWFyY2hSZXN1bHQSKgoGbm90aWNlGAUgASgLMhoubWV1cnBnLnBsYXkudjEuVHJhcE5vdGljZSJhCgpUcmFwTm90aWNlEhUKDWNoYXJhY3Rlcl9pZHMYASADKAkSFwoPY2hhcmFjdGVyX25hbWVzGAIgAygJEhAKCHBvaW50X2lkGAMgASgJEhEKCXRyYXBfbmFtZRgEIAEoCSKOAgoQVHJhcFNlYXJjaFJlc3VsdBIUCgxjaGFyYWN0ZXJfaWQYASABKAkSFgoOY2hhcmFjdGVyX25hbWUYAiABKAkSLgoFc2tpbGwYAyABKA4yHy5tZXVycGcucGxheS52MS5UcmFwU2VhcmNoU2tpbGwSJgoEcm9sbBgEIAEoCzIYLm1ldXJwZy5wbGF5LnYxLkRpY2VSb2xsEi0KC3NlY29uZF9yb2xsGAUgASgLMhgubWV1cnBnLnBsYXkudjEuRGljZVJvbGwSFwoPZm91bmRfcG9pbnRfaWRzGAYgAygJEhMKC2ZvdW5kX25hbWVzGAcgAygJEhcKD290aGVyX3NraWxsX2tleRgIIAEoCSqYAQoPVHJhcFNlYXJjaFNraWxsEiEKHVRSQVBfU0VBUkNIX1NLSUxMX1VOU1BFQ0lGSUVEEAASIAocVFJBUF9TRUFSQ0hfU0tJTExfUEVSQ0VQVElPThABEiMKH1RSQVBfU0VBUkNIX1NLSUxMX0lOVkVTVElHQVRJT04QAhIbChdUUkFQX1NFQVJDSF9TS0lMTF9PVEhFUhADQrgBChJjb20ubWV1cnBnLnBsYXkudjFCClRyYXBzUHJvdG9QAVo8Z2l0aHViLmNvbS9QdXJhRm9tZS9tZXVSUEcvYmFja2VuZC9nZW4vbWV1cnBnL3BsYXkvdjE7cGxheXYxogIDTVBYqgIOTWV1cnBnLlBsYXkuVjHKAg5NZXVycGdcUGxheVxWMeICGk1ldXJwZ1xQbGF5XFYxXEdQQk1ldGFkYXRh6gIQTWV1cnBnOjpQbGF5OjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_meurpg_play_v1_combat, file_meurpg_play_v1_combat_rolls]);
 
 /**
  * SearchForTrapsRequest is the player's "Procurar armadilhas".
@@ -412,7 +412,8 @@ export type TrapDamage = Message<"meurpg.play.v1.TrapDamage"> & {
   critical: boolean;
 
   /**
-   * What the master applied when it is not `amount`. Unset otherwise.
+   * What landed when it is not `amount` (the steps' amount, or the master's number).
+   * Unset otherwise.
    *
    * @generated from field: optional int32 applied_amount = 15;
    */
@@ -443,6 +444,24 @@ export type TrapDamage = Message<"meurpg.play.v1.TrapDamage"> & {
    * @generated from field: meurpg.play.v1.InstantDeath instant_death = 19;
    */
   instantDeath?: InstantDeath | undefined;
+
+  /**
+   * The steps the character's resistance, vulnerability and immunity take the damage
+   * through, as PendingDamage.steps: the master's, and only for a damage that waits.
+   * In a combat they are the ones the pending damage keeps; outside one they are
+   * worked out from the character as it is when read.
+   *
+   * @generated from field: repeated meurpg.play.v1.DamageStep steps = 20;
+   */
+  steps: DamageStep[];
+
+  /**
+   * The damage after the steps: what applying with no amount lands. Unset when no
+   * step changes it.
+   *
+   * @generated from field: optional int32 amount_after_steps = 21;
+   */
+  amountAfterSteps?: number | undefined;
 };
 
 /**
@@ -508,8 +527,9 @@ export type ApplyTrapDamageRequest = Message<"meurpg.play.v1.ApplyTrapDamageRequ
   trapDamageId: string;
 
   /**
-   * What to apply when the master changes it (0 to 1000); unset applies the
-   * rolled amount. Resistances are not modelled: the master decides here (RN-02).
+   * What to apply when the master changes it (0 to 1000): it lands as sent. Unset
+   * applies what the character's resistance, vulnerability and immunity leave of the
+   * rolled amount (TrapDamage.amount_after_steps), worked out as it is applied.
    *
    * @generated from field: optional int32 amount = 3;
    */
@@ -539,6 +559,33 @@ export type ApplyTrapDamageResponse = Message<"meurpg.play.v1.ApplyTrapDamageRes
    * @generated from field: meurpg.play.v1.TrapDamage damage = 1;
    */
   damage?: TrapDamage | undefined;
+
+  /**
+   * Set when the damage took hit points, temporary ones and a beast form's among them,
+   * from a character that concentrates on a spell no combat holds (cast outside a
+   * combat, or cast in one that ended with the spell still going): the
+   * Constitution saving throw DC to keep concentrating, 10 or half the damage that landed,
+   * whichever is higher (SRD 5.1, "Duration"). 0 when the damage took the character to 0
+   * hit points, which ends the concentration with no save. The app only reminds; the table
+   * rolls, and the master ends the spell with CastingService.EndActiveSpell when it fails.
+   * A retry of the same key answers the same DC, with the cast id only while that cast is still
+   * concentrated on. A retry with no event to read (applied with no session open, or the session
+   * it was applied in ended) works the DC out from the applied amount, and answers it only while
+   * the character concentrates on a cast that had begun when the damage was applied. That DC can
+   * differ from the first one when a feature kept the character up (Relentless Endurance, a drop
+   * to 0 hit points hook). Only the master calls ApplyTrapDamage.
+   *
+   * @generated from field: int32 concentration_dc = 2;
+   */
+  concentrationDc: number;
+
+  /**
+   * The cast being concentrated on, with `concentration_dc`; also set, with no DC, when the
+   * damage ended it at 0 hit points.
+   *
+   * @generated from field: string concentration_cast_id = 3;
+   */
+  concentrationCastId: string;
 };
 
 /**

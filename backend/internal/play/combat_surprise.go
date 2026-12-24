@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -207,7 +208,7 @@ func (s *Service) surprisedWrite(ctx context.Context, c *combatTx, combatantID s
 		return nil, err
 	}
 	c.characterID = &who.CharacterID
-	*made = actionEvent{Round: c.enc.Round, Secret: true, Actor: who.ID, Contest: &contestEvent{Surprised: surprised}}
+	*made = actionEvent{Round: c.enc.Round, Secret: true, Actor: who.ID, Contest: &contestrule.Event{Surprised: surprised}}
 	return *made, nil
 }
 
@@ -252,7 +253,7 @@ func (s *Service) stealthTotals(ctx context.Context, q *playdb.Queries, enc play
 	}
 	seen := map[string]bool{}
 	for _, a := range attempts { // newest first
-		if a.Status != hideApplied || seen[a.HiderID] {
+		if a.Status != contestrule.HideApplied || seen[a.HiderID] {
 			continue
 		}
 		seen[a.HiderID] = true
@@ -265,7 +266,7 @@ func (s *Service) stealthTotals(ctx context.Context, q *playdb.Queries, enc play
 
 // groupCheckTotals adds to out the totals of the members of the latest group check of Stealth.
 func groupCheckTotals(ctx context.Context, q *playdb.Queries, enc playdb.Encounter, cs []playdb.Combatant, out map[string]int) error {
-	checks, err := q.ListGroupChecksOfSkill(ctx, playdb.ListGroupChecksOfSkillParams{GameSessionID: enc.GameSessionID, SkillKey: skillStealth, Limit: 1})
+	checks, err := q.ListGroupChecksOfSkill(ctx, playdb.ListGroupChecksOfSkillParams{GameSessionID: enc.GameSessionID, SkillKey: contestrule.SkillStealth, Limit: 1})
 	if err != nil {
 		return fmt.Errorf("read the latest Stealth check: %w", err)
 	}
@@ -330,15 +331,15 @@ func (s *Service) GetSurpriseSuggestion(
 // suggestionFor says whether the combatant should be surprised: each hider's Stealth total
 // against its passive Perception.
 func (s *Service) suggestionFor(ctx context.Context, campaignID string, d *contestData, c playdb.Combatant, totals map[string]int, surprised bool) (*playv1.SurpriseSuggestion, error) {
-	n, err := s.numbersOf(ctx, nil, campaignID, c, skillPercept)
+	n, err := s.numbersOf(ctx, nil, campaignID, c, contestrule.SkillPercept)
 	if err != nil {
 		return nil, s.dbError(ctx, "read the Perception of a combatant", err)
 	}
-	notes, err := s.checkSourcesRead(ctx, campaignID, d.enc, c, skillPercept, d.cs)
+	notes, err := s.checkSourcesRead(ctx, campaignID, d.enc, c, contestrule.SkillPercept, d.cs)
 	if err != nil {
 		return nil, s.dbError(ctx, "read the Perception of a combatant", err)
 	}
-	passive := passivePerceptionOf(n, notesMode(notes))
+	passive := contestrule.PassivePerceptionOf(n, contestrule.NotesMode(notes))
 	sg := &playv1.SurpriseSuggestion{
 		CombatantId: c.ID, PassivePerception: conv.Int32(passive), Surprised: surprised,
 	}

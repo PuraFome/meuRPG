@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // #1252: a grapple the master confirmed from past the reach holds where it was taken or nearer. These tests need the
@@ -35,7 +36,7 @@ func byTorensPlayer(x *cx) *user { return x.caio }
 // wantHeld checks that Toren is grappled, or not.
 func (x *cx) wantHeld(t *testing.T, when string, want bool) {
 	t.Helper()
-	if got := x.hasCondition(t, "Toren", condGrappled); got != want {
+	if got := x.hasCondition(t, "Toren", contestrule.CondGrappled); got != want {
 		t.Fatalf("after %s Toren grappled = %v, want %v", when, got, want)
 	}
 }
@@ -56,7 +57,7 @@ func TestIssue1252_AGrappleConfirmedPastTheReachHoldsUntilTheyAreFartherApart(t 
 	if got := x.takenFt(t); got != 15 {
 		t.Errorf("taken_ft = %d, want 15", got)
 	}
-	x.setConditions(t, x.e, "Goblin", condProne)
+	x.setConditions(t, x.e, "Goblin", contestrule.CondProne)
 	x.wantHeld(t, "another write", true)
 	x.put(t, "Toren", 3, 5) // 10 ft, still past the reach of 5 ft
 	x.wantHeld(t, "a move nearer", true)
@@ -69,7 +70,7 @@ func TestIssue1252_AGrappleConfirmedPastTheReachHoldsUntilTheyAreFartherApart(t 
 func TestIssue1252_APlayersAnswerToAConfirmedGrappleKeepsTheHold(t *testing.T) {
 	t.Parallel()
 	x := orcHolds(t, 4, byTorensPlayer, ruleReach)
-	x.setConditions(t, x.e, "Goblin", condProne)
+	x.setConditions(t, x.e, "Goblin", contestrule.CondProne)
 	x.wantHeld(t, "another write", true)
 	x.put(t, "Toren", 5, 5)
 	x.wantHeld(t, "a move 5 ft farther", false)
@@ -93,7 +94,7 @@ func TestIssue1252_AHoldFromAHitConfirmedPastTheReachHoldsUntilTheyAreFartherApa
 	x.land(t, x.e, hit.GetPendingDamage().GetId())
 	x.applyRider(t, x.e)
 	x.wantHeld(t, "a hit confirmed past the reach", true)
-	x.setConditions(t, x.e, "Goblin", condProne)
+	x.setConditions(t, x.e, "Goblin", contestrule.CondProne)
 	x.wantHeld(t, "another write", true)
 	x.put(t, "Toren", 5, 5) // 20 ft
 	x.wantHeld(t, "a move 5 ft farther", false)

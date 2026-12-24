@@ -215,6 +215,14 @@ type charEffectPlan struct {
 	ability    string
 }
 
+// givenConditions are the conditions the effect puts on a character.
+func (p charEffectPlan) givenConditions() []string {
+	if p.def != nil {
+		return p.def.Conditions
+	}
+	return p.conditions
+}
+
 // charEffectSource is where the effect comes from in the catalog, with what it lasts when the
 // master says nothing.
 type charEffectSource struct {
@@ -345,6 +353,9 @@ func (s *Service) putCharEffects(ctx context.Context, c *combatTx, campaignID st
 			return made, err
 		}
 		made.Targets, made.Effects = append(made.Targets, id), append(made.Effects, rowID)
+		if err := s.closeIncapacitated(ctx, c, id, plan.givenConditions(), ""); err != nil {
+			return made, err
+		}
 	}
 	if len(made.Effects) == 0 {
 		return made, connect.NewError(connect.CodeFailedPrecondition, errors.New("the effect takes no hold of these characters"))

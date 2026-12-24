@@ -13,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/play/against"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
@@ -233,7 +234,7 @@ func (s *Service) dealZoneDamage(ctx context.Context, c *combatTx, k zoneCatch, 
 	if saved {
 		total /= 2
 	}
-	steps, amount, err := s.settleDamage(ctx, c, k.who, k.z.row.DamageType, clamp32(total, 0, math.MaxInt32))
+	d, err := s.settleDamage(ctx, c, k.who, k.z.row.DamageType, clamp32(total, 0, math.MaxInt32))
 	if err != nil {
 		return zoneDamageDealt{}, err
 	}
@@ -243,27 +244,22 @@ func (s *Service) dealZoneDamage(ctx context.Context, c *combatTx, k zoneCatch, 
 	}
 	p, err := c.q.InsertEffectPendingDamage(ctx, playdb.InsertEffectPendingDamageParams{
 		EncounterID: c.enc.ID, TargetID: k.who.ID, Status: status, DiceCount: clamp32(f.Count, 0, 100), DiceSides: clamp32(f.Sides, 0, 100),
-		DiceBonus: clamp32(f.Bonus, -1000, 1000), DamageType: k.z.row.DamageType, Faces: faces32(roll.Faces), Amount: &amount,
+		DiceBonus: clamp32(f.Bonus, -1000, 1000), DamageType: k.z.row.DamageType, Faces: faces32(roll.Faces), Amount: &d.amount,
 		RollTotal: new(conv.Int32(roll.Total)), CreatedAt: c.now, ResolvedAt: resolved, EffectSourceKey: &k.z.row.SpellKey,
 	})
 	if err != nil {
 		return zoneDamageDealt{}, fmt.Errorf("open the zone's damage: %w", err)
 	}
-	if steps.Changed { // the steps the effects and the stat block took it through: the master reads them, and a player's character's player
-		if err := storePartsRoll(ctx, c, p.ID, nil, []partRoll{}, steps.Groups, &steps.Amount, nil); err != nil {
-			return zoneDamageDealt{}, err
-		}
-	}
-	hit, _, err := s.landDamage(ctx, c, p, &k.who, amount)
+	hit, _, err := s.landSettled(ctx, c, p, &k.who, d)
 	if err != nil {
 		return zoneDamageDealt{}, err
 	}
-	return zoneDamageDealt{amount: amount, dtype: k.z.row.DamageType, pending: p, hit: hit, landed: hit.Applied}, nil
+	return zoneDamageDealt{amount: d.amount, dtype: k.z.row.DamageType, pending: p, hit: hit, landed: hit.Applied}, nil
 }
 
 // writeZoneCaught writes the line of a creature caught by a zone: why, the saving throw, and the damage.
 func writeZoneCaught(c *combatTx, k zoneCatch, owner playdb.Combatant, hit castHit, dealt zoneDamageDealt) {
-	l := &lastingEvent{Key: k.z.row.SpellKey, Change: "failed", Targets: []string{k.who.ID}, Caster: owner.ID, Reason: k.why, Ability: k.z.row.SaveAbility, Amount: dealt.amount, DType: dealt.dtype}
+	l := &lastingEvent{Key: k.z.row.SpellKey, Change: "failed", Targets: []string{k.who.ID}, Caster: owner.ID, Reason: k.why, Ability: k.z.row.SaveAbility, Amount: dealt.amount, Shown: dealt.hit.Shown, DType: dealt.dtype}
 	if sv := hit.Save; sv != nil {
 		l.D20, l.Total, l.DC = sv.D20, sv.Total, sv.DC
 		if sv.Saved {
@@ -306,7 +302,7 @@ func (s *Service) immuneToRetching(ctx context.Context, c *combatTx, who playdb.
 	if combat.AdjustForType(poisonProbe, against.PoisonDamage, mods) == 0 {
 		return true, nil
 	}
-	immune, err := c.immuneToCondition(ctx, who, condPoisoned)
+	immune, err := c.immuneToCondition(ctx, who, contestrule.CondPoisoned)
 	if isCreature(who) && connect.CodeOf(err) == connect.CodeNotFound {
 		return false, nil // a creature the content does not know has no stat block to be immune by
 	}
@@ -329,7 +325,7 @@ func (s *Service) retchOnTheTurn(ctx context.Context, c *combatTx, who playdb.Co
 // knockProne knocks a creature prone: it stays so until it stands up. The condition it had before goes into h,
 // for the undo.
 func (s *Service) knockProne(ctx context.Context, c *combatTx, k zoneCatch, h *castHit) error {
-	return s.giveCondition(ctx, c, k.who, condProne, h)
+	return s.giveCondition(ctx, c, k.who, contestrule.CondProne, h)
 }
 
 // restrainInZone restrains a creature that failed its save against the zone, with the zone's effect, as the

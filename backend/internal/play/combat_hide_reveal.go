@@ -8,6 +8,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // The master reveals a hider (SRD 5.1, "Hiding": the DM decides what a creature notices,
@@ -84,7 +85,7 @@ func (s *Service) revealHiderIn(ctx context.Context, c *combatTx, combID string)
 	// own player (logEntry.ownerToo). HidBefore is what the master's undo gives back.
 	return actionEvent{
 		Round: c.enc.Round, Secret: true, Actor: hider.ID, HidBefore: snaps,
-		Contest: &contestEvent{Line: contestLineHideRevealed},
+		Contest: &contestrule.Event{Line: contestLineHideRevealed},
 	}, nil
 }
 

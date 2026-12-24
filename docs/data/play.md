@@ -310,7 +310,7 @@ A player out of a scene open to only some players reads no row of it: the stage 
 ## `spell_casts`
 
 One casting outside a combat, from start to end (MR-048, RN-32); the rows of a session are also its log of casts.
-Ids, spell keys and numbers, no personal data; cascades with the campaign, the session and the caster.
+Ids, spell keys and numbers; the only account ids are in `read_by`. It cascades with the campaign, the session and the caster.
 
 - `status` is `casting` (the spell takes time and the time has not passed: no slot spent, the caster concentrates on the casting), `active` (it took effect and lasts), `ended` or `failed` (no slot spent).
   `end_reason` is `instant`, `dismissed`, `concentration`, `rest`, `interrupted` or `caster_gone`.
@@ -322,14 +322,20 @@ Ids, spell keys and numbers, no personal data; cascades with the campaign, the s
   The end of a long casting reads that grant; it is never sent to a client.
 - `concentrating` says the caster concentrates on this cast now.
   `duration_seconds` is the spell's timed duration (`NULL`: nothing to count) and `rest_ends` the rest long enough to end it.
-  The app never counts a duration: the master, the caster's concentration or a rest ends the spell.
+  The master, the caster's concentration or a rest ends the spell.
+  Of a live concentration, `duration_seconds` is the time it has left: game time that moves outside a combat (`AdvanceGameTime`, a finished long casting, a rest) takes its seconds off it, and the cast ends when none is left.
+  No other cast row counts its time down; the effects of other spells run out by themselves.
 - `targets` is JSON with, per target, the character, the effect (`narrated`, `heal`, `temporary_hit_points`, `max_hit_points`, `armor_class`), the amounts and the HP before and after.
   `roll_faces` are the faces a healing spell rolled and `creature_ids` the creatures a summon made.
-- `secret` is set when an NPC that is not on stage cast it.
+- `secret` is set when an NPC that is not on stage cast it, or when the combat that left the cast had the caster hidden.
 - `audience` (`UUID[]`, `NULL`) is the accounts of the players of the scene when the cast was made, plus the ones in it when a long casting finishes; a scene counts only while it is open, so a finish with none open keeps the list as it is.
   `NULL` is none kept (the scene was open to the whole table, at the cast or at the finish, or none was open at the cast, or the row is older than the column): the scene open now rules.
   An empty list is nobody.
   It is never sent to a client, and erasing an account takes its ID out of it.
+- `read_by` (`UUID[]`) is `NULL` for a cast made outside a combat (the usual rule), and stays so while a combat carries it.
+  For a cast a combat left (a concentration that outlives it) it lists the accounts of the players who could read the caster there as it ended, plus the caster's player: no other player reads it, and an empty list leaves it to the master.
+  Erasing an account takes its id out of it (trigger `users_scrub_spell_casts`, migration 00390).
+  Such a row is never `casting`, and its id is the combat cast's, or a new one when the combat names none or another row has it.
 - `carried_encounter_id` is the combat that carries the caster's concentration while a long cast goes on in it (`SET NULL`).
 - Two partial unique indexes make the rules a fact of the table: one `casting` row per caster and one concentrating live row per caster.
 

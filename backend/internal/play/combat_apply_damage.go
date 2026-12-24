@@ -245,7 +245,7 @@ func (f *applyDamageFlow) settleAmount() {
 	f.made = actionEvent{
 		Round: f.c.enc.Round, Secret: secretOf(f.attacker, f.target), Actor: f.attacker.ID, Target: f.target.ID, Pending: f.p.ID, Key: f.p.AttackKey,
 		Amount: amount, DamageType: f.p.DamageType, Overridden: f.call.override != nil && *f.call.override != expected, Rolled: rolled,
-		Steps: groups, Ignored: f.call.ignored,
+		Steps: groups, Ignored: f.call.ignored, Sent: f.call.override != nil && damagesteps.ForOthers(rolled, groups, f.call.ignored) != expected,
 	}
 }
 
@@ -331,7 +331,7 @@ func (f *applyDamageFlow) landBeast(ctx context.Context) error {
 	f.made.Before, f.made.After = new(hpStateOf(before)), new(hpStateOf(after))
 	f.made.ConcentrationDC = concentrationDC(f.target, f.amount)
 	f.made.DeathBefore = deathOf(f.target)
-	carried := combat.ApplyDamage(int(f.now.GetHitPointsCurrent()), int(f.now.GetHitPointsTemporary()), int(f.made.Carried))
+	carried := combat.ApplyDamage(int(f.now.GetHitPointsCurrent()), 0, int(f.made.Carried)) // the temporary ones are spent
 	if err := f.countFailures(ctx, carried); err != nil {
 		return err
 	}

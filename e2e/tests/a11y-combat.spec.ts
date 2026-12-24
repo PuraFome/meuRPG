@@ -57,6 +57,7 @@ import { openCombatPanel, openOrderRow, openTurn } from './combat-layout';
 import { tvRoute } from './table-screen-support';
 import { DRAGON } from './legendary-support';
 import { waitForEncounterRevision } from './revision-support';
+import { concentrationInCombat } from './concentration-support';
 import { setConditionsRPC } from './favor-support';
 import { expectScreenPasses, open, sizeOf } from './a11y-support';
 import { duplicateField, goblinsAway, nextTurnOfPensantus, openDaggerSheet, spellsTable } from './duplicates-support';
@@ -2511,6 +2512,19 @@ test('o teste contra a morte com dois d20 passa no axe e nas conferências de la
 test('o teste contra a morte com dois d20 passa no axe e nas conferências de layout no tema escuro, no celular', { tag: ['@a11y', '@MR-014', '@RN-03'] }, async ({ browser }) => {
   test.setTimeout(240_000);
   await scanDeathSavePairScreens(browser, 'dark', 390);
+});
+
+/** Every state of the line under a saved "Dano/Cura" in a combat (#1627). */
+async function scanConcentrationScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  await concentrationInCombat(browser, colorScheme, width, (page, what) => expectScreenPasses(page, `${what} (${colorScheme}, ${width}px)`));
+}
+
+test('a linha da concentração no combate passa no axe e nas conferências de layout no tema claro, no desktop', { tag: ['@a11y', '@RN-22'] }, async ({ browser }) => {
+  await scanConcentrationScreens(browser, 'light', 1280);
+});
+
+test('a linha da concentração no combate passa no axe e nas conferências de layout no tema escuro, no celular', { tag: ['@a11y', '@RN-22'] }, async ({ browser }) => {
+  await scanConcentrationScreens(browser, 'dark', 390);
 });
 
 /**

@@ -6,10 +6,14 @@ import (
 	"connectrpc.com/connect"
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
 // Bringing a character back while a combat runs is a change of the combat (RN-03, RN-31): what waited for the character ends,
 // whether its combatant was defeated in the combat or only marked dead from its page.
+
+// proneD20s types the two d20 of an attack by a creature that is still prone after it was brought back: disadvantage.
+func proneD20s(r *playv1.RollAttackRequest) { r.D20Faces = []int32{10, 10} }
 
 func (a *armed) markDeadAndRevive(t *testing.T, characterID string, mark bool) {
 	t.Helper()
@@ -28,7 +32,7 @@ func TestReviveEndsTheDeathSaveQuestionOfACharacterMarkedDeadFromItsPage(t *test
 	a, e, id := askedDeathSave(t)
 	a.markDeadAndRevive(t, a.toren.GetId(), true)
 	wantEndedOnce(t, favorPartyOf(t, a), id, false)
-	if _, err := a.attack(t, a.caio, e, "Toren", battleaxe, "Goblin", d20(10)); err != nil {
+	if _, err := a.attack(t, a.caio, e, "Toren", battleaxe, "Goblin", proneD20s); err != nil {
 		t.Errorf("Toren's attack on the same turn error = %v, want it accepted", err)
 	}
 }

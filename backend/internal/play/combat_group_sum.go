@@ -12,6 +12,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/featurestate"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -76,7 +77,7 @@ func onlyWhatComesOut(ev actionEvent, removed partRecord) actionEvent {
 	if ev.FeatureBefore == nil {
 		return ev
 	}
-	kept := map[string]*featureEntry{}
+	kept := map[string]*featurestate.Entry{}
 	if feature := onceFeatureOf(removed); feature != "" {
 		if entry, ok := ev.FeatureBefore[feature]; ok {
 			kept[feature] = entry
@@ -91,9 +92,9 @@ func onlyWhatComesOut(ev actionEvent, removed partRecord) actionEvent {
 func onceFeatureOf(part partRecord) string {
 	switch {
 	case part.Key == combat.ExtraSneakAttack:
-		return featureSneakAttack
+		return featurestate.SneakAttack
 	case part.Key == combat.ExtraColossusSlayer:
-		return featureColossusSlayer
+		return featurestate.ColossusSlayer
 	case part.Once:
 		return part.Key
 	}

@@ -152,7 +152,7 @@ func TestADeathSaveQuestionEndsWhenTheCharacterIsHealedAndTheNextRollIsAccepted(
 			a, e, id := askedDeathSave(t)
 			h.heal(t, a, e)
 			wantEndedOnce(t, favorPartyOf(t, a), id, false)
-			if _, err := a.attack(t, a.caio, e, "Toren", battleaxe, "Goblin", d20(10)); err != nil {
+			if _, err := a.attack(t, a.caio, e, "Toren", battleaxe, "Goblin", proneD20s); err != nil {
 				t.Errorf("Toren's attack on the same turn error = %v, want it accepted", err)
 			}
 		})

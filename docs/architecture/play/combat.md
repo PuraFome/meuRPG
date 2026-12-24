@@ -97,7 +97,8 @@ The mode (`grid` or `theatre`) is chosen at the start and never changes (see [Th
 | `AnswerReaction`, `MarkReactionRolling`, `ResolveConcentrationSave`, `UseReaction`, `DeclineReaction` | See [Reactions](reactions.md) | Reaction windows |
 | `ReadyAction`, `CancelReadied`, `FireReadied` (`ReadyService`) | The player on their own character, or the master on any combatant, on its turn; `FireReadied` the master only | Ready and the fire of a readied action: see [Readying](readying.md) |
 | `RollDeathSave`, `ConfirmDeath` | See [Death and revival](death-and-revival.md) | The fallen |
-| `AdjustCombatantHitPoints` | Master | "Dano/Cura" of an NPC: damage, healing or an exact value, and temporary HP. An NPC taken to 0 HP stops concentrating, with the end a damage to 0 HP has (`endConcentrationAtZero`: the spell's effects, its creatures and the log line); the undo of the adjustment takes that end back with it |
+| `AdjustCombatantHitPoints` | Master | "Dano/Cura" of an NPC: damage, healing or an exact value, and temporary HP. An NPC taken to 0 HP stops concentrating, with the end a damage to 0 HP has (`endConcentrationAtZero`: the spell's effects, its creatures and the log line); the undo of the adjustment takes that end back with it. A change that takes hit points from a combatant that still concentrates answers the DC of the save (`concentration_dc`) and asks nothing by itself |
+| `AskConcentrationSave` | Master | The concentration save for damage taken by hand (1 to 9999). A player's character gets the window a damage opens ([Reactions](reactions.md)); an NPC or a creature is rolled at once, except an NPC with a use of Legendary Resistance left, whose window waits for the master. A save that waits holds the combat, except that of a hidden NPC, which holds nothing; answered once the NPC is no longer hidden, it is told and logged as any save's. Refused when the combatant does not concentrate, its save already waits or the combat is not running |
 | `EndCombatEffect` | Master | Ends an effect such as Aid (idempotent by key, not undoable) |
 | `UndoLastAction` | Master | See [Undo](undo.md) |
 | `ListCombatLog`, `GetCombatHighlights` | Members, filtered | See [Combat log and events](combat-log.md), [Highlights](highlights-and-summary.md) |
@@ -330,6 +331,13 @@ The filter runs on the server (`combat_view.go`).
 | That a combatant concentrates (`concentrating`) | Yes | Yes; a readied spell's only for their own combatant |
 | The name of what it concentrates on (`concentration_spell`, `concentration_spell_name_pt`) | Yes | Their own combatant's; another's when the master chose seen, or, with nothing chosen, when it is on the party's side and its concentration holds no effect the master hid |
 | Whether the players read that name now (`concentration_name_seen`) | Yes | No |
+
+The hint of an ended concentration is told player by player (`concentration_readers.go`): the master, and each player who reads something the end changed.
+An effect everybody reads, or a condition with an outward sign that goes, is told to who sees the creature (nobody for a hidden one; on a fog map, who sees an NPC's square).
+An effect its owner alone reads, one that changes a number or a roll its owner reads, and an area a character stands in are told to that player.
+What an effect does to a player's character when the master hides it or its owner alone reads it, a condition with an outward sign included, is told to that character's player, unless something the others read takes the same condition away.
+A wait that opens or closes is told to who reads that wait, and the caster itself is told to who sees it: the wait for a saving throw of an effect or of a concentration made by an NPC is read by who sees the NPC, and every other wait by everyone.
+When the last such wait closes and the turn that waited for it passes, everyone is told.
 
 ## Idempotency and concurrency
 

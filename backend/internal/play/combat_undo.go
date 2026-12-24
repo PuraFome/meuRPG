@@ -39,13 +39,15 @@ var undoableKinds = []string{
 	eventLegendarySpent, eventGearSwapped, eventFeatureUsed, eventCombatantMounted, eventCombatantDismounted,
 	eventActionReadied, eventReadiedFired,
 	eventFavorGranted, eventFavorPassed, eventFavorAskRefused, eventFavorPassCanceled,
+	eventConcentrationSaveAsked,
 	eventCombatantsAdded, eventInitiativeSubmitted, // only the ones of a running fight (lateUndoable)
 	eventLegendarySaveAnswered,
 	eventZoneMoved, // by hand only: the drift of an area keeps nothing to put back (chainAction)
 	eventZoneMembersSet,
 }
 
-// leavesHPAlone are the undoable kinds whose undo never writes hit points: they keep no holds.
+// leavesHPAlone are the undoable kinds whose undo never writes hit points: they keep no holds. An asked concentration save
+// is not one: a failed one can clear temporary hit points (Heroism's), which its undo gives back.
 var leavesHPAlone = []string{
 	eventAttackRolled, eventDamageDiscarded, eventReactionDeclined, eventConditionsSet,
 	eventCombatantMoved, eventFamiliarSight, eventHideResolved, eventLegendarySpent, eventGearSwapped, eventCombatantMounted, eventCombatantDismounted,
@@ -373,7 +375,8 @@ func chainHideDecision(c chainEvent) chainVerdict {
 
 // chainForcedFall: an action whose change threw a rider at 0 hit points off its mount (the fall is written before the action's own
 // event, with no window: openMountSave) is no action an undo can take back, as the push whose save was answered is not. The change's own
-// events are the ones between the action's and the previous action's: the walk reads them all.
+// events are the ones between the action's and the previous action's: the walk reads them all. A fall marked Apart is of no
+// action's change.
 func chainForcedFall(c chainEvent) chainVerdict {
 	if !slices.Contains(undoableKinds, c.row.Kind) {
 		return chainGoOn
@@ -389,7 +392,7 @@ func chainForcedFall(c chainEvent) chainVerdict {
 		if e.Kind != eventRiderThrown {
 			continue
 		}
-		if ev, err := readEvent(e.Payload); err == nil && ev.Reaction != nil && ev.Reaction.Window == "" {
+		if ev, err := readEvent(e.Payload); err == nil && ev.Reaction != nil && ev.Reaction.Window == "" && !ev.Reaction.Apart {
 			return chainClose
 		}
 	}
@@ -500,6 +503,7 @@ type undoRun struct {
 	gearOwner  string                    // the owner of the character whose swap was undone: his log changed
 	answer     *actionEvent              // the answer to a kept save that was taken back, for who is told
 	heldBy     []string                  // who a concentration that came back with that undo holds, and whose it is
+	asked      endReaders                // who reads what the undo of an asked save gives back
 }
 
 // UndoLastAction implements playv1connect.CombatServiceHandler.
@@ -587,6 +591,10 @@ func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun,
 	if last.Kind == eventLegendarySaveAnswered {
 		answered = hitIDs(ev.Hits)
 	}
+	given, err := s.askedReaders(ctx, c, last.Kind, ev.Actor)
+	if err != nil {
+		return err
+	}
 	run.heldBy, err = whoWasHeld(ctx, c, answered, func() (err error) {
 		if run.vitals, err = s.takeBackOf(ctx, c, run, last, ev); err != nil {
 			return err
@@ -602,7 +610,27 @@ func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun,
 		}
 		return s.takeBackAround(ctx, c, run, recent, last, ev)
 	})
+	if err != nil {
+		return err
+	}
+	run.asked, err = given()
 	return err
+}
+
+// askedReaders reads the combat before the undo of an asked save, and returns what says, after it, who reads what the undo
+// gave back. For any other kind it says nobody.
+func (s *Service) askedReaders(ctx context.Context, c *combatTx, kind, actor string) (func() (endReaders, error), error) {
+	if kind != eventConcentrationSaveAsked {
+		return func() (endReaders, error) { return endReaders{}, nil }, nil
+	}
+	was, err := readEndState(ctx, c)
+	return func() (endReaders, error) {
+		is, err := readEndState(ctx, c)
+		if err != nil {
+			return endReaders{}, err
+		}
+		return s.changedReaders(ctx, c, was, is, actor)
+	}, err
 }
 
 // takeBackOf takes the action back by its kind: a favor event and a gear swap have their own, the others go through takeBack.
@@ -727,7 +755,8 @@ func (s *Service) takeBackCompanions(ctx context.Context, c *combatTx, run *undo
 func (s *Service) takeBackEndedConcentration(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, groups ...string) error {
 	at := slices.IndexFunc(recent, func(e playdb.ListRecentSessionEventsRow) bool { return e.ID == last.ID })
 	for _, older := range recent[at+1:] {
-		if older.Kind == eventReadiedLost || older.Kind == eventLastingEnded { // what else the change ended (the readied actions, a sleep)
+		// What else the change ended (the readied actions, a sleep) is written after it (settleChange); the lines the action names go already.
+		if older.Kind == eventReadiedLost || older.Kind == eventLastingEnded || slices.Contains(run.alsoUndone, older.ID) {
 			continue
 		}
 		pe, ok := concentrationEndOf(older, groups...)
@@ -842,9 +871,13 @@ func (s *Service) publishUndoRun(ctx context.Context, campaignID string, d *enco
 		}
 		return
 	}
-	if run.answer != nil {
+	switch {
+	case run.answer != nil:
 		s.publishAnswerUndone(ctx, campaignID, d, *run.answer, run.heldBy)
-	} else {
+	case ev.UndoneKind == eventConcentrationSaveAsked:
+		s.publishReaders(ctx, campaignID, d, s.askUndone(ctx, campaignID, d, ev, run.asked))
+		s.publishLogChange(ctx, campaignID, d.enc.ID, !ev.Secret, true)
+	default:
 		s.publishUndone(ctx, campaignID, d, ev)
 		// The undo rewrote the log: full.
 		s.publishLogChange(ctx, campaignID, d.enc.ID, !ev.Secret, true)
@@ -899,6 +932,17 @@ func (s *Service) publishUndone(ctx context.Context, campaignID string, d *encou
 		return
 	}
 	s.sayOf(ctx)(campaignID, live.Event{Audience: live.Audience{Master: true}, Message: encounterChangedMessage(d.enc)})
+	told := toldOfUndo(d, ev)
+	slices.Sort(told)
+	blind := encounterChangedMessage(playdb.Encounter{ID: d.enc.ID, Mode: d.enc.Mode})
+	for _, u := range slices.Compact(told) {
+		s.sayOf(ctx)(campaignID, live.Event{Audience: live.Audience{UserID: u}, Message: blind})
+	}
+}
+
+// toldOfUndo are the players who were told of the action on a fog map: who saw it, and the owners of the player
+// characters and creatures in it unless its line was secret.
+func toldOfUndo(d *encounterData, ev actionEvent) []string {
 	told := slices.Clone(ev.SeenBy)
 	if !ev.Secret {
 		for _, id := range ev.combatantIDs() {
@@ -907,11 +951,23 @@ func (s *Service) publishUndone(ctx context.Context, campaignID string, d *encou
 			}
 		}
 	}
-	slices.Sort(told)
-	blind := encounterChangedMessage(playdb.Encounter{ID: d.enc.ID, Mode: d.enc.Mode})
-	for _, u := range slices.Compact(told) {
-		s.sayOf(ctx)(campaignID, live.Event{Audience: live.Audience{UserID: u}, Message: blind})
+	return told
+}
+
+// askUndone adds to the readers of what the undo of an asked save gives back those the undo tells of the caster's line, as
+// far as the caster's own mark allows: nobody for a hidden one.
+func (s *Service) askUndone(ctx context.Context, campaignID string, d *encounterData, ev actionEvent, r endReaders) endReaders {
+	if caster, ok := combatantByID(d.cs, ev.Actor); !ok || caster.Hidden {
+		return r
 	}
+	if f, err := s.fogSightOf(ctx, campaignID, d.enc); err != nil || f == nil || !ev.Fogged {
+		r.all = true
+		return r
+	}
+	for _, u := range toldOfUndo(d, ev) {
+		r.own = append(r.own, playdb.Combatant{UserID: &u})
+	}
+	return r
 }
 
 // takeBack puts back what the event changed, inside the undo's transaction.
@@ -943,6 +999,24 @@ func (s *Service) takeBack(ctx context.Context, c *combatTx, kind string, ev act
 	}
 	u := &undoer{s: s, c: c, cs: cs, holds: ev.Holds, kept: ev.HPKept}
 	if err := u.undoWithTemp(ctx, kind, undo, ev); err != nil {
+		return nil, err
+	}
+	// The kind's undo wrote conditions as they were read during the action: what the effects put back give is added again.
+	if err := s.refreshRestored(ctx, c, ev.Restore); err != nil {
+		return nil, err
+	}
+	if err := s.dropFormlessClocks(ctx, c, cs, ev.Restore); err != nil {
+		return nil, err
+	}
+	if err := u.fallBack(ctx, ev.Fell); err != nil {
+		return nil, err
+	}
+	// Last, so that nothing the undo works out again finds them concentrating while still incapacitated.
+	if err := u.endedConcentrationsBack(ctx, ev); err != nil {
+		return nil, err
+	}
+	// After every road that gives a concentration back: an area returns only with its own.
+	if err := u.endedZonesBack(ctx, ev.EndedZones); err != nil {
 		return nil, err
 	}
 	if err := u.readiedUseBack(ctx, kind, ev); err != nil {

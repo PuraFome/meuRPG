@@ -11,8 +11,17 @@ import (
 type Kept struct {
 	LateJoin *Entry `json:"late_join,omitempty"`
 	LateRoll *Roll  `json:"late_roll,omitempty"`
+	// Arrived is every combatant of an addition into the running fight, NPCs included: not for the undo, for the rounds
+	// a carried concentration counts from.
+	Arrived *Arrival `json:"arrived,omitempty"`
 	// Came is Roll.Came of a roll that started a turn: that one is not undone, so it keeps no LateRoll.
 	Came []Came `json:"came,omitempty"`
+}
+
+// Arrival is who came into the fight and in which round.
+type Arrival struct {
+	Round int32    `json:"round"`
+	IDs   []string `json:"ids"`
 }
 
 // Store puts into the event of an initiative what is kept of it, with the round now running.

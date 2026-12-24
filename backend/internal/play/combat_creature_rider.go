@@ -10,6 +10,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
 	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
@@ -111,11 +112,11 @@ func (s *Service) grapplingRider(ctx context.Context, c *combatTx, cs []playdb.C
 	hc := plan.HitCondition
 	dc := conv.Int32(hc.EscapeDC)
 	re.ConditionKey, re.ConditionName, re.EscapeDC = hc.ConditionKey, hc.ConditionNamePT, dc
-	if hc.ConditionKey == condGrappled && isGrappled(target) {
+	if hc.ConditionKey == contestrule.CondGrappled && isGrappled(target) {
 		by := combatantsByID(cs)
 		by[attacker.ID], by[target.ID] = attacker, target
 		ends, err := s.holdEnds(ctx, c, by, playdb.CombatHold{GrappledID: target.ID, GrapplerID: attacker.ID})
-		immune, immuneErr := c.immuneToCondition(ctx, target, condGrappled)
+		immune, immuneErr := c.immuneToCondition(ctx, target, contestrule.CondGrappled)
 		if ends || immune || err != nil || immuneErr != nil { // a hold that is another creature's stays
 			return cmp.Or(err, immuneErr)
 		}
@@ -125,7 +126,7 @@ func (s *Service) grapplingRider(ctx context.Context, c *combatTx, cs []playdb.C
 		return err
 	}
 	re.Given, re.NoEffectWhy = given.CondSet, given.NoEffectWhy
-	if hc.ConditionKey != condGrappled || given.NoEffectWhy != "" {
+	if hc.ConditionKey != contestrule.CondGrappled || given.NoEffectWhy != "" {
 		return nil
 	}
 	re.Given = true // nothing was set on a target already grappled, and the hold is new all the same

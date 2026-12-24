@@ -316,6 +316,7 @@ internal/play/combat_view.go (combatViewer).answersQuietWindows flag 1
 internal/play/combat_view.go (combatViewer).deathHiddenFrom flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).duplicatesRead flag 2 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).extraDice flag 1 # permanent: a combatViewer question
+internal/play/combat_view.go (combatViewer).gets flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).hiddenFrom flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).hidesSource flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).listsDamageOf flag 1 # permanent: a combatViewer question
@@ -351,6 +352,7 @@ internal/play/combat_view.go viewerOf mint 1 # permanent: builds the combat's re
 internal/play/combat_view.go viewerOf role 1 # permanent: builds the combat's reader from the membership
 internal/play/combat_write.go (*Service).openChange role 1
 internal/play/combat_write.go (combatViewer).mayAct flag 1
+internal/play/concentration_readers.go (endedOffer).reader mint 1 # permanent: builds the combat's reader
 internal/play/consumables.go (*Service).mayUseConsumable role 1
 internal/play/consumables.go (*Service).receiverVitals role 1
 internal/play/consumables_combat.go (*Service).ListConsumableTargets role 1
@@ -485,6 +487,7 @@ internal/play/traps_activity.go noticeActivity flag 1
 internal/play/traps_activity.go searchActivity flag 1
 internal/play/traps_fire.go (*Service).caughtByHand mint 1
 internal/play/wildshape.go (*Service).shapeCost flag 1
+internal/play/wildshape.go (combatViewer).readsOwnEffect flag 1 # permanent: a combatViewer question
 internal/play/zones_save.go (*windowView).zoneSavePrompt flag 2
 internal/play/zones_trigger.go (*Service).zoneSave mint 2
 internal/play/zones_view.go (*encounterData).zonesView flag 2

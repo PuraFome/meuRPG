@@ -200,6 +200,9 @@ const (
 	// CombatServiceResolveConcentrationSaveProcedure is the fully-qualified name of the CombatService's
 	// ResolveConcentrationSave RPC.
 	CombatServiceResolveConcentrationSaveProcedure = "/meurpg.play.v1.CombatService/ResolveConcentrationSave"
+	// CombatServiceAskConcentrationSaveProcedure is the fully-qualified name of the CombatService's
+	// AskConcentrationSave RPC.
+	CombatServiceAskConcentrationSaveProcedure = "/meurpg.play.v1.CombatService/AskConcentrationSave"
 	// CombatServiceListCombatLogProcedure is the fully-qualified name of the CombatService's
 	// ListCombatLog RPC.
 	CombatServiceListCombatLogProcedure = "/meurpg.play.v1.CombatService/ListCombatLog"
@@ -1765,6 +1768,22 @@ type CombatServiceClient interface {
 	//
 	// Errors: as AnswerReaction.
 	ResolveConcentrationSave(context.Context, *connect.Request[v1.ResolveConcentrationSaveRequest]) (*connect.Response[v1.ResolveConcentrationSaveResponse], error)
+	// AskConcentrationSave asks the Constitution saving throw of a combatant that concentrates on a
+	// spell, for damage the master took from it by hand (AdjustCombatantHitPoints,
+	// PlayService.AdjustCharacterVitals), which asks none by itself. The master only. For a player's
+	// character it opens the window a damage opens, which its owner answers
+	// (ResolveConcentrationSave). For an NPC or a creature the app rolls it at once and answers the
+	// die, except for an NPC with a use of Legendary Resistance left, whose window stays open for the
+	// master, who chooses it there. A save that waits holds the combat, except that of a hidden NPC, which holds
+	// nothing; answered once the NPC is no longer hidden, it is told and logged as any save's. The log has a line for the ask, the master's alone while the save
+	// waits, with `undoable` set while it is the last action: UndoLastAction closes a window nobody answered, and gives back
+	// the concentration that a save rolled by the call ended.
+	//
+	// Errors: `invalid_argument` (damage not 1 to 9,999), `not_found`, `permission_denied` (not the
+	// master), `failed_precondition` when the combatant does not concentrate, and EncounterBlocked
+	// NOT_ACTIVE (the combat has not begun), ENCOUNTER_ENDED or CONCENTRATION_SAVE_PENDING (a save of this combatant
+	// already waits).
+	AskConcentrationSave(context.Context, *connect.Request[v1.AskConcentrationSaveRequest]) (*connect.Response[v1.AskConcentrationSaveResponse], error)
 	// ListCombatLog returns the combat log ("Registro do combate"), latest
 	// first, grouped by round. Every entry is structured: the app writes the
 	// sentence. A player only gets the entries about what they see: nothing
@@ -2336,6 +2355,12 @@ func NewCombatServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(combatServiceMethods.ByName("ResolveConcentrationSave")),
 			connect.WithClientOptions(opts...),
 		),
+		askConcentrationSave: connect.NewClient[v1.AskConcentrationSaveRequest, v1.AskConcentrationSaveResponse](
+			httpClient,
+			baseURL+CombatServiceAskConcentrationSaveProcedure,
+			connect.WithSchema(combatServiceMethods.ByName("AskConcentrationSave")),
+			connect.WithClientOptions(opts...),
+		),
 		listCombatLog: connect.NewClient[v1.ListCombatLogRequest, v1.ListCombatLogResponse](
 			httpClient,
 			baseURL+CombatServiceListCombatLogProcedure,
@@ -2463,6 +2488,7 @@ type combatServiceClient struct {
 	answerReaction           *connect.Client[v1.AnswerReactionRequest, v1.AnswerReactionResponse]
 	markReactionRolling      *connect.Client[v1.MarkReactionRollingRequest, v1.MarkReactionRollingResponse]
 	resolveConcentrationSave *connect.Client[v1.ResolveConcentrationSaveRequest, v1.ResolveConcentrationSaveResponse]
+	askConcentrationSave     *connect.Client[v1.AskConcentrationSaveRequest, v1.AskConcentrationSaveResponse]
 	listCombatLog            *connect.Client[v1.ListCombatLogRequest, v1.ListCombatLogResponse]
 	getCombatHighlights      *connect.Client[v1.GetCombatHighlightsRequest, v1.GetCombatHighlightsResponse]
 	requestRollMode          *connect.Client[v1.RequestRollModeRequest, v1.RequestRollModeResponse]
@@ -2744,6 +2770,11 @@ func (c *combatServiceClient) MarkReactionRolling(ctx context.Context, req *conn
 // ResolveConcentrationSave calls meurpg.play.v1.CombatService.ResolveConcentrationSave.
 func (c *combatServiceClient) ResolveConcentrationSave(ctx context.Context, req *connect.Request[v1.ResolveConcentrationSaveRequest]) (*connect.Response[v1.ResolveConcentrationSaveResponse], error) {
 	return c.resolveConcentrationSave.CallUnary(ctx, req)
+}
+
+// AskConcentrationSave calls meurpg.play.v1.CombatService.AskConcentrationSave.
+func (c *combatServiceClient) AskConcentrationSave(ctx context.Context, req *connect.Request[v1.AskConcentrationSaveRequest]) (*connect.Response[v1.AskConcentrationSaveResponse], error) {
+	return c.askConcentrationSave.CallUnary(ctx, req)
 }
 
 // ListCombatLog calls meurpg.play.v1.CombatService.ListCombatLog.
@@ -4332,6 +4363,22 @@ type CombatServiceHandler interface {
 	//
 	// Errors: as AnswerReaction.
 	ResolveConcentrationSave(context.Context, *connect.Request[v1.ResolveConcentrationSaveRequest]) (*connect.Response[v1.ResolveConcentrationSaveResponse], error)
+	// AskConcentrationSave asks the Constitution saving throw of a combatant that concentrates on a
+	// spell, for damage the master took from it by hand (AdjustCombatantHitPoints,
+	// PlayService.AdjustCharacterVitals), which asks none by itself. The master only. For a player's
+	// character it opens the window a damage opens, which its owner answers
+	// (ResolveConcentrationSave). For an NPC or a creature the app rolls it at once and answers the
+	// die, except for an NPC with a use of Legendary Resistance left, whose window stays open for the
+	// master, who chooses it there. A save that waits holds the combat, except that of a hidden NPC, which holds
+	// nothing; answered once the NPC is no longer hidden, it is told and logged as any save's. The log has a line for the ask, the master's alone while the save
+	// waits, with `undoable` set while it is the last action: UndoLastAction closes a window nobody answered, and gives back
+	// the concentration that a save rolled by the call ended.
+	//
+	// Errors: `invalid_argument` (damage not 1 to 9,999), `not_found`, `permission_denied` (not the
+	// master), `failed_precondition` when the combatant does not concentrate, and EncounterBlocked
+	// NOT_ACTIVE (the combat has not begun), ENCOUNTER_ENDED or CONCENTRATION_SAVE_PENDING (a save of this combatant
+	// already waits).
+	AskConcentrationSave(context.Context, *connect.Request[v1.AskConcentrationSaveRequest]) (*connect.Response[v1.AskConcentrationSaveResponse], error)
 	// ListCombatLog returns the combat log ("Registro do combate"), latest
 	// first, grouped by round. Every entry is structured: the app writes the
 	// sentence. A player only gets the entries about what they see: nothing
@@ -4899,6 +4946,12 @@ func NewCombatServiceHandler(svc CombatServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(combatServiceMethods.ByName("ResolveConcentrationSave")),
 		connect.WithHandlerOptions(opts...),
 	)
+	combatServiceAskConcentrationSaveHandler := connect.NewUnaryHandler(
+		CombatServiceAskConcentrationSaveProcedure,
+		svc.AskConcentrationSave,
+		connect.WithSchema(combatServiceMethods.ByName("AskConcentrationSave")),
+		connect.WithHandlerOptions(opts...),
+	)
 	combatServiceListCombatLogHandler := connect.NewUnaryHandler(
 		CombatServiceListCombatLogProcedure,
 		svc.ListCombatLog,
@@ -5077,6 +5130,8 @@ func NewCombatServiceHandler(svc CombatServiceHandler, opts ...connect.HandlerOp
 			combatServiceMarkReactionRollingHandler.ServeHTTP(w, r)
 		case CombatServiceResolveConcentrationSaveProcedure:
 			combatServiceResolveConcentrationSaveHandler.ServeHTTP(w, r)
+		case CombatServiceAskConcentrationSaveProcedure:
+			combatServiceAskConcentrationSaveHandler.ServeHTTP(w, r)
 		case CombatServiceListCombatLogProcedure:
 			combatServiceListCombatLogHandler.ServeHTTP(w, r)
 		case CombatServiceGetCombatHighlightsProcedure:
@@ -5322,6 +5377,10 @@ func (UnimplementedCombatServiceHandler) MarkReactionRolling(context.Context, *c
 
 func (UnimplementedCombatServiceHandler) ResolveConcentrationSave(context.Context, *connect.Request[v1.ResolveConcentrationSaveRequest]) (*connect.Response[v1.ResolveConcentrationSaveResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("meurpg.play.v1.CombatService.ResolveConcentrationSave is not implemented"))
+}
+
+func (UnimplementedCombatServiceHandler) AskConcentrationSave(context.Context, *connect.Request[v1.AskConcentrationSaveRequest]) (*connect.Response[v1.AskConcentrationSaveResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("meurpg.play.v1.CombatService.AskConcentrationSave is not implemented"))
 }
 
 func (UnimplementedCombatServiceHandler) ListCombatLog(context.Context, *connect.Request[v1.ListCombatLogRequest]) (*connect.Response[v1.ListCombatLogResponse], error) {

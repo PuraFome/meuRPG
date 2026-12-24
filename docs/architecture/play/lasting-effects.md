@@ -29,7 +29,7 @@ Code in `lasting_effects_clock.go`.
 - **End of a turn.** `EndTurn` ends the combatant's part, opens one `EFFECT_SAVE` reaction window for each effect that asks an end-of-turn save (ordered by effect id), and returns while any is open; `settleReactions` calls `releaseHeldTurn`, which passes the turn once none is open.
   `RollEffectSave` closes its window first and then resolves the effect (a pass ends it), so the window never closes twice.
   A window whose effect ended closes with `EFFECT_ENDED` or `CASTER_LOST_CONCENTRATION`.
-- **Damage at the end of a turn.** An effect with a `turn_trigger` whose clock ends at the end of its target's turn (Acid Arrow, `until_end_of_turn_of`) lands its damage as the clock runs out: `effectsBeforeTurn` calls `dealDamageAtEnd` before it ends the row, on a target that still stands, through the target's resistance (an NPC takes it at once, a player's character's waits for the master).
+- **Damage at the end of a turn.** An effect with a `turn_trigger` whose clock ends at the end of its target's turn (Acid Arrow, `until_end_of_turn_of`) lands its damage as the clock runs out: `effectsBeforeTurn` calls `dealDamageAtEnd` before it ends the row, on a target that still stands, through the target's resistance (an NPC takes it at once, a player's character's waits for the master with the steps the master applies).
   The row shows the trigger with phase `END`.
   A target that went down, an effect the master ended and an undone cast leave nothing to land.
 - **Start of a turn.** `startTurn` first ends what ends at the start (`effectsBeforeTurn`), then rolls the damage of a turn trigger once for the creature (`effectsAfterTurnStart`) and opens the start saves.
@@ -85,7 +85,7 @@ Temporary hit points, Aid's raise of the maximum, the master's correction and re
 ## Outside a combat
 
 `castCharacterEffects` writes the rows when a cast that lasts takes effect (`takeEffect`), and `closeCast` deletes the cast's rows with it (`endCharacterEffectsOfCast`).
-`AdvanceGameTime`, a finished long cast and `TakeRest` move game time on (`advanceGameTime`); an effect whose seconds run out is deleted.
+`AdvanceGameTime`, a finished long cast and `TakeRest` move game time on (`advanceGameTime`); an effect whose seconds run out is deleted, and a concentration spell whose time runs out ends (see [Casting](casting.md)).
 `checkModeOf` (scene checks, puzzle hints, trap searches, the checks and saves the master asks for) reads the character's rows when it is not a combatant (`outsideModeOf`): conditions, exhaustion, the advantage on saves, the dice (Bless, Bane) and the fixed bonuses (Pass without Trace) go in the roll, and `checkMode.shownCheck` writes the sources.
 An asked check or save keeps them as notes of the roll instead (`checkMode.effectNotes`; see [Contests](contests.md#asking-for-a-roll-the-group-check)), and `spendOnceEffects` ends a Guidance or Resistance when the roll is written.
 Aid's bonus to the maximum is not a `character_effects` row: it is `character_vitals.hit_points_max_bonus`, raised when the cast takes effect and lowered by `closeCast` (`takeBackMaxHP`), with the arithmetic of `casting_aid.go` shared with the combat's `raiseMaxHP` and `endAid`.
@@ -196,7 +196,7 @@ A table spell writes none of `attacked_disadvantage`, `duplicates`, `weapon_bonu
   They join the other sources of `Resolve`, so advantage and disadvantage cancel as usual.
 - **`resistance`.**
   `modifiersOf` adds the resistance, immunity and vulnerability of the effect to the steps of the damage (`effectResistancesOf`).
-  Damage that is not an attack goes through `withEffectResistances`.
+  Damage that is not an attack goes through the same steps (`settleDamage`), and outside a combat a trap's does too (`outsideSteps`).
   `nonmagical_bps` covers only the damage of a nonmagical attack.
   A step of an effect the master hides reads "Outra fonte" to everyone but the master (`Modifier.Hidden`).
 - **`temp_hp`.**
@@ -292,7 +292,7 @@ How the hit uses it is in [Attacks and damage](attacks-and-damage.md#a-spells-hi
   The marked creature is named from `LastingEffect.marked_combatant_id` through the viewer's combatant list; with the id empty or the creature not in the list, the card and the line say "no alvo marcado".
   After a miss, the attack sheet adds "<efeito> continua esperando o próximo golpe com arma que acertar." (or "... corpo a corpo ...") for each of the caster's pending `next_hit` and `next_melee_hit` rows (`waitingHitLines`); an `each_hit` or `marked_target` row has no such line.
 - **When the concentration ends it.**
-  The caster's own line is the conditions line with `concentration_ended`; its `concentration_ended_key` holds the spell for the master and the caster's player.
+  The caster's own line is the conditions line with `concentration_ended`; its `concentration_ended_key` holds the spell for the master and the caster's player. Being incapacitated ends it on every road (see [Attacks and damage](attacks-and-damage.md#conditions-and-concentration)).
   The effect's line is an `EFFECT` entry with change `ENDED`, reason `concentration`, the effect's key and name and the caster as actor; it follows the effect's visibility (hidden or `owner`: no other player reads it).
   The effect's line carries `unused` (`CombatLogEffect.unused`): true when the ended casting held an on-hit effect (a `weapon_hit_damage` modifier of any trigger) that no hit used, so the line reads "acabou sem golpe". A `next_hit` and a `next_melee_hit` are used when they have a `spent_at`; an `each_hit` and a `marked_target` are never spent, so they count as used when a rolled or applied damage holds a roll of the row (`endedUnused`).
   False when a hit spent the row, or the effect is not an on-hit one.

@@ -6817,6 +6817,45 @@ func (q *Queries) InsertTrapPendingDamage(ctx context.Context, arg InsertTrapPen
 	return i, err
 }
 
+const isAtEndOfShortRest = `-- name: IsAtEndOfShortRest :one
+SELECT COALESCE((
+    SELECT r.payload ->> 'kind' = 'short' AND NOT EXISTS (
+        SELECT 1 FROM session_events AS b
+        WHERE b.game_session_id = r.game_session_id AND b.kind = 'combat_begun' AND b.seq > r.seq
+    )
+    FROM session_events AS r
+    WHERE r.game_session_id = $1 AND r.kind = 'rest_taken'
+    ORDER BY r.seq DESC
+    LIMIT 1
+), FALSE)::BOOL AS at_end
+`
+
+// Whether a short rest has just ended in the session: its latest rest is a short one and no
+// combat has begun since it (a combat still in setup has no combat_begun event).
+func (q *Queries) IsAtEndOfShortRest(ctx context.Context, gameSessionID string) (bool, error) {
+	row := q.db.QueryRow(ctx, isAtEndOfShortRest, gameSessionID)
+	var at_end bool
+	err := row.Scan(&at_end)
+	return at_end, err
+}
+
+const isCharacterRaging = `-- name: IsCharacterRaging :one
+SELECT EXISTS (
+    SELECT 1 FROM combatant_states cs
+    JOIN combatants c ON c.id = cs.combatant_id
+    JOIN encounters e ON e.id = c.encounter_id
+    WHERE c.character_id = $1 AND cs.kind = 'rage' AND e.status <> 'ended'
+)
+`
+
+// Says one of the character's combatants, in a combat that is not ended, is in a rage.
+func (q *Queries) IsCharacterRaging(ctx context.Context, characterID string) (bool, error) {
+	row := q.db.QueryRow(ctx, isCharacterRaging, characterID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const joinCombatantTurn = `-- name: JoinCombatantTurn :exec
 UPDATE combatants
 SET creature_spent = creature_spent - 'legendary_actions', movement_used_ft = 0, movement_used_dft = 0, last_move_dft = 0, dashed = false, disengaged = false, jump_doubled = false, mount_move_used = false, action_surged = false, spell_cast = false, bonus_spell_cast = false, action_used = false, bonus_action_used = false, object_interaction_used = false,
@@ -12481,10 +12520,11 @@ func (q *Queries) SetPendingDamageGroupSum(ctx context.Context, arg SetPendingDa
 	return i, err
 }
 
-const setPendingDamageLanding = `-- name: SetPendingDamageLanding :exec
+const setPendingDamageLanding = `-- name: SetPendingDamageLanding :one
 UPDATE pending_damages
 SET amount = $2
 WHERE id = $1
+RETURNING id, encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, faces, physical, amount, created_at, resolved_at, cast_id, healing, half, applied_amount, attack_total, roll_total, attack_armor_class, trap_point_id, critical_max, critical_max_rule, taken, extra_dice, parts, part_rolls, steps, landed_before, after_steps, effect_source_key, savage_dice, counted_dice, awaited_damage_type_key, figure
 `
 
 type SetPendingDamageLandingParams struct {
@@ -12494,9 +12534,50 @@ type SetPendingDamageLandingParams struct {
 
 // The damage that lands, changed on its own: a monk's Slow Fall took points off a
 // fall (and an undo of it puts them back).
-func (q *Queries) SetPendingDamageLanding(ctx context.Context, arg SetPendingDamageLandingParams) error {
-	_, err := q.db.Exec(ctx, setPendingDamageLanding, arg.ID, arg.Amount)
-	return err
+func (q *Queries) SetPendingDamageLanding(ctx context.Context, arg SetPendingDamageLandingParams) (PendingDamage, error) {
+	row := q.db.QueryRow(ctx, setPendingDamageLanding, arg.ID, arg.Amount)
+	var i PendingDamage
+	err := row.Scan(
+		&i.ID,
+		&i.EncounterID,
+		&i.AttackerID,
+		&i.TargetID,
+		&i.AttackKey,
+		&i.Status,
+		&i.Critical,
+		&i.DiceCount,
+		&i.DiceSides,
+		&i.DiceBonus,
+		&i.DamageType,
+		&i.Faces,
+		&i.Physical,
+		&i.Amount,
+		&i.CreatedAt,
+		&i.ResolvedAt,
+		&i.CastID,
+		&i.Healing,
+		&i.Half,
+		&i.AppliedAmount,
+		&i.AttackTotal,
+		&i.RollTotal,
+		&i.AttackArmorClass,
+		&i.TrapPointID,
+		&i.CriticalMax,
+		&i.CriticalMaxRule,
+		&i.Taken,
+		&i.ExtraDice,
+		&i.Parts,
+		&i.PartRolls,
+		&i.Steps,
+		&i.LandedBefore,
+		&i.AfterSteps,
+		&i.EffectSourceKey,
+		&i.SavageDice,
+		&i.CountedDice,
+		&i.AwaitedDamageTypeKey,
+		&i.Figure,
+	)
+	return i, err
 }
 
 const setPendingDamageParts = `-- name: SetPendingDamageParts :exec

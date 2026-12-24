@@ -8,6 +8,7 @@ import (
 
 	campaignsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/campaigns/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // The characterization of the calls that follow a contest (RespondContest, ResolveShove,
@@ -268,7 +269,7 @@ func TestRespondContestOfAPlayerDefender(t *testing.T) {
 	if roll.GetSkill() != answerSkillAcrobats || roll.GetTotal() != 11 || !roll.GetRolledByMaster() || done.GetContest().GetWinner() != playv1.ContestWinner_CONTEST_WINNER_INITIATOR {
 		t.Errorf("answer = %v, want Acrobatics 11 and the Hobgoblin the winner", done.GetContest())
 	}
-	if !c.hasCondition(t, "Brisa", condGrappled) {
+	if !c.hasCondition(t, "Brisa", contestrule.CondGrappled) {
 		t.Error("Brisa is not Grappled after losing")
 	}
 	want := []string{"CONTEST_LOG_LINE_GRAPPLED " + c.hob + ">Brisa"} // newest first
@@ -300,7 +301,7 @@ func TestRespondContestDefaultsTheSkillToAthletics(t *testing.T) {
 	if roll.GetSkill() != answerSkillAthletics || roll.GetTotal() != 15 || !roll.GetPhysical() || res.GetContest().GetWinner() != playv1.ContestWinner_CONTEST_WINNER_DEFENDER {
 		t.Errorf("answer = %v, want a typed Athletics 15 won by the defender", res.GetContest())
 	}
-	if c.hasCondition(t, c.hob, condGrappled) {
+	if c.hasCondition(t, c.hob, contestrule.CondGrappled) {
 		t.Error("the defender's win grappled it")
 	}
 	if got := c.answerLines(t, a.caio); !slices.Equal(got, []string{"CONTEST_LOG_LINE_GRAPPLE_FAILED Toren>" + c.hob}) {
@@ -350,7 +351,7 @@ func TestRespondContestOfAnEscapeAndAShove(t *testing.T) {
 		r.InitiatorId, r.Purpose = c.id(t, c.hob), purposeEscapeP
 	}).GetContest()
 	c.mustRespond(t, a.caio, esc.GetId(), answerSkillAcrobats, 15)
-	if !c.hasCondition(t, c.hob, condGrappled) {
+	if !c.hasCondition(t, c.hob, contestrule.CondGrappled) {
 		t.Fatal("a failed escape freed the Hobgoblin")
 	}
 	if got := c.answerLines(t, a.caio); got[0] != "CONTEST_LOG_LINE_ESCAPE_FAILED "+c.hob+">Toren" {
@@ -420,7 +421,7 @@ func TestResolveShoveRefusals(t *testing.T) {
 	if v := c.answerContestOf(t, id); v.GetStatus() != playv1.ContestStatus_CONTEST_STATUS_AWAITING_OUTCOME || !v.GetYouChoose() {
 		t.Fatalf("a refused choice changed the shove: %v", v)
 	}
-	if c.hasCondition(t, c.hob, condProne) || c.square(t, c.hob) != [2]int32{4, 3} {
+	if c.hasCondition(t, c.hob, contestrule.CondProne) || c.square(t, c.hob) != [2]int32{4, 3} {
 		t.Error("a refused choice moved or knocked down the Hobgoblin")
 	}
 
@@ -465,13 +466,13 @@ func TestResolveShoveByAPlayerThatDefendsIsRefused(t *testing.T) {
 	wantRefusal(t, "the defender choosing", err, connect.CodePermissionDenied, "only the one that won the shove or the master may do this")
 	_, err = c.shoveWith(t, a.caio, shove.GetId(), playv1.ShoveOutcome_SHOVE_OUTCOME_PRONE, nil)
 	wantRefusal(t, "a player outside the shove", err, connect.CodeNotFound, "contest not found")
-	if c.hasCondition(t, "Brisa", condProne) {
+	if c.hasCondition(t, "Brisa", contestrule.CondProne) {
 		t.Fatal("a refused choice knocked Brisa down")
 	}
 
 	// The master chooses for his NPC; the log says it to everyone.
 	c.mustShove(t, a.master, shove.GetId(), playv1.ShoveOutcome_SHOVE_OUTCOME_PRONE)
-	if !c.hasCondition(t, "Brisa", condProne) {
+	if !c.hasCondition(t, "Brisa", contestrule.CondProne) {
 		t.Error("Brisa is not Derrubada")
 	}
 	for _, u := range []*user{a.master, a.bia, a.caio} {
@@ -507,7 +508,7 @@ func TestResolveShovePushOffTheMapIsBlockedByAWall(t *testing.T) {
 	if got := res.GetContest().GetShoveOutcome(); got != playv1.ShoveOutcome_SHOVE_OUTCOME_STAYS {
 		t.Errorf("outcome = %v, want STAYS", got)
 	}
-	if c.square(t, c.hob) != [2]int32{19, 3} || c.hasCondition(t, c.hob, condProne) {
+	if c.square(t, c.hob) != [2]int32{19, 3} || c.hasCondition(t, c.hob, contestrule.CondProne) {
 		t.Errorf("a push that stays moved or knocked down the Hobgoblin: %v", c.square(t, c.hob))
 	}
 }
@@ -584,7 +585,7 @@ func TestCloseContestClosesWhatWaits(t *testing.T) {
 	if got := c.state(t, a.caio).GetContests(); len(got) != 1 || got[0].GetStatus() != playv1.ContestStatus_CONTEST_STATUS_CLOSED {
 		t.Errorf("Toren reads %v, want the contest closed", got)
 	}
-	if c.hasCondition(t, c.hob, condGrappled) {
+	if c.hasCondition(t, c.hob, contestrule.CondGrappled) {
 		t.Error("closing grappled")
 	}
 
@@ -646,7 +647,7 @@ func TestReleaseGrappleRefusals(t *testing.T) {
 	wantRefusal(t, "a player who is not the grappler's", err, connect.CodePermissionDenied, "only the combatant's player or the master may do this")
 	_, err = c.releaseWith(t, a.bia, of(c.hob))
 	wantRefusal(t, "the other player who is not the grappler's", err, connect.CodePermissionDenied, "only the combatant's player or the master may do this")
-	if !c.hasCondition(t, c.hob, condGrappled) {
+	if !c.hasCondition(t, c.hob, contestrule.CondGrappled) {
 		t.Fatal("a refused release freed the Hobgoblin")
 	}
 
@@ -678,7 +679,7 @@ func TestReleaseGrappleLetsGoWithoutAnAction(t *testing.T) {
 	if res.GetEncounter() == nil {
 		t.Fatal("ReleaseGrapple() answered no encounter")
 	}
-	if c.hasCondition(t, c.hob, condGrappled) {
+	if c.hasCondition(t, c.hob, contestrule.CondGrappled) {
 		t.Error("the Hobgoblin is still Grappled after the release")
 	}
 	if g := c.state(t, a.master).GetGrapples(); len(g) != 0 {
@@ -703,7 +704,7 @@ func TestReleaseGrappleLetsGoWithoutAnAction(t *testing.T) {
 	if _, err := c.releaseWith(t, a.master, func(r *playv1.ReleaseGrappleRequest) { r.GrappledId = c.id(t, "Brisa") }); err != nil {
 		t.Fatalf("ReleaseGrapple(master) error = %v", err)
 	}
-	if c.hasCondition(t, "Brisa", condGrappled) {
+	if c.hasCondition(t, "Brisa", contestrule.CondGrappled) {
 		t.Error("Brisa is still Grappled after the master let go")
 	}
 }
@@ -719,7 +720,7 @@ func TestAHoldEndsWhenTheMasterTakesTheConditionOff(t *testing.T) {
 	if g := c.state(t, a.master).GetGrapples(); len(g) != 0 {
 		t.Errorf("the hold stays after the condition went: %v", g)
 	}
-	if c.hasCondition(t, c.hob, condGrappled) {
+	if c.hasCondition(t, c.hob, contestrule.CondGrappled) {
 		t.Error("the condition came back")
 	}
 
@@ -781,10 +782,10 @@ func TestContestRollHelpOfAnAllyGivesAdvantageOnceAndIsUsed(t *testing.T) {
 	c := a.arena(t, arenaPlan{})
 	// Brisa's turn comes after Toren's: Toren helps Brisa? No: Brisa helps Toren on his next Athletics check.
 	c.advance(t, "Brisa")
-	if _, err := c.helpCheck(t, a.bia, "Brisa", "Toren", skillAthletics); err != nil {
+	if _, err := c.helpCheck(t, a.bia, "Brisa", "Toren", contestrule.SkillAthletics); err != nil {
 		t.Fatalf("Help() error = %v", err)
 	}
-	if got := c.state(t, a.caio).GetHelps(); len(got) != 1 || got[0].GetTaskKey() != skillAthletics {
+	if got := c.state(t, a.caio).GetHelps(); len(got) != 1 || got[0].GetTaskKey() != contestrule.SkillAthletics {
 		t.Fatalf("Toren reads helps %v, want the one for Athletics", got)
 	}
 	c.advance(t, c.hob)
