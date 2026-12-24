@@ -87,17 +87,36 @@ func (bg *budget) feature(path string, f *TableFeature) error {
 	for i := range f.Effects {
 		e := &f.Effects[i]
 		at := fmt.Sprintf("%s.effects[%d]", path, i)
-		if len(e.Tags) > maxEffectList || len(e.Targets) > maxEffectList || len(e.From) > maxEffectList || len(e.Spells) > maxEffectList {
-			return ovErr(f.Key, "an effect lists at most %d tags, targets, options or spells (the limit)", maxEffectList).at(at, ReasonLimit)
-		}
-		if utf8.RuneCountInString(e.TextPT) > maxTextRunes {
-			return ovErr(f.Key, "an effect text has more than %d characters", maxTextRunes).at(at+".text_pt", ReasonText)
+		if field, reason, msg := effectBounds(e); field != "" {
+			// A list is refused at the effect, the text at its own field.
+			if reason == ReasonText {
+				return ovErr(f.Key, "%s", msg).at(at+"."+field, reason)
+			}
+			return ovErr(f.Key, "%s", msg).at(at, reason)
 		}
 		if err := bg.add(at, 1, e.Value, e.When, e.Max); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// effectBounds names the field of an effect that is over the bounds of its lists or of its text, with the reason
+// and the message ("" when it is within them).
+func effectBounds(e *Effect) (field, reason, msg string) {
+	lists := []struct {
+		field string
+		n     int
+	}{{"tags", len(e.Tags)}, {"targets", len(e.Targets)}, {"from", len(e.From)}, {"spells", len(e.Spells)}}
+	for _, l := range lists {
+		if l.n > maxEffectList {
+			return l.field, ReasonLimit, fmt.Sprintf("an effect lists at most %d tags, targets, options or spells (the limit)", maxEffectList)
+		}
+	}
+	if utf8.RuneCountInString(e.TextPT) > maxTextRunes {
+		return "text_pt", ReasonText, fmt.Sprintf("an effect text has more than %d characters", maxTextRunes)
+	}
+	return "", "", ""
 }
 
 // casting counts the Spellcasting effect the engine writes for a casting class
@@ -277,12 +296,28 @@ func (bg *budget) creatures(o *Overlay) error {
 		if len(tc.Attacks) > MaxCreatureAttacks {
 			return ovErr(tc.Key, "%d attacks; the limit is %d per creature", len(tc.Attacks), MaxCreatureAttacks).at(path+".attacks", ReasonLimit)
 		}
+		if err := creatureRiderBounds(path, tc); err != nil {
+			return err
+		}
 		formulas := []string{tc.HitPointsFormula, tc.ArmorClassFormula, tc.DamageBonusFormula, tc.AttackBonusFormula}
 		for _, a := range tc.Attacks {
 			formulas = append(formulas, a.ToHit, a.DamageBonus)
 		}
 		if err := bg.add(path, 0, formulas...); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// creatureRiderBounds refuses the hit_rider of an attack of tc that is over the bounds of a feature's effect.
+func creatureRiderBounds(path string, tc *TableCreature) error {
+	for i, a := range tc.Attacks {
+		if a.HitRider == nil {
+			continue
+		}
+		if field, reason, msg := effectBounds(a.HitRider); field != "" {
+			return ovErr(tc.Key, "%s", msg).at(fmt.Sprintf("%s.attacks[%d].hit_rider.%s", path, i, field), reason)
 		}
 	}
 	return nil

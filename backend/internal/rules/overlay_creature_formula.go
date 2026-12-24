@@ -50,8 +50,9 @@ type TableCreatureAttack struct {
 	DiceCount, DiceSides           int
 	DamageBonus, DamageType, ToHit string
 	// HitRider is the push or the pull a hit of this attack offers the creature's owner, nil for none. It is a
-	// hit_rider effect of the feature's shape, without line, while, when and hit_effect.
-	HitRider *Effect `json:",omitempty"`
+	// hit_rider effect of the feature's shape, without line, while, when and hit_effect. The snapshot of a
+	// creature's numbers does not hold it: the entry's own is the one that counts (creatureSpec.trusted).
+	HitRider *Effect `json:"-"`
 }
 
 // creatureSpec is a table creature as the content keeps it: the static adjustments and the compiled

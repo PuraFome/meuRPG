@@ -1,6 +1,7 @@
 package rules
 
 import (
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -118,5 +119,70 @@ func TestACreaturesHitRiderRefusalNamesItsField(t *testing.T) {
 				t.Errorf("refused at %+v, want %s (%s) saying %q", oe.Violations(), want, tc.reason, tc.says)
 			}
 		})
+	}
+}
+
+// A creature's hit_rider has the bounds a feature's effect has, whether the entry is being written or only read.
+func TestACreaturesHitRiderHasTheBoundsOfAFeaturesEffect(t *testing.T) {
+	t.Parallel()
+	long := slices.Repeat([]string{"x"}, maxEffectList+1)
+	cases := []struct {
+		field, reason string
+		edit          func(e *Effect)
+	}{
+		{".text_pt", ReasonText, func(e *Effect) { e.TextPT = strings.Repeat("a", maxTextRunes+1) }},
+		{".tags", ReasonLimit, func(e *Effect) { e.Tags = long }},
+		{".targets", ReasonLimit, func(e *Effect) { e.Targets = long }},
+		{".from", ReasonLimit, func(e *Effect) { e.From = long }},
+		{".spells", ReasonLimit, func(e *Effect) { e.Spells = long }},
+	}
+	for _, tc := range cases {
+		for name, strict := range map[string][]string{"written": {swarmLord}, "read": nil} {
+			t.Run(tc.field+" "+name, func(t *testing.T) {
+				t.Parallel()
+				push := pushEffect(10)
+				tc.edit(push)
+				o := creatureOverlay(pushingCreature(push))
+				o.Strict = strict
+				_, err := loadForTest(t).With(o)
+				var oe *OverlayError
+				if !errors.As(err, &oe) {
+					t.Fatalf("error = %v, want a refusal", err)
+				}
+				if want := "creatures[0].attacks[0].hit_rider" + tc.field; oe.Field != want || oe.Reason != tc.reason {
+					t.Errorf("error = %v (field %s, %s), want %s %s", err, oe.Field, oe.Reason, want, tc.reason)
+				}
+			})
+		}
+	}
+}
+
+// The stored snapshot of a creature's numbers does not hold the rider: the entry's own is what it offers.
+func TestASnapshotOfACreatureHoldsNoHitRider(t *testing.T) {
+	t.Parallel()
+	push := pushEffect(10)
+	push.TextPT = "O tiro empurra."
+	c := withOverlay(t, creatureOverlay(pushingCreature(push)))
+	snap, found := c.ResolveCreature(swarmLord, owner(5, 3, nil, nil), 0)
+	if !found {
+		t.Fatal("not resolved")
+	}
+	raw, err := json.Marshal(snap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "HitRider") || strings.Contains(string(raw), push.TextPT) {
+		t.Errorf("snapshot = %s, want no hit_rider", raw)
+	}
+	var stored ResolvedCreature
+	if err := json.Unmarshal(raw, &stored); err != nil {
+		t.Fatal(err)
+	}
+	d, _, ok := c.ResolvedDerived(stored)
+	if !ok {
+		t.Fatal("no sheet")
+	}
+	if got := ridersOf(t, d); len(got) != 1 || got[0].TextPT != push.TextPT || got[0].ForcedMoveFt != 10 {
+		t.Errorf("hit riders = %+v, want the entry's push", got)
 	}
 }
