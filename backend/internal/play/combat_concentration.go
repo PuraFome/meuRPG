@@ -424,6 +424,7 @@ func concentrationResultOf(ev actionEvent) *playv1.ConcentrationSaveResult {
 		}
 	}
 	out.Save = ev.Mark(diceRoll(clamp32(len(faces), 1, 2), 20, faces, re.SaveBonus, ev.Total, ev.Physical))
+	out.Save.CountedIndex = ev.Counted
 	out.Save.Rerolled = ev.rerolls()
 	out.BonusDice = bonusDiceOf(ev)
 	return out
@@ -642,6 +643,7 @@ func recordConcentrationRoll(ev *actionEvent, run *concentrationRun, gate gateRe
 	run.result = &playv1.ConcentrationSaveResult{
 		Save: ev.Mark(diceRoll(clamp32(len(roll.Faces), 1, 2), 20, faces32(roll.Faces), re.SaveBonus, ev.Total, roll.Physical)), Dc: dc, Kept: kept, SpellKey: spell,
 	}
+	run.result.Save.CountedIndex = ev.Counted
 	run.result.Save.Rerolled = rerollsOf(gate.Lucky, gate.Indomitable)
 	if gate.Bonus != nil {
 		run.result.BonusDice = []*playv1.BonusDie{gate.Bonus}

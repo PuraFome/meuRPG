@@ -42,10 +42,10 @@ func TestATrapFromBeforeTheFightAsksTheSaveOfASpellCarriedIntoIt(t *testing.T) {
 	a, _ := barkedDruid(t)
 	id := waitingTrapDamage(t, a, a.bri, 24)
 	e := a.closeFight(t)
-	if a.concentratingOn(t, "Brisa") == "" {
-		t.Fatal("Brisa does not concentrate in the fight, want the spell carried into it")
+	if a.concentratingOn(t, "Sálvia") == "" {
+		t.Fatal("Sálvia does not concentrate in the fight, want the spell carried into it")
 	}
-	a.wantTrapAsksTheCombat(t, e, a.bri, "Brisa", id, 24, 12)
+	a.wantTrapAsksTheCombat(t, e, a.bri, "Sálvia", id, 24, 12)
 }
 
 func TestATrapFromBeforeTheFightAsksNothingOfACombatantThatDoesNotConcentrate(t *testing.T) {
