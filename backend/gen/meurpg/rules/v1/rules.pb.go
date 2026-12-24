@@ -815,6 +815,71 @@ func (DailyChoiceKind) EnumDescriptor() ([]byte, []int) {
 	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{12}
 }
 
+// DamageFigureKind says when a damage figure of a stat block's attack holds (DamageFigure.kind): what its text gives after "or".
+type DamageFigureKind int32
+
+const (
+	// The figure the SRD lists first, which the attack rolls when none of the others holds.
+	DamageFigureKind_DAMAGE_FIGURE_KIND_UNSPECIFIED DamageFigureKind = 0
+	// A melee attack made with the weapon in both hands.
+	DamageFigureKind_DAMAGE_FIGURE_KIND_TWO_HANDS DamageFigureKind = 1
+	// The creature is enlarged.
+	DamageFigureKind_DAMAGE_FIGURE_KIND_ENLARGED DamageFigureKind = 2
+	// The creature is in its Small or Medium form.
+	DamageFigureKind_DAMAGE_FIGURE_KIND_SMALL_OR_MEDIUM_FORM DamageFigureKind = 3
+	// The swarm has half of its hit points or fewer.
+	DamageFigureKind_DAMAGE_FIGURE_KIND_HALF_HIT_POINTS DamageFigureKind = 4
+	// The weapon is thrown past the melee reach.
+	DamageFigureKind_DAMAGE_FIGURE_KIND_THROWN DamageFigureKind = 5
+)
+
+// Enum value maps for DamageFigureKind.
+var (
+	DamageFigureKind_name = map[int32]string{
+		0: "DAMAGE_FIGURE_KIND_UNSPECIFIED",
+		1: "DAMAGE_FIGURE_KIND_TWO_HANDS",
+		2: "DAMAGE_FIGURE_KIND_ENLARGED",
+		3: "DAMAGE_FIGURE_KIND_SMALL_OR_MEDIUM_FORM",
+		4: "DAMAGE_FIGURE_KIND_HALF_HIT_POINTS",
+		5: "DAMAGE_FIGURE_KIND_THROWN",
+	}
+	DamageFigureKind_value = map[string]int32{
+		"DAMAGE_FIGURE_KIND_UNSPECIFIED":          0,
+		"DAMAGE_FIGURE_KIND_TWO_HANDS":            1,
+		"DAMAGE_FIGURE_KIND_ENLARGED":             2,
+		"DAMAGE_FIGURE_KIND_SMALL_OR_MEDIUM_FORM": 3,
+		"DAMAGE_FIGURE_KIND_HALF_HIT_POINTS":      4,
+		"DAMAGE_FIGURE_KIND_THROWN":               5,
+	}
+)
+
+func (x DamageFigureKind) Enum() *DamageFigureKind {
+	p := new(DamageFigureKind)
+	*p = x
+	return p
+}
+
+func (x DamageFigureKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (DamageFigureKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_meurpg_rules_v1_rules_proto_enumTypes[13].Descriptor()
+}
+
+func (DamageFigureKind) Type() protoreflect.EnumType {
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[13]
+}
+
+func (x DamageFigureKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use DamageFigureKind.Descriptor instead.
+func (DamageFigureKind) EnumDescriptor() ([]byte, []int) {
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{13}
+}
+
 // VersatileGrip says how a versatile weapon is held. The sheet has no hand for each piece of gear, so the
 // gear and the Dueling style decide: both hands when no shield and no other weapon is equipped and the
 // character has no Dueling, one hand otherwise.
@@ -862,11 +927,11 @@ func (x VersatileGrip) String() string {
 }
 
 func (VersatileGrip) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[13].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[14].Descriptor()
 }
 
 func (VersatileGrip) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[13]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[14]
 }
 
 func (x VersatileGrip) Number() protoreflect.EnumNumber {
@@ -875,7 +940,7 @@ func (x VersatileGrip) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use VersatileGrip.Descriptor instead.
 func (VersatileGrip) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{13}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{14}
 }
 
 // AttackKind says whether an attack is a weapon or a spell.
@@ -914,11 +979,11 @@ func (x AttackKind) String() string {
 }
 
 func (AttackKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[14].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[15].Descriptor()
 }
 
 func (AttackKind) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[14]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[15]
 }
 
 func (x AttackKind) Number() protoreflect.EnumNumber {
@@ -927,7 +992,7 @@ func (x AttackKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AttackKind.Descriptor instead.
 func (AttackKind) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{14}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{15}
 }
 
 // NamedKeyKind is what a NamedKey names.
@@ -982,11 +1047,11 @@ func (x NamedKeyKind) String() string {
 }
 
 func (NamedKeyKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[15].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[16].Descriptor()
 }
 
 func (NamedKeyKind) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[15]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[16]
 }
 
 func (x NamedKeyKind) Number() protoreflect.EnumNumber {
@@ -995,7 +1060,7 @@ func (x NamedKeyKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use NamedKeyKind.Descriptor instead.
 func (NamedKeyKind) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{15}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{16}
 }
 
 // SpellPreparation is how a class decides which spells it can cast.
@@ -1042,11 +1107,11 @@ func (x SpellPreparation) String() string {
 }
 
 func (SpellPreparation) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[16].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[17].Descriptor()
 }
 
 func (SpellPreparation) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[16]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[17]
 }
 
 func (x SpellPreparation) Number() protoreflect.EnumNumber {
@@ -1055,7 +1120,7 @@ func (x SpellPreparation) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SpellPreparation.Descriptor instead.
 func (SpellPreparation) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{16}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{17}
 }
 
 // ArmorCategory is the weight class of body armor.
@@ -1095,11 +1160,11 @@ func (x ArmorCategory) String() string {
 }
 
 func (ArmorCategory) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[17].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[18].Descriptor()
 }
 
 func (ArmorCategory) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[17]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[18]
 }
 
 func (x ArmorCategory) Number() protoreflect.EnumNumber {
@@ -1108,7 +1173,7 @@ func (x ArmorCategory) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ArmorCategory.Descriptor instead.
 func (ArmorCategory) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{17}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{18}
 }
 
 // WeaponCategory says whether a weapon is simple or martial.
@@ -1145,11 +1210,11 @@ func (x WeaponCategory) String() string {
 }
 
 func (WeaponCategory) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[18].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[19].Descriptor()
 }
 
 func (WeaponCategory) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[18]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[19]
 }
 
 func (x WeaponCategory) Number() protoreflect.EnumNumber {
@@ -1158,7 +1223,7 @@ func (x WeaponCategory) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use WeaponCategory.Descriptor instead.
 func (WeaponCategory) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{18}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{19}
 }
 
 // SpellTargetKind says whom a spell reaches.
@@ -1215,11 +1280,11 @@ func (x SpellTargetKind) String() string {
 }
 
 func (SpellTargetKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[19].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[20].Descriptor()
 }
 
 func (SpellTargetKind) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[19]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[20]
 }
 
 func (x SpellTargetKind) Number() protoreflect.EnumNumber {
@@ -1228,7 +1293,7 @@ func (x SpellTargetKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SpellTargetKind.Descriptor instead.
 func (SpellTargetKind) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{19}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{20}
 }
 
 // SpellAreaShape is the shape of a spell's area.
@@ -1279,11 +1344,11 @@ func (x SpellAreaShape) String() string {
 }
 
 func (SpellAreaShape) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[20].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[21].Descriptor()
 }
 
 func (SpellAreaShape) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[20]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[21]
 }
 
 func (x SpellAreaShape) Number() protoreflect.EnumNumber {
@@ -1292,7 +1357,7 @@ func (x SpellAreaShape) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SpellAreaShape.Descriptor instead.
 func (SpellAreaShape) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{20}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{21}
 }
 
 // SpellHitPointEffectKind is how a spell that reads hit points works.
@@ -1350,11 +1415,11 @@ func (x SpellHitPointEffectKind) String() string {
 }
 
 func (SpellHitPointEffectKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[21].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[22].Descriptor()
 }
 
 func (SpellHitPointEffectKind) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[21]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[22]
 }
 
 func (x SpellHitPointEffectKind) Number() protoreflect.EnumNumber {
@@ -1363,7 +1428,7 @@ func (x SpellHitPointEffectKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SpellHitPointEffectKind.Descriptor instead.
 func (SpellHitPointEffectKind) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{21}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{22}
 }
 
 type CastingTimeUnit int32
@@ -1408,11 +1473,11 @@ func (x CastingTimeUnit) String() string {
 }
 
 func (CastingTimeUnit) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[22].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[23].Descriptor()
 }
 
 func (CastingTimeUnit) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[22]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[23]
 }
 
 func (x CastingTimeUnit) Number() protoreflect.EnumNumber {
@@ -1421,7 +1486,7 @@ func (x CastingTimeUnit) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CastingTimeUnit.Descriptor instead.
 func (CastingTimeUnit) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{22}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{23}
 }
 
 type SpellRangeKind int32
@@ -1471,11 +1536,11 @@ func (x SpellRangeKind) String() string {
 }
 
 func (SpellRangeKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[23].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[24].Descriptor()
 }
 
 func (SpellRangeKind) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[23]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[24]
 }
 
 func (x SpellRangeKind) Number() protoreflect.EnumNumber {
@@ -1484,7 +1549,7 @@ func (x SpellRangeKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SpellRangeKind.Descriptor instead.
 func (SpellRangeKind) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{23}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{24}
 }
 
 type SpellDurationKind int32
@@ -1528,11 +1593,11 @@ func (x SpellDurationKind) String() string {
 }
 
 func (SpellDurationKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[24].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[25].Descriptor()
 }
 
 func (SpellDurationKind) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[24]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[25]
 }
 
 func (x SpellDurationKind) Number() protoreflect.EnumNumber {
@@ -1541,7 +1606,7 @@ func (x SpellDurationKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SpellDurationKind.Descriptor instead.
 func (SpellDurationKind) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{24}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{25}
 }
 
 type SpellDurationUnit int32
@@ -1583,11 +1648,11 @@ func (x SpellDurationUnit) String() string {
 }
 
 func (SpellDurationUnit) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[25].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[26].Descriptor()
 }
 
 func (SpellDurationUnit) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[25]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[26]
 }
 
 func (x SpellDurationUnit) Number() protoreflect.EnumNumber {
@@ -1596,7 +1661,7 @@ func (x SpellDurationUnit) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SpellDurationUnit.Descriptor instead.
 func (SpellDurationUnit) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{25}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{26}
 }
 
 // SpellAttackType says whether a spell needs an attack roll.
@@ -1636,11 +1701,11 @@ func (x SpellAttackType) String() string {
 }
 
 func (SpellAttackType) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[26].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[27].Descriptor()
 }
 
 func (SpellAttackType) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[26]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[27]
 }
 
 func (x SpellAttackType) Number() protoreflect.EnumNumber {
@@ -1649,7 +1714,7 @@ func (x SpellAttackType) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SpellAttackType.Descriptor instead.
 func (SpellAttackType) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{26}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{27}
 }
 
 // SpellSaveSuccess says what a successful saving throw does.
@@ -1692,11 +1757,11 @@ func (x SpellSaveSuccess) String() string {
 }
 
 func (SpellSaveSuccess) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[27].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[28].Descriptor()
 }
 
 func (SpellSaveSuccess) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[27]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[28]
 }
 
 func (x SpellSaveSuccess) Number() protoreflect.EnumNumber {
@@ -1705,7 +1770,7 @@ func (x SpellSaveSuccess) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SpellSaveSuccess.Descriptor instead.
 func (SpellSaveSuccess) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{27}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{28}
 }
 
 // SpellDamageChoice says what the caster picks among the damage types of a
@@ -1748,11 +1813,11 @@ func (x SpellDamageChoice) String() string {
 }
 
 func (SpellDamageChoice) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[28].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[29].Descriptor()
 }
 
 func (SpellDamageChoice) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[28]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[29]
 }
 
 func (x SpellDamageChoice) Number() protoreflect.EnumNumber {
@@ -1761,7 +1826,7 @@ func (x SpellDamageChoice) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SpellDamageChoice.Descriptor instead.
 func (SpellDamageChoice) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{28}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{29}
 }
 
 // MountRefusal says why a mount or a dismount cannot be made now.
@@ -1820,11 +1885,11 @@ func (x MountRefusal) String() string {
 }
 
 func (MountRefusal) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[29].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[30].Descriptor()
 }
 
 func (MountRefusal) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[29]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[30]
 }
 
 func (x MountRefusal) Number() protoreflect.EnumNumber {
@@ -1833,7 +1898,7 @@ func (x MountRefusal) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use MountRefusal.Descriptor instead.
 func (MountRefusal) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{29}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{30}
 }
 
 // CreatureSize is a creature's size in the SRD's order. It decides whether a
@@ -1885,11 +1950,11 @@ func (x CreatureSize) String() string {
 }
 
 func (CreatureSize) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[30].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[31].Descriptor()
 }
 
 func (CreatureSize) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[30]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[31]
 }
 
 func (x CreatureSize) Number() protoreflect.EnumNumber {
@@ -1898,7 +1963,7 @@ func (x CreatureSize) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CreatureSize.Descriptor instead.
 func (CreatureSize) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{30}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{31}
 }
 
 type DisabledReasonCode int32
@@ -2038,11 +2103,11 @@ func (x DisabledReasonCode) String() string {
 }
 
 func (DisabledReasonCode) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[31].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[32].Descriptor()
 }
 
 func (DisabledReasonCode) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[31]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[32]
 }
 
 func (x DisabledReasonCode) Number() protoreflect.EnumNumber {
@@ -2051,7 +2116,7 @@ func (x DisabledReasonCode) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use DisabledReasonCode.Descriptor instead.
 func (DisabledReasonCode) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{31}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{32}
 }
 
 // BonusAttackRule is the rule that makes an attack a bonus action attack right
@@ -2109,11 +2174,11 @@ func (x BonusAttackRule) String() string {
 }
 
 func (BonusAttackRule) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[32].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[33].Descriptor()
 }
 
 func (BonusAttackRule) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[32]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[33]
 }
 
 func (x BonusAttackRule) Number() protoreflect.EnumNumber {
@@ -2122,7 +2187,7 @@ func (x BonusAttackRule) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use BonusAttackRule.Descriptor instead.
 func (BonusAttackRule) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{32}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{33}
 }
 
 // UseScope is how long a use of a feature counts against its limit.
@@ -2165,11 +2230,11 @@ func (x UseScope) String() string {
 }
 
 func (UseScope) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[33].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[34].Descriptor()
 }
 
 func (UseScope) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[33]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[34]
 }
 
 func (x UseScope) Number() protoreflect.EnumNumber {
@@ -2178,7 +2243,7 @@ func (x UseScope) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use UseScope.Descriptor instead.
 func (UseScope) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{33}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{34}
 }
 
 // FeatureTriggerKind is what a reaction feature waits for to ask its player (FeatureTrigger).
@@ -2217,11 +2282,11 @@ func (x FeatureTriggerKind) String() string {
 }
 
 func (FeatureTriggerKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[34].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[35].Descriptor()
 }
 
 func (FeatureTriggerKind) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[34]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[35]
 }
 
 func (x FeatureTriggerKind) Number() protoreflect.EnumNumber {
@@ -2230,7 +2295,7 @@ func (x FeatureTriggerKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FeatureTriggerKind.Descriptor instead.
 func (FeatureTriggerKind) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{34}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{35}
 }
 
 // FeatureTargetWho says whom a feature's use may be aimed at.
@@ -2277,11 +2342,11 @@ func (x FeatureTargetWho) String() string {
 }
 
 func (FeatureTargetWho) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[35].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[36].Descriptor()
 }
 
 func (FeatureTargetWho) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[35]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[36]
 }
 
 func (x FeatureTargetWho) Number() protoreflect.EnumNumber {
@@ -2290,7 +2355,7 @@ func (x FeatureTargetWho) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FeatureTargetWho.Descriptor instead.
 func (FeatureTargetWho) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{35}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{36}
 }
 
 // CreatureActionKind is what an action does (CreatureAction.kind).
@@ -2339,11 +2404,11 @@ func (x CreatureActionKind) String() string {
 }
 
 func (CreatureActionKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[36].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[37].Descriptor()
 }
 
 func (CreatureActionKind) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[36]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[37]
 }
 
 func (x CreatureActionKind) Number() protoreflect.EnumNumber {
@@ -2352,7 +2417,7 @@ func (x CreatureActionKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CreatureActionKind.Descriptor instead.
 func (CreatureActionKind) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{36}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{37}
 }
 
 // CreatureActionClass is how far the server reads an action's text
@@ -2398,11 +2463,11 @@ func (x CreatureActionClass) String() string {
 }
 
 func (CreatureActionClass) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[37].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[38].Descriptor()
 }
 
 func (CreatureActionClass) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[37]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[38]
 }
 
 func (x CreatureActionClass) Number() protoreflect.EnumNumber {
@@ -2411,7 +2476,7 @@ func (x CreatureActionClass) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CreatureActionClass.Descriptor instead.
 func (CreatureActionClass) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{37}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{38}
 }
 
 // CreatureAreaShape is the shape of a CreatureArea.
@@ -2461,11 +2526,11 @@ func (x CreatureAreaShape) String() string {
 }
 
 func (CreatureAreaShape) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[38].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[39].Descriptor()
 }
 
 func (CreatureAreaShape) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[38]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[39]
 }
 
 func (x CreatureAreaShape) Number() protoreflect.EnumNumber {
@@ -2474,7 +2539,7 @@ func (x CreatureAreaShape) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CreatureAreaShape.Descriptor instead.
 func (CreatureAreaShape) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{38}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{39}
 }
 
 // ListTrapPresetsRequest names a campaign.
@@ -16022,7 +16087,14 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"\x0fDailyChoiceKind\x12!\n" +
 	"\x1dDAILY_CHOICE_KIND_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17DAILY_CHOICE_KIND_SKILL\x10\x01\x12\x1a\n" +
-	"\x16DAILY_CHOICE_KIND_TOOL\x10\x02*\xba\x01\n" +
+	"\x16DAILY_CHOICE_KIND_TOOL\x10\x02*\xed\x01\n" +
+	"\x10DamageFigureKind\x12\"\n" +
+	"\x1eDAMAGE_FIGURE_KIND_UNSPECIFIED\x10\x00\x12 \n" +
+	"\x1cDAMAGE_FIGURE_KIND_TWO_HANDS\x10\x01\x12\x1f\n" +
+	"\x1bDAMAGE_FIGURE_KIND_ENLARGED\x10\x02\x12+\n" +
+	"'DAMAGE_FIGURE_KIND_SMALL_OR_MEDIUM_FORM\x10\x03\x12&\n" +
+	"\"DAMAGE_FIGURE_KIND_HALF_HIT_POINTS\x10\x04\x12\x1d\n" +
+	"\x19DAMAGE_FIGURE_KIND_THROWN\x10\x05*\xba\x01\n" +
 	"\rVersatileGrip\x12\x1e\n" +
 	"\x1aVERSATILE_GRIP_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eVERSATILE_GRIP_ONE_HAND_SHIELD\x10\x01\x12\"\n" +
@@ -16229,7 +16301,7 @@ func file_meurpg_rules_v1_rules_proto_rawDescGZIP() []byte {
 	return file_meurpg_rules_v1_rules_proto_rawDescData
 }
 
-var file_meurpg_rules_v1_rules_proto_enumTypes = make([]protoimpl.EnumInfo, 39)
+var file_meurpg_rules_v1_rules_proto_enumTypes = make([]protoimpl.EnumInfo, 40)
 var file_meurpg_rules_v1_rules_proto_msgTypes = make([]protoimpl.MessageInfo, 127)
 var file_meurpg_rules_v1_rules_proto_goTypes = []any{
 	(TrapTrigger)(0),                   // 0: meurpg.rules.v1.TrapTrigger
@@ -16245,231 +16317,232 @@ var file_meurpg_rules_v1_rules_proto_goTypes = []any{
 	(ActionEconomy)(0),                 // 10: meurpg.rules.v1.ActionEconomy
 	(RestBound)(0),                     // 11: meurpg.rules.v1.RestBound
 	(DailyChoiceKind)(0),               // 12: meurpg.rules.v1.DailyChoiceKind
-	(VersatileGrip)(0),                 // 13: meurpg.rules.v1.VersatileGrip
-	(AttackKind)(0),                    // 14: meurpg.rules.v1.AttackKind
-	(NamedKeyKind)(0),                  // 15: meurpg.rules.v1.NamedKeyKind
-	(SpellPreparation)(0),              // 16: meurpg.rules.v1.SpellPreparation
-	(ArmorCategory)(0),                 // 17: meurpg.rules.v1.ArmorCategory
-	(WeaponCategory)(0),                // 18: meurpg.rules.v1.WeaponCategory
-	(SpellTargetKind)(0),               // 19: meurpg.rules.v1.SpellTargetKind
-	(SpellAreaShape)(0),                // 20: meurpg.rules.v1.SpellAreaShape
-	(SpellHitPointEffectKind)(0),       // 21: meurpg.rules.v1.SpellHitPointEffectKind
-	(CastingTimeUnit)(0),               // 22: meurpg.rules.v1.CastingTimeUnit
-	(SpellRangeKind)(0),                // 23: meurpg.rules.v1.SpellRangeKind
-	(SpellDurationKind)(0),             // 24: meurpg.rules.v1.SpellDurationKind
-	(SpellDurationUnit)(0),             // 25: meurpg.rules.v1.SpellDurationUnit
-	(SpellAttackType)(0),               // 26: meurpg.rules.v1.SpellAttackType
-	(SpellSaveSuccess)(0),              // 27: meurpg.rules.v1.SpellSaveSuccess
-	(SpellDamageChoice)(0),             // 28: meurpg.rules.v1.SpellDamageChoice
-	(MountRefusal)(0),                  // 29: meurpg.rules.v1.MountRefusal
-	(CreatureSize)(0),                  // 30: meurpg.rules.v1.CreatureSize
-	(DisabledReasonCode)(0),            // 31: meurpg.rules.v1.DisabledReasonCode
-	(BonusAttackRule)(0),               // 32: meurpg.rules.v1.BonusAttackRule
-	(UseScope)(0),                      // 33: meurpg.rules.v1.UseScope
-	(FeatureTriggerKind)(0),            // 34: meurpg.rules.v1.FeatureTriggerKind
-	(FeatureTargetWho)(0),              // 35: meurpg.rules.v1.FeatureTargetWho
-	(CreatureActionKind)(0),            // 36: meurpg.rules.v1.CreatureActionKind
-	(CreatureActionClass)(0),           // 37: meurpg.rules.v1.CreatureActionClass
-	(CreatureAreaShape)(0),             // 38: meurpg.rules.v1.CreatureAreaShape
-	(*ListTrapPresetsRequest)(nil),     // 39: meurpg.rules.v1.ListTrapPresetsRequest
-	(*ListTrapPresetsResponse)(nil),    // 40: meurpg.rules.v1.ListTrapPresetsResponse
-	(*ListLightPresetsRequest)(nil),    // 41: meurpg.rules.v1.ListLightPresetsRequest
-	(*ListLightPresetsResponse)(nil),   // 42: meurpg.rules.v1.ListLightPresetsResponse
-	(*LightPreset)(nil),                // 43: meurpg.rules.v1.LightPreset
-	(*TrapDamage)(nil),                 // 44: meurpg.rules.v1.TrapDamage
-	(*TrapCondition)(nil),              // 45: meurpg.rules.v1.TrapCondition
-	(*TrapAttack)(nil),                 // 46: meurpg.rules.v1.TrapAttack
-	(*TrapOnFail)(nil),                 // 47: meurpg.rules.v1.TrapOnFail
-	(*TrapSaveEffect)(nil),             // 48: meurpg.rules.v1.TrapSaveEffect
-	(*TrapEffect)(nil),                 // 49: meurpg.rules.v1.TrapEffect
-	(*TrapPreset)(nil),                 // 50: meurpg.rules.v1.TrapPreset
-	(*TrapSeverity)(nil),               // 51: meurpg.rules.v1.TrapSeverity
-	(*TrapDamageRow)(nil),              // 52: meurpg.rules.v1.TrapDamageRow
-	(*AbilityScores)(nil),              // 53: meurpg.rules.v1.AbilityScores
-	(*FeatPrerequisite)(nil),           // 54: meurpg.rules.v1.FeatPrerequisite
-	(*FeatClassLevel)(nil),             // 55: meurpg.rules.v1.FeatClassLevel
-	(*FeatIncrease)(nil),               // 56: meurpg.rules.v1.FeatIncrease
-	(*AbilityMinimum)(nil),             // 57: meurpg.rules.v1.AbilityMinimum
-	(*FeatUnmet)(nil),                  // 58: meurpg.rules.v1.FeatUnmet
-	(*FeatOption)(nil),                 // 59: meurpg.rules.v1.FeatOption
-	(*DerivedSheet)(nil),               // 60: meurpg.rules.v1.DerivedSheet
-	(*RollMinimum)(nil),                // 61: meurpg.rules.v1.RollMinimum
-	(*ItemModifier)(nil),               // 62: meurpg.rules.v1.ItemModifier
-	(*DerivedState)(nil),               // 63: meurpg.rules.v1.DerivedState
-	(*BreathWeapon)(nil),               // 64: meurpg.rules.v1.BreathWeapon
-	(*GearEntry)(nil),                  // 65: meurpg.rules.v1.GearEntry
-	(*Resistance)(nil),                 // 66: meurpg.rules.v1.Resistance
-	(*ChangedContent)(nil),             // 67: meurpg.rules.v1.ChangedContent
-	(*SaveAction)(nil),                 // 68: meurpg.rules.v1.SaveAction
-	(*Resource)(nil),                   // 69: meurpg.rules.v1.Resource
-	(*Action)(nil),                     // 70: meurpg.rules.v1.Action
-	(*DiceFormula)(nil),                // 71: meurpg.rules.v1.DiceFormula
-	(*RollDie)(nil),                    // 72: meurpg.rules.v1.RollDie
-	(*DerivedClass)(nil),               // 73: meurpg.rules.v1.DerivedClass
-	(*DerivedAbility)(nil),             // 74: meurpg.rules.v1.DerivedAbility
-	(*SavingThrow)(nil),                // 75: meurpg.rules.v1.SavingThrow
-	(*DerivedSkill)(nil),               // 76: meurpg.rules.v1.DerivedSkill
-	(*DailyChoice)(nil),                // 77: meurpg.rules.v1.DailyChoice
-	(*HitDice)(nil),                    // 78: meurpg.rules.v1.HitDice
-	(*Sense)(nil),                      // 79: meurpg.rules.v1.Sense
-	(*Spellcasting)(nil),               // 80: meurpg.rules.v1.Spellcasting
-	(*SpellSlots)(nil),                 // 81: meurpg.rules.v1.SpellSlots
-	(*PactMagic)(nil),                  // 82: meurpg.rules.v1.PactMagic
-	(*CharacterSpell)(nil),             // 83: meurpg.rules.v1.CharacterSpell
-	(*GrantedSpell)(nil),               // 84: meurpg.rules.v1.GrantedSpell
-	(*Attack)(nil),                     // 85: meurpg.rules.v1.Attack
-	(*Feature)(nil),                    // 86: meurpg.rules.v1.Feature
-	(*Proficiencies)(nil),              // 87: meurpg.rules.v1.Proficiencies
-	(*Hint)(nil),                       // 88: meurpg.rules.v1.Hint
-	(*Issue)(nil),                      // 89: meurpg.rules.v1.Issue
-	(*Content)(nil),                    // 90: meurpg.rules.v1.Content
-	(*NamedKey)(nil),                   // 91: meurpg.rules.v1.NamedKey
-	(*ChallengeRating)(nil),            // 92: meurpg.rules.v1.ChallengeRating
-	(*AbilityInfo)(nil),                // 93: meurpg.rules.v1.AbilityInfo
-	(*BonusSet)(nil),                   // 94: meurpg.rules.v1.BonusSet
-	(*Race)(nil),                       // 95: meurpg.rules.v1.Race
-	(*Subrace)(nil),                    // 96: meurpg.rules.v1.Subrace
-	(*CharacterClass)(nil),             // 97: meurpg.rules.v1.CharacterClass
-	(*SkillChoice)(nil),                // 98: meurpg.rules.v1.SkillChoice
-	(*ClassSpellcasting)(nil),          // 99: meurpg.rules.v1.ClassSpellcasting
-	(*Subclass)(nil),                   // 100: meurpg.rules.v1.Subclass
-	(*SubclassAlwaysPrepared)(nil),     // 101: meurpg.rules.v1.SubclassAlwaysPrepared
-	(*SubclassSpellcasting)(nil),       // 102: meurpg.rules.v1.SubclassSpellcasting
-	(*Background)(nil),                 // 103: meurpg.rules.v1.Background
-	(*Skill)(nil),                      // 104: meurpg.rules.v1.Skill
-	(*Armor)(nil),                      // 105: meurpg.rules.v1.Armor
-	(*Weapon)(nil),                     // 106: meurpg.rules.v1.Weapon
-	(*Spell)(nil),                      // 107: meurpg.rules.v1.Spell
-	(*ListContentRequest)(nil),         // 108: meurpg.rules.v1.ListContentRequest
-	(*ListContentResponse)(nil),        // 109: meurpg.rules.v1.ListContentResponse
-	(*ListMagicItemsRequest)(nil),      // 110: meurpg.rules.v1.ListMagicItemsRequest
-	(*ListMagicItemsResponse)(nil),     // 111: meurpg.rules.v1.ListMagicItemsResponse
-	(*MagicItemOption)(nil),            // 112: meurpg.rules.v1.MagicItemOption
-	(*MagicItemVariant)(nil),           // 113: meurpg.rules.v1.MagicItemVariant
-	(*GetSpellDetailsRequest)(nil),     // 114: meurpg.rules.v1.GetSpellDetailsRequest
-	(*ListSpellsRequest)(nil),          // 115: meurpg.rules.v1.ListSpellsRequest
-	(*ListSpellsResponse)(nil),         // 116: meurpg.rules.v1.ListSpellsResponse
-	(*GetSpellDetailsResponse)(nil),    // 117: meurpg.rules.v1.GetSpellDetailsResponse
-	(*SpellDetails)(nil),               // 118: meurpg.rules.v1.SpellDetails
-	(*SpellTarget)(nil),                // 119: meurpg.rules.v1.SpellTarget
-	(*SpellHitPointEffect)(nil),        // 120: meurpg.rules.v1.SpellHitPointEffect
-	(*SpellCastingTime)(nil),           // 121: meurpg.rules.v1.SpellCastingTime
-	(*SpellRange)(nil),                 // 122: meurpg.rules.v1.SpellRange
-	(*SpellComponents)(nil),            // 123: meurpg.rules.v1.SpellComponents
-	(*SpellDuration)(nil),              // 124: meurpg.rules.v1.SpellDuration
-	(*SpellSave)(nil),                  // 125: meurpg.rules.v1.SpellSave
-	(*SpellDamage)(nil),                // 126: meurpg.rules.v1.SpellDamage
-	(*TurnOptions)(nil),                // 127: meurpg.rules.v1.TurnOptions
-	(*MountOptions)(nil),               // 128: meurpg.rules.v1.MountOptions
-	(*MountChoice)(nil),                // 129: meurpg.rules.v1.MountChoice
-	(*MountSquare)(nil),                // 130: meurpg.rules.v1.MountSquare
-	(*TurnEconomy)(nil),                // 131: meurpg.rules.v1.TurnEconomy
-	(*EconomyState)(nil),               // 132: meurpg.rules.v1.EconomyState
-	(*MovementLeft)(nil),               // 133: meurpg.rules.v1.MovementLeft
-	(*JumpLimits)(nil),                 // 134: meurpg.rules.v1.JumpLimits
-	(*DisabledReason)(nil),             // 135: meurpg.rules.v1.DisabledReason
-	(*AttackOption)(nil),               // 136: meurpg.rules.v1.AttackOption
-	(*PowerAttackOption)(nil),          // 137: meurpg.rules.v1.PowerAttackOption
-	(*SpellOption)(nil),                // 138: meurpg.rules.v1.SpellOption
-	(*SpellGrantOption)(nil),           // 139: meurpg.rules.v1.SpellGrantOption
-	(*SpellTableOption)(nil),           // 140: meurpg.rules.v1.SpellTableOption
-	(*MetamagicOption)(nil),            // 141: meurpg.rules.v1.MetamagicOption
-	(*SlotChoice)(nil),                 // 142: meurpg.rules.v1.SlotChoice
-	(*ActionOption)(nil),               // 143: meurpg.rules.v1.ActionOption
-	(*FeatureChoice)(nil),              // 144: meurpg.rules.v1.FeatureChoice
-	(*ListCreaturesRequest)(nil),       // 145: meurpg.rules.v1.ListCreaturesRequest
-	(*ListCreaturesResponse)(nil),      // 146: meurpg.rules.v1.ListCreaturesResponse
-	(*CreatureSummary)(nil),            // 147: meurpg.rules.v1.CreatureSummary
-	(*GetCreatureRequest)(nil),         // 148: meurpg.rules.v1.GetCreatureRequest
-	(*GetCreatureResponse)(nil),        // 149: meurpg.rules.v1.GetCreatureResponse
-	(*Creature)(nil),                   // 150: meurpg.rules.v1.Creature
-	(*CreatureAbilityScore)(nil),       // 151: meurpg.rules.v1.CreatureAbilityScore
-	(*CreatureBonus)(nil),              // 152: meurpg.rules.v1.CreatureBonus
-	(*CreatureNamedKey)(nil),           // 153: meurpg.rules.v1.CreatureNamedKey
-	(*CreatureDamageModifier)(nil),     // 154: meurpg.rules.v1.CreatureDamageModifier
-	(*CreatureTrait)(nil),              // 155: meurpg.rules.v1.CreatureTrait
-	(*CreatureAction)(nil),             // 156: meurpg.rules.v1.CreatureAction
-	(*CreatureHitCondition)(nil),       // 157: meurpg.rules.v1.CreatureHitCondition
-	(*CreatureArea)(nil),               // 158: meurpg.rules.v1.CreatureArea
-	(*CreatureDamagePart)(nil),         // 159: meurpg.rules.v1.CreatureDamagePart
-	(*CreatureSave)(nil),               // 160: meurpg.rules.v1.CreatureSave
-	(*CreatureMultiattackRoutine)(nil), // 161: meurpg.rules.v1.CreatureMultiattackRoutine
-	(*CreatureAttackCount)(nil),        // 162: meurpg.rules.v1.CreatureAttackCount
-	nil,                                // 163: meurpg.rules.v1.SpellDetails.HealBySlotLevelEntry
-	nil,                                // 164: meurpg.rules.v1.SpellDamage.BySlotLevelEntry
-	nil,                                // 165: meurpg.rules.v1.SpellDamage.ByCharacterLevelEntry
-	(*timestamppb.Timestamp)(nil),      // 166: google.protobuf.Timestamp
+	(DamageFigureKind)(0),              // 13: meurpg.rules.v1.DamageFigureKind
+	(VersatileGrip)(0),                 // 14: meurpg.rules.v1.VersatileGrip
+	(AttackKind)(0),                    // 15: meurpg.rules.v1.AttackKind
+	(NamedKeyKind)(0),                  // 16: meurpg.rules.v1.NamedKeyKind
+	(SpellPreparation)(0),              // 17: meurpg.rules.v1.SpellPreparation
+	(ArmorCategory)(0),                 // 18: meurpg.rules.v1.ArmorCategory
+	(WeaponCategory)(0),                // 19: meurpg.rules.v1.WeaponCategory
+	(SpellTargetKind)(0),               // 20: meurpg.rules.v1.SpellTargetKind
+	(SpellAreaShape)(0),                // 21: meurpg.rules.v1.SpellAreaShape
+	(SpellHitPointEffectKind)(0),       // 22: meurpg.rules.v1.SpellHitPointEffectKind
+	(CastingTimeUnit)(0),               // 23: meurpg.rules.v1.CastingTimeUnit
+	(SpellRangeKind)(0),                // 24: meurpg.rules.v1.SpellRangeKind
+	(SpellDurationKind)(0),             // 25: meurpg.rules.v1.SpellDurationKind
+	(SpellDurationUnit)(0),             // 26: meurpg.rules.v1.SpellDurationUnit
+	(SpellAttackType)(0),               // 27: meurpg.rules.v1.SpellAttackType
+	(SpellSaveSuccess)(0),              // 28: meurpg.rules.v1.SpellSaveSuccess
+	(SpellDamageChoice)(0),             // 29: meurpg.rules.v1.SpellDamageChoice
+	(MountRefusal)(0),                  // 30: meurpg.rules.v1.MountRefusal
+	(CreatureSize)(0),                  // 31: meurpg.rules.v1.CreatureSize
+	(DisabledReasonCode)(0),            // 32: meurpg.rules.v1.DisabledReasonCode
+	(BonusAttackRule)(0),               // 33: meurpg.rules.v1.BonusAttackRule
+	(UseScope)(0),                      // 34: meurpg.rules.v1.UseScope
+	(FeatureTriggerKind)(0),            // 35: meurpg.rules.v1.FeatureTriggerKind
+	(FeatureTargetWho)(0),              // 36: meurpg.rules.v1.FeatureTargetWho
+	(CreatureActionKind)(0),            // 37: meurpg.rules.v1.CreatureActionKind
+	(CreatureActionClass)(0),           // 38: meurpg.rules.v1.CreatureActionClass
+	(CreatureAreaShape)(0),             // 39: meurpg.rules.v1.CreatureAreaShape
+	(*ListTrapPresetsRequest)(nil),     // 40: meurpg.rules.v1.ListTrapPresetsRequest
+	(*ListTrapPresetsResponse)(nil),    // 41: meurpg.rules.v1.ListTrapPresetsResponse
+	(*ListLightPresetsRequest)(nil),    // 42: meurpg.rules.v1.ListLightPresetsRequest
+	(*ListLightPresetsResponse)(nil),   // 43: meurpg.rules.v1.ListLightPresetsResponse
+	(*LightPreset)(nil),                // 44: meurpg.rules.v1.LightPreset
+	(*TrapDamage)(nil),                 // 45: meurpg.rules.v1.TrapDamage
+	(*TrapCondition)(nil),              // 46: meurpg.rules.v1.TrapCondition
+	(*TrapAttack)(nil),                 // 47: meurpg.rules.v1.TrapAttack
+	(*TrapOnFail)(nil),                 // 48: meurpg.rules.v1.TrapOnFail
+	(*TrapSaveEffect)(nil),             // 49: meurpg.rules.v1.TrapSaveEffect
+	(*TrapEffect)(nil),                 // 50: meurpg.rules.v1.TrapEffect
+	(*TrapPreset)(nil),                 // 51: meurpg.rules.v1.TrapPreset
+	(*TrapSeverity)(nil),               // 52: meurpg.rules.v1.TrapSeverity
+	(*TrapDamageRow)(nil),              // 53: meurpg.rules.v1.TrapDamageRow
+	(*AbilityScores)(nil),              // 54: meurpg.rules.v1.AbilityScores
+	(*FeatPrerequisite)(nil),           // 55: meurpg.rules.v1.FeatPrerequisite
+	(*FeatClassLevel)(nil),             // 56: meurpg.rules.v1.FeatClassLevel
+	(*FeatIncrease)(nil),               // 57: meurpg.rules.v1.FeatIncrease
+	(*AbilityMinimum)(nil),             // 58: meurpg.rules.v1.AbilityMinimum
+	(*FeatUnmet)(nil),                  // 59: meurpg.rules.v1.FeatUnmet
+	(*FeatOption)(nil),                 // 60: meurpg.rules.v1.FeatOption
+	(*DerivedSheet)(nil),               // 61: meurpg.rules.v1.DerivedSheet
+	(*RollMinimum)(nil),                // 62: meurpg.rules.v1.RollMinimum
+	(*ItemModifier)(nil),               // 63: meurpg.rules.v1.ItemModifier
+	(*DerivedState)(nil),               // 64: meurpg.rules.v1.DerivedState
+	(*BreathWeapon)(nil),               // 65: meurpg.rules.v1.BreathWeapon
+	(*GearEntry)(nil),                  // 66: meurpg.rules.v1.GearEntry
+	(*Resistance)(nil),                 // 67: meurpg.rules.v1.Resistance
+	(*ChangedContent)(nil),             // 68: meurpg.rules.v1.ChangedContent
+	(*SaveAction)(nil),                 // 69: meurpg.rules.v1.SaveAction
+	(*Resource)(nil),                   // 70: meurpg.rules.v1.Resource
+	(*Action)(nil),                     // 71: meurpg.rules.v1.Action
+	(*DiceFormula)(nil),                // 72: meurpg.rules.v1.DiceFormula
+	(*RollDie)(nil),                    // 73: meurpg.rules.v1.RollDie
+	(*DerivedClass)(nil),               // 74: meurpg.rules.v1.DerivedClass
+	(*DerivedAbility)(nil),             // 75: meurpg.rules.v1.DerivedAbility
+	(*SavingThrow)(nil),                // 76: meurpg.rules.v1.SavingThrow
+	(*DerivedSkill)(nil),               // 77: meurpg.rules.v1.DerivedSkill
+	(*DailyChoice)(nil),                // 78: meurpg.rules.v1.DailyChoice
+	(*HitDice)(nil),                    // 79: meurpg.rules.v1.HitDice
+	(*Sense)(nil),                      // 80: meurpg.rules.v1.Sense
+	(*Spellcasting)(nil),               // 81: meurpg.rules.v1.Spellcasting
+	(*SpellSlots)(nil),                 // 82: meurpg.rules.v1.SpellSlots
+	(*PactMagic)(nil),                  // 83: meurpg.rules.v1.PactMagic
+	(*CharacterSpell)(nil),             // 84: meurpg.rules.v1.CharacterSpell
+	(*GrantedSpell)(nil),               // 85: meurpg.rules.v1.GrantedSpell
+	(*Attack)(nil),                     // 86: meurpg.rules.v1.Attack
+	(*Feature)(nil),                    // 87: meurpg.rules.v1.Feature
+	(*Proficiencies)(nil),              // 88: meurpg.rules.v1.Proficiencies
+	(*Hint)(nil),                       // 89: meurpg.rules.v1.Hint
+	(*Issue)(nil),                      // 90: meurpg.rules.v1.Issue
+	(*Content)(nil),                    // 91: meurpg.rules.v1.Content
+	(*NamedKey)(nil),                   // 92: meurpg.rules.v1.NamedKey
+	(*ChallengeRating)(nil),            // 93: meurpg.rules.v1.ChallengeRating
+	(*AbilityInfo)(nil),                // 94: meurpg.rules.v1.AbilityInfo
+	(*BonusSet)(nil),                   // 95: meurpg.rules.v1.BonusSet
+	(*Race)(nil),                       // 96: meurpg.rules.v1.Race
+	(*Subrace)(nil),                    // 97: meurpg.rules.v1.Subrace
+	(*CharacterClass)(nil),             // 98: meurpg.rules.v1.CharacterClass
+	(*SkillChoice)(nil),                // 99: meurpg.rules.v1.SkillChoice
+	(*ClassSpellcasting)(nil),          // 100: meurpg.rules.v1.ClassSpellcasting
+	(*Subclass)(nil),                   // 101: meurpg.rules.v1.Subclass
+	(*SubclassAlwaysPrepared)(nil),     // 102: meurpg.rules.v1.SubclassAlwaysPrepared
+	(*SubclassSpellcasting)(nil),       // 103: meurpg.rules.v1.SubclassSpellcasting
+	(*Background)(nil),                 // 104: meurpg.rules.v1.Background
+	(*Skill)(nil),                      // 105: meurpg.rules.v1.Skill
+	(*Armor)(nil),                      // 106: meurpg.rules.v1.Armor
+	(*Weapon)(nil),                     // 107: meurpg.rules.v1.Weapon
+	(*Spell)(nil),                      // 108: meurpg.rules.v1.Spell
+	(*ListContentRequest)(nil),         // 109: meurpg.rules.v1.ListContentRequest
+	(*ListContentResponse)(nil),        // 110: meurpg.rules.v1.ListContentResponse
+	(*ListMagicItemsRequest)(nil),      // 111: meurpg.rules.v1.ListMagicItemsRequest
+	(*ListMagicItemsResponse)(nil),     // 112: meurpg.rules.v1.ListMagicItemsResponse
+	(*MagicItemOption)(nil),            // 113: meurpg.rules.v1.MagicItemOption
+	(*MagicItemVariant)(nil),           // 114: meurpg.rules.v1.MagicItemVariant
+	(*GetSpellDetailsRequest)(nil),     // 115: meurpg.rules.v1.GetSpellDetailsRequest
+	(*ListSpellsRequest)(nil),          // 116: meurpg.rules.v1.ListSpellsRequest
+	(*ListSpellsResponse)(nil),         // 117: meurpg.rules.v1.ListSpellsResponse
+	(*GetSpellDetailsResponse)(nil),    // 118: meurpg.rules.v1.GetSpellDetailsResponse
+	(*SpellDetails)(nil),               // 119: meurpg.rules.v1.SpellDetails
+	(*SpellTarget)(nil),                // 120: meurpg.rules.v1.SpellTarget
+	(*SpellHitPointEffect)(nil),        // 121: meurpg.rules.v1.SpellHitPointEffect
+	(*SpellCastingTime)(nil),           // 122: meurpg.rules.v1.SpellCastingTime
+	(*SpellRange)(nil),                 // 123: meurpg.rules.v1.SpellRange
+	(*SpellComponents)(nil),            // 124: meurpg.rules.v1.SpellComponents
+	(*SpellDuration)(nil),              // 125: meurpg.rules.v1.SpellDuration
+	(*SpellSave)(nil),                  // 126: meurpg.rules.v1.SpellSave
+	(*SpellDamage)(nil),                // 127: meurpg.rules.v1.SpellDamage
+	(*TurnOptions)(nil),                // 128: meurpg.rules.v1.TurnOptions
+	(*MountOptions)(nil),               // 129: meurpg.rules.v1.MountOptions
+	(*MountChoice)(nil),                // 130: meurpg.rules.v1.MountChoice
+	(*MountSquare)(nil),                // 131: meurpg.rules.v1.MountSquare
+	(*TurnEconomy)(nil),                // 132: meurpg.rules.v1.TurnEconomy
+	(*EconomyState)(nil),               // 133: meurpg.rules.v1.EconomyState
+	(*MovementLeft)(nil),               // 134: meurpg.rules.v1.MovementLeft
+	(*JumpLimits)(nil),                 // 135: meurpg.rules.v1.JumpLimits
+	(*DisabledReason)(nil),             // 136: meurpg.rules.v1.DisabledReason
+	(*AttackOption)(nil),               // 137: meurpg.rules.v1.AttackOption
+	(*PowerAttackOption)(nil),          // 138: meurpg.rules.v1.PowerAttackOption
+	(*SpellOption)(nil),                // 139: meurpg.rules.v1.SpellOption
+	(*SpellGrantOption)(nil),           // 140: meurpg.rules.v1.SpellGrantOption
+	(*SpellTableOption)(nil),           // 141: meurpg.rules.v1.SpellTableOption
+	(*MetamagicOption)(nil),            // 142: meurpg.rules.v1.MetamagicOption
+	(*SlotChoice)(nil),                 // 143: meurpg.rules.v1.SlotChoice
+	(*ActionOption)(nil),               // 144: meurpg.rules.v1.ActionOption
+	(*FeatureChoice)(nil),              // 145: meurpg.rules.v1.FeatureChoice
+	(*ListCreaturesRequest)(nil),       // 146: meurpg.rules.v1.ListCreaturesRequest
+	(*ListCreaturesResponse)(nil),      // 147: meurpg.rules.v1.ListCreaturesResponse
+	(*CreatureSummary)(nil),            // 148: meurpg.rules.v1.CreatureSummary
+	(*GetCreatureRequest)(nil),         // 149: meurpg.rules.v1.GetCreatureRequest
+	(*GetCreatureResponse)(nil),        // 150: meurpg.rules.v1.GetCreatureResponse
+	(*Creature)(nil),                   // 151: meurpg.rules.v1.Creature
+	(*CreatureAbilityScore)(nil),       // 152: meurpg.rules.v1.CreatureAbilityScore
+	(*CreatureBonus)(nil),              // 153: meurpg.rules.v1.CreatureBonus
+	(*CreatureNamedKey)(nil),           // 154: meurpg.rules.v1.CreatureNamedKey
+	(*CreatureDamageModifier)(nil),     // 155: meurpg.rules.v1.CreatureDamageModifier
+	(*CreatureTrait)(nil),              // 156: meurpg.rules.v1.CreatureTrait
+	(*CreatureAction)(nil),             // 157: meurpg.rules.v1.CreatureAction
+	(*CreatureHitCondition)(nil),       // 158: meurpg.rules.v1.CreatureHitCondition
+	(*CreatureArea)(nil),               // 159: meurpg.rules.v1.CreatureArea
+	(*CreatureDamagePart)(nil),         // 160: meurpg.rules.v1.CreatureDamagePart
+	(*CreatureSave)(nil),               // 161: meurpg.rules.v1.CreatureSave
+	(*CreatureMultiattackRoutine)(nil), // 162: meurpg.rules.v1.CreatureMultiattackRoutine
+	(*CreatureAttackCount)(nil),        // 163: meurpg.rules.v1.CreatureAttackCount
+	nil,                                // 164: meurpg.rules.v1.SpellDetails.HealBySlotLevelEntry
+	nil,                                // 165: meurpg.rules.v1.SpellDamage.BySlotLevelEntry
+	nil,                                // 166: meurpg.rules.v1.SpellDamage.ByCharacterLevelEntry
+	(*timestamppb.Timestamp)(nil),      // 167: google.protobuf.Timestamp
 }
 var file_meurpg_rules_v1_rules_proto_depIdxs = []int32{
-	50,  // 0: meurpg.rules.v1.ListTrapPresetsResponse.presets:type_name -> meurpg.rules.v1.TrapPreset
-	51,  // 1: meurpg.rules.v1.ListTrapPresetsResponse.severities:type_name -> meurpg.rules.v1.TrapSeverity
-	52,  // 2: meurpg.rules.v1.ListTrapPresetsResponse.damage_by_level:type_name -> meurpg.rules.v1.TrapDamageRow
-	43,  // 3: meurpg.rules.v1.ListLightPresetsResponse.presets:type_name -> meurpg.rules.v1.LightPreset
-	44,  // 4: meurpg.rules.v1.TrapAttack.damage:type_name -> meurpg.rules.v1.TrapDamage
-	44,  // 5: meurpg.rules.v1.TrapOnFail.damage:type_name -> meurpg.rules.v1.TrapDamage
-	45,  // 6: meurpg.rules.v1.TrapOnFail.condition:type_name -> meurpg.rules.v1.TrapCondition
+	51,  // 0: meurpg.rules.v1.ListTrapPresetsResponse.presets:type_name -> meurpg.rules.v1.TrapPreset
+	52,  // 1: meurpg.rules.v1.ListTrapPresetsResponse.severities:type_name -> meurpg.rules.v1.TrapSeverity
+	53,  // 2: meurpg.rules.v1.ListTrapPresetsResponse.damage_by_level:type_name -> meurpg.rules.v1.TrapDamageRow
+	44,  // 3: meurpg.rules.v1.ListLightPresetsResponse.presets:type_name -> meurpg.rules.v1.LightPreset
+	45,  // 4: meurpg.rules.v1.TrapAttack.damage:type_name -> meurpg.rules.v1.TrapDamage
+	45,  // 5: meurpg.rules.v1.TrapOnFail.damage:type_name -> meurpg.rules.v1.TrapDamage
+	46,  // 6: meurpg.rules.v1.TrapOnFail.condition:type_name -> meurpg.rules.v1.TrapCondition
 	4,   // 7: meurpg.rules.v1.TrapSaveEffect.ability:type_name -> meurpg.rules.v1.Ability
 	2,   // 8: meurpg.rules.v1.TrapSaveEffect.applies_to:type_name -> meurpg.rules.v1.TrapSaveApplies
-	47,  // 9: meurpg.rules.v1.TrapSaveEffect.on_fail:type_name -> meurpg.rules.v1.TrapOnFail
+	48,  // 9: meurpg.rules.v1.TrapSaveEffect.on_fail:type_name -> meurpg.rules.v1.TrapOnFail
 	3,   // 10: meurpg.rules.v1.TrapSaveEffect.on_pass:type_name -> meurpg.rules.v1.TrapPassOutcome
-	46,  // 11: meurpg.rules.v1.TrapEffect.attack:type_name -> meurpg.rules.v1.TrapAttack
-	44,  // 12: meurpg.rules.v1.TrapEffect.damage:type_name -> meurpg.rules.v1.TrapDamage
-	45,  // 13: meurpg.rules.v1.TrapEffect.conditions:type_name -> meurpg.rules.v1.TrapCondition
-	48,  // 14: meurpg.rules.v1.TrapEffect.save:type_name -> meurpg.rules.v1.TrapSaveEffect
+	47,  // 11: meurpg.rules.v1.TrapEffect.attack:type_name -> meurpg.rules.v1.TrapAttack
+	45,  // 12: meurpg.rules.v1.TrapEffect.damage:type_name -> meurpg.rules.v1.TrapDamage
+	46,  // 13: meurpg.rules.v1.TrapEffect.conditions:type_name -> meurpg.rules.v1.TrapCondition
+	49,  // 14: meurpg.rules.v1.TrapEffect.save:type_name -> meurpg.rules.v1.TrapSaveEffect
 	1,   // 15: meurpg.rules.v1.TrapEffect.targets:type_name -> meurpg.rules.v1.TrapTargets
 	0,   // 16: meurpg.rules.v1.TrapPreset.trigger:type_name -> meurpg.rules.v1.TrapTrigger
-	49,  // 17: meurpg.rules.v1.TrapPreset.effect:type_name -> meurpg.rules.v1.TrapEffect
-	53,  // 18: meurpg.rules.v1.FeatPrerequisite.minimums:type_name -> meurpg.rules.v1.AbilityScores
-	53,  // 19: meurpg.rules.v1.FeatPrerequisite.any_of:type_name -> meurpg.rules.v1.AbilityScores
-	55,  // 20: meurpg.rules.v1.FeatPrerequisite.class_level:type_name -> meurpg.rules.v1.FeatClassLevel
+	50,  // 17: meurpg.rules.v1.TrapPreset.effect:type_name -> meurpg.rules.v1.TrapEffect
+	54,  // 18: meurpg.rules.v1.FeatPrerequisite.minimums:type_name -> meurpg.rules.v1.AbilityScores
+	54,  // 19: meurpg.rules.v1.FeatPrerequisite.any_of:type_name -> meurpg.rules.v1.AbilityScores
+	56,  // 20: meurpg.rules.v1.FeatPrerequisite.class_level:type_name -> meurpg.rules.v1.FeatClassLevel
 	4,   // 21: meurpg.rules.v1.FeatIncrease.from:type_name -> meurpg.rules.v1.Ability
 	4,   // 22: meurpg.rules.v1.AbilityMinimum.ability:type_name -> meurpg.rules.v1.Ability
 	5,   // 23: meurpg.rules.v1.FeatUnmet.kind:type_name -> meurpg.rules.v1.FeatUnmetKind
-	57,  // 24: meurpg.rules.v1.FeatUnmet.abilities:type_name -> meurpg.rules.v1.AbilityMinimum
-	54,  // 25: meurpg.rules.v1.FeatOption.prerequisite:type_name -> meurpg.rules.v1.FeatPrerequisite
-	56,  // 26: meurpg.rules.v1.FeatOption.increase:type_name -> meurpg.rules.v1.FeatIncrease
-	58,  // 27: meurpg.rules.v1.FeatOption.unmet:type_name -> meurpg.rules.v1.FeatUnmet
+	58,  // 24: meurpg.rules.v1.FeatUnmet.abilities:type_name -> meurpg.rules.v1.AbilityMinimum
+	55,  // 25: meurpg.rules.v1.FeatOption.prerequisite:type_name -> meurpg.rules.v1.FeatPrerequisite
+	57,  // 26: meurpg.rules.v1.FeatOption.increase:type_name -> meurpg.rules.v1.FeatIncrease
+	59,  // 27: meurpg.rules.v1.FeatOption.unmet:type_name -> meurpg.rules.v1.FeatUnmet
 	4,   // 28: meurpg.rules.v1.FeatOption.capped_abilities:type_name -> meurpg.rules.v1.Ability
-	73,  // 29: meurpg.rules.v1.DerivedSheet.classes:type_name -> meurpg.rules.v1.DerivedClass
-	74,  // 30: meurpg.rules.v1.DerivedSheet.abilities:type_name -> meurpg.rules.v1.DerivedAbility
-	75,  // 31: meurpg.rules.v1.DerivedSheet.saving_throws:type_name -> meurpg.rules.v1.SavingThrow
-	76,  // 32: meurpg.rules.v1.DerivedSheet.skills:type_name -> meurpg.rules.v1.DerivedSkill
-	78,  // 33: meurpg.rules.v1.DerivedSheet.hit_dice:type_name -> meurpg.rules.v1.HitDice
-	79,  // 34: meurpg.rules.v1.DerivedSheet.senses:type_name -> meurpg.rules.v1.Sense
-	80,  // 35: meurpg.rules.v1.DerivedSheet.spellcasting:type_name -> meurpg.rules.v1.Spellcasting
-	81,  // 36: meurpg.rules.v1.DerivedSheet.spell_slots:type_name -> meurpg.rules.v1.SpellSlots
-	82,  // 37: meurpg.rules.v1.DerivedSheet.pact_magic:type_name -> meurpg.rules.v1.PactMagic
-	83,  // 38: meurpg.rules.v1.DerivedSheet.spells:type_name -> meurpg.rules.v1.CharacterSpell
-	85,  // 39: meurpg.rules.v1.DerivedSheet.attacks:type_name -> meurpg.rules.v1.Attack
-	86,  // 40: meurpg.rules.v1.DerivedSheet.features:type_name -> meurpg.rules.v1.Feature
-	87,  // 41: meurpg.rules.v1.DerivedSheet.proficiencies:type_name -> meurpg.rules.v1.Proficiencies
-	88,  // 42: meurpg.rules.v1.DerivedSheet.hints:type_name -> meurpg.rules.v1.Hint
-	89,  // 43: meurpg.rules.v1.DerivedSheet.issues:type_name -> meurpg.rules.v1.Issue
-	69,  // 44: meurpg.rules.v1.DerivedSheet.resources:type_name -> meurpg.rules.v1.Resource
-	70,  // 45: meurpg.rules.v1.DerivedSheet.actions:type_name -> meurpg.rules.v1.Action
-	70,  // 46: meurpg.rules.v1.DerivedSheet.standard_actions:type_name -> meurpg.rules.v1.Action
-	68,  // 47: meurpg.rules.v1.DerivedSheet.save_actions:type_name -> meurpg.rules.v1.SaveAction
-	67,  // 48: meurpg.rules.v1.DerivedSheet.changed_content:type_name -> meurpg.rules.v1.ChangedContent
-	64,  // 49: meurpg.rules.v1.DerivedSheet.breath_weapon:type_name -> meurpg.rules.v1.BreathWeapon
-	66,  // 50: meurpg.rules.v1.DerivedSheet.resistances:type_name -> meurpg.rules.v1.Resistance
-	84,  // 51: meurpg.rules.v1.DerivedSheet.granted_spells:type_name -> meurpg.rules.v1.GrantedSpell
-	72,  // 52: meurpg.rules.v1.DerivedSheet.roll_dice:type_name -> meurpg.rules.v1.RollDie
-	63,  // 53: meurpg.rules.v1.DerivedSheet.states:type_name -> meurpg.rules.v1.DerivedState
-	65,  // 54: meurpg.rules.v1.DerivedSheet.gear:type_name -> meurpg.rules.v1.GearEntry
-	61,  // 55: meurpg.rules.v1.DerivedSheet.roll_minimums:type_name -> meurpg.rules.v1.RollMinimum
-	62,  // 56: meurpg.rules.v1.DerivedSheet.item_modifiers:type_name -> meurpg.rules.v1.ItemModifier
-	77,  // 57: meurpg.rules.v1.DerivedSheet.daily_choices:type_name -> meurpg.rules.v1.DailyChoice
+	74,  // 29: meurpg.rules.v1.DerivedSheet.classes:type_name -> meurpg.rules.v1.DerivedClass
+	75,  // 30: meurpg.rules.v1.DerivedSheet.abilities:type_name -> meurpg.rules.v1.DerivedAbility
+	76,  // 31: meurpg.rules.v1.DerivedSheet.saving_throws:type_name -> meurpg.rules.v1.SavingThrow
+	77,  // 32: meurpg.rules.v1.DerivedSheet.skills:type_name -> meurpg.rules.v1.DerivedSkill
+	79,  // 33: meurpg.rules.v1.DerivedSheet.hit_dice:type_name -> meurpg.rules.v1.HitDice
+	80,  // 34: meurpg.rules.v1.DerivedSheet.senses:type_name -> meurpg.rules.v1.Sense
+	81,  // 35: meurpg.rules.v1.DerivedSheet.spellcasting:type_name -> meurpg.rules.v1.Spellcasting
+	82,  // 36: meurpg.rules.v1.DerivedSheet.spell_slots:type_name -> meurpg.rules.v1.SpellSlots
+	83,  // 37: meurpg.rules.v1.DerivedSheet.pact_magic:type_name -> meurpg.rules.v1.PactMagic
+	84,  // 38: meurpg.rules.v1.DerivedSheet.spells:type_name -> meurpg.rules.v1.CharacterSpell
+	86,  // 39: meurpg.rules.v1.DerivedSheet.attacks:type_name -> meurpg.rules.v1.Attack
+	87,  // 40: meurpg.rules.v1.DerivedSheet.features:type_name -> meurpg.rules.v1.Feature
+	88,  // 41: meurpg.rules.v1.DerivedSheet.proficiencies:type_name -> meurpg.rules.v1.Proficiencies
+	89,  // 42: meurpg.rules.v1.DerivedSheet.hints:type_name -> meurpg.rules.v1.Hint
+	90,  // 43: meurpg.rules.v1.DerivedSheet.issues:type_name -> meurpg.rules.v1.Issue
+	70,  // 44: meurpg.rules.v1.DerivedSheet.resources:type_name -> meurpg.rules.v1.Resource
+	71,  // 45: meurpg.rules.v1.DerivedSheet.actions:type_name -> meurpg.rules.v1.Action
+	71,  // 46: meurpg.rules.v1.DerivedSheet.standard_actions:type_name -> meurpg.rules.v1.Action
+	69,  // 47: meurpg.rules.v1.DerivedSheet.save_actions:type_name -> meurpg.rules.v1.SaveAction
+	68,  // 48: meurpg.rules.v1.DerivedSheet.changed_content:type_name -> meurpg.rules.v1.ChangedContent
+	65,  // 49: meurpg.rules.v1.DerivedSheet.breath_weapon:type_name -> meurpg.rules.v1.BreathWeapon
+	67,  // 50: meurpg.rules.v1.DerivedSheet.resistances:type_name -> meurpg.rules.v1.Resistance
+	85,  // 51: meurpg.rules.v1.DerivedSheet.granted_spells:type_name -> meurpg.rules.v1.GrantedSpell
+	73,  // 52: meurpg.rules.v1.DerivedSheet.roll_dice:type_name -> meurpg.rules.v1.RollDie
+	64,  // 53: meurpg.rules.v1.DerivedSheet.states:type_name -> meurpg.rules.v1.DerivedState
+	66,  // 54: meurpg.rules.v1.DerivedSheet.gear:type_name -> meurpg.rules.v1.GearEntry
+	62,  // 55: meurpg.rules.v1.DerivedSheet.roll_minimums:type_name -> meurpg.rules.v1.RollMinimum
+	63,  // 56: meurpg.rules.v1.DerivedSheet.item_modifiers:type_name -> meurpg.rules.v1.ItemModifier
+	78,  // 57: meurpg.rules.v1.DerivedSheet.daily_choices:type_name -> meurpg.rules.v1.DailyChoice
 	10,  // 58: meurpg.rules.v1.DerivedState.economy:type_name -> meurpg.rules.v1.ActionEconomy
 	7,   // 59: meurpg.rules.v1.BreathWeapon.shape:type_name -> meurpg.rules.v1.BreathShape
 	4,   // 60: meurpg.rules.v1.BreathWeapon.save_ability:type_name -> meurpg.rules.v1.Ability
 	8,   // 61: meurpg.rules.v1.GearEntry.kind:type_name -> meurpg.rules.v1.GearKind
-	166, // 62: meurpg.rules.v1.ChangedContent.changed_at:type_name -> google.protobuf.Timestamp
+	167, // 62: meurpg.rules.v1.ChangedContent.changed_at:type_name -> google.protobuf.Timestamp
 	4,   // 63: meurpg.rules.v1.SaveAction.ability:type_name -> meurpg.rules.v1.Ability
-	27,  // 64: meurpg.rules.v1.SaveAction.on_success:type_name -> meurpg.rules.v1.SpellSaveSuccess
+	28,  // 64: meurpg.rules.v1.SaveAction.on_success:type_name -> meurpg.rules.v1.SpellSaveSuccess
 	9,   // 65: meurpg.rules.v1.Resource.recharge:type_name -> meurpg.rules.v1.Recharge
 	10,  // 66: meurpg.rules.v1.Action.economy:type_name -> meurpg.rules.v1.ActionEconomy
-	71,  // 67: meurpg.rules.v1.Action.heal:type_name -> meurpg.rules.v1.DiceFormula
-	71,  // 68: meurpg.rules.v1.Action.heal_per_point:type_name -> meurpg.rules.v1.DiceFormula
+	72,  // 67: meurpg.rules.v1.Action.heal:type_name -> meurpg.rules.v1.DiceFormula
+	72,  // 68: meurpg.rules.v1.Action.heal_per_point:type_name -> meurpg.rules.v1.DiceFormula
 	4,   // 69: meurpg.rules.v1.DerivedAbility.ability:type_name -> meurpg.rules.v1.Ability
 	4,   // 70: meurpg.rules.v1.SavingThrow.ability:type_name -> meurpg.rules.v1.Ability
 	4,   // 71: meurpg.rules.v1.DerivedSkill.ability:type_name -> meurpg.rules.v1.Ability
@@ -16478,153 +16551,153 @@ var file_meurpg_rules_v1_rules_proto_depIdxs = []int32{
 	12,  // 74: meurpg.rules.v1.DailyChoice.kind:type_name -> meurpg.rules.v1.DailyChoiceKind
 	11,  // 75: meurpg.rules.v1.DailyChoice.until_rest:type_name -> meurpg.rules.v1.RestBound
 	4,   // 76: meurpg.rules.v1.Spellcasting.ability:type_name -> meurpg.rules.v1.Ability
-	107, // 77: meurpg.rules.v1.CharacterSpell.spell:type_name -> meurpg.rules.v1.Spell
-	107, // 78: meurpg.rules.v1.GrantedSpell.spell:type_name -> meurpg.rules.v1.Spell
-	14,  // 79: meurpg.rules.v1.Attack.kind:type_name -> meurpg.rules.v1.AttackKind
+	108, // 77: meurpg.rules.v1.CharacterSpell.spell:type_name -> meurpg.rules.v1.Spell
+	108, // 78: meurpg.rules.v1.GrantedSpell.spell:type_name -> meurpg.rules.v1.Spell
+	15,  // 79: meurpg.rules.v1.Attack.kind:type_name -> meurpg.rules.v1.AttackKind
 	4,   // 80: meurpg.rules.v1.Attack.save_ability:type_name -> meurpg.rules.v1.Ability
-	71,  // 81: meurpg.rules.v1.Attack.damage_dice:type_name -> meurpg.rules.v1.DiceFormula
-	71,  // 82: meurpg.rules.v1.Attack.versatile_damage_dice:type_name -> meurpg.rules.v1.DiceFormula
-	13,  // 83: meurpg.rules.v1.Attack.grip:type_name -> meurpg.rules.v1.VersatileGrip
-	93,  // 84: meurpg.rules.v1.Content.abilities:type_name -> meurpg.rules.v1.AbilityInfo
-	95,  // 85: meurpg.rules.v1.Content.races:type_name -> meurpg.rules.v1.Race
-	96,  // 86: meurpg.rules.v1.Content.subraces:type_name -> meurpg.rules.v1.Subrace
-	97,  // 87: meurpg.rules.v1.Content.classes:type_name -> meurpg.rules.v1.CharacterClass
-	100, // 88: meurpg.rules.v1.Content.subclasses:type_name -> meurpg.rules.v1.Subclass
-	103, // 89: meurpg.rules.v1.Content.backgrounds:type_name -> meurpg.rules.v1.Background
-	104, // 90: meurpg.rules.v1.Content.skills:type_name -> meurpg.rules.v1.Skill
-	105, // 91: meurpg.rules.v1.Content.armor:type_name -> meurpg.rules.v1.Armor
-	106, // 92: meurpg.rules.v1.Content.weapons:type_name -> meurpg.rules.v1.Weapon
-	107, // 93: meurpg.rules.v1.Content.spells:type_name -> meurpg.rules.v1.Spell
-	92,  // 94: meurpg.rules.v1.Content.challenge_ratings:type_name -> meurpg.rules.v1.ChallengeRating
-	91,  // 95: meurpg.rules.v1.Content.languages:type_name -> meurpg.rules.v1.NamedKey
-	91,  // 96: meurpg.rules.v1.Content.proficiencies:type_name -> meurpg.rules.v1.NamedKey
-	91,  // 97: meurpg.rules.v1.Content.damage_types:type_name -> meurpg.rules.v1.NamedKey
-	15,  // 98: meurpg.rules.v1.NamedKey.kind:type_name -> meurpg.rules.v1.NamedKeyKind
+	72,  // 81: meurpg.rules.v1.Attack.damage_dice:type_name -> meurpg.rules.v1.DiceFormula
+	72,  // 82: meurpg.rules.v1.Attack.versatile_damage_dice:type_name -> meurpg.rules.v1.DiceFormula
+	14,  // 83: meurpg.rules.v1.Attack.grip:type_name -> meurpg.rules.v1.VersatileGrip
+	94,  // 84: meurpg.rules.v1.Content.abilities:type_name -> meurpg.rules.v1.AbilityInfo
+	96,  // 85: meurpg.rules.v1.Content.races:type_name -> meurpg.rules.v1.Race
+	97,  // 86: meurpg.rules.v1.Content.subraces:type_name -> meurpg.rules.v1.Subrace
+	98,  // 87: meurpg.rules.v1.Content.classes:type_name -> meurpg.rules.v1.CharacterClass
+	101, // 88: meurpg.rules.v1.Content.subclasses:type_name -> meurpg.rules.v1.Subclass
+	104, // 89: meurpg.rules.v1.Content.backgrounds:type_name -> meurpg.rules.v1.Background
+	105, // 90: meurpg.rules.v1.Content.skills:type_name -> meurpg.rules.v1.Skill
+	106, // 91: meurpg.rules.v1.Content.armor:type_name -> meurpg.rules.v1.Armor
+	107, // 92: meurpg.rules.v1.Content.weapons:type_name -> meurpg.rules.v1.Weapon
+	108, // 93: meurpg.rules.v1.Content.spells:type_name -> meurpg.rules.v1.Spell
+	93,  // 94: meurpg.rules.v1.Content.challenge_ratings:type_name -> meurpg.rules.v1.ChallengeRating
+	92,  // 95: meurpg.rules.v1.Content.languages:type_name -> meurpg.rules.v1.NamedKey
+	92,  // 96: meurpg.rules.v1.Content.proficiencies:type_name -> meurpg.rules.v1.NamedKey
+	92,  // 97: meurpg.rules.v1.Content.damage_types:type_name -> meurpg.rules.v1.NamedKey
+	16,  // 98: meurpg.rules.v1.NamedKey.kind:type_name -> meurpg.rules.v1.NamedKeyKind
 	4,   // 99: meurpg.rules.v1.AbilityInfo.ability:type_name -> meurpg.rules.v1.Ability
-	53,  // 100: meurpg.rules.v1.Race.ability_bonuses:type_name -> meurpg.rules.v1.AbilityScores
-	94,  // 101: meurpg.rules.v1.Race.choice_bonus_sets:type_name -> meurpg.rules.v1.BonusSet
-	53,  // 102: meurpg.rules.v1.Subrace.ability_bonuses:type_name -> meurpg.rules.v1.AbilityScores
+	54,  // 100: meurpg.rules.v1.Race.ability_bonuses:type_name -> meurpg.rules.v1.AbilityScores
+	95,  // 101: meurpg.rules.v1.Race.choice_bonus_sets:type_name -> meurpg.rules.v1.BonusSet
+	54,  // 102: meurpg.rules.v1.Subrace.ability_bonuses:type_name -> meurpg.rules.v1.AbilityScores
 	4,   // 103: meurpg.rules.v1.CharacterClass.saving_throws:type_name -> meurpg.rules.v1.Ability
-	98,  // 104: meurpg.rules.v1.CharacterClass.skill_choice:type_name -> meurpg.rules.v1.SkillChoice
-	99,  // 105: meurpg.rules.v1.CharacterClass.spellcasting:type_name -> meurpg.rules.v1.ClassSpellcasting
+	99,  // 104: meurpg.rules.v1.CharacterClass.skill_choice:type_name -> meurpg.rules.v1.SkillChoice
+	100, // 105: meurpg.rules.v1.CharacterClass.spellcasting:type_name -> meurpg.rules.v1.ClassSpellcasting
 	4,   // 106: meurpg.rules.v1.ClassSpellcasting.ability:type_name -> meurpg.rules.v1.Ability
-	16,  // 107: meurpg.rules.v1.ClassSpellcasting.preparation:type_name -> meurpg.rules.v1.SpellPreparation
-	102, // 108: meurpg.rules.v1.Subclass.spellcasting:type_name -> meurpg.rules.v1.SubclassSpellcasting
-	101, // 109: meurpg.rules.v1.Subclass.always_prepared:type_name -> meurpg.rules.v1.SubclassAlwaysPrepared
+	17,  // 107: meurpg.rules.v1.ClassSpellcasting.preparation:type_name -> meurpg.rules.v1.SpellPreparation
+	103, // 108: meurpg.rules.v1.Subclass.spellcasting:type_name -> meurpg.rules.v1.SubclassSpellcasting
+	102, // 109: meurpg.rules.v1.Subclass.always_prepared:type_name -> meurpg.rules.v1.SubclassAlwaysPrepared
 	4,   // 110: meurpg.rules.v1.SubclassSpellcasting.ability:type_name -> meurpg.rules.v1.Ability
-	16,  // 111: meurpg.rules.v1.SubclassSpellcasting.preparation:type_name -> meurpg.rules.v1.SpellPreparation
+	17,  // 111: meurpg.rules.v1.SubclassSpellcasting.preparation:type_name -> meurpg.rules.v1.SpellPreparation
 	4,   // 112: meurpg.rules.v1.Skill.ability:type_name -> meurpg.rules.v1.Ability
-	17,  // 113: meurpg.rules.v1.Armor.category:type_name -> meurpg.rules.v1.ArmorCategory
-	18,  // 114: meurpg.rules.v1.Weapon.category:type_name -> meurpg.rules.v1.WeaponCategory
-	90,  // 115: meurpg.rules.v1.ListContentResponse.content:type_name -> meurpg.rules.v1.Content
-	112, // 116: meurpg.rules.v1.ListMagicItemsResponse.items:type_name -> meurpg.rules.v1.MagicItemOption
-	113, // 117: meurpg.rules.v1.MagicItemOption.variants:type_name -> meurpg.rules.v1.MagicItemVariant
-	107, // 118: meurpg.rules.v1.ListSpellsResponse.spells:type_name -> meurpg.rules.v1.Spell
-	118, // 119: meurpg.rules.v1.GetSpellDetailsResponse.spell:type_name -> meurpg.rules.v1.SpellDetails
-	107, // 120: meurpg.rules.v1.SpellDetails.spell:type_name -> meurpg.rules.v1.Spell
-	121, // 121: meurpg.rules.v1.SpellDetails.casting_time:type_name -> meurpg.rules.v1.SpellCastingTime
-	122, // 122: meurpg.rules.v1.SpellDetails.range:type_name -> meurpg.rules.v1.SpellRange
-	123, // 123: meurpg.rules.v1.SpellDetails.components:type_name -> meurpg.rules.v1.SpellComponents
-	124, // 124: meurpg.rules.v1.SpellDetails.duration:type_name -> meurpg.rules.v1.SpellDuration
-	26,  // 125: meurpg.rules.v1.SpellDetails.attack_type:type_name -> meurpg.rules.v1.SpellAttackType
-	125, // 126: meurpg.rules.v1.SpellDetails.save:type_name -> meurpg.rules.v1.SpellSave
-	126, // 127: meurpg.rules.v1.SpellDetails.damage:type_name -> meurpg.rules.v1.SpellDamage
-	163, // 128: meurpg.rules.v1.SpellDetails.heal_by_slot_level:type_name -> meurpg.rules.v1.SpellDetails.HealBySlotLevelEntry
-	120, // 129: meurpg.rules.v1.SpellDetails.hit_point_effect:type_name -> meurpg.rules.v1.SpellHitPointEffect
-	119, // 130: meurpg.rules.v1.SpellDetails.target:type_name -> meurpg.rules.v1.SpellTarget
-	28,  // 131: meurpg.rules.v1.SpellDetails.damage_choice:type_name -> meurpg.rules.v1.SpellDamageChoice
-	19,  // 132: meurpg.rules.v1.SpellTarget.kind:type_name -> meurpg.rules.v1.SpellTargetKind
-	20,  // 133: meurpg.rules.v1.SpellTarget.shape:type_name -> meurpg.rules.v1.SpellAreaShape
-	21,  // 134: meurpg.rules.v1.SpellHitPointEffect.kind:type_name -> meurpg.rules.v1.SpellHitPointEffectKind
-	22,  // 135: meurpg.rules.v1.SpellCastingTime.unit:type_name -> meurpg.rules.v1.CastingTimeUnit
-	23,  // 136: meurpg.rules.v1.SpellRange.kind:type_name -> meurpg.rules.v1.SpellRangeKind
-	24,  // 137: meurpg.rules.v1.SpellDuration.kind:type_name -> meurpg.rules.v1.SpellDurationKind
-	25,  // 138: meurpg.rules.v1.SpellDuration.unit:type_name -> meurpg.rules.v1.SpellDurationUnit
+	18,  // 113: meurpg.rules.v1.Armor.category:type_name -> meurpg.rules.v1.ArmorCategory
+	19,  // 114: meurpg.rules.v1.Weapon.category:type_name -> meurpg.rules.v1.WeaponCategory
+	91,  // 115: meurpg.rules.v1.ListContentResponse.content:type_name -> meurpg.rules.v1.Content
+	113, // 116: meurpg.rules.v1.ListMagicItemsResponse.items:type_name -> meurpg.rules.v1.MagicItemOption
+	114, // 117: meurpg.rules.v1.MagicItemOption.variants:type_name -> meurpg.rules.v1.MagicItemVariant
+	108, // 118: meurpg.rules.v1.ListSpellsResponse.spells:type_name -> meurpg.rules.v1.Spell
+	119, // 119: meurpg.rules.v1.GetSpellDetailsResponse.spell:type_name -> meurpg.rules.v1.SpellDetails
+	108, // 120: meurpg.rules.v1.SpellDetails.spell:type_name -> meurpg.rules.v1.Spell
+	122, // 121: meurpg.rules.v1.SpellDetails.casting_time:type_name -> meurpg.rules.v1.SpellCastingTime
+	123, // 122: meurpg.rules.v1.SpellDetails.range:type_name -> meurpg.rules.v1.SpellRange
+	124, // 123: meurpg.rules.v1.SpellDetails.components:type_name -> meurpg.rules.v1.SpellComponents
+	125, // 124: meurpg.rules.v1.SpellDetails.duration:type_name -> meurpg.rules.v1.SpellDuration
+	27,  // 125: meurpg.rules.v1.SpellDetails.attack_type:type_name -> meurpg.rules.v1.SpellAttackType
+	126, // 126: meurpg.rules.v1.SpellDetails.save:type_name -> meurpg.rules.v1.SpellSave
+	127, // 127: meurpg.rules.v1.SpellDetails.damage:type_name -> meurpg.rules.v1.SpellDamage
+	164, // 128: meurpg.rules.v1.SpellDetails.heal_by_slot_level:type_name -> meurpg.rules.v1.SpellDetails.HealBySlotLevelEntry
+	121, // 129: meurpg.rules.v1.SpellDetails.hit_point_effect:type_name -> meurpg.rules.v1.SpellHitPointEffect
+	120, // 130: meurpg.rules.v1.SpellDetails.target:type_name -> meurpg.rules.v1.SpellTarget
+	29,  // 131: meurpg.rules.v1.SpellDetails.damage_choice:type_name -> meurpg.rules.v1.SpellDamageChoice
+	20,  // 132: meurpg.rules.v1.SpellTarget.kind:type_name -> meurpg.rules.v1.SpellTargetKind
+	21,  // 133: meurpg.rules.v1.SpellTarget.shape:type_name -> meurpg.rules.v1.SpellAreaShape
+	22,  // 134: meurpg.rules.v1.SpellHitPointEffect.kind:type_name -> meurpg.rules.v1.SpellHitPointEffectKind
+	23,  // 135: meurpg.rules.v1.SpellCastingTime.unit:type_name -> meurpg.rules.v1.CastingTimeUnit
+	24,  // 136: meurpg.rules.v1.SpellRange.kind:type_name -> meurpg.rules.v1.SpellRangeKind
+	25,  // 137: meurpg.rules.v1.SpellDuration.kind:type_name -> meurpg.rules.v1.SpellDurationKind
+	26,  // 138: meurpg.rules.v1.SpellDuration.unit:type_name -> meurpg.rules.v1.SpellDurationUnit
 	4,   // 139: meurpg.rules.v1.SpellSave.ability:type_name -> meurpg.rules.v1.Ability
-	27,  // 140: meurpg.rules.v1.SpellSave.on_success:type_name -> meurpg.rules.v1.SpellSaveSuccess
-	164, // 141: meurpg.rules.v1.SpellDamage.by_slot_level:type_name -> meurpg.rules.v1.SpellDamage.BySlotLevelEntry
-	165, // 142: meurpg.rules.v1.SpellDamage.by_character_level:type_name -> meurpg.rules.v1.SpellDamage.ByCharacterLevelEntry
-	131, // 143: meurpg.rules.v1.TurnOptions.economy:type_name -> meurpg.rules.v1.TurnEconomy
-	136, // 144: meurpg.rules.v1.TurnOptions.attacks:type_name -> meurpg.rules.v1.AttackOption
-	138, // 145: meurpg.rules.v1.TurnOptions.spells:type_name -> meurpg.rules.v1.SpellOption
-	143, // 146: meurpg.rules.v1.TurnOptions.standard_actions:type_name -> meurpg.rules.v1.ActionOption
-	143, // 147: meurpg.rules.v1.TurnOptions.feature_actions:type_name -> meurpg.rules.v1.ActionOption
-	134, // 148: meurpg.rules.v1.TurnOptions.jumps:type_name -> meurpg.rules.v1.JumpLimits
-	128, // 149: meurpg.rules.v1.TurnOptions.mount:type_name -> meurpg.rules.v1.MountOptions
-	129, // 150: meurpg.rules.v1.MountOptions.mounts:type_name -> meurpg.rules.v1.MountChoice
-	29,  // 151: meurpg.rules.v1.MountOptions.dismount_refusal:type_name -> meurpg.rules.v1.MountRefusal
-	130, // 152: meurpg.rules.v1.MountOptions.landing:type_name -> meurpg.rules.v1.MountSquare
-	29,  // 153: meurpg.rules.v1.MountChoice.refusal:type_name -> meurpg.rules.v1.MountRefusal
-	132, // 154: meurpg.rules.v1.TurnEconomy.action:type_name -> meurpg.rules.v1.EconomyState
-	132, // 155: meurpg.rules.v1.TurnEconomy.bonus_action:type_name -> meurpg.rules.v1.EconomyState
-	132, // 156: meurpg.rules.v1.TurnEconomy.reaction:type_name -> meurpg.rules.v1.EconomyState
-	133, // 157: meurpg.rules.v1.TurnEconomy.movement:type_name -> meurpg.rules.v1.MovementLeft
-	31,  // 158: meurpg.rules.v1.DisabledReason.code:type_name -> meurpg.rules.v1.DisabledReasonCode
+	28,  // 140: meurpg.rules.v1.SpellSave.on_success:type_name -> meurpg.rules.v1.SpellSaveSuccess
+	165, // 141: meurpg.rules.v1.SpellDamage.by_slot_level:type_name -> meurpg.rules.v1.SpellDamage.BySlotLevelEntry
+	166, // 142: meurpg.rules.v1.SpellDamage.by_character_level:type_name -> meurpg.rules.v1.SpellDamage.ByCharacterLevelEntry
+	132, // 143: meurpg.rules.v1.TurnOptions.economy:type_name -> meurpg.rules.v1.TurnEconomy
+	137, // 144: meurpg.rules.v1.TurnOptions.attacks:type_name -> meurpg.rules.v1.AttackOption
+	139, // 145: meurpg.rules.v1.TurnOptions.spells:type_name -> meurpg.rules.v1.SpellOption
+	144, // 146: meurpg.rules.v1.TurnOptions.standard_actions:type_name -> meurpg.rules.v1.ActionOption
+	144, // 147: meurpg.rules.v1.TurnOptions.feature_actions:type_name -> meurpg.rules.v1.ActionOption
+	135, // 148: meurpg.rules.v1.TurnOptions.jumps:type_name -> meurpg.rules.v1.JumpLimits
+	129, // 149: meurpg.rules.v1.TurnOptions.mount:type_name -> meurpg.rules.v1.MountOptions
+	130, // 150: meurpg.rules.v1.MountOptions.mounts:type_name -> meurpg.rules.v1.MountChoice
+	30,  // 151: meurpg.rules.v1.MountOptions.dismount_refusal:type_name -> meurpg.rules.v1.MountRefusal
+	131, // 152: meurpg.rules.v1.MountOptions.landing:type_name -> meurpg.rules.v1.MountSquare
+	30,  // 153: meurpg.rules.v1.MountChoice.refusal:type_name -> meurpg.rules.v1.MountRefusal
+	133, // 154: meurpg.rules.v1.TurnEconomy.action:type_name -> meurpg.rules.v1.EconomyState
+	133, // 155: meurpg.rules.v1.TurnEconomy.bonus_action:type_name -> meurpg.rules.v1.EconomyState
+	133, // 156: meurpg.rules.v1.TurnEconomy.reaction:type_name -> meurpg.rules.v1.EconomyState
+	134, // 157: meurpg.rules.v1.TurnEconomy.movement:type_name -> meurpg.rules.v1.MovementLeft
+	32,  // 158: meurpg.rules.v1.DisabledReason.code:type_name -> meurpg.rules.v1.DisabledReasonCode
 	9,   // 159: meurpg.rules.v1.DisabledReason.recharge:type_name -> meurpg.rules.v1.Recharge
-	85,  // 160: meurpg.rules.v1.AttackOption.attack:type_name -> meurpg.rules.v1.Attack
-	135, // 161: meurpg.rules.v1.AttackOption.reason:type_name -> meurpg.rules.v1.DisabledReason
-	32,  // 162: meurpg.rules.v1.AttackOption.bonus_rule:type_name -> meurpg.rules.v1.BonusAttackRule
-	137, // 163: meurpg.rules.v1.AttackOption.power_attacks:type_name -> meurpg.rules.v1.PowerAttackOption
+	86,  // 160: meurpg.rules.v1.AttackOption.attack:type_name -> meurpg.rules.v1.Attack
+	136, // 161: meurpg.rules.v1.AttackOption.reason:type_name -> meurpg.rules.v1.DisabledReason
+	33,  // 162: meurpg.rules.v1.AttackOption.bonus_rule:type_name -> meurpg.rules.v1.BonusAttackRule
+	138, // 163: meurpg.rules.v1.AttackOption.power_attacks:type_name -> meurpg.rules.v1.PowerAttackOption
 	9,   // 164: meurpg.rules.v1.PowerAttackOption.recharge:type_name -> meurpg.rules.v1.Recharge
-	107, // 165: meurpg.rules.v1.SpellOption.spell:type_name -> meurpg.rules.v1.Spell
+	108, // 165: meurpg.rules.v1.SpellOption.spell:type_name -> meurpg.rules.v1.Spell
 	10,  // 166: meurpg.rules.v1.SpellOption.economy:type_name -> meurpg.rules.v1.ActionEconomy
-	135, // 167: meurpg.rules.v1.SpellOption.reason:type_name -> meurpg.rules.v1.DisabledReason
-	142, // 168: meurpg.rules.v1.SpellOption.slots:type_name -> meurpg.rules.v1.SlotChoice
-	141, // 169: meurpg.rules.v1.SpellOption.metamagic_options:type_name -> meurpg.rules.v1.MetamagicOption
-	139, // 170: meurpg.rules.v1.SpellOption.grant:type_name -> meurpg.rules.v1.SpellGrantOption
-	140, // 171: meurpg.rules.v1.SpellOption.table_options:type_name -> meurpg.rules.v1.SpellTableOption
-	70,  // 172: meurpg.rules.v1.ActionOption.action:type_name -> meurpg.rules.v1.Action
-	135, // 173: meurpg.rules.v1.ActionOption.reason:type_name -> meurpg.rules.v1.DisabledReason
-	33,  // 174: meurpg.rules.v1.ActionOption.use_scope:type_name -> meurpg.rules.v1.UseScope
-	35,  // 175: meurpg.rules.v1.ActionOption.target_who:type_name -> meurpg.rules.v1.FeatureTargetWho
-	144, // 176: meurpg.rules.v1.ActionOption.choices:type_name -> meurpg.rules.v1.FeatureChoice
-	30,  // 177: meurpg.rules.v1.ListCreaturesRequest.size:type_name -> meurpg.rules.v1.CreatureSize
-	147, // 178: meurpg.rules.v1.ListCreaturesResponse.creatures:type_name -> meurpg.rules.v1.CreatureSummary
-	150, // 179: meurpg.rules.v1.GetCreatureResponse.creature:type_name -> meurpg.rules.v1.Creature
-	147, // 180: meurpg.rules.v1.Creature.summary:type_name -> meurpg.rules.v1.CreatureSummary
-	151, // 181: meurpg.rules.v1.Creature.abilities:type_name -> meurpg.rules.v1.CreatureAbilityScore
-	152, // 182: meurpg.rules.v1.Creature.saving_throws:type_name -> meurpg.rules.v1.CreatureBonus
-	152, // 183: meurpg.rules.v1.Creature.skills:type_name -> meurpg.rules.v1.CreatureBonus
-	154, // 184: meurpg.rules.v1.Creature.vulnerabilities:type_name -> meurpg.rules.v1.CreatureDamageModifier
-	154, // 185: meurpg.rules.v1.Creature.resistances:type_name -> meurpg.rules.v1.CreatureDamageModifier
-	154, // 186: meurpg.rules.v1.Creature.immunities:type_name -> meurpg.rules.v1.CreatureDamageModifier
-	153, // 187: meurpg.rules.v1.Creature.condition_immunities:type_name -> meurpg.rules.v1.CreatureNamedKey
-	79,  // 188: meurpg.rules.v1.Creature.senses:type_name -> meurpg.rules.v1.Sense
-	155, // 189: meurpg.rules.v1.Creature.traits:type_name -> meurpg.rules.v1.CreatureTrait
-	156, // 190: meurpg.rules.v1.Creature.actions:type_name -> meurpg.rules.v1.CreatureAction
-	155, // 191: meurpg.rules.v1.Creature.reactions:type_name -> meurpg.rules.v1.CreatureTrait
-	155, // 192: meurpg.rules.v1.Creature.legendary_actions:type_name -> meurpg.rules.v1.CreatureTrait
+	136, // 167: meurpg.rules.v1.SpellOption.reason:type_name -> meurpg.rules.v1.DisabledReason
+	143, // 168: meurpg.rules.v1.SpellOption.slots:type_name -> meurpg.rules.v1.SlotChoice
+	142, // 169: meurpg.rules.v1.SpellOption.metamagic_options:type_name -> meurpg.rules.v1.MetamagicOption
+	140, // 170: meurpg.rules.v1.SpellOption.grant:type_name -> meurpg.rules.v1.SpellGrantOption
+	141, // 171: meurpg.rules.v1.SpellOption.table_options:type_name -> meurpg.rules.v1.SpellTableOption
+	71,  // 172: meurpg.rules.v1.ActionOption.action:type_name -> meurpg.rules.v1.Action
+	136, // 173: meurpg.rules.v1.ActionOption.reason:type_name -> meurpg.rules.v1.DisabledReason
+	34,  // 174: meurpg.rules.v1.ActionOption.use_scope:type_name -> meurpg.rules.v1.UseScope
+	36,  // 175: meurpg.rules.v1.ActionOption.target_who:type_name -> meurpg.rules.v1.FeatureTargetWho
+	145, // 176: meurpg.rules.v1.ActionOption.choices:type_name -> meurpg.rules.v1.FeatureChoice
+	31,  // 177: meurpg.rules.v1.ListCreaturesRequest.size:type_name -> meurpg.rules.v1.CreatureSize
+	148, // 178: meurpg.rules.v1.ListCreaturesResponse.creatures:type_name -> meurpg.rules.v1.CreatureSummary
+	151, // 179: meurpg.rules.v1.GetCreatureResponse.creature:type_name -> meurpg.rules.v1.Creature
+	148, // 180: meurpg.rules.v1.Creature.summary:type_name -> meurpg.rules.v1.CreatureSummary
+	152, // 181: meurpg.rules.v1.Creature.abilities:type_name -> meurpg.rules.v1.CreatureAbilityScore
+	153, // 182: meurpg.rules.v1.Creature.saving_throws:type_name -> meurpg.rules.v1.CreatureBonus
+	153, // 183: meurpg.rules.v1.Creature.skills:type_name -> meurpg.rules.v1.CreatureBonus
+	155, // 184: meurpg.rules.v1.Creature.vulnerabilities:type_name -> meurpg.rules.v1.CreatureDamageModifier
+	155, // 185: meurpg.rules.v1.Creature.resistances:type_name -> meurpg.rules.v1.CreatureDamageModifier
+	155, // 186: meurpg.rules.v1.Creature.immunities:type_name -> meurpg.rules.v1.CreatureDamageModifier
+	154, // 187: meurpg.rules.v1.Creature.condition_immunities:type_name -> meurpg.rules.v1.CreatureNamedKey
+	80,  // 188: meurpg.rules.v1.Creature.senses:type_name -> meurpg.rules.v1.Sense
+	156, // 189: meurpg.rules.v1.Creature.traits:type_name -> meurpg.rules.v1.CreatureTrait
+	157, // 190: meurpg.rules.v1.Creature.actions:type_name -> meurpg.rules.v1.CreatureAction
+	156, // 191: meurpg.rules.v1.Creature.reactions:type_name -> meurpg.rules.v1.CreatureTrait
+	156, // 192: meurpg.rules.v1.Creature.legendary_actions:type_name -> meurpg.rules.v1.CreatureTrait
 	4,   // 193: meurpg.rules.v1.CreatureAbilityScore.ability:type_name -> meurpg.rules.v1.Ability
 	4,   // 194: meurpg.rules.v1.CreatureBonus.ability:type_name -> meurpg.rules.v1.Ability
-	153, // 195: meurpg.rules.v1.CreatureDamageModifier.types:type_name -> meurpg.rules.v1.CreatureNamedKey
-	159, // 196: meurpg.rules.v1.CreatureAction.damage:type_name -> meurpg.rules.v1.CreatureDamagePart
-	160, // 197: meurpg.rules.v1.CreatureAction.save:type_name -> meurpg.rules.v1.CreatureSave
-	161, // 198: meurpg.rules.v1.CreatureAction.multiattack:type_name -> meurpg.rules.v1.CreatureMultiattackRoutine
-	36,  // 199: meurpg.rules.v1.CreatureAction.kind:type_name -> meurpg.rules.v1.CreatureActionKind
-	37,  // 200: meurpg.rules.v1.CreatureAction.plan_class:type_name -> meurpg.rules.v1.CreatureActionClass
-	157, // 201: meurpg.rules.v1.CreatureAction.hit_condition:type_name -> meurpg.rules.v1.CreatureHitCondition
-	158, // 202: meurpg.rules.v1.CreatureAction.area:type_name -> meurpg.rules.v1.CreatureArea
-	38,  // 203: meurpg.rules.v1.CreatureArea.shape:type_name -> meurpg.rules.v1.CreatureAreaShape
+	154, // 195: meurpg.rules.v1.CreatureDamageModifier.types:type_name -> meurpg.rules.v1.CreatureNamedKey
+	160, // 196: meurpg.rules.v1.CreatureAction.damage:type_name -> meurpg.rules.v1.CreatureDamagePart
+	161, // 197: meurpg.rules.v1.CreatureAction.save:type_name -> meurpg.rules.v1.CreatureSave
+	162, // 198: meurpg.rules.v1.CreatureAction.multiattack:type_name -> meurpg.rules.v1.CreatureMultiattackRoutine
+	37,  // 199: meurpg.rules.v1.CreatureAction.kind:type_name -> meurpg.rules.v1.CreatureActionKind
+	38,  // 200: meurpg.rules.v1.CreatureAction.plan_class:type_name -> meurpg.rules.v1.CreatureActionClass
+	158, // 201: meurpg.rules.v1.CreatureAction.hit_condition:type_name -> meurpg.rules.v1.CreatureHitCondition
+	159, // 202: meurpg.rules.v1.CreatureAction.area:type_name -> meurpg.rules.v1.CreatureArea
+	39,  // 203: meurpg.rules.v1.CreatureArea.shape:type_name -> meurpg.rules.v1.CreatureAreaShape
 	4,   // 204: meurpg.rules.v1.CreatureSave.ability:type_name -> meurpg.rules.v1.Ability
-	27,  // 205: meurpg.rules.v1.CreatureSave.on_success:type_name -> meurpg.rules.v1.SpellSaveSuccess
-	159, // 206: meurpg.rules.v1.CreatureSave.damage:type_name -> meurpg.rules.v1.CreatureDamagePart
-	162, // 207: meurpg.rules.v1.CreatureMultiattackRoutine.attacks:type_name -> meurpg.rules.v1.CreatureAttackCount
-	108, // 208: meurpg.rules.v1.ContentService.ListContent:input_type -> meurpg.rules.v1.ListContentRequest
-	114, // 209: meurpg.rules.v1.ContentService.GetSpellDetails:input_type -> meurpg.rules.v1.GetSpellDetailsRequest
-	115, // 210: meurpg.rules.v1.ContentService.ListSpells:input_type -> meurpg.rules.v1.ListSpellsRequest
-	110, // 211: meurpg.rules.v1.ContentService.ListMagicItems:input_type -> meurpg.rules.v1.ListMagicItemsRequest
-	145, // 212: meurpg.rules.v1.ContentService.ListCreatures:input_type -> meurpg.rules.v1.ListCreaturesRequest
-	148, // 213: meurpg.rules.v1.ContentService.GetCreature:input_type -> meurpg.rules.v1.GetCreatureRequest
-	39,  // 214: meurpg.rules.v1.ContentService.ListTrapPresets:input_type -> meurpg.rules.v1.ListTrapPresetsRequest
-	41,  // 215: meurpg.rules.v1.ContentService.ListLightPresets:input_type -> meurpg.rules.v1.ListLightPresetsRequest
-	109, // 216: meurpg.rules.v1.ContentService.ListContent:output_type -> meurpg.rules.v1.ListContentResponse
-	117, // 217: meurpg.rules.v1.ContentService.GetSpellDetails:output_type -> meurpg.rules.v1.GetSpellDetailsResponse
-	116, // 218: meurpg.rules.v1.ContentService.ListSpells:output_type -> meurpg.rules.v1.ListSpellsResponse
-	111, // 219: meurpg.rules.v1.ContentService.ListMagicItems:output_type -> meurpg.rules.v1.ListMagicItemsResponse
-	146, // 220: meurpg.rules.v1.ContentService.ListCreatures:output_type -> meurpg.rules.v1.ListCreaturesResponse
-	149, // 221: meurpg.rules.v1.ContentService.GetCreature:output_type -> meurpg.rules.v1.GetCreatureResponse
-	40,  // 222: meurpg.rules.v1.ContentService.ListTrapPresets:output_type -> meurpg.rules.v1.ListTrapPresetsResponse
-	42,  // 223: meurpg.rules.v1.ContentService.ListLightPresets:output_type -> meurpg.rules.v1.ListLightPresetsResponse
+	28,  // 205: meurpg.rules.v1.CreatureSave.on_success:type_name -> meurpg.rules.v1.SpellSaveSuccess
+	160, // 206: meurpg.rules.v1.CreatureSave.damage:type_name -> meurpg.rules.v1.CreatureDamagePart
+	163, // 207: meurpg.rules.v1.CreatureMultiattackRoutine.attacks:type_name -> meurpg.rules.v1.CreatureAttackCount
+	109, // 208: meurpg.rules.v1.ContentService.ListContent:input_type -> meurpg.rules.v1.ListContentRequest
+	115, // 209: meurpg.rules.v1.ContentService.GetSpellDetails:input_type -> meurpg.rules.v1.GetSpellDetailsRequest
+	116, // 210: meurpg.rules.v1.ContentService.ListSpells:input_type -> meurpg.rules.v1.ListSpellsRequest
+	111, // 211: meurpg.rules.v1.ContentService.ListMagicItems:input_type -> meurpg.rules.v1.ListMagicItemsRequest
+	146, // 212: meurpg.rules.v1.ContentService.ListCreatures:input_type -> meurpg.rules.v1.ListCreaturesRequest
+	149, // 213: meurpg.rules.v1.ContentService.GetCreature:input_type -> meurpg.rules.v1.GetCreatureRequest
+	40,  // 214: meurpg.rules.v1.ContentService.ListTrapPresets:input_type -> meurpg.rules.v1.ListTrapPresetsRequest
+	42,  // 215: meurpg.rules.v1.ContentService.ListLightPresets:input_type -> meurpg.rules.v1.ListLightPresetsRequest
+	110, // 216: meurpg.rules.v1.ContentService.ListContent:output_type -> meurpg.rules.v1.ListContentResponse
+	118, // 217: meurpg.rules.v1.ContentService.GetSpellDetails:output_type -> meurpg.rules.v1.GetSpellDetailsResponse
+	117, // 218: meurpg.rules.v1.ContentService.ListSpells:output_type -> meurpg.rules.v1.ListSpellsResponse
+	112, // 219: meurpg.rules.v1.ContentService.ListMagicItems:output_type -> meurpg.rules.v1.ListMagicItemsResponse
+	147, // 220: meurpg.rules.v1.ContentService.ListCreatures:output_type -> meurpg.rules.v1.ListCreaturesResponse
+	150, // 221: meurpg.rules.v1.ContentService.GetCreature:output_type -> meurpg.rules.v1.GetCreatureResponse
+	41,  // 222: meurpg.rules.v1.ContentService.ListTrapPresets:output_type -> meurpg.rules.v1.ListTrapPresetsResponse
+	43,  // 223: meurpg.rules.v1.ContentService.ListLightPresets:output_type -> meurpg.rules.v1.ListLightPresetsResponse
 	216, // [216:224] is the sub-list for method output_type
 	208, // [208:216] is the sub-list for method input_type
 	208, // [208:208] is the sub-list for extension type_name
@@ -16643,7 +16716,7 @@ func file_meurpg_rules_v1_rules_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_meurpg_rules_v1_rules_proto_rawDesc), len(file_meurpg_rules_v1_rules_proto_rawDesc)),
-			NumEnums:      39,
+			NumEnums:      40,
 			NumMessages:   127,
 			NumExtensions: 0,
 			NumServices:   1,

@@ -524,6 +524,7 @@ func (c *content) planAction(m *srd51.Monster, a srd51.MonsterAction) (ActionPla
 	if a.HasAttack && atkHeadRe.MatchString(a.Desc) {
 		p.Kind, p.Attack, p.Damage = ActionKindAttack, planAttack(a), damage
 		p.HitCondition = c.planHitCondition(a)
+		p.Figures = ReadAttackFigures(a.Desc)
 	}
 	if a.Save != nil {
 		c.planSave(a, &p, damage)

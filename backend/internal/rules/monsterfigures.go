@@ -1,5 +1,10 @@
 package rules
 
+import (
+	"regexp"
+	"strings"
+)
+
 // The kinds of a second damage figure of a stat block's attack (DamageFigure.Kind).
 const (
 	FigureTwoHands          = "two_hands"
@@ -24,5 +29,33 @@ type AttackFigures struct {
 	Flat, None bool
 }
 
-// ReadAttackFigures reads the figures of an attack from the text of its action.
-func ReadAttackFigures(desc string) AttackFigures { return AttackFigures{} }
+// figureRe is a damage figure with the words that say when it holds; figureKinds says which kind those words are.
+var figureRe = regexp.MustCompile(`\d+ \(([0-9d +\-]+)\) [a-z]+ damage (if (?:used|wielded) with two hands|while enlarged|in Small or Medium form|if the swarm has half of its hit points or fewer|at range)`)
+
+var figureKinds = map[string]string{
+	"if used with two hands":                           FigureTwoHands,
+	"if wielded with two hands":                        FigureTwoHands,
+	"while enlarged":                                   FigureEnlarged,
+	"in Small or Medium form":                          FigureSmallOrMediumForm,
+	"if the swarm has half of its hit points or fewer": FigureHalfHitPoints,
+	"at range": FigureThrown,
+}
+
+// ReadAttackFigures reads the figures of an attack from the text of its action: what follows "Hit:". A text with no
+// "Hit:" is no attack and has none. A figure that needs a spell (shillelagh) is read in the text by the master.
+func ReadAttackFigures(desc string) AttackFigures {
+	_, hit, ok := strings.Cut(desc, "Hit:")
+	if !ok {
+		return AttackFigures{}
+	}
+	hit = strings.TrimSpace(hit)
+	f := AttackFigures{Flat: flatDamageRe.MatchString(hit)}
+	f.None = !f.Flat && !damageChainRe.MatchString(hit)
+	if m := figureRe.FindStringSubmatch(hit); m != nil {
+		text := strings.ReplaceAll(m[1], " ", "")
+		if dice, ok := ParseDice(text); ok {
+			f.Other = &DamageFigure{Kind: figureKinds[m[2]], Dice: dice, DiceText: text}
+		}
+	}
+	return f
+}

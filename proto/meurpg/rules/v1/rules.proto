@@ -1459,6 +1459,22 @@ message Attack {
   string infusion_name_pt = 31;
 }
 
+// DamageFigureKind says when a damage figure of a stat block's attack holds (DamageFigure.kind): what its text gives after "or".
+enum DamageFigureKind {
+  // The figure the SRD lists first, which the attack rolls when none of the others holds.
+  DAMAGE_FIGURE_KIND_UNSPECIFIED = 0;
+  // A melee attack made with the weapon in both hands.
+  DAMAGE_FIGURE_KIND_TWO_HANDS = 1;
+  // The creature is enlarged.
+  DAMAGE_FIGURE_KIND_ENLARGED = 2;
+  // The creature is in its Small or Medium form.
+  DAMAGE_FIGURE_KIND_SMALL_OR_MEDIUM_FORM = 3;
+  // The swarm has half of its hit points or fewer.
+  DAMAGE_FIGURE_KIND_HALF_HIT_POINTS = 4;
+  // The weapon is thrown past the melee reach.
+  DAMAGE_FIGURE_KIND_THROWN = 5;
+}
+
 // VersatileGrip says how a versatile weapon is held. The sheet has no hand for each piece of gear, so the
 // gear and the Dueling style decide: both hands when no shield and no other weapon is equipped and the
 // character has no Dueling, one hand otherwise.
