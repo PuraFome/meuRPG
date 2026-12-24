@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, model, output } fr
 
 import type { PendingDamage } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { type SecondChoice, cantripNames } from '../../../../core/combat/second-creature';
+import type { TypedField } from '../../../../core/combat/typed-fields';
 import { MultiRoll, type RollField } from '../../../../shared/multi-roll/multi-roll';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { SecondQuestion } from '../second-question/second-question';
@@ -18,33 +19,41 @@ export interface DamageRollForm {
   /** "Dano total" and "Rolar dano", or the words of a healing. */
   readonly totalNote: string;
   readonly rollWord: string;
+  /** One field for each part when the dice come in more than one, else none; the fixed number beside them and its line. */
+  readonly fields: readonly TypedField[];
+  readonly partsFlat: number;
+  readonly partsNote: string;
 }
 
-/** The roll of an NPC's damage from the master's list; with a second creature to pick, the same question the attacker's
- * sheet asks comes first (#868). */
+/** The roll of an NPC's damage from the master's list, typed part by part when its dice come in more than one; with a
+ * second creature to pick, the same question the attacker's sheet asks comes first (#868). */
 @Component({
   selector: 'app-damage-roll',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MultiRoll, RollPicker, SecondQuestion],
   template: `
-    @if (second().asks()) {
-      <app-second-question [second]="second()" [target]="it().target" />
+    @if (second().asks() || it().fields.length > 0) {
+      @if (second().asks()) {
+        <app-second-question [second]="second()" [target]="it().target" />
+      }
       <app-multi-roll
         [fields]="fields()"
-        [modifier]="it().modifier"
-        totalNote="Dano total"
-        [note]="second().note(it().modifier, it().target, '')"
+        [canType]="true"
+        [modifier]="flat()"
+        [totalNote]="it().totalNote"
+        [note]="second().note(flat(), it().target, it().fields.length ? it().partsNote : '')"
         [(typing)]="typing"
-        appLabel="Rolar dano no app"
+        [appLabel]="second().asks() ? 'Rolar dano no app' : it().rollWord"
         [outlined]="true"
-        [typeLink]="true"
+        [typeLink]="second().asks()"
+        [wide]="it().fields.length > 0"
         [busy]="busy()"
         [reason]="second().reason()"
-        [reasonId]="whyId()"
+        [reasonId]="second().lineId(whyId())"
         [blocked]="second().missing()"
         [describedBy]="second().describedBy(whyId())"
         (app)="app.emit()"
-        (typed)="typed.emit({ sum: $event[0], secondSum: $event[1] })"
+        (typed)="send($event)"
       />
     } @else {
       <app-roll-picker
@@ -61,7 +70,7 @@ export interface DamageRollForm {
         [appLabel]="it().rollWord"
         [busy]="busy()"
         (app)="app.emit()"
-        (typed)="typed.emit({ sum: $event })"
+        (typed)="typed.emit({ sums: [$event] })"
       />
     }
   `,
@@ -77,24 +86,29 @@ export class DamageRoll {
   readonly busy = input(false);
   readonly typing = model(false);
   readonly app = output<void>();
-  readonly typed = output<{ sum: number; secondSum?: number }>();
+  /** The hit's sums (one, or one for each part) and the second creature's. */
+  readonly typed = output<{ sums: number[]; secondSum?: number }>();
 
   protected readonly whyId = computed(() => `second-why-${this.it().p.id}`);
-  /** The hit's sum, then the second creature's. */
+  protected readonly flat = computed(() =>
+    this.it().fields.length ? this.it().partsFlat : this.it().modifier,
+  );
+  /** The hit's sum or its parts', then the second creature's. */
   protected readonly fields = computed<readonly RollField[]>(() => {
     const it = this.it();
-    const own: RollField = {
-      key: 'sum',
-      label: it.label,
-      hint: it.typedHint,
-      min: it.range.min,
-      max: it.range.max,
-    };
+    const own: readonly RollField[] = it.fields.length
+      ? it.fields
+      : [{ key: 'sum', label: it.label, hint: it.typedHint, ...it.range }];
     // The weapon's row is named as the attack line is, "<spell> com <weapon>", as the sheet reads it.
     const line = (it.p.parts ?? []).find((x) => !x.auto && !x.choosable)?.labelPt;
     // The server's `action_name_pt` is the spell's whole name already: it is not cut.
     const spell = line ? cantripNames(line).spell : it.p.actionNamePt || 'Truque';
     const second = this.second().field(spell);
-    return second ? [own, second] : [own];
+    return second ? [...own, second] : own;
   });
+
+  protected send(all: number[]): void {
+    const n = this.it().fields.length || 1;
+    this.typed.emit({ sums: all.slice(0, n), secondSum: all[n] });
+  }
 }

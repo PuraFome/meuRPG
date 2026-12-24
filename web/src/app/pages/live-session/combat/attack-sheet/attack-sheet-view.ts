@@ -23,8 +23,8 @@ import {
 import type { AttackSheetData } from './attack-sheet-types';
 import type { ModeChoice } from '../../../../core/combat/combat-client-types';
 import { article } from '../../../../core/combat/combat-log';
-import { attackDetail } from '../../../../core/combat/combat-options';
 import { diceName, sumRange } from '../../../../core/combat/combat-dice';
+import type { RollField } from '../../../../shared/multi-roll/multi-roll';
 import {
   brutalLabel,
   brutalTypedHint,
@@ -55,7 +55,7 @@ import {
 export const EFFECT_DIE_FACES = 4;
 
 /** An opportunity attack, and any reaction, reaches 5 ft: whatever range the weapon has when thrown. */
-const REACTION_REACH_FT = 5;
+export const REACTION_REACH_FT = 5;
 
 /** An ally is tagged ("Aliada"), so a table of friends does not misread the list; the caster's own row (`casterId`) says "você". */
 export function withAllies(
@@ -93,7 +93,8 @@ export function sheetTargetRows(
     attackTargetRows({
       opportunity: data.opportunity,
       thrown,
-      asReaction: data.asReaction ?? false,
+      // The familiar's attack is a reaction too, with its own reach and range: not an opportunity attack's 5 ft.
+      asReaction: !!data.asReaction && !data.givenUpAttack,
       targets: data.targets,
       attack,
       casterId: data.attackerId,
@@ -164,12 +165,6 @@ export function attackTargetRows(i: {
   return targetRows(i.targets, i.attack.rangeFt, i.casterId, i.master);
 }
 
-/** The two d20s typed for advantage or disadvantage. */
-export const D20_PAIR = [
-  { key: 'd20-1', label: 'Primeiro d20', min: 1, max: 20 },
-  { key: 'd20-2', label: 'Segundo d20', min: 1, max: 20 },
-];
-
 /** How far the sheet's attack goes, as its note says it: the long range of a throw, 5 ft for a reaction. */
 export function rangeTextOf(
   attack: Pick<Attack, 'rangeFt' | 'longRangeFt'>,
@@ -177,21 +172,6 @@ export function rangeTextOf(
   asReaction: boolean,
 ): string {
   return metersText(thrown ? attack.longRangeFt : asReaction ? REACTION_REACH_FT : attack.rangeFt);
-}
-
-/** What the sheet says under its title: what the attack spends, then its reach and damage. An opportunity attack is a
- * melee attack: a thrown dagger reads "corpo a corpo" there, not its thrown range. */
-export function detailTextOf(
-  data: Pick<AttackSheetData, 'attack' | 'asReaction' | 'useExtraAction'>,
-  thrown: boolean,
-): string {
-  if (thrown) {
-    return `Reação · ${attackDetail(data.attack)}`;
-  }
-  if (data.asReaction) {
-    return `Reação · ${attackDetail({ ...data.attack, rangeFt: REACTION_REACH_FT, longRangeFt: 0 })}`;
-  }
-  return `${data.useExtraAction ? 'Ação extra' : 'Ação'} · ${attackDetail(data.attack)}`;
 }
 
 /** The request of this attack as the combat shows it now (waiting, answered), or none. */
@@ -429,6 +409,12 @@ export function extraDiceProblem(
     ? `Digite o resultado do d${fields[0].faces} antes de confirmar.`
     : 'Digite o resultado de cada dado extra antes de confirmar.';
 }
+
+/** The two d20 of advantage or disadvantage, as the fields a typed roll asks for them, in the order they were rolled. */
+export const D20_PAIR_FIELDS: readonly RollField[] = [
+  { key: 'd20-1', label: 'Primeiro d20', min: 1, max: 20 },
+  { key: 'd20-2', label: 'Segundo d20', min: 1, max: 20 },
+];
 
 /** The signed attack bonus, "+6" or "−1". */
 export function signedBonus(b: number): string {

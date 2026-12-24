@@ -21,13 +21,13 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/logging"
+	"github.com/PuraFome/meuRPG/backend/internal/play/critrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/floors"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
 	"github.com/PuraFome/meuRPG/backend/internal/play/traprolls"
-	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -704,7 +704,7 @@ func (s *Service) fireOutside(ctx context.Context, c *combatTx, trap maplink.Tra
 	if err != nil {
 		return nil, err
 	}
-	outcomes, err := traprolls.Resolve(effect, targets, words.CriticalRuleOf(c.rules), s.trapD20, s.trapDice, s.trapExtraDice)
+	outcomes, err := traprolls.Resolve(effect, targets, critrule.RuleOf(c.rules), s.trapD20, s.trapDice, s.trapExtraDice)
 	if err != nil {
 		return nil, err
 	}

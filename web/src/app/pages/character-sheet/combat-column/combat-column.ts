@@ -18,7 +18,6 @@ import {
   spellGroups,
   spellLimitsText,
   spellSlotRows,
-  spellStateSummary,
 } from '../sheet-format';
 
 /**
@@ -56,8 +55,10 @@ export class CombatColumn {
 
   /** A tap on a spell (its name or its "?"): the key, so the sheet opens its description. */
   readonly spellOpened = output<string>();
-  /** One line per piece with a magic bonus. */
-  protected readonly modifierLines = computed(() => itemModifierLines(this.sheet().itemModifiers));
+  /** One line per number a piece or a magic item adds to. */
+  protected readonly modifierLines = computed(() =>
+    itemModifierLines(this.sheet().itemModifiers, this.sheet().attacks),
+  );
   /** The shield's own line carries why it is idle, so the note below the numbers is left out. */
   protected readonly shieldNote = computed(() => shieldNoteShown(this.sheet()));
   /** The lines under the damage that a throw and a weapon cantrip add (#868), in that order. */
@@ -73,8 +74,6 @@ export class CombatColumn {
   protected readonly spellGroupList = computed(() =>
     spellGroups(this.sheet().spells, this.sheet().spellcasting),
   );
-  protected readonly stateSummary = computed(() => spellStateSummary(this.spellGroupList()));
-
   /** "Magias de mago" for a single caster class, as the paper sheet's
    * spellcasting page names its class; "Magias" for a multiclass. */
   protected readonly spellsTitle = computed(() => {

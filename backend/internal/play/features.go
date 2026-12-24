@@ -218,7 +218,7 @@ func (f *featureFlow) findFeature(ctx context.Context) error {
 		return err
 	}
 	var ok bool
-	if f.fa, ok = featureuse.FeatureOfKey(f.sheet, f.call.actionKey); !ok {
+	if f.fa, ok = featureuse.OfKey(f.sheet, f.call.actionKey); !ok {
 		return connect.NewError(connect.CodeNotFound, errors.New("the combatant does not have this feature"))
 	}
 	return nil
@@ -380,7 +380,7 @@ func (f *featureFlow) begin(ctx context.Context) error {
 
 // spend writes what the use costs: the economy and the use of the feature's resource.
 func (f *featureFlow) spend(ctx context.Context) error {
-	economy := featureuse.FeatureEconomy(f.row)
+	economy := featureuse.Economy(f.row)
 	f.fe.Economy = words.EconomyWordOf(economy)
 	if err := spendFeatureEconomy(ctx, f.c, spentEconomy(f.who, economy), f.call.actionKey, economy); err != nil {
 		return err

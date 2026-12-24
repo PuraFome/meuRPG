@@ -39,6 +39,8 @@ import { SecondChoice, type SecondPick } from '../../../../core/combat/second-cr
 import { secondGone, secondLeftText } from '../attack-sheet/second-refusal';
 import { DamageRoll } from './damage-roll';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
+import type { DamageChoice } from '../../../../core/combat/combat-client-types';
+import { type TypedField, typedEntries } from '../../../../core/combat/typed-fields';
 import { runBusy } from '../../../../shared/sheet/run-busy';
 
 /** The whole damage the concentration save of this apply is for, as the server's open question says it (what the
@@ -225,10 +227,21 @@ export class PendingDamages {
     return this.rolled(p, { sum }, secondSum);
   }
 
+  /** The sums typed for each part, in the order of the fields. */
+  protected rollParts(
+    p: PendingDamage,
+    fields: readonly TypedField[],
+    sums: number[],
+    secondSum?: number,
+  ): Promise<void> {
+    return this.rolled(p, { parts: true }, secondSum, { typedParts: typedEntries(fields, sums) });
+  }
+
   private rolled(
     p: PendingDamage,
-    die: { inApp: true } | { sum: number },
+    die: { inApp: true } | { sum: number } | { parts: true },
     secondSum?: number,
+    typed?: DamageChoice,
   ): Promise<void> {
     const choice = this.secondOf(p.id);
     if (choice.missing()) {
@@ -237,9 +250,13 @@ export class PendingDamages {
     const second = choice.send(secondSum);
     const label = choice.creature()?.label ?? '';
     return this.run(p, async () => {
-      const name = `roll:${p.id}:${JSON.stringify([die, second])}`;
-      // Named only when a creature was picked: without one the request is the one it always was.
-      const more: [choice?: undefined, second?: SecondPick] = second ? [undefined, second] : [];
+      const name = `roll:${p.id}:${JSON.stringify([die, typed, second])}`;
+      // Named only when a creature was picked or parts were typed: without them the request is the one it always was.
+      const more: [choice?: DamageChoice, second?: SecondPick] = second
+        ? [typed, second]
+        : typed
+          ? [typed]
+          : [];
       const res = await this.api.attacks
         .rollDamage(this.campaignId(), this.encounter().id, p.id, die, this.keyFor(name), ...more)
         .catch(async (err: unknown) => {

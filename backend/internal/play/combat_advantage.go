@@ -16,13 +16,13 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/coverwire"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/mirror"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rollbonus"
 	"github.com/PuraFome/meuRPG/backend/internal/play/sight"
-	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -561,7 +561,7 @@ func (t turnModes) dropIgnoredCover(attackKey string, targets []*playv1.TargetIn
 	for _, tg := range targets {
 		known := tg.DistanceFt != nil && !t.facts.theatre
 		if ignoresCover(t.sheet.Traits, shape, shape.rangedAt(tg.GetDistanceFt(), known)) {
-			words.ClearPartialCover(tg)
+			coverwire.ClearPartial(tg)
 		}
 	}
 }

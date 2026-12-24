@@ -22,7 +22,7 @@ export function secondLeftText(now: PendingDamage, label: string): string {
  * read or still has it; `null` when the refusal was about something else. The server says both as "not found", so the
  * list itself is what tells them apart. */
 export async function secondGone(
-  api: CombatClient,
+  api: Pick<CombatClient, 'moves'>,
   where: { campaignId: string; encounterId: string; attackerId: string },
   pendingId: string,
   targetId: string,
@@ -48,7 +48,7 @@ export async function secondGone(
  * keeps its own words (`otherwise`). An answer that comes after the sheet moved on changes nothing. */
 export async function refuseSecond(
   s: AttackState,
-  api: CombatClient,
+  api: Pick<CombatClient, 'moves'>,
   who: SecondCreature,
   err: unknown,
   otherwise: () => void,

@@ -12,6 +12,7 @@ import {
   output,
   signal,
   viewChildren,
+  TemplateRef,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -42,14 +43,20 @@ export interface RollField {
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-multi-roll',
-  imports: [MatButtonModule, MatIconModule, NgTemplateOutlet],
+  imports: [NgTemplateOutlet, MatButtonModule, MatIconModule],
   templateUrl: './multi-roll.html',
   styleUrl: './multi-roll.scss',
 })
 export class MultiRoll {
+  /** A line drawn over the buttons (the clock of the window of a readied action). */
+  readonly actionsNote = input<TemplateRef<unknown> | null>(null);
   readonly fields = input.required<readonly RollField[]>();
+  /** The fields' names in the size of the single-die picker's compact label. */
+  readonly compact = input(false);
   readonly canApp = input(true);
   readonly canType = input(true);
+  /** A title over the typed fields and their hint. Empty: none drawn. */
+  readonly title = input('');
   readonly preferApp = input(true);
   /** Added to the typed numbers for the live total (the attack bonus, or the damage's fixed part). */
   readonly modifier = input(0);
@@ -72,12 +79,14 @@ export class MultiRoll {
   /** Fields that fill the row side by side (a phone stacks them) and the buttons side by side, for fields with a hint. */
   readonly wide = input(false);
   readonly busy = input(false);
+  /** No filled button of its own (the master's cards, his NPC card too: "Próximo turno" owns it). */
+  readonly outlined = input(false);
   /** A choice is still to be made: the roll buttons are dashed, keep the focus and do nothing. */
   readonly blocked = input(false);
+  /** A step that can be left (the window's roll step, #938): "Voltar", under the two buttons and before the confirm button. Empty: no way back drawn. */
+  readonly backLabel = input('');
   /** The ids of the lines the roll buttons are described by (the master's warning, the duplicates' notice), or `''`. */
   readonly describedBy = input('');
-  /** The master's NPC card has no filled button of its own ("Próximo turno" owns it). */
-  readonly outlined = input(false);
   /** Why the roll waits, said right above its button, in the live line `reasonId`; no line without an id. */
   readonly reason = input('');
   readonly reasonId = input('');
@@ -89,6 +98,8 @@ export class MultiRoll {
 
   readonly app = output<void>();
   readonly typed = output<number[]>();
+  /** "Voltar" was pressed: nothing was sent. */
+  readonly back = output<void>();
 
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);

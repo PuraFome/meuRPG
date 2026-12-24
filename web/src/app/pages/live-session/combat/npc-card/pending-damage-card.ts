@@ -1,3 +1,4 @@
+import { partsFlat, splitFields, typedBonusLine } from '../../../../core/combat/typed-fields';
 import { amountIgnoring } from '../../../../core/combat/amount-ignoring';
 import { weaponAlone } from '../../../../core/combat/second-creature';
 import {
@@ -268,6 +269,13 @@ function takeOutOf(p: PendingDamage) {
     : { removable, noTakeOut: '' };
 }
 
+/** One typed field for each part when the dice come in more than one, else none (one `typed_sum`). */
+function typedByPart(p: PendingDamage) {
+  const parts = weaponAlone(p.attackKey ?? '', p.parts ?? []);
+  const flat = partsFlat(parts);
+  return { fields: splitFields(parts), partsFlat: flat, partsNote: typedBonusLine(flat) };
+}
+
 /** The card's accessible name and its title; a damage may have no attacker (a lasting effect's, a spell zone's). */
 function names(p: PendingDamage, attacker: Combatant | undefined, target: Combatant | undefined) {
   const word = p.healing ? 'Cura' : 'Dano';
@@ -294,7 +302,9 @@ export function pendingCard(
   return {
     p,
     total,
-    /** The extras the master may take out (the ones the player could choose, while they count) and the line in their place. */
+    ...typedByPart(p),
+    /** The extras the master may take out (the ones the player could choose, while they count and no damage-type sum
+     * covers them) and the line in their place. */
     ...takeOutOf(p),
     plans: plansOf(p, attacker, target, saves),
     typeNames: typeNames(p),

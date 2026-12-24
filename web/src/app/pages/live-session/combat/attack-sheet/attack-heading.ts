@@ -1,6 +1,7 @@
 import { cantripAddsLine } from '../../../../core/combat/cantrip-line';
+import { attackDetail, damageText } from '../../../../core/combat/combat-options';
+import { orderKicker, orderSpentText } from '../../../../core/combat/commanded-words';
 import { cantripNames } from '../../../../core/combat/second-creature';
-import { spacedDice } from '../../../../core/combat/combat-options';
 import { joinDots } from '../../../../core/format/text';
 import type { AttackSheetData } from './attack-sheet-types';
 
@@ -56,7 +57,25 @@ function cantripLine(who: string, h: Heading): string {
   const a = h.data.attack;
   const bonus = `${a.attackBonus < 0 ? '−' : '+'}${Math.abs(a.attackBonus)}`;
   const weapon = cantripNames(h.name).weapon;
-  const damage = `${spacedDice(a.damage)} ${a.damageTypePt}`;
+  const damage = damageText(a);
   const line = [who, weapon && `com ${weapon}`, bonus, damage].filter(Boolean).join(' · ');
   return joinDots([line, cantripAddsLine(a)]);
+}
+
+/** The kicker line: what the attack costs and its numbers; `reachFt` is the reach of an opportunity attack, else 0. */
+export function headingDetail(data: AttackSheetData, thrown: boolean, reachFt: number): string {
+  const attack = data.attack;
+  if (thrown || data.givenUpAttack) {
+    return `Reação · ${attackDetail(attack)}`;
+  }
+  if (reachFt > 0) {
+    return `Reação · ${attackDetail({ ...attack, rangeFt: reachFt, longRangeFt: 0 })}`;
+  }
+  const word = data.order ? orderKicker(data.order) : data.useExtraAction ? 'Ação extra' : 'Ação';
+  return `${word} · ${attackDetail(attack)}`;
+}
+
+/** What a commanded creature's attack says it spent; `null` for any other attack. */
+export function orderSpentOf(data: AttackSheetData): string | null {
+  return data.order ? orderSpentText(data.order, data.attacksLeft, data.attacksPerAction) : null;
 }

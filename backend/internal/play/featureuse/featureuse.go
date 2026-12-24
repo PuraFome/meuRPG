@@ -1,4 +1,4 @@
-// Package featureuse is what a feature action of a sheet asks and spends when it is used, over plain values.
+// Package featureuse reads a feature's use from a sheet and the options of a turn.
 package featureuse
 
 import (
@@ -10,13 +10,13 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
-// UseRulesOf is the use of a feature as the rules read it, for the seam ActionUse.Left.
-func UseRulesOf(u link.FeatureUse) *rules.ActionUse {
+// Rules is the use of a feature as the rules read it, for the seam ActionUse.Left.
+func Rules(u link.FeatureUse) *rules.ActionUse {
 	return &rules.ActionUse{Scope: u.Scope, Uses: u.Uses}
 }
 
-// FeatureOfKey is the feature action of the sheet with the key that declares a use.
-func FeatureOfKey(sheet link.Sheet, key string) (link.FeatureAction, bool) {
+// OfKey is the feature action of the sheet with the key that declares a use.
+func OfKey(sheet link.Sheet, key string) (link.FeatureAction, bool) {
 	i := slices.IndexFunc(sheet.FeatureActions, func(a link.FeatureAction) bool { return a.Key == key && a.Use != nil })
 	if i < 0 {
 		return link.FeatureAction{}, false
@@ -24,8 +24,8 @@ func FeatureOfKey(sheet link.Sheet, key string) (link.FeatureAction, bool) {
 	return sheet.FeatureActions[i], true
 }
 
-// FeatureEconomy is the economy the option of a feature action spends.
-func FeatureEconomy(row *rulesv1.ActionOption) rulesv1.ActionEconomy {
+// Economy is the economy the option of a feature action spends.
+func Economy(row *rulesv1.ActionOption) rulesv1.ActionEconomy {
 	return row.GetAction().GetEconomy()
 }
 

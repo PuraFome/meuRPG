@@ -3,8 +3,8 @@ package play
 import (
 	"context"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/coverwire"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
-	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -90,7 +90,7 @@ func (f *castFlow) strokeArmor(ctx context.Context) func(playdb.Combatant) (int,
 		if err != nil {
 			return 0, err
 		}
-		cp = cp.ignoring(f.out.modes != nil && words.SpellIgnoresCover(f.out.modes.traits, f.sp))
+		cp = cp.ignoring(f.out.modes != nil && coverwire.SpellIgnores(f.out.modes.traits, f.sp))
 		sheet, err := f.s.sheetOf(ctx, f.c.tx, f.m.CampaignID, target)
 		if err != nil {
 			return 0, err

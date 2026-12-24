@@ -245,6 +245,10 @@ type Combatant struct {
 	EffectAcMin             int32
 	EffectClimb             bool
 	SpaceOff                *int64
+	ActsOnOwnerBonus        bool
+	CommandRangeFt          *int32
+	Commanded               bool
+	StaysPt                 string
 }
 
 type CombatantState struct {

@@ -207,7 +207,7 @@
         [(typing)]="typing"
         [busy]="busy()"
         (app)="rollInApp(it.p)"
-        (typed)="rollTyped(it.p, $event.sum, $event.secondSum)"
+        (typed)="it.fields.length ? rollParts(it.p, it.fields, $event.sums, $event.secondSum) : rollTyped(it.p, $event.sums[0], $event.secondSum)"
       />
     }
   </div>

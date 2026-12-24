@@ -7,13 +7,13 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/coverwire"
 	"github.com/PuraFome/meuRPG/backend/internal/play/landing"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/play/spellarea"
 	"github.com/PuraFome/meuRPG/backend/internal/play/spellreason"
-	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -104,9 +104,9 @@ func (sc *spellTargetScene) targetsOf(e spellTargetEntry, sp link.Spell) *playv1
 		shape := shapeOfSpell(sp)
 		sc.modes.annotateShape(&shape, st.Targets)
 	}
-	if words.SpellIgnoresCover(sc.modes.sheet.Traits, sp) { // the caster's own feature, as CastSpell rolls it
+	if coverwire.SpellIgnores(sc.modes.sheet.Traits, sp) { // the caster's own feature, as CastSpell rolls it
 		for _, tg := range st.Targets {
-			words.ClearPartialCover(tg)
+			coverwire.ClearPartial(tg)
 		}
 	}
 	st.Darts = dartsOfSlots(sp, e.slots)

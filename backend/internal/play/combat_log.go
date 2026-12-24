@@ -1609,8 +1609,12 @@ func (e *logEntry) fillAttack(c *logViewing, out *playv1.CombatLogEntry) bool {
 	v := c.v
 	e.fillSecond(c, out)
 	out.Outcome = outcomeToProto[e.ev.Outcome]
-	out.AsReaction = e.ev.AsReaction
+	out.AsReaction = e.ev.AsReaction && e.ev.Gave == nil // a familiar's attack is no opportunity attack
 	out.DuplicateRoll = v.duplicatesRead(e.ev.Duplicate, v.owns(c.actor))
+	warlock, hidden := e.ev.Gave.Of()
+	if w := c.byID[warlock]; v.owns(w) || v.seesAtAction(w, hidden) { // the zero combatant, of no familiar, has no label
+		out.AttackGivenUpBy = w.Label
+	}
 	out.ReturnedToReach, out.ReturnBlocked = e.returned, v.master && e.returnBlocked
 	coverKey, coverSource := e.ev.coverFor(v)
 	out.Cover, out.CoverSource = apiwords.CoverDegree(coverKey), apiwords.CoverSource(coverSource)
@@ -1744,8 +1748,9 @@ func (e *logEntry) creatureActionView(v combatViewer, byID map[string]playdb.Com
 	if cr == nil {
 		return nil
 	}
-	out := &playv1.CombatLogCreatureAction{ActionNamePt: cr.Name, Reminder: cr.Reminder}
-	if v.master {
+	out := &playv1.CombatLogCreatureAction{ActionNamePt: cr.Name, Reminder: cr.Reminder && e.ev.Order == nil} // an order's line is no reminder (#874)
+	// A commanded creature's text is its owner's too.
+	if actor := byID[e.ev.Actor]; v.master || (actor.ActsOnOwnerBonus && v.owns(actor)) {
 		out.ActionKey, out.Text = e.ev.Key, cr.Text
 	}
 	outward := len(withoutOwnerOnly([]string{cr.ConditionKey})) > 0
@@ -2176,7 +2181,7 @@ func (n *keyNames) choiceText(ctx context.Context, c playdb.Combatant, key, choi
 	if n.of(ctx, c, key) == "" || choice == "" { // reads the sheet into byCharacter
 		return ""
 	}
-	if fa, ok := featureuse.FeatureOfKey(n.byCharacter[sheetKey(c)], key); ok && fa.Use != nil {
+	if fa, ok := featureuse.OfKey(n.byCharacter[sheetKey(c)], key); ok && fa.Use != nil {
 		for _, ch := range fa.Use.Choices {
 			if ch.Key == choice {
 				return ch.TextPT

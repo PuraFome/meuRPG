@@ -24,7 +24,7 @@ import (
 
 // isReaction says the feature spends the reaction: it may be used on another creature's turn too.
 func isReaction(row *rulesv1.ActionOption) bool {
-	return featureuse.FeatureEconomy(row) == rulesv1.ActionEconomy_ACTION_ECONOMY_REACTION
+	return featureuse.Economy(row) == rulesv1.ActionEconomy_ACTION_ECONOMY_REACTION
 }
 
 // featureGateCode says why the combatant cannot use a feature now, UNSPECIFIED when it can: the combat is not running, the
@@ -155,7 +155,7 @@ func (sc featureScene) spent(key string, u link.FeatureUse) int {
 
 // left is the uses the scope still allows, -1 for a feature with no limit in a scope.
 func (sc featureScene) left(key string, u link.FeatureUse) int {
-	return featureuse.UseRulesOf(u).Left(sc.spent(key, u))
+	return featureuse.Rules(u).Left(sc.spent(key, u))
 }
 
 // mark is the mark of the scope the use is written under now: the turn's key, the round, or none for the combat.

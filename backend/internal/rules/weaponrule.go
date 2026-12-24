@@ -204,7 +204,7 @@ func (x effectCompiler) pseudoWeapon() error {
 	return nil
 }
 
-// weaponFacts is what the filters of a weapon rule ask of a weapon line.
+// weaponFacts is what the filters of a weapon rule ask of a weapon line, with the line's key.
 type weaponFacts struct {
 	// key is the line's key, which a rule with a line names.
 	key string
@@ -251,6 +251,9 @@ type weaponTuning struct {
 // ability the line attacks and hurts with before the rules.
 func (x *deriver) tuneWeapon(ability Ability, f weaponFacts) weaponTuning {
 	t := weaponTuning{attackAbility: ability, damageAbility: ability}
+	if !slices.ContainsFunc(x.tuned, func(o weaponFacts) bool { return o.key == f.key }) {
+		x.tuned = append(x.tuned, f)
+	}
 	for _, a := range x.active {
 		e := a.effect
 		if e.Type != "weapon_rule" || !e.matchesWeapon(f) || !x.applies(a) {

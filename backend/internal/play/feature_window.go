@@ -187,7 +187,7 @@ func (s *Service) featureGone(ctx context.Context, c *combatTx, w playdb.Reactio
 	if err != nil {
 		return false, err
 	}
-	fa, ok := featureuse.FeatureOfKey(sheet, t.Key)
+	fa, ok := featureuse.OfKey(sheet, t.Key)
 	if !ok {
 		return true, nil
 	}
@@ -245,7 +245,7 @@ func (wv *windowView) featureTrigger(w playdb.ReactionWindow, reactor *playdb.Co
 	}
 	if reactor != nil {
 		if sheet, err := wv.s.sheetOf(wv.ctx, nil, wv.m.CampaignID, *reactor); err == nil {
-			if fa, ok := featureuse.FeatureOfKey(sheet, t.Key); ok {
+			if fa, ok := featureuse.OfKey(sheet, t.Key); ok {
 				out.ActionNamePt = fa.Name
 			}
 		}

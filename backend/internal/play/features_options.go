@@ -93,7 +93,7 @@ func (a *featureAnnotator) stopOf(ctx context.Context, reaction bool) (*featureS
 // annotate finishes one row: the turn, the wait, the uses of the scope, the resource's total and the targets. It returns the
 // creatures the row can pick, nil for a row that picks none (or that the sheet does not declare).
 func (a *featureAnnotator) annotate(ctx context.Context, row *rulesv1.ActionOption) (*playv1.ResourceTargets, error) {
-	fa, ok := featureuse.FeatureOfKey(a.sheet, row.GetAction().GetKey())
+	fa, ok := featureuse.OfKey(a.sheet, row.GetAction().GetKey())
 	if !ok {
 		return nil, nil
 	}
