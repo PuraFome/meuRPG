@@ -307,7 +307,8 @@ export class FeatureRiderFlow {
         : `Não foi possível ${what}.`;
     });
     const tail = refused.length === sent ? 'Nada mudou: tente de novo.' : 'Tente de novo.';
-    return `${said.join(' ')} ${tail}`;
+    // Two offers of one feature refused the same way say it once.
+    return `${[...new Set(said)].join(' ')} ${tail}`;
   }
 
   /** One answer; `false` when it was refused and may be tried again. */

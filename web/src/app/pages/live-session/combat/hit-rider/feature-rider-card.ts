@@ -236,10 +236,9 @@ export class FeatureRiderCard {
   protected readonly picked = computed(() =>
     this.offers().filter((o) => !this.several() || !this.unchecked().has(o.id)),
   );
+  /** Each name once: a push and an effect of one feature share it. */
   protected readonly names = computed(() =>
-    this.offers()
-      .map((o) => o.actionNamePt)
-      .join(' e '),
+    [...new Set(this.offers().map((o) => o.actionNamePt))].join(' e '),
   );
   /** "Mirela: " before the title of the master's card. */
   protected readonly lead = computed(() => (this.decider() ? `${this.decider()}: ` : ''));

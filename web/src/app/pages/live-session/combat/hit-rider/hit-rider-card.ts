@@ -39,7 +39,7 @@ export interface RiderPick {
   readonly choice: HitRiderChoice;
 }
 
-/** A card to draw: one offer, or the push and pull offers of one hit (`hit`). */
+/** A card to draw: one offer, or the feature offers of one hit (`hit`). */
 interface DrawnCard {
   readonly key: string;
   readonly offer: HitRiderOffer;
@@ -272,12 +272,12 @@ export class HitRiderCard {
   readonly master = input(false);
   /** A combat without a map. */
   readonly noMap = input(false);
-  /** The answers of a feature's offers (a push or a pull), which the page keeps. */
+  /** The answers of a feature's offers (a push, a pull or a lasting effect), which the page keeps. */
   readonly feature = input<FeatureRiderFlow | null>(null);
 
   readonly answer = output<RiderPick>();
 
-  /** One card for each offer, but the push and pull offers of one hit share one, in the order of the server's list. */
+  /** One card for each offer, but the feature offers of one hit share one, in the order of the server's list. */
   protected readonly cards = computed(() => {
     const over = this.feature()?.over();
     const open = (this.offers() ?? []).filter((o) => !over?.has(o.id));

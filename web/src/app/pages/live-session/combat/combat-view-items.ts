@@ -33,7 +33,7 @@ import type { RiderPick } from './hit-rider/hit-rider-card';
  */
 @Directive()
 export abstract class CombatViewItemsDirective extends CombatViewPartsDirective {
-  /** The offers of a push or a pull (#869): their answers, and the ones that left without one. */
+  /** The offers of a push, a pull or a lasting effect (#869): their answers, and the ones that left without one. */
   protected readonly featureRiders = new FeatureRiderFlow({
     api: this.api,
     calls: this.calls,

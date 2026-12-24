@@ -11,7 +11,8 @@ export interface WaitingLine {
 
 /**
  * What still waits, in the order of the sheet: the second creature's damage for the master (`second`), after a miss the
- * attacker's own hit effects (#577), and the push or the pull of the attacker's hits that no one has answered (#869).
+ * attacker's own hit effects (#577), and the pushes, pulls and lasting effects of the attacker's hits that no one has
+ * answered (#869).
  */
 export function waitingLinesOf(
   second: readonly string[],
