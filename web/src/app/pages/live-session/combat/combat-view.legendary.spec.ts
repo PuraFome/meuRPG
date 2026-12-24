@@ -3,6 +3,7 @@
 import { create } from '@bufbuild/protobuf';
 
 import {
+  CombatLogEntrySchema,
   CombatLogKind,
   CombatantKind,
   ReactionKind,
@@ -297,7 +298,8 @@ describe("CombatView, the master's legendary offers", () => {
 
   describe('the log', () => {
     it("writes a spend with the option's Portuguese name, for the master", async () => {
-      const spent = {
+      // Built from the schema, so it has every list the server's answer has.
+      const spent = create(CombatLogEntrySchema, {
         id: 'ev',
         kind: CombatLogKind.LEGENDARY_SPENT,
         actorId: 'd',
@@ -306,7 +308,7 @@ describe("CombatView, the master's legendary offers", () => {
         undoable: true,
         rulesPassed: [],
         legendarySpent: { optionName: 'Wing Attack', cost: 2 },
-      };
+      });
       const { fixture, el } = mountCombatView({
         enc: running(),
         master: true,
