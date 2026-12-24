@@ -25,6 +25,7 @@ import { ChoiceRow } from '../../../../shared/choice-row/choice-row';
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
 import type { RayMode } from './ray-mode';
 import { TargetDistance } from './target-distance';
+import { CastNoMapNote } from './cast-no-map-note';
 import { DuplicatesLabel } from '../duplicates/duplicates-label';
 import { OutsideRuleNote, OverLimitLine } from '../../../../shared/rule-warning/outside-rule-note';
 
@@ -53,6 +54,7 @@ export function listOverLimit(
 @Component({
   selector: 'app-cast-targets',
   imports: [
+    CastNoMapNote,
     ChoiceRow,
     CombatantToken,
     DuplicatesLabel,
@@ -204,13 +206,10 @@ export function listOverLimit(
       }
     }
     <app-outside-rule-note [id]="id + '-out'" [rows]="rows()" />
-    @if (noMap()) {
-      <p class="nomap">
-        <mat-icon aria-hidden="true">location_off</mat-icon>
-        <span><b>Você decide quem está ao alcance.</b> Sem mapa, o app não mostra distância.</span>
-      </p>
+    <app-cast-no-map-note [on]="noMap()" />
+    @if (!footLine()) {
+      <app-over-limit [id]="id + '-over'" [text]="overLimit()" />
     }
-    <app-over-limit [id]="id + '-over'" [text]="footLine() ? '' : overLimit()" />
   `,
   styleUrl: './cast-targets.scss',
 })
