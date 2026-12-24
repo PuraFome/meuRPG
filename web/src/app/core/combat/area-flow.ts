@@ -59,7 +59,7 @@ export function ownSquareOf(
 /**
  * The two steps of placing an area (PM-02a, PM-02b, PM-02d), shared by the player's cast sheet and the master's dialog.
  *
- * - Step 1 ("Onde ela explode", "Para onde?"): the browser draws the outline while the point moves, and asks nothing. Once a
+ * - Step 1 ("Onde ela explode" or "Onde ela aparece", "Para onde?"): the browser draws the outline while the point moves, and asks nothing. Once a
  *   point or a direction is placed (a tap, Enter, a pick in "Centrar em…"), the server is asked who is inside
  *   (`PreviewSpellArea`, read-only): its squares replace the outline, its point is the effective one (the near side of a
  *   wall), and the warnings come from its list. Only the answer for the latest place counts.

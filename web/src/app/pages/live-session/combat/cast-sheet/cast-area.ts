@@ -7,7 +7,6 @@ import { AreaFlow, ownSquareOf } from '../../../../core/combat/area-flow';
 import {
   type AreaListWords,
   INSIDE_WORDS,
-  NEAR_STEP_ONE,
   nearWords,
   allyWarning,
   areaRows,
@@ -27,12 +26,18 @@ import type { CastState } from './cast-state';
 import { coverNoteOf } from './cast-sheet-view';
 
 /** What the two steps say: a wall has its own words and a strip of both steps; any other area keeps one heading at a time. */
-function stepWords(wall: boolean, placement: AreaPlacement, near: AreaListWords | null) {
+function stepWords(
+  wall: boolean,
+  placement: AreaPlacement,
+  near: AreaListWords | null,
+  keepsArea: boolean,
+) {
+  const title = stepOneTitle(placement, keepsArea);
   if (near && placement === AreaPlacement.POINT) {
     return {
-      one: NEAR_STEP_ONE,
+      one: title,
       two: near.stepTwo,
-      all: [NEAR_STEP_ONE, near.stepTwo] as readonly string[],
+      all: [title, near.stepTwo] as readonly string[],
       next: confirmLabel(placement),
       notPlaced: notPlacedReason(placement),
     };
@@ -47,7 +52,7 @@ function stepWords(wall: boolean, placement: AreaPlacement, near: AreaListWords 
     };
   }
   return {
-    one: stepOneTitle(placement),
+    one: title,
     two: 'Quem está na área',
     all: [] as readonly string[],
     next: placement === AreaPlacement.CASTER ? 'Ver quem está na área' : confirmLabel(placement),
@@ -180,7 +185,12 @@ export class CastArea {
       sizeFt: data.targets?.areaSizeFt ?? 0,
       widthFt: data.targets?.areaWidthFt ?? 0,
     };
-    const words = stepWords(!!this.flow?.wall(), this.placement, near);
+    const words = stepWords(
+      !!this.flow?.wall(),
+      this.placement,
+      near,
+      !!data.targets?.keepsArea,
+    );
     this.stepOne = words.one;
     this.stepTwo = words.two;
     this.steps = words.all;

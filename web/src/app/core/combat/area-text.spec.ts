@@ -19,6 +19,7 @@ import {
   outOfRangeText,
   shapeText,
   nearBeforeHint,
+  stepOneTitle,
   nearWords,
   occupiedText,
 } from './area-text';
@@ -59,6 +60,22 @@ describe('what the area picker says', () => {
     ).toBe(
       'Toque no mapa ou arraste para escolher o ponto. A esfera tem 6 m de raio (4 quadrados).',
     );
+  });
+
+  it('says how to place a square, with its side in squares', () => {
+    expect(
+      plain(
+        beforeHint(AreaPlacement.POINT, { shape: SpellAreaShape.CUBE, sizeFt: 20, widthFt: 0 }),
+      ),
+    ).toBe(
+      'Toque no mapa ou arraste para escolher o ponto. A área tem 6 m de lado (4 quadrados).',
+    );
+  });
+
+  it('titles the first step by whether the area stays on the map', () => {
+    expect(stepOneTitle(AreaPlacement.POINT, true)).toBe('Onde ela aparece');
+    expect(stepOneTitle(AreaPlacement.POINT, false)).toBe('Onde ela explode');
+    expect(stepOneTitle(AreaPlacement.DIRECTION, true)).toBe('Para onde?');
   });
 
   it('refuses a point out of range with the range and the distance', () => {

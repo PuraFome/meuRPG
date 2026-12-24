@@ -391,6 +391,24 @@ describe('CastSheet: a cast that lays a zone and hits nobody', () => {
   });
 });
 
+describe('CastSheet: the first step of an area at a point', () => {
+  const at = (keepsArea: boolean, areaShape = SpellAreaShape.SPHERE) =>
+    create(SpellTargetsSchema, { ...fireballTargets, areaShape, keepsArea });
+
+  it('says where it appears for an area that stays, a sphere or a square', async () => {
+    for (const shape of [SpellAreaShape.SPHERE, SpellAreaShape.CUBE]) {
+      const { el } = await open({ targets: at(true, shape) });
+      expect(plain(el.textContent)).toContain('Onde ela aparece');
+      expect(plain(el.textContent)).not.toContain('Onde ela explode');
+    }
+  });
+
+  it('says where it explodes for a spell that hits once', async () => {
+    const { el } = await open({ targets: at(false) });
+    expect(plain(el.textContent)).toContain('Onde ela explode');
+  });
+});
+
 describe('CastSheet: an area spell without a map', () => {
   it('says a cast that hits nobody with the list, once', async () => {
     const { el } = await open({

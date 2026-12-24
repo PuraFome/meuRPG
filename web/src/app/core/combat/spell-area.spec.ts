@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import { SpellAreaShape } from '../../../gen/meurpg/rules/v1/rules_pb';
 import type { Square } from './combat-grid';
 import {
@@ -25,7 +28,30 @@ const line100: AreaShape = { shape: SpellAreaShape.LINE, sizeFt: 100, widthFt: 5
 const cube15: AreaShape = { shape: SpellAreaShape.CUBE, sizeFt: 15, widthFt: 0 };
 const caster = { col: 4, row: 4 };
 
+/** The server's squares of a cube on a point: `TestCubeAtAPointMatchesTheSquaresTheBrowserDraws` asserts the same file. */
+const cubes = JSON.parse(
+  readFileSync(
+    resolve(process.cwd(), '../backend/internal/rules/grid/testdata/cube_at_point.json'),
+    'utf8',
+  ),
+) as {
+  columns: number;
+  rows: number;
+  cases: { name: string; sideFt: number; origin: [number, number]; squares: [number, number][] }[];
+};
+
 describe('spell area outline', () => {
+  it("draws a cube on a point with the server's squares, near the edges too", () => {
+    expect(cubes.cases.length).toBeGreaterThan(0);
+    for (const c of cubes.cases) {
+      const area = { shape: SpellAreaShape.CUBE, sizeFt: c.sideFt, widthFt: 0 };
+      const origin = { col: c.origin[0], row: c.origin[1] };
+      expect(sorted(areaSquares(area, { origin }, cubes.columns, cubes.rows)), c.name).toBe(
+        list(c.squares),
+      );
+    }
+  });
+
   it('draws a 15 ft cone east of the caster as the seven squares the server takes', () => {
     const squares = areaSquares(cone15, { caster, direction: { dx: 1, dy: 0 } }, 9, 9);
     expect(sorted(squares)).toBe(

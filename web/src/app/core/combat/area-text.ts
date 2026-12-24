@@ -41,9 +41,15 @@ export function theSpell(name: string): string {
   return `${article(name) === 'a' ? 'A' : 'O'} ${name}`;
 }
 
-/** The step's title: "Onde ela explode" for a point, "Para onde?" for a direction. */
-export function stepOneTitle(placement: AreaPlacement): string {
-  return placement === AreaPlacement.DIRECTION ? 'Para onde?' : 'Onde ela explode';
+/**
+ * The step's title: "Para onde?" for a direction; for a point, "Onde ela aparece" when the area stays on the map
+ * (`keeps_area`), else "Onde ela explode".
+ */
+export function stepOneTitle(placement: AreaPlacement, keepsArea: boolean): string {
+  if (placement === AreaPlacement.DIRECTION) {
+    return 'Para onde?';
+  }
+  return keepsArea ? 'Onde ela aparece' : 'Onde ela explode';
 }
 
 /** "Confirmar local" or "Confirmar direção". */
@@ -64,10 +70,13 @@ export function beforeHint(placement: AreaPlacement, area: AreaShape): string {
     return `Toque no mapa para dar a direção. ${out} e não inclui o seu quadrado.`;
   }
   const n = reachSquares(area.sizeFt);
-  const word = area.shape === SpellAreaShape.CYLINDER ? 'O cilindro' : 'A esfera';
-  return tight(
-    `Toque no mapa ou arraste para escolher o ponto. ${word} tem ${metersText(area.sizeFt)} de raio (${n} ${n === 1 ? 'quadrado' : 'quadrados'}).`,
-  );
+  const squares = `${n} ${n === 1 ? 'quadrado' : 'quadrados'}`;
+  const size = metersText(area.sizeFt);
+  const shape =
+    area.shape === SpellAreaShape.CUBE
+      ? `A área tem ${size} de lado (${squares})`
+      : `${area.shape === SpellAreaShape.CYLINDER ? 'O cilindro' : 'A esfera'} tem ${size} de raio (${squares})`;
+  return tight(`Toque no mapa ou arraste para escolher o ponto. ${shape}.`);
 }
 
 /** The same for an area that takes a free square and asks who is near it (Flaming Sphere). */
@@ -121,8 +130,6 @@ export function nearWords(nearFt: number): AreaListWords | null {
     targetsHeading: 'Quem você vê perto dela',
   };
 }
-
-export const NEAR_STEP_ONE = 'Onde ela aparece';
 
 /** The hint once a point or a direction is placed. */
 export function placedHint(

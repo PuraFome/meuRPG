@@ -31,7 +31,6 @@ import { TableRulesClient } from '../../../../core/campaigns/table-rules';
 import { AreaFlow, ownSquareOf } from '../../../../core/combat/area-flow';
 import {
   INSIDE_WORDS,
-  NEAR_STEP_ONE,
   nearWords,
   areaRows,
   confirmLabel,
@@ -199,9 +198,7 @@ export class MasterAreaCast {
   protected readonly lays = !!this.flow.wall();
   protected readonly stepOne = this.lays
     ? 'Onde fica'
-    : this.data.targets.nearFt > 0
-      ? NEAR_STEP_ONE
-      : stepOneTitle(this.placement);
+    : stepOneTitle(this.placement, this.data.targets.keepsArea);
   protected readonly confirmText = this.lays ? WALL_NEXT : confirmLabel(this.placement);
 
   /** `PreviewSpellArea` for the placed area; a wall (Muralha de Fogo) goes as the last argument. */

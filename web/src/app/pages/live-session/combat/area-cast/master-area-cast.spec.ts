@@ -284,12 +284,36 @@ describe("MasterAreaCast: the master casts an NPC's area spell", () => {
   });
 });
 
+describe('MasterAreaCast: the title of the first step', () => {
+  it('says where it appears for an area that stays on the map', async () => {
+    const targets = create(SpellTargetsSchema, {
+      placement: AreaPlacement.POINT,
+      areaShape: SpellAreaShape.CUBE,
+      areaSizeFt: 20,
+      rangeFt: 60,
+      keepsArea: true,
+    });
+    const { el, button, settle } = await open(
+      HiddenAreaHitRule.REVEAL,
+      false,
+      '',
+      false,
+      undefined,
+      targets,
+    );
+    button('Mudar o local').click();
+    await settle();
+    expect(plain(el.textContent)).toContain('Onde ela aparece');
+  });
+});
+
 describe('MasterAreaCast: Flaming Sphere', () => {
   const targets = create(SpellTargetsSchema, {
     placement: AreaPlacement.POINT,
     areaShape: SpellAreaShape.SPHERE,
     areaSizeFt: 5,
     rangeFt: 60,
+    keepsArea: true,
     castHitsNobody: true,
     nearFt: 5,
   });
