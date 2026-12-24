@@ -2,13 +2,15 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 import { expectScreenPasses } from './a11y-support';
 import { castSheet, choiceCard, pickChoice, pickSlotRadio, pickTargetOf } from './casting-support';
-import { passTurnsToAndWait } from './combat-support';
+import { combatRPC, passTurnsToAndWait } from './combat-support';
 import { test } from './diagnostics';
 import {
   actAsBrisa,
   aimWightAtBrisa,
   brisaTable,
   castOutTable,
+  gripTable,
+  idOf,
   killCreature,
   logOf,
   markTotalCover,
@@ -451,6 +453,52 @@ for (const [colorScheme, theme] of themes) {
       await expect(line).toContainText(/O mestre seguiu mesmo assim: .*a ação deste turno já foi usada/);
       await expect(line.getByText('Só você vê')).toBeVisible();
       await expectScreenPasses(t.m, `O registro depois de seguir mesmo assim ${where}`);
+    } finally {
+      await t.done();
+    }
+  });
+
+  test(`o agarrão de um ataque: grande demais no "Aplicar" e quem ele já segura no "Alvo", tema ${theme}`, { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    const t = await gripTable(browser, 'Agarrão do ataque', laptop);
+    try {
+      await combatRPC(t.m, 'SetCombatantSide', { campaignId: t.campaignId, encounterId: t.encounter.id, combatantId: idOf(t, 'Gigante do gelo'), side: 'COMBATANT_SIDE_PARTY' });
+      await openSessionPage(t.m, t.campaignId);
+      const card = npcCardOf(t.m, 'Ankheg');
+      await pickChoice(card, 'Mordida');
+      await card.getByRole('combobox', { name: 'Alvo' }).click();
+      await t.m.getByRole('option', { name: /^Gigante do gelo/ }).click();
+      await card.getByRole('button', { name: 'Digitar o resultado' }).click();
+      await card.getByLabel(/Role 1d20/).fill('15');
+      await card.getByRole('button', { name: 'Confirmar 15' }).click();
+      await card.getByRole('button', { name: 'Rolar dano' }).click();
+      await card.getByRole('button', { name: /Aplicar \d+ de dano/ }).click();
+
+      const apply = t.m.getByTestId('hit-rider').first().getByRole('button', { name: /^Aplicar / });
+      await expect(apply).toBeVisible();
+      expect((await apply.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+      const before = await revisionOf(t);
+      await apply.click();
+      const ask = warning(t.m);
+      await expect(ruleIn(ask, 'Grande demais para este ataque')).toContainText(/Gigante do gelo\s*só até Grande/);
+      for (const name of ['Cancelar', 'Fazer mesmo assim']) {
+        expect((await ask.getByRole('button', { name }).boundingBox())!.height).toBeGreaterThanOrEqual(40);
+      }
+      await refused(t, ask, apply, before, `O aviso de grande demais no "Aplicar" ${where}`);
+      await apply.click();
+      await ask.getByRole('button', { name: 'Fazer mesmo assim' }).click();
+      await expect(t.m.getByTestId('hit-rider')).toHaveCount(0);
+
+      await card.getByRole('combobox', { name: 'Alvo' }).click();
+      await t.m.getByRole('option', { name: /^Brisa/ }).click();
+      await expect(card.getByText(/Já segura Gigante do gelo com este ataque\. O app avisa antes de rolar\./)).toBeVisible();
+      await expectScreenPasses(t.m, `O "Alvo" de um ataque que já segura alguém ${where}`);
+      const roll = card.getByRole('button', { name: 'Rolar ataque' });
+      expect((await roll.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+      const held = await revisionOf(t);
+      await roll.click();
+      await expect(ruleIn(ask, 'Já segura outra criatura com este ataque')).toContainText('Gigante do gelo');
+      await refused(t, ask, roll, held, `O aviso de quem o ataque já segura ${where}`);
     } finally {
       await t.done();
     }
