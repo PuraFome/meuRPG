@@ -2774,13 +2774,17 @@ message HitRiderOffer {
   int32 escape_dc = 11;
   // A feature's offer (kind FEATURE; `action_key` is then the rider's key and `action_name_pt` the feature's name):
   // the hit that opened it (its pending damage), which hit of the same rider on the same target in the turn it is (1,
-  // 2...), what it does (PUSH or PULL), the longest distance in feet (the answer picks 5 to this, in steps of 5) and
-  // the ability key of the target's saving throw, "" for none (`save_dc` is then its DC).
+  // 2...), what it does (PUSH or PULL, or APPLY for an offer that leaves a lasting effect), the longest distance in
+  // feet (the answer of a push or a pull picks 5 to this, in steps of 5; 0 for APPLY) and the ability key of the
+  // target's saving throw, "" for none (`save_dc` is then its DC).
   string hit_id = 12;
   int32 hit_number = 13;
   HitRiderChoice choice = 14;
   int32 max_ft = 15;
   string save_ability = 16;
+  // APPLY alone: the server's sentence of what the effect does and until when, with the target's name as the reader
+  // sees it; the attacker is "você" only to the reader who is its player, and is named to everyone else.
+  string effect_text_pt = 17;
 }
 
 // UseHitRiderRequest answers an offer.
@@ -2979,6 +2983,9 @@ message CombatLogHitRider {
   bool pulled = 26;
   // The name of the feature of a feature's offer. Empty for a player when the attacker is not a player's.
   string source_name_pt = 27;
+  // Why a feature's effect with no saving throw gave its target nothing (an immunity): the line, the chip and the
+  // answer read the same as for any other target, and only the master reads this (RN-20).
+  string no_effect_pt = 28;
 }
 
 // HiddenRevealQuestion is one question the master has to answer: the area spell

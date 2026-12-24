@@ -5284,13 +5284,17 @@ type HitRiderOffer struct {
 	EscapeDc        int32  `protobuf:"varint,11,opt,name=escape_dc,json=escapeDc,proto3" json:"escape_dc,omitempty"`
 	// A feature's offer (kind FEATURE; `action_key` is then the rider's key and `action_name_pt` the feature's name):
 	// the hit that opened it (its pending damage), which hit of the same rider on the same target in the turn it is (1,
-	// 2...), what it does (PUSH or PULL), the longest distance in feet (the answer picks 5 to this, in steps of 5) and
-	// the ability key of the target's saving throw, "" for none (`save_dc` is then its DC).
-	HitId         string         `protobuf:"bytes,12,opt,name=hit_id,json=hitId,proto3" json:"hit_id,omitempty"`
-	HitNumber     int32          `protobuf:"varint,13,opt,name=hit_number,json=hitNumber,proto3" json:"hit_number,omitempty"`
-	Choice        HitRiderChoice `protobuf:"varint,14,opt,name=choice,proto3,enum=meurpg.play.v1.HitRiderChoice" json:"choice,omitempty"`
-	MaxFt         int32          `protobuf:"varint,15,opt,name=max_ft,json=maxFt,proto3" json:"max_ft,omitempty"`
-	SaveAbility   string         `protobuf:"bytes,16,opt,name=save_ability,json=saveAbility,proto3" json:"save_ability,omitempty"`
+	// 2...), what it does (PUSH or PULL, or APPLY for an offer that leaves a lasting effect), the longest distance in
+	// feet (the answer of a push or a pull picks 5 to this, in steps of 5; 0 for APPLY) and the ability key of the
+	// target's saving throw, "" for none (`save_dc` is then its DC).
+	HitId       string         `protobuf:"bytes,12,opt,name=hit_id,json=hitId,proto3" json:"hit_id,omitempty"`
+	HitNumber   int32          `protobuf:"varint,13,opt,name=hit_number,json=hitNumber,proto3" json:"hit_number,omitempty"`
+	Choice      HitRiderChoice `protobuf:"varint,14,opt,name=choice,proto3,enum=meurpg.play.v1.HitRiderChoice" json:"choice,omitempty"`
+	MaxFt       int32          `protobuf:"varint,15,opt,name=max_ft,json=maxFt,proto3" json:"max_ft,omitempty"`
+	SaveAbility string         `protobuf:"bytes,16,opt,name=save_ability,json=saveAbility,proto3" json:"save_ability,omitempty"`
+	// APPLY alone: the server's sentence of what the effect does and until when, with the target's name as the reader
+	// sees it; the attacker is "você" only to the reader who is its player, and is named to everyone else.
+	EffectTextPt  string `protobuf:"bytes,17,opt,name=effect_text_pt,json=effectTextPt,proto3" json:"effect_text_pt,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5433,6 +5437,13 @@ func (x *HitRiderOffer) GetMaxFt() int32 {
 func (x *HitRiderOffer) GetSaveAbility() string {
 	if x != nil {
 		return x.SaveAbility
+	}
+	return ""
+}
+
+func (x *HitRiderOffer) GetEffectTextPt() string {
+	if x != nil {
+		return x.EffectTextPt
 	}
 	return ""
 }
@@ -6284,7 +6295,10 @@ type CombatLogHitRider struct {
 	// say the pull.
 	Pulled bool `protobuf:"varint,26,opt,name=pulled,proto3" json:"pulled,omitempty"`
 	// The name of the feature of a feature's offer. Empty for a player when the attacker is not a player's.
-	SourceNamePt  string `protobuf:"bytes,27,opt,name=source_name_pt,json=sourceNamePt,proto3" json:"source_name_pt,omitempty"`
+	SourceNamePt string `protobuf:"bytes,27,opt,name=source_name_pt,json=sourceNamePt,proto3" json:"source_name_pt,omitempty"`
+	// Why a feature's effect with no saving throw gave its target nothing (an immunity): the line, the chip and the
+	// answer read the same as for any other target, and only the master reads this (RN-20).
+	NoEffectPt    string `protobuf:"bytes,28,opt,name=no_effect_pt,json=noEffectPt,proto3" json:"no_effect_pt,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6504,6 +6518,13 @@ func (x *CombatLogHitRider) GetPulled() bool {
 func (x *CombatLogHitRider) GetSourceNamePt() string {
 	if x != nil {
 		return x.SourceNamePt
+	}
+	return ""
+}
+
+func (x *CombatLogHitRider) GetNoEffectPt() string {
+	if x != nil {
+		return x.NoEffectPt
 	}
 	return ""
 }
@@ -31832,7 +31853,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x0fburning_squares\x18\x19 \x03(\v2\x1b.meurpg.play.v1.SpellOriginR\x0eburningSquares\x125\n" +
 	"\twall_side\x18\x1a \x01(\x0e2\x18.meurpg.play.v1.WallSideR\bwallSideB\n" +
 	"\n" +
-	"\b_save_dc\"\x9c\x04\n" +
+	"\b_save_dc\"\xc2\x04\n" +
 	"\rHitRiderOffer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x120\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1c.meurpg.play.v1.HitRiderKindR\x04kind\x12\x1f\n" +
@@ -31853,7 +31874,8 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"hit_number\x18\r \x01(\x05R\thitNumber\x126\n" +
 	"\x06choice\x18\x0e \x01(\x0e2\x1e.meurpg.play.v1.HitRiderChoiceR\x06choice\x12\x15\n" +
 	"\x06max_ft\x18\x0f \x01(\x05R\x05maxFt\x12!\n" +
-	"\fsave_ability\x18\x10 \x01(\tR\vsaveAbility\"\x8a\x02\n" +
+	"\fsave_ability\x18\x10 \x01(\tR\vsaveAbility\x12$\n" +
+	"\x0eeffect_text_pt\x18\x11 \x01(\tR\feffectTextPt\"\x8a\x02\n" +
 	"\x12UseHitRiderRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12!\n" +
@@ -31923,7 +31945,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\rduration_text\x18\a \x01(\tR\fdurationText\x12\x1f\n" +
 	"\vrepeat_save\x18\b \x01(\bR\n" +
 	"repeatSave\x12\x12\n" +
-	"\x04text\x18\t \x01(\tR\x04text\"\x9e\b\n" +
+	"\x04text\x18\t \x01(\tR\x04text\"\xc0\b\n" +
 	"\x11CombatLogHitRider\x126\n" +
 	"\x06choice\x18\x01 \x01(\x0e2\x1e.meurpg.play.v1.HitRiderChoiceR\x06choice\x129\n" +
 	"\x06result\x18\x02 \x01(\x0e2!.meurpg.play.v1.HitRiderLogResultR\x06result\x12\x10\n" +
@@ -31956,7 +31978,9 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\fsave_ability\x18\x18 \x01(\tR\vsaveAbility\x12/\n" +
 	"\x14save_ability_name_pt\x18\x19 \x01(\tR\x11saveAbilityNamePt\x12\x16\n" +
 	"\x06pulled\x18\x1a \x01(\bR\x06pulled\x12$\n" +
-	"\x0esource_name_pt\x18\x1b \x01(\tR\fsourceNamePtB\r\n" +
+	"\x0esource_name_pt\x18\x1b \x01(\tR\fsourceNamePt\x12 \n" +
+	"\fno_effect_pt\x18\x1c \x01(\tR\n" +
+	"noEffectPtB\r\n" +
 	"\v_treated_as\"\xb4\x01\n" +
 	"\x14HiddenRevealQuestion\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
