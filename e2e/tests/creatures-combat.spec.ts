@@ -1,12 +1,13 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { test } from './diagnostics';
 
-import { combatRPC, endTurnOf, getEncounterRPC, passTurnsTo, passTurnsToAndWait, type Encounter } from './combat-support';
+import { combatRPC, endTurnOf, getEncounterRPC, passTurnsTo, passTurnsToAndWait } from './combat-support';
 import { beginCreatureCombat, hitAndApply, sessionRoute, tableForCreatureCombat, tapCaveSquare, trapAt } from './creatures-combat-support';
 import { closeSheet } from './contests-support';
 import { endOpenSessionRPC } from './live-session-support';
 import { callRPC, newSignedInContext, openActionTab } from './support';
 import { openOrderRow } from './combat-layout';
+import { waitForEncounterRevision } from './revision-support';
 
 // MR-037 (a player's creatures in combat and the druid's Wild Shape) and RN-20 (a creature's hit points go only
 // to its owner's player and the master; another player gets the state word). The setup goes through the API; the
@@ -41,6 +42,35 @@ async function tables(browser: import('@playwright/test').Browser, name: string,
     await tc.close();
   };
   return { m, p, t, table, done };
+}
+
+/** On the wolves' turn Sálvia's tab shows her own page, and Toren's screen keeps the same turn. */
+async function readsOwnPageOnWolvesTurn(p: Page, t: Page) {
+  const tabs = p.getByRole('tablist', { name: 'O que você joga' });
+  const turn = p.getByRole('region', { name: 'Vez no combate' });
+  const toren = t.getByRole('heading', { name: 'Vez dos Lobos atrozes da Sálvia' });
+  await tabs.getByRole('tab', { name: /Sálvia/ }).click();
+  await expect(turn.getByRole('heading', { name: 'Vez dos Lobos atrozes da Sálvia' })).toBeVisible();
+  await expect(p.locator('app-creature-block')).toHaveCount(0);
+  await expect(toren).toBeVisible();
+  await tabs.getByRole('tab', { name: /Lobos atrozes/ }).click();
+  await expect(p.getByRole('heading', { name: 'Vez dos seus Lobos atrozes' })).toBeVisible();
+  await expect(toren).toBeVisible();
+}
+
+/** A prone wolf stands up by its own "Levantar-se", and neither its block nor Toren's order says it is prone. */
+async function proneWolfStandsUp(m: Page, p: Page, t: Page, campaignId: string) {
+  const now = await getEncounterRPC(m, campaignId);
+  const wolf = now.combatants.find((c) => c.label === 'Lobo atroz 2')!.id;
+  const downed = await combatRPC(m, 'SetCombatantConditions', { campaignId, encounterId: now.id, combatantId: wolf, conditions: { keys: ['condition:prone'] } });
+  await waitForEncounterRevision([p, t], downed);
+  const block = p.locator('app-creature-block').nth(1);
+  const row = t.locator('app-order-column li.row').filter({ hasText: 'Lobo atroz 2' });
+  await expect(block).toContainText('Derrubado');
+  await expect(row).toContainText('Derrubado');
+  await p.getByRole('button', { name: 'Levantar-se: Lobo atroz 2' }).click();
+  await expect(block).not.toContainText('Derrubado');
+  await expect(row).not.toContainText('Derrubado');
 }
 
 test(
@@ -109,6 +139,8 @@ test(
       expect(wolfForToren['state']).toBe('COMBATANT_STATE_UNHURT');
       expect(wolfForToren['ownerCharacterId']).toBeTruthy();
 
+      await readsOwnPageOnWolvesTurn(p, t);
+
       // Lobo atroz 1 moves, Lobo atroz 2 attacks the goblin next to it: each has an action and a movement of its own.
       await p.getByRole('button', { name: 'Mover o Lobo atroz 1' }).first().click();
       await expect(p.getByRole('heading', { name: 'Mover Lobo atroz 1' })).toBeVisible();
@@ -121,6 +153,7 @@ test(
       await expect(blocks.first()).toContainText('O Lobo atroz 1 caiu na armadilha Fosso escondido.');
       await expect(blocks.first().locator('.tile').nth(1)).not.toContainText('15,0 m de 15,0 m');
       await expect(blocks.nth(1).locator('.tile').nth(1)).toContainText('15,0 m');
+      await proneWolfStandsUp(m, p, t, campaignId);
 
       await p.getByRole('button', { name: 'Atacar com Mordida: Lobo atroz 2' }).click();
       // The dialog's name is its title, which changes while a number is typed: the page has one dialog open.
