@@ -2599,7 +2599,7 @@ combatant Orla | true | false | false | false | false | -1 | -1 | 0 | false | {}
 combatant Pensantus | false | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 combatant Toren | false | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 == web laid over a goblin and an ally ==
-cast {"concentrating":true,"slot":{"level":2},"spellKey":"spell:web","targets":[{"attackMode":"ROLL_MODE_NORMAL","combatantId":"Toren","cover":"COVER_DEGREE_NONE","lastingEffect":"LASTING_EFFECT_OUTCOME_APPLIED"},{"attackMode":"ROLL_MODE_NORMAL","combatantId":"Goblin","cover":"COVER_DEGREE_NONE","lastingEffect":"LASTING_EFFECT_OUTCOME_APPLIED"}]}
+cast {"concentrating":true,"slot":{"level":2},"spellKey":"spell:web","targets":[{"attackMode":"ROLL_MODE_NORMAL","combatantId":"Toren","cover":"COVER_DEGREE_NONE","lastingEffect":"LASTING_EFFECT_OUTCOME_APPLIED"},{"attackMode":"ROLL_MODE_NORMAL","combatantId":"Goblin","cover":"COVER_DEGREE_NONE","lastingEffect":"LASTING_EFFECT_OUTCOME_APPLIED"}],"zoneLaid":true}
 area {"origin":{"col":7,"row":5},"squares":[{"col":6,"row":4},{"col":7,"row":4},{"col":8,"row":4},{"col":9,"row":4},{"col":6,"row":5},{"col":7,"row":5},{"col":8,"row":5},{"col":9,"row":5},{"col":6,"row":6},{"col":7,"row":6},{"col":8,"row":6},{"col":9,"row":6},{"col":6,"row":7},{"col":7,"row":7},{"col":8,"row":7},{"col":9,"row":7}]}
 inspiration 
 lucky 
