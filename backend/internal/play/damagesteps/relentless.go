@@ -1,4 +1,4 @@
-package play
+package damagesteps
 
 import (
 	"slices"
@@ -13,14 +13,14 @@ import (
 // the damage is already settled when the master applies it. The use is the
 // character's "relentless_endurance" resource (the long rest gives it back).
 
-// resRelentlessEndurance is the resource of the trait.
-const resRelentlessEndurance = "relentless_endurance"
+// ResRelentlessEndurance is the resource of the trait.
+const ResRelentlessEndurance = "relentless_endurance"
 
 // The log line "Resistência Implacável: fica com 1 PV" is written by the web client
 // from CombatLogDamage.relentless_endurance.
 
-// usesSpentOf is how many uses of a resource the character has spent.
-func usesSpentOf(now *playv1.CharacterVitals, key string) int32 {
+// UsesSpentOf is how many uses of a resource the character has spent.
+func UsesSpentOf(now *playv1.CharacterVitals, key string) int32 {
 	for _, r := range now.GetResources() {
 		if r.GetKey() == key {
 			return r.GetUsed()
@@ -29,17 +29,17 @@ func usesSpentOf(now *playv1.CharacterVitals, key string) int32 {
 	return 0
 }
 
-// relentlessEndurance says whether the damage that dmg describes (worked out with
+// RelentlessEndurance says whether the damage that dmg describes (worked out with
 // combat.ApplyDamage on the character's vitals now) is the one Relentless
 // Endurance turns into 1 hit point: the character has the use left, the damage
 // carried it from above 0 to 0, and what was left over was less than its hit point
 // maximum (SRD 5.1, "Instant Death": that much or more kills outright). A druid in a
 // beast form is not reduced to 0 yet: the beast takes the damage.
-func relentlessEndurance(now *playv1.CharacterVitals, dmg combat.DamageResult) bool {
+func RelentlessEndurance(now *playv1.CharacterVitals, dmg combat.DamageResult) bool {
 	if !dmg.FellToZero || now.GetWildShape() != nil || dmg.Excess >= int(now.GetHitPointsMax()) {
 		return false
 	}
 	return slices.ContainsFunc(now.GetResources(), func(r *playv1.ResourceUsage) bool {
-		return r.GetKey() == resRelentlessEndurance && r.GetUsed() < r.GetTotal()
+		return r.GetKey() == ResRelentlessEndurance && r.GetUsed() < r.GetTotal()
 	})
 }

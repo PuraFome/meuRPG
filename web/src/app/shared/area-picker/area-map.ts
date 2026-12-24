@@ -26,6 +26,7 @@ import {
 import { type AreaPick, samePick } from '../../core/combat/area-flow';
 import { announcement, centerLabel, mapLabelOf, outOfRangeText } from '../../core/combat/area-text';
 import type { Square } from '../../core/combat/combat-grid';
+import { type Body, bodyOf, nearestHeld } from '../../core/combat/space';
 import { BURNING_PATTERN, zonePattern } from '../../core/combat/zone-pattern';
 import {
   type AreaShape,
@@ -33,7 +34,7 @@ import {
   directionWord,
   cellsPath,
   outlinePath,
-  rangeFt,
+  rangeFromSpace,
 } from '../../core/combat/spell-area';
 import type { MapLayers } from '../../core/maps/layers';
 import type { Vision } from '../../core/maps/vision';
@@ -56,6 +57,7 @@ import {
   beyondPath,
   pickOf,
   clampSquare,
+  leavesFrom,
   templateOf,
   edgeMarkOf,
   squareUnder,
@@ -207,10 +209,8 @@ export class AreaMap {
   protected readonly isPoint = computed(() => this.placement() === AreaPlacement.POINT);
   protected readonly isDirection = computed(() => this.placement() === AreaPlacement.DIRECTION);
 
-  protected readonly caster = computed<Square | null>(() => {
-    const c = this.combatants().find((x) => x.id === this.casterId() && x.placed);
-    return c ? { col: c.col, row: c.row } : null;
-  });
+  /** What stands on the map for the caster: every distance is from the nearest square it holds, as the server's. */
+  private readonly body = computed<Body | null>(() => bodyOf(this.combatants(), this.casterId()));
 
   /** What the template shows: the hover, or what is placed. */
   protected readonly shown = computed(
@@ -232,7 +232,7 @@ export class AreaMap {
       ? p.squares.map((q) => ({ col: q.col, row: q.row }))
       : templateOf(
           this.shown(),
-          this.caster(),
+          this.leaves(),
           this.area(),
           this.columns(),
           this.rows(),
@@ -247,6 +247,9 @@ export class AreaMap {
     const square = this.refused();
     return square && !this.placed() ? { square, refused: true } : null;
   });
+  private readonly leaves = computed(() =>
+    leavesFrom(this.shown(), this.body(), this.layers(), this.filled() ? this.preview() : null),
+  );
   /** The wall the server laid for the placed start, as the zone the map draws (bricks and the burning side's arrows). */
   protected readonly wallZones = computed(() => {
     const wall = this.wall();
@@ -279,15 +282,19 @@ export class AreaMap {
   });
   /** The diamond of a shape out of the caster: on the caster's side the area leaves from. */
   protected readonly edgeMark = computed(() =>
-    edgeMarkOf(this.shown(), this.caster(), this.columns(), this.rows()),
+    edgeMarkOf(this.shown(), this.leaves(), this.columns(), this.rows()),
   );
   /** The dashed line from the caster to the point, with its length ("7,5 m"). */
-  protected readonly line = computed(() =>
-    areaLine(this.caster(), this.origin(), this.columns(), this.rows()),
-  );
+  protected readonly line = computed(() => {
+    const to = this.origin();
+    const from = to && this.nearest(to);
+    return areaLine(from, to, this.columns(), this.rows());
+  });
   /** The squares beyond the range, dimmed (a point spell with a range). */
   protected readonly dimPath = computed(() =>
-    this.isPoint() ? beyondPath(this.caster(), this.rangeFt(), this.columns(), this.rows()) : '',
+    this.isPoint()
+      ? beyondPath(this.body()?.held ?? [], this.rangeFt(), this.columns(), this.rows())
+      : '',
   );
   protected readonly rangeText = computed(() => metersText(this.rangeFt()));
   protected readonly hasHidden = computed(
@@ -338,8 +345,13 @@ export class AreaMap {
   // ---- what each place means ----
 
   private distanceOf(pick: AreaPick): number {
-    const caster = this.caster();
-    return pick.kind === 'point' && caster ? rangeFt(caster, pick.square) : 0;
+    const body = this.body();
+    return pick.kind === 'point' && body ? rangeFromSpace(body.held, pick.square) : 0;
+  }
+
+  /** The square the caster holds nearest to another. */
+  private nearest(to: Square): Square | null {
+    return this.body() && nearestHeld(this.body()!.held, to);
   }
 
   /** The refused square as a pick: where the arrows and the step buttons start from. */
@@ -349,7 +361,7 @@ export class AreaMap {
 
   /** The pick a square makes on this map. */
   private pickAt(square: Square): AreaPick | null {
-    return pickOf(square, this.isPoint(), this.caster());
+    return pickOf(square, this.isPoint(), this.nearest(square));
   }
 
   /** A tap (or Enter, or a pick in the list) on a place: places it, confirms it when it is the placed one, or refuses it. */
@@ -373,15 +385,11 @@ export class AreaMap {
 
   /** A point beyond the range of a player's spell: says why and drops the old point. The master is not held to it. */
   private outOfRange(pick: AreaPick): boolean {
-    const caster = this.caster();
-    if (!caster || this.master() || !beyondReach(pick, caster, this.rangeFt())) {
+    const body = this.body();
+    if (!body || this.master() || !beyondReach(pick, body.held, this.rangeFt())) {
       return false;
     }
-    const text = outOfRangeText(
-      this.spell(),
-      this.rangeFt(),
-      rangeFt(caster, (pick as { square: Square }).square),
-    );
+    const text = outOfRangeText(this.spell(), this.rangeFt(), this.distanceOf(pick));
     this.refusal.set(text);
     this.hover.set(null);
     this.announcer.now(`Fora do alcance. ${text}`);
@@ -398,9 +406,8 @@ export class AreaMap {
     this.refusal.set('');
     this.hover.set(null);
     this.aimed.emit({ square, direction });
-    const caster = this.caster();
     this.announcer.say(
-      `${announcement(this.placement(), caster ? rangeFt(caster, square) : 0, null, null)}, direção ${directionWord(direction)}`,
+      `${announcement(this.placement(), this.distanceOf(pick), null, null)}, direção ${directionWord(direction)}`,
     );
   }
 
@@ -441,7 +448,7 @@ export class AreaMap {
     const next = arrowPick(
       event,
       this.hover() ?? this.placed() ?? this.pickAtRefused(),
-      this.caster(),
+      this.body()?.held[0] ?? null,
       this.isPoint(),
       this.columns(),
       this.rows(),

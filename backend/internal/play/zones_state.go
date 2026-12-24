@@ -39,22 +39,22 @@ type zone struct {
 	members *zonedef.Members
 }
 
-// inside says whether the creature is inside the area: listed without a map, standing on one of its squares on a map.
-// Every hook asks this.
-func (z *zone) inside(who playdb.Combatant) bool {
+// inside says whether the creature is inside the area: listed without a map, any square of its space on one of the
+// area's on a map. cs are for a rider's mount.
+func (z *zone) inside(cs []playdb.Combatant, who playdb.Combatant) bool {
 	if z.members != nil {
 		return z.members.Inside(who.ID)
 	}
-	return placed(who) && z.has(squareOfCombatant(who))
+	return placed(who) && spaceOf(cs, who).Any(z.has)
 }
 
-// near says whether the creature is near the area: listed in its second group without a map, standing on one of the near
-// squares on a map. A wall's damaging side is hurtsAtEnd's.
-func (z *zone) near(who playdb.Combatant) bool {
+// near says whether the creature is near the area: listed in its second group without a map, any square of its space
+// on one of the near squares on a map. A wall's damaging side is hurtsAtEnd's.
+func (z *zone) near(cs []playdb.Combatant, who playdb.Combatant) bool {
 	if z.members != nil {
 		return z.members.Near(who.ID)
 	}
-	return z.def.NearFt > 0 && placed(who) && z.reach[squareOfCombatant(who)]
+	return z.def.NearFt > 0 && placed(who) && spaceOf(cs, who).Any(func(sq grid.Square) bool { return z.reach[sq] })
 }
 
 func (z *zone) origin() grid.Square {
