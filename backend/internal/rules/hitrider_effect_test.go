@@ -4,6 +4,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -28,8 +29,8 @@ func TestAHitRiderLeavesALastingEffect(t *testing.T) {
 		got[r.Key] = r.EffectKey + "/" + r.ForcedMove
 	}
 	want := map[string]string{
-		stateFeature: "/push", stateFeature + "#2": stateFeature + "#2/",
-		stateFeature + "#3": stateFeature + "#3/", stateFeature + "#4": stateFeature + "#4/",
+		stateFeature: "/push", stateFeature + "#2": stateFeature + "#hit2/",
+		stateFeature + "#3": stateFeature + "#hit3/", stateFeature + "#4": stateFeature + "#hit4/",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("riders = %v, want %v", got, want)
@@ -38,9 +39,9 @@ func TestAHitRiderLeavesALastingEffect(t *testing.T) {
 		t.Error("the push has an effect")
 	}
 	for n, dur := range map[string]EffectDuration{
-		"#2": {Kind: EffectDurationUntilStartOfTurnOf, Anchor: EffectAnchorCaster},
-		"#3": {Kind: EffectDurationUntilEndOfTurnOf, Anchor: EffectAnchorCaster},
-		"#4": {Kind: EffectDurationRounds, Rounds: 3, Anchor: EffectAnchorCaster},
+		"#hit2": {Kind: EffectDurationUntilStartOfTurnOf, Anchor: EffectAnchorCaster},
+		"#hit3": {Kind: EffectDurationUntilEndOfTurnOf, Anchor: EffectAnchorCaster},
+		"#hit4": {Kind: EffectDurationRounds, Rounds: 3, Anchor: EffectAnchorCaster},
 	} {
 		d, ok := c.CombatEffect(stateFeature + n)
 		if !ok || d.Duration == nil {
@@ -58,12 +59,12 @@ func TestAHitRidersEffectHoldsWhatItsRiderGave(t *testing.T) {
 		`{`+chill+`,"lasts":"start_of_holder_turn"}`,
 		`{`+daring+`,"lasts":"end_of_holder_turn"}`,
 	)))
-	first, _ := c.CombatEffect(stateFeature)
+	first, _ := c.CombatEffect(stateFeature + "#hit1")
 	want2 := []EffectModifier{{Kind: ModifierAttackDisadvantage, ExceptSource: true}}
 	if !reflect.DeepEqual(first.Modifiers, want2) || first.PlayerLabelPT != "Frio nos Ossos" || first.Visibility != EffectVisibilityOwner {
 		t.Errorf("effect = %+v", first)
 	}
-	second, _ := c.CombatEffect(stateFeature + "#2")
+	second, _ := c.CombatEffect(stateFeature + "#hit2")
 	if !slices.Equal(second.Conditions, []string{"condition:frightened"}) || second.Visibility != EffectVisibilityPublic {
 		t.Errorf("effect = %+v", second)
 	}
@@ -78,14 +79,14 @@ func TestAHitRidersEffectOutlivesItsEntry(t *testing.T) {
 	off := stateOverlay(effects)
 	off.Off = []string{stateSubclass}
 	for name, o := range map[string]Overlay{"archived": archived, "off": off} {
-		if d, ok := withOverlay(t, o).CombatEffect(stateFeature); !ok || d.NamePT != "Postura Firme" {
+		if d, ok := withOverlay(t, o).CombatEffect(stateFeature + "#hit1"); !ok || d.NamePT != "Postura Firme" {
 			t.Errorf("%s: effect = %+v, %v", name, d, ok)
 		}
 	}
 }
 
-// A rider's key is a feature's; the catalogue's effects are never one, and the effect of the feature's own use,
-// which is kept under the feature's key, is refused beside the first rider.
+// The effect of a rider has a key of its own, "<feature>#hit<n>": never the feature's, which its aura and the effect
+// of its own use have, so a feature may have all of them.
 func TestAHitRidersEffectKeyCollidesWithNone(t *testing.T) {
 	t.Parallel()
 	for _, k := range loadForTest(t).CombatEffectKeys() {
@@ -96,27 +97,88 @@ func TestAHitRidersEffectKeyCollidesWithNone(t *testing.T) {
 	use := Effect{Type: "grant_action", Economy: "action", Use: &FeatureUse{Applies: &FeatureApplies{
 		Effect: &TableSpellEffect{Modifiers: []EffectModifier{{Kind: ModifierACBonus, Value: 1}}}, EffectRounds: 1,
 	}}}
-	rider := effectsFromJSON(t, `{`+daring+`,"lasts":"end_of_holder_turn"}`)[0]
-	push := effectsFromJSON(t, `{"type":"hit_rider","forced_move":"push","forced_move_ft":10}`)[0]
+	riders := effectsFromJSON(t, `{`+chill+`,"lasts":"start_of_holder_turn"}`, `{`+daring+`,"lasts":"end_of_holder_turn"}`)
+	o := stateOverlay([]Effect{auraEffect(10, chaSaveBonus), use, riders[0], riders[1]})
+	o.Strict = []string{stateSubclass}
+	c := withOverlay(t, o)
+	d := Derive(stateBuild(5), c)
+	if len(d.Auras) != 1 || d.Auras[0].Source != stateFeature || d.Auras[0].Def.PlayerLabelPT != "Aura de proteção" {
+		t.Errorf("auras = %+v", d.Auras)
+	}
+	if own, ok := c.CombatSpellEffect(stateFeature); !ok || own.Modifiers[0].Kind != ModifierACBonus {
+		t.Errorf("use effect = %+v, %v", own, ok)
+	}
+	if d, ok := c.CombatEffect(stateFeature); ok && d.PlayerLabelPT == "Frio nos Ossos" {
+		t.Errorf("the feature's key answers a rider's effect: %+v", d)
+	}
+	var keys []string
+	for _, r := range ridersOf(t, d) {
+		keys = append(keys, r.EffectKey)
+		if def, ok := c.CombatEffect(r.EffectKey); !ok || def.Key != r.EffectKey {
+			t.Errorf("%s: effect = %+v, %v", r.EffectKey, def, ok)
+		}
+		if _, ok := c.CombatSpellEffect(r.EffectKey); ok {
+			t.Errorf("%s: the hit effect answers as a spell's", r.EffectKey)
+		}
+		if got := c.NamePT(r.EffectKey); got != "Postura Firme" {
+			t.Errorf("name of %s = %q, want the feature's", r.EffectKey, got)
+		}
+	}
+	if want := []string{stateFeature + "#hit1", stateFeature + "#hit2"}; !slices.Equal(keys, want) {
+		t.Errorf("effect keys = %v, want %v", keys, want)
+	}
+}
 
-	for name, effects := range map[string][]Effect{"use first": {use, rider}, "rider first": {rider, use}} {
-		o := stateOverlay(effects)
+// What only an aura reads is refused in a hit's effect: nothing would work the number out.
+func TestAHitEffectTakesNoValueFromAnAbility(t *testing.T) {
+	t.Parallel()
+	for name, m := range map[string]string{
+		"an ability":   `{"kind":"roll_bonus","applies_to":["attack"],"value_ability":"cha","value_min":1}`,
+		"only a floor": `{"kind":"roll_bonus","applies_to":["attack"],"value":1,"value_min":1}`,
+	} {
+		o := stateOverlay(effectsFromJSON(t, `{"type":"hit_rider","lasts":"end_of_holder_turn","hit_effect":{"modifiers":[`+m+`]}}`))
 		o.Strict = []string{stateSubclass}
 		_, err := loadForTest(t).With(o)
 		var oe *OverlayError
-		if !errors.As(err, &oe) || !strings.HasSuffix(oe.Field, ".hit_effect") || oe.Reason != ReasonValue {
-			t.Errorf("%s: error = %v, want a refusal at hit_effect", name, err)
+		if !errors.As(err, &oe) || !strings.HasSuffix(oe.Field, ".hit_effect.modifiers[0].value_ability") || oe.Reason != ReasonValue {
+			t.Errorf("%s: error = %v, want a refusal at value_ability", name, err)
 		}
 	}
-	// The second rider has a key of its own.
-	c := withOverlay(t, stateOverlay([]Effect{use, push, rider}))
-	own, ok := c.CombatSpellEffect(stateFeature)
-	hit, hitOK := c.CombatEffect(stateFeature + "#2")
-	if !ok || !hitOK || own.Key != stateFeature || hit.Key != stateFeature+"#2" {
-		t.Errorf("use effect = %+v, hit effect = %+v", own, hit)
+}
+
+// A hit's effect may slow its target, as the SRD's Ray of Frost does: -5 to -60 ft in steps of 5.
+func TestAHitEffectMaySlow(t *testing.T) {
+	t.Parallel()
+	slow := func(ft int) string {
+		return `{"type":"hit_rider","lasts":"end_of_holder_turn","hit_effect":{"modifiers":[{"kind":"speed_add","value":` + strconv.Itoa(ft) + `}]}}`
 	}
-	if _, ok := c.CombatSpellEffect(stateFeature + "#2"); ok {
-		t.Error("the hit effect answers as a spell's")
+	for _, ft := range []int{-5, -10, -60, 10, 120} {
+		o := stateOverlay(effectsFromJSON(t, slow(ft)))
+		o.Strict = []string{stateSubclass}
+		c := withOverlay(t, o)
+		d, ok := c.CombatEffect(stateFeature + "#hit1")
+		if !ok || len(d.Modifiers) != 1 || d.Modifiers[0].Value != ft {
+			t.Errorf("%d: effect = %+v, %v", ft, d, ok)
+		}
+	}
+	for _, ft := range []int{0, -7, -65, -125, 125} {
+		o := stateOverlay(effectsFromJSON(t, slow(ft)))
+		o.Strict = []string{stateSubclass}
+		_, err := loadForTest(t).With(o)
+		var oe *OverlayError
+		if !errors.As(err, &oe) || !strings.HasSuffix(oe.Field, ".hit_effect.modifiers[0].value") {
+			t.Errorf("%d: error = %v, want a refusal at value", ft, err)
+		}
+	}
+	_, err := withEffectSpell(t, func(ts *TableSpell) {
+		ts.Effect.Modifiers = []EffectModifier{{Kind: ModifierSpeedAdd, Value: -10}}
+	})
+	var oe *OverlayError
+	if !errors.As(err, &oe) || !strings.HasSuffix(oe.Field, ".effect.modifiers[0].value") {
+		t.Errorf("a table spell: error = %v, want a refusal at value", err)
+	}
+	if got := EffectTagsPT([]EffectModifier{{Kind: ModifierSpeedAdd, Value: -10}}); !slices.Equal(got, []string{"Deslocamento −3 m"}) {
+		t.Errorf("tags = %q", got)
 	}
 }
 

@@ -104,4 +104,38 @@ describe('a hit_rider that leaves an effect', () => {
     );
     expect(keptView(rounds, menu)?.rows).toContainEqual(['Duração', '2 rodadas']);
   });
+
+  it('names each modifier, the slow one in metres', () => {
+    const slow = effectToDraft(
+      create(TableEffectSchema, {
+        ...stored,
+        hitEffect: {
+          modifiers: [
+            { kind: TableEffectModifierKind.SPEED_ADD, value: -10 },
+            { kind: TableEffectModifierKind.AC_BONUS, value: 1 },
+            {
+              kind: TableEffectModifierKind.SAVE_DISADVANTAGE,
+              abilities: ['str'],
+            },
+          ],
+        },
+      }),
+    );
+    expect(keptView(slow, menu)?.rows).toContainEqual([
+      'Efeito no alvo',
+      'deslocamento −3 m, CA +1, desvantagem em resistências (FOR)',
+    ]);
+    expect(draftToEffect(slow, menu)).toEqual(
+      expect.objectContaining({ hitEffect: expect.anything() }),
+    );
+    expect(create(TableEffectSchema, draftToEffect(slow, menu)).hitEffect?.modifiers[0].value).toBe(
+      -10,
+    );
+  });
+
+  it('shows who reads the effect and the name the players see', () => {
+    const rows = keptView(draft(), menu)?.rows;
+    expect(rows).toContainEqual(['Quem vê o efeito', 'quem o carrega e o mestre']);
+    expect(rows).toContainEqual(['Nome para os jogadores', 'Frio nos Ossos']);
+  });
 });

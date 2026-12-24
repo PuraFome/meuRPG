@@ -8,6 +8,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
 func chillRider() *rulesv1.TableEffect {
@@ -33,6 +34,37 @@ func TestTheFieldsOfAHitEffectReachTheRules(t *testing.T) {
 		if !strings.Contains(string(raw), want) {
 			t.Errorf("effect = %s, want %s", raw, want)
 		}
+	}
+}
+
+// The rider of the sheet names the effect its hit leaves, for the combat to offer.
+func TestTheSheetsHitRiderKeepsItsEffectKey(t *testing.T) {
+	t.Parallel()
+	got := hitRidersOf(rules.Derived{HitRiders: []rules.HitRider{{Key: "feature:x@mesa", EffectKey: "feature:x@mesa#hit1"}}})
+	if len(got) != 1 || got[0].EffectKey != "feature:x@mesa#hit1" {
+		t.Errorf("riders = %+v", got)
+	}
+}
+
+// A pack file of the table keeps the three fields: exported and imported, the entry is the same.
+func TestAHitEffectSurvivesAPackFile(t *testing.T) {
+	t.Parallel()
+	body := &rulesv1.TableSubclass{NamePt: "Guardião", Levels: []*rulesv1.TableSubclassLevel{{Level: 3, Features: []*rulesv1.TableFeature{{Effects: []*rulesv1.TableEffect{chillRider()}}}}}}
+	pack := &rulesv1.TableContentPack{Format: PackFormat, Version: PackVersion, Entries: []*rulesv1.TableEntry{{
+		Key: "subclass:guardiao@mesa", Kind: rulesv1.TableContentKind_TABLE_CONTENT_KIND_SUBCLASS,
+		Body: &rulesv1.TableEntry_TableSubclass{TableSubclass: body},
+	}}}
+	file, err := storeJSON.Marshal(pack)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, unknown, err := readImportRequest(&rulesv1.ImportTableContentRequest{Mode: rulesv1.TableImportMode_TABLE_IMPORT_MODE_APPLY, PackJson: file})
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries, violations := checkPack(read, unknown)
+	if len(violations) != 0 || len(entries) != 1 || !proto.Equal(entries[0].body, body) {
+		t.Errorf("entries = %v, violations = %v, want the body back", entries, violations)
 	}
 }
 
