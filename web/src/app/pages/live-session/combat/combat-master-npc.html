@@ -2,6 +2,7 @@
 @let e = encounter();
 @if (r.npcCardOn(); as who) {
   <app-npc-card
+    #card
     [campaignId]="r.campaignId()"
     [encounter]="e"
     [subject]="who"
@@ -14,7 +15,8 @@
     [theatre]="r.theatre()"
     [offerWhy]="r.offers.why()"
     [offerOpen]="r.offers.offering()"
-    (castArea)="r.sheets.masterArea($event)"
+    (castSpell)="r.sheets.npcCast($event, card)"
+    (standardSheet)="standardSheet($event, who.id)"
     (creatureArea)="r.sheets.creatureArea($event)"
     (offer)="r.offers.open()"
     (endRage)="r.rage.end($event)"

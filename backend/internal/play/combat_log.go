@@ -446,10 +446,10 @@ func (ev actionEvent) heardBy(v combatViewer) bool {
 	return v.master || (!ev.Secret && ev.seenByViewer(v) && !ev.Trap.addsNothingFor(v))
 }
 
-// names says the entry has the combatant as its actor, its target or one of its hits, or as a creature of a firing the viewer is given, or one a Feather Fall saved. These are the only fields the visibility rules
+// names says the entry has the combatant as its actor, its target, the creature a Help is aimed at or one of its hits, or as a creature of a firing the viewer is given, or one a Feather Fall saved. These are the only fields the visibility rules
 // read today; a rule that reads another combatant of the line (an area's caught list, a rider's target) must extend it.
 func (e *logEntry) names(id string, v combatViewer) bool {
-	if e.ev.Actor == id || e.ev.Target == id {
+	if e.ev.Actor == id || e.ev.Target == id || e.ev.Aimed == id {
 		return true
 	}
 	// A creature a firing caught: its being shown or hidden changes the line, but only for a viewer the line gives it to. One hidden
@@ -924,6 +924,9 @@ func (b *logBuilder) saveAnswered(e playdb.ListEncounterEventsRow, entry *logEnt
 func (b *logBuilder) hitRider(_ playdb.ListEncounterEventsRow, entry *logEntry) bool {
 	entry.kind = playv1.CombatLogKind_COMBAT_LOG_KIND_HIT_RIDER
 	r := entry.ev.Rider
+	if r != nil && r.Reminder { // closing a reminder is no line
+		return false
+	}
 	if r == nil || r.Pending == "" {
 		return true
 	}
@@ -1245,10 +1248,7 @@ func (e *logEntry) visibility(v combatViewer, byID map[string]playdb.Combatant, 
 // that left the combat is unknown now, and an entry about it would be anonymous: a player
 // does not get it either.
 func (e *logEntry) visibleToTable(v combatViewer, byID map[string]playdb.Combatant, actor, target playdb.Combatant) bool {
-	_, actorKnown := byID[e.ev.Actor]
-	_, targetKnown := byID[e.ev.Target]
-	known := (e.ev.Actor == "" || actorKnown) && (e.ev.Target == "" || targetKnown || e.kind == playv1.CombatLogKind_COMBAT_LOG_KIND_REACTION)
-	visible := !e.masterOnly && !e.ev.Secret && !actor.Hidden && !target.Hidden && known
+	visible := !e.masterOnly && !e.ev.Secret && !actor.Hidden && !target.Hidden && !byID[e.ev.Aimed].Hidden && e.combatantsKnown(byID)
 	if e.kind == playv1.CombatLogKind_COMBAT_LOG_KIND_REACTION && (e.ev.AttackerHidden || byID[e.ev.Target].Hidden) && !v.owns(actor) {
 		visible = false
 	}
@@ -1585,7 +1585,7 @@ func (e *logEntry) fillAttack(c *logViewing, out *playv1.CombatLogEntry) bool {
 	if len(e.stopped) > 0 || len(e.parried) > 0 { // Escudo or a Parry stopped it: a miss, with no damage
 		out.Outcome = playv1.AttackOutcome_ATTACK_OUTCOME_MISS
 		out.StoppedByReaction = len(e.stopped) > 0 || v.master // a player is not told a reaction did it (RN-20)
-	} else if e.ev.Pending != "" {
+	} else if e.ev.Pending != "" && !e.ev.NoDamage {
 		out.Damage = e.attackDamage(c, c.dice, out)
 	}
 	return true

@@ -11,6 +11,7 @@ import type { AnswerHeldRollResponse } from '../../../../../gen/meurpg/play/v1/r
 import { EffectRollKind } from '../../../../../gen/meurpg/play/v1/lasting_effects_pb';
 import type {
   Attack,
+  DamageFigureKind,
   PowerAttackOption,
   RollDie,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
@@ -48,15 +49,10 @@ import { type DuplicatesState, targetsNow } from '../duplicates/duplicates-state
 import type { AttackDamage } from './attack-damage';
 import { attackEffects } from './attack-effects';
 import { DamageRolls } from './damage-rolls';
-import {
-  EFFECT_DIE_FACES,
-  attackShow,
-  extraDiceProblem,
-  inspirationShow,
-  rollRefusal,
-} from './attack-sheet-view';
+import { EFFECT_DIE_FACES, attackShow, inspirationShow, rollRefusal } from './attack-sheet-view';
 import type { AttackState } from './attack-state';
 import type { PowerTrade } from './power-trade';
+import { typedFacesOf } from './typed-extras';
 
 /** The requests of the sheet that roll: the d20, the damage, and the follow-up of a hit that waited for a reaction.
  * Plain class the attack sheet builds. */
@@ -104,6 +100,8 @@ export class AttackRolls {
       readonly attack: Attack;
       readonly name: string;
       readonly modeChoice: () => ModeChoice | undefined;
+      /** The damage figure chosen; `undefined` for an attack with none to choose. */
+      readonly figure?: () => DamageFigureKind | undefined;
       /** The power attack trade ticked on this roll. */
       readonly trade: PowerTrade;
       /** The box of the master's Inspiração: ticked, the roll spends it and sends no mode of its own. */
@@ -133,7 +131,7 @@ export class AttackRolls {
     if (id === null || this.s.busy()) {
       return;
     }
-    const extra = this.typedExtra(die);
+    const extra = typedFacesOf(die, this.typedFields(), this.extraFaces(), this.s.error);
     const maneuverKey = this.extra.maneuverKey();
     const trade = this.host.trade.picked();
     const dup = this.typedDuplicate(die);
@@ -156,6 +154,7 @@ export class AttackRolls {
           maneuver: maneuverKey,
           power: trade?.key ?? '',
           favor: spend,
+          figure: this.host.figure?.(),
           dup,
         });
         const res = await this.host.warning.send(
@@ -178,7 +177,7 @@ export class AttackRolls {
               mode,
               data.catchWindowId ?? '',
               {
-                ...attackEffects(data, extra, maneuverKey, trade, spend),
+                ...attackEffects(data, extra, maneuverKey, trade, spend, this.host.figure?.()),
                 ...(dup ? { duplicateD20Face: dup } : {}),
                 confirmedRules,
               },
@@ -370,19 +369,5 @@ export class AttackRolls {
     } catch {
       // The offer keeps what it shows; the roll without the die still works.
     }
-  }
-
-  /** The faces of the d4 typed for a roll from physical dice; none for the app's dice, `null` while one is missing (the sheet says so). */
-  private typedExtra(die: AttackDie | PairDie): readonly number[] | null {
-    const fields = this.typedFields();
-    if ('inApp' in die || fields.length === 0) {
-      return [];
-    }
-    const problem = extraDiceProblem(fields, this.extraFaces());
-    if (problem) {
-      this.s.error.set(problem);
-      return null;
-    }
-    return this.extraFaces() as readonly number[];
   }
 }

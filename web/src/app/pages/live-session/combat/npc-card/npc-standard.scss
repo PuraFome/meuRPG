@@ -1,0 +1,80 @@
+:host {
+  display: block;
+}
+
+// The players' grid: two columns at every width, each cell a button and its small line.
+.std {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 8px 0;
+}
+
+.std__cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+
+  small {
+    font-size: var(--mr-font-13);
+    line-height: 17px;
+    color: var(--mr-ink-muted);
+  }
+}
+
+.std__btn {
+  --mat-button-outlined-container-height: 44px;
+  // "Esconder-se" must not break at its hyphen: one line at 360 px, with the icon.
+  --mat-button-outlined-horizontal-padding: 8px;
+  white-space: nowrap;
+  --mat-button-outlined-label-text-color: var(--mr-ink);
+  --mat-button-outlined-outline-color: var(--mr-control-line);
+  font-weight: 700;
+
+  @media (max-width: 599px) {
+    --mat-button-outlined-container-height: 48px;
+  }
+}
+
+.std__btn--off {
+  --mat-button-outlined-label-text-color: var(--mr-ink-muted);
+  --mat-button-outlined-disabled-label-text-color: var(--mr-ink-muted);
+  --mat-button-outlined-disabled-outline-color: var(--mr-control-line);
+  border-style: dashed;
+  cursor: default;
+}
+
+.std__cell .std__off {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+
+  .mat-icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    font-size: var(--mr-font-16);
+  }
+}
+
+.std__why {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+  font-size: var(--mr-font-14);
+  font-weight: 500;
+  line-height: 19px;
+
+  .mat-icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    font-size: var(--mr-font-16);
+  }
+}
+
+.std__why--warn {
+  color: var(--mr-warning-ink);
+}

@@ -118,6 +118,26 @@
   padding-block-end: var(--mr-space-4);
 }
 
+// A fold whose words never break: the small note beside them is what gets shorter (the button's name keeps it whole).
+.mr-fold--one-line {
+  .mr-fold__title {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .mr-fold__note {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: flex-end;
+
+    > * {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+  }
+}
+
 // The group row (C6-10, "Ação bônus · Usada"): a 12px radius, a 52px header in sans bold with its icon at the left, and a rule between the header and the body.
 .mr-panel--fold-row {
   padding-inline: 12px;

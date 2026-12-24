@@ -41,7 +41,7 @@ import { DuplicatesLabel } from '../duplicates/duplicates-label';
 import { DuplicateDie } from '../duplicates/duplicate-die';
 import { DuplicatesState } from '../duplicates/duplicates-state';
 import { watchGroupSum } from './group-sum-follow';
-import { headingSubtitle, headingTitle, headingDetail } from './attack-heading';
+import { headingSubtitle, headingTitle } from './attack-heading';
 import { MultiRoll, type RollField } from '../../../../shared/multi-roll/multi-roll';
 import { RollModePicker } from '../roll-mode/roll-mode-picker';
 import { AttackDamage } from './attack-damage';
@@ -51,6 +51,8 @@ import { BonusChip } from '../../../../shared/bonus-chip/bonus-chip';
 import { WeaponTags } from '../../../../shared/weapon-tags/weapon-tags';
 import { SpellLines } from './spell-lines';
 import { AttackResult } from './attack-result';
+import { AttackFigure } from '../attack-figure/attack-figure';
+import { SheetFigure } from './attack-figure-state';
 import { AttackRolls } from './attack-rolls';
 import type { AttackSheetData } from './attack-sheet-types';
 import {
@@ -71,9 +73,6 @@ import { type TypedExtra, extrasSum, typedExtrasOf, typedFormulaOf } from './typ
 import { waitingEffectsOf } from './waiting-effects';
 import { SqueezedMark } from '../squeezed-mark/squeezed-mark';
 
-/** An opportunity attack is a melee attack: it reaches 5 ft, whatever range the weapon has when thrown. */
-const REACTION_REACH_FT = 5;
-
 export type { AttackSheetData } from './attack-sheet-types';
 
 /**
@@ -91,6 +90,7 @@ export type { AttackSheetData } from './attack-sheet-types';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-attack-sheet',
   imports: [
+    AttackFigure,
     SqueezedMark,
     OutsideRuleNote,
     RowReason,
@@ -127,6 +127,7 @@ export class AttackSheet {
   protected readonly inSheet = this.sheet.inSheet;
   protected readonly attack = this.data.attack;
   protected readonly s = new AttackState(this.data);
+  protected readonly figure = new SheetFigure(this.s);
   protected readonly name = attackName(this.attack);
 
   /** The question of a held roll, Lucky's about a 1 and then the Bardic Inspiration die's (`HeldRollController`). */
@@ -188,6 +189,7 @@ export class AttackSheet {
     attack: this.attack,
     name: this.name,
     modeChoice: () => this.mode.choice(),
+    figure: () => this.figure.sent(),
     fav: this.fav,
     duplicates: this.dups,
   });
@@ -233,11 +235,9 @@ export class AttackSheet {
   private readonly thrown = !!this.data.catchWindowId;
   /** A reaction that reaches 5 ft. The familiar's attack is a reaction too, with its own reach and range. */
   private readonly opportunityReach = !!this.data.asReaction && !this.data.givenUpAttack;
-  protected readonly detail = headingDetail(
-    this.data,
-    this.thrown,
-    this.opportunityReach ? REACTION_REACH_FT : 0,
-  );
+  protected get detail(): string {
+    return this.figure.detail(this.opportunityReach);
+  }
   protected readonly cantrip = isCantrip(this.attack);
   protected readonly rangeText = rangeTextOf(this.attack, this.thrown, this.opportunityReach);
   /** An opportunity attack reaches 5 ft, whatever range the weapon has when thrown. */

@@ -262,6 +262,8 @@ type castFlow struct {
 	quietHits []castHit
 	// readied is the readied spell the cast releases (ready_spell.go): its READIED window is open; nil for any other cast.
 	readied *readiedUse
+	// recorded is an NPC's summoning spell, which the app only records (#1586).
+	recorded bool
 }
 
 func newCastFlow(s *Service, c *combatTx, m authz.Membership, req *playv1.CastSpellRequest, call castCall, out *castOut) *castFlow {
@@ -451,6 +453,10 @@ func (f *castFlow) pickSlot(ctx context.Context) error {
 	if f.c.replay != nil { // the die a Cutting Words took off the spell attack roll (PM-04)
 		f.sp.ToHit -= int(f.c.replay.reduction)
 	}
+	// An NPC's summoning spell is only recorded (#1586): no creature is made, the master adds them.
+	if f.sp.Summon && f.caster.Kind == kindNPC && !f.sp.FeatureSummon {
+		f.sp.Summon, f.recorded = false, true
+	}
 	if pick := f.req.GetDamageTypeKey(); pick != "" && !slices.Contains(f.sp.DamageTypes, pick) {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("damage_type_key must be one of the damage types of a spell that lets the caster choose"))
 	}
@@ -606,7 +612,7 @@ func (f *castFlow) checkTargetList(ctx context.Context) error {
 		}
 		return nil
 	}
-	if f.placedArea {
+	if f.placedArea || f.recorded && len(f.targs) == 0 { // a recorded summon needs no target
 		return nil
 	}
 	dartList := make([]int, len(f.targets))

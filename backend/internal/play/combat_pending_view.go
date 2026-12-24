@@ -29,7 +29,7 @@ var damageTypePT = damagesteps.TypePT // the damage types in Portuguese, for the
 // instance an NPC the master hid after the hit.
 func pendingVisible(p playdb.PendingDamage, cs []playdb.Combatant, v combatViewer) bool {
 	i := slices.IndexFunc(cs, func(c playdb.Combatant) bool { return c.ID == p.TargetID })
-	return i >= 0 && v.sees(cs[i])
+	return !emptyHit(p) && i >= 0 && v.sees(cs[i]) // a hit with no damage is nobody's to read
 }
 
 // pendingProto builds the PendingDamage that the master and the attacker's

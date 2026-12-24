@@ -28,7 +28,8 @@ const (
 	ActionStructured = "structured"
 	// ActionPartial: the plan has the attack, the damage or the saving throw the
 	// data states, but the text has a number or a condition the plan does not
-	// hold: the master reads the text for it.
+	// hold, or an attack's hit says more than it (HitText.More): the master reads
+	// the text for it.
 	ActionPartial = "partial"
 	// ActionText: nothing to roll; the text is a reminder for the master.
 	ActionText = "text"
@@ -154,6 +155,10 @@ type ActionHitCondition struct {
 	EscapeDC                      int
 	// MaxSize is the biggest size the target may have ("Large"), or "".
 	MaxSize string
+	// Restrained says the target is restrained until the grapple ends.
+	Restrained bool
+	// MaxHeld is how many creatures the attack holds at once, 0 when the text sets no limit.
+	MaxHeld int
 }
 
 // ActionArea is the area an action affects, as the SRD words it.
@@ -199,6 +204,10 @@ type ActionPlan struct {
 	// RangeFt is how far a creature the action picks as its target may be, as the text gives it ("one creature it can see
 	// within 60 ft."): 0 for an action with an attack roll or an area, and for a text that gives no distance.
 	RangeFt int
+	// Figures are the damage figures of an attack's text (ReadAttackFigures).
+	Figures AttackFigures
+	// Hit says whether the hit's text says more than the plan holds (ReadHitText).
+	Hit HitText
 	// Routines are the Multiattack action's routines: the creature makes one.
 	Routines [][]MultiattackStep
 	// Text is the SRD's text of the action, in English.
@@ -496,13 +505,14 @@ func (c *content) planSave(a srd51.MonsterAction, p *ActionPlan, damage []Action
 }
 
 // planHitCondition reads a grapple an attack gives on a hit.
-func (c *content) planHitCondition(a srd51.MonsterAction) *ActionHitCondition {
-	m := escapeRe.FindStringSubmatch(a.Desc)
-	if m == nil || strings.Contains(a.Desc, "Instead of dealing damage") {
+func (c *content) planHitCondition(m *srd51.Monster, a srd51.MonsterAction) *ActionHitCondition {
+	dc := escapeRe.FindStringSubmatch(a.Desc)
+	if dc == nil || strings.Contains(a.Desc, "Instead of dealing damage") {
 		return nil
 	}
 	h := &ActionHitCondition{ConditionKey: "condition:grappled", ConditionNamePT: c.namePT("condition:grappled")}
-	h.EscapeDC, _ = strconv.Atoi(m[1])
+	h.EscapeDC, _ = strconv.Atoi(dc[1])
+	readGrip(h, m, a.Desc)
 	if sz := sizeRe.FindStringSubmatch(a.Desc); sz != nil {
 		h.MaxSize = sz[1]
 	}
@@ -521,7 +531,8 @@ func (c *content) planAction(m *srd51.Monster, a srd51.MonsterAction) (ActionPla
 	}
 	if a.HasAttack && atkHeadRe.MatchString(a.Desc) {
 		p.Kind, p.Attack, p.Damage = ActionKindAttack, planAttack(a), damage
-		p.HitCondition = c.planHitCondition(a)
+		p.HitCondition = c.planHitCondition(m, a)
+		p.Figures = ReadAttackFigures(a.Desc)
 	}
 	if a.Save != nil {
 		c.planSave(a, &p, damage)
@@ -535,6 +546,9 @@ func (c *content) planAction(m *srd51.Monster, a srd51.MonsterAction) (ActionPla
 		p.Kind, p.Routines = ActionKindMultiattack, planRoutines(m, a)
 	}
 	p.Class = planClass(p, a.Desc)
+	if p.Hit = ReadHitText(p); p.Hit.More {
+		p.Class = ActionPartial
+	}
 	return p, nil
 }
 
@@ -577,6 +591,7 @@ func planClass(p ActionPlan, desc string) string {
 	if p.HitCondition != nil {
 		dcs++ // the escape DC
 		conds[strings.TrimPrefix(p.HitCondition.ConditionKey, "condition:")] = true
+		conds["restrained"] = p.HitCondition.Restrained || conds["restrained"]
 	}
 	for _, w := range mentionedConditions(desc) {
 		if !conds[w] {

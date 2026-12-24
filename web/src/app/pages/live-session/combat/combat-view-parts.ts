@@ -51,6 +51,7 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
     campaignId: () => this.campaignId(),
     encounter: () => this.encounter(),
     own: () => this.own(),
+    subject: () => this.subject(),
     isMaster: () => this.isMaster(),
     state: () => this.state(),
     diceMode: () => this.diceMode(),

@@ -2,6 +2,7 @@ import { computed } from '@angular/core';
 
 import type { CombatantState } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { castRows, castSubtitle, effectSentence } from '../../../../core/combat/cast-flow';
+import { joinDots } from '../../../../core/format/text';
 import { shapeText } from '../../../../core/combat/area-text';
 import { poolRollText } from '../../../../core/combat/hp-effects';
 import { releaseSubtitle, releaseTitle } from '../../../../core/combat/release-text';
@@ -54,6 +55,7 @@ export class CastTexts {
           hpDone: this.hpDone(),
           placedArea: !!this.area.flow,
           typing: this.s.typing(),
+          npcName: this.s.data.npcName,
         }),
   );
   /** The release's own words: before the cast, while the held spell is placed. */
@@ -64,7 +66,7 @@ export class CastTexts {
       return releaseSubtitle(data.release.reactorLabel, !!data.master);
     }
     if (this.s.done()) {
-      return doneSubtitle({
+      const circle = doneSubtitle({
         cast: this.s.cast(),
         level: data.level,
         kind: this.choices.kind(),
@@ -72,11 +74,12 @@ export class CastTexts {
         details: this.s.details(),
         action: !!data.resume?.[0]?.actionNamePt,
       });
+      return joinDots([data.npcName ?? '', circle].filter(Boolean));
     }
     if (this.s.typing()) {
       return `${data.name} · Rodada ${data.round}`;
     }
-    return castSubtitle(
+    const facts = castSubtitle(
       data.economy,
       this.choices.kind(),
       this.s.details(),
@@ -86,6 +89,7 @@ export class CastTexts {
       this.choices.damageType(),
       this.area.flow ? shapeText(this.area.shape) : '',
     );
+    return data.npcName ? joinDots([data.npcName, facts].filter(Boolean)) : facts;
   });
   readonly labels = computed(() => {
     const out = new Map<string, { label: string; state: CombatantState }>();
@@ -125,6 +129,7 @@ export class CastTexts {
   );
   readonly notes = computed(() =>
     castNotes(this.s.cast(), {
+      npcName: this.s.data.npcName,
       name: this.s.data.name,
       economy: this.s.data.economy,
       metaOptions: this.choices.metaOptions,

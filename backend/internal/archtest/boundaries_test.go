@@ -397,7 +397,7 @@ var playSubpackages = map[string][]string{
 	"apiwords":     {},                           // the API's names and the sentences of plain values
 	"waitline":     {},                           // what the open windows a member does not answer say of the wait
 	"sunlit":       {},                           // the squares of a combat the sunlight reaches, as the master's request changes them
-	"statblock":    {"reach"},                    // the actions of a stat block over plain values: the one a sheet attack was made from, its texts and who it lists
+	"statblock":    {"reach", "rulewarn"},        // the actions of a stat block over plain values: the one a sheet attack was made from, its texts and who it lists
 	"enchant":      {},                           // a spell cast on a weapon (Magic Weapon): which weapons it takes, the bonus on their attack lines and what the card says
 	"mirror":       {},                           // Mirror Image's duplicates: the number the d20 needs, a duplicate's armor class, what one attack does to them and what each viewer reads of it
 	"puzzlekinds":  {"apiwords", "puzzlereason"}, // the kinds of puzzle: how each checks what the master wrote, starts, moves, is solved, and its fewest moves
@@ -420,6 +420,7 @@ var playSubpackages = map[string][]string{
 	"space":        {},                           // the room a creature's space takes on the grid: who holds each square, the master's refusals and the nearest free place
 	"conditions":   {},                           // a combatant's list of conditions with some added or taken off
 	"puzzlereason": {},                           // the reason of the API for an error of rules/puzzle
+	"npcslots":     {},                           // an NPC's spell slots in a combat: what is spent, what is free, the master's table
 	"featurepay":   {},                           // whether a spell slot may pay a table feature's summon in place of a use
 	"summoned":     {},                           // what a casting that brings creatures records: the source, the casting and the spell of its concentration
 	"command":      {},                           // when a creature does what its owner gives it: the attack a warlock gives up to the familiar of the Pact of the Chain, and options turned off with a reason

@@ -1147,12 +1147,13 @@ service CombatService {
 
   // CastSpell casts a spell (MR-014, RN-02): the caster's player may cast for
   // their own character on its turn, and the master for any combatant on turn
-  // (an NPC with a full sheet casts from its sheet; an NPC's spell slots are
-  // not counted, only a player's character's are).
+  // (an NPC casts from its sheet or its stat block; its spell slots are counted
+  // on the combatant, a player's character's in its vitals).
   //
   // spell_key is one of the spells GetTurnOptions lists (options.spells), or a
   // cantrip of options.attacks that asks for a saving throw (Chama Sagrada);
-  // an attack-roll cantrip such as Raio de Fogo stays on RollAttack. slot is
+  // an attack-roll cantrip of options.attacks stays on RollAttack, and one of
+  // options.spells (a stat block's) is cast here and rolls to hit. slot is
   // the slot it is cast with: unset for a cantrip, and for a spell at least the
   // spell's level, with a free slot (a SlotChoice of the spell's options).
   //
@@ -1160,6 +1161,14 @@ service CombatService {
   // transaction (MR-014): a retry with the same idempotency_key spends nothing,
   // and a spell that does nothing the table cannot see is still spent. A
   // reaction spell (Escudo) is not cast here: UseReaction.
+  //
+  // An NPC's summoning spell that the app would make creatures for, of a spell
+  // it knows (not a table feature's), is only recorded: of the SRD, only
+  // Conjurar Animais can be cast in a combat, and a table's own summoning spell
+  // of an action or a bonus action is recorded too. The slot or the use, the
+  // action or bonus action and the concentration are spent, no creature is made
+  // and the master adds them (AddMonsters). It takes no `summon`, and may name
+  // no target. The other SRD conjure spells still ask for a target.
   //
   // An area spell placed on the map (a spell whose area comes out of the caster
   // or is centered on a point, in a combat with a grid: SpellTargets.placement is
@@ -2494,6 +2503,9 @@ enum EncounterBlockedReason {
   ENCOUNTER_BLOCKED_REASON_COMMAND_OUT_OF_RANGE = 159;
   // An order to such a creature: its owner cannot act or is down. Only the owner and the master read it.
   ENCOUNTER_BLOCKED_REASON_COMMAND_OWNER_CANNOT_ACT = 160;
+  // RollAttack: a player's creature or form already holds as many as the attack takes, and this attack is on another
+  // creature. It names nobody, and nothing is spent. The master is warned instead.
+  ENCOUNTER_BLOCKED_REASON_ATTACK_ALREADY_HOLDS = 165;
 }
 
 // FamiliarSightBlockedReason says why "Ver pelos olhos do familiar" was refused
@@ -2832,6 +2844,10 @@ enum HitRiderKind {
   // A rider of a creature's attack: its save with a condition or extra damage, or the condition
   // of a grapple (the attack's plan in the stat block). Offered to the master alone.
   HIT_RIDER_KIND_CREATURE = 3;
+  // A reminder of what an attack's text says after the hit and the app does not do (#1637). Nothing is rolled and
+  // nothing changes on a sheet. The master alone gets it, and UseHitRider takes DECLINE alone, which closes it with no
+  // line in the log and nothing to undo; the undo of the hit takes it away, open or closed.
+  HIT_RIDER_KIND_REMINDER = 5;
 }
 
 // HitRiderChoice is what the monk picks.
@@ -2870,6 +2886,13 @@ message HitRiderOffer {
   string condition_key = 9;
   string condition_name_pt = 10;
   int32 escape_dc = 11;
+  // The attack's text as the stat block writes it: on a REMINDER, and on a CREATURE offer whose text says more than
+  // the offer applies. Empty otherwise.
+  string text = 18;
+  // REMINDER: the target is at 0 hit points.
+  bool target_at_zero = 19;
+  // REMINDER: the attack deals no damage.
+  bool no_damage = 20;
 }
 
 // UseHitRiderRequest answers an offer.
@@ -2879,6 +2902,9 @@ message UseHitRiderRequest {
   string rider_id = 3;
   HitRiderChoice choice = 4;
   string idempotency_key = 5;
+  // The rules the master goes past on a creature's rider (ATTACK_GRAPPLE_SIZE), after a MasterRuleWarning. A player
+  // never sends it.
+  repeated MasterRule confirmed_rules = 7;
 }
 
 // UseHitRiderResponse returns the combat.
@@ -3797,12 +3823,14 @@ message StartEncounterRequest {
   repeated MonsterGroup monsters = 7;
   // How the monsters' hit points are chosen; unset is the average. Applies to every group.
   MonsterHitPoints monster_hit_points = 8;
-  // Whether the monsters start hidden from the players; unset: hidden.
+  // Whether the monsters of a group with no `hidden` of its own start hidden from the players;
+  // unset: hidden. It is what a page that does not say it for each kind sends.
   optional bool monsters_hidden = 9;
 }
 
 // MonsterGroup is the monsters of one creature, as a start of a combat or a saved encounter lists
-// them: the same fields as AddMonstersRequest's.
+// them: the same fields as AddMonstersRequest's. A kind the master wants none of is left out of the list
+// (a count of 0 means 1).
 message MonsterGroup {
   // The SRD creature, such as "monster:bandit".
   string creature_key = 1;
@@ -3810,6 +3838,10 @@ message MonsterGroup {
   int32 count = 2;
   // The base name, 1 to 30 characters on one line; empty takes the creature's Portuguese name.
   string name = 3;
+  // Whether this kind starts hidden from the players. Only StartEncounter reads it; unset takes
+  // StartEncounterRequest.monsters_hidden. A saved encounter, an evaluation and a generation ignore it:
+  // a saved encounter keeps one `hidden` for all its kinds.
+  optional bool hidden = 4;
 }
 
 // GetStartRosterRequest names the campaign and, optionally, the battle point to start from.
@@ -4648,7 +4680,9 @@ enum PendingDamageStatus {
 }
 
 // PendingDamage is the damage of an attack that hit: stored, so a retry or a
-// reload finds it. Only the master and the attacker's player get it.
+// reload finds it. Only the master and the attacker's player get it. A hit with no
+// damage is stored the same way, for the reactions to the hit, and is sent to nobody
+// as a PendingDamage: its id only names it to UseReaction and DeclineReaction.
 message PendingDamage {
   // Stable ID (a UUID).
   string id = 1;
@@ -4772,6 +4806,10 @@ message PendingDamage {
   // character at 0 with three death save failures and no successes, to be
   // confirmed by ConfirmDeath.
   InstantDeath instant_death = 32;
+
+  // The figure of a stat block's attack that these dice are, when it is not the one listed first (RollAttack's
+  // `figure`, or the app's pick for a swarm or a throw). The master's alone: UNSPECIFIED for anybody else.
+  meurpg.rules.v1.DamageFigureKind figure = 105;
 }
 
 // InstantDeath is the threshold from which a pending damage kills its target
@@ -4860,6 +4898,17 @@ message GetTurnOptionsResponse {
   // `untargetable` is never set: total cover stops an attack and a spell, not such an action.
   // The master's alone: empty for a player.
   repeated CreatureActionTargets creature_action_targets = 104;
+
+  // The NPC's spell slots: a row for each slot level it has, by level and then the pact slots, each with the slots
+  // free and in all (`resource` is never set). A level with none free is listed. Empty for an NPC with no slots.
+  // The master's alone, of an NPC: empty for a player, the table screen, and a player's character or creature.
+  repeated meurpg.rules.v1.SlotChoice npc_spell_slots = 105;
+
+  // The NPC's spell attack bonus: that of its first casting class, else of its first granted spell with an ability,
+  // else of its stat block. A spell of another class or grant may roll another one. Unset when it casts nothing, and
+  // while no granted spell it relies on has its ability chosen (never 0 for that).
+  // The master's alone, of an NPC, like npc_spell_slots.
+  optional int32 npc_spell_attack_bonus = 106;
 }
 
 // ManeuverDieOption is a weapon-attack table die the combatant can add to an attack roll.
@@ -4975,6 +5024,9 @@ message AttackTargets {
   // attacker is left out of a weapon attack's list and listed in a spell
   // attack's (any spell attack): a caster may target itself.
   repeated TargetInReach targets = 2;
+  // A creature's grapple that takes no other target: who it holds now with this attack, as many as it takes. Another
+  // target is warned at the roll (ATTACK_ALREADY_HOLDS). The master alone reads it.
+  repeated string held_ids = 4;
 }
 
 // CreatureActionTargets lists who one action of a stat block can pick.
@@ -5049,6 +5101,10 @@ message TargetInReach {
   // SpellTargets entry of such a spell. A player reads the weapons of the player characters in
   // touch reach; an NPC's weapons are the master's alone (RN-20).
   repeated WeaponChoice weapon_choices = 16;
+
+  // The master's alone: for this target the attack is a throw (past its melee reach, on a map) and rolls the thrown
+  // dice, the attack's `Attack.app_figure`. Set for an attack that has a second figure.
+  bool thrown_figure = 17;
 }
 
 // WeaponChoice is one weapon of a target that a spell may be cast on.
@@ -5184,6 +5240,13 @@ message RollAttackRequest {
   // duplicates' d20 as it was rolled, so the answer settles on the same face and it is never
   // rolled again. A request from a client has it cleared.
   DuplicatePin duplicate_pin = 109;
+
+  // The master's alone (`permission_denied` for a player): the damage figure of a stat block's attack to roll, one of
+  // the attack's `Attack.figures` (the grip, the enlarged size or the form), UNSPECIFIED for the one listed first.
+  // It is kept for the combatant until the fight ends by the roll that uses it, hit or miss, and goes with every
+  // later roll of the attack (the enlarged size and the form, of the creature's other attacks too); the undo of that
+  // roll takes it back. Unset keeps what was chosen. `invalid_argument` for a figure the attack has not.
+  optional meurpg.rules.v1.DamageFigureKind figure = 110;
 }
 
 // PowerAttackPin is the numbers of a power attack trade when its roll was held.
@@ -5896,7 +5959,8 @@ message CastSpellRequest {
     int32 pool_sum = 10;
   }
   // What a summoning spell (Conjurar Animais) brings, the creatures that join
-  // the combat. Required for such a spell and refused for any other. The d20 of
+  // the combat. Required for such a spell of a player's character and refused for
+  // any other spell and for an NPC, whose summon is only recorded. The d20 of
   // `roll_in_app` or `d20_face` is then the initiative roll of the whole group
   // (RN-18, one roll for the creatures of a casting); the spell rolls nothing
   // else. Creatures that act with their owner's bonus action take no roll: none

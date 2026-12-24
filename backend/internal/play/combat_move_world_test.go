@@ -194,7 +194,7 @@ func TestMoveCombatantFrozen_ADrag(t *testing.T) {
 		t.Parallel()
 		a := newArmed(t)
 		c := dragFight(t, a, arenaPlan{})
-		c.frozenCheck(t, a.master, "Toren", 3, 0, []func(*playv1.MoveCombatantRequest){asForced}, nil, moveWant{col: 3, row: 0, usedDft: 0, lastDft: 0, event: `{"col": 3, "combatant_id": "<Toren>", "distance_dft": 150, "distance_ft": 15, "from": {"airborne": false, "col": 3, "cover": "none", "placed": true, "row": 3}, "on_turn": true, "round": 2}`})
+		c.frozenCheck(t, a.master, "Toren", 3, 0, []func(*playv1.MoveCombatantRequest){asForced}, nil, moveWant{col: 3, row: 0, usedDft: 0, lastDft: 0, event: `{"col": 3, "combatant_id": "<Toren>", "distance_dft": 150, "distance_ft": 15, "ended_holds": [{"ActionKey": null, "CreatedAt": "<then>", "EncounterID": "<fight>", "EscapeDc": null, "GrappledID": "<Hobgoblin>", "GrapplerID": "<Toren>", "Restrained": false, "TakenFt": 0}], "from": {"airborne": false, "col": 3, "cover": "none", "placed": true, "row": 3}, "on_turn": true, "round": 2}`})
 		if got := c.square(t, c.hob); got != [2]int32{4, 3} {
 			t.Errorf("the creature stands on %v after a forced move, want where it was, (4, 3)", got)
 		}

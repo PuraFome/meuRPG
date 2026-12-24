@@ -31,7 +31,6 @@ import { ReleaseMark } from '../../../../core/combat/release-mark';
 import {
   RELEASE_BACK,
   RELEASE_LEAD,
-  RELEASE_DONE,
   masterFoot,
   releaseBand,
 } from '../../../../core/combat/release-text';
@@ -88,6 +87,7 @@ import { RayCountLine } from './ray-count-line';
 import { CastResult, CastSlots } from './cast-result';
 import type { CastSheetData } from './cast-sheet-types';
 import { CastState } from './cast-state';
+import { casterView } from './cast-npc';
 import { OverLimitLine } from '../../../../shared/rule-warning/outside-rule-note';
 import { CastTargets } from './cast-targets';
 import { CastTexts } from './cast-texts';
@@ -184,7 +184,6 @@ export class CastSheet {
     : null;
   protected readonly backLabel = RELEASE_BACK;
   protected readonly releaseLead = RELEASE_LEAD;
-  protected readonly doneLabel = this.release ? RELEASE_DONE : 'Voltar à sua vez';
   /** The quiet line above the buttons: the table waits (the master reads that the player may still answer). */
   protected readonly waitLine = this.data.master
     ? masterFoot(this.release?.reactorLabel ?? '')
@@ -219,6 +218,7 @@ export class CastSheet {
       : null;
 
   protected readonly s = new CastState(this.data);
+  protected readonly caster = casterView(this.data);
   protected readonly ar = new CastArea(this.s, this.api);
   private readonly pickers = viewChildren(RollPicker);
   private readonly hooks = {

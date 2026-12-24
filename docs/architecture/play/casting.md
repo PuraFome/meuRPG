@@ -8,7 +8,7 @@ A table feature's summon is paid with a use, or with a slot once the use is gone
 ## Casting in combat
 
 `CastSpell` spends the slot and the action (or bonus action) on casting.
-Who casts: the player on their own character on their turn (a prepared spell or a save cantrip from the options list); the master on any combatant on turn (an NPC casts from its full sheet or its stat block; an NPC's slots and daily uses are counted on its combatant, and a hand-made NPC's also in `npc_spell_use` until the table's long rest; a player's character's in its vitals). The options the master gets for an NPC show the slots and uses left; a player's never do (RN-20, RN-29).
+Who casts: the player on their own character on their turn (a prepared spell or a save cantrip from the options list); the master on any combatant on turn (an NPC casts from its full sheet or its stat block; an NPC's slots and daily uses are counted on its combatant, and a hand-made NPC's also in `npc_spell_use` until the table's long rest; a player's character's in its vitals). The options the master gets for an NPC show the slots and uses left, with a row for each slot level it has, the spent ones too (`npc_spell_slots`), and its spell attack bonus (`npc_spell_attack_bonus`). The slots are read as the cast spends them (`play/npcslots`). The bonus is one number: that of the first casting class, else of the first granted spell with an ability, else of the stat block; a spell of another class or grant may roll another, and a granted spell whose ability is not chosen yet gives none. And a player's options never carry any of this (RN-20, RN-29).
 The spell, the level (`slot`: level or pact, none for a cantrip) and the targets are checked against the character's `TurnOptions`; the targets against what they see, the range and how many targets the spell accepts:
 
 - **Range.** Self only the caster (except Vampiric Touch, Produce Flame and Eyebite, which pick a creature within their `reach_ft`: 5, 30 and 60 ft), Touch 5 ft, otherwise the spell's range plus its `range_extra_ft` (Mass Cure Wounds, 30 ft); multiplied for a spell attack when the caster's table feat has a `ranged_attack` with `range_multiplier`.
@@ -122,6 +122,14 @@ An effect or a condition writes its own sentence instead (`explainEffectReason`)
 
 **Concentration.** A concentration spell puts its name in `concentration_spell`; casting another swaps it, and the log says that one ended, naming it to the master and to the caster's own player (see [Attacks and damage](attacks-and-damage.md#conditions-and-concentration)).
 The cast sheets show a damage cantrip's dice from `Attack.spell_dice`, never from the first row of the spell's table.
+
+## An NPC's spells
+
+The master casts for the NPC on turn with the same `CastSpell`; the NPC's card (`npc-card`) reads `GetTurnOptions` and its rows end in `CombatSheets.npcCast`, which opens the Revivify sheet, the master's area dialog (an area spell placed on a map) or the cast sheet.
+
+- **Slots and numbers.** An NPC's slots are counted on the combatant: `GetTurnOptions.npc_spell_slots` lists them for the card, the cast sheet and the area dialog's slot picker, and `npc_spell_attack_bonus` is the bonus of a spell attack.
+- **Attack cantrips.** A stat block's are spells of the options, cast with `CastSpell`, which rolls to hit. A full sheet's are attacks of the options and stay on `RollAttack`.
+- **Summoning.** An NPC's summoning spell that the app would make creatures for, of a spell it knows (not a table feature's), is only recorded ([Creatures](creatures.md#casting-summons)): in a fight, Conjure Animals and a table's own summoning spell of an action or a bonus action. The web drops the target list for the SRD ones by key (`RECORDED_SUMMONS`, `cast-sheet-data.ts`). A table's own targets the caster alone, so the server lists only the caster and the sheet draws no list. The other SRD conjure spells still name a target.
 
 ## Spells that read HP
 

@@ -1,14 +1,32 @@
-import { Component, input, output } from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
 
 import type { Attack } from '../../../../../gen/meurpg/rules/v1/rules_pb';
-import { attackDetail, attackTitle } from '../../../../core/combat/combat-options';
+import {
+  attackTitle,
+  damageText,
+  isCantrip,
+  rangeText,
+} from '../../../../core/combat/combat-options';
+import { joinDots, tight } from '../../../../core/format/text';
+import { ChoiceRow } from '../../../../shared/choice-row/choice-row';
+
+/** From this many attacks on, the list is chips: the target and the roll stay in view. */
+const CHIPS_FROM = 4;
+
+let lines = 0;
 
 /** The NPC's attacks as radio rows (E6-11): "Cimitarra +5" and under it the
  * dice, the type and the reach. Native radios under the cards, so the arrows
- * and screen readers work as in any radio group. */
+ * and screen readers work as in any radio group. With four or more (#1034) they
+ * are chips, and one line says the dice of the chosen one. */
 @Component({
   selector: 'app-attack-choice',
+  imports: [ChoiceRow],
   template: `
+    @if (chips().length) {
+      <app-choice-row [label]="label()" [choices]="chips()" [value]="selected()" [describedBy]="lineId" (valueChange)="pick.emit($event)" />
+      <p class="atks__line" role="status" [id]="lineId">{{ chosenDetail() }}</p>
+    } @else {
     <div class="atks" role="radiogroup" [attr.aria-label]="label()">
       @for (a of attacks(); track a.key) {
         <label class="atk">
@@ -28,6 +46,7 @@ import { attackDetail, attackTitle } from '../../../../core/combat/combat-option
         </label>
       }
     </div>
+    }
   `,
   styleUrl: './attack-choice.scss',
 })
@@ -38,6 +57,24 @@ export class AttackChoice {
   readonly pick = output<string>();
 
   protected readonly title = attackTitle;
+  /** The bonus is in the title; a cantrip says so first. */
   protected readonly detail = (a: Attack) =>
-    attackDetail(a, true).split(' · ').slice(1).join(' · ');
+    tight(
+      joinDots(
+        [isCantrip(a) ? 'Truque' : '', damageText(a) || 'sem dano', rangeText(a, true)].filter(
+          Boolean,
+        ),
+      ),
+    );
+
+  protected readonly lineId = `atks-line-${++lines}`;
+  protected readonly chips = computed(() =>
+    this.attacks().length >= CHIPS_FROM
+      ? this.attacks().map((a) => ({ value: a.key, label: attackTitle(a) }))
+      : [],
+  );
+  protected readonly chosenDetail = computed(() => {
+    const a = this.attacks().find((x) => x.key === this.selected());
+    return a ? this.detail(a) : '';
+  });
 }

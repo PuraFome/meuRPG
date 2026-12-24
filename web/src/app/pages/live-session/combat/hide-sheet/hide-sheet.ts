@@ -47,6 +47,8 @@ import { injectSheet, openSheet } from '../../../../shared/sheet/sheet-host';
 import { FavorSpend, circumstancesOfNotes } from '../../../../core/play/favor-spend';
 import { FavorState } from '../../../../core/play/favor-state';
 import { isPlayer } from '../../../../core/combat/combat-view';
+import { ofThe } from '../../../../core/combat/move-plan';
+import { npcActorName } from '../../../../core/combat/npc-actor';
 import { combatSubject, RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 
@@ -129,13 +131,16 @@ export class HideSheet {
       this.injector.get(ResourceClient).answerHeldRoll(this.data.campaignId, holdId, answer, key),
     settle: (res) => {
       const done = res.result.case === 'hide' ? res.result.value : null;
-      if (!done?.encounter || (!done.attempt && !res.next)) {
+      // An NPC's Hide may wait for another's answer (a reaction window): no attempt and no question then.
+      if (!done?.encounter || (!done.attempt && !res.next && !this.actor)) {
         throw new Error('AnswerHeldRoll answered without its Hide');
       }
       this.data.state.apply(done.encounter);
       if (done.attempt) {
         this.keys.renew();
         this.attempted(done.attempt);
+      } else if (!res.next) {
+        this.sheet.close();
       }
     },
     busy: this.busy,
@@ -147,6 +152,12 @@ export class HideSheet {
   private readonly done = viewChild('done', { read: ElementRef<HTMLButtonElement> });
 
   protected readonly checkName = CHECK;
+  /** The NPC that hides (the master's, spoken of in the third person); `''` for a player's own. */
+  protected readonly actor = npcActorName(this.data.state.encounter(), this.data.combatantId);
+  protected readonly who = this.actor || 'Você';
+  protected readonly checkOf = this.actor
+    ? `Teste de ${CHECK} ${ofThe([this.actor])}`
+    : `Seu teste de ${CHECK}`;
   protected readonly steps = computed(() => contestSteps(STEPS, this.attempt() ? 1 : 0));
   protected readonly own = computed(() =>
     this.data.state.encounter()?.combatants.find((c) => c.id === this.data.combatantId),
@@ -220,6 +231,11 @@ export class HideSheet {
       }
       this.fav.spent();
       this.data.state.apply(res.encounter);
+      if (!res.attempt && !res.held && this.actor) {
+        // Another's answer comes first (a reaction window): the master's queue shows it, and the attempt reaches his card later.
+        this.sheet.close();
+        return;
+      }
       if (!res.attempt) {
         // The d20 is kept for a question (a halfling's 1, a Bardic Inspiration die): the player decides before the attempt is made.
         this.held.ask(res.held);
@@ -241,6 +257,10 @@ export class HideSheet {
       this.animator.play(show);
     }
     this.started.set(attempt.id);
+    // The master decides an NPC's Hide on his own card: the sheet is done once it rolled.
+    if (this.actor) {
+      this.sheet.close({ attemptId: attempt.id });
+    }
   }
 
   protected close(): void {

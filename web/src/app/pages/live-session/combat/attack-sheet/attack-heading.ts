@@ -44,17 +44,22 @@ export function headingSubtitle(h: Heading): string {
   return h.data.legendary?.subtitle ?? h.detail;
 }
 
-/** The kicker line: what the attack costs and its numbers; `reachFt` is the reach of an opportunity attack, else 0. */
-export function headingDetail(data: AttackSheetData, thrown: boolean, reachFt: number): string {
+/** The kicker line: what the attack costs and its numbers; `reachFt` is the reach of an opportunity attack, else 0, and `none` is said of an attack with no damage. */
+export function headingDetail(
+  data: AttackSheetData,
+  thrown: boolean,
+  reachFt: number,
+  none = '',
+): string {
   const attack = data.attack;
   if (thrown || data.givenUpAttack) {
-    return `Reação · ${attackDetail(attack)}`;
+    return `Reação · ${attackDetail(attack, false, none)}`;
   }
   if (reachFt > 0) {
-    return `Reação · ${attackDetail({ ...attack, rangeFt: reachFt, longRangeFt: 0 })}`;
+    return `Reação · ${attackDetail({ ...attack, rangeFt: reachFt, longRangeFt: 0 }, false, none)}`;
   }
   const word = data.order ? orderKicker(data.order) : data.useExtraAction ? 'Ação extra' : 'Ação';
-  return `${word} · ${attackDetail(attack)}`;
+  return `${word} · ${attackDetail(attack, false, none)}`;
 }
 
 /** What a commanded creature's attack says it spent; `null` for any other attack. */

@@ -171,13 +171,7 @@
             <h3 class="sec__title" id="mon-title">Monstros do encontro</h3>
             <span class="sec__count">{{ monsterTotal() }} {{ monsterTotal() === 1 ? 'NPC' : 'NPCs' }}</span>
           </div>
-          <app-saved-monsters [rows]="monsterRows" />
-          <app-hidden-switch
-            label="Escondidos no início"
-            hint="Cada um rola a própria iniciativa. Você revela quando quiser."
-            [checked]="monstersHidden()"
-            (toggle)="monstersHidden.set($event)"
-          />
+          <app-monster-kind-rows [(kinds)]="kinds" [max]="kindMax" />
         </section>
       }
       <!-- The campaign's NPCs (a boss, a named villain) join any combat, a saved encounter's too: its monsters are the bestiary's. -->
@@ -214,31 +208,7 @@
         @if (!saved) {
         <div class="pick">
           <app-creature-pick [campaignId]="data.campaignId" (picked)="pickMonster($event)" />
-          @if (picked().length > 0) {
-            <ul class="pick__rows">
-              @for (m of picked(); track m.key) {
-                <li class="pick__row">
-                  <span class="pick__name">{{ m.namePt }}</span>
-                  <app-count-stepper
-                    [value]="m.count"
-                    [min]="1"
-                    [max]="PICK_MAX"
-                    [noun]="m.namePt"
-                    (valueChange)="setPickedCount(m.key, $event)"
-                  />
-                  <button type="button" matButton="outlined" (click)="removePicked(m.key)" [attr.aria-label]="'Tirar ' + m.namePt">
-                    <mat-icon aria-hidden="true">close</mat-icon>Tirar
-                  </button>
-                </li>
-              }
-            </ul>
-            <app-hidden-switch
-              label="Monstros escondidos no início"
-              hint="Cada um rola a própria iniciativa. Você revela quando quiser."
-              [checked]="monstersHidden()"
-              (toggle)="monstersHidden.set($event)"
-            />
-          }
+          <app-monster-kind-rows [(kinds)]="kinds" [max]="kindMax" />
         </div>
         }
       </section>

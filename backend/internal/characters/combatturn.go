@@ -121,7 +121,8 @@ const basicAttackPrefix = "basic:"
 
 // basicDerived is the little of rules.Derived that a combat reads, for a
 // basic sheet: the numbers as written, its attacks with a key of their own
-// ("basic:0", "basic:1"...), and the standard actions.
+// ("basic:0", "basic:1"...), then the stat block's attacks that never fit on the
+// sheet (neverFit), and the standard actions.
 func basicDerived(content *rules.Content, b *charactersv1.BasicSheet) rules.Derived {
 	d := rules.Derived{
 		ArmorClass:      int(b.GetArmorClass()),
@@ -175,6 +176,7 @@ func basicDerived(content *rules.Content, b *charactersv1.BasicSheet) rules.Deri
 		}
 		d.Attacks = append(d.Attacks, attack)
 	}
+	d.Attacks = withNeverFit(content, creature, d.Attacks)
 	return d
 }
 
@@ -183,7 +185,7 @@ func basicDerived(content *rules.Content, b *charactersv1.BasicSheet) rules.Deri
 // limit).
 func creatureAttackNamed(creature rules.Derived, name string) (rules.Attack, bool) {
 	for _, a := range creature.Attacks {
-		if n := a.NamePT; n == name || (len([]rune(n)) > maxAttackNameLength && string([]rune(n)[:maxAttackNameLength]) == name) {
+		if a.NamePT == name || cutAttackName(a.NamePT) == name {
 			return a, true
 		}
 	}

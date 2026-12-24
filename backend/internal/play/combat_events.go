@@ -310,7 +310,8 @@ type actionEvent struct {
 	// Secret says a hidden combatant was in it when it happened: the players
 	// never get its line of the log, even after the master reveals the
 	// combatant (RN-10, RN-20).
-	Secret bool `json:"secret,omitempty"`
+	Secret bool   `json:"secret,omitempty"`
+	Aimed  string `json:"aimed_id,omitempty"` // the creature a Help with an attack is against
 	// AttackerHidden says the master had hidden the attacker of the blow a reaction
 	// answered: the line is the reactor's player's and the master's alone, even after a
 	// reveal, or it would tell the others a hidden NPC attacked (RN-10).
@@ -334,6 +335,9 @@ type actionEvent struct {
 	NowHidden bool `json:"hidden,omitempty"`
 	// Pending is the pending damage the attack opened and its damage follows.
 	Pending string `json:"pending_id,omitempty"`
+	// NoDamage says the hit has nothing to roll (emptyHit): Pending is the row the reactions to the hit hang on, never one to roll, and
+	// the attack's line says nothing of a damage (combat_attack_empty.go).
+	NoDamage bool `json:"no_damage,omitempty"`
 	// DrainOf is the pending damage a drain spell's heal came from.
 	// The undo of that damage takes the heal back with it.
 	DrainOf string `json:"drain_of,omitempty"`
@@ -611,6 +615,9 @@ type actionEvent struct {
 	// LimitKey is the key in the actor's creature_spent that the use of a limited action of its stat block
 	// spent one of: the undo gives the use back.
 	LimitKey string `json:"limit_key,omitempty"`
+	// FiguresBefore is the list of damage figures the actor had before the attack changed it (its undo puts it back),
+	// nil when the attack changed none.
+	FiguresBefore *[]string `json:"figures_before,omitempty"`
 	// RechargeFace is the d6 the server rolled for the Recharge action Key at the start of its creature's
 	// turn, Recharged whether it made the action available again, and RechargeName the action's name. The
 	// master reads the event alone.
@@ -936,6 +943,8 @@ type actionEvent struct {
 	RulesCoverRestricted bool     `json:"rules_cover_restricted,omitempty"`
 	RulesCoverSeenBy     []string `json:"rules_cover_seen_by,omitempty"`
 	RuleBreaker          string   `json:"rule_breaker_id,omitempty"`
+	// EndedHolds are the grapples the action ended, as their rows were: its undo puts them back (#1476).
+	EndedHolds []playdb.CombatHold `json:"ended_holds,omitempty"`
 }
 
 // markState is a Hunter's Mark as its row was (combatant_states, of the kind
@@ -1034,7 +1043,8 @@ func (c *combatTx) pendingOf(ctx context.Context, attackerID string) ([]playdb.P
 	if err != nil {
 		return nil, fmt.Errorf("list the pending damage: %w", err)
 	}
-	return slices.DeleteFunc(open, func(p playdb.PendingDamage) bool { return conv.OrZero(p.AttackerID) != attackerID }), nil
+	// A hit with no damage is nothing to pass over: its windows hold the turn.
+	return slices.DeleteFunc(open, func(p playdb.PendingDamage) bool { return emptyHit(p) || conv.OrZero(p.AttackerID) != attackerID }), nil
 }
 
 // linesSeenBy is who may see at least one of the lines a change wrote, on a map with

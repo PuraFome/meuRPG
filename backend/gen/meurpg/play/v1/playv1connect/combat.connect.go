@@ -1229,12 +1229,13 @@ type CombatServiceClient interface {
 	UndoLastAction(context.Context, *connect.Request[v1.UndoLastActionRequest]) (*connect.Response[v1.UndoLastActionResponse], error)
 	// CastSpell casts a spell (MR-014, RN-02): the caster's player may cast for
 	// their own character on its turn, and the master for any combatant on turn
-	// (an NPC with a full sheet casts from its sheet; an NPC's spell slots are
-	// not counted, only a player's character's are).
+	// (an NPC casts from its sheet or its stat block; its spell slots are counted
+	// on the combatant, a player's character's in its vitals).
 	//
 	// spell_key is one of the spells GetTurnOptions lists (options.spells), or a
 	// cantrip of options.attacks that asks for a saving throw (Chama Sagrada);
-	// an attack-roll cantrip such as Raio de Fogo stays on RollAttack. slot is
+	// an attack-roll cantrip of options.attacks stays on RollAttack, and one of
+	// options.spells (a stat block's) is cast here and rolls to hit. slot is
 	// the slot it is cast with: unset for a cantrip, and for a spell at least the
 	// spell's level, with a free slot (a SlotChoice of the spell's options).
 	//
@@ -1242,6 +1243,14 @@ type CombatServiceClient interface {
 	// transaction (MR-014): a retry with the same idempotency_key spends nothing,
 	// and a spell that does nothing the table cannot see is still spent. A
 	// reaction spell (Escudo) is not cast here: UseReaction.
+	//
+	// An NPC's summoning spell that the app would make creatures for, of a spell
+	// it knows (not a table feature's), is only recorded: of the SRD, only
+	// Conjurar Animais can be cast in a combat, and a table's own summoning spell
+	// of an action or a bonus action is recorded too. The slot or the use, the
+	// action or bonus action and the concentration are spent, no creature is made
+	// and the master adds them (AddMonsters). It takes no `summon`, and may name
+	// no target. The other SRD conjure spells still ask for a target.
 	//
 	// An area spell placed on the map (a spell whose area comes out of the caster
 	// or is centered on a point, in a combat with a grid: SpellTargets.placement is
@@ -3707,12 +3716,13 @@ type CombatServiceHandler interface {
 	UndoLastAction(context.Context, *connect.Request[v1.UndoLastActionRequest]) (*connect.Response[v1.UndoLastActionResponse], error)
 	// CastSpell casts a spell (MR-014, RN-02): the caster's player may cast for
 	// their own character on its turn, and the master for any combatant on turn
-	// (an NPC with a full sheet casts from its sheet; an NPC's spell slots are
-	// not counted, only a player's character's are).
+	// (an NPC casts from its sheet or its stat block; its spell slots are counted
+	// on the combatant, a player's character's in its vitals).
 	//
 	// spell_key is one of the spells GetTurnOptions lists (options.spells), or a
 	// cantrip of options.attacks that asks for a saving throw (Chama Sagrada);
-	// an attack-roll cantrip such as Raio de Fogo stays on RollAttack. slot is
+	// an attack-roll cantrip of options.attacks stays on RollAttack, and one of
+	// options.spells (a stat block's) is cast here and rolls to hit. slot is
 	// the slot it is cast with: unset for a cantrip, and for a spell at least the
 	// spell's level, with a free slot (a SlotChoice of the spell's options).
 	//
@@ -3720,6 +3730,14 @@ type CombatServiceHandler interface {
 	// transaction (MR-014): a retry with the same idempotency_key spends nothing,
 	// and a spell that does nothing the table cannot see is still spent. A
 	// reaction spell (Escudo) is not cast here: UseReaction.
+	//
+	// An NPC's summoning spell that the app would make creatures for, of a spell
+	// it knows (not a table feature's), is only recorded: of the SRD, only
+	// Conjurar Animais can be cast in a combat, and a table's own summoning spell
+	// of an action or a bonus action is recorded too. The slot or the use, the
+	// action or bonus action and the concentration are spent, no creature is made
+	// and the master adds them (AddMonsters). It takes no `summon`, and may name
+	// no target. The other SRD conjure spells still ask for a target.
 	//
 	// An area spell placed on the map (a spell whose area comes out of the caster
 	// or is centered on a point, in a combat with a grid: SpellTargets.placement is

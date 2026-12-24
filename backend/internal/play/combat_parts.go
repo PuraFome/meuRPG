@@ -22,6 +22,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/floors"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -1141,28 +1142,28 @@ func freeSmiteSlots(v *playv1.CharacterVitals) []*playv1.SlotOption {
 }
 
 // hitParts works out the parts of the hit of a weapon attack and stores them on the
-// pending damage the attack opened. A hit with no extra and no automatic line has none. A cantrip's hit has
-// parts when it also deals a damage of another type.
+// pending damage the attack opened, and gives them as they are stored. A hit with no extra and no automatic line has none.
+// A cantrip's hit has parts when it also deals a damage of another type.
 func (s *Service) hitParts(ctx context.Context, c *combatTx, campaignID string, v combatViewer, in attackModeInputs, attacker, target playdb.Combatant,
 	sheet link.Sheet, attack link.Attack, weaponBonus int, mode combat.RollMode, disadvantaged, opportunity bool, pendingID string, power *powerAttackEvent, dies []partRecord,
-) error {
+) ([]byte, error) {
 	if !attack.Weapon {
 		return storeBonusParts(ctx, c, attack, weaponBonus, pendingID, dies)
 	}
 	names, err := s.namerFor(ctx, c.tx, campaignID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	h := hitFacts{
 		attacker: attacker, target: target, sheet: sheet, attack: attack, weaponBonus: weaponBonus, mode: mode, disadvantaged: disadvantaged,
 		cs: in.cs, states: in.states, enc: c.enc, viewer: v, names: names, opportunity: opportunity, power: power,
 	}
 	if h.targetHurt, err = s.isHurt(ctx, c, campaignID, target); err != nil {
-		return err
+		return nil, err
 	}
 	plan, planned, err := s.planOfAttack(ctx, c, attacker, attack.Key, false)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if planned {
 		h.planned = plannedParts(plan)
@@ -1170,29 +1171,30 @@ func (s *Service) hitParts(ctx context.Context, c *combatTx, campaignID string, 
 	if sheet.Traits.DivineSmite && attacker.Kind == kindPlayer {
 		vit, err := s.vitals.GetVitalsTx(ctx, c.tx, campaignID, attacker.CharacterID)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		h.freeSlots = len(freeSmiteSlots(vit)) > 0
 	}
 	if attacker.Kind == kindPlayer && (len(sheet.Traits.Maneuvers) > 0 || len(sheet.Traits.ExtraDamages) > 0) {
 		vit, err := s.vitals.GetVitalsTx(ctx, c.tx, campaignID, attacker.CharacterID)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		h.usesLeft = link.UsesLeft(vit)
 	}
 	parts := h.buildParts()
 	if parts == nil {
-		return nil
+		return nil, nil
 	}
-	return c.q.SetPendingDamageParts(ctx, playdb.SetPendingDamagePartsParams{ID: pendingID, Parts: mustJSON(parts)})
+	kept := mustJSON(parts)
+	return kept, c.q.SetPendingDamageParts(ctx, playdb.SetPendingDamagePartsParams{ID: pendingID, Parts: kept})
 }
 
 // storeBonusParts stores the parts of a cantrip's hit with a damage of another type: its own, and one fixed
-// part for each, then the dice of the table's options.
-func storeBonusParts(ctx context.Context, c *combatTx, attack link.Attack, bonus int, pendingID string, dies []partRecord) error {
+// part for each, then the dice of the table's options. It gives them as they are stored.
+func storeBonusParts(ctx context.Context, c *combatTx, attack link.Attack, bonus int, pendingID string, dies []partRecord) ([]byte, error) {
 	if len(attack.Bonuses)+len(dies) == 0 {
-		return nil
+		return nil, nil
 	}
 	parts := []partRecord{hitFacts{attack: attack, weaponBonus: bonus}.weaponPart(false)}
 	for _, b := range attack.Bonuses {
@@ -1201,7 +1203,8 @@ func storeBonusParts(ctx context.Context, c *combatTx, attack link.Attack, bonus
 			Source: b.Key, Selected: true, Available: true,
 		})
 	}
-	return c.q.SetPendingDamageParts(ctx, playdb.SetPendingDamagePartsParams{ID: pendingID, Parts: mustJSON(append(parts, dies...))})
+	kept := mustJSON(append(parts, dies...))
+	return kept, c.q.SetPendingDamageParts(ctx, playdb.SetPendingDamagePartsParams{ID: pendingID, Parts: kept})
 }
 
 // isHurt says the combatant is below its hit point maximum.
@@ -1425,6 +1428,9 @@ func (s *Service) pendingView(ctx context.Context, campaignID string, p playdb.P
 	if j := slices.IndexFunc(cs, func(c playdb.Combatant) bool { return c.ID == conv.OrZero(p.AttackerID) }); j >= 0 {
 		out.AttackKey = shownKey(v, cs[j], p.AttackKey) // a stat block action's key names the creature's type (RN-20)
 		reads = reads || v.owns(cs[j])
+	}
+	if v.readsFigures() {
+		out.Figure = statblock.FigureKind(conv.OrZero(p.Figure))
 	}
 	out.Parts = partsProtoFor(p, ruleOfPending(p), dtPT, reads)
 	s.dropTakenDies(ctx, p, out)

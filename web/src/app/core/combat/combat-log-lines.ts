@@ -12,6 +12,7 @@ import { rerollNote } from './combat-log-dice';
 import { rulesPast } from './rules-past';
 import { legendaryOptionName } from './legendary-card';
 import {
+  actionIcon,
   actionText,
   channelNotes,
   conditionsText,
@@ -93,11 +94,12 @@ const LINE_BUILDERS: ReadonlyMap<CombatLogKind, (args: LineArgs) => LogLine | nu
   ],
   [
     CombatLogKind.ACTION,
-    ({ e, base }) => {
+    ({ e, base, ctx }) => {
+      const npc = ctx.npcs?.has(e.actorId) ?? false;
       return {
         ...base,
-        icon: e.key === 'standard:hide' ? 'visibility_off' : 'bolt',
-        text: actionText(e),
+        icon: actionIcon(e.key, npc),
+        text: actionText(e, npc),
         ...(e.channelDivinity ? { notes: channelNotes(e) } : {}),
       };
     },

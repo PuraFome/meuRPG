@@ -1010,7 +1010,8 @@ type BattleEncounter struct {
 	Monsters []*MonsterGroup `protobuf:"bytes,1,rep,name=monsters,proto3" json:"monsters,omitempty"`
 	// How the monsters' hit points are chosen when the combat starts; unset is the average.
 	HitPoints MonsterHitPoints `protobuf:"varint,2,opt,name=hit_points,json=hitPoints,proto3,enum=meurpg.play.v1.MonsterHitPoints" json:"hit_points,omitempty"`
-	// Whether the monsters start hidden; unset: hidden.
+	// Whether the monsters start hidden; unset: hidden. The `hidden` of each MonsterGroup above is
+	// ignored here and not kept: the master chooses kind by kind when the combat starts.
 	Hidden        *bool `protobuf:"varint,3,opt,name=hidden,proto3,oneof" json:"hidden,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

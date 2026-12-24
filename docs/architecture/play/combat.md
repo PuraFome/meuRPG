@@ -146,6 +146,8 @@ The product rule is [RN-29](../../product/rules.md#the-masters-warning).
 | `ACTION_RANGE` | A target of a stat block action that picks its targets, past the distance its text gives (`creatureFlow.measure`) | feet past the distance |
 | `GRAPPLE_SIZE` | A grapple or a shove of a creature more than one size larger (`mustBeInReach`) | none |
 | `TARGET_COUNT` | More targets or rays than the slot takes, in a combat and outside one (`checkCount`) | `limit`: the most it takes |
+| `ATTACK_GRAPPLE_SIZE` | `UseHitRider` applies a grapple to a target bigger than the attack's text takes (`statblock.TooBig`) | `max_size`: the SRD's word |
+| `ATTACK_ALREADY_HOLDS` | An attack roll on another creature while the attacker holds as many as that attack takes (`checkGrip`) | `held_ids`: who it holds |
 
 A break of a rule that concerns a creature names it in `target_id`: a combatant in a combat, a character outside one.
 
@@ -224,6 +226,9 @@ Legendary Resistance is a trait of the same stat block: see [Legendary Resistanc
 | `CombatDefaults` | `campaigns.Service` adapter | The table rules (`StoredTableRules`, `CombatWithoutMap`) |
 
 A basic sheet becomes a minimal `rules.Derived` (structured attacks as `basic:0`, `basic:1`, and the ten standard actions), so the engine serves the Goblin as it serves a full sheet.
+An NPC made from a stat block also has, after those, the block's attacks that a basic sheet never held (`neverFit`, `characters/statattacks.go`): a flat damage, no damage, or one past the third that fits.
+Each is keyed by its action ("monster:pit-fiend#tail"), so the Multiattack, the limits, the extra damage parts, the rider, a reaction and the readied action know it as any creature's attack.
+One of the three that the master took off stays off, and one the master typed under the same name wins.
 
 ## The grid and the order
 

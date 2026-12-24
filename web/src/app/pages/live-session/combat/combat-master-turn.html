@@ -68,7 +68,9 @@
   [campaignId]="r.campaignId()"
   [combatants]="e.combatants"
   [busy]="r.busy()"
+  [master]="true"
   (answer)="r.answerRider($event)"
+  (answered)="r.focusOrder()"
 />
 <app-joint-card [encounter]="e" [info]="r.info()" [busy]="r.busy()" (endPart)="r.endPart($event)" />
 @if (r.queueFirst()) {

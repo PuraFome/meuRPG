@@ -79,6 +79,7 @@ internal/play/combat_endturn.go (*Service).dropPendingDamageOnEnd mint 1
 internal/play/combat_endturn.go (*Service).readEndTurnState flag 1
 internal/play/combat_endturn.go (*Service).readEndTurnState mint 3
 internal/play/combat_endturn.go (*Service).restartOrphanedTurn flag 1
+internal/play/combat_figures.go (combatViewer).readsFigures flag 1 # permanent: a reader question of the damage figures
 internal/play/combat_fog.go (*Service).actorSightFor flag 1 # permanent: builds the combat's reader
 internal/play/combat_fog.go (*Service).actorSightFor mint 1 # permanent: builds the combat's reader
 internal/play/combat_fog.go (*Service).publishTurnChangedToPlayers mint 2

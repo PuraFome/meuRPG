@@ -75,7 +75,8 @@
       "Count": 1,
       "Sides": 8,
       "Bonus": 4,
-      "DamageType": ""
+      "DamageType": "",
+      "Figure": ""
     },
     "DamageChoice": "",
     "DamageTypes": null,
@@ -131,7 +132,8 @@
       "Count": 3,
       "Sides": 8,
       "Bonus": 4,
-      "DamageType": ""
+      "DamageType": "",
+      "Figure": ""
     },
     "DamageChoice": "",
     "DamageTypes": null,
@@ -187,13 +189,15 @@
         "Count": 4,
         "Sides": 6,
         "Bonus": 0,
-        "DamageType": "damage-type:fire"
+        "DamageType": "damage-type:fire",
+        "Figure": ""
       },
       {
         "Count": 4,
         "Sides": 6,
         "Bonus": 0,
-        "DamageType": "damage-type:radiant"
+        "DamageType": "damage-type:radiant",
+        "Figure": ""
       }
     ],
     "Heal": null,
@@ -254,13 +258,15 @@
         "Count": 4,
         "Sides": 6,
         "Bonus": 0,
-        "DamageType": "damage-type:fire"
+        "DamageType": "damage-type:fire",
+        "Figure": ""
       },
       {
         "Count": 5,
         "Sides": 6,
         "Bonus": 0,
-        "DamageType": "damage-type:radiant"
+        "DamageType": "damage-type:radiant",
+        "Figure": ""
       }
     ],
     "Heal": null,
@@ -321,7 +327,8 @@
         "Count": 4,
         "Sides": 6,
         "Bonus": 0,
-        "DamageType": "damage-type:radiant"
+        "DamageType": "damage-type:radiant",
+        "Figure": ""
       }
     ],
     "Heal": null,
@@ -379,7 +386,8 @@
       "Count": 1,
       "Sides": 4,
       "Bonus": 4,
-      "DamageType": ""
+      "DamageType": "",
+      "Figure": ""
     },
     "DamageChoice": "",
     "DamageTypes": null,
@@ -486,7 +494,8 @@
       "Count": 3,
       "Sides": 8,
       "Bonus": 4,
-      "DamageType": ""
+      "DamageType": "",
+      "Figure": ""
     },
     "DamageChoice": "",
     "DamageTypes": null,
@@ -542,7 +551,8 @@
         "Count": 2,
         "Sides": 8,
         "Bonus": 0,
-        "DamageType": "damage-type:radiant"
+        "DamageType": "damage-type:radiant",
+        "Figure": ""
       }
     ],
     "Heal": null,
@@ -600,7 +610,8 @@
         "Count": 3,
         "Sides": 8,
         "Bonus": 0,
-        "DamageType": "damage-type:radiant"
+        "DamageType": "damage-type:radiant",
+        "Figure": ""
       }
     ],
     "Heal": null,
@@ -661,7 +672,8 @@
         "Count": 1,
         "Sides": 8,
         "Bonus": 0,
-        "DamageType": "damage-type:force"
+        "DamageType": "damage-type:force",
+        "Figure": ""
       }
     ],
     "Heal": null,
@@ -719,7 +731,8 @@
       "Count": 1,
       "Sides": 8,
       "Bonus": 0,
-      "DamageType": ""
+      "DamageType": "",
+      "Figure": ""
     },
     "DamageChoice": "",
     "DamageTypes": null,
@@ -775,7 +788,8 @@
         "Count": 1,
         "Sides": 10,
         "Bonus": 0,
-        "DamageType": "damage-type:fire"
+        "DamageType": "damage-type:fire",
+        "Figure": ""
       }
     ],
     "Heal": null,
@@ -900,7 +914,8 @@
         "Count": 8,
         "Sides": 8,
         "Bonus": 0,
-        "DamageType": "damage-type:cold"
+        "DamageType": "damage-type:cold",
+        "Figure": ""
       }
     ],
     "Heal": null,
@@ -1027,7 +1042,8 @@
         "Count": 1,
         "Sides": 4,
         "Bonus": 0,
-        "DamageType": ""
+        "DamageType": "",
+        "Figure": ""
       },
       "Condition": "",
       "Threshold": 0,
@@ -1125,7 +1141,8 @@
         "Count": 2,
         "Sides": 10,
         "Bonus": 0,
-        "DamageType": "damage-type:fire"
+        "DamageType": "damage-type:fire",
+        "Figure": ""
       }
     ],
     "Heal": null,
@@ -1183,7 +1200,8 @@
         "Count": 8,
         "Sides": 6,
         "Bonus": 0,
-        "DamageType": "damage-type:fire"
+        "DamageType": "damage-type:fire",
+        "Figure": ""
       }
     ],
     "Heal": null,
@@ -1241,7 +1259,8 @@
         "Count": 10,
         "Sides": 6,
         "Bonus": 0,
-        "DamageType": "damage-type:fire"
+        "DamageType": "damage-type:fire",
+        "Figure": ""
       }
     ],
     "Heal": null,
@@ -1350,7 +1369,8 @@
         "Count": 3,
         "Sides": 4,
         "Bonus": 3,
-        "DamageType": "damage-type:force"
+        "DamageType": "damage-type:force",
+        "Figure": ""
       }
     ],
     "Heal": null,
@@ -1408,7 +1428,8 @@
         "Count": 5,
         "Sides": 4,
         "Bonus": 5,
-        "DamageType": "damage-type:force"
+        "DamageType": "damage-type:force",
+        "Figure": ""
       }
     ],
     "Heal": null,
@@ -1466,7 +1487,8 @@
         "Count": 2,
         "Sides": 8,
         "Bonus": 0,
-        "DamageType": "damage-type:cold"
+        "DamageType": "damage-type:cold",
+        "Figure": ""
       }
     ],
     "Heal": null,
@@ -1593,7 +1615,8 @@
         "Count": 5,
         "Sides": 8,
         "Bonus": 0,
-        "DamageType": ""
+        "DamageType": "",
+        "Figure": ""
       },
       "Condition": "condition:unconscious",
       "Threshold": 0,

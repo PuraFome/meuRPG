@@ -138,6 +138,7 @@ var chainRules = []func(c chainEvent) chainVerdict{
 	chainHeld,
 	chainProtection,
 	chainResistance,
+	chainReminder,
 	chainSwitch,
 	chainHeldFall,
 	chainRevive,
@@ -930,6 +931,9 @@ func (s *Service) takeBack(ctx context.Context, c *combatTx, kind string, ev act
 		return nil, err
 	}
 	if err := u.readiedUseBack(ctx, kind, ev); err != nil {
+		return nil, err
+	}
+	if err := giveHoldsBack(ctx, c, ev.EndedHolds); err != nil {
 		return nil, err
 	}
 	// The kind's undo may have written a condition list kept before the restored effects were put back.

@@ -107,7 +107,7 @@ func checkCreatureTextActions(c *entryErrors, o *TableCreature, used map[string]
 		at := fmt.Sprintf(".text_actions[%d]", i)
 		switch err := checkEntryName(o.Key, a.NamePT); {
 		case err != nil:
-			c.at(o.Key, path, at+".name_pt", ReasonName, "the name must be 1 to %d characters on one line, without spaces at the ends", maxNameRunes)
+			c.at(o.Key, path, at+".name_pt", ReasonName, "the name must be 1 to %d characters on one line, without spaces at the ends", MaxNameRunes)
 		case slugOf(a.NamePT) == "":
 			c.at(o.Key, path, at+".name_pt", ReasonName, "the name must have a letter or a digit from a to z")
 		case used[slugOf(a.NamePT)]:

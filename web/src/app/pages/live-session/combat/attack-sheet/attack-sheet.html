@@ -143,6 +143,7 @@
             }
           </app-power-trade-offer>
         }
+        <app-attack-figure [attack]="attack" [kind]="figure.kind()" [who]="figure.who" [thrown]="figure.thrown()" [hidden]="s.typing()" (kindChange)="figure.pick($event)" [campaignId]="data.master ? data.campaignId : ''" [creatureKey]="figure.creatureKey" />
         <app-duplicate-die [state]="dups" />
         <!-- The d4 an effect adds (Bênção, Perdição) with physical dice: typed before the d20 is confirmed. -->
         @if (typedFields().length > 0 && (s.typing() || !canApp)) {

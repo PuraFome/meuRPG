@@ -101,7 +101,7 @@ func readAttackIDs(req *playv1.RollAttackRequest) (attackCall, error) {
 		return call, err
 	}
 	call.attackKey = req.GetAttackKey()
-	if call.attackKey == "" || len(call.attackKey) > 100 {
+	if call.attackKey == "" || len(call.attackKey) > maxAttackKeyLength {
 		return call, connect.NewError(connect.CodeInvalidArgument, errors.New("attack_key must name one of the attacker's attacks"))
 	}
 	return call, nil
@@ -211,7 +211,11 @@ type attackFlow struct {
 	// legendary is the option of a legendary attack, as checkLegendary found it.
 	legendary rules.LegendaryOption
 	// plan is the action of the attacker's stat block that the attack is, when it has one.
-	plan      rules.ActionPlan
+	plan rules.ActionPlan
+	// chosen are the damage figures the attacker has after this attack, figure the kind of the one it rolls ("" for
+	// the first; combat_attack_figure.go).
+	chosen    []string
+	figure    string
 	bonusKind combat.BonusKind
 	// coverTarget is the target on the square the mode and the cover are read at: where an opportunity
 	// attack's mover left the reach.
@@ -293,18 +297,19 @@ func (f *attackFlow) prepare(ctx context.Context) error {
 	}
 	// What the request chose of the attacker's sheet: on an offer or a readied attack, one that does not pass would leave the
 	// question waiting for an answer nobody can give.
-	for _, phase := range []func(context.Context) error{f.pickAttack, f.checkLegendary, f.checkLimit, f.checkAttack, f.checkManeuver, f.checkPowerAttack} {
+	for _, phase := range []func(context.Context) error{f.pickAttack, f.checkLegendary, f.checkLimit, f.checkFigure, f.checkAttack, f.checkManeuver, f.checkPowerAttack} {
 		if err := phase(ctx); err != nil {
 			return f.onOffer(err)
 		}
 	}
 	// What is found on the map and in the economy: the master can still answer an offer's question (cover does not refuse him),
 	// so only a readied attack's refusal is final.
-	for _, phase := range []func(context.Context) error{f.checkEconomy, f.readCover, f.checkAmmunition} {
+	for _, phase := range []func(context.Context) error{f.checkEconomy, f.checkGrip, f.readCover, f.checkAmmunition} {
 		if err := phase(ctx); err != nil {
 			return rpcerr.FinalIf(f.readied != nil, err)
 		}
 	}
+	f.applyFigure() // after the cover: the square the target is read at
 	return f.s.needDuplicatesFace(ctx, f.c, f.v, f.attacker, f.coverTarget, f.sheet.Senses, f.call.in)
 }
 
@@ -321,7 +326,7 @@ func (f *attackFlow) writeAttack(ctx context.Context) error {
 	// spendPowerAttack stays after resolve: rollExtraDice (in resolve) assigns maneuverSpent, and the power attack's
 	// resource is appended to what it left.
 	for _, phase := range []func(context.Context) error{
-		f.resolve, f.spendAmmunition, f.spendPowerAttack, f.readPowerHidden, f.autoParry, f.record, f.spendEconomy, f.spendLimit, f.closeThrow, f.openHitDamage, f.answerOffer, f.settle,
+		f.resolve, f.spendAmmunition, f.spendPowerAttack, f.readPowerHidden, f.autoParry, f.record, f.keepFigure, f.spendEconomy, f.spendLimit, f.closeThrow, f.openHitDamage, f.answerOffer, f.settle,
 	} {
 		if err := phase(ctx); err != nil {
 			return err
@@ -543,8 +548,11 @@ func (f *attackFlow) checkEconomy(ctx context.Context) error {
 // recharges it for a character.
 func (f *attackFlow) checkLimit(ctx context.Context) error {
 	plan, ok, err := f.s.planOfAttack(ctx, f.c, f.attacker, f.attackKey, true)
-	if err != nil || !ok || f.attacker.Kind == kindPlayer {
+	if err != nil || !ok {
 		return err
+	}
+	if f.attacker.Kind == kindPlayer {
+		return nil
 	}
 	f.plan = plan
 	return checkActionLimit(plan, f.attacker)
@@ -1043,7 +1051,7 @@ func (f *attackFlow) closeThrow(ctx context.Context) error {
 }
 
 // openHitDamage opens the damage of a hit: the dice of the weapon, what a critical hit adds, the parts of the
-// damage and the riders the hit offers.
+// damage and the riders the hit offers. A hit with nothing to roll opens a row all the same (combat_attack_empty.go).
 func (f *attackFlow) openHitDamage(ctx context.Context) error {
 	dies, err := f.cantripDies(ctx) // on a miss too: the next beam of the casting reads its id
 	if err != nil || !f.result.Hit {
@@ -1055,16 +1063,16 @@ func (f *attackFlow) openHitDamage(ctx context.Context) error {
 	}
 	bonus := f.damageBonus()
 	savage := critdice.SavageDice(f.attacker.Kind, f.attack, f.sheet, f.result.Critical)
-	p, err := f.s.openHit(ctx, f.c, f.cs, f.attacker, f.target, f.attackKey,
-		link.Dice{Count: f.attack.DiceCount, Sides: f.attack.DiceSides, Bonus: bonus, DamageType: f.attack.DamageType}, f.result.Critical,
-		critdice.BrutalDice(f.attacker.Kind, f.attack, f.sheet, f.result.Critical)+savage, savage, f.result.Total, f.acSum)
+	extra := critdice.BrutalDice(f.attacker.Kind, f.attack, f.sheet, f.result.Critical) + savage
+	dmg := link.Dice{Count: f.attack.DiceCount, Sides: f.attack.DiceSides, Bonus: bonus, DamageType: f.attack.DamageType, Figure: f.figure}
+	p, err := f.s.openHit(ctx, f.c, f.cs, f.attacker, f.target, f.attackKey, dmg, f.result.Critical, extra, savage, f.result.Total, f.acSum)
 	if err != nil {
 		return err
 	}
-	if err := f.writeHitParts(ctx, bonus, p.ID, dies); err != nil {
+	if p.Parts, err = f.writeHitParts(ctx, bonus, p.ID, dies); err != nil {
 		return err
 	}
-	f.out.made.Pending = p.ID
+	f.out.made.Pending, f.out.made.NoDamage = p.ID, emptyHit(p)
 	if err := f.s.offerRiders(ctx, f.c, f.attacker, f.target, f.attack, f.sheet, f.bonusKind == combat.BonusFlurry); err != nil {
 		return err
 	}
@@ -1080,8 +1088,8 @@ func (f *attackFlow) damageBonus() int {
 	return f.attack.DiceBonus
 }
 
-// writeHitParts writes the parts of the damage of a hit.
-func (f *attackFlow) writeHitParts(ctx context.Context, bonus int, pendingID string, dies []partRecord) error {
+// writeHitParts writes the parts of the damage of a hit and gives them as the row keeps them.
+func (f *attackFlow) writeHitParts(ctx context.Context, bonus int, pendingID string, dies []partRecord) ([]byte, error) {
 	disadvantage := slices.ContainsFunc(f.truth.Sources, func(s combat.Source) bool { return s.Effect == combat.ModeDisadvantage })
 	return f.s.hitParts(ctx, f.c, f.m.CampaignID, f.v, f.modeIn, f.attacker, f.coverTarget, f.sheet, f.attack, bonus, f.rolled.Choice.Mode, disadvantage, f.call.opportunity(), pendingID, f.powerEvent(), dies)
 }

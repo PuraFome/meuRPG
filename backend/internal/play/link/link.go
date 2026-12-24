@@ -598,6 +598,8 @@ type Dice struct {
 	Count, Sides, Bonus int
 	// DamageType is a key such as "damage-type:fire"; empty for a heal.
 	DamageType string
+	// Figure is the kind of the stat block's figure the dice are, "" for the first one (#1034).
+	Figure string
 }
 
 // Die is the dice a table feature's option adds to one damage roll of a cast: Key is the feature, NamePT its name.
@@ -771,6 +773,8 @@ type ReactionStats struct {
 	// PactSlots the warlock's pact slots.
 	SlotsTotal           [9]int
 	PactLevel, PactSlots int
+	// SpellAttackBonus is the spell attack bonus of the sheet or stat block, nil when there is none to show.
+	SpellAttackBonus *int32
 	// CastingMod is the spellcasting ability modifier, SaveDC the spell save DC.
 	CastingMod, SaveDC int
 	// CheckMod is the sheet's ability check bonus for the spellcasting ability, Jack of
