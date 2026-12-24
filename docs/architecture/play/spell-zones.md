@@ -346,7 +346,8 @@ Whether an NPC attacks a player it cannot see with disadvantage is not ruled, no
 A zone without a map has no squares and no origin.
 A player gets the zones of casters they `sees` (not hidden, not in the dark of a fog map); the master gets all, with `SPELL_ZONE_VISIBILITY_MASTER_ONLY` on the zones of hidden casters.
 `rounds_left` is the round the zone ends at, minus the current round, 0 for a zone with no round count.
-The hint of a hidden caster's area goes to the master alone: its move, its end by the master (`publishZoneHint`; `EndConcentration` too, when the area is all the concentration held) and the undo of its move or edit (`publishUndone`).
+The hint of a hidden caster's area goes to the master alone: its move, its end by the master (`publishZoneHint`) and the undo of its move or edit (`publishUndone`).
+When it ends with the concentration that held it, the players whose creature stood in it are told too ([Combat](combat.md#who-sees-what-rn-10-rn-20)).
 The event of a catch is `Secret` for a hidden caster or a hidden creature, and its actor is the caster and its target the creature, so the log's own rule hides it from a player who does not see either (RN-10); the DC is the master's, and the target's player's with `show_save_dc` on (`effectLogRoll`).
 The master and the caster's own player also read `catches` (when the zone catches: `enter`, `start`, `turn_end`, `travel`) and, for a zone moved by hand, `move_range_ft`, `move_offered` and `move_blocked`.
 `move_offered` is true on the caster's turn alone, and `move_blocked` says the cost is spent; no other player gets any of these.
