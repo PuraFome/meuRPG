@@ -12,19 +12,23 @@ import (
 
 const markRow = emberKey + "@equipment:dagger"
 
-// markParty is Toren, a fighter of the level and wizard 1 with the cantrip that marks, Pensantus, and Brisa, who
-// has the cantrip too.
+// markHeroes makes the cantrip that marks and the party: Toren, a fighter of the level and wizard 1 with the
+// cantrip, Pensantus, a gnome wizard, and Brisa, who has the cantrip too.
+func markHeroes(t *testing.T, a *armed, fighter int32) {
+	t.Helper()
+	a.createEmber(t, &rulesv1.TableSpellWeaponAttack{
+		OnMove: &rulesv1.TableSpellTierDamage{DamageTypeKey: "damage-type:thunder", PerTier: "1d8"},
+	})
+	a.toren = a.emberHero(t, a.caio, "Toren", fighter)
+	a.pens = a.ana.hero(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 1,
+		&rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 12, Intelligence: 16, Wisdom: 10, Charisma: 8}, nil, []string{fireBolt})
+	a.bri = a.emberHero(t, a.bia, "Brisa", 5)
+}
+
+// markParty is an armed table with markHeroes and a goblin that does not die of one hit.
 func markParty(t *testing.T, fighter int32) *armed {
 	t.Helper()
-	a := newArmedWith(t, func(a *armed) {
-		a.createEmber(t, &rulesv1.TableSpellWeaponAttack{
-			OnMove: &rulesv1.TableSpellTierDamage{DamageTypeKey: "damage-type:thunder", PerTier: "1d8"},
-		})
-		a.toren = a.emberHero(t, a.caio, "Toren", fighter)
-		a.pens = a.ana.hero(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 1,
-			&rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 12, Intelligence: 16, Wisdom: 10, Charisma: 8}, nil, []string{fireBolt})
-		a.bri = a.emberHero(t, a.bia, "Brisa", 5)
-	})
+	a := newArmedWith(t, func(a *armed) { markHeroes(t, a, fighter) })
 	a.goblin = a.master.npc(t, a.campaignID, "Goblin", 100, 12)
 	return a
 }

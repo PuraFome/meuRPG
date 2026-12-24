@@ -3,6 +3,8 @@ package play
 import (
 	"testing"
 
+	"connectrpc.com/connect"
+
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
@@ -81,6 +83,33 @@ func TestAMountThatCarriesFiresItsOwnMarkNotTheRiders(t *testing.T) {
 	a.wantEffects(t, e, "after the move, the mount", "Capitão Goblin", emberKey, 0)
 	a.wantEffects(t, e, "after the move, the rider", "Goblin", emberKey, 1)
 	a.wantWaiting(t, a.caio, e, "Toren", "after the move", 1)
+}
+
+// A marked rider's dismount spends its movement and leaves its square: it fires. The mount's own mark stays.
+func TestADismountFiresTheRidersMark(t *testing.T) {
+	t.Parallel()
+	a := markParty(t, 5)
+	p := a.markPlan(goblinThenBrisa)
+	p.npcs = append(p.npcs, &playv1.Participant{CharacterId: a.capitao.GetId()})
+	p.npcRolls = []int{6, 3}
+	p.reveal = append(p.reveal, "Capitão Goblin")
+	p.at["Capitão Goblin"] = [2]int32{5, 3}
+	p.at["Brisa"] = [2]int32{8, 8}
+	e := a.startInOrder(t, p)
+	a.markHit(t, a.caio, e, "Toren", "Goblin")
+	a.execSQL(t, `UPDATE combatants SET mounted_on_id = $1, grid_col = 5, grid_row = 3 WHERE id = $2`, a.id(t, "Capitão Goblin"), a.id(t, "Goblin"))
+	e = a.passTo(t, e, "Goblin")
+	a.wantEffects(t, e, "before the dismount", "Goblin", emberKey, 1)
+	if _, err := a.master.combat.DismountCombatant(t.Context(), connect.NewRequest(&playv1.DismountCombatantRequest{
+		CampaignId: a.campaignID, EncounterId: e.GetId(), RiderId: a.id(t, "Goblin"), Col: 5, Row: 4, IdempotencyKey: newKey(),
+	})); err != nil {
+		t.Fatalf("DismountCombatant() error = %v", err)
+	}
+	a.wantEffects(t, e, "after the dismount", "Goblin", emberKey, 0)
+	a.wantWaiting(t, a.caio, e, "Toren", "after the dismount", 1)
+	a.undoLast(t, e)
+	a.wantEffects(t, e, "after the undo", "Goblin", emberKey, 1)
+	a.wantWaiting(t, a.caio, e, "Toren", "after the undo", 0)
 }
 
 // On a player's character the rolled damage waits for the master's "Aplicar".

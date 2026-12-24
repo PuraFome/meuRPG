@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
+	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 )
@@ -243,4 +244,48 @@ func TestTheDamageOfAMarkOnAnUnseenCreatureReachesNoPlayer(t *testing.T) {
 	if lines := rt.effectDamageLines(m); len(lines) != 1 || lines[0].GetAmount() != 5 {
 		t.Errorf("the master reads the lines %v, want one of 5", lines)
 	}
+}
+
+// A creature in the dark for Caio that Ana sees moves with the mark: Caio's reads do not change, Ana reads the mark
+// gone and nothing of the damage, and only the master reads it (RN-10).
+func TestTheDamageOfAMarkInTheDarkToTheCasterReachesNoPlayer(t *testing.T) {
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("%v", r)
+		}
+	}()
+	const target = "Esqueleto"
+	rt := markedTable(t, target)
+	m := rt.master
+	must(m.maps.SetMapFog(t.Context(), rq(&mapsv1.SetMapFogRequest{CampaignId: rt.campaign, MapId: rt.fogMap, GroupVision: new(false)})))
+	rt.forceTo(labelPens, 15, 11) // beyond the wall of column 12, with the skeleton: Toren sees neither
+	rt.forceTo(target, 14, 11)
+	if rt.combatantOf(rt.caio, target) != nil || !slices.Contains(rt.chipsOf(rt.ana, target), markChip) {
+		t.Fatal("want the skeleton out of Caio's sight and its chip in Ana's, or the comparison proves nothing")
+	}
+	before := rt.playersReads()[rt.caio.name]
+	quiet := func(step string) {
+		t.Helper()
+		if got := rt.playersReads()[rt.caio.name]; got != before {
+			t.Errorf("%s: Caio reads\n%s\nand before the move\n%s", step, got, before)
+		}
+		if slices.Contains(rt.chipsOf(rt.ana, target), markChip) {
+			t.Errorf("%s: Ana still reads the mark", step)
+		}
+		if lines, waits := rt.effectDamageLines(rt.ana), rt.waitingDamages(rt.ana, labelPens); len(lines) != 0 || len(waits) != 0 {
+			t.Errorf("%s: Ana reads the lines %v and the damages %v, want none", step, lines, waits)
+		}
+		if w := rt.encounterOf(rt.ana).GetReactionWait(); w != nil {
+			t.Errorf("%s: Ana reads the wait %v", step, w)
+		}
+		rt.screenSaysNothing(t, step)
+	}
+	rt.moveMarked(m, target, 14, 10)
+	quiet("waiting")
+	open := rt.waitingDamages(m, labelToren)
+	if len(open) != 1 || len(rt.effectDamageLines(m)) != 1 {
+		t.Fatalf("the master reads the damages %v and the lines %v, want one of each", open, rt.effectDamageLines(m))
+	}
+	rt.damage(m, open[0].GetId(), func(r *playv1.RollDamageRequest) { r.Roll = &playv1.RollDamageRequest_TypedSum{TypedSum: 5} })
+	quiet("rolled")
 }
