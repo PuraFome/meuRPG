@@ -1774,7 +1774,8 @@ type CombatServiceClient interface {
 	ResolveConcentrationSave(context.Context, *connect.Request[v1.ResolveConcentrationSaveRequest]) (*connect.Response[v1.ResolveConcentrationSaveResponse], error)
 	// AskConcentrationSave asks the Constitution saving throw of a combatant that concentrates on a
 	// spell, for damage the master took from it by hand (AdjustCombatantHitPoints,
-	// PlayService.AdjustCharacterVitals), which asks none by itself. The master only. For a player's
+	// PlayService.AdjustCharacterVitals) or for a trap's damage that waited from before the combat
+	// (ApplyTrapDamage), which ask none by themselves. The master only. For a player's
 	// character it opens the window a damage opens, which its owner answers
 	// (ResolveConcentrationSave). For an NPC or a creature the app rolls it at once and answers the
 	// die, except for an NPC with a use of Legendary Resistance left, whose window stays open for the
@@ -4380,7 +4381,8 @@ type CombatServiceHandler interface {
 	ResolveConcentrationSave(context.Context, *connect.Request[v1.ResolveConcentrationSaveRequest]) (*connect.Response[v1.ResolveConcentrationSaveResponse], error)
 	// AskConcentrationSave asks the Constitution saving throw of a combatant that concentrates on a
 	// spell, for damage the master took from it by hand (AdjustCombatantHitPoints,
-	// PlayService.AdjustCharacterVitals), which asks none by itself. The master only. For a player's
+	// PlayService.AdjustCharacterVitals) or for a trap's damage that waited from before the combat
+	// (ApplyTrapDamage), which ask none by themselves. The master only. For a player's
 	// character it opens the window a damage opens, which its owner answers
 	// (ResolveConcentrationSave). For an NPC or a creature the app rolls it at once and answers the
 	// die, except for an NPC with a use of Legendary Resistance left, whose window stays open for the

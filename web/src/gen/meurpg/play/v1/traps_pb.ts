@@ -575,7 +575,8 @@ export type ApplyTrapDamageResponse = Message<"meurpg.play.v1.ApplyTrapDamageRes
    * differ from the first one when a feature kept the character up (Relentless Endurance, a drop
    * to 0 hit points hook). Only the master calls ApplyTrapDamage.
    * Also set, with no cast id, when the character is in the open combat of the session and its
-   * combatant concentrates: the master asks that save with CombatService.AskConcentrationSave.
+   * combatant concentrates: once the combat runs, the master asks that save with
+   * CombatService.AskConcentrationSave.
    *
    * @generated from field: int32 concentration_dc = 2;
    */

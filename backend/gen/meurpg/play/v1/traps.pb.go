@@ -970,7 +970,8 @@ type ApplyTrapDamageResponse struct {
 	// differ from the first one when a feature kept the character up (Relentless Endurance, a drop
 	// to 0 hit points hook). Only the master calls ApplyTrapDamage.
 	// Also set, with no cast id, when the character is in the open combat of the session and its
-	// combatant concentrates: the master asks that save with CombatService.AskConcentrationSave.
+	// combatant concentrates: once the combat runs, the master asks that save with
+	// CombatService.AskConcentrationSave.
 	ConcentrationDc int32 `protobuf:"varint,2,opt,name=concentration_dc,json=concentrationDc,proto3" json:"concentration_dc,omitempty"`
 	// The cast being concentrated on, with `concentration_dc`; also set, with no DC, when the
 	// damage ended it at 0 hit points.

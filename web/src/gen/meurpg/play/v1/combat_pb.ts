@@ -9063,7 +9063,8 @@ export const AdjustCombatantHitPointsResponseSchema: GenMessage<AdjustCombatantH
   messageDesc(file_meurpg_play_v1_combat, 140);
 
 /**
- * AskConcentrationSaveRequest asks a concentration save for hit points the master took by hand.
+ * AskConcentrationSaveRequest asks a concentration save for hit points the master took by hand, or that a waiting trap's
+ * damage took.
  *
  * @generated from message meurpg.play.v1.AskConcentrationSaveRequest
  */
@@ -23790,7 +23791,8 @@ export const CombatService: GenService<{
   /**
    * AskConcentrationSave asks the Constitution saving throw of a combatant that concentrates on a
    * spell, for damage the master took from it by hand (AdjustCombatantHitPoints,
-   * PlayService.AdjustCharacterVitals), which asks none by itself. The master only. For a player's
+   * PlayService.AdjustCharacterVitals) or for a trap's damage that waited from before the combat
+   * (ApplyTrapDamage), which ask none by themselves. The master only. For a player's
    * character it opens the window a damage opens, which its owner answers
    * (ResolveConcentrationSave). For an NPC or a creature the app rolls it at once and answers the
    * die, except for an NPC with a use of Legendary Resistance left, whose window stays open for the

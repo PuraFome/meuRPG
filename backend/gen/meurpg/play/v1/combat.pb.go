@@ -19264,7 +19264,8 @@ func (x *AdjustCombatantHitPointsResponse) GetConcentrationDc() int32 {
 	return 0
 }
 
-// AskConcentrationSaveRequest asks a concentration save for hit points the master took by hand.
+// AskConcentrationSaveRequest asks a concentration save for hit points the master took by hand, or that a waiting trap's
+// damage took.
 type AskConcentrationSaveRequest struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	CampaignId  string                 `protobuf:"bytes,1,opt,name=campaign_id,json=campaignId,proto3" json:"campaign_id,omitempty"`

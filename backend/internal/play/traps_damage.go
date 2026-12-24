@@ -582,7 +582,7 @@ func (st *trapSettle) askedAgain(ctx context.Context, q *playdb.Queries, session
 
 // askedFromRow is the DC of a retry with no event to read (no session is open, or a later one is): worked out from the
 // amount the damage keeps as applied, with the cast, only while the character still concentrates on one that had begun
-// when the damage was applied. With no event there is no combat to ask in: a concentration a combat holds answers no DC.
+// when the damage was applied. It reads no combat: a concentration a combat holds answers no DC.
 // It can differ from the first answer when the character's feature kept them up (Relentless
 // Endurance, a drop to 0 hit points hook), which the amount alone does not tell.
 func (st *trapSettle) askedFromRow(ctx context.Context, q *playdb.Queries) error {
