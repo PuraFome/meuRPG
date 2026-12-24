@@ -54,8 +54,8 @@ func TestMonsterPlanReadsTheActionsAsWritten(t *testing.T) {
 	t.Run("a ghoul's claws paralyze on a failed save", func(t *testing.T) {
 		t.Parallel()
 		a := planActionOf(t, c, "ghoul", "Claws")
-		if a.Kind != ActionKindAttack || a.Class != ActionStructured || a.Attack == nil || a.Attack.Bonus != 4 || !a.Attack.Melee || a.Attack.ReachFt != 5 {
-			t.Fatalf("Claws = %+v, want a structured melee attack at +4, reach 5", a)
+		if a.Kind != ActionKindAttack || a.Class != ActionPartial || a.Attack == nil || a.Attack.Bonus != 4 || !a.Attack.Melee || a.Attack.ReachFt != 5 {
+			t.Fatalf("Claws = %+v, want a melee attack at +4, reach 5, with its exclusion of elves left to the master", a)
 		}
 		if got := dmgText(a.Damage); got != "2d4+2 slashing" {
 			t.Errorf("damage = %q, want 2d4+2 slashing", got)
@@ -222,8 +222,8 @@ func TestMonsterPlanSavesFollowTheText(t *testing.T) {
 // the move is seen and chosen.
 const (
 	wantActions    = 884
-	wantStructured = 721
-	wantPartial    = 94
+	wantStructured = 680
+	wantPartial    = 135
 	wantText       = 69
 	wantMultiatk   = 148
 )
@@ -295,7 +295,7 @@ func TestMonsterPlanNamesWhatTheMasterReads(t *testing.T) {
 			}
 		}
 	}
-	const wantPartial = "Acid Spray|Antennae|Beaks|Bite|Bites|Claws|Club|Constrict|Crush|Death Glare|Draining Kiss|Dreadful Glare|Engulf|Glaive|Hand Crossbow|Hooves|Javelin|Luring Song|Petrifying Breath|Possession|Quarterstaff|Shortbow|Smother|Sting|Stomp|Tail|Tendril|Tentacle|Tentacle Slam|Tentacles|Touch|War Pick|Web|Whelm|Whirlwind"
+	const wantPartial = "Acid Spray|Antennae|Beaks|Beard|Bite|Bites|Blood Drain|Claws|Club|Constrict|Crush|Death Glare|Draining Kiss|Dreadful Glare|Engulf|Glaive|Hand Crossbow|Harpoon|Hooves|Hurl Flame|Intoxicating Touch|Javelin|Life Drain|Luring Song|Petrifying Breath|Possession|Pseudopod|Quarterstaff|Rotting Fist|Shield Bash|Shortbow|Smother|Sting|Stomp|Strength Drain|Tail|Tendril|Tentacle|Tentacle Slam|Tentacles|Touch|Tusks|War Pick|Web|Whelm|Whirlwind"
 	const wantText = "Breath Weapons|Change Shape|Create Specter|Darkness Aura|Enlarge|Ethereal Stride|Etherealness|Healing Touch|Illusory Appearance|Ink Cloud|Invisibility|Invisible Passage|Leadership|Nightmare Haunting|Read Thoughts|Reel|Swallow|Teleport"
 	if got := strings.Join(slices.Sorted(maps.Keys(partial)), "|"); got != wantPartial {
 		t.Errorf("partial actions of CR 0 to 5:\n got %s\nwant %s", got, wantPartial)

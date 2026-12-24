@@ -28,7 +28,8 @@ const (
 	ActionStructured = "structured"
 	// ActionPartial: the plan has the attack, the damage or the saving throw the
 	// data states, but the text has a number or a condition the plan does not
-	// hold: the master reads the text for it.
+	// hold, or an attack's hit says more than it (HitText.More): the master reads
+	// the text for it.
 	ActionPartial = "partial"
 	// ActionText: nothing to roll; the text is a reminder for the master.
 	ActionText = "text"
@@ -201,6 +202,8 @@ type ActionPlan struct {
 	RangeFt int
 	// Figures are the damage figures of an attack's text (ReadAttackFigures).
 	Figures AttackFigures
+	// Hit says whether the hit's text says more than the plan holds (ReadHitText).
+	Hit HitText
 	// Routines are the Multiattack action's routines: the creature makes one.
 	Routines [][]MultiattackStep
 	// Text is the SRD's text of the action, in English.
@@ -538,6 +541,9 @@ func (c *content) planAction(m *srd51.Monster, a srd51.MonsterAction) (ActionPla
 		p.Kind, p.Routines = ActionKindMultiattack, planRoutines(m, a)
 	}
 	p.Class = planClass(p, a.Desc)
+	if p.Hit = ReadHitText(p); p.Hit.More {
+		p.Class = ActionPartial
+	}
 	return p, nil
 }
 
