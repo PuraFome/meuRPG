@@ -1588,6 +1588,26 @@ options as options of Pensantus to her player (no difference)
 state unchanged
 == options of Pensantus in a combat without a map ==
 options as options of Pensantus to her player
++ .attackTargets[spell:fire-bolt].distances[0].distance = "ATTACK_DISTANCE_IN_REACH"
++ .attackTargets[spell:fire-bolt].distances[0].toFt = 120
++ .attackTargets[spell:fire-bolt].distances[1].distance = "ATTACK_DISTANCE_BEYOND"
++ .attackTargets[spell:fire-bolt].distances[1].fromFt = 120
++ .attackTargets[spell:fire-bolt].targets[Brisa].atDistance[0].distance = "ATTACK_DISTANCE_IN_REACH"
++ .attackTargets[spell:fire-bolt].targets[Brisa].atDistance[0].rollMode = "ROLL_MODE_NORMAL"
++ .attackTargets[spell:fire-bolt].targets[Brisa].atDistance[1].distance = "ATTACK_DISTANCE_BEYOND"
++ .attackTargets[spell:fire-bolt].targets[Brisa].atDistance[1].rollMode = "ROLL_MODE_NORMAL"
++ .attackTargets[spell:fire-bolt].targets[Capitão Goblin].atDistance[0].distance = "ATTACK_DISTANCE_IN_REACH"
++ .attackTargets[spell:fire-bolt].targets[Capitão Goblin].atDistance[0].rollMode = "ROLL_MODE_NORMAL"
++ .attackTargets[spell:fire-bolt].targets[Capitão Goblin].atDistance[1].distance = "ATTACK_DISTANCE_BEYOND"
++ .attackTargets[spell:fire-bolt].targets[Capitão Goblin].atDistance[1].rollMode = "ROLL_MODE_NORMAL"
++ .attackTargets[spell:fire-bolt].targets[Goblin].atDistance[0].distance = "ATTACK_DISTANCE_IN_REACH"
++ .attackTargets[spell:fire-bolt].targets[Goblin].atDistance[0].rollMode = "ROLL_MODE_NORMAL"
++ .attackTargets[spell:fire-bolt].targets[Goblin].atDistance[1].distance = "ATTACK_DISTANCE_BEYOND"
++ .attackTargets[spell:fire-bolt].targets[Goblin].atDistance[1].rollMode = "ROLL_MODE_NORMAL"
++ .attackTargets[spell:fire-bolt].targets[Toren].atDistance[0].distance = "ATTACK_DISTANCE_IN_REACH"
++ .attackTargets[spell:fire-bolt].targets[Toren].atDistance[0].rollMode = "ROLL_MODE_NORMAL"
++ .attackTargets[spell:fire-bolt].targets[Toren].atDistance[1].distance = "ATTACK_DISTANCE_BEYOND"
++ .attackTargets[spell:fire-bolt].targets[Toren].atDistance[1].rollMode = "ROLL_MODE_NORMAL"
 + .contestAttackOptions[CONTEST_ATTACK_OPTION_KIND_GRAPPLE].targets[Goblin].combatantId = "Goblin"
 + .contestAttackOptions[CONTEST_ATTACK_OPTION_KIND_GRAPPLE].targets[Goblin].eligible = true
 + .contestAttackOptions[CONTEST_ATTACK_OPTION_KIND_GRAPPLE].targets[Goblin].size = "CREATURE_SIZE_MEDIUM"
@@ -1679,6 +1699,26 @@ options as options of Pensantus to her player
 state unchanged
 == options of Pensantus in a combat without a map to her player ==
 options as options of Pensantus to her player
++ .attackTargets[spell:fire-bolt].distances[0].distance = "ATTACK_DISTANCE_IN_REACH"
++ .attackTargets[spell:fire-bolt].distances[0].toFt = 120
++ .attackTargets[spell:fire-bolt].distances[1].distance = "ATTACK_DISTANCE_BEYOND"
++ .attackTargets[spell:fire-bolt].distances[1].fromFt = 120
++ .attackTargets[spell:fire-bolt].targets[Brisa].atDistance[0].distance = "ATTACK_DISTANCE_IN_REACH"
++ .attackTargets[spell:fire-bolt].targets[Brisa].atDistance[0].rollMode = "ROLL_MODE_NORMAL"
++ .attackTargets[spell:fire-bolt].targets[Brisa].atDistance[1].distance = "ATTACK_DISTANCE_BEYOND"
++ .attackTargets[spell:fire-bolt].targets[Brisa].atDistance[1].rollMode = "ROLL_MODE_NORMAL"
++ .attackTargets[spell:fire-bolt].targets[Capitão Goblin].atDistance[0].distance = "ATTACK_DISTANCE_IN_REACH"
++ .attackTargets[spell:fire-bolt].targets[Capitão Goblin].atDistance[0].rollMode = "ROLL_MODE_NORMAL"
++ .attackTargets[spell:fire-bolt].targets[Capitão Goblin].atDistance[1].distance = "ATTACK_DISTANCE_BEYOND"
++ .attackTargets[spell:fire-bolt].targets[Capitão Goblin].atDistance[1].rollMode = "ROLL_MODE_NORMAL"
++ .attackTargets[spell:fire-bolt].targets[Goblin].atDistance[0].distance = "ATTACK_DISTANCE_IN_REACH"
++ .attackTargets[spell:fire-bolt].targets[Goblin].atDistance[0].rollMode = "ROLL_MODE_NORMAL"
++ .attackTargets[spell:fire-bolt].targets[Goblin].atDistance[1].distance = "ATTACK_DISTANCE_BEYOND"
++ .attackTargets[spell:fire-bolt].targets[Goblin].atDistance[1].rollMode = "ROLL_MODE_NORMAL"
++ .attackTargets[spell:fire-bolt].targets[Toren].atDistance[0].distance = "ATTACK_DISTANCE_IN_REACH"
++ .attackTargets[spell:fire-bolt].targets[Toren].atDistance[0].rollMode = "ROLL_MODE_NORMAL"
++ .attackTargets[spell:fire-bolt].targets[Toren].atDistance[1].distance = "ATTACK_DISTANCE_BEYOND"
++ .attackTargets[spell:fire-bolt].targets[Toren].atDistance[1].rollMode = "ROLL_MODE_NORMAL"
 + .contestAttackOptions[CONTEST_ATTACK_OPTION_KIND_GRAPPLE].targets[Goblin].combatantId = "Goblin"
 + .contestAttackOptions[CONTEST_ATTACK_OPTION_KIND_GRAPPLE].targets[Goblin].eligible = true
 + .contestAttackOptions[CONTEST_ATTACK_OPTION_KIND_GRAPPLE].targets[Goblin].size = "CREATURE_SIZE_MEDIUM"
@@ -1770,6 +1810,54 @@ options as options of Pensantus to her player
 state unchanged
 == options of Pensantus in a combat without a map to the master ==
 options as options of Pensantus to the master
++ .attackTargets[spell:fire-bolt].distances[0].distance = "ATTACK_DISTANCE_BESIDE"
++ .attackTargets[spell:fire-bolt].distances[0].toFt = 5
++ .attackTargets[spell:fire-bolt].distances[1].distance = "ATTACK_DISTANCE_IN_REACH"
++ .attackTargets[spell:fire-bolt].distances[1].toFt = 120
++ .attackTargets[spell:fire-bolt].distances[2].distance = "ATTACK_DISTANCE_BEYOND"
++ .attackTargets[spell:fire-bolt].distances[2].fromFt = 120
++ .attackTargets[spell:fire-bolt].targets[Brisa].atDistance[0].distance = "ATTACK_DISTANCE_BESIDE"
++ .attackTargets[spell:fire-bolt].targets[Brisa].atDistance[0].rollMode = "ROLL_MODE_NORMAL"
++ .attackTargets[spell:fire-bolt].targets[Brisa].atDistance[1].distance = "ATTACK_DISTANCE_IN_REACH"
++ .attackTargets[spell:fire-bolt].targets[Brisa].atDistance[1].rollMode = "ROLL_MODE_NORMAL"
++ .attackTargets[spell:fire-bolt].targets[Brisa].atDistance[2].distance = "ATTACK_DISTANCE_BEYOND"
++ .attackTargets[spell:fire-bolt].targets[Brisa].atDistance[2].rollMode = "ROLL_MODE_DISADVANTAGE"
++ .attackTargets[spell:fire-bolt].targets[Brisa].atDistance[2].sources[ADVANTAGE_SOURCE_KIND_LONG_RANGE].effect = "ROLL_MODE_DISADVANTAGE"
++ .attackTargets[spell:fire-bolt].targets[Brisa].atDistance[2].sources[ADVANTAGE_SOURCE_KIND_LONG_RANGE].kind = "ADVANTAGE_SOURCE_KIND_LONG_RANGE"
++ .attackTargets[spell:fire-bolt].targets[Brisa].atDistance[2].sources[ADVANTAGE_SOURCE_KIND_LONG_RANGE].textPt = "Além do alcance normal: desvantagem"
++ .attackTargets[spell:fire-bolt].targets[Capitão Goblin].atDistance[0].distance = "ATTACK_DISTANCE_BESIDE"
++ .attackTargets[spell:fire-bolt].targets[Capitão Goblin].atDistance[0].rollMode = "ROLL_MODE_DISADVANTAGE"
++ .attackTargets[spell:fire-bolt].targets[Capitão Goblin].atDistance[0].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].effect = "ROLL_MODE_DISADVANTAGE"
++ .attackTargets[spell:fire-bolt].targets[Capitão Goblin].atDistance[0].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].kind = "ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY"
++ .attackTargets[spell:fire-bolt].targets[Capitão Goblin].atDistance[0].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].textPt = "Um inimigo a 1,5 m de quem ataca à distância: desvantagem"
++ .attackTargets[spell:fire-bolt].targets[Capitão Goblin].atDistance[1].distance = "ATTACK_DISTANCE_IN_REACH"
++ .attackTargets[spell:fire-bolt].targets[Capitão Goblin].atDistance[1].rollMode = "ROLL_MODE_NORMAL"
++ .attackTargets[spell:fire-bolt].targets[Capitão Goblin].atDistance[2].distance = "ATTACK_DISTANCE_BEYOND"
++ .attackTargets[spell:fire-bolt].targets[Capitão Goblin].atDistance[2].rollMode = "ROLL_MODE_DISADVANTAGE"
++ .attackTargets[spell:fire-bolt].targets[Capitão Goblin].atDistance[2].sources[ADVANTAGE_SOURCE_KIND_LONG_RANGE].effect = "ROLL_MODE_DISADVANTAGE"
++ .attackTargets[spell:fire-bolt].targets[Capitão Goblin].atDistance[2].sources[ADVANTAGE_SOURCE_KIND_LONG_RANGE].kind = "ADVANTAGE_SOURCE_KIND_LONG_RANGE"
++ .attackTargets[spell:fire-bolt].targets[Capitão Goblin].atDistance[2].sources[ADVANTAGE_SOURCE_KIND_LONG_RANGE].textPt = "Além do alcance normal: desvantagem"
++ .attackTargets[spell:fire-bolt].targets[Goblin].atDistance[0].distance = "ATTACK_DISTANCE_BESIDE"
++ .attackTargets[spell:fire-bolt].targets[Goblin].atDistance[0].rollMode = "ROLL_MODE_DISADVANTAGE"
++ .attackTargets[spell:fire-bolt].targets[Goblin].atDistance[0].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].effect = "ROLL_MODE_DISADVANTAGE"
++ .attackTargets[spell:fire-bolt].targets[Goblin].atDistance[0].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].kind = "ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY"
++ .attackTargets[spell:fire-bolt].targets[Goblin].atDistance[0].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].textPt = "Um inimigo a 1,5 m de quem ataca à distância: desvantagem"
++ .attackTargets[spell:fire-bolt].targets[Goblin].atDistance[1].distance = "ATTACK_DISTANCE_IN_REACH"
++ .attackTargets[spell:fire-bolt].targets[Goblin].atDistance[1].rollMode = "ROLL_MODE_NORMAL"
++ .attackTargets[spell:fire-bolt].targets[Goblin].atDistance[2].distance = "ATTACK_DISTANCE_BEYOND"
++ .attackTargets[spell:fire-bolt].targets[Goblin].atDistance[2].rollMode = "ROLL_MODE_DISADVANTAGE"
++ .attackTargets[spell:fire-bolt].targets[Goblin].atDistance[2].sources[ADVANTAGE_SOURCE_KIND_LONG_RANGE].effect = "ROLL_MODE_DISADVANTAGE"
++ .attackTargets[spell:fire-bolt].targets[Goblin].atDistance[2].sources[ADVANTAGE_SOURCE_KIND_LONG_RANGE].kind = "ADVANTAGE_SOURCE_KIND_LONG_RANGE"
++ .attackTargets[spell:fire-bolt].targets[Goblin].atDistance[2].sources[ADVANTAGE_SOURCE_KIND_LONG_RANGE].textPt = "Além do alcance normal: desvantagem"
++ .attackTargets[spell:fire-bolt].targets[Toren].atDistance[0].distance = "ATTACK_DISTANCE_BESIDE"
++ .attackTargets[spell:fire-bolt].targets[Toren].atDistance[0].rollMode = "ROLL_MODE_NORMAL"
++ .attackTargets[spell:fire-bolt].targets[Toren].atDistance[1].distance = "ATTACK_DISTANCE_IN_REACH"
++ .attackTargets[spell:fire-bolt].targets[Toren].atDistance[1].rollMode = "ROLL_MODE_NORMAL"
++ .attackTargets[spell:fire-bolt].targets[Toren].atDistance[2].distance = "ATTACK_DISTANCE_BEYOND"
++ .attackTargets[spell:fire-bolt].targets[Toren].atDistance[2].rollMode = "ROLL_MODE_DISADVANTAGE"
++ .attackTargets[spell:fire-bolt].targets[Toren].atDistance[2].sources[ADVANTAGE_SOURCE_KIND_LONG_RANGE].effect = "ROLL_MODE_DISADVANTAGE"
++ .attackTargets[spell:fire-bolt].targets[Toren].atDistance[2].sources[ADVANTAGE_SOURCE_KIND_LONG_RANGE].kind = "ADVANTAGE_SOURCE_KIND_LONG_RANGE"
++ .attackTargets[spell:fire-bolt].targets[Toren].atDistance[2].sources[ADVANTAGE_SOURCE_KIND_LONG_RANGE].textPt = "Além do alcance normal: desvantagem"
 + .contestAttackOptions[CONTEST_ATTACK_OPTION_KIND_GRAPPLE].targets[Goblin].eligible = true
 + .contestAttackOptions[CONTEST_ATTACK_OPTION_KIND_SHOVE].targets[Goblin].eligible = true
 - .attackTargets[attack:unarmed-strike].targets[Brisa].distanceFt
