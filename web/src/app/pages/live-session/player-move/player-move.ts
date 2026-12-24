@@ -198,6 +198,9 @@ export class PlayerMove {
   private focusAfterSheet(region: HTMLElement | null): void {
     afterNextRender(
       () => {
+        if (this.focusIsHeld()) {
+          return;
+        }
         const own = this.host.isConnected ? this.host : null;
         const target =
           own?.querySelector<HTMLElement>('.pm__go') ??
@@ -210,6 +213,17 @@ export class PlayerMove {
         focusWithRing(target);
       },
       { injector: this.appInjector },
+    );
+  }
+
+  /** True when the focus is on something still in the page, or another sheet or dialog is up (the group check's opens by itself and
+   * takes this one's place): it is theirs. */
+  private focusIsHeld(): boolean {
+    const page = this.host.ownerDocument;
+    const active = page.activeElement;
+    return (
+      (active !== null && active !== page.body && active.isConnected) ||
+      page.querySelector('mat-dialog-container, mat-bottom-sheet-container') !== null
     );
   }
 
