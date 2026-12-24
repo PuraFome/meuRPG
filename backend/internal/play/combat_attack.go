@@ -486,14 +486,14 @@ func (f *attackFlow) checkAttack(context.Context) error {
 // readied one may say it: an opportunity attack, a reaction by hand and a throw back ask nothing.
 func (f *attackFlow) takeAim(ctx context.Context) error {
 	said := f.req.GetDistance()
-	if said != playv1.AttackDistance_ATTACK_DISTANCE_UNSPECIFIED && f.call.asReaction && f.readied == nil {
+	if distance.Sent(said) != playv1.AttackDistance_ATTACK_DISTANCE_UNSPECIFIED && f.call.asReaction && f.readied == nil {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("an attack as a reaction takes no distance"))
 	}
 	stored, err := f.c.storedBeside(ctx)
 	if err != nil {
 		return err
 	}
-	f.aim, err = distanceAim(isTheatre(f.c.enc), f.v.mayGoPast(), stored, f.modeShape(), said, f.attacker, f.target)
+	f.aim, err = distanceAim(isTheatre(f.c.enc), f.v.mayGoPast(), f.c.replaying(ctx), stored, f.modeShape(), said, f.attacker, f.target)
 	f.c.far = f.aim
 	return err
 }

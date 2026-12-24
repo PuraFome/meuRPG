@@ -340,7 +340,7 @@ func (s *Service) storeRollModeRequest(ctx context.Context, c *combatTx, m authz
 		return zero, err
 	}
 	shape := shapeOfAttack(ask.attack)
-	if c.far, err = distanceAim(isTheatre(c.enc), viewer.mayGoPast(), modeInputs.beside, shape, in.said, ask.attacker, ask.target); err != nil {
+	if c.far, err = distanceAim(isTheatre(c.enc), viewer.mayGoPast(), false, modeInputs.beside, shape, in.said, ask.attacker, ask.target); err != nil {
 		return zero, err
 	}
 	if c.far.Beyond() {

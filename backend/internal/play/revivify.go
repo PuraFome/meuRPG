@@ -266,7 +266,7 @@ func listRevivifyTargets(res *playv1.PreviewRevivifyResponse, spec rules.ReviveS
 func revivifyShape(in *playv1.CastSpellRequest) (string, error) {
 	bad := func(msg string) error { return connect.NewError(connect.CodeInvalidArgument, errors.New(msg)) }
 	targets := in.GetTargets()
-	if len(targets) != 1 || targets[0].GetDeadTargetId() == "" || targets[0].GetCombatantId() != "" || targets[0].GetDarts() != 0 {
+	if len(targets) != 1 || targets[0].GetDeadTargetId() == "" || targets[0].GetCombatantId() != "" || targets[0].GetDarts() != 0 || targets[0].GetDistance() != 0 {
 		return "", bad("Revivify takes one target: the dead creature, as dead_target_id")
 	}
 	targetID, err := parseCombatID(targets[0].GetDeadTargetId(), "combatant")

@@ -30,9 +30,19 @@ func (s attackShape) measured(dist int32, known bool) (int32, bool) {
 	return dist, known
 }
 
+// replaying says the request run is one the server kept: a die's answer or a reaction window's replay.
+func (c *combatTx) replaying(ctx context.Context) bool {
+	_, answering := heldReplyOf(ctx)
+	return answering || c.replay != nil
+}
+
 // distanceAim takes the distance of an attack on a target in a combat without a map; the zero Aim on a map,
-// where none may be said, and for a caster as its own target, who is asked nothing.
-func distanceAim(theatre, master bool, stored beside.State, shape attackShape, said playv1.AttackDistance, attacker, target playdb.Combatant) (distance.Aim, error) {
+// where none may be said, and for a caster as its own target, who is asked nothing. A request the server
+// kept has the distance it was taken at, and nothing judges it again.
+func distanceAim(theatre, master, replay bool, stored beside.State, shape attackShape, said playv1.AttackDistance, attacker, target playdb.Combatant) (distance.Aim, error) {
+	if aim, ok := shape.far().Held(said); ok && replay && theatre {
+		return aim, nil
+	}
 	switch {
 	case !theatre && said != playv1.AttackDistance_ATTACK_DISTANCE_UNSPECIFIED:
 		return distance.Aim{}, connect.NewError(connect.CodeInvalidArgument, errors.New("distance is for a combat without a map"))

@@ -10,10 +10,12 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/distance"
 )
 
 // SameApartFromPins says the request sent is the one the hold kept but for what the gate pins in a held one, and for the
-// confirmed rules it leaves out: every one the kept request has must be among those sent.
+// confirmed rules it leaves out: every one the kept request has must be among those sent. A distance the hold kept
+// is read as the one the call sent (distance.Sent).
 func SameApartFromPins(sent, kept proto.Message) bool {
 	unpin := func(m proto.Message) proto.Message {
 		c := proto.Clone(m)
@@ -33,7 +35,20 @@ func SameApartFromPins(sent, kept proto.Message) bool {
 		return c.GetConfirmedRules()
 	}
 	named := rules(sent)
-	return proto.Equal(unpin(sent), unpin(kept)) && !slices.ContainsFunc(rules(kept), func(r playv1.MasterRule) bool { return !slices.Contains(named, r) })
+	return proto.Equal(unpin(sent), asSent(unpin(kept))) && !slices.ContainsFunc(rules(kept), func(r playv1.MasterRule) bool { return !slices.Contains(named, r) })
+}
+
+// asSent puts back the distances a kept request was sent with.
+func asSent(kept proto.Message) proto.Message {
+	switch r := kept.(type) {
+	case *playv1.RollAttackRequest:
+		r.Distance = distance.Sent(r.GetDistance())
+	case *playv1.CastSpellRequest:
+		for _, t := range r.GetTargets() {
+			t.Distance = distance.Sent(t.GetDistance())
+		}
+	}
+	return kept
 }
 
 // PinFaces keeps both d20 of a weapon attack rolled with advantage or disadvantage in the request, so that the answer settles this

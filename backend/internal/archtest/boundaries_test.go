@@ -390,7 +390,7 @@ var playSubpackages = map[string][]string{
 	"tvstage":      {},             // what the table screen shows: the screen of the mirror order or of the pin, whether a map may go to the TV and the items of the master's panel
 	"landing":      {},             // the square a teleport puts its caster on: what refuses it, what makes the cast fail and the sentence of the cause
 	"wall":         {},             // a wall (Wall of Fire) over plain values: the line or ring a caster lays, its geometry and the reading of a request's or a row's wall
-	"heldmsg":      {},             // the messages of a held action: what its kept request says, the response of its answer
+	"heldmsg":      {"distance"},   // the messages of a held action: what its kept request says, the response of its answer
 	"vitalsdiff":   {},             // what a change of a character's vitals asks and ends, and the payload of a correction's event
 	"tvline":       {},             // the sentence of a combat log entry on the table screen
 	"reach":        {},             // how far a spell or an attack reaches, in a combat and out of one, the words that say a target is not in reach and the marking of the Distant Spell range

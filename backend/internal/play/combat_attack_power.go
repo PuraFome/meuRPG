@@ -12,6 +12,7 @@ import (
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
+	"github.com/PuraFome/meuRPG/backend/internal/play/distance"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
@@ -140,14 +141,15 @@ func (f *attackFlow) checkPowerAttack(ctx context.Context) error {
 }
 
 // pinnedRequest is the request a roll that waits keeps: as sent, with the trade as it is now, so the answer settles on
-// these numbers and not on what the sheet says by then (RollAttackRequest.power_attack_pin).
+// these numbers and not on what the sheet says by then (RollAttackRequest.power_attack_pin), and with the distance it
+// was taken at (distance.Keep).
 func (f *attackFlow) pinnedRequest() *playv1.RollAttackRequest {
-	if f.power == nil {
-		return f.req
-	}
 	pinned, _ := proto.Clone(f.req).(*playv1.RollAttackRequest)
-	pinned.PowerAttackPin = &playv1.PowerAttackPin{
-		NamePt: f.power.NamePT, Penalty: conv.Int32(f.power.AttackPenalty), DamageBonus: conv.Int32(f.power.DamageBonus), Resource: f.power.Resource,
+	pinned.Distance = distance.Keep(pinned.GetDistance(), f.aim, distance.Aim{})
+	if f.power != nil {
+		pinned.PowerAttackPin = &playv1.PowerAttackPin{
+			NamePt: f.power.NamePT, Penalty: conv.Int32(f.power.AttackPenalty), DamageBonus: conv.Int32(f.power.DamageBonus), Resource: f.power.Resource,
+		}
 	}
 	return pinned
 }

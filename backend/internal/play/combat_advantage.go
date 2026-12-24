@@ -137,8 +137,8 @@ type attackShape struct {
 }
 
 // rangedAt says the attack is made at range: a ranged one, or a thrown weapon used on
-// a target beyond its melee reach (SRD 5.1, "Ranged Attacks"). known says dist is a real distance
-// (both on the map, not theatre of the mind): without it a thrown weapon is in melee.
+// a target beyond its melee reach (SRD 5.1, "Ranged Attacks"). known says there is a distance, the
+// squares' or the one taken without a map: without it a thrown weapon is in melee.
 func (s attackShape) rangedAt(dist int32, known bool) bool {
 	return !s.Melee || (s.Thrown && known && dist > conv.Int32(s.MeleeReachFt))
 }

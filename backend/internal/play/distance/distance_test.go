@@ -106,3 +106,32 @@ func TestMarks(t *testing.T) {
 		})
 	}
 }
+
+// A hold keeps the distance taken, which only the replay reads; what the call sent is still there.
+func TestWhatAHoldKeeps(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		said      playv1.AttackDistance
+		aim, twin Aim
+	}{
+		"nothing said":        {aim: Aim{Is: inReach, Ft: 150}},
+		"the master's long":   {said: long, aim: Aim{Is: long, Ft: 600, Said: true}},
+		"a player's in reach": {said: inReach, aim: Aim{Is: near, Ft: 5}},
+		"twinned":             {said: beyond, aim: Aim{Is: beyond, Ft: 605}, twin: Aim{Is: near}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			v := Keep(tc.said, tc.aim, tc.twin)
+			aim, ok := bow.Held(v)
+			if !ok || aim != tc.aim || Sent(v) != tc.said || Keep(v, Aim{Is: near}, Aim{}) != v {
+				t.Errorf("Keep = %d: Held %+v, %v and Sent %v; want %+v and %v, kept once", v, aim, ok, Sent(v), tc.aim, tc.said)
+			}
+			if second, ok := bow.Held(Twin(v)); ok != (tc.twin.Is != unsaid) || second.Is != tc.twin.Is {
+				t.Errorf("the twin's distance = %+v, %v; want %v", second, ok, tc.twin.Is)
+			}
+		})
+	}
+	if _, ok := bow.Held(inReach); ok || Keep(long, Aim{}, Aim{}) != long {
+		t.Error("a number a call sends is read as kept, or a request with no distance taken is changed")
+	}
+}

@@ -14521,7 +14521,7 @@ type AttackTargets struct {
 	// attack's (any spell attack): a caster may target itself.
 	Targets []*TargetInReach `protobuf:"bytes,2,rep,name=targets,proto3" json:"targets,omitempty"`
 	// The distances the caller may say for the target, in a combat without a map (RollAttackRequest.distance), in the order the
-	// sheet shows them. Empty on a map and when there is nothing to ask: a melee attack with a reach of 5 ft is always from beside.
+	// sheet shows them. Empty on a map and when there is nothing to ask: a melee attack with a reach of 5 ft that is not thrown is always from beside.
 	Distances     []*AttackDistanceOption `protobuf:"bytes,3,rep,name=distances,proto3" json:"distances,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -14938,12 +14938,13 @@ type RollAttackRequest struct {
 	// The master's alone: a player's call that carries it is `permission_denied`.
 	ConfirmedRules []MasterRule `protobuf:"varint,107,rep,packed,name=confirmed_rules,json=confirmedRules,proto3,enum=meurpg.play.v1.MasterRule" json:"confirmed_rules,omitempty"`
 	// How far the target is, in a combat without a map: one of the `distances` of the attack. UNSPECIFIED takes BESIDE when the
-	// two stand beside each other, else IN_REACH; a melee attack with a reach of 5 ft and a thrown melee weapon are then from beside.
+	// two stand beside each other, else IN_REACH; a melee attack with a reach of 5 ft, thrown or not, is then from beside (a thrown weapon that reaches farther is not).
 	// Only the master's choice takes the two apart: a player's IN_REACH or LONG on a target beside them is rolled from beside.
-	// A player's BESIDE on a target that is not beside them is `permission_denied`, but for a thrown melee weapon. BEYOND is refused to a player
+	// A player's BESIDE on a target that is not beside them is `permission_denied`, but for a thrown melee weapon with a reach of 5 ft. BEYOND is refused to a player
 	// with TARGET_OUT_OF_REACH and warns the master (MASTER_RULE_REACH, with no missing_ft); nothing is rolled or spent.
 	// `invalid_argument` on a map, for LONG with an attack that has no long range, and for IN_REACH or LONG with a melee attack
 	// that reaches 5 ft and is not thrown. An opportunity attack takes none.
+	// A roll that waits for an answer keeps the distance it was taken at: the answer rolls from there and judges it no more.
 	Distance      AttackDistance `protobuf:"varint,111,opt,name=distance,proto3,enum=meurpg.play.v1.AttackDistance" json:"distance,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

@@ -91,7 +91,7 @@ func (a Attack) Options(master bool) []*playv1.AttackDistanceOption {
 type Aim struct {
 	Is playv1.AttackDistance
 	Ft int32
-	// Said says the caller named a distance.
+	// Said says the master named the distance: it alone takes a pair apart.
 	Said bool
 }
 
@@ -110,13 +110,55 @@ type Ask struct {
 	Master, Beside bool
 }
 
+// A held action keeps the distance it was taken at in the request's own field, as a number below zero,
+// which no call may send: what was taken, what was sent, whether the master said it and, for a spell
+// twinned, what was taken for its second target.
+const sentUnit, saidBit, twinUnit = 8, 64, 128
+
+// Keep is what the hold keeps for a request that sent said. A number already kept stays.
+func Keep(said playv1.AttackDistance, aim, twin Aim) playv1.AttackDistance {
+	if said < 0 || aim.Is == unsaid {
+		return said
+	}
+	n := int32(aim.Is) + sentUnit*int32(said) + twinUnit*int32(twin.Is)
+	if aim.Said {
+		n += saidBit
+	}
+	return playv1.AttackDistance(-n)
+}
+
+// Sent is the distance the call sent, of a number a hold may have kept.
+func Sent(v playv1.AttackDistance) playv1.AttackDistance {
+	if v >= 0 {
+		return v
+	}
+	return (-v / sentUnit) % sentUnit
+}
+
+// Twin is what a hold kept for the second target of a twinned spell, as a kept number.
+func Twin(v playv1.AttackDistance) playv1.AttackDistance {
+	if v >= 0 {
+		return unsaid
+	}
+	return v / twinUnit
+}
+
+// Held is the distance a hold kept, which nothing judges again. False for a number it did not keep.
+func (a Attack) Held(v playv1.AttackDistance) (Aim, bool) {
+	if v >= 0 {
+		return Aim{}, false
+	}
+	is := -v % sentUnit
+	return Aim{Is: is, Ft: a.Feet(is), Said: -v&saidBit != 0}, true
+}
+
 // Take is the distance an attack is taken at, or the refusal of what was said.
 func (a Attack) Take(ask Ask) (Aim, error) {
 	is, err := a.taken(ask)
 	if err != nil {
 		return Aim{}, err
 	}
-	return Aim{Is: is, Ft: a.Feet(is), Said: ask.Said != unsaid}, nil
+	return Aim{Is: is, Ft: a.Feet(is), Said: ask.Said != unsaid && ask.Master}, nil
 }
 
 func (a Attack) taken(ask Ask) (playv1.AttackDistance, error) {
