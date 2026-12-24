@@ -3053,7 +3053,9 @@ async function scanFiguresTheAppReads(browser: Browser, colorScheme: 'light' | '
     await expect(flat).toContainText('Dano fixo de 1: não há dado para rolar.');
     await expectScreenPasses(m, `O dano fixo não pede dado ${where}`);
     await flat.getByRole('button', { name: 'Calcular o dano' }).click();
-    await expect(flat.getByRole('button', { name: 'Aplicar 1 de dano' })).toBeVisible();
+    // As any damage the app rolls for an NPC, it is applied at once.
+    await expect(flat).toHaveCount(0);
+    await expect(m.getByText('Ettercap, 43 de 44 PV')).toBeAttached();
 
     card = await cardOnTurn(m, campaignId, 'Ettercap');
     await pickRadio(card, /^Teia/);
