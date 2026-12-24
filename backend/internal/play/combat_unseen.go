@@ -68,10 +68,16 @@ func (v view) lost() bool {
 	return !v.Blinded && !v.Unnoticed && (!v.Invisible || v.Outlined) && !v.sees()
 }
 
+// playersSight says unseen answers for this pair from the fog map's sight of the observer's player: a fog map, a player's
+// character that has a player, and an NPC.
+func (f modeFacts) playersSight(observer, subject playdb.Combatant) bool {
+	return f.sight != nil && observer.Kind == kindPlayer && observer.UserID != nil && subject.Kind == kindNPC
+}
+
 // lostTo says the roll counts what the pair of the attack found lost to the observer: never between creatures of one
-// side, and not for a player's character on a fog map, which unseen answers from its player's sight.
+// side, and not where unseen answers from a player's sight.
 func (f modeFacts) lostTo(observer, subject playdb.Combatant, lost bool) bool {
-	return lost && observer.Side != subject.Side && (f.sight == nil || observer.Kind != kindPlayer)
+	return lost && observer.Side != subject.Side && !f.playersSight(observer, subject)
 }
 
 // unseenSides says of the attacker and of the target whether the other cannot see it.

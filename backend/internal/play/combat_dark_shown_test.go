@@ -64,6 +64,22 @@ func TestUnseen_AZoneOfAHiddenCreatureShowsOnlyTheModeItGives(t *testing.T) {
 	}
 }
 
+// A player's character that no player has is read by what it and its target perceive, on a fog map too.
+func TestUnseen_ACharacterWithNoPlayerDoesNotSeeInTheDark(t *testing.T) {
+	t.Parallel()
+	for target, want := range map[string]darkRead{
+		"Orc":     {darkDis, []playv1.AdvantageSourceKind{unseenTarget}},
+		"Bandido": {darkNormal, []playv1.AdvantageSourceKind{unseenAttacker, unseenTarget}},
+	} {
+		t.Run(target, func(t *testing.T) {
+			t.Parallel()
+			c, e := darkFight(t, false)
+			c.execSQL(t, `UPDATE combatants SET user_id = NULL WHERE id = $1`, c.id(t, "Toren"))
+			c.wantOptionsAndRoll(t, c.master, e, "Toren", target, want)
+		})
+	}
+}
+
 // The master says who left whose reach: no cloud, Darkness or dark refuses an offer made by hand, on any map.
 func TestUnseen_TheMastersHandOfferPassesNoSight(t *testing.T) {
 	t.Parallel()

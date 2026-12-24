@@ -335,7 +335,7 @@ func (f modeFacts) unseen(observer, subject playdb.Combatant) bool {
 	if subject.Kind != kindNPC || subject.Side == observer.Side {
 		return false
 	}
-	if f.sight != nil && observer.UserID != nil && observer.Kind == kindPlayer {
+	if f.playersSight(observer, subject) {
 		return !f.sight.seesNPC(*observer.UserID, f.cs, subject)
 	}
 	return false
