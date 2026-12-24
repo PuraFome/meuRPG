@@ -235,13 +235,20 @@ describe('CombatView, the step of the master who rolls for a player (#938)', () 
     vi.useFakeTimers();
     const m = mount([released('caio', 'Caio'), released('ana', 'Duda')]);
     await openStep(m);
-    await vi.advanceTimersByTimeAsync(32_000);
+    await vi.advanceTimersByTimeAsync(12_000);
+    await settle(m.fixture);
+    // Another screen of the master's passes the window when its time ends, so the line says how long is left.
+    expect(plain(m.el.textContent)).toMatch(/Você responde por Caio · passa sozinho em 1[78] s/);
+    await vi.advanceTimersByTimeAsync(20_000);
     await settle(m.fixture);
     const passed = () => m.callsOf('answerReaction').map((c) => c.args[2]);
     expect(passed()).toEqual(['w-ana']);
-    expect(plain(m.el.textContent)).toContain('Você responde por Caio · o relógio espera');
+    expect(plain(m.el.textContent)).toContain('Você responde por Caio · o tempo acabou');
+    expect(plain(m.el.textContent)).not.toContain('o relógio espera');
     await click(m, step(m)!, 'Voltar');
-    await vi.advanceTimersByTimeAsync(32_000);
+    await vi.advanceTimersByTimeAsync(27_000);
+    expect(passed()).not.toContain('w-caio');
+    await vi.advanceTimersByTimeAsync(5000);
     expect(passed()).toContain('w-caio');
   });
 
@@ -253,11 +260,11 @@ describe('CombatView, the step of the master who rolls for a player (#938)', () 
     expect(parts.map((e) => plain(e.textContent))).toEqual([
       'Você responde por Caio',
       '·',
-      'o relógio espera',
+      'passa sozinho em 30 s',
     ]);
     expect(parts[1].classList.contains('phone__sep')).toBe(true);
     expect(plain(chip.textContent?.replace('hourglass_top', ''))).toBe(
-      'Você responde por Caio · o relógio espera',
+      'Você responde por Caio · passa sozinho em 30 s',
     );
   });
 

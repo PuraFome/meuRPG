@@ -660,7 +660,7 @@ test('com dados físicos, o mestre ataca pelo jogador digitando o d20 na linha d
     await expect(use).not.toHaveClass(/btn--off/);
     await use.click();
     const step = queue.getByTestId('master-step');
-    await expect(queue.getByTestId('readied-wait')).toContainText('Você responde por Pensantus · o relógio espera');
+    await expect(queue.getByTestId('readied-wait')).toContainText(/Você responde por Pensantus · passa sozinho em \d+ (s|min)/);
     await expect(queue).toContainText('Pensantus ainda pode responder no próprio aparelho: vale a primeira resposta.');
     await step.getByRole('button', { name: 'Digitar por Pensantus' }).click();
     await step.getByLabel(/Role 1d20 para Adaga/).fill('20');

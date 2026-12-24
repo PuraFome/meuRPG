@@ -1122,15 +1122,15 @@ async function expectChipIconWhole(m: Page): Promise<void> {
   expect((await icon.boundingBox())!.width).toBeGreaterThanOrEqual(13.5);
 }
 
-/** "Você responde por X · o relógio espera" takes at most two lines of 18px in the phone bar's chip (with its padding and border). */
+/** "Você responde por X · passa sozinho em 24 s" takes at most two lines of 18px in the phone bar's chip (with its padding and border). */
 async function expectChipInTwoLines(m: Page): Promise<void> {
   const chip = m.locator('.phone__bar > .mr-tag');
-  await expect(chip).toContainText('o relógio espera');
+  await expect(chip).toContainText('passa sozinho em');
   const box = (await chip.boundingBox())!;
   expect(box.height).toBeLessThan(50);
   // The clock's part starts the second line, and the "·" before it is not drawn.
   const parts = chip.locator('.phone__wait > span:not(.phone__sep)');
-  await expect(parts.nth(1)).toHaveText(/^\s*o relógio/);
+  await expect(parts.nth(1)).toHaveText(/^\s*passa sozinho/);
   const [state, clock] = [(await parts.nth(0).boundingBox())!, (await parts.nth(1).boundingBox())!];
   expect(clock.y).toBeGreaterThanOrEqual(state.y + state.height - 1);
   expect((await chip.locator('.phone__sep').boundingBox())!.width).toBeLessThanOrEqual(1);
