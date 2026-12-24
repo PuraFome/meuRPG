@@ -8223,9 +8223,10 @@ func (q *Queries) ListHeldReactionHolds(ctx context.Context, encounterID string)
 }
 
 const listHitRiders = `-- name: ListHitRiders :many
-SELECT id, encounter_id, attacker_id, target_id, kind, round, choice, used, created_at, action_key, pending_id, turn_key FROM hit_riders WHERE encounter_id = $1 ORDER BY created_at, id
+SELECT id, encounter_id, attacker_id, target_id, kind, round, choice, used, created_at, action_key, pending_id, turn_key FROM hit_riders WHERE encounter_id = $1 ORDER BY created_at, action_key, id
 `
 
+// Two effects of one hit have one created_at: the key of each keeps them in one order, hit after hit.
 func (q *Queries) ListHitRiders(ctx context.Context, encounterID string) ([]HitRider, error) {
 	rows, err := q.db.Query(ctx, listHitRiders, encounterID)
 	if err != nil {

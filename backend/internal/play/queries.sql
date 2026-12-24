@@ -2258,7 +2258,8 @@ SELECT count(*) FROM hit_riders WHERE pending_id = $1 AND kind = 'creature';
 SELECT * FROM hit_riders WHERE encounter_id = $1 AND id = $2;
 
 -- name: ListHitRiders :many
-SELECT * FROM hit_riders WHERE encounter_id = $1 ORDER BY created_at, id;
+-- Two effects of one hit have one created_at: the key of each keeps them in one order, hit after hit.
+SELECT * FROM hit_riders WHERE encounter_id = $1 ORDER BY created_at, action_key, id;
 
 -- name: UseHitRider :exec
 UPDATE hit_riders SET used = true, choice = $3 WHERE encounter_id = $1 AND id = $2;
