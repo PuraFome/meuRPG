@@ -32,6 +32,9 @@ type weaponHero struct {
 	armor   string
 	highElf bool // a high elf, whose race grants Lâmina de Brasa; the sheet types no cantrip
 	second  bool // the cantrips also hurt a second creature within 5 ft (1d8 + the modifier of fire)
+	// traits are the effects of a table race the hero is of, and enchanter makes Pensantus cast Magic Weapon.
+	traits    []*rulesv1.TableEffect
+	enchanter bool
 }
 
 // swordMage is a fighter 5 (Extra Attack) and wizard 1: character level 6, one die of each cantrip.
@@ -77,6 +80,9 @@ func weaponCantripParty(t *testing.T, h weaponHero) *armed {
 			race, subrace, cantrips = "race:elf", "subrace:high-elf", nil
 			styles = append(styles, rules.ScopedChoice("trait:high-elf-cantrip", emberKey))
 		}
+		if h.traits != nil {
+			race = riderRace(t, a, h.traits...)
+		}
 		res, err := a.caio.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
 			CampaignId: a.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, Name: "Toren",
 			Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
@@ -89,7 +95,11 @@ func weaponCantripParty(t *testing.T, h weaponHero) *armed {
 			t.Fatalf("CreateCharacter() error = %v", err)
 		}
 		a.toren = res.Msg.GetCharacter()
-		a.pens = a.ana.hero(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 1, abilities(10, 14, 12, 10, 8), nil, []string{fireBolt})
+		if h.enchanter {
+			a.pens = weaponCaster(t, a)
+		} else {
+			a.pens = a.ana.hero(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 1, abilities(10, 14, 12, 10, 8), nil, []string{fireBolt})
+		}
 		a.bri = a.bia.hero(t, a.campaignID, "Brisa", "class:fighter", "race:human", 2, abilities(10, 16, 14, 10, 8), []string{rapier}, nil)
 	})
 }
