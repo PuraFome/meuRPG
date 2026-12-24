@@ -2103,7 +2103,7 @@ type SceneAction struct {
 	// copy says true.
 	Hidden bool `protobuf:"varint,7,opt,name=hidden,proto3" json:"hidden,omitempty"`
 	// Only for "skill:perception": the check does not rely on sight ("Pela audição ou pelo olfato"), so the light where the character stands
-	// does not count.
+	// does not count. Only the master's copy says true.
 	NotBySight    bool `protobuf:"varint,8,opt,name=not_by_sight,json=notBySight,proto3" json:"not_by_sight,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

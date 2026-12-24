@@ -939,7 +939,7 @@ export type SceneAction = Message<"meurpg.maps.v1.SceneAction"> & {
 
   /**
    * Only for "skill:perception": the check does not rely on sight ("Pela audição ou pelo olfato"), so the light where the character stands
-   * does not count.
+   * does not count. Only the master's copy says true.
    *
    * @generated from field: bool not_by_sight = 8;
    */

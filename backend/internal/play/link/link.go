@@ -966,6 +966,8 @@ type SceneAction struct {
 	// Hidden says the master hid the action from the players: package play offers it to the master
 	// alone and refuses a player's roll on it as on an action that does not exist (RN-10).
 	Hidden bool
+	// NotBySight says the master marked a Perception check as not relying on sight: the light does not count.
+	NotBySight bool
 }
 
 // SceneOption is a scene check with one character's numbers on it (the rules

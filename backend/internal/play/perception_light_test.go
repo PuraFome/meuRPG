@@ -2,6 +2,7 @@ package play
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -93,7 +94,7 @@ func (r *lightRig) wantRoll(t *testing.T, what string, roll *playv1.SceneRoll, t
 		face, faces = 4, 2
 	}
 	got := roll.GetRoll()
-	if n := len(got.GetFaces()); n != faces && !(faces == 1 && n == 0) {
+	if n := max(len(got.GetFaces()), 1); n != faces {
 		t.Errorf("%s: faces %v, want %d", what, got.GetFaces(), faces)
 	}
 	if total := face + got.GetModifier(); got.GetTotal() != total {
@@ -200,6 +201,91 @@ func TestAGroupCheckOfPerceptionTakesTheLight(t *testing.T) {
 		}
 		if listed := slices.ContainsFunc(mine.GetNotes(), func(n *playv1.RollNote) bool { return n.GetLabelPt() == inDimText }); listed == c.notBySight {
 			t.Errorf("%s: the notes of the roll are %v", c.name, mine.GetNotes())
+		}
+		if _, err := r.master.contests.CloseGroupCheck(t.Context(), connect.NewRequest(&playv1.CloseGroupCheckRequest{CampaignId: r.campaignID, IdempotencyKey: newKey(), GroupCheckId: id})); err != nil {
+			t.Fatalf("%s: CloseGroupCheck() error = %v", c.name, err)
+		}
+	}
+}
+
+// A puzzle's hint check is a check like the scene's: the light of the roller's square, once.
+func TestAHintCheckOfPerceptionTakesTheLight(t *testing.T) {
+	t.Parallel()
+	r := newLightRig(t)
+	r.h.svc.SetPuzzleMaps(r.msvc)
+	r.h.svc.puzzles.hints.after = r.h.hints.After
+	p := &puzzleTable{armed: r.armed, msvc: r.msvc, server: r.server}
+	puz := p.riddle(t, "Enigma", hintCheck(perceiveKey, 30))
+	p.show(t, puz.GetId())
+	r.h.roller.queue(15, 4)
+	res, err := p.tryHintKey(t, r.caio, puz.GetId(), 0, newKey())
+	if err != nil {
+		t.Fatalf("TryPuzzleHint() error = %v", err)
+	}
+	if got := res.GetRoll(); got.GetTotal() != 4+got.GetModifier() || res.GetMode() != playv1.RollMode_ROLL_MODE_DISADVANTAGE || ownLight(t, res.GetSources()) != inDimText {
+		t.Errorf("the try = %v, want disadvantage from the dim light, the 4 counted", res)
+	}
+}
+
+// A search for traps reads the light of the squares it searches, and not the roller's own square a second time.
+func TestATrapSearchTakesTheLightOnce(t *testing.T) {
+	t.Parallel()
+	r := newLightRig(t)
+	r.fight(t)
+	r.h.roller.queue(15, 3)
+	res, err := r.caio.play.SearchForTraps(t.Context(), connect.NewRequest(&playv1.SearchForTrapsRequest{
+		CampaignId: r.campaignID, IdempotencyKey: newKey(), Skill: perception, Roll: &playv1.SearchForTrapsRequest_RollInApp{RollInApp: true},
+	}))
+	if err != nil {
+		t.Fatalf("SearchForTraps() error = %v", err)
+	}
+	if got := ownLight(t, res.Msg.GetSources()); got != "" {
+		t.Errorf("the search lists the roller's own light too: %v", res.Msg.GetSources())
+	}
+}
+
+// In a running combat the character stands on its combatant's square, not its token's.
+func TestAPerceptionCheckInACombatReadsTheCombatantsSquare(t *testing.T) {
+	t.Parallel()
+	r := newLightRig(t)
+	r.fight(t)
+	var col, row int32
+	if err := r.h.pool.QueryRow(t.Context(), `SELECT grid_col, grid_row FROM combatants WHERE character_id = $1 AND kind = 'player'`, r.toren.GetId()).Scan(&col, &row); err != nil {
+		t.Fatalf("read Toren's square: %v", err)
+	}
+	if _, err := r.mc(r.master).PaintMapCells(t.Context(), connect.NewRequest(&mapsv1.PaintMapCellsRequest{
+		CampaignId: r.campaignID, MapId: r.mapID, Layer: mapsv1.MapLayer_MAP_LAYER_LIGHT, Value: int32(mapsv1.LightLevel_LIGHT_LEVEL_BRIGHT),
+		Squares: []*mapsv1.MapSquare{{Col: col, Row: row}},
+	})); err != nil {
+		t.Fatalf("PaintMapCells() error = %v", err)
+	}
+	r.wantRoll(t, "a bright square in the combat", r.roll(t, r.caio, r.seen), "")
+	if _, err := r.h.pool.Exec(t.Context(), `UPDATE combatants SET grid_col = grid_col + 1 WHERE character_id = $1`, r.toren.GetId()); err != nil {
+		t.Fatalf("move Toren: %v", err)
+	}
+	r.wantRoll(t, "a dim square in the combat", r.roll(t, r.caio, r.seen), inDimText)
+}
+
+// The light of a character's square, and the mark, are told to nobody but that player and the master.
+func TestAnotherPlayerLearnsNothingOfTheRollersLight(t *testing.T) {
+	t.Parallel()
+	r := newLightRig(t)
+	r.wantRoll(t, "the roller", r.roll(t, r.caio, r.seen), inDimText)
+	ask := r.mustRequestGroup(t, func(q *playv1.RequestGroupCheckRequest) { q.SkillKey = perceiveKey })
+	r.mustRollGroup(t, r.caio, ask.GetId(), 9)
+	scene, err := r.ana.play.GetOpenScene(t.Context(), connect.NewRequest(&playv1.GetOpenSceneRequest{CampaignId: r.campaignID}))
+	if err != nil {
+		t.Fatalf("GetOpenScene() error = %v", err)
+	}
+	for who, read := range map[string]string{
+		"the scene":       jsonOf(scene.Msg),
+		"the group check": jsonOf(r.groupView(t, r.ana)),
+		"the map":         jsonOf(r.getMap(t, r.ana)),
+	} {
+		for _, word := range []string{"penumbra", "no escuro", "PERCEPTION_IN_DIM_LIGHT", "notBySight"} {
+			if strings.Contains(read, word) {
+				t.Errorf("Pensantus's player reads %q in %s: %s", word, who, read)
+			}
 		}
 	}
 }

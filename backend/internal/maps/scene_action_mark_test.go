@@ -45,28 +45,36 @@ func TestTheNotBySightMarkOfASceneAction(t *testing.T) {
 	if read(s.ana) {
 		t.Errorf("a player's map read carries the mark")
 	}
-	update := func(edit func(*mapsv1.UpdateSceneActionRequest)) (bool, error) {
-		res, err := s.update(s.master, a, edit)
-		return res.GetAction().GetNotBySight(), err
-	}
-	if marked, err := update(func(r *mapsv1.UpdateSceneActionRequest) { r.Name = new("Ouvir") }); err != nil || !marked {
-		t.Errorf("after a rename: mark = %v, %v; want it kept", marked, err)
-	}
-	if marked, err := update(func(r *mapsv1.UpdateSceneActionRequest) { r.NotBySight = new(false) }); err != nil || marked {
-		t.Errorf("after unmarking alone: mark = %v, %v; want none", marked, err)
-	}
-	if marked, err := update(func(r *mapsv1.UpdateSceneActionRequest) { r.NotBySight = new(true) }); err != nil || !marked {
-		t.Errorf("after marking alone: mark = %v, %v; want it", marked, err)
-	}
-	if _, err := update(func(r *mapsv1.UpdateSceneActionRequest) {
-		r.Key, r.NotBySight = new("skill:stealth"), new(true)
-	}); connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Errorf("marking a Stealth check: error = %v, want invalid_argument", err)
-	}
-	if marked, err := update(func(r *mapsv1.UpdateSceneActionRequest) { r.Key = new("skill:stealth") }); err != nil || marked {
-		t.Errorf("after the key changed: mark = %v, %v; want it cleared", marked, err)
-	}
-	if marked, err := update(func(r *mapsv1.UpdateSceneActionRequest) { r.Key = new("skill:perception") }); err != nil || marked {
-		t.Errorf("back to Perception: mark = %v, %v; want it to stay cleared", marked, err)
+}
+
+// An edit keeps the mark, sets it and clears it; a new key other than Perception takes it off.
+func TestAnEditKeepsOrClearsTheNotBySightMark(t *testing.T) {
+	t.Parallel()
+	s := newScenes(t, true)
+	a := s.master.addAction(s.campaign, s.mapID, s.point.GetId(), "skill:perception", "", 0)
+	for _, step := range []struct {
+		name string
+		edit func(*mapsv1.UpdateSceneActionRequest)
+		code connect.Code
+		mark bool
+	}{
+		{"marking alone", func(r *mapsv1.UpdateSceneActionRequest) { r.NotBySight = new(true) }, 0, true},
+		{"a rename", func(r *mapsv1.UpdateSceneActionRequest) { r.Name = new("Ouvir") }, 0, true},
+		{"unmarking alone", func(r *mapsv1.UpdateSceneActionRequest) { r.NotBySight = new(false) }, 0, false},
+		{"marking again", func(r *mapsv1.UpdateSceneActionRequest) { r.NotBySight = new(true) }, 0, true},
+		{"marking a Stealth check", func(r *mapsv1.UpdateSceneActionRequest) { r.Key, r.NotBySight = new("skill:stealth"), new(true) }, connect.CodeInvalidArgument, false},
+		{"a new key", func(r *mapsv1.UpdateSceneActionRequest) { r.Key = new("skill:stealth") }, 0, false},
+		{"back to Perception", func(r *mapsv1.UpdateSceneActionRequest) { r.Key = new("skill:perception") }, 0, false},
+	} {
+		res, err := s.update(s.master, a, step.edit)
+		if step.code != 0 {
+			if connect.CodeOf(err) != step.code {
+				t.Errorf("%s: error = %v, want %v", step.name, err, step.code)
+			}
+			continue
+		}
+		if err != nil || res.GetAction().GetNotBySight() != step.mark {
+			t.Errorf("%s: %v, %v; want the mark %v", step.name, res.GetAction(), err, step.mark)
+		}
 	}
 }

@@ -84,6 +84,10 @@ const (
 	SourcePoisonedCheck   = "poisoned_check"
 	SourceFrightenedCheck = "frightened_check"
 	SourcePerceptionDim   = "perception_dim"
+	// The light where the roller of a Perception check stands: dim light (or darkness seen through darkvision), and
+	// darkness it does not see through.
+	SourcePerceptionInDim  = "perception_in_dim_light"
+	SourcePerceptionInDark = "perception_in_darkness"
 	// Sunlight Sensitivity and Sunlight Weakness (SRD 5.1, Monsters): a creature in sunlight has
 	// disadvantage on its attack rolls (both traits), on the checks the sunlight spoils (the
 	// Sensitivity's Wisdom (Perception) checks that rely on sight; every ability check for the

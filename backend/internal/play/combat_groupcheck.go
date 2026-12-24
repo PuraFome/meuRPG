@@ -208,6 +208,7 @@ type groupAsk struct {
 	dc           int32
 	showDC       bool
 	group        *bool
+	notBySight   bool
 }
 
 // parseGroupAsk checks what a request for a group check says by itself, in the order the
@@ -235,7 +236,10 @@ func (s *Service) parseGroupAsk(msg *playv1.RequestGroupCheckRequest) (groupAsk,
 	if dc < 0 || dc > maxGroupCheckDC {
 		return groupAsk{}, connect.NewError(connect.CodeInvalidArgument, errors.New("dc must be 1 to 40, or 0 for none"))
 	}
-	return groupAsk{skill: skill, characterIDs: askedIDs, dc: dc, showDC: msg.GetShowDc(), group: msg.Group}, nil
+	if msg.GetNotBySight() && skill != skillPercept {
+		return groupAsk{}, connect.NewError(connect.CodeInvalidArgument, errors.New("only a skill:perception check can be marked as not relying on sight"))
+	}
+	return groupAsk{skill: skill, characterIDs: askedIDs, dc: dc, showDC: msg.GetShowDc(), group: msg.Group, notBySight: msg.GetNotBySight()}, nil
 }
 
 // RequestGroupCheck implements playv1connect.ContestServiceHandler.
@@ -301,7 +305,7 @@ func (s *Service) askGroupCheck(ctx context.Context, q *playdb.Queries, tx pgx.T
 		dcValue = &ask.dc
 	}
 	created, err := q.InsertGroupCheck(ctx, playdb.InsertGroupCheckParams{
-		GameSessionID: session.ID, SkillKey: ask.skill, Dc: dcValue, ShowDc: ask.showDC, IsGroup: isGroup, CreatedAt: s.now(),
+		GameSessionID: session.ID, SkillKey: ask.skill, Dc: dcValue, ShowDc: ask.showDC, IsGroup: isGroup, NotBySight: ask.notBySight, CreatedAt: s.now(),
 	})
 	if err != nil {
 		return groupCheckEvent{}, fmt.Errorf("ask the group check: %w", err)
@@ -442,7 +446,7 @@ func (s *Service) rollMember(ctx context.Context, q *playdb.Queries, tx pgx.Tx, 
 	if spec.floor, err = s.floorOfCharacter(ctx, tx, campaignID, characterID, kind, reliable); err != nil {
 		return err
 	}
-	spec.mode, err = s.checkModeOf(ctx, tx, campaignID, session.ID, characterID, check.SkillKey, ability, isCheck)
+	spec.mode, err = s.checkModeInLight(ctx, tx, campaignID, session.ID, characterID, check.SkillKey, ability, isCheck, check.NotBySight)
 	if err != nil {
 		return err
 	}
@@ -997,7 +1001,7 @@ func (s *Service) groupYourOption(ctx context.Context, campaignID string, check 
 	// The mode the roll will have, so a player with physical dice types the right
 	// number of faces.
 	ability, isCheck := shaping.CheckKey(check.SkillKey)
-	cm, err := s.checkModeOf(ctx, nil, campaignID, check.GameSessionID, characterID, check.SkillKey, ability, isCheck)
+	cm, err := s.checkModeInLight(ctx, nil, campaignID, check.GameSessionID, characterID, check.SkillKey, ability, isCheck, check.NotBySight)
 	if err != nil {
 		return nil, fmt.Errorf("work out the mode of the player's roll: %w", err)
 	}

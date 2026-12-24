@@ -14,7 +14,7 @@ const closeGroupCheck = `-- name: CloseGroupCheck :one
 UPDATE group_checks
 SET status = 'closed', passed = $3, closed_at = $4
 WHERE game_session_id = $1 AND id = $2
-RETURNING id, game_session_id, skill_key, dc, show_dc, status, passed, created_at, closed_at, is_group
+RETURNING id, game_session_id, skill_key, dc, show_dc, status, passed, created_at, closed_at, is_group, not_by_sight
 `
 
 type CloseGroupCheckParams struct {
@@ -43,6 +43,7 @@ func (q *Queries) CloseGroupCheck(ctx context.Context, arg CloseGroupCheckParams
 		&i.CreatedAt,
 		&i.ClosedAt,
 		&i.IsGroup,
+		&i.NotBySight,
 	)
 	return i, err
 }
@@ -125,7 +126,7 @@ func (q *Queries) GetContest(ctx context.Context, arg GetContestParams) (CombatC
 }
 
 const getGroupCheck = `-- name: GetGroupCheck :one
-SELECT id, game_session_id, skill_key, dc, show_dc, status, passed, created_at, closed_at, is_group FROM group_checks
+SELECT id, game_session_id, skill_key, dc, show_dc, status, passed, created_at, closed_at, is_group, not_by_sight FROM group_checks
 WHERE game_session_id = $1 AND id = $2
 `
 
@@ -148,6 +149,7 @@ func (q *Queries) GetGroupCheck(ctx context.Context, arg GetGroupCheckParams) (G
 		&i.CreatedAt,
 		&i.ClosedAt,
 		&i.IsGroup,
+		&i.NotBySight,
 	)
 	return i, err
 }
@@ -232,7 +234,7 @@ func (q *Queries) GetHold(ctx context.Context, grappledID string) (CombatHold, e
 }
 
 const getLatestGroupCheck = `-- name: GetLatestGroupCheck :one
-SELECT id, game_session_id, skill_key, dc, show_dc, status, passed, created_at, closed_at, is_group FROM group_checks
+SELECT id, game_session_id, skill_key, dc, show_dc, status, passed, created_at, closed_at, is_group, not_by_sight FROM group_checks
 WHERE game_session_id = $1
 ORDER BY created_at DESC, id DESC
 LIMIT 1
@@ -252,12 +254,13 @@ func (q *Queries) GetLatestGroupCheck(ctx context.Context, gameSessionID string)
 		&i.CreatedAt,
 		&i.ClosedAt,
 		&i.IsGroup,
+		&i.NotBySight,
 	)
 	return i, err
 }
 
 const getOpenGroupCheck = `-- name: GetOpenGroupCheck :one
-SELECT id, game_session_id, skill_key, dc, show_dc, status, passed, created_at, closed_at, is_group FROM group_checks
+SELECT id, game_session_id, skill_key, dc, show_dc, status, passed, created_at, closed_at, is_group, not_by_sight FROM group_checks
 WHERE game_session_id = $1 AND status = 'open'
 ORDER BY created_at DESC
 LIMIT 1
@@ -277,6 +280,7 @@ func (q *Queries) GetOpenGroupCheck(ctx context.Context, gameSessionID string) (
 		&i.CreatedAt,
 		&i.ClosedAt,
 		&i.IsGroup,
+		&i.NotBySight,
 	)
 	return i, err
 }
@@ -352,9 +356,9 @@ func (q *Queries) InsertContest(ctx context.Context, arg InsertContestParams) (C
 }
 
 const insertGroupCheck = `-- name: InsertGroupCheck :one
-INSERT INTO group_checks (game_session_id, skill_key, dc, show_dc, is_group, status, created_at)
-VALUES ($1, $2, $3, $4, $5, 'open', $6)
-RETURNING id, game_session_id, skill_key, dc, show_dc, status, passed, created_at, closed_at, is_group
+INSERT INTO group_checks (game_session_id, skill_key, dc, show_dc, is_group, status, created_at, not_by_sight)
+VALUES ($1, $2, $3, $4, $5, 'open', $6, $7)
+RETURNING id, game_session_id, skill_key, dc, show_dc, status, passed, created_at, closed_at, is_group, not_by_sight
 `
 
 type InsertGroupCheckParams struct {
@@ -364,6 +368,7 @@ type InsertGroupCheckParams struct {
 	ShowDc        bool
 	IsGroup       bool
 	CreatedAt     time.Time
+	NotBySight    bool
 }
 
 func (q *Queries) InsertGroupCheck(ctx context.Context, arg InsertGroupCheckParams) (GroupCheck, error) {
@@ -374,6 +379,7 @@ func (q *Queries) InsertGroupCheck(ctx context.Context, arg InsertGroupCheckPara
 		arg.ShowDc,
 		arg.IsGroup,
 		arg.CreatedAt,
+		arg.NotBySight,
 	)
 	var i GroupCheck
 	err := row.Scan(
@@ -387,6 +393,7 @@ func (q *Queries) InsertGroupCheck(ctx context.Context, arg InsertGroupCheckPara
 		&i.CreatedAt,
 		&i.ClosedAt,
 		&i.IsGroup,
+		&i.NotBySight,
 	)
 	return i, err
 }
@@ -604,7 +611,7 @@ func (q *Queries) ListGroupCheckMembers(ctx context.Context, groupCheckID string
 }
 
 const listGroupChecksOfSkill = `-- name: ListGroupChecksOfSkill :many
-SELECT id, game_session_id, skill_key, dc, show_dc, status, passed, created_at, closed_at, is_group FROM group_checks
+SELECT id, game_session_id, skill_key, dc, show_dc, status, passed, created_at, closed_at, is_group, not_by_sight FROM group_checks
 WHERE game_session_id = $1 AND skill_key = $2
 ORDER BY created_at DESC, id DESC
 LIMIT $3
@@ -638,6 +645,7 @@ func (q *Queries) ListGroupChecksOfSkill(ctx context.Context, arg ListGroupCheck
 			&i.CreatedAt,
 			&i.ClosedAt,
 			&i.IsGroup,
+			&i.NotBySight,
 		); err != nil {
 			return nil, err
 		}

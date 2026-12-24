@@ -1176,7 +1176,7 @@ func (c *sceneRollCall) checkAttempts(ctx context.Context, sessionID string, act
 // throw (SRD 5.1).
 func (c *sceneRollCall) modeAndBonus(ctx context.Context, sessionID string, action link.SceneAction, bonus int) (checkMode, int, error) {
 	ability, isCheck := shaping.CheckKey(action.Key)
-	cm, err := c.s.checkModeOf(ctx, c.tx, c.m.CampaignID, sessionID, c.out.who.ID, action.Key, ability, isCheck)
+	cm, err := c.s.checkModeInLight(ctx, c.tx, c.m.CampaignID, sessionID, c.out.who.ID, action.Key, ability, isCheck, action.NotBySight)
 	if err != nil {
 		return cm, 0, err
 	}

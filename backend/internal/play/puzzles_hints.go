@@ -319,7 +319,7 @@ func (h *hintTryTx) skill(ctx context.Context, plan *hintTryPlan) error {
 	}
 	plan.option = options[0]
 	ability, isCheck := shaping.CheckKey(key)
-	if plan.cm, err = h.s.checkModeOf(ctx, h.tx, h.m.CampaignID, h.session.ID, plan.who.ID, key, ability, isCheck); err != nil {
+	if plan.cm, err = h.s.checkModeInLight(ctx, h.tx, h.m.CampaignID, h.session.ID, plan.who.ID, key, ability, isCheck, false); err != nil {
 		return err
 	}
 	// The player's own Inspiration, over the circumstances of the check (the roller is the player, and the character theirs).

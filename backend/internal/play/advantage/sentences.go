@@ -244,6 +244,8 @@ var staticSentences = map[string]string{
 	combat.SourceRageStrength:     "Em fúria: vantagem em testes e testes de resistência de Força",
 	combat.SourceMagicResistance:  "Resistência à Magia: vantagem em testes de resistência contra magias e outros efeitos mágicos",
 	combat.SourcePerceptionDim:    "Você vê o chão em penumbra: desvantagem na Percepção",
+	combat.SourcePerceptionInDim:  "Você está na penumbra: desvantagem na Percepção",
+	combat.SourcePerceptionInDark: "Você está no escuro: desvantagem na Percepção",
 	combat.SourceExhaustionAttack: "Exaustão: desvantagem em jogadas de ataque",
 	combat.SourceExhaustionSave:   "Exaustão: desvantagem em testes de resistência",
 	combat.SourceExhaustionCheck:  "Exaustão: desvantagem em testes de habilidade",
