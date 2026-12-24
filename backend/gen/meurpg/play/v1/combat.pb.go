@@ -14940,7 +14940,7 @@ type RollAttackRequest struct {
 	// How far the target is, in a combat without a map: one of the `distances` of the attack. UNSPECIFIED takes BESIDE when the
 	// two stand beside each other, else IN_REACH; a melee attack with a reach of 5 ft, thrown or not, is then from beside (a thrown weapon that reaches farther is not).
 	// Only the master's choice takes the two apart: a player's IN_REACH or LONG on a target beside them is rolled from beside.
-	// A player's BESIDE on a target that is not beside them is `permission_denied`, but for a thrown melee weapon with a reach of 5 ft. BEYOND is refused to a player
+	// A player's BESIDE on a target that is not beside them is `permission_denied`, but for a melee weapon with a reach of 5 ft, thrown or not. BEYOND is refused to a player
 	// with TARGET_OUT_OF_REACH and warns the master (MASTER_RULE_REACH, with no missing_ft); nothing is rolled or spent.
 	// `invalid_argument` on a map, for LONG with an attack that has no long range, and for IN_REACH or LONG with a melee attack
 	// that reaches 5 ft and is not thrown. An opportunity attack takes none.

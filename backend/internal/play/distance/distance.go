@@ -148,7 +148,7 @@ func Twin(v playv1.AttackDistance) playv1.AttackDistance {
 	return v / twinUnit
 }
 
-// Held is the distance a hold kept, which nothing judges again. False for a number it did not keep.
+// Held is the distance a hold kept, which nothing judges again. True for any negative number: only numbers the server kept reach it.
 func (a Attack) Held(v playv1.AttackDistance) (Aim, bool) {
 	if v >= 0 {
 		return Aim{}, false
