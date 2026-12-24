@@ -264,7 +264,7 @@ describe('PrepareSpellsSheet', () => {
       { save: () => Promise.reject(new ConnectError('x', Code.Unavailable)) },
     );
     await t.press('Salvar magias');
-    expect(t.el.querySelector('[role=alert]')?.textContent).toContain('Não foi possível falar');
+    expect(t.el.querySelector('[role=alert]')?.textContent).toContain('A resposta não chegou');
     expect(t.close).not.toHaveBeenCalled();
   });
 
@@ -375,4 +375,115 @@ describe('PrepareSpellsSheet', () => {
     window.matchMedia = before;
     expect(configs[0].panelClass).toBe('mr-sheet-fit');
   });
+});
+
+describe('PrepareSpellsSheet: a save whose answer was lost', () => {
+  const LOST = 'A resposta não chegou. Toque em “Salvar magias” para conferir.';
+  const UNKNOWN =
+    'Não deu para saber se a lista foi salva. Toque em “Salvar magias” para conferir.';
+  const HALF = 'A lista que você salvou antes foi guardada; a mudança de agora, não.';
+  const unanswered = () => new ConnectError('x', Code.Unavailable);
+  const stale = () => new ConnectError('old', Code.Aborted);
+  const used = () =>
+    new ConnectError('no', Code.FailedPrecondition, undefined, [
+      {
+        desc: CharacterBlockedSchema,
+        value: { reason: CharacterBlockedReason.PREPARE_NEEDS_LONG_REST },
+      },
+    ]);
+  // "Curar Ferimentos" out and "Bom Fruto" in: what the first tap sends.
+  const SENT = ['spell:a', 'spell:m', 'spell:b'];
+  type Sheet = Awaited<ReturnType<typeof setup>>;
+  const alert = (t: Sheet) => t.el.querySelector('[role=alert]')?.textContent?.trim() ?? '';
+
+  async function lost(err: ConnectError = unanswered()) {
+    const t = await setup();
+    await t.toggle('Curar Ferimentos');
+    await t.toggle('Bom Fruto');
+    t.save.mockRejectedValueOnce(err);
+    await t.press('Salvar magias');
+    return t;
+  }
+  /** The next tap is refused, and the sheet read again holds `stored`. */
+  async function tapAgain(t: Sheet, err: ConnectError, stored: string[], over = {}) {
+    t.save.mockRejectedValueOnce(err);
+    t.load.mockResolvedValueOnce(vm({ revision: 8, stored, ...over }));
+    await t.press('Salvar magias');
+  }
+
+  for (const code of [
+    Code.Unavailable,
+    Code.DeadlineExceeded,
+    Code.Unknown,
+    Code.Internal,
+    Code.Canceled,
+  ]) {
+    it(`does not say that nothing was saved (${Code[code]})`, async () => {
+      const t = await lost(new ConnectError('x', code));
+      expect(alert(t)).toContain(LOST);
+      expect(t.text()).not.toContain('foi salvo');
+      expect(t.close).not.toHaveBeenCalled();
+    });
+  }
+
+  for (const [name, refusal] of [
+    ['a stale revision', stale],
+    ['the change already used', used],
+  ] as const) {
+    it(`closes as saved when ${name} hides the list it sent`, async () => {
+      const t = await lost();
+      await tapAgain(t, refusal(), ['spell:b', 'spell:m', 'spell:a', 'spell:k']);
+      expect(t.close).toHaveBeenCalledWith('saved');
+    });
+  }
+
+  it('reads an always-prepared spell in either list as no difference', async () => {
+    const t = await lost();
+    // "Enfeitiçar Pessoa" became always prepared meanwhile, and is stored.
+    const always = [{ ...option('e', 'Enfeitiçar Pessoa', 1), sourcePt: 'Círculo da Terra' }];
+    await tapAgain(t, stale(), [...SENT, 'spell:e', 'spell:k'], { always });
+    expect(t.close).toHaveBeenCalledWith('saved');
+  });
+
+  it('says the earlier list stayed and the change of now did not, with the marks kept', async () => {
+    const t = await lost();
+    await t.toggle('Alarme');
+    await tapAgain(t, stale(), SENT);
+    expect(alert(t)).toContain(HALF);
+    expect(t.close).not.toHaveBeenCalled();
+    expect(t.box('Alarme').checked).toBe(false);
+    t.save.mockRejectedValueOnce(used());
+    await t.press('Salvar magias');
+    expect(t.save).toHaveBeenLastCalledWith('camp', 'c1', ['spell:m', 'spell:b'], 8);
+    expect(alert(t)).toContain('Você já trocou as magias');
+  });
+
+  it('keeps its words when the stored list is another one', async () => {
+    const t = await lost();
+    await tapAgain(t, stale(), ['spell:a', 'spell:e']);
+    expect(alert(t)).toContain('Nada foi salvo: confira a lista');
+    expect(t.close).not.toHaveBeenCalled();
+  });
+
+  it('keeps its words for a list that was never unanswered', async () => {
+    const t = await setup();
+    await tapAgain(t, stale(), ['spell:a', 'spell:c', 'spell:m']);
+    expect(alert(t)).toContain('Nada foi salvo: confira a lista');
+    expect(t.close).not.toHaveBeenCalled();
+  });
+
+  for (const [name, refusal] of [
+    ['a stale revision', stale],
+    ['the change already used', used],
+  ] as const) {
+    it(`says it does not know when ${name} comes and the sheet cannot be read`, async () => {
+      const t = await lost();
+      t.save.mockRejectedValueOnce(refusal());
+      t.load.mockRejectedValueOnce(unanswered());
+      await t.press('Salvar magias');
+      expect(alert(t)).toContain(UNKNOWN);
+      expect(t.text()).not.toContain('Nada foi salvo');
+      expect(t.close).not.toHaveBeenCalled();
+    });
+  }
 });
