@@ -18,6 +18,9 @@ The content (the catalogue of effects, with their conditions, dice and modifiers
 In a running combat an effect is a `combatant_states` row of kind `effect` with its clock in rounds (`ends_round`, `ends_combatant_id`, `ends_phase`); outside a combat it is a `character_effects` row with its clock in game time (`seconds_left`).
 Taking a character into a combat (`effectsToCombat`, called by `addParticipants`) or ending the combat or removing the character (`effectsToCharacters`) moves the row, with the same id, inside the transaction.
 A monster's or a creature's effects have no outside home and end with the combat.
+An effect in a combat names the combatant of its caster (`source_id`), which is what ends it with the caster's concentration.
+A caster who comes in after its effects gets them: the effects with no source of its active casts, held by concentration or not, take its combatant, and the clock stays as it is (`linkCasters`, called by `settleJoined`; with two combatants of one NPC, the one that concentrates on the spell).
+Deleting that combatant (the undo of the entry, a removal) first takes the source off those effects, and anchors on the target a clock that was anchored on the caster (`casterLeaves`); in setup the concentration also goes back to the cast.
 A round is 6 seconds everywhere (`rules.SecondsPerRound`): seconds become `seconds / 6` rounds (rounded down, `roundsOfSeconds`) and rounds become `rounds * 6` seconds.
 `combatants` keeps what the effects leave on it, worked out again by `refreshCombatants` after every change: `conditions`, `effect_conditions`, `effect_ac_bonus`, `effect_ac_min`, `effect_climb`, `effect_speed_pct`, `effect_speed_add_ft`, `effect_no_action`, `effect_no_move`, `exhaustion_level`.
 The rolls and the speed read those, so the advantage rules see an effect's condition like any other.

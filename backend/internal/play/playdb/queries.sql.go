@@ -10911,6 +10911,24 @@ func (q *Queries) SetCharacterEffectSeconds(ctx context.Context, arg SetCharacte
 	return err
 }
 
+const setCombatEffectsSource = `-- name: SetCombatEffectsSource :exec
+UPDATE combatant_states
+SET source_id = $2::UUID
+WHERE encounter_id = $1 AND kind = 'effect' AND source_id IS NULL AND group_id = $3::UUID
+`
+
+type SetCombatEffectsSourceParams struct {
+	EncounterID string
+	Source      string
+	CastID      string
+}
+
+// The caster of a casting is in the combat: the effects of the casting that have no source get its combatant.
+func (q *Queries) SetCombatEffectsSource(ctx context.Context, arg SetCombatEffectsSourceParams) error {
+	_, err := q.db.Exec(ctx, setCombatEffectsSource, arg.EncounterID, arg.Source, arg.CastID)
+	return err
+}
+
 const setCombatantAcBonus = `-- name: SetCombatantAcBonus :exec
 UPDATE combatants
 SET ac_bonus = $2
@@ -13358,6 +13376,26 @@ type SyncNPCSpellUseParams struct {
 // starts fresh.
 func (q *Queries) SyncNPCSpellUse(ctx context.Context, arg SyncNPCSpellUseParams) error {
 	_, err := q.db.Exec(ctx, syncNPCSpellUse, arg.Key, arg.ID)
+	return err
+}
+
+const takeSourceOffCombatEffects = `-- name: TakeSourceOffCombatEffects :exec
+UPDATE combatant_states
+SET source_id = CASE WHEN source_id = $1::UUID THEN NULL ELSE source_id END,
+    ends_combatant_id = CASE WHEN ends_combatant_id = $1::UUID THEN combatant_id ELSE ends_combatant_id END
+WHERE group_id = $2::UUID AND kind = 'effect' AND combatant_id <> $1::UUID
+  AND (source_id = $1::UUID OR ends_combatant_id = $1::UUID)
+`
+
+type TakeSourceOffCombatEffectsParams struct {
+	Leaver string
+	CastID string
+}
+
+// The caster of a casting leaves the combat and its row is deleted: the effects of the casting on the others lose it as
+// their source, and a clock anchored on it is anchored on their target. The foreign keys would delete them with it.
+func (q *Queries) TakeSourceOffCombatEffects(ctx context.Context, arg TakeSourceOffCombatEffectsParams) error {
+	_, err := q.db.Exec(ctx, takeSourceOffCombatEffects, arg.Leaver, arg.CastID)
 	return err
 }
 

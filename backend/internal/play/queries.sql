@@ -2128,6 +2128,21 @@ JOIN encounters e ON e.id = cs.encounter_id
 WHERE cs.group_id = $1 AND cs.kind = 'effect' AND e.status <> 'ended'
 ORDER BY cs.created_at, cs.id;
 
+-- name: SetCombatEffectsSource :exec
+-- The caster of a casting is in the combat: the effects of the casting that have no source get its combatant.
+UPDATE combatant_states
+SET source_id = sqlc.arg(source)::UUID
+WHERE encounter_id = $1 AND kind = 'effect' AND source_id IS NULL AND group_id = sqlc.arg(cast_id)::UUID;
+
+-- name: TakeSourceOffCombatEffects :exec
+-- The caster of a casting leaves the combat and its row is deleted: the effects of the casting on the others lose it as
+-- their source, and a clock anchored on it is anchored on their target. The foreign keys would delete them with it.
+UPDATE combatant_states
+SET source_id = CASE WHEN source_id = sqlc.arg(leaver)::UUID THEN NULL ELSE source_id END,
+    ends_combatant_id = CASE WHEN ends_combatant_id = sqlc.arg(leaver)::UUID THEN combatant_id ELSE ends_combatant_id END
+WHERE group_id = sqlc.arg(cast_id)::UUID AND kind = 'effect' AND combatant_id <> sqlc.arg(leaver)::UUID
+  AND (source_id = sqlc.arg(leaver)::UUID OR ends_combatant_id = sqlc.arg(leaver)::UUID);
+
 -- name: DeleteCharacterEffectsOfSpell :many
 -- The same spell cast again on a character replaces the first (SRD 5.1, Combining Magical
 -- Effects): the effects of the other castings go.
