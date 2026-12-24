@@ -12,7 +12,8 @@ type HitText struct {
 	// More says the text says more than those parts: the card shows the SRD's words.
 	More bool
 	// After says there is something after the hit that the app does not resolve: the master is reminded of it.
-	// Another figure of the damage and a choice in place of the damage are More and not After.
+	// Another figure of the damage, a choice in place of the damage, what happens only to an object nobody wears or
+	// carries, and whom the save is for (a size limit, an exclusion) are More and not After.
 	After bool
 }
 
@@ -51,6 +52,10 @@ var (
 		regexp.MustCompile(`If the [a-z]+ scores a critical hit, it rolls damage dice three times, instead of twice`),
 		regexp.MustCompile(`Instead of dealing damage, the [a-z]+ can grapple the target \(escape DC \d+\)`),
 	}
+	// hitObjectRe is what a hit does to an object nobody wears or carries: nothing happens to a creature.
+	hitObjectRe = regexp.MustCompile(`If the target is a flammable object that isn't being worn or carried, [^.]*`)
+	// hitSaveForRe says whom the save is asked of: a size limit, or the creatures it leaves out.
+	hitSaveForRe = regexp.MustCompile(`If the target is a (?:[A-Z][a-z]+ or smaller )?creature(?: other than an? [a-z]+(?: or (?:an? )?[a-z]+)?)?,`)
 	// hitFillerRe is what is left of a sentence once its parts are out: joining words and marks.
 	hitFillerRe = regexp.MustCompile(`If the target is a creature\b|\b(?:and|or|it|the target|Until this grapple ends)\b|[\s.,/]+`)
 )
@@ -58,10 +63,11 @@ var (
 // ReadHitText reads an attack's text against its plan. A text with no "Hit:" says nothing more.
 func ReadHitText(p ActionPlan) HitText {
 	left := hitTextLeft(p)
-	return HitText{
-		More:  saysSomething(left),
-		After: saysSomething(cutHitParts(left, hitOtherDamageRes)),
+	after := hitObjectRe.ReplaceAllString(cutHitParts(left, hitOtherDamageRes), "")
+	if p.Save != nil {
+		after = hitSaveForRe.ReplaceAllString(after, "")
 	}
+	return HitText{More: saysSomething(left), After: saysSomething(after)}
 }
 
 // hitTextLeft is the text of the hit with the plan's parts cut out.

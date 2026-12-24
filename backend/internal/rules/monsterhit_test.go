@@ -12,7 +12,6 @@ var remindedAttacks = []string{
 	"aboleth#tentacle",
 	"ankheg#bite",
 	"balor#whip",
-	"barbed-devil#hurl-flame",
 	"bearded-devil#beard",
 	"bearded-devil#glaive",
 	"black-pudding#pseudopod",
@@ -28,8 +27,6 @@ var remindedAttacks = []string{
 	"erinyes#longbow",
 	"ettercap#web",
 	"fire-elemental#touch",
-	"ghast#claws",
-	"ghoul#claws",
 	"giant-centipede#bite",
 	"giant-rat-diseased#bite",
 	"giant-spider#bite",
@@ -37,11 +34,9 @@ var remindedAttacks = []string{
 	"giant-wasp#sting",
 	"giant-wolf-spider#bite",
 	"gibbering-mouther#bites",
-	"gladiator#shield-bash",
 	"gray-ooze#pseudopod",
 	"homunculus#bite",
 	"horned-devil#tail",
-	"horned-devil#hurl-flame",
 	"kraken#bite",
 	"lamia#intoxicating-touch",
 	"magmin#touch",
@@ -83,8 +78,13 @@ var remindedAttacks = []string{
 }
 
 // cardTextOnlyAttacks say more than their plan too, with nothing to remind: another figure of the damage, a note on
-// the damage, or a choice in place of it.
+// the damage, a choice in place of it, an effect on objects alone, or whom the save is for.
 var cardTextOnlyAttacks = []string{
+	"barbed-devil#hurl-flame",
+	"horned-devil#hurl-flame",
+	"ghast#claws",
+	"ghoul#claws",
+	"gladiator#shield-bash",
 	"balor#longsword",
 	"djinni#scimitar",
 	"druid#quarterstaff",
