@@ -341,3 +341,46 @@ describe('the parts of a weapon cantrip hit in the log (#868)', () => {
     expect(line.notes?.map(clean)).toContain('Adaga 1d4 (2) + 3 = 5');
   });
 });
+
+describe('the log line of the lasting effect a feature offered on a hit (#869)', () => {
+  const line = (over: object = {}, master = false) =>
+    logLine(
+      create(CombatLogEntrySchema, {
+        id: 'f',
+        kind: CombatLogKind.HIT_RIDER,
+        actorLabel: 'Mirela',
+        targetLabel: 'Goblin 2',
+        key: 'feature',
+        hitRider: {
+          choice: HitRiderChoice.APPLY,
+          result: HitRiderLogResult.APPLIED,
+          sourceNamePt: 'Frio nos Ossos',
+          ...over,
+        } as never,
+      }),
+      '',
+      { master, players: new Set(['Mirela']) },
+    )!;
+
+  it.each([
+    [{}, ' usou Frio nos Ossos em Goblin 2: aplicado'],
+    [
+      { result: HitRiderLogResult.SAVED },
+      ' usou Frio nos Ossos em Goblin 2: Goblin 2 passou no teste',
+    ],
+    [
+      { result: HitRiderLogResult.FAILED },
+      ' usou Frio nos Ossos em Goblin 2: Goblin 2 falhou no teste; aplicado',
+    ],
+    [{ sourceNamePt: '' }, ' usou uma característica em Goblin 2: aplicado'],
+    [{ choice: HitRiderChoice.DECLINE }, ' dispensou Frio nos Ossos em Goblin 2'],
+  ])('says what the effect did, with no move (%o)', (over, said) => {
+    expect(clean(line(over).text)).toBe(said);
+  });
+
+  it("adds the reason an immune target got nothing on the master's line, which alone carries it", () => {
+    expect(clean(line({ noEffectPt: 'o alvo é imune à condição' }, true).text)).toBe(
+      ' usou Frio nos Ossos em Goblin 2: aplicado, sem efeito (o alvo é imune à condição)',
+    );
+  });
+});

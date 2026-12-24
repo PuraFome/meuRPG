@@ -1,130 +1,32 @@
-import { type MessageInitShape, create } from '@bufbuild/protobuf';
 import { Code, ConnectError } from '@connectrpc/connect';
 
 import {
   CombatantKind,
-  CombatantSide,
-  CombatLogEntrySchema,
-  CombatLogKind,
   EncounterMode,
   EncounterStatus,
   HitRiderChoice,
-  HitRiderKind,
   HitRiderLogResult,
-  HitRiderOfferSchema,
   EncounterBlockedReason,
   EncounterBlockedSchema,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
-import { combatant, encounter } from '../../../core/combat/combat-testing';
+import { combatant } from '../../../core/combat/combat-testing';
 import { settle } from '../../../../test-settle';
 import { mountCombatView } from './combat-view-testing';
+import {
+  fight,
+  g1,
+  g2,
+  line,
+  type Line,
+  mirela,
+  type Offer,
+  offer,
+  open,
+  plain,
+  pull,
+} from './combat-view-riders-testing';
 
 // The push or the pull a hit offers (#869): the card on the player's page, its answers and its ends.
-
-const plain = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').trim();
-
-const mirela = combatant({
-  id: 'm',
-  label: 'Mirela',
-  kind: CombatantKind.PLAYER,
-  side: CombatantSide.PARTY,
-  characterId: 'mc',
-  mine: true,
-});
-const g1 = combatant({ id: 'g1', label: 'Goblin 1' });
-const g2 = combatant({ id: 'g2', label: 'Goblin 2' });
-
-type Offer = ReturnType<typeof create<typeof HitRiderOfferSchema>>;
-
-const offer = (over: MessageInitShape<typeof HitRiderOfferSchema> = {}): Offer =>
-  create(HitRiderOfferSchema, {
-    id: 'r1',
-    kind: HitRiderKind.FEATURE,
-    attackerId: 'm',
-    targetId: 'g2',
-    actionKey: 'invocation:repelling-blast',
-    actionNamePt: 'Explosão Repulsiva',
-    hitId: 'h1',
-    hitNumber: 1,
-    choice: HitRiderChoice.PUSH,
-    maxFt: 10,
-    ...over,
-  });
-
-const pull = (over: MessageInitShape<typeof HitRiderOfferSchema> = {}) =>
-  offer({
-    id: 'r2',
-    actionKey: 'feature:puxao-sombrio@mesa',
-    actionNamePt: 'Puxão Sombrio',
-    choice: HitRiderChoice.PULL,
-    ...over,
-  });
-
-const fight = (hitRiders: Offer[], over: object = {}) =>
-  encounter({
-    combatants: [mirela, g1, g2],
-    currentCombatantId: 'm',
-    hitRiders,
-    ...over,
-  });
-
-/** A log line of an answered offer of a feature. */
-const line = (id: string, rider: object = {}, targetId = 'g2') =>
-  create(CombatLogEntrySchema, {
-    id,
-    kind: CombatLogKind.HIT_RIDER,
-    key: 'feature',
-    actorId: 'm',
-    actorLabel: 'Mirela',
-    targetId,
-    targetLabel: targetId === 'g2' ? 'Goblin 2' : 'Goblin 1',
-    hitRider: {
-      choice: HitRiderChoice.PUSH,
-      result: HitRiderLogResult.APPLIED,
-      sourceNamePt: 'Explosão Repulsiva',
-      pushedFt: 10,
-      ...rider,
-    },
-  });
-
-type Line = ReturnType<typeof line>;
-
-async function open(
-  hitRiders: Offer[],
-  opts: {
-    over?: object;
-    lines?: () => Line[];
-    use?: (...args: unknown[]) => unknown;
-    master?: boolean;
-  } = {},
-) {
-  const view = mountCombatView({
-    master: opts.master,
-    enc: fight(hitRiders, opts.over),
-    api: {
-      log: () => ({ rounds: [{ round: 2, entries: opts.lines?.() ?? [] }], undoableEventId: '' }),
-      useHitRider: opts.use ?? (() => fight([], opts.over)),
-    },
-  });
-  const { el, fixture, state } = view;
-  await settle(fixture, 3);
-  const cards = () => [...el.querySelectorAll<HTMLElement>('[data-testid="hit-rider"]')];
-  const button = (name: string, within: ParentNode = el) =>
-    [...within.querySelectorAll('button')].find((b) => plain(b.textContent) === name)!;
-  const tap = async (b: HTMLElement) => {
-    b.click();
-    await settle(fixture, 4);
-  };
-  let revision = 1;
-  const next = async (riders: Offer[], over: object = {}) => {
-    state.apply(fight(riders, { ...opts.over, revision: ++revision, ...over }));
-    await settle(fixture, 4);
-  };
-  const text = () => plain(el.textContent);
-  /** The sent requests: rider id, choice and distance. */
-  const sent = () => view.callsOf('useHitRider').map((c) => (c.args as unknown[]).slice(2, 5));
-  return { ...view, cards, button, tap, next, text, sent };
-}
 
 describe('CombatView: the card of a push or a pull (#869)', () => {
   it('draws its own neutral card, with the push sentence and the longest distance chosen', async () => {

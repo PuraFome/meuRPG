@@ -10,6 +10,7 @@ import {
   CombatantSide,
   DiceRollSchema,
   EncounterMode,
+  HitRiderChoice,
   HitRiderKind,
   HitRiderOfferSchema,
   TargetInReachSchema,
@@ -224,5 +225,17 @@ describe('AttackSheet: the hit effect that keeps waiting after a miss (#577)', (
     await attack(AttackOutcome.MISS);
     expect(left(el).join('|')).toContain('Falta decidir: Explosão Repulsiva e Puxão Sombrio.');
     expect(plain(el.textContent)).not.toContain('Onda de Choque');
+  });
+
+  it('names a push and a lasting effect still to decide (#869)', async () => {
+    const { el, attack } = open(
+      [],
+      [
+        rider('r1', 'Explosão Repulsiva'),
+        rider('r2', 'Frio nos Ossos', { choice: HitRiderChoice.APPLY }),
+      ],
+    );
+    await attack(AttackOutcome.MISS);
+    expect(left(el).join('|')).toContain('Falta decidir: Explosão Repulsiva e Frio nos Ossos.');
   });
 });
