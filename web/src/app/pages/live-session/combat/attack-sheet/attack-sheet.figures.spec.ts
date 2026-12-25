@@ -7,6 +7,7 @@ import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1
 import {
   AttackDistance,
   CombatantKind,
+  EncounterMode,
   GetTurnOptionsResponseSchema,
   OpportunityOfferSchema,
   PendingDamageSchema,
@@ -38,11 +39,12 @@ const sword = create(AttackSchema, {
   figureInForce: first,
 });
 
-function open(attack: Attack, over: Partial<AttackSheetData> = {}) {
+function open(attack: Attack, over: Partial<AttackSheetData> = {}, mode = EncounterMode.GRID) {
   const rollAttack = vi.fn().mockRejectedValue(new Error('stop'));
   const state = new CombatState();
   state.apply(
     encounter({
+      mode,
       combatants: [
         combatant({ id: 'w', label: 'Wight' }),
         combatant({ id: 'p', label: 'Brisa', kind: CombatantKind.PLAYER }),
@@ -168,6 +170,41 @@ describe('AttackSheet: the damage figure', () => {
     }
   });
 
+  describe('a thrown weapon with reach, the target not beside', () => {
+    const javelin = create(AttackSchema, {
+      key: 'javelin',
+      namePt: 'Azagaia',
+      melee: true,
+      longRangeFt: 120,
+      damage: '2d6+2',
+      damageTypePt: 'cortante',
+      appFigure: { kind: DamageFigureKind.THROWN, damage: '1d6+2' },
+    });
+    const targets = [{ combatantId: 't', label: 'Vex', thrownFigure: true }];
+    const said = (over: object, mode = EncounterMode.THEATRE) =>
+      open(
+        javelin,
+        { targets, ...over } as unknown as Partial<AttackSheetData>,
+        mode,
+      ).el.textContent!.replace(/\u00a0/g, ' ');
+
+    it.each([
+      ['an opportunity attack', { asReaction: true, opportunity: opportunity() }],
+      ['a reaction by hand', { asReaction: true }],
+    ])('rolls the melee dice on %s without a map, and the sheet says them', (_, over) => {
+      const text = said(over);
+      expect(text).not.toContain('1d6 + 2');
+      expect(text).not.toContain('Arremessada');
+      expect(text).toContain('2d6 + 2 cortante');
+    });
+
+    it('says the throw on an attack of the turn, on the familiar’s and on a map', () => {
+      expect(said({})).toContain('1d6 + 2');
+      expect(said({ asReaction: true, givenUpAttack: true })).toContain('1d6 + 2');
+      expect(said({ asReaction: true }, EncounterMode.GRID)).toContain('1d6 + 2');
+    });
+  });
+
   it('asks no die of the flat damage of an opportunity attack of the master', () => {
     const t = open(sword, opportunityData(CombatantKind.NPC));
     flatHit(t);
@@ -197,6 +234,10 @@ describe('AttackSheet: the damage figure', () => {
     t.fixture.detectChanges();
   }
 });
+
+function opportunity() {
+  return { offerId: 'o', targetId: 't', targetLabel: 'Vex', byMaster: true };
+}
 
 /** What the page's own function hands the sheet for an opportunity attack the master rolls. */
 function opportunityData(kind: CombatantKind): Partial<AttackSheetData> {
