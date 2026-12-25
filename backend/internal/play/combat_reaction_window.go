@@ -265,6 +265,9 @@ func (s *Service) closeWindow(ctx context.Context, c *combatTx, w playdb.Reactio
 	if err != nil {
 		return w, fmt.Errorf("close a reaction window: %w", err)
 	}
+	if err := c.q.RestartReactionWindowsAfter(ctx, playdb.RestartReactionWindowsAfterParams{EncounterID: c.enc.ID, GroupID: w.GroupID, CreatedAt: c.now, Seq: closed.Seq}); err != nil {
+		return w, fmt.Errorf("start the wait of the windows after it: %w", err)
+	}
 	c.hits.keep(closed)
 	c.reactionNotes = append(c.reactionNotes, reactionNote{window: closed, byItself: status == windowClosed, reason: reason, spentOn: spentOn})
 	return closed, nil

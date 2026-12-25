@@ -10661,14 +10661,19 @@ func (q *Queries) ReopenHitRiders(ctx context.Context, arg ReopenHitRidersParams
 
 const reopenReactionWindow = `-- name: ReopenReactionWindow :exec
 UPDATE reaction_windows
-SET status = 'open', closed_reason = NULL, outcome = NULL, answered_at = NULL
-WHERE id = $1 AND NOT (status = 'answered' AND reactor_id IS NULL AND closed_reason IS NOT DISTINCT FROM 'trigger_gone')
+SET status = 'open', closed_reason = NULL, outcome = NULL, answered_at = NULL, created_at = $1
+WHERE id = $2 AND NOT (status = 'answered' AND reactor_id IS NULL AND closed_reason IS NOT DISTINCT FROM 'trigger_gone')
 `
 
-// The undo of a reaction's answer: the window waits again. Not the answered one whose reactor left (KeepAnsweredWindowsOfLeaver):
+type ReopenReactionWindowParams struct {
+	CreatedAt time.Time
+	ID        string
+}
+
+// The undo of a reaction's answer: the window waits again, from created_at on (its turn to be answered starts over). Not the answered one whose reactor left (KeepAnsweredWindowsOfLeaver):
 // nobody could answer it.
-func (q *Queries) ReopenReactionWindow(ctx context.Context, id string) error {
-	_, err := q.db.Exec(ctx, reopenReactionWindow, id)
+func (q *Queries) ReopenReactionWindow(ctx context.Context, arg ReopenReactionWindowParams) error {
+	_, err := q.db.Exec(ctx, reopenReactionWindow, arg.CreatedAt, arg.ID)
 	return err
 }
 
@@ -10716,6 +10721,30 @@ WHERE ch.id = npc_spell_use.character_id AND ch.campaign_id = $1
 // The table's long rest: every hand-made NPC of the campaign gets its slots, its uses and its Legendary Resistance back.
 func (q *Queries) ResetNPCSpellUseOfCampaign(ctx context.Context, campaignID *string) error {
 	_, err := q.db.Exec(ctx, resetNPCSpellUseOfCampaign, campaignID)
+	return err
+}
+
+const restartReactionWindowsAfter = `-- name: RestartReactionWindowsAfter :exec
+UPDATE reaction_windows SET created_at = $1
+WHERE encounter_id = $2 AND group_id = $3 AND status = 'open' AND seq > $4
+`
+
+type RestartReactionWindowsAfterParams struct {
+	CreatedAt   time.Time
+	EncounterID string
+	GroupID     string
+	Seq         int64
+}
+
+// A window closed: the turn to answer passes on, so the wait of the open windows of its group after it starts now. created_at
+// is when a window's turn came (RN-31); seq, not it, orders them.
+func (q *Queries) RestartReactionWindowsAfter(ctx context.Context, arg RestartReactionWindowsAfterParams) error {
+	_, err := q.db.Exec(ctx, restartReactionWindowsAfter,
+		arg.CreatedAt,
+		arg.EncounterID,
+		arg.GroupID,
+		arg.Seq,
+	)
 	return err
 }
 
@@ -13014,16 +13043,30 @@ func (q *Queries) SetPuzzleArchived(ctx context.Context, arg SetPuzzleArchivedPa
 }
 
 const setReactionHoldState = `-- name: SetReactionHoldState :exec
-UPDATE reaction_holds SET state = $2 WHERE id = $1
+WITH hold AS (
+    UPDATE reaction_holds AS h SET state = $2 WHERE h.id = $3
+    RETURNING h.encounter_id, h.actor_id, h.state
+), windows AS (
+    UPDATE reaction_windows AS w SET created_at = $1::TIMESTAMPTZ
+    FROM hold
+    WHERE hold.state = 'dropped' AND w.encounter_id = hold.encounter_id AND w.reactor_id = hold.actor_id
+      AND w.kind = 'readied' AND w.status = 'open'
+)
+UPDATE opportunity_offers AS o SET answered_at = $1::TIMESTAMPTZ
+FROM hold
+WHERE hold.state = 'dropped' AND o.encounter_id = hold.encounter_id AND o.reactor_id = hold.actor_id AND o.state = 'pending'
 `
 
 type SetReactionHoldStateParams struct {
-	ID    string
-	State string
+	RestartedAt time.Time
+	State       string
+	ID          string
 }
 
+// The held action goes on or is dropped. A dropped one may leave its actor's READIED window or opportunity offer to be asked
+// again: its wait starts at restarted_at, not when it was first asked (RN-31).
 func (q *Queries) SetReactionHoldState(ctx context.Context, arg SetReactionHoldStateParams) error {
-	_, err := q.db.Exec(ctx, setReactionHoldState, arg.ID, arg.State)
+	_, err := q.db.Exec(ctx, setReactionHoldState, arg.RestartedAt, arg.State, arg.ID)
 	return err
 }
 

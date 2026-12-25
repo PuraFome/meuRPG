@@ -1729,7 +1729,20 @@ SELECT * FROM reaction_holds WHERE encounter_id = $1 AND id = $2;
 SELECT * FROM reaction_holds WHERE encounter_id = $1 AND group_id = $2;
 
 -- name: SetReactionHoldState :exec
-UPDATE reaction_holds SET state = $2 WHERE id = $1;
+-- The held action goes on or is dropped. A dropped one may leave its actor's READIED window or opportunity offer to be asked
+-- again: its wait starts at restarted_at, not when it was first asked (RN-31).
+WITH hold AS (
+    UPDATE reaction_holds AS h SET state = sqlc.arg(state) WHERE h.id = sqlc.arg(id)
+    RETURNING h.encounter_id, h.actor_id, h.state
+), windows AS (
+    UPDATE reaction_windows AS w SET created_at = sqlc.arg(restarted_at)::TIMESTAMPTZ
+    FROM hold
+    WHERE hold.state = 'dropped' AND w.encounter_id = hold.encounter_id AND w.reactor_id = hold.actor_id
+      AND w.kind = 'readied' AND w.status = 'open'
+)
+UPDATE opportunity_offers AS o SET answered_at = sqlc.arg(restarted_at)::TIMESTAMPTZ
+FROM hold
+WHERE hold.state = 'dropped' AND o.encounter_id = hold.encounter_id AND o.reactor_id = hold.actor_id AND o.state = 'pending';
 
 -- name: ListHeldReactionHolds :many
 SELECT * FROM reaction_holds WHERE encounter_id = $1 AND state = 'held' ORDER BY created_at, id;
@@ -1769,6 +1782,12 @@ UPDATE reaction_windows
 SET status = $2, closed_reason = $3, outcome = $4, answered_at = $5
 WHERE id = $1 AND status = 'open'
 RETURNING *;
+
+-- name: RestartReactionWindowsAfter :exec
+-- A window closed: the turn to answer passes on, so the wait of the open windows of its group after it starts now. created_at
+-- is when a window's turn came (RN-31); seq, not it, orders them.
+UPDATE reaction_windows SET created_at = sqlc.arg(created_at)
+WHERE encounter_id = sqlc.arg(encounter_id) AND group_id = sqlc.arg(group_id) AND status = 'open' AND seq > sqlc.arg(seq);
 
 -- name: SetReactionWindowStep :one
 -- The answer asks one more thing: the window stays open at its second step, with
@@ -1914,11 +1933,11 @@ USING characters ch
 WHERE ch.id = npc_spell_use.character_id AND ch.campaign_id = $1;
 
 -- name: ReopenReactionWindow :exec
--- The undo of a reaction's answer: the window waits again. Not the answered one whose reactor left (KeepAnsweredWindowsOfLeaver):
+-- The undo of a reaction's answer: the window waits again, from created_at on (its turn to be answered starts over). Not the answered one whose reactor left (KeepAnsweredWindowsOfLeaver):
 -- nobody could answer it.
 UPDATE reaction_windows
-SET status = 'open', closed_reason = NULL, outcome = NULL, answered_at = NULL
-WHERE id = $1 AND NOT (status = 'answered' AND reactor_id IS NULL AND closed_reason IS NOT DISTINCT FROM 'trigger_gone');
+SET status = 'open', closed_reason = NULL, outcome = NULL, answered_at = NULL, created_at = sqlc.arg(created_at)
+WHERE id = sqlc.arg(id) AND NOT (status = 'answered' AND reactor_id IS NULL AND closed_reason IS NOT DISTINCT FROM 'trigger_gone');
 
 -- name: CloseOpenReactionWindowsOfPending :exec
 -- The undo of a damage takes back the windows it opened (a concentration save, a

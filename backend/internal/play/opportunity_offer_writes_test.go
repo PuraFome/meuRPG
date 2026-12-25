@@ -29,6 +29,8 @@ var questionWrites = map[string]string{
 	"SetReactionWindowStep":             "keeps the window open at its next step, so its question keeps waiting",
 	"SetReactionWindowTrigger":          "keeps the window open, so its question keeps waiting",
 	"ReopenReactionWindow":              "opens an answered window again, which no question names",
+	"RestartReactionWindowsAfter":       "moves the start of the wait of open windows, which keep waiting",
+	"SetReactionHoldState":              "moves the start of the wait of the actor's windows and offers, which keep waiting",
 	"KeepAnsweredWindowsOfLeaver":       "takes the reactor off answered windows, which no question waits for",
 
 	// inspiration_holds

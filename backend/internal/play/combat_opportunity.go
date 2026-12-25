@@ -441,9 +441,9 @@ func (s *Service) publishReturned(ctx context.Context, campaignID string, d *enc
 }
 
 // offerWaits puts an offer back to pending, with no attack: the undo of its
-// answer. An offer that is gone (the combatant left the fight) is skipped.
+// answer. answered_at of a pending offer is when it was put back: its wait starts then. An offer that is gone (the combatant left the fight) is skipped.
 func offerWaits(ctx context.Context, c *combatTx, offerID string) error {
-	if _, err := c.q.SetOpportunityOfferState(ctx, playdb.SetOpportunityOfferStateParams{ID: offerID, State: offerPending}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	if _, err := c.q.SetOpportunityOfferState(ctx, playdb.SetOpportunityOfferStateParams{ID: offerID, State: offerPending, AnsweredAt: &c.now}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return fmt.Errorf("put back the opportunity offer: %w", err)
 	}
 	return nil

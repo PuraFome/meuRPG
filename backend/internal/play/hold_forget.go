@@ -181,7 +181,7 @@ func dropHeldAction(ctx context.Context, c *combatTx, h playdb.ReactionHold) err
 			return err
 		}
 	}
-	if err := c.q.SetReactionHoldState(ctx, playdb.SetReactionHoldStateParams{ID: h.ID, State: "dropped"}); err != nil {
+	if err := c.q.SetReactionHoldState(ctx, playdb.SetReactionHoldStateParams{ID: h.ID, State: "dropped", RestartedAt: c.now}); err != nil {
 		return fmt.Errorf("drop a held action: %w", err)
 	}
 	return nil
