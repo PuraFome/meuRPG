@@ -41,8 +41,8 @@ export interface AutoPassContext {
   readonly held?: () => ReadonlySet<string>;
 }
 
-/** The offers of an opportunity attack that a player's character answers, which pass after 30 s like any optional reaction,
- * without the ones whose attack waits. */
+/** The offers of an opportunity attack that a player answers (for their character or their creature), which pass after 30 s like
+ * any optional reaction, without the ones whose attack waits. */
 export function autoPassOffers(e: Encounter): OpportunityOffer[] {
   return offersToAnswer(e).filter((o) => !reactorIsMasters(e, o) && !attackWaits(e, o));
 }
@@ -107,7 +107,7 @@ export function masterWaitNote(
  */
 export class MasterAutoPass {
   private readonly windowsClock = new AutoPassClock();
-  /** The same clock for the opportunity attacks a player's character may take and has not answered. */
+  /** The same clock for the opportunity attacks a player's character or creature may take and has not answered. */
   private readonly offersClock = new AutoPassClock();
   private readonly now = signal(Date.now());
   /** The monotonic clock of the readied wait (`performance.now()`): a step of the wall clock does not move the 120 s. */

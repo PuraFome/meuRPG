@@ -36,7 +36,8 @@ export function isOpen(w: ReactionWindow): boolean {
 /**
  * A player's question that came to the master (`unanswered`: 10 s without an answer, C8-04). A readied action's window never does: the
  * server flags every window of a player that is 10 s old whenever the combat is sent again (the mark of the map is one such change),
- * but this one keeps its own clock (30 s, then the 2 min of the map) and its own buttons, and the table still waits for the player.
+ * but this one keeps its own buttons, and the table still waits for the player. The automatic pass counts on for a late window of
+ * either kind.
  */
 export function cameToMaster(w: ReactionWindow): boolean {
   return w.unanswered && w.kind !== ReactionKind.READIED;

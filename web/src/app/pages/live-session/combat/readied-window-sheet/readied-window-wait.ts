@@ -16,7 +16,7 @@ import {
 } from '../../../../core/combat/readied-wait';
 import { ReleaseMark } from '../../../../core/combat/release-mark';
 import { ReleaseWatch } from '../../../../core/combat/release-watch';
-import { passesAlone } from '../../../../core/combat/wait-age';
+import { latestWindow, passesAlone } from '../../../../core/combat/wait-age';
 import type { ReadiedWindowSheetData } from './readied-window-data';
 
 /** What the wait reads of the sheet around it. */
@@ -164,7 +164,8 @@ export class ReadiedWindowWait {
    * choice, so the server is told they are at it (`MarkReactionRolling`) and the longer wait counts from now. Best effort.
    */
   choosing(): void {
-    if (this.choosingTold || !passesAlone(this.data.window)) {
+    const w = latestWindow(this.data.state.encounter(), this.data.window);
+    if (this.choosingTold || !passesAlone(w)) {
       return;
     }
     this.choosingTold = true;

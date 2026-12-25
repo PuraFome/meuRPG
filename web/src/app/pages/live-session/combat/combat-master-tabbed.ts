@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import type { Encounter } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { Fold } from '../../../shared/fold/fold';
@@ -34,6 +34,7 @@ export type CombatMasterTabbedReads = Pick<
   | 'offers'
   | 'otherOwed'
   | 'owed'
+  | 'owesReactionOnly'
   | 'phone'
   | 'setCover'
   | 'setSunlight'
@@ -77,4 +78,10 @@ export class CombatMasterTabbed {
   readonly encounter = input.required<Encounter>();
   readonly layout = input.required<MasterLayout>();
   readonly mapTabs = input.required<CombatMapTabs>();
+
+  /** The tag's owed line: with only the target's reaction owed, the wait says it instead, with its clock. */
+  protected readonly owedTag = computed(() => {
+    const r = this.reads();
+    return r.owesReactionOnly() && r.waitNote() ? null : r.owed();
+  });
 }

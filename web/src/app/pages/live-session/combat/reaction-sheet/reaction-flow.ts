@@ -14,7 +14,7 @@ import {
   type ReactionAnswer,
 } from '../../../../core/combat/combat-client-types';
 import { combatErrorMessage, encounterBlocked } from '../../../../core/combat/combat-errors';
-import { passesAlone } from '../../../../core/combat/wait-age';
+import { latestWindow, passesAlone } from '../../../../core/combat/wait-age';
 import type { SlotAfter } from '../../../../core/combat/reactions';
 import { ActionKey } from '../../../../core/connect/idempotency';
 import { ExtraDiceState } from '../../../../core/effects/extra-dice-state';
@@ -111,7 +111,8 @@ export class ReactionFlow {
    */
   goRoll(): void {
     this.step.set('roll');
-    const w = this.host.asked();
+    // As the combat has it now: a window that was queued when the sheet opened has its start only in a later read.
+    const w = latestWindow(this.host.data.state.encounter(), this.host.asked());
     if (this.rollingAt() !== null || !passesAlone(w)) {
       return;
     }
