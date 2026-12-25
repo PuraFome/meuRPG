@@ -188,11 +188,15 @@ describe('AttackSheet: the damage figure', () => {
         mode,
       ).el.textContent!.replace(/\u00a0/g, ' ');
 
-    it.each([
-      ['an opportunity attack', { asReaction: true, opportunity: opportunity() }],
-      ['a reaction by hand', { asReaction: true }],
-    ])('rolls the melee dice on %s without a map, and the sheet says them', (_, over) => {
-      const text = said(over);
+    // The head of an opportunity attack says who and what it costs, never the dice: there is only the throw to leave out.
+    it('says no throw on an opportunity attack without a map', () => {
+      const text = said({ asReaction: true, opportunity: opportunity() });
+      expect(text).not.toContain('1d6 + 2');
+      expect(text).not.toContain('Arremessada');
+    });
+
+    it('says the melee dice and no throw on a reaction by hand without a map', () => {
+      const text = said({ asReaction: true });
       expect(text).not.toContain('1d6 + 2');
       expect(text).not.toContain('Arremessada');
       expect(text).toContain('2d6 + 2 cortante');

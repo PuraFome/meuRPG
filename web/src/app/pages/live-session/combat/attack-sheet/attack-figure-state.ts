@@ -11,6 +11,7 @@ import {
 } from '../../../../core/combat/attack-figures';
 import { isPlayer } from '../../../../core/combat/combat-view';
 import { withDistance } from '../../../../core/combat/reach-mark';
+import { isTheatre } from '../../../../core/combat/theatre';
 import { headingDetail } from './attack-heading';
 import { REACTION_REACH_FT } from './attack-sheet-view';
 import type { AttackState } from './attack-state';
@@ -21,6 +22,9 @@ export class SheetFigure {
   readonly kind = computed(() => this.tapped() ?? inForce(this.s.data.attack));
   /** The chosen target is past the melee reach of a thrown attack. */
   readonly thrown = computed(() => {
+    if (meleeReaction(this.s)) {
+      return false;
+    }
     const target = this.s.data.targets.find((t) => t.combatantId === this.s.targetId());
     return !!target && withDistance(target, this.distance()).thrownFigure;
   });
@@ -67,6 +71,13 @@ export class SheetFigure {
   private attacker() {
     return attackerOf(this.s);
   }
+}
+
+/** Without a map, an opportunity attack and a reaction by hand take no distance, and the server rolls them as melee
+ * attacks; the familiar's takes one, and a throw back is not one of these. */
+function meleeReaction({ data }: AttackState): boolean {
+  const { asReaction, givenUpAttack, catchWindowId, state } = data;
+  return !!asReaction && !givenUpAttack && !catchWindowId && isTheatre(state.encounter());
 }
 
 const attackerOf = ({ data }: AttackState) =>
