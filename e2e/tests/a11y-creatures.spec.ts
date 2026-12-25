@@ -690,7 +690,7 @@ async function scanMonsterScreens(browser: Browser, colorScheme: 'light' | 'dark
     await m.keyboard.press('Escape');
     await expectScreenPasses(m, `Combate com monstros, a ordem do mestre ${where}`);
     await openSessionPage(p, campaignId);
-    await expect(p.getByText('Bandido 2').first()).toBeVisible();
+    await expect(p.getByText('Bandido', { exact: true }).first()).toBeVisible(); // shown alone, "Bandido 2" is plain "Bandido"
     await expectScreenPasses(p, `Combate com monstros, o jogador ${where}`);
 
     // They fall and the combat ends: the XP by each ND.

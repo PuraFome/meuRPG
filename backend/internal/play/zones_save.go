@@ -265,6 +265,9 @@ func (s *Service) zoneAnswerBack(ctx context.Context, c *combatTx, cs []playdb.C
 			return fmt.Errorf("hide the combatant again: %w", err)
 		}
 	}
+	if err := relabelBack(ctx, c, ev.Relabeled); err != nil {
+		return err
+	}
 	if ev.Favor && reactor.CharacterID != "" {
 		// The master's question about that spend has nothing left to refund.
 		if err := favorBackOfRoll(ctx, c.q, c.session.CampaignID, reactor.CharacterID, ev.FavorPrompt); err != nil {

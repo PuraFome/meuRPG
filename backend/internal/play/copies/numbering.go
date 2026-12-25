@@ -1,0 +1,157 @@
+package copies
+
+import (
+	"cmp"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+)
+
+// The numbers of the copies the players read have no gap made by a copy the master hides. A copy read once keeps its
+// label for good, and no two copies have one label.
+
+// Copy is a combatant as the numbering reads it, and as the undo of a change of label keeps it. Unread is the name,
+// without a number, of a copy no player has read yet; nil once it was shown.
+type Copy struct {
+	ID     string  `json:"id"`
+	Label  string  `json:"label"`
+	Unread *string `json:"unread,omitempty"`
+	Hidden bool    `json:"-"`
+}
+
+// Change is what Plan changes in one copy: how it was and how it is.
+type Change struct{ Was, Now Copy }
+
+// Base is the name the labels of name are numbered on: a long name is cut to leave room for the number.
+func Base(name string) string {
+	if utf8.RuneCountInString(name) > MaxLabel-4 {
+		return string([]rune(name)[:MaxLabel-4])
+	}
+	return name
+}
+
+// Unread is what a copy of name keeps when it comes in: its base name when hidden, nil when shown.
+func Unread(name string, hidden bool) *string {
+	if !hidden {
+		return nil
+	}
+	return new(Base(name))
+}
+
+// Join gives the labels of count copies that come into the combat of rows: shown ones are numbered after the labels read,
+// hidden ones after all of them.
+func Join(name string, count int, hidden bool, rows []Copy) []string {
+	taken := make(map[string]bool, len(rows))
+	for _, r := range rows {
+		if hidden || r.Unread == nil {
+			taken[r.Label] = true
+		}
+	}
+	return Labels(name, count, taken)
+}
+
+// Plan says what changes once copies were shown, or came in shown. The unread copies that are not hidden now keep their
+// labels when, with the ones read, no lower number of their name is missing; else they are numbered after the ones read,
+// in the order of their numbers. Then an unread hidden copy whose label is taken moves to the lowest number free.
+func Plan(rows []Copy) []Change {
+	read := map[string]bool{}
+	var names []string
+	shown := map[string][]Copy{}
+	for _, r := range rows {
+		switch {
+		case r.Unread == nil:
+			read[r.Label] = true
+		case !r.Hidden:
+			if shown[*r.Unread] == nil {
+				names = append(names, *r.Unread)
+			}
+			shown[*r.Unread] = append(shown[*r.Unread], r)
+		}
+	}
+	var out []Change
+	for _, name := range names {
+		out = append(out, show(name, shown[name], read)...)
+	}
+	return append(out, move(rows, read)...)
+}
+
+// show reads the copies of one name shown together, adding their labels to read.
+func show(name string, group []Copy, read map[string]bool) []Change {
+	slices.SortStableFunc(group, func(a, b Copy) int { return cmp.Compare(number(a.Label, name), number(b.Label, name)) })
+	keep := gapless(name, group, read)
+	var labels []string
+	if keep {
+		for _, c := range group {
+			read[c.Label] = true
+		}
+	} else {
+		labels = Labels(name, len(group), read)
+	}
+	out := make([]Change, len(group))
+	for i, c := range group {
+		now := Copy{ID: c.ID, Label: c.Label}
+		if !keep {
+			now.Label = labels[i]
+		}
+		out[i] = Change{Was: c, Now: now}
+	}
+	return out
+}
+
+// gapless says whether the group can keep its labels: none is taken, by label or by number, and every number of name up
+// to the group's highest is one of a copy read or of the group.
+func gapless(name string, group []Copy, read map[string]bool) bool {
+	there := map[uint64]bool{}
+	for label := range read {
+		if label == name || numberedCopy(label, name) {
+			there[number(label, name)] = true
+		}
+	}
+	highest := uint64(0)
+	for _, c := range group {
+		n := number(c.Label, name)
+		if read[c.Label] || there[n] {
+			return false
+		}
+		there[n], highest = true, max(highest, n)
+	}
+	for n := uint64(1); n <= highest; n++ {
+		if !there[n] {
+			return false
+		}
+	}
+	return true
+}
+
+// number is the number of a copy's label: the plain name counts as 1.
+func number(label, name string) uint64 {
+	n, err := strconv.ParseUint(strings.TrimPrefix(label, name+" "), 10, 32)
+	if err != nil {
+		return 1
+	}
+	return n
+}
+
+// move numbers again the unread hidden copies whose label a copy read has.
+func move(rows []Copy, read map[string]bool) []Change {
+	taken := make(map[string]bool, len(rows))
+	for label := range read {
+		taken[label] = true
+	}
+	hidden := func(c Copy) bool { return c.Hidden && c.Unread != nil }
+	for _, r := range rows {
+		if hidden(r) {
+			taken[r.Label] = true
+		}
+	}
+	var out []Change
+	for _, r := range rows {
+		if hidden(r) && read[r.Label] {
+			now := r
+			now.Label = Labels(*r.Unread, 1, taken)[0]
+			out = append(out, Change{Was: r, Now: now})
+		}
+	}
+	return out
+}

@@ -12,6 +12,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/command"
 	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
+	"github.com/PuraFome/meuRPG/backend/internal/play/copies"
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
 	"github.com/PuraFome/meuRPG/backend/internal/play/featurestate"
 	"github.com/PuraFome/meuRPG/backend/internal/play/floors"
@@ -611,6 +612,8 @@ type actionEvent struct {
 	// Fell are the combatants the action's falls put Prone on: its undo takes it off, and its log line names those the
 	// reader may read (fellRead).
 	Fell []string `json:"fell,omitempty"`
+	// Relabeled are the copies the action gave another label, as they were: its undo gives it back. Sent to nobody.
+	Relabeled []copies.Copy `json:"relabeled,omitempty"`
 	// FollowUps are the effects the ended ones left behind (Haste's lethargy), and
 	// FollowUpLines the IDs of their "added" lines, written before the action's own event:
 	// its undo, which puts the ended effects back, takes these away, rows and lines.

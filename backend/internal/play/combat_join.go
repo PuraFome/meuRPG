@@ -1,6 +1,7 @@
 package play
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -175,14 +176,13 @@ func errCharacterNotFound() error {
 	return connect.NewError(connect.CodeNotFound, errors.New("character not found"))
 }
 
-// joining is a join in progress: the combat's squares and tokens, the labels taken, and the
-// combatants there are and the ones added.
+// joining is a join in progress: the combat's squares and tokens, and the combatants there
+// are and the ones added.
 type joining struct {
 	grid   link.Grid
 	tokens []link.TokenPosition
 	// terrain is read only when a creature of more than one square joins.
 	terrain grid.Terrain
-	taken   map[string]bool
 	all     []playdb.Combatant
 	added   []playdb.Combatant
 }
@@ -195,7 +195,7 @@ type joining struct {
 // one there). existing are
 // the combatants already in the combat.
 func (s *Service) addParticipants(ctx context.Context, c *combatTx, grid link.Grid, existing []playdb.Combatant, parts []planned) (order, added []playdb.Combatant, err error) {
-	j := joining{grid: grid, taken: make(map[string]bool, len(existing)), all: slices.Clone(existing)}
+	j := joining{grid: grid, all: slices.Clone(existing)}
 	if c.enc.MapID != nil {
 		if j.tokens, err = s.maps.MapTokens(ctx, c.tx, *c.enc.MapID); err != nil {
 			return nil, nil, fmt.Errorf("read the tokens: %w", err)
@@ -205,9 +205,6 @@ func (s *Service) addParticipants(ctx context.Context, c *combatTx, grid link.Gr
 				return nil, nil, err
 			}
 		}
-	}
-	for _, e := range existing {
-		j.taken[e.Label] = true
 	}
 	for _, p := range parts {
 		if err := s.joinParticipant(ctx, c, &j, p); err != nil {
@@ -224,21 +221,9 @@ func (s *Service) addParticipants(ctx context.Context, c *combatTx, grid link.Gr
 	return s.settleJoined(ctx, c, &j)
 }
 
-// participantLabels names the copies of a participant: a player by its character, an NPC by
-// the name of its monster when it has one.
-func participantLabels(p planned, taken map[string]bool) []string {
-	switch {
-	case p.char.Player:
-		return copies.Labels(p.char.Name, 1, taken)
-	case p.name != "":
-		return copies.Labels(p.name, p.count, taken)
-	}
-	return copies.Labels(p.char.Name, p.count, taken)
-}
-
-// joinParticipant inserts the copies of one participant.
+// joinParticipant inserts the copies of one participant, named by its monster's name when it has one, else by its character's.
 func (s *Service) joinParticipant(ctx context.Context, c *combatTx, j *joining, p planned) error {
-	for i, label := range participantLabels(p, j.taken) {
+	for i, label := range copies.Join(cmp.Or(p.name, p.char.Name), p.count, p.hidden, copiesOf(j.all)) {
 		row, err := s.joinRow(c, j, p, i, label)
 		if err != nil {
 			return err
@@ -260,7 +245,7 @@ func (s *Service) joinRow(c *combatTx, j *joining, p planned, i int, label strin
 		EncounterID: c.enc.ID, CharacterID: p.char.ID, Label: label, Kind: kindNPC, Hidden: p.hidden,
 		InitiativeBonus: clamp32(p.char.InitiativeBonus, -20, 40), OrderIndex: clamp32(len(j.all), 0, math.MaxInt32),
 		SpeedFt: clamp32(p.char.SpeedFt, 0, 600), CreatedAt: c.now,
-		Hovers: p.char.Hovers,
+		Hovers: p.char.Hovers, UnreadName: copies.Unread(cmp.Or(p.name, p.char.Name), p.hidden),
 		// Copied from the sheet, like the speed: the side, size and fly speed
 		// that decide who it can pass, and the jump limits (MR-034, RN-21).
 		Side: sideOfKind(kindNPC), Size: sizeKey(p.char.Size), SpeedFlyFt: clamp32(p.char.SpeedFlyFt, 0, 600),
@@ -377,6 +362,9 @@ func (s *Service) joinOwnCreatures(ctx context.Context, c *combatTx, j *joining,
 // settleJoined puts everybody in the turn order and returns it with the combatants added, as
 // they are now in the order.
 func (s *Service) settleJoined(ctx context.Context, c *combatTx, j *joining) (order, added []playdb.Combatant, err error) {
+	if err := relabel(ctx, c); err != nil {
+		return nil, nil, err
+	}
 	if err := s.effectsToCombat(ctx, c, j.all, j.added); err != nil {
 		return nil, nil, err
 	}
@@ -392,6 +380,48 @@ func (s *Service) settleJoined(ctx context.Context, c *combatTx, j *joining) (or
 		j.added[i] = order[slices.IndexFunc(order, func(o playdb.Combatant) bool { return o.ID == a.ID })]
 	}
 	return order, j.added, nil
+}
+
+// copiesOf is the combatants as the numbering reads them.
+func copiesOf(cs []playdb.Combatant) []copies.Copy {
+	out := make([]copies.Copy, len(cs))
+	for i, o := range cs {
+		out[i] = copies.Copy{ID: o.ID, Label: o.Label, Unread: o.UnreadName, Hidden: o.Hidden}
+	}
+	return out
+}
+
+// relabel writes the labels that change once a copy was shown or came in shown (copies.Plan), and keeps what each had
+// for the undo.
+func relabel(ctx context.Context, c *combatTx) error {
+	cs, err := c.q.ListCombatants(ctx, c.enc.ID)
+	if err != nil {
+		return fmt.Errorf("list the combatants: %w", err)
+	}
+	for _, change := range copies.Plan(copiesOf(cs)) {
+		c.relabeled = append(c.relabeled, change.Was)
+		if err := setLabel(ctx, c, change.Now); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// relabelBack gives the copies the labels they had before an action, the last change first.
+func relabelBack(ctx context.Context, c *combatTx, was []copies.Copy) error {
+	for _, w := range slices.Backward(was) {
+		if err := setLabel(ctx, c, w); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func setLabel(ctx context.Context, c *combatTx, w copies.Copy) error {
+	if err := c.q.SetCombatantLabel(ctx, playdb.SetCombatantLabelParams{ID: w.ID, Label: w.Label, UnreadName: w.Unread}); err != nil {
+		return fmt.Errorf("set the combatant's label: %w", err)
+	}
+	return nil
 }
 
 func tokenOf(tokens []link.TokenPosition, characterID string) (link.TokenPosition, bool) {
