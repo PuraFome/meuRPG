@@ -52,16 +52,14 @@ type Shot struct {
 const loadingProperty = "weapon-property:loading"
 
 // LoadingLine is what the loading property reads of an attack line: its key, the weapon it is made with when that is
-// another key (a cantrip made with a weapon), the ammunition it fires and the weapon's properties.
+// another key (a cantrip made with a weapon) and the weapon's properties.
 type LoadingLine struct {
-	Key, Weapon, Ammunition string
-	Properties              []string
+	Key, Weapon string
+	Properties  []string
 }
 
-// loads says a shot of the line is limited: a weapon with loading that fires ammunition.
-func (l LoadingLine) loads() bool {
-	return l.Ammunition != "" && slices.Contains(l.Properties, loadingProperty)
-}
+// loads says a shot of the line is limited: the weapon has loading.
+func (l LoadingLine) loads() bool { return slices.Contains(l.Properties, loadingProperty) }
 
 func (l LoadingLine) weapon() string { return cmp.Or(l.Weapon, l.Key) }
 
@@ -84,7 +82,7 @@ func LoadingSpent(lines []LoadingLine, line LoadingLine, shots []Shot) bool {
 
 // loadingLine is what LoadingSpent reads of a sheet attack.
 func loadingLine(a rules.Attack) LoadingLine {
-	return LoadingLine{Key: a.Key, Weapon: a.WeaponKey, Ammunition: a.AmmunitionKey, Properties: a.Properties}
+	return LoadingLine{Key: a.Key, Weapon: a.WeaponKey, Properties: a.Properties}
 }
 
 // loadingSpent is LoadingSpent for an attack of the sheet.

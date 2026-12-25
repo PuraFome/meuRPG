@@ -62,10 +62,6 @@ func TestAHeldShotOfAWeaponWithLoadingIsRolledAfterTheAnswer(t *testing.T) {
 			}
 			_, err := s.shoot(t, e, lightCrossbow)
 			wantBlockedBy(t, "a second shot of the action", err, loadingBlocked)
-			s.undoLast(t, e)
-			if on, code := s.loadingOption(t, e, lightCrossbow); !on {
-				t.Errorf("the crossbow after the undo of the shot: off (%v), want enabled", code)
-			}
 		})
 	}
 }

@@ -4,7 +4,7 @@ import "github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 
 // loadingLine is what the loading property reads of an attack line.
 func loadingLine(a Attack) combat.LoadingLine {
-	return combat.LoadingLine{Key: a.Key, Weapon: a.WeaponKey, Ammunition: a.Ammunition, Properties: a.Properties}
+	return combat.LoadingLine{Key: a.Key, Weapon: a.WeaponKey, Properties: a.Properties}
 }
 
 // LoadingSpent says the weapon of the attack shot all it may in the present action (combat.LoadingSpent).

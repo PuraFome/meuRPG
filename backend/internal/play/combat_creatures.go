@@ -72,7 +72,7 @@ func (s *Service) bareSheetOf(ctx context.Context, tx pgx.Tx, campaignID string,
 			sheet.ArmorClass = int(*c.MageArmorAc)
 		}
 		if err == nil {
-			sheet.AttacksReplaced, err = s.attacksReplaced(ctx, tx, campaignID, c)
+			sheet.AttacksReplaced, err = s.attacksReplaced(ctx, tx, campaignID, c, turnEvents(ctx, s.queriesIn(tx), c.EncounterID))
 		}
 		return sheet, err
 	}
@@ -96,10 +96,11 @@ func (s *Service) optionsOf(ctx context.Context, tx pgx.Tx, campaignID string, c
 		if turn.FrenzyReady, err = s.frenzyReadyIn(ctx, tx, c); err != nil {
 			return nil, err
 		}
-		if turn.AttacksReplaced, err = s.attacksReplaced(ctx, tx, campaignID, c); err != nil {
+		events := turnEvents(ctx, s.queriesIn(tx), c.EncounterID)
+		if turn.AttacksReplaced, err = s.attacksReplaced(ctx, tx, campaignID, c, events); err != nil {
 			return nil, err
 		}
-		if turn.Shots, err = readTurn(ctx, s.queriesIn(tx), c.EncounterID, c.ID, statblock.ShotsInTurn); err != nil {
+		if turn.Shots, err = statblock.ShotsInTurn(events, c.ID, c.AttacksMade); err != nil {
 			return nil, err
 		}
 		if opts, err = s.roster.CombatTurnOptions(ctx, tx, campaignID, c.CharacterID, turn); err != nil {

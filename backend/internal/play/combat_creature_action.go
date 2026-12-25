@@ -340,7 +340,7 @@ func (f *creatureFlow) stepLeft(ctx context.Context) (bool, error) {
 	if err != nil || !ok {
 		return false, err
 	}
-	taken, err := readTurn(ctx, f.c.q, f.c.enc.ID, f.actor.ID, statblock.TakenInTurn)
+	taken, err := statblock.TakenInTurn(turnEvents(ctx, f.c.q, f.c.enc.ID), f.actor.ID)
 	return err == nil && combat.StepAllowed(plan, taken, f.plan.Key, int(f.actor.AttacksMade)), err
 }
 

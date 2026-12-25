@@ -74,7 +74,7 @@ func (f *attackFlow) loadingEconomy(ctx context.Context, frenzy bool) (combat.Bo
 	if err != nil || kind != combat.BonusNone {
 		return kind, err
 	}
-	shots, err := readTurn(ctx, f.c.q, f.attacker.EncounterID, f.attacker.ID, statblock.ShotsInTurn)
+	shots, err := statblock.ShotsInTurn(turnEvents(ctx, f.c.q, f.attacker.EncounterID), f.attacker.ID, f.attacker.AttacksMade)
 	if err == nil && f.sheet.LoadingSpent(f.attack, shots) {
 		err = errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WEAPON_LOADING, "this weapon loads: it shot all it may in this action")
 	}

@@ -30,12 +30,33 @@ type takenEvent struct {
 	UndoneAlso []string        `json:"undone_also"`
 }
 
+// Rows are the combat's events, newest first: At gives the i-th of N.
+type Rows struct {
+	N  int
+	At func(i int) (id, kind string, payload []byte)
+}
+
+// Events reads them. One that reads once (sync.OnceValues) serves every reading of a turn.
+type Events func() (Rows, error)
+
+func (e Events) read() (Rows, error) {
+	rows, err := e()
+	if err != nil {
+		return rows, fmt.Errorf("read what the turn did: %w", err)
+	}
+	return rows, nil
+}
+
 // TakenInTurn counts, by key, the stat block actions that are no attack roll the combatant used in the turn that is on:
-// since the latest start of a turn, the undone ones left out. event gives the combat's i-th event of n, newest first.
-func TakenInTurn(n int, event func(i int) (id, kind string, payload []byte), actorID string) (map[string]int, error) {
+// since the latest start of a turn, the undone ones left out.
+func TakenInTurn(events Events, actorID string) (map[string]int, error) {
+	rows, err := events.read()
+	if err != nil {
+		return nil, err
+	}
 	taken, undone := map[string]int{}, []string{}
-	for i := range n {
-		id, kind, payload := event(i)
+	for i := range rows.N {
+		id, kind, payload := rows.At(i)
 		if kind == eventTurnEnded || kind == eventCombatBegun {
 			break
 		}
@@ -63,15 +84,27 @@ type shotEvent struct {
 	AsReaction bool  `json:"as_reaction"`
 	ExtraUsed  bool  `json:"extra_used"`
 	SpendCost  int32 `json:"spend_cost"`
+	Reaction   struct {
+		Hold bool `json:"hold"`
+	} `json:"reaction"`
 }
 
 // ShotsInTurn gives the combatant's attack rolls of the present action: since the latest start of a turn or Action
-// Surge of theirs, the undone ones left out. event is as TakenInTurn's.
-func ShotsInTurn(n int, event func(i int) (id, kind string, payload []byte), actorID string) ([]combat.Shot, error) {
+// Surge of theirs, the undone ones left out. A held action is no roll: nothing of it happened yet. attacksMade is the
+// combatant's count of attacks: each roll of the action raises it and Action Surge clears it, so at 0 there is no shot
+// of the present action and the events are not read.
+func ShotsInTurn(events Events, actorID string, attacksMade int32) ([]combat.Shot, error) {
+	if attacksMade == 0 {
+		return nil, nil
+	}
+	rows, err := events.read()
+	if err != nil {
+		return nil, err
+	}
 	var shots []combat.Shot
 	var undone []string
-	for i := range n {
-		id, kind, payload := event(i)
+	for i := range rows.N {
+		id, kind, payload := rows.At(i)
 		if kind == eventTurnEnded || kind == eventCombatBegun {
 			break
 		}
@@ -85,7 +118,7 @@ func ShotsInTurn(n int, event func(i int) (id, kind string, payload []byte), act
 		switch {
 		case kind == eventActionUndone:
 			undone = append(append(undone, ev.Undone), ev.UndoneAlso...)
-		case ev.Actor != actorID || slices.Contains(undone, id):
+		case ev.Actor != actorID || ev.Reaction.Hold || slices.Contains(undone, id):
 		case kind == eventAttackRolled:
 			shots = append(shots, combat.Shot{Key: ev.Key, Bonus: ev.AsBonus, Reaction: ev.AsReaction, Extra: ev.ExtraUsed, Legendary: ev.SpendCost > 0})
 		case ev.Key == actionSurge:
