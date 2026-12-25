@@ -1,9 +1,11 @@
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
 import { NotesClient } from '../../core/notes/notes-client';
 import { FakeNotesClient, note, scene } from '../../core/notes/notes-testing';
 import { UnsavedForms } from '../leave-question/unsaved-forms';
 import { NotesPanel } from './notes-panel';
+import { NotesSelect } from './notes-select';
 import { nextTurn } from '../../../test-settle';
 
 describe('NotesPanel (the character sheet)', () => {
@@ -173,5 +175,24 @@ describe('NotesPanel (the character sheet)', () => {
     expect(forms.where()).toBeNull();
     type('O ferreiro mentiu');
     expect(forms.where()).toBe('nas anotações');
+  });
+
+  it('counts a note with only its scene changed, and not one put back (#1811)', async () => {
+    const { el, fixture, button, settle } = await setup();
+    const forms = TestBed.inject(UnsavedForms);
+    button('Nova anotação').click();
+    await settle();
+    // The last select is the form's; the list's filter goes while the form is open.
+    const select = () =>
+      fixture.debugElement.queryAll(By.directive(NotesSelect)).at(-1)!
+        .componentInstance as NotesSelect;
+    const opened = select().value();
+    select().valueChange.emit('s1');
+    await settle();
+    expect(el.querySelector('.np__form-t')).not.toBeNull();
+    expect(forms.where()).toBe('nas anotações');
+    select().valueChange.emit(opened);
+    await settle();
+    expect(forms.where()).toBeNull();
   });
 });

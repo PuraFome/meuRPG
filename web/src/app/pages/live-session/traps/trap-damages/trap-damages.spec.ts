@@ -10,6 +10,9 @@ import { CombatClient } from '../../../../core/combat/combat-client';
 import { TrapsClient } from '../../../../core/traps/traps-client';
 import type { VitalsVm } from '../../../../core/play/live-session.types';
 import { TrapDamages, parseAmount } from './trap-damages';
+import { CombatantKind } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { CombatState } from '../../../../core/combat/combat-state';
+import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 
 const damage = (extra = {}) =>
@@ -197,6 +200,65 @@ describe('TrapDamages', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(region.textContent).not.toContain('se concentra');
+  });
+
+  it('asks the save of the combatant when the running combat holds the concentration (#1830)', async () => {
+    const asks: unknown[][] = [];
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: TrapsClient,
+          useValue: { applyDamage: async () => ({ concentrationDc: 10, concentrationCastId: '' }) },
+        },
+        {
+          provide: CombatClient,
+          useValue: fakeCombatClient({
+            askConcentrationSave: async (...args: unknown[]) => (
+              asks.push(args.slice(0, 4)),
+              { encounter: undefined }
+            ),
+          }),
+        },
+        { provide: CastingClient, useValue: {} },
+      ],
+    });
+    const state = new CombatState();
+    state.apply(
+      encounter({
+        id: 'enc',
+        revision: 1,
+        combatants: [
+          combatant({
+            id: 'cb',
+            label: 'Toren',
+            characterId: 'ct',
+            kind: CombatantKind.PLAYER,
+            concentrationSpell: 'spell:moonbeam',
+            concentrationSpellNamePt: 'Raio Lunar',
+          }),
+        ],
+      }),
+    );
+    const fixture = TestBed.createComponent(TrapDamages);
+    fixture.componentRef.setInput('damages', [damage()]);
+    fixture.componentRef.setInput('campaignId', 'c');
+    fixture.componentRef.setInput('combat', state);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const press = async (label: string) => {
+      Array.from(el.querySelectorAll('button'))
+        .find((b) => b.textContent?.includes(label))!
+        .click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    await press('Aplicar 7 de dano');
+    expect(el.querySelector('.td__said')!.textContent).toContain(
+      'Toren se concentra em Raio Lunar.',
+    );
+    expect(el.textContent).toContain('CD 10');
+    await press('Pedir o teste');
+    expect(asks).toEqual([['c', 'enc', 'cb', 7]]);
   });
 
   it('says a refusal of the line in an alert outside the status region (#1627)', async () => {

@@ -600,8 +600,8 @@ type sceneViewing struct {
 	hidden    map[string]bool // the actions the master hid, for a player's view: their rolls are not told
 }
 
-// hideActions takes the actions the master hid out of a player's view of the scene, and remembers
-// them, so their rolls leave it too (RN-10): the player reads the scene as if they did not exist.
+// hideActions takes what is the master's alone out of a player's copy of the scene (RN-10): the actions
+// the master hid, remembered so their rolls leave it too, and the mark "Pela audição ou pelo olfato".
 func (v *sceneViewing) hideActions() {
 	v.hidden = map[string]bool{}
 	v.scene.Actions = slices.DeleteFunc(slices.Clone(v.scene.Actions), func(a link.SceneAction) bool {
@@ -610,6 +610,7 @@ func (v *sceneViewing) hideActions() {
 		}
 		return a.Hidden
 	})
+	v.clearNotBySight()
 }
 
 // viewingCharacter finds the caller's own character and what it adds to each action.
@@ -658,6 +659,7 @@ func (s *Service) sceneActionViews(ctx context.Context, v *sceneViewing) ([]*pla
 		view := &playv1.SceneActionView{
 			Id: a.ID, Key: a.Key, Name: a.Name, CheckName: s.roster.SceneCheckName(a.Key),
 			MaxAttempts: clamp32(a.MaxAttempts, 0, maxSceneAttempts), Hidden: a.Hidden,
+			NotBySight: a.NotBySight,
 		}
 		if v.sees {
 			view.Dc = clamp32(a.DC, 0, maxSceneDC)
@@ -963,7 +965,7 @@ func (s *Service) newSceneRollCall(m authz.Membership, req *playv1.RollSceneChec
 	if err != nil {
 		return nil, err
 	}
-	return &sceneRollCall{s: s, m: m, req: req, key: key, hash: idem.Hash(req), actionID: actionID.String(), in: in}, nil
+	return &sceneRollCall{s: s, m: m, req: req, key: key, hash: idem.Hash(withoutCheckPin(req)), actionID: actionID.String(), in: in}, nil
 }
 
 // RollSceneCheck implements playv1connect.PlayServiceHandler.
@@ -1175,7 +1177,7 @@ func (c *sceneRollCall) checkAttempts(ctx context.Context, sessionID string, act
 // throw (SRD 5.1).
 func (c *sceneRollCall) modeAndBonus(ctx context.Context, sessionID string, action link.SceneAction, bonus int) (checkMode, int, error) {
 	ability, isCheck := shaping.CheckKey(action.Key)
-	cm, err := c.s.checkModeOf(ctx, c.tx, c.m.CampaignID, sessionID, c.out.who.ID, action.Key, ability, isCheck)
+	cm, err := c.s.checkModeInLight(ctx, c.tx, c.m.CampaignID, sessionID, c.out.who.ID, action.Key, ability, isCheck, action.NotBySight)
 	if err != nil {
 		return cm, 0, err
 	}
@@ -1192,7 +1194,7 @@ func (c *sceneRollCall) modeAndBonus(ctx context.Context, sessionID string, acti
 	if err != nil {
 		return cm, 0, err
 	}
-	cm = cm.withFavor(c.out.favor)
+	cm, c.req = askedCheck(ctx, c.req, cm.withFavor(c.out.favor))
 	names, err := c.s.namerFor(ctx, c.tx, c.m.CampaignID)
 	if err != nil {
 		return cm, 0, err

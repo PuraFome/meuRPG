@@ -96,6 +96,7 @@ From the `Scene` (the grid, the walls and doors, the map's base light, the paint
 - This package has no tremorsense and no creature conditions.
   Who sees whom in a combat is `play/sight`, which asks the fog map's `CanSee` after the subject's and the observer's conditions (see [Who sees whom](play/reactions.md#who-sees-whom)).
 - `Lit.Union` joins several viewers (the party's view, or a player with more than one creature); it keeps the greatest state.
+- `Lit.OwnObscurity(viewer)` says how obscured the viewer's own square is (cloud, dark, dim or none), for an active Perception check ([Fog of war](maps/fog.md#the-light-in-a-perception-check)).
 - `PassivePenalty` gives -5 for dim and grey (lightly obscured, SRD) and 0 for bright.
 - A light source with no bright radius lights even its own square as dim only.
   Bright and dim radii are capped at `MaxLightFt`, 120 ft.

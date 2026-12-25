@@ -20,7 +20,8 @@ var actions = []read{
 		why: "the roll is the player's; the DC and whether it passed stay the master's while \"Mostrar a CD\" is off",
 		req: func(w *world) proto.Message {
 			a := w.openSceneAction()
-			return &playv1.RollSceneCheckRequest{CampaignId: w.campaign, ActionId: a, IdempotencyKey: newKey(), Roll: &playv1.RollSceneCheckRequest_D20Face{D20Face: 12}}
+			// The app's dice: the light where each character stands says how many d20 the check takes.
+			return &playv1.RollSceneCheckRequest{CampaignId: w.campaign, ActionId: a, IdempotencyKey: newKey(), Roll: &playv1.RollSceneCheckRequest_RollInApp{RollInApp: true}}
 		},
 	},
 	{

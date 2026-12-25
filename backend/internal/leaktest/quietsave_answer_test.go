@@ -20,11 +20,12 @@ type waitedSetting struct {
 }
 
 // waitedRead is what one combat gave around the answer: the kinds of hint of each player, and the logs and the table screen
-// before and after it. ended counts the lines of an ended effect that each player reads after it: read leaves them out.
+// before and after it. ended has whom each line of an ended effect names to each player after it: read leaves them out.
 type waitedRead struct {
 	hints        map[string][]string
 	before, read map[string]string
-	ended        map[string]int
+	ended        map[string][]string
+	dragon       string
 }
 
 // The number a log is read from counts the events of the whole combat, and the lines of the table screen are its log.
@@ -33,10 +34,10 @@ var (
 	waitedScreen = regexp.MustCompile(`"log":\s*\[[^\]]*\]`)
 )
 
-func (q *quietSaveTable) logsAndScreen(t *testing.T) (out map[string]string, ended map[string]int) {
+func (q *quietSaveTable) logsAndScreen(t *testing.T) (out map[string]string, ended map[string][]string) {
 	t.Helper()
 	w, ctx := q.w, t.Context()
-	out, ended = map[string]string{"screen": q.reads(t)["screen"]}, map[string]int{}
+	out, ended = map[string]string{"screen": q.reads(t)["screen"]}, map[string][]string{}
 	for _, p := range []*person{w.ana, w.caio} {
 		log := must(p.combat.ListCombatLog(ctx, rq(&playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: q.encounter})))
 		for _, round := range log.GetRounds() {
@@ -44,7 +45,7 @@ func (q *quietSaveTable) logsAndScreen(t *testing.T) (out map[string]string, end
 				if e.GetEffect().GetChange() != playv1.CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_ENDED {
 					return false
 				}
-				ended[p.name]++
+				ended[p.name] = append(ended[p.name], e.GetActorLabel())
 				return true
 			})
 		}
@@ -182,6 +183,11 @@ func (c waitedCase) run(t *testing.T) waitedRead {
 	}
 	w := s.w
 	out := waitedRead{hints: map[string][]string{}}
+	for _, other := range s.read().GetCombatants() {
+		if other.GetId() == s.dragon {
+			out.dragon = other.GetLabel()
+		}
+	}
 	got := w.hiddenOnlyEvents(func() {
 		out.before, _ = s.logsAndScreen(t)
 		if save != nil {
@@ -222,18 +228,19 @@ func (c waitedCase) check(t *testing.T, got, twin waitedRead) {
 // checkPlayer compares one player's hints, ended lines and log.
 func (c waitedCase) checkPlayer(t *testing.T, who string, got, twin waitedRead) {
 	t.Helper()
-	want, lines := slices.Clone(twin.hints[who]), 0
+	want, lines := slices.Clone(twin.hints[who]), []string(nil)
 	if c.holding && !c.keep {
 		want = append(want, "encounter_changed")
+		lines = []string{""}
 		if c.at.hidden || c.at.litNow { // the line of the end names a creature that is in sight
-			lines = 1
+			lines[0] = got.dragon
 		}
 	}
 	if !slices.Equal(got.hints[who], want) {
 		t.Errorf("%s hears %v, want %v", who, got.hints[who], want)
 	}
-	if n := got.ended[who]; n != lines {
-		t.Errorf("%s reads %d lines of an ended effect, want %d", who, n, lines)
+	if names := got.ended[who]; !slices.Equal(names, lines) {
+		t.Errorf("%s reads the lines of an ended effect by %q, want %q", who, names, lines)
 	}
 	if log, other := waitedSeq.ReplaceAllString(got.read[who], ""), waitedSeq.ReplaceAllString(twin.read[who], ""); log != other {
 		t.Errorf("%s reads the log:\n%s\n--- the twin\n%s", who, log, other)

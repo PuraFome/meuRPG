@@ -172,6 +172,14 @@ test(
       expect(boxes[2]!.y).toBeGreaterThan(boxes[1]!.y);
       await expectNoSideScroll(t.p);
 
+      // Closed without an answer, the save waits under "Rolar o teste", and the master's turn waits for it.
+      await sheet.getByRole('button', { name: 'Fechar', exact: true }).last().click();
+      const waiting = t.p.getByTestId('effect-save-pending');
+      await expect(waiting).toContainText('O teste de resistência do fim do turno espera a sua rolagem.');
+      await openSessionPage(t.m, t.campaignId);
+      await expect(t.m.getByText(/(Esperando a|Espere a) reação de Pensantus/).filter({ visible: true }).first()).toBeVisible();
+      await waiting.getByRole('button', { name: 'Rolar o teste' }).click();
+
       // Pensantus is a Rock Gnome: Gnome Cunning gives advantage on a Wisdom save against magic, and the effect is a
       // spell's, so the save asks for two d20 (SRD 5.1). A 20 typed from a physical die passes: the effect ends and the
       // sheet says so.

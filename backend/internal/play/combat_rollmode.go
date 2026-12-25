@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/names"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/beside"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -106,7 +107,11 @@ func useModeRequest(ctx context.Context, c *combatTx, attacker, target playdb.Co
 	if err != nil {
 		return out, err
 	}
-	if req.CombatantID != attacker.ID || req.TargetID != target.ID || req.AttackKey != attackKey {
+	other, err := askedFromOtherDistance(ctx, c, req.ID)
+	if err != nil {
+		return out, err
+	}
+	if other || req.CombatantID != attacker.ID || req.TargetID != target.ID || req.AttackKey != attackKey {
 		return out, connect.NewError(connect.CodeInvalidArgument, errors.New("roll_mode_request_id is for another attack"))
 	}
 	switch req.Status {
@@ -149,6 +154,8 @@ type attackModeInputs struct {
 	down []string
 	// sun is the combat's sunlight.
 	sun sunlight
+	// beside is who stands beside whom in a combat without a map.
+	beside beside.State
 }
 
 // readModeInputs reads the combat's states in the transaction.
@@ -173,18 +180,23 @@ func (s *Service) readModeInputs(ctx context.Context, c *combatTx, cs []playdb.C
 	if err != nil {
 		return attackModeInputs{}, err
 	}
-	return attackModeInputs{cs: cs, states: withAuras(statesOf(rows), cs, v, downSet(down)), hiding: hiding, helps: helps, surprised: surprised, down: down, sun: sun}, nil
+	stored, err := c.storedBeside(ctx)
+	if err != nil {
+		return attackModeInputs{}, err
+	}
+	return attackModeInputs{beside: stored.Among(beside.Sides(fightersOf(cs))), cs: cs, states: withAuras(statesOf(rows), cs, v, downSet(down)), hiding: hiding, helps: helps, surprised: surprised, down: down, sun: sun}, nil
 }
 
 // facts is the combat as the advantage rules read it.
 func (in attackModeInputs) facts(enc playdb.Encounter, sight *fogSight) modeFacts {
-	return modeFacts{cs: in.cs, states: in.states, theatre: isTheatre(enc), sight: sight, hiding: in.hiding, helps: in.helps, enc: enc, surprised: in.surprised, down: in.down, sun: in.sun}
+	return modeFacts{cs: in.cs, states: in.states, theatre: isTheatre(enc), sight: sight, hiding: in.hiding, helps: in.helps, enc: enc, surprised: in.surprised, down: in.down, sun: in.sun, beside: in.beside}
 }
 
 // rollModeAsk is a RequestRollMode call once its fields are checked.
 type rollModeAsk struct {
 	key, encID, attackerID, targetID, attackKey, reason string
 	want                                                combat.RollMode
+	said                                                playv1.AttackDistance
 }
 
 // maxAttackKeyLength is the longest attack key a request may name, the same as any action key's: the key of an added
@@ -208,6 +220,7 @@ func parseRollModeAsk(msg *playv1.RequestRollModeRequest) (rollModeAsk, error) {
 	if in.attackKey == "" || len(in.attackKey) > maxAttackKeyLength {
 		return in, connect.NewError(connect.CodeInvalidArgument, errors.New("attack_key must name one of the attacker's attacks"))
 	}
+	in.said = msg.GetDistance()
 	var ok bool
 	if in.want, ok = advantage.ModeFromProto(msg.GetRollMode()); !ok {
 		return in, connect.NewError(connect.CodeInvalidArgument, errors.New("roll_mode must be set"))
@@ -323,12 +336,20 @@ func (s *Service) storeRollModeRequest(ctx context.Context, c *combatTx, m authz
 	if err != nil {
 		return zero, err
 	}
+	shape := shapeOfAttack(ask.attack)
+	if c.far, err = distanceAim(isTheatre(c.enc), viewer.mayGoPast(), false, modeInputs.beside, shape, in.said, ask.attacker, ask.target); err != nil {
+		return zero, err
+	}
+	if c.far.Beyond() {
+		return zero, errBeyondReach()
+	}
+	shape.farFt = c.far.Ft
 	facts, err := s.perceiving(ctx, c, modeInputs.facts(c.enc, c.sight), ask.attacker, ask.target, ask.sheet.Senses)
 	if err != nil {
 		return zero, err
 	}
 	ownTurn := actsNow(c.enc, ask.attacker) && !isChainFamiliar(ask.attacker) // the familiar attacks with its reaction
-	truth := facts.attackMode(ask.attacker, ask.target, ask.sheet.Traits, shapeOfAttack(ask.attack), ownTurn, ask.viewer, names)
+	truth := facts.attackMode(ask.attacker, ask.target, ask.sheet.Traits, shape, ownTurn, ask.viewer, names)
 	if !in.want.Better(truth.Mode) {
 		return zero, connect.NewError(connect.CodeInvalidArgument, errors.New("roll_mode must be better than the suggestion: roll the suggested mode, or disadvantage, without asking"))
 	}
@@ -347,7 +368,7 @@ func (s *Service) storeRollModeRequest(ctx context.Context, c *combatTx, m authz
 	}
 	c.characterID = &ask.attacker.CharacterID
 	return actionEvent{
-		Round: c.enc.Round, Secret: secretOf(ask.attacker, ask.target), Actor: ask.attacker.ID, Target: ask.target.ID, Key: in.attackKey,
+		Round: c.enc.Round, Secret: secretOf(ask.attacker, ask.target), Actor: ask.attacker.ID, Target: ask.target.ID, Key: in.attackKey, Distance: c.far.Key(),
 		RequestID: row.ID, RollMode: advantage.ModeKey(in.want), SuggestedMode: advantage.ModeKey(truth.Mode),
 	}, nil
 }

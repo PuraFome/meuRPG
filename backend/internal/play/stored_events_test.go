@@ -63,7 +63,7 @@ var actionEventKinds = []string{
 	"concentration_save_rolled", "concentration_save_asked", "mount_save_rolled", "rider_thrown", "character_revived", "lasting_effect_added", "lasting_effect_changed", "lasting_effect_ended",
 	"lasting_effect_visibility_changed", "lasting_effect_saved", "lasting_effect_triggered", "spell_zone_triggered", "spell_zone_moved", "spell_zone_members_set", "exhaustion_changed",
 	"contest_started", "contest_resolved", "contest_deferred", "contest_closed", "shove_resolved", "grapple_released",
-	"hide_attempted", "hide_resolved", "hide_ended", "help_given", "help_cleared", "surprise_set", "hit_rider", "legendary_action_spent", "recharge_rolled", "monster_reaction_mode_set", "sunlight_set", "concentration_name_set",
+	"hide_attempted", "hide_resolved", "hide_ended", "help_given", "help_cleared", "surprise_set", "hit_rider", "legendary_action_spent", "recharge_rolled", "monster_reaction_mode_set", "sunlight_set", "beside_set", "concentration_name_set",
 	"action_readied", "readied_fired", "readied_lost", "held_roll_dropped",
 }
 
@@ -419,7 +419,11 @@ var sqlPayloadPaths = map[string][]sqlPath{
 	"free_roll_rolled":      {{"ListFreeRollEvents", "secret", "bool"}},
 	eventLastingTriggered:   {{"GetPendingDamageCaster", "pending_id", "string"}, {"GetPendingDamageCaster", "lasting", "object"}},
 	eventZoneTriggered:      {{"GetPendingDamageCaster", "pending_id", "string"}, {"GetPendingDamageCaster", "lasting", "object"}},
-	"action_undone":         {{"ListLateRolls", "undone_id", "string"}},
+	"action_undone":         {{"ListLateRolls", "undone_id", "string"}, {"ListBesideEvents", "undone_id", "string"}, {"ListBesideEvents", "undone_also", "array"}},
+	"damage_part_removed":   {{"ListBesideEvents", "undone_id", "string"}, {"ListBesideEvents", "undone_also", "array"}},
+	eventRollModeRequested:  {{"RollModeAskedFromOtherDistance", "request_id", "string"}, {"RollModeAskedFromOtherDistance", "distance", "string"}},
+	eventBesideSet:          {{"ListBesideEvents", "beside", "object"}},
+	eventAttackRolled:       {{"ListBesideEvents", "beside", "object"}},
 }
 
 type sqlPath struct{ query, key, typ string }

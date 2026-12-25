@@ -53,6 +53,21 @@
     </div>
   }
 
+  @if (perception()) {
+    <label class="sf__tick">
+      <input
+        type="checkbox"
+        class="mr-check-input"
+        [checked]="notBySight()"
+        (change)="notBySight.set(!notBySight())"
+      />
+      <span class="sf__tick-text">
+        <span>Pela audição ou pelo olfato</span>{{ ' ' }}
+        <span class="sf__tick-hint">A luz não conta neste teste.</span>
+      </span>
+    </label>
+  }
+
   <mat-form-field appearance="outline" subscriptSizing="dynamic">
     <mat-label>Nome (opcional)</mat-label>
     <input matInput autocomplete="off" [attr.maxlength]="nameMax" [formControl]="nameControl" />

@@ -35,6 +35,8 @@ import {
   type NpcCaster,
   aimsOnMap,
   isPlaced,
+  liveOptionsOf,
+  zoneMoverOf,
 } from './combat-sheets-context';
 import { ReactionSheets } from './reaction-sheets';
 import { ReleaseSheets } from './release-sheets';
@@ -97,6 +99,7 @@ export class CombatSheets {
       catchWindowId: req.catchWindowId ?? '',
       resume: req.resume,
       held: req.held,
+      live: liveOptionsOf(this.ctx, attacker.id, !!req.who),
       thrown: req.thrown,
       legendary: req.legendary,
       onHeld: (holdId) => this.inspirationHandled.add(holdId),
@@ -214,6 +217,7 @@ export class CombatSheets {
         round: e.round,
         state: this.ctx.state(),
         master: this.ctx.isMaster(),
+        endTurnWords: this.ctx.endTurnWords,
       },
       casterCharacterId: own.characterId,
       reload: signal(0),
@@ -268,6 +272,7 @@ export class CombatSheets {
       resume,
       map: this.castMap(),
       theatre: this.ctx.theatre(),
+      live: liveOptionsOf(this.ctx, caster.id, false),
     });
   }
 
@@ -372,7 +377,7 @@ export class CombatSheets {
       campaignId: this.ctx.campaignId(),
       encounterId: e.id,
       zoneId,
-      mover: this.mover(byCaster),
+      mover: zoneMoverOf(this.ctx, byCaster),
       map,
       state: this.ctx.state(),
     };
@@ -391,13 +396,6 @@ export class CombatSheets {
       },
     ).subscribe({ complete: onClosed });
     return true;
-  }
-
-  private mover(byCaster: boolean): ZoneMoveSheetData['mover'] {
-    if (!this.ctx.isMaster()) {
-      return 'player';
-    }
-    return byCaster ? 'actFor' : 'master';
   }
 
   private isSummon(key: string, grantedBy = ''): Promise<boolean> {

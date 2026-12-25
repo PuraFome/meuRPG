@@ -1,3 +1,4 @@
+import type { WritableSignal } from '@angular/core';
 import { create, type MessageInitShape } from '@bufbuild/protobuf';
 import { timestampFromMs } from '@bufbuild/protobuf/wkt';
 import { TestBed } from '@angular/core/testing';
@@ -1337,6 +1338,17 @@ describe('CombatView sheets: the attacks of a creature', () => {
     expect(m.opened[0].config.ariaLabel).toBe('Atacar com Mordida: Lobo');
     expect(data(m)).toMatchObject({ attackerId: 'w', asReaction: false, attacksLeft: 1 });
     expect(data(m)['resume']).toMatchObject({ pending: { id: 'pw' }, targetLabel: 'Goblin' });
+  });
+
+  it('drops the refused end of turn once a banner button starts the roll (#1811)', async () => {
+    const m = await mount();
+    const alert = (m.view as unknown as { calls: { error: WritableSignal<string> } }).calls.error;
+    alert.set('Ainda falta rolar o dano.');
+    m.view.rollCreatureDamage('w');
+    expect(alert()).toBe('');
+    alert.set('Ainda falta rolar o dano.');
+    m.view.rollPendingDamage();
+    expect(alert()).toBe('');
   });
 
   it('opens nothing at the damage of a creature that left the combat', async () => {

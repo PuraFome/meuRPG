@@ -110,7 +110,7 @@ func TestALegendarySpendIsTheMastersAlone(t *testing.T) {
 	// A wall of the cave stands between the dragon and Toren, out of its tail's reach: the master goes past both.
 	strike := w.master.call(playv1connect.CombatServiceRollAttackProcedure, &playv1.RollAttackRequest{
 		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), AttackerId: dragon.GetId(), AttackKey: "basic:2", TargetId: w.combatant(w.toren).GetId(),
-		IdempotencyKey: newKey(), D20Faces: []int32{20, 20}, LegendaryOption: "tail-attack",
+		IdempotencyKey: newKey(), D20Faces: []int32{20}, LegendaryOption: "tail-attack", // neither sees the other through the wall: they cancel
 		ConfirmedRules: []playv1.MasterRule{playv1.MasterRule_MASTER_RULE_TOTAL_COVER, playv1.MasterRule_MASTER_RULE_REACH},
 	})
 	if !strike.ok() {

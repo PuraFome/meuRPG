@@ -15,6 +15,7 @@
         (useText)="r.useTextAction(m.id, $event)"
         [joint]="ct.members.length > 1"
         [busy]="r.busy()"
+        [leftNote]="r.state().movedAwayText(m.id)"
         [locked]="r.creatureLocked()"
         [mayLand]="r.moves.landing.may(m.id)"
         [pending]="r.creaturePending(m.id)"
@@ -101,6 +102,9 @@
           (leaveForm)="r.leaveForm()"
           (stayForm)="r.stayForm()"
         >
+          @if (r.state().movedAwayText(me.id); as said) {
+            <app-beside-note spend-note [text]="said" />
+          }
           <app-zone-move-rows
             areas
             [zones]="e.zones"

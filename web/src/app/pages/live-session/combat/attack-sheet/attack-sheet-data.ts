@@ -56,6 +56,8 @@ export interface AttackSheetRequest {
   readonly thrown?: ThrownAttack;
   /** The master's legendary attack: see `AttackSheetData.legendary`. */
   readonly legendary?: AttackSheetData['legendary'];
+  /** The same options as they are now; `null` or absent keeps the sheet with what it opened with. */
+  readonly live?: () => GetTurnOptionsResponse | null | undefined;
   /** A roll of the sheet was held for a question: the page learns the hold. */
   readonly onHeld: (holdId: string) => void;
 }
@@ -144,6 +146,22 @@ function sheetMagicBonus(req: AttackSheetRequest, option: AttackOption | undefin
   return req.master || req.thrown ? 0 : magicBonusOf(option);
 }
 
+/** The distances of the attack's list. The throw back has none of its own: its targets come from other attacks, whose distances are
+ * not its. */
+function distancesOf(req: AttackSheetRequest): NonNullable<AttackSheetData['distances']> {
+  return req.thrown
+    ? []
+    : (req.options?.attackTargets.find((t) => t.attackKey === req.key)?.distances ?? []);
+}
+
+/** The attack's list in the live options, for a sheet that asks how far. */
+function liveOf(req: AttackSheetRequest): Pick<AttackSheetData, 'live'> {
+  const { live, key } = req;
+  return live && distancesOf(req).length > 0
+    ? { live: () => live()?.attackTargets.find((t) => t.attackKey === key) }
+    : {};
+}
+
 /** The attack of the chain's familiar is one its warlock gives up: the one place that reads it from the creature. */
 function givenUpOf(attacker: Combatant): Pick<AttackSheetData, 'givenUpAttack'> {
   return attacker.creatureAttack === CreatureAttack.REACTION ? { givenUpAttack: true } : {};
@@ -179,6 +197,8 @@ export function attackSheetData(req: AttackSheetRequest): AttackSheetData | null
       req.thrown?.targets ??
       req.options?.attackTargets.find((t) => t.attackKey === req.key)?.targets ??
       [],
+    distances: distancesOf(req),
+    ...liveOf(req),
     diceMode: req.diceMode,
     preference: req.preference,
     state: req.state,

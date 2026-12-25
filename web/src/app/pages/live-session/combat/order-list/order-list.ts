@@ -169,7 +169,7 @@ export class OrderList {
   readonly conditions = output<string>();
   /** The table hides the death saves from the other players (RN-24): the master's marks say who else sees them. */
   readonly deathsHidden = input(false);
-  /** A combat without a map: the cover is marked in its own panel ("Cobertura dos alvos"), not row by row. */
+  /** A combat without a map: the cover is marked in its own panel ("Onde cada um está"), not row by row. */
   readonly theatre = input(false);
   /** The cover each combatant has against whoever has the turn (`GetTurnOptions`
    * of the master's subject), and who that is: "Três quartos (do mapa) contra o Pensantus". */
@@ -183,7 +183,7 @@ export class OrderList {
   readonly side = output<{ id: string; side: CombatantSide }>();
   /** The master's manual cover mark. */
   readonly cover = output<{ id: string; cover: CoverDegree }>();
-  /** In a combat without a map the menu's "Marcar cobertura…" opens the theatre cover editor (the fallback for a joint or master turn). */
+  /** In a combat without a map the menu's "Cobertura e quem está junto" opens the editor of "Onde cada um está" (the fallback for a joint or master turn). */
   readonly coverEdit = output<string>();
   /** The master's "Aparar: perguntar a cada golpe" switch of an NPC with a Parry: `ask` is the mode it is switched to. */
   readonly parryAsk = output<{ id: string; ask: boolean }>();

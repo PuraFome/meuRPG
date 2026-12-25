@@ -177,3 +177,39 @@ func TestTheDamageFiguresAndTheOfferOfAHitWithNoDamageAreTheMasters(t *testing.T
 	f.emptyOfferIsTheMasters(t)
 	f.textMarksAreTheMasters(t)
 }
+
+// Without a map the thrown figure is marked on each distance a target may be at (RN-25): the mark is the master's
+// too, though the player who holds the creature reads the same entries.
+func TestTheThrownFigureOfADistanceIsTheMasters(t *testing.T) {
+	w := newWorld(t)
+	ctx, m := t.Context(), w.master
+	must(m.combat.EndEncounter(ctx, rq(&playv1.EndEncounterRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId(), IdempotencyKey: newKey()})))
+	must(m.characters.GiveCreature(ctx, rq(&charactersv1.GiveCreatureRequest{CampaignId: w.campaign, CharacterId: w.pens.GetId(), MonsterKey: "monster:guard", Name: figureGuard})))
+	seen, _ := w.npc("figure-seen", &charactersv1.BasicSheet{HitPointsMax: 40, ArmorClass: 12, SpeedFt: 30})
+	e := must(m.combat.StartEncounter(ctx, rq(&playv1.StartEncounterRequest{
+		CampaignId: w.campaign, IdempotencyKey: newKey(), Name: "Emboscada", Mode: playv1.EncounterMode_ENCOUNTER_MODE_THEATRE,
+		Participants: []*playv1.Participant{{CharacterId: seen.GetId()}},
+	}))).GetEncounter()
+	ids := map[string]string{}
+	for _, c := range e.GetCombatants() {
+		ids[c.GetLabel()] = c.GetId()
+		face := int32(1)
+		if c.GetLabel() == figureGuard {
+			face = 20
+		}
+		must(m.combat.SubmitInitiative(ctx, rq(&playv1.SubmitInitiativeRequest{
+			CampaignId: w.campaign, EncounterId: e.GetId(), CombatantId: c.GetId(), IdempotencyKey: newKey(),
+			Roll: &playv1.SubmitInitiativeRequest_D20Face{D20Face: face},
+		})))
+	}
+	must(m.combat.BeginCombat(ctx, rq(&playv1.BeginCombatRequest{CampaignId: w.campaign, EncounterId: e.GetId(), IdempotencyKey: newKey()})))
+	passTo(t, w, e.GetId(), ids[figureGuard])
+
+	masters := jsonOf(must2(turnOptions(t, w, m, e.GetId(), ids[figureGuard])))
+	requireHolds(t, m.name, "the turn options", masters, []string{`"atDistance":`, `"thrownFigure":`})
+	players := jsonOf(must2(turnOptions(t, w, w.ana, e.GetId(), ids[figureGuard])))
+	requireHolds(t, w.ana.name, "her guard's options", players, []string{`"atDistance":`})
+	if holdsAFigure([]byte(players)) {
+		t.Errorf("Ana reads a figure without a map: %s", players)
+	}
+}

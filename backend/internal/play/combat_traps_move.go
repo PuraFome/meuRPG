@@ -119,13 +119,17 @@ func (th *trapHook) fireAll(ctx context.Context, c *combatTx, kind string, made 
 		return own, nil
 	}
 	for _, trap := range th.entered {
+		before := c.ownBefore // the event written below keeps the notes of what came before this firing
+		c.ownBefore = nil
 		ev, err := th.fire(ctx, c, trap, cs, moved)
 		if err != nil {
 			return own, err
 		}
 		if ev == nil {
+			c.ownBefore = before
 			continue
 		}
+		own.OwnBefore = before
 		if err := insertEvent(ctx, c, kind, &c.actorUserID, nil, own); err != nil {
 			return own, err
 		}

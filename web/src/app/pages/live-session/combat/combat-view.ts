@@ -384,8 +384,10 @@ export class CombatView extends CombatViewItemsDirective {
         continue;
       }
       if (
-        !(await this.calls.run((current) =>
-          this.api.turn.endTurn(this.campaignId(), current.id, member.id, false, current.round),
+        !(await this.calls.run(
+          (current) =>
+            this.api.turn.endTurn(this.campaignId(), current.id, member.id, false, current.round),
+          (err) => this.endTurnWords(err),
         ))
       ) {
         return;

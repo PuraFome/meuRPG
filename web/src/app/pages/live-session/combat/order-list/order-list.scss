@@ -227,6 +227,10 @@
   line-height: 1;
 }
 
+.row__cover-item[hidden] {
+  display: none;
+}
+
 .row__conditions[hidden] {
   display: none;
 }

@@ -8,11 +8,9 @@ describe('MoveRow', () => {
   function setup(
     inputs: Partial<{
       locked: string;
-      button: boolean;
       drag: boolean;
       grappled: boolean;
       left: number;
-      mayLand: boolean;
     }> = {},
   ) {
     const fixture = TestBed.createComponent(MoveRow);
@@ -31,55 +29,41 @@ describe('MoveRow', () => {
         fixture.componentRef.setInput(k, v);
       }
     }
-    const moves: number[] = [];
-    fixture.componentInstance.move.subscribe(() => moves.push(1));
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    return { el, moves, button: () => el.querySelector<HTMLButtonElement>('button') };
+    return { el, buttons: () => el.querySelectorAll('button') };
   }
   const text = (el: HTMLElement) => (el.textContent ?? '').replace(/\s+/g, ' ');
 
-  it('says the movement and has one "Mover" that opens the move page', () => {
-    const { el, moves, button } = setup();
+  it('says the movement with its bar and has no button', () => {
+    const { el, buttons } = setup();
     expect(text(el)).toContain('Restam 9,0 m · 6 quadrados');
-    expect(el.querySelectorAll('button')).toHaveLength(1);
-    expect(button()!.textContent).toContain('Mover');
+    expect(buttons()).toHaveLength(0);
     expect(el.querySelector('.row__bar')).not.toBeNull();
-    button()!.click();
-    expect(moves).toEqual([1]);
   });
 
-  it('turns "Mover" off with the reason instead of failing on click', () => {
-    const { el, moves, button } = setup({ locked: 'Esperando a reação do mestre' });
-    expect(button()!.getAttribute('aria-disabled') === 'true' || button()!.disabled).toBe(true);
-    expect(button()!.getAttribute('aria-describedby')).toBe(el.querySelector('.row__why')!.id);
-    expect(text(el)).toContain('Esperando a reação do mestre');
-    button()!.click();
-    expect(moves).toEqual([]);
+  it('says why nothing can be done while an answer is awaited', () => {
+    const { el } = setup({ locked: 'Esperando a reação do mestre' });
+    expect(el.querySelector('.row__why')!.textContent).toContain('Esperando a reação do mestre');
   });
 
-  it("does not repeat the master's wait: the button points to the card that says it once", () => {
-    const { el, moves, button } = setup({ locked: 'Esperando o mestre' });
+  it("does not repeat the master's wait, which the turn card says", () => {
+    const { el } = setup({ locked: 'Esperando o mestre' });
     expect(el.querySelector('.row__why')).toBeNull();
     expect(text(el)).not.toContain('Esperando o mestre');
-    expect(button()!.getAttribute('aria-disabled') === 'true' || button()!.disabled).toBe(true);
-    expect(button()!.getAttribute('aria-describedby')).toBe('master-wait-note');
-    button()!.click();
-    expect(moves).toEqual([]);
   });
 
-  it('has no button when there is nothing to move, or when the token is dragged on the map', () => {
-    expect(setup({ left: 0 }).button()).toBeNull();
-    expect(setup({ grappled: true }).button()).toBeNull();
-    const dragging = setup({ button: false, drag: true });
-    expect(dragging.button()).toBeNull();
-    expect(text(dragging.el)).toContain('Restam 9,0 m · 6 quadrados · arraste o seu token no mapa');
-    expect(dragging.el.querySelector('.row__bar')).toBeNull();
+  it('says to drag the token, with no bar, when it is dragged on the map', () => {
+    const { el } = setup({ drag: true });
+    expect(text(el)).toContain('Restam 9,0 m · 6 quadrados · arraste o seu token no mapa');
+    expect(el.querySelector('.row__bar')).toBeNull();
   });
 
-  it('keeps "Mover" with nothing left for a creature that may land', () => {
-    expect(setup({ left: 0 }).button()).toBeNull();
+  it('says why there is nothing to move: all used, or grappled', () => {
+    expect(text(setup({ left: 0 }).el)).toContain('Sem movimento');
     TestBed.resetTestingModule();
-    expect(setup({ left: 0, mayLand: true }).button()).not.toBeNull();
+    const grappled = text(setup({ grappled: true }).el);
+    expect(grappled).toContain('Indisponível: Agarrada.');
+    expect(grappled).not.toContain('Restam');
   });
 });

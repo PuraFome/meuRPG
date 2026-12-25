@@ -77,6 +77,7 @@ describe('NpcCard: the words of the card', () => {
     fixture.componentRef.setInput('state', {
       apply: vi.fn(),
       encounter: () => null,
+      movedAwayText: () => '',
     } as unknown as CombatState);
     fixture.componentRef.setInput('options', opts.options ?? options());
     fixture.componentRef.setInput('theatre', opts.theatre ?? false);

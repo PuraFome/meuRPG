@@ -405,7 +405,8 @@ type PlayServiceClient interface {
 	//     this campaign (more than a few tabs and devices), and this one, their
 	//     oldest, made room for it. It is usually the stream of a page that went
 	//     away and was not noticed yet; if the page is still open, the app
-	//     reconnects with its backoff, as after any transient end. Opening a
+	//     reconnects with its backoff, as after any transient end. The error
+	//     carries a GameSessionBlocked detail with STREAM_REPLACED. Opening a
 	//     stream is never refused for the count.
 	//   - `unavailable` on an open stream: the server instance stopped
 	//     receiving calls (a deploy moved the traffic to another revision).
@@ -1996,7 +1997,8 @@ type PlayServiceHandler interface {
 	//     this campaign (more than a few tabs and devices), and this one, their
 	//     oldest, made room for it. It is usually the stream of a page that went
 	//     away and was not noticed yet; if the page is still open, the app
-	//     reconnects with its backoff, as after any transient end. Opening a
+	//     reconnects with its backoff, as after any transient end. The error
+	//     carries a GameSessionBlocked detail with STREAM_REPLACED. Opening a
 	//     stream is never refused for the count.
 	//   - `unavailable` on an open stream: the server instance stopped
 	//     receiving calls (a deploy moved the traffic to another revision).

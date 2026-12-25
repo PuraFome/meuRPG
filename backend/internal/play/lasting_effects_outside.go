@@ -171,11 +171,13 @@ func keptDie(d effectDie) heldmsg.KeptDie {
 // effect added ("Bênção +1d4: 3"). What an effect the master hides gives reads "Outra fonte" to a
 // player; the master, who may answer a player's held roll, reads everything.
 func (cm checkMode) shownCheck(names func(string) string, master bool) []*playv1.AdvantageSource {
-	hide := cm.hide
+	hide, sources := cm.hide, cm.Sources
 	if master {
 		hide = nil
+	} else {
+		sources = combat.ForPlayers(sources)
 	}
-	out := append(advantage.ShownSourcesHiding(cm.Sources, names, hide), rollbonus.Sources(cm.Bonuses, names, master, true)...)
+	out := append(advantage.ShownSourcesHiding(sources, names, hide), rollbonus.Sources(cm.Bonuses, names, master, true)...)
 	return append(out, effectDieSources(cm.Rolled, names, master)...)
 }
 

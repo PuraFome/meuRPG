@@ -1,4 +1,5 @@
 import { ApplicationRef, Injectable, signal } from '@angular/core';
+import type { LiveStream } from '../../core/play/live-stream';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog } from '@angular/material/dialog';
@@ -3261,6 +3262,24 @@ describe('LiveSession', () => {
       const el = await render();
       expect(el.querySelector('a[aria-label^="Voltar para a campanha"]')).not.toBeNull();
       expect(textOf(el)).toContain('Reconectando');
+    });
+
+    it.each([
+      ['the header bar', false],
+      ['the loading notice', true],
+    ])('says the stream keeps being replaced in %s', async (_name, loading) => {
+      if (loading) {
+        source.getLiveSession = () => new Promise<LiveSnapshotVm>(() => undefined);
+      }
+      source.failWith = new KindError('replaced');
+      const fixture = TestBed.createComponent(LiveSession);
+      const el = await settle(fixture);
+      const page = flat(fixture) as unknown as { stream(): LiveStream };
+      page.stream().replacedRepeatedly.set(true);
+      await settle(fixture);
+      expect(textOf(el)).toContain(
+        'O MeuRPG está aberto em muitas páginas suas. Feche uma delas para esta continuar ao vivo.',
+      );
     });
 
     it('ends the page when the snapshot says there is no session', async () => {

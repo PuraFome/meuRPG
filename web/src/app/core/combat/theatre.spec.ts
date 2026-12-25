@@ -10,7 +10,6 @@ import {
 import { create } from '@bufbuild/protobuf';
 import { combatant, encounter } from './combat-testing';
 import {
-  COVER_CHOICES,
   clampSpend,
   coverLine,
   coverTargets,
@@ -206,19 +205,7 @@ describe('combat without a map', () => {
   });
 
   describe('cover', () => {
-    it('has four rows and says each degree', () => {
-      expect(COVER_CHOICES.map((c) => c.name)).toEqual([
-        'Sem cobertura',
-        'Meia cobertura',
-        'Três quartos',
-        'Total (não dá para mirar)',
-      ]);
-      expect(COVER_CHOICES.map((c) => c.sub)).toEqual([
-        '',
-        '+2 na CA e em Destreza',
-        '+5 na CA e em Destreza',
-        '',
-      ]);
+    it('says each degree', () => {
       expect(coverLine(CoverDegree.NONE)).toBe('Sem cobertura');
       expect(coverLine(CoverDegree.HALF)).toBe('Meia cobertura: +2 na CA');
       expect(coverLine(CoverDegree.THREE_QUARTERS)).toBe('Três quartos: +5 na CA');

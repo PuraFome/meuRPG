@@ -66,6 +66,17 @@ Computer only (768 px and up); on a phone the master pans and zooms and uses the
 - **Questions in place** (`app-map-ask`): "Mudar a grade?", "Trocar a imagem?", "Esquecer o que foi visto?" and the leave-with-unsaved-strokes question share one shape; nothing is erased before the second click.
 - **Layers panel:** lists Terreno difícil, Superfície ("32 quadrados de água e 14 escaláveis · custam o dobro"), Parede and the rest, each with its switch; shows "Tudo salvo", "Salvando" or "Não salvou" with the reason and "Tentar de novo" only when trying again can help.
 - **Leaving with something typed:** the open point, of any kind, asks "Sair sem salvar?" ("O que você escreveu em <nome do ponto> ainda não foi salvo.", "neste ponto" while it has no name; a clue, a scene action or a new linked map half typed counts too, as do the name in "Renomear" and the columns of "Mudar a grade"), after the question about strokes the server did not take, if there are any ([Rules every screen follows](README.md#rules-every-screen-follows)).
+  A choice alone counts too: the skill or kind in "Adicionar ação", the image in "Criar mapa novo", another card in "Calibrar", "Quem encontrou".
+  Inside the editor, whatever would close such a form (another point or a new one, a token, "Pintar", or "Pontos" with the grid half filled) asks in place.
+  So do the controls of the clue and action lists that would close a half filled form of the same list ("Adicionar", another row's edit or removal, "Mostrar menos" over the clue being edited), and saving another "Tipo" ("Salvar ponto", "Criar mapa e usar") with a clue or an action half filled.
+  A form's own "Cancelar" or "Voltar" closes it with no question.
+  The question is "Salvar as mudanças em <nome>?" when the point's own fields are all that is unsaved.
+  With a small form half filled it is "Descartar o que você escreveu?", which names the form and offers only "Descartar mudanças" and "Continuar editando".
+  The question waits while the form it names is only emptied: it goes on after a save, a discard, or when the form is closed or its subject is gone.
+  A field emptied differs from what the form opened with, so it counts as typed.
+  When the open point changes from elsewhere (a reveal on the phone layout, another read of the map), the point's own fields nobody typed in take the new values and the typed ones stay; an open clue or action form keeps the values it opened with.
+  In the points list, "Marcar como encontrado" on another treasure with people chosen asks the same question there.
+  Turning the screen keeps what was typed and the open question: the layout not on the screen stays, hidden.
 - **"Grade do mapa"** (`pages/maps/map-grid`, reached from the map and from "Iniciar combate"): when "Salvar grade" would erase something (another number of columns on a map with anything painted, or with the fog on) `app-map-ask` takes the place of the buttons, with "Mudar a grade?", the sentence of the editor's panel, "Apagar e mudar a grade" and "Voltar", which keeps the typed number and is off while the write is on its way. What is painted is read at the save; if that fails nothing is written and the page says so.
 - **Point panels** (Luz, Armadilha, Tesouro) follow the usual panel contract: filled "Salvar ponto", same-size "Apagar ponto" that asks in place, a field error shown after the first save attempt.
 - **Doors in session** (`door-sheet`): each door has a 44 px transparent button; the sheet applies the choice at once; "Revelar a porta secreta" asks first.

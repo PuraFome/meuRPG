@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf';
+import { Code, ConnectError } from '@connectrpc/connect';
 
 import {
   CombatantKind,
@@ -7,9 +8,11 @@ import {
   type PendingDamage,
   PendingDamageSchema,
   PendingDamageStatus,
+  EncounterBlockedReason,
+  EncounterBlockedSchema,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { combatant, encounter, spellZone } from './combat-testing';
-import { owedDamages, sheetDamages } from './owed-damage';
+import { endTurnRefusal, owedDamages, owedSentence, sheetDamages } from './owed-damage';
 
 const pen = combatant({ id: 'p', label: 'Pensantus', kind: CombatantKind.PLAYER, mine: true });
 const toren = combatant({ id: 't', label: 'Toren', kind: CombatantKind.PLAYER });
@@ -277,5 +280,39 @@ describe('owedDamages: a creature of the character that left the fight', () => {
   it('takes nothing on a page with no character of the reader’s, as the master’s acting for one', () => {
     const theirs = encounter({ combatants: [toren, goblin, second] });
     expect(owed([bite], new Map(), theirs)).toEqual([]);
+  });
+});
+
+describe('owedSentence', () => {
+  it('says a healing to roll and a sum to type again', () => {
+    const cure = pending({ id: 'a', attackKey: 'spell:spike-growth', healing: true });
+    expect(owedSentence(owed([cure]))).toBe('Falta rolar a cura: Crescer Espinhos em Goblin 2.');
+    const sum = pending({ id: 'b', status: PendingDamageStatus.AWAITING_GROUP_SUM });
+    expect(owedSentence(owed([sum]))).toBe(
+      'Falta digitar de novo a soma do dano: Arco longo em Goblin 2.',
+    );
+  });
+
+  it('counts the other notices and lists a notice’s targets together', () => {
+    const cast = [spike('a', 'h', 6), spike('b', 'g', 2)];
+    expect(owedSentence(owed([...cast, pending({ id: 'c' })]))).toBe(
+      'Falta rolar o dano: Crescer Espinhos em Goblin 2 e Goblin 1, e mais 1.',
+    );
+  });
+
+  it('is empty when nothing is to be rolled', () => {
+    expect(owedSentence([])).toBe('');
+  });
+
+  it('answers only the refusal an opportunity attack makes', () => {
+    const refusal = (reason: EncounterBlockedReason) =>
+      new ConnectError('held', Code.FailedPrecondition, undefined, [
+        { desc: EncounterBlockedSchema, value: { reason } },
+      ]);
+    const notices = () => owed([pending({ id: 'a' })]);
+    expect(endTurnRefusal(refusal(EncounterBlockedReason.OPPORTUNITY_PENDING), notices)).toBe(
+      'Falta rolar o dano: Arco longo em Goblin 2.',
+    );
+    expect(endTurnRefusal(refusal(EncounterBlockedReason.PENDING_DAMAGE), notices)).toBe('');
   });
 });

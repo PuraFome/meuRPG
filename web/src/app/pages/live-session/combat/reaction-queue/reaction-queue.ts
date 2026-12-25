@@ -334,6 +334,7 @@ export class ReactionQueue extends ReactionQueueWords {
           window: w,
           answer,
           key: this.keys.keyFor({ window: w.id, answer }),
+          beyondFt: (id) => this.aim.distancesOf({ window: w }).get(id)?.beyondFt,
         },
       );
       if (res === RULE_CANCELLED) {

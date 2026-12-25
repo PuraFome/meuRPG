@@ -360,9 +360,9 @@ func (s *Service) dropRiderOf(ctx context.Context, c *combatTx, rider, mount pla
 	after.MountedOnID, after.GridCol, after.GridRow, after.CoverMark = nil, col, row, cover
 	if immune, err := c.immuneToCondition(ctx, rider, contestrule.CondProne); err != nil {
 		return err
-	} else if prone && !immune && !slices.Contains(rider.Conditions, contestrule.CondProne) && len(rider.Conditions) < maxConditions {
+	} else if prone && !immune && (isProne(rider) || len(rider.Conditions) < maxConditions) {
 		after.Conditions = contestrule.WithCondition(rider.Conditions, contestrule.CondProne)
-		if err := setConditionsOf(ctx, c, rider, after.Conditions); err != nil {
+		if err := writeConditions(ctx, c, new(rider), after.Conditions, []string{contestrule.CondProne}, nil); err != nil {
 			return err
 		}
 	}

@@ -148,7 +148,7 @@ func (s *Service) revealCombatants(ctx context.Context, c *combatTx, m authz.Mem
 		}
 		lines = append(lines, line)
 	}
-	return lines, nil
+	return lines, relabel(ctx, c)
 }
 
 // mustNotHold refuses what the turn cannot do while a question waits for the

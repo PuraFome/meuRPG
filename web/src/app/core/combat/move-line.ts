@@ -9,7 +9,7 @@ export interface MoveLine {
   readonly lead: string;
   /** What follows it after a dot: "6 quadrados", "6 quadrados · sem provocar". Empty when nothing follows. */
   readonly rest: string;
-  /** The metres left alone ("9,0 m"), for the sticky bar and the walker shape. */
+  /** The metres left alone ("9,0 m"), for the walker shape. */
   readonly left: string;
   /** Movement left over speed, 0 to 100. */
   readonly percent: number;

@@ -4,7 +4,10 @@
     @if (state.connection() === 'reconnecting') {
       <div class="mr-notice mr-notice--neutral page-notice" role="status">
         <mat-icon aria-hidden="true">cloud_off</mat-icon>
-        <p><strong>Reconectando…</strong> O servidor não respondeu; o app tenta de novo sozinho.</p>
+        <p>
+          <strong>Reconectando…</strong>
+          {{ state.streamReplaced() ? replacedText : 'O servidor não respondeu; o app tenta de novo sozinho.' }}
+        </p>
       </div>
     } @else {
       <p class="mr-muted" role="status">Abrindo a sessão...</p>
@@ -94,6 +97,7 @@
         [isMaster]="state.isMaster()"
         [connection]="state.connection()"
         [lastUpdate]="state.lastUpdate()"
+        [replaced]="state.streamReplaced()"
         [rolling]="freeDice.rolling()"
         [inCombat]="view.combatOnScreen()"
         [fight]="view.openFight()"

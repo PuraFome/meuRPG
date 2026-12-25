@@ -530,7 +530,7 @@ func (s *Service) spellAttackTruth(ctx context.Context, c *combatTx, modes *spel
 	if err != nil {
 		return modeResult{}, err
 	}
-	truth := facts.attackMode(caster, target, modes.traits, shapeOfSpell(sp), actsNow(c.enc, caster), modes.reader, modes.names)
+	truth := facts.attackMode(caster, target, modes.traits, shapeOfSpellAt(sp, modes.aims[target.ID]), actsNow(c.enc, caster), modes.reader, modes.names)
 	fv, err := s.useFavor(ctx, s.inspirationGate(c), favorAsk{
 		Want: modes.spend, CampaignID: c.session.CampaignID, CharacterID: caster.CharacterID, Own: ownsCharacter(modes.v, caster),
 		Key: modes.key, Kind: heldSpellAttack, Sources: truth.Sources, Hide: truth.Hide, Rolls: true, Check: check,

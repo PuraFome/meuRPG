@@ -337,7 +337,12 @@ func errNoOpenSession() error {
 // errBlocked is PlayService's failed_precondition, with the
 // GameSessionBlocked detail that tells the app why.
 func errBlocked(reason playv1.GameSessionBlockedReason, msg string) error {
-	err := connect.NewError(connect.CodeFailedPrecondition, errors.New(msg))
+	return errReason(connect.CodeFailedPrecondition, reason, msg)
+}
+
+// errReason is an error of the code with the GameSessionBlocked detail.
+func errReason(code connect.Code, reason playv1.GameSessionBlockedReason, msg string) error {
+	err := connect.NewError(code, errors.New(msg))
 	if detail, detailErr := connect.NewErrorDetail(&playv1.GameSessionBlocked{Reason: reason}); detailErr == nil {
 		err.AddDetail(detail)
 	}

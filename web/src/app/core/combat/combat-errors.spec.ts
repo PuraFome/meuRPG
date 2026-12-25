@@ -286,6 +286,14 @@ describe('the refusals of a feature used with UseFeature', () => {
   });
 });
 
+describe('the refusal of a creature that cannot stand up', () => {
+  it('names both causes', () => {
+    expect(blockedMessage({ reason: EncounterBlockedReason.CANNOT_STAND_UP } as never)).toBe(
+      'Sem velocidade, ou com algo que prende no chão, não dá para se levantar.',
+    );
+  });
+});
+
 describe('the refusal of a prone creature that jumps or takes off (#1164)', () => {
   it('says it only crawls and must stand up first', () => {
     const blocked = create(EncounterBlockedSchema, {
@@ -297,5 +305,13 @@ describe('the refusal of a prone creature that jumps or takes off (#1164)', () =
     expect(combatErrorMessage(err, 'saltar')).toBe(
       'Quem está derrubado só rasteja. Levante-se antes de saltar ou voar. Nada foi mudado.',
     );
+  });
+});
+
+describe('a target out of reach with no number', () => {
+  it('says it without "0 m"', () => {
+    expect(
+      blockedMessage({ reason: EncounterBlockedReason.TARGET_OUT_OF_REACH, missingFt: 0 } as never),
+    ).toBe('Longe demais.');
   });
 });

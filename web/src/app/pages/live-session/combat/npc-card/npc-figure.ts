@@ -27,8 +27,6 @@ export class NpcFigure {
       readonly attacks: () => readonly Attack[];
       readonly attack: () => Attack | null;
       readonly target: () => TargetInReach | null | undefined;
-      /** The choice changed: the next request is another one. */
-      readonly tapped: () => void;
     },
   ) {
     effect(() => {
@@ -40,10 +38,7 @@ export class NpcFigure {
           attacks.some((a) => this.keyOf(a) === key && inForce(a) !== tap.base),
       );
       if (stale.length) {
-        untracked(() => {
-          this.drop(stale.map(([key]) => key));
-          this.card.tapped();
-        });
+        untracked(() => this.drop(stale.map(([key]) => key)));
       }
     });
   }
@@ -51,6 +46,12 @@ export class NpcFigure {
   readonly kind = computed(() => {
     const a = this.card.attack();
     return a ? this.kindOf(a) : DamageFigureKind.UNSPECIFIED;
+  });
+
+  /** The chosen attack with the dice of the figure chosen for it. */
+  readonly chosen = computed(() => {
+    const a = this.card.attack();
+    return a && withFigure(a, this.kindOf(a));
   });
 
   /** The chosen target is past the melee reach of a thrown attack. */
@@ -76,7 +77,6 @@ export class NpcFigure {
     if (a) {
       const tap = { kind, base: inForce(a), undone: this.undone.count() };
       this.taps.update((all) => new Map(all).set(this.keyOf(a), tap));
-      this.card.tapped();
     }
   }
 

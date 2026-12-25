@@ -690,7 +690,7 @@ async function scanMonsterScreens(browser: Browser, colorScheme: 'light' | 'dark
     await m.keyboard.press('Escape');
     await expectScreenPasses(m, `Combate com monstros, a ordem do mestre ${where}`);
     await openSessionPage(p, campaignId);
-    await expect(p.getByText('Bandido 2').first()).toBeVisible();
+    await expect(p.getByText('Bandido', { exact: true }).first()).toBeVisible(); // shown alone, "Bandido 2" is plain "Bandido"
     await expectScreenPasses(p, `Combate com monstros, o jogador ${where}`);
 
     // They fall and the combat ends: the XP by each ND.
@@ -899,6 +899,41 @@ type RechargeScreen = {
   everyWidth: (page: Page, name: string, what: string, at?: () => Locator, where?: 'turn' | 'order' | 'stay') => Promise<void>;
 };
 
+/** Where the d6 notice of the turn's start stands, in a fight without a map (the chips are the NPC's "O que ele já usou neste turno").
+ * From 1280 px the chips are at the top of the rail's "Turno" and the notice is in the card, above "Outras ações", on the screen with
+ * them; below, both are in the card: chips, notice, "Outras ações". The viewport is at 1280 px when it is called. */
+async function expectRollNoticePlace(m: Page, fight: RechargeScreen['fight'], acts: Locator): Promise<void> {
+  const name = { name: 'O que ele já usou neste turno' };
+  const rail = m.getByRole('group', { name: `O ${fight.label} neste turno` });
+  const rolled = fight.card.getByTestId('recharge-rolled');
+  const chips = rail.getByRole('list', name);
+  await expect(m.getByRole('list', name)).toHaveCount(1);
+  await expect(chips).toHaveCount(1);
+  await expect(fight.card.getByRole('list', name)).toHaveCount(0);
+  await expect(rolled).toHaveCount(1);
+  // One scroll, from the top of the page, that brings the notice to the middle.
+  await m.evaluate(() => window.scrollTo(0, 0));
+  await rolled.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await expect(chips).toBeInViewport({ ratio: 1 });
+  await expect(rolled).toBeInViewport({ ratio: 1 });
+  const [bar, used, notice, others] = await Promise.all([m.locator('app-combat-bar').boundingBox(), chips.boundingBox(), rolled.boundingBox(), acts.boundingBox()]);
+  for (const box of [used!, notice!]) {
+    expect(box.y).toBeGreaterThanOrEqual(bar!.y + bar!.height); // not under the sticky bar of the fight
+    expect(Math.round(box.y + box.height)).toBeLessThanOrEqual(viewportOf(1280).height);
+  }
+  expect(notice!.y).toBeLessThan(others!.y);
+  for (const width of [390, 768] as const) {
+    await m.setViewportSize(viewportOf(width));
+    await openTurn(m);
+    await expect(rail).toHaveCount(0);
+    const inCard = fight.card.getByRole('list', name);
+    await expect(inCard).toHaveCount(1);
+    const boxes = await Promise.all([inCard.boundingBox(), rolled.boundingBox(), acts.boundingBox()]);
+    expect(boxes[1]!.y).toBeGreaterThan(boxes[0]!.y);
+    expect(boxes[1]!.y).toBeLessThan(boxes[2]!.y);
+  }
+}
+
 for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as const) {
   const tags = { tag: ['@a11y', '@MR-012', '@RN-20', '@RN-29'] };
   test(`a recarga e os usos por dia passam no axe e nas conferências de layout no tema ${theme}: as ações prontas, a 390, 768 e 1280 px`, tags, async ({ browser }) => {
@@ -940,11 +975,7 @@ for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as c
       await expect(spores.getByText(recharged ? 'Gasta' : 'Pronta')).toHaveCount(0);
       await expect(spores.getByText(/Volta com 6 no d6 que o app rola no começo de cada turno do/)).toHaveCount(recharged ? 0 : 1);
       expect((await spores.getByRole('button', { name: /^Usar Esporos/ }).getAttribute('aria-disabled')) === 'true').toBe(!recharged);
-      // The notice sits under the action chips and above the attacks, in view with the chips.
-      const chips = fight.card.getByRole('list', { name: 'O que ele já usou neste turno' });
-      const above = await Promise.all([chips.boundingBox(), rolled.boundingBox(), acts.boundingBox()]);
-      expect(above[1]!.y).toBeGreaterThan(above[0]!.y);
-      expect(above[1]!.y).toBeLessThan(above[2]!.y);
+      await expectRollNoticePlace(m, fight, acts);
       await everyWidth(m, 'recarga-comeco-do-turno', 'Recarga: a rolagem no começo do turno', () => rolled);
     });
   });

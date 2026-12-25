@@ -1593,7 +1593,7 @@ func (q *Queries) GetMapVisionMemory(ctx context.Context, arg GetMapVisionMemory
 }
 
 const getSceneActionByCreateKey = `-- name: GetSceneActionByCreateKey :one
-SELECT id, point_id, position, key, name, dc, created_at, updated_at, max_attempts, create_key, create_hash, hidden FROM scene_actions WHERE create_key = $1
+SELECT id, point_id, position, key, name, dc, created_at, updated_at, max_attempts, create_key, create_hash, hidden, not_by_sight FROM scene_actions WHERE create_key = $1
 `
 
 // The action an AddSceneAction with this idempotency key made, if any (the key carries the
@@ -1614,12 +1614,13 @@ func (q *Queries) GetSceneActionByCreateKey(ctx context.Context, createKey *stri
 		&i.CreateKey,
 		&i.CreateHash,
 		&i.Hidden,
+		&i.NotBySight,
 	)
 	return i, err
 }
 
 const getSceneActionForUpdate = `-- name: GetSceneActionForUpdate :one
-SELECT id, point_id, position, key, name, dc, created_at, updated_at, max_attempts, create_key, create_hash, hidden FROM scene_actions
+SELECT id, point_id, position, key, name, dc, created_at, updated_at, max_attempts, create_key, create_hash, hidden, not_by_sight FROM scene_actions
 WHERE point_id = $1 AND id = $2
 FOR UPDATE
 `
@@ -1645,6 +1646,7 @@ func (q *Queries) GetSceneActionForUpdate(ctx context.Context, arg GetSceneActio
 		&i.CreateKey,
 		&i.CreateHash,
 		&i.Hidden,
+		&i.NotBySight,
 	)
 	return i, err
 }
@@ -2590,10 +2592,10 @@ func (q *Queries) InsertPointReveal(ctx context.Context, arg InsertPointRevealPa
 }
 
 const insertSceneAction = `-- name: InsertSceneAction :one
-INSERT INTO scene_actions (point_id, position, key, name, dc, max_attempts, hidden, create_key, create_hash, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
+INSERT INTO scene_actions (point_id, position, key, name, dc, max_attempts, hidden, not_by_sight, create_key, create_hash, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11)
 ON CONFLICT (create_key) WHERE create_key IS NOT NULL DO NOTHING
-RETURNING id, point_id, position, key, name, dc, created_at, updated_at, max_attempts, create_key, create_hash, hidden
+RETURNING id, point_id, position, key, name, dc, created_at, updated_at, max_attempts, create_key, create_hash, hidden, not_by_sight
 `
 
 type InsertSceneActionParams struct {
@@ -2604,6 +2606,7 @@ type InsertSceneActionParams struct {
 	Dc          *int32
 	MaxAttempts int32
 	Hidden      bool
+	NotBySight  bool
 	CreateKey   *string
 	CreateHash  *string
 	Now         time.Time
@@ -2621,6 +2624,7 @@ func (q *Queries) InsertSceneAction(ctx context.Context, arg InsertSceneActionPa
 		arg.Dc,
 		arg.MaxAttempts,
 		arg.Hidden,
+		arg.NotBySight,
 		arg.CreateKey,
 		arg.CreateHash,
 		arg.Now,
@@ -2639,6 +2643,7 @@ func (q *Queries) InsertSceneAction(ctx context.Context, arg InsertSceneActionPa
 		&i.CreateKey,
 		&i.CreateHash,
 		&i.Hidden,
+		&i.NotBySight,
 	)
 	return i, err
 }
@@ -3818,7 +3823,7 @@ func (q *Queries) ListReceivedClues(ctx context.Context, arg ListReceivedCluesPa
 
 const listSceneActions = `-- name: ListSceneActions :many
 
-SELECT id, point_id, position, key, name, dc, created_at, updated_at, max_attempts, create_key, create_hash, hidden FROM scene_actions
+SELECT id, point_id, position, key, name, dc, created_at, updated_at, max_attempts, create_key, create_hash, hidden, not_by_sight FROM scene_actions
 WHERE point_id = $1
 ORDER BY position, created_at, id
 `
@@ -3848,6 +3853,7 @@ func (q *Queries) ListSceneActions(ctx context.Context, pointID string) ([]Scene
 			&i.CreateKey,
 			&i.CreateHash,
 			&i.Hidden,
+			&i.NotBySight,
 		); err != nil {
 			return nil, err
 		}
@@ -3860,7 +3866,7 @@ func (q *Queries) ListSceneActions(ctx context.Context, pointID string) ([]Scene
 }
 
 const listSceneActionsOfMap = `-- name: ListSceneActionsOfMap :many
-SELECT a.id, a.point_id, a.position, a.key, a.name, a.dc, a.created_at, a.updated_at, a.max_attempts, a.create_key, a.create_hash, a.hidden FROM scene_actions AS a
+SELECT a.id, a.point_id, a.position, a.key, a.name, a.dc, a.created_at, a.updated_at, a.max_attempts, a.create_key, a.create_hash, a.hidden, a.not_by_sight FROM scene_actions AS a
 JOIN map_points AS p ON p.id = a.point_id
 WHERE p.map_id = $1
 ORDER BY a.point_id, a.position, a.created_at, a.id
@@ -3890,6 +3896,7 @@ func (q *Queries) ListSceneActionsOfMap(ctx context.Context, mapID string) ([]Sc
 			&i.CreateKey,
 			&i.CreateHash,
 			&i.Hidden,
+			&i.NotBySight,
 		); err != nil {
 			return nil, err
 		}
@@ -5014,9 +5021,9 @@ func (q *Queries) UpdateMapPoint(ctx context.Context, arg UpdateMapPointParams) 
 
 const updateSceneAction = `-- name: UpdateSceneAction :one
 UPDATE scene_actions
-SET key = $1, name = $2, dc = $3, max_attempts = $4, hidden = $5, updated_at = $6
-WHERE point_id = $7 AND id = $8
-RETURNING id, point_id, position, key, name, dc, created_at, updated_at, max_attempts, create_key, create_hash, hidden
+SET key = $1, name = $2, dc = $3, max_attempts = $4, hidden = $5, not_by_sight = $6, updated_at = $7
+WHERE point_id = $8 AND id = $9
+RETURNING id, point_id, position, key, name, dc, created_at, updated_at, max_attempts, create_key, create_hash, hidden, not_by_sight
 `
 
 type UpdateSceneActionParams struct {
@@ -5025,6 +5032,7 @@ type UpdateSceneActionParams struct {
 	Dc          *int32
 	MaxAttempts int32
 	Hidden      bool
+	NotBySight  bool
 	Now         time.Time
 	PointID     string
 	ID          string
@@ -5037,6 +5045,7 @@ func (q *Queries) UpdateSceneAction(ctx context.Context, arg UpdateSceneActionPa
 		arg.Dc,
 		arg.MaxAttempts,
 		arg.Hidden,
+		arg.NotBySight,
 		arg.Now,
 		arg.PointID,
 		arg.ID,
@@ -5055,6 +5064,7 @@ func (q *Queries) UpdateSceneAction(ctx context.Context, arg UpdateSceneActionPa
 		&i.CreateKey,
 		&i.CreateHash,
 		&i.Hidden,
+		&i.NotBySight,
 	)
 	return i, err
 }

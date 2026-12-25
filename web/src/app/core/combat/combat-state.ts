@@ -7,6 +7,7 @@ import {
   type Encounter,
   EncounterStatus,
 } from '../../../gen/meurpg/play/v1/combat_pb';
+import { MovedAway } from './moved-away';
 import { ownerOf } from './creature-names';
 import { type Removal, type SpellSave } from './group-take-out';
 import { turnMembers } from './joint-turn';
@@ -155,6 +156,17 @@ export interface ReadTicket {
  * means "read the combat again") are tested without a DOM.
  */
 export class CombatState {
+  private readonly movedAway = new MovedAway();
+
+  /** Keeps "Orc saiu de perto de Lira." for that combatant (`MovedAway`). */
+  noteLeft(e: Encounter, combatantId: string, leftIds: readonly string[]): void {
+    this.movedAway.note(e, combatantId, leftIds);
+  }
+
+  movedAwayText(combatantId: string): string {
+    return this.movedAway.text(this.encounter(), combatantId);
+  }
+
   /** `null` while the session has had no combat. */
   readonly encounter = signal<Encounter | null>(null);
   /** Whether `encounter` is something the server said: `false` while no read was answered and after a read that failed, when
@@ -226,6 +238,7 @@ export class CombatState {
     this.letGo.clear();
     this.known.set(true);
     this.encounter.set(next);
+    this.movedAway.follow(next);
   }
 
   /** Call just before asking the server for the combat; give the ticket to
@@ -250,6 +263,7 @@ export class CombatState {
     this.letGo.clear();
     this.known.set(true);
     this.encounter.set(next);
+    this.movedAway.follow(next);
     return true;
   }
 

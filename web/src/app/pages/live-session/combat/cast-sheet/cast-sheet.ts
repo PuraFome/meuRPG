@@ -299,7 +299,8 @@ export class CastSheet {
       api: this.api,
       animator: this.animator,
       md: this.md,
-      raysRefused: (err) => this.rv.dice.fromRefusal(err, this.ch.rayCount(), this.md.faceCount()),
+      raysRefused: (err) =>
+        this.rv.dice.fromRefusal(err, this.ch.rayCount(), this.md.rayDice() === 'one' ? 1 : 2),
       warning: inject(MasterWarning),
       duplicates: this.dups,
       // Only a release has a window to lose: an ordinary cast shows every refusal's sentence.

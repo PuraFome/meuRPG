@@ -54,6 +54,8 @@ export interface CastSheetRequest {
   /** The damage of a cast whose sheet was closed before it was rolled. */
   readonly resume?: readonly PendingDamage[];
   readonly map: CastMapData | null;
+  /** The options as they are now: an open sheet follows who is beside whom. */
+  readonly live?: () => GetTurnOptionsResponse | null | undefined;
   /** The combat has no grid (theatre of the mind), as the server decides it; the sheet asks about the range then (#1475). */
   readonly theatre?: boolean;
 }
@@ -137,12 +139,6 @@ const RECORDED_SUMMONS: ReadonlySet<string> = new Set(
   ['animate-dead', 'conjure-animals', 'find-familiar', 'find-steed'].map((k) => `spell:${k}`),
 );
 
-/** The targets of a spell of the options. */
-function spellTargetsOf(req: CastSheetRequest, spell: SpellOption) {
-  const { options, spellTargets } = req.turn;
-  return targetsOfOption(options.spells, spellTargets, spell, req.npc ? npcListed : undefined);
-}
-
 /** The spell attack bonus of a cast: the grant's, the NPC's own (an NPC's turn says it), else what the options' attacks show. */
 function attackBonusOf(req: CastSheetRequest, spell: SpellOption | undefined): number {
   return (
@@ -152,13 +148,44 @@ function attackBonusOf(req: CastSheetRequest, spell: SpellOption | undefined): n
   );
 }
 
+/** Who a spell of the options can target in `turn`, a save cantrip's under its attack's key. */
+function spellTargetsOf(req: CastSheetRequest, turn: SpellTurnOptions): SpellTargets | undefined {
+  const { spells } = turn.options;
+  const spell = optionOfRef(spells, req.key);
+  const { key } = splitCastRef(req.key);
+  if (req.npc && RECORDED_SUMMONS.has(key)) {
+    return undefined;
+  }
+  return spell
+    ? targetsOfOption(spells, turn.spellTargets, spell, req.npc ? npcListed : undefined)
+    : turn.spellTargets.find((t) => t.spellKey === key);
+}
+
+/** The spell's list in the live options, for a sheet that asks how far. */
+function liveOf(
+  req: CastSheetRequest,
+  targets: SpellTargets | undefined,
+): Pick<CastSheetData, 'liveTargets'> {
+  const { live } = req;
+  if (!live || !targets?.distances?.length) {
+    return {};
+  }
+  return {
+    liveTargets: () => {
+      const turn = live();
+      return turn?.options ? spellTargetsOf(req, { ...turn, options: turn.options }) : undefined;
+    },
+  };
+}
+
 /** The cast sheet's data: a spell of the options, or a cantrip that asks for a saving throw. */
 export function castSheetData(req: CastSheetRequest): CastSheetData {
-  const { options, spellTargets } = req.turn;
+  const { options } = req.turn;
   const e = req.encounter;
   const { key } = splitCastRef(req.key);
   const spell = optionOfRef(options.spells, req.key);
   const cantrip = options.attacks.find((a) => a.attack?.key === key)?.attack;
+  const targets = spellTargetsOf(req, req.turn);
   return {
     campaignId: req.campaignId,
     encounterId: e.id,
@@ -170,8 +197,8 @@ export function castSheetData(req: CastSheetRequest): CastSheetData {
     ...spellFacts(spell),
     ...optionFacts(spell, cantrip),
     ...casterFacts(req.vitals),
-    targets: spell ? spellTargetsOf(req, spell) : spellTargets.find((t) => t.spellKey === key), // a save cantrip lists under its attack's key
-    ...(req.npc && RECORDED_SUMMONS.has(key) ? { targets: undefined } : {}),
+    targets,
+    ...liveOf(req, targets),
     ...shieldOf(options.spells),
     ...(req.npc
       ? { ...npcSlots(req.turn, spell), npcName: req.caster.label, shieldFree: null }
