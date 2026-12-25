@@ -4,6 +4,7 @@ import {
   EncounterStatus,
   OpportunityOfferSchema,
   ReactionKind,
+  ReactionWindowSchema,
   ReadiedActionSchema,
   ReadiedKind,
   ReadiedStatus,
@@ -16,6 +17,7 @@ import { FeatureTriggerKind } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { combatant, encounter, reactionWindow, spellZone } from './combat-testing';
 import { ContestPurpose, ContestStatus } from '../../../gen/meurpg/play/v1/contest_types_pb';
 import { contestView } from './contest-testing';
+import { sheetWindow } from './reactions';
 import { contestQuestion, waitingContestId, waitingQuestion } from './waiting-question';
 
 const plain = (s: string) => s.replace(/\u00a0/g, ' ');
@@ -104,6 +106,51 @@ describe('the question that waits', () => {
   it("words a save that is no zone's", () => {
     expect(one(win('effectSave', save({ zoneId: '', sourceNamePt: 'Cegueira' })))).toMatchObject({
       title: 'Teste de resistência',
+      line: 'Teste de resistência de Constituição',
+    });
+  });
+
+  it('asks the second step of Deflect Missiles with the title and the question of its sheet, without numbers', () => {
+    const throwBack = win('deflectThrow', { kiLeft: 2, normalRangeFt: 20, longRangeFt: 60 });
+    expect(one(throwBack, { opportunityOffers: [offer] })).toEqual({
+      icon: 'swap_calls',
+      title: 'Defletir Projéteis',
+      line: 'Devolver o ataque?',
+    });
+  });
+
+  it('has words for every window whose sheet the session opens', () => {
+    const cases = ReactionWindowSchema.oneofs.find((o) => o.localName === 'prompt')!.fields;
+    const noSheet: string[] = [];
+    for (const field of cases) {
+      const value = field.fieldKind === 'message' ? create(field.message) : {};
+      const e = encounter({
+        combatants: [lyra],
+        reactionWindows: [win(field.localName, value)],
+      } as never);
+      if (!sheetWindow(e)) {
+        noSheet.push(field.localName);
+        continue;
+      }
+      const got = waitingQuestion(e);
+      expect(got?.title, field.localName).toBeTruthy();
+      expect(got?.line, field.localName).toBeTruthy();
+    }
+    // The master's cards only: a new kind of prompt has to be worded or listed here.
+    expect(noSheet.sort()).toEqual([
+      'hellishRebukeSave',
+      'legendaryResistance',
+      'masterCheck',
+      'parry',
+    ]);
+  });
+
+  it.each([
+    [EffectPhase.START, 'Começo do seu turno'],
+    [EffectPhase.END, 'Fim do seu turno'],
+  ])("titles a save that is no zone's as its sheet does, at a turn (%s)", (phase, title) => {
+    expect(one(win('effectSave', save({ zoneId: '', phase })))).toMatchObject({
+      title,
       line: 'Teste de resistência de Constituição',
     });
   });

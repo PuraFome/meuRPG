@@ -269,4 +269,38 @@ describe('XpWatcher (E7-10)', () => {
     await nextTurn();
     expect(onCombat).toHaveBeenLastCalledWith(true);
   });
+
+  it('reads once what a `ready` reads when the heartbeat shows a lost hint, and asks again only if it fails', async () => {
+    const onChange = vi.fn();
+    const onForm = vi.fn();
+    const onCombat = vi.fn<(over: boolean) => Promise<boolean>>(() => Promise.resolve(true));
+    const watcher = TestBed.inject(XpWatcher);
+    watcher.follow(
+      'camp-1',
+      onChange,
+      undefined,
+      undefined,
+      onForm,
+      undefined,
+      undefined,
+      onCombat,
+    );
+    await nextTurn();
+    calls[0].push({ kind: 'ready', sessionSeq: 7 });
+    await nextTurn();
+    onCombat.mockClear();
+    onCombat.mockResolvedValueOnce(false);
+    calls[0].push({ kind: 'heartbeat', sessionSeq: 9 });
+    await nextTurn();
+    expect(onCombat).toHaveBeenCalledExactlyOnceWith(false);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onForm).toHaveBeenCalledExactlyOnceWith(null);
+    // The read failed: the next heartbeat asks again, and after one that works no more.
+    calls[0].push({ kind: 'heartbeat', sessionSeq: 9 });
+    await nextTurn();
+    calls[0].push({ kind: 'heartbeat', sessionSeq: 9 });
+    await nextTurn();
+    expect(onCombat).toHaveBeenCalledTimes(2);
+    watcher.follow(null, onChange);
+  });
 });

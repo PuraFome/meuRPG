@@ -4,12 +4,15 @@ import {
   ReactionKind,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { create } from '@bufbuild/protobuf';
+import { TestBed } from '@angular/core/testing';
 
 import { combatant, encounter, reactionWindow } from '../../../core/combat/combat-testing';
 import { contestView } from '../../../core/combat/contest-testing';
 import { ContestPurpose } from '../../../../gen/meurpg/play/v1/contest_types_pb';
 import { nextTurn } from '../../../../test-settle';
-import { WaitingRead } from './waiting-read';
+import { CombatClient } from '../../../core/combat/combat-client';
+import { ContestClient } from '../../../core/combat/contest-client';
+import { WaitingRead, injectWaitingRead } from './waiting-read';
 
 const fight = (mover: string): Encounter =>
   encounter({
@@ -59,6 +62,34 @@ describe('WaitingRead', () => {
     await nextTurn();
     expect(line(w)).toBe('O Bram');
     expect(read).toHaveBeenCalledTimes(3);
+  });
+
+  it('says whether the read worked', async () => {
+    const { calls, read } = held();
+    const w = new WaitingRead(read, vi.fn());
+    const first = w.refresh('c');
+    calls[0].resolve(fight('Bram'));
+    await expect(first).resolves.toBe(true);
+    const second = w.refresh('c');
+    calls[1].reject(new Error('down'));
+    await expect(second).resolves.toBe(false);
+  });
+
+  it('reads no more after the page is gone, not even for a burst in flight', async () => {
+    const { calls, read } = held();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: CombatClient, useValue: { turn: { get: read } } },
+        { provide: ContestClient, useValue: {} },
+      ],
+    });
+    const w = TestBed.runInInjectionContext(() => injectWaitingRead());
+    w.refresh('c');
+    w.refresh('c');
+    TestBed.resetTestingModule();
+    calls[0].resolve(fight('Bram'));
+    await nextTurn();
+    expect(read).toHaveBeenCalledTimes(1);
   });
 
   it('empties when the fight is over', async () => {
