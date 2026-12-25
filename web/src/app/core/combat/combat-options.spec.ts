@@ -17,6 +17,7 @@ import {
   throwNote,
   beamSpentText,
   beamsLeftLine,
+  stillToMakeQuestion,
   bonusAttackLine,
   bonusSpentText,
   endTurnIsPrimary,
@@ -345,5 +346,46 @@ describe('the magic bonus of an attack option', () => {
     expect(magicBonusOf(create(AttackOptionSchema, { magicBonus: 2 }))).toBe(2);
     expect(magicBonusOf(create(AttackOptionSchema, {}))).toBe(0);
     expect(magicBonusOf(undefined)).toBe(0);
+  });
+});
+
+describe('what "Encerrar turno" says is still to make', () => {
+  const blast = (beamsLeft: number, enabled = true) =>
+    create(AttackOptionSchema, {
+      attack: { key: 'spell:eldritch-blast', namePt: 'Rajada Mística' },
+      enabled,
+      beamsLeft,
+    });
+  const strikes = (bonusAttacksLeft: number, enabled = true) =>
+    create(AttackOptionSchema, {
+      attack: { key: 'unarmed', namePt: 'Golpe desarmado' },
+      enabled,
+      bonusRule: BonusAttackRule.FLURRY_OF_BLOWS,
+      bonusAttacksLeft,
+    });
+
+  it('names the beams of the cantrip, by its own name', () => {
+    expect(stillToMakeQuestion([blast(1)])).toBe(
+      'Ainda falta 1 raio de Rajada Mística. Encerrar mesmo?',
+    );
+    expect(stillToMakeQuestion([blast(2)])).toBe(
+      'Ainda faltam 2 raios de Rajada Mística. Encerrar mesmo?',
+    );
+  });
+
+  it('names the strikes of Rajada de Golpes, after any beams', () => {
+    expect(stillToMakeQuestion([strikes(1)])).toBe(
+      'Ainda falta 1 golpe de Rajada de Golpes. Encerrar mesmo?',
+    );
+    expect(stillToMakeQuestion([strikes(2)])).toBe(
+      'Ainda faltam 2 golpes de Rajada de Golpes. Encerrar mesmo?',
+    );
+    expect(stillToMakeQuestion([strikes(2), blast(1)])).toContain('raio de Rajada Mística');
+  });
+
+  it('says nothing when nothing is left, or the option cannot be used', () => {
+    expect(stillToMakeQuestion([])).toBe('');
+    expect(stillToMakeQuestion([blast(0), strikes(0)])).toBe('');
+    expect(stillToMakeQuestion([blast(2, false), strikes(2, false)])).toBe('');
   });
 });

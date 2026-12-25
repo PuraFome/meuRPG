@@ -30,6 +30,7 @@ import { EndTurn } from '../turn-panel/end-turn';
           [own]="own"
           [label]="surprised() ? 'Passar o turno' : 'Encerrar turno'"
           [attacksLeft]="attacksLeft()"
+          [stillToMake]="stillToMake()"
           [surprised]="surprised()"
           [settling]="settling()"
           [busy]="busy()"
@@ -84,6 +85,8 @@ export class CreatureBar {
   /** The owner, while their turn may be ended from a commanded creature's page (#874). */
   readonly ownerTurn = input<Combatant | null>(null);
   readonly attacksLeft = input(0);
+  /** The question about beams or strikes still to make, `''` when there is none (`EndTurn.stillToMake`). */
+  readonly stillToMake = input('');
   readonly surprised = input(false);
   readonly settling = input(false);
   readonly endOwnTurn = output<void>();

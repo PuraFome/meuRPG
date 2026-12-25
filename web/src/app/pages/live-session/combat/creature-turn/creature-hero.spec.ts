@@ -102,6 +102,25 @@ describe('the header and the bar of a commanded creature (#874)', () => {
     );
   });
 
+  it('asks the owner about the beams still to fire, in the header and in the bar', () => {
+    const { el, fixture } = hero(nadia);
+    fixture.componentRef.setInput(
+      'stillToMake',
+      'Ainda faltam 2 raios de Rajada Mística. Encerrar mesmo?',
+    );
+    fixture.detectChanges();
+    for (const root of [
+      el,
+      bar({ stillToMake: 'Ainda faltam 2 raios de Rajada Mística. Encerrar mesmo?' }),
+    ]) {
+      root.querySelector<HTMLButtonElement>('app-end-turn button')!.click();
+      TestBed.tick();
+      expect(flat(root.querySelector('[role="alertdialog"]'))).toContain(
+        'Ainda faltam 2 raios de Rajada Mística. Encerrar mesmo?',
+      );
+    }
+  });
+
   it('in a joint turn with another player only ends the part, asking first', () => {
     const { el, fixture } = hero(nadia);
     fixture.componentRef.setInput('joint', ['Nanquim']);

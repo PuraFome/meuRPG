@@ -53,6 +53,7 @@ import { EndTurn } from '../turn-panel/end-turn';
                 [label]="ownerLabel()"
                 [filled]="true"
                 [attacksLeft]="attacksLeft()"
+                [stillToMake]="stillToMake()"
                 [surprised]="surprised()"
                 [settling]="settling()"
                 [busy]="busy()"
@@ -108,6 +109,8 @@ export class CreatureHero {
   /** The master's page: it is the owner's turn and its end button is elsewhere; the region names the owner. */
   readonly actingFor = input('');
   readonly attacksLeft = input(0);
+  /** The question about beams or strikes still to make, `''` when there is none (`EndTurn.stillToMake`). */
+  readonly stillToMake = input('');
   readonly surprised = input(false);
   readonly settling = input(false);
   readonly endOwnTurn = output<void>();

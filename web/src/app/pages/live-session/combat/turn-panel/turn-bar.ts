@@ -34,7 +34,7 @@ import { EndTurn } from './end-turn';
           @if (waiting() && !masterWait()) {
             <p class="what">{{ waiting() }}: a vez continua quando responderem.</p>
           }
-          <app-end-turn class="row__end" [block]="true" [filled]="true" [own]="me" [attacksLeft]="attacksLeft()" [settling]="optionsSettling()" [busy]="busy()" [waiting]="waiting()" [label]="surprised() ? 'Passar o turno' : 'Encerrar turno'" [surprised]="surprised()" (endTurn)="endTurn.emit()" />
+          <app-end-turn class="row__end" [block]="true" [filled]="true" [own]="me" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="optionsSettling()" [busy]="busy()" [waiting]="waiting()" [label]="surprised() ? 'Passar o turno' : 'Encerrar turno'" [surprised]="surprised()" (endTurn)="endTurn.emit()" />
         </div>
       }
     }
@@ -105,6 +105,8 @@ export class TurnBar {
   readonly busy = input(false);
   /** Extra Attack: the attacks that remain once the action is spent. */
   readonly attacksLeft = input(0);
+  /** The question about beams or strikes still to make, `''` when there is none (`EndTurn.stillToMake`). */
+  readonly stillToMake = input('');
   readonly attacksPerAction = input(1);
   /** The turn's options are being read again after a change: "Encerrar turno" waits for them (`EndTurn.settling`). */
   readonly optionsSettling = input(false);

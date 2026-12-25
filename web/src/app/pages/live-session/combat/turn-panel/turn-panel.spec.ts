@@ -145,6 +145,25 @@ describe('TurnPanel', () => {
     expect(el.querySelector('.eco')).toBeNull();
   });
 
+  it('asks about the beams still to fire', () => {
+    const fixture = TestBed.createComponent(TurnPanel);
+    fixture.componentRef.setInput(
+      'encounter',
+      encounter({ combatants: order, currentCombatantId: 'pen' }),
+    );
+    fixture.componentRef.setInput(
+      'stillToMake',
+      'Ainda faltam 2 raios de Rajada Mística. Encerrar mesmo?',
+    );
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    el.querySelector<HTMLButtonElement>('app-end-turn button')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('[role="alertdialog"]')?.textContent).toContain(
+      'Ainda faltam 2 raios de Rajada Mística. Encerrar mesmo?',
+    );
+  });
+
   it('keeps the order strip in the card, unless the page draws it under the actions on the own turn', () => {
     const fixture = TestBed.createComponent(TurnPanel);
     fixture.componentRef.setInput(

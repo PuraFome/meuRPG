@@ -25,6 +25,7 @@ import {
 } from './combat-support';
 import type { CharacterBuild } from './support';
 import { endOpenSessionRPC, openSessionPage, clickStartCombat, expectStartCombatOffered } from './live-session-support';
+import { expectScreenPasses } from './a11y-support';
 import { boxOf, callRPC, layoutSize, newSignedInContext, openActionTab, openSpentGroup, pensantus, viaTargetList } from './support';
 import { placeTokenRPC } from './maps-support';
 import { setTableRulesRPC } from './table-rules-support';
@@ -1348,6 +1349,11 @@ test('monge 3: o golpe das Artes Marciais e a Rajada de Golpes aparecem como ata
     // The counter is the note of the bonus action attack, in the attacks' tab.
     await openActionTab(p, 'Ataques');
     await expect(groups.getByText('Rajada de Golpes: 2 golpes restantes')).toBeVisible();
+    // Ending the turn with strikes left asks first, by name.
+    await p.getByRole('button', { name: 'Encerrar turno' }).click();
+    await expect(p.getByRole('alertdialog', { name: 'Ainda faltam 2 golpes de Rajada de Golpes. Encerrar mesmo?' })).toBeVisible();
+    await expectScreenPasses(p, 'Encerrar turno com golpes da Rajada por dar (390px)');
+    await p.getByRole('button', { name: 'Voltar' }).click();
     sheet = await strike();
     await expect(sheet.getByText('Rajada de Golpes: 1 golpe restante.')).toBeVisible();
     await sheet.getByRole('button', { name: 'Voltar à sua vez' }).click();

@@ -194,6 +194,23 @@ export function beamsLeftLine(o: AttackOption): string {
   return `${attackName(o.attack)}: ${o.beamsLeft === 1 ? '1 raio restante' : `${o.beamsLeft} raios restantes`}`;
 }
 
+/** What "Encerrar turno" asks while beams of a cantrip cast, or else strikes of Rajada de Golpes, are still to make. `''` when none is. */
+export function stillToMakeQuestion(attacks: readonly AttackOption[]): string {
+  const blast = attacks.find((o) => o.enabled && o.beamsLeft > 0 && o.attack);
+  if (blast?.attack) {
+    return leftQuestion(blast.beamsLeft, 'raio', 'raios', attackName(blast.attack));
+  }
+  const strike = attacks.find(
+    (o) => o.enabled && o.bonusRule === BonusAttackRule.FLURRY_OF_BLOWS && o.bonusAttacksLeft > 0,
+  );
+  return strike ? leftQuestion(strike.bonusAttacksLeft, 'golpe', 'golpes', 'Rajada de Golpes') : '';
+}
+
+function leftQuestion(left: number, one: string, many: string, name: string): string {
+  const what = left === 1 ? `falta 1 ${one}` : `faltam ${left} ${many}`;
+  return `Ainda ${what} de ${name}. Encerrar mesmo?`;
+}
+
 /** What a beam spent, once it is fired: the beams still to fire, or the action
  * with the last one. `before` is how many beams were to fire before this one
  * (the option's `beamsLeft`, or the attack's `beams` for the first). */

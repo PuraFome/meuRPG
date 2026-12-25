@@ -58,4 +58,16 @@ describe('TurnBar', () => {
     expect(text(el.querySelector('.row'))).toContain('Passar o turno');
     expect(text(el.querySelector('.row'))).not.toContain('Encerrar turno');
   });
+
+  it('asks about the beams still to fire', () => {
+    const el = setup(
+      { actionUsed: true },
+      { stillToMake: 'Ainda faltam 2 raios de Rajada Mística. Encerrar mesmo?' },
+    );
+    el.querySelector<HTMLButtonElement>('.end')!.click();
+    TestBed.tick();
+    expect(text(el.querySelector('[role="alertdialog"]'))).toContain(
+      'Ainda faltam 2 raios de Rajada Mística. Encerrar mesmo?',
+    );
+  });
 });

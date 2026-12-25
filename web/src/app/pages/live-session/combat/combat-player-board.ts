@@ -53,6 +53,7 @@ export type CombatPlayerBoardReads = Pick<
   | 'showTabs'
   | 'state'
   | 'stickyTurn'
+  | 'stillToMake'
   | 'tab'
   | 'tabId'
   | 'tabs'

@@ -1,5 +1,6 @@
 import { computed, Directive } from '@angular/core';
 
+import { stillToMakeQuestion } from '../../../core/combat/combat-options';
 import { isDead, isDown, isPlayer, soloTitle } from '../../../core/combat/combat-view';
 import { vitalsPool } from '../../../core/combat/form-pool';
 import { moveLine } from '../../../core/combat/move-line';
@@ -13,6 +14,10 @@ import { CombatViewDerivedDirective } from './combat-view-derived';
  */
 @Directive()
 export abstract class CombatViewActingDirective extends CombatViewDerivedDirective {
+  /** What "Encerrar turno" asks about beams and strikes still to make, from the same options as `attacksLeft`. */
+  protected readonly stillToMake = computed(() =>
+    stillToMakeQuestion(this.options()?.options?.attacks ?? []),
+  );
   /** The player character on turn, on its feet, that the master has not taken the turn of: its card has "Agir por". */
   protected readonly actCard = computed(() => {
     const c = this.masterCard();
