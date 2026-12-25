@@ -198,7 +198,7 @@ test('a 1280: o mapa ganha o destaque, o cartão da ação pendente fica no tril
     await expect(card.getByRole('button', { name: 'Escolher na lista' })).toBeVisible();
     await expect(p.getByText('Toque no alvo')).toBeVisible();
     await expect(p.getByText('Escolhendo o alvo')).toBeVisible();
-    // The turn bar keeps its one "Mover" and its one "Encerrar turno".
+    // The page keeps its one "Mover" and its one "Encerrar turno".
     await expect(p.getByRole('button', { name: 'Mover' })).toHaveCount(1);
     await expect(p.getByRole('button', { name: 'Encerrar turno' })).toHaveCount(1);
     // Goblin 2 is past the dagger's reach and within its long range: valid, with the catch said on the map.

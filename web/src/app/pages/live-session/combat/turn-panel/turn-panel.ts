@@ -75,9 +75,9 @@ import { CuttingWordsRow } from '../cutting-words/cutting-words-row';
  * a live region, so a turn change is heard once. When the turn is a hidden
  * combatant's it says "Vez do mestre", with no name and no highlighted chip.
  * On the player's own turn ("Sua vez") the banner is the hero, with the
- * movement left and, from 1024px, "Encerrar turno" (`EndTurn`). A character at
- * 0 hit points gets the same hero in the danger frame instead ("Brisa está
- * caída", E6-13; the death saves are the page's `DeathSaves`). Off turn it
+ * character's own numbers under 1024px and "Encerrar turno" from there
+ * (`EndTurn`). A character at 0 hit points gets the same hero in the danger
+ * frame instead ("Brisa está caída", E6-13; the death saves are the page's `DeathSaves`). Off turn it
  * offers the opportunity attack under "Sua reação" (E6-28). The groups
  * of actions (`ActionGroups`) come right after it, with "Mover" in their
  * first row. Focus goes to the hero when the turn arrives, so the next
@@ -153,7 +153,7 @@ export class TurnPanel {
   /** The player's hit points from its vitals, for the card's "PV 23 de 23" when the combatant has none of its own. */
   readonly hitPoints = input<OwnHitPoints | null>(null);
 
-  /** The turn's options and each creature's of the player's: off turn, the damages that wait for them. */
+  /** The turn's options and each creature's of the player's: the damages that wait for them, on their turn and off it. */
   readonly options = input<GetTurnOptionsResponse | null>(null);
   readonly creatureOptions = input<ReadonlyMap<string, GetTurnOptionsResponse>>(new Map());
   /** "Rolar o dano" of one of those damages. */

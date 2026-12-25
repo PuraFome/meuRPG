@@ -145,14 +145,15 @@ func (s *Service) publishChangedWithEnd(ctx context.Context, campaignID string, 
 	s.publishReaders(ctx, campaignID, d, r)
 }
 
-// endState is what a concentration can change in a combat, as it stands.
+// endState is what the readers of a change are worked out from, as it stands: the combatants, the effects, the
+// areas, the waits and the grapples.
 type endState struct {
 	cs    []playdb.Combatant
 	rows  []playdb.CombatantState
 	zones []*zone
 	waits []playdb.ReactionWindow // the windows that hold the combat
 	holds []playdb.CombatHold
-	undo  bool // the state an undo leaves, that of an asked save apart
+	undo  bool // an unseen caster's area counts for a player only when felt (crossedReaders)
 	// Read at the two ends of an undo: who hides, the vitals of the players' characters by combatant, the death saves' rule.
 	hiding       []playdb.CombatHiding
 	vitals       map[string]*playv1.CharacterVitals

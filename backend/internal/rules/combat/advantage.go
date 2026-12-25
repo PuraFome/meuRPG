@@ -381,8 +381,9 @@ func (c Creature) dodgeHolds() bool {
 func (c Creature) DodgeHolds() bool { return c.dodgeHolds() }
 
 // AttackScene is everything that decides the mode of one attack roll. The
-// play module fills what it knows; a fact it cannot know (the squares in a
-// combat without a map) is left unknown, and the rule that needs it adds no source.
+// play module fills what it knows; a fact it cannot know (how far a target is when
+// a combat without a map took no distance) is left unknown, and the rule that needs
+// it adds no source.
 type AttackScene struct {
 	Attacker, Target Creature
 	// Ranged says the attack is a ranged weapon attack, a thrown weapon or a spell
@@ -397,8 +398,8 @@ type AttackScene struct {
 	// OwnTurn says the attacker acts on its own turn: Reckless Attack gives it
 	// advantage only on that turn.
 	OwnTurn bool
-	// DistanceKnown says DistanceFt is the real distance in feet between the two.
-	// Without a map it is false.
+	// DistanceKnown says DistanceFt is how far the two are, in feet: by the squares,
+	// or without a map the distance the attack was taken at.
 	DistanceKnown bool
 	DistanceFt    int
 	// ReachFt is the attack's reach (melee) or normal range (ranged); LongRangeFt
@@ -432,8 +433,8 @@ type AttackScene struct {
 	StrengthOrDexterityWeapon bool
 }
 
-// withinFive says the attacker is within 5 ft of the target. Without a map a
-// melee attack with the usual 5 ft reach is, and a ranged one is unknown.
+// withinFive says the attacker is within 5 ft of the target. With no distance
+// known a melee attack with the usual 5 ft reach is, and any other is unknown.
 func (s AttackScene) withinFive() (within, known bool) {
 	switch {
 	case s.DistanceKnown:

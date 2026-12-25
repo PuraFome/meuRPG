@@ -5259,8 +5259,8 @@ export type SetCombatantCoverRequest = Message<"meurpg.play.v1.SetCombatantCover
   setBeside: boolean;
 
   /**
-   * With `set_beside`: every combatant of another side that stands within 5 ft of it, the whole list, empty for nobody. The
-   * ones left out are beside it no more. One of its own side, itself, a repeated or a defeated one is `invalid_argument`. The mark has no line in the
+   * With `set_beside`: every standing combatant of another side within 5 ft of it, the whole list, empty for nobody. The
+   * ones left out are beside it no more, save a defeated one, which the list says nothing of. One of its own side, itself, a repeated or a defeated one is `invalid_argument`. The mark has no line in the
    * log, and only the master reads that it was made.
    *
    * @generated from field: repeated string beside_ids = 7;
@@ -17679,8 +17679,11 @@ export enum EncounterMode {
 
   /**
    * Without a map, the "teatro da mente": no combatant has a square, the server
-   * never measures reach, range or distance (the master judges; a player's mark
-   * "beyond reach" on a spell target is refused, SpellTarget.beyond_reach), movement is spent
+   * measures no distance: the combat keeps who stands within 5 ft of whom
+   * (Combatant.beside_ids), an attack says how far its target is
+   * (RollAttackRequest.distance, SpellTarget.distance), a player's spell without
+   * an attack roll at a target marked beyond its range is refused
+   * (SpellTarget.beyond_reach), and the master judges the rest. Movement is spent
    * by number (SpendMovement), the opportunity attack is offered by the master
    * (OfferOpportunity), cover is what the master marks (SetCombatantCover), and
    * there is no fog, no trap and no placement of summoned creatures. Everything
@@ -22074,13 +22077,15 @@ export const CombatService: GenService<{
    * leads to a map, that map becomes the session's current map (and is
    * revealed to the players, as PlayService.SetCurrentMap does) and must
    * have the grid instead. THEATRE is the fight without a map, the "teatro da
-   * mente": it needs no map, no combatant ever has a square, the server never
-   * measures a player's reach, range or distance (the master judges; a player's
-   * spell without an attack roll at a target the player marks beyond its range is
-   * refused, SpellTarget.beyond_reach), and there is
-   * no fog, no trap, no door and no placement of summoned creatures. Movement is
-   * spent by number (SpendMovement) and the opportunity attack is offered by the
-   * master (OfferOpportunity). Left UNSPECIFIED, the mode is the table's rule
+   * mente": it needs no map, no combatant ever has a square, the server measures
+   * no distance: the combat keeps who stands within 5 ft of whom
+   * (Combatant.beside_ids), an attack says how far its target is
+   * (RollAttackRequest.distance, SpellTarget.distance), a player's spell without
+   * an attack roll at a target marked beyond its range is refused
+   * (SpellTarget.beyond_reach), and the master judges the rest. There is no fog,
+   * no trap, no door and no placement of summoned creatures. Movement is spent by
+   * number (SpendMovement) and the opportunity attack is offered by the master
+   * (OfferOpportunity). Left UNSPECIFIED, the mode is the table's rule
    * "combate com mapa" (RN-24): GRID when the table starts its combats with a
    * map (the default), THEATRE otherwise.
    *
@@ -22790,14 +22795,19 @@ export const CombatService: GenService<{
    * SetCombatantCover marks the cover a combatant has that the map does not show
    * (D4): none, half (+2 to AC and Dexterity saves), three-quarters (+5) or
    * total (it cannot be targeted). It adds to the cover the map gives against
-   * each attack: the larger applies, never the sum. The mark clears when the
-   * combatant moves. Only the master may call it. It is a session event,
-   * `cover_set`.
+   * each attack: the larger applies, never the sum. On a map the mark clears when
+   * the combatant moves; without one it holds until the master changes it. With
+   * `set_beside`, in a combat without a map, the same call also says who stands
+   * beside the combatant. Only the master may call it. The cover is the session
+   * event `cover_set`, the list `beside_set`; with `set_beside`, only what changed
+   * is written.
    *
    * Errors:
    *   - `not_found`: the combatant is not in this combat.
    *   - `permission_denied`: the caller is a player.
-   *   - `invalid_argument`: `cover` is unspecified.
+   *   - `invalid_argument`: `cover` is unspecified; `set_beside` on a map, or a
+   *     list with the combatant itself, one of its own side, a defeated one or one
+   *     twice.
    *   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
    *
    * @generated from rpc meurpg.play.v1.CombatService.SetCombatantCover

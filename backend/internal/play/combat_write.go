@@ -314,7 +314,8 @@ type combatTx struct {
 	// the log (takeFall). holdFall is above 0 while a concentration ends (loseToIncapacity): no line takes them then.
 	fell     []string
 	holdFall int
-	// relabeled are the changes of the copies' numbers (relabel), kept in the change's event for the undo.
+	// relabeled are the copies the change showed for the first time or gave another number (relabel), kept in
+	// its event for the undo.
 	relabeled []copies.Record
 	// tempCleared are the temporary hit points the ended effects took off, kept in the event
 	// with the ended effects.

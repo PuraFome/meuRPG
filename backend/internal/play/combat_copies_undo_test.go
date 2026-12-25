@@ -7,7 +7,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
-// The undo of what showed or moved a copy (RN-19). A label once read stays, and no two combatants share one.
+// The undo of what showed or moved a copy (RN-20). A label once read stays, and no two combatants share one.
 
 // Two casts, the older one's save answered last: undoing the younger cast keeps what the answer showed, and undoing the
 // older one after it leaves the hidden copies with a number each.

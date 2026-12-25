@@ -202,7 +202,7 @@ const (
 	// A table feature of the roller's gives advantage on the Constitution save that keeps a concentration after damage, and on no
 	// other save. Read by who reads that save's sources: the creature's player and the master.
 	AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_CONCENTRATION_KEPT AdvantageSourceKind = 124
-	// The square the roller stands on is in dim light, or in darkness, and the Perception check relies on sight: disadvantage (RN-25, RN-37).
+	// The square the roller stands on is in dim light, in darkness or in an area that blocks sight (Fog Cloud, Stinking Cloud, Wall of Fire), and the Perception check relies on sight: disadvantage (RN-10, RN-37). The label says which.
 	AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_PERCEPTION_IN_DIM_LIGHT AdvantageSourceKind = 125
 )
 

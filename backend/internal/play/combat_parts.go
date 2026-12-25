@@ -259,7 +259,8 @@ func (h hitFacts) thrownAtRange() bool {
 }
 
 // thrownAtRange is hitFacts.thrownAtRange for any attack: an opportunity attack is a melee
-// attack whatever the distance, and theatre of the mind has no distances.
+// attack whatever the distance. Without a map there are no squares to read:
+// hitFacts.thrownAtRange asks the distance taken first.
 func thrownAtRange(cs []playdb.Combatant, enc playdb.Encounter, attack link.Attack, attacker, target playdb.Combatant, opportunity bool) bool {
 	if opportunity || isTheatre(enc) {
 		return false

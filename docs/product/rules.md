@@ -627,7 +627,7 @@ The master sees everything.
 - Cover reaches the player only as a degree and an origin ("Meia cobertura, do mapa"), never as an armor class or "+2 sobre 14". A target the player cannot see is not in the list.
 - **A creature's trait that turns a failed saving throw into a success** (Legendary Resistance) is the master's: a player reads that the creature's save succeeded, never the roll that failed, how many uses are left or the name of the trait.
 - **What a creature spent of its limited actions** (Recharge, N/day), the Recharge roll at the start of its turn and the reason a spent action is refused belong to the master and to the player who controls the creature; every other player reads none of them.
-- **What the design accepts.** Splitting a turn with a visible NPC shows that the two tied. The numbers of the copies of an NPC that the players read have no gap made by a copy they have never read: a copy the master brings in hidden takes its number after all the others, and a copy the players have read keeps its label. The master's list never has two copies with one label.
+- **What the design accepts.** Splitting a turn with a visible NPC shows that the two tied. The numbers of the copies of an NPC that the players read have no gap made by a copy they have never read: a copy the master brings in hidden takes the lowest number that no copy in the fight has, and a copy the players have read keeps its label. The master's list never has two copies with one label.
 
 **Joint turns.**
 A player sees a group only if it has a player character.
@@ -803,7 +803,7 @@ Until then, the others do not read the name of a concentration while it holds an
 The master's choice holds until the combat ends, through later concentrations.
 A readied spell's concentration is read only by the master and the readier's player (RN-10).
 When a concentrating character takes damage, the game asks its owner for the concentration save: Constitution against DC 10 or half the damage, whichever is higher (RN-31).
-A table feature may give advantage on that save and no other; the app applies it, and a disadvantage cancels it.
+A table feature may give advantage on that save and no other; the app applies it ("Manter a concentração: vantagem"), and a disadvantage cancels it.
 The concentration save counts the whole blow, what the temporary hit points absorbed included.
 The log line of a concentration save names the spell to the master and the saver's own player; anyone else reads that the concentration was kept, with no name, and has no line for a failed save.
 A spell that deals two damage types gives one reminder for the cast, from the sum of what landed.
@@ -1319,7 +1319,7 @@ Each attack roll says how far its target is, and the choice is of that attack on
   A roll that waits for a die or a reaction keeps the distance it was made from.
   The attack a warlock gives up to its familiar asks as any other. An opportunity attack, an attack as a reaction by hand and a missile thrown back ask nothing, and the second target of Twinned Spell has no choice: it counts as when nothing is said.
 
-**What each side sees.** A creature that the other cannot see attacks it with advantage and is attacked with disadvantage, for both sides. Without a grid there are no areas, so no cloud or Darkness is read: the master picks the mode, and the mode the master sets wins over every source. On a map without fog the areas count in the attack and the light does not, and the master's mode picker says so ([RN-37](#rn-37-areas-that-spells-keep-on-the-map)).
+**What each side sees.** A creature that the other cannot see attacks it with advantage and is attacked with disadvantage, for both sides. Without a grid an area is only a list of who is in it, so no cloud or Darkness is read in an attack: the master picks the mode, and the mode the master sets wins over every source. On a map without fog the areas count in the attack and the light does not, and the master's mode picker says so ([RN-37](#rn-37-areas-that-spells-keep-on-the-map)).
 
 See ADR-0017, [Architecture](../architecture/play/theatre.md) and [Design](../design/README.md).
 
@@ -2028,7 +2028,7 @@ A player reads the damage as rolled, with the type of each part, and never what 
 Some attacks give another figure for the first part: a weapon in both hands, an enlarged creature or one in a Small or Medium form, a swarm at half of its hit points or fewer, a javelin thrown past its melee reach.
 The master chooses the grip, the size or the form on the card, the first figure being the default.
 The choice is kept for that creature until the fight ends.
-The app picks a swarm's half (temporary hit points left out) and, on a map, the throw; a weapon held in both hands and thrown rolls its one-hand dice.
+The app picks a swarm's half (temporary hit points left out) and the throw: past the melee reach on a map, and without one at any distance but "Junto" ([RN-25](#rn-25-distance)); a weapon held in both hands and thrown rolls its one-hand dice.
 A flat damage asks no die, and a critical hit doubles nothing in it.
 An attack with no damage, and nothing to add to it, opens no damage.
 A player reads none of these choices nor why.

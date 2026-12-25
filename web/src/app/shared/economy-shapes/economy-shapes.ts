@@ -125,7 +125,7 @@ export class EconomyMark {
 }
 
 /**
- * The shapes as chips (`pills`, the turn card) or as one line of plain words (`inline`, the economy row of "O que você pode
+ * The shapes as chips (`pills`, the master's card) or as one line of plain words (`inline`, the economy row of "O que você pode
  * fazer").
  */
 @Component({

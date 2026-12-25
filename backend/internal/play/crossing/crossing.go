@@ -44,7 +44,7 @@ func Felt(d zonedef.Def, listed, spared bool) bool {
 	return d.Silences || d.Sight != zonedef.SightNone || !listed && d.Difficult || listed && d.Slows && !spared
 }
 
-// Reading is what those who see a creature read of it, as one value that compares.
+// Reading is what those who see a creature read of it, the labels of its effects apart, as one value that compares.
 type Reading string
 
 // ReadingOf is the reading of p, the copy of a creature that who sees it receives. Nobody else reads a hidden one, so its

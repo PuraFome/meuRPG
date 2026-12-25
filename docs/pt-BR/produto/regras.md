@@ -627,7 +627,7 @@ O mestre vê tudo.
 - A cobertura chega ao jogador só como um grau e uma origem ("Meia cobertura, do mapa"), nunca como uma classe de armadura ou "+2 sobre 14". Um alvo que o jogador não vê não está na lista.
 - **A característica de uma criatura que transforma um teste de resistência falhado em sucesso** (Resistência Lendária) é do mestre: o jogador lê que o teste de resistência da criatura teve sucesso, nunca a rolagem que falhou, quantos usos restam nem o nome da característica.
 - **O que uma criatura gastou das ações com limite** (Recarga, N/dia), a rolagem de Recarga no começo do turno dela e o motivo da recusa de uma ação gasta são do mestre e do jogador que controla a criatura; os outros jogadores não leem nenhum deles.
-- **O que o desenho aceita.** Dividir um turno com um NPC visível mostra que os dois empataram. As cópias de um NPC são numeradas juntas, então revelar Goblin 2 e esconder Goblin 1 mostra que outro existe. O mestre evita a pista escondendo as últimas cópias.
+- **O que o desenho aceita.** Dividir um turno com um NPC visível mostra que os dois empataram. Os números das cópias de um NPC que os jogadores leem não têm lacuna deixada por uma cópia que eles nunca leram: uma cópia que o mestre traz escondida recebe o menor número que nenhuma cópia do combate tem, e uma cópia que os jogadores já leram fica com o seu nome e o seu número. A lista do mestre nunca tem duas cópias com o mesmo nome e número.
 
 **Turnos conjuntos.**
 Um jogador vê um grupo só se ele tem um personagem de jogador.
@@ -792,7 +792,7 @@ Uma criatura invisível contornada pelo Fogo das Fadas não ganha nada por estar
 O esconderijo de uma criatura contornada continua contando.
 As vantagens em testes de resistência que valem contra um tipo de fonte (as raciais: a Bravura do halfling contra ficar amedrontado, o Ancestral Feérico do elfo contra ficar enfeitiçado, a Esperteza Gnômica do gnomo em testes de Inteligência, Sabedoria e Carisma contra magia, a Resiliência Anã do anão contra veneno; e as de uma característica da mesa ou de um item mágico, como o Manto de resistência a magia contra magia) se aplicam sozinhas quando o app sabe contra o que é o teste: o de uma magia (magia, e veneno, encanto ou medo quando a magia causa ou impõe), o de um efeito que dura (magia, se for de uma magia, mais o que o efeito dá) e o de uma armadilha (veneno, encanto, medo), e o cartão da rolagem diz qual característica ou item dá a vantagem. Um teste sem fonte conhecida (o de concentração, um teste que o mestre pede) mantém o lembrete da ficha, e o mestre decide.
 O mestre define as condições de um combatente e encerra a concentração; o jogador encerra só a concentração do próprio personagem.
-Uma condição com duas fontes (um efeito e uma marca do mestre, uma armadilha, uma imobilização, um empurrão, a visão de um familiar) acaba com a última delas.
+Uma condição com duas fontes (um efeito e uma marca do mestre, uma armadilha, uma agarrada, um empurrão, a visão de um familiar) acaba com a última delas.
 Os demais leem uma condição que também se sustenta sozinha como se nenhum efeito a desse, e a lista do mestre mostra os dois cartões, em que encerrar "Do mestre" tira só a marca.
 Tirar uma condição da lista do mestre encerra todas as fontes dela.
 Uma cura encerra todas as fontes da condição que ela cura, inclusive um efeito que a dá. Enquanto um efeito deixa a criatura Derrubada, ela não pode se levantar; sem um efeito assim, levantar-se tira a condição.
@@ -809,7 +809,7 @@ A linha do teste de concentração no registro diz o nome da magia ao mestre e a
 Uma magia que causa dois tipos de dano gera um só lembrete por conjuração, a partir da soma do que acertou.
 O cartão do mestre diz "Teste de Constituição, 22 de dano, CD 11", com o dano inteiro do golpe; ninguém mais lê a CD.
 Num combate, pontos de vida que o mestre tira à mão ("Dano/Cura" ou uma correção) não pedem teste por si, porque a mesma mão conserta enganos: o mestre lê a CD e pode pedir o teste, que o dono responde como depois de qualquer dano (para um NPC ou uma criatura o app rola, a não ser que ele tenha Resistência Lendária para escolher). Só o mestre lê essa CD.
-O dano de uma armadilha que esperava o mestre fora do combate, aplicado com o personagem num combate em andamento, dá a ele a CD também da concentração que o combate guarda, e ele pode pedir o teste assim que o combate estiver em andamento.
+O dano de uma armadilha que esperava o mestre fora do combate, aplicado com o personagem no combate aberto, dá a ele a CD também da concentração que o combate guarda, e ele pode pedir o teste assim que o combate estiver em andamento.
 Fora de um combate não há janela de teste: a correção de pontos de vida do mestre e o dano de armadilha que ele aplica dão a ele a CD, sobre o mesmo golpe inteiro (pontos de vida, pontos de vida temporários e os da fera na Forma Selvagem), e ninguém mais a lê. Uma cura ou uma correção para cima não pede nada, e com 0 pontos de vida a concentração acaba sem teste.
 Um druida que fica inconsciente volta à própria forma, seja o que for que deu a condição, num combate e fora dele (SRD 5.1, Forma Selvagem). Uma armadilha fora de um combate só anota a condição para a mesa, então não encerra a forma. Onde o mestre pode desfazer o que deu a condição (num combate: a lista de condições, uma magia, uma armadilha), o "desfazer" tira a condição e não devolve a forma. Um efeito adicionado à mão, e tudo o que acontece fora de um combate, não tem "desfazer". Um druida caído ou incapacitado não pode assumir uma forma, num combate ou fora dele. Um druida paralisado ou atordoado ainda pode permanecer na forma em que está, o que não usa a ação. Fora de um combate, um efeito que o mestre esconde não impede a chamada do jogador.
 Conjurar uma segunda magia de concentração encerra a primeira, e o registro diz que ela terminou; qual era a magia é lido pelo mestre e pelo jogador de quem conjurou.
@@ -1319,7 +1319,7 @@ Cada jogada de ataque diz a que distância está o alvo, e a escolha vale só pa
   Uma jogada que espera um dado ou uma reação guarda a distância de onde foi feita.
   O ataque que o bruxo cede ao familiar pergunta como qualquer outro. Um ataque de oportunidade, um ataque como reação à mão e um projétil arremessado de volta não perguntam nada, e o segundo alvo da Magia Duplicada não tem escolha: vale o que vale quando nada é dito.
 
-**O que cada lado vê.** Uma criatura que a outra não vê a ataca com vantagem e é atacada por ela com desvantagem, para os dois lados. Sem grade não há áreas, então nenhuma nuvem nem Escuridão é lida: o mestre escolhe o modo, e o modo que o mestre escolhe vale sobre qualquer fonte. Num mapa sem névoa as áreas contam no ataque e a luz não, e o seletor de modo do mestre diz isso ([RN-37](#rn-37-áreas-que-as-magias-mantêm-no-mapa)).
+**O que cada lado vê.** Uma criatura que a outra não vê a ataca com vantagem e é atacada por ela com desvantagem, para os dois lados. Sem grade uma área é só a lista de quem está nela, então nenhuma nuvem nem Escuridão é lida num ataque: o mestre escolhe o modo, e o modo que o mestre escolhe vale sobre qualquer fonte. Num mapa sem névoa as áreas contam no ataque e a luz não, e o seletor de modo do mestre diz isso ([RN-37](#rn-37-áreas-que-as-magias-mantêm-no-mapa)).
 
 Veja a ADR-0017, a [Arquitetura](../../architecture/play/theatre.md) e o [Design](../../design/README.md).
 
@@ -2028,7 +2028,7 @@ Um jogador lê o dano como rolado, com o tipo de cada parte, e nunca o que o alv
 Alguns ataques dão outro valor para a primeira parte: uma arma com as duas mãos, uma criatura aumentada ou em forma pequena ou média, um enxame com metade dos pontos de vida ou menos, uma azagaia arremessada além do alcance corpo a corpo.
 O mestre escolhe a empunhadura, o tamanho ou a forma no cartão, e o primeiro valor é o padrão.
 A escolha vale para aquela criatura até o fim do combate.
-O app escolhe a metade do enxame (sem os pontos de vida temporários) e, no mapa, o arremesso; uma arma segurada com as duas mãos e arremessada rola os dados de uma mão.
+O app escolhe a metade do enxame (sem os pontos de vida temporários) e o arremesso: além do alcance corpo a corpo num mapa e, sem mapa, a qualquer distância que não seja "Junto" ([RN-25](#rn-25-distancia)); uma arma segurada com as duas mãos e arremessada rola os dados de uma mão.
 Um dano fixo não pede dado, e um acerto crítico não dobra nada nele.
 Um ataque sem dano, e sem nada a somar, não abre dano.
 O jogador não lê nenhuma dessas escolhas nem o motivo.

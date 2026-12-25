@@ -23,7 +23,7 @@ A caster who comes in after its effects gets them: the effects with no source of
 A cast held by concentration takes only the combatant that concentrates on its spell, and none when no combatant does; any other cast takes the first combatant of its caster (`casterCombatantOf`, also used for an effect a character brings in).
 While the caster is absent the effect has no source: it runs on its own clock and no concentration ends it.
 A player reads such an effect of a cast as from a caster they do not see, and an effect the master added by hand as the master's.
-A player who does not see the caster reads no count of the rounds only when the clock is anchored on it.
+A player who does not see the caster reads the count of the rounds, except when the clock is anchored on that caster.
 Deleting the caster's combatant (the undo of the entry, a removal) first takes the source off those effects, and anchors on the target a clock that was anchored on the caster (`casterLeaves`).
 A carried cast keeps its combat while its caster is out of it; only the undo of the entry gives the concentration back before the combat ends (`castsBack`).
 A caster put back in the same combat holds nothing (`carryCasts`).

@@ -1204,7 +1204,7 @@ test('a distância sai em metros e em quadrados: a linha do movimento, a barra d
   try {
     await openSessionPage(p, campaignId);
     await expect(p.getByRole('heading', { name: 'Sua vez, Pensantus' })).toBeVisible();
-    // The movement row under the map: the meters and the squares, beside "Mover".
+    // The movement row under the map: the meters and the squares.
     await expect(p.getByRole('status').filter({ hasText: 'Restam 7,5 m' })).toContainText('Restam 7,5 m · 5 quadrados');
     // The economy row of "Ações" (the turn bar now holds only "Encerrar turno", board 584-02): the walker with "7,5 m" among what is left, inside the row.
     const row = p.getByRole('list', { name: 'O que resta da vez' });

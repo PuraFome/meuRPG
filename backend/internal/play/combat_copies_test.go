@@ -10,7 +10,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
-// The labels of the copies of a creature (RN-19): the numbers the players read have no gap made by a copy they have never
+// The labels of the copies of a creature (RN-20): the numbers the players read have no gap made by a copy they have never
 // read, and a copy read once keeps its label.
 
 // markHidden is the master hiding or showing the combatant with the label.

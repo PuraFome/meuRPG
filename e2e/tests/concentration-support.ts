@@ -15,7 +15,7 @@ export type Scheme = 'light' | 'dark';
 /** Called at each state: the page, what is on it, and the short name of its screenshot. */
 export type Visit = (page: Page, what: string, shot: string) => Promise<void>;
 
-/** Where the player's page says their hit points (the card under 1280 px, the order column from there), and what it says now. */
+/** Where the player's page says their hit points on their own turn (the card under 1024 px, the order column from 1280 px; between the two neither says them), and what it says now. */
 async function ownHitPoints(p: Page) {
   const line = p.locator('app-own-numbers, app-order-column li.row').filter({ hasText: /\d+ de \d+ PV|PV \d+ de \d+/ }).first();
   await expect(line).toBeVisible();

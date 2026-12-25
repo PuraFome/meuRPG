@@ -31,7 +31,7 @@ A legendary attack's undo gives back only the cost, since it spent no action, at
 The undo of a cast gives back the uses of Legendary Resistance the master spent on its saves with the slot and the damage.
 It also gives back the uses spent on the answers to the catches of the cast's zone (`zoneResistsBack`).
 The undo of the master's answer to a kept save (`legendary_save_answered`, `savesAnswered`) takes back what the answer landed: its damage rolls, the hits with their pending damages, forced moves, effects and conditions, the creatures it made appear and the use of Legendary Resistance.
-Its window opens again on the master's screen, and the players are told only what the answer told them.
+Its window opens again on the master's screen, and the players are told what the answer told them and, when only the master would hear, those who read a difference the undo makes.
 The windows its damage opened close with it, the concentration save and the save an effect asks for damage.
 A saving throw answered from a window that holds nothing closes the chain as any other.
 The cast is older than its answer, so it is undone after it.
@@ -89,7 +89,7 @@ A readied action ([Readying](readying.md)):
 The walk over those events is `chainRules`, a list of rules read in order, the first that has a say deciding.
 An event that a new change writes beside its own is a new rule there.
 
-Each event stores the before (HP and `defeated`, the economy, the attacks made, the damage state, the death counts, the concentration, the conditions, the AC bonus, the form) and what it spent (the slot, the resource use).
+Each event stores the before (HP and `defeated`, the economy, the attacks made, the damage state, the death counts, the concentration, the conditions and which of them stood by themselves under an effect (`own_before`), the AC bonus, the form) and what it spent (the slot, the resource use).
 Undo writes it back through the same paths (`character_vitals` for slots, uses and HP; `combatants.slots_used` and `combatants.creature_spent` and, for a persistent NPC, `npc_spell_use` for an NPC's slots, uses, uses a day and Legendary Resistance) and stores an `action_undone` event with the undone event's id.
 The undo of an NPC's cast gives the slot back only when the event says `slot_counted`, and the use of a limited grant when it stores `grant_use`; an at-will cast gives nothing back.
 `takeBack` reads the combatants once and hands the event to the function of its kind in the `undoers` map (`combat_undo_kinds.go`); a new undoable kind needs an entry there and in `undoableKinds`.

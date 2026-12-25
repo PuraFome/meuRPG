@@ -17,8 +17,8 @@ A campaign holds at most 1,000 of them (RN-30): making the 1,001st is `resource_
 
 Each monster's name and HP live on the combatant row.
 `planned` carries the base name and each copy's HP, which `addParticipants` uses in place of the sheet's maximum.
-The labels are `play/copies`'s (RN-19): a lone monster gets the plain name unless the combat already has a copy of it ("Goblin" or "Goblin 2"; a creature whose name only begins with it, "Goblin Boss", is not a copy).
-A copy that comes in shown is numbered after the copies the players have read; a hidden one after all of them, and it keeps its base name in `combatants.unread_name` until it is shown (NULL once read, and in rows older than the column).
+The labels are `play/copies`'s (RN-20): a lone monster gets the plain name unless the combat already has a copy of it ("Goblin" or "Goblin 2"; a creature whose name only begins with it, "Goblin Boss", is not a copy).
+A copy that comes in shown takes the lowest number that no copy the players have read has; a hidden one the lowest that no copy in the combat has, and it keeps its base name in `combatants.unread_name` until it is shown (NULL once read, and in rows older than the column).
 After a reveal (by an area, an answer or the master's mark by hand), a shown join, a summon or an undo, `copies.Plan` numbers the copies shown: each keeps its label when no lower number is missing among those read, else they take the lowest numbers free among those read, and a hidden copy whose label was taken moves to the lowest number free.
 The numbers the players read have no gap made by a copy they have never read.
 The action keeps what it relabeled in its event (`relabeled`: ids and numbers, never a name), and its undo puts it back (`copies.Back`); a copy that is read and in sight keeps its label.

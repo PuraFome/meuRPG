@@ -12,7 +12,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/undotest"
 )
 
-// Taking a part of a group's damage out takes the damage's roll back, and the fall it said with it.
+// Taking a part of a typed group out takes the damage back: the creature stands again, beside whom it was.
 func TestBeside_TheTakeOutOfADamagePartGivesThePairsBack(t *testing.T) {
 	t.Parallel()
 	g := newGroupHit(t, 20)

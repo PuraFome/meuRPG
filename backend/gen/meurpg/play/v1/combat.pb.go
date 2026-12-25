@@ -43,8 +43,11 @@ const (
 	// the traps and the doors all count. What every combat was before RN-25.
 	EncounterMode_ENCOUNTER_MODE_GRID EncounterMode = 1
 	// Without a map, the "teatro da mente": no combatant has a square, the server
-	// never measures reach, range or distance (the master judges; a player's mark
-	// "beyond reach" on a spell target is refused, SpellTarget.beyond_reach), movement is spent
+	// measures no distance: the combat keeps who stands within 5 ft of whom
+	// (Combatant.beside_ids), an attack says how far its target is
+	// (RollAttackRequest.distance, SpellTarget.distance), a player's spell without
+	// an attack roll at a target marked beyond its range is refused
+	// (SpellTarget.beyond_reach), and the master judges the rest. Movement is spent
 	// by number (SpendMovement), the opportunity attack is offered by the master
 	// (OfferOpportunity), cover is what the master marks (SetCombatantCover), and
 	// there is no fog, no trap and no placement of summoned creatures. Everything
@@ -12873,8 +12876,8 @@ type SetCombatantCoverRequest struct {
 	// True when the call also says who stands beside the combatant (THEATRE only: `invalid_argument` on a map). False leaves
 	// who is beside whom as it is.
 	SetBeside bool `protobuf:"varint,6,opt,name=set_beside,json=setBeside,proto3" json:"set_beside,omitempty"`
-	// With `set_beside`: every combatant of another side that stands within 5 ft of it, the whole list, empty for nobody. The
-	// ones left out are beside it no more. One of its own side, itself, a repeated or a defeated one is `invalid_argument`. The mark has no line in the
+	// With `set_beside`: every standing combatant of another side within 5 ft of it, the whole list, empty for nobody. The
+	// ones left out are beside it no more, save a defeated one, which the list says nothing of. One of its own side, itself, a repeated or a defeated one is `invalid_argument`. The mark has no line in the
 	// log, and only the master reads that it was made.
 	BesideIds     []string `protobuf:"bytes,7,rep,name=beside_ids,json=besideIds,proto3" json:"beside_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields

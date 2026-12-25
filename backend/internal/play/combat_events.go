@@ -617,7 +617,8 @@ type actionEvent struct {
 	// Fell are the combatants the action's falls put Prone on: its undo takes it off, and its log line names those the
 	// reader may read (fellRead).
 	Fell []string `json:"fell,omitempty"`
-	// Relabeled are the copies the action gave another number, by their ids and numbers: its undo gives them back. Sent to nobody.
+	// Relabeled are the copies the action showed for the first time or gave another number, by their ids and
+	// numbers: its undo gives them back. Sent to nobody.
 	Relabeled []copies.Record `json:"relabeled,omitempty"`
 	// FollowUps are the effects the ended ones left behind (Haste's lethargy), and
 	// FollowUpLines the IDs of their "added" lines, written before the action's own event:

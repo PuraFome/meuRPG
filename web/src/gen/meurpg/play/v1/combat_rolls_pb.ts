@@ -1258,7 +1258,7 @@ export enum AdvantageSourceKind {
   CONCENTRATION_KEPT = 124,
 
   /**
-   * The square the roller stands on is in dim light, or in darkness, and the Perception check relies on sight: disadvantage (RN-25, RN-37).
+   * The square the roller stands on is in dim light, in darkness or in an area that blocks sight (Fog Cloud, Stinking Cloud, Wall of Fire), and the Perception check relies on sight: disadvantage (RN-10, RN-37). The label says which.
    *
    * @generated from enum value: ADVANTAGE_SOURCE_KIND_PERCEPTION_IN_DIM_LIGHT = 125;
    */
