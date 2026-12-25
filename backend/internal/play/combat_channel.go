@@ -357,26 +357,23 @@ func (f *takeActionFlow) turn(ctx context.Context, cs []playdb.Combatant, turned
 }
 
 // channelReader is what a reader of a Channel Divinity result reads: reads says whether the entry for a creature is theirs
-// (the creature, whether the master had it hidden at the action, and the record of who saw it), and numbers whether the
-// combat view gives them that creature's hit points as numbers.
+// (the creature, whether the master had it hidden at the action, and the record of who saw it).
 type channelReader struct {
-	reads   func(target string, hiddenAtAction bool, seen fogSeen) bool
-	numbers func(target string) bool
+	v     combatViewer                // reads the hit points as numbers, or not
+	byID  map[string]playdb.Combatant // the combatants as they are
+	reads func(target string, hiddenAtAction bool, seen fogSeen) bool
 }
+
+// label is the label the creature has, the stored one for one that left the fight.
+func (r channelReader) label(id, stored string) string { return cmp.Or(r.byID[id].Label, stored) }
 
 // atTheCall is the reader of the answer to the action: the entries of the creatures the viewer sees, that the master
 // had not hidden at the action.
 func (v combatViewer) atTheCall(byID map[string]playdb.Combatant) channelReader {
 	return channelReader{
-		reads:   func(id string, hidden bool, _ fogSeen) bool { return v.seesAtAction(byID[id], hidden) },
-		numbers: v.numbersOf(byID),
+		reads: func(id string, hidden bool, _ fogSeen) bool { return v.seesAtAction(byID[id], hidden) },
+		v:     v, byID: byID,
 	}
-}
-
-// numbersOf says, for a creature, whether the viewer reads its hit points as numbers (readsHitPointsOf). A creature
-// missing from byID is read as an empty combatant, which has no owner.
-func (v combatViewer) numbersOf(byID map[string]playdb.Combatant) func(string) bool {
-	return func(id string) bool { return v.readsHitPointsOf(byID[id]) }
 }
 
 // channelProto is what a Channel Divinity action did, for the answer and the log: the heals and the saves that the reader
@@ -390,8 +387,8 @@ func channelProto(ev *channelEvent, r channelReader) *playv1.ChannelDivinityResu
 		if !r.reads(h.Target, h.HiddenAtAction, h.fogSeen) {
 			continue
 		}
-		heal := &playv1.ChannelDivinityHeal{CombatantId: h.Target, Label: h.Label, Asked: h.Asked, Healed: h.Healed}
-		if r.numbers(h.Target) {
+		heal := &playv1.ChannelDivinityHeal{CombatantId: h.Target, Label: r.label(h.Target, h.Label), Asked: h.Asked, Healed: h.Healed}
+		if r.v.readsHitPointsOf(r.byID[h.Target]) {
 			heal.HitPointsAfterKnown = new(h.After)
 		}
 		out.Heals = append(out.Heals, heal)
@@ -400,7 +397,10 @@ func channelProto(ev *channelEvent, r channelReader) *playv1.ChannelDivinityResu
 		if !r.reads(t.Target, t.HiddenAtAction, t.fogSeen) {
 			continue
 		}
-		turn := &playv1.ChannelDivinityTurn{CombatantId: t.Target, Label: t.Label, D20: t.D20, Modifier: t.Modifier, Total: t.Total, Turned: t.Turned}
+		turn := &playv1.ChannelDivinityTurn{
+			CombatantId: t.Target, Label: r.label(t.Target, t.Label),
+			D20: t.D20, Modifier: t.Modifier, Total: t.Total, Turned: t.Turned,
+		}
 		if t.CountedAs != 0 {
 			turn.TreatedAs, turn.TreatedAsSource = new(t.CountedAs), floors.LegacySource(t.CountedBy)
 		}

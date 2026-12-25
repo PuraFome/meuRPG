@@ -1725,7 +1725,7 @@ func (e *logEntry) readsEntry(c *logViewing) channelReader {
 // (readsHitPointsOf).
 func laterTurnReader(v combatViewer, byID map[string]playdb.Combatant, ev *channelEvent, coverUsers []string, hasMap bool) channelReader {
 	return channelReader{
-		numbers: v.numbersOf(byID),
+		v: v, byID: byID,
 		reads: func(id string, hiddenAtAction bool, seen fogSeen) bool {
 			if v.master {
 				return true
