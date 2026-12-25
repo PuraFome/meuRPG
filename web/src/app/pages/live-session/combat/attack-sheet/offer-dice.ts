@@ -28,7 +28,8 @@ export function askedDice(s: AttackState, count: () => 1 | 2): Signal<1 | 2> {
         return;
       }
       // The old fields are still drawn here: they change with `asked`.
-      if (s.data.opportunity && typedDice(host)) {
+      // Only at the roll step: a held question (Lucky, Inspiration) has fields of its own, for a d20 already rolled.
+      if (s.data.opportunity && s.stage() === 'roll' && typedDice(host)) {
         s.error.set(askDice(now, host, injector));
       }
       asked.set(now);

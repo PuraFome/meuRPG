@@ -6,10 +6,14 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import {
   AttackOutcome,
+  AttackRollSchema,
   CombatantKind,
   CombatantSide,
   CoverDegree,
   CoverSource,
+  DiceRollSchema,
+  HeldRollKind,
+  HeldRollOfferSchema,
   OpportunityOfferSchema,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import {
@@ -249,6 +253,34 @@ describe('AttackSheet: the d20 of an opportunity attack takes the mode of its of
     await s.settle();
     expect(s.fields().map((f) => f.value)).toEqual(['12', '']);
     expect(s.text()).toContain('O ataque leva dois d20: digite os dois.');
+  });
+
+  it('says nothing of the dice over a held question, whatever is typed there', async () => {
+    const s = open({ rollMode: RollMode.NORMAL });
+    const d20 = create(DiceRollSchema, { diceCount: 1, diceSides: 20, faces: [1], modifier: 5 });
+    s.rollAttack.mockResolvedValueOnce({
+      encounter: fight({}),
+      roll: create(AttackRollSchema, { attackKey: sword.key, d20 }),
+      pending: undefined,
+      held: create(HeldRollOfferSchema, {
+        holdId: 'h1',
+        kind: HeldRollKind.WEAPON_ATTACK,
+        d20,
+        question: { case: 'lucky', value: { luckyIndex: 0 } },
+        attackKey: sword.key,
+        targetId: 'g',
+      }),
+    });
+    await s.type('1');
+    await s.press('Confirmar');
+    expect(s.text()).toContain('Tirou 1: rolar de novo?');
+    const field = s.el.querySelector<HTMLInputElement>('[data-roll] input')!;
+    field.value = '12';
+    field.dispatchEvent(new Event('input'));
+    s.state.apply(fight({ rollMode: RollMode.ADVANTAGE, sources: [prone] }, 5));
+    await s.settle();
+    expect(s.text()).not.toContain('O ataque leva dois d20');
+    expect(field.value).toBe('12');
   });
 
   it('keeps the first face and says so when the pair changes to one die by itself', async () => {
