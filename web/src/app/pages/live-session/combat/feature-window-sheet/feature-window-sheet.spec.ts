@@ -49,6 +49,8 @@ const window = reactionWindow({
   reactorId: 'sal',
   reactorLabel: 'Sálvia',
   reactorIsPlayer: true,
+  openedAt: timestampFromMs(1000),
+  openMs: 0n,
   trigger: {
     actorId: 'z1',
     actorLabel: 'Zumbi 1',

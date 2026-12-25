@@ -14,6 +14,7 @@ import { turnMembers } from './joint-turn';
 import { QuestionQueue } from './question-queue';
 import { isTheatre } from './theatre';
 import { turnHolder } from './turn-stand';
+import { noteRead } from './wait-age';
 
 /** What `turn_changed` carries (play.proto). */
 export interface TurnChange {
@@ -238,6 +239,7 @@ export class CombatState {
       return;
     }
     this.applied++;
+    noteRead(next?.reactionWindows ?? []);
     this.letGo.clear();
     this.known.set(true);
     this.encounter.set(next);
@@ -263,6 +265,7 @@ export class CombatState {
       return false;
     }
     this.lastReadApplied = ticket.seq;
+    noteRead(next?.reactionWindows ?? []);
     this.letGo.clear();
     this.known.set(true);
     this.encounter.set(next);

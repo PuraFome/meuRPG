@@ -12,7 +12,7 @@ import type { CombatClient } from './combat-client';
 import type { CombatState } from './combat-state';
 import { attackWaits, barText, offersToAnswer, reactorIsMasters } from './opportunity';
 import { revealBarText } from './hidden-reveal';
-import { AutoPassClock, autoPassKey, autoPassText } from './reaction-autopass';
+import { AutoPassClock, autoPassText } from './reaction-autopass';
 import { readiedOfWindow } from './reaction-readied';
 import { masterAnsweringText, masterBarWait, rollingDice } from './readied-wait';
 import { holdingWindows, openWindows } from './reactions';
@@ -45,6 +45,17 @@ export interface AutoPassContext {
  * without the ones whose attack waits. */
 export function autoPassOffers(e: Encounter): OpportunityOffer[] {
   return offersToAnswer(e).filter((o) => !reactorIsMasters(e, o) && !attackWaits(e, o));
+}
+
+/** The windows of the reactions: an opportunity attack's offer has one too (`OPPORTUNITY`, the offer's id), passed by its own call. */
+function reactionsOf(e: Encounter): readonly ReactionWindow[] {
+  return holdingWindows(e).filter((w) => w.kind !== ReactionKind.OPPORTUNITY);
+}
+
+/** The windows of the offers a player answers, which carry each offer's start. */
+function offerWindowsOf(e: Encounter): readonly ReactionWindow[] {
+  const offers = new Set(autoPassOffers(e).map((o) => o.id));
+  return e.reactionWindows.filter((w) => w.kind === ReactionKind.OPPORTUNITY && offers.has(w.id));
 }
 
 /**
@@ -90,8 +101,8 @@ export function masterWaitNote(
 
 /**
  * The master's screen passes by itself the optional reactions and the opportunity attacks a player leaves unanswered
- * (`AUTO_PASS_SECONDS`): a second-by-second clock runs while any is waiting, and each one that is due is sent with a key of
- * its own (two tabs, or a retry, never answer twice). Call it in an injection context (a field initializer): it watches the
+ * (the ones the server gave a start, `opened_at`): a second-by-second clock runs while any is waiting, and each one that is due is
+ * sent with a key of its own (two tabs, or a retry, never answer twice). Call it in an injection context (a field initializer): it watches the
  * combat with an effect and stops its timer with the screen.
  */
 export class MasterAutoPass {
@@ -105,7 +116,7 @@ export class MasterAutoPass {
 
   /** The seconds left of each player's optional reaction the master's screen passes by itself, by window id. */
   readonly windowsLeft = computed<Readonly<Record<string, number>>>(() =>
-    this.secondsLeft(this.windowsClock, (e) => holdingWindows(e).map((w) => w.id)),
+    this.secondsLeft(this.windowsClock, (e) => reactionsOf(e).map((w) => w.id)),
   );
   /** The seconds left of each such offer the master's screen passes by itself, by offer id. */
   readonly offersLeft = computed<Readonly<Record<string, number>>>(() =>
@@ -123,7 +134,7 @@ export class MasterAutoPass {
       const e = this.ctx.encounter();
       const master = this.ctx.isMaster();
       untracked(() =>
-        this.watch(master && e ? holdingWindows(e) : [], master && e ? autoPassOffers(e) : []),
+        this.watch(master && e ? reactionsOf(e) : [], master && e ? offerWindowsOf(e) : []),
       );
     });
     effect(() => {
@@ -159,18 +170,15 @@ export class MasterAutoPass {
   }
 
   /** Starts (or stops) the second-by-second clock of the automatic pass for the windows the master's screen waits on. */
-  private watch(windows: readonly ReactionWindow[], offers: readonly OpportunityOffer[]): void {
+  private watch(windows: readonly ReactionWindow[], offers: readonly ReactionWindow[]): void {
     const now = Date.now();
     const mono = performance.now();
-    this.windowsClock.sync(windows, now, mono);
-    this.offersClock.syncIds(
-      offers.map((o) => o.id),
-      now,
-    );
+    this.windowsClock.sync(windows, mono);
+    this.offersClock.sync(offers, mono);
     this.now.set(now);
     this.mono.set(mono);
     const running = this.timer !== undefined;
-    if (this.windowsClock.soonest(now, mono) === null && this.offersClock.soonest(now) === null) {
+    if (!this.windowsClock.running() && !this.offersClock.running()) {
       clearInterval(this.timer);
       this.timer = undefined;
     } else if (!running) {
@@ -188,23 +196,25 @@ export class MasterAutoPass {
       return;
     }
     // Decide from the windows as the server sent them, not as the last effect saw them.
-    this.windowsClock.sync(this.ctx.isMaster() ? holdingWindows(e) : [], now, mono);
-    for (const id of this.windowsClock.due(now, mono)) {
-      void this.passWindow(e.id, id);
+    const master = this.ctx.isMaster();
+    this.windowsClock.sync(master ? reactionsOf(e) : [], mono);
+    this.offersClock.sync(master ? offerWindowsOf(e) : [], mono);
+    for (const due of this.windowsClock.due(now, mono)) {
+      void this.passWindow(e.id, due.id, due.key);
     }
-    for (const id of this.offersClock.due(now)) {
-      void this.passOffer(e.id, id);
+    for (const due of this.offersClock.due(now, mono)) {
+      void this.passOffer(e.id, due.id, due.key);
     }
   }
 
   /** The same "Seguir sem esperar" the master taps, with a key of its own; a refusal (answered meanwhile) is ignored quietly. */
-  private async passOffer(encounterId: string, offerId: string): Promise<void> {
+  private async passOffer(encounterId: string, offerId: string, key: string): Promise<void> {
     try {
       const res = await this.ctx.api.moves.skipOpportunity(
         this.ctx.campaignId(),
         encounterId,
         offerId,
-        autoPassKey(offerId),
+        key,
       );
       this.ctx.state().apply(res);
     } catch (err) {
@@ -215,14 +225,14 @@ export class MasterAutoPass {
   }
 
   /** The same "Deixar passar" the master taps, with a key of its own; a refusal (answered meanwhile) is ignored quietly. */
-  private async passWindow(encounterId: string, windowId: string): Promise<void> {
+  private async passWindow(encounterId: string, windowId: string, key: string): Promise<void> {
     try {
       const res = await this.ctx.api.attacks.answerReaction(
         this.ctx.campaignId(),
         encounterId,
         windowId,
         { use: false },
-        autoPassKey(windowId),
+        key,
       );
       this.ctx.state().apply(res.encounter);
     } catch (err) {

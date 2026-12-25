@@ -37,6 +37,8 @@ function win(case_: string, value: object, over: object = {}) {
     reactorId: 'me',
     reactorLabel: 'Brisa',
     reactorIsPlayer: true,
+    openedAt: timestampFromMs(1000),
+    openMs: 0n,
     prompt: { case: case_, value } as never,
     ...over,
   } as never);

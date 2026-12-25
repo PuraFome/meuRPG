@@ -14,7 +14,7 @@ import {
   type ReactionAnswer,
 } from '../../../../core/combat/combat-client-types';
 import { combatErrorMessage, encounterBlocked } from '../../../../core/combat/combat-errors';
-import { isOptionalReaction } from '../../../../core/combat/reaction-autopass';
+import { passesAlone } from '../../../../core/combat/wait-age';
 import type { SlotAfter } from '../../../../core/combat/reactions';
 import { ActionKey } from '../../../../core/connect/idempotency';
 import { ExtraDiceState } from '../../../../core/effects/extra-dice-state';
@@ -112,7 +112,7 @@ export class ReactionFlow {
   goRoll(): void {
     this.step.set('roll');
     const w = this.host.asked();
-    if (this.rollingAt() !== null || !isOptionalReaction(w)) {
+    if (this.rollingAt() !== null || !passesAlone(w)) {
       return;
     }
     this.rollingAt.set(Date.now());

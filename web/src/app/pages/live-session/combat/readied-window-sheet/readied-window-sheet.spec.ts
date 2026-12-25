@@ -66,6 +66,8 @@ const window = reactionWindow({
   reactorLabel: 'Tor',
   reactorIsPlayer: true,
   forYou: true,
+  openedAt: timestampFromMs(1000),
+  openMs: 0n,
 } as never);
 
 describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
@@ -603,7 +605,7 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
 
   it('counts the 120 s from the start the server dated, and says it is another device when the player is on the map', async () => {
     const began = timestampFromMs(Date.now() - 48_000);
-    const mine = setup({ window: { waitBeganAt: began, waitedMs: 48_000n } });
+    const mine = setup({ window: { waitBeganAt: began, waitedMs: 48_000n, openMs: 48_000n } });
     await mine.settle();
     expect(flat(mine.el.querySelector('[data-testid=readied-clock]'))).toBe(
       'Se você não responder, passa sozinho em 1 min 12 s.',
@@ -611,7 +613,7 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
     const other = setup({
       toMap: vi.fn(),
       row: { kind: ReadiedKind.MOVE, moveFt: 25, actionNamePt: '' },
-      window: { waitBeganAt: began, waitedMs: 48_000n, rolling: true },
+      window: { waitBeganAt: began, waitedMs: 48_000n, openMs: 48_000n, rolling: true },
     });
     await other.settle();
     expect(flat(other.el.querySelector('[data-testid=readied-clock]'))).toContain(
@@ -638,7 +640,7 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
     const began = timestampFromMs(Date.now() - 48_000);
     const { el, settle } = setup({
       row: { kind: ReadiedKind.ATTACK },
-      window: { waitBeganAt: began, waitedMs: 48_000n, rolling: true },
+      window: { waitBeganAt: began, waitedMs: 48_000n, openMs: 48_000n, rolling: true },
     });
     await settle();
     const clock = flat(el.querySelector('[data-testid=readied-clock]'));

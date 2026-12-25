@@ -1,97 +1,48 @@
-import { ReactionKind, type ReactionWindow } from '../../../gen/meurpg/play/v1/combat_pb';
+import type { ReactionWindow } from '../../../gen/meurpg/play/v1/combat_pb';
 import { AUTO_PASS_SECONDS, ROLLING_WAIT_SECONDS, clockText } from './reaction-clock';
-import { readiedSecondsLeft } from './readied-wait';
-import { cameToMaster, isOpen } from './reactions';
 import { beginningWait } from './release-mark';
+import { noteRead, openedMs, passesAlone, waitSecondsLeft } from './wait-age';
 
 export { AUTO_PASS_SECONDS, ROLLING_WAIT_SECONDS, clockText };
 
 const MS_PER_SECOND = 1000;
-
-/** `seconds` held between 0 and `max`. */
-function clamp(seconds: number, max: number): number {
-  return Math.min(max, Math.max(0, seconds));
-}
-
-/** What is left at `now` of the 30 s of a first look that began at `since`, rounded up. */
-function firstLookLeft(since: number, now: number): number {
-  return Math.ceil(AUTO_PASS_SECONDS - (now - since) / MS_PER_SECOND);
-}
-
-/**
- * The reactions a player may leave unanswered: using one is a choice, so not answering is the same as "Deixar passar".
- * A readied action fired by the master (READIED) is one too: its row is then ignored, and the reaction stays.
- * So is a reaction feature whose trigger happened (FEATURE): the player uses it or lets it pass. A hidden creature's window
- * comes with `unanswered` from the start, so it is the master's and nothing passes it. A readied action's window is never one that came to the master (`cameToMaster`).
- * While a readied attack's roll is held for other reactions, the server sends its window with `answerNow` false: it does not pass.
- */
-const OPTIONAL_KINDS: ReadonlySet<ReactionKind> = new Set([
-  ReactionKind.SHIELD,
-  ReactionKind.UNCANNY_DODGE,
-  ReactionKind.HELLISH_REBUKE,
-  ReactionKind.COUNTERSPELL,
-  ReactionKind.CUTTING_WORDS,
-  ReactionKind.DEFLECT_MISSILES,
-  ReactionKind.MANEUVER_REDUCE,
-  ReactionKind.PROTECTION,
-  ReactionKind.FEATHER_FALL,
-  ReactionKind.SLOW_FALL,
-  ReactionKind.READIED,
-  ReactionKind.FEATURE,
-]);
-
-/**
- * Whether the window is an optional reaction: never a saving throw (concentration, an effect's, the Repreensão Infernal
- * second step), a contest or the master's check, which are answered with other calls or have to be rolled. (An
- * opportunity attack is optional too, but it is not a window: it has its own clock, over the offers.)
- */
-export function isOptionalReaction(w: ReactionWindow): boolean {
-  return OPTIONAL_KINDS.has(w.kind) && !w.secondStep && isOpen(w);
-}
-
-/** A window the master's screen passes after `AUTO_PASS_SECONDS`: an optional reaction of a player whose turn to answer it is. */
-export function autoPasses(w: ReactionWindow): boolean {
-  // A window that came to the master (`unanswered`) waits for his answer: the server handed it over, nothing passes it by itself.
-  return isOptionalReaction(w) && w.reactorIsPlayer && w.answerNow && !cameToMaster(w);
-}
 
 /** Where a UUID keeps its version and variant digits ("xxxxxxxx-xxxx-Vxxx-Nxxx-xxxxxxxxxxxx"). */
 const UUID_VERSION_AT = 14;
 const UUID_VARIANT_AT = 19;
 const HEX_MAX = 15;
 const HEX = 16;
+/** The last group of a UUID: 12 hex digits, which hold a Unix time in milliseconds. */
+const TAIL_AT = 24;
+const TAIL_DIGITS = 12;
+const TAIL_RANGE = HEX ** TAIL_DIGITS;
 
 /**
- * The idempotency key of the automatic pass of a window: two tabs, or a retry, never answer twice. The server takes
- * only a UUID as a key, so it is the window's own id with every hex digit flipped, but the version and variant ones:
- * another UUID, the same on every screen.
+ * The idempotency key of the automatic pass of a window whose turn came at `startMs` (`openedMs`): two tabs, or a retry, never
+ * answer twice, and a window asked again (an undo) is a new pass. The server takes only a UUID as a key, so it is the window's own
+ * id with every hex digit flipped, but the version and variant ones, and then its last 12 digits XOR the start written as 12 hex
+ * digits (`autopass.Key` on the server).
  */
-export function autoPassKey(windowId: string): string {
-  return windowId
+export function autoPassKey(windowId: string, startMs: number): string {
+  const flipped = windowId
     .toLowerCase()
     .replace(/[0-9a-f]/g, (d, at: number) =>
       at === UUID_VERSION_AT || at === UUID_VARIANT_AT
         ? d
         : (HEX_MAX - parseInt(d, HEX)).toString(HEX),
     );
+  const start = (startMs % TAIL_RANGE).toString(HEX).padStart(TAIL_DIGITS, '0');
+  return flipped.replace(/[0-9a-f]/g, (d, at: number) =>
+    at < TAIL_AT ? d : (parseInt(d, HEX) ^ parseInt(start[at - TAIL_AT], HEX)).toString(HEX),
+  );
 }
 
 /**
- * The clock of the automatic pass: when this screen first saw each window waiting for its player's answer. In memory
- * only; a reload starts the 30 s again.
+ * The master's clock of the automatic pass, over the windows the server gave a start (`opened_at`): the time is the server's
+ * (`waitSecondsLeft`), so a reload, a re-read or another tab counts the same. In memory: only what was sent and what the master holds.
  */
 export class AutoPassClock {
-  private readonly seen = new Map<string, number>();
-  /** When this screen first saw each window marked as being rolled: the longer wait counts from here. */
-  private readonly rollingSince = new Map<string, number>();
-  /**
-   * The readied windows as the screen last read them, with the time of that read on the monotonic clock (`performance.now()`): their
-   * wait is the server's (`waited_ms` as read, plus the time since), not the device's clock set against `wait_began_at` (#857).
-   */
-  private readonly readied = new Map<
-    string,
-    { readonly w: ReactionWindow; readonly readAt: number }
-  >();
+  private readonly waiting = new Map<string, ReactionWindow>();
   private readonly sent = new Set<string>();
   /** The windows the master is answering on this screen (`hold`), also while they stop waiting for a moment. */
   private holding: ReadonlySet<string> = new Set();
@@ -105,7 +56,7 @@ export class AutoPassClock {
    */
   hold(windowIds: ReadonlySet<string>, now: number): void {
     for (const id of this.holding) {
-      if (!windowIds.has(id) && this.seen.has(id)) {
+      if (!windowIds.has(id) && this.waiting.has(id)) {
         this.wentBack.set(id, now);
       }
     }
@@ -115,100 +66,59 @@ export class AutoPassClock {
     this.holding = windowIds;
   }
 
-  /** Looks at the open windows at `now` (ms; `mono` is the monotonic stamp of the same moment): forgets the gone ones, starts the clock of the new ones. */
-  sync(windows: readonly ReactionWindow[], now: number, mono: number = now): void {
-    const waiting = windows.filter(autoPasses);
-    this.syncIds(
-      waiting.map((w) => w.id),
-      now,
-    );
-    const ids = new Set(waiting.filter((w) => w.kind === ReactionKind.READIED).map((w) => w.id));
-    for (const id of [...this.readied.keys()]) {
+  /** Looks at the windows as last read (`mono` stamps a read not stamped yet): forgets the gone ones, takes the ones with a clock. */
+  sync(windows: readonly ReactionWindow[], mono: number): void {
+    const waiting = windows.filter(passesAlone);
+    noteRead(waiting, mono);
+    const ids = new Set(waiting.map((w) => w.id));
+    for (const id of [...this.waiting.keys()]) {
       if (!ids.has(id)) {
-        this.readied.delete(id);
+        this.forget(id);
+        this.waiting.delete(id);
       }
     }
     for (const w of waiting) {
-      if (w.kind === ReactionKind.READIED) {
-        // The same read seen again keeps its stamp; a new read (a new object, with its own `waited_ms`) takes this one.
-        if (this.readied.get(w.id)?.w !== w) {
-          this.readied.set(w.id, { w, readAt: mono });
-        }
-      } else if (w.rolling && !this.rollingSince.has(w.id)) {
-        this.rollingSince.set(w.id, now);
+      const before = this.waiting.get(w.id);
+      // Another start is a new wait: what was sent or given back for the old one does not count.
+      if (before && openedMs(before) !== openedMs(w)) {
+        this.forget(w.id);
       }
+      this.waiting.set(w.id, w);
     }
   }
 
-  /** The same for any list of ids waiting for a player (an opportunity attack's offer): the ones gone are forgotten. */
-  syncIds(ids: Iterable<string>, now: number): void {
-    const waiting = new Set(ids);
-    for (const id of [...this.seen.keys()]) {
-      if (!waiting.has(id)) {
-        this.seen.delete(id);
-        this.rollingSince.delete(id);
-        this.wentBack.delete(id);
-        // One that waits again is a new wait: a pass the server refused meanwhile does not count.
-        this.sent.delete(id);
-      }
-    }
-    for (const id of waiting) {
-      if (!this.seen.has(id)) {
-        this.seen.set(id, now);
-      }
-    }
+  private forget(windowId: string): void {
+    this.sent.delete(windowId);
+    this.wentBack.delete(windowId);
   }
 
   /** The seconds left of a window (rounded up, never below 0), or `null` for one with no clock. */
-  secondsLeft(windowId: string, now: number, mono: number = now): number | null {
-    const left = this.ownSecondsLeft(windowId, now, mono);
+  secondsLeft(windowId: string, now: number, mono: number): number | null {
+    const w = this.waiting.get(windowId);
+    const left = w ? waitSecondsLeft(w, mono) : null;
     const back = this.wentBack.get(windowId);
-    return left === null || back === undefined
-      ? left
-      : Math.max(left, clamp(firstLookLeft(back, now), AUTO_PASS_SECONDS));
+    if (left === null || back === undefined) {
+      return left;
+    }
+    const firstLook = Math.ceil(AUTO_PASS_SECONDS - (now - back) / MS_PER_SECOND);
+    return Math.max(left, Math.min(AUTO_PASS_SECONDS, Math.max(0, firstLook)));
   }
 
-  /** The same by the window's own time, without the 30 s the master gets when he goes back. */
-  private ownSecondsLeft(windowId: string, now: number, mono: number): number | null {
-    const since = this.seen.get(windowId);
-    if (since === undefined) {
-      return null;
-    }
-    // A readied window: the 30 s, then the one wait of 2 minutes the server dates from the player's first entry on the map.
-    const held = this.readied.get(windowId);
-    if (held) {
-      return readiedSecondsLeft(held.w, since, now, held.readAt, mono);
-    }
-    // A window its player is rolling waits longer, counted from when this screen saw the mark (never shorter than
-    // what was left: the 30 s may be nearly up when the mark arrives).
-    const rolling = this.rollingSince.get(windowId);
-    if (rolling !== undefined) {
-      return clamp(
-        Math.ceil(ROLLING_WAIT_SECONDS - (now - rolling) / MS_PER_SECOND),
-        ROLLING_WAIT_SECONDS,
-      );
-    }
-    return Math.max(0, firstLookLeft(since, now));
-  }
-
-  /** Whether the window's player said they are rolling (the master's card reads "Rolando…"). */
-  isRolling(windowId: string): boolean {
-    return this.rollingSince.has(windowId);
-  }
-
-  /** The windows whose 30 s are up and were not passed yet: each is returned once while it stays in the list. One the master's release is beginning the wait of waits for that call (checked again on the next tick). */
-  due(now: number, mono: number = now): string[] {
-    const ids = [...this.seen.keys()].filter(
-      (id) =>
+  /** The windows whose time is up and were not passed yet, each with its key: returned once for each wait. One the master's release is beginning the wait of waits for that call (checked again on the next tick). */
+  due(now: number, mono: number): { readonly id: string; readonly key: string }[] {
+    const due: { id: string; key: string }[] = [];
+    for (const [id, w] of this.waiting) {
+      if (
         !this.sent.has(id) &&
         !this.holding.has(id) &&
         !beginningWait(id) &&
-        this.secondsLeft(id, now, mono) === 0,
-    );
-    for (const id of ids) {
-      this.sent.add(id);
+        this.secondsLeft(id, now, mono) === 0
+      ) {
+        this.sent.add(id);
+        due.push({ id, key: autoPassKey(id, openedMs(w) ?? 0) });
+      }
     }
-    return ids;
+    return due;
   }
 
   /** A pass that failed for a reason that is not a refusal (the network): its window may be sent again. */
@@ -216,10 +126,9 @@ export class AutoPassClock {
     this.sent.delete(windowId);
   }
 
-  /** The least seconds left among the windows with a clock, or `null` when none. */
-  soonest(now: number, mono: number = now): number | null {
-    const left = [...this.seen.keys()].map((id) => this.secondsLeft(id, now, mono) ?? Infinity);
-    return left.length === 0 ? null : Math.min(...left);
+  /** Whether any window has a clock. */
+  running(): boolean {
+    return this.waiting.size > 0;
   }
 }
 
@@ -231,14 +140,6 @@ export function autoPassText(seconds: number): string {
 /** What the player reads on their own prompt: "Se você não responder, passa sozinho em 24 s.". */
 export function playerAutoPassText(seconds: number): string {
   return `Se você não responder, passa sozinho em ${seconds} s.`;
-}
-
-/**
- * The seconds left on the player's own prompt, counted from when it opened (`openedAt`, ms). The player's client never
- * answers by itself: the master's screen sends the pass.
- */
-export function playerSecondsLeft(openedAt: number, now: number): number {
-  return Math.max(0, Math.ceil(AUTO_PASS_SECONDS - (now - openedAt) / MS_PER_SECOND));
 }
 
 /** The master's card while the player rolls: "Rolando… passa sozinho em 1 min 52 s". */
@@ -254,13 +155,4 @@ export function playerRollingText(seconds: number): string {
 /** What the player of a readied action reads once they are choosing its targets: the table waits the longer time. */
 export function playerChoosingText(seconds: number): string {
   return `Você está escolhendo: a mesa espera ${clockText(seconds)}. Depois disso, passa sozinho.`;
-}
-
-/** The seconds left of the longer wait, counted from when the player said they were rolling (`startedAt`, ms). */
-export function playerRollingSecondsLeft(startedAt: number, now: number): number {
-  // The screen's clock ticks once a second, so `now` can be a hair older than `startedAt`: never above the wait.
-  return clamp(
-    Math.ceil(ROLLING_WAIT_SECONDS - (now - startedAt) / MS_PER_SECOND),
-    ROLLING_WAIT_SECONDS,
-  );
 }

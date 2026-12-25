@@ -7,11 +7,7 @@ import {
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { CombatClient } from '../../../../core/combat/combat-client';
 import { ownCombatant } from '../../../../core/combat/combat-view';
-import {
-  isOptionalReaction,
-  playerChoosingText,
-  playerRollingText,
-} from '../../../../core/combat/reaction-autopass';
+import { playerChoosingText, playerRollingText } from '../../../../core/combat/reaction-autopass';
 import { readiedGoneText } from '../../../../core/combat/reaction-readied';
 import {
   otherDeviceRollingText,
@@ -20,6 +16,7 @@ import {
 } from '../../../../core/combat/readied-wait';
 import { ReleaseMark } from '../../../../core/combat/release-mark';
 import { ReleaseWatch } from '../../../../core/combat/release-watch';
+import { passesAlone } from '../../../../core/combat/wait-age';
 import type { ReadiedWindowSheetData } from './readied-window-data';
 
 /** What the wait reads of the sheet around it. */
@@ -122,6 +119,9 @@ export class ReadiedWindowWait {
   /** The line over the foot. */
   readonly line = computed(() => {
     const seconds = this.watch.secondsLeft();
+    if (seconds === null) {
+      return '';
+    }
     if (this.screen.rollStep()) {
       return playerRollingText(seconds);
     }
@@ -164,7 +164,7 @@ export class ReadiedWindowWait {
    * choice, so the server is told they are at it (`MarkReactionRolling`) and the longer wait counts from now. Best effort.
    */
   choosing(): void {
-    if (this.choosingTold || !isOptionalReaction(this.data.window)) {
+    if (this.choosingTold || !passesAlone(this.data.window)) {
       return;
     }
     this.choosingTold = true;

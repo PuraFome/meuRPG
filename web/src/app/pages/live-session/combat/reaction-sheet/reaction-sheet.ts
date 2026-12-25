@@ -34,13 +34,9 @@ import {
   resultView,
   throwText,
 } from '../../../../core/combat/reactions';
-import {
-  isOptionalReaction,
-  playerAutoPassText,
-  playerRollingSecondsLeft,
-  playerRollingText,
-  playerSecondsLeft,
-} from '../../../../core/combat/reaction-autopass';
+import { playerAutoPassText, playerRollingText } from '../../../../core/combat/reaction-autopass';
+import { ROLLING_WAIT_SECONDS } from '../../../../core/combat/reaction-clock';
+import { latestWindow, passesAlone, waitSecondsLeft } from '../../../../core/combat/wait-age';
 import { isPlayer, playerLabels } from '../../../../core/combat/combat-view';
 import { FavorSpend, circumstancesOfPrompt } from '../../../../core/play/favor-spend';
 import { FavorState } from '../../../../core/play/favor-state';
@@ -247,20 +243,26 @@ export class ReactionSheet {
     return p.case === 'concentrationSave' && p.value.bonusKnown ? p.value.saveBonus : 0;
   });
 
-  /** When the prompt opened: the seconds before it passes by itself count from here (the master's screen sends the pass). */
-  private readonly openedAt = Date.now();
-  private readonly clock = signal(this.openedAt);
-  private readonly clockTimer = setInterval(() => this.clock.set(Date.now()), AUTO_PASS_TICK_MS);
+  /** The clock of the countdown, on the monotonic clock: the time left is the server's (`waitSecondsLeft`). */
+  private readonly mono = signal(performance.now());
+  private readonly clockTimer = setInterval(
+    () => this.mono.set(performance.now()),
+    AUTO_PASS_TICK_MS,
+  );
   /** The small print under the buttons: the countdown of an optional reaction, or what the master may do. */
   protected readonly fineText = computed(() => {
-    if (!isOptionalReaction(this.asked())) {
+    const w = latestWindow(this.data.state.encounter(), this.asked());
+    const seconds = passesAlone(w) ? waitSecondsLeft(w, this.mono()) : null;
+    if (seconds === null) {
       return 'Se você não responder, o mestre pode decidir por você.';
     }
-    // Once the player is rolling, the master's clock waits the longer time, and so does this one.
-    const rolling = this.rollingAt();
-    return rolling === null
-      ? playerAutoPassText(playerSecondsLeft(this.openedAt, this.clock()))
-      : playerRollingText(playerRollingSecondsLeft(rolling, this.clock()));
+    if (w.waitBeganAt !== undefined) {
+      return playerRollingText(seconds);
+    }
+    // The mark is on its way: the longer wait is said at once, and the server's answer brings its count.
+    return this.rollingAt() === null
+      ? playerAutoPassText(seconds)
+      : playerRollingText(ROLLING_WAIT_SECONDS);
   });
 
   /** "Usar ..." needs what the question asks for: a slot, a creature to save. */

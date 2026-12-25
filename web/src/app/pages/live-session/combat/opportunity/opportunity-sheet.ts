@@ -26,7 +26,8 @@ import {
   playerQuestion,
   spendText,
 } from '../../../../core/combat/opportunity';
-import { playerAutoPassText, playerSecondsLeft } from '../../../../core/combat/reaction-autopass';
+import { playerAutoPassText } from '../../../../core/combat/reaction-autopass';
+import { waitSecondsLeft } from '../../../../core/combat/wait-age';
 import { maneuverLine } from '../../../../core/effects/roll-die';
 import { tieNumbers } from '../../../../core/format/text';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
@@ -150,13 +151,14 @@ export class OpportunitySheet {
   private options: GetTurnOptionsResponse | null = null;
   /** The reactor's table dice (Golpe Certeiro) for this attack, once read; none for an NPC (the server lists none). */
   protected readonly dieLine = signal('');
-  /** The master's screen passes the offer after 30 s without an answer, like any optional reaction. */
-  private readonly openedAt = Date.now();
-  private readonly clock = signal(this.openedAt);
-  private readonly clockTimer = setInterval(() => this.clock.set(Date.now()), CLOCK_TICK_MS);
-  protected readonly autoPass = computed(() =>
-    playerAutoPassText(playerSecondsLeft(this.openedAt, this.clock())),
-  );
+  /** The master's screen passes the offer 30 s after its turn: the start of the offer's own entry, on the monotonic clock. */
+  private readonly mono = signal(performance.now());
+  private readonly clockTimer = setInterval(() => this.mono.set(performance.now()), CLOCK_TICK_MS);
+  protected readonly autoPass = computed(() => {
+    const w = this.data.state.encounter()?.reactionWindows.find((x) => x.id === this.data.offer.id);
+    const seconds = w ? waitSecondsLeft(w, this.mono()) : null;
+    return seconds === null ? '' : playerAutoPassText(seconds);
+  });
 
   protected readonly subtitle = computed(() =>
     tieNumbers(`${this.data.offer.moverLabel} · Rodada ${this.data.round}`),

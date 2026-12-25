@@ -1,3 +1,4 @@
+import { timestampFromMs } from '@bufbuild/protobuf/wkt';
 // The step where the master rolls a player's readied action (#938), driven through the whole combat view: it survives the queue
 // being drawn somewhere else, and while it is open this screen does not pass its window.
 import { create } from '@bufbuild/protobuf';
@@ -49,6 +50,8 @@ const released = (id: string, label: string, over: Record<string, unknown> = {})
     reactorLabel: label,
     reactorIsPlayer: true,
     answerNow: true,
+    openedAt: timestampFromMs(1000),
+    openMs: 0n,
     ...over,
   } as never);
 
@@ -59,6 +62,8 @@ const shield = reactionWindow({
   reactorId: 'z1',
   reactorLabel: 'Zumbi 1',
   answerNow: true,
+  openedAt: timestampFromMs(1000),
+  openMs: 0n,
 });
 
 const enc = (revision: number, windows: unknown[]) =>
