@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
+let nextId = 0;
+
 /**
  * "Ajustar a escolha" (E9-05): four arrows, 44 px each, that move the chosen
  * square one over. A square is 30 px on a phone, too small to hit with a thumb
@@ -8,8 +10,6 @@ import { MatIconModule } from '@angular/material/icon';
  * the arrow keys). While `disabled` the arrows answer nothing and say so, but
  * stay focusable: a move on its way must not drop the focus.
  */
-let nextId = 0;
-
 @Component({
   selector: 'app-move-adjust',
   imports: [MatIconModule],

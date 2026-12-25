@@ -152,6 +152,7 @@ export class LiveSession {
     {
       phone: this.slot.phone,
       live: computed(() => this.state.phase() === 'live'),
+      session: this.state.session,
       combatOnScreen: this.view.combatOnScreen,
       currentMapId: this.state.currentMapId,
       shownImage: this.state.shownImage,

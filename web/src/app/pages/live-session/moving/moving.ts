@@ -18,6 +18,8 @@ export interface MovingInputs {
   readonly phone: Signal<boolean>;
   /** The session is live. */
   readonly live: Signal<boolean>;
+  /** The session as last read: a new object on every read. */
+  readonly session: Signal<object | null>;
   /** A fight is in the place of the board. */
   readonly combatOnScreen: Signal<boolean>;
   readonly currentMapId: Signal<string | null>;
@@ -43,6 +45,13 @@ export class Moving {
     private readonly host: ElementRef<HTMLElement>,
     private readonly injector: Injector,
   ) {
+    // What the card says of a move that ended after the view closed is old news on another map or after a new read of the
+    // session. Before the closing below: a move on its way when the view closes is still said.
+    effect(() => {
+      inputs.currentMapId();
+      inputs.session();
+      untracked(() => inputs.mover.late.set(false));
+    });
     effect(() => {
       if (inputs.shownImage() === null) {
         this.seen.set('');
@@ -53,8 +62,9 @@ export class Moving {
         return;
       }
       const narrow = inputs.phone();
-      if (!narrow || this.over()) {
-        untracked(() => this.leave(!narrow));
+      const over = this.over();
+      if (!narrow || over) {
+        untracked(() => this.leave(!narrow && !over));
       }
     });
   }
@@ -103,8 +113,8 @@ export class Moving {
   /** `keep`: the choice stays for the card's panel (the screen grew past a phone). */
   private leave(keep: boolean): void {
     const { mover } = this.inputs;
-    // A move on its way is still the player's own: the card says how it ended.
-    if (mover.busy()) {
+    // A move on its way is still the player's own: the card says how it ended, unless the choice is kept and its panel says it.
+    if (mover.busy() && !keep) {
       mover.late.set(true);
     }
     if (!keep) {
@@ -127,8 +137,9 @@ export class Moving {
 
 /**
  * Focus after the view closes: "Mover <nome>"; with no button, the card's heading (the scene's "Mapa" tab has none: the line that
- * says who moves, or, with the token gone, the map's section). Something else that holds the focus by then, such as a sheet
- * that opened by itself, keeps it.
+ * says who moves, or, with the token gone, the map's section). With all of them in a hidden tab (a scene opened meanwhile), the
+ * first thing of the board that shows: its selected tab or a heading; else the session's title. Something else that holds the
+ * focus by then, such as a sheet that opened by itself, keeps it.
  */
 export function focusBackFromMoving(board: HTMLElement | null): void {
   if (!board) {
@@ -142,14 +153,23 @@ export function focusBackFromMoving(board: HTMLElement | null): void {
   ) {
     return;
   }
-  const section = board.querySelector<HTMLElement>('section.map, section.map-row');
+  const shows = (el: Element) => el.closest('[hidden]') === null;
+  const first = (root: ParentNode, selector: string) =>
+    Array.from(root.querySelectorAll<HTMLElement>(selector)).find(shows);
   const target =
-    board.querySelector<HTMLElement>('app-player-move .pm__go') ??
-    board.querySelector<HTMLElement>('#session-map-heading') ??
-    board.querySelector<HTMLElement>('app-player-move .pm__line') ??
-    section;
-  if (section && target === section) {
-    section.tabIndex = -1;
+    [
+      'app-player-move .pm__go',
+      '#session-map-heading',
+      'app-player-move .pm__line',
+      'section.map, section.map-row',
+      '[role="tab"][aria-selected="true"]',
+      'h2, h3',
+    ].reduce<HTMLElement | undefined>(
+      (found, selector) => found ?? first(board, selector),
+      undefined,
+    ) ?? first(page, 'app-session-header h1');
+  if (target && !target.matches('button, a[href], [tabindex]')) {
+    target.tabIndex = -1;
   }
   focusWithRing(target);
 }

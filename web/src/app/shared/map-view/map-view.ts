@@ -22,11 +22,11 @@ import {
   ViewTransform,
   bpToPercent,
   centroid,
-  clampTransform,
   focusTransform,
   labelSide,
   squareKey,
   nudge,
+  resizeTransform,
   screenToBp,
   slideToSquare,
   stepScale,
@@ -252,9 +252,17 @@ export class MapView {
     afterNextRender(() => {
       const el = this.viewport().nativeElement;
       const measure = () => {
-        const rect = el.getBoundingClientRect();
-        this.size.set({ width: rect.width, height: rect.height });
-        this.transform.update((t) => clampTransform(t, rect.width, rect.height));
+        const { width, height } = el.getBoundingClientRect();
+        // A hidden map measures 0: it keeps its size, place and zoom.
+        if (width === 0 || height === 0) {
+          return;
+        }
+        const before = this.size();
+        this.size.set({ width, height });
+        // With an opening spot the map is the person's: a new size shows the same place.
+        this.transform.update((t) =>
+          resizeTransform(t, before, width, height, this.openAt() !== null),
+        );
       };
       measure();
       // The labels are measured again once the fonts are in: before, their

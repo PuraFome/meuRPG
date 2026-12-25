@@ -4,6 +4,8 @@ import { MatIconModule } from '@angular/material/icon';
 import type { TrapActivity as TrapActivityMessage } from '../../../../../gen/meurpg/play/v1/traps_pb';
 import { activityLines } from '../../../../core/traps/trap-log';
 
+let nextId = 0;
+
 /**
  * "Registro" (E9-08 5, F, MR-035): what traps did in the session outside a combat, newest first: the firings
  * (with who fell and what happened), the searches (the dice, and what was found) and the traps noticed by
@@ -17,8 +19,12 @@ import { activityLines } from '../../../../core/traps/trap-log';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (lines().length > 0) {
-      <section class="ta mr-panel" aria-labelledby="ta-h">
-        <h3 class="ta__h" id="ta-h">Registro</h3>
+      <section class="ta mr-panel" [attr.aria-labelledby]="headingId">
+        @if (heading() === 'h2') {
+          <h2 class="ta__h" [id]="headingId">Registro</h2>
+        } @else {
+          <h3 class="ta__h" [id]="headingId">Registro</h3>
+        }
         <ul class="ta__list" aria-live="polite" aria-relevant="additions">
           @for (l of lines(); track l.id) {
             <li class="ta__row">
@@ -86,6 +92,9 @@ import { activityLines } from '../../../../core/traps/trap-log';
 export class TrapActivityList {
   readonly activity = input.required<readonly TrapActivityMessage[]>();
   readonly master = input(false);
+  /** `h2` where nothing but the page's title is above it (the phone's moving view). */
+  readonly heading = input<'h2' | 'h3'>('h3');
+  protected readonly headingId = `ta-h-${nextId++}`;
 
   protected readonly lines = computed(() =>
     [...this.activity()].reverse().flatMap((a) => activityLines(a, this.master())),

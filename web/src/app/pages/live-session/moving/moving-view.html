@@ -38,6 +38,7 @@
           [points]="markerPoints()"
           [tokens]="mapState().tokens()"
           mode="view"
+          [selectablePoints]="false"
           controls="none"
           [openAt]="openAt()"
           (emptyClick)="tap($event)"
@@ -75,7 +76,7 @@
   }
 </div>
 
-<app-trap-activity [activity]="activity()" />
+<app-trap-activity [activity]="activity()" heading="h2" />
 
 <div class="dock">
   <!-- One status region, on the page from the start: the choice, and how the move ended. -->

@@ -40,7 +40,7 @@ export const NOTICE_MS = 8000;
   template: `
     @if (state().map()) {
       <div class="pm" [class.pm--paired]="paired()">
-        <!-- One element for the three lines: the focus it may get when the sheet closes stays when the notice gives way. -->
+        <!-- One element for the three lines: the focus it may get when the phone's view closes stays when the notice gives way. -->
         <p
           class="pm__line"
           tabindex="-1"

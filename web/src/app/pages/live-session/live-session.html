@@ -86,7 +86,7 @@
           (diceModeStale)="loader.refreshCampaign()"
         />
       } @else {
-      @if (!combat.fullPage() && !moving.open()) {
+      @if (!combat.fullPage() && (!moving.open() || slot.sheetOpen() || slot.chatOpen())) {
       <app-session-header
         [campaignId]="state.campaignId()"
         [campaignName]="state.campaign()?.name ?? ''"
