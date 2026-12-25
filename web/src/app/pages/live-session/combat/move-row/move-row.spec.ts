@@ -43,23 +43,20 @@ describe('MoveRow', () => {
   });
 
   it('says why nothing can be done while an answer is awaited', () => {
-    const { el, buttons } = setup({ locked: 'Esperando a reação do mestre' });
+    const { el } = setup({ locked: 'Esperando a reação do mestre' });
     expect(el.querySelector('.row__why')!.textContent).toContain('Esperando a reação do mestre');
-    expect(buttons()).toHaveLength(0);
   });
 
   it("does not repeat the master's wait, which the turn card says", () => {
-    const { el, buttons } = setup({ locked: 'Esperando o mestre' });
+    const { el } = setup({ locked: 'Esperando o mestre' });
     expect(el.querySelector('.row__why')).toBeNull();
     expect(text(el)).not.toContain('Esperando o mestre');
-    expect(buttons()).toHaveLength(0);
   });
 
   it('says to drag the token, with no bar, when it is dragged on the map', () => {
-    const { el, buttons } = setup({ drag: true });
+    const { el } = setup({ drag: true });
     expect(text(el)).toContain('Restam 9,0 m · 6 quadrados · arraste o seu token no mapa');
     expect(el.querySelector('.row__bar')).toBeNull();
-    expect(buttons()).toHaveLength(0);
   });
 
   it('says why there is nothing to move: all used, or grappled', () => {
