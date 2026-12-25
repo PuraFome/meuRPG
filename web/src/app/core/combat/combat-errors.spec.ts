@@ -16,6 +16,13 @@ import { metersText } from '../units';
 import { undoChangedText } from './combat-errors-limits';
 
 describe('combat errors', () => {
+  it('names the causes of a refused offer on both sides, the mover who flies with Flyby too', () => {
+    const message = blockedMessage({ reason: EncounterBlockedReason.NO_OPPORTUNITY } as never);
+    expect(message).toContain('quem ia reagir não pode atacar ou está do mesmo lado');
+    expect(message).toContain('quem se move desengajou ou voa com Flyby');
+    expect(message).toContain('ou a oferta já espera.');
+  });
+
   it('says an undo was refused because hit points changed, names who, and says nothing was undone', () => {
     const blocked = {
       reason: EncounterBlockedReason.UNDO_TARGET_CHANGED,
