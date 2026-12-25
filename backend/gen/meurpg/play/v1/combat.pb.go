@@ -7316,6 +7316,7 @@ type OpportunityAttack struct {
 	RollMode RollMode `protobuf:"varint,3,opt,name=roll_mode,json=rollMode,proto3,enum=meurpg.play.v1.RollMode" json:"roll_mode,omitempty"`
 	// The circumstances behind the mode as the caller reads them: one that rests on something they do not
 	// see is in the mode and reads "Outra fonte" or is not listed (RN-10).
+	// A caller who does not see the mover where it stands now reads no source, only the mode.
 	Sources       []*AdvantageSource `protobuf:"bytes,4,rep,name=sources,proto3" json:"sources,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

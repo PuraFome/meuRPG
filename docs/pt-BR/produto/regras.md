@@ -723,6 +723,7 @@ O mestre move qualquer um para qualquer lugar, mas não para dentro de uma pared
 Sair do alcance de um inimigo provoca um ataque de oportunidade, que o app oferece a quem pode fazê-lo, exceto depois de Desengajar ("Desengajar").
 
 - O reator precisa ser hostil, perceber quem se move, ter a reação livre, poder agir (não incapacitado, derrubado nem derrotado) e ter um ataque corpo a corpo. O alcance é o maior alcance corpo a corpo dele, pelo menos 1,5 m, medido entre os quadrados mais próximos dos dois. Um salto em altura não move ninguém e não provoca.
+- Quem pode responder à oferta e não vê quem se moveu onde ele está agora lê o modo do ataque e nenhuma das fontes; o mestre lê as fontes.
 - **Flyby.** Uma criatura cuja ficha tem Flyby (a coruja, a coruja gigante, a cobra voadora) não provoca ataque de oportunidade enquanto se move no ar: ninguém recebe a oferta e o aviso do movimento não marca quadrado nenhum. No chão ela provoca como qualquer outra criatura. O jogador a quem o ataque não é oferecido não lê nada sobre o porquê.
 - **Quem percebe quem se move.** Só um reator que percebe quem se move recebe a oferta do ataque, e ele percebe a partir dos quadrados do próprio espaço, com os próprios sentidos.
   A visão às cegas alcança quem se move quando o reator está cego, quando quem se move está invisível e quando o reator não notou o esconderijo dele.

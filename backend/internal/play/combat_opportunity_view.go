@@ -76,6 +76,7 @@ func (s *Service) reactorMeleeAttacks(ctx context.Context, m authz.Membership, d
 		return nil
 	}
 	modes.ownTurn = false // a reaction, as the roll says
+	seen := v.sees(mover) // where it stands now, not on the square it left
 	mover = onSquareLeft(coverPool(d.cs, v), mover, o)
 	if o.LeftCol != nil {
 		mover.SpaceOff = space.Stored(s.groundNow(ctx, m.CampaignID, d.enc, spreadOf(nil, mover, false)), sizeToGrid[sizeKey(mover.Size)], squareOfCombatant(mover), false)
@@ -84,6 +85,9 @@ func (s *Service) reactorMeleeAttacks(ctx context.Context, m authz.Membership, d
 	for _, a := range modes.sheet.Attacks {
 		if reach.Opportunity(a) {
 			r := modes.read(mover, modes.aimed(asOpportunity(shapeOfAttack(a)), mover.ID))
+			if !seen {
+				r.Sources = nil
+			}
 			out = append(out, &playv1.OpportunityAttack{Key: a.Key, NamePt: a.Name, RollMode: r.Mode, Sources: r.Sources})
 		}
 	}

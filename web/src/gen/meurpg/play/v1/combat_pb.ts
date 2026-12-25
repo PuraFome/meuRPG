@@ -1842,6 +1842,7 @@ export type OpportunityAttack = Message<"meurpg.play.v1.OpportunityAttack"> & {
   /**
    * The circumstances behind the mode as the caller reads them: one that rests on something they do not
    * see is in the mode and reads "Outra fonte" or is not listed (RN-10).
+   * A caller who does not see the mover where it stands now reads no source, only the mode.
    *
    * @generated from field: repeated meurpg.play.v1.AdvantageSource sources = 4;
    */

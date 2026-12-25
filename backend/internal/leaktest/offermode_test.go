@@ -89,3 +89,36 @@ func TestOfferedAttackHiddenSourceIsOutraFonteToTheReactorsPlayer(t *testing.T) 
 		t.Errorf("the third player reads the offers %q then %q, want none", third, now)
 	}
 }
+
+// The offer is judged on the square the mover left, so it stays when the mover ends out of the reactor's player's sight:
+// that player still reads the mode, which says how many d20 to type, and no longer why.
+func TestOfferedAttackNamesNoSourceOfAMoverOutOfTheReactorsPlayersSight(t *testing.T) {
+	rt := skeletonProvokes(t) // Toren, Caio's, may answer
+	rt.encounter = rt.encounterOf(rt.master)
+	skeleton := rt.ids["Esqueleto"]
+	must(rt.master.combat.SetCombatantConditions(t.Context(), rq(&playv1.SetCombatantConditionsRequest{
+		CampaignId: rt.campaign, EncounterId: rt.encounter.GetId(), CombatantId: skeleton, IdempotencyKey: newKey(),
+		Conditions: &playv1.ConditionList{Keys: []string{sharedCondition}},
+	})))
+	check := func(when string, p *person, sources int) {
+		t.Helper()
+		offers := rt.encounterOf(p).GetOpportunityOffers()
+		if len(offers) != 1 || len(offers[0].GetAttacks()) == 0 {
+			t.Fatalf("%s: %s reads the offers %v, want Toren's with an attack", when, p.name, offers)
+		}
+		got := offers[0].GetAttacks()[0]
+		if got.GetRollMode() != playv1.RollMode_ROLL_MODE_ADVANTAGE || len(got.GetSources()) != sources {
+			t.Errorf("%s: %s reads mode %v with %v, want advantage with %d sources", when, p.name, got.GetRollMode(), got.GetSources(), sources)
+		}
+	}
+	check("the mover seen", rt.caio, 1)
+	// Behind the wall that halves the cave, where Toren's player does not see it.
+	must(rt.master.combat.MoveCombatant(t.Context(), rq(&playv1.MoveCombatantRequest{
+		CampaignId: rt.campaign, EncounterId: rt.encounter.GetId(), CombatantId: skeleton, IdempotencyKey: newKey(), Col: 20, Row: 5, Forced: true,
+	})))
+	if slices.ContainsFunc(rt.encounterOf(rt.caio).GetCombatants(), func(c *playv1.Combatant) bool { return c.GetId() == skeleton }) {
+		t.Fatal("Toren's player still reads the skeleton, so the row proves nothing")
+	}
+	check("the mover out of sight", rt.caio, 0)
+	check("the mover out of sight", rt.master, 1)
+}
