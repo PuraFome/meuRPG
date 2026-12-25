@@ -212,7 +212,7 @@ func deleteCombatant(ctx context.Context, c *combatTx, who playdb.Combatant) err
 	if err := endCutsOfRoller(ctx, c, who); err != nil {
 		return err
 	}
-	if err := c.q.KeepAnsweredWindowsOfLeaver(ctx, who.ID); err != nil { // the foreign key would delete what came off a held roll
+	if err := c.q.KeepAnsweredWindowsOfLeaver(ctx, playdb.KeepAnsweredWindowsOfLeaverParams{ReactorID: who.ID, LeftAt: c.now}); err != nil { // the foreign key would delete what came off a held roll
 		return fmt.Errorf("keep the answered windows: %w", err)
 	}
 	if err := landRiders(ctx, c.q, who.ID); err != nil { // the foreign key is about to take a mount's rider off it
@@ -232,7 +232,7 @@ func deleteCombatant(ctx context.Context, c *combatTx, who playdb.Combatant) err
 
 // forgetHold drops one held roll (the gate's: a question gone stale), giving back the Inspiration it spent when it was not answered.
 func forgetHold(ctx context.Context, env gateEnv, id string) error {
-	rows, err := env.q.DeleteInspirationHold(ctx, id)
+	rows, err := env.q.DeleteInspirationHold(ctx, playdb.DeleteInspirationHoldParams{ID: id, RestartedAt: env.now})
 	if err != nil {
 		return fmt.Errorf("delete the held roll: %w", err)
 	}

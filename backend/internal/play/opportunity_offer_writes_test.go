@@ -31,11 +31,11 @@ var questionWrites = map[string]string{
 	"ReopenReactionWindow":              "opens an answered window again, which no question names",
 	"RestartReactionWindowsAfter":       "moves the start of the wait of open windows, which keep waiting",
 	"SetReactionHoldState":              "moves the start of the wait of the actor's windows and offers, which keep waiting",
-	"KeepAnsweredWindowsOfLeaver":       "takes the reactor off answered windows, which no question waits for",
+	"KeepAnsweredWindowsOfLeaver":       "takes the reactor off answered windows and restarts the wait after the leaver's open ones",
 
 	// inspiration_holds
 	"InsertInspirationHold":            "asks a question",
-	"DeleteInspirationHold":            "drops one question: called by hold_forget.go only, which gives the Inspiration back",
+	"DeleteInspirationHold":            "drops one question: called by hold_forget.go only, which gives the Inspiration back; restarts the wait it held",
 	"DeleteInspirationHoldsOf":         "drops a roller's questions: called by hold_forget.go only, which gives the Inspiration back",
 	"DeleteOrphanInspirationHolds":     "drops the questions of a die that ran out: called by hold_forget.go only, which gives the Inspiration back",
 	"AnswerInspirationHold":            "answers the question, which waits for nothing more",

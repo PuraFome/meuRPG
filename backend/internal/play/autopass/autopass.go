@@ -56,8 +56,8 @@ func Is(windowID, key string, start time.Time) bool {
 // Opportunity is the kind of an opportunity-attack offer, which is not a row of reaction_windows.
 const Opportunity reaction.Kind = "opportunity"
 
-// passes are the reactions a player may leave unanswered, so that not answering is "Deixar passar" (OPTIONAL_KINDS of
-// reaction-autopass.ts, and the opportunity attack): never a saving throw, a contest or the master's check.
+// passes are the reactions a player may leave unanswered, so that not answering is "Deixar passar", the opportunity attack
+// among them: never a saving throw, a contest or the master's check. This table alone says it: the web reads the start.
 var passes = map[reaction.Kind]bool{
 	reaction.Shield: true, reaction.UncannyDodgeKind: true, reaction.HellishRebukeKind: true, reaction.CounterspellKind: true,
 	reaction.CuttingWords: true, reaction.DeflectKind: true, reaction.ManeuverReduceKind: true, reaction.ProtectionKind: true,
@@ -67,7 +67,8 @@ var passes = map[reaction.Kind]bool{
 // Facts is what decides whether an open window passes by itself.
 type Facts struct {
 	Kind reaction.Kind
-	// Turn: its turn to be answered has come and its action waits for nothing else. Player: the reactor is a player's character.
+	// Turn: its turn to be answered has come and its action waits for nothing else. Player: the reactor is a player's character,
+	// or, for an opportunity offer alone, a player's creature.
 	Turn, Player, SecondStep, Hidden, Quiet bool
 }
 

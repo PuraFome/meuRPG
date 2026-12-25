@@ -246,8 +246,8 @@ func (wv *windowView) opportunityWindow(o playdb.OpportunityOffer, mover, reacto
 	if wv.v.master {
 		pw.Trigger = &playv1.ReactionTrigger{ActorId: mover.ID, ActorLabel: mover.Label, TargetId: reactor.ID, TargetLabel: reactor.Label}
 	}
-	// Its start is when it was made, or put back (answered_at); none while the attack on it is held (mustOfferNotBeHeld).
-	at := autopass.Facts{Kind: autopass.Opportunity, Turn: mustOfferNotBeHeld(wv.ctx, wv.s.queries, wv.d.enc.ID, "", o.ID) == nil, Player: pw.ReactorIsPlayer, Hidden: mover.Hidden}.Opened(*cmp.Or(o.AnsweredAt, &o.CreatedAt))
+	// Its start is when it was made, or put back (answered_at); none while its attack is held. A player's creature passes too.
+	at := autopass.Facts{Kind: autopass.Opportunity, Turn: mustOfferNotBeHeld(wv.ctx, wv.s.queries, wv.d.enc.ID, "", o.ID) == nil, Player: reactor.Kind != kindNPC}.Opened(*cmp.Or(o.AnsweredAt, &o.CreatedAt))
 	pw.OpenedAt, pw.OpenMs = timestampOrNil(at), waitedMs(at, wv.s.now())
 	return pw
 }
