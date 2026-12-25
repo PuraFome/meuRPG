@@ -61,6 +61,25 @@ describe('restChanges ("Como estava antes")', () => {
     ]);
   });
 
+  it('counts a row whose total changed, written as it was', () => {
+    const state = (total: number, used: number) =>
+      hero({
+        spellSlots: [{ level: 1, total, used }],
+        pactSlots: { slotLevel: 1, total, used },
+        hitDiceSizes: [{ faces: 8, total, used }],
+        resources: [{ key: 'ki', namePt: 'Chi', total, used, recharge: 'short_rest' }],
+      });
+    expect(linesOf(state(5, 0), state(4, 0))).toEqual([
+      'Espaços de 1º nível 0 de 5 usados',
+      'Espaços de pacto 0 de 5 usados',
+      'Dados de vida 0 de 5 usados',
+      'Chi 0 de 5 usados',
+    ]);
+    expect(linesOf(hero({ hitPointsMax: 38 }), hero({ hitPointsMax: 19 }))).toEqual([
+      `Pontos de vida ${hero().hitPointsCurrent} de 38`,
+    ]);
+  });
+
   it('writes the hit dice, with the size when there are several', () => {
     const one = hero({ hitDiceSizes: [{ faces: 8, total: 5, used: 3 }] });
     expect(linesOf(one, hero({ hitDiceSizes: [{ faces: 8, total: 5, used: 1 }] }))).toEqual([

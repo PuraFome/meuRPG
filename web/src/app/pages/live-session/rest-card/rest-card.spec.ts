@@ -463,6 +463,81 @@ describe('RestCard (PM-07b 9)', () => {
       expect(fold(r.el)).toBeNull();
     });
 
+    const slots = (first: number, second: number) => [
+      { level: 1, total: 4, used: first },
+      { level: 2, total: 2, used: second },
+    ];
+    const hurt = { ...ana, spellSlots: slots(4, 1) };
+    // The numbers the stream brings once the server took the rest.
+    const rested = { ...ana, hitPointsCurrent: 23, spellSlots: slots(2, 0) };
+    const tapped = ['Ana', 'Pontos de vida 14 de 23', 'Espaços de 1º nível 4 de 4 usados'];
+    const fromTheTap = [...tapped, 'Espaços de 2º nível 1 de 2 usados'].join(' · ');
+
+    async function opened(r: ReturnType<typeof render>) {
+      fold(r.el)!.click();
+      await r.settle();
+      return rows(r.el);
+    }
+    /** A rest the server takes and whose answer is lost, after the stream already brought the new numbers. */
+    function loseTheAnswer(r: ReturnType<typeof render>, party: readonly VitalsVm[]) {
+      takeRest.mockImplementationOnce(() => {
+        r.fixture.componentRef.setInput('party', party);
+        return Promise.reject(new ConnectError('lost', Code.Unavailable));
+      });
+    }
+
+    it('keeps the numbers of the tap when the new ones arrive before the answer', async () => {
+      let release!: () => void;
+      takeRest.mockReturnValue(new Promise((resolve) => (release = () => resolve(answer(23)))));
+      const r = render([hurt]);
+      await rest(r);
+      r.fixture.componentRef.setInput('party', [rested]);
+      await r.settle();
+      release();
+      await r.settle();
+      expect(await opened(r)).toEqual([fromTheTap]);
+    });
+
+    it('keeps the numbers of the first tap on the retry of a rest whose answer was lost', async () => {
+      const r = render([hurt]);
+      loseTheAnswer(r, [rested]);
+      await rest(r);
+      expect(fold(r.el)).toBeNull();
+      r.button('Descansar').click();
+      await r.settle();
+      expect(takeRest.mock.calls[1][2]).toBe(takeRest.mock.calls[0][2]);
+      expect(await opened(r)).toEqual([fromTheTap]);
+    });
+
+    it('keeps the fold of the rest before while the retry has not worked', async () => {
+      const r = render([ana]);
+      await rest(r);
+      loseTheAnswer(r, [rested]);
+      await rest(r, 'Descanso curto');
+      loseTheAnswer(r, [rested]);
+      r.button('Descansar').click();
+      await r.settle();
+      expect(await opened(r)).toEqual(['Ana · Pontos de vida 14 de 23']);
+    });
+
+    it('takes new numbers for another kind of rest after a lost answer', async () => {
+      const r = render([hurt]);
+      loseTheAnswer(r, [{ ...hurt, hitPointsCurrent: 5 }]);
+      await rest(r);
+      await rest(r, 'Descanso curto');
+      expect((await opened(r))[0]).toContain('Pontos de vida 5 de 23');
+    });
+
+    it('takes new numbers for the next try after a refusal, which is an answer', async () => {
+      const r = render([hurt]);
+      takeRest.mockRejectedValueOnce(blocked(ResourceBlockedReason.COMBAT_OPEN));
+      await rest(r);
+      r.fixture.componentRef.setInput('party', [{ ...hurt, hitPointsCurrent: 5 }]);
+      r.button('Descansar').click();
+      await r.settle();
+      expect((await opened(r))[0]).toContain('Pontos de vida 5 de 23');
+    });
+
     it('leaves out who left the party between the tap and the answer', async () => {
       let release!: () => void;
       takeRest.mockReturnValue(new Promise((resolve) => (release = () => resolve(answer(23)))));
