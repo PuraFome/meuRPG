@@ -18,6 +18,15 @@
   }
 }
 
+// A short phone while typing, with the distance on the sheet (nm-05 state 13): the parts stand closer, so the end of the
+// chips, their line, the mode and the fields are in sight above "Confirmar".
+@media (max-width: 599.98px) and (max-height: 700px) {
+  .sheet--typing,
+  .sheet--typing .sheet__body {
+    gap: 8px;
+  }
+}
+
 .sheet__body {
   display: flex;
   flex-direction: column;

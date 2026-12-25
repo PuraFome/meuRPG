@@ -215,11 +215,13 @@ describe('ActionGroups: the action tabs (C4-03, C4-04, C6-07)', () => {
     expect(tabs()[2].getAttribute('aria-selected')).toBe('true');
   });
 
-  it('has no "Mover": the row under the map has the one button', () => {
+  it('has one "Mover", in the economy row above the tabs', () => {
     const { el } = setup(wizard);
-    expect([...el.querySelectorAll('button')].map((b) => b.textContent!.trim())).not.toContain(
-      'Mover',
+    const moves = [...el.querySelectorAll('button')].filter((b) =>
+      b.textContent!.trim().endsWith('Mover'),
     );
+    expect(moves).toHaveLength(1);
+    expect(moves[0].closest('.econ')).not.toBeNull();
   });
 
   it('has an icon beside each tab\u2019s words', () => {

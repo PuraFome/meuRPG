@@ -42,6 +42,8 @@ const (
 type hiddenCaster struct {
 	level  int32
 	spells []string
+	// fixedOrder gives every combatant its initiative face, so two tables take their turns in the same order.
+	fixedOrder bool
 }
 
 // fogCaster is the wizard of the Fog Cloud rows.
@@ -153,12 +155,7 @@ func newZoneTableAs(t *testing.T, caster *hiddenCaster, ana anaHero) *zoneTable 
 		if z.caster != nil && c.GetCharacterId() == z.caster.GetId() {
 			z.casterC = c.GetId()
 		}
-		if c.GetKind() == playv1.CombatantKind_COMBATANT_KIND_PLAYER {
-			must(m.combat.SubmitInitiative(ctx, rq(&playv1.SubmitInitiativeRequest{
-				CampaignId: w.campaign, EncounterId: e.GetId(), CombatantId: c.GetId(), IdempotencyKey: newKey(),
-				Roll: &playv1.SubmitInitiativeRequest_D20Face{D20Face: 12},
-			})))
-		}
+		z.submitInitiative(e.GetId(), c, caster != nil && caster.fixedOrder)
 	}
 	z.enc = e
 	z.put(z.wizardC, wizardCol, wizardRow)
@@ -174,6 +171,20 @@ func newZoneTableAs(t *testing.T, caster *hiddenCaster, ana anaHero) *zoneTable 
 	}
 	z.enc = must(m.combat.BeginCombat(ctx, rq(&playv1.BeginCombatRequest{CampaignId: w.campaign, EncounterId: e.GetId(), IdempotencyKey: newKey()}))).GetEncounter()
 	return z
+}
+
+// submitInitiative rolls a player's initiative, and every combatant's own face when the order of turns is fixed.
+func (z *zoneTable) submitInitiative(encounterID string, c *playv1.Combatant, fixedOrder bool) {
+	face := int32(12)
+	if fixedOrder {
+		face = map[string]int32{z.wizardC: 20, z.warlockC: 16, z.casterC: 10, z.foeC: 4}[c.GetId()]
+	} else if c.GetKind() != playv1.CombatantKind_COMBATANT_KIND_PLAYER {
+		return
+	}
+	must(z.master.combat.SubmitInitiative(z.t.Context(), rq(&playv1.SubmitInitiativeRequest{
+		CampaignId: z.campaign, EncounterId: encounterID, CombatantId: c.GetId(), IdempotencyKey: newKey(),
+		Roll: &playv1.SubmitInitiativeRequest_D20Face{D20Face: face},
+	})))
 }
 
 // put places a combatant on the grid before the combat begins.

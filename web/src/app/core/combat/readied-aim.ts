@@ -1,4 +1,5 @@
 import {
+  type AttackDistance,
   type Encounter,
   type GetTurnOptionsResponse,
   type ReadiedAction,
@@ -8,7 +9,8 @@ import type { Attack } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { stateWord } from './combat-view';
 import { isTheatre } from './theatre';
 import { type ReadiedTargetRow, readiedLegend, readiedTargetRows } from './reaction-readied';
-import { type ReleasePlan, releasePlan } from './readied-release';
+import { type ReleasePlan, heldTargetsOf, releasePlan } from './readied-release';
+import { type DistanceRow, distanceAttackOf, distanceRow } from './reach-mark';
 
 /**
  * Who a readied attack or spell is aimed at when its window is answered (#582): read from the readier's own turn options and the
@@ -56,6 +58,37 @@ function spellRows(e: Encounter | null, reactorId: string, named: string): Readi
       .join(' · '),
     blocked: '',
   }));
+}
+
+/** The distance picked for each target of the window's list; a target left out follows the one it opens on. */
+export type AimPicks = Readonly<Record<string, AttackDistance>>;
+
+/** The distances of the window's targets by id, without a map (empty on one): an attack's list, else a held spell's. */
+export function readiedDistances(
+  res: GetTurnOptionsResponse,
+  r: ReadiedAction,
+  master: boolean,
+  picked: AimPicks,
+): ReadonlyMap<string, DistanceRow> {
+  const aimed = res.attackTargets.find((x) => x.attackKey === r.actionKey);
+  const attack = res.options?.attacks.find((a) => a.attack?.key === r.actionKey)?.attack;
+  const list = aimed ?? heldTargetsOf(res, r);
+  // Only a spell that rolls to hit lists distances without being in the attacks' list.
+  const how = aimed && attack ? distanceAttackOf(attack) : { ranged: true, thrownMelee: false };
+  const rows = new Map<string, DistanceRow>();
+  for (const target of list?.targets ?? []) {
+    const row = distanceRow({
+      distances: list?.distances ?? [],
+      target,
+      attack: how,
+      master,
+      picked: picked[target.combatantId],
+    });
+    if (row) {
+      rows.set(target.combatantId, row);
+    }
+  }
+  return rows;
 }
 
 /** The aim of the window's row: an attack (or a cantrip released as one) needs a creature, any other spell may name one. */

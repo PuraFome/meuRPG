@@ -266,7 +266,7 @@ func (s *Service) publishTeleport(ctx context.Context, campaignID string, d *enc
 	}
 	s.publishCombatantMoved(ctx, campaignID, d.enc, moved, squareOfState(ev.Teleport.From))
 	if from := ev.Teleport.From; from != nil && from.Cover != "" && from.Cover != "none" { // the mark is on the combatant: who saw it reads again
-		s.publishCoverCleared(ctx, campaignID, d.enc, moved)
+		s.publishReaders(ctx, campaignID, d, endReaders{all: !moved.Hidden}) // a hidden one's mark is the master's alone
 	}
 	s.positionChanged(ctx, campaignID, d.enc, moved, squareOfState(ev.Teleport.From))
 	s.publishRideAlong(ctx, campaignID, d, moved, squareOfState(ev.Teleport.From))

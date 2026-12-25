@@ -102,6 +102,8 @@ export class LightPointPanel {
 
   private readonly nameField = viewChild('nameField', { read: ElementRef<HTMLInputElement> });
   private currentId = '';
+  /** The point the fields were last filled or compared with. */
+  private filledFrom: MapPoint | null = null;
   /** The draft the last `changes()` read. */
   private sent: LightDraft | null = null;
   /** The master has chosen a light source or typed a radius since the form was last filled from the point: the presets arriving must not wipe that. */
@@ -136,12 +138,16 @@ export class LightPointPanel {
       untracked(() => {
         if (point.id !== this.currentId) {
           this.currentId = point.id;
+          this.filledFrom = point;
           this.reset();
           if (this.focusName()) {
             afterNextRender(() => this.nameField()?.nativeElement.focus(), {
               injector: this.injector,
             });
           }
+        } else if (this.filledFrom !== point) {
+          // The same point, changed: a field still as it was takes the new value, one typed since stays.
+          this.adopt(point, lightDraftOf(this.filledFrom ?? point, this.presets()));
         }
       });
     });
@@ -192,9 +198,10 @@ export class LightPointPanel {
   }
 
   /** The save worked (or there was nothing to send): what was not typed since `changes()` is what the server kept. */
-  adopt(point: MapPoint): void {
+  adopt(point: MapPoint, sent = this.sent ?? this.draft()): void {
+    this.filledFrom = point;
     const kept = lightDraftOf(point, this.presets());
-    this.draft.set(takeSaved(this.draft(), this.sent ?? this.draft(), kept));
+    this.draft.set(takeSaved(this.draft(), sent, kept));
   }
 
   unsaved(): boolean {

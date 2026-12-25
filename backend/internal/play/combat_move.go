@@ -14,7 +14,6 @@ import (
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
-	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
@@ -369,7 +368,7 @@ func (s *Service) MoveCombatant(
 	if err != nil {
 		return nil, s.dbError(ctx, "move a combatant", err)
 	}
-	out, err := s.finish(ctx, mv.m, res, func(ctx context.Context, d *encounterData) { s.publishMove(ctx, mv.m.CampaignID, d, &a) })
+	out, err := s.finish(ctx, mv.m, res, func(ctx context.Context, d *encounterData) { s.publishMove(ctx, mv.m.CampaignID, d, &a, res.released) })
 	if err != nil {
 		return nil, err
 	}
@@ -990,8 +989,9 @@ func (a *moveAttempt) isALine() bool {
 	return a.landing || ((a.onTurn || a.req.legendary != "" || a.readied != nil) && (a.length > 0 || a.made.Jump == jumpHigh))
 }
 
-// publishMove tells the streams about the move, after the commit.
-func (s *Service) publishMove(ctx context.Context, campaignID string, d *encounterData, a *moveAttempt) {
+// publishMove tells the streams about the move, after the commit; read are who reads what else it changed: a grapple, a
+// wait, an offer or a question.
+func (s *Service) publishMove(ctx context.Context, campaignID string, d *encounterData, a *moveAttempt, read endReaders) {
 	if a.idle {
 		return
 	}
@@ -1003,8 +1003,11 @@ func (s *Service) publishMove(ctx context.Context, campaignID string, d *encount
 	if a.made.MoveID != "" { // the offers are in the combat, not in the move's hint
 		s.publishOffersMade(campaignID, d, a.moved, a.offered)
 	}
-	if a.markCleared { // the mark is on the combatant, not in the move's hint: who saw it reads again
-		s.publishCoverCleared(ctx, campaignID, d.enc, a.moved)
+	switch {
+	case a.markCleared && !a.moved.Hidden: // the mark is on the combatant, not in the move's hint: who saw it reads again
+		s.publishEncounterChanged(ctx, campaignID, d.enc)
+	case a.markCleared || read.some():
+		s.publishReaders(ctx, campaignID, d, read)
 	}
 	s.positionChanged(ctx, campaignID, d.enc, a.moved, squareOfState(a.made.From)) // the fog remembers what it showed
 	// A landing changes no square, so the rider has no move to tell.
@@ -1014,15 +1017,6 @@ func (s *Service) publishMove(ctx context.Context, campaignID string, d *encount
 	s.publishDoorsOpened(ctx, campaignID, d.enc, a)
 	a.th.after(ctx, campaignID, d.enc)
 	s.noticeAfterMove(ctx, campaignID, d.enc, d.cs, a.moved) // a trap near where the mover ended may be noticed (MR-035)
-}
-
-// publishCoverCleared tells who saw the combatant that its cover mark is gone.
-func (s *Service) publishCoverCleared(ctx context.Context, campaignID string, enc playdb.Encounter, moved playdb.Combatant) {
-	if moved.Hidden {
-		s.sayOf(ctx)(campaignID, live.Event{Audience: live.Audience{Master: true}, Message: encounterChangedMessage(enc)})
-		return
-	}
-	s.publishEncounterChanged(ctx, campaignID, enc)
 }
 
 // publishDoorsOpened tells the watchers of the map that its layers changed, and
@@ -1415,37 +1409,25 @@ func (s *Service) SetCombatantCover(
 	if !ok {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("cover must be NONE, HALF, THREE_QUARTERS or TOTAL"))
 	}
-	m := call.m
-	res, err := s.write(ctx, combatWrite{m: m, key: call.key, hash: idem.Hash(req.Msg), kind: eventCoverSet, encounterID: call.encID}, func(c *combatTx) (any, error) {
-		return s.coverIn(ctx, c, call, mark)
+	if !req.Msg.GetSetBeside() && len(req.Msg.GetBesideIds()) > 0 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("beside_ids goes with set_beside"))
+	}
+	m, run := call.m, &besideRun{}
+	res, err := s.write(ctx, combatWrite{m: m, key: call.key, hash: idem.Hash(req.Msg), kind: eventCoverSet, altKind: eventBesideSet, encounterID: call.encID}, func(c *combatTx) (any, error) {
+		return s.coverIn(ctx, c, call, mark, req.Msg, run)
 	})
 	if err != nil {
 		return nil, s.dbError(ctx, "mark a combatant's cover", err)
 	}
-	out, err := s.finish(ctx, m, res, s.changedFor(m.CampaignID, call.combID))
+	publish := s.changedFor(m.CampaignID, call.combID)
+	if req.Msg.GetSetBeside() {
+		publish = s.publishBeside(m.CampaignID, call.combID, run)
+	}
+	out, err := s.finish(ctx, m, res, publish)
 	if err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&playv1.SetCombatantCoverResponse{Encounter: out}), nil
-}
-
-// coverIn is the change of SetCombatantCover: the master's cover mark on a combatant.
-func (s *Service) coverIn(ctx context.Context, c *combatTx, call masterTargetCall, mark string) (any, error) {
-	if err := notEnded(c.enc); err != nil {
-		return nil, err
-	}
-	target, err := s.masterTargetOf(ctx, c, call)
-	if err != nil {
-		return nil, err
-	}
-	if err := c.q.SetCombatantCoverMark(ctx, playdb.SetCombatantCoverMarkParams{ID: target.ID, CoverMark: mark}); err != nil {
-		return nil, fmt.Errorf("set the cover: %w", err)
-	}
-	if err := touch(ctx, c); err != nil {
-		return nil, err
-	}
-	c.characterID = &target.CharacterID
-	return actionEvent{Round: c.enc.Round, Secret: target.Hidden, Actor: target.ID, CoverMark: mark, CoverMarkBefore: target.CoverMark}, nil
 }
 
 // sideOfKind is the side a combatant joins on: the players' characters are the

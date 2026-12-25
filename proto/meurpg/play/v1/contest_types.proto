@@ -571,6 +571,9 @@ message GroupCheckMemberView {
   // Why, when `auto_fail`, for the master alone as it is: by name, the first the character has of "Paralisado", "Atordoado",
   // "Inconsciente", "Petrificado" and "A 0 pontos de vida" (no "Inconsciente" for 0 hit points alone). Empty otherwise.
   string auto_fail_reason_pt = 8;
+  // How this member's roll will be made, and why (`notes`), for the master alone, while the member has not answered: the
+  // master who types the dice for a player types as many as the mode asks. Unset in every other copy.
+  CheckOption master_option = 9;
 }
 
 // GroupCheckView is a group check as the caller reads it.

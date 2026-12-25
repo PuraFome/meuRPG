@@ -208,6 +208,9 @@ message PackageAction {
   // The action is hidden from the players ("Escondida"); absent in a package
   // made before the flag, which reads as false.
   bool hidden = 5;
+  // A Perception check that does not rely on sight (SceneAction.not_by_sight); absent reads as false. On any other key
+  // the import leaves it off.
+  bool not_by_sight = 6;
 }
 
 // PackageClue is a scene's clue, in its order.

@@ -310,12 +310,15 @@ A ring has a card under its controls (`wallSummary`, `core/combat/wall-summary.t
 The card is not drawn while a newer preview is on its way, and a straight wall has none (its note counts the squares).
 The master's dialog has the same button text and no card; it lists who is inside in its second column.
 
-## What a zone does not change in an attack
+## What a zone does in an attack and a reaction
 
-A cloud or darkness changes what a viewer sees on the map.
-An attack or damage roll gets no advantage or disadvantage from a cloud or a Darkness.
-Who sees whom for a reaction follows them: a reactor that cannot see the mover or the caster does not get an opportunity attack, a Counterspell or a reaction to damage.
-Whether an NPC attacks a player it cannot see with disadvantage is not ruled, nor is any attack rule on a map with the fog off (issue #700, under #640).
+A cloud or a Darkness keeps one creature from seeing another, in attacks and reactions, on a map with fog and on one without.
+
+- **On a fog map** the zones' squares are in the scene, so the map's own sight counts them ([Fog of war](../maps/fog.md#zones-that-block-sight)).
+- **Without fog,** `eyes.hazed` (`combat_unseen.go`) builds a `sight.Haze` from the combat's zones (`hazeOf`), once for each read of the combat. A cloud between or over the two is in the way; a Darkness covers who stands in it and hides nothing beyond it, as on a fog map. Painted light, the base light and walls count for nothing.
+- **What the player is told.** `eyes.hazed` builds a second haze from the zones a player reads (`readsZone`, as they are sent). The mode counts every zone; what the player expects counts only the zones they read (`eyes.lostToShown`, `expectedSight`), so a hidden caster's cloud or Darkness reads "Outra fonte" ([Attacks and damage](attacks-and-damage.md#roll-modes)).
+- **The pair.** `eyes.pair` (`combat_sight.go`) asks what the attacker and the target perceive of each other, and `modeFacts.unseenSides` turns it into the unseen attacker and unseen target sources, between creatures of opposite sides.
+- **Reactions.** `reactorSees` asks `perceives`, so a reactor that cannot see the mover or the caster gets no opportunity attack, Counterspell or reaction to damage. An opportunity attack the master offers by hand asks no light, cloud or Darkness (`eyes.byHand`).
 
 ## The save question, the end and the other effects
 

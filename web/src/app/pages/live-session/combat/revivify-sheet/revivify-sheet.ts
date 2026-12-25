@@ -62,6 +62,8 @@ export interface RevivifySheetData {
     readonly casterId: string;
     readonly round: number;
     readonly state: CombatState;
+    /** The words of a refused end of turn, or `''` for the usual ones. */
+    readonly endTurnWords?: (err: unknown) => string;
   } | null;
   /** Outside a combat: the character that casts. */
   readonly casterCharacterId: string;
@@ -364,7 +366,7 @@ export class RevivifySheet {
       );
       this.sheet.close(true);
     } catch (err) {
-      this.error.set(combatErrorMessage(err, 'encerrar o turno'));
+      this.error.set(c.endTurnWords?.(err) || combatErrorMessage(err, 'encerrar o turno'));
     } finally {
       this.busy.set(false);
     }

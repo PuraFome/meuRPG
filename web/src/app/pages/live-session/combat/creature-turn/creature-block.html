@@ -30,7 +30,6 @@
       }
     </li>
   </ul>
-
   @if (why()) {
     <p class="why" [id]="costId() || null"><mat-icon aria-hidden="true">{{ whyIcon() }}</mat-icon>{{ why() }}</p>
   }
@@ -62,6 +61,11 @@
         <p><strong>Falta rolar o dano do ataque {{ ofCreature() }}.</strong> {{ owedSentence() }}</p>
         <button matButton="outlined" type="button" [disabled]="busy()" [attr.aria-label]="'Rolar o dano: ' + c().label" (click)="rollDamage.emit()">Rolar o dano</button>
       </div>
+    }
+  </div>
+  <div class="mr-live" role="status">
+    @if (leftNote(); as said) {
+      <app-beside-note [text]="said" />
     }
   </div>
 

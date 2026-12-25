@@ -61,11 +61,11 @@ A hidden caster's cloud, wall or Darkness still turns its squares unseen for the
 That effect never reveals the caster.
 The players get its footprint as the squares they cannot see now, with no zone and no caster.
 
-A map without fog never builds a scene, so its zones change nothing about sight.
-An attack or damage roll gets no advantage or disadvantage from a cloud or a Darkness.
-Who sees whom for a reaction follows them: a reactor that cannot see the mover or the caster through a cloud, or in a Darkness without Devil's Sight, truesight, blindsight or (for a creature on the ground) tremorsense in range, gets no opportunity attack, Counterspell or reaction to damage (`reactorSees`).
+A map without fog never builds a scene, so its zones change nothing about what the map shows.
+In a combat they still keep creatures from seeing each other: `play` builds a `sight.Haze` of the zones alone ([Spell zones](../play/spell-zones.md#what-a-zone-does-in-an-attack-and-a-reaction)).
+On both kinds of map an attack between creatures of opposite sides counts who cannot see the other.
+Reactions follow them too: a reactor that cannot see the mover or the caster through a cloud, or in a Darkness without Devil's Sight, truesight, blindsight or (for a creature on the ground) tremorsense in range, gets no opportunity attack, Counterspell or reaction to damage (`reactorSees`).
 So a reactor with tremorsense gets an opportunity attack through a cloud on a mover that is on the ground.
-Whether an NPC attacks a player it cannot see with disadvantage is not ruled, nor is any attack rule on a map with the fog off (issue #700).
 
 ## What was seen stays
 
@@ -97,6 +97,15 @@ With the fog on and `base_light = 'bright'` ("Claro"), a player receives the ter
 - The code keeps the two apart in `playerView`: `codes` is sight (read by `known`, `seenNow`, `pointKnown`, `tokenSeen`), and `terrainAll` comes from the base light and is read only by `terrainKnown` (layers, tiles) and `pack` (states). The view's `revision` hashes both, so a change of sight still sends `vision_changed`.
 - "Penumbra" and "Escuro" keep the terrain by sight and memory. The image generated from a map (MR-039) stays by sight on every base light.
 - Changing only the base light notifies the players of nothing (it is the master's); only the fog switch and "Visão do grupo" do. `Map` carries `fog_enabled` and `group_vision` to everyone and `base_light` only to the master.
+
+## The light in a Perception check
+
+A Wisdom (Perception) check that names no square is read where the character stands (SRD 5.1, "Vision and Light").
+`play` asks it through `OwnLightSource` (`perception_light.go`), which `maps` implements (`OwnLight`, `ownlight.go`; `cmd/api` asserts it).
+
+- **Which map.** The combat's, when the character is in a running combat, else the map of the open scene's point. A map without fog, a combat without a map and a character with no token on the map say nothing.
+- **What it reads.** `vision.Lit.OwnObscurity` of each square the creature looks from, and the least obscured counts: a cloud on the square (only blindsight sees through it), then dim light or darkness by the creature's senses.
+- What `play` does with the answer: [Scenes](../play/scenes-and-stage.md#rolling).
 
 ## The master's light warning
 

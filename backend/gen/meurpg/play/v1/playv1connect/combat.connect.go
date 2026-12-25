@@ -249,13 +249,15 @@ type CombatServiceClient interface {
 	// leads to a map, that map becomes the session's current map (and is
 	// revealed to the players, as PlayService.SetCurrentMap does) and must
 	// have the grid instead. THEATRE is the fight without a map, the "teatro da
-	// mente": it needs no map, no combatant ever has a square, the server never
-	// measures a player's reach, range or distance (the master judges; a player's
-	// spell without an attack roll at a target the player marks beyond its range is
-	// refused, SpellTarget.beyond_reach), and there is
-	// no fog, no trap, no door and no placement of summoned creatures. Movement is
-	// spent by number (SpendMovement) and the opportunity attack is offered by the
-	// master (OfferOpportunity). Left UNSPECIFIED, the mode is the table's rule
+	// mente": it needs no map, no combatant ever has a square, the server measures
+	// no distance: the combat keeps who stands within 5 ft of whom
+	// (Combatant.beside_ids), an attack says how far its target is
+	// (RollAttackRequest.distance, SpellTarget.distance), a player's spell without
+	// an attack roll at a target marked beyond its range is refused
+	// (SpellTarget.beyond_reach), and the master judges the rest. There is no fog,
+	// no trap, no door and no placement of summoned creatures. Movement is spent by
+	// number (SpendMovement) and the opportunity attack is offered by the master
+	// (OfferOpportunity). Left UNSPECIFIED, the mode is the table's rule
 	// "combate com mapa" (RN-24): GRID when the table starts its combats with a
 	// map (the default), THEATRE otherwise.
 	//
@@ -637,6 +639,7 @@ type CombatServiceClient interface {
 	// StandUp is "Levantar-se": the combatant stands up from Prone (SRD 5.1, "Being
 	// Prone": standing up takes an amount of movement equal to half your speed, and you
 	// cannot stand up if you do not have enough movement left, or if your speed is 0).
+	// Nobody stands up while an effect gives Prone (SRD 5.1, Hideous Laughter).
 	// The cost is half the speed the combatant has this turn without the Dash (the
 	// Dash gives more movement, not a faster speed), rounded down to a tenth of a foot,
 	// and it is added to the movement used (`movement_used_dft`, as a move does). It takes
@@ -657,9 +660,10 @@ type CombatServiceClient interface {
 	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED) or not ACTIVE
 	//     (NOT_ACTIVE); it is not the combatant's turn (NOT_YOUR_TURN); an opportunity
 	//     attack waits for an answer (OPPORTUNITY_PENDING); the combatant is not Prone
-	//     (NOT_PRONE); its speed is 0 (CANNOT_STAND_UP: grappled, restrained, a Velocidade
-	//     that ended, and the like; the message never names the cause to a player); it has
-	//     less movement left than the cost (TOO_FAR, with missing_ft and missing_dft).
+	//     (NOT_PRONE); its speed is 0 or an effect gives Prone (CANNOT_STAND_UP: grappled,
+	//     restrained, a Velocidade that ended, Hideous Laughter, and the like; the message
+	//     never names the cause to a player); it has less movement left than the cost
+	//     (TOO_FAR, with missing_ft and missing_dft).
 	StandUp(context.Context, *connect.Request[v1.StandUpRequest]) (*connect.Response[v1.StandUpResponse], error)
 	// OfferOpportunity is the master's "Oferecer ataque de oportunidade", for a
 	// combat in either mode (RN-25, ADR-0017): the combatant on turn (the mover)
@@ -811,14 +815,19 @@ type CombatServiceClient interface {
 	// SetCombatantCover marks the cover a combatant has that the map does not show
 	// (D4): none, half (+2 to AC and Dexterity saves), three-quarters (+5) or
 	// total (it cannot be targeted). It adds to the cover the map gives against
-	// each attack: the larger applies, never the sum. The mark clears when the
-	// combatant moves. Only the master may call it. It is a session event,
-	// `cover_set`.
+	// each attack: the larger applies, never the sum. On a map the mark clears when
+	// the combatant moves; without one it holds until the master changes it. With
+	// `set_beside`, in a combat without a map, the same call also says who stands
+	// beside the combatant. Only the master may call it. The cover is the session
+	// event `cover_set`, the list `beside_set`; with `set_beside`, only what changed
+	// is written.
 	//
 	// Errors:
 	//   - `not_found`: the combatant is not in this combat.
 	//   - `permission_denied`: the caller is a player.
-	//   - `invalid_argument`: `cover` is unspecified.
+	//   - `invalid_argument`: `cover` is unspecified; `set_beside` on a map, or a
+	//     list with the combatant itself, one of its own side, a defeated one or one
+	//     twice.
 	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
 	SetCombatantCover(context.Context, *connect.Request[v1.SetCombatantCoverRequest]) (*connect.Response[v1.SetCombatantCoverResponse], error)
 	// SetCombatantHidden hides an NPC combatant from the players, or shows it
@@ -1047,8 +1056,8 @@ type CombatServiceClient interface {
 	//     with its warlock).
 	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN
 	//     (the attacker is not on turn; not for as_reaction), ACTION_USED,
-	//     BONUS_ACTION_USED, ATTACKS_USED or REACTION_USED (as_reaction), these four
-	//     for a player, COMBATANT_DOWN,
+	//     BONUS_ACTION_USED, ATTACKS_USED, WEAPON_LOADING or REACTION_USED
+	//     (as_reaction), these five for a player, COMBATANT_DOWN,
 	//     TARGET_DEFEATED, NOT_PLACED (a player without a square, or a target
 	//     without one), TARGET_OUT_OF_REACH (with missing_ft) and WRONG_DICE_MODE.
 	//     With opportunity_offer_id, also REACTION_PENDING while another attack
@@ -1770,7 +1779,8 @@ type CombatServiceClient interface {
 	ResolveConcentrationSave(context.Context, *connect.Request[v1.ResolveConcentrationSaveRequest]) (*connect.Response[v1.ResolveConcentrationSaveResponse], error)
 	// AskConcentrationSave asks the Constitution saving throw of a combatant that concentrates on a
 	// spell, for damage the master took from it by hand (AdjustCombatantHitPoints,
-	// PlayService.AdjustCharacterVitals), which asks none by itself. The master only. For a player's
+	// PlayService.AdjustCharacterVitals) or for a trap's damage that waited from before the combat
+	// (ApplyTrapDamage), which ask none by themselves. The master only. For a player's
 	// character it opens the window a damage opens, which its owner answers
 	// (ResolveConcentrationSave). For an NPC or a creature the app rolls it at once and answers the
 	// die, except for an NPC with a use of Legendary Resistance left, whose window stays open for the
@@ -2851,13 +2861,15 @@ type CombatServiceHandler interface {
 	// leads to a map, that map becomes the session's current map (and is
 	// revealed to the players, as PlayService.SetCurrentMap does) and must
 	// have the grid instead. THEATRE is the fight without a map, the "teatro da
-	// mente": it needs no map, no combatant ever has a square, the server never
-	// measures a player's reach, range or distance (the master judges; a player's
-	// spell without an attack roll at a target the player marks beyond its range is
-	// refused, SpellTarget.beyond_reach), and there is
-	// no fog, no trap, no door and no placement of summoned creatures. Movement is
-	// spent by number (SpendMovement) and the opportunity attack is offered by the
-	// master (OfferOpportunity). Left UNSPECIFIED, the mode is the table's rule
+	// mente": it needs no map, no combatant ever has a square, the server measures
+	// no distance: the combat keeps who stands within 5 ft of whom
+	// (Combatant.beside_ids), an attack says how far its target is
+	// (RollAttackRequest.distance, SpellTarget.distance), a player's spell without
+	// an attack roll at a target marked beyond its range is refused
+	// (SpellTarget.beyond_reach), and the master judges the rest. There is no fog,
+	// no trap, no door and no placement of summoned creatures. Movement is spent by
+	// number (SpendMovement) and the opportunity attack is offered by the master
+	// (OfferOpportunity). Left UNSPECIFIED, the mode is the table's rule
 	// "combate com mapa" (RN-24): GRID when the table starts its combats with a
 	// map (the default), THEATRE otherwise.
 	//
@@ -3239,6 +3251,7 @@ type CombatServiceHandler interface {
 	// StandUp is "Levantar-se": the combatant stands up from Prone (SRD 5.1, "Being
 	// Prone": standing up takes an amount of movement equal to half your speed, and you
 	// cannot stand up if you do not have enough movement left, or if your speed is 0).
+	// Nobody stands up while an effect gives Prone (SRD 5.1, Hideous Laughter).
 	// The cost is half the speed the combatant has this turn without the Dash (the
 	// Dash gives more movement, not a faster speed), rounded down to a tenth of a foot,
 	// and it is added to the movement used (`movement_used_dft`, as a move does). It takes
@@ -3259,9 +3272,10 @@ type CombatServiceHandler interface {
 	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED) or not ACTIVE
 	//     (NOT_ACTIVE); it is not the combatant's turn (NOT_YOUR_TURN); an opportunity
 	//     attack waits for an answer (OPPORTUNITY_PENDING); the combatant is not Prone
-	//     (NOT_PRONE); its speed is 0 (CANNOT_STAND_UP: grappled, restrained, a Velocidade
-	//     that ended, and the like; the message never names the cause to a player); it has
-	//     less movement left than the cost (TOO_FAR, with missing_ft and missing_dft).
+	//     (NOT_PRONE); its speed is 0 or an effect gives Prone (CANNOT_STAND_UP: grappled,
+	//     restrained, a Velocidade that ended, Hideous Laughter, and the like; the message
+	//     never names the cause to a player); it has less movement left than the cost
+	//     (TOO_FAR, with missing_ft and missing_dft).
 	StandUp(context.Context, *connect.Request[v1.StandUpRequest]) (*connect.Response[v1.StandUpResponse], error)
 	// OfferOpportunity is the master's "Oferecer ataque de oportunidade", for a
 	// combat in either mode (RN-25, ADR-0017): the combatant on turn (the mover)
@@ -3413,14 +3427,19 @@ type CombatServiceHandler interface {
 	// SetCombatantCover marks the cover a combatant has that the map does not show
 	// (D4): none, half (+2 to AC and Dexterity saves), three-quarters (+5) or
 	// total (it cannot be targeted). It adds to the cover the map gives against
-	// each attack: the larger applies, never the sum. The mark clears when the
-	// combatant moves. Only the master may call it. It is a session event,
-	// `cover_set`.
+	// each attack: the larger applies, never the sum. On a map the mark clears when
+	// the combatant moves; without one it holds until the master changes it. With
+	// `set_beside`, in a combat without a map, the same call also says who stands
+	// beside the combatant. Only the master may call it. The cover is the session
+	// event `cover_set`, the list `beside_set`; with `set_beside`, only what changed
+	// is written.
 	//
 	// Errors:
 	//   - `not_found`: the combatant is not in this combat.
 	//   - `permission_denied`: the caller is a player.
-	//   - `invalid_argument`: `cover` is unspecified.
+	//   - `invalid_argument`: `cover` is unspecified; `set_beside` on a map, or a
+	//     list with the combatant itself, one of its own side, a defeated one or one
+	//     twice.
 	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
 	SetCombatantCover(context.Context, *connect.Request[v1.SetCombatantCoverRequest]) (*connect.Response[v1.SetCombatantCoverResponse], error)
 	// SetCombatantHidden hides an NPC combatant from the players, or shows it
@@ -3649,8 +3668,8 @@ type CombatServiceHandler interface {
 	//     with its warlock).
 	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN
 	//     (the attacker is not on turn; not for as_reaction), ACTION_USED,
-	//     BONUS_ACTION_USED, ATTACKS_USED or REACTION_USED (as_reaction), these four
-	//     for a player, COMBATANT_DOWN,
+	//     BONUS_ACTION_USED, ATTACKS_USED, WEAPON_LOADING or REACTION_USED
+	//     (as_reaction), these five for a player, COMBATANT_DOWN,
 	//     TARGET_DEFEATED, NOT_PLACED (a player without a square, or a target
 	//     without one), TARGET_OUT_OF_REACH (with missing_ft) and WRONG_DICE_MODE.
 	//     With opportunity_offer_id, also REACTION_PENDING while another attack
@@ -4372,7 +4391,8 @@ type CombatServiceHandler interface {
 	ResolveConcentrationSave(context.Context, *connect.Request[v1.ResolveConcentrationSaveRequest]) (*connect.Response[v1.ResolveConcentrationSaveResponse], error)
 	// AskConcentrationSave asks the Constitution saving throw of a combatant that concentrates on a
 	// spell, for damage the master took from it by hand (AdjustCombatantHitPoints,
-	// PlayService.AdjustCharacterVitals), which asks none by itself. The master only. For a player's
+	// PlayService.AdjustCharacterVitals) or for a trap's damage that waited from before the combat
+	// (ApplyTrapDamage), which ask none by themselves. The master only. For a player's
 	// character it opens the window a damage opens, which its owner answers
 	// (ResolveConcentrationSave). For an NPC or a creature the app rolls it at once and answers the
 	// die, except for an NPC with a use of Legendary Resistance left, whose window stays open for the

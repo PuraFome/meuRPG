@@ -62,13 +62,12 @@ describe('economyShapes', () => {
 });
 
 describe('EconomyShapes', () => {
-  function render(inputs: { onlyLeft?: boolean; spent?: boolean }) {
+  function render(inputs: { spent?: boolean }) {
     const fixture = TestBed.createComponent(EconomyShapes);
     fixture.componentRef.setInput(
       'shapes',
       economyShapes({ ...free, bonusActionUsed: inputs.spent ?? true }, { moveText: '9 m' }),
     );
-    fixture.componentRef.setInput('onlyLeft', inputs.onlyLeft ?? false);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
@@ -88,14 +87,5 @@ describe('EconomyShapes', () => {
     expect(items[1].querySelector('.slash')).not.toBeNull();
     expect(items[2].querySelector('rect.mark')).not.toBeNull();
     expect(items[3].querySelector('.walker')).not.toBeNull();
-  });
-
-  it('with onlyLeft, shows only what is still there', () => {
-    const el = render({ onlyLeft: true });
-    expect([...el.querySelectorAll('li')].map((li) => li.getAttribute('aria-label'))).toEqual([
-      'Ação disponível',
-      'Reação disponível',
-      'Movimento: 9 m',
-    ]);
   });
 });

@@ -9,12 +9,13 @@ import { MineTabs } from '../mine-tabs/mine-tabs';
 import { EndTurn } from './end-turn';
 
 /**
- * The bar pinned to the bottom of a player's own turn on a phone and a tablet (C4-03, C4-04): "Ainda tem" and the shapes of
- * what the turn still has (a circle for the Ação, a triangle for the Bônus, a square for the Reação, the walker with the metres
- * left), and "Encerrar turno", which is an outline until the Ação and the Bônus are spent (then it is the filled button). It sits
+ * The bar pinned to the bottom of a player's own turn on a phone and a tablet (C4-03, C4-04): "Encerrar turno" (the filled
+ * button), the line of a wait that is not the master's, and the tabs above when there is more than one; in a joint turn, the
+ * part's button and its note instead. It draws no shapes: they are in the economy row of "O que você pode fazer". It sits
  * at the end of the page's column so that it sticks to the bottom of the screen while the page scrolls, right above the phone's
- * pinned nav (`--mr-session-nav`). "Mover" is the row under the map; from 1024px the shapes, "Mover" and "Encerrar turno" are
- * the turn bar at the top.
+ * pinned nav (`--mr-session-nav`).
+ * From 1024px this bar is hidden, and "Encerrar turno" is in the turn bar at the top.
+ * "Mover" is in neither bar: it is the first row of "O que você pode fazer" at every width.
  */
 @Component({
   selector: 'app-turn-bar',
@@ -61,13 +62,9 @@ import { EndTurn } from './end-turn';
       margin: 0;
       font-size: var(--mr-font-14);
       color: var(--mr-ink-muted);
-
-      b {
-        color: var(--mr-ink);
-      }
     }
 
-    // One slim row: the movement left, when there is one, and "Encerrar turno" at the end. The
+    // One slim row: the line of a wait, when there is one, and "Encerrar turno" at the end. The
     // question "Encerrar mesmo?" takes the whole row while it is open.
     .row {
       display: flex;
@@ -107,7 +104,6 @@ export class TurnBar {
   readonly attacksLeft = input(0);
   /** The beams or strikes still to make, `''` when there is none (`EndTurn` and `EndPart`). */
   readonly stillToMake = input('');
-  readonly attacksPerAction = input(1);
   /** The turn's options are being read again after a change: "Encerrar turno" waits for them (`EndTurn.settling`). */
   readonly optionsSettling = input(false);
   /** An opportunity attack waits for an answer: the list of what is left and the end button say so instead. */
@@ -116,8 +112,6 @@ export class TurnBar {
   protected readonly masterWait = computed(() => isMasterWait(this.waiting()));
   /** The character is surprised (W7-X): the button only passes the turn. */
   readonly surprised = input(false);
-  /** No map (RN-25): the movement is a number of meters, said as "Movimento 9,0 m". */
-  readonly theatre = input(false);
 
   /** In a joint turn, who else must end their part (labels; "o mestre" is the hidden one's). */
   readonly joint = input<readonly string[] | null>(null);

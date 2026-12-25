@@ -189,6 +189,7 @@ export class SpendSheet {
         return;
       }
       this.data.state.apply(res.encounter);
+      this.data.state.noteLeft(res.encounter, this.data.combatantId, res.leftIds ?? []);
       this.sheet.close(true);
     } catch (err) {
       // A refusal that means the screen is stale reads the combat again first, so "a tela foi atualizada" is true and the numbers are the server's.

@@ -388,8 +388,9 @@ var playSubpackages = map[string][]string{
 	"tvstage":      {},                                                   // what the table screen shows: the screen of the mirror order or of the pin, whether a map may go to the TV and the items of the master's panel
 	"landing":      {},                                                   // the square a teleport puts its caster on: what refuses it, what makes the cast fail and the sentence of the cause
 	"wall":         {},                                                   // a wall (Wall of Fire) over plain values: the line or ring a caster lays, its geometry and the reading of a request's or a row's wall
-	"heldmsg":      {},                                                   // the messages of a held action: what its kept request says, the response of its answer
+	"heldmsg":      {"distance"},                                         // the messages of a held action: what its kept request says, the response of its answer
 	"vitalsdiff":   {},                                                   // what a change of a character's vitals asks and ends, and the payload of a correction's event
+	"crossing":     {"zonedef"},                                          // what of a change of a combat a player reads, over plain values: who crossed an area and which area is felt
 	"tvline":       {},                                                   // the sentence of a combat log entry on the table screen
 	"reach":        {},                                                   // how far a spell or an attack reaches, in a combat and out of one, the words that say a target is not in reach and the marking of the Distant Spell range
 	"sight":        {},                                                   // whether a creature sees another now, over its senses, its conditions and the subject's, and the map's answer
@@ -438,6 +439,9 @@ var playSubpackages = map[string][]string{
 	"spellarea":    {"zonedef", "apiwords"},                              // how a spell's area is laid on a grid: its placement, origin, shape and size
 	"words":        {},                                                   // the words the rows keep for some API enums, read both ways
 	"riders":       {},                                                   // the rules of what a hit offers: the monk's, the push and the pull of a feature and the line of an answer
+	"checkpin":     {},                                                   // the circumstances of a check kept with a roll that waits for an answer
+	"beside":       {},                                                   // who stands beside whom in a combat without a map: the fact an event keeps and what the facts add up to
+	"distance":     {"beside"},                                           // how far a target is in a combat without a map: the choices, the distance taken and what it does to who is beside
 }
 
 // playSeamPackages are the subpackages of play that are not moved logic: the seam to other modules, the live hub, the

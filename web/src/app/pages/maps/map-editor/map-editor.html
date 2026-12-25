@@ -59,7 +59,7 @@
     (modeChange)="setMode($event)"
     (settingsChange)="paint.settings.set($event)"
     (toggleKind)="toggleKind($event)"
-    (addToken)="items.addToken($event)"
+    (addToken)="addToken($event)"
     (zoomIn)="view()?.zoomIn()"
     (zoomOut)="view()?.zoomOut()"
     (fit)="view()?.fit()"
@@ -160,6 +160,7 @@
     </div>
 
     <aside class="layout__side" [attr.aria-label]="mode() === 'paint' ? 'Camadas e grade' : 'Item selecionado'">
+      <app-editor-ask [question]="ask()" (keep)="sel.keepEditing()" (save)="sel.saveAndContinue()" (discard)="sel.discardAndContinue()" />
       @if (dungeon.rooms(); as d) {
         @if (map(); as m) {
           <app-dungeon-image [campaignId]="campaignId()" [map]="m" [info]="d" [prepare]="beforeRedraw" (redrawn)="onMapChanged($event)" (refused)="staleFlags.emit(); dungeonCtl.reload()" />
@@ -185,20 +186,6 @@
           <app-grid-panel [campaignId]="campaignId()" [map]="m" [erases]="paint.erases()" [combatRunning]="combatRunning()" (changed)="onMapChanged($event)" (blocked)="staleFlags.emit()" />
         }
       } @else {
-        @if (pending() || pendingMode()) {
-          <div class="mr-panel">
-            <app-map-ask
-              [title]="'Salvar as mudanças em ' + pendingName() + '?'"
-              cancelLabel="Continuar editando"
-              confirmLabel="Salvar e continuar"
-              (cancel)="sel.keepEditing()"
-              (confirm)="sel.saveAndContinue()"
-            >
-              <button extra matButton type="button" class="ask__discard" (click)="sel.discardAndContinue()">Descartar mudanças</button>
-            </app-map-ask>
-          </div>
-        }
-
         @if (selectedPoint(); as point) {
           @for (p of [point]; track p.id) {
             @switch (p.kind) {
@@ -315,4 +302,6 @@
 
 <p class="msg" role="status">{{ message() }}</p>
 
-<app-leave-question [leave]="leave" />
+@if (ownsLeave) {
+  <app-leave-question [leave]="leave" />
+}

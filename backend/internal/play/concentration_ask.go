@@ -177,9 +177,6 @@ func (s *Service) askConcentrationWrite(ctx context.Context, c *combatTx, call a
 	if err != nil {
 		return nil, err
 	}
-	if waits && !quiet {
-		c.released.waits = append(c.released.waits, w)
-	}
 	c.characterID = &target.CharacterID
 	ev := actionEvent{
 		Round: c.enc.Round, Secret: target.Hidden, Actor: target.ID, Amount: call.damage,
@@ -260,7 +257,6 @@ func (s *Service) rollAskedSave(ctx context.Context, c *combatTx, call askCall, 
 	}
 	ev, ok := made.(actionEvent)
 	if !ok {
-		c.released.waits = append(c.released.waits, c.changedWaits()...) // the roll stopped at a question, which holds the combat
 		return asked, touch(ctx, c)
 	}
 	ev.Amount, c.characterID = asked.Amount, &target.CharacterID
@@ -288,4 +284,15 @@ func (u *undoer) concentrationAsked(ctx context.Context, ev actionEvent) error {
 		return fmt.Errorf("close the window of an ask taken back: %w", err)
 	}
 	return nil
+}
+
+// keepAsked puts in the event of an applied damage the DC and the cast it asks, so that a retry answers them. It keeps them
+// in st too: askAfterTrap takes the DC of a spell the combat holds from there.
+func (s *Service) keepAsked(ctx context.Context, q *playdb.Queries, sessionID string, st *trapSettle, ev *actionEvent) error {
+	if !st.apply {
+		return nil
+	}
+	asked, err := s.concentrationAsked(ctx, q, sessionID, st.before, st.after)
+	st.check, ev.ConcentrationDC, ev.CastID = asked, asked.dc, asked.castID
+	return err
 }

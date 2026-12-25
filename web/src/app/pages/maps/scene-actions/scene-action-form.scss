@@ -51,6 +51,30 @@
   }
 }
 
+.sf__tick {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mr-space-3);
+  min-height: 44px;
+  cursor: pointer;
+
+  input {
+    margin-block: 1px;
+  }
+}
+
+.sf__tick-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sf__tick-hint {
+  font-size: var(--mr-font-14);
+  line-height: 20px;
+  color: var(--mr-ink-muted);
+}
+
 .sf__link {
   padding: 0;
   border: 0;

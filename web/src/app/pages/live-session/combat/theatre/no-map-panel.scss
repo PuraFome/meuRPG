@@ -39,6 +39,28 @@
   }
 }
 
+.panel__beside {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--mr-font-16);
+  line-height: 21px;
+
+  mat-icon {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    font-size: var(--mr-font-20);
+  }
+}
+
+.panel__near {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .panel__text {
   margin: 0;
   font-size: var(--mr-font-16);

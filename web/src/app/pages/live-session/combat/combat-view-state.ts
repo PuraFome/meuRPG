@@ -1,5 +1,6 @@
 import { vitalsPool } from '../../../core/combat/form-pool';
 import type { RollDie } from '../../../../gen/meurpg/rules/v1/rules_pb';
+import { endTurnRefusal, owedDamages } from '../../../core/combat/owed-damage';
 import {
   ElementRef,
   Injector,
@@ -25,6 +26,7 @@ import type { TrapBoard } from '../../../core/traps/trap-board';
 import type { CombatState } from '../../../core/combat/combat-state';
 import { SpellCatalog } from '../../../core/combat/spell-catalog';
 import { RollAnimator } from '../../../shared/roll-overlay/roll-animator';
+import { CombatFog } from '../../../core/combat/combat-fog';
 import type { MapState } from '../../../core/maps/map-state';
 import { RosterClient } from '../../../core/maps/roster-client';
 import { TurnAlert } from '../../../core/combat/turn-alert';
@@ -171,6 +173,14 @@ export abstract class CombatViewStateDirective {
     this.state().saves.set(spellSavesOf(this.log.rounds()));
   });
   protected readonly encounter = computed(() => this.state().shown());
+  /** The fight is on a map with no fog: the light does not count, and the master's roll mode picker says so. */
+  private readonly combatFog = inject(CombatFog);
+  protected readonly noFog = effect((onCleanup) => {
+    const e = this.encounter();
+    const map = this.mapState().map();
+    this.combatFog.off.set(!!e && !!map && map.id === e.mapId && !map.fogEnabled);
+    onCleanup(() => this.combatFog.off.set(false));
+  });
   protected readonly image = computed(() => {
     const e = this.encounter();
     const map = this.mapState().map();
@@ -342,4 +352,11 @@ export abstract class CombatViewStateDirective {
       ? `${e.id}:${e.round}:${e.currentCombatantId}`
       : '';
   });
+  /** A refused end of turn of a player who owes a roll says which; `''` leaves the usual words. */
+  protected endTurnWords(err: unknown): string {
+    const e = this.encounter();
+    return !e || this.isMaster()
+      ? ''
+      : endTurnRefusal(err, () => owedDamages(e, this.options(), this.creatureOptions.data()));
+  }
 }

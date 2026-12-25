@@ -1625,7 +1625,7 @@ async function scanCastResult(browser: Browser, colorScheme: 'light' | 'dark'): 
     // Round 4: Malogro on the Arbusto desperto, the master's page: the d20 with the disadvantage of a plant and its source.
     await m.getByRole('button', { name: 'Agir por Sálvia' }).click();
     done = await cast(m, 'Malogro', 'Arbusto desperto');
-    await expect(done.getByText('Desvantagem: Criatura do tipo planta: desvantagem no teste de resistência')).toBeVisible();
+    await expect(done.getByText('Criatura do tipo planta: desvantagem no teste de resistência', { exact: true })).toBeVisible();
     await everyWidth(m, 'malogro-planta-mestre', 'Malogro numa planta, o mestre', () => done);
     await rollDamage(done, '8d8', '36');
     await done.getByRole('button', { name: 'Fechar' }).first().click();

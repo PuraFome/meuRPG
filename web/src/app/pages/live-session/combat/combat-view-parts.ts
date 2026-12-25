@@ -22,13 +22,12 @@ import { ZoneFlow } from './zone-flow';
 import { SunlightFlow } from './sunlight-flow';
 import { ContestClient } from '../../../core/combat/contest-client';
 import { resourceFlow } from '../../../core/resources/resource-actions';
-import { openWindows } from '../../../core/combat/reactions';
 import { type RevealAnswer } from './hidden-reveal/hidden-reveal-card';
 import { CombatViewActingDirective } from './combat-view-acting';
 import { DiceMode } from '../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import { HeldQuestions } from '../../../core/held-rolls/held-questions';
 import { HeldVanishWatch } from '../../../core/held-rolls/held-vanish';
-import { dieBeforeWindow } from '../../../core/combat/die-first';
+import { ownEffectSaveWindow } from '../../../core/combat/die-first';
 import { pendingCountText } from '../../../core/held-rolls/held-text';
 import { GearClient } from '../../../core/characters/gear';
 import { GearFlow } from '../../../core/combat/gear-flow';
@@ -55,6 +54,7 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
     subject: () => this.subject(),
     isMaster: () => this.isMaster(),
     state: () => this.state(),
+    endTurnWords: (err) => this.endTurnWords(err),
     diceMode: () => this.diceMode(),
     preference: () => this.dicePreference(),
     options: () => this.options(),
@@ -214,12 +214,15 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
   protected endTurn(discard: boolean): Promise<boolean> {
     // In a joint turn a player ends their own part; the master ends the part of
     // the first member who still acts (the others have their own button).
-    return this.calls.run((e) => {
-      // The player ends their own part; so does the master for the character he acts for (`own` is that one).
-      const own = this.own();
-      const who = own && acts(e, own) ? own.id : e.currentCombatantId;
-      return this.api.turn.endTurn(this.campaignId(), e.id, who, discard, e.round);
-    });
+    return this.calls.run(
+      (e) => {
+        // The player ends their own part; so does the master for the character he acts for (`own` is that one).
+        const own = this.own();
+        const who = own && acts(e, own) ? own.id : e.currentCombatantId;
+        return this.api.turn.endTurn(this.campaignId(), e.id, who, discard, e.round);
+      },
+      (err) => this.endTurnWords(err),
+    );
   }
 
   /** "Revelar" or "Manter escondidas" on a question about hidden creatures (PM-02c state 9). */
@@ -401,6 +404,8 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
 
   /** "Rolar o dano" of a hit whose sheet was closed before the damage: `damage`, else the first one that waits. */
   protected rollPendingDamage(damage?: PendingDamage): void {
+    // A refused end of turn asked for this roll: its words are answered.
+    this.calls.error.set('');
     const p = damage ?? this.ownPendingRoll();
     if (!p) {
       return;
@@ -442,6 +447,8 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
 
   /** "Rolar o dano" of a creature's hit: the attack sheet again, at the damage. */
   protected rollCreatureDamage(id: string, damage?: PendingDamage): void {
+    // A refused end of turn asked for this roll: its words are answered.
+    this.calls.error.set('');
     const p = damage ?? this.creaturePending(id);
     const e = this.encounter();
     // A creature that left the fight is in no order, but its damage still opens (the sheet reads it from the damage).
@@ -461,14 +468,6 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
     if (this.isMaster() || !e || e.status !== EncounterStatus.ACTIVE) {
       return null;
     }
-    return (
-      openWindows(e).find(
-        (w) =>
-          w.forYou &&
-          w.prompt.case === 'effectSave' &&
-          !this.reactionOpen() &&
-          !dieBeforeWindow(e, w),
-      ) ?? null
-    );
+    return this.reactionOpen() ? null : ownEffectSaveWindow(e);
   });
 }

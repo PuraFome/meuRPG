@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { type Encounter, EncounterStatus } from '../../../../gen/meurpg/play/v1/combat_pb';
@@ -104,6 +104,9 @@ export type CombatMasterPageReads = Pick<
 })
 export class CombatMasterPage {
   protected readonly Status = EncounterStatus;
+  /** The NPC's card of the middle column; what of it goes to the rail. */
+  private readonly npc = viewChild(CombatMasterNpc);
+  protected readonly npcAside = computed(() => this.npc()?.aside() ?? null);
 
   readonly reads = input.required<CombatMasterPageReads>();
   readonly encounter = input.required<Encounter>();

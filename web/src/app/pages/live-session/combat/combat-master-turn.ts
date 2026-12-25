@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, TemplateRef } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import type { Encounter } from '../../../../gen/meurpg/play/v1/combat_pb';
@@ -140,4 +140,6 @@ export class CombatMasterTurn {
   readonly reads = input.required<CombatMasterTurnReads>();
   readonly encounter = input.required<Encounter>();
   readonly layout = input.required<MasterLayout>();
+  /** The numbers and "Movimento" of the NPC's card, when the card does not draw them (`CombatMasterNpc.aside`). */
+  readonly npcAside = input<TemplateRef<unknown> | null>(null);
 }

@@ -19,6 +19,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/command"
 	"github.com/PuraFome/meuRPG/backend/internal/play/critdice"
+	"github.com/PuraFome/meuRPG/backend/internal/play/distance"
 	"github.com/PuraFome/meuRPG/backend/internal/play/floors"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/mirror"
@@ -208,6 +209,8 @@ type attackFlow struct {
 	caught           playdb.ReactionWindow
 	attack           link.Attack
 	attackKey        string
+	// aim is the distance the attack was taken at, without a map (takeAim keeps it on the change too).
+	aim distance.Aim
 	// legendary is the option of a legendary attack, as checkLegendary found it.
 	legendary rules.LegendaryOption
 	// plan is the action of the attacker's stat block that the attack is, when it has one.
@@ -297,7 +300,7 @@ func (f *attackFlow) prepare(ctx context.Context) error {
 	}
 	// What the request chose of the attacker's sheet: on an offer or a readied attack, one that does not pass would leave the
 	// question waiting for an answer nobody can give.
-	for _, phase := range []func(context.Context) error{f.pickAttack, f.checkLegendary, f.checkLimit, f.checkFigure, f.checkAttack, f.checkManeuver, f.checkPowerAttack} {
+	for _, phase := range []func(context.Context) error{f.pickAttack, f.checkLegendary, f.checkLimit, f.checkFigure, f.checkAttack, f.takeAim, f.checkManeuver, f.checkPowerAttack} {
 		if err := phase(ctx); err != nil {
 			return f.onOffer(err)
 		}
@@ -315,8 +318,9 @@ func (f *attackFlow) prepare(ctx context.Context) error {
 
 // onOffer marks a refusal of an attack on an opportunity offer, or of a readied attack, as one no later try can pass, so that
 // the question of the held attack ends with it (rpcerr.Final), also when the fact may change back (a dismounted rider may ride
-// again): a new try rolls a new d20. A readied attack is known as one from pickAttack on: what findTarget and checkTiming
-// refuse before it ends by pruneQuestions. A common attack keeps its refusal and its question: the end of the turn closes it.
+// again): a new try rolls a new d20. A readied attack is known as one from pickAttack on. Before it, findTarget marks an attack made
+// on an offer or through a window by the id of either, and what checkTiming refuses ends by pruneQuestions.
+// A common attack keeps its refusal and its question: the end of the turn closes it.
 func (f *attackFlow) onOffer(err error) error {
 	return rpcerr.FinalIf(f.call.offerID != "" || f.readied != nil, err)
 }
@@ -366,10 +370,8 @@ func (f *attackFlow) findTarget(ctx context.Context) error {
 		}
 	}
 	if err != nil {
-		if !slices.ContainsFunc(f.cs, func(x playdb.Combatant) bool { return x.ID == f.call.targetID }) {
-			err = f.onOffer(err) // left the combat, not only out of sight
-		}
-		return err
+		// An attack made on an offer or through a window ends its question: while it is held, nobody passes the offer or ends the turn.
+		return rpcerr.FinalIf(f.call.offerID != "" || f.call.catchID != "", err)
 	}
 	f.target = target
 	return nil
@@ -599,7 +601,7 @@ func (f *attackFlow) turnEconomy(ctx context.Context) error {
 func (f *attackFlow) checkReach() error {
 	missing, refusal := f.reachRefusal()
 	master := f.v.mayGoPast()
-	if f.v.answersForPlayer() || (master && missing == 0) {
+	if f.v.answersForPlayer() || (master && missing == 0 && !f.c.far.Beyond()) {
 		return nil
 	}
 	rule := playv1.MasterRule_MASTER_RULE_REACH
@@ -610,10 +612,13 @@ func (f *attackFlow) checkReach() error {
 }
 
 // reachRefusal is what a player gets for the attack's reach, and how far it is missed (0 when the distance is not what
-// refuses). Without a map (RN-25) nobody has a square and the master judges the reach, so nothing is checked. An
+// refuses). Without a map (RN-25) nobody has a square: the attack is beyond only when the distance taken says so. An
 // opportunity attack comes right before the mover leaves the reach, so it asks no distance (the mover has moved already).
 func (f *attackFlow) reachRefusal() (int32, error) {
-	if isTheatre(f.c.enc) {
+	switch {
+	case f.c.far.Beyond():
+		return 0, errBeyondReach()
+	case isTheatre(f.c.enc):
 		return 0, nil
 	}
 	if !placed(f.attacker) || !placed(f.target) {
@@ -661,9 +666,9 @@ func (f *attackFlow) readCover(ctx context.Context) error {
 	// A table feat's ranged_attack effect: half and three-quarters cover give nothing against the attacker's
 	// ranged attack of its kind (an opportunity attack is melee).
 	if !f.call.opportunity() {
-		shape := shapeOfAttack(f.attack)
+		shape := f.modeShape()
 		dist, placedBoth := distanceFt(f.cs, f.attacker, f.coverTarget)
-		cp = cp.ignoring(ignoresCover(f.sheet.Traits, shape, shape.rangedAt(dist, placedBoth && !isTheatre(f.c.enc))))
+		cp = cp.ignoring(ignoresCover(f.sheet.Traits, shape, shape.rangedAt(shape.measured(dist, placedBoth && !isTheatre(f.c.enc)))))
 	}
 	f.cp = cp
 	return f.checkTotalCover()
@@ -735,6 +740,7 @@ func (f *attackFlow) modeShape() attackShape {
 	if f.call.opportunity() {
 		shape.Thrown, shape.RangeFt, shape.LongRangeFt = false, shape.MeleeReachFt, 0
 	}
+	shape.farFt = f.aim.Ft
 	return shape
 }
 
@@ -929,6 +935,9 @@ func (f *attackFlow) record(ctx context.Context) error {
 	if f.out.made.CutGroup, err = f.s.cutGroupOfAnswer(ctx, f.c); err != nil {
 		return err
 	}
+	if err := f.sealBeside(ctx); err != nil {
+		return err
+	}
 	return f.s.afterAttack(ctx, f.c, f.attacker, f.target, f.cs, &f.out.made)
 }
 
@@ -937,7 +946,7 @@ func (f *attackFlow) record(ctx context.Context) error {
 func (f *attackFlow) attackEvent(run int32) actionEvent {
 	a, d20, choice, cover := f.attacker, f.rolled.D20, f.rolled.Choice, f.cp.real
 	made := actionEvent{
-		RunBefore: run, Round: f.c.enc.Round, Secret: secretOf(a, f.target), Actor: a.ID, Target: f.target.ID, Key: f.attackKey,
+		RunBefore: run, Distance: f.c.far.Key(), Round: f.c.enc.Round, Secret: secretOf(a, f.target), Actor: a.ID, Target: f.target.ID, Key: f.attackKey,
 		Extra: f.extra, ExtraUsed: f.call.useExtra, ManeuverSpent: f.maneuverSpent, PowerAttack: f.powerEvent(),
 		D20: clamp32(d20.Face(), 1, 20), Modifier: conv.Int32(f.attack.ToHit + f.bonusFace), Total: conv.Int32(f.result.Total),
 		Physical: d20.Physical, Outcome: outcomeMiss, AsReaction: f.call.asReaction, CriticalMaxRule: f.c.rules.CriticalMaxPlusRoll,
@@ -1153,7 +1162,7 @@ func (s *Service) attackResponse(ctx context.Context, m authz.Membership, req *p
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&playv1.RollAttackResponse{Encounter: enc, PendingDamage: pending, Roll: s.attackRollOf(ctx, m, ev, v, out)}), nil
+	return connect.NewResponse(&playv1.RollAttackResponse{Encounter: enc, PendingDamage: pending, Roll: s.attackRollOf(ctx, m, ev, v, out), NowBeside: ev.Beside != nil && ev.Beside.New}), nil
 }
 
 // attackRollOf is the roll of an attack as the caller may read it: the d20, the outcome, the mode and why,

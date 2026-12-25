@@ -134,3 +134,28 @@ func TestSpaceFogTheDarkWarningIsOfEverySquare(t *testing.T) {
 		}
 	}
 }
+
+// A character of more than one square (a wild shape, a rider) takes the light of the least obscured square it takes.
+func TestSpaceFogABigCharacterTakesTheLightOfItsBrightestSquare(t *testing.T) {
+	t.Parallel()
+	g := grid.Grid{Columns: 30, Rows: 4}
+	painted := grid.NewLightLayer(g)
+	painted.Set(1, 0, grid.Bright)
+	lit, err := vision.Compile(vision.Scene{Grid: g, Base: grid.Dark, Painted: painted})
+	if err != nil {
+		t.Fatalf("Compile() error = %v", err)
+	}
+	for _, tc := range []struct {
+		spaces map[string]grid.Space
+		want   vision.Obscurity
+	}{{nil, vision.ObscurityDark}, {map[string]grid.Space{"druid": {Side: 2}}, vision.ObscurityNone}} {
+		sg := &sight{
+			g: g, entry: &litEntry{lit: lit, views: map[vision.Viewer]*vision.View{}},
+			members: []link.PartyMember{{CharacterID: "druid"}},
+			stands:  map[string]grid.Square{"druid": {}}, spaces: tc.spaces,
+		}
+		if got := sg.ownObscurity("druid"); got != tc.want {
+			t.Errorf("spaces %v: obscurity %v, want %v", tc.spaces, got, tc.want)
+		}
+	}
+}

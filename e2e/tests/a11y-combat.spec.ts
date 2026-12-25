@@ -66,11 +66,13 @@ import { setConditionsRPC } from './favor-support';
 import { expectScreenPasses, open, sizeOf } from './a11y-support';
 import { duplicateField, goblinsAway, nextTurnOfPensantus, openDaggerSheet, spellsTable } from './duplicates-support';
 import { legendaryHitRPC, rollDamageRPC } from './offturn-damage-support';
+import { openOnHerTurn, refusedEnd, wolfHitBeforeHerTurn } from './own-turn-damage-support';
 import { beginPlacedCombatRPC, createCreatureNpcRPC, damageCombatantRPC } from './rests-support';
 import { npcCardOf, warning as ruleWarning } from './master-warning-support';
 import { archmageFight, fanaticCastsRPC, mapFight, openNpcCard, standardFight, theatreFight, turnOfNpc, type SpellsTable } from './npc-spells-support';
 import { addEffectRPC, setExhaustionRPC } from './effects-support';
 import { combatant, corridor, holdOver, moverAsHorse, openMasterMap, passage, plate, spaceAlert, spaceStatus, spaceTable, squeezedLegend, type Cell } from './space-support';
+import { scanLight } from './light-walks';
 
 /** The combat (MR-013, E6-01 to E6-16): the grid page, the start dialog, the
  * initiative of the master and of the player, the running combat for each, the
@@ -3984,6 +3986,23 @@ for (const [scheme, width] of [['light', 1280], ['dark', 390], ['light', 390], [
 }
 
 for (const [scheme, width] of [['light', 1280], ['dark', 390]] as const) {
+  test(`o aviso do dano de uma criatura na vez do próprio jogador passa no axe e nas conferências de layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@MR-037', '@RN-02'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    const t = await wolfHitBeforeHerTurn(browser, 'Acessibilidade do dano do lobo', { colorScheme: scheme, viewport: sizeOf(width) });
+    try {
+      await openOnHerTurn(t);
+      const button = t.p.getByTestId('owed-damage').filter({ visible: true }).getByRole('button', { name: 'Rolar o dano: Lobo atroz 1' });
+      expect((await boxOf(button)).height).toBeGreaterThanOrEqual(44);
+      await expectScreenPasses(t.p, `Jogador, o dano da criatura na própria vez (${scheme}, ${width}px)`);
+      await refusedEnd(t.p);
+      await expectScreenPasses(t.p, `Jogador, a vez recusada pelo dano que falta rolar (${scheme}, ${width}px)`);
+    } finally {
+      await t.done();
+    }
+  });
+}
+
+for (const [scheme, width] of [['light', 1280], ['dark', 390]] as const) {
   test(`o dano rolado fora da vez que espera o mestre passa no axe e nas conferências de layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@RN-31', '@RN-02'] }, async ({ browser }) => {
     test.setTimeout(240_000);
     const t = await fightTable(browser, 'Acessibilidade do dano que espera o mestre', { colorScheme: scheme, viewport: sizeOf(width) });
@@ -4279,6 +4298,18 @@ for (const scheme of ['light', 'dark'] as const) {
   test(`a linha de concentração do mestre e a ordem do jogador passam no axe no tema ${scheme === 'light' ? 'claro' : 'escuro'}, e o olho mostra o nome da magia`, { tag: ['@a11y', '@MR-014', '@RN-22'] }, async ({ browser }) => {
     test.setTimeout(240_000);
     await scanConcentrationLine(browser, scheme);
+  });
+}
+
+for (const [colorScheme, width, place] of [
+  ['light', 1280, 'no tema claro, no desktop'],
+  ['dark', 1280, 'no tema escuro, no desktop'],
+  ['light', 390, 'no tema claro, no celular'],
+  ['dark', 390, 'no tema escuro, no celular'],
+] as const) {
+  test(`os ataques com a luz passam no axe e nas conferências de layout ${place}`, { tag: ['@a11y', '@MR-036'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    await scanLight(browser, ['unseen', 'nofog'], colorScheme, width);
   });
 }
 

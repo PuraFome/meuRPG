@@ -89,6 +89,9 @@ if grep -q '^backend/' <<<"$changed"; then
   if [ -f .github/scripts/play-cap.sh ]; then
     check "play line cap" bash -c 'cd backend && ../.github/scripts/play-cap.sh'
   fi
+  if [ -f .github/scripts/go-file-length.sh ]; then
+    check "long Go files" bash -c 'cd backend && ../.github/scripts/go-file-length.sh'
+  fi
 fi
 if grep -qE '^(web|proto)/' <<<"$changed" && needs_modules web; then
   check "web lint" bash -c 'cd web && npm run -s lint'

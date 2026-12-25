@@ -380,14 +380,14 @@ describe('LiveStream (ADR-0005 client rules)', () => {
     expect(waits).toEqual([1000, 2000, 4000, 8000, 16000, 30000, 30000]);
   });
 
-  it('starts the backoff over once a connection reaches `ready`', async () => {
+  it('starts the backoff over once a connection that was live for 60 s ends', async () => {
     stream.start();
     last().fail(new Error('network'));
     await vi.advanceTimersByTimeAsync(1000);
     last().fail(new Error('network'));
     await vi.advanceTimersByTimeAsync(2000);
     last().push({ kind: 'ready' });
-    await flush();
+    await withHeartbeats(60_000);
     last().fail(new Error('network'));
     await vi.advanceTimersByTimeAsync(1000);
     expect(calls.length).toBe(4);
@@ -413,9 +413,9 @@ describe('LiveStream (ADR-0005 client rules)', () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(calls.length).toBe(3);
 
-    // The snapshot worked: the next restart is quick again.
+    // The snapshot worked and the stream stayed up: the next restart is quick again.
     last().push({ kind: 'ready' });
-    await flush();
+    await withHeartbeats(60_000);
     stream.confirmHealthy();
     stream.restart();
     await vi.advanceTimersByTimeAsync(2000);

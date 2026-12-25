@@ -11,6 +11,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/conditions"
 	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effectmods"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
@@ -85,9 +86,9 @@ type lastingEvent struct {
 	Rounds int32  `json:"rounds,omitempty"`
 	// Effects are the ids of the rows it concerns.
 	Effects []string `json:"effects,omitempty"`
-	// Seen is, for each NPC among Targets, who saw it when the line was written on a map with fog:
-	// Fogged, and SeenMask over the event's CoverUsers. A line written without it has none.
-	Seen []effectSeen `json:"seen,omitempty"`
+	// Seen and CasterSeen are who saw each NPC among Targets, and an NPC caster, on a map with fog, when the line was written.
+	Seen       []effectSeen `json:"seen,omitempty"`
+	CasterSeen []effectSeen `json:"caster_seen,omitempty"`
 	// OwnerOnly says only the targets' players read the line (an effect for its owner alone,
 	// the owner-class conditions, exhaustion): the master reads it always.
 	OwnerOnly bool `json:"owner_only,omitempty"`
@@ -406,7 +407,7 @@ func (s *Service) refreshCombatants(ctx context.Context, c *combatTx, ids ...str
 
 // effectState is what the effects leave on one combatant.
 type effectState struct {
-	conds, derived               []string
+	conds, derived, own          []string
 	mods                         []rules.EffectModifier
 	ac, acMin, pct, addFt        int
 	noAction, noReaction, noMove bool
@@ -424,6 +425,7 @@ func (c *combatTx) fallOfEffects(ctx context.Context, cb playdb.Combatant, st *e
 		st.conds = conds
 		c.fell = appendOnce(c.fell, cb.ID)
 	}
+	st.keepFallsProne(cb)
 	return err
 }
 
@@ -447,12 +449,13 @@ func (s *Service) refreshOne(ctx context.Context, c *combatTx, cs []playdb.Comba
 	if st.sameAs(cb) {
 		return nil
 	}
+	c.noteOwn(cb, st.own)
 	if err := c.q.SetCombatantEffectState(ctx, playdb.SetCombatantEffectStateParams{
-		ID: cb.ID, Conditions: st.conds, EffectConditions: st.derived, EffectAcBonus: int32(st.ac), EffectSpeedPct: int32(st.pct), EffectNoAction: st.noAction, EffectNoReaction: st.noReaction, EffectNoMove: st.noMove, EffectSpeedAddFt: int32(st.addFt), EffectAcMin: int32(st.acMin), EffectClimb: st.climb, //nolint:gosec // small numbers
+		ID: cb.ID, Conditions: st.conds, OwnConditions: st.own, EffectConditions: st.derived, EffectAcBonus: int32(st.ac), EffectSpeedPct: int32(st.pct), EffectNoAction: st.noAction, EffectNoReaction: st.noReaction, EffectNoMove: st.noMove, EffectSpeedAddFt: int32(st.addFt), EffectAcMin: int32(st.acMin), EffectClimb: st.climb, //nolint:gosec // small numbers
 	}); err != nil {
 		return fmt.Errorf("work out the effects' state: %w", err)
 	}
-	cs[i].Conditions, cs[i].EffectConditions = st.conds, st.derived
+	cs[i].Conditions, cs[i].EffectConditions, cs[i].OwnConditions = st.conds, st.derived, st.own
 	if err := s.dropStatesIfIncapacitated(ctx, c, cs[i]); err != nil {
 		return err
 	}
@@ -495,13 +498,14 @@ func effectStateOf(cb playdb.Combatant, level int, rows []playdb.CombatantState)
 	if level > 0 && !slices.Contains(st.derived, "condition:exhaustion") {
 		st.derived = append(st.derived, "condition:exhaustion")
 	}
-	base := slices.DeleteFunc(slices.Clone(cb.Conditions), func(k string) bool { return slices.Contains(cb.EffectConditions, k) })
+	base := manualConditions(cb)
 	st.conds = slices.Clone(base)
 	for _, k := range st.derived {
 		if !slices.Contains(st.conds, k) {
 			st.conds = append(st.conds, k)
 		}
 	}
+	st.own = conditions.Own(st.conds, st.derived, nil, base, nil)
 	st.pct = combat.SpeedPercent(st.mods)
 	if combat.ExhaustionAt(level).SpeedHalved {
 		st.pct /= 2
@@ -540,7 +544,7 @@ func effectsOfCombatant(id string, rows []playdb.CombatantState) (derived []stri
 
 // sameAs says the combatant already holds this state.
 func (st effectState) sameAs(cb playdb.Combatant) bool {
-	return slices.Equal(st.conds, cb.Conditions) && slices.Equal(st.derived, cb.EffectConditions) && int(cb.EffectAcBonus) == st.ac &&
+	return slices.Equal(st.conds, cb.Conditions) && slices.Equal(st.derived, cb.EffectConditions) && slices.Equal(st.own, cb.OwnConditions) && int(cb.EffectAcBonus) == st.ac &&
 		int(cb.EffectSpeedPct) == st.pct && cb.EffectNoAction == st.noAction && cb.EffectNoReaction == st.noReaction &&
 		cb.EffectNoMove == st.noMove && int(cb.EffectSpeedAddFt) == st.addFt && int(cb.EffectAcMin) == st.acMin && cb.EffectClimb == st.climb
 }

@@ -3,8 +3,9 @@ import { type Combatant, type PendingDamage } from '../../../../gen/meurpg/play/
 import { isRevivify } from '../../../core/revivify/revivify-flow';
 import { openSheet, trackOpen } from '../../../shared/sheet/sheet-host';
 import { SummonSheet, type SummonSheetData } from '../../../shared/summon-sheet/summon-sheet';
-import { AttackSheet, type AttackSheetData } from './attack-sheet/attack-sheet';
-import { attackAriaLabel, attackSheetData } from './attack-sheet/attack-sheet-data';
+import type { AttackSheetData } from './attack-sheet/attack-sheet';
+import { attackSheetData } from './attack-sheet/attack-sheet-data';
+import { openAttackSheet } from './attack-sheet/open-attack-sheet';
 import type { MasterAreaCastData } from './area-cast/master-area-cast-data';
 import {
   type CreatureActionOutcome,
@@ -35,6 +36,8 @@ import {
   type NpcCaster,
   aimsOnMap,
   isPlaced,
+  liveOptionsOf,
+  zoneMoverOf,
 } from './combat-sheets-context';
 import { OpportunitySheets } from './opportunity-sheets';
 import { ReactionSheets } from './reaction-sheets';
@@ -105,6 +108,7 @@ export class CombatSheets {
       catchWindowId: req.catchWindowId ?? '',
       resume: req.resume,
       held: req.held,
+      live: liveOptionsOf(this.ctx, attacker.id, !!req.who),
       thrown: req.thrown,
       legendary: req.legendary,
       onHeld: (holdId) => this.inspirationHandled.add(holdId),
@@ -124,21 +128,7 @@ export class CombatSheets {
 
   /** The attack sheet, at the roll when the target is already named. */
   private openAttack(req: AttackOpen, data: AttackSheetData, target: string | null): void {
-    const sheet = openSheet<AttackSheet, AttackSheetData, boolean>(
-      this.ctx.dialog,
-      this.ctx.bottomSheet,
-      AttackSheet,
-      {
-        data: target ? { ...data, target } : data,
-        ariaLabel: attackAriaLabel(
-          data.attack,
-          req.asReaction ?? false,
-          req.who,
-          data.givenUpAttack,
-        ),
-        labelledBy: 'sheet-t',
-      },
-    );
+    const sheet = openAttackSheet(this.ctx, req, target ? { ...data, target } : data);
     trackOpen(
       this.attackOpen,
       // The monk's throw back is part of the reaction's question, and a held roll's sheet is a question of its own.
@@ -218,7 +208,13 @@ export class CombatSheets {
       campaignId: this.ctx.campaignId(),
       casterName: own.label,
       classes: npc ? '' : this.ctx.casterClasses(),
-      combat: { encounterId: e.id, casterId: own.id, round: e.round, state: this.ctx.state() },
+      combat: {
+        encounterId: e.id,
+        casterId: own.id,
+        round: e.round,
+        state: this.ctx.state(),
+        endTurnWords: this.ctx.endTurnWords,
+      },
       casterCharacterId: own.characterId,
       reload: signal(0),
     }).subscribe({ complete: npc?.closed });
@@ -272,6 +268,7 @@ export class CombatSheets {
       resume,
       map: this.castMap(),
       theatre: this.ctx.theatre(),
+      live: liveOptionsOf(this.ctx, caster.id, false),
     });
   }
 
@@ -376,7 +373,7 @@ export class CombatSheets {
       campaignId: this.ctx.campaignId(),
       encounterId: e.id,
       zoneId,
-      mover: this.mover(byCaster),
+      mover: zoneMoverOf(this.ctx, byCaster),
       map,
       state: this.ctx.state(),
     };
@@ -395,13 +392,6 @@ export class CombatSheets {
       },
     ).subscribe({ complete: onClosed });
     return true;
-  }
-
-  private mover(byCaster: boolean): ZoneMoveSheetData['mover'] {
-    if (!this.ctx.isMaster()) {
-      return 'player';
-    }
-    return byCaster ? 'actFor' : 'master';
   }
 
   private isSummon(key: string, grantedBy = ''): Promise<boolean> {

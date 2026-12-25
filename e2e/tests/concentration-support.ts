@@ -15,6 +15,14 @@ export type Scheme = 'light' | 'dark';
 /** Called at each state: the page, what is on it, and the short name of its screenshot. */
 export type Visit = (page: Page, what: string, shot: string) => Promise<void>;
 
+/** Where the player's page says their hit points on their own turn (the card under 1024 px, the order column from 1280 px; between the two neither says them), and what it says now. */
+async function ownHitPoints(p: Page) {
+  const line = p.locator('app-own-numbers, app-order-column li.row').filter({ hasText: /\d+ de \d+ PV|PV \d+ de \d+/ }).first();
+  await expect(line).toBeVisible();
+  const [, current, max] = /(\d+) de (\d+)/.exec(await line.innerText())!;
+  return { line, current: Number(current), max: Number(max) };
+}
+
 export async function concentrationInCombat(browser: Browser, colorScheme: Scheme, width: number, visit: Visit): Promise<void> {
   test.setTimeout(180_000);
   const viewport = sizeOf(width);
@@ -59,6 +67,8 @@ export async function concentrationInCombat(browser: Browser, colorScheme: Schem
     await castWeb(p, enc.combatants.find((c) => c.label === 'Pensantus')!.id, 3);
 
     await openSessionPage(m, campaignId);
+    await openSessionPage(p, campaignId);
+    const own = await ownHitPoints(p);
     await openOrderRow(m, 'Pensantus');
     await m.getByRole('button', { name: 'Dano/Cura: Pensantus' }).click();
     const sheet = m.getByRole('dialog', { name: /Ajustar Pensantus/ });
@@ -66,6 +76,7 @@ export async function concentrationInCombat(browser: Browser, colorScheme: Schem
     await sheet.getByRole('button', { name: 'Salvar ajuste' }).click();
     await expect(sheet.getByRole('status')).toContainText('Pensantus se concentra em Teia.');
     await expect(sheet.getByRole('heading', { name: 'Ajustar Pensantus' })).toBeFocused();
+    await expect(own.line).toContainText(new RegExp(`\\b${own.current - 5} de ${own.max}(?!\\d)`));
     const ask = sheet.getByRole('button', { name: 'Pedir o teste' });
     expect((await ask.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     if (width < 768) {
@@ -84,6 +95,8 @@ export async function concentrationInCombat(browser: Browser, colorScheme: Schem
     await visit(m, 'Ajuste salvo, o teste pedido', 'ajuste-pedido');
     await sheet.getByRole('button', { name: 'Fechar', exact: true }).click();
     await expect(sheet).toHaveCount(0);
+    const row = m.locator('app-order-list li.row').filter({ hasText: 'Pensantus' });
+    await expect(row).toContainText(`${own.current - 5}/${own.max}`);
 
     await openOrderRow(m, 'Goblin Mago');
     await m.getByRole('button', { name: 'Dano/Cura: Goblin Mago' }).click();

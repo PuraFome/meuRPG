@@ -160,7 +160,7 @@ func shoveKnocksProne(ctx context.Context, r *shoveRun) (stored, line string, er
 	if immune, err := r.c.immuneToCondition(ctx, r.target, contestrule.CondProne); err != nil || immune {
 		return contestrule.ShoveStays, contestrule.LineShoveStays, err // a target that cannot be knocked prone stays on its feet
 	}
-	if err := setConditionsOf(ctx, r.c, r.target, contestrule.WithCondition(r.target.Conditions, contestrule.CondProne)); err != nil {
+	if err := writeConditions(ctx, r.c, new(r.target), contestrule.WithCondition(r.target.Conditions, contestrule.CondProne), []string{contestrule.CondProne}, nil); err != nil {
 		return contestrule.ShoveProne, contestrule.LineShoveProne, err
 	}
 	if !slices.Contains(r.target.Conditions, contestrule.CondProne) { // a rider knocked prone owes a save (combat_mount_save.go)

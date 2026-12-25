@@ -300,9 +300,7 @@ describe('AttackSheet: the target list without a map (RN-25)', () => {
     const { el } = setup({ diceMode: DiceMode.APP, targets });
     const text = plain(el.textContent);
     expect(text).toContain('Escolha o alvo (quem você vê)');
-    expect(text).toContain(
-      'O mestre decide quem está ao alcance. Sem mapa, o app não mostra distância.',
-    );
+    expect(text).toContain('O mestre decide quem está ao alcance.');
     expect(text).not.toContain('Longe demais:');
     expect(text).toContain('Aliada');
     expect(text).toContain('Meia cobertura (marcada pelo mestre)');

@@ -49,6 +49,12 @@ describe('the lasting effect lines of the log', () => {
     );
   });
 
+  it('says a cure ended an effect', () => {
+    expect(text(effect({ change: CombatLogEffectChange.ENDED, reason: 'cured' }))).toBe(
+      'Heroísmo acabou em Brisa: uma cura a encerrou',
+    );
+  });
+
   it('says how a saving throw against an effect went, with the numbers only for the master', () => {
     const saved = effect({
       change: CombatLogEffectChange.SAVED,

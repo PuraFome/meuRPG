@@ -7,6 +7,7 @@ import { openSessionPage } from './live-session-support';
 import { movingTable, tapSquare } from './move-support';
 import { idOf, legendaryHitRPC, playRPC, rollDamageRPC } from './offturn-damage-support';
 import { goblinTrigger, readyRPC } from './ready-support';
+import { openOnHerTurn, refusedEnd, wolfHitBeforeHerTurn } from './own-turn-damage-support';
 import { beginTheatreRPC, startTheatreRPC, theatreTable } from './theatre-support';
 
 // The damage of a creature's hit on a player's turn (#1623): an opportunity attack, a legendary action and a readied action.
@@ -189,6 +190,31 @@ test(
       await card.getByRole('button', { name: 'Rolar dano' }).click();
       await expect.poll(goblinHitPoints).toBeLessThan(before);
       await expect(card).toHaveCount(0);
+    } finally {
+      await t.done();
+    }
+  },
+);
+
+test(
+  'o jogador lê na própria vez o dano do lobo, rola pelo aviso e encerra a vez',
+  { tag: ['@MR-034', '@MR-037', '@RN-02'] },
+  async ({ browser }) => {
+    test.setTimeout(240_000);
+    const t = await wolfHitBeforeHerTurn(browser, 'Dano do lobo na vez dela');
+    const { m, p, campaignId } = t;
+    try {
+      await openOnHerTurn(t);
+      await refusedEnd(p);
+      await p.getByRole('button', { name: 'Rolar o dano: Lobo atroz 1' }).click();
+      const sheet = p.getByRole('dialog');
+      await sheet.getByRole('button', { name: 'Digitar o resultado' }).click();
+      await sheet.getByLabel(/Role 2d6/).fill('7');
+      await sheet.getByRole('button', { name: 'Confirmar 10' }).click();
+      await sheet.getByRole('button', { name: 'Fechar' }).last().click();
+      await expect(sheet).toHaveCount(0);
+      await expect(p.getByTestId('owed-damage')).toHaveCount(0);
+      await endTurnOf(p, m, campaignId, 'Sálvia');
     } finally {
       await t.done();
     }

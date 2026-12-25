@@ -44,6 +44,8 @@ interface Row {
   readonly dc: number;
   readonly attempts: string;
   readonly hidden: boolean;
+  /** "Pela audição ou pelo olfato": the light does not count in the check. */
+  readonly notBySight: boolean;
   readonly chips: readonly Chip[];
   readonly freshCount: number;
 }
@@ -111,6 +113,7 @@ export class SceneActions {
         dc: 0,
         attempts: '',
         hidden: false,
+        notBySight: false,
         chips,
         freshCount: chips.filter((c) => c.fresh).length,
       });
@@ -148,6 +151,7 @@ export class SceneActions {
       dc: action.dc,
       attempts: this.attempts(action),
       hidden: action.hidden,
+      notBySight: action.notBySight,
       chips,
       freshCount: chips.filter((c) => c.fresh).length,
     };

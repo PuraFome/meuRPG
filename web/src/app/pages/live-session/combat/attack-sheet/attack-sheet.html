@@ -1,4 +1,4 @@
-<div class="sheet" [class.sheet--phone]="inSheet">
+<div class="sheet" [class.sheet--phone]="inSheet" [class.sheet--typing]="s.typing() && s.far().distances.length > 0">
   @if (inSheet) {
     <span class="sheet__handle" aria-hidden="true"></span>
   }
@@ -69,7 +69,7 @@
       @if (theatre()) {
         <p class="sheet__note">
           <mat-icon aria-hidden="true">info</mat-icon>
-          <span><b>O mestre decide quem está ao alcance.</b> Sem mapa, o app não mostra distância.</span>
+          <span><b>O mestre decide quem está ao alcance.</b></span>
         </p>
       } @else {
         <p class="sheet__note" [hidden]="outside.shown()">
@@ -91,10 +91,12 @@
           <span action class="mr-tag">Ataque de oportunidade</span>
         }
       </app-chosen-row>
+      <app-distance-row [listed]="s.far().distances.length > 0" [row]="far.row()" [name]="targetLabel()" lineId="attack-distance" [disabled]="s.busy()" (picked)="far.pick($event)" />
       <app-spell-lines [attackKey]="attack.key" />
       @if (mode.hasMode()) {
         <app-favor-spend [control]="fav" [busy]="s.busy()" />
         <app-roll-mode-picker
+          [class.tight]="s.typing() && s.far().distances.length > 0"
           [suggested]="mode.suggested()"
           [sources]="mode.sources()"
           [approval]="mode.approval"
@@ -106,6 +108,8 @@
           [busy]="s.busy()"
           (ask)="modes.ask()"
           (cancelAsk)="modes.cancel()"
+          [blocked]="far.blocked()"
+          [describedBy]="far.describedBy()"
         />
         @if (mode.criticalOnHit()) {
           <p class="sheet__note">
@@ -143,7 +147,7 @@
             }
           </app-power-trade-offer>
         }
-        <app-attack-figure [attack]="attack" [kind]="figure.kind()" [who]="figure.who" [thrown]="figure.thrown()" [hidden]="s.typing()" (kindChange)="figure.pick($event)" [campaignId]="data.master ? data.campaignId : ''" [creatureKey]="figure.creatureKey" />
+        <app-attack-figure [attack]="attack" [kind]="figure.kind()" [who]="figure.who" [thrown]="figure.thrown() && !far.row()?.saysThrow" [hidden]="s.typing()" (kindChange)="figure.pick($event)" [campaignId]="data.master ? data.campaignId : ''" [creatureKey]="figure.creatureKey" />
         <app-duplicate-die [state]="dups" />
         <!-- The d4 an effect adds (Bênção, Perdição) with physical dice: typed before the d20 is confirmed. -->
         @if (typedFields().length > 0 && (s.typing() || !canApp)) {
@@ -162,10 +166,12 @@
             [typedFormula]="hasExtras() ? typedFormula : null"
             [confirmTotal]="hasExtras()"
             [waiting]="dups.waits()"
-            [describedBy]="dups.describedBy()"
             [leadIn]="dups.leadIn()"
             [busy]="s.busy()"
+            [blocked]="far.blocked()"
+            [describedBy]="(dups.describedBy() + ' ' + far.describedBy()).trim()"
             [sticky]="true"
+            [typedAtEnd]="s.far().distances.length > 0"
             [typeOutlined]="true"
             [(typing)]="s.typing"
             (app)="rollAttack({ inApp: true })"
@@ -173,6 +179,7 @@
           />
         } @else {
           <app-multi-roll
+            [sticky]="s.far().distances.length > 0"
             [fields]="d20Fields"
             [canApp]="canApp"
             [canType]="canType"
@@ -180,12 +187,13 @@
             [combine]="mode.combine()"
             [modifier]="pairModifier()"
             [waiting]="dups.waits()"
-            [describedBy]="dups.describedBy()"
             [leadIn]="dups.leadIn()"
             totalNote="Total do ataque"
             [appLabel]="trade.rollLabel(mode.rollMode()) ?? 'Rolar 2d20 no app'"
             [hint]="'Role os dois d20 e digite os dois números, na ordem em que saíram (1 a 20 cada). Conta o ' + (mode.combine() === 'lower' ? 'menor' : 'maior') + '.'"
             [busy]="s.busy()"
+            [blocked]="far.blocked()"
+            [describedBy]="(dups.describedBy() + ' ' + far.describedBy()).trim()"
             [(typing)]="s.typing"
             (app)="rollAttack({ inApp: true })"
             (typed)="rollAttackPair($event)"
@@ -196,6 +204,7 @@
     @default {
       <app-attack-result
         [targetLabel]="targetLabel()"
+        [beside]="besideText()"
         [roll]="s.roll()"
         [d20Formula]="d20Formula()"
         [tradeLine]="tradeLine()"

@@ -1,4 +1,23 @@
 {
+  "beside": {
+    "on": [
+      [
+        "",
+        ""
+      ]
+    ],
+    "off": [
+      [
+        "",
+        ""
+      ]
+    ],
+    "fell": [
+      "x"
+    ],
+    "new": true
+  },
+  "distance": "x",
   "round": 1,
   "duplicate": {
     "face": 1,
@@ -647,6 +666,13 @@
         "seen_mask": 1
       }
     ],
+    "caster_seen": [
+      {
+        "target_id": "x",
+        "fogged": true,
+        "seen_mask": 1
+      }
+    ],
     "owner_only": true,
     "unused": true,
     "zone": "x",
@@ -732,6 +758,13 @@
   ],
   "fell": [
     "x"
+  ],
+  "relabeled": [
+    {
+      "id": "x",
+      "old": 1,
+      "new": 1
+    }
   ],
   "follow_ups": [
     {
@@ -1803,6 +1836,11 @@
     "x"
   ],
   "rule_breaker_id": "x",
+  "own_before": {
+    "x": [
+      "x"
+    ]
+  },
   "ended_holds": [
     {
       "GrappledID": "x",

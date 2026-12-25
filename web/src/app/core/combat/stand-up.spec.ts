@@ -31,11 +31,11 @@ describe('standUpRow, the Levantar-se of a prone combatant (SRD 5.1, Being Prone
     expect(row?.reason).toMatch(/^Faltam\s1,5\sm de movimento\.$/u);
   });
 
-  it('is off with no speed', () => {
+  it('is off with no speed or with something that keeps it down', () => {
     expect(standUpRow(prone({ standUpCostDft: 0 }))).toEqual({
       detail: 'Derrubado.',
       off: true,
-      reason: 'Sem velocidade, não dá para se levantar.',
+      reason: 'Sem velocidade, ou com algo que prende no chão, não dá para se levantar.',
     });
   });
 });

@@ -101,6 +101,8 @@ export interface RuleSubject {
   /** The character the master acts for, or whose creature acts; left out for a creature of the master's. */
   readonly actingFor?: string;
   readonly target?: (targetId: string) => RuleTarget | undefined;
+  /** A combat without a map: from how many feet the range ends, when the target was said to be beyond it. */
+  readonly beyondFt?: (targetId: string) => number | null | undefined;
   /** How many targets or rays were picked (the count's line). */
   readonly picked?: number;
 }
@@ -135,12 +137,21 @@ const ECONOMY: ReadonlyMap<MasterRule, 'action' | 'bonus' | 'reaction'> = new Ma
   [MasterRule.REACTION_USED, 'reaction'],
 ]);
 
+/** How far past the range: what the squares say is missing; without a map no square says it, so from where the range ends. */
+function shortBy(b: MasterRuleBreak, subject: RuleSubject): string {
+  if (b.missingFt) {
+    return `faltam ${metersText(b.missingFt)}`;
+  }
+  const past = subject.beyondFt?.(b.targetId);
+  return past ? `mais de ${metersText(past)}` : '';
+}
+
 function breakLine(b: MasterRuleBreak, subject: RuleSubject): RuleRow['lines'][number] | null {
   const target = b.targetId ? subject.target?.(b.targetId) : undefined;
   const name = target?.name ?? '';
   // The three range rules are the ones drawn with the ruler.
   if (ICON.get(b.rule) === 'straighten') {
-    return { left: name, right: `faltam ${metersText(b.missingFt)}` };
+    return { left: name, right: shortBy(b, subject) };
   }
   switch (b.rule) {
     case MasterRule.TOTAL_COVER:
@@ -181,6 +192,7 @@ export function combatSubject(
     readonly targets?: readonly TargetInReach[];
     readonly picked?: number;
     readonly size?: (targetId: string) => string | undefined;
+    readonly beyondFt?: RuleSubject['beyondFt'];
   } = {},
 ): RuleSubject {
   const find = (id: string) => encounter?.combatants.find((c) => c.id === id);
@@ -191,6 +203,7 @@ export function combatSubject(
     subtitle: actor ? `${actor.label} · ${what}` : what,
     actingFor: owner || undefined,
     picked: known.picked,
+    beyondFt: known.beyondFt,
     target: (id) => ({
       name: find(id)?.label,
       coverSource: known.targets?.find((t) => t.combatantId === id)?.coverSource,

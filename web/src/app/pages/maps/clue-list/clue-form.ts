@@ -145,13 +145,16 @@ export class ClueForm implements OnInit {
   private readonly field = viewChild.required<ElementRef<HTMLTextAreaElement>>('field');
 
   private readonly typed = signal('');
+  /** The text the field opened with. */
+  private readonly opened = signal('');
 
   constructor() {
-    keepsTyped(() => {
-      const typed = this.typed().trim();
-      const had = typed ? oneLine(this.clue()?.text ?? '').trim() : '';
-      return typed && typed !== had ? IN_POINT : null;
-    });
+    keepsTyped(
+      () => {
+        return this.typed().trim() !== this.opened().trim() ? IN_POINT : null;
+      },
+      { name: () => this.title(), scope: 'point', list: 'clue' },
+    );
     this.control.valueChanges.pipe(takeUntilDestroyed()).subscribe((value) => {
       const flat = oneLine(value);
       if (flat !== value) {
@@ -174,7 +177,8 @@ export class ClueForm implements OnInit {
   ngOnInit(): void {
     const clue = this.clue();
     if (clue) {
-      this.control.setValue(oneLine(clue.text));
+      this.opened.set(oneLine(clue.text));
+      this.control.setValue(this.opened());
     }
   }
 

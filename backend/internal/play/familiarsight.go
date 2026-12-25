@@ -2,7 +2,6 @@ package play
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"strconv"
 
@@ -140,12 +139,9 @@ func squaresOfTokens(g link.Grid, tokens []link.TokenPosition, characterID, crea
 	return me, it, gotMe && gotIt
 }
 
-// setConditions writes a combatant's conditions.
-func setConditions(ctx context.Context, c *combatTx, who playdb.Combatant, list []string) error {
-	if err := c.q.SetCombatantConditions(ctx, playdb.SetCombatantConditionsParams{ID: who.ID, Conditions: nonNil(list)}); err != nil {
-		return fmt.Errorf("set the conditions: %w", err)
-	}
-	return nil
+// endSightConditions takes off what a familiar's sight gave.
+func endSightConditions(ctx context.Context, c *combatTx, who playdb.Combatant, given []string) error {
+	return writeConditions(ctx, c, &who, conditions.Drop(who.Conditions, who.EffectConditions, given), nil, given)
 }
 
 // sightRun is what a StartFamiliarSight or StopFamiliarSight works with inside its
@@ -252,7 +248,7 @@ func (s *Service) sightStop(ctx context.Context, c *combatTx, r *sightRun, sight
 		return errSight(playv1.FamiliarSightBlockedReason_FAMILIAR_SIGHT_BLOCKED_REASON_NOT_SEEING, "the player is not looking through the familiar's eyes")
 	}
 	if r.who != nil {
-		if err := setConditions(ctx, c, *r.who, conditions.Without(r.who.Conditions, sight.GetConditionsGiven())); err != nil {
+		if err := endSightConditions(ctx, c, *r.who, sight.GetConditionsGiven()); err != nil {
 			return err
 		}
 	}
@@ -281,9 +277,9 @@ func (s *Service) sightStart(ctx context.Context, c *combatTx, r *sightRun, sigh
 	}
 	var added []string
 	if r.who != nil {
-		var all []string
-		all, added = conditions.With(r.who.Conditions, sightConditions)
-		if err := setConditions(ctx, c, *r.who, all); err != nil {
+		_, added = conditions.With(manualConditions(*r.who), sightConditions) // one an effect gives is a second source
+		all, _ := conditions.With(r.who.Conditions, added)
+		if err := writeConditions(ctx, c, r.who, all, added, nil); err != nil {
 			return err
 		}
 	}
@@ -389,7 +385,7 @@ func (s *Service) endSight(ctx context.Context, c *combatTx, who playdb.Combatan
 	if sight == nil || (onlyInCombat && !sight.GetInCombat()) {
 		return nil
 	}
-	if err := setConditions(ctx, c, who, conditions.Without(who.Conditions, sight.GetConditionsGiven())); err != nil {
+	if err := endSightConditions(ctx, c, who, sight.GetConditionsGiven()); err != nil {
 		return err
 	}
 	after, err := s.vitals.SetFamiliarSight(ctx, c.tx, c.session.CampaignID, who.CharacterID, "", false, nil)
@@ -418,7 +414,7 @@ func (s *Service) sightUndo(ctx context.Context, c *combatTx, ev actionEvent, fi
 		if err := putBackSpentAction(ctx, c, who, ev); err != nil {
 			return err
 		}
-		if err := setConditions(ctx, c, who, conditions.Without(who.Conditions, ev.SightConds)); err != nil {
+		if err := endSightConditions(ctx, c, who, ev.SightConds); err != nil {
 			return err
 		}
 	}
@@ -451,7 +447,7 @@ func (s *Service) endCombatSights(ctx context.Context, c *combatTx, cs []playdb.
 		if sight == nil || !sight.GetInCombat() {
 			continue
 		}
-		if err := setConditions(ctx, c, who, conditions.Without(who.Conditions, sight.GetConditionsGiven())); err != nil {
+		if err := endSightConditions(ctx, c, who, sight.GetConditionsGiven()); err != nil {
 			return err
 		}
 		after, err := s.vitals.SetFamiliarSight(ctx, c.tx, c.session.CampaignID, who.CharacterID, "", false, nil)

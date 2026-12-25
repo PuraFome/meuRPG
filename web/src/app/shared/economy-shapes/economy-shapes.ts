@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 import { cannotAct } from '../../core/combat/conditions';
 import { type ReactionRecord, reactionUsedText } from '../../core/combat/reaction-record';
@@ -125,8 +125,8 @@ export class EconomyMark {
 }
 
 /**
- * The shapes as chips (`pills`, the turn card) or as one line of plain words (`inline`, the bar above the phone's nav). With
- * `onlyLeft` the spent ones are left out: "Ainda tem ○ Ação ■ Reação".
+ * The shapes as chips (`pills`, the master's card) or as one line of plain words (`inline`, the economy row of "O que você pode
+ * fazer").
  */
 @Component({
   selector: 'app-economy-shapes',
@@ -134,7 +134,7 @@ export class EconomyMark {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ul class="eco" [class.eco--inline]="variant() === 'inline'" [attr.aria-label]="label()">
-      @for (s of shown(); track s.kind) {
+      @for (s of shapes(); track s.kind) {
         <li class="shape" [class.shape--spent]="s.spent" [attr.aria-label]="s.name">
           <app-economy-mark class="shape__icon" [kind]="s.kind" [spent]="s.spent" />
           <span class="shape__text" aria-hidden="true">{{ s.text }}</span>
@@ -147,12 +147,6 @@ export class EconomyMark {
 export class EconomyShapes {
   readonly shapes = input.required<readonly EconomyShape[]>();
   readonly variant = input<'pills' | 'inline'>('pills');
-  /** Only what is still there. */
-  readonly onlyLeft = input(false);
   /** What the list is called to a screen reader. */
   readonly label = input('O que tem neste turno');
-
-  protected readonly shown = computed(() =>
-    this.onlyLeft() ? this.shapes().filter((s) => !s.spent) : this.shapes(),
-  );
 }

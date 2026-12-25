@@ -16,8 +16,9 @@ export interface StandUpRow {
 }
 
 /**
- * Standing up from Prone costs half the speed (SRD 5.1, "Being Prone"), and a creature with no speed or not enough movement left
- * cannot. `null` when the combatant is not prone. The cost is the server's (`stand_up_cost_dft`); nothing is worked out here.
+ * Standing up from Prone costs half the speed (SRD 5.1, "Being Prone").
+ * A creature cannot with no speed, while something keeps it on the ground or without enough movement left.
+ * `null` when the combatant is not prone. The cost is the server's (`stand_up_cost_dft`); nothing is worked out here.
  */
 export function standUpRow(c: Combatant): StandUpRow | null {
   if (!c.conditions.includes(PRONE)) {
@@ -28,7 +29,7 @@ export function standUpRow(c: Combatant): StandUpRow | null {
     return {
       detail: 'Derrubado.',
       off: true,
-      reason: 'Sem velocidade, não dá para se levantar.',
+      reason: 'Sem velocidade, ou com algo que prende no chão, não dá para se levantar.',
     };
   }
   const detail = tight(`Derrubado. Levantar-se gasta ${metersFixed(cost / TENTHS)} de movimento.`);

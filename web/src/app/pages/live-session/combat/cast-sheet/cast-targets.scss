@@ -234,21 +234,6 @@
 }
 
 // An NPC's cast without a map: the master decides who is in reach.
-.nomap {
-  display: flex;
-  gap: 8px;
-  margin: 0;
-  font-size: var(--mr-font-14);
-  line-height: 19px;
-
-  .mat-icon {
-    width: 16px;
-    height: 16px;
-    flex-shrink: 0;
-    font-size: 16px;
-  }
-}
-
 // The row for nobody has no creature to draw: a dashed ring in the place of a token.
 .nobody {
   display: inline-flex;

@@ -58,7 +58,7 @@ test(
       await expect(m.getByText('Vez do Toren', { exact: true }).first()).toBeVisible();
       await expect(m.locator('app-theatre-pill')).toContainText('Teatro da mente');
       await expect(m.getByRole('heading', { name: 'Vez do Toren' })).toBeVisible();
-      await expect(m.getByRole('heading', { name: 'Cobertura dos alvos' })).toBeVisible();
+      await expect(m.getByRole('heading', { name: 'Onde cada um está' })).toBeVisible();
       await expect(m.getByText('Sem mapa: só o número')).toBeVisible();
 
       // Toren's phone: the panel in the map's place, "Gastar movimento" and not "Mover".
@@ -104,12 +104,12 @@ test(
       await p.keyboard.press('Escape');
 
       // The master marks cover: four rows, and the word reaches the attacker's list.
-      await m.getByRole('button', { name: 'Mudar a cobertura de Capitão Goblin' }).click();
-      await expect(m.getByRole('heading', { name: 'Cobertura do Capitão Goblin' })).toBeVisible();
-      // The four of the cover; the master's "Movimento" for Toren keeps its own two ("Andar", "Saltar") on the page.
-      await expect(m.getByRole('radiogroup', { name: 'Cobertura de Capitão Goblin', exact: true }).getByRole('radio')).toHaveCount(4);
-      await m.locator('label', { hasText: 'Meia cobertura' }).click();
-      await m.getByRole('button', { name: 'Salvar cobertura' }).click();
+      await m.getByRole('button', { name: 'Mudar onde Capitão Goblin está' }).click();
+      await expect(m.getByRole('heading', { name: 'Capitão Goblin', exact: true })).toBeVisible();
+      const degrees = m.getByRole('radiogroup', { name: 'Cobertura', exact: true });
+      await expect(degrees.getByRole('radio')).toHaveCount(4);
+      await degrees.getByRole('radio', { name: 'Meia' }).click();
+      await m.getByRole('button', { name: 'Salvar', exact: true }).click();
       await expect(m.getByText('Meia cobertura: +2 na CA')).toBeVisible();
 
       // Toren's turn ends; on the Goblin's turn the master offers the opportunity attack to Toren.

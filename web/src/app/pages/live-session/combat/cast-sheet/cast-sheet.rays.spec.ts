@@ -7,6 +7,7 @@ import { Code, ConnectError } from '@connectrpc/connect';
 
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import {
+  AttackDistance,
   CoverDegree,
   CoverSource,
   SpellCastSchema,
@@ -55,6 +56,8 @@ interface Opts {
   refusal?: unknown;
   /** The master casts, who may pick any mode. */
   master?: boolean;
+  /** A combat without a map: the targets carry what each distance gives. */
+  theatre?: boolean;
 }
 
 /** The server's refusal of a ray's dice, word for word (`d20With`, backend/internal/play/combat_advantage.go; the ray it
@@ -96,6 +99,9 @@ async function open(opts: Opts = {}) {
       maxTargets: opts.multi ? 2 : opts.twinned ? 1 : 0,
       extraTargetPerLevel: false,
       darts: several ? [] : [{ slotLevel: 2, darts: 3 }],
+      ...(opts.theatre
+        ? { distances: [{ distance: AttackDistance.IN_REACH, fromFt: 0, toFt: 120 }] }
+        : {}),
     },
     metamagic: opts.twinned
       ? [
@@ -115,6 +121,7 @@ async function open(opts: Opts = {}) {
     diceMode: opts.diceMode ?? DiceMode.PHYSICAL,
     preference: DicePreference.APP,
     master: opts.master,
+    theatre: opts.theatre,
     state: {
       encounter: combat,
       apply: vi.fn(),
@@ -361,6 +368,31 @@ describe('CastSheet: a typed d20 for each ray', () => {
     await s.fillAll(['12', '8', '3']);
     expect(s.confirm()!.getAttribute('aria-disabled')).toBe('true');
     expect(s.text()).toContain('Com dados físicos, escolha um alvo por vez.');
+  });
+
+  it('takes typed rays at targets of different distances without a map, each ray by its own', async () => {
+    const at = (rollMode: RollMode) => ({
+      atDistance: [{ distance: AttackDistance.IN_REACH, rollMode, sources: [] }],
+    });
+    const s = await open({
+      theatre: true,
+      targets: [
+        { ...tgt('a', 'Goblin'), ...at(RollMode.NORMAL) },
+        { ...tgt('b', 'Esqueleto', RollMode.DISADVANTAGE), ...at(RollMode.DISADVANTAGE) },
+      ],
+      refusal: takes(2, 2),
+    });
+    await s.give('Goblin', 2);
+    await s.give('Esqueleto', 1);
+    await s.fillAll(['12', '8', '3']);
+    expect(s.text()).not.toContain('escolha um alvo por vez');
+    await s.refused();
+    expect(s.values()).toEqual(['12', '8', '', '']);
+    await s.fillAll(['12', '8', '3', '15']);
+    await s.refused();
+    const last = s.castSpell.mock.calls[s.castSpell.mock.calls.length - 1];
+    expect(last[6]).toEqual({ rays: [[12], [8], [3, 15]] });
+    expect(last[10]).toBeUndefined();
   });
 
   it('gives the ray the server names, and each one after it, the d20s it takes', async () => {

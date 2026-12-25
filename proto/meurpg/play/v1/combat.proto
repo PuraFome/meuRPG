@@ -117,13 +117,15 @@ service CombatService {
   // leads to a map, that map becomes the session's current map (and is
   // revealed to the players, as PlayService.SetCurrentMap does) and must
   // have the grid instead. THEATRE is the fight without a map, the "teatro da
-  // mente": it needs no map, no combatant ever has a square, the server never
-  // measures a player's reach, range or distance (the master judges; a player's
-  // spell without an attack roll at a target the player marks beyond its range is
-  // refused, SpellTarget.beyond_reach), and there is
-  // no fog, no trap, no door and no placement of summoned creatures. Movement is
-  // spent by number (SpendMovement) and the opportunity attack is offered by the
-  // master (OfferOpportunity). Left UNSPECIFIED, the mode is the table's rule
+  // mente": it needs no map, no combatant ever has a square, the server measures
+  // no distance: the combat keeps who stands within 5 ft of whom
+  // (Combatant.beside_ids), an attack says how far its target is
+  // (RollAttackRequest.distance, SpellTarget.distance), a player's spell without
+  // an attack roll at a target marked beyond its range is refused
+  // (SpellTarget.beyond_reach), and the master judges the rest. There is no fog,
+  // no trap, no door and no placement of summoned creatures. Movement is spent by
+  // number (SpendMovement) and the opportunity attack is offered by the master
+  // (OfferOpportunity). Left UNSPECIFIED, the mode is the table's rule
   // "combate com mapa" (RN-24): GRID when the table starts its combats with a
   // map (the default), THEATRE otherwise.
   //
@@ -519,6 +521,7 @@ service CombatService {
   // StandUp is "Levantar-se": the combatant stands up from Prone (SRD 5.1, "Being
   // Prone": standing up takes an amount of movement equal to half your speed, and you
   // cannot stand up if you do not have enough movement left, or if your speed is 0).
+  // Nobody stands up while an effect gives Prone (SRD 5.1, Hideous Laughter).
   // The cost is half the speed the combatant has this turn without the Dash (the
   // Dash gives more movement, not a faster speed), rounded down to a tenth of a foot,
   // and it is added to the movement used (`movement_used_dft`, as a move does). It takes
@@ -539,9 +542,10 @@ service CombatService {
   //   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED) or not ACTIVE
   //     (NOT_ACTIVE); it is not the combatant's turn (NOT_YOUR_TURN); an opportunity
   //     attack waits for an answer (OPPORTUNITY_PENDING); the combatant is not Prone
-  //     (NOT_PRONE); its speed is 0 (CANNOT_STAND_UP: grappled, restrained, a Velocidade
-  //     that ended, and the like; the message never names the cause to a player); it has
-  //     less movement left than the cost (TOO_FAR, with missing_ft and missing_dft).
+  //     (NOT_PRONE); its speed is 0 or an effect gives Prone (CANNOT_STAND_UP: grappled,
+  //     restrained, a Velocidade that ended, Hideous Laughter, and the like; the message
+  //     never names the cause to a player); it has less movement left than the cost
+  //     (TOO_FAR, with missing_ft and missing_dft).
   rpc StandUp(StandUpRequest) returns (StandUpResponse);
 
   // OfferOpportunity is the master's "Oferecer ataque de oportunidade", for a
@@ -702,14 +706,19 @@ service CombatService {
   // SetCombatantCover marks the cover a combatant has that the map does not show
   // (D4): none, half (+2 to AC and Dexterity saves), three-quarters (+5) or
   // total (it cannot be targeted). It adds to the cover the map gives against
-  // each attack: the larger applies, never the sum. The mark clears when the
-  // combatant moves. Only the master may call it. It is a session event,
-  // `cover_set`.
+  // each attack: the larger applies, never the sum. On a map the mark clears when
+  // the combatant moves; without one it holds until the master changes it. With
+  // `set_beside`, in a combat without a map, the same call also says who stands
+  // beside the combatant. Only the master may call it. The cover is the session
+  // event `cover_set`, the list `beside_set`; with `set_beside`, only what changed
+  // is written.
   //
   // Errors:
   //   - `not_found`: the combatant is not in this combat.
   //   - `permission_denied`: the caller is a player.
-  //   - `invalid_argument`: `cover` is unspecified.
+  //   - `invalid_argument`: `cover` is unspecified; `set_beside` on a map, or a
+  //     list with the combatant itself, one of its own side, a defeated one or one
+  //     twice.
   //   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
   rpc SetCombatantCover(SetCombatantCoverRequest) returns (SetCombatantCoverResponse);
 
@@ -1698,7 +1707,8 @@ service CombatService {
 
   // AskConcentrationSave asks the Constitution saving throw of a combatant that concentrates on a
   // spell, for damage the master took from it by hand (AdjustCombatantHitPoints,
-  // PlayService.AdjustCharacterVitals), which asks none by itself. The master only. For a player's
+  // PlayService.AdjustCharacterVitals) or for a trap's damage that waited from before the combat
+  // (ApplyTrapDamage), which ask none by themselves. The master only. For a player's
   // character it opens the window a damage opens, which its owner answers
   // (ResolveConcentrationSave). For an NPC or a creature the app rolls it at once and answers the
   // die, except for an NPC with a use of Legendary Resistance left, whose window stays open for the
@@ -1975,8 +1985,11 @@ enum EncounterMode {
   // the traps and the doors all count. What every combat was before RN-25.
   ENCOUNTER_MODE_GRID = 1;
   // Without a map, the "teatro da mente": no combatant has a square, the server
-  // never measures reach, range or distance (the master judges; a player's mark
-  // "beyond reach" on a spell target is refused, SpellTarget.beyond_reach), movement is spent
+  // measures no distance: the combat keeps who stands within 5 ft of whom
+  // (Combatant.beside_ids), an attack says how far its target is
+  // (RollAttackRequest.distance, SpellTarget.distance), a player's spell without
+  // an attack roll at a target marked beyond its range is refused
+  // (SpellTarget.beyond_reach), and the master judges the rest. Movement is spent
   // by number (SpendMovement), the opportunity attack is offered by the master
   // (OfferOpportunity), cover is what the master marks (SetCombatantCover), and
   // there is no fog, no trap and no placement of summoned creatures. Everything
@@ -2408,8 +2421,9 @@ enum EncounterBlockedReason {
   ENCOUNTER_BLOCKED_REASON_EXTRA_ACTION_UNAVAILABLE = 101;
   // StandUp: the combatant is not Prone.
   ENCOUNTER_BLOCKED_REASON_NOT_PRONE = 102;
-  // StandUp: the combatant's speed is 0 (SRD 5.1, "Being Prone"), so it cannot stand up
-  // whatever the cost: Grappled, Restrained, the lethargy of a Velocidade, and the like.
+  // StandUp: the combatant cannot stand up whatever the cost: its speed is 0 (SRD 5.1, "Being
+  // Prone": Grappled, Restrained, the lethargy of a Velocidade, and the like), or an effect
+  // gives Prone (Hideous Laughter).
   ENCOUNTER_BLOCKED_REASON_CANNOT_STAND_UP = 103;
   // TakeAction (Fúria, with `frenzy`): the combatant has no Frenzy, which is the level 3
   // feature of the Path of the Berserker (SRD 5.1, Barbarian). Any other barbarian, and
@@ -3472,6 +3486,7 @@ message Combatant {
   // name of that combatant's concentration now (see `concentration_name_seen`).
   // A readied spell holds the concentration: only the master and the owner get
   // its key (RN-10).
+  // In the order of the SRD's list of conditions, for every reader.
   repeated string conditions = 28;
   string concentration_spell = 29;
   // The armor class from its sheet ("CA 15"). Only the master gets it: a
@@ -3652,7 +3667,8 @@ message Combatant {
   int32 exhaustion_level = 102;
   // What standing up costs, in tenths of a foot, while the combatant is Prone: half its
   // speed of the turn without the Dash (SRD 5.1, "Being Prone"), rounded down. 0 when it
-  // is not Prone or its speed is 0 (it cannot stand up then). Same audience as `speed_dft`.
+  // is not Prone, its speed is 0 or an effect gives Prone (it cannot stand up then). Same
+  // audience as `speed_dft`.
   int32 stand_up_cost_dft = 103;
 
   // The roll of this combatant that waits for an answer, if any: the question it asks now, whichever roll it
@@ -3792,6 +3808,13 @@ message Combatant {
   // it concentrates on a spell that others are told of, unset otherwise. Only the
   // master gets it.
   optional bool concentration_name_seen = 153;
+  // Who stands within 5 ft of it in a combat without a map (THEATRE), as combatant ids: what an attack from beside, the
+  // master's mark, a movement and a fall leave (RN-25). The master reads it on every combatant. A player reads it on their
+  // own character and on each creature they play, with only the combatants they see; empty on every other. Always empty on a map,
+  // where the squares say it.
+  repeated string beside_ids = 150;
+  // The ones of `beside_ids` that an attack marked in the turn that runs, for the word "agora" on the master's panel. The master alone.
+  repeated string beside_new_ids = 151;
   // Set for a combatant that rolled its initiative in a running combat and whose first turn
   // has not begun. Only the master and the combatant's own player get it.
   FirstTurn first_turn = 131;
@@ -4261,6 +4284,10 @@ message SpendMovementResponse {
   // The same number the combatant carries
   // (Combatant.movement_left_dft), for whoever reads only the answer.
   int32 movement_left_dft = 2;
+
+  // The combatants that stood within 5 ft of the mover and that this movement left ("Você saiu de perto de ..."), as combatant ids:
+  // only the ones the caller sees. Empty when it left nobody, and on a map.
+  repeated string left_ids = 3;
 }
 
 // OfferOpportunityRequest offers an opportunity attack by hand, in a THEATRE or a GRID combat.
@@ -4593,6 +4620,14 @@ message SetCombatantCoverRequest {
   string idempotency_key = 4;
   // NONE, HALF, THREE_QUARTERS or TOTAL.
   CoverDegree cover = 5;
+
+  // True when the call also says who stands beside the combatant (THEATRE only: `invalid_argument` on a map). False leaves
+  // who is beside whom as it is.
+  bool set_beside = 6;
+  // With `set_beside`: every standing combatant of another side within 5 ft of it, the whole list, empty for nobody. The
+  // ones left out are beside it no more, save a defeated one, which the list says nothing of. One of its own side, itself, a repeated or a defeated one is `invalid_argument`. The mark has no line in the
+  // log, and only the master reads that it was made.
+  repeated string beside_ids = 7;
 }
 
 // SetCombatantCoverResponse returns the combat after the change.
@@ -5201,6 +5236,7 @@ message SpellTargets {
   // cast at. Not empty means that the cast needs a `weapon_key`, from the target's `weapon_choices`: a
   // target with none it may take is no target of it. Empty for any other spell.
   repeated WeaponBonusAtSlot weapon_bonuses = 13;
+
   // True when the cast lays an area that stays (a zone), on a map or without one. For a CASTER placement the screen
   // then sends the caster's own square. Read by whoever reads the option; false for a spell that keeps no area.
   bool keeps_area = 14;
@@ -5210,6 +5246,10 @@ message SpellTargets {
   // How near the area a creature counts as near it, in feet (5 for Flaming Sphere). Read by whoever reads the
   // option; 0 for a spell with no such distance.
   int32 near_ft = 16;
+
+  // The distances the caller may say for each target of a spell that rolls to hit, in a combat without a map
+  // (SpellTarget.distance). Empty on a map, for a spell with no attack roll and when there is nothing to ask.
+  repeated AttackDistanceOption distances = 20;
 }
 
 // AreaPlacement is how a spell's area is set on a map with a grid (SRD 5.1,
@@ -5234,6 +5274,38 @@ message DartsAtSlot {
   int32 darts = 2;
 }
 
+// How far a target is from the attacker in a combat without a map, where no square says it (RN-25). Whoever attacks says it.
+enum AttackDistance {
+  ATTACK_DISTANCE_UNSPECIFIED = 0;
+  // "Junto (1,5 m)": within 5 ft. The attack puts the two beside each other.
+  ATTACK_DISTANCE_BESIDE = 1;
+  // "Ao alcance": past 5 ft, within the attack's range.
+  ATTACK_DISTANCE_IN_REACH = 2;
+  // "Longe": past the normal range, within the long one: disadvantage.
+  ATTACK_DISTANCE_LONG = 3;
+  // "Além do alcance": the attack cannot reach.
+  ATTACK_DISTANCE_BEYOND = 4;
+}
+
+// One distance the caller may say, with the feet it covers for this attack.
+message AttackDistanceOption {
+  AttackDistance distance = 1;
+  // From how many feet and up to how many. `to_ft` is 0 for BEYOND, which has no end.
+  int32 from_ft = 2;
+  int32 to_ft = 3;
+}
+
+// How an attack rolls against one target from one distance, as the fields of the same names of TargetInReach.
+message TargetAtDistance {
+  AttackDistance distance = 1;
+  RollMode roll_mode = 2;
+  repeated AdvantageSource sources = 3;
+  bool critical_on_hit = 4;
+  // The master's alone: from this distance the attack is a throw and rolls the thrown dice, the attack's
+  // `Attack.app_figure`, as TargetInReach.thrown_figure.
+  bool thrown_figure = 5;
+}
+
 // AttackTargets lists the targets one attack can choose.
 message AttackTargets {
   // The attack, as in rules.v1.Attack.key.
@@ -5242,6 +5314,10 @@ message AttackTargets {
   // attacker is left out of a weapon attack's list and listed in a spell
   // attack's (any spell attack): a caster may target itself.
   repeated TargetInReach targets = 2;
+
+  // The distances the caller may say for the target, in a combat without a map (RollAttackRequest.distance), in the order the
+  // sheet shows them. Empty on a map and when there is nothing to ask: a melee attack with a reach of 5 ft that is not thrown is always from beside.
+  repeated AttackDistanceOption distances = 3;
   // A creature's grapple that takes no other target: who it holds now with this attack, as many as it takes. Another
   // target is warned at the roll (ATTACK_ALREADY_HOLDS). The master alone reads it.
   repeated string held_ids = 4;
@@ -5309,6 +5385,13 @@ message TargetInReach {
   // it. It is listed so the screen can dim it ("Pensantus não vê este alvo"); `untargetable` is true too. The server
   // refuses it in RollAttack and CastSpell with `not_found`. Never set for a player.
   bool not_seen = 12;
+  // In a combat without a map: how the roll goes from each distance the caller may say (`distances` of the entry), so the screen
+  // changes with the choice and works out no rule. `roll_mode`, `sources` and `critical_on_hit` above are the ones of the
+  // distance taken when nothing is said. Empty on a map and when there is nothing to ask.
+  repeated TargetAtDistance at_distance = 20;
+  // In a combat without a map: the attacker and this target stand within 5 ft of each other (Combatant.beside_ids). False on a map.
+  bool beside = 21;
+
   // The illusory duplicates it has left (Reflexos), and the lowest face of their d20 that sends an
   // attack to one. 0 and 0 when it has none, when the attacker does not rely on sight to reach it
   // (the duplicates do nothing against that attacker), or when the caller may not read the effect
@@ -5320,8 +5403,9 @@ message TargetInReach {
   // touch reach; an NPC's weapons are the master's alone (RN-20).
   repeated WeaponChoice weapon_choices = 16;
 
-  // The master's alone: for this target the attack is a throw (past its melee reach, on a map) and rolls the thrown
-  // dice, the attack's `Attack.app_figure`. Set for an attack that has a second figure.
+  // The master's alone: for this target the attack is a throw (past its melee reach) and rolls the thrown dice, the
+  // attack's `Attack.app_figure`. Set for an attack that has a second figure. Without a map it is the one of the distance
+  // taken when nothing is said; `at_distance` has one for each distance.
   bool thrown_figure = 17;
 }
 
@@ -5465,6 +5549,16 @@ message RollAttackRequest {
   // later roll of the attack (the enlarged size and the form, of the creature's other attacks too); the undo of that
   // roll takes it back. Unset keeps what was chosen. `invalid_argument` for a figure the attack has not.
   optional meurpg.rules.v1.DamageFigureKind figure = 110;
+
+  // How far the target is, in a combat without a map: one of the `distances` of the attack. UNSPECIFIED takes BESIDE when the
+  // two stand beside each other, else IN_REACH; a melee attack with a reach of 5 ft, thrown or not, is then from beside (a thrown weapon that reaches farther is not).
+  // Only the master's choice takes the two apart: a player's IN_REACH or LONG on a target beside them is rolled from beside.
+  // A player's BESIDE on a target that is not beside them is `permission_denied`, but for a melee weapon with a reach of 5 ft, thrown or not. BEYOND is refused to a player
+  // with TARGET_OUT_OF_REACH and warns the master (MASTER_RULE_REACH, with no missing_ft); nothing is rolled or spent.
+  // `invalid_argument` on a map, for LONG with an attack that has no long range, and for IN_REACH or LONG with a melee attack
+  // that reaches 5 ft and is not thrown. An opportunity attack, an attack as a reaction by hand and the throw back of Deflect Missiles take none (`invalid_argument`); the attack a warlock gives up to its familiar takes one.
+  // A roll that waits for an answer keeps the distance it was taken at: the answer rolls from there and judges it no more.
+  AttackDistance distance = 111;
 }
 
 // PowerAttackPin is the numbers of a power attack trade when its roll was held.
@@ -5826,6 +5920,9 @@ message RollAttackResponse {
   // the deprecated `inspiration_offer` and `lucky_offer`: set instead of the result, when the
   // roll waits for an answer (AnswerHeldRoll). Whoever may answer gets it; nobody else does (RN-10).
   HeldRollOffer held_roll_offer = 32;
+
+  // In a combat without a map: this attack put the attacker and the target beside each other, and they were not before.
+  bool now_beside = 33;
 }
 
 // RollDamageRequest rolls the damage of a hit.
@@ -6105,7 +6202,8 @@ message AdjustCombatantHitPointsResponse {
   int32 concentration_dc = 2;
 }
 
-// AskConcentrationSaveRequest asks a concentration save for hit points the master took by hand.
+// AskConcentrationSaveRequest asks a concentration save for hit points the master took by hand, or that a waiting trap's
+// damage took.
 message AskConcentrationSaveRequest {
   string campaign_id = 1;
   string encounter_id = 2;
@@ -6176,6 +6274,11 @@ message SpellTarget {
   // does the caster as target. For a spell whose other targets hang off the first (Chain Lightning) only the first
   // target's mark holds.
   bool beyond_reach = 4;
+
+  // How far the target is, for a spell that rolls to hit in a combat without a map: one of SpellTargets.distances, by the
+  // rules of RollAttackRequest.distance, and for every ray that goes to the target. The master is warned with MASTER_RULE_SPELL_RANGE.
+  // `invalid_argument` for a spell with no attack roll, whose mark is `beyond_reach`, and on a map.
+  AttackDistance distance = 6;
 }
 
 // CastSpellRequest casts a spell.
@@ -7488,7 +7591,8 @@ message CombatLogEntry {
   google.protobuf.Timestamp at = 3;
   int32 round = 4;
   // Who did it, and to whom. The label is the combatant's, "Goblin 2". Empty
-  // when the combatant left the combat meanwhile.
+  // when the combatant left the combat meanwhile. The actor is empty too on the
+  // line of an effect whose caster the reader does not see.
   string actor_id = 5;
   string actor_label = 6;
   string target_id = 7;
@@ -7775,8 +7879,8 @@ message CombatLogEffect {
   // EXHAUSTION: the level now, and the level before.
   int32 exhaustion_level = 12;
   int32 exhaustion_before = 13;
-  // ENDED: why ("duration", "ended_by_master", "concentration", "saved", "caster_left", "damage", and "left_area" when the
-  // creature left the area that held it).
+  // ENDED: why ("duration", "ended_by_master", "concentration", "saved", "caster_left", "damage",
+  // "cured", and "left_area" when the creature left the area that held it).
   // EXHAUSTION: "frenzy" when the level came from the end of a Berserker's frenzied rage.
   // DAMAGE: what caught the creature; "moved" for the damage a mark fires when its bearer moves.
   string reason = 14;
@@ -8919,6 +9023,10 @@ message AnswerReactionRequest {
   // brings none is refused (DUPLICATE_ROLL_NEEDED) with nothing spent. Copied into the request the release builds.
   // `invalid_argument` on a pass, on another kind of window, or on another readied action.
   int32 duplicate_d20_face = 24;
+  // READIED: how far the target of a readied attack is, in a combat without a map, as RollAttackRequest.distance. Copied into
+  // the request the release builds. A readied spell says it on each target (SpellTarget.distance). `invalid_argument` on
+  // any other answer.
+  AttackDistance distance = 27;
 }
 
 // MarkReactionRollingRequest marks a window as being rolled, or, from the master on a READIED window, begins its wait.
@@ -9181,6 +9289,9 @@ message RequestRollModeRequest {
   RollMode roll_mode = 6;
   string reason = 7;
   string idempotency_key = 8;
+
+  // How far the target is, as RollAttackRequest.distance: the mode asked for is compared with the server's suggestion from there.
+  AttackDistance distance = 10;
 }
 
 // RequestRollModeResponse returns the combat and the request.

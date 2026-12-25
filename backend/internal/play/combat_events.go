@@ -10,8 +10,10 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/beside"
 	"github.com/PuraFome/meuRPG/backend/internal/play/command"
 	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
+	"github.com/PuraFome/meuRPG/backend/internal/play/copies"
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
 	"github.com/PuraFome/meuRPG/backend/internal/play/featurestate"
 	"github.com/PuraFome/meuRPG/backend/internal/play/floors"
@@ -307,6 +309,10 @@ type damageHit struct {
 // (the log, the undo) decodes the same struct, so a field absent from the
 // payload is its zero value.
 type actionEvent struct {
+	// Beside is who the event put beside whom or took away, in a combat without a map (combat_beside.go).
+	Beside *beside.Fact `json:"beside,omitempty"`
+	// Distance is how far the target was taken to be, in a combat without a map (distance.Aim.Key).
+	Distance string `json:"distance,omitempty"`
 	// Round is the combat's round when it happened.
 	Round int32 `json:"round,omitempty"`
 	// Duplicate is what a weapon attack met of its target's Mirror Image, nil when it met none.
@@ -334,8 +340,8 @@ type actionEvent struct {
 	// Joined says Actor came into the running fight (#1625): the line of the log. Kept is what is kept of that fight.
 	Joined bool `json:"joined,omitempty"`
 	latejoin.Kept
-	// NowHidden is the new state of the combatant a combatant_hidden_set event
-	// is about.
+	// NowHidden is the new state of the combatant a combatant_hidden_set event is about,
+	// and says that the one a combatant_removed event names was hidden.
 	NowHidden bool `json:"hidden,omitempty"`
 	// Pending is the pending damage the attack opened and its damage follows.
 	Pending string `json:"pending_id,omitempty"`
@@ -602,8 +608,8 @@ type actionEvent struct {
 	// log still says the effects ended and the lines do not stop the undo chain.
 	Restore    []playdb.CombatantState `json:"restore,omitempty"`
 	EndedLines []string                `json:"ended_lines,omitempty"`
-	// EndedConcentrations are those the action ended by incapacitating their casters (loseToIncapacity): its
-	// undo puts them back.
+	// EndedConcentrations are those the action ended, by incapacitating their casters (loseToIncapacity) or by
+	// leaving their casting with nobody (releaseEmptyConcentration): its undo puts them back.
 	EndedConcentrations []endedConcentration `json:"ended_concentrations,omitempty"`
 	// EndedZones are the areas that ended with a concentration the action ended (endZonesOf): its undo gives them back.
 	// Sent to nobody.
@@ -611,6 +617,9 @@ type actionEvent struct {
 	// Fell are the combatants the action's falls put Prone on: its undo takes it off, and its log line names those the
 	// reader may read (fellRead).
 	Fell []string `json:"fell,omitempty"`
+	// Relabeled are the copies the action showed for the first time or gave another number, by their ids and
+	// numbers: its undo gives them back. Sent to nobody.
+	Relabeled []copies.Record `json:"relabeled,omitempty"`
 	// FollowUps are the effects the ended ones left behind (Haste's lethargy), and
 	// FollowUpLines the IDs of their "added" lines, written before the action's own event:
 	// its undo, which puts the ended effects back, takes these away, rows and lines.
@@ -973,6 +982,8 @@ type actionEvent struct {
 	RulesCoverRestricted bool     `json:"rules_cover_restricted,omitempty"`
 	RulesCoverSeenBy     []string `json:"rules_cover_seen_by,omitempty"`
 	RuleBreaker          string   `json:"rule_breaker_id,omitempty"`
+	// OwnBefore is own_conditions as the action found it, for the combatants it changed: its undo puts it back.
+	OwnBefore map[string][]string `json:"own_before,omitempty"`
 	// EndedHolds are the grapples the action ended, as their rows were: its undo puts them back (#1476).
 	EndedHolds []playdb.CombatHold `json:"ended_holds,omitempty"`
 }

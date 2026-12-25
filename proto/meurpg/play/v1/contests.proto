@@ -14,6 +14,7 @@ syntax = "proto3";
 
 package meurpg.play.v1;
 
+import "meurpg/play/v1/check_pin.proto";
 import "meurpg/play/v1/combat.proto";
 import "meurpg/play/v1/contest_types.proto";
 import "meurpg/play/v1/rule_warning.proto";
@@ -534,6 +535,10 @@ message RequestGroupCheckRequest {
   // with no group verdict. Unset: true when no character_ids, false when some are named.
   // True with only one character asked is `invalid_argument`.
   optional bool group = 7;
+
+  // Only for "skill:perception": the check does not rely on sight ("Pela audição ou pelo olfato"), so the light where each character stands
+  // does not count. True with any other key is `invalid_argument`.
+  bool not_by_sight = 8;
 }
 
 // RequestGroupCheckResponse returns the group check.
@@ -557,6 +562,9 @@ message RollGroupCheckRequest {
   // the order the roll lists them, when the d20 is typed; as RollSceneCheckRequest.extra_die_faces. The app rolls them
   // otherwise. `invalid_argument` when the roll takes dice and their number or a face does not fit them.
   repeated int32 extra_die_faces = 6;
+
+  // Set by the server on the request a held roll keeps (CheckPin); a value sent by a client is ignored.
+  CheckPin check_pin = 7;
 }
 
 // RollGroupCheckResponse returns the group check and the caller's roll.
@@ -591,6 +599,9 @@ message RollForPlayerRequest {
   // the order the roll lists them, when the d20 is typed; as RollSceneCheckRequest.extra_die_faces. The app rolls them
   // otherwise. `invalid_argument` when the roll takes dice and their number or a face does not fit them.
   repeated int32 extra_die_faces = 6;
+
+  // Set by the server on the request a held roll keeps (CheckPin); a value sent by a client is ignored.
+  CheckPin check_pin = 7;
 }
 
 // RollForPlayerResponse returns the group check.

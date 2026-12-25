@@ -278,14 +278,19 @@ describe('GridPanel', () => {
       expect(el.querySelectorAll('.cal__cell')).toHaveLength(9);
     });
 
-    it('a typed "Outro" is what the page asks about, not the value it starts at (#1641)', async () => {
+    it('another card, or a typed "Outro", is what the page asks about; the card put back is not (#1811)', async () => {
       await setup(withGrid);
       const forms = TestBed.inject(UnsavedForms);
       button('Calibrar o quadrado').click();
       await settle();
       radio('Outro').click();
       await settle();
+      expect(forms.where()).toBe('em “Cada quadrado deste desenho vale”');
+      radio('1,5 m').click();
+      await settle();
       expect(forms.where()).toBeNull();
+      radio('Outro').click();
+      await settle();
       const field = el.querySelector<HTMLInputElement>('input[type="text"]')!;
       field.value = '9';
       field.dispatchEvent(new Event('input'));

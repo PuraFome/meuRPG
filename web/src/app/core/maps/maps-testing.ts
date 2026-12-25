@@ -271,7 +271,7 @@ export class FakeMapsClient {
     _c: string,
     _m: string,
     pointId: string,
-    action: { key: string; name: string; dc: number },
+    action: { key: string; name: string; dc: number; notBySight?: boolean },
   ): Promise<readonly SceneAction[]> {
     this.record('addSceneAction', pointId, JSON.stringify(action));
     if (this.sceneActions.length >= 20) {
@@ -329,7 +329,7 @@ export class FakeMapsClient {
     _m: string,
     pointId: string,
     actionId: string,
-    changes: { key?: string; name?: string; dc?: number },
+    changes: { key?: string; name?: string; dc?: number; notBySight?: boolean },
   ): Promise<readonly SceneAction[]> {
     this.record('updateSceneAction', pointId, actionId, JSON.stringify(changes));
     if (this.updateSceneActionError) {

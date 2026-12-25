@@ -812,7 +812,7 @@ func TestRN10_FogCombatCoverIsToldOnWhatThePlayerKnows(t *testing.T) {
 	f.mustMove(t, f.master, "Ogro", 9, 7)
 	f.mustMove(t, f.master, "Goblin 1", 13, 7) // in the candle's light
 	f.passTo(t, e, "Goblin 1")
-	if _, err := f.attack(t, f.master, e, "Goblin 1", "basic:0", "Toren", confirmingAttack(d20(15), []playv1.MasterRule{ruleReach})); err != nil {
+	if _, err := f.attack(t, f.master, e, "Goblin 1", "basic:0", "Toren", confirmingAttack(disadvantage(15), []playv1.MasterRule{ruleReach})); err != nil { // it does not see Toren in the dark
 		t.Fatalf("RollAttack(Goblin 1 on Toren) error = %v", err)
 	}
 	coverOf := func(u *user) (playv1.CoverDegree, bool) {
@@ -1128,7 +1128,7 @@ func TestRN10_FogCombatAShieldPromptNeverNamesAnUnseenAttacker(t *testing.T) {
 	e := f.fight(t)
 	f.mustMove(t, f.master, "Goblin 1", 18, 5) // dark, 13 squares away
 	f.passTo(t, e, "Goblin 1")
-	if _, err := f.attack(t, f.master, e, "Goblin 1", "basic:0", "Pensantus", confirmingAttack(advantageRequest(15), []playv1.MasterRule{playv1.MasterRule_MASTER_RULE_TOTAL_COVER, ruleReach})); err != nil {
+	if _, err := f.attack(t, f.master, e, "Goblin 1", "basic:0", "Pensantus", confirmingAttack(d20(15), []playv1.MasterRule{playv1.MasterRule_MASTER_RULE_TOTAL_COVER, ruleReach})); err != nil { // neither sees the other: a single die
 		t.Fatalf("RollAttack(Goblin 1 on Pensantus) error = %v", err)
 	}
 	got := f.get(t, f.ana)
@@ -1704,9 +1704,10 @@ func TestTheMastersTurnOptionsSuggestTheModeTheRollWillHave(t *testing.T) {
 	t.Parallel()
 	f := newFogCave(t)
 	e := f.fight(t)
-	// In the dark, 13 squares from Pensantus: past her darkvision, so she does not
-	// see the goblin, and its attack on her has advantage (an unseen attacker).
-	f.mustMove(t, f.master, "Goblin 1", 18, 5)
+	// In the dark, 13 squares from Pensantus along the open corridor: past her darkvision,
+	// so she does not see the goblin; the goblin sees her in the light of Toren's torch.
+	// Its attack on her has advantage (an unseen attacker).
+	f.mustMove(t, f.master, "Goblin 1", 18, 8)
 	f.passTo(t, e, "Goblin 1")
 	e = f.get(t, f.master)
 	opts := f.mustOptions(t, f.master, e, "Goblin 1")
@@ -1720,6 +1721,14 @@ func TestTheMastersTurnOptionsSuggestTheModeTheRollWillHave(t *testing.T) {
 	}
 	if got == nil || got.GetRollMode() != playv1.RollMode_ROLL_MODE_ADVANTAGE {
 		t.Errorf("Pensantus as the unseen attacker's target = %v, want advantage", got)
+	}
+	// And the roll takes what the options said. Her square is past the scimitar's reach, which the master goes past.
+	res := f.mustAttack(t, f.master, e, "Goblin 1", opts.GetAttackTargets()[0].GetAttackKey(), "Pensantus", func(r *playv1.RollAttackRequest) {
+		inAppRoll(r)
+		r.ConfirmedRules = []playv1.MasterRule{playv1.MasterRule_MASTER_RULE_REACH}
+	})
+	if mode := res.GetRoll().GetMode(); mode != playv1.RollMode_ROLL_MODE_ADVANTAGE {
+		t.Errorf("the roll's mode = %v, the options said advantage", mode)
 	}
 }
 

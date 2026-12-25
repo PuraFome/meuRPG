@@ -126,14 +126,20 @@ export class CalibrateAsk implements OnInit {
     return f === null ? '' : factorLabel(f);
   });
 
+  /** The card the question opened on. */
+  private readonly openedPick = signal<number>(OTHER);
   /** What "Outro" holds without the person typing it. */
   private readonly otherAsSet = signal('');
 
   constructor() {
-    keepsTyped(() => {
-      const typed = this.pick() === OTHER ? this.other().trim() : '';
-      return typed && typed !== this.otherAsSet() ? 'em “Cada quadrado deste desenho vale”' : null;
-    });
+    keepsTyped(
+      () => {
+        const typed = this.pick() === OTHER && this.other().trim() !== this.otherAsSet();
+        const changed = this.pick() !== this.openedPick() || typed;
+        return changed ? 'em “Cada quadrado deste desenho vale”' : null;
+      },
+      { name: () => 'Cada quadrado deste desenho vale', scope: 'grid' },
+    );
   }
 
   ngOnInit(): void {
@@ -145,6 +151,7 @@ export class CalibrateAsk implements OnInit {
       this.other.set(metersField(now));
       this.otherAsSet.set(this.other());
     }
+    this.openedPick.set(this.pick());
   }
 
   protected choose(value: number): void {

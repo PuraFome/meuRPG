@@ -35,7 +35,7 @@ const (
 )
 
 // GameSessionBlockedReason says why PlayService refused a call with
-// `failed_precondition`.
+// `failed_precondition`, or why it ended a stream.
 type GameSessionBlockedReason int32
 
 const (
@@ -47,6 +47,10 @@ const (
 	// GetSessionSummary: the session has not ended. The summary is the closing
 	// page: its numbers keep moving until the master ends the session.
 	GameSessionBlockedReason_GAME_SESSION_BLOCKED_REASON_SESSION_NOT_ENDED GameSessionBlockedReason = 3
+	// WatchGameSession and WatchTableScreen: a newer stream of the same user
+	// took this one's place, past the most streams one user may hold. The stream
+	// ends with `unavailable`, and the app may connect again.
+	GameSessionBlockedReason_GAME_SESSION_BLOCKED_REASON_STREAM_REPLACED GameSessionBlockedReason = 4
 )
 
 // Enum value maps for GameSessionBlockedReason.
@@ -56,12 +60,14 @@ var (
 		1: "GAME_SESSION_BLOCKED_REASON_NO_OPEN_SESSION",
 		2: "GAME_SESSION_BLOCKED_REASON_SESSION_ALREADY_OPEN",
 		3: "GAME_SESSION_BLOCKED_REASON_SESSION_NOT_ENDED",
+		4: "GAME_SESSION_BLOCKED_REASON_STREAM_REPLACED",
 	}
 	GameSessionBlockedReason_value = map[string]int32{
 		"GAME_SESSION_BLOCKED_REASON_UNSPECIFIED":          0,
 		"GAME_SESSION_BLOCKED_REASON_NO_OPEN_SESSION":      1,
 		"GAME_SESSION_BLOCKED_REASON_SESSION_ALREADY_OPEN": 2,
 		"GAME_SESSION_BLOCKED_REASON_SESSION_NOT_ENDED":    3,
+		"GAME_SESSION_BLOCKED_REASON_STREAM_REPLACED":      4,
 	}
 )
 
@@ -830,7 +836,8 @@ func (x *CastSummonResponse) GetVitals() *CharacterVitals {
 }
 
 // GameSessionBlocked is the error detail of PlayService's
-// `failed_precondition`, so the app can show a clear message.
+// `failed_precondition`, and of the `unavailable` that ends a replaced stream,
+// so the app can show a clear message.
 type GameSessionBlocked struct {
 	state         protoimpl.MessageState   `protogen:"open.v1"`
 	Reason        GameSessionBlockedReason `protobuf:"varint,1,opt,name=reason,proto3,enum=meurpg.play.v1.GameSessionBlockedReason" json:"reason,omitempty"`
@@ -6938,12 +6945,13 @@ const file_meurpg_play_v1_play_proto_rawDesc = "" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12\x19\n" +
 	"\bimage_id\x18\x02 \x01(\tR\aimageId\"\x1b\n" +
-	"\x19TakeBackLeftImageResponse*\xe1\x01\n" +
+	"\x19TakeBackLeftImageResponse*\x92\x02\n" +
 	"\x18GameSessionBlockedReason\x12+\n" +
 	"'GAME_SESSION_BLOCKED_REASON_UNSPECIFIED\x10\x00\x12/\n" +
 	"+GAME_SESSION_BLOCKED_REASON_NO_OPEN_SESSION\x10\x01\x124\n" +
 	"0GAME_SESSION_BLOCKED_REASON_SESSION_ALREADY_OPEN\x10\x02\x121\n" +
-	"-GAME_SESSION_BLOCKED_REASON_SESSION_NOT_ENDED\x10\x03*\xac\x01\n" +
+	"-GAME_SESSION_BLOCKED_REASON_SESSION_NOT_ENDED\x10\x03\x12/\n" +
+	"+GAME_SESSION_BLOCKED_REASON_STREAM_REPLACED\x10\x04*\xac\x01\n" +
 	"\x11ImageAudienceKind\x12#\n" +
 	"\x1fIMAGE_AUDIENCE_KIND_UNSPECIFIED\x10\x00\x12#\n" +
 	"\x1fIMAGE_AUDIENCE_KIND_WHOLE_TABLE\x10\x01\x12%\n" +

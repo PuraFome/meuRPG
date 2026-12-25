@@ -8,6 +8,7 @@ import { luckyText } from '../../../../core/combat/lucky';
 import { weaponAlone } from '../../../../core/combat/second-creature';
 import { DamageBreakdown } from '../damage-parts/damage-breakdown';
 import { D20Faces } from '../roll-mode/d20-faces';
+import { BesideNote } from '../theatre/beside-note';
 import { upFirst } from '../../../../core/format/text';
 import { isMasterWait } from '../../../../core/combat/reactions';
 import { DuplicatesLine } from '../duplicates/duplicates-line';
@@ -29,7 +30,7 @@ import {
  */
 @Component({
   selector: 'app-attack-result',
-  imports: [D20Faces, DamageBreakdown, DuplicatesLine, MasterWait, MatIconModule],
+  imports: [BesideNote, D20Faces, DamageBreakdown, DuplicatesLine, MasterWait, MatIconModule],
   template: `
     <div class="result" role="status" aria-live="polite">
       <div class="part">
@@ -93,6 +94,7 @@ import {
             @if (coverLine()) {
               <span class="part__line">{{ coverLine() }}</span>
             }
+            <app-beside-note [text]="beside()" />
           </div>
         </div>
         @if (held(); as h) {
@@ -148,6 +150,8 @@ export class AttackResult {
   protected readonly duplicatePill = DUPLICATE_PILL;
   protected readonly noDamage = DUPLICATE_NO_DAMAGE;
   readonly targetLabel = input.required<string>();
+  /** "Orc e Lira agora estão juntos.", when this attack put them beside each other. */
+  readonly beside = input('');
   /** What was used on the target, after its name ("Ogro · Espada longa"); empty where the sheet's title says it. */
   readonly targetAction = input('');
   readonly roll = input<AttackRoll | null>(null);

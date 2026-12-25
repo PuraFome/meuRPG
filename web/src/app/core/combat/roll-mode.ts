@@ -54,15 +54,10 @@ export function d20Count(mode: RollMode): 1 | 2 {
   return orNormal(mode) === RollMode.NORMAL ? 1 : 2;
 }
 
-const SENTENCE_SOURCES: ReadonlySet<AdvantageSourceKind> = new Set([
-  AdvantageSourceKind.EFFECT_DIE,
-  AdvantageSourceKind.OTHER_SOURCE,
-  AdvantageSourceKind.EFFECT_SAVE,
-  AdvantageSourceKind.EFFECT_CHECK,
-  AdvantageSourceKind.FIGHTING_CASTER,
-  AdvantageSourceKind.TARGET_EFFECT,
-  AdvantageSourceKind.PERCEIVES_INVISIBLE,
-]);
+/** A sentence that names its side ("Você está na penumbra: desvantagem na Percepção"), rather than a bare label. */
+export function namesItsSide(text: string): boolean {
+  return /\b(des)?vantagem\b/i.test(text);
+}
 
 /** "Vantagem" or "Desvantagem" for the tag of a source; "Sem efeito" for a circumstance a sense takes away. */
 export function sourceWord(source: AdvantageSource): string {
@@ -72,15 +67,14 @@ export function sourceWord(source: AdvantageSource): string {
   return source.effect === RollMode.ADVANTAGE ? 'Vantagem' : 'Desvantagem';
 }
 
-/** The line of a source under a roll: "Vantagem: Alvo Paralisado a 1,5 m: vantagem". A die an effect added ("Bênção, de Tavo..."),
- * "Outra fonte" (an effect the master keeps from the players) and the advantage an active effect gives on a saving throw or an
- * ability check ("Efeito ativo: vantagem em testes de habilidade") are the server's sentence as it is, and so are the advantage of a
- * target fighting the caster and what an effect on the target gives the attacks against it: each already says what it is. */
+/** The line of a source under a roll: "Desvantagem: Esquivando". The server's sentence is read as it is when it already names its
+ * side ("Outra fonte: desvantagem"), and when its source gives no side to name (a die an effect added, what a sense takes away). */
 export function sourceLine(source: AdvantageSource): string {
   if (source.kind === AdvantageSourceKind.FAVOR) {
     return `Vantagem: ${sourceLabel(source)}`;
   }
-  return SENTENCE_SOURCES.has(source.kind)
+  const sided = source.effect === RollMode.ADVANTAGE || source.effect === RollMode.DISADVANTAGE;
+  return !sided || namesItsSide(source.textPt)
     ? source.textPt
     : `${sourceWord(source)}: ${source.textPt}`;
 }

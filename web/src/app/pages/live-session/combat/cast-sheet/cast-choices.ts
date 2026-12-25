@@ -1,4 +1,6 @@
-import { computed, effect, untracked } from '@angular/core';
+import { type Signal, computed, effect, untracked } from '@angular/core';
+
+import type { AttackDistance } from '../../../../../gen/meurpg/play/v1/combat_pb';
 
 import { SpellTargetKind } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 
@@ -20,7 +22,8 @@ import {
 import type { Square } from '../../../../core/combat/combat-grid';
 import { isPlayer } from '../../../../core/combat/combat-view';
 import { isCreature } from '../../../../core/combat/creature-names';
-import { withMark } from '../../../../core/combat/reach-mark';
+import { type DistanceRow, withMark } from '../../../../core/combat/reach-mark';
+import type { DistanceList } from '../../../../core/combat/live-distances';
 import { poolDice } from '../../../../core/combat/hp-effects';
 import { needsAbility } from '../../../../core/effects/ability-choice';
 import { needsCondition } from '../../../../core/effects/condition-choice';
@@ -55,6 +58,7 @@ import {
   toggledSculpt,
 } from './cast-sheet-view';
 import type { CastState } from './cast-state';
+import { CastDistances } from './cast-distances';
 import { CastWeapon } from './cast-weapon';
 import type { SculptRow } from './sculpt-picker';
 
@@ -167,6 +171,15 @@ export class CastChoices {
         : rows,
     );
   });
+  /** The spell's targets and distances, as the fight has them now. */
+  readonly far: Signal<DistanceList>;
+  private readonly reach: CastDistances;
+  /** Without a map, a spell that rolls to hit: how far each target is, by id. */
+  readonly distanceRows: Signal<ReadonlyMap<string, DistanceRow>>;
+  /** The line the roll buttons are described by: a choice beyond the range; `''` for none. */
+  readonly beyondLineId: Signal<string>;
+  /** A player's choice does not reach: nothing is rolled. */
+  readonly refused: Signal<boolean>;
   readonly targetRows = computed(() => this.targetList().rows);
   /** #1475: without a map the sheet asks, for a ranged or touch spell with no attack roll, whether each target is beyond reach. */
   readonly reachAsk = computed(() =>
@@ -294,6 +307,15 @@ export class CastChoices {
     this.sorceryPoints = s.data.sorceryPoints ?? null;
     this.sculptOffered = s.data.sculptSpells ?? false;
     this.weapon = new CastWeapon(s);
+    this.reach = new CastDistances(s, {
+      kind: () => this.kind(),
+      aimed: (id) => this.aimed().includes(id),
+      changed: () => this.hooks.newCast(),
+    });
+    this.far = this.reach.far;
+    this.distanceRows = this.reach.rows;
+    this.beyondLineId = this.reach.beyondLineId;
+    this.refused = this.reach.refused;
     // The lowest free slot is chosen, as the design draws it; an only target
     // and an only reachable dart target are chosen too.
     const first = this.grant ? null : defaultSlot(this.rows());
@@ -343,6 +365,18 @@ export class CastChoices {
   private chose(): void {
     this.hooks.changed();
     this.s.error.set('');
+  }
+
+  /** The targets the cast goes to: ticked, or given a ray or a dart. */
+  readonly aimed = computed(() =>
+    this.rule().kind === 'darts'
+      ? [...this.s.dealt()].filter(([, n]) => n > 0).map(([id]) => id)
+      : this.s.chosen(),
+  );
+
+  pickDistance(m: { id: string; distance: AttackDistance }): void {
+    this.reach.pick(m);
+    this.chose();
   }
 
   markBeyond(m: { id: string; beyond: boolean }): void {
@@ -423,6 +457,7 @@ export class CastChoices {
     }
     // A creature no longer a target cannot stay the second target or the one with disadvantage.
     this.s.picks.update((p) => picksAfterTargets(p, this.s.chosen()));
+    this.reach.forget();
     this.chose();
   }
 
@@ -435,6 +470,7 @@ export class CastChoices {
     this.s.dealt.set(
       dealOne(this.s.dealt(), change.id, change.delta, pickLimit(this.rule(), this.dartsTotal())),
     );
+    this.reach.forget();
     this.chose();
   }
 }

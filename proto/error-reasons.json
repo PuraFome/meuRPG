@@ -587,7 +587,8 @@
           "reasons": [
             "NO_OPEN_SESSION",
             "SESSION_ALREADY_OPEN",
-            "SESSION_NOT_ENDED"
+            "SESSION_NOT_ENDED",
+            "STREAM_REPLACED"
           ],
           "unsent": []
         }

@@ -13,6 +13,7 @@ import {
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { heldOfferOf, weaponHold } from '../held-rolls/held-roll-offer';
 import { isCreature } from './creature-names';
+import { openWindows } from './reactions';
 import { readiedOfWindow } from './reaction-readied';
 import { ReleaseAsking } from './release-question';
 
@@ -47,6 +48,15 @@ export function dieBeforeWindow(e: Encounter, w: ReactionWindow): HeldRollOffer 
   }
   const releases = w.kind === ReactionKind.READIED && new ReleaseAsking(readied, w).owns(die, e);
   return releases ? null : die;
+}
+
+/** The saving throw of an effect that waits for this player and that no die of theirs comes before. */
+export function ownEffectSaveWindow(e: Encounter): ReactionWindow | null {
+  return (
+    openWindows(e).find(
+      (w) => w.forYou && w.prompt.case === 'effectSave' && !dieBeforeWindow(e, w),
+    ) ?? null
+  );
 }
 
 /** Whether the die is the one of the attack that answers this offer. */

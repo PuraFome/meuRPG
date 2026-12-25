@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { test } from './diagnostics';
 
 import { combatRPC, getEncounterRPC, torenSheet, toren, pensantusCasting } from './combat-support';
@@ -332,6 +332,46 @@ test(
   },
 );
 
+/** "Desfazer o movimento" puts the goblin back on both maps and ends the offer; then the master moves it out again. */
+async function takesTheMoveBack(m: Page, p: Page, goblinId: string, campaignId: string) {
+  await expect(p.getByText(/Goblin 1, coluna 10, linha 8/)).toHaveCount(1);
+  await m.getByRole('button', { name: 'Desfazer o movimento' }).click();
+  await expect(m.getByRole('group', { name: 'Ataque de oportunidade de Pensantus' })).toHaveCount(0);
+  await expect(m.getByText(/Goblin 1, coluna 7, linha 8/)).toHaveCount(1);
+  await expect(p.getByText(/Goblin 1, coluna 7, linha 8/)).toHaveCount(1);
+  const prompt = p.getByRole('alertdialog', { name: 'Ataque de oportunidade' });
+  await expect(prompt.getByText('O Goblin 1 está saindo do seu alcance. Ataque de oportunidade?')).toHaveCount(0);
+  await prompt.getByRole('button', { name: 'Fechar' }).click();
+  await expect(prompt).toHaveCount(0);
+  const now = await getEncounterRPC(m, campaignId);
+  await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: now.id, combatantId: goblinId, col: 9, row: 7 });
+}
+
+/** The master drags a token to a square of the combat map (20 x 14 squares). */
+async function dragToken(m: Page, combatantId: string, col: number, row: number) {
+  const box = await boxOf(m.getByRole('group', { name: /Mapa de batalha/ }));
+  const from = await boxOf(m.locator(`.cm__tk[data-id="${combatantId}"]`));
+  await m.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await m.mouse.down();
+  await m.mouse.move(box.x + ((col + 0.5) * box.width) / 20, box.y + ((row + 0.5) * box.height) / 14, { steps: 8 });
+  await m.mouse.up();
+}
+
+/** A drag past the movement left asks: "Cancelar" leaves the token, "Mover mesmo assim" takes it there on both maps. */
+async function dragsPastTheMovement(m: Page, p: Page, goblinId: string) {
+  const ask = m.locator('app-map-lines');
+  await dragToken(m, goblinId, 17, 7);
+  await expect(ask).toContainText('Goblin 1 não tem movimento para tanto.');
+  await ask.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  await expect(ask).not.toContainText('não tem movimento para tanto');
+  await expect(m.getByText(/Goblin 1, coluna 10, linha 8/)).toHaveCount(1);
+  await expect(p.getByText(/Goblin 1, coluna 10, linha 8/)).toHaveCount(1);
+  await dragToken(m, goblinId, 17, 7);
+  await ask.getByRole('button', { name: 'Mover mesmo assim' }).click();
+  await expect(m.getByText(/Goblin 1, coluna 18, linha 8/)).toHaveCount(1);
+  await expect(p.getByText(/Goblin 1, coluna 18, linha 8/)).toHaveCount(1);
+}
+
 const adjacent = { 'Capitão Goblin': [15, 3], 'Goblin 1': [6, 7], 'Goblin 2': [15, 11] } satisfies Record<string, [number, number]>;
 
 test(
@@ -404,6 +444,8 @@ test(
       await expect(prompt).toBeVisible();
       const card = m.getByRole('group', { name: 'Ataque de oportunidade de Pensantus' });
       await expect(card.getByText('Se você seguir sem esperar, o Pensantus não ataca e continua com a reação.')).toBeVisible();
+      await takesTheMoveBack(m, p, start.combatants.find((c) => c.label === 'Goblin 1')!.id, campaignId);
+      await expect(prompt).toBeVisible();
       await card.getByRole('button', { name: 'Seguir sem esperar' }).click();
       await expect(card).toHaveCount(0);
       // The player's prompt says the master answered, and only closes.
@@ -613,12 +655,13 @@ test(
   async ({ browser }) => {
     test.setTimeout(240_000);
     const goblinFirst = { 'Goblin 1': 20, Pensantus: 15, 'Capitão Goblin': 10, 'Goblin 2': 4 };
-    const { m, campaignId, done } = await movingTable(browser, 'Movimento forçado', goblinFirst, {
+    const { m, p, campaignId, done } = await movingTable(browser, 'Movimento forçado', goblinFirst, {
       at: adjacent,
       character: { sheet: pensantusCasting },
     });
     try {
       await openSessionPage(m, campaignId);
+      await openSessionPage(p, campaignId);
       await expect(m.getByText('Vez do Goblin 1').first()).toBeVisible();
       const forced = m.getByRole('checkbox', { name: /Movimento forçado/ });
       await expect(forced).not.toBeChecked();
@@ -630,20 +673,14 @@ test(
       // The goblin on turn leaves Pensantus's reach: a plain drag would provoke (the test above); a forced one does not.
       const start = await getEncounterRPC(m, campaignId);
       const g1 = start.combatants.find((c) => c.label === 'Goblin 1')!;
-      const map = m.getByRole('group', { name: /Mapa de batalha/ });
-      const box = (await map.boundingBox())!;
-      const token = m.locator(`.cm__tk[data-id="${g1.id}"]`);
-      const from = (await token.boundingBox())!;
-      await m.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-      await m.mouse.down();
-      await m.mouse.move(box.x + (9.5 * box.width) / 20, box.y + (7.5 * box.height) / 14, { steps: 8 });
-      await m.mouse.up();
+      await dragToken(m, g1.id, 9, 7);
 
       await expect(m.getByRole('status').filter({ hasText: 'Goblin 1 foi movido à força. Ninguém recebeu oferta de ataque de oportunidade.' })).toBeVisible();
       await expect(forced).not.toBeChecked();
       await expect(m.getByText('Ligado para o próximo arrasto')).toHaveCount(0);
       await expect(m.getByText('Esperando a reação do jogador de Pensantus')).toHaveCount(0);
       await expect.poll(async () => (await getEncounterRPC(m, campaignId)).combatants.find((c) => c.label === 'Goblin 1')?.col).toBe(9);
+      await dragsPastTheMovement(m, p, g1.id);
     } finally {
       await done();
     }

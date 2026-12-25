@@ -155,6 +155,32 @@ func (e *logEntry) forViewer(v combatViewer, byID map[string]playdb.Combatant) (
 	return &cp, true
 }
 
+// casterLine says the line is of an effect added, changed or ended by its caster, on others than the caster alone.
+func (e *logEntry) casterLine() bool {
+	return e.kind == playv1.CombatLogKind_COMBAT_LOG_KIND_EFFECT && e.ev.Lasting != nil && slices.Contains([]string{"added", "duration", "ended"}, e.ev.Lasting.Change) &&
+		!slices.Equal(e.ev.Lasting.Targets, []string{e.ev.Actor})
+}
+
+// sawCaster says a player reads such a caster: their own creature, or one they saw when the line was written.
+func (e *logEntry) sawCaster(c playdb.Combatant, v combatViewer) bool {
+	return v.owns(c) || !slices.ContainsFunc(e.ev.Lasting.CasterSeen, func(h effectSeen) bool { return h.unseenBy(e.ev.CoverUsers, v.userID) })
+}
+
+// readsCasterNow says the viewer reads the line's caster: the master, or a player by sawCaster, if present and not hidden.
+func (v combatViewer) readsCasterNow(e *logEntry, c playdb.Combatant) bool {
+	return v.master || c.ID != "" && !c.Hidden && e.sawCaster(c, v)
+}
+
+// unnamingCaster is such a line with no actor, for a player who does not see its caster.
+func (e *logEntry) unnamingCaster(v combatViewer, byID map[string]playdb.Combatant) *logEntry {
+	if !e.casterLine() || v.readsCasterNow(e, byID[e.ev.Actor]) {
+		return e
+	}
+	cp := *e
+	cp.ev.Actor = ""
+	return &cp
+}
+
 // exhaustionLogEffect is the effect part of an exhaustion line: it names every target, whoever reads it.
 func exhaustionLogEffect(l *lastingEvent, names func(string) string, byID map[string]playdb.Combatant) *playv1.CombatLogEffect {
 	le := &playv1.CombatLogEffect{SourceKey: l.Key, SourceNamePt: names(l.Key), ExhaustionLevel: l.Level, ExhaustionBefore: l.Before, Reason: l.Reason}

@@ -2,6 +2,7 @@ import { create } from '@bufbuild/protobuf';
 import { TestBed } from '@angular/core/testing';
 
 import {
+  AttackDistance,
   AttackOutcome,
   GetTurnOptionsResponseSchema,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
@@ -31,6 +32,12 @@ const sword = {
 };
 const choosable = { ...sword, figures: [first, two], figureInForce: first };
 
+const far = [
+  { distance: AttackDistance.BESIDE, fromFt: 0, toFt: 5 },
+  { distance: AttackDistance.IN_REACH, fromFt: 0, toFt: 30 },
+  { distance: AttackDistance.LONG, fromFt: 30, toFt: 120 },
+];
+
 const options = (attacks: Record<string, unknown>[]) =>
   create(GetTurnOptionsResponseSchema, {
     options: {
@@ -41,7 +48,17 @@ const options = (attacks: Record<string, unknown>[]) =>
     },
     attackTargets: attacks.map((a) => ({
       attackKey: a['key'] as string,
-      targets: [{ combatantId: 't', label: 'Vex', thrownFigure: a['thrown'] === true }],
+      distances: a['far'] ? far : [],
+      targets: [
+        {
+          combatantId: 't',
+          label: 'Vex',
+          thrownFigure: a['thrown'] === true,
+          atDistance: a['far']
+            ? far.map((d) => ({ ...d, thrownFigure: d.distance !== AttackDistance.BESIDE }))
+            : [],
+        },
+      ],
     })),
   });
 
@@ -190,6 +207,31 @@ describe('NpcCard: the damage figure of the chosen attack', () => {
     t.give([spear]);
     expect(t.el.querySelector('app-attack-figure .fig__pick')).toBeNull();
     expect(t.detail()).toContain('1d10 + 2 cortante');
+  });
+
+  it('says the dice of a throw once, whatever the distance, without a map', () => {
+    const javelin = {
+      ...sword,
+      damage: '2d6+2',
+      longRangeFt: 120,
+      melee: true,
+      appFigure: figure(DamageFigureKind.THROWN, '1d6+2'),
+      far: true,
+    };
+    const t = render([javelin]);
+    const said = () => t.plain(t.el).split('1d6 + 2 no lugar de 2d6 + 2').length - 1;
+    const pick = (i: number) => {
+      t.el.querySelectorAll<HTMLButtonElement>('app-distance-row [role="radio"]')[i].click();
+      t.fixture.detectChanges();
+    };
+    expect(said()).toBe(0);
+    expect(t.plain(t.el)).toContain('sem arremessar. 2d6 + 2.');
+    expect(t.detail()).toContain('2d6 + 2 cortante');
+    for (const chip of [1, 2]) {
+      pick(chip);
+      expect(said()).toBe(1);
+      expect(t.detail()).toContain('1d6 + 2 cortante');
+    }
   });
 
   it('words the form', () => {

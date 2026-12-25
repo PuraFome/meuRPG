@@ -18,6 +18,7 @@ import { openCombatPanel, openMap, openTurn } from './combat-layout';
 import { waitForEncounterRevision } from './revision-support';
 import { LIT, WIDTHS as SUN_WIDTHS, sunSpot as sunBar, mapCard as sunMapCard, paintStatus as sunPaintStatus, setSunlightRPC, shoot as shootSun, sunSwitch, sunlightTable, viewportOf as sunViewport } from './sunlight-support';
 import { expectScreenPasses, open, sizeOf } from './a11y-support';
+import { scanLight } from './light-walks';
 
 /**
  * The maps' screens (Etapa 5, MR-008, MR-009, MR-012, MR-028): "Novo mapa",
@@ -757,6 +758,40 @@ test('as armadilhas e os tesouros na sessão passam no axe e nas conferências d
   await scanTrapScreens(browser, 'light', 320);
 });
 
+// A form of the point's panel half filled: the question in place, and "Sair sem salvar?" with the screen turned to a phone's.
+async function scanHalfFilledForm(m: Page, table: { campaignId: string; mapId: string }, viewport: { width: number; height: number }, where: string): Promise<void> {
+  await createPointRPC(m, table.campaignId, table.mapId, { kind: 'SCENE', name: 'Salão do eco', xBp: 2000, yBp: 2000 });
+  const arca = await callRPC(m, 'meurpg.maps.v1.MapService/CreateMapPoint', { campaignId: table.campaignId, mapId: table.mapId, kind: 'MAP_POINT_KIND_TREASURE', name: 'Arca velha', xBp: 8000, yBp: 8000, treasureValuePo: 80 });
+  expect(arca.ok()).toBeTruthy();
+  await m.goto(editorRoute(table.campaignId, table.mapId));
+  await m.getByRole('region', { name: 'Pontos do mapa' }).getByRole('button', { name: /Salão do eco/ }).click();
+  await m.getByRole('button', { name: 'Adicionar pista' }).click();
+  await m.locator('app-clue-form textarea').fill('Uma moeda de prata');
+  await m.getByRole('radio', { name: 'Pintar' }).click();
+  await expect(m.getByRole('heading', { name: 'Descartar o que você escreveu?' })).toBeFocused();
+  await expectScreenPasses(m, `Descartar o que você escreveu? ${where}`);
+  await m.getByRole('button', { name: 'Continuar editando' }).click();
+  await m.getByRole('link', { name: 'Voltar para a campanha' }).click();
+  const ask = m.getByRole('dialog', { name: 'Sair sem salvar?' });
+  await expect(ask).toBeVisible();
+  await m.setViewportSize({ width: 390, height: 844 });
+  await expect(ask).toBeVisible();
+  await expectScreenPasses(m, `Sair sem salvar?, a tela virada para o celular ${where}`);
+  await ask.getByRole('button', { name: 'Continuar editando' }).click();
+  await expect(m.getByText('Pintar só no computador')).toBeVisible();
+  await expectScreenPasses(m, `Mapa no celular, com o editor guardado ${where}`);
+  // Another treasure's "Marcar como encontrado" with people chosen asks in the list.
+  await m.getByRole('button', { name: 'Marcar como encontrado: Baú de moedas' }).click();
+  await m.getByRole('group', { name: /Quem encontrou/ }).locator('label', { hasText: 'Pensantus' }).click();
+  await m.getByRole('button', { name: 'Marcar como encontrado: Arca velha' }).click();
+  await expect(m.getByRole('heading', { name: 'Descartar o que você escreveu?' })).toBeFocused();
+  await expectScreenPasses(m, `Descartar o que você escreveu?, na lista de pontos ${where}`);
+  await m.getByRole('button', { name: 'Descartar mudanças' }).click();
+  await m.getByRole('group', { name: /Quem encontrou Arca velha/ }).getByRole('button', { name: 'Voltar' }).click();
+  await m.setViewportSize(viewport);
+  await expect(m.locator('app-clue-form textarea')).toHaveValue('Uma moeda de prata');
+}
+
 // The map editor (slice 9.12, MR-034, MR-035, MR-036, MR-041, E9-01 and E9-02): painting with each tool, the in-place questions, the
 // fog's settings, the Luz, Armadilha and Tesouro panels in each state, the map with no grid, with a combat on it, "Ver como", and,
 // on a phone, the manage view with its fixed notice. Every state goes through axe and the alignment checks.
@@ -807,6 +842,18 @@ async function scanMapEditorScreens(browser: Browser, colorScheme: 'light' | 'da
       await expect(m.getByText('Pintar só no computador')).toBeVisible();
       await expectLoaded(m);
       await expectScreenPasses(m, `Mapa sem grade no celular ${where}`);
+      // The question about the name typed on the phone stays when the screen is turned to a computer's.
+      await m.getByRole('button', { name: 'Renomear' }).click();
+      await m.getByRole('textbox', { name: 'Nome do mapa' }).fill('Mapa sem grade, o porão');
+      await m.getByRole('link', { name: 'Voltar para a campanha' }).click();
+      const ask = m.getByRole('dialog', { name: 'Sair sem salvar?' });
+      await expect(ask).toBeVisible();
+      await expectScreenPasses(m, `Sair sem salvar?, o nome do mapa no celular ${where}`);
+      await m.setViewportSize({ width: 1024, height: 900 });
+      await expect(ask).toBeVisible();
+      await expectScreenPasses(m, `Sair sem salvar?, a tela virada para o computador ${where}`);
+      await ask.getByRole('button', { name: 'Continuar editando' }).click();
+      await m.setViewportSize(viewport);
       return;
     }
 
@@ -838,6 +885,7 @@ async function scanMapEditorScreens(browser: Browser, colorScheme: 'light' | 'da
     await expect(m.getByRole('heading', { name: /Salvar as mudanças em/ })).toBeFocused();
     await expectScreenPasses(m, `Salvar as mudanças? ${where}`);
     await m.getByRole('button', { name: 'Continuar editando' }).click();
+    await scanHalfFilledForm(m, table, viewport, where);
     await reopen();
     await list.getByRole('button', { name: /Brasa do altar/ }).click();
     await expect(m.getByRole('radiogroup', { name: 'Tipo de luz' })).toBeVisible();
@@ -1833,3 +1881,13 @@ test('o cartão do mapa do jogador mantém as duas metades iguais com um nome lo
     await player.close();
   }
 });
+
+for (const [colorScheme, width, place] of [
+  ['light', 1280, 'no tema claro, no desktop'],
+  ['dark', 1280, 'no tema escuro, no desktop'],
+] as const) {
+  test(`a ação marcada "Pela audição ou pelo olfato" passa no axe e nas conferências de layout ${place}`, { tag: ['@a11y', '@MR-036'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    await scanLight(browser, ['form'], colorScheme, width);
+  });
+}

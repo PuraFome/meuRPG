@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, viewChild } from '@angular/core';
 import type { Encounter } from '../../../../gen/meurpg/play/v1/combat_pb';
 import type { CombatViewReads } from './combat-view-reads';
 import { LegendaryNote } from './legendary-card/legendary-note';
@@ -23,6 +23,7 @@ export type CombatMasterNpcReads = Pick<
   | 'sheets'
   | 'state'
   | 'theatre'
+  | 'wideLayout'
 >;
 
 /** The card of the NPC on turn on the master's screen, with the offer's form and the legendary note in its slots. */
@@ -36,6 +37,13 @@ export type CombatMasterNpcReads = Pick<
 export class CombatMasterNpc {
   readonly reads = input.required<CombatMasterNpcReads>();
   readonly encounter = input.required<Encounter>();
+
+  private readonly card = viewChild(NpcCard);
+  /** What of the card the rail draws (`NpcCard.aside`), or `null` while the card draws everything itself. */
+  readonly aside = computed(() => {
+    const card = this.card();
+    return (card?.railed() && card.aside()) || null;
+  });
 
   /** "Ajudar" and "Esconder-se" of the card: the players' sheets, with the NPC (`id`) as the actor. */
   protected standardSheet(key: string, id: string): void {

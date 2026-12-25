@@ -123,9 +123,9 @@ func (*ambientDoneError) Error() string { return "the held action was replayed" 
 func (s *Service) writeAmbient(ctx context.Context, a *ambient, w combatWrite, do func(c *combatTx) (any, error)) (combatResult, error) {
 	c := a.c
 	kind, stamped, characterID := c.kind, c.stamped, c.characterID
-	warn := c.warn // the replayed action has rules of its own
-	defer func() { c.kind, c.stamped, c.characterID, c.warn = kind, stamped, characterID, warn }()
-	c.kind, c.characterID, c.warn = w.kind, nil, rulewarn.Collector{}
+	warn, own := c.warn, c.ownBefore // the replayed action has rules and notes of its own
+	defer func() { c.kind, c.stamped, c.characterID, c.warn, c.ownBefore = kind, stamped, characterID, warn, own }()
+	c.kind, c.characterID, c.warn, c.ownBefore = w.kind, nil, rulewarn.Collector{}, nil
 	before := c.endedMark() // what the answers of the windows ended stays with the answer's event
 	restoreFell := c.setFellAside()
 	defer restoreFell()
@@ -152,8 +152,14 @@ func (s *Service) writeAmbient(ctx context.Context, a *ambient, w combatWrite, d
 	if st := c.replay; st != nil && st.reduction > 0 && ev.Contest == nil {
 		ev.CutGroup, ev.CutTotal = st.hold.GroupID, st.rolledTotal() // a damage keeps what was rolled, 0 for any other
 	}
+	ev.OwnBefore = c.ownBefore
 	// The event of the replayed action carries no key: the request's own key
 	// belongs to the event that held it.
+	said, err := sayDropped(ctx, c, w.kind, ev)
+	if err != nil {
+		return combatResult{}, err
+	}
+	ev, _ = said.(actionEvent) // the same event, with who fell in it
 	if err := insertEvent(ctx, c, w.kind, &w.m.UserID, nil, c.keepRules(c.takeEnded(before, ev))); err != nil {
 		return combatResult{}, err
 	}
