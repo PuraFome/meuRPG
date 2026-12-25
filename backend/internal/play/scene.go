@@ -600,8 +600,8 @@ type sceneViewing struct {
 	hidden    map[string]bool // the actions the master hid, for a player's view: their rolls are not told
 }
 
-// hideActions takes the actions the master hid out of a player's view of the scene, and remembers
-// them, so their rolls leave it too (RN-10): the player reads the scene as if they did not exist.
+// hideActions takes what is the master's alone out of a player's copy of the scene (RN-10): the actions
+// the master hid, remembered so their rolls leave it too, and the mark "Pela audição ou pelo olfato".
 func (v *sceneViewing) hideActions() {
 	v.hidden = map[string]bool{}
 	v.scene.Actions = slices.DeleteFunc(slices.Clone(v.scene.Actions), func(a link.SceneAction) bool {
@@ -610,10 +610,10 @@ func (v *sceneViewing) hideActions() {
 		}
 		return a.Hidden
 	})
+	for i := range v.scene.Actions {
+		v.scene.Actions[i].NotBySight = false
+	}
 }
-
-// marksNotBySight says the viewer reads the action's "Pela audição ou pelo olfato", the master's alone (RN-10).
-func (v *sceneViewing) marksNotBySight(a link.SceneAction) bool { return v.master && a.NotBySight }
 
 // viewingCharacter finds the caller's own character and what it adds to each action.
 func (s *Service) viewingCharacter(ctx context.Context, v *sceneViewing) error {
@@ -661,7 +661,7 @@ func (s *Service) sceneActionViews(ctx context.Context, v *sceneViewing) ([]*pla
 		view := &playv1.SceneActionView{
 			Id: a.ID, Key: a.Key, Name: a.Name, CheckName: s.roster.SceneCheckName(a.Key),
 			MaxAttempts: clamp32(a.MaxAttempts, 0, maxSceneAttempts), Hidden: a.Hidden,
-			NotBySight: v.marksNotBySight(a),
+			NotBySight: a.NotBySight,
 		}
 		if v.sees {
 			view.Dc = clamp32(a.DC, 0, maxSceneDC)
