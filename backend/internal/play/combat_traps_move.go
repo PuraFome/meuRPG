@@ -124,7 +124,7 @@ func (th *trapHook) fireAll(ctx context.Context, c *combatTx, kind string, made 
 		if err := th.s.releaseLeavers(ctx, c); err != nil {
 			return own, err
 		}
-		own = c.takeEnded(mark, own).(actionEvent)
+		own, _ = c.takeEnded(mark, own).(actionEvent)
 	}
 	for _, trap := range th.entered {
 		before := c.ownBefore // the event written below keeps the notes of what came before this firing

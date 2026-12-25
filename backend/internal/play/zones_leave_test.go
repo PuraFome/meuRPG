@@ -147,7 +147,8 @@ func TestWebLetsGoOfWhoIsPushedOrTeleportedOut(t *testing.T) {
 		c.mustCastArea(t, c.ana, "Pensantus", webSpell, slotOfLevel(2), at(18, 3), nil)
 		c.wantWebbed(t, "Goblin", true)
 		c.nextTurnOf(t, "Pensantus")
-		return c, c.get(t, c.master)
+		now := c.get(t, c.master)
+		return c, now
 	}
 	t.Run("push", func(t *testing.T) {
 		t.Parallel()

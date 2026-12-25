@@ -263,7 +263,8 @@ func TestWebStopsAMountWithItsRider(t *testing.T) {
 		c.mustMove(t, c.master, "Toren", 5, 7)
 		c.mustMove(t, c.master, "Ogro", 12, 7)
 		c.sitOn(t, "Goblin", "Ogro")
-		return c, c.passTo(t, e, "Ogro")
+		e = c.passTo(t, e, "Ogro")
+		return c, e
 	}
 	t.Run("both asked", func(t *testing.T) {
 		t.Parallel()

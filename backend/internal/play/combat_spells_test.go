@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -1755,10 +1756,11 @@ func (a *armed) snapshot(t *testing.T) string {
 	t.Helper()
 	enc := a.get(t, a.master)
 	enc.Revision = 0
-	for _, w := range enc.GetReactionWindows() { // an undo starts a window's wait again: only whether it has a start is compared
-		w.OpenMs = 0
-		if w.OpenedAt != nil {
-			w.OpenedAt = &timestamppb.Timestamp{}
+	// An undo starts a window's wait again, so a fresh start (under 1 s on the clock) is compared only as one there is; a stale
+	// one is compared whole.
+	for _, w := range enc.GetReactionWindows() {
+		if w.OpenedAt != nil && w.OpenMs < time.Second.Milliseconds() {
+			w.OpenedAt, w.OpenMs = &timestamppb.Timestamp{}, 0
 		}
 	}
 	out := asJSON(t, enc)

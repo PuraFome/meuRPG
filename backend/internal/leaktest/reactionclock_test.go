@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1/playv1connect"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 )
 
@@ -21,6 +22,21 @@ func TestTheAgeOfAWindowReachesOnlyWhoAnswersIt(t *testing.T) {
 		for _, p := range []*person{w.master, w.caio} { // the positive control
 			if !contains(after[p], `"openedAt"`) || bytes.Equal(after[p], before[p]) {
 				t.Errorf("%s, who answers, does not read the window's age", p.name)
+			}
+		}
+	})
+	t.Run("an offer of Caio's", func(t *testing.T) {
+		rt := skeletonProvokes(t)
+		before := rt.offerBytes(rt.master, rt.caio, rt.ana)
+		if _, err := rt.pool.Exec(t.Context(), `UPDATE opportunity_offers SET created_at = created_at - INTERVAL '1 hour'`); err != nil {
+			t.Fatal(err)
+		}
+		after := rt.offerBytes(rt.master, rt.caio, rt.ana)
+		requireNoAge(t, rt.ana, after[rt.ana])
+		requireSame(t, rt.ana, before[rt.ana], after[rt.ana])
+		for _, p := range []*person{rt.master, rt.caio} { // the positive control
+			if !contains(after[p], `"openedAt"`) || bytes.Equal(after[p], before[p]) {
+				t.Errorf("%s, who answers, does not read the offer's age", p.name)
 			}
 		}
 	})
@@ -58,6 +74,16 @@ func (w *world) haloBytes(readers ...*person) map[*person][]byte {
 		for _, r := range w.haloReads(p) {
 			out[p] = append(out[p], r.body...)
 		}
+	}
+	return out
+}
+
+// offerBytes is what each of the readers reads of the combat of the offer, as bytes.
+func (rt *rollsTable) offerBytes(readers ...*person) map[*person][]byte {
+	rt.t.Helper()
+	out := map[*person][]byte{}
+	for _, p := range readers {
+		out[p] = p.call(playv1connect.CombatServiceGetEncounterProcedure, &playv1.GetEncounterRequest{CampaignId: rt.campaign}).body
 	}
 	return out
 }

@@ -222,9 +222,9 @@ func TestRN10_TheEndOfAFightOnAMapReachesAPlayerWhoseCopyCountsAhead(t *testing.
 	ears := openEars(t, f.armed)
 	// Writes that log several lines each put a player's count ahead of the revision: here the revision is put behind it.
 	f.execSQL(t, `UPDATE encounters SET revision = 1 WHERE id = $1`, e.GetId())
-	copied, real := f.get(t, f.caio).GetRevision(), f.get(t, f.master).GetRevision()
-	if copied <= real {
-		t.Fatalf("Toren's player's copy counts %d and the combat %d: the copy is not ahead", copied, real)
+	copied, counted := f.get(t, f.caio).GetRevision(), f.get(t, f.master).GetRevision()
+	if copied <= counted {
+		t.Fatalf("Toren's player's copy counts %d and the combat %d: the copy is not ahead", copied, counted)
 	}
 	f.endCombat(t, e)
 	m, a, b := ears.heard(t)

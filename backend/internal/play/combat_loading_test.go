@@ -28,7 +28,8 @@ func newLoading(t *testing.T, goblinCol int32, weapons ...string) (*archery, *pl
 		a.pens = a.ana.hero(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 1, scores, nil, []string{fireBolt})
 		a.bri = a.bia.hero(t, a.campaignID, "Brisa", "class:fighter", "race:human", 2, scores, []string{rapier}, nil)
 	})}
-	return s, s.fight(t, goblinCol)
+	e := s.fight(t, goblinCol)
+	return s, e
 }
 
 func (s *archery) mustShoot(t *testing.T, e *playv1.Encounter, keys ...string) {
