@@ -170,7 +170,7 @@ The window closes by itself, with the reason told to its reactor alone.
 That happens when the readier is defeated or incapacitated, spends its reaction elsewhere, or the row stops waiting.
 A change that ends the row (a held spell broken, a readier defeated) closes its window in the same call, a correction to 0 hit points too: the table does not wait for it.
 
-The automatic pass of 30 s counts on the master's screen from when the window opened.
+The automatic pass of 30 s counts from when the window's turn came, by the server's clock (`opened_at`, `open_ms`); the master's screen sends it.
 It can pass a window whose player is still choosing a square for a move, or a target: the row is then ignored.
 The readier's player sets the mark (`MarkReactionRolling`) on the first touch of the list of creatures or the darts in the window, or on entering the map.
 The player can clear it, and the master's wait is 120 s from `wait_began_at`, not the 30 s of the window.

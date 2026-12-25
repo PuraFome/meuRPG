@@ -1594,7 +1594,11 @@ A ação em espera aguarda até a janela ser respondida, e é descartada se não
 O turno espera pelas janelas abertas.
 Um jogador lê só as próprias janelas, e os números do gatilho (um total de ataque, uma classe de armadura, um dano) são do mestre.
 
-- **Uma reação opcional que o jogador não responde passa depois de 30 segundos** (Escudo Arcano, Esquiva Sobrenatural, a conjuração da Repreensão Infernal, Contramágica, Palavras de Interrupção, Defletir Projéteis, Proteção, Queda Suave, Queda Lenta, uma ação preparada que o mestre disparou, uma característica com reação cujo gatilho aconteceu e um ataque de oportunidade oferecido a um jogador). A tela do mestre a conta ("Passa sozinho em N s"), o aviso do jogador diz "Se você não responder, passa sozinho em N s.". Nunca um teste de resistência, uma disputa nem o teste do mestre.
+- **Uma reação opcional que o jogador não responde passa depois de 30 segundos** (Escudo Arcano, Esquiva Sobrenatural, a conjuração da Repreensão Infernal, Contramágica, Palavras de Interrupção, Defletir Projéteis, uma manobra que reduz o dano, Proteção, Queda Suave, Queda Lenta, uma ação preparada que o mestre disparou, uma característica com reação cujo gatilho aconteceu e um ataque de oportunidade oferecido a um jogador). A tela do mestre a conta ("Passa sozinho em N s"), o aviso do jogador diz "Se você não responder, passa sozinho em N s.". Nunca um teste de resistência, uma disputa nem o teste do mestre.
+  Os 30 segundos contam a partir de quando chegou a vez da janela, no relógio do servidor: recarregar, outra aba ou ler o combate de novo não os recomeça.
+  Depois de 10 segundos a pergunta também é do mestre (MR-053), e a contagem segue.
+  Uma janela perguntada de novo, depois de um desfazer, espera os seus 30 segundos outra vez.
+  A tela do mestre envia o passe: sem nenhuma página do mestre na sessão a janela espera, e passa quando uma abrir, se o tempo tiver acabado.
 - **Um jogador que está rolando ganha mais tempo.** Enquanto o jogador rola um dado físico, a janela espera até 2 minutos: "Você está rolando: a mesa espera 2 min", e o mestre lê "Rolando… passa sozinho em N s". O mestre pode passá-la antes.
   O mestre que responde pela janela de uma ação preparada do jogador também rola ali, no app ou digitando as faces, seja qual for o modo de dados da mesa; enquanto esse passo está aberto na tela do mestre, essa tela não passa a janela sozinha.
   A mesma espera vale para o jogador que escolhe os alvos ou os dardos de uma magia preparada.

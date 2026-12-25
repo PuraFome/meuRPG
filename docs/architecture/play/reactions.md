@@ -407,26 +407,27 @@ A screen that sends another key passes the window as the master's own tap.
 
 An optional reaction a player does not answer passes after 30 seconds.
 The server keeps no timer.
-The master's screen (`core/combat/reaction-autopass.ts`, driven by `combat-view`) keeps the clock.
-It remembers when it first saw each open window waiting for its player (`reactor_is_player`, `answer_now`).
-The kinds are Shield, Uncanny Dodge, Hellish Rebuke (the cast), Counterspell, Cutting Words, Deflect Missiles, Protection, Feather Fall, Slow Fall, Readied action and Reaction feature.
+The master's screen (`core/combat/reaction-autopass.ts`, driven by `combat-view`) sends the pass.
+It runs a clock only for a window that came with `opened_at`, so the server alone says which kinds pass.
+The time is the server's (`core/combat/wait-age.ts`): `open_ms` as read, plus the time since that read on the screen's monotonic clock, never the device's clock set against the server's.
+So a reload, another tab, a sheet that opens late and a re-read count the same, and `unanswered` does not stop the count.
 After `AUTO_PASS_SECONDS` (30) it sends the same `AnswerReaction` "Deixar passar" the master can tap.
-Its idempotency key is the window's id with every hex digit flipped but the version and the variant ones (`autoPassKey`: the server takes only a UUID), so two tabs or a retry never answer twice.
+Its idempotency key is made of the window's id and `opened_at` (`autoPassKey`, the same as `autopass.Key`), so two tabs or a retry never answer twice, and a window that waits again is a new pass.
+With no master's page on the session nothing is sent: the server keeps no timer.
 The same pass and a player's "Usar" can reach the server together: the first answer wins, the other is refused (`failed_precondition`) and nothing is spent twice.
 A refusal because it was answered meanwhile is ignored.
-Saving throws (`CONCENTRATION_SAVE`, `EFFECT_SAVE`, the Hellish Rebuke second step), contests and the master's check never auto-pass.
-An NPC's window never auto-passes, a READIED one included.
-A reload starts the 30 s again (in memory only).
+Saving throws, contests, the master's check and an NPC's window never come with `opened_at`.
 The server records a pass that came alone: the master's call with the window's auto-pass key.
 It tells it, with the closed window, to the master and the window's reactor alone.
 The screens say "Passou sozinho" from that record, never from their own clock.
-The player's prompt only shows the countdown; their client never answers by itself.
-The same clock passes the opportunity attack offers a player's character answers (`core/combat/auto-pass.ts`, with `SkipOpportunity`).
-It leaves out an offer whose attack was made and waits, on the reactor's own question or on a window of that roll, and counts 30 s again if the attack stops waiting and the offer stays.
+The player's sheets count from the same two fields; their client never answers by itself.
+The same clock passes the opportunity attack offers a player's character answers (`core/combat/auto-pass.ts`, with `SkipOpportunity`), from the offer's own `REACTION_KIND_OPPORTUNITY` entry.
+It leaves out an offer whose attack was made and waits, on the reactor's own question or on a window of that roll.
 
 **The player is rolling.** A physical die takes longer than 30 s to find, roll and type, so when a player taps "Usar" on an optional reaction and moves to the die step, their screen calls `MarkReactionRolling` (the reactor's player alone; others get `permission_denied`).
 It is idempotent, writes no event or log line, and stores `rolling` in the window's `trigger` JSON.
-The window then carries `rolling` for the master and the reactor, and the master's clock (`AutoPassClock`) restarts the wait from when it first saw the mark with `ROLLING_WAIT_SECONDS` (120), still bounded: after it the window passes like any other, and the master can pass it by hand at any time.
+The window then carries `rolling` and `wait_began_at` for the master and the reactor, and the wait is `ROLLING_WAIT_SECONDS` (120): 120 s less the smaller of `waited_ms` and `open_ms`, and less the time since the read.
+It is still bounded: after it the window passes like any other, and the master can pass it by hand at any time.
 The player reads the same countdown on the die step; the master's card reads "Rolando… passa sozinho em N s".
 If the call fails the roll goes on with the 30 s clock.
 

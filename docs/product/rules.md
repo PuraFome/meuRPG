@@ -1594,7 +1594,11 @@ The held action waits until the window is answered, and is dropped if it can no 
 The turn waits for open windows.
 A player reads only their own windows, and the numbers of the trigger (an attack total, an armor class, a damage) are the master's.
 
-- **An optional reaction a player does not answer passes after 30 seconds** (Shield, Uncanny Dodge, Hellish Rebuke's cast, Counterspell, Cutting Words, Deflect Missiles, Protection, Feather Fall, Slow Fall, a readied action the master fired, a reaction feature whose trigger happened and an opportunity attack offered to a player). The master's screen counts it ("Passa sozinho em N s"), the player's prompt reads "Se você não responder, passa sozinho em N s.". Never a saving throw, a contest or the master's check.
+- **An optional reaction a player does not answer passes after 30 seconds** (Shield, Uncanny Dodge, Hellish Rebuke's cast, Counterspell, Cutting Words, Deflect Missiles, a maneuver that reduces damage, Protection, Feather Fall, Slow Fall, a readied action the master fired, a reaction feature whose trigger happened and an opportunity attack offered to a player). The master's screen counts it ("Passa sozinho em N s"), the player's prompt reads "Se você não responder, passa sozinho em N s.". Never a saving throw, a contest or the master's check.
+  The 30 seconds count from when the window's turn came, on the server's clock: a reload, another tab or reading the combat again does not start them over.
+  After 10 seconds the question is also the master's (MR-053), and the count goes on.
+  A window asked again, after an undo, waits its 30 seconds again.
+  The master's screen sends the pass: with no master's page on the session the window waits, and passes when one opens if its time is up.
 - **A player who is rolling gets longer.** While the player rolls a physical die, the window waits up to 2 minutes: "Você está rolando: a mesa espera 2 min", and the master reads "Rolando… passa sozinho em N s". The master can pass it sooner.
   The master answering a readied action for the player rolls there too, in the app or typing the faces, whatever the table's dice mode; while that step is open on the master's screen, that screen does not pass the window by itself.
   The same wait is for a player choosing the targets or the darts of a held spell.
