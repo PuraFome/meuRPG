@@ -27,3 +27,18 @@ export function followCastWait(
     }
   });
 }
+
+/** The one way out of a sheet that waits: the close button it has, outlined, and filled once the answer came. `null` with
+ * nothing held. */
+export function waitExit(
+  wait: CastWaitWatch,
+  closeLabel: string,
+  answeredLabel: string,
+): { readonly look: 'filled' | 'outlined'; readonly label: string } | null {
+  if (!wait.held()) {
+    return null;
+  }
+  return wait.answered()
+    ? { look: 'filled', label: answeredLabel }
+    : { look: 'outlined', label: closeLabel };
+}

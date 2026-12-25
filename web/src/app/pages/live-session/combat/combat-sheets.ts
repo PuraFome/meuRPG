@@ -209,7 +209,13 @@ export class CombatSheets {
       campaignId: this.ctx.campaignId(),
       casterName: own.label,
       classes: npc ? '' : this.ctx.casterClasses(),
-      combat: { encounterId: e.id, casterId: own.id, round: e.round, state: this.ctx.state() },
+      combat: {
+        encounterId: e.id,
+        casterId: own.id,
+        round: e.round,
+        state: this.ctx.state(),
+        master: this.ctx.isMaster(),
+      },
       casterCharacterId: own.characterId,
       reload: signal(0),
     }).subscribe({ complete: npc?.closed });
@@ -424,25 +430,25 @@ export class CombatSheets {
     if (!e || !own) {
       return;
     }
-    const data: SummonSheetData = {
-      campaignId: this.ctx.campaignId(),
-      characterId: own.characterId,
-      spellKey: key,
-      combat: {
-        encounterId: e.id,
-        casterId: own.id,
-        diceMode: this.ctx.diceMode(),
-        preference: this.ctx.preference(),
-        state: this.ctx.state(),
-        concentrating: own.concentrationSpellNamePt,
-      },
-    };
     openSheet<SummonSheet, SummonSheetData, unknown>(
       this.ctx.dialog,
       this.ctx.bottomSheet,
       SummonSheet,
       {
-        data,
+        data: {
+          campaignId: this.ctx.campaignId(),
+          characterId: own.characterId,
+          spellKey: key,
+          combat: {
+            encounterId: e.id,
+            casterId: own.id,
+            diceMode: this.ctx.diceMode(),
+            preference: this.ctx.preference(),
+            state: this.ctx.state(),
+            concentrating: own.concentrationSpellNamePt,
+            master: this.ctx.isMaster(),
+          },
+        },
         ariaLabel: `Conjurar ${name}`,
         labelledBy: 'summon-t',
         width: '560px',
