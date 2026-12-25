@@ -7,11 +7,12 @@ import { ELOWEN, sheetQuestionTable, shoveSheetTable } from './sheet-question-su
 // A question that waits for a player shows over their open character sheet (RN-31): a player who reads a spell in the middle of a
 // fight learns that everybody waits for them, and "Responder" takes them to it.
 
-/** Opens the sheet, and waits until it has read the fight: only then does "no strip" say something. */
+/** Opens the sheet, and waits until it has read the fight and drawn it: only then does "no strip" say something. */
 async function openSheetWithTheFight(p: Page, sheet: string): Promise<void> {
   const fight = p.waitForResponse((r) => r.url().endsWith('/meurpg.play.v1.CombatService/GetEncounter') && r.ok());
   await p.goto(sheet);
-  await fight;
+  await (await fight).finished();
+  await p.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))));
 }
 
 test(
