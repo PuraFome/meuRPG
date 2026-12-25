@@ -31,7 +31,7 @@ func (a *armed) wantCured(t *testing.T, e *playv1.Encounter, when, label, key st
 	t.Helper()
 	a.wantHas(t, when, label, key, false)
 	a.wantOwn(t, e, when, label)
-	if n := len(a.rowsOf(t, `SELECT id::text FROM combatant_states WHERE combatant_id = $1 AND $2 = ANY(condition_keys)`, a.id(t, label), key)); n != 0 {
+	if n := len(a.rowsOf(t, `SELECT id::text FROM combatant_states WHERE combatant_id = $1 AND $2::text = ANY(condition_keys)`, a.id(t, label), key)); n != 0 {
 		t.Errorf("%s: %d effects still give %s", when, n, key)
 	}
 }
