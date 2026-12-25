@@ -21,6 +21,8 @@ import { duplicateField, goblinsAway, nextTurnOfPensantus, openCombatCast, spell
 import { castSheet, choiceCard, openCastOf, pickChoice, pickSlotRadio, pickTargetOf, shareRays, tableForCasting, tableForRays } from './casting-support';
 import { pickRadio } from './move-support';
 import { salvia, salviaSheet } from './creatures-combat-support';
+import { combatWithTwoDown } from './revivify-support';
+import { openNpcCard } from './npc-spells-support';
 import { tableForMaps } from './maps-support';
 import { authStatePath, callRPC, characterRpcBody, layoutSize, newSignedInContext, pensantus, openActionTab, openCombatLog, viaTargetList } from './support';
 import { FAVOR_WIDTHS, favorShotScale, favorViewport, shootFavor } from './favor-support';
@@ -2194,6 +2196,85 @@ for (const width of [320, 390, 1280]) {
     test(`a magia que espera passa no axe e nas conferências de layout no tema ${theme}, em ${width}px`, { tag: ['@a11y', '@RN-31'] }, async ({ browser }) => {
       test.setTimeout(240_000);
       await scanWaitingCast(browser, scheme, width);
+    });
+  }
+}
+
+/** The wait in the three other sheets (RN-31): the player's Revivificar, the player's summon, and the master's area cast. */
+async function scanOtherWaitingCasts(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const viewport = { width, height: 900 };
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  const where = `(${colorScheme}, ${width}px)`;
+  const campaigns: string[] = [];
+  const fight = async (name: string, options: Parameters<typeof tableForCombat>[5], label: string, mage: number) => {
+    const table = await tableForCombat(m, p, `Acessibilidade ${name} ${Date.now()}`, true, true, options);
+    campaigns.push(table.campaignId);
+    const faces = { [label]: 18, 'Capitão Goblin': 12, 'Goblin 1': 5, 'Goblin 2': 4, Mago: mage };
+    const enc = await beginAttackCombatRPC(m, table, faces, { ...attackCombatSquares, Mago: [8, 8] }, [], ['monster:mage']);
+    return { campaignId: table.campaignId, enc };
+  };
+  try {
+    await m.goto('/');
+    await p.goto('/');
+
+    const { table: fallen } = await combatWithTwoDown(m, p, 'Acessibilidade espera, Revivificar', true);
+    campaigns.push(fallen.campaignId);
+    await openSessionPage(p, fallen.campaignId);
+    await openActionTab(p, 'Magias');
+    await p.getByRole('button', { name: 'Conjurar Revivificar' }).click();
+    const revive = p.getByRole('dialog', { name: 'Revivificar' });
+    await revive.getByRole('button', { name: 'Próximo' }).click();
+    await revive.getByText('Tenho os diamantes', { exact: true }).click();
+    await revive.getByRole('button', { name: 'Conjurar Revivificar' }).click();
+    await expect(revive.getByText('Esperando o mestre')).toBeVisible();
+    await expect(revive).not.toContainText(/Contramágica|Mago|reação/);
+    await expectScreenPasses(p, `Revivificar, a magia que espera ${where}`);
+
+    const called = await fight('espera, convocar', { build: salvia, sheet: salviaSheet }, 'Sálvia', 1);
+    await openSessionPage(p, called.campaignId);
+    await openActionTab(p, 'Magias');
+    await p.getByRole('button', { name: 'Conjurar Animais' }).click();
+    const summon = p.locator('mat-dialog-container, mat-bottom-sheet-container');
+    await summon.locator('label', { hasText: /2\s+feras\s+de\s+ND\s+1\s/ }).click();
+    await summon.getByRole('button', { name: 'Escolher Lobo', exact: true }).click();
+    await summon.getByRole('button', { name: 'Mais Lobo', exact: true }).click();
+    await summon.getByRole('button', { name: 'Conjurar Animais', exact: true }).click();
+    await expect(summon.getByText('Esperando o mestre')).toBeVisible();
+    await expect(summon).not.toContainText(/Contramágica|Mago|reação/);
+    await expectScreenPasses(p, `Conjurar Animais, a magia que espera ${where}`);
+
+    // The master's: the Mago casts, and a player's character may answer. Only the master reads for whom the spell waits.
+    const wizard = { knownSpellKeys: ['spell:counterspell'], preparedSpellKeys: ['spell:counterspell'] };
+    const burning = await fight('espera, a área do mestre', { build: { ...pensantus, name: 'Elowen', level: 5 }, sheet: wizard }, 'Elowen', 20);
+    const card = await openNpcCard(m, burning.campaignId, burning.enc.combatants.find((c) => c.label.startsWith('Mago'))!.label);
+    await card.getByRole('tab', { name: /^Magias/ }).click();
+    await card.locator('[data-group="l3"]').click();
+    await card.getByRole('button', { name: /^Conjurar Bola de Fogo, 3º nível/ }).click();
+    const area = m.getByRole('dialog', { name: /conjura Bola de Fogo/ });
+    await area.getByRole('button', { name: 'Centrar em…' }).click();
+    await area.getByRole('listbox', { name: 'Centrar em…' }).getByRole('option', { name: /Goblin 2/ }).click();
+    await area.getByRole('button', { name: 'Confirmar local' }).click();
+    await area.getByRole('button', { name: 'Conjurar Bola de Fogo' }).click();
+    await expect(area.getByText('Esperando a reação de Elowen')).toBeVisible();
+    await expect(area.getByRole('button', { name: /^Conjurar|Mudar o local/ })).toHaveCount(0);
+    await expectScreenPasses(m, `A área do mestre, a magia que espera ${where}`);
+  } finally {
+    for (const id of campaigns) {
+      await endOpenSessionRPC(m, id);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const width of [320, 390, 1280]) {
+  for (const [scheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as const) {
+    test(`a espera em Revivificar, em convocar e na área do mestre passa no axe e nas conferências de layout no tema ${theme}, em ${width}px`, { tag: ['@a11y', '@RN-31'] }, async ({ browser }) => {
+      test.setTimeout(300_000);
+      await scanOtherWaitingCasts(browser, scheme, width);
     });
   }
 }
