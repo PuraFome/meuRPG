@@ -43,7 +43,9 @@ async function beside(browser: Browser, name: string, first: 'Pensantus' | 'Capi
 
 /** Types the pair of a roll with advantage, and reads that the higher one counted. */
 async function typePair(page: Page, sheet: Locator): Promise<void> {
-  await expect(sheet.getByText('Vantagem', { exact: true }).first()).toBeVisible();
+  const why = sheet.getByRole('list', { name: 'Por que o app sugere Vantagem' });
+  await expect(why).toContainText('Vantagem');
+  await expect(why).toContainText('Derrubado');
   await sheet.getByRole('button', { name: 'Digitar o resultado' }).click();
   await sheet.getByLabel('Primeiro d20').fill('2');
   await sheet.getByLabel('Segundo d20').fill('3');
@@ -55,7 +57,8 @@ test('o jogador digita o par de um ataque de oportunidade com vantagem, no celul
   test.setTimeout(240_000);
   const { p, walk, done } = await beside(browser, 'Par do jogador', 'Capitão Goblin');
   try {
-    await walk('Capitão Goblin', 8, 7);
+    // Pensantus stands at 5,7: one square, crawling, takes the Capitão out of his reach.
+    await walk('Capitão Goblin', 7, 7);
     await p.getByRole('alertdialog', { name: 'Ataque de oportunidade' }).getByRole('button', { name: 'Atacar com Adaga' }).click();
     await typePair(p, p.getByRole('dialog', { name: 'Ataque de oportunidade com Adaga' }));
   } finally {
@@ -69,7 +72,8 @@ test('o mestre digita o par do ataque de oportunidade de um NPC com vantagem', {
   try {
     await walk('Pensantus', 3, 7);
     await m.getByRole('group', { name: 'Ataque de oportunidade de Capitão Goblin' }).getByRole('button', { name: 'Atacar com Cimitarra' }).click();
-    await typePair(m, m.getByRole('dialog', { name: 'Ataque de oportunidade com Cimitarra' }));
+    // From a tablet up the dialog is named by its title, which changes while the dice are typed.
+    await typePair(m, m.getByRole('dialog', { name: /^(Ataque de oportunidade · Cimitarra|Digite o resultado do dado)$/ }));
   } finally {
     await done();
   }
