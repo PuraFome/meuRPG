@@ -153,7 +153,6 @@ test(
       await expect(blocks.first()).toContainText('O Lobo atroz 1 caiu na armadilha Fosso escondido.');
       await expect(blocks.first().locator('.tile').nth(1)).not.toContainText('15,0 m de 15,0 m');
       await expect(blocks.nth(1).locator('.tile').nth(1)).toContainText('15,0 m');
-      await proneWolfStandsUp(m, p, t, campaignId);
 
       await p.getByRole('button', { name: 'Atacar com Mordida: Lobo atroz 2' }).click();
       // The dialog's name is its title, which changes while a number is typed: the page has one dialog open.
@@ -181,6 +180,7 @@ test(
       await expect(blocks.nth(1)).not.toContainText('Falta rolar o dano');
       await expect(blocks.nth(1).locator('.tile').first()).toContainText('Usada');
       await expect(blocks.first().locator('.tile').first()).toContainText('Disponível');
+      await proneWolfStandsUp(m, p, t, campaignId);
 
       // One button ends both parts: it asks first, says what is left, "Voltar" has the focus and the tabs wait.
       await p.getByRole('button', { name: 'Encerrar a parte dos Lobos' }).click();

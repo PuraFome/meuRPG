@@ -3,6 +3,7 @@ import { test } from './diagnostics';
 
 import { combatRPC, getEncounterRPC, passTurnsTo, passTurnsToAndWait, tableForCombat, waitTurnLeaves } from './combat-support';
 import { grog, pipo, rollsTable, vex } from './combat-rolls-support';
+import { openOrderRow } from './combat-layout';
 import { endOpenSessionRPC, openSessionPage } from './live-session-support';
 import { beginPlacedCombatRPC, orla, orlaSheet } from './rests-support';
 import { callRPC, newSignedInContext, openActionTab, openCombatLog, viaTargetList } from './support';
@@ -118,6 +119,7 @@ test('a fúria do bárbaro corta o dano pela metade e o mestre vê o passo da re
     await expect(card.getByRole('button', { name: /Aplicar \d+ de dano/ })).toHaveCount(0);
     await passTurnsToAndWait(m, campaignId, 'Grog', [m, p]);
     const row = m.locator(`app-order-list li.row[data-combatant="${id('Grog')}"]`);
+    await openOrderRow(m, 'Grog');
     await expect(row).toContainText('Em fúria');
     await p.getByRole('button', { name: 'Encerrar fúria' }).click();
     await expect(p.getByText('Em fúria', { exact: true })).toHaveCount(0);
@@ -149,14 +151,15 @@ test(
       await expect(sheet.getByText('O mestre ainda não disse se acertou.')).toBeVisible();
       await expect(sheet.getByRole('button', { name: 'Ficar com o 1' })).toBeVisible();
 
-      // After a reload the question waits under "Responder", and the master reads it in the roller's row.
+      // After a reload the question opens by itself; closed, it waits under "Responder", and the master reads it in the roller's row.
       await p.reload();
+      await expect(sheet.getByRole('heading', { name: 'Tirou 1: rolar de novo?' })).toBeVisible();
+      await sheet.getByRole('button', { name: 'Fechar' }).first().click();
+      await expect(sheet).toHaveCount(0);
       const waiting = p.getByTestId('lucky-pending');
       await expect(waiting).toContainText('tirou 1, rolar de novo?');
       await openSessionPage(m, campaignId);
       await expect(m.getByRole('region', { name: 'Tirou 1: rolar de novo?' }).getByText(/Pipo (responde primeiro|não respondeu)/)).toBeVisible();
-      // "Responder" needs the turn's options, which the attack's button shows are read.
-      await expect(p.getByRole('button', { name: /^Atacar com Machado de batalha/ })).toBeVisible();
       await waiting.getByRole('button', { name: 'Responder' }).click();
       await sheet.getByRole('button', { name: 'Digitar o resultado' }).click();
       await sheet.getByLabel(/Role 1d20 de novo/).fill('15');

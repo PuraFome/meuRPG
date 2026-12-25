@@ -474,9 +474,10 @@ async function playerWatchesMapMove(m: Page, p: Page, campaignId: string, goblin
   const open = p.locator('app-move-page');
   await expect(open.getByText(/Goblin 2, coluna 15, linha 11/)).toHaveCount(1);
   const now = await getEncounterRPC(m, campaignId);
-  const moved = await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: now.id, combatantId: goblinId, col: 13, row: 10 });
-  await waitForEncounterRevision([m, p], moved);
+  await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: now.id, combatantId: goblinId, col: 13, row: 10 });
+  // A move on a map gives no new revision: the wait is the map's own text.
   await expect(open.getByText(/Goblin 2, coluna 14, linha 11/)).toHaveCount(1);
+  await expect(m.getByText(/Goblin 2, coluna 14, linha 11/)).toHaveCount(1);
   await p.getByRole('button', { name: 'Voltar à sessão' }).click();
   await expect(p.getByRole('heading', { name: 'Vez do mestre' })).toBeVisible();
 }

@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from './diagnostics';
 
+import { openOrderRow, openTurn } from './combat-layout';
 import { combatRPC, endTurnOf, getEncounterRPC, passTurnsToAndWait, startEncounterRPC, tableForCombat } from './combat-support';
 import { grog, rollsTable, vex } from './combat-rolls-support';
 import { alliedTable, closeSheet, contestRPC, idOf, typeD20 } from './contests-support';
@@ -98,9 +99,12 @@ const orderRow = (m: Page, id: string) => m.locator(`app-order-list li.row[data-
 
 /** The shoved goblin stands up from the master's card, and both screens stop saying he is prone. */
 async function goblinStandsUp(m: Page, p: Page, goblinId: string) {
+  await openOrderRow(m, 'Goblin 1');
   await expect(orderRow(m, goblinId)).toContainText('Derrubado');
   await expect(orderChip(p, 'Goblin 1')).toContainText('Derrubado');
+  await openTurn(m);
   await m.getByRole('button', { name: 'Levantar-se' }).click();
+  await openOrderRow(m, 'Goblin 1');
   await expect(orderRow(m, goblinId)).not.toContainText('Derrubado');
   await expect(orderChip(p, 'Goblin 1')).not.toContainText('Derrubado');
 }
@@ -111,6 +115,7 @@ async function grogStandsUp(m: Page, p: Page, campaignId: string) {
   const grogId = idOf(now, 'Grog');
   const downed = await combatRPC(m, 'SetCombatantConditions', { campaignId, encounterId: now.id, combatantId: grogId, conditions: { keys: ['condition:prone'] } });
   await waitForEncounterRevision([m, p], downed);
+  await openOrderRow(m, 'Grog');
   await expect(orderRow(m, grogId)).toContainText('Derrubado');
   await expect(orderChip(p, 'Grog')).toContainText('Derrubado');
   await expect(p.locator('app-move-row')).toContainText(/Restam 9,0\s*m/);
