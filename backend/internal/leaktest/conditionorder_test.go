@@ -77,7 +77,7 @@ func TestRN10_AnEarlierSourceOfAConditionDoesNotPlaceItInTheList(t *testing.T) {
 		z.mustListConditions([]string{"condition:prone", "condition:restrained"})
 		return map[string]string{
 			"caio":             z.sameWorld(effCounters.ReplaceAllString(jsonOf(z.encounterOf(z.caio)), "")),
-			"the table screen": z.sameWorld(jsonOf(z.screen())),
+			"the table screen": screenRevision.ReplaceAllString(z.sameWorld(jsonOf(z.screen())), ""),
 		}
 	}
 	with, without := read(true), read(false)

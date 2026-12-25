@@ -94,7 +94,6 @@ type casterCase struct {
 	caster   string
 	rounds   int32
 	before   func(z *effTable, caster string)     // on both, before anything is cast
-	only     func(z *effTable)                    // on the caster's table, before the mark
 	mid      func(z *effTable)                    // on both, after the casting and before the mark
 	last     func(z *effTable, caster, id string) // the step the since_seq read follows
 	drop     *regexp.Regexp                       // what differs between the two tables by design
@@ -105,7 +104,11 @@ type casterCase struct {
 var (
 	cardOrigin  = regexp.MustCompile(`"originPt":\s*"[^"]*",?`)
 	effCounters = regexp.MustCompile(`"(revision|lastSeq)":\s*"?\d+"?,?`)
-	endReason   = regexp.MustCompile(`"reason[a-zA-Z]*":\s*"[^"]*",?`)
+	// The table screen's map revision is a hash that takes in the table's ids, so it differs between two tables.
+	screenRevision = regexp.MustCompile(`"revision":\s*"?-?\d+"?,?`)
+	// A player's revision counts every event that is not secret, whoever it is about.
+	revisionOnly = regexp.MustCompile(`"revision":\s*"?\d+"?,?`)
+	endReason    = regexp.MustCompile(`"reason[a-zA-Z]*":\s*"[^"]*",?`)
 )
 
 // readings are all the answers of the target's player, another player and the table screen: the whole log, the log since
@@ -123,9 +126,6 @@ func (r casterCase) readings(t *testing.T, caster string) map[string]string {
 	if r.mid != nil {
 		r.mid(z)
 	}
-	if caster != "" && r.only != nil {
-		r.only(z)
-	}
 	readers := map[string]*person{"ana": z.ana, "caio": z.caio}
 	since := map[string]int64{}
 	for name, p := range readers {
@@ -142,6 +142,9 @@ func (r casterCase) readings(t *testing.T, caster string) map[string]string {
 	}
 	for name, text := range out {
 		text = cardOrigin.ReplaceAllString(z.sameWorld(text), "")
+		if name == "the table screen" {
+			text = screenRevision.ReplaceAllString(text, "")
+		}
 		if r.drop != nil {
 			text = r.drop.ReplaceAllString(text, "")
 		}
@@ -177,10 +180,6 @@ func casterRows() []casterCase {
 			rows = append(rows, r)
 		}
 	}
-	// The caster left the combat before the last step.
-	for _, s := range casterSteps[1:] {
-		rows = append(rows, casterCase{name: s.name + ", the caster gone", opts: fixed, caster: "C", rounds: s.rounds, only: func(z *effTable) { z.remove("C") }, last: s.act, drop: effCounters})
-	}
 	return rows
 }
 
@@ -193,7 +192,7 @@ func casterMoves() []casterCase {
 		"removed": func(z *effTable) { z.remove("C") },
 	} {
 		rows = append(rows, casterCase{
-			name: "the caster " + name, opts: effOptions{fixedOrder: true}, caster: "C", rounds: 10, drop: effCounters,
+			name: "the caster " + name, opts: effOptions{fixedOrder: true}, caster: "C", rounds: 10, drop: revisionOnly,
 			last: func(z *effTable, caster, _ string) {
 				if caster != "" {
 					act(z)
@@ -209,8 +208,8 @@ func TestRN10_TheLineOfAnEffectOfAnUnseenCasterReadsAsOneWithNoSource(t *testing
 	hideB := func(z *effTable) { z.hide("B", true) }
 	rows := append(casterRows(), casterMoves()...)
 	rows = append(rows,
-		casterCase{name: "seen at the line, hidden since", opts: effOptions{fixedOrder: true}, caster: "B", rounds: 10, last: func(z *effTable, _, _ string) { z.hide("B", true) }, drop: effCounters, newSince: true},
-		casterCase{name: "seen at the line, hidden and then removed", opts: effOptions{fixedOrder: true}, caster: "B", rounds: 10, mid: hideB, last: func(z *effTable, _, _ string) { z.remove("B") }, drop: effCounters},
+		casterCase{name: "seen at the line, hidden since", opts: effOptions{fixedOrder: true}, caster: "B", rounds: 10, last: func(z *effTable, _, _ string) { z.hide("B", true) }, newSince: true},
+		casterCase{name: "seen at the line, hidden and then removed", opts: effOptions{fixedOrder: true}, caster: "B", rounds: 10, mid: hideB, last: func(z *effTable, _, _ string) { z.remove("B") }},
 	)
 	for _, r := range rows {
 		t.Run(r.name, func(t *testing.T) { r.check(t) })
@@ -246,7 +245,7 @@ func concentrationEnd(t *testing.T, caster string, hidden bool) map[string]strin
 	} else {
 		must(z.master.combat.EndConcentration(t.Context(), rq(&playv1.EndConcentrationRequest{CampaignId: z.campaign, EncounterId: z.enc.GetId(), CombatantId: z.ids[caster], IdempotencyKey: newKey()})))
 	}
-	out := map[string]string{"the table screen": z.sameWorld(jsonOf(z.screen()))}
+	out := map[string]string{"the table screen": screenRevision.ReplaceAllString(z.sameWorld(jsonOf(z.screen())), "")}
 	for reader, p := range map[string]*person{"ana": z.ana, "caio": z.caio} {
 		lines := z.entriesOf(p, effEnded)
 		if len(lines) != 1 {

@@ -31,6 +31,9 @@ type effTable struct {
 
 var effSquares = map[string][2]int32{"A": {3, 7}, "B": {18, 5}, "C": {3, 12}, "ana": {3, 5}, "caio": {20, 12}}
 
+// effOrder is the order the combatants are put in their squares: the moves a player sees count in their revision.
+var effOrder = []string{"ana", "caio", "A", "B", "C"}
+
 func newEffTable(t *testing.T, hideB bool) *effTable {
 	t.Helper()
 	return newEffTableWith(t, effOptions{hideB: hideB})
@@ -87,8 +90,8 @@ func newEffTableWith(t *testing.T, o effOptions) *effTable {
 		z.enter(o, e.GetId(), chars, cb)
 	}
 	z.enc = e
-	for sym, sq := range effSquares {
-		z.put(sym, sq[0], sq[1])
+	for _, sym := range effOrder {
+		z.put(sym, effSquares[sym][0], effSquares[sym][1])
 	}
 	w.place(w.fogMap, anaPC.GetId(), 3, 5)
 	w.place(w.fogMap, caioPC.GetId(), 20, 12)
