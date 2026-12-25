@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
   computed,
   effect,
   inject,
@@ -49,6 +50,8 @@ import { DuplicatesState } from '../duplicates/duplicates-state';
 import { watchGroupSum } from './group-sum-follow';
 import { headingSubtitle, headingTitle } from './attack-heading';
 import { MultiRoll, type RollField } from '../../../../shared/multi-roll/multi-roll';
+import { askDice } from '../readied-window-sheet/readied-ask-dice';
+import { SourceRows } from '../roll-mode/source-rows';
 import { RollModePicker } from '../roll-mode/roll-mode-picker';
 import { AttackDamage } from './attack-damage';
 import { AttackDistanceChoice } from './attack-distance';
@@ -124,11 +127,14 @@ export type { AttackSheetData } from './attack-sheet-types';
     HeldRollPrompt,
     PowerTradeOffer,
     RollPicker,
+    SourceRows,
   ],
   templateUrl: './attack-sheet.html',
   styleUrl: './attack-sheet.scss',
 })
 export class AttackSheet {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly api = inject(CombatClient);
   private readonly animator = inject(RollAnimator);
   private readonly resources = inject(ResourceClient);
@@ -212,6 +218,7 @@ export class AttackSheet {
     figure: () => this.figure.sent(),
     fav: this.fav,
     duplicates: this.dups,
+    askDice: (count) => askDice(count, this.host.nativeElement, this.injector),
   });
   protected readonly extraFields = this.rolls.extraFields;
   /** What the player types with physical dice besides the d20: the effects' d4, then the table die ticked. */

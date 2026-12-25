@@ -4,7 +4,7 @@ import type { AttackDistance } from '../../../../../gen/meurpg/play/v1/combat_pb
 import { RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import type { ModeChoice } from '../../../../core/combat/combat-client-types';
 import { withDistance } from '../../../../core/combat/reach-mark';
-import { d20Count, modeStatus, orNormal } from '../../../../core/combat/roll-mode';
+import { d20Count, modeStatus, modeWord, orNormal } from '../../../../core/combat/roll-mode';
 import { modeChoiceOf } from './attack-sheet-view';
 import type { AttackState } from './attack-state';
 import type { ModeRequests } from './mode-requests';
@@ -13,15 +13,27 @@ import type { FavorSpend } from '../../../../core/play/favor-spend';
 /** The roll mode of the d20: what the server suggests for the target, what the player picked or the master decided. */
 export class AttackMode {
   readonly approval: 'free' | 'request';
-  /** The target's circumstances from the options: the suggested mode and why. An opportunity attack has none. */
+  /** The attack of the offer that an opportunity attack answers, as the fight has it now: its mode and why are the server's. */
+  private readonly offered = computed(() => {
+    const id = this.s.data.opportunity?.offerId;
+    const offer = this.s.data.state.encounter()?.opportunityOffers.find((o) => o.id === id);
+    return offer?.attacks.find((a) => a.key === this.s.data.attack.key) ?? null;
+  });
+  /** The target's circumstances from the options: the suggested mode and why. */
   private readonly reach = computed(() => {
     const id = this.s.targetId();
     const found = this.s.far().targets.find((t) => t.combatantId === id);
     return found ? withDistance(found, this.distance()) : null;
   });
   readonly hasMode = computed(() => !this.s.data.opportunity && this.reach() !== null);
-  readonly suggested = computed(() => orNormal(this.reach()?.rollMode ?? RollMode.NORMAL));
-  readonly sources = computed(() => this.reach()?.sources ?? []);
+  // An opportunity attack's mover row reads the square it stands on now; the offer reads the square it left.
+  private readonly from = computed(() => (this.s.data.opportunity ? this.offered() : this.reach()));
+  readonly suggested = computed(() => orNormal(this.from()?.rollMode ?? RollMode.NORMAL));
+  readonly sources = computed(() => this.from()?.sources ?? []);
+  /** The sources listed on their own, where there is no picker to list them: an opportunity attack's. */
+  readonly offerSources = computed(() => (this.s.data.opportunity ? this.sources() : []));
+  /** The name of the list of sources. */
+  readonly why = computed(() => `Por que o app sugere ${modeWord(this.rollMode())}`);
   readonly criticalOnHit = computed(() => this.reach()?.criticalOnHit ?? false);
   readonly chosen = computed<RollMode>(() => this.requests.picked() ?? this.suggested());
   /** The mode the d20 rolls with: the master's decision on a request, else the player's choice. */
@@ -41,7 +53,9 @@ export class AttackMode {
   readonly ready = computed(
     () => !this.hasMode() || this.fav.mode() !== null || this.state() === 'ready',
   );
-  readonly faceCount = computed(() => (this.hasMode() ? d20Count(this.rollMode()) : 1));
+  readonly faceCount = computed(() =>
+    this.hasMode() || this.s.data.opportunity ? d20Count(this.rollMode()) : 1,
+  );
   readonly combine = computed(() =>
     this.rollMode() === RollMode.DISADVANTAGE ? 'lower' : 'higher',
   );

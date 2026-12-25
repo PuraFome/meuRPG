@@ -1,4 +1,6 @@
 import { followReaction } from './follow-reaction';
+import { askOfferDice } from './offer-dice';
+import { singleDiceRefusal } from '../../../../core/combat/release-roll';
 import { computed, signal } from '@angular/core';
 
 import {
@@ -97,6 +99,8 @@ export class AttackRolls {
       readonly trade: PowerTrade;
       /** The box of the master's Inspiração: ticked, the roll spends it and sends no mode of its own. */
       readonly fav?: FavorSpend;
+      /** Keeps what is typed while the fields change and says how many d20 the attack takes. */
+      readonly askDice: (count: 1 | 2) => string;
       /** The duplicates' d20 of the target (Reflexos). */
       readonly duplicates?: DuplicatesState;
     },
@@ -280,9 +284,22 @@ export class AttackRolls {
     this.extra.maneuver.set(this.maneuverDice().find((o) => o.die?.key === key)?.die ?? null);
   }
 
-  private fail(err: unknown): void {
+  /** A refusal of a screen older than the fight: the fields it lacks are asked again. */
+  private asksAgain(err: unknown): boolean {
+    const count = this.s.data.opportunity ? singleDiceRefusal(err) : null;
+    if (count) {
+      void this.askOfferDice(err, count);
+      return true;
+    }
     if (isDuplicateRefusal(err)) {
       void this.askDuplicates(err);
+      return true;
+    }
+    return false;
+  }
+
+  private fail(err: unknown): void {
+    if (this.asksAgain(err)) {
       return;
     }
     const refused = this.host.fav?.refused(err);
@@ -311,6 +328,12 @@ export class AttackRolls {
       this.extraFields.set(genericDieFields(refusal.more, EFFECT_DIE_FACES));
     }
     this.s.error.set(creatureRefusal(err, this.s.data.order?.creature) || refusal.message);
+  }
+
+  private async askOfferDice(err: unknown, count: 1 | 2): Promise<void> {
+    if (!(await askOfferDice(this.s, this.host.api, count, this.host.askDice))) {
+      this.s.error.set(rollRefusal(err).message);
+    }
   }
 
   /** The screen was older than the combat: the target has duplicates. Nothing was spent; the field appears, the number

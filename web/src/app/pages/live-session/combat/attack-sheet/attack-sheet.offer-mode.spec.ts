@@ -99,6 +99,7 @@ const answer = (revision = 2) => ({
 });
 
 function open(offered: Offered, opts: { byMaster?: boolean; diceMode?: DiceMode } = {}) {
+  Element.prototype.scrollTo = vi.fn() as never;
   const byMaster = opts.byMaster ?? false;
   const state = new CombatState();
   state.apply(fight(offered));

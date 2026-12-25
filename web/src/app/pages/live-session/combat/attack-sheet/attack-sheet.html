@@ -16,7 +16,7 @@
     <app-attack-steps [steps]="stepList()" />
   }
 
-  <div #body class="sheet__body">
+  <div #body class="sheet__body" data-roll>
   @if (s.error()) {
     <div class="mr-notice mr-notice--danger" role="alert">
       <mat-icon aria-hidden="true">error</mat-icon>
@@ -118,6 +118,8 @@
           </p>
         }
       }
+      <!-- Why an opportunity attack rolls as it does (the picker above says it for the others); not a choice. -->
+      <app-source-rows [hidden]="!mode.offerSources().length" [sources]="mode.offerSources()" [label]="mode.why()" />
       @if (mode.ready()) {
         @if (maneuverDice().length > 0) {
           <!-- The table die of a weapon attack (Golpe Certeiro): added to the roll, spending a use of its pool. -->
