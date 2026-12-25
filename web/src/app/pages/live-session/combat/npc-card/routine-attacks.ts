@@ -112,8 +112,9 @@ export class RoutineMemory {
   private readonly turns = signal<ReadonlyMap<string, CreatureTurn>>(new Map());
 
   /**
-   * The pick by hand that still stands, or `''`. It is over once the log has a new line of its attack, which a roll held
-   * for a reaction writes only when it is made. Picked with the log not read, the line has to be one of this turn.
+   * The pick by hand that still stands, or `''`. It is over once the log has a new line of its attack, after those the
+   * earlier rolls still await. A roll held for a reaction writes its line only when it is made. Picked with the log not
+   * read, the line has to be one of this turn.
    */
   hand(id: string, logged: readonly LoggedAttack[] | null, made: number): string {
     const { hand, since } = this.of(id);
