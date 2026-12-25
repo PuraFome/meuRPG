@@ -221,9 +221,10 @@ func TestAHeldOffersWaitStartsAgainWhenItsAttackIsDropped(t *testing.T) {
 	table.wantStart(t, table.caio, oppKind, dropped)
 }
 
-// The reactor asked first leaves the combat: the turn to answer passes to the next one, whose wait starts then.
-func TestAReactorThatLeavesPassesAFreshWaitToTheNext(t *testing.T) {
-	t.Parallel()
+// missilesToCounter is a Magic Missile of the Mago Sombrio that Pensantus and the Aliado, on the party's side, may counter: with
+// pensRoll below the Aliado's 18 it is asked first, above it Pensantus is.
+func missilesToCounter(t *testing.T, pensRoll int32) (*armed, *playv1.Encounter) {
+	t.Helper()
 	a := newArmedWith(t, func(a *armed) {
 		a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:fighter", "race:human", 5, abilities(16, 13, 14, 10, 8), []string{battleaxe}, nil)
 		a.pens = a.ana.caster(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 5, abilities(10, 14, 12, 16, 10), nil,
@@ -236,7 +237,7 @@ func TestAReactorThatLeavesPassesAFreshWaitToTheNext(t *testing.T) {
 	e := a.start(t, plan{
 		npcs: []*playv1.Participant{{CharacterId: enemy}, {CharacterId: ally}}, npcRolls: []int{20, 18}, reveal: []string{"Mago Sombrio", "Aliado"},
 		at:      map[string][2]int32{"Mago Sombrio": {2, 5}, "Aliado": {4, 4}, "Pensantus": {5, 5}, "Toren": {6, 5}, "Brisa": {5, 6}},
-		players: map[string]int32{"Pensantus": 2, "Toren": 1, "Brisa": 1},
+		players: map[string]int32{"Pensantus": pensRoll, "Toren": 1, "Brisa": 1},
 	})
 	if _, err := a.master.combat.SetCombatantSide(t.Context(), connect.NewRequest(&playv1.SetCombatantSideRequest{
 		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Aliado"), IdempotencyKey: newKey(), Side: playv1.CombatantSide_COMBATANT_SIDE_PARTY,
@@ -246,6 +247,13 @@ func TestAReactorThatLeavesPassesAFreshWaitToTheNext(t *testing.T) {
 	if _, err := a.cast(t, a.master, e, "Mago Sombrio", magicMissileSpell, slotOfLevel(1), []*playv1.SpellTarget{darts(a, t, "Toren", 3)}, noCastRoll); err != nil {
 		t.Fatalf("CastSpell() error = %v", err)
 	}
+	return a, e
+}
+
+// The reactor asked first leaves the combat: the turn to answer passes to the next one, whose wait starts then.
+func TestAReactorThatLeavesPassesAFreshWaitToTheNext(t *testing.T) {
+	t.Parallel()
+	a, e := missilesToCounter(t, 2)
 	a.wantNoStart(t, a.ana, counterKind)
 	a.h.clock.advance(2 * time.Minute)
 	if _, err := a.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
@@ -259,6 +267,21 @@ func TestAReactorThatLeavesPassesAFreshWaitToTheNext(t *testing.T) {
 			t.Error("the next window reads as unanswered at once")
 		}
 	}
+}
+
+// A reactor asked later leaves the combat: the wait of the one being asked goes on from when it started.
+func TestAReactorAskedLaterThatLeavesStartsNoWaitAgain(t *testing.T) {
+	t.Parallel()
+	a, e := missilesToCounter(t, 19)
+	made := a.nowIs(t)
+	a.wantStart(t, a.ana, counterKind, made)
+	a.h.clock.advance(2 * time.Minute)
+	if _, err := a.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
+		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Aliado"), IdempotencyKey: newKey(),
+	})); err != nil {
+		t.Fatalf("RemoveCombatant() error = %v", err)
+	}
+	a.wantStart(t, a.ana, counterKind, made)
 }
 
 // An offer's start is when it was made; put back by an undo, when it was put back, and the offers keep their order.
