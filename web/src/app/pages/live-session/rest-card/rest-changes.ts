@@ -1,6 +1,14 @@
 import type { VitalsVm } from '../../../core/play/live-session.types';
-import { slotLevelLabel, usedWords } from '../../../core/play/vitals';
-import { dieName } from '../../../core/resources/hit-dice-text';
+import {
+  HIT_POINTS_LABEL,
+  PACT_SLOTS_LABEL,
+  TEMPORARY_HIT_POINTS_LABEL,
+  beastHitPointsLabel,
+  hitDiceLabel,
+  resourceName,
+  spellSlotsLabel,
+  usedWords,
+} from '../../../core/play/vitals';
 
 /** A character and the lines of what a rest changed, as they were before it; no lines for somebody it did not touch. */
 export interface RestBeforeRow {
@@ -9,20 +17,32 @@ export interface RestBeforeRow {
   readonly lines: readonly string[];
 }
 
+/** Whether a count differs from the one after the rest: used, or the total it is out of. */
+function moved(
+  was: { readonly used: number; readonly total: number },
+  is: { readonly used: number; readonly total: number } | null | undefined,
+): boolean {
+  return was.used !== (is?.used ?? 0) || was.total !== (is?.total ?? 0);
+}
+
 /** Hit points, the beast's and the temporary ones, as "Ajustar" lists them. */
 function pointLines(was: VitalsVm, is: VitalsVm): string[] {
   const lines: string[] = [];
-  if (was.hitPointsCurrent !== is.hitPointsCurrent) {
-    lines.push(`Pontos de vida ${was.hitPointsCurrent} de ${was.hitPointsMax}`);
+  if (was.hitPointsCurrent !== is.hitPointsCurrent || was.hitPointsMax !== is.hitPointsMax) {
+    lines.push(`${HIT_POINTS_LABEL} ${was.hitPointsCurrent} de ${was.hitPointsMax}`);
   }
   const beast = was.wildShape;
-  if (beast && beast.hitPointsCurrent !== is.wildShape?.hitPointsCurrent) {
+  if (
+    beast &&
+    (beast.hitPointsCurrent !== is.wildShape?.hitPointsCurrent ||
+      beast.hitPointsMax !== is.wildShape?.hitPointsMax)
+  ) {
     lines.push(
-      `PV da fera: ${beast.beastNamePt} ${beast.hitPointsCurrent} de ${beast.hitPointsMax}`,
+      `${beastHitPointsLabel(beast.beastNamePt)} ${beast.hitPointsCurrent} de ${beast.hitPointsMax}`,
     );
   }
   if (was.hitPointsTemporary > 0 && was.hitPointsTemporary !== is.hitPointsTemporary) {
-    lines.push(`PV temporários ${was.hitPointsTemporary}`);
+    lines.push(`${TEMPORARY_HIT_POINTS_LABEL} ${was.hitPointsTemporary}`);
   }
   return lines;
 }
@@ -30,11 +50,16 @@ function pointLines(was: VitalsVm, is: VitalsVm): string[] {
 /** The spell slots by level, then the pact slots. */
 function slotLines(was: VitalsVm, is: VitalsVm): string[] {
   const lines = was.spellSlots
-    .filter((s) => s.used !== (is.spellSlots.find((o) => o.level === s.level)?.used ?? 0))
-    .map((s) => `Espaços de ${slotLevelLabel(s.level)} ${usedWords(s.used, s.total)}`);
+    .filter((s) =>
+      moved(
+        s,
+        is.spellSlots.find((o) => o.level === s.level),
+      ),
+    )
+    .map((s) => `${spellSlotsLabel(s.level)} ${usedWords(s.used, s.total)}`);
   const pact = was.pactSlots;
-  if (pact && pact.used !== (is.pactSlots?.used ?? 0)) {
-    lines.push(`Espaços de pacto ${usedWords(pact.used, pact.total)}`);
+  if (pact && moved(pact, is.pactSlots)) {
+    lines.push(`${PACT_SLOTS_LABEL} ${usedWords(pact.used, pact.total)}`);
   }
   return lines;
 }
@@ -43,19 +68,26 @@ function slotLines(was: VitalsVm, is: VitalsVm): string[] {
 function diceLines(was: VitalsVm, is: VitalsVm): string[] {
   const manySizes = was.hitDiceSizes.length > 1;
   return was.hitDiceSizes
-    .filter((d) => d.used !== (is.hitDiceSizes.find((o) => o.faces === d.faces)?.used ?? 0))
-    .map((d) => {
-      const name = manySizes ? `Dados de vida ${dieName(d.faces)}` : 'Dados de vida';
-      return `${name} ${usedWords(d.used, d.total)}`;
-    });
+    .filter((d) =>
+      moved(
+        d,
+        is.hitDiceSizes.find((o) => o.faces === d.faces),
+      ),
+    )
+    .map((d) => `${hitDiceLabel(d.faces, manySizes)} ${usedWords(d.used, d.total)}`);
 }
 
 /** Each limited use, by its name. */
 function resourceLines(was: VitalsVm, is: VitalsVm): string[] {
   return (was.resources ?? [])
     .filter((r) => r.total > 0)
-    .filter((r) => r.used !== (is.resources?.find((o) => o.key === r.key)?.used ?? 0))
-    .map((r) => `${r.namePt || 'Recurso'} ${usedWords(r.used, r.total)}`);
+    .filter((r) =>
+      moved(
+        r,
+        is.resources?.find((o) => o.key === r.key),
+      ),
+    )
+    .map((r) => `${resourceName(r.namePt)} ${usedWords(r.used, r.total)}`);
 }
 
 /** The numbers that changed, in the words and the order of "Ajustar", which is where the master types them back. */

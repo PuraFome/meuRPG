@@ -15,7 +15,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
 import { type GetRestPreviewResponse, RestKind } from '../../../../gen/meurpg/play/v1/resources_pb';
-import { ActionKey } from '../../../core/connect/idempotency';
+import { ActionKey, answerLost } from '../../../core/connect/idempotency';
 import { focusWithRing } from '../../../core/creatures/focus-ring';
 import { dieName } from '../../../core/resources/hit-dice-text';
 import {
@@ -108,6 +108,11 @@ export class RestCard {
   protected readonly before = signal<readonly RestBeforeRow[]>([]);
 
   private readonly key = new ActionKey();
+  /**
+   * The party at the first tap of the rest under that key, kept while its answer is lost: the server may have taken the
+   * rest, and a retry then answers with the numbers already on screen.
+   */
+  private unanswered: { readonly key: string; readonly party: readonly VitalsVm[] } | null = null;
 
   constructor() {
     effect(() => {
@@ -227,20 +232,23 @@ export class RestCard {
     // The dawn is sent explicitly (the server's default is off): the row's answer when it is drawn, on for a long rest
     // with no row (the server gives nothing to an item that is full) and off for a short one.
     const restoreDawn = kind === RestKind.LONG && (!this.dawnRow() || this.dawnOn());
+    const key = this.key.keyFor({ kind, hitDiceChoicesSent, withoutFood, restoreDawn });
     // The party as it is at the tap: the stream may bring the new numbers before the answer does.
-    const partyBefore = this.party();
+    const partyBefore = this.unanswered?.key === key ? this.unanswered.party : this.party();
+    this.unanswered = { key, party: partyBefore };
     this.saving.set(true);
     this.error.set('');
     try {
       const vitals = await this.api.takeRest(
         this.campaignId(),
         kind,
-        this.key.keyFor({ kind, hitDiceChoicesSent, withoutFood, restoreDawn }),
+        key,
         hitDiceChoicesSent,
         withoutFood,
         restoreDawn,
       );
       this.key.renew();
+      this.unanswered = null;
       if (restoreDawn) {
         void this.loadCharges();
       }
@@ -258,6 +266,10 @@ export class RestCard {
       this.done.set(restDoneText(kind));
       this.focusButton(kind);
     } catch (err) {
+      // A refusal is an answer: nothing was taken, and the next try reads the party again.
+      if (!answerLost(err)) {
+        this.unanswered = null;
+      }
       this.error.set(restErrorMessage(err));
     } finally {
       this.saving.set(false);
