@@ -13,24 +13,26 @@ import type { EditorQuestion } from './editor-selection';
   imports: [MapAsk, MatButtonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (question(); as q) {
-      <div class="mr-panel">
-        <app-map-ask
-          [title]="q.title"
-          cancelLabel="Continuar editando"
-          [confirmLabel]="q.canSave ? 'Salvar e continuar' : 'Descartar mudanças'"
-          (cancel)="keep.emit()"
-          (confirm)="q.canSave ? save.emit() : discard.emit()"
-        >
-          @if (q.canSave) {
-            <button extra matButton type="button" class="ask__discard" (click)="discard.emit()">
-              Descartar mudanças
-            </button>
-          } @else {
-            <p class="ask__lost">{{ q.lost }}</p>
-          }
-        </app-map-ask>
-      </div>
+    @if (question(); as question) {
+      @for (q of [question]; track q.serial) {
+        <div class="mr-panel">
+          <app-map-ask
+            [title]="q.title"
+            cancelLabel="Continuar editando"
+            [confirmLabel]="q.canSave ? 'Salvar e continuar' : 'Descartar mudanças'"
+            (cancel)="keep.emit()"
+            (confirm)="q.canSave ? save.emit() : discard.emit()"
+          >
+            @if (q.canSave) {
+              <button extra matButton type="button" class="ask__discard" (click)="discard.emit()">
+                Descartar mudanças
+              </button>
+            } @else {
+              <p class="ask__lost">{{ q.lost }}</p>
+            }
+          </app-map-ask>
+        </div>
+      }
     }
   `,
   styles: `

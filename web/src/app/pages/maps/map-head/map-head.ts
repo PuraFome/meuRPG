@@ -138,8 +138,8 @@ export class MapHead {
 
   constructor() {
     keepsTyped(() => {
-      const typed = this.mode() === 'rename' ? this.nameTyped().trim() : '';
-      return typed && typed !== this.map().name ? 'no nome do mapa' : null;
+      const changed = this.mode() === 'rename' && this.nameTyped().trim() !== this.map().name;
+      return changed ? 'no nome do mapa' : null;
     });
   }
 

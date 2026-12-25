@@ -178,6 +178,17 @@ describe('MapPointsList', () => {
       expect(el(f).querySelectorAll('input:checked')).toHaveLength(0);
     });
 
+    it('keeps the people chosen when the treasure being marked is tapped again (#1811)', async () => {
+      const f = two();
+      tap(f, '[data-mark="c"]');
+      tap(f, '.row__mark input[type=checkbox]');
+      (document.activeElement as HTMLElement | null)?.blur();
+      tap(f, '[data-mark="c"]');
+      await f.whenStable();
+      expect(el(f).querySelectorAll('input:checked')).toHaveLength(1);
+      expect(words(el(f))).not.toContain('Descartar o que você escreveu?');
+    });
+
     for (const [name, gone] of [
       [
         'marked found elsewhere',

@@ -58,11 +58,6 @@ export class UnsavedForms {
     );
   }
 
-  /** The names of the forms in `scope` that hold something typed. */
-  named(scope: FormScope): string[] {
-    return this.holding(scope).map((place) => place.name());
-  }
-
   /** Whether the form is still there to be typed in. */
   isOpen(place: FormInPlace): boolean {
     return this.forms().some((form) => form.place === place) && (place.open?.() ?? true);

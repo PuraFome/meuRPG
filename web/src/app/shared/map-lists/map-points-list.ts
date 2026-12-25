@@ -146,10 +146,13 @@ export class MapPointsList {
   );
 
   protected startMarking(id: string): void {
-    if (id !== this.marking() && this.chosen()) {
-      this.switching.set(id);
-    } else {
+    if (!this.chosen()) {
       this.openMarking(id);
+    } else if (id === this.marking()) {
+      this.switching.set(null);
+      this.focusMarking();
+    } else {
+      this.switching.set(id);
     }
   }
 
@@ -163,6 +166,10 @@ export class MapPointsList {
     this.switching.set(null);
     this.picked.set(new Set());
     this.marking.set(id);
+    this.focusMarking();
+  }
+
+  private focusMarking(): void {
     afterNextRender(
       () => {
         const form = this.host.nativeElement.querySelector<HTMLElement>('.row__mark');

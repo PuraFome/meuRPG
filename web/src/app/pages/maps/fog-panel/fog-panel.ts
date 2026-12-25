@@ -28,6 +28,9 @@ const LEVELS: readonly { level: LightLevel; label: string; icon: string }[] = [
   { level: LightLevel.DARK, label: 'Escuro', icon: 'dark_mode' },
 ];
 
+// Both layouts of the map page can be in the document at once: each panel numbers its ids.
+let nextId = 0;
+
 /**
  * "Névoa de guerra" (E9-01 1, 4, 5, 6, 7; MR-036): the map's fog settings, saved at once (`SetMapFog`, each field
  * on its own) — "Ligar a névoa", "Visão do grupo", the "Luz de base" (Claro, Penumbra, Escuro) — and "Esquecer o que
@@ -35,9 +38,6 @@ const LEVELS: readonly { level: LightLevel; label: string; icon: string }[] = [
  * The fog needs a grid: without one the switches stay off and say why. The same panel is on the master's phone,
  * where the settings are editable (only painting is not). Presentational plus the calls; the page keeps the map.
  */
-// Both layouts of the map page can be in the document at once: each panel numbers its ids.
-let nextId = 0;
-
 @Component({
   selector: 'app-fog-panel',
   imports: [RelayEvents, MapAsk, MatButtonModule, MatIconModule, RevealSwitch],

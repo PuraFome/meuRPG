@@ -30,6 +30,8 @@ export interface EditorQuestion {
   readonly lost: string;
   /** Only the point's own fields are unsaved, so saving them keeps everything. */
   readonly canSave: boolean;
+  /** Which question this is, so a new one is drawn again and takes the focus. */
+  readonly serial: number;
 }
 
 /**
@@ -52,6 +54,7 @@ export class EditorSelection {
   );
   /** The forms the waiting question was asked about. */
   private readonly asked = signal<readonly FormInPlace[]>([]);
+  private readonly serial = signal(0);
   /** The point was saved while the question waited. */
   private readonly savedMeanwhile = signal(false);
   readonly dirty = signal(false);
@@ -85,7 +88,8 @@ export class EditorSelection {
       return false;
     }
     if (this.pendingForm()) {
-      return true;
+      // A form of the same lists typed in since would be closed too.
+      return this.typedForms().length === 0;
     }
     const done = asked.length > 0 || this.savedMeanwhile();
     return done && !this.pointBlocks() && this.host.forms('grid').length === 0;
@@ -113,10 +117,11 @@ export class EditorSelection {
     if (!this.waiting()) {
       return null;
     }
+    const serial = this.serial();
     const open = this.asked().filter((form) => this.host.isOpen(form));
     const forms = [...new Set([...open, ...this.typedForms()])];
     if (forms.length === 0) {
-      return { title: `Salvar as mudanças em ${pointName}?`, lost: '', canSave: true };
+      return { title: `Salvar as mudanças em ${pointName}?`, lost: '', canSave: true, serial };
     }
     const named = forms.map((form) => `“${form.name()}”`).join(' e ');
     const fields =
@@ -127,12 +132,14 @@ export class EditorSelection {
       title: 'Descartar o que você escreveu?',
       lost: `O que você escreveu em ${named} ainda não foi salvo.${fields}`,
       canSave: false,
+      serial,
     };
   }
 
   /** Starts a new question over the forms that hold something now; the caller says what waits. */
   private ask(): void {
     this.keepEditing();
+    this.serial.update((n) => n + 1);
     this.asked.set(this.typedForms());
   }
 
@@ -171,8 +178,9 @@ export class EditorSelection {
 
   /** A control of a list in the panel, over a half filled form of `lists`: only those forms are at stake. */
   requestForm(lists: readonly FormList[], go: () => void): void {
-    this.keepEditing();
+    this.ask();
     this.pendingForm.set({ lists, go });
+    // Again, now that the lists narrow the forms at stake.
     this.asked.set(this.typedForms());
   }
 

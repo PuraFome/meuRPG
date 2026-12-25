@@ -89,7 +89,7 @@ describe('TreasurePointPanel', () => {
     const brisa = () => el.querySelector<HTMLInputElement>('input[type=checkbox]')!;
     brisa().click();
     await settle();
-    expect(forms.named('point')).toEqual(['Quem encontrou']);
+    expect(forms.holding('point').map((f) => f.name())).toEqual(['Quem encontrou']);
     brisa().click();
     await settle();
     expect(forms.where()).toBeNull();

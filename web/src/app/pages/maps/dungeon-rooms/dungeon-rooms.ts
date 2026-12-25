@@ -36,6 +36,9 @@ export interface RoomOutline {
   readonly height: number;
 }
 
+// Both layouts of the map page can be in the document at once: each panel numbers its ids.
+let nextId = 0;
+
 /**
  * The master's list of a generated dungeon's rooms, beside the map (E10-05 5): the room's number and size, the stairs on its floor, its
  * exits with their true door kinds, the doors that have a trap ("Porta com armadilha: …", the map draws them as plain doors), a room
@@ -46,9 +49,6 @@ export interface RoomOutline {
  * sala" makes the hidden scene point "Sala N" in the middle of the room (`PlaceDungeonScene`) and shows it on the map at once; it can be
  * repeated, each call makes a point.
  */
-// Both layouts of the map page can be in the document at once: each panel numbers its ids.
-let nextId = 0;
-
 @Component({
   selector: 'app-dungeon-rooms',
   imports: [MatButtonModule, MatIconModule, StairMark],

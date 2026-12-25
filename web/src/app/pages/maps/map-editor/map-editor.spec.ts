@@ -1606,7 +1606,7 @@ describe('MapEditor', () => {
     };
 
     /** Each control of a list that would close the half filled form of the same list. */
-    for (const [control, half, named, close, opened] of [
+    for (const [control, half, named, close, opened, name] of [
       [
         'another clue',
         async () => {
@@ -1616,6 +1616,7 @@ describe('MapEditor', () => {
         'Nova pista',
         () => click(clueText('k1')),
         'Editar a pista 1',
+        null,
       ],
       [
         "a clue's trash",
@@ -1626,6 +1627,7 @@ describe('MapEditor', () => {
         'Editar a pista 1',
         () => click('[data-clue="k2"][data-control="remove"]'),
         'Remover a pista 2?',
+        null,
       ],
       [
         '"Adicionar pista"',
@@ -1636,6 +1638,7 @@ describe('MapEditor', () => {
         'Editar a pista 1',
         () => press('Adicionar pista'),
         'Nova pista',
+        null,
       ],
       [
         "another action's pencil",
@@ -1646,6 +1649,7 @@ describe('MapEditor', () => {
         'Editar ação',
         () => click(pencil('a2')),
         'Editar ação',
+        'Farejar',
       ],
       [
         '"Adicionar ação"',
@@ -1656,6 +1660,7 @@ describe('MapEditor', () => {
         'Editar ação',
         () => press('Adicionar ação'),
         'Adicionar ação',
+        '',
       ],
     ] as const) {
       it(`asks on ${control} over a half filled "${named}"`, async () => {
@@ -1672,6 +1677,12 @@ describe('MapEditor', () => {
         await press('Descartar mudanças');
         expect(asked()).toBe(false);
         expect(text()).toContain(opened);
+        if (name !== null) {
+          const field = el.querySelector<HTMLInputElement>(
+            'app-scene-action-form input[maxlength]',
+          );
+          expect(field!.value).toBe(name);
+        }
       });
     }
 
@@ -1725,6 +1736,66 @@ describe('MapEditor', () => {
       await press('Descartar mudanças');
       expect(writes()).toHaveLength(1);
       expect(writes()[0]).toContain('updatePoint');
+    });
+
+    it('keeps the "Tipo" question while a form of the lists typed since holds something', async () => {
+      await halfClue();
+      await changeKind();
+      await press('Salvar ponto');
+      await press('Adicionar ação');
+      await type('app-scene-action-form input[maxlength]', 'Ouvir');
+      el.querySelector<HTMLElement>('app-clue-form button[type="submit"]')!.click();
+      await settle();
+      expect(api.calls.filter((c) => c.startsWith('addSceneClue'))).toHaveLength(1);
+      expect(writes()).toEqual([]);
+      expect(asked()).toBe(true);
+      expect(text()).toContain('O que você escreveu em “Nova ação” ainda não foi salvo.');
+    });
+
+    /** "Criar mapa e usar" asked about a half typed clue. */
+    const askedToCreate = async () => {
+      await halfClue();
+      radio('Submapa').click();
+      await settle();
+      const select = el.querySelector<HTMLSelectElement>('app-point-panel select')!;
+      select.value = '__new__';
+      select.dispatchEvent(new Event('change'));
+      await settle();
+      fixture.debugElement
+        .query(By.directive(GalleryPicker))
+        .componentInstance.selectedId.set('img-9');
+      await settle();
+      await press('Criar mapa e usar');
+      expect(asked()).toBe(true);
+    };
+
+    it('makes no map when "Criar mapa novo" was cancelled before the question was answered', async () => {
+      await askedToCreate();
+      Array.from(el.querySelectorAll<HTMLButtonElement>('.pp__new button'))
+        .find((b) => b.textContent?.trim() === 'Cancelar')!
+        .click();
+      await settle();
+      await press('Descartar mudanças');
+      expect(writes()).toEqual([]);
+      expect(api.calls.filter((c) => c.startsWith('create'))).toEqual([]);
+    });
+
+    it('checks the new map name again when the question is answered', async () => {
+      await askedToCreate();
+      await type('.pp__new input', '');
+      await press('Descartar mudanças');
+      expect(api.calls.filter((c) => c.startsWith('create'))).toEqual([]);
+      expect(el.querySelector('.pp__new mat-error')).not.toBeNull();
+    });
+
+    it('takes the focus back to the question when something else is asked for', async () => {
+      await halfClue();
+      view().pointSelect.emit('pit');
+      await settle();
+      el.querySelector<HTMLTextAreaElement>('app-clue-form textarea')!.focus();
+      view().tokenSelect.emit('c-pensantus');
+      await settle();
+      expect(document.activeElement).toBe(el.querySelector('app-map-ask .ask__title'));
     });
 
     it('asks before "Criar mapa e usar" with an action half typed, before the map is made', async () => {

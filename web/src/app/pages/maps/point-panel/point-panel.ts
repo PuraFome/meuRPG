@@ -257,9 +257,16 @@ export class PointPanel {
 
   private fill(draft: PointDraft): void {
     this.draft.set(draft);
-    this.nameControl.setValue(draft.name, { emitEvent: false });
-    this.descriptionControl.setValue(draft.description, { emitEvent: false });
-    this.hooksControl.setValue(draft.hooks, { emitEvent: false });
+    // Setting a value clears the field's message, so a field that keeps its value is left alone.
+    for (const [control, value] of [
+      [this.nameControl, draft.name],
+      [this.descriptionControl, draft.description],
+      [this.hooksControl, draft.hooks],
+    ] as const) {
+      if (control.value !== value) {
+        control.setValue(value, { emitEvent: false });
+      }
+    }
   }
 
   /** "Salvar ponto" and "Criar mapa e usar": a scene saved as another "Tipo" drops its lists, so it asks first. */
@@ -294,6 +301,21 @@ export class PointPanel {
 
   /** Creates the map (hidden), makes it this point's destination and asks the page to save the point. */
   protected createTarget(): void {
+    if (this.checkedImage() !== null) {
+      this.beforeSave(() => this.makeTargetIfStillAsked());
+    }
+  }
+
+  /** After a question, the form may be closed or changed: it is read and checked again. */
+  private makeTargetIfStillAsked(): void {
+    const imageId = this.creating() ? this.checkedImage() : null;
+    if (imageId !== null) {
+      void this.makeTarget(imageId);
+    }
+  }
+
+  /** The chosen image when "Criar mapa novo" may be sent; `null` with the fields saying why. */
+  private checkedImage(): string | null {
     const nameError = mapNameError(this.newNameControl.value);
     this.newNameError.set(nameError);
     const imageId = this.newImageId();
@@ -302,11 +324,9 @@ export class PointPanel {
       this.newNameControl.setErrors({ name: true });
       this.newNameControl.markAsTouched();
       this.newNameField()?.nativeElement.focus();
-      return;
+      return null;
     }
-    if (imageId !== null) {
-      this.beforeSave(() => void this.makeTarget(imageId));
-    }
+    return imageId;
   }
 
   private async makeTarget(imageId: string): Promise<void> {
