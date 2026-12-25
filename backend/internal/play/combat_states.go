@@ -13,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/conditions"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -548,7 +549,7 @@ func (s *Service) endConditionSources(ctx context.Context, c *combatTx, ends fun
 			continue
 		}
 		var keep []conditionSource
-		conditions := slices.Clone(who.Conditions)
+		var ended []string
 		changed := false
 		for _, src := range sources {
 			if !ends(src) {
@@ -556,7 +557,7 @@ func (s *Service) endConditionSources(ctx context.Context, c *combatTx, ends fun
 				continue
 			}
 			changed = true
-			conditions = slices.DeleteFunc(conditions, func(k string) bool { return k == src.Condition })
+			ended = append(ended, src.Condition)
 		}
 		if !changed {
 			continue
@@ -564,8 +565,8 @@ func (s *Service) endConditionSources(ctx context.Context, c *combatTx, ends fun
 		if err := c.q.SetCombatantConditionSources(ctx, playdb.SetCombatantConditionSourcesParams{ID: who.ID, ConditionSources: mustJSON(append([]conditionSource{}, keep...))}); err != nil {
 			return fmt.Errorf("end the condition's source: %w", err)
 		}
-		if err := c.q.SetCombatantConditions(ctx, playdb.SetCombatantConditionsParams{ID: who.ID, Conditions: conditions}); err != nil {
-			return fmt.Errorf("end the condition: %w", err)
+		if err := writeConditions(ctx, c, &who, conditions.Drop(who.Conditions, who.EffectConditions, ended), nil, ended); err != nil {
+			return err
 		}
 	}
 	return nil

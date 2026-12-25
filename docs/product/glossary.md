@@ -283,7 +283,7 @@ Where a spell level could be confused with the character's level, the text says 
 | Rastejar | Crawl | How a Derrubado creature moves: each metre costs one more (MR-034). |
 | Movimento forçado | Forced movement | A move the master makes for a teleport, push or pull; it provokes nothing. The box "Movimento forçado" turns it on for one drag. |
 | Seguir mesmo assim | Go ahead anyway | The master sends the same call again past the rules the warning named (the button reads "Fazer mesmo assim"); the combat log says "O mestre seguiu mesmo assim" to the master and the rule breaker's player (RN-29). |
-| Teatro da mente | Theatre of the mind | Combat without a map or grid, chosen at the start: the master judges range (a player's spell without an attack roll is refused at a target marked as beyond its range), movement is a number ("Gastar movimento"), and the opportunity attack is offered by the master ("Oferecer ataque de oportunidade"). No fog, traps or summoned-creature position (RN-25). |
+| Teatro da mente | Theatre of the mind | Combat without a map or grid, chosen at the start: no distance is measured (the combat keeps who stands beside whom, an attack says how far its target is, and a player's spell without an attack roll is refused at a target marked as beyond its range), movement is a number ("Gastar movimento"), and the opportunity attack is offered by the master ("Oferecer ataque de oportunidade"). No fog, traps or summoned-creature position (RN-25). |
 
 ## Puzzles
 

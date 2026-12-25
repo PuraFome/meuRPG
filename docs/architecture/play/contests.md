@@ -60,13 +60,14 @@ The group check is also how the master asks one, some or all living player chara
 
 - `character_ids` (empty: the whole party) are checked against `CombatParty` (living player characters of the campaign, no NPC, no repeat) and become `group_check_members` rows.
 - `group` (optional) becomes `group_checks.is_group`: unset it is true when no ids are named and false when some are; an explicit true needs two characters or more.
-- The roll path is the check's own (`rollMember`): `SceneOptions` gives the check or save bonus from the derived sheet, `checkModeOf` the advantage (with `check` false for a save), then the Bardic Inspiration and Lucky holds (see [Held rolls](held-rolls.md)), the physical dice and the Helps.
+- The roll path is the check's own (`rollMember`): `SceneOptions` gives the check or save bonus from the derived sheet, `checkModeInLight` the advantage (with `check` false for a save; [the light on Perception](scenes-and-stage.md#rolling), which `not_by_sight` leaves out), then the Bardic Inspiration and Lucky holds (see [Held rolls](held-rolls.md)), the physical dice and the Helps.
 - The effects on the character count as on a scene roll (`addMemberEffects`, `withEffectDice`): their dice (Guidance, Bless, Bane) and flat bonuses (Pass without Trace), in a combat or out of one.
   `CheckRoll.modifier` stays the sheet's number; `total` counts the effects, and each one is a note of kind `effect_bonus` ("Orientação +1d4: 3", "Passos sem Pegadas +10"), "Outra fonte" to the player when the master hides it (`effectNotes`, `rollnote.Note.Proto`).
   The number that goes to the held-roll gate includes them, so the question's d20 shows it; the one-time effect ends only when `keepMemberRoll` writes the roll.
   An answer counts, for each die, only the face kept for its giver ([Held rolls](held-rolls.md#the-registry-and-the-one-answer)).
   A kept roll keeps the faces of those dice ([Held rolls](held-rolls.md)).
   At a physical-dice table the faces come in `extra_die_faces` (`RollGroupCheckRequest` and `RollForPlayerRequest`); with the app's dice the server rolls them and ignores the field.
+- The master's copy of a member who has not rolled carries the mode the roll will have (`CheckOption`), so the master who types the dice knows how many faces to type. A player and the table screen have none of another member's.
 - A save that fails with no die (as on a scene, [Rolling](scenes-and-stage.md#rolling)) is decided from the same `checkModeOf`: `rollMember`, and so `RollForPlayer`, keeps a roll with no faces and why, and the verdict counts it as failed whatever the DC.
   While a d20 of the member's save for the check waits for an answer, that d20 decides: `rollMember`, `RollForPlayer`'s included, refuses another roll with the refusal of the question that waits, and neither `your_option` nor the row says `auto_fail`.
   `your_option` says it to the member's player, and the unanswered row (`GroupCheckMemberView.auto_fail`) to the master alone; both are read from the character's conditions and hit points on each read, so it goes when they do. Closing the check keeps nothing about it.

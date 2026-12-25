@@ -111,6 +111,14 @@ describe('the sources of a roll made with the Inspiração', () => {
     ).toEqual(['Vantagem: Inspiração, Outra fonte', 'Desvantagem: Alvo caído']);
   });
 
+  it('reads a sentence that names its side as it is, with the Inspiração or without', () => {
+    const textPt = 'Você está na penumbra: desvantagem na Percepção';
+    const light = src(AdvantageSourceKind.PERCEPTION_IN_DIM_LIGHT, RollMode.DISADVANTAGE, textPt);
+    const favor = src(AdvantageSourceKind.FAVOR, RollMode.ADVANTAGE, 'Inspiração do mestre');
+    expect(sourceLines([favor, light])).toEqual(['Vantagem: Inspiração', textPt]);
+    expect(sourceLines([light])).toEqual([textPt]);
+  });
+
   it('keeps each source on its own line when no Inspiração was spent', () => {
     const sources = [src(AdvantageSourceKind.OTHER_SOURCE, RollMode.ADVANTAGE, 'Outra fonte')];
     expect(sourceLines(sources)).toEqual(sources.map(sourceLine));

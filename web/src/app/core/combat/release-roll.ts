@@ -15,6 +15,7 @@ import { metersText } from '../units';
 import { spellAttackBonus, spellKind } from './cast-flow';
 import type { ReactionAnswer } from './combat-client-types';
 import { poolDice } from './hp-effects';
+import { type DistanceRow, withDistance } from './reach-mark';
 import {
   type ReleasePick,
   type ReleasePlan,
@@ -94,6 +95,8 @@ export interface ReleaseRollInput {
   readonly target: string | null;
   /** The held spell's details, for the pool of its dice; `null` until they are read. */
   readonly details: SpellDetails | null;
+  /** Without a map: how far each creature of the list is, as the list shows it. */
+  readonly distances?: ReadonlyMap<string, DistanceRow>;
   /** The number of d20 the server asked for when it refused the one sent. */
   readonly faces?: 1 | 2 | null;
 }
@@ -107,6 +110,11 @@ function signed(bonus: number): string {
   return `${bonus < 0 ? '−' : '+'}${Math.abs(bonus)}`;
 }
 
+/** The creature as it is rolled from the distance picked for it in the window, as the attack sheet reads it. */
+function asPicked(i: ReleaseRollInput, row: TargetInReach): TargetInReach {
+  return withDistance(row, i.distances?.get(row.combatantId)?.value);
+}
+
 function raysOf(
   i: ReleaseRollInput,
   r: ReadiedAction,
@@ -118,7 +126,10 @@ function raysOf(
     return null;
   }
   const listed = heldTargetsOf(options, r)?.targets ?? [];
-  const at = (id: string) => listed.find((t) => t.combatantId === id);
+  const at = (id: string) => {
+    const row = listed.find((t) => t.combatantId === id);
+    return row && asPicked(i, row);
+  };
   const modes = new Set(
     shares.map((share) => orNormal(at(share.combatantId)?.rollMode ?? RollMode.NORMAL)),
   );
@@ -173,10 +184,11 @@ function spellRollOf(
 
 function attackRelease(
   i: ReleaseRollInput,
-  row: TargetInReach,
+  listed: TargetInReach,
   { name, bonus }: { name: string; bonus: number },
   cast: boolean,
 ): AttackRelease {
+  const row = asPicked(i, listed);
   const mode = orNormal(row.rollMode);
   const faces = i.faces ?? (mode === RollMode.NORMAL ? 1 : 2);
   const combine = mode === RollMode.ADVANTAGE ? 'higher' : 'lower';

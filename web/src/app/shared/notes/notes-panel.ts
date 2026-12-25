@@ -72,10 +72,8 @@ export class NotesPanel implements OnInit {
 
   constructor() {
     keepsTyped(() => {
-      // `length` changes with every letter, so the answer is read again as the text does.
-      const typing = this.editing.stage() === 'form' && this.editing.length() > 0;
-      const text = typing && this.editing.dirty() ? this.editing.text.value.trim() : '';
-      return text && text !== (this.editing.editing()?.text ?? '') ? 'nas anotações' : null;
+      // The text or the scene differs from what the form opened with.
+      return this.editing.stage() === 'form' && this.editing.dirty() ? 'nas anotações' : null;
     });
   }
 

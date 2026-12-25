@@ -15,13 +15,14 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
-import { PendingDamageStatus } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { EncounterStatus, PendingDamageStatus } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { TrapDamage } from '../../../../../gen/meurpg/play/v1/traps_pb';
 import { CastingClient } from '../../../../core/casting/casting-client';
 import { focusWithRing } from '../../../../core/creatures/focus-ring';
 import { hitPointsAfter } from '../../../../core/combat/attack-flow';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import type { CombatState } from '../../../../core/combat/combat-state';
+import { isPlayer } from '../../../../core/combat/combat-view';
 import { damageFormula } from '../../../../core/combat/combat-dice';
 import { newKey } from '../../../../core/connect/idempotency';
 import { trapErrorMessage } from '../../../../core/traps/trap-errors';
@@ -32,6 +33,7 @@ import type { VitalsVm } from '../../../../core/play/live-session.types';
 import { ConcentrationLine } from '../../concentration-line/concentration-line';
 import {
   type ConcentrationLineData,
+  askDamage,
   castSpellName,
 } from '../../concentration-line/concentration-line.types';
 import { DamageBreakdown } from '../../combat/damage-parts/damage-breakdown';
@@ -62,7 +64,7 @@ function landing(d: TrapDamage): number {
  * In a combat the damage is a pending one, applied with the combat's own call (the combat on screen reads the
  * answer); outside one, with `ApplyTrapDamage` (the character's new vitals arrive on the stream). A damage outside a
  * combat that asks a concentration save puts the concentration line under "aplicado" until the panel's next action
- * (#1627).
+ * (#1627). When the spell is one the running combat holds, the line asks the save of the character's combatant.
  */
 @Component({
   selector: 'app-trap-damages',
@@ -233,6 +235,10 @@ export class TrapDamages {
       }
       this.done.set(`Dano de ${landed} aplicado a ${d.characterName}.`);
       this.settled.emit(d.id);
+      // A DC with no cast id is a concentration the running combat holds.
+      if (asked && asked.dc > 0 && !asked.castId) {
+        this.line.set(this.combatLine(d, asked.dc, landed));
+      }
       // A cast id with no DC is a concentration that ended at 0 hit points.
       if (asked && asked.dc > 0 && asked.castId) {
         const campaignId = this.campaignId();
@@ -249,6 +255,31 @@ export class TrapDamages {
         }
       }
     });
+  }
+
+  /** The line of the character's combatant in the running combat; `null` when it is not on the page. */
+  private combatLine(d: TrapDamage, dc: number, lost: number): ConcentrationLineData | null {
+    const state = this.combat();
+    const encounter = state?.encounter();
+    const combatant = encounter?.combatants.find(
+      (c) => isPlayer(c) && c.characterId === d.characterId,
+    );
+    if (!state || encounter?.status !== EncounterStatus.ACTIVE || !combatant?.concentrationSpell) {
+      return null;
+    }
+    return {
+      name: d.characterName,
+      spell: combatant.concentrationSpellNamePt || 'uma magia',
+      dc,
+      target: {
+        mode: 'character',
+        campaignId: this.campaignId(),
+        encounterId: encounter.id,
+        combatantId: combatant.id,
+        damage: askDamage(lost, dc),
+        state,
+      },
+    };
   }
 
   protected async discard(d: TrapDamage): Promise<void> {

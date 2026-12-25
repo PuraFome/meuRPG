@@ -247,6 +247,23 @@ func TestCannonPushWithNoMap(t *testing.T) {
 	}
 }
 
+// With no map a push of a hit leaves who stands beside whom as it was (RN-25).
+func TestCannonPushWithNoMapKeepsThePairs(t *testing.T) {
+	t.Parallel()
+	c := newPushed(t, pushingCannon(rules.ForcedMovePush, 10), true)
+	c.hitGoblin(t)
+	id := c.pushOffer(t).GetId()
+	c.mustBeside(t, c.e, "Goblin", "Canhão", cannonOwner)
+	pairs := c.besideOf(t, c.master, "Goblin")
+	if len(pairs) != 2 {
+		t.Fatalf("beside the Goblin = %v, want the two listed", pairs)
+	}
+	if err := c.answer(t, c.ana, id, featurePush, nil); err != nil {
+		t.Fatalf("UseHitRider() error = %v", err)
+	}
+	c.wantBeside(t, "after the push", map[string][]string{"Goblin": pairs})
+}
+
 // orderAgain gives the owner and the cannon back what the command spent, so that the cannon hits twice in one turn.
 func (c *ordered) orderAgain(t *testing.T) {
 	t.Helper()

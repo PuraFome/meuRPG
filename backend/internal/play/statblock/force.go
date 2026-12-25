@@ -15,8 +15,8 @@ import (
 // "small_or_medium_form" and "two_hands:<action key>".
 
 // State is what the figure in force depends on besides the stat block: the choices kept, whether the hit points are at
-// or below half of the maximum (temporary ones left out) and whether the attack is made at range, past its melee reach
-// on a map.
+// or below half of the maximum (temporary ones left out) and whether the attack is made at range, past its melee reach: by
+// the squares, or by the distance taken without a map.
 type State struct {
 	Chosen          []string
 	HalfHP, AtRange bool

@@ -98,7 +98,7 @@ test(
       expect(playerLogText).not.toContain('MONSTERS_ADDED');
       expect(playerLogText).not.toContain('Bandido');
 
-      // The combat begins; the master reveals Bandido 2 only.
+      // The combat begins; the master reveals Bandido 2 only: shown alone, it is plain "Bandido".
       enc = await beginCombat(master, table, await getEncounterRPC(master, campaignId));
       const second = enc.combatants.find((c) => c.label === 'Bandido 2')!;
       await combatRPC(master, 'SetCombatantHidden', { campaignId, encounterId: enc.id, combatantId: second.id, hidden: false });
@@ -107,16 +107,16 @@ test(
       await openSessionPage(master, campaignId);
       const order = master.getByRole('region', { name: 'Ordem de iniciativa' });
       await expect(order.locator('.row', { hasText: 'Bandido 3' })).toContainText('Escondido');
-      await expect(order.locator('.row', { hasText: 'Bandido 2' })).not.toContainText('Escondido');
+      await expect(order.locator('.row', { hasText: /Bandido(?! \d)/ })).not.toContainText('Escondido');
       // The ND is the first item of the row's "Mais".
       await openOrderRow(master, 'Bandido 3');
       await master.getByRole('button', { name: 'Mais ações para Bandido 3' }).click();
       await expect(master.getByRole('menuitem', { name: /ND 1\/8/ })).toBeVisible();
       await master.keyboard.press('Escape');
 
-      // The player's JSON: Bandido 2 by its name and the word of its state, no numbers; nothing at all of Bandido 1 and 3.
+      // The player's JSON: Bandido by its name and the word of its state, no numbers; nothing at all of Bandido 1 and 3.
       const revealed = await getEncounterRPC(player, campaignId);
-      const seen = revealed.combatants.find((c) => c.label === 'Bandido 2') as MonsterRow | undefined;
+      const seen = revealed.combatants.find((c) => c.label === 'Bandido') as MonsterRow | undefined;
       expect(seen?.state).toBe('COMBATANT_STATE_UNHURT');
       expect(seen?.hitPointsCurrent).toBeUndefined();
       expect(seen?.hitPointsMax).toBeUndefined();
@@ -130,7 +130,7 @@ test(
 
       // The player's screen: the word of the state, and nothing of the one still hidden.
       await openSessionPage(player, campaignId);
-      await expect(player.getByText('Bandido 2').first()).toBeVisible();
+      await expect(player.getByText('Bandido', { exact: true }).first()).toBeVisible();
       await expect(player.getByText('Ileso').first()).toBeVisible();
       await expect(player.getByText('Bandido 1')).toHaveCount(0);
       await expect(player.getByText('Bandido 3')).toHaveCount(0);

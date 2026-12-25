@@ -8,6 +8,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/conditions"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -76,6 +77,7 @@ func silenceImmunity() combat.Modifier {
 
 // withSilenceDeaf gives each combatant entirely inside a Silence the deafened condition, for the view. The slice
 // is a copy where it changes, so nothing stored is touched; a creature already deafened is left as it is.
+// Every list of conditions leaves here in the order of the SRD's list.
 func withSilenceDeaf(board grid.Grid, cs []playdb.Combatant, zs []*zone) []playdb.Combatant {
 	var out []playdb.Combatant
 	for i, c := range cs {
@@ -88,7 +90,10 @@ func withSilenceDeaf(board grid.Grid, cs []playdb.Combatant, zs []*zone) []playd
 		out[i].Conditions = append(append([]string(nil), c.Conditions...), conditionDeafened)
 	}
 	if out == nil {
-		return cs
+		out = cs
+	}
+	for i := range out {
+		out[i].Conditions = conditions.Listed(out[i].Conditions)
 	}
 	return out
 }

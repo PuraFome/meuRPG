@@ -1087,7 +1087,7 @@ func TestAPlayersSinceSeqAnswerIgnoresWhatTheyCannotSee(t *testing.T) {
 		// A wall of the cave stands between the dragon and Toren: the master goes past the total cover, and past the reach.
 		attack = must(m.combat.RollAttack(ctx, rq(&playv1.RollAttackRequest{
 			CampaignId: w.campaign, EncounterId: e.GetId(), AttackerId: dragon.GetId(), AttackKey: key, TargetId: toren.GetId(), IdempotencyKey: newKey(),
-			D20Faces: []int32{19, 18}, AsReaction: true,
+			D20Faces: []int32{19}, AsReaction: true, // neither sees the other through the wall: they cancel
 			ConfirmedRules: []playv1.MasterRule{playv1.MasterRule_MASTER_RULE_REACH, playv1.MasterRule_MASTER_RULE_TOTAL_COVER},
 		})))
 	})

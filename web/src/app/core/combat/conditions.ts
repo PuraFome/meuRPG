@@ -56,8 +56,8 @@ export function conditionName(key: string): string {
   return CONDITIONS.find((c) => c.key === key)?.name ?? '';
 }
 
-/** The names written on a combatant's tags, in the order the master marked
- * them. The server sends them already (`condition_names_pt`); the keys are
+/** The names written on a combatant's tags, in the order of the SRD's
+ * list. The server sends them already (`condition_names_pt`); the keys are
  * the fallback for an older answer. */
 export function conditionTags(c: Pick<Combatant, 'conditions' | 'conditionNamesPt'>): string[] {
   return c.conditionNamesPt.length > 0

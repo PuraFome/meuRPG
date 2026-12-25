@@ -3,13 +3,16 @@
 import {
   type Combatant,
   type Encounter,
+  EncounterBlockedReason,
   type GetTurnOptionsResponse,
   type PendingDamage,
   PendingDamageStatus,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { awaitsRoll } from './combat-derived';
+import { encounterBlocked } from './combat-errors';
 import { isPlayer, ownCombatant } from './combat-view';
 import { rollFormula } from './damage-parts';
+import { listNames } from './joint-turn';
 import { ownCreatures } from './mine';
 
 /** `roll`: the dice are owed; `sum`: the master took a part out and the sum is typed again; `wait`: rolled, the master applies it. */
@@ -191,6 +194,33 @@ export function owedDamages(
     ...(me && own ? noticesOf(e, gone, '', own, said) : []),
     ...ownCreatures(e).flatMap((c) => of(c, c.label, creatures.get(c.id))),
   ];
+}
+
+/** "Falta rolar o dano", "Falta rolar a cura", or the sum to type again (a healing has no parts to take out). */
+export function owedTitle(n: OwedDamage): string {
+  if (n.kind === 'sum') {
+    return 'Falta digitar de novo a soma do dano';
+  }
+  return n.damage.healing ? 'Falta rolar a cura' : 'Falta rolar o dano';
+}
+
+/** "Falta rolar o dano: Lobo, Mordida em Goblin, e mais 1.", or `''` when nothing is the player's to roll. */
+export function owedSentence(notices: readonly OwedDamage[]): string {
+  const [first, ...more] = notices.filter((n) => n.kind !== 'wait');
+  if (!first) {
+    return '';
+  }
+  const who = first.creature ? `${first.creature}, ` : '';
+  const what = first.name ? `${first.name} em` : 'em';
+  const rest = more.length > 0 ? `, e mais ${more.length}` : '';
+  return `${owedTitle(first)}: ${who}${what} ${listNames(first.targets)}${rest}.`;
+}
+
+/** A player's refused end of turn that an opportunity attack holds says the roll they owe; `''` leaves the usual words. */
+export function endTurnRefusal(err: unknown, notices: () => readonly OwedDamage[]): string {
+  return encounterBlocked(err)?.reason === EncounterBlockedReason.OPPORTUNITY_PENDING
+    ? owedSentence(notices())
+    : '';
 }
 
 /**

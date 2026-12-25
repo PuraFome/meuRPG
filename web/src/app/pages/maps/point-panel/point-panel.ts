@@ -53,7 +53,11 @@ import {
 } from './point-draft';
 import { takeSaved } from './take-saved';
 import { RelayEvents } from '../../../shared/relay-events/relay-events';
-import { IN_POINT, keepsTyped } from '../../../shared/leave-question/unsaved-forms';
+import {
+  IN_POINT,
+  asksBeforeClosing,
+  keepsTyped,
+} from '../../../shared/leave-question/unsaved-forms';
 
 /** The select's "Criar mapa novo…" option (never a map id). */
 const NEW_MAP = '__new__';
@@ -95,6 +99,7 @@ const KINDS = [MapPointKind.BATTLE, MapPointKind.SUBMAP, MapPointKind.SCENE] as 
 export class PointPanel {
   private readonly injector = inject(Injector);
   private readonly api = inject(MapsClient);
+  private readonly ask = asksBeforeClosing();
 
   readonly point = input.required<MapPoint>();
   /** The campaign, for the scene actions the panel saves on its own. */
@@ -192,22 +197,30 @@ export class PointPanel {
     read: ElementRef<HTMLButtonElement>,
   });
   private currentId = '';
+  /** The point the fields were last filled or compared with. */
+  private filledFrom: MapPoint | null = null;
   /** The draft the last `changes()` read. */
   private sent: PointDraft | null = null;
 
   constructor() {
-    keepsTyped(() => {
-      const typed = this.creating() ? this.newNameTyped().trim() : '';
-      return typed && typed !== this.newNameAsOpened ? IN_POINT : null;
-    });
-    // Another point: a fresh draft. The same point after a save or a move
-    // keeps what is being typed (the draft only differs by what the master
-    // changed).
+    keepsTyped(
+      () => {
+        if (!this.creating()) {
+          return null;
+        }
+        const changed = this.newNameTyped().trim() !== this.newNameAsOpened;
+        return changed || this.newImageId() !== null ? IN_POINT : null;
+      },
+      { name: () => 'Criar mapa novo', scope: 'point', open: () => this.creating() },
+    );
+    // Another point: a fresh draft. The same point changed (a save, a move, a reveal
+    // from another panel) keeps what is being typed; the other fields take its values.
     effect(() => {
       const point = this.point();
       untracked(() => {
         if (point.id !== this.currentId) {
           this.currentId = point.id;
+          this.filledFrom = point;
           this.reset(draftOf(point));
           this.confirming.set(false);
           if (this.focusName()) {
@@ -215,6 +228,9 @@ export class PointPanel {
               injector: this.injector,
             });
           }
+        } else if (this.filledFrom !== point) {
+          // The same point, changed: a field still as it was takes the new value, one typed since stays.
+          this.adopt(point, draftOf(this.filledFrom ?? point));
         }
       });
     });
@@ -232,14 +248,35 @@ export class PointPanel {
 
   /** A fresh draft: the fields show it, with no message. */
   private reset(draft: PointDraft): void {
-    this.draft.set(draft);
-    this.nameControl.setValue(draft.name, { emitEvent: false });
-    this.descriptionControl.setValue(draft.description, { emitEvent: false });
-    this.hooksControl.setValue(draft.hooks, { emitEvent: false });
+    this.fill(draft);
     this.nameControl.setErrors(null);
     this.descriptionControl.setErrors(null);
     this.hooksControl.setErrors(null);
     this.errors.set({});
+  }
+
+  private fill(draft: PointDraft): void {
+    this.draft.set(draft);
+    // Setting a value clears the field's message, so a field that keeps its value is left alone.
+    for (const [control, value] of [
+      [this.nameControl, draft.name],
+      [this.descriptionControl, draft.description],
+      [this.hooksControl, draft.hooks],
+    ] as const) {
+      if (control.value !== value) {
+        control.setValue(value, { emitEvent: false });
+      }
+    }
+  }
+
+  /** "Salvar ponto" and "Criar mapa e usar": a scene saved as another "Tipo" drops its lists, so it asks first. */
+  private beforeSave(go: () => void): void {
+    const drops = this.point().kind === this.Scene && this.draft().kind !== this.Scene;
+    if (drops) {
+      this.ask(['clue', 'action'], go);
+    } else {
+      go();
+    }
   }
 
   /** The select changed: a map, none, or "Criar mapa novo…" (which opens the form and keeps the old choice). */
@@ -249,8 +286,12 @@ export class PointPanel {
       return;
     }
     select.value = this.draft().targetMapId;
+    if (this.creating()) {
+      return;
+    }
     this.newNameAsOpened = this.draft().name.trim();
     this.newNameControl.setValue(this.newNameAsOpened);
+    this.newImageId.set(null);
     this.newNameError.set(null);
     this.newImageError.set(null);
     this.newFailure.set(null);
@@ -259,7 +300,22 @@ export class PointPanel {
   }
 
   /** Creates the map (hidden), makes it this point's destination and asks the page to save the point. */
-  protected async createTarget(): Promise<void> {
+  protected createTarget(): void {
+    if (this.checkedImage() !== null) {
+      this.beforeSave(() => this.makeTargetIfStillAsked());
+    }
+  }
+
+  /** After a question, the form may be closed or changed: it is read and checked again. */
+  private makeTargetIfStillAsked(): void {
+    const imageId = this.creating() ? this.checkedImage() : null;
+    if (imageId !== null) {
+      void this.makeTarget(imageId);
+    }
+  }
+
+  /** The chosen image when "Criar mapa novo" may be sent; `null` with the fields saying why. */
+  private checkedImage(): string | null {
     const nameError = mapNameError(this.newNameControl.value);
     this.newNameError.set(nameError);
     const imageId = this.newImageId();
@@ -268,9 +324,13 @@ export class PointPanel {
       this.newNameControl.setErrors({ name: true });
       this.newNameControl.markAsTouched();
       this.newNameField()?.nativeElement.focus();
-      return;
+      return null;
     }
-    if (imageId === null || this.newBusy()) {
+    return imageId;
+  }
+
+  private async makeTarget(imageId: string): Promise<void> {
+    if (this.newBusy()) {
       return;
     }
     this.newBusy.set(true);
@@ -303,6 +363,10 @@ export class PointPanel {
     } finally {
       this.newBusy.set(false);
     }
+  }
+
+  protected save(): void {
+    this.beforeSave(() => this.saveRequested.emit());
   }
 
   protected patch(change: Partial<PointDraft>): void {
@@ -339,12 +403,9 @@ export class PointPanel {
   }
 
   /** The save worked (or there was nothing to send): what was not typed since `changes()` is what the server kept. */
-  adopt(point: MapPoint): void {
-    const draft = takeSaved(this.draft(), this.sent ?? this.draft(), draftOf(point));
-    this.draft.set(draft);
-    this.nameControl.setValue(draft.name, { emitEvent: false });
-    this.descriptionControl.setValue(draft.description, { emitEvent: false });
-    this.hooksControl.setValue(draft.hooks, { emitEvent: false });
+  adopt(point: MapPoint, sent = this.sent ?? this.draft()): void {
+    this.filledFrom = point;
+    this.fill(takeSaved(this.draft(), sent, draftOf(point)));
   }
 
   unsaved(): boolean {

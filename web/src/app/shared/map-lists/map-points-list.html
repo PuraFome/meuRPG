@@ -58,6 +58,18 @@
             </button>
           }
         }
+        @if (switching() === p.id) {
+          <app-map-ask
+            class="row__mark"
+            title="Descartar o que você escreveu?"
+            cancelLabel="Continuar editando"
+            confirmLabel="Descartar mudanças"
+            (cancel)="keepMarking(p.id)"
+            (confirm)="openMarking(p.id)"
+          >
+            <p class="row__hint">O que você escreveu em “Quem encontrou” ainda não foi salvo.</p>
+          </app-map-ask>
+        }
         @if (marking() === p.id) {
           <div class="row__mark" role="group" aria-labelledby="mk-who" (keydown.escape)="cancelMarking(p.id)">
             <app-person-pick headingId="mk-who" [heading]="'Quem encontrou ' + p.name + '?'" [rows]="people() ?? []" [(picked)]="picked" [allToggle]="false" />

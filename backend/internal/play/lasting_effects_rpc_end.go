@@ -13,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/conditions"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
 
@@ -164,19 +165,19 @@ func (s *Service) endLooseCondition(ctx context.Context, c *combatTx, cs []playd
 		return nil, errEffectNotFound()
 	}
 	cond := parts[1]
-	if !slices.Contains(who.Conditions, cond) || slices.Contains(who.EffectConditions, cond) {
+	if !slices.Contains(manualConditions(who), cond) {
 		return nil, errEffectNotFound()
 	}
-	next := slices.DeleteFunc(slices.Clone(who.Conditions), func(k string) bool { return k == cond })
-	if err := c.q.SetCombatantConditions(ctx, playdb.SetCombatantConditionsParams{ID: who.ID, Conditions: next}); err != nil {
-		return nil, fmt.Errorf("take the condition off: %w", err)
+	before, next := who.Conditions, conditions.Drop(who.Conditions, who.EffectConditions, []string{cond}) // an effect's stays
+	if err := writeConditions(ctx, c, &who, next, nil, []string{cond}); err != nil {
+		return nil, err
 	}
 	*ended = 1
 	c.characterID = &who.CharacterID
 	if err := touch(ctx, c); err != nil {
 		return nil, err
 	}
-	return actionEvent{Round: c.enc.Round, Secret: true, Actor: who.ID, CondSet: true, Conditions: next, CondBefore: who.Conditions}, nil
+	return actionEvent{Round: c.enc.Round, Secret: true, Actor: who.ID, CondSet: true, Conditions: next, CondBefore: before}, nil
 }
 
 // RemoveEffectTarget implements playv1connect.LastingEffectServiceHandler.

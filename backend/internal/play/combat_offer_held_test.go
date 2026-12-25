@@ -210,6 +210,25 @@ func TestAQuestionOfAnOfferNobodyCanTakeGoesAndGivesTheInspirationBack(t *testin
 	}
 }
 
+// The master hides the mover while the roll waits: the refused answer ends the question and gives the Inspiration back once. The offer
+// waits with nothing held, so the master passes it and ends the turn.
+func TestAnOffersQuestionEndsWhenItsAnswerDoesNotFindTheMover(t *testing.T) {
+	t.Parallel()
+	table := newOfferStrikeTable(t, "")
+	party, holdID := table.spendInspirationOnTheStrike(t, false, []int{1, 1})
+	table.setGoblinHidden(t, table.e, true)
+	_, err := table.answerHeldRoll(t, table.caio, holdID, luckyAnswer(15))
+	wantCode(t, "the answer for a mover that is not shown", err, connect.CodeNotFound)
+	wantEndedOnce(t, party, holdID, true)
+	if _, err := table.master.combat.SkipOpportunity(t.Context(), connect.NewRequest(&playv1.SkipOpportunityRequest{
+		CampaignId: table.campaignID, EncounterId: table.e.GetId(), OpportunityOfferId: table.offerID, IdempotencyKey: newKey(),
+	})); err != nil {
+		t.Fatalf("SkipOpportunity() after the refused answer error = %v", err)
+	}
+	wantMasterPassesTheTurn(t, table.armed, table.e)
+	wantEndedOnce(t, party, holdID, true)
+}
+
 // spendInspirationOnTheStrike gives Pipo the Inspiration (and, with die, a Bardic die) and attacks on the offer spending it, with the
 // two d20s scripted. It returns the party and the question that waits with the Inspiration spent.
 func (table *offerStrikeTable) spendInspirationOnTheStrike(t *testing.T, die bool, d20s []int) (*favorParty, string) {

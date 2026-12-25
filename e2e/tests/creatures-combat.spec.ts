@@ -1,12 +1,13 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { test } from './diagnostics';
 
-import { combatRPC, endTurnOf, getEncounterRPC, passTurnsTo, passTurnsToAndWait, type Encounter } from './combat-support';
+import { combatRPC, endTurnOf, getEncounterRPC, passTurnsTo, passTurnsToAndWait } from './combat-support';
 import { beginCreatureCombat, hitAndApply, sessionRoute, tableForCreatureCombat, tapCaveSquare, trapAt } from './creatures-combat-support';
 import { closeSheet } from './contests-support';
 import { endOpenSessionRPC } from './live-session-support';
 import { callRPC, newSignedInContext, openActionTab } from './support';
 import { openOrderRow } from './combat-layout';
+import { waitForEncounterRevision } from './revision-support';
 
 // MR-037 (a player's creatures in combat and the druid's Wild Shape) and RN-20 (a creature's hit points go only
 // to its owner's player and the master; another player gets the state word). The setup goes through the API; the
@@ -41,6 +42,42 @@ async function tables(browser: import('@playwright/test').Browser, name: string,
     await tc.close();
   };
   return { m, p, t, table, done };
+}
+
+/**
+ * On the wolves' turn Sálvia's tab shows her own page, and the wolves' tab brings theirs back. Under 1024px the tabs are in
+ * the pinned bar, the creature's on their page and the character's on hers, so each is clicked there and again at 1280px.
+ * The page ends at 1280px on the wolves' tab.
+ */
+async function readsOwnPageOnWolvesTurn(p: Page) {
+  const turn = p.getByRole('region', { name: 'Vez no combate' });
+  const name = 'O que você joga';
+  for (const width of [390, 1280]) {
+    const phone = width < 1024;
+    await p.setViewportSize({ width, height: phone ? 844 : 1000 });
+    const onWolves = phone ? p.locator('app-creature-bar').getByRole('tablist', { name }) : p.getByRole('tablist', { name });
+    const onOwn = phone ? p.locator('app-turn-bar').getByRole('tablist', { name }) : p.getByRole('tablist', { name });
+    await onWolves.getByRole('tab', { name: /Sálvia/ }).click();
+    await expect(turn.getByRole('heading', { name: 'Vez dos Lobos atrozes da Sálvia' })).toBeVisible();
+    await expect(p.locator('app-creature-block')).toHaveCount(0);
+    await onOwn.getByRole('tab', { name: /Lobos atrozes/ }).click();
+    await expect(p.getByRole('heading', { name: 'Vez dos seus Lobos atrozes' })).toBeVisible();
+  }
+}
+
+/** A prone wolf stands up by its own "Levantar-se", and neither its block nor Toren's order says it is prone. */
+async function proneWolfStandsUp(m: Page, p: Page, t: Page, campaignId: string) {
+  const now = await getEncounterRPC(m, campaignId);
+  const wolf = now.combatants.find((c) => c.label === 'Lobo atroz 2')!.id;
+  const downed = await combatRPC(m, 'SetCombatantConditions', { campaignId, encounterId: now.id, combatantId: wolf, conditions: { keys: ['condition:prone'] } });
+  await waitForEncounterRevision([p, t], downed);
+  const block = p.locator('app-creature-block').nth(1);
+  const row = t.locator('app-order-column li.row').filter({ hasText: 'Lobo atroz 2' });
+  await expect(block).toContainText('Derrubado');
+  await expect(row).toContainText('Derrubado');
+  await p.getByRole('button', { name: 'Levantar-se: Lobo atroz 2' }).click();
+  await expect(block).not.toContainText('Derrubado');
+  await expect(row).not.toContainText('Derrubado');
 }
 
 test(
@@ -109,6 +146,8 @@ test(
       expect(wolfForToren['state']).toBe('COMBATANT_STATE_UNHURT');
       expect(wolfForToren['ownerCharacterId']).toBeTruthy();
 
+      await readsOwnPageOnWolvesTurn(p);
+
       // Lobo atroz 1 moves, Lobo atroz 2 attacks the goblin next to it: each has an action and a movement of its own.
       await p.getByRole('button', { name: 'Mover o Lobo atroz 1' }).first().click();
       await expect(p.getByRole('heading', { name: 'Mover Lobo atroz 1' })).toBeVisible();
@@ -148,6 +187,7 @@ test(
       await expect(blocks.nth(1)).not.toContainText('Falta rolar o dano');
       await expect(blocks.nth(1).locator('.tile').first()).toContainText('Usada');
       await expect(blocks.first().locator('.tile').first()).toContainText('Disponível');
+      await proneWolfStandsUp(m, p, t, campaignId);
 
       // One button ends both parts: it asks first, says what is left, "Voltar" has the focus and the tabs wait.
       await p.getByRole('button', { name: 'Encerrar a parte dos Lobos' }).click();

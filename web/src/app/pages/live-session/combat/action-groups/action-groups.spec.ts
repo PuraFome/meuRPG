@@ -205,11 +205,9 @@ describe('ActionGroups: the movement belongs to the row under the map (E9-13)', 
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('has no "Mover": the movement row under the map has the one button', () => {
+  it('has "Mover" in the economy row, and leaves the movement line to the row under the map', () => {
     const el = setup({ speedDft: 300, movementLeftDft: 150, movementLeftFt: 15 });
-    expect([...el.querySelectorAll('button')].map((b) => plain(b.textContent))).not.toContain(
-      'Mover',
-    );
+    expect(plain(el.querySelector('.econ__move')!.textContent)).toContain('Mover');
     expect(plain(el.textContent)).not.toContain('Restam');
   });
 

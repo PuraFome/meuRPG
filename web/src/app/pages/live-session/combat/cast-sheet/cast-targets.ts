@@ -1,6 +1,8 @@
 import { Component, computed, input, output } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
+import type { AttackDistance } from '../../../../../gen/meurpg/play/v1/combat_pb';
+
 import {
   type CastTargetRow,
   type Dealt,
@@ -12,9 +14,18 @@ import {
 import type { Combatant } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { SqueezedMark } from '../squeezed-mark/squeezed-mark';
 import { combatantInitial } from '../../../../core/combat/combat-view';
-import { reachChoices, reachLabel, type ReachAsk } from '../../../../core/combat/reach-mark';
+import {
+  type DistanceRow,
+  type ReachAsk,
+  distanceLineId,
+  reachChoices,
+  reachLabel,
+} from '../../../../core/combat/reach-mark';
 import { ChoiceRow } from '../../../../shared/choice-row/choice-row';
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
+import type { RayMode } from './ray-mode';
+import { TargetDistance } from './target-distance';
+import { CastNoMapNote } from './cast-no-map-note';
 import { DuplicatesLabel } from '../duplicates/duplicates-label';
 import { OutsideRuleNote, OverLimitLine } from '../../../../shared/rule-warning/outside-rule-note';
 
@@ -43,10 +54,12 @@ export function listOverLimit(
 @Component({
   selector: 'app-cast-targets',
   imports: [
+    CastNoMapNote,
     ChoiceRow,
     CombatantToken,
     DuplicatesLabel,
     MatIconModule,
+    TargetDistance,
     OutsideRuleNote,
     OverLimitLine,
     SqueezedMark,
@@ -100,6 +113,11 @@ export function listOverLimit(
               </button>
             </span>
           </li>
+          @if ((dealt().get(t.id) ?? 0) > 0 && distances().get(t.id); as row) {
+            <li class="dart-reach">
+              <app-target-distance [row]="row" [name]="t.label" [lineId]="lineId(t.id, linePrefix())" [mode]="modes().get(t.id)" [disabled]="busy()" (picked)="distancePick.emit({ id: t.id, distance: $event })" />
+            </li>
+          }
           @if (reachAsk() && reachRows().has(t.id) && (dealt().get(t.id) ?? 0) > 0) {
             <li class="dart-reach">
               <app-choice-row
@@ -169,7 +187,8 @@ export function listOverLimit(
               <mat-icon class="mark" [class.mark--on]="chosen().includes(t.id)" aria-hidden="true">{{ chosen().includes(t.id) ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
             }
           </label>
-          @if (reachAsk() && reachRows().has(t.id) && chosen().includes(t.id)) {
+          <app-target-distance [row]="chosenRow(t.id)" [name]="t.label" [lineId]="lineId(t.id, linePrefix())" [mode]="modes().get(t.id)" [disabled]="busy()" (picked)="distancePick.emit({ id: t.id, distance: $event })" />
+          @if (asksReach(t.id)) {
             <app-choice-row
               class="reach"
               [label]="reachLabel(t.label)"
@@ -187,12 +206,7 @@ export function listOverLimit(
       }
     }
     <app-outside-rule-note [id]="id + '-out'" [rows]="rows()" />
-    @if (noMap()) {
-      <p class="nomap">
-        <mat-icon aria-hidden="true">location_off</mat-icon>
-        <span><b>Você decide quem está ao alcance.</b> Sem mapa, o app não mostra distância.</span>
-      </p>
-    }
+    <app-cast-no-map-note [on]="noMap()" />
     @if (!footLine()) {
       <app-over-limit [id]="id + '-over'" [text]="overLimit()" />
     }
@@ -231,6 +245,17 @@ export class CastTargets {
   /** The targets marked beyond reach. */
   readonly beyond = input<readonly string[]>([]);
 
+  /** Without a map, a spell that rolls to hit: each target's distance row, drawn under it once it is chosen. */
+  readonly distances = input<ReadonlyMap<string, DistanceRow>>(new Map());
+
+  /** How each target of a spell attack at several is rolled, drawn under its distance. */
+  readonly modes = input<ReadonlyMap<string, RayMode>>(new Map());
+  /** Set when a screen draws more than one of these lists: the ids of their lines do not repeat. */
+  readonly linePrefix = input('');
+  /** A call that sends the choice is on its way. */
+  readonly busy = input(false);
+
+  readonly distancePick = output<{ id: string; distance: AttackDistance }>();
   /** The NPC's list: the master sees all, so the caption does not say "quem você vê". */
   readonly seesAll = input(false);
   /** The hidden creatures of the list, tagged for the master. */
@@ -266,6 +291,7 @@ export class CastTargets {
     this.rows().map((row) => ({ row, key: `${this.rule().kind}:${row.id}` })),
   );
   protected readonly reachLabel = reachLabel;
+  protected readonly lineId = distanceLineId;
   protected readonly reachChoices = computed(() =>
     reachChoices(this.reachAsk() ?? 'ranged', this.distant()),
   );
@@ -321,5 +347,15 @@ export class CastTargets {
 
   protected isCreature(id: string): boolean {
     return this.creatures().has(id);
+  }
+
+  /** How far a chosen target is, for a spell that asks. */
+  protected chosenRow(id: string): DistanceRow | undefined {
+    return this.chosen().includes(id) ? this.distances().get(id) : undefined;
+  }
+
+  /** #1475: the chosen target's row asks whether it is beyond reach. */
+  protected asksReach(id: string): boolean {
+    return !!this.reachAsk() && this.reachRows().has(id) && this.chosen().includes(id);
   }
 }

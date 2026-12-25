@@ -62,6 +62,7 @@ export class EditorPointSaves {
       const saved = await host.api.updatePoint(host.campaignId(), mapId, point.id, changes);
       this.put(saved);
       panel.adopt(saved);
+      this.sel.saved();
       host.message.set(`${saved.name} salvo.`);
       return true;
     } catch (err) {
@@ -89,7 +90,7 @@ export class EditorPointSaves {
     }
   }
 
-  /** Makes a new point of `kind` where the master clicked and chooses it, unless the chosen one has unsaved changes. */
+  /** Makes a new point of `kind` where the master clicked and chooses it. */
   async create(
     kind: MapPointKind,
     at: { xBp: number; yBp: number },
@@ -98,10 +99,6 @@ export class EditorPointSaves {
     const { host } = this;
     const mapId = host.mapId();
     if (!mapId) {
-      return;
-    }
-    if (this.sel.dirtyBlocks()) {
-      host.message.set('Salve ou descarte as mudanças do ponto escolhido antes de pôr outro.');
       return;
     }
     host.placing.set(null);

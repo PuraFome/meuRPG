@@ -31,7 +31,7 @@ A legendary attack's undo gives back only the cost, since it spent no action, at
 The undo of a cast gives back the uses of Legendary Resistance the master spent on its saves with the slot and the damage.
 It also gives back the uses spent on the answers to the catches of the cast's zone (`zoneResistsBack`).
 The undo of the master's answer to a kept save (`legendary_save_answered`, `savesAnswered`) takes back what the answer landed: its damage rolls, the hits with their pending damages, forced moves, effects and conditions, the creatures it made appear and the use of Legendary Resistance.
-Its window opens again on the master's screen, and the players are told only what the answer told them.
+Its window opens again on the master's screen, and the players are told what the answer told them and, when only the master would hear, those who read a difference the undo makes.
 The windows its damage opened close with it, the concentration save and the save an effect asks for damage.
 A saving throw answered from a window that holds nothing closes the chain as any other.
 The cast is older than its answer, so it is undone after it.
@@ -49,6 +49,8 @@ The master's choice of a monster's Parry mode (`monster_reaction_mode_set`) neve
 The master's switch of the sunlight (`sunlight_set`, secret, no log line) is the same: it never closes the chain.
 The closing of a reminder of a hit (a `hit_rider` event marked `reminder`, secret, no log line) is the same (`chainReminder`): the undo goes on to the damage, which takes the reminder away.
 So is the master's choice of who reads a concentration's name (`concentration_name_set`, secret, no log line).
+
+So is the master's list of who stands beside whom (`beside_set`, secret, no log line); the undo of an action gives back the pairs its event changed ([Theatre of the mind](theatre.md#who-stands-beside-whom)).
 A changed prepared list (`character_spells_prepared`) is the sheet's, not the combat's: it never closes the chain, and an undo does not take it back.
 The drop of a held roll (`held_roll_dropped`, secret, no log line) is not one of the events the undo reads: `ListRecentSessionEvents` leaves it out, so no rule of the chain and no walk over the older events meets it.
 Any later event that is not undoable leaves `NOTHING_TO_UNDO`, because undoing over it would stop being a restoration of what was before.
@@ -87,7 +89,7 @@ A readied action ([Readying](readying.md)):
 The walk over those events is `chainRules`, a list of rules read in order, the first that has a say deciding.
 An event that a new change writes beside its own is a new rule there.
 
-Each event stores the before (HP and `defeated`, the economy, the attacks made, the damage state, the death counts, the concentration, the conditions, the AC bonus, the form) and what it spent (the slot, the resource use).
+Each event stores the before (HP and `defeated`, the economy, the attacks made, the damage state, the death counts, the concentration, the conditions and which of them stood by themselves under an effect (`own_before`), the AC bonus, the form) and what it spent (the slot, the resource use).
 Undo writes it back through the same paths (`character_vitals` for slots, uses and HP; `combatants.slots_used` and `combatants.creature_spent` and, for a persistent NPC, `npc_spell_use` for an NPC's slots, uses, uses a day and Legendary Resistance) and stores an `action_undone` event with the undone event's id.
 The undo of an NPC's cast gives the slot back only when the event says `slot_counted`, and the use of a limited grant when it stores `grant_use`; an at-will cast gives nothing back.
 `takeBack` reads the combatants once and hands the event to the function of its kind in the `undoers` map (`combat_undo_kinds.go`); a new undoable kind needs an entry there and in `undoableKinds`.
@@ -124,7 +126,7 @@ A roll that started a turn cannot be taken back.
 - **What an ended effect left behind.** An effect whose end gives another (Haste's lethargy, `on_end` in the catalogue) makes it in the same change (`leaveFollowUp`), with a `lasting_effect_added` line before the change's own event.
   The event keeps the new rows (`follow_ups`) and their lines (`follow_up_lines`); the undo puts the ended effects back (`effectsBack`), deletes those rows, works the combatants out again and takes the lines back in `undone_also`.
 - **The concentration a rage ended.** A barbarian who rages while concentrating loses the concentration (`beginRage` calls `stopConcentrating`); the action's event keeps the spell (`conc_ended`) and the creatures that went with it, and the undo of the rage puts both back, as the undo of a conditions change does.
-- **The concentrations that being incapacitated ended.** When the change that gives an incapacitating condition has no `conc_ended` of its own (a spell, a creature, a trap or an effect), the end writes a conditions line marked `concentration_end`, listed in `ended_lines`, and the action's event keeps what ended in `ended_concentrations` (combatant, spell, dismissed creatures, riders, Hunter's Marks). The undo puts them back after everything else of the action (`endedConcentrationsBack`), never over another spell the combatant concentrates on since (nor over what a cast that started one of its own puts back); the effects come back through `restore`, and the combatants they are on are worked out again after the undo. A held action a reaction window replayed keeps what it ended in its own event, not in the answer's. An event without the field gives no concentration back.
+- **The concentrations an action ended.** A casting left with nobody, by an act that ends an effect (`EndsOn`) or by a cure, is kept in the action's `ended_concentrations` (`releaseEmptyConcentration`). When the change that gives an incapacitating condition has no `conc_ended` of its own (a spell, a creature, a trap or an effect), the end writes a conditions line marked `concentration_end`, listed in `ended_lines`, and the action's event keeps what ended in `ended_concentrations` (combatant, spell, dismissed creatures, riders, Hunter's Marks). The undo puts them back after everything else of the action (`endedConcentrationsBack`), never over another spell the combatant concentrates on since (nor over what a cast that started one of its own puts back); the effects come back through `restore`, and the combatants they are on are worked out again after the undo. A held action a reaction window replayed keeps what it ended in its own event, not in the answer's. An event without the field gives no concentration back.
 - **The windows of a discarded hit.** A hit that waits for a reaction holds it in a reaction window, and the master's "Não aplicar" closes that window (`settleReactions` finds the trigger gone).
   The discard's `damage_discarded` keeps the ids of the windows that were open (`closed_windows`, `discardHit`), and its undo puts the damage back in `awaiting_reaction` and reopens them as they were (`reopenWindows`: same row, reactor, trigger and place in the order).
   The wait's clock is the master's screen's, which starts again when it sees the window open.

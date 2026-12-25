@@ -16,5 +16,7 @@ MountKind # a willing mount's setting by the master, read by the view and the ru
 MountMoveUsed # the mount-or-dismount mark of one move; the column is fixed by proto field 123 and cleared with the movement counters
 MountPriorInit # a mount's initiative, d20 and master order as one JSON object, a shape feature_state does not hold
 MountedOnID # the link rider to mount: a foreign key with a unique index, which feature_state cannot hold
+OwnConditions # not one feature: which conditions stand by themselves while an effect gives them too, for every source
 SpaceOff # a movement fact worked out from the square and terrain, not a feature state
 StaysPt # the summon's duration in words, kept from the join: the view shows it
+UnreadName # the numbering of the copies, of any combatant that comes in hidden: the combat's labels, not one feature's use

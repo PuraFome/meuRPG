@@ -39,7 +39,6 @@ import {
   NO_PICK,
   type ReleasePick,
   type ReleasePlan,
-  aimedUse,
   releaseComplete,
   releaseMapNotice,
 } from '../../../../core/combat/readied-release';
@@ -50,6 +49,7 @@ import { injectSheet } from '../../../../shared/sheet/sheet-host';
 import { ReadiedAimList } from '../readied-aim/readied-aim';
 import type { ReadiedWindowSheetData } from './readied-window-data';
 import { readiedRays } from './readied-rays';
+import { ReadiedReach } from './readied-reach';
 import { ReadiedReleaseView } from './readied-release-view';
 import { ReadiedRollStep } from './readied-roll-step';
 import { ReadiedMove } from './readied-move';
@@ -113,6 +113,7 @@ export class ReadiedWindowSheet {
   /** A held spell's pick (the darts dealt, the creatures ticked) and what the options say it asks. */
   protected readonly release = signal<ReleasePick>(NO_PICK);
   protected readonly plan = signal<ReleasePlan | null>(null);
+  protected readonly reach = new ReadiedReach(this.plan, this.release, this.target, this.data);
   /** The readier's own turn options as the list of creatures read them: the roll step reads the attack bonus and the mode the server suggests from them. */
   protected readonly options = signal<GetTurnOptionsResponse | null>(null);
   /** The held spell's details, read when its release may roll (a pool, a spell attack). */
@@ -148,6 +149,7 @@ export class ReadiedWindowSheet {
       pick: this.release(),
       target: this.target(),
       details: this.spell.details(),
+      distances: this.reach.distances(),
       faces: this.asked(),
     }),
   );
@@ -299,7 +301,8 @@ export class ReadiedWindowSheet {
       .flatMap((t) => t.targets)
       .filter((t) => t.combatantId === id)
       .map((t) => t.rollMode);
-    return `${id}|${this.release().chosen.join()}|${modes.join()}`;
+    const far = [...this.reach.distances()].map(([of, row]) => `${of}:${row.value}`);
+    return `${id}|${this.release().chosen.join()}|${modes.join()}|${far.join()}`;
   }
 
   /** "Tentar de novo": the list of creatures or the spell's details, whichever did not load. */
@@ -330,18 +333,14 @@ export class ReadiedWindowSheet {
 
   /** "Atacar o Zumbi 1" or "Deixar passar": the answer to the window. A held attack or pool spell at a table that types its dice has a second step first. */
   protected async answer(use: boolean): Promise<void> {
-    if (this.busy() || (use && !this.ready())) {
+    if (this.busy() || (use && (!this.ready() || this.reach.unreached()))) {
       return;
     }
     if (use && this.asksRoll()) {
       this.enterRoll();
       return;
     }
-    const answer: ReactionAnswer | null = !use
-      ? { use }
-      : this.aims
-        ? aimedUse(this.plan(), this.release(), this.target())
-        : { use };
+    const answer: ReactionAnswer | null = !use ? { use } : this.aims ? this.reach.use() : { use };
     if (answer) {
       await this.send(answer, use);
     }
@@ -386,7 +385,7 @@ export class ReadiedWindowSheet {
   /** The last button of step 2: the use with the dice the player rolled in the app or typed. */
   protected async answerRoll(how: 'app' | readonly number[]): Promise<void> {
     const roll = this.roll();
-    const base = this.aims ? aimedUse(this.plan(), this.release(), this.target()) : { use: true };
+    const base = this.aims ? this.reach.use() : { use: true };
     if (!roll || !base || this.busy()) {
       return;
     }
@@ -399,7 +398,7 @@ export class ReadiedWindowSheet {
   /** The d20 of each ray, typed: the pairs or faces go in the order of the rays. */
   protected async answerRays(die: RayDie): Promise<void> {
     const roll = this.roll();
-    const base = aimedUse(this.plan(), this.release(), this.target());
+    const base = this.reach.use();
     if (roll?.kind === 'rays' && base && !this.busy()) {
       await this.send({ ...base, die }, true);
     }
@@ -427,6 +426,7 @@ export class ReadiedWindowSheet {
           window: this.data.window,
           answer,
           key: this.key.keyFor({ window: this.data.window.id, answer }),
+          beyondFt: (id) => this.reach.distances().get(id)?.beyondFt,
         },
       );
       if (res === RULE_CANCELLED) {

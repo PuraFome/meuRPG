@@ -212,7 +212,7 @@ describe("CombatView, the master's screen without a map", () => {
     await settle(fixture);
     expect(el.querySelector('app-combat-map-card')).toBeNull();
     expect(plain(el.textContent)).not.toContain('Sem quadrado no mapa');
-    expect(plain(el.textContent)).toContain('Cobertura dos alvos');
+    expect(plain(el.textContent)).toContain('Onde cada um está');
     expect(plain(el.textContent)).toContain('Vez do Goblin');
     expect(plain(el.querySelector('app-combat-bar')?.textContent)).toContain('Teatro da mente');
     expect(el.querySelector('app-order-list')).not.toBeNull();

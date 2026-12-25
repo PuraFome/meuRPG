@@ -287,6 +287,7 @@ func TestRevivifyFrozen_CastRefusals(t *testing.T) {
 	shape("an empty dead_target_id", func(r *playv1.CastSpellRequest) { r.Targets = []*playv1.SpellTarget{{}} }, connect.CodeInvalidArgument, one)
 	shape("a combatant_id besides", func(r *playv1.CastSpellRequest) { r.Targets[0].CombatantId = a.id(t, "Toren") }, connect.CodeInvalidArgument, one)
 	shape("darts", func(r *playv1.CastSpellRequest) { r.Targets[0].Darts = 1 }, connect.CodeInvalidArgument, one)
+	shape("a distance, which no roll of it reads", func(r *playv1.CastSpellRequest) { r.Targets[0].Distance = playv1.AttackDistance_ATTACK_DISTANCE_BESIDE }, connect.CodeInvalidArgument, one)
 	shape("a dead_target_id that is not an id", func(r *playv1.CastSpellRequest) { r.Targets[0].DeadTargetId = "toren" }, connect.CodeFailedPrecondition, revivifyTargetMsg)
 	shape("no diamonds", func(r *playv1.CastSpellRequest) { r.MaterialConfirmed = false }, connect.CodeInvalidArgument,
 		"material_confirmed is required: the spell consumes diamonds worth 300 gp")

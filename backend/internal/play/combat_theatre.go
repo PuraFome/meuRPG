@@ -165,6 +165,10 @@ func (s *Service) SpendMovement(
 	if err != nil {
 		return nil, s.dbError(ctx, "spend movement", err)
 	}
+	ev, err := resultEvent(res, actionEvent{})
+	if err != nil {
+		return nil, s.dbError(ctx, "read the movement", err)
+	}
 	out, err := s.finish(ctx, call.m, res, func(ctx context.Context, d *encounterData) {
 		s.publishEncounterChanged(ctx, call.m.CampaignID, d.enc)
 		if run.onTurn {
@@ -174,7 +178,7 @@ func (s *Service) SpendMovement(
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&playv1.SpendMovementResponse{Encounter: out, MovementLeftDft: movementLeftFromEncounter(out, call.combID)}), nil
+	return connect.NewResponse(&playv1.SpendMovementResponse{Encounter: out, MovementLeftDft: movementLeftFromEncounter(out, call.combID), LeftIds: ev.Beside.LeftAmong(call.combID, out.GetCombatants())}), nil
 }
 
 // movementLeftFromEncounter is what is left, from the combatant as the caller reads it: a replay answers
@@ -306,6 +310,10 @@ func (s *Service) spendTheatreFeet(ctx context.Context, c *combatTx, cs []playdb
 	}
 	if jump == "" && spend.CostDFt != spend.DistanceDFt { // written when the movement spent is not the distance
 		made.SpentDFt, made.Crawling = made.CostDFt, spend.Crawls
+	}
+	var err error
+	if made.Beside, err = besideAfterSpend(ctx, c, target.ID, jump); err != nil {
+		return actionEvent{}, err
 	}
 	return made, nil
 }
@@ -462,7 +470,7 @@ func errNoOpportunity(msg string) error {
 // mover, awake, with its reaction (an NPC's spent one is noted for the warning), able to attack with it and holding
 // a melee attack, not surprised; and a mover that is still there to be attacked (not defeated,
 // not hidden, not after the Disengage action). The reactor must sense the mover, the ranges
-// counting on a map; it does not look at reach, light, walls or fog: the master says who left whose reach.
+// counting on a map; it does not look at reach, light, walls, fog, clouds or Darkness: the master says who left whose reach.
 func (s *Service) checkReactor(ctx context.Context, c *combatTx, cs []playdb.Combatant, reactor, mover playdb.Combatant) error {
 	switch {
 	case mover.Defeated:
@@ -509,10 +517,11 @@ func (s *Service) checkReactor(ctx context.Context, c *combatTx, cs []playdb.Com
 	return s.refuseUnsensed(ctx, c, cs, reactor, mover, sheet.Senses)
 }
 
-// refuseUnsensed refuses the offer of a reactor that does not sense the mover: ranges count on a map, light and walls do not.
+// refuseUnsensed refuses the offer of a reactor that does not sense the mover: ranges count on a map, and light, walls,
+// clouds and Darkness do not (eyes.byHand).
 func (s *Service) refuseUnsensed(ctx context.Context, c *combatTx, cs []playdb.Combatant, r, mover playdb.Combatant, senses link.Senses) error {
 	e, err := s.eyesOf(ctx, c)
-	if e.fog = nil; err == nil && !e.seesMover(r, mover, cs, senses) {
+	if err == nil && !e.byHand().seesMover(r, mover, cs, senses) {
 		return errNoOpportunity("the reactor cannot react now")
 	}
 	return err

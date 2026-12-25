@@ -1,0 +1,42 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+// Empty, it takes no room and adds no gap, and its live regions stay in the accessibility tree (`.mr-live`).
+:host(.empty),
+.line:empty {
+  position: absolute;
+}
+
+.line,
+.near {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--mr-font-14);
+  line-height: 20px;
+  color: var(--mr-ink-muted);
+}
+
+.line--may {
+  color: var(--mr-warning-ink);
+}
+
+.near {
+  padding: 10px 12px;
+  border: 1px solid var(--mr-line);
+  border-radius: var(--mr-radius-sm);
+  color: var(--mr-ink);
+  font-size: var(--mr-font-15);
+}
+
+.mat-icon {
+  flex: none;
+  width: 16px;
+  height: 20px;
+  font-size: var(--mr-font-16);
+  line-height: 20px;
+}

@@ -15,6 +15,8 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/conditions"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -137,20 +139,23 @@ type endedConcentration struct {
 
 // putConditions is the write of a combatant's conditions wherever one may be added: whoever they incapacitate stops
 // concentrating (loseToIncapacity), and Unconscious brings Prone (withFall).
-func (s *Service) putConditions(ctx context.Context, c *combatTx, who *playdb.Combatant, list []string, own *actionEvent) (err error) {
+func (s *Service) putConditions(ctx context.Context, c *combatTx, who *playdb.Combatant, list []string, own *actionEvent, given ...string) (err error) {
 	fell := false
 	if own != nil { // the master's list: no immunity is asked, and no mount save, as for a Prone he marks
 		list = withFall(who.Conditions, list)
+		given = append(given, conditions.Without(list, who.Conditions)...) // what he marks is a source of its own
 	} else if list, fell, err = c.fallFor(ctx, *who, list); err != nil {
 		return err
 	}
 	if fell {
 		c.fell = appendOnce(c.fell, who.ID)
 	}
-	if err := setConditions(ctx, c, *who, list); err != nil {
+	if !slices.Contains(who.Conditions, unconscious) && slices.Contains(list, unconscious) { // Unconscious makes it fall
+		given = append(given, contestrule.CondProne)
+	}
+	if err := writeConditions(ctx, c, who, list, given, nil); err != nil {
 		return err
 	}
-	who.Conditions = list
 	if err := s.loseToIncapacity(ctx, c, who, own); err != nil || !fell {
 		return err
 	}
@@ -270,7 +275,7 @@ func concentrationRollOf(msg *playv1.ResolveConcentrationSaveRequest) (in rollIn
 // concentration. The prompt the player reads and the roll ResolveConcentrationSave makes both
 // take them from here, so the number of d20 the sheet asks for is the number the roll needs.
 func concentrationSources(creature combat.Creature) []combat.Source {
-	return combat.SaveMode(combat.SaveScene{Creature: creature, Ability: "con", EffectVisible: true})
+	return combat.SaveMode(combat.SaveScene{Creature: creature, Ability: "con", EffectVisible: true, KeepsConcentration: true})
 }
 
 // concentrationCall is a ResolveConcentrationSave request once it is read: who asks, the keys
@@ -424,6 +429,7 @@ func concentrationResultOf(ev actionEvent) *playv1.ConcentrationSaveResult {
 		}
 	}
 	out.Save = ev.Mark(diceRoll(clamp32(len(faces), 1, 2), 20, faces, re.SaveBonus, ev.Total, ev.Physical))
+	out.Save.CountedIndex = ev.Counted
 	out.Save.Rerolled = ev.rerolls()
 	out.BonusDice = bonusDiceOf(ev)
 	return out
@@ -642,6 +648,7 @@ func recordConcentrationRoll(ev *actionEvent, run *concentrationRun, gate gateRe
 	run.result = &playv1.ConcentrationSaveResult{
 		Save: ev.Mark(diceRoll(clamp32(len(roll.Faces), 1, 2), 20, faces32(roll.Faces), re.SaveBonus, ev.Total, roll.Physical)), Dc: dc, Kept: kept, SpellKey: spell,
 	}
+	run.result.Save.CountedIndex = ev.Counted
 	run.result.Save.Rerolled = rerollsOf(gate.Lucky, gate.Indomitable)
 	if gate.Bonus != nil {
 		run.result.BonusDice = []*playv1.BonusDie{gate.Bonus}

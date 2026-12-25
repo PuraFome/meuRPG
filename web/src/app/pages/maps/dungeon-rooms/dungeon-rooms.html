@@ -1,5 +1,5 @@
-<section class="mr-panel rooms" aria-labelledby="rooms-title">
-  <h2 class="mr-panel__title" id="rooms-title">Salas</h2>
+<section class="mr-panel rooms" [attr.aria-labelledby]="'rooms-title-' + uid">
+  <h2 class="mr-panel__title" [id]="'rooms-title-' + uid">Salas</h2>
   <p class="rooms__only"><span class="mr-tag"><mat-icon aria-hidden="true">visibility_off</mat-icon>Só você vê</span> A imagem não leva números de sala.</p>
   <ol class="rooms__list">
     @for (room of rooms(); track room.id) {

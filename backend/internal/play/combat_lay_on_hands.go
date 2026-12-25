@@ -210,9 +210,7 @@ func (s *Service) layOnHandsEffect(ctx context.Context, c *combatTx, target play
 			break
 		}
 		res.CondSet, res.CondBefore = true, slices.Clone(target.Conditions)
-		if err := c.q.SetCombatantConditions(ctx, playdb.SetCombatantConditionsParams{
-			ID: target.ID, Conditions: nonNil(slices.DeleteFunc(slices.Clone(target.Conditions), func(k string) bool { return k == conditionPoisoned })),
-		}); err != nil {
+		if err := s.cureConditions(ctx, c, target, conditionPoisoned); err != nil {
 			return nil, fmt.Errorf("neutralize the poison: %w", err)
 		}
 	case cure == cureDisease:

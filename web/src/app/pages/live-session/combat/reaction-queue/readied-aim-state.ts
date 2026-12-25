@@ -7,6 +7,7 @@ import type {
   ReactionWindow,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { AimNeed } from '../../../../core/combat/readied-aim';
+import { type DistanceRow, distanceLineId } from '../../../../core/combat/reach-mark';
 import type { QueueRow } from '../../../../core/combat/reaction-master';
 import { ReadiedKind } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { masterRowWait, rollingDice } from '../../../../core/combat/readied-wait';
@@ -20,9 +21,12 @@ import {
   NO_PICK,
   type ReleasePick,
   type ReleasePlan,
+  aimedRows,
   aimedUse,
   releaseComplete,
 } from '../../../../core/combat/readied-release';
+
+const NO_ROWS: ReadonlyMap<string, DistanceRow> = new Map();
 
 /** "Soltar por X" and "Mover por X" open the map for the master (#857, #856): the window, and the plan of a held spell (`null` for a move). */
 export interface ReleaseRequest {
@@ -51,6 +55,15 @@ export class AimPicks {
 export class ReadiedAimState {
   private readonly needs = signal<Readonly<Record<string, AimNeed>>>({});
   private readonly plans = signal<Readonly<Record<string, ReleasePlan | null>>>({});
+  private readonly far = signal<Readonly<Record<string, ReadonlyMap<string, DistanceRow>>>>({});
+
+  distancesOf(row: Pick<QueueRow, 'window'>): ReadonlyMap<string, DistanceRow> {
+    return this.far()[row.window.id] ?? NO_ROWS;
+  }
+
+  setDistances(row: QueueRow, rows: ReadonlyMap<string, DistanceRow>): void {
+    this.far.update((m) => ({ ...m, [row.window.id]: rows }));
+  }
   private readonly lists = signal<Readonly<Record<string, GetTurnOptionsResponse | null>>>({});
   /** The details of the held spell of a window, read when its release may roll (a pool, a spell attack). */
   private readonly spells = signal<ReadonlyMap<string, ReadiedDetails>>(new Map());
@@ -134,6 +147,7 @@ export class ReadiedAimState {
       pick: this.pickOf(row),
       target: this.targetOf(row),
       details: this.spells().get(row.window.id)?.details() ?? null,
+      distances: this.distancesOf(row),
     };
     return this.unreadOf(row) || releaseRollOf(picked) ? picked : null;
   }
@@ -145,6 +159,17 @@ export class ReadiedAimState {
       return `${id}-why`;
     }
     return row.readied ? `${id}-wait` : null;
+  }
+
+  /** The use button's too: the line of a creature beyond the range, which the master reads before the warning. */
+  useDescribedBy(row: QueueRow): string | null {
+    const held = this.held(row);
+    const beyond = held
+      ? aimedRows(this.planOf(row), this.pickOf(row), this.targetOf(row), this.distancesOf(row))
+          .filter(([, r]) => r.mark)
+          .map(([id]) => distanceLineId(id, held.id))
+      : [];
+    return [this.describedBy(row), ...beyond].filter(Boolean).join(' ') || null;
   }
 
   /** The wait line of a readied row: where the player is and the time left (`undefined` for a window with no clock). */
@@ -242,7 +267,7 @@ export class ReadiedAimState {
       return null;
     }
     return row.readied?.aims
-      ? aimedUse(this.planOf(row), this.pickOf(row), this.targetOf(row))
+      ? aimedUse(this.planOf(row), this.pickOf(row), this.targetOf(row), this.distancesOf(row))
       : { use: true };
   }
 }

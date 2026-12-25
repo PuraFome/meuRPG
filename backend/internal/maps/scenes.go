@@ -86,6 +86,8 @@ type newAction struct {
 	dc       *int32
 	attempts int32
 	hidden   bool
+	// notBySight is the mark of a Perception check that does not rely on sight.
+	notBySight bool
 }
 
 // addActionCall is one AddSceneAction inside its transaction: the action to
@@ -154,7 +156,10 @@ func (s *Service) cleanNewAction(msg *mapsv1.AddSceneActionRequest) (newAction, 
 			return newAction{}, err
 		}
 	}
-	return newAction{key: key, name: name, dc: dc, attempts: attempts, hidden: msg.GetHidden()}, nil
+	if err := checkMark(key, msg.GetNotBySight()); err != nil {
+		return newAction{}, err
+	}
+	return newAction{key: key, name: name, dc: dc, attempts: attempts, hidden: msg.GetHidden(), notBySight: msg.GetNotBySight()}, nil
 }
 
 // appendAction reads the point's actions and adds the new one after them, or
@@ -191,7 +196,7 @@ func (s *Service) insertAction(ctx context.Context, q *mapsdb.Queries, call *add
 	}
 	a, err := q.InsertSceneAction(ctx, mapsdb.InsertSceneActionParams{
 		PointID: call.pointID, Position: position, Key: call.action.key, Name: call.action.name, Dc: call.action.dc, MaxAttempts: call.action.attempts,
-		Hidden: call.action.hidden, CreateKey: call.scopedKey, CreateHash: call.requestHash, Now: s.now(),
+		Hidden: call.action.hidden, NotBySight: call.action.notBySight, CreateKey: call.scopedKey, CreateHash: call.requestHash, Now: s.now(),
 	})
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return a, fmt.Errorf("insert action: %w", err)
@@ -208,6 +213,8 @@ type actionEdit struct {
 	dcSet    bool
 	attempts *int32
 	hidden   *bool
+	// notBySight is checked against the key the action has after the edit (applyMark).
+	notBySight *bool
 }
 
 // UpdateSceneAction implements mapsv1connect.MapServiceHandler.
@@ -263,7 +270,7 @@ func cleanOptional[In, Out any](in *In, clean func(In) (Out, error)) (*Out, erro
 // cleanActionEdit checks the fields of an UpdateSceneAction in order: at
 // least one must be there, then the key, the name, the DC and the attempts.
 func (s *Service) cleanActionEdit(msg *mapsv1.UpdateSceneActionRequest) (actionEdit, error) {
-	if msg.Key == nil && msg.Name == nil && msg.Dc == nil && msg.MaxAttempts == nil && msg.Hidden == nil {
+	if msg.Key == nil && msg.Name == nil && msg.Dc == nil && msg.MaxAttempts == nil && msg.Hidden == nil && msg.NotBySight == nil {
 		return actionEdit{}, connect.NewError(connect.CodeInvalidArgument, errors.New("nothing to change"))
 	}
 	var edit actionEdit
@@ -282,7 +289,7 @@ func (s *Service) cleanActionEdit(msg *mapsv1.UpdateSceneActionRequest) (actionE
 	if edit.attempts, err = cleanOptional(msg.MaxAttempts, cleanAttempts); err != nil {
 		return actionEdit{}, err
 	}
-	edit.hidden = msg.Hidden
+	edit.hidden, edit.notBySight = msg.Hidden, msg.NotBySight
 	return edit, nil
 }
 
@@ -296,8 +303,11 @@ func (s *Service) editAction(ctx context.Context, q *mapsdb.Queries, pointID, ac
 	if err != nil {
 		return a, a, nil, fmt.Errorf("find action: %w", err)
 	}
-	params := mapsdb.UpdateSceneActionParams{PointID: pointID, ID: actionID, Key: a.Key, Name: a.Name, Dc: a.Dc, MaxAttempts: a.MaxAttempts, Hidden: a.Hidden, Now: s.now()}
+	params := mapsdb.UpdateSceneActionParams{PointID: pointID, ID: actionID, Key: a.Key, Name: a.Name, Dc: a.Dc, MaxAttempts: a.MaxAttempts, Hidden: a.Hidden, NotBySight: a.NotBySight, Now: s.now()}
 	edit.applyTo(&params)
+	if err := edit.applyMark(&params); err != nil {
+		return a, a, nil, err
+	}
 	changed, err := q.UpdateSceneAction(ctx, params)
 	if err != nil {
 		return a, changed, nil, fmt.Errorf("update action: %w", err)
@@ -625,7 +635,7 @@ func errActionNotFound() error {
 // gets it.
 func (s *Service) actionToProto(a mapsdb.SceneAction, withDC bool) *mapsv1.SceneAction {
 	checkName, _ := s.checks.SceneCheckName(a.Key)
-	out := &mapsv1.SceneAction{Id: a.ID, Key: a.Key, Name: a.Name, CheckName: checkName, MaxAttempts: a.MaxAttempts, Hidden: a.Hidden}
+	out := &mapsv1.SceneAction{Id: a.ID, Key: a.Key, Name: a.Name, CheckName: checkName, MaxAttempts: a.MaxAttempts, Hidden: a.Hidden, NotBySight: a.NotBySight}
 	if withDC && a.Dc != nil {
 		out.Dc = *a.Dc
 	}
@@ -656,6 +666,7 @@ func (s *Service) attachActions(ctx context.Context, mapID string, points []*map
 		if r.Hidden && !master {
 			continue
 		}
+		r.NotBySight = r.NotBySight && master // the master's alone
 		byPoint[r.PointID] = append(byPoint[r.PointID], r)
 	}
 	for _, p := range points {
@@ -689,7 +700,7 @@ func (sm *SessionMaps) ScenePoint(ctx context.Context, tx pgx.Tx, campaignID, po
 		return link.Scene{}, err
 	}
 	for _, a := range rows {
-		act := link.SceneAction{ID: a.ID, Key: a.Key, Name: a.Name, MaxAttempts: int(a.MaxAttempts), Hidden: a.Hidden}
+		act := link.SceneAction{ID: a.ID, Key: a.Key, Name: a.Name, MaxAttempts: int(a.MaxAttempts), Hidden: a.Hidden, NotBySight: a.NotBySight}
 		if a.Dc != nil {
 			act.DC = int(*a.Dc)
 		}

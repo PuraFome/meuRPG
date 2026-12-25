@@ -85,9 +85,12 @@ func Restraint(conditions, effects []string, byHold, gives bool) ([]string, bool
 }
 
 // LetGo is the conditions of a creature whose hold ended: it is grappled no more, and restrained no more when the hold
-// restrained it, unless a lasting effect does.
+// restrained it, unless a lasting effect gives the condition.
 func LetGo(conditions, effects []string, byHold bool) []string {
-	out := without(slices.Clone(conditions), CondGrappled)
+	out := slices.Clone(conditions)
+	if !slices.Contains(effects, CondGrappled) {
+		out = without(out, CondGrappled)
+	}
 	if byHold && !slices.Contains(effects, CondRestrained) {
 		out = without(out, CondRestrained)
 	}

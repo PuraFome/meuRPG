@@ -56,6 +56,9 @@ func TestLetGo(t *testing.T) {
 	if got := LetGo([]string{g, r}, []string{r}, true); !slices.Equal(got, []string{r}) {
 		t.Errorf("an effect's restraint = %v, want it to stay", got)
 	}
+	if got := LetGo([]string{g}, []string{g}, false); !slices.Equal(got, []string{g}) {
+		t.Errorf("an effect's grapple = %v, want it to stay", got)
+	}
 }
 
 func TestFull(t *testing.T) {

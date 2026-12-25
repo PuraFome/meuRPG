@@ -1,17 +1,20 @@
 import { create } from '@bufbuild/protobuf';
-import { type WritableSignal, computed, signal } from '@angular/core';
+import { type Signal, type WritableSignal, computed, signal } from '@angular/core';
 
 import {
+  type AttackDistance,
   type AttackRoll,
   AttackRollSchema,
   type PendingDamage,
   PendingDamageStatus,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { AttackStage } from '../../../../core/combat/attack-flow';
+import { type DistanceList, followDistances } from '../../../../core/combat/live-distances';
 import type { ExtraPick } from '../../../../core/combat/damage-parts';
 import { SecondChoice, secondWords } from '../../../../core/combat/second-creature';
 import { asksLucky } from '../../../../core/held-rolls/held-roll-offer';
 import type { AttackSheetData } from './attack-sheet-types';
+import { followLegendary } from './legendary-live';
 
 /** Where the sheet opens: at the held roll's question, at the damage never rolled, at the roll of an opportunity attack
  * (the target is the mover), or at the target. */
@@ -39,7 +42,13 @@ export class AttackState {
   readonly reopened: AttackSheetData['held'];
   readonly stage: WritableSignal<AttackStage>;
   readonly targetId: WritableSignal<string | null>;
+  /** Without a map: the distance picked for the chosen target; `null` follows the one it opens on. */
+  readonly distance = signal<AttackDistance | null>(null);
+  /** The targets and the distances that may be said, as the fight has them now. */
+  readonly far: Signal<DistanceList>;
   readonly typing = signal(false);
+  /** Without a map: the attack put the two beside each other. */
+  readonly nowBeside = signal(false);
   readonly busy = signal(false);
   readonly error = signal('');
   /** A refusal redrew the damage step: the focus is put back if what held it went away. */
@@ -102,6 +111,10 @@ export class AttackState {
         : null,
     );
     this.pending = signal(data.resume?.pending ?? null);
+    this.far = followDistances(
+      { targets: data.targets, distances: data.distances ?? [] },
+      followLegendary(data).live,
+    );
     this.second = new SecondChoice(
       this.pending,
       computed(() => data.state.encounter()),

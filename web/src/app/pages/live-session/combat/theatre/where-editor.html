@@ -1,0 +1,56 @@
+<section class="editor" [attr.aria-label]="'Onde está ' + who().label">
+  <div class="who">
+    <app-combatant-token [initial]="initial()" [npc]="npc()" [creature]="creature()" [size]="36" />
+    <div>
+      <p class="who__cap">Onde está</p>
+      <h3 class="who__name">{{ who().label }}</h3>
+    </div>
+  </div>
+
+  <div class="group">
+    <p class="group__title" aria-hidden="true">Cobertura</p>
+    <app-choice-row label="Cobertura" variant="strip" [symmetric]="true" [choices]="covers" [value]="cover()" [disabled]="busy()" (valueChange)="chooseCover($event)" />
+    <p class="follow" role="status">
+      @if (swatch(); as mark) {
+        <span class="mr-swatch mr-swatch--sm" [class.mr-swatch--half]="mark === 'half'" [class.mr-swatch--three]="mark === 'three'" aria-hidden="true"></span>
+      }
+      {{ follow() }}
+    </p>
+  </div>
+
+  <div class="group" role="group" [attr.aria-labelledby]="id + '-j'">
+    <p class="group__title" [id]="id + '-j'">Junto de <small>(a até 1,5&nbsp;m)</small></p>
+    <div class="checks">
+      @for (o of others(); track o.id) {
+        <app-check-row [label]="o.label" [checked]="ticked().has(o.id)" [disabled]="busy()" (toggled)="toggle(o.id, $event)">
+          @if (o.hidden) {
+            <app-hidden-tag />
+          }
+        </app-check-row>
+      }
+    </div>
+  </div>
+
+  @if (refusal(); as r) {
+    <div class="mr-notice mr-notice--danger" role="alert">
+      <mat-icon aria-hidden="true">error</mat-icon>
+      <p>
+        @if (r.title) {
+          <b>{{ r.title }}</b>
+        }
+        {{ r.text }}
+      </p>
+    </div>
+  }
+
+  <div class="acts">
+    <button matButton="outlined" type="button" class="btn" [disabled]="busy()" disabledInteractive (click)="cancel()">Cancelar</button>
+    <button matButton="outlined" type="button" class="btn" [disabled]="busy()" disabledInteractive (click)="submit()">
+      @if (busy()) {
+        <span class="spin" aria-hidden="true"></span>Salvando…
+      } @else {
+        Salvar
+      }
+    </button>
+  </div>
+</section>

@@ -216,12 +216,12 @@ INSERT INTO combatants (
     encounter_id, character_id, user_id, label, kind, hidden, initiative, initiative_bonus, initiative_face,
     order_index, grid_col, grid_row, speed_ft, hp_current, hp_max, hp_temp, created_at, xp_value,
     side, size, speed_fly_ft, jump_long_dft, jump_high_dft, jump_long_bonus_dft,
-    speed_swim_ft, speed_climb_ft, speed_burrow_ft, hovers, airborne
+    speed_swim_ft, speed_climb_ft, speed_burrow_ft, hovers, airborne, unread_name
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9,
     $10, $11, $12, $13, $14, $15, $16, $17, $18,
     $19, $20, $21, $22, $23, $24,
-    $25, $26, $27, $28, $21 > 0 AND $21 >= $13
+    $25, $26, $27, $28, $21 > 0 AND $21 >= $13, sqlc.narg(unread_name)
 )
 RETURNING *;
 
@@ -326,6 +326,12 @@ WHERE id = $1;
 -- name: SetCombatantHidden :exec
 UPDATE combatants
 SET hidden = $2
+WHERE id = $1;
+
+-- name: SetCombatantLabel :exec
+-- The label of a copy and the name of one no player has read (play/copies), written together.
+UPDATE combatants
+SET label = $2, unread_name = $3
 WHERE id = $1;
 
 -- name: ResetCombatantTurn :exec
@@ -535,7 +541,7 @@ WHERE id = $1;
 -- name: SetCombatantConditions :exec
 -- The condition labels the master marked (RN-22).
 UPDATE combatants
-SET conditions = $2
+SET conditions = $2, own_conditions = $3
 WHERE id = $1;
 
 -- name: SetCombatantInspirationDie :exec
@@ -724,6 +730,17 @@ SELECT id, seq, kind, actor_user_id, payload, created_at FROM session_events
 WHERE encounter_id = $1
 ORDER BY seq DESC
 LIMIT $2;
+
+-- name: ListBesideEvents :many
+-- What a combat's events say of who stands beside whom, oldest first (play/beside). Only these fields, never the
+-- payload: the events of the kinds that can say something and say it, the turns passed and the events that take others back.
+SELECT id, kind, (payload->'beside')::JSONB AS beside, COALESCE(payload->>'undone_id', '')::TEXT AS undone,
+       (payload->'undone_also')::JSONB AS undone_also
+FROM session_events
+WHERE encounter_id = $1
+  AND (kind IN ('turn_ended', 'action_undone', 'damage_part_removed')
+       OR (kind = ANY(sqlc.arg(kinds)::TEXT[]) AND payload->'beside' IS NOT NULL))
+ORDER BY seq;
 
 -- name: ListLateRolls :many
 -- The initiatives rolled in a running combat that no undo took back, newest first (session_events_encounter_id_seq_idx).
@@ -1967,7 +1984,7 @@ UPDATE combatant_states SET triggers_fired = triggers_fired + 1 WHERE id = $1;
 -- conditions (the ones set by hand and the effects'), the ones that came from effects,
 -- the armor class bonus and floor, the speed in percent, the lethargy and the climbing.
 UPDATE combatants
-SET conditions = $2, effect_conditions = $3, effect_ac_bonus = $4, effect_speed_pct = $5, effect_no_action = $6, effect_no_move = $7, effect_speed_add_ft = $8, effect_no_reaction = $9, effect_ac_min = $10, effect_climb = $11
+SET conditions = $2, effect_conditions = $3, effect_ac_bonus = $4, effect_speed_pct = $5, effect_no_action = $6, effect_no_move = $7, effect_speed_add_ft = $8, effect_no_reaction = $9, effect_ac_min = $10, effect_climb = $11, own_conditions = $12
 WHERE id = $1;
 
 -- name: SetCombatantExhaustion :exec
@@ -2127,6 +2144,21 @@ JOIN combatants c ON c.id = cs.combatant_id
 JOIN encounters e ON e.id = cs.encounter_id
 WHERE cs.group_id = $1 AND cs.kind = 'effect' AND e.status <> 'ended'
 ORDER BY cs.created_at, cs.id;
+
+-- name: SetCombatEffectsSource :exec
+-- The caster of a casting is in the combat: the effects of the casting that have no source get its combatant.
+UPDATE combatant_states
+SET source_id = sqlc.arg(source)::UUID
+WHERE encounter_id = $1 AND kind = 'effect' AND source_id IS NULL AND group_id = sqlc.arg(cast_id)::UUID;
+
+-- name: TakeSourceOffCombatEffects :exec
+-- The caster of a casting leaves the combat and its row is deleted: the effects of the casting on the others lose it as
+-- their source, and a clock anchored on it is anchored on their target. The foreign keys would delete them with it.
+UPDATE combatant_states
+SET source_id = CASE WHEN source_id = sqlc.arg(leaver)::UUID THEN NULL ELSE source_id END,
+    ends_combatant_id = CASE WHEN ends_combatant_id = sqlc.arg(leaver)::UUID THEN combatant_id ELSE ends_combatant_id END
+WHERE group_id = sqlc.arg(cast_id)::UUID AND kind = 'effect' AND combatant_id <> sqlc.arg(leaver)::UUID
+  AND (source_id = sqlc.arg(leaver)::UUID OR ends_combatant_id = sqlc.arg(leaver)::UUID);
 
 -- name: DeleteCharacterEffectsOfSpell :many
 -- The same spell cast again on a character replaces the first (SRD 5.1, Combining Magical
@@ -2529,6 +2561,15 @@ SELECT * FROM changed ORDER BY created_at, id;
 -- name: EncounterHasRiders :one
 -- Whether any combatant of the combat sits on a mount: the cheap check before the scans that look for a mount's rider.
 SELECT EXISTS (SELECT 1 FROM combatants WHERE encounter_id = $1 AND mounted_on_id IS NOT NULL);
+
+-- name: RollModeAskedFromOtherDistance :one
+-- Whether a request for a roll mode was asked from another distance than this one, in a combat without a map
+-- (useModeRequest). A request whose event says no distance accepts any.
+SELECT EXISTS (
+  SELECT 1 FROM session_events
+  WHERE encounter_id = $1 AND kind = 'roll_mode_requested' AND payload->>'request_id' = sqlc.arg(request_id)::TEXT
+    AND payload->>'distance' <> sqlc.arg(distance)::TEXT
+);
 
 -- name: GetPendingDamageCaster :one
 -- The caster named by the line of a damage that a zone or an effect rolled, and that waited for the master.

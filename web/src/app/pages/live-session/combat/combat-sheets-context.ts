@@ -25,6 +25,7 @@ import { type ThrownAttack } from './attack-sheet/attack-sheet-data';
 import type { AttackSheetData } from './attack-sheet/attack-sheet-types';
 import { type CastMapData } from './cast-sheet/cast-sheet';
 import type { TargetFlow } from './target-mode/target-flow';
+import type { ZoneMoveSheetData } from './zone-move/zone-move-sheet';
 
 /** The sheet for a combatant of the Attack action: which attack, and what turns it into a reaction, a resume or a held roll. */
 export interface AttackOpen {
@@ -58,6 +59,8 @@ export interface CombatSheetsContext {
   readonly subject: () => Combatant | null;
   readonly isMaster: () => boolean;
   readonly state: () => CombatState;
+  /** The words of a refused end of turn, or `''` for the usual ones. */
+  readonly endTurnWords: (err: unknown) => string;
   readonly diceMode: () => DiceMode;
   readonly preference: () => DicePreference;
   /** The player's `GetTurnOptions`. */
@@ -103,4 +106,31 @@ export function isPlaced(targets: SpellTargets | undefined): boolean {
 /** The player's own attack of a turn, which has a target to tap on the map: not a creature's, a reaction, a damage or a held roll's. */
 export function aimsOnMap(req: AttackOpen): boolean {
   return !req.who && !req.asReaction && !req.resume && !req.held && !req.thrown;
+}
+
+/** The options of one combatant as they are when read: a creature's own, else the character's while the screen acts for them,
+ * or the NPC's on turn for the master. */
+export function liveOptionsOf(
+  ctx: CombatSheetsContext,
+  id: string,
+  creature: boolean,
+): () => GetTurnOptionsResponse | null {
+  return () => {
+    if (creature) {
+      return ctx.creatureOptions().get(id) ?? null;
+    }
+    const acts = ctx.own()?.id === id || (ctx.isMaster() && ctx.subject()?.id === id);
+    return acts ? ctx.options() : null;
+  };
+}
+
+/** Who moves a zone: the player, the master for himself, or the master with the economy of the character he acts for. */
+export function zoneMoverOf(
+  ctx: CombatSheetsContext,
+  byCaster: boolean,
+): ZoneMoveSheetData['mover'] {
+  if (!ctx.isMaster()) {
+    return 'player';
+  }
+  return byCaster ? 'actFor' : 'master';
 }

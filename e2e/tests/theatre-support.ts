@@ -1,4 +1,4 @@
-import { expect, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type BrowserContextOptions, type Locator, type Page } from '@playwright/test';
 
 import { type CombatTable, combatRPC, getEncounterRPC, tableForCombat, toren, torenSheet, type Encounter } from './combat-support';
 import { endOpenSessionRPC, openSessionPage } from './live-session-support';
@@ -109,4 +109,42 @@ export async function fallProneRPC(t: TheatreTable, label: string): Promise<void
   const combatantId = now.combatants.find((c) => c.label === label)!.id;
   const after = await combatRPC(m, 'SetCombatantConditions', { campaignId, encounterId: now.id, combatantId, conditions: { keys: ['condition:prone'] } });
   await waitForEncounterRevision([m, p], after);
+}
+
+/**
+ * A short phone (390x640) with the player's sheet of a long shot without a map open at "Longe", typing the two
+ * d20: the table, the fight and the sheet. `done` closes the table.
+ */
+export async function openLongShotTyping(
+  browser: Browser,
+  name: string,
+): Promise<{ p: Page; sheet: Locator; done: () => Promise<void> }> {
+  const t = await theatreTable(browser, name, {
+    sheet: { weaponKeys: ['equipment:longbow'], armorKey: 'equipment:chain-mail' },
+  });
+  const { m, p, table, campaignId } = t;
+  const started = await callRPC(m, 'meurpg.play.v1.CombatService/StartEncounter', {
+    campaignId,
+    idempotencyKey: crypto.randomUUID(),
+    name: 'Tiro de longe',
+    participants: [],
+    monsters: [{ creatureKey: 'monster:goblin', count: 1 }],
+    monstersHidden: false,
+    mode: 'ENCOUNTER_MODE_THEATRE',
+  });
+  expect(started.ok(), await started.text()).toBeTruthy();
+  await openSessionPage(p, campaignId);
+  const begun = await beginTheatreRPC(m, table, (await started.json()).encounter, {
+    Toren: 20,
+    Goblin: 5,
+  });
+  await waitForEncounterRevision(p, begun);
+  await p.setViewportSize({ width: 390, height: 640 });
+  await p.getByRole('button', { name: 'Atacar com Arco longo' }).first().click();
+  await p.getByRole('radiogroup').getByText('Goblin', { exact: true }).click();
+  const sheet = p.getByRole('dialog', { name: /Atacar com Arco longo/ });
+  await sheet.getByRole('radio', { name: 'Longe' }).click();
+  await sheet.getByRole('button', { name: 'Digitar o resultado' }).click();
+  await expect(sheet.getByRole('textbox')).toHaveCount(2);
+  return { p, sheet, done: t.done };
 }

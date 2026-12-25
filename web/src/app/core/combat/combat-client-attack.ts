@@ -1,5 +1,6 @@
 import { SECOND_PART_KEY, type SecondPick } from './second-creature';
 import {
+  type AttackDistance,
   ReactionBusy,
   ReactionChoice,
   type Encounter,
@@ -41,6 +42,13 @@ function attackRollOf(die: AttackDie | PairDie) {
   return { case: undefined } as const;
 }
 
+/** The roll mode the caller says, with why and the request it answers; nothing when it says none. */
+function modeBody(mode: ModeChoice | undefined) {
+  return mode
+    ? { rollMode: mode.mode, modeReason: mode.reason, rollModeRequestId: mode.requestId ?? '' }
+    : {};
+}
+
 /** The die of a reaction answer: rolled in the app, one typed face, a pool's sum; the d20 pair travels in `d20_faces`, not in the oneof. */
 function reactionRollOf(die: ReactionAnswer['die']) {
   if (!die || 'd20Faces' in die || 'rays' in die) return { case: undefined } as const;
@@ -80,13 +88,7 @@ export class CombatAttackCalls {
       d20Faces: 'faces' in die ? [...die.faces] : [],
       asReaction,
       opportunityOfferId,
-      ...(mode
-        ? {
-            rollMode: mode.mode,
-            modeReason: mode.reason,
-            rollModeRequestId: mode.requestId ?? '',
-          }
-        : {}),
+      ...modeBody(mode),
       catchWindowId,
       // The dice effects add to the roll (Bênção, Perdição) typed from a physical die, and the weapon attack of
       // the extra action an effect gives (Velocidade).
@@ -98,6 +100,8 @@ export class CombatAttackCalls {
       // The power attack trade ticked: the server checks it again. Its pin (`power_attack_pin`) is the server's alone, never sent.
       ...(effects.powerAttackKey ? { powerAttackKey: effects.powerAttackKey } : {}),
       legendaryOption: effects.legendaryOption ?? '',
+      // Without a map: how far the target is, as the sheet shows it.
+      ...(effects.distance ? { distance: effects.distance } : {}),
       spendFavor: effects.spendFavor ?? false,
       figure: effects.figure,
       ...confirmedBody(effects.confirmedRules),
@@ -195,6 +199,7 @@ export class CombatAttackCalls {
     rollMode: RollMode,
     reason: string,
     key: string,
+    distance?: AttackDistance,
   ): Promise<{ readonly encounter: Encounter; readonly request: RollModeRequest }> {
     const res = await this.base.client.requestRollMode({
       campaignId,
@@ -205,6 +210,7 @@ export class CombatAttackCalls {
       rollMode,
       reason,
       idempotencyKey: key,
+      ...(distance ? { distance } : {}),
     });
     return {
       encounter: need(res.encounter, 'RequestRollMode'),
@@ -310,7 +316,12 @@ export class CombatAttackCalls {
         : undefined,
       useRacial: answer.useRacial ?? false,
       creatureIds: [...(answer.creatureIds ?? [])],
-      targets: (answer.targets ?? []).map((t) => ({ combatantId: t.combatantId, darts: t.darts })),
+      targets: (answer.targets ?? []).map((t) => ({
+        combatantId: t.combatantId,
+        darts: t.darts,
+        ...(t.distance ? { distance: t.distance } : {}),
+      })),
+      ...(answer.distance ? { distance: answer.distance } : {}),
       maneuverKey: answer.maneuverKey ?? '',
       roll: reactionRollOf(answer.die),
       d20Faces: answer.die && 'd20Faces' in answer.die ? [...answer.die.d20Faces] : [],

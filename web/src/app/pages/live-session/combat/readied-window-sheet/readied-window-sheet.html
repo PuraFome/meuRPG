@@ -49,6 +49,8 @@
           [(target)]="target"
           [(release)]="release"
           [(plan)]="plan"
+          [(distances)]="reach.distances"
+          [busy]="busy()"
           [(options)]="options"
           [keep]="givenBack.given() > 0"
           [again]="givenBack.given()"
@@ -175,7 +177,9 @@
               type="button"
               class="pair__btn"
               data-use
-              [disabled]="!ready() || busy()"
+              [class.pair__btn--off]="reach.unreached()"
+              [attr.aria-describedby]="reach.line()"
+              [disabled]="!ready() || busy() || !!reach.unreached()"
               disabledInteractive
               (click)="answer(true)"
             >

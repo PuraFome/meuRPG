@@ -1,0 +1,19 @@
+:host {
+  display: contents;
+}
+
+.multi {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.multi__line {
+  margin: 0;
+  font-weight: 700;
+  color: var(--mr-ink);
+}
+
+.aim__field {
+  width: 100%;
+}

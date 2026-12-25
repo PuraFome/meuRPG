@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { RollMode, RollModeRequestStatus } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
+import { CombatFog } from '../../../../core/combat/combat-fog';
 import { RollModePicker } from './roll-mode-picker';
 
 const sources = [
@@ -148,5 +149,33 @@ describe('RollModePicker: the reasons of a squeeze (#973)', () => {
     expect(lines[0]).toContain('Espremido: desvantagem nos ataques');
     expect(lines[1]).toContain('Vantagem');
     expect(lines[1]).toContain('Alvo espremido: vantagem');
+  });
+});
+
+describe('RollModePicker, a map with no fog', () => {
+  const NOTE =
+    'Este mapa não tem névoa: a luz não conta. Se alguém não vê o outro, escolha o modo.';
+  const show = (approval: 'free' | 'request', off: boolean) => {
+    const made = setup({ approval });
+    TestBed.inject(CombatFog).off.set(off);
+    made.fixture.detectChanges();
+    return made.el;
+  };
+
+  it('tells the master the light does not count, and ties it to the radio group', () => {
+    const el = show('free', true);
+    const note = el.querySelector('[data-testid="no-fog-note"]')!;
+    expect(note.textContent!.trim()).toBe(NOTE);
+    expect(el.querySelector('[role="radiogroup"]')!.getAttribute('aria-describedby')).toBe(note.id);
+  });
+
+  it('says nothing to a player', () => {
+    expect(show('request', true).textContent).not.toContain('névoa');
+  });
+
+  it('says nothing on a map with fog or without a map', () => {
+    const el = show('free', false);
+    expect(el.textContent).not.toContain('névoa');
+    expect(el.querySelector('[role="radiogroup"]')!.hasAttribute('aria-describedby')).toBe(false);
   });
 });

@@ -768,14 +768,15 @@ func TestRN20_NPCGroupsAreNamedFromTheWholeOrder(t *testing.T) {
 		reveal:   []string{"Goblin 1", "Goblin 3"},
 		setup:    true,
 	})
-	g2 := a.id(t, "Goblin 2")
+	// Shown, the third of the three is "Goblin 2", and the hidden one is "Goblin 3".
+	g2 := a.id(t, "Goblin 3")
 	got := a.get(t, a.ana)
 	raw, _ := protojson.Marshal(got)
-	if strings.Contains(string(raw), g2) || strings.Contains(string(raw), "Goblin 2") {
+	if strings.Contains(string(raw), g2) || strings.Contains(string(raw), "Goblin 3") {
 		t.Fatalf("a player was sent the hidden goblin: %s", raw)
 	}
 	_ = e
-	// Active: the three goblins tie at 12 (Goblin 2 hidden): the player's group is Goblin 1 and 3.
+	// Active: the three goblins tie at 12 (Goblin 3 hidden): the player's group is Goblin 1 and 2.
 	res, err := a.master.combat.BeginCombat(t.Context(), connect.NewRequest(&playv1.BeginCombatRequest{CampaignId: a.campaignID, EncounterId: e.GetId(), IdempotencyKey: newKey()}))
 	if err != nil {
 		t.Fatalf("BeginCombat(): %v", err)
@@ -789,9 +790,9 @@ func TestRN20_NPCGroupsAreNamedFromTheWholeOrder(t *testing.T) {
 	if strings.Contains(string(raw), g2) {
 		t.Errorf("a player was sent the hidden goblin: %s", raw)
 	}
-	// Hide Goblin 3 too: one visible goblin is no group.
+	// Hide Goblin 2 too: one visible goblin is no group.
 	if _, err := a.master.combat.SetCombatantHidden(t.Context(), connect.NewRequest(&playv1.SetCombatantHiddenRequest{
-		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Goblin 3"), IdempotencyKey: newKey(), Hidden: true,
+		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Goblin 2"), IdempotencyKey: newKey(), Hidden: true,
 	})); err != nil {
 		t.Fatalf("SetCombatantHidden(): %v", err)
 	}

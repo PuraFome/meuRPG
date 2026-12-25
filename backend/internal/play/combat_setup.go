@@ -492,6 +492,9 @@ func (s *Service) hiddenWrite(ctx context.Context, c *combatTx, m authz.Membersh
 	if err := c.q.SetCombatantHidden(ctx, playdb.SetCombatantHiddenParams{ID: target.ID, Hidden: hidden}); err != nil {
 		return nil, fmt.Errorf("hide the combatant: %w", err)
 	}
+	if err := relabel(ctx, c); err != nil {
+		return nil, err
+	}
 	if err := touch(ctx, c); err != nil {
 		return nil, err
 	}
@@ -573,11 +576,10 @@ func (s *Service) addWrite(ctx context.Context, c *combatTx, parts []planned, jo
 	}
 	payload := map[string]any{"added": len(added), "hidden_added": hidden}
 	if c.enc.Status == statusActive {
-		arrived := latejoin.Arrival{Round: c.enc.Round}
-		for _, a := range added {
-			arrived.IDs = append(arrived.IDs, a.ID)
-		}
-		payload["arrived"] = arrived
+		payload["arrived"] = latejoin.Arrival{Round: c.enc.Round, IDs: idsOf(added)}
+	}
+	if len(c.relabeled) > 0 {
+		payload["relabeled"] = c.relabeled // the undo of a late entry reads it (actionEvent.Relabeled)
 	}
 	if *joined = late != nil; late != nil {
 		if err := s.lateJoined(ctx, c, late, added); err != nil {
@@ -692,7 +694,7 @@ func (s *Service) removeWrite(ctx context.Context, c *combatTx, m authz.Membersh
 		return nil, err
 	}
 	c.characterID = &target.CharacterID
-	return map[string]any{"combatant_id": target.ID}, nil
+	return map[string]any{"combatant_id": target.ID, "hidden": target.Hidden}, nil
 }
 
 // mayLeave checks that the combatant may leave: not a player in a combat that is running,

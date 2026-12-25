@@ -196,7 +196,7 @@
         matButton="filled"
         type="button"
         [disabled]="saving() || !dirty()"
-        (click)="saveRequested.emit()"
+        (click)="save()"
       >
         Salvar ponto
       </button>

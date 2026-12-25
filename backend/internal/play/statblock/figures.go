@@ -8,6 +8,7 @@ import (
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
+	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -15,7 +16,7 @@ import (
 // whether their text says more than the app applies (#1637). p is
 // the stat block of the combatant and sheet the attacks of its sheet; halfHP says its hit points are at or below half
 // of the maximum, temporary ones left out; chosen the figures the master kept; targets the lists of the attacks, whose
-// rows past the melee reach are marked when the attack is a throw there with dice of its own. A line whose damage is no longer the stat block's gets
+// rows and distances past the melee reach are marked when the attack is a throw there with dice of its own. A line whose damage is no longer the stat block's gets
 // nothing: the master changed it.
 func Figures(opts *rulesv1.TurnOptions, targets []*playv1.AttackTargets, p *rules.MonsterPlan, sheet []link.Attack, st State) {
 	for _, o := range opts.GetAttacks() {
@@ -64,6 +65,9 @@ var figureKinds = map[string]rulesv1.DamageFigureKind{
 	rules.FigureThrown:            rulesv1.DamageFigureKind_DAMAGE_FIGURE_KIND_THROWN,
 }
 
+// besideFt is how far two creatures beside each other are.
+const besideFt = 5
+
 // canThrow says a melee attack has a range past its melee reach, at which it is a throw.
 func canThrow(at link.Attack) bool { return AtRange(at, max(at.RangeFt, at.LongRangeFt)) }
 
@@ -100,15 +104,32 @@ func figure(kind rulesv1.DamageFigureKind, text string, d rules.DiceFormula) *ru
 	}}
 }
 
-// markThrown marks, on the targets of the attack, the ones it is a throw for: past the melee reach, which only a map
-// tells.
+// markThrown marks, on the targets of the attack, the ones it is a throw for: on a map the ones past the melee reach;
+// without one each distance a target may be at but beside, and the target when the distance taken with nothing said
+// is one of those.
 func markThrown(targets []*playv1.AttackTargets, at link.Attack) {
+	if !canThrow(at) {
+		return
+	}
 	for _, list := range targets {
 		if list.GetAttackKey() != at.Key {
 			continue
 		}
 		for _, t := range list.GetTargets() {
 			t.ThrownFigure = t.DistanceFt != nil && AtRange(at, int(t.GetDistanceFt()))
+			markDistances(t, at)
 		}
 	}
+}
+
+// markDistances marks the distances of a target without a map; there are none on one. With nothing said the attack
+// is taken from beside when the two are beside or the attack reaches no farther than 5 ft, else at its range.
+func markDistances(t *playv1.TargetInReach, at link.Attack) {
+	if len(t.GetAtDistance()) == 0 {
+		return
+	}
+	for _, e := range t.GetAtDistance() {
+		e.ThrownFigure = e.GetDistance() != playv1.AttackDistance_ATTACK_DISTANCE_BESIDE
+	}
+	t.ThrownFigure = !t.GetBeside() && reach.AttackMelee(at) > besideFt
 }

@@ -20,6 +20,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -209,6 +210,7 @@ type groupAsk struct {
 	dc           int32
 	showDC       bool
 	group        *bool
+	notBySight   bool
 }
 
 // parseGroupAsk checks what a request for a group check says by itself, in the order the
@@ -236,7 +238,10 @@ func (s *Service) parseGroupAsk(msg *playv1.RequestGroupCheckRequest) (groupAsk,
 	if dc < 0 || dc > maxGroupCheckDC {
 		return groupAsk{}, connect.NewError(connect.CodeInvalidArgument, errors.New("dc must be 1 to 40, or 0 for none"))
 	}
-	return groupAsk{skill: skill, characterIDs: askedIDs, dc: dc, showDC: msg.GetShowDc(), group: msg.Group}, nil
+	if msg.GetNotBySight() && skill != contestrule.SkillPercept {
+		return groupAsk{}, connect.NewError(connect.CodeInvalidArgument, errors.New("only a skill:perception check can be marked as not relying on sight"))
+	}
+	return groupAsk{skill: skill, characterIDs: askedIDs, dc: dc, showDC: msg.GetShowDc(), group: msg.Group, notBySight: msg.GetNotBySight()}, nil
 }
 
 // RequestGroupCheck implements playv1connect.ContestServiceHandler.
@@ -302,7 +307,7 @@ func (s *Service) askGroupCheck(ctx context.Context, q *playdb.Queries, tx pgx.T
 		dcValue = &ask.dc
 	}
 	created, err := q.InsertGroupCheck(ctx, playdb.InsertGroupCheckParams{
-		GameSessionID: session.ID, SkillKey: ask.skill, Dc: dcValue, ShowDc: ask.showDC, IsGroup: isGroup, CreatedAt: s.now(),
+		GameSessionID: session.ID, SkillKey: ask.skill, Dc: dcValue, ShowDc: ask.showDC, IsGroup: isGroup, NotBySight: ask.notBySight, CreatedAt: s.now(),
 	})
 	if err != nil {
 		return groupCheckEvent{}, fmt.Errorf("ask the group check: %w", err)
@@ -358,7 +363,7 @@ func (s *Service) RollGroupCheck(
 	in.spend, in.extra = req.Msg.GetSpendFavor(), req.Msg.GetExtraDieFaces()
 	hold := &groupHold{m: m, key: key, raw: req.Msg}
 	ctx = context.WithValue(ctx, groupHoldKey{}, hold)
-	_, _, err = s.groupWrite(ctx, m, key, idem.Hash(req.Msg), eventGroupCheckRolled, func(q *playdb.Queries, tx pgx.Tx, session playdb.GameSession) (groupCheckEvent, string, error) {
+	_, _, err = s.groupWrite(ctx, m, key, idem.Hash(withoutCheckPin(req.Msg)), eventGroupCheckRolled, func(q *playdb.Queries, tx pgx.Tx, session playdb.GameSession) (groupCheckEvent, string, error) {
 		return s.rollOwnGroupCheck(ctx, q, tx, m, session, hold, checkID, in)
 	}, tellGroupRolled(m))
 	if err != nil {
@@ -444,7 +449,7 @@ func (s *Service) rollMember(ctx context.Context, q *playdb.Queries, tx pgx.Tx, 
 	if spec.floor, err = s.floorOfCharacter(ctx, tx, campaignID, characterID, kind, reliable); err != nil {
 		return err
 	}
-	spec.mode, err = s.checkModeOf(ctx, tx, campaignID, session.ID, characterID, check.SkillKey, ability, isCheck)
+	spec.mode, err = s.checkModeInLight(ctx, tx, campaignID, session.ID, characterID, check.SkillKey, ability, isCheck, check.NotBySight)
 	if err != nil {
 		return err
 	}
@@ -457,6 +462,7 @@ func (s *Service) rollMember(ctx context.Context, q *playdb.Queries, tx pgx.Tx, 
 		return err
 	}
 	spec.mode = spec.mode.withFavor(spec.favor)
+	spec.mode = askedOfGroup(ctx, spec.mode)
 	if err := s.addMemberEffects(ctx, &spec); err != nil {
 		return err
 	}
@@ -676,7 +682,7 @@ func (s *Service) RollForPlayer(
 	// player reads the same question, and the first answer wins (AnswerHeldRoll).
 	hold := &groupHold{m: m, key: key, raw: req.Msg}
 	ctx = context.WithValue(ctx, groupHoldKey{}, hold)
-	_, _, err = s.groupWrite(ctx, m, key, idem.Hash(req.Msg), eventGroupCheckRolled, func(q *playdb.Queries, tx pgx.Tx, session playdb.GameSession) (groupCheckEvent, string, error) {
+	_, _, err = s.groupWrite(ctx, m, key, idem.Hash(withoutCheckPin(req.Msg)), eventGroupCheckRolled, func(q *playdb.Queries, tx pgx.Tx, session playdb.GameSession) (groupCheckEvent, string, error) {
 		hold.offer, hold.lucky, hold.held = nil, nil, nil
 		if err := s.rollMember(ctx, q, tx, m, session, checkID, characterID, in, true, false); err != nil {
 			return groupCheckEvent{}, "", err
@@ -902,11 +908,11 @@ func (s *Service) addGroupMembers(ctx context.Context, out *playv1.GroupCheckVie
 }
 
 // addLiveParts adds what is worked out on each read for a member who has not answered: on another's row, which the master
-// alone reads, whether the roll would fail with no die; on the viewer's own, what their character would roll.
+// alone reads, whether it would fail with no die and its master_option; on the viewer's own, what their character would roll.
 func (s *Service) addLiveParts(ctx context.Context, out *playv1.GroupCheckView, campaignID string, check playdb.GroupCheck, view *playv1.GroupCheckMemberView, isMine bool) error {
 	switch {
 	case !isMine:
-		return s.markFailing(ctx, campaignID, check, view)
+		return s.addMastersParts(ctx, campaignID, check, view)
 	case !view.Answered:
 		return s.offerOwnRoll(ctx, out, campaignID, check, view.CharacterId)
 	}
@@ -931,7 +937,7 @@ func (s *Service) offerOwnRoll(ctx context.Context, out *playv1.GroupCheckView, 
 	}
 	var err error
 	out.YouRoll = true
-	out.YourOption, err = s.groupYourOption(ctx, campaignID, check, characterID)
+	out.YourOption, err = s.groupYourOption(ctx, campaignID, check, characterID, false)
 	return err
 }
 
@@ -1013,7 +1019,7 @@ func groupMemberViewOf(check playdb.GroupCheck, mb playdb.GroupCheckMember, roll
 
 // groupYourOption is what the player's own character would roll, or nil when the roster knows no
 // number for it.
-func (s *Service) groupYourOption(ctx context.Context, campaignID string, check playdb.GroupCheck, characterID string) (*playv1.CheckOption, error) {
+func (s *Service) groupYourOption(ctx context.Context, campaignID string, check playdb.GroupCheck, characterID string, master bool) (*playv1.CheckOption, error) {
 	options, err := s.roster.SceneOptions(ctx, nil, campaignID, characterID, []string{check.SkillKey})
 	if err != nil {
 		return nil, fmt.Errorf("read the number of the player's roll: %w", err)
@@ -1024,7 +1030,7 @@ func (s *Service) groupYourOption(ctx context.Context, campaignID string, check 
 	// The mode the roll will have, so a player with physical dice types the right
 	// number of faces.
 	ability, isCheck := shaping.CheckKey(check.SkillKey)
-	cm, err := s.checkModeOf(ctx, nil, campaignID, check.GameSessionID, characterID, check.SkillKey, ability, isCheck)
+	cm, err := s.checkModeInLight(ctx, nil, campaignID, check.GameSessionID, characterID, check.SkillKey, ability, isCheck, check.NotBySight)
 	if err != nil {
 		return nil, fmt.Errorf("work out the mode of the player's roll: %w", err)
 	}
@@ -1034,7 +1040,7 @@ func (s *Service) groupYourOption(ctx context.Context, campaignID string, check 
 	}
 	return &playv1.CheckOption{
 		Modifier: conv.Int32(options[0].Bonus), Known: options[0].Known, Mode: advantage.CheckProto(advantage.CheckOfRoll(cm.Mode)),
-		AutoFail: fail.Failed(), AutoFailReasonPt: fail.For(false),
+		AutoFail: fail.Failed(), AutoFailReasonPt: fail.For(master), Notes: masterNotes(cm, master),
 	}, nil
 }
 

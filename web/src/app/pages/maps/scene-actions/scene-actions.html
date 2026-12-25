@@ -53,6 +53,9 @@
               @if (a.dc > 0) {
                 <span class="mr-tag sa__dc">CD&nbsp;{{ a.dc }}</span>
               }
+              @if (a.notBySight) {
+                <span class="mr-tag">Pela audição ou pelo olfato</span>
+              }
             </div>
             <div class="sa__controls">
               <button

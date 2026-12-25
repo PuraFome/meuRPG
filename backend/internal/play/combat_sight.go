@@ -23,6 +23,8 @@ type eyes struct {
 	board   grid.Grid
 	fog     *fogSight
 	all     []playdb.Combatant // the combatants as read with the eyes, for the mount of a rider
+	// haze and shownHaze are what is in the way of sight on a map without fog (hazed): of every zone, and of the ones a player reads.
+	haze, shownHaze sight.Haze
 }
 
 // eyesOf reads the eyes of a change, once for all the pairs it asks about.
@@ -48,7 +50,7 @@ func readEyes(ctx context.Context, q *playdb.Queries, enc playdb.Encounter, fog 
 	if e.states = statesOf(states); err == nil {
 		e.zones, err = readZonesOf(ctx, q, enc.ID)
 	}
-	return e, err
+	return e.hazed(), err
 }
 
 // knows is the half of perceives that is RN-10's and no sense of the observer: a player never learns of an NPC the master
@@ -118,7 +120,11 @@ func (e eyes) look(obs, subj playdb.Combatant, senses link.Senses) view {
 		from, to := spreadOf(e.all, obs, true), spreadOf(e.all, subj, obs.UserID == nil)
 		dc, dr := grid.Gap(from, to)
 		look.DistanceSqFt, look.Measured = vision.DistSqFt(grid.Square{}, grid.Square{Col: dc, Row: dr}), !e.theatre
-		if e.fog != nil {
+		if e.fog == nil {
+			if haze := e.haze; haze != nil {
+				out.onMap = func(v vision.Senses) bool { return haze(from, to, v) }
+			}
+		} else {
 			see := func(sq grid.Space, v vision.Senses) bool { return maplink.CanSeeSpace(e.fog.sight, sq, v, to) }
 			if squares := maplink.Looking(e.fog.sight, from); squares != nil {
 				out.from, out.to, out.see = squares, to, see
@@ -155,13 +161,16 @@ func (s *Service) sees(ctx context.Context, c *combatTx, r, actor playdb.Combata
 // not perceive the attacker without one.
 func (e eyes) pair(attacker, target playdb.Combatant, senses link.Senses, targetSheet func() (link.Sheet, error)) (sight.Pair, error) {
 	out, back := e.look(attacker, target, senses), e.look(target, attacker, link.Senses{})
-	seen := sight.Pair{TargetPerceived: out.sees(), AttackerPerceived: back.sees(), AttackerNeedsNoSight: out.withoutSight()}
+	seen := sight.Pair{TargetPerceived: out.sees(), TargetOutOfSight: out.lost(), AttackerPerceived: back.sees(), AttackerNeedsNoSight: out.withoutSight()}
+	seen.TargetOutOfShownSight = seen.TargetOutOfSight && e.lostToShown(attacker, target, senses)
 	if seen.AttackerPerceived {
 		return seen, nil
 	}
 	sheet, err := targetSheet()
 	back.Senses = sheet.Senses
 	seen.AttackerPerceived = err == nil && back.sees()
+	seen.AttackerOutOfSight = err == nil && back.lost()
+	seen.AttackerOutOfShownSight = seen.AttackerOutOfSight && e.lostToShown(target, attacker, back.Senses)
 	return seen, err
 }
 
