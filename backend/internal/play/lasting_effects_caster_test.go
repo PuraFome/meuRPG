@@ -409,22 +409,45 @@ func TestACopyThatDoesNotHoldTheSpellIsNeverItsSource(t *testing.T) {
 	}
 }
 
-func TestAnNPCCasterRemovedFromARunningFightGivesItsConcentrationBack(t *testing.T) {
+// A cast keeps its combat while its caster is out of it: put back in a running fight, the caster holds nothing, and the
+// end of the combat ends the cast nobody holds.
+func TestAnNPCCasterRemovedFromARunningFightIsNotGivenItsSpellAgain(t *testing.T) {
 	t.Parallel()
 	a, npc := npcCaster(t, "class:cleric", "subclass:life", blessKey)
 	e := a.lateParty(t)
 	e = a.mustJoinLate(t, e, npc)
 	a.removeFromSetup(t, e, "Acolyte")
 	a.wantSource(t, "after the cleric is removed", blessKey, "", 1)
+	if n := len(a.rowsOf(t, `SELECT id::text FROM spell_casts WHERE spell_key = $1 AND carried_encounter_id = $2`, blessKey, e.GetId())); n != 1 {
+		t.Fatalf("%d casts of Bless carried by the combat without their caster, want 1", n)
+	}
 	e = a.mustJoinLate(t, e, npc)
-	if got := byLabel(t, a.get(t, a.master), "Acolyte").GetConcentrationSpell(); got != blessKey {
-		t.Fatalf("the Acolyte concentrates on %q after coming in again, want %q", got, blessKey)
+	if got := byLabel(t, a.get(t, a.master), "Acolyte").GetConcentrationSpell(); got != "" {
+		t.Errorf("the Acolyte concentrates on %q after coming in again, want nothing", got)
 	}
-	a.wantSource(t, "after the cleric comes in again", blessKey, "Acolyte", 1)
-	a.endConcentration(t, e, "Acolyte")
-	if n := a.combatRows(t, blessKey); n != 0 {
-		t.Errorf("%d Bless effects after the concentration ended, want none", n)
+	a.wantSource(t, "after the cleric comes in again", blessKey, "", 1)
+	a.endCombat(t, e)
+	if n := len(a.rowsOf(t, `SELECT id::text FROM spell_casts WHERE spell_key = $1 AND status = $2`, blessKey, castActive)); n != 0 {
+		t.Errorf("%d casts of Bless are active after the combat, want none", n)
 	}
+}
+
+// In setup, a second copy of an NPC takes nothing of the cast the first one holds.
+func TestACopyOfAnNPCAddedInSetupTakesNoConcentration(t *testing.T) {
+	t.Parallel()
+	a, npc := npcCaster(t, "class:cleric", "subclass:life", blessKey)
+	e := a.start(t, plan{
+		npcs:     []*playv1.Participant{{CharacterId: npc.GetId()}},
+		npcRolls: []int{1},
+		players:  map[string]int32{"Toren": 18},
+		setup:    true,
+	})
+	holder := a.spellHolder(t, blessKey)
+	a.mustJoinLate(t, e, npc)
+	if n := len(a.rowsOf(t, `SELECT id::text FROM combatants WHERE concentration_spell = $1`, blessKey)); n != 1 {
+		t.Errorf("%d combatants concentrate on Bless, want 1", n)
+	}
+	a.wantSourceID(t, "after the second copy", blessKey, holder, 1)
 }
 
 // The cast a late caster carries has, when the combat ends, the time its effects in the fight have left.

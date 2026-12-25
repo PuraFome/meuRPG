@@ -115,7 +115,7 @@ func (s *Service) castGroupsOf(ctx context.Context, states []playdb.CombatantSta
 }
 
 // casterLeaves runs before the row of a combatant is deleted: the effects of its active casts on the others stay in the
-// fight without a source. The concentration it carried goes back to the cast, so that coming in again carries it.
+// fight without a source. A carried cast keeps its combat until the combat ends (endCarriedCasts).
 func casterLeaves(ctx context.Context, c *combatTx, who playdb.Combatant) error {
 	if !backedByCharacter(who) {
 		return nil
@@ -131,13 +131,6 @@ func casterLeaves(ctx context.Context, c *combatTx, who playdb.Combatant) error 
 		if err := c.q.TakeSourceOffCombatEffects(ctx, playdb.TakeSourceOffCombatEffectsParams{Leaver: who.ID, CastID: r.ID}); err != nil {
 			return fmt.Errorf("take the caster off the effects: %w", err)
 		}
-		if r.CarriedEncounterID == nil || *r.CarriedEncounterID != c.enc.ID || !holdsConcentration(who, r.SpellKey) {
-			continue
-		}
-		if err := c.q.SetSpellCastConcentration(ctx, playdb.SetSpellCastConcentrationParams{ID: r.ID, Concentrating: true}); err != nil {
-			return fmt.Errorf("give the concentration back: %w", err)
-		}
-		c.castsTold(r)
 	}
 	return nil
 }
