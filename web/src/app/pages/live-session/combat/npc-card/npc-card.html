@@ -248,7 +248,7 @@
     [jumps]="options()?.options?.jumps"
     [busy]="busy"
     [turnBusy]="turnBusy()"
-    [error]="error"
+    [error]="theatre() ? standError : error"
   />
 </ng-template>
 

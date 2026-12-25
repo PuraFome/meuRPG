@@ -33,7 +33,8 @@ export class NpcMove {
   readonly theatre = input(false);
   readonly down = input(false);
   readonly jumps = input<JumpLimits | null | undefined>(null);
-  /** The card's own call in flight and its error line: standing up shares them with the roll. */
+  /** The card's call in flight, which standing up shares with the roll, and where its refusal goes: without a map a
+   * line of its own, drawn here; on a map the card's, drawn at the card's end. */
   readonly busy = input.required<WritableSignal<boolean>>();
   readonly turnBusy = input(false);
   readonly error = input.required<WritableSignal<string>>();

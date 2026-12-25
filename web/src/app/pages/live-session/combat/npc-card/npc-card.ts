@@ -200,6 +200,8 @@ export class NpcCard {
   protected readonly attackKey = signal('');
   protected readonly busy = signal(false);
   protected readonly error = signal('');
+  /** "Levantar-se" refused without a map, said by `NpcMove` under its button. */
+  protected readonly standError = signal('');
   /** The master is typing the d20: the roll takes the whole row. */
   protected readonly typing = signal(false);
   private readonly picker = viewChild(RollPicker);
@@ -333,6 +335,7 @@ export class NpcCard {
       this.aim.release();
       this.last.set(null);
       this.error.set('');
+      this.standError.set('');
     });
     // "Desfazer última ação" took back an action: the result card of the last roll may be that action, so it goes.
     onChange(this.undone.count, () => {

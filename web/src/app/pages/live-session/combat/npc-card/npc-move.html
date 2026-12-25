@@ -1,4 +1,5 @@
-@if (stand.row(); as su) {
+@let su = stand.row();
+@if (su) {
   <button
     matButton="outlined"
     type="button"
@@ -11,6 +12,14 @@
   >
     <mat-icon aria-hidden="true">accessibility_new</mat-icon>Levantar-se
   </button>
+}
+@if (theatre() && error()()) {
+  <div class="mr-notice mr-notice--danger" role="alert">
+    <mat-icon aria-hidden="true">error</mat-icon>
+    <p>{{ error()() }}</p>
+  </div>
+}
+@if (su) {
   <p class="offer__why" id="stand-why">{{ su.off ? su.reason : su.detail }}</p>
 }
 @if (theatre() && !down()) {
