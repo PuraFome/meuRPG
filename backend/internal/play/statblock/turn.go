@@ -89,6 +89,11 @@ type shotEvent struct {
 	} `json:"reaction"`
 }
 
+// stands says the event is a roll or an action of the combatant that happened: not undone, and not one a reaction holds.
+func (ev shotEvent) stands(actorID, id string, undone []string) bool {
+	return ev.Actor == actorID && !ev.Reaction.Hold && !slices.Contains(undone, id)
+}
+
 // ShotsInTurn gives the combatant's attack rolls of the present action: since the latest start of a turn or Action
 // Surge of theirs, the undone ones left out. A held action is no roll: nothing of it happened yet. attacksMade is the
 // combatant's count of attacks: each roll of the action raises it and Action Surge clears it, so at 0 there is no shot
@@ -118,7 +123,7 @@ func ShotsInTurn(events Events, actorID string, attacksMade int32) ([]combat.Sho
 		switch {
 		case kind == eventActionUndone:
 			undone = append(append(undone, ev.Undone), ev.UndoneAlso...)
-		case ev.Actor != actorID || ev.Reaction.Hold || slices.Contains(undone, id):
+		case !ev.stands(actorID, id, undone):
 		case kind == eventAttackRolled:
 			shots = append(shots, combat.Shot{Key: ev.Key, Bonus: ev.AsBonus, Reaction: ev.AsReaction, Extra: ev.ExtraUsed, Legendary: ev.SpendCost > 0})
 		case ev.Key == actionSurge:
