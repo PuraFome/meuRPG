@@ -606,35 +606,29 @@ func (s *Service) publishConcentrationEnded(ctx context.Context, campaignID, com
 // lasted only while it did (RN-22, MR-037), and notes what an undo puts back in
 // the event: the concentration, the creatures and the Hunter's Mark.
 func (s *Service) stopConcentrating(ctx context.Context, c *combatTx, target playdb.Combatant, ev *actionEvent) error {
-	was, err := readEndState(ctx, c)
-	if err != nil {
-		return err
-	}
-	if err := c.q.SetCombatantConcentration(ctx, playdb.SetCombatantConcentrationParams{ID: target.ID}); err != nil {
-		return fmt.Errorf("end the concentration: %w", err)
-	}
-	ev.ConcBefore, ev.ConcEnded = *target.ConcentrationSpell, *target.ConcentrationSpell
-	if *target.ConcentrationSpell == huntersMark {
-		if err := s.clearHuntersMark(ctx, c, target, ev); err != nil { // the undo puts the mark back (MarksBefore)
+	read, _, err := s.diffReaders(ctx, c, target.ID, func() (err error) {
+		if err := c.q.SetCombatantConcentration(ctx, playdb.SetCombatantConcentrationParams{ID: target.ID}); err != nil {
+			return fmt.Errorf("end the concentration: %w", err)
+		}
+		ev.ConcBefore, ev.ConcEnded = *target.ConcentrationSpell, *target.ConcentrationSpell
+		if *target.ConcentrationSpell == huntersMark {
+			if err := s.clearHuntersMark(ctx, c, target, ev); err != nil { // the undo puts the mark back (MarksBefore)
+				return err
+			}
+		}
+		if ev.Dismissed, err = s.endSummons(ctx, c, target); err != nil {
 			return err
 		}
-	}
-	if ev.Dismissed, err = s.endSummons(ctx, c, target); err != nil {
+		// The effects and the areas the concentration held end with it (RN-22); the event names the areas, for the undo.
+		before := len(c.endedZones)
+		err = s.endConcentrationEffects(ctx, c, target, endConcentration)
+		ev.EndedZones = slices.Clone(c.endedZones[before:])
 		return err
-	}
-	// The effects and the areas the concentration held end with it (RN-22); the event names the areas, for the undo.
-	before := len(c.endedZones)
-	err = s.endConcentrationEffects(ctx, c, target, endConcentration)
-	ev.EndedZones = slices.Clone(c.endedZones[before:])
+	})
 	if err != nil {
 		return err
 	}
-	is, err := readEndState(ctx, c)
-	if err != nil {
-		return err
-	}
-	read, err := s.changedReaders(ctx, c, was, is, target.ID)
 	read.ended = true
 	c.released.add(read)
-	return err
+	return nil
 }

@@ -96,8 +96,8 @@ func (ev shotEvent) stands(actorID, id string, undone []string) bool {
 
 // ShotsInTurn gives the combatant's attack rolls of the present action: since the latest start of a turn or Action
 // Surge of theirs, the undone ones left out. A held action is no roll: nothing of it happened yet. attacksMade is the
-// combatant's count of attacks: each roll of the action raises it and Action Surge clears it, so at 0 there is no shot
-// of the present action and the events are not read.
+// combatant's count of attacks: an attack of the action raises it (a cantrip of one beam uses the whole action and raises
+// nothing) and Action Surge clears it, so at 0 there is no shot of the present action and the events are not read.
 func ShotsInTurn(events Events, actorID string, attacksMade int32) ([]combat.Shot, error) {
 	if attacksMade == 0 {
 		return nil, nil

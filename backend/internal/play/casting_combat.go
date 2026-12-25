@@ -188,18 +188,7 @@ func (s *Service) changeCarried(ctx context.Context, c *combatTx, r playdb.Spell
 	if err != nil || i < 0 {
 		return err
 	}
-	was, err := readEndState(ctx, sub)
-	if err != nil {
-		return err
-	}
-	if err := change(sub, cs[i]); err != nil {
-		return err
-	}
-	is, err := readEndState(ctx, sub)
-	if err != nil {
-		return err
-	}
-	read, err := s.changedReaders(ctx, sub, was, is, "")
+	read, is, err := s.diffReaders(ctx, sub, "", func() error { return change(sub, cs[i]) })
 	if err != nil {
 		return err
 	}

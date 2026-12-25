@@ -9,6 +9,7 @@ import (
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // Web lets go of who leaves it (RN-37): what the casting put on the creature, and the save it waits on, end with it.
@@ -474,4 +475,77 @@ func TestWebLetsGoAfterAHeldCastGoesOff(t *testing.T) {
 	}
 	c.mustAnswer(t, c.master, e, w.GetId(), passAnswer)
 	c.wantWebbed(t, "Pensantus", false)
+}
+
+// Who is told that a creature walked out of a web, and that the undo put it back: the players who see it, under fog.
+func TestWebTellsWhoReadsTheCreatureItLetsGo(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		hidden bool
+		told   string
+	}{
+		"a creature one player sees": {told: "ana"},
+		"a hidden creature":          {hidden: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newFogCaveWith(t, newCaveOf(t, 5, []string{webSpell}, func(a *armed) *charactersv1.Character {
+				return a.caio.druidBarbarian(t, a.campaignID, []string{moonbeamKey})
+			}))
+			f.fight(t)
+			f.stage(t)
+			f.passTo(t, f.get(t, f.master), "Pensantus")
+			f.h.roller.queue(1) // the captain fails
+			f.mustCastArea(t, f.ana, "Pensantus", webSpell, slotOfLevel(2), at(17, 6), nil)
+			f.wantWebbed(t, "Capitão Goblin", true)
+			if tc.hidden {
+				f.execSQL(t, `UPDATE combatants SET hidden = true WHERE id = $1`, f.id(t, "Capitão Goblin"))
+			}
+			f.wantHints(t, 1, tc.told, func() { f.mustMove(t, f.master, "Capitão Goblin", 17, 9) })
+			f.wantWebbed(t, "Capitão Goblin", false)
+			f.wantHints(t, 1, tc.told, func() { f.mustUndo(t, f.get(t, f.master)) })
+			f.wantWebbed(t, "Capitão Goblin", true)
+		})
+	}
+}
+
+// Restrained by another source too, or marked by the master, stays on who leaves the web; Prone that an effect gives holds.
+func TestWebLeavesWhatAnotherSourceGives(t *testing.T) {
+	t.Parallel()
+	for name, give := range map[string]func(t *testing.T, c *cave, e *playv1.Encounter){
+		"another effect": func(t *testing.T, c *cave, e *playv1.Encounter) {
+			t.Helper()
+			c.giveByEffect(t, e, restrainedCondition, "Goblin")
+		},
+		"the master's mark": func(t *testing.T, c *cave, e *playv1.Encounter) {
+			t.Helper()
+			c.setConditions(t, e, "Goblin", restrainedCondition)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := newCaveOf(t, 5, []string{webSpell}, func(a *armed) *charactersv1.Character {
+				return a.caio.druidBarbarian(t, a.campaignID, []string{moonbeamKey})
+			})
+			e := c.passTo(t, c.zoneFight(t), "Pensantus")
+			give(t, c, c.get(t, c.master))
+			c.giveByEffect(t, c.get(t, c.master), contestrule.CondProne, "Goblin")
+			c.h.roller.queue(1) // the goblin fails
+			c.mustCastArea(t, c.ana, "Pensantus", webSpell, slotOfLevel(2), at(20, 7), nil)
+			c.wantWebbed(t, "Goblin", true)
+			c.mustMove(t, c.master, "Goblin", 15, 7)
+			if c.webbed(t, "Goblin") {
+				t.Fatal("the goblin is still webbed")
+			}
+			c.wantHas(t, "out of the web", "Goblin", restrainedCondition, true)
+			c.undoLast(t)
+			c.wantWebbed(t, "Goblin", true)
+			c.wantHas(t, "after the undo", "Goblin", restrainedCondition, true)
+			c.mustMove(t, c.master, "Goblin", 15, 7)
+			c.wantHas(t, "out of the web again", "Goblin", restrainedCondition, true)
+			c.passTo(t, e, "Goblin")
+			_, err := c.standUp(t, c.master, c.get(t, c.master), "Goblin")
+			wantBlockedBy(t, "StandUp while an effect keeps it prone", err, blockedCantStandUp)
+		})
+	}
 }

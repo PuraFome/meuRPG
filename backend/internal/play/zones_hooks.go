@@ -119,13 +119,15 @@ func (s *Service) releaseFrom(ctx context.Context, c *combatTx, z *zone) error {
 	}
 	before := len(c.reactionNotes)
 	out := slices.DeleteFunc(slices.Clone(cs), func(who playdb.Combatant) bool { return z.inside(cs, who) })
-	for _, who := range out {
-		held := slices.DeleteFunc(slices.Clone(rows), func(st playdb.CombatantState) bool {
-			return conv.OrZero(st.GroupID) != z.row.CastID || st.CombatantID != who.ID
-		})
-		if err := s.endEffectRows(ctx, c, cs, held, endLeftArea); err != nil {
+	held := slices.DeleteFunc(rows, func(st playdb.CombatantState) bool {
+		return conv.OrZero(st.GroupID) != z.row.CastID || !slices.ContainsFunc(out, func(o playdb.Combatant) bool { return o.ID == st.CombatantID })
+	})
+	if len(held) > 0 { // only an end is worth the two reads that say who is told of it
+		read, _, err := s.diffReaders(ctx, c, "", func() error { return s.endEffectRows(ctx, c, cs, held, endLeftArea) })
+		if err != nil {
 			return err
 		}
+		c.released.add(read)
 	}
 	if err := s.closeZoneSaves(ctx, c, endLeftArea, func(t windowTrigger) bool {
 		return t.Zone == z.row.ID && slices.ContainsFunc(out, func(o playdb.Combatant) bool { return o.ID == t.Target })
