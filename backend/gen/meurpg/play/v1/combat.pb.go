@@ -25057,7 +25057,8 @@ type CombatLogEntry struct {
 	At    *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=at,proto3" json:"at,omitempty"`
 	Round int32                  `protobuf:"varint,4,opt,name=round,proto3" json:"round,omitempty"`
 	// Who did it, and to whom. The label is the combatant's, "Goblin 2". Empty
-	// when the combatant left the combat meanwhile.
+	// when the combatant left the combat meanwhile. The actor is empty too on the
+	// line of an effect whose caster the reader does not see.
 	ActorId     string `protobuf:"bytes,5,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
 	ActorLabel  string `protobuf:"bytes,6,opt,name=actor_label,json=actorLabel,proto3" json:"actor_label,omitempty"`
 	TargetId    string `protobuf:"bytes,7,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`

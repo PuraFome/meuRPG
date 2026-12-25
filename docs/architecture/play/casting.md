@@ -302,7 +302,7 @@ The cast's creature, dice, roll and amount are read by the master and the caster
 Anyone else reads what a Mending with no creature shows: no dice, and after it ends the caster narrated (`castrow.Read`).
 The creature's owner gets `creatures_changed`.
 
-An NPC has no hit points or slots outside combat, so a cast on an NPC changes nothing about it and an NPC caster spends no slot.
+An NPC has no hit points or slots outside combat, so a cast on an NPC heals nothing and an NPC caster spends no slot; Heal still ends the conditions it cures on an NPC with a sheet (`cureOutside`).
 Reach is measured on the session's current map, 5 ft a square.
 Touch is 5 ft and a ranged spell its distance.
 A Self spell with a `reach_ft` reaches that far.

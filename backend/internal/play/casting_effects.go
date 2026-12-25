@@ -273,8 +273,8 @@ func levelOf(plan castPlan) int {
 // roll for the whole cast (as a combat's heal is); the Life Domain adds to it (SRD
 // 5.1, Cleric: Life Domain): Disciple of Life to each target, Supreme Healing makes
 // the dice their highest number, and Blessed Healer heals the caster once when someone
-// else regained hit points. An NPC target changes nothing: it has no hit points
-// outside a combat, and the master narrates.
+// else regained hit points. An NPC target is cured of what the spell ends and heals
+// nothing: it has no hit points outside a combat, and the master narrates.
 func (s *Service) healTargets(ctx context.Context, c *combatTx, plan castPlan, out *castOutcome) (castRolled, []castTarget, error) {
 	osp := plan.osp
 	h := combat.HealFeatures{Disciple: osp.Healing.Disciple, Blessed: osp.Healing.Blessed, Supreme: osp.Healing.Supreme}

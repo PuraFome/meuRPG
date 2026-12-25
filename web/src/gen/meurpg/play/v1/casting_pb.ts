@@ -434,7 +434,7 @@ export type CastingTarget = Message<"meurpg.play.v1.CastingTarget"> & {
   name: string;
 
   /**
-   * Whether it is an NPC (a cast on it changes nothing about it).
+   * Whether it is an NPC (a cast on it changes no hit points).
    *
    * @generated from field: bool npc = 3;
    */
@@ -1688,8 +1688,8 @@ export const CastingEffectKindSchema: GenEnum<CastingEffectKind> = /*@__PURE__*/
  * temporary hit points of False Life, the hit point maximum of Aid, the armor class
  * of Mage Armor and the creatures of the summoning spells (the same ones
  * PlayService.CastSummon makes). Every other spell is a cast the log records and
- * the master narrates. A cast on an NPC changes nothing about the NPC: an NPC has
- * hit points only inside a combat.
+ * the master narrates. A cast on an NPC heals nothing: an NPC has hit points only
+ * inside a combat. Heal still ends the conditions it cures.
  *
  * A spell that takes minutes or hours (and a ritual, which takes 10 minutes more)
  * is cast in two steps: CastSpellOutsideCombat starts it (the caster is then concentrating on

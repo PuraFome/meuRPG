@@ -12425,7 +12425,8 @@ export type CombatLogEntry = Message<"meurpg.play.v1.CombatLogEntry"> & {
 
   /**
    * Who did it, and to whom. The label is the combatant's, "Goblin 2". Empty
-   * when the combatant left the combat meanwhile.
+   * when the combatant left the combat meanwhile. The actor is empty too on the
+   * line of an effect whose caster the reader does not see.
    *
    * @generated from field: string actor_id = 5;
    */

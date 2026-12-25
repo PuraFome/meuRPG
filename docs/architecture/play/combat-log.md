@@ -65,7 +65,7 @@ The answer to a feature's offer is a `HIT_RIDER` line with the feature's name (`
 | What | The master | The player |
 | --- | --- | --- |
 | A line with a hidden combatant (now, or when it happened) | Yes, with `hidden` on ("Só o mestre vê") | None: not the id, the name or "waits hidden" |
-| The line of an effect added, changed or ended, by its caster | The actor, and the `hidden` mark never comes from the caster | Judged by the targets; the actor only for who owns it or saw it when the line was written, and not while it is hidden or out of the combat |
+| The line of an effect added, changed or ended, by its caster | The actor, and the `hidden` mark never comes from the caster | Judged by the targets; the actor only for who owns it or, on a map with fog, saw it when the line was written, and not while it is hidden or out of the combat |
 | A combatant the master shows later | | The new lines; the old ones (made hidden) stay out (each event stores `secret`) |
 | The dice (d20 and damage) | All | Only their own character's; for the others, the result and the damage they suffer or cause |
 | A spell target's save | The dice, the bonus and whether the bonus is known | The result as a word; the dice only if the target is their character (never an NPC's); the DC, only the caster |
