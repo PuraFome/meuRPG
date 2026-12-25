@@ -389,8 +389,9 @@ export type Encounter = Message<"meurpg.play.v1.Encounter"> & {
 
   /**
    * The open offers after a hit (UseHitRider): the master gets all of them, a player the ones
-   * of their own character (never a creature's rider). A monk's and a creature's are open until
-   * answered or the round ends; a feature's until answered or its turn ends.
+   * of their own character and the FEATURE ones of their creatures (never a CREATURE one or a
+   * REMINDER). A monk's and a creature's are open until answered or the round ends; a
+   * feature's until answered or its turn ends.
    *
    * @generated from field: repeated meurpg.play.v1.HitRiderOffer hit_riders = 30;
    */
@@ -848,7 +849,8 @@ export type HitRiderOffer = Message<"meurpg.play.v1.HitRiderOffer"> & {
   escapeDc: number;
 
   /**
-   * A feature's offer (kind FEATURE; `action_key` is then the rider's key and `action_name_pt` the feature's name):
+   * A feature's offer (kind FEATURE; `action_key` is then the rider's key and `action_name_pt` the feature's name; for a
+   * table creature's own attack they are the attack's action key and "Empurrão" or "Puxão"):
    * the hit that opened it (its pending damage), which hit of the same rider on the same target in the turn it is (1,
    * 2...), what it does (PUSH or PULL, or APPLY for an offer that leaves a lasting effect), the longest distance in
    * feet (the answer of a push or a pull picks 5 to this, in steps of 5; 0 for APPLY) and the ability key of the
@@ -1556,7 +1558,8 @@ export type CombatLogHitRider = Message<"meurpg.play.v1.CombatLogHitRider"> & {
   pulled: boolean;
 
   /**
-   * The name of the feature of a feature's offer. Empty for a player when the attacker is not a player's.
+   * The name of the feature of a feature's offer, "Empurrão" or "Puxão" for a table creature's own attack. Empty for a
+   * player when the attacker is not a player's.
    *
    * @generated from field: string source_name_pt = 27;
    */
@@ -19345,7 +19348,8 @@ export enum HitRiderKind {
 
   /**
    * A feature of the table's content (or Repelling Blast) that pushes or pulls the target of a hit, or leaves a lasting
-   * effect on it. It opens when the hit's damage lands. The attacker's player and the master read and answer it.
+   * effect on it, or a table creature's own attack that pushes or pulls it. It opens when the hit's damage lands. The
+   * attacker's player (for a creature, its owner) and the master read and answer it.
    *
    * @generated from enum value: HIT_RIDER_KIND_FEATURE = 4;
    */

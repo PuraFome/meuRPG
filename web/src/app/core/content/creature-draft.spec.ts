@@ -8,6 +8,7 @@ import {
 import { emptyDamageMod } from './creature-damage-mods';
 import {
   DICE_SIDES,
+  type CreatureDraft,
   MAX_ATTACKS,
   MAX_TRAITS,
   creaturePaths,
@@ -269,5 +270,34 @@ describe("a table creature's own numbers, which the editor has no input for", ()
     expect(after.size).toBe(CreatureSize.LARGE);
     expect(after.textActions).toEqual(before.textActions);
     expect(after.mendingDice).toBe('2d6');
+  });
+});
+
+describe("an attack's push or pull, which the editor has no input for (#874)", () => {
+  const rider = { type: 'hit_rider', forcedMove: 'push', forcedMoveFt: 5 };
+  const stored = () =>
+    create(TableCreatureSchema, {
+      namePt: 'Canhão',
+      baseKey: 'monster:wolf',
+      attacks: [
+        { namePt: 'Disparo', rangeFt: 120, hitRider: rider },
+        { namePt: 'Pancada', melee: true },
+      ],
+    });
+
+  const saved = (d: CreatureDraft) => create(TableCreatureSchema, draftToCreature(d)).attacks;
+
+  it('keeps it through open and save, on its own attack alone', () => {
+    const before = stored();
+    const after = saved(creatureToDraft(before));
+    expect(after[0].hitRider).toEqual(before.attacks[0].hitRider);
+    expect(after[1].hitRider).toBeUndefined();
+  });
+
+  it('goes with its row when the rows are edited and moved, and a new attack has none', () => {
+    const d = creatureToDraft(stored());
+    const [first, second] = d.attacks;
+    const after = saved({ ...d, attacks: [emptyAttack(), second, { ...first, name: 'Rajada' }] });
+    expect(after.map((a) => a.hitRider?.forcedMove)).toEqual([undefined, undefined, 'push']);
   });
 });

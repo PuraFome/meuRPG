@@ -112,6 +112,7 @@ A table creature is an SRD creature plus the master's adjustments: hit points, a
 Its numbers can also be formulas of its owner (see "Formula creatures" below).
 It is a table entry of kind `creature`, with the key `creature:<slug>@mesa`; the fields and limits are in [Table creatures](../rules-table-content.md#table-creatures).
 The creature resolves wherever an SRD one does, so `GiveCreature`, the list, the creature sheet (`GetCreature`) and the combat read it by its key.
+A hit by one of its own attacks may offer its owner a push or a pull ([Attacks and damage](attacks-and-damage.md#a-features-push-or-pull)).
 
 - **What is copied and what is read.** `GiveCreature` copies the entry's maximum HP into `character_creatures.hp_max` when the creature is given.
   Editing the entry later changes no creature already held: it keeps the HP it was given.
