@@ -18,6 +18,7 @@ import {
   SpellCastSchema,
   SpellTargetsSchema,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
+import { ContestStatus, HideAttemptStatus } from '../../../../gen/meurpg/play/v1/contest_types_pb';
 import {
   EffectPhase,
   EffectSaveResultSchema,
@@ -33,11 +34,22 @@ import { CombatClient } from '../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../core/combat/combat-client-testing';
 import { CombatState } from '../../../core/combat/combat-state';
 import { combatant, encounter, reactionWindow } from '../../../core/combat/combat-testing';
+import { sheetWindow } from '../../../core/combat/reactions';
 import { SpellCatalog } from '../../../core/combat/spell-catalog';
+import { ContestClient } from '../../../core/combat/contest-client';
+import { ContestState } from '../../../core/combat/contest-state';
+import {
+  FakeContestClient,
+  contestView,
+  hideAttempt,
+  skillOption,
+} from '../../../core/combat/contest-testing';
 import { EffectsClient } from '../../../core/effects/effects-client';
 import { heldLucky } from '../../../core/held-rolls/held-roll-testing';
 import { ResourceClient } from '../../../core/resources/resources-client';
 import { RollAnimator } from '../../../shared/roll-overlay/roll-animator';
+import { ContestAnswerSheet } from './contest-answer-sheet/contest-answer-sheet';
+import { HideSheet } from './hide-sheet/hide-sheet';
 import { EffectSaveSheet } from '../effects/effect-save-sheet/effect-save-sheet';
 import { FeatureWindowSheet } from './feature-window-sheet/feature-window-sheet';
 import { ReactionSheet } from './reaction-sheet/reaction-sheet';
@@ -172,6 +184,11 @@ describe('the sheet of a question, when another question comes', () => {
     state = new CombatState();
     state.apply(combat([window], mine));
     state.noteReactionOpened(window.id);
+    // The host's word, as `ReactionSheets` says it: the first window of this player it has not opened.
+    state.questions.source('window', () => {
+      const next = sheetWindow(state.encounter()!);
+      return !!next && next.id !== window.id;
+    });
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
@@ -235,6 +252,7 @@ describe('the sheet of a question, when another question comes', () => {
           }),
         },
         { provide: EffectsClient, useValue: effects },
+        { provide: ContestClient, useValue: new FakeContestClient().as() },
         { provide: ResourceClient, useValue: {} },
         { provide: RollAnimator, useValue: { play: vi.fn() } },
         {
@@ -533,6 +551,107 @@ describe('the sheet of a question, when another question comes', () => {
       await s.click('Rolar no app');
       await s.arrive([effectSave(), next()]);
       expect(close).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("the readied action's sheet, after the use was sent", () => {
+    const row = create(ReadiedActionSchema, {
+      id: 'r1',
+      triggerText: 'Quando o zumbi passar pela porta',
+      kind: ReadiedKind.SPELL,
+      actionKey: 'spell:magic-missile',
+      actionNamePt: 'Mísseis Mágicos',
+      targetCombatantId: 'z1',
+      slotLevel: 1,
+      status: ReadiedStatus.WAITING,
+    } as never);
+    const caster = (over: object = {}) => me({ readied: row, ...over });
+    const sent = async (answer: () => Promise<unknown>) => {
+      api.answerReaction.mockImplementation(answer);
+      const s = await open(
+        ReadiedWindowSheet,
+        readied(),
+        {
+          readied: row,
+          reactorLabel: 'Brisa',
+          diceMode: DiceMode.PHYSICAL,
+          preference: DicePreference.PHYSICAL,
+        },
+        caster(),
+      );
+      for (let i = 0; i < 3; i++) {
+        (s.el.querySelector('button[aria-label^="Pôr um dardo"]') as HTMLButtonElement).click();
+        await s.settle();
+      }
+      (s.el.querySelector('[data-use]') as HTMLButtonElement).click();
+      await s.settle();
+      return s;
+    };
+
+    it('stays while its roll waits for other reactions', async () => {
+      const s = await sent(async () => ({
+        encounter: combat([readied()], caster()),
+        result: { used: false },
+      }));
+      await s.arrive([readied(), next()], caster());
+      expect(close).not.toHaveBeenCalled();
+    });
+
+    it('closes once the question it asked was answered elsewhere and left nothing', async () => {
+      const held = { ...heldLucky(), kind: HeldRollKind.SPELL_ATTACK };
+      const asked = () => caster({ heldRollOffer: held });
+      const s = await sent(async () => ({ encounter: combat([], asked()), held }));
+      await s.arrive([next()], asked());
+      expect(close).not.toHaveBeenCalled();
+      await s.arrive([next()], caster());
+      expect(close).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('the sheets of the contests', () => {
+    const contests = (over: object = {}) => {
+      const facts = new ContestState();
+      facts.applyContest(contestView({ id: 'ct1', defenderId: 'me', initiatorId: 'z1', ...over }));
+      return facts;
+    };
+
+    it('closes a decided contest when another question waits, and says which contest it was', async () => {
+      const s = await open(ContestAnswerSheet, shield(), {
+        contestId: 'ct1',
+        contests: contests({ status: ContestStatus.RESOLVED }),
+      });
+      await s.arrive([]);
+      expect(close).not.toHaveBeenCalled();
+      await s.arrive([next()]);
+      expect(close).toHaveBeenCalledWith({ contestId: 'ct1' });
+    });
+
+    it('keeps an answer not given yet', async () => {
+      const s = await open(ContestAnswerSheet, shield(), {
+        contestId: 'ct1',
+        contests: contests({ youAnswer: true, answerOptions: [skillOption()] }),
+      });
+      await s.arrive([next()]);
+      expect(close).not.toHaveBeenCalled();
+    });
+
+    it('holds the screen while it is up', async () => {
+      await open(ContestAnswerSheet, shield(), { contestId: 'ct1', contests: contests() });
+      expect(state.questions.onScreen()).toBe(true);
+    });
+
+    it('closes a Hide whose attempt is made when another question waits', async () => {
+      const facts = new ContestState();
+      facts.applyAttempt(hideAttempt({ id: 'hd1', status: HideAttemptStatus.APPLIED }));
+      const s = await open(HideSheet, shield(), {
+        attemptId: 'hd1',
+        combatantId: 'me',
+        economy: 'Ação',
+        contests: facts,
+      });
+      expect(state.questions.onScreen()).toBe(true);
+      await s.arrive([next()]);
+      expect(close).toHaveBeenCalledWith({ attemptId: 'hd1' });
     });
   });
 });

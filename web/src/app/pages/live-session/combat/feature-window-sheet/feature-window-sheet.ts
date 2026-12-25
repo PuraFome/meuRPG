@@ -258,12 +258,7 @@ export class FeatureWindowSheet {
   });
 
   constructor() {
-    givesWayWhenSettled(
-      this.sheet,
-      this.data.state,
-      () => this.data.window.id,
-      () => this.gone(),
-    );
+    givesWayWhenSettled(this.sheet, this.data.state, () => this.gone());
     inject(DestroyRef).onDestroy(() => clearInterval(this.clockTimer));
     void this.read();
     // The safe answer has the focus, and its ring: the sheet opens for a keyboard-style answer.

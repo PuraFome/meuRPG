@@ -16,7 +16,7 @@ import { CombatState } from '../../../core/combat/combat-state';
 import { combatant, encounter } from '../../../core/combat/combat-testing';
 import type { AttackSheetData } from './attack-sheet/attack-sheet';
 import type { CombatSheetsContext } from './combat-sheets-context';
-import { ReactionSheets } from './reaction-sheets';
+import { OpportunitySheets } from './opportunity-sheets';
 
 const sword = create(AttackSchema, {
   key: 'attack:sword',
@@ -56,11 +56,11 @@ function opened(attackTargets: { attackKey: string; ids: string[] }[]): AttackSh
     options: create(TurnOptionsSchema, { attacks: [{ attack: sword }] }),
     attackTargets: attackTargets.map((a) => ({ attackKey: a.attackKey, targets: a.ids.map(row) })),
   });
-  new ReactionSheets(ctx, () => undefined).opportunityAttack(offer, sword.key, options, false);
+  new OpportunitySheets(ctx, () => undefined).opportunityAttack(offer, sword.key, options, false);
   return configs[0].data;
 }
 
-describe("ReactionSheets.opportunityAttack: the mover's row", () => {
+describe("OpportunitySheets.opportunityAttack: the mover's row", () => {
   it('hands the row of the mover in this attack, so its duplicates are known', () => {
     const data = opened([
       { attackKey: 'attack:bow', ids: ['m'] },

@@ -14,6 +14,7 @@ import {
   type ContestAttackOption,
   ContestAttackOptionKind,
   ContestPurpose,
+  type ContestView,
   ContestStatus,
   HideAttemptStatus,
 } from '../../../../gen/meurpg/play/v1/contest_types_pb';
@@ -98,33 +99,48 @@ export class ContestHost {
       void e.revision;
       untracked(() => void this.contests.load(deps.api, campaignId, e.id));
     });
-    // The question a contest asks of this player opens its sheet by itself, once; a reload asks it again.
+    // The question a contest asks of this player opens its sheet by itself, once; a reload asks it again. No sheet opens
+    // while another question has the screen (`state.questions`).
     effect(() => {
       const list = this.contests.contests();
       void this.contests.attempts();
-      if (this.sheetOpen() || deps.isMaster()) {
+      const questions = deps.state().questions;
+      questions.source('contest', () => this.questionWaits());
+      if (this.sheetOpen() || questions.onScreen() || deps.isMaster()) {
         return;
       }
       untracked(() => this.openNext(list));
     });
   }
 
+  /** The key of the question a pending contest asks: the defender's answer or the winner's choice. */
+  private questionKey(c: ContestView): string {
+    return `${c.status === ContestStatus.AWAITING_DEFENDER ? 'answer' : 'choose'}:${c.id}`;
+  }
+
+  /** A question of a contest that `openNext` will open and has not opened yet. */
+  private questionWaits(): boolean {
+    const active = this.deps.encounter()?.status === EncounterStatus.ACTIVE;
+    return active && this.pending().some((c) => !this.handled.has(this.questionKey(c)));
+  }
+
   private openNext(list: ReturnType<ContestState['contests']>): void {
-    for (const c of list) {
-      const answer = c.status === ContestStatus.AWAITING_DEFENDER && c.youAnswer;
-      const choose = c.status === ContestStatus.AWAITING_OUTCOME && c.youChoose;
-      const key = `${answer ? 'answer' : 'choose'}:${c.id}`;
-      if ((answer || choose) && !this.handled.has(key)) {
-        this.handled.add(key);
-        if (answer) {
-          this.openAnswer(c.id);
-        } else {
-          this.openContest(c.purpose, c.initiatorId, c.id);
-        }
-        return;
-      }
+    const next = this.pending().find((c) => !this.handled.has(this.questionKey(c)));
+    if (next) {
+      this.handled.add(this.questionKey(next));
+      this.ask(next);
+      return;
     }
     this.reopenDecided(list);
+  }
+
+  /** The sheet of a pending contest, with the screen taken while it asks. */
+  private ask(c: ContestView): void {
+    if (c.status === ContestStatus.AWAITING_DEFENDER) {
+      this.openAnswer(c.id, true);
+    } else {
+      this.openContest(c.purpose, c.initiatorId, c.id, true);
+    }
   }
 
   /** A sheet that was hidden while its contest waited comes back once the contest is decided. */
@@ -152,8 +168,8 @@ export class ContestHost {
   }
 
   /** Runs a sheet: no other opens meanwhile, and what it answers is told to `onResult`. */
-  private track<R>(sheet: Observable<R | undefined>, onResult: (r: R) => void): void {
-    trackOpen(this.sheetOpen, sheet, {
+  private track<R>(sheet: Observable<R | undefined>, onResult: (r: R) => void, asks = false): void {
+    trackOpen(this.sheetOpen, asks ? this.deps.state().questions.hold(sheet) : sheet, {
       next: (r) => {
         if (r !== undefined) {
           onResult(r);
@@ -239,7 +255,12 @@ export class ContestHost {
   }
 
   /** A contest that already exists: the shove's choice, or the result. */
-  private openContest(purpose: ContestPurpose, initiatorId: string, contestId: string): void {
+  private openContest(
+    purpose: ContestPurpose,
+    initiatorId: string,
+    contestId: string,
+    asks = false,
+  ): void {
     const e = this.deps.encounter();
     if (!e) {
       return;
@@ -257,11 +278,12 @@ export class ContestHost {
         contestId,
       }),
       (r) => this.waitFor('contest', r.contestId),
+      asks,
     );
   }
 
   /** The defender's sheet: the skill and the roll. */
-  private openAnswer(contestId: string): void {
+  private openAnswer(contestId: string, asks = false): void {
     const e = this.deps.encounter();
     if (!e) {
       return;
@@ -284,6 +306,7 @@ export class ContestHost {
         `${initiator} tenta ${contest?.purpose === ContestPurpose.SHOVE ? 'empurrar' : 'agarrar'} você`,
       ),
       (r) => this.waitFor('answer', r.contestId),
+      asks,
     );
   }
 
@@ -371,14 +394,10 @@ export class ContestHost {
   /** "Responder": the question a contest still asks of the player (the sheet was closed without answering). */
   answerPending(): void {
     const c = this.pending()[0];
-    if (!c || this.sheetOpen()) {
+    if (!c || this.sheetOpen() || this.deps.state().questions.onScreen()) {
       return;
     }
-    if (c.status === ContestStatus.AWAITING_DEFENDER) {
-      this.openAnswer(c.id);
-    } else {
-      this.openContest(c.purpose, c.initiatorId, c.id);
-    }
+    this.ask(c);
   }
 
   /** A contest that still waits when its sheet closes comes back with the result. */

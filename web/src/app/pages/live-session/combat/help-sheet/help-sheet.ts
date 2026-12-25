@@ -34,6 +34,7 @@ import { Segmented, type Segment } from '../../../../shared/segmented/segmented'
 import { AttackSteps } from '../attack-sheet/attack-steps';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { injectSheet, openSheet } from '../../../../shared/sheet/sheet-host';
+import { givesWayWhenSettled, holdsQuestionWhile } from '../settled-sheet';
 import { combatSubject, RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { OutsideRuleNote, RowReason } from '../../../../shared/rule-warning/outside-rule-note';
@@ -186,6 +187,9 @@ export class HelpSheet {
   protected readonly button = computed(() => `Ajudar ${this.ally()?.label ?? ''}`.trim());
 
   constructor() {
+    const done = () => this.stage() === 'done';
+    holdsQuestionWhile(this.data.state, done);
+    givesWayWhenSettled({ close: () => this.close() }, this.data.state, done);
     effect(() => this.sheet.lock(this.busy()));
     effect(() => {
       if (this.error()) {

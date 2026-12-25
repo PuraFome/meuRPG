@@ -1122,10 +1122,11 @@ describe('CombatView calls: opportunity attacks', () => {
     expect(third.opened).toHaveLength(1);
   });
 
-  it('asks again when the attack sheet closed and the offer is still waiting for the player', () => {
-    const { opened } = mountCombatView({ enc: withOffer() });
+  it('asks again when the attack sheet closed and the offer is still waiting for the player', async () => {
+    const { opened, fixture } = mountCombatView({ enc: withOffer() });
     opened[0].close({ attackKey: 'scimitar', options: reactorAnswer() });
     opened[1].close(true);
+    await settle(fixture);
     expect(opened).toHaveLength(3);
     expect(opened[2].component).toBe(OpportunitySheet);
   });
@@ -1198,7 +1199,7 @@ describe('CombatView calls: opportunity attacks', () => {
   it('openOpportunity does nothing without a combat', () => {
     const { view, state, opened } = mountCombatView({ enc: withOffer(), master: true });
     state.apply(null);
-    view.sheets.reactions.opportunity(offer());
+    view.sheets.opportunities.opportunity(offer());
     expect(opened).toEqual([]);
   });
 });

@@ -1,17 +1,15 @@
 import { signal, untracked } from '@angular/core';
+import type { Observable } from 'rxjs';
 import {
   type Combatant,
   type Encounter,
-  type GetTurnOptionsResponse,
+  EncounterStatus,
   HeldRollKind,
   type HeldRollOffer,
-  type OpportunityOffer,
   type ReactionWindow,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { ReleaseAsking } from '../../../core/combat/release-question';
-import { reactorAttacks } from '../../../core/combat/opportunity';
-import { tradesOf } from '../../../core/combat/power-attack-trade';
-import { isPlayer, playerLabels } from '../../../core/combat/combat-view';
+import { playerLabels } from '../../../core/combat/combat-view';
 import { openWindows, promptView, sheetWindow } from '../../../core/combat/reactions';
 import { featureWindowView, isFeatureWindow } from '../../../core/combat/reaction-feature';
 import {
@@ -33,13 +31,7 @@ import {
   ReadiedWindowSheet,
   type ReadiedWindowSheetData,
 } from './readied-window-sheet/readied-window-sheet';
-import { AttackSheet, type AttackSheetData } from './attack-sheet/attack-sheet';
-import { THROW_BACK_KEY, maneuverDiceOf, throwBackAttack } from './attack-sheet/attack-sheet-data';
-import {
-  OpportunitySheet,
-  type OpportunityAnswer,
-  type OpportunitySheetData,
-} from './opportunity/opportunity-sheet';
+import { THROW_BACK_KEY, throwBackAttack } from './attack-sheet/attack-sheet-data';
 import {
   ReactionSheet,
   type ReactionSheetData,
@@ -48,9 +40,9 @@ import {
 import type { AttackOpen, CombatSheetsContext } from './combat-sheets-context';
 
 /**
- * The sheets that answer a question the combat asks: the reactions (Escudo, Contramágica... and the saving throw of an
- * effect), the missile the monk caught, and the opportunity attacks. It keeps what the screen must know about them: the
- * reaction sheet that is on screen (no second one opens over it) and the windows whose sheet already opened by itself.
+ * The sheets that answer a reaction window: the reactions (Escudo, Contramágica... and the saving throw of an effect) and
+ * the missile the monk caught. It keeps the windows whose sheet already opened by itself; which question is on screen is
+ * `state.questions`, the same for every host.
  */
 export class ReactionSheets {
   /** The reaction sheet is on screen: no second one opens over it. */
@@ -58,8 +50,8 @@ export class ReactionSheets {
   /** The reaction windows whose sheet already opened by itself: it opens once for each, never again after it closed. */
   readonly reactionHandled = new Set<string>();
 
-  /** Another sheet the reopening waited for has closed. */
-  private readonly otherClosed = signal(0);
+  /** Something to open again: a sheet the reopening waited for closed, or a window is asked once more. */
+  private readonly again = signal(0);
   private waitingForOther = false;
 
   /** The readier of the readied window's sheet and what it asks, while it is the one on screen. */
@@ -77,9 +69,11 @@ export class ReactionSheets {
    * window's sheet was closed brings the sheet back, once and over no other sheet: no other place asks it. Call it from
    * an effect. */
   openOwn(e: Encounter, own: Combatant): void {
-    this.otherClosed();
+    this.again();
+    const questions = this.ctx.state().questions;
+    questions.source('window', () => this.windowWaits());
     const window = sheetWindow(e);
-    if (!window) {
+    if (!window || this.reactionOpen() || questions.onScreen()) {
       return;
     }
     const spell = this.releaseSpellHold(e, own, window);
@@ -93,6 +87,21 @@ export class ReactionSheets {
       this.reactionHandled.add(spell);
     }
     untracked(() => this.reaction(window));
+  }
+
+  /** The window `openOwn` will open by itself and has not opened yet. */
+  private windowWaits(): boolean {
+    const e = this.ctx.encounter();
+    if (this.ctx.isMaster() || !e || e.status !== EncounterStatus.ACTIVE || !this.ctx.own()) {
+      return false;
+    }
+    const window = sheetWindow(e);
+    return !!window && !this.reactionHandled.has(window.id);
+  }
+
+  /** A sheet with the screen taken while it is up (`state.questions`). */
+  private ask<R>(sheet: Observable<R | undefined>): Observable<R | undefined> {
+    return this.ctx.state().questions.hold(sheet);
   }
 
   /** The held spell's question of the release the window of the player's own character holds, if one waits. */
@@ -122,7 +131,7 @@ export class ReactionSheets {
       closed.subscribe({
         complete: () => {
           this.waitingForOther = false;
-          this.otherClosed.update((n) => n + 1);
+          this.again.update((n) => n + 1);
         },
       });
     }
@@ -168,15 +177,17 @@ export class ReactionSheets {
     };
     trackOpen(
       this.reactionOpen,
-      openSheet<ReactionSheet, ReactionSheetData, ReactionSheetResult>(
-        this.ctx.dialog,
-        this.ctx.bottomSheet,
-        ReactionSheet,
-        {
-          data,
-          ariaLabel: promptView(window, e.round, playerLabels(e))?.ariaLabel ?? 'Reação',
-          alert: true,
-        },
+      this.ask(
+        openSheet<ReactionSheet, ReactionSheetData, ReactionSheetResult>(
+          this.ctx.dialog,
+          this.ctx.bottomSheet,
+          ReactionSheet,
+          {
+            data,
+            ariaLabel: promptView(window, e.round, playerLabels(e))?.ariaLabel ?? 'Reação',
+            alert: true,
+          },
+        ),
       ),
       {
         next: (result) => {
@@ -203,11 +214,13 @@ export class ReactionSheets {
     const view = featureWindowView(window, round);
     trackOpen(
       this.reactionOpen,
-      openSheet<FeatureWindowSheet, FeatureWindowSheetData, void>(
-        this.ctx.dialog,
-        this.ctx.bottomSheet,
-        FeatureWindowSheet,
-        { data, ariaLabel: view.ariaLabel, alert: true },
+      this.ask(
+        openSheet<FeatureWindowSheet, FeatureWindowSheetData, void>(
+          this.ctx.dialog,
+          this.ctx.bottomSheet,
+          FeatureWindowSheet,
+          { data, ariaLabel: view.ariaLabel, alert: true },
+        ),
       ),
     );
   }
@@ -236,15 +249,17 @@ export class ReactionSheets {
     this.releasing = { reactorId: window.reactorId, asking };
     trackOpen(
       this.reactionOpen,
-      openSheet<ReadiedWindowSheet, ReadiedWindowSheetData, void>(
-        this.ctx.dialog,
-        this.ctx.bottomSheet,
-        ReadiedWindowSheet,
-        {
-          data,
-          ariaLabel: readiedPrompt(data.readied, e.round, window.reactorLabel).ariaLabel,
-          alert: true,
-        },
+      this.ask(
+        openSheet<ReadiedWindowSheet, ReadiedWindowSheetData, void>(
+          this.ctx.dialog,
+          this.ctx.bottomSheet,
+          ReadiedWindowSheet,
+          {
+            data,
+            ariaLabel: readiedPrompt(data.readied, e.round, window.reactorLabel).ariaLabel,
+            alert: true,
+          },
+        ),
       ),
     );
   }
@@ -263,17 +278,25 @@ export class ReactionSheets {
   reopenReadied(windowId: string): void {
     const e = this.ctx.encounter();
     const window = e?.reactionWindows.find((w) => w.id === windowId);
-    if (e && window && isReadiedWindow(window) && !this.reactionOpen()) {
-      this.readiedWindow(window, e);
+    if (!e || !window || !isReadiedWindow(window) || this.reactionOpen()) {
+      return;
     }
+    if (this.ctx.state().questions.onScreen()) {
+      // Another question has the screen: this one waits its turn, as one not opened yet.
+      this.reactionHandled.delete(windowId);
+      this.again.update((n) => n + 1);
+      return;
+    }
+    this.readiedWindow(window, e);
   }
 
   /** The saving throw an effect asks at the end or the start of this player's turn (RN-22): opens by itself, and again from "Rolar o teste". */
   effectSave(window: ReactionWindow): void {
     const e = this.ctx.encounter();
-    if (!e || this.reactionOpen()) {
+    if (!e || this.reactionOpen() || this.ctx.state().questions.onScreen()) {
       return;
     }
+    this.reactionHandled.add(window.id);
     const data: EffectSaveSheetData = {
       campaignId: this.ctx.campaignId(),
       encounterId: e.id,
@@ -291,11 +314,13 @@ export class ReactionSheets {
       : 'Teste de resistência do fim do turno';
     trackOpen(
       this.reactionOpen,
-      openSheet<EffectSaveSheet, EffectSaveSheetData, void>(
-        this.ctx.dialog,
-        this.ctx.bottomSheet,
-        EffectSaveSheet,
-        { data, ariaLabel, labelledBy: 'sheet-t' },
+      this.ask(
+        openSheet<EffectSaveSheet, EffectSaveSheetData, void>(
+          this.ctx.dialog,
+          this.ctx.bottomSheet,
+          EffectSaveSheet,
+          { data, ariaLabel, labelledBy: 'sheet-t' },
+        ),
       ),
     );
   }
@@ -329,109 +354,5 @@ export class ReactionSheets {
       .answerReaction(this.ctx.campaignId(), e.id, windowId, answer, `keep-${windowId}`)
       .then((r) => this.ctx.state().apply(r.encounter))
       .catch(() => undefined);
-  }
-
-  /** The player's prompt: "O Goblin 2 está saindo do seu alcance. Ataque de oportunidade?" It reads the
-   * reactor's attacks itself (its buttons are off until they are in), so an offer is never stuck on a failed read. */
-  opportunity(offer: OpportunityOffer): void {
-    const e = this.ctx.encounter();
-    if (!e) {
-      return;
-    }
-    const data: OpportunitySheetData = {
-      campaignId: this.ctx.campaignId(),
-      encounterId: e.id,
-      offer,
-      round: e.round,
-      load: async () => {
-        const options = await this.ctx.api.moves.turnOptions(
-          this.ctx.campaignId(),
-          e.id,
-          offer.reactorId,
-        );
-        return {
-          options,
-          attacks: reactorAttacks(
-            offer,
-            (options.options?.attacks ?? []).flatMap((a) => (a.attack ? [a.attack] : [])),
-          ),
-        };
-      },
-      state: this.ctx.state(),
-    };
-    openSheet<OpportunitySheet, OpportunitySheetData, OpportunityAnswer>(
-      this.ctx.dialog,
-      this.ctx.bottomSheet,
-      OpportunitySheet,
-      {
-        data,
-        ariaLabel: 'Ataque de oportunidade',
-        alert: true,
-      },
-    ).subscribe((answer) => {
-      if (answer) {
-        this.opportunityAttack(offer, answer.attackKey, answer.options, false);
-      }
-    });
-  }
-
-  /** The offer is still pending after the attack sheet closed (nobody rolled): ask again, it must be answered. */
-  private rearm(offer: OpportunityOffer): void {
-    const still =
-      this.ctx.encounter()?.opportunityOffers.some((o) => o.id === offer.id && o.forYou) ?? false;
-    if (still && !this.ctx.isMaster()) {
-      untracked(() => this.opportunity(offer));
-    }
-  }
-
-  /** "Atacar com <arma>": the attack sheet, with the mover as its target. */
-  opportunityAttack(
-    offer: OpportunityOffer,
-    key: string,
-    options: GetTurnOptionsResponse | null | undefined,
-    byMaster: boolean,
-  ): void {
-    const e = this.ctx.encounter();
-    const option = options?.options?.attacks.find((a) => a.attack?.key === key);
-    const attack = option?.attack;
-    if (!e || !attack) {
-      return;
-    }
-    const reactor = e.combatants.find((c) => c.id === offer.reactorId);
-    const data: AttackSheetData = {
-      campaignId: this.ctx.campaignId(),
-      encounterId: e.id,
-      attackerId: offer.reactorId,
-      master: byMaster && !!reactor && !isPlayer(reactor),
-      round: e.round,
-      attack,
-      // The mover's own row of this attack: its duplicates (Reflexos) are known from the start.
-      targets:
-        options?.attackTargets
-          .find((t) => t.attackKey === key)
-          ?.targets.filter((t) => t.combatantId === offer.moverId) ?? [],
-      diceMode: this.ctx.diceMode(),
-      preference: this.ctx.preference(),
-      state: this.ctx.state(),
-      asReaction: true,
-      maneuverDice: maneuverDiceOf(options, attack, !byMaster),
-      powerAttacks: tradesOf(option),
-      opportunity: {
-        offerId: offer.id,
-        targetId: offer.moverId,
-        targetLabel: offer.moverLabel,
-        byMaster,
-      },
-    };
-    openSheet<AttackSheet, AttackSheetData, boolean>(
-      this.ctx.dialog,
-      this.ctx.bottomSheet,
-      AttackSheet,
-      {
-        data,
-        ariaLabel: `Ataque de oportunidade com ${attack.namePt || attack.name}`,
-        labelledBy: 'sheet-t',
-      },
-    ).subscribe(() => this.rearm(offer));
   }
 }

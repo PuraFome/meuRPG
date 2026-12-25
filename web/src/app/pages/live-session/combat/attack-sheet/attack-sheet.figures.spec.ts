@@ -22,7 +22,7 @@ import { fakeCombatClient } from '../../../../core/combat/combat-client-testing'
 import { CombatState } from '../../../../core/combat/combat-state';
 import { combatant, creaturesProvider, encounter } from '../../../../core/combat/combat-testing';
 import type { CombatSheetsContext } from '../combat-sheets-context';
-import { ReactionSheets } from '../reaction-sheets';
+import { OpportunitySheets } from '../opportunity-sheets';
 import { AttackSheet, type AttackSheetData } from './attack-sheet';
 
 const first = { damage: '1d8+2' };
@@ -187,6 +187,6 @@ function opportunityData(kind: CombatantKind): Partial<AttackSheetData> {
   const options = create(GetTurnOptionsResponseSchema, {
     options: { attacks: [{ attack: sword }] },
   });
-  new ReactionSheets(ctx, () => undefined).opportunityAttack(offer, sword.key, options, true);
+  new OpportunitySheets(ctx, () => undefined).opportunityAttack(offer, sword.key, options, true);
   return { master: data!.master, opportunity: data!.opportunity, asReaction: data!.asReaction };
 }

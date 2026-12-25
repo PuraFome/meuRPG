@@ -36,6 +36,7 @@ import {
   aimsOnMap,
   isPlaced,
 } from './combat-sheets-context';
+import { OpportunitySheets } from './opportunity-sheets';
 import { ReactionSheets } from './reaction-sheets';
 import { ReleaseSheets } from './release-sheets';
 
@@ -54,8 +55,10 @@ export class CombatSheets {
   readonly inspirationHandled = new Set<string>();
   /** The summon options `GetSummonOptions` lists, as cast refs (the spell and the feature that grants it), read once for the character. */
   private summonSpells: Promise<ReadonlySet<string>> | null = null;
-  /** The sheets that answer a question of the combat: the reactions and the opportunity attacks. */
+  /** The sheets that answer a reaction window. */
   readonly reactions: ReactionSheets;
+  /** The offer of an opportunity attack and the attack that answers it. */
+  readonly opportunities: OpportunitySheets;
   /** The dialogs of one purpose (the door, the conditions, the resources...). */
   readonly actions: ActionSheets;
   /** The map of a readied spell or move released from its window (#857, #856). */
@@ -73,6 +76,9 @@ export class CombatSheets {
       (id) => this.release.open(id),
     );
     this.reactions.onHeld = (holdId) => this.inspirationHandled.add(holdId);
+    this.opportunities = new OpportunitySheets(ctx, (holdId) =>
+      this.inspirationHandled.add(holdId),
+    );
     this.actions = new ActionSheets(ctx);
   }
 
@@ -117,23 +123,25 @@ export class CombatSheets {
 
   /** The attack sheet, at the roll when the target is already named. */
   private openAttack(req: AttackOpen, data: AttackSheetData, target: string | null): void {
+    const sheet = openSheet<AttackSheet, AttackSheetData, boolean>(
+      this.ctx.dialog,
+      this.ctx.bottomSheet,
+      AttackSheet,
+      {
+        data: target ? { ...data, target } : data,
+        ariaLabel: attackAriaLabel(
+          data.attack,
+          req.asReaction ?? false,
+          req.who,
+          data.givenUpAttack,
+        ),
+        labelledBy: 'sheet-t',
+      },
+    );
     trackOpen(
       this.attackOpen,
-      openSheet<AttackSheet, AttackSheetData, boolean>(
-        this.ctx.dialog,
-        this.ctx.bottomSheet,
-        AttackSheet,
-        {
-          data: target ? { ...data, target } : data,
-          ariaLabel: attackAriaLabel(
-            data.attack,
-            req.asReaction ?? false,
-            req.who,
-            data.givenUpAttack,
-          ),
-          labelledBy: 'sheet-t',
-        },
-      ),
+      // The monk's throw back is part of the reaction's question.
+      req.catchWindowId ? this.ctx.state().questions.hold(sheet) : sheet,
       {
         complete: () => {
           if (req.catchWindowId) {

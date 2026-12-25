@@ -23,7 +23,7 @@ import {
   ownCreatures,
   validTab,
 } from '../../../core/combat/mine';
-import { offersToAnswer, reactorIsMasters } from '../../../core/combat/opportunity';
+import { reactorIsMasters } from '../../../core/combat/opportunity';
 import { questions } from '../../../core/combat/hidden-reveal';
 import { heldOfferOf } from '../../../core/held-rolls/held-roll-offer';
 import { COMBAT_VIEW_IMPORTS } from './combat-view-imports';
@@ -198,15 +198,10 @@ export class CombatView extends CombatViewItemsDirective {
     effect(() => {
       const e = this.encounter();
       const own = this.own();
-      if (
-        this.isMaster() ||
-        !e ||
-        !own ||
-        e.status !== EncounterStatus.ACTIVE ||
-        this.reactionOpen()
-      ) {
+      if (this.isMaster() || !e || !own || e.status !== EncounterStatus.ACTIVE) {
         return;
       }
+      // One question at a time: the sheets follow `state.questions`.
       this.sheets.reactions.openOwn(e, own);
     });
     // A roll held for a question, Lucky or Bardic Inspiration (the player read the screen again, or left the sheet): the
@@ -268,12 +263,7 @@ export class CombatView extends CombatViewItemsDirective {
       if (this.isMaster() || !e || e.status !== EncounterStatus.ACTIVE) {
         return;
       }
-      for (const offer of offersToAnswer(e)) {
-        if (!this.offers.handled.has(offer.id)) {
-          this.offers.handled.add(offer.id);
-          untracked(() => this.sheets.reactions.opportunity(offer));
-        }
-      }
+      this.sheets.opportunities.openOffers();
     });
     // The turn alert: the turn passing to a group the player plays (vibration, chime, shake, title); the first look is only the baseline.
     effect(() => {

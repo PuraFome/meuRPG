@@ -346,7 +346,6 @@ export class ReactionSheet {
     givesWayWhenSettled(
       this.sheet,
       this.data.state,
-      () => this.asked().id,
       () =>
         this.stage() === 'gone' ||
         (this.stage() === 'result' && !this.busy() && !this.throwQuestion()),

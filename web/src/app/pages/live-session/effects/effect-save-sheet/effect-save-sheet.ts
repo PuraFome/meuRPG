@@ -246,12 +246,7 @@ export class EffectSaveSheet {
   private readonly keys = new ActionKey();
 
   constructor() {
-    givesWayWhenSettled(
-      this.sheet,
-      this.data.state,
-      () => this.data.window.id,
-      () => this.stage() !== 'ask' && !this.busy(),
-    );
+    givesWayWhenSettled(this.sheet, this.data.state, () => this.stage() !== 'ask' && !this.busy());
     // The master answers the question for the roller: the sheet drops it, so it never offers an answer that is no longer open.
     effect(() => {
       const me = this.data.state

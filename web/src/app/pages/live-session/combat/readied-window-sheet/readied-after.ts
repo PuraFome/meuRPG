@@ -128,12 +128,7 @@ export class ReadiedAfter {
 
   constructor(private readonly h: ReadiedAfterHost) {
     this.release = h.data.asking ?? new ReleaseAsking(h.data.readied, h.data.window);
-    givesWayWhenSettled(
-      h.sheet,
-      h.data.state,
-      () => h.data.window.id,
-      () => h.gone() || this.spent(),
-    );
+    givesWayWhenSettled(h.sheet, h.data.state, () => h.gone() || this.spent());
     inject(DestroyRef).onDestroy(() => (this.destroyed = true));
     effect(() => this.release.inAir.set(h.busy() || this.question.busy()));
     effect(() => {

@@ -39,6 +39,7 @@ import { OutsideRuleNote, RowReason } from '../../../../shared/rule-warning/outs
 import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
+import { givesWayWhenSettled } from '../settled-sheet';
 import { ExtraDice } from '../../effects/extra-dice/extra-dice';
 import { AttackDamageStep } from './attack-damage-step';
 import { DuplicatesLabel } from '../duplicates/duplicates-label';
@@ -304,6 +305,10 @@ export class AttackSheet {
 
   constructor() {
     const { s } = this;
+    // An attack that answers a question (an opportunity offer, the monk's throw back) gives way once it is over.
+    if (this.data.opportunity ? !this.data.opportunity.byMaster : !!this.data.catchWindowId) {
+      givesWayWhenSettled({ close: () => this.close() }, this.data.state, () => this.settled());
+    }
     this.question.ask(this.data.held?.offer);
     watchGroupSum(s, this.api);
     watchLostFocus(s);
@@ -354,6 +359,21 @@ export class AttackSheet {
         untracked(() => this.rolls.askAfterWindow(me && heldOfferOf(me)));
       }
     });
+  }
+
+  /** Nothing left to ask: the attack is over, or its offer was answered elsewhere before the roll. */
+  private settled(): boolean {
+    const { s } = this;
+    if (s.busy()) {
+      return false;
+    }
+    if (s.stage() === 'done') {
+      return !this.waiting() && !s.roll()?.heldForReaction;
+    }
+    const offerId = this.data.opportunity?.offerId;
+    const offers = this.data.state.encounter()?.opportunityOffers ?? [];
+    const beforeRoll = s.stage() === 'target' || s.stage() === 'roll';
+    return beforeRoll && !!offerId && !offers.some((o) => o.id === offerId);
   }
 
   protected initial(label: string): string {

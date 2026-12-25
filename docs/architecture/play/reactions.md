@@ -353,12 +353,17 @@ Ending the combat discards every window and held action.
 
 ## One question after another (client side)
 
-A player has one question sheet at a time.
-A sheet is settled when it shows its result, when its window is gone, or when it passed by itself.
-A settled sheet closes when another window waits for this player, and that one opens.
-With no other window it stays until "Fechar".
-A sheet is not settled while it has a question to answer, a call on its way, the monk's throw back, a roll held for a question or a damage still to roll.
-The rule holds for the reaction, the reaction feature, the readied action and the effect's saving throw (`combat/settled-sheet.ts`).
+A player has one question on screen at a time, whatever asks it: a reaction window, an opportunity offer (with the attack sheet that answers it) or a contest (the defender's answer, the winner's choice).
+`state.questions` (`core/combat/question-queue.ts`) holds which sheet has the screen and whether a question not opened yet waits.
+The three hosts read it: `combat/reaction-sheets.ts`, `combat/opportunity-sheets.ts` and `combat/contest-host.ts`.
+A host opens nothing while a question's sheet is on screen, and marks a question as opened only when it opens it.
+A sheet is settled when it has nothing left to ask: it shows its result, its window or offer is gone, it passed by itself, or its contest, Hide or Help is told.
+A settled sheet closes when another question waits for this player, and that one opens.
+With no other question it stays until "Fechar".
+A window or an offer already opened does not count as waiting, also when the player closed its sheet.
+A sheet is not settled while it has a question to answer, a call on its way, the monk's throw back, a roll held for a question or a damage still to roll (`combat/settled-sheet.ts`).
+The sheets a player opens for their own action are not questions, except the attack that answers an offer or throws back a missile.
+An offer whose attack sheet closes without a roll is asked again.
 
 ## The automatic pass (client side)
 

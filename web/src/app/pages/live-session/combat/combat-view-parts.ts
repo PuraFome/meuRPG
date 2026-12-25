@@ -152,7 +152,7 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
     toAnswer: () => this.toAnswer(),
     info: () => this.info(),
     attack: (offer, key, options) =>
-      this.sheets.reactions.opportunityAttack(offer, key, options, true),
+      this.sheets.opportunities.opportunityAttack(offer, key, options, true),
   });
   /** The player's side of the contests (W7-X): grapple, shove, escape, Hide, Help, and the questions a contest asks. */
   protected readonly contest = new ContestHost({
