@@ -190,6 +190,14 @@ describe('ReactionSheets, the window of a readied action (#857, #856)', () => {
     expect(opened).toHaveLength(2);
   });
 
+  it('keeps nothing closed when the reply’s own combat says the wait is over', () => {
+    const { sheets, opened, answered } = setup('open', { detail: OTHERS });
+    const late = answered();
+    sheets.releaseHeld('w1', heldOf(late));
+    sheets.openOwn(late, me());
+    expect(opened).toHaveLength(1);
+  });
+
   it('shows nothing again when the window is gone', () => {
     const { sheets, opened } = setup('none');
     sheets.reopenReadied('w1');

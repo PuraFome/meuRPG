@@ -2,6 +2,7 @@ import { create } from '@bufbuild/protobuf';
 
 import {
   EncounterStatus,
+  HeldRollKind,
   HeldRollOfferSchema,
   ReactionKind,
   ReactionWaitSchema,
@@ -28,9 +29,9 @@ const held = (release = false, encounterAt = at()): CastWait => ({
 const kind = (w: CastWait, now: ReturnType<typeof at> | null) => castWaitState(w, now).kind;
 
 describe('castWaitState', () => {
-  it('waits on the combat of the cast, whatever it says of the wait', () => {
+  it('reads the combat the reply brought as any other copy: with no reaction_wait the wait is over', () => {
     const w = held(false, at({ reactionWait: undefined }));
-    expect(kind(w, w.encounter)).toBe('waiting');
+    expect(kind(w, w.encounter)).toBe('answered');
   });
 
   it('waits while a newer combat still waits and the caster used nothing', () => {
@@ -61,12 +62,21 @@ describe('castWaitState', () => {
   });
 
   it("asks the caster's own d20 before anything else", () => {
-    const offer = create(HeldRollOfferSchema, { holdId: 'h1' });
+    const offer = create(HeldRollOfferSchema, { holdId: 'h1', kind: HeldRollKind.SPELL_ATTACK });
     const state = castWaitState(
       held(),
       at({ reactionWait: undefined }, caster({ heldRollOffer: offer })),
     );
     expect(state).toEqual({ kind: 'question', offer });
+  });
+
+  it('leaves the question of another roll of the caster alone: it is not the cast’s', () => {
+    const offer = create(HeldRollOfferSchema, { holdId: 'h2', kind: HeldRollKind.CONTEST });
+    const state = castWaitState(
+      held(),
+      at({ reactionWait: undefined }, caster({ heldRollOffer: offer })),
+    );
+    expect(state).toEqual({ kind: 'answered' });
   });
 
   it.each([
