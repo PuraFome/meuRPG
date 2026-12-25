@@ -62,10 +62,6 @@ import { EndTurn } from './end-turn';
       margin: 0;
       font-size: var(--mr-font-14);
       color: var(--mr-ink-muted);
-
-      b {
-        color: var(--mr-ink);
-      }
     }
 
     // One slim row: the line of a wait, when there is one, and "Encerrar turno" at the end. The
@@ -106,7 +102,6 @@ export class TurnBar {
   readonly busy = input(false);
   /** Extra Attack: the attacks that remain once the action is spent. */
   readonly attacksLeft = input(0);
-  readonly attacksPerAction = input(1);
   /** The turn's options are being read again after a change: "Encerrar turno" waits for them (`EndTurn.settling`). */
   readonly optionsSettling = input(false);
   /** An opportunity attack waits for an answer: the list of what is left and the end button say so instead. */
@@ -115,8 +110,6 @@ export class TurnBar {
   protected readonly masterWait = computed(() => isMasterWait(this.waiting()));
   /** The character is surprised (W7-X): the button only passes the turn. */
   readonly surprised = input(false);
-  /** No map (RN-25): the movement is a number of meters, said as "Movimento 9,0 m". */
-  readonly theatre = input(false);
 
   /** In a joint turn, who else must end their part (labels; "o mestre" is the hidden one's). */
   readonly joint = input<readonly string[] | null>(null);
