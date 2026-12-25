@@ -24,14 +24,15 @@ let nextId = 0;
 
 /**
  * "Encerrar turno" of the player (E6-06, E6-14, timeline.md decision 2): an
- * outline while the Ação or the Ação bônus is still available, the filled
- * button once both are used. With beams or strikes still to make, attacks left
- * or the Ação unused it asks in place ("Ainda tem ação disponível. Encerrar
- * mesmo?"), the focus on the safe "Voltar". It
- * stands in the pinned bar on a phone and in the turn card on a laptop. A tap
- * that comes while the turn's options are being read again after a change
- * (`settling`: an action just spent) waits for them, so it never asks about an
- * action the server already counted.
+ * outline while the Ação or the Ação bônus is still available or something is
+ * left to make, the filled button once neither is so. Where the screen has it as
+ * its one filled button (`filled`), as on the phone's bar, it is always filled.
+ * With beams or strikes still to make, attacks left or the Ação unused it asks
+ * in place ("Ainda tem ação disponível. Encerrar mesmo?"), the focus on the safe
+ * "Voltar". It stands in the pinned bar on a phone and in the turn card on a
+ * laptop. A tap that comes while the turn's options are being read again after a
+ * change (`settling`: an action just spent) waits for them, so it never asks
+ * about an action the server already counted.
  */
 @Component({
   selector: 'app-end-turn',
@@ -136,7 +137,7 @@ export class EndTurn {
   >();
   /** Extra Attack: the attacks left once the first spent the action. */
   readonly attacksLeft = input(0);
-  /** The question about beams or strikes still to make (`stillToMakeQuestion`), `''` when there is none. */
+  /** The beams or strikes still to make (`stillToMakeWords`), `''` when there is none. */
   readonly stillToMake = input('');
   readonly busy = input(false);
   /** The button's words: "Encerrar turno", or "Encerrar a vez do Nanquim" for a creature of the player's (E9-12). */
@@ -171,7 +172,7 @@ export class EndTurn {
   );
   protected readonly question = computed(() => {
     if (this.stillToMake()) {
-      return this.stillToMake();
+      return `${this.stillToMake()} Encerrar mesmo?`;
     }
     const left = this.attacksLeft();
     return this.own().actionUsed && left > 0

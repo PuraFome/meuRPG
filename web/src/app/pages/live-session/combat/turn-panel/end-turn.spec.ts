@@ -158,10 +158,7 @@ describe('EndTurn', () => {
 
   it('asks about what is still to make even with the action used, and is not filled', () => {
     const { fixture, el, ended, end } = setup({ actionUsed: true, bonusActionUsed: true });
-    fixture.componentRef.setInput(
-      'stillToMake',
-      'Ainda faltam 2 raios de Rajada Mística. Encerrar mesmo?',
-    );
+    fixture.componentRef.setInput('stillToMake', 'Ainda faltam 2 raios de Rajada Mística.');
     fixture.detectChanges();
     expect(end().classList).not.toContain('end--filled');
     end().click();
@@ -177,10 +174,7 @@ describe('EndTurn', () => {
   it('says what is still to make before the words about attacks and about the action', () => {
     const { fixture, el, end } = setup({ actionUsed: false, bonusActionUsed: false });
     fixture.componentRef.setInput('attacksLeft', 1);
-    fixture.componentRef.setInput(
-      'stillToMake',
-      'Ainda faltam 2 raios de Rajada Mística. Encerrar mesmo?',
-    );
+    fixture.componentRef.setInput('stillToMake', 'Ainda faltam 2 raios de Rajada Mística.');
     fixture.detectChanges();
     end().click();
     fixture.detectChanges();
@@ -198,10 +192,7 @@ describe('EndTurn', () => {
       conditions: ['condition:paralyzed'],
     });
     for (const t of [surprised, out]) {
-      t.fixture.componentRef.setInput(
-        'stillToMake',
-        'Ainda faltam 2 raios de Rajada Mística. Encerrar mesmo?',
-      );
+      t.fixture.componentRef.setInput('stillToMake', 'Ainda faltam 2 raios de Rajada Mística.');
       t.fixture.detectChanges();
       t.end().click();
       expect(t.ended).toEqual([1]);
@@ -213,10 +204,7 @@ describe('EndTurn', () => {
     fixture.componentRef.setInput('settling', true);
     fixture.detectChanges();
     end().click();
-    fixture.componentRef.setInput(
-      'stillToMake',
-      'Ainda faltam 2 raios de Rajada Mística. Encerrar mesmo?',
-    );
+    fixture.componentRef.setInput('stillToMake', 'Ainda faltam 2 raios de Rajada Mística.');
     fixture.componentRef.setInput('settling', false);
     fixture.detectChanges();
     await fixture.whenStable();

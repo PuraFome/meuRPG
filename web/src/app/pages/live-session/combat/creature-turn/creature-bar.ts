@@ -24,7 +24,7 @@ import { EndTurn } from '../turn-panel/end-turn';
     @if (tab().command) {
       @if (ownerTurn(); as own) {
         @if (joint()) {
-          <app-end-part [left]="partLeft()" [busy]="busy()" (asked)="asking.set($event)" (endPart)="endOwnTurn.emit()" />
+          <app-end-part [left]="partLeft()" [stillToMake]="stillToMake()" [busy]="busy()" (asked)="asking.set($event)" (endPart)="endOwnTurn.emit()" />
         } @else {
         <app-end-turn
           [own]="own"
@@ -85,7 +85,7 @@ export class CreatureBar {
   /** The owner, while their turn may be ended from a commanded creature's page (#874). */
   readonly ownerTurn = input<Combatant | null>(null);
   readonly attacksLeft = input(0);
-  /** The question about beams or strikes still to make, `''` when there is none (`EndTurn.stillToMake`). */
+  /** The beams or strikes still to make, `''` when there is none (`EndTurn` and `EndPart`). */
   readonly stillToMake = input('');
   readonly surprised = input(false);
   readonly settling = input(false);

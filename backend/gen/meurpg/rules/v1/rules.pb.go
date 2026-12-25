@@ -12328,8 +12328,9 @@ type AttackOption struct {
 	// BONUS_ACTION_USED and this stays set. UNSPECIFIED (none) while an attack of the Attack
 	// action is left (Extra Attack comes first) and when no rule applies.
 	BonusRule BonusAttackRule `protobuf:"varint,4,opt,name=bonus_rule,json=bonusRule,proto3,enum=meurpg.rules.v1.BonusAttackRule" json:"bonus_rule,omitempty"`
-	// For BONUS_ATTACK_RULE_FLURRY_OF_BLOWS: how many unarmed strikes of Flurry of
-	// Blows are left this turn.
+	// How many unarmed strikes of Flurry of Blows are left this turn. Set with
+	// BONUS_ATTACK_RULE_FLURRY_OF_BLOWS, and on the unarmed strike with
+	// UNSPECIFIED while an attack of the Attack action is left (Extra Attack).
 	BonusAttacksLeft int32 `protobuf:"varint,5,opt,name=bonus_attacks_left,json=bonusAttacksLeft,proto3" json:"bonus_attacks_left,omitempty"`
 	// For BONUS_ATTACK_RULE_OFF_HAND: the damage in `attack` leaves out the ability
 	// modifier (a positive one, and the character has no Two-Weapon Fighting style).

@@ -104,15 +104,9 @@ describe('the header and the bar of a commanded creature (#874)', () => {
 
   it('asks the owner about the beams still to fire, in the header and in the bar', () => {
     const { el, fixture } = hero(nadia);
-    fixture.componentRef.setInput(
-      'stillToMake',
-      'Ainda faltam 2 raios de Rajada Mística. Encerrar mesmo?',
-    );
+    fixture.componentRef.setInput('stillToMake', 'Ainda faltam 2 raios de Rajada Mística.');
     fixture.detectChanges();
-    for (const root of [
-      el,
-      bar({ stillToMake: 'Ainda faltam 2 raios de Rajada Mística. Encerrar mesmo?' }),
-    ]) {
+    for (const root of [el, bar({ stillToMake: 'Ainda faltam 2 raios de Rajada Mística.' })]) {
       root.querySelector<HTMLButtonElement>('app-end-turn button')!.click();
       TestBed.tick();
       expect(flat(root.querySelector('[role="alertdialog"]'))).toContain(
@@ -134,6 +128,19 @@ describe('the header and the bar of a commanded creature (#874)', () => {
     el.querySelector<HTMLButtonElement>('app-end-part button')!.click();
     fixture.detectChanges();
     expect(ended).toBe(0);
+  });
+
+  it("says what is still to make in the question of the owner's part, in the header and in the bar", () => {
+    const words = 'Ainda falta 1 raio de Rajada Mística.';
+    const { el, fixture } = hero(nadia);
+    fixture.componentRef.setInput('joint', ['Nanquim']);
+    fixture.componentRef.setInput('stillToMake', words);
+    fixture.detectChanges();
+    for (const root of [el, bar({ joint: ['Nanquim'], stillToMake: words })]) {
+      root.querySelector<HTMLButtonElement>('app-end-part button')!.click();
+      TestBed.tick();
+      expect(flat(root.querySelector('app-end-part .ask__text'))).toContain(words);
+    }
   });
 
   it('takes the focus to the title when it appears, as the button that opened the tab is gone', async () => {

@@ -135,7 +135,8 @@ type AttackOption struct {
 	Attack rules.Attack
 	// Bonus is the rule that makes it a bonus action attack now (BonusNone while
 	// the Attack action has attacks left), and FlurryLeft the strikes of Flurry
-	// of Blows left when Bonus is BonusFlurry. Attack.Damage is already the
+	// of Blows left: set when Bonus is BonusFlurry, and on the unarmed strike
+	// while the Attack action has attacks left. Attack.Damage is already the
 	// damage the server rolls: without the ability modifier for BonusTwoWeapon.
 	Bonus      BonusKind
 	FlurryLeft int
@@ -315,6 +316,9 @@ func sheetAttackOption(d rules.Derived, turn TurnState, e Economy, castCantrip b
 		ao.Option = Option{Reason: &Reason{Code: ReasonActionUsed}}
 	case e.AttacksLeft == 0:
 		ao = bonusAttackOption(d, turn, ao)
+	case a.Key == rules.UnarmedStrikeKey:
+		// Flurry of Blows may be spent between the attacks of Extra Attack: its strikes are counted beside them.
+		ao.FlurryLeft = turn.FlurryLeft
 	}
 	return ao
 }

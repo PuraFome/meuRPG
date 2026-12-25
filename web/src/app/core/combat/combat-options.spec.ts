@@ -17,7 +17,7 @@ import {
   throwNote,
   beamSpentText,
   beamsLeftLine,
-  stillToMakeQuestion,
+  stillToMakeWords,
   bonusAttackLine,
   bonusSpentText,
   endTurnIsPrimary,
@@ -365,27 +365,28 @@ describe('what "Encerrar turno" says is still to make', () => {
     });
 
   it('names the beams of the cantrip, by its own name', () => {
-    expect(stillToMakeQuestion([blast(1)])).toBe(
-      'Ainda falta 1 raio de Rajada Mística. Encerrar mesmo?',
-    );
-    expect(stillToMakeQuestion([blast(2)])).toBe(
-      'Ainda faltam 2 raios de Rajada Mística. Encerrar mesmo?',
-    );
+    expect(stillToMakeWords([blast(1)])).toBe('Ainda falta 1 raio de Rajada Mística.');
+    expect(stillToMakeWords([blast(2)])).toBe('Ainda faltam 2 raios de Rajada Mística.');
   });
 
   it('names the strikes of Rajada de Golpes, after any beams', () => {
-    expect(stillToMakeQuestion([strikes(1)])).toBe(
-      'Ainda falta 1 golpe de Rajada de Golpes. Encerrar mesmo?',
-    );
-    expect(stillToMakeQuestion([strikes(2)])).toBe(
-      'Ainda faltam 2 golpes de Rajada de Golpes. Encerrar mesmo?',
-    );
-    expect(stillToMakeQuestion([strikes(2), blast(1)])).toContain('raio de Rajada Mística');
+    expect(stillToMakeWords([strikes(1)])).toBe('Ainda falta 1 golpe de Rajada de Golpes.');
+    expect(stillToMakeWords([strikes(2)])).toBe('Ainda faltam 2 golpes de Rajada de Golpes.');
+    expect(stillToMakeWords([strikes(2), blast(1)])).toContain('raio de Rajada Mística');
+  });
+
+  it('names the strikes an attack of Extra Attack carries beside it, with no bonus rule', () => {
+    const attack = create(AttackOptionSchema, {
+      attack: { key: 'unarmed', namePt: 'Golpe desarmado' },
+      enabled: true,
+      bonusAttacksLeft: 2,
+    });
+    expect(stillToMakeWords([attack])).toBe('Ainda faltam 2 golpes de Rajada de Golpes.');
   });
 
   it('says nothing when nothing is left, or the option cannot be used', () => {
-    expect(stillToMakeQuestion([])).toBe('');
-    expect(stillToMakeQuestion([blast(0), strikes(0)])).toBe('');
-    expect(stillToMakeQuestion([blast(2, false), strikes(2, false)])).toBe('');
+    expect(stillToMakeWords([])).toBe('');
+    expect(stillToMakeWords([blast(0), strikes(0)])).toBe('');
+    expect(stillToMakeWords([blast(2, false), strikes(2, false)])).toBe('');
   });
 });

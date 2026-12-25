@@ -28,7 +28,7 @@ import { EndTurn } from './end-turn';
         @if (!asking()) {
           <p class="what">{{ note(who) }}</p>
         }
-        <app-end-part [left]="partLeft()" [busy]="busy()" (endPart)="endTurn.emit()" (asked)="asking.set($event)" />
+        <app-end-part [left]="partLeft()" [stillToMake]="stillToMake()" [busy]="busy()" (endPart)="endTurn.emit()" (asked)="asking.set($event)" />
       } @else {
         <div class="row">
           @if (waiting() && !masterWait()) {
@@ -105,7 +105,7 @@ export class TurnBar {
   readonly busy = input(false);
   /** Extra Attack: the attacks that remain once the action is spent. */
   readonly attacksLeft = input(0);
-  /** The question about beams or strikes still to make, `''` when there is none (`EndTurn.stillToMake`). */
+  /** The beams or strikes still to make, `''` when there is none (`EndTurn` and `EndPart`). */
   readonly stillToMake = input('');
   readonly attacksPerAction = input(1);
   /** The turn's options are being read again after a change: "Encerrar turno" waits for them (`EndTurn.settling`). */

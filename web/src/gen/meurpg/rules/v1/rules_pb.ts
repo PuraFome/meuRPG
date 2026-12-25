@@ -6113,8 +6113,9 @@ export type AttackOption = Message<"meurpg.rules.v1.AttackOption"> & {
   bonusRule: BonusAttackRule;
 
   /**
-   * For BONUS_ATTACK_RULE_FLURRY_OF_BLOWS: how many unarmed strikes of Flurry of
-   * Blows are left this turn.
+   * How many unarmed strikes of Flurry of Blows are left this turn. Set with
+   * BONUS_ATTACK_RULE_FLURRY_OF_BLOWS, and on the unarmed strike with
+   * UNSPECIFIED while an attack of the Attack action is left (Extra Attack).
    *
    * @generated from field: int32 bonus_attacks_left = 5;
    */

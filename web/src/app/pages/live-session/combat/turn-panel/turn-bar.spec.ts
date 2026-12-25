@@ -62,12 +62,24 @@ describe('TurnBar', () => {
   it('asks about the beams still to fire', () => {
     const el = setup(
       { actionUsed: true },
-      { stillToMake: 'Ainda faltam 2 raios de Rajada Mística. Encerrar mesmo?' },
+      { stillToMake: 'Ainda faltam 2 raios de Rajada Mística.' },
     );
     el.querySelector<HTMLButtonElement>('.end')!.click();
     TestBed.tick();
     expect(text(el.querySelector('[role="alertdialog"]'))).toContain(
       'Ainda faltam 2 raios de Rajada Mística. Encerrar mesmo?',
+    );
+  });
+
+  it('in a joint turn says the beam still to fire before what is left of the part', () => {
+    const el = setup(
+      { actionUsed: true },
+      { joint: ['Brisa'], stillToMake: 'Ainda falta 1 raio de Rajada Mística.' },
+    );
+    el.querySelector<HTMLButtonElement>('app-end-part button')!.click();
+    TestBed.tick();
+    expect(text(el.querySelector('.ask__text'))).toContain(
+      'Ainda falta 1 raio de Rajada Mística. Ainda sobram',
     );
   });
 });

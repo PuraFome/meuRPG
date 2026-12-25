@@ -46,7 +46,7 @@ import { EndTurn } from '../turn-panel/end-turn';
         @if (ownerTurn(); as own) {
           <div class="hero__end hero__end--side">
             @if (joint()) {
-              <app-end-part [left]="partLeft()" [busy]="busy()" (asked)="asked.emit($event)" (endPart)="endOwnTurn.emit()" />
+              <app-end-part [left]="partLeft()" [stillToMake]="stillToMake()" [busy]="busy()" (asked)="asked.emit($event)" (endPart)="endOwnTurn.emit()" />
             } @else {
               <app-end-turn
                 [own]="own"
@@ -109,7 +109,7 @@ export class CreatureHero {
   /** The master's page: it is the owner's turn and its end button is elsewhere; the region names the owner. */
   readonly actingFor = input('');
   readonly attacksLeft = input(0);
-  /** The question about beams or strikes still to make, `''` when there is none (`EndTurn.stillToMake`). */
+  /** The beams or strikes still to make, `''` when there is none (`EndTurn` and `EndPart`). */
   readonly stillToMake = input('');
   readonly surprised = input(false);
   readonly settling = input(false);
