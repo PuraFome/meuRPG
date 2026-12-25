@@ -38,12 +38,18 @@ const shield = (id = 'w1') =>
 const offer = (id: string, reactorId: string) =>
   ({ id, reactorId, moverId: 'g', forYou: true }) as never;
 /** The entry of an offer in the reaction windows, which carries its start. */
-const offerWindow = (o: { id: string }) =>
-  reactionWindow({ id: o.id, kind: ReactionKind.OPPORTUNITY, ...opened } as never);
+const offerWindow = (o: { id: string }, startMs = 1000) =>
+  reactionWindow({
+    id: o.id,
+    kind: ReactionKind.OPPORTUNITY,
+    ...opened,
+    openedAt: timestampFromMs(startMs),
+  } as never);
 const withOffers = (
   windows: ReturnType<typeof reactionWindow>[],
   offers: readonly { id: string }[],
-) => [...windows, ...offers.map(offerWindow)];
+  startMs?: number,
+) => [...windows, ...offers.map((o) => offerWindow(o, startMs))];
 const withWindows = (over: Partial<Encounter> = {}) =>
   encounter({
     revision: 2,
@@ -342,6 +348,8 @@ describe('MasterAutoPass with an offer whose attack was rolled and waits (#1580)
       wolfHeld?: unknown;
       windows?: ReturnType<typeof reactionWindow>[];
       revision?: number;
+      /** The start of the offers' wait: the server restarts it when it drops the held attack or its die. */
+      startMs?: number;
     } = {},
   ) =>
     encounter({
@@ -351,7 +359,11 @@ describe('MasterAutoPass with an offer whose attack was rolled and waits (#1580)
         goblin,
         { ...wolf, heldRollOffer: over.wolfHeld } as typeof wolf,
       ],
-      reactionWindows: withOffers(over.windows ?? [], (over.offers ?? [offer('o1', 't')]) as never),
+      reactionWindows: withOffers(
+        over.windows ?? [],
+        (over.offers ?? [offer('o1', 't')]) as never,
+        over.startMs,
+      ),
       opportunityOffers: over.offers ?? [offer('o1', 't')],
     });
   const weaponOnGoblin = held(HeldRollKind.WEAPON_ATTACK, 'g');
@@ -426,11 +438,21 @@ describe('MasterAutoPass with an offer whose attack was rolled and waits (#1580)
     await vi.advanceTimersByTimeAsync(40_000);
     expect(api.skipOpportunity).not.toHaveBeenCalled();
 
-    state.apply(facing({ revision: 4 }));
+    // The server dropped the held attack or its die: the offer's wait starts again.
+    state.apply(facing({ revision: 4, startMs: 61_000 }));
     TestBed.tick();
     expect(pass.offersLeft()).toEqual({ o1: AUTO_PASS_SECONDS });
     await vi.advanceTimersByTimeAsync(30_000);
     expect(api.skipOpportunity).toHaveBeenCalledTimes(1);
+    expect(api.skipOpportunity).toHaveBeenCalledWith('c', 'enc', 'o1', autoPassKey('o1', 61_000));
+  });
+
+  it('counts and passes the offer of a player’s creature', async () => {
+    const enc = facing({ offers: [offer('o3', 'w')] });
+    const { pass, api } = setup({ enc });
+    expect(pass.offersLeft()).toEqual({ o3: AUTO_PASS_SECONDS });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(api.skipOpportunity).toHaveBeenCalledWith('c', 'enc', 'o3', autoPassKey('o3', 1000));
   });
 
   it('passes it again when the pass met the roll and was refused', async () => {

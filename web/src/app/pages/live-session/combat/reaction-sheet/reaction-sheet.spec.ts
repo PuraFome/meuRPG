@@ -524,6 +524,17 @@ describe('ReactionSheet', () => {
       expect(api.markReactionRolling).toHaveBeenCalledTimes(1);
     });
 
+    it('marks a window that was queued when the sheet opened and whose turn came after', async () => {
+      const queued = { ...words(), openedAt: undefined } as ReturnType<typeof win>;
+      const { fixture, el, state } = setup(queued, { diceMode: DiceMode.PHYSICAL });
+      opened = words();
+      state.apply(encounter({ revision: 2, reactionWindows: [opened] } as never));
+      fixture.detectChanges();
+      button(el, 'Usar Palavras de Interrupção').click();
+      await flush(fixture);
+      expect(api.markReactionRolling).toHaveBeenCalledWith('camp', 'enc', 'w1');
+    });
+
     it('does not mark the window when the app rolls the die, or when the player passes', async () => {
       api.answerReaction.mockRejectedValue(new Error('stop'));
       const { fixture, el } = setup(words());

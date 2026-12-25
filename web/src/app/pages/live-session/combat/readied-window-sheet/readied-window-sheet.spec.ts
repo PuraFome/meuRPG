@@ -455,6 +455,25 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
       );
     });
 
+    it('tells the server for a window that was held when the sheet opened and is shown now', async () => {
+      const { el, settle, state } = setup({ ...missiles, window: { openedAt: undefined } });
+      await settle();
+      state.apply(
+        encounter({
+          revision: 2,
+          combatants: [
+            combatant({ id: 'tor', label: 'Tor', mine: true, readied: held(missiles.row) }),
+            combatant({ id: 'z1', label: 'Zumbi 1' }),
+          ],
+          reactionWindows: [window],
+        } as never),
+      );
+      await settle();
+      add(el, 'Zumbi 1');
+      await settle();
+      expect(markReactionRolling).toHaveBeenCalledWith('c', 'enc', 'w1');
+    });
+
     it('marks it on the first creature ticked of a spell that takes several, and on the first of an attack', async () => {
       const bless = setup({
         row: { kind: ReadiedKind.SPELL, actionKey: 'spell:bless', targetCombatantId: '' },
