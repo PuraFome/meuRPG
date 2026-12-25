@@ -63,61 +63,60 @@ func (s *Service) zonesAfterSteps(ctx context.Context, c *combatTx, steps ...zon
 			}
 		}
 	}
-	return s.releaseLeavers(ctx, c)
+	return nil
 }
 
 // releaseLeavers ends what the areas that let go (zonedef.Def.LetsGo) have on each creature a change left outside them:
-// the effects of the casting, a line for each creature, and the saving throws it waits on. The undo of the change opens
-// again the questions that change did not ask itself.
+// the effects of the casting, a line for each effect that ended, and the saving throws it waits on. It runs once, where
+// every change settles (settleRest), so it judges where the change left the creatures, by whatever road. The undo of the
+// change opens again the questions that change did not ask itself.
 func (s *Service) releaseLeavers(ctx context.Context, c *combatTx) error {
+	if c.enc.ID == "" { // a change of vitals with no combat
+		return nil
+	}
 	zs, err := listZones(ctx, c)
 	if err != nil {
 		return err
 	}
 	for _, z := range slices.DeleteFunc(zs, func(z *zone) bool { return !z.def.LetsGo }) {
-		cs, err := listCombatants(ctx, c)
-		if err != nil {
+		if err := s.releaseFrom(ctx, c, z); err != nil {
 			return err
 		}
-		rows, err := c.q.ListLastingEffects(ctx, c.enc.ID)
-		if err != nil {
-			return fmt.Errorf("list the effects: %w", err)
-		}
-		before := len(c.reactionNotes)
-		out := slices.DeleteFunc(slices.Clone(cs), func(who playdb.Combatant) bool { return z.inside(cs, who) })
-		for _, who := range out {
-			held := slices.DeleteFunc(slices.Clone(rows), func(st playdb.CombatantState) bool {
-				return conv.OrZero(st.GroupID) != z.row.CastID || st.CombatantID != who.ID
-			})
-			if err := s.endEffectRows(ctx, c, cs, held, endLeftArea); err != nil {
-				return err
-			}
-		}
-		if err := s.closeZoneSaves(ctx, c, endLeftArea, func(t windowTrigger) bool {
-			return t.Zone == z.row.ID && slices.ContainsFunc(out, func(o playdb.Combatant) bool { return o.ID == t.Target })
-		}); err != nil {
-			return err
-		}
-		c.keepClosed(before)
 	}
 	return nil
 }
 
-// keepClosed keeps, for the undo, the questions closed since the mark that the change did not open itself.
-func (c *combatTx) keepClosed(mark int) {
-	for _, n := range c.reactionNotes[mark:] {
-		if !slices.ContainsFunc(c.reactionNotes[:mark], func(o reactionNote) bool { return o.opened && o.window.ID == n.window.ID }) {
+// releaseFrom is releaseLeavers for one area.
+func (s *Service) releaseFrom(ctx context.Context, c *combatTx, z *zone) error {
+	cs, err := listCombatants(ctx, c)
+	if err != nil {
+		return err
+	}
+	rows, err := c.q.ListLastingEffects(ctx, c.enc.ID)
+	if err != nil {
+		return fmt.Errorf("list the effects: %w", err)
+	}
+	before := len(c.reactionNotes)
+	out := slices.DeleteFunc(slices.Clone(cs), func(who playdb.Combatant) bool { return z.inside(cs, who) })
+	for _, who := range out {
+		held := slices.DeleteFunc(slices.Clone(rows), func(st playdb.CombatantState) bool {
+			return conv.OrZero(st.GroupID) != z.row.CastID || st.CombatantID != who.ID
+		})
+		if err := s.endEffectRows(ctx, c, cs, held, endLeftArea); err != nil {
+			return err
+		}
+	}
+	if err := s.closeZoneSaves(ctx, c, endLeftArea, func(t windowTrigger) bool {
+		return t.Zone == z.row.ID && slices.ContainsFunc(out, func(o playdb.Combatant) bool { return o.ID == t.Target })
+	}); err != nil {
+		return err
+	}
+	for _, n := range c.reactionNotes[before:] {
+		if !c.openedNow(n.window.ID) {
 			c.leftWindows = append(c.leftWindows, n.window.ID)
 		}
 	}
-}
-
-// settleFall settles the mounts after a rider came off one: it may have landed outside an area that held it.
-func (s *Service) settleFall(ctx context.Context, c *combatTx) error {
-	if err := settleMounts(ctx, c); err != nil {
-		return err
-	}
-	return s.releaseLeavers(ctx, c)
+	return nil
 }
 
 // withRiders adds to the steps the rider of each creature that stepped: it went along on its mount's square, so it entered what the
@@ -152,14 +151,15 @@ func (s *Service) zoneAfterStep(ctx context.Context, c *combatTx, z *zone, st zo
 	return s.catchByID(ctx, c, zoneCatch{z: z, why: zoneWhyEnter, mark: mark, round: c.enc.Round}, st.Who)
 }
 
-// catchByID catches the creature with the id, as it stands now.
+// catchByID catches the creature with the id, as it stands now. An area that lets go catches only who is in it then: a
+// move that only crossed it brings nothing.
 func (s *Service) catchByID(ctx context.Context, c *combatTx, k zoneCatch, id string) error {
 	cs, err := listCombatants(ctx, c)
 	if err != nil {
 		return err
 	}
 	who, ok := combatantByID(cs, id)
-	if !ok {
+	if !ok || k.z.def.LetsGo && !k.z.inside(cs, who) {
 		return nil
 	}
 	k.who = who
@@ -296,7 +296,7 @@ func (s *Service) relocate(ctx context.Context, c *combatTx, z *zone, terrain gr
 			return err
 		}
 	}
-	return s.releaseLeavers(ctx, c)
+	return nil
 }
 
 // goneAfter says whether the zone ended with one of the catches this change has made of it: a catch may take the caster's

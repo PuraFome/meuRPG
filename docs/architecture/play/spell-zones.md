@@ -324,7 +324,10 @@ Whether an NPC attacks a player it cannot see with disadvantage is not ruled, no
   The windows of one creature on one turn share a group (`zoneWindowGroup`), so the existing order rule applies, and `openOne` lists a player the first only.
   A zone that ends closes its windows (`closeZoneWindows`), except a quiet one that does not restrain.
 - **Who leaves.** An area with `LetsGo` holds only who is in it. `releaseLeavers` (`zones_hooks.go`) takes every creature that is outside by the area's own test (`inside`, any square of its space, or the list without a map) after a change, ends the rows of the casting on it in one call with the reason `left_area`, and closes the saving throws it waits on.
-  It runs after the steps (`zonesAfterSteps`: a walk, a push, a shove, a teleport, a mount or a dismount, a forced move), after the area is laid again (`relocate`), after the list is edited (`relist`) and after a rider falls (`settleFall`).
+  It is one place: `settleRest` (`combat_write.go`), beside the rule of the grapples (`pruneHolds`), so it judges where a change left the creatures, by whatever road (a walk, a push, a teleport, a mount removed, an opportunity attack that puts the mover back, a list edited).
+  A held action that is replayed is a change with its own event, so `writeAmbient` runs it too, and the undo of that event puts back what ended.
+  A change of the vitals made outside the combat's write (`settleAndTell`) runs it through `settleRest` and keeps nothing to undo, like the rest of what it ends.
+  A move that only crosses such an area is not caught at all (`catchByID` catches only who is inside): no save, no line, no mark of the turn.
   A creature that one change takes out and back in stays held.
   Coming back later is being caught as any creature that comes in, at most once on a turn.
   The end triggers nothing that follows an end by burning or by a save.

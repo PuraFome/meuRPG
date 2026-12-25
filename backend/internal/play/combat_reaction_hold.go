@@ -143,6 +143,11 @@ func (s *Service) writeAmbient(ctx context.Context, a *ambient, w combatWrite, d
 	if err := s.settleSpaces(ctx, c); err != nil {
 		return combatResult{}, err
 	}
+	// The replay is a change of its own, with its own event: what it takes out of an area ends here, so that its undo
+	// puts it back (the settle of the answer runs this before the replay).
+	if err := s.releaseLeavers(ctx, c); err != nil {
+		return combatResult{}, err
+	}
 	// A check's event names the group of its cuts, and keeps its total, where it is written (nameCheckCut).
 	if st := c.replay; st != nil && st.reduction > 0 && ev.Contest == nil {
 		ev.CutGroup, ev.CutTotal = st.hold.GroupID, st.rolledTotal() // a damage keeps what was rolled, 0 for any other

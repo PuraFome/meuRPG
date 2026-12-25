@@ -633,14 +633,16 @@ func (s *Service) endCasting(ctx context.Context, c *combatTx, cs []playdb.Comba
 		return err
 	}
 	first := k.rows[0]
-	hidden := s.effectHiddenFrom(first, targetsOf(cs, targets))
+	on := targetsOf(cs, targets)
+	// That a creature outside the party left an area is the master's alone: no player's line, number or delta moves with it.
+	hidden := s.effectHiddenFrom(first, on) || reason == endLeftArea && !slices.ContainsFunc(on, inParty)
 	unused, err := endedUnused(ctx, c, k.rows)
 	if err != nil {
 		return err
 	}
 	line, err := insertEventID(ctx, c, eventLastingEnded, &c.actorUserID, nil, actionEvent{
 		Round: c.enc.Round, Secret: hidden, Actor: conv.OrZero(first.SourceID), Target: targets[0],
-		Lasting: &lastingEvent{Key: k.key, Change: "ended", Targets: targets, Reason: reason, Effects: ids, OwnerOnly: first.Audience != audienceAll || reason == endLeftArea, Unused: unused}, // who left is told to its player alone
+		Lasting: &lastingEvent{Key: k.key, Change: "ended", Targets: targets, Reason: reason, Effects: ids, OwnerOnly: first.Audience != audienceAll || reason == endLeftArea, Unused: unused}, // who left, of the party, is told to its player alone
 	})
 	if err != nil {
 		return err

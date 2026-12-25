@@ -168,12 +168,9 @@ func TestACreatureMovedIntoSightOutOfAWebTellsThePlayersNoEnd(t *testing.T) {
 		now := z.seenBy(p)
 		requireClean(t, p.name, "the log and combat after the move into sight", jsonOf(now.log)+jsonOf(now.e), []string{"left_area"})
 	}
-	wantNoNewLine := func(when string) {
-		if now := z.seenBy(z.ana); !proto.Equal(now.log, before.log) {
-			t.Errorf("Ana reads the log %s %s, want %s", jsonOf(now.log), when, jsonOf(before.log))
-		}
+	if now := z.seenBy(z.ana); !proto.Equal(now.log, before.log) {
+		t.Errorf("Ana reads the log %s after the move, want %s", jsonOf(now.log), jsonOf(before.log))
 	}
-	wantNoNewLine("after the move")
 	log := must(z.master.combat.ListCombatLog(ctx, rq(&playv1.ListCombatLogRequest{CampaignId: z.campaign, EncounterId: z.enc.GetId()})))
 	must(z.master.combat.UndoLastAction(ctx, rq(&playv1.UndoLastActionRequest{
 		CampaignId: z.campaign, EncounterId: z.enc.GetId(), ExpectedEventId: log.GetUndoableEventId(), IdempotencyKey: newKey(),
@@ -181,9 +178,11 @@ func TestACreatureMovedIntoSightOutOfAWebTellsThePlayersNoEnd(t *testing.T) {
 	if n := z.leftAreaLines(z.foeC); n != 0 {
 		t.Errorf("the master reads %d lines of the end after the undo, want none", n)
 	}
-	wantNoNewLine("after the undo")
-	if after := z.seenBy(z.ana); !proto.Equal(after.e, before.e) || !slices.Equal(after.states, before.states) {
-		t.Errorf("Ana reads %s after the undo, want %s", jsonOf(after.e), jsonOf(before.e))
+	// The undo of a move she now sees moves the number of her log, web or no web: the lines are what is compared.
+	after := z.seenBy(z.ana)
+	after.log.LastSeq = before.log.GetLastSeq()
+	if !proto.Equal(after.log, before.log) || !proto.Equal(after.e, before.e) || !slices.Equal(after.states, before.states) {
+		t.Errorf("Ana reads %s and %s after the undo, want %s and %s", jsonOf(after.log), jsonOf(after.e), jsonOf(before.log), jsonOf(before.e))
 	}
 	events := z.endAndCollect(watchers)
 	for _, p := range []*person{z.ana, z.caio} {

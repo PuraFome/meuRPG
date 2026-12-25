@@ -357,35 +357,41 @@ func TestWebDoesNotCatchWhoCrossesIt(t *testing.T) {
 	for _, label := range []string{"Toren", "Goblin"} {
 		t.Run(label, func(t *testing.T) {
 			t.Parallel()
-			c, e, _ := webOverTheGoblin(t)
-			if label == "Goblin" { // the one the cast caught stands aside
-				c.mustMove(t, c.master, "Goblin", 15, 7)
-			}
-			c.nextTurnOf(t, label)
-			c.mustMove(t, c.master, label, 18, 7)
-			lines := len(c.zoneLines(t, c.master, webSpell))
-			who := c.master
-			if label == "Toren" {
-				who = c.caio
-			}
-			if _, err := c.move(t, who, label, 20, 5); err != nil {
-				t.Fatalf("MoveCombatant(%s) across the web, from %v: %v", label, e.GetId(), err)
-			}
-			c.wantWebbed(t, label, false)
-			if w := c.windowOf(t, c.caio, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE); w != nil {
-				t.Errorf("a save waits after the crossing: %v", w)
-			}
-			if got := len(c.zoneLines(t, c.master, webSpell)); got != lines {
-				t.Errorf("lines of the web after the crossing = %d, want %d", got, lines)
-			}
-			c.h.roller.queue(1)
-			c.mustMove(t, c.master, label, 20, 8)
-			if label == "Goblin" {
-				c.wantWebbed(t, label, true)
-			} else if c.windowOf(t, c.caio, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE) == nil {
-				t.Error("Toren is not asked when he ends a move inside, on the turn he crossed")
-			}
+			crossTheWeb(t, label)
 		})
+	}
+}
+
+// crossTheWeb walks the creature over the north-west corner of the web on its turn, and then moves it into the web.
+func crossTheWeb(t *testing.T, label string) {
+	t.Helper()
+	c, e, _ := webOverTheGoblin(t)
+	if label == "Goblin" { // the one the cast caught stands aside
+		c.mustMove(t, c.master, "Goblin", 15, 7)
+	}
+	c.nextTurnOf(t, label)
+	c.mustMove(t, c.master, label, 18, 7)
+	lines := len(c.zoneLines(t, c.master, webSpell))
+	who := c.master
+	if label == "Toren" {
+		who = c.caio
+	}
+	if _, err := c.move(t, who, label, 20, 5); err != nil {
+		t.Fatalf("MoveCombatant(%s) across the web, from %v: %v", label, e.GetId(), err)
+	}
+	c.wantWebbed(t, label, false)
+	if w := c.windowOf(t, c.caio, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE); w != nil {
+		t.Errorf("a save waits after the crossing: %v", w)
+	}
+	if got := len(c.zoneLines(t, c.master, webSpell)); got != lines {
+		t.Errorf("lines of the web after the crossing = %d, want %d", got, lines)
+	}
+	c.h.roller.queue(1)
+	c.mustMove(t, c.master, label, 20, 8)
+	if label == "Goblin" {
+		c.wantWebbed(t, label, true)
+	} else if c.windowOf(t, c.caio, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE) == nil {
+		t.Error("Toren is not asked when he ends a move inside, on the turn he crossed")
 	}
 }
 

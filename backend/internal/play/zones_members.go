@@ -193,7 +193,7 @@ func (s *Service) relist(ctx context.Context, c *combatTx, z *zone, after zonede
 	for _, id := range nowNear { // the second group asks nothing on the way in
 		out = append(out, zonedef.Brought{ID: id, Outcome: int32(zonedef.Outcome(false, false, false))})
 	}
-	return out, s.releaseLeavers(ctx, c)
+	return out, nil
 }
 
 // setMembers writes who is in a zone of a combat without a map.

@@ -742,6 +742,10 @@ func (s *Service) settleRest(ctx context.Context, c *combatTx) error {
 	if err := s.pruneHolds(ctx, c, ""); err != nil {
 		return err
 	}
+	// An area that holds only who is in it (Web) lets go of who the change left outside.
+	if err := s.releaseLeavers(ctx, c); err != nil {
+		return err
+	}
 	// The reaction windows that stopped being valid close, what the ones that are all answered held goes on, and the
 	// questions that wait for nothing any more end.
 	if err := s.settleReactions(ctx, c); err != nil {

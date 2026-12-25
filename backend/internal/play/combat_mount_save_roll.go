@@ -371,7 +371,7 @@ func (s *Service) dropRiderOf(ctx context.Context, c *combatTx, rider, mount pla
 	}
 	ev.Reaction.NoRoom = noRoom
 	ev.From = moveStateOf(rider)
-	if err := s.settleFall(ctx, c); err != nil {
+	if err := settleMounts(ctx, c); err != nil {
 		return err
 	}
 	c.landed = append(c.landed, riderLanded{rider: after, from: from})
