@@ -941,7 +941,10 @@ type PackageAction struct {
 	MaxAttempts int32 `protobuf:"varint,4,opt,name=max_attempts,json=maxAttempts,proto3" json:"max_attempts,omitempty"`
 	// The action is hidden from the players ("Escondida"); absent in a package
 	// made before the flag, which reads as false.
-	Hidden        bool `protobuf:"varint,5,opt,name=hidden,proto3" json:"hidden,omitempty"`
+	Hidden bool `protobuf:"varint,5,opt,name=hidden,proto3" json:"hidden,omitempty"`
+	// A Perception check that does not rely on sight (SceneAction.not_by_sight); absent reads as false. On any other key
+	// the import leaves it off.
+	NotBySight    bool `protobuf:"varint,6,opt,name=not_by_sight,json=notBySight,proto3" json:"not_by_sight,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1007,6 +1010,13 @@ func (x *PackageAction) GetMaxAttempts() int32 {
 func (x *PackageAction) GetHidden() bool {
 	if x != nil {
 		return x.Hidden
+	}
+	return false
+}
+
+func (x *PackageAction) GetNotBySight() bool {
+	if x != nil {
+		return x.NotBySight
 	}
 	return false
 }
@@ -1814,13 +1824,15 @@ const file_meurpg_campaignpackage_v1_format_proto_rawDesc = "" +
 	"\x06stairs\x18\x0e \x01(\tR\x06stairs\x12B\n" +
 	"\aactions\x18\x0f \x03(\v2(.meurpg.campaignpackage.v1.PackageActionR\aactions\x12<\n" +
 	"\x05clues\x18\x10 \x03(\v2&.meurpg.campaignpackage.v1.PackageClueR\x05cluesB\x14\n" +
-	"\x12_treasure_value_po\"\x80\x01\n" +
+	"\x12_treasure_value_po\"\xa2\x01\n" +
 	"\rPackageAction\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x0e\n" +
 	"\x02dc\x18\x03 \x01(\x05R\x02dc\x12!\n" +
 	"\fmax_attempts\x18\x04 \x01(\x05R\vmaxAttempts\x12\x16\n" +
-	"\x06hidden\x18\x05 \x01(\bR\x06hidden\"1\n" +
+	"\x06hidden\x18\x05 \x01(\bR\x06hidden\x12 \n" +
+	"\fnot_by_sight\x18\x06 \x01(\bR\n" +
+	"notBySight\"1\n" +
 	"\vPackageClue\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\"\xa3\x03\n" +

@@ -18,9 +18,11 @@ import { focusWithRing } from '../../core/creatures/focus-ring';
 import { pointSubLine, pointTags } from '../../core/maps/point-text';
 import { summaryLine } from '../../core/traps/treasure-text';
 import { ChestIcon } from '../chest-icon/chest-icon';
+import { MapAsk } from '../map-ask/map-ask';
 import { PairFoot } from '../pair-foot/pair-foot';
 import { type PickRow, PersonPick } from '../person-pick/person-pick';
 import { pointHidden, pointKindIcon, pointKindLabel } from '../map-view/map-labels';
+import { keepsTyped } from '../leave-question/unsaved-forms';
 
 export interface PointToggle {
   readonly point: MapPoint;
@@ -55,7 +57,7 @@ export function pointSub(point: MapPoint): string {
  */
 @Component({
   selector: 'app-map-points-list',
-  imports: [ChestIcon, MatButtonModule, MatIconModule, PairFoot, PersonPick],
+  imports: [ChestIcon, MapAsk, MatButtonModule, MatIconModule, PairFoot, PersonPick],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './map-points-list.html',
   styleUrl: './map-lists.scss',
@@ -100,6 +102,23 @@ export class MapPointsList {
   /** The treasure whose "Quem encontrou" is open, and who is picked. */
   protected readonly marking = signal<string | null>(null);
   protected readonly picked = signal<ReadonlySet<string>>(new Set());
+  /** The treasure asked for while another one's people are chosen: the question waits there. */
+  protected readonly switching = signal<string | null>(null);
+
+  constructor() {
+    keepsTyped(() => (this.chosen() ? 'em “Quem encontrou”' : null));
+  }
+
+  /** People chosen for a treasure that is still there to be marked. */
+  private chosen(): boolean {
+    const id = this.marking();
+    if (id === null || this.picked().size === 0) {
+      return false;
+    }
+    const point = this.points().find((p) => p.id === id);
+    return point !== undefined && !point.treasureFoundAt;
+  }
+
   protected readonly summary = computed(() => {
     const id = this.marking();
     const point = this.points().find((p) => p.id === id);
@@ -127,8 +146,30 @@ export class MapPointsList {
   );
 
   protected startMarking(id: string): void {
+    if (!this.chosen()) {
+      this.openMarking(id);
+    } else if (id === this.marking()) {
+      this.switching.set(null);
+      this.focusMarking();
+    } else {
+      this.switching.set(id);
+    }
+  }
+
+  /** "Continuar editando": the people chosen stay, and the focus goes back to the button that asked. */
+  protected keepMarking(id: string): void {
+    this.switching.set(null);
+    this.focusMarker(id);
+  }
+
+  protected openMarking(id: string): void {
+    this.switching.set(null);
     this.picked.set(new Set());
     this.marking.set(id);
+    this.focusMarking();
+  }
+
+  private focusMarking(): void {
     afterNextRender(
       () => {
         const form = this.host.nativeElement.querySelector<HTMLElement>('.row__mark');
@@ -140,7 +181,12 @@ export class MapPointsList {
   }
 
   protected cancelMarking(id: string): void {
+    this.switching.set(null);
     this.marking.set(null);
+    this.focusMarker(id);
+  }
+
+  private focusMarker(id: string): void {
     afterNextRender(
       () =>
         focusWithRing(this.host.nativeElement.querySelector<HTMLElement>(`[data-mark="${id}"]`)),
@@ -157,6 +203,7 @@ export class MapPointsList {
 
   /** The screen says the mark worked (the point now carries the finders): the pick closes. */
   closeMarking(): void {
+    this.switching.set(null);
     this.marking.set(null);
   }
 

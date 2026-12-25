@@ -75,8 +75,10 @@ func (s *Service) meleeWeaponUse(ctx context.Context, c *combatTx, cs []playdb.C
 	if i < 0 || !sheet.Attacks[i].Melee || sheet.Attacks[i].Spell || sheet.Attacks[i].Save {
 		return false, nil
 	}
+	shape := shapeOfAttack(sheet.Attacks[i])
+	shape.farFt = c.far.Ft
 	dist, both := distanceFt(cs, attacker, target)
-	return !shapeOfAttack(sheet.Attacks[i]).rangedAt(dist, both && !isTheatre(c.enc)), nil
+	return !shape.rangedAt(shape.measured(dist, both && !isTheatre(c.enc))), nil
 }
 
 // answerParry answers a Parry window: "Usar" adds the bonus to the armor class against this hit, which is compared

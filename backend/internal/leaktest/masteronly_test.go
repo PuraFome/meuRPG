@@ -151,6 +151,7 @@ var masterOnly = []masterOnlyField{
 	{"meurpg.play.v1.GroupCheckMemberView", "auto_fail", "who will fail with no die is the master's while unanswered", nil},
 	{"meurpg.play.v1.GroupCheckMemberView", "auto_fail_reason_pt", "why, the master's (RN-10)", nil},
 	{"meurpg.play.v1.SceneActionView", "dc", "the fixture never turns \"Mostrar a CD\" on (RN-20)", nil},
+	{"meurpg.play.v1.SceneActionView", "not_by_sight", "whether a check is by hearing or smell is the master's mark (RN-10)", nil},
 
 	// --- the dead (RN-10, Revivify): the reasons a creature cannot be revived are the master's
 	{"meurpg.characters.v1.Character", "revivify_blocked", "the master's switch \"Revivificar não funciona nesta morte\"", nil},

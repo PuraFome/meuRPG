@@ -263,17 +263,13 @@ func appearBeside(enc playdb.Encounter, all []playdb.Combatant, row *playdb.Inse
 // The caller saves the order.
 func (s *Service) joinCreatures(ctx context.Context, c *combatTx, all []playdb.Combatant, creatures []link.Creature, rolls map[string]groupRoll) (_, added []playdb.Combatant, err error) {
 	all = slices.Clone(all)
-	taken := make(map[string]bool, len(all))
-	for _, e := range all {
-		taken[e.Label] = true
-	}
 	groupBonus := map[string]int32{} // one bonus for the group: the first creature of the casting's
 	ground := sync.OnceValues(func() (grid.Terrain, error) { return s.terrainOf(ctx, c.tx, c.session.CampaignID, c.enc) })
 	for _, cr := range creatures {
 		if len(all) >= maxCombatants {
 			break // a combat holds 40: the master leaves one out by dismissing
 		}
-		row := creatureRow(c, cr, len(all), taken, groupBonus, rolls)
+		row := creatureRow(c, cr, all, groupBonus, rolls)
 		owner := ownerOf(all, cr)
 		if owner != nil && placed(*owner) {
 			if err := appearBeside(c.enc, all, &row, *owner, ground); err != nil {
@@ -293,13 +289,13 @@ func (s *Service) joinCreatures(ctx context.Context, c *combatTx, all []playdb.C
 	return all, added, nil
 }
 
-// creatureRow is the row of a creature that joins as the n-th combatant: its label made
-// unique among the taken ones, its stat block, and the initiative of its group.
-func creatureRow(c *combatTx, cr link.Creature, n int, taken map[string]bool, groupBonus map[string]int32, rolls map[string]groupRoll) playdb.InsertCreatureCombatantParams {
-	label := copies.Labels(cr.Name, 1, taken)[0]
+// creatureRow is the row of a creature that joins after the combatants of all: its label, numbered as a shown copy's,
+// its stat block, and the initiative of its group.
+func creatureRow(c *combatTx, cr link.Creature, all []playdb.Combatant, groupBonus map[string]int32, rolls map[string]groupRoll) playdb.InsertCreatureCombatantParams {
+	label := copies.Join(cr.Name, 1, false, copiesOf(all))[0]
 	row := playdb.InsertCreatureCombatantParams{
 		EncounterID: c.enc.ID, CharacterID: cr.CharacterID, Label: label,
-		InitiativeBonus: clamp32(cr.InitiativeBonus, -20, 40), OrderIndex: clamp32(n, 0, math.MaxInt32),
+		InitiativeBonus: clamp32(cr.InitiativeBonus, -20, 40), OrderIndex: clamp32(len(all), 0, math.MaxInt32),
 		SpeedFt: clamp32(cr.SpeedFt, 0, 600), CreatedAt: c.now,
 		HpCurrent: new(clamp32(max(cr.HitPointsCurrent, 1), 1, math.MaxInt32)), HpMax: new(clamp32(max(cr.HitPointsMax, 1), 1, math.MaxInt32)),
 		CreatureID: &cr.ID, MonsterKey: &cr.MonsterKey, SummonAttack: &cr.Attack, SummonGroupID: &cr.GroupID,

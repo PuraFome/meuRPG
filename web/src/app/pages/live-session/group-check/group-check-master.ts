@@ -13,7 +13,11 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
 import type { DiceMode, DicePreference } from '../../../../gen/meurpg/campaigns/v1/campaigns_pb';
-import type { GroupCheckMemberView } from '../../../../gen/meurpg/play/v1/contest_types_pb';
+import {
+  type GroupCheckMemberView,
+  type RollNote,
+  RollModeKind,
+} from '../../../../gen/meurpg/play/v1/contest_types_pb';
 import { RollAnimator, showOfCheck } from '../../../shared/roll-overlay/roll-animator';
 import { combatErrorMessage } from '../../../core/combat/combat-errors';
 import { isPendingQuestionText } from '../../../core/combat/combat-errors-question';
@@ -34,6 +38,7 @@ import { GroupCheckState } from '../../../core/combat/group-check-state';
 import { HELP_TASKS } from '../../../core/combat/help-view';
 import { ActionKey } from '../../../core/connect/idempotency';
 import { ExtraDiceState } from '../../../core/effects/extra-dice-state';
+import { PERCEPTION_KEY } from '../../../core/maps/scene-actions';
 import { CheckRollForm } from '../combat/check-roll-form/check-roll-form';
 import { DC_MAX, DC_MIN, dcOf } from './group-check-dc';
 
@@ -91,6 +96,9 @@ export class GroupCheckMaster {
   protected readonly picked = signal<ReadonlySet<string>>(new Set());
   protected readonly everyone = computed(() => this.picked().size === 0);
   protected readonly wantGroup = signal(true);
+  /** "Pela audição ou pelo olfato": only a Perception check has it; another test takes it off. */
+  protected readonly notBySight = signal(false);
+  protected readonly perception = computed(() => this.skillKey() === PERCEPTION_KEY);
   /** The asking form is open (only when `collapsible`). */
   readonly asking = model(false);
   /** The scene draws its own "Teste em grupo" button: with this off, idle draws nothing. */
@@ -152,10 +160,16 @@ export class GroupCheckMaster {
     const g = this.open();
     return g ? autoFailSaid(g) : '';
   });
-  /** "20 natural" / "1 natural" beside the member's result: information only, the verdict is the total against the DC. */
-  protected readonly natural = (m: GroupCheckMemberView): string => checkNaturalMark(m.roll);
-  /** "Sortudo: 1 → 14" beside a halfling's result: the d20 that showed a 1 was rolled again, and the total is the new one. */
-  protected readonly lucky = (m: GroupCheckMemberView): string => luckyText(m.roll);
+  /** The tags beside the member's result: "20 natural" / "1 natural" (information only, the verdict is the total against
+   * the DC) and "Sortudo: 1 → 14", a halfling's d20 that showed a 1 and was rolled again. */
+  protected marks(
+    m: GroupCheckMemberView,
+  ): readonly { readonly id: string; readonly text: string }[] {
+    return [
+      { id: 'natural-mark', text: checkNaturalMark(m.roll) },
+      { id: 'lucky', text: luckyText(m.roll) },
+    ].filter((t) => t.text !== '');
+  }
 
   constructor() {
     effect(() => {
@@ -192,6 +206,16 @@ export class GroupCheckMaster {
     return g ? memberBonus(g, m) : '';
   }
 
+  /** How the member's d20 is rolled (the server's word on it, for the master alone): two d20 when the mode asks. */
+  protected modeOf(m: GroupCheckMemberView): RollModeKind {
+    return m.masterOption?.mode ?? RollModeKind.UNSPECIFIED;
+  }
+
+  /** Why, as the player's own sheet reads it. */
+  protected notesOf(m: GroupCheckMemberView): readonly RollNote[] {
+    return m.masterOption?.notes ?? [];
+  }
+
   /** What the effects added to the member's roll ("Orientação +1d4: 3"). */
   protected effectLines(m: GroupCheckMemberView): readonly string[] {
     return (m.roll?.notes ?? []).filter((n) => n.kind === 'effect_bonus').map((n) => n.labelPt);
@@ -218,6 +242,9 @@ export class GroupCheckMaster {
 
   protected pickSkill(event: Event): void {
     this.skillKey.set((event.target as HTMLSelectElement).value);
+    if (!this.perception()) {
+      this.notBySight.set(false);
+    }
   }
 
   protected typeDc(event: Event): void {
@@ -231,7 +258,13 @@ export class GroupCheckMaster {
       return;
     }
     const who = askedWho([...this.picked()], this.people().length, this.wantGroup());
-    const request = { skillKey: this.skillKey(), dc, showDc: dc > 0 && this.showDc(), ...who };
+    const request = {
+      skillKey: this.skillKey(),
+      dc,
+      showDc: dc > 0 && this.showDc(),
+      ...(this.notBySight() ? { notBySight: true } : {}),
+      ...who,
+    };
     await this.run('pedir o teste', async () => {
       const view = await this.api.requestGroupCheck(
         this.campaignId(),

@@ -282,7 +282,7 @@ The cast waits for the windows any cast opens (Counterspell), with the READIED w
 A spell attack's d20 held for a die waits the same way, and the master's window reads `answer_now` false.
 A countered release is the use: the row is `fired`, the reaction spent, the concentration ended and the slot lost.
 A refused release spends nothing and the window stays open.
-When a d20 kept for a question is refused for good (not only because the target is out of sight), the question ends too and the Inspiração comes back (see [held rolls](held-rolls.md#a-rerun-that-fails)).
+When a d20 kept for a question is refused for good (for a readied use, also when its target is not found), the question ends too and the Inspiração comes back (see [held rolls](held-rolls.md#a-rerun-that-fails)).
 The readier's player sets the mark on entering the map (`MarkReactionRolling`) and clears it on going back (the same call with `clear`).
 The first set, or the master's call, starts one wait of 120 s, and no later set, clear or call restarts it.
 The master's call on an open READIED window of a player's character, without `clear`, only begins that wait; one already begun writes nothing and tells nothing.
@@ -356,6 +356,7 @@ The lost line of a defeat or a dismissal is written before the change's own even
 
 The answer carries the table's dice as the cast and the attack do.
 `typed` (one d20 face, kept for old clients), `pool_sum` (the sum of a pool: Sleep, Color Spray), `d20_faces` (the physical d20s, the pair for advantage or disadvantage), `roll_mode` and `mode_reason` are copied one to one into the `RollAttackRequest` or the `CastSpellRequest` the release builds (`useReadiedAttack`, `useReadiedSpell`).
+In a combat without a map `distance` goes to the `RollAttackRequest` of a readied attack, and a readied spell says it on each of its targets ([Theatre of the mind](theatre.md#how-far-the-target-is)).
 Every check of the cast or the attack applies: the number and range of the faces, the mode rules, the table's dice mode (`mustRollThisWay`).
 The answer refuses what the released action does not use (`releaseFieldsOf`, `castFlow.checkReleaseDice`, `diceNotUsed`) with `invalid_argument`, and the window stays open.
 `ray_rolls` (the physical d20s of each attack roll of a spell with several, the rays of Scorching Ray, one entry per attack roll in the order of the targets and of the rays each target takes) is copied too, into `CastSpellRequest.ray_rolls`, and the cast checks it (`readRayRolls`, `checkRayRolls`): a held Scorching Ray is released at a physical-dice table with one entry per ray, and `invalid_argument` on a pass, another kind of window, a non-spell row, a readied attack, a single-attack-roll spell or a roll beside it (`diceNotUsed`, `releaseFieldsOf`).

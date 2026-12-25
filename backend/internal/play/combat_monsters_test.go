@@ -258,9 +258,10 @@ func TestRN20_PlayersNeverReceiveAMonstersNumbers(t *testing.T) {
 	})); err != nil {
 		t.Fatalf("SetCombatantHidden() error = %v", err)
 	}
+	// Shown alone, "Bandido 2" is plain "Bandido".
 	e = a.begin(t, a.get(t, a.master))
 	// The revealed one is hurt: the player reads "Muito ferido", not 4 of 11.
-	if _, err := a.adjustHP(t, e, "Bandido 2", damageHP(6)); err != nil {
+	if _, err := a.adjustHP(t, e, "Bandido", damageHP(6)); err != nil {
 		t.Fatalf("AdjustCombatantHitPoints() error = %v", err)
 	}
 
@@ -286,37 +287,37 @@ func TestRN20_PlayersNeverReceiveAMonstersNumbers(t *testing.T) {
 				}
 			}
 		}
-		c := byLabel(t, seen, "Bandido 2")
+		c := byLabel(t, seen, "Bandido")
 		if c.GetState() != playv1.CombatantState_COMBATANT_STATE_BADLY_HURT || c.Initiative != nil || c.HitPointsCurrent != nil || c.ArmorClass != nil {
-			t.Errorf("%s: Bandido 2 = %v, want only the word Muito ferido", who, c)
+			t.Errorf("%s: Bandido = %v, want only the word Muito ferido", who, c)
 		}
 	}
 	// The revealed monster attacks Toren (it plays first: 16): the player's log line has
 	// the result and no number of the monster's.
-	if e.GetCurrentCombatantId() != a.id(t, "Bandido 2") {
-		t.Fatalf("on turn = %s, want Bandido 2", e.GetCurrentCombatantId())
+	if e.GetCurrentCombatantId() != a.id(t, "Bandido") {
+		t.Fatalf("on turn = %s, want Bandido", e.GetCurrentCombatantId())
 	}
-	a.mustAttack(t, a.master, e, "Bandido 2", sword, "Toren", d20(15))
+	a.mustAttack(t, a.master, e, "Bandido", sword, "Toren", d20(15))
 	for who, u := range map[string]*user{"Caio": a.caio, "Ana": a.ana} {
 		logs, err := protojson.Marshal(a.log(t, u, a.get(t, u)))
 		if err != nil {
 			t.Fatalf("Marshal() error = %v", err)
 		}
-		if !strings.Contains(string(logs), "Bandido 2") {
-			t.Errorf("%s's log has no line of Bandido 2's attack: %s", who, logs)
+		if !strings.Contains(string(logs), `"Bandido"`) {
+			t.Errorf("%s's log has no line of Bandido's attack: %s", who, logs)
 		}
 		for _, banned := range []string{"targetArmorClass", "armor", "hitPoints", "bandit", "faces"} {
 			if strings.Contains(string(logs), banned) {
 				t.Errorf("%s's log has %q after the monster attacked: %s", who, banned, logs)
 			}
 		}
-		if c := byLabel(t, a.get(t, u), "Bandido 2"); c.GetCharacterId() != "" {
+		if c := byLabel(t, a.get(t, u), "Bandido"); c.GetCharacterId() != "" {
 			t.Errorf("%s reads the revealed monster's character %s, want none", who, c.GetCharacterId())
 		}
 	}
 	// The master reads all of it.
-	if c := byLabel(t, a.get(t, a.master), "Bandido 2"); c.GetHitPointsCurrent() != 5 || c.GetArmorClass() != 12 {
-		t.Errorf("Bandido 2 for the master = %v, want 5 hit points and armor class 12", c)
+	if c := byLabel(t, a.get(t, a.master), "Bandido"); c.GetHitPointsCurrent() != 5 || c.GetArmorClass() != 12 {
+		t.Errorf("Bandido for the master = %v, want 5 hit points and armor class 12", c)
 	}
 }
 

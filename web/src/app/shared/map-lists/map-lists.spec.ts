@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { MapPointKind, TrapState } from '../../../gen/meurpg/maps/v1/maps_pb';
 import { mapPoint, mapToken } from '../../core/maps/maps-testing';
+import { UnsavedForms } from '../leave-question/unsaved-forms';
 import { MapPointsList, pointSub } from './map-points-list';
 import { MapTokensList, TokenToggle, tokenSub } from './map-tokens-list';
 
@@ -138,6 +139,81 @@ describe('MapPointsList', () => {
       confirm().click();
       expect(marks).toEqual([['p1']]);
     });
+
+    const two = () => {
+      const f = TestBed.createComponent(MapPointsList);
+      const chest = (id: string, name: string) =>
+        mapPoint(id, name, { kind: MapPointKind.TREASURE, revealed: false });
+      f.componentRef.setInput('points', [chest('c', 'Baú de moedas'), chest('d', 'Arca velha')]);
+      f.componentRef.setInput('people', [{ id: 'p1', name: 'Brisa' }]);
+      f.detectChanges();
+      return f;
+    };
+    const el = (f: ComponentFixture<MapPointsList>) => f.nativeElement as HTMLElement;
+    const tap = (f: ComponentFixture<MapPointsList>, selector: string) => {
+      el(f).querySelector<HTMLElement>(selector)!.click();
+      f.detectChanges();
+    };
+    const press = (f: ComponentFixture<MapPointsList>, label: string) => {
+      Array.from(el(f).querySelectorAll('button'))
+        .find((b) => b.textContent?.trim().endsWith(label))!
+        .click();
+      f.detectChanges();
+    };
+
+    it("asks before another treasure's pick takes the place of the people chosen (#1811)", () => {
+      const f = two();
+      tap(f, '[data-mark="c"]');
+      tap(f, '.row__mark input[type=checkbox]');
+      tap(f, '[data-mark="d"]');
+      expect(words(el(f))).toContain(
+        'O que você escreveu em “Quem encontrou” ainda não foi salvo.',
+      );
+      expect(words(el(f))).toContain('Quem encontrou Baú de moedas?');
+      press(f, 'Continuar editando');
+      expect(el(f).querySelectorAll('input:checked')).toHaveLength(1);
+      tap(f, '[data-mark="d"]');
+      press(f, 'Descartar mudanças');
+      expect(words(el(f))).toContain('Quem encontrou Arca velha?');
+      expect(el(f).querySelectorAll('input:checked')).toHaveLength(0);
+    });
+
+    it('keeps the people chosen when the treasure being marked is tapped again (#1811)', async () => {
+      const f = two();
+      tap(f, '[data-mark="c"]');
+      tap(f, '.row__mark input[type=checkbox]');
+      (document.activeElement as HTMLElement | null)?.blur();
+      tap(f, '[data-mark="c"]');
+      await f.whenStable();
+      expect(el(f).querySelectorAll('input:checked')).toHaveLength(1);
+      expect(words(el(f))).not.toContain('Descartar o que você escreveu?');
+    });
+
+    for (const [name, gone] of [
+      [
+        'marked found elsewhere',
+        [
+          mapPoint('c', 'Baú de moedas', {
+            kind: MapPointKind.TREASURE,
+            treasureFoundAt: found,
+          }),
+        ],
+      ],
+      ['deleted', []],
+    ] as const) {
+      it(`holds nothing typed once the treasure is ${name} (#1811)`, () => {
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({ providers: [UnsavedForms] });
+        const f = two();
+        const forms = TestBed.inject(UnsavedForms);
+        tap(f, '[data-mark="c"]');
+        tap(f, '.row__mark input[type=checkbox]');
+        expect(forms.where()).toBe('em “Quem encontrou”');
+        f.componentRef.setInput('points', gone);
+        f.detectChanges();
+        expect(forms.where()).toBeNull();
+      });
+    }
 
     it("without people (the session's list) a treasure keeps its reveal button", () => {
       const chest = rows(render())[1];

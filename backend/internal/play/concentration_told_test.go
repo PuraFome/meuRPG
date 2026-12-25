@@ -313,7 +313,12 @@ var areaCases = map[string]areaHolding{
 // silencedFight has the hidden goblin concentrate on a Silence far from the party, with h inside it.
 func silencedFight(t *testing.T, h areaHolding) (*cave, *playv1.Encounter) {
 	t.Helper()
-	c := silenceCave(t)
+	return silencedFightIn(t, silenceCave(t), h)
+}
+
+// silencedFightIn is silencedFight on a silenceCave the test made.
+func silencedFightIn(t *testing.T, c *cave, h areaHolding) (*cave, *playv1.Encounter) {
+	t.Helper()
 	c.castSilence(t, 20, 7)
 	if h.who != "" {
 		c.mustMove(t, c.master, h.who, 18, 7) // a big creature takes two squares a side: the goblin is at 20,7

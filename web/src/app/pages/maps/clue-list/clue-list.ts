@@ -24,6 +24,7 @@ import {
   clueAudience,
   moreClues,
 } from '../../../core/maps/scene-clues';
+import { asksBeforeClosing } from '../../../shared/leave-question/unsaved-forms';
 import { ClueForm } from './clue-form';
 
 /** Past this many rows the list folds, with "Mais 28 pistas na lista." and a button. */
@@ -42,7 +43,7 @@ type Control = 'text' | 'up' | 'down' | 'remove';
  *
  * Removing asks in place ("Remover a pista 2? Quem já recebeu continua com
  * ela."), with "Voltar" focused first. Tapping a clue's text opens it for
- * editing in place.
+ * editing in place. A control that would close a half filled form of this list asks in place first.
  *
  * Focus: after ↑ or ↓ it stays on the same button of the moved row; after a
  * removal it goes to the next row's "Remover", or to "Adicionar pista" when
@@ -59,6 +60,7 @@ export class ClueList {
   private readonly addKey = new ActionKey();
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly ask = asksBeforeClosing();
 
   readonly campaignId = input.required<string>();
   readonly mapId = input.required<string>();
@@ -104,10 +106,12 @@ export class ClueList {
     if (this.full()) {
       return;
     }
-    this.formError.set('');
-    this.editingId.set(null);
-    this.confirmingId.set(null);
-    this.adding.set(true);
+    this.ask(['clue'], () => {
+      this.formError.set('');
+      this.editingId.set(null);
+      this.confirmingId.set(null);
+      this.adding.set(true);
+    });
   }
 
   protected closeForm(): void {
@@ -117,10 +121,12 @@ export class ClueList {
   }
 
   protected startEdit(clue: SceneClue): void {
-    this.formError.set('');
-    this.adding.set(false);
-    this.confirmingId.set(null);
-    this.editingId.set(clue.id);
+    this.ask(['clue'], () => {
+      this.formError.set('');
+      this.adding.set(false);
+      this.confirmingId.set(null);
+      this.editingId.set(clue.id);
+    });
   }
 
   protected stopEdit(): void {
@@ -136,11 +142,30 @@ export class ClueList {
     if (this.busy()) {
       return;
     }
-    this.adding.set(false);
-    this.editingId.set(null);
-    this.error.set('');
-    this.confirmingId.set(clue.id);
-    this.focusConfirm(clue.id, 'back');
+    this.ask(['clue'], () => {
+      this.adding.set(false);
+      this.editingId.set(null);
+      this.error.set('');
+      this.confirmingId.set(clue.id);
+      this.focusConfirm(clue.id, 'back');
+    });
+  }
+
+  /** "Mostrar todas" and "Mostrar menos"; folding away the clue being edited closes its form. */
+  protected toggleFold(): void {
+    const index = this.clues().findIndex((c) => c.id === this.editingId());
+    const closes = this.expanded() && index >= FOLD_AFTER;
+    const toggle = () => {
+      if (closes) {
+        this.editingId.set(null);
+      }
+      this.expanded.update((open) => !open);
+    };
+    if (closes) {
+      this.ask(['clue'], toggle);
+    } else {
+      toggle();
+    }
   }
 
   protected cancelRemove(clue: SceneClue): void {

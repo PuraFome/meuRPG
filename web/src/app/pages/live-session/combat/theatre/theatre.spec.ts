@@ -4,7 +4,6 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import {
   CombatantKind,
   CombatantSide,
-  CoverDegree,
   EncounterBlockedReason,
   EncounterBlockedSchema,
   EncounterMode,
@@ -14,8 +13,7 @@ import { create } from '@bufbuild/protobuf';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { CombatState } from '../../../../core/combat/combat-state';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
-import { COVER_CHOICES, reactorRows } from '../../../../core/combat/theatre';
-import { CoverPanel } from './cover-panel';
+import { reactorRows } from '../../../../core/combat/theatre';
 import { MasterSpend } from './master-spend';
 import { NoMapPanel, TheatreReaction } from './no-map-panel';
 import { OfferPanel } from './offer-panel';
@@ -419,75 +417,6 @@ describe('OfferPanel, "Oferecer ataque de oportunidade" (E10-04 state 3)', () =>
     const { el, cancelled } = setup();
     button(el, 'Não oferecer').click();
     expect(cancelled()).toBe(1);
-  });
-});
-
-describe('CoverPanel, "Cobertura dos alvos" (E10-04 state 4)', () => {
-  function setup(targets = [{ ...cap, coverMark: CoverDegree.HALF }, goblin]) {
-    const fixture = TestBed.createComponent(CoverPanel);
-    fixture.componentRef.setInput('targets', targets);
-    const saved: { id: string; cover: CoverDegree }[] = [];
-    fixture.componentInstance.cover.subscribe((c) => saved.push(c));
-    fixture.detectChanges();
-    return { fixture, el: fixture.nativeElement as HTMLElement, saved };
-  }
-
-  it("says each target's degree in words", () => {
-    const { el } = setup();
-    const text = plain(el.textContent);
-    expect(text).toContain('Cobertura dos alvos');
-    expect(text).toContain('Sem mapa, a cobertura é a que você marca.');
-    expect(text).toContain('Capitão Goblin');
-    expect(text).toContain('Meia cobertura: +2 na CA');
-    expect(text).toContain('Sem cobertura');
-    expect(el.querySelectorAll('.mr-swatch--half').length).toBe(1);
-  });
-
-  it('opens four rows on the one marked, saves the one chosen and goes back to the list', () => {
-    const { fixture, el, saved } = setup();
-    button(el, 'Mudar a cobertura de Capitão Goblin').click();
-    fixture.detectChanges();
-    expect(plain(el.querySelector('h3')?.textContent)).toBe('Cobertura do Capitão Goblin');
-    const radios = Array.from(el.querySelectorAll<HTMLInputElement>('input[type="radio"]'));
-    expect(radios.length).toBe(COVER_CHOICES.length);
-    expect(radios.map((r) => r.checked)).toEqual([false, true, false, false]);
-    expect(plain(el.textContent)).toContain('Total (não dá para mirar)');
-    radios[3].click();
-    fixture.detectChanges();
-    button(el, 'Salvar cobertura').click();
-    fixture.detectChanges();
-    expect(saved).toEqual([{ id: 'cap', cover: CoverDegree.TOTAL }]);
-    expect(plain(el.querySelector('h3')?.textContent)).toBe('Cobertura dos alvos');
-  });
-
-  it('says each degree with its bonus (+2, +5), and names the target with its article', () => {
-    const { fixture, el } = setup([
-      { ...cap, label: 'Brisa', kind: CombatantKind.PLAYER, coverMark: CoverDegree.NONE },
-    ]);
-    button(el, 'Mudar a cobertura de Brisa').click();
-    fixture.detectChanges();
-    expect(plain(el.querySelector('h3')?.textContent)).toBe('Cobertura da Brisa');
-    const text = plain(el.textContent);
-    expect(text).toContain('+2 na CA e em Destreza');
-    expect(text).toContain('+5 na CA e em Destreza');
-    expect(text).toContain('“Meia cobertura (marcada pelo mestre)”');
-  });
-
-  it("opens the editor on a combatant the order's menu asked for (the fallback for a joint or master turn)", () => {
-    const { fixture, el } = setup([]);
-    fixture.componentRef.setInput('everyone', [goblin, cap]);
-    fixture.componentRef.setInput('request', { id: 'g1', n: 1 });
-    fixture.detectChanges();
-    expect(plain(el.querySelector('h3')?.textContent)).toBe('Cobertura do Goblin 1');
-  });
-
-  it('cancels without sending anything', () => {
-    const { fixture, el, saved } = setup();
-    button(el, 'Mudar a cobertura de Goblin 1').click();
-    fixture.detectChanges();
-    button(el, 'Cancelar').click();
-    fixture.detectChanges();
-    expect(saved).toEqual([]);
   });
 });
 

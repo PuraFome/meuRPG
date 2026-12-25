@@ -1,9 +1,13 @@
 // A damage of the player's that waits, off their turn (#948, #1624): the turn card says it and opens the sheet at it.
 import { create } from '@bufbuild/protobuf';
+import { Code, ConnectError } from '@connectrpc/connect';
 
 import {
   CombatantKind,
   CombatantState,
+  type Encounter,
+  EncounterBlockedReason,
+  EncounterBlockedSchema,
   type PendingDamage,
   PendingDamageSchema,
   PendingDamageStatus,
@@ -73,15 +77,19 @@ interface Setup {
   readonly master?: boolean;
   readonly players?: ReturnType<typeof combatant>[];
   readonly matches?: readonly string[];
+  readonly over?: Partial<Encounter>;
+  readonly api?: Parameters<typeof mountCombatView>[0]['api'];
 }
 
 async function mount(setup: Setup) {
-  const { mine = [], creature = [], current = 'g', master, players, matches } = setup;
+  const { mine = [], creature = [], current = 'g', master, players, matches, over, api } = setup;
   const view = mountCombatView({
     enc: encounter({
       combatants: players ?? [pen, toren, goblin, second, ...(creature.length ? [wolf] : [])],
       currentCombatantId: current,
+      ...over,
     }),
+    api,
     master: !!master,
     matches,
     creatures: { statBlock: async () => ({ armorClass: 13 }) },
@@ -410,5 +418,201 @@ describe('CombatView, a damage that waits with a creature’s tab open', () => {
       .filter((n) => n.startsWith('Rolar o dano'));
     expect(names).toContain('Rolar o dano: Lobo 1, Mordida em Goblin 1');
     expect(new Set(names).size).toBe(3);
+  });
+});
+
+const WIDE = ['(min-width: 1024px)'];
+const names = (el: HTMLElement) =>
+  [...el.querySelectorAll('button')]
+    .map((b) => b.getAttribute('aria-label') || plain(b.textContent))
+    .filter((n) => n.startsWith('Rolar o dano'));
+
+describe('CombatView, a damage of a creature on its player’s own turn', () => {
+  it.each([
+    ['a phone', []],
+    ['a computer', WIDE],
+  ])('says it on %s and opens it where it opens off turn', async (_, matches) => {
+    const { el, opened } = await mount({ creature: [bite], current: 'p', matches });
+    expect(notices(el).map(texts)).toEqual([['Falta rolar o dano', 'Lobo 1: Mordida em Goblin 2']]);
+    button(notices(el)[0]).click();
+    expect(opened[0].config.data['attackerId']).toBe('w');
+    expect((opened[0].config.data['resume'] as { pending: PendingDamage }).pending.id).toBe('c');
+  });
+
+  it('keeps the character’s own to the actions’ banner, beside the creature’s notice', async () => {
+    const { el } = await mount({ mine: [damage('a')], creature: [bite], current: 'p' });
+    expect(el.querySelector('.groups__pending')).not.toBeNull();
+    expect(notices(el).map(texts)).toEqual([['Falta rolar o dano', 'Lobo 1: Mordida em Goblin 2']]);
+    expect(names(el).sort()).toEqual(['Rolar o dano', 'Rolar o dano: Lobo 1']);
+  });
+
+  it('says two creatures in the server’s order, each button saying whose', async () => {
+    const bear = combatant({ ...wolf, id: 'u', label: 'Urso 1' });
+    const view = mountCombatView({
+      enc: encounter({
+        combatants: [pen, goblin, second, wolf, bear],
+        currentCombatantId: 'p',
+      }),
+      turnOptions: (id) => ({
+        pendingDamages:
+          id === 'w' ? [bite] : id === 'u' ? [damage('e', { ...bite, attackerId: 'u' })] : [],
+      }),
+    });
+    await settle(view.fixture);
+    expect(names(view.el)).toEqual(['Rolar o dano: Lobo 1', 'Rolar o dano: Urso 1']);
+  });
+
+  it('shows a rolled damage that waits for the master', async () => {
+    const rolled = { ...bite, targetId: 't', status: PendingDamageStatus.ROLLED, amount: 5 };
+    const { el } = await mount({ creature: [rolled], current: 'p' });
+    expect(plain(region(el)?.querySelector('app-master-wait')?.textContent)).toContain(
+      'Esperando o mestre aplicar 5 de dano',
+    );
+  });
+
+  it('says a creature that acts in the same turn once: here, or on its own page', async () => {
+    const view = await mount({
+      creature: [bite],
+      current: 'p',
+      players: [pen, goblin, second, wolf],
+      over: { turnGroupIds: ['p', 'w'] },
+      matches: WIDE,
+    });
+    expect(names(view.el)).toEqual(['Rolar o dano: Lobo 1']);
+    const tab = [...view.el.querySelectorAll<HTMLElement>('app-mine-tabs button')].find((b) =>
+      plain(b.textContent).includes('Lobo 1'),
+    )!;
+    tab.click();
+    await settle(view.fixture);
+    expect(view.el.querySelector('app-creature-hero')).not.toBeNull();
+    expect(names(view.el)).toHaveLength(1);
+  });
+});
+
+const refused = () => {
+  throw new ConnectError('refused', Code.FailedPrecondition, undefined, [
+    { desc: EncounterBlockedSchema, value: { reason: EncounterBlockedReason.OPPORTUNITY_PENDING } },
+  ]);
+};
+const USUAL = 'Esperando a reação do mestre: um ataque de oportunidade ainda não foi respondido.';
+
+describe('CombatView, the refused end of the turn of a player who owes a roll', () => {
+  const spent = { ...pen, actionUsed: true, bonusActionUsed: true };
+  const said = (el: HTMLElement) =>
+    plain(el.querySelector('.mr-notice--danger, [role="alert"]')?.textContent ?? el.textContent);
+
+  async function end(view: Awaited<ReturnType<typeof mount>>, label = 'Encerrar turno') {
+    const press = [...view.el.querySelectorAll('button')].find((b) =>
+      plain(b.textContent).endsWith(label),
+    )!;
+    press.click();
+    await settle(view.fixture);
+  }
+
+  const players = [spent, toren, goblin, second, wolf];
+  const api = { endTurn: refused };
+
+  it('says which roll is owed, with the names this player reads', async () => {
+    const view = await mount({ creature: [bite], current: 'p', players, api });
+    await end(view);
+    expect(said(view.el)).toContain('Falta rolar o dano: Lobo 1, Mordida em Goblin 2.');
+    expect(view.el.textContent).not.toContain(USUAL);
+  });
+
+  it('says how many more when several are owed, and not the ones that wait for the master', async () => {
+    const waits = damage('r', { targetId: 't', status: PendingDamageStatus.ROLLED, amount: 3 });
+    const view = await mount({
+      mine: [waits],
+      creature: [bite, damage('d', { ...bite, id: 'd', targetId: 'g' })],
+      current: 'p',
+      players,
+      api,
+    });
+    await end(view);
+    expect(said(view.el)).toContain('Falta rolar o dano: Lobo 1, Mordida em Goblin 2, e mais 1.');
+  });
+
+  it('keeps the usual words for a player whose damage only waits for the master', async () => {
+    const waits = damage('r', { targetId: 't', status: PendingDamageStatus.ROLLED, amount: 3 });
+    const view = await mount({ mine: [waits], current: 'p', players, api });
+    await end(view);
+    expect(view.el.textContent).toContain(USUAL);
+  });
+
+  it('keeps the usual words for a player who owes nothing', async () => {
+    const view = await mount({ current: 'p', players, api });
+    await end(view);
+    expect(view.el.textContent).toContain(USUAL);
+  });
+
+  it('never names a target the page no longer has', async () => {
+    const zorvak = combatant({ id: 'z', label: 'Zorvak', placed: false });
+    const hit = damage('y', { ...bite, id: 'y', targetId: 'z' });
+    const gone = encounter({ combatants: players, currentCombatantId: 'p', revision: 99 });
+    const view = await mount({
+      creature: [bite, hit],
+      current: 'p',
+      players: [...players, zorvak],
+      api: { ...api, get: () => gone },
+    });
+    view.state.apply(gone);
+    await settle(view.fixture);
+    await end(view);
+    expect(said(view.el)).toContain('Falta rolar o dano: Lobo 1, Mordida em Goblin 2.');
+    expect(view.el.textContent).not.toContain('Zorvak');
+  });
+
+  it('says it on a creature’s page too', async () => {
+    const acting = [toren, goblin, second, spent, { ...wolf, actionUsed: true }];
+    const view = await mount({ mine: [damage('a')], current: 'w', players: acting, api });
+    await end(view, 'Encerrar a vez do Lobo 1');
+    expect(said(view.el)).toContain('Falta rolar o dano: Arco longo em Goblin 2.');
+  });
+
+  it('says it when the rage question ends the turn', async () => {
+    const view = await mount({
+      creature: [bite],
+      current: 'p',
+      players,
+      over: { ragePendingCombatantId: 'p' },
+      api: {
+        ...api,
+        answerRageEnd: () => encounter({ combatants: players, currentCombatantId: 'p' }),
+      },
+    });
+    await end(view, 'Deixar a fúria acabar');
+    expect(said(view.el)).toContain('Falta rolar o dano: Lobo 1, Mordida em Goblin 2.');
+  });
+
+  it('takes the refusal away when the player rolls from the notice', async () => {
+    const view = await mount({ creature: [bite], current: 'p', players, api });
+    await end(view);
+    expect(said(view.el)).toContain('Falta rolar o dano');
+    button(notices(view.el)[0]).click();
+    await settle(view.fixture);
+    expect(view.el.textContent).not.toContain('Falta rolar o dano: ');
+  });
+
+  it('gives Revivificar the same words', async () => {
+    const view = await mount({ creature: [bite], current: 'p', players, api });
+    await (view.view as unknown as { sheets: { cast(key: string): Promise<void> } }).sheets.cast(
+      'spell:revivify',
+    );
+    const { combat } = view.opened[0].config.data as {
+      combat: { endTurnWords: (err: unknown) => string };
+    };
+    let err: unknown;
+    try {
+      refused();
+    } catch (e) {
+      err = e;
+    }
+    expect(combat.endTurnWords(err)).toContain('Falta rolar o dano: Lobo 1, Mordida em Goblin 2.');
+  });
+
+  it('keeps the usual words on the master’s page', async () => {
+    const view = await mount({ creature: [bite], current: 'p', players, master: true, api });
+    await end(view, 'Próximo turno');
+    expect(view.el.textContent).toContain(USUAL);
   });
 });

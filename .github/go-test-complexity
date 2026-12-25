@@ -404,7 +404,6 @@ internal/leaktest	leaktest	heldCastRun	13	25
 internal/leaktest	leaktest	hiddenSpellOfAFeatureSummon	19	31
 internal/leaktest	leaktest	hitEffectTable	38	37
 internal/leaktest	leaktest	joinedHostWorld	17	27
-internal/leaktest	leaktest	newEffTable	12	16
 internal/leaktest	leaktest	newPlayerCut	15	16
 internal/leaktest	leaktest	newRollsTableOf	14	18
 internal/leaktest	leaktest	newSummonView	12	17

@@ -21,6 +21,7 @@ import { PHONE_QUERY, mediaQuery } from '../../../shared/map-view/media-query';
 import { LivePill } from '../../../shared/live-pill/live-pill';
 import { COPIED_FOR_MS, copyText, sessionLink } from '../../../shared/session-link/session-link';
 import { formatClock, sessionSinceShort } from '../../../shared/session-time/session-time';
+import { STREAM_REPLACED_TEXT } from '../../../core/play/game-session-blocked';
 import { LiveSessionSource, LiveSessionVm } from '../../../core/play/live-session.types';
 import { StreamStatus } from '../../../core/play/live-stream';
 import { OpenFightVm, SESSION_END_WARNING } from '../../../core/play/session-end-warning';
@@ -32,7 +33,8 @@ type EndState = 'idle' | 'confirming' | 'saving' | 'error';
  * on a computer, the arrow alone on a phone), "Sessão 4", the "Ao vivo" pill with "desde 20:05" (the day too, "desde 30/09 às 20:05",
  * when it started on another day) and "Dados" (MR-052: normal, "Rolando…" while a roll is on its way, off while the stream
  * reconnects). While the stream is down the status turns into the notice "Reconectando… Última atualização às 21:14."
- * (E5-08) under the bar, with no spinner, so nothing moves.
+ * (E5-08) under the bar, with no spinner, so nothing moves; when the stream keeps being replaced, the notice says that
+ * instead of the last update, on the phone too.
  *
  * The master also gets "Iniciar combate" outside a combat (the page opens the dialog; on a phone it is the menu's first item) and
  * the "Sessão" menu with "Copiar link da sessão" (RN-07) and "Encerrar sessão", which asks in place under the bar with
@@ -58,6 +60,8 @@ export class SessionHeader implements OnDestroy {
   readonly isMaster = input(false);
   readonly connection = input<StreamStatus>('live');
   readonly lastUpdate = input<Date | null>(null);
+  /** The stream keeps being replaced: the notice says so in place of the last update. */
+  readonly replaced = input(false);
   /** A free roll is on its way (MR-052): the "Dados" button waits. */
   readonly rolling = input(false);
   /** A combat is on: the master's "Iniciar combate" is not offered. */
@@ -100,6 +104,8 @@ export class SessionHeader implements OnDestroy {
     const at = this.lastUpdate();
     return at ? `Última atualização às ${formatClock(at)}.` : '';
   });
+
+  protected readonly replacedText = STREAM_REPLACED_TEXT;
 
   protected readonly endWarning = computed(() => SESSION_END_WARNING[this.fight()]);
 

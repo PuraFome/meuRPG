@@ -40,9 +40,10 @@ func errWatchSlow() error {
 // (live.ErrReplaced, past live.DefaultMaxPerUser). It is almost always the
 // stream of a page that already went away (the server is not told when one
 // does); if the tab is still open, the app reconnects with its backoff, like
-// after any transient end.
+// after any transient end. The detail tells it why.
 func errWatchReplaced() error {
-	return connect.NewError(connect.CodeUnavailable, errors.New("replaced by a newer stream of this user; reconnect"))
+	return errReason(connect.CodeUnavailable, playv1.GameSessionBlockedReason_GAME_SESSION_BLOCKED_REASON_STREAM_REPLACED,
+		"replaced by a newer stream of this user; reconnect")
 }
 
 // errWatchFull refuses a stream when the instance already holds the most streams it allows

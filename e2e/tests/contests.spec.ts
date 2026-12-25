@@ -1,7 +1,8 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { test } from './diagnostics';
 
-import { combatRPC, endTurnOf, passTurnsTo, passTurnsToAndWait, startEncounterRPC, tableForCombat } from './combat-support';
+import { openOrderRow, openTurn } from './combat-layout';
+import { combatRPC, endTurnOf, getEncounterRPC, passTurnsToAndWait, startEncounterRPC, tableForCombat } from './combat-support';
 import { grog, rollsTable, vex } from './combat-rolls-support';
 import { alliedTable, closeSheet, contestRPC, idOf, typeD20 } from './contests-support';
 import { addCharacterEffectRPC } from './effects-support';
@@ -59,6 +60,12 @@ test('o jogador agarra o goblin (o mestre responde), é agarrado por ele e escap
     });
     const answer = p.getByRole('dialog');
     await expect(answer).toContainText('Goblin 1 tenta agarrar você');
+    // Closed without an answer, "Responder" brings the question back while the master waits.
+    await closeSheet(answer);
+    const waiting = p.getByTestId('contest-pending');
+    await expect(waiting).toContainText('Uma disputa espera a sua resposta.');
+    await expect(m.getByTestId('contest-card')).toContainText('Esperando Grog. O jogador está respondendo no celular.');
+    await waiting.getByRole('button', { name: 'Responder' }).click();
     await answer.locator('label', { hasText: 'Acrobacia' }).click();
     await typeD20(answer, 2);
     await expect(answer.getByText(/Você perdeu a disputa/)).toBeVisible();
@@ -86,6 +93,38 @@ test('o jogador agarra o goblin (o mestre responde), é agarrado por ele e escap
     await done().catch(() => undefined);
   }
 });
+
+const orderChip = (p: Page, label: string) => p.getByRole('list', { name: 'Ordem de iniciativa' }).locator('li.chip').filter({ hasText: label });
+const orderRow = (m: Page, id: string) => m.locator(`app-order-list li.row[data-combatant="${id}"]`);
+
+/** The shoved goblin stands up from the master's card, and both screens stop saying he is prone. */
+async function goblinStandsUp(m: Page, p: Page, goblinId: string) {
+  await openOrderRow(m, 'Goblin 1');
+  await expect(orderRow(m, goblinId)).toContainText('Derrubado');
+  await expect(orderChip(p, 'Goblin 1')).toContainText('Derrubado');
+  await openTurn(m);
+  await m.getByRole('button', { name: 'Levantar-se' }).click();
+  await openOrderRow(m, 'Goblin 1');
+  await expect(orderRow(m, goblinId)).not.toContainText('Derrubado');
+  await expect(orderChip(p, 'Goblin 1')).not.toContainText('Derrubado');
+}
+
+/** A prone Grog stands up from "Outras": half the speed is spent, and both screens stop saying he is prone. */
+async function grogStandsUp(m: Page, p: Page, campaignId: string) {
+  const now = await getEncounterRPC(m, campaignId);
+  const grogId = idOf(now, 'Grog');
+  const downed = await combatRPC(m, 'SetCombatantConditions', { campaignId, encounterId: now.id, combatantId: grogId, conditions: { keys: ['condition:prone'] } });
+  await waitForEncounterRevision([m, p], downed);
+  await openOrderRow(m, 'Grog');
+  await expect(orderRow(m, grogId)).toContainText('Derrubado');
+  await expect(orderChip(p, 'Grog')).toContainText('Derrubado');
+  await expect(p.locator('app-move-row')).toContainText('Restam 9,0 m');
+  await openActionTab(p, 'Outras');
+  await p.getByRole('button', { name: 'Levantar-se', exact: true }).click();
+  await expect(p.locator('app-move-row')).toContainText('Restam 4,5 m');
+  await expect(orderRow(m, grogId)).not.toContainText('Derrubado');
+  await expect(orderChip(p, 'Grog')).not.toContainText('Derrubado');
+}
 
 test('o jogador derruba o goblin com um empurrão e escapa de um agarrão de CD fixa sem ler a CD', { tag: ['@RN-34', '@RN-10', '@RN-20'] }, async ({ browser }) => {
   test.setTimeout(180_000);
@@ -118,7 +157,8 @@ test('o jogador derruba o goblin com um empurrão e escapa de um agarrão de CD 
     // A grapple with a fixed escape DC (an attack of the creature): the player reads her own total and the result, never the DC.
     // The player's end of turn lands first: passing the turns before it would end Grog's turn twice.
     await endTurnOf(p, m, campaignId, 'Grog');
-    const enc = await passTurnsTo(m, campaignId, 'Goblin 1');
+    const enc = await passTurnsToAndWait(m, campaignId, 'Goblin 1', [m, p]);
+    await goblinStandsUp(m, p, idOf(enc, 'Goblin 1'));
     await contestRPC(m, 'StartContest', {
       campaignId,
       encounterId: enc.id,
@@ -138,6 +178,8 @@ test('o jogador derruba o goblin com um empurrão e escapa de um agarrão de CD 
     await expect(escape.getByText('Você escapou.')).toBeVisible();
     await expect(escape).not.toContainText('16');
     await expect(p.locator('body')).not.toContainText(/CD de escape/);
+    await closeSheet(escape);
+    await grogStandsUp(m, p, campaignId);
   } finally {
     await done().catch(() => undefined);
   }

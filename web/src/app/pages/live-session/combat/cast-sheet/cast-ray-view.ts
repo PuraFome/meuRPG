@@ -36,12 +36,12 @@ export class CastRayView {
     ]),
   );
   /** Why the typed rays cannot be sent yet: what the cast still needs, a mode that waits for its reason or is not the
-   * caster's to pick, or targets whose modes differ with none picked. */
+   * caster's to pick, or, on a map, targets whose modes differ with none picked. */
   readonly blocked = computed(
     () =>
       this.ch.missing() ||
       this.md.waiting() ||
-      (this.md.mixed() && this.s.picked() === null
+      (this.md.mixed() && this.s.picked() === null && !this.md.byTarget()
         ? 'Com dados físicos, escolha um alvo por vez.'
         : ''),
   );

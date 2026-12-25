@@ -1048,7 +1048,7 @@ type CastingTarget struct {
 	// gets the character ID).
 	CharacterId string `protobuf:"bytes,1,opt,name=character_id,json=characterId,proto3" json:"character_id,omitempty"`
 	Name        string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	// Whether it is an NPC (a cast on it changes nothing about it).
+	// Whether it is an NPC (a cast on it changes no hit points).
 	Npc bool `protobuf:"varint,3,opt,name=npc,proto3" json:"npc,omitempty"`
 	// The distance from the caster in feet on the session's current map, when both stand on
 	// it (5 ft a square); distance_known is false without a map, a grid or a token.

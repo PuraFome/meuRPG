@@ -12,6 +12,8 @@ export interface CombatRageContext {
   readonly encounter: () => Encounter | null;
   readonly isMaster: () => boolean;
   readonly state: () => CombatState;
+  /** The words of a refused end of turn, or `''` for the usual ones. */
+  readonly words: (err: unknown) => string;
 }
 
 /** The raging barbarian's calls: the question the turn waits for and the bonus action that ends the rage. */
@@ -42,7 +44,7 @@ export class CombatRage {
       }
       this.ctx.state().apply(answered);
       return this.ctx.api.turn.endTurn(this.ctx.campaignId(), e.id, id, false, answered.round);
-    });
+    }, this.ctx.words);
   }
 
   /** "Encerrar fúria": the bonus action. */

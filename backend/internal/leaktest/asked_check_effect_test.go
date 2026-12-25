@@ -24,9 +24,15 @@ func (w *world) askedOfToren(skill string, extra []int32) (reply, *playv1.GroupC
 		must(m.contests.CloseGroupCheck(ctx, rq(&playv1.CloseGroupCheckRequest{CampaignId: w.campaign, IdempotencyKey: newKey(), GroupCheckId: open.GetId()})))
 	}
 	asked := must(m.contests.RequestGroupCheck(ctx, rq(&playv1.RequestGroupCheckRequest{CampaignId: w.campaign, IdempotencyKey: newKey(), SkillKey: skill, Dc: groupCheckDC}))).GetGroupCheck()
+	// The dice the check's mode takes: a Perception check is made in dim light here, with disadvantage.
+	faces := []int32{10}
+	option := must(w.caio.contests.GetGroupCheck(ctx, rq(&playv1.GetGroupCheckRequest{CampaignId: w.campaign}))).GetGroupCheck().GetYourOption()
+	if option.GetMode() != playv1.RollModeKind_ROLL_MODE_KIND_NORMAL {
+		faces = append(faces, 10)
+	}
 	own := w.caio.call(playv1connect.ContestServiceRollGroupCheckProcedure, &playv1.RollGroupCheckRequest{
 		CampaignId: w.campaign, IdempotencyKey: newKey(), GroupCheckId: asked.GetId(),
-		Roll:          &playv1.CheckRollInput{Roll: &playv1.CheckRollInput_D20Faces{D20Faces: &playv1.D20Faces{Faces: []int32{10}}}},
+		Roll:          &playv1.CheckRollInput{Roll: &playv1.CheckRollInput_D20Faces{D20Faces: &playv1.D20Faces{Faces: faces}}},
 		ExtraDieFaces: extra,
 	})
 	if !own.ok() {

@@ -96,6 +96,9 @@ func (h *harness) buildFixture(master *user) *fixture {
 	_ = must(master.maps.AddSceneAction(ctx, connect.NewRequest(&mapsv1.AddSceneActionRequest{
 		CampaignId: cid, MapId: f.village, PointId: f.taverna, Key: "save:wis", Name: "", Dc: 12, Hidden: true,
 	})))
+	_ = must(master.maps.AddSceneAction(ctx, connect.NewRequest(&mapsv1.AddSceneActionRequest{
+		CampaignId: cid, MapId: f.village, PointId: f.taverna, Key: "skill:perception", Name: "Ouvir atrás da porta", NotBySight: true,
+	})))
 	clue := must(master.maps.AddSceneClue(ctx, connect.NewRequest(&mapsv1.AddSceneClueRequest{
 		CampaignId: cid, MapId: f.village, PointId: f.taverna, Text: "Há uma marca de corvo na lareira.",
 	})))

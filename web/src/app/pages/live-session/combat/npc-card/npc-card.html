@@ -29,42 +29,13 @@
   <app-rage-status class="card__rage" [subject]="subject()" [busy]="turnBusy()" (endRage)="endRage.emit(subject().id)" />
 
   @if (full()) {
-    <app-npc-numbers
-      [subject]="subject()"
-      [theatre]="theatre()"
-      [block]="block()"
-      [actionChip]="turn.actionChip()"
-      [npc]="isNpc()"
-      [covered]="offerOpen() && isNpc()"
-      [class.numbers--bare]="!framed()"
-    />
-    <app-npc-status [subject]="subject()" [encounter]="encounter()" [npc]="isNpc()" />
-    <app-recharge-notice [rolls]="rechargeRolls()" [limited]="subject().limitedActions" />
-    <app-sunlight-notice [creature]="subject()" [sunlightOn]="encounter().sunlightOn" />
-    <!-- On a legendary creature's own turn the card tells what came back and that its legendary actions wait for another's turn. -->
-    <ng-content select="[legendary-slot]" />
-
-    @if (standRow(); as su) {
-      <button
-        matButton="outlined"
-        type="button"
-        class="offer"
-        [class.mr-button--off]="su.off"
-        [attr.aria-describedby]="su.off ? 'stand-why' : null"
-        [disabled]="busy() || turnBusy()"
-        disabledInteractive
-        (click)="!su.off && standUp()"
-      >
-        <mat-icon aria-hidden="true">accessibility_new</mat-icon>Levantar-se
-      </button>
-      <p class="offer__why" id="stand-why">{{ su.off ? su.reason : su.detail }}</p>
-    }
-    @if (theatre() && !down()) {
-      <app-master-spend [campaignId]="campaignId()" [encounterId]="encounter().id" [subject]="subject()" [state]="state()" [jumps]="options()?.options?.jumps" />
-    }
-    @if (isNpc()) {
-      <!-- The offer form (from "Mais ações") opens right here, under the stats. -->
-      <ng-content select="[offer-slot]" />
+    @let railed = this.railed();
+    <!-- On a map the numbers stand above the attack; without one the attack comes first (RN-25), and they follow its result. -->
+    @if (!theatre()) {
+      <ng-container *ngTemplateOutlet="numbers" />
+      <ng-container *ngTemplateOutlet="notices" />
+      <ng-container *ngTemplateOutlet="move" />
+      <ng-container *ngTemplateOutlet="offerForm" />
     }
 
     @if (tabs.on()) {
@@ -81,35 +52,12 @@
       @if (!isNpc()) {
         <!-- A player's own turn, seen by the master in a combat without a map: the movement he may spend for them, and the damage below. -->
       } @else if (attacks().length) {
-        @if (turn.routine(); as r) {
-          <div class="multi" role="group" aria-label="Ataques múltiplos">
-            @if (turn.routines().length > 1) {
-              <mat-form-field appearance="outline" class="aim__field" subscriptSizing="dynamic" data-routine-select>
-                <mat-label>Ataques múltiplos</mat-label>
-                <mat-select [value]="turn.routineIdx()" (valueChange)="turn.routineIdx.set($event)">
-                  @for (opt of turn.routines(); track $index) {
-                    <mat-option [value]="$index">{{ opt.label }}</mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
-            } @else {
-              <p class="multi__line">Ataques múltiplos: {{ r.label }}</p>
-            }
-            @if (turn.made() > 0 || turn.underWay()) {
-              <p class="offer__why" role="status">
-                {{ turn.routineDone() ? (turn.ended() ? 'Ataques encerrados.' : 'Ataques múltiplos concluídos.') : turn.made() + ' de ' + turn.of() + ' ataques feitos' }}
-              </p>
-            }
-            @if (turn.underWay()) {
-              <button matButton="outlined" type="button" class="offer" (click)="turn.end()">
-                <mat-icon aria-hidden="true">stop_circle</mat-icon>Encerrar os ataques
-              </button>
-            }
-          </div>
+        <app-npc-multiattack [turn]="turn" />
+        @if (!theatre()) {
+          <p class="card__cap">Ataque</p>
         }
-        <p class="card__cap">Ataque</p>
-        <app-attack-choice [attacks]="figure.shown()" [selected]="attackKey()" (pick)="pickAttack($event)" />
-        <app-attack-figure [attack]="attack()" [kind]="figure.kind()" [who]="subject().label" [thrown]="figure.thrown()" (kindChange)="figure.pick($event)" [campaignId]="campaignId()" [creatureKey]="subject().bestiaryCreatureKey" />
+        <app-attack-choice [class.atks--line]="theatre()" [attacks]="figure.shown()" [selected]="attackKey()" (pick)="pickAttack($event)" />
+        <app-attack-figure [attack]="attack()" [kind]="figure.kind()" [who]="subject().label" [thrown]="figure.thrown() && !far.row()?.saysThrow" (kindChange)="figure.pick($event)" [campaignId]="campaignId()" [creatureKey]="subject().bestiaryCreatureKey" />
 
         <div class="aim">
           <mat-form-field appearance="outline" class="aim__field" subscriptSizing="dynamic">
@@ -130,6 +78,8 @@
             </mat-select>
           </mat-form-field>
           <app-rule-line lineId="rule-warn" [text]="ruleLine()" />
+          <app-melee-mark [text]="far.meleeMark()" />
+          <app-distance-row [row]="far.row()" [name]="far.target()?.label ?? ''" lineId="npc-distance" [disabled]="busy()" (picked)="far.pick($event)" />
           @if (targetId()) {
             <app-roll-mode-picker
               class="aim__mode"
@@ -169,7 +119,7 @@
               class="aim__roll"
               [fields]="d20Fields"
               [canType]="true"
-              [combine]="combine()"
+              [combine]="mode.combine()"
               [modifier]="attack()?.attackBonus ?? 0"
               totalNote="Total do ataque"
               appLabel="Rolar 2d20 no app"
@@ -189,6 +139,22 @@
         }
       } @else {
         <p class="card__cap">Este combatente não tem ataques na ficha. Use "Dano/Cura" na ordem para ajustar os PV.</p>
+      }
+      @if (theatre()) {
+        <!-- What is not the attack stays with whichever tab is open: after the attack here, after the spells in "Magias". -->
+        <div class="tail-home">
+          <div class="tail" [appFollowTab]="tabs.on() && tabs.current() === 'spells' ? tabs.panelId('spells') : ''">
+            <ng-container *ngTemplateOutlet="resultBox" />
+            @if (!railed) {
+              <ng-container *ngTemplateOutlet="numbers" />
+            }
+            <ng-container *ngTemplateOutlet="notices" />
+            @if (!railed) {
+              <ng-container *ngTemplateOutlet="move" />
+            }
+            <ng-container *ngTemplateOutlet="offerForm" />
+          </div>
+        </div>
       }
       @if (isNpc()) {
         <app-creature-actions
@@ -227,20 +193,8 @@
       </div>
     }
 
-    @if (result(); as r) {
-      <app-npc-result [result]="r">
-        @if (last()?.pending) {
-          <app-pending-damages
-            [flat]="true"
-            (settledNote)="settledNote.emit()"
-            [pendings]="inBox()"
-            [figureAttacks]="figure.own()"
-            [encounter]="encounter()"
-            [campaignId]="campaignId()"
-            [state]="state()"
-          />
-        }
-      </app-npc-result>
+    @if (!theatre()) {
+      <ng-container *ngTemplateOutlet="resultBox" />
     }
   }
 
@@ -261,3 +215,72 @@
     </div>
   }
 </section>
+
+<!-- The parts that change place with the combat's mode: each is written once and drawn where it goes. -->
+<ng-template #numbers>
+  <app-npc-numbers
+    [subject]="subject()"
+    [theatre]="theatre()"
+    [block]="block()"
+    [actionChip]="turn.actionChip()"
+    [npc]="isNpc()"
+    [covered]="offerOpen() && isNpc()"
+    [class.numbers--bare]="!framed() || railed()"
+  />
+</ng-template>
+
+<ng-template #notices>
+  <app-npc-status [subject]="subject()" [encounter]="encounter()" [npc]="isNpc()" />
+  <app-recharge-notice [rolls]="rechargeRolls()" [limited]="subject().limitedActions" />
+  <app-sunlight-notice [creature]="subject()" [sunlightOn]="encounter().sunlightOn" />
+  <!-- On a legendary creature's own turn the card tells what came back and that its legendary actions wait for another's turn. -->
+  <ng-content select="[legendary-slot]" />
+</ng-template>
+
+<ng-template #move>
+  <app-npc-move
+    [campaignId]="campaignId()"
+    [encounter]="encounter()"
+    [subject]="subject()"
+    [state]="state()"
+    [theatre]="theatre()"
+    [down]="down()"
+    [jumps]="options()?.options?.jumps"
+    [busy]="busy"
+    [turnBusy]="turnBusy()"
+    [error]="theatre() ? standError : error"
+  />
+</ng-template>
+
+<ng-template #offerForm>
+  @if (isNpc()) {
+    <!-- The offer form (from "Mais ações") opens right here, under the stats. -->
+    <ng-content select="[offer-slot]" />
+  }
+</ng-template>
+
+<ng-template #resultBox>
+  @if (result(); as r) {
+    <app-npc-result [result]="r" [beside]="last()?.beside ?? ''">
+      @if (last()?.pending) {
+        <app-pending-damages
+          [flat]="true"
+          (settledNote)="settledNote.emit()"
+          [pendings]="inBox()"
+          [figureAttacks]="figure.own()"
+          [encounter]="encounter()"
+          [campaignId]="campaignId()"
+          [state]="state()"
+        />
+      }
+    </app-npc-result>
+  }
+</ng-template>
+
+<!-- From 1280 px without a map, the master's rail draws this at the top of "Turno" (`CombatMasterPage`). -->
+<ng-template #aside>
+  <div class="aside" role="group" [attr.aria-label]="asideLabel()">
+    <ng-container *ngTemplateOutlet="numbers" />
+    <ng-container *ngTemplateOutlet="move" />
+  </div>
+</ng-template>

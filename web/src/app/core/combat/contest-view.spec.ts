@@ -136,6 +136,35 @@ describe('the words of the contests (W7-X)', () => {
       expect(noteLines(roll)).toEqual(['Vantagem: Ajuda de Orla', 'Desvantagem: Envenenado']);
     });
 
+    it('leaves a sentence that already names its side alone, and prefixes a bare label', () => {
+      const note = (kind: string, labelPt: string, advantage: boolean) =>
+        create(RollNoteSchema, { kind, labelPt, advantage });
+      const roll = checkRoll({
+        notes: [
+          note('perception_in_dim', 'Você está na penumbra: desvantagem na Percepção', false),
+          note('exhaustion', 'Exaustão: desvantagem em testes de habilidade', false),
+          note('armor_stealth', 'Armadura: desvantagem em Furtividade', false),
+          note('squeezed', 'Espremido: desvantagem em testes de resistência de Destreza', false),
+          note('rage', 'Em fúria: vantagem em testes de Força', true),
+          note('fighting', 'Vantagem: o alvo está lutando contra o conjurador', true),
+          note('poisoned', 'Envenenado', false),
+          note('help', 'Ajuda de Orla', true),
+          note('other', 'Outra fonte', false),
+        ],
+      });
+      expect(noteLines(roll)).toEqual([
+        'Você está na penumbra: desvantagem na Percepção',
+        'Exaustão: desvantagem em testes de habilidade',
+        'Armadura: desvantagem em Furtividade',
+        'Espremido: desvantagem em testes de resistência de Destreza',
+        'Em fúria: vantagem em testes de Força',
+        'Vantagem: o alvo está lutando contra o conjurador',
+        'Desvantagem: Envenenado',
+        'Vantagem: Ajuda de Orla',
+        'Desvantagem: Outra fonte',
+      ]);
+    });
+
     it('says the Inspiração and a hidden source on one line: "Vantagem: Inspiração, Outra fonte"', () => {
       const roll = checkRoll({
         notes: [

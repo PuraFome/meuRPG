@@ -83,6 +83,18 @@ describe('ActionGroups: the economy row', () => {
     expect([...still.el.querySelectorAll('.econ li')]).toHaveLength(3);
   });
 
+  it('keeps "Mover" for a flyer with nothing left, to land, and not for a grappled one', () => {
+    const none = { movementLeftFt: 0, movementLeftDft: 0 };
+    const flyer = setup(none, { mayLand: true });
+    expect([...flyer.el.querySelectorAll('.econ button')].map(text)).toEqual(['open_withMover']);
+    TestBed.resetTestingModule();
+    const held = setup(none, {
+      mayLand: true,
+      contest: create(ContestTurnStateSchema, { grappled: true }),
+    });
+    expect(held.el.querySelector('.econ button')).toBeNull();
+  });
+
   it('leaves "Mover" to the map header while the master acts for the character', () => {
     const acting = setup({}, { moveAside: true });
     expect(acting.el.querySelector('.econ button')).toBeNull();

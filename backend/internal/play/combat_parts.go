@@ -219,6 +219,8 @@ type hitFacts struct {
 	usesLeft map[string]int32
 	// opportunity says an opportunity attack: a melee attack made from the square the mover left.
 	opportunity bool
+	// farFt is the distance taken for the attack in a combat without a map, 0 for none.
+	farFt int32
 	// planned are the damage parts of a creature's attack after its first, from the stat block's plan
 	// (plannedParts): each rolls with its own type.
 	planned []partRecord
@@ -250,11 +252,15 @@ func (h hitFacts) scene() combat.ExtraScene {
 // thrownAtRange says the attack is a melee weapon with a throwing range used on a target
 // farther than melee reach (SRD 5.1, "Ranged Attacks": it is then a ranged attack).
 func (h hitFacts) thrownAtRange() bool {
+	if h.farFt > 0 { // without a map, the distance taken says it
+		return h.thrownFar()
+	}
 	return thrownAtRange(h.cs, h.enc, h.attack, h.attacker, h.target, h.opportunity)
 }
 
 // thrownAtRange is hitFacts.thrownAtRange for any attack: an opportunity attack is a melee
-// attack whatever the distance, and theatre of the mind has no distances.
+// attack whatever the distance. Without a map there are no squares to read:
+// hitFacts.thrownAtRange asks the distance taken first.
 func thrownAtRange(cs []playdb.Combatant, enc playdb.Encounter, attack link.Attack, attacker, target playdb.Combatant, opportunity bool) bool {
 	if opportunity || isTheatre(enc) {
 		return false
@@ -1160,7 +1166,7 @@ func (s *Service) hitParts(ctx context.Context, c *combatTx, campaignID string, 
 	}
 	h := hitFacts{
 		attacker: attacker, target: target, sheet: sheet, attack: attack, weaponBonus: weaponBonus, mode: mode, disadvantaged: disadvantaged,
-		cs: in.cs, states: in.states, enc: c.enc, viewer: v, names: names, opportunity: opportunity, power: power, adds: cantripParts(attack, dies),
+		cs: in.cs, states: in.states, enc: c.enc, viewer: v, names: names, opportunity: opportunity, power: power, farFt: c.far.Ft, adds: cantripParts(attack, dies),
 	}
 	if h.targetHurt, err = s.isHurt(ctx, c, campaignID, target); err != nil {
 		return nil, err

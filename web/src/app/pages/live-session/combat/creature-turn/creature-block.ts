@@ -47,6 +47,7 @@ import { EconomyMark } from '../../../../shared/economy-shapes/economy-shapes';
 import { TableMark } from '../../../../shared/table-mark/table-mark';
 import { ActionRow } from '../action-groups/action-row';
 import { PartState } from '../joint-turn/part-state';
+import { BesideNote } from '../theatre/beside-note';
 
 /**
  * One creature of the player on the page of its turn (MR-037, E9-12 states 3 and 6): the picture, the name, its
@@ -66,6 +67,7 @@ import { PartState } from '../joint-turn/part-state';
 @Component({
   selector: 'app-creature-block',
   imports: [
+    BesideNote,
     ActionRow,
     CreatureArt,
     EconomyMark,
@@ -119,6 +121,8 @@ export class CreatureBlock {
   /** A standard action, by key ("standard:dash"). */
   readonly action = output<string>();
   readonly move = output<void>();
+  /** Without a map: "Lobo 1 saiu de perto de Orc.", after its own movement. */
+  readonly leftNote = input('');
   /** "Levantar-se" of a prone creature (half its speed). */
   readonly standUp = output<void>();
   /** "Rolar o dano" of the pending hit. */

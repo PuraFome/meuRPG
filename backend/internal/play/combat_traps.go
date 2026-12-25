@@ -355,7 +355,7 @@ func (s *Service) caughtInCombat(ctx context.Context, c *combatTx, pointID strin
 }
 
 // giveTrapConditions puts the conditions the trap gives on the combatant, and keeps in the event
-// the ones it had before, which the undo puts back. Conditions it has already change nothing.
+// the ones it had before, which the undo puts back. One it has already is a second source when an effect gives it.
 func giveTrapConditions(ctx context.Context, c *combatTx, cc *trapCaughtEvent, who *playdb.Combatant, keys []string) error {
 	if len(keys) == 0 {
 		return nil
@@ -365,22 +365,22 @@ func giveTrapConditions(ctx context.Context, c *combatTx, cc *trapCaughtEvent, w
 		return err
 	}
 	*who = now
-	merged := slices.Clone(who.Conditions)
+	merged, given := slices.Clone(who.Conditions), []string{}
 	for _, k := range keys {
 		if immune, err := c.immuneToCondition(ctx, *who, k); err != nil {
 			return err
 		} else if immune {
 			continue
 		}
-		merged = traprolls.AppendOnce(merged, k)
+		merged, given = traprolls.AppendOnce(merged, k), append(given, k)
 	}
 	cc.Conditions = keys
 	if slices.Equal(merged, who.Conditions) {
-		return nil
+		return writeConditions(ctx, c, who, merged, given, nil) // a second source of what an effect gives
 	}
 	cc.CondSet, cc.CondBefore = true, who.Conditions
 	wasProne := slices.Contains(who.Conditions, contestrule.CondProne)
-	if err := c.svc.putConditions(ctx, c, who, merged, nil); err != nil {
+	if err := c.svc.putConditions(ctx, c, who, merged, nil, given...); err != nil {
 		return err
 	}
 	if !wasProne && slices.Contains(merged, contestrule.CondProne) { // a rider knocked prone owes a save (combat_mount_save.go)

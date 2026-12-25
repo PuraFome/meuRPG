@@ -1,3 +1,4 @@
+import { outOfReachText } from './combat-errors-reach';
 import { Code, ConnectError } from '@connectrpc/connect';
 
 import {
@@ -26,7 +27,7 @@ import { SUMMON_BLOCKED_TEXT } from './combat-errors-summon';
 import { GRIP_RULE_TEXT, LIMITED_ACTION_BLOCKED_TEXT } from './combat-errors-limits';
 import { ZONE_BLOCKED_TEXT } from './combat-errors-zone';
 import { circleLabel } from './combat-grid';
-import { metersFixed, metersText } from '../units';
+import { metersFixed } from '../units';
 
 export * from './combat-errors-pending';
 
@@ -137,7 +138,10 @@ const BLOCKED_TEXT: ReadonlyMap<EncounterBlockedReason, string> = new Map([
   [EncounterBlockedReason.NOT_YOUR_TURN, 'Não é a sua vez.'],
   [EncounterBlockedReason.NOT_PLACED, 'Esse combatente ainda não está no mapa.'],
   [EncounterBlockedReason.NOT_PRONE, 'Você já está de pé. A tela foi atualizada.'],
-  [EncounterBlockedReason.CANNOT_STAND_UP, 'Sem velocidade, não dá para se levantar.'],
+  [
+    EncounterBlockedReason.CANNOT_STAND_UP,
+    'Sem velocidade, ou com algo que prende no chão, não dá para se levantar.',
+  ],
   [
     EncounterBlockedReason.MOVE_BLOCKED,
     'Não dá para passar por aí: há uma parede ou outra criatura no caminho.',
@@ -347,10 +351,7 @@ const BLOCKED_TEXT_WITH_NUMBERS: ReadonlyMap<
   (b: EncounterBlocked) => string
 > = new Map([
   [EncounterBlockedReason.TOO_FAR, tooFarText],
-  [
-    EncounterBlockedReason.TARGET_OUT_OF_REACH,
-    (b) => `Longe demais: a distância ultrapassa o limite em ${metersText(b.missingFt)}.`,
-  ],
+  [EncounterBlockedReason.TARGET_OUT_OF_REACH, outOfReachText],
   [
     EncounterBlockedReason.NO_SLOT,
     (b) =>

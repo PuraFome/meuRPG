@@ -244,7 +244,7 @@ func hasLabeledEffect(c *playv1.Combatant, key string) bool {
 }
 
 // readsAllEntries reads every entry of a Channel Divinity event, with no hit points as numbers.
-var readsAllEntries = channelReader{reads: func(string, bool, fogSeen) bool { return true }, numbers: func(string) bool { return false }}
+var readsAllEntries = channelReader{reads: func(string, bool, fogSeen) bool { return true }}
 
 // TestLaterTurnReaderFollowsTheMarksOfTheEvent: the master reads every entry; a player reads the entries of the
 // creatures not hidden at the action nor now: a party creature always, an NPC by its record of who saw it, and with no
@@ -320,8 +320,8 @@ func TestLaterTurnReaderGivesTheHitPointsAfterToTheMasterAndTheOwnerWhileTheCrea
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			r := laterTurnReader(tc.v, byID, &channelEvent{}, nil, true)
-			if got := r.numbers(tc.target); got != tc.want {
-				t.Errorf("numbers(%s) = %v, want %v", tc.target, got, tc.want)
+			if got := r.v.readsHitPointsOf(r.byID[tc.target]); got != tc.want {
+				t.Errorf("readsHitPointsOf(%s) = %v, want %v", tc.target, got, tc.want)
 			}
 		})
 	}

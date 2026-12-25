@@ -9,6 +9,7 @@ import {
 import { MapsClient } from '../../../core/maps/maps-client';
 import { FakeMapsClient } from '../../../core/maps/maps-testing';
 import type { PickRow } from '../../../shared/person-pick/person-pick';
+import { UnsavedForms } from '../../../shared/leave-question/unsaved-forms';
 import { TreasurePointPanel } from './treasure-point-panel';
 import { nextTurn } from '../../../../test-settle';
 
@@ -44,7 +45,9 @@ describe('TreasurePointPanel', () => {
     api = new FakeMapsClient();
     changed = [];
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ providers: [{ provide: MapsClient, useValue: api }] });
+    TestBed.configureTestingModule({
+      providers: [UnsavedForms, { provide: MapsClient, useValue: api }],
+    });
     fixture = TestBed.createComponent(TreasurePointPanel);
     fixture.componentRef.setInput('point', point);
     fixture.componentRef.setInput('campaignId', 'camp-1');
@@ -75,6 +78,29 @@ describe('TreasurePointPanel', () => {
     expect(text()).toContain('Os jogadores não o veem, nem na lista.');
     expect(text()).toContain('Marcado fora de uma sessão, o tesouro não entra em resumo nenhum.');
     expect(button('Marcar como encontrado')).toBeTruthy();
+  });
+
+  it('counts "Quem encontrou" with only a person chosen, and not once unchosen (#1811)', async () => {
+    await setup(hidden);
+    const forms = TestBed.inject(UnsavedForms);
+    button('Marcar como encontrado').click();
+    await settle();
+    expect(forms.where()).toBeNull();
+    const brisa = () => el.querySelector<HTMLInputElement>('input[type=checkbox]')!;
+    brisa().click();
+    await settle();
+    expect(forms.holding('point').map((f) => f.name())).toEqual(['Quem encontrou']);
+    brisa().click();
+    await settle();
+    expect(forms.where()).toBeNull();
+  });
+
+  it('takes what another change of the point brings into the fields nobody typed in (#1811)', async () => {
+    await setup(hidden);
+    fixture.componentRef.setInput('point', create(MapPointSchema, { ...base, name: 'Arca' }));
+    await settle();
+    expect(el.querySelector('input')!.value).toBe('Arca');
+    expect(panel().unsaved()).toBe(false);
   });
 
   it('during a session the line says it enters that summary', async () => {

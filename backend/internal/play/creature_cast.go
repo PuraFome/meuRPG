@@ -167,6 +167,9 @@ func (s *Service) joinSummon(ctx context.Context, c *combatTx, caster playdb.Com
 	if _, err := syncMounts(ctx, c, order); err != nil { // a commanded creature takes its owner's initiative and part
 		return err
 	}
+	if err := relabel(ctx, c); err != nil { // the creatures came in shown
+		return err
+	}
 	return s.creatureEvent(ctx, c, eventCreatureSummoned, caster, actionEvent{
 		Round: c.enc.Round, Actor: caster.ID, OwnerCharacter: caster.CharacterID, Created: made.Created, MonsterKeys: made.MonsterKeys,
 		Source: made.Source, Key: spellKey, SummonRoll: roll,

@@ -112,12 +112,19 @@ export class GridPanel {
   protected readonly max = computed(() => this.maxColumns());
 
   constructor() {
-    keepsTyped(() => {
-      const typed = this.typed().trim();
-      // Without a grid the field is on screen; with one, only while "Mudar a grade" asks.
-      const lost = typed && typed !== this.opened() && (this.asking() || !this.hasGrid());
-      return lost ? 'em “Mudar a grade”' : null;
-    });
+    keepsTyped(
+      () => {
+        const typed = this.typed().trim();
+        // Without a grid the field is on screen; with one, only while "Mudar a grade" asks.
+        const lost = typed !== this.opened() && (this.asking() || !this.hasGrid());
+        return lost ? 'em “Mudar a grade”' : null;
+      },
+      {
+        name: () => 'Mudar a grade',
+        scope: 'grid',
+        open: () => this.asking() || !this.hasGrid(),
+      },
+    );
   }
 
   /** Opens the question (a map with a grid), or just the field (without one). */

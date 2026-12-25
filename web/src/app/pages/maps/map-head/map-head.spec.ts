@@ -414,8 +414,10 @@ describe('MapHead, "Renomear" (#1641)', () => {
       field.value = value;
       field.dispatchEvent(new Event('input'));
     };
-    type('  ');
+    type('Cripta');
     expect(forms.where()).toBeNull();
+    type('  ');
+    expect(forms.where()).toBe('no nome do mapa');
     type('Cripta funda');
     expect(forms.where()).toBe('no nome do mapa');
   });

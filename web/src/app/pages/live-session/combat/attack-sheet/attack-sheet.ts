@@ -40,6 +40,7 @@ import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
 import { ExtraDice } from '../../effects/extra-dice/extra-dice';
+import { DistanceRowView } from '../distance-row/distance-row';
 import { AttackDamageStep } from './attack-damage-step';
 import { DuplicatesLabel } from '../duplicates/duplicates-label';
 import { DuplicateDie } from '../duplicates/duplicate-die';
@@ -49,6 +50,7 @@ import { headingSubtitle, headingTitle } from './attack-heading';
 import { MultiRoll, type RollField } from '../../../../shared/multi-roll/multi-roll';
 import { RollModePicker } from '../roll-mode/roll-mode-picker';
 import { AttackDamage } from './attack-damage';
+import { AttackDistanceChoice } from './attack-distance';
 import { attackFavor } from './attack-favor';
 import { AttackMode } from './attack-mode';
 import { BonusChip } from '../../../../shared/bonus-chip/bonus-chip';
@@ -67,6 +69,7 @@ import {
   heldWait,
   outcomeOf,
   signedBonus,
+  besideLine,
 } from './attack-sheet-view';
 import { spentOf } from './attack-spent';
 import { AttackState } from './attack-state';
@@ -106,6 +109,7 @@ export type { AttackSheetData } from './attack-sheet-types';
     AttackSteps,
     ChosenRow,
     CombatantToken,
+    DistanceRowView,
     AttackDamageStep,
     DuplicatesLabel,
     DuplicateDie,
@@ -132,7 +136,7 @@ export class AttackSheet {
   protected readonly inSheet = this.sheet.inSheet;
   protected readonly attack = this.data.attack;
   protected readonly s = new AttackState(this.data);
-  protected readonly figure = new SheetFigure(this.s);
+  protected readonly figure = new SheetFigure(this.s, () => this.far.row()?.value);
   protected readonly name = attackName(this.attack);
 
   /** The question of a held roll, Lucky's about a 1 and then the Bardic Inspiration die's (`HeldRollController`). */
@@ -154,6 +158,7 @@ export class AttackSheet {
     attackKey: this.attack.key,
     state: this.data.state,
     targetId: () => this.s.targetId(),
+    far: () => this.far.row(),
     chosen: () => this.mode.chosen(),
     busy: this.s.busy,
     error: this.s.error,
@@ -163,7 +168,16 @@ export class AttackSheet {
     () => this.mode,
     () => this.modes,
   );
-  protected readonly mode: AttackMode = new AttackMode(this.s, this.modes, this.fav);
+  protected readonly mode: AttackMode = new AttackMode(
+    this.s,
+    this.modes,
+    this.fav,
+    () => this.far.row()?.value,
+  );
+  /** Without a map: the chips and the line of the chosen target. */
+  protected readonly far: AttackDistanceChoice = new AttackDistanceChoice(this.figure, () =>
+    this.modes.drop(),
+  );
   protected readonly outcome = computed(() => outcomeOf(this.s.roll(), this.s.asking()));
   protected readonly waitingLines = computed(() =>
     waitingLinesOf(this.s.secondWaits(), this.data, this.outcome()?.hit),
@@ -193,6 +207,7 @@ export class AttackSheet {
     attack: this.attack,
     name: this.name,
     modeChoice: () => this.mode.choice(),
+    distance: () => this.far.row(),
     figure: () => this.figure.sent(),
     fav: this.fav,
     duplicates: this.dups,
@@ -259,6 +274,9 @@ export class AttackSheet {
   protected readonly canType = this.data.diceMode !== DiceMode.APP;
   protected readonly preferApp =
     effectivePreference(this.data.diceMode, this.data.preference) === DicePreference.APP;
+  protected readonly besideText = computed(() =>
+    besideLine(this.data, this.s.nowBeside(), this.targetLabel()),
+  );
   protected readonly d20Formula = computed(() => {
     const r = this.s.roll()?.d20;
     return r ? this.trade.formula(r, this.targetLabel()) : '';
@@ -388,6 +406,7 @@ export class AttackSheet {
 
   protected pick(id: string): void {
     this.s.targetId.set(id);
+    this.s.distance.set(null);
     this.s.error.set('');
     this.modes.drop();
   }

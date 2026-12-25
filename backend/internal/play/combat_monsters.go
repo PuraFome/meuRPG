@@ -316,7 +316,7 @@ func (s *Service) startMonsters(ctx context.Context, campaignID string, req *pla
 		b.hidden = battleplan.StartsHidden(g, req.MonstersHidden)
 		out.batches = append(out.batches, b)
 	}
-	// Two kinds may share a name, and so its numbers: the shown one is numbered first, for no gap to tell of a hidden one.
+	// Two kinds may share a name, and so its numbers: the shown one is numbered first.
 	slices.SortStableFunc(out.batches, shownFirst)
 	return out, nil
 }

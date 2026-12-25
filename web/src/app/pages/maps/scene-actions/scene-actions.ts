@@ -19,6 +19,7 @@ import { MapsClient } from '../../../core/maps/maps-client';
 import { ActionKey } from '../../../core/connect/idempotency';
 import { SCENE_ACTION_LIMIT, actionSubtitle, actionTitle } from '../../../core/maps/scene-actions';
 import { RevealSwitch } from '../../../shared/reveal-switch/reveal-switch';
+import { asksBeforeClosing } from '../../../shared/leave-question/unsaved-forms';
 import { SceneActionForm, type NewSceneAction, type SceneActionChanges } from './scene-action-form';
 
 /** 1 to 5 attempts, or 0: unlimited (maps.proto, `UpdateSceneAction`). */
@@ -38,7 +39,8 @@ const ATTEMPT_OPTIONS = [1, 2, 3, 4, 5, 0] as const;
  * alone, so the panel's unsaved text is never sent or overwritten.
  *
  * "Editar" (the pencil of a row) opens "Editar ação" in place of the row, filled with the action's check, name and DC;
- * it saves only the fields that changed and the focus returns to the pencil.
+ * it saves only the fields that changed and the focus returns to the pencil. One form is open at a time, and a control
+ * that would close a half filled one asks in place first.
  *
  * Focus: after ↑ or ↓ it stays on the same button of the moved row; after a
  * removal it goes to the next row's "Remover", or to "Adicionar ação" when
@@ -56,6 +58,7 @@ export class SceneActions {
   private readonly addKey = new ActionKey();
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly ask = asksBeforeClosing();
 
   readonly campaignId = input.required<string>();
   readonly mapId = input.required<string>();
@@ -93,10 +96,11 @@ export class SceneActions {
     if (this.full()) {
       return;
     }
-    // One form at a time: nothing of an edit was saved, so it closes without asking.
-    this.editing.set(null);
-    this.formError.set('');
-    this.adding.set(true);
+    this.ask(['action'], () => {
+      this.editing.set(null);
+      this.formError.set('');
+      this.adding.set(true);
+    });
   }
 
   protected closeForm(): void {
@@ -110,10 +114,12 @@ export class SceneActions {
     if (this.busy()) {
       return;
     }
-    this.adding.set(false);
-    this.formError.set('');
-    this.editError.set('');
-    this.editing.set(action.id);
+    this.ask(['action'], () => {
+      this.adding.set(false);
+      this.formError.set('');
+      this.editError.set('');
+      this.editing.set(action.id);
+    });
   }
 
   protected closeEdit(action: SceneAction): void {

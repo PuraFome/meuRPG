@@ -118,6 +118,9 @@ func spaceSeam(out map[string]grid.Space, id string, at grid.Square, size string
 	}
 }
 
+// leftOutKey carries, in a context, the ids of the areas sightZonesOn leaves out (asPlayerReads).
+type leftOutKey struct{}
+
 // sightZonesOn adds to the answer the squares of the combat's zones that change what is seen: the clouds and the
 // magical darkness, whoever cast them (a hidden caster's cloud blocks sight all the same).
 func sightZonesOn(ctx context.Context, conn playdb.DBTX, campaignID, mapID string, out *link.CombatPositions) error {
@@ -127,12 +130,14 @@ func sightZonesOn(ctx context.Context, conn playdb.DBTX, campaignID, mapID strin
 			keys = append(keys, key)
 		}
 	}
+	left, _ := ctx.Value(leftOutKey{}).([]string)
 	rows, err := conn.Query(ctx, `
 		SELECT z.spell_key, z.squares
 		FROM spell_zones AS z
 		JOIN encounters AS e ON e.id = z.encounter_id
 		JOIN game_sessions AS g ON g.id = e.game_session_id
-		WHERE g.campaign_id = $1 AND e.map_id = $2 AND e.status <> 'ended' AND z.ended_at IS NULL AND z.spell_key = ANY($3)`, campaignID, mapID, keys)
+		WHERE g.campaign_id = $1 AND e.map_id = $2 AND e.status <> 'ended' AND z.ended_at IS NULL AND z.spell_key = ANY($3)
+		  AND NOT (z.id::text = ANY(coalesce($4::text[], '{}')))`, campaignID, mapID, keys, left)
 	if err != nil {
 		return fmt.Errorf("read the zones that change what is seen: %w", err)
 	}

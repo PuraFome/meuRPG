@@ -87,6 +87,8 @@ In `lastMove.move` a player only reads the moves of kinds that do not judge.
 
 ## Riddle, sequence and cipher, hints, split information and consequences
 
+A hint whose skill is Perception counts the light where the character stands, like any Perception check ([Rolling](scenes-and-stage.md#rolling)).
+
 ```mermaid
 flowchart TD
     J["Player: MakePuzzleMove (answer, bell or message)"] --> T{"One transaction"}

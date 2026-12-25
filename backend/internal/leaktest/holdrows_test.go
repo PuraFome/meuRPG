@@ -178,9 +178,10 @@ func TestAHoldOnAHiddenCreatureChangesNothingAPlayerReads(t *testing.T) {
 func TestAHiddenSlowIsNamedNowhereToTheOneWhoSaved(t *testing.T) {
 	rt, _ := holdRowsTable(t)
 	rt.standAndTurn(t, labelPens, 4, 6)
-	id := rt.putRow(t, holdRows[0], labelWizard, labelToren)
-	must(rt.master.lasting.SetLastingEffectVisibility(t.Context(), rq(&playv1.SetLastingEffectVisibilityRequest{
-		CampaignId: rt.campaign, EncounterId: rt.encounter.GetId(), IdempotencyKey: newKey(), EffectId: id, Audience: playv1.EffectAudience_EFFECT_AUDIENCE_ALL,
+	must(rt.master.lasting.AddLastingEffect(t.Context(), rq(&playv1.AddLastingEffectRequest{ // hidden from its first line on
+		CampaignId: rt.campaign, EncounterId: rt.encounter.GetId(), IdempotencyKey: newKey(), CatalogKey: "spell:slow",
+		TargetIds: []string{rt.ids[labelToren]}, CasterId: rt.ids[labelWizard], Concentration: new(false),
+		PlayerVisible: new(false), Audience: playv1.EffectAudience_EFFECT_AUDIENCE_ALL,
 	})))
 	rt.dice.ScriptFor(t, 20, 10)
 	must(rt.master.combat.CastSpell(t.Context(), rq(&playv1.CastSpellRequest{

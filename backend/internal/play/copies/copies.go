@@ -4,7 +4,6 @@ package copies
 import (
 	"strconv"
 	"strings"
-	"unicode/utf8"
 )
 
 // MaxLabel is the longest combatant label, in characters.
@@ -27,10 +26,7 @@ func numberedCopy(label, base string) bool {
 // two never share one. It adds what it gives to taken. A long name is cut to
 // leave room for the number.
 func Labels(name string, count int, taken map[string]bool) []string {
-	base := name
-	if utf8.RuneCountInString(base) > MaxLabel-4 {
-		base = string([]rune(base)[:MaxLabel-4])
-	}
+	base := Base(name)
 	// A single copy keeps the plain name only when no other copy is there.
 	others := false
 	for label := range taken {

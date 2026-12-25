@@ -36,8 +36,14 @@ func (c *combatTx) fallFor(ctx context.Context, who playdb.Combatant, list []str
 // fallProne puts Prone on a player's character that is at 0 hit points, and keeps the fall for the undo.
 func (s *Service) fallProne(ctx context.Context, c *combatTx, who *playdb.Combatant) error {
 	now, err := asNow(ctx, c, *who)
-	if err != nil || now.Kind != kindPlayer || isProne(now) || len(now.Conditions) >= maxConditions {
+	if err != nil || now.Kind != kindPlayer {
 		return err
+	}
+	if isProne(now) { // the fall is a second source of a Prone an effect gives
+		return writeConditions(ctx, c, &now, now.Conditions, []string{contestrule.CondProne}, nil)
+	}
+	if len(now.Conditions) >= maxConditions {
+		return nil
 	}
 	immune, err := c.immuneToCondition(ctx, now, contestrule.CondProne)
 	if immune || err != nil {
@@ -64,6 +70,9 @@ func (s *Service) fallOnDrop(ctx context.Context, c *combatTx, characterID strin
 	i := slices.IndexFunc(cs, func(o playdb.Combatant) bool { return o.Kind == kindPlayer && o.CharacterID == characterID })
 	if i < 0 {
 		return nil
+	}
+	if isTheatre(c.enc) { // without a map every pair of theirs goes, prone already or not (sayDropped)
+		c.dropped = append(c.dropped, cs[i].ID)
 	}
 	return s.fallProne(ctx, c, &cs[i])
 }

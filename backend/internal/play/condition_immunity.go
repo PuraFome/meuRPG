@@ -73,11 +73,8 @@ func (s *Service) wardKeeps(ctx context.Context, c *combatTx, source, target pla
 // giveConditionFrom is giveCondition for a condition the source gives: a ward of the target may keep it off. A target that
 // has the condition already keeps nothing off.
 func (s *Service) giveConditionFrom(ctx context.Context, c *combatTx, source, t playdb.Combatant, key string, h *castHit) error {
-	if slices.Contains(t.Conditions, key) {
-		return nil
-	}
 	kept, err := s.wardKeeps(ctx, c, source, t, key)
-	if err != nil {
+	if err != nil || (kept && slices.Contains(t.Conditions, key)) {
 		return err
 	}
 	if kept {

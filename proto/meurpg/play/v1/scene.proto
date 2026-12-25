@@ -9,6 +9,7 @@ package meurpg.play.v1;
 
 import "google/protobuf/timestamp.proto";
 import "meurpg/maps/v1/maps.proto";
+import "meurpg/play/v1/check_pin.proto";
 import "meurpg/play/v1/combat.proto";
 import "meurpg/play/v1/combat_rolls.proto";
 
@@ -290,6 +291,9 @@ message SceneActionView {
   // A player reads the first they may know, or "Outra fonte" when only an effect the master hides gives it (RN-10). Empty
   // otherwise.
   string auto_fail_reason_pt = 12;
+  // The action's check is by hearing or smell ("Pela audição ou pelo olfato"), so the light does not count in it
+  // (SceneAction.not_by_sight of maps). Set only on the master's copy: a player's always carries false (RN-10).
+  bool not_by_sight = 13;
 }
 
 // SceneRoll is one check rolled in the scene.
@@ -417,6 +421,9 @@ message RollSceneCheckRequest {
   // It is refused with NOT_THE_HOLDER, HAS_NONE, ADDS_NOTHING, NOTHING_TO_ROLL, or AFTER_THE_ROLL (a retry that adds the spend after the d20 was rolled).
   // A refusal spends nothing: the Inspiration is spent only when the roll is made, in the same transaction as its write.
   bool spend_favor = 9;
+
+  // Set by the server on the request a held roll keeps (CheckPin); a value sent by a client is ignored.
+  CheckPin check_pin = 10;
 }
 
 // RollSceneCheckResponse is the roll that was made.

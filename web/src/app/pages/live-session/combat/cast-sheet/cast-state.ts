@@ -1,7 +1,7 @@
 import { computed, signal } from '@angular/core';
 
 import type { Square } from '../../../../core/combat/combat-grid';
-import type { SpellCast } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import type { AttackDistance, SpellCast } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import type { SpellDetails } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { castLevelOf, type Dealt, type SlotRow } from '../../../../core/combat/cast-flow';
@@ -22,6 +22,8 @@ export class CastState {
   readonly weapon = signal('');
   /** The targets the player marked as beyond the spell's reach, where no map says how far they are (#1475). */
   readonly beyond = signal<string[]>([]);
+  /** A spell that rolls to hit, without a map: the distance picked for each chosen target; a target left out follows the one it opens on. */
+  readonly distances = signal<Readonly<Record<string, AttackDistance>>>({});
   readonly typing = signal(false);
   /** The mode of a spell attack's d20 the caster picked; null leaves it to the app's suggestion for each target. */
   readonly picked = signal<RollMode | null>(null);

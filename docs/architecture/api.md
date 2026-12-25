@@ -93,7 +93,7 @@ A test fails when the server can send a reason that is not listed, and another w
 
 | Carrier | Used by | Closed by | The sentence is in |
 | --- | --- | --- | --- |
-| An enum field of a typed error detail (`CharacterBlocked.reason`) | The Connect calls that refuse a rule | The `.proto` enum, mirrored by the list's `details` | The module's `web/src/app/core/<module>/*-errors.ts`, one `Enum.VALUE` per reason |
+| An enum field of a typed error detail (`CharacterBlocked.reason`) | The Connect calls that refuse a rule, and the end of a replaced live stream (`GameSessionBlocked` `STREAM_REPLACED`) | The `.proto` enum, mirrored by the list's `details` | The module's `web/src/app/core/<module>/*-errors.ts`, one `Enum.VALUE` per reason |
 | `reason` in the JSON body `{"code", "reason", "message"}` of a plain HTTP route | Image upload and downloads, package upload, the voice of a line, the rate limit of every API route | The `rpcerr.Reason` constants (`platform/rpcerr/reasons.go`), mirrored by the list's `body` | `core/errors/body-reasons.ts` |
 | `TableContentViolation.reason`, a string | The writes and the import of `TableContentService` | The constants `rules.Reason*` and the characters package's `reason*`, mirrored by the list's `violations` | `core/content/content-violations.ts` |
 | `?reason=` of the redirect to `/invite/error` | Accepting an invite at sign-in | The constants `campaigns.InviteFailure*`, mirrored by the list's `redirects` | `describeInviteErrorCode` in `core/campaigns/invite-errors.ts` |

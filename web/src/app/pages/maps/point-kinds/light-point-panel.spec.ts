@@ -82,6 +82,14 @@ describe('LightPointPanel', () => {
     )!;
   const panel = () => fixture.componentInstance;
 
+  it('takes what another change of the point brings into the fields nobody typed in (#1811)', async () => {
+    await setup();
+    fixture.componentRef.setInput('point', create(MapPointSchema, { ...torch, name: 'Archote' }));
+    await settle();
+    expect(el.querySelector<HTMLInputElement>('input')!.value).toBe('Archote');
+    expect(panel().unsaved()).toBe(false);
+  });
+
   it('shows the sources of the SRD as radios, then "Personalizada", with the radii in metres', async () => {
     await setup();
     const names = Array.from(el.querySelectorAll('[role="radio"] b')).map((b) => b.textContent);

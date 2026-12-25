@@ -12,6 +12,7 @@ import { CreatureBlock } from './creature-turn/creature-block';
 import { CuttingWordsRow } from './cutting-words/cutting-words-row';
 import { DeathSaves } from './death-saves/death-saves';
 import { TargetBar } from './target-mode/target-bar';
+import { BesideNote } from './theatre/beside-note';
 
 /** What `CombatActions` reads of the view and the actions it calls. */
 export type CombatActionsReads = Pick<
@@ -74,6 +75,7 @@ export type CombatActionsReads = Pick<
   | 'stayForm'
   | 'takeExtra'
   | 'targeting'
+  | 'state'
   | 'theatre'
   | 'useFeature'
   | 'useRage'
@@ -87,6 +89,7 @@ export type CombatActionsReads = Pick<
   selector: 'app-combat-actions',
   imports: [
     ActionGroups,
+    BesideNote,
     BeastTraits,
     CommandedRows,
     CreatureBlock,

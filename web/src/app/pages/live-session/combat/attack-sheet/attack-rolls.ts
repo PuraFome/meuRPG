@@ -18,6 +18,7 @@ import type {
 import { creatureRefusal } from '../../../../core/combat/commanded-words';
 import { stageOfAnswer } from '../../../../core/combat/attack-flow';
 import type { CombatClient } from '../../../../core/combat/combat-client';
+import type { DistanceRow } from '../../../../core/combat/reach-mark';
 import { attackResult } from '../../../../core/combat/combat-client-wire';
 import type {
   AttackDie,
@@ -88,6 +89,8 @@ export class AttackRolls {
       readonly attack: Attack;
       readonly name: string;
       readonly modeChoice: () => ModeChoice | undefined;
+      /** Without a map: how far the target is, as the sheet shows it, and from where the range ends when it says beyond. */
+      readonly distance?: () => DistanceRow | null;
       /** The damage figure chosen; `undefined` for an attack with none to choose. */
       readonly figure?: () => DamageFigureKind | undefined;
       /** The power attack trade ticked on this roll. */
@@ -133,8 +136,11 @@ export class AttackRolls {
       async () => {
         const spend = this.host.fav?.spend() ?? false;
         const mode = spend ? undefined : this.host.modeChoice();
+        const row = this.host.distance?.() ?? null;
+        const distance = row?.value;
         const key = this.attackKeys.keyFor({
           id,
+          distance,
           die,
           mode,
           extra,
@@ -148,7 +154,8 @@ export class AttackRolls {
         const res = await this.host.warning.send(
           () =>
             combatSubject(data.state.encounter(), data.attackerId, this.host.name, {
-              targets: data.targets,
+              targets: this.s.far().targets,
+              beyondFt: () => row?.beyondFt,
             }),
           key,
           (confirmedRules, sendKey) =>
@@ -166,6 +173,7 @@ export class AttackRolls {
               data.catchWindowId ?? '',
               {
                 ...attackEffects(data, extra, maneuverKey, trade, spend, this.host.figure?.()),
+                ...(distance ? { distance } : {}),
                 ...(dup ? { duplicateD20Face: dup } : {}),
                 confirmedRules,
               },
@@ -176,6 +184,7 @@ export class AttackRolls {
         }
         this.host.duplicates?.succeeded(id);
         data.state.apply(res.encounter);
+        this.s.nowBeside.set(false);
         this.host.trade.made.set(trade ?? null);
         // The roll is made (or held for a question): the Inspiração is spent, so the box unticks and who has it is read again.
         this.host.fav?.spent();
@@ -210,7 +219,12 @@ export class AttackRolls {
     readonly roll: AttackRoll;
     readonly pending: PendingDamage | undefined;
     readonly held?: HeldRollOffer;
+    readonly nowBeside?: boolean;
   }): void {
+    // A held roll's answer may say it no more: the two were already put together by the first one.
+    if (res.nowBeside) {
+      this.s.nowBeside.set(true);
+    }
     this.s.roll.set(res.roll);
     this.s.pending.set(res.pending ?? null);
     this.question.ask(res.held);

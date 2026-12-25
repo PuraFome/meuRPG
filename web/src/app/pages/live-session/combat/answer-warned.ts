@@ -13,6 +13,8 @@ export interface WindowAnswer {
   readonly window: ReactionWindow;
   readonly answer: ReactionAnswer;
   readonly key: string;
+  /** Without a map: from where the range ends for a creature said to be beyond it (the warning's line). */
+  readonly beyondFt?: (targetId: string) => number | null | undefined;
 }
 
 /**
@@ -28,7 +30,7 @@ export function answerWarned(
 ): Promise<AnswerResult | RuleCancelled> {
   const { campaignId, encounterId, window, answer } = sent;
   return warning.send(
-    () => combatSubject(encounter(), window.reactorId, what),
+    () => combatSubject(encounter(), window.reactorId, what, { beyondFt: sent.beyondFt }),
     sent.key,
     (rules, key) =>
       attacks.answerReaction(

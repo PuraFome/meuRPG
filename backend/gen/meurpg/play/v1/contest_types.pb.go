@@ -2948,8 +2948,11 @@ type GroupCheckMemberView struct {
 	// Why, when `auto_fail`, for the master alone as it is: by name, the first the character has of "Paralisado", "Atordoado",
 	// "Inconsciente", "Petrificado" and "A 0 pontos de vida" (no "Inconsciente" for 0 hit points alone). Empty otherwise.
 	AutoFailReasonPt string `protobuf:"bytes,8,opt,name=auto_fail_reason_pt,json=autoFailReasonPt,proto3" json:"auto_fail_reason_pt,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// How this member's roll will be made, and why (`notes`), for the master alone, while the member has not answered: the
+	// master who types the dice for a player types as many as the mode asks. Unset in every other copy.
+	MasterOption  *CheckOption `protobuf:"bytes,9,opt,name=master_option,json=masterOption,proto3" json:"master_option,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GroupCheckMemberView) Reset() {
@@ -3036,6 +3039,13 @@ func (x *GroupCheckMemberView) GetAutoFailReasonPt() string {
 		return x.AutoFailReasonPt
 	}
 	return ""
+}
+
+func (x *GroupCheckMemberView) GetMasterOption() *CheckOption {
+	if x != nil {
+		return x.MasterOption
+	}
+	return nil
 }
 
 // GroupCheckView is a group check as the caller reads it.
@@ -3453,7 +3463,7 @@ const file_meurpg_play_v1_contest_types_proto_rawDesc = "" +
 	"\tsuggested\x18\x03 \x01(\bR\tsuggested\x12@\n" +
 	"\x06reason\x18\x04 \x01(\x0e2(.meurpg.play.v1.SurpriseSuggestionReasonR\x06reason\x122\n" +
 	"\x06hiders\x18\x05 \x03(\v2\x1a.meurpg.play.v1.HiderTotalR\x06hiders\x12\x1c\n" +
-	"\tsurprised\x18\x06 \x01(\bR\tsurprised\"\x9f\x02\n" +
+	"\tsurprised\x18\x06 \x01(\bR\tsurprised\"\xe1\x02\n" +
 	"\x14GroupCheckMemberView\x12!\n" +
 	"\fcharacter_id\x18\x01 \x01(\tR\vcharacterId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -3462,7 +3472,8 @@ const file_meurpg_play_v1_contest_types_proto_rawDesc = "" +
 	"\fpassed_known\x18\x05 \x01(\bR\vpassedKnown\x12\x16\n" +
 	"\x06passed\x18\x06 \x01(\bR\x06passed\x12\x1b\n" +
 	"\tauto_fail\x18\a \x01(\bR\bautoFail\x12-\n" +
-	"\x13auto_fail_reason_pt\x18\b \x01(\tR\x10autoFailReasonPt\"\xc0\x04\n" +
+	"\x13auto_fail_reason_pt\x18\b \x01(\tR\x10autoFailReasonPt\x12@\n" +
+	"\rmaster_option\x18\t \x01(\v2\x1b.meurpg.play.v1.CheckOptionR\fmasterOption\"\xc0\x04\n" +
 	"\x0eGroupCheckView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tskill_key\x18\x02 \x01(\tR\bskillKey\x12\"\n" +
@@ -3703,15 +3714,16 @@ var file_meurpg_play_v1_contest_types_proto_depIdxs = []int32{
 	14, // 42: meurpg.play.v1.SurpriseSuggestion.reason:type_name -> meurpg.play.v1.SurpriseSuggestionReason
 	33, // 43: meurpg.play.v1.SurpriseSuggestion.hiders:type_name -> meurpg.play.v1.HiderTotal
 	17, // 44: meurpg.play.v1.GroupCheckMemberView.roll:type_name -> meurpg.play.v1.CheckRoll
-	35, // 45: meurpg.play.v1.GroupCheckView.members:type_name -> meurpg.play.v1.GroupCheckMemberView
-	39, // 46: meurpg.play.v1.GroupCheckView.created_at:type_name -> google.protobuf.Timestamp
-	18, // 47: meurpg.play.v1.GroupCheckView.your_option:type_name -> meurpg.play.v1.CheckOption
-	15, // 48: meurpg.play.v1.CombatLogContest.line:type_name -> meurpg.play.v1.ContestLogLine
-	49, // [49:49] is the sub-list for method output_type
-	49, // [49:49] is the sub-list for method input_type
-	49, // [49:49] is the sub-list for extension type_name
-	49, // [49:49] is the sub-list for extension extendee
-	0,  // [0:49] is the sub-list for field type_name
+	18, // 45: meurpg.play.v1.GroupCheckMemberView.master_option:type_name -> meurpg.play.v1.CheckOption
+	35, // 46: meurpg.play.v1.GroupCheckView.members:type_name -> meurpg.play.v1.GroupCheckMemberView
+	39, // 47: meurpg.play.v1.GroupCheckView.created_at:type_name -> google.protobuf.Timestamp
+	18, // 48: meurpg.play.v1.GroupCheckView.your_option:type_name -> meurpg.play.v1.CheckOption
+	15, // 49: meurpg.play.v1.CombatLogContest.line:type_name -> meurpg.play.v1.ContestLogLine
+	50, // [50:50] is the sub-list for method output_type
+	50, // [50:50] is the sub-list for method input_type
+	50, // [50:50] is the sub-list for extension type_name
+	50, // [50:50] is the sub-list for extension extendee
+	0,  // [0:50] is the sub-list for field type_name
 }
 
 func init() { file_meurpg_play_v1_contest_types_proto_init() }

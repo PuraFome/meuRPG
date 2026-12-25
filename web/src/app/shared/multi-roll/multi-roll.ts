@@ -93,6 +93,9 @@ export class MultiRoll {
   /** The sheet's scrolling body: "Digitar o resultado" scrolls it, and it alone, until the fields are in view. */
   readonly scrollBody = input<HTMLElement | null>(null);
   readonly typing = model(false);
+  /** The answer's buttons stay at the bottom of the sheet that scrolls, and typing opens on them; on a short phone the
+   * fields and the total share one row (the attack sheet of a combat without a map). */
+  readonly sticky = input(false);
   /** What "Digitar o resultado" brings into view and focuses instead of the first field. */
   readonly leadIn = input<(() => void) | null>(null);
 
@@ -158,6 +161,9 @@ export class MultiRoll {
     this.typing.set(true);
     afterNextRender(
       () => {
+        if (this.sticky()) {
+          this.host.nativeElement.scrollIntoView({ block: 'end' });
+        }
         const lead = this.leadIn();
         if (lead) {
           lead();
@@ -169,7 +175,7 @@ export class MultiRoll {
           // `scrollIntoView` would also scroll the ancestors that hide their overflow: the head would leave the screen.
           body.scrollTop += fields.getBoundingClientRect().top - body.getBoundingClientRect().top;
         }
-        this.inputs()[0]?.nativeElement.focus({ preventScroll: !!body });
+        this.inputs()[0]?.nativeElement.focus({ preventScroll: this.sticky() || !!body });
       },
       { injector: this.injector },
     );
@@ -177,6 +183,12 @@ export class MultiRoll {
 
   protected onType(key: string, event: Event): void {
     this.texts.update((t) => ({ ...t, [key]: (event.target as HTMLInputElement).value }));
+    // The error text adds height at the end of the form: bring it above the buttons that stay at the foot.
+    if (this.sticky() && this.anyInvalid()) {
+      afterNextRender(() => this.host.nativeElement.scrollIntoView({ block: 'end' }), {
+        injector: this.injector,
+      });
+    }
   }
 
   protected rangeText(f: RollField): string {
