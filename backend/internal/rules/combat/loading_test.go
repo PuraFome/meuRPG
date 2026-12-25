@@ -11,6 +11,7 @@ func TestLoadingSpent(t *testing.T) {
 	club := LoadingLine{Key: light.Key + ":melee"}
 	repeating := LoadingLine{Key: light.Key, Properties: []string{loadingProperty}} // the infusion fires no ammunition
 	second := LoadingLine{Key: "spell:x@equipment:crossbow-light", Weapon: light.Key, Ammunition: light.Ammunition, Properties: light.Properties}
+	table := LoadingLine{Key: "weapon:blowgun-table", Properties: []string{loadingProperty}} // the table's own weapon, no ammunition line
 	shot := Shot{Key: light.Key}
 	for name, tc := range map[string]struct {
 		lines []LoadingLine
@@ -29,6 +30,7 @@ func TestLoadingSpent(t *testing.T) {
 		"the line of a weapon already shot":  {[]LoadingLine{light, second}, second, []Shot{shot}, true},
 		"the improvised line":                {[]LoadingLine{light, club}, club, []Shot{shot}, false},
 		"the improvised line does not count": {[]LoadingLine{light, club}, light, []Shot{{Key: club.Key}}, false},
+		"a table's weapon with loading":     {[]LoadingLine{table}, table, []Shot{{Key: table.Key}}, true},
 		"the repeating infusion":             {[]LoadingLine{repeating}, repeating, []Shot{shot}, false},
 	} {
 		if got := LoadingSpent(tc.lines, tc.line, tc.shots); got != tc.want {

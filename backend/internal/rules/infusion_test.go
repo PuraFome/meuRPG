@@ -421,6 +421,22 @@ func TestTheRepeatingWeaponHasNoAmmunitionKeyAndTheRestStays(t *testing.T) {
 	}
 }
 
+func TestTheRepeatingWeaponIgnoresTheLoadingProperty(t *testing.T) {
+	t.Parallel()
+	const crossbow, loading = "equipment:crossbow-light", "weapon-property:loading"
+	c := withOverlay(t, infusionRulesOverlay())
+	b := infBuild(5, infAll...)
+	b.Weapons = []string{crossbow}
+	if a, _ := attackOf(Derive(b, c), crossbow); !slices.Contains(a.Properties, loading) {
+		t.Fatalf("the crossbow's properties without the infusion = %v, want loading", a.Properties)
+	}
+	b.Infusions = []InfusionRecord{infRec("r1", infCesto, crossbow)}
+	a, _ := attackOf(Derive(b, c), crossbow)
+	if slices.Contains(a.Properties, loading) || !slices.Contains(a.Properties, weaponPropertyAmmunition) {
+		t.Errorf("the repeating crossbow's properties = %v, want all but loading", a.Properties)
+	}
+}
+
 func TestTheSpellFocusAddsToTheSpellAttackAndLeavesTheWeaponAlone(t *testing.T) {
 	t.Parallel()
 	c := withOverlay(t, infusionRulesOverlay())
