@@ -78,53 +78,69 @@ func TestOpportunityOfferSaysTheModeTheRollTakes(t *testing.T) {
 		want  playv1.RollMode
 	}{
 		{"plain", func(t *testing.T) modeOffer {
+			t.Helper()
 			return goblinOffer(t, 0, func(*cave, *playv1.Encounter) {})
 		}, normalMode},
 		{"a prone mover, beside the square it left", func(t *testing.T) modeOffer {
+			t.Helper()
 			return goblinOffer(t, 1, func(c *cave, e *playv1.Encounter) { c.setConditions(t, e, "Toren", proneKey) })
 		}, advantageMode},
 		{"a blinded reactor", func(t *testing.T) modeOffer {
+			t.Helper()
 			// An ooze keeps the offer blinded: its blindsight still senses the mover.
 			return monsterOffer(t, "monster:gray-ooze", 1, func(c *cave, e *playv1.Encounter, ooze string) {
 				c.setConditions(t, e, ooze, "condition:blinded")
 			})
 		}, disadvantageMode},
 		{"a prone mover and a poisoned reactor", func(t *testing.T) modeOffer {
+			t.Helper()
 			return goblinOffer(t, 2, func(c *cave, e *playv1.Encounter) {
 				c.setConditions(t, e, "Toren", proneKey)
 				c.setConditions(t, e, "Goblin 1", "condition:poisoned")
 			})
 		}, normalMode},
 		{"a mover that ended far", func(t *testing.T) modeOffer {
+			t.Helper()
 			return goblinOffer(t, 1, func(c *cave, e *playv1.Encounter) {
 				c.setConditions(t, e, "Toren", proneKey)
 				c.mustMove(t, c.master, "Toren", 3, 6)
 			})
 		}, advantageMode},
 		{"an ally beside the square it left", func(t *testing.T) modeOffer {
+			t.Helper()
 			return monsterOffer(t, "monster:wolf", 1, func(*cave, *playv1.Encounter, string) {})
 		}, advantageMode},
 		{"a weapon that can be thrown", func(t *testing.T) modeOffer {
+			t.Helper()
 			return monsterOffer(t, "monster:guard", 1, func(c *cave, e *playv1.Encounter, _ string) {
 				c.setConditions(t, e, "Toren", proneKey)
 			})
 		}, advantageMode},
 		{"a mounted mover", func(t *testing.T) modeOffer {
+			t.Helper()
 			c, _ := mountLeaves(t)
 			e := c.get(t, c.master)
 			c.setConditions(t, e, "Ogro", proneKey)
 			return modeOffer{a: c.armed, e: e, u: c.master, reactor: "Goblin 1", mover: "Ogro", sources: 1}
 		}, advantageMode},
 		{"offered by hand", func(t *testing.T) modeOffer {
+			t.Helper()
 			c := newCave(t)
 			e := c.oppFight(t)
 			c.mustOffer(t, e, "Toren", "Goblin 1")
 			c.setConditions(t, e, "Toren", proneKey)
 			return modeOffer{a: c.armed, e: e, u: c.master, reactor: "Goblin 1", mover: "Toren", sources: 1}
 		}, advantageMode},
-		{"without a map, beside", func(t *testing.T) modeOffer { return theatreOffer(t, 1, true) }, advantageMode},
-		{"without a map, not beside", func(t *testing.T) modeOffer { return theatreOffer(t, 1, false) }, advantageMode},
+		{"without a map, beside", func(t *testing.T) modeOffer {
+			t.Helper()
+			return theatreOffer(t, 1, true)
+		}, advantageMode},
+		{"without a map, not beside", func(t *testing.T) modeOffer {
+			t.Helper()
+			return theatreOffer(t, 1, false)
+		}, advantageMode},
 		{"without a map, a reach weapon not beside", func(t *testing.T) modeOffer {
+			t.Helper()
 			a := newArmedWith(t, func(a *armed) {
 				a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:fighter", "race:human", 2, abilities(16, 13, 14, 10, 8), []string{"equipment:glaive"}, nil)
 				a.pens = a.ana.hero(t, a.campaignID, "Pensantus", "class:fighter", "race:human", 2, abilities(16, 13, 14, 10, 8), []string{battleaxe}, nil)
@@ -133,6 +149,7 @@ func TestOpportunityOfferSaysTheModeTheRollTakes(t *testing.T) {
 			return theatreLeaves(t, a, 1, false)
 		}, disadvantageMode},
 		{"a source the reactor's player does not see", func(t *testing.T) modeOffer {
+			t.Helper()
 			a := newMarkCasters(t, &tableMod{
 				Kind: rulesv1.TableEffectModifierKind_TABLE_EFFECT_MODIFIER_KIND_ATTACK_DISADVANTAGE,
 			})
