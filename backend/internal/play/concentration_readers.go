@@ -4,11 +4,16 @@ import (
 	"context"
 	"slices"
 
+	"connectrpc.com/connect"
+
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/crossing"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
 // Who a change of a combat is told to, player by player: each effect, condition, number, area and wait it changes is asked
@@ -62,7 +67,7 @@ func (r endReaders) users(cs []playdb.Combatant, f *fogSight) (all bool, users [
 		seen = append(seen, reactor)
 	}
 	for _, c := range seen {
-		if now, ok := combatantByID(cs, c.ID); ok {
+		if now, ok := combatantByID(cs, c.ID); ok && c.EncounterID == "" { // named by its id alone
 			c = now
 		}
 		switch {
@@ -148,6 +153,10 @@ type endState struct {
 	waits []playdb.ReactionWindow // the windows that hold the combat
 	holds []playdb.CombatHold
 	undo  bool // the state an undo leaves, that of an asked save apart
+	// Read at the two ends of an undo: who hides, the vitals of the players' characters by combatant, the death saves' rule.
+	hiding       []playdb.CombatHiding
+	vitals       map[string]*playv1.CharacterVitals
+	deathsHidden bool
 }
 
 func readEndState(ctx context.Context, c *combatTx) (st endState, err error) {
@@ -168,21 +177,51 @@ func readEndState(ctx context.Context, c *combatTx) (st endState, err error) {
 	return st, err
 }
 
-// windowsOnlyIn are the windows of a that b does not have.
-func windowsOnlyIn(a, b []playdb.ReactionWindow) []playdb.ReactionWindow {
-	return slices.DeleteFunc(slices.Clone(a), func(w playdb.ReactionWindow) bool {
-		return slices.ContainsFunc(b, func(o playdb.ReactionWindow) bool { return o.ID == w.ID })
-	})
+// readUndoState is readEndState with what else the two ends of an undo compare.
+func (s *Service) readUndoState(ctx context.Context, c *combatTx) (st endState, err error) {
+	if st, err = readEndState(ctx, c); err != nil {
+		return st, err
+	}
+	st.deathsHidden, st.vitals = c.rules.DeathSavesHidden, map[string]*playv1.CharacterVitals{}
+	if st.hiding, err = c.q.ListHiding(ctx, c.enc.ID); err != nil {
+		return st, err
+	}
+	for _, who := range st.cs {
+		if who.Kind == kindPlayer {
+			st.vitals[who.ID], err = s.vitals.GetVitalsTx(ctx, c.tx, c.session.CampaignID, who.CharacterID)
+			if err != nil && connect.CodeOf(err) != connect.CodeNotFound { // one in the reserve has none to read
+				return st, err
+			}
+		}
+	}
+	return st, nil
+}
+
+// readings says what those who see a combatant read of it in the state; rows are the effect rows that came or went.
+func (st endState) readings(rows []playdb.CombatantState) func(playdb.Combatant) crossing.Reading {
+	v := viewerOf(authz.Membership{}) // nobody's own: what the others read
+	v.hideDeath = st.deathsHidden
+	return func(c playdb.Combatant) crossing.Reading {
+		p := publicCombatant(c, st.rows, v, false)
+		p.Conditions = othersConditions(c, rows)
+		p.Col, p.Row = conv.OrZero(c.GridCol), conv.OrZero(c.GridRow)
+		mountFor(p, c, st.cs, v)
+		characterFormsFor(p, c, st.vitals[c.ID], false)
+		p.State = stateWordFor(p.State, c, v, st.vitals[c.ID])
+		return crossing.ReadingOf(p, c.Hidden)
+	}
 }
 
 // changedReaders are who reads the difference between two states of a combat, the creature skip apart.
 func (s *Service) changedReaders(ctx context.Context, c *combatTx, was, is endState, skip string) (endReaders, error) {
-	out := endReaders{waits: append(windowsOnlyIn(was.waits, is.waits), windowsOnlyIn(is.waits, was.waits)...)}
+	out := endReaders{waits: crossing.Changed(was.waits, is.waits, func(w playdb.ReactionWindow) string { return w.ID })}
 	content, err := s.contentOf(ctx, c)
 	if err != nil {
 		return out, err
 	}
-	rows := append(rowsOnlyIn(was.rows, is.rows), rowsOnlyIn(is.rows, was.rows)...)
+	rows := crossing.Changed(was.rows, is.rows, func(st playdb.CombatantState) [2]any {
+		return [2]any{st.ID, conv.OrZero(st.EndsRound)}
+	})
 	for _, st := range rows {
 		now, ok := combatantByID(is.cs, st.CombatantID)
 		who := now
@@ -193,13 +232,13 @@ func (s *Service) changedReaders(ctx context.Context, c *combatTx, was, is endSt
 			out.add(s.rowReaders(content, st, who, now.Conditions))
 		}
 	}
-	out.add(creatureReaders(was.cs, is.cs, rows, skip))
+	out.add(creatureReaders(was, is, rows, skip))
 	err = c.crossedReaders(ctx, &out, was, is, skip)
 	return out, err
 }
 
-// crossedReaders adds who reads the areas a creature came into or left and the grapples that came or went. After an undo
-// other than an asked save's, the area of a caster its player does not see is read only when it does something to the creature.
+// crossedReaders adds who reads the areas a creature came into or left and the grapples that came or went. Where is.undo is
+// set, the area of a caster its player does not see is read only when it does something to the creature.
 func (c *combatTx) crossedReaders(ctx context.Context, out *endReaders, was, is endState, skip string) (err error) {
 	board := boardOf(c.enc)
 	stands := func(st endState) []crossing.Pair[*zone, playdb.Combatant] {
@@ -257,39 +296,38 @@ func othersConditions(c playdb.Combatant, rows []playdb.CombatantState) []string
 	return slices.DeleteFunc(withoutOwnerOnly(c.Conditions), func(k string) bool { return given(k, true) && !given(k, false) })
 }
 
-// creatureReaders are who reads what changed on the combatants themselves: the ones that left or came back, the conditions
-// with an outward sign and the numbers their own player reads. rows are the effect rows that came or went.
-func creatureReaders(was, is []playdb.Combatant, rows []playdb.CombatantState, skip string) (out endReaders) {
-	for _, old := range was {
-		now, ok := combatantByID(is, old.ID)
-		switch {
-		case old.ID == skip:
-		case !ok:
-			out.seen = append(out.seen, old)
-		default:
-			if !slices.Equal(othersConditions(old, rows), othersConditions(now, rows)) {
-				out.seen = append(out.seen, now)
-			}
-			if ownNumbersChanged(old, now) {
-				out.own = append(out.own, now)
-			}
-		}
-	}
-	for _, now := range is {
-		if _, ok := combatantByID(was, now.ID); !ok && now.ID != skip {
-			out.seen = append(out.seen, now)
+// creatureReaders are who reads what changed on the combatants themselves: each one whose reading differs between the two
+// states, as it stood in its own, and what its own player reads of it, the numbers and the hiding. rows are the effect rows
+// that came or went.
+func creatureReaders(was, is endState, rows []playdb.CombatantState, skip string) (out endReaders) {
+	out.seen = crossing.Differing(was.cs, is.cs, func(c playdb.Combatant) string { return c.ID }, skip, was.readings(rows), is.readings(rows))
+	for _, old := range was.cs {
+		now, ok := combatantByID(is.cs, old.ID)
+		hides := isHidden(was.hiding, old.ID) != isHidden(is.hiding, old.ID)
+		if ok && old.ID != skip && (hides || ownNumbersChanged(old, now)) {
+			out.own = append(out.own, now)
 		}
 	}
 	return out
 }
 
-// rowsOnlyIn are the effect rows of a that b does not have as they are.
-func rowsOnlyIn(a, b []playdb.CombatantState) []playdb.CombatantState {
-	return slices.DeleteFunc(slices.Clone(a), func(st playdb.CombatantState) bool {
-		return slices.ContainsFunc(b, func(o playdb.CombatantState) bool {
-			return o.ID == st.ID && conv.OrZero(o.EndsRound) == conv.OrZero(st.EndsRound)
-		})
-	})
+// turnReaders are those whose players read what a combatant has used of its turn, where it differs between the two states:
+// its own, the ones in a joint turn with it and the rider of a controlled mount.
+func turnReaders(e playdb.Encounter, was, is endState, skip string) (out []playdb.Combatant) {
+	used := func(c playdb.Combatant) crossing.Reading {
+		p := &playv1.Combatant{Id: c.ID}
+		shareEconomy(p, c, grid.SurfaceFloor)
+		return crossing.ReadingOf(p, c.Hidden)
+	}
+	for _, c := range crossing.Differing(was.cs, is.cs, func(c playdb.Combatant) string { return c.ID }, skip, used, used) {
+		joint := inParty(c) && !c.ActsOnOwnerBonus && inTurn(e, c)
+		for _, o := range is.cs {
+			if o.ID == c.ID || joint && inTurn(e, o) || c.MountKind == mountKindControlled && conv.OrZero(o.MountedOnID) == c.ID {
+				out = append(out, o)
+			}
+		}
+	}
+	return out
 }
 
 // characterEffectOfRow is what of a row in a combat says who reads it, as on a character outside one.
@@ -328,5 +366,6 @@ func ownNumbersChanged(a, b playdb.Combatant) bool {
 	return !slices.Equal(a.Conditions, b.Conditions) || a.EffectAcBonus != b.EffectAcBonus || a.EffectSpeedPct != b.EffectSpeedPct ||
 		a.EffectSpeedAddFt != b.EffectSpeedAddFt || a.EffectNoAction != b.EffectNoAction || a.EffectNoReaction != b.EffectNoReaction ||
 		a.EffectNoMove != b.EffectNoMove || conv.OrZero(a.MageArmorAc) != conv.OrZero(b.MageArmorAc) ||
-		a.HpMaxBonus != b.HpMaxBonus || conv.OrZero(a.HpCurrent) != conv.OrZero(b.HpCurrent) || conv.OrZero(a.HpMax) != conv.OrZero(b.HpMax) || conv.OrZero(a.HpTemp) != conv.OrZero(b.HpTemp)
+		a.HpMaxBonus != b.HpMaxBonus || conv.OrZero(a.HpCurrent) != conv.OrZero(b.HpCurrent) ||
+		conv.OrZero(a.HpMax) != conv.OrZero(b.HpMax) || conv.OrZero(a.HpTemp) != conv.OrZero(b.HpTemp)
 }

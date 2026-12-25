@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 )
 
@@ -32,6 +33,29 @@ func TestFelt(t *testing.T) {
 	} {
 		if got := Felt(tc.d, tc.listed, tc.spared); got != tc.want {
 			t.Errorf("%s: Felt() = %v, want %v", name, got, tc.want)
+		}
+	}
+}
+
+func TestDifferingAreTheCreaturesReadOtherwise(t *testing.T) {
+	word := func(state playv1.CombatantState, hidden bool) func(string) Reading {
+		return func(id string) Reading { return ReadingOf(&playv1.Combatant{Id: id, State: state}, hidden) }
+	}
+	self := func(id string) string { return id }
+	hurt, down := playv1.CombatantState_COMBATANT_STATE_HURT, playv1.CombatantState_COMBATANT_STATE_DOWN
+	for name, tc := range map[string]struct {
+		was, is     []string
+		wasAs, isAs func(string) Reading
+		want        []string
+	}{
+		"read the same":             {was: []string{"a"}, is: []string{"a"}, wasAs: word(hurt, false), isAs: word(hurt, false)},
+		"another word, both sides":  {was: []string{"a"}, is: []string{"a"}, wasAs: word(hurt, false), isAs: word(down, false), want: []string{"a", "a"}},
+		"a hidden one that changed": {was: []string{"a"}, is: []string{"a"}, wasAs: word(hurt, true), isAs: word(down, true)},
+		"the one skipped":           {was: []string{"skipped"}, wasAs: word(hurt, false)},
+		"one that left and came":    {was: []string{"a"}, is: []string{"b"}, wasAs: word(hurt, false), isAs: word(hurt, false), want: []string{"a", "b"}},
+	} {
+		if got := Differing(tc.was, tc.is, self, "skipped", tc.wasAs, tc.isAs); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: Differing() = %v, want %v", name, got, tc.want)
 		}
 	}
 }

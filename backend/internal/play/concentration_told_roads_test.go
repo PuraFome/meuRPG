@@ -259,17 +259,17 @@ func TestAMoveThatOpensAWaitTellsWhoReadsIt(t *testing.T) {
 	}
 }
 
-// After an undo on a fog map, the area of a hidden caster is told to who stands in it only when it does something to them; the undo of an
-// asked save tells them of any area.
+// On a fog map, the undo of a condition tells the area of a hidden caster to who stands in it when it does something to them;
+// the undo of an asked save asks every area.
 func TestTheUndoOfAHiddenCastersAreaTellsWhoItActsOn(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
 		road, spell, told string // the spell "" is Silence
 	}{
-		"an area that does nothing to who stands in it": {road: "a condition", spell: "spell:moonbeam"},
-		"an area that does something":                   {road: "a condition", told: "caio"},
-		"an asked save, an area that does nothing":      {road: "an asked save", spell: "spell:moonbeam", told: "caio"},
-		"an asked save, an area that does something":    {road: "an asked save", told: "caio"},
+		"an area that does nothing to who stands in it":                      {road: "a condition", spell: "spell:moonbeam"},
+		"an area that does something":                                        {road: "a condition", told: "caio"},
+		"the undo of an asked save asks every area, one that does nothing":   {road: "an asked save", spell: "spell:moonbeam", told: "caio"},
+		"the undo of an asked save asks every area, one that does something": {road: "an asked save", told: "caio"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -359,7 +359,7 @@ func TestTheHitPointsOfAnOwnCreatureAreReadByItsPlayer(t *testing.T) {
 	was := playdb.Combatant{ID: "creature", Kind: kindNPC, Hidden: true, UserID: new("caio"), HpCurrent: new(int32(3))}
 	is := was
 	is.HpCurrent = new(int32(9))
-	got := creatureReaders([]playdb.Combatant{was}, []playdb.Combatant{is}, nil, "")
+	got := creatureReaders(endState{cs: []playdb.Combatant{was}}, endState{cs: []playdb.Combatant{is}}, nil, "")
 	if len(got.own) != 1 || got.own[0].ID != "creature" {
 		t.Errorf("creatureReaders() own = %v, want the creature", got.own)
 	}
