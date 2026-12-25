@@ -25,6 +25,7 @@ import { type ThrownAttack } from './attack-sheet/attack-sheet-data';
 import type { AttackSheetData } from './attack-sheet/attack-sheet-types';
 import { type CastMapData } from './cast-sheet/cast-sheet';
 import type { TargetFlow } from './target-mode/target-flow';
+import type { ZoneMoveSheetData } from './zone-move/zone-move-sheet';
 
 /** The sheet for a combatant of the Attack action: which attack, and what turns it into a reaction, a resume or a held roll. */
 export interface AttackOpen {
@@ -121,4 +122,15 @@ export function liveOptionsOf(
     const acts = ctx.own()?.id === id || (ctx.isMaster() && ctx.subject()?.id === id);
     return acts ? ctx.options() : null;
   };
+}
+
+/** Who moves a zone: the player, the master for himself, or the master with the economy of the character he acts for. */
+export function zoneMoverOf(
+  ctx: CombatSheetsContext,
+  byCaster: boolean,
+): ZoneMoveSheetData['mover'] {
+  if (!ctx.isMaster()) {
+    return 'player';
+  }
+  return byCaster ? 'actFor' : 'master';
 }

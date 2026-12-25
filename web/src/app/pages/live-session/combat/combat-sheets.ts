@@ -36,6 +36,7 @@ import {
   aimsOnMap,
   isPlaced,
   liveOptionsOf,
+  zoneMoverOf,
 } from './combat-sheets-context';
 import { ReactionSheets } from './reaction-sheets';
 import { ReleaseSheets } from './release-sheets';
@@ -376,7 +377,7 @@ export class CombatSheets {
       campaignId: this.ctx.campaignId(),
       encounterId: e.id,
       zoneId,
-      mover: this.mover(byCaster),
+      mover: zoneMoverOf(this.ctx, byCaster),
       map,
       state: this.ctx.state(),
     };
@@ -395,13 +396,6 @@ export class CombatSheets {
       },
     ).subscribe({ complete: onClosed });
     return true;
-  }
-
-  private mover(byCaster: boolean): ZoneMoveSheetData['mover'] {
-    if (!this.ctx.isMaster()) {
-      return 'player';
-    }
-    return byCaster ? 'actFor' : 'master';
   }
 
   private isSummon(key: string, grantedBy = ''): Promise<boolean> {
