@@ -351,6 +351,15 @@ A window the reactor can no longer use closes by itself (the Hellish Rebuke's se
 A dismount window that closes this way throws its rider (`fallWithWindow`), because nobody is left to answer it.
 Ending the combat discards every window and held action.
 
+## One question after another (client side)
+
+A player has one question sheet at a time.
+A sheet is settled when it shows its result, when its window is gone, or when it passed by itself.
+A settled sheet closes when another window waits for this player, and that one opens.
+With no other window it stays until "Fechar".
+A sheet is not settled while it has a question to answer, a call on its way, the monk's throw back, a roll held for a question or a damage still to roll.
+The rule holds for the reaction, the reaction feature, the readied action and the effect's saving throw (`combat/settled-sheet.ts`).
+
 ## The automatic pass (client side)
 
 An optional reaction a player does not answer passes after 30 seconds.

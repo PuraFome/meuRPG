@@ -252,6 +252,7 @@ export class ReadiedWindowSheet {
     rays: () => this.roll()?.kind === 'rays',
     target: () => releaseTarget(this.target(), this.release().chosen),
     giveBack: () => this.givenBack.take(),
+    gone: () => this.gone(),
   });
   /** A roll the server dropped after holding it gives its step back. */
   protected readonly givenBack: ReadiedGiveBack = new ReadiedGiveBack({

@@ -1461,6 +1461,9 @@ A saving throw of an effect or of concentration that a creature of the master's 
 The master answers for every NPC, and may answer for a player (the prompt says so).
 There is no "Pular": every window is answered with "Usar" or "Deixar passar", or it closes by itself and says why, only to its own reactor (the reactor spent its reaction, can no longer act, or what it would react to is gone).
 What a paid reaction bought stays when the reactor can no longer act: the Hellish Rebuke still asks for the saving throw, and Deflect Missiles keeps the reduction; only the throw back is lost.
+A new question to a player is on top when it comes.
+The sheet of a question already answered, or gone, then closes; with no other question it stays until "Fechar".
+A question still to answer, a call on its way, the monk's throw back, a roll held for a question and a damage still to roll keep their sheet and what was typed in it; the new question opens after.
 
 | Reaction | What it does (SRD 5.1) |
 | --- | --- |

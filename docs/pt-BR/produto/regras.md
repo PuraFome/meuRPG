@@ -1461,6 +1461,9 @@ O teste de resistência de um efeito ou de concentração que uma criatura do me
 O mestre responde por todo NPC, e pode responder por um jogador (o aviso diz isso).
 Não existe "Pular": toda janela é respondida com "Usar" ou "Deixar passar", ou se fecha sozinha e diz por quê, só para o próprio reator (o reator gastou a reação, não pode mais agir, ou aquilo a que reagiria sumiu).
 O que uma reação paga comprou fica quando o reator não pode mais agir: a Repreensão Infernal ainda pede o teste de resistência, e Defletir Projéteis mantém a redução; só o arremesso de volta se perde.
+Uma pergunta nova para o jogador fica por cima quando chega.
+A folha de uma pergunta já respondida, ou que sumiu, então se fecha; sem outra pergunta, ela fica até "Fechar".
+Uma pergunta ainda por responder, uma chamada a caminho, o arremesso de volta do monge, uma rolagem que espera uma pergunta e um dano ainda por rolar mantêm a folha e o que foi digitado nela; a pergunta nova abre depois.
 
 | Reação | O que faz (SRD 5.1) |
 | --- | --- |

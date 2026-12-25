@@ -50,6 +50,53 @@ async function reactionTable(browser: Browser, name: string, withMage = false, s
   };
 }
 
+/**
+ * Pensantus concentrates on Teia and ends his turn; the Capitão hits him with the scimitar, he lets Escudo pass and the damage lands.
+ * What is left on his screen is the concentration save. `hit` makes one more attack of the Capitão, past what the turn has left.
+ */
+async function hurtTheConcentrating(m: Page, p: Page, campaignId: string): Promise<{ hit: () => Promise<string> }> {
+  let enc = await getEncounterRPC(m, campaignId);
+  const id = (label: string) => enc.combatants.find((c) => c.label === label)!.id;
+  const cast = await callRPC(p, 'meurpg.play.v1.CombatService/CastSpell', {
+    campaignId,
+    encounterId: enc.id,
+    casterId: id('Pensantus'),
+    spellKey: 'spell:web',
+    slot: { level: 2 },
+    targets: [],
+    idempotencyKey: crypto.randomUUID(),
+  });
+  expect(cast.ok(), await cast.text()).toBeTruthy();
+  enc = await combatRPC(m, 'EndTurn', { campaignId, encounterId: enc.id, expectedCombatantId: id('Pensantus') });
+  await waitForEncounterRevision([m, p], enc);
+  const hit = async (): Promise<string> => {
+    const res = await callRPC(m, 'meurpg.play.v1.CombatService/RollAttack', {
+      campaignId,
+      encounterId: enc.id,
+      attackerId: id('Capitão Goblin'),
+      attackKey: 'equipment:scimitar',
+      targetId: id('Pensantus'),
+      d20Face: 15,
+      confirmedRules: ['MASTER_RULE_ACTION_USED', 'MASTER_RULE_ATTACKS_USED'],
+      idempotencyKey: crypto.randomUUID(),
+    });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    return (await res.json()).pendingDamage.id as string;
+  };
+  const pending = await hit();
+  // Escudo asks first; he lets it pass.
+  const shield = p.getByRole('alertdialog', { name: 'Você foi atingido: usar Escudo Arcano?' });
+  await expect(shield).toBeVisible();
+  await shield.getByRole('button', { name: 'Deixar passar' }).click();
+  // The sheet closes only once AnswerReaction returns; until then the window is open and RollDamage is refused.
+  await expect(shield).toHaveCount(0);
+  const dmg = await callRPC(m, 'meurpg.play.v1.CombatService/RollDamage', { campaignId, encounterId: enc.id, pendingDamageId: pending, rollInApp: true, idempotencyKey: crypto.randomUUID() });
+  expect(dmg.ok(), await dmg.text()).toBeTruthy();
+  const apply = await callRPC(m, 'meurpg.play.v1.CombatService/ApplyPendingDamage', { campaignId, encounterId: enc.id, pendingDamageId: pending, idempotencyKey: crypto.randomUUID() });
+  expect(apply.ok(), await apply.text()).toBeTruthy();
+  return { hit };
+}
+
 /** Pensantus attacks the Mago with Raio de Fogo, typing a 10 (16 against armor class 12: Escudo would make it 17). */
 async function attackTheMage(p: Page, mage: string): Promise<ReturnType<Page['getByRole']>> {
   await p.getByRole('button', { name: 'Atacar com Raio de Fogo' }).click();
@@ -155,42 +202,7 @@ for (const showDC of [false, true]) {
         await setTableRulesRPC(m, campaignId, { showSaveDc: showDC });
         await openSessionPage(m, campaignId);
         await openSessionPage(p, campaignId);
-        let enc = await getEncounterRPC(m, campaignId);
-        const id = (label: string) => enc.combatants.find((c) => c.label === label)!.id;
-        // Pensantus concentrates on Teia and ends his turn; the Capitão hits him.
-        const cast = await callRPC(p, 'meurpg.play.v1.CombatService/CastSpell', {
-          campaignId,
-          encounterId: enc.id,
-          casterId: id('Pensantus'),
-          spellKey: 'spell:web',
-          slot: { level: 2 },
-          targets: [],
-          idempotencyKey: crypto.randomUUID(),
-        });
-        expect(cast.ok(), await cast.text()).toBeTruthy();
-        enc = await combatRPC(m, 'EndTurn', { campaignId, encounterId: enc.id, expectedCombatantId: id('Pensantus') });
-        await waitForEncounterRevision([m, p], enc);
-        const hit = await callRPC(m, 'meurpg.play.v1.CombatService/RollAttack', {
-          campaignId,
-          encounterId: enc.id,
-          attackerId: id('Capitão Goblin'),
-          attackKey: 'equipment:scimitar',
-          targetId: id('Pensantus'),
-          d20Face: 15,
-          idempotencyKey: crypto.randomUUID(),
-        });
-        expect(hit.ok(), await hit.text()).toBeTruthy();
-        const pending = (await hit.json()).pendingDamage.id as string;
-        // Escudo asks first; he lets it pass.
-        const shield = p.getByRole('alertdialog', { name: 'Você foi atingido: usar Escudo Arcano?' });
-        await expect(shield).toBeVisible();
-        await shield.getByRole('button', { name: 'Deixar passar' }).click();
-        // The sheet closes only once AnswerReaction returns; until then the window is open and RollDamage is refused.
-        await expect(shield).toHaveCount(0);
-        const dmg = await callRPC(m, 'meurpg.play.v1.CombatService/RollDamage', { campaignId, encounterId: enc.id, pendingDamageId: pending, rollInApp: true, idempotencyKey: crypto.randomUUID() });
-        expect(dmg.ok(), await dmg.text()).toBeTruthy();
-        const apply = await callRPC(m, 'meurpg.play.v1.CombatService/ApplyPendingDamage', { campaignId, encounterId: enc.id, pendingDamageId: pending, idempotencyKey: crypto.randomUUID() });
-        expect(apply.ok(), await apply.text()).toBeTruthy();
+        await hurtTheConcentrating(m, p, campaignId);
 
         // The owner's prompt, with the save the SRD asks for (Constituição, CD 10 or half the damage).
         const save = p.getByRole('alertdialog', { name: showDC ? /Concentração em risco: teste de resistência de Constituição contra CD \d+/ : /^Concentração em risco: teste de resistência de Constituição$/ });
@@ -210,3 +222,29 @@ for (const showDC of [false, true]) {
     },
   );
 }
+
+test(
+  'uma segunda pergunta toma o lugar da resposta já dada: o resultado do teste de concentração dá lugar ao aviso do Escudo',
+  { tag: ['@PM-04', '@RN-31'] },
+  async ({ browser }) => {
+    test.setTimeout(240_000);
+    const { m, p, campaignId, done } = await reactionTable(browser, 'Duas perguntas', false, { ...attackCombatSquares, 'Capitão Goblin': [6, 7] });
+    try {
+      await openSessionPage(m, campaignId);
+      await openSessionPage(p, campaignId);
+      const { hit } = await hurtTheConcentrating(m, p, campaignId);
+      const save = p.getByRole('alertdialog', { name: /^Concentração em risco: teste de resistência de Constituição/ });
+      await save.getByRole('button', { name: 'Rolar no app' }).click();
+      await expect(save.getByText(/Você (manteve|perdeu) a concentração/)).toBeVisible();
+
+      // The result is still on screen, with its "Fechar", when the Capitão hits again.
+      await hit();
+      const shield = p.getByRole('alertdialog', { name: 'Você foi atingido: usar Escudo Arcano?' });
+      await expect(shield).toBeVisible();
+      await expect(save).toHaveCount(0);
+      await expect(p.getByRole('alertdialog')).toHaveCount(1);
+    } finally {
+      await done();
+    }
+  },
+);

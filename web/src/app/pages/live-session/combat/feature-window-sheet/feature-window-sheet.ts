@@ -44,6 +44,7 @@ import { ResourcePick } from '../resource-pick/resource-pick';
 import { RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { answerWarned } from '../answer-warned';
+import { givesWayWhenSettled } from '../settled-sheet';
 
 /** How often the prompt's countdown redraws, in ms. */
 const CLOCK_TICK_MS = 1000;
@@ -257,6 +258,12 @@ export class FeatureWindowSheet {
   });
 
   constructor() {
+    givesWayWhenSettled(
+      this.sheet,
+      this.data.state,
+      () => this.data.window.id,
+      () => this.gone(),
+    );
     inject(DestroyRef).onDestroy(() => clearInterval(this.clockTimer));
     void this.read();
     // The safe answer has the focus, and its ring: the sheet opens for a keyboard-style answer.

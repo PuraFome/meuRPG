@@ -56,6 +56,7 @@ import { MultiRoll, type RollField } from '../../../../shared/multi-roll/multi-r
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
+import { givesWayWhenSettled } from '../settled-sheet';
 import { ReactionFlow } from './reaction-flow';
 import type { ReactionSheetData, ReactionSheetResult } from './reaction-sheet-data';
 import {
@@ -341,6 +342,15 @@ export class ReactionSheet {
   private readonly keepButton = viewChild('keep', { read: ElementRef<HTMLButtonElement> });
 
   constructor() {
+    // A caught missile that can still be thrown back is a question of its own.
+    givesWayWhenSettled(
+      this.sheet,
+      this.data.state,
+      () => this.asked().id,
+      () =>
+        this.stage() === 'gone' ||
+        (this.stage() === 'result' && !this.busy() && !this.throwQuestion()),
+    );
     // The countdown stops with the sheet.
     inject(DestroyRef).onDestroy(() => clearInterval(this.clockTimer));
     effect(() => (this.keepButton() ?? this.focus())?.nativeElement.focus());
