@@ -11,50 +11,75 @@ import (
 // The age of a window (opened_at, open_ms) reaches the master and the player it asks, and nobody else: what everyone else reads
 // is the same byte for byte whatever the age, and a hidden creature's window has none (RN-10, RN-31).
 func TestTheAgeOfAWindowReachesOnlyWhoAnswersIt(t *testing.T) {
-	for name, hidden := range map[string]bool{"a window of Caio's": false, "a hidden creature's window": true} {
-		t.Run(name, func(t *testing.T) {
-			w := haloWorld(t)
-			goblin := w.haloFightOf([]rulesv1.FeatureTriggerKind{rulesv1.FeatureTriggerKind_FEATURE_TRIGGER_KIND_ENEMY_STARTS_TURN_WITHIN}, [2]int32{5, 3}, hidden)
-			w.passToGoblin(goblin)
-			window := windowOfKind(w.master, w, playv1.ReactionKind_REACTION_KIND_FEATURE)
-			if window == nil {
-				t.Fatal("no window of the feature")
+	t.Run("a window of Caio's", func(t *testing.T) {
+		w, window := featureAskedOfCaio(t, false)
+		before := w.haloBytes(w.master, w.caio, w.ana)
+		w.ageWindow(t, window)
+		after := w.haloBytes(w.master, w.caio, w.ana)
+		requireNoAge(t, w.ana, after[w.ana])
+		requireSame(t, w.ana, before[w.ana], after[w.ana])
+		for _, p := range []*person{w.master, w.caio} { // the positive control
+			if !contains(after[p], `"openedAt"`) || bytes.Equal(after[p], before[p]) {
+				t.Errorf("%s, who answers, does not read the window's age", p.name)
 			}
-			others := []*person{w.ana}
-			askers := []*person{w.master, w.caio}
-			if hidden { // Caio is not asked: the question is the master's alone
-				others, askers = []*person{w.ana, w.caio, w.master}, nil
-			}
-			bodies := func(p *person) (out []byte) {
-				for _, r := range w.haloReads(p) {
-					out = append(out, r.body...)
-				}
-				return out
-			}
-			before := map[*person][]byte{}
-			for _, p := range append(askers, others...) {
-				before[p] = bodies(p)
-			}
-			if _, err := w.pool.Exec(t.Context(), `UPDATE reaction_windows SET created_at = created_at - INTERVAL '1 hour' WHERE id = $1`, window.GetId()); err != nil {
-				t.Fatal(err)
-			}
-			for _, p := range others {
-				got := bodies(p)
-				if hidden && p == w.master { // the master reads the window, whose "unanswered" does not follow its age either
-					if contains(got, "openedAt") || contains(got, "openMs") {
-						t.Errorf("%s reads an age of a hidden creature's window", p.name)
-					}
-					continue
-				}
-				if contains(got, "openedAt") || contains(got, "openMs") || !bytes.Equal(got, before[p]) {
-					t.Errorf("%s reads something of the window's age", p.name)
-				}
-			}
-			for _, p := range askers { // the positive control
-				if got := bodies(p); !contains(got, `"openedAt"`) || bytes.Equal(got, before[p]) {
-					t.Errorf("%s, who answers, does not read the window's age", p.name)
-				}
-			}
-		})
+		}
+	})
+	t.Run("a hidden creature's window", func(t *testing.T) {
+		w, window := featureAskedOfCaio(t, true)
+		before := w.haloBytes(w.master, w.caio, w.ana)
+		w.ageWindow(t, window)
+		after := w.haloBytes(w.master, w.caio, w.ana)
+		for _, p := range []*person{w.master, w.caio, w.ana} {
+			requireNoAge(t, p, after[p])
+		}
+		requireSame(t, w.caio, before[w.caio], after[w.caio])
+		requireSame(t, w.ana, before[w.ana], after[w.ana])
+	})
+}
+
+// featureAskedOfCaio is a fight with the window of Toren's feature open, for a goblin in view or hidden.
+func featureAskedOfCaio(t *testing.T, hidden bool) (*world, string) {
+	t.Helper()
+	w := haloWorld(t)
+	goblin := w.haloFightOf([]rulesv1.FeatureTriggerKind{rulesv1.FeatureTriggerKind_FEATURE_TRIGGER_KIND_ENEMY_STARTS_TURN_WITHIN}, [2]int32{5, 3}, hidden)
+	w.passToGoblin(goblin)
+	window := windowOfKind(w.master, w, playv1.ReactionKind_REACTION_KIND_FEATURE)
+	if window == nil {
+		t.Fatal("no window of the feature")
+	}
+	return w, window.GetId()
+}
+
+// haloBytes is what each of the readers reads of the combat, as bytes.
+func (w *world) haloBytes(readers ...*person) map[*person][]byte {
+	w.t.Helper()
+	out := map[*person][]byte{}
+	for _, p := range readers {
+		for _, r := range w.haloReads(p) {
+			out[p] = append(out[p], r.body...)
+		}
+	}
+	return out
+}
+
+// ageWindow makes the window an hour older.
+func (w *world) ageWindow(t *testing.T, id string) {
+	t.Helper()
+	if _, err := w.pool.Exec(t.Context(), `UPDATE reaction_windows SET created_at = created_at - INTERVAL '1 hour' WHERE id = $1`, id); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func requireNoAge(t *testing.T, p *person, got []byte) {
+	t.Helper()
+	if contains(got, "openedAt") || contains(got, "openMs") {
+		t.Errorf("%s reads an age of the window", p.name)
+	}
+}
+
+func requireSame(t *testing.T, p *person, before, after []byte) {
+	t.Helper()
+	if !bytes.Equal(before, after) {
+		t.Errorf("%s reads something else when the window is older", p.name)
 	}
 }
