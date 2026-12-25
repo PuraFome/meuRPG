@@ -1,12 +1,16 @@
+import { create } from '@bufbuild/protobuf';
 import { TestBed } from '@angular/core/testing';
 
 import type { GetMapResponse } from '../../../../gen/meurpg/maps/v1/maps_pb';
 import { MapMoveStop } from '../../../../gen/meurpg/maps/v1/maps_pb';
+import { TrapActivitySchema } from '../../../../gen/meurpg/play/v1/traps_pb';
+import { FogView } from '../../../core/maps/fog-view';
 import { MapState } from '../../../core/maps/map-state';
-import { mapMessage, mapToken } from '../../../core/maps/maps-testing';
+import { mapMessage, mapPoint, mapToken } from '../../../core/maps/maps-testing';
 import { centerOf } from '../../../core/maps/token-move';
 import { FakeTokenMoveClient } from '../../../core/maps/token-move-testing';
 import { TokenMover } from '../../../core/maps/token-mover';
+import { visionResponse } from '../../../core/maps/vision-testing';
 import { MovingView } from './moving-view';
 
 const flat = (e: Element | null | undefined) => {
@@ -22,7 +26,7 @@ const flat = (e: Element | null | undefined) => {
 };
 
 describe('MovingView ("Mover Brisa" with the map, on a phone)', () => {
-  async function setup(grid = { columns: 24, rows: 16 }) {
+  async function setup(grid = { columns: 24, rows: 16 }, fogEnabled = false) {
     const state = new MapState(
       async () =>
         ({
@@ -30,8 +34,11 @@ describe('MovingView ("Mover Brisa" with the map, on a phone)', () => {
             gridColumns: grid.columns,
             gridRows: grid.rows,
             playersMoveTokens: true,
+            fogEnabled,
           }),
-          points: [],
+          points: [
+            mapPoint('p1', 'Taverna do Javali', { revealed: true, ...centerOf(9, 5, grid) }),
+          ],
           tokens: [
             mapToken('brisa', 'Brisa', { mapId: 'm1', mine: true, ...centerOf(5, 5, grid) }),
           ],
@@ -51,6 +58,21 @@ describe('MovingView ("Mover Brisa" with the map, on a phone)', () => {
     fixture.componentRef.setInput('mapState', state);
     fixture.componentRef.setInput('name', 'Brisa');
     fixture.componentRef.setInput('sessionNumber', 6);
+    if (fogEnabled) {
+      const row = 'B'.repeat(grid.columns);
+      const fog = new FogView(
+        async () => visionResponse(Array<string>(grid.rows).fill(row)),
+        async () => ({
+          gridColumns: grid.columns,
+          gridRows: grid.rows,
+          difficultTerrain: new Uint8Array(),
+          wall: new Uint8Array(),
+          cover: new Uint8Array(),
+        }),
+      );
+      await fog.open('m1');
+      fixture.componentRef.setInput('fog', fog);
+    }
     const el = fixture.nativeElement as HTMLElement;
     const settle = async () => {
       fixture.detectChanges();
@@ -64,7 +86,24 @@ describe('MovingView ("Mover Brisa" with the map, on a phone)', () => {
     };
     const go = () => el.querySelector<HTMLButtonElement>('.go')!;
     const said = () => flat(el.querySelector('.dock__said[role="status"]'));
-    return { fixture, el, api, mover, arrow, go, said, settle };
+    // A click that does not move, on an element of a map 960 x 640.
+    const tapOn = async (target: Element, col: number, row: number) => {
+      const viewport = el.querySelector<HTMLElement>('.mv')!;
+      viewport.getBoundingClientRect = () =>
+        ({ left: 0, top: 0, width: 960, height: 640 }) as DOMRect;
+      for (const type of ['pointerdown', 'pointerup']) {
+        const event = new MouseEvent(type, {
+          bubbles: true,
+          clientX: ((col + 0.5) / grid.columns) * 960,
+          clientY: ((row + 0.5) / grid.rows) * 640,
+        });
+        Object.defineProperty(event, 'pointerId', { value: 1 });
+        Object.defineProperty(event, 'pointerType', { value: 'mouse' });
+        target.dispatchEvent(event);
+      }
+      await settle();
+    };
+    return { fixture, el, api, mover, arrow, go, said, settle, tapOn };
   }
 
   it('starts with the bar, the title focused, the map, and the button off', async () => {
@@ -82,6 +121,43 @@ describe('MovingView ("Mover Brisa" with the map, on a phone)', () => {
     fixture.componentRef.setInput('reconnecting', true);
     fixture.detectChanges();
     expect(flat(el.querySelector('app-live-pill'))).toBe('Reconectando…');
+  });
+
+  it('a tap on a square chooses it, on a point too: its marker is no button', async () => {
+    const { el, mover, tapOn } = await setup();
+    const marker = el.querySelector('app-map-marker .pt__hit')!;
+    expect(marker.tagName).toBe('SPAN');
+    await tapOn(marker, 9, 5);
+    expect(mover.target()).toEqual(centerOf(9, 5, { columns: 24, rows: 16 }));
+    await tapOn(el.querySelector('.mv')!, 7, 3);
+    expect(mover.target()).toEqual(centerOf(7, 3, { columns: 24, rows: 16 }));
+  });
+
+  it('on a fog map a tap and the arrows choose the square, with no chips', async () => {
+    const { el, mover, tapOn, arrow, said } = await setup(undefined, true);
+    expect(el.querySelector('app-fog-map .mv')).not.toBeNull();
+    expect(el.querySelector('app-fog-map .fm__chips')).toBeNull();
+    await tapOn(el.querySelector('.mv')!, 7, 5);
+    expect(mover.target()).toEqual(centerOf(7, 5, { columns: 24, rows: 16 }));
+    await arrow('Um quadrado para a direita');
+    expect(mover.target()).toEqual(centerOf(8, 5, { columns: 24, rows: 16 }));
+    expect(said()).toContain('Brisa vai 3 quadrados para a direita');
+  });
+
+  it('"Registro" is the level under the title, with an id of its own', async () => {
+    const activity = [create(TrapActivitySchema, { id: 'a', firing: {} })];
+    const first = await setup();
+    const second = await setup();
+    for (const view of [first, second]) {
+      view.fixture.componentRef.setInput('activity', activity);
+      await view.settle();
+    }
+    const heading = (v: typeof first) => v.el.querySelector('app-trap-activity h2')!;
+    expect(flat(heading(first))).toBe('Registro');
+    expect(heading(first).id).not.toBe(heading(second).id);
+    expect(
+      first.el.querySelector('app-trap-activity section')!.getAttribute('aria-labelledby'),
+    ).toBe(heading(first).id);
   });
 
   it('an arrow chooses one square, and "Tirar a escolha" takes it back', async () => {

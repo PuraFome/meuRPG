@@ -363,6 +363,63 @@ describe('MapView', () => {
     });
   });
 
+  describe('when the size changes', () => {
+    let changed: () => void;
+    beforeEach(() => {
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(callback: () => void) {
+            changed = callback;
+          }
+          observe(): void {
+            /* the test calls back itself */
+          }
+          disconnect(): void {
+            /* nothing to stop */
+          }
+        },
+      );
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    async function sized(inputs: Record<string, unknown>) {
+      setup(inputs);
+      await fixture.whenStable();
+      const viewport = el.querySelector<HTMLElement>('.mv')!;
+      return (width: number, height: number) => {
+        viewport.getBoundingClientRect = () => ({ width, height }) as DOMRect;
+        changed();
+        fixture.detectChanges();
+      };
+    }
+    const at = () => fixture.componentInstance['transform']();
+
+    for (const [what, inputs] of [
+      ['a view with an opening spot', { openAt: { xBp: 5000, yBp: 5000 } }],
+      ['any other map', {}],
+    ] as const) {
+      it(`keeps place and zoom of ${what} while it is hidden, which measures 0`, async () => {
+        const size = await sized(inputs);
+        size(600, 400);
+        fixture.componentInstance['transform'].set({ scale: 2, x: -240, y: -100 });
+        size(0, 0);
+        expect(at()).toEqual({ scale: 2, x: -240, y: -100 });
+        size(600, 400);
+        expect(at()).toEqual({ scale: 2, x: -240, y: -100 });
+      });
+    }
+
+    it('keeps the same place of a view with an opening spot when it grows', async () => {
+      const size = await sized({ openAt: { xBp: 8000, yBp: 5000 } });
+      size(358, 240);
+      size(0, 0);
+      size(716, 480);
+      // The token at 80% is still in the middle of the window, as when it opened.
+      expect(at()).toEqual({ scale: 2, x: -716, y: -240 });
+    });
+  });
+
   describe('full screen', () => {
     let fs: ReturnType<typeof stubFullscreen>;
     afterEach(() => fs.restore());

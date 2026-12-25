@@ -1412,12 +1412,67 @@ describe('LiveSession', () => {
         image: { id: 'img-1', name: 'Mapa antigo', width: 400, height: 300, url: '/i/1' },
       } as unknown as LiveEventVm);
       await settle(fixture);
-      expect(row().querySelector('[role="status"]')?.textContent).toContain(
-        'O mestre está mostrando uma imagem',
-      );
+      expect(row().textContent).toContain('O mestre está mostrando uma imagem');
+      // One voice: the page's own notice says it, the row is not a second status region.
+      expect(row().querySelector('[role="status"]')).toBeNull();
+      expect(
+        Array.from(el.querySelectorAll('[role="status"]')).filter((s) =>
+          s.textContent?.includes('mostrando'),
+        ),
+      ).toHaveLength(1);
       source.push({ kind: 'shownImage', image: null } as unknown as LiveEventVm);
       await settle(fixture);
       expect(row().textContent?.trim()).toBe('');
+    });
+
+    it('"Ver" opens the image, the row goes and the focus comes back to the title', async () => {
+      const { fixture, el } = await opened();
+      source.push({
+        kind: 'shownImage',
+        image: { id: 'img-1', name: 'Mapa antigo', width: 400, height: 300, url: '/i/1' },
+      } as unknown as LiveEventVm);
+      await settle(fixture);
+      el.querySelector<HTMLButtonElement>('app-image-news button')!.click();
+      await settle(fixture);
+      expect(document.querySelector('app-shown-image-viewer')).not.toBeNull();
+      expect(el.querySelector('app-image-news button')).toBeNull();
+      TestBed.inject(MatDialog).closeAll();
+      await settle(fixture);
+      expect(document.activeElement).toBe(el.querySelector('app-moving-view h1'));
+    });
+
+    it('opens from the scene\'s "Mapa" tab too', async () => {
+      scenes.scene = playerScene();
+      const fixture = TestBed.createComponent(LiveSession);
+      const el = await settle(fixture);
+      expect(el.querySelector('app-scene-player app-player-move .pm__go')).not.toBeNull();
+      button(el, 'Mover Pensantus').click();
+      await settle(fixture);
+      expect(el.querySelector('app-moving-view h1')).not.toBeNull();
+    });
+
+    it('a scene that opened over the view leaves the focus on its selected tab', async () => {
+      const { fixture, el } = await opened();
+      scenes.scene = playerScene();
+      source.push({ kind: 'sceneChanged' } as unknown as LiveEventVm);
+      await settle(fixture);
+      el.querySelector<HTMLButtonElement>('button[aria-label="Voltar à sessão"]')!.click();
+      await settle(fixture);
+      expect(document.activeElement).not.toBe(document.body);
+      expect(document.activeElement!.closest('[hidden]')).toBeNull();
+    });
+
+    it('the header is there while "Ficha" or "Conversa" is on screen', async () => {
+      const { fixture, el } = await opened();
+      const page = fixture.componentInstance as unknown as { phoneNav(tab: string): void };
+      for (const tab of ['sheet', 'chat']) {
+        page.phoneNav(tab);
+        await settle(fixture);
+        expect(el.querySelector('app-session-header'), tab).not.toBeNull();
+        page.phoneNav('scene');
+        await settle(fixture);
+        expect(el.querySelector('app-session-header'), tab).toBeNull();
+      }
     });
 
     it('closes when the master takes the switch back, and the card says who moves', async () => {
