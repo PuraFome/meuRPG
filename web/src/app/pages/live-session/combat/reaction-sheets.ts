@@ -1,5 +1,5 @@
 import { signal, untracked } from '@angular/core';
-import type { Observable } from 'rxjs';
+import { finalize, type Observable } from 'rxjs';
 import {
   type Combatant,
   type Encounter,
@@ -10,6 +10,7 @@ import {
 } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { ReleaseAsking } from '../../../core/combat/release-question';
 import { playerLabels } from '../../../core/combat/combat-view';
+import { dieBeforeWindow } from '../../../core/combat/die-first';
 import { openWindows, promptView, sheetWindow } from '../../../core/combat/reactions';
 import { featureWindowView, isFeatureWindow } from '../../../core/combat/reaction-feature';
 import {
@@ -72,7 +73,7 @@ export class ReactionSheets {
     this.again();
     const questions = this.ctx.state().questions;
     questions.source('window', () => this.windowWaits());
-    const window = sheetWindow(e);
+    const window = this.openable(e);
     if (!window || this.reactionOpen() || questions.onScreen()) {
       return;
     }
@@ -95,13 +96,27 @@ export class ReactionSheets {
     if (this.ctx.isMaster() || !e || e.status !== EncounterStatus.ACTIVE || !this.ctx.own()) {
       return false;
     }
-    const window = sheetWindow(e);
+    const window = this.openable(e);
     return !!window && !this.reactionHandled.has(window.id);
   }
 
-  /** A sheet with the screen taken while it is up (`state.questions`). */
-  private ask<R>(sheet: Observable<R | undefined>): Observable<R | undefined> {
-    return this.ctx.state().questions.hold(sheet);
+  /** The window whose sheet opens by itself now: one that needs a d20 of the character waits for a held die. */
+  private openable(e: Encounter): ReactionWindow | undefined {
+    return sheetWindow(e, (w) => !!dieBeforeWindow(e, w));
+  }
+
+  /** A sheet with the screen taken while it is up (`state.questions`). One that gave way to a die is asked again. */
+  private ask<R>(
+    window: ReactionWindow,
+    sheet: Observable<R | undefined>,
+  ): Observable<R | undefined> {
+    const gaveWay = () => {
+      const e = this.ctx.encounter();
+      if (e && dieBeforeWindow(e, window)) {
+        this.reactionHandled.delete(window.id);
+      }
+    };
+    return this.ctx.state().questions.hold(sheet.pipe(finalize(gaveWay)));
   }
 
   /** The held spell's question of the release the window of the player's own character holds, if one waits. */
@@ -178,6 +193,7 @@ export class ReactionSheets {
     trackOpen(
       this.reactionOpen,
       this.ask(
+        window,
         openSheet<ReactionSheet, ReactionSheetData, ReactionSheetResult>(
           this.ctx.dialog,
           this.ctx.bottomSheet,
@@ -215,6 +231,7 @@ export class ReactionSheets {
     trackOpen(
       this.reactionOpen,
       this.ask(
+        window,
         openSheet<FeatureWindowSheet, FeatureWindowSheetData, void>(
           this.ctx.dialog,
           this.ctx.bottomSheet,
@@ -250,6 +267,7 @@ export class ReactionSheets {
     trackOpen(
       this.reactionOpen,
       this.ask(
+        window,
         openSheet<ReadiedWindowSheet, ReadiedWindowSheetData, void>(
           this.ctx.dialog,
           this.ctx.bottomSheet,
@@ -281,8 +299,8 @@ export class ReactionSheets {
     if (!e || !window || !isReadiedWindow(window) || this.reactionOpen()) {
       return;
     }
-    if (this.ctx.state().questions.onScreen()) {
-      // Another question has the screen: this one waits its turn, as one not opened yet.
+    if (this.ctx.state().questions.onScreen() || dieBeforeWindow(e, window)) {
+      // A die or another question comes first: this one waits its turn, as one not opened yet.
       this.reactionHandled.delete(windowId);
       this.again.update((n) => n + 1);
       return;
@@ -293,7 +311,8 @@ export class ReactionSheets {
   /** The saving throw an effect asks at the end or the start of this player's turn (RN-22): opens by itself, and again from "Rolar o teste". */
   effectSave(window: ReactionWindow): void {
     const e = this.ctx.encounter();
-    if (!e || this.reactionOpen() || this.ctx.state().questions.onScreen()) {
+    const waits = !e || !!dieBeforeWindow(e, window) || this.ctx.state().questions.onScreen();
+    if (!e || waits || this.reactionOpen()) {
       return;
     }
     this.reactionHandled.add(window.id);
@@ -315,6 +334,7 @@ export class ReactionSheets {
     trackOpen(
       this.reactionOpen,
       this.ask(
+        window,
         openSheet<EffectSaveSheet, EffectSaveSheetData, void>(
           this.ctx.dialog,
           this.ctx.bottomSheet,

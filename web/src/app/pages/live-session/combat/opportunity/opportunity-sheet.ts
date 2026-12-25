@@ -31,7 +31,8 @@ import { maneuverLine } from '../../../../core/effects/roll-die';
 import { tieNumbers } from '../../../../core/format/text';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
-import { givesWayWhenSettled } from '../settled-sheet';
+import { givesWayToDie, givesWayWhenSettled } from '../settled-sheet';
+import { ownDie } from '../../../../core/combat/die-first';
 
 /** How often the prompt's countdown redraws, in ms. */
 const CLOCK_TICK_MS = 1000;
@@ -181,6 +182,11 @@ export class OpportunitySheet {
     inject(DestroyRef).onDestroy(() => clearInterval(this.clockTimer));
     givesWayWhenSettled({ close: () => this.sheet.close(null) }, this.data.state, () =>
       this.gone(),
+    );
+    givesWayToDie(
+      { close: () => this.sheet.close(null) },
+      this.data.state,
+      (e) => !this.busy() && !!ownDie(e, this.data.offer.reactorId),
     );
     void this.read();
     // The safe answer has the focus, and its ring: the sheet opens for a keyboard-style answer.

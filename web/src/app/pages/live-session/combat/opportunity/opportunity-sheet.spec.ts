@@ -4,6 +4,8 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
 import {
   GetTurnOptionsResponseSchema,
+  HeldRollKind,
+  HeldRollOfferSchema,
   ManeuverDieOptionSchema,
   OpportunityOfferSchema,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
@@ -94,7 +96,7 @@ function setup(
   });
   const fixture = TestBed.createComponent(OpportunitySheet);
   fixture.detectChanges();
-  return { fixture, el: fixture.nativeElement as HTMLElement, declined, closed };
+  return { fixture, el: fixture.nativeElement as HTMLElement, state, declined, closed };
 }
 
 describe('OpportunitySheet', () => {
@@ -229,5 +231,30 @@ describe('OpportunitySheet', () => {
       expect(el.querySelector('.mr-die-note')).toBeNull();
       expect(plain(el.querySelector('.stack .btn')?.textContent)).toBe('Não atacar');
     });
+  });
+
+  it('gives way to a die of the reactor that came with no sheet of its own', async () => {
+    const { fixture, state, closed } = setup();
+    await fixture.whenStable();
+    const heldRollOffer = create(HeldRollOfferSchema, {
+      holdId: 'h1',
+      kind: HeldRollKind.WEAPON_ATTACK,
+      attackKey: 'attack:shortbow',
+      targetId: 'x',
+      question: { case: 'die' as const, value: { sides: 8, fromName: 'Orla' } },
+    });
+    state.apply(
+      encounter({
+        revision: 2,
+        combatants: [
+          combatant({ id: 'toren', label: 'Toren', mine: true, heldRollOffer }),
+          combatant({ id: 'g2', label: 'Goblin 2' }),
+        ],
+        opportunityOffers: [offer],
+      }),
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(closed).toEqual([null]);
   });
 });

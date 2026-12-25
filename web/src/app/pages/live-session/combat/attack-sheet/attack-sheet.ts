@@ -12,6 +12,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
+import type { Encounter } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { effectivePreference } from '../../../../core/campaigns/dice-labels';
 import { awaitsReaction, steps } from '../../../../core/combat/attack-flow';
 import { CombatClient } from '../../../../core/combat/combat-client';
@@ -27,6 +28,7 @@ import { isTheatre } from '../../../../core/combat/theatre';
 import { initialPicks } from '../../../../core/combat/damage-parts';
 import { HeldRollController } from '../../../../core/held-rolls/held-roll-controller';
 import { heldOfferOf } from '../../../../core/held-rolls/held-roll-offer';
+import { ownDie } from '../../../../core/combat/die-first';
 import { HeldVanishWatch } from '../../../../core/held-rolls/held-vanish';
 import { ResourceClient } from '../../../../core/resources/resources-client';
 import { FavorSpendBox } from '../../../../shared/favor-spend/favor-spend';
@@ -39,7 +41,7 @@ import { OutsideRuleNote, RowReason } from '../../../../shared/rule-warning/outs
 import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
-import { givesWayWhenSettled } from '../settled-sheet';
+import { givesWayToDie, givesWayWhenSettled } from '../settled-sheet';
 import { ExtraDice } from '../../effects/extra-dice/extra-dice';
 import { AttackDamageStep } from './attack-damage-step';
 import { DuplicatesLabel } from '../duplicates/duplicates-label';
@@ -311,6 +313,9 @@ export class AttackSheet {
     if (opportunity ? !opportunity.byMaster : !!catchWindowId || !!held) {
       givesWayWhenSettled({ close: () => this.close() }, this.data.state, () => this.settled());
     }
+    if (opportunity && !opportunity.byMaster) {
+      givesWayToDie({ close: () => this.close() }, this.data.state, (e) => this.behindDie(e));
+    }
     this.question.ask(this.data.held?.offer);
     watchGroupSum(s, this.api);
     watchLostFocus(s);
@@ -363,7 +368,15 @@ export class AttackSheet {
     });
   }
 
-  /** Nothing left to ask: the attack is over, or its offer was answered elsewhere before the roll. */
+  /** The roll is still to make and a die of the character, which this sheet does not ask, comes before it. */
+  private behindDie(e: Encounter): boolean {
+    const { s } = this;
+    const beforeRoll = s.stage() === 'target' || s.stage() === 'roll';
+    return beforeRoll && !s.busy() && !this.question.offer() && !!ownDie(e, this.data.attackerId);
+  }
+
+  /** Nothing left to ask: the attack is over, its die's question is gone (the master answered it, or the roll was taken
+   * back), or its offer was answered elsewhere before the roll. */
   private settled(): boolean {
     const { s } = this;
     if (s.busy()) {
@@ -371,6 +384,9 @@ export class AttackSheet {
     }
     if (s.stage() === 'done') {
       return !this.waiting() && !s.roll()?.heldForReaction;
+    }
+    if (s.asking() && !this.question.offer() && !!this.vanish.notice()) {
+      return true;
     }
     const offerId = this.data.opportunity?.offerId;
     const offers = this.data.state.encounter()?.opportunityOffers ?? [];

@@ -28,6 +28,7 @@ import { CombatViewActingDirective } from './combat-view-acting';
 import { DiceMode } from '../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import { HeldQuestions } from '../../../core/held-rolls/held-questions';
 import { HeldVanishWatch } from '../../../core/held-rolls/held-vanish';
+import { dieBeforeWindow } from '../../../core/combat/die-first';
 import { pendingCountText } from '../../../core/held-rolls/held-text';
 import { GearClient } from '../../../core/characters/gear';
 import { GearFlow } from '../../../core/combat/gear-flow';
@@ -462,7 +463,11 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
     }
     return (
       openWindows(e).find(
-        (w) => w.forYou && w.prompt.case === 'effectSave' && !this.reactionOpen(),
+        (w) =>
+          w.forYou &&
+          w.prompt.case === 'effectSave' &&
+          !this.reactionOpen() &&
+          !dieBeforeWindow(e, w),
       ) ?? null
     );
   });

@@ -7,10 +7,11 @@ import {
   type OpportunityOffer,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { offersToAnswer, reactorAttacks } from '../../../core/combat/opportunity';
-import { heldOfferOf, weaponHold } from '../../../core/held-rolls/held-roll-offer';
+import { answersOffer, ownDie } from '../../../core/combat/die-first';
+import { heldOfferOf } from '../../../core/held-rolls/held-roll-offer';
 import { tradesOf } from '../../../core/combat/power-attack-trade';
 import { isPlayer } from '../../../core/combat/combat-view';
-import { openSheet } from '../../../shared/sheet/sheet-host';
+import { openSheet, trackOpen } from '../../../shared/sheet/sheet-host';
 import { AttackSheet, type AttackSheetData } from './attack-sheet/attack-sheet';
 import { maneuverDiceOf } from './attack-sheet/attack-sheet-data';
 import {
@@ -28,6 +29,9 @@ export class OpportunitySheets {
   /** The offers already asked: each opens by itself once, unless its attack sheet closes without a roll. */
   private readonly offersHandled = new Set<string>();
 
+  /** The attack sheet that answers an offer is on screen. */
+  readonly attacking = signal(false);
+
   /** An offer is asked once more. */
   private readonly again = signal(0);
 
@@ -37,16 +41,15 @@ export class OpportunitySheets {
     private readonly onHeld: (holdId: string) => void,
   ) {}
 
-  /** The attack that answers the offer waits for a question about its die (Lucky, Bardic Inspiration): that question is
-   * the one asked, and the server takes no other answer to the offer. A roll taken back frees the offer. */
-  private rollHeld(e: Encounter, offer: OpportunityOffer): boolean {
+  /** The offer waits for a die: a held roll of the character goes before it (the server takes no other roll of that
+   * character), and a creature's offer waits while the attack that answers it is held. */
+  private dieFirst(e: Encounter, offer: OpportunityOffer): boolean {
+    if (ownDie(e, offer.reactorId)) {
+      return true;
+    }
     const reactor = e.combatants.find((c) => c.id === offer.reactorId);
-    const hold = reactor ? weaponHold(heldOfferOf(reactor)) : null;
-    return (
-      !!hold &&
-      hold.targetId === offer.moverId &&
-      offer.attacks.some((a) => a.key === hold.attackKey)
-    );
+    const die = reactor ? heldOfferOf(reactor) : undefined;
+    return !!die && answersOffer(die, offer);
   }
 
   /** The first offer this player has not been asked about, and can answer now. */
@@ -55,7 +58,7 @@ export class OpportunitySheets {
     if (this.ctx.isMaster() || !e || e.status !== EncounterStatus.ACTIVE) {
       return undefined;
     }
-    return offersToAnswer(e).find((o) => !this.offersHandled.has(o.id) && !this.rollHeld(e, o));
+    return offersToAnswer(e).find((o) => !this.offersHandled.has(o.id) && !this.dieFirst(e, o));
   }
 
   /** An offer the player answers opens its prompt by itself (E9-13), one at a time. Call it from an effect. */
@@ -110,10 +113,19 @@ export class OpportunitySheets {
         OpportunitySheet,
         { data, ariaLabel: 'Ataque de oportunidade', alert: true },
       ),
-    ).subscribe((answer) => {
-      if (answer) {
-        this.opportunityAttack(offer, answer.attackKey, answer.options, false);
-      }
+    ).subscribe({
+      next: (answer) => {
+        if (answer) {
+          this.opportunityAttack(offer, answer.attackKey, answer.options, false);
+        }
+      },
+      // A sheet that gave way to a die is asked again once the die is gone.
+      complete: () => {
+        const now = this.ctx.encounter();
+        if (now && ownDie(now, offer.reactorId)) {
+          this.offersHandled.delete(offer.id);
+        }
+      },
     });
   }
 
@@ -179,6 +191,10 @@ export class OpportunitySheets {
       },
     );
     // A player's answer to an offer is a question's sheet; the master's attack for an NPC is not.
-    (byMaster ? sheet : this.ask(sheet)).subscribe(() => this.rearm(offer));
+    if (byMaster) {
+      sheet.subscribe(() => this.rearm(offer));
+      return;
+    }
+    trackOpen(this.attacking, this.ask(sheet), { next: () => this.rearm(offer) });
   }
 }

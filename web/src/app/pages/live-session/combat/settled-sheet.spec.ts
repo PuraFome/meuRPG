@@ -35,6 +35,7 @@ import { fakeCombatClient } from '../../../core/combat/combat-client-testing';
 import { CombatState } from '../../../core/combat/combat-state';
 import { combatant, encounter, reactionWindow } from '../../../core/combat/combat-testing';
 import { sheetWindow } from '../../../core/combat/reactions';
+import { ReleaseAsking } from '../../../core/combat/release-question';
 import { SpellCatalog } from '../../../core/combat/spell-catalog';
 import { ContestClient } from '../../../core/combat/contest-client';
 import { ContestState } from '../../../core/combat/contest-state';
@@ -652,6 +653,61 @@ describe('the sheet of a question, when another question comes', () => {
       expect(state.questions.onScreen()).toBe(true);
       await s.arrive([next()]);
       expect(close).toHaveBeenCalledWith({ attemptId: 'hd1' });
+    });
+  });
+
+  describe('a die that comes with no sheet of its own', () => {
+    const die = (kind: HeldRollKind) => ({ ...heldLucky(), holdId: 'other-hold', kind });
+    const weapon = () => me({ heldRollOffer: die(HeldRollKind.WEAPON_ATTACK) });
+
+    it('closes a concentration save that still asks', async () => {
+      const s = await open(ReactionSheet, concentration());
+      await s.arrive([concentration()], weapon());
+      expect(close).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps a concentration save whose own die it is', async () => {
+      const s = await open(ReactionSheet, concentration());
+      const own = me({ heldRollOffer: die(HeldRollKind.CONCENTRATION_SAVE) });
+      await s.arrive([concentration()], own);
+      expect(close).not.toHaveBeenCalled();
+    });
+
+    it('keeps a reaction that rolls no d20', async () => {
+      const s = await open(ReactionSheet, shield());
+      await s.arrive([shield()], weapon());
+      expect(close).not.toHaveBeenCalled();
+    });
+
+    it('closes an effect save that still asks', async () => {
+      const s = await open(EffectSaveSheet, effectSave());
+      await s.arrive([effectSave()], weapon());
+      expect(close).toHaveBeenCalledTimes(1);
+    });
+
+    it("closes a readied action's window that still asks", async () => {
+      const row = create(ReadiedActionSchema, {
+        id: 'r1',
+        triggerText: 'Quando o zumbi passar pela porta',
+        kind: ReadiedKind.SPELL,
+        actionKey: 'spell:magic-missile',
+        actionNamePt: 'Mísseis Mágicos',
+        targetCombatantId: 'z1',
+        slotLevel: 1,
+        status: ReadiedStatus.WAITING,
+      } as never);
+      const window = readied();
+      const s = await open(
+        ReadiedWindowSheet,
+        window,
+        { readied: row, reactorLabel: 'Brisa', asking: new ReleaseAsking(row, window) },
+        me({ readied: row }),
+      );
+      await s.arrive(
+        [window],
+        me({ readied: row, heldRollOffer: die(HeldRollKind.WEAPON_ATTACK) }),
+      );
+      expect(close).toHaveBeenCalledTimes(1);
     });
   });
 });

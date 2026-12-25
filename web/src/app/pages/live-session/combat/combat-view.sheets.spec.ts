@@ -1054,14 +1054,15 @@ describe('CombatView sheets: the held roll of a readied release', () => {
     expect(m.opened.map((o) => o.component)).toEqual([ReadiedWindowSheet, ReadiedWindowSheet]);
   });
 
-  it('opens the attack sheet, as without a window, at a question held before the window fired, once the window sheet closes', async () => {
+  it('opens the attack sheet, as without a window, at a question held before the window fired', async () => {
     const before = { ...offer, createdAt: timestampFromMs(1000) };
     const m = await setup({ enc: enc({ heldRollOffer: before }), turnOptions: options });
-    expect(m.opened.map((o) => o.component)).toEqual([ReadiedWindowSheet]);
-    expect(m.state.questions.waits()).toBe(true);
-    m.opened[0].close(undefined);
+    // The die goes first: the window needs a d20 of Toren, so it opens once the die is gone.
+    expect(m.opened.map((o) => o.component)).toEqual([AttackSheet]);
+    m.opened[0].close(false);
+    m.state.apply({ ...enc({}), revision: 9 });
     await settle(m.fixture, 2);
-    expect(m.opened.map((o) => o.component)).toEqual([ReadiedWindowSheet, AttackSheet]);
+    expect(m.opened.map((o) => o.component)).toEqual([AttackSheet, ReadiedWindowSheet]);
   });
 
   it("opens nothing while the window sheet's call is in the air, and decides once it is back", async () => {
@@ -1072,12 +1073,7 @@ describe('CombatView sheets: the held roll of a readied release', () => {
     m.state.apply({ ...enc({ heldRollOffer: before }), revision: 9 });
     await settle(m.fixture, 2);
     expect(m.opened.map((o) => o.component)).toEqual([ReadiedWindowSheet]);
-    // While the call is in the air the question is the window sheet's; once it is back it waits for the screen.
-    expect(m.state.questions.waits()).toBe(false);
     asking.inAir.set(false);
-    await settle(m.fixture, 2);
-    expect(m.state.questions.waits()).toBe(true);
-    m.opened[0].close(undefined);
     await settle(m.fixture, 2);
     expect(m.opened.map((o) => o.component)).toEqual([ReadiedWindowSheet, AttackSheet]);
   });

@@ -12,6 +12,8 @@ import {
   OpportunityAttackSchema,
   OpportunityOfferSchema,
   ReactionKind,
+  ReadiedKind,
+  ReadiedStatus,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { AttackKind, TurnOptionsSchema } from '../../../../gen/meurpg/rules/v1/rules_pb';
 import { combatant, encounter, reactionWindow } from '../../../core/combat/combat-testing';
@@ -21,6 +23,7 @@ import { AttackSheet } from './attack-sheet/attack-sheet';
 import { mountCombatView } from './combat-view-testing';
 import { OpportunitySheet } from './opportunity/opportunity-sheet';
 import { ReactionSheet } from './reaction-sheet/reaction-sheet';
+import { ReadiedWindowSheet } from './readied-window-sheet/readied-window-sheet';
 
 const sword = {
   key: 'attack:longsword',
@@ -136,11 +139,11 @@ describe.each([
     expect(m.shown()).toEqual([AttackSheet]);
     expect(m.opened[0].config.data['held']).toMatchObject({ offer: { holdId: held.holdId } });
     expect(m.state.questions.onScreen()).toBe(true);
-    await m.apply(
-      enc({ heldRollOffer: held }, { ...offered, reactionWindows: [concentration] }, 2),
-    );
-    expect(m.shown()).toEqual([AttackSheet]);
+    const both = { ...offered, reactionWindows: [concentration] };
+    await m.apply(enc({ heldRollOffer: held }, both, 2));
     await m.close(0, false);
+    expect(m.shown()).toEqual([AttackSheet]);
+    await m.apply(enc({}, { reactionWindows: [concentration] }, 3));
     expect(m.shown()).toEqual([AttackSheet, ReactionSheet]);
   });
 
@@ -163,13 +166,92 @@ describe.each([
     expect(m.shown()).toEqual([OpportunitySheet, AttackSheet, OpportunitySheet]);
   });
 
-  it('the die question waits behind another question, and counts as waiting', async () => {
-    const window = { reactionWindows: [concentration] };
-    const m = await setup(enc({ heldRollOffer: held }, window), matches);
-    expect(m.shown()).toEqual([ReactionSheet]);
-    expect(m.state.questions.waits()).toBe(true);
-    await m.close(0);
-    expect(m.shown()).toEqual([ReactionSheet, AttackSheet]);
+  const window = { reactionWindows: [concentration] };
+  const die = { heldRollOffer: held };
+
+  it('the die question goes first, and the concentration save waits without counting', async () => {
+    const m = await setup(enc(die, window), matches);
+    expect(m.shown()).toEqual([AttackSheet]);
     expect(m.state.questions.waits()).toBe(false);
+  });
+
+  it('opens no concentration window before the turn options arrive', async () => {
+    const m = mountCombatView({
+      enc: enc(die, window),
+      api: { turnOptions: () => new Promise(() => undefined) },
+      matches,
+    });
+    await settle(m.fixture, 2);
+    expect(m.opened).toHaveLength(0);
+    expect(m.state.questions.waits()).toBe(false);
+  });
+
+  it('opens the unmarked readied weapon window of a reload only once the die is answered', async () => {
+    const readied = {
+      id: 'r1',
+      kind: ReadiedKind.ATTACK,
+      actionKey: sword.key,
+      actionNamePt: sword.namePt,
+      status: ReadiedStatus.WAITING,
+    };
+    const fired = reactionWindow({
+      id: 'w9',
+      kind: ReactionKind.READIED,
+      reactorId: 't',
+      reactorLabel: 'Toren',
+      reactorIsPlayer: true,
+    });
+    const reload = { reactionWindows: [fired] };
+    const m = await setup(enc({ readied, heldRollOffer: held }, reload), matches);
+    expect(m.shown()).toEqual([AttackSheet]);
+    await m.close(0, false);
+    expect(m.shown()).toEqual([AttackSheet]);
+    await m.apply(enc({ readied }, reload, 2));
+    expect(m.shown()).toEqual([AttackSheet, ReadiedWindowSheet]);
+  });
+
+  it('opens a question with no d20 of the character while the die is closed', async () => {
+    const shield = reactionWindow({
+      id: 'w2',
+      kind: ReactionKind.SHIELD,
+      reactorId: 't',
+      reactorLabel: 'Toren',
+      reactorIsPlayer: true,
+      prompt: { case: 'shield', value: { attackerLabel: 'Goblin', slots: [] } } as never,
+    });
+    const m = await setup(enc(die), matches);
+    await m.close(0, false);
+    await m.apply(enc(die, { reactionWindows: [shield] }, 2));
+    expect(m.shown()).toEqual([AttackSheet, ReactionSheet]);
+  });
+
+  it('asks the die again once for one more question that needs a roll', async () => {
+    const m = await setup(enc(die), matches);
+    await m.close(0, false);
+    await m.apply(enc(die, window, 2));
+    expect(m.shown()).toEqual([AttackSheet, AttackSheet]);
+    await m.close(1, false);
+    await m.apply(enc(die, window, 3));
+    expect(m.shown()).toEqual([AttackSheet, AttackSheet]);
+  });
+
+  it("opens the questions once the master's answer takes the die away", async () => {
+    const m = await setup(enc(die, window), matches);
+    await m.apply(enc({}, window, 2));
+    // The die's sheet is settled and gives way (its own spec): it closes.
+    await m.close(0, false);
+    expect(m.shown()).toEqual([AttackSheet, ReactionSheet]);
+  });
+
+  it('asks an offer again after a die that came over its sheet, once the die is gone', async () => {
+    const other = { ...held, attackKey: sword.key, targetId: 'x' };
+    const m = await setup(enc({}, offered), matches);
+    await m.apply(enc({ heldRollOffer: other }, offered, 2));
+    expect(m.shown()).toEqual([OpportunitySheet, AttackSheet]);
+    // The offer's sheet gives way to the die (its own spec): it closes with no answer.
+    await m.close(0, null);
+    await m.apply(enc({}, offered, 3));
+    await m.close(1, false);
+    expect(m.shown()).toEqual([OpportunitySheet, AttackSheet, OpportunitySheet]);
   });
 });

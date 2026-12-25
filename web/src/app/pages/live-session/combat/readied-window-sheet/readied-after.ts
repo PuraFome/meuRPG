@@ -30,7 +30,7 @@ import { ResourceClient } from '../../../../core/resources/resources-client';
 import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
 import type { SheetHandle } from '../../../../shared/sheet/sheet-host';
 import { watchGroupSum } from '../attack-sheet/group-sum-follow';
-import { givesWayWhenSettled } from '../settled-sheet';
+import { givesReleaseWayToDie, givesWayWhenSettled } from '../settled-sheet';
 import { waitingNow } from '../reaction-queue/master-release-reads';
 import type { ReadiedWindowSheetData } from './readied-window-data';
 import type { ReadiedWindowWait } from './readied-window-wait';
@@ -129,6 +129,7 @@ export class ReadiedAfter {
   constructor(private readonly h: ReadiedAfterHost) {
     this.release = h.data.asking ?? new ReleaseAsking(h.data.readied, h.data.window);
     givesWayWhenSettled(h.sheet, h.data.state, () => h.gone() || this.spent());
+    givesReleaseWayToDie(h.sheet, h.data, this.release, h.stage, h.busy);
     inject(DestroyRef).onDestroy(() => (this.destroyed = true));
     effect(() => this.release.inAir.set(h.busy() || this.question.busy()));
     effect(() => {

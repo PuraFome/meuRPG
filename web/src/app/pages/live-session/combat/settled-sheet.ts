@@ -1,5 +1,13 @@
 import { DestroyRef, effect, inject, untracked } from '@angular/core';
 
+import {
+  type Encounter,
+  ReactionKind,
+  type ReactionWindow,
+  type ReadiedKind,
+} from '../../../../gen/meurpg/play/v1/combat_pb';
+import { dieBeforeWindow, needsOwnD20, ownDie } from '../../../core/combat/die-first';
+import type { ReleaseAsking } from '../../../core/combat/release-question';
 import type { CombatState } from '../../../core/combat/combat-state';
 
 /**
@@ -18,6 +26,54 @@ export function givesWayWhenSettled(
     if (settled() && state.questions.waits()) {
       untracked(() => sheet.close());
     }
+  });
+}
+
+/** A question's sheet that still asks for a roll gives way to a die the server holds it behind (`core/combat/die-first.ts`):
+ * it closes, and its host asks it again once the die is gone. Call it in the sheet's injection context. */
+export function givesWayToDie(
+  sheet: { close(): void },
+  state: CombatState,
+  behind: (e: Encounter) => boolean,
+): void {
+  effect(() => {
+    const e = state.encounter();
+    if (e && behind(e)) {
+      untracked(() => sheet.close());
+    }
+  });
+}
+
+/** `givesWayToDie` for the sheet of a window: it closes while it still `asks` and a die comes before its question. */
+export function givesWindowWayToDie(
+  sheet: { close(): void },
+  state: CombatState,
+  window: () => ReactionWindow,
+  asks: () => boolean,
+): void {
+  givesWayToDie(sheet, state, (e) => asks() && !!dieBeforeWindow(e, window()));
+}
+
+/** `givesWayToDie` for a readied action's window: it closes while its release is not sent, with no call in the air, and
+ * the die is not that release's. */
+export function givesReleaseWayToDie(
+  sheet: { close(): void },
+  data: {
+    readonly state: CombatState;
+    readonly window: Pick<ReactionWindow, 'reactorId'>;
+    readonly readied?: { readonly kind: ReadiedKind };
+  },
+  release: ReleaseAsking,
+  stage: () => string,
+  busy: () => boolean,
+): void {
+  givesWayToDie(sheet, data.state, (e) => {
+    const unsent = (stage() === 'ask' || stage() === 'roll') && !busy() && !release.inAir();
+    if (!unsent || !needsOwnD20(ReactionKind.READIED, data.readied?.kind)) {
+      return false;
+    }
+    const die = ownDie(e, data.window.reactorId);
+    return !!die && !release.owns(die, e);
   });
 }
 

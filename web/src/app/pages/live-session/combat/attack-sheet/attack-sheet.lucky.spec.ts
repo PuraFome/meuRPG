@@ -336,6 +336,38 @@ describe('AttackSheet: the halfling’s Lucky question, "Tirou 1: rolar de novo?
     expect(button('Ficar com o 1')).toBeUndefined();
   });
 
+  it('gives way once the master answered its question and another one waits', async () => {
+    const { fixture, state, settle } = open({
+      held: { offer: masterHold, targetLabel: 'Goblin' },
+    });
+    const close = vi.mocked(TestBed.inject(MatDialogRef).close);
+    state.questions.source('window', () => true);
+    const combat = (mine: object, revision: number) =>
+      encounter({ revision, currentCombatantId: 'p', combatants: [{ ...pipo, ...mine }, goblin] });
+    state.apply(combat({ heldRollOffer: masterHold }, 2));
+    await settle();
+    expect(close).not.toHaveBeenCalled();
+    state.apply(combat({}, 3));
+    fixture.detectChanges();
+    await settle();
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives way, before its roll, to a die that came with no sheet of its own', async () => {
+    const { fixture, state, settle } = open();
+    const close = vi.mocked(TestBed.inject(MatDialogRef).close);
+    state.apply(
+      encounter({
+        revision: 2,
+        currentCombatantId: 'p',
+        combatants: [{ ...pipo, heldRollOffer: masterHold }, goblin],
+      }),
+    );
+    fixture.detectChanges();
+    await settle();
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the question when the combat it reads no longer lists the attacker at all', async () => {
     const hold = create(HeldRollOfferSchema, { ...lucky, holdId: 'hold-absent' });
     const { el, state, settle, button } = open({ held: { offer: hold, targetLabel: 'Goblin' } });

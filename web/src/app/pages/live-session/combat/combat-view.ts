@@ -35,7 +35,7 @@ import { openAddCombatants } from './add-combatants';
 import { answerRiderWarned } from './hit-rider/answer-rider';
 import { MasterReleases } from './reaction-queue/master-releases';
 import { type RiderPick } from './hit-rider/hit-rider-card';
-import { heldToOpen } from './held-to-open';
+import { HeldAsking } from './held-to-open';
 
 /**
  * The combat on the session page (MR-013, E6-01 to E6-16): it picks the
@@ -206,23 +206,24 @@ export class CombatView extends CombatViewItemsDirective {
       this.sheets.reactions.openOwn(e, own);
     });
     // A roll held for a question, Lucky or Bardic Inspiration (the player read the screen again, or left the sheet): the
-    // question opens by itself, once, and like every question waits for the screen (`state.questions`).
+    // question opens by itself over whatever is up, as the server takes no other roll of the character until then.
+    const asking = new HeldAsking();
     effect(() => {
       const { questions } = this.state();
-      const toOpen = () =>
-        heldToOpen(this.ownHeld(), {
-          sheets: this.sheets,
-          isMaster: this.isMaster(),
-          encounter: this.encounter(),
-          ownId: this.own()?.id ?? '',
-          options: this.options(),
-        });
-      questions.source('held', () => !!toOpen());
-      const held = toOpen();
-      if (held && !questions.onScreen()) {
+      const page = () => ({
+        sheets: this.sheets,
+        isMaster: this.isMaster(),
+        encounter: this.encounter(),
+        ownId: this.own()?.id ?? '',
+        options: this.options(),
+      });
+      questions.source('held', () => !!asking.next(this.ownHeld(), page()));
+      asking.note(this.ownHeld(), page());
+      const held = asking.next(this.ownHeld(), page());
+      if (held) {
         untracked(() => {
           if (this.openHeldRoll()) {
-            this.inspirationHandled.add(held.holdId);
+            asking.opened(held.holdId, page());
           }
         });
       }

@@ -49,7 +49,7 @@ import { MultiRoll, type RollField } from '../../../../shared/multi-roll/multi-r
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
-import { givesWayWhenSettled } from '../../combat/settled-sheet';
+import { givesWayWhenSettled, givesWindowWayToDie } from '../../combat/settled-sheet';
 import { ExtraDice } from '../extra-dice/extra-dice';
 import { EffectSaveAnswers } from './effect-save-answers';
 import { rollDiceFor, rollDieField } from '../../../../core/effects/roll-die';
@@ -247,6 +247,12 @@ export class EffectSaveSheet {
 
   constructor() {
     givesWayWhenSettled(this.sheet, this.data.state, () => this.stage() !== 'ask' && !this.busy());
+    givesWindowWayToDie(
+      this.sheet,
+      this.data.state,
+      () => this.data.window,
+      () => this.stage() === 'ask' && !this.busy() && !this.held.offer(),
+    );
     // The master answers the question for the roller: the sheet drops it, so it never offers an answer that is no longer open.
     effect(() => {
       const me = this.data.state
