@@ -46,7 +46,7 @@ import {
   roundLabel,
 } from '../../../../core/combat/combat-view';
 import { joinDots } from '../../../../core/format/text';
-import type { RechargeRoll } from '../../../../core/combat/combat-derived';
+import type { LoggedAttack, RechargeRoll } from '../../../../core/combat/combat-derived';
 import { ownDamages } from '../../../../core/combat/attack-flow';
 import { isCreature } from '../../../../core/combat/creature-names';
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
@@ -163,8 +163,8 @@ export class NpcCard {
   readonly reactionStopped = input(false);
   /** The d6 the server rolled for this creature at the start of its turn (a Recharge action it had spent), from the log. */
   readonly rechargeRolls = input<readonly RechargeRoll[]>([]);
-  /** The attacks this one made this round, newest first, by key (from the log: no reaction, no undone one). */
-  readonly attacksLogged = input<readonly string[]>([]);
+  /** The attacks this one made this round, newest first (from the log: no reaction, no undone one). */
+  readonly attacksLogged = input<readonly LoggedAttack[]>([]);
   /** The page's own call (the turn passing) is in flight. */
   readonly turnBusy = input(false);
   /** The combat is played without a map (RN-25): movement is a number. The opportunity offer is in "Mais ações" with a map too. */
@@ -270,6 +270,7 @@ export class NpcCard {
     round: () => this.encounter().round,
     shown: this.attackKey,
     moved: () => this.restart(),
+    dice: () => ({ typing: this.typing(), picker: this.picker(), multi: this.multi() }),
   });
   protected readonly result = computed(() =>
     resultOf(
@@ -418,6 +419,7 @@ export class NpcCard {
     // The turn may move while the warning is open: the result is the creature's that rolled.
     const attackerId = this.subject().id;
     const answered = this.figure.answered(a);
+    const seen = this.turn.seen();
     try {
       const res = await sendNpcAttack(this.warning, this.api, {
         campaignId: this.campaignId(),
@@ -440,7 +442,7 @@ export class NpcCard {
       this.dups.succeeded(target);
       this.state().apply(res.encounter);
       if (this.subject().id === attackerId) {
-        this.turn.rolled(a.key);
+        this.turn.rolled(a.key, seen);
         this.last.set({ roll: res.roll, pending: res.pending ?? null, subject: attackerId });
       }
       const show = attackShow(a, res.roll);

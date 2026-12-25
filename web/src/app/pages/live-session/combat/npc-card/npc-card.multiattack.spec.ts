@@ -325,7 +325,9 @@ async function counted(fixture: Fixture, names: [string, string][], per: number,
 }
 
 async function logged(fixture: Fixture, keys: string[]) {
-  fixture.componentRef.setInput('attacksLogged', keys);
+  // Newest first; a line keeps its id as newer ones come in above it.
+  const lines = keys.map((key, i) => ({ id: `line-${keys.length - i}`, key }));
+  fixture.componentRef.setInput('attacksLogged', lines);
   await settle(fixture);
 }
 
@@ -445,6 +447,113 @@ describe('NpcCard: the next attack of the routine', () => {
     await roll(fixture);
     await logged(fixture, ['basic:1']);
     await counted(fixture, PAIR, 1, 0);
+    expect(chosen(root)).toBe('basic:1');
+  });
+
+  const dragon = (): Creature =>
+    create(CreatureSchema, {
+      actions: [
+        act('Multiattack', 'Ataques múltiplos', false, [[part('Bite'), part('Claw', 2)]]),
+        act('Bite', 'Mordida', true),
+        act('Claw', 'Garra', true),
+        act('Tail', 'Cauda', true),
+      ],
+    });
+  const DRAGON: [string, string][] = [
+    ['basic:0', 'Mordida'],
+    ['basic:1', 'Garra'],
+    ['basic:2', 'Cauda'],
+  ];
+
+  it('an attack of earlier in the round does not hide the one just rolled: after the tail, the bite goes on to the claw', async () => {
+    const { fixture, root } = await open(dragon(), DRAGON, 3, 3);
+    await logged(fixture, ['basic:2']);
+    await roll(fixture);
+    await counted(fixture, DRAGON, 3, 2);
+    expect(chosen(root)).toBe('basic:1');
+    await logged(fixture, ['basic:0', 'basic:2']);
+    expect(chosen(root)).toBe('basic:1');
+  });
+
+  it('an attack the log already has is counted once: after one claw and a grapple, the scorpion claws again', async () => {
+    const scorpion = create(CreatureSchema, {
+      actions: [
+        act('Multiattack', 'Ataques múltiplos', false, [[part('Claw', 2), part('Sting')]]),
+        act('Claw', 'Pinça', true),
+        act('Sting', 'Ferrão', true),
+      ],
+    });
+    const names: [string, string][] = [
+      ['basic:0', 'Pinça'],
+      ['basic:1', 'Ferrão'],
+    ];
+    const { fixture, root } = await open(scorpion, names, 3, 3);
+    await roll(fixture);
+    await counted(fixture, names, 3, 2);
+    await logged(fixture, ['basic:0']);
+    // The grapple takes one attack and leaves no attack line.
+    await counted(fixture, names, 3, 1);
+    expect(chosen(root)).toBe('basic:0');
+  });
+
+  it('a log ahead of the count does not bring back a part already made', async () => {
+    const { fixture, root } = await open(dragon(), DRAGON, 3, 3);
+    await roll(fixture);
+    await counted(fixture, DRAGON, 3, 2);
+    await logged(fixture, ['basic:0']);
+    await roll(fixture);
+    await logged(fixture, ['basic:1', 'basic:0']);
+    expect(chosen(root)).toBe('basic:1');
+    await counted(fixture, DRAGON, 3, 1);
+    expect(chosen(root)).toBe('basic:1');
+  });
+
+  it('at the last part, a log ahead of the count leaves the choice where it is', async () => {
+    const { fixture, root } = await open(gargoyle(), PAIR, 2, 2);
+    await roll(fixture);
+    await counted(fixture, PAIR, 2, 1);
+    await logged(fixture, ['basic:0']);
+    await roll(fixture);
+    await logged(fixture, ['basic:1', 'basic:0']);
+    expect(chosen(root)).toBe('basic:1');
+    await counted(fixture, PAIR, 2, 0);
+    expect(chosen(root)).toBe('basic:1');
+  });
+
+  it('after an undo, a log not read again yet does not bring back a part made', async () => {
+    const { fixture, root } = await open(gargoyle(), PAIR, 2, 2);
+    await roll(fixture);
+    await counted(fixture, PAIR, 2, 1);
+    await logged(fixture, ['basic:0']);
+    await roll(fixture);
+    await counted(fixture, PAIR, 2, 0);
+    await logged(fixture, ['basic:1', 'basic:0']);
+    TestBed.inject(CombatUndone).mark();
+    await settle(fixture);
+    await counted(fixture, PAIR, 2, 1);
+    expect(chosen(root)).toBe('basic:1');
+    await logged(fixture, ['basic:0']);
+    expect(chosen(root)).toBe('basic:1');
+  });
+
+  it('a log that arrives late does not move the attack of a d20 being typed', async () => {
+    const { fixture, root } = await open(gargoyle(), PAIR, 2, 1);
+    button(root, 'Digitar o resultado')!.click();
+    await settle(fixture);
+    await logged(fixture, ['basic:0']);
+    expect(chosen(root)).toBe('basic:0');
+  });
+
+  it('in a joint turn a pick by hand stands while the master looks at another creature', async () => {
+    const { fixture, root } = await open(gargoyle(), PAIR, 2, 2);
+    await pick(fixture, 'basic:1');
+    const of = (id: string) =>
+      combatant({ id, label: id, bestiaryCreatureKey: 'monster:gargoyle' });
+    fixture.componentRef.setInput('subject', of('other'));
+    await settle(fixture);
+    expect(chosen(root)).toBe('basic:0');
+    fixture.componentRef.setInput('subject', of('npc'));
+    await settle(fixture);
     expect(chosen(root)).toBe('basic:1');
   });
 });

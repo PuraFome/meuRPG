@@ -8,6 +8,7 @@ import {
   CreatureSchema,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { nextPartKey, routinesOf } from './multiattack';
+import { attacksKnown } from './routine-attacks';
 
 const part = (name: string, count = 1, kind = 'melee', countText = '') => ({
   name,
@@ -94,36 +95,61 @@ describe('nextPartKey: the next attack of a routine', () => {
   const twoThenOne = [part('bite', 2), part('claws')];
 
   it('starts at the first part and goes on once its count is made', () => {
-    expect(nextPartKey(gargoyle, [], 0)).toBe('bite');
-    expect(nextPartKey(gargoyle, ['bite'], 1)).toBe('claws');
-    expect(nextPartKey(gargoyle, ['claws'], 1)).toBe('bite'); // the claws first, by hand
-    expect(nextPartKey(twoThenOne, ['bite'], 1)).toBe('bite');
-    expect(nextPartKey(twoThenOne, ['bite', 'bite'], 2)).toBe('claws');
+    expect(nextPartKey(gargoyle, [])).toBe('bite');
+    expect(nextPartKey(gargoyle, ['bite'])).toBe('claws');
+    expect(nextPartKey(gargoyle, ['claws'])).toBe('bite'); // the claws first, by hand
+    expect(nextPartKey(twoThenOne, ['bite'])).toBe('bite');
+    expect(nextPartKey(twoThenOne, ['bite', 'bite'])).toBe('claws');
   });
 
   it('has nothing to go on to when every part is made', () => {
-    expect(nextPartKey(gargoyle, ['claws', 'bite'], 2)).toBe('');
+    expect(nextPartKey(gargoyle, ['claws', 'bite'])).toBe('');
   });
 
-  it('takes the attack just rolled while the log is behind the count', () => {
-    expect(nextPartKey(gargoyle, [], 1, 'bite')).toBe('claws');
-    expect(nextPartKey(twoThenOne, ['bite'], 2, 'bite')).toBe('claws');
-    // The log has caught up: the roll is not counted twice.
-    expect(nextPartKey(twoThenOne, ['bite'], 1, 'bite')).toBe('bite');
-  });
-
-  it('chooses the first part it cannot rule out when nothing says which are made', () => {
-    expect(nextPartKey(gargoyle, [], 1)).toBe('bite');
-    // An attack out of the routine rules no part out.
-    expect(nextPartKey(gargoyle, ['bow'], 1)).toBe('bite');
-  });
-
-  it('reads the newest attacks only: an older one of the round is no part of this turn', () => {
-    expect(nextPartKey(gargoyle, ['bite', 'claws'], 1)).toBe('claws');
-    expect(nextPartKey(gargoyle, ['claws'], 0)).toBe('bite');
+  it('rules no part out for an attack out of the routine', () => {
+    expect(nextPartKey(gargoyle, ['bow'])).toBe('bite');
   });
 
   it('skips a part the card has no attack for', () => {
-    expect(nextPartKey([part(''), part('claws')], [], 0)).toBe('claws');
+    expect(nextPartKey([part(''), part('claws')], [])).toBe('claws');
+  });
+});
+
+describe('attacksKnown: what the log and the card know of the turn', () => {
+  const line = (id: string, key: string) => ({ id, key });
+  const sent = (key: string, ...before: string[]) => ({ key, before: new Set(before) });
+  const start = (made: number, ...ids: string[]) => ({ ids: new Set(ids), made });
+
+  it('takes a roll the log does not have yet, before any older line of the round', () => {
+    const log = [line('1', 'tail')];
+    expect(attacksKnown(log, 0, [sent('bite', '1')])).toEqual(['bite']);
+    expect(attacksKnown(log, 1, [sent('bite', '1')], start(0, '1'))).toEqual(['bite']);
+  });
+
+  it('leaves the log alone to speak once it has the roll', () => {
+    const log = [line('1', 'claw')];
+    expect(attacksKnown(log, 2, [sent('claw')], start(0))).toEqual(['claw']);
+  });
+
+  it('matches one line to one roll', () => {
+    const log = [line('1', 'claw')];
+    const rolls = [sent('claw'), sent('claw')];
+    expect(attacksKnown(log, 2, rolls, start(0))).toEqual(['claw', 'claw']);
+  });
+
+  it('keeps the lines since the first roll when the log is ahead of the count', () => {
+    const log = [line('2', 'claw'), line('1', 'bite')];
+    expect(attacksKnown(log, 1, [], start(0))).toEqual(['claw', 'bite']);
+  });
+
+  it('keeps as many older lines as the count had at the first roll', () => {
+    const log = [line('2', 'claw'), line('1', 'bite'), line('0', 'tail')];
+    expect(attacksKnown(log, 2, [], start(1, '1', '0'))).toEqual(['claw', 'bite']);
+  });
+
+  it('reads the newest lines the count leaves room for with no roll of the card', () => {
+    const log = [line('2', 'claw'), line('1', 'tail')];
+    expect(attacksKnown(log, 1)).toEqual(['claw']);
+    expect(attacksKnown(log, 0)).toEqual([]);
   });
 });

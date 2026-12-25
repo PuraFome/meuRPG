@@ -343,7 +343,13 @@ describe('unactedPlayerOnTurn', () => {
 
 describe('attacksLogged: the attacks of the one on turn this round', () => {
   const entry = (key: string, over: object = {}) =>
-    create(CombatLogEntrySchema, { kind: CombatLogKind.ATTACK, actorId: 'npc', key, ...over });
+    create(CombatLogEntrySchema, {
+      id: `id-${key}`,
+      kind: CombatLogKind.ATTACK,
+      actorId: 'npc',
+      key,
+      ...over,
+    });
   const rounds = [
     create(CombatLogRoundSchema, {
       round: 2,
@@ -359,7 +365,10 @@ describe('attacksLogged: the attacks of the one on turn this round', () => {
   ];
 
   it('keeps the round, newest first, with no reaction and no other actor or kind', () => {
-    expect(attacksLogged(rounds, 2, 'npc')).toEqual(['claws', 'bite']);
+    expect(attacksLogged(rounds, 2, 'npc')).toEqual([
+      { id: 'id-claws', key: 'claws' },
+      { id: 'id-bite', key: 'bite' },
+    ]);
     expect(attacksLogged(rounds, 3, 'npc')).toEqual([]);
     expect(attacksLogged(rounds, 2, undefined)).toEqual([]);
   });

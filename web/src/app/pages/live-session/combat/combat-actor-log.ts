@@ -3,6 +3,7 @@ import { type Signal, computed } from '@angular/core';
 import type { CombatLogRound } from '../../../../gen/meurpg/play/v1/combat_pb';
 import {
   attacksLogged,
+  type LoggedAttack,
   type RechargeRoll,
   rechargeRolls,
   stoppedByReaction,
@@ -15,7 +16,7 @@ export interface ActorLog {
   /** The d6 rolled for the creature at the start of its turn (a Recharge action it had spent). */
   readonly rechargeRolls: Signal<RechargeRoll[]>;
   /** The attacks they made this round: what the card's Multiattack goes on from. */
-  readonly attacksLogged: Signal<string[]>;
+  readonly attacksLogged: Signal<LoggedAttack[]>;
 }
 
 export function actorLogOf(
