@@ -9,6 +9,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/conditions"
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effectmods"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
@@ -166,7 +167,7 @@ func (ev *effectViewer) decorate(p *playv1.Combatant, c playdb.Combatant) {
 // decorateConditions leaves on the combatant only the conditions the viewer may read.
 func (ev *effectViewer) decorateConditions(p *playv1.Combatant, c playdb.Combatant) {
 	p.Conditions, p.ConditionNamesPt = nil, nil
-	for _, k := range c.Conditions {
+	for _, k := range conditions.Listed(c.Conditions) {
 		if !ev.conditionHidden(c, k) {
 			p.Conditions = append(p.Conditions, k)
 			p.ConditionNamesPt = append(p.ConditionNamesPt, ev.names(k))

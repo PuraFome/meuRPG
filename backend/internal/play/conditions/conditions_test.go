@@ -43,3 +43,15 @@ func TestTwoSources(t *testing.T) {
 		}
 	}
 }
+
+func TestListed(t *testing.T) {
+	t.Parallel()
+	given := []string{"condition:unconscious", "condition:blinded", "condition:prone", "condition:exhaustion"}
+	want := []string{"condition:blinded", "condition:exhaustion", "condition:prone", "condition:unconscious"}
+	if got := Listed(given); !slices.Equal(got, want) {
+		t.Errorf("Listed = %v, want %v", got, want)
+	}
+	if given[0] != "condition:unconscious" {
+		t.Errorf("Listed changed the list it was given: %v", given)
+	}
+}

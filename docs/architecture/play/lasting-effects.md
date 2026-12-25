@@ -197,6 +197,8 @@ The area a spell keeps (Spirit Guardians, Moonbeam, Cloudkill, Web, Grease, Enta
 
 The master's table (`ListLastingEffects`: the rows, the loose conditions, the turn clock, the concentrations and the catalog) is built in `lasting_effects_table.go`; the commands on it are in `lasting_effects_rpc.go`, `lasting_effects_rpc_add.go` and `lasting_effects_rpc_end.go`.
 
+A combatant's list of conditions is answered to every reader in the order of the SRD's list (`conditions.Listed`), its names beside its keys.
+
 `effectViewer` (`lasting_effects_view.go`) decorates the combat the way every viewer may read it (`readsEffect`, `conditionHidden`, `decorate`).
 The master reads everything; a player reads the effects the master leaves visible on the creatures they see, with the owner-class conditions limited to the owner. `ListCharacterEffects` gives a player no effect on an NPC.
 The label of an effect that gives conditions (`labelFor`, `labelForOthers`) and the log's `CONDITIONS_CHANGED` line (`withoutOwnerOnly`) leave out the ones the viewer may not read, and a log line whose readable conditions did not change is not sent.

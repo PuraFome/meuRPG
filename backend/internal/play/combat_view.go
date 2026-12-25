@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
+	"github.com/PuraFome/meuRPG/backend/internal/play/conditions"
 	"github.com/PuraFome/meuRPG/backend/internal/play/summoned"
 	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
 
@@ -368,6 +369,9 @@ func loadEncounter(ctx context.Context, q *playdb.Queries, enc playdb.Encounter,
 		return nil, err
 	}
 	cs = withZoneSlow(withSilenceDeaf(boardOf(enc), cs, zones), zones)
+	for i := range cs {
+		cs[i].Conditions = conditions.Listed(cs[i].Conditions)
+	}
 	return &encounterData{marks: marks, enc: enc, cs: cs, states: states, requests: requests, holds: holds, allHolds: allHolds, setupOffers: setupOffers, riders: riders, zones: zones, readied: readied, openWindows: open}, nil
 }
 

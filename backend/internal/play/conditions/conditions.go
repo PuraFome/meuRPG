@@ -45,3 +45,10 @@ func Own(have, effect, own, given, taken []string) []string {
 func Drop(have, effect, taken []string) []string {
 	return slices.DeleteFunc(slices.Clone(have), func(k string) bool { return slices.Contains(taken, k) && !slices.Contains(effect, k) })
 }
+
+// Listed is a combatant's list as it is answered: in the order of the SRD's list of conditions, which is that of the keys.
+func Listed(list []string) []string {
+	out := slices.Clone(list)
+	slices.Sort(out)
+	return out
+}

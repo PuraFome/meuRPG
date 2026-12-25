@@ -7609,6 +7609,7 @@ type Combatant struct {
 	// name of that combatant's concentration now (see `concentration_name_seen`).
 	// A readied spell holds the concentration: only the master and the owner get
 	// its key (RN-10).
+	// In the order of the SRD's list of conditions, for every reader.
 	Conditions         []string `protobuf:"bytes,28,rep,name=conditions,proto3" json:"conditions,omitempty"`
 	ConcentrationSpell string   `protobuf:"bytes,29,opt,name=concentration_spell,json=concentrationSpell,proto3" json:"concentration_spell,omitempty"`
 	// The armor class from its sheet ("CA 15"). Only the master gets it: a

@@ -3472,6 +3472,7 @@ message Combatant {
   // name of that combatant's concentration now (see `concentration_name_seen`).
   // A readied spell holds the concentration: only the master and the owner get
   // its key (RN-10).
+  // In the order of the SRD's list of conditions, for every reader.
   repeated string conditions = 28;
   string concentration_spell = 29;
   // The armor class from its sheet ("CA 15"). Only the master gets it: a

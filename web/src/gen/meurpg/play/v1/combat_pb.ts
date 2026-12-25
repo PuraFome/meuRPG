@@ -2185,6 +2185,7 @@ export type Combatant = Message<"meurpg.play.v1.Combatant"> & {
    * name of that combatant's concentration now (see `concentration_name_seen`).
    * A readied spell holds the concentration: only the master and the owner get
    * its key (RN-10).
+   * In the order of the SRD's list of conditions, for every reader.
    *
    * @generated from field: repeated string conditions = 28;
    */

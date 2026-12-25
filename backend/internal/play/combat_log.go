@@ -19,6 +19,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
+	"github.com/PuraFome/meuRPG/backend/internal/play/conditions"
 	"github.com/PuraFome/meuRPG/backend/internal/play/consumable"
 	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/critdice"
@@ -1864,15 +1865,15 @@ func (e *logEntry) fillDeathSave(c *logViewing, out *playv1.CombatLogEntry) bool
 
 // fillConditions: the creature whose conditions changed is the target of the line (parties).
 func (e *logEntry) fillConditions(c *logViewing, out *playv1.CombatLogEntry) bool {
-	out.Conditions = e.ev.Conditions
+	out.Conditions = conditions.Listed(e.ev.Conditions)
 	ended := concentrationEndedSeen(e.ev.ConcEnded, c.v, c.target) // the line's target is who concentrated (parties)
 	if !c.v.master && !c.v.owns(c.target) {                        // a condition with no outward sign is the owner's and the master's (RN-10)
 		now, before := e.ev.Conditions, e.ev.CondBefore
 		if e.ev.CondTold != nil || e.ev.CondToldBefore != nil {
 			now, before = e.ev.CondTold, e.ev.CondToldBefore
 		}
-		out.Conditions = withoutOwnerOnly(now)
-		if !ended && slices.Equal(out.Conditions, withoutOwnerOnly(before)) {
+		out.Conditions = withoutOwnerOnly(conditions.Listed(now))
+		if !ended && slices.Equal(out.Conditions, withoutOwnerOnly(conditions.Listed(before))) {
 			return false // nothing a player may read changed
 		}
 	}
