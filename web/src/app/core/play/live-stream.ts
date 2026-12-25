@@ -34,6 +34,10 @@ export const DEAD_STREAM_MS = 60_000;
 export const HIDDEN_CLOSE_MS = 2 * 60_000;
 /** Backoff: 1 s, 2 s, 4 s … up to 30 s. */
 export const BACKOFF_MAX_MS = 30_000;
+/** A connection live this long, from its `ready`, puts the wait back to the shortest when it ends. */
+export const STABLE_STREAM_MS = 60_000;
+/** This many ends in a row with the server's "replaced" reason, and the page says so. */
+export const REPLACED_IN_A_ROW = 2;
 
 /** The wait before reconnection attempt `attempt` (0 first): doubling from
  * 1 s up to 30 s, each with ±20 % jitter so a table of phones doesn't
@@ -50,6 +54,11 @@ export function backoffDelay(attempt: number, random: () => number = Math.random
  * - `ready` first; the page reads the snapshot on each one;
  * - reconnects after any end that is not final, with backoff and jitter,
  *   and only while the tab is visible;
+ * - the wait goes back to the shortest after a connection that was live for
+ *   60 s from its `ready` (not at `ready` itself), and when a paused tab is
+ *   visible again;
+ * - two ends in a row because a newer stream replaced this one raise
+ *   `replacedRepeatedly`; it still comes back by itself;
  * - closes itself after 2 minutes hidden, and reopens (with a new
  *   snapshot) when the tab is visible again;
  * - 60 seconds without any message is a dead stream: close and reconnect;
@@ -62,11 +71,16 @@ export class LiveStream {
   readonly status = signal<StreamStatus>('connecting');
   /** When the last message (any, heartbeats too) arrived. */
   readonly lastMessageAt = signal<Date | null>(null);
+  /** The last `REPLACED_IN_A_ROW` connections or more ended because a newer stream replaced them. */
+  readonly replacedRepeatedly = signal(false);
 
   private readonly random: () => number;
   private controller: AbortController | null = null;
   private attempt = 0;
   private restarts = 0;
+  /** When the connection now open said `ready`; `null` before that, and once it is over. */
+  private readyAt: number | null = null;
+  private replacements = 0;
   /** The session's hint number the page is up to date with: from `ready`, and after each re-read a heartbeat asked for. */
   private seenSeq = 0;
   private catchingUp = false;
@@ -99,20 +113,20 @@ export class LiveStream {
 
   /** Drops the current stream and connects again after the backoff: the
    * page asks this when a snapshot failed, so the next `ready` reads a new
-   * one. Each restart in a row waits longer (a `ready` alone doesn't reset
-   * the wait here, or a failing snapshot would retry every second), until
-   * the page says a snapshot worked (`confirmHealthy`). */
+   * one. Each restart in a row waits longer, until the page says a snapshot
+   * worked (`confirmHealthy`); the wait itself goes back to the shortest only
+   * as after any other end. */
   restart(): void {
     if (this.status() === 'closed') {
       return;
     }
     this.restarts++;
-    this.attempt = Math.max(this.attempt, this.restarts);
     this.abortCurrent();
+    this.attempt = Math.max(this.attempt, this.restarts);
     this.scheduleReconnect();
   }
 
-  /** The page read a snapshot: the next restart waits the shortest time. */
+  /** The page read a snapshot: the count of restarts in a row starts again. */
   confirmHealthy(): void {
     this.restarts = 0;
   }
@@ -147,6 +161,7 @@ export class LiveStream {
       }
       // Ended without an error (the 10-minute cap, a server restart).
       this.controller = null;
+      this.connectionOver(false);
       this.scheduleReconnect();
     } catch (err) {
       if (controller !== this.controller) {
@@ -161,7 +176,7 @@ export class LiveStream {
    * (and the loop with it), anything else goes to the page's handler for its kind. */
   private receive(event: LiveEventVm): 'more' | 'over' {
     if (event.kind === 'ready') {
-      this.attempt = 0;
+      this.readyAt = performance.now();
       this.status.set('live');
       this.seenSeq = event.sessionSeq ?? 0;
       this.options.handlers.onReady();
@@ -206,7 +221,9 @@ export class LiveStream {
   /** The connection failed on its own: a fatal error ends the stream, the session being over too, and any other
    * error is tried again after the backoff. */
   private failed(err: unknown): void {
-    switch (this.options.classify(err)) {
+    const kind = this.options.classify(err);
+    this.connectionOver(kind === 'replaced');
+    switch (kind) {
       case 'no-access':
         this.stop();
         this.options.handlers.onFatal('no-access');
@@ -222,6 +239,18 @@ export class LiveStream {
       default:
         this.scheduleReconnect();
     }
+  }
+
+  /** What the end of a connection leaves behind, whatever ended it: one that was live long enough puts the
+   * wait back to the shortest. The count of replacements starts again after it, and after an end of any other kind. */
+  private connectionOver(replaced: boolean): void {
+    const stable = this.readyAt !== null && performance.now() - this.readyAt >= STABLE_STREAM_MS;
+    this.readyAt = null;
+    if (stable) {
+      this.attempt = 0;
+    }
+    this.replacements = replaced ? (stable ? 1 : this.replacements + 1) : 0;
+    this.replacedRepeatedly.set(this.replacements >= REPLACED_IN_A_ROW);
   }
 
   private scheduleReconnect(): void {
@@ -278,7 +307,10 @@ export class LiveStream {
   private abortCurrent(): void {
     const controller = this.controller;
     this.controller = null;
-    controller?.abort();
+    if (controller) {
+      this.connectionOver(false);
+      controller.abort();
+    }
   }
 
   private hidden(): boolean {

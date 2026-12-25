@@ -292,7 +292,8 @@ service PlayService {
   //     this campaign (more than a few tabs and devices), and this one, their
   //     oldest, made room for it. It is usually the stream of a page that went
   //     away and was not noticed yet; if the page is still open, the app
-  //     reconnects with its backoff, as after any transient end. Opening a
+  //     reconnects with its backoff, as after any transient end. The error
+  //     carries a GameSessionBlocked detail with STREAM_REPLACED. Opening a
   //     stream is never refused for the count.
   //   - `unavailable` on an open stream: the server instance stopped
   //     receiving calls (a deploy moved the traffic to another revision).
@@ -1228,7 +1229,7 @@ message CastSummonResponse {
 }
 
 // GameSessionBlockedReason says why PlayService refused a call with
-// `failed_precondition`.
+// `failed_precondition`, or why it ended a stream.
 enum GameSessionBlockedReason {
   GAME_SESSION_BLOCKED_REASON_UNSPECIFIED = 0;
   // The campaign has no open game session.
@@ -1238,10 +1239,15 @@ enum GameSessionBlockedReason {
   // GetSessionSummary: the session has not ended. The summary is the closing
   // page: its numbers keep moving until the master ends the session.
   GAME_SESSION_BLOCKED_REASON_SESSION_NOT_ENDED = 3;
+  // WatchGameSession and WatchTableScreen: a newer stream of the same user
+  // took this one's place, past the most streams one user may hold. The stream
+  // ends with `unavailable`, and the app may connect again.
+  GAME_SESSION_BLOCKED_REASON_STREAM_REPLACED = 4;
 }
 
 // GameSessionBlocked is the error detail of PlayService's
-// `failed_precondition`, so the app can show a clear message.
+// `failed_precondition`, and of the `unavailable` that ends a replaced stream,
+// so the app can show a clear message.
 message GameSessionBlocked {
   GameSessionBlockedReason reason = 1;
 }

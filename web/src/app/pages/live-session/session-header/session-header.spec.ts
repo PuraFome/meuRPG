@@ -208,6 +208,35 @@ describe('SessionHeader the "Dados" button', () => {
     dice()!.click();
     expect(opened).not.toHaveBeenCalled();
   });
+
+  it.each([1280, 390])(
+    'says the stream keeps being replaced in place of the last update (%i px)',
+    (width) => {
+      const original = window.matchMedia;
+      window.matchMedia = ((query: string) => ({
+        matches: query.includes('max-width: 767.98px') && width < 768,
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      })) as never;
+      try {
+        const { el } = setup({
+          connection: 'reconnecting',
+          lastUpdate: new Date(2026, 8, 30, 21, 14),
+          replaced: true,
+        });
+        const notice = el.querySelector('.bar__offline');
+        expect(notice?.textContent).toContain(
+          'Esta campanha está aberta em muitas páginas suas. Feche uma delas para esta continuar ao vivo.',
+        );
+        expect(notice?.textContent).toContain('Não dá para rolar sem conexão.');
+        expect(notice?.textContent).not.toContain('Última atualização');
+        expect(notice?.getAttribute('role')).toBe('status');
+      } finally {
+        window.matchMedia = original;
+      }
+    },
+  );
 });
 
 describe('SessionHeader the "Tela da mesa" control', () => {

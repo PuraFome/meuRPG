@@ -107,6 +107,41 @@ import { waitForEncounterRevision } from './revision-support';
 import { chooseRow, openTvPanel, rollForTableRPC, tvRoute } from './table-screen-support';
 import { expectScreenPasses, open, sizeOf } from './a11y-support';
 
+/** One message of a Connect stream: its flags (2 ends the stream), its length and its JSON. */
+function envelope(flags: number, message: object): Buffer {
+  const body = Buffer.from(JSON.stringify(message));
+  const head = Buffer.alloc(5);
+  head.writeUInt8(flags, 0);
+  head.writeUInt32BE(body.length, 1);
+  return Buffer.concat([head, body]);
+}
+
+/**
+ * Makes the page's live stream end twice in a row because a newer stream replaced it (`ready`, then `unavailable` with
+ * the `STREAM_REPLACED` reason), and leaves the next try without an answer: the page stays reconnecting, saying why.
+ * The server's own cap is not used, so the screen does not depend on how many streams other tests hold.
+ */
+async function replaceStreamTwice(page: Page): Promise<void> {
+  const replaced = Buffer.concat([
+    envelope(0, { ready: {} }),
+    envelope(2, {
+      error: {
+        code: 'unavailable',
+        message: 'replaced',
+        // GameSessionBlocked { reason: STREAM_REPLACED }, in protobuf.
+        details: [{ type: 'meurpg.play.v1.GameSessionBlocked', value: Buffer.from([0x08, 0x04]).toString('base64') }],
+      },
+    }),
+  ]);
+  let served = 0;
+  await page.route('**/meurpg.play.v1.PlayService/WatchGameSession', async (route) => {
+    served++;
+    if (served <= 2) {
+      await route.fulfill({ status: 200, contentType: 'application/connect+json', body: replaced });
+    }
+  });
+}
+
 /**
  * The live session's screens (Etapa 5): the session page for the master and
  * for the player, the adjust sheet open (a dialog on the desktop, a bottom
@@ -145,6 +180,15 @@ async function scanLiveSessionScreens(browser: Browser, colorScheme: 'light' | '
     await openSheetTab(playerPage);
     await expect(playerPage.getByRole('region', { name: 'Pensantus' })).toBeVisible();
     await expectScreenPasses(playerPage, `Ficha na sessão, jogador ${suffix}`);
+
+    // The stream keeps being replaced: the bar under the header says so, on the phone too.
+    await replaceStreamTwice(playerPage);
+    await openSessionPage(playerPage, campaignId);
+    await expect(
+      playerPage.getByText('Esta campanha está aberta em muitas páginas suas. Feche uma delas para esta continuar ao vivo.'),
+    ).toBeVisible();
+    await expectScreenPasses(playerPage, `Sessão com a página substituída ${suffix}`);
+    await playerPage.unrouteAll({ behavior: 'ignoreErrors' });
 
     // A campaign Jogador Teste isn't in: the link says to ask for an invite.
     const closed = await callRPC(masterPage, 'meurpg.campaigns.v1.CampaignService/CreateCampaign', {
