@@ -34,6 +34,13 @@ import { wallBody, type WallChoice } from './spell-wall';
 import { HeldRollAsked, heldOfferOf } from '../held-rolls/held-roll-offer';
 import { type ZoneMoveTarget, zoneMoveTarget } from './zone-move-target';
 
+/** A combat with no cast: somebody may answer it first, nothing was spent, and the sheet waits. */
+function heldIfNoCast(res: { readonly encounter?: Encounter; readonly cast?: unknown }): void {
+  if (res.encounter && !res.cast) {
+    throw new CastHeld(res.encounter);
+  }
+}
+
 /** The calls of spells: casting, previewing an area, the hidden creatures an area reached, and the zones a spell keeps. */
 export class CombatCastCalls {
   constructor(private readonly base: CombatClientBase) {}
@@ -96,10 +103,7 @@ export class CombatCastCalls {
       // nothing was spent.
       throw new HeldRollAsked(asked, need(res.encounter, 'CastSpell'));
     }
-    if (res.encounter && !res.cast) {
-      // Somebody may answer the cast first: nothing was spent, and the sheet waits.
-      throw new CastHeld(res.encounter);
-    }
+    heldIfNoCast(res);
     return {
       encounter: need(res.encounter, 'CastSpell'),
       cast: need(res.cast, 'CastSpell'),
@@ -136,9 +140,7 @@ export class CombatCastCalls {
       idempotencyKey: key,
       ...confirmedBody(confirmedRules),
     });
-    if (res.encounter && !res.cast) {
-      throw new CastHeld(res.encounter);
-    }
+    heldIfNoCast(res);
     return {
       encounter: need(res.encounter, 'CastSpell'),
       cast: need(res.cast, 'CastSpell'),

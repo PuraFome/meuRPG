@@ -1,6 +1,7 @@
 import { computed, signal } from '@angular/core';
 
 import {
+  type Combatant,
   type Encounter,
   EncounterStatus,
   type HeldRollOffer,
@@ -57,13 +58,19 @@ export function castWaitState(wait: CastWait, now: Encounter | null): CastWaitSt
   if (offer) {
     return { kind: 'question', offer };
   }
-  const spent =
-    !!then &&
-    !!me &&
-    (wait.release
-      ? me.reactionUsed && !then.reactionUsed
-      : (me.actionUsed && !then.actionUsed) || (me.bonusActionUsed && !then.bonusActionUsed));
-  return { kind: now.reactionWait && !spent ? 'waiting' : 'answered' };
+  const waits = now.reactionWait && !spentSince(then, me, wait.release);
+  return { kind: waits ? 'waiting' : 'answered' };
+}
+
+/** Whether what the cast costs went from free to used. */
+function spentSince(then: Combatant | undefined, me: Combatant | undefined, release: boolean) {
+  if (!then || !me) {
+    return false;
+  }
+  if (release) {
+    return me.reactionUsed && !then.reactionUsed;
+  }
+  return (me.actionUsed && !then.actionUsed) || (me.bonusActionUsed && !then.bonusActionUsed);
 }
 
 const WAITS = 'A sua conjuração se resolve quando ele responder.';

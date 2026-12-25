@@ -200,7 +200,11 @@ const CONTROLS: [string, string, Over, (el: HTMLElement) => boolean][] = [
       data: {
         spellKey: 'spell:scorching-ray',
         diceMode: DiceMode.PHYSICAL,
-        targets: targetsOf({ maxTargets: 0, darts: [{ slotLevel: 1, darts: 3 }] }),
+        targets: targetsOf({
+          spellKey: 'spell:scorching-ray',
+          maxTargets: 0,
+          darts: [{ slotLevel: 1, darts: 3 }],
+        }),
       },
     },
     (el) => !!el.querySelector('app-cast-rays'),
@@ -325,6 +329,7 @@ describe('CastSheet: while the cast waits', () => {
     const h = await cast();
     const offer = heldLucky([1], 5, { holdId: 'hold-cast-wait-2' });
     await h.newer({ reactionWait: undefined }, mine({ heldRollOffer: offer }));
+    h.sheet.questions.held.ask(null);
     h.sheet.caller.show(combat({ revision: 4 }), create(SpellCastSchema, {}));
     await h.settle();
     expect(h.el.querySelector('app-cast-result')).not.toBeNull();

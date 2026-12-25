@@ -6,6 +6,7 @@ import {
   type PoolDie,
   type RayDie,
 } from '../../../../core/combat/combat-client-types';
+import { CastHeld } from '../../../../core/combat/cast-wait';
 import { ActionKey, newKey } from '../../../../core/connect/idempotency';
 import { combatSubject, RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import { releaseRefusal } from '../../../../core/combat/release-text';
@@ -55,6 +56,8 @@ export class CastCaller {
       readonly windowClosed?: () => void;
       /** The reactor's name when the master releases the spell: the refusals he reads name the reactor. */
       readonly reactor?: string;
+      /** The cast waits for somebody's answer: the sheet keeps what was chosen. */
+      readonly held: (encounter: Encounter) => void;
     },
   ) {}
 
@@ -169,7 +172,10 @@ export class CastCaller {
         if (isDuplicateRefusal(err)) {
           void this.host.duplicates.refused(err, this.host.api);
         }
-        if (this.questions.asks(err)) {
+        if (err instanceof CastHeld) {
+          // The key stays: nothing is left to tap, and the same cast would get the same answer.
+          this.host.held(err.encounter);
+        } else if (this.questions.asks(err)) {
           // The d20 is rolled and kept for a question: the Inspiração is spent already.
           this.host.md.fav.spent();
         } else if (this.host.windowClosed && windowClosedRefusal(err)) {

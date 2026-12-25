@@ -75,7 +75,7 @@ describe('castWaitState', () => {
 
 describe('CastWaitWatch', () => {
   it('has no card before a cast is held, then says the same words to any player, a release ending at "responder."', () => {
-    let now = at();
+    const now = at();
     const watch = new CastWaitWatch(() => now, false);
     expect(watch.card()).toBeNull();
     watch.hold(held(false, now));
