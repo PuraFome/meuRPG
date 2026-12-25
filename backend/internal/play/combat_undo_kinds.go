@@ -437,7 +437,7 @@ func (u *undoer) endedConcentrationBack(ctx context.Context, who playdb.Combatan
 	return u.marksBack(ctx, ev.MarksBefore)
 }
 
-// endedConcentrationsBack puts back the concentrations the action ended by incapacitating their casters, never over
+// endedConcentrationsBack puts back the concentrations the action ended (ev.EndedConcentrations), never over
 // another spell one of them concentrates on since. Nor over what a cast that started a concentration of its own put
 // back (castConcentrationBack).
 func (u *undoer) endedConcentrationsBack(ctx context.Context, ev actionEvent) error {

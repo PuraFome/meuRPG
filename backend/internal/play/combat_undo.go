@@ -1083,9 +1083,6 @@ func (s *Service) effectsBack(ctx context.Context, c *combatTx, ev actionEvent) 
 	if err := s.restoreEffects(ctx, c, ev.Restore); err != nil {
 		return err
 	}
-	if err := s.concentrationBack(ctx, c, ev.Restore); err != nil {
-		return err
-	}
 	if len(ev.FollowUps) == 0 {
 		return nil
 	}

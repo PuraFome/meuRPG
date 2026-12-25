@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/conditions"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
@@ -47,39 +46,42 @@ func (s *Service) cureConditions(ctx context.Context, c *combatTx, target playdb
 	if err != nil {
 		return err
 	}
+	cs, err := listCombatants(ctx, c)
+	if err != nil {
+		return err
+	}
 	for _, st := range c.endedEffects[mark:] {
-		if err := s.releaseCured(ctx, c, st); err != nil {
+		if err := s.releaseEmptyConcentration(ctx, c, cs, st); err != nil {
 			return err
 		}
 	}
 	return writeConditions(ctx, c, &now, conditions.Without(now.Conditions, keys), nil, keys)
 }
 
-// releaseCured is releaseEmptyConcentration for a row a cure ended, noted so that the undo gives the concentration back.
-func (s *Service) releaseCured(ctx context.Context, c *combatTx, st playdb.CombatantState) error {
-	cs, err := listCombatants(ctx, c)
-	if err != nil {
+// cureInFight is cureOutside's part in the running combat: what the character has of keys there goes, with every source.
+func (s *Service) cureInFight(ctx context.Context, c *combatTx, characterID string, keys []string) error {
+	fight, who, err := s.fightOf(ctx, c, characterID)
+	if err != nil || who.ID == "" || !givesAny(who.Conditions, keys) {
 		return err
 	}
-	caster, ok := combatantByID(cs, conv.OrZero(st.SourceID))
-	if !ok || caster.ConcentrationSpell == nil {
-		return nil
-	}
-	if err := s.releaseEmptyConcentration(ctx, c, cs, st); err != nil {
+	if err := s.cureConditions(ctx, fight, who, keys...); err != nil {
 		return err
 	}
-	now, err := asNow(ctx, c, caster)
-	if err == nil && now.ConcentrationSpell == nil {
-		c.endedConcentrations = append(c.endedConcentrations, endedConcentration{Combatant: caster.ID, Spell: *caster.ConcentrationSpell})
+	if err := touch(ctx, fight); err != nil {
+		return err
 	}
-	return err
+	s.tellEncounterAfter(c.news(), c.session.CampaignID, who.EncounterID)
+	return s.settleAndTell(ctx, fight)
 }
 
-// cureOutside is a cure on a character out of a combat: the effects on it that give any of keys end, and so does a
-// concentration cast that is left holding nobody.
+// cureOutside is a cure cast out of a combat: what the character has of keys in the running one goes, and so do the
+// effects on it that give any of them, and a concentration cast that is left holding nobody.
 func (s *Service) cureOutside(ctx context.Context, c *combatTx, characterID string, keys []string) error {
 	if len(keys) == 0 {
 		return nil
+	}
+	if err := s.cureInFight(ctx, c, characterID, keys); err != nil {
+		return err
 	}
 	rows, err := c.q.ListCharacterEffects(ctx, []string{characterID})
 	if err != nil {

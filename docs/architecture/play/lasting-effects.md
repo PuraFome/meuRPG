@@ -152,12 +152,15 @@ Their entries are in `combat_effects.json`; the slot and, for Magic Weapon, the 
   A request for Revivify ends nothing, and neither does a refused cast or confirmation.
   Only the bearer's row ends (in a combat with the reason `used`), and the caster stops concentrating when the casting holds nobody any more.
   A cast ends the old effects before it puts its own; an attack ends them after its d20 is settled, so a held attack ends nothing and the attack keeps its advantage.
-  The master's undo puts back the row, its clock and the concentration (`concentrationBack`).
+  The master's undo puts back the row, its clock and the concentration (`ended_concentrations`, [Undo](undo.md)).
   A condition the master marked is not an effect and stays.
 - **Ending by a cure** (`combat_cure.go`).
-  Lay on Hands against a poison and Heal (in a combat or out of one) end every source of the condition they cure: the mark that stands by itself and every effect that gives it (reason `cured`).
+  Lay on Hands against a poison and Heal end every source of the condition they cure: the mark that stands by itself and every effect that gives it (reason `cured`).
   An effect that gives other conditions too ends whole.
-  In a combat the caster of an ended effect stops concentrating when the casting holds nobody any more, and the master's undo puts back the effects, their clocks, the concentration and `own_conditions`.
+  The caster of an ended effect stops concentrating when the casting holds nobody any more.
+  The master's undo of a cure in a combat puts back the effects, their clocks, the concentration and `own_conditions`.
+  Heal cast out of a combat cures the character where it is (`cureOutside`): on its combatant when it fights in the running one (`cureInFight`), and in the effects kept on it, closing a concentration cast left holding nobody.
+  An NPC with a sheet is cured the same way, and its healing stays narrated.
   A hold's end and a familiar's sight that stops are no cure: each takes its own source off and leaves the effect.
 - **Prone kept by an effect** (`moving.Body.KeptProne`).
   While an effect gives Prone, `StandUp` is refused (`CANNOT_STAND_UP`) and `stand_up_cost_dft` is 0; the master's list still takes Prone off and ends the effect.

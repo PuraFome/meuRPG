@@ -22324,7 +22324,8 @@ export const CombatService: GenService<{
    *     attack waits for an answer (OPPORTUNITY_PENDING); the combatant is not Prone
    *     (NOT_PRONE); its speed is 0 or an effect gives Prone (CANNOT_STAND_UP: grappled,
    *     restrained, a Velocidade that ended, Hideous Laughter, and the like; the message
-   *     never names the cause to a player); it has less movement left than the cost (TOO_FAR, with missing_ft and missing_dft).
+   *     never names the cause to a player); it has less movement left than the cost
+   *     (TOO_FAR, with missing_ft and missing_dft).
    *
    * @generated from rpc meurpg.play.v1.CombatService.StandUp
    */

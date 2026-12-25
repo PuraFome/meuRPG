@@ -296,8 +296,8 @@ type combatTx struct {
 	endedLines    []string
 	followUps     []effectRef
 	followUpLines []string
-	// endedConcentrations are the concentrations the change ended by incapacitating their casters, kept in its
-	// event with the effects (loseToIncapacity).
+	// endedConcentrations are the concentrations the change ended, by incapacitating their casters (loseToIncapacity)
+	// or by leaving their casting with nobody (releaseEmptyConcentration), kept in its event with the effects.
 	endedConcentrations []endedConcentration
 	// endedZones are the areas that ended with a concentration in the change (endZonesOf), kept in its event.
 	endedZones []string

@@ -3,6 +3,8 @@ package play
 import (
 	"testing"
 
+	"connectrpc.com/connect"
+
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
@@ -110,7 +112,7 @@ func TestHealEndsTheEffectsThatBlindAndDeafen(t *testing.T) {
 	a.giveByEffect(t, e, deafenedC, "Toren")
 	a.passTo(t, e, "Brisa")
 	heal := func() { a.mustCast(t, a.bia, e, "Brisa", healSpell, slotOfLevel(6), a.at(t, "Toren"), noCastRoll) }
-	a.undoes(t, "Cura Completa", heal)
+	newUndoWatch(t, a).run(t, "Cura Completa", nil, heal)
 	heal()
 	a.wantCured(t, e, "after Heal", "Toren", blindedC)
 	a.wantCured(t, e, "after Heal", "Toren", deafenedC)
@@ -134,6 +136,65 @@ func TestHealOutsideCombatEndsTheEffectThatBlinds(t *testing.T) {
 	a.mustCastOut(t, a.bia, a.bri, healSpell, slotOfLevel(6), false, []*charactersv1.Character{a.toren})
 	if held() != 0 {
 		t.Error("the effect that blinds is still on Toren after Heal")
+	}
+}
+
+// Heal cast by someone out of the combat ends the effects and the master's marks on a character that fights in it.
+func TestHealFromOutsideTheFightCuresWhoFightsInIt(t *testing.T) {
+	t.Parallel()
+	a := newHPCasters(t)
+	e := a.castersFight(t, 1)
+	a.giveByEffect(t, e, blindedC, "Toren")
+	a.setConditions(t, e, "Toren", blindedC, deafenedC)
+	if _, err := a.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
+		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Brisa"), IdempotencyKey: newKey(),
+	})); err != nil {
+		t.Fatalf("RemoveCombatant(Brisa) error = %v", err)
+	}
+	a.mustCastOut(t, a.bia, a.bri, healSpell, slotOfLevel(6), false, []*charactersv1.Character{a.toren})
+	a.wantCured(t, e, "after Heal from outside", "Toren", blindedC)
+	a.wantCured(t, e, "after Heal from outside", "Toren", deafenedC)
+}
+
+// Heal ends the effect that blinds an NPC with a sheet out of a combat; its healing stays narrated.
+func TestHealOutsideCombatCuresAnNPCWithASheet(t *testing.T) {
+	t.Parallel()
+	a := newHPCasters(t)
+	e := a.castersFight(t, 1)
+	a.giveByEffect(t, e, blindedC, "Capitão Goblin")
+	a.endCombat(t, e)
+	held := func() int {
+		return len(a.rowsOf(t, `SELECT id::text FROM character_effects WHERE character_id = $1`, a.capitao.GetId()))
+	}
+	if held() != 1 {
+		t.Fatalf("effects on the captain after the combat = %d, want 1", held())
+	}
+	a.mustCastOut(t, a.master, a.bri, healSpell, slotOfLevel(6), false, []*charactersv1.Character{a.capitao})
+	if held() != 0 {
+		t.Error("the effect that blinds is still on the captain after Heal")
+	}
+}
+
+// Out of a combat, the concentration spell whose last effect Heal ends is closed.
+func TestHealOutsideCombatClosesTheConcentrationThatHeldOnlyWhatItEnds(t *testing.T) {
+	t.Parallel()
+	a := newArmedWith(t, func(a *armed) {
+		a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:fighter", "race:human", 5, abilities(16, 13, 14, 10, 8), []string{battleaxe}, nil)
+		a.pens = a.ana.hero(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 3, abilities(10, 14, 12, 16, 8), nil, []string{fireBolt})
+		a.bri = a.bia.caster(t, a.campaignID, "Brisa", "class:cleric", "race:human", 11, abilities(10, 16, 14, 16, 8),
+			[]string{maceKey}, []string{spareDying}, nil, []string{blessKey, healSpell})
+	})
+	a.mustCastOut(t, a.bia, a.bri, blessKey, slotOfLevel(1), false, []*charactersv1.Character{a.toren})
+	a.execSQL(t, `UPDATE character_effects SET condition_keys = ARRAY[$2::text] WHERE character_id = $1`, a.toren.GetId(), blindedC)
+	open := func() int {
+		return len(a.rowsOf(t, `SELECT id::text FROM spell_casts WHERE spell_key = $1 AND status = $2`, blessKey, castActive))
+	}
+	if open() != 1 {
+		t.Fatalf("active casts of Bless = %d, want 1", open())
+	}
+	a.mustCastOut(t, a.bia, a.bri, healSpell, slotOfLevel(6), false, []*charactersv1.Character{a.toren})
+	if n := a.effectRows(t, a.toren.GetId(), blessKey); n != 0 || open() != 0 {
+		t.Errorf("after Heal Toren has %d effects of Bless and %d casts of it are active, want none", n, open())
 	}
 }
 

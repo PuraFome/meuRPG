@@ -293,6 +293,9 @@ func (s *Service) healTargets(ctx context.Context, c *combatTx, plan castPlan, o
 	healedOther := false
 	for _, t := range plan.g.targets {
 		if !t.Player {
+			if err := s.cureOutside(ctx, c, t.ID, ends); err != nil { // an NPC with a sheet: its healing stays narrated
+				return rolled, nil, err
+			}
 			targets = append(targets, castTarget{ID: t.ID, Effect: castNarrated})
 			continue
 		}

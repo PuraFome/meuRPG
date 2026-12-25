@@ -65,7 +65,8 @@ func (s *Service) endOnSpellCast(ctx context.Context, c *combatTx, who playdb.Co
 }
 
 // releaseEmptyConcentration has the caster of an ended row stop concentrating on it when its casting holds nobody
-// any more. The casting's other targets keep it (loseConcentration would end them too).
+// any more, and notes it for the undo (endedConcentrations); cs is marked, so a casting is released once. The casting's
+// other targets keep it (loseConcentration would end them too).
 func (s *Service) releaseEmptyConcentration(ctx context.Context, c *combatTx, cs []playdb.Combatant, st playdb.CombatantState) error {
 	i := slices.IndexFunc(cs, func(o playdb.Combatant) bool {
 		return o.ID == conv.OrZero(st.SourceID) && holdsConcentration(o, conv.OrZero(st.SourceKey))
@@ -80,6 +81,8 @@ func (s *Service) releaseEmptyConcentration(ctx context.Context, c *combatTx, cs
 	if err := c.q.SetCombatantConcentration(ctx, playdb.SetCombatantConcentrationParams{ID: cs[i].ID}); err != nil {
 		return fmt.Errorf("end the concentration: %w", err)
 	}
+	c.endedConcentrations = append(c.endedConcentrations, endedConcentration{Combatant: cs[i].ID, Spell: *cs[i].ConcentrationSpell})
+	cs[i].ConcentrationSpell = nil
 	return nil
 }
 
@@ -139,33 +142,6 @@ func (s *Service) closeEmptyCast(ctx context.Context, c *combatTx, group string)
 	}
 	_, _, _, err = s.closeCast(ctx, c, cast, castEnded, endConcentration)
 	return err
-}
-
-// concentrationBack puts back, at the master's undo, the concentration endOnAction released: the casters of the
-// restored rows that an action of the bearer ends concentrate on them again.
-func (s *Service) concentrationBack(ctx context.Context, c *combatTx, rows []playdb.CombatantState) error {
-	if len(rows) == 0 {
-		return nil
-	}
-	content, err := s.contentOf(ctx, c)
-	if err != nil {
-		return err
-	}
-	cs, err := listCombatants(ctx, c)
-	if err != nil {
-		return err
-	}
-	for _, st := range rows {
-		def, ok := s.effectDef(content, conv.OrZero(st.SourceKey))
-		i := slices.IndexFunc(cs, func(o playdb.Combatant) bool { return o.ID == conv.OrZero(st.SourceID) && o.ConcentrationSpell == nil })
-		if !ok || len(def.EndsOn) == 0 || !st.Concentration || i < 0 {
-			continue
-		}
-		if err := c.q.SetCombatantConcentration(ctx, playdb.SetCombatantConcentrationParams{ID: cs[i].ID, ConcentrationSpell: st.SourceKey}); err != nil {
-			return fmt.Errorf("put back the concentration: %w", err)
-		}
-	}
-	return nil
 }
 
 // refreshedConditions gives the combatants the conditions the effects leave on them now. A cast that ended an

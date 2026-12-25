@@ -660,7 +660,8 @@ type CombatServiceClient interface {
 	//     attack waits for an answer (OPPORTUNITY_PENDING); the combatant is not Prone
 	//     (NOT_PRONE); its speed is 0 or an effect gives Prone (CANNOT_STAND_UP: grappled,
 	//     restrained, a Velocidade that ended, Hideous Laughter, and the like; the message
-	//     never names the cause to a player); it has less movement left than the cost (TOO_FAR, with missing_ft and missing_dft).
+	//     never names the cause to a player); it has less movement left than the cost
+	//     (TOO_FAR, with missing_ft and missing_dft).
 	StandUp(context.Context, *connect.Request[v1.StandUpRequest]) (*connect.Response[v1.StandUpResponse], error)
 	// OfferOpportunity is the master's "Oferecer ataque de oportunidade", for a
 	// combat in either mode (RN-25, ADR-0017): the combatant on turn (the mover)
@@ -3264,7 +3265,8 @@ type CombatServiceHandler interface {
 	//     attack waits for an answer (OPPORTUNITY_PENDING); the combatant is not Prone
 	//     (NOT_PRONE); its speed is 0 or an effect gives Prone (CANNOT_STAND_UP: grappled,
 	//     restrained, a Velocidade that ended, Hideous Laughter, and the like; the message
-	//     never names the cause to a player); it has less movement left than the cost (TOO_FAR, with missing_ft and missing_dft).
+	//     never names the cause to a player); it has less movement left than the cost
+	//     (TOO_FAR, with missing_ft and missing_dft).
 	StandUp(context.Context, *connect.Request[v1.StandUpRequest]) (*connect.Response[v1.StandUpResponse], error)
 	// OfferOpportunity is the master's "Oferecer ataque de oportunidade", for a
 	// combat in either mode (RN-25, ADR-0017): the combatant on turn (the mover)

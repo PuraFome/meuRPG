@@ -160,17 +160,20 @@ func (s *Service) CastSpellOutsideCombat(
 	if err != nil {
 		return nil, err
 	}
-	var made castOutcome
-	res, err := s.writeOutside(ctx, combatWrite{
-		m: m, key: key, hash: idem.Hash(req.Msg), kind: eventSpellCastOutside, altKind: eventSpellCastStarted,
-	}, func(c *combatTx) (any, error) {
-		made = castOutcome{}
-		out, err := s.castOutside(ctx, c, m, req.Msg, in)
-		if err != nil {
-			return nil, err
-		}
-		made = out
-		return out.ev, nil
+	made, res := castOutcome{}, combatResult{}
+	err = s.SettlingSight(ctx, m.CampaignID, func(ctx context.Context) error { // a cure may settle the running combat
+		res, err = s.writeOutside(ctx, combatWrite{
+			m: m, key: key, hash: idem.Hash(req.Msg), kind: eventSpellCastOutside, altKind: eventSpellCastStarted,
+		}, func(c *combatTx) (any, error) {
+			made = castOutcome{}
+			out, err := s.castOutside(ctx, c, m, req.Msg, in)
+			if err != nil {
+				return nil, err
+			}
+			made = out
+			return out.ev, nil
+		})
+		return err
 	})
 	if err != nil {
 		return nil, s.dbError(ctx, "cast a spell outside a combat", err)
