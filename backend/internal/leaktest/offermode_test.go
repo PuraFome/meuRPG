@@ -2,6 +2,7 @@ package leaktest
 
 import (
 	"bytes"
+	"slices"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
@@ -31,10 +32,11 @@ func TestOfferedAttackModeIsNotReadByTheMoversPlayerNorAThird(t *testing.T) {
 	})))
 	masterMode := func() playv1.RollMode {
 		offers := rt.encounterOf(rt.master).GetOpportunityOffers()
-		if len(offers) == 0 || len(offers[0].GetAttacks()) == 0 {
-			t.Fatalf("the master reads the offers %v, want one with an attack (the positive control)", offers)
+		i := slices.IndexFunc(offers, func(o *playv1.OpportunityOffer) bool { return o.GetReactorId() == rt.ids["Bandido"] })
+		if i < 0 || len(offers[i].GetAttacks()) == 0 {
+			t.Fatalf("the master reads the offers %v, want the Bandido's with an attack (the positive control)", offers)
 		}
-		return offers[0].GetAttacks()[0].GetRollMode()
+		return offers[i].GetAttacks()[0].GetRollMode()
 	}
 	was := masterMode()
 	mover, third := rt.offersWire(t, rt.caio), rt.offersWire(t, rt.ana)
