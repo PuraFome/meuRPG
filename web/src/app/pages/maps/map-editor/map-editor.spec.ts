@@ -33,6 +33,7 @@ import {
   mapToken,
 } from '../../../core/maps/maps-testing';
 import { RosterClient } from '../../../core/maps/roster-client';
+import { SceneChecks } from '../../../core/maps/scene-actions';
 import { visionResponse } from '../../../core/maps/vision-testing';
 import { TrapPresets } from '../../../core/traps/trap-presets';
 import { askOnSignOut } from '../../../shared/leave-question/ask-on-sign-out';
@@ -1883,6 +1884,19 @@ describe('MapEditor', () => {
       view().pointSelect.emit('pit');
       await settle();
       expect(asked()).toBe(false);
+      await openPoint('Taverna');
+      vi.spyOn(TestBed.inject(SceneChecks), 'skills').mockResolvedValue([
+        { key: 'skill:stealth', label: 'Furtividade' },
+      ]);
+      button('Adicionar ação').click();
+      await settle();
+      const skill = el.querySelector<HTMLSelectElement>('app-scene-action-form select')!;
+      skill.value = skill.options[1].value;
+      skill.dispatchEvent(new Event('change'));
+      await settle();
+      view().pointSelect.emit('pit');
+      await settle();
+      expect(asked()).toBe(true);
     });
 
     it('asks about "Criar mapa novo" with only its image chosen', async () => {
