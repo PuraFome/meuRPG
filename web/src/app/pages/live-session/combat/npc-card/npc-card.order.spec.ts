@@ -221,6 +221,18 @@ describe('NpcCard: without a map, what is not the attack stays with either tab',
     expect(el.querySelectorAll('[role="tabpanel"]')).toHaveLength(2);
   });
 
+  it('leaves nothing behind in "Magias" when the combat turns to a map', async () => {
+    const { fixture, el } = await hosted(false);
+    await open(fixture, 'Magias');
+    const panel = el.querySelector('app-npc-spells')!.closest('[role="tabpanel"]')!;
+    expect(panel.querySelector('.tail')).not.toBeNull();
+
+    fixture.componentInstance.theatre.set(false);
+    await settle(fixture);
+    expect(panel.querySelector('.tail')).toBeNull();
+    expect(el.querySelectorAll('.tail')).toHaveLength(0);
+  });
+
   it('keeps the notices and the offer form in "Magias" from 1280 px, where the rail has the numbers', async () => {
     const { fixture, el } = await hosted(true);
     await open(fixture, 'Magias');
