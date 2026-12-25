@@ -121,8 +121,10 @@ test('a fúria do bárbaro corta o dano pela metade e o mestre vê o passo da re
     const row = m.locator(`app-order-list li.row[data-combatant="${id('Grog')}"]`);
     await openOrderRow(m, 'Grog');
     await expect(row).toContainText('Em fúria');
+    const rageChip = p.getByText('Em fúria', { exact: true });
+    await expect(rageChip.first()).toBeVisible();
     await p.getByRole('button', { name: 'Encerrar fúria' }).click();
-    await expect(p.getByText('Em fúria', { exact: true })).toHaveCount(0);
+    await expect(rageChip).toHaveCount(0);
     await expect(row).not.toContainText('Em fúria');
   } finally {
     await done().catch(() => undefined);
