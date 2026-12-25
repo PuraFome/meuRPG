@@ -40,33 +40,76 @@ func TestPlan(t *testing.T) {
 		{"a hidden one whose label a newcomer took moves", []string{"Goblin 1", "Goblin 1?", "Goblin 2?"}, []string{"Goblin 1?>Goblin 3"}},
 		{"a newcomer with the plain name", []string{"Goblin", "Goblin?"}, []string{"Goblin?>Goblin 2"}},
 		{"another creature's name is no copy", []string{"Goblin Boss", "Goblin 2!"}, []string{"Goblin 2>Goblin"}},
+		{"two hidden with one label", []string{"Goblin 2?", "Goblin 3?", "Goblin 2?"}, []string{"Goblin 2?>Goblin 1"}},
 		{"each name on its own", []string{"Goblin 2!", "Orc 2!"}, []string{"Goblin 2>Goblin", "Orc 2>Orc"}},
 	}
 	for _, tt := range cases {
-		rows := make([]Copy, len(tt.rows))
-		for i, spec := range tt.rows {
-			name := "Goblin"
-			switch {
-			case strings.HasPrefix(spec, "Bandido"):
-				name = "Bandido"
-			case strings.HasPrefix(spec, "Orc"):
-				name = "Orc"
-			}
-			rows[i] = row(spec, name)
-		}
-		var got []string
-		for _, c := range Plan(rows) {
-			if shown := !c.Was.Hidden; shown && c.Now.Unread != nil {
-				t.Errorf("%s: %s was shown and stays unread", tt.name, c.Now.Label)
-			}
-			got = append(got, c.Was.ID+">"+c.Now.Label)
-		}
-		for i := range got {
-			got[i] = strings.Replace(got[i], "!>", ">", 1)
-		}
-		if !slices.Equal(got, tt.want) {
+		if got := planned(t, tt.rows); !slices.Equal(got, tt.want) {
 			t.Errorf("%s: Plan(%v) = %q, want %q", tt.name, tt.rows, got, tt.want)
 		}
+	}
+}
+
+// planned runs Plan on the rows of specs and writes each change "was>is".
+func planned(t *testing.T, specs []string) (got []string) {
+	t.Helper()
+	rows := make([]Copy, len(specs))
+	for i, spec := range specs {
+		name := "Goblin"
+		switch {
+		case strings.HasPrefix(spec, "Bandido"):
+			name = "Bandido"
+		case strings.HasPrefix(spec, "Orc"):
+			name = "Orc"
+		}
+		rows[i] = row(spec, name)
+	}
+	for _, c := range Plan(rows) {
+		if !c.Was.Hidden && c.Now.Unread != nil {
+			t.Errorf("%s was shown and stays unread", c.Now.Label)
+		}
+		got = append(got, strings.TrimSuffix(c.Was.ID, "!")+">"+c.Now.Label)
+	}
+	return got
+}
+
+// The record of a change holds numbers alone, and gives the old label back from the row as the change left it.
+func TestRecordAndBack(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name     string
+		base     string
+		was, now string
+		read     bool // the change left the copy read
+		old, new uint64
+	}{
+		{"shown with the plain name", "Goblin", "Goblin 2", "Goblin", true, 2, 0},
+		{"moved on", "Goblin", "Goblin", "Goblin 3", false, 0, 3},
+		{"a name that ends in a number, plain", "Unit 7", "Unit 7 2", "Unit 7", true, 2, 0},
+		{"a name that ends in a number, numbered", "Unit 7", "Unit 7", "Unit 7 2", true, 0, 2},
+		{"a name that ends in a number, moved on", "Unit 7", "Unit 7 2", "Unit 7 3", false, 2, 3},
+	}
+	for _, tt := range cases {
+		now := Copy{ID: "a", Label: tt.now, Hidden: true}
+		if !tt.read {
+			now.Unread = &tt.base
+		}
+		rec := Change{Was: Copy{ID: "a", Label: tt.was, Unread: &tt.base, Hidden: true}, Now: now}.Record()
+		if want := (Record{ID: "a", Old: tt.old, New: tt.new, Unread: true}); rec != want {
+			t.Errorf("%s: Record() = %+v, want %+v", tt.name, rec, want)
+		}
+		back := Back([]Copy{now}, []Record{rec})
+		if len(back) != 1 || back[0].Label != tt.was || back[0].Unread == nil || *back[0].Unread != tt.base {
+			t.Errorf("%s: Back() = %+v, want %q unread", tt.name, back, tt.was)
+		}
+	}
+}
+
+func TestBackLeavesWhatIsReadAndInSight(t *testing.T) {
+	t.Parallel()
+	recs := []Record{{ID: "a", Old: 2, Unread: true}, {ID: "gone", Old: 1, Unread: true}}
+	if got := Back([]Copy{{ID: "a", Label: "Goblin"}}, recs); got != nil {
+		t.Errorf("Back() = %+v, want nothing", got)
 	}
 }
 

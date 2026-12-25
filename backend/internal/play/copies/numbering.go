@@ -2,26 +2,88 @@ package copies
 
 import (
 	"cmp"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 )
 
-// The numbers of the copies the players read have no gap made by a copy the master hides. A copy read once keeps its
+// The numbers of the copies the players read have no gap made by a copy they have never read. A copy read once keeps its
 // label for good, and no two copies have one label.
 
-// Copy is a combatant as the numbering reads it, and as the undo of a change of label keeps it. Unread is the name,
-// without a number, of a copy no player has read yet; nil once it was shown.
+// Copy is a combatant as the numbering reads it. Unread is the name, without a number, of a copy no player has read yet;
+// nil once it was shown.
 type Copy struct {
-	ID     string  `json:"id"`
-	Label  string  `json:"label"`
-	Unread *string `json:"unread,omitempty"`
-	Hidden bool    `json:"-"`
+	ID     string
+	Label  string
+	Unread *string
+	Hidden bool
 }
 
 // Change is what Plan changes in one copy: how it was and how it is.
 type Change struct{ Was, Now Copy }
+
+// Record is one change as its event keeps it, for the undo: numbers and never a name, 0 for the plain name. Unread says
+// the copy had not been read before the change.
+type Record struct {
+	ID     string `json:"id"`
+	Old    uint64 `json:"old,omitempty"`
+	New    uint64 `json:"new,omitempty"`
+	Unread bool   `json:"unread,omitempty"`
+}
+
+// Record is what the event keeps of the change. Plan changes unread copies alone.
+func (ch Change) Record() Record {
+	base := *ch.Was.Unread
+	return Record{ID: ch.Was.ID, Old: suffix(ch.Was.Label, base), New: suffix(ch.Now.Label, base), Unread: true}
+}
+
+// Back gives the copies to write to undo the records, the last change first. The base name of a copy is the one it keeps
+// while unread, else its label without the new number. A copy that is read and in sight keeps its label, and one that left
+// the combat is left alone.
+func Back(rows []Copy, records []Record) []Copy {
+	at := make(map[string]Copy, len(rows))
+	for _, r := range rows {
+		at[r.ID] = r
+	}
+	var out []Copy
+	for _, rec := range slices.Backward(records) {
+		now, ok := at[rec.ID]
+		if !ok || now.Unread == nil && !now.Hidden {
+			continue
+		}
+		base := baseOf(now, rec.New)
+		was := Copy{ID: rec.ID, Label: base, Hidden: now.Hidden}
+		if rec.Old != 0 {
+			was.Label += " " + strconv.FormatUint(rec.Old, 10)
+		}
+		if rec.Unread {
+			was.Unread = &base
+		}
+		at[rec.ID] = was
+		out = append(out, was)
+	}
+	return out
+}
+
+func baseOf(c Copy, n uint64) string {
+	switch {
+	case c.Unread != nil:
+		return *c.Unread
+	case n == 0:
+		return c.Label
+	}
+	return strings.TrimSuffix(c.Label, " "+strconv.FormatUint(n, 10))
+}
+
+// suffix is the number written in a copy's label, 0 for the plain name.
+func suffix(label, base string) uint64 {
+	if label == base {
+		return 0
+	}
+	return number(label, base)
+}
 
 // Base is the name the labels of name are numbered on: a long name is cut to leave room for the number.
 func Base(name string) string {
@@ -53,7 +115,8 @@ func Join(name string, count int, hidden bool, rows []Copy) []string {
 
 // Plan says what changes once copies were shown, or came in shown. The unread copies that are not hidden now keep their
 // labels when, with the ones read, no lower number of their name is missing; else they are numbered after the ones read,
-// in the order of their numbers. Then an unread hidden copy whose label is taken moves to the lowest number free.
+// in the order of their numbers. Then an unread hidden copy whose label is taken, by a copy read or by another unread
+// one before it, moves to the lowest number free.
 func Plan(rows []Copy) []Change {
 	read := map[string]bool{}
 	var names []string
@@ -133,25 +196,27 @@ func number(label, name string) uint64 {
 	return n
 }
 
-// move numbers again the unread hidden copies whose label a copy read has.
+// move numbers again the unread hidden copies whose label a copy read has, or an unread one before them.
 func move(rows []Copy, read map[string]bool) []Change {
-	taken := make(map[string]bool, len(rows))
-	for label := range read {
-		taken[label] = true
-	}
 	hidden := func(c Copy) bool { return c.Hidden && c.Unread != nil }
+	taken := maps.Clone(read)
 	for _, r := range rows {
 		if hidden(r) {
 			taken[r.Label] = true
 		}
 	}
+	held := maps.Clone(read)
 	var out []Change
 	for _, r := range rows {
-		if hidden(r) && read[r.Label] {
-			now := r
+		if !hidden(r) {
+			continue
+		}
+		now := r
+		if held[r.Label] {
 			now.Label = Labels(*r.Unread, 1, taken)[0]
 			out = append(out, Change{Was: r, Now: now})
 		}
+		held[now.Label] = true
 	}
 	return out
 }

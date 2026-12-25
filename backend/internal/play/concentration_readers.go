@@ -29,6 +29,9 @@ func (r *endReaders) add(o endReaders) {
 	r.waits = append(r.waits, o.waits...)
 }
 
+// some says a player or a combatant is named to be told of the change.
+func (r endReaders) some() bool { return r.all || len(r.seen)+len(r.own)+len(r.waits) > 0 }
+
 // tell adds the players of users.
 func (r *endReaders) tell(users []string) {
 	for _, u := range users {
@@ -89,7 +92,7 @@ func (s *Service) tellReaders(ctx context.Context, say sayFn, campaignID string,
 	f, err := s.fogSightOf(ctx, campaignID, enc)
 	if err != nil {
 		s.logger.ErrorContext(ctx, "play: cannot work out what the players see in a combat", "error", err)
-		r.all = r.all || len(r.seen)+len(r.own)+len(r.waits) > 0 // the hint only says "read it again"
+		r.all = r.some() // the hint only says "read it again"
 	}
 	all, users := r.users(cs, f)
 	if all {

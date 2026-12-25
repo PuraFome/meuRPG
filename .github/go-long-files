@@ -23,10 +23,10 @@ internal/play/combat_cast.go 1271
 internal/play/combat_events.go 1200
 internal/play/combat_groupcheck.go 1073
 internal/play/combat_log.go 2280
-internal/play/combat_move.go 1462
+internal/play/combat_move.go 1452
 internal/play/combat_parts.go 1767
 internal/play/combat_spells.go 931
-internal/play/combat_undo.go 1213
+internal/play/combat_undo.go 1216
 internal/play/combat_view.go 1283
 internal/play/combat_write.go 1288
 internal/play/lasting_effects.go 971

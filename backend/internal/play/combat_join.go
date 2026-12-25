@@ -391,15 +391,15 @@ func copiesOf(cs []playdb.Combatant) []copies.Copy {
 	return out
 }
 
-// relabel writes the labels that change once a copy was shown or came in shown (copies.Plan), and keeps what each had
-// for the undo.
+// relabel writes the labels that change once a copy was shown or came in shown (copies.Plan), and records each change for
+// the undo.
 func relabel(ctx context.Context, c *combatTx) error {
-	cs, err := c.q.ListCombatants(ctx, c.enc.ID)
+	cs, err := listCombatants(ctx, c)
 	if err != nil {
-		return fmt.Errorf("list the combatants: %w", err)
+		return err
 	}
 	for _, change := range copies.Plan(copiesOf(cs)) {
-		c.relabeled = append(c.relabeled, change.Was)
+		c.relabeled = append(c.relabeled, change.Record())
 		if err := setLabel(ctx, c, change.Now); err != nil {
 			return err
 		}
@@ -407,9 +407,16 @@ func relabel(ctx context.Context, c *combatTx) error {
 	return nil
 }
 
-// relabelBack gives the copies the labels they had before an action, the last change first.
-func relabelBack(ctx context.Context, c *combatTx, was []copies.Copy) error {
-	for _, w := range slices.Backward(was) {
+// relabelBack gives the copies the labels they had before an action (copies.Back).
+func relabelBack(ctx context.Context, c *combatTx, records []copies.Record) error {
+	if len(records) == 0 {
+		return nil
+	}
+	cs, err := listCombatants(ctx, c)
+	if err != nil {
+		return err
+	}
+	for _, w := range copies.Back(copiesOf(cs), records) {
 		if err := setLabel(ctx, c, w); err != nil {
 			return err
 		}

@@ -699,6 +699,9 @@ func (s *Service) takeBackAround(ctx context.Context, c *combatTx, run *undoRun,
 	if err := relabelBack(ctx, c, ev.Relabeled); err != nil { // after the companions: the action's changes are the oldest
 		return err
 	}
+	if err := relabel(ctx, c); err != nil { // once, after every label went back: no two copies share one
+		return err
+	}
 	if err := takeBackZoneDamages(ctx, c, run, recent, last); err != nil {
 		return err
 	}

@@ -736,8 +736,9 @@
   "relabeled": [
     {
       "id": "x",
-      "label": "x",
-      "unread": "x"
+      "old": 1,
+      "new": 1,
+      "unread": true
     }
   ],
   "follow_ups": [

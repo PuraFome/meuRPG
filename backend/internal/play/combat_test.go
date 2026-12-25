@@ -432,7 +432,7 @@ func TestRN19_EachNPCRollsItsOwnInitiative(t *testing.T) {
 func TestRN20_PlayersNeverReceiveHiddenCombatantsOrNPCNumbers(t *testing.T) {
 	t.Parallel()
 	f := newFight(t)
-	// Goblin 1 hides, Goblin 2 is revealed; the rolls are 17 and 13.
+	// Goblin 1 hides, Goblin 2 is revealed and, the only copy read, is "Goblin"; the rolls are 17 and 13.
 	f.h.roller.queue(17, 13)
 	e := f.startFight(t, 2)
 	g1, g2 := byLabel(t, e, "Goblin 1"), byLabel(t, e, "Goblin 2")
@@ -459,17 +459,17 @@ func TestRN20_PlayersNeverReceiveHiddenCombatantsOrNPCNumbers(t *testing.T) {
 		}
 		// No hit point of an NPC (the goblin has 7), no initiative roll of one
 		// (13 and 17), no bonus, no armor class: a state word only.
-		for _, banned := range []string{"hitPoints", "armor", `"initiative":13`, `"initiative":17`, `"hidden"`} {
+		for _, banned := range []string{"hitPoints", "armor", `"initiative":13`, `"initiative":17`, `"hidden"`, "Goblin 2"} {
 			if strings.Contains(text, banned) {
 				t.Errorf("a player's GetEncounter has %q: %s", banned, text)
 			}
 		}
-		if len(seen.GetCombatants()) != 3 { // Pensantus, Toren, Goblin 2
-			t.Errorf("a player sees %v, want Pensantus, Toren and the revealed Goblin 2", labels(seen))
+		if len(seen.GetCombatants()) != 3 { // Pensantus, Toren, Goblin
+			t.Errorf("a player sees %v, want Pensantus, Toren and the revealed Goblin", labels(seen))
 		}
-		visible := byLabel(t, seen, "Goblin 2")
+		visible := byLabel(t, seen, "Goblin")
 		if visible.GetState() != playv1.CombatantState_COMBATANT_STATE_UNHURT || visible.Initiative != nil || visible.InitiativeBonus != nil || visible.InitiativeFace != nil {
-			t.Errorf("Goblin 2 for a player = %v, want the word Ileso and no initiative, bonus or d20", visible)
+			t.Errorf("Goblin for a player = %v, want the word Ileso and no initiative, bonus or d20", visible)
 		}
 	}
 	// The master sees all of it.

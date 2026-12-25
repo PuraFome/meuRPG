@@ -10,8 +10,8 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
-// The labels of the copies of a creature (RN-19): the numbers the players read have no gap made by a copy the master
-// hides, and a copy read once keeps its label.
+// The labels of the copies of a creature (RN-19): the numbers the players read have no gap made by a copy they have never
+// read, and a copy read once keeps its label.
 
 // markHidden is the master hiding or showing the combatant with the label.
 func (a *armed) markHidden(t *testing.T, label string, hidden bool) *playv1.Encounter {
@@ -40,10 +40,10 @@ func (a *armed) wantCopies(t *testing.T, u *user, when, name string, want ...str
 	}
 }
 
-// unreadRows is how many combatants keep the name of a copy no player has read.
-func (a *armed) unreadRows(t *testing.T) (n int) {
+// unreadRows is how many copies of name no player has read.
+func (a *armed) unreadRows(t *testing.T, name string) (n int) {
 	t.Helper()
-	if err := a.h.pool.QueryRow(t.Context(), `SELECT count(unread_name) FROM combatants`).Scan(&n); err != nil {
+	if err := a.h.pool.QueryRow(t.Context(), `SELECT count(*) FROM combatants WHERE unread_name = $1`, name).Scan(&n); err != nil {
 		t.Fatalf("count the unread copies: %v", err)
 	}
 	return n
@@ -58,8 +58,8 @@ func TestCopiesShownAloneTakeTheNumbersReadInOrder(t *testing.T) {
 	a.markHidden(t, "Bandido 2", false)
 	a.wantCopies(t, a.master, "one shown", "Bandido", "Bandido", "Bandido 1", "Bandido 3")
 	a.wantCopies(t, a.caio, "one shown", "Bandido", "Bandido")
-	if a.id(t, "Bandido") != hidden || a.unreadRows(t) != 2 {
-		t.Errorf("the shown copy changed, or %d rows are unread, want 2", a.unreadRows(t))
+	if a.id(t, "Bandido") != hidden || a.unreadRows(t, "Bandido") != 2 {
+		t.Errorf("the shown copy changed, or %d rows are unread, want 2", a.unreadRows(t, "Bandido"))
 	}
 	// Read once, it keeps its label, hidden and shown again.
 	a.markHidden(t, "Bandido", true)
@@ -110,7 +110,7 @@ func TestCopiesShownTogetherKeepTheirNumbersOrAreNumberedAsAGroup(t *testing.T) 
 					"Goblin 1": {18, 7}, "Goblin 2": {22, 8}, "Goblin 3": {20, 3}, "Capitão Goblin": {12, 13},
 				},
 			})
-			e := c.passTo(t, c.get(t, c.master), "Pensantus")
+			c.passTo(t, c.get(t, c.master), "Pensantus")
 			if len(tc.hit) < 3 {
 				c.execSQL(t, `UPDATE combatants SET grid_col = 2, grid_row = 2 WHERE id = $1`, c.id(t, "Goblin 1"))
 			}
@@ -123,10 +123,9 @@ func TestCopiesShownTogetherKeepTheirNumbersOrAreNumberedAsAGroup(t *testing.T) 
 				c.mustCastArea(t, c.ana, "Pensantus", fireball, slotOfLevel(3), at(20, 7), nil)
 				c.wantCopies(t, c.ana, "the cast", "Goblin", tc.want...)
 			})
-			_ = e
 			c.wantCopies(t, c.ana, "after the undo", "Goblin")
 			c.wantCopies(t, c.master, "after the undo", "Goblin", "Goblin 1", "Goblin 2", "Goblin 3")
-			if n := c.unreadRows(t); n != 3 {
+			if n := c.unreadRows(t, "Goblin"); n != 3 {
 				t.Errorf("unread copies after the undo = %d, want 3", n)
 			}
 		})
@@ -172,7 +171,7 @@ func TestCopiesUndoOfAZonesRevealGivesTheLabelBack(t *testing.T) {
 	c.wantCopies(t, c.ana, "after the answer", "Vampiro", "Vampiro")
 	c.undoLast(t)
 	c.wantCopies(t, c.master, "after the undo", "Vampiro", "Vampiro 2")
-	if n := c.unreadRows(t); n != 1 {
+	if n := c.unreadRows(t, "Vampiro"); n != 1 {
 		t.Errorf("unread copies after the undo = %d, want 1", n)
 	}
 }

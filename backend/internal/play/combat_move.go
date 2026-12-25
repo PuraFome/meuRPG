@@ -14,7 +14,6 @@ import (
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
-	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
@@ -1001,10 +1000,10 @@ func (s *Service) publishMove(ctx context.Context, campaignID string, d *encount
 	if a.made.MoveID != "" { // the offers are in the combat, not in the move's hint
 		s.publishOffersMade(campaignID, d, a.moved, a.offered)
 	}
-	switch told := read.all || len(read.seen)+len(read.own)+len(read.waits) > 0; {
-	case a.markCleared && (!told || !a.moved.Hidden): // the mark is on the combatant, not in the move's hint: who saw it reads again
-		s.publishCoverCleared(ctx, campaignID, d.enc, a.moved)
-	case told:
+	switch {
+	case a.markCleared && !a.moved.Hidden: // the mark is on the combatant, not in the move's hint: who saw it reads again
+		s.publishEncounterChanged(ctx, campaignID, d.enc)
+	case a.markCleared || read.some():
 		s.publishReaders(ctx, campaignID, d, read)
 	}
 	s.positionChanged(ctx, campaignID, d.enc, a.moved, squareOfState(a.made.From)) // the fog remembers what it showed
@@ -1015,15 +1014,6 @@ func (s *Service) publishMove(ctx context.Context, campaignID string, d *encount
 	s.publishDoorsOpened(ctx, campaignID, d.enc, a)
 	a.th.after(ctx, campaignID, d.enc)
 	s.noticeAfterMove(ctx, campaignID, d.enc, d.cs, a.moved) // a trap near where the mover ended may be noticed (MR-035)
-}
-
-// publishCoverCleared tells who saw the combatant that its cover mark is gone.
-func (s *Service) publishCoverCleared(ctx context.Context, campaignID string, enc playdb.Encounter, moved playdb.Combatant) {
-	if moved.Hidden {
-		s.sayOf(ctx)(campaignID, live.Event{Audience: live.Audience{Master: true}, Message: encounterChangedMessage(enc)})
-		return
-	}
-	s.publishEncounterChanged(ctx, campaignID, enc)
 }
 
 // publishDoorsOpened tells the watchers of the map that its layers changed, and
