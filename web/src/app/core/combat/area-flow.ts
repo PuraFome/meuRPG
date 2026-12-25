@@ -14,7 +14,7 @@ import type { Square } from './combat-grid';
 import { type Direction, sameSquare } from './spell-area';
 import { type WallChoice, askable, newWall, reorient, sidePicked, stopsText } from './spell-wall';
 
-/** Where the caster put the area: a point (a sphere, a cylinder) or a direction (a cone, a line, a cube). */
+/** Where the caster put the area: a point (a sphere, a cylinder, a cube at a distance) or a direction (from the caster). */
 export type AreaPick =
   | { readonly kind: 'point'; readonly square: Square }
   | { readonly kind: 'direction'; readonly direction: Direction };

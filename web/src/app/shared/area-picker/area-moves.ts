@@ -175,7 +175,7 @@ export function leavesFrom(
   return o ? { col: o.col, row: o.row } : edgeSquare(body, pick.direction, layers);
 }
 
-/** The browser's outline of an area at a pick (before the server answers): a point's sphere or cylinder, or what a direction
+/** The browser's outline of an area at a pick (before the server answers): a point's sphere, cylinder or cube, or what a direction
  * cuts out from the square it leaves from. Nothing without a pick, or a direction without the caster on the map. */
 export function outlineOf(
   pick: AreaPick | null,

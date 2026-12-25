@@ -178,7 +178,7 @@ export interface CastResult {
   readonly pendingRevealId: string;
 }
 
-/** Where an area spell is placed: a point for a sphere or a cylinder, a direction for a cone, a line or a cube. */
+/** Where an area spell is placed: a point (a sphere, a cylinder, a cube at a distance) or a direction (from the caster). */
 export type AreaChoice =
   | { readonly origin: Square }
   | { readonly direction: { readonly dx: number; readonly dy: number } };
