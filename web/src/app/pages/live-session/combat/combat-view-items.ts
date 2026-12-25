@@ -303,8 +303,6 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     standardAction: (key: string) => this.standardAction(key),
     rollPendingDamage: () => this.rollPendingDamage(),
     rollOwed: (damage: PendingDamage) => {
-      // A refused end of turn asked for this roll: its words are answered.
-      this.calls.error.set('');
       if (damage.attackerId === this.own()?.id) {
         this.rollPendingDamage(damage);
         return;

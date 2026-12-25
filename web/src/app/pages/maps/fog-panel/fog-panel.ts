@@ -35,6 +35,9 @@ const LEVELS: readonly { level: LightLevel; label: string; icon: string }[] = [
  * The fog needs a grid: without one the switches stay off and say why. The same panel is on the master's phone,
  * where the settings are editable (only painting is not). Presentational plus the calls; the page keeps the map.
  */
+// Both layouts of the map page can be in the document at once: each panel numbers its ids.
+let nextId = 0;
+
 @Component({
   selector: 'app-fog-panel',
   imports: [RelayEvents, MapAsk, MatButtonModule, MatIconModule, RevealSwitch],
@@ -43,6 +46,7 @@ const LEVELS: readonly { level: LightLevel; label: string; icon: string }[] = [
   styleUrl: './fog-panel.scss',
 })
 export class FogPanel {
+  protected readonly uid = nextId++;
   private readonly api = inject(MapsClient);
   private readonly injector = inject(Injector);
 

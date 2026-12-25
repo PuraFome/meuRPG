@@ -404,6 +404,8 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
 
   /** "Rolar o dano" of a hit whose sheet was closed before the damage: `damage`, else the first one that waits. */
   protected rollPendingDamage(damage?: PendingDamage): void {
+    // A refused end of turn asked for this roll: its words are answered.
+    this.calls.error.set('');
     const p = damage ?? this.ownPendingRoll();
     if (!p) {
       return;
@@ -445,6 +447,8 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
 
   /** "Rolar o dano" of a creature's hit: the attack sheet again, at the damage. */
   protected rollCreatureDamage(id: string, damage?: PendingDamage): void {
+    // A refused end of turn asked for this roll: its words are answered.
+    this.calls.error.set('');
     const p = damage ?? this.creaturePending(id);
     const e = this.encounter();
     // A creature that left the fight is in no order, but its damage still opens (the sheet reads it from the damage).

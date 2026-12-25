@@ -46,6 +46,9 @@ export interface RoomOutline {
  * sala" makes the hidden scene point "Sala N" in the middle of the room (`PlaceDungeonScene`) and shows it on the map at once; it can be
  * repeated, each call makes a point.
  */
+// Both layouts of the map page can be in the document at once: each panel numbers its ids.
+let nextId = 0;
+
 @Component({
   selector: 'app-dungeon-rooms',
   imports: [MatButtonModule, MatIconModule, StairMark],
@@ -54,6 +57,7 @@ export interface RoomOutline {
   styleUrl: './dungeon-rooms.scss',
 })
 export class DungeonRooms {
+  protected readonly uid = nextId++;
   private readonly api = inject(DungeonsClient);
   private readonly placeKey = new ActionKey();
 

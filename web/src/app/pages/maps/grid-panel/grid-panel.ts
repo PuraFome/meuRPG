@@ -116,10 +116,14 @@ export class GridPanel {
       () => {
         const typed = this.typed().trim();
         // Without a grid the field is on screen; with one, only while "Mudar a grade" asks.
-        const lost = typed && typed !== this.opened() && (this.asking() || !this.hasGrid());
+        const lost = typed !== this.opened() && (this.asking() || !this.hasGrid());
         return lost ? 'em “Mudar a grade”' : null;
       },
-      { name: () => 'Mudar a grade', scope: 'grid' },
+      {
+        name: () => 'Mudar a grade',
+        scope: 'grid',
+        open: () => this.asking() || !this.hasGrid(),
+      },
     );
   }
 

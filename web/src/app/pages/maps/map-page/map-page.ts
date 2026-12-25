@@ -44,6 +44,15 @@ type Phase = 'loading' | 'ready' | 'gone' | 'error';
 /** The phase a map state that is not ready lands the page on (a map that is open leaves it `undefined`). */
 const PHASE_OF_STATUS: Partial<Record<string, Phase>> = { gone: 'gone', error: 'error' };
 
+/** `true` from the first time `shown` is, until the map changes. */
+function keptOnMap(shown: () => boolean, mapId: () => string | undefined): Signal<boolean> {
+  return linkedSignal<{ shown: boolean; mapId: string | undefined }, boolean>({
+    source: () => ({ shown: shown(), mapId: mapId() }),
+    computation: (now, before) =>
+      now.shown || (before?.value === true && before.source.mapId === now.mapId),
+  });
+}
+
 /**
  * `/campaigns/:id/maps/:mapId` (MR-008, MR-009): one map, in the form that
  * fits who is looking and where.
@@ -60,15 +69,6 @@ const PHASE_OF_STATUS: Partial<Record<string, Phase>> = { gone: 'gone', error: '
  * "Renomear", "Apagar mapa"). For the master it also asks whether the open
  * session is on this map, so deleting it warns about that (E6-27).
  */
-/** `true` from the first time `shown` is, until the map changes. */
-function keptOnMap(shown: () => boolean, mapId: () => string | undefined): Signal<boolean> {
-  return linkedSignal<{ shown: boolean; mapId: string | undefined }, boolean>({
-    source: () => ({ shown: shown(), mapId: mapId() }),
-    computation: (now, before) =>
-      now.shown || (before?.value === true && before.source.mapId === now.mapId),
-  });
-}
-
 @Component({
   selector: 'app-map-page',
   imports: [

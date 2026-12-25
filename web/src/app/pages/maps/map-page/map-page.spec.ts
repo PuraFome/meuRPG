@@ -19,7 +19,7 @@ import { OpenSessionLookup } from '../../../core/play/open-session';
 import { fakeSession, stubAssign } from '../../../shared/leave-question/sign-out-testing';
 import { MapPointKind } from '../../../../gen/meurpg/maps/v1/maps_pb';
 import { DungeonsClient } from '../../../core/maps/dungeons-client';
-import { FakeDungeonsClient } from '../../../core/maps/dungeons-testing';
+import { FakeDungeonsClient, roomsResponse } from '../../../core/maps/dungeons-testing';
 import { LightPresets } from '../../../core/maps/light-presets';
 import { FakeMapsClient, mapPoint } from '../../../core/maps/maps-testing';
 import { RosterClient } from '../../../core/maps/roster-client';
@@ -192,8 +192,8 @@ describe('MapPage, the name typed in "Renomear" on a phone (#1641)', () => {
 describe('MapPage, the layout changed with something half filled (#1811)', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  /** A page on a computer or a phone, which `turn` rotates. */
-  async function open(phone: boolean) {
+  /** A page on a computer or a phone, which `turn` rotates; `lists` draws the phone's own panels too. */
+  async function open(phone: boolean, lists = false, revealed = false) {
     let isPhone = phone;
     const listeners = new Set<(e: { matches: boolean }) => void>();
     const none = () => undefined;
@@ -212,12 +212,14 @@ describe('MapPage, the layout changed with something half filled (#1811)', () =>
       },
     }));
     const api = new FakeMapsClient();
+    const dungeons = new FakeDungeonsClient();
+    dungeons.roomsAnswer = roomsResponse();
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         fakeSession().provider,
         { provide: MapsClient, useValue: api },
-        { provide: DungeonsClient, useValue: new FakeDungeonsClient() },
+        { provide: DungeonsClient, useValue: dungeons },
         { provide: RosterClient, useValue: { list: () => Promise.resolve([]) } },
         { provide: LightPresets, useValue: { list: () => Promise.resolve([]) } },
         {
@@ -237,10 +239,12 @@ describe('MapPage, the layout changed with something half filled (#1811)', () =>
         },
       ],
     });
-    TestBed.overrideComponent(MapPage, {
-      remove: { imports: [MapManage] },
-      add: { schemas: [NO_ERRORS_SCHEMA] },
-    });
+    if (!lists) {
+      TestBed.overrideComponent(MapPage, {
+        remove: { imports: [MapManage] },
+        add: { schemas: [NO_ERRORS_SCHEMA] },
+      });
+    }
     const fixture = TestBed.createComponent(MapPage);
     const page = fixture.componentInstance as unknown as {
       state: { setMap(m: unknown): void; upsertPoint(p: unknown): void };
@@ -251,7 +255,8 @@ describe('MapPage, the layout changed with something half filled (#1811)', () =>
     };
     page.campaignId.set('c1');
     page.state.setMap(create(MapSchema, { id: 'm1', name: 'Cripta' }));
-    page.state.upsertPoint(mapPoint('p1', 'Taverna', { mapId: 'm1', kind: MapPointKind.SCENE }));
+    const tavern = { mapId: 'm1', kind: MapPointKind.SCENE, revealed };
+    page.state.upsertPoint(mapPoint('p1', 'Taverna', tavern));
     page.state.upsertPoint(mapPoint('p2', 'Poço', { mapId: 'm1', kind: MapPointKind.SCENE }));
     page.isMaster.set(true);
     page.phase.set('ready');
@@ -282,7 +287,7 @@ describe('MapPage, the layout changed with something half filled (#1811)', () =>
       await settle();
     };
     const question = () => el.querySelector('app-leave-question')?.textContent ?? '';
-    return { page, el, settle, turn, type, press, question };
+    return { page, el, api, settle, turn, type, press, question };
   }
 
   async function halfClue(view: Awaited<ReturnType<typeof open>>) {
@@ -326,7 +331,79 @@ describe('MapPage, the layout changed with something half filled (#1811)', () =>
     });
   }
 
-  it('turned twice, keeps what was typed and the question in the panel, and asks nothing', async () => {
+  for (const [button, revealed] of [
+    ['Revelar aos jogadores Taverna', false],
+    ['Esconder Taverna', true],
+  ] as const) {
+    it(`takes "${button}" made on the phone into the point open on the computer`, async () => {
+      const view = await open(false, true, revealed);
+      Array.from(view.el.querySelectorAll<HTMLElement>('button.pl__row'))
+        .find((r) => r.textContent?.includes('Taverna'))!
+        .click();
+      await view.settle();
+      await view.turn(true);
+      view.api.setPointRevealed = () =>
+        Promise.resolve(
+          mapPoint('p1', 'Taverna', {
+            mapId: 'm1',
+            kind: MapPointKind.SCENE,
+            revealed: !revealed,
+          }),
+        );
+      view.el.querySelector<HTMLButtonElement>(`[aria-label="${button}"]`)!.click();
+      await view.settle();
+      await view.turn(false);
+      let left: boolean | undefined;
+      void Promise.resolve(view.page.confirmLeave()).then((go) => (left = go));
+      await view.settle();
+      expect(left).toBe(true);
+      const save = Array.from(view.el.querySelectorAll('button')).find(
+        (b) => b.textContent?.trim() === 'Salvar ponto',
+      )!;
+      expect(save.disabled).toBe(true);
+      const switches = view.el.querySelectorAll('app-point-panel [role="switch"]');
+      expect(switches[switches.length - 1].getAttribute('aria-checked')).toBe(String(!revealed));
+    });
+  }
+
+  for (const mode of ['Pontos', 'Pintar']) {
+    it(`gives an id to one element only with both layouts on "${mode}"`, async () => {
+      const view = await open(false, true);
+      view.page.state.setMap(
+        create(MapSchema, {
+          id: 'm1',
+          name: 'Cripta',
+          gridColumns: 24,
+          gridRows: 16,
+          generatedDungeon: true,
+        }),
+      );
+      await view.settle();
+      Array.from(view.el.querySelectorAll<HTMLElement>('[role="radio"]'))
+        .find((r) => r.textContent?.trim().endsWith(mode))!
+        .click();
+      await view.turn(true);
+      const ids = Array.from(view.el.querySelectorAll('[id]'), (e) => e.id);
+      expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
+    });
+  }
+
+  it('keeps the question in the panel across two turns', async () => {
+    const view = await open(false);
+    await halfClue(view);
+    Array.from(view.el.querySelectorAll<HTMLElement>('[role="radio"]'))
+      .find((r) => r.textContent?.trim().endsWith('Pintar'))!
+      .click();
+    await view.settle();
+    await view.turn(true);
+    await view.turn(false);
+    expect(view.el.querySelector('app-map-ask')?.textContent).toContain(
+      'O que você escreveu em “Nova pista” ainda não foi salvo.',
+    );
+    expect(view.question().trim()).toBe('');
+  });
+
+  it('turned twice, keeps what was typed and asks nothing', async () => {
     const view = await open(false);
     await halfClue(view);
     await view.turn(true);

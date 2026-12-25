@@ -95,6 +95,14 @@ describe('TreasurePointPanel', () => {
     expect(forms.where()).toBeNull();
   });
 
+  it('takes what another change of the point brings into the fields nobody typed in (#1811)', async () => {
+    await setup(hidden);
+    fixture.componentRef.setInput('point', create(MapPointSchema, { ...base, name: 'Arca' }));
+    await settle();
+    expect(el.querySelector('input')!.value).toBe('Arca');
+    expect(panel().unsaved()).toBe(false);
+  });
+
   it('during a session the line says it enters that summary', async () => {
     await setup(hidden, 6);
     expect(text()).toContain('Marcado durante a Sessão 6, o tesouro entra no resumo dela.');

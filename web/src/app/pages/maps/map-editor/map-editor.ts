@@ -223,7 +223,8 @@ export class MapEditor {
   protected readonly sel = new EditorSelection({
     applyMode: (mode) => this.applyMode(mode),
     discardPanel: () => this.activePanel()?.discard(),
-    forms: (scope) => this.forms?.named(scope) ?? [],
+    forms: (scope) => this.forms?.holding(scope) ?? [],
+    isOpen: (form) => this.forms?.isOpen(form) ?? false,
     save: (): Promise<boolean> => this.pointSaves.save(),
   });
   protected readonly selection = this.sel.selection;
@@ -376,7 +377,15 @@ export class MapEditor {
       }
     });
     this.pageLeave?.editor.set(this.unsaved);
-    inject(DestroyRef).onDestroy(() => this.pageLeave?.editor.set(null));
+    if (this.forms) {
+      this.forms.guard = (lists, go) => this.sel.requestForm(lists, go);
+    }
+    inject(DestroyRef).onDestroy(() => {
+      this.pageLeave?.editor.set(null);
+      if (this.forms) {
+        this.forms.guard = null;
+      }
+    });
   }
 
   // ---- the mode ----

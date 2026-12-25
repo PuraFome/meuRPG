@@ -62,6 +62,7 @@ export class EditorPointSaves {
       const saved = await host.api.updatePoint(host.campaignId(), mapId, point.id, changes);
       this.put(saved);
       panel.adopt(saved);
+      this.sel.saved();
       host.message.set(`${saved.name} salvo.`);
       return true;
     } catch (err) {

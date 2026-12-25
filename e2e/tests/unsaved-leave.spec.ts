@@ -405,3 +405,73 @@ test('o que ficou pela metade num formulário do ponto pergunta antes de fechar,
     await playerContext.close();
   }
 });
+
+test('revelar no celular o ponto aberto no computador não vira mudança por salvar, e salvar depois o mantém revelado', { tag: '@MR-008' }, async ({ browser }) => {
+  const masterContext = await newSignedInContext(browser, 'Mestre Teste');
+  const playerContext = await newSignedInContext(browser, 'Jogador Teste');
+  try {
+    const master = await masterContext.newPage();
+    const s = await withMap(master, await playerContext.newPage(), 'Revelar no celular');
+    await createPointRPC(master, s.table.campaignId, s.mapId, { kind: 'SCENE', name: 'Salão do eco', xBp: 3000, yBp: 4000 });
+    const computer = master.viewportSize()!;
+    await master.goto(s.map);
+    await master.getByRole('button', { name: /^Salão do eco,/ }).click();
+    const revealed = master.getByRole('switch', { name: 'Revelado aos jogadores' });
+    const save = master.getByRole('button', { name: 'Salvar ponto' });
+    await expect(revealed).not.toBeChecked();
+
+    await master.setViewportSize({ width: 390, height: 844 });
+    await master.getByRole('button', { name: 'Revelar aos jogadores Salão do eco' }).click();
+    await expect(master.getByRole('button', { name: 'Esconder Salão do eco' })).toBeVisible();
+    await master.setViewportSize(computer);
+    await expect(revealed).toBeChecked();
+    await expect(save).toBeDisabled();
+
+    await master.getByLabel('Nome', { exact: true }).fill('Salão dos ecos');
+    await save.click();
+    await expect(save).toBeDisabled();
+    await master.reload();
+    await master.getByRole('button', { name: /^Salão dos ecos,/ }).click();
+    await expect(revealed).toBeChecked();
+    await master.getByRole('link', { name: 'Voltar para a campanha' }).click();
+    await expect(master).toHaveURL(new RegExp(`${s.campaign}$`));
+  } finally {
+    await masterContext.close();
+    await playerContext.close();
+  }
+});
+
+test('abrir outro formulário sobre uma pista pela metade, na lista de pistas, pergunta antes', { tag: '@MR-008' }, async ({ browser }) => {
+  const masterContext = await newSignedInContext(browser, 'Mestre Teste');
+  const playerContext = await newSignedInContext(browser, 'Jogador Teste');
+  try {
+    const master = await masterContext.newPage();
+    const s = await withMap(master, await playerContext.newPage(), 'Pista pela metade');
+    await createPointRPC(master, s.table.campaignId, s.mapId, { kind: 'SCENE', name: 'Salão do eco', xBp: 3000, yBp: 4000 });
+    await master.goto(s.map);
+    await master.getByRole('button', { name: /^Salão do eco,/ }).click();
+    const add = master.getByRole('button', { name: 'Adicionar pista' });
+    const clue = master.locator('app-clue-form textarea');
+    await add.click();
+    await clue.fill('Pegadas na lama');
+    await add.click();
+    const first = master.getByRole('button', { name: 'Editar a pista 1: Pegadas na lama' });
+    await expect(first).toBeVisible();
+    await add.click();
+    await clue.fill('Uma moeda de prata');
+
+    const inPlace = master.getByRole('heading', { name: 'Descartar o que você escreveu?' });
+    await first.click();
+    await expect(inPlace).toBeFocused();
+    await expect(master.getByText('O que você escreveu em “Nova pista” ainda não foi salvo.')).toBeVisible();
+    await master.getByRole('button', { name: 'Continuar editando' }).click();
+    await expect(clue).toHaveValue('Uma moeda de prata');
+    await first.click();
+    await master.getByRole('button', { name: 'Descartar mudanças' }).click();
+    await expect(master.getByRole('heading', { name: 'Editar a pista 1' })).toBeVisible();
+    await expect(clue).toHaveValue('Pegadas na lama');
+  } finally {
+    await masterContext.close();
+    await playerContext.close();
+  }
+});

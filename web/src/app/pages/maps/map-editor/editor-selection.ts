@@ -1,7 +1,11 @@
 import { signal } from '@angular/core';
 
 import type { LightReach } from '../../../shared/editor-overlay/editor-overlay';
-import type { FormScope } from '../../../shared/leave-question/unsaved-forms';
+import type {
+  FormInPlace,
+  FormList,
+  FormScope,
+} from '../../../shared/leave-question/unsaved-forms';
 import type { MapSelection } from '../../../shared/map-view/map-view';
 import type { EditorMode } from '../editor-bar/editor-bar';
 
@@ -13,8 +17,10 @@ export interface EditorSelectionHost {
   discardPanel(): void;
   /** Saves the open point; `true` when it is saved. */
   save(): Promise<boolean>;
-  /** The names of the small forms of `scope` that hold something typed. */
-  forms(scope: FormScope): readonly string[];
+  /** The small forms of `scope` that hold something typed. */
+  forms(scope: FormScope): readonly FormInPlace[];
+  /** Whether the small form is still on screen. */
+  isOpen(form: FormInPlace): boolean;
 }
 
 /** The words of the question that waits. */
@@ -30,6 +36,7 @@ export interface EditorQuestion {
  * What is chosen on the map (a point or a token) and the question that guards it: while the panel holds something unsaved,
  * whatever would close it (another point, a new one, a token, "Pintar", leaving "Pintar") waits for an answer.
  * "Salvar e continuar" is offered only when the point's own fields are all that is unsaved.
+ * A form that is only emptied leaves the question waiting: it goes on after a save, a discard, or when its subject is gone.
  */
 export class EditorSelection {
   readonly selection = signal<MapSelection | null>(null);
@@ -39,6 +46,14 @@ export class EditorSelection {
   readonly pendingMode = signal<EditorMode | null>(null);
   /** A new point or token asked for in the same situation. */
   private readonly pendingAction = signal<(() => void) | null>(null);
+  /** A control of a list asked for, which closes forms of that list. */
+  private readonly pendingForm = signal<{ lists: readonly FormList[]; go: () => void } | null>(
+    null,
+  );
+  /** The forms the waiting question was asked about. */
+  private readonly asked = signal<readonly FormInPlace[]>([]);
+  /** The point was saved while the question waited. */
+  private readonly savedMeanwhile = signal(false);
   readonly dirty = signal(false);
   private readonly panelErrorState = signal<string | null>(null);
   private readonly justCreatedState = signal(false);
@@ -60,32 +75,65 @@ export class EditorSelection {
     return this.dirtyBlocks() || this.host.forms('point').length > 0;
   }
 
-  /** A question waits and nothing it was about is unsaved any more. */
+  /**
+   * A question waits and what it was about was saved or closed: every form it named is gone from the screen, or the
+   * point it asked about alone was saved.
+   */
   settled(): boolean {
-    return this.waiting() && !this.pointBlocks() && this.host.forms('grid').length === 0;
+    const asked = this.asked();
+    if (!this.waiting() || asked.some((form) => this.host.isOpen(form))) {
+      return false;
+    }
+    if (this.pendingForm()) {
+      return true;
+    }
+    const done = asked.length > 0 || this.savedMeanwhile();
+    return done && !this.pointBlocks() && this.host.forms('grid').length === 0;
+  }
+
+  /** The point's own fields were saved. */
+  saved(): void {
+    if (this.waiting()) {
+      this.savedMeanwhile.set(true);
+    }
   }
 
   private waiting(): boolean {
-    return this.pending() !== null || this.pendingMode() !== null || this.pendingAction() !== null;
+    const mode = this.pendingMode() !== null || this.pendingForm() !== null;
+    return mode || this.pending() !== null || this.pendingAction() !== null;
+  }
+
+  private typedForms(): FormInPlace[] {
+    const all = [...this.host.forms('point'), ...this.host.forms('grid')];
+    const lists = this.pendingForm()?.lists;
+    return lists ? all.filter((form) => form.list && lists.includes(form.list)) : all;
   }
 
   question(pointName: string): EditorQuestion | null {
     if (!this.waiting()) {
       return null;
     }
-    const forms = [...this.host.forms('point'), ...this.host.forms('grid')];
+    const open = this.asked().filter((form) => this.host.isOpen(form));
+    const forms = [...new Set([...open, ...this.typedForms()])];
     if (forms.length === 0) {
       return { title: `Salvar as mudanças em ${pointName}?`, lost: '', canSave: true };
     }
-    const named = forms.map((name) => `“${name}”`).join(' e ');
-    const fields = this.dirtyBlocks()
-      ? ` As mudanças em ${pointName || 'neste ponto'} também não foram salvas.`
-      : '';
+    const named = forms.map((form) => `“${form.name()}”`).join(' e ');
+    const fields =
+      !this.pendingForm() && this.dirtyBlocks()
+        ? ` As mudanças em ${pointName || 'neste ponto'} também não foram salvas.`
+        : '';
     return {
       title: 'Descartar o que você escreveu?',
       lost: `O que você escreveu em ${named} ainda não foi salvo.${fields}`,
       canSave: false,
     };
+  }
+
+  /** Starts a new question over the forms that hold something now; the caller says what waits. */
+  private ask(): void {
+    this.keepEditing();
+    this.asked.set(this.typedForms());
   }
 
   request(next: MapSelection | null): void {
@@ -94,7 +142,7 @@ export class EditorSelection {
       return;
     }
     if (this.pointBlocks()) {
-      this.keepEditing();
+      this.ask();
       this.pending.set(next ?? { kind: 'point', id: '' });
       return;
     }
@@ -104,7 +152,7 @@ export class EditorSelection {
   requestMode(mode: EditorMode): void {
     const blocked = mode === 'paint' ? this.pointBlocks() : this.host.forms('grid').length > 0;
     if (blocked) {
-      this.keepEditing();
+      this.ask();
       this.pendingMode.set(mode);
       return;
     }
@@ -114,11 +162,18 @@ export class EditorSelection {
   /** Something that closes the point's panel by itself (a new point, a new token). */
   requestAction(action: () => void): void {
     if (this.pointBlocks()) {
-      this.keepEditing();
+      this.ask();
       this.pendingAction.set(action);
       return;
     }
     action();
+  }
+
+  /** A control of a list in the panel, over a half filled form of `lists`: only those forms are at stake. */
+  requestForm(lists: readonly FormList[], go: () => void): void {
+    this.keepEditing();
+    this.pendingForm.set({ lists, go });
+    this.asked.set(this.typedForms());
   }
 
   /** Sets or clears the panel's error. */
@@ -136,7 +191,7 @@ export class EditorSelection {
   /** The chosen point is gone: nothing is chosen and nothing is left unsaved. */
   removed(): void {
     this.dirty.set(false);
-    if (this.waiting()) {
+    if (this.waiting() && !this.pendingForm()) {
       // The question's subject is gone: the master goes on with what was asked.
       this.continue();
     } else {
@@ -159,8 +214,11 @@ export class EditorSelection {
   }
 
   discardAndContinue(): void {
-    this.host.discardPanel();
-    this.dirty.set(false);
+    // A list's control drops its forms alone: what the point has unsaved stays.
+    if (!this.pendingForm()) {
+      this.host.discardPanel();
+      this.dirty.set(false);
+    }
     this.continue();
   }
 
@@ -168,6 +226,9 @@ export class EditorSelection {
     this.pending.set(null);
     this.pendingMode.set(null);
     this.pendingAction.set(null);
+    this.pendingForm.set(null);
+    this.asked.set([]);
+    this.savedMeanwhile.set(false);
   }
 
   /** Does what the master asked for when the question came; nothing when none waits. */
@@ -175,8 +236,11 @@ export class EditorSelection {
     const mode = this.pendingMode();
     const next = this.pending();
     const action = this.pendingAction();
+    const form = this.pendingForm();
     this.keepEditing();
-    if (mode !== null) {
+    if (form !== null) {
+      form.go();
+    } else if (mode !== null) {
       // "Pintar" and "Pontos" each close what the other mode had chosen.
       this.move(null);
       this.host.applyMode(mode);

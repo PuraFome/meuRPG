@@ -760,6 +760,8 @@ test('as armadilhas e os tesouros na sessão passam no axe e nas conferências d
 // A form of the point's panel half filled: the question in place, and "Sair sem salvar?" with the screen turned to a phone's.
 async function scanHalfFilledForm(m: Page, table: { campaignId: string; mapId: string }, viewport: { width: number; height: number }, where: string): Promise<void> {
   await createPointRPC(m, table.campaignId, table.mapId, { kind: 'SCENE', name: 'Salão do eco', xBp: 2000, yBp: 2000 });
+  const arca = await callRPC(m, 'meurpg.maps.v1.MapService/CreateMapPoint', { campaignId: table.campaignId, mapId: table.mapId, kind: 'MAP_POINT_KIND_TREASURE', name: 'Arca velha', xBp: 8000, yBp: 8000, treasureValuePo: 80 });
+  expect(arca.ok()).toBeTruthy();
   await m.goto(editorRoute(table.campaignId, table.mapId));
   await m.getByRole('region', { name: 'Pontos do mapa' }).getByRole('button', { name: /Salão do eco/ }).click();
   await m.getByRole('button', { name: 'Adicionar pista' }).click();
@@ -777,6 +779,14 @@ async function scanHalfFilledForm(m: Page, table: { campaignId: string; mapId: s
   await ask.getByRole('button', { name: 'Continuar editando' }).click();
   await expect(m.getByText('Pintar só no computador')).toBeVisible();
   await expectScreenPasses(m, `Mapa no celular, com o editor guardado ${where}`);
+  // Another treasure's "Marcar como encontrado" with people chosen asks in the list.
+  await m.getByRole('button', { name: 'Marcar como encontrado: Baú de moedas' }).click();
+  await m.getByRole('group', { name: /Quem encontrou/ }).locator('label', { hasText: 'Pensantus' }).click();
+  await m.getByRole('button', { name: 'Marcar como encontrado: Arca velha' }).click();
+  await expect(m.getByRole('heading', { name: 'Descartar o que você escreveu?' })).toBeFocused();
+  await expectScreenPasses(m, `Descartar o que você escreveu?, na lista de pontos ${where}`);
+  await m.getByRole('button', { name: 'Descartar mudanças' }).click();
+  await m.getByRole('group', { name: /Quem encontrou Arca velha/ }).getByRole('button', { name: 'Voltar' }).click();
   await m.setViewportSize(viewport);
   await expect(m.locator('app-clue-form textarea')).toHaveValue('Uma moeda de prata');
 }

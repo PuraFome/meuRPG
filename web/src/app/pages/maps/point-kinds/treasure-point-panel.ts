@@ -134,6 +134,8 @@ export class TreasurePointPanel {
   private readonly undo = viewChild('undo', { read: ElementRef<HTMLButtonElement> });
   private readonly form = viewChild<ElementRef<HTMLElement>>('form');
   private currentId = '';
+  /** The point the fields were last filled or compared with. */
+  private filledFrom: MapPoint | null = null;
   /** The draft the last `changes()` read. */
   private sent: TreasureDraft | null = null;
 
@@ -141,12 +143,14 @@ export class TreasurePointPanel {
     keepsTyped(() => (this.mode() === 'marking' && this.picked().size > 0 ? IN_POINT : null), {
       name: () => 'Quem encontrou',
       scope: 'point',
+      open: () => this.mode() === 'marking',
     });
     effect(() => {
       const point = this.point();
       untracked(() => {
         if (point.id !== this.currentId) {
           this.currentId = point.id;
+          this.filledFrom = point;
           this.reset();
           this.mode.set('view');
           this.callError.set('');
@@ -155,6 +159,9 @@ export class TreasurePointPanel {
               injector: this.injector,
             });
           }
+        } else if (this.filledFrom !== point) {
+          // The same point, changed: a field still as it was takes the new value, one typed since stays.
+          this.adopt(point, treasureDraftOf(this.filledFrom ?? point));
         }
       });
     });
@@ -189,8 +196,9 @@ export class TreasurePointPanel {
   }
 
   /** The save worked (or there was nothing to send): what was not typed since `changes()` is what the server kept. */
-  adopt(point: MapPoint): void {
-    this.draft.set(takeSaved(this.draft(), this.sent ?? this.draft(), treasureDraftOf(point)));
+  adopt(point: MapPoint, sent = this.sent ?? this.draft()): void {
+    this.filledFrom = point;
+    this.draft.set(takeSaved(this.draft(), sent, treasureDraftOf(point)));
   }
 
   unsaved(): boolean {
