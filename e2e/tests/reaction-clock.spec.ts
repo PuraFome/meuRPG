@@ -1,7 +1,7 @@
 import { expect, type Browser, type Page } from '@playwright/test';
 import { test } from './diagnostics';
 
-import { beginAttackCombatRPC, getEncounterRPC, pensantusCasting, tableForCombat } from './combat-support';
+import { beginAttackCombatRPC, combatRPC, getEncounterRPC, pensantusCasting, tableForCombat } from './combat-support';
 import { endOpenSessionRPC, openSessionPage } from './live-session-support';
 import { undoFire } from './ready-map-support';
 import { waitForEncounterRevision } from './revision-support';
@@ -9,22 +9,24 @@ import { callRPC, newSignedInContext } from './support';
 
 // The automatic pass of a player's reaction (RN-31) counts on the server's clock: the age the server sends with the window, so a
 // reload, a page that reads the fight again and an undo all count right. Only the page's time can be jumped; the server's 10 s
-// mark is waited for by reading the fight until it says `unanswered`.
+// mark is waited for by reading the fight until it says `unanswered`. A Shield's pass is no action the log undoes, so the
+// undo is told with a player's opportunity attack, whose pass is.
 
 const captainFirst = { 'Capitão Goblin': 20, Pensantus: 15, 'Goblin 1': 5, 'Goblin 2': 4 };
 const captainAdjacent: Record<string, [number, number]> = { 'Capitão Goblin': [6, 7], 'Goblin 1': [9, 9], 'Goblin 2': [14, 10] };
 const phone = { width: 390, height: 844 };
 const shieldName = 'Você foi atingido: usar Escudo Arcano?';
 
-interface ShieldTable {
+interface ClockTable {
   m: Page;
   p: Page;
+  begun: Awaited<ReturnType<typeof beginAttackCombatRPC>>;
   campaignId: string;
   done: () => Promise<void>;
 }
 
-/** The Capitão hits Pensantus with the scimitar: his Escudo asks him. Both screens are phones; the master's clock can be jumped. */
-async function shieldTable(browser: Browser, name: string): Promise<ShieldTable> {
+/** The Capitão's turn, next to Pensantus. Both screens are phones; the master's clock can be jumped. */
+async function clockTable(browser: Browser, name: string): Promise<ClockTable> {
   const master = await newSignedInContext(browser, 'Mestre Teste', { viewport: phone });
   await master.clock.install();
   const player = await newSignedInContext(browser, 'Jogador Teste', { viewport: phone });
@@ -37,6 +39,23 @@ async function shieldTable(browser: Browser, name: string): Promise<ShieldTable>
   const { campaignId } = table;
   await openSessionPage(m, campaignId);
   await openSessionPage(p, campaignId);
+  return {
+    m,
+    p,
+    begun,
+    campaignId,
+    done: async () => {
+      await endOpenSessionRPC(m, campaignId);
+      await master.close();
+      await player.close();
+    },
+  };
+}
+
+/** The Capitão hits Pensantus with the scimitar: his Escudo asks him. */
+async function shieldTable(browser: Browser, name: string): Promise<ClockTable> {
+  const t = await clockTable(browser, name);
+  const { m, p, begun, campaignId } = t;
   const id = (label: string) => begun.combatants.find((c) => c.label === label)!.id;
   const hit = await callRPC(m, 'meurpg.play.v1.CombatService/RollAttack', {
     campaignId,
@@ -49,16 +68,12 @@ async function shieldTable(browser: Browser, name: string): Promise<ShieldTable>
   });
   expect(hit.ok(), await hit.text()).toBeTruthy();
   await waitForEncounterRevision([m, p], await getEncounterRPC(m, campaignId));
-  return {
-    m,
-    p,
-    campaignId,
-    done: async () => {
-      await endOpenSessionRPC(m, campaignId);
-      await master.close();
-      await player.close();
-    },
-  };
+  return t;
+}
+
+/** The opportunity offers that wait, as the master reads them. */
+async function openOffers(m: Page, campaignId: string): Promise<unknown[]> {
+  return ((await getEncounterRPC(m, campaignId)) as unknown as { opportunityOffers?: unknown[] }).opportunityOffers ?? [];
 }
 
 /** The open reaction windows the master reads. */
@@ -72,7 +87,7 @@ async function cameToTheMaster(m: Page, campaignId: string): Promise<void> {
   await expect.poll(async () => (await openWindows(m, campaignId))[0]?.unanswered ?? false).toBe(true);
 }
 
-test('a barra do mestre no celular conta, passa depois da marca dos 10 s e passa de novo depois do desfazer', { tag: ['@RN-31', '@MR-053'] }, async ({ browser }) => {
+test('a barra do mestre no celular conta e passa depois da marca dos 10 s', { tag: ['@RN-31', '@MR-053'] }, async ({ browser }) => {
   test.setTimeout(240_000);
   const { m, campaignId, done } = await shieldTable(browser, 'Relógio da reação');
   try {
@@ -88,12 +103,32 @@ test('a barra do mestre no celular conta, passa depois da marca dos 10 s e passa
     await m.clock.fastForward(31_000);
     await expect.poll(async () => (await openWindows(m, campaignId)).length).toBe(0);
     await expect(m.getByTestId('reaction-unanswered')).toHaveCount(0);
+  } finally {
+    await done();
+  }
+});
 
-    // The undo asks again: a new wait, and a pass of its own.
-    await undoFire(m, campaignId);
-    await expect(bar).toContainText(/Esperando a reação de Pensantus.*passa sozinho em \d+ s/);
+test('o ataque de oportunidade passa sozinho no celular do mestre, e depois do desfazer conta e passa de novo', { tag: ['@RN-31', '@MR-034'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const { m, p, begun, campaignId, done } = await clockTable(browser, 'Relógio desfeito');
+  try {
+    // The Capitão walks out of Pensantus's reach: the offer is Pensantus's player's, and the master's card counts it.
+    const captain = begun.combatants.find((c) => c.label === 'Capitão Goblin')!.id;
+    const moved = await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: begun.id, combatantId: captain, col: 9, row: 7 });
+    await waitForEncounterRevision([m, p], moved);
+    const card = m.getByRole('group', { name: 'Ataque de oportunidade de Pensantus' });
+    await expect(card).toContainText(/Esperando a reação .*Pensantus.*Passa sozinho em \d+ s/);
+
     await m.clock.fastForward(31_000);
-    await expect.poll(async () => (await openWindows(m, campaignId)).length).toBe(0);
+    await expect.poll(async () => (await openOffers(m, campaignId)).length).toBe(0);
+    await expect(card).toHaveCount(0);
+
+    // The pass is undone (`undoFire` takes back the last action, whatever it was): the question is back with a count of its own.
+    await undoFire(m, campaignId);
+    await expect(card).toContainText(/Passa sozinho em (2\d|30) s/);
+    await m.clock.fastForward(31_000);
+    await expect.poll(async () => (await openOffers(m, campaignId)).length).toBe(0);
+    await expect(card).toHaveCount(0);
   } finally {
     await done();
   }
