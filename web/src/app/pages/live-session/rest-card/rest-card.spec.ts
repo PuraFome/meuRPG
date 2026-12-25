@@ -538,7 +538,7 @@ describe('RestCard (PM-07b 9)', () => {
       expect((await opened(r))[0]).toContain('Pontos de vida 5 de 23');
     });
 
-    it('takes new numbers for the try after a fight, when the answer before it was lost', async () => {
+    it('takes the try after a fight as a rest of its own, when the answer before it was lost', async () => {
       const r = render([hurt]);
       loseTheAnswer(r, [{ ...hurt, hitPointsCurrent: 5 }]);
       await rest(r);
@@ -548,6 +548,7 @@ describe('RestCard (PM-07b 9)', () => {
       await r.settle();
       r.button('Descansar').click();
       await r.settle();
+      expect(takeRest.mock.calls[1][2]).not.toBe(takeRest.mock.calls[0][2]);
       expect((await opened(r))[0]).toContain('Pontos de vida 5 de 23');
     });
 

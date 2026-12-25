@@ -50,7 +50,7 @@ type DiceCounts = Readonly<Record<string, Readonly<Record<number, number>>>>;
  * spent, and room for fewer than are spent, asks which sizes come back (a small stepper per size, at most the limit in
  * all, the server's default to start with). The new vitals go to the page (`restTaken`), and the stream sends them to
  * the other screens. After a rest, "Como estava antes" keeps the numbers from before it (`RestBefore`) until the page is
- * read again, a fight starts or another rest is taken. Only the master's page draws this card.
+ * read again, the card is put away, a fight starts or another rest is taken. Only the master's page draws this card.
  */
 @Component({
   selector: 'app-rest-card',
@@ -118,7 +118,11 @@ export class RestCard {
     effect(() => {
       if (this.fight()) {
         this.before.set([]);
-        this.unanswered = null; // The next try is a rest after the fight: it reads the party again.
+        if (this.unanswered) {
+          // The next try is another rest, after the fight: a key of its own, and the party read again.
+          this.unanswered = null;
+          this.key.renew();
+        }
       }
     });
   }
