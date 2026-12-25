@@ -93,7 +93,7 @@ A defeated member is not in the list read, so it stays.
 `relist` writes the list and catches who entered it (`catchByID` with `zone_enter` and the mark of the turn that runs), so the quiet question of a creature the players do not see is the one of a map; a creature that goes `near` is asked nothing, and one taken out keeps what holds it, unless the area lets go of who leaves it (below).
 The answer says what each was brought (`zonedef.Outcome`), kept in the event (`zone_members`) for a retry.
 Its log line (`ZONE_MEMBERS_SET` with `zone_members`) is the master's alone.
-The players get the hint only when the caster and a standing creature that came, went or changed group are seen by them (`playersReadTheChange`); else the master alone, and the event is `Secret`; the undo of a secret edit tells the master alone too.
+The players get the hint only when the caster and a standing creature that came, went or changed group are seen by them (`playersReadTheChange`); else the master alone, and the event is `Secret`. Who reads a creature the edit lets go is told either way (`publishReaders`), also of a secret edit and of its undo.
 
 **The caster's move** without a map is `MoveSpellZone` with `combatant_ids` in place of `origin` (either one in the other kind of combat is `invalid_argument`), for the caster or the master with `by_caster`; the master's move without it is refused, since the edit is the master's way.
 The turn, the action and its warning are as on a map, and no range is measured.
@@ -365,7 +365,7 @@ A cloud or a Darkness keeps one creature from seeing another, in attacks and rea
 A zone without a map has no squares and no origin.
 A player gets the zones of casters they `sees` (not hidden, not in the dark of a fog map); the master gets all, with `SPELL_ZONE_VISIBILITY_MASTER_ONLY` on the zones of hidden casters.
 `rounds_left` is the round the zone ends at, minus the current round, 0 for a zone with no round count.
-The hint of a hidden caster's area goes to the master alone: its move, its end by the master (`publishZoneHint`) and the undo of its move or edit (`publishUndone`).
+The hint of a hidden caster's area goes to the master alone: its move, its end by the master (`publishZoneHint`) and the undo of its move or edit (`publishUndone`). Who reads a creature that an edit lets go, or that such an undo changes, is told as well (`publishReaders`).
 When it ends with the concentration that held it, the players whose creature stood in it are told too ([Combat](combat.md#who-sees-what-rn-10-rn-20)).
 The event of a catch is `Secret` for a hidden caster or a hidden creature, and its actor is the caster and its target the creature, so the log's own rule hides it from a player who does not see either (RN-10); the DC is the master's, and the target's player's with `show_save_dc` on (`effectLogRoll`).
 The master and the caster's own player also read `catches` (when the zone catches: `enter`, `start`, `turn_end`, `travel`) and, for a zone moved by hand, `move_range_ft`, `move_offered` and `move_blocked`.
@@ -384,7 +384,7 @@ The grid cube is in `rules/grid/area_test.go`.
 
 ## The web
 
-The zones ride on `Encounter.zones`: a change arrives as the usual `encounter_changed` hint (the master alone when the caster is hidden) and the combat is read again, so a refresh carries them too and nothing else is wired.
+The zones ride on `Encounter.zones`: a change arrives as the usual `encounter_changed` hint (the master alone when the caster is hidden, and also who reads a creature an edit lets go) and the combat is read again, so a refresh carries them too and nothing else is wired.
 A cast sends the point as `origin`; for a spell the turn options give with `keeps_area` and placement `CASTER`, `AreaFlow` sends the caster's own square, in the preview and in the cast.
 `core/combat/zones.ts` turns each `SpellZone` into a `ZoneView` (label, detail pieces, rounds left, concentration, occupants, the "Só você vê" flag, `canMove`, `canEnd`); a zone with `details_hidden` reads name, area, caster, concentration and occupants only, even if a field slipped through, and the client never fills what the server left out.
 `zone-move.ts` holds `zoneMovePreview`, which draws the open-floor squares with `sphereSquares` (no wall cuts the preview, the server cuts the area on commit) and measures against the range it is given, always the zone's `move_range_ft`.

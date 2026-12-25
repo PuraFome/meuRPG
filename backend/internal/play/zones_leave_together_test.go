@@ -126,3 +126,24 @@ func TestWebTellsWhoReadsTheReleaseOfAQuietEdit(t *testing.T) {
 	wantHeard("the same request again", edit(req), "master[EncounterChanged,CombatLogChanged] caio[] ana[] bia[]")
 	wantHeard("an edit that frees nobody", edit(c.membersRequest(t, webSpell, c.members(t))), "master[EncounterChanged,CombatLogChanged] caio[] ana[] bia[]")
 }
+
+// The list edit lets go of a hidden creature: only the master's stream hears it (RN-10).
+func TestWebLettingAHiddenCreatureGoTellsTheMasterAlone(t *testing.T) {
+	t.Parallel()
+	c := newCaveOf(t, 5, []string{webSpell}, func(a *armed) *charactersv1.Character {
+		return a.caio.druidBarbarian(t, a.campaignID, []string{moonbeamKey})
+	})
+	c.passTo(t, c.theatreZoneFight(t), "Pensantus")
+	c.castListed(t, c.ana, "Pensantus", webSpell, 2, "Goblin")
+	c.execSQL(t, `UPDATE combatants SET hidden = true WHERE id = $1`, c.id(t, "Goblin"))
+	req := c.membersRequest(t, webSpell, c.members(t))
+	streams := c.listen(t)
+	if _, err := setMembers(t, c.master, req); err != nil {
+		t.Fatalf("SetSpellZoneMembers() error = %v", err)
+	}
+	others := strings.NewReplacer("SpellCastsChanged,", "", "VitalsChanged,", "")
+	if got, want := others.Replace(c.heard(t, streams)), "master[EncounterChanged,CombatLogChanged] caio[] ana[] bia[]"; got != want {
+		t.Errorf("heard %s, want %s", got, want)
+	}
+	c.wantWebbed(t, "Goblin", false)
+}
