@@ -1,6 +1,7 @@
 package play
 
 import (
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -28,21 +29,7 @@ func TestRN21_FlybyProvokesNobodyInTheAir(t *testing.T) {
 			e := s.fight(t)
 			s.mustAssume(t, s.bia, s.bri, tc.beast)
 			who := s.id(t, "Sálvia")
-			for name, u := range map[string]*user{"her player": s.bia, "the master": s.master} {
-				res, err := u.combat.GetMoveOptions(t.Context(), connect.NewRequest(&playv1.GetMoveOptionsRequest{
-					CampaignId: s.campaignID, EncounterId: e.GetId(), CombatantId: who, Mode: tc.mode,
-				}))
-				if err != nil {
-					t.Fatalf("GetMoveOptions() as %s error = %v", name, err)
-				}
-				warned := false
-				for _, r := range res.Msg.GetReachable() {
-					warned = warned || (r.GetCol() == 6 && r.GetRow() == 4 && len(r.GetProvokesReactorIds()) > 0)
-				}
-				if warned != tc.provokes {
-					t.Errorf("%s is warned of an attack = %v, want %v", name, warned, tc.provokes)
-				}
-			}
+			wantWarned(t, s, e, who, tc.mode, tc.provokes)
 			res, err := s.bia.combat.MoveCombatant(t.Context(), connect.NewRequest(&playv1.MoveCombatantRequest{
 				CampaignId: s.campaignID, EncounterId: e.GetId(), CombatantId: who, IdempotencyKey: newKey(), Col: 6, Row: 4, Mode: tc.mode,
 			}))
@@ -53,5 +40,25 @@ func TestRN21_FlybyProvokesNobodyInTheAir(t *testing.T) {
 				t.Errorf("provoked = %v with offers %v, want provoked = %v", res.Msg.GetProvoked(), offers, tc.provokes)
 			}
 		})
+	}
+}
+
+// wantWarned checks whether the move options mark the square one step back as an attack of opportunity, for Sálvia's
+// player and for the master.
+func wantWarned(t *testing.T, s *shapers, e *playv1.Encounter, who string, mode playv1.MoveMode, want bool) {
+	t.Helper()
+	for name, u := range map[string]*user{"her player": s.bia, "the master": s.master} {
+		res, err := u.combat.GetMoveOptions(t.Context(), connect.NewRequest(&playv1.GetMoveOptionsRequest{
+			CampaignId: s.campaignID, EncounterId: e.GetId(), CombatantId: who, Mode: mode,
+		}))
+		if err != nil {
+			t.Fatalf("GetMoveOptions() as %s error = %v", name, err)
+		}
+		warned := slices.ContainsFunc(res.Msg.GetReachable(), func(r *playv1.ReachableSquare) bool {
+			return r.GetCol() == 6 && r.GetRow() == 4 && len(r.GetProvokesReactorIds()) > 0
+		})
+		if warned != want {
+			t.Errorf("%s is warned of an attack = %v, want %v", name, warned, want)
+		}
 	}
 }

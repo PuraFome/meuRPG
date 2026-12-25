@@ -40,19 +40,12 @@ func whatAPlayerReads(t *testing.T, key string, beside bool) map[string]string {
 	}
 	must(m.combat.MoveCombatant(ctx, rq(&playv1.MoveCombatantRequest{CampaignId: w.campaign, EncounterId: e.GetId(), CombatantId: rt.ids["Coruja"], IdempotencyKey: newKey(), Col: 6, Row: 9})))
 	w.settle(streams["Ana"], streams["Caio"])
-	text := func(msg proto.Message) string {
-		b, err := protojson.Marshal(msg)
-		if err != nil {
-			t.Fatalf("marshal: %v", err)
-		}
-		return strings.Join(strings.Fields(readTime.ReplaceAllString(readID.ReplaceAllString(string(b), "ID"), "TIME")), "")
-	}
 	out := map[string]string{}
 	for name, p := range players {
 		var heard []string
 		for _, ev := range streams[name].since(from[name]) {
 			if ev.GetHeartbeat() == nil {
-				heard = append(heard, text(ev))
+				heard = append(heard, readText(t, ev))
 			}
 		}
 		slices.Sort(heard)
@@ -63,7 +56,7 @@ func whatAPlayerReads(t *testing.T, key string, beside bool) map[string]string {
 			}
 		}
 		log := must(p.combat.ListCombatLog(ctx, rq(&playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: e.GetId()})))
-		out[name] = strings.Join(heard, "\n") + "\n" + text(enc) + "\n" + text(log)
+		out[name] = strings.Join(heard, "\n") + "\n" + readText(t, enc) + "\n" + readText(t, log)
 	}
 	return out
 }
@@ -82,4 +75,14 @@ func TestRN21_AFlybyReadsAsAMoveOutOfEveryReach(t *testing.T) {
 	if near, far := whatAPlayerReads(t, "monster:hawk", true), whatAPlayerReads(t, "monster:hawk", false); near["Ana"] == far["Ana"] {
 		t.Error("Ana reads a flyer that provokes as one that does not: the comparison sees nothing")
 	}
+}
+
+// readText is a message as text, with the IDs and the times blanked.
+func readText(t *testing.T, msg proto.Message) string {
+	t.Helper()
+	b, err := protojson.Marshal(msg)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	return strings.Join(strings.Fields(readTime.ReplaceAllString(readID.ReplaceAllString(string(b), "ID"), "TIME")), "")
 }

@@ -27,10 +27,8 @@ func (s *Service) opportunityReactors(ctx context.Context, tx pgx.Tx, campaignID
 	if (mover.Hidden && !carriesSeenRider(cs, mover)) || mover.Disengaged || !placed(mover) {
 		return nil, nil
 	}
-	if bodyOf(mover).InTheAir() { // Flyby (SRD 5.1): flying out of reach provokes nobody; a sheet that is not there has no trait
-		if sheet, err := s.sheetOf(ctx, tx, campaignID, mover); sheet.Traits.Flyby || (err != nil && connect.CodeOf(err) != connect.CodeNotFound) {
-			return nil, err
-		}
+	if flies, err := s.fliesBy(ctx, tx, campaignID, mover); flies || err != nil {
+		return nil, err
 	}
 	known := cs // a player's warning measures a rider with a mount they do not see as its own square (RN-10)
 	if v != nil {
@@ -51,6 +49,18 @@ func (s *Service) opportunityReactors(ctx context.Context, tx pgx.Tx, campaignID
 		}
 	}
 	return out, nil
+}
+
+// fliesBy says the mover is in the air with Flyby (SRD 5.1), so it provokes nobody; a sheet that is not there has no trait.
+func (s *Service) fliesBy(ctx context.Context, tx pgx.Tx, campaignID string, mover playdb.Combatant) (bool, error) {
+	if !bodyOf(mover).InTheAir() {
+		return false, nil
+	}
+	sheet, err := s.sheetOf(ctx, tx, campaignID, mover)
+	if connect.CodeOf(err) == connect.CodeNotFound {
+		return false, nil
+	}
+	return sheet.Traits.Flyby, err
 }
 
 // exact says the list of reactors is the server's own (no viewer) or the master's, not a player's warning.
