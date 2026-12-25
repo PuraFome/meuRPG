@@ -1,8 +1,15 @@
 import { inject, signal } from '@angular/core';
 
 import type { Encounter } from '../../../../gen/meurpg/play/v1/combat_pb';
+import type { ContestView } from '../../../../gen/meurpg/play/v1/contest_types_pb';
 import { CombatClient } from '../../../core/combat/combat-client';
-import { type WaitingQuestion, waitingQuestion } from '../../../core/combat/waiting-question';
+import { ContestClient } from '../../../core/combat/contest-client';
+import {
+  type WaitingQuestion,
+  contestQuestion,
+  waitingContestId,
+  waitingQuestion,
+} from '../../../core/combat/waiting-question';
 
 /**
  * Reads the fight for the question that waits: one read at a time, so a burst of events causes one more read and not one
@@ -15,7 +22,13 @@ export class WaitingRead {
   private again = false;
   private generation = 0;
 
-  constructor(private readonly read: (campaignId: string) => Promise<Encounter | null>) {}
+  constructor(
+    private readonly read: (campaignId: string) => Promise<Encounter | null>,
+    private readonly contests: (
+      campaignId: string,
+      encounterId: string,
+    ) => Promise<readonly ContestView[]>,
+  ) {}
 
   /** What the stream of the session is handed for the combat; nothing for the master, who is never told. */
   follower(campaignId: string, master: boolean): ((over: boolean) => void) | undefined {
@@ -38,13 +51,23 @@ export class WaitingRead {
     this.shown.set(null);
   }
 
+  /** The fight, and the contests too only when a grapple or a shove is all that may wait for the caller. */
+  private async ask(campaignId: string): Promise<WaitingQuestion | null> {
+    const e = await this.read(campaignId);
+    const contest = waitingContestId(e);
+    if (!e || !contest) {
+      return waitingQuestion(e);
+    }
+    return contestQuestion(e, await this.contests(campaignId, e.id), contest);
+  }
+
   private async run(campaignId: string, generation: number): Promise<void> {
     do {
       this.again = false;
       try {
-        const encounter = await this.read(campaignId);
+        const question = await this.ask(campaignId);
         if (generation === this.generation) {
-          this.shown.set(waitingQuestion(encounter));
+          this.shown.set(question);
         }
       } catch {
         // The next event or reconnection reads again.
@@ -59,5 +82,9 @@ export class WaitingRead {
 /** The reader of a page: the fight as `CombatClient` reads it. */
 export function injectWaitingRead(): WaitingRead {
   const combat = inject(CombatClient);
-  return new WaitingRead((campaignId) => combat.turn.get(campaignId));
+  const contests = inject(ContestClient);
+  return new WaitingRead(
+    (campaignId) => combat.turn.get(campaignId),
+    async (campaignId, encounterId) => (await contests.state(campaignId, encounterId)).contests,
+  );
 }

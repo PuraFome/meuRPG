@@ -143,6 +143,17 @@ export function defenderTitle(initiatorLabel: string, purpose: ContestPurpose): 
   return `${initiatorLabel} tenta ${verb(purpose)} você`;
 }
 
+/** The question of that sheet, in its parts (the two checks are bold there); `against` closes it: "contra o teste dele". */
+export function defenderAsk(initiatorLabel: string) {
+  return {
+    lead: 'Você escolhe',
+    athletics: skillLine(ContestSkill.ATHLETICS),
+    or: 'ou',
+    acrobatics: skillLine(ContestSkill.ACROBATICS),
+    against: `contra o teste ${initiatorLabel && article(initiatorLabel) === 'a' ? 'dela' : 'dele'}`,
+  };
+}
+
 /** The d20 that counts of a roll, from the pair and the mode: the higher with advantage, the lower with disadvantage. */
 export function countedFace(roll: CheckRoll): number {
   const faces = roll.faces;

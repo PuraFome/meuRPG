@@ -3,14 +3,16 @@ import {
   EncounterStatus,
   type ReactionWindow,
 } from '../../../gen/meurpg/play/v1/combat_pb';
+import { type ContestView, ContestStatus } from '../../../gen/meurpg/play/v1/contest_types_pb';
 import { abilityName } from '../effects/ability-choice';
 import { zoneCasterLabel, zoneSaveTitle } from '../effects/zone-save';
 import { playerLabels, ownCombatant } from './combat-view';
+import { defenderAsk, defenderTitle } from './contest-view';
 import { leavingReachText, offersToAnswer, reactorIsOwn } from './opportunity';
 import { featureWindowView, isFeatureWindow } from './reaction-feature';
 import { MANEUVER_ASK } from './reaction-prompts';
 import { isReadiedWindow, readiedOfWindow, readiedPrompt } from './reaction-readied';
-import { promptView, sheetWindow } from './reactions';
+import { contestIdOf, contestWindows, promptView, sheetWindow } from './reactions';
 
 /**
  * The question of the running fight that waits for this player, as the character sheet says it while they read it: the title
@@ -77,4 +79,37 @@ function ofOffer(e: Encounter): WaitingQuestion | null {
         line: leavingReachText(offer, reactorIsOwn(ownCombatant(e), offer)),
       }
     : null;
+}
+
+/**
+ * The contest the caller has a window for, when neither a window's sheet nor an offer waits (the session opens a grapple's or
+ * a shove's sheet after those, once it has read the contests); `''` when there is none to read.
+ */
+export function waitingContestId(e: Encounter | null): string {
+  if (e?.status !== EncounterStatus.ACTIVE || sheetWindow(e) || offersToAnswer(e).length > 0) {
+    return '';
+  }
+  const window = contestWindows(e).find((w) => w.forYou);
+  return window ? contestIdOf(window) : '';
+}
+
+/** The answer a grapple or a shove asks of the caller, from the contests as they read them. */
+export function contestQuestion(
+  e: Encounter,
+  contests: readonly ContestView[],
+  id: string,
+): WaitingQuestion | null {
+  const contest = contests.find(
+    (c) => c.id === id && c.status === ContestStatus.AWAITING_DEFENDER && c.youAnswer,
+  );
+  if (!contest) {
+    return null;
+  }
+  const initiator = e.combatants.find((c) => c.id === contest.initiatorId)?.label ?? '';
+  const ask = defenderAsk(initiator);
+  return {
+    icon: 'sports_kabaddi',
+    title: defenderTitle(initiator || 'Alguém', contest.purpose),
+    line: `${ask.lead} ${ask.athletics} ${ask.or} ${ask.acrobatics} ${ask.against}.`,
+  };
 }
