@@ -53,6 +53,7 @@ import type { PieceBonusData } from './piece-bonus/piece-bonus-sheet';
 import type { WeaponMarksData } from './weapon-marks/weapon-marks-sheet';
 import { nextTurn } from '../../../test-settle';
 import { CombatClient } from '../../core/combat/combat-client';
+import { ContestClient } from '../../core/combat/contest-client';
 import { encounter, reactionWindow } from '../../core/combat/combat-testing';
 
 @Injectable()
@@ -358,6 +359,8 @@ const xpWatcher = {
 };
 /** The combat the page reads for the question that waits. */
 const combatApi = { turn: { get: vi.fn<() => Promise<Encounter | null>>() } };
+/** The contests the page reads for a grapple or a shove: none, unless a test says so. */
+const contestApi = { state: vi.fn(() => Promise.resolve({ contests: [] })) };
 /** Who has the master's Inspiração: nobody, unless a test says so. */
 const favorApi = new FakeFavorClient();
 /** The player's notes panel reads this; nothing here talks to a server. */
@@ -380,6 +383,7 @@ function xpProviders() {
     { provide: OpenSessions, useValue: { sessions: openSessions } },
     { provide: XpWatcher, useValue: xpWatcher },
     { provide: CombatClient, useValue: combatApi },
+    { provide: ContestClient, useValue: contestApi },
     { provide: FavorClient, useValue: favorApi.asClient() },
   ];
 }

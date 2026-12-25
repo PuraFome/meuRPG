@@ -1,7 +1,13 @@
-import { type Encounter, OpportunityOfferSchema } from '../../../../gen/meurpg/play/v1/combat_pb';
+import {
+  type Encounter,
+  OpportunityOfferSchema,
+  ReactionKind,
+} from '../../../../gen/meurpg/play/v1/combat_pb';
 import { create } from '@bufbuild/protobuf';
 
-import { encounter } from '../../../core/combat/combat-testing';
+import { combatant, encounter, reactionWindow } from '../../../core/combat/combat-testing';
+import { contestView } from '../../../core/combat/contest-testing';
+import { ContestPurpose } from '../../../../gen/meurpg/play/v1/contest_types_pb';
 import { nextTurn } from '../../../../test-settle';
 import { WaitingRead } from './waiting-read';
 
@@ -26,7 +32,7 @@ describe('WaitingRead', () => {
 
   it('reads once per burst: events during a read cause one more', async () => {
     const { calls, read } = held();
-    const w = new WaitingRead(read);
+    const w = new WaitingRead(read, vi.fn());
     w.refresh('c');
     w.refresh('c');
     w.refresh('c');
@@ -43,7 +49,7 @@ describe('WaitingRead', () => {
 
   it('keeps what is shown when a read fails, and reads again for an event that came meanwhile', async () => {
     const { calls, read } = held();
-    const w = new WaitingRead(read);
+    const w = new WaitingRead(read, vi.fn());
     w.refresh('c');
     calls[0].resolve(fight('Bram'));
     await nextTurn();
@@ -57,7 +63,7 @@ describe('WaitingRead', () => {
 
   it('empties when the fight is over', async () => {
     const { calls, read } = held();
-    const w = new WaitingRead(read);
+    const w = new WaitingRead(read, vi.fn());
     w.refresh('c');
     calls[0].resolve(fight('Bram'));
     await nextTurn();
@@ -69,7 +75,7 @@ describe('WaitingRead', () => {
 
   it('drops the answer of a read made before it was cleared, after a newer one arrived', async () => {
     const { calls, read } = held();
-    const w = new WaitingRead(read);
+    const w = new WaitingRead(read, vi.fn());
     w.refresh('c');
     w.clear();
     expect(w.question()).toBeNull();
@@ -80,5 +86,75 @@ describe('WaitingRead', () => {
     await nextTurn();
     expect(line(w)).toBe('A Lyra');
     expect(read).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('WaitingRead: a grapple or a shove', () => {
+  const window = (forYou = true) =>
+    reactionWindow({
+      id: 'wc',
+      kind: ReactionKind.CONTEST,
+      forYou,
+      prompt: { case: 'contest', value: { contestId: 'ct1' } } as never,
+    });
+  const wrestle = (over: object = {}) =>
+    encounter({
+      combatants: [combatant({ id: 'g1', label: 'Goblin 1' })],
+      reactionWindows: [window()],
+      ...over,
+    } as never);
+  const contest = (purpose: ContestPurpose) =>
+    contestView({ initiatorId: 'g1', purpose, youAnswer: true } as never);
+
+  async function read(e: Encounter, contests = vi.fn()) {
+    const w = new WaitingRead(() => Promise.resolve(e), contests);
+    w.refresh('c');
+    await nextTurn();
+    return w;
+  }
+
+  it.each([
+    [ContestPurpose.GRAPPLE, 'Goblin 1 tenta agarrar você'],
+    [ContestPurpose.SHOVE, 'Goblin 1 tenta empurrar você'],
+  ])('reads the contests and says it (%s)', async (purpose, title) => {
+    const contests = vi.fn(() => Promise.resolve([contest(purpose)]));
+    const w = await read(wrestle(), contests);
+    expect(contests).toHaveBeenCalledExactlyOnceWith('c', 'enc');
+    expect(w.question()?.title).toBe(title);
+  });
+
+  it('says the reaction first, and reads no contest then', async () => {
+    const contests = vi.fn();
+    const shield = reactionWindow({
+      id: 's',
+      prompt: { case: 'shield', value: { slots: [] } } as never,
+    });
+    const w = await read(wrestle({ reactionWindows: [window(), shield] }), contests);
+    expect(w.question()?.title).toBe('Você foi atingido');
+    expect(contests).not.toHaveBeenCalled();
+  });
+
+  it("reads nothing for somebody else's contest", async () => {
+    const contests = vi.fn();
+    const w = await read(wrestle({ reactionWindows: [window(false)] }), contests);
+    expect(w.question()).toBeNull();
+    expect(contests).not.toHaveBeenCalled();
+  });
+
+  it('keeps what is shown when the contests cannot be read, and drops an answer after it was cleared', async () => {
+    const contests = vi.fn(() => Promise.resolve([contest(ContestPurpose.GRAPPLE)]));
+    const w = await read(wrestle(), contests);
+    contests.mockRejectedValue(new Error('down'));
+    w.refresh('c');
+    await nextTurn();
+    expect(w.question()?.title).toBe('Goblin 1 tenta agarrar você');
+    let answer: (list: ReturnType<typeof contest>[]) => void = () => undefined;
+    contests.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    w.refresh('c');
+    await nextTurn();
+    w.clear();
+    answer([contest(ContestPurpose.SHOVE)]);
+    await nextTurn();
+    expect(w.question()).toBeNull();
   });
 });
