@@ -16,7 +16,8 @@ import {
 } from '../../../../core/combat/readied-wait';
 import { ReleaseMark } from '../../../../core/combat/release-mark';
 import { ReleaseWatch } from '../../../../core/combat/release-watch';
-import { latestWindow, passesAlone } from '../../../../core/combat/wait-age';
+import { isOpen } from '../../../../core/combat/reactions';
+import { latestWindow } from '../../../../core/combat/wait-age';
 import type { ReadiedWindowSheetData } from './readied-window-data';
 
 /** What the wait reads of the sheet around it. */
@@ -165,7 +166,8 @@ export class ReadiedWindowWait {
    */
   choosing(): void {
     const w = latestWindow(this.data.state.encounter(), this.data.window);
-    if (this.choosingTold || !passesAlone(w)) {
+    // A window whose use is held has no start yet, and the server takes its mark all the same.
+    if (this.choosingTold || !isOpen(w)) {
       return;
     }
     this.choosingTold = true;

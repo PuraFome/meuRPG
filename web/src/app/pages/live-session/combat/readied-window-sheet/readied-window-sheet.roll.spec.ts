@@ -511,6 +511,27 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       expect(flat(document.activeElement)).toContain('Atacar o Zumbi 1');
     });
 
+    it('on a held window, tells a choice once, nothing more after "Voltar", and again on the next touch', async () => {
+      markReactionRolling.mockResolvedValue(marked(undefined));
+      const { el, settle, button } = setup({ second: true, window: { openedAt: undefined } });
+      await settle();
+      const choose = async (i: number) => {
+        el.querySelectorAll<HTMLInputElement>('input[type=radio]')[i].click();
+        await settle();
+      };
+      await choose(1);
+      await choose(0);
+      expect(markReactionRolling.mock.calls).toEqual([['c', 'enc', 'w1']]);
+      button('Atacar o Zumbi 1').click();
+      await settle();
+      markReactionRolling.mockClear();
+      button('Voltar').click();
+      await settle();
+      expect(markReactionRolling.mock.calls).toEqual([['c', 'enc', 'w1', true]]);
+      await choose(1);
+      expect(markReactionRolling.mock.calls.slice(1)).toEqual([['c', 'enc', 'w1']]);
+    });
+
     it('does not restart the one wait: the second visit to step 2 marks again but the clock goes on from the first mark', async () => {
       const first = {
         waitBeganAt: timestampFromMs(Date.now() - 48_000),

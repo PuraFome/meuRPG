@@ -474,6 +474,15 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
       expect(markReactionRolling).toHaveBeenCalledWith('c', 'enc', 'w1');
     });
 
+    it('tells the server once for a choice made while the window is held', async () => {
+      const { el, settle } = setup({ ...missiles, window: { openedAt: undefined } });
+      await settle();
+      add(el, 'Zumbi 1');
+      add(el, 'Tor');
+      await settle();
+      expect(markReactionRolling.mock.calls).toEqual([['c', 'enc', 'w1']]);
+    });
+
     it('marks it on the first creature ticked of a spell that takes several, and on the first of an attack', async () => {
       const bless = setup({
         row: { kind: ReadiedKind.SPELL, actionKey: 'spell:bless', targetCombatantId: '' },
