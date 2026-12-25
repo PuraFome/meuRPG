@@ -23,6 +23,47 @@ func TestBeside_TheTakeOutOfADamagePartGivesThePairsBack(t *testing.T) {
 	g.a.wantBeside(t, "after the take-out", map[string][]string{"Toren": {g.shrub}})
 }
 
+// The same by the ordinary road, a part with a number of its own: the goblin that fell stands again, and its pair with it.
+func TestBeside_TheTakeOutOfAPartThatFelledGivesThePairsBack(t *testing.T) {
+	t.Parallel()
+	sneak := []*playv1.SelectedExtra{{Key: "sneak-attack"}}
+	typed := extrasMarked(sneak, &playv1.TypedPart{PartKey: extraWeaponDamage, Sum: 2}, &playv1.TypedPart{PartKey: "sneak-attack", Sum: 5})
+	rolled := func(r *playv1.RollDamageRequest) {
+		extrasMarked(sneak)(r)
+		inAppDamage(r)
+	}
+	for name, road := range map[string]struct {
+		faces []int // what the app rolls: the weapon's die, then Sneak Attack's two
+		roll  func(*playv1.RollDamageRequest)
+	}{"typed by part": {nil, typed}, "rolled in the app": {[]int{2, 3, 2}, rolled}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, _, goblin := partsFight(t, func(a *armed) {
+				a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:rogue", "race:human", 3, abilities(16, 16, 14, 12, 10), []string{rapier}, nil)
+			}, "monster:goblin")
+			e := a.passTo(t, a.get(t, a.master), "Toren")
+			a.setConditions(t, e, goblin, "condition:restrained")
+			hit := a.mustAttack(t, a.caio, e, "Toren", rapier, goblin, func(r *playv1.RollAttackRequest) { r.D20Faces = []int32{5, 18} })
+			id := hit.GetPendingDamage().GetId()
+			a.h.roller.queue(road.faces...)
+			a.mustDamage(t, a.caio, e, id, road.roll)
+			if hp, _, defeated := a.hp(t, goblin); hp != 0 || !defeated {
+				t.Fatalf("the goblin has %d hit points (defeated %v) after the roll, want 0 and fallen", hp, defeated)
+			}
+			a.wantBeside(t, "with the target at 0 hit points", map[string][]string{"Toren": {}})
+			if _, err := a.master.combat.RemoveDamagePart(t.Context(), connect.NewRequest(&playv1.RemoveDamagePartRequest{
+				CampaignId: a.campaignID, EncounterId: e.GetId(), PendingDamageId: id, PartKey: "sneak-attack", Reason: "x", IdempotencyKey: newKey(),
+			})); err != nil {
+				t.Fatalf("RemoveDamagePart() error = %v", err)
+			}
+			if hp, _, defeated := a.hp(t, goblin); hp <= 0 || defeated {
+				t.Fatalf("the goblin has %d hit points (defeated %v) after the take-out, want it standing", hp, defeated)
+			}
+			a.wantBeside(t, "after the take-out", map[string][]string{"Toren": {goblin}})
+		})
+	}
+}
+
 // The list of a defeated combatant is refused, an empty one too.
 func TestBeside_TheListOfADefeatedCombatantIsRefused(t *testing.T) {
 	t.Parallel()
