@@ -1,6 +1,7 @@
 import { RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import { create } from '@bufbuild/protobuf';
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { Code, ConnectError } from '@connectrpc/connect';
 
@@ -83,6 +84,8 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
       toMap?: ReturnType<typeof vi.fn>;
       moveLeft?: number;
       window?: Record<string, unknown>;
+      /** How long after the read the sheet opens. */
+      later?: number;
       conditions?: string[];
       /** A combat without a map: the options of the longsword ask how far. */
       distances?: boolean;
@@ -191,6 +194,9 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
         },
       ],
     });
+    if (opts.later) {
+      vi.advanceTimersByTime(opts.later);
+    }
     const fixture = TestBed.createComponent(ReadiedWindowSheet);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
@@ -611,6 +617,21 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
     expect(flat(other.el.querySelector('[data-testid=readied-clock]'))).toContain(
       'Você abriu o mapa em outro aparelho. Passa sozinho em 1 min 12 s.',
     );
+  });
+
+  it('counts the 30 s from the server’s start, also when it opens late or after a reload', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval', 'performance'] });
+    try {
+      const { el } = setup({
+        window: { openedAt: timestampFromMs(1000), openMs: 5000n },
+        later: 15_000,
+      });
+      expect(flat(el.querySelector('[data-testid=readied-clock]'))).toBe(
+        'Se você não responder, passa sozinho em 10 s.',
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('does not say the map is open elsewhere when the mark is a player choosing targets', async () => {

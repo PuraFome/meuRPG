@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { timestampFromMs } from '@bufbuild/protobuf/wkt';
+import { vi } from 'vitest';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError } from '@connectrpc/connect';
@@ -71,6 +73,8 @@ describe('ReactionSheet', () => {
     over: Partial<ReactionSheetData> & {
       announced?: boolean;
       others?: ReturnType<typeof win>[];
+      /** The sheet opens this long after the read (another sheet was in the way). */
+      later?: number;
     } = {},
   ) {
     opened = window;
@@ -108,6 +112,9 @@ describe('ReactionSheet', () => {
         { provide: ResourceClient, useValue: resources },
       ],
     });
+    if (over.later) {
+      vi.advanceTimersByTime(over.later);
+    }
     const fixture = TestBed.createComponent(ReactionSheet);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
@@ -135,6 +142,22 @@ describe('ReactionSheet', () => {
     api.markReactionRolling.mockImplementation(async () =>
       encounter({ reactionWindows: [{ ...opened, rolling: true }] } as never),
     );
+  });
+
+  describe('the clock of the prompt is the server’s', () => {
+    afterEach(() => vi.useRealTimers());
+    const aged = (openMs: bigint) => ({ ...shield(), openedAt: timestampFromMs(1000), openMs });
+
+    it('says what is left of a window it reads already old (a reload)', () => {
+      const { el } = setup(aged(20_000n) as ReturnType<typeof win>);
+      expect(plain(el.textContent)).toContain('passa sozinho em 10 s.');
+    });
+
+    it('counts the time since the read, though it opens late behind another sheet', () => {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval', 'performance'] });
+      const { el } = setup(aged(5000n) as ReturnType<typeof win>, { later: 15_000 });
+      expect(plain(el.textContent)).toContain('passa sozinho em 10 s.');
+    });
   });
 
   describe('the question', () => {
