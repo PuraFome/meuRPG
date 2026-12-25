@@ -603,7 +603,7 @@ The app never reads a trait's text. A trait with one of these names takes effect
 | `Angelic Weapons`, `Hellish Weapons` | written exactly so | the weapon attacks are magical |
 | `Devil's Sight` | written exactly so | the Devil's Sight sense, when the base has darkvision |
 | `Echolocation`, `Blind Senses` | written exactly so | the base's blindsight needs hearing |
-| `Pack Tactics`, `Magic Resistance`, `Sunlight Sensitivity`, `Sunlight Weakness`, `Evasion` | word by word, ignoring case and what is between the words | the same as the SRD trait |
+| `Pack Tactics`, `Magic Resistance`, `Sunlight Sensitivity`, `Sunlight Weakness`, `Evasion`, `Flyby` | word by word, ignoring case and what is between the words | the same as the SRD trait |
 
 An added `Legendary Resistance` has no effect, as it carries no uses per day; the base's own keeps working.
 An adjustment out of its range is `bad_value` at its field, a trait text out of its length is `bad_text` and too many traits is `limit`.

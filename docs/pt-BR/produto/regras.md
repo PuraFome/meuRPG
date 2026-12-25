@@ -1066,7 +1066,7 @@ Os membros leem o conteúdo da campanha, menos as criaturas; só o mestre escrev
 - **O antecedente "Outro"** segue a regra do SRD 5.1 "Customizing a Background".
 - **Criaturas.**
   Uma criatura da mesa é uma criatura do SRD com outros pontos de vida (1 a 9.999), classe de armadura (1 a 40), um bônus de dano em cada um dos seus ataques (-10 a 30), até 10 traços e até 8 ataques próprios.
-  Um traço é um nome e um texto, e o app não lê o texto. Ele só tem efeito pelo nome: "Angelic Weapons", "Hellish Weapons", "Devil's Sight" (numa base com visão no escuro), "Echolocation" e "Blind Senses" (numa base com visão às cegas), escritos exatamente assim, e "Pack Tactics", "Magic Resistance", "Sunlight Sensitivity", "Sunlight Weakness" e "Evasion", sem distinguir maiúsculas nem a pontuação entre as palavras. Qualquer outro traço é só texto, um "Legendary Resistance" acrescentado também.
+  Um traço é um nome e um texto, e o app não lê o texto. Ele só tem efeito pelo nome: "Angelic Weapons", "Hellish Weapons", "Devil's Sight" (numa base com visão no escuro), "Echolocation" e "Blind Senses" (numa base com visão às cegas), escritos exatamente assim, e "Pack Tactics", "Magic Resistance", "Sunlight Sensitivity", "Sunlight Weakness", "Evasion" e "Flyby", sem distinguir maiúsculas nem a pontuação entre as palavras. Qualquer outro traço é só texto, um "Legendary Resistance" acrescentado também.
   Ela pode somar resistências, imunidades e vulnerabilidades às da sua base, até 12 entradas.
   Só uma resistência ou uma imunidade a dano contundente, perfurante ou cortante pode ter qualificador.
   O qualificador é não mágico, ou não mágico exceto prateado, ou não mágico exceto adamantino.
