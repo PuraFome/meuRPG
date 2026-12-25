@@ -186,6 +186,23 @@ describe('the question that waits', () => {
     });
   });
 
+  it('says nothing of a readied spell the player already released and that waits for an answer', () => {
+    const readied = create(ReadiedActionSchema, {
+      id: 'r1',
+      kind: ReadiedKind.SPELL,
+      actionNamePt: 'Raio de Bruxa',
+      status: ReadiedStatus.WAITING,
+    });
+    const me = combatant({ id: 'me', label: 'Lyra', mine: true, readied });
+    const w = reactionWindow({ id: 'r', kind: ReactionKind.READIED, reactorId: 'me' });
+    const reactionWait = {
+      titlePt: 'Esperando o mestre',
+      detailPt: 'A sua conjuração se resolve quando ele responder.',
+    };
+    expect(one(w, { combatants: [me] })).not.toBeNull();
+    expect(one(w, { combatants: [me], reactionWait } as never)).toBeNull();
+  });
+
   it('asks a reaction feature with the title and the question of its sheet', () => {
     const w = reactionWindow({
       id: 'f',

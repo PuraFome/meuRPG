@@ -7,6 +7,7 @@ import { type ContestView, ContestStatus } from '../../../gen/meurpg/play/v1/con
 import { abilityName } from '../effects/ability-choice';
 import { effectSaveTitle } from '../effects/effects';
 import { zoneCasterLabel } from '../effects/zone-save';
+import { releaseWaits } from './cast-wait';
 import { playerLabels, ownCombatant } from './combat-view';
 import { defenderAsk, defenderTitle } from './contest-view';
 import { leavingReachText, offersToAnswer, reactorIsOwn } from './opportunity';
@@ -32,6 +33,9 @@ export function waitingQuestion(e: Encounter | null): WaitingQuestion | null {
     return null;
   }
   const window = sheetWindow(e);
+  if (window && releaseWaits(e, window)) {
+    return null; // Already answered: the release waits for somebody else, and the session opens no sheet for it.
+  }
   return window ? ofWindow(e, window) : ofOffer(e);
 }
 
