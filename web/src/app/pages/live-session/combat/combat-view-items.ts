@@ -302,13 +302,10 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     useRage: (key: string, frenzy: boolean) => this.useFeature(key, frenzy),
     standardAction: (key: string) => this.standardAction(key),
     rollPendingDamage: () => this.rollPendingDamage(),
-    rollOwed: (damage: PendingDamage) => {
-      if (damage.attackerId === this.own()?.id) {
-        this.rollPendingDamage(damage);
-        return;
-      }
-      this.rollCreatureDamage(damage.attackerId, damage);
-    },
+    rollOwed: (damage: PendingDamage) =>
+      damage.attackerId === this.own()?.id
+        ? this.rollPendingDamage(damage)
+        : this.rollCreatureDamage(damage.attackerId, damage),
     leaveForm: () => this.leaveForm(),
     stayForm: () => this.stayForm(),
     adjustFor: (id: string) => this.adjustFor(id),

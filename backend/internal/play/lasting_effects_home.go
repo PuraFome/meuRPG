@@ -322,7 +322,7 @@ func (s *Service) effectsToCombat(ctx context.Context, c *combatTx, all, added [
 
 // bringEffectIn moves the record of an effect on a character into the combat, on its combatant.
 func (s *Service) bringEffectIn(ctx context.Context, c *combatTx, fight fightCasts, all []playdb.Combatant, target playdb.Combatant, r playdb.CharacterEffect) error {
-	casterCombatant := fight.sourceOf(all, r)
+	casterCombatant := fight.sourceOf(r)
 	p := combatEffectParamsOf(c, r, target, endsInCombat(c, all, r, casterCombatant, target))
 	if casterCombatant != nil {
 		p.SourceID = &casterCombatant.ID

@@ -2,9 +2,7 @@ import {
   Component,
   ElementRef,
   Injector,
-  OnChanges,
   OnInit,
-  SimpleChanges,
   afterNextRender,
   computed,
   inject,
@@ -37,9 +35,6 @@ import { FictionNotice } from '../../../shared/fiction-notice/fiction-notice';
 import { IN_POINT, keepsTyped } from '../../../shared/leave-question/unsaved-forms';
 
 let nextId = 0;
-
-/** What the "CD" field shows for an action. */
-const dcField = (action: SceneAction): string => (action.dc > 0 ? String(action.dc) : '');
 
 /** What the form hands the panel when it is valid. */
 export interface NewSceneAction {
@@ -85,7 +80,7 @@ function kindOf(key: string): CheckKind {
   templateUrl: './scene-action-form.html',
   styleUrl: './scene-action-form.scss',
 })
-export class SceneActionForm implements OnInit, OnChanges {
+export class SceneActionForm implements OnInit {
   private readonly checks = inject(SceneChecks);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -206,29 +201,9 @@ export class SceneActionForm implements OnInit, OnChanges {
       this.kind.set(kindOf(a.key));
       this.checkKey.set(a.key);
       this.nameControl.setValue(a.name);
-      this.dcControl.setValue(dcField(a));
+      this.dcControl.setValue(a.dc > 0 ? String(a.dc) : '');
     }
     this.loadSkills();
-  }
-
-  /** The action changed under the form: a field nobody typed in takes the new value. */
-  ngOnChanges(changes: SimpleChanges): void {
-    const change = changes['initial'];
-    const before = change?.previousValue as SceneAction | null | undefined;
-    const now = this.initial();
-    if (!before || !now || change.firstChange) {
-      return;
-    }
-    if (this.checkKey() === before.key) {
-      this.kind.set(kindOf(now.key));
-      this.checkKey.set(now.key);
-    }
-    if (this.nameControl.value === before.name) {
-      this.nameControl.setValue(now.name);
-    }
-    if (this.dcControl.value === dcField(before)) {
-      this.dcControl.setValue(dcField(now));
-    }
   }
 
   protected loadSkills(): void {

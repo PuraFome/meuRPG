@@ -74,9 +74,9 @@ func casterCombatantOf(cs []playdb.Combatant, characterID, spellKey string, conc
 	return cs[i], true
 }
 
-// sourceOf is the combatant, among all of the fight, that is the source of an effect a character brings into it; nil with
+// sourceOf is the combatant of the fight that is the source of an effect a character brings into it; nil with
 // none. An effect whose group is no cast is read by its own source key.
-func (f fightCasts) sourceOf(all []playdb.Combatant, r playdb.CharacterEffect) *playdb.Combatant {
+func (f fightCasts) sourceOf(r playdb.CharacterEffect) *playdb.Combatant {
 	if r.SourceCharacterID == nil {
 		return nil
 	}
@@ -84,9 +84,8 @@ func (f fightCasts) sourceOf(all []playdb.Combatant, r playdb.CharacterEffect) *
 	if i := slices.IndexFunc(f.casts, func(cast playdb.SpellCast) bool { return cast.ID == r.GroupID && cast.CasterID == *r.SourceCharacterID }); i >= 0 {
 		spell, concentrating = f.casts[i].SpellKey, f.casts[i].Concentrating
 	}
-	who, ok := casterCombatantOf(f.cs, *r.SourceCharacterID, spell, concentrating)
-	if i := slices.IndexFunc(all, func(o playdb.Combatant) bool { return o.ID == who.ID }); ok && i >= 0 {
-		return &all[i]
+	if who, ok := casterCombatantOf(f.cs, *r.SourceCharacterID, spell, concentrating); ok {
+		return &who
 	}
 	return nil
 }

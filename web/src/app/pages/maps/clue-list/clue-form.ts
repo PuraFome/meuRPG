@@ -2,9 +2,7 @@ import {
   Component,
   ElementRef,
   Injector,
-  OnChanges,
   OnInit,
-  SimpleChanges,
   afterNextRender,
   computed,
   inject,
@@ -114,7 +112,7 @@ let nextId = 0;
     }
   `,
 })
-export class ClueForm implements OnInit, OnChanges {
+export class ClueForm implements OnInit {
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -147,7 +145,7 @@ export class ClueForm implements OnInit, OnChanges {
   private readonly field = viewChild.required<ElementRef<HTMLTextAreaElement>>('field');
 
   private readonly typed = signal('');
-  /** The text the field opened with, or took from the clue since. */
+  /** The text the field opened with. */
   private readonly opened = signal('');
 
   constructor() {
@@ -180,19 +178,6 @@ export class ClueForm implements OnInit, OnChanges {
     const clue = this.clue();
     if (clue) {
       this.opened.set(oneLine(clue.text));
-      this.control.setValue(this.opened());
-    }
-  }
-
-  /** The clue changed under the form: a field nobody typed in takes the new text. */
-  ngOnChanges(changes: SimpleChanges): void {
-    const clue = this.clue();
-    if (!clue || changes['clue']?.firstChange !== false) {
-      return;
-    }
-    const untouched = this.control.value === this.opened();
-    this.opened.set(oneLine(clue.text));
-    if (untouched) {
       this.control.setValue(this.opened());
     }
   }

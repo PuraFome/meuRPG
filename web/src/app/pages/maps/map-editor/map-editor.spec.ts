@@ -1859,23 +1859,13 @@ describe('MapEditor', () => {
       expect(text()).toContain('O que você escreveu em “Mudar a grade” ainda não foi salvo.');
     });
 
-    it('takes what another change of the point brings into the fields nobody typed in', async () => {
+    it('takes the name another change of the point brings into the panel', async () => {
       await openFull();
-      await click(clueText('k1'));
-      await click(pencil('a1'));
-      await type('app-scene-action-form input[maxlength]', 'Ouvir a porta');
-      state.upsertPoint({
-        ...tavern,
-        name: 'Taverna do Javali',
-        clues: [{ ...clues[0], text: 'Pegadas de lobo' }, clues[1]],
-        sceneActions: [{ ...actions[0], name: 'Escutar', dc: 18 }, actions[1]],
-      });
+      state.upsertPoint({ ...tavern, name: 'Taverna do Javali' });
       await settle();
-      const field = (s: string) => el.querySelector<HTMLInputElement>(s)!.value;
-      expect(field('app-point-panel input')).toBe('Taverna do Javali');
-      expect(field('app-clue-form textarea')).toBe('Pegadas de lobo');
-      expect(field('app-scene-action-form input[maxlength]')).toBe('Ouvir a porta');
-      expect(field('app-scene-action-form input[inputmode]')).toBe('18');
+      expect(el.querySelector<HTMLInputElement>('app-point-panel input')!.value).toBe(
+        'Taverna do Javali',
+      );
     });
 
     it('asks about a skill chosen in "Adicionar ação" with nothing typed', async () => {
