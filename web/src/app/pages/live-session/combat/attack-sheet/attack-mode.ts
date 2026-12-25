@@ -1,6 +1,9 @@
-import { computed } from '@angular/core';
+import { computed, linkedSignal } from '@angular/core';
 
-import type { AttackDistance } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import type {
+  AttackDistance,
+  OpportunityAttack,
+} from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import type { ModeChoice } from '../../../../core/combat/combat-client-types';
 import { withDistance } from '../../../../core/combat/reach-mark';
@@ -13,11 +16,17 @@ import type { FavorSpend } from '../../../../core/play/favor-spend';
 /** The roll mode of the d20: what the server suggests for the target, what the player picked or the master decided. */
 export class AttackMode {
   readonly approval: 'free' | 'request';
-  /** The attack of the offer that an opportunity attack answers, as the fight has it now: its mode and why are the server's. */
-  private readonly offered = computed(() => {
-    const id = this.s.data.opportunity?.offerId;
-    const offer = this.s.data.state.encounter()?.opportunityOffers.find((o) => o.id === id);
-    return offer?.attacks.find((a) => a.key === this.s.data.attack.key) ?? null;
+  /**
+   * The attack of the offer that an opportunity attack answers: its mode and why are the server's, as the fight has them now.
+   * Once the offer or the attack left the fight, the last read holds: the refusal of the roll says the rest.
+   */
+  private readonly offered = linkedSignal<OpportunityAttack | null, OpportunityAttack | null>({
+    source: () => {
+      const id = this.s.data.opportunity?.offerId;
+      const offer = this.s.data.state.encounter()?.opportunityOffers.find((o) => o.id === id);
+      return offer?.attacks.find((a) => a.key === this.s.data.attack.key) ?? null;
+    },
+    computation: (found, last) => found ?? last?.value ?? null,
   });
   /** The target's circumstances from the options: the suggested mode and why. */
   private readonly reach = computed(() => {

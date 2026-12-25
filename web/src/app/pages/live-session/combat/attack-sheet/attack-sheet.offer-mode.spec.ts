@@ -161,7 +161,8 @@ function open(offered: Offered, opts: { byMaster?: boolean; diceMode?: DiceMode 
   const die = (call = 0) => rollAttack.mock.calls[call][5] as unknown;
   const mode = (call = 0) => rollAttack.mock.calls[call][9] as unknown;
   const text = () => plain(el.textContent);
-  return { el, state, rollAttack, get, settle, fields, type, press, die, mode, text };
+  const destroy = () => fixture.destroy();
+  return { el, state, rollAttack, get, settle, fields, type, press, die, mode, text, destroy };
 }
 
 describe('AttackSheet: the d20 of an opportunity attack takes the mode of its offer', () => {
@@ -239,6 +240,70 @@ describe('AttackSheet: the d20 of an opportunity attack takes the mode of its of
     s.state.apply(fight({ rollMode: RollMode.ADVANTAGE, sources: [prone] }, 5));
     await s.settle();
     expect(s.fields()).toHaveLength(2);
+  });
+
+  it('keeps the die typed and says so when the mode changes to the pair while nothing was tapped', async () => {
+    const s = open({ rollMode: RollMode.NORMAL });
+    await s.type('12');
+    s.state.apply(fight({ rollMode: RollMode.ADVANTAGE, sources: [prone] }, 5));
+    await s.settle();
+    expect(s.fields().map((f) => f.value)).toEqual(['12', '']);
+    expect(s.text()).toContain('O ataque leva dois d20: digite os dois.');
+  });
+
+  it('keeps the first face and says so when the pair changes to one die by itself', async () => {
+    const s = open({ rollMode: RollMode.DISADVANTAGE, sources: [blinded] });
+    await s.type('4', '17');
+    s.state.apply(fight({ rollMode: RollMode.NORMAL }, 5));
+    await s.settle();
+    expect(s.fields().map((f) => f.value)).toEqual(['4']);
+    expect(s.text()).toContain('O ataque leva só um d20: digite de novo.');
+  });
+
+  it('says nothing about a change of mode when nothing was typed', async () => {
+    const s = open({ rollMode: RollMode.NORMAL });
+    s.state.apply(fight({ rollMode: RollMode.ADVANTAGE, sources: [prone] }, 5));
+    await s.settle();
+    expect(s.fields()).toHaveLength(2);
+    expect(s.el.querySelector('[role=alert]')).toBeNull();
+  });
+
+  for (const [gone, without] of [
+    ['the offer left the list', { opportunityOffers: [] }],
+    ['the attack left the offer', { opportunityOffers: [{ id: 'o1', attacks: [] }] }],
+  ] as const) {
+    it(`keeps the dice of the last mode read when ${gone}, and the refusal says the rest`, async () => {
+      const s = open({ rollMode: RollMode.ADVANTAGE, sources: [prone] });
+      await s.type('4', '17');
+      s.state.apply(encounter({ ...without, revision: 5 } as never));
+      s.get.mockResolvedValue(encounter({ ...without, revision: 5 } as never));
+      await s.settle();
+      expect(s.fields().map((f) => f.value)).toEqual(['4', '17']);
+      expect(s.text()).toContain('O alvo está caído');
+      s.rollAttack.mockRejectedValueOnce(
+        new ConnectError('the roll takes 1 d20', Code.InvalidArgument),
+      );
+      await s.press('Confirmar');
+      expect(s.el.querySelector('[role=alert]')).not.toBeNull();
+      expect(s.fields().map((f) => f.value)).toEqual(['4', '17']);
+    });
+  }
+
+  it('is busy while the fight is read again after a refusal, and nothing breaks if the sheet goes meanwhile', async () => {
+    const s = open({ rollMode: RollMode.NORMAL });
+    s.rollAttack.mockRejectedValueOnce(
+      new ConnectError('the roll takes 2 d20', Code.InvalidArgument),
+    );
+    let arrive: (e: ReturnType<typeof fight>) => void = () => undefined;
+    s.get.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+    await s.type('12');
+    await s.press('Confirmar');
+    expect(s.el.querySelector<HTMLButtonElement>('.sheet__close')!.disabled).toBe(true);
+    await s.press('Confirmar');
+    expect(s.rollAttack).toHaveBeenCalledTimes(1);
+    s.destroy();
+    arrive(fight({ rollMode: RollMode.ADVANTAGE, sources: [prone] }, 5));
+    await nextTurn();
   });
 
   it('reads the fight again after a refusal of the number of dice and keeps the die typed', async () => {

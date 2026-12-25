@@ -155,7 +155,7 @@
         @if (typedFields().length > 0 && (s.typing() || !canApp)) {
           <app-extra-dice class="sheet__extra" [fields]="typedFields()" [(faces)]="extraFaces" />
         }
-        @if (mode.faceCount() === 1) {
+        @if (faces() === 1) {
           <app-roll-picker
             [canApp]="canApp"
             [canType]="canType"

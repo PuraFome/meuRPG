@@ -99,8 +99,6 @@ export class AttackRolls {
       readonly trade: PowerTrade;
       /** The box of the master's Inspiração: ticked, the roll spends it and sends no mode of its own. */
       readonly fav?: FavorSpend;
-      /** Keeps what is typed while the fields change and says how many d20 the attack takes. */
-      readonly askDice: (count: 1 | 2) => string;
       /** The duplicates' d20 of the target (Reflexos). */
       readonly duplicates?: DuplicatesState;
     },
@@ -108,7 +106,7 @@ export class AttackRolls {
     this.damageRolls = new DamageRolls(s, damage, {
       api: host.api,
       animator: host.animator,
-      fail: (err) => this.fail(err),
+      fail: (err) => void this.fail(err),
     });
     this.maneuverDice.set(s.data.maneuverDice ?? []);
     this.extraFields.set(
@@ -284,23 +282,24 @@ export class AttackRolls {
     this.extra.maneuver.set(this.maneuverDice().find((o) => o.die?.key === key)?.die ?? null);
   }
 
-  /** A refusal of a screen older than the fight: the fields it lacks are asked again. */
-  private asksAgain(err: unknown): boolean {
+  /** A refusal of a screen older than the fight: the fields it lacks are asked again; `null` for any other refusal. */
+  private asksAgain(err: unknown): Promise<void> | null {
     const count = this.s.data.opportunity ? singleDiceRefusal(err) : null;
     if (count) {
-      void this.askOfferDice(err, count);
-      return true;
+      return this.askOfferDice(err, count);
     }
     if (isDuplicateRefusal(err)) {
       void this.askDuplicates(err);
-      return true;
+      return Promise.resolve();
     }
-    return false;
+    return null;
   }
 
-  private fail(err: unknown): void {
-    if (this.asksAgain(err)) {
-      return;
+  /** A promise keeps the sheet busy until it ends (`runBusy`). */
+  private fail(err: unknown): Promise<void> | void {
+    const again = this.asksAgain(err);
+    if (again) {
+      return again;
     }
     const refused = this.host.fav?.refused(err);
     if (refused !== null && refused !== undefined) {
@@ -331,7 +330,7 @@ export class AttackRolls {
   }
 
   private async askOfferDice(err: unknown, count: 1 | 2): Promise<void> {
-    if (!(await askOfferDice(this.s, this.host.api, count, this.host.askDice))) {
+    if (!(await askOfferDice(this.s, this.host.api, count))) {
       this.s.error.set(rollRefusal(err).message);
     }
   }

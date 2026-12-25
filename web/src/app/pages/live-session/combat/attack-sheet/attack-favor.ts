@@ -13,8 +13,9 @@ import type { ModeRequests } from './mode-requests';
 
 /**
  * The master's Inspiração (RN-43) on the d20 of an attack: the box above "Como rolar o d20". It reads the attacker, the master's
- * own sheet and the target's circumstances; an attack that has no circumstances to read (an opportunity attack) offers none, and
- * a mode asked of the master leaves the Inspiração out of the roll. Called in an injection context, by the sheet's field.
+ * own sheet and the target's circumstances; an attack with no mode picker (an opportunity attack, whose mode and sources come
+ * from its offer) offers none, and a mode asked of the master leaves the Inspiração out of the roll. Called in an injection
+ * context, by the sheet's field.
  */
 export function attackFavor(
   data: AttackSheetData,
