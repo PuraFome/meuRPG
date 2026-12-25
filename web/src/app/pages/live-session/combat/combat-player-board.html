@@ -60,13 +60,9 @@
         <app-move-row
           mapFoot
           [own]="me"
-          [mayLand]="r.moves.landing.may(me.id)"
           [grappled]="r.contestFacts()?.grappled === true"
           [locked]="r.waiting()?.title ?? ''"
-          [busy]="r.busy()"
-          [button]="false"
           [drag]="r.laptop() && !!me.placed"
-          (move)="r.moves.open()"
         />
       }
     </app-combat-map-card>
@@ -123,12 +119,10 @@
       [tabs]="r.tabs()"
       [selected]="r.tab()?.id ?? ''"
       [attacksLeft]="r.attacksLeft()"
-      [attacksPerAction]="r.attacksPerAction()"
       [optionsSettling]="r.turn.settling()"
       [busy]="r.busy()"
       [waiting]="r.waiting()?.title ?? ''"
       [surprised]="r.contestFacts()?.surprised === true"
-      [theatre]="r.theatre()"
       [joint]="r.jointOthers()"
       (endTurn)="r.nextTurn()"
       (select)="r.tabId.set($event)"

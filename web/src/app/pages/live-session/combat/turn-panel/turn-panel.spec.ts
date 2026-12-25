@@ -139,7 +139,7 @@ describe('TurnPanel', () => {
     const el = text({ currentCombatantId: 'pen' });
     expect(el.querySelector('h2')?.textContent).toBe('Sua vez, Pensantus');
     expect(el.textContent).toContain('em seguida: Brisa');
-    // The movement is the row under the map, and "Mover" is not in the card (a phone has it in that row).
+    // The movement is the row under the map, and "Mover" is not in the card: it is in "O que você pode fazer".
     const buttons = Array.from(el.querySelectorAll('button'), (b) => b.textContent?.trim());
     expect(buttons.some((b) => b?.endsWith('Mover'))).toBe(false);
     expect(buttons.some((b) => b?.endsWith('Encerrar turno'))).toBe(true);

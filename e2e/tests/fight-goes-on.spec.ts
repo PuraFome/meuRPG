@@ -89,6 +89,19 @@ test('fora da vez, a jogadora rola pelo aviso a cura que preparou', { tag: ['@RN
   }
 });
 
+/** Both orders name her; she came with no square, and "Colocar" puts her token on both maps. */
+async function placesTheLateOne(t: Awaited<ReturnType<typeof fightTable>>, brisaId: string) {
+  const { m, p, campaignId } = t;
+  await openSessionPage(p, campaignId);
+  await expect(m.locator('app-order-list').getByRole('button', { name: /^Brisa/ })).toBeVisible();
+  await expect(p.getByRole('list', { name: 'Ordem de iniciativa' })).toContainText('Brisa');
+  await expect(m.getByText('Sem quadrado no mapa.')).toBeVisible();
+  await m.getByRole('button', { name: 'Colocar Brisa' }).click();
+  await expect(m.getByText('Sem quadrado no mapa.')).toHaveCount(0);
+  await expect(m.locator(`.cm__tk[data-id="${brisaId}"]`)).toBeVisible();
+  await expect(p.locator(`.cm__tk[data-id="${brisaId}"]`)).toBeVisible();
+}
+
 test('o mestre põe no combate em andamento a personagem de quem chegou depois', { tag: ['@RN-19'] }, async ({ browser }) => {
   test.setTimeout(240_000);
   const t = await fightTable(browser, 'Quem chega depois');
@@ -109,6 +122,7 @@ test('o mestre põe no combate em andamento a personagem de quem chegou depois',
     expect(enc.combatants.at(-1)!.label).toBe('Brisa');
     expect(enc.combatants.at(-1)!.initiative).toBeUndefined();
     expect(enc.currentCombatantId).toBe(t.enc.currentCombatantId);
+    await placesTheLateOne(t, enc.combatants.at(-1)!.id);
     // She is no longer offered.
     await expect((await openAdding(m, campaignId)).getByText('Nenhum personagem do grupo para entrar.')).toBeVisible();
   } finally {

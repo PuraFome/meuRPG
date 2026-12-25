@@ -79,8 +79,8 @@ import { CuttingWordsRow } from '../cutting-words/cutting-words-row';
  * 0 hit points gets the same hero in the danger frame instead ("Brisa está
  * caída", E6-13; the death saves are the page's `DeathSaves`). Off turn it
  * offers the opportunity attack under "Sua reação" (E6-28). The groups
- * of actions (`ActionGroups`) come right after it, with "Mover" in the
- * Movimento group. Focus goes to the hero when the turn arrives, so the next
+ * of actions (`ActionGroups`) come right after it, with "Mover" in their
+ * first row. Focus goes to the hero when the turn arrives, so the next
  * Tab reaches what the player can do.
  */
 @Component({
