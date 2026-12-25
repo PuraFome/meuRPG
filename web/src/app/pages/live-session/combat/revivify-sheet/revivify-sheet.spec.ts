@@ -7,6 +7,8 @@ import { Code, ConnectError } from '@connectrpc/connect';
 import {
   EncounterBlockedReason,
   EncounterBlockedSchema,
+  EncounterStatus,
+  ReactionWaitSchema,
   SpellSlotSchema,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import {
@@ -17,6 +19,7 @@ import {
   RevivifyRequestStatus,
   RevivifyTargetSchema,
 } from '../../../../../gen/meurpg/play/v1/revivify_pb';
+import { CastHeld } from '../../../../core/combat/cast-wait';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { CombatState } from '../../../../core/combat/combat-state';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
@@ -62,6 +65,7 @@ const outsidePreview = create(PreviewRevivifyResponseSchema, {
 });
 
 interface Harness {
+  readonly state: CombatState;
   readonly fixture: ComponentFixture<RevivifySheet>;
   readonly el: HTMLElement;
   readonly reload: ReturnType<typeof signal<number>>;
@@ -86,6 +90,7 @@ async function mount(
     cast?: () => Promise<unknown>;
     list?: () => Promise<unknown>;
     noSlot?: boolean;
+    master?: boolean;
     preview?: () => Promise<unknown>;
   } = {},
 ): Promise<Harness> {
@@ -102,7 +107,9 @@ async function mount(
     campaignId: 'c',
     casterName: 'Ilaria',
     classes: 'Clérigo 5',
-    combat: inCombat ? { encounterId: 'enc', casterId: 'i', round: 8, state } : null,
+    combat: inCombat
+      ? { encounterId: 'enc', casterId: 'i', round: 8, state, master: over.master }
+      : null,
     casterCharacterId: 'ilaria',
     reload,
   };
@@ -153,6 +160,7 @@ async function mount(
   });
   const fixture = TestBed.createComponent(RevivifySheet);
   const h = {
+    state,
     fixture,
     el: fixture.nativeElement as HTMLElement,
     reload,
@@ -495,5 +503,68 @@ describe('RevivifySheet outside a combat', () => {
     expect(said).toContain('O mestre disse que não dá.');
     expect(said).not.toMatch(/gastou|espaço|diamantes|voltou/i);
     expect(text(h.el)).not.toContain('Esperando o mestre');
+  });
+});
+
+describe('RevivifySheet: a Revivificar that waits for an answer', () => {
+  const after = (over: Record<string, unknown> = {}) =>
+    encounter({
+      id: 'enc',
+      revision: 2,
+      reactionWait: create(ReactionWaitSchema, { titlePt: 'Esperando o mestre' }),
+      combatants: [combatant({ id: 'i', label: 'Ilaria', mine: true })],
+      ...over,
+    } as never);
+
+  async function held(master = false) {
+    const h = await mount(true, {
+      master,
+      cast: () => Promise.reject(new CastHeld(after())),
+    });
+    await click(h, 'Próximo');
+    await tick(h);
+    await click(h, 'Conjurar Revivificar');
+    return h;
+  }
+
+  it('keeps the slot as a done step, the card, and the close button the sheet has, outlined', async () => {
+    const h = await held();
+    expect(text(h.el.querySelector('.frame__title'))).toBe('Revivificar em Toren');
+    expect(text(h.el.querySelector('app-cast-done-parts'))).toContain(
+      'Espaço de magia 3º nível, com os diamantes',
+    );
+    expect(text(h.el.querySelector('app-cast-wait'))).toContain(
+      'Esperando o mestre. A sua conjuração se resolve quando ele responder. Nada foi gasto até lá.',
+    );
+    expect(h.el.querySelector('input[type=checkbox]')).toBeNull();
+    expect(button(h, 'Conjurar Revivificar')).toBeUndefined();
+    expect(h.el.querySelector('.mr-notice--danger')).toBeNull();
+    const back = button(h, 'Voltar à sessão')!;
+    expect(back.classList.contains('mat-mdc-outlined-button')).toBe(true);
+    expect(h.cast).toHaveBeenCalledTimes(1);
+  });
+
+  it('says the answer came, with the filled button focused', async () => {
+    const h = await held();
+    h.state.apply(after({ revision: 3, reactionWait: undefined }));
+    await settle(h);
+    expect(text(h.el)).toContain('A resposta veio. Volte à sua vez para ver como ficou.');
+    const back = button(h, 'Voltar à sua vez')!;
+    expect(back.classList.contains('mat-mdc-unelevated-button')).toBe(true);
+    expect(document.activeElement).toBe(back);
+  });
+
+  it('closes when the fight ends, and the master’s when the wait does', async () => {
+    const ended = await held();
+    ended.state.apply(after({ revision: 3, status: EncounterStatus.ENDED }));
+    await settle(ended);
+    expect(ended.closed).toHaveBeenCalled();
+
+    TestBed.resetTestingModule();
+    const master = await held(true);
+    expect(master.closed).not.toHaveBeenCalled();
+    master.state.apply(after({ revision: 3, reactionWait: undefined }));
+    await settle(master);
+    expect(master.closed).toHaveBeenCalled();
   });
 });

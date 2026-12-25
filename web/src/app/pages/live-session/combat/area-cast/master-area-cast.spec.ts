@@ -11,12 +11,16 @@ import {
   CombatantKind,
   EncounterBlockedReason,
   EncounterBlockedSchema,
+  EncounterStatus,
+  ReactionWaitSchema,
   PreviewSpellAreaResponseSchema,
   ReactionKind,
   SpellTargetsSchema,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { ActionEconomy, SpellAreaShape } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { TableRulesClient } from '../../../../core/campaigns/table-rules';
+import { CastHeld } from '../../../../core/combat/cast-wait';
+import { CombatState } from '../../../../core/combat/combat-state';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { slotRows } from '../../../../core/combat/cast-flow';
 import { combatant, encounter, reactionWindow } from '../../../../core/combat/combat-testing';
@@ -587,5 +591,60 @@ describe('MasterAreaCast: Flaming Sphere', () => {
     expect(text).not.toContain('na área');
     expect(el.querySelector('[role="switch"]')).toBeNull();
     expect(el.querySelector('app-area-notice')).toBeNull();
+  });
+});
+
+describe('MasterAreaCast: an area spell that waits for an answer', () => {
+  const waiting = (title: string, over: Record<string, unknown> = {}) =>
+    encounter({
+      id: 'enc',
+      reactionWait: create(ReactionWaitSchema, { titlePt: title }),
+      combatants: [zuk, toren, g3],
+      ...over,
+    } as never);
+
+  async function held() {
+    const state = new CombatState();
+    state.apply(encounter({ id: 'enc', combatants: [zuk, toren, g3] } as never));
+    const send = vi.fn(async () => {
+      throw new CastHeld(waiting('Esperando a reação de Toren', { revision: 2 }));
+    });
+    const h = await open(HiddenAreaHitRule.REVEAL, true, '', false, send, { state });
+    h.button('Conjurar Bola de Fogo').click();
+    await h.settle();
+    return { ...h, state };
+  }
+
+  it('keeps the map and the list, puts the card where the error would be, and leaves only "Fechar"', async () => {
+    const { el, button, castSpell, close } = await held();
+    expect(plain(el.textContent)).toContain('Esperando a reação de Toren');
+    expect(plain(el.textContent)).toContain(
+      'Nada foi gasto até a resposta. A pergunta está em “Reações a uma magia”, no turno.',
+    );
+    expect(el.querySelector('app-area-map')).not.toBeNull();
+    expect(el.querySelector('app-area-list')).not.toBeNull();
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+    expect(button('Conjurar')).toBeUndefined();
+    expect(button('Mudar o local')).toBeUndefined();
+    expect(button('Cancelar')).toBeUndefined();
+    expect(button('Fechar').classList.contains('mat-mdc-outlined-button')).toBe(true);
+    expect(el.querySelector('[role="switch"]')!.hasAttribute('disabled')).toBe(true);
+    expect(plain(el.querySelector('.frame__title')?.textContent)).toBe('Zuk conjura Bola de Fogo');
+    expect(castSpell).toHaveBeenCalledTimes(1);
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it('closes by itself when the wait ends, and when the fight does', async () => {
+    const answered = await held();
+    answered.state.apply(waiting('', { revision: 3, reactionWait: undefined }));
+    await answered.settle();
+    expect(answered.close).toHaveBeenCalled();
+
+    const ended = await held();
+    ended.state.apply(
+      waiting('Esperando o mestre', { revision: 3, status: EncounterStatus.ENDED }),
+    );
+    await ended.settle();
+    expect(ended.close).toHaveBeenCalled();
   });
 });
