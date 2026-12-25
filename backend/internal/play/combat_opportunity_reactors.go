@@ -21,8 +21,8 @@ import (
 // may react too (the SRD allows reactions on any turn). Not exact is a player's
 // warning in GetMoveOptions: only what the viewer sees (RN-20), so hostile, not
 // defeated, visible, its visible conditions, and a 5 ft reach, never the reaction,
-// the stat block or the vitals of an NPC. A mover that flies with Flyby has no reactor in either list. tx is the open transaction, or nil for a
-// read.
+// the stat block or the vitals of an NPC. A mover that flies with Flyby has no
+// reactor in either list. tx is the open transaction, or nil for a read.
 func (s *Service) opportunityReactors(ctx context.Context, tx pgx.Tx, campaignID string, cs []playdb.Combatant, mover playdb.Combatant, v *combatViewer, draggedID string) ([]candidate, error) {
 	if (mover.Hidden && !carriesSeenRider(cs, mover)) || mover.Disengaged || !placed(mover) {
 		return nil, nil
@@ -56,7 +56,7 @@ func (s *Service) fliesBy(ctx context.Context, tx pgx.Tx, campaignID string, mov
 	if !bodyOf(mover).InTheAir() {
 		return false, nil
 	}
-	sheet, err := s.sheetOf(ctx, tx, campaignID, mover)
+	sheet, err := s.bareSheetOf(ctx, tx, campaignID, mover)
 	if connect.CodeOf(err) == connect.CodeNotFound {
 		return false, nil
 	}

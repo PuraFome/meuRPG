@@ -62,3 +62,47 @@ func wantWarned(t *testing.T, s *shapers, e *playv1.Encounter, who string, mode 
 		}
 	}
 }
+
+// TestRN21_AFlybyIsNotOfferedByHand: the master's offer by hand refuses a mover in the air with Flyby, on a map and
+// without one, and accepts the same creature on foot.
+func TestRN21_AFlybyIsNotOfferedByHand(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name              string
+		theatre, inTheAir bool
+	}{
+		{"an owl in the air on a map", false, true},
+		{"an owl in the air without a map", true, true},
+		{"an owl on foot on a map", false, false},
+		{"an owl on foot without a map", true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			s := newShapersAt(t, 8)
+			e := s.flybyFight(t, tc.theatre)
+			s.mustAssume(t, s.bia, s.bri, "monster:owl")
+			s.execSQL(t, `UPDATE combatants SET airborne = $2 WHERE id = $1`, s.id(t, "Sálvia"), tc.inTheAir)
+			_, err := s.offer(t, s.master, e, "Sálvia", "Goblin")
+			if tc.inTheAir {
+				wantBlockedBy(t, "the offer on an owl in the air", err, blockedNoOpportunity)
+			} else if err != nil {
+				t.Errorf("OfferOpportunity() on an owl on foot error = %v", err)
+			}
+		})
+	}
+}
+
+// flybyFight is the shapers' fight, or the same creatures without a map, with Sálvia on turn.
+func (s *shapers) flybyFight(t *testing.T, theatre bool) *playv1.Encounter {
+	t.Helper()
+	if !theatre {
+		return s.fight(t)
+	}
+	return s.start(t, plan{
+		npcs:     []*playv1.Participant{{CharacterId: s.goblin.GetId()}},
+		npcRolls: []int{1},
+		players:  map[string]int32{"Sálvia": 20, "Irmã": 15, "Pensantus": 12, "Toren": 10},
+		reveal:   []string{"Goblin"},
+		theatre:  true,
+	})
+}

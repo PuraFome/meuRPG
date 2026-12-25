@@ -79,7 +79,7 @@ A mover in the air whose stat block has Flyby (`link.Traits.Flyby`) has no react
 In theatre the server finds no offer, so the master makes it by hand (see [Theatre of the mind](theatre.md)).
 On a grid the master can also offer one by hand, for a reach the server cannot see (`OfferOpportunity`; no square, and no reach check).
 On a fog map the reactor's player must still see the mover to read the offer; otherwise the master withdraws or skips it.
-A by-hand offer follows the same refusals as a move's: a surprised reactor, a reactor that does not sense the mover, a reactor on the mover's side or with its reaction used, a hidden mover, and the same mover and reactor already waiting.
+A by-hand offer follows the same refusals as a move's: a surprised reactor, a reactor that does not sense the mover, a reactor on the mover's side or with its reaction used, a hidden mover, a mover in the air with Flyby, and the same mover and reactor already waiting.
 
 ```mermaid
 sequenceDiagram
