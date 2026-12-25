@@ -1157,10 +1157,11 @@ func (s *Service) tellEncounterChanged(ctx context.Context, say sayFn, campaignI
 }
 
 // playersHintOf is the hint the players read when the master's is the real one: the blind copy (revision 0) when a fog
-// applies (or its read failed), since a player who read the real revision could count the moves in the dark; nil when
-// nothing is fogged and everyone reads the same.
+// applies (or its read failed), since a player who read the real revision could count the moves in the dark, and for an
+// ended combat that had a map, whose players' copies counted by themselves and may be ahead of the real number; nil when
+// everyone reads the same.
 func (s *Service) playersHintOf(ctx context.Context, campaignID string, e playdb.Encounter) *playv1.WatchGameSessionResponse {
-	if f, err := s.fogSightOf(ctx, campaignID, e); err == nil && f == nil {
+	if f, err := s.fogSightOf(ctx, campaignID, e); err == nil && f == nil && (e.MapID == nil || e.Status != statusEnded) {
 		return nil
 	}
 	return encounterChangedMessage(playdb.Encounter{ID: e.ID, Mode: e.Mode})
