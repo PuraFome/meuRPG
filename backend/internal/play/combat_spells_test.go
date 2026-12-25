@@ -10,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -1754,6 +1755,12 @@ func (a *armed) snapshot(t *testing.T) string {
 	t.Helper()
 	enc := a.get(t, a.master)
 	enc.Revision = 0
+	for _, w := range enc.GetReactionWindows() { // an undo starts a window's wait again: only whether it has a start is compared
+		w.OpenMs = 0
+		if w.OpenedAt != nil {
+			w.OpenedAt = &timestamppb.Timestamp{}
+		}
+	}
 	out := asJSON(t, enc)
 	for _, c := range []*charactersv1.Character{a.toren, a.pens, a.bri} {
 		v := a.vitals(t, c)
