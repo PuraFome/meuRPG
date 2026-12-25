@@ -3361,6 +3361,13 @@ message OpportunityAttack {
   string key = 1;
   // Its Portuguese name ("Espada longa").
   string name_pt = 2;
+  // The mode its roll against the offer's mover has (SRD 5.1, advantage and disadvantage): the server
+  // works it out as RollAttack does, with the mover on the square it left (an offer made by hand: where
+  // it stands), so physical dice type one d20 or two.
+  RollMode roll_mode = 3;
+  // The circumstances behind the mode as the caller reads them: one that rests on something they do not
+  // see is in the mode and reads "Outra fonte" or is not listed (RN-10).
+  repeated AdvantageSource sources = 4;
 }
 
 // NpcGroup is a group of NPCs that act together, for a player to name (see
@@ -8666,8 +8673,8 @@ message ReactionWindow {
   // own window alone. Unset for everybody else, for a window whose turn has not come or whose action waits for other
   // reactions or a die, and for a window that never passes by itself (a saving throw, a contest, the master's check, a
   // second step, a quiet window, the window of an NPC, of a player's creature or of a hidden creature's trigger). An
-  // opportunity offer of a player's creature does have it, also when the mover was hidden after the move (the master alone
-  // reads that offer then). With `wait_began_at`, a die being rolled counts from the later of the two. The key of the
+  // opportunity offer to a player's creature or character does have it, also when the mover was hidden after the move (the
+  // master alone reads that offer then). With `wait_began_at`, a die being rolled counts from the later of the two. The key of the
   // automatic pass is made of the window's id and this moment.
   google.protobuf.Timestamp opened_at = 47;
   // The milliseconds since `opened_at` on the server's clock, as `waited_ms` is for `wait_began_at`; 0 when unset. A screen

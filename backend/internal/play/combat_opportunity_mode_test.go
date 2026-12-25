@@ -1,0 +1,164 @@
+package play
+
+import (
+	"slices"
+	"testing"
+
+	"google.golang.org/protobuf/proto"
+
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+)
+
+const (
+	advantageMode    = playv1.RollMode_ROLL_MODE_ADVANTAGE
+	disadvantageMode = playv1.RollMode_ROLL_MODE_DISADVANTAGE
+	normalMode       = playv1.RollMode_ROLL_MODE_NORMAL
+)
+
+// modeOffer is one offer waiting: who answers it, with whom and on whom.
+type modeOffer struct {
+	a              *armed
+	e              *playv1.Encounter
+	u              *user
+	reactor, mover string
+	sources        int // how many sources the answering reader is listed
+}
+
+// goblinOffer is Toren walked from 6,7 to 4,6, out of the reach of Goblin 1 at 7,8, which the master answers for.
+func goblinOffer(t *testing.T, sources int, after func(c *cave, e *playv1.Encounter)) modeOffer {
+	t.Helper()
+	c := newCave(t)
+	e := c.oppFight(t)
+	c.leaveGoblin(t)
+	after(c, e)
+	return modeOffer{a: c.armed, e: e, u: c.master, reactor: "Goblin 1", mover: "Toren", sources: sources}
+}
+
+// monsterOffer is goblinOffer with a monster of the SRD at 7,7 as the reactor read.
+func monsterOffer(t *testing.T, creature string, sources int, after func(c *cave, e *playv1.Encounter, label string)) modeOffer {
+	t.Helper()
+	c := newCave(t)
+	e := c.oppFight(t)
+	label := c.monsterNextTo(t, e, creature, [2]int32{7, 7})
+	c.leaveGoblin(t)
+	after(c, e, label)
+	return modeOffer{a: c.armed, e: e, u: c.master, reactor: label, mover: "Toren", sources: sources}
+}
+
+// theatreOffer is a goblin said to leave Toren's reach in a combat without a map, which Toren's player answers.
+func theatreOffer(t *testing.T, sources int, beside bool) modeOffer {
+	t.Helper()
+	a := newArmed(t)
+	e := a.theatreThree(t)
+	if beside {
+		a.mustBeside(t, e, "Toren", "Goblin")
+	}
+	a.passTo(t, e, "Goblin")
+	a.mustOffer(t, e, "Goblin", "Toren")
+	a.setConditions(t, e, "Goblin", proneKey)
+	return modeOffer{a: a, e: e, u: a.caio, reactor: "Toren", mover: "Goblin", sources: sources}
+}
+
+// TestOpportunityOfferSaysTheModeTheRollTakes: each attack of an offer says the mode and the sources of its roll
+// (SRD 5.1, advantage and disadvantage), and the roll with that many typed d20 is taken with the same ones.
+func TestOpportunityOfferSaysTheModeTheRollTakes(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name  string
+		build func(t *testing.T) modeOffer
+		want  playv1.RollMode
+	}{
+		{"plain", func(t *testing.T) modeOffer {
+			return goblinOffer(t, 0, func(*cave, *playv1.Encounter) {})
+		}, normalMode},
+		{"a prone mover, beside the square it left", func(t *testing.T) modeOffer {
+			return goblinOffer(t, 1, func(c *cave, e *playv1.Encounter) { c.setConditions(t, e, "Toren", proneKey) })
+		}, advantageMode},
+		{"a blinded reactor", func(t *testing.T) modeOffer {
+			// An ooze keeps the offer blinded: its blindsight still senses the mover.
+			return monsterOffer(t, "monster:gray-ooze", 1, func(c *cave, e *playv1.Encounter, ooze string) {
+				c.setConditions(t, e, ooze, "condition:blinded")
+			})
+		}, disadvantageMode},
+		{"a prone mover and a poisoned reactor", func(t *testing.T) modeOffer {
+			return goblinOffer(t, 2, func(c *cave, e *playv1.Encounter) {
+				c.setConditions(t, e, "Toren", proneKey)
+				c.setConditions(t, e, "Goblin 1", "condition:poisoned")
+			})
+		}, normalMode},
+		{"a mover that ended far", func(t *testing.T) modeOffer {
+			return goblinOffer(t, 1, func(c *cave, e *playv1.Encounter) {
+				c.setConditions(t, e, "Toren", proneKey)
+				c.mustMove(t, c.master, "Toren", 3, 6)
+			})
+		}, advantageMode},
+		{"an ally beside the square it left", func(t *testing.T) modeOffer {
+			return monsterOffer(t, "monster:wolf", 1, func(*cave, *playv1.Encounter, string) {})
+		}, advantageMode},
+		{"a weapon that can be thrown", func(t *testing.T) modeOffer {
+			return monsterOffer(t, "monster:guard", 1, func(c *cave, e *playv1.Encounter, _ string) {
+				c.setConditions(t, e, "Toren", proneKey)
+			})
+		}, advantageMode},
+		{"a mounted mover", func(t *testing.T) modeOffer {
+			c, _ := mountLeaves(t)
+			e := c.get(t, c.master)
+			c.setConditions(t, e, "Ogro", proneKey)
+			return modeOffer{a: c.armed, e: e, u: c.master, reactor: "Goblin 1", mover: "Ogro", sources: 1}
+		}, advantageMode},
+		{"offered by hand", func(t *testing.T) modeOffer {
+			c := newCave(t)
+			e := c.oppFight(t)
+			c.mustOffer(t, e, "Toren", "Goblin 1")
+			c.setConditions(t, e, "Toren", proneKey)
+			return modeOffer{a: c.armed, e: e, u: c.master, reactor: "Goblin 1", mover: "Toren", sources: 1}
+		}, advantageMode},
+		{"without a map, beside", func(t *testing.T) modeOffer { return theatreOffer(t, 1, true) }, advantageMode},
+		{"without a map, not beside", func(t *testing.T) modeOffer { return theatreOffer(t, 1, false) }, disadvantageMode},
+		{"a source the reactor's player does not see", func(t *testing.T) modeOffer {
+			a := newMarkCasters(t, &tableMod{
+				Kind: rulesv1.TableEffectModifierKind_TABLE_EFFECT_MODIFIER_KIND_ATTACK_DISADVANTAGE,
+			})
+			e := a.markOn(t, "Toren")
+			hideEffect(t, a, e, "Toren")
+			a.passTo(t, e, "Goblin")
+			a.mustOffer(t, e, "Goblin", "Toren")
+			return modeOffer{a: a, e: e, u: a.caio, reactor: "Toren", mover: "Goblin", sources: 1}
+		}, disadvantageMode},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			tt.build(t).check(t, tt.want)
+		})
+	}
+}
+
+// check reads the offer's first attack as who answers, then rolls it with the typed d20 its mode takes.
+func (o modeOffer) check(t *testing.T, want playv1.RollMode) {
+	t.Helper()
+	offers := o.a.get(t, o.u).GetOpportunityOffers()
+	i := slices.IndexFunc(offers, func(f *playv1.OpportunityOffer) bool { return f.GetReactorId() == o.a.id(t, o.reactor) })
+	if i < 0 || len(offers[i].GetAttacks()) == 0 {
+		t.Fatalf("the offers = %v, want %s's with an attack", offers, o.reactor)
+	}
+	said := offers[i].GetAttacks()[0]
+	if said.GetRollMode() != want || len(said.GetSources()) != o.sources {
+		t.Fatalf("the offer's attack = mode %v, sources %v; want %v with %d", said.GetRollMode(), said.GetSources(), want, o.sources)
+	}
+	faces := []int32{12}
+	if want != normalMode {
+		faces = []int32{12, 7}
+	}
+	res, err := o.a.attackAs(t, o.u, o.e, o.reactor, said.GetKey(), o.mover, func(r *playv1.RollAttackRequest) {
+		r.OpportunityOfferId, r.D20Faces = offers[i].GetId(), faces
+	}, false)
+	if err != nil {
+		t.Fatalf("the offer's attack with %d d20 error = %v", len(faces), err)
+	}
+	rolled := res.GetRoll()
+	same := slices.EqualFunc(rolled.GetSources(), said.GetSources(), func(x, y *playv1.AdvantageSource) bool { return proto.Equal(x, y) })
+	if rolled.GetMode() != want || !same {
+		t.Errorf("the roll = mode %v, sources %v; the offer said %v, %v", rolled.GetMode(), rolled.GetSources(), want, said.GetSources())
+	}
+}
