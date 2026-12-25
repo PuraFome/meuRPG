@@ -404,6 +404,112 @@ describe('RestCard (PM-07b 9)', () => {
     expect(takeRest).not.toHaveBeenCalled();
   });
 
+  describe('"Como estava antes"', () => {
+    const ana = pensantusVitals({ characterId: 'ana', name: 'Ana', hitPointsCurrent: 14 });
+    const bia = pensantusVitals({ characterId: 'bia', name: 'Bia' });
+    const answer = (hitPointsCurrent: number) => [
+      create(CharacterVitalsSchema, {
+        characterId: 'ana',
+        name: 'Ana',
+        hitPointsCurrent,
+        hitPointsMax: 23,
+        revision: 2,
+        spellSlots: [
+          { level: 1, total: 4, used: 2 },
+          { level: 2, total: 2, used: 0 },
+        ],
+        hitDice: [{ faces: 6, count: 3 }],
+        hitDiceUsedByDie: { 6: 1 },
+      }),
+    ];
+
+    beforeEach(() => {
+      restPreviewFn.mockResolvedValue(boardParty());
+      takeRest.mockResolvedValue(answer(23));
+    });
+
+    async function rest(r: ReturnType<typeof render>, name = 'Descanso longo') {
+      r.button(name).click();
+      await r.settle();
+      r.button('Descansar').click();
+      await r.settle();
+    }
+    const fold = (el: HTMLElement) =>
+      el.querySelector<HTMLButtonElement>('app-rest-before .mr-fold__button');
+    const rows = (el: HTMLElement) =>
+      Array.from(el.querySelectorAll('app-rest-before .was__one'), flat);
+
+    it('folds, closed, the numbers from before the rest, one block for each character', async () => {
+      const r = render([ana, bia]);
+      expect(fold(r.el)).toBeNull();
+      await rest(r);
+      expect(flat(fold(r.el))).toContain('Como estava antes');
+      expect(fold(r.el)!.getAttribute('aria-expanded')).toBe('false');
+      fold(r.el)!.click();
+      await r.settle();
+      expect(flat(r.el.querySelector('app-rest-before .was__lead'))).toBe(
+        'Descanso feito por engano? Volte a estes números em “Ajustar”, no Grupo.',
+      );
+      expect(rows(r.el)).toEqual(['Ana Pontos de vida 14 de 23', 'Bia Nada mudou.']);
+    });
+
+    it('has no fold when the rest changed nobody', async () => {
+      takeRest.mockResolvedValue(answer(14));
+      const r = render([ana]);
+      await rest(r);
+      expect(flat(r.el.querySelector('.rest__done'))).toContain('Descanso longo feito.');
+      expect(fold(r.el)).toBeNull();
+    });
+
+    it('leaves out who left the party between the tap and the answer', async () => {
+      let release!: () => void;
+      takeRest.mockReturnValue(new Promise((resolve) => (release = () => resolve(answer(23)))));
+      const r = render([ana, bia]);
+      await rest(r);
+      r.fixture.componentRef.setInput('party', [ana]);
+      release();
+      await r.settle();
+      fold(r.el)!.click();
+      await r.settle();
+      expect(rows(r.el)).toEqual(['Ana Pontos de vida 14 de 23']);
+    });
+
+    it('a second rest takes the place of the first, closed again', async () => {
+      const r = render([ana]);
+      await rest(r);
+      fold(r.el)!.click();
+      r.fixture.componentRef.setInput('party', [{ ...ana, hitPointsCurrent: 5 }]);
+      await rest(r, 'Descanso curto');
+      expect(r.el.querySelectorAll('app-rest-before').length).toBe(1);
+      expect(fold(r.el)!.getAttribute('aria-expanded')).toBe('false');
+      fold(r.el)!.click();
+      await r.settle();
+      expect(rows(r.el)).toEqual(['Ana Pontos de vida 5 de 23']);
+    });
+
+    it('keeps the fold of the rest before when a rest fails', async () => {
+      const r = render([ana]);
+      await rest(r);
+      takeRest.mockRejectedValueOnce(blocked(ResourceBlockedReason.COMBAT_OPEN));
+      await rest(r, 'Descanso curto');
+      expect(fold(r.el)).not.toBeNull();
+      r.button('Cancelar').click();
+      await r.settle();
+      expect(fold(r.el)).not.toBeNull();
+    });
+
+    it('goes when a fight starts, and does not come back when it ends', async () => {
+      const r = render([ana]);
+      await rest(r);
+      r.fixture.componentRef.setInput('fight', true);
+      await r.settle();
+      expect(fold(r.el)).toBeNull();
+      r.fixture.componentRef.setInput('fight', false);
+      await r.settle();
+      expect(fold(r.el)).toBeNull();
+    });
+  });
+
   describe('which hit dice come back on a long rest', () => {
     const multi = () =>
       restPreviewResponse([
