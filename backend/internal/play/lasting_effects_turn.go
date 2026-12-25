@@ -207,7 +207,7 @@ func (s *Service) reconcileConditions(ctx context.Context, c *combatTx, target p
 	}
 	var gone []string
 	for _, k := range target.EffectConditions {
-		if !slices.Contains(conditions, k) {
+		if slices.Contains(target.Conditions, k) && !slices.Contains(conditions, k) { // one stood up from is not taken off by the list
 			gone = append(gone, k)
 		}
 	}

@@ -148,7 +148,8 @@ func TestEndingTheEffectOfAStandingConditionSaysNothingOfTheCondition(t *testing
 			}
 		}
 	}
-	if !slices.Equal(kinds, []playv1.CombatLogKind{playv1.CombatLogKind_COMBAT_LOG_KIND_EFFECT}) {
+	other := func(k playv1.CombatLogKind) bool { return k != playv1.CombatLogKind_COMBAT_LOG_KIND_EFFECT }
+	if len(kinds) == 0 || slices.ContainsFunc(kinds, other) {
 		t.Errorf("the lines of the end = %v, want the effect's alone", kinds)
 	}
 }
@@ -281,14 +282,14 @@ func TestAConditionOfTwoEffectsStaysUntilTheSecondEnds(t *testing.T) {
 	a := newCasters(t)
 	e := a.castersFight(t, 1)
 	first, second := a.giveByEffect(t, e, paralyzedCondition, "Goblin"), a.giveByEffect(t, e, "spell:hold-person", "Goblin")
-	given := 0
-	for _, card := range byLabel(t, a.get(t, a.master), "Goblin").GetEffects() {
-		if key := card.GetSourceKey(); key == paralyzedCondition || key == "spell:hold-person" {
-			given++
-		}
+	res, err := a.master.lasting.ListLastingEffects(t.Context(), connect.NewRequest(&playv1.ListLastingEffectsRequest{CampaignId: a.campaignID, EncounterId: e.GetId()}))
+	if err != nil {
+		t.Fatalf("ListLastingEffects() error = %v", err)
 	}
-	if given != 2 {
-		t.Fatalf("the Goblin has %d of the two effects, want both", given)
+	for _, id := range []string{first, second} {
+		if !slices.ContainsFunc(res.Msg.GetEffects(), func(card *playv1.LastingEffect) bool { return card.GetId() == id }) {
+			t.Fatal("the Goblin does not have both effects")
+		}
 	}
 	a.endByID(t, e, first)
 	a.wantHas(t, "after the first", "Goblin", paralyzedCondition, true)

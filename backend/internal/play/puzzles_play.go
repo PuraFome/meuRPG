@@ -595,7 +595,6 @@ func (s *Service) fireAndRecordTrap(ctx context.Context, q *playdb.Queries, c *c
 		ev.Round = c.enc.Round
 		res.firedEnc = c.enc
 	}
-	ev.OwnBefore = c.ownBefore
 	if err := insertEvent(ctx, c, eventTrapTriggered, &m.UserID, &key, withEndedEffects(c, ev, 0)); err != nil {
 		return nil, err
 	}

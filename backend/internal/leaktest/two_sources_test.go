@@ -1,7 +1,6 @@
 package leaktest
 
 import (
-	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -57,23 +56,6 @@ func (rt *rollsTable) wantSameReads(when string, got, want map[string]string) {
 	}
 }
 
-// withoutLog is the table screen's answer with its log left out.
-func withoutLog(t *testing.T, screen string) string {
-	t.Helper()
-	var all map[string]any
-	if err := json.Unmarshal([]byte(screen), &all); err != nil {
-		t.Fatalf("read the table screen: %v", err)
-	}
-	if fight, ok := all["combat"].(map[string]any); ok {
-		delete(fight, "log")
-	}
-	body, err := json.Marshal(all)
-	if err != nil {
-		t.Fatalf("write the table screen: %v", err)
-	}
-	return string(body)
-}
-
 func TestAHiddenEffectOverAVisibleConditionChangesNothingPlayersRead(t *testing.T) {
 	rt := newRollsTable(t)
 	rt.markShrub(sharedCondition)
@@ -99,7 +81,6 @@ func TestAVisibleSourceThatEndsFirstLeavesWhatTheHiddenEffectAloneReads(t *testi
 		// The logs keep the lines of the mark, which everyone saw being made.
 		delete(reads, labelToren+" log")
 		delete(reads, labelPens+" log")
-		reads["table screen"] = withoutLog(t, reads["table screen"])
 		return reads
 	}
 	alone, ended := encounterReads(t, false), encounterReads(t, true)

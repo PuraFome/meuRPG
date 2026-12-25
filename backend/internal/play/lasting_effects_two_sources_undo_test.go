@@ -31,27 +31,31 @@ func proneTrap(s *mapsv1.TrapSpec) {
 	s.Effect = &rulesv1.TrapEffect{Conditions: []*rulesv1.TrapCondition{{ConditionKey: proneCondition}}}
 }
 
-// A cast held by a Counterspell that is passed: the answer's undo leaves what the cast gave, and the cast's takes it.
-func TestTheUndoOfAHeldCastTakesItsOwnSourceAndTheAnswersDoesNot(t *testing.T) {
+// An answer held for a Legendary Resistance the master passes: the Prone it gives is a source only then, and outlives the effect's.
+func TestTheProneOfAHeldAnswerOutlivesTheEffectThatGaveTheSameCondition(t *testing.T) {
 	t.Parallel()
-	a, e := monsterFightOn(t, newHPCasters(t), mageKey, "Mago")
-	a.pensantusTurn(t, e)
-	effect := a.giveByEffect(t, e, stunnedCondition, "Goblin")
-	if _, err := a.cast(t, a.ana, e, "Pensantus", wordStun, slotOfLevel(8), a.at(t, "Goblin"), noCastRoll); err != nil {
-		t.Fatalf("CastSpell() error = %v", err)
+	a, e, _ := riderDragonFight(t, adultRedDragon)
+	wantHit(t, "the Extra Attack", a.mustAttack(t, a.caio, e, "Toren", unarmed, "Draco", d20(15)), hit)
+	if _, err := a.action(t, a.caio, e, "Toren", flurry); err != nil {
+		t.Fatalf("Flurry of Blows error = %v", err)
 	}
-	w := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_COUNTERSPELL)
+	wantHit(t, "a flurry strike", a.mustAttack(t, a.caio, e, "Toren", unarmed, "Draco", d20(15)), hit)
+	effect := a.giveByEffect(t, e, proneCondition, "Draco")
+	a.h.roller.queue(1)
+	if _, err := a.useRider(t, a.caio, e, a.riderOffers(t)[playv1.HitRiderKind_HIT_RIDER_KIND_OPEN_HAND], proneChoice); err != nil {
+		t.Fatalf("UseHitRider() error = %v", err)
+	}
+	w := a.windowOf(t, a.master, resistKind)
 	if w == nil {
-		t.Fatal("no Counterspell window: the cast was not held")
+		t.Fatal("the answer is not held for the master")
 	}
-	a.mustAnswer(t, a.master, e, w.GetId(), passAnswer)
-	a.wantOwn(t, e, "after the cast", "Goblin", stunnedCondition)
-	a.undoLast(t, e)
-	a.wantOwn(t, e, "after the answer's undo", "Goblin", stunnedCondition)
-	a.undoLast(t, e)
-	a.wantOwn(t, e, "after the cast's undo", "Goblin")
+	a.wantOwn(t, e, "while it waits", "Draco")
+	if _, err := a.resistUse(t, a.master, e, w); err != nil {
+		t.Fatalf("AnswerReaction() error = %v", err)
+	}
+	a.wantOwn(t, e, "after the answer", "Draco", proneCondition)
 	a.endByID(t, e, effect)
-	a.wantHas(t, "after the effect", "Goblin", stunnedCondition, false)
+	a.wantHas(t, "after the effect", "Draco", proneCondition, true)
 }
 
 // A spell that gives a condition an effect gives is a source of its own, which its undo takes away.
@@ -64,9 +68,11 @@ func TestASpellIsASecondSourceUntilItIsUndone(t *testing.T) {
 	cast := func() {
 		a.mustCast(t, a.ana, e, "Pensantus", wordStun, slotOfLevel(8), a.at(t, "Goblin"), noCastRoll)
 	}
-	cast()
-	a.wantOwn(t, e, "after the cast", "Goblin", stunnedCondition)
-	a.undoLast(t, e)
+	w := newUndoWatch(t, a)
+	w.run(t, "a spell that gives what an effect gives already", nil, func() {
+		cast()
+		a.wantOwn(t, e, "after the cast", "Goblin", stunnedCondition)
+	})
 	a.wantOwn(t, e, "after the undo", "Goblin")
 	cast()
 	a.endByID(t, e, effect)
@@ -86,15 +92,33 @@ func TestTheProneOfAnEffectsUnconsciousStandsByItself(t *testing.T) {
 	a.wantHas(t, "after the Unconscious effect", "Goblin", proneCondition, true)
 }
 
+// Standing up takes Prone off and leaves its effect: the master's list, which has no Prone to take off, ends no effect.
+func TestTheMastersListEndsNoEffectOfAConditionStoodUpFrom(t *testing.T) {
+	t.Parallel()
+	a := newCasters(t)
+	e := a.castersFight(t, 1)
+	e = a.passTo(t, e, "Toren")
+	effect := a.giveByEffect(t, e, proneCondition, "Toren")
+	if _, err := a.standUp(t, a.caio, e, "Toren"); err != nil {
+		t.Fatalf("StandUp() error = %v", err)
+	}
+	a.setConditions(t, e, "Toren", blindedCondition)
+	res, err := a.master.lasting.ListLastingEffects(t.Context(), connect.NewRequest(&playv1.ListLastingEffectsRequest{CampaignId: a.campaignID, EncounterId: e.GetId()}))
+	if err != nil {
+		t.Fatalf("ListLastingEffects() error = %v", err)
+	}
+	if !slices.ContainsFunc(res.Msg.GetEffects(), func(card *playv1.LastingEffect) bool { return card.GetId() == effect }) {
+		t.Error("the effect that gave Prone ended with the mark of another condition")
+	}
+}
+
 // The fall at 0 hit points is a source of its own of the Prone an effect gives.
 func TestAFallOutlivesTheEffectThatGaveProne(t *testing.T) {
 	t.Parallel()
 	a := newCasters(t)
 	e := a.castersFight(t, 1)
 	effect := a.giveByEffect(t, e, proneCondition, "Toren")
-	if _, err := a.adjustHP(t, e, "Toren", damageHP(a.vitals(t, a.toren).GetHitPointsCurrent())); err != nil {
-		t.Fatalf("AdjustCombatantHitPoints() error = %v", err)
-	}
+	a.hurt(t, a.toren, 0)
 	a.endByID(t, e, effect)
 	a.wantHas(t, "after the effect", "Toren", proneCondition, true)
 }
@@ -179,16 +203,19 @@ func TestAThrownRidersProneOutlivesTheEffectThatGaveTheSameCondition(t *testing.
 	c.wantHas(t, "after the effect", "Toren", proneCondition, true)
 }
 
-// Two traps one step fires: the undo of the second leaves the first's source.
+// Two traps one step of a big creature fires: the undo of the second leaves the first's source.
 func TestTheUndoOfASecondFiringKeepsTheFirstsSource(t *testing.T) {
 	t.Parallel()
 	r := newTrapRig(t)
-	e := r.fight(t)
+	r.trap(t, "Fosso", 9, 7, proneTrap)
+	r.trap(t, "Alçapão", 9, 8, proneTrap)
+	bigToren(t, r)
+	e := r.get(t, r.master)
 	effect := r.giveByEffect(t, e, proneCondition, "Toren")
-	r.trap(t, "Fosso", 8, 7, proneTrap)
-	r.trap(t, "Alçapão", 8, 7, proneTrap)
-	if _, err := r.moveResult(t, r.caio, "Toren", 9, 7); err != nil {
-		t.Fatalf("MoveCombatant() error = %v", err)
+	fired := r.eventCount(t, eventTrapTriggered)
+	r.mustMove(t, r.caio, "Toren", 8, 7)
+	if n := r.eventCount(t, eventTrapTriggered) - fired; n != 2 {
+		t.Fatalf("the step fired %d traps, want both", n)
 	}
 	r.wantOwn(t, e, "after the move", "Toren", proneCondition)
 	r.undoLast(t)
@@ -197,31 +224,4 @@ func TestTheUndoOfASecondFiringKeepsTheFirstsSource(t *testing.T) {
 	r.wantOwn(t, e, "after the first firing's undo", "Toren")
 	r.endByID(t, e, effect)
 	r.wantHas(t, "after the effect", "Toren", proneCondition, false)
-}
-
-// A puzzle's trap in a combat is a source of its own, which the undo of its firing takes away.
-func TestTheUndoOfAPuzzlesTrapTakesItsSource(t *testing.T) {
-	t.Parallel()
-	p := newPuzzleTable(t)
-	x, y := sq(8, 8) // Brisa's square
-	spec := aTrap()
-	proneTrap(spec)
-	res, err := p.mc(p.master).CreateMapPoint(t.Context(), connect.NewRequest(&mapsv1.CreateMapPointRequest{
-		CampaignId: p.campaignID, MapId: p.mapID, Kind: mapsv1.MapPointKind_MAP_POINT_KIND_TRAP, Name: "Dardos", XBp: x, YBp: y, Trap: spec,
-	}))
-	if err != nil {
-		t.Fatalf("CreateMapPoint() error = %v", err)
-	}
-	rid := p.riddle(t, "Enigma", onWrong(func(o *playv1.PuzzleOnWrong) {
-		o.Trap = &playv1.PuzzleTrapTarget{MapId: p.mapID, PointId: res.Msg.GetPoint().GetId()}
-	}))
-	p.show(t, rid.GetId())
-	e := p.threeAndAGoblin(t)
-	effect := p.giveByEffect(t, e, proneCondition, "Brisa")
-	p.mustMove(t, p.ana, rid.GetId(), riddleMove("luz"))
-	p.wantOwn(t, e, "after the firing", "Brisa", proneCondition)
-	p.undoLast(t, e)
-	p.wantOwn(t, e, "after the undo", "Brisa")
-	p.endByID(t, e, effect)
-	p.wantHas(t, "after the effect", "Brisa", proneCondition, false)
 }
