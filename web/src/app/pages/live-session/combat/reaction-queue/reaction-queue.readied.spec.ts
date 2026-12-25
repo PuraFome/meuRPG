@@ -994,7 +994,7 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
       await settle(s.fixture);
       expect(plain(step(s.el).textContent)).toContain('A jogada de Tor não aconteceu.');
       expect(said(s.el)).not.toContain('espera');
-      expect(document.activeElement).toBe(step(s.el).querySelector('input'));
+      expect(document.activeElement).toBe(step(s.el).querySelector('button'));
     });
 
     it('keeps the focus on the answer: the heading, then "Fechar", then the queue’s heading', async () => {

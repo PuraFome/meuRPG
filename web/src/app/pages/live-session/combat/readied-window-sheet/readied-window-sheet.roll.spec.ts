@@ -962,7 +962,11 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       };
       let pendings: object[] = [];
       answerReaction.mockResolvedValue({
-        encounter: encounter({ revision: 5, reactionWindows: [window] } as never),
+        encounter: encounter({
+          revision: 5,
+          reactionWindows: [window],
+          reactionWait: { titlePt: 'Esperando o mestre' },
+        } as never),
         result: { used: false },
       });
       rollDamage.mockResolvedValue({
@@ -1006,7 +1010,11 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       };
       let pendings: object[] = [];
       answerReaction.mockResolvedValue({
-        encounter: encounter({ revision: 5, reactionWindows: [window] } as never),
+        encounter: encounter({
+          revision: 5,
+          reactionWindows: [window],
+          reactionWait: { titlePt: 'Esperando o mestre' },
+        } as never),
         result: { used: false },
       });
       const s = await toRays({ pendings: () => pendings });
@@ -1231,7 +1239,12 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
   describe('a roll held for other reactions', () => {
     // A held roll leaves the window open.
     const heldOut = () => ({
-      encounter: encounter({ revision: 5, combatants: both(), reactionWindows: [window] } as never),
+      encounter: encounter({
+        revision: 5,
+        combatants: both(),
+        reactionWindows: [window],
+        reactionWait: { titlePt: 'Esperando o mestre' },
+      } as never),
       result: { used: false },
     });
     const emptied = () =>
