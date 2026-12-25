@@ -8,4 +8,5 @@ var notOneCube = map[string]string{
 	"spell:creation":           "the size of an object",
 	"spell:conjure-elemental":  "where the elemental comes from",
 	"spell:antipathy-sympathy": "a creature, an object or an area",
+	"spell:control-water":      "its save and damage are of the whirlpool alone",
 }

@@ -28,7 +28,7 @@ A table spell with `TableSpell.zone` (`rules/v1/table_content.proto`: a trigger 
 
 ## The cast
 
-On a map a zone is laid only when the request chooses a point (`origin`): `placeArea` then takes `zonedef.LaidFor`, which makes `zonedef.PlacementOf` and `zonedef.AreaOf` read the zone's own layout (a cube at a distance, Spirit Guardians around the caster, whose point only says the cast lays the zone). Without a point the cast is the spell with its targets and effects, and no zone. A spell placed at a point by its own data is refused without one: Moonbeam, Cloudkill, and the cubes at a distance (Web, Grease, Entangle). `PreviewSpellArea` and the drawing of the cast read the same flag.
+On a map a zone is laid only when the request chooses a point (`origin`): `placeArea` then takes `zonedef.LaidFor`, which makes `zonedef.PlacementOf` and `zonedef.AreaOf` read the zone's own layout (a cube at a distance, Spirit Guardians around the caster, whose point only says the cast lays the zone). Without a point the cast is the spell with its targets and effects, and no zone. On a map, a spell that its own data place at a point (`zonedef.PlacementOf` gives `POINT` without the zone's layout) is refused without one. `PreviewSpellArea` and the drawing of the cast read the same flag.
 On a map, `GetTurnOptions` offers each zone spell laid out at the level it lists, so the options say how the cast with a point places it.
 
 `castFlow.affect` hands a placed cast of a zone spell to `affectZone`.

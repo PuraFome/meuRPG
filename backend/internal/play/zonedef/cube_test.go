@@ -37,13 +37,13 @@ func cubeSpellsOfTheSRD(t *testing.T) []link.Spell {
 func TestEachSpellWithACubeHasItsPlacement(t *testing.T) {
 	t.Parallel()
 	want := map[string]playv1.AreaPlacement{
-		"spell:alarm": onPoint, "spell:black-tentacles": onPoint, "spell:control-water": onPoint,
+		"spell:alarm": onPoint, "spell:black-tentacles": onPoint,
 		"spell:create-or-destroy-water": onPoint, "spell:entangle": onPoint, "spell:faerie-fire": onPoint,
 		"spell:forcecage": onPoint, "spell:grease": onPoint, "spell:hallucinatory-terrain": onPoint,
 		"spell:hypnotic-pattern": onPoint, "spell:private-sanctum": onPoint, "spell:programmed-illusion": onPoint,
 		"spell:silent-image": onPoint, "spell:web": onPoint,
 		// Not one cube on the ground.
-		"spell:antipathy-sympathy": onTheList, "spell:conjure-elemental": onTheList, "spell:creation": onTheList,
+		"spell:antipathy-sympathy": onTheList, "spell:conjure-elemental": onTheList, "spell:control-water": onTheList, "spell:creation": onTheList,
 		"spell:fire-storm": onTheList, "spell:teleport": onTheList,
 		// Another reach.
 		"spell:forbiddance": onTheList, "spell:guards-and-wards": onTheList, "spell:mirage-arcane": onTheList, "spell:symbol": onTheList,

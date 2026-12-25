@@ -12,18 +12,19 @@ import (
 
 // A spell of one cube at a distance is placed on a point within range and takes everybody inside, as a sphere does (RN-23).
 // These tests need the database (MEURPG_TEST_DATABASE_URL). The cave: Toren, a druid (Faerie Fire, a 20-foot cube within
-// 60 feet, and Fire Storm), and Pensantus, a wizard (Hypnotic Pattern and Slow).
+// 60 feet, Fire Storm and Control Water), and Pensantus, a wizard (Hypnotic Pattern and Slow).
 
 const (
 	faerieFireKey = "spell:faerie-fire"
 	fireStormKey  = "spell:fire-storm"
+	waterKey      = "spell:control-water"
 )
 
 func cubeCave(t *testing.T) *cave {
 	t.Helper()
 	return newCaveOf(t, 9, []string{hypnoticPatternKey, slowSpell}, func(a *armed) *charactersv1.Character {
 		return a.caio.caster(t, a.campaignID, "Toren", "class:druid", "race:human", 13, abilities(10, 12, 14, 16, 10),
-			nil, nil, nil, []string{faerieFireKey, fireStormKey})
+			nil, nil, nil, []string{faerieFireKey, fireStormKey, waterKey})
 	})
 }
 
@@ -69,9 +70,9 @@ func TestNoCubeOfTwentyFeetTakesTwoCreaturesFurtherApartThanItsSide(t *testing.T
 	t.Parallel()
 	c := cubeCave(t)
 	c.cubeFight(t, false)
-	c.mustMove(t, c.master, "Goblin 1", 7, 12)
+	c.mustMove(t, c.master, "Goblin 1", 8, 12)
 	c.mustMove(t, c.master, "Pensantus", 9, 14)
-	c.mustMove(t, c.master, "Goblin 2", 12, 12) // five squares apart: the side is four
+	c.mustMove(t, c.master, "Goblin 2", 12, 12) // four squares apart: the side is four, so a side of five would take both
 	alone := map[string]bool{}
 	for col := int32(5); col <= 14; col++ {
 		for row := int32(10); row <= 14; row++ {
@@ -123,11 +124,11 @@ func TestWithoutAMapACubeTakesTheList(t *testing.T) {
 	}
 }
 
-func TestSeveralCubesAndAChoiceOfSixKeepTheListOnAMap(t *testing.T) {
+func TestSeveralCubesAChoiceOfSixAndAWhirlpoolKeepTheListOnAMap(t *testing.T) {
 	t.Parallel()
 	c := cubeCave(t)
 	e := c.cubeFight(t, false)
-	wantPlacements(t, c.mustOptions(t, c.caio, e, "Toren"), map[string]wantPlacement{fireStormKey: {}})
+	wantPlacements(t, c.mustOptions(t, c.caio, e, "Toren"), map[string]wantPlacement{fireStormKey: {}, waterKey: {}})
 	wantPlacements(t, c.mustOptions(t, c.ana, c.passTo(t, e, "Pensantus"), "Pensantus"), map[string]wantPlacement{
 		slowSpell:          {},
 		hypnoticPatternKey: {playv1.AreaPlacement_AREA_PLACEMENT_POINT, 30, 120},
