@@ -8,6 +8,7 @@ import {
   type OpportunityOffer,
   type ReactionWindow,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
+import { releaseWaits } from '../../../core/combat/cast-wait';
 import { ReleaseAsking } from '../../../core/combat/release-question';
 import { reactorAttacks } from '../../../core/combat/opportunity';
 import { tradesOf } from '../../../core/combat/power-attack-trade';
@@ -79,7 +80,7 @@ export class ReactionSheets {
   openOwn(e: Encounter, own: Combatant): void {
     this.otherClosed();
     const window = sheetWindow(e);
-    if (!window) {
+    if (!window || releaseWaits(e, window)) {
       return;
     }
     const spell = this.releaseSpellHold(e, own, window);
@@ -263,7 +264,9 @@ export class ReactionSheets {
   reopenReadied(windowId: string): void {
     const e = this.ctx.encounter();
     const window = e?.reactionWindows.find((w) => w.id === windowId);
-    if (e && window && isReadiedWindow(window) && !this.reactionOpen()) {
+    if (e && window && releaseWaits(e, window)) {
+      this.reactionHandled.delete(windowId); // openOwn shows it if it is still listed when the wait ends
+    } else if (e && window && isReadiedWindow(window) && !this.reactionOpen()) {
       this.readiedWindow(window, e);
     }
   }

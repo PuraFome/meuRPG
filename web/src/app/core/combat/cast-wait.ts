@@ -5,9 +5,13 @@ import {
   type Encounter,
   EncounterStatus,
   type HeldRollOffer,
+  ReactionKind,
+  type ReactionWindow,
+  ReadiedKind,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { heldOfferOf } from '../held-rolls/held-roll-offer';
-import { MASTER_WAIT_TITLE, reactionWait } from './reactions';
+import { isReadiedWindow, readiedOfWindow } from './reaction-readied';
+import { MASTER_WAIT_TITLE, openWindows, reactionWait } from './reactions';
 
 /**
  * A cast that waits for somebody's answer (RN-31): `CastSpell` answers with the combat and no cast, nothing is spent, and the
@@ -73,10 +77,25 @@ function spentSince(then: Combatant | undefined, me: Combatant | undefined, rele
   return (me.actionUsed && !then.actionUsed) || (me.bonusActionUsed && !then.bonusActionUsed);
 }
 
-const WAITS = 'A sua conjuração se resolve quando ele responder.';
+/** How the server's line on the combat starts for the one whose casting waits (`Encounter.reaction_wait`). */
+const YOUR_CAST_WAITS = 'A sua conjuração se resolve';
+
+/**
+ * A player's release of a readied spell that is held: the server still lists its window, and refuses both answers to it
+ * until the wait ends. Read from the combat, so it holds after a reload.
+ */
+export function releaseWaits(e: Encounter, w: ReactionWindow): boolean {
+  return (
+    isReadiedWindow(w) &&
+    readiedOfWindow(e, w)?.kind === ReadiedKind.SPELL &&
+    !!reactionWait(e)?.detail.startsWith(YOUR_CAST_WAITS)
+  );
+}
+
+const WAITS = `${YOUR_CAST_WAITS} quando ele responder.`;
 const NOTHING_SPENT = 'Nada foi gasto até lá.';
-const MASTER_LINE =
-  'Nada foi gasto até a resposta. A pergunta está em “Reações a uma magia”, no turno.';
+const MASTER_NOTHING_SPENT = 'Nada foi gasto até a resposta.';
+const MASTER_QUESTION = 'A pergunta está em “Reações a uma magia”, no turno.';
 const UNTITLED = 'Esperando uma resposta';
 const ANSWERED = 'A resposta veio';
 
@@ -127,7 +146,7 @@ export class CastWaitWatch {
     return {
       icon: 'hourglass_top',
       title: this.master ? this.serverTitle(w) : MASTER_WAIT_TITLE,
-      detail: this.master ? MASTER_LINE : w.release ? WAITS : `${WAITS} ${NOTHING_SPENT}`,
+      detail: this.master ? this.masterLine(w) : w.release ? WAITS : `${WAITS} ${NOTHING_SPENT}`,
     };
   });
 
@@ -138,6 +157,20 @@ export class CastWaitWatch {
 
   hold(wait: CastWait): void {
     this.wait.set(wait);
+  }
+
+  /** A release spent its slot at the readying, and the question is in "Reações a uma magia" only when a group of the
+   * queue starts with a Counterspell (`groupTitle`). */
+  private masterLine(w: CastWait): string {
+    const windows = openWindows(this.encounter() ?? w.encounter);
+    const asked = windows.some(
+      (x, i) =>
+        x.kind === ReactionKind.COUNTERSPELL &&
+        windows.findIndex((y) => y.groupId === x.groupId) === i,
+    );
+    return [w.release ? '' : MASTER_NOTHING_SPENT, asked ? MASTER_QUESTION : '']
+      .filter(Boolean)
+      .join(' ');
   }
 
   /** The master reads who is waited for, as the server writes it. */
