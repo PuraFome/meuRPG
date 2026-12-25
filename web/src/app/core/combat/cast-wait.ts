@@ -1,4 +1,5 @@
 import { computed, signal } from '@angular/core';
+import { Code, ConnectError } from '@connectrpc/connect';
 
 import {
   type Combatant,
@@ -51,6 +52,15 @@ export type CastWaitState =
   /** The combat ended. */
   | { readonly kind: 'ended' };
 
+/** Whether the server stored nothing: not a lost answer, a roll that waits for a question, or a failure of its own. */
+function refusedForGood(err: unknown): boolean {
+  return (
+    !answerLost(err) &&
+    !(err instanceof HeldRollAsked) &&
+    ConnectError.from(err).code !== Code.Internal
+  );
+}
+
 /**
  * The page's copy of the combat from before the first request of an idempotency key, kept through the retries of a lost
  * answer: a read between it and the retry may already show the cost spent. Another key is another cast, and so is the next
@@ -80,7 +90,7 @@ export class CastBefore {
         }
       },
       (err: unknown) => {
-        if (!answerLost(err) && !(err instanceof HeldRollAsked)) {
+        if (refusedForGood(err)) {
           this.key = '';
         }
       },
