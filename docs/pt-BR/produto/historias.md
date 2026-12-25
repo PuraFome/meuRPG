@@ -23,67 +23,67 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 
 ## Índice
 
-| ID                                                            | Área       | Prioridade          |
-| ------------------------------------------------------------- | ---------- | ------------------- |
-| [MR-001](#mr-001-criar-campanha)                              | Campanha   | MVP                 |
-| [MR-003](#mr-003-entrar-pelo-convite)                         | Personagem | MVP                 |
-| [MR-004](#mr-004-ficha-no-formato-do-pdf)                     | Personagem | MVP                 |
-| [MR-006](#mr-006-ficha-travada)                               | Personagem | MVP                 |
-| [MR-008](#mr-008-pontos-de-interesse)                         | Mapa       | MVP                 |
-| [MR-009](#mr-009-mapa-sem-spoiler)                            | Mapa       | MVP                 |
-| [MR-011](#mr-011-iniciar-a-sessão)                            | Sessão     | MVP                 |
-| [MR-012](#mr-012-acompanhar-a-sessão)                         | Sessão     | MVP                 |
-| [MR-013](#mr-013-ordem-dos-turnos)                            | Combate    | MVP                 |
-| [MR-014](#mr-014-sua-vez)                                     | Combate    | MVP                 |
-| [MR-015](#mr-015-ações-da-cena-de-rp)                         | RP         | MVP                 |
-| [MR-016](#mr-016-dar-xp)                                      | Progressão | MVP                 |
-| [MR-018](#mr-018-documento-de-campanha)                       | Apoio      | MVP                 |
-| [MR-019](#mr-019-galeria-de-imagens)                          | Apoio      | MVP                 |
-| [MR-024](#mr-024-aprovar-o-personagem-do-convite)             | Personagem | MVP                 |
-| [MR-028](#mr-028-mostrar-uma-imagem-aos-jogadores)            | Sessão     | MVP                 |
-| [MR-025](#mr-025-cadastrar-conteúdo-da-mesa)                  | Regras     | MVP                 |
-| [MR-010](#mr-010-gerar-masmorras)                             | Masmorra   | MVP                 |
-| [MR-029](#mr-029-ganchos-e-pistas-da-cena)                    | RP         | MVP                 |
-| [MR-030](#mr-030-anotações-do-jogador)                        | RP         | MVP                 |
-| [MR-031](#mr-031-npcs-na-cena)                                | RP         | MVP                 |
-| [MR-032](#mr-032-destaques-do-combate)                        | Combate    | MVP                 |
-| [MR-033](#mr-033-imprimir-o-mapa-com-a-grade)                 | Mapa       | MVP                 |
-| [MR-034](#mr-034-movimentos-especiais)                        | Combate    | MVP                 |
-| [MR-035](#mr-035-armadilhas)                                  | Mapa       | MVP                 |
-| [MR-036](#mr-036-névoa-de-guerra-pela-visão)                  | Mapa       | MVP                 |
-| [MR-037](#mr-037-criaturas-do-personagem)                     | Combate    | MVP                 |
-| [MR-038](#mr-038-quebra-cabeças)                              | Sessão     | MVP                 |
-| [MR-039](#mr-039-imagens-geradas-para-masmorras-e-cenas)      | Apoio      | MVP                 |
-| [MR-040](#mr-040-subir-de-nível-pela-ficha)                   | Progressão | MVP                 |
-| [MR-041](#mr-041-tesouros-e-xp-por-ouro)                      | Mapa       | MVP                 |
-| [MR-042](#mr-042-bestiário)                                   | Combate    | MVP                 |
-| [MR-043](#mr-043-gerar-encontros)                             | Combate    | MVP                 |
-| [MR-044](#mr-044-gerar-tesouro)                               | Mapa       | MVP                 |
-| [MR-045](#mr-045-consultar-as-magias)                         | Regras     | MVP                 |
-| [MR-048](#mr-048-conjurar-magias-fora-do-combate)             | Combate    | MVP                 |
-| [MR-050](#mr-050-pacote-da-campanha-exportar-e-importar)      | Campanha   | MVP                 |
-| [MR-051](#mr-051-conversa-da-cena)                            | Sessão     | MVP                 |
-| [MR-052](#mr-052-o-rolador-de-dados-livre)                    | Sessão     | MVP                 |
-| [MR-049](#mr-049-personagens-reservados-e-links-para-assumir) | Personagem | MVP                 |
-| [MR-053](#mr-053-o-mestre-age-pelo-personagem-de-um-jogador)  | Combate    | MVP                 |
-| [MR-054](#mr-054-usar-a-ação-de-uma-criatura-no-turno-dela)   | Combate    | MVP                 |
-| [MR-055](#mr-055-responder-ao-efeito-extra-de-uma-criatura)   | Combate    | MVP                 |
-| [MR-056](#mr-056-mostrar-a-mesa-em-uma-tela)                  | Sessão     | MVP                 |
-| [MR-057](#mr-057-ligar-o-sol-num-combate)                     | Combate    | MVP                 |
-| [MR-058](#mr-058-palavras-de-interrupção-no-teste-de-um-npc)  | Sessão     | MVP                 |
-| [MR-059](#mr-059-infundir-um-item)                            | Personagem | MVP                 |
-| [MR-002](#mr-002-gerar-convite)                               | Campanha   | MVP (pré-requisito) |
-| [MR-005](#mr-005-criar-npcs)                                  | Personagem | MVP (pré-requisito) |
-| [MR-007](#mr-007-importar-ficha-em-pdf)                       | Personagem | Depois              |
-| [MR-017](#mr-017-subir-de-nível)                              | Progressão | Depois              |
-| [MR-020](#mr-020-consultar-o-livro-de-regras)                 | Apoio      | Depois              |
-| [MR-021](#mr-021-copiar-personagem)                           | Personagem | Depois              |
-| [MR-022](#mr-022-reutilizar-npcs)                             | Personagem | Depois              |
-| [MR-023](#mr-023-passar-ou-dividir-a-campanha)                | Campanha   | Depois              |
-| [MR-026](#mr-026-propor-uma-raça-ou-classe-nova)              | Regras     | Depois              |
-| [MR-027](#mr-027-ler-as-regras-de-um-pdf)                     | Regras     | Depois              |
-| [MR-046](#mr-046-o-estilo-da-mesa-recurso-por-recurso)        | Regras     | Depois              |
-| [MR-047](#mr-047-mais-quebra-cabeças)                         | Sessão     | Depois              |
+| ID | Área | Prioridade |
+| --- | --- | --- |
+| [MR-001](#mr-001-criar-campanha) | Campanha | MVP |
+| [MR-003](#mr-003-entrar-pelo-convite) | Personagem | MVP |
+| [MR-004](#mr-004-ficha-no-formato-do-pdf) | Personagem | MVP |
+| [MR-006](#mr-006-ficha-travada) | Personagem | MVP |
+| [MR-008](#mr-008-pontos-de-interesse) | Mapa | MVP |
+| [MR-009](#mr-009-mapa-sem-spoiler) | Mapa | MVP |
+| [MR-011](#mr-011-iniciar-a-sessão) | Sessão | MVP |
+| [MR-012](#mr-012-acompanhar-a-sessão) | Sessão | MVP |
+| [MR-013](#mr-013-ordem-dos-turnos) | Combate | MVP |
+| [MR-014](#mr-014-sua-vez) | Combate | MVP |
+| [MR-015](#mr-015-ações-da-cena-de-rp) | RP | MVP |
+| [MR-016](#mr-016-dar-xp) | Progressão | MVP |
+| [MR-018](#mr-018-documento-de-campanha) | Apoio | MVP |
+| [MR-019](#mr-019-galeria-de-imagens) | Apoio | MVP |
+| [MR-024](#mr-024-aprovar-o-personagem-do-convite) | Personagem | MVP |
+| [MR-028](#mr-028-mostrar-uma-imagem-aos-jogadores) | Sessão | MVP |
+| [MR-025](#mr-025-cadastrar-conteúdo-da-mesa) | Regras | MVP |
+| [MR-010](#mr-010-gerar-masmorras) | Masmorra | MVP |
+| [MR-029](#mr-029-ganchos-e-pistas-da-cena) | RP | MVP |
+| [MR-030](#mr-030-anotações-do-jogador) | RP | MVP |
+| [MR-031](#mr-031-npcs-na-cena) | RP | MVP |
+| [MR-032](#mr-032-destaques-do-combate) | Combate | MVP |
+| [MR-033](#mr-033-imprimir-o-mapa-com-a-grade) | Mapa | MVP |
+| [MR-034](#mr-034-movimentos-especiais) | Combate | MVP |
+| [MR-035](#mr-035-armadilhas) | Mapa | MVP |
+| [MR-036](#mr-036-névoa-de-guerra-pela-visão) | Mapa | MVP |
+| [MR-037](#mr-037-criaturas-do-personagem) | Combate | MVP |
+| [MR-038](#mr-038-quebra-cabeças) | Sessão | MVP |
+| [MR-039](#mr-039-imagens-geradas-para-masmorras-e-cenas) | Apoio | MVP |
+| [MR-040](#mr-040-subir-de-nível-pela-ficha) | Progressão | MVP |
+| [MR-041](#mr-041-tesouros-e-xp-por-ouro) | Mapa | MVP |
+| [MR-042](#mr-042-bestiário) | Combate | MVP |
+| [MR-043](#mr-043-gerar-encontros) | Combate | MVP |
+| [MR-044](#mr-044-gerar-tesouro) | Mapa | MVP |
+| [MR-045](#mr-045-consultar-as-magias) | Regras | MVP |
+| [MR-048](#mr-048-conjurar-magias-fora-do-combate) | Combate | MVP |
+| [MR-050](#mr-050-pacote-da-campanha-exportar-e-importar) | Campanha | MVP |
+| [MR-051](#mr-051-conversa-da-cena) | Sessão | MVP |
+| [MR-052](#mr-052-o-rolador-de-dados-livre) | Sessão | MVP |
+| [MR-049](#mr-049-personagens-reservados-e-links-para-assumir) | Personagem | MVP |
+| [MR-053](#mr-053-o-mestre-age-pelo-personagem-de-um-jogador) | Combate | MVP |
+| [MR-054](#mr-054-usar-a-ação-de-uma-criatura-no-turno-dela) | Combate | MVP |
+| [MR-055](#mr-055-responder-ao-efeito-extra-de-uma-criatura) | Combate | MVP |
+| [MR-056](#mr-056-mostrar-a-mesa-em-uma-tela) | Sessão | MVP |
+| [MR-057](#mr-057-ligar-o-sol-num-combate) | Combate | MVP |
+| [MR-058](#mr-058-palavras-de-interrupção-no-teste-de-um-npc) | Sessão | MVP |
+| [MR-059](#mr-059-infundir-um-item) | Personagem | MVP |
+| [MR-002](#mr-002-gerar-convite) | Campanha | MVP (pré-requisito) |
+| [MR-005](#mr-005-criar-npcs) | Personagem | MVP (pré-requisito) |
+| [MR-007](#mr-007-importar-ficha-em-pdf) | Personagem | Depois |
+| [MR-017](#mr-017-subir-de-nível) | Progressão | Depois |
+| [MR-020](#mr-020-consultar-o-livro-de-regras) | Apoio | Depois |
+| [MR-021](#mr-021-copiar-personagem) | Personagem | Depois |
+| [MR-022](#mr-022-reutilizar-npcs) | Personagem | Depois |
+| [MR-023](#mr-023-passar-ou-dividir-a-campanha) | Campanha | Depois |
+| [MR-026](#mr-026-propor-uma-raça-ou-classe-nova) | Regras | Depois |
+| [MR-027](#mr-027-ler-as-regras-de-um-pdf) | Regras | Depois |
+| [MR-046](#mr-046-o-estilo-da-mesa-recurso-por-recurso) | Regras | Depois |
+| [MR-047](#mr-047-mais-quebra-cabeças) | Sessão | Depois |
 
 ## Prioridade: MVP
 
@@ -96,13 +96,11 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 - Módulos: campaigns
 
 #### Critérios de aceite
-
 - **Dado** que estou conectado, **quando** crio a campanha "Mirathel", **então** viro o mestre dela **e** só os membros dela a veem na lista.
 - **Dado** que já sou mestre do número máximo de campanhas de uma conta (10 por padrão), **quando** crio outra, **então** nada é criado **e** o formulário mostra uma frase com o máximo (RN-30).
 - **Dado** que o servidor deixa só alguns e-mails criarem campanhas, **quando** uma conta com outro e-mail tenta criar uma, **então** ela é recusada com o motivo e a tela explica; quem entra por convite continua jogando (RN-30).
 
 #### No app
-
 - A lista em `/campaigns` mostra o papel em cada campanha ("Mestre" ou "Jogador") e o formulário "Criar campanha". Uma lista vazia explica como criar uma campanha ou entrar por convite.
 - A tela não sabe o máximo antes de o servidor recusar.
 - Ver [Arquitetura](../../architecture/campaigns.md#campaigns-and-authorization).
@@ -116,7 +114,6 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 - Módulos: characters, campaigns
 
 #### Critérios de aceite
-
 - **Dado** um convite válido para "Mirathel", **quando** o jogador abre o link e entra com o Google, **então** ele vira jogador da campanha e cria um personagem do tipo jogador, que o mestre já vê na campanha.
 - **Dado** um convite expirado, **quando** alguém abre o link, **então** vê uma mensagem clara **e** nada é criado.
 - **Dado** um visitante que não está conectado, **quando** ele abre o link do convite e entra, **então** ele ingressa nesse mesmo passo, e o token do convite não aparece em nenhum endereço que o navegador requisita.
@@ -125,11 +122,9 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 - **Dado** um jogador na campanha, **quando** ele cria o personagem, **então** o personagem começa como rascunho, e o mestre o vê na lista da campanha com o nome do jogador, a classe e a raça. O editor é o editor passo a passo da [MR-004](#mr-004-ficha-no-formato-do-pdf).
 
 #### No app
-
 - `/invite` lê o token do endereço, apaga-o na hora e oferece "Entrar para aceitar o convite" a um visitante desconectado.
 
 #### Relacionadas
-
 - RN-03: um jogador só cria um personagem novo nesta campanha quando o atual morre; o personagem morto continua no sistema (ver [Regras de negócio](regras.md)).
 - A RN-17 descreve a entrada de um jogador sem Google (ainda não construída; ver [ADR-0009](../../adr/0009-table-accounts-for-players-without-google.md)).
 - Quando o convite exige aprovação (RN-15), o jogador entra como membro pendente, cria o personagem, e ele fica pendente até o mestre aprovar ou recusar. Ver [MR-024](#mr-024-aprovar-o-personagem-do-convite).
@@ -143,7 +138,6 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 - Módulos: characters, rules
 
 #### Critérios de aceite
-
 - **Dado** um personagem completo, **quando** o jogador abre a ficha no celular, **então** vê as seções da ficha oficial (habilidades, perícias, combate, magias, equipamento) **e** os valores calculados, como modificadores, classe de armadura, pontos de vida, CD de resistência das magias e ataque mágico, vêm prontos do servidor.
 - **Dado** o "Equipamento" da ficha, **quando** o jogador o lê, **então** ele lista a armadura, o escudo, as armas e os itens, depois o equipamento do antecedente como texto ("Do antecedente: …", o de um antecedente da mesa ou o que o jogador escreveu para um antecedente "Outro" personalizado), depois as moedas. A linha de ataque de uma arma versátil mostra o dano da empunhadura em uso e, abaixo, a outra empunhadura, com as palavras do trilho do combate ("Com duas mãos, sem o escudo: 1d8 + 1").
 - **Dado** um item usado que define um valor, **quando** quem edita a ficha o escreve em "Valor com item" (separado de "Bônus manuais"), **então** a ficha mostra o maior entre ele e o valor do próprio personagem, e "Habilidade acima de 20." lê só o valor próprio.
@@ -183,7 +177,6 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
   - Uma magia sem tradução mostra o inglês, marcado "(em inglês)".
 
 #### Relacionadas
-
 - O motor de regras calcula a ficha a partir de regras como dados. Ver [ADR-0008](../../adr/0008-rules-content-as-data-pure-engine.md) e [Arquitetura](../../architecture/characters.md).
 
 ### MR-006: Ficha travada
@@ -195,7 +188,6 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 - Módulos: characters
 
 #### Critérios de aceite
-
 - **Dado** que a primeira sessão da campanha começou, **quando** o jogador tenta editar as habilidades da própria ficha, **então** o servidor recusa **e** o mestre pode editar a mesma ficha.
 - **Dado** que nenhuma sessão começou, **quando** o jogador edita a ficha, **então** a alteração é salva.
 - **Dado** um personagem criado depois da primeira sessão, **quando** o jogador edita a ficha antes da próxima sessão, **então** a alteração é salva **e**, quando a próxima sessão começa, a ficha trava.
@@ -204,7 +196,6 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 - **Dado** que a ficha do jogador está aberta quando o mestre inicia uma sessão, **quando** a sessão começa, **então** a ficha mostra "Travada" sem recarregar ("Editar ficha" dá lugar a ela).
 
 #### No app
-
 - Iniciar uma sessão trava as fichas na mesma transação. O jogador recebe uma recusa com o motivo `SHEET_LOCKED` ou `STORY_LOCKED`.
 
 ### MR-008: Pontos de interesse
@@ -216,7 +207,6 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 - Módulos: maps
 
 #### Critérios de aceite
-
 - **Dado** um mapa da campanha, **quando** o mestre cria um ponto do tipo batalha, submapa ou cena de RP, **então** o ponto aparece no mapa, escondido no início, **e** abrir o ponto leva ao encontro, ao submapa ou à cena.
 - **Dado** um mapa criado a partir de uma imagem da galeria, **quando** o mestre o cria, **então** ele começa escondido.
 - **Dado** um ponto de submapa, **quando** o mestre escolhe o destino, **então** ele pode levar a outro mapa da mesma campanha, nunca ao próprio mapa.
@@ -227,7 +217,6 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 - **Dado** um mapa que não pode ser apagado (um combate roda nele, um tesouro virou XP, um tesouro foi encontrado), **quando** o mestre olha "Apagar mapa", **então** o botão já está cinza, ainda clicável, com o primeiro motivo embaixo; se o servidor recusar mesmo assim, a pergunta diz o mesmo motivo.
 
 #### No app
-
 - No editor, escolher o tipo e clicar no mapa coloca o ponto; arrastar ou usar as setas o move; "Salvar ponto" salva o painel. No celular o mestre só move a vista, dá zoom e revela pelas listas. Ver [Design](../../design/session.md#images-shown-to-players) e [Arquitetura](../../architecture/maps/README.md#maps-points-and-tokens).
 
 ### MR-009: Mapa sem spoiler
@@ -239,13 +228,11 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 - Módulos: maps
 
 #### Critérios de aceite
-
 - **Dado** um mapa com um ponto revelado e um ponto escondido, **quando** o jogador abre o mapa, **então** só o revelado aparece **e** a resposta do servidor não contém o escondido.
 - **Dado** um mapa escondido, **quando** o jogador o pede, **então** a resposta é a mesma de um mapa que não existe ("Mapa não encontrado"); um jogador alcança só os mapas revelados e o mapa atual da sessão.
 - **Dado** uma mudança só em coisas escondidas, **quando** ela acontece durante uma sessão, **então** ela chega só ao mestre pela sessão ao vivo.
 
 #### No app
-
 - A tela do jogador mostra a trilha de submapas, "Mapas revelados" e "Pontos deste mapa". As peças que o mestre não tornou visíveis nunca chegam.
 
 ### MR-011: Iniciar a sessão
@@ -257,7 +244,6 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 - Módulos: play, campaigns, characters
 
 #### Critérios de aceite
-
 - **Dado** uma campanha com três jogadores, **quando** o mestre inicia a sessão, **então** quem está com o app aberto vê o aviso **e** o mestre pode copiar o link da sessão.
 - **Dado** o link da sessão, **quando** alguém que não é membro (ou é membro pendente) o abre, **então** vê "Peça um convite ao mestre", sem o nome da campanha, **e** não entra.
 - **Dado** que é a primeira sessão da campanha, **quando** o mestre inicia a sessão, **então** as fichas dos jogadores travam.
@@ -266,7 +252,6 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 - **Dado** um combate em andamento ou em preparação, **quando** o mestre pede para encerrar a sessão, **então** as duas confirmações dizem antes que o combate acaba junto com a sessão e não volta.
 
 #### No app
-
 - O aviso "A sessão 4 de Mirathel começou." fica sob a barra do app com "Entrar na sessão", para quem joga na campanha, fora das páginas da campanha e da sessão. Fechá-lo vale só para a aba. O app verifica as sessões abertas a cada 30 segundos enquanto a aba está visível. O aviso na tela basta: não há notificação push do navegador (RN-06).
 - Outras entradas: o link "Ao vivo" na barra, a etiqueta "Sessão ao vivo" em "Minhas campanhas" e a faixa da sessão na página da campanha.
   A faixa do mestre fica acima das três abas, então está em todas: "Encerrar sessão", "Copiar link da sessão" e "Entrar na sessão" (o único botão preenchido da página), ou "Iniciar sessão" enquanto não há nenhuma aberta. A lista das fichas com escolhas em aberto ("Iniciar mesmo assim?") abre embaixo dela.
@@ -276,7 +261,6 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 - Ver [Arquitetura](../../architecture/play/live-session.md).
 
 #### Relacionadas
-
 - RN-07: os convites têm por padrão 1 uso e 7 dias; o mestre escolhe de 1 a 20 usos e de 5 minutos a 30 dias, e pode revogar (ver [MR-002](#mr-002-gerar-convite)).
 
 ### MR-012: Acompanhar a sessão
@@ -288,7 +272,6 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 - Módulos: play, maps
 
 #### Critérios de aceite
-
 - **Dado** uma sessão ativa, **quando** o mestre move uma peça ou o sistema aplica dano ao personagem, **então** o celular do jogador mostra a mudança sem recarregar a página **e** as anotações do mestre nunca aparecem (RN-11).
 - **Dado** a sessão ao vivo, **quando** o jogador olha a metade da ficha, **então** vê os pontos de vida, os pontos de vida temporários, a classe de armadura, os dados de vida e os espaços de magia só do próprio personagem, nunca de outro jogador.
 - **Dado** que o mestre abre "Ajustar" (painel inferior no celular, diálogo no desktop), **quando** ele corrige pontos de vida, pontos de vida temporários, espaços de magia ou dados de vida, **então** o dono e o mestre veem a mudança na hora, o valor nunca passa do máximo da ficha, e depois que a sessão acaba a ficha diz "A sessão acabou" (RN-02).
@@ -305,14 +288,12 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 - **Dado** o mestre, **quando** ele precisa corrigir algo, **então** pode editar os pontos de vida de um NPC ("Dano/Cura"), desfazer a última ação e ler o registro do combate. O jogador recebe o registro só com o que ele vê (RN-20).
 
 #### No app
-
 - Num combate, a tela do jogador é o mapa primeiro, com o movimento embaixo ("Restam 9,0 m · 6 quadrados" e "Mover"), depois o cartão da vez com os próprios pontos de vida, classe de armadura e espaços de magia, depois as ações em abas; os pontos de vida das outras criaturas são palavras, nunca números (RN-20).
 - O alvo de um ataque, de uma magia ou de "Agarrar"/"Empurrar" se toca nesse mapa: a página o traz para a vista com a borda de destaque, as criaturas que o servidor oferece têm um anel, as fora de alcance ou atrás de cobertura total ficam apagadas e dizem o motivo ao toque ("Goblin 3: cobertura total"), e uma barra acima da navegação (um cartão no trilho a partir de 1024 px) diz "Escolha o alvo · Raio de Fogo" com "Escolher na lista", "Cancelar" e "Confirmar". Mísseis Mágicos e Raio Ardente pedem um toque para cada dardo ou raio ("2 de 3 dardos", "Desfazer"). "Escolher na lista" abre a lista da própria folha, o caminho do teclado e do leitor de tela.
 - Fora do combate a aba "Tokens" do mestre (embaixo do mapa) tem o interruptor "Os jogadores movem os próprios personagens", "Pôr o grupo no mapa" (uma janela, uma folha no celular: quem vem, "Em fila", "Em bloco" ou "Em arco", e o quadrado do mapa para o canto do grupo) e "Selecionar" (um toque numa peça a soma à seleção). Uma caixa na linha de cada personagem o escolhe: um escolhido é "Mover Tor" (o teclado de direções, "Quadrados por toque" de 1 a 20, "Tor vai 3 quadrados para a direita · Distância: 4,5 m" e o botão), vários são "3 selecionados" com "Mover os 3 juntos" e "Limpar seleção". O "Mover Brisa" do jogador (embaixo do mapa) é só para o próprio personagem: num computador é o mesmo painel, no cartão, e num celular abre uma tela inteira dentro da própria página da sessão, com o mapa, as setas de um quadrado e o botão (a tela fecha de vez quando um combate começa, o mapa muda, o token sai dele, o mestre tira a permissão ou a sessão acaba, e nada do que espera o jogador fica escondido por ela). Nos dois casos ele lê "Brisa andou 2 (3 m)." ou "O movimento parou antes." e o motivo quando o servidor o dá; num computador o jogador também pode arrastar o próprio token. Um toque num quadrado do mapa define o destino; o mapa desenha uma linha tracejada até o destino (no computador, com um anel em cada peça escolhida) e, depois de um movimento que parou antes, a linha andada, um X onde ia e "7,5 m · parou antes".
 - Ver [Arquitetura](../../architecture/play/live-session.md) e [Combate](../../architecture/play/combat.md#combat).
 
 #### Relacionadas
-
 - RN-02: o mestre pode corrigir pontos de vida e espaços de magia à mão durante a sessão, e tem a palavra final (ver [Regras de negócio](regras.md)).
 
 ### MR-013: Ordem dos turnos
@@ -324,7 +305,6 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 - Módulos: play, rules
 
 #### Critérios de aceite
-
 - **Dado** um combate com iniciativa definida, **quando** o jogador abre a tela do combate, **então** vê a ordem dos turnos, onde cada combatente visível está e quanto ainda pode se mover neste turno.
 - **Dado** um combate com grade, **quando** abro a economia do turno ou o mapa, **então** o movimento também aparece em quadrados ("7,5 m · 5 quadrados"; 1 quadrado = 1,5 m = 5 ft).
 - **Dado** um mapa sem grade, **quando** o mestre inicia um combate, **então** o app o leva a "Grade do mapa", onde ele define de 4 a 200 quadrados de largura; as linhas seguem a proporção da imagem. Um combate não começa sem grade.
@@ -344,7 +324,6 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 - **Dado** um turno conjunto em que um membro morreu, **quando** a rodada seguinte traz o turno do sobrevivente, **então** a Ação, a ação bônus, a reação e o movimento dele começam novos, e a linha "A vez passou para <nome>" do turno anterior some.
 
 #### No app
-
 - A vez do jogador: "Sua vez, Pensantus" com "Rodada 3 · depois de você: Toren" e o que a vez ainda tem em formas (um círculo para a Ação, um triângulo para o Bônus, um quadrado para a Reação, um caminhante para os metros que restam; cheia enquanto existe, tracejada depois de gasta). As ações são abas montadas com as opções do próprio personagem ("Ataques", "Magias" para quem conjura, uma aba com o nome da classe quando ela dá ações, "Outras" para as ações padrão); um grupo gasto é uma linha dobrada ("Ação bônus · Usada") que abre para o que ele tinha. "Mover" é a linha embaixo do mapa no celular e parte da barra da vez a partir de 1024 px, com "Encerrar turno" (uma barra acima da navegação do celular diz "Ainda tem" e as formas que restam). Fora da vez a tela diz de quem é a vez e, a partir de 1024 px, "Reação · Disponível".
 - O combate do mestre é a barra do combate (rodada, de quem é a vez, "Em seguida", o que espera, "Próximo turno"), a ordem, o mapa e a coluna "Turno / Conversa" (com "Mais do combate", uma dobra por painel), em três colunas no computador, e as abas "Turno · Ordem · Mapa" com uma barra fixa no celular (ver [Design](../../design/combat.md#the-masters-combat)).
 - Telas: o cartão do mestre tem um bloco por membro e "Encerrar a parte da Brisa"; o jogador lê "Vez de Brisa e Toren", "Vez dos Goblins", "Vez das Espadas voadoras" (o plural de um nome de duas palavras põe o substantivo e o adjetivo no plural), "Você encerrou a sua parte" e "O que a Brisa ainda tem".
@@ -352,7 +331,6 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 - Ver [Combate](../../architecture/play/combat.md#combat) e [Design](../../design/combat.md).
 
 #### Relacionadas
-
 - Cada NPC rola a própria iniciativa (RN-19); o jogador vê o estado do inimigo por uma palavra, nunca pontos de vida nem classe de armadura (RN-20); cada quadrado da grade tem 1,5 m, diagonais incluídas (RN-21). Ver [Regras de negócio](regras.md).
 - A velocidade disponível vem do motor de regras. Ver [ADR-0008](../../adr/0008-rules-content-as-data-pure-engine.md).
 
@@ -367,7 +345,6 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 #### Critérios de aceite
 
 **Ações e magias**
-
 - **Dado** um combate, **quando** a vez de Pensantus chega, **então** o jogador vê a ação, a ação bônus, a reação e o movimento disponíveis **e** as magias sem espaço de magia aparecem desativadas, cada opção com o motivo em palavras ("Ação já usada", "Sem espaço de 2º nível ou maior"), ainda no lugar e ao alcance do teclado. Fora da vez tudo fica desativado ("Não é a sua vez").
 - **Dado** a tela "O que você pode fazer", **quando** o jogador a lê, **então** ela agrupa Ação (Ataques, Magias, Ações padrão), Ação bônus, Reação e Movimento, cada um com uma palavra de estado ("Disponível", "Usada").
 - **Dado** um personagem com magias, **quando** ele abre a lista de magias na própria vez, **então** as que pode conjurar agora vêm primeiro, depois as outras; em cada grupo os truques vêm primeiro, depois por nível da magia, depois por nome em português. Escudo Arcano na vez do próprio personagem fica entre as outras com "Só fora da sua vez".
@@ -390,52 +367,43 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 - **Dado** uma troca de equipamento num combate, **quando** o mestre desfaz a última ação, **então** a troca é desfeita primeiro: a interação gratuita, a ação ou a ação extra que ela gastou voltam e a peça volta para onde estava na ficha (a classe de armadura e os ataques acompanham), e só depois a ação que está sob ela; uma ação anterior não pode ser desfeita enquanto a troca estiver lá. **E** o registro do combate mostra a troca ("Reator guardou Adaga (ação)", "(grátis)", "(ação extra)"; "(pelo mestre)" quando foi o mestre) só ao mestre e ao dono do personagem, e a linha some quando ela é desfeita. Se a ficha já não lista a peça, o desfazer diz isso e não muda nada.
 
 **Vantagem e desvantagem**
-
 - **Dado** um ataque, um ataque mágico ou teste de resistência, uma armadilha, uma dica de quebra-cabeça, um teste de cena ou uma busca por armadilhas, **quando** o servidor encontra uma circunstância que dá vantagem ou desvantagem (uma condição de qualquer das criaturas, uma criatura que não se vê, alcance longo ou um hostil a 5 ft num ataque à distância, Ataque Descuidado, Sentido de Perigo, Tática de Matilha, Esquiva, uma vantagem de um traço, de uma característica da mesa ou de um item mágico num teste de resistência contra o tipo de fonte do teste: Bravura contra medo, Ancestral Feérico contra encanto, Esperteza Gnômica em testes de Inteligência, Sabedoria e Carisma contra magia, Resiliência Anã contra veneno), **então** a rolagem usa dois d20, o mais alto ou o mais baixo vale (eles se anulam quando as duas valem), a tela lista os motivos que o jogador pode ver **e** mostra os dois dados, o que vale marcado "vale" e o outro "descartado"; com dados reais o jogador digita os dois. Um acerto a 5 ft de um alvo paralisado ou inconsciente é um acerto crítico (SRD 5.1, "Advantage and Disadvantage", Conditions).
 - **Dado** um personagem de jogador com 0 PV e morrendo, **quando** um ataque com arma ou um ataque mágico o tem por alvo, **então** o alvo conta como inconsciente: o ataque tem vantagem, um acerto a 5 ft é um acerto crítico, e um acerto soma uma falha no teste contra a morte, ou duas se for crítico (SRD 5.1, Conditions, Unconscious; Damage and Healing, Death Saving Throws).
 - **Dado** o modo sugerido, **quando** o jogador assume desvantagem, **então** dá um motivo de 1 a 120 caracteres **e** a rolagem vai com ele; **quando** quer vantagem que o servidor não sugeriu, **então** pede ao mestre com um motivo ("Pedir ao mestre"), e o mestre aprova, recusa ou define outro modo na fila. O mestre pode definir qualquer modo em qualquer rolagem, sempre com um motivo; no ataque de um NPC o cartão do mestre tem a mesma escolha "Como rolar o d20" (Normal, Vantagem, Desvantagem, a sugerida marcada), e os campos do d20 seguem o modo escolhido. Cada mudança é uma linha no registro; o motivo é lido só pelo mestre e pelo jogador do atacante (RN-20).
 
 **Dano**
-
 - **Dado** um acerto de arma com um extra disponível (Ataque Furtivo, Punição Divina com o espaço que ela gasta, Marca do Caçador, Matador de Colosso), **quando** o jogador marca os extras e rola, **então** o dano é rolado por parte (a arma, cada extra, as linhas automáticas de Fúria e Combate com Armas Grandes) **e** um acerto crítico dobra os dados de cada parte e nunca os números fixos; um extra que não vale fica desativado com o motivo; com dados reais o jogador digita uma soma para cada parte. O mestre vê o dano por parte e tira um extra com um motivo, o que devolve o uso uma vez por turno dele.
 - **Dado** Punição Divina contra qualquer alvo, **quando** o dano é rolado, **então** o dado extra para um morto-vivo ou ínfero é rolado e mostrado como uma linha igual às outras **e** o total que o jogador lê é o dano como rolado, de modo que nem as linhas nem o total dizem o que é o alvo; só o mestre lê que o dado não contou.
 - **Dado** um alvo com resistência, vulnerabilidade ou imunidade (o fogo de um tiefling, o veneno de um anão, a linhagem de um draconato, o dano físico de um bárbaro em fúria, a ficha de uma criatura), **quando** o dano acerta, **então** cada tipo passa pelos modificadores (a resistência divide ao meio, arredondando para baixo; a mesma resistência de duas fontes conta uma vez) **e** o mestre e o jogador do alvo leem cada passo, enquanto para um NPC os jogadores leem só o dano como rolado (RN-20); o mestre pode deixar uma fonte de fora quando aplica.
 
 **Bárbaro**
-
 - **Dado** um bárbaro que entra em fúria, **quando** a fúria está ativa, **então** "Em fúria" aparece ao lado do nome, as magias são recusadas, e quando o turno acaba sem ataque a uma criatura hostil e sem dano sofrido o jogador é perguntado "A sua fúria vai acabar?" ("Voltar e atacar" ou "Deixar a fúria acabar") antes de o turno passar; Marcado, Esquivando e Ataque descuidado são estados no mesmo lugar, cada um com o seu fim (SRD 5.1, Barbarian, Rage).
 - **Dado** um Berserker de nível 3 ou mais que toca em "Fúria", **quando** a tela pergunta "Entrar em frenesi?", **então** "Fúria com frenesi" começa a fúria com "Em frenesi" nela, um ataque corpo a corpo com arma é uma ação bônus em cada turno seguinte do bárbaro, e o bárbaro ganha um nível de exaustão quando a fúria acaba ("Só fúria" entra em fúria como sempre, sem exaustão); qualquer outro bárbaro não é perguntado (SRD 5.1, Barbarian, Path of the Berserker, Frenzy).
 
 **Sortudo do halfling (RN-35)**
-
 - **Dado** um halfling cujo d20 de ataque (um ataque com arma ou um truque de ataque) mostra um 1, digitado ou rolado no app, **quando** a rolagem volta, **então** a ficha pergunta "Tirou 1: rolar de novo?" antes de qualquer resultado: "Rolar de novo" rola esse d20 outra vez (no app ou digitado, RN-18) e a nova rolagem vale, mesmo que seja outro 1; "Ficar com o 1" mantém o 1 natural, um erro; com vantagem ou desvantagem a pergunta vem para o dado que mostra o 1, mesmo o que não contaria, e só esse dado é rolado de novo; um dado de Inspiração de Bardo que o halfling tem é perguntado depois dela, na nova rolagem; o resultado e o registro dizem "Sortudo: 1 → 14" (SRD 5.1, Halfling, Lucky).
 - **Dado** um halfling cujo jogador rola um d20 que mostra um 1 num teste de cena, num teste em grupo, numa busca por armadilhas (fora de um combate, ou a ação Procurar de um combate), numa tentativa de dica de quebra-cabeça, na jogada de qualquer lado de uma disputa, numa iniciativa antes de o combate começar ou de um personagem que entrou num combate em andamento, num teste contra a morte, no teste de Furtividade de um Esconder-se ou no teste de habilidade de uma Contramágica acima do nível do espaço, ou, num combate, num ataque mágico contra um alvo, num teste de resistência de um efeito ou num teste de concentração, **quando** a rolagem volta, **então** a ficha pergunta "Tirou 1: rolar de novo?" antes de qualquer resultado e nada é escrito, gasto ou fechado (a janela do teste de resistência continua aberta); a resposta funciona como num ataque (o novo d20 no app ou digitado, ou "Ficar com o 1"; um dado de um par; o dado de Inspiração de Bardo depois dela, na nova rolagem) **e** Talento Confiável conta o novo d20, não o 1; um recarregamento pergunta de novo; o personagem não rola mais nada que possa perguntar até ser respondido; uma rolagem que o mestre faz pelo halfling ali (um teste de resistência ou ataque mágico de um personagem de jogador, um teste em grupo rolado pelo jogador) pergunta também: o mestre é perguntado na própria ficha, o jogador lê a mesma pergunta e vale a primeira resposta ("Perguntas pendentes" abaixo).
 - **Dado** o halfling de um jogador cujo teste de resistência o app rola dentro da ação de outra pessoa (o teste de uma magia, o de uma armadilha, o teste de Destreza contra Repreensão Infernal), **quando** o d20 mostra um 1, **então** ninguém é perguntado: o app rola esse dado de novo sozinho e a nova rolagem vale, mesmo que seja outro 1 (com vantagem ou desvantagem, só o primeiro dado que mostra um 1); o resultado e o registro dizem "Sortudo: 1 → 14" a quem vê os dados desse teste; um NPC com a ficha de um halfling mantém o 1.
 
 **Perguntas pendentes (RN-35)**
-
 - **Dado** uma jogada que espera uma pergunta ("Tirou 1: rolar de novo?" do Sortudo ou o dado de Inspiração de Bardo), **quando** o mestre responde por o jogador, **então** a jogada é resolvida como se o jogador tivesse respondido (o d20 já rolado, o dado novo no app ou digitado, o personagem do próprio jogador), o jogador lê o resultado no combate ou na cena e o dado é gasto uma vez só; **quando** o mestre tenta em menos de 10 segundos depois que a pergunta foi feita, **então** o servidor recusa com os segundos que faltam ("Ainda é a vez de Brisa responder. Você pode responder em 3 s.") para que um jogador presente tenha a primeira chance, e a resposta do próprio jogador nunca espera; **quando** o jogador e o mestre respondem ao mesmo tempo depois disso, **então** vale a primeira resposta e a outra recebe que a jogada já foi respondida.
 - **Dado** jogadas que esperam, **quando** o mestre lê as perguntas pendentes, **então** lê todas as da mesa (as de um jogador, num combate ou fora dele, e as de um NPC), cada uma com o d20, o bônus e quem rolou; **e** o jogador lê só as suas; **e** outro jogador recebe que uma jogada que não pode responder não existe.
 
 **Avisos de turno**
-
 - **Dado** um combate na tela do jogador, **quando** o turno passa a um combatente que ele joga (o personagem ou uma de suas criaturas), **então** ele é avisado uma vez: o celular vibra onde pode, um toque curto soa (depois de qualquer primeiro toque na página), o painel do turno treme por meio segundo (um quadro parado com movimento reduzido) **e** o título de uma aba escondida diz "● Sua vez"; nada dispara ao carregar a página, na vez do mestre ou de um NPC, nem duas vezes no mesmo turno, e "Avisar na minha vez (som e vibração)" desliga o som e a vibração até a página recarregar.
 - **Dado** uma sessão aberta, **quando** o mestre toca em "Chamar a atenção" ao lado do personagem de um jogador (na ordem do combate ou no painel do grupo), **então** só esse jogador recebe o mesmo aviso (vibração onde pode, o toque, um tremor de meio segundo, "● O mestre chama você" no título de uma aba escondida, nunca "Sua vez") e lê "O mestre está chamando você.", num combate ou fora de um e mesmo quando não é a vez dele; o mestre lê "Chamado." e o botão fica desligado por 10 segundos (o servidor também recusa uma segunda chamada ao mesmo personagem dentro de 10 segundos); um jogador não pode chamar, e nada é mostrado aos outros jogadores.
 
 **Magias de área**
-
 - **Dado** uma magia de área (Bola de Fogo, Mãos Flamejantes, Relâmpago, Onda Trovejante) num combate com mapa, **quando** o jogador a conjura, **então** ele a posiciona no mapa (um ponto para uma esfera, uma direção para um cone, uma linha ou um cubo) **e** o servidor diz quem está dentro, aliados e o conjurador incluídos, com a cobertura que cada um tem **a partir do ponto de origem**, que conta só para um teste de resistência de Destreza (RN-21).
 - **Dado** que ninguém que o conjurador vê está dentro da área, **quando** ele confirma, **então** o app diz que a magia ainda gasta o espaço e a ação e pergunta de novo ("Conjurar mesmo assim" ou "Mudar o local"). Sem mapa a lista fica e o app só acrescenta a confirmação "Ninguém está marcado".
 - **Dado** uma criatura escondida na área, **quando** a magia é conjurada, **então** ela é atingida como qualquer outra, e o que isso faz com o esconderijo dela é a regra da mesa "Criaturas escondidas atingidas por uma área" (RN-10, RN-24). Com "Perguntar a cada vez", toda magia de área que um jogador conjura segura o turno até o mestre responder ("Esperando o mestre"), haja ou não uma criatura escondida na área, de modo que a espera não revela nada; o mestre vê a área da última magia no mapa dele e responde com "Revelar", "Manter escondidas" ou, sem nenhuma atingida, "Sem escondidas".
 
 **Magias que leem pontos de vida, e trazer os mortos de volta**
-
 - **Dado** uma magia que lê pontos de vida (Sono, Leque Cromático, Palavra de Poder Atordoar e Matar, Estabilizar, Cura Completa), **quando** ela é conjurada, **então** o servidor a resolve com os pontos de vida reais dos alvos, com o total dos dados rolado no app ou digitado **e** o jogador continua vendo só "Ileso", "Ferido" ou "Muito ferido" (RN-20): o conjurador vê a própria rolagem e quem foi afetado ("O Goblin 1 adormeceu. Sem efeito no Capitão Goblin."), nunca os pontos de vida de um alvo. O mestre vê o total, os pontos de vida de cada criatura e a ordem, e pode mudar as condições.
 - **Dado** uma criatura que morreu no último minuto (10 rodadas num combate) e está ao alcance do toque, **quando** um clérigo ou paladino conjura Revivificar nela com um espaço de 3º nível e marca que tem os diamantes, **então** a criatura volta com 1 PV **e** o espaço, a ação e os diamantes são gastos **e** a lista do jogador só mostra criaturas que a magia alcança agora, sem motivo para as outras (o mestre lê os motivos e tem a chave "Revivificar não funciona nesta morte"). Fora de combate o mestre confirma "Faz menos de 1 minuto" antes de qualquer coisa ser gasta.
 - **Dado** um personagem morto, **quando** o mestre do jogo toca em "Reviver", **então** ele volta com 1 PV, sem estar inconsciente e com os testes contra a morte zerados, no combate mantém o lugar na ordem e age no próximo turno dele **e** o app recusa, nomeando o outro personagem, enquanto o jogador tem outro vivo (RN-03).
 
 **Reações, condições e morte**
-
 - **Dado** uma reação que um jogador pode tomar (Escudo Arcano, Esquiva Sobrenatural, Repreensão Infernal, Contramágica, Palavras de Interrupção, Desviar Projéteis, Queda Suave, Queda Lenta, o ataque de oportunidade) ou um teste de concentração, **quando** a janela abre, **então** o turno espera e o jogador responde num diálogo ("Você foi atingido: usar Escudo Arcano?", "Concentração em risco…") com "Deixar passar" e o botão de uso; Escape passa e nunca decide um teste de concentração. Uma reação respondida no assento do próprio jogador entra no registro como do jogador, mesmo com "Usar pelo jogador" e "Deixar passar pelo jogador" à mostra; "(respondido pelo mestre)" aparece só quando o mestre respondeu. O jogador da reação de um NPC lê "Esperando o mestre" (RN-31). A fila do mestre fica acima do cartão da vez enquanto uma janela segura a mesa, então a resposta está na primeira tela, e "Próximo turno" fica bloqueado com o motivo escrito. O teste de concentração diz o modo dele em palavras e, com dados físicos, pede os dois d20 quando o modo tem dois. O ataque de oportunidade é a ação de texto sob "Sua reação" e gasta a reação.
 - **Dado** disputas (agarrar, empurrar, escapar, Esconder-se, Ajudar, testes em grupo), **quando** o jogador as usa, **então** elas seguem o SRD: agarrar e empurrar substituem um ataque e são decididos por Força (Atletismo) contra Força (Atletismo) ou Destreza (Acrobacia); escapar é uma ação contra quem agarra ou uma CD fixa; quem agarra arrasta à metade da velocidade; Esconder-se compara o total de Furtividade com a Percepção passiva de cada criatura (um empate mantém o escondido notado); Ajudar dá vantagem a um teste ou a um ataque; um teste em grupo passa quando pelo menos metade dos pedidos passa. Uma disputa espera numa janela de reação ("Esperando o mestre" ou "Esperando <nome>"). Um jogador nunca lê os números de um NPC, a CD de escapar nem quem notou um escondido.
 - **Dado** que o mestre pede a um, alguns ou todos os personagens um teste de perícia, um teste de habilidade ou um teste de resistência fora de um combate, **quando** ele o envia, **então** cada rolagem é julgada sozinha, a menos que ele escolha um teste em grupo, só os personagens pedidos leem o pedido, e o mestre marca quem está surpreso.
@@ -444,24 +412,20 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 - **Dado** o personagem de um jogador com 0 PV, ainda fazendo testes contra a morte, no turno dele com o teste ainda não rolado, **quando** o jogador está ausente e o mestre do jogo lê "Teste contra a morte de Brisa", **então** ele o rola ("Rolar no app" ou "Digitar o resultado", pelo modo de dados da mesa) e as contagens andam, **e** o turno não passa antes de ele ser rolado ("Próximo turno" fica tracejado e a barra diz "Falta o teste contra a morte"; o servidor também recusa, MR-053); o cartão nunca aparece para um NPC nem para um personagem estável, e os outros jogadores nunca leem o resultado (RN-03, RN-24).
 
 **Turno do mestre e o registro**
-
 - **Dado** a vez de um NPC, **quando** o mestre a joga, **então** o cartão "Ações do Capitão Goblin" mostra pontos de vida, classe de armadura, velocidade e o ataque com o campo "Alvo", que começa na criatura hostil mais próxima ao alcance (um personagem de jogador, para um NPC; a primeira da ordem entre iguais), depois na hostil mais próxima fora do alcance, e nunca num aliado, a menos que não exista outra criatura; acompanha o NPC quando ele se move, até o mestre escolher um alvo à mão, e mantém a lista na ordem do servidor; "Rolar ataque" funciona no app ou digitado ("Acertou contra CA 18 do Toren"), e "Aplicar 5 de dano" / "Não aplicar" (que pergunta "Descartar o dano de 5?"). Enquanto há dano sem aplicar, "Próximo turno" pergunta "Há dano sem aplicar. Passar o turno mesmo assim?". A classe de armadura é só do mestre.
 - **Dado** a vez de um personagem de jogador que ainda não agiu (sem Ação, sem ação bônus, sem movimento gasto), **quando** o mestre toca em "Próximo turno", **então** o app pergunta no lugar "Passar a vez de Toren, que ainda não agiu?" com "Cancelar" e "Passar a vez" (um turno passado não volta); a vez de um NPC, de um personagem que agiu e de um personagem a 0 pontos de vida não perguntam: o teste contra a morte é a vez inteira dele, então depois de feito "Próximo turno" passa na hora.
 - **Dado** o registro do combate, **quando** qualquer pessoa o lê, **então** ele mostra as rodadas, as mais recentes primeiro, como cada público pode lê-las, com o cabeçalho "Em andamento desde 20:05". O mestre desfaz a última ação pelo nome ("Desfazer o ataque do Capitão Goblin ao Toren (5 de dano)?").
 
 **Descansos e recursos de classe**
-
 - **Dado** que o mestre faz um descanso curto ou longo, **quando** ele confirma a lista do que volta, **então** os recursos recarregam como o SRD diz; um jogador gasta dados de vida por tamanho de dado ao fim de um descanso curto (com um bardo no grupo, o primeiro dado de cada descanso curto também traz o dado de Canção de Descanso).
 - **Dado** Cura pelas Mãos, Conjuração Flexível, Metamagia e Inspiração de Bardo, **quando** o jogador os usa, **então** cada um tem a própria ação. O dado de Inspiração de Bardo é usado depois do d20 e antes do resultado, num teste de habilidade, num ataque com arma ou mágico contra um alvo, ou num teste de resistência que o jogador rola (incluindo a busca por armadilhas, a tentativa de dica de quebra-cabeça, o teste de resistência de um efeito e o teste de concentração); testes de resistência que o app rola por um alvo não perguntam. Cura pelas Mãos num morto-vivo ou constructo não faz nada e nunca diz o motivo.
 
 #### No app
-
 - O servidor calcula a economia, as opções e o motivo de cada opção desativada; o app só as desenha. Ver [Combate](../../architecture/play/combat.md#combat), [Regras e combate](../../architecture/rules-combat.md#spell-details), [Ataques e dano](../../architecture/play/attacks-and-damage.md), [Conjuração](../../architecture/play/casting.md), [Reações](../../architecture/play/reactions.md) e [Design](../../design/combat.md).
 - No celular as folhas de ataque e de conjuração são painéis inferiores; no desktop, diálogos. A partir de 1024 px o turno é uma faixa compacta com "Encerrar turno" à direita.
 - "Atacar" e "Conjurar" num combate com mapa pedem o alvo no mapa primeiro (os mesmos alvos, alcance, cobertura e desvantagem da lista da folha: "Longe: desvantagem" é dito no token, não apagado); "Confirmar" abre a folha na rolagem com o alvo nomeado ("Adaga em Goblin 1"), e "Escolher na lista" a abre na lista de alvos. Uma magia de área, sobre o conjurador ou sem alvo mantém a sua folha; as folhas do mestre e o ataque de oportunidade também.
 
 #### Relacionadas
-
 - RN-02: o mestre pode corrigir pontos de vida e espaços de magia à mão (ver [Regras de negócio](regras.md)).
 - Dados (RN-18): o mestre escolhe como a campanha rola (cada jogador escolhe, todos no app, ou todos com os próprios dados) em "Regras da mesa" e vê o resultado em "Dados", na aba "Regras"; cada jogador mantém a própria preferência, na página da campanha. Com um dado físico o jogador digita a soma dos dados e o app soma o modificador. As rolagens de combate seguem essa regra.
 - O jogador vê se acertou ou errou e o dano, não a classe de armadura nem a rolagem do NPC (RN-20).
@@ -476,7 +440,6 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 - Módulos: maps, play, rules
 
 #### Critérios de aceite
-
 - **Dado** uma cena de RP com as ações que o mestre escolheu para ela, **quando** o jogador abre a cena, **então** vê a lista de ações que o mestre escolheu, cada rolagem com o bônus do próprio personagem já calculado (por exemplo Investigação) **e** as habilidades que só funcionam em combate não aparecem. O jogador também lê o nome e a descrição do ponto e a Percepção, a Investigação e a Intuição passivas dele.
 - **Dado** um combate (MR-013, MR-014), **quando** o jogador vê as ações possíveis, **então** o sistema decide essa lista, pelas regras de D&D, nunca o mestre. A cena de RP é o único lugar em que o mestre escolhe a lista.
 - **Dado** que o mestre escolhe as ações no ponto de cena do mapa, **quando** ele acrescenta uma, **então** ela é uma perícia, um teste de habilidade ou um teste de resistência, com um nome opcional (até 60 caracteres) e uma CD opcional (1 a 30); uma cena guarda no máximo 20 ações e nada só de combate. A lista pode ser reordenada, editada e removida.
@@ -507,7 +470,6 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 - **Dado** o teste em grupo ("Teste em grupo"), **quando** o mestre o pede, **então** ele pede à mesa uma perícia, nunca uma ação de cena, e por isso uma ação escondida não é oferecida nem nomeada por ele.
 
 #### No app
-
 - Editor: "Ações da cena" e "Imagens da cena" do painel do ponto (miniaturas em ordem com ↑ ↓ e "Tirar da cena", que mantém a imagem na galeria; "Escolher da galeria"; "Gerar imagem com IA", cuja imagem entra na lista; "N de 8").
 - Sessão: o mestre abre a "Cena de RP" na aba "Cena" ("Abrir cena", "Trocar cena", "Fechar cena"; abrir uma cena leva para a aba). A cena aberta é um cartão só: "Em cena" (uma linha por NPC), "Imagens da cena" (miniaturas; um toque mostra uma, a imagem do mapa inteiro pergunta antes; a que está à mostra leva "À mostra"; o bloco tracejado "Da galeria" e "Parar de mostrar"), "Ações e rolagens" (uma linha por ação, cada rolagem num chip que abre a fórmula e o Passou / Não passou; "Teste em grupo" no cabeçalho), "Pistas" e os "Ganchos e anotações", dobrados. No celular as partes dobram. O jogador tem o bloco "Cena" com o bônus dele e "Rolar".
 - Quem vê o quê (RN-10): a primeira linha da cena aberta diz "Aberta desde 20:20 para" com os jogadores que estão nela em chips (uma contagem e as iniciais sobrepostas a partir de quatro) e "Quem está na cena", que abre o seletor de jogadores (uma folha no celular); embaixo, quem está fora ("Toren não está nesta cena.") e, numa cena aberta só para alguns jogadores, o interruptor "Os jogadores podem entrar"; quando um jogador entra por conta própria a linha diz "Toren entrou na cena às 20:41.". Cada ação tem um olho ("Escondida": os jogadores nunca a recebem nem as rolagens dela).
@@ -515,12 +477,10 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 - Ver [Cenas e palco](../../architecture/play/scenes-and-stage.md).
 
 #### Relacionadas
-
 - Numa cena de RP o mestre escolhe as ações possíveis e o jogador vê o que pode fazer com o próprio bônus; em combate o sistema decide. Ver [Regras de negócio](regras.md) e [ADR-0008](../../adr/0008-rules-content-as-data-pure-engine.md).
 - As cenas têm testes de perícia, testes de habilidade e testes de resistência; magias e habilidades não fazem parte delas.
 
 #### Dúvidas
-
 - Um pacote exportado com uma ação escondida a traz de volta escondida. É isso que o mestre quer quando compartilha uma campanha com outro mestre?
 
 ### MR-016: Dar XP
@@ -532,7 +492,6 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 - Módulos: progression
 
 #### Critérios de aceite
-
 - **Dado** uma campanha no modo por inimigos e dois goblins derrotados (50 XP cada), **quando** o encontro termina, **então** os 100 XP são divididos entre os quatro personagens do grupo, 25 para cada. Um resto é arredondado para baixo, perdido e informado ("2 XP se perdem na divisão").
 - **Dado** uma campanha por inimigos, **quando** o combate termina, **então** o mestre usa o nível de desafio (ND) do NPC ou digita o XP (os dois jeitos contam igual) **e** escolhe quem recebe a divisão. Só personagens de jogador vivos recebem XP.
 - **Dado** o fim de um combate, **quando** o resumo mostra "Experiência do combate", **então** "Dar 116 XP a cada um" o dá, e "Agora não" deixa a linha "XP do combate ainda não dado". O XP de um encontro não pode ser dado duas vezes.
@@ -550,12 +509,10 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 - **Dado** a página da campanha, **quando** qualquer pessoa abre "Experiência", **então** vê o histórico de concessões. A ficha mostra o XP como um bloco só de leitura e "Pode subir de nível", também na lista do grupo.
 
 #### No app
-
 - A página da campanha do jogador atualiza quando abre ou quando a aba volta ao primeiro plano; não acompanha a sessão ao vivo. A página do mestre acompanha enquanto uma sessão está aberta.
 - Ver [Arquitetura](../../architecture/progression.md#progression-module-xp-and-milestones).
 
 #### Relacionadas
-
 - Como o XP é dado: o ND ou o XP digitado, o mestre decide quem recebe, o arredondamento para baixo, o aviso de subida de nível para mestre e jogador, e o histórico para todos. Ver [RN-09](regras.md) e [RN-12](regras.md).
 - O que cada personagem ganha ao subir de nível vem do motor de regras. Ver [ADR-0008](../../adr/0008-rules-content-as-data-pure-engine.md).
 
@@ -568,7 +525,6 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 - Módulos: campaigns (o documento); maps e characters (as imagens, os mapas e as fichas para onde os links apontam)
 
 #### Critérios de aceite
-
 Só o mestre do jogo vê o documento.
 
 - **Dado** o documento da campanha, **quando** o mestre do jogo escreve texto, acrescenta uma imagem da galeria e um link para um mapa e para uma ficha, **então** o documento mostra a imagem **e** o link abre o mapa ou a ficha num diálogo, sem sair do documento.
@@ -578,7 +534,6 @@ Só o mestre do jogo vê o documento.
 - **Dado** um link para um mapa, **quando** ele abre, **então** o diálogo mostra o mapa inteiro com todos os pontos (os escondidos marcados "Escondido"), a legenda, "Mapa atual da Sessão N" quando a sessão aberta está nesse mapa, e "Abrir no editor de mapas".
 
 #### No app
-
 - Links: `[texto](map:<id>)`, `[texto](character:<id>)` e `![legenda](image:<id>)`. O servidor guarda o texto como enviado; o app resolve cada link com a autorização de sempre.
 - Telas: `/campaigns/:id/document` e a linha "Documento da campanha" na aba "Preparação" da página da campanha. Ver [Design](../../design/session.md#campaign-document-and-gallery) e [Arquitetura](../../architecture/campaigns.md#campaign-document).
 
@@ -591,7 +546,6 @@ Só o mestre do jogo vê o documento.
 - Módulos: maps
 
 #### Critérios de aceite
-
 Limites: JPEG, PNG ou WebP, até 10 MB por imagem, 300 imagens e 500 MB por campanha.
 
 - **Dado** o mestre na galeria, **quando** ele envia uma imagem JPEG, PNG ou WebP de até 10 MB, **então** ela aparece na galeria **e** o arquivo guardado não tem nenhum metadado do original (EXIF). Uma imagem com pixels demais é recusada.
@@ -602,7 +556,6 @@ Limites: JPEG, PNG ou WebP, até 10 MB por imagem, 300 imagens e 500 MB por camp
 - **Dado** um formulário que precisa de uma imagem ("Novo mapa", o editor de documento, "Mostrar imagem"), **quando** o mestre abre o seletor, **então** ele escolhe uma imagem ou envia uma nova e a escolhe na hora.
 
 #### No app
-
 - `/campaigns/:id/gallery` e o painel "Galeria" na aba "Preparação" da página da campanha ("12 de 200 imagens", as 6 imagens mais novas, "Enviar imagem" e "Ver todas as 12 imagens"), só para o mestre. Veja [Design](../../design/session.md#campaign-document-and-gallery) e [Arquitetura](../../architecture/maps/images.md).
 
 ### MR-024: Aprovar o personagem do convite
@@ -614,7 +567,6 @@ Limites: JPEG, PNG ou WebP, até 10 MB por imagem, 300 imagens e 500 MB por camp
 - Módulos: campaigns, characters
 
 #### Critérios de aceite
-
 Cada convite escolhe se exige aprovação, e uma recusa apaga o personagem e a participação.
 
 - **Dado** que sou mestre de "Mirathel", **quando** gero um convite, **então** posso marcar "Exigir aprovação do mestre" **e**, desmarcado, quem aceita entra na hora.
@@ -632,7 +584,6 @@ Cada convite escolhe se exige aprovação, e uma recusa apaga o personagem e a p
   Um convite que exige aprovação, ou que não é mais válido, não muda nada.
 
 #### No app
-
 - Um membro pendente só pode fazer o que o fluxo precisa; para todo o resto o servidor responde como se a campanha não existisse para ele.
 - A campanha mostra "Esperando a aprovação do mestre" para o jogador pendente.
   A seção "Personagens" do mestre lista "Esperando aprovação", e a ficha tem "Aprovar personagem" e "Recusar personagem" (confirmada com "Confirmar recusa").
@@ -642,7 +593,6 @@ Cada convite escolhe se exige aprovação, e uma recusa apaga o personagem e a p
 - Veja [RN-15](regras.md), [Arquitetura](../../architecture/campaigns.md#pending-member) e [Modelo de dados](../../data/README.md#modules-and-tables).
 
 #### Relacionadas
-
 - Estende a [MR-003](#mr-003-entrar-pelo-convite): o personagem nasce pendente de aprovação (veja [Ciclo de vida do personagem](regras.md#ciclo-de-vida-da-ficha), RN-01).
 - Estende a [MR-002](#mr-002-gerar-convite): o mestre escolhe, por convite, se ele exige aprovação.
 
@@ -655,7 +605,6 @@ Cada convite escolhe se exige aprovação, e uma recusa apaga o personagem e a p
 - Módulos: play, maps
 
 #### Critérios de aceite
-
 - **Dado** uma sessão aberta, **quando** o mestre mostra uma imagem da galeria, **então** todos na sessão a veem na hora, sem recarregar, **e** o mapa atual continua lá; **quando** o mestre para de mostrá-la, a imagem some da tela dos jogadores.
 - **Dado** que a sessão acabou ou o mestre parou de mostrar a imagem, **então** os jogadores deixam de receber o ID da imagem, e um jogador não consegue baixá-la.
 - **Dado** uma imagem que o mestre quer que os jogadores continuem vendo, **quando** ele liga "Deixar com os jogadores" e depois para de mostrar ou troca a imagem, **então** ela fica com os jogadores, numa lista "Imagens que o mestre deixou" na página da sessão deles, até o mestre removê-la ("Tirar"); a lista pertence à campanha e sobrevive ao fim da sessão.
@@ -668,7 +617,6 @@ Cada convite escolhe se exige aprovação, e uma recusa apaga o personagem e a p
 - **Dado** uma imagem com "Deixar com os jogadores" ligado, **quando** ela deixa de ser mostrada, **então** ela fica só com os jogadores que estavam na audiência dela (a mesa toda, ou esses jogadores); a lista que os outros jogadores leem não a tem, a rota da imagem responde 404 a eles e as telas deles não ouvem nada dela; "Tirar" funciona como antes. Deixar uma imagem de novo, com outra audiência, guarda a mais ampla: quem já a tinha continua com ela e os jogadores novos a recebem também; só "Tirar" a estreita. Um "Mudar quem vê" para a lista das imagens deixadas fica para depois: a audiência de uma imagem deixada não muda até ela ser tirada.
 
 #### No app
-
 - Uma imagem por vez, independente do mapa atual; uma sessão nova começa sem nenhuma.
   Apagar a imagem da galeria para de mostrá-la e a tira da lista.
   O nome da imagem é o nome do arquivo enviado e aparece para os jogadores como legenda, então o mestre pode renomeá-la antes de mostrar.
@@ -980,7 +928,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
   - O mestre vê o rótulo "Teatro da mente" e o cartão "Ações do …" com "Gastar movimento" (em passos de 1,5 m); o jogador vê "Combate sem mapa" e uma folha "Gastar movimento" com "Depois restam 3,0 m", que é só uma prévia do número do servidor.
 
 #### As telas
-
 - **"Conteúdo da mesa"** (`/campaigns/:id/content`, a partir do painel "Conteúdo da mesa" da campanha): o mestre, num notebook, vê os cinco tipos com contagens (arquivados incluídos), "7 de 1000 entradas", busca, "Mostrar" (Todas, Em uso, Sem fichas, Arquivadas) e linhas com o estado em palavras ("Em uso por 2 fichas", "Arquivado · 1 ficha usa").
   Uma campanha vazia diz "Nada cadastrado ainda." e que o SRD continua valendo.
   No celular o mestre só lê e arquiva.
@@ -1028,7 +975,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 **Fora do escopo:** copiar conteúdo para outra campanha (MR-026), monstros e itens mágicos próprios, talentos fora do SRD, flanquear e a grade hexagonal.
 
 #### Relacionadas
-
 - [RN-23](regras.md), [RN-24](regras.md), [RN-25](regras.md); ADR-0017 (combate sem grade), ADR-0018 (conteúdo da mesa).
 - [MR-040](#mr-040-subir-de-nível-pela-ficha) (subida de nível), [MR-045](#mr-045-consultar-as-magias).
 
@@ -1041,7 +987,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - Módulos: rules, maps
 
 #### Critérios de aceite
-
 - **Dado** que sou mestre de "Mirathel", **quando** peço uma masmorra com um tamanho (de 21 a 121 quadrados de lado, ou o que eu digitar), o formato (sem forma, anel, cruz, em L, elipse, losango), o tamanho das salas, o jeito dos corredores (labirinto, sinuosos ou retos), a quantidade e o tipo das portas e as escadas, **então** o app gera um mapa conectado com salas, corredores, portas e escadas: dá para chegar a todas as salas.
 - **Dado** o mesmo tamanho, as mesmas opções e a mesma semente, **quando** gero duas vezes, **então** o resultado é o mesmo.
 - **Dado** uma masmorra gerada, **quando** ela vira um mapa, **então** é um mapa da campanha como os outros, escondido dos jogadores (RN-10) e com a névoa de guerra ligada.
@@ -1052,7 +997,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - **Dado** a imagem gerada, **quando** os jogadores a veem, **então** ela tem só chão e paredes: as portas são desenhadas por cima, a partir da camada, e nenhum número de sala aparece.
 
 #### No app
-
 - O gerador é determinístico e foi escrito em sala limpa (ADR-0015): o código e os dados dele nunca são copiados de uma fonte com licença não comercial.
   Veja [O gerador de masmorras](../../architecture/rules-maps.md#dungeon-generator) e [O mapa de uma masmorra gerada](../../architecture/maps/dungeons.md#generated-dungeon-maps).
 - **"Gerar masmorra"** (`campaigns/:id/maps/dungeon`, a partir do botão ao lado de "Novo mapa" no painel Mapas; só para o mestre, e no celular a página diz "Gerar masmorra é no notebook."):
@@ -1088,14 +1032,12 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - Módulos: play, maps, notes
 
 #### Critérios de aceite
-
 - **Dado** uma cena de RP no mapa, **quando** o mestre escreve nela os ganchos, as pistas e o que dizer, **então** só o mestre vê essas anotações.
 - **Dado** uma pista numa cena, **quando** o mestre a revela para os jogadores que escolhe, **então** ela aparece para esses jogadores **e** nas anotações deles ([MR-030](#mr-030-anotações-do-jogador)).
 - **Dado** uma pista não revelada, **quando** um jogador abre a cena ou a lista de anotações, **então** o servidor não envia nem a pista nem o nome dela (RN-10).
 - **Dado** uma cena sem ações, **quando** o mestre a abre, **então** ela abre, e os jogadores a veem.
 
 #### No app
-
 - **Ganchos** ("Ganchos e anotações"): Markdown de até 4.000 caracteres, só num ponto de cena, salvo com o ponto ("Salvar ponto").
 - **Pistas** ("Pistas"): de 1 a 500 caracteres cada, no máximo 30 por cena ("30 de 30" e a frase do limite), ordenadas com ↑ ↓, editadas no lugar e removidas com uma pergunta no lugar ("Voltar" com o foco).
   Cada uma mostra quem a tem ("Todos", "Só Brisa" ou "Ninguém ainda").
@@ -1118,14 +1060,12 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - Módulos: notes, maps, play
 
 #### Critérios de aceite
-
 - **Dado** que estou na campanha, **quando** escrevo uma anotação na página da sessão ou na ficha, **então** só eu vejo a anotação **e** ela fica guardada para a próxima sessão.
   O mestre e os outros jogadores nunca a leem, e apagar a minha conta a apaga.
 - **Dado** uma cena que já descobri (revelada ou aberta), **quando** marco a anotação com ela, **então** a anotação mostra a cena.
 - **Dado** uma cena que ainda não descobri, **quando** abro a lista de cenas para marcar, **então** ela não aparece, e o nome dela nunca chega ao meu celular.
 
 #### No app
-
 - Uma anotação tem de 1 a 2.000 caracteres, no máximo 300 por jogador por campanha.
   Só um jogador ativo tem anotações.
 - A lista também traz as pistas que o mestre revelou ("Pista do mestre", só para leitura, fora dos 300), da mais nova para a mais antiga, com um filtro por cena.
@@ -1140,7 +1080,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - Veja [Arquitetura](../../architecture/notes.md).
 
 #### Relacionadas
-
 - Uma pista revelada pela [MR-029](#mr-029-ganchos-e-pistas-da-cena) aparece nas anotações do jogador.
 
 ### MR-031: NPCs na cena
@@ -1152,7 +1091,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - Módulos: play, maps
 
 #### Critérios de aceite
-
 - **Dado** uma cena de RP aberta, **quando** o mestre põe o retrato de um NPC (da galeria) na cena, **então** os jogadores o veem entrar, ao vivo.
 - **Dado** um NPC na cena, **quando** o mestre o tira, **então** ele sai da imagem dos jogadores, ao vivo.
 - **Dado** um NPC que ainda não entrou, **quando** um jogador consulta a sessão, **então** o servidor não envia nem o retrato nem o nome.
@@ -1171,7 +1109,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - **Dado** um NPC escondido, **quando** o mestre conjura uma magia por ele fora do combate, **então** a conjuração é só do mestre e nenhum jogador pode mirar nele, nem pelo lugar no palco; as conjurações que ele fez à vista saem da lista dos jogadores enquanto ele está escondido e voltam quando é mostrado.
 
 #### No app
-
 - O palco comporta até 4 NPCs por sessão, em ordem, com quem está falando; fechar ou trocar a cena o esvazia.
   Um NPC escondido no combate pode entrar na cena sem ser revelado na ordem do combate.
   Veja [Arquitetura](../../architecture/play/scenes-and-stage.md#npcs-on-stage).
@@ -1181,7 +1118,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
   Os jogadores veem o palco com recortes sem caixa e quem fala em destaque; o palco some quando vazio.
 
 #### Relacionadas
-
 - Usa as imagens da [galeria](#mr-019-galeria-de-imagens), como a [MR-028](#mr-028-mostrar-uma-imagem-aos-jogadores).
 
 ### MR-032: Destaques do combate
@@ -1193,7 +1129,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - Módulos: play
 
 #### Critérios de aceite
-
 - **Dado** um combate que termina, **quando** o mestre o encerra, **então** a mesa vê cinco categorias, "Mais dano causado", "Mais cura", "Tanque", "Golpe final" e "Acertos críticos", cada uma com o seu número e todos que empataram; uma categoria em que todos têm 0 fica de fora.
 - **Dado** um golpe de 28 de dano num goblin com 7 PV, **quando** os destaques são calculados, **então** ele conta 7: só os PV que de fato saíram. Os PV temporários que absorveram dano contam como dano causado e sofrido.
 - **Dado** um bruxo que acertou um goblin com um truque por 5 no seu turno e respondeu ao turno de outra criatura com Repreensão Infernal por 10, **quando** os destaques ou o resumo da sessão são calculados, **então** o dano causado dele é 15: o dano causado fora do turno da criatura (uma reação, um ataque de oportunidade, o dano posterior de uma zona ou de um efeito) conta para a criatura que o causou.
@@ -1208,7 +1143,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - **Dado** a página de uma sessão encerrada, **quando** alguém que não é membro, ou um endereço com um número que não é número, a abre, **então** vê uma página genérica que não nomeia a campanha; **e** um membro que pede um número que a campanha não tem lê "Não há Sessão 9" com um link para a última sessão.
 
 #### No app
-
 - **Fim do combate.** O resumo do combate do mestre tem "Destaques do combate" e a tabela "Números de cada jogador".
   O jogador vê o cartão "O combate acabou", com "Você" e "Seu resultado" (os cinco números do próprio personagem, zeros incluídos).
 - **Fim da sessão.** O mestre cai em "Sessão encerrada" com os números, "Resumo da sessão" e a tabela por jogador, e "Voltar à campanha".
@@ -1218,7 +1152,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - **Sessões anteriores.** A página `/campaigns/<id>/sessions/<number>` desenha o mesmo corpo da tela de fim de sessão; "Sessão 4 em andamento" leva à sessão ao vivo, e o mestre vê "Não houve combate nesta sessão." quando não houve combate.
 
 #### Relacionadas
-
 - [MR-041](#mr-041-tesouros-e-xp-por-ouro): o tesouro que alimenta "Mais tesouro encontrado".
 - Veja [Arquitetura](../../architecture/play/highlights-and-summary.md#combat-highlights) e [Arquitetura](../../architecture/play/highlights-and-summary.md#session-summary).
 
@@ -1231,7 +1164,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - Módulos: maps
 
 #### Critérios de aceite
-
 - **Dado** um mapa com grade, **quando** o mestre abre "Imprimir com a grade", **então** ele vê a tela "Imprimir o mapa" com o quadrado de 2,54 cm (uma polegada) e papel A4, e a contagem de folhas: 30 × 20 quadrados dão 76,2 × 50,8 cm, em 9 folhas A4.
 - **Dado** a tela de impressão, **quando** o mestre muda o tamanho do quadrado (de 1 a 10 cm, com vírgula ou ponto) ou o papel (A4, A3, A2, A1, Carta ou Ofício, o brasileiro de 21,6 × 33 cm), **então** o resumo, a prévia das folhas e "As contas" (uma linha por papel, nas duas orientações) mudam na hora; a orientação é a que usa menos folhas, paisagem em caso de empate. Com 2 cm em A3, são 3 folhas em retrato.
 - **Dado** um mapa maior que uma página, **quando** o mestre imprime, **então** o mapa é dividido em folhas com margem de 1 cm e sobreposição de 1 cm, com a grade alinhada entre elas, cada folha com o rótulo de onde colar ("Página B2 · cole à direita da B1 e abaixo da A2") e uma régua de 5 cm para conferir a escala.
@@ -1242,12 +1174,10 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - **Dado** a impressão, **então** saem só a imagem e a grade: pontos, marcas e tokens ficam de fora.
 
 #### No app
-
 - Roda só no navegador, com estilos de impressão e a impressão ou o salvar como PDF do próprio navegador. A tela pede escala de 100% e sem cabeçalhos e rodapés, porque o navegador pode encolher a página; a régua de 5 cm em cada folha deixa o mestre conferir.
 - Veja [Design](../../design/maps.md#printing-pagesmapsmap-print).
 
 #### Relacionadas
-
 - [RN-21](regras.md).
 
 ### MR-034: Movimentos especiais
@@ -1259,7 +1189,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - Módulos: play, rules
 
 #### Critérios de aceite
-
 - **Dado** um personagem com Força 16, **quando** ele salta, **então** o app mostra o alcance do salto em distância e altura, calculado a partir da Força (16 pés de comprimento e 6 pés de altura com corrida, metade de cada um parado), e desconta a distância do movimento.
 - **Dado** um monge que usou Passo do Vento, ou um Ladino Ladrão com Andarilho de Telhados, **quando** ele salta, **então** a distância do salto é dobrada no turno, ou o salto em distância com corrida ganha o modificador de Destreza em pés.
 - **Dado** um quadrado marcado como terreno difícil, **quando** o personagem entra nele, **então** cada quadrado custa o dobro do movimento, e a Disparada continua funcionando junto.
@@ -1274,7 +1203,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - **Dado** um movimento, **quando** o mestre o desfaz, **então** as ofertas que ele causou vão junto.
 
 #### No app
-
 - **Página de mover.** "Mover" mostra todo quadrado alcançável, o custo de cada quadrado, o motivo de um quadrado ser recusado e quem pode provocar; tem "Saltar" com a distância e a altura que o servidor permite.
 - **Cobertura na tela.** A lista de alvos diz a cobertura e a origem dela ("Meia cobertura (do mapa)", "Três quartos (marcada pelo mestre)") e deixa de fora quem uma parede cobre por inteiro; a ordem do mestre tem "Marcar cobertura" e "Marcar como aliado".
 - **Editor de mapas.** No notebook, "Pontos | Pintar" tem Terreno difícil, Superfície (Água, Escalável: nadar ou escalar ali custa o dobro sem o deslocamento certo), Parede, Cobertura (Meia, Três quartos), Luz (Claro, Penumbra, Escuro) e "Não dá para passar" (um xadrez: ninguém entra no quadrado, mas a visão e a luz passam), "Apagar" e um pincel 1×1 ou 3×3; "Camadas" a lista com o interruptor dela.
@@ -1285,7 +1213,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - Veja [Arquitetura](../../architecture/rules-maps.md#grid) e [Arquitetura](../../architecture/maps/editor.md#layers).
 
 #### Relacionadas
-
 - [RN-21](regras.md).
 - Regras escolhidas: meia cobertura é um muro baixo ou caixotes, três quartos uma coluna ou uma seteira; cada quadrado de terreno difícil em que se entra custa 1,5 m a mais.
 
@@ -1298,7 +1225,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - Módulos: maps, play
 
 #### Critérios de aceite
-
 - **Dado** um mapa, **quando** o mestre põe uma armadilha, **então** ele define a CD para notar (Percepção passiva, opcional) e para achar (Investigação), a área (1×1 a 4×4), o gatilho (ao entrar na área ou à mão) e o efeito em partes (um ataque, dano que sempre acontece, condições, um teste de resistência com o que acontece numa falha e num sucesso); só o mestre a vê. As oito armadilhas de exemplo do SRD são predefinições, e tudo continua editável.
 - **Dado** uma armadilha escondida, **quando** um personagem (ou uma criatura dele) termina um movimento a até 3 m dela, vendo um quadrado da área, com Percepção passiva igual ou maior que a CD para notar (menos 5 em penumbra), **então** o jogador dele passa a conhecer a armadilha, e só esse jogador é avisado. Uma armadilha sem CD para notar nunca é notada assim.
 - **Dado** uma armadilha escondida, **quando** um jogador usa "Procurar armadilhas" e passa num teste de Percepção (contra a CD para notar) ou de Investigação (contra a CD para achar), com o d20 do app ou um dado físico (RN-18), contra uma armadilha a até 3 m cujo quadrado o personagem vê, **então** só esse jogador passa a conhecê-la.
@@ -1313,7 +1239,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - **Dado** uma armadilha ainda não achada, disparada ou revelada, **quando** um jogador consulta o mapa, **então** o servidor não envia nem a posição, as CDs, o efeito ou a predefinição dela (RN-10). O mestre pode revelar uma armadilha a jogadores escolhidos.
 
 #### No app
-
 - **Mestre, ao pôr.** "Armadilha" na barra de pontos abre o painel com as oito predefinições como botões de opção (cada uma com uma linha como "Queda de 6 m, 2d6") e "Começar do zero", o nome, "Descrição para você", "CD para notar (Percepção)", "CD para achar (Investigação)", a área, o gatilho, as partes do efeito, quem é apanhado e o estado (Armada, Disparada, Desarmada).
   O aviso "Não desenhe a armadilha na imagem: os jogadores veem a imagem." fica no formulário.
 - **Mestre, na sessão.** "Armadilhas do mapa" tem um cartão por armadilha, com "Quem notaria" (cada personagem com a Percepção passiva, se está no mapa, a até 3 m, e se notaria: "Nota", "Não nota", "Se chegar a 3 m: nota"), "Revelar para…", "Disparar…", "Desarmar", o dano esperando ("Aplicar N de dano" ou "Não aplicar") e o "Registro".
@@ -1323,7 +1248,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - Veja [Arquitetura](../../architecture/maps/editor.md#layers).
 
 #### Relacionadas
-
 - [MR-010](historias.md#mr-010-gerar-masmorras), [MR-038](#mr-038-quebra-cabeças) (um movimento errado pode disparar uma armadilha do mapa).
 
 ### MR-036: Névoa de guerra pela visão
@@ -1335,7 +1259,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - Módulos: maps, play, rules
 
 #### Critérios de aceite
-
 - **Dado** um mapa com grade, **quando** o mestre liga "Ligar a névoa", **então** cada jogador vê só o que o próprio personagem enxerga agora ou já viu; o que foi visto fica escurecido, sem criaturas, até o mestre pedir "Esquecer o que foi visto" ou trocar a grade ou a imagem.
 - **Dado** a luz de base do mapa ("Luz de base": Claro, Penumbra ou Escuro, escuro por padrão), **quando** ela é "Claro", **então** os jogadores veem a planta inteira, enquanto criaturas e pontos aparecem só onde os personagens deles enxergam.
 - **Dado** uma fonte de luz (uma tocha, uma magia, um raio personalizado de até 36 m), **quando** o mestre a põe no mapa, **então** a área ao redor dela fica visível, cortada pelas paredes que o mestre pintou; o jogador vê a luz, nunca o ponto.
@@ -1351,14 +1274,12 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - **Dado** um mapa sem névoa, **quando** os jogadores o abrem, **então** ele funciona como sempre funcionou.
 
 #### No app
-
 - **Editor do mestre.** "Névoa de guerra" tem "Ligar a névoa" (precisa da grade), "Luz de base", "Visão do grupo" e "Esquecer o que foi visto", que pergunta no lugar; cada mudança vale na hora. "Luz" é um tipo de ponto com as fontes do SRD e "Personalizada". O mapa desenha dois anéis (luz forte contínua, penumbra tracejada) e avisa que as paredes só cortam a luz com a névoa ligada, o que "Ver como" mostra ("Você está vendo o mapa como Toren", "Voltar à sua vista").
 - **Telas do jogador e do mestre.** O mapa com névoa mostra "Carregando o mapa" enquanto monta, "Seu personagem não está neste mapa", "Luz que você carrega"; o mestre tem "Luz dos personagens". O navegador desenha o que o servidor manda e conta só quadrados ("76 quadrados vistos"). O mestre também vê "No escuro: ..." sobre o mapa, e o selo "No escuro" em "Grupo", para personagens que não enxergam onde estão (sem luz e sem visão no escuro), com "Ver no mapa" e "Acender luz"; os jogadores nunca veem.
 - **A imagem.** O jogador recebe a figura em pedaços feitos no servidor só com os quadrados vistos ou lembrados; duas imagens que diferem só em quadrados desconhecidos dão pedaços idênticos. Nas bordas da névoa a figura fica um pouco escurecida. Ver [Arquitetura](../../architecture/maps/fog.md#per-player-image-tiles).
 - Ver [Arquitetura](../../architecture/maps/editor.md#layers) e [Arquitetura](../../architecture/play/creatures.md#wild-shape).
 
 #### Relacionadas
-
 - [MR-037](#mr-037-criaturas-do-personagem) (o familiar, a Forma Selvagem), [MR-034](#mr-034-movimentos-especiais) (paredes e camadas), [MR-035](#mr-035-armadilhas) (luzes e armadilhas como pontos).
 - Regras escolhidas: as paredes que o mestre pinta bloqueiam a visão e a luz, como nas regras oficiais; um inimigo que o personagem não vê não aparece para ele, então atacar no escuro (até uma Bola de Fogo num canto suspeito) é decisão do mestre.
 
@@ -1371,7 +1292,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - Módulos: play, rules, characters
 
 #### Critérios de aceite
-
 - **Dado** um druida com Forma Selvagem, **quando** ele a usa, **então** o jogador recebe a ficha da criatura, tirada das criaturas do SRD, e age com ela no combate: CA, ataques, deslocamentos e sentidos da fera, PV da fera à parte e nenhuma magia. A lista de feras segue o nível (nível 2: ND até 1/4, sem voar nem nadar; 4: até 1/2, sem voar; 8: até 1). Usar a forma gasta um uso da Forma Selvagem e, em combate, a ação.
 - **Dado** um druida em forma de fera, **quando** a fera cai a 0 PV, **então** ele volta à própria forma e o dano que sobrou passa para os PV dele; "Voltar à forma normal" é uma ação bônus, e a cura na forma cura a fera. O mestre pode encerrar a forma corrigindo os PV da fera para 0.
 - **Dado** uma magia que convoca (Convocar Familiar, Animar Mortos, Conjurar Animais), **quando** o jogador a conjura, **então** as criaturas se juntam ao personagem: Convocar Familiar é um ritual que não gasta espaço de magia e um familiar novo substitui o antigo; Animar Mortos gasta o espaço, que decide quantos; Conjurar Animais oferece as quatro opções. Convocar Montaria também convoca: uma montaria de uma de cinco formas, com um tipo celestial, feérico ou ínfero à escolha do jogador.
@@ -1390,7 +1310,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
   O app reconhece uma criatura da mesa pelo fim "@mesa" da chave, e o servidor não envia marca para isso.
 
 #### No app
-
 - **Ficha.** O painel "Criaturas" tem um cartão por criatura ("Corvo · Miúdo · Familiar de Pensantus", CA, PV, deslocamento em metros), "Ver a ficha do Nanquim", "Renomear", "Dispensar" (pergunta no lugar) e, para o mestre, "Corrigir PV" fora do combate. Convocar só é possível durante uma sessão ("Agora não há sessão aberta."). O mestre dá criaturas na lista de personagens da campanha com "Dar uma criatura".
 - **Combate.** Um jogador que joga com mais de um combatente ganha abas na barra de turno e a página acompanha o turno. A página do turno das criaturas tem um bloco por criatura ("Atacar", "Mover o Lobo atroz 1") e "Encerrar a parte dos Lobos".
   A ordem do mestre mostra as criaturas como tokens redondos tracejados ("CA 14 · da Sálvia"), a caixa do turno conjunto e a etiqueta "Concentração"; "Perdeu a concentração" pergunta no lugar antes de dispensar. O jogador lê "Você perdeu a concentração em Conjurar Animais. Os 2 Lobos atrozes sumiram."
@@ -1398,7 +1317,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - Ver [Design](../../design/sheet.md#editors), [Arquitetura](../../architecture/rules-creatures-items.md#creatures), [Arquitetura](../../architecture/play/creatures.md#what-the-combat-does-with-a-creature) e [Arquitetura](../../architecture/play/creatures.md#wild-shape).
 
 #### Relacionadas
-
 - [MR-036](#mr-036-névoa-de-guerra-pela-visão) (os olhos do familiar), [RN-02](regras.md), [RN-20](regras.md), [RN-22](regras.md).
 
 ### MR-038: Quebra-cabeças
@@ -1410,7 +1328,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - Módulos: play, maps
 
 #### Critérios de aceite
-
 - **Dado** que sou o mestre de "Mirathel", **quando** crio um quebra-cabeça de um dos seis tipos ("Apagar as luzes", o cadeado de combinação, os símbolos giratórios, o enigma, a sequência para repetir ou a cifra), **então** ele é salvo na campanha e só eu o vejo; posso editá-lo até o primeiro "Mostrar", e arquivá-lo.
 - **Dado** um "Apagar as luzes" de 5 por 5, **quando** o crio, **então** o servidor gera um começo que tem solução e nunca já vem resolvido, **e** vejo quantos toques bastam.
 - **Dado** uma sessão aberta, **quando** o mestre mostra um quebra-cabeça, **então** os jogadores o veem e o resolvem ao vivo, todos no mesmo estado, com a pista que o mestre escreveu, **e** veem quem fez a última jogada (o nome do personagem).
@@ -1426,14 +1343,12 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - **Dado** um jogador, **quando** o servidor responde sobre um quebra-cabeça, **então** a resposta nunca traz as respostas aceitas, o próximo passo da sequência, a mensagem sem cifra, a chave, uma CD nem a parte de outro jogador (RN-10).
 
 #### No app
-
 - **Mestre, lista e editor.** "Quebra-cabeças" na aba "Preparação" da página da campanha lista os quebra-cabeças com seus estados, "Editar", "Arquivar" (perguntado na linha; o que foi mostrado fica como histórico da sessão) e "Mostrar os arquivados". "Novo quebra-cabeça" e "Editar quebra-cabeça" têm o formulário de cada tipo, a pista, as dicas, "Dica por teste de perícia", "Informação dividida", "Ao errar" (um jeito por vez) e "Ao resolver". Cada recusa aparece no campo a que se refere.
 - **Mestre, na sessão.** "Mostrar aos jogadores" e "Ver ao vivo" mostram o quebra-cabeça como os jogadores o têm, a última jogada e quem a fez, as dicas ("Mostrar a próxima dica"), "Gerar outro começo", "Recomeçar" e "Fechar", perguntados na própria tela. Só o mestre lê, com "Só você vê", as respostas aceitas, os passos da sequência, a mensagem às claras, as tentativas que sobram, os contadores e quem ganhou uma dica por perícia.
 - **Jogador.** O aviso "O mestre mostrou um quebra-cabeça" abre o quebra-cabeça na página da sessão. O enigma responde "Não é isso." com "Tentativas restantes 2 de 3"; a sequência diz "Errou o passo 4. A tentativa recomeçou; a Lia errou."; os contadores dizem "Jogadas 7 de 10" e "Tempo 4:48 de 5:00"; "Tentar uma dica · Investigação" dá "Você conseguiu. Esta dica é só sua" ou "Não deu desta vez." O painel 7 × 7 cabe numa tela de 320 × 568 px.
 - Ver [Arquitetura](../../architecture/play/puzzles.md), [RN-27](regras.md) e [Design](../../design/session.md#puzzles).
 
 #### Relacionadas
-
 - [MR-047](#mr-047-mais-quebra-cabeças): as ideias que ficam para depois do MVP.
 - [MR-035](#mr-035-armadilhas) (a armadilha que uma jogada errada pode disparar), [RN-10](regras.md), [RN-18](regras.md), [RN-26](regras.md), [RN-27](regras.md).
 
@@ -1446,7 +1361,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - Módulos: maps (galeria)
 
 #### Critérios de aceite
-
 - **Dado** uma masmorra gerada ([MR-010](#mr-010-gerar-masmorras)) ou a descrição de uma cena, **quando** o mestre pede uma imagem com o próprio texto e estilo, **então** o app gera a imagem e a guarda na galeria da campanha, escondida dos jogadores. Só o mestre gera.
 - **Dado** uma imagem gerada, **quando** o mestre escreve um novo pedido ("mais escura", "com uma ponte"), **então** o app a edita conhecendo a cena, sem recomeçar, **e** guarda a nova ao lado da anterior.
 - **Dado** que o limite mensal da campanha (200 imagens em produção) foi atingido, **quando** o mestre pede outra imagem, **então** o app recusa e diz por quê e quando o limite zera. O servidor tem um limite diário próprio.
@@ -1462,7 +1376,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - **Dado** uma imagem gerada, **quando** ela recebe um nome, **então** o nome é um que os jogadores entendem: o do mestre, ou o nome do mapa e o jeito (só para um mapa que os jogadores veem), ou o jeito e o dia ("Arte da cena · 06/10"), ou o nome da imagem ajustada mais " (ajuste)"; nunca "Imagem N", o texto do pedido nem o nome de algo escondido (RN-10).
 
 #### No app
-
 - **"Gerar imagem".** Um diálogo (uma folha inferior no celular) aberto a partir do mapa, de um ponto de cena e da galeria. Ele oferece os três jeitos (os que não cabem ficam tracejados, com o motivo), mostra o desenho que o servidor monta, "Quem aparece na imagem", as referências da galeria, o que vai para o Google sob cada campo e a contagem do mês. Enquanto espera, oferece "Cancelar" e "Parar de esperar"; o resultado tem "Mostrar aos jogadores" ([MR-028](#mr-028-mostrar-uma-imagem-aos-jogadores)), "Pedir um ajuste" e a cadeia de ajustes.
 - **As camadas continuam sendo a verdade.** O modelo devolve uma de 10 proporções fixas, então o servidor completa o desenho do mapa com rocha, recorta o mapa de volta e o ajusta à grade. Se a imagem se afastar um pouco de uma parede, o mestre gera de novo.
 - O seletor de imagens da sessão ("Mostrar uma imagem aos jogadores") marca "Mapa inteiro".
@@ -1477,7 +1390,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - Módulos: characters, rules
 
 #### Critérios de aceite
-
 - **Dado** um personagem que "Pode subir de nível" (RN-12), **quando** o jogador abre a ficha travada, **então** só o dono vê o bloco "Pensantus pode subir de nível" com o motivo e o botão "Subir para o nível 4"; sem essa marca a ficha continua só de leitura (RN-01) e a rota de subir de nível responde como a uma ficha travada.
 - **Dado** o subir de nível guiado, **quando** o jogador o usa, **então** ele acrescenta um nível de classe e só as escolhas desse nível, em passos (Habilidades, Vida, Magias, Resumo, e "Escolhas" para a subclasse, as opções de características, as perícias, a aptidão e, num nível sem o passo de habilidades, as trocas); um passo sem escolha não existe. Nada é guardado até "Confirmar o nível 4".
 - **Dado** o subir de nível guiado, **quando** o jogador tenta mudar qualquer outra coisa na ficha, **então** o servidor recusa: o resto continua travado.
@@ -1503,13 +1415,11 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - **Dado** uma habilidade a que um item usado dá um valor, **quando** o jogador a aumenta, **então** a linha mostra o valor do próprio personagem e diz o que a ficha mostra: "na ficha continua 19, com o item", ou "na ficha, 19 → 20".
 
 #### No app
-
 - Os números de "O que muda" e do resumo vêm do servidor, que também lista os ataques cujo acerto ou dano o nível move. O dado de vida usa o mesmo seletor de rolagem do combate e da cena (RN-18).
 - "Cancelar" e "Voltar para a ficha" perguntam no lugar antes de descartar. Uma ficha desatualizada ou uma recusa do motor aparece no lugar, com o motivo, e "Ler a ficha de novo" mantém as escolhas que ainda cabem.
 - Ver [Arquitetura](../../architecture/characters.md#leveling-up), [Design](../../design/session.md#experience-and-level-up) e [RN-01](regras.md).
 
 #### Relacionadas
-
 - [MR-017](#mr-017-subir-de-nível) (a tela completa de subir de nível, depois do MVP), [RN-01](regras.md), [RN-12](regras.md).
 
 ### MR-041: Tesouros e XP por ouro
@@ -1521,7 +1431,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - Módulos: maps, progression
 
 #### Critérios de aceite
-
 - **Dado** um mapa, **quando** o mestre põe um tesouro (um baú, por exemplo) com um valor em PO (um número inteiro, de 0 a 1.000.000) e uma descrição, **então** o tesouro é guardado no mapa, escondido como qualquer outro ponto (RN-10).
 - **Dado** um tesouro que o grupo achou, **quando** o mestre o marca como encontrado por um ou mais personagens, **então** todos que veem o mapa o veem, com a descrição, o valor e quem o achou, e ele conta como encontrado e ainda não convertido.
 - **Dado** um tesouro marcado por engano, **quando** o mestre tira a marca, **então** ele volta a ficar escondido, a menos que já tenha sido convertido.
@@ -1533,14 +1442,12 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - **Dado** que sou jogador, **quando** leio o histórico, **então** vejo só quantos tesouros foram convertidos e o ouro, nunca quais.
 
 #### No app
-
 - Editor: "Tesouro" na barra de pontos, com "Descrição para os jogadores", "Valor em ouro", "Marcar como encontrado" e "Desmarcar".
 - Campanha por ouro: em "Experiência", na aba "Mesa", a faixa "Encontrado, ainda não convertido" e "Voltar à cidade" ao lado de "Dar XP".
 - O diálogo "Voltar à cidade" lista os tesouros encontrados (no máximo 100 por vez) e mostra a conta antes de o mestre confirmar.
 - O mestre ainda pode digitar as PO em "Dar XP por ouro" ([MR-016](#mr-016-dar-xp)).
 
 #### Relacionadas
-
 - Destaque "Mais tesouro encontrado": [MR-032](#mr-032-destaques-do-combate). Armadilhas e baús: [MR-035](#mr-035-armadilhas). Ver [Arquitetura](../../architecture/maps/editor.md#layers).
 
 ### MR-042: Bestiário
@@ -1552,7 +1459,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - Módulos: rules, play, characters
 
 #### Critérios de aceite
-
 - **Dado** que sou o mestre de "Mirathel", **quando** abro o "Bestiário", **então** vejo as 334 criaturas do SRD com nome em português, e pesquiso pelo nome em português ou em inglês e filtro por tipo, tamanho e ND.
 - **Dado** uma criatura do bestiário, **quando** a abro, **então** vejo a ficha dela (CA, PV, deslocamento, habilidades, ataques e ações), com o texto do SRD em inglês.
 - **Dado** um combate sendo preparado ou em andamento, **quando** ponho três Goblins do bestiário (de 1 a 10 por vez, nunca mais de 40 combatentes), **então** eles entram como NPCs numerados, escondidos por padrão, cada um com a própria iniciativa (RN-19) e PV médios, ou rolados se eu pedir, **e** o jogador vê só a palavra do estado deles (RN-20, RN-29).
@@ -1575,12 +1481,10 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - **Dado** que sou jogador, **quando** procuro o bestiário, **então** não acho nenhuma entrada, e nunca descubro qual criatura é um monstro, o ND dela nem os PV rolados.
 
 #### No app
-
 - A linha "Bestiário" da aba "Preparação" da página da campanha (só o mestre), uma lista com busca e filtros, e uma página por criatura com "Criar NPC" e "Pôr no combate" (a ficha pergunta "Quantos", o nome base, PV "Média" ou "Rolar" e "Escondidos no início").
 - Na sessão, a ordem do mestre mostra o ND do monstro e o cartão do turno leva a "Ficha da criatura".
 
 #### Relacionadas
-
 - [MR-043](#mr-043-gerar-encontros), [MR-044](#mr-044-gerar-tesouro), [RN-20](regras.md), [RN-29](regras.md). Monstros próprios não fazem parte do MVP. Ver [Design](../../design/combat.md#monsters-creatures-and-encounters).
 
 ### MR-043: Gerar encontros
@@ -1592,7 +1496,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - Módulos: rules, play, maps
 
 #### Critérios de aceite
-
 - **Dado** o grupo de "Mirathel" (os personagens de jogadores vivos da campanha, mais os NPCs que ponho no grupo no nível que eu disser), **quando** monto um encontro com criaturas do bestiário e quantidades, **então** vejo o XP total e a dificuldade ("Baixa", "Moderada", "Alta" ou "Acima de alta") contra o orçamento do grupo, com o rótulo "Guia de dificuldade do SRD 5.2.1 (regras de 2024)" e o aviso de que, com os monstros de 2014, o encontro tende a ser um pouco mais fácil.
 - **Dado** um encontro montado, **quando** ele tem uma criatura acima do menor nível do grupo mais 3, um grupo vazio, ou mais criaturas do que um combate comporta, **então** leio um aviso.
 - **Dado** um encontro montado, **quando** o guardo num ponto de batalha no mapa, **então** "Começar este combate" põe os monstros dele no combate, como em [MR-042](#mr-042-bestiário), com o modo de PV e a escolha de esconder, com um mapa ou no teatro da mente, e posso acrescentar no mesmo diálogo os NPCs próprios da campanha (um chefe, um vilão com nome), em "NPCs da campanha".
@@ -1603,13 +1506,11 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - **Dado** que sou jogador, **quando** abro o montador ou um ponto de batalha, **então** leio "Só o mestre monta encontros." e nunca recebo o encontro nem o que ele guarda (RN-10).
 
 #### No app
-
 - O painel "Encontros" da aba "Preparação" da página da campanha (só o mestre), com "Montar encontro", leva ao montador: o grupo em chips ("Pôr um NPC no grupo", nível 1 a 20), uma barra com as três faixas, a lista de criaturas com busca, e os botões de gerar, trocar e guardar.
 - Os números vêm da tabela "XP Budget per Character" do SRD 5.2.1 (CC BY 4.0), creditada na página "Créditos". O SRD 5.1 não tem tabela de dificuldade; se ela serve para os monstros de 2014, cabe à mesa julgar depois de jogar.
 - Na sessão, um ponto de batalha que guarda um encontro mostra a dificuldade de hoje e "Começar este combate"; a partir de um ponto de batalha num mapa com grade, o diálogo abre em "Com mapa".
 
 #### Relacionadas
-
 - [MR-042](#mr-042-bestiário), [RN-29](regras.md). Ver [Arquitetura](../../architecture/play/encounters.md#the-encounter-builder).
 
 ### MR-044: Gerar tesouro
@@ -1621,7 +1522,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - Módulos: rules, maps, progression, characters
 
 #### Critérios de aceite
-
 - **Dado** o nível do grupo (por padrão o menor nível entre os personagens vivos, que pode ser mudado de 1 a 20), **quando** peço um tesouro "Individual" ou "De covil", **então** o app gera as moedas (individual) ou as moedas, gemas, objetos de arte e os itens mágicos do SRD 5.1 (covil), a partir de tabelas próprias em português, com o nome em português e o valor em PO. Um artefato nunca sai.
 - **Dado** um item mágico gerado, **quando** abro "Ver descrição", **então** vejo a raridade, o valor com o rótulo "Valores do SRD 5.2.1 (regras de 2024)" e o texto do SRD em português, com "Ver em inglês" para o original. Um consumível vale metade do valor da raridade; um pergaminho de magia vale o valor inteiro.
 - **Dado** um tesouro gerado, **quando** o ponho no mapa ("Pôr no mapa"), **então** ele vira um ponto de tesouro escondido (RN-10) com o ouro (moedas, gemas e arte) como valor em PO e tudo o que há no tesouro, em português, na descrição. Itens mágicos nunca viram XP. Numa campanha por ouro, o ouro vira XP em "Voltar à cidade" ([MR-041](#mr-041-tesouros-e-xp-por-ouro)).
@@ -1631,12 +1531,10 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - **Dado** que sou jogador, **quando** procuro a página de tesouro, **então** leio "Só o mestre gera o tesouro da campanha." e nunca vejo um tesouro posto até ele ser marcado como encontrado.
 
 #### No app
-
 - "Gerar tesouro" no painel "Mapas" da aba "Preparação" da página da campanha. O resultado também diz o que a campanha faz com o ouro (por inimigos e por marcos ele não é XP; por ouro, converte em "Voltar à cidade").
 - O SRD 5.1 não tem valores de itens nem tabelas de tesouro aleatório: os valores vêm do SRD 5.2.1 e as tabelas de moedas, gemas e objetos de arte são nossas. Ver [Arquitetura](../../architecture/maps/treasure.md#treasure-generator-mr-044) e [Conteúdo de regras](../../rules-content.md).
 
 #### Relacionadas
-
 - [MR-041](#mr-041-tesouros-e-xp-por-ouro), [MR-042](#mr-042-bestiário), [MR-043](#mr-043-gerar-encontros). Itens mágicos próprios não fazem parte do MVP.
 
 ### MR-045: Consultar as magias
@@ -1648,7 +1546,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - Módulos: characters, rules
 
 #### Critérios de aceite
-
 - **Dado** que sou jogador de "Mirathel", **quando** abro "Magias", **então** vejo todas as magias disponíveis na mesa (as do SRD e as da mesa que o mestre deixou ligadas), com busca pelo nome (em português ou em inglês, sem importar os acentos) e filtros por classe, nível da magia e escola, **e** cada uma abre a descrição completa, com o alvo ("Cone de 4,5 m").
 - **Dado** uma magia que o mestre desligou em "Opções para os jogadores", **quando** a procuro, **então** ela não aparece, a menos que esteja na minha ficha.
 - **Dado** uma magia que o mestre desligou ou arquivou enquanto eu lia a lista, **quando** a sessão está aberta, **então** a lista se atualiza sem recarregar e o cartão aberto diz "Esta magia não está disponível.".
@@ -1658,11 +1555,9 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - **Dado** a busca, os filtros e uma magia aberta, **quando** compartilho ou recarrego a página, **então** eles estão no link, e Voltar fecha a magia e traz a mesma lista de volta.
 
 #### No app
-
 - `/campaigns/:id/spells`, a partir do painel "Magias" da aba "Regras" do mestre (e da página da campanha de um jogador), para todo membro ativo, o mestre também. Três colunas a partir de 1100 px; abaixo disso, uma coluna, com "Filtros (n)".
 
 #### Relacionadas
-
 - Uma parte da [MR-020](#mr-020-consultar-o-livro-de-regras), só com as magias. Deixar o mestre aceitar uma magia fora da lista da classe fica para depois do MVP ([MR-046](#mr-046-o-estilo-da-mesa-recurso-por-recurso)). Conteúdo da mesa: [MR-025](#mr-025-cadastrar-conteúdo-da-mesa).
 
 ### MR-048: Conjurar magias fora do combate
@@ -1674,7 +1569,6 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - Módulos: play, characters, rules
 
 #### Critérios de aceite
-
 - **Dado** um clérigo com um espaço livre e um aliado ferido, **quando** o jogador conjura Curar Ferimentos com "Conjurar" e escolhe o aliado, **então** o espaço é gasto, uma rolagem cura o aliado até o máximo, e o grupo vê a conjuração no registro.
 - **Dado** um mago com Detectar Magia no grimório, **quando** o jogador a conjura "Como ritual", **então** nenhum espaço é gasto, a conjuração leva 10 minutos a mais e o mago se concentra nela desde o início.
 - **Dado** uma conjuração que leva minutos ou horas, **quando** o mestre toca em "Concluir conjuração", **então** o espaço é gasto e a magia faz efeito. **E quando** a concentração do conjurador se quebra antes, **então** a conjuração falha e nenhum espaço é gasto.
@@ -1692,11 +1586,9 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - **Dado** que o mestre desligou uma magia, **quando** um jogador escolhe uma magia para os rituais do livro, os truques do Pacto do Tomo, uma Arcana Mística ou um truque adicional, **então** a magia não é oferecida em nenhuma delas; uma ficha que já a tem a mantém, e o mestre a escolhe do mesmo jeito (RN-23).
 
 #### No app
-
 - "Conjurar" lista as magias que o personagem pode conjurar, com os espaços, "Como ritual" quando a magia permite, o tempo que leva e os alvos. "Magias ativas" lista as conjurações em andamento ou duradouras, com "Concluir conjuração" (mestre) e "Encerrar".
 
 #### Relacionadas
-
 - [RN-32](regras.md#rn-32-conjurar-fora-do-combate). Num combate as magias são conjuradas lá. Ver [Arquitetura](../../architecture/play/casting.md#casting-outside-combat).
 
 ### MR-050: Pacote da campanha, exportar e importar
@@ -1708,14 +1600,12 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - Módulos: campaignpackage, campaigns, characters, maps, play
 
 **Exportar** (o painel "Pacote da campanha" da aba "Regras", "Exportar campanha"):
-
 - Só o mestre. A página mostra o progresso e pode ser fechada. O arquivo (`<campanha>.meurpg.zip`) fica 24 horas ("Baixar de novo") e depois é apagado; ele também é apagado com a campanha ou a conta.
 - Ele leva o documento da campanha, as regras da mesa, a galeria (os arquivos de imagem), os mapas (imagem, grade, camadas, portas, luzes, armadilhas, pontos), os NPCs e as criaturas com as anotações do mestre, as cenas com suas ações, pistas e ganchos, os quebra-cabeças, os pontos de batalha com seus encontros, os pontos de tesouro, o conteúdo da mesa e as opções desligadas, e os personagens dos jogadores (como reservados, sem dono).
 - Ele nunca leva as anotações privadas dos jogadores, o histórico e os registros das sessões, as contas (ids, e-mails, nomes), os donos e membros, os convites e links para assumir, nem o que cada jogador lembra da névoa. Um mapa volta como preparado: armadilhas armadas, tesouros não encontrados.
 - Cada download confere de novo que quem pede é o mestre da campanha.
 
 **Importar** (a página das campanhas, "Importar campanha"):
-
 - O arquivo sobe em partes, então uma conexão que cai recomeça de onde parou. O envio pertence à conta do mestre, uma pessoa tem um por vez, e as partes inacabadas são apagadas uma hora depois da última.
 - Uma prévia conta o que o pacote guarda e lista cada problema em palavras simples. Qualquer problema bloqueia "Criar campanha": tudo ou nada, e uma falha no meio não deixa nada para trás.
 - Um pacote é recusado quando vem de um MeuRPG mais novo ("Este pacote é de uma versão mais nova do MeuRPG, e este servidor ainda não sabe abri-lo."), foi alterado, traz um campo que este servidor não conhece, passa de 200 MiB ou 2.000 entradas (10 MiB por entrada), está suspeitamente comprimido, tem um nome que sobe para fora de uma pasta, ou se refere a algo que lhe falta.
@@ -1734,7 +1624,6 @@ Ver [Arquitetura](../../architecture/campaign-package.md).
 - Módulos: play, maps
 
 #### Critérios de aceitação
-
 - **Dada** uma sessão aberta, **quando** o mestre envia uma linha como narrador, **então** todo membro a lê, na ordem de envio, na tela da sessão e no resumo da sessão.
 - **Dado** que o mestre fala como um NPC da campanha, **então** a linha mostra o nome do NPC e o retrato de cena dele, quando tem; um id que não é de um NPC da campanha é recusado.
 - **Dado** um jogador, **quando** envia uma linha como o próprio personagem, **então** ela mostra o nome do personagem; como o personagem de outro jogador, **então** é recusada (RN-18); fora do personagem, **então** mostra o nome de exibição dele.
@@ -1749,11 +1638,9 @@ Ver [Arquitetura](../../architecture/campaign-package.md).
 - **Dado** que um jogador é apagado, **então** as linhas dele ficam e o autor aparece como "Jogador removido".
 
 #### No app
-
 - O painel "Conversa" ao lado da cena e do mapa (o do jogador, a partir de 1024 px, é uma aba da coluna da direita "Conversa · Ficha", ao lado da "Ficha" do personagem), e uma aba da navegação fixa no celular, onde "Ficha" é um painel dentro da sessão; o compositor do mestre tem "Falar como", "Para", "Imagem da galeria" e "Enviar"; o do jogador tem "Como <personagem>" e "Fora do personagem".
 
 #### Relacionadas
-
 - [RN-36](regras.md#rn-36-quem-lê-uma-linha-da-conversa-da-cena), [RN-10](regras.md), [RN-18](regras.md), [MR-028](#mr-028-mostrar-uma-imagem-aos-jogadores), [MR-039](#mr-039-imagens-geradas-para-masmorras-e-cenas). Ver [Arquitetura](../../architecture/play/live-session.md#the-conversation-of-the-scene) e [Privacidade](../privacidade.md#o-que-a-voz-envia-ao-google-mr-051).
 
 ### MR-052: O rolador de dados livre
@@ -1765,7 +1652,6 @@ Ver [Arquitetura](../../architecture/campaign-package.md).
 - Módulos: play
 
 #### Critérios de aceitação
-
 - **Dada** uma sessão aberta, **quando** um membro da campanha rola um dado entre d4, d6, d8, d10, d12, d20 e d100, de 1 a 20 deles, com um modificador de -20 a +20, **então** o servidor os rola, e o total é a soma dos dados mais o modificador ("2d6 + 3" com 4 e 4 dá 11).
 - **Dada** uma rolagem com outro dado, com 0 ou mais de 20 dados, ou com um modificador além de +20 ou -20, **então** ela é recusada e nada é rolado nem gravado.
 - **Dado** um d20, **quando** quem rola escolhe vantagem ou desvantagem, **então** dois d20 são rolados, o maior (ou o menor) vale e o outro mostra "descartado"; com quaisquer outros dados a escolha é recusada.
@@ -1781,14 +1667,12 @@ Ver [Arquitetura](../../architecture/campaign-package.md).
 - **Dada** uma pessoa que não é membro ativo da campanha, **então** a chamada é recusada.
 
 #### No app
-
 - O botão "Dados" no cabeçalho da sessão abre "Rolar dados": uma folha de baixo no celular, uma janela a partir do tablet. Ela tem os atalhos (1d20, 1d6, 2d6, 1d100), o dado, "Quantidade (1 a 20)", "Modificador (−20 a +20)", "Como rolar o d20" para um d20 só, o "Quem vê" do mestre ("Para a mesa" ou "Só eu"), "Suas últimas rolagens nesta sessão" com "Repetir", e um botão preenchido ("Rolar 2d6 + 3"). O cartão de resultado tem "Mudar dados" e "Rolar … de novo".
 - O "Rolagens da mesa" sob o palco lista as rolagens livres da sessão, da mais nova para a mais antiga; a animação dos dados, uma bandeja de feltro onde os dados rolam e param nas faces que o servidor sorteou, mostra a rolagem dos outros como "<nome> rolou".
 - O botão "Som dos dados" da animação liga o som dos dados, baixinho; ele começa desligado e só vale para a aba aberta.
 - Rolar tem limite de taxa por pessoa.
 
 #### Relacionadas
-
 - [RN-10](regras.md), [RN-18](regras.md), [MR-051](#mr-051-conversa-da-cena). Ver [Arquitetura](../../architecture/play/free-dice-roller.md) e [Design](../../design/session.md).
 
 ### MR-049: Personagens reservados e links para assumir
@@ -1800,7 +1684,6 @@ Ver [Arquitetura](../../architecture/campaign-package.md).
 - Módulos: characters, campaigns, identity, play
 
 #### Critérios de aceite
-
 - **Dado** que sou o mestre, **quando** escolho "Criar personagem para um jogador" e salvo, **então** o personagem fica **reservado**: não tem dono, aparece em "Personagens reservados" e nenhum jogador o vê, em nenhuma lista, visão do grupo, ordem de combate, token de mapa, resumo de sessão ou imagem. Ele não pode ser marcado como morto.
 - **Dado** um personagem reservado, **quando** escolho "Gerar link para o jogador" (válido por 1, 7 ou 30 dias, 7 por padrão), **então** recebo um link `<app>/claim#t=<token>` que o app mostra **uma vez**, inteiro, com "Copiar link"; gerar outro link revoga o anterior.
 - **Dado** o link e nenhuma sessão, **quando** alguém o abre, **então** vê a mesma página de qualquer link, válido ou não (o que é um link para assumir e "Entrar com Google"), sem nada sobre a campanha nem o personagem, **e** entrar só o traz de volta ao cartão do personagem: entrar nunca assume.
@@ -1815,14 +1698,12 @@ Ver [Arquitetura](../../architecture/campaign-package.md).
 - **Dado** um personagem reservado, **quando** uma sessão começa, **então** ele não é travado com os outros; trava com as sessões que começam depois que ele é assumido.
 
 #### No app
-
 - O painel "Personagens reservados" da aba "Mesa" da página da campanha, abaixo dos personagens dos jogadores: cada linha diz em que pé está o link dela e oferece "Gerar link para o jogador" / "Gerar novo link", "Editar", "Revogar o link", "Excluir" e, para um personagem assumido, "Ver ficha" e "Devolver à reserva".
 - O mestre faz a ficha no editor de sempre, no modo do mestre (o método de valores de habilidade e a regra de pontos de vida da mesa não se aplicam), e salva com "Salvar como reservado".
 - O cartão em `/claim` oferece "Assumir este personagem", "Voltar para minhas campanhas" e "Não é você? Entrar com outra conta".
 - Assumir tem limite de taxa por pessoa e por endereço.
 
 #### Relacionadas
-
 - [MR-002](#mr-002-gerar-convite) e [MR-003](#mr-003-entrar-pelo-convite) (a outra entrada numa campanha), [MR-024](#mr-024-aprovar-o-personagem-do-convite) (um membro pendente), [MR-006](#mr-006-ficha-travada). O pacote de uma campanha ([MR-050](#mr-050-pacote-da-campanha-exportar-e-importar)) traz os personagens dela como reservados. Ver [Arquitetura](../../architecture/characters.md#reserved-characters-and-claim-links).
 
 ### MR-053: O mestre age pelo personagem de um jogador
@@ -1834,7 +1715,6 @@ Ver [Arquitetura](../../architecture/campaign-package.md).
 - Módulos: play
 
 #### Critérios de aceitação
-
 - **Dado** o turno de um personagem de jogador, **quando** o mestre lê "Turno", **então** o cartão desse personagem mostra "Agir por <nome>" em toda vez de jogador: não há um modo "ausente" para ligar antes. Um personagem com 0 PV não tem "Agir por": o cartão dele é o teste contra a morte (abaixo).
 - **Dado** que o mestre toca em "Agir por <nome>", **então** ele recebe o turno do próprio personagem: a economia, as abas de ação montadas pela ficha, os ataques, magias, recursos, Forma Selvagem, invocações e familiar, o movimento e a escolha de alvo, como o jogador os tem, e "Voltar ao mestre" (que devolve o trilho sem encerrar o turno); a barra do combate diz "Você age por <nome>" e o botão cheio dela vira "Encerrar o turno de <nome>" no lugar de "Próximo turno", de modo que a tela tem um só botão de passar a vez.
 - **Dado** que o mestre age, **quando** ele move, **então** arrasta o token do personagem ou usa "Mover" no cabeçalho do mapa (não está no trilho) enquanto nenhum alvo está sendo escolhido.
@@ -1848,12 +1728,10 @@ Ver [Arquitetura](../../architecture/campaign-package.md).
 - **Dado** um personagem com 0 PV no turno dele, **então** o turno começa com o teste contra a morte (SRD 5.1) e não termina sem ele, nem para o mestre: o cartão abre com "<nome> está caído: teste contra a morte", os sucessos e falhas até agora, "Rolar por <nome>" (dados do app) e "Digitar o resultado" (dado físico) do mesmo tamanho; "Próximo turno" fica tracejado e a barra diz "Falta o teste contra a morte". O servidor recusa o fim desse turno até o teste ser feito; o antigo "Passar sem rolar" não existe mais.
 
 #### No app
-
 - "Turno" na vez de um jogador: o cartão "Vez do Pensantus" ("Mago 3 · o jogador joga na tela dele"), os pontos de vida, a CA e o deslocamento, as formas da economia, "Esperando Pensantus. Se o jogador não estiver, jogue este turno por ele." e um botão contornado, "Agir por Pensantus". Agindo, o trilho começa pela faixa "Você está agindo por Pensantus" com "Voltar ao mestre", depois as formas, "PV 23 de 23 · CA 12 · 1º ○○○● 2º ○○" e as abas do personagem (no celular sem as contagens); o alvo se escolhe no mapa ("Toque no alvo · por Pensantus") e a barra fixa do celular vira "Encerrar o turno de Pensantus", ou a barra do alvo do mapa.
 - Uma reação sem resposta, uma rolagem retida e o teste em grupo mantêm os cartões no topo de "Turno"; as linhas da iniciativa na preparação têm "Rolar por Brisa" ao lado de "Digitar pelo jogador".
 
 #### Relacionadas
-
 - [MR-013](#mr-013-ordem-dos-turnos), [MR-014](#mr-014-sua-vez), [RN-03](regras.md), [RN-10](regras.md), [RN-18](regras.md). Veja o [Design](../../design/combat.md).
 
 ### MR-054: Usar a ação de uma criatura no turno dela
@@ -1865,7 +1743,6 @@ Ver [Arquitetura](../../architecture/campaign-package.md).
 - Módulos: play, rules
 
 #### Critérios de aceitação
-
 - **Dado** um monstro do bestiário no turno dele, **quando** leio o cartão, **então** "Outras ações" lista as ações dele que pedem um teste de resistência ou não rolam nada, cada uma com o que o app leu (o atributo e a CD, a área, o dano e "metade se passar", a condição que uma falha dá) e um botão "Usar"; os ataques e o Ataque Múltiplo não estão ali, são feitos com o cartão de ataque (MR-042).
 - **Dado** uma ação que o app lê só em parte ou não lê, **quando** a leio, **então** o cartão diz isso ("O texto diz algo que o app não calcula: leia o lembrete.") e mostra o texto do SRD, em inglês.
 - **Dado** um combate num mapa e uma ação com forma (um cone, uma linha, uma esfera), **quando** aperto "Usar", **então** a posiciono no mapa como a área de uma magia e aperto "Usar <ação>"; nada é gasto antes disso, e o servidor pega quem está dentro. **Dado** um combate sem grade, ou uma ação sem forma, **então** nomeio os alvos (os inimigos já vêm marcados) e "Usar" espera ao menos um.
@@ -1888,11 +1765,9 @@ Ver [Arquitetura](../../architecture/campaign-package.md).
 - **Dado** que sou jogador, **então** não encontro "Outras ações", leio a linha do registro com o nome da ação e, para os alvos que vejo, se cada um passou ou falhou e o dano que tomo, e nunca a ficha, a CD nem qual criatura é (RN-20).
 
 #### No app
-
 - O cartão do NPC do mestre ("Turno"): "Outras ações", com a lista "Quem a ação atinge" quando cabe, um bloco por ação (nome, uso, linhas, nota, texto do SRD, "Usar") e o resultado sob a lista com o dano pendente. Num mapa, o diálogo de posicionar é "<NPC> usa <ação>". Ver [Design](../../design/combat.md#a-creatures-other-actions).
 
 #### Relacionadas
-
 - [MR-042](#mr-042-bestiário), [MR-055](#mr-055-responder-ao-efeito-extra-de-uma-criatura), [RN-38](regras.md#rn-38-ações-de-teste-de-resistência-de-uma-criatura), [RN-41](regras.md#rn-41-ações-sem-rolagem).
 
 ### MR-055: Responder ao efeito extra de uma criatura
@@ -1904,7 +1779,6 @@ Ver [Arquitetura](../../architecture/campaign-package.md).
 - Módulos: play, rules
 
 #### Critérios de aceitação
-
 - **Dado** um monstro cujo ataque pede um teste do alvo ao acertar (as garras do carniçal), **quando** o dano de um acerto cai numa criatura do outro lado que ainda está de pé, **então** recebo uma oferta ao lado dos cartões de dano: "Pedir teste de resistência de <alvo> (CD 10, Constituição). Se falhar: Paralisado", com "Aplicar" e "Dispensar".
 - **Dado** que aperto "Aplicar", **então** o app rola o teste do alvo contra a CD, abre o dano extra como dano pendente quando o ataque tem (metade se o alvo passa, quando a ficha diz), dá a condição a quem falha (RN-39), e o registro diz "usou <ataque> em <alvo>: <alvo> falhou no teste (1d20 (8) + 2 = 10 contra CD 10); ficou Paralisado".
 - **Dado** um monstro cujo ataque agarra (uma constritora), **quando** acerta, **então** a oferta diz "Agarrar (CD de fuga 12)"; "Aplicar" dá a condição sem teste e a linha anota a CD de fuga.
@@ -1913,11 +1787,9 @@ Ver [Arquitetura](../../architecture/campaign-package.md).
 - **Dado** que sou jogador, **então** nunca recebo a oferta e não posso responder uma; leio a linha da resposta com o nome do ataque e o alvo, e a rolagem do teste só num personagem meu, nunca a CD (RN-20).
 
 #### No app
-
 - No mesmo lugar das ofertas do monge, ao lado dos cartões de dano: um cartão com o ícone de pata, o nome do ataque e o alvo, uma linha do que ele faz, "Aplicar" e "Dispensar". Ver [Design](../../design/combat.md#a-creatures-other-actions).
 
 #### Relacionadas
-
 - [MR-054](#mr-054-usar-a-ação-de-uma-criatura-no-turno-dela), [RN-40](regras.md#rn-40-efeito-extra-no-acerto-de-uma-criatura).
 
 ### MR-056: Mostrar a mesa em uma tela
@@ -1929,7 +1801,6 @@ Ver [Arquitetura](../../architecture/campaign-package.md).
 - Módulos: play, maps
 
 #### Critérios de aceitação
-
 - **Dado** uma sessão aberta, **quando** o mestre aperta "Abrir a Tela da mesa", **então** a tela abre em uma aba nova do navegador do mestre, para arrastar até a TV; **dado** que nada está na mesa, **então** ela diz "Nada à mostra ainda" com os nomes dos personagens da mesa.
 - **Dado** a aba da TV, **então** ela mostra só o que todo jogador pode ler (RN-10): o mapa como o grupo o vê, a ordem com uma palavra de estado no lugar dos pontos de vida (RN-20), as linhas do registro que todo jogador lê, as rolagens livres feitas para a mesa, a cena e a imagem mostradas à mesa toda. Ela nunca mostra pontos de vida, classe de armadura, um NPC escondido, as notas do mestre, ganchos, pistas e CDs, uma rolagem "Só eu" nem a conversa (RN-36).
 - **Dado** que "Espelhar o que eu mostro" está escolhido (é o padrão), **então** a TV mostra o primeiro que houver: uma imagem mostrada à mesa toda, o combate, uma cena aberta a todos, o mapa, a tela de espera; e acompanha cada mudança do mestre, sem recarregar.
@@ -1946,13 +1817,11 @@ Ver [Arquitetura](../../architecture/campaign-package.md).
 - **Dado** a tela de sessão do mestre, **então** o painel "Tela da mesa" abre por um botão na barra (a partir de 1024 px) ou por uma linha do menu "Sessão" (abaixo disso), diz se a TV está "Aberta", "Fechada" ou "Sem conexão", e cabe em uma tela num celular de 390 x 844 e num notebook de 1280 x 800.
 
 #### No app
-
 - A aba da TV é uma página própria, sem a barra de cima nem o rodapé do app, que não pede nada dos dados da sessão: ela lê um só serviço, que responde apenas o que a TV pode mostrar. Ver [Design](../../design/session.md#the-table-screen-tela-da-mesa) e [A tela da mesa](../../architecture/play/table-screen.md).
 - O painel não guarda nada no navegador; a escolha fica guardada com a sessão, então recarregar a TV ou a página do mestre a mantém.
 - Uma tela para o aparelho do próprio jogador, para ver a mesa de casa, não faz parte desta história ([#764](https://github.com/PuraFome/meuRPG/issues/764)).
 
 #### Relacionadas
-
 - [MR-012](#mr-012-acompanhar-a-sessão), [MR-028](#mr-028-mostrar-uma-imagem-aos-jogadores), [MR-036](#mr-036-névoa-de-guerra-pela-visão), [RN-10](regras.md#rn-10-mapa-sem-spoiler).
 
 ### MR-057: Ligar o sol num combate
@@ -1964,7 +1833,6 @@ Ver [Arquitetura](../../architecture/campaign-package.md).
 - Módulos: play, rules
 
 #### Critérios de aceitação
-
 - **Dado** que sou o mestre de um combate, **quando** aperto o botão do sol na barra do combate ("Luz do sol"), **então** o sol fica ligado no mapa todo; **dado** que escolho "Onde eu pintar" e pinto quadrados, **então** só esses quadrados ficam no sol, e "Pronto" encerra a pintura.
 - **Dado** que o sol está ligado e um drow está nele, **quando** rolo o ataque, **então** o modo da rolagem sugere "Desvantagem. Luz do sol (Sensibilidade à Luz do Sol)"; uma criatura sem esse traço rola como antes.
 - **Dado** um espectro no sol, **quando** faz um teste de Percepção, **então** o teste tem desvantagem "nos testes que dependem da visão"; **dado** uma sombra (Fraqueza à Luz do Sol) no sol, **então** os ataques, os testes e as salvaguardas dela a têm.
@@ -1973,12 +1841,11 @@ Ver [Arquitetura](../../architecture/campaign-package.md).
 - **Dado** que sou jogador, **então** nunca leio que o sol está ligado, onde ele alcança, quem está nele nem qual traço uma criatura tem, num mapa que vejo em parte ou não vejo; uma rolagem que o sol mudou nomeia a fonte como "Outra fonte" (RN-20).
 
 #### No app
-
 - O botão do sol fica na barra do combate (só o mestre); o alcance e "Pintar" ficam no cartão do mapa, só com o sol ligado. Ver [Design](../../design/combat.md).
 
 #### Relacionadas
-
 - [MR-042](#mr-042-bestiário), [RN-29](regras.md#rn-29-monstros-no-combate).
+
 
 ### MR-059: Infundir um item
 
@@ -1994,7 +1861,6 @@ Espera as telas: o bloco "Infusões" da ficha, o diálogo "Infundir", a linha da
 Não construído: um item de outro personagem, as cargas de um item infundido e o fim de uma infusão pela troca da subida de nível.
 
 #### Critérios de aceitação
-
 - **Dado** um artífice que conhece uma infusão, **quando** leio as infusões, **então** leio as que estão em uso, as conhecidas fora de uso, o limite e quantas estão em uso; **dado** que sou outro jogador, **então** o personagem não existe para mim.
 - **Dado** uma infusão, **quando** pergunto onde ela vai, **então** cada peça da ficha tem uma linha, e uma peça que não pode recebê-la diz por quê em palavras ("Pede uma arma com munição.", "Já é um item mágico (+1): a infusão pede um item comum.", "Já tem <infusão>: um item guarda uma infusão só."); uma infusão para qualquer objeto oferece também uma linha para nomear um objeto.
 - **Dado** uma infusão e uma peça que a recebe, **quando** a ponho, **então** a ficha a lista, a nomeia na peça, no ataque e na linha de modificador, e os números a incluem como o bônus manual faz; **dado** que a peça está guardada, ou pede sintonização e não está sintonizada, **então** ela não soma nada e diz por quê.
@@ -2015,11 +1881,9 @@ Não construído: um item de outro personagem, as cargas de um item infundido e 
 - **Dado** que sou jogador de outro personagem, **então** nunca leio a infusão, o resultado de um ataque nunca a nomeia, e nenhuma transmissão me diz o que mudou: uma mudança de infusão num combate manda a todos os jogadores o aviso comum de que "o combate mudou", sem conteúdo, e o aviso da própria infusão vai só ao mestre e ao dono (RN-44).
 
 #### No app
-
 - O bloco "Infusões" e o diálogo "Infundir" estão nos quadros do artífice; as telas esperam a fatia da web.
 
 #### Relacionadas
-
 - [MR-004](#mr-004-ficha-no-formato-do-pdf), [MR-040](#mr-040-subir-de-nível-pela-ficha), [RN-44](regras.md#rn-44-infusões-do-artífice).
 
 ## Prioridade: MVP (pré-requisito)
@@ -2033,7 +1897,6 @@ Não construído: um item de outro personagem, as cargas de um item infundido e 
 - Módulos: campaigns
 
 #### Critérios de aceite
-
 - **Dado** que sou o mestre de "Mirathel", **quando** gero um convite, **então** recebo um link válido para uma pessoa por 7 dias **e** o servidor guarda só o hash do token.
 - **Dado** que sou o mestre, **quando** escolho, **então** posso definir de 1 a 20 usos e uma validade de 5 minutos a 30 dias (a tela oferece 1, 7 ou 30 dias), e o link é mostrado uma vez, com um aviso e um botão de copiar.
 - **Dado** um convite que não foi usado, **quando** o mestre o revoga, **então** o link para de funcionar **e** quem já entrou continua na campanha.
@@ -2041,7 +1904,6 @@ Não construído: um item de outro personagem, as cargas de um item infundido e 
 - **Dado** que sou jogador em "Mirathel", **quando** tento gerar, listar ou revogar convites, **então** o servidor recusa.
 
 #### Relacionadas
-
 - [RN-07](regras.md). A RN-15 (convite com aprovação) e a [MR-024](#mr-024-aprovar-o-personagem-do-convite) ampliam esta história: o mestre marca "Exigir aprovação do mestre" no convite, o jogador cria o personagem pelo convite e o mestre aprova.
 
 ### MR-005: Criar NPCs
@@ -2053,7 +1915,6 @@ Não construído: um item de outro personagem, as cargas de um item infundido e 
 - Módulos: characters
 
 #### Critérios de aceite
-
 - **Dado** que sou o mestre de "Mirathel", **quando** crio um inimigo ou um chefe, **então** ele tem ficha completa, com os valores calculados; **quando** crio um capanga ou um NPC da história, **então** ele tem ficha básica. Uma ficha do tipo errado é recusada.
 - **Dado** um NPC, **então** ele pertence ao mestre e fica na campanha onde foi criado.
 - **Dado** que sou jogador em "Mirathel", **quando** abro a campanha, **então** não vejo nenhum NPC **e** o servidor recusa se eu tentar criar um.
@@ -2072,7 +1933,6 @@ Propostas para depois do MVP, na ordem do [roadmap](../../roadmap.md).
 - Módulos: characters
 
 #### Relacionadas
-
 - RN-08: nada de DOCX; só um PDF editável, no formato do D&D Beyond ou na ficha em português.
 
 ### MR-017: Subir de nível
@@ -2084,7 +1944,6 @@ Propostas para depois do MVP, na ordem do [roadmap](../../roadmap.md).
 - Módulos: progression, rules
 
 #### Relacionadas
-
 - A edição guiada da ficha já está no MVP: [MR-040](#mr-040-subir-de-nível-pela-ficha). Esta história é a tela completa de subir de nível.
 - Ver [ADR-0008](../../adr/0008-rules-content-as-data-pure-engine.md).
 
@@ -2107,11 +1966,9 @@ As magias estão no MVP: [MR-045](#mr-045-consultar-as-magias).
 - Módulos: characters
 
 #### Critérios de aceite (proposta)
-
 - **Dado** uma ficha que usa conteúdo da mesa (uma classe, raça ou magia que o mestre cadastrou), **quando** o jogador tenta copiá-la para outra campanha, **então** o app recusa e diz por quê: o conteúdo da mesa vale só na própria campanha (RN-23, da MR-025).
 
 #### Relacionadas
-
 - [RN-03](regras.md).
 
 ### MR-022: Reutilizar NPCs
@@ -2123,7 +1980,6 @@ As magias estão no MVP: [MR-045](#mr-045-consultar-as-magias).
 - Módulos: characters
 
 #### Critérios de aceite (proposta)
-
 - **Dado** um NPC que usa conteúdo da mesa, **quando** o mestre o leva para outra campanha, **então** o app recusa e diz por quê (RN-23, da MR-025).
 
 ### MR-023: Passar ou dividir a campanha
@@ -2135,7 +1991,6 @@ As magias estão no MVP: [MR-045](#mr-045-consultar-as-magias).
 - Módulos: campaigns
 
 #### Consequência
-
 Excluir a conta de quem criou a campanha apaga a campanha inteira (ver [Privacidade](../privacidade.md#excluir-a-conta)). Com mais de um mestre, ou depois de uma passagem, a campanha só seria apagada quando o último mestre saísse. Ver [ADR-0011](../../adr/0011-authorization-roles-per-campaign-checked-per-request.md), como proposta.
 
 ### MR-026: Propor uma raça ou classe nova
@@ -2149,7 +2004,6 @@ Excluir a conta de quem criou a campanha apaga a campanha inteira (ver [Privacid
 Ela se apoia na MR-025, e a proposta do jogador só vale depois que o mestre aprova.
 
 #### Critérios de aceite (proposta)
-
 - **Dado** que quero jogar com um cozinheiro, uma classe feita por fãs, **quando** crio o personagem e proponho a classe com o link do PDF, **então** o mestre vê o pedido **e** o personagem espera a decisão.
 - **Dado** um pedido de classe nova, **quando** o mestre o aprova e cadastra as regras dela (MR-025), **então** o personagem usa a classe; **quando** o mestre recusa, **então** o jogador escolhe outra classe.
 
@@ -2164,12 +2018,10 @@ Ela se apoia na MR-025, e a proposta do jogador só vale depois que o mestre apr
 Ela se apoia no cadastro do próprio mestre (MR-025), e o mestre revisa tudo antes de valer.
 
 #### Critérios de aceite (proposta)
-
 - **Dado** um PDF de regras enviado pelo mestre, **quando** o app o lê, **então** mostra ao mestre o que achou **e** nada vale na campanha até o mestre revisar e aprovar.
 - **Dado** um PDF enviado, **quando** o processamento termina ou falha, **então** o arquivo é apagado; um TTL curto no arquivo guardado garante a exclusão mesmo se o processamento falhar.
 
 #### Dúvidas
-
 - Ler um PDF de regras automaticamente exige um serviço de IA, que cobra por uso e recebe o PDF. Um livro oficial tem direitos autorais: o app não pode redistribuir o texto, e o resultado só pode aparecer para a mesa. Quando o PDF não pode ser lido, o cadastro fica com o mestre (MR-025). O app não guarda o PDF: ele fica só enquanto é processado (ver [Privacidade](../privacidade.md#a-definir)).
 
 ### MR-046: O estilo da mesa, recurso por recurso
@@ -2183,7 +2035,6 @@ Ela se apoia no cadastro do próprio mestre (MR-025), e o mestre revisa tudo ant
 O MVP tem os três estilos prontos da página "Regras da mesa" (RN-24); o resto das ideias fica guardado aqui.
 
 #### Ideias (das personas: o mestre narrador, o da mesa física, o tático, o iniciante, o improvisador e a mesa sem celulares)
-
 - O app avisa em vez de bloquear: movimento além do deslocamento, alcance, espaços de magia (o mestre decide).
 - Esconder os mapas dos jogadores, ou o celular do jogador mostra só a ficha.
 - Quem age no celular: os jogadores, ou o mestre digita tudo e os jogadores só acompanham.
@@ -2201,7 +2052,6 @@ O MVP tem os três estilos prontos da página "Regras da mesa" (RN-24); o resto 
 - Módulos: play, characters
 
 #### Critérios de aceite
-
 - **Dado** uma cena sem combate e um bardo em "todos" com um uso da Inspiração de Bardo, **quando** o mestre rola "Teste de um NPC" (Enganação, Persuasão, Intimidação ou outro teste) e marca "Os bardos veem a criatura e ela os ouve", **então** a rolagem espera e quem joga o bardo lê uma pergunta, "uma criatura" (ou o nome da criatura, se o bardo a conhece), com o dado do bardo, e nenhum número da criatura.
 - **Dado** dois bardos assim, **quando** o primeiro responde, **então** o segundo é perguntado em seguida; **e** só o bardo da vez lê a pergunta, e ninguém mais da mesa lê nada.
 - **Dado** um bardo, **quando** o bardo corta, **então** só o uso da Inspiração de Bardo é gasto (nenhuma reação) e o dado sai do total; **quando** o bardo deixa passar, **então** nada é gasto. Um bardo a 0 pontos de vida, ou cuja configuração não é "todos", só pode deixar passar.
@@ -2227,7 +2077,6 @@ O MVP tem os três estilos prontos da página "Regras da mesa" (RN-24); o resto 
 O MVP já tem seis tipos, dicas, a dica por teste de perícia, a informação dividida, as consequências e "Ao resolver" ([MR-038](#mr-038-quebra-cabeças)); o resto das ideias fica guardado aqui.
 
 #### Ideias
-
 - Peças deslizantes.
 - Placas de pressão na grade do mapa (pisar nos quadrados na ordem certa).
 - Balanças e pesos.

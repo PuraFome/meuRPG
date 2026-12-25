@@ -23,67 +23,67 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
 
 ## Index
 
-| ID                                                            | Area        | Priority           |
-| ------------------------------------------------------------- | ----------- | ------------------ |
-| [MR-001](#mr-001-create-a-campaign)                           | Campaign    | MVP                |
-| [MR-003](#mr-003-join-through-the-invite)                     | Character   | MVP                |
-| [MR-004](#mr-004-character-sheet-in-the-pdf-format)           | Character   | MVP                |
-| [MR-006](#mr-006-locked-sheet)                                | Character   | MVP                |
-| [MR-008](#mr-008-points-of-interest)                          | Map         | MVP                |
-| [MR-009](#mr-009-map-without-spoilers)                        | Map         | MVP                |
-| [MR-011](#mr-011-start-the-session)                           | Session     | MVP                |
-| [MR-012](#mr-012-follow-the-session)                          | Session     | MVP                |
-| [MR-013](#mr-013-turn-order)                                  | Combat      | MVP                |
-| [MR-014](#mr-014-your-turn)                                   | Combat      | MVP                |
-| [MR-015](#mr-015-rp-scene-actions)                            | RP          | MVP                |
-| [MR-016](#mr-016-award-xp)                                    | Progression | MVP                |
-| [MR-018](#mr-018-campaign-document)                           | Support     | MVP                |
-| [MR-019](#mr-019-image-gallery)                               | Support     | MVP                |
-| [MR-024](#mr-024-approve-the-character-from-the-invite)       | Character   | MVP                |
-| [MR-028](#mr-028-show-an-image-to-the-players)                | Session     | MVP                |
-| [MR-025](#mr-025-register-table-content)                      | Rules       | MVP                |
-| [MR-010](#mr-010-generate-dungeons)                           | Dungeon     | MVP                |
-| [MR-029](#mr-029-scene-hooks-and-clues)                       | RP          | MVP                |
-| [MR-030](#mr-030-player-notes)                                | RP          | MVP                |
-| [MR-031](#mr-031-npcs-in-the-scene)                           | RP          | MVP                |
-| [MR-032](#mr-032-combat-highlights)                           | Combat      | MVP                |
-| [MR-033](#mr-033-print-the-map-with-the-grid)                 | Map         | MVP                |
-| [MR-034](#mr-034-special-movement)                            | Combat      | MVP                |
-| [MR-035](#mr-035-traps)                                       | Map         | MVP                |
-| [MR-036](#mr-036-fog-of-war-by-sight)                         | Map         | MVP                |
-| [MR-037](#mr-037-creatures-of-the-character)                  | Combat      | MVP                |
-| [MR-038](#mr-038-puzzles)                                     | Session     | MVP                |
-| [MR-039](#mr-039-ai-generated-images-for-dungeons-and-scenes) | Support     | MVP                |
-| [MR-040](#mr-040-level-up-from-the-sheet)                     | Progression | MVP                |
-| [MR-041](#mr-041-treasure-and-xp-by-gold)                     | Map         | MVP                |
-| [MR-042](#mr-042-bestiary)                                    | Combat      | MVP                |
-| [MR-043](#mr-043-generate-encounters)                         | Combat      | MVP                |
-| [MR-044](#mr-044-generate-treasure)                           | Map         | MVP                |
-| [MR-045](#mr-045-look-up-spells)                              | Rules       | MVP                |
-| [MR-048](#mr-048-cast-spells-outside-combat)                  | Combat      | MVP                |
-| [MR-050](#mr-050-campaign-package-export-and-import)          | Campaign    | MVP                |
-| [MR-051](#mr-051-the-scenes-conversation)                     | Session     | MVP                |
-| [MR-052](#mr-052-the-free-dice-roller)                        | Session     | MVP                |
-| [MR-049](#mr-049-reserved-characters-and-claim-links)         | Character   | MVP                |
-| [MR-053](#mr-053-the-master-acts-for-a-players-character)     | Combat      | MVP                |
-| [MR-054](#mr-054-use-a-creatures-action-from-its-turn)        | Combat      | MVP                |
-| [MR-055](#mr-055-answer-a-creatures-rider)                    | Combat      | MVP                |
-| [MR-056](#mr-056-show-the-table-on-a-screen)                  | Session     | MVP                |
-| [MR-057](#mr-057-turn-the-sun-on-in-a-combat)                 | Combat      | MVP                |
-| [MR-058](#mr-058-cutting-words-on-an-npcs-check)              | Session     | MVP                |
-| [MR-059](#mr-059-infuse-an-item)                              | Character   | MVP                |
-| [MR-002](#mr-002-generate-an-invite)                          | Campaign    | MVP (prerequisite) |
-| [MR-005](#mr-005-create-npcs)                                 | Character   | MVP (prerequisite) |
-| [MR-007](#mr-007-import-a-sheet-from-pdf)                     | Character   | Later              |
-| [MR-017](#mr-017-level-up)                                    | Progression | Later              |
-| [MR-020](#mr-020-look-up-the-rulebook)                        | Support     | Later              |
-| [MR-021](#mr-021-copy-a-character)                            | Character   | Later              |
-| [MR-022](#mr-022-reuse-npcs)                                  | Character   | Later              |
-| [MR-023](#mr-023-hand-over-or-share-the-campaign)             | Campaign    | Later              |
-| [MR-026](#mr-026-propose-a-new-race-or-class)                 | Rules       | Later              |
-| [MR-027](#mr-027-read-the-rules-from-a-pdf)                   | Rules       | Later              |
-| [MR-046](#mr-046-table-style-feature-by-feature)              | Rules       | Later              |
-| [MR-047](#mr-047-more-puzzles)                                | Session     | Later              |
+| ID | Area | Priority |
+| --- | --- | --- |
+| [MR-001](#mr-001-create-a-campaign) | Campaign | MVP |
+| [MR-003](#mr-003-join-through-the-invite) | Character | MVP |
+| [MR-004](#mr-004-character-sheet-in-the-pdf-format) | Character | MVP |
+| [MR-006](#mr-006-locked-sheet) | Character | MVP |
+| [MR-008](#mr-008-points-of-interest) | Map | MVP |
+| [MR-009](#mr-009-map-without-spoilers) | Map | MVP |
+| [MR-011](#mr-011-start-the-session) | Session | MVP |
+| [MR-012](#mr-012-follow-the-session) | Session | MVP |
+| [MR-013](#mr-013-turn-order) | Combat | MVP |
+| [MR-014](#mr-014-your-turn) | Combat | MVP |
+| [MR-015](#mr-015-rp-scene-actions) | RP | MVP |
+| [MR-016](#mr-016-award-xp) | Progression | MVP |
+| [MR-018](#mr-018-campaign-document) | Support | MVP |
+| [MR-019](#mr-019-image-gallery) | Support | MVP |
+| [MR-024](#mr-024-approve-the-character-from-the-invite) | Character | MVP |
+| [MR-028](#mr-028-show-an-image-to-the-players) | Session | MVP |
+| [MR-025](#mr-025-register-table-content) | Rules | MVP |
+| [MR-010](#mr-010-generate-dungeons) | Dungeon | MVP |
+| [MR-029](#mr-029-scene-hooks-and-clues) | RP | MVP |
+| [MR-030](#mr-030-player-notes) | RP | MVP |
+| [MR-031](#mr-031-npcs-in-the-scene) | RP | MVP |
+| [MR-032](#mr-032-combat-highlights) | Combat | MVP |
+| [MR-033](#mr-033-print-the-map-with-the-grid) | Map | MVP |
+| [MR-034](#mr-034-special-movement) | Combat | MVP |
+| [MR-035](#mr-035-traps) | Map | MVP |
+| [MR-036](#mr-036-fog-of-war-by-sight) | Map | MVP |
+| [MR-037](#mr-037-creatures-of-the-character) | Combat | MVP |
+| [MR-038](#mr-038-puzzles) | Session | MVP |
+| [MR-039](#mr-039-ai-generated-images-for-dungeons-and-scenes) | Support | MVP |
+| [MR-040](#mr-040-level-up-from-the-sheet) | Progression | MVP |
+| [MR-041](#mr-041-treasure-and-xp-by-gold) | Map | MVP |
+| [MR-042](#mr-042-bestiary) | Combat | MVP |
+| [MR-043](#mr-043-generate-encounters) | Combat | MVP |
+| [MR-044](#mr-044-generate-treasure) | Map | MVP |
+| [MR-045](#mr-045-look-up-spells) | Rules | MVP |
+| [MR-048](#mr-048-cast-spells-outside-combat) | Combat | MVP |
+| [MR-050](#mr-050-campaign-package-export-and-import) | Campaign | MVP |
+| [MR-051](#mr-051-the-scenes-conversation) | Session | MVP |
+| [MR-052](#mr-052-the-free-dice-roller) | Session | MVP |
+| [MR-049](#mr-049-reserved-characters-and-claim-links) | Character | MVP |
+| [MR-053](#mr-053-the-master-acts-for-a-players-character) | Combat | MVP |
+| [MR-054](#mr-054-use-a-creatures-action-from-its-turn) | Combat | MVP |
+| [MR-055](#mr-055-answer-a-creatures-rider) | Combat | MVP |
+| [MR-056](#mr-056-show-the-table-on-a-screen) | Session | MVP |
+| [MR-057](#mr-057-turn-the-sun-on-in-a-combat) | Combat | MVP |
+| [MR-058](#mr-058-cutting-words-on-an-npcs-check) | Session | MVP |
+| [MR-059](#mr-059-infuse-an-item) | Character | MVP |
+| [MR-002](#mr-002-generate-an-invite) | Campaign | MVP (prerequisite) |
+| [MR-005](#mr-005-create-npcs) | Character | MVP (prerequisite) |
+| [MR-007](#mr-007-import-a-sheet-from-pdf) | Character | Later |
+| [MR-017](#mr-017-level-up) | Progression | Later |
+| [MR-020](#mr-020-look-up-the-rulebook) | Support | Later |
+| [MR-021](#mr-021-copy-a-character) | Character | Later |
+| [MR-022](#mr-022-reuse-npcs) | Character | Later |
+| [MR-023](#mr-023-hand-over-or-share-the-campaign) | Campaign | Later |
+| [MR-026](#mr-026-propose-a-new-race-or-class) | Rules | Later |
+| [MR-027](#mr-027-read-the-rules-from-a-pdf) | Rules | Later |
+| [MR-046](#mr-046-table-style-feature-by-feature) | Rules | Later |
+| [MR-047](#mr-047-more-puzzles) | Session | Later |
 
 ## Priority: MVP
 
@@ -96,13 +96,11 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
 - Modules: campaigns
 
 #### Acceptance criteria
-
 - **Given** I am signed in, **when** I create the campaign "Mirathel", **then** I become its master **and** only its members see it in the list.
 - **Given** I am already master of the maximum number of campaigns for an account (10 by default), **when** I create another, **then** nothing is created **and** the form shows a sentence with the maximum (RN-30).
 - **Given** the server lets only some e-mails create campaigns, **when** an account with another e-mail tries to create one, **then** it is refused with the reason and the screen explains it; people who join by invite keep playing (RN-30).
 
 #### In the app
-
 - The list at `/campaigns` shows the role in each campaign ("Mestre" or "Jogador") and the "Criar campanha" form. An empty list explains how to create a campaign or join by invite.
 - The screen does not know the maximum before the server refuses.
 - See [Architecture](../architecture/campaigns.md#campaigns-and-authorization).
@@ -116,7 +114,6 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
 - Modules: characters, campaigns
 
 #### Acceptance criteria
-
 - **Given** a valid invite to "Mirathel", **when** the player opens the link and signs in with Google, **then** they become a player of the campaign and create a player-type character, which the master already sees in the campaign.
 - **Given** an expired invite, **when** someone opens the link, **then** they see a clear message **and** nothing is created.
 - **Given** a visitor who is not signed in, **when** they open the invite link and sign in, **then** they join in that one step, and the invite token appears in no address the browser requests.
@@ -125,11 +122,9 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
 - **Given** a player in the campaign, **when** they create their character, **then** it starts as a draft, and the master sees it in the campaign list with the player's name, class and race. The editor is the step-by-step editor of [MR-004](#mr-004-character-sheet-in-the-pdf-format).
 
 #### In the app
-
 - `/invite` reads the token from the address, erases it at once and offers "Entrar para aceitar o convite" to a signed-out visitor.
 
 #### Related
-
 - RN-03: a player creates a new character in this campaign only when the current one dies; the dead character stays in the system (see [Business rules](rules.md)).
 - RN-17 describes the sign-in of a player without Google (not built yet; see [ADR-0009](../adr/0009-table-accounts-for-players-without-google.md)).
 - When the invite requires approval (RN-15), the player joins as a pending member, creates the character, and it stays pending until the master approves or refuses it. See [MR-024](#mr-024-approve-the-character-from-the-invite).
@@ -143,7 +138,6 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
 - Modules: characters, rules
 
 #### Acceptance criteria
-
 - **Given** a complete character, **when** the player opens the sheet on a phone, **then** they see the sections of the official sheet (abilities, skills, combat, spells, equipment) **and** the calculated values, such as modifiers, armor class, hit points, spell save DC and spell attack, come ready from the server.
 - **Given** the sheet's "Equipamento", **when** the player reads it, **then** it lists the armour, the shield, the weapons and the items, then the background's equipment as text ("Do antecedente: …", a table background's or what the player wrote for a custom "Outro" background), then the coins. A versatile weapon's attack row shows the damage of the grip in use and the other grip under it, worded as on the combat rail ("Com duas mãos, sem o escudo: 1d8 + 1").
 - **Given** a worn item that sets a score, **when** whoever edits the sheet writes it in "Valor com item" (apart from "Bônus manuais"), **then** the sheet shows the higher of it and the character's own score, and "Habilidade acima de 20." reads only the own score.
@@ -183,7 +177,6 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
   - A spell without a translation shows the English, marked "(em inglês)".
 
 #### Related
-
 - The rules engine calculates the sheet from rules as data. See [ADR-0008](../adr/0008-rules-content-as-data-pure-engine.md) and [Architecture](../architecture/characters.md).
 
 ### MR-006: Locked sheet
@@ -195,7 +188,6 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
 - Modules: characters
 
 #### Acceptance criteria
-
 - **Given** the campaign's first session has started, **when** the player tries to edit the abilities of their own sheet, **then** the server refuses **and** the master can edit the same sheet.
 - **Given** no session has started, **when** the player edits the sheet, **then** the change is saved.
 - **Given** a character created after the first session, **when** the player edits the sheet before the next session, **then** the change is saved **and**, when the next session starts, the sheet locks.
@@ -204,7 +196,6 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
 - **Given** the player's sheet is open when the master starts a session, **when** the session starts, **then** the sheet shows "Travada" without a reload ("Editar ficha" gives way to it).
 
 #### In the app
-
 - Starting a session locks the sheets in the same transaction. The player gets a refusal with the reason `SHEET_LOCKED` or `STORY_LOCKED`.
 
 ### MR-008: Points of interest
@@ -216,7 +207,6 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
 - Modules: maps
 
 #### Acceptance criteria
-
 - **Given** a campaign map, **when** the master creates a point of type battle, submap or RP scene, **then** the point appears on the map, hidden at first, **and** opening the point leads to the encounter, the submap or the scene.
 - **Given** a map created from a gallery image, **when** the master creates it, **then** it starts hidden.
 - **Given** a submap point, **when** the master picks its destination, **then** it can lead to another map of the same campaign, never to its own map.
@@ -227,7 +217,6 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
 - **Given** a map that cannot be deleted (a combat runs on it, a treasure was turned into XP, a treasure was found), **when** the master looks at "Apagar mapa", **then** the button is already grey, still clickable, with the first reason under it; if the server refuses anyway, the question says the same reason.
 
 #### In the app
-
 - In the editor, choosing the type and clicking the map places the point; dragging or the arrow keys move it; "Salvar ponto" saves the panel. On a phone the master only pans, zooms and reveals through the lists. See [Design](../design/session.md#images-shown-to-players) and [Architecture](../architecture/maps/README.md#maps-points-and-tokens).
 
 ### MR-009: Map without spoilers
@@ -239,13 +228,11 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
 - Modules: maps
 
 #### Acceptance criteria
-
 - **Given** a map with one revealed point and one hidden point, **when** the player opens the map, **then** only the revealed one appears **and** the server response does not contain the hidden one.
 - **Given** a hidden map, **when** the player asks for it, **then** the answer is the same as for a map that does not exist ("Mapa não encontrado"); a player reaches only revealed maps and the session's current map.
 - **Given** a change only to hidden things, **when** it happens during a session, **then** it reaches only the master through the live session.
 
 #### In the app
-
 - The player's screen shows the submap trail, "Mapas revelados" and "Pontos deste mapa". Tokens the master has not made visible never arrive.
 
 ### MR-011: Start the session
@@ -257,7 +244,6 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
 - Modules: play, campaigns, characters
 
 #### Acceptance criteria
-
 - **Given** a campaign with three players, **when** the master starts the session, **then** whoever has the app open sees the notification **and** the master can copy the session link.
 - **Given** the session link, **when** someone who is not a member (or is a pending member) opens it, **then** they see "Peça um convite ao mestre", without the campaign name, **and** do not get in.
 - **Given** it is the campaign's first session, **when** the master starts the session, **then** the players' sheets lock.
@@ -266,7 +252,6 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
 - **Given** a combat running or being set up, **when** the master asks to end the session, **then** both confirms say first that the combat ends with the session and does not come back.
 
 #### In the app
-
 - The notice "A sessão 4 de Mirathel começou." sits under the app bar with "Entrar na sessão", for people who play in the campaign, outside the campaign and session pages. Closing it lasts only for the tab. The app checks for open sessions every 30 seconds while the tab is visible. The on-screen notice is enough: there is no browser push notification (RN-06).
 - Other entry points: the "Ao vivo" link in the bar, the "Sessão ao vivo" tag in "Minhas campanhas", and the session strip of the campaign page.
   The master's strip sits above the three tabs, so it is there on every one: "Encerrar sessão", "Copiar link da sessão" and "Entrar na sessão" (the page's one filled button), or "Iniciar sessão" while none is open. The list of sheets with choices open ("Iniciar mesmo assim?") opens under it.
@@ -276,7 +261,6 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
 - See [Architecture](../architecture/play/live-session.md).
 
 #### Related
-
 - RN-07: invites default to 1 use and 7 days; the master picks 1 to 20 uses and 5 minutes to 30 days, and can revoke (see [MR-002](#mr-002-generate-an-invite)).
 
 ### MR-012: Follow the session
@@ -288,7 +272,6 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
 - Modules: play, maps
 
 #### Acceptance criteria
-
 - **Given** an active session, **when** the master moves a token or the system applies damage to the character, **then** the player's phone shows the change without reloading the page **and** the master's notes never appear (RN-11).
 - **Given** the live session, **when** the player looks at the sheet half, **then** they see the hit points, temporary hit points, armor class, hit dice and spell slots of their own character only, never another player's.
 - **Given** the master opens "Ajustar" (a bottom sheet on a phone, a dialog on desktop), **when** they correct hit points, temporary hit points, spell slots or hit dice, **then** the owner and the master see the change at once, the value never goes past the sheet's maximum, and after the session ends the sheet says "A sessão acabou" (RN-02).
@@ -305,14 +288,12 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
 - **Given** the master, **when** they need to fix something, **then** they can edit an NPC's hit points ("Dano/Cura"), undo the last action and read the combat log. The player gets the log only with what they see (RN-20).
 
 #### In the app
-
 - In a combat the player's screen is the map first, with the movement under it ("Restam 9,0 m · 6 quadrados" and "Mover"), then the turn card with their own hit points, armor class and slots, then the actions in tabs; the other creatures' hit points are words, never numbers (RN-20).
 - The target of an attack, a spell or "Agarrar"/"Empurrar" is tapped on that map: the page brings it into view with the accent border, the creatures the server offers have a ring, the ones out of reach or behind total cover are dimmed and say why when tapped ("Goblin 3: cobertura total"), and a bar above the nav (a card in the rail from 1024 px) reads "Escolha o alvo · Raio de Fogo" with "Escolher na lista", "Cancelar" and "Confirmar". Magic Missile and Scorching Ray take one tap for each dart or ray ("2 de 3 dardos", "Desfazer"). "Escolher na lista" opens the sheet's own list, the way for the keyboard and the screen reader.
 - Outside combat the master's "Tokens" tab (under the map) holds the switch "Os jogadores movem os próprios personagens", "Pôr o grupo no mapa" (a dialog, a sheet on a phone: who comes, "Em fila", "Em bloco" or "Em arco", and the square of the map for the group's corner) and "Selecionar" (a tap on a token adds it to a selection). A box on each character's row chooses it: one chosen is "Mover Tor" (the direction pad, "Quadrados por toque" from 1 to 20, "Tor vai 3 quadrados para a direita · Distância: 4,5 m" and the button), several are "3 selecionados" with "Mover os 3 juntos" and "Limpar seleção". The player's "Mover Brisa" (under the map) is for their own character alone: in the card on a computer it is the same panel, and on a phone it opens a full-screen view inside the session's page with the map, one-square arrows and the button (the view closes for good when a fight starts, the map changes, the token leaves it, the master takes the switch back or the session ends, and nothing that waits for the player is hidden by it). Either way they read "Brisa andou 2 (3 m)." or "O movimento parou antes." and the reason when the server gives one; on a computer the player may also drag their own token. A click on a square of the map sets the destination; the map draws a dashed line to the destination (on a computer, with a ring on each token chosen) and, after a move that stopped early, the line walked, an X where it was headed and "7,5 m · parou antes".
 - See [Architecture](../architecture/play/live-session.md) and [Combat](../architecture/play/combat.md#combat).
 
 #### Related
-
 - RN-02: the master can correct hit points and spell slots by hand during the session, and has the final word (see [Business rules](rules.md)).
 
 ### MR-013: Turn order
@@ -324,7 +305,6 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
 - Modules: play, rules
 
 #### Acceptance criteria
-
 - **Given** a combat with initiative set, **when** the player opens the combat screen, **then** they see the turn order, where each visible combatant is and how much they can still move this turn.
 - **Given** a combat with a grid, **when** I open the turn economy or the map, **then** movement also appears in squares ("7,5 m · 5 quadrados"; 1 square = 1,5 m = 5 ft).
 - **Given** a map without a grid, **when** the master starts a combat, **then** the app sends them to "Grade do mapa", where they set 4 to 200 squares across; the rows follow the image proportion. A combat does not start without a grid.
@@ -344,7 +324,6 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
 - **Given** a joint turn of which one member died, **when** the next round brings the survivor's turn, **then** its Action, bonus action, reaction and movement start fresh, and the line "A vez passou para <nome>" of the earlier turn is gone.
 
 #### In the app
-
 - The player's turn: "Sua vez, Pensantus" with "Rodada 3 · depois de você: Toren" and what the turn still has as shapes (a circle for the Ação, a triangle for the Bônus, a square for the Reação, a walker for the metres left; filled while it is there, dashed once spent). The actions are tabs built from the character's own options ("Ataques", "Magias" for a caster, a tab named for the class when it grants actions, "Outras" for the standard actions); a spent group is one folded line ("Ação bônus · Usada") that opens to what it held. "Mover" is the row under the map on a phone and part of the turn bar from 1024 px, with "Encerrar turno" (a bar above the phone's nav says "Ainda tem" and the shapes left). Off turn the screen says whose turn it is and, from 1024 px, "Reação · Disponível".
 - The master's combat is the combat bar (round, whose turn, "Em seguida", what waits, "Próximo turno"), the order, the map and the rail "Turno / Conversa" (with "Mais do combate", a fold per panel) in three columns on a computer, and the tabs "Turno · Ordem · Mapa" with a fixed bar on a phone (see [Design](../design/combat.md#the-masters-combat)).
 - Screens: the master's card has one block per member and "Encerrar a parte da Brisa"; the player reads "Vez de Brisa e Toren", "Vez dos Goblins", "Vez das Espadas voadoras" (the plural of a two-word name keeps the noun and its adjective in the plural), "Você encerrou a sua parte" and "O que a Brisa ainda tem".
@@ -352,7 +331,6 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
 - See [Combat](../architecture/play/combat.md#combat) and [Design](../design/combat.md).
 
 #### Related
-
 - Each NPC rolls its own initiative (RN-19); the player sees enemy state by a word, never hit points or armor class (RN-20); each grid square is 1,5 m, diagonals included (RN-21). See [Business rules](rules.md).
 - The available speed comes from the rules engine. See [ADR-0008](../adr/0008-rules-content-as-data-pure-engine.md).
 
@@ -367,7 +345,6 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
 #### Acceptance criteria
 
 **Actions and spells**
-
 - **Given** a combat, **when** Pensantus's turn comes, **then** the player sees the action, bonus action, reaction and movement available **and** spells without a spell slot appear disabled, each option with its reason in words ("Ação já usada", "Sem espaço de 2º nível ou maior"), still in place and in keyboard reach. Outside the turn everything is disabled ("Não é a sua vez").
 - **Given** the screen "O que você pode fazer", **when** the player reads it, **then** it groups Ação (Ataques, Magias, Ações padrão), Ação bônus, Reação and Movimento, each with a state word ("Disponível", "Usada").
 - **Given** a character with spells, **when** they open the spell list on their turn, **then** the ones they can cast now come first, then the others; in each group cantrips come first, then by spell level, then by Portuguese name. Shield on the character's own turn sits among the others with "Só fora da sua vez".
@@ -390,52 +367,43 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
 - **Given** a swap of gear in a combat, **when** the master undoes the last action, **then** the swap is taken back first: the free interaction, the action or the extra action it spent come back and the piece returns to where it was on the sheet (armor class and attacks follow), and only then the action under it; an earlier action cannot be undone while the swap stands. **And** the combat log shows the swap ("Reator guardou Adaga (ação)", "(grátis)", "(ação extra)"; "(pelo mestre)" when the master made it) to the master and the character's owner only, and the line is gone once it is undone. If the sheet no longer lists the piece, the undo says so and changes nothing.
 
 **Advantage and disadvantage**
-
 - **Given** an attack, a spell attack or save, a trap, a puzzle hint, a scene check or a search for traps, **when** the server finds a circumstance that gives advantage or disadvantage (a condition of either creature, a creature one cannot see, long range or a hostile within 5 ft for a ranged attack, Reckless Attack, Danger Sense, Pack Tactics, Dodge, an advantage of a trait, a table feature or a magic item on a save against the kind of source the save has: Bravura against fear, Ancestral Feérico against charm, Esperteza Gnômica on Intelligence, Wisdom and Charisma saves against magic, Resiliência Anã against poison), **then** the roll takes two d20, the higher or the lower counts (they cancel each other out when both apply), the screen lists the reasons the player can see **and** shows both dice, the one that counts marked "vale" and the other "descartado"; with real dice the player types both. A hit within 5 ft of a paralyzed or unconscious target is a critical hit (SRD 5.1, "Advantage and Disadvantage", Conditions).
 - **Given** a player's character at 0 HP and dying, **when** a weapon attack or a spell attack targets it, **then** the target counts as unconscious: the attack has advantage, a hit from within 5 ft is a critical hit, and a hit adds one death-save failure, or two for a critical hit (SRD 5.1, Conditions, Unconscious; Damage and Healing, Death Saving Throws).
 - **Given** the suggested mode, **when** the player takes disadvantage, **then** they give a reason of 1 to 120 characters **and** the roll goes with it; **when** they want advantage the server did not suggest, **then** they ask the master with a reason ("Pedir ao mestre"), and the master approves, refuses or sets another mode in the queue. The master may set any mode on any roll, always with a reason; on an NPC's attack the master's card has the same "Como rolar o d20" choice (Normal, Vantagem, Desvantagem, the suggested one marked), and the d20 fields follow the chosen mode. Every change is a line in the log; the reason is read by the master and the attacker's player only (RN-20).
 
 **Damage**
-
 - **Given** a weapon hit with an extra on offer (Sneak Attack, Divine Smite with the slot it spends, Hunter's Mark, Colossus Slayer), **when** the player marks the extras and rolls, **then** the damage is rolled by part (the weapon, each extra, the automatic lines of Rage and Great Weapon Fighting) **and** a critical hit doubles the dice of every part and never the fixed numbers; an extra that does not hold is disabled with its reason; with real dice the player types one sum for each part. The master sees the damage by part and takes an extra out with a reason, which gives its once-per-turn use back.
 - **Given** Divine Smite against any target, **when** the damage is rolled, **then** the extra die for an undead or fiend is rolled and shown as a line like the others **and** the total a player reads is the damage as rolled, so neither the lines nor the total tell what the target is; only the master reads that the die did not count.
 - **Given** a target with a resistance, vulnerability or immunity (a tiefling's fire, a dwarf's poison, a dragonborn's lineage, a raging barbarian's physical damage, a creature's stat block), **when** the damage lands, **then** each type goes through the modifiers (resistance halves, rounding down; the same resistance from two sources counts once) **and** the master and the target's player read each step, while for an NPC the players read only the damage as rolled (RN-20); the master may leave a source out when they apply.
 
 **Barbarian**
-
 - **Given** a barbarian who rages, **when** the rage is on, **then** "Em fúria" shows beside the name, spells are refused, and when the turn ends with no attack on a hostile creature and no damage taken the player is asked "A sua fúria vai acabar?" ("Voltar e atacar" or "Deixar a fúria acabar") before the turn passes; Marcado, Esquivando and Ataque descuidado are states in the same place, each with its end (SRD 5.1, Barbarian, Rage).
 - **Given** a Berserker of level 3 or more who taps "Fúria", **when** the screen asks "Entrar em frenesi?", **then** "Fúria com frenesi" starts the rage with "Em frenesi" on it, one melee weapon attack is a bonus action on each of the barbarian's later turns, and the barbarian gains one level of exhaustion when the rage ends ("Só fúria" rages as always, with no exhaustion); any other barbarian is not asked (SRD 5.1, Barbarian, Path of the Berserker, Frenzy).
 
 **Halfling Lucky (RN-35)**
-
 - **Given** a halfling whose attack d20 (a weapon attack or an attack cantrip) shows a 1, typed or rolled in the app, **when** the roll comes back, **then** the sheet asks "Tirou 1: rolar de novo?" before any result: "Rolar de novo" rolls that d20 again (in the app or typed, RN-18) and the new roll stands, even another 1; "Ficar com o 1" keeps the natural 1, a miss; with advantage or disadvantage the question comes for the die that shows the 1, even the one that would not count, and only that die is rolled again; a Bardic Inspiration die the halfling holds is asked about after it, on the new roll; the result and the log say "Sortudo: 1 → 14" (SRD 5.1, Halfling, Lucky).
 - **Given** a halfling whose player rolls a d20 that shows a 1 on a scene check, a group check, a trap search (out of a combat, or the Search action of a combat), a puzzle hint try, either side's roll of a contest, an initiative before the combat begins or of a character that came into a running fight, a death save, the Stealth check of a Hide or the ability check of a Counterspell above the slot's level, or, in a combat, on a spell attack against one target, an effect's saving throw or a concentration save, **when** the roll comes back, **then** the sheet asks "Tirou 1: rolar de novo?" before any result and nothing is written, spent or closed (the save's window stays open); the answer works as on an attack (the new d20 in the app or typed, or "Ficar com o 1"; one die of a pair; the Bardic Inspiration die after it, on the new roll) **and** Reliable Talent counts the new d20, not the 1; a reload asks again; the character rolls nothing else that could ask until it is answered; a roll the master makes for the halfling there (a save or a spell attack for a player's character, a group check rolled for the player) asks too: the master is asked in his own sheet, the player reads the same question, and the first answer wins ("Pending questions" below).
 - **Given** a player's halfling whose saving throw the app rolls inside someone else's action (a spell's save, a trap's save, the Dexterity save against Hellish Rebuke), **when** the d20 shows a 1, **then** nobody is asked: the app rolls that die again by itself and the new roll stands, even another 1 (with advantage or disadvantage, only the first die that shows a 1); the result and the log say "Sortudo: 1 → 14" to whoever sees that save's dice; an NPC with a halfling's sheet keeps its 1.
 
 **Pending questions (RN-35)**
-
 - **Given** a roll that waits for a question (Lucky's "Tirou 1: rolar de novo?" or the Bardic Inspiration die), **when** the master answers it for the player, **then** the roll is settled as if the player had answered (the d20 already rolled, the new die in the app or typed, the character the player's own), the player reads the result in the combat or the scene, and the die is spent once; **when** the master tries within 10 seconds of the question being asked, **then** the server refuses it with the seconds left ("Ainda é a vez de Brisa responder. Você pode responder em 3 s.") so that a present player has the first chance, and the player's own answer never waits; **when** the player and the master answer at once after that, **then** the first answer wins and the other is told the roll was answered already.
 - **Given** rolls that wait, **when** the master reads the pending questions, **then** the master reads every one of the table (a player's, in a combat or out of one, and an NPC's), each with the d20, the bonus and who rolled; **and** a player reads only their own; **and** another player is told a roll they may not answer does not exist.
 
 **Turn alerts**
-
 - **Given** a combat on the player's screen, **when** the turn passes to a combatant they play (the character or one of its creatures), **then** they are warned once: the phone vibrates where it can, a short chime plays (after any first tap on the page), the turn panel shakes for half a second (a still frame with reduced motion) **and** a hidden tab's title says "● Sua vez"; nothing fires on a page load, on the master's or an NPC's turn, or twice for the same turn, and "Avisar na minha vez (som e vibração)" turns the sound and the vibration off until the page reloads.
 - **Given** an open session, **when** the master taps "Chamar a atenção" next to a player's character (in the combat order or in the party panel), **then** that player alone gets the same alert (vibration where it can, the chime, a half-second shake, "● O mestre chama você" in a hidden tab's title, never "Sua vez") and reads "O mestre está chamando você.", in a combat or out of one and even when it is not their turn; the master reads "Chamado." and the button stays off for 10 seconds (the server also refuses a second call to the same character within 10 seconds); a player cannot call, and nothing is shown to the other players.
 
 **Area spells**
-
 - **Given** an area spell (Bola de Fogo, Mãos Flamejantes, Relâmpago, Onda Trovejante) on a combat with a map, **when** the player casts it, **then** they place it on the map (a point for a sphere, a direction for a cone, a line or a cube) **and** the server says who is inside, allies and the caster included, with the cover each one has **from the point of origin**, which counts only for a Dexterity save (RN-21).
 - **Given** nobody the caster sees is inside the area, **when** they confirm, **then** the app says the spell still spends the slot and the action and asks again ("Conjurar mesmo assim" or "Mudar o local"). Without a map the list stays and the app only adds the "Ninguém está marcado" confirmation.
 - **Given** a hidden creature in the area, **when** the spell is cast, **then** it is hit like any other, and what that does to its hiding is the table rule "Criaturas escondidas atingidas por uma área" (RN-10, RN-24). With "Perguntar a cada vez", every area spell a player casts holds the turn until the master answers ("Esperando o mestre"), a hidden creature in the area or not, so the wait tells nothing; the master sees the area of the last spell on their map and answers with "Revelar", "Manter escondidas" or, with none hit, "Sem escondidas".
 
 **Spells that read hit points, and bringing back the dead**
-
 - **Given** a spell that reads hit points (Sono, Leque Cromático, Palavra de Poder Atordoar e Matar, Estabilizar, Cura Completa), **when** it is cast, **then** the server resolves it with the targets' real hit points, with the dice total rolled in the app or typed **and** the player keeps seeing only "Ileso", "Ferido" or "Muito ferido" (RN-20): the caster sees their own roll and who was affected ("O Goblin 1 adormeceu. Sem efeito no Capitão Goblin."), never a target's hit points. The master sees the total, each creature's hit points and the order, and can change the conditions.
 - **Given** a creature that died in the last minute (10 rounds in a combat) and is within touch, **when** a cleric or paladin casts Revivificar on it with a 3rd-level slot and ticks that they have the diamonds, **then** the creature returns with 1 HP **and** the slot, the action and the diamonds are spent **and** the player's list only ever shows creatures the spell reaches now, with no reason for the others (the master reads the reasons and has the switch "Revivificar não funciona nesta morte"). Out of combat the master confirms "Faz menos de 1 minuto" before anything is spent.
 - **Given** a dead character, **when** the game master taps "Reviver", **then** it returns with 1 HP, not unconscious and with the death saves cleared, in the combat it keeps its place in the order and acts on its next turn **and** the app refuses, naming the other character, while the player has another living one (RN-03).
 
 **Reactions, conditions and death**
-
 - **Given** a reaction a player may take (Shield, Uncanny Dodge, Hellish Rebuke, Counterspell, Cutting Words, Deflect Missiles, Feather Fall, Slow Fall, the opportunity attack) or a concentration save, **when** the window opens, **then** the turn waits and the player answers in a dialog ("Você foi atingido: usar Escudo Arcano?", "Concentração em risco…") with "Deixar passar" and the use button; Escape passes and never decides a concentration save. A reaction answered in the player's own seat is logged as the player's, even while the master's "Usar pelo jogador" and "Deixar passar pelo jogador" are showing; "(respondido pelo mestre)" appears only when the master answered. The player of an NPC's reaction reads "Esperando o mestre" (RN-31). The master's queue stands above the card of the turn while a window holds the table, so its answer is on the first screen, and "Próximo turno" is blocked with the reason written. The concentration save says its mode in words and, with physical dice, asks for both d20 when the mode has two. The opportunity attack is the text action under "Sua reação" and spends the reaction.
 - **Given** contests (grapple, shove, escape, Hide, Help, group checks), **when** the player uses them, **then** they follow the SRD: grapple and shove replace one attack and are decided by Strength (Athletics) against Strength (Athletics) or Dexterity (Acrobatics); escape is an action against the grappler or a fixed DC; a grappler drags at half speed; Hide compares the Stealth total with each creature's passive Perception (a tie keeps the hider noticed); Help gives advantage to a check or an attack; a group check passes when at least half of those asked pass. A contest waits in a reaction window ("Esperando o mestre" or "Esperando <nome>"). A player never reads an NPC's numbers, the escape DC or who noticed a hider.
 - **Given** the master asks one, some or all characters for a skill check, an ability check or a saving throw outside a combat, **when** they send it, **then** each roll is judged alone unless they choose a group check, only the characters asked read the request, and the master marks who is surprised.
@@ -444,24 +412,20 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
 - **Given** a player's character at 0 HP, still making death saves, on its turn with the save not yet rolled, **when** the player is away and the game master reads "Teste contra a morte de Brisa", **then** they roll it ("Rolar no app" or "Digitar o resultado", by the table's dice mode) and the counts move, **and** the turn does not pass until it is rolled ("Próximo turno" is dashed and the bar says "Falta o teste contra a morte"; the server refuses it too, MR-053); the card never shows for an NPC or a stable character, and the other players never read the result (RN-03, RN-24).
 
 **Master's turn and the log**
-
 - **Given** an NPC's turn, **when** the master plays it, **then** the card "Ações do Capitão Goblin" shows hit points, armor class, speed and the attack with the "Alvo" field, which starts on the nearest hostile creature in reach (a player's character, for an NPC; the first of the order among equals), then on the nearest hostile out of reach, and never on an ally unless no other creature exists; it follows the NPC when it moves, until the master picks a target by hand, and keeps the list in the server's order; "Rolar ataque" works in the app or typed ("Acertou contra CA 18 do Toren"), and "Aplicar 5 de dano" / "Não aplicar" (which asks "Descartar o dano de 5?"). While damage is unapplied, "Próximo turno" asks "Há dano sem aplicar. Passar o turno mesmo assim?". Armor class is master-only.
 - **Given** the turn of a player's character that has not acted (no Action, no bonus action, no movement spent), **when** the master taps "Próximo turno", **then** the app asks in place "Passar a vez de Toren, que ainda não agiu?" with "Cancelar" and "Passar a vez" (a turn that passed does not come back); an NPC's turn, a character who acted and a character at 0 hit points are not asked: the death save is the whole of their turn, so once it is made "Próximo turno" passes at once.
 - **Given** the combat log, **when** anyone reads it, **then** it shows the rounds, newest first, as each audience may read it, with the header "Em andamento desde 20:05". The master undoes the last action by name ("Desfazer o ataque do Capitão Goblin ao Toren (5 de dano)?").
 
 **Rests and class resources**
-
 - **Given** the master takes a short or long rest, **when** they confirm the list of what comes back, **then** the resources recharge as the SRD says; a player spends hit dice by die size at the end of a short rest (with a bard in the party, the first die of each short rest also brings the Song of Rest die).
 - **Given** Lay on Hands, Flexible Casting, Metamagic and Bardic Inspiration, **when** the player uses them, **then** each has its own action. The Bardic Inspiration die is used after the d20 and before the result, on an ability check, a weapon or spell attack against one target, or a saving throw the player rolls (including the trap search, the puzzle hint try, an effect's save and the concentration save); saves the app rolls for a target do not ask. Lay on Hands on an undead or construct does nothing and never says why.
 
 #### In the app
-
 - The server calculates the economy, the options and each disabled option's reason; the app only draws them. See [Combat](../architecture/play/combat.md#combat), [Rules and combat](../architecture/rules-combat.md#spell-details), [Attacks and damage](../architecture/play/attacks-and-damage.md), [Casting](../architecture/play/casting.md), [Reactions](../architecture/play/reactions.md) and [Design](../design/combat.md).
 - On a phone the attack and cast sheets are bottom sheets; on desktop, dialogs. From 1024 px the turn is a compact strip with "Encerrar turno" on the right.
 - "Atacar" and "Conjurar" on a combat with a map ask for the target on the map first (the same targets, reach, cover and disadvantage the sheet's list has: "Longe: desvantagem" is said on the token, not dimmed); "Confirmar" opens the sheet at the roll with the target named ("Adaga em Goblin 1"), and "Escolher na lista" opens it at its list of targets. A spell on an area, on the caster or with no target keeps its own sheet; so do the master's sheets and an opportunity attack.
 
 #### Related
-
 - RN-02: the master can correct hit points and spell slots by hand (see [Business rules](rules.md)).
 - Dice (RN-18): the master chooses how the campaign rolls (each player chooses, everyone in the app, or everyone with their own dice) on "Regras da mesa", and sees it in "Dados" on the "Regras" tab; each player keeps their own preference, on the campaign page. With a physical die the player types the sum of the dice and the app adds the modifier. Combat rolls follow this rule.
 - The player sees whether they hit or missed and the damage, not armor class or the NPC's roll (RN-20).
@@ -476,7 +440,6 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
 - Modules: maps, play, rules
 
 #### Acceptance criteria
-
 - **Given** an RP scene with the actions the master chose for it, **when** the player opens the scene, **then** they see the list of actions the master chose, each roll with their own character's bonus already calculated (for example Investigação) **and** abilities that only work in combat do not appear. The player also reads the point's name and description and their passive Perception, Investigation and Insight.
 - **Given** a combat (MR-013, MR-014), **when** the player sees the possible actions, **then** the system decides that list, by the D&D rules, never the master. The RP scene is the only place where the master chooses the list.
 - **Given** the master picks the actions on the map's scene point, **when** they add one, **then** it is a skill, an ability check or a saving throw, with an optional name (up to 60 characters) and an optional DC (1 to 30); a scene holds at most 20 actions and nothing combat-only. The list can be reordered, edited and removed.
@@ -507,7 +470,6 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
 - **Given** the group check ("Teste em grupo"), **when** the master asks it, **then** it asks the table for a skill, never for a scene action, so a hidden action is neither offered nor named by it.
 
 #### In the app
-
 - Editor: the point panel's "Ações da cena" and "Imagens da cena" (thumbnails in order with ↑ ↓ and "Tirar da cena", which keeps the image in the gallery; "Escolher da galeria"; "Gerar imagem com IA", whose picture joins the list; "N de 8").
 - Session: the master opens "Cena de RP" from the "Cena" tab ("Abrir cena", "Trocar cena", "Fechar cena"; opening one switches to the tab). The open scene is one card: "Em cena" (a row per NPC), "Imagens da cena" (thumbnails; a tap shows one, a whole-map image asks first; the one on show is "À mostra"; the dashed "Da galeria" tile and "Parar de mostrar"), "Ações e rolagens" (a line per action with each roll as a chip that opens the formula and Passou / Não passou; "Teste em grupo" in its header), "Pistas" and the folded "Ganchos e anotações". On a phone the parts fold. The player has the block "Cena" with their bonus and "Rolar".
 - Who sees what (RN-10): the first line of the open scene says "Aberta desde 20:20 para" with the players in it as chips (a count and overlapping initials past three) and "Quem está na cena", which opens the chooser of players (a sheet on a phone); under it, who is out ("Toren não está nesta cena.") and, for a scene open to only some players, the switch "Os jogadores podem entrar"; when a player joins by themselves the line says "Toren entrou na cena às 20:41.". Each action has an eye ("Escondida": the players never get it nor its rolls).
@@ -515,12 +477,10 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
 - See [Scenes and stage](../architecture/play/scenes-and-stage.md).
 
 #### Related
-
 - In an RP scene the master chooses the possible actions and the player sees what they can do with their own bonus; in combat the system decides. See [Business rules](rules.md) and [ADR-0008](../adr/0008-rules-content-as-data-pure-engine.md).
 - Scenes have skill checks, ability checks and saving throws; spells and abilities are not part of them.
 
 #### Open points
-
 - A package exported with a hidden action brings it back hidden. Is that what the master wants when he shares a campaign with another master?
 
 ### MR-016: Award XP
@@ -532,7 +492,6 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
 - Modules: progression
 
 #### Acceptance criteria
-
 - **Given** a campaign in the by-enemies mode and two defeated goblins (50 XP each), **when** the encounter ends, **then** the 100 XP are divided among the four characters of the group, 25 each. A remainder is rounded down, lost and reported ("2 XP se perdem na divisão").
 - **Given** a campaign by enemies, **when** the combat ends, **then** the master uses the NPC's challenge rating (ND) or types the XP (both ways count the same) **and** chooses who receives the split. Only living player characters receive XP.
 - **Given** the end of a combat, **when** the summary shows "Experiência do combate", **then** "Dar 116 XP a cada um" gives it, and "Agora não" leaves the line "XP do combate ainda não dado". An encounter's XP cannot be given twice.
@@ -550,12 +509,10 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
 - **Given** the campaign page, **when** anyone opens "Experiência", **then** they see the history of awards. The sheet shows XP as a read-only block and "Pode subir de nível", also in the group list.
 
 #### In the app
-
 - The player's campaign page updates when it opens or when the tab returns to the foreground; it does not follow the session live. The master's page does while a session is open.
 - See [Architecture](../architecture/progression.md#progression-module-xp-and-milestones).
 
 #### Related
-
 - How XP is awarded: the ND or typed XP, the master decides who receives, rounding down, the level-up notice for master and player, and the history for everyone. See [RN-09](rules.md) and [RN-12](rules.md).
 - What each character gains on leveling up comes from the rules engine. See [ADR-0008](../adr/0008-rules-content-as-data-pure-engine.md).
 
@@ -568,7 +525,6 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
 - Modules: campaigns (the document); maps and characters (the images, maps and sheets the links point to)
 
 #### Acceptance criteria
-
 Only the game master sees the document.
 
 - **Given** the campaign document, **when** the game master writes text, adds an image from the gallery and a link to a map and to a sheet, **then** the document shows the image **and** the link opens the map or the sheet in a dialog, without leaving the document.
@@ -578,7 +534,6 @@ Only the game master sees the document.
 - **Given** a link to a map, **when** it opens, **then** the dialog shows the whole map with every point (hidden ones marked "Escondido"), the caption, "Mapa atual da Sessão N" when the open session is on that map, and "Abrir no editor de mapas".
 
 #### In the app
-
 - Links: `[text](map:<id>)`, `[text](character:<id>)` and `![caption](image:<id>)`. The server stores the text as sent; the app resolves each link with the usual authorization.
 - Screens: `/campaigns/:id/document` and the "Documento da campanha" row on the campaign page's "Preparação" tab. See [Design](../design/session.md#campaign-document-and-gallery) and [Architecture](../architecture/campaigns.md#campaign-document).
 
@@ -591,7 +546,6 @@ Only the game master sees the document.
 - Modules: maps
 
 #### Acceptance criteria
-
 Limits: JPEG, PNG or WebP, up to 10 MB per image, 300 images and 500 MB per campaign.
 
 - **Given** the game master in the gallery, **when** they upload a JPEG, PNG or WebP image of up to 10 MB, **then** it appears in the gallery **and** the stored file has none of the original's metadata (EXIF). An image with too many pixels is refused.
@@ -602,7 +556,6 @@ Limits: JPEG, PNG or WebP, up to 10 MB per image, 300 images and 500 MB per camp
 - **Given** a form that needs an image ("Novo mapa", the document editor, "Mostrar imagem"), **when** the master opens the picker, **then** they pick an image or upload a new one and pick it at once.
 
 #### In the app
-
 - `/campaigns/:id/gallery` and the "Galeria" panel on the campaign page's "Preparação" tab ("12 de 200 imagens", the 6 newest images, "Enviar imagem" and "Ver todas as 12 imagens"), game master only. See [Design](../design/session.md#campaign-document-and-gallery) and [Architecture](../architecture/maps/images.md).
 
 ### MR-024: Approve the character from the invite
@@ -614,7 +567,6 @@ Limits: JPEG, PNG or WebP, up to 10 MB per image, 300 images and 500 MB per camp
 - Modules: campaigns, characters
 
 #### Acceptance criteria
-
 Each invite chooses whether it requires approval, and a refusal deletes the character and the membership.
 
 - **Given** I am the game master of "Mirathel", **when** I generate an invite, **then** I can tick "Exigir aprovação do mestre" **and**, unticked, whoever accepts joins at once.
@@ -632,7 +584,6 @@ Each invite chooses whether it requires approval, and a refusal deletes the char
   An invite that requires approval, or that is no longer valid, changes nothing.
 
 #### In the app
-
 - A pending member can do only what the flow needs; to everything else the server answers as if the campaign did not exist for them.
 - The campaign shows "Esperando a aprovação do mestre" to the pending player.
   The game master's "Personagens" section lists "Esperando aprovação", and the sheet has "Aprovar personagem" and "Recusar personagem" (confirmed with "Confirmar recusa").
@@ -642,7 +593,6 @@ Each invite chooses whether it requires approval, and a refusal deletes the char
 - See [RN-15](rules.md), [Architecture](../architecture/campaigns.md#pending-member) and [Data model](../data/README.md#modules-and-tables).
 
 #### Related
-
 - Extends [MR-003](#mr-003-join-through-the-invite): the character is born pending approval (see [Character lifecycle](rules.md#character-lifecycle), RN-01).
 - Extends [MR-002](#mr-002-generate-an-invite): the game master chooses, per invite, whether it requires approval.
 
@@ -655,7 +605,6 @@ Each invite chooses whether it requires approval, and a refusal deletes the char
 - Modules: play, maps
 
 #### Acceptance criteria
-
 - **Given** an open session, **when** the game master shows an image from the gallery, **then** everyone in the session sees it at once, without reloading, **and** the current map is still there; **when** the game master stops showing it, the image disappears from the players' screens.
 - **Given** the session ended or the game master stopped showing the image, **then** the players no longer receive the image's ID, and a player cannot download it.
 - **Given** an image the game master wants the players to keep seeing, **when** they turn on "Deixar com os jogadores" and then stop showing or swap the image, **then** it stays with the players, in an "Imagens que o mestre deixou" list on their session page, until the game master removes it ("Tirar"); the list belongs to the campaign and survives the end of the session.
@@ -668,7 +617,6 @@ Each invite chooses whether it requires approval, and a refusal deletes the char
 - **Given** an image with "Deixar com os jogadores" on, **when** it stops being shown, **then** it stays only with the players who were in its audience (the whole table, or those players); the list the other players read does not have it, the image route answers them 404 and their screens hear nothing of it; "Tirar" works as before. Leaving an image again, with another audience, keeps the widest: whoever already had it keeps it and the new players get it too; only "Tirar" (taking it back) narrows it. A "Mudar quem vê" for the list of left images is for later: the audience of a left image does not change until it is taken back.
 
 #### In the app
-
 - One image at a time, independent of the current map; a new session starts with none.
   Deleting the image from the gallery stops showing it and removes it from the list.
   The image's name is the uploaded file's name and is shown to the players as the caption, so the game master can rename it before showing it.
@@ -981,7 +929,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
   - The game master sees the label "Teatro da mente" and the card "Ações do …" with "Gastar movimento" (in 1.5 m steps); the player sees "Combate sem mapa" and a "Gastar movimento" sheet with "Depois restam 3,0 m", which is only a preview of the server's number.
 
 #### The screens
-
 - **"Conteúdo da mesa"** (`/campaigns/:id/content`, from the campaign's "Conteúdo da mesa" panel): the game master, on a laptop, sees the five kinds with counts (archived included), "7 de 1000 entradas", search, "Mostrar" (Todas, Em uso, Sem fichas, Arquivadas) and rows with the state in words ("Em uso por 2 fichas", "Arquivado · 1 ficha usa").
   An empty campaign says "Nada cadastrado ainda." and that the SRD still applies.
   On a phone the game master only reads and archives.
@@ -1029,7 +976,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 **Out of scope:** copying content to another campaign (MR-026), own monsters and magic items, feats outside the SRD, flanking and the hexagonal grid.
 
 #### Related
-
 - [RN-23](rules.md), [RN-24](rules.md), [RN-25](rules.md); ADR-0017 (combat without a grid), ADR-0018 (table content).
 - [MR-040](#mr-040-level-up-from-the-sheet) (level-up), [MR-045](#mr-045-look-up-spells).
 
@@ -1042,7 +988,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - Modules: rules, maps
 
 #### Acceptance criteria
-
 - **Given** I am the game master of "Mirathel", **when** I ask for a dungeon with a size (21 to 121 squares per side, or what I type), the shape (no shape, ring, cross, L, ellipse, diamond), the room size, the corridor style (maze, winding or straight), the number and kind of doors and the stairs, **then** the app generates a connected map with rooms, corridors, doors and stairs: every room can be reached.
 - **Given** the same size, the same options and the same seed, **when** I generate twice, **then** the result is the same.
 - **Given** a generated dungeon, **when** it becomes a map, **then** it is a campaign map like the others, hidden from the players (RN-10) and with fog of war on.
@@ -1053,7 +998,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - **Given** the generated image, **when** the players see it, **then** it has only floor and walls: doors are drawn over it, from the layer, and no room number appears.
 
 #### In the app
-
 - The generator is deterministic and written clean-room (ADR-0015): its code and data are never copied from a source under a non-commercial licence.
   See [The dungeon generator](../architecture/rules-maps.md#dungeon-generator) and [The map of a generated dungeon](../architecture/maps/dungeons.md#generated-dungeon-maps).
 - **"Gerar masmorra"** (`campaigns/:id/maps/dungeon`, from the button beside "Novo mapa" in the Mapas panel; game master only, and on a phone the page says "Gerar masmorra é no notebook."):
@@ -1089,14 +1033,12 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - Modules: play, maps, notes
 
 #### Acceptance criteria
-
 - **Given** an RP scene on the map, **when** the game master writes the hooks, clues and what to say on it, **then** only the game master sees these notes.
 - **Given** a clue in a scene, **when** the game master reveals it to the players they choose, **then** it appears to those players **and** in their notes ([MR-030](#mr-030-player-notes)).
 - **Given** an unrevealed clue, **when** a player opens the scene or the notes list, **then** the server sends neither the clue nor its name (RN-10).
 - **Given** a scene without actions, **when** the game master opens it, **then** it opens, and the players see it.
 
 #### In the app
-
 - **Hooks** ("Ganchos e anotações"): Markdown up to 4,000 characters, only on a scene point, saved with the point ("Salvar ponto").
 - **Clues** ("Pistas"): 1 to 500 characters each, at most 30 per scene ("30 de 30" and the limit sentence), ordered with ↑ ↓, edited in place and removed with a question in place ("Voltar" focused).
   Each shows who has it ("Todos", "Só Brisa" or "Ninguém ainda").
@@ -1119,14 +1061,12 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - Modules: notes, maps, play
 
 #### Acceptance criteria
-
 - **Given** I am in the campaign, **when** I write a note on the session page or on the sheet, **then** only I see the note **and** it is kept for the next session.
   The game master and other players never read it, and deleting my account deletes it.
 - **Given** a scene I have already discovered (revealed or opened), **when** I tag the note with it, **then** the note shows the scene.
 - **Given** a scene I have not discovered yet, **when** I open the scene list to tag, **then** it does not appear, and its name never reaches my phone.
 
 #### In the app
-
 - A note is 1 to 2,000 characters, at most 300 per player per campaign.
   Only an active player has notes.
 - The list also carries the clues the game master revealed ("Pista do mestre", read-only, outside the 300), newest first, with a filter by scene.
@@ -1141,7 +1081,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - See [Architecture](../architecture/notes.md).
 
 #### Related
-
 - A clue revealed through [MR-029](#mr-029-scene-hooks-and-clues) appears in the player's notes.
 
 ### MR-031: NPCs in the scene
@@ -1153,7 +1092,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - Modules: play, maps
 
 #### Acceptance criteria
-
 - **Given** an open RP scene, **when** the game master puts an NPC's portrait (from the gallery) on the scene, **then** the players see it enter, live.
 - **Given** an NPC on the scene, **when** the game master removes them, **then** they leave the players' picture, live.
 - **Given** an NPC who has not entered yet, **when** a player queries the session, **then** the server sends neither the portrait nor the name.
@@ -1172,7 +1110,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - **Given** a hidden NPC, **when** the game master casts a spell for it outside combat, **then** the cast is the game master's alone and no player can aim at it, not even by its place on the stage; the casts it made in plain sight leave the players' list while it is hidden and come back when it is shown.
 
 #### In the app
-
 - The stage holds up to 4 NPCs per session, in order, with who is speaking; closing or swapping the scene empties it.
   A hidden NPC in combat can enter the scene without being revealed in the combat order.
   See [Architecture](../architecture/play/scenes-and-stage.md#npcs-on-stage).
@@ -1182,7 +1119,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
   The players see the stage with cut-outs without a box and the speaker highlighted; the stage disappears when empty.
 
 #### Related
-
 - Uses the images of the [gallery](#mr-019-image-gallery), like [MR-028](#mr-028-show-an-image-to-the-players).
 
 ### MR-032: Combat highlights
@@ -1194,7 +1130,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - Modules: play
 
 #### Acceptance criteria
-
 - **Given** a combat that ends, **when** the master ends it, **then** the table sees five categories, "Mais dano causado", "Mais cura", "Tanque", "Golpe final" and "Acertos críticos", each with its number and everyone who tied; a category in which everybody has 0 is left out.
 - **Given** a hit of 28 damage on a goblin with 7 HP, **when** the highlights are computed, **then** it counts 7: only the HP that actually came off. Temporary HP that absorbed damage counts as damage dealt and taken.
 - **Given** a warlock who hit a goblin with a cantrip for 5 on his turn and answered another creature's turn with Hellish Rebuke for 10, **when** the highlights or the session summary are computed, **then** his damage dealt is 15: damage dealt outside the creature's own turn (a reaction, an opportunity attack, a zone's or an effect's damage later) counts for the creature that dealt it.
@@ -1209,7 +1144,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - **Given** the page of an ended session, **when** someone who is not a member, or an address with a number that is no number, opens it, **then** they see one generic page that does not name the campaign; **and** a member who asks for a number the campaign does not have reads "Não há Sessão 9" with a link to the last session.
 
 #### In the app
-
 - **End of combat.** The master's combat summary has "Destaques do combate" and the table "Números de cada jogador".
   The player sees the card "O combate acabou", with "Você" and "Seu resultado" (the five numbers of their own character, zeros included).
 - **End of session.** The master lands on "Sessão encerrada" with the numbers, "Resumo da sessão" and the per-player table, and "Voltar à campanha".
@@ -1219,7 +1153,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - **Past sessions.** The page `/campaigns/<id>/sessions/<number>` draws the same body as the end-of-session screen; "Sessão 4 em andamento" leads to the live session, and the master sees "Não houve combate nesta sessão." when no combat happened.
 
 #### Related
-
 - [MR-041](#mr-041-treasure-and-xp-by-gold): the treasure that feeds "Mais tesouro encontrado".
 - See [Architecture](../architecture/play/highlights-and-summary.md#combat-highlights) and [Architecture](../architecture/play/highlights-and-summary.md#session-summary).
 
@@ -1232,7 +1165,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - Modules: maps
 
 #### Acceptance criteria
-
 - **Given** a map with a grid, **when** the master opens "Imprimir com a grade", **then** they see the screen "Imprimir o mapa" with the 2.54 cm (one inch) square and A4 paper, and the sheet count: 30 × 20 squares give 76.2 × 50.8 cm, on 9 A4 sheets.
 - **Given** the print screen, **when** the master changes the square size (1 to 10 cm, with comma or dot) or the paper (A4, A3, A2, A1, Carta or Ofício, the Brazilian 21.6 × 33 cm), **then** the summary, the sheet preview and "As contas" (one row per paper, in both orientations) change at once; the orientation is the one that uses the fewest sheets, landscape on a tie. With 2 cm on A3, that is 3 sheets in portrait.
 - **Given** a map larger than a page, **when** the master prints, **then** the map is split into sheets with a 1 cm margin and 1 cm overlap, with the grid aligned between them, each sheet carrying the label of where to paste it ("Página B2 · cole à direita da B1 e abaixo da A2") and a 5 cm ruler to check the scale.
@@ -1243,12 +1175,10 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - **Given** the print, **then** only the image and the grid come out: points, marks and tokens are left out.
 
 #### In the app
-
 - It runs in the browser only, with print styles and the browser's own print or save-as-PDF. The screen asks for 100% scale and no headers and footers, because the browser may shrink the page; the 5 cm ruler on each sheet lets the master check.
 - See [Design](../design/maps.md#printing-pagesmapsmap-print).
 
 #### Related
-
 - [RN-21](rules.md).
 
 ### MR-034: Special movement
@@ -1260,7 +1190,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - Modules: play, rules
 
 #### Acceptance criteria
-
 - **Given** a character with Strength 16, **when** they jump, **then** the app shows the jump's reach in distance and height, calculated from Strength (16 ft long and 6 ft high with a running start, half of each standing), and deducts the distance from movement.
 - **Given** a monk who used Step of the Wind, or a Thief with Second-Story Work, **when** they jump, **then** the jump distance is doubled for the turn, or the running long jump gains the Dexterity modifier in feet.
 - **Given** a square marked as difficult terrain, **when** the character enters it, **then** each square costs double the movement, and the Dash keeps working together with it.
@@ -1275,7 +1204,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - **Given** a movement, **when** the master undoes it, **then** the offers it caused go with it.
 
 #### In the app
-
 - **Move page.** "Mover" shows every reachable square, each square's cost, the reason a square is refused and who may provoke; it has "Saltar" with the distance and height the server allows.
 - **Cover on screen.** The target list states the cover and its origin ("Meia cobertura (do mapa)", "Três quartos (marcada pelo mestre)") and leaves out who a wall covers entirely; the master's order has "Marcar cobertura" and "Marcar como aliado".
 - **Map editor.** On a computer, "Pontos | Pintar" has Terreno difícil, Superfície (Água, Escalável: swimming or climbing there costs double without the matching speed), Parede, Cobertura (Meia, Três quartos), Luz (Claro, Penumbra, Escuro) and "Não dá para passar" (a checkerboard: nobody walks into the square, but sight and light pass), "Apagar" and a 1×1 or 3×3 brush; "Camadas" lists it with its own switch.
@@ -1286,7 +1214,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - See [Architecture](../architecture/rules-maps.md#grid) and [Architecture](../architecture/maps/editor.md#layers).
 
 #### Related
-
 - [RN-21](rules.md).
 - Rules chosen: half cover is a low wall or crates, three-quarters a column or an arrow slit; each square of difficult terrain entered costs 1.5 m more.
 
@@ -1299,7 +1226,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - Modules: maps, play
 
 #### Acceptance criteria
-
 - **Given** a map, **when** the master places a trap, **then** they set the DC to notice (passive Perception, optional) and to find (Investigation), the area (1×1 to 4×4), the trigger (on entering the area or by hand) and the effect in parts (an attack, damage that always happens, conditions, a saving throw with what happens on a failure and on a pass); only the master sees it. The eight example traps of the SRD are presets, and everything stays editable.
 - **Given** a hidden trap, **when** a character (or a creature of theirs) ends a movement within 3 m of it, seeing a square of its area, with passive Perception equal to or greater than the DC to notice (minus 5 in dim light), **then** their player starts to know the trap, and only that player is warned. A trap with no DC to notice is never noticed this way.
 - **Given** a hidden trap, **when** a player uses "Procurar armadilhas" and passes a Perception check (against the DC to notice) or an Investigation check (against the DC to find), with the app's d20 or a physical die (RN-18), against a trap within 3 m whose square the character sees, **then** only that player starts to know it.
@@ -1314,7 +1240,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - **Given** a trap not yet found, fired or revealed, **when** a player queries the map, **then** the server sends not even its position, DCs, effect or preset (RN-10). The master can reveal a trap to chosen players.
 
 #### In the app
-
 - **Master, placing.** "Armadilha" in the points bar opens the panel with the eight presets as radios (each with a line such as "Queda de 6 m, 2d6") and "Começar do zero", the name, "Descrição para você", "CD para notar (Percepção)", "CD para achar (Investigação)", the area, the trigger, the effect parts, who is caught and the state (Armada, Disparada, Desarmada).
   The notice "Não desenhe a armadilha na imagem: os jogadores veem a imagem." sits on the form.
 - **Master, in the session.** "Armadilhas do mapa" has one card per trap, with "Quem notaria" (each character with passive Perception, whether on the map, within 3 m, and whether they would notice: "Nota", "Não nota", "Se chegar a 3 m: nota"), "Revelar para…", "Disparar…", "Desarmar", the damage waiting ("Aplicar N de dano" or "Não aplicar") and the "Registro".
@@ -1324,7 +1249,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - See [Architecture](../architecture/maps/editor.md#layers).
 
 #### Related
-
 - [MR-010](stories.md#mr-010-generate-dungeons), [MR-038](#mr-038-puzzles) (a wrong move can fire a map trap).
 
 ### MR-036: Fog of war by sight
@@ -1336,7 +1260,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - Modules: maps, play, rules
 
 #### Acceptance criteria
-
 - **Given** a map with a grid, **when** the master turns on "Ligar a névoa", **then** each player sees only what their own character sees now or has seen before; what was seen stays darkened, without creatures, until the master asks "Esquecer o que foi visto" or changes the grid or the image.
 - **Given** the base light of the map ("Luz de base": Claro, Penumbra or Escuro, dark by default), **when** it is "Claro", **then** the players see the whole floor plan, while creatures and points still show only where their characters see.
 - **Given** a light source (a torch, a spell, a custom radius up to 36 m), **when** the master places it on the map, **then** the area around it becomes visible, cut by the walls the master painted; the player sees the light, never the point.
@@ -1352,14 +1275,12 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - **Given** a map without fog, **when** the players open it, **then** it works as it always did.
 
 #### In the app
-
 - **Master's editor.** "Névoa de guerra" has "Ligar a névoa" (needs the grid), "Luz de base", "Visão do grupo" and "Esquecer o que foi visto", which asks in place; each change goes at once. "Luz" is a point kind with the SRD sources and "Personalizada". The map draws two rings (bright light solid, dim light dashed) and says walls cut light only with fog on, which "Ver como" shows ("Você está vendo o mapa como Toren", "Voltar à sua vista").
 - **Player and master screens.** The fog map shows "Carregando o mapa" while it builds, "Seu personagem não está neste mapa", "Luz que você carrega"; the master has "Luz dos personagens". The browser draws what the server sends and counts only squares ("76 quadrados vistos"). The master also sees "No escuro: ..." over the map, and a "No escuro" badge in "Grupo", for characters who see nothing where they stand (no light, no darkvision), with "Ver no mapa" and "Acender luz"; players never see it.
 - **The image.** The player receives the picture in pieces made on the server with only the squares seen or remembered; two images that differ only in unknown squares give identical pieces. At the fog edges the picture is slightly darkened. See [Architecture](../architecture/maps/fog.md#per-player-image-tiles).
 - See [Architecture](../architecture/maps/editor.md#layers) and [Architecture](../architecture/play/creatures.md#wild-shape).
 
 #### Related
-
 - [MR-037](#mr-037-creatures-of-the-character) (the familiar, Wild Shape), [MR-034](#mr-034-special-movement) (walls and layers), [MR-035](#mr-035-traps) (lights and traps as points).
 - Rules chosen: the walls the master paints block sight and light, as in the official rules; an enemy the character does not see does not appear to them, so attacking in the dark (even a Fireball in a suspect corner) is the master's call.
 
@@ -1372,7 +1293,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - Modules: play, rules, characters
 
 #### Acceptance criteria
-
 - **Given** a druid with Wild Shape, **when** they use it, **then** the player gets the creature's sheet, taken from the SRD creatures, and acts with it in combat: the beast's AC, attacks, speeds and senses, the beast's HP separate, and no spells. The list of beasts follows their level (level 2: CR up to 1/4, no flying or swimming; 4: up to 1/2, no flying; 8: up to 1). Using it spends a use of Wild Shape and, in combat, the action.
 - **Given** a druid in beast form, **when** the beast falls to 0 HP, **then** they return to their own form and the leftover damage passes to their HP; "Voltar à forma normal" is a bonus action, and healing in the form heals the beast. The master can end the form by correcting the beast's HP to 0.
 - **Given** a spell that summons (Find Familiar, Animate Dead, Conjure Animals), **when** the player casts it, **then** the creatures join the character: Find Familiar is a ritual that spends no slot and a new familiar replaces the old one; Animate Dead spends the slot, which decides how many; Conjure Animals offers the four options. Find Steed is a summon spell too: a mount of one of five forms, with a celestial, fey or fiend type of the player's choice.
@@ -1391,7 +1311,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
   The app knows a table creature by the "@mesa" end of its key, and the server sends no flag for it.
 
 #### In the app
-
 - **Sheet.** The "Criaturas" panel has one card per creature ("Corvo · Miúdo · Familiar de Pensantus", AC, HP, speed in metres), "Ver a ficha do Nanquim", "Renomear", "Dispensar" (asks in place) and, for the master, "Corrigir PV" outside combat. Summoning is only during a session ("Agora não há sessão aberta."). The master gives creatures in the campaign's character list with "Dar uma criatura".
 - **Combat.** A player who plays more than one combatant gets tabs in the turn bar and the page follows the turn. The creatures' turn page has a block per creature ("Atacar", "Mover o Lobo atroz 1") and "Encerrar a parte dos Lobos".
   The master's order shows creatures as dashed round tokens ("CA 14 · da Sálvia"), the joint turn box and the "Concentração" tag; "Perdeu a concentração" asks in place before dismissing. The player reads "Você perdeu a concentração em Conjurar Animais. Os 2 Lobos atrozes sumiram."
@@ -1399,7 +1318,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - See [Design](../design/sheet.md#editors), [Architecture](../architecture/rules-creatures-items.md#creatures), [Architecture](../architecture/play/creatures.md#what-the-combat-does-with-a-creature) and [Architecture](../architecture/play/creatures.md#wild-shape).
 
 #### Related
-
 - [MR-036](#mr-036-fog-of-war-by-sight) (the familiar's eyes), [RN-02](rules.md), [RN-20](rules.md), [RN-22](rules.md).
 
 ### MR-038: Puzzles
@@ -1411,7 +1329,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - Modules: play, maps
 
 #### Acceptance criteria
-
 - **Given** I am the master of "Mirathel", **when** I create a puzzle of one of the six kinds ("Apagar as luzes", the combination lock, the rotating symbols, the riddle, the sequence to repeat or the cipher), **then** it is saved in the campaign and only I see it; I can edit it until the first "Mostrar", and archive it.
 - **Given** a 5 by 5 "Apagar as luzes" puzzle, **when** I create it, **then** the server generates a start that has a solution and is never already solved, **and** I see how many presses are enough.
 - **Given** an open session, **when** the master shows a puzzle, **then** the players see it and solve it live, all in the same state, with the clue the master wrote, **and** see who made the last move (the character's name).
@@ -1427,14 +1344,12 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - **Given** a player, **when** the server answers about a puzzle, **then** it never carries the accepted answers, the next step of the sequence, the unencrypted message, the key, a DC or another player's part (RN-10).
 
 #### In the app
-
 - **Master, list and editor.** "Quebra-cabeças" on the campaign page's "Preparação" tab lists the puzzles with their states, "Editar", "Arquivar" (asked on the row; what was shown stays as session history) and "Mostrar os arquivados". "Novo quebra-cabeça" and "Editar quebra-cabeça" have the form of each kind, the clue, the hints, "Dica por teste de perícia", "Informação dividida", "Ao errar" (one way at a time) and "Ao resolver". Each refusal shows on the field it refers to.
 - **Master, in the session.** "Mostrar aos jogadores" and "Ver ao vivo" show the puzzle as the players have it, the last move and who made it, the hints ("Mostrar a próxima dica"), "Gerar outro começo", "Recomeçar" and "Fechar", asked on the screen itself. Only the master reads, with "Só você vê", the accepted answers, the sequence's steps, the message in the clear, the attempts left, the counters and who won a skill hint.
 - **Player.** The notice "O mestre mostrou um quebra-cabeça" opens the puzzle in the session page. The riddle answers "Não é isso." with "Tentativas restantes 2 de 3"; the sequence says "Errou o passo 4. A tentativa recomeçou; a Lia errou."; the counters read "Jogadas 7 de 10" and "Tempo 4:48 de 5:00"; "Tentar uma dica · Investigação" gives "Você conseguiu. Esta dica é só sua" or "Não deu desta vez." The 7 × 7 panel fits a 320 × 568 px screen.
 - See [Architecture](../architecture/play/puzzles.md), [RN-27](rules.md) and [Design](../design/session.md#puzzles).
 
 #### Related
-
 - [MR-047](#mr-047-more-puzzles): the ideas left for after the MVP.
 - [MR-035](#mr-035-traps) (the trap a wrong move can fire), [RN-10](rules.md), [RN-18](rules.md), [RN-26](rules.md), [RN-27](rules.md).
 
@@ -1447,7 +1362,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - Modules: maps (gallery)
 
 #### Acceptance criteria
-
 - **Given** a generated dungeon ([MR-010](#mr-010-generate-dungeons)) or a scene description, **when** the GM asks for an image with their own text and style, **then** the app generates the image and stores it in the campaign gallery, hidden from the players. Only the master generates.
 - **Given** a generated image, **when** the GM writes a new request ("darker", "with a bridge"), **then** the app edits it with knowledge of the scene, without starting over, **and** stores the new one next to the previous one.
 - **Given** the campaign's monthly limit (200 images in production) has been reached, **when** the GM asks for another image, **then** the app refuses and says why and when the limit resets. The server has a daily limit of its own.
@@ -1463,7 +1377,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - **Given** a generated image, **when** it is named, **then** the name is one the players understand: the GM's, or the map's name and the way (only for a map the players see), or the way and the day ("Arte da cena · 06/10"), or the adjusted image's name plus " (ajuste)"; never "Imagem N", the request text or the name of something hidden (RN-10).
 
 #### In the app
-
 - **"Gerar imagem".** A dialog (a bottom sheet on the phone) opened from the map, a scene point and the gallery. It offers the three ways (the ones that do not fit are dashed with the reason), shows the drawing the server builds, "Quem aparece na imagem", gallery references, what goes to Google under each field and the month's count. While waiting it offers "Cancelar" and "Parar de esperar"; the result has "Mostrar aos jogadores" ([MR-028](#mr-028-show-an-image-to-the-players)), "Pedir um ajuste" and the chain of adjustments.
 - **Layers stay the truth.** The model returns one of 10 fixed proportions, so the server pads the map drawing with rock, crops the map back and fits it to the grid. If the image drifts a little from a wall, the GM generates again.
 - The session's image picker ("Mostrar uma imagem aos jogadores") marks "Mapa inteiro".
@@ -1478,7 +1391,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - Modules: characters, rules
 
 #### Acceptance criteria
-
 - **Given** a character that "Pode subir de nível" (RN-12), **when** the player opens the locked sheet, **then** only the owner sees the block "Pensantus pode subir de nível" with the reason and the button "Subir para o nível 4"; without that mark the sheet stays read-only (RN-01) and the level-up route answers like a locked sheet.
 - **Given** the guided level-up, **when** the player uses it, **then** it adds one class level and only that level's choices, in steps (Habilidades, Vida, Magias, Resumo, and "Escolhas" for the subclass, feature options, skills, expertise and, at a level with no ability step, the swaps); a step with no choice does not exist. Nothing is stored until "Confirmar o nível 4".
 - **Given** the guided level-up, **when** the player tries to change anything else on the sheet, **then** the server refuses: the rest stays locked.
@@ -1504,13 +1416,11 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - **Given** an ability a worn item gives a score to, **when** the player raises it, **then** the row shows the character's own score, and says what the sheet shows: "na ficha continua 19, com o item", or "na ficha, 19 → 20".
 
 #### In the app
-
 - The numbers in "O que muda" and the summary come from the server, which also lists the attacks whose to-hit or damage the level moves. The hit die uses the same roll picker as combat and the scene (RN-18).
 - "Cancelar" and "Voltar para a ficha" ask in place before discarding. A stale sheet or an engine refusal shows in place, with the reason, and "Ler a ficha de novo" keeps the choices that still fit.
 - See [Architecture](../architecture/characters.md#leveling-up), [Design](../design/session.md#experience-and-level-up) and [RN-01](rules.md).
 
 #### Related
-
 - [MR-017](#mr-017-level-up) (the full level-up screen, after the MVP), [RN-01](rules.md), [RN-12](rules.md).
 
 ### MR-041: Treasure and XP by gold
@@ -1522,7 +1432,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - Modules: maps, progression
 
 #### Acceptance criteria
-
 - **Given** a map, **when** the GM places a treasure (a chest, for example) with a value in gp (a whole number, 0 to 1,000,000) and a description, **then** the treasure is stored on the map, hidden like any other point (RN-10).
 - **Given** a treasure the group found, **when** the GM marks it as found by one or more characters, **then** everyone who sees the map sees it, with the description, the value and who found it, and it counts as found and not yet converted.
 - **Given** a treasure marked by mistake, **when** the GM takes the mark off, **then** it is hidden again, unless it was already converted.
@@ -1534,14 +1443,12 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - **Given** I am a player, **when** I read the history, **then** I see only how many treasures were converted and the gold, never which ones.
 
 #### In the app
-
 - Editor: "Tesouro" in the point bar, with "Descrição para os jogadores", "Valor em ouro", "Marcar como encontrado" and "Desmarcar".
 - Gold campaign: in "Experiência" on the "Mesa" tab, the strip "Encontrado, ainda não convertido" and "Voltar à cidade" beside "Dar XP".
 - The "Voltar à cidade" dialog lists the found treasures (at most 100 at a time) and shows the math before the GM confirms.
 - The GM can still type the gp in "Dar XP por ouro" ([MR-016](#mr-016-award-xp)).
 
 #### Related
-
 - Highlight "Mais tesouro encontrado": [MR-032](#mr-032-combat-highlights). Traps and chests: [MR-035](#mr-035-traps). See [Architecture](../architecture/maps/editor.md#layers).
 
 ### MR-042: Bestiary
@@ -1553,7 +1460,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - Modules: rules, play, characters
 
 #### Acceptance criteria
-
 - **Given** I am the GM of "Mirathel", **when** I open the "Bestiário", **then** I see the 334 SRD creatures with a Portuguese name, and I search by the Portuguese or the English name and filter by type, size and CR (ND).
 - **Given** a creature of the bestiary, **when** I open it, **then** I see its sheet (AC, HP, speed, abilities, attacks and actions), with the SRD text in English.
 - **Given** a combat being prepared or running, **when** I put three Goblins from the bestiary (1 to 10 at a time, never more than 40 combatants), **then** they enter as numbered NPCs, hidden by default, each with its own initiative (RN-19) and average HP, or rolled if I ask, **and** the player sees only the word for their state (RN-20, RN-29).
@@ -1576,12 +1482,10 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - **Given** I am a player, **when** I look for the bestiary, **then** I find no entry point, and I never learn which creature a monster is, its CR or its rolled HP.
 
 #### In the app
-
 - The "Bestiário" row of the campaign page's "Preparação" tab (GM only), a list with search and filters, and a page per creature with "Criar NPC" and "Pôr no combate" (the sheet asks "Quantos", the base name, HP "Média" or "Rolar" and "Escondidos no início").
 - In the session, the GM's order shows the monster's CR and the turn card links to "Ficha da criatura".
 
 #### Related
-
 - [MR-043](#mr-043-generate-encounters), [MR-044](#mr-044-generate-treasure), [RN-20](rules.md), [RN-29](rules.md). Custom monsters are not part of the MVP. See [Design](../design/combat.md#monsters-creatures-and-encounters).
 
 ### MR-043: Generate encounters
@@ -1593,7 +1497,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - Modules: rules, play, maps
 
 #### Acceptance criteria
-
 - **Given** the group of "Mirathel" (the campaign's living player characters, plus the NPCs I put in the group at the level I say), **when** I build an encounter with bestiary creatures and quantities, **then** I see the total XP and the difficulty ("Baixa", "Moderada", "Alta" or "Acima de alta") against the group's budget, with the label "Guia de dificuldade do SRD 5.2.1 (regras de 2024)" and the warning that, with the 2014 monsters, the encounter tends to be a little easier.
 - **Given** a built encounter, **when** it has a creature above the group's lowest level plus 3, an empty group, or more creatures than one combat holds, **then** I read a warning.
 - **Given** a built encounter, **when** I store it in a battle point on the map, **then** "Começar este combate" puts its monsters in the combat, as in [MR-042](#mr-042-bestiary), with the HP mode and the hidden choice, with a map or in theatre of the mind, and I can add the campaign's own NPCs (a boss, a named villain) in the same dialog, under "NPCs da campanha".
@@ -1604,13 +1507,11 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - **Given** I am a player, **when** I open the builder or a battle point, **then** I read "Só o mestre monta encontros." and never receive the encounter or what it stores (RN-10).
 
 #### In the app
-
 - The "Encontros" panel of the campaign page's "Preparação" tab (GM only), with "Montar encontro", leads to the builder: the group in chips ("Pôr um NPC no grupo", level 1 to 20), a bar with the three bands, the creature list with search, and the generate, swap and store buttons.
 - The numbers come from the "XP Budget per Character" table of SRD 5.2.1 (CC BY 4.0), credited on the "Créditos" page. SRD 5.1 has no difficulty table; whether it fits the 2014 monsters is for the table to judge after playing.
 - In the session, a battle point that holds an encounter shows today's difficulty and "Começar este combate"; from a battle point on a map with a grid the dialog opens on "Com mapa".
 
 #### Related
-
 - [MR-042](#mr-042-bestiary), [RN-29](rules.md). See [Architecture](../architecture/play/encounters.md#the-encounter-builder).
 
 ### MR-044: Generate treasure
@@ -1622,7 +1523,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - Modules: rules, maps, progression, characters
 
 #### Acceptance criteria
-
 - **Given** the group level (by default the lowest level among the living characters, changeable from 1 to 20), **when** I ask for an "Individual" or "De covil" treasure, **then** the app generates the coins (individual) or the coins, gems, art objects and the SRD 5.1 magic items (lair), from our own tables in Portuguese, with the Portuguese name and the value in gp. An artifact never comes out.
 - **Given** a generated magic item, **when** I open "Ver descrição", **then** I see the rarity, the value with the label "Valores do SRD 5.2.1 (regras de 2024)" and the SRD text in Portuguese, with "Ver em inglês" for the original. A consumable is worth half the value of its rarity; a spell scroll is worth the whole value.
 - **Given** a generated treasure, **when** I put it on a map ("Pôr no mapa"), **then** it becomes a hidden treasure point (RN-10) with the gold (coins, gems and art) as its value in gp and everything in the treasure, in Portuguese, in the description. Magic items never become XP. In a gold campaign the gold becomes XP at "Voltar à cidade" ([MR-041](#mr-041-treasure-and-xp-by-gold)).
@@ -1632,12 +1532,10 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - **Given** I am a player, **when** I look for the treasure page, **then** I read "Só o mestre gera o tesouro da campanha." and never see a placed treasure until it is marked found.
 
 #### In the app
-
 - "Gerar tesouro" in the "Mapas" panel of the campaign page's "Preparação" tab. The result also says what the campaign does with the gold (by enemies and by milestones it is not XP; by gold it converts at "Voltar à cidade").
 - SRD 5.1 has no item values and no random treasure tables: the values come from SRD 5.2.1 and the tables of coins, gems and art objects are ours. See [Architecture](../architecture/maps/treasure.md#treasure-generator-mr-044) and [Rules content](../rules-content.md).
 
 #### Related
-
 - [MR-041](#mr-041-treasure-and-xp-by-gold), [MR-042](#mr-042-bestiary), [MR-043](#mr-043-generate-encounters). Custom magic items are not part of the MVP.
 
 ### MR-045: Look up spells
@@ -1649,7 +1547,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - Modules: characters, rules
 
 #### Acceptance criteria
-
 - **Given** I am a player of "Mirathel", **when** I open "Magias", **then** I see all the spells available at the table (the SRD's and the table's that the GM left on), with search by name (Portuguese or English, no matter the accents) and filters by class, spell level and school, **and** each one opens its full description, with the target ("Cone de 4,5 m").
 - **Given** a spell the GM turned off in "Opções para os jogadores", **when** I look for it, **then** it does not appear, unless it is on my sheet.
 - **Given** a spell the GM turned off or archived while I read the list, **when** the session is open, **then** the list updates without reloading and the open card says "Esta magia não está disponível.".
@@ -1659,11 +1556,9 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - **Given** the search, the filters and an open spell, **when** I share or reload the page, **then** they are in the link, and Back closes the spell and brings back the same list.
 
 #### In the app
-
 - `/campaigns/:id/spells`, from the "Magias" panel of the master's "Regras" tab (and of a player's campaign page), for every active member, the GM too. Three columns from 1100 px; below that one column, with "Filtros (n)".
 
 #### Related
-
 - A part of [MR-020](#mr-020-look-up-the-rulebook), with only the spells. Letting the GM accept a spell outside the class list is for after the MVP ([MR-046](#mr-046-table-style-feature-by-feature)). Table content: [MR-025](#mr-025-register-table-content).
 
 ### MR-048: Cast spells outside combat
@@ -1675,7 +1570,6 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - Modules: play, characters, rules
 
 #### Acceptance criteria
-
 - **Given** a cleric with a free slot and a hurt ally, **when** the player casts Cure Wounds with "Conjurar" and picks the ally, **then** the slot is spent, one roll heals the ally up to the maximum, and the party sees the cast in the log.
 - **Given** a wizard with Detect Magic in the spellbook, **when** the player casts it "Como ritual", **then** no slot is spent, the casting takes 10 minutes more and the wizard concentrates on it from the start.
 - **Given** a cast that takes minutes or hours, **when** the master taps "Concluir conjuração", **then** the slot is spent and the spell takes effect. **And when** the caster's concentration breaks first, **then** the cast fails and no slot is spent.
@@ -1693,11 +1587,9 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - **Given** the master switched a spell off, **when** a player picks a spell for the book's rituals, the Pact of the Tome's cantrips, a Mystic Arcanum or a bonus cantrip, **then** the spell is not offered in any of them; a sheet that already has it keeps it, and the master picks it all the same (RN-23).
 
 #### In the app
-
 - "Conjurar" lists the spells the character can cast, with the slots, "Como ritual" when the spell allows it, the time it takes and the targets. "Magias ativas" lists the casts going or lasting, with "Concluir conjuração" (master) and "Encerrar".
 
 #### Related
-
 - [RN-32](rules.md#rn-32-casting-outside-combat). In a combat the spells are cast there. See [Architecture](../architecture/play/casting.md#casting-outside-combat).
 
 ### MR-050: Campaign package, export and import
@@ -1709,14 +1601,12 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - Modules: campaignpackage, campaigns, characters, maps, play
 
 **Export** (the "Pacote da campanha" panel of the "Regras" tab, "Exportar campanha"):
-
 - Only the master. The page shows the progress and may be closed. The file (`<campanha>.meurpg.zip`) stays 24 hours ("Baixar de novo") and is then deleted; it is also deleted with the campaign or the account.
 - It carries the campaign document, the table rules, the gallery (the image files), the maps (image, grid, layers, doors, lights, traps, points), the NPCs and creatures with the master's notes, the scenes with their actions, clues and hooks, the puzzles, the battle points with their encounters, the treasure points, the table content and the options switched off, and the players' characters (as reserved, with no owner).
 - It never carries the players' private notes, the session history and logs, accounts (ids, e-mails, names), owners and members, invites and claim links, or what each player remembers of the fog. A map comes back as prepared: traps armed, treasures unfound.
 - Every download checks again that the caller is the campaign's master.
 
 **Import** (the campaigns page, "Importar campanha"):
-
 - The file goes up in parts, so a dropped connection resumes. The upload belongs to the master's account, a person has one at a time, and unfinished parts are deleted an hour after the last one.
 - A preview counts what the package holds and lists every problem in plain words. Any problem blocks "Criar campanha": all or nothing, and a failure halfway leaves nothing behind.
 - A package is refused when it comes from a newer MeuRPG ("Este pacote é de uma versão mais nova do MeuRPG, e este servidor ainda não sabe abri-lo."), was changed, holds a field this server does not know, is over 200 MiB or 2,000 entries (10 MiB for an entry), is suspiciously compressed, has a name that climbs out of a folder, or refers to something it lacks.
@@ -1735,7 +1625,6 @@ See [Architecture](../architecture/campaign-package.md).
 - Modules: play, maps
 
 #### Acceptance criteria
-
 - **Given** an open session, **when** the master sends a line as the narrator, **then** every member reads it, in the order sent, in the session screen and in the session summary.
 - **Given** the master speaks as an NPC of the campaign, **then** the line shows the NPC's name and its stage portrait when it has one; an id that is not an NPC of the campaign is refused.
 - **Given** a player, **when** they send a line as their own character, **then** it shows the character's name; as another player's character, **then** it is refused (RN-18); out of character, **then** it shows their display name.
@@ -1750,11 +1639,9 @@ See [Architecture](../architecture/campaign-package.md).
 - **Given** a player is erased, **then** their lines stay and the author reads "Jogador removido".
 
 #### In the app
-
 - The "Conversa" panel beside the stage and the map (the player's, from 1024 px, is a tab of the right column "Conversa · Ficha" beside the character's "Ficha"), and a tab of the pinned nav on the phone, where "Ficha" is a panel inside the session; the master's composer has "Falar como", "Para", "Imagem da galeria" and "Enviar"; the player's has "Como <personagem>" and "Fora do personagem".
 
 #### Related
-
 - [RN-36](rules.md#rn-36-who-reads-a-line-of-the-scenes-conversation), [RN-10](rules.md), [RN-18](rules.md), [MR-028](#mr-028-show-an-image-to-the-players), [MR-039](#mr-039-ai-generated-images-for-dungeons-and-scenes). See [Architecture](../architecture/play/live-session.md#the-conversation-of-the-scene) and [Privacy](../privacy.md#what-the-voice-sends-to-google-mr-051).
 
 ### MR-052: The free dice roller
@@ -1766,7 +1653,6 @@ See [Architecture](../architecture/campaign-package.md).
 - Modules: play
 
 #### Acceptance criteria
-
 - **Given** an open session, **when** a member of the campaign rolls one die among d4, d6, d8, d10, d12, d20 and d100, from 1 to 20 of them, with a modifier from -20 to +20, **then** the server rolls them, and the total is the sum of the dice plus the modifier ("2d6 + 3" with 4 and 4 totals 11).
 - **Given** a roll with another die, with 0 or more than 20 dice, or with a modifier beyond +20 or -20, **then** it is refused and nothing is rolled or written.
 - **Given** one d20, **when** the roller chooses advantage or disadvantage, **then** two d20 are rolled, the higher (or the lower) counts and the other shows "descartado"; with any other dice the choice is refused.
@@ -1782,14 +1668,12 @@ See [Architecture](../architecture/campaign-package.md).
 - **Given** a person who is not an active member of the campaign, **then** the call is refused.
 
 #### In the app
-
 - The "Dados" button in the session's header opens "Rolar dados": a bottom sheet on a phone, a dialog from a tablet up. It has the shortcuts (1d20, 1d6, 2d6, 1d100), the die, "Quantidade (1 a 20)", "Modificador (−20 a +20)", "Como rolar o d20" for a single d20, the master's "Quem vê" ("Para a mesa" or "Só eu"), "Suas últimas rolagens nesta sessão" with "Repetir", and one filled button ("Rolar 2d6 + 3"). The result card has "Mudar dados" and "Rolar … de novo".
 - "Rolagens da mesa" under the stage lists the session's free rolls, newest first; the dice overlay, a felt tray where the dice roll and land on the faces the server rolled, shows the others' roll as "<name> rolou".
 - The overlay's "Som dos dados" button switches the dice's sound on, quietly; it is off until the player taps it and stays on for the open tab only.
 - Rolling is rate limited per person.
 
 #### Related
-
 - [RN-10](rules.md), [RN-18](rules.md), [MR-051](#mr-051-the-scenes-conversation). See [Architecture](../architecture/play/free-dice-roller.md) and [Design](../design/session.md).
 
 ### MR-049: Reserved characters and claim links
@@ -1801,7 +1685,6 @@ See [Architecture](../architecture/campaign-package.md).
 - Modules: characters, campaigns, identity, play
 
 #### Acceptance criteria
-
 - **Given** I am the master, **when** I choose "Criar personagem para um jogador" and save, **then** the character is **reserved**: it has no owner, it appears in "Personagens reservados" and no player sees it, in any list, party view, combat order, map token, session summary or image. It cannot be marked dead.
 - **Given** a reserved character, **when** I choose "Gerar link para o jogador" (valid for 1, 7 or 30 days, 7 by default), **then** I get a link `<app>/claim#t=<token>` that the app shows **once**, whole, with "Copiar link"; making another link revokes the previous one.
 - **Given** the link and no session, **when** someone opens it, **then** they see the same page as for any link, valid or not (what a claim link is and "Entrar com Google"), with nothing about the campaign or the character, **and** signing in only brings them back to the character's card: signing in never claims.
@@ -1816,14 +1699,12 @@ See [Architecture](../architecture/campaign-package.md).
 - **Given** a reserved character, **when** a session starts, **then** it is not locked with the others; it locks with the sessions that start after it is claimed.
 
 #### In the app
-
 - The "Personagens reservados" panel of the campaign page's "Mesa" tab, under the players' characters: each row says where its link stands and offers "Gerar link para o jogador" / "Gerar novo link", "Editar", "Revogar o link", "Excluir" and, for a claimed character, "Ver ficha" and "Devolver à reserva".
 - The master makes the sheet in the usual editor, in the master's mode (the table's ability-score method and hit-point rule are not applied), and saves with "Salvar como reservado".
 - The card at `/claim` offers "Assumir este personagem", "Voltar para minhas campanhas" and "Não é você? Entrar com outra conta".
 - Claiming is rate limited per person and per address.
 
 #### Related
-
 - [MR-002](#mr-002-generate-an-invite) and [MR-003](#mr-003-join-through-the-invite) (the other way into a campaign), [MR-024](#mr-024-approve-the-character-from-the-invite) (a pending member), [MR-006](#mr-006-locked-sheet). The package of a campaign ([MR-050](#mr-050-campaign-package-export-and-import)) brings its characters in as reserved. See [Architecture](../architecture/characters.md#reserved-characters-and-claim-links).
 
 ### MR-053: The master acts for a player's character
@@ -1835,7 +1716,6 @@ See [Architecture](../architecture/campaign-package.md).
 - Modules: play
 
 #### Acceptance criteria
-
 - **Given** a player character's turn, **when** the master reads "Turno", **then** the card of that character shows "Agir por <name>" on every player turn: there is no "absent" mode to switch on first. A character at 0 hit points has no "Agir por": its card is the death save (below).
 - **Given** the master taps "Agir por <name>", **then** he gets the character's own turn: its economy, its action tabs built from its sheet, its attacks, spells, features, Wild Shape, summons and familiar, its movement and target picking, as the player has them, and "Voltar ao mestre" (which gives the rail back without ending the turn); the combat bar says "Você age por <name>" and its one filled button reads "Encerrar o turno de <name>" in place of "Próximo turno", so there is one end-of-turn button on the screen.
 - **Given** the master acts, **when** he moves, **then** he drags the character's token or uses "Mover" in the map's header (it is not in the rail) while no target is being picked.
@@ -1849,12 +1729,10 @@ See [Architecture](../architecture/campaign-package.md).
 - **Given** a character at 0 hit points on its turn, **then** its turn starts with its death save (SRD 5.1) and does not end without it, for the master too: the card leads with "<name> está caído: teste contra a morte", the successes and failures so far, "Rolar por <name>" (the app's dice) and "Digitar o resultado" (a physical die) at the same size; "Próximo turno" is dashed and the bar says "Falta o teste contra a morte". The server refuses the end of that turn until the save is made; the old "Passar sem rolar" is gone.
 
 #### In the app
-
 - "Turno" on a player's turn: the card "Vez do Pensantus" ("Mago 3 · o jogador joga na tela dele"), the hit points, armor class and movement, the economy shapes, "Esperando Pensantus. Se o jogador não estiver, jogue este turno por ele." and one outlined button, "Agir por Pensantus". Acting, the rail starts with the band "Você está agindo por Pensantus" and "Voltar ao mestre", then the shapes, "PV 23 de 23 · CA 12 · 1º ○○○● 2º ○○" and the character's tabs (on a phone without their counts); the target is picked on the map ("Toque no alvo · por Pensantus") and a phone's pinned bar becomes "Encerrar o turno de Pensantus", or the target bar of the map.
 - A reaction nobody answered, a held roll and the group check keep their cards at the top of "Turno"; the setup's initiative rows have "Rolar por Brisa" beside "Digitar pelo jogador".
 
 #### Related
-
 - [MR-013](#mr-013-turn-order), [MR-014](#mr-014-your-turn), [RN-03](rules.md), [RN-10](rules.md), [RN-18](rules.md). See [Design](../design/combat.md).
 
 ### MR-054: Use a creature's action from its turn
@@ -1866,7 +1744,6 @@ See [Architecture](../architecture/campaign-package.md).
 - Modules: play, rules
 
 #### Acceptance criteria
-
 - **Given** a bestiary monster on its turn, **when** I read its card, **then** "Outras ações" lists its actions that ask a saving throw or roll nothing, each with what the app read (the ability and the DC, the area, the damage and "metade se passar", the condition a failure gives) and a "Usar" button; the attacks and the Multiattack are not there, they are made with the attack card (MR-042).
 - **Given** an action the app reads only in part or not at all, **when** I read it, **then** the card says so ("O texto diz algo que o app não calcula: leia o lembrete.") and shows the SRD text, in English.
 - **Given** a combat on a map and an action with a shape (a cone, a line, a sphere), **when** I press "Usar", **then** I place it on the map as I place a spell's area and press "Usar <action>"; nothing is spent before that, and the server takes who is inside. **Given** a combat with no grid, or an action with no shape, **then** I name the targets (the enemies come marked) and "Usar" waits for at least one.
@@ -1889,11 +1766,9 @@ See [Architecture](../architecture/campaign-package.md).
 - **Given** I am a player, **then** I find no "Outras ações", I read the log line with the action's name and, for the targets I see, whether each passed or failed and the damage I take, and never the stat block, the DC or which creature it is (RN-20).
 
 #### In the app
-
 - The NPC card of the master ("Turno"): "Outras ações", with the targets list "Quem a ação atinge" when it applies, one block per action (name, usage, lines, note, SRD text, "Usar") and the result under the list with the pending damage. On a map the placing dialog is "<NPC> usa <action>". See [Design](../design/combat.md#a-creatures-other-actions).
 
 #### Related
-
 - [MR-042](#mr-042-bestiary), [MR-055](#mr-055-answer-a-creatures-rider), [RN-38](rules.md#rn-38-a-creatures-save-actions), [RN-41](rules.md#rn-41-actions-without-a-roll).
 
 ### MR-055: Answer a creature's rider
@@ -1905,7 +1780,6 @@ See [Architecture](../architecture/campaign-package.md).
 - Modules: play, rules
 
 #### Acceptance criteria
-
 - **Given** a monster whose attack asks a save of the target when it hits (the ghoul's claws), **when** the damage of a hit lands on a creature of the other side that is still up, **then** I get an offer beside the damage cards: "Pedir teste de resistência de <target> (CD 10, Constituição). Se falhar: Paralisado", with "Aplicar" and "Dispensar".
 - **Given** I press "Aplicar", **then** the app rolls the target's save against the DC, opens the extra damage as pending damage when the attack has it (half if the target passes, when the stat block says so), gives the condition to a target that fails (RN-39), and the log says "usou <attack> em <target>: <target> falhou no teste (1d20 (8) + 2 = 10 contra CD 10); ficou Paralisado".
 - **Given** a monster whose attack grapples (a constrictor), **when** it hits, **then** the offer reads "Agarrar (CD de fuga 12)"; "Aplicar" gives the condition with no save and the line notes the escape DC.
@@ -1914,11 +1788,9 @@ See [Architecture](../architecture/campaign-package.md).
 - **Given** I am a player, **then** I never receive the offer and cannot answer one; I read the line of the answer with the attack's name and the target, and the roll of the save only on a character that is mine, never the DC (RN-20).
 
 #### In the app
-
 - The same place as the monk's offers, beside the damage cards: a card with the paw icon, the attack's name and the target, one line of what it does, "Aplicar" and "Dispensar". See [Design](../design/combat.md#a-creatures-other-actions).
 
 #### Related
-
 - [MR-054](#mr-054-use-a-creatures-action-from-its-turn), [RN-40](rules.md#rn-40-a-rider-on-a-creatures-hit).
 
 ### MR-056: Show the table on a screen
@@ -1930,7 +1802,6 @@ See [Architecture](../architecture/campaign-package.md).
 - Modules: play, maps
 
 #### Acceptance criteria
-
 - **Given** an open session, **when** the master taps "Abrir a Tela da mesa", **then** the screen opens in a new tab of the master's browser, to drag to the TV; **given** nothing is on the table, **then** it reads "Nada à mostra ainda" with the names of the characters at the table.
 - **Given** the TV tab, **then** it shows only what every player may read (RN-10): the map as the group sees it, the order with a word of state instead of hit points (RN-20), the lines of the log every player reads, the free rolls made for the table, the scene and the image shown to the whole table. It never shows hit points, armor class, a hidden NPC, the master's notes, hooks, clues and DCs, a roll "Só eu", or the conversation (RN-36).
 - **Given** "Espelhar o que eu mostro" is chosen (it is the default), **then** the TV shows the first that exists: an image shown to the whole table, the combat, a scene open to the whole table, the map, the waiting screen; and it follows each change the master makes, without a reload.
@@ -1947,13 +1818,11 @@ See [Architecture](../architecture/campaign-package.md).
 - **Given** the master's session screen, **then** the panel "Tela da mesa" opens from a button in the bar (from 1024 px) or from a line of the "Sessão" menu (below it), shows whether a TV is "Aberta", "Fechada" or "Sem conexão", and fits one screen on a phone of 390 x 844 and on a laptop of 1280 x 800.
 
 #### In the app
-
 - A TV tab is a page of its own, without the app's top bar and footer, that asks nothing of the session's data: it reads one service, which answers only what the TV may show. See [Design](../design/session.md#the-table-screen-tela-da-mesa) and [The table screen](../architecture/play/table-screen.md).
 - The panel stores nothing in the browser; the choice is stored with the session, so a reload of the TV or of the master's page keeps it.
 - A screen for a player's own device, to watch the table from home, is not part of this story ([#764](https://github.com/PuraFome/meuRPG/issues/764)).
 
 #### Related
-
 - [MR-012](#mr-012-follow-the-session), [MR-028](#mr-028-show-an-image-to-the-players), [MR-036](#mr-036-fog-of-war-by-sight), [RN-10](rules.md#rn-10-map-without-spoilers).
 
 ### MR-057: Turn the sun on in a combat
@@ -1965,7 +1834,6 @@ See [Architecture](../architecture/campaign-package.md).
 - Modules: play, rules
 
 #### Acceptance criteria
-
 - **Given** I am the master of a combat, **when** I press the sun button on the combat bar ("Luz do sol"), **then** the sun is on for the whole map; **given** I choose "Onde eu pintar" and paint squares, **then** only those squares are in the sun, and "Pronto" ends the painting.
 - **Given** the sun is on and a drow stands in it, **when** I roll its attack, **then** the roll mode suggests "Desvantagem. Luz do sol (Sensibilidade à Luz do Sol)"; a creature with no such trait rolls as before.
 - **Given** a specter in the sun, **when** it makes a Perception check, **then** the check has disadvantage "nos testes que dependem da visão"; **given** a shadow (Sunlight Weakness) in the sun, **then** its attacks, checks and saving throws have it.
@@ -1974,12 +1842,11 @@ See [Architecture](../architecture/campaign-package.md).
 - **Given** I am a player, **then** I never read that the sun is on, where it reaches, who stands in it or which trait a creature has, on a map I see in part or not at all; a roll the sun changed names its source as "Outra fonte" (RN-20).
 
 #### In the app
-
 - The sun button sits on the combat bar (master only); the scope and "Pintar" are in the map card, only while the sun is on. See [Design](../design/combat.md).
 
 #### Related
-
 - [MR-042](#mr-042-bestiary), [RN-29](rules.md#rn-29-monsters-in-combat).
+
 
 ### MR-059: Infuse an item
 
@@ -1995,7 +1862,6 @@ Waits for the screens: the block "Infusões" of the sheet, the dialog "Infundir"
 Not built: an item of another character, the charges of an infused item, and the end of an infusion by a level-up swap.
 
 #### Acceptance criteria
-
 - **Given** an artificer that knows an infusion, **when** I read the infusions, **then** I read the ones in use, the ones known and not in use, the limit and how many are in use; **given** I am another player, **then** the character does not exist for me.
 - **Given** an infusion, **when** I ask where it goes, **then** each piece of the sheet has a row, and a piece that cannot take it says why in words ("Pede uma arma com munição.", "Já é um item mágico (+1): a infusão pede um item comum.", "Já tem <infusão>: um item guarda uma infusão só."); an infusion for any object also offers one row to name an object.
 - **Given** an infusion and a piece that takes it, **when** I put it on, **then** the sheet lists it, names it on the piece, on the attack and on the modifier line, and the numbers include it as the manual bonus does; **given** the piece is carried, or asks for attunement and is not attuned, **then** it adds nothing and says why.
@@ -2016,11 +1882,9 @@ Not built: an item of another character, the charges of an infused item, and the
 - **Given** I am a player of another character, **then** I never read the infusion, an attack's result never names it, and no stream tells me what changed: an infusion change in a combat sends every player the ordinary "the combat changed" hint, with no content, and the infusion hint itself goes only to the master and the owner (RN-44).
 
 #### In the app
-
 - The block "Infusões" and the dialog "Infundir" are in the boards of the artificer; the screens wait for the web slice.
 
 #### Related
-
 - [MR-004](#mr-004-character-sheet-in-the-pdf-format), [MR-040](#mr-040-level-up-from-the-sheet), [RN-44](rules.md#rn-44-artificer-infusions).
 
 ## Priority: MVP (prerequisite)
@@ -2034,7 +1898,6 @@ Not built: an item of another character, the charges of an infused item, and the
 - Modules: campaigns
 
 #### Acceptance criteria
-
 - **Given** I am the master of "Mirathel", **when** I generate an invite, **then** I get a link valid for one person for 7 days **and** the server stores only the hash of the token.
 - **Given** I am the master, **when** I choose, **then** I can set from 1 to 20 uses and a validity from 5 minutes to 30 days (the screen offers 1, 7 or 30 days), and the link is shown once, with a warning and a copy button.
 - **Given** an invite that has not been used, **when** the master revokes it, **then** the link stops working **and** whoever already joined stays in the campaign.
@@ -2042,7 +1905,6 @@ Not built: an item of another character, the charges of an infused item, and the
 - **Given** I am a player in "Mirathel", **when** I try to generate, list or revoke invites, **then** the server refuses.
 
 #### Related
-
 - [RN-07](rules.md). RN-15 (invite with approval) and [MR-024](#mr-024-approve-the-character-from-the-invite) extend this story: the master ticks "Exigir aprovação do mestre" on the invite, the player creates the character through the invite, and the master approves.
 
 ### MR-005: Create NPCs
@@ -2054,7 +1916,6 @@ Not built: an item of another character, the charges of an infused item, and the
 - Modules: characters
 
 #### Acceptance criteria
-
 - **Given** I am the master of "Mirathel", **when** I create an enemy or a boss, **then** it has a full sheet, with the calculated values; **when** I create a minion or a story NPC, **then** it has a basic sheet. A sheet of the wrong kind is refused.
 - **Given** an NPC, **then** it belongs to the master and stays in the campaign where it was created.
 - **Given** I am a player in "Mirathel", **when** I open the campaign, **then** I see no NPC **and** the server refuses if I try to create one.
@@ -2073,7 +1934,6 @@ Proposals for after the MVP, in the order of the [roadmap](../roadmap.md).
 - Modules: characters
 
 #### Related
-
 - RN-08: no DOCX; only an editable PDF, in the D&D Beyond format or the Portuguese sheet.
 
 ### MR-017: Level up
@@ -2085,7 +1945,6 @@ Proposals for after the MVP, in the order of the [roadmap](../roadmap.md).
 - Modules: progression, rules
 
 #### Related
-
 - The guided sheet edit is already in the MVP: [MR-040](#mr-040-level-up-from-the-sheet). This story is the complete level-up screen.
 - See [ADR-0008](../adr/0008-rules-content-as-data-pure-engine.md).
 
@@ -2108,11 +1967,9 @@ Spells are in the MVP: [MR-045](#mr-045-look-up-spells).
 - Modules: characters
 
 #### Acceptance criteria (proposal)
-
 - **Given** a sheet that uses table content (a class, race or spell the master registered), **when** the player tries to copy it to another campaign, **then** the app refuses and says why: table content is valid only in its own campaign (RN-23, from MR-025).
 
 #### Related
-
 - [RN-03](rules.md).
 
 ### MR-022: Reuse NPCs
@@ -2124,7 +1981,6 @@ Spells are in the MVP: [MR-045](#mr-045-look-up-spells).
 - Modules: characters
 
 #### Acceptance criteria (proposal)
-
 - **Given** an NPC that uses table content, **when** the master takes it to another campaign, **then** the app refuses and says why (RN-23, from MR-025).
 
 ### MR-023: Hand over or share the campaign
@@ -2136,7 +1992,6 @@ Spells are in the MVP: [MR-045](#mr-045-look-up-spells).
 - Modules: campaigns
 
 #### Consequence
-
 Deleting the account of whoever created the campaign deletes the whole campaign (see [Privacy](../privacy.md#delete-the-account)). With more than one master, or after a hand-over, the campaign would be deleted only when the last master leaves. See [ADR-0011](../adr/0011-authorization-roles-per-campaign-checked-per-request.md), as a proposal.
 
 ### MR-026: Propose a new race or class
@@ -2150,7 +2005,6 @@ Deleting the account of whoever created the campaign deletes the whole campaign 
 It builds on MR-025, and the player's proposal is valid only after the master approves it.
 
 #### Acceptance criteria (proposal)
-
 - **Given** I want to play a cook, a fan-made class, **when** I create the character and propose the class with the link to the PDF, **then** the master sees the request **and** the character waits for the decision.
 - **Given** a request for a new class, **when** the master approves it and registers its rules (MR-025), **then** the character uses the class; **when** the master refuses, **then** the player picks another class.
 
@@ -2165,12 +2019,10 @@ It builds on MR-025, and the player's proposal is valid only after the master ap
 It builds on the master's own registration (MR-025), and the master reviews everything before it takes effect.
 
 #### Acceptance criteria (proposal)
-
 - **Given** a rules PDF uploaded by the master, **when** the app reads it, **then** it shows the master what it found **and** nothing is valid in the campaign until the master reviews and approves.
 - **Given** an uploaded PDF, **when** processing ends or fails, **then** the file is deleted; a short TTL on the stored file guarantees the deletion even if processing fails.
 
 #### Open points
-
 - Reading a rules PDF automatically needs an AI service, which costs per use and receives the PDF. An official book is under copyright: the app cannot redistribute the text, and the result may appear only to the table. When the PDF cannot be read, the registration stays with the master (MR-025). The app does not keep the PDF: it stays only while it is processed (see [Privacy](../privacy.md#to-be-defined)).
 
 ### MR-046: Table style, feature by feature
@@ -2184,7 +2036,6 @@ It builds on the master's own registration (MR-025), and the master reviews ever
 The MVP has the three ready-made styles of the "Regras da mesa" page (RN-24); the rest of the ideas are kept here.
 
 #### Ideas (from the personas: the narrator master, the physical-table master, the tactical one, the beginner, the improviser and the table without phones)
-
 - The app warns instead of blocking: movement beyond the speed, range, spell slots (the master decides).
 - Hide the maps from the players, or the player's phone shows only the sheet.
 - Who acts on the phone: the players, or the master enters everything and the players only follow.
@@ -2202,7 +2053,6 @@ The MVP has the three ready-made styles of the "Regras da mesa" page (RN-24); th
 - Modules: play, characters
 
 #### Acceptance criteria
-
 - **Given** a scene with no combat and a bard set to "todos" with a Bardic Inspiration use left, **when** the master rolls "Teste de um NPC" (Enganação, Persuasão, Intimidação or any check) and ticks "Os bardos veem a criatura e ela os ouve", **then** the roll waits and whoever plays the bard reads one question, "uma criatura" (or the creature's name, when the bard knows it), with the bard's die, and no number of the creature's.
 - **Given** two such bards, **when** the first answers, **then** the second is asked next; **and** only the bard asked reads the question, and nobody else at the table reads anything.
 - **Given** a bard, **when** the bard cuts, **then** only the use of Bardic Inspiration is spent (no reaction) and the die comes off the total; **when** the bard lets it pass, **then** nothing is spent. A bard at 0 hit points, or whose setting is not "todos", can only let it pass.
@@ -2228,7 +2078,6 @@ The MVP has the three ready-made styles of the "Regras da mesa" page (RN-24); th
 The MVP already has six types, hints, the hint by skill check, split information, consequences and "Ao resolver" ([MR-038](#mr-038-puzzles)); the rest of the ideas are kept here.
 
 #### Ideas
-
 - Sliding tiles.
 - Pressure plates on the map grid (step on the squares in the right order).
 - Scales and weights.
