@@ -42,7 +42,7 @@ func TestEachSpellWithACubeHasItsPlacement(t *testing.T) {
 		"spell:forcecage": onPoint, "spell:grease": onPoint, "spell:hallucinatory-terrain": onPoint,
 		"spell:hypnotic-pattern": onPoint, "spell:private-sanctum": onPoint, "spell:programmed-illusion": onPoint,
 		"spell:silent-image": onPoint, "spell:web": onPoint,
-		// Not one cube on the ground.
+		// Not one area that reaches everybody inside.
 		"spell:antipathy-sympathy": onTheList, "spell:conjure-elemental": onTheList, "spell:control-water": onTheList, "spell:creation": onTheList,
 		"spell:fire-storm": onTheList, "spell:teleport": onTheList,
 		// Another reach.

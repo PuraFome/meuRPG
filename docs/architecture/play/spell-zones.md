@@ -28,7 +28,10 @@ A table spell with `TableSpell.zone` (`rules/v1/table_content.proto`: a trigger 
 
 ## The cast
 
-On a map a zone is laid only when the request chooses a point (`origin`): `placeArea` then takes `zonedef.LaidFor`, which makes `zonedef.PlacementOf` and `zonedef.AreaOf` read the zone's own layout (a cube at a distance, Spirit Guardians around the caster, whose point only says the cast lays the zone). Without a point the cast is the spell with its targets and effects, and no zone. On a map, a spell that its own data place at a point (`zonedef.PlacementOf` gives `POINT` without the zone's layout) is refused without one. `PreviewSpellArea` and the drawing of the cast read the same flag.
+On a map a zone is laid only when the request chooses a point (`origin`): `placeArea` then takes `zonedef.LaidFor`, which makes `zonedef.PlacementOf` and `zonedef.AreaOf` read the zone's own layout (a cube at a distance, Spirit Guardians around the caster, whose point only says the cast lays the zone). Without a point the cast is the spell with its targets and effects, and no zone. On a map, a spell that its own data place at a point (`zonedef.PlacementOf` gives `POINT` without the zone's layout) is refused without one.
+On a map, Wall of Fire is refused without one too: it lays a wall, so `wallFor` asks for `wall` and `origin`.
+Flaming Sphere is accepted without one: its own data give it no area, only its zone does.
+`PreviewSpellArea` and the drawing of the cast read the same flag.
 On a map, `GetTurnOptions` offers each zone spell laid out at the level it lists, so the options say how the cast with a point places it.
 
 `castFlow.affect` hands a placed cast of a zone spell to `affectZone`.

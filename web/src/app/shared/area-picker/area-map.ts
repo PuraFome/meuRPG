@@ -78,7 +78,7 @@ let nextId = 0;
  *
  * - **Placing:** the template follows the pointer; a still finger chooses the square under it, a dragging one 44 px above it.
  *   Releasing (or a click) places the point: the template fills, the diamond marks the origin and a dashed line measures it from the caster. A second tap on the same
- *   point confirms. A cone, a line and a cube take the nearest of eight directions from the caster instead.
+ *   point confirms. A cone, a line and a cube of range Self take the nearest of eight directions from the caster instead.
  * - **The server's word:** once a preview answers for the placed point (`preview`), its squares replace the outline and its
  *   point is the effective one; when a wall moved it, the tap is drawn as an ✕ and the origin where the server put it.
  * - **Range:** the squares beyond a point spell's range are dimmed. A player's tap there places nothing and says why; the

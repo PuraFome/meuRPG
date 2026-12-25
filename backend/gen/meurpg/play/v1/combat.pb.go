@@ -20912,9 +20912,10 @@ func (x *SpellWall) GetSide() WallSide {
 }
 
 // SpellArea is where an area spell landed: the point of origin it really had (for
-// a cone, a line and a cube, the square of the caster's space the shape starts
-// from) and the squares it covers, after
-// the line of effect cut it (walls and doors cut it; cover does not).
+// a cone, a line and a cube that come out of the caster, the square of the
+// caster's space the shape starts from; for a cube at a distance, the point it is
+// placed on) and the squares it covers, after the line of effect cut it (walls and
+// doors cut it; cover does not).
 type SpellArea struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Origin        *SpellOrigin           `protobuf:"bytes,1,opt,name=origin,proto3" json:"origin,omitempty"`

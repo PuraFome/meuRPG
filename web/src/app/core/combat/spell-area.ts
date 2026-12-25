@@ -11,8 +11,8 @@ import type { Square } from './combat-grid';
  * - Squares are 5 ft; a square is inside when its center is.
  * - A sphere or a cylinder of radius n squares holds every square with dc² + dr² <= n² around the origin square, the
  *   origin included.
- * - A cone, a line and a cube come out of the caster in one of eight directions; the caster's own square is never
- *   inside.
+ * - A cone, a line and a cube of range Self come out of the caster in one of eight directions; the caster's own square
+ *   is never inside. A cube at a distance is centered on a point instead.
  * - The direction toward a square is the server's `Toward`, worked out with integers.
  */
 
