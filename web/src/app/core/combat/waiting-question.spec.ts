@@ -14,7 +14,9 @@ import {
 } from '../../../gen/meurpg/play/v1/lasting_effects_pb';
 import { FeatureTriggerKind } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { combatant, encounter, reactionWindow, spellZone } from './combat-testing';
-import { waitingQuestion } from './waiting-question';
+import { ContestPurpose, ContestStatus } from '../../../gen/meurpg/play/v1/contest_types_pb';
+import { contestView } from './contest-testing';
+import { contestQuestion, waitingContestId, waitingQuestion } from './waiting-question';
 
 const plain = (s: string) => s.replace(/\u00a0/g, ' ');
 
@@ -205,5 +207,54 @@ describe('the question that waits', () => {
   it('is nothing without a running fight', () => {
     expect(waitingQuestion(null)).toBeNull();
     expect(one(win('shield', { slots: [] }), { status: EncounterStatus.ENDED })).toBeNull();
+  });
+});
+
+describe('the answer to a grapple or a shove', () => {
+  const goblin = combatant({ id: 'g1', label: 'Goblin 1' });
+  const window = (over: object = {}) =>
+    reactionWindow({
+      id: 'wc',
+      kind: ReactionKind.CONTEST,
+      prompt: { case: 'contest', value: { contestId: 'ct1' } } as never,
+      ...over,
+    } as never);
+  const fight = (over: object = {}) =>
+    encounter({ combatants: [lyra, goblin], reactionWindows: [window()], ...over } as never);
+  const mine = (over: object = {}) =>
+    contestView({ initiatorId: 'g1', defenderId: 'me', youAnswer: true, ...over } as never);
+
+  it('asks for the contests only for a window of the player when nothing else waits', () => {
+    expect(waitingContestId(fight())).toBe('ct1');
+    expect(waitingContestId(fight({ reactionWindows: [window({ forYou: false })] }))).toBe('');
+    expect(waitingContestId(fight({ opportunityOffers: [offer] }))).toBe('');
+    expect(
+      waitingContestId(fight({ reactionWindows: [window(), win('shield', { slots: [] })] })),
+    ).toBe('');
+    expect(waitingContestId(fight({ status: EncounterStatus.ENDED }))).toBe('');
+    expect(waitingContestId(null)).toBe('');
+  });
+
+  it("says a grapple with the sheet's title and question, without the rule it cites", () => {
+    const got = contestQuestion(fight(), [mine()], 'ct1');
+    expect(got && { ...got, line: plain(got.line) }).toEqual({
+      icon: 'sports_kabaddi',
+      title: 'Goblin 1 tenta agarrar você',
+      line: 'Você escolhe Força (Atletismo) ou Destreza (Acrobacia) contra o teste dele.',
+    });
+  });
+
+  it('says a shove', () => {
+    expect(contestQuestion(fight(), [mine({ purpose: ContestPurpose.SHOVE })], 'ct1')?.title).toBe(
+      'Goblin 1 tenta empurrar você',
+    );
+  });
+
+  it("says nothing of a contest that is not the player's to answer", () => {
+    expect(contestQuestion(fight(), [mine({ youAnswer: false })], 'ct1')).toBeNull();
+    expect(
+      contestQuestion(fight(), [mine({ status: ContestStatus.AWAITING_OUTCOME })], 'ct1'),
+    ).toBeNull();
+    expect(contestQuestion(fight(), [mine()], 'other')).toBeNull();
   });
 });
