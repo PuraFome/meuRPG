@@ -1217,8 +1217,8 @@ func (e *logEntry) view(ctx context.Context, v combatViewer, byID map[string]pla
 	if e.kind == playv1.CombatLogKind_COMBAT_LOG_KIND_REACTION_WINDOW {
 		return e.reactionView(ctx, v, byID, names, lastID)
 	}
-	all := e // the falls are judged on every creature the line holds
-	e, ok := e.forViewer(v, byID)
+	all := e.unnamingCaster(v, byID) // the falls are judged on every creature the line holds
+	e, ok := all.forViewer(v, byID)
 	if !ok {
 		return nil, false
 	}

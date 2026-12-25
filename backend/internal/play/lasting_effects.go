@@ -87,7 +87,8 @@ type lastingEvent struct {
 	Effects []string `json:"effects,omitempty"`
 	// Seen is, for each NPC among Targets, who saw it when the line was written on a map with fog:
 	// Fogged, and SeenMask over the event's CoverUsers. A line written without it has none.
-	Seen []effectSeen `json:"seen,omitempty"`
+	Seen       []effectSeen `json:"seen,omitempty"`
+	CasterSeen []effectSeen `json:"caster_seen,omitempty"` // an NPC caster's record, as Seen has one for a target
 	// OwnerOnly says only the targets' players read the line (an effect for its owner alone,
 	// the owner-class conditions, exhaustion): the master reads it always.
 	OwnerOnly bool `json:"owner_only,omitempty"`

@@ -262,14 +262,12 @@ func lastingLineNamesTargets(kind string, ev actionEvent) bool {
 	return (kind == eventLastingAdded || kind == eventLastingChanged || kind == eventLastingEnded) && ev.Lasting != nil && len(ev.Lasting.Targets) > 0
 }
 
-// stampEffectLine is stamp for the line of an effect (RN-10). Each NPC target keeps
-// who saw it (Lasting.Seen, a mask over the event's CoverUsers); an NPC the master hides is seen by no one.
-// The line is the players' who may read at least one target: a character among them is every player's,
-// an NPC only those who saw it. A line whose actor is an NPC a player did not see is not theirs.
-// A line with no NPC target is stamped as any line is, by its actor.
+// stampEffectLine is stamp for the line of an effect (RN-10): its targets alone say who gets it (Lasting.Seen keeps who saw each
+// NPC), and Lasting.CasterSeen keeps who saw an NPC caster, which says who reads its name.
 func (c *combatTx) stampEffectLine(kind string, ev actionEvent, cs []playdb.Combatant) actionEvent {
 	l := *ev.Lasting
-	ev, l.Seen = c.stampTargets(kind, ev, l.Targets, cs)
+	ev, l.Seen = c.stampTargets(kind, ev, "", l.Targets, cs)
+	l.CasterSeen, _, _ = c.markTargets(&ev, []string{ev.Actor}, cs)
 	ev.Lasting = &l
 	return ev
 }
@@ -278,7 +276,7 @@ func (c *combatTx) stampEffectLine(kind string, ev actionEvent, cs []playdb.Comb
 // (Reaction.SavedSeen). The caster's player always has the line of their own spell.
 func (c *combatTx) stampFeatherFall(kind string, ev actionEvent, cs []playdb.Combatant) actionEvent {
 	re := *ev.Reaction
-	ev, re.SavedSeen = c.stampTargets(kind, ev, re.Saved2, cs)
+	ev, re.SavedSeen = c.stampTargets(kind, ev, ev.Actor, re.Saved2, cs)
 	ev.Reaction = &re
 	if i := slices.IndexFunc(cs, func(o playdb.Combatant) bool { return o.ID == ev.Actor }); ev.Fogged && i >= 0 && cs[i].UserID != nil && !slices.Contains(ev.SeenBy, *cs[i].UserID) {
 		ev.SeenBy = append(ev.SeenBy, *cs[i].UserID)
@@ -287,9 +285,9 @@ func (c *combatTx) stampFeatherFall(kind string, ev actionEvent, cs []playdb.Com
 }
 
 // stampTargets stamps a line that names the targets, and returns the record of each NPC among them.
-func (c *combatTx) stampTargets(kind string, ev actionEvent, targets []string, cs []playdb.Combatant) (actionEvent, []effectSeen) {
+func (c *combatTx) stampTargets(kind string, ev actionEvent, actor string, targets []string, cs []playdb.Combatant) (actionEvent, []effectSeen) {
 	seen, seenSome, anyChar := c.markTargets(&ev, targets, cs)
-	actorSquares := npcSquaresOf(c.readGround(), kind, actionEvent{Actor: ev.Actor}, cs)
+	actorSquares := npcSquaresOf(c.readGround(), kind, actionEvent{Actor: actor}, cs)
 	if len(seen) == 0 && len(actorSquares) == 0 {
 		return ev, nil
 	}

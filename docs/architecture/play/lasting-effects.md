@@ -217,7 +217,8 @@ Any other added effect has the audience of its own entry in the catalogue (`effe
 If the master narrowed the audience of the first effect by hand, what it adds keeps that narrower one.
 On a fog map, a player's copy of the line of an effect is the line as if its targets were only the ones the player may read.
 Those are the characters, and the NPCs the player saw when the line was written that the master has not hidden since.
-A line whose actor is an NPC the player did not see is not theirs.
+The line of an effect added, changed or ended is decided by the effect and its targets, never by its caster.
+A player who does not see the caster (hidden, out of the combat, or an NPC they did not see when the line was written) reads it with no actor.
 A player who may read no target has no line, no hint and no move of their revision.
 The audience of an effect is `all` or `owner` in the table; a value the server does not know (`effecttext.ChosenAudience`, `effecttext.StoredAudience`) is stored as `owner` with the effect hidden from the players, so it is the master's alone, and the card and the log line read any audience but `all` as owner-only.
 Tests: `TestRN10_AnOwnerOnlyConditionIsInNoReadOfAnotherPlayer`, `TestRN10_TheLabelOfAnEffectNamesOnlyTheConditionsTheViewerMayRead`, and the leak tests `TestAnOwnerOnlyConditionReachesNoOtherPlayer` and `TestAnEffectTheMasterHidesReachesNoPlayer` (which plants a canary label on a hidden effect and reads the combat, the log, the turn options and both lists of effects as every player).

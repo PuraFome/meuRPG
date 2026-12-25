@@ -155,6 +155,20 @@ func (e *logEntry) forViewer(v combatViewer, byID map[string]playdb.Combatant) (
 	return &cp, true
 }
 
+// unnamingCaster is the line of an effect added, changed or ended with no actor, for a player who does not see its caster.
+func (e *logEntry) unnamingCaster(v combatViewer, byID map[string]playdb.Combatant) *logEntry {
+	l := e.ev.Lasting
+	if v.master || l == nil || l.Change != "added" && l.Change != "duration" && l.Change != "ended" {
+		return e
+	}
+	if c, ok := byID[e.ev.Actor]; ok && !c.Hidden && (v.owns(c) || !slices.ContainsFunc(l.CasterSeen, func(h effectSeen) bool { return h.unseenBy(e.ev.CoverUsers, v.userID) })) {
+		return e
+	}
+	cp := *e
+	cp.ev.Actor = ""
+	return &cp
+}
+
 // exhaustionLogEffect is the effect part of an exhaustion line: it names every target, whoever reads it.
 func exhaustionLogEffect(l *lastingEvent, names func(string) string, byID map[string]playdb.Combatant) *playv1.CombatLogEffect {
 	le := &playv1.CombatLogEffect{SourceKey: l.Key, SourceNamePt: names(l.Key), ExhaustionLevel: l.Level, ExhaustionBefore: l.Before, Reason: l.Reason}
