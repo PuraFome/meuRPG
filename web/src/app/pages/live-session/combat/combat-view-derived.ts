@@ -8,11 +8,7 @@ import {
 import { formTimesOf, stayView } from './stay-form';
 import { ActionKey } from '../../../core/connect/idempotency';
 import { ResourceClient } from '../../../core/resources/resources-client';
-import {
-  EncounterBlockedReason,
-  HeldRollKind,
-  PendingDamageStatus,
-} from '../../../../gen/meurpg/play/v1/combat_pb';
+import { EncounterBlockedReason, HeldRollKind } from '../../../../gen/meurpg/play/v1/combat_pb';
 import {
   asksLucky,
   asksReroll,
@@ -28,7 +24,7 @@ import { coverTargets, everyoneStanding } from '../../../core/combat/theatre';
 import { offersHolding, waitingText } from '../../../core/combat/opportunity';
 import { masterQueue } from '../../../core/combat/reaction-queue';
 import type { OfferMark } from '../../../shared/combat-map/combat-map';
-import { masterDamages, openPendingDamages } from '../../../core/combat/attack-flow';
+import { masterDamages } from '../../../core/combat/attack-flow';
 import { isDead, isDown, isPlayer } from '../../../core/combat/combat-view';
 import type { TabItem } from '../../../shared/tab-list/tab-list';
 import {
@@ -383,10 +379,7 @@ export abstract class CombatViewDerivedDirective extends CombatViewStateDirectiv
   /** What the master's turn still owes a hit: "Falta aplicar 5 de dano". */
   protected readonly owed = computed(() => this.damages().owed);
   /** Whether all that is owed of them is the target's reaction. */
-  protected readonly owesReactionOnly = computed(() => {
-    const open = openPendingDamages(this.damages().own);
-    return open.length > 0 && open.every((p) => p.status === PendingDamageStatus.AWAITING_REACTION);
-  });
+  protected readonly owesReactionOnly = computed(() => this.damages().reactionOnly);
   /** The same for the damage of another attacker, with its name. Ending the turn does not discard it. */
   protected readonly otherOwed = computed(() => this.damages().otherOwed);
   /** Some damage waits, whoever's. */
