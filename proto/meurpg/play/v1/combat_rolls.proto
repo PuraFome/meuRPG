@@ -133,6 +133,9 @@ enum AdvantageSourceKind {
   // hold. The line changes no mode (`effect` NORMAL). Only the master reads it: a player never learns
   // another creature's senses (RN-10, RN-20).
   ADVANTAGE_SOURCE_KIND_PERCEIVES_INVISIBLE = 121;
+  // A table feature of the roller's gives advantage on the Constitution save that keeps a concentration after damage, and on no
+  // other save. Read by who reads that save's sources: the creature's player and the master.
+  ADVANTAGE_SOURCE_KIND_CONCENTRATION_KEPT = 124;
   // The square the roller stands on is in dim light, or in darkness, and the Perception check relies on sight: disadvantage (RN-25, RN-37).
   ADVANTAGE_SOURCE_KIND_PERCEPTION_IN_DIM_LIGHT = 125;
 }

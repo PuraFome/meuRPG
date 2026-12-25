@@ -123,14 +123,18 @@ This is the one rule of which refusals close a question and which keep it.
 
 A refusal says the roll has nothing left to happen to (`heldClosed`) when it is one of these:
 
-- a final refusal (`rpcerr.IsFinal`): an opportunity attack or a readied use that its own facts refuse (out of range, a weapon or spell no longer on the sheet, total cover);
+- a final refusal (`rpcerr.IsFinal`): an opportunity attack or a readied use that its own facts refuse (out of range, a weapon or spell no longer on the sheet, total cover), or an opportunity attack, a readied use or a Deflect Missiles throw back that does not find its target;
 - a `not_found`;
 - a `failed_precondition` whose detail says it is closed (`heldmsg.ClosedBy`): the session ended; no scene is open or it has no attempt left; the group check closed, was answered already or does not ask the character; the puzzle was solved, stopped, archived or not shown, has no hint check, or has no hint left to try or was tried already.
 
 Out of a combat each of the three closes the question.
 In a combat (the hold has a `round`) a `not_found` that is not final keeps it, since what the roll was for may only be hidden.
+The `not_found` of an opportunity attack, a readied use or a throw back is final: while it is held nobody can end the turn.
+A mover the player saw leave is found on the square it left, so that attack is made.
 Every other failure (the roll's own rules, a bad answer, a database error) keeps it, in a combat and out of one.
+An opportunity attack that is refused for good leaves its offer waiting with nothing held, to be tried again or passed.
 A readied use that is refused for good ends its question and leaves its window open, to be tried again or passed.
+A throw back leaves its window open too, where the arrow may be kept.
 
 A closed question's refusal goes to the caller and the hold is forgotten in a transaction of its own (`forgetClosedHold`), which gives back the Inspiration it spent, once, so the character's next roll is not refused. In a combat that moves the combat's revision.
 A kept question is answered again. In a combat it also ends with the settling that finds it waits for nothing any more (below), or with the master's end of the turn.
@@ -149,6 +153,7 @@ For a question with no window, `EndTurn` reads the open question of the member w
 
 The exception is the attack of an opportunity offer on that member: while it waits, on its roller's question or on a reaction window, the end of the turn is refused for the master too (`mustNotPassHeldOffers`, `REACTION_PENDING`; a player reads `OPPORTUNITY_PENDING` first).
 The master can always answer that question himself (after the player's first 10 s), or the window, and then end the turn.
+An answer of a readied action's question that does not find its target ends the question ([a rerun that fails](#a-rerun-that-fails)), and the window is then answered as any other.
 
 ### One way to drop a hold
 

@@ -380,6 +380,9 @@ func (s *Service) settleJoined(ctx context.Context, c *combatTx, j *joining) (or
 	if err := s.effectsToCombat(ctx, c, j.all, j.added); err != nil {
 		return nil, nil, err
 	}
+	if err := linkCasters(ctx, c); err != nil {
+		return nil, nil, err
+	}
 	order, err = saveOrder(ctx, c.q, j.all, orderCombatants(j.all))
 	if err != nil {
 		return nil, nil, err

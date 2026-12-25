@@ -252,14 +252,14 @@ build:
   c6 kind=COMBAT_LOG_KIND_EFFECT_ENDED
   c7 kind=COMBAT_LOG_KIND_EFFECT_ENDED
 -- master
-  c1: {"at":"2026-01-02T03:04:05Z","conditions":["condition:prone","condition:poisoned"],"id":"c1","kind":"COMBAT_LOG_KIND_CONDITIONS_CHANGED","round":1,"target_id":"pc-aria","target_label":"Aria"}
+  c1: {"at":"2026-01-02T03:04:05Z","conditions":["condition:poisoned","condition:prone"],"id":"c1","kind":"COMBAT_LOG_KIND_CONDITIONS_CHANGED","round":1,"target_id":"pc-aria","target_label":"Aria"}
   c3: {"at":"2026-01-02T03:04:07Z","conditions":["condition:prone"],"id":"c3","kind":"COMBAT_LOG_KIND_CONDITIONS_CHANGED","round":1,"target_id":"pc-aria","target_label":"Aria"}
   c4: {"at":"2026-01-02T03:04:08Z","conditions":["condition:prone"],"hidden":true,"id":"c4","kind":"COMBAT_LOG_KIND_CONDITIONS_CHANGED","round":1,"target_id":"npc-lobo","target_label":"Lobo Sombrio"}
   c5: {"actor_id":"pc-aria","actor_label":"Aria","at":"2026-01-02T03:04:09Z","effect_end":{"effect":"COMBAT_EFFECT_SHIELD"},"id":"c5","kind":"COMBAT_LOG_KIND_EFFECT_ENDED","round":1}
   c6: {"actor_id":"pc-bruno","actor_label":"Bruno","at":"2026-01-02T03:04:10Z","effect_end":{"effect":"COMBAT_EFFECT_AID","hit_points_after":15,"hit_points_before":20,"hit_points_max_after":20,"hit_points_max_before":25},"id":"c6","kind":"COMBAT_LOG_KIND_EFFECT_ENDED","round":1}
   c7: {"actor_id":"pc-bruno","actor_label":"Bruno","at":"2026-01-02T03:04:11Z","id":"c7","kind":"COMBAT_LOG_KIND_EFFECT_ENDED","round":1,"undoable":true}
 -- acting player (Aria)
-  c1: {"at":"2026-01-02T03:04:05Z","conditions":["condition:prone","condition:poisoned"],"id":"c1","kind":"COMBAT_LOG_KIND_CONDITIONS_CHANGED","round":1,"target_id":"pc-aria","target_label":"Aria"}
+  c1: {"at":"2026-01-02T03:04:05Z","conditions":["condition:poisoned","condition:prone"],"id":"c1","kind":"COMBAT_LOG_KIND_CONDITIONS_CHANGED","round":1,"target_id":"pc-aria","target_label":"Aria"}
   c3: {"at":"2026-01-02T03:04:07Z","conditions":["condition:prone"],"id":"c3","kind":"COMBAT_LOG_KIND_CONDITIONS_CHANGED","round":1,"target_id":"pc-aria","target_label":"Aria"}
   c4: -
   c5: {"actor_id":"pc-aria","actor_label":"Aria","at":"2026-01-02T03:04:09Z","effect_end":{"effect":"COMBAT_EFFECT_SHIELD"},"id":"c5","kind":"COMBAT_LOG_KIND_EFFECT_ENDED","round":1}

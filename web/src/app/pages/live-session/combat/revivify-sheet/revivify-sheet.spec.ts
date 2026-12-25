@@ -87,6 +87,7 @@ async function mount(
     list?: () => Promise<unknown>;
     noSlot?: boolean;
     preview?: () => Promise<unknown>;
+    endTurnWords?: (err: unknown) => string;
   } = {},
 ): Promise<Harness> {
   const reload = signal(0);
@@ -102,7 +103,9 @@ async function mount(
     campaignId: 'c',
     casterName: 'Ilaria',
     classes: 'Clérigo 5',
-    combat: inCombat ? { encounterId: 'enc', casterId: 'i', round: 8, state } : null,
+    combat: inCombat
+      ? { encounterId: 'enc', casterId: 'i', round: 8, state, endTurnWords: over.endTurnWords }
+      : null,
     casterCharacterId: 'ilaria',
     reload,
   };
@@ -273,6 +276,18 @@ describe('RevivifySheet in a combat', () => {
     await click(h, 'Encerrar turno');
     expect(h.endTurn).toHaveBeenCalledWith('c', 'enc', 'i', false, 8);
     expect(h.closed).toHaveBeenCalledWith(true);
+  });
+
+  it('says the words the page has for a refused end of turn', async () => {
+    const h = await mount(true, {
+      endTurnWords: () => 'Falta rolar o dano: Lobo, Mordida em Goblin.',
+    });
+    h.endTurn.mockRejectedValueOnce(new Error('held'));
+    await click(h, 'Próximo');
+    await tick(h);
+    await click(h, 'Conjurar Revivificar');
+    await click(h, 'Encerrar turno');
+    expect(text(h.el)).toContain('Falta rolar o dano: Lobo, Mordida em Goblin.');
   });
 
   it('says "searching" and then "nobody" from a status region that was there before, with no role of its own', async () => {

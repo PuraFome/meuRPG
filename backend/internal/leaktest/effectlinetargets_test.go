@@ -31,7 +31,21 @@ type effTable struct {
 
 var effSquares = map[string][2]int32{"A": {3, 7}, "B": {18, 5}, "C": {3, 12}, "ana": {3, 5}, "caio": {20, 12}}
 
+// effOrder is the order the combatants are put in their squares: the moves a player sees count in their revision.
+var effOrder = []string{"ana", "caio", "A", "B", "C"}
+
 func newEffTable(t *testing.T, hideB bool) *effTable {
+	t.Helper()
+	return newEffTableWith(t, effOptions{hideB: hideB})
+}
+
+// effOptions are the ways the table differs: B hidden, a map without fog, and the order of turns fixed.
+type effOptions struct{ hideB, noFog, fixedOrder bool }
+
+// effFaces are the initiative faces that fix the order of turns: Ana, Caio, A, B, C.
+var effFaces = map[string]int32{"ana": 16, "caio": 14, "A": 8, "B": 6, "C": 4}
+
+func newEffTableWith(t *testing.T, o effOptions) *effTable {
 	t.Helper()
 	w := &world{stack: newStack(t), secrets: newSecrets(), pts: map[string]*mapsv1.MapPoint{}, puzzles: map[string]*playv1.Puzzle{}, notes: map[string]string{}}
 	z := &effTable{world: w, ids: map[string]string{}, label: map[string]string{}, seen: map[*person]map[string]bool{}}
@@ -55,7 +69,7 @@ func newEffTable(t *testing.T, hideB bool) *effTable {
 		wall = append(wall, [2]int32{int32(col), 9})
 	}
 	w.paint(w.fogMap, mapsv1.MapLayer_MAP_LAYER_WALL, 1, wall)
-	must(m.maps.SetMapFog(ctx, rq(&mapsv1.SetMapFogRequest{CampaignId: w.campaign, MapId: w.fogMap, FogEnabled: new(true), GroupVision: new(false), BaseLight: mapsv1.LightLevel_LIGHT_LEVEL_DIM.Enum()})))
+	must(m.maps.SetMapFog(ctx, rq(&mapsv1.SetMapFogRequest{CampaignId: w.campaign, MapId: w.fogMap, FogEnabled: new(!o.noFog), GroupVision: new(false), BaseLight: mapsv1.LightLevel_LIGHT_LEVEL_DIM.Enum()})))
 	w.session = must(m.play.StartGameSession(ctx, rq(&playv1.StartGameSessionRequest{CampaignId: w.campaign}))).GetGameSession().GetId()
 	must(m.play.SetCurrentMap(ctx, rq(&playv1.SetCurrentMapRequest{CampaignId: w.campaign, MapId: w.fogMap})))
 
@@ -73,21 +87,11 @@ func newEffTable(t *testing.T, hideB bool) *effTable {
 	}
 	e := must(m.combat.StartEncounter(ctx, rq(&playv1.StartEncounterRequest{CampaignId: w.campaign, IdempotencyKey: newKey(), Name: "Caverna", Participants: participants}))).GetEncounter()
 	for _, cb := range e.GetCombatants() {
-		for sym, ch := range chars {
-			if cb.GetCharacterId() == ch.GetId() {
-				z.ids[sym], z.label[sym] = cb.GetId(), cb.GetLabel()
-			}
-		}
-		if cb.GetKind() == playv1.CombatantKind_COMBATANT_KIND_PLAYER {
-			must(m.combat.SubmitInitiative(ctx, rq(&playv1.SubmitInitiativeRequest{
-				CampaignId: w.campaign, EncounterId: e.GetId(), CombatantId: cb.GetId(), IdempotencyKey: newKey(),
-				Roll: &playv1.SubmitInitiativeRequest_D20Face{D20Face: 12},
-			})))
-		}
+		z.enter(o, e.GetId(), chars, cb)
 	}
 	z.enc = e
-	for sym, sq := range effSquares {
-		z.put(sym, sq[0], sq[1])
+	for _, sym := range effOrder {
+		z.put(sym, effSquares[sym][0], effSquares[sym][1])
 	}
 	w.place(w.fogMap, anaPC.GetId(), 3, 5)
 	w.place(w.fogMap, caioPC.GetId(), 20, 12)
@@ -95,11 +99,31 @@ func newEffTable(t *testing.T, hideB bool) *effTable {
 		w.place(w.fogMap, chars[sym].GetId(), 0, 0)
 		w.showToken(w.fogMap, chars[sym].GetId())
 	}
-	if hideB {
+	if o.hideB {
 		must(m.combat.SetCombatantHidden(ctx, rq(&playv1.SetCombatantHiddenRequest{CampaignId: w.campaign, EncounterId: e.GetId(), CombatantId: z.ids["B"], IdempotencyKey: newKey(), Hidden: true})))
 	}
 	z.enc = must(m.combat.BeginCombat(ctx, rq(&playv1.BeginCombatRequest{CampaignId: w.campaign, EncounterId: e.GetId(), IdempotencyKey: newKey()}))).GetEncounter()
 	return z
+}
+
+// enter records the combatant's symbol and label, and submits the initiative of a player's combatant, and of an NPC too
+// when the order of turns is fixed.
+func (z *effTable) enter(o effOptions, encounterID string, chars map[string]*charactersv1.Character, cb *playv1.Combatant) {
+	face := int32(12)
+	for sym, ch := range chars {
+		if cb.GetCharacterId() == ch.GetId() {
+			z.ids[sym], z.label[sym] = cb.GetId(), cb.GetLabel()
+			if o.fixedOrder {
+				face = effFaces[sym]
+			}
+		}
+	}
+	if o.fixedOrder || cb.GetKind() == playv1.CombatantKind_COMBATANT_KIND_PLAYER {
+		must(z.master.combat.SubmitInitiative(z.t.Context(), rq(&playv1.SubmitInitiativeRequest{
+			CampaignId: z.campaign, EncounterId: encounterID, CombatantId: cb.GetId(), IdempotencyKey: newKey(),
+			Roll: &playv1.SubmitInitiativeRequest_D20Face{D20Face: face},
+		})))
+	}
 }
 
 func (z *effTable) put(sym string, col, row int32) {
@@ -357,23 +381,9 @@ func TestAnEffectLineOfTargetsAReaderMayNotReadIsNotInTheirLog(t *testing.T) {
 func TestAnEffectLineKeepsItsAudienceWhenTheTargetsAreNotAllReadable(t *testing.T) {
 	z := newEffTable(t, false)
 	both := []string{"ana", "caio"}
-	// An NPC that nobody sees casts: neither player reads the line, the master does.
-	z.mark()
-	z.cast("C", both, playv1.EffectAudience_EFFECT_AUDIENCE_ALL, 10)
-	for name, p := range z.readers() {
-		got := z.entriesOf(p, effAdded)
-		if want := name == "master"; (len(got) > 0) != want {
-			t.Errorf("an NPC nobody sees casts: %s reads %d lines", name, len(got))
-		}
-	}
-	// An NPC that nobody sees casts on NPCs the players saw: neither player has the line, the master does.
-	z.mark()
-	z.cast("C", []string{"A", "B"}, playv1.EffectAudience_EFFECT_AUDIENCE_ALL, 10)
-	for name, p := range z.readers() {
-		if got := z.entriesOf(p, effAdded); (len(got) > 0) != (name == "master") {
-			t.Errorf("an NPC nobody sees casts on NPCs: %s reads %d lines", name, len(got))
-		}
-	}
+	// An NPC that nobody sees casts: each player reads the line of the targets they may read, naming no caster.
+	z.checkUnnamedCast(both, map[string][]string{"ana": both, "caio": both})
+	z.checkUnnamedCast([]string{"A", "B"}, map[string][]string{"ana": {"A"}, "caio": {"B"}})
 	// An effect for its targets' players alone, on NPCs: only the master reads it.
 	z.mark()
 	z.cast("ana", []string{"A", "B"}, playv1.EffectAudience_EFFECT_AUDIENCE_OWNER, 10)
@@ -389,6 +399,34 @@ func TestAnEffectLineKeepsItsAudienceWhenTheTargetsAreNotAllReadable(t *testing.
 		if got := z.entriesOf(z.readers()[name], effAdded); (len(got) > 0) != want {
 			t.Errorf("one target: %s reads %d lines", name, len(got))
 		}
+	}
+}
+
+// wantUnnamedLine fails unless the person reads one new added line, with no actor and the targets' labels.
+func (z *effTable) wantUnnamedLine(name string, p *person, targets []string) {
+	z.t.Helper()
+	var want []string
+	for _, s := range targets {
+		want = append(want, z.label[s])
+	}
+	slices.Sort(want)
+	got := z.entriesOf(p, effAdded)
+	if len(got) != 1 || got[0].GetActorId() != "" || got[0].GetActorLabel() != "" || !slices.Equal(got[0].GetEffect().GetTargetLabels(), want) {
+		z.t.Errorf("%s reads %v, want one line with no actor on %v", name, got, want)
+	}
+}
+
+// checkUnnamedCast fails unless an effect C casts on the targets is read by the master, and by each player as
+// wantUnnamedLine has it for the targets given to them.
+func (z *effTable) checkUnnamedCast(targets []string, reads map[string][]string) {
+	z.t.Helper()
+	z.mark()
+	z.cast("C", targets, playv1.EffectAudience_EFFECT_AUDIENCE_ALL, 10)
+	if len(z.entriesOf(z.master, effAdded)) == 0 {
+		z.t.Errorf("the master reads no line for %v", targets)
+	}
+	for name, want := range reads {
+		z.wantUnnamedLine(name, z.readers()[name], want)
 	}
 }
 

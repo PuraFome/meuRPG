@@ -239,6 +239,8 @@ type combatTx struct {
 	// actorUserID is who makes the change, for the events a change writes besides
 	// its own (the creatures it summons or dismisses).
 	actorUserID string
+	// ownBefore is what own_conditions held on each combatant the change wrote it of (combat_condition_write.go).
+	ownBefore map[string][]string
 	// svc is the service the change runs in, for what a turn starting does (ending a
 	// familiar's sight); nil in the few places that make a combatTx outside write.
 	svc *Service
@@ -302,8 +304,8 @@ type combatTx struct {
 	endedLines    []string
 	followUps     []effectRef
 	followUpLines []string
-	// endedConcentrations are the concentrations the change ended by incapacitating their casters, kept in its
-	// event with the effects (loseToIncapacity).
+	// endedConcentrations are the concentrations the change ended, by incapacitating their casters (loseToIncapacity)
+	// or by leaving their casting with nobody (releaseEmptyConcentration), kept in its event with the effects.
 	endedConcentrations []endedConcentration
 	// endedZones are the areas that ended with a concentration in the change (endZonesOf), kept in its event.
 	endedZones []string

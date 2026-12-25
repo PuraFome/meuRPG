@@ -607,8 +607,8 @@ type actionEvent struct {
 	// log still says the effects ended and the lines do not stop the undo chain.
 	Restore    []playdb.CombatantState `json:"restore,omitempty"`
 	EndedLines []string                `json:"ended_lines,omitempty"`
-	// EndedConcentrations are those the action ended by incapacitating their casters (loseToIncapacity): its
-	// undo puts them back.
+	// EndedConcentrations are those the action ended, by incapacitating their casters (loseToIncapacity) or by
+	// leaving their casting with nobody (releaseEmptyConcentration): its undo puts them back.
 	EndedConcentrations []endedConcentration `json:"ended_concentrations,omitempty"`
 	// EndedZones are the areas that ended with a concentration the action ended (endZonesOf): its undo gives them back.
 	// Sent to nobody.
@@ -978,6 +978,8 @@ type actionEvent struct {
 	RulesCoverRestricted bool     `json:"rules_cover_restricted,omitempty"`
 	RulesCoverSeenBy     []string `json:"rules_cover_seen_by,omitempty"`
 	RuleBreaker          string   `json:"rule_breaker_id,omitempty"`
+	// OwnBefore is own_conditions as the action found it, for the combatants it changed: its undo puts it back.
+	OwnBefore map[string][]string `json:"own_before,omitempty"`
 	// EndedHolds are the grapples the action ended, as their rows were: its undo puts them back (#1476).
 	EndedHolds []playdb.CombatHold `json:"ended_holds,omitempty"`
 }

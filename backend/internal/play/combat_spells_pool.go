@@ -119,7 +119,7 @@ func (s *Service) endEffectsOnDamage(ctx context.Context, c *combatTx, target *p
 		}
 	}
 	if now, ok := combatantByID(cs, target.ID); ok {
-		target.Conditions, target.EffectConditions = now.Conditions, now.EffectConditions
+		target.Conditions, target.EffectConditions, target.OwnConditions = now.Conditions, now.EffectConditions, now.OwnConditions
 	}
 	return nil
 }

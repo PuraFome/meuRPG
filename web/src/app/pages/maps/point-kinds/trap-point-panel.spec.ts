@@ -222,6 +222,17 @@ describe('TrapPointPanel', () => {
   }
   const panel = () => fixture.componentInstance;
 
+  it('takes what another change of the point brings into the fields nobody typed in (#1811)', async () => {
+    await setup();
+    fixture.componentRef.setInput(
+      'point',
+      create(MapPointSchema, { ...trapPoint, name: 'Alçapão' }),
+    );
+    await settle();
+    expect(el.querySelector<HTMLInputElement>('input')!.value).toBe('Alçapão');
+    expect(panel().unsaved()).toBe(false);
+  });
+
   it('lists the eight presets with a line each, and "Começar do zero"', async () => {
     await setup();
     expect(text()).toContain('Predefinições do SRD');

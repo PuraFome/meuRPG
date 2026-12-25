@@ -105,8 +105,8 @@ type readiedAsk struct {
 	windowID, holdID string
 }
 
-// askReadied readies, fires and releases with two 1s.
-func askReadied(t *testing.T, c readiedCaster) *readiedAsk {
+// askReadied readies, fires and releases with two 1s. before runs just before the release.
+func askReadied(t *testing.T, c readiedCaster, before ...func(a *armed)) *readiedAsk {
 	t.Helper()
 	a := newCastersOf(t, 3, "race:halfling")
 	e := a.castersFight(t, 1)
@@ -119,6 +119,9 @@ func askReadied(t *testing.T, c readiedCaster) *readiedAsk {
 	party := favorPartyOf(t, a)
 	if err := party.grant(c.characterID(a)); err != nil {
 		t.Fatalf("GrantFavor() error = %v", err)
+	}
+	for _, do := range before {
+		do(a)
 	}
 	a.h.roller.queue(1, 1)
 	holdID, err := c.release(t, a, e, w.GetId())

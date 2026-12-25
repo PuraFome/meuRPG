@@ -1,3 +1,4 @@
+import { provideRouter } from '@angular/router';
 import { create } from '@bufbuild/protobuf';
 
 import type { Provider } from '@angular/core';
@@ -11,6 +12,7 @@ import {
   MapPointKind,
   MapPointSchema,
   SceneActionSchema,
+  SceneClueSchema,
   TrapState,
 } from '../../../../gen/meurpg/maps/v1/maps_pb';
 import type { MapPoint } from '../../../../gen/meurpg/maps/v1/maps_pb';
@@ -31,12 +33,14 @@ import {
   mapToken,
 } from '../../../core/maps/maps-testing';
 import { RosterClient } from '../../../core/maps/roster-client';
+import { SceneChecks } from '../../../core/maps/scene-actions';
 import { visionResponse } from '../../../core/maps/vision-testing';
 import { TrapPresets } from '../../../core/traps/trap-presets';
 import { askOnSignOut } from '../../../shared/leave-question/ask-on-sign-out';
 import { fakeSession, stubAssign } from '../../../shared/leave-question/sign-out-testing';
 import { UnsavedForms } from '../../../shared/leave-question/unsaved-forms';
 import { MapView } from '../../../shared/map-view/map-view';
+import { GalleryPicker } from '../../../shared/gallery-picker/gallery-picker';
 import { EditorBar } from '../editor-bar/editor-bar';
 import { PaintSurface } from '../paint-surface/paint-surface';
 import { MapEditor } from './map-editor';
@@ -150,6 +154,7 @@ describe('MapEditor', () => {
       providers: [
         ...extraProviders,
         UnsavedForms,
+        provideRouter([]),
         { provide: MapsClient, useValue: api },
         { provide: DungeonsClient, useValue: dungeons },
         { provide: RosterClient, useValue: { list: () => Promise.resolve(people) } },
@@ -1442,6 +1447,521 @@ describe('MapEditor', () => {
       await quiet();
       await type('app-grid-panel input', '30');
       await asks('em “Mudar a grade”');
+    });
+  });
+
+  describe('what would close a half filled form asks first (#1811)', () => {
+    type Editor = { placing: { set(k: MapPointKind): void } };
+    const view = () =>
+      fixture.debugElement.query(By.directive(MapView)).componentInstance as MapView;
+    const type = async (selector: string, value: string) => {
+      const field = el.querySelector<HTMLInputElement>(selector)!;
+      field.value = value;
+      field.dispatchEvent(new Event('input'));
+      await settle();
+    };
+    const openPoint = async (name: string) => {
+      await setup();
+      Array.from(el.querySelectorAll<HTMLElement>('button.pl__row'))
+        .find((r) => r.textContent?.includes(name))!
+        .click();
+      await settle();
+    };
+    /** A native radio, by the words of its label. */
+    const pick = (label: string) =>
+      Array.from(el.querySelectorAll<HTMLInputElement>('input[type="radio"]'))
+        .find((r) =>
+          r
+            .closest('label')
+            ?.textContent?.replace(/\u00a0/g, ' ')
+            .trim()
+            .startsWith(label),
+        )!
+        .click();
+    const halfClue = async () => {
+      await openPoint('Taverna');
+      button('Adicionar pista').click();
+      await settle();
+      await type('app-clue-form textarea', 'Uma moeda de prata');
+    };
+    const asked = () => el.querySelector('app-map-ask .ask__title') !== null;
+    const kept = () => el.querySelector<HTMLTextAreaElement>('app-clue-form textarea')?.value;
+
+    for (const [way, go] of [
+      ['another point', () => view().pointSelect.emit('pit')],
+      ['a token', () => view().tokenSelect.emit('c-pensantus')],
+      ['the empty map', () => view().emptyClick.emit({ xBp: 100, yBp: 100 })],
+      [
+        'a new point',
+        () => {
+          (fixture.componentInstance as unknown as Editor).placing.set(MapPointKind.SCENE);
+          view().emptyClick.emit({ xBp: 100, yBp: 100 });
+        },
+      ],
+      [
+        'a new token',
+        () =>
+          fixture.debugElement
+            .query(By.directive(EditorBar))
+            .componentInstance.addToken.emit({ ...roster[1], portraitImageId: '' }),
+      ],
+      ['"Pintar"', () => radio('Pintar').click()],
+    ] as const) {
+      it(`asks on ${way}: "Continuar editando" keeps the clue, "Descartar mudanças" goes`, async () => {
+        await halfClue();
+        go();
+        await settle();
+        expect(asked()).toBe(true);
+        expect(text()).toContain('O que você escreveu em “Nova pista” ainda não foi salvo.');
+        expect(text()).not.toContain('Salvar e continuar');
+        button('Continuar editando').click();
+        await settle();
+        expect(asked()).toBe(false);
+        expect(kept()).toBe('Uma moeda de prata');
+        expect(api.calls.filter((c) => /^(create|place|update)/.test(c))).toEqual([]);
+        go();
+        await settle();
+        button('Descartar mudanças').click();
+        await settle();
+        expect(asked()).toBe(false);
+        expect(el.querySelector('app-clue-form')).toBeNull();
+      });
+    }
+
+    it('names the form and the point when both are unsaved, with no "Salvar e continuar"', async () => {
+      await halfClue();
+      await type('app-point-panel input', 'Taverna do Javali');
+      view().pointSelect.emit('pit');
+      await settle();
+      expect(text()).toContain('O que você escreveu em “Nova pista” ainda não foi salvo.');
+      expect(text()).toContain('As mudanças em Taverna também não foram salvas.');
+      expect(text()).not.toContain('Salvar e continuar');
+    });
+
+    it('keeps the question while the named form is only emptied, and goes on when the form is closed', async () => {
+      await halfClue();
+      view().pointSelect.emit('pit');
+      await settle();
+      await type('app-clue-form textarea', '');
+      expect(asked()).toBe(true);
+      expect(text()).toContain('O que você escreveu em “Nova pista” ainda não foi salvo.');
+      expect(el.querySelector('app-clue-form')).not.toBeNull();
+      expect(el.querySelector('app-trap-point-panel')).toBeNull();
+      button('Cancelar').click();
+      await settle();
+      expect(asked()).toBe(false);
+      expect(el.querySelector('app-trap-point-panel')).not.toBeNull();
+    });
+
+    it('goes on once the named form is saved', async () => {
+      await halfClue();
+      view().pointSelect.emit('pit');
+      await settle();
+      button('Adicionar pista').click();
+      await settle();
+      expect(api.calls.filter((c) => c.startsWith('addSceneClue'))).toHaveLength(1);
+      expect(el.querySelector('app-trap-point-panel')).not.toBeNull();
+    });
+
+    it('goes on once the point is saved, and not once the name is only typed back', async () => {
+      await openPoint('Taverna');
+      await type('app-point-panel input', 'Taverna do Javali');
+      view().pointSelect.emit('pit');
+      await settle();
+      await type('app-point-panel input', 'Taverna');
+      expect(asked()).toBe(true);
+      await type('app-point-panel input', 'Taverna do Javali');
+      button('Salvar ponto').click();
+      await settle();
+      expect(asked()).toBe(false);
+      expect(el.querySelector('app-trap-point-panel')).not.toBeNull();
+    });
+
+    const clues = [
+      create(SceneClueSchema, { id: 'k1', text: 'Pegadas na lama' }),
+      create(SceneClueSchema, { id: 'k2', text: 'Um anel partido' }),
+    ];
+    const actions = [
+      create(SceneActionSchema, { id: 'a1', key: 'skill:perception', name: 'Ouvir', dc: 12 }),
+      create(SceneActionSchema, { id: 'a2', key: 'skill:perception', name: 'Farejar', dc: 10 }),
+    ];
+    /** The tavern's panel, with two clues and two actions. */
+    const openFull = async (some = clues) => {
+      await setup();
+      state.upsertPoint({ ...tavern, clues: some, sceneActions: actions });
+      await settle();
+      Array.from(el.querySelectorAll<HTMLElement>('button.pl__row'))
+        .find((r) => r.textContent?.includes('Taverna'))!
+        .click();
+      await settle();
+    };
+    const click = async (selector: string) => {
+      el.querySelector<HTMLElement>(selector)!.click();
+      await settle();
+    };
+    const clueText = (id: string) => `[data-clue="${id}"][data-control="text"]`;
+    const pencil = (id: string) => `[data-action="${id}"][data-control="edit"]`;
+    const press = async (label: string) => {
+      button(label).click();
+      await settle();
+    };
+
+    /** Each control of a list that would close the half filled form of the same list. */
+    for (const [control, half, named, close, opened, name] of [
+      [
+        'another clue',
+        async () => {
+          await press('Adicionar pista');
+          await type('app-clue-form textarea', 'Uma moeda');
+        },
+        'Nova pista',
+        () => click(clueText('k1')),
+        'Editar a pista 1',
+        null,
+      ],
+      [
+        "a clue's trash",
+        async () => {
+          await click(clueText('k1'));
+          await type('app-clue-form textarea', 'Outra pegada');
+        },
+        'Editar a pista 1',
+        () => click('[data-clue="k2"][data-control="remove"]'),
+        'Remover a pista 2?',
+        null,
+      ],
+      [
+        '"Adicionar pista"',
+        async () => {
+          await click(clueText('k1'));
+          await type('app-clue-form textarea', 'Outra pegada');
+        },
+        'Editar a pista 1',
+        () => press('Adicionar pista'),
+        'Nova pista',
+        null,
+      ],
+      [
+        "another action's pencil",
+        async () => {
+          await click(pencil('a1'));
+          await type('app-scene-action-form input[maxlength]', 'Ouvir a porta');
+        },
+        'Editar ação',
+        () => click(pencil('a2')),
+        'Editar ação',
+        'Farejar',
+      ],
+      [
+        '"Adicionar ação"',
+        async () => {
+          await click(pencil('a1'));
+          await type('app-scene-action-form input[maxlength]', 'Ouvir a porta');
+        },
+        'Editar ação',
+        () => press('Adicionar ação'),
+        'Adicionar ação',
+        '',
+      ],
+    ] as const) {
+      it(`asks on ${control} over a half filled "${named}"`, async () => {
+        await openFull();
+        await half();
+        await close();
+        expect(text()).toContain(`O que você escreveu em “${named}” ainda não foi salvo.`);
+        expect(text()).not.toContain('As mudanças em');
+        expect(text()).not.toContain('Salvar e continuar');
+        await press('Continuar editando');
+        expect(asked()).toBe(false);
+        await close();
+        expect(asked()).toBe(true);
+        await press('Descartar mudanças');
+        expect(asked()).toBe(false);
+        expect(text()).toContain(opened);
+        if (name !== null) {
+          const field = el.querySelector<HTMLInputElement>(
+            'app-scene-action-form input[maxlength]',
+          );
+          expect(field!.value).toBe(name);
+        }
+      });
+    }
+
+    it('keeps what the point has unsaved when a list form is discarded', async () => {
+      await openFull();
+      await type('app-point-panel input', 'Taverna do Javali');
+      await press('Adicionar pista');
+      await type('app-clue-form textarea', 'Uma moeda');
+      await click(clueText('k1'));
+      await press('Descartar mudanças');
+      expect(el.querySelector<HTMLInputElement>('app-point-panel input')!.value).toBe(
+        'Taverna do Javali',
+      );
+    });
+
+    it('asks before "Mostrar menos" folds away the clue being edited', async () => {
+      const many = Array.from({ length: 10 }, (_, i) =>
+        create(SceneClueSchema, { id: `m${i}`, text: `Pista ${i}` }),
+      );
+      await openFull(many);
+      await press('Mostrar todas');
+      await click(clueText('m9'));
+      await type('app-clue-form textarea', 'Outra');
+      await press('Mostrar menos');
+      expect(text()).toContain('O que você escreveu em “Editar a pista 10” ainda não foi salvo.');
+      expect(el.querySelector('app-clue-form')).not.toBeNull();
+    });
+
+    it('closes a form by its own "Cancelar" with no question', async () => {
+      await halfClue();
+      await press('Cancelar');
+      expect(asked()).toBe(false);
+      expect(el.querySelector('app-clue-form')).toBeNull();
+    });
+
+    const changeKind = async () => {
+      radio('Batalha').click();
+      await settle();
+    };
+    const writes = () => api.calls.filter((c) => /^(updatePoint|create )/.test(c));
+
+    it('asks before saving another "Tipo" with a clue half typed', async () => {
+      await halfClue();
+      await changeKind();
+      await press('Salvar ponto');
+      expect(text()).toContain('O que você escreveu em “Nova pista” ainda não foi salvo.');
+      expect(writes()).toEqual([]);
+      await press('Continuar editando');
+      expect(kept()).toBe('Uma moeda de prata');
+      await press('Salvar ponto');
+      await press('Descartar mudanças');
+      expect(writes()).toHaveLength(1);
+      expect(writes()[0]).toContain('updatePoint');
+    });
+
+    it('keeps the "Tipo" question while a form of the lists typed since holds something', async () => {
+      await halfClue();
+      await changeKind();
+      await press('Salvar ponto');
+      await press('Adicionar ação');
+      await type('app-scene-action-form input[maxlength]', 'Ouvir');
+      el.querySelector<HTMLElement>('app-clue-form button[type="submit"]')!.click();
+      await settle();
+      expect(api.calls.filter((c) => c.startsWith('addSceneClue'))).toHaveLength(1);
+      expect(writes()).toEqual([]);
+      expect(asked()).toBe(true);
+      expect(text()).toContain('O que você escreveu em “Nova ação” ainda não foi salvo.');
+    });
+
+    /** "Criar mapa e usar" asked about a half typed clue. */
+    const askedToCreate = async () => {
+      await halfClue();
+      radio('Submapa').click();
+      await settle();
+      const select = el.querySelector<HTMLSelectElement>('app-point-panel select')!;
+      select.value = '__new__';
+      select.dispatchEvent(new Event('change'));
+      await settle();
+      fixture.debugElement
+        .query(By.directive(GalleryPicker))
+        .componentInstance.selectedId.set('img-9');
+      await settle();
+      await press('Criar mapa e usar');
+      expect(asked()).toBe(true);
+    };
+
+    it('makes no map when "Criar mapa novo" was cancelled before the question was answered', async () => {
+      await askedToCreate();
+      Array.from(el.querySelectorAll<HTMLButtonElement>('.pp__new button'))
+        .find((b) => b.textContent?.trim() === 'Cancelar')!
+        .click();
+      await settle();
+      await press('Descartar mudanças');
+      expect(writes()).toEqual([]);
+      expect(api.calls.filter((c) => c.startsWith('create'))).toEqual([]);
+    });
+
+    it('checks the new map name again when the question is answered', async () => {
+      await askedToCreate();
+      await type('.pp__new input', '');
+      await press('Descartar mudanças');
+      expect(api.calls.filter((c) => c.startsWith('create'))).toEqual([]);
+      expect(el.querySelector('.pp__new mat-error')).not.toBeNull();
+    });
+
+    it('takes the focus back to the question when something else is asked for', async () => {
+      await halfClue();
+      view().pointSelect.emit('pit');
+      await settle();
+      el.querySelector<HTMLTextAreaElement>('app-clue-form textarea')!.focus();
+      view().tokenSelect.emit('c-pensantus');
+      await settle();
+      expect(document.activeElement).toBe(el.querySelector('app-map-ask .ask__title'));
+    });
+
+    it('asks before "Criar mapa e usar" with an action half typed, before the map is made', async () => {
+      await openFull();
+      await press('Adicionar ação');
+      await type('app-scene-action-form input[maxlength]', 'Ouvir');
+      radio('Submapa').click();
+      await settle();
+      const select = el.querySelector<HTMLSelectElement>('app-point-panel select')!;
+      select.value = '__new__';
+      select.dispatchEvent(new Event('change'));
+      await settle();
+      fixture.debugElement
+        .query(By.directive(GalleryPicker))
+        .componentInstance.selectedId.set('img-9');
+      await settle();
+      await press('Criar mapa e usar');
+      expect(text()).toContain('O que você escreveu em “Nova ação” ainda não foi salvo.');
+      expect(api.calls.filter((c) => c.startsWith('create'))).toEqual([]);
+      await press('Descartar mudanças');
+      expect(api.calls.filter((c) => c.startsWith('create'))).toHaveLength(1);
+    });
+
+    it('keeps the name and the image when "Criar mapa novo…" is picked again', async () => {
+      await openPoint('Taverna');
+      radio('Submapa').click();
+      await settle();
+      const choose = async () => {
+        const select = el.querySelector<HTMLSelectElement>('app-point-panel select')!;
+        select.value = '__new__';
+        select.dispatchEvent(new Event('change'));
+        await settle();
+      };
+      await choose();
+      await type('.pp__new input', 'O porão');
+      const picker = fixture.debugElement.query(By.directive(GalleryPicker)).componentInstance;
+      picker.selectedId.set('img-9');
+      await settle();
+      await choose();
+      expect(el.querySelector<HTMLInputElement>('.pp__new input')!.value).toBe('O porão');
+      expect(picker.selectedId()).toBe('img-9');
+    });
+
+    it('counts a clue emptied while it is edited as something typed', async () => {
+      await openFull();
+      await click(clueText('k1'));
+      await type('app-clue-form textarea', '');
+      view().pointSelect.emit('pit');
+      await settle();
+      expect(text()).toContain('O que você escreveu em “Editar a pista 1” ainda não foi salvo.');
+    });
+
+    it('counts the columns of "Mudar a grade" emptied as something typed', async () => {
+      await setup();
+      radio('Pintar').click();
+      await settle();
+      await press('Mudar a grade');
+      await type('app-grid-panel input', '');
+      radio('Pontos').click();
+      await settle();
+      expect(text()).toContain('O que você escreveu em “Mudar a grade” ainda não foi salvo.');
+    });
+
+    it('takes the name another change of the point brings into the panel', async () => {
+      await openFull();
+      state.upsertPoint({ ...tavern, name: 'Taverna do Javali' });
+      await settle();
+      expect(el.querySelector<HTMLInputElement>('app-point-panel input')!.value).toBe(
+        'Taverna do Javali',
+      );
+    });
+
+    it('asks about a skill chosen in "Adicionar ação" with nothing typed', async () => {
+      await openPoint('Taverna');
+      button('Adicionar ação').click();
+      await settle();
+      pick('Teste de habilidade');
+      await settle();
+      view().pointSelect.emit('pit');
+      await settle();
+      expect(text()).toContain('O que você escreveu em “Nova ação” ainda não foi salvo.');
+      button('Continuar editando').click();
+      pick('Perícia');
+      await settle();
+      view().pointSelect.emit('pit');
+      await settle();
+      expect(asked()).toBe(false);
+      await openPoint('Taverna');
+      vi.spyOn(TestBed.inject(SceneChecks), 'skills').mockResolvedValue([
+        { key: 'skill:stealth', label: 'Furtividade' },
+      ]);
+      button('Adicionar ação').click();
+      await settle();
+      const skill = el.querySelector<HTMLSelectElement>('app-scene-action-form select')!;
+      skill.value = skill.options[1].value;
+      skill.dispatchEvent(new Event('change'));
+      await settle();
+      view().pointSelect.emit('pit');
+      await settle();
+      expect(asked()).toBe(true);
+    });
+
+    it('asks about "Criar mapa novo" with only its image chosen', async () => {
+      await openPoint('Taverna');
+      radio('Submapa').click();
+      await settle();
+      const select = el.querySelector<HTMLSelectElement>('app-point-panel select')!;
+      select.value = '__new__';
+      select.dispatchEvent(new Event('change'));
+      await settle();
+      radio('Cena de RP').click();
+      await settle();
+      view().pointSelect.emit('pit');
+      await settle();
+      expect(asked()).toBe(false);
+      await openPoint('Taverna');
+      radio('Submapa').click();
+      await settle();
+      const again = el.querySelector<HTMLSelectElement>('app-point-panel select')!;
+      again.value = '__new__';
+      again.dispatchEvent(new Event('change'));
+      await settle();
+      fixture.debugElement
+        .query(By.directive(GalleryPicker))
+        .componentInstance.selectedId.set('img-9');
+      radio('Cena de RP').click();
+      await settle();
+      view().pointSelect.emit('pit');
+      await settle();
+      expect(text()).toContain('O que você escreveu em “Criar mapa novo” ainda não foi salvo.');
+    });
+
+    it('asks before leaving "Pintar" with the grid half typed', async () => {
+      await setup();
+      radio('Pintar').click();
+      await settle();
+      button('Mudar a grade').click();
+      await settle();
+      await type('app-grid-panel input', '30');
+      radio('Pontos').click();
+      await settle();
+      expect(text()).toContain('O que você escreveu em “Mudar a grade” ainda não foi salvo.');
+      button('Continuar editando').click();
+      await settle();
+      expect(el.querySelector<HTMLInputElement>('app-grid-panel input')!.value).toBe('30');
+      radio('Pontos').click();
+      await settle();
+      button('Descartar mudanças').click();
+      await settle();
+      expect(el.querySelector('app-grid-panel')).toBeNull();
+    });
+
+    it('asks before leaving "Pintar" with another card of "Calibrar" chosen', async () => {
+      await setup();
+      radio('Pintar').click();
+      await settle();
+      button('Calibrar o quadrado').click();
+      await settle();
+      pick('3 m');
+      await settle();
+      radio('Pontos').click();
+      await settle();
+      expect(text()).toContain(
+        'O que você escreveu em “Cada quadrado deste desenho vale” ainda não foi salvo.',
+      );
     });
   });
 

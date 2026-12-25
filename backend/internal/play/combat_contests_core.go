@@ -320,17 +320,6 @@ func (s *Service) consumeCheckHelp(ctx context.Context, c *combatTx, who playdb.
 	return nil
 }
 
-// setConditionsOf writes a combatant's conditions in the change's transaction.
-func setConditionsOf(ctx context.Context, c *combatTx, who playdb.Combatant, conditions []string) error {
-	if slices.Equal(who.Conditions, conditions) {
-		return nil
-	}
-	if err := c.q.SetCombatantConditions(ctx, playdb.SetCombatantConditionsParams{ID: who.ID, Conditions: conditions}); err != nil {
-		return fmt.Errorf("set the conditions: %w", err)
-	}
-	return nil
-}
-
 func combatantByID(cs []playdb.Combatant, id string) (playdb.Combatant, bool) {
 	i := slices.IndexFunc(cs, func(c playdb.Combatant) bool { return c.ID == id })
 	if i < 0 {

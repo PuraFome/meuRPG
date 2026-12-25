@@ -96,7 +96,7 @@ func (s *Service) answerHeld(ctx context.Context, m authz.Membership, req answer
 
 // closesQuestion says the failure of a held roll's rerun ends its question: what the roll was for is closed or gone (heldClosed).
 // In a combat a plain "not found" leaves it: what it was for may only be hidden, and the turn's end, its window or the end of the
-// fight closes it.
+// fight closes it. A use made through a window marks it final (findTarget, castFlow.run): while it is held, nobody ends the turn.
 func closesQuestion(h heldRoll, err error) bool {
 	return heldClosed(err) && (h.Round == nil || rpcerr.IsFinal(err) || connect.CodeOf(err) != connect.CodeNotFound)
 }

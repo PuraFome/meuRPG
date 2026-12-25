@@ -168,12 +168,20 @@ export class SceneActionForm implements OnInit {
   private readonly dcField = viewChild('dcField', { read: ElementRef<HTMLInputElement> });
 
   constructor() {
-    keepsTyped(() => {
-      // A new action: what was typed (a pick is a tap). An edit: a field that differs from what the action has.
-      const typed = this.nameText().trim() !== '' || this.dcText().trim() !== '';
-      const changed = this.initial() ? this.changes() !== null : typed;
-      return changed ? IN_POINT : null;
-    });
+    keepsTyped(
+      () => {
+        // A field or a choice that differs from what the form opened with: blank and "Perícia" for a new action.
+        const picked = this.checkKey() !== '' || this.kind() !== 'skill';
+        const typed = this.nameText().trim() !== '' || this.dcText().trim() !== '';
+        const changed = this.initial() ? this.changes() !== null : typed || picked;
+        return changed ? IN_POINT : null;
+      },
+      {
+        name: () => (this.initial() ? 'Editar ação' : 'Nova ação'),
+        scope: 'point',
+        list: 'action',
+      },
+    );
     this.nameControl.valueChanges.pipe(takeUntilDestroyed()).subscribe((v) => {
       this.nameLength.set(v.length);
       this.nameText.set(v);

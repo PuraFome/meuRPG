@@ -13,6 +13,7 @@ import { CuttingWordsAsk } from '../../../../../gen/meurpg/characters/v1/charact
 import { CombatantCuttingWordsSchema } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { TurnPanel } from './turn-panel';
+import { wolfTurn } from './turn-panel-testing';
 
 /** A phone: no `min-width` query matches, so the page has no rail and the card keeps the whole turn (jsdom answers for 1024px). */
 function onPhone() {
@@ -376,5 +377,19 @@ describe('TurnPanel: the own creature squeezed (#973)', () => {
     expect(states.querySelector('mat-icon')?.textContent).toBe('compress');
     expect(states.textContent).toContain('Espremido');
     expect(states.textContent).not.toContain('Abençoado');
+  });
+});
+
+describe('TurnPanel: a creature of the player’s on their own turn, on a phone', () => {
+  beforeEach(onPhone);
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('says a creature’s damage on the own turn and emits it', () => {
+    const { el, emitted } = wolfTurn();
+    expect(el.querySelector('.turn [data-testid="owed-damage"] p')?.textContent).toContain(
+      'Lobo 1: Mordida em Goblin',
+    );
+    el.querySelector<HTMLButtonElement>('[data-testid="owed-damage"] button')!.click();
+    expect(emitted().map((p) => p.id)).toEqual(['c']);
   });
 });

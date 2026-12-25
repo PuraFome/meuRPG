@@ -18,9 +18,22 @@ The content (the catalogue of effects, with their conditions, dice and modifiers
 In a running combat an effect is a `combatant_states` row of kind `effect` with its clock in rounds (`ends_round`, `ends_combatant_id`, `ends_phase`); outside a combat it is a `character_effects` row with its clock in game time (`seconds_left`).
 Taking a character into a combat (`effectsToCombat`, called by `addParticipants`) or ending the combat or removing the character (`effectsToCharacters`) moves the row, with the same id, inside the transaction.
 A monster's or a creature's effects have no outside home and end with the combat.
+An effect in a combat names the combatant of its caster (`source_id`), which is what ends it with the caster's concentration.
+A caster who comes in after its effects gets them: the effects with no source of its active casts take its combatant, and the clock stays as it is (`linkCasters`, called by `settleJoined`).
+A cast held by concentration takes only the combatant that concentrates on its spell, and none when no combatant does; any other cast takes the first combatant of its caster (`casterCombatantOf`, also used for an effect a character brings in).
+While the caster is absent the effect has no source: it runs on its own clock and no concentration ends it.
+A player reads such an effect of a cast as from a caster they do not see, and an effect the master added by hand as the master's.
+A player who does not see the caster reads no count of the rounds only when the clock is anchored on it.
+Deleting the caster's combatant (the undo of the entry, a removal) first takes the source off those effects, and anchors on the target a clock that was anchored on the caster (`casterLeaves`).
+A carried cast keeps its combat while its caster is out of it; only the undo of the entry gives the concentration back before the combat ends (`castsBack`).
+A caster put back in the same combat holds nothing (`carryCasts`).
+When the combat ends (`endCarriedCasts`), the concentration goes back to the cast of a caster still out of it, and a cast whose caster is in it and holds nothing ends.
 A round is 6 seconds everywhere (`rules.SecondsPerRound`): seconds become `seconds / 6` rounds (rounded down, `roundsOfSeconds`) and rounds become `rounds * 6` seconds.
 `combatants` keeps what the effects leave on it, worked out again by `refreshCombatants` after every change: `conditions`, `effect_conditions`, `effect_ac_bonus`, `effect_ac_min`, `effect_climb`, `effect_speed_pct`, `effect_speed_add_ft`, `effect_no_action`, `effect_no_move`, `exhaustion_level`.
 The rolls and the speed read those, so the advantage rules see an effect's condition like any other.
+`own_conditions` lists the conditions an effect gives that also stand by themselves, so the effect's end leaves them.
+`manualConditions` (the rule `conditions.Standing`) is the one place that says which conditions stand by themselves: the refresh, the master's "Do mestre" card and the readers go through it.
+Every write of the conditions outside the refresh goes through `writeConditions`, which keeps `own_conditions` with them and notes what it held, for the undo of the action (`actionEvent.OwnBefore`).
 
 ## The order of a turn
 
@@ -142,8 +155,18 @@ Their entries are in `combat_effects.json`; the slot and, for Magic Weapon, the 
   A request for Revivify ends nothing, and neither does a refused cast or confirmation.
   Only the bearer's row ends (in a combat with the reason `used`), and the caster stops concentrating when the casting holds nobody any more.
   A cast ends the old effects before it puts its own; an attack ends them after its d20 is settled, so a held attack ends nothing and the attack keeps its advantage.
-  The master's undo puts back the row, its clock and the concentration (`concentrationBack`).
+  The master's undo puts back the row, its clock and the concentration (`ended_concentrations`, [Undo](undo.md)).
   A condition the master marked is not an effect and stays.
+- **Ending by a cure** (`combat_cure.go`).
+  Lay on Hands against a poison and Heal end every source of the condition they cure: the mark that stands by itself and every effect that gives it (reason `cured`).
+  An effect that gives other conditions too ends whole.
+  The caster of an ended effect stops concentrating when the casting holds nobody any more.
+  The master's undo of a cure in a combat puts back the effects, their clocks, the concentration and `own_conditions`.
+  Heal cast out of a combat cures the character where it is (`cureOutside`): on its combatant when it fights in the running one (`cureInFight`), and in the effects kept on it, closing a concentration cast left holding nobody.
+  An NPC with a sheet is cured the same way, and its healing stays narrated.
+  A hold's end and a familiar's sight that stops are no cure: each takes its own source off and leaves the effect.
+- **Prone kept by an effect** (`moving.Body.KeptProne`).
+  While an effect gives Prone, `StandUp` is refused (`CANNOT_STAND_UP`) and `stand_up_cost_dft` is 0; the master's list still takes Prone off and ends the effect.
 - **Wards** (`combat.Ward`).
   The attacker's creature type comes from its stat block, and a creature with none matches no ward.
   A ward gives the attack rolls of its types disadvantage and keeps their conditions off the bearer: a creature's action and rider ([Creatures](creatures.md#what-the-combat-does-with-a-creature)) and a spell's effect (`dropWarded`; the master reads the reason, a player only that nothing took hold).
@@ -177,6 +200,8 @@ The area a spell keeps (Spirit Guardians, Moonbeam, Cloudkill, Web, Grease, Enta
 
 The master's table (`ListLastingEffects`: the rows, the loose conditions, the turn clock, the concentrations and the catalog) is built in `lasting_effects_table.go`; the commands on it are in `lasting_effects_rpc.go`, `lasting_effects_rpc_add.go` and `lasting_effects_rpc_end.go`.
 
+A combatant's list of conditions is answered to every reader in the order of the SRD's list (`conditions.Listed`), its names beside its keys.
+
 `effectViewer` (`lasting_effects_view.go`) decorates the combat the way every viewer may read it (`readsEffect`, `conditionHidden`, `decorate`).
 The master reads everything; a player reads the effects the master leaves visible on the creatures they see, with the owner-class conditions limited to the owner. `ListCharacterEffects` gives a player no effect on an NPC.
 The label of an effect that gives conditions (`labelFor`, `labelForOthers`) and the log's `CONDITIONS_CHANGED` line (`withoutOwnerOnly`) leave out the ones the viewer may not read, and a log line whose readable conditions did not change is not sent.
@@ -197,7 +222,8 @@ Any other added effect has the audience of its own entry in the catalogue (`effe
 If the master narrowed the audience of the first effect by hand, what it adds keeps that narrower one.
 On a fog map, a player's copy of the line of an effect is the line as if its targets were only the ones the player may read.
 Those are the characters, and the NPCs the player saw when the line was written that the master has not hidden since.
-A line whose actor is an NPC the player did not see is not theirs.
+The line of an effect added, changed or ended is decided by the effect and its targets, never by its caster.
+A player who does not see the caster (hidden, out of the combat, or an NPC they did not see when the line was written) reads it with no actor.
 A player who may read no target has no line, no hint and no move of their revision.
 The audience of an effect is `all` or `owner` in the table; a value the server does not know (`effecttext.ChosenAudience`, `effecttext.StoredAudience`) is stored as `owner` with the effect hidden from the players, so it is the master's alone, and the card and the log line read any audience but `all` as owner-only.
 Tests: `TestRN10_AnOwnerOnlyConditionIsInNoReadOfAnotherPlayer`, `TestRN10_TheLabelOfAnEffectNamesOnlyTheConditionsTheViewerMayRead`, and the leak tests `TestAnOwnerOnlyConditionReachesNoOtherPlayer` and `TestAnEffectTheMasterHidesReachesNoPlayer` (which plants a canary label on a hidden effect and reads the combat, the log, the turn options and both lists of effects as every player).

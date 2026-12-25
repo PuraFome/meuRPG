@@ -9,6 +9,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/conditions"
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effectmods"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
@@ -80,6 +81,8 @@ type effectViewer struct {
 	content *rules.Content
 	names   func(string) string
 	byID    map[string]playdb.Combatant
+	// castGroups are the groups of the effects with no source that are casts; nil for the master.
+	castGroups map[string]bool
 }
 
 func (s *Service) effectViewerFor(ctx context.Context, m authz.Membership, d *encounterData, v combatViewer, names func(string) string) (*effectViewer, error) {
@@ -89,6 +92,11 @@ func (s *Service) effectViewerFor(ctx context.Context, m authz.Membership, d *en
 	}
 	d = d.asTold(v)
 	ev := &effectViewer{s: s, m: m, v: v, d: d, content: content, names: names, byID: combatantsByID(d.cs)}
+	if !v.readsEveryCaster() {
+		if ev.castGroups, err = s.castGroupsOf(ctx, d.states); err != nil {
+			return nil, s.dbError(ctx, "find the casts of the effects", err)
+		}
+	}
 	return ev, nil
 }
 
@@ -115,7 +123,7 @@ func (ev *effectViewer) conditionHidden(who playdb.Combatant, cond string) bool 
 	if ev.v.master || ev.v.owns(who) {
 		return false
 	}
-	if slices.Contains(who.EffectConditions, cond) {
+	if slices.Contains(who.EffectConditions, cond) && !slices.Contains(manualConditions(who), cond) { // one that stands by itself is read as if no effect gave it
 		for _, st := range effectsOn(statesOf(ev.d.states), who.ID) {
 			if slices.Contains(st.ConditionKeys, cond) && st.PlayerVisible && st.Audience == "all" && !slices.Contains(ownerOnlyConditions, cond) {
 				return false
@@ -159,7 +167,7 @@ func (ev *effectViewer) decorate(p *playv1.Combatant, c playdb.Combatant) {
 // decorateConditions leaves on the combatant only the conditions the viewer may read.
 func (ev *effectViewer) decorateConditions(p *playv1.Combatant, c playdb.Combatant) {
 	p.Conditions, p.ConditionNamesPt = nil, nil
-	for _, k := range c.Conditions {
+	for _, k := range conditions.Listed(c.Conditions) {
 		if !ev.conditionHidden(c, k) {
 			p.Conditions = append(p.Conditions, k)
 			p.ConditionNamesPt = append(p.ConditionNamesPt, ev.names(k))
@@ -388,6 +396,8 @@ func (ev *effectViewer) originOf(f playdb.CombatantState, caster playdb.Combatan
 	switch {
 	case conv.OrZero(f.SourceKind) == effecttext.SourceItem:
 		return "Do item " + ev.names(conv.OrZero(f.SourceKey))
+	case f.SourceID == nil && ev.castGroups[conv.OrZero(f.GroupID)]:
+		return unseenOrigin
 	case conv.OrZero(f.SourceKind) == "master" || f.SourceID == nil:
 		return "Do mestre"
 	case seen:
@@ -396,8 +406,8 @@ func (ev *effectViewer) originOf(f playdb.CombatantState, caster playdb.Combatan
 	return unseenOrigin
 }
 
-// clockText is the clock as a card reads it. A player who does not see the caster reads the end without the name
-// and the count.
+// clockText is the clock as a card reads it. A player who does not see the caster reads no name, and no count when the
+// clock is anchored on the caster.
 func (ev *effectViewer) clockText(f playdb.CombatantState, caster playdb.Combatant, casterSeen bool) string {
 	e := endsAtOf(f)
 	left := e.RoundsLeft(int(max(ev.d.enc.Round, 1)))
@@ -411,7 +421,7 @@ func (ev *effectViewer) clockText(f playdb.CombatantState, caster playdb.Combata
 	if casterSeen || ev.v.master {
 		clock.Caster = caster.Label
 	}
-	clock.Uncounted = !casterSeen && !ev.v.master && f.SourceID != nil && conv.OrZero(f.SourceKind) != "master"
+	clock.Uncounted = !casterSeen && !ev.v.master && f.SourceID != nil && *f.SourceID == e.CombatantID && conv.OrZero(f.SourceKind) != "master"
 	return clock.TextPT()
 }
 

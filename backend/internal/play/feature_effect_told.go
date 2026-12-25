@@ -85,7 +85,7 @@ func (d *encounterData) asTold(v combatViewer) *encounterData {
 			level = 1 // only whether the creature carries it matters here
 		}
 		st := effectStateOf(c, level, slices.DeleteFunc(slices.Clone(out.states), func(st playdb.CombatantState) bool { return !isEffect(st) }))
-		out.cs[i].Conditions, out.cs[i].EffectConditions = st.conds, st.derived
+		out.cs[i].Conditions, out.cs[i].EffectConditions, out.cs[i].OwnConditions = st.conds, st.derived, st.own
 	}
 	return &out
 }

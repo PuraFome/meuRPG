@@ -89,6 +89,8 @@ func creatureFacts(c playdb.Combatant, states map[string][]playdb.CombatantState
 		CheckDisadvantage:    abilitiesOfKind(states, c.ID, rules.ModifierCheckDisadvantage),
 		ArmorUntrained:       traits.ArmorUntrained,
 		TaggedSaves:          advantage.TaggedSaves(traits.TaggedSaves),
+		// A table feature's flag: only the save that keeps a concentration reads it.
+		ConcentrationAdvantage: traits.HasFlag(rules.FlagConcentrationAdvantage),
 	}
 }
 

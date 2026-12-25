@@ -55,10 +55,14 @@
           </div>
         }
         <div class="body">
-          @if (phone()) {
-            <app-map-manage [campaignId]="campaignId()" [state]="state" />
-          } @else {
+          @if (manageKept()) {
+            <div [hidden]="!phone()">
+              <app-map-manage [campaignId]="campaignId()" [state]="state" />
+            </div>
+          }
+          @if (editorKept()) {
             <app-map-editor
+              [aside]="phone()"
               [campaignId]="campaignId()"
               [state]="state"
               [maps]="others()"

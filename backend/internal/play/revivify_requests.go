@@ -435,25 +435,28 @@ func (s *Service) tellAnswerAgain(ctx context.Context, q *playdb.Queries, h *hin
 // a combat, but the caster may fight in one by now: its effects are then rows of that combat, which is returned when one
 // of them ended ("" otherwise).
 func (s *Service) endForRevivify(ctx context.Context, c *combatTx, characterID string) (string, error) {
-	enc, cs, found, err := openCombatants(ctx, c.q, c.session.ID)
+	fight, who, err := s.fightOf(ctx, c, characterID)
 	if err != nil {
 		return "", err
 	}
-	i := slices.IndexFunc(cs, func(o playdb.Combatant) bool { return o.Kind == kindPlayer && o.CharacterID == characterID })
-	if !found || i < 0 {
-		return "", s.endOnSpellCast(ctx, c, stub(link.Character{ID: characterID}), false)
-	}
-	fight, err := s.settlingTx(ctx, combatTx{tx: c.tx, q: c.q, session: c.session, enc: enc, now: c.now, actorUserID: c.actorUserID, master: true, hints: c.castHints})
-	if err != nil {
-		return "", err
-	}
-	if err := s.endOnSpellCast(ctx, fight, cs[i], false); err != nil || len(fight.endedEffects) == 0 {
+	if err := s.endOnSpellCast(ctx, fight, who, false); err != nil || who.ID == "" || len(fight.endedEffects) == 0 {
 		return "", err
 	}
 	if err := touch(ctx, fight); err != nil {
 		return "", err
 	}
-	return enc.ID, s.settleAndTell(ctx, fight)
+	return who.EncounterID, s.settleAndTell(ctx, fight)
+}
+
+// fightOf is where a change from outside lands: the open combat the character fights in (needs SettlingSight), or c.
+func (s *Service) fightOf(ctx context.Context, c *combatTx, characterID string) (*combatTx, playdb.Combatant, error) {
+	enc, cs, found, err := openCombatants(ctx, c.q, c.session.ID)
+	i := slices.IndexFunc(cs, func(o playdb.Combatant) bool { return o.CharacterID == characterID && backedByCharacter(o) })
+	if err != nil || !found || i < 0 {
+		return c, stub(link.Character{ID: characterID}), err
+	}
+	fight, err := s.settlingTx(ctx, combatTx{tx: c.tx, q: c.q, session: c.session, enc: enc, now: c.now, actorUserID: c.actorUserID, master: true, hints: c.news()})
+	return fight, cs[i], err
 }
 
 // reviveOutside is the master's "less than a minute": the slot is spent, the diamonds are noted,

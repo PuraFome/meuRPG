@@ -60,8 +60,12 @@ func (s *Service) hpSnapshot(ctx context.Context, c *combatTx) (map[string]hpSta
 // it: its undo writes the same numbers back and a later change to them is not checked. Without a snapshot from before the change it keeps nothing.
 func (s *Service) withHolds(ctx context.Context, c *combatTx, payload any) (any, error) {
 	ev, ok := payload.(actionEvent)
-	if !ok || c.hpBefore == nil {
+	if !ok {
 		return payload, nil
+	}
+	ev.OwnBefore = c.ownBefore
+	if c.hpBefore == nil {
+		return ev, nil
 	}
 	after, _, err := s.hpSnapshot(ctx, c)
 	if err != nil {

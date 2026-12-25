@@ -666,6 +666,13 @@
         "seen_mask": 1
       }
     ],
+    "caster_seen": [
+      {
+        "target_id": "x",
+        "fogged": true,
+        "seen_mask": 1
+      }
+    ],
     "owner_only": true,
     "unused": true,
     "zone": "x",
@@ -1822,6 +1829,11 @@
     "x"
   ],
   "rule_breaker_id": "x",
+  "own_before": {
+    "x": [
+      "x"
+    ]
+  },
   "ended_holds": [
     {
       "GrappledID": "x",

@@ -390,11 +390,13 @@ internal/play/held_rpc.go (*heldList).offerOf role 1
 internal/play/held_rpc.go heldOfferOfCombatant flag 1
 internal/play/highlights.go (*Service).GetCombatHighlights role 2
 internal/play/inspiration_outside.go (*Service).GetOutsideInspiration role 1
+internal/play/lasting_effects_caster.go (combatViewer).readsEveryCaster flag 1 # permanent: a combatViewer question
 internal/play/lasting_effects_chars.go (*Service).ListCharacterEffects role 1
 internal/play/lasting_effects_hidden.go (combatViewer).readsEffect flag 1 # permanent: a combatViewer question
 internal/play/lasting_effects_hit.go (*effectViewer).markedIDOf flag 1
 internal/play/lasting_effects_log.go (*Service).effectLogView flag 2
 internal/play/lasting_effects_log.go (*logEntry).forViewer flag 1
+internal/play/lasting_effects_log.go (combatViewer).readsCasterNow flag 1 # permanent: a combatViewer question
 internal/play/lasting_effects_log.go effectLineVisible flag 1
 internal/play/lasting_effects_log.go effectLogRoll flag 2
 internal/play/lasting_effects_log.go readableTargets flag 1

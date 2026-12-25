@@ -384,8 +384,12 @@ func TestStamp_AnEffectLineKeepsWhoSawEachTarget(t *testing.T) {
 	// No NPC target: the line is not stamped; the one-target line keeps the stamp of its actor and target.
 	wantStamp(t, "two characters", st.stamp(t, eventLastingAdded, line(caster, bri, caster)), false)
 	wantStamp(t, "one NPC", st.stamp(t, eventLastingAdded, line(caster, skel)), true, pens, brisa)
-	// An NPC actor a player did not see keeps the line from them, whoever the targets are.
-	wantStamp(t, "an NPC actor", st.stamp(t, eventLastingAdded, line(band, bri, skel)), true, brisa)
+	// The actor does not say who gets the line: an NPC one keeps who saw it, for the name.
+	byNPC := st.stamp(t, eventLastingAdded, line(band, bri, skel))
+	wantStamp(t, "an NPC actor", byNPC, true, toren, pens, brisa)
+	if got := byNPC.Lasting.CasterSeen; len(got) != 1 || got[0].unseenBy(byNPC.CoverUsers, brisa) || !got[0].unseenBy(byNPC.CoverUsers, pens) {
+		t.Errorf("CasterSeen = %+v, want the NPC seen by Brisa's player and not by Pensantus's", got)
+	}
 	// An NPC target the master hides when the line is written is seen by no one: the line is nobody's, with it alone or beside a seen one.
 	st.sees.sees[toren] = []grid.Square{st.sq["Bandido"]}
 	st.execSQL(t, `UPDATE combatants SET hidden = true WHERE id = $1`, band)

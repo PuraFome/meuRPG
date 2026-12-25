@@ -231,6 +231,8 @@ describe('ActionGroups: Levantar-se in the Movimento group (SRD 5.1, Being Prone
 
   it('is off with no speed (a cost of 0)', () => {
     const { row } = setup({ conditions: ['condition:prone'], standUpCostDft: 0 });
-    expect(textOf(row('Levantar-se')!)).toContain('Sem velocidade, não dá para se levantar.');
+    expect(textOf(row('Levantar-se')!)).toContain(
+      'Sem velocidade, ou com algo que prende no chão, não dá para se levantar.',
+    );
   });
 });

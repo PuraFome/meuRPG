@@ -81,6 +81,21 @@ describe('PointPanel', () => {
     expect(el.querySelector('mat-error')?.textContent).toContain('Dê um nome ao ponto.');
   });
 
+  it('keeps the name message when another change of the point arrives', () => {
+    type(el.querySelector('input') as HTMLInputElement, '');
+    fixture.componentInstance.changes();
+    fixture.detectChanges();
+    fixture.componentRef.setInput(
+      'point',
+      mapPoint('p1', 'Taverna do Javali', {
+        description: 'Onde a Velha Odra conta o que sabe.',
+        revealed: true,
+      }),
+    );
+    fixture.detectChanges();
+    expect(el.querySelector('mat-error')?.textContent).toContain('Dê um nome ao ponto.');
+  });
+
   it('confirms a delete in place, naming the point', () => {
     (
       Array.from(el.querySelectorAll('button')).find((b) =>

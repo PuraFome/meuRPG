@@ -1,6 +1,6 @@
-<section class="mr-panel fp" aria-labelledby="fp-title">
+<section class="mr-panel fp" [attr.aria-labelledby]="'fp-title-' + uid">
   <div class="fp__head">
-    <h2 class="mr-panel__title" id="fp-title">Névoa de guerra</h2>
+    <h2 class="mr-panel__title" [id]="'fp-title-' + uid">Névoa de guerra</h2>
     <!-- Each setting is saved at once: the tag says so while it goes, and when the server did not take it. -->
     @if (busy()) {
       <span class="mr-tag mr-tag--pending"><mat-icon aria-hidden="true">sync</mat-icon>Salvando</span>
@@ -19,8 +19,8 @@
       />
       <hr class="fp__rule" />
       <div class="fp__light">
-        <span class="fp__label" id="fp-light">Luz de base</span>
-        <div appRelayEvents class="seg" [class.seg--off]="!hasGrid()" role="radiogroup" aria-labelledby="fp-light" aria-describedby="fp-light-hint" (relayKeydown)="onKey($event)">
+        <span class="fp__label" [id]="'fp-light-' + uid">Luz de base</span>
+        <div appRelayEvents class="seg" [class.seg--off]="!hasGrid()" role="radiogroup" [attr.aria-labelledby]="'fp-light-' + uid" [attr.aria-describedby]="'fp-light-hint-' + uid" (relayKeydown)="onKey($event)">
           @for (l of levels; track l.level) {
             <button
               type="button"
@@ -40,9 +40,9 @@
             </button>
           }
         </div>
-        <p class="fp__hint" id="fp-light-hint">A luz onde nada foi pintado e nenhuma fonte alcança. Escuro: só quem tem visão no escuro ou uma luz enxerga.</p>
+        <p class="fp__hint" [id]="'fp-light-hint-' + uid">A luz onde nada foi pintado e nenhuma fonte alcança. Escuro: só quem tem visão no escuro ou uma luz enxerga.</p>
         @if (hasGrid() && base() === bright) {
-          <p class="fp__hint" id="fp-light-bright-hint">Claro: os jogadores veem o mapa todo; criaturas só onde os personagens enxergam. Para uma sala secreta, use Penumbra.</p>
+          <p class="fp__hint" [id]="'fp-light-bright-hint-' + uid">Claro: os jogadores veem o mapa todo; criaturas só onde os personagens enxergam. Para uma sala secreta, use Penumbra.</p>
         }
       </div>
     </div>

@@ -1054,7 +1054,7 @@ func (s *Service) takeBack(ctx context.Context, c *combatTx, kind string, ev act
 	if err := s.refreshRestored(ctx, c, ev.Restore); err != nil {
 		return nil, err
 	}
-	return u.vitals, nil
+	return u.vitals, ownBack(ctx, c, ev.OwnBefore)
 }
 
 // undoWithTemp runs the undo of the kind and gives back the temporary hit points the action's
@@ -1082,9 +1082,6 @@ func (u *undoer) undoWithTemp(ctx context.Context, kind string, undo func(*undoe
 // effects are back. A follow-up the action made and ended again is in both lists, and goes.
 func (s *Service) effectsBack(ctx context.Context, c *combatTx, ev actionEvent) error {
 	if err := s.restoreEffects(ctx, c, ev.Restore); err != nil {
-		return err
-	}
-	if err := s.concentrationBack(ctx, c, ev.Restore); err != nil {
 		return err
 	}
 	if len(ev.FollowUps) == 0 {

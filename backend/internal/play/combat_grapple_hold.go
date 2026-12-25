@@ -71,7 +71,16 @@ func applyGrapple(ctx context.Context, c *combatTx, grappler, target playdb.Comb
 		restrains = !immune
 	}
 	conditions, byHold := statblock.Restraint(contestrule.WithCondition(target.Conditions, condGrappled), target.EffectConditions, old.Restrained, restrains)
-	if err := setConditionsOf(ctx, c, target, conditions); err != nil {
+	byHold = byHold && (old.Restrained || !slices.Contains(target.OwnConditions, condRestrained)) // another source's stays its own
+	given := []string{condGrappled}
+	if byHold {
+		given = append(given, condRestrained)
+	}
+	var taken []string
+	if old.Restrained && !byHold { // the restraint of the grip this one replaces ends with it
+		taken = []string{condRestrained}
+	}
+	if err := writeConditions(ctx, c, &target, conditions, given, taken); err != nil {
 		return err
 	}
 	cs, err := listCombatants(ctx, c) // the feet are between the spaces the two hold, mounts included
@@ -89,7 +98,11 @@ func applyGrapple(ctx context.Context, c *combatTx, grappler, target playdb.Comb
 
 // releaseHold ends a grapple: the condition, the restraint the hold gave and the hold go.
 func releaseHold(ctx context.Context, c *combatTx, grappled playdb.Combatant, h playdb.CombatHold) error {
-	if err := setConditionsOf(ctx, c, grappled, statblock.LetGo(grappled.Conditions, grappled.EffectConditions, h.Restrained)); err != nil {
+	taken := []string{condGrappled}
+	if h.Restrained {
+		taken = append(taken, condRestrained)
+	}
+	if err := writeConditions(ctx, c, &grappled, statblock.LetGo(grappled.Conditions, grappled.EffectConditions, h.Restrained), nil, taken); err != nil {
 		return err
 	}
 	if err := c.q.DeleteHold(ctx, grappled.ID); err != nil {
@@ -122,7 +135,11 @@ func giveHoldsBack(ctx context.Context, c *combatTx, ended []playdb.CombatHold) 
 			continue
 		}
 		conditions, _ := statblock.Restraint(contestrule.WithCondition(grappled.Conditions, condGrappled), grappled.EffectConditions, false, h.Restrained)
-		if err := setConditionsOf(ctx, c, grappled, conditions); err != nil {
+		given := []string{condGrappled}
+		if h.Restrained {
+			given = append(given, condRestrained)
+		}
+		if err := writeConditions(ctx, c, &grappled, conditions, given, nil); err != nil {
 			return err
 		}
 	}

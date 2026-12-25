@@ -112,7 +112,7 @@
         @if (hiddenCount() > 0) {
           {{ more() }}
         }
-        <button matButton type="button" class="cl__fold" [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">
+        <button matButton type="button" class="cl__fold" [attr.aria-expanded]="expanded()" (click)="toggleFold()">
           {{ expanded() ? 'Mostrar menos' : 'Mostrar todas' }}
         </button>
       </p>

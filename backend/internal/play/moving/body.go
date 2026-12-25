@@ -17,6 +17,8 @@ type Body struct {
 	Airborne, Hovers bool
 	// Prone is the Prone condition; Stopped a condition or effect that takes the speed away.
 	Prone, Stopped, Dashed bool
+	// KeptProne is an effect that gives Prone: nobody stands up while it lasts (SRD 5.1, Hideous Laughter).
+	KeptProne bool
 	// SpeedAddFt and SpeedPct are what the effects add to each speed and leave of it (a percent; 0 changes nothing).
 	SpeedAddFt, SpeedPct int32
 	// UsedDFt is what was spent this turn and RunDFt what was walked just before (the running start).
@@ -202,9 +204,9 @@ func WithSpeeds(m grid.Mover, sp grid.Speeds, factor int) grid.Mover {
 }
 
 // StandUpCostDFt is what standing up costs, in tenths of a foot: half the speed of the surface it stands on, and 0 when it is not
-// Prone or has no speed (the call is then refused).
+// Prone, has no speed or is kept Prone (the call is then refused).
 func (b Body) StandUpCostDFt(standing grid.Surface) int {
-	if !b.Prone {
+	if !b.Prone || b.KeptProne {
 		return 0
 	}
 	return b.HalfSpeedDFt(standing)

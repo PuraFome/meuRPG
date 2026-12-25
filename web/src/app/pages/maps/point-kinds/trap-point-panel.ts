@@ -178,6 +178,8 @@ export class TrapPointPanel {
 
   private readonly nameField = viewChild('nameField', { read: ElementRef<HTMLInputElement> });
   private currentId = '';
+  /** The point the fields were last filled or compared with. */
+  private filledFrom: MapPoint | null = null;
   /** The draft the last `changes()` read. */
   private sent: TrapDraft | null = null;
   private noticersAsked = 0;
@@ -209,12 +211,16 @@ export class TrapPointPanel {
       untracked(() => {
         if (point.id !== this.currentId) {
           this.currentId = point.id;
+          this.filledFrom = point;
           this.reset();
           if (this.focusName()) {
             afterNextRender(() => this.nameField()?.nativeElement.focus(), {
               injector: this.injector,
             });
           }
+        } else if (this.filledFrom !== point) {
+          // The same point, changed: a field still as it was takes the new value, one typed since stays.
+          this.adopt(point, trapDraftOf(this.filledFrom ?? point));
         }
       });
     });
@@ -455,10 +461,11 @@ export class TrapPointPanel {
   }
 
   /** The save worked (or there was nothing to send): what was not typed since `changes()` is what the server kept. */
-  adopt(point: MapPoint): void {
+  adopt(point: MapPoint, sent = this.sent ?? this.draft()): void {
+    this.filledFrom = point;
     const kept = trapDraftOf(point);
     this.openedState.set(kept.state);
-    this.draft.set(takeSaved(this.draft(), this.sent ?? this.draft(), kept));
+    this.draft.set(takeSaved(this.draft(), sent, kept));
   }
 
   unsaved(): boolean {
