@@ -328,6 +328,7 @@ Whether an NPC attacks a player it cannot see with disadvantage is not ruled, no
   A held action that is replayed is a change with its own event, so `writeAmbient` runs it too, and the undo of that event puts back what ended.
   A change of the vitals made outside the combat's write (`settleAndTell`) runs it through `settleRest` and keeps nothing to undo, like the rest of what it ends.
   A move that only crosses such an area is not caught at all (`catchByID` catches only who is inside): no save, no line, no mark of the turn.
+  A walk that would cross one ends on its first square instead (`stopAtWebs`), when the area would ask the mover or its rider now.
   A creature that one change takes out and back in stays held.
   Coming back later is being caught as any creature that comes in, at most once on a turn.
   The end triggers nothing that follows an end by burning or by a save.

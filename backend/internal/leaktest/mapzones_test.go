@@ -1,6 +1,7 @@
 package leaktest
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -841,6 +842,52 @@ func TestAHiddenCastersSpikeGrowthAndItsWalkReachNoPlayer(t *testing.T) {
 		requireClean(t, p.name, "the stream", bytesOf(events[p]), needles)
 	}
 	requireHolds(t, master.name, "the master's stream", bytesOf(events[master]), []string{z.casterC}) // the stream names the combatant, not the name
+}
+
+// A hidden caster's Web ends a walk across it on its first square: the walker's answer is the one of a walk an unseen
+// creature stops, and no player receives the zone or the caster. The save asked on that square is the walker's to roll, and
+// is all the walker gets of the web.
+func TestAWalkStoppedByAHiddenCastersWebAnswersAsOneStoppedByAnUnseenCreature(t *testing.T) {
+	ctx := t.Context()
+	// walk has Pensantus walk east on its turn, from (3,5) to (10,5), with the hidden caster having done what set says.
+	walk := func(set func(z *zoneTable)) (*zoneTable, *playv1.MoveCombatantResponse) {
+		t.Helper()
+		z := newZoneTableOf(t, &hiddenCaster{level: 5, spells: []string{"spell:web"}})
+		z.forceMove(z.foeC, casterCol, casterRow+4)
+		if _, err := z.pool.Exec(ctx, `UPDATE combatants SET speed_ft = 200 WHERE id = $1`, z.wizardC); err != nil {
+			t.Fatalf("give the walker room: %v", err)
+		}
+		set(z)
+		z.untilTurn(z.wizardC)
+		res := must(z.ana.combat.MoveCombatant(ctx, rq(&playv1.MoveCombatantRequest{
+			CampaignId: z.campaign, EncounterId: z.enc.GetId(), CombatantId: z.wizardC, IdempotencyKey: newKey(), Col: 10, Row: wizardRow,
+		})))
+		return z, res
+	}
+	z, web := walk(func(z *zoneTable) {
+		z.untilTurn(z.casterC)
+		z.zoneID = z.cast(z.master, z.casterC, "spell:web", 2, 6, 6).GetEncounter().GetZones()[0].GetId()
+	})
+	_, creature := walk(func(z *zoneTable) { z.forceMove(z.casterC, 6, wizardRow) })
+	if !web.GetStoppedEarly() {
+		t.Fatal("the web did not stop the walk: the test proves nothing")
+	}
+	web.Encounter, creature.Encounter = nil, nil
+	if !proto.Equal(web, creature) {
+		t.Errorf("the answers differ: %v by the web, %v by the unseen creature", web, creature)
+	}
+	needles := []string{z.casterName, z.caster.GetId(), z.casterC, z.zoneID}
+	requireHolds(t, z.master.name, "the master's combat with the web", z.read(z.master), []string{z.casterC, z.zoneID})
+	for _, p := range []*person{z.ana, z.caio} {
+		if zs := z.zonesOf(p); len(zs) != 0 {
+			t.Errorf("%s reads the zones %v of a hidden caster", p.name, zs)
+		}
+		body := z.read(p)
+		if p == z.ana { // the save asked of her names the area by its id, as every save of an area does
+			body = regexp.MustCompile(`"(effectId|zoneId)": *"`+z.zoneID+`"`).ReplaceAllString(body, "")
+		}
+		requireClean(t, p.name, "the map, the combat and its log with the hidden caster's web", body, needles)
+	}
 }
 
 // The master's calls ride a zone's notes (master_light, master_wind, master_breath, master_moonlight, master_webs) and belong to the master alone: the

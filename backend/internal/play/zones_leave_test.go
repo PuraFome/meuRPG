@@ -362,21 +362,21 @@ func TestWebDoesNotCatchWhoCrossesIt(t *testing.T) {
 	}
 }
 
-// crossTheWeb walks the creature over the north-west corner of the web on its turn, and then moves it into the web.
+// crossTheWeb has the master walk the creature over the north-west corner of the web, and then moves it into the web.
 func crossTheWeb(t *testing.T, label string) {
 	t.Helper()
 	c, e, _ := webOverTheGoblin(t)
 	if label == "Goblin" { // the one the cast caught stands aside
 		c.mustMove(t, c.master, "Goblin", 15, 7)
 	}
-	c.nextTurnOf(t, label)
+	c.nextTurnOf(t, "Toren")
 	c.mustMove(t, c.master, label, 18, 7)
 	lines := len(c.zoneLines(t, c.master, webSpell))
-	who := c.master
-	if label == "Toren" {
-		who = c.caio
+	// The master's free walk: a walk of the creature itself would stop on the first square of the web.
+	if label == "Goblin" {
+		c.nextTurnOf(t, "Brisa")
 	}
-	if _, err := c.move(t, who, label, 20, 5); err != nil {
+	if _, err := c.move(t, c.master, label, 20, 5); err != nil {
 		t.Fatalf("MoveCombatant(%s) across the web, from %v: %v", label, e.GetId(), err)
 	}
 	c.wantWebbed(t, label, false)

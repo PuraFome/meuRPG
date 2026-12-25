@@ -574,6 +574,9 @@ func (s *Service) planMove(ctx context.Context, a *moveAttempt) error {
 	if err := s.startMove(ctx, a); err != nil {
 		return err
 	}
+	if err := s.stopAtWebs(ctx, a); err != nil {
+		return err
+	}
 	if !a.v.master || a.onTurn || a.readied != nil { // the turn's move, and a readied one, wait for the master's answer; his own moves of a token off turn do not
 		if err := s.mustNotHold(ctx, a.c); err != nil {
 			return err

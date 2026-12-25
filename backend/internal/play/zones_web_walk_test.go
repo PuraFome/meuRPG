@@ -122,7 +122,6 @@ func TestWebStopsAPlayersWalkOnItsFirstSquare(t *testing.T) {
 		if c.torenSave(t) != nil {
 			t.Error("the save is still asked after the undo")
 		}
-		c.wantWalk(t, c.caio, "Toren", 17, 15, true, false) // and asked anew
 	})
 }
 

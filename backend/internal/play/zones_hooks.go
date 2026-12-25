@@ -66,6 +66,27 @@ func (s *Service) zonesAfterSteps(ctx context.Context, c *combatTx, steps ...zon
 	return nil
 }
 
+// stopAtWebs adds the areas that let go (Web) a walk would cross: the mover starts and would end outside, and the area
+// would ask it or its rider now. The walk ends on the first square of one, where zonesAfterMove asks the save.
+func (s *Service) stopAtWebs(ctx context.Context, a *moveAttempt) error {
+	zs, err := listZones(ctx, a.c)
+	if err != nil || !placed(a.target) || a.c.enc.Status != statusActive {
+		return err
+	}
+	end, mark := spaceOf(a.cs, a.target).MoveTo(a.to), currentMark(a.c)
+	for _, z := range zs {
+		owner, ok := combatantByID(a.cs, z.row.OwnerID)
+		if !ok || !z.def.LetsGo || !z.asks(zoneWhyEnter) || z.inside(a.cs, a.target) || end.Any(z.has) {
+			continue
+		}
+		rider := riderOf(a.cs, a.target.ID)
+		if z.catches(owner, a.target, mark) || rider != nil && z.catches(owner, *rider, mark) {
+			a.th.webs = append(a.th.webs, z.squares...)
+		}
+	}
+	return nil
+}
+
 // releaseLeavers ends what the areas that let go (zonedef.Def.LetsGo) have on each creature a change left outside them:
 // the effects of the casting, a line for each effect that ended, and the saving throws it waits on. It runs once, where
 // every change settles (settleRest), so it judges where the change left the creatures, by whatever road. The undo of the

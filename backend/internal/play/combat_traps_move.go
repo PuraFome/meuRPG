@@ -33,6 +33,7 @@ type trapHook struct {
 	space grid.Space
 	// traps are the armed "Ao entrar na área" traps the mover is not standing in.
 	traps []maplink.Trap
+	webs  grid.Squares // of the areas that end this walk on their first square (stopAtWebs)
 	// ground is what the squares held at each step are read from (grid.Terrain.Held); zero for one square.
 	ground grid.Terrain
 	// entered are the traps the move entered, at the first step that entered one (moving.TrapsEntered).
@@ -71,13 +72,13 @@ func (s *Service) newTrapHook(ctx context.Context, tx pgx.Tx, campaignID string,
 	return th, nil
 }
 
-// stops is the set of squares the move must stop at: the areas of the armed traps.
+// stops is the set of squares the move must stop at: the areas of the armed traps and of the webs.
 // nil when there are none (MoveUntil then ignores it).
 func (th *trapHook) stops() grid.Set {
-	if th == nil || len(th.traps) == 0 {
+	if th == nil || len(th.traps)+len(th.webs) == 0 {
 		return nil
 	}
-	var all grid.Squares
+	all := slices.Clone(th.webs)
 	for _, t := range th.traps {
 		all = append(all, t.Squares...)
 	}
