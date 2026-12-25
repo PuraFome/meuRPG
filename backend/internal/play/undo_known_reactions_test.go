@@ -323,7 +323,7 @@ var leftByDefeatingTheReactorOfAnOffer = slices.Concat(
 	deltaOf("-", "db", "opportunity_offers[#].", `answered_at=null | state=pending`),
 	deltaOf("-", "master", "", `combat.reactionWait.titlePt=Esperando a sua reação`),
 	deltaOf("-", "master", "combat.opportunityOffers[0].", `forYou=true | leftCol=6 | leftRow=7`),
-	deltaOf("-", "master", "combat.opportunityOffers[0].attacks[0].", `key=basic:0 | namePt=Cimitarra`),
+	deltaOf("-", "master", "combat.opportunityOffers[0].attacks[0].", `key=basic:0 | namePt=Cimitarra | rollMode=ROLL_MODE_NORMAL`),
 	deltaOf("-", "master", "combat.reactionWindows[0].", `
 		answerNow=true | forYou=true | groupId=# | id=# | kind=REACTION_KIND_OPPORTUNITY | reactorId=# | reactorLabel=Goblin 1
 		status=REACTION_WINDOW_STATUS_OPEN | trigger.actorId=# | trigger.actorLabel=Toren | trigger.targetId=#

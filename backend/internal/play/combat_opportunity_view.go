@@ -9,6 +9,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
+	"github.com/PuraFome/meuRPG/backend/internal/play/space"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -62,25 +63,50 @@ func (s *Service) offerForViewer(ctx context.Context, m authz.Membership, d *enc
 	if answers {
 		offer.LeftCol, offer.LeftRow = conv.OrZero(o.LeftCol), conv.OrZero(o.LeftRow)
 		offer.ByHand = o.LeftCol == nil
-		offer.Attacks = s.reactorMeleeAttacks(ctx, m.CampaignID, reactor)
+		offer.Attacks = s.reactorMeleeAttacks(ctx, m, d, v, reactor, mover, o)
 	}
 	return offer, true
 }
 
-// reactorMeleeAttacks are the melee attacks the reactor could answer with; a sheet that
-// cannot be read lists none.
-func (s *Service) reactorMeleeAttacks(ctx context.Context, campaignID string, reactor playdb.Combatant) []*playv1.OpportunityAttack {
-	sheet, err := s.sheetOf(ctx, nil, campaignID, reactor)
+// reactorMeleeAttacks are the melee attacks the reactor could answer with, each with the mode and sources of its roll
+// against the mover; a combat that cannot be read lists none.
+func (s *Service) reactorMeleeAttacks(ctx context.Context, m authz.Membership, d *encounterData, v combatViewer, reactor, mover playdb.Combatant, o playdb.OpportunityOffer) []*playv1.OpportunityAttack {
+	modes, err := s.weighTurnModes(ctx, m, d, v, v.sight, reactor)
 	if err != nil {
 		return nil
 	}
+	modes.ownTurn = false // a reaction, as the roll says
+	mover = onSquareLeft(coverPool(d.cs, v), mover, o)
+	if o.LeftCol != nil {
+		mover.SpaceOff = space.Stored(s.groundNow(ctx, m.CampaignID, d.enc, spreadOf(nil, mover, false)), sizeToGrid[sizeKey(mover.Size)], squareOfCombatant(mover), false)
+	}
 	var out []*playv1.OpportunityAttack
-	for _, a := range sheet.Attacks {
+	for _, a := range modes.sheet.Attacks {
 		if reach.Opportunity(a) {
-			out = append(out, &playv1.OpportunityAttack{Key: a.Key, NamePt: a.Name})
+			r := modes.read(mover, modes.aimed(asOpportunity(shapeOfAttack(a)), mover.ID))
+			out = append(out, &playv1.OpportunityAttack{Key: a.Key, NamePt: a.Name, RollMode: r.Mode, Sources: r.Sources})
 		}
 	}
 	return out
+}
+
+// asOpportunity is an attack as an opportunity attack makes it: in melee, a weapon that can be thrown not thrown.
+func asOpportunity(shape attackShape) attackShape {
+	shape.Thrown, shape.RangeFt, shape.LongRangeFt = false, shape.MeleeReachFt, 0
+	return shape
+}
+
+// onSquareLeft is the mover of an offer as a stand-in on the square it left the reach at (spaceOf), with its mount's
+// size; an offer made by hand has no square, and the mover stands where it does.
+func onSquareLeft(cs []playdb.Combatant, mover playdb.Combatant, o playdb.OpportunityOffer) playdb.Combatant {
+	if o.LeftCol == nil || o.LeftRow == nil {
+		return mover
+	}
+	if m := ridingOn(cs, mover); m != nil {
+		mover.Size = m.Size
+	}
+	mover.EncounterID, mover.GridCol, mover.GridRow = "", o.LeftCol, o.LeftRow
+	return mover
 }
 
 // markProvokes fills, on each square a move can reach, the reactors it would let

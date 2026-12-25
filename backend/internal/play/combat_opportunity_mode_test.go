@@ -2,6 +2,7 @@ package play
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
@@ -22,7 +23,8 @@ type modeOffer struct {
 	e              *playv1.Encounter
 	u              *user
 	reactor, mover string
-	sources        int // how many sources the answering reader is listed
+	sources        int  // how many sources the answering reader is listed
+	veiled         bool // the first of them rests on what the reader may not know
 }
 
 // goblinOffer is Toren walked from 6,7 to 4,6, out of the reach of Goblin 1 at 7,8, which the master answers for.
@@ -50,6 +52,12 @@ func monsterOffer(t *testing.T, creature string, sources int, after func(c *cave
 func theatreOffer(t *testing.T, sources int, beside bool) modeOffer {
 	t.Helper()
 	a := newArmed(t)
+	return theatreLeaves(t, a, sources, beside)
+}
+
+// theatreLeaves is the offer of theatreOffer in the combat of a's party.
+func theatreLeaves(t *testing.T, a *armed, sources int, beside bool) modeOffer {
+	t.Helper()
 	e := a.theatreThree(t)
 	if beside {
 		a.mustBeside(t, e, "Toren", "Goblin")
@@ -115,7 +123,15 @@ func TestOpportunityOfferSaysTheModeTheRollTakes(t *testing.T) {
 			return modeOffer{a: c.armed, e: e, u: c.master, reactor: "Goblin 1", mover: "Toren", sources: 1}
 		}, advantageMode},
 		{"without a map, beside", func(t *testing.T) modeOffer { return theatreOffer(t, 1, true) }, advantageMode},
-		{"without a map, not beside", func(t *testing.T) modeOffer { return theatreOffer(t, 1, false) }, disadvantageMode},
+		{"without a map, not beside", func(t *testing.T) modeOffer { return theatreOffer(t, 1, false) }, advantageMode},
+		{"without a map, a reach weapon not beside", func(t *testing.T) modeOffer {
+			a := newArmedWith(t, func(a *armed) {
+				a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:fighter", "race:human", 2, abilities(16, 13, 14, 10, 8), []string{"equipment:glaive"}, nil)
+				a.pens = a.ana.hero(t, a.campaignID, "Pensantus", "class:fighter", "race:human", 2, abilities(16, 13, 14, 10, 8), []string{battleaxe}, nil)
+				a.bri = a.bia.hero(t, a.campaignID, "Brisa", "class:fighter", "race:human", 2, abilities(16, 13, 14, 10, 8), []string{battleaxe}, nil)
+			})
+			return theatreLeaves(t, a, 1, false)
+		}, disadvantageMode},
 		{"a source the reactor's player does not see", func(t *testing.T) modeOffer {
 			a := newMarkCasters(t, &tableMod{
 				Kind: rulesv1.TableEffectModifierKind_TABLE_EFFECT_MODIFIER_KIND_ATTACK_DISADVANTAGE,
@@ -124,7 +140,7 @@ func TestOpportunityOfferSaysTheModeTheRollTakes(t *testing.T) {
 			hideEffect(t, a, e, "Toren")
 			a.passTo(t, e, "Goblin")
 			a.mustOffer(t, e, "Goblin", "Toren")
-			return modeOffer{a: a, e: e, u: a.caio, reactor: "Toren", mover: "Goblin", sources: 1}
+			return modeOffer{a: a, e: e, u: a.caio, reactor: "Toren", mover: "Goblin", sources: 1, veiled: true}
 		}, disadvantageMode},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -145,6 +161,9 @@ func (o modeOffer) check(t *testing.T, want playv1.RollMode) {
 	said := offers[i].GetAttacks()[0]
 	if said.GetRollMode() != want || len(said.GetSources()) != o.sources {
 		t.Fatalf("the offer's attack = mode %v, sources %v; want %v with %d", said.GetRollMode(), said.GetSources(), want, o.sources)
+	}
+	if o.veiled && !strings.HasPrefix(said.GetSources()[0].GetTextPt(), "Outra fonte") {
+		t.Errorf("the reactor's player reads %v, want the hidden source as \"Outra fonte\"", said.GetSources())
 	}
 	faces := []int32{12}
 	if want != normalMode {

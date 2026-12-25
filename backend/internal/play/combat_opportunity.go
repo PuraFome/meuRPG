@@ -290,9 +290,8 @@ func spentFor(ctx context.Context, c *combatTx, r playdb.Combatant, o playdb.Opp
 // losesMover says a blinded reactor no longer senses the mover: it keeps the offer while it still does on the square the
 // mover left; what the mover did after it drops none.
 func (s *Service) losesMover(ctx context.Context, c *combatTx, byID map[string]playdb.Combatant, mover, r playdb.Combatant, o playdb.OpportunityOffer) (bool, error) {
-	if o.LeftCol != nil {
-		mover.GridCol, mover.GridRow = o.LeftCol, o.LeftRow
-	}
+	cs := slices.Collect(maps.Values(byID))
+	mover = onSquareLeft(cs, mover, o)
 	mover.Hidden = false
 	e, err := s.eyesOf(ctx, c)
 	if err != nil {
@@ -305,7 +304,7 @@ func (s *Service) losesMover(ctx context.Context, c *combatTx, byID map[string]p
 	if connect.CodeOf(err) == connect.CodeNotFound {
 		return true, nil // no sheet, no attack
 	}
-	return !e.seesMover(r, mover, slices.Collect(maps.Values(byID)), sheet.Senses), err
+	return !e.seesMover(r, mover, cs, sheet.Senses), err
 }
 
 // parseOfferID reads an offer's id: one that is not a UUID is invalid_argument.
