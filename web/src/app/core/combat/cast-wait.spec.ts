@@ -15,8 +15,8 @@ const caster = (over: Record<string, unknown> = {}) =>
 const at = (over: Record<string, unknown> = {}, who = caster()) =>
   encounter({ id: 'e', reactionWait: wait, combatants: [who], ...over } as never);
 
-const windowOf = (kind: ReactionKind, id = 'r', groupId = 'g') =>
-  reactionWindow({ id, kind, groupId } as never);
+const windowOf = (kind: ReactionKind, id = 'r', groupId = 'g', over: object = {}) =>
+  reactionWindow({ id, kind, groupId, reactorIsPlayer: true, ...over } as never);
 const asked = { reactionWindows: [windowOf(ReactionKind.COUNTERSPELL)] };
 
 const held = (release = false, encounterAt = at()): CastWait => ({
@@ -148,6 +148,14 @@ describe('CastWaitWatch', () => {
       [windowOf(ReactionKind.SHIELD, 'a'), windowOf(ReactionKind.COUNTERSPELL, 'b')],
     ],
   ])('does not send the master to “Reações a uma magia” with %s', (_, reactionWindows) => {
+    expect(masterDetail(false, { reactionWindows })).toBe('Nada foi gasto até a resposta.');
+  });
+
+  it.each([
+    ['an NPC counterspeller alone, a card with no heading', { reactorIsPlayer: false }],
+    ['a player whose answer came to the master', { unanswered: true }],
+  ])('does not send the master to the heading with %s', (_, over) => {
+    const reactionWindows = [windowOf(ReactionKind.COUNTERSPELL, 'r', 'g', over)];
     expect(masterDetail(false, { reactionWindows })).toBe('Nada foi gasto até a resposta.');
   });
 

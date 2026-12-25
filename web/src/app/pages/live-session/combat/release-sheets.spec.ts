@@ -96,7 +96,8 @@ function setup(
   } as unknown as CombatSheetsContext;
   const reopen = vi.fn();
   const map = over.map === false ? null : ({ mapName: 'Cripta' } as never);
-  const sheets = new ReleaseSheets(ctx, () => map, reopen);
+  const held = vi.fn();
+  const sheets = new ReleaseSheets(ctx, () => map, reopen, held);
   return {
     sheets,
     dialogOpen,
@@ -104,6 +105,9 @@ function setup(
     note,
     turnOptions,
     reopen,
+    held,
+    encounter: e,
+    bottomOpen,
     markReactionRolling,
     apply,
     release: () => release(),
@@ -139,6 +143,14 @@ describe('ReleaseSheets, the map of a readied action (#857, #856)', () => {
     sheets.open('w1');
     await nextTurn();
     expect(reopen).toHaveBeenCalledWith('w1');
+  });
+
+  it('tells the page of a release the server held, with the window it was for', async () => {
+    const { sheets, dialogOpen, held, encounter } = setup();
+    sheets.open('w1');
+    await nextTurn();
+    dialogOpen.mock.calls[0][1].data.release.onHeld(encounter);
+    expect(held).toHaveBeenCalledWith('w1', { encounter, casterId: 'pen', release: true });
   });
 
   it('opens the master’s area dialog with the held slot for "Soltar por Pensantus", and shows no window again', async () => {

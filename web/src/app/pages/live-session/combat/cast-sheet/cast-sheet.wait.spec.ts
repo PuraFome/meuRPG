@@ -382,7 +382,13 @@ describe('CastSheet: while the cast waits', () => {
       combat({
         revision: 2,
         reactionWait: wait('Esperando a reação de Toren'),
-        reactionWindows: [reactionWindow({ id: 'cs', kind: ReactionKind.COUNTERSPELL } as never)],
+        reactionWindows: [
+          reactionWindow({
+            id: 'cs',
+            kind: ReactionKind.COUNTERSPELL,
+            reactorIsPlayer: true,
+          } as never),
+        ],
       }),
     );
     expect(h.status()).toContain(
@@ -395,10 +401,12 @@ describe('CastSheet: while the cast waits', () => {
   });
 
   it('for a release ends at "responder.", goes back to the session and is not "gone" when the window is used', async () => {
+    const onHeld = vi.fn();
     const h = await open({
       data: {
         slots: [],
         release: {
+          onHeld,
           windowId: 'w1',
           readiedId: 'r1',
           reactorLabel: 'Sálvia',
@@ -409,6 +417,7 @@ describe('CastSheet: while the cast waits', () => {
       client: { markReactionRolling: () => Promise.resolve(combat()) },
     });
     await h.hold();
+    expect(onHeld).toHaveBeenCalledWith(expect.objectContaining({ revision: 2 }));
     expect(flat(h.el)).toContain('A sua conjuração se resolve quando ele responder.');
     expect(flat(h.el)).not.toContain('Nada foi gasto');
     expect(h.el.querySelector('[data-testid="release-gone"]')).toBeNull();

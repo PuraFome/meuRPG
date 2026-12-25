@@ -5,6 +5,7 @@ import { of } from 'rxjs';
 
 import {
   CombatantKind,
+  type Encounter,
   HeldRollKind,
   ReactionKind,
   ReactionWaitSchema,
@@ -77,6 +78,8 @@ function setup(
     preference: () => DicePreference.PHYSICAL,
   } as unknown as CombatSheetsContext;
   const release = vi.fn();
+  /** A newer combat that waits again. */
+  const waiting = () => (enc = combat(over.detail));
   /** The combat with the wait over. */
   const answered = () => (enc = combat(undefined));
   return {
@@ -84,6 +87,7 @@ function setup(
     opened,
     release,
     answered,
+    waiting,
     now: () => enc,
   };
 }
@@ -160,6 +164,30 @@ describe('ReactionSheets, the window of a readied action (#857, #856)', () => {
     const { sheets, opened } = setup('open', over);
     sheets.reopenReadied('w1');
     expect(opened).toHaveLength(1);
+  });
+
+  const OTHERS = 'O turno continua quando ele responder.';
+  const heldOf = (encounter: Encounter) => ({ encounter, casterId: 'pen', release: true });
+
+  it('keeps the window of its own held release closed, though another readied action holds the line', () => {
+    const { sheets, opened, answered, now } = setup('open', { detail: OTHERS });
+    sheets.releaseHeld('w1', heldOf(now()));
+    sheets.reopenReadied('w1');
+    sheets.openOwn(now(), me());
+    expect(opened).toHaveLength(0);
+    sheets.openOwn(answered(), me());
+    expect(opened).toHaveLength(1);
+  });
+
+  it('forgets the held release once its wait ended, whatever holds the line after', () => {
+    const { sheets, opened, answered, waiting, now } = setup('open', { detail: OTHERS });
+    sheets.releaseHeld('w1', heldOf(now()));
+    answered();
+    sheets.reopenReadied('w1');
+    expect(opened).toHaveLength(1);
+    waiting();
+    sheets.reopenReadied('w1');
+    expect(opened).toHaveLength(2);
   });
 
   it('shows nothing again when the window is gone', () => {
