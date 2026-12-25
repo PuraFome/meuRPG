@@ -141,3 +141,6 @@ func casterLeaves(ctx context.Context, c *combatTx, who playdb.Combatant) error 
 	}
 	return nil
 }
+
+// readsEveryCaster says the viewer reads who cast an effect, or that nobody in the fight did: the master alone.
+func (v combatViewer) readsEveryCaster() bool { return v.master }

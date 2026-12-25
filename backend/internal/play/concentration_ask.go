@@ -289,3 +289,14 @@ func (u *undoer) concentrationAsked(ctx context.Context, ev actionEvent) error {
 	}
 	return nil
 }
+
+// keepAsked puts in the event of an applied damage the DC and the cast it asks, so that a retry answers them. It keeps them
+// in st too: askAfterTrap takes the DC of a spell the combat holds from there.
+func (s *Service) keepAsked(ctx context.Context, q *playdb.Queries, sessionID string, st *trapSettle, ev *actionEvent) error {
+	if !st.apply {
+		return nil
+	}
+	asked, err := s.concentrationAsked(ctx, q, sessionID, st.before, st.after)
+	st.check, ev.ConcentrationDC, ev.CastID = asked, asked.dc, asked.castID
+	return err
+}

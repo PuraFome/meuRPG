@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/PuraFome/meuRPG/backend/internal/play/conditions"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
 
@@ -54,4 +55,11 @@ func ownBack(ctx context.Context, c *combatTx, before map[string][]string) error
 		}
 	}
 	return nil
+}
+
+// keepFallsProne makes the Prone that comes with Unconscious stand by itself, also when an effect gave Prone already.
+func (st *effectState) keepFallsProne(cb playdb.Combatant) {
+	if !slices.Contains(cb.Conditions, unconscious) && slices.Contains(st.derived, unconscious) && slices.Contains(st.derived, contestrule.CondProne) {
+		st.own = appendOnce(st.own, contestrule.CondProne)
+	}
 }

@@ -245,6 +245,68 @@ async function scanCreatureStates(browser: Browser, colorScheme: 'light' | 'dark
   }
 }
 
+// Board nc-02 card 5: the cannon's hit offers its push to its owner, and the master reads the same card and who decides.
+async function scanCreaturePushCard(browser: Browser, colorScheme: 'light' | 'dark'): Promise<void> {
+  const contexts = await Promise.all(
+    (['Mestre Teste', 'Jogador Teste', 'E-mail Não Verificado'] as const).map((user) =>
+      browser.newContext({ storageState: authStatePath(user), colorScheme, viewport: { width: 390, height: 844 } }),
+    ),
+  );
+  const [m, p, t] = await Promise.all(contexts.map((c) => c.newPage()));
+  let campaignId = '';
+  try {
+    await Promise.all([m.goto('/'), p.goto('/'), t.goto('/')]);
+    const table = await tableForCreatureCombat(m, p, t, `Acessibilidade empurrão do canhão ${Date.now()}`);
+    campaignId = table.campaignId;
+    await summonCannon(m, p, campaignId, table.heroId, {
+      // A d4 and no critical: a goblin of 7 PV stays up, and a target at 0 PV is offered nothing.
+      attack: { diceCount: 1, diceSides: 4, hitRider: { type: 'hit_rider', forcedMove: 'push', forcedMoveFt: 5 } },
+    });
+    await beginCreatureCombat(m, table, { Sálvia: p, Toren: t }, { Sálvia: 20, Toren: 12, 'Capitão Goblin': 5, 'Goblin 1': 4, 'Goblin 2': 3 }, {
+      'Canhão': [6, 8],
+      'Capitão Goblin': [21, 3],
+      'Goblin 1': [18, 5],
+      'Goblin 2': [20, 7],
+    });
+    const enc = await passTurnsTo(m, campaignId, 'Sálvia');
+    const id = (label: string) => enc.combatants.find((c) => c.label === label)!.id;
+    const keys = await attackKeysOf(p, campaignId, enc.id, id('Canhão'));
+    const ids = { campaignId, encounterId: enc.id };
+    // A 19 hits the goblin's armor; the offer opens with the damage.
+    const swing = await callRPC(p, 'meurpg.play.v1.CombatService/RollAttack', { ...ids, attackerId: id('Canhão'), attackKey: keys['Disparo'], targetId: id('Goblin 1'), idempotencyKey: crypto.randomUUID(), d20Face: 19 });
+    expect(swing.ok(), await swing.text()).toBeTruthy();
+    const { pendingDamage } = (await swing.json()) as { pendingDamage: { id: string } };
+    const rolled = await callRPC(p, 'meurpg.play.v1.CombatService/RollDamage', { ...ids, pendingDamageId: pendingDamage.id, idempotencyKey: crypto.randomUUID(), rollInApp: true });
+    expect(rolled.ok(), await rolled.text()).toBeTruthy();
+
+    for (const [page, whose] of [[p, 'da dona'], [m, 'do mestre']] as const) {
+      await page.goto(sessionRoute(campaignId));
+      const card = page.getByRole('group', { name: 'Canhão: empurrão em Goblin 1', exact: true });
+      for (const width of [390, 768, 1280]) {
+        await page.setViewportSize({ width, height: width < 768 ? 844 : 800 });
+        await expect(card).toContainText(/Empurra 1,5\sm em linha reta, para longe do Canhão\./);
+        await expect(card.getByRole('button', { name: /^Empurrar 1,5\sm$/ })).toBeVisible();
+        if (page === m) {
+          await expect(card).toContainText('Sálvia decide. Você pode responder por Sálvia.');
+        }
+        await expectScreenPasses(page, `O cartão do empurrão do canhão, na página ${whose} (${colorScheme}, ${width}px)`);
+      }
+    }
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await Promise.all(contexts.map((c) => c.close()));
+  }
+}
+
+for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as const) {
+  test(`o cartão do empurrão de uma criatura passa no axe e nas conferências de layout no tema ${theme}`, { tag: ['@a11y', '@MR-037'] }, async ({ browser }) => {
+    test.setTimeout(360_000);
+    await scanCreaturePushCard(browser, colorScheme);
+  });
+}
+
 for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as const) {
   test(`os estados da criatura comandada passam no axe e nas conferências de layout no tema ${theme}`, { tag: ['@a11y', '@MR-037'] }, async ({ browser }) => {
     test.setTimeout(360_000);

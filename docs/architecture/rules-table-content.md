@@ -343,6 +343,13 @@ The key is never the feature's, so a feature may also have an aura and a `use` t
 The combat offers them when the hit's damage lands ([Attacks and damage](play/attacks-and-damage.md#a-features-push-or-pull), RN-40); the web draws them as cards on the player's page and on the master's "Turno" ([Characters on the web](characters-web.md)).
 Repelling Blast (SRD) is one: `spell:eldritch-blast`, push, 10 ft, each hit.
 
+**On a creature's own attack.** `TableCreatureAttack.HitRider` (proto `hit_rider`, `rules/creature_hitrider.go`) is the same effect on one of a [table creature's](#table-creatures) own attacks, and it offers a push or a pull only.
+The attack is the line, so `line`, `while` and `when` are refused, and so are `hit_effect` and a `type` other than `hit_rider`; every other field is checked as a feature's, and a refusal is at `table_creature.attacks[i].hit_rider.<field>`.
+The DC is 8 + the creature's proficiency bonus + the modifier of `ability` in the creature's own scores.
+The creature's sheet lists it in `Derived.HitRiders`, keyed and lined by the attack's action key, named "Empurrão" or "Puxão".
+The combat offers it for a character's creature; an NPC made from the entry has a basic sheet, which lists none.
+The creature editor has no field for it and keeps what the entry holds.
+
 ### Power attack
 
 `power_attack` (menu name "Ataque poderoso"; fields `attack_penalty`, `damage_bonus`, `weapon`, `weapon_properties`, `only_proficient`, `resource`, `when`, `text_pt`; `rules/powerattack.go`) is a trade the player may make on a weapon attack.
@@ -540,7 +547,7 @@ The base is never written: the SRD's maps are copied before the first table crea
 | `Traits` | Traits added after the base's special abilities: a name and a text; the names that take effect are listed below | At most 10 (`MaxCreatureTraits`); a name of 1 to 80 characters on one line; a text of 1 to 4,000 characters |
 | `HitPointsFormula`, `ArmorClassFormula`, `DamageBonusFormula` | Formulas of the owner that replace `HitPoints`, `ArmorClass` and `DamageBonus` | Results clamped to 1 to 9,999, 1 to 40 and -10 to 30; a result beyond the engine's limit (`formula.MaxResult`, 10,000 in absolute value) is a failed formula and the static value stands |
 | `AttackBonusFormula` | The to-hit of the base's attacks, and of an own attack with no `ToHit` | Clamped to -10 to 30; a result beyond the engine's limit is a failed formula and the base's value stands |
-| `Attacks` | Attack actions added after the base's, keyed `<creature key>#<slug of the name>`, with an attack roll. Not part of the base's Multiattack. A melee attack has a reach (0 is 5 ft., to 30) and no range; a ranged one has a range (1 to 600) and a long range (0 or up to 1,200). The dice are 1 to 20 of a d4, d6, d8, d10, d12, d20 or d100. `DamageType` is a `damage-type:` key of the SRD | At most 8 (`MaxCreatureAttacks`, `limit` at `.attacks`); a name as a trait's, not repeating a trait, a base action or another attack |
+| `Attacks` | Attack actions added after the base's, keyed `<creature key>#<slug of the name>`, with an attack roll. Not part of the base's Multiattack. An attack may carry a `hit_rider` ([Hit rider](#hit-rider)). A melee attack has a reach (0 is 5 ft., to 30) and no range; a ranged one has a range (1 to 600) and a long range (0 or up to 1,200). The dice are 1 to 20 of a d4, d6, d8, d10, d12, d20 or d100. `DamageType` is a `damage-type:` key of the SRD | At most 8 (`MaxCreatureAttacks`, `limit` at `.attacks`); a name as a trait's, not repeating a trait, a base action or another attack |
 | `DamageMods` | Resistances, immunities and vulnerabilities, added to the base's lists (rules under the table). | At most 12 (`MaxCreatureDamageMods`, `limit` at `.damage_mods`) |
 | `AbilityScores` | Scores that replace the base's; an absent or zero one keeps it (see below) | 1 to 30 (`MaxCreatureScore`); `bad_value` at `.ability_scores.<ability>` |
 | `Speeds` | Walk, fly, swim, climb and burrow speeds that replace the base's; an unset one keeps it, and 0 is a speed | 0 to 600 (`MaxCreatureSpeedFt`); `bad_value` at `.speeds.<speed>_ft` |

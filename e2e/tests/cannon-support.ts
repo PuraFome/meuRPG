@@ -11,14 +11,14 @@ export async function summonCannon(
   player: Page,
   campaignId: string,
   characterId: string,
-  // The feature's uses and the summon's own fields, for a spec that needs other numbers.
-  { uses = '2', summon = {} }: { uses?: string; summon?: Record<string, unknown> } = {},
+  // The feature's uses, the summon's own fields and other fields of "Disparo", for a spec that needs other ones.
+  { uses = '2', summon = {}, attack = {} }: { uses?: string; summon?: Record<string, unknown>; attack?: Record<string, unknown> } = {},
 ): Promise<void> {
   const cannon = await createEntryRPC(master, campaignId, 'tableCreature', {
     namePt: 'Canhão',
     baseKey: 'monster:animated-armor',
     hitPoints: 25,
-    attacks: [{ namePt: 'Disparo', rangeFt: 120, diceCount: 2, diceSides: 8, damageType: 'damage-type:force', toHit: 'prof()', damageBonus: '' }],
+    attacks: [{ namePt: 'Disparo', rangeFt: 120, diceCount: 2, diceSides: 8, damageType: 'damage-type:force', toHit: 'prof()', damageBonus: '', ...attack }],
     textActions: [{ namePt: 'Clarão de Aviso', textPt: 'O canhão acende uma luz que todos veem.' }],
   });
   await createEntryRPC(master, campaignId, 'tableClassFeature', {

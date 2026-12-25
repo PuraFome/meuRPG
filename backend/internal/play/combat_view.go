@@ -244,9 +244,6 @@ func (v combatViewer) answersQuietWindows() bool { return v.master }
 // not hold: the master alone.
 func (v combatViewer) readsFailureCause() bool { return v.master }
 
-// readsEveryCaster says the viewer reads who cast an effect, or that nobody in the fight did: the master alone.
-func (v combatViewer) readsEveryCaster() bool { return v.master }
-
 // readsZoneLaid says the viewer reads on the line of a cast that it laid a zone: the master alone.
 func (v combatViewer) readsZoneLaid() bool { return v.master }
 

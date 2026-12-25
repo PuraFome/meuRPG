@@ -6,11 +6,11 @@
 #   queue: no reason. It can only shrink: turn the place into a reader question and delete or lower the line.
 #   permanent: "# permanent: <reason>" is the reader's own function. It is still listed, so that a new place in it is noticed.
 # A line whose count no longer matches fails the test, new place or fewer: the count is part of the entry.
-internal/play/casting.go (*Service).guardCast role 2
-internal/play/casting.go mayCastFor role 1
-internal/play/casting.go stageMapOf scene 1
-internal/play/casting.go stageViewer role 1
 internal/play/casting_end.go (*Service).castRowFor role 1
+internal/play/casting_guard.go (*Service).guardCast role 2
+internal/play/casting_guard.go mayCastFor role 1
+internal/play/casting_guard.go stageMapOf scene 1
+internal/play/casting_guard.go stageViewer role 1
 internal/play/casting_view.go (*Service).castTargetsFor role 1
 internal/play/casting_view.go (*Service).castsAbout role 1
 internal/play/casting_view.go (*Service).lensFor role 1
@@ -32,25 +32,27 @@ internal/play/combat_area.go previewTarget flag 1
 internal/play/combat_attack.go (*Service).attackRollOf flag 2
 internal/play/combat_attack.go (*attackFlow).checkTiming flag 1
 internal/play/combat_attack.go (*attackFlow).closeThrow flag 1
+internal/play/combat_bardic_inspiration.go (*Service).inspirationRefusal flag 1
+internal/play/combat_bardic_inspiration.go inspirationDieView flag 1
 internal/play/combat_cast.go (*Service).castReply flag 1
 internal/play/combat_cast.go (*castFlow).checkSpellAttack flag 1
 internal/play/combat_cast.go (*castFlow).findCaster flag 1
 internal/play/combat_concentration.go (*Service).rollConcentration role 1
 internal/play/combat_concentration.go (*Service).writeConcentrationSave role 1
 internal/play/combat_conditions.go (*Service).conditionsWrite flag 1
-internal/play/combat_contests.go (*Service).gateContestDefender flag 1
-internal/play/combat_contests.go (*Service).gateContestInitiator flag 1
-internal/play/combat_contests.go (*Service).readAnswerRun flag 1
-internal/play/combat_contests.go (*Service).rollContestInitiator flag 1
-internal/play/combat_contests.go (*Service).rollDefender flag 1
-internal/play/combat_contests.go checkContestKind role 1
-internal/play/combat_contests.go parseContestAnswer role 1
-internal/play/combat_contests.go sidesOfContest flag 1
+internal/play/combat_contests_answer.go (*Service).gateContestDefender flag 1
+internal/play/combat_contests_answer.go (*Service).readAnswerRun flag 1
+internal/play/combat_contests_answer.go (*Service).rollDefender flag 1
+internal/play/combat_contests_answer.go parseContestAnswer role 1
+internal/play/combat_contests_answer.go sidesOfContest flag 1
 internal/play/combat_contests_options.go (*Service).contestRollOption flag 1
 internal/play/combat_contests_options.go (*Service).fillGrappled flag 3
 internal/play/combat_contests_options.go (*Service).hideOptionOf flag 1
 internal/play/combat_contests_options.go helpTargetOf flag 1
 internal/play/combat_contests_options.go holdingOf flag 1
+internal/play/combat_contests_start.go (*Service).gateContestInitiator flag 1
+internal/play/combat_contests_start.go (*Service).rollContestInitiator flag 1
+internal/play/combat_contests_start.go checkContestKind role 1
 internal/play/combat_contests_view.go (*contestReader).answerOptions flag 3
 internal/play/combat_contests_view.go (*contestReader).baseContestView flag 1
 internal/play/combat_contests_view.go (*contestReader).contestView flag 1
@@ -82,20 +84,20 @@ internal/play/combat_endturn.go (*Service).restartOrphanedTurn flag 1
 internal/play/combat_figures.go (combatViewer).readsFigures flag 1 # permanent: a reader question of the damage figures
 internal/play/combat_fog.go (*Service).actorSightFor flag 1 # permanent: builds the combat's reader
 internal/play/combat_fog.go (*Service).actorSightFor mint 1 # permanent: builds the combat's reader
-internal/play/combat_fog.go (*Service).publishTurnChangedToPlayers mint 2
 internal/play/combat_fog.go (*Service).viewerAfter flag 1
 internal/play/combat_fog.go (*Service).viewerWith flag 1 # permanent: builds the combat's reader
-internal/play/combat_fog.go (*combatTx).coverOf flag 1
-internal/play/combat_fog.go (*combatTx).coverOf mint 2
 internal/play/combat_fog.go (*combatTx).ownSight flag 1 # permanent: builds the combat's reader
 internal/play/combat_fog.go (*combatTx).playerViewer mint 1 # permanent: builds the combat's reader
-internal/play/combat_fog.go (*combatTx).stampDoor mint 1
 internal/play/combat_fog.go (*combatTx).viewer flag 3 # permanent: builds the combat's reader
 internal/play/combat_fog.go (*fogSight).knownTerrain flag 1
-internal/play/combat_fog.go (actionEvent).seenByViewer flag 1
-internal/play/combat_fog.go coverFor flag 1
-internal/play/combat_fog.go hiddenOut flag 1
 internal/play/combat_fog.go planOn flag 1
+internal/play/combat_fog_cover.go (*combatTx).coverOf flag 1
+internal/play/combat_fog_cover.go (*combatTx).coverOf mint 2
+internal/play/combat_fog_cover.go coverFor flag 1
+internal/play/combat_fog_cover.go hiddenOut flag 1
+internal/play/combat_fog_publish.go (*Service).publishTurnChangedToPlayers mint 2
+internal/play/combat_fog_stamp.go (*combatTx).stampDoor mint 1
+internal/play/combat_fog_stamp.go (actionEvent).seenByViewer flag 1
 internal/play/combat_group_sum.go takeOutMayApply mint 1
 internal/play/combat_groupcheck.go (*Service).addGroupMembers flag 2
 internal/play/combat_groupcheck.go (*Service).buildGroupCheckView flag 2
@@ -106,6 +108,9 @@ internal/play/combat_hide.go (*Service).hider flag 1
 internal/play/combat_hide.go (*Service).recordHide flag 1
 internal/play/combat_hit_effects.go (*Service).hitTargetGone mint 1
 internal/play/combat_inspiration.go inspirationOfferView flag 1
+internal/play/combat_lay_on_hands.go (*Service).layOnHandsAnswer flag 1
+internal/play/combat_lay_on_hands.go layOnHandsLogView flag 2
+internal/play/combat_lay_on_hands.go touchReach flag 1
 internal/play/combat_legendary.go (*Service).creatureLimits flag 2
 internal/play/combat_legendary_resist.go refuseResistance role 1
 internal/play/combat_legendary_spend.go (*Service).legendaryCheck flag 1
@@ -244,13 +249,8 @@ internal/play/combat_reactions.go (*Service).UseReaction flag 1
 internal/play/combat_reactions.go (*Service).legacyShieldPrompt flag 2
 internal/play/combat_reactions.go (*Service).passShield flag 2
 internal/play/combat_reactions.go (*Service).useShield flag 2
-internal/play/combat_resources.go (*Service).inspirationRefusal flag 1
-internal/play/combat_resources.go (*Service).layOnHandsAnswer flag 1
-internal/play/combat_resources.go inspirationDieView flag 1
-internal/play/combat_resources.go layOnHandsLogView flag 2
 internal/play/combat_resources.go resourceLogView flag 2
 internal/play/combat_resources.go startRefusal flag 1
-internal/play/combat_resources.go touchReach flag 1
 internal/play/combat_reveal.go (*Service).hiddenRevealsView flag 1
 internal/play/combat_reveal.go (*Service).settleHidden flag 2
 internal/play/combat_reveal.go readRevealCall role 1
@@ -285,17 +285,17 @@ internal/play/combat_states.go (*Service).endRageWrite flag 1
 internal/play/combat_states.go (*Service).rollModeRequestsFor flag 1
 internal/play/combat_states.go statesFor flag 1
 internal/play/combat_sunlight.go (*encounterData).sunlightView flag 1
-internal/play/combat_take_action.go (*Service).secondWind flag 1
-internal/play/combat_take_action.go (*takeActionFlow).disabledError flag 2
-internal/play/combat_take_action.go (*takeActionFlow).flurry flag 1
+internal/play/combat_take_action_checks.go (*takeActionFlow).disabledError flag 2
+internal/play/combat_take_action_perform.go (*Service).secondWind flag 1
+internal/play/combat_take_action_perform.go (*takeActionFlow).flurry flag 1
 internal/play/combat_teleport.go (*castFlow).requireDestination flag 1
 internal/play/combat_teleport.go (*castFlow).squareFree flag 1
 internal/play/combat_theatre.go (*Service).mustBeFreeToMove flag 1
 internal/play/combat_theatre.go (*Service).offerParties mint 1
-internal/play/combat_traps.go (trapView).attackProto flag 2
-internal/play/combat_traps.go (trapView).caughtProto flag 1
-internal/play/combat_traps.go (trapView).saveProto flag 3
-internal/play/combat_traps.go firingProto flag 1
+internal/play/combat_traps_view.go (trapView).attackProto flag 2
+internal/play/combat_traps_view.go (trapView).caughtProto flag 1
+internal/play/combat_traps_view.go (trapView).saveProto flag 3
+internal/play/combat_traps_view.go firingProto flag 1
 internal/play/combat_turn_options.go (*Service).listPendingDamage flag 1
 internal/play/combat_turn_options.go (*Service).locateTurnOptions mint 1
 internal/play/combat_turn_options.go (*Service).markUnseenTargets flag 2
@@ -327,7 +327,6 @@ internal/play/combat_view.go (combatViewer).owns flag 1 # permanent: a combatVie
 internal/play/combat_view.go (combatViewer).picksAnyWeapon flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).placesFreely flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).readsEffectDC flag 1 # permanent: a combatViewer question
-internal/play/combat_view.go (combatViewer).readsEveryCaster flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).readsEveryConcentrationOf flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).readsFailureCause flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).readsHitPointsOf flag 1 # permanent: a combatViewer question
@@ -390,6 +389,7 @@ internal/play/held_rpc.go (*heldList).offerOf role 1
 internal/play/held_rpc.go heldOfferOfCombatant flag 1
 internal/play/highlights.go (*Service).GetCombatHighlights role 2
 internal/play/inspiration_outside.go (*Service).GetOutsideInspiration role 1
+internal/play/lasting_effects_caster.go (combatViewer).readsEveryCaster flag 1 # permanent: a combatViewer question
 internal/play/lasting_effects_chars.go (*Service).ListCharacterEffects role 1
 internal/play/lasting_effects_hidden.go (combatViewer).readsEffect flag 1 # permanent: a combatViewer question
 internal/play/lasting_effects_hit.go (*effectViewer).markedIDOf flag 1
@@ -400,9 +400,9 @@ internal/play/lasting_effects_log.go effectLogRoll flag 2
 internal/play/lasting_effects_log.go readableTargets flag 1
 internal/play/lasting_effects_prompt.go (*windowView).effectSavePrompt flag 1
 internal/play/lasting_effects_prompt.go (*windowView).effectSaveWait flag 1
-internal/play/lasting_effects_rpc.go (*Service).addedCards mint 1
 internal/play/lasting_effects_rpc.go (*Service).cardAfter mint 1
-internal/play/lasting_effects_rpc.go (*Service).endLooseCondition mint 1
+internal/play/lasting_effects_rpc_add.go (*Service).addedCards mint 1
+internal/play/lasting_effects_rpc_end.go (*Service).endLooseCondition mint 1
 internal/play/lasting_effects_save.go (*Service).readEffectSaveFacts flag 1
 internal/play/lasting_effects_save.go (*Service).refusePlayerSkip flag 1
 internal/play/lasting_effects_save.go (*Service).settleEffectSave flag 1

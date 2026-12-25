@@ -998,7 +998,7 @@ func (s *Service) askUndone(ctx context.Context, campaignID string, d *encounter
 // It returns the vitals of the characters it restored. A combatant or a pending
 // damage that is gone (its character was deleted meanwhile) is skipped: there
 // is nothing left to put back on it. Each kind of event has its own function
-// (combat_undo_kinds.go); this one reads what they all need and dispatches.
+// (undoers, combat_undo_kinds.go); this one reads what they all need and dispatches.
 func (s *Service) takeBack(ctx context.Context, c *combatTx, kind string, ev actionEvent) ([]*playv1.CharacterVitals, error) {
 	if err := closeDamageWindows(ctx, c, kind, ev); err != nil {
 		return nil, err

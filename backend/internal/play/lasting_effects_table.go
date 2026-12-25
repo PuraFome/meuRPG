@@ -19,7 +19,7 @@ import (
 
 // The master's read of the effects that last: the table of "Efeitos em jogo" with its turn clock,
 // the casters that concentrate and the catalog of what may be added. The writes are in
-// lasting_effects_rpc.go.
+// lasting_effects_rpc.go, lasting_effects_rpc_add.go and lasting_effects_rpc_end.go.
 
 // ListLastingEffects implements playv1connect.LastingEffectServiceHandler.
 func (s *Service) ListLastingEffects(

@@ -424,10 +424,7 @@ func (c *combatTx) fallOfEffects(ctx context.Context, cb playdb.Combatant, st *e
 		st.conds = conds
 		c.fell = appendOnce(c.fell, cb.ID)
 	}
-	// The Prone that comes with Unconscious stands by itself, also when an effect gave Prone already.
-	if !slices.Contains(cb.Conditions, unconscious) && slices.Contains(st.derived, unconscious) && slices.Contains(st.derived, contestrule.CondProne) {
-		st.own = appendOnce(st.own, contestrule.CondProne)
-	}
+	st.keepFallsProne(cb)
 	return err
 }
 
