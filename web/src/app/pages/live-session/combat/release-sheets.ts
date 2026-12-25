@@ -13,6 +13,7 @@ import { releaseCastData } from './cast-sheet/cast-release';
 import { opensOnMap, masterAreaFocus } from './cast-sheet/cast-sheet-data';
 import { CastSheet, type CastMapData, type CastSheetData } from './cast-sheet/cast-sheet';
 import type { CombatSheetsContext } from './combat-sheets-context';
+import type { ReactionSheets } from './reaction-sheets';
 
 /** What it says when the map cannot be opened for the release. */
 const CANNOT_OPEN = 'Não deu para abrir o mapa. Tente de novo.';
@@ -29,8 +30,9 @@ export class ReleaseSheets {
   constructor(
     private readonly ctx: CombatSheetsContext,
     private readonly castMap: () => CastMapData | null,
-    /** Shows the readier's window again (the player went back from the map). */
-    private readonly reopen: (windowId: string) => void,
+    /** The windows' owner: shows the readier's window again (the player went back from the map), and is told of a release the
+     * server held, whose window is not shown while that wait lasts. Read late: it is built after this. */
+    private readonly windows: () => Pick<ReactionSheets, 'reopenReadied' | 'releaseHeld'>,
   ) {}
 
   /** The map for the window's held action: a spell's cast sheet, or the Mover page. */
@@ -101,12 +103,14 @@ export class ReleaseSheets {
 
   /** The player's cast sheet in release mode; closing it without the cast shows the window again. */
   private playerSheet(data: CastSheetData, windowId: string): void {
+    const onHeld = (encounter: Encounter) =>
+      this.windows().releaseHeld(windowId, { encounter, casterId: data.casterId, release: true });
     openSheet<CastSheet, CastSheetData, boolean>(this.ctx.dialog, this.ctx.bottomSheet, CastSheet, {
-      data,
+      data: data.release ? { ...data, release: { ...data.release, onHeld } } : data,
       ariaLabel: `Soltar ${data.name}`,
       labelledBy: 'sheet-t',
       ...(opensOnMap(data) ? { focus: '[role="application"]' } : {}),
-    }).subscribe({ complete: () => this.reopen(windowId) });
+    }).subscribe({ complete: () => this.windows().reopenReadied(windowId) });
   }
 
   /** The master's two-column dialog, with the same band; nothing to show again afterwards (he has the queue). */

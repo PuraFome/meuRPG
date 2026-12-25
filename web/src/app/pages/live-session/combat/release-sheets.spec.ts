@@ -97,7 +97,11 @@ function setup(
   const reopen = vi.fn();
   const map = over.map === false ? null : ({ mapName: 'Cripta' } as never);
   const held = vi.fn();
-  const sheets = new ReleaseSheets(ctx, () => map, reopen, held);
+  const sheets = new ReleaseSheets(
+    ctx,
+    () => map,
+    () => ({ reopenReadied: reopen, releaseHeld: held }),
+  );
   return {
     sheets,
     dialogOpen,

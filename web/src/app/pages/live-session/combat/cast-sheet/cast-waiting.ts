@@ -92,6 +92,7 @@ export class CastWaiting {
     this.wait.hold({ encounter, casterId: data.casterId, release: !!data.release });
     this.s.typing.set(false);
     this.host.finishRelease();
+    data.release?.onHeld?.(encounter);
   }
 
   private chosen(): DonePart[] {

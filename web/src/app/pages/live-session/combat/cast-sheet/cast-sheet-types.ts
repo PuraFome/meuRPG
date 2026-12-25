@@ -1,5 +1,9 @@
 import type { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
-import type { PendingDamage, SpellTargets } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import type {
+  Encounter,
+  PendingDamage,
+  SpellTargets,
+} from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type {
   ActionEconomy,
   MetamagicOption,
@@ -34,6 +38,8 @@ export interface CastRelease {
   readonly trigger: string;
   /** The level the spell was held at; 0 for a cantrip. */
   readonly slotLevel: number;
+  /** Told when the server holds the player's release, with the combat it answered: the window stays closed until that wait ends. */
+  readonly onHeld?: (encounter: Encounter) => void;
 }
 
 /** What the page hands the cast sheet. */

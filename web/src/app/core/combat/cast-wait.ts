@@ -5,13 +5,14 @@ import {
   type Encounter,
   EncounterStatus,
   type HeldRollOffer,
-  ReactionKind,
   type ReactionWindow,
   ReadiedKind,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { heldOfferOf } from '../held-rolls/held-roll-offer';
 import { isReadiedWindow, readiedOfWindow } from './reaction-readied';
-import { MASTER_WAIT_TITLE, openWindows, reactionWait } from './reactions';
+import { SPELL_REACTIONS_TITLE } from './reaction-groups';
+import { reactionCards } from './reaction-master';
+import { MASTER_WAIT_TITLE, reactionWait } from './reactions';
 
 /**
  * A cast that waits for somebody's answer (RN-31): `CastSpell` answers with the combat and no cast, nothing is spent, and the
@@ -95,7 +96,7 @@ export function releaseWaits(e: Encounter, w: ReactionWindow): boolean {
 const WAITS = `${YOUR_CAST_WAITS} quando ele responder.`;
 const NOTHING_SPENT = 'Nada foi gasto até lá.';
 const MASTER_NOTHING_SPENT = 'Nada foi gasto até a resposta.';
-const MASTER_QUESTION = 'A pergunta está em “Reações a uma magia”, no turno.';
+const MASTER_QUESTION = `A pergunta está em “${SPELL_REACTIONS_TITLE}”, no turno.`;
 const UNTITLED = 'Esperando uma resposta';
 const ANSWERED = 'A resposta veio';
 
@@ -159,14 +160,11 @@ export class CastWaitWatch {
     this.wait.set(wait);
   }
 
-  /** A release spent its slot at the readying, and the question is in "Reações a uma magia" only when a group of the
-   * queue starts with a Counterspell (`groupTitle`). */
+  /** A release spent its slot at the readying. The question is pointed at only when the queue draws that heading: a lone
+   * NPC or a player whose answer came to the master has a card without it. */
   private masterLine(w: CastWait): string {
-    const windows = openWindows(this.encounter() ?? w.encounter);
-    const asked = windows.some(
-      (x, i) =>
-        x.kind === ReactionKind.COUNTERSPELL &&
-        windows.findIndex((y) => y.groupId === x.groupId) === i,
+    const asked = reactionCards(this.encounter() ?? w.encounter).some(
+      (c) => c.type === 'queue' && c.title === SPELL_REACTIONS_TITLE,
     );
     return [w.release ? '' : MASTER_NOTHING_SPENT, asked ? MASTER_QUESTION : '']
       .filter(Boolean)

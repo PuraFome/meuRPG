@@ -11,11 +11,14 @@ export function reactionName(w: ReactionWindow): string {
   return isFeatureWindow(w) ? featureWindowName(w) : reactionKindName(w.kind);
 }
 
+/** The title of the queue's group that a Counterspell's windows make. */
+export const SPELL_REACTIONS_TITLE = 'Reações a uma magia';
+
 /** What the group's title says: the kind of action that provoked its windows. */
 export function groupTitle(first: ReactionWindow): string {
   switch (first.kind) {
     case ReactionKind.COUNTERSPELL:
-      return 'Reações a uma magia';
+      return SPELL_REACTIONS_TITLE;
     case ReactionKind.FEATHER_FALL:
     case ReactionKind.SLOW_FALL:
       return 'Reações a uma queda';

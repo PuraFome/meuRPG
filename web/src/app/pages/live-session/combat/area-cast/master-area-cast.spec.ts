@@ -599,7 +599,13 @@ describe('MasterAreaCast: an area spell that waits for an answer', () => {
     encounter({
       id: 'enc',
       reactionWait: create(ReactionWaitSchema, { titlePt: title }),
-      reactionWindows: [reactionWindow({ id: 'cs', kind: ReactionKind.COUNTERSPELL } as never)],
+      reactionWindows: [
+        reactionWindow({
+          id: 'cs',
+          kind: ReactionKind.COUNTERSPELL,
+          reactorIsPlayer: true,
+        } as never),
+      ],
       combatants: [zuk, toren, g3],
       ...over,
     } as never);
