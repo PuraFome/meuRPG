@@ -13,7 +13,7 @@ import (
 // The table screen lists no conditions.
 func (z *effTable) mustListConditions(want []string) {
 	z.t.Helper()
-	names := map[string]string{"condition:blinded": "Cego", "condition:prone": "Caído", "condition:restrained": "Impedido", "condition:stunned": "Atordoado"}
+	names := map[string]string{"condition:blinded": "Cego", "condition:prone": "Derrubado", "condition:restrained": "Impedido", "condition:stunned": "Atordoado"}
 	var wantNames []string
 	for _, k := range want {
 		wantNames = append(wantNames, names[k])
@@ -57,7 +57,7 @@ func TestRN10_TheConditionsOfACombatantAreListedInTheOrderOfTheSRD(t *testing.T)
 	}
 }
 
-// An effect for its target's player alone gives Impedido before the master marks Caído and another effect gives Impedido
+// An effect for its target's player alone gives Impedido before the master marks Derrubado and another effect gives Impedido
 // to all: every reader reads the two in one order, and who does not read the first effect reads the combat as without it.
 func TestRN10_AnEarlierSourceOfAConditionDoesNotPlaceItInTheList(t *testing.T) {
 	read := func(earlier bool) map[string]string {

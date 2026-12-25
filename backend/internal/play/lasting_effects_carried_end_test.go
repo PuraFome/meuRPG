@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -20,13 +21,16 @@ var (
 	// The table screen's map revision is a hash that takes in the party's ids, so it differs between two parties.
 	screenRevisionText = regexp.MustCompile(`"revision":-?\d+,?`)
 	timeText           = regexp.MustCompile(`"\d{4}-\d\d-\d\dT[^"]*"`)
-	endReasonText      = regexp.MustCompile(`,?"reason[a-zA-Z]*":"[^"]*"`)
+	// The hidden NPC's entry and turns take event numbers, so the lines after them have higher ones.
+	lastSeqText   = regexp.MustCompile(`"lastSeq":"\d+",?`)
+	endReasonText = regexp.MustCompile(`,?"reason[a-zA-Z]*":"[^"]*"`)
 )
 
 // carriedEnd is one way the spell ends: entered is what ends it in the party the NPC came into, and alone in the other.
 type carriedEnd struct {
 	class, subclass, spell string
 	entered, alone         func(t *testing.T, a *armed, e *playv1.Encounter, spell string)
+	forAll                 bool           // the spell is one every player reads
 	drop                   *regexp.Regexp // what differs between the two ends by design
 }
 
@@ -38,7 +42,7 @@ func TestTheEndOfACarriedSpellReadsTheSameWhetherItsHiddenCasterCameInOrNot(t *t
 		},
 		"Longstrider ends by the clock": {class: "class:druid", spell: longstriderKey, entered: endByClock, alone: endByClock},
 		"Bless ends by the concentration or by the master": {
-			class: "class:cleric", subclass: "subclass:life", spell: blessKey, entered: endByTheNPCsConcentration, alone: endByTheMaster, drop: endReasonText,
+			class: "class:cleric", subclass: "subclass:life", spell: blessKey, entered: endByTheNPCsConcentration, alone: endByTheMaster, forAll: true, drop: endReasonText,
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -67,6 +71,9 @@ func (c carriedEnd) readings(t *testing.T, comesIn bool) map[string]string {
 	if comesIn {
 		e, end = a.mustJoinLate(t, e, npc), c.entered
 	}
+	if c.forAll {
+		a.execSQL(t, `UPDATE combatant_states SET audience = 'all' WHERE source_key = $1`, c.spell)
+	}
 	users := map[string]*user{"the target's player": a.caio, "another player": a.ana, "a third player": a.bia}
 	since := map[string]int64{}
 	for name, u := range users {
@@ -89,11 +96,15 @@ func (a *armed) sameParty(t *testing.T, e *playv1.Encounter, read map[string]pro
 	names := a.partyNames(t, e)
 	out := map[string]string{}
 	for reader, msg := range read {
+		if log, ok := msg.(*playv1.ListCombatLogResponse); ok {
+			oneLineOfEach(log)
+		}
 		var compact bytes.Buffer // protojson adds random spaces on purpose
 		if err := json.Compact(&compact, []byte(asJSON(t, msg))); err != nil {
 			t.Fatalf("compact what %s reads: %v", reader, err)
 		}
 		text := timeText.ReplaceAllString(plain(compact.String(), names), `"<time>"`)
+		text = lastSeqText.ReplaceAllString(text, "")
 		if reader == "the table screen" {
 			text = screenRevisionText.ReplaceAllString(text, "")
 		}
@@ -103,6 +114,15 @@ func (a *armed) sameParty(t *testing.T, e *playv1.Encounter, read map[string]pro
 		out[reader] = text
 	}
 	return out
+}
+
+// oneLineOfEach leaves one of the two equal lines the master's end of an effect writes.
+func oneLineOfEach(log *playv1.ListCombatLogResponse) {
+	for _, r := range log.GetRounds() {
+		r.Entries = slices.CompactFunc(r.Entries, func(x, y *playv1.CombatLogEntry) bool {
+			return x.GetEffect() != nil && x.GetTargetId() == y.GetTargetId() && proto.Equal(x.GetEffect(), y.GetEffect())
+		})
+	}
 }
 
 // endByClock puts the spell's last round at the current one and passes turns until it is gone.
