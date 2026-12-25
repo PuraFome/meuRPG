@@ -135,6 +135,74 @@ func TestAHiddenCreatureLeavingAWebTellsThePlayersNothing(t *testing.T) {
 	}
 }
 
+// A creature that no player of darkvision sees, held by a web inside a Darkness, is moved by the master out of both into
+// their sight. The line of the end is the master's (and would be the leaver's own player's): the player who now sees the
+// creature reads no line of it, neither after the move nor after the undo.
+func TestACreatureMovedIntoSightOutOfAWebTellsThePlayersNoEnd(t *testing.T) {
+	z := newZoneTableOf(t, &hiddenCaster{level: 5, spells: []string{"spell:darkness"}})
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("%v", r)
+		}
+	}()
+	ctx := t.Context()
+	z.untilTurn(z.wizardC)
+	z.cast(z.ana, z.wizardC, "spell:web", 2, foeCol, foeRow)
+	z.untilTurn(z.foeC) // it starts its turn in the web: the save that makes the web hold it
+	z.failOpenSaves()
+	if !slices.Contains(z.conditionsOf(z.ana, z.foeC), "condition:restrained") {
+		t.Fatal("Ana does not read the creature held by the web: the row proves nothing")
+	}
+	z.untilTurn(z.casterC)
+	z.cast(z.master, z.casterC, "spell:darkness", 2, foeCol, foeRow)
+	if z.onTheMap(z.ana, z.foeC) {
+		t.Fatal("Ana sees the creature in the Darkness: the row proves nothing")
+	}
+	before := z.seenBy(z.ana)
+	watchers := z.streamsOf()
+	z.forceMove(z.foeC, foeCol, foeRow+6)
+	if !z.onTheMap(z.ana, z.foeC) || z.leftAreaLines(z.foeC) == 0 {
+		t.Fatal("the creature is not in Ana's sight or the master reads no line of the end: the row proves nothing")
+	}
+	for _, p := range []*person{z.ana, z.caio} {
+		now := z.seenBy(p)
+		requireClean(t, p.name, "the log and combat after the move into sight", jsonOf(now.log)+jsonOf(now.e), []string{"left_area"})
+	}
+	if now := z.seenBy(z.ana); !proto.Equal(now.log, before.log) { // the move itself has no line
+		t.Errorf("Ana reads the log %s after the move, want %s", jsonOf(now.log), jsonOf(before.log))
+	}
+	log := must(z.master.combat.ListCombatLog(ctx, rq(&playv1.ListCombatLogRequest{CampaignId: z.campaign, EncounterId: z.enc.GetId()})))
+	must(z.master.combat.UndoLastAction(ctx, rq(&playv1.UndoLastActionRequest{
+		CampaignId: z.campaign, EncounterId: z.enc.GetId(), ExpectedEventId: log.GetUndoableEventId(), IdempotencyKey: newKey(),
+	})))
+	if n := z.leftAreaLines(z.foeC); n != 0 {
+		t.Errorf("the master reads %d lines of the end after the undo, want none", n)
+	}
+	// The log's lastSeq counts the move and the undo, which Ana reads of a creature that came into sight: the lines are compared.
+	after := z.seenBy(z.ana)
+	after.log.LastSeq = before.log.GetLastSeq()
+	if !proto.Equal(after.e, before.e) || !proto.Equal(after.log, before.log) || !slices.Equal(after.states, before.states) {
+		t.Errorf("Ana reads %s and %s after the undo, want %s and %s", jsonOf(after.e), jsonOf(after.log), jsonOf(before.e), jsonOf(before.log))
+	}
+	events := z.endAndCollect(watchers)
+	for _, p := range []*person{z.ana, z.caio} {
+		requireClean(t, p.name, "the stream of the move and its undo", bytesOf(events[p]), []string{"left_area"})
+	}
+}
+
+// failOpenSaves has the master fail every saving throw of an effect that waits.
+func (z *zoneTable) failOpenSaves() {
+	ctx := z.t.Context()
+	e := must(z.master.combat.GetEncounter(ctx, rq(&playv1.GetEncounterRequest{CampaignId: z.campaign}))).GetEncounter()
+	for _, w := range e.GetReactionWindows() {
+		if w.GetKind() == playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE {
+			must(z.master.lasting.RollEffectSave(ctx, rq(&playv1.RollEffectSaveRequest{
+				CampaignId: z.campaign, EncounterId: z.enc.GetId(), WindowId: w.GetId(), IdempotencyKey: newKey(), Roll: &playv1.RollEffectSaveRequest_D20Face{D20Face: 1},
+			})))
+		}
+	}
+}
+
 // leftAreaLines counts the lines the master reads that say what was on the combatant ended because it left the area.
 func (z *zoneTable) leftAreaLines(combatantID string) (n int) {
 	log := must(z.master.combat.ListCombatLog(z.t.Context(), rq(&playv1.ListCombatLogRequest{CampaignId: z.campaign, EncounterId: z.enc.GetId()})))
