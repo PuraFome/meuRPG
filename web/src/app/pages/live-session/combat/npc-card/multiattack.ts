@@ -254,12 +254,13 @@ export class MultiattackTurn {
   private choice(keys: readonly string[], shown: string): string {
     const { typing, picker, multi } = this.card.dice();
     const next = typing || picker?.text() || multi?.started() ? shown : this.next();
-    const wanted = [this.memory.hand(this.card.id()), next, shown];
+    const hand = this.memory.hand(this.card.id(), this.card.logged(), this.made());
+    const wanted = [hand, next, shown];
     return wanted.find((k) => keys.includes(k)) ?? keys[0] ?? '';
   }
 
   pick(key: string): void {
-    this.memory.pick(this.card.id(), key);
+    this.memory.pick(this.card.id(), key, this.card.logged());
   }
 
   /** What a roll sent now has to remember (`rolled`). */

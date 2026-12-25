@@ -214,9 +214,10 @@ describe('RoutineMemory: every order of roll, log read and options read', () => 
   ])('%s: each roll is known once', (_name, parts, keys, older, next) => {
     const wrong = everyOrder(keys.length).filter((order) => {
       const known = play(keys, order, older);
-      // An older line of the round may stay known until the count says it is not of this turn.
-      const mine = known.filter((k) => keys.includes(k));
-      return mine.length !== keys.length || nextPartKey(parts, known) !== next;
+      // With the log and the count read at the end, no line of earlier in the round is left.
+      return (
+        [...known].sort().join() !== [...keys].sort().join() || nextPartKey(parts, known) !== next
+      );
     });
     expect(wrong.slice(0, 3)).toEqual([]);
   });
@@ -231,5 +232,35 @@ describe('RoutineMemory: every order of roll, log read and options read', () => 
       { key: 'claw', before: new Set(['1']) },
     ];
     expect(attacksKnown(log, 2, rolls, { ids: new Set(), made: 0 })).toEqual(['claw', 'claw']);
+  });
+});
+
+describe('RoutineMemory: how long a pick by hand stands', () => {
+  const line = (id: string, key: string) => ({ id, key });
+  const claw = { lines: [], made: 0, logRead: true };
+
+  it('is not spent by the line of an earlier roll of the same attack, read before the pick or after it', () => {
+    for (const read of [[line('1', 'claw')], []]) {
+      const memory = new RoutineMemory();
+      memory.rolled('xorn', 'claw', claw);
+      memory.pick('xorn', 'claw', read);
+      expect(memory.hand('xorn', [line('1', 'claw')], 1)).toBe('claw');
+      expect(memory.hand('xorn', [line('2', 'claw'), line('1', 'claw')], 2)).toBe('');
+    }
+  });
+
+  it('made with the log not read, is over at a line of this turn only', () => {
+    const memory = new RoutineMemory();
+    memory.pick('xorn', 'claw', null);
+    expect(memory.hand('xorn', null, 0)).toBe('claw');
+    expect(memory.hand('xorn', [line('1', 'claw')], 0)).toBe('claw');
+    expect(memory.hand('xorn', [line('1', 'claw')], 1)).toBe('');
+  });
+
+  it('is spent by the roll of its creature', () => {
+    const memory = new RoutineMemory();
+    memory.pick('xorn', 'claw', []);
+    memory.rolled('xorn', 'claw', claw);
+    expect(memory.hand('xorn', [], 0)).toBe('');
   });
 });

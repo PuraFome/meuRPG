@@ -629,4 +629,45 @@ describe('NpcCard: the next attack of the routine', () => {
     await counted(fixture, PAIR, 2, 1);
     expect(chosen(root)).toBe('basic:0');
   });
+
+  /** The gargoyle with Garras picked by hand, its roll held for a reaction. */
+  async function heldClaws(lines: string[] | null) {
+    rollAttack.mockResolvedValueOnce({
+      encounter: undefined,
+      roll: { heldForReaction: true },
+      pending: null,
+    });
+    const opened = await open(gargoyle(), PAIR, 2, 2);
+    if (lines) {
+      await logged(opened.fixture, lines);
+    }
+    await pick(opened.fixture, 'basic:1');
+    await roll(opened.fixture);
+    return opened;
+  }
+
+  it('a pick by hand is over when the line of its held roll arrives', async () => {
+    const { fixture, root } = await heldClaws([]);
+    expect(chosen(root)).toBe('basic:1');
+    await counted(fixture, PAIR, 2, 1);
+    await logged(fixture, ['basic:1']);
+    expect(chosen(root)).toBe('basic:0');
+  });
+
+  it('a held roll that is dropped writes no line: the pick stays', async () => {
+    const { fixture, root } = await heldClaws([]);
+    await counted(fixture, PAIR, 2, 2);
+    await logged(fixture, []);
+    expect(chosen(root)).toBe('basic:1');
+  });
+
+  it('a pick made before the log is read is over at the first line of its attack that is of this turn', async () => {
+    const { fixture, root } = await heldClaws(null);
+    // A line of earlier in the round, with nothing counted this turn, is not the held roll's.
+    await logged(fixture, ['basic:1']);
+    expect(chosen(root)).toBe('basic:1');
+    await counted(fixture, PAIR, 2, 1);
+    await logged(fixture, ['basic:1', 'basic:1']);
+    expect(chosen(root)).toBe('basic:0');
+  });
 });

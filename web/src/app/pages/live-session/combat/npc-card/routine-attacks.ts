@@ -23,12 +23,9 @@ export interface TurnStart {
 }
 
 /**
- * The keys of the attacks a creature made this turn, as far as the log and the card know. Each roll, in the order they
- * were sent, takes the oldest line of its key that is new to it and that no earlier roll took; a roll with no such line
- * is not in the log yet. The log (`logged`, newest first) marks no start of a turn. With `since`, the turn's lines are
- * every line that came after it, so a log read ahead of the server's count takes no attack back, and as many older ones
- * as the count had then. Without it they are the newest lines, as many as the count `made`. Every roll is known once,
- * whether or not the line it took is one of those.
+ * The keys of the attacks a creature made this turn, as far as the log and the card know. A roll with no line of its own
+ * (`matched`) is not in the log yet. Every roll is known once, whether or not the line it took is one of this turn's
+ * (`turnLines`).
  */
 export function attacksKnown(
   logged: readonly LoggedAttack[],
@@ -36,6 +33,16 @@ export function attacksKnown(
   rolls: readonly SentRoll[] = [],
   since: TurnStart | null = null,
 ): string[] {
+  const { inLog, waiting } = matched(logged, rolls);
+  const keys = turnLines(logged, made, since).map((l) => l.key);
+  return [...waiting, ...missingFrom(keys, inLog), ...keys];
+}
+
+/**
+ * The rolls' keys, split by whether the log has their line: each roll, in the order they were sent, takes the oldest line
+ * of its key that is new to it and that no earlier roll took.
+ */
+function matched(logged: readonly LoggedAttack[], rolls: readonly SentRoll[]) {
   const claimed = new Set<string>();
   const waiting: string[] = [];
   const inLog: string[] = [];
@@ -51,13 +58,24 @@ export function attacksKnown(
       waiting.push(roll.key);
     }
   }
-  let lines = logged.slice(0, made);
-  if (since) {
-    const older = logged.filter((l) => since.ids.has(l.id)).slice(0, Math.min(since.made, made));
-    lines = [...logged.filter((l) => !since.ids.has(l.id)), ...older];
+  return { inLog, waiting };
+}
+
+/**
+ * The log's lines of this turn. The log (`logged`, newest first) marks no start of a turn. With `since`, they are every
+ * line that came after it, so a log read ahead of the server's count takes no attack back, and as many older ones as the
+ * count had then. Without it they are the newest lines, as many as the count `made`.
+ */
+function turnLines(
+  logged: readonly LoggedAttack[],
+  made: number,
+  since: TurnStart | null,
+): readonly LoggedAttack[] {
+  if (!since) {
+    return logged.slice(0, made);
   }
-  const keys = lines.map((l) => l.key);
-  return [...waiting, ...missingFrom(keys, inLog), ...keys];
+  const older = logged.filter((l) => since.ids.has(l.id)).slice(0, Math.min(since.made, made));
+  return [...logged.filter((l) => !since.ids.has(l.id)), ...older];
 }
 
 /** The keys of `wanted` that `keys` has no entry for, one entry for each. */
@@ -72,21 +90,40 @@ function missingFrom(keys: readonly string[], wanted: readonly string[]): string
   return missing;
 }
 
+/** The attack the master picked by hand, with what was there of it then. */
+interface Pick {
+  readonly key: string;
+  /** The ids of the lines of its key the log had; `null` while the log was not read. */
+  readonly before: ReadonlySet<string> | null;
+  /** The rolls of its key sent earlier whose line the log did not have: the first new lines are theirs. */
+  readonly awaited: number;
+}
+
 interface CreatureTurn {
-  /** The attack the master picked by hand: it stands until it is rolled. */
-  readonly hand: string;
+  readonly hand: Pick | null;
   readonly since: TurnStart | null;
   readonly rolls: readonly SentRoll[];
 }
 
-const UNTOUCHED: CreatureTurn = { hand: '', since: null, rolls: [] };
+const UNTOUCHED: CreatureTurn = { hand: null, since: null, rolls: [] };
 
 /** What the card did with each creature's attacks: a joint turn goes from one to another and back. */
 export class RoutineMemory {
   private readonly turns = signal<ReadonlyMap<string, CreatureTurn>>(new Map());
 
-  hand(id: string): string {
-    return this.of(id).hand;
+  /**
+   * The pick by hand that still stands, or `''`. It is over once the log has a new line of its attack, which a roll held
+   * for a reaction writes only when it is made. Picked with the log not read, the line has to be one of this turn.
+   */
+  hand(id: string, logged: readonly LoggedAttack[] | null, made: number): string {
+    const { hand, since } = this.of(id);
+    if (!hand) {
+      return '';
+    }
+    const { key, before, awaited } = hand;
+    const lines = before ? (logged ?? []) : turnLines(logged ?? [], made, since);
+    const written = lines.filter((l) => l.key === key && !before?.has(l.id)).length;
+    return written > awaited ? '' : key;
   }
 
   known(id: string, logged: readonly LoggedAttack[], made: number): string[] {
@@ -94,8 +131,11 @@ export class RoutineMemory {
     return attacksKnown(logged, made, rolls, since);
   }
 
-  pick(id: string, key: string): void {
-    this.set(id, { ...this.of(id), hand: key });
+  pick(id: string, key: string, logged: readonly LoggedAttack[] | null): void {
+    const turn = this.of(id);
+    const before = logged && new Set(logged.filter((l) => l.key === key).map((l) => l.id));
+    const awaited = matched(logged ?? [], turn.rolls).waiting.filter((k) => k === key).length;
+    this.set(id, { ...turn, hand: { key, before, awaited } });
   }
 
   /** `seen` is what the card knew when the roll was sent. A pick by hand is spent. */
@@ -103,7 +143,7 @@ export class RoutineMemory {
     const turn = this.of(id);
     const before = new Set(seen.lines.map((l) => l.id));
     this.set(id, {
-      hand: '',
+      hand: null,
       since: turn.since ?? (seen.logRead ? { ids: before, made: seen.made } : null),
       rolls: [...turn.rolls, { key, before }],
     });
