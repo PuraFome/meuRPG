@@ -334,8 +334,8 @@ type actionEvent struct {
 	// Joined says Actor came into the running fight (#1625): the line of the log. Kept is what is kept of that fight.
 	Joined bool `json:"joined,omitempty"`
 	latejoin.Kept
-	// NowHidden is the new state of the combatant a combatant_hidden_set event
-	// is about.
+	// NowHidden is the new state of the combatant a combatant_hidden_set event is about,
+	// and says that the one a combatant_removed event names was hidden.
 	NowHidden bool `json:"hidden,omitempty"`
 	// Pending is the pending damage the attack opened and its damage follows.
 	Pending string `json:"pending_id,omitempty"`
