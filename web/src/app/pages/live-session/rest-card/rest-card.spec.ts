@@ -538,6 +538,19 @@ describe('RestCard (PM-07b 9)', () => {
       expect((await opened(r))[0]).toContain('Pontos de vida 5 de 23');
     });
 
+    it('takes new numbers for the try after a fight, when the answer before it was lost', async () => {
+      const r = render([hurt]);
+      loseTheAnswer(r, [{ ...hurt, hitPointsCurrent: 5 }]);
+      await rest(r);
+      r.fixture.componentRef.setInput('fight', true);
+      await r.settle();
+      r.fixture.componentRef.setInput('fight', false);
+      await r.settle();
+      r.button('Descansar').click();
+      await r.settle();
+      expect((await opened(r))[0]).toContain('Pontos de vida 5 de 23');
+    });
+
     it('leaves out who left the party between the tap and the answer', async () => {
       let release!: () => void;
       takeRest.mockReturnValue(new Promise((resolve) => (release = () => resolve(answer(23)))));

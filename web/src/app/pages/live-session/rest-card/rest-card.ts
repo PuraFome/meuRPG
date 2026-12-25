@@ -118,6 +118,7 @@ export class RestCard {
     effect(() => {
       if (this.fight()) {
         this.before.set([]);
+        this.unanswered = null; // The next try is a rest after the fight: it reads the party again.
       }
     });
   }
