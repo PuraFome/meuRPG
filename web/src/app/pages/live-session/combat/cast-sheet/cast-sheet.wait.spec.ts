@@ -147,7 +147,7 @@ async function open(over: Over = {}) {
   const button = (label: string) => buttons().find((b) => flat(b).endsWith(label));
   const casts = () => buttons().filter((b) => flat(b).includes('Conjurar'));
   const hold = async (encounterAt = combat({ revision: 2 })) => {
-    sheet.held(encounterAt);
+    sheet.waiting.hold(encounterAt, combat({ reactionWait: undefined }));
     await settle();
   };
   /** A newer combat arrives. */
@@ -425,7 +425,7 @@ describe('CastSheet: while the cast waits', () => {
       client: { markReactionRolling: () => Promise.resolve(combat()) },
     });
     await h.hold();
-    expect(onHeld).toHaveBeenCalledWith(expect.objectContaining({ revision: 2 }));
+    expect(onHeld).toHaveBeenCalledWith(expect.objectContaining({ revision: 1 }));
     expect(flat(h.el)).toContain('A sua conjuração se resolve quando ele responder.');
     expect(flat(h.el)).not.toContain('Nada foi gasto');
     expect(h.el.querySelector('[data-testid="release-gone"]')).toBeNull();

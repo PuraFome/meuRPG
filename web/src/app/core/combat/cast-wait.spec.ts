@@ -7,7 +7,7 @@ import {
   ReactionKind,
   ReactionWaitSchema,
 } from '../../../gen/meurpg/play/v1/combat_pb';
-import { type CastWait, CastWaitWatch, castWaitState } from './cast-wait';
+import { CastBefore, type CastWait, CastWaitWatch, castWaitState } from './cast-wait';
 import { combatant, encounter, reactionWindow } from './combat-testing';
 
 const wait = create(ReactionWaitSchema, { titlePt: 'Esperando o mestre' });
@@ -21,7 +21,7 @@ const windowOf = (kind: ReactionKind, id = 'r', groupId = 'g', over: object = {}
 const asked = { reactionWindows: [windowOf(ReactionKind.COUNTERSPELL)] };
 
 const held = (release = false, encounterAt = at()): CastWait => ({
-  encounter: encounterAt,
+  before: encounterAt,
   casterId: 'p',
   release,
 });
@@ -31,11 +31,21 @@ const kind = (w: CastWait, now: ReturnType<typeof at> | null) => castWaitState(w
 describe('castWaitState', () => {
   it('reads the combat the reply brought as any other copy: with no reaction_wait the wait is over', () => {
     const w = held(false, at({ reactionWait: undefined }));
-    expect(kind(w, w.encounter)).toBe('answered');
+    expect(kind(w, w.before)).toBe('answered');
   });
 
   it('waits while a newer combat still waits and the caster used nothing', () => {
     expect(kind(held(), at())).toBe('waiting');
+  });
+
+  it('keeps the first copy of a key through its retries, and another key takes its own', () => {
+    const before = new CastBefore();
+    const [first, later] = [at(), at({}, caster({ actionUsed: true }))];
+    before.sending('k', first);
+    before.sending('k', later);
+    expect(before.of(later)).toBe(first);
+    before.sending('k2', later);
+    expect(before.of(first)).toBe(later);
   });
 
   it('is answered by a newer combat with no reaction_wait', () => {
@@ -131,7 +141,7 @@ describe('CastWaitWatch', () => {
       title: 'Esperando a reação de Elowen',
       detail: 'Nada foi gasto até a resposta. A pergunta está em “Reações a uma magia”, no turno.',
     });
-    const quiet = at({ reactionWait: undefined });
+    const quiet = at({ reactionWait: create(ReactionWaitSchema, {}) });
     const other = new CastWaitWatch(() => quiet, true);
     other.hold(held(false, quiet));
     expect(other.card()?.title).toBe('Esperando uma resposta');
