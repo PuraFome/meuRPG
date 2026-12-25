@@ -27,9 +27,11 @@ var forcedMoves = []string{ForcedMovePush, ForcedMovePull}
 
 var forcedMoveNms = map[string]string{ForcedMovePush: "Empurrar para longe", ForcedMovePull: "Puxar para perto"}
 
-// HitRider is a hit_rider effect of a feature the character has.
+// HitRider is a hit_rider effect of a sheet: of a feature the character has, or of a table creature's own attack
+// (creature_hitrider.go).
 type HitRider struct {
-	// Key is the feature that gives it (HitRiderKey), NamePT its name; Table says the feature is the table's.
+	// Key is the feature that gives it (HitRiderKey), NamePT its name; Table says the feature is the table's. For a
+	// creature's attack Key is the attack's action key and NamePT the move's ("Empurrão" or "Puxão").
 	Key, NamePT string
 	Table       bool
 	// Line is the attack line, or the spell, whose hits offer it; empty is every hit with a weapon or an unarmed
@@ -147,19 +149,20 @@ func (x *deriver) hitRiders() {
 			EffectKey: effectKey, Key: key, NamePT: x.c.namePT(a.owner), Table: isTableKey(a.owner),
 			Line: e.Line, ForcedMove: e.ForcedMove, ForcedMoveFt: e.ForcedMoveFt,
 			Frequency:   cmp.Or(e.Frequency, ExtraDamageOncePerTurn),
-			SaveAbility: Ability(e.SaveAbility), SaveDC: x.hitRiderDC(e), TextPT: e.TextPT,
+			SaveAbility: Ability(e.SaveAbility), SaveDC: hitRiderDC(x.d, e), TextPT: e.TextPT,
 		})
 	}
 }
 
-// hitRiderDC is 8 + proficiency + the modifier of the rider's ability, 0 without a saving throw.
-func (x *deriver) hitRiderDC(e *Effect) int {
+// hitRiderDC is 8 + the proficiency bonus of d + the modifier of the rider's ability in d's scores, 0 without a
+// saving throw.
+func hitRiderDC(d *Derived, e *Effect) int {
 	if e.SaveAbility == "" {
 		return 0
 	}
-	for _, a := range x.d.Abilities {
+	for _, a := range d.Abilities {
 		if string(a.Ability) == e.Ability {
-			return goadBaseDC + x.d.ProficiencyBonus + a.Modifier
+			return goadBaseDC + d.ProficiencyBonus + a.Modifier
 		}
 	}
 	return 0

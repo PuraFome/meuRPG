@@ -51,6 +51,8 @@ export interface CreatureAttackDraft {
   damageBonus: string;
   /** A formula; empty is the creature's attack bonus. */
   toHit: string;
+  /** The push or pull its hit offers, which the editor has no input for: sent back as it came, with its row. */
+  hitRider?: TableCreatureAttack['hitRider'];
 }
 
 export interface CreatureDraft {
@@ -129,6 +131,7 @@ function attackToDraft(a: TableCreatureAttack): CreatureAttackDraft {
     damageType: a.damageType,
     damageBonus: a.damageBonus,
     toHit: a.toHit,
+    hitRider: a.hitRider,
   };
 }
 
@@ -168,6 +171,7 @@ function draftToAttack(a: CreatureAttackDraft): MessageInitShape<typeof TableCre
     damageType: a.damageType,
     damageBonus: a.damageBonus.trim(),
     toHit: a.toHit.trim(),
+    hitRider: a.hitRider,
   };
 }
 

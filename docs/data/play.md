@@ -265,7 +265,7 @@ The history keeps the accounts of a scene open to only some players too (`scene_
 - **The undo is a compensating row**: the undone one stays.
   Action events carry the round, `secret` (a hidden combatant was in it: the player never receives the row, even if the master shows the combatant later, RN-20) and the "before" of everything the undo restores.
   The helper lists an undo reads (`ended_lines`, `follow_ups`, `marks_before`, `closed_windows`, `reveal_lines`...) are dropped in a fixed order before the write if the payload would pass 16 KiB, so the `CHECK` never refuses an action because of them (`combat_events.go`).
-- **Fog.** In a map with fog, the payload of action events with an NPC in it carries `fogged` and `seen_by`, the account ids of the players who saw **all** the NPCs of the event when it happened; the combat log gives the row only to those players and never recomputes the list (`combat_fog.go`).
+- **Fog.** In a map with fog, the payload of action events with an NPC in it carries `fogged` and `seen_by`, the account ids of the players who saw **all** the NPCs of the event when it happened; the combat log gives the row only to those players and never recomputes the list (`combat_fog_stamp.go`).
   Cover that only some players would read carries `cover_restricted` and `cover_seen_by` the same way.
   The line of an effect and of a Feather Fall names each creature to the players who saw it: `seen_by` holds who has the line, and each NPC of the list its own record.
   A spell's `hits`, a trap's `caught`, an effect's targets and a Feather Fall's `saved_seen` keep such a record for each creature, and the event keeps `cover_users`, the players that the bits of the masks (`seen_mask`, `cover_seen_mask`) count by position.

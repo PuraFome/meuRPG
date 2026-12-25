@@ -204,7 +204,7 @@ Each old offender is listed in a baseline: new code must meet the limit, and a l
 - Go tests skip `maintidx`, `mnd`, `goconst` and `forcetypeassert`: a table of cases is data.
 - The CI scripts' pass runs from the repository root, because ESLint lints no file outside its working directory.
 - The CI scripts are judged whenever the e2e lint runs: on every train, and on a push to `main` or a pull request that changes a path the `e2e` workflow selects (see [What runs when](#what-runs-when)).
-- On a pull request, `.github/go-test-complexity` selects the `backend` workflow's Go jobs, `go (lint)` included, like `.github/nolint-cap`, `.github/play-cap` and `.github/go-test-seconds`.
+- On a pull request, `.github/go-test-complexity` selects the `backend` workflow's Go jobs, `go (lint)` included, like `.github/nolint-cap`, `.github/play-cap`, `.github/go-test-seconds` and `.github/go-long-files`.
 - On a pull request, `e2e/complexity-baseline.json` selects the `e2e` workflow, because it is under `e2e/`.
 - On a pull request, every `.mjs` script directly under `.github/scripts/` selects the `e2e` workflow, whose lint job lints them.
   A script in a subdirectory does not.
@@ -232,6 +232,18 @@ It prints the files and the functions too, and caps neither.
 - To go up, edit `.github/play-cap` in the same PR and say in the description why the lines cannot go to a subpackage: the reviewer sees the number change.
 - When two PRs of a train both edit the cap, the merge recounts: run `play-cap.sh` on the merged tree and write the count it prints (or `--lower`). Never add the two edits to each other.
 - Which code moves, and the import rules of the subpackages: [Play module](architecture/play/README.md#subpackages).
+
+### The length of a Go file
+
+A file holds one subject, and its name says which, so no hand-written, non-test Go file of `backend/` may pass 800 lines.
+`.github/scripts/go-file-length.sh` counts them (`wc -l`; generated files and `testdata/` left out), and the `go (lint)` job fails on one that does.
+The files in `.github/go-long-files` may be longer until they are cut, up to the length written beside each name, so none of them grows.
+
+- A file over the limit is cut by subject into files of the same package: whole declarations move, and no line of code changes.
+- A listed file that is gone or within the limit fails the check until `.github/scripts/go-file-length.sh --lower` takes its name out, so it cannot grow back.
+- A listed file that got shorter passes with a notice, and `--lower` writes the new length down.
+- `--lower` never adds a name nor raises a length. Doing either by hand is an edit that the reviewer sees; new code goes to a file of its own subject, or a function moves out of the listed one.
+- When two PRs of a train both change a listed file, the merge writes the length that the merged tree has.
 
 ### Coverage floors
 

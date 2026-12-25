@@ -16,7 +16,7 @@ import (
 // trigger the player names in their own words: the row (readied_actions) waits until the master fires it, the owner gives
 // it up (CancelReadied) or the readier's next turn starts (it is lost; ready_turn.go). The trigger and the held action are
 // the master's and the readier's player's; every other player reads that the combatant readied an action (RN-10).
-// ReadyAction runs on a takeActionFlow (combat_take_action.go) for the checks and the spend of the action Ready shares with
+// ReadyAction runs on a takeActionFlow (combat_take_action.go, combat_take_action_checks.go) for the checks and the spend of the action Ready shares with
 // TakeAction, and adds its own (ready_flow.go).
 
 // The events of a readied action.

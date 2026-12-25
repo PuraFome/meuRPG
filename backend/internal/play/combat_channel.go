@@ -21,7 +21,7 @@ import (
 
 // Channel Divinity (SRD 5.1, Cleric): Preserve Life of the Life Domain restores hit points, and Turn Undead
 // makes the undead near the cleric save or flee. Both spend the action and a use of the resource, as every feature
-// action does (combat_take_action.go); these are what each one does besides.
+// action does (combat_take_action.go, combat_take_action_perform.go); these are what each one does besides.
 const (
 	preserveLifeAction = "feature:channel-divinity-preserve-life"
 	turnUndeadAction   = "feature:channel-divinity-turn-undead"

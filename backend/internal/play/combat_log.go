@@ -806,7 +806,7 @@ func (b *logBuilder) zoneTriggered(e playdb.ListEncounterEventsRow, entry *logEn
 	return effectLine(b, e, entry)
 }
 
-// contestLine is the handler of grapple, shove, escape, Hide and Help (combat_contests.go):
+// contestLine is the handler of grapple, shove, escape, Hide and Help (combat_contests*.go):
 // a line when the event says one.
 func contestLine(b *logBuilder, _ playdb.ListEncounterEventsRow, entry *logEntry) bool {
 	b.carryRules(&entry.ev)
