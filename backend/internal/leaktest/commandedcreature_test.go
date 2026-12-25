@@ -26,6 +26,12 @@ const (
 // commandedWorld is a world in which Ana's character, a guardian, has summoned the creature and the combat is running with it.
 func commandedWorld(t *testing.T) (w *world, creatureID string) {
 	t.Helper()
+	return commandedWorldWith(t)
+}
+
+// commandedWorldWith is commandedWorld with these own attacks of the creature.
+func commandedWorldWith(t *testing.T, attacks ...*rulesv1.TableCreatureAttack) (w *world, creatureID string) {
+	t.Helper()
 	w = &world{stack: newStack(t), secrets: newSecrets(), pts: map[string]*mapsv1.MapPoint{}, puzzles: map[string]*playv1.Puzzle{}, notes: map[string]string{}}
 	w.buildPeople()
 	ctx := t.Context()
@@ -33,7 +39,7 @@ func commandedWorld(t *testing.T) (w *world, creatureID string) {
 	w.session = must(m.play.StartGameSession(ctx, rq(&playv1.StartGameSessionRequest{CampaignId: w.campaign}))).GetGameSession().GetId()
 	entry := must(m.table.CreateTableEntry(ctx, rq(&rulesv1.CreateTableEntryRequest{
 		CampaignId: w.campaign, Body: &rulesv1.CreateTableEntryRequest_TableCreature{TableCreature: &rulesv1.TableCreature{
-			NamePt: "Canhão", BaseKey: "monster:animated-armor", HitPoints: commandedHP,
+			NamePt: "Canhão", BaseKey: "monster:animated-armor", HitPoints: commandedHP, Attacks: attacks,
 			TextActions: []*rulesv1.TableCreatureTextAction{{NamePt: "Clarão", TextPt: commandedText}},
 		}},
 	}))).GetEntry()

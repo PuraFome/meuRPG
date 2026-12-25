@@ -1,6 +1,6 @@
 # Combat under fog
 
-On a map with fog on, each player receives only the NPCs their character sees now (MR-036, RN-10, RN-20; `combat_fog.go`).
+On a map with fog on, each player receives only the NPCs their character sees now (MR-036, RN-10, RN-20; `combat_fog.go`, and `combat_fog_*.go` for the events, the live messages and the cover).
 For that player, an NPC they do not see is a hidden combatant: it leaves the order, the turn, the targets, the log and the stream, and naming it is `not_found` in every call (including `EndTurn` with its `expected_combatant_id`).
 Player characters and their creatures never disappear.
 A map without fog changes nothing.
