@@ -25,8 +25,9 @@ While the caster is absent the effect has no source: it runs on its own clock an
 A player reads such an effect of a cast as from a caster they do not see, and an effect the master added by hand as the master's.
 A player who does not see the caster reads no count of the rounds only when the clock is anchored on it.
 Deleting the caster's combatant (the undo of the entry, a removal) first takes the source off those effects, and anchors on the target a clock that was anchored on the caster (`casterLeaves`).
-A carried cast keeps its combat while its caster is out of it, and its concentration goes back to it when the combat ends; only the undo of the entry gives it back before (`castsBack`).
-A player's character taken out of a combat in setup and put in again carries its spell again (`carryCasts`); an NPC put back, or anyone put back in a running fight, holds nothing.
+A carried cast keeps its combat while its caster is out of it; only the undo of the entry gives the concentration back before the combat ends (`castsBack`).
+A caster put back in the same combat holds nothing (`carryCasts`).
+When the combat ends (`endCarriedCasts`), the concentration goes back to the cast of a caster still out of it, and a cast whose caster is in it and holds nothing ends.
 A round is 6 seconds everywhere (`rules.SecondsPerRound`): seconds become `seconds / 6` rounds (rounded down, `roundsOfSeconds`) and rounds become `rounds * 6` seconds.
 `combatants` keeps what the effects leave on it, worked out again by `refreshCombatants` after every change: `conditions`, `effect_conditions`, `effect_ac_bonus`, `effect_ac_min`, `effect_climb`, `effect_speed_pct`, `effect_speed_add_ft`, `effect_no_action`, `effect_no_move`, `exhaustion_level`.
 The rolls and the speed read those, so the advantage rules see an effect's condition like any other.

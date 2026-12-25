@@ -209,14 +209,10 @@ func TestRemovingTheCasterInSetupKeepsItsSpellOnTheOthers(t *testing.T) {
 	a.wantSource(t, "in setup", blessKey, "Brisa", 2)
 	a.removeFromSetup(t, e, "Brisa")
 	a.wantSource(t, "after the cleric is removed", blessKey, "", 2)
-	e = a.mustJoinLate(t, e, a.bri)
-	a.wantSource(t, "after the cleric comes in again", blessKey, "Brisa", 2)
-	if got := byLabel(t, a.get(t, a.master), "Brisa").GetConcentrationSpell(); got != blessKey {
-		t.Errorf("Brisa concentrates on %q after coming in again, want %q", got, blessKey)
-	}
-	a.endBlessing(t, e, false)
-	if n := a.combatRows(t, blessKey); n != 0 {
-		t.Errorf("%d Bless effects after the concentration ended, want none", n)
+	a.mustJoinLate(t, e, a.bri)
+	a.wantSource(t, "after the cleric comes in again", blessKey, "", 2)
+	if got := byLabel(t, a.get(t, a.master), "Brisa").GetConcentrationSpell(); got != "" {
+		t.Errorf("Brisa concentrates on %q after coming in again, want nothing: the cast keeps its combat until it ends", got)
 	}
 }
 
@@ -430,24 +426,6 @@ func TestAnNPCCasterRemovedFromARunningFightIsNotGivenItsSpellAgain(t *testing.T
 	if n := len(a.rowsOf(t, `SELECT id::text FROM spell_casts WHERE spell_key = $1 AND status = $2`, blessKey, castActive)); n != 0 {
 		t.Errorf("%d casts of Bless are active after the combat, want none", n)
 	}
-}
-
-// In setup, a second copy of an NPC takes nothing of the cast the first one holds.
-func TestACopyOfAnNPCAddedInSetupTakesNoConcentration(t *testing.T) {
-	t.Parallel()
-	a, npc := npcCaster(t, "class:cleric", "subclass:life", blessKey)
-	e := a.start(t, plan{
-		npcs:     []*playv1.Participant{{CharacterId: npc.GetId()}},
-		npcRolls: []int{1},
-		players:  map[string]int32{"Toren": 18},
-		setup:    true,
-	})
-	holder := a.spellHolder(t, blessKey)
-	a.mustJoinLate(t, e, npc)
-	if n := len(a.rowsOf(t, `SELECT id::text FROM combatants WHERE concentration_spell = $1`, blessKey)); n != 1 {
-		t.Errorf("%d combatants concentrate on Bless, want 1", n)
-	}
-	a.wantSourceID(t, "after the second copy", blessKey, holder, 1)
 }
 
 // The cast a late caster carries has, when the combat ends, the time its effects in the fight have left.

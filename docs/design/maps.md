@@ -70,7 +70,7 @@ Computer only (768 px and up); on a phone the master pans and zooms and uses the
   With a small form half filled it is "Descartar o que você escreveu?", which names the form and offers only "Descartar mudanças" and "Continuar editando".
   The question waits while the form it names is only emptied: it goes on after a save, a discard, or when the form is closed or its subject is gone.
   A field emptied differs from what the form opened with, so it counts as typed.
-  When the open point changes from elsewhere (a reveal on the phone layout, another read of the map), the fields nobody typed in take the new values and the typed ones stay.
+  When the open point changes from elsewhere (a reveal on the phone layout, another read of the map), the point's own fields nobody typed in take the new values and the typed ones stay; an open clue or action form keeps the values it opened with.
   In the points list, "Marcar como encontrado" on another treasure with people chosen asks the same question there.
   Turning the screen keeps what was typed and the open question: the layout not on the screen stays, hidden.
 - **"Grade do mapa"** (`pages/maps/map-grid`, reached from the map and from "Iniciar combate"): when "Salvar grade" would erase something (another number of columns on a map with anything painted, or with the fog on) `app-map-ask` takes the place of the buttons, with "Mudar a grade?", the sentence of the editor's panel, "Apagar e mudar a grade" and "Voltar", which keeps the typed number and is off while the write is on its way. What is painted is read at the save; if that fails nothing is written and the page says so.

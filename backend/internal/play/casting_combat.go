@@ -32,7 +32,6 @@ import (
 // carryCasts runs when a character joins a combat (addParticipants): it fails the
 // casting that was going, carries the concentration into the combatant and puts Mage
 // Armor on it. Nothing happens for a character with no cast.
-// In setup a player's character, which has no copy, also takes back the cast this combat already carries.
 func (s *Service) carryCasts(ctx context.Context, c *combatTx, cb playdb.Combatant) error {
 	live, err := c.q.ListLiveSpellCastsOfCaster(ctx, cb.CharacterID)
 	if err != nil {
@@ -43,7 +42,7 @@ func (s *Service) carryCasts(ctx context.Context, c *combatTx, cb playdb.Combata
 		// of its turns on it and keeps concentrating (SRD 5.1, "Longer Casting Times"). Both a
 		// casting and a concentration spell are carried by the combatant, which gives them
 		// back when the combat ends.
-		if r.Concentrating && (r.CarriedEncounterID == nil || c.enc.Status == statusSetup && cb.Kind == kindPlayer && *r.CarriedEncounterID == c.enc.ID) {
+		if r.Concentrating && r.CarriedEncounterID == nil {
 			spell := r.SpellKey
 			if err := c.q.SetCombatantConcentration(ctx, playdb.SetCombatantConcentrationParams{ID: cb.ID, ConcentrationSpell: &spell}); err != nil {
 				return fmt.Errorf("carry the concentration into the combat: %w", err)
