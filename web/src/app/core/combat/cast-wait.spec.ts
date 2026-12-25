@@ -59,6 +59,14 @@ describe('castWaitState', () => {
     expect(before.of(first)).toBe(later);
   });
 
+  it("keeps the copy after the server's own failure: the cast may be stored", async () => {
+    const before = new CastBefore();
+    const [first, later] = [at(), at({}, caster({ actionUsed: true }))];
+    await sent(before, 'k', first, new ConnectError('internal', Code.Internal));
+    await sent(before, 'k', later, new CastHeld(later));
+    expect(before.of(later)).toBe(first);
+  });
+
   it.each([
     ['a refusal', refused],
     ['a cancelled rule warning', RULE_CANCELLED],

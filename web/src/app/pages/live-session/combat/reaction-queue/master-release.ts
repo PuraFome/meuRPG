@@ -97,7 +97,7 @@ export class MasterRelease {
   private readonly first: Encounter;
   /** The damages owed before this release; `null` when they could not be read, and then none found is taken for its own. */
   private owed: readonly string[] | null = [];
-  /** The combat as the answer left it: only a later one says what became of a roll that waits. */
+  /** The combat as the answer left it: only a later one says what became of the roller's own question. */
   private heldSince: Encounter | null = null;
   private reading = false;
 
