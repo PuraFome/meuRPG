@@ -18,7 +18,7 @@ internal/maps/tiles.go 1166
 internal/maps/traps_play.go 1114
 internal/platform/config/config.go 892
 internal/platform/dbtest/dbtest.go 867
-internal/play/combat_attack.go 1187
+internal/play/combat_attack.go 1180
 internal/play/combat_cast.go 1277
 internal/play/combat_events.go 1208
 internal/play/combat_groupcheck.go 1079
