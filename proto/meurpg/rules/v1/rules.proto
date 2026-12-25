@@ -2681,6 +2681,9 @@ enum DisabledReasonCode {
   DISABLED_REASON_CODE_FAMILIAR_NOT_OWNER_TURN = 117;
   // The same: the warlock has no attack of the Attack action to give up.
   DISABLED_REASON_CODE_FAMILIAR_NO_ATTACK_LEFT = 118;
+  // An attack: the weapon has the loading property (SRD 5.1, "Weapons") and shot all it may in this action, though
+  // the Attack action has attacks left.
+  DISABLED_REASON_CODE_WEAPON_LOADING = 119;
 }
 
 // BonusAttackRule is the rule that makes an attack a bonus action attack right

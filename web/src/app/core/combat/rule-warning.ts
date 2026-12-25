@@ -121,6 +121,7 @@ const ICON: ReadonlyMap<MasterRule, string> = new Map([
   [MasterRule.COMMAND_RANGE, 'straighten'],
   [MasterRule.TOTAL_COVER, 'shield'],
   [MasterRule.ATTACKS_USED, 'swords'],
+  [MasterRule.WEAPON_LOADING, 'swords'],
   [MasterRule.BONUS_ACTION_SPELL_LIMIT, 'auto_awesome'],
   [MasterRule.GRAPPLE_SIZE, 'open_in_full'],
   [MasterRule.TARGET_COUNT, 'groups'],

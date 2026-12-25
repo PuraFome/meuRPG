@@ -950,9 +950,9 @@ type Spent struct {
 	ResourcesUsed map[string]int
 }
 
-// Turn is what a combatant used in the current turn, for working out what it
-// can still do.
+// Turn is what a combatant used in the current turn, for working out what it can still do.
 type Turn struct {
+	Shots                                     []combat.Shot // statblock.ShotsInTurn: what the loading property reads
 	ActionUsed, BonusActionUsed, ReactionUsed bool
 	// Spent is what a combatant that has no vitals (an NPC) spent of its spell slots and daily uses in this
 	// combat, counted on the combatant: SlotsUsed[l-1] slots of level l, the pact slots, and the uses of each

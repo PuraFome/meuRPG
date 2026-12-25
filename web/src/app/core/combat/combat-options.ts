@@ -33,6 +33,7 @@ const REASON_TEXT: Partial<Record<DisabledReasonCode, string>> = {
   [DisabledReasonCode.REACTION_USED]: 'Reação já usada',
   // Extra Attack: the attacks of this Attack action are all made.
   [DisabledReasonCode.ATTACKS_USED]: 'Ataques desta ação já usados',
+  [DisabledReasonCode.WEAPON_LOADING]: 'Recarga: já disparou nesta ação',
   // Surto de ação: one use per turn, even with another use left.
   [DisabledReasonCode.ALREADY_USED_THIS_TURN]: 'Já usado neste turno',
   // A bonus action spell leaves no other spell this turn but a cantrip of 1 action.

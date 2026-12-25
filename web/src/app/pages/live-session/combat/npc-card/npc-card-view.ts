@@ -237,6 +237,8 @@ function turnPartOf(options: GetTurnOptionsResponse | null, attackKey: string): 
       return 'Ação bônus já usada';
     case DisabledReasonCode.ATTACKS_USED:
       return 'Ataques já feitos';
+    case DisabledReasonCode.WEAPON_LOADING:
+      return 'Recarga: já disparou';
     default:
       return '';
   }

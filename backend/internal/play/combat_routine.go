@@ -11,13 +11,13 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
-// takenInTurn reads the stat block actions the combatant used in the turn that is on (statblock.TakenInTurn).
-func takenInTurn(ctx context.Context, q *playdb.Queries, encounterID, actorID string) (map[string]int, error) {
+// readTurn reads what the combatant did in the turn that is on, as read says (statblock.TakenInTurn, ShotsInTurn).
+func readTurn[T any](ctx context.Context, q *playdb.Queries, encounterID, actorID string, read func(int, func(int) (string, string, []byte), string) (T, error)) (out T, _ error) {
 	rows, err := q.ListEncounterEvents(ctx, playdb.ListEncounterEventsParams{EncounterID: &encounterID, Limit: logEventLimit})
 	if err != nil {
-		return nil, fmt.Errorf("read what the turn did: %w", err)
+		return out, fmt.Errorf("read what the turn did: %w", err)
 	}
-	return statblock.TakenInTurn(len(rows), func(i int) (string, string, []byte) { return rows[i].ID, rows[i].Kind, rows[i].Payload }, actorID)
+	return read(len(rows), func(i int) (string, string, []byte) { return rows[i].ID, rows[i].Kind, rows[i].Payload }, actorID)
 }
 
 // attacksReplaced is how many attacks of an NPC's Multiattack the steps of its turn took the place of
@@ -38,6 +38,6 @@ func (s *Service) attacksReplaced(ctx context.Context, tx pgx.Tx, campaignID str
 	if !ok || !combat.UnevenRoutines(plan) {
 		return 0, nil
 	}
-	taken, err := takenInTurn(ctx, s.queriesIn(tx), who.EncounterID, who.ID)
+	taken, err := readTurn(ctx, s.queriesIn(tx), who.EncounterID, who.ID, statblock.TakenInTurn)
 	return combat.AttacksReplaced(plan, taken), err
 }

@@ -208,6 +208,10 @@ O mestre também pode corrigir à mão, a qualquer momento da sessão, PV, PV te
   O dono define a quantidade enquanto a ficha está aberta para edição, e o mestre a qualquer momento.
   Um tipo para o qual o personagem não tem contagem não é contado: o tiro não gasta nada até o dono ou o mestre definir uma quantidade.
   Um tipo contado em 0 recusa o tiro.
+  Uma arma com a propriedade recarga dispara uma vez numa ação, numa ação bônus ou numa reação, mesmo com Ataque Extra.
+  O Surto de Ação e a ação extra de Velocidade são ações à parte, então cada uma permite um tiro a mais.
+  Uma arma arremessada, um golpe improvisado e a infusão Disparo Repetido não têm esse limite.
+  O mestre é avisado de um tiro a mais e pode seguir mesmo assim.
   Depois que um combate termina, um minuto procurando no campo de batalha devolve metade, arredondada para baixo, das peças de cada tipo que o personagem disparou nele, uma vez para cada combate.
   Um jogador lê a munição só dos próprios personagens, e o mestre lê toda.
 - **Sintonização.**

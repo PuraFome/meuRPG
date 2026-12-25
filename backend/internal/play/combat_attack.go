@@ -586,7 +586,7 @@ func (f *attackFlow) turnEconomy(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		f.bonusKind, err = attackEconomy(f.attacker, f.sheet, f.attack, frenzy)
+		f.bonusKind, err = f.loadingEconomy(ctx, frenzy)
 		return err
 	}
 	return nil

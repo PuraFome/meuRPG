@@ -49,6 +49,7 @@ The first reason that applies wins: what the spell is, then the economy, then th
 | --- | --- | --- |
 | `ACTION_USED`, `BONUS_ACTION_USED`, `REACTION_USED` | The action, bonus action or reaction the option needs was already used. | none |
 | `ATTACKS_USED` | The Attack action made all its attacks (Extra Attack); with a single attack the code is `ACTION_USED`. | none |
+| `WEAPON_LOADING` | The weapon with loading already shot in this action, with attacks left. | none |
 | `ATTACK_ACTION_FIRST` | Flurry of Blows before the Attack action was taken with a weapon or an unarmed strike (a cantrip does not count). | none |
 | `ALREADY_USED_THIS_TURN` | A feature usable once per turn (Action Surge) was already used this turn. | none |
 | `NO_SLOT` | A spell of level 1 or higher with no free slot at its level or above (nor pact). | `min_level`: the spell's level |
