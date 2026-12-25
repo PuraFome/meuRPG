@@ -634,25 +634,32 @@ func TestPactFamiliarAttackIsNoShotOfTheWarlocksLoadingWeapon(t *testing.T) {
 			s := twoAttackWarlock()
 			s.weapons, s.warlock = []string{lightCrossbow}, [2]int32{4, 8}
 			c := newChainTable(t, s)
-			shoot := func() error {
-				_, err := c.attack(t, c.bia, c.e, "Brisa", lightCrossbow, "Goblin", d20(1))
-				return err
-			}
-			if familiarFirst {
-				c.mustFamiliar(t, 1)
-			}
-			if err := shoot(); err != nil {
-				t.Fatalf("the crossbow's shot error = %v", err)
-			}
+			steps := []func(){func() { c.mustFamiliar(t, 1) }, func() { c.mustShootCrossbow(t) }}
 			if !familiarFirst {
-				c.mustFamiliar(t, 1)
+				slices.Reverse(steps)
 			}
-			if err := shoot(); err == nil {
+			for _, step := range steps {
+				step()
+			}
+			if _, err := c.crossbow(t); err == nil {
 				t.Error("a second shot of the action was accepted")
 			}
 			if n := c.count(t, `SELECT count(*) FROM session_events WHERE kind = 'attack_rolled' AND payload->>'as_reaction' = 'true'`); n != 1 {
 				t.Errorf("attacks made as a reaction = %d, want the familiar's one", n)
 			}
 		})
+	}
+}
+
+// crossbow is Brisa's light crossbow on the goblin, a miss.
+func (c *chainTable) crossbow(t *testing.T) (*playv1.RollAttackResponse, error) {
+	t.Helper()
+	return c.attack(t, c.bia, c.e, "Brisa", lightCrossbow, "Goblin", d20(1))
+}
+
+func (c *chainTable) mustShootCrossbow(t *testing.T) {
+	t.Helper()
+	if _, err := c.crossbow(t); err != nil {
+		t.Fatalf("the crossbow's shot error = %v", err)
 	}
 }
