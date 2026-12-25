@@ -15,8 +15,8 @@ export interface ActorLog {
   readonly reactionStopped: Signal<boolean>;
   /** The d6 rolled for the creature at the start of its turn (a Recharge action it had spent). */
   readonly rechargeRolls: Signal<RechargeRoll[]>;
-  /** The attacks they made this round: what the card's Multiattack goes on from. */
-  readonly attacksLogged: Signal<LoggedAttack[]>;
+  /** The attacks they made this round: what the card's Multiattack goes on from. `null` while the log is not read (no round). */
+  readonly attacksLogged: Signal<LoggedAttack[] | null>;
 }
 
 export function actorLogOf(
@@ -27,6 +27,8 @@ export function actorLogOf(
   return {
     reactionStopped: computed(() => stoppedByReaction(rounds(), actorId())),
     rechargeRolls: computed(() => rechargeRolls(rounds(), round(), actorId())),
-    attacksLogged: computed(() => attacksLogged(rounds(), round(), actorId())),
+    attacksLogged: computed(() =>
+      rounds().length > 0 ? attacksLogged(rounds(), round(), actorId()) : null,
+    ),
   };
 }

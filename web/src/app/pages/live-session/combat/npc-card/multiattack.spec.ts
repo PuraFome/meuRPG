@@ -8,7 +8,7 @@ import {
   CreatureSchema,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { nextPartKey, routinesOf } from './multiattack';
-import { attacksKnown } from './routine-attacks';
+import { attacksKnown, RoutineMemory } from './routine-attacks';
 
 const part = (name: string, count = 1, kind = 'melee', countText = '') => ({
   name,
@@ -151,5 +151,85 @@ describe('attacksKnown: what the log and the card know of the turn', () => {
     const log = [line('2', 'claw'), line('1', 'tail')];
     expect(attacksKnown(log, 1)).toEqual(['claw']);
     expect(attacksKnown(log, 0)).toEqual([]);
+  });
+});
+
+/** What happens between two rolls: the card reads the log, the options (the server's count), both or neither. */
+const BETWEEN = [[], ['log'], ['options'], ['log', 'options']] as const;
+type Read = (typeof BETWEEN)[number];
+
+/** Every way of reading before, between and after `rolls` rolls. */
+function everyOrder(rolls: number): Read[][] {
+  let orders: Read[][] = [[]];
+  for (let gap = 0; gap <= rolls; gap++) {
+    orders = orders.flatMap((order) => BETWEEN.map((read) => [...order, read]));
+  }
+  return orders;
+}
+
+/** One turn: each roll is a line the server adds; the card sees only what it last read. The log is read at the end. */
+function play(keys: readonly string[], order: readonly Read[], older: readonly string[]) {
+  const memory = new RoutineMemory();
+  let server = older.map((key, i) => ({ id: `old-${i}`, key }));
+  let count = 0;
+  let lines: typeof server = [];
+  let made = 0;
+  let logRead = false;
+  const read = (reads: Read) => {
+    for (const what of reads) {
+      if (what === 'log') {
+        lines = server;
+        logRead = true;
+      } else {
+        made = count;
+      }
+    }
+  };
+  keys.forEach((key, i) => {
+    read(order[i]);
+    const seen = { lines, made, logRead: logRead && lines.length > 0 };
+    server = [{ id: `line-${i}`, key }, ...server];
+    count++;
+    memory.rolled('npc', key, seen);
+  });
+  read(order[keys.length]);
+  read(['log']);
+  return memory.known('npc', lines, made);
+}
+
+describe('RoutineMemory: every order of roll, log read and options read', () => {
+  const routine = (...parts: [string, number][]) =>
+    parts.map(([key, count]) => ({ name: key, count, attackKey: key }));
+  const xorn = routine(['claw', 3], ['bite', 1]);
+  const marilith = routine(['longsword', 6], ['tail', 1]);
+  const times = (key: string, n: number) => Array<string>(n).fill(key);
+
+  it.each([
+    ['the xorn after one claw', xorn, times('claw', 1), [], 'claw'],
+    ['the xorn after two claws', xorn, times('claw', 2), [], 'claw'],
+    ['the xorn after three claws', xorn, times('claw', 3), [], 'bite'],
+    ['the xorn, a claw of earlier in the round', xorn, times('claw', 2), ['claw'], 'claw'],
+    ['the xorn, a tail of earlier in the round', xorn, times('claw', 2), ['tail'], 'claw'],
+    ['the marilith after four longswords', marilith, times('longsword', 4), [], 'longsword'],
+  ])('%s: each roll is known once', (_name, parts, keys, older, next) => {
+    const wrong = everyOrder(keys.length).filter((order) => {
+      const known = play(keys, order, older);
+      // An older line of the round may stay known until the count says it is not of this turn.
+      const mine = known.filter((k) => keys.includes(k));
+      return mine.length !== keys.length || nextPartKey(parts, known) !== next;
+    });
+    expect(wrong.slice(0, 3)).toEqual([]);
+  });
+
+  it('matches two rolls of the same attack to their two lines, the log read between them', () => {
+    const log = [
+      { id: '2', key: 'claw' },
+      { id: '1', key: 'claw' },
+    ];
+    const rolls = [
+      { key: 'claw', before: new Set<string>() },
+      { key: 'claw', before: new Set(['1']) },
+    ];
+    expect(attacksKnown(log, 2, rolls, { ids: new Set(), made: 0 })).toEqual(['claw', 'claw']);
   });
 });

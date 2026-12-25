@@ -5,6 +5,8 @@ import type { LoggedAttack } from '../../../../core/combat/combat-derived';
 /** What the card knows when a roll is sent: the creature's lines of the log and the server's count of this turn. */
 export interface Seen {
   readonly lines: readonly LoggedAttack[];
+  /** The log was read: without it `lines` says nothing of what is older than the roll. */
+  readonly logRead: boolean;
   readonly made: number;
 }
 
@@ -14,18 +16,19 @@ export interface SentRoll {
   readonly before: ReadonlySet<string>;
 }
 
-/** Where the turn stood at its first roll on the card. */
+/** Where the turn stood at its first roll on the card sent with the log read. */
 export interface TurnStart {
   readonly ids: ReadonlySet<string>;
   readonly made: number;
 }
 
 /**
- * The keys of the attacks a creature made this turn, as far as the log and the card know. A roll is not in the log yet
- * until a line with a new id and its key is there, one line for each roll; then the log alone speaks. The log (`logged`,
- * newest first) marks no start of a turn. After a roll on the card, the turn's lines are every line that came after the
- * first one (`since`), so a log read ahead of the server's count takes no attack back, and as many older ones as the
- * count had then. With no roll, they are the newest lines, as many as the count `made`.
+ * The keys of the attacks a creature made this turn, as far as the log and the card know. Each roll, in the order they
+ * were sent, takes the oldest line of its key that is new to it and that no earlier roll took; a roll with no such line
+ * is not in the log yet. The log (`logged`, newest first) marks no start of a turn. With `since`, the turn's lines are
+ * every line that came after it, so a log read ahead of the server's count takes no attack back, and as many older ones
+ * as the count had then. Without it they are the newest lines, as many as the count `made`. Every roll is known once,
+ * whether or not the line it took is one of those.
  */
 export function attacksKnown(
   logged: readonly LoggedAttack[],
@@ -34,21 +37,39 @@ export function attacksKnown(
   since: TurnStart | null = null,
 ): string[] {
   const claimed = new Set<string>();
-  const waiting = rolls.filter((roll) => {
-    const line = logged.find(
+  const waiting: string[] = [];
+  const inLog: string[] = [];
+  const oldestFirst = [...logged].reverse();
+  for (const roll of rolls) {
+    const line = oldestFirst.find(
       (l) => l.key === roll.key && !roll.before.has(l.id) && !claimed.has(l.id),
     );
     if (line) {
       claimed.add(line.id);
+      inLog.push(roll.key);
+    } else {
+      waiting.push(roll.key);
     }
-    return !line;
-  });
+  }
   let lines = logged.slice(0, made);
   if (since) {
     const older = logged.filter((l) => since.ids.has(l.id)).slice(0, Math.min(since.made, made));
     lines = [...logged.filter((l) => !since.ids.has(l.id)), ...older];
   }
-  return [...waiting.map((r) => r.key), ...lines.map((l) => l.key)];
+  const keys = lines.map((l) => l.key);
+  return [...waiting, ...missingFrom(keys, inLog), ...keys];
+}
+
+/** The keys of `wanted` that `keys` has no entry for, one entry for each. */
+function missingFrom(keys: readonly string[], wanted: readonly string[]): string[] {
+  const missing = [...wanted];
+  for (const key of keys) {
+    const at = missing.indexOf(key);
+    if (at >= 0) {
+      missing.splice(at, 1);
+    }
+  }
+  return missing;
 }
 
 interface CreatureTurn {
@@ -83,7 +104,7 @@ export class RoutineMemory {
     const before = new Set(seen.lines.map((l) => l.id));
     this.set(id, {
       hand: '',
-      since: turn.since ?? { ids: before, made: seen.made },
+      since: turn.since ?? (seen.logRead ? { ids: before, made: seen.made } : null),
       rolls: [...turn.rolls, { key, before }],
     });
   }

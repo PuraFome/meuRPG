@@ -163,8 +163,8 @@ export class NpcCard {
   readonly reactionStopped = input(false);
   /** The d6 the server rolled for this creature at the start of its turn (a Recharge action it had spent), from the log. */
   readonly rechargeRolls = input<readonly RechargeRoll[]>([]);
-  /** The attacks this one made this round, newest first (from the log: no reaction, no undone one). */
-  readonly attacksLogged = input<readonly LoggedAttack[]>([]);
+  /** The attacks this one made this round, newest first (from the log: no reaction, no undone one); `null` while the log is not read. */
+  readonly attacksLogged = input<readonly LoggedAttack[] | null>(null);
   /** The page's own call (the turn passing) is in flight. */
   readonly turnBusy = input(false);
   /** The combat is played without a map (RN-25): movement is a number. The opportunity offer is in "Mais ações" with a map too. */
@@ -441,8 +441,8 @@ export class NpcCard {
       this.key = newKey();
       this.dups.succeeded(target);
       this.state().apply(res.encounter);
+      this.turn.rolled(attackerId, a.key, seen, res.roll);
       if (this.subject().id === attackerId) {
-        this.turn.rolled(a.key, seen);
         this.last.set({ roll: res.roll, pending: res.pending ?? null, subject: attackerId });
       }
       const show = attackShow(a, res.roll);

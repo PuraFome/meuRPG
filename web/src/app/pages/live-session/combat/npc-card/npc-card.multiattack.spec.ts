@@ -94,6 +94,18 @@ type Off = 'ACTION_USED' | 'ATTACKS_USED';
 
 const rollAttack = vi.fn(async () => ({ encounter: undefined, roll: {}, pending: null }));
 
+/** The next roll's answer waits for the returned call. */
+function heldAnswer(): () => void {
+  let answer!: () => void;
+  rollAttack.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        answer = () => resolve({ encounter: undefined, roll: {}, pending: null });
+      }),
+  );
+  return () => answer();
+}
+
 async function open(
   block: Creature | null,
   names: [string, string][],
@@ -555,5 +567,66 @@ describe('NpcCard: the next attack of the routine', () => {
     fixture.componentRef.setInput('subject', of('npc'));
     await settle(fixture);
     expect(chosen(root)).toBe('basic:1');
+  });
+
+  const vampire = (): Creature =>
+    create(CreatureSchema, {
+      actions: [
+        act('Multiattack', 'Ataques múltiplos', false, [[part('Unarmed Strike'), part('Bite')]]),
+        act('Unarmed Strike', 'Golpe desarmado', true),
+        act('Bite', 'Mordida', true),
+      ],
+    });
+
+  it('a bite rolled before the log is read, after a legendary unarmed strike, goes on to the unarmed strike', async () => {
+    const names: [string, string][] = [
+      ['basic:0', 'Golpe desarmado'],
+      ['basic:1', 'Mordida'],
+    ];
+    const { fixture, root } = await open(vampire(), names, 2, 2);
+    await pick(fixture, 'basic:1');
+    const answer = heldAnswer();
+    const card = fixture.componentInstance as unknown as { rollApp(): Promise<void> };
+    const rolling = card.rollApp();
+    // The log is read while the answer is on its way, before the options that count the bite.
+    await logged(fixture, ['basic:1', 'basic:0']);
+    answer();
+    await rolling;
+    await settle(fixture);
+    expect(chosen(root)).toBe('basic:0');
+    await counted(fixture, names, 2, 1);
+    expect(chosen(root)).toBe('basic:0');
+  });
+
+  it('a roll held for a reaction is not made yet: the card stays, and the log says when it is', async () => {
+    rollAttack.mockResolvedValueOnce({
+      encounter: undefined,
+      roll: { heldForReaction: true },
+      pending: null,
+    });
+    const { fixture, root } = await open(gargoyle(), PAIR, 2, 2);
+    await roll(fixture);
+    await counted(fixture, PAIR, 2, 2);
+    expect(chosen(root)).toBe('basic:0');
+    await counted(fixture, PAIR, 2, 1);
+    await logged(fixture, ['basic:0']);
+    expect(chosen(root)).toBe('basic:1');
+  });
+
+  it('in a joint turn an answer that arrives after a switch spends the pick of the creature that rolled', async () => {
+    const { fixture, root } = await open(gargoyle(), PAIR, 2, 2);
+    await pick(fixture, 'basic:1');
+    const answer = heldAnswer();
+    const card = fixture.componentInstance as unknown as { rollApp(): Promise<void> };
+    const rolling = card.rollApp();
+    const of = (id: string) =>
+      combatant({ id, label: id, bestiaryCreatureKey: 'monster:gargoyle' });
+    fixture.componentRef.setInput('subject', of('other'));
+    await settle(fixture);
+    answer();
+    await rolling;
+    fixture.componentRef.setInput('subject', of('npc'));
+    await counted(fixture, PAIR, 2, 1);
+    expect(chosen(root)).toBe('basic:0');
   });
 });

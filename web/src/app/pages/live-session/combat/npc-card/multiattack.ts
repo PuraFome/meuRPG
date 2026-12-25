@@ -197,8 +197,8 @@ export class MultiattackTurn {
       readonly economy: () =>
         { attacksPerAction: number; attacksLeft: number; attacksReplaced?: number } | undefined;
       readonly actionUsed: () => boolean;
-      /** The attacks it made this round, newest first, from the log. */
-      readonly logged: () => readonly LoggedAttack[];
+      /** The attacks it made this round, newest first, from the log; `null` while the log is not read. */
+      readonly logged: () => readonly LoggedAttack[] | null;
       readonly round: () => number;
       /** The attack the card shows, and what starts again when it moves to another. */
       readonly shown: WritableSignal<string>;
@@ -225,7 +225,7 @@ export class MultiattackTurn {
     this.next = computed(() => {
       const routine = this.routine();
       return routine && !this.routineDone()
-        ? nextPartKey(routine.parts, this.memory.known(card.id(), card.logged(), this.made()))
+        ? nextPartKey(routine.parts, this.memory.known(card.id(), card.logged() ?? [], this.made()))
         : '';
     });
     this.underWay = computed(() =>
@@ -264,12 +264,18 @@ export class MultiattackTurn {
 
   /** What a roll sent now has to remember (`rolled`). */
   seen(): Seen {
-    return { lines: this.card.logged(), made: this.made() };
+    const lines = this.card.logged();
+    return { lines: lines ?? [], logRead: lines !== null, made: this.made() };
   }
 
-  /** An attack was rolled on the card. */
-  rolled(key: string, seen: Seen): void {
-    this.memory.rolled(this.card.id(), key, seen);
+  /**
+   * The creature `id` rolled an attack on the card: it may no longer be the one the card shows. A roll held for a reaction
+   * is not made yet: the log and the count say when it is.
+   */
+  rolled(id: string, key: string, seen: Seen, roll?: { readonly heldForReaction: boolean }): void {
+    if (!roll?.heldForReaction) {
+      this.memory.rolled(id, key, seen);
+    }
   }
 
   /** "Encerrar os ataques": the rest of the routine is not made; the action counts as used. */
