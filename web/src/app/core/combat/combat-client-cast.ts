@@ -5,6 +5,7 @@ import {
   type PreviewSpellAreaResponse,
   type PreviewSpellZoneMoveResponse,
 } from '../../../gen/meurpg/play/v1/combat_pb';
+import { CastHeld } from './cast-wait';
 import { type CombatClientBase } from './combat-client-base';
 import {
   type AttackDie,
@@ -95,6 +96,10 @@ export class CombatCastCalls {
       // nothing was spent.
       throw new HeldRollAsked(asked, need(res.encounter, 'CastSpell'));
     }
+    if (res.encounter && !res.cast) {
+      // Somebody may answer the cast first: nothing was spent, and the sheet waits.
+      throw new CastHeld(res.encounter);
+    }
     return {
       encounter: need(res.encounter, 'CastSpell'),
       cast: need(res.cast, 'CastSpell'),
@@ -131,6 +136,9 @@ export class CombatCastCalls {
       idempotencyKey: key,
       ...confirmedBody(confirmedRules),
     });
+    if (res.encounter && !res.cast) {
+      throw new CastHeld(res.encounter);
+    }
     return {
       encounter: need(res.encounter, 'CastSpell'),
       cast: need(res.cast, 'CastSpell'),
