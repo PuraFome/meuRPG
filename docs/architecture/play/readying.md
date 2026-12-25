@@ -282,7 +282,7 @@ The cast waits for the windows any cast opens (Counterspell), with the READIED w
 A spell attack's d20 held for a die waits the same way, and the master's window reads `answer_now` false.
 A countered release is the use: the row is `fired`, the reaction spent, the concentration ended and the slot lost.
 A refused release spends nothing and the window stays open.
-The window carries `opened_at` and `open_ms` while it may pass by itself ([the start of a wait](reactions.md#the-start-of-a-wait)): none while the use is held for other reactions, and when the held action is dropped the window's wait starts again at that moment.
+The window carries `opened_at` and `open_ms` while it may pass by itself ([the start of a wait](reactions.md#the-start-of-a-wait)): none while the use is held for other reactions or waits for a die question, and when the held action or the unanswered question is dropped the window's wait starts again at that moment.
 When a d20 kept for a question is refused for good (for a readied use, also when its target is not found), the question ends too and the Inspiração comes back (see [held rolls](held-rolls.md#a-rerun-that-fails)).
 The readier's player sets the mark on entering the map (`MarkReactionRolling`) and clears it on going back (the same call with `clear`).
 The first set, or the master's call, starts one wait of 120 s, and no later set, clear or call restarts it.

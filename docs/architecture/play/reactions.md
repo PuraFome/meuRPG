@@ -383,18 +383,21 @@ A creature's die leaves out only the offer that its held attack answers.
 ## The start of a wait
 
 `reaction_windows.created_at` is the moment a window's turn to be answered came, not only when the row was made.
-Three writes set it, all with the service's clock:
+Six writes set it, all with the service's clock:
 
 - `InsertReactionWindow`, when the window opens;
 - `ReopenReactionWindow`, when an undo opens it again;
-- `RestartReactionWindowsAfter`, called by `closeWindow`: the open windows of the group after the closed one (`seq`, which alone orders them) wait from now.
+- `RestartReactionWindowsAfter`, called by `closeWindow`: the open windows of the group after the closed one (`seq`, which alone orders them) wait from now;
+- `KeepAnsweredWindowsOfLeaver`, when a combatant is deleted: in a group whose first open window was its own (the foreign key deletes that one), the other open windows wait from now;
+- `SetReactionHoldState`, when a held action is dropped: the actor's READIED window, which took no answer while the action was held, is asked again;
+- `DeleteInspirationHold`, when the unanswered die question of an attack's roll is dropped (the roller's READIED window the same way).
 
-`SetReactionHoldState` writes it too when a held action is dropped: the actor's READIED window, which took no answer while the action was held, is asked again from that moment.
 `unanswered` (the 10 s before a question comes to the master) counts from it.
-An opportunity offer keeps `created_at`, which orders the offers; a pending offer's `answered_at` is when an undo or a dropped held action put it back, and its wait starts at `answered_at`, else at `created_at`.
+An opportunity offer keeps `created_at`, which orders the offers; a pending offer's `answered_at` is when an undo, a dropped held action or a dropped die question of its attack put it back, and its wait starts at `answered_at`, else at `created_at`.
 
 The read sends `opened_at` (that moment) and `open_ms` (how long ago, on the server's clock, as `waited_ms` is for `wait_began_at`) with a window that passes by itself, to the master and to the player it asks, and to nobody else.
-Which windows pass is `autopass.Facts.Opened` (`play/autopass`): an optional reaction or an opportunity attack of a player's character whose turn has come, never a saving throw, a contest, the master's check, a second step, a quiet window, a hidden creature's window or one whose action waits for other reactions.
+Which windows pass is `autopass.Facts.Opened` (`play/autopass`): an optional reaction of a player's character whose turn has come, never a saving throw, a contest, the master's check, a second step, a quiet window, a hidden creature's window or one whose action waits for other reactions or for a die.
+An opportunity offer passes when its reactor is a player's character or a player's creature, also when the mover was hidden after the move (no player reads that offer then; the master does, and passes it); it has no start while its attack waits.
 A table test names every kind of `rules/reaction`, so a new kind has to say which it is.
 A window reopened with its die marked keeps `wait_began_at`, which may then be older than `opened_at`: the wait for the die counts from the later of the two.
 
@@ -421,7 +424,7 @@ The server records a pass that came alone: the master's call with the window's a
 It tells it, with the closed window, to the master and the window's reactor alone.
 The screens say "Passou sozinho" from that record, never from their own clock.
 The player's sheets count from the same two fields; their client never answers by itself.
-The same clock passes the opportunity attack offers a player's character answers (`core/combat/auto-pass.ts`, with `SkipOpportunity`), from the offer's own `REACTION_KIND_OPPORTUNITY` entry.
+The same clock passes the opportunity attack offers a player answers, for their character or their creature (`core/combat/auto-pass.ts`, with `SkipOpportunity`), from the offer's own `REACTION_KIND_OPPORTUNITY` entry.
 It leaves out an offer whose attack was made and waits, on the reactor's own question or on a window of that roll.
 
 **The player is rolling.** A physical die takes longer than 30 s to find, roll and type, so when a player taps "Usar" on an optional reaction and moves to the die step, their screen calls `MarkReactionRolling` (the reactor's player alone; others get `permission_denied`).

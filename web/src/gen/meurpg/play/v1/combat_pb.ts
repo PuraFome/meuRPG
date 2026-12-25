@@ -15119,12 +15119,15 @@ export type ReactionWindow = Message<"meurpg.play.v1.ReactionWindow"> & {
   holdsNothing: boolean;
 
   /**
-   * When the window's turn to be answered came: it was opened, opened again by an undo, or the window before it in the group
-   * closed (an opportunity offer: opened, or put back by an undo). Read by the master and by the player the window asks, of
-   * their own window alone. Unset for everybody else, for a window whose turn has not come or whose action waits for other
-   * reactions, and for a window that never passes by itself (a saving throw, a contest, the master's check, a second step,
-   * an NPC's or a hidden creature's window). With `wait_began_at`, a die being rolled counts from the later of the two.
-   * The key of the automatic pass is made of the window's id and this moment.
+   * When the window's turn to be answered came: it was opened, opened again by an undo, the window before it in the group
+   * closed or its reactor left, or the held attack or the die question it waited for was dropped (an opportunity offer:
+   * opened, put back by an undo, or freed by such a drop). Read by the master and by the player the window asks, of their
+   * own window alone. Unset for everybody else, for a window whose turn has not come or whose action waits for other
+   * reactions or a die, and for a window that never passes by itself (a saving throw, a contest, the master's check, a
+   * second step, a quiet window, the window of an NPC, of a player's creature or of a hidden creature's trigger). An
+   * opportunity offer of a player's creature does have it, also when the mover was hidden after the move (the master alone
+   * reads that offer then). With `wait_began_at`, a die being rolled counts from the later of the two. The key of the
+   * automatic pass is made of the window's id and this moment.
    *
    * @generated from field: google.protobuf.Timestamp opened_at = 47;
    */
