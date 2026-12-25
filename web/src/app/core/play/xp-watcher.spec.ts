@@ -242,4 +242,31 @@ describe('XpWatcher (E7-10)', () => {
     expect(onVitals).toHaveBeenCalledWith({ characterId: 'char-2', revision: 4 });
     watcher.follow(null, vi.fn());
   });
+
+  it('tells the combat callback on every `ready`, the first included, and on `encounter_changed`, and that it is over when the session ends', async () => {
+    const onCombat = vi.fn();
+    const watcher = TestBed.inject(XpWatcher);
+    watcher.follow(
+      'camp-1',
+      vi.fn(),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      onCombat,
+    );
+    await nextTurn();
+    calls[0].push({ kind: 'ready' });
+    calls[0].push({ kind: 'xpChanged' });
+    await nextTurn();
+    expect(onCombat.mock.calls).toEqual([[false]]);
+    calls[0].push({ kind: 'encounterChanged', encounterId: 'enc-1', revision: 3 });
+    calls[0].push({ kind: 'ready' });
+    await nextTurn();
+    expect(onCombat.mock.calls).toEqual([[false], [false], [false]]);
+    calls[0].push({ kind: 'ended' });
+    await nextTurn();
+    expect(onCombat).toHaveBeenLastCalledWith(true);
+  });
 });
