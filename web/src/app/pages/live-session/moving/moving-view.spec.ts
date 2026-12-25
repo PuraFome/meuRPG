@@ -52,7 +52,10 @@ describe('MovingView ("Mover Brisa" with the map, on a phone)', () => {
               mine: true,
               ...centerOf(places.brisa[0], places.brisa[1], grid),
             }),
-            mapToken('tor', 'Tor', { mapId: 'm1', ...centerOf(places.tor[0], places.tor[1], grid) }),
+            mapToken('tor', 'Tor', {
+              mapId: 'm1',
+              ...centerOf(places.tor[0], places.tor[1], grid),
+            }),
           ],
         }) as unknown as GetMapResponse,
     );
