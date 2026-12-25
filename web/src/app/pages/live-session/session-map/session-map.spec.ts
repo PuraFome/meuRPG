@@ -1,6 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { MatBottomSheet } from '@angular/material/bottom-sheet';
-import { MatDialog } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,7 +17,7 @@ import { SessionMap } from './session-map';
 import { TokenMover } from '../../../core/maps/token-mover';
 import { MapMoveStop } from '../../../../gen/meurpg/maps/v1/maps_pb';
 import { NOTICE_MS } from '../player-move/player-move';
-import { Subject } from 'rxjs';
+import { focusBackFromMoving } from '../moving/moving';
 
 describe('SessionMap moving tokens outside combat (B2)', () => {
   async function mount() {
@@ -459,7 +457,6 @@ describe('SessionMap, the player on a phone (C5-01)', () => {
 });
 
 describe('SessionMap, "Mover" in the phone\'s map card with no scene open (#1645)', () => {
-  const sheetOpen = vi.fn();
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
@@ -510,10 +507,6 @@ describe('SessionMap, "Mover" in the phone\'s map card with no scene open (#1645
       () => 'camp-1',
       () => false,
     );
-    const closed = new Subject<undefined>();
-    sheetOpen
-      .mockReset()
-      .mockReturnValue({ afterClosed: () => closed, afterDismissed: () => closed });
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -521,8 +514,6 @@ describe('SessionMap, "Mover" in the phone\'s map card with no scene open (#1645
         { provide: LiveSessionSource, useValue: {} },
         { provide: SceneClient, useValue: {} },
         { provide: LightPresets, useValue: { list: async () => [] } },
-        { provide: MatDialog, useValue: { open: sheetOpen } },
-        { provide: MatBottomSheet, useValue: { open: sheetOpen } },
       ],
     });
     const fixture = TestBed.createComponent(SessionMap);
@@ -546,13 +537,7 @@ describe('SessionMap, "Mover" in the phone\'s map card with no scene open (#1645
       await state.refresh();
       fixture.detectChanges();
     };
-    /** What the sheet does when it closes, and the render that follows. */
-    const closeSheet = async () => {
-      closed.next(undefined);
-      await fixture.whenStable();
-      fixture.detectChanges();
-    };
-    return { fixture, el, mover, master, moveTokens, closed, takeToken, closeSheet };
+    return { fixture, el, mover, master, moveTokens, takeToken };
   }
 
   const text = (e: Element | null | undefined) => {
@@ -630,14 +615,12 @@ describe('SessionMap, "Mover" in the phone\'s map card with no scene open (#1645
     expect(text(el.querySelector('.map-row .pm__line'))).toContain('Use “Mover Duda”.');
   });
 
-  it('state 5, the master takes the moving back: the notice, no "Mover", and the open sheet closes without moving', async () => {
+  it('state 5, the master takes the moving back: the notice, no "Mover", and the choice goes without moving', async () => {
     vi.useFakeTimers();
     const { el, fixture, master, mover, moveTokens } = await mount();
     el.querySelector<HTMLButtonElement>('.map-row .pm__go')!.click();
     fixture.detectChanges();
-    const data = sheetOpen.mock.calls[0][1].data;
     await master(false);
-    expect(data.canMove()).toBe(false);
     expect(mover.selected()).toEqual([]);
     expect(moveTokens).not.toHaveBeenCalled();
     expect(text(el.querySelector('.map-row .pm__line--notice'))).toBe(
@@ -650,12 +633,13 @@ describe('SessionMap, "Mover" in the phone\'s map card with no scene open (#1645
     expect(text(el.querySelector('.map-row .pm__line'))).toBe('O mestre move os tokens agora.');
   });
 
-  it('state 6, a touch on "Mover Duda" opens today\'s sheet with her token chosen', async () => {
+  it('state 6, a touch on "Mover Duda" asks for the view with her token chosen', async () => {
     const { el, fixture, mover } = await mount();
+    const asked = vi.fn();
+    fixture.componentInstance.moveView.subscribe(asked);
     el.querySelector<HTMLButtonElement>('.map-row .pm__go')!.click();
     fixture.detectChanges();
-    expect(sheetOpen).toHaveBeenCalledTimes(1);
-    expect(sheetOpen.mock.calls[0][1].data.name).toBe('Duda');
+    expect(asked).toHaveBeenCalledTimes(1);
     expect(mover.selected()).toEqual(['duda']);
     expect(el.querySelector('app-token-move-panel')).toBeNull();
   });
@@ -715,56 +699,56 @@ describe('SessionMap, "Mover" in the phone\'s map card with no scene open (#1645
     expect(lookOfMover(el)).toEqual([false, false]);
   });
 
-  /** "Mover Duda" focused and touched: the sheet is up. */
-  const openMoveSheet = (el: HTMLElement, fixture: { detectChanges(): void }) => {
-    const go = el.querySelector<HTMLButtonElement>('.pm__go')!;
-    go.focus();
-    go.click();
-    fixture.detectChanges();
-    return sheetOpen.mock.calls[0][1].data as { canMove(): boolean };
+  /** What `Moving` does with the board when its view closes. */
+  const viewClosed = (el: HTMLElement) => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    focusBackFromMoving(el);
   };
 
-  it('when the sheet closes the focus is back on "Mover Duda"', async () => {
-    const { el, fixture, closeSheet } = await mount();
-    openMoveSheet(el, fixture);
-    await closeSheet();
+  it('when the view closes the focus is back on "Mover Duda"', async () => {
+    const { el } = await mount();
+    viewClosed(el);
     expect(document.activeElement).toBe(el.querySelector('.pm__go'));
   });
 
-  it("when the master takes the moving back, the focus after the sheet is on the card's heading", async () => {
-    const { el, fixture, master, closeSheet } = await mount();
-    openMoveSheet(el, fixture);
+  it("when the master takes the moving back, the focus is on the card's heading", async () => {
+    const { el, master } = await mount();
     await master(false);
-    await closeSheet();
+    viewClosed(el);
     expect(document.activeElement).toBe(el.querySelector('#session-map-heading'));
   });
 
   it('in the scene\'s "Mapa" tab, with no heading, the focus goes to the line that says who moves', async () => {
-    const { el, fixture, master, closeSheet } = await mount({ inTab: true });
-    openMoveSheet(el, fixture);
+    const { el, master } = await mount({ inTab: true });
     await master(false);
-    await closeSheet();
+    viewClosed(el);
     expect(document.activeElement).toBe(el.querySelector('.pm__line'));
   });
 
   it('in the "Mapa" tab, when the token leaves the map, the focus goes to the map\'s section', async () => {
-    const { el, fixture, takeToken, closeSheet } = await mount({ inTab: true });
-    openMoveSheet(el, fixture);
+    const { el, takeToken } = await mount({ inTab: true });
     await takeToken('duda');
-    await closeSheet();
+    viewClosed(el);
     expect(el.querySelector('app-player-move')).toBeNull();
     expect(document.activeElement).toBe(el.querySelector('section.map'));
   });
 
-  it('when the token leaves the map with the sheet open, the sheet closes without moving', async () => {
-    const { el, fixture, takeToken, closeSheet, mover, moveTokens } = await mount();
-    const data = openMoveSheet(el, fixture);
-    expect(data.canMove()).toBe(true);
+  it("when the token leaves the map, the focus is on the card's heading and nothing was moved", async () => {
+    const { el, takeToken, moveTokens } = await mount();
     await takeToken('duda');
-    expect(data.canMove()).toBe(false);
-    await closeSheet();
-    expect(mover.selected()).toEqual([]);
+    viewClosed(el);
     expect(moveTokens).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(el.querySelector('#session-map-heading'));
+  });
+
+  it('a move that ended after the view closed is said by the card', async () => {
+    const { el, fixture, mover } = await mount();
+    mover.pick('duda');
+    mover.tap({ xBp: 5000, yBp: 2000 });
+    const going = mover.move();
+    mover.late.set(true); // the view closed while it was on its way
+    await going;
+    fixture.detectChanges();
+    expect(el.querySelector('app-late-move [role="status"] .mr-notice--success')).not.toBeNull();
   });
 });

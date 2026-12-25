@@ -341,4 +341,21 @@ describe('TokenMover', () => {
     );
     expect(mover.busy()).toBe(false);
   });
+
+  it('"Tirar a escolha" drops the destination and the last words, and keeps the token chosen', async () => {
+    const { mover, at } = await setup();
+    mover.pick('tor');
+    mover.tap(at(8, 5));
+    mover.drop();
+    expect(mover.target()).toBeNull();
+    expect(mover.selected()).toEqual(['tor']);
+  });
+
+  it('a late move is forgotten with the next choice', async () => {
+    const { mover, at } = await setup();
+    mover.pick('tor');
+    mover.late.set(true);
+    mover.tap(at(8, 5));
+    expect(mover.late()).toBe(false);
+  });
 });
