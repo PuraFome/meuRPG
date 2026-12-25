@@ -155,9 +155,10 @@ func (e *logEntry) forViewer(v combatViewer, byID map[string]playdb.Combatant) (
 	return &cp, true
 }
 
-// casterLine says the line is of an effect added, changed or ended, whose actor is the caster.
+// casterLine says the line is of an effect added, changed or ended by its caster, on others than the caster alone.
 func (e *logEntry) casterLine() bool {
-	return e.kind == playv1.CombatLogKind_COMBAT_LOG_KIND_EFFECT && e.ev.Lasting != nil && slices.Contains([]string{"added", "duration", "ended"}, e.ev.Lasting.Change)
+	return e.kind == playv1.CombatLogKind_COMBAT_LOG_KIND_EFFECT && e.ev.Lasting != nil && slices.Contains([]string{"added", "duration", "ended"}, e.ev.Lasting.Change) &&
+		!slices.Equal(e.ev.Lasting.Targets, []string{e.ev.Actor})
 }
 
 // sawCaster says a player reads such a caster: their own creature, or one they saw when the line was written.
