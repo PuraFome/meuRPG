@@ -71,6 +71,8 @@ describe('SceneActions ("Ações e rolagens", C3-01)', () => {
     const { el } = setup(scene);
     const tags = rows(el).map((r) => flat(r.querySelector('.mr-tag')) ?? '');
     expect(tags).toEqual(['Pela audição ou pelo olfato', '', '', '', '']);
+    // The tag does not touch the words before it on the line.
+    expect(rows(el)[0].querySelector('.sa__line')!.textContent).toMatch(/tentativa\s+Pela/);
   });
 
   describe('the eye of an action (RN-10)', () => {
