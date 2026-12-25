@@ -3,8 +3,6 @@ package play
 import (
 	"testing"
 
-	"connectrpc.com/connect"
-
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
@@ -143,14 +141,12 @@ func TestHealOutsideCombatEndsTheEffectThatBlinds(t *testing.T) {
 func TestHealFromOutsideTheFightCuresWhoFightsInIt(t *testing.T) {
 	t.Parallel()
 	a := newHPCasters(t)
-	e := a.castersFight(t, 1)
+	e := a.lateFight(t, plan{ // Brisa is not in it
+		npcs: []*playv1.Participant{{CharacterId: a.goblin.GetId()}}, npcRolls: []int{1},
+		players: map[string]int32{"Toren": 18},
+	})
 	a.giveByEffect(t, e, blindedC, "Toren")
 	a.setConditions(t, e, "Toren", blindedC, deafenedC)
-	if _, err := a.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
-		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Brisa"), IdempotencyKey: newKey(),
-	})); err != nil {
-		t.Fatalf("RemoveCombatant(Brisa) error = %v", err)
-	}
 	a.mustCastOut(t, a.bia, a.bri, healSpell, slotOfLevel(6), false, []*charactersv1.Character{a.toren})
 	a.wantCured(t, e, "after Heal from outside", "Toren", blindedC)
 	a.wantCured(t, e, "after Heal from outside", "Toren", deafenedC)
