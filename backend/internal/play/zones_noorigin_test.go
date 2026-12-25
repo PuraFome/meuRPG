@@ -22,23 +22,20 @@ func (c *cave) castAt(t *testing.T, u *user, caster, spell string, slot int32, o
 	})
 }
 
-func TestWebCastWithoutAnOriginIsTheWebAsBeforeAndLaysNoZone(t *testing.T) {
+// Web is one cube at a distance: on a map it is placed on a point, so a list with no point is refused.
+func TestWebCastWithoutAnOriginIsRefused(t *testing.T) {
 	t.Parallel()
 	c := zoneCave(t)
 	e := c.zoneFight(t)
 	c.passTo(t, e, "Pensantus")
-	if _, err := c.castAt(t, c.ana, "Pensantus", webKey, 2, nil, "Ogro"); err != nil {
-		t.Fatalf("CastSpell(Web) with only targets error = %v", err)
+	for _, targets := range [][]string{{"Ogro"}, nil} {
+		_, err := c.castAt(t, c.ana, "Pensantus", webKey, 2, nil, targets...)
+		if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "placed at a point") {
+			t.Errorf("CastSpell(Web) listing %v with no origin error = %v, want invalid_argument, placed at a point", targets, err)
+		}
 	}
-	enc := c.get(t, c.master)
-	if len(enc.GetZones()) != 0 {
-		t.Errorf("zones = %v, want none: no origin was chosen", enc.GetZones())
-	}
-	if cardOf(t, byLabel(t, enc, "Ogro"), webKey) == nil {
-		t.Error("the ogre has no Web card: the spell's effect on its target is as it was")
-	}
-	if !strings.Contains(asJSONAny(t, byLabel(t, enc, "Pensantus")), webKey) {
-		t.Error("Pensantus does not concentrate on Web")
+	if byLabel(t, c.get(t, c.master), "Pensantus").GetActionUsed() {
+		t.Error("the refused cast spent the action")
 	}
 }
 
@@ -124,20 +121,5 @@ func TestATableZoneSpellWithoutAnOriginIsTheSpellAsBeforeAndWithOneLaysTheZone(t
 	}
 	if len(zonesOf(c.get(t, c.master), tableFollowing)) != 1 {
 		t.Error("no zone after a cast with an origin")
-	}
-}
-
-// The request the e2e specs send: Web with an empty list of targets and no point.
-func TestWebCastWithNoTargetsAndNoOriginConcentrates(t *testing.T) {
-	t.Parallel()
-	c := zoneCave(t)
-	e := c.zoneFight(t)
-	c.passTo(t, e, "Pensantus")
-	if _, err := c.castAt(t, c.ana, "Pensantus", webKey, 2, nil); err != nil {
-		t.Fatalf("CastSpell(Web) with no targets and no origin error = %v", err)
-	}
-	enc := c.get(t, c.master)
-	if len(enc.GetZones()) != 0 || !strings.Contains(asJSONAny(t, byLabel(t, enc, "Pensantus")), webKey) {
-		t.Errorf("zones = %v; want none, and Pensantus concentrating on Web", enc.GetZones())
 	}
 }

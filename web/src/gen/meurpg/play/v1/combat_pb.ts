@@ -19911,7 +19911,8 @@ export enum AreaPlacement {
   UNSPECIFIED = 0,
 
   /**
-   * A sphere or a cylinder centered on a point the caster chooses within range.
+   * A sphere, a cylinder or one cube at a distance, centered on a point the
+   * caster chooses within range.
    *
    * @generated from enum value: AREA_PLACEMENT_POINT = 1;
    */

@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -290,12 +291,14 @@ func TestAReadiedZoneReleasedWithoutAMapLaysTheZone(t *testing.T) {
 	c.wantMembers(t, c.oneZone(t, c.master, greaseKey), "Ogro")
 }
 
-// Guard: a cast on a map without a point lays nothing, the listed creatures or not.
+// Guard: Grease is one cube at a distance, so a cast on a map without a point is refused and lays nothing.
 func TestGuardACastOnAMapWithoutAPointLaysNoZone(t *testing.T) {
 	t.Parallel()
 	c := greaseCave(t)
 	c.passTo(t, c.zoneFight(t), "Pensantus")
-	c.castListed(t, c.ana, "Pensantus", greaseKey, 1, "Ogro")
+	if _, err := c.castAt(t, c.ana, "Pensantus", greaseKey, 1, nil, "Ogro"); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("CastSpell(Grease) on a map with no point error = %v, want invalid_argument", err)
+	}
 	if zs := c.get(t, c.master).GetZones(); len(zs) != 0 {
 		t.Errorf("zones = %v, want none: no point was chosen on a map", zs)
 	}

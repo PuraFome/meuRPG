@@ -63,6 +63,7 @@ async function hurtTheConcentrating(m: Page, p: Page, campaignId: string): Promi
     casterId: id('Pensantus'),
     spellKey: 'spell:web',
     slot: { level: 2 },
+    origin: { col: 3, row: 2 },
     targets: [],
     idempotencyKey: crypto.randomUUID(),
   });

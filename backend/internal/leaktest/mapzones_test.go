@@ -955,13 +955,14 @@ func (z *zoneTable) castLine(p *person, spell string) *playv1.CombatLogEntry {
 	return nil
 }
 
-// webCastLines casts Web on a new table, with its area on the map or without it, and returns the line of the cast
-// that each person reads, by name, without the ids and the time.
-func webCastLines(t *testing.T, laid bool) map[string]*playv1.CombatLogEntry {
+// guardiansCastLines casts Spirit Guardians on a new table, with its area on the map or without it, and returns the line of
+// the cast that each person reads, by name, without the ids and the time.
+func guardiansCastLines(t *testing.T, laid bool) map[string]*playv1.CombatLogEntry {
 	t.Helper()
-	z := newZoneTable(t, false)
+	const spell = "spell:spirit-guardians"
+	z := newZoneTableAs(t, nil, anaHero{class: "class:cleric", level: 5, spells: []string{spell}})
 	z.untilTurn(z.wizardC)
-	z.cast(z.ana, z.wizardC, "spell:web", 2, 14, 8, func(r *playv1.CastSpellRequest) {
+	z.cast(z.ana, z.wizardC, spell, 3, 14, 8, func(r *playv1.CastSpellRequest) {
 		if !laid {
 			r.Area = nil
 		}
@@ -971,7 +972,7 @@ func webCastLines(t *testing.T, laid bool) map[string]*playv1.CombatLogEntry {
 	}
 	out := map[string]*playv1.CombatLogEntry{}
 	for _, p := range []*person{z.master, z.ana, z.caio} {
-		line := z.castLine(p, "spell:web")
+		line := z.castLine(p, spell)
 		line.Id, line.ActorId, line.At = "", "", nil
 		out[p.name] = line
 	}
@@ -981,12 +982,12 @@ func webCastLines(t *testing.T, laid bool) map[string]*playv1.CombatLogEntry {
 }
 
 // A player's line of a cast reads the same, field by field, whether it laid its area on the map or not: zone_laid is
-// the master's. Web is cast on an empty square with a point, and on another table with no point and no target, so no die is
-// rolled. Only the ids and the time differ between two casts. The master's lines differ in zone_laid: the positive control.
+// the master's. Spirit Guardians is cast with a point, and on another table with no point and no target, with nobody near the
+// caster, so no die is rolled. Only the ids and the time differ between two casts. The master's lines differ in zone_laid: the positive control.
 func TestAPlayersLineOfACastReadsAlikeWithAndWithoutAZone(t *testing.T) {
 	var with, without map[string]*playv1.CombatLogEntry
-	t.Run("with the area", func(t *testing.T) { with = webCastLines(t, true) })
-	t.Run("without it", func(t *testing.T) { without = webCastLines(t, false) })
+	t.Run("with the area", func(t *testing.T) { with = guardiansCastLines(t, true) })
+	t.Run("without it", func(t *testing.T) { without = guardiansCastLines(t, false) })
 	if !with["Mestre"].GetSpell().GetZoneLaid() {
 		t.Error("the master reads no zone_laid on the cast that laid the area: the row proves nothing")
 	}

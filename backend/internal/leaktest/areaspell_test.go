@@ -71,7 +71,49 @@ func TestAnAreaSpellThatHitsAHiddenCreatureNamesItToNoPlayerBeforeTheReveal(t *t
 	}
 }
 
+// areaScene is the table of one row: the caster, the fight, what names the hidden creature and who reads it.
+type areaScene struct {
+	w                               *world
+	row                             areaRow
+	e                               *playv1.Encounter
+	cast                            *playv1.CastSpellResponse
+	leak                            areaLeak
+	casterCombatant, torenCombatant string
+	seenName                        string
+	wizard, toren, seen, hidden     *charactersv1.Character
+	watchers                        map[*person]*streamWatcher
+}
+
 func checkAnAreaOnAHiddenCreature(t *testing.T, row areaRow) {
+	t.Helper()
+	s := newAreaScene(t, row)
+	s.beginFight(t)
+	s.checkTheCast(t)
+	if row.damage {
+		s.rollTheDamage(t)
+	}
+	s.checkTheAnswerAndTheReveal(t)
+	s.checkTheStream(t)
+}
+
+// players are the two players of the table.
+func (s *areaScene) players() []*person { return []*person{s.w.ana, s.w.caio} }
+
+// readAll is what a player reads of the combat, as text.
+func (s *areaScene) readAll(t *testing.T, p *person) string {
+	t.Helper()
+	ctx, w := t.Context(), s.w
+	var b strings.Builder
+	b.WriteString(jsonOf(must(p.combat.GetEncounter(ctx, rq(&playv1.GetEncounterRequest{CampaignId: w.campaign})))))
+	b.WriteString(jsonOf(must(p.combat.ListCombatLog(ctx, rq(&playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: s.e.GetId()})))))
+	if p == w.ana {
+		b.WriteString(jsonOf(must(p.combat.GetTurnOptions(ctx, rq(&playv1.GetTurnOptionsRequest{CampaignId: w.campaign, EncounterId: s.e.GetId(), CombatantId: s.casterCombatant})))))
+	}
+	return b.String()
+}
+
+// newAreaScene is the world of the row: a fog map, the wizard with the row's spell, Toren and two NPCs, one to be hidden.
+func newAreaScene(t *testing.T, row areaRow) *areaScene {
 	t.Helper()
 	w := &world{stack: newStack(t), secrets: newSecrets(), pts: map[string]*mapsv1.MapPoint{}, puzzles: map[string]*playv1.Puzzle{}, notes: map[string]string{}}
 	defer func() {
@@ -108,6 +150,14 @@ func checkAnAreaOnAHiddenCreature(t *testing.T, row areaRow) {
 	rules.HiddenAreaHits = campaignsv1.HiddenAreaHitRule_HIDDEN_AREA_HIT_RULE_ASK
 	must(m.campaigns.SetTableRules(ctx, rq(&campaignsv1.SetTableRulesRequest{CampaignId: w.campaign, Rules: rules})))
 
+	return &areaScene{w: w, row: row, seenName: seenName, wizard: wizard, toren: toren, seen: seen, hidden: hidden, leak: areaLeak{name: hiddenName, characterID: hidden.GetId()}}
+}
+
+// beginFight starts the combat, places everyone and passes the turns until the wizard's.
+func (s *areaScene) beginFight(t *testing.T) {
+	t.Helper()
+	ctx, w, m := t.Context(), s.w, s.w.master
+	wizard, toren, seen, hidden := s.wizard, s.toren, s.seen, s.hidden
 	revealed := false
 	e := must(m.combat.StartEncounter(ctx, rq(&playv1.StartEncounterRequest{
 		CampaignId: w.campaign, IdempotencyKey: newKey(), Name: w.secrets.public("area-encounter"),
@@ -149,21 +199,16 @@ func checkAnAreaOnAHiddenCreature(t *testing.T, row areaRow) {
 		}
 		must(m.combat.EndTurn(ctx, rq(&playv1.EndTurnRequest{CampaignId: w.campaign, EncounterId: e.GetId(), IdempotencyKey: newKey(), ExpectedCombatantId: cur.GetCurrentCombatantId(), ExpectedRound: cur.GetRound()})))
 	}
-	leak := areaLeak{name: hiddenName, characterID: hidden.GetId(), combatantID: hiddenCombatant}
+	s.e, s.casterCombatant, s.torenCombatant, s.leak.combatantID = e, casterCombatant, torenCombatant, hiddenCombatant
+}
 
-	watchers := map[*person]*streamWatcher{m: w.watchStream(m), w.ana: w.watchStream(w.ana), w.caio: w.watchStream(w.caio)}
-	players := []*person{w.ana, w.caio}
+// checkTheCast previews and casts as the player: nothing a player reads names the hidden creature, and the master's does.
+func (s *areaScene) checkTheCast(t *testing.T) {
+	t.Helper()
+	ctx, w, m, e, row, leak, seenName := t.Context(), s.w, s.w.master, s.e, s.row, &s.leak, s.seenName
+	casterCombatant, hiddenCombatant, players := s.casterCombatant, s.leak.combatantID, s.players()
+	s.watchers = map[*person]*streamWatcher{m: w.watchStream(m), w.ana: w.watchStream(w.ana), w.caio: w.watchStream(w.caio)}
 
-	// What each player reads of the combat, as text.
-	readAll := func(p *person) string {
-		var b strings.Builder
-		b.WriteString(jsonOf(must(p.combat.GetEncounter(ctx, rq(&playv1.GetEncounterRequest{CampaignId: w.campaign})))))
-		b.WriteString(jsonOf(must(p.combat.ListCombatLog(ctx, rq(&playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: e.GetId()})))))
-		if p == w.ana {
-			b.WriteString(jsonOf(must(p.combat.GetTurnOptions(ctx, rq(&playv1.GetTurnOptionsRequest{CampaignId: w.campaign, EncounterId: e.GetId(), CombatantId: casterCombatant})))))
-		}
-		return b.String()
-	}
 	area := func() *playv1.PreviewSpellAreaRequest {
 		return &playv1.PreviewSpellAreaRequest{
 			CampaignId: w.campaign, EncounterId: e.GetId(), CasterId: casterCombatant, SpellKey: row.spell, Slot: &playv1.SpellSlot{Level: row.level},
@@ -198,7 +243,7 @@ func checkAnAreaOnAHiddenCreature(t *testing.T, row areaRow) {
 		t.Errorf("the cast's answer to the player names %v: %s", found, jsonOf(cast))
 	}
 	for _, p := range players {
-		if found := namesAny(readAll(p), leak.needles()); len(found) > 0 {
+		if found := namesAny(s.readAll(t, p), leak.needles()); len(found) > 0 {
 			t.Errorf("%s reads %v before the reveal", p.name, found)
 		}
 	}
@@ -207,9 +252,69 @@ func checkAnAreaOnAHiddenCreature(t *testing.T, row areaRow) {
 		t.Errorf("the master's combat does not name the hidden creature and the question, so the scan proves nothing")
 	}
 
-	if row.damage {
-		rollAndApplyOnTheArea(t, w, e, cast, leak, torenCombatant, readAll)
+	s.cast = cast
+}
+
+// rollTheDamage has the player roll the cast's damage (one roll settles every creature in the area): the answer, the combat
+// and the log of the roll name only what the player sees.
+func (s *areaScene) rollTheDamage(t *testing.T) {
+	t.Helper()
+	ctx, w, e, cast, leak, players := t.Context(), s.w, s.e, s.cast, s.leak, s.players()
+	damages := cast.GetCast().GetPendingDamages()
+	if len(damages) == 0 {
+		t.Fatalf("the cast has no damage to roll, so the roll proves nothing: %s", jsonOf(cast))
 	}
+	rolled := must(w.ana.combat.RollDamage(ctx, rq(&playv1.RollDamageRequest{
+		CampaignId: w.campaign, EncounterId: e.GetId(), PendingDamageId: damages[0].GetId(), IdempotencyKey: newKey(),
+		Roll: &playv1.RollDamageRequest_RollInApp{RollInApp: true},
+	})))
+	if found := namesAny(jsonOf(rolled), leak.needles()); len(found) > 0 {
+		t.Errorf("the player's roll of the damage names %v: %s", found, jsonOf(rolled))
+	}
+	if len(rolled.GetCastPendingDamages()) == 0 && rolled.GetPendingDamage() == nil {
+		t.Errorf("the roll answered with no damage, so it proves nothing: %s", jsonOf(rolled))
+	}
+	for _, p := range players {
+		if found := namesAny(s.readAll(t, p), leak.needles()); len(found) > 0 {
+			t.Errorf("%s reads %v after the damage was rolled", p.name, found)
+		}
+	}
+	s.applyWhatWaits(t, rolled)
+}
+
+// applyWhatWaits has the master apply the damage that waits for him.
+func (s *areaScene) applyWhatWaits(t *testing.T, rolled *playv1.RollDamageResponse) {
+	t.Helper()
+	ctx, w, m, e, leak, torenCombatant, players := t.Context(), s.w, s.w.master, s.e, s.leak, s.torenCombatant, s.players()
+	// The master applies the damage that waited for him (the visible player's character caught by the same cast): the hidden
+	// creature is in the same cast, and what the players read after the application still names nothing of it, while the
+	// application is the control: it ended APPLIED, so the reads below follow it.
+	var waiting string
+	for _, d := range rolled.GetCastPendingDamages() {
+		if d.GetTargetId() == torenCombatant && d.GetStatus() == playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_ROLLED {
+			waiting = d.GetId()
+		}
+	}
+	if waiting == "" {
+		t.Fatalf("no damage waits for the master on the visible character, so the application proves nothing: %s", jsonOf(rolled))
+	}
+	applied := must(m.combat.ApplyPendingDamage(ctx, rq(&playv1.ApplyPendingDamageRequest{CampaignId: w.campaign, EncounterId: e.GetId(), PendingDamageId: waiting, IdempotencyKey: newKey()})))
+	if applied.GetPendingDamage().GetStatus() != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_APPLIED {
+		t.Fatalf("the master's application ended with status %v, want APPLIED, so the scan after it proves nothing", applied.GetPendingDamage().GetStatus())
+	}
+	for _, p := range players {
+		text := s.readAll(t, p)
+		if found := namesAny(text, leak.needles()); len(found) > 0 {
+			t.Errorf("%s reads %v after the master applied the damage", p.name, found)
+		}
+	}
+}
+
+// checkTheAnswerAndTheReveal has the master's log as the positive control, refuses a player's answer and reveals the creature.
+func (s *areaScene) checkTheAnswerAndTheReveal(t *testing.T) {
+	t.Helper()
+	ctx, w, m, e, leak := t.Context(), s.w, s.w.master, s.e, s.leak
+	hiddenName := leak.name
 	// The positive control: the master's log of the cast does name the hidden creature.
 	masterLog := jsonOf(must(m.combat.ListCombatLog(ctx, rq(&playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: e.GetId()}))))
 	if !strings.Contains(masterLog, hiddenName) && !strings.Contains(masterLog, leak.combatantID) {
@@ -225,7 +330,13 @@ func checkAnAreaOnAHiddenCreature(t *testing.T, row areaRow) {
 	if errReal == nil || errFake == nil || connect.CodeOf(errReal) != connect.CodePermissionDenied || errReal.Error() != errFake.Error() || connect.CodeOf(errFake) != connect.CodeOf(errReal) {
 		t.Errorf("a player's answer: real id %v, other id %v; want the same permission_denied", errReal, errFake)
 	}
+	s.checkTheReveal(t)
+}
 
+// checkTheReveal has the master reveal the creature.
+func (s *areaScene) checkTheReveal(t *testing.T) {
+	t.Helper()
+	ctx, w, m, e, cast, leak, players := t.Context(), s.w, s.w.master, s.e, s.cast, s.leak, s.players()
 	// The master reveals it: the creature is on the players' map, and the line of the cast
 	// still does not say it was hit.
 	must(m.combat.ResolveHiddenReveal(ctx, rq(&playv1.ResolveHiddenRevealRequest{CampaignId: w.campaign, EncounterId: e.GetId(), PendingRevealId: leak.question, Reveal: true, IdempotencyKey: newKey()})))
@@ -246,7 +357,12 @@ func checkAnAreaOnAHiddenCreature(t *testing.T, row areaRow) {
 	if strings.Contains(jsonOf(cast), leak.combatantID) {
 		t.Error("the cast's answer names the creature")
 	}
+}
 
+// checkTheStream ends the session and reads what each stream carried.
+func (s *areaScene) checkTheStream(t *testing.T) {
+	t.Helper()
+	ctx, w, m, leak, watchers := t.Context(), s.w, s.w.master, s.leak, s.watchers
 	// The stream: the players heard nothing that names it, and nothing of the question.
 	must(m.play.EndGameSession(ctx, rq(&playv1.EndGameSessionRequest{CampaignId: w.campaign, GameSessionId: w.session})))
 	for p, sw := range watchers {
@@ -255,72 +371,29 @@ func checkAnAreaOnAHiddenCreature(t *testing.T, row areaRow) {
 		case <-time.After(30 * time.Second):
 			t.Fatalf("%s's stream did not end", p.name)
 		}
-		var pendingEvents int
-		for _, ev := range sw.events {
-			if eventCase(ev) == "hidden_hit_pending" {
-				pendingEvents++
-			}
-			if p == m {
-				continue
-			}
-			if found := namesAny(string(mustJSON(ev)), leak.needles()); len(found) > 0 {
-				t.Errorf("%s's stream carries %v: %s", p.name, found, mustJSON(ev))
-			}
-		}
-		switch {
-		case p == m && pendingEvents != 1:
-			t.Errorf("the master heard %d questions, want 1 (the positive control)", pendingEvents)
-		case p != m && pendingEvents != 0:
-			t.Errorf("%s heard of a question", p.name)
-		}
+		checkOneStream(t, p, p == m, sw, leak)
 	}
 }
 
-// rollAndApplyOnTheArea has the player roll the cast's damage and the master apply the one that waits for him.
-func rollAndApplyOnTheArea(t *testing.T, w *world, e *playv1.Encounter, cast *playv1.CastSpellResponse, leak areaLeak, torenCombatant string, readAll func(*person) string) {
+// checkOneStream reads one stream that ended: a player's names nothing of the creature and hears no question, the master's one.
+func checkOneStream(t *testing.T, p *person, isMaster bool, sw *streamWatcher, leak areaLeak) {
 	t.Helper()
-	ctx, m, players := t.Context(), w.master, []*person{w.ana, w.caio}
-	// The player rolls the cast's damage (one roll settles every creature in the area):
-	// the answer, the combat and the log of the roll name only what the player sees.
-	damages := cast.GetCast().GetPendingDamages()
-	if len(damages) == 0 {
-		t.Fatalf("the cast has no damage to roll, so the roll proves nothing: %s", jsonOf(cast))
-	}
-	rolled := must(w.ana.combat.RollDamage(ctx, rq(&playv1.RollDamageRequest{
-		CampaignId: w.campaign, EncounterId: e.GetId(), PendingDamageId: damages[0].GetId(), IdempotencyKey: newKey(),
-		Roll: &playv1.RollDamageRequest_RollInApp{RollInApp: true},
-	})))
-	if found := namesAny(jsonOf(rolled), leak.needles()); len(found) > 0 {
-		t.Errorf("the player's roll of the damage names %v: %s", found, jsonOf(rolled))
-	}
-	if len(rolled.GetCastPendingDamages()) == 0 && rolled.GetPendingDamage() == nil {
-		t.Errorf("the roll answered with no damage, so it proves nothing: %s", jsonOf(rolled))
-	}
-	for _, p := range players {
-		if found := namesAny(readAll(p), leak.needles()); len(found) > 0 {
-			t.Errorf("%s reads %v after the damage was rolled", p.name, found)
+	var pendingEvents int
+	for _, ev := range sw.events {
+		if eventCase(ev) == "hidden_hit_pending" {
+			pendingEvents++
+		}
+		if isMaster {
+			continue
+		}
+		if found := namesAny(string(mustJSON(ev)), leak.needles()); len(found) > 0 {
+			t.Errorf("%s's stream carries %v: %s", p.name, found, mustJSON(ev))
 		}
 	}
-	// The master applies the damage that waited for him (the visible player's character caught by the same cast): the hidden
-	// creature is in the same cast, and what the players read after the application still names nothing of it, while the
-	// application is the control: it ended APPLIED, so the reads below follow it.
-	var waiting string
-	for _, d := range rolled.GetCastPendingDamages() {
-		if d.GetTargetId() == torenCombatant && d.GetStatus() == playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_ROLLED {
-			waiting = d.GetId()
-		}
-	}
-	if waiting == "" {
-		t.Fatalf("no damage waits for the master on the visible character, so the application proves nothing: %s", jsonOf(rolled))
-	}
-	applied := must(m.combat.ApplyPendingDamage(ctx, rq(&playv1.ApplyPendingDamageRequest{CampaignId: w.campaign, EncounterId: e.GetId(), PendingDamageId: waiting, IdempotencyKey: newKey()})))
-	if applied.GetPendingDamage().GetStatus() != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_APPLIED {
-		t.Fatalf("the master's application ended with status %v, want APPLIED, so the scan after it proves nothing", applied.GetPendingDamage().GetStatus())
-	}
-	for _, p := range players {
-		text := readAll(p)
-		if found := namesAny(text, leak.needles()); len(found) > 0 {
-			t.Errorf("%s reads %v after the master applied the damage", p.name, found)
-		}
+	switch {
+	case isMaster && pendingEvents != 1:
+		t.Errorf("the master heard %d questions, want 1 (the positive control)", pendingEvents)
+	case !isMaster && pendingEvents != 0:
+		t.Errorf("%s heard of a question", p.name)
 	}
 }

@@ -2518,7 +2518,8 @@ type AreaPlacement int32
 
 const (
 	AreaPlacement_AREA_PLACEMENT_UNSPECIFIED AreaPlacement = 0
-	// A sphere or a cylinder centered on a point the caster chooses within range.
+	// A sphere, a cylinder or one cube at a distance, centered on a point the
+	// caster chooses within range.
 	AreaPlacement_AREA_PLACEMENT_POINT AreaPlacement = 1
 	// A cone, a line or a cube that comes out of the caster (range Self): the
 	// caster picks one of eight directions.

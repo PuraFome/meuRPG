@@ -100,8 +100,8 @@ func TestAPlayersCubeBeyondTheRangeIsRefusedAndTheMastersIsNot(t *testing.T) {
 	if _, err := c.preview(t, c.caio, "Toren", faerieFireKey, slotOfLevel(1), at(13, 7), nil); err != nil {
 		t.Fatalf("PreviewSpellArea() at the range error = %v", err)
 	}
-	if _, err := c.castArea(t, c.caio, "Toren", faerieFireKey, slotOfLevel(1), at(16, 7), nil); connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Errorf("CastSpell() beyond the range error = %v, want invalid_argument", err)
+	if _, err := c.castArea(t, c.caio, "Toren", faerieFireKey, slotOfLevel(1), at(16, 7), nil); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("CastSpell() beyond the range error = %v, want failed_precondition", err)
 	}
 	if _, err := c.preview(t, c.master, "Toren", faerieFireKey, slotOfLevel(1), at(16, 7), nil); err != nil {
 		t.Errorf("PreviewSpellArea() as the master beyond the range error = %v", err)
@@ -158,12 +158,12 @@ func TestTheMasterPlacesAnNPCsCubeOnAPoint(t *testing.T) {
 	}
 	res, err := a.master.combat.CastSpell(t.Context(), connect.NewRequest(&playv1.CastSpellRequest{
 		CampaignId: a.campaignID, EncounterId: e.GetId(), CasterId: a.id(t, "Drow"), SpellKey: faerieFireKey, GrantedBy: source, IdempotencyKey: newKey(),
-		Area: &playv1.CastSpellRequest_Origin{Origin: &playv1.SpellOrigin{Col: 5, Row: 5}},
+		Area: &playv1.CastSpellRequest_Origin{Origin: &playv1.SpellOrigin{Col: 4, Row: 5}},
 	}))
 	if err != nil {
 		t.Fatalf("CastSpell(the Drow's Faerie Fire at a point) error = %v", err)
 	}
-	// The cube of four squares around (5,5) holds Toren, Pensantus and Brisa; the Goblin at (12,8) is out.
+	// The cube of four squares around (4,5) holds Toren (6,5), Pensantus (5,5) and Brisa (5,6); the Drow (7,5) is out.
 	if got := len(res.Msg.GetCast().GetTargets()); got != 3 || len(res.Msg.GetArea().GetSquares()) == 0 {
 		t.Errorf("targets = %d, area = %v; want the three inside and the squares", got, res.Msg.GetArea())
 	}
