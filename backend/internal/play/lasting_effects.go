@@ -638,15 +638,10 @@ func (s *Service) endCasting(ctx context.Context, c *combatTx, cs []playdb.Comba
 	if err != nil {
 		return err
 	}
-	ended := actionEvent{
+	line, err := insertEventID(ctx, c, eventLastingEnded, &c.actorUserID, nil, actionEvent{
 		Round: c.enc.Round, Secret: hidden, Actor: conv.OrZero(first.SourceID), Target: targets[0],
-		Lasting: &lastingEvent{Key: k.key, Change: "ended", Targets: targets, Reason: reason, Effects: ids, OwnerOnly: first.Audience != audienceAll, Unused: unused},
-	}
-	if reason == endLeftArea { // it reads after the change's own line; the undo finds it by its reason
-		c.queueZone(eventLastingEnded, ended)
-		return nil
-	}
-	line, err := insertEventID(ctx, c, eventLastingEnded, &c.actorUserID, nil, ended)
+		Lasting: &lastingEvent{Key: k.key, Change: "ended", Targets: targets, Reason: reason, Effects: ids, OwnerOnly: first.Audience != audienceAll || reason == endLeftArea, Unused: unused}, // who left is told to its player alone
+	})
 	if err != nil {
 		return err
 	}

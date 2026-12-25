@@ -168,9 +168,15 @@ func TestACreatureMovedIntoSightOutOfAWebTellsThePlayersNoEnd(t *testing.T) {
 		now := z.seenBy(p)
 		requireClean(t, p.name, "the log and combat after the move into sight", jsonOf(now.log)+jsonOf(now.e), []string{"left_area"})
 	}
-	if now := z.seenBy(z.ana); !proto.Equal(now.log, before.log) { // the move itself has no line
-		t.Errorf("Ana reads the log %s after the move, want %s", jsonOf(now.log), jsonOf(before.log))
+	// Ana now sees the creature, so the log's lastSeq counts the move she reads: the lines are what is compared.
+	wantNoNewLine := func(when string) {
+		now := z.seenBy(z.ana)
+		now.log.LastSeq = before.log.GetLastSeq()
+		if !proto.Equal(now.log, before.log) {
+			t.Errorf("Ana reads the log %s %s, want %s", jsonOf(now.log), when, jsonOf(before.log))
+		}
 	}
+	wantNoNewLine("after the move")
 	log := must(z.master.combat.ListCombatLog(ctx, rq(&playv1.ListCombatLogRequest{CampaignId: z.campaign, EncounterId: z.enc.GetId()})))
 	must(z.master.combat.UndoLastAction(ctx, rq(&playv1.UndoLastActionRequest{
 		CampaignId: z.campaign, EncounterId: z.enc.GetId(), ExpectedEventId: log.GetUndoableEventId(), IdempotencyKey: newKey(),
@@ -178,11 +184,9 @@ func TestACreatureMovedIntoSightOutOfAWebTellsThePlayersNoEnd(t *testing.T) {
 	if n := z.leftAreaLines(z.foeC); n != 0 {
 		t.Errorf("the master reads %d lines of the end after the undo, want none", n)
 	}
-	// The log's lastSeq counts the move and the undo, which Ana reads of a creature that came into sight: the lines are compared.
-	after := z.seenBy(z.ana)
-	after.log.LastSeq = before.log.GetLastSeq()
-	if !proto.Equal(after.e, before.e) || !proto.Equal(after.log, before.log) || !slices.Equal(after.states, before.states) {
-		t.Errorf("Ana reads %s and %s after the undo, want %s and %s", jsonOf(after.e), jsonOf(after.log), jsonOf(before.e), jsonOf(before.log))
+	wantNoNewLine("after the undo")
+	if after := z.seenBy(z.ana); !proto.Equal(after.e, before.e) || !slices.Equal(after.states, before.states) {
+		t.Errorf("Ana reads %s after the undo, want %s", jsonOf(after.e), jsonOf(before.e))
 	}
 	events := z.endAndCollect(watchers)
 	for _, p := range []*person{z.ana, z.caio} {

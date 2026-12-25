@@ -324,12 +324,12 @@ Whether an NPC attacks a player it cannot see with disadvantage is not ruled, no
   The windows of one creature on one turn share a group (`zoneWindowGroup`), so the existing order rule applies, and `openOne` lists a player the first only.
   A zone that ends closes its windows (`closeZoneWindows`), except a quiet one that does not restrain.
 - **Who leaves.** An area with `LetsGo` holds only who is in it. `releaseLeavers` (`zones_hooks.go`) takes every creature that is outside by the area's own test (`inside`, any square of its space, or the list without a map) after a change, ends the rows of the casting on it in one call with the reason `left_area`, and closes the saving throws it waits on.
-  It runs after the steps (`zonesAfterSteps`: a walk, a push, a shove, a teleport, a mount or a dismount, a forced move), after the area is laid again (`relocate`), after the list is edited (`relist`) and after a rider falls (`dropRiderOf`).
+  It runs after the steps (`zonesAfterSteps`: a walk, a push, a shove, a teleport, a mount or a dismount, a forced move), after the area is laid again (`relocate`), after the list is edited (`relist`) and after a rider falls (`settleFall`).
   A creature that one change takes out and back in stays held.
   Coming back later is being caught as any creature that comes in, at most once on a turn.
   The end triggers nothing that follows an end by burning or by a save.
-  Its line is held until the change's own event is written; the change keeps the rows and the closed windows (`LeftWindows`), so its undo puts them back and takes the line.
-  Who reads the line follows the effect's lines: a creature the player does not see after the change gets none.
+  The change keeps the rows, the lines and the closed windows (`ClosedWindows`), so its undo puts them back and takes the lines.
+  The line of each creature is read by the master and by that creature's player alone (RN-10).
 - **An NPC with Legendary Resistance.** The zone asks its save of the master, not of a player: the window is the master's alone, and the master answers it with the roll and may name the trait ([Creatures](creatures.md#legendary-resistance)).
   When the zone's owner is a player's character whose player does not see the creature at the catch, or the owner is an NPC and the creature is hidden, the window holds nothing: no wait, no refusal and no hint to a player.
   On a map with fog, `unseenBy` reads the sight again inside the transaction, from the squares as the change leaves them.

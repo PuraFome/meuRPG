@@ -88,7 +88,8 @@ The answer to a feature's offer is a `HIT_RIDER` line with the feature's name (`
 
 On a fogged map, each event is also stamped with the users who saw its NPCs (see [Combat under fog](fog.md)).
 
-An effect that ends because its creature left the area that held it (reason `left_area`, [Spell zones](spell-zones.md#the-save-question-the-end-and-the-other-effects)) is written after the line of the change that took the creature out.
+An effect that ends because its creature left the area that held it (reason `left_area`, [Spell zones](spell-zones.md#the-save-question-the-end-and-the-other-effects)) has one line for each creature, written when it ends as the line of any other ended effect, and taken back by the undo of the change.
+The master and that creature's player read it, and nobody else, whatever the effect's audience: the line says where the creature was.
 
 ## Reading the log again
 

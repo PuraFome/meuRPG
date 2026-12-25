@@ -800,7 +800,7 @@ func withEndedEffects(c *combatTx, payload any, held int) any {
 		return ev
 	}
 	ev.MadeHold, ev.EndedHolds = c.madeHold[held:], c.endedHolds
-	ev.LeftWindows = c.leftWindows
+	ev.ClosedWindows = append(ev.ClosedWindows, c.leftWindows...)
 	if len(c.endedEffects)+len(c.endedConcentrations)+len(c.endedZones)+len(c.fell) == 0 {
 		return ev
 	}
@@ -811,12 +811,12 @@ func withEndedEffects(c *combatTx, payload any, held int) any {
 }
 
 // endedMark is how much the change had ended at one point of it (withEndedEffects).
-type endedMark struct{ effects, lines, followUps, followUpLines, temp, concentrations, zones, grapples, holds int }
+type endedMark struct{ effects, lines, followUps, followUpLines, temp, concentrations, zones, grapples, holds, windows int }
 
 func (c *combatTx) endedMark() endedMark {
 	return endedMark{
 		len(c.endedEffects), len(c.endedLines), len(c.followUps), len(c.followUpLines), len(c.tempCleared),
-		len(c.endedConcentrations), len(c.endedZones), len(c.endedHolds), len(c.madeHold),
+		len(c.endedConcentrations), len(c.endedZones), len(c.endedHolds), len(c.madeHold), len(c.leftWindows),
 	}
 }
 
@@ -852,7 +852,8 @@ func (c *combatTx) takeEnded(m endedMark, ev actionEvent) any {
 	ev.EndedZones, c.endedZones = takeSince(c.endedZones, m.zones)
 	ev.EndedHolds, c.endedHolds = takeSince(c.endedHolds, m.grapples)
 	ev.Fell, c.fell = c.fell, nil
-	ev.LeftWindows, c.leftWindows = c.leftWindows, nil
+	closed, kept := takeSince(c.leftWindows, m.windows)
+	ev.ClosedWindows, c.leftWindows = append(ev.ClosedWindows, closed...), kept
 	ev.MadeHold, c.madeHold = takeSince(c.madeHold, m.holds)
 	return ev
 }

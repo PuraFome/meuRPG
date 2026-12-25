@@ -49,10 +49,6 @@ func TestWebLetsGoOfWhoIsMovedOut(t *testing.T) {
 	if got := c.zonesOf(t, webSpell); got != 1 {
 		t.Fatalf("webs = %d, want the area kept", got)
 	}
-	// The master's forced move has no line in the log, so the order is read from the events: the move first, then what ended.
-	if got := c.lastEvents(t, 2); !slices.Equal(got, []string{eventCombatantMoved, eventLastingEnded}) {
-		t.Errorf("the last events = %v, want the move and then what ended", got)
-	}
 	if left := c.leftLines(t); len(left) != 1 {
 		t.Fatalf("lines of the end = %v, want one", left)
 	}
@@ -64,17 +60,6 @@ func TestWebLetsGoOfWhoIsMovedOut(t *testing.T) {
 	if left := c.leftLines(t); len(left) != 0 {
 		t.Errorf("lines of the end after the undo = %v, want none", left)
 	}
-}
-
-// lastEvents are the kinds of the latest events of the session, the oldest first.
-func (c *cave) lastEvents(t *testing.T, n int) []string {
-	t.Helper()
-	var out []string
-	const q = `SELECT array_agg(kind ORDER BY seq) FROM (SELECT kind, seq FROM session_events ORDER BY seq DESC LIMIT $1) latest`
-	if err := c.h.pool.QueryRow(t.Context(), q, n).Scan(&out); err != nil {
-		t.Fatalf("read the latest events: %v", err)
-	}
-	return out
 }
 
 func (c *cave) zonesOf(t *testing.T, spell string) int {
@@ -223,6 +208,67 @@ func TestWebLetsGoOfARiderThatFallsOutside(t *testing.T) {
 		t.Fatalf("drop the rider: %v", err)
 	}
 	c.wantWebbed(t, "Goblin", false)
+}
+
+// Shoved out of the web by a contest, the creature is free of it (SRD 5.1, Shove).
+func TestWebLetsGoOfWhoIsShovedOut(t *testing.T) {
+	t.Parallel()
+	c, e, _ := webOverTheGoblin(t)
+	c.mustMove(t, c.master, "Goblin", 19, 7) // the west column of the web
+	c.passTo(t, e, "Toren")
+	c.mustMove(t, c.master, "Toren", 20, 7)
+	w := c.windowOf(t, c.caio, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
+	if _, err := c.rollEffectSave(t, c.caio, c.get(t, c.master), w.GetId(), effectSaveFace(20)); err != nil {
+		t.Fatalf("RollEffectSave() error = %v", err)
+	}
+	c.wantWebbed(t, "Goblin", true)
+	x := &cx{armed: c.armed, e: c.get(t, c.master)}
+	started := x.mustStart(t, c.caio, func(r *playv1.StartContestRequest) {
+		r.Roll = faces(18)
+		r.InitiatorId, r.TargetId, r.Purpose = c.id(t, "Toren"), c.id(t, "Goblin"), playv1.ContestPurpose_CONTEST_PURPOSE_SHOVE
+	})
+	view := x.mustRespond(t, c.master, started.GetContest().GetId(), playv1.ContestSkill_CONTEST_SKILL_ATHLETICS, 2).GetContest()
+	x.mustShove(t, c.caio, view.GetId(), playv1.ShoveOutcome_SHOVE_OUTCOME_PUSH)
+	if got := byLabel(t, c.get(t, c.master), "Goblin").GetCol(); got != 18 {
+		t.Fatalf("the goblin stands at column %d, want 18: pushed out of the web", got)
+	}
+	c.wantWebbed(t, "Goblin", false)
+}
+
+// A rider that dismounts onto a square outside the web is free of it (SRD 5.1, Mounting and Dismounting).
+func TestWebLetsGoOfARiderThatDismountsOutside(t *testing.T) {
+	t.Parallel()
+	c, e, _ := webOverTheGoblin(t)
+	c.passTo(t, e, "Goblin")
+	c.execSQL(t, `UPDATE combatants SET grid_col = 19, grid_row = 7 WHERE id = ANY($1)`, []string{c.id(t, "Goblin"), c.id(t, "Ogro")})
+	c.ride(t, "Goblin", "Ogro")
+	if _, err := c.dismountAs(t, c.master, "Goblin", 18, 7); err != nil {
+		t.Fatalf("DismountCombatant() error = %v", err)
+	}
+	c.wantWebbed(t, "Goblin", false)
+}
+
+// The line of the end names a creature the whole table sees, and still only the master and its own player read it (RN-10).
+func TestWebLeftLineIsTheMastersAndTheLeaversPlayers(t *testing.T) {
+	t.Parallel()
+	c, _, _ := webOverTheGoblin(t)
+	c.mustMove(t, c.master, "Toren", 20, 8)
+	w := c.windowOf(t, c.caio, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
+	if _, err := c.rollEffectSave(t, c.caio, c.get(t, c.master), w.GetId(), effectSaveFace(1)); err != nil {
+		t.Fatalf("RollEffectSave() error = %v", err)
+	}
+	c.mustMove(t, c.master, "Toren", 15, 7)
+	for _, who := range []struct {
+		u    *user
+		want bool
+	}{{c.master, true}, {c.caio, true}, {c.ana, false}, {c.bia, false}} {
+		got := slices.ContainsFunc(c.logEntries(t, who.u, c.get(t, who.u)), func(en *playv1.CombatLogEntry) bool {
+			return en.GetEffect().GetReason() == "left_area"
+		})
+		if got != who.want {
+			t.Errorf("%s reads the line of the end = %v, want %v", who.u.id, got, who.want)
+		}
+	}
 }
 
 // Without a map, the creature the master takes off the list is free, and the undo of the edit holds it again.

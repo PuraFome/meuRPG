@@ -213,11 +213,8 @@ func chainCastZoneCatch(c chainEvent) chainVerdict {
 			return chainSkip
 		}
 	}
-	if c.row.Kind != eventZoneTriggered && c.row.Kind != eventLastingSaved && c.row.Kind != eventLastingEnded {
+	if c.row.Kind != eventZoneTriggered && c.row.Kind != eventLastingSaved {
 		return chainGoOn
-	}
-	if ev, ok := c.payload(); ok && leftAreaLine(c.row.Kind, ev) {
-		return chainSkip
 	}
 	if ev, ok := c.payload(); ok && (ev.ByZoneMove || zoneDamageLine(c.row.Kind, ev) || (ev.Lasting != nil && ev.Lasting.Reason == zoneWhyCast)) {
 		return chainSkip
@@ -710,7 +707,9 @@ func (s *Service) takeBackAround(ctx context.Context, c *combatTx, run *undoRun,
 // no save: the damages still to roll, their lines
 // (after it, not undone yet) and the zones' marks. One rolled or applied was taken back before, by the undo of its own events.
 func takeBackZoneDamages(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow) error {
-	movement := slices.Contains([]string{eventCombatantMoved, eventCombatantMounted, eventCombatantDismounted, eventSpellCast, eventHitRider}, last.Kind)
+	if !slices.Contains([]string{eventCombatantMoved, eventCombatantMounted, eventCombatantDismounted, eventSpellCast, eventHitRider}, last.Kind) {
+		return nil
+	}
 	undone := map[string]bool{}
 	for _, newer := range recent {
 		if newer.ID == last.ID {
@@ -721,10 +720,7 @@ func takeBackZoneDamages(ctx context.Context, c *combatTx, run *undoRun, recent 
 			continue
 		}
 		ev, err := readEvent(newer.Payload)
-		if err == nil && !undone[newer.ID] && leftAreaLine(newer.Kind, ev) {
-			run.alsoUndone = append(run.alsoUndone, newer.ID)
-		}
-		if err != nil || undone[newer.ID] || !movement || !zoneDamageLine(newer.Kind, ev) {
+		if err != nil || undone[newer.ID] || !zoneDamageLine(newer.Kind, ev) {
 			continue
 		}
 		if err := c.q.DeletePendingDamage(ctx, ev.Pending); err != nil {
@@ -1084,7 +1080,7 @@ func (u *undoer) undoWithTemp(ctx context.Context, kind string, undo func(*undoe
 // their end left behind (ev.FollowUps: Haste's lethargy), which never happened once the
 // effects are back. A follow-up the action made and ended again is in both lists, and goes.
 func (s *Service) effectsBack(ctx context.Context, c *combatTx, ev actionEvent) error {
-	if err := reopenWindows(ctx, c, ev.LeftWindows); err != nil { // the saves a creature that left an area was asked
+	if err := reopenWindows(ctx, c, ev.ClosedWindows); err != nil { // the questions the action closed wait again
 		return err
 	}
 	if err := s.restoreEffects(ctx, c, ev.Restore); err != nil {

@@ -659,14 +659,13 @@ type actionEvent struct {
 	SpellCastBefore  bool   `json:"spell_cast_before,omitempty"`
 	BonusSpellBefore bool   `json:"bonus_spell_before,omitempty"`
 	PrevStatus       string `json:"prev_status,omitempty"`
-	// ClosedWindows are the reaction windows that waited on the hit the master discarded
+	// ClosedWindows are the reaction windows the action closed, which its undo opens again: the saving throws of a creature
+	// that left the area that asked them, and those that waited on the hit the master discarded
 	// (its Shield, or the master's check): they close with the discard (settleReactions
 	// finds their trigger gone), and its undo opens them again, so that the hit waits for
 	// their answer as it did. A discard written before this keeps none, and its undo lets
 	// the hit go on to its roll.
 	ClosedWindows []string `json:"closed_windows,omitempty"`
-	// LeftWindows are the saving throws closed because their creature left the area: the undo opens them again.
-	LeftWindows []string `json:"left_windows,omitempty"`
 	// ProtectedBy are the shield-bearers whose Protection gave an attack roll disadvantage:
 	// the undo of the attack gives their reaction back.
 	ProtectedBy []string `json:"protected_by,omitempty"`
