@@ -130,7 +130,7 @@ sequenceDiagram
 The app reconnects with growing delay (1 s, 2 s, 4 s, up to 30 s, with jitter) and only with the tab visible.
 The wait between tries goes back to 1 s after a connection that was live for 60 s, counted from its `ready` (`STABLE_STREAM_MS`), when it ends, however it ends; a `ready` alone does not reset it.
 A tab that was closed for being hidden connects at once when it is back in view, and its wait starts at 1 s again.
-After two ends in a row with `STREAM_REPLACED`, the session page says the campaign is open in too many of the person's pages, in the "Reconectando…" notice; any other end, or a connection that lived the 60 s, starts that count again.
+After two ends in a row with `STREAM_REPLACED`, the session page says MeuRPG is open in too many of the person's pages, in the "Reconectando…" notice; any other end, or a connection that lived the 60 s, starts that count again.
 The TV shows no sentence, and every replaced page comes back by itself.
 With the tab hidden for 2 minutes it closes the stream itself and reopens with a fresh snapshot when the tab returns (see [Operations](../../operations/reference.md#live-session-stream)).
 

@@ -185,7 +185,7 @@ async function scanLiveSessionScreens(browser: Browser, colorScheme: 'light' | '
     await replaceStreamTwice(playerPage);
     await openSessionPage(playerPage, campaignId);
     await expect(
-      playerPage.getByText('Esta campanha está aberta em muitas páginas suas. Feche uma delas para esta continuar ao vivo.'),
+      playerPage.getByText('O MeuRPG está aberto em muitas páginas suas. Feche uma delas para esta continuar ao vivo.'),
     ).toBeVisible();
     await expectScreenPasses(playerPage, `Sessão com a página substituída ${suffix}`);
     await playerPage.unrouteAll({ behavior: 'ignoreErrors' });

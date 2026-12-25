@@ -227,7 +227,7 @@ describe('SessionHeader the "Dados" button', () => {
         });
         const notice = el.querySelector('.bar__offline');
         expect(notice?.textContent).toContain(
-          'Esta campanha está aberta em muitas páginas suas. Feche uma delas para esta continuar ao vivo.',
+          'O MeuRPG está aberto em muitas páginas suas. Feche uma delas para esta continuar ao vivo.',
         );
         expect(notice?.textContent).toContain('Não dá para rolar sem conexão.');
         expect(notice?.textContent).not.toContain('Última atualização');

@@ -2,7 +2,7 @@ import { GameSessionBlockedReason } from '../../../gen/meurpg/play/v1/play_pb';
 
 /** The session page says this while its stream keeps being replaced by newer ones. */
 export const STREAM_REPLACED_TEXT =
-  'Esta campanha está aberta em muitas páginas suas. Feche uma delas para esta continuar ao vivo.';
+  'O MeuRPG está aberto em muitas páginas suas. Feche uma delas para esta continuar ao vivo.';
 
 /**
  * What each `GameSessionBlocked` reason says in Portuguese: what happened and

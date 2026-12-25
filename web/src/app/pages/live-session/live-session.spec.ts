@@ -3122,7 +3122,7 @@ describe('LiveSession', () => {
       page.stream().replacedRepeatedly.set(true);
       await settle(fixture);
       expect(textOf(el)).toContain(
-        'Esta campanha está aberta em muitas páginas suas. Feche uma delas para esta continuar ao vivo.',
+        'O MeuRPG está aberto em muitas páginas suas. Feche uma delas para esta continuar ao vivo.',
       );
     });
 
