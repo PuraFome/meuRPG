@@ -2,14 +2,14 @@ package combat
 
 import "slices"
 
-// The light where the roller of a Perception check stands (SRD 5.1, "Vision and Light"), and what a player reads of it.
-
+// The sources of the light where the roller of a Perception check stands (SRD 5.1, "Vision and Light"), and what a
+// player reads of each.
 const (
-	// The light where the roller of a Perception check stands: dim light (or darkness seen through darkvision), and
-	// darkness it does not see through.
+	// SourcePerceptionInDim and SourcePerceptionInDark are the light where the roller of a Perception check stands: dim
+	// light (or darkness seen through darkvision), and darkness it does not see through.
 	SourcePerceptionInDim  = "perception_in_dim_light"
 	SourcePerceptionInDark = "perception_in_darkness"
-	// SourcePerceptionInCloud: the roller is inside a cloud it does not see through.
+	// SourcePerceptionInCloud says the roller is inside a cloud it does not see through.
 	SourcePerceptionInCloud = "perception_in_cloud"
 )
 
