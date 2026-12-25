@@ -647,6 +647,13 @@
         "seen_mask": 1
       }
     ],
+    "caster_seen": [
+      {
+        "target_id": "x",
+        "fogged": true,
+        "seen_mask": 1
+      }
+    ],
     "owner_only": true,
     "unused": true,
     "zone": "x",
