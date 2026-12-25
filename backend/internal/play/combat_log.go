@@ -385,10 +385,10 @@ func changesHeldView(e playdb.ListEncounterEventsRow, sinceSeq int64, v combatVi
 		return undoneMaySeen(ev, v, events)
 	case !ev.heardBy(v):
 		return false
-	case e.Kind == eventCombatantsAdded && addedAllHidden(ev, e.Payload):
-		return false // every combatant added was hidden: no player has a view to change
+	case e.Kind == eventCombatantsAdded && addedAllHidden(ev, e.Payload), e.Kind == eventCombatantRemoved && ev.NowHidden:
+		return false // added all hidden, or taken away while hidden: no player has a view to change
 	case toggleKinds[e.Kind]:
-		return heldLineHas(ev.toggled(cs), sinceSeq, v, entries)
+		return heldLineHas(ev.toggled(cs), sinceSeq, v, entries, cs)
 	}
 	return true
 }
@@ -438,12 +438,12 @@ func (ev actionEvent) toggled(cs []playdb.Combatant) []string {
 }
 
 // heldLineHas says a line the viewer holds (at or below sinceSeq, not Secret, not the master's alone, seen) names one of the combatants.
-func heldLineHas(ids []string, sinceSeq int64, v combatViewer, entries []*logEntry) bool {
+func heldLineHas(ids []string, sinceSeq int64, v combatViewer, entries []*logEntry, cs []playdb.Combatant) bool {
 	for _, e := range entries {
 		if e.seq > sinceSeq || e.masterOnly || e.ev.Secret || !e.ev.seenByViewer(v) {
 			continue
 		}
-		if slices.ContainsFunc(ids, func(id string) bool { return e.names(id, v) }) {
+		if slices.ContainsFunc(ids, func(id string) bool { return e.names(id, v, cs) }) {
 			return true
 		}
 	}
@@ -460,9 +460,9 @@ func (ev actionEvent) heardBy(v combatViewer) bool {
 // names says the entry has the combatant as its actor, its target, the creature a Help is aimed at or one of its hits,
 // or as a cantrip's second creature, as a creature of a firing the viewer is given, or as one a Feather Fall saved. These
 // are the only fields the visibility rules read today; a rule that reads another combatant of the line (an area's caught
-// list, a rider's target) must extend it.
-func (e *logEntry) names(id string, v combatViewer) bool {
-	if e.ev.Actor == id || e.ev.Target == id || e.ev.Aimed == id || (e.secondWasRead(v) && e.second.Target == id) {
+// list, a rider's target) must extend it. An effect's caster counts only for a viewer who reads it (sawCaster).
+func (e *logEntry) names(id string, v combatViewer, cs []playdb.Combatant) bool {
+	if e.ev.Actor == id && (!e.casterLine() || e.sawCaster(combatantsByID(cs)[id], v)) || e.ev.Target == id || e.ev.Aimed == id || (e.secondWasRead(v) && e.second.Target == id) {
 		return true
 	}
 	// A creature a firing caught: its being shown or hidden changes the line, but only for a viewer the line gives it to. One hidden
@@ -1289,12 +1289,11 @@ func (e *logEntry) visibility(v combatViewer, byID map[string]playdb.Combatant, 
 	return visible && e.hitsVisible(byID), seen
 }
 
-// visibleToTable is what a player may see: nothing with a hidden combatant in it, when it
-// happened or now (a combatant the master hides again takes its lines back). A combatant
-// that left the combat is unknown now, and an entry about it would be anonymous: a player
-// does not get it either.
+// visibleToTable is what a player may see: nothing with a hidden combatant in it, when it happened or now (the master hiding
+// one again takes its lines back), nor about one that left the combat, as it would be anonymous. An effect's line is not judged
+// by its caster: who does not see it reads no actor (unnamingCaster).
 func (e *logEntry) visibleToTable(v combatViewer, byID map[string]playdb.Combatant, actor, target playdb.Combatant) bool {
-	visible := !e.masterOnly && !e.ev.Secret && !actor.Hidden && !target.Hidden && !byID[e.ev.Aimed].Hidden && e.combatantsKnown(byID)
+	visible := !e.masterOnly && !e.ev.Secret && (!actor.Hidden || e.casterLine()) && !target.Hidden && !byID[e.ev.Aimed].Hidden && e.combatantsKnown(byID)
 	if e.kind == playv1.CombatLogKind_COMBAT_LOG_KIND_REACTION && (e.ev.AttackerHidden || byID[e.ev.Target].Hidden) && !v.owns(actor) {
 		visible = false
 	}

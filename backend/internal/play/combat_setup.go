@@ -692,7 +692,7 @@ func (s *Service) removeWrite(ctx context.Context, c *combatTx, m authz.Membersh
 		return nil, err
 	}
 	c.characterID = &target.CharacterID
-	return map[string]any{"combatant_id": target.ID}, nil
+	return map[string]any{"combatant_id": target.ID, "hidden": target.Hidden}, nil
 }
 
 // mayLeave checks that the combatant may leave: not a player in a combat that is running,

@@ -395,6 +395,7 @@ internal/play/lasting_effects_hidden.go (combatViewer).readsEffect flag 1 # perm
 internal/play/lasting_effects_hit.go (*effectViewer).markedIDOf flag 1
 internal/play/lasting_effects_log.go (*Service).effectLogView flag 2
 internal/play/lasting_effects_log.go (*logEntry).forViewer flag 1
+internal/play/lasting_effects_log.go (combatViewer).readsCasterNow flag 1 # permanent: a combatViewer question
 internal/play/lasting_effects_log.go effectLineVisible flag 1
 internal/play/lasting_effects_log.go effectLogRoll flag 2
 internal/play/lasting_effects_log.go readableTargets flag 1

@@ -1,9 +1,9 @@
 package leaktest
 
 import (
+	"regexp"
+	"strings"
 	"testing"
-
-	"google.golang.org/protobuf/proto"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
@@ -31,76 +31,283 @@ func (z *effTable) castFrom(key, caster string, targets []string, rounds int32) 
 	return held[0].GetId()
 }
 
-// casterLine brings about one kind of line of an effect of the caster's on Ana's character.
-type casterLine struct {
-	name   string
-	change playv1.CombatLogEffectChange
-	act    func(z *effTable, caster string)
+// screen is the table screen's stage.
+func (z *effTable) screen() *playv1.GetTableScreenResponse {
+	z.t.Helper()
+	return must(z.master.screen.GetTableScreen(z.t.Context(), rq(&playv1.GetTableScreenRequest{CampaignId: z.campaign})))
 }
 
-var casterLines = []casterLine{
-	{"added", effAdded, func(z *effTable, caster string) {
-		z.mark()
-		z.castFrom("spell:longstrider", caster, []string{"ana"}, 10)
-	}},
-	{"duration changed", effChanged, func(z *effTable, caster string) {
-		id := z.castFrom("spell:longstrider", caster, []string{"ana"}, 10)
-		z.mark()
+// sameWorld sets aside what differs between two tables by nature: the combatants' ids, read by their symbols, the other
+// ids and the times.
+func (z *effTable) sameWorld(text string) string {
+	for sym, id := range z.ids {
+		text = strings.ReplaceAll(text, id, "<"+sym+">")
+	}
+	return normalizeRead(text)
+}
+
+// casterStep is the last step of a row, on the effect cast before it (rounds 0: none is cast before).
+type casterStep struct {
+	name   string
+	rounds int32
+	act    func(z *effTable, caster, id string)
+}
+
+var casterSteps = []casterStep{
+	{"added", 0, func(z *effTable, caster, _ string) { z.castFrom("spell:longstrider", caster, []string{"ana"}, 10) }},
+	{"duration changed", 10, func(z *effTable, _, id string) {
 		must(z.master.lasting.ChangeLastingEffectDuration(z.t.Context(), rq(&playv1.ChangeLastingEffectDurationRequest{
 			CampaignId: z.campaign, EncounterId: z.enc.GetId(), IdempotencyKey: newKey(), EffectId: id,
 			Duration: &playv1.EffectDurationChoice{Kind: playv1.EffectDurationKind_EFFECT_DURATION_KIND_ROUNDS, Rounds: 5, AnchorCombatantId: z.ids["ana"]},
 		})))
 	}},
-	{"ended when its time runs out", effEnded, func(z *effTable, caster string) {
-		z.castFrom("spell:longstrider", caster, []string{"ana"}, 1)
-		z.mark()
-		z.untilEnded()
-	}},
-	{"ended by the master", effEnded, func(z *effTable, caster string) {
-		id := z.castFrom("spell:longstrider", caster, []string{"ana"}, 10)
-		z.mark()
-		must(z.master.lasting.EndLastingEffect(z.t.Context(), rq(&playv1.EndLastingEffectRequest{
-			CampaignId: z.campaign, EncounterId: z.enc.GetId(), IdempotencyKey: newKey(), EffectId: id, Scope: playv1.EffectEndScope_EFFECT_END_SCOPE_THIS,
-		})))
-	}},
+	{"ended when its time runs out", 1, func(z *effTable, _, _ string) { z.untilEnded() }},
+	{"ended by the master", 10, func(z *effTable, _, id string) { z.endEffect(id) }},
 }
 
-// wantSameLines fails unless the person's new lines of the change are the ones given, and there is one at least.
-func (z *effTable) wantSameLines(name string, p *person, change playv1.CombatLogEffectChange, want []*playv1.CombatLogEntry) {
+func (z *effTable) endEffect(id string) {
 	z.t.Helper()
-	got := z.entriesOf(p, change)
-	if len(got) == 0 || len(got) != len(want) {
-		z.t.Fatalf("%s reads %d lines, want %d and one at least", name, len(got), len(want))
+	must(z.master.lasting.EndLastingEffect(z.t.Context(), rq(&playv1.EndLastingEffectRequest{
+		CampaignId: z.campaign, EncounterId: z.enc.GetId(), IdempotencyKey: newKey(), EffectId: id, Scope: playv1.EffectEndScope_EFFECT_END_SCOPE_THIS,
+	})))
+}
+
+func (z *effTable) hide(sym string, hidden bool) {
+	z.t.Helper()
+	must(z.master.combat.SetCombatantHidden(z.t.Context(), rq(&playv1.SetCombatantHiddenRequest{
+		CampaignId: z.campaign, EncounterId: z.enc.GetId(), CombatantId: z.ids[sym], IdempotencyKey: newKey(), Hidden: hidden,
+	})))
+}
+
+func (z *effTable) remove(sym string) {
+	z.t.Helper()
+	must(z.master.combat.RemoveCombatant(z.t.Context(), rq(&playv1.RemoveCombatantRequest{
+		CampaignId: z.campaign, EncounterId: z.enc.GetId(), CombatantId: z.ids[sym], IdempotencyKey: newKey(),
+	})))
+}
+
+// casterCase is one comparison: the same is done on two tables, one with the effect cast by the caster and one with no
+// source. only is what the master does on the first alone, before or after the last step's mark.
+type casterCase struct {
+	name     string
+	opts     effOptions
+	caster   string
+	rounds   int32
+	before   func(z *effTable, caster string)     // on both, before anything is cast
+	only     func(z *effTable)                    // on the caster's table, before the mark
+	mid      func(z *effTable)                    // on both, after the casting and before the mark
+	last     func(z *effTable, caster, id string) // the step the since_seq read follows
+	drop     *regexp.Regexp                       // what differs between the two tables by design
+	newSince bool                                 // the step changes what the caster's table reads, so the since_seq read before it differs
+}
+
+// The card's origin of an effect added by hand says whether a caster stands behind it: it is no part of the line.
+var (
+	cardOrigin  = regexp.MustCompile(`"originPt":\s*"[^"]*",?`)
+	effCounters = regexp.MustCompile(`"(revision|lastSeq)":\s*"?\d+"?,?`)
+	endReason   = regexp.MustCompile(`"reason[a-zA-Z]*":\s*"[^"]*",?`)
+)
+
+// readings are all the answers of the target's player, another player and the table screen: the whole log, the log since
+// the number read before the last step, the combat and the screen.
+func (r casterCase) readings(t *testing.T, caster string) map[string]string {
+	t.Helper()
+	z := newEffTableWith(t, r.opts)
+	if r.before != nil {
+		r.before(z, r.caster)
 	}
-	for i := range got {
-		if !proto.Equal(got[i], want[i]) {
-			z.t.Errorf("%s reads %v, want %v", name, got[i], want[i])
+	var id string
+	if r.rounds > 0 {
+		id = z.castFrom("spell:longstrider", caster, []string{"ana"}, r.rounds)
+	}
+	if r.mid != nil {
+		r.mid(z)
+	}
+	if caster != "" && r.only != nil {
+		r.only(z)
+	}
+	readers := map[string]*person{"ana": z.ana, "caio": z.caio}
+	since := map[string]int64{}
+	for name, p := range readers {
+		since[name] = z.log(p).GetLastSeq()
+	}
+	r.last(z, caster, id)
+	out := map[string]string{"the table screen": jsonOf(z.screen())}
+	for name, p := range readers {
+		out[name+"'s log"] = jsonOf(z.log(p))
+		if !r.newSince {
+			out[name+"'s log since"] = jsonOf(must(p.combat.ListCombatLog(t.Context(), rq(&playv1.ListCombatLogRequest{CampaignId: z.campaign, EncounterId: z.enc.GetId(), SinceSeq: since[name]}))))
+		}
+		out[name+"'s combat"] = jsonOf(z.encounterOf(p))
+	}
+	for name, text := range out {
+		text = cardOrigin.ReplaceAllString(z.sameWorld(text), "")
+		if r.drop != nil {
+			text = r.drop.ReplaceAllString(text, "")
+		}
+		out[name] = text
+	}
+	return out
+}
+
+func (r casterCase) check(t *testing.T) {
+	t.Helper()
+	with, without := r.readings(t, r.caster), r.readings(t, "")
+	for reader, want := range without {
+		if with[reader] != want {
+			t.Errorf("%s reads\n%s\nwant\n%s", reader, with[reader], want)
 		}
 	}
 }
 
-// NPC C stands in the closed room, which no character sees; hidden by the master it is unseen too.
-func TestRN10_TheLineOfAnEffectOfAnUnseenCasterReadsAsOneWithNoSource(t *testing.T) {
-	for _, hidden := range []bool{false, true} {
-		for _, k := range casterLines {
-			t.Run(k.name+map[bool]string{true: ", caster hidden", false: ", caster in the fog"}[hidden], func(t *testing.T) {
-				z := newEffTable(t, false)
-				if hidden {
-					must(z.master.combat.SetCombatantHidden(t.Context(), rq(&playv1.SetCombatantHiddenRequest{CampaignId: z.campaign, EncounterId: z.enc.GetId(), CombatantId: z.ids["C"], IdempotencyKey: newKey(), Hidden: true})))
-				}
-				readers := map[string]*person{"ana": z.ana, "caio": z.caio}
-				want := map[string][]*playv1.CombatLogEntry{}
-				k.act(z, "")
-				for name, p := range readers {
-					want[name] = z.entriesOf(p, k.change)
-				}
-				z.clear()
-				k.act(z, "C")
-				for name, p := range readers {
-					z.wantSameLines(name, p, k.change, want[name])
-				}
-			})
+// casterRows are the rows of a caster no player of the row sees, for every last step.
+func casterRows() []casterCase {
+	fixed := effOptions{fixedOrder: true}
+	hideC := func(z *effTable, _ string) { z.hide("C", true) }
+	hideB := func(z *effTable, _ string) { z.hide("B", true) }
+	var rows []casterCase
+	for _, s := range casterSteps {
+		for _, r := range []casterCase{
+			{name: "in the fog", opts: fixed, caster: "C"},
+			{name: "hidden in the fog", opts: fixed, caster: "C", before: hideC},
+			{name: "hidden where a reader sees it", opts: fixed, caster: "B", before: hideB},
+			{name: "hidden on a map with no fog", opts: effOptions{fixedOrder: true, noFog: true}, caster: "B", before: hideB},
+		} {
+			r.name, r.rounds, r.last = s.name+", "+r.name, s.rounds, s.act
+			rows = append(rows, r)
 		}
+	}
+	// The caster left the combat before the last step.
+	for _, s := range casterSteps[1:] {
+		rows = append(rows, casterCase{name: s.name + ", the caster gone", opts: fixed, caster: "C", rounds: s.rounds, only: func(z *effTable) { z.remove("C") }, last: s.act, drop: effCounters})
+	}
+	return rows
+}
+
+// The master hides, shows or removes a caster a player does not see: the players read as when nothing was done.
+func casterMoves() []casterCase {
+	var rows []casterCase
+	for name, act := range map[string]func(z *effTable){
+		"hidden":  func(z *effTable) { z.hide("C", true) },
+		"shown":   func(z *effTable) { z.hide("C", true); z.hide("C", false) },
+		"removed": func(z *effTable) { z.remove("C") },
+	} {
+		rows = append(rows, casterCase{
+			name: "the caster " + name, opts: effOptions{fixedOrder: true}, caster: "C", rounds: 10, drop: effCounters,
+			last: func(z *effTable, caster, _ string) {
+				if caster != "" {
+					act(z)
+				}
+			},
+		})
+	}
+	return rows
+}
+
+func TestRN10_TheLineOfAnEffectOfAnUnseenCasterReadsAsOneWithNoSource(t *testing.T) {
+	// A caster seen when the line was written and hidden since, and then taken away: both tables do the same to B.
+	hideB := func(z *effTable) { z.hide("B", true) }
+	rows := append(casterRows(), casterMoves()...)
+	rows = append(rows,
+		casterCase{name: "seen at the line, hidden since", opts: effOptions{fixedOrder: true}, caster: "B", rounds: 10, last: func(z *effTable, _, _ string) { z.hide("B", true) }, drop: effCounters, newSince: true},
+		casterCase{name: "seen at the line, hidden and then removed", opts: effOptions{fixedOrder: true}, caster: "B", rounds: 10, mid: hideB, last: func(z *effTable, _, _ string) { z.remove("B") }, drop: effCounters},
+	)
+	for _, r := range rows {
+		t.Run(r.name, func(t *testing.T) { r.check(t) })
+	}
+}
+
+// An effect the caster's concentration holds ends with it, and reads as an effect with no source the master ends.
+func TestRN10_TheEndOfAnUnseenCastersConcentrationNamesNobody(t *testing.T) {
+	for name, hidden := range map[string]bool{"in the fog": false, "hidden": true} {
+		t.Run(name, func(t *testing.T) {
+			with, without := concentrationEnd(t, "C", hidden), concentrationEnd(t, "", hidden)
+			for reader, want := range without {
+				if with[reader] != want {
+					t.Errorf("%s reads\n%s\nwant\n%s", reader, with[reader], want)
+				}
+			}
+		})
+	}
+}
+
+// concentrationEnd are the answers after a Bless of the caster on Ana ends with the caster's concentration, or, with no
+// caster, when the master ends it. The reason of the end, which names how it ended, is set aside.
+func concentrationEnd(t *testing.T, caster string, hidden bool) map[string]string {
+	t.Helper()
+	z := newEffTableWith(t, effOptions{fixedOrder: true})
+	if hidden {
+		z.hide("C", true)
+	}
+	id := z.castFrom("spell:bless", caster, []string{"ana"}, 10)
+	z.mark()
+	if caster == "" {
+		z.endEffect(id)
+	} else {
+		must(z.master.combat.EndConcentration(t.Context(), rq(&playv1.EndConcentrationRequest{CampaignId: z.campaign, EncounterId: z.enc.GetId(), CombatantId: z.ids[caster], IdempotencyKey: newKey()})))
+	}
+	out := map[string]string{"the table screen": z.sameWorld(jsonOf(z.screen()))}
+	for reader, p := range map[string]*person{"ana": z.ana, "caio": z.caio} {
+		lines := z.entriesOf(p, effEnded)
+		if len(lines) != 1 {
+			t.Fatalf("%s reads %v, want one line", reader, lines)
+		}
+		out[reader+"'s line"] = endReason.ReplaceAllString(z.sameWorld(jsonOf(lines[0])), "")
+		out[reader+"'s combat"] = endReason.ReplaceAllString(effCounters.ReplaceAllString(z.sameWorld(jsonOf(z.encounterOf(p))), ""), "")
+	}
+	return out
+}
+
+// A line with a caster the master has hidden is one the players read, so the master's copy of it is not marked hidden.
+func TestRN10_TheMastersLineOfAHiddenCastersEffectIsNotMarkedHidden(t *testing.T) {
+	z := newEffTable(t, false)
+	z.mark()
+	z.castFrom("spell:longstrider", "B", []string{"ana"}, 10)
+	for name, act := range map[string]func(){"hidden": func() { z.hide("B", true) }, "removed": func() { z.remove("B") }} {
+		act()
+		got := z.entriesOf(z.master, effAdded)
+		if len(got) != 1 || got[0].GetHidden() {
+			t.Errorf("after B was %s, the master reads %v, want one line not marked hidden", name, got)
+		}
+	}
+}
+
+// A monster's cast that leaves an effect is the line of a cast, not of an effect: hiding or removing the monster takes it back.
+func TestRN10_TheLineOfACastThatLeftAnEffectGoesWithItsHiddenCaster(t *testing.T) {
+	z := newEffTable(t, false)
+	ctx := t.Context()
+	res := must(z.master.combat.AddMonsters(ctx, rq(&playv1.AddMonstersRequest{
+		CampaignId: z.campaign, EncounterId: z.enc.GetId(), IdempotencyKey: newKey(), CreatureKey: "monster:acolyte", Hidden: new(false),
+	})))
+	monk := res.GetCombatantIds()[0]
+	z.ids["monk"] = monk
+	z.put("monk", 4, 5)
+	z.until(func() bool { return z.encounterOf(z.master).GetCurrentCombatantId() == monk })
+	must(z.master.combat.CastSpell(ctx, rq(&playv1.CastSpellRequest{
+		CampaignId: z.campaign, EncounterId: z.enc.GetId(), CasterId: monk, SpellKey: "spell:bless", Slot: &playv1.SpellSlot{Level: 1},
+		Targets: []*playv1.SpellTarget{{CombatantId: z.ids["ana"]}}, IdempotencyKey: newKey(),
+	})))
+	casts := func() int {
+		n := 0
+		for _, r := range z.log(z.ana).GetRounds() {
+			for _, en := range r.GetEntries() {
+				if en.GetKind() == playv1.CombatLogKind_COMBAT_LOG_KIND_SPELL_CAST {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	if got := casts(); got != 1 {
+		t.Fatalf("Ana reads %d cast lines, want 1", got)
+	}
+	z.hide("monk", true)
+	if got := casts(); got != 0 {
+		t.Errorf("Ana reads %d cast lines of the hidden caster, want none", got)
+	}
+	z.remove("monk")
+	if got := casts(); got != 0 {
+		t.Errorf("Ana reads %d cast lines of the removed caster, want none", got)
 	}
 }
 
@@ -120,20 +327,6 @@ func TestRN10_ASeenCasterIsNamedAndItsLineStaysWhenItLeaves(t *testing.T) {
 		got := z.entriesOf(p, effAdded)
 		if len(got) != 1 || got[0].GetActorId() != "" || got[0].GetActorLabel() != "" {
 			t.Errorf("after B left, %s reads %v, want the line with no actor", name, got)
-		}
-	}
-}
-
-// An effect the caster's concentration holds ends with it: the players have the line, with no actor.
-func TestRN10_TheEndOfAnUnseenCastersConcentrationNamesNobody(t *testing.T) {
-	z := newEffTable(t, false)
-	z.castFrom("spell:bless", "C", []string{"ana"}, 10)
-	z.mark()
-	must(z.master.combat.EndConcentration(t.Context(), rq(&playv1.EndConcentrationRequest{CampaignId: z.campaign, EncounterId: z.enc.GetId(), CombatantId: z.ids["C"], IdempotencyKey: newKey()})))
-	for name, p := range map[string]*person{"ana": z.ana, "caio": z.caio} {
-		got := z.entriesOf(p, effEnded)
-		if len(got) != 1 || got[0].GetActorId() != "" || got[0].GetActorLabel() != "" {
-			t.Errorf("%s reads %v, want one line with no actor", name, got)
 		}
 	}
 }

@@ -65,6 +65,7 @@ The answer to a feature's offer is a `HIT_RIDER` line with the feature's name (`
 | What | The master | The player |
 | --- | --- | --- |
 | A line with a hidden combatant (now, or when it happened) | Yes, with `hidden` on ("Só o mestre vê") | None: not the id, the name or "waits hidden" |
+| The line of an effect added, changed or ended, by its caster | The actor, and the `hidden` mark never comes from the caster | Judged by the targets; the actor only for who owns it or saw it when the line was written, and not while it is hidden or out of the combat |
 | A combatant the master shows later | | The new lines; the old ones (made hidden) stay out (each event stores `secret`) |
 | The dice (d20 and damage) | All | Only their own character's; for the others, the result and the damage they suffer or cause |
 | A spell target's save | The dice, the bonus and whether the bonus is known | The result as a word; the dice only if the target is their character (never an NPC's); the DC, only the caster |
@@ -145,7 +146,7 @@ When in doubt a kind stays off the list.
 | Reader | What counts as a change to the whole log |
 | --- | --- |
 | The master | Every event off `deltaSafeKinds`, and any event the server cannot read |
-| A player | Only what the player may see: an event that is secret or out of their sight is ignored; an undo counts only when the action it took back was one they could see; a toggle counts only when the combatant is in a line the player holds (one at or below `since_seq`, not secret, not the master's alone, seen); an add whose combatants all came in hidden is ignored |
+| A player | Only what the player may see: an event that is secret or out of their sight is ignored; an undo counts only when the action it took back was one they could see; a toggle counts only when the combatant is in a line the player holds (one at or below `since_seq`, not secret, not the master's alone, seen), and the caster of an effect's line counts only for who owns it or saw it when the line was written; a removal of a combatant already hidden is ignored; an add whose combatants all came in hidden is ignored |
 
 Because a player's answer ignores what they cannot see, it tells them nothing a hidden write did.
 A player's `last_seq` is the highest entry number among the entries they read, raised to the highest event that would have asked for the whole log, so the next read does not meet the same event again and ask for everything once more.

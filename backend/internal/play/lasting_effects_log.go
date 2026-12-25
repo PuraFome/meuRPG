@@ -155,13 +155,24 @@ func (e *logEntry) forViewer(v combatViewer, byID map[string]playdb.Combatant) (
 	return &cp, true
 }
 
-// unnamingCaster is the line of an effect added, changed or ended with no actor, for a player who does not see its caster.
+// casterLine says the line is of an effect added, changed or ended, whose actor is the caster.
+func (e *logEntry) casterLine() bool {
+	return e.kind == playv1.CombatLogKind_COMBAT_LOG_KIND_EFFECT && e.ev.Lasting != nil && slices.Contains([]string{"added", "duration", "ended"}, e.ev.Lasting.Change)
+}
+
+// sawCaster says a player reads such a caster: their own creature, or one they saw when the line was written.
+func (e *logEntry) sawCaster(c playdb.Combatant, v combatViewer) bool {
+	return v.owns(c) || !slices.ContainsFunc(e.ev.Lasting.CasterSeen, func(h effectSeen) bool { return h.unseenBy(e.ev.CoverUsers, v.userID) })
+}
+
+// readsCasterNow says the viewer reads the line's caster: the master, or a player by sawCaster, if present and not hidden.
+func (v combatViewer) readsCasterNow(e *logEntry, c playdb.Combatant) bool {
+	return v.master || c.ID != "" && !c.Hidden && e.sawCaster(c, v)
+}
+
+// unnamingCaster is such a line with no actor, for a player who does not see its caster.
 func (e *logEntry) unnamingCaster(v combatViewer, byID map[string]playdb.Combatant) *logEntry {
-	l := e.ev.Lasting
-	if v.master || l == nil || l.Change != "added" && l.Change != "duration" && l.Change != "ended" {
-		return e
-	}
-	if c, ok := byID[e.ev.Actor]; ok && !c.Hidden && (v.owns(c) || !slices.ContainsFunc(l.CasterSeen, func(h effectSeen) bool { return h.unseenBy(e.ev.CoverUsers, v.userID) })) {
+	if !e.casterLine() || v.readsCasterNow(e, byID[e.ev.Actor]) {
 		return e
 	}
 	cp := *e
