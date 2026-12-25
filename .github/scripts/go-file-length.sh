@@ -49,7 +49,7 @@ xargs wc -l < "$tmp/files" | awk -v limit="$limit" '$2 != "total" && $1 > limit 
 
 # One line for each file that breaks a rule or could be lowered: new, grown, stale or shorter.
 awk -v limit="$limit" '
-  NR == FNR { cap[$1] = $2; next }
+  FILENAME == ARGV[1] { cap[$1] = $2; next }
   { long[$1] = 1 }
   !($1 in cap) { print "new", $1, $2, limit; next }
   $2 > cap[$1] { print "grown", $1, $2, cap[$1] }
