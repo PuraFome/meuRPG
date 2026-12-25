@@ -327,4 +327,20 @@ describe('the answer to a grapple or a shove', () => {
     ).toBeNull();
     expect(contestQuestion(fight(), [mine()], 'other')).toBeNull();
   });
+
+  it("says the choice of a won shove with the sheet's title and first line", () => {
+    const won = contestView({
+      purpose: ContestPurpose.SHOVE,
+      status: ContestStatus.AWAITING_OUTCOME,
+      initiatorId: 'me',
+      defenderId: 'g1',
+      youChoose: true,
+    } as never);
+    const got = contestQuestion(fight(), [won], 'ct1');
+    expect(got && { ...got, line: plain(got.line) }).toEqual({
+      icon: 'sports_kabaddi',
+      title: 'Empurrar o Goblin 1',
+      line: 'Você venceu a disputa. Escolha o que fazer com o Goblin 1.',
+    });
+  });
 });
