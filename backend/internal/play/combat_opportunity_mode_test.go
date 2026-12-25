@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	connect "connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -25,6 +26,7 @@ type modeOffer struct {
 	reactor, mover string
 	sources        int  // how many sources the answering reader is listed
 	veiled         bool // the first of them rests on what the reader may not know
+	appDice        bool // the roll is left to the app
 }
 
 // goblinOffer is Toren walked from 6,7 to 4,6, out of the reach of Goblin 1 at 7,8, which the master answers for.
@@ -66,6 +68,42 @@ func theatreLeaves(t *testing.T, a *armed, sources int, beside bool) modeOffer {
 	a.mustOffer(t, e, "Goblin", "Toren")
 	a.setConditions(t, e, "Goblin", proneKey)
 	return modeOffer{a: a, e: e, u: a.caio, reactor: "Toren", mover: "Goblin", sources: sources}
+}
+
+// recklessOffer is a barbarian who took Reckless Attack on his turn, provoked there by the goblin's readied move: an
+// opportunity attack is no attack of his turn, so Reckless Attack gives it nothing.
+func recklessOffer(t *testing.T) modeOffer {
+	t.Helper()
+	a, e := brutalFight(t, 2)
+	e = a.passTo(t, e, "Goblin")
+	a.mustReady(t, a.master, &playv1.ReadyActionRequest{
+		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Goblin"), IdempotencyKey: newKey(),
+		TriggerText: readyTrigger, Kind: playv1.ReadiedKind_READIED_KIND_MOVE,
+	})
+	e = a.passTo(t, a.mustEndTurn(t, a.master, e), "Ragna")
+	if _, err := a.caio.combat.TakeAction(t.Context(), connect.NewRequest(&playv1.TakeActionRequest{
+		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Ragna"), ActionKey: "feature:reckless-attack", IdempotencyKey: newKey(),
+	})); err != nil {
+		t.Fatalf("Reckless Attack error = %v", err)
+	}
+	a.mustFire(t, e, "Goblin")
+	release := func(r *playv1.MoveCombatantRequest) { r.ReleaseReadied = true }
+	if _, err := a.frozenMove(t, a.master, "Goblin", 7, 3, release); err != nil {
+		t.Fatalf("the goblin's readied move: %v", err)
+	}
+	return modeOffer{a: a, e: e, u: a.caio, reactor: "Ragna", mover: "Goblin"}
+}
+
+// squeezedOffer is a goblin of two squares that left Toren's reach from a square where a wall of the cave holds part of
+// it, and stands whole where it is now.
+func squeezedOffer(t *testing.T) modeOffer {
+	t.Helper()
+	c := newCave(t)
+	e := c.oppFight(t)
+	c.passTo(t, c.get(t, c.master), "Goblin 1")
+	c.moveOffering(t, "Goblin 1", 5, 9)
+	c.execSQL(t, `UPDATE combatants SET size = 'large' WHERE id = $1`, c.id(t, "Goblin 1"))
+	return modeOffer{a: c.armed, e: e, u: c.caio, reactor: "Toren", mover: "Goblin 1", sources: 1}
 }
 
 // TestOpportunityOfferSaysTheModeTheRollTakes: each attack of an offer says the mode and the sources of its roll
@@ -148,6 +186,29 @@ func TestOpportunityOfferSaysTheModeTheRollTakes(t *testing.T) {
 			})
 			return theatreLeaves(t, a, 1, false)
 		}, disadvantageMode},
+		{"a reckless barbarian on his own turn", recklessOffer, normalMode},
+		{"a thrown weapon, offered by hand, the mover far away", func(t *testing.T) modeOffer {
+			t.Helper()
+			c := newCave(t)
+			e := c.oppFight(t)
+			guard := c.monsterNextTo(t, e, "monster:guard", [2]int32{7, 7})
+			c.mustOffer(t, e, "Toren", guard)
+			c.mustMove(t, c.master, "Toren", 1, 6)
+			return modeOffer{a: c.armed, e: e, u: c.master, reactor: guard, mover: "Toren"}
+		}, normalMode},
+		{"a mover squeezed on the square it left", squeezedOffer, advantageMode},
+		{"with the app's dice", func(t *testing.T) modeOffer {
+			t.Helper()
+			o := goblinOffer(t, 1, func(c *cave, e *playv1.Encounter) { c.setConditions(t, e, "Toren", proneKey) })
+			o.appDice = true
+			return o
+		}, advantageMode},
+		{"a player's reactor with both, one die", func(t *testing.T) modeOffer {
+			t.Helper()
+			o := theatreOffer(t, 2, true)
+			o.a.setConditions(t, o.e, "Toren", "condition:poisoned")
+			return o
+		}, normalMode},
 		{"a source the reactor's player does not see", func(t *testing.T) modeOffer {
 			t.Helper()
 			a := newMarkCasters(t, &tableMod{
@@ -188,6 +249,9 @@ func (o modeOffer) check(t *testing.T, want playv1.RollMode) {
 	}
 	res, err := o.a.attackAs(t, o.u, o.e, o.reactor, said.GetKey(), o.mover, func(r *playv1.RollAttackRequest) {
 		r.OpportunityOfferId, r.D20Faces = offers[i].GetId(), faces
+		if o.appDice {
+			r.D20Faces, r.Roll = nil, &playv1.RollAttackRequest_RollInApp{RollInApp: true}
+		}
 	}, false)
 	if err != nil {
 		t.Fatalf("the offer's attack with %d d20 error = %v", len(faces), err)
