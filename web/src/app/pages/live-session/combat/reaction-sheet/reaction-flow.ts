@@ -1,4 +1,4 @@
-import { type WritableSignal, signal } from '@angular/core';
+import { type WritableSignal, computed, effect, signal, untracked } from '@angular/core';
 
 import {
   type ConcentrationSaveResult,
@@ -91,6 +91,11 @@ export class ReactionFlow {
 
   private readonly warning = inject(MasterWarning);
 
+  /** The window as the combat has it now: one that was queued when the sheet opened has its start only in a later read. */
+  private readonly current = () =>
+    latestWindow(this.host.data.state.encounter(), this.host.asked());
+  private readonly turnCame = computed(() => passesAlone(this.current()));
+
   constructor(private readonly host: ReactionFlowHost) {
     this.held = new HeldRollController({
       send: (holdId, answer, key) =>
@@ -102,18 +107,28 @@ export class ReactionFlow {
     this.secondStep = host.data.window.prompt.case === 'deflectThrow';
     this.step = signal<Step>(this.secondStep ? 'result' : 'ask');
     this.nextWindowId = signal(this.secondStep ? host.data.window.id : '');
+    // The server refuses the mark of a queued window: a die chosen before the turn is told when the turn comes.
+    effect(() => {
+      if (this.turnCame()) {
+        untracked(() => this.tellIfAtTheDie());
+      }
+    });
   }
 
   /**
    * The player moves to the die: the server is told (the master's clock would pass this reaction at 30 s, in the
-   * middle of the roll) and the longer wait counts from now. Telling is best effort: if it fails, the roll goes on
-   * with the 30 s clock, as before.
+   * middle of the roll) and the longer wait counts from now. Before the window's turn it is told when the turn
+   * comes, if the player is still at the die. Telling is best effort: if it fails, the roll goes on with the 30 s
+   * clock, as before.
    */
   goRoll(): void {
     this.step.set('roll');
-    // As the combat has it now: a window that was queued when the sheet opened has its start only in a later read.
-    const w = latestWindow(this.host.data.state.encounter(), this.host.asked());
-    if (this.rollingAt() !== null || !passesAlone(w)) {
+    this.tellIfAtTheDie();
+  }
+
+  private tellIfAtTheDie(): void {
+    const w = this.current();
+    if (this.step() !== 'roll' || this.rollingAt() !== null || !passesAlone(w)) {
       return;
     }
     this.rollingAt.set(Date.now());
