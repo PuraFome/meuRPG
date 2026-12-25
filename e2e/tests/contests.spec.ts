@@ -118,10 +118,10 @@ async function grogStandsUp(m: Page, p: Page, campaignId: string) {
   await openOrderRow(m, 'Grog');
   await expect(orderRow(m, grogId)).toContainText('Derrubado');
   await expect(orderChip(p, 'Grog')).toContainText('Derrubado');
-  await expect(p.locator('app-move-row')).toContainText(/Restam 9,0\s*m/);
+  await expect(p.locator('app-move-row')).toContainText('Restam 9,0 m');
   await openActionTab(p, 'Outras');
   await p.getByRole('button', { name: 'Levantar-se', exact: true }).click();
-  await expect(p.locator('app-move-row')).toContainText(/Restam 4,5\s*m/);
+  await expect(p.locator('app-move-row')).toContainText('Restam 4,5 m');
   await expect(orderRow(m, grogId)).not.toContainText('Derrubado');
   await expect(orderChip(p, 'Grog')).not.toContainText('Derrubado');
 }

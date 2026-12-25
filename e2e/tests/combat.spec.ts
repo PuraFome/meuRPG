@@ -478,7 +478,7 @@ async function playerWatchesMapMove(m: Page, p: Page, campaignId: string, goblin
   // A move on a map gives no new revision: the wait is the map's own text.
   await expect(open.getByText(/Goblin 2, coluna 14, linha 11/)).toHaveCount(1);
   await expect(m.getByText(/Goblin 2, coluna 14, linha 11/)).toHaveCount(1);
-  await p.getByRole('button', { name: 'Voltar à sessão' }).click();
+  await open.locator('button.move__cancel', { hasText: 'Voltar à sessão' }).click();
   await expect(p.getByRole('heading', { name: 'Vez do mestre' })).toBeVisible();
 }
 
