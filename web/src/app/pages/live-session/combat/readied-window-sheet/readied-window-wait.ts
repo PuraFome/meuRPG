@@ -1,12 +1,4 @@
-import {
-  computed,
-  DestroyRef,
-  effect,
-  inject,
-  signal,
-  type Signal,
-  untracked,
-} from '@angular/core';
+import { computed, DestroyRef, inject, signal, type Signal } from '@angular/core';
 
 import {
   CombatantState,
@@ -53,8 +45,6 @@ export class ReadiedWindowWait {
   /** This sheet told the server the player is choosing (the first touch on the list of creatures or darts). */
   private readonly choosingMarked = signal(false);
   private choosingTold = false;
-  /** The player touched the list of targets and has not gone back since. */
-  private chose = false;
 
   constructor(
     private readonly api: CombatClient['attacks'],
@@ -88,22 +78,6 @@ export class ReadiedWindowWait {
         void this.mark.leave();
       }
     });
-    // The server refuses the mark of a queued window: what the player is at when the turn comes is told then.
-    const turnCame = computed(() => passesAlone(latestWindow(data.state.encounter(), data.window)));
-    effect(() => {
-      if (turnCame()) {
-        untracked(() => this.tellAtTheTurn());
-      }
-    });
-  }
-
-  /** The dice step marks itself (nothing when the server took the mark already); else the choice made before. */
-  private tellAtTheTurn(): void {
-    if (this.screen.rollStep()) {
-      void this.mark.enter();
-    } else if (this.chose) {
-      this.choosing();
-    }
   }
 
   /** The window is no longer in the combat. */
@@ -172,7 +146,6 @@ export class ReadiedWindowWait {
     // The mark comes off: a choice made before it no longer holds, and the next touch tells the server again.
     this.choosingMarked.set(false);
     this.choosingTold = false;
-    this.chose = false;
     void this.mark.leave().finally(() => this.leaving.set(false));
   }
 
@@ -191,7 +164,6 @@ export class ReadiedWindowWait {
    * choice, so the server is told they are at it (`MarkReactionRolling`) and the longer wait counts from now. Best effort.
    */
   choosing(): void {
-    this.chose = true;
     const w = latestWindow(this.data.state.encounter(), this.data.window);
     if (this.choosingTold || !passesAlone(w)) {
       return;

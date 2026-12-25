@@ -474,33 +474,6 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
       expect(markReactionRolling).toHaveBeenCalledWith('c', 'enc', 'w1');
     });
 
-    const shown = (state: State, revision: number) =>
-      state.apply(
-        encounter({
-          revision,
-          combatants: [
-            combatant({ id: 'tor', label: 'Tor', mine: true, readied: held(missiles.row) }),
-            combatant({ id: 'z1', label: 'Zumbi 1' }),
-          ],
-          reactionWindows: [window],
-        } as never),
-      );
-
-    it('tells the server once, when the window is shown, of a choice made while it was held', async () => {
-      const { el, settle, state } = setup({ ...missiles, window: { openedAt: undefined } });
-      await settle();
-      add(el, 'Zumbi 1');
-      await settle();
-      expect(markReactionRolling).not.toHaveBeenCalled();
-      shown(state, 2);
-      await settle();
-      expect(markReactionRolling).toHaveBeenCalledTimes(1);
-      expect(markReactionRolling).toHaveBeenCalledWith('c', 'enc', 'w1');
-      shown(state, 4);
-      await settle();
-      expect(markReactionRolling).toHaveBeenCalledTimes(1);
-    });
-
     it('marks it on the first creature ticked of a spell that takes several, and on the first of an attack', async () => {
       const bless = setup({
         row: { kind: ReadiedKind.SPELL, actionKey: 'spell:bless', targetCombatantId: '' },

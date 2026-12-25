@@ -77,13 +77,17 @@ async function openOffers(m: Page, campaignId: string): Promise<unknown[]> {
 }
 
 /** The open reaction windows the master reads. */
-async function openWindows(m: Page, campaignId: string): Promise<{ unanswered?: boolean; status?: string }[]> {
-  const enc = (await getEncounterRPC(m, campaignId)) as unknown as { reactionWindows?: { unanswered?: boolean; status?: string }[] };
+async function openWindows(m: Page, campaignId: string): Promise<{ unanswered?: boolean; status?: string; openMs?: string }[]> {
+  const enc = (await getEncounterRPC(m, campaignId)) as unknown as { reactionWindows?: { unanswered?: boolean; status?: string; openMs?: string }[] };
   return (enc.reactionWindows ?? []).filter((w) => w.status === 'REACTION_WINDOW_STATUS_OPEN');
 }
 
-/** Waits for the server's 10 s mark on the open window. */
+/**
+ * Waits for the server's 10 s mark on the open window. Two waits on the server's state, since one poll is as long as the mark: first
+ * the window's own age (`open_ms`, an int64, a string in the JSON), then the mark.
+ */
 async function cameToTheMaster(m: Page, campaignId: string): Promise<void> {
+  await expect.poll(async () => Number((await openWindows(m, campaignId))[0]?.openMs ?? 0)).toBeGreaterThanOrEqual(5000);
   await expect.poll(async () => (await openWindows(m, campaignId))[0]?.unanswered ?? false).toBe(true);
 }
 

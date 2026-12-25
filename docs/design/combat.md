@@ -77,7 +77,7 @@ The browser draws what the server sends (reach from `GetMoveOptions`, totals, ve
   The bar shows this damage only when the one on turn owes nothing, and only the first group: "Falta aplicar 5 de dano de Goblin 1" (or "em Toren", with no attacker in the fight), "Falta rolar o dano de Goblin 1", or "Falta a reação do alvo", which names nobody.
   "Próximo turno" asks nothing about it, since passing the turn does not discard it.
   On a phone the tag shows, first that applies: what the one on turn owes, what the table waits for, this damage.
-  While the one on turn owes only the target's reaction and the table has a wait to say, the tag shows the wait, with its count.
+  While the one on turn owes only the target's reaction and the table has a wait to say, the tag shows the wait, with its count when it has one.
   A long name wraps inside the tag, and "Próximo turno" stays whole beside it.
   While the options of the next turn are on the way, these cards and the note stay as they were.
 - **Phone:** the pinned nav "Combate · Grupo · Conversa" ("Grupo" is the party's panel in the session, as outside a combat; the combat waits behind it); inside "Combate" the tabs "Turno · Ordem · Mapa" (no "Mapa" in a theatre combat), the same rows of "Mais do combate" in a "Mais" fold at the end of "Turno", and a fixed bar with the waiting tag and "Próximo turno" (the NPC card has no button of its own). The page keeps `scroll-padding` under the sticky bars so the focus never hides behind them.

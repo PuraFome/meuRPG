@@ -433,7 +433,8 @@ The window then carries `rolling` and `wait_began_at` for the master and the rea
 It is still bounded: after it the window passes like any other, and the master can pass it by hand at any time.
 The player reads the same countdown on the die step; the master's card reads "Rolando… passa sozinho em N s".
 If the call fails the roll goes on with the 30 s clock.
-The server refuses the mark of a window that is still queued, so a die (or the targets of a readied action) chosen before the turn is told when the turn comes, if the player is still at the die step or has not gone back.
+The server refuses the mark of a window that is still queued, so a die chosen before the turn is told when the turn comes, if the player is still at the die step or has not gone back.
+The window of a readied action is never queued: it is alone in its group.
 
 ## Who reads what (RN-10, RN-20)
 
