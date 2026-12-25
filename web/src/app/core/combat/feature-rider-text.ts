@@ -11,8 +11,9 @@ import {
 import { listWithE } from '../creatures/bestiary-format';
 import { abilityName } from '../effects/ability-choice';
 import { dcLabel } from '../format/save-dc';
-import { metersText } from '../units';
+import { metersText, SQUARE_FT } from '../units';
 import { pushText } from './combat-log-words';
+import { ofThe } from './move-plan';
 
 /** The words of what a feature offers on a hit: a push, a pull or a lasting effect (#869). */
 
@@ -53,16 +54,35 @@ export function decidedBy(
   return owner?.label ?? UNNAMED_PLAYER;
 }
 
+/** The name of the table creature that made the hit, or `''` for a character's or an NPC's own feature (#874). */
+export function creatureName(attacker: Combatant | undefined): string {
+  return attacker?.kind === CombatantKind.CREATURE ? attacker.label : '';
+}
+
+/** What the card calls the offer: "Explosão Repulsiva", or "Canhão: empurrão" for a creature's hit. */
+export function riderTitle(o: HitRiderOffer, creature: string): string {
+  return creature ? `${creature}: ${o.actionNamePt.toLowerCase()}` : o.actionNamePt;
+}
+
 /** The riders an attacker still has to decide on, each name once: "Explosão Repulsiva e Puxão Sombrio", or `''`. */
 export function leftToDecide(e: Encounter | null | undefined, attackerId: string): string {
+  const creature = creatureName(e?.combatants.find((c) => c.id === attackerId));
   const names = (e?.hitRiders ?? [])
     .filter((o) => o.kind === HitRiderKind.FEATURE && o.attackerId === attackerId)
-    .map((o) => o.actionNamePt);
+    .map((o) => (creature ? o.actionNamePt.toLowerCase() : o.actionNamePt));
   return listWithE([...new Set(names)]);
 }
 
+/** A creature's hit moves away from the creature, never from whoever reads it; the one distance there is goes in the sentence. */
+function creatureMove(o: HitRiderOffer, creature: string): string {
+  const only = o.maxFt > SQUARE_FT ? '' : ` ${metersText(o.maxFt)}`;
+  return isPull(o)
+    ? `Puxa${only} em linha reta, na direção ${ofThe([creature])}.`
+    : `Empurra${only} em linha reta, para longe ${ofThe([creature])}.`;
+}
+
 /** What the card says it does. With no map the master places the creature; with a save, the DC is said only when sent. */
-export function riderSentence(o: HitRiderOffer, noMap: boolean, from = ''): string {
+export function riderSentence(o: HitRiderOffer, noMap: boolean, from = '', creature = ''): string {
   const save = o.saveAbility
     ? `Teste de ${abilityName(o.saveAbility, '')}${o.saveDc > 0 ? ` ${dcLabel(o.saveDc)}` : ''}. `
     : '';
@@ -76,6 +96,9 @@ export function riderSentence(o: HitRiderOffer, noMap: boolean, from = ''): stri
   if (save) {
     const moved = isPull(o) ? 'puxado' : 'empurrado';
     return `${save}Se falhar, é ${moved} até ${metersText(o.maxFt)}.`;
+  }
+  if (creature) {
+    return creatureMove(o, creature);
   }
   return isPull(o)
     ? `Puxa em linha reta, na ${from ? `direção de ${from}` : 'sua direção'}.`

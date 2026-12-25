@@ -15,7 +15,7 @@ import (
 )
 
 // Characterization of combatTx.stamp, stampDoor and stampPlacedCast
-// (combat_fog.go): who may have the line of an event written on a fog map. The
+// (combat_fog_stamp.go): who may have the line of an event written on a fog map. The
 // combatants are the real ones of a table (smiteTable) and the sight is a fake
 // that says which squares each player sees.
 

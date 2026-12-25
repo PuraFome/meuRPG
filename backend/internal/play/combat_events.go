@@ -328,7 +328,7 @@ type actionEvent struct {
 	// Fogged says the event happened on a map with the fog of war on, with an NPC
 	// in it, and SeenBy lists the players (user IDs) who saw every NPC in it when it
 	// happened: the log gives the line to them and to nobody else, and never works it
-	// out again from what is seen later (MR-036, combat_fog.go). An event without
+	// out again from what is seen later (MR-036, combat_fog_stamp.go). An event without
 	// Fogged follows the older rule alone.
 	Fogged bool     `json:"fogged,omitempty"`
 	SeenBy []string `json:"seen_by,omitempty"`
@@ -785,7 +785,7 @@ type actionEvent struct {
 	CoverBonus  int32  `json:"cover_bonus,omitempty"`
 	// On a map with the fog of war, a cover the map gave is the master's and, among
 	// the players, the one of CoverSeenBy (user IDs) alone: the others knew neither the
-	// squares nor the creatures that made it, and read no cover (combat_fog.go).
+	// squares nor the creatures that made it, and read no cover (combat_fog_cover.go).
 	CoverRestricted bool     `json:"cover_restricted,omitempty"`
 	CoverSeenBy     []string `json:"cover_seen_by,omitempty"`
 
