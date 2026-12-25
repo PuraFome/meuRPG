@@ -1,0 +1,80 @@
+import {
+  type Encounter,
+  EncounterStatus,
+  type ReactionWindow,
+} from '../../../gen/meurpg/play/v1/combat_pb';
+import { abilityName } from '../effects/ability-choice';
+import { zoneCasterLabel, zoneSaveTitle } from '../effects/zone-save';
+import { playerLabels, ownCombatant } from './combat-view';
+import { leavingReachText, offersToAnswer, reactorIsOwn } from './opportunity';
+import { featureWindowView, isFeatureWindow } from './reaction-feature';
+import { MANEUVER_ASK } from './reaction-prompts';
+import { isReadiedWindow, readiedOfWindow, readiedPrompt } from './reaction-readied';
+import { promptView, sheetWindow } from './reactions';
+
+/**
+ * The question of the running fight that waits for this player, as the character sheet says it while they read it: the title
+ * of the sheet the live session would open and one line, never a damage, a DC or a time. Pure, tested without a DOM.
+ */
+export interface WaitingQuestion {
+  readonly icon: string;
+  readonly title: string;
+  readonly line: string;
+}
+
+/** The window whose sheet the session opens by itself, or else the first opportunity offer the caller answers. */
+export function waitingQuestion(e: Encounter | null): WaitingQuestion | null {
+  if (e?.status !== EncounterStatus.ACTIVE) {
+    return null;
+  }
+  const window = sheetWindow(e);
+  return window ? ofWindow(e, window) : ofOffer(e);
+}
+
+function ofWindow(e: Encounter, w: ReactionWindow): WaitingQuestion | null {
+  if (w.prompt.case === 'effectSave') {
+    const p = w.prompt.value;
+    return {
+      icon: 'wb_twilight',
+      title: p.zoneId ? zoneSaveTitle(p, zoneCasterLabel(e, p.zoneId)) : 'Teste de resistência',
+      line: `Teste de resistência de ${abilityName(p.ability, p.abilityNamePt)}`,
+    };
+  }
+  if (isFeatureWindow(w)) {
+    const view = featureWindowView(w, e.round);
+    return { icon: 'auto_awesome', title: view.title, line: view.question };
+  }
+  if (isReadiedWindow(w)) {
+    const held = readiedOfWindow(e, w);
+    // Without the distance of a held move: the question says no number.
+    const view = readiedPrompt(held && { ...held, moveFt: 0 }, e.round, w.reactorLabel);
+    return { icon: 'alarm', title: view.title, line: view.question };
+  }
+  const view = promptView(w, e.round, playerLabels(e));
+  if (!view) {
+    return null;
+  }
+  return { icon: view.icon, title: view.title, line: lineOf(w, view.name) };
+}
+
+function lineOf(w: ReactionWindow, name: string): string {
+  switch (w.prompt.case) {
+    case 'concentrationSave':
+      return name;
+    case 'maneuverReduce':
+      return MANEUVER_ASK;
+    default:
+      return `Usar ${name}?`;
+  }
+}
+
+function ofOffer(e: Encounter): WaitingQuestion | null {
+  const offer = offersToAnswer(e)[0];
+  return offer
+    ? {
+        icon: 'swords',
+        title: 'Ataque de oportunidade',
+        line: leavingReachText(offer, reactorIsOwn(ownCombatant(e), offer)),
+      }
+    : null;
+}

@@ -20,7 +20,6 @@ import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
-import type { SavingState } from '../../core/connect/saving-state';
 import { setPageSubject } from '../../core/title/page-title';
 import { formatModifier } from '../../core/characters/character-labels';
 import { describeCharacterError } from '../../core/characters/character-errors';
@@ -62,13 +61,15 @@ import { OwnerChanges } from './owner-changes/owner-changes';
 import { OwnerResubmit } from './owner-resubmit/owner-resubmit';
 import { RejectConfirm } from './reject-confirm/reject-confirm';
 import { RequestChanges } from './request-changes/request-changes';
-import { formatWhen, issueTitle, scoreAboveWayOut, trainedSkills } from './sheet-format';
+import { errorOf, issueTitle, scoreAboveWayOut, trainedSkills, whenOf } from './sheet-format';
 import { ownIssues } from './sheet-lost';
 import { spellDescriber } from './sheet-spell-tap';
-import { SheetWrites, playerNameOf } from './character-sheet-writes';
+import { SheetWrites, playerNameCapitalOf, playerNameOf } from './character-sheet-writes';
 import { StoryPanel } from './story-panel/story-panel';
 import { XpWatcher } from '../../core/play/xp-watcher';
 import { NewestRead } from '../../core/system/newest-read';
+import { injectWaitingRead } from './waiting-strip/waiting-read';
+import { WaitingStrip } from './waiting-strip/waiting-strip';
 import { ResourceCounters } from './resource-counters/resource-counters';
 import type { VitalsVm } from '../../core/play/live-session.types';
 import { askOnSignOut } from '../../shared/leave-question/ask-on-sign-out';
@@ -145,6 +146,7 @@ type PageState =
     RouterLink,
     SheetHeader,
     StoryPanel,
+    WaitingStrip,
   ],
   providers: [UnsavedForms],
   templateUrl: './character-sheet.html',
@@ -161,6 +163,8 @@ export class CharacterSheetPage {
   private readonly xpWatcher = inject(XpWatcher);
   private readonly dialog = inject(MatDialog);
   private readonly bottomSheet = inject(MatBottomSheet);
+  /** The question of the running fight that waits for this player, read while the sheet is open (never for the master). */
+  protected readonly waiting = injectWaitingRead();
   /** Under 1200px the player's notes are a row that opens; the four-column sheet shows them. */
   protected readonly narrow = mediaQuery('(max-width: 1199.98px)');
   protected readonly state = signal<PageState>({ status: 'loading' });
@@ -264,9 +268,15 @@ export class CharacterSheetPage {
       // Only a player character has XP, or a level-up tag, to keep fresh.
       const s = this.state();
       const player = s.status === 'ready' && s.vm.characterKind === 'player';
-      const live =
-        player && id !== '' && this.openSessions.sessions().some((o) => o.campaignId === id);
+      const master = s.status === 'ready' && s.vm.isMaster;
+      const open = id !== '' && this.openSessions.sessions().some((o) => o.campaignId === id);
+      const live = player && open;
+      // A player is told what waits for them on any sheet they open, an NPC's too.
+      const listening = live || (s.status === 'ready' && !master && open);
       untracked(() => {
+        if (!listening || master) {
+          this.waiting.clear();
+        }
         if (!live) {
           this.vitals.set(null);
         }
@@ -279,7 +289,7 @@ export class CharacterSheetPage {
           this.wasLive = live;
         }
         this.xpWatcher.follow(
-          live ? id : null,
+          listening ? id : null,
           () => void this.reloadQuietly(),
           () => this.creaturesTick.update((n) => n + 1),
           // The table's content changed (RN-23, "A classe mudou"): the same stream, one more kind of hint, the sheet read again.
@@ -296,6 +306,7 @@ export class CharacterSheetPage {
               void this.reloadQuietly();
             }
           },
+          this.waiting.follower(id, master),
         );
       });
     });
@@ -467,22 +478,11 @@ export class CharacterSheetPage {
     }
   }
 
-  protected playerName(vm: CharacterSheetVm): string {
-    return playerNameOf(vm);
-  }
+  protected readonly playerName = playerNameOf;
+  protected readonly whenOf = whenOf;
+  protected readonly errorOf = errorOf;
 
-  protected playerNameCapital(vm: CharacterSheetVm): string {
-    const name = this.playerName(vm);
-    return name.charAt(0).toUpperCase() + name.slice(1);
-  }
-
-  protected whenOf(date: Date | null | undefined): string {
-    return date ? formatWhen(date) : '';
-  }
-
-  protected errorOf(state: SavingState): string | null {
-    return state.status === 'error' ? state.message : null;
-  }
+  protected readonly playerNameCapital = playerNameCapitalOf;
 
   /** A confirmation replaces the button that asked for it, so the focus
    * moves to its replacement instead of falling back to the page. */

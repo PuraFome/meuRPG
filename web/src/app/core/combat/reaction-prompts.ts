@@ -170,6 +170,9 @@ function deflectMissilesPrompt(d: PromptOf<'deflectMissiles'>, rodada: string): 
   };
 }
 
+/** What the sheet of a maneuver asks, without its die. */
+export const MANEUVER_ASK = 'Usar uma manobra?';
+
 function maneuverReducePrompt(d: PromptOf<'maneuverReduce'>, rodada: string): PromptView {
   const first = d.options[0];
   const plus =
@@ -183,7 +186,7 @@ function maneuverReducePrompt(d: PromptOf<'maneuverReduce'>, rodada: string): Pr
     subtitle: joinDots([d.attackerLabel, ...(d.attackNamePt ? [d.attackNamePt] : []), rodada]),
     icon: 'shield',
     name: 'Manobra',
-    question: `Usar uma manobra? O dano cai ${sides}. ${REACTION_SPENT}`,
+    question: `${MANEUVER_ASK} O dano cai ${sides}. ${REACTION_SPENT}`,
     costs: ['Reação', 'Gasta um uso da manobra'],
     note: `O ataque já acertou e causaria ${d.damage} de dano; ele ainda não foi aplicado.`,
     useLabel: 'Usar a manobra',

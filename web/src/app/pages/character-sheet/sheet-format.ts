@@ -1,3 +1,4 @@
+import type { SavingState } from '../../core/connect/saving-state';
 import {
   abilityLabel,
   formatModifier,
@@ -408,4 +409,14 @@ export function trainedSkills(full: FullSheetVm): string[] {
   return full.skills
     .filter((s) => s.proficiency === 'proficient' || s.proficiency === 'expertise')
     .map((s) => s.namePt);
+}
+
+/** A date of the review, or `''` when there is none. */
+export function whenOf(date: Date | null | undefined): string {
+  return date ? formatWhen(date) : '';
+}
+
+/** What a write that failed says, or `null`. */
+export function errorOf(state: SavingState): string | null {
+  return state.status === 'error' ? state.message : null;
 }

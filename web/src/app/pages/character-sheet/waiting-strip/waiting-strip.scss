@@ -1,0 +1,51 @@
+// Never `position` that changes with the content: a changed `position` stops the browser's scroll anchoring.
+:host {
+  display: block;
+  position: sticky;
+  top: var(--mr-app-bar-height);
+  z-index: 5;
+  overflow-anchor: none;
+}
+
+// Nothing waits: no box and no gap, but the region stays in the page.
+:host:empty {
+  margin-bottom: calc(-1 * var(--sheet-gap, 0px));
+}
+
+// The page's own ground across the gutters, and a rule under it.
+:host:not(:empty) {
+  margin-inline: calc(-1 * var(--mr-gutter));
+  padding: var(--mr-space-2) var(--mr-gutter);
+  background: var(--mr-ground);
+  border-bottom: 1px solid var(--mr-line);
+}
+
+.ask {
+  align-items: center;
+  padding-block: 8px;
+}
+
+.ask__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  @media (min-width: 768px) {
+    flex-direction: row;
+    flex-wrap: wrap;
+    column-gap: var(--mr-space-2);
+  }
+}
+
+.ask__stop {
+  @media (max-width: 767.98px) {
+    display: none;
+  }
+}
+
+.ask__go {
+  flex: none;
+  min-height: 44px;
+}

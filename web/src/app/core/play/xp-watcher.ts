@@ -31,7 +31,9 @@ export class XpWatcher {
    * numbers of the session's characters (the counters on the sheet): the snapshot on every `ready` (the master's has them
    * all, a player's only their own character) and each `vitals_changed` after it. `onCharacter` runs when the master asked for changes, its
    * player sent it again or it was revived (`character_changes_requested`, `character_resubmitted`,
-   * `character_revived`), with that character. */
+   * `character_revived`), with that character. `onCombat` is for what waits in the running fight: on every
+   * `encounter_changed` and every `ready`, the first included, and with `over` when the session ends or cannot be read
+   * any more. */
   follow(
     campaignId: string | null,
     onChange: () => void,
@@ -40,6 +42,7 @@ export class XpWatcher {
     onForm?: (characterId: string | null) => void,
     onVitals?: (vitals: VitalsVm) => void,
     onCharacter?: (characterId: string) => void,
+    onCombat?: (over: boolean) => void,
   ): void {
     if (campaignId === this.campaignId) {
       // The same session, asked again (the page moved to another character of it, or read its sheet again): the live
@@ -74,18 +77,28 @@ export class XpWatcher {
             onForm?.(null);
           }
           first = false;
+          onCombat?.(false);
         },
         onVitals: (v) => {
           onVitals?.(v);
           onForm?.(v.characterId);
         },
-        onEncounterChanged: () => onForm?.(null),
+        onEncounterChanged: () => {
+          onForm?.(null);
+          onCombat?.(false);
+        },
         onXpChanged: onChange,
         onCreaturesChanged: onCreatures,
         onContentChanged: onContent,
         onCharacterChanged: onCharacter,
-        onEnded: () => this.stop(stream),
-        onFatal: () => this.stop(stream),
+        onEnded: () => {
+          onCombat?.(true);
+          this.stop(stream);
+        },
+        onFatal: () => {
+          onCombat?.(true);
+          this.stop(stream);
+        },
       },
     });
     this.stream = stream;

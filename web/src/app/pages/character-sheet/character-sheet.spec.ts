@@ -3261,6 +3261,7 @@ describe('CharacterSheetPage: the XP block (MR-016, RN-12, E7-10)', () => {
       expect.any(Function),
       expect.any(Function),
       expect.any(Function),
+      expect.any(Function),
     );
 
     openSessions.set([
@@ -3277,6 +3278,7 @@ describe('CharacterSheetPage: the XP block (MR-016, RN-12, E7-10)', () => {
     await fixture.whenStable();
     expect(xpWatcher.follow).toHaveBeenLastCalledWith(
       'camp-1',
+      expect.any(Function),
       expect.any(Function),
       expect.any(Function),
       expect.any(Function),
@@ -4436,7 +4438,7 @@ describe('CharacterSheetPage: the question that waits', () => {
 
   it("shows the player the question on another character's sheet, an NPC's included", async () => {
     combatApi.turn.get.mockResolvedValue(fight());
-    const { say, strip } = await open({ characterKind: 'npc' });
+    const { say, strip } = await open({ characterKind: 'enemy' });
     await say();
     expect(strip().textContent).toContain('Ataque de oportunidade');
   });
