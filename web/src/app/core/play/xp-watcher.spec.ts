@@ -270,7 +270,7 @@ describe('XpWatcher (E7-10)', () => {
     expect(onCombat).toHaveBeenLastCalledWith(true);
   });
 
-  it('reads once what a `ready` reads when the heartbeat shows a lost hint, and asks again only if it fails', async () => {
+  it('asks for the combat alone when a heartbeat has a newer number, and again only if that read failed', async () => {
     const onChange = vi.fn();
     const onForm = vi.fn();
     const onCombat = vi.fn<(over: boolean) => Promise<boolean>>(() => Promise.resolve(true));
@@ -293,8 +293,8 @@ describe('XpWatcher (E7-10)', () => {
     calls[0].push({ kind: 'heartbeat', sessionSeq: 9 });
     await nextTurn();
     expect(onCombat).toHaveBeenCalledExactlyOnceWith(false);
-    expect(onChange).toHaveBeenCalledTimes(1);
-    expect(onForm).toHaveBeenCalledExactlyOnceWith(null);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onForm).not.toHaveBeenCalled();
     // The read failed: the next heartbeat asks again, and after one that works no more.
     calls[0].push({ kind: 'heartbeat', sessionSeq: 9 });
     await nextTurn();

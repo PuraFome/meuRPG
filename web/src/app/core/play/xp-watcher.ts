@@ -33,8 +33,8 @@ export class XpWatcher {
    * player sent it again or it was revived (`character_changes_requested`, `character_resubmitted`,
    * `character_revived`), with that character. `onCombat` is for what waits in the running fight: on every
    * `encounter_changed` and every `ready`, the first included, and with `over` when the session ends or cannot be read
-   * any more; it may answer whether its read worked. A heartbeat that shows a lost hint reads once what a later `ready`
-   * reads, and asks again at the next one only if `onCombat` answered `false`. */
+   * any more; it may answer whether its read worked. A heartbeat with a newer number asks it alone (a hint may have been
+   * lost), and again at the next one if it answered `false`. */
   follow(
     campaignId: string | null,
     onChange: () => void,
@@ -60,38 +60,29 @@ export class XpWatcher {
       return;
     }
     let first = true;
-    const readVitals = () => {
-      if (onVitals) {
-        this.readVitals(campaignId, onVitals);
-      }
-    };
-    // An event may have been missed: the XP, the creatures, the content and the form are read again.
-    const readAgain = () => {
-      onChange();
-      onCreatures?.();
-      onContent?.();
-      onForm?.(null);
-    };
     const stream: LiveStream = new LiveStream({
       open: (signal) => this.source.watch(campaignId, signal),
       classify: (err) => this.source.classifyError(err),
       document: this.document,
       handlers: {
         // The page reads on load itself: only a later `ready` (a reconnection, the tab back after a
-        // while) reads again.
+        // while) reads again, both the XP and the creatures: an event may have been missed.
         onReady: () => {
-          readVitals();
+          if (onVitals) {
+            this.readVitals(campaignId, onVitals);
+          }
           if (!first) {
-            readAgain();
+            onChange();
+            onCreatures?.();
+            onContent?.();
+            onForm?.(null);
           }
           first = false;
           void onCombat?.(false);
         },
-        onBehind: () => {
-          readVitals();
-          readAgain();
-          return Promise.resolve(onCombat?.(false)).then((worked) => worked !== false);
-        },
+        // The combat alone: a question that waits may hold the whole table, and the rest arrives with its own events.
+        onBehind:
+          onCombat && (() => Promise.resolve(onCombat(false)).then((worked) => worked !== false)),
         onVitals: (v) => {
           onVitals?.(v);
           onForm?.(v.characterId);

@@ -10,6 +10,8 @@ import { mapToken } from '../../core/maps/maps-testing';
 import type { MapLayers } from '../../core/maps/layers';
 import { create as protoCreate } from '@bufbuild/protobuf';
 import { MapPointKind, MapPointSchema, TrapState } from '../../../gen/meurpg/maps/v1/maps_pb';
+import { By } from '@angular/platform-browser';
+import { MapView } from '../map-view/map-view';
 import { FogMap } from './fog-map';
 
 const plain = textOf;
@@ -350,6 +352,63 @@ describe('FogMap', () => {
     const { fixture } = create();
     expect(fixture.componentInstance['startAt']()).toEqual({ xBp: 2500, yBp: 2000 });
   });
+  describe('a view that opens where the screen says', () => {
+    const phone = () =>
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: true,
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }));
+    const view = (fixture: ReturnType<typeof create>['fixture']) => {
+      const map = fixture.debugElement.query(By.directive(MapView)).componentInstance as MapView;
+      map['size'].set({ width: 600, height: 400 });
+      fixture.detectChanges();
+      return map;
+    };
+    const moved = [{ ...pensantus, xBp: 9000, yBp: 9000 }, toren, goblin];
+
+    it('takes the given spot instead of the party, and a token change leaves the map alone', () => {
+      phone();
+      const { fixture } = create({ openAt: { xBp: 5000, yBp: 5000 } });
+      const map = view(fixture);
+      expect(map['transform']()).toEqual({ scale: 2, x: -300, y: -200 });
+      fixture.componentRef.setInput('tokens', moved);
+      fixture.detectChanges();
+      expect(map['transform']()).toEqual({ scale: 2, x: -300, y: -200 });
+    });
+
+    it('without a spot, opens on the party again when it moves, as today', () => {
+      phone();
+      const { fixture } = create();
+      const map = view(fixture);
+      const before = map['transform']();
+      fixture.componentRef.setInput('tokens', moved);
+      fixture.detectChanges();
+      expect(map['transform']()).not.toEqual(before);
+    });
+
+    it('slides the map to a square outside the window', () => {
+      phone();
+      const { fixture } = create({ openAt: { xBp: 2500, yBp: 2500 } });
+      const map = view(fixture);
+      fixture.componentInstance.keepInView({ xBp: 8750, yBp: 1250 }, { columns: 4, rows: 4 });
+      expect(map['transform']().scale).toBe(2);
+      expect(map['transform']().x).toBe(-600);
+    });
+
+    it('leaves out the party\'s chips and the "Você vê" card when asked, and keeps the legend', () => {
+      phone();
+      const usual = create().el;
+      expect(usual.querySelector('.fm__chips')).not.toBeNull();
+      const { fixture, el } = create({ chipsAndCaption: false });
+      settle(fixture);
+      expect(el.querySelector('.fm__chips')).toBeNull();
+      expect(el.querySelector('.fm__caption')).toBeNull();
+      expect(el.querySelector('.fm__legend')).not.toBeNull();
+    });
+  });
+
   it('hosts the trap and chest marks over the map only when asked, drawing what the read sent (a remembered one darkened)', () => {
     const trap = protoCreate(MapPointSchema, {
       id: 'a',
