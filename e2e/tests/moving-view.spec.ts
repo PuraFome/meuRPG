@@ -68,6 +68,16 @@ test(
       await expect(p.getByRole('heading', { level: 1, name: `Mover ${NAME}` })).toBeVisible();
       await step(3);
 
+      // A look at the sheet and back: the map is where it was, with the token in sight.
+      const token = p.locator('app-moving-view app-map-token').first();
+      const place = await token.boundingBox();
+      const tabs = p.getByRole('navigation', { name: 'Seções da sessão' });
+      await tabs.getByRole('button', { name: 'Ficha' }).click();
+      await expect(token).toBeHidden();
+      await tabs.getByRole('button', { name: 'Cena' }).click();
+      await expect(token).toBeInViewport();
+      expect(await token.boundingBox()).toEqual(place);
+
       await p.getByRole('button', { name: 'Voltar à sessão' }).click();
       await expect(p.getByRole('button', { name: `Mover ${NAME}`, exact: true })).toBeFocused();
     } finally {
