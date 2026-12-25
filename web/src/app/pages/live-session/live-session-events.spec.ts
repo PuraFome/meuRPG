@@ -51,6 +51,7 @@ function setup(
     readSnapshot: vi.fn(readSnapshot),
     scheduleVision: vi.fn(),
     loadCombat: vi.fn(),
+    reloadMaps: vi.fn(),
   };
   const view = { inTheatre: () => false };
   const events = new LiveSessionEvents(
@@ -124,6 +125,31 @@ describe('LiveSessionEvents: a copy that counts ahead of the server', () => {
     expect(loader.loadCombat).not.toHaveBeenCalled();
     priv.combatHandlers(1).onEncounterChanged({ encounterId: 'e1', revision: 0 });
     expect(loader.loadCombat).toHaveBeenCalledWith(1);
+  });
+});
+
+describe('LiveSessionEvents: the map of the fight changes', () => {
+  // The fog of the map may go off in mid fight: the player's copy then counts ahead of the real number.
+  const fightOn = (master: boolean) => {
+    const combat = {
+      touchLog: () => undefined,
+      encounter: () => ({ id: 'e1', revision: 9, mapId: 'm2' }),
+    };
+    return setup(() => Promise.resolve(true), true, combat as never, master);
+  };
+
+  it("reads a player's fight again, and only on its own map", () => {
+    const { priv, loader } = fightOn(false);
+    priv.mapHandlers(1).onMapChanged('m1');
+    expect(loader.loadCombat).not.toHaveBeenCalled();
+    priv.mapHandlers(1).onMapChanged('m2');
+    expect(loader.loadCombat).toHaveBeenCalledWith(1);
+  });
+
+  it("leaves the master's fight alone: the master's copy is the real one", () => {
+    const { priv, loader } = fightOn(true);
+    priv.mapHandlers(1).onMapChanged('m2');
+    expect(loader.loadCombat).not.toHaveBeenCalled();
   });
 });
 
