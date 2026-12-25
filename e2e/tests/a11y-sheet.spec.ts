@@ -1249,6 +1249,13 @@ async function scanRestScreens(browser: Browser, colorScheme: 'light' | 'dark', 
     await card.getByRole('button', { name: 'Descanso longo' }).click();
     await card.getByRole('button', { name: 'Descansar' }).click();
     await expect(card.getByText('Descanso longo feito.').first()).toBeVisible();
+    // The numbers from before the rest, folded, for a rest taken by mistake (RN-02).
+    const before = card.getByRole('button', { name: /Como estava antes/ });
+    await expect(before).toHaveAttribute('aria-expanded', 'false');
+    await expectScreenPasses(m, `Descanso longo, feito, com "Como estava antes" fechado ${where}`);
+    await before.click();
+    await expect(card.getByText('Volte a estes números em')).toBeVisible();
+    await expectScreenPasses(m, `Descanso longo, "Como estava antes" aberto ${where}`);
     await card.getByRole('button', { name: 'Descanso longo' }).click();
     await expect(card.getByText('Já houve um descanso longo nesta sessão.')).toBeVisible();
     await expectScreenPasses(m, `Descanso longo, com o aviso do outro descanso ${where}`);

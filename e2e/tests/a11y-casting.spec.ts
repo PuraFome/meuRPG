@@ -2147,3 +2147,53 @@ for (const [theme, colorScheme, width] of [
     await scanWeaponCombatScreens(browser, colorScheme, width);
   });
 }
+
+/** A spell that waits (RN-31): the caster's sheet while the answer has not come, and when it came. */
+async function scanWaitingCast(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const viewport = { width, height: 900 };
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  const where = `(${colorScheme}, ${width}px)`;
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const table = await tableForCombat(m, p, `Acessibilidade espera ${Date.now()}`, true, true, { sheet: pensantusCasting, build: { ...pensantus, name: 'Elowen' } });
+    campaignId = table.campaignId;
+    const faces = { Elowen: 20, 'Capitão Goblin': 15, 'Goblin 1': 5, 'Goblin 2': 4, Mago: 1 };
+    const begun = await beginAttackCombatRPC(m, table, faces, { ...attackCombatSquares, Mago: [8, 8] }, [], ['monster:mage']);
+    const mage = begun.combatants.find((c) => c.label.startsWith('Mago'))!.label;
+    await openSessionPage(m, campaignId);
+    await openSessionPage(p, campaignId);
+    const spells = await openActionTab(p, 'Magias');
+    await spells.getByRole('button', { name: 'Conjurar Mísseis Mágicos' }).click();
+    const sheet = p.getByRole('dialog', { name: /Mísseis Mágicos/ });
+    await viaTargetList(p, sheet);
+    for (let i = 0; i < 3; i++) {
+      await sheet.getByRole('button', { name: 'Pôr um dardo em Goblin 1' }).click();
+    }
+    await sheet.getByRole('button', { name: 'Conjurar Mísseis Mágicos' }).click();
+    await expect(sheet.getByText('Esperando o mestre')).toBeVisible();
+    await expectScreenPasses(p, `Conjurar, a magia que espera ${where}`);
+    await m.getByRole('region', { name: mage }).getByRole('button', { name: 'Deixar passar' }).click();
+    await expect(sheet.getByText('A resposta veio')).toBeVisible();
+    await expectScreenPasses(p, `Conjurar, a resposta veio ${where}`);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const width of [320, 390, 1280]) {
+  for (const [scheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as const) {
+    test(`a magia que espera passa no axe e nas conferências de layout no tema ${theme}, em ${width}px`, { tag: ['@a11y', '@RN-31'] }, async ({ browser }) => {
+      test.setTimeout(240_000);
+      await scanWaitingCast(browser, scheme, width);
+    });
+  }
+}
