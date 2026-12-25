@@ -7062,6 +7062,57 @@ func (q *Queries) ListBattleEncountersOfCampaign(ctx context.Context, campaignID
 	return items, nil
 }
 
+const listBesideEvents = `-- name: ListBesideEvents :many
+SELECT id, kind, (payload->'beside')::JSONB AS beside, COALESCE(payload->>'undone_id', '')::TEXT AS undone,
+       (payload->'undone_also')::JSONB AS undone_also
+FROM session_events
+WHERE encounter_id = $1
+  AND (kind IN ('turn_ended', 'action_undone', 'damage_part_removed')
+       OR (kind = ANY($2::TEXT[]) AND payload->'beside' IS NOT NULL))
+ORDER BY seq
+`
+
+type ListBesideEventsParams struct {
+	EncounterID *string
+	Kinds       []string
+}
+
+type ListBesideEventsRow struct {
+	ID         string
+	Kind       string
+	Beside     []byte
+	Undone     string
+	UndoneAlso []byte
+}
+
+// What a combat's events say of who stands beside whom, oldest first (play/beside). Only these fields, never the
+// payload: the events of the kinds that can say something and say it, the turns passed and the events that take others back.
+func (q *Queries) ListBesideEvents(ctx context.Context, arg ListBesideEventsParams) ([]ListBesideEventsRow, error) {
+	rows, err := q.db.Query(ctx, listBesideEvents, arg.EncounterID, arg.Kinds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListBesideEventsRow
+	for rows.Next() {
+		var i ListBesideEventsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Beside,
+			&i.Undone,
+			&i.UndoneAlso,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCampaignEncounterNames = `-- name: ListCampaignEncounterNames :many
 SELECT e.id, e.name FROM encounters AS e
 JOIN game_sessions AS gs ON gs.id = e.game_session_id
@@ -10768,6 +10819,29 @@ WHERE id = $1
 func (q *Queries) ReviveCombatant(ctx context.Context, id string) error {
 	_, err := q.db.Exec(ctx, reviveCombatant, id)
 	return err
+}
+
+const rollModeAskedFromOtherDistance = `-- name: RollModeAskedFromOtherDistance :one
+SELECT EXISTS (
+  SELECT 1 FROM session_events
+  WHERE encounter_id = $1 AND kind = 'roll_mode_requested' AND payload->>'request_id' = $2::TEXT
+    AND payload->>'distance' <> $3::TEXT
+)
+`
+
+type RollModeAskedFromOtherDistanceParams struct {
+	EncounterID *string
+	RequestID   string
+	Distance    string
+}
+
+// Whether a request for a roll mode was asked from another distance than this one, in a combat without a map
+// (useModeRequest). A request whose event says no distance accepts any.
+func (q *Queries) RollModeAskedFromOtherDistance(ctx context.Context, arg RollModeAskedFromOtherDistanceParams) (bool, error) {
+	row := q.db.QueryRow(ctx, rollModeAskedFromOtherDistance, arg.EncounterID, arg.RequestID, arg.Distance)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const savePuzzleRun = `-- name: SavePuzzleRun :one

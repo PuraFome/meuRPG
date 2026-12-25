@@ -49,6 +49,7 @@ describe('SceneActions', () => {
               Promise.resolve([
                 { key: 'skill:arcana', label: 'Arcanismo' },
                 { key: 'skill:investigation', label: 'Investigação' },
+                { key: 'skill:perception', label: 'Percepção' },
               ]),
           },
         },
@@ -240,6 +241,7 @@ describe('SceneActions', () => {
       'Escolha…',
       'Arcanismo',
       'Investigação',
+      'Percepção',
     ]);
     el.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1].click();
     fixture.detectChanges();
@@ -713,6 +715,59 @@ describe('SceneActions', () => {
       expect(flat(el.querySelector('[role="status"]'))).toBe(
         'Percepção: sem limite de tentativas.',
       );
+    });
+  });
+
+  describe('"Pela audição ou pelo olfato" (a Perception check the light does not touch)', () => {
+    const tick = () => el.querySelector<HTMLInputElement>('.sf__tick input');
+
+    it('shows only for Percepção, says the light does not count, and is sent with the new action', async () => {
+      setup([]);
+      button('Adicionar ação').click();
+      await settle();
+      choose('skill:arcana');
+      expect(tick()).toBeNull();
+      choose('skill:perception');
+      expect(flat(el.querySelector('.sf__tick'))).toBe(
+        'Pela audição ou pelo olfato A luz não conta neste teste.',
+      );
+      tick()!.click();
+      fixture.detectChanges();
+      button('Adicionar ação').click();
+      await settle();
+      expect(api.calls.at(-1)).toContain('"notBySight":true');
+    });
+
+    it('is taken off by another skill, and is not sent', async () => {
+      setup([]);
+      button('Adicionar ação').click();
+      await settle();
+      choose('skill:perception');
+      tick()!.click();
+      choose('skill:arcana');
+      choose('skill:perception');
+      expect(tick()!.checked).toBe(false);
+      button('Adicionar ação').click();
+      await settle();
+      expect(api.calls.at(-1)).not.toContain('notBySight');
+    });
+
+    it('is shown on the marked row, is filled in the edit, and unticking it is the change', async () => {
+      setup([action('a4', 'Percepção', { key: 'skill:perception', notBySight: true })]);
+      expect(flat(rows()[0].querySelector('.sa__text'))).toContain('Pela audição ou pelo olfato');
+      el.querySelector<HTMLButtonElement>('[data-action="a4"][data-control="edit"]')!.click();
+      await settle();
+      expect(tick()!.checked).toBe(true);
+      tick()!.click();
+      fixture.detectChanges();
+      button('Salvar ação').click();
+      await settle();
+      expect(api.calls.at(-1)).toContain('{"notBySight":false}');
+    });
+
+    it('draws nothing about it on a row that is not marked', () => {
+      setup([...FIVE]);
+      expect(el.textContent).not.toContain('Pela audição ou pelo olfato');
     });
   });
 });

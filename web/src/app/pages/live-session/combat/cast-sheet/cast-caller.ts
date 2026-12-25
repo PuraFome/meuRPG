@@ -124,17 +124,22 @@ export class CastCaller {
             : this.castKey;
         const spend = this.host.md.fav.spend();
         const destination = this.s.teleportFt > 0 ? this.s.destination() : null;
+        const rows = this.choices.distanceRows();
         const targets = castTargetsOf(
           !!flow,
           this.choices.rule(),
           () => this.choices.dartShares(),
           this.s.chosen(),
           this.choices.beyondIds(),
-        );
+        ).map((t) => {
+          const distance = rows.get(t.combatantId)?.value;
+          return distance ? { ...t, distance } : t;
+        });
         const subject = () =>
           combatSubject(data.state.encounter(), data.casterId, data.name, {
             targets: data.targets?.targets,
             picked: targets.reduce((n, t) => n + (t.darts || 1), 0),
+            beyondFt: (id) => rows.get(id)?.beyondFt,
           });
         const res = await this.host.warning.send(subject, key, (confirmedRules, sendKey) =>
           this.host.api.casts.castSpell(

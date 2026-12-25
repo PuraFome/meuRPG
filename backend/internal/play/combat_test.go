@@ -1207,7 +1207,7 @@ func TestSessionEventKindsMatchTheTable(t *testing.T) {
 		eventRestTaken, eventHitDiceSpent, eventArcaneRecovery, eventNaturalRecovery, eventInspirationGiven,
 		eventSpellCastOutside, eventSpellCastStarted, eventSpellCastFinished, eventSpellCastInterrupted, eventSpellCastEnded,
 		eventLastingAdded, eventLastingChanged, eventLastingEnded, eventLastingVisibility, eventLastingSaved, eventLastingTriggered, eventExhaustion, eventGameTimeAdvanced, eventFreeRoll,
-		eventZoneTriggered, eventZoneMoved, eventZoneMembersSet, eventLegendarySpent, eventRechargeRolled, eventMonsterReactionSet, eventSunlightSet, eventGearSwapped, eventFeatureUsed, eventFavorGranted, eventFavorSpent, eventFavorPassed,
+		eventZoneTriggered, eventZoneMoved, eventZoneMembersSet, eventLegendarySpent, eventRechargeRolled, eventMonsterReactionSet, eventSunlightSet, eventBesideSet, eventGearSwapped, eventFeatureUsed, eventFavorGranted, eventFavorSpent, eventFavorPassed,
 		eventFavorPassAsked, eventFavorAskRefused, eventFavorPassCanceled, eventFavorRefundPrompted, eventFavorRefunded, eventFavorRefundKept,
 		eventItemChargeSpent, eventItemChargesRestored, eventItemDestroyed, eventDawnTaken, eventAmmunitionSpent, eventAmmunitionRecovered, eventConsumableUsed,
 		eventActionReadied, eventReadiedFired, eventReadiedLost,

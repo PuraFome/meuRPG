@@ -36,7 +36,7 @@
     <app-order-strip class="player__strip" [encounter]="e" />
   }
   @if (r.theatre()) {
-    <app-no-map-panel class="player__map" />
+    <app-no-map-panel class="player__map" [combatants]="e.combatants" [own]="r.own()" />
   } @else if (r.image(); as img) {
     <app-combat-map-card
       class="player__map"

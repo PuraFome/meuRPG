@@ -175,7 +175,8 @@ type Source struct {
 	// the sources that are one; for SourceEffectAttack, the key of the effect that
 	// gives it ("spell:vicious-mockery"); "" for the others.
 	Condition string
-	// Against is, for SourceTaggedSave, the kind of source the advantage holds against (an Against* constant).
+	// Against is, for SourceTaggedSave, the kind of source the advantage holds against (an Against* constant); for a
+	// SourcePerceptionIn*, the source a player reads in its place, "" when they read this one (ForPlayer).
 	Against string
 }
 

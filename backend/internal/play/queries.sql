@@ -725,6 +725,17 @@ WHERE encounter_id = $1
 ORDER BY seq DESC
 LIMIT $2;
 
+-- name: ListBesideEvents :many
+-- What a combat's events say of who stands beside whom, oldest first (play/beside). Only these fields, never the
+-- payload: the events of the kinds that can say something and say it, the turns passed and the events that take others back.
+SELECT id, kind, (payload->'beside')::JSONB AS beside, COALESCE(payload->>'undone_id', '')::TEXT AS undone,
+       (payload->'undone_also')::JSONB AS undone_also
+FROM session_events
+WHERE encounter_id = $1
+  AND (kind IN ('turn_ended', 'action_undone', 'damage_part_removed')
+       OR (kind = ANY(sqlc.arg(kinds)::TEXT[]) AND payload->'beside' IS NOT NULL))
+ORDER BY seq;
+
 -- name: ListLateRolls :many
 -- The initiatives rolled in a running combat that no undo took back, newest first (session_events_encounter_id_seq_idx).
 -- One that started a turn keeps only "came".
@@ -2529,6 +2540,15 @@ SELECT * FROM changed ORDER BY created_at, id;
 -- name: EncounterHasRiders :one
 -- Whether any combatant of the combat sits on a mount: the cheap check before the scans that look for a mount's rider.
 SELECT EXISTS (SELECT 1 FROM combatants WHERE encounter_id = $1 AND mounted_on_id IS NOT NULL);
+
+-- name: RollModeAskedFromOtherDistance :one
+-- Whether a request for a roll mode was asked from another distance than this one, in a combat without a map
+-- (useModeRequest). A request whose event says no distance accepts any.
+SELECT EXISTS (
+  SELECT 1 FROM session_events
+  WHERE encounter_id = $1 AND kind = 'roll_mode_requested' AND payload->>'request_id' = sqlc.arg(request_id)::TEXT
+    AND payload->>'distance' <> sqlc.arg(distance)::TEXT
+);
 
 -- name: GetPendingDamageCaster :one
 -- The caster named by the line of a damage that a zone or an effect rolled, and that waited for the master.

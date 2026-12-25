@@ -65,6 +65,9 @@ func (s *Service) fallOnDrop(ctx context.Context, c *combatTx, characterID strin
 	if i < 0 {
 		return nil
 	}
+	if isTheatre(c.enc) { // without a map every pair of theirs goes, prone already or not (sayDropped)
+		c.dropped = append(c.dropped, cs[i].ID)
+	}
 	return s.fallProne(ctx, c, &cs[i])
 }
 

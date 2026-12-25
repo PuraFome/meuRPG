@@ -1,4 +1,23 @@
 {
+  "beside": {
+    "on": [
+      [
+        "",
+        ""
+      ]
+    ],
+    "off": [
+      [
+        "",
+        ""
+      ]
+    ],
+    "fell": [
+      "x"
+    ],
+    "new": true
+  },
+  "distance": "x",
   "round": 1,
   "duplicate": {
     "face": 1,

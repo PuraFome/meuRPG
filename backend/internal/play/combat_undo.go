@@ -323,9 +323,10 @@ func chainProtection(c chainEvent) chainVerdict {
 	return chainGoOn
 }
 
-// switchKinds are the master's switches: how a monster's Parry is decided, the sunlight and who reads the name of a
-// concentration. Calling the switch again changes it back, so the undo passes over them.
-var switchKinds = []string{eventMonsterReactionSet, eventSunlightSet, eventConcentrationNameSet}
+// switchKinds are the master's switches: how a monster's Parry is decided, the sunlight, who reads the name of a
+// concentration and who stands beside a combatant in a combat without a map. Calling the switch again changes it
+// back, so the undo passes over them.
+var switchKinds = []string{eventMonsterReactionSet, eventSunlightSet, eventConcentrationNameSet, eventBesideSet}
 
 // chainSwitch: a switch never closes the chain: the undo goes on to the action before it.
 func chainSwitch(c chainEvent) chainVerdict {

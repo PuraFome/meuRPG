@@ -368,6 +368,7 @@ type GroupCheck struct {
 	CreatedAt     time.Time
 	ClosedAt      *time.Time
 	IsGroup       bool
+	NotBySight    bool
 }
 
 type GroupCheckMember struct {

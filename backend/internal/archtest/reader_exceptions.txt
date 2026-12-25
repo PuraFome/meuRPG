@@ -34,6 +34,7 @@ internal/play/combat_attack.go (*attackFlow).checkTiming flag 1
 internal/play/combat_attack.go (*attackFlow).closeThrow flag 1
 internal/play/combat_bardic_inspiration.go (*Service).inspirationRefusal flag 1
 internal/play/combat_bardic_inspiration.go inspirationDieView flag 1
+internal/play/combat_beside.go (combatViewer).readsBesideOfAll flag 1 # permanent: a reader question of who stands beside whom
 internal/play/combat_cast.go (*Service).castReply flag 1
 internal/play/combat_cast.go (*castFlow).checkSpellAttack flag 1
 internal/play/combat_cast.go (*castFlow).findCaster flag 1

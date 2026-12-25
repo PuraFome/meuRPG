@@ -1,3 +1,4 @@
+import { RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import { create } from '@bufbuild/protobuf';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -9,6 +10,7 @@ import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1
 
 import {
   AreaPlacement,
+  AttackDistance,
   AttackTargetsSchema,
   CombatantState,
   GetTurnOptionsResponseSchema,
@@ -82,6 +84,12 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
       moveLeft?: number;
       window?: Record<string, unknown>;
       conditions?: string[];
+      /** A combat without a map: the options of the longsword ask how far. */
+      distances?: boolean;
+      /** The second distance is the long range, with disadvantage, and the table types its dice. */
+      long?: boolean;
+      /** The two are beside each other now, as the options say it. */
+      marked?: () => boolean;
     } = {},
   ) {
     const state = new State();
@@ -101,6 +109,7 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
         reactionWindows: opts.gone ? [] : [{ ...window, ...opts.window }],
       } as never),
     );
+    const farther = opts.long ? AttackDistance.LONG : AttackDistance.BEYOND;
     const loadOptions = async () => {
       if (opts.fail) {
         throw new Error('down');
@@ -126,7 +135,30 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
         attackTargets: [
           create(AttackTargetsSchema, {
             attackKey: 'equipment:longsword',
-            targets: [reach('z1', 'Zumbi 1', 5), reach('z2', 'Zumbi 2', 15, true)],
+            targets: opts.distances
+              ? [
+                  create(TargetInReachSchema, {
+                    combatantId: 'z1',
+                    label: 'Zumbi 1',
+                    beside: !!opts.marked?.(),
+                    atDistance: opts.marked?.()
+                      ? [{ distance: AttackDistance.BESIDE }]
+                      : [
+                          { distance: AttackDistance.IN_REACH, rollMode: RollMode.NORMAL },
+                          {
+                            distance: farther,
+                            rollMode: opts.long ? RollMode.DISADVANTAGE : RollMode.NORMAL,
+                          },
+                        ],
+                  }),
+                ]
+              : [reach('z1', 'Zumbi 1', 5), reach('z2', 'Zumbi 2', 15, true)],
+            distances: opts.distances
+              ? [
+                  { distance: AttackDistance.IN_REACH, fromFt: 0, toFt: 10 },
+                  { distance: farther, fromFt: 10, toFt: 0 },
+                ]
+              : [],
           }),
         ],
       });
@@ -140,7 +172,7 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
       reactorLabel: 'Tor',
       state,
       toMap: opts.toMap as ReadiedWindowSheetData['toMap'],
-      diceMode: DiceMode.APP,
+      diceMode: opts.long ? DiceMode.PHYSICAL : DiceMode.APP,
       preference: DicePreference.APP,
     };
     TestBed.resetTestingModule();
@@ -757,5 +789,48 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
       confirmedRules: [MasterRule.REACTION_USED],
     });
     expect(close).toHaveBeenCalled();
+  });
+
+  it('without a map asks how far, sends the choice with the answer and stops a player beyond', async () => {
+    answerReaction.mockResolvedValue({ encounter: encounter({}), result: { used: true } });
+    const { el, settle, button, fixture } = setup({ distances: true });
+    await settle();
+    const radios = () =>
+      Array.from(el.querySelectorAll<HTMLElement>('app-distance-row [role="radio"]'));
+    radios()[1].click();
+    fixture.detectChanges();
+    const use = button('Atacar o Zumbi 1');
+    expect(use.getAttribute('aria-disabled')).toBe('true');
+    expect(use.getAttribute('aria-describedby')).toBe(
+      el.querySelector('app-distance-row [role="status"]')!.id,
+    );
+    radios()[0].click();
+    fixture.detectChanges();
+    button('Atacar o Zumbi 1').click();
+    await settle();
+    expect(answerReaction.mock.calls[0][3]).toMatchObject({ distance: AttackDistance.IN_REACH });
+  });
+
+  it('without a map asks the typed step the d20 of the distance picked', async () => {
+    const { el, settle, button, fixture } = setup({ distances: true, long: true });
+    await settle();
+    el.querySelectorAll<HTMLElement>('app-distance-row [role="radio"]')[1].click();
+    fixture.detectChanges();
+    button('Atacar o Zumbi 1').click();
+    await settle();
+    expect(flat(el.querySelector('app-readied-roll-step'))).toContain(
+      'Role 2d20 para Espada longa',
+    );
+  });
+
+  it('without a map follows a mark made while the prompt is open', async () => {
+    let marked = false;
+    const { el, settle, state } = setup({ distances: true, marked: () => marked });
+    await settle();
+    marked = true;
+    state.apply({ ...state.encounter()!, revision: 9 });
+    await settle();
+    await settle();
+    expect(flat(el.querySelector('app-distance-row'))).toContain('Vocês estão juntos');
   });
 });

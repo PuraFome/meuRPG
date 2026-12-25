@@ -36,6 +36,8 @@ import {
   type RollShow,
 } from '../../../../shared/roll-overlay/roll-animator';
 import type { RollField } from '../../../../shared/multi-roll/multi-roll';
+import { nowBesideText } from '../../../../core/combat/beside';
+import type { AttackResult } from '../../../../core/combat/combat-client-types';
 import { combatantArmorClass } from '../../../../core/combat/combat-effects';
 
 /** The d20 the master types when the roll has advantage or disadvantage: one field for each die. */
@@ -49,10 +51,32 @@ export interface LastRoll {
   readonly roll: AttackRoll;
   readonly pending: PendingDamage | null;
   readonly subject: string;
+  /** "Orc e Lira agora estão juntos.", or `''`. */
+  readonly beside?: string;
+}
+
+/** What the card keeps of an attack just rolled. */
+export function lastRollOf(
+  res: Pick<AttackResult, 'encounter' | 'roll' | 'pending' | 'nowBeside'>,
+  attackerId: string,
+  targetId: string,
+): LastRoll {
+  const who = (id: string) => res.encounter.combatants.find((c) => c.id === id)?.label ?? '';
+  return {
+    roll: res.roll,
+    pending: res.pending ?? null,
+    subject: attackerId,
+    beside: res.nowBeside ? nowBesideText(who(attackerId), who(targetId)) : '',
+  };
 }
 
 /** Tenths of a foot in a foot: the combat counts distances in decifeet. */
 const DFT_PER_FT = 10;
+
+/** The targets of one attack in the turn's options, with the distances a combat without a map offers. */
+export function targetListOf(options: GetTurnOptionsResponse | null, attackKey: string) {
+  return options?.attackTargets.find((t) => t.attackKey === attackKey);
+}
 
 /** The attacks the card lists: those that roll to hit (a save-based one is not rolled here). */
 export function rollableAttacks(options: GetTurnOptionsResponse | null): Attack[] {
@@ -290,7 +314,18 @@ export function attackShow(a: Attack, roll: AttackRoll): RollShow | null {
   );
 }
 
-/** The ids the roll buttons point to: the line of the rule the roll breaks, when there is one, and the duplicates' notice. */
-export function notesOf(ruleLine: unknown, duplicates: string): string {
-  return [ruleLine ? 'rule-warn' : '', duplicates].filter(Boolean).join(' ');
+/** The ids the roll buttons point to: the line of the rule the roll breaks, when there is one, the duplicates' notice and the distance's line. */
+export function notesOf(ruleLine: unknown, duplicates: string, distance = ''): string {
+  return [ruleLine ? 'rule-warn' : '', duplicates, distance].filter(Boolean).join(' ');
+}
+
+/** "Goblin · ND 1/4": what it is, under the title; empty for a character or a creature of a player. */
+export function identityOf(c: Pick<Combatant, 'monsterNamePt' | 'challengeRating'>): string {
+  const nd = c.challengeRating ? `ND\u00a0${c.challengeRating}` : '';
+  return joinDots([c.monsterNamePt, nd].filter(Boolean));
+}
+
+/** "O Goblin neste turno", "A Brisa neste turno": the name of what the rail draws of the card. */
+export function asideLabelOf(ofLabel: string): string {
+  return `${ofLabel.replace(/^do\s/, 'O ').replace(/^da\s/, 'A ')} neste turno`;
 }

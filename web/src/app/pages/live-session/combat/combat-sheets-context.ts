@@ -104,3 +104,19 @@ export function isPlaced(targets: SpellTargets | undefined): boolean {
 export function aimsOnMap(req: AttackOpen): boolean {
   return !req.who && !req.asReaction && !req.resume && !req.held && !req.thrown;
 }
+
+/** The options of one combatant as they are when read: a creature's own, else the character's while the screen acts for them,
+ * or the NPC's on turn for the master. */
+export function liveOptionsOf(
+  ctx: CombatSheetsContext,
+  id: string,
+  creature: boolean,
+): () => GetTurnOptionsResponse | null {
+  return () => {
+    if (creature) {
+      return ctx.creatureOptions().get(id) ?? null;
+    }
+    const acts = ctx.own()?.id === id || (ctx.isMaster() && ctx.subject()?.id === id);
+    return acts ? ctx.options() : null;
+  };
+}

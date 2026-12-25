@@ -89,6 +89,11 @@
   font-weight: 700;
 }
 
+// A choice on its own, straight in the card: the card is a column, where the row's 160 px basis would be its height.
+.card > .choice {
+  flex: none;
+}
+
 // A choice: a radio or a check box as a 44 px row, never colour alone.
 .choice {
   display: flex;

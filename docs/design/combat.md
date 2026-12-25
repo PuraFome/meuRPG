@@ -64,7 +64,7 @@ The browser draws what the server sends (reach from `GetMoveOptions`, totals, ve
   A player character's name takes no article; a creature of the master's keeps it ("O Goblin 2, do seu lado, ataca o Goblin 1").
   After the note comes a quiet line with the tune icon, "Pergunta ligada em \"Também nas jogadas de aliados\"." The enemy's window has none of these: its subtitle is one line and it has no quiet line.
 - **"Mais do combate"** (C7-02, C7-03): in the rail, under the content of "Turno", one fold per panel, in this order: "Registro", "Efeitos", then "Névoa e luz", "Armadilhas", "Tesouro" and "Quebra-cabeças", each only when it applies (the page projects those panels with `appMapTab`; "Quebra-cabeças" shows only with an open puzzle). Each row opens in place and several can be open ("Efeitos" is compact there: no frame and no drawn heading, one line per effect with its targets, the end and "× Encerrar", then "Adicionar efeito"; the projected panels lose their card's frame, so every row indents the same); a count ("Armadilhas", 2) sits beside the chevron. The strip "Mapa · Cena · Espelhar" under the map is not built: it appears only once a second option exists.
-- **Rail:** "Turno" holds what waits for the master (held questions as cards, the answers, the damage to apply), the NPC card (compact in the rail: the bar already says "Vez do Goblin 1", so the card is named "Ações do Goblin 1" for a screen reader and draws no heading; who it is, three small boxes and the chips, then "Aplicar 5 de dano" / "Não aplicar"), the deaths block and then "Mais do combate"; "Conversa" is the session's conversation, with its unread count while it is not the open tab.
+- **Rail:** "Turno" holds what waits for the master (held questions as cards, the answers, the damage to apply), the NPC card (compact in the rail: the bar already says "Vez do Goblin 1", so the card is named "Ações do Goblin 1" for a screen reader and draws no heading; who it is, three small boxes and the chips, then "Aplicar 5 de dano" / "Não aplicar"; without a map the card is in the middle column, and from 1280 px its numbers, chips and "Movimento" are here instead, see "The NPC's card without a map"), the deaths block and then "Mais do combate"; "Conversa" is the session's conversation, with its unread count while it is not the open tab.
 - **Damage off turn:** the master's "Turno" draws the damage of one who is not on turn over the turn of whoever acts, below what blocks the table.
   Each card says who attacks whom ("Goblin 1 em Toren"), and the cards of one attacker stay together, the oldest first.
   A damage with no attacker (a web that burns, a spell's zone) is titled "Dano em Toren", grouped by target. One whose creature left the fight has the same title, and the damages of that creature stay together.
@@ -114,6 +114,7 @@ Under the NPC card's attack list, only for the chosen attack and only when its s
 
 - **The master's figure:** an `app-choice-row` strip, two choices with the dice, the first listed first: "Uma mão · 1d8 + 2" | "Duas mãos · 1d10 + 2", "Tamanho normal" | "Aumentado", "Forma grande" | "Forma pequena ou média". The radio group is named "Como o Wight segura a Espada longa", "Tamanho do Duergar" or "Forma do Oni". Under 480 px they are chips, one a line when two do not fit. A tap writes nothing: the choice goes with the roll (`RollAttackRequest.figure`) and the server keeps it for the creature until the fight ends; with no tap nothing is sent. A tap lasts until that roll is answered, an undo, or a change of the server's figure. A size or a form holds for every attack of the creature that has it, a grip for its own attack. The attack's row shows the dice it will roll. The master has the same strip on the attack sheet (an opportunity attack, a reaction, a legendary one); a readied attack is answered in the queue with the kept figure; a player never gets figures.
 - **A throw:** for a target the server marks past the melee reach (`TargetInReach.thrown_figure`), the row shows the throw's dice and one line says "Arremessada: 1d6 + 2 no lugar de 2d6 + 2."; the strip keeps the master's choice.
+  Without a map the chip of the distance decides, and the line under the chips says the dice of an attack with a thrown figure: "A até 1,5 m: corpo a corpo, sem arremessar. 2d6 + 2." and "Até 9 m, arremessada: 1d6 + 2 no lugar de 2d6 + 2.". While that line says the dice of the throw, the "Arremessada" line under the attack is not drawn; with "Longe" ("De 9 m a 36 m, arremessada: desvantagem.") and "Além do alcance" it is, so the dice of a throw are written once.
 - **The app's pick:** one line with `info`, only while it counts: "Com metade dos PV ou menos: 1d6 no lugar de 2d6."
 - **The rows:** a flat damage reads "1 perfurante", an attack with no damage "sem dano" (on the master's attack sheet too). With four attacks or more the list is chips (name and bonus), and one line under them, which describes the group, says the dice of the chosen one.
 - **The damage card** names the figure above the sum, only for an attack with more than one: "Espada longa · 1d10 + 2, duas mãos". A damage of someone not on turn says the figure only when the server names one. A flat damage of a creature that is not a player's, in one piece (with no parts), asks no die: "Dano fixo de 1: não há dado para rolar." and "Calcular o dano" (`app-flat-damage`). A hit of an attack with no damage opens no damage card.
@@ -249,6 +250,7 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   The reminder of a concentration save names the whole blow and the DC ("30 de dano, CD 15"); a character taken to 0 hit points has no reminder, as its concentration has ended.
 - **Cast sheet:** levels are radio cards with `slot-dots`; a slot with none free is dashed with "Sem espaço livre"; the last slot warns in `warning-surface`.
   With Distant Spell chosen, the targets blocked as too far are the ones the server marks beyond the doubled range, and the row has no number of its own: "Longe demais, mesmo com Magia Distante".
+  A spell that rolls to hit has the [distance row](#distance-to-the-target) in a combat without a map.
   Without a map (a combat without a map, or outside a combat where no map gives the distance) a player's ranged or touch spell with no attack roll adds, under each chosen target other than the caster (for Magic Missile, under each creature given a dart; for Twinned Spell, under the second target's pick), the chips "Ao alcance" (the default) and "Além do alcance" ("A mais de 1,5 m" for Touch), a radio group named "Distância de Orla" (`ChoiceRow`, `core/combat/reach-mark.ts`); the master, a map with both squares, a spell attack and, in a combat, a spell with an area show none (outside a combat the sheet still offers the chips for an area spell and the server ignores them).
   The sheet asks the mark under every chosen target, but for a spell whose other targets are measured from the first (Chain Lightning) only the first target's mark refuses the cast and the others' are ignored.
   A spell that lets the caster pick a damage type adds the "Tipo de dano" row. A concentration spell cast over another says so above the button.
@@ -399,11 +401,50 @@ The damage of a zone with no save reads "Zona de magia: Nuvem de Adagas" on the 
 ## Gridless combat ("teatro da mente")
 
 What depends on place does not exist without a map: no button is disabled "for lack of a map", and the mode's reason is written once ("Sem mapa, o app não sabe onde ninguém está.").
-The master has a "Teatro da mente" tag, "Gastar movimento", the offer of an opportunity attack, a per-target cover editor and, on a spell zone's card, "Quem está na área" (see "Spell zones"); who casts an area that moves picks who is in the new one from a list; target lists drop distances and say "O mestre decide quem está ao alcance." No coordinate appears on any screen.
+The master has a "Teatro da mente" tag, "Gastar movimento", the offer of an opportunity attack, the panel "Onde cada um está", a per-target cover editor and, on a spell zone's card, "Quem está na área" (see "Spell zones"); who casts an area that moves picks who is in the new one from a list; target lists show no distance in metres and say "O mestre decide quem está ao alcance." No coordinate appears on any screen.
+What the app knows of where people stand is [who stands beside whom](#who-stands-beside-whom) and the [distance said](#distance-to-the-target) for each attack (RN-25).
 
 - **"Gastar movimento"** (the player's sheet) has "Andar \| Saltar" over it. "Saltar" asks "Distância \| Altura" and "Parado \| Com corrida", opens on "Parado" and reads the limit and what is left after ("Até 2,6 m parado · em passos de 1,5 m", "Depois restam"). A long jump has the box "Cai em terreno difícil"; a high jump starts at its maximum.
 - **Prone:** the sheet reads "Rastejando: o dobro" and what is left after counts the double; "Saltar" is off with "Levante-se antes de saltar.".
 - **The master's "Movimento"** card has the same "Andar \| Saltar"; the limit is text to read ("Limite do Toren: 2,6 m parado. Para você, vale o número que escolher."), and its controls stay on for a prone creature.
+
+### Who stands beside whom
+
+- **"Onde cada um está"** (`app-cover-panel`, the master's, in the map's place): the line "Sem mapa, vale o que você marca: a cobertura de cada um e quem está junto de quem, a até 1,5 m.", then a row for each creature the one on turn can aim at (everyone standing in the master's or a joint turn).
+  A row has the token, the name (with `app-hidden-tag`, "Escondido"), the cover line and swatch and, with somebody beside it, "Junto de Goblin 1" (past three names, two and "e mais N"; a screen reader hears them all), and "Mudar".
+  A row an attack or a cast marked in this turn has the tag "agora" on the success surface.
+  The foot says "Um ataque corpo a corpo de 1,5 m marca os dois sozinho. Quem gasta movimento sai de perto de todos; a cobertura fica."; with no row, "Ninguém para mirar agora.".
+- **"Onde está"** (`app-where-editor`, in the panel's place): "Cobertura" (chips "Sem", "Meia", "Três quartos", "Total", with what each gives under them) and "Junto de (a até 1,5 m)", a check box for each standing creature of the other side, then "Cancelar" and "Salvar", one call.
+  It follows the combat while open and keeps only the master's own changes over it; a refusal stays on it, naming who left.
+  It opens with the focus on the chosen cover, and closing returns the focus to the button that opened it: the row's "Mudar", or "Mais" in the order, whose item is "Cobertura e quem está junto".
+- **The sentences** (`app-beside-note`): "Lira e Goblin agora estão juntos." under the result of the attack, and "Goblin saiu de perto de Lira." under "Movimento" for whoever spent it, until the turn passes or the pair is back.
+- **The player's "Combate sem mapa"** says "**Junto de você:** Goblin 1." or "Ninguém junto de você.", then one line for each of their creatures that has somebody beside it ("Junto de Lobo 1: Goblin 1.").
+
+### The NPC's card without a map
+
+The card begins with the attack, and the DOM order is the reading order (no CSS `order`). On a map it keeps its own order: numbers, chips, notices, the attack, the result after the standard actions.
+
+- **Order** (in the tab "Ataques e ações" when the card has tabs; the tab list stays under the head): the "Ataques múltiplos" line, the attack list (no "Ataque" caption; a row is one line where it fits, at least 48 px), what the attack asks, "Alvo" and its line, the distance, "Como rolar o d20", the roll, the result with its damage, then the numbers, the chips, the notices (concentration, recharge, sunlight, legendary), "Levantar-se", "Movimento", the offer's form, "Outras ações", "Ações padrão" and the damage that waits.
+- **From 1280 px** the numbers, the chips, "Levantar-se" and "Movimento" of an NPC are drawn at the top of the rail's "Turno", after everything that waits for the master, as the group "O Goblin neste turno", and not in the card. A player's character on turn keeps its card as it is.
+
+### Distance to the target
+
+`app-distance-row` (nm-04, nm-05) stands under the target of an attack that has a choice: the chips "Junto (1,5 m)", "Ao alcance", "Longe", "Além do alcance" that the server lists for it (a radio group "Distância de Goblin 1") and one line that follows the choice.
+
+| Choice | The line |
+| --- | --- |
+| "Junto" | "A até 1,5 m."; a ranged attack "A até 1,5 m: atirar com um inimigo junto tem desvantagem."; a thrown melee weapon "A até 1,5 m: corpo a corpo, sem arremessar." |
+| "Ao alcance" | "Até 24 m." (a thrown weapon "Até 6 m, arremessada.") |
+| "Longe" | "De 24 m a 96 m: desvantagem." |
+| "Além do alcance" | a player "Mais de 96 m: o ataque não chega." with `block`; the master "Além do alcance. O app avisa antes de rolar." with `gavel` |
+
+- A player already beside the target reads "**Vocês estão juntos**, a até 1,5 m. Para se afastar, use “Gastar movimento”." in the chips' place.
+- The row opens on "Junto" when the two are beside or the weapon is a thrown melee one, else on "Ao alcance", and opens anew when the target or the attack changes.
+- The mode, its sources, the critical and the number of d20 follow the choice.
+- A player's "Além do alcance" turns the roll buttons off, described by the line; the master's stay on and open [the warning](#the-masters-warning), which says "mais de 96 m".
+- It is on the attack sheet, the cast sheet (one row under each target of a spell that rolls to hit, with `app-ray-mode`'s "Como rolar o d20" for that target), the NPC's card and the readied attack or spell. An opportunity attack and a question about a held roll have none.
+- On the NPC's card, a melee attack with nothing to choose says "Corpo a corpo: ao rolar, o app marca Orc e Lira como juntos." (`app-melee-mark`) while the two are not beside.
+- While a player types dice on a short phone for a sheet that has the row, the typed field and "Confirmar" stay in view.
 
 ## Monsters, creatures and encounters
 

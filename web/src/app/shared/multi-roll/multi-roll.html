@@ -20,7 +20,7 @@
       </button>
     }
     @if (canType() && typeLink() && preferApp() && canApp()) {
-      <button type="button" class="type__back" [attr.aria-describedby]="describedBy() || null" (click)="startTyping()">Digitar o resultado</button>
+      <button type="button" class="type__back" [disabled]="blocked()" [attr.aria-describedby]="describedBy() || null" (click)="startTyping()">Digitar o resultado</button>
     } @else if (canType()) {
       <button
         matButton="filled"
@@ -28,7 +28,10 @@
         class="pick__main"
         [class.pick__main--quiet]="preferApp() && canApp()"
         [attr.aria-describedby]="describedBy() || null"
-        (click)="startTyping()"
+        [class.pick__main--off]="blocked()"
+        [disabled]="blocked()"
+        disabledInteractive
+        (click)="blocked() || startTyping()"
       >
         Digitar o resultado
       </button>
@@ -40,7 +43,7 @@
     }
   </div>
 } @else {
-  <form class="type" [class.type--compact]="compact()" aria-label="Resultado dos dados físicos" (submit)="$event.preventDefault(); confirm()">
+  <form class="type" [class.type--sticky]="sticky()" [class.type--compact]="compact()" aria-label="Resultado dos dados físicos" (submit)="$event.preventDefault(); blocked() || confirm()">
     @if (title()) {
       <p class="type__title">{{ title() }}</p>
     }
@@ -91,7 +94,7 @@
         }
       </div>
     }
-    <div class="actions" [class.actions--row]="wide()" [class.actions--pair]="!!backLabel()">
+    <div class="actions" [class.actions--row]="wide()" [class.foot]="sticky()" [class.actions--pair]="!!backLabel()">
       <ng-container *ngTemplateOutlet="why" />
       @if (actionsNote()) {
         <div class="actions__note"><ng-container *ngTemplateOutlet="actionsNote()" /></div>

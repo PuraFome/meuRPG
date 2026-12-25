@@ -133,6 +133,8 @@ enum AdvantageSourceKind {
   // hold. The line changes no mode (`effect` NORMAL). Only the master reads it: a player never learns
   // another creature's senses (RN-10, RN-20).
   ADVANTAGE_SOURCE_KIND_PERCEIVES_INVISIBLE = 121;
+  // The square the roller stands on is in dim light, or in darkness, and the Perception check relies on sight: disadvantage (RN-25, RN-37).
+  ADVANTAGE_SOURCE_KIND_PERCEPTION_IN_DIM_LIGHT = 125;
 }
 
 // AdvantageSource is one circumstance of a roll, as the caller may read it. A

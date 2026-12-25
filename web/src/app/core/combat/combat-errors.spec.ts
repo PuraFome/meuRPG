@@ -299,3 +299,11 @@ describe('the refusal of a prone creature that jumps or takes off (#1164)', () =
     );
   });
 });
+
+describe('a target out of reach with no number', () => {
+  it('says it without "0 m"', () => {
+    expect(
+      blockedMessage({ reason: EncounterBlockedReason.TARGET_OUT_OF_REACH, missingFt: 0 } as never),
+    ).toBe('Longe demais.');
+  });
+});

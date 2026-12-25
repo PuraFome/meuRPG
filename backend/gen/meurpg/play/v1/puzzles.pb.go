@@ -6667,7 +6667,9 @@ type TryPuzzleHintRequest struct {
 	// Only the roller (the owner of the player character) may set it, and the master cannot spend it for an absent player.
 	// It is refused with NOT_THE_HOLDER, HAS_NONE, ADDS_NOTHING, NOTHING_TO_ROLL, or AFTER_THE_ROLL (a retry that adds the spend after the d20 was rolled).
 	// A refusal spends nothing: the Inspiration is spent only when the roll is made, in the same transaction as its write.
-	SpendFavor    bool `protobuf:"varint,8,opt,name=spend_favor,json=spendFavor,proto3" json:"spend_favor,omitempty"`
+	SpendFavor bool `protobuf:"varint,8,opt,name=spend_favor,json=spendFavor,proto3" json:"spend_favor,omitempty"`
+	// Set by the server on the request a held roll keeps (CheckPin); a value sent by a client is ignored.
+	CheckPin      *CheckPin `protobuf:"bytes,9,opt,name=check_pin,json=checkPin,proto3" json:"check_pin,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6767,6 +6769,13 @@ func (x *TryPuzzleHintRequest) GetSpendFavor() bool {
 		return x.SpendFavor
 	}
 	return false
+}
+
+func (x *TryPuzzleHintRequest) GetCheckPin() *CheckPin {
+	if x != nil {
+		return x.CheckPin
+	}
+	return nil
 }
 
 type isTryPuzzleHintRequest_Roll interface {
@@ -6934,7 +6943,7 @@ var File_meurpg_play_v1_puzzles_proto protoreflect.FileDescriptor
 
 const file_meurpg_play_v1_puzzles_proto_rawDesc = "" +
 	"\n" +
-	"\x1cmeurpg/play/v1/puzzles.proto\x12\x0emeurpg.play.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bmeurpg/play/v1/combat.proto\x1a!meurpg/play/v1/combat_rolls.proto\"9\n" +
+	"\x1cmeurpg/play/v1/puzzles.proto\x12\x0emeurpg.play.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1emeurpg/play/v1/check_pin.proto\x1a\x1bmeurpg/play/v1/combat.proto\x1a!meurpg/play/v1/combat_rolls.proto\"9\n" +
 	"\fPuzzleSymbol\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x17\n" +
 	"\aname_pt\x18\x02 \x01(\tR\x06namePt\"\xe9\x02\n" +
@@ -7344,7 +7353,7 @@ const file_meurpg_play_v1_puzzles_proto_rawDesc = "" +
 	"\tpuzzle_id\x18\x02 \x01(\tR\bpuzzleId\x12+\n" +
 	"\x11expected_revision\x18\x03 \x01(\x05R\x10expectedRevision\"O\n" +
 	"\x1aPlayPuzzleSequenceResponse\x121\n" +
-	"\x03run\x18\x01 \x01(\v2\x1f.meurpg.play.v1.MasterPuzzleRunR\x03run\"\xaa\x02\n" +
+	"\x03run\x18\x01 \x01(\v2\x1f.meurpg.play.v1.MasterPuzzleRunR\x03run\"\xe1\x02\n" +
 	"\x14TryPuzzleHintRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12\x1b\n" +
@@ -7355,7 +7364,8 @@ const file_meurpg_play_v1_puzzles_proto_rawDesc = "" +
 	"\td20_faces\x18\x06 \x03(\x05R\bd20Faces\x12&\n" +
 	"\x0fextra_die_faces\x18\a \x03(\x05R\rextraDieFaces\x12\x1f\n" +
 	"\vspend_favor\x18\b \x01(\bR\n" +
-	"spendFavorB\x06\n" +
+	"spendFavor\x125\n" +
+	"\tcheck_pin\x18\t \x01(\v2\x18.meurpg.play.v1.CheckPinR\bcheckPinB\x06\n" +
 	"\x04roll\"\xaa\x04\n" +
 	"\x15TryPuzzleHintResponse\x12+\n" +
 	"\x03run\x18\x01 \x01(\v2\x19.meurpg.play.v1.PuzzleRunR\x03run\x12,\n" +
@@ -7588,12 +7598,13 @@ var file_meurpg_play_v1_puzzles_proto_goTypes = []any{
 	(*TryPuzzleHintResponse)(nil),         // 96: meurpg.play.v1.TryPuzzleHintResponse
 	(*timestamppb.Timestamp)(nil),         // 97: google.protobuf.Timestamp
 	(*DiceRoll)(nil),                      // 98: meurpg.play.v1.DiceRoll
-	(RollMode)(0),                         // 99: meurpg.play.v1.RollMode
-	(*AdvantageSource)(nil),               // 100: meurpg.play.v1.AdvantageSource
-	(*OutsideInspirationOffer)(nil),       // 101: meurpg.play.v1.OutsideInspirationOffer
-	(*BonusDie)(nil),                      // 102: meurpg.play.v1.BonusDie
-	(*LuckyOffer)(nil),                    // 103: meurpg.play.v1.LuckyOffer
-	(*HeldRollOffer)(nil),                 // 104: meurpg.play.v1.HeldRollOffer
+	(*CheckPin)(nil),                      // 99: meurpg.play.v1.CheckPin
+	(RollMode)(0),                         // 100: meurpg.play.v1.RollMode
+	(*AdvantageSource)(nil),               // 101: meurpg.play.v1.AdvantageSource
+	(*OutsideInspirationOffer)(nil),       // 102: meurpg.play.v1.OutsideInspirationOffer
+	(*BonusDie)(nil),                      // 103: meurpg.play.v1.BonusDie
+	(*LuckyOffer)(nil),                    // 104: meurpg.play.v1.LuckyOffer
+	(*HeldRollOffer)(nil),                 // 105: meurpg.play.v1.HeldRollOffer
 }
 var file_meurpg_play_v1_puzzles_proto_depIdxs = []int32{
 	10,  // 0: meurpg.play.v1.PuzzleConfig.lights:type_name -> meurpg.play.v1.LightsConfig
@@ -7704,59 +7715,60 @@ var file_meurpg_play_v1_puzzles_proto_depIdxs = []int32{
 	48,  // 105: meurpg.play.v1.MakePuzzleMoveResponse.run:type_name -> meurpg.play.v1.PuzzleRun
 	20,  // 106: meurpg.play.v1.PreviewPuzzleCipherRequest.solution:type_name -> meurpg.play.v1.CipherSolution
 	54,  // 107: meurpg.play.v1.PlayPuzzleSequenceResponse.run:type_name -> meurpg.play.v1.MasterPuzzleRun
-	48,  // 108: meurpg.play.v1.TryPuzzleHintResponse.run:type_name -> meurpg.play.v1.PuzzleRun
-	98,  // 109: meurpg.play.v1.TryPuzzleHintResponse.roll:type_name -> meurpg.play.v1.DiceRoll
-	99,  // 110: meurpg.play.v1.TryPuzzleHintResponse.mode:type_name -> meurpg.play.v1.RollMode
-	100, // 111: meurpg.play.v1.TryPuzzleHintResponse.sources:type_name -> meurpg.play.v1.AdvantageSource
-	101, // 112: meurpg.play.v1.TryPuzzleHintResponse.inspiration_offer:type_name -> meurpg.play.v1.OutsideInspirationOffer
-	102, // 113: meurpg.play.v1.TryPuzzleHintResponse.bonus_dice:type_name -> meurpg.play.v1.BonusDie
-	103, // 114: meurpg.play.v1.TryPuzzleHintResponse.lucky_offer:type_name -> meurpg.play.v1.LuckyOffer
-	104, // 115: meurpg.play.v1.TryPuzzleHintResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
-	57,  // 116: meurpg.play.v1.PuzzleService.CreatePuzzle:input_type -> meurpg.play.v1.CreatePuzzleRequest
-	59,  // 117: meurpg.play.v1.PuzzleService.UpdatePuzzle:input_type -> meurpg.play.v1.UpdatePuzzleRequest
-	61,  // 118: meurpg.play.v1.PuzzleService.PreviewPuzzleStart:input_type -> meurpg.play.v1.PreviewPuzzleStartRequest
-	63,  // 119: meurpg.play.v1.PuzzleService.ListPuzzles:input_type -> meurpg.play.v1.ListPuzzlesRequest
-	65,  // 120: meurpg.play.v1.PuzzleService.GetPuzzle:input_type -> meurpg.play.v1.GetPuzzleRequest
-	67,  // 121: meurpg.play.v1.PuzzleService.ArchivePuzzle:input_type -> meurpg.play.v1.ArchivePuzzleRequest
-	69,  // 122: meurpg.play.v1.PuzzleService.UnarchivePuzzle:input_type -> meurpg.play.v1.UnarchivePuzzleRequest
-	71,  // 123: meurpg.play.v1.PuzzleService.ListSessionPuzzles:input_type -> meurpg.play.v1.ListSessionPuzzlesRequest
-	73,  // 124: meurpg.play.v1.PuzzleService.ShowPuzzle:input_type -> meurpg.play.v1.ShowPuzzleRequest
-	75,  // 125: meurpg.play.v1.PuzzleService.ResetPuzzle:input_type -> meurpg.play.v1.ResetPuzzleRequest
-	77,  // 126: meurpg.play.v1.PuzzleService.ReseedPuzzle:input_type -> meurpg.play.v1.ReseedPuzzleRequest
-	79,  // 127: meurpg.play.v1.PuzzleService.ClosePuzzle:input_type -> meurpg.play.v1.ClosePuzzleRequest
-	81,  // 128: meurpg.play.v1.PuzzleService.ReleaseNextPuzzleHint:input_type -> meurpg.play.v1.ReleaseNextPuzzleHintRequest
-	91,  // 129: meurpg.play.v1.PuzzleService.PreviewPuzzleCipher:input_type -> meurpg.play.v1.PreviewPuzzleCipherRequest
-	93,  // 130: meurpg.play.v1.PuzzleService.PlayPuzzleSequence:input_type -> meurpg.play.v1.PlayPuzzleSequenceRequest
-	83,  // 131: meurpg.play.v1.PuzzleService.GetMasterPuzzleRun:input_type -> meurpg.play.v1.GetMasterPuzzleRunRequest
-	85,  // 132: meurpg.play.v1.PuzzleService.ListShownPuzzles:input_type -> meurpg.play.v1.ListShownPuzzlesRequest
-	87,  // 133: meurpg.play.v1.PuzzleService.GetPuzzleRun:input_type -> meurpg.play.v1.GetPuzzleRunRequest
-	95,  // 134: meurpg.play.v1.PuzzleService.TryPuzzleHint:input_type -> meurpg.play.v1.TryPuzzleHintRequest
-	89,  // 135: meurpg.play.v1.PuzzleService.MakePuzzleMove:input_type -> meurpg.play.v1.MakePuzzleMoveRequest
-	58,  // 136: meurpg.play.v1.PuzzleService.CreatePuzzle:output_type -> meurpg.play.v1.CreatePuzzleResponse
-	60,  // 137: meurpg.play.v1.PuzzleService.UpdatePuzzle:output_type -> meurpg.play.v1.UpdatePuzzleResponse
-	62,  // 138: meurpg.play.v1.PuzzleService.PreviewPuzzleStart:output_type -> meurpg.play.v1.PreviewPuzzleStartResponse
-	64,  // 139: meurpg.play.v1.PuzzleService.ListPuzzles:output_type -> meurpg.play.v1.ListPuzzlesResponse
-	66,  // 140: meurpg.play.v1.PuzzleService.GetPuzzle:output_type -> meurpg.play.v1.GetPuzzleResponse
-	68,  // 141: meurpg.play.v1.PuzzleService.ArchivePuzzle:output_type -> meurpg.play.v1.ArchivePuzzleResponse
-	70,  // 142: meurpg.play.v1.PuzzleService.UnarchivePuzzle:output_type -> meurpg.play.v1.UnarchivePuzzleResponse
-	72,  // 143: meurpg.play.v1.PuzzleService.ListSessionPuzzles:output_type -> meurpg.play.v1.ListSessionPuzzlesResponse
-	74,  // 144: meurpg.play.v1.PuzzleService.ShowPuzzle:output_type -> meurpg.play.v1.ShowPuzzleResponse
-	76,  // 145: meurpg.play.v1.PuzzleService.ResetPuzzle:output_type -> meurpg.play.v1.ResetPuzzleResponse
-	78,  // 146: meurpg.play.v1.PuzzleService.ReseedPuzzle:output_type -> meurpg.play.v1.ReseedPuzzleResponse
-	80,  // 147: meurpg.play.v1.PuzzleService.ClosePuzzle:output_type -> meurpg.play.v1.ClosePuzzleResponse
-	82,  // 148: meurpg.play.v1.PuzzleService.ReleaseNextPuzzleHint:output_type -> meurpg.play.v1.ReleaseNextPuzzleHintResponse
-	92,  // 149: meurpg.play.v1.PuzzleService.PreviewPuzzleCipher:output_type -> meurpg.play.v1.PreviewPuzzleCipherResponse
-	94,  // 150: meurpg.play.v1.PuzzleService.PlayPuzzleSequence:output_type -> meurpg.play.v1.PlayPuzzleSequenceResponse
-	84,  // 151: meurpg.play.v1.PuzzleService.GetMasterPuzzleRun:output_type -> meurpg.play.v1.GetMasterPuzzleRunResponse
-	86,  // 152: meurpg.play.v1.PuzzleService.ListShownPuzzles:output_type -> meurpg.play.v1.ListShownPuzzlesResponse
-	88,  // 153: meurpg.play.v1.PuzzleService.GetPuzzleRun:output_type -> meurpg.play.v1.GetPuzzleRunResponse
-	96,  // 154: meurpg.play.v1.PuzzleService.TryPuzzleHint:output_type -> meurpg.play.v1.TryPuzzleHintResponse
-	90,  // 155: meurpg.play.v1.PuzzleService.MakePuzzleMove:output_type -> meurpg.play.v1.MakePuzzleMoveResponse
-	136, // [136:156] is the sub-list for method output_type
-	116, // [116:136] is the sub-list for method input_type
-	116, // [116:116] is the sub-list for extension type_name
-	116, // [116:116] is the sub-list for extension extendee
-	0,   // [0:116] is the sub-list for field type_name
+	99,  // 108: meurpg.play.v1.TryPuzzleHintRequest.check_pin:type_name -> meurpg.play.v1.CheckPin
+	48,  // 109: meurpg.play.v1.TryPuzzleHintResponse.run:type_name -> meurpg.play.v1.PuzzleRun
+	98,  // 110: meurpg.play.v1.TryPuzzleHintResponse.roll:type_name -> meurpg.play.v1.DiceRoll
+	100, // 111: meurpg.play.v1.TryPuzzleHintResponse.mode:type_name -> meurpg.play.v1.RollMode
+	101, // 112: meurpg.play.v1.TryPuzzleHintResponse.sources:type_name -> meurpg.play.v1.AdvantageSource
+	102, // 113: meurpg.play.v1.TryPuzzleHintResponse.inspiration_offer:type_name -> meurpg.play.v1.OutsideInspirationOffer
+	103, // 114: meurpg.play.v1.TryPuzzleHintResponse.bonus_dice:type_name -> meurpg.play.v1.BonusDie
+	104, // 115: meurpg.play.v1.TryPuzzleHintResponse.lucky_offer:type_name -> meurpg.play.v1.LuckyOffer
+	105, // 116: meurpg.play.v1.TryPuzzleHintResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
+	57,  // 117: meurpg.play.v1.PuzzleService.CreatePuzzle:input_type -> meurpg.play.v1.CreatePuzzleRequest
+	59,  // 118: meurpg.play.v1.PuzzleService.UpdatePuzzle:input_type -> meurpg.play.v1.UpdatePuzzleRequest
+	61,  // 119: meurpg.play.v1.PuzzleService.PreviewPuzzleStart:input_type -> meurpg.play.v1.PreviewPuzzleStartRequest
+	63,  // 120: meurpg.play.v1.PuzzleService.ListPuzzles:input_type -> meurpg.play.v1.ListPuzzlesRequest
+	65,  // 121: meurpg.play.v1.PuzzleService.GetPuzzle:input_type -> meurpg.play.v1.GetPuzzleRequest
+	67,  // 122: meurpg.play.v1.PuzzleService.ArchivePuzzle:input_type -> meurpg.play.v1.ArchivePuzzleRequest
+	69,  // 123: meurpg.play.v1.PuzzleService.UnarchivePuzzle:input_type -> meurpg.play.v1.UnarchivePuzzleRequest
+	71,  // 124: meurpg.play.v1.PuzzleService.ListSessionPuzzles:input_type -> meurpg.play.v1.ListSessionPuzzlesRequest
+	73,  // 125: meurpg.play.v1.PuzzleService.ShowPuzzle:input_type -> meurpg.play.v1.ShowPuzzleRequest
+	75,  // 126: meurpg.play.v1.PuzzleService.ResetPuzzle:input_type -> meurpg.play.v1.ResetPuzzleRequest
+	77,  // 127: meurpg.play.v1.PuzzleService.ReseedPuzzle:input_type -> meurpg.play.v1.ReseedPuzzleRequest
+	79,  // 128: meurpg.play.v1.PuzzleService.ClosePuzzle:input_type -> meurpg.play.v1.ClosePuzzleRequest
+	81,  // 129: meurpg.play.v1.PuzzleService.ReleaseNextPuzzleHint:input_type -> meurpg.play.v1.ReleaseNextPuzzleHintRequest
+	91,  // 130: meurpg.play.v1.PuzzleService.PreviewPuzzleCipher:input_type -> meurpg.play.v1.PreviewPuzzleCipherRequest
+	93,  // 131: meurpg.play.v1.PuzzleService.PlayPuzzleSequence:input_type -> meurpg.play.v1.PlayPuzzleSequenceRequest
+	83,  // 132: meurpg.play.v1.PuzzleService.GetMasterPuzzleRun:input_type -> meurpg.play.v1.GetMasterPuzzleRunRequest
+	85,  // 133: meurpg.play.v1.PuzzleService.ListShownPuzzles:input_type -> meurpg.play.v1.ListShownPuzzlesRequest
+	87,  // 134: meurpg.play.v1.PuzzleService.GetPuzzleRun:input_type -> meurpg.play.v1.GetPuzzleRunRequest
+	95,  // 135: meurpg.play.v1.PuzzleService.TryPuzzleHint:input_type -> meurpg.play.v1.TryPuzzleHintRequest
+	89,  // 136: meurpg.play.v1.PuzzleService.MakePuzzleMove:input_type -> meurpg.play.v1.MakePuzzleMoveRequest
+	58,  // 137: meurpg.play.v1.PuzzleService.CreatePuzzle:output_type -> meurpg.play.v1.CreatePuzzleResponse
+	60,  // 138: meurpg.play.v1.PuzzleService.UpdatePuzzle:output_type -> meurpg.play.v1.UpdatePuzzleResponse
+	62,  // 139: meurpg.play.v1.PuzzleService.PreviewPuzzleStart:output_type -> meurpg.play.v1.PreviewPuzzleStartResponse
+	64,  // 140: meurpg.play.v1.PuzzleService.ListPuzzles:output_type -> meurpg.play.v1.ListPuzzlesResponse
+	66,  // 141: meurpg.play.v1.PuzzleService.GetPuzzle:output_type -> meurpg.play.v1.GetPuzzleResponse
+	68,  // 142: meurpg.play.v1.PuzzleService.ArchivePuzzle:output_type -> meurpg.play.v1.ArchivePuzzleResponse
+	70,  // 143: meurpg.play.v1.PuzzleService.UnarchivePuzzle:output_type -> meurpg.play.v1.UnarchivePuzzleResponse
+	72,  // 144: meurpg.play.v1.PuzzleService.ListSessionPuzzles:output_type -> meurpg.play.v1.ListSessionPuzzlesResponse
+	74,  // 145: meurpg.play.v1.PuzzleService.ShowPuzzle:output_type -> meurpg.play.v1.ShowPuzzleResponse
+	76,  // 146: meurpg.play.v1.PuzzleService.ResetPuzzle:output_type -> meurpg.play.v1.ResetPuzzleResponse
+	78,  // 147: meurpg.play.v1.PuzzleService.ReseedPuzzle:output_type -> meurpg.play.v1.ReseedPuzzleResponse
+	80,  // 148: meurpg.play.v1.PuzzleService.ClosePuzzle:output_type -> meurpg.play.v1.ClosePuzzleResponse
+	82,  // 149: meurpg.play.v1.PuzzleService.ReleaseNextPuzzleHint:output_type -> meurpg.play.v1.ReleaseNextPuzzleHintResponse
+	92,  // 150: meurpg.play.v1.PuzzleService.PreviewPuzzleCipher:output_type -> meurpg.play.v1.PreviewPuzzleCipherResponse
+	94,  // 151: meurpg.play.v1.PuzzleService.PlayPuzzleSequence:output_type -> meurpg.play.v1.PlayPuzzleSequenceResponse
+	84,  // 152: meurpg.play.v1.PuzzleService.GetMasterPuzzleRun:output_type -> meurpg.play.v1.GetMasterPuzzleRunResponse
+	86,  // 153: meurpg.play.v1.PuzzleService.ListShownPuzzles:output_type -> meurpg.play.v1.ListShownPuzzlesResponse
+	88,  // 154: meurpg.play.v1.PuzzleService.GetPuzzleRun:output_type -> meurpg.play.v1.GetPuzzleRunResponse
+	96,  // 155: meurpg.play.v1.PuzzleService.TryPuzzleHint:output_type -> meurpg.play.v1.TryPuzzleHintResponse
+	90,  // 156: meurpg.play.v1.PuzzleService.MakePuzzleMove:output_type -> meurpg.play.v1.MakePuzzleMoveResponse
+	137, // [137:157] is the sub-list for method output_type
+	117, // [117:137] is the sub-list for method input_type
+	117, // [117:117] is the sub-list for extension type_name
+	117, // [117:117] is the sub-list for extension extendee
+	0,   // [0:117] is the sub-list for field type_name
 }
 
 func init() { file_meurpg_play_v1_puzzles_proto_init() }
@@ -7764,6 +7776,7 @@ func file_meurpg_play_v1_puzzles_proto_init() {
 	if File_meurpg_play_v1_puzzles_proto != nil {
 		return
 	}
+	file_meurpg_play_v1_check_pin_proto_init()
 	file_meurpg_play_v1_combat_proto_init()
 	file_meurpg_play_v1_combat_rolls_proto_init()
 	file_meurpg_play_v1_puzzles_proto_msgTypes[1].OneofWrappers = []any{

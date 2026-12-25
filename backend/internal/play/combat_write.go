@@ -22,6 +22,8 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/logging"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/tablerules"
+	"github.com/PuraFome/meuRPG/backend/internal/play/beside"
+	"github.com/PuraFome/meuRPG/backend/internal/play/distance"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
@@ -225,6 +227,8 @@ type combatTx struct {
 	// of an area (markUnseen), and unheard that it answers a window that holds nothing (combat_quiet_save.go).
 	roller              string
 	lateAnswer, unheard bool
+	// far is the distance the attack in progress was taken at, in a combat without a map (combat_distance.go).
+	far distance.Aim
 	// dealer is who dealt the damage that is landing, empty for one with no attacker.
 	dealer string
 	// meta is the Metamagic of the casting in progress (nil without it).
@@ -288,7 +292,11 @@ type combatTx struct {
 	// effects left behind (Haste's lethargy) and followUpLines the IDs of their "added"
 	// lines (leaveFollowUp), which the undo takes away.
 	// hpBefore is the hit points of the combatants before an undoable change, to keep what it left (Holds).
-	hpBefore      map[string]hpState
+	hpBefore map[string]hpState
+	// dropped are who fell to 0 hit points in the change, without a map (fallOnDrop); besideRead who stands beside whom as
+	// last read (storedBeside).
+	dropped       []string
+	besideRead    *beside.State
 	endedEffects  []playdb.CombatantState
 	endedHolds    []playdb.CombatHold // the grapples the change ended (pruneHolds)
 	endedLines    []string
@@ -778,6 +786,9 @@ func (r *changeRun) record(ctx context.Context, c *combatTx, w combatWrite, payl
 	if err != nil {
 		return err
 	}
+	if payload, err = sayDropped(ctx, c, c.kind, payload); err != nil {
+		return err
+	}
 	if err := insertEvent(ctx, c, c.kind, &w.m.UserID, &w.key, c.keepRules(withEndedEffects(c, payload, 0))); err != nil {
 		return err
 	}
@@ -824,11 +835,12 @@ func takeSince[S ~[]E, E any](list S, mark int) (since, before S) {
 }
 
 // setFellAside gives a replayed action an empty list of who fell, so that its lines and its event name its own falls alone
-// (takeFall empties the list). restore puts the falls of before back, then those the replay left on no line.
+// (takeFall empties the list), and of who dropped to 0 (sayDropped). restore puts the ones of before back, then those the
+// replay left unsaid.
 func (c *combatTx) setFellAside() (restore func()) {
-	before := slices.Clip(c.fell)
-	c.fell = nil
-	return func() { c.fell = append(before, c.fell...) }
+	before, dropped := slices.Clip(c.fell), slices.Clip(c.dropped)
+	c.fell, c.dropped = nil, nil
+	return func() { c.fell, c.dropped = append(before, c.fell...), append(dropped, c.dropped...) }
 }
 
 // takeEnded puts in a replayed action's event what the replay ended and the windows it made hold, for the undo of that
@@ -944,12 +956,15 @@ func (c *combatTx) takeFall(kind string, ev actionEvent) actionEvent {
 // several events, the first one's), for a change whose own event names it.
 func insertEventID(ctx context.Context, c *combatTx, kind string, actor, key *string, payload any) (string, error) {
 	if ev, ok := payload.(actionEvent); ok {
+		if ev.Beside != nil && !slices.Contains(besideKinds, kind) { // the reading asks for these kinds alone
+			return "", fmt.Errorf("an event of kind %s cannot say who stands beside whom", kind)
+		}
 		var err error
 		ev = c.nameCheckCut(c.keepUnseated(c.takeFall(kind, ev)))
 		if ev, err = c.stampLine(ctx, kind, ev); err != nil { // who could see it, on a fog map
 			return "", err
 		}
-		c.stamped = &ev
+		c.stamped, c.besideRead = &ev, nil
 		c.lines = append(c.lines, ev)
 		payload = ev
 	}

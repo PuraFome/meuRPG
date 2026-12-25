@@ -8,8 +8,10 @@ import {
   input,
   output,
   signal,
+  TemplateRef,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
@@ -29,24 +31,17 @@ import { StatBlockLoad } from './stat-block-load';
 import { CreaturesClient } from '../../../../core/creatures/creatures-client';
 import { CombatUndone } from '../../../../core/combat/combat-undone';
 import { CombatClient } from '../../../../core/combat/combat-client';
-import { newKey } from '../../../../core/connect/idempotency';
+import { ActionKey } from '../../../../core/connect/idempotency';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import { ofThe } from '../../../../core/combat/move-plan';
-import { standUpRow } from '../../../../core/combat/stand-up';
-import { cannotAct, conditionTags } from '../../../../core/combat/conditions';
+import { conditionTags } from '../../../../core/combat/conditions';
 import { CombatantTags } from '../combatant-tags/combatant-tags';
 import { RageStatus } from '../rage-end/rage-status';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import { AIM_CHANGED, RULE_CANCELLED, sendNpcAttack } from './npc-attack';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
-import {
-  combatantInitial,
-  isDown,
-  isPlayer,
-  roundLabel,
-} from '../../../../core/combat/combat-view';
-import { joinDots } from '../../../../core/format/text';
+import { combatantInitial, isDown, isPlayer } from '../../../../core/combat/combat-view';
 import type { RechargeRoll } from '../../../../core/combat/combat-derived';
 import { ownDamages } from '../../../../core/combat/attack-flow';
 import { isCreature } from '../../../../core/combat/creature-names';
@@ -54,9 +49,7 @@ import { CombatantToken } from '../../../../shared/combatant-token/combatant-tok
 import { Portrait } from '../../../../shared/portrait/portrait';
 import { MultiRoll } from '../../../../shared/multi-roll/multi-roll';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
-import { MasterSpend } from '../theatre/master-spend';
 import { RollModePicker } from '../roll-mode/roll-mode-picker';
-import { runBusy } from '../../../../shared/sheet/run-busy';
 import { TabList } from '../../../../shared/tab-list/tab-list';
 import { NpcCardMemory } from './npc-card-memory';
 import { NpcSpells } from './npc-spells';
@@ -68,17 +61,26 @@ import { NpcTabs } from './npc-tabs';
 import { AttackAim } from './attack-aim';
 import { AimWords } from './aim-words';
 import { AttackChoice } from './attack-choice';
+import { FollowTab } from './follow-tab';
+import { MeleeMark } from './melee-mark';
 import { RuleLine } from './rule-line';
 import { CreatureActions, type CreatureAreaRequest } from './creature-actions';
-import { NpcRollMode } from './npc-mode';
+import { NpcDistance } from './npc-distance';
+import { DistanceRowView } from '../distance-row/distance-row';
+import { NpcMove } from './npc-move';
+import { NpcMultiattack } from './npc-multiattack';
 import {
   D20_FIELDS,
   type LastRoll,
+  asideLabelOf,
+  identityOf,
   attackShow,
   breaksRule,
+  lastRollOf,
   notesOf,
   pairHintOf,
   resultOf,
+  targetListOf,
   rollLabelOf,
   ruleLineOf,
   onlyHealing,
@@ -117,13 +119,16 @@ import { SqueezedMark } from '../squeezed-mark/squeezed-mark';
     CombatantTags,
     CombatantToken,
     CreatureActions,
-    MasterSpend,
+    FollowTab,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
     MatSelectModule,
     DuplicateDie,
     NpcCardMenu,
+    NpcMove,
+    NpcMultiattack,
+    NgTemplateOutlet,
     NpcNumbers,
     NpcResult,
     NpcSpells,
@@ -136,12 +141,14 @@ import { SqueezedMark } from '../squeezed-mark/squeezed-mark';
     SunlightNotice,
     MultiRoll,
     RollModePicker,
+    DistanceRowView,
+    MeleeMark,
     RollPicker,
     RuleLine,
     TabList,
   ],
   templateUrl: './npc-card.html',
-  styleUrl: './npc-card.scss',
+  styleUrls: ['./npc-card.scss', './npc-offer.scss'],
 })
 export class NpcCard {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -172,6 +179,11 @@ export class NpcCard {
   readonly offerWhy = input('');
   /** The offer panel is open under the stats: the numbers and chips of what was used leave (screen readers keep them), so its buttons stay in view. */
   readonly offerOpen = input(false);
+  /** A screen of 1280 px or more, where the master's rail has room for `aside`. */
+  readonly wide = input(false);
+  readonly aside = viewChild<TemplateRef<unknown>>('aside');
+  /** Without a map, on a wide screen, an NPC's numbers, chips and "Movimento" are the rail's and not the card's. */
+  readonly railed = computed(() => this.wide() && this.theatre() && this.isNpc());
   /** "Oferecer ataque de oportunidade": the page opens the form. */
   readonly offer = output<void>();
   /** A row of the NPC's spells was tapped: the cast reference (`castRefOf`). */
@@ -188,13 +200,16 @@ export class NpcCard {
   protected readonly attackKey = signal('');
   protected readonly busy = signal(false);
   protected readonly error = signal('');
+  /** "Levantar-se" refused without a map, said by `NpcMove` under its button. */
+  protected readonly standError = signal('');
   /** The master is typing the d20: the roll takes the whole row. */
   protected readonly typing = signal(false);
   private readonly picker = viewChild(RollPicker);
   private readonly multi = viewChild(MultiRoll);
   /** The d20 just rolled: shown with the armor class, until the turn changes. */
   protected readonly last = signal<LastRoll | null>(null);
-  private key = newKey();
+  /** The key of an attack roll: what it sends again is a retry, anything else another request. */
+  private readonly keys = new ActionKey();
   /** The creature's stat block, read once per kind (the client keeps it): its Multiattack routines. `null` until read, and when it cannot be. */
   protected readonly statBlock = new StatBlockLoad();
   protected readonly blockState = this.statBlock.state;
@@ -204,15 +219,10 @@ export class NpcCard {
   protected readonly shieldName = signal('Escudo Arcano');
 
   protected readonly conditions = computed(() => conditionTags(this.subject()));
-  protected readonly round = computed(() => roundLabel(this.encounter().round));
   protected readonly initial = computed(() => combatantInitial(this.subject().label));
   protected readonly isCreatureSubject = computed(() => isCreature(this.subject()));
-  /** "Goblin · ND 1/4": what it is, under the title; empty for a character or a creature of a player. */
-  protected readonly identity = computed(() => {
-    const c = this.subject();
-    const nd = c.challengeRating ? `ND\u00a0${c.challengeRating}` : '';
-    return joinDots([c.monsterNamePt, nd].filter(Boolean));
-  });
+  protected readonly identity = computed(() => identityOf(this.subject()));
+  protected readonly asideLabel = computed(() => asideLabelOf(this.ofLabel()));
   protected readonly isNpc = computed(
     () => !isPlayer(this.subject()) && !isCreature(this.subject()),
   );
@@ -227,18 +237,15 @@ export class NpcCard {
   protected readonly attack = computed(
     () => this.attacks().find((a) => a.key === this.attackKey()) ?? null,
   );
+  private readonly list = computed(() => targetListOf(this.options(), this.attackKey()));
+  protected readonly targets = computed(() => this.list()?.targets ?? []);
   protected readonly figure = new NpcFigure({
     subjectId: () => this.subject().id,
     attacks: () => this.attacks(),
     attack: () => this.attack(),
-    target: () => this.aim.target(),
-    tapped: () => (this.key = newKey()),
+    target: () => this.far.target(),
   });
-  protected readonly targets = computed(
-    () =>
-      this.options()?.attackTargets.find((t) => t.attackKey === this.attackKey())?.targets ?? [],
-  );
-  /** The subject's own damages: the options list the whole fight's. `waiting` leaves out the applied one, which holds nothing. */
+  /** The subject's own damages: the master's options list the whole fight's, and the others' are drawn over the turn. */
   protected readonly own = computed(() => ownDamages(this.options(), this.subject().id));
   protected readonly pendings = computed(() => this.own().waiting);
   /** What heads the card of one who is not an NPC: "Cura" when all that waits is healing. */
@@ -285,18 +292,27 @@ export class NpcCard {
     targets: () => this.targets(),
     encounter: () => this.encounter(),
     subject: () => this.subject(),
-    moved: () => this.restart(),
+    moved: () => this.far.reset(),
   });
   protected readonly targetId = this.aim.id;
   /** What the roll breaks, said before it is sent. */
   protected readonly ruleLine = computed(() =>
     ruleLineOf(this.options(), this.attackKey(), this.aim.target(), this.encounter()),
   );
-  /** What the roll buttons point to: the rule's line and the duplicates' notice. */
-  protected readonly rollNotes = computed(() => notesOf(this.ruleLine(), this.dups.describedBy()));
+  /** What the roll buttons point to: the rule's line, the duplicates' notice and the distance's line. */
+  protected readonly rollNotes = computed(() =>
+    notesOf(this.ruleLine(), this.dups.describedBy(), this.far.lineId()),
+  );
   protected readonly breaksRule = breaksRule;
-  /** How the d20 rolls: the server's suggestion for the target and the master's choice (the player's dialog has the same). */
-  protected readonly mode = new NpcRollMode(() => this.aim.target());
+  /** Without a map: the chips and the line under "Alvo", and the roll as that distance has it. */
+  protected readonly far: NpcDistance = new NpcDistance({
+    attack: () => this.figure.chosen(),
+    distances: () => this.list()?.distances ?? [],
+    target: () => this.aim.target(),
+    fight: () => (this.theatre() ? this.encounter().combatants : null),
+    attacker: () => this.subject(),
+  });
+  protected readonly mode = this.far.mode;
   protected readonly faceCount = this.mode.faceCount;
   /** The target's duplicates (Reflexos): the notice, and the d20 typed before the attack's. */
   protected readonly dups = new DuplicatesState({
@@ -307,18 +323,19 @@ export class NpcCard {
     attack: () => this.attackKey(),
   });
   protected readonly d20Fields = D20_FIELDS;
-  protected readonly combine = this.mode.combine;
-  protected readonly pairHint = computed(() => pairHintOf(this.combine()));
+  protected readonly pairHint = computed(() => pairHintOf(this.mode.combine()));
   protected readonly rollLabel = computed(() => rollLabelOf(this.attack()));
 
   constructor() {
     // Each new turn starts clean, with the first attack and the first target.
     const turnOf = () => this.subject().id;
     onChange(turnOf, () => {
+      this.far.reset();
       this.typing.set(false);
       this.aim.release();
       this.last.set(null);
       this.error.set('');
+      this.standError.set('');
     });
     // "Desfazer última ação" took back an action: the result card of the last roll may be that action, so it goes.
     onChange(this.undone.count, () => {
@@ -333,7 +350,7 @@ export class NpcCard {
       const keys = this.attacks().map((a) => a.key);
       if (!keys.includes(this.attackKey())) {
         this.attackKey.set(keys[0] ?? '');
-        this.key = newKey();
+        this.far.reset();
       }
     });
     this.aim.follow();
@@ -348,50 +365,20 @@ export class NpcCard {
     }
   }
 
-  /** Another target or attack: the roll mode and the request key are its own. */
-  private restart(): void {
-    this.mode.reset();
-    this.key = newKey();
-  }
-
   protected pickAttack(key: string): void {
     this.attackKey.set(key);
-    this.restart();
+    this.far.reset();
   }
 
   protected pickTarget(id: string): void {
     this.aim.pick(id);
-    this.restart();
+    this.far.reset();
   }
 
-  protected rollApp(): Promise<void> {
-    return this.rollAttack({ inApp: true });
-  }
-
-  protected rollTyped(face: number): Promise<void> {
-    return this.rollAttack({ face });
-  }
-
+  protected readonly rollApp = () => this.rollAttack({ inApp: true });
+  protected readonly rollTyped = (face: number) => this.rollAttack({ face });
   /** The two d20 of an advantage or a disadvantage, in the order they were rolled. */
-  protected rollTypedPair(faces: number[]): Promise<void> {
-    return this.rollAttack({ faces });
-  }
-
-  /** "Levantar-se" of a prone card (half the speed; the master may for anyone on turn). An incapacitated one is not offered it: Riso Histérico keeps it prone. */
-  protected readonly standRow = computed(() =>
-    cannotAct(this.subject()) ? null : standUpRow(this.subject()),
-  );
-
-  protected async standUp(): Promise<void> {
-    if (this.busy() || this.turnBusy()) {
-      return;
-    }
-    const ids = [this.campaignId(), this.encounter().id, this.subject().id] as const;
-    const stand = async () => this.state().apply(await this.api.moves.standUp(...ids));
-    await runBusy(this.busy, this.error, stand, (err) =>
-      this.error.set(combatErrorMessage(err, 'levantar')),
-    );
-  }
+  protected readonly rollTypedPair = (faces: number[]) => this.rollAttack({ faces });
 
   private async rollAttack(
     die: { inApp: true } | { face: number } | { faces: number[] },
@@ -429,7 +416,8 @@ export class NpcCard {
         target,
         die,
         mode: this.mode.choice(),
-        key: this.key,
+        distance: this.far.row(),
+        keys: this.keys,
         figure: this.figure.sent(a),
         duplicateFace: dup,
       });
@@ -437,11 +425,11 @@ export class NpcCard {
         return;
       }
       answered();
-      this.key = newKey();
+      this.keys.renew();
       this.dups.succeeded(target);
       this.state().apply(res.encounter);
       if (this.subject().id === attackerId) {
-        this.last.set({ roll: res.roll, pending: res.pending ?? null, subject: attackerId });
+        this.last.set(lastRollOf(res, attackerId, target));
       }
       const show = attackShow(a, res.roll);
       if (show) {

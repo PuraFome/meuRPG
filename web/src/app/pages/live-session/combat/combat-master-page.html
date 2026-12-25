@@ -151,8 +151,10 @@
                   [targets]="r.coverTargets()"
                   [everyone]="r.everyone()"
                   [request]="r.coverRequest()"
-                  [busy]="r.busy()"
-                  (cover)="r.setCover($event)"
+                  (requestTaken)="r.coverRequest.set(null)"
+                  [campaignId]="r.campaignId()"
+                  [encounterId]="e.id"
+                  [state]="r.state()"
                 />
               } @else {
                 <app-combat-master-map [reads]="r" [encounter]="e" />
@@ -171,6 +173,7 @@
                   [reads]="r"
                   [encounter]="e"
                   [layout]="layout()"
+                  [npcAside]="npcAside()"
                 />
                 <app-combat-more
                   [reads]="r"

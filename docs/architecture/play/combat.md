@@ -153,7 +153,7 @@ The product rule is [RN-29](../../product/rules.md#the-masters-warning).
 A break of a rule that concerns a creature names it in `target_id`: a combatant in a combat, a character outside one.
 
 On a map, a creature with no square is no break of the master's for reach, range or distance.
-Without a map (RN-25) no distance and no map cover is measured; the master's total cover mark, the economy, the count and the grapple size are checked.
+Without a map (RN-25) no distance and no map cover is measured: an attack is beyond its range only when its [distance](theatre.md#how-far-the-target-is) says so, and the master's total cover mark, the economy, the count and the grapple size are checked.
 The closeness of several targets and the tools by hand (moves, conditions, effects, hit points, the undo) are not checked.
 Potions, equipping, a search, moving a zone, readying and ending a rage take no `confirmed_rules`; Lay on Hands, sorcery points and Bardic Inspiration used by the master are not stopped by a spent part of the turn.
 Nor is the master's `AssumeWildShape` or `StartFamiliarSight` (`spendAction` lets him through).

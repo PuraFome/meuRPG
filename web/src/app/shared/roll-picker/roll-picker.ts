@@ -79,8 +79,12 @@ export class RollPicker {
   readonly busy = input(false);
   /** The ids of the lines the roll buttons are described by (the master's warning, the duplicates' notice), or `''`. */
   readonly describedBy = input('');
+  /** Nothing can be rolled now (the line `describedBy` points at says why): every button that rolls is off, dashed. */
+  readonly blocked = input(false);
   /** The buttons stick to the bottom of the sheet that scrolls (the attack sheet). */
   readonly sticky = input(false);
+  /** With `sticky`, typing opens at the end of the form, so what stands above it in the sheet stays in sight. */
+  readonly typedAtEnd = input(false);
   /** With `sticky`, the typed error still stands under the field instead of in the sticky
    * footer, so nothing in the footer covers the live total (the scene's roll sheet, E7-04). */
   readonly inlineError = input(false);
@@ -178,7 +182,8 @@ export class RollPicker {
         }
         // The whole typed form (label, field, error, "Confirmar") comes into view: at
         // the top of a sheet that scrolls, in the middle of the page otherwise.
-        this.host.nativeElement.scrollIntoView({ block: this.sticky() ? 'start' : 'center' });
+        const block = this.typedAtEnd() ? 'end' : this.sticky() ? 'start' : 'center';
+        this.host.nativeElement.scrollIntoView({ block });
         this.field()?.nativeElement.focus({ preventScroll: true });
       },
       { injector: this.injector },

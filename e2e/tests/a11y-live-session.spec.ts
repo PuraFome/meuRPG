@@ -48,7 +48,7 @@ import {
 } from './scene-support';
 import { createCapitaoRPC, createMiraRPC, playedCombatRPC, putOnStageRPC, uploadPortrait } from './stage-support';
 import { beginFogCombat, tableForFog } from './fog-support';
-import { authStatePath, callRPC, newSignedInContext, openActionTab, viaTargetList } from './support';
+import { authStatePath, callRPC, newSignedInContext, openActionTab, viaTargetList, pensantus } from './support';
 import { rollsTable, vex } from './combat-rolls-support';
 import { alliedTable, closeSheet, contestRPC, idOf, typeD20 } from './contests-support';
 import { concentrationOutside, trapResistanceOutside } from './concentration-support';
@@ -80,8 +80,10 @@ import {
   tableForPuzzles,
   trapPointRPC,
 } from './puzzles-support';
-import { beginTheatreRPC, fallProneRPC, secondPlayer, theatreTable, torenTurn } from './theatre-support';
+import { beginTheatreRPC, fallProneRPC, secondPlayer, startTheatreRPC, theatreTable, torenTurn } from './theatre-support';
+import { readyAttackRPC, readiedOf, readyRPC } from './ready-support';
 import { pickRadio } from './move-support';
+import { openOrderRow } from './combat-layout';
 import { brisa, brisaSheet, dalila, dalilaSheet } from './combat-support';
 import { featShotScale } from './feat-options-support';
 import {
@@ -106,6 +108,7 @@ import { npcShotScale, npcTable, shootNpc, type NpcOptions, type NpcTable, type 
 import { waitForEncounterRevision } from './revision-support';
 import { chooseRow, openTvPanel, rollForTableRPC, tvRoute } from './table-screen-support';
 import { expectScreenPasses, open, sizeOf } from './a11y-support';
+import { scanLight } from './light-walks';
 
 /**
  * The live session's screens (Etapa 5): the session page for the master and
@@ -1319,10 +1322,14 @@ async function scanTheatreScreens(browser: Browser, colorScheme: 'light' | 'dark
     // The master's screen, Toren on turn, and the cover's four rows.
     await expect(m.getByRole('heading', { name: /^(Ações do|Vez do) Toren$/ })).toBeVisible();
     await expectScreenPasses(m, `Combate sem mapa, mestre, vez de um jogador ${where}`);
-    await m.getByRole('button', { name: 'Mudar a cobertura de Capitão Goblin' }).click();
-    await expect(m.getByRole('heading', { name: 'Cobertura do Capitão Goblin' })).toBeVisible();
-    await expectScreenPasses(m, `Cobertura do alvo ${where}`);
-    await m.getByRole('button', { name: 'Cancelar' }).click();
+    await m.getByRole('button', { name: 'Mudar onde Capitão Goblin está' }).click();
+    await expect(m.getByRole('heading', { name: 'Capitão Goblin', exact: true })).toBeVisible();
+    await expectScreenPasses(m, `Onde cada um está, o editor ${where}`);
+    await m.locator('app-where-editor label', { hasText: 'Toren' }).click();
+    await m.getByRole('button', { name: 'Salvar', exact: true }).click();
+    await expect(m.locator('app-cover-panel').getByText('Junto de Toren', { exact: true })).toBeVisible();
+    await expectScreenPasses(m, `Onde cada um está, alguém junto ${where}`);
+    await expect(p.getByText('Junto de você: Capitão Goblin.')).toBeVisible();
 
     // The player's turn, the sheet and the target list.
     await expect(p.getByRole('heading', { name: 'Combate sem mapa' })).toBeVisible();
@@ -1334,6 +1341,8 @@ async function scanTheatreScreens(browser: Browser, colorScheme: 'light' | 'dark
       await p.getByRole('button', { name: 'Mais 1,5 m' }).click();
     }
     await p.getByRole('button', { name: /^Gastar 6,0/ }).click();
+    await expect(p.getByText('Toren saiu de perto de Capitão Goblin.')).toBeVisible();
+    await expect(p.getByText('Ninguém junto de você.')).toBeVisible();
     await expect(p.getByRole('listitem', { name: /^Movimento: 3,0\sm$/ }).first()).toBeVisible();
     await expectScreenPasses(p, `Depois de gastar o movimento ${where}`);
     await p.getByRole('button', { name: 'Atacar com Espada longa' }).click();
@@ -1356,6 +1365,16 @@ async function scanTheatreScreens(browser: Browser, colorScheme: 'light' | 'dark
     await passTurnsToAndWait(m, campaignId, 'Goblin', [m, p]);
     await expect(m.getByRole('heading', { name: /^(Ações do|Vez do) Goblin$/ })).toBeVisible();
     await expectScreenPasses(m, `Combate sem mapa, mestre, vez de um NPC ${where}`);
+    // The order's menu opens the same editor (on the tabbed layouts it is in another tab than the order).
+    if (width >= 1024) {
+      await openOrderRow(m, 'Goblin');
+      await m.getByRole('button', { name: 'Mais ações para Goblin', exact: true }).click();
+      await m.getByRole('menuitem', { name: 'Cobertura e quem está junto' }).click();
+      await expect(m.getByRole('heading', { name: 'Goblin', exact: true })).toBeVisible();
+      await expectScreenPasses(m, `Onde cada um está, pelo menu da ordem ${where}`);
+      await m.getByRole('button', { name: 'Cancelar' }).click();
+      await expect(m.getByRole('button', { name: 'Mais ações para Goblin', exact: true })).toBeFocused();
+    }
     await m.getByRole('button', { name: 'Mais ações de Goblin', exact: true }).click();
     await m.getByRole('menuitem', { name: /Oferecer ataque de oportunidade/ }).click();
     await expect(m.getByRole('heading', { name: 'Oferecer ataque de oportunidade' })).toBeVisible();
@@ -1414,6 +1433,142 @@ for (const [scheme, label] of [
   test(`o combate sem mapa a 320 × 568 passa no axe e nas conferências de layout no tema ${label}`, { tag: ['@a11y', '@MR-025', '@RN-25'] }, async ({ browser }) => {
     test.setTimeout(300_000);
     await scanTheatreScreens(browser, scheme, 320, 568);
+  });
+}
+
+/** Both screens of a table at `width` and in `colorScheme`, on the session page. */
+async function dressTheatre(t: Awaited<ReturnType<typeof theatreTable>>, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  for (const page of [t.m, t.p]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme });
+    await openSessionPage(page, t.campaignId);
+  }
+}
+
+/** The same chips on the player's cast sheet: the cast sheet, the window of a readied attack and the master's NPC card each draw them on their own. */
+async function scanDistanceCast(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const caster = await theatreTable(browser, 'Acessibilidade raios sem mapa', {
+    build: pensantus,
+    sheet: { ...pensantusCasting, knownSpellKeys: [...pensantusCasting.knownSpellKeys, 'spell:scorching-ray'], preparedSpellKeys: [...pensantusCasting.preparedSpellKeys, 'spell:scorching-ray'] },
+  });
+  const where = `(${colorScheme}, ${width}px)`;
+  try {
+    const { m, p, table, campaignId } = caster;
+    const enc = await startTheatreRPC(m, table, [{ characterId: table.goblinId, count: 1, hidden: false }]);
+    await dressTheatre(caster, colorScheme, width);
+    await waitForEncounterRevision([m, p], await beginTheatreRPC(m, table, enc, { Pensantus: 20, Goblin: 5 }));
+    await (await openActionTab(p, 'Magias')).getByRole('button', { name: 'Conjurar Raio Ardente', exact: true }).click();
+    await p.getByRole('button', { name: 'Pôr um raio em Goblin' }).click();
+    await expect(p.getByRole('radiogroup', { name: 'Distância de Goblin' })).toBeVisible();
+    await expectScreenPasses(p, `A distância do alvo, na folha de conjurar ${where}`);
+    await endOpenSessionRPC(m, campaignId);
+  } finally {
+    await caster.done();
+  }
+}
+
+/** The same in the window of a readied attack. */
+async function scanDistanceReadied(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const fighter = await theatreTable(browser, 'Acessibilidade preparada sem mapa', { sheet: { weaponKeys: ['equipment:dagger'], armorKey: 'equipment:chain-mail' } });
+  try {
+    const { m, p, campaignId } = fighter;
+    await dressTheatre(fighter, colorScheme, width);
+    const begun = await torenTurn(fighter);
+    const who = begun.combatants.find((c) => c.label === 'Toren')!;
+    const scope = { campaignId, encounterId: begun.id };
+    await readyAttackRPC(p, campaignId, begun, 'Toren', 'Goblin');
+    await combatRPC(p, 'EndTurn', { ...scope, expectedCombatantId: who.id });
+    const now = await getEncounterRPC(m, campaignId);
+    const readied = readiedOf(now.combatants.find((c) => c.id === who.id)!)!;
+    await readyRPC(m, 'FireReadied', { ...scope, readiedId: readied.id });
+    await expect(p.getByRole('alertdialog').getByRole('radiogroup', { name: /^Distância de/ })).toBeVisible();
+    await expectScreenPasses(p, `A distância do alvo, no ataque preparado ${where}`);
+  } finally {
+    await fighter.done();
+  }
+}
+
+/** The same on the master's NPC card. */
+async function scanDistanceNpc(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const master = await theatreTable(browser, 'Acessibilidade cartão sem mapa');
+  try {
+    const { m, table, campaignId } = master;
+    const started = await callRPC(m, 'meurpg.play.v1.CombatService/StartEncounter', {
+      campaignId,
+      idempotencyKey: crypto.randomUUID(),
+      name: 'Emboscada na estrada',
+      participants: [],
+      monsters: [{ creatureKey: 'monster:goblin', count: 1 }],
+      monstersHidden: false,
+      mode: 'ENCOUNTER_MODE_THEATRE',
+    });
+    expect(started.ok(), await started.text()).toBeTruthy();
+    await dressTheatre(master, colorScheme, width);
+    await waitForEncounterRevision([m], await beginTheatreRPC(m, table, (await started.json()).encounter, { Goblin: 20, Toren: 5 }));
+    await m.locator('label', { hasText: 'Arco curto' }).click();
+    await expect(m.getByRole('radiogroup', { name: 'Distância de Toren' })).toBeVisible();
+    // From 1280 px the numbers and "Movimento" are in the rail; below, in the card.
+    await expect(m.getByRole('group', { name: 'O Goblin neste turno' })).toHaveCount(width >= 1280 ? 1 : 0);
+    await expect(m.getByRole('heading', { name: 'Movimento', exact: true })).toBeVisible();
+    await expectScreenPasses(m, `A distância do alvo, no cartão do NPC ${where}`);
+  } finally {
+    await master.done();
+  }
+}
+
+for (const [scheme, width, label] of [['light', 1280, 'claro, no desktop'], ['dark', 390, 'escuro, no celular']] as const) {
+  for (const [road, scan] of [
+    ['na conjuração', scanDistanceCast],
+    ['na ação preparada', scanDistanceReadied],
+  ] as const) {
+    test(`a distância do alvo ${road} passa no axe no tema ${label}`, { tag: ['@a11y', '@MR-025', '@RN-25'] }, async ({ browser }) => {
+      await scan(browser, scheme, width);
+    });
+  }
+}
+
+// The NPC's card without a map begins with the attack: the three layouts (one column of tabs, two and three), in both themes.
+for (const [scheme, label] of [['light', 'claro'], ['dark', 'escuro']] as const) {
+  for (const width of [390, 768, 1280]) {
+    test(`o cartão do NPC sem mapa, com a distância do alvo, passa no axe no tema ${label}, em ${width}px`, { tag: ['@a11y', '@MR-025', '@RN-25'] }, async ({ browser }) => {
+      await scanDistanceNpc(browser, scheme, width);
+    });
+  }
+}
+
+/** How far the target is, on the player's attack sheet (#1165): a dagger, so the sheet opens on "Junto" and reaches long and beyond. */
+async function scanTheatreDistance(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const t = await theatreTable(browser, 'Acessibilidade adaga sem mapa', { sheet: { weaponKeys: ['equipment:dagger'], armorKey: 'equipment:chain-mail' } });
+  const { m, p } = t;
+  const where = `(${colorScheme}, ${width}px)`;
+  try {
+    for (const page of [m, p]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme });
+    }
+    await waitForEncounterRevision([m, p], await torenTurn(t));
+    await p.getByRole('button', { name: 'Atacar com Adaga' }).click();
+    await p.getByRole('radiogroup').getByText('Goblin', { exact: true }).click();
+    const far = p.getByRole('radiogroup', { name: 'Distância de Goblin' });
+    await expect(far.getByRole('radio', { name: /^Junto/ })).toBeChecked();
+    await expectScreenPasses(p, `A distância do alvo, junto ${where}`);
+    await far.getByRole('radio', { name: 'Longe' }).click();
+    await expect(p.getByText(/arremessada: desvantagem\./)).toBeVisible();
+    await expectScreenPasses(p, `A distância do alvo, longe ${where}`);
+    await far.getByRole('radio', { name: 'Além do alcance' }).click();
+    await expect(p.getByText(/o ataque não chega\./)).toBeVisible();
+    await expect(p.getByRole('button', { name: 'Rolar no app' })).toBeDisabled();
+    await expectScreenPasses(p, `A distância do alvo, além do alcance ${where}`);
+  } finally {
+    await t.done();
+  }
+}
+
+for (const [scheme, width, label] of [['light', 1280, 'claro, no desktop'], ['dark', 390, 'escuro, no celular']] as const) {
+  test(`a distância do alvo sem mapa passa no axe e nas conferências de layout no tema ${label}`, { tag: ['@a11y', '@MR-025', '@RN-25'] }, async ({ browser }) => {
+    await scanTheatreDistance(browser, scheme, width);
   });
 }
 
@@ -2430,6 +2585,18 @@ for (const [colorScheme, theme] of [
       },
     );
   }
+}
+
+for (const [colorScheme, width, place] of [
+  ['light', 1280, 'no tema claro, no desktop'],
+  ['dark', 1280, 'no tema escuro, no desktop'],
+  ['light', 390, 'no tema claro, no celular'],
+  ['dark', 390, 'no tema escuro, no celular'],
+] as const) {
+  test(`os testes de Percepção com a luz passam no axe e nas conferências de layout ${place}`, { tag: ['@a11y', '@MR-036'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    await scanLight(browser, ['list', 'ask', 'scene'], colorScheme, width);
+  });
 }
 
 /** Every state of the line under a saved "Dano/Cura" and a trap's damage outside a combat (#1627). */

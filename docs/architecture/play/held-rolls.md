@@ -276,6 +276,8 @@ The master answers for a roller who has not (RN-35 asks the roller first). `Held
 
 A group check that holds only a Bardic die, with no 1, closes its sheet and leaves the question to the session panel.
 
+**The circumstances of a check.** A scene check, a group check and a puzzle's hint keep their mode and sources in the request the hold keeps (`check_pin`), so the answer settles with what was asked ([Rolling](scenes-and-stage.md#rolling)). The dice of effects such as Guidance, Bless and Bane are read at the answer.
+
 ## Lucky (halfling, RN-35)
 
 SRD 5.1: a 1 on the d20 of an attack roll, ability check or saving throw may be rolled again, and the new roll stands.

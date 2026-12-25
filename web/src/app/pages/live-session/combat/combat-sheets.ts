@@ -35,6 +35,7 @@ import {
   type NpcCaster,
   aimsOnMap,
   isPlaced,
+  liveOptionsOf,
 } from './combat-sheets-context';
 import { ReactionSheets } from './reaction-sheets';
 import { ReleaseSheets } from './release-sheets';
@@ -98,6 +99,7 @@ export class CombatSheets {
       catchWindowId: req.catchWindowId ?? '',
       resume: req.resume,
       held: req.held,
+      live: liveOptionsOf(this.ctx, attacker.id, !!req.who),
       thrown: req.thrown,
       legendary: req.legendary,
       onHeld: (holdId) => this.inspirationHandled.add(holdId),
@@ -263,6 +265,7 @@ export class CombatSheets {
       resume,
       map: this.castMap(),
       theatre: this.ctx.theatre(),
+      live: liveOptionsOf(this.ctx, caster.id, false),
     });
   }
 

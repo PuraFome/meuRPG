@@ -915,13 +915,14 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 
 - **Dado** um mapa desenhado com quadrados de 3 m, **quando** o mestre diz "cada quadrado deste desenho vale 3 m" ("Calibrar o quadrado": 1,5 m, 3 m, 4,5 m, 6 m ou outro múltiplo de 1,5 m até 30 m), **então** o app conta quatro quadrados de 1,5 m em cada um, e o movimento, o alcance e a névoa seguem as regras de sempre.
   "Mudar a grade?" pergunta antes só quando a mudança apaga o que foi pintado.
-- **Dado** um combate que o mestre começa sem mapa ("teatro da mente"), **quando** um jogador se move, **então** ele gasta movimento por número ("Restam 6 m"), sem posição na grade, **e** o mestre julga o alcance (a magia de um jogador sem ataque, num alvo marcado como além do alcance, é recusada).
+- **Dado** um combate que o mestre começa sem mapa ("teatro da mente"), **quando** um jogador se move, **então** ele gasta movimento por número ("Restam 6 m"), sem posição na grade, **e** nenhuma distância é medida: um ataque diz a que distância está o alvo ([RN-25](regras.md#rn-25-distancia)), e a magia de um jogador sem ataque, num alvo marcado como além do alcance, é recusada.
   - "Iniciar combate" pergunta "Como este combate é jogado": "Com mapa" ou "Sem mapa (teatro da mente)", com a regra da mesa "combate com mapa" como padrão ("Sem mapa" quando a sessão não tem mapa atual).
     Enquanto o app lê o mapa atual, ele espera ("Lendo o mapa atual…"); se a leitura falha, o botão fica desligado com "Não deu para ler o mapa atual" e "Tentar de novo".
   - O modo pertence ao combate e não muda até ele acabar.
   - O movimento nunca passa do que sobra no turno; a Disparada o dobra; fora do turno é recusado; o mestre gasta por um NPC e por um jogador que saiu; desfazer o restaura.
   - O mestre pode oferecer um ataque de oportunidade a um jogador ("Oferecer ataque de oportunidade"); a pergunta chega só a esse jogador, usa a única reação dele na rodada, e o mestre pode seguir sem esperar ("Seguir sem esperar") ou retirar a oferta ("Retirar a oferta").
-  - Ataques, magias e ações funcionam sem alcance: a lista do jogador tem quem o personagem vê e as regras deixam atacar, sem distância ("O mestre decide quem está ao alcance"); o mestre define a cobertura dos alvos ("Cobertura dos alvos": nenhuma, meia +2, três quartos +5, total).
+  - Ataques, magias e ações funcionam sem alcance: a lista do jogador tem quem o personagem vê e as regras deixam atacar, sem distância em metros ("O mestre decide quem está ao alcance."); quem ataca diz a que distância está o alvo; o mestre define, em "Onde cada um está", a cobertura (nenhuma, meia +2, três quartos +5, total) e quem está junto de quem.
+  - Um ataque corpo a corpo com alcance de 1,5 m marca os dois como juntos, e o movimento os separa ([RN-25](regras.md#rn-25-junto)).
   - O que precisa de mapa não existe: mover para um quadrado e pôr no mapa são recusados com um motivo (o movimento, o rastejar e o salto são gastos por número), e também as armadilhas, as portas, a névoa, o quadrado de uma criatura invocada e os olhos do familiar.
   - Agarrado e Impedido deixam o deslocamento em 0; Paralisado, Petrificado, Atordoado e Inconsciente não conseguem andar.
   - Um NPC escondido nunca é nomeado a um jogador.
@@ -1244,7 +1245,7 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - **Mestre, na sessão.** "Armadilhas do mapa" tem um cartão por armadilha, com "Quem notaria" (cada personagem com a Percepção passiva, se está no mapa, a até 3 m, e se notaria: "Nota", "Não nota", "Se chegar a 3 m: nota"), "Revelar para…", "Disparar…", "Desarmar", o dano esperando ("Aplicar N de dano" ou "Não aplicar") e o "Registro".
   "Disparar…" sem ninguém marcado dispara para quem está na área, e a tela diz isso; um disparo que não apanhou ninguém deixa um aviso visível.
 - **Jogador.** "Procurar armadilhas" oferece Percepção, Investigação e "Outra perícia…", com o mesmo menu para toda armadilha e o resultado "Achou" ou "Nada"; o aviso "Você notou uma armadilha." e a nota "Você caiu na armadilha…" no turno dele.
-- Escolhas de projeto que não são regras do SRD: os 3 m são medidos entre centros de quadrados; o ataque da armadilha vai um a um às criaturas apanhadas; um teste ativo em penumbra não tem desvantagem.
+- Escolhas de projeto que não são regras do SRD: os 3 m são medidos entre centros de quadrados; o ataque da armadilha vai um a um às criaturas apanhadas.
 - Veja [Arquitetura](../../architecture/maps/editor.md#layers).
 
 #### Relacionadas

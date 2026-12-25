@@ -18,6 +18,7 @@ import { openCombatPanel, openMap, openTurn } from './combat-layout';
 import { waitForEncounterRevision } from './revision-support';
 import { LIT, WIDTHS as SUN_WIDTHS, sunSpot as sunBar, mapCard as sunMapCard, paintStatus as sunPaintStatus, setSunlightRPC, shoot as shootSun, sunSwitch, sunlightTable, viewportOf as sunViewport } from './sunlight-support';
 import { expectScreenPasses, open, sizeOf } from './a11y-support';
+import { scanLight } from './light-walks';
 
 /**
  * The maps' screens (Etapa 5, MR-008, MR-009, MR-012, MR-028): "Novo mapa",
@@ -1833,3 +1834,13 @@ test('o cartão do mapa do jogador mantém as duas metades iguais com um nome lo
     await player.close();
   }
 });
+
+for (const [colorScheme, width, place] of [
+  ['light', 1280, 'no tema claro, no desktop'],
+  ['dark', 1280, 'no tema escuro, no desktop'],
+] as const) {
+  test(`a ação marcada "Pela audição ou pelo olfato" passa no axe e nas conferências de layout ${place}`, { tag: ['@a11y', '@MR-036'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    await scanLight(browser, ['form'], colorScheme, width);
+  });
+}

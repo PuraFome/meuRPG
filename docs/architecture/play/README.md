@@ -135,7 +135,8 @@ The package `play` itself is capped in size (`.github/play-cap`, [CI](../../ci.m
 | `play/contestopts` | The grapple and the shove of a turn's options, and the standard Hide and Help, over plain values |
 | `play/rulewarn` | The master's warning over plain values: the rules a master's call breaks, the ones confirmed or inherited, the `MasterRuleWarning` and what the action's event keeps |
 | `play/reach` | How far a spell or an attack reaches, in a combat and out of one (touch, ranged, self), whether a target is beyond it, the distance in meters as the app writes it, the reasons a target is not in reach, the marking of the targets that Distant Spell range leaves in reach, the target list of a grapple or a shove, and a creature's natural reach (its stat block's longest melee attack, reach weapons apart; its sheet's with no known key) |
-| `play/sight` | Whether one creature sees another now, over plain values: the observer's senses, blinded and deafened, the subject's invisibility, outline, hide and flight, the distance, and the answer of the fog map about light, walls and clouds |
+| `play/sight` | Whether one creature sees another now, over plain values: the observer's senses, blinded and deafened, the subject's invisibility, outline, hide and flight, the distance, and the answer of the fog map about light, walls and clouds; `Haze`, what clouds and magical Darkness put in the way on a map without fog |
+| `play/checkpin` | The circumstances of a check kept with a roll that waits for an answer (`CheckPin`) |
 | `play/conditions` | A combatant's list of conditions with some added or taken off |
 | `play/sourcenames` | The names of the features an answer of an RPC names by their content key, and the name of an attack or action on a sheet |
 | `play/puzzlereason` | The reason of the API for an error of `rules/puzzle` |

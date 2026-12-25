@@ -15,6 +15,7 @@ import { spendPlan } from '../../../../core/combat/theatre';
 import { ofThe } from '../../../../core/combat/move-plan';
 import type { JumpLimits } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { PHONE_QUERY, mediaQuery } from '../../../../shared/map-view/media-query';
+import { BesideNote } from './beside-note';
 import { SpendChoice } from './spend-choice';
 import { SpendRows } from './spend-rows';
 import { SpendStepper } from './spend-stepper';
@@ -29,7 +30,7 @@ let nextId = 0;
  */
 @Component({
   selector: 'app-master-spend',
-  imports: [MatButtonModule, MatIconModule, SpendRows, SpendStepper],
+  imports: [BesideNote, MatButtonModule, MatIconModule, SpendRows, SpendStepper],
   template: `
     <section class="move" aria-labelledby="ms-title">
       <div class="move__head">
@@ -39,6 +40,11 @@ let nextId = 0;
       <span class="bar" role="img" [attr.aria-label]="'Restam ' + plan().left + ' de ' + plan().total">
         <span class="bar__fill" [style.width.%]="plan().leftPercent"></span>
       </span>
+      <div class="mr-live" role="status">
+        @if (left(); as said) {
+          <app-beside-note [text]="said" />
+        }
+      </div>
       @if (subject().movementLeftFt > 0) {
         <app-spend-rows [choice]="choice" [busy]="busy()" />
       }
@@ -84,6 +90,8 @@ export class MasterSpend {
   protected readonly phone = mediaQuery(PHONE_QUERY);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
+  /** "Orc saiu de perto de Lira.", after the movement just spent; the next turn clears it, and so does the mark coming back. */
+  protected readonly left = computed(() => this.state().movedAwayText(this.subject().id));
   protected readonly choice = new SpendChoice(
     () => this.subject(),
     () => this.jumps(),
@@ -148,6 +156,7 @@ export class MasterSpend {
         jump,
       );
       this.state().apply(res.encounter);
+      this.state().noteLeft(res.encounter, this.subject().id, res.leftIds ?? []);
       this.choice.reset();
     } catch (err) {
       await this.reread(err);

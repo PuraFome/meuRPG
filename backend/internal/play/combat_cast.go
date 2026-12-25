@@ -17,6 +17,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/rpcerr"
 	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
+	"github.com/PuraFome/meuRPG/backend/internal/play/distance"
 	"github.com/PuraFome/meuRPG/backend/internal/play/landing"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/mirror"
@@ -55,6 +56,7 @@ type castAim struct {
 	id     string
 	darts  int
 	beyond bool // the player's mark "beyond reach" (#1475)
+	said   playv1.AttackDistance
 }
 
 // castCall is what CastSpell reads from its request, checked.
@@ -117,7 +119,7 @@ func (call *castCall) readTargets(req *playv1.CastSpellRequest) error {
 		if t.GetDarts() < 0 || t.GetDarts() > maxDartsPerTarget {
 			return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("targets[%d].darts must be 0 to %d", i, maxDartsPerTarget))
 		}
-		call.targets = append(call.targets, castAim{id: id, darts: int(t.GetDarts()), beyond: t.GetBeyondReach()})
+		call.targets = append(call.targets, castAim{id: id, darts: int(t.GetDarts()), beyond: t.GetBeyondReach(), said: t.GetDistance()})
 	}
 	return nil
 }
@@ -330,7 +332,7 @@ func (f *castFlow) prepare(ctx context.Context) error {
 	}
 	f.aimAtCaster()
 	f.aimAtSteed()
-	for _, phase := range []func(context.Context) error{f.checkHitTargets, f.checkReleaseDice, f.checkPool, f.readModes, f.checkSpellAttack, f.checkDuplicates, f.checkFavor, f.heldBlocked, f.checkFavorHeld} {
+	for _, phase := range []func(context.Context) error{f.checkHitTargets, f.checkReleaseDice, f.checkPool, f.readModes, f.takeAims, f.checkSpellAttack, f.checkDuplicates, f.checkFavor, f.heldBlocked, f.checkFavorHeld} {
 		if err := phase(ctx); err != nil {
 			return err
 		}
@@ -510,7 +512,8 @@ func (f *castFlow) applyMetamagic(ctx context.Context) error {
 	}
 	f.sp, f.c.meta, f.meta = meta.apply(f.sp), meta, meta
 	if meta != nil && meta.second.ID != "" {
-		f.targs, f.targets = append(f.targs, meta.second), append(f.targets, castAim{id: meta.second.ID, beyond: meta.secondBeyond})
+		f.targs, f.targets = append(f.targs, meta.second), append(f.targets,
+			castAim{id: meta.second.ID, beyond: meta.secondBeyond, said: distance.Twin(f.req.GetTargets()[0].GetDistance())})
 	}
 	return nil
 }
@@ -807,7 +810,7 @@ func (f *castFlow) holdForWindow(ctx context.Context) (bool, error) {
 	if f.sp.FeatureSummon {
 		return false, nil // a feature's summon is no spell to counter
 	}
-	held, ok, err := f.s.holdCast(ctx, f.c, f.m, f.req, f.cs, f.caster, f.call.spellKey, int32(f.slotLevel), f.targs, f.sp.AttackType != "") //nolint:gosec // a slot level, 0 to 9
+	held, ok, err := f.s.holdCast(ctx, f.c, f.m, f.pinnedRequest(), f.cs, f.caster, f.call.spellKey, int32(f.slotLevel), f.targs, f.sp.AttackType != "") //nolint:gosec // a slot level, 0 to 9
 	if err != nil {
 		return false, err
 	}
@@ -841,7 +844,7 @@ func (f *castFlow) holdForDie(ctx context.Context) error {
 		return nil // a countered cast rolls nothing: it is written as countered (settleSpent), and an answer would cast it again
 	}
 	var err error
-	f.out.asked, err = f.s.holdSpellAttack(ctx, f.c, f.m, f.req, f.call.key, f.caster, rayCombatants(f.sp, f.targets, f.targs), f.sp, f.rayInput(0), f.out.modes, f.strokeArmor(ctx))
+	f.out.asked, err = f.s.holdSpellAttack(ctx, f.c, f.m, f.pinnedRequest(), f.call.key, f.caster, rayCombatants(f.sp, f.targets, f.targs), f.sp, f.rayInput(0), f.out.modes, f.strokeArmor(ctx))
 	return err
 }
 
@@ -1173,6 +1176,9 @@ func (f *castFlow) seal(ctx context.Context) error {
 		f.sealListed()
 	}
 	if err := f.giveAway(ctx); err != nil {
+		return err
+	}
+	if err := f.sealBeside(ctx); err != nil {
 		return err
 	}
 	if err := touch(ctx, f.c); err != nil {

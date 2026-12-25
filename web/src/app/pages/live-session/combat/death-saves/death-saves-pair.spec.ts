@@ -158,7 +158,7 @@ describe('DeathSaves with two d20', () => {
     expect(el.querySelector('.d20__faces')?.getAttribute('aria-label')).toBe(
       '17 descartado, 8 vale',
     );
-    expect(plain(el.querySelector('.d20__src')?.textContent)).toBe(`Desvantagem: ${EXHAUSTION}`);
+    expect(plain(el.querySelector('.d20__src')?.textContent)).toBe(EXHAUSTION);
   });
 
   it('draws nothing under the sentence of a save of one d20, even when its sources cancel out', () => {

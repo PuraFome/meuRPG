@@ -146,6 +146,9 @@ On the battle map, `app-space-layer` draws what is particular to creatures of mo
 
 `app-source-rows` (the circumstances behind a d20, one line each: the tag "Vantagem" or "Desvantagem" with its arrow, then the server's sentence) is drawn by "Como rolar o d20" (`app-roll-mode-picker`) and by the two death save cards. `app-multi-roll` with `typeLink` writes "Digitar o resultado" as the underlined link under the app's button.
 
+`app-distance-row` (the distance to the target in a combat without a map), `app-cover-panel` with `app-where-editor`, `app-hidden-tag` and `app-beside-note` (who stands beside whom), `app-ray-mode` (one target's mode, read only) and `app-melee-mark` are in [combat.md](combat.md#gridless-combat-teatro-da-mente).
+The chips of a distance and of "beyond reach" come from `core/combat/reach-mark.ts`.
+
 Documented with their screens: `map-view`, `map-layers`, `map-pins`, `fog-map`, `point-sheet`, `map-lists`, `dungeon-preview`, `door-crop` in [maps.md](maps.md); `combat-map`, `combatant-token`, `area-picker`, `start-combat`, `creature-pick`, `revive`, `familiar-eyes`, `wild-shape`, `summon-sheet` in [combat.md](combat.md); `roll-overlay`, `highlights`, `session-summary`, `xp`, `puzzle-boards`, `puzzles-panel`, `notes`, `trap-noticers`, `treasure-facts` in [session.md](session.md); `sheet` pieces in [sheet.md](sheet.md).
 
 ## Lists, cards and rows

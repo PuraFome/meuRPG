@@ -21,6 +21,7 @@ import { MatInputModule } from '@angular/material/input';
 import type { SceneAction } from '../../../../gen/meurpg/maps/v1/maps_pb';
 import {
   CHECK_KINDS,
+  PERCEPTION_KEY,
   type CheckKind,
   type CheckOption,
   SCENE_ACTION_NAME_MAX,
@@ -41,6 +42,8 @@ export interface NewSceneAction {
   readonly key: string;
   readonly name: string;
   readonly dc: number;
+  /** "Pela audição ou pelo olfato": a Perception check the light does not touch. Sent only when ticked. */
+  readonly notBySight?: boolean;
 }
 
 /** The fields of an edited action that changed: what `UpdateSceneAction` is sent (`name` empty takes it off, `dc` 0 too). */
@@ -48,6 +51,7 @@ export interface SceneActionChanges {
   readonly key?: string;
   readonly name?: string;
   readonly dc?: number;
+  readonly notBySight?: boolean;
 }
 
 /** The kind of a check by its key: "ability:str" and "save:wis" say it, every skill key (the rules' or the table's) is a skill. */
@@ -102,6 +106,9 @@ export class SceneActionForm implements OnInit {
   protected readonly nameMax = SCENE_ACTION_NAME_MAX;
   protected readonly kind = signal<CheckKind>('skill');
   protected readonly checkKey = signal('');
+  /** "Pela audição ou pelo olfato": only a Perception check has it; another skill takes it off. */
+  protected readonly notBySight = signal(false);
+  protected readonly perception = computed(() => this.checkKey() === PERCEPTION_KEY);
   protected readonly skills = signal<readonly CheckOption[] | null>(null);
   protected readonly skillsFailed = signal(false);
   protected readonly dcError = signal('');
@@ -124,7 +131,7 @@ export class SceneActionForm implements OnInit {
       return null;
     }
     const dc = parseDc(this.dcText());
-    const out: { key?: string; name?: string; dc?: number } = {};
+    const out: { key?: string; name?: string; dc?: number; notBySight?: boolean } = {};
     if (this.checkKey() !== a.key) {
       out.key = this.checkKey();
     }
@@ -134,6 +141,9 @@ export class SceneActionForm implements OnInit {
     // A DC out of range counts as a change: saving says why it is not accepted.
     if (dc === null || dc !== a.dc) {
       out.dc = dc ?? 0;
+    }
+    if (this.notBySight() !== a.notBySight) {
+      out.notBySight = this.notBySight();
     }
     return Object.keys(out).length > 0 ? out : null;
   });
@@ -192,6 +202,7 @@ export class SceneActionForm implements OnInit {
     if (a) {
       this.kind.set(kindOf(a.key));
       this.checkKey.set(a.key);
+      this.notBySight.set(a.notBySight);
       this.nameControl.setValue(a.name);
       this.dcControl.setValue(a.dc > 0 ? String(a.dc) : '');
     }
@@ -218,11 +229,19 @@ export class SceneActionForm implements OnInit {
     } else {
       this.checkKey.set('');
     }
+    this.dropMark();
   }
 
   protected pickCheck(key: string): void {
     this.checkKey.set(key);
     this.checkError.set('');
+    this.dropMark();
+  }
+
+  private dropMark(): void {
+    if (!this.perception()) {
+      this.notBySight.set(false);
+    }
   }
 
   private pickFirst(): void {
@@ -255,6 +274,11 @@ export class SceneActionForm implements OnInit {
       }
       return;
     }
-    this.submitted.emit({ key: this.checkKey(), name: this.nameControl.value.trim(), dc });
+    this.submitted.emit({
+      key: this.checkKey(),
+      name: this.nameControl.value.trim(),
+      dc,
+      ...(this.notBySight() ? { notBySight: true } : {}),
+    });
   }
 }

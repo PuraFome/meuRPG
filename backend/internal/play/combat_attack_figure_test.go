@@ -253,7 +253,7 @@ func TestFigure_AnOpportunityAttackRollsTheGrip(t *testing.T) {
 	}
 }
 
-// With no map nothing says the distance: a javelin rolls its melee dice.
+// With no map and nothing said the javelin is taken from beside: it rolls its melee dice.
 func TestFigure_AThrowWithNoMapRollsTheMeleeDice(t *testing.T) {
 	t.Parallel()
 	a, e, who := creatureFight(t, true, "monster:bugbear", false)

@@ -10,6 +10,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/beside"
 	"github.com/PuraFome/meuRPG/backend/internal/play/command"
 	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
@@ -307,6 +308,10 @@ type damageHit struct {
 // (the log, the undo) decodes the same struct, so a field absent from the
 // payload is its zero value.
 type actionEvent struct {
+	// Beside is who the event put beside whom or took away, in a combat without a map (combat_beside.go).
+	Beside *beside.Fact `json:"beside,omitempty"`
+	// Distance is how far the target was taken to be, in a combat without a map (distance.Aim.Key).
+	Distance string `json:"distance,omitempty"`
 	// Round is the combat's round when it happened.
 	Round int32 `json:"round,omitempty"`
 	// Duplicate is what a weapon attack met of its target's Mirror Image, nil when it met none.

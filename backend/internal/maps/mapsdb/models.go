@@ -182,6 +182,7 @@ type SceneAction struct {
 	CreateKey   *string
 	CreateHash  *string
 	Hidden      bool
+	NotBySight  bool
 }
 
 type SceneClue struct {

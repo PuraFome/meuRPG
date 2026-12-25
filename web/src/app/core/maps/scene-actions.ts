@@ -99,3 +99,6 @@ export class SceneChecks {
     return skills;
   }
 }
+
+/** The one check the light touches: the only one that may be marked as not by sight (the server refuses any other). */
+export const PERCEPTION_KEY = 'skill:perception';

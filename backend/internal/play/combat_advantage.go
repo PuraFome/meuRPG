@@ -16,8 +16,10 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/beside"
 	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/coverwire"
+	"github.com/PuraFome/meuRPG/backend/internal/play/distance"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/mirror"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -127,11 +129,13 @@ type attackShape struct {
 	// MeleeReachFt is how far it is a melee attack: up to there a thrown weapon is not
 	// thrown (5 ft, or the longer reach a weapon rule gives it).
 	MeleeReachFt int
+	// farFt is the distance taken for this target in a combat without a map, 0 for none.
+	farFt int32
 }
 
 // rangedAt says the attack is made at range: a ranged one, or a thrown weapon used on
-// a target beyond its melee reach (SRD 5.1, "Ranged Attacks"). known says dist is a real distance
-// (both on the map, not theatre of the mind): without it a thrown weapon is in melee.
+// a target beyond its melee reach (SRD 5.1, "Ranged Attacks"). known says there is a distance, the
+// squares' or the one taken without a map: without it a thrown weapon is in melee.
 func (s attackShape) rangedAt(dist int32, known bool) bool {
 	return !s.Melee || (s.Thrown && known && dist > conv.Int32(s.MeleeReachFt))
 }
@@ -186,6 +190,8 @@ type modeFacts struct {
 	seen sight.Pair
 	// sun is the combat's sunlight, off by default (Sunlight Sensitivity and Weakness).
 	sun sunlight
+	// beside is who stands beside whom in a combat without a map: within 5 ft there.
+	beside beside.State
 }
 
 // modeResult is the mode of one roll: the truth, and what a viewer may read.
@@ -222,7 +228,7 @@ func (f modeFacts) attackMode(attacker, target playdb.Combatant, attackerTraits 
 	seen := f.scene(attacker, target, attackerTraits, shape, ownTurn, &v)
 	known := combat.AttackMode(seen).Sources
 	// As the viewer would expect it, with nobody's senses and no creature's type known.
-	f.seen = sight.Pair{}
+	f.seen = expectedSight(f.seen, attacker, target)
 	untyped := attackerTraits
 	untyped.CreatureType = ""
 	expected := combat.AttackMode(f.scene(attacker, target, untyped, shape, ownTurn, &v)).Sources
@@ -230,12 +236,16 @@ func (f modeFacts) attackMode(attacker, target playdb.Combatant, attackerTraits 
 	// of a paralyzed or unconscious target is a condition they see on a target they
 	// picked.
 	self := v.master || v.owns(attacker)
-	ctx := advantage.TextContext{Self: self, Names: names, Attacker: attacker.Label, Target: target.Label, AllyLabel: f.allyLabelNear(attacker, target)}
+	ctx := advantage.TextContext{Self: self, Names: names, Attacker: attacker.Label, Target: target.Label, AllyLabel: f.allyLabelNear(attacker, target, nil)}
 	if h := f.helperOf(attacker, target); h != nil && (self || v.sees(*h)) {
 		ctx.Helper = h.Label
 	}
 	// What an effect the master hides gives is "Outra fonte" to a player (RN-10).
 	hide := v.hidesSource(f.states, attacker, target)
+	if f.theatre && !v.readsBesideOfAll() { // and so is what a creature they do not see gives from beside
+		known, hide = advantage.UnnamedBeside(out.Sources, known, hide)
+		ctx.AllyLabel = f.allyLabelNear(attacker, target, &v)
+	}
 	out.Hide = hide
 	out.read = advantage.Reading{Expected: expected, Known: known, Master: v.readsSenses(), Ctx: ctx, Hide: hide}
 	out.notes = rollbonus.Sources(rollBonusesOf(f.states, attacker.ID, rules.RollAppliesAttack, ""), names, v.master, true)
@@ -251,8 +261,7 @@ func (f modeFacts) scene(attacker, target playdb.Combatant, traits link.Traits, 
 	if view != nil {
 		pool = coverPool(f.cs, *view)
 	}
-	dist, known := distanceFt(pool, attacker, target)
-	known = known && !f.theatre
+	f, dist, known := f.between(pool, attacker, target, shape)
 	ranged := shape.rangedAt(dist, known)
 	reach, long := shape.RangeFt, shape.LongRangeFt
 	if shape.Thrown && !ranged {
@@ -270,12 +279,30 @@ func (f modeFacts) scene(attacker, target playdb.Combatant, traits link.Traits, 
 	s.Attacker.Perceived, s.Target.Perceived = f.seen.AttackerPerceived, f.seen.TargetPerceived
 	s.Target = advantage.Down(s.Target, slices.Contains(f.down, target.ID))
 	s.Helped = f.helperOf(attacker, target) != nil
-	s.AttackerUnseen = f.unseen(target, attacker)
-	s.TargetUnseen = f.unseen(attacker, target)
-	s.AllyNearTarget = known && traits.PackTactics && f.allyOf(attacker, target, view) != nil
-	s.HostileNearAttacker = known && ranged && !ignoresHostileNearby(shape, traits) && f.hostileNear(attacker, view)
+	s.AttackerUnseen, s.TargetUnseen = f.unseenSides(attacker, target)
+	f.standingNear(&s, attacker, target, traits, shape, view)
 	f.ambush(&s, target, traits)
 	return s
+}
+
+// standingNear fills what the scene says of who stands near: an ally of the attacker beside the target
+// (Pack Tactics), and an enemy beside an attacker who shoots. It reads s.Ranged and s.DistanceKnown.
+func (f modeFacts) standingNear(s *combat.AttackScene, attacker, target playdb.Combatant, traits link.Traits, shape attackShape, view *combatViewer) {
+	placed := s.DistanceKnown || f.theatre
+	s.AllyNearTarget = placed && traits.PackTactics && f.allyOf(attacker, target, view) != nil
+	s.HostileNearAttacker = placed && s.Ranged && !ignoresHostileNearby(shape, traits) && f.hostileNear(attacker, view)
+}
+
+// between is the distance of the scene and the facts it is read with: the squares on a map, and without
+// one the distance taken, which also says whether the two are beside each other for this roll.
+func (f modeFacts) between(pool []playdb.Combatant, attacker, target playdb.Combatant, shape attackShape) (modeFacts, int32, bool) {
+	if !f.theatre {
+		dist, known := distanceFt(pool, attacker, target)
+		return f, dist, known
+	}
+	stored, ft, known := distance.Between(f.beside, attacker.ID, target.ID, shape.farFt)
+	f.beside = stored
+	return f, ft, known
 }
 
 // ignoresHostileNearby says a table feature's ignore_hostile_nearby flag lifts the disadvantage of
@@ -293,10 +320,9 @@ func (f modeFacts) ambush(s *combat.AttackScene, target playdb.Combatant, traits
 	s.SurprisedCritical = traits.SurprisedCritical != "" && slices.Contains(f.surprised, target.ID)
 }
 
-// unseen says the observer cannot see the subject: a fog map hides it from the
-// observer's player. The master's "hidden" mark is no in-fiction fact (it only keeps
-// a combatant from the players' screens), so it changes no roll. A player's character
-// is never unseen, and an observer that is an NPC sees every player's character.
+// unseen says the observer has not noticed its hider, or a fog map hides the NPC from the observer's player. The
+// master's "hidden" mark is no in-fiction fact (it only keeps a combatant from the players' screens), so it changes no
+// roll. What a creature does not see with its own senses is in the pair of the attack (lostTo).
 func (f modeFacts) unseen(observer, subject playdb.Combatant) bool {
 	if slices.ContainsFunc(f.hiding, func(h playdb.CombatHiding) bool {
 		return h.HiderID == subject.ID && h.ObserverID == observer.ID && !h.Noticed
@@ -306,7 +332,7 @@ func (f modeFacts) unseen(observer, subject playdb.Combatant) bool {
 	if subject.Kind != kindNPC || subject.Side == observer.Side {
 		return false
 	}
-	if f.sight != nil && observer.UserID != nil && observer.Kind == kindPlayer {
+	if f.playersSight(observer, subject) {
 		return !f.sight.seesNPC(*observer.UserID, f.cs, subject)
 	}
 	return false
@@ -326,6 +352,15 @@ func (f modeFacts) helperOf(attacker, target playdb.Combatant) *playdb.Combatant
 	return nil
 }
 
+// near says the two are within 5 ft of each other: by their squares, or beside each other without a map.
+func (f modeFacts) near(pool []playdb.Combatant, a, b playdb.Combatant) bool {
+	if f.theatre {
+		return f.beside.Has(a.ID, b.ID)
+	}
+	d, ok := distanceFt(pool, a, b)
+	return ok && d <= meleeReachFt
+}
+
 // allyOf is an ally of the attacker, not incapacitated, within 5 ft of the target
 // (Pack Tactics). With a view, only an ally the viewer sees counts.
 func (f modeFacts) allyOf(attacker, target playdb.Combatant, view *combatViewer) *playdb.Combatant {
@@ -338,15 +373,15 @@ func (f modeFacts) allyOf(attacker, target playdb.Combatant, view *combatViewer)
 		if c.ID == attacker.ID || c.ID == target.ID || c.Side != attacker.Side || !fighting(c) || (view != nil && !view.sees(c)) {
 			continue
 		}
-		if d, ok := distanceFt(pool, c, target); ok && d <= meleeReachFt {
+		if f.near(pool, c, target) {
 			return &f.cs[i]
 		}
 	}
 	return nil
 }
 
-func (f modeFacts) allyLabelNear(attacker, target playdb.Combatant) string {
-	if c := f.allyOf(attacker, target, nil); c != nil {
+func (f modeFacts) allyLabelNear(attacker, target playdb.Combatant, view *combatViewer) string {
+	if c := f.allyOf(attacker, target, view); c != nil {
 		return c.Label
 	}
 	return ""
@@ -368,7 +403,7 @@ func (f modeFacts) hostileNear(attacker playdb.Combatant, view *combatViewer) bo
 		if c.ID == attacker.ID || c.Side == attacker.Side || !fighting(c) || slices.Contains(c.Conditions, "condition:blinded") || (view != nil && !view.sees(c)) {
 			continue
 		}
-		if d, ok := distanceFt(pool, c, attacker); ok && d <= meleeReachFt {
+		if f.near(pool, c, attacker) {
 			return true
 		}
 	}
@@ -525,24 +560,23 @@ func (s *Service) turnModes(ctx context.Context, campaignID string, d *encounter
 	if err != nil {
 		return turnModes{}, err
 	}
-	see := eyes{hiding: hiding, states: statesOf(d.states), zones: d.zones, theatre: isTheatre(d.enc), fog: sight, all: d.cs}
+	see := eyes{hiding: hiding, states: statesOf(d.states), zones: d.zones, theatre: isTheatre(d.enc), board: boardOf(d.enc), fog: sight, all: d.cs}.hazed()
 	return turnModes{
 		pairs: s.pairsOf(ctx, campaignID, see, who, sheet.Senses), who: who, sheet: sheet, viewer: v, names: s.namesFor(ctx, campaignID), ownTurn: actsNow(d.enc, who),
-		facts: modeFacts{cs: d.cs, states: states, theatre: isTheatre(d.enc), sight: sight, hiding: hiding, helps: helps, enc: d.enc, surprised: surprised, down: down, sun: sun},
+		facts: modeFacts{cs: d.cs, states: states, theatre: isTheatre(d.enc), sight: sight, hiding: hiding, helps: helps, enc: d.enc, surprised: surprised, down: down, sun: sun, beside: d.beside},
 	}, nil
 }
 
 // annotate fills the mode, the sources and the critical hit of each target of an
 // attack. The mode is the server's suggestion: the one RollAttack takes unless the
 // caller changes it.
-func (t turnModes) annotate(attackKey string, targets []*playv1.TargetInReach) {
+func (t turnModes) annotate(attackKey string, targets []*playv1.TargetInReach) []*playv1.AttackDistanceOption {
 	i := slices.IndexFunc(t.sheet.Attacks, func(a link.Attack) bool { return a.Key == attackKey })
 	if i < 0 {
-		t.annotateShape(nil, targets)
-		return
+		return t.annotateShape(nil, targets)
 	}
 	shape := shapeOfAttack(t.sheet.Attacks[i])
-	t.annotateShape(&shape, targets)
+	return t.annotateShape(&shape, targets)
 }
 
 // dropIgnoredCover takes off an attack's targets the half and three-quarters cover the
@@ -555,8 +589,8 @@ func (t turnModes) dropIgnoredCover(attackKey string, targets []*playv1.TargetIn
 	}
 	shape := shapeOfAttack(t.sheet.Attacks[i])
 	for _, tg := range targets {
-		known := tg.DistanceFt != nil && !t.facts.theatre
-		if ignoresCover(t.sheet.Traits, shape, shape.rangedAt(tg.GetDistanceFt(), known)) {
+		aimed := t.aimed(shape, tg.GetCombatantId())
+		if ignoresCover(t.sheet.Traits, aimed, aimed.rangedAt(aimed.measured(tg.GetDistanceFt(), tg.DistanceFt != nil && !t.facts.theatre))) {
 			coverwire.ClearPartial(tg)
 		}
 	}
@@ -564,10 +598,12 @@ func (t turnModes) dropIgnoredCover(attackKey string, targets []*playv1.TargetIn
 
 // annotateShape is annotate for an attack of a known shape; a nil shape leaves the
 // targets at the normal mode. A spell attack uses it with the shape CastSpell rolls
-// with (shapeOfSpell), so the cast sheet's suggestion is the mode the cast takes.
-func (t turnModes) annotateShape(shape *attackShape, targets []*playv1.TargetInReach) {
+// with (shapeOfSpell), so the cast sheet's suggestion is the mode the cast takes. Without a map the mode is
+// the one of nothing said, each target also has its entries, and the distances that may be said are returned.
+func (t turnModes) annotateShape(shape *attackShape, targets []*playv1.TargetInReach) []*playv1.AttackDistanceOption {
 	for _, tg := range targets {
 		tg.RollMode = playv1.RollMode_ROLL_MODE_NORMAL
+		tg.Beside = t.facts.beside.Has(t.who.ID, tg.GetCombatantId())
 		if shape == nil {
 			continue
 		}
@@ -575,11 +611,41 @@ func (t turnModes) annotateShape(shape *attackShape, targets []*playv1.TargetInR
 		if j < 0 {
 			continue
 		}
-		t.facts.seen = t.pairs.Of(tg.GetCombatantId(), t.facts.cs[j])
-		r := t.facts.attackMode(t.who, t.facts.cs[j], t.sheet.Traits, *shape, t.ownTurn, t.viewer, t.names)
-		tg.RollMode, tg.Sources, tg.CriticalOnHit = advantage.ModeToProto[r.Mode], r.Shown, r.CriticalOnHit
+		r := t.read(t.facts.cs[j], t.aimed(*shape, tg.GetCombatantId()))
+		tg.RollMode, tg.Sources, tg.CriticalOnHit = r.Mode, r.Sources, r.CriticalOnHit
+		tg.AtDistance = t.entries(t.facts.cs[j], *shape)
 		t.annotateDuplicates(tg, t.facts.cs[j])
 	}
+	if shape == nil || !t.facts.theatre {
+		return nil
+	}
+	return shape.far().Options(t.viewer.mayGoPast())
+}
+
+// read is how the attack rolls against the target, as the viewer may read it.
+func (t turnModes) read(target playdb.Combatant, shape attackShape) distance.Reading {
+	t.facts.seen = t.pairs.Of(target.ID, target)
+	r := t.facts.attackMode(t.who, target, t.sheet.Traits, shape, t.ownTurn, t.viewer, t.names)
+	return distance.Reading{Mode: advantage.ModeToProto[r.Mode], Sources: r.Shown, CriticalOnHit: r.CriticalOnHit}
+}
+
+// aimed is the attack on the target with nothing said of the distance.
+func (t turnModes) aimed(shape attackShape, target string) attackShape {
+	if t.facts.theatre && target != t.who.ID {
+		shape.farFt = shape.far().Unsaid(t.facts.beside.Has(t.who.ID, target))
+	}
+	return shape
+}
+
+// entries are the target's at_distance, nil on a map and for the combatant itself.
+func (t turnModes) entries(target playdb.Combatant, shape attackShape) []*playv1.TargetAtDistance {
+	if !t.facts.theatre || target.ID == t.who.ID {
+		return nil
+	}
+	return shape.far().Entries(t.viewer.mayGoPast(), t.facts.beside.Has(t.who.ID, target.ID), func(ft int32) distance.Reading {
+		shape.farFt = ft
+		return t.read(target, shape)
+	})
 }
 
 // spellModes is what the d20 rolls of a cast need, and keeps the circumstances of each
@@ -605,6 +671,8 @@ type spellModes struct {
 	spend bool
 	key   string
 	favor favorUse
+	// aims are the distances taken by target in a combat without a map (takeAims).
+	aims map[string]distance.Aim
 }
 
 // spellModes reads the combat for the d20 rolls of a cast.

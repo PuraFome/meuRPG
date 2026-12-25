@@ -1,0 +1,26 @@
+    @if (turn().routine(); as r) {
+      <div class="multi" role="group" aria-label="Ataques múltiplos">
+        @if (turn().routines().length > 1) {
+          <mat-form-field appearance="outline" class="aim__field" subscriptSizing="dynamic" data-routine-select>
+            <mat-label>Ataques múltiplos</mat-label>
+            <mat-select [value]="turn().routineIdx()" (valueChange)="turn().routineIdx.set($event)">
+              @for (opt of turn().routines(); track $index) {
+                <mat-option [value]="$index">{{ opt.label }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        } @else {
+          <p class="multi__line">Ataques múltiplos: {{ r.label }}</p>
+        }
+        @if (turn().made() > 0 || turn().underWay()) {
+          <p class="offer__why" role="status">
+            {{ turn().routineDone() ? (turn().ended() ? 'Ataques encerrados.' : 'Ataques múltiplos concluídos.') : turn().made() + ' de ' + turn().of() + ' ataques feitos' }}
+          </p>
+        }
+        @if (turn().underWay()) {
+          <button matButton="outlined" type="button" class="offer" (click)="turn().end()">
+            <mat-icon aria-hidden="true">stop_circle</mat-icon>Encerrar os ataques
+          </button>
+        }
+      </div>
+    }

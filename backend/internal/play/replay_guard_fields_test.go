@@ -60,6 +60,8 @@ var replayRestoredBy = map[string]string{
 	"endedZones":          "append only during a replay: the restored header hides what it added",
 	"fell":                "append only during a replay: the restored header hides what it added",
 	"endedHolds":          "append only during a replay: takeEnded puts the grapples the replay ended on its own event, so they go with it, and the restored header hides what it added",
+	"dropped":             "setFellAside sets it aside and puts it back; a replay only appends to its own empty one",
+	"besideRead":          "assigned anew by storedBeside, never written through: the restored header brings the read before the replay",
 }
 
 // A field of combatTx that a shallow copy does not give back whole must say how a refused replay restores it.

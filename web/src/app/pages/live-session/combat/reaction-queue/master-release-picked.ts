@@ -3,6 +3,7 @@ import type {
   ReadiedAction,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { SpellDetails } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import type { DistanceRow } from '../../../../core/combat/reach-mark';
 import type { ReleasePick, ReleasePlan } from '../../../../core/combat/readied-release';
 
 /** What the list of creatures of the row held when the master asked to use the readied action. */
@@ -13,4 +14,6 @@ export interface MasterReleasePicked {
   readonly pick: ReleasePick;
   readonly target: string | null;
   readonly details: SpellDetails | null;
+  /** Without a map: how far each creature of the list was, as the row showed it. */
+  readonly distances: ReadonlyMap<string, DistanceRow>;
 }

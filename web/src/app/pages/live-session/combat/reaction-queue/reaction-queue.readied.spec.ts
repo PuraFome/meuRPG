@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Code, ConnectError } from '@connectrpc/connect';
 
 import {
+  AttackDistance,
   AreaPlacement,
   AttackOutcome,
   AttackTargetsSchema,
@@ -66,6 +67,8 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
   const api = { answerReaction: vi.fn(), turnOptions, rollDamage, log };
   /** Makes the next reads of the held spell's details fail. */
   let spellFails = false;
+  /** Without a map: the options say how far the creature is, beyond the range alone. */
+  let far = false;
 
   function setup(
     row: Record<string, unknown> = {},
@@ -104,10 +107,12 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
                 combatantId: 'z1',
                 label: 'Zumbi 1',
                 distanceFt: 5,
+                atDistance: far ? [{ distance: AttackDistance.BEYOND }] : [],
                 rollMode: extra.rollMode,
                 ...extra.images,
               }),
             ],
+            distances: far ? [{ distance: AttackDistance.BEYOND, fromFt: 10, toFt: 0 }] : [],
           }),
         ],
       }),
@@ -407,6 +412,19 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
     expect(back.el.querySelector('[data-testid=readied-wait]')?.classList).toContain(
       'row__status--wait',
     );
+  });
+
+  it('without a map ties the use button to the line of a creature beyond the range', async () => {
+    far = true;
+    const { fixture, el } = setup();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const line = el.querySelector('app-distance-row [role="status"]')!;
+    expect(line.id).toContain('r1-');
+    expect(buttons(el)[1].getAttribute('aria-describedby')!.split(' ')).toContain(line.id);
+    far = false;
   });
 
   describe('the step where the master rolls for the player (#938, boards 938-05 and 938-06)', () => {

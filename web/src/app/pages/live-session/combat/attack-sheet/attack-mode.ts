@@ -1,7 +1,9 @@
 import { computed } from '@angular/core';
 
+import type { AttackDistance } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import type { ModeChoice } from '../../../../core/combat/combat-client-types';
+import { withDistance } from '../../../../core/combat/reach-mark';
 import { d20Count, modeStatus, orNormal } from '../../../../core/combat/roll-mode';
 import { modeChoiceOf } from './attack-sheet-view';
 import type { AttackState } from './attack-state';
@@ -14,7 +16,8 @@ export class AttackMode {
   /** The target's circumstances from the options: the suggested mode and why. An opportunity attack has none. */
   private readonly reach = computed(() => {
     const id = this.s.targetId();
-    return this.s.data.targets.find((t) => t.combatantId === id) ?? null;
+    const found = this.s.far().targets.find((t) => t.combatantId === id);
+    return found ? withDistance(found, this.distance()) : null;
   });
   readonly hasMode = computed(() => !this.s.data.opportunity && this.reach() !== null);
   readonly suggested = computed(() => orNormal(this.reach()?.rollMode ?? RollMode.NORMAL));
@@ -47,6 +50,8 @@ export class AttackMode {
     private readonly s: AttackState,
     private readonly requests: ModeRequests,
     private readonly fav: FavorSpend,
+    /** Without a map: the distance on the screen, whose entry gives the mode. */
+    private readonly distance: () => AttackDistance | undefined = () => undefined,
   ) {
     this.approval = s.data.master ? 'free' : 'request';
   }

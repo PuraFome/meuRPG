@@ -22,6 +22,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/beside"
 	"github.com/PuraFome/meuRPG/backend/internal/play/cutting"
 	"github.com/PuraFome/meuRPG/backend/internal/play/latejoin"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
@@ -314,6 +315,8 @@ type encounterData struct {
 	readied []playdb.ReadiedAction
 	// openWindows are the open reaction windows, read before the rows that say what became of them (readied above).
 	openWindows []playdb.ReactionWindow
+	// beside is who stands beside whom in a combat without a map.
+	beside beside.State
 	// marks are what the initiatives rolled in the running fight left about the first turns.
 	marks map[string]latejoin.Mark
 }
@@ -368,7 +371,11 @@ func loadEncounter(ctx context.Context, q *playdb.Queries, enc playdb.Encounter,
 		return nil, err
 	}
 	cs = withZoneSlow(withSilenceDeaf(boardOf(enc), cs, zones), zones)
-	return &encounterData{marks: marks, enc: enc, cs: cs, states: states, requests: requests, holds: holds, allHolds: allHolds, setupOffers: setupOffers, riders: riders, zones: zones, readied: readied, openWindows: open}, nil
+	stored, err := besideStored(ctx, q, enc)
+	if err != nil {
+		return nil, err
+	}
+	return &encounterData{beside: stored.Among(beside.Sides(fightersOf(cs))), marks: marks, enc: enc, cs: cs, states: states, requests: requests, holds: holds, allHolds: allHolds, setupOffers: setupOffers, riders: riders, zones: zones, readied: readied, openWindows: open}, nil
 }
 
 // openInitiatives are the questions of the initiatives that wait for an answer, by character: at the setup, and in a
@@ -672,6 +679,7 @@ func (r combatantReader) read(c playdb.Combatant) *playv1.Combatant {
 	}
 	p := combatantToProto(c, d.states, v, r.ties[c.ID], vit, r.armorClass[sheetKey(c)], r.npcs[sheetKey(c)].portrait, actsNow(e, c), r.names, r.standing[c.ID])
 	mountFor(p, c, d.cs, v)
+	d.besideView(p, c, v)
 	if v.master {
 		r.masterView(p, c)
 	}

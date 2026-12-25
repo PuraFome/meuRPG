@@ -18,11 +18,8 @@
             }
             {{ result(m) }}
           </span>
-          @if (natural(m); as mark) {
-            <span class="tag" data-testid="natural-mark">{{ mark }}</span>
-          }
-          @if (lucky(m); as again) {
-            <span class="tag" data-testid="lucky">{{ again }}</span>
+          @for (mark of marks(m); track mark.id) {
+            <span class="tag" [attr.data-testid]="mark.id">{{ mark.text }}</span>
           }
           @if (!m.answered && !noDie(m)) {
             <button
@@ -41,6 +38,8 @@
                 [checkName]="g.skillNamePt + ' de ' + m.name"
                 [appLabel]="'Rolar por ' + m.name"
                 totalNote="Só o d20; o modificador entra depois"
+                [mode]="modeOf(m)"
+                [notes]="notesOf(m)"
                 [diceMode]="diceMode()"
                 [preference]="preference()"
                 [busy]="busy()"
@@ -135,6 +134,20 @@
         }
       </select>
     </div>
+    @if (perception()) {
+      <label class="choice" [class.choice--on]="notBySight()" data-testid="not-by-sight">
+        <input
+          type="checkbox"
+          class="mr-visually-hidden"
+          [checked]="notBySight()"
+          (change)="notBySight.set(!notBySight())"
+        />
+        <span class="choice__text">
+          <span class="choice__name">Pela audição ou pelo olfato</span>{{ ' ' }}
+          <span class="choice__sub">A luz não conta neste teste.</span>
+        </span>
+      </label>
+    }
     @if (canGroup()) {
       <label class="choice" [class.choice--on]="wantGroup()">
         <input

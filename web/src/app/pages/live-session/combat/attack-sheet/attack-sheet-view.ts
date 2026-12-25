@@ -20,7 +20,7 @@ import {
   targetAfter,
   targetRows,
 } from '../../../../core/combat/attack-flow';
-import type { AttackSheetData } from './attack-sheet-types';
+import { nowBesideText } from '../../../../core/combat/beside';
 import type { ModeChoice } from '../../../../core/combat/combat-client-types';
 import { article } from '../../../../core/combat/combat-log';
 import { diceName, sumRange } from '../../../../core/combat/combat-dice';
@@ -34,6 +34,7 @@ import {
   hasExtraDice,
   typedRange,
 } from '../../../../core/combat/critical';
+import type { AttackSheetData } from './attack-sheet-types';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import { isPlayer, stateWord } from '../../../../core/combat/combat-view';
 import { reactionWait } from '../../../../core/combat/reactions';
@@ -419,4 +420,10 @@ export const D20_PAIR_FIELDS: readonly RollField[] = [
 /** The signed attack bonus, "+6" or "−1". */
 export function signedBonus(b: number): string {
   return `${b < 0 ? '−' : '+'}${Math.abs(b)}`;
+}
+
+/** After an attack that left the two beside each other: the line that says so, empty otherwise. */
+export function besideLine(data: AttackSheetData, nowBeside: boolean, targetLabel: string): string {
+  const who = data.state.encounter()?.combatants.find((c) => c.id === data.attackerId);
+  return nowBeside && who ? nowBesideText(who.label, targetLabel) : '';
 }
