@@ -3,6 +3,7 @@ import { test } from './diagnostics';
 import { openSheetTab, endOpenSessionRPC, openSessionPage, openLive, startSessionRPC } from './live-session-support';
 import { tableForMaps } from './maps-support';
 import { beginAttackCombatRPC, startEncounterRPC, tableForCombat, toren, torenSheet } from './combat-support';
+import { ELOWEN, sheetQuestionTable } from './sheet-question-support';
 import { tableForScenes } from './scene-support';
 import { createNoteRPC } from './notes-support';
 import { bardSpells, bardWithoutInstruments, tableWithOpenChoices, takeOutInstrumentsRPC } from './choices-support';
@@ -2062,4 +2063,36 @@ for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as c
       await playerContext.close();
     }
   });
+}
+
+// RN-31: the question of the fight that waits for the player, pinned under the app bar over their sheet: at the top of the page, where
+// it takes room, and over the spells of a page already scrolled.
+async function scanQuestionOverSheet(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const t = await sheetQuestionTable(browser, 'Acessibilidade pergunta na ficha', sizeOf(width), colorScheme);
+  const { p } = t;
+  try {
+    await p.goto(t.sheet);
+    await expect(p.getByRole('heading', { level: 1, name: ELOWEN })).toBeVisible();
+    await t.hit();
+    const answer = p.getByRole('link', { name: 'Responder' });
+    await expect(answer).toBeVisible();
+    await expectScreenPasses(p, `Ficha, a pergunta que espera ${where}`);
+    expect((await boxOf(answer)).height, 'o alvo de "Responder"').toBeGreaterThanOrEqual(44);
+    await p.getByRole('heading', { name: 'Magias de mago' }).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await expect(answer).toBeInViewport();
+    await expectScreenPasses(p, `Ficha rolada, a pergunta que espera ${where}`);
+    expect(await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `rolagem lateral ${where}`).toBeLessThanOrEqual(0);
+  } finally {
+    await t.done();
+  }
+}
+
+for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as const) {
+  for (const width of [320, 390, 1280]) {
+    test(`a pergunta que espera, sobre a ficha, passa no axe e nas conferências de layout no tema ${theme}, a ${width} px`, { tag: ['@a11y', '@RN-31'] }, async ({ browser }) => {
+      test.setTimeout(180_000);
+      await scanQuestionOverSheet(browser, colorScheme, width);
+    });
+  }
 }
