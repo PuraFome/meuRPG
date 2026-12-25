@@ -1075,19 +1075,6 @@ var jumpKeys = map[playv1.JumpKind]string{playv1.JumpKind_JUMP_KIND_LONG: jumpLo
 // sheet's limit, so a typo cannot overflow the arithmetic.
 const maxJumpDFt = 1000
 
-// breakRun ends the running start of a combatant that acts (an action, an attack,
-// a spell): the moves on foot add up only when nothing comes between them. It
-// returns the run it broke, for the event's undo.
-func breakRun(ctx context.Context, c *combatTx, who playdb.Combatant) (int32, error) {
-	if who.LastMoveDft == 0 {
-		return 0, nil
-	}
-	if err := c.q.SetCombatantRun(ctx, playdb.SetCombatantRunParams{ID: who.ID, LastMoveDft: 0}); err != nil {
-		return 0, fmt.Errorf("break the running start: %w", err)
-	}
-	return who.LastMoveDft, nil
-}
-
 // markDashed records the Dash action: the combatant's speed counts twice for
 // the rest of the turn (RN-21). TakeAction calls it, inside its own
 // transaction, when the action is spent; it is here because it is movement's

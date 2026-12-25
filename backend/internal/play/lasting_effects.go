@@ -19,7 +19,6 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
-	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
 // Effects that last (RN-22, SRD 5.1: "Conditions", "Duration", "Concentration"): a
@@ -865,14 +864,6 @@ func (s *Service) endConcentrationEffects(ctx context.Context, c *combatTx, cast
 // one that never was (RN-10).
 func errEffectNotFound() error {
 	return connect.NewError(connect.CodeNotFound, errors.New("effect not found"))
-}
-
-// windowReasonOf is how a window closes when its effect ended for the reason.
-func windowReasonOf(reason string) reaction.Reason {
-	if reason == endConcentration || reason == endIncapacitated {
-		return reaction.ReasonCasterLostConcentration
-	}
-	return reaction.ReasonEffectEnded
 }
 
 // abilitiesOfKind are the abilities the effects on a combatant give through the modifiers of the kind.

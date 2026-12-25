@@ -714,3 +714,11 @@ func savedResultOf(res combatResult, made actionEvent, master, showDC bool) *pla
 	}
 	return out
 }
+
+// windowReasonOf is how a window closes when its effect ended for the reason.
+func windowReasonOf(reason string) reaction.Reason {
+	if reason == endConcentration || reason == endIncapacitated {
+		return reaction.ReasonCasterLostConcentration
+	}
+	return reaction.ReasonEffectEnded
+}

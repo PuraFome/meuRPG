@@ -665,16 +665,6 @@ func (s *Service) takeBackOf(ctx context.Context, c *combatTx, run *undoRun, las
 	return s.takeBack(ctx, c, last.Kind, ev)
 }
 
-// creatureToPutBack is the creature whose square the undo of ev changes behind the mover's
-// back: the target of a damage that took the mover back to where it left the reach, or the
-// creature a move dragged.
-func creatureToPutBack(ev actionEvent) string {
-	if ev.ReturnedFrom != nil {
-		return ev.Target
-	}
-	return ev.Dragged
-}
-
 // noteSnapBack remembers where the creature the undo puts back stands now, if it is
 // placed: the fog follows it when the undo moves it.
 func (u *undoRun) noteSnapBack(ctx context.Context, c *combatTx, id string) error {

@@ -807,31 +807,6 @@ func (r *changeRun) record(ctx context.Context, c *combatTx, w combatWrite, payl
 	return flushZoneLines(ctx, c)
 }
 
-// withEndedEffects keeps what the change ended in its event, so that the undo puts it back (RN-22), and the quiet windows
-// it made hold from held on.
-func withEndedEffects(c *combatTx, payload any, held int) any {
-	ev, ok := payload.(actionEvent)
-	if !ok {
-		return payload
-	}
-	ev.Relabeled = c.relabeled // the undo of a cast reads it in the answers to its catches, which have no undo of their own
-	if !slices.Contains(undoableKinds, c.kind) {
-		if ownLine(c.kind) || (ev.Reaction != nil && ev.Reaction.Used) {
-			ev.Fell = c.fell
-		}
-		return ev
-	}
-	ev.MadeHold, ev.EndedHolds = c.madeHold[held:], c.endedHolds
-	ev.ClosedWindows = append(ev.ClosedWindows, c.leftWindows...)
-	if len(c.endedEffects)+len(c.endedConcentrations)+len(c.endedZones)+len(c.fell) == 0 {
-		return ev
-	}
-	ev.Restore, ev.EndedLines, ev.FollowUps, ev.FollowUpLines = append(ev.Restore, c.endedEffects...), append(ev.EndedLines, c.endedLines...), c.followUps, c.followUpLines
-	ev.TempCleared, ev.EndedConcentrations, ev.Fell = c.tempCleared, c.endedConcentrations, c.fell
-	ev.EndedZones = c.endedZones
-	return ev
-}
-
 // endedMark is how much the change had ended at one point of it (withEndedEffects).
 type endedMark struct{ effects, lines, followUps, followUpLines, temp, concentrations, zones, grapples, holds, windows, relabels int }
 

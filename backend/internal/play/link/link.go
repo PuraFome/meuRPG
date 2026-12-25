@@ -553,19 +553,6 @@ func (a Attack) WholeAction() bool { return a.Spell || a.CastSpellKey != "" }
 // IsLineOf says the line is that weapon's: the weapon's own line, or a cantrip made with it.
 func (a Attack) IsLineOf(weaponLine string) bool { return weaponLine == cmp.Or(a.WeaponKey, a.Key) }
 
-// CantripHit is the automatic line a cantrip made with a weapon adds to a hit: the spell's dice of the
-// character's level with the options' fixed damage, of the spell's damage type. None for another line, or with no dice yet.
-func (a Attack) CantripHit() []combat.Extra {
-	if a.CantripAdds == nil || a.CantripAdds.Hit == nil {
-		return nil
-	}
-	h := a.CantripAdds.Hit
-	return []combat.Extra{{
-		Key: a.CastSpellKey, Source: a.CastSpellKey, DamageType: h.DamageType, Count: h.Count, Sides: h.Sides, Flat: a.CantripAdds.HitBonus,
-		Auto: true, Selected: true, Available: true,
-	}}
-}
-
 // CantripLine says an attack line of the turn options is a cantrip's, for the action it takes and for when it
 // may be made: an attack cantrip's, or a cantrip made with a weapon (rules.Attack.WholeAction, as the API
 // says the line). Whether it is rolled as a spell or as a weapon is its Kind.

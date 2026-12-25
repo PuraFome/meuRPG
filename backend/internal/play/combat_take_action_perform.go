@@ -293,3 +293,16 @@ func (s *Service) wholenessOfBodyHeal(ctx context.Context, c *combatTx, who play
 	ev.Amount, ev.Before, ev.After, ev.DeathBefore = hit.Amount, hit.Before, hit.After, hit.DeathBefore
 	return vit, nil
 }
+
+// breakRun ends the running start of a combatant that acts (an action, an attack,
+// a spell): the moves on foot add up only when nothing comes between them. It
+// returns the run it broke, for the event's undo.
+func breakRun(ctx context.Context, c *combatTx, who playdb.Combatant) (int32, error) {
+	if who.LastMoveDft == 0 {
+		return 0, nil
+	}
+	if err := c.q.SetCombatantRun(ctx, playdb.SetCombatantRunParams{ID: who.ID, LastMoveDft: 0}); err != nil {
+		return 0, fmt.Errorf("break the running start: %w", err)
+	}
+	return who.LastMoveDft, nil
+}

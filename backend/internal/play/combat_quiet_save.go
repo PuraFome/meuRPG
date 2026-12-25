@@ -706,3 +706,11 @@ func (s *Service) publishAnswerUndone(ctx context.Context, campaignID string, d 
 		s.publishTurnChanged(ctx, campaignID, d)
 	}
 }
+
+// allHidden says whether there are ids and every one is a combatant of cs that is hidden now.
+func allHidden(cs []playdb.Combatant, ids []string) bool {
+	return len(ids) > 0 && !slices.ContainsFunc(ids, func(id string) bool {
+		c, ok := combatantByID(cs, id)
+		return !ok || !c.Hidden
+	})
+}

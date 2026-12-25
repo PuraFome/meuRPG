@@ -1193,14 +1193,6 @@ func (s *Service) publishEncounterChangedToMaster(ctx context.Context, campaignI
 	s.sayOf(ctx)(campaignID, live.Event{Audience: live.Audience{Master: true}, Message: encounterChangedMessage(enc)})
 }
 
-// allHidden says whether there are ids and every one is a combatant of cs that is hidden now.
-func allHidden(cs []playdb.Combatant, ids []string) bool {
-	return len(ids) > 0 && !slices.ContainsFunc(ids, func(id string) bool {
-		c, ok := combatantByID(cs, id)
-		return !ok || !c.Hidden
-	})
-}
-
 // changedFor is the usual publish for a change made only to the combatants ids.
 func (s *Service) changedFor(campaignID string, ids ...string) func(ctx context.Context, d *encounterData) {
 	return func(ctx context.Context, d *encounterData) { s.publishEncounterChangedFor(ctx, campaignID, d, ids...) }
