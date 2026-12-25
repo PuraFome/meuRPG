@@ -13,6 +13,7 @@ import {
   EncounterBlockedSchema,
   PreviewSpellAreaResponseSchema,
   ReactionKind,
+  ReactionWaitSchema,
   SpellTargetsSchema,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import {
@@ -22,6 +23,7 @@ import {
   SpellHitPointEffectKind,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { TableRulesClient } from '../../../../core/campaigns/table-rules';
+import { CastHeld } from '../../../../core/combat/cast-wait';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { combatant, encounter, reactionWindow } from '../../../../core/combat/combat-testing';
@@ -331,6 +333,33 @@ describe('MasterAreaCast: the master releases a readied spell for the player (#8
     );
     expect(button('Voltar à sessão')).toBeDefined();
     expect(button('Conjurar')).toBeUndefined();
+  });
+
+  it('keeps the waiting card, not the gone state, when a held release’s window goes away', async () => {
+    const waiting = (revision: number, reactionWindows: unknown[]) =>
+      encounter({
+        revision,
+        combatants: [pen, ogro],
+        reactionWait: create(ReactionWaitSchema, { titlePt: 'Esperando a reação de Toren' }),
+        reactionWindows,
+      } as never);
+    const { el, fixture, button, settle, enc, close } = await open({
+      castRefusal: new CastHeld(waiting(3, [live])),
+    });
+    const map = fixture.debugElement.query(By.directive(AreaMap)).componentInstance as AreaMap;
+    map.place.emit({ kind: 'point', square: { col: 6, row: 4 } });
+    await settle();
+    button('Confirmar local')!.click();
+    await settle();
+    button('Conjurar Bola de Fogo')!.click();
+    await settle();
+    enc.set(waiting(4, []));
+    await settle();
+    expect(el.querySelector('[data-testid=release-gone]')).toBeNull();
+    expect(plain(el.textContent)).toContain('Esperando a reação de Toren');
+    expect(el.querySelector('app-area-map')).not.toBeNull();
+    expect(button('Voltar à sessão')).toBeDefined();
+    expect(close).not.toHaveBeenCalled();
   });
 
   it('reads the master form of a window that went away: the reactor named, no "você" or "sua" (S1)', async () => {

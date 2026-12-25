@@ -3,16 +3,21 @@ import { create } from '@bufbuild/protobuf';
 import {
   EncounterStatus,
   HeldRollOfferSchema,
+  ReactionKind,
   ReactionWaitSchema,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { type CastWait, CastWaitWatch, castWaitState } from './cast-wait';
-import { combatant, encounter } from './combat-testing';
+import { combatant, encounter, reactionWindow } from './combat-testing';
 
 const wait = create(ReactionWaitSchema, { titlePt: 'Esperando o mestre' });
 const caster = (over: Record<string, unknown> = {}) =>
   combatant({ id: 'p', label: 'Elowen', mine: true, ...over });
 const at = (over: Record<string, unknown> = {}, who = caster()) =>
   encounter({ id: 'e', reactionWait: wait, combatants: [who], ...over } as never);
+
+const windowOf = (kind: ReactionKind, id = 'r', groupId = 'g') =>
+  reactionWindow({ id, kind, groupId } as never);
+const asked = { reactionWindows: [windowOf(ReactionKind.COUNTERSPELL)] };
 
 const held = (release = false, encounterAt = at()): CastWait => ({
   encounter: encounterAt,
@@ -107,6 +112,7 @@ describe('CastWaitWatch', () => {
   it("gives the master the server's title, or a plain one, and the master's line", () => {
     const named = at({
       reactionWait: create(ReactionWaitSchema, { titlePt: 'Esperando a reação de Elowen' }),
+      ...asked,
     });
     const master = new CastWaitWatch(() => named, true);
     master.hold(held(false, named));
@@ -119,6 +125,40 @@ describe('CastWaitWatch', () => {
     const other = new CastWaitWatch(() => quiet, true);
     other.hold(held(false, quiet));
     expect(other.card()?.title).toBe('Esperando uma resposta');
+  });
+
+  const masterDetail = (release: boolean, over: Record<string, unknown>) => {
+    const now = at(over);
+    const watch = new CastWaitWatch(() => now, true);
+    watch.hold(held(release, now));
+    return watch.card()?.detail;
+  };
+  const question = 'A pergunta está em “Reações a uma magia”, no turno.';
+
+  it('leaves "Nada foi gasto" out of the master’s line on a release: the slot went at the readying', () => {
+    expect(masterDetail(true, asked)).toBe(question);
+    expect(masterDetail(true, {})).toBe('');
+  });
+
+  it.each([
+    ['nothing but the master’s check', [windowOf(ReactionKind.MASTER_CHECK)]],
+    ['Cutting Words on the spell attack', [windowOf(ReactionKind.FEATURE)]],
+    [
+      'a Counterspell grouped under an attack’s title',
+      [windowOf(ReactionKind.SHIELD, 'a'), windowOf(ReactionKind.COUNTERSPELL, 'b')],
+    ],
+  ])('does not send the master to “Reações a uma magia” with %s', (_, reactionWindows) => {
+    expect(masterDetail(false, { reactionWindows })).toBe('Nada foi gasto até a resposta.');
+  });
+
+  it('says where the question is when one of the groups is the Counterspell’s', () => {
+    const reactionWindows = [
+      windowOf(ReactionKind.SHIELD, 'a', 'g1'),
+      windowOf(ReactionKind.COUNTERSPELL, 'b', 'g2'),
+    ];
+    expect(masterDetail(false, { reactionWindows })).toBe(
+      `Nada foi gasto até a resposta. ${question}`,
+    );
   });
 
   it('says the answer came, and off turn says to go back to the session', () => {

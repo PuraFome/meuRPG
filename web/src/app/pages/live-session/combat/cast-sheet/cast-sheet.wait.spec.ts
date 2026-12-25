@@ -10,6 +10,7 @@ import {
   CombatantKind,
   EncounterStatus,
   PreviewSpellAreaResponseSchema,
+  ReactionKind,
   ReactionWaitSchema,
   SpellCastSchema,
   SpellTargetsSchema,
@@ -25,9 +26,9 @@ import { CastHeld } from '../../../../core/combat/cast-wait';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { CombatState } from '../../../../core/combat/combat-state';
-import { combatant, encounter } from '../../../../core/combat/combat-testing';
+import { combatant, encounter, reactionWindow } from '../../../../core/combat/combat-testing';
 import { SpellCatalog } from '../../../../core/combat/spell-catalog';
-import { heldLucky } from '../../../../core/held-rolls/held-roll-testing';
+import { heldAnswer, heldLucky } from '../../../../core/held-rolls/held-roll-testing';
 import { ResourceClient } from '../../../../core/resources/resources-client';
 import { nextTurn } from '../../../../../test-settle';
 import { CastSheet, type CastSheetData } from './cast-sheet';
@@ -81,6 +82,7 @@ interface Over {
   data?: Record<string, unknown>;
   details?: unknown;
   client?: Record<string, unknown>;
+  answerHeldRoll?: ReturnType<typeof vi.fn>;
 }
 
 async function open(over: Over = {}) {
@@ -117,7 +119,7 @@ async function open(over: Over = {}) {
   TestBed.configureTestingModule({
     providers: [
       { provide: CombatClient, useValue: fakeCombatClient({ castSpell, ...over.client }) },
-      { provide: ResourceClient, useValue: { answerHeldRoll: vi.fn() } },
+      { provide: ResourceClient, useValue: { answerHeldRoll: over.answerHeldRoll ?? vi.fn() } },
       {
         provide: SpellCatalog,
         useValue: { details: () => Promise.resolve(over.details ?? details()) },
@@ -326,13 +328,30 @@ describe('CastSheet: while the cast waits', () => {
   });
 
   it('shows the result once that question is answered', async () => {
-    const h = await cast();
+    const answerHeldRoll = vi.fn().mockResolvedValue(
+      heldAnswer({
+        result: {
+          case: 'spellCast',
+          value: {
+            encounter: combat({ revision: 4, reactionWait: undefined }),
+            cast: create(SpellCastSchema, {}),
+          },
+        },
+      }),
+    );
+    const h = await open({
+      data: { preset: { chosen: ['g1'], dealt: new Map() } },
+      answerHeldRoll,
+    });
+    h.button('Conjurar Feitiço')!.click();
+    await h.settle();
     const offer = heldLucky([1], 5, { holdId: 'hold-cast-wait-2' });
     await h.newer({ reactionWait: undefined }, mine({ heldRollOffer: offer }));
-    h.sheet.questions.held.ask(null);
-    h.sheet.caller.show(combat({ revision: 4 }), create(SpellCastSchema, {}));
+    h.button('Ficar com o 1')!.click();
     await h.settle();
+    expect(answerHeldRoll.mock.calls[0].slice(0, 2)).toEqual(['c', 'hold-cast-wait-2']);
     expect(h.el.querySelector('app-cast-result')).not.toBeNull();
+    expect(h.el.querySelector('app-held-roll-prompt')).toBeNull();
     expect(flat(h.el)).not.toContain('Esperando');
   });
 
@@ -359,7 +378,13 @@ describe('CastSheet: while the cast waits', () => {
 
   it('for the master reads the server’s title and his line, and closes when the wait ends', async () => {
     const h = await open({ data: { master: true, npcName: 'Sálvia' } });
-    await h.hold(combat({ revision: 2, reactionWait: wait('Esperando a reação de Toren') }));
+    await h.hold(
+      combat({
+        revision: 2,
+        reactionWait: wait('Esperando a reação de Toren'),
+        reactionWindows: [reactionWindow({ id: 'cs', kind: ReactionKind.COUNTERSPELL } as never)],
+      }),
+    );
     expect(h.status()).toContain(
       'Esperando a reação de Toren. Nada foi gasto até a resposta. A pergunta está em “Reações a uma magia”, no turno.',
     );
