@@ -78,9 +78,6 @@ const (
 	eventMonsterReactionSet = "monster_reaction_mode_set"
 	// The master switched the sunlight of the combat (combat_sunlight.go); secret, a line of no log.
 	eventSunlightSet = "sunlight_set"
-	// The master said who stands beside a combatant, or a change nothing takes back dropped one to 0 (combat_beside.go);
-	// secret, a line of no log.
-	eventBesideSet = "beside_set"
 	// A character drew or stowed a piece of gear in a running combat (equip_combat.go): the master's undo takes it back.
 	eventGearSwapped = "gear_swapped"
 	// A character used a feature that declares a use (UseFeature, features.go): the master's undo takes it back.

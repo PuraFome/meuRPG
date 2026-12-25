@@ -253,8 +253,7 @@ func (h hitFacts) scene() combat.ExtraScene {
 // farther than melee reach (SRD 5.1, "Ranged Attacks": it is then a ranged attack).
 func (h hitFacts) thrownAtRange() bool {
 	if h.farFt > 0 { // without a map, the distance taken says it
-		shape := shapeOfAttack(h.attack)
-		return !h.opportunity && shape.Thrown && shape.rangedAt(h.farFt, true)
+		return h.thrownFar()
 	}
 	return thrownAtRange(h.cs, h.enc, h.attack, h.attacker, h.target, h.opportunity)
 }

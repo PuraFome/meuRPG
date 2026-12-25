@@ -21,6 +21,10 @@ import (
 // combat: each says what it put on or took off (actionEvent.Beside), and play/beside adds them up,
 // leaving out what an undo took back.
 
+// The master said who stands beside a combatant, or a change nothing takes back dropped one to 0; secret, a line of
+// no log.
+const eventBesideSet = "beside_set"
+
 // besideKinds are the kinds of event that can say something of it: the actions an undo takes back
 // and the master's list.
 var besideKinds = append(slices.Clone(undoableKinds), eventBesideSet)
@@ -93,6 +97,16 @@ func besideAfterAttack(ctx context.Context, c *combatTx, attacker playdb.Combata
 	return distance.Marks(stored, attacker.ID, other), nil
 }
 
+// sealBeside says in the attack's event what it changes of who stands beside whom: an attack from beside puts the
+// two together; a reaction does not, unless it is a readied or a familiar's attack.
+func (f *attackFlow) sealBeside(ctx context.Context) (err error) {
+	if f.call.asReaction && !f.call.forfeit && f.readied == nil {
+		return nil
+	}
+	f.out.made.Beside, err = besideAfterAttack(ctx, f.c, f.attacker, map[string]distance.Aim{f.target.ID: f.c.far}, f.target)
+	return err
+}
+
 // besideLeft is what a creature that goes away from where it stood says: it is beside nobody. Nil on a
 // map and for one that was beside nobody.
 func besideLeft(ctx context.Context, c *combatTx, who string) (*beside.Fact, error) {
@@ -107,6 +121,9 @@ func besideAfterSpend(ctx context.Context, c *combatTx, who, jump string) (*besi
 	}
 	return besideLeft(ctx, c, who)
 }
+
+// readsBesideOfAll says the viewer reads who stands beside every creature, and what is new of it: the master.
+func (v combatViewer) readsBesideOfAll() bool { return v.master }
 
 // besideView puts on a combatant who stands beside it: every one for the master, with what an attack or a
 // cast put there this turn; for a player, those they see beside a creature they play (RN-10).

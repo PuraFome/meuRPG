@@ -610,9 +610,7 @@ func (v *sceneViewing) hideActions() {
 		}
 		return a.Hidden
 	})
-	for i := range v.scene.Actions {
-		v.scene.Actions[i].NotBySight = false
-	}
+	v.clearNotBySight()
 }
 
 // viewingCharacter finds the caller's own character and what it adds to each action.

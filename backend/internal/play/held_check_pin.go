@@ -32,6 +32,15 @@ func askedCheck[R proto.Message](ctx context.Context, req R, cm checkMode) (chec
 	return cm, kept
 }
 
+// askedOfGroup is askedCheck for the member of a group check being rolled; a roll with no request to keep is left as
+// it is.
+func askedOfGroup(ctx context.Context, cm checkMode) checkMode {
+	if gh := groupHoldOf(ctx); gh != nil {
+		cm, gh.raw = askedCheck(ctx, gh.raw, cm)
+	}
+	return cm
+}
+
 // withoutCheckPin is the request as the caller sent it, which is what a retry of its key is told apart by.
 func withoutCheckPin[R proto.Message](req R) R {
 	bare, _ := proto.Clone(req).(R)

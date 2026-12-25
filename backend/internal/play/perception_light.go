@@ -51,6 +51,13 @@ func (s *Service) checkModeInLight(ctx context.Context, tx pgx.Tx, campaignID, s
 	return cm, nil
 }
 
+// clearNotBySight takes the mark "Pela audição ou pelo olfato" off the actions of a player's copy of a scene.
+func (v *sceneViewing) clearNotBySight() {
+	for i := range v.scene.Actions {
+		v.scene.Actions[i].NotBySight = false
+	}
+}
+
 // obscurityOf reads the light on the map of the combat the character is in, or else on the map of the open scene. A
 // combat with no map, and no open scene, say nothing.
 func (s *Service) obscurityOf(ctx context.Context, tx pgx.Tx, campaignID, sessionID, characterID string) (vision.Obscurity, error) {

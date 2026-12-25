@@ -11,6 +11,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/beside"
 	"github.com/PuraFome/meuRPG/backend/internal/play/distance"
+	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
 )
@@ -29,6 +30,19 @@ func (s attackShape) measured(dist int32, known bool) (int32, bool) {
 		return s.farFt, true
 	}
 	return dist, known
+}
+
+// shapeOfSpellAt is shapeOfSpell read at the distance taken.
+func shapeOfSpellAt(sp link.Spell, aim distance.Aim) attackShape {
+	shape := shapeOfSpell(sp)
+	shape.farFt = aim.Ft
+	return shape
+}
+
+// thrownFar is hitFacts.thrownAtRange by the distance taken.
+func (h hitFacts) thrownFar() bool {
+	shape := shapeOfAttack(h.attack)
+	return !h.opportunity && shape.Thrown && shape.rangedAt(h.farFt, true)
 }
 
 // replaying says the request run is one the server kept: a die's answer or a reaction window's replay.

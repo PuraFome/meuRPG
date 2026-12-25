@@ -936,11 +936,8 @@ func (f *attackFlow) record(ctx context.Context) error {
 	if f.out.made.CutGroup, err = f.s.cutGroupOfAnswer(ctx, f.c); err != nil {
 		return err
 	}
-	// An attack from beside puts the two together; a reaction does not, unless it is a readied or a familiar's attack.
-	if !f.call.asReaction || f.call.forfeit || f.readied != nil {
-		if f.out.made.Beside, err = besideAfterAttack(ctx, f.c, f.attacker, map[string]distance.Aim{f.target.ID: f.c.far}, f.target); err != nil {
-			return err
-		}
+	if err := f.sealBeside(ctx); err != nil {
+		return err
 	}
 	return f.s.afterAttack(ctx, f.c, f.attacker, f.target, f.cs, &f.out.made)
 }

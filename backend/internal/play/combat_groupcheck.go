@@ -462,9 +462,7 @@ func (s *Service) rollMember(ctx context.Context, q *playdb.Queries, tx pgx.Tx, 
 		return err
 	}
 	spec.mode = spec.mode.withFavor(spec.favor)
-	if gh := groupHoldOf(ctx); gh != nil {
-		spec.mode, gh.raw = askedCheck(ctx, gh.raw, spec.mode)
-	}
+	spec.mode = askedOfGroup(ctx, spec.mode)
 	if err := s.addMemberEffects(ctx, &spec); err != nil {
 		return err
 	}

@@ -254,9 +254,6 @@ func (v combatViewer) seesAtAction(c playdb.Combatant, hiddenAtAction bool) bool
 	return v.master || (c.ID != "" && !hiddenAtAction && v.sees(c))
 }
 
-// readsBesideOfAll says the viewer reads who stands beside every creature, and what is new of it: the master.
-func (v combatViewer) readsBesideOfAll() bool { return v.master }
-
 // gets says whether the viewer gets a line: a line of the master's alone is his.
 func (v combatViewer) gets(masterOnly bool) bool { return v.master || !masterOnly }
 
