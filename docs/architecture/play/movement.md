@@ -75,6 +75,7 @@ Its event is a normal `combatant_moved` with `spend_cost`; the log reads it as a
 
 A move that leaves an enemy's reach lands at once and offers an attack to that enemy; the mover's turn waits for the answer (`combat_opportunity.go`).
 `play` calls `grid.SpaceLeavesReach` (the whole line, from the mover's space to the reactor's: no square of the mover in reach at the end, and the last stored square still inside the reach) and the existing attack and damage path.
+A mover in the air whose stat block has Flyby (`link.Traits.Flyby`) has no reactor: `opportunityReactors` answers for the offers and for the warning of `GetMoveOptions` alike, and nothing about it reaches a player (no offer, line, hint or reason).
 In theatre the server finds no offer, so the master makes it by hand (see [Theatre of the mind](theatre.md)).
 On a grid the master can also offer one by hand, for a reach the server cannot see (`OfferOpportunity`; no square, and no reach check).
 On a fog map the reactor's player must still see the mover to read the offer; otherwise the master withdraws or skips it.
