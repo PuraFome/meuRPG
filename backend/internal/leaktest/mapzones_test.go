@@ -979,14 +979,22 @@ func (z *zoneTable) castLine(p *person, spell string) *playv1.CombatLogEntry {
 	return nil
 }
 
-// guardiansCastLines casts Spirit Guardians on a new table, with its area on the map or without it, and returns the line of
-// the cast that each person reads, by name, without the ids and the time.
-func guardiansCastLines(t *testing.T, laid bool) map[string]*playv1.CombatLogEntry {
+// zoneCast is a cast of a spell that takes a list on a map and is placed only when a point lays its zone.
+type zoneCast struct {
+	hero  anaHero
+	spell string
+	slot  int32
+}
+
+// castLinesOf casts the spell on a new table, with its area on the map or without it, and returns the line of the cast that
+// each person reads, by name, without the ids and the time.
+func castLinesOf(t *testing.T, c zoneCast, laid bool) map[string]*playv1.CombatLogEntry {
 	t.Helper()
-	const spell = "spell:spirit-guardians"
-	z := newZoneTableAs(t, nil, anaHero{class: "class:cleric", level: 5, spells: []string{spell}})
+	spell := c.spell
+	c.hero.spells = []string{spell}
+	z := newZoneTableAs(t, nil, c.hero)
 	z.untilTurn(z.wizardC)
-	z.cast(z.ana, z.wizardC, spell, 3, 14, 8, func(r *playv1.CastSpellRequest) {
+	z.cast(z.ana, z.wizardC, spell, c.slot, 14, 8, func(r *playv1.CastSpellRequest) {
 		if !laid {
 			r.Area = nil
 		}
@@ -1006,12 +1014,22 @@ func guardiansCastLines(t *testing.T, laid bool) map[string]*playv1.CombatLogEnt
 }
 
 // A player's line of a cast reads the same, field by field, whether it laid its area on the map or not: zone_laid is
-// the master's. Spirit Guardians is cast with a point, and on another table with no point and no target, with nobody near the
-// caster, so no die is rolled. Only the ids and the time differ between two casts. The master's lines differ in zone_laid: the positive control.
+// the master's. Each spell is cast with a point, and on another table with no point and no target, with nobody near, so no
+// die is rolled. Only the ids and the time differ between two casts. The master's lines differ in zone_laid: the positive control.
 func TestAPlayersLineOfACastReadsAlikeWithAndWithoutAZone(t *testing.T) {
+	for _, c := range []zoneCast{
+		{anaHero{class: "class:cleric", level: 5}, "spell:spirit-guardians", 3}, // around the caster
+		{anaHero{class: "class:wizard", level: 5}, "spell:flaming-sphere", 2},   // at a point
+	} {
+		t.Run(c.spell, func(t *testing.T) { checkTheCastLineReadsAlike(t, c) })
+	}
+}
+
+func checkTheCastLineReadsAlike(t *testing.T, c zoneCast) {
+	t.Helper()
 	var with, without map[string]*playv1.CombatLogEntry
-	t.Run("with the area", func(t *testing.T) { with = guardiansCastLines(t, true) })
-	t.Run("without it", func(t *testing.T) { without = guardiansCastLines(t, false) })
+	t.Run("with the area", func(t *testing.T) { with = castLinesOf(t, c, true) })
+	t.Run("without it", func(t *testing.T) { without = castLinesOf(t, c, false) })
 	if !with["Mestre"].GetSpell().GetZoneLaid() {
 		t.Error("the master reads no zone_laid on the cast that laid the area: the row proves nothing")
 	}

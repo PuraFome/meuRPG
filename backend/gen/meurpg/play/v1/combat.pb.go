@@ -19729,8 +19729,8 @@ type CastSpellRequest struct {
 	Metamagic []*MetamagicChoice `protobuf:"bytes,30,rep,name=metamagic,proto3" json:"metamagic,omitempty"`
 	// Where an area spell is placed, for a spell that has a placement on a map with
 	// a grid (see CastSpell and PreviewSpellArea). At most one is set: a point for a
-	// sphere or a cylinder, a direction for a cone, a line and a cube. A sphere or
-	// a cylinder that is Self takes neither.
+	// sphere, a cylinder or one cube at a distance, a direction for a cone, a line
+	// and a cube of a Self spell. A sphere or a cylinder that is Self takes neither.
 	//
 	// Types that are valid to be assigned to Area:
 	//
@@ -21486,8 +21486,8 @@ func (*PreviewSpellAreaRequest_Direction) isPreviewSpellAreaRequest_Area() {}
 type PreviewSpellAreaResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The point of origin the area really has: the one asked for, or the near side
-	// of a wall for a player's point behind it; for a cone, a line and a cube, the
-	// square of the caster's space the shape starts from.
+	// of a wall for a player's point behind it; for a shape that comes out of the
+	// caster, the square of the caster's space it starts from.
 	Origin *SpellOrigin `protobuf:"bytes,1,opt,name=origin,proto3" json:"origin,omitempty"`
 	// The squares inside, in rows from the top.
 	Squares []*SpellOrigin `protobuf:"bytes,2,rep,name=squares,proto3" json:"squares,omitempty"`
@@ -21498,8 +21498,8 @@ type PreviewSpellAreaResponse struct {
 	// helps (SRD, "Cover"); with another ability each target's `cover` is NONE and
 	// the screen says the spell gets no cover bonus.
 	CoverCounts bool `protobuf:"varint,4,opt,name=cover_counts,json=coverCounts,proto3" json:"cover_counts,omitempty"`
-	// The most the area can reach from the caster, in feet: the spell's range for a
-	// sphere or a cylinder, 0 for a spell that comes out of the caster. The screen
+	// The most the area can reach from the caster, in feet: the spell's range for an
+	// area placed at a point, 0 for a spell that comes out of the caster. The screen
 	// dims the squares beyond it.
 	RangeFt int32 `protobuf:"varint,5,opt,name=range_ft,json=rangeFt,proto3" json:"range_ft,omitempty"`
 	// True when the point of origin is not the one asked for (a wall was in the

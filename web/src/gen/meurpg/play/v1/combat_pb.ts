@@ -9417,8 +9417,8 @@ export type CastSpellRequest = Message<"meurpg.play.v1.CastSpellRequest"> & {
   /**
    * Where an area spell is placed, for a spell that has a placement on a map with
    * a grid (see CastSpell and PreviewSpellArea). At most one is set: a point for a
-   * sphere or a cylinder, a direction for a cone, a line and a cube. A sphere or
-   * a cylinder that is Self takes neither.
+   * sphere, a cylinder or one cube at a distance, a direction for a cone, a line
+   * and a cube of a Self spell. A sphere or a cylinder that is Self takes neither.
    *
    * @generated from oneof meurpg.play.v1.CastSpellRequest.area
    */
@@ -10353,8 +10353,8 @@ export const PreviewSpellAreaRequestSchema: GenMessage<PreviewSpellAreaRequest> 
 export type PreviewSpellAreaResponse = Message<"meurpg.play.v1.PreviewSpellAreaResponse"> & {
   /**
    * The point of origin the area really has: the one asked for, or the near side
-   * of a wall for a player's point behind it; for a cone, a line and a cube, the
-   * square of the caster's space the shape starts from.
+   * of a wall for a player's point behind it; for a shape that comes out of the
+   * caster, the square of the caster's space it starts from.
    *
    * @generated from field: meurpg.play.v1.SpellOrigin origin = 1;
    */
@@ -10385,8 +10385,8 @@ export type PreviewSpellAreaResponse = Message<"meurpg.play.v1.PreviewSpellAreaR
   coverCounts: boolean;
 
   /**
-   * The most the area can reach from the caster, in feet: the spell's range for a
-   * sphere or a cylinder, 0 for a spell that comes out of the caster. The screen
+   * The most the area can reach from the caster, in feet: the spell's range for an
+   * area placed at a point, 0 for a spell that comes out of the caster. The screen
    * dims the squares beyond it.
    *
    * @generated from field: int32 range_ft = 5;
@@ -23249,13 +23249,13 @@ export const CombatService: GenService<{
    * second step of "Conjurar" on a map ("Quem está na área"). CastSpell works it
    * all out again and trusts nothing of this answer.
    *
-   * The point of origin (SRD 5.1, "Areas of Effect"): a sphere or a cylinder is
-   * centered on a point within the spell's range (`origin`); a cone, a line and a
-   * cube come out of the edge of the caster's space (the middle of the side that
-   * faces the direction, or the corner on a diagonal; with a wall there, the
-   * nearest square of those sides with none), the caster points a direction
-   * (`direction`), and the caster's space is not inside; a sphere or a cylinder
-   * that is itself Self
+   * The point of origin (SRD 5.1, "Areas of Effect"): a sphere, a cylinder or one
+   * cube at a distance is centered on a point within the spell's range
+   * (`origin`); a cone, a line and a cube of a Self spell come out of the edge of
+   * the caster's space (the middle of the side that faces the direction, or the
+   * corner on a diagonal; with a wall there, the nearest square of those sides
+   * with none), the caster points a direction (`direction`), and the caster's
+   * space is not inside; a sphere or a cylinder that is itself Self
    * ("a 15-foot radius around you") is centered on the caster and needs neither.
    * A location is outside the area when no unblocked straight line runs from the
    * origin to it, and only total cover (a wall, a closed door) blocks; a spell

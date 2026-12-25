@@ -86,6 +86,11 @@ type areaScene struct {
 
 func checkAnAreaOnAHiddenCreature(t *testing.T, row areaRow) {
 	t.Helper()
+	defer func() { // a failed call anywhere in the row panics (must): fail the row, not the package
+		if r := recover(); r != nil {
+			t.Fatalf("the row of %s: %v", row.spell, r)
+		}
+	}()
 	s := newAreaScene(t, row)
 	s.beginFight(t)
 	s.checkTheCast(t)
@@ -116,11 +121,6 @@ func (s *areaScene) readAll(t *testing.T, p *person) string {
 func newAreaScene(t *testing.T, row areaRow) *areaScene {
 	t.Helper()
 	w := &world{stack: newStack(t), secrets: newSecrets(), pts: map[string]*mapsv1.MapPoint{}, puzzles: map[string]*playv1.Puzzle{}, notes: map[string]string{}}
-	defer func() {
-		if r := recover(); r != nil {
-			t.Fatalf("building the fixture: %v", r)
-		}
-	}()
 	ctx := t.Context()
 	w.buildPeople()
 	m := w.master
