@@ -380,6 +380,29 @@ A sheet on screen that still asks for one of those rolls closes (`givesWayToDie`
 No other held die of the character makes a question wait.
 A creature's die leaves out only the offer that its held attack answers.
 
+## The start of a wait
+
+`reaction_windows.created_at` is the moment a window's turn to be answered came, not only when the row was made.
+Three writes set it, all with the service's clock:
+
+- `InsertReactionWindow`, when the window opens;
+- `ReopenReactionWindow`, when an undo opens it again;
+- `RestartReactionWindowsAfter`, called by `closeWindow`: the open windows of the group after the closed one (`seq`, which alone orders them) wait from now.
+
+`SetReactionHoldState` writes it too when a held action is dropped: the actor's READIED window, which took no answer while the action was held, is asked again from that moment.
+`unanswered` (the 10 s before a question comes to the master) counts from it.
+An opportunity offer keeps `created_at`, which orders the offers; a pending offer's `answered_at` is when an undo or a dropped held action put it back, and its wait starts at `answered_at`, else at `created_at`.
+
+The read sends `opened_at` (that moment) and `open_ms` (how long ago, on the server's clock, as `waited_ms` is for `wait_began_at`) with a window that passes by itself, to the master and to the player it asks, and to nobody else.
+Which windows pass is `autopass.Facts.Opened` (`play/autopass`): an optional reaction or an opportunity attack of a player's character whose turn has come, never a saving throw, a contest, the master's check, a second step, a quiet window, a hidden creature's window or one whose action waits for other reactions.
+A table test names every kind of `rules/reaction`, so a new kind has to say which it is.
+A window reopened with its die marked keeps `wait_began_at`, which may then be older than `opened_at`: the wait for the die counts from the later of the two.
+
+The key of the automatic pass is made of the window's id and `opened_at` (`autopass.Key`): the id's hex digits flipped (but the version and variant ones), then the last 12 XOR the start in Unix milliseconds, floored, as 12 hex digits.
+So the pass of a window asked again is a new call, not a repeat of the old one.
+`autopass.Is` reads the same key to record a pass that came alone.
+A screen that sends another key passes the window as the master's own tap.
+
 ## The automatic pass (client side)
 
 An optional reaction a player does not answer passes after 30 seconds.
