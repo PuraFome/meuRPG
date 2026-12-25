@@ -24,22 +24,20 @@ type Copy struct {
 // Change is what Plan changes in one copy: how it was and how it is.
 type Change struct{ Was, Now Copy }
 
-// Record is one change as its event keeps it, for the undo: numbers and never a name, 0 for the plain name. Unread says
-// the copy had not been read before the change.
+// Record is one change as its event keeps it, for the undo: numbers and never a name, 0 for the plain name.
 type Record struct {
-	ID     string `json:"id"`
-	Old    uint64 `json:"old,omitempty"`
-	New    uint64 `json:"new,omitempty"`
-	Unread bool   `json:"unread,omitempty"`
+	ID  string `json:"id"`
+	Old uint64 `json:"old,omitempty"`
+	New uint64 `json:"new,omitempty"`
 }
 
 // Record is what the event keeps of the change. Plan changes unread copies alone.
 func (ch Change) Record() Record {
 	base := *ch.Was.Unread
-	return Record{ID: ch.Was.ID, Old: suffix(ch.Was.Label, base), New: suffix(ch.Now.Label, base), Unread: true}
+	return Record{ID: ch.Was.ID, Old: suffix(ch.Was.Label, base), New: suffix(ch.Now.Label, base)}
 }
 
-// Back gives the copies to write to undo the records, the last change first. The base name of a copy is the one it keeps
+// Back gives the copies to write to undo the records, the last change first, each unread again. The base name of a copy is the one it keeps
 // while unread, else its label without the new number. A copy that is read and in sight keeps its label, and one that left
 // the combat is left alone.
 func Back(rows []Copy, records []Record) []Copy {
@@ -54,12 +52,9 @@ func Back(rows []Copy, records []Record) []Copy {
 			continue
 		}
 		base := baseOf(now, rec.New)
-		was := Copy{ID: rec.ID, Label: base, Hidden: now.Hidden}
+		was := Copy{ID: rec.ID, Label: base, Unread: &base, Hidden: now.Hidden}
 		if rec.Old != 0 {
 			was.Label += " " + strconv.FormatUint(rec.Old, 10)
-		}
-		if rec.Unread {
-			was.Unread = &base
 		}
 		at[rec.ID] = was
 		out = append(out, was)

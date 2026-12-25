@@ -95,7 +95,7 @@ func TestRecordAndBack(t *testing.T) {
 			now.Unread = &tt.base
 		}
 		rec := Change{Was: Copy{ID: "a", Label: tt.was, Unread: &tt.base, Hidden: true}, Now: now}.Record()
-		if want := (Record{ID: "a", Old: tt.old, New: tt.new, Unread: true}); rec != want {
+		if want := (Record{ID: "a", Old: tt.old, New: tt.new}); rec != want {
 			t.Errorf("%s: Record() = %+v, want %+v", tt.name, rec, want)
 		}
 		back := Back([]Copy{now}, []Record{rec})
@@ -107,7 +107,7 @@ func TestRecordAndBack(t *testing.T) {
 
 func TestBackLeavesWhatIsReadAndInSight(t *testing.T) {
 	t.Parallel()
-	recs := []Record{{ID: "a", Old: 2, Unread: true}, {ID: "gone", Old: 1, Unread: true}}
+	recs := []Record{{ID: "a", Old: 2}, {ID: "gone", Old: 1}}
 	if got := Back([]Copy{{ID: "a", Label: "Goblin"}}, recs); got != nil {
 		t.Errorf("Back() = %+v, want nothing", got)
 	}
