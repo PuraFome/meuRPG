@@ -12,7 +12,6 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
-	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/resourcepool"
 	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
@@ -211,7 +210,7 @@ func (s *Service) layOnHandsEffect(ctx context.Context, c *combatTx, target play
 			break
 		}
 		res.CondSet, res.CondBefore = true, slices.Clone(target.Conditions)
-		if err := writeConditions(ctx, c, new(target), contestrule.WithoutCondition(target.Conditions, conditionPoisoned), nil, nil); err != nil {
+		if err := s.cureConditions(ctx, c, target, conditionPoisoned); err != nil {
 			return nil, fmt.Errorf("neutralize the poison: %w", err)
 		}
 	case cure == cureDisease:

@@ -179,16 +179,14 @@ func (s *Service) standUpGates(ctx context.Context, c *combatTx, m authz.Members
 }
 
 // standUpCostOf says what standing up costs the combatant, in tenths of a foot, or why it
-// cannot: it is not Prone, it has no speed, or it has not enough movement left.
+// cannot: it is not Prone, it has no speed or an effect keeps it down, or it has not enough movement left.
 func standUpCostOf(target playdb.Combatant, standing grid.Surface) (int, error) {
 	if !isProne(target) {
 		return 0, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_PRONE, "the combatant is not prone")
 	}
 	cost := standUpCostDFt(target, standing)
-	base := target
-	base.Dashed = false
-	if speedOnDFt(base, standing) == 0 {
-		return 0, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CANNOT_STAND_UP, "the combatant cannot stand up: its speed is 0")
+	if cost == 0 {
+		return 0, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CANNOT_STAND_UP, "the combatant cannot stand up: it has no speed, or something keeps it on the ground")
 	}
 	// What is left is the most by any way it may choose, the number its counter shows.
 	if left := mostLeftDFt(target, standing); cost > left {

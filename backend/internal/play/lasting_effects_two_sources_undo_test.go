@@ -92,26 +92,6 @@ func TestTheProneOfAnEffectsUnconsciousStandsByItself(t *testing.T) {
 	a.wantHas(t, "after the Unconscious effect", "Goblin", proneCondition, true)
 }
 
-// Standing up takes Prone off and leaves its effect: the master's list, which has no Prone to take off, ends no effect.
-func TestTheMastersListEndsNoEffectOfAConditionStoodUpFrom(t *testing.T) {
-	t.Parallel()
-	a := newCasters(t)
-	e := a.castersFight(t, 1)
-	e = a.passTo(t, e, "Toren")
-	effect := a.giveByEffect(t, e, proneCondition, "Toren")
-	if _, err := a.standUp(t, a.caio, e, "Toren"); err != nil {
-		t.Fatalf("StandUp() error = %v", err)
-	}
-	a.setConditions(t, e, "Toren", blindedCondition)
-	res, err := a.master.lasting.ListLastingEffects(t.Context(), connect.NewRequest(&playv1.ListLastingEffectsRequest{CampaignId: a.campaignID, EncounterId: e.GetId()}))
-	if err != nil {
-		t.Fatalf("ListLastingEffects() error = %v", err)
-	}
-	if !slices.ContainsFunc(res.Msg.GetEffects(), func(card *playv1.LastingEffect) bool { return card.GetId() == effect }) {
-		t.Error("the effect that gave Prone ended with the mark of another condition")
-	}
-}
-
 // The fall at 0 hit points is a source of its own of the Prone an effect gives.
 func TestAFallOutlivesTheEffectThatGaveProne(t *testing.T) {
 	t.Parallel()
@@ -119,22 +99,6 @@ func TestAFallOutlivesTheEffectThatGaveProne(t *testing.T) {
 	e := a.castersFight(t, 1)
 	effect := a.giveByEffect(t, e, proneCondition, "Toren")
 	a.hurt(t, a.toren, 0)
-	a.endByID(t, e, effect)
-	a.wantHas(t, "after the effect", "Toren", proneCondition, true)
-}
-
-// A mark made after a stand up, while the effect's row still gives Prone, is a source of its own.
-func TestAMarkAfterAStandUpOutlivesTheEffect(t *testing.T) {
-	t.Parallel()
-	a := newCasters(t)
-	e := a.castersFight(t, 1)
-	e = a.passTo(t, e, "Toren")
-	effect := a.giveByEffect(t, e, proneCondition, "Toren")
-	if _, err := a.standUp(t, a.caio, e, "Toren"); err != nil {
-		t.Fatalf("StandUp() error = %v", err)
-	}
-	a.wantHas(t, "after standing up", "Toren", proneCondition, false)
-	a.setConditions(t, e, "Toren", proneCondition)
 	a.endByID(t, e, effect)
 	a.wantHas(t, "after the effect", "Toren", proneCondition, true)
 }

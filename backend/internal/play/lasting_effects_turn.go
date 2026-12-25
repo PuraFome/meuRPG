@@ -205,37 +205,12 @@ func (s *Service) reconcileConditions(ctx context.Context, c *combatTx, target p
 	} else if len(immune) > 0 {
 		conditions = slices.DeleteFunc(conditions, func(k string) bool { return slices.Contains(immune, k) && !slices.Contains(target.Conditions, k) })
 	}
-	var gone []string
-	for _, k := range target.EffectConditions {
-		if slices.Contains(target.Conditions, k) && !slices.Contains(conditions, k) { // one stood up from is not taken off by the list
-			gone = append(gone, k)
-		}
-	}
+	gone := slices.DeleteFunc(slices.Clone(target.EffectConditions), func(k string) bool { return slices.Contains(conditions, k) })
 	if len(gone) == 0 {
 		return conditions, target, nil
 	}
-	rows, err := c.q.ListLastingEffects(ctx, c.enc.ID)
-	if err != nil {
-		return nil, target, fmt.Errorf("list the effects: %w", err)
-	}
-	rows = slices.DeleteFunc(rows, func(st playdb.CombatantState) bool {
-		return st.CombatantID != target.ID || !slices.ContainsFunc(st.ConditionKeys, func(k string) bool { return slices.Contains(gone, k) })
-	})
-	cs, err := listCombatants(ctx, c)
-	if err != nil {
-		return nil, target, err
-	}
-	if err := s.endEffectRows(ctx, c, cs, rows, endByMaster); err != nil {
-		return nil, target, err
-	}
-	cs, err = listCombatants(ctx, c)
-	if err != nil {
-		return nil, target, err
-	}
-	if i := slices.IndexFunc(cs, func(o playdb.Combatant) bool { return o.ID == target.ID }); i >= 0 {
-		target = cs[i]
-	}
-	return conditions, target, nil
+	target, err := s.endEffectsGiving(ctx, c, target, gone, endByMaster)
+	return conditions, target, err
 }
 
 // conditionExhaustion is the condition the levels of exhaustion leave on a combatant.

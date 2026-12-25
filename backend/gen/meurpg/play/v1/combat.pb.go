@@ -977,8 +977,9 @@ const (
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_EXTRA_ACTION_UNAVAILABLE EncounterBlockedReason = 101
 	// StandUp: the combatant is not Prone.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_PRONE EncounterBlockedReason = 102
-	// StandUp: the combatant's speed is 0 (SRD 5.1, "Being Prone"), so it cannot stand up
-	// whatever the cost: Grappled, Restrained, the lethargy of a Velocidade, and the like.
+	// StandUp: the combatant cannot stand up whatever the cost: its speed is 0 (SRD 5.1, "Being
+	// Prone": Grappled, Restrained, the lethargy of a Velocidade, and the like), or an effect
+	// gives Prone (Hideous Laughter).
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CANNOT_STAND_UP EncounterBlockedReason = 103
 	// TakeAction (Fúria, with `frenzy`): the combatant has no Frenzy, which is the level 3
 	// feature of the Path of the Berserker (SRD 5.1, Barbarian). Any other barbarian, and
@@ -7792,7 +7793,8 @@ type Combatant struct {
 	ExhaustionLevel int32 `protobuf:"varint,102,opt,name=exhaustion_level,json=exhaustionLevel,proto3" json:"exhaustion_level,omitempty"`
 	// What standing up costs, in tenths of a foot, while the combatant is Prone: half its
 	// speed of the turn without the Dash (SRD 5.1, "Being Prone"), rounded down. 0 when it
-	// is not Prone or its speed is 0 (it cannot stand up then). Same audience as `speed_dft`.
+	// is not Prone, its speed is 0 or an effect gives Prone (it cannot stand up then). Same
+	// audience as `speed_dft`.
 	StandUpCostDft int32 `protobuf:"varint,103,opt,name=stand_up_cost_dft,json=standUpCostDft,proto3" json:"stand_up_cost_dft,omitempty"`
 	// The roll of this combatant that waits for an answer, if any: the question it asks now, whichever roll it
 	// is (a weapon attack, a spell attack, a save, a check), in the one shape every held roll has
@@ -25888,7 +25890,8 @@ type CombatLogEffect struct {
 	// EXHAUSTION: the level now, and the level before.
 	ExhaustionLevel  int32 `protobuf:"varint,12,opt,name=exhaustion_level,json=exhaustionLevel,proto3" json:"exhaustion_level,omitempty"`
 	ExhaustionBefore int32 `protobuf:"varint,13,opt,name=exhaustion_before,json=exhaustionBefore,proto3" json:"exhaustion_before,omitempty"`
-	// ENDED: why ("duration", "ended_by_master", "concentration", "saved", "caster_left", "damage").
+	// ENDED: why ("duration", "ended_by_master", "concentration", "saved", "caster_left", "damage",
+	// "cured").
 	// EXHAUSTION: "frenzy" when the level came from the end of a Berserker's frenzied rage.
 	// DAMAGE: what caught the creature; "moved" for the damage a mark fires when its bearer moves.
 	Reason string `protobuf:"bytes,14,opt,name=reason,proto3" json:"reason,omitempty"`

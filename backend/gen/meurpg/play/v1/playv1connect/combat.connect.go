@@ -637,6 +637,7 @@ type CombatServiceClient interface {
 	// StandUp is "Levantar-se": the combatant stands up from Prone (SRD 5.1, "Being
 	// Prone": standing up takes an amount of movement equal to half your speed, and you
 	// cannot stand up if you do not have enough movement left, or if your speed is 0).
+	// Nobody stands up while an effect gives Prone (SRD 5.1, Hideous Laughter).
 	// The cost is half the speed the combatant has this turn without the Dash (the
 	// Dash gives more movement, not a faster speed), rounded down to a tenth of a foot,
 	// and it is added to the movement used (`movement_used_dft`, as a move does). It takes
@@ -657,9 +658,9 @@ type CombatServiceClient interface {
 	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED) or not ACTIVE
 	//     (NOT_ACTIVE); it is not the combatant's turn (NOT_YOUR_TURN); an opportunity
 	//     attack waits for an answer (OPPORTUNITY_PENDING); the combatant is not Prone
-	//     (NOT_PRONE); its speed is 0 (CANNOT_STAND_UP: grappled, restrained, a Velocidade
-	//     that ended, and the like; the message never names the cause to a player); it has
-	//     less movement left than the cost (TOO_FAR, with missing_ft and missing_dft).
+	//     (NOT_PRONE); its speed is 0 or an effect gives Prone (CANNOT_STAND_UP: grappled,
+	//     restrained, a Velocidade that ended, Hideous Laughter, and the like; the message
+	//     never names the cause to a player); it has less movement left than the cost (TOO_FAR, with missing_ft and missing_dft).
 	StandUp(context.Context, *connect.Request[v1.StandUpRequest]) (*connect.Response[v1.StandUpResponse], error)
 	// OfferOpportunity is the master's "Oferecer ataque de oportunidade", for a
 	// combat in either mode (RN-25, ADR-0017): the combatant on turn (the mover)
@@ -3240,6 +3241,7 @@ type CombatServiceHandler interface {
 	// StandUp is "Levantar-se": the combatant stands up from Prone (SRD 5.1, "Being
 	// Prone": standing up takes an amount of movement equal to half your speed, and you
 	// cannot stand up if you do not have enough movement left, or if your speed is 0).
+	// Nobody stands up while an effect gives Prone (SRD 5.1, Hideous Laughter).
 	// The cost is half the speed the combatant has this turn without the Dash (the
 	// Dash gives more movement, not a faster speed), rounded down to a tenth of a foot,
 	// and it is added to the movement used (`movement_used_dft`, as a move does). It takes
@@ -3260,9 +3262,9 @@ type CombatServiceHandler interface {
 	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED) or not ACTIVE
 	//     (NOT_ACTIVE); it is not the combatant's turn (NOT_YOUR_TURN); an opportunity
 	//     attack waits for an answer (OPPORTUNITY_PENDING); the combatant is not Prone
-	//     (NOT_PRONE); its speed is 0 (CANNOT_STAND_UP: grappled, restrained, a Velocidade
-	//     that ended, and the like; the message never names the cause to a player); it has
-	//     less movement left than the cost (TOO_FAR, with missing_ft and missing_dft).
+	//     (NOT_PRONE); its speed is 0 or an effect gives Prone (CANNOT_STAND_UP: grappled,
+	//     restrained, a Velocidade that ended, Hideous Laughter, and the like; the message
+	//     never names the cause to a player); it has less movement left than the cost (TOO_FAR, with missing_ft and missing_dft).
 	StandUp(context.Context, *connect.Request[v1.StandUpRequest]) (*connect.Response[v1.StandUpResponse], error)
 	// OfferOpportunity is the master's "Oferecer ataque de oportunidade", for a
 	// combat in either mode (RN-25, ADR-0017): the combatant on turn (the mover)

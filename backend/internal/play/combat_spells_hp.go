@@ -348,7 +348,8 @@ func (s *Service) hpFlatHeal(ctx context.Context, c *combatTx, k *hpCast) ([]*pl
 			vitals = append(vitals, v)
 		}
 		if len(r.Ended) > 0 {
-			if err := s.setCondition(ctx, c, t.c, r.Conditions, h); err != nil {
+			h.CondSet, h.CondBefore = true, t.c.Conditions
+			if err := s.cureConditions(ctx, c, t.c, r.Ended...); err != nil {
 				return nil, err
 			}
 		}

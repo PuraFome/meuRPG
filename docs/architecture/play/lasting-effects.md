@@ -154,6 +154,13 @@ Their entries are in `combat_effects.json`; the slot and, for Magic Weapon, the 
   A cast ends the old effects before it puts its own; an attack ends them after its d20 is settled, so a held attack ends nothing and the attack keeps its advantage.
   The master's undo puts back the row, its clock and the concentration (`concentrationBack`).
   A condition the master marked is not an effect and stays.
+- **Ending by a cure** (`combat_cure.go`).
+  Lay on Hands against a poison and Heal (in a combat or out of one) end every source of the condition they cure: the mark that stands by itself and every effect that gives it (reason `cured`).
+  An effect that gives other conditions too ends whole.
+  In a combat the caster of an ended effect stops concentrating when the casting holds nobody any more, and the master's undo puts back the effects, their clocks, the concentration and `own_conditions`.
+  A hold's end and a familiar's sight that stops are no cure: each takes its own source off and leaves the effect.
+- **Prone kept by an effect** (`moving.Body.KeptProne`).
+  While an effect gives Prone, `StandUp` is refused (`CANNOT_STAND_UP`) and `stand_up_cost_dft` is 0; the master's list still takes Prone off and ends the effect.
 - **Wards** (`combat.Ward`).
   The attacker's creature type comes from its stat block, and a creature with none matches no ward.
   A ward gives the attack rolls of its types disadvantage and keeps their conditions off the bearer: a creature's action and rider ([Creatures](creatures.md#what-the-combat-does-with-a-creature)) and a spell's effect (`dropWarded`; the master reads the reason, a player only that nothing took hold).

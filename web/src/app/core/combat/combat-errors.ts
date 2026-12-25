@@ -137,7 +137,10 @@ const BLOCKED_TEXT: ReadonlyMap<EncounterBlockedReason, string> = new Map([
   [EncounterBlockedReason.NOT_YOUR_TURN, 'Não é a sua vez.'],
   [EncounterBlockedReason.NOT_PLACED, 'Esse combatente ainda não está no mapa.'],
   [EncounterBlockedReason.NOT_PRONE, 'Você já está de pé. A tela foi atualizada.'],
-  [EncounterBlockedReason.CANNOT_STAND_UP, 'Sem velocidade, não dá para se levantar.'],
+  [
+    EncounterBlockedReason.CANNOT_STAND_UP,
+    'Sem velocidade, ou com algo que prende no chão, não dá para se levantar.',
+  ],
   [
     EncounterBlockedReason.MOVE_BLOCKED,
     'Não dá para passar por aí: há uma parede ou outra criatura no caminho.',

@@ -2584,7 +2584,8 @@ export type Combatant = Message<"meurpg.play.v1.Combatant"> & {
   /**
    * What standing up costs, in tenths of a foot, while the combatant is Prone: half its
    * speed of the turn without the Dash (SRD 5.1, "Being Prone"), rounded down. 0 when it
-   * is not Prone or its speed is 0 (it cannot stand up then). Same audience as `speed_dft`.
+   * is not Prone, its speed is 0 or an effect gives Prone (it cannot stand up then). Same
+   * audience as `speed_dft`.
    *
    * @generated from field: int32 stand_up_cost_dft = 103;
    */
@@ -13102,7 +13103,8 @@ export type CombatLogEffect = Message<"meurpg.play.v1.CombatLogEffect"> & {
   exhaustionBefore: number;
 
   /**
-   * ENDED: why ("duration", "ended_by_master", "concentration", "saved", "caster_left", "damage").
+   * ENDED: why ("duration", "ended_by_master", "concentration", "saved", "caster_left", "damage",
+   * "cured").
    * EXHAUSTION: "frenzy" when the level came from the end of a Berserker's frenzied rage.
    * DAMAGE: what caught the creature; "moved" for the damage a mark fires when its bearer moves.
    *
@@ -18641,8 +18643,9 @@ export enum EncounterBlockedReason {
   NOT_PRONE = 102,
 
   /**
-   * StandUp: the combatant's speed is 0 (SRD 5.1, "Being Prone"), so it cannot stand up
-   * whatever the cost: Grappled, Restrained, the lethargy of a Velocidade, and the like.
+   * StandUp: the combatant cannot stand up whatever the cost: its speed is 0 (SRD 5.1, "Being
+   * Prone": Grappled, Restrained, the lethargy of a Velocidade, and the like), or an effect
+   * gives Prone (Hideous Laughter).
    *
    * @generated from enum value: ENCOUNTER_BLOCKED_REASON_CANNOT_STAND_UP = 103;
    */
@@ -22298,6 +22301,7 @@ export const CombatService: GenService<{
    * StandUp is "Levantar-se": the combatant stands up from Prone (SRD 5.1, "Being
    * Prone": standing up takes an amount of movement equal to half your speed, and you
    * cannot stand up if you do not have enough movement left, or if your speed is 0).
+   * Nobody stands up while an effect gives Prone (SRD 5.1, Hideous Laughter).
    * The cost is half the speed the combatant has this turn without the Dash (the
    * Dash gives more movement, not a faster speed), rounded down to a tenth of a foot,
    * and it is added to the movement used (`movement_used_dft`, as a move does). It takes
@@ -22318,9 +22322,9 @@ export const CombatService: GenService<{
    *   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED) or not ACTIVE
    *     (NOT_ACTIVE); it is not the combatant's turn (NOT_YOUR_TURN); an opportunity
    *     attack waits for an answer (OPPORTUNITY_PENDING); the combatant is not Prone
-   *     (NOT_PRONE); its speed is 0 (CANNOT_STAND_UP: grappled, restrained, a Velocidade
-   *     that ended, and the like; the message never names the cause to a player); it has
-   *     less movement left than the cost (TOO_FAR, with missing_ft and missing_dft).
+   *     (NOT_PRONE); its speed is 0 or an effect gives Prone (CANNOT_STAND_UP: grappled,
+   *     restrained, a Velocidade that ended, Hideous Laughter, and the like; the message
+   *     never names the cause to a player); it has less movement left than the cost (TOO_FAR, with missing_ft and missing_dft).
    *
    * @generated from rpc meurpg.play.v1.CombatService.StandUp
    */
