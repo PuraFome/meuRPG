@@ -76,8 +76,8 @@ let nextId = 0;
  * Step 1 of an area spell on the map (PM-02a states 2 and 2b, PM-02b states 5 to 7, PM-02d state 11): the battle map with
  * the spell's template over it.
  *
- * - **Placing:** the template follows the pointer, and a finger 44 px above it; releasing (or a click) places the point:
- *   the template fills, the diamond marks the origin and a dashed line measures it from the caster. A second tap on the same
+ * - **Placing:** the template follows the pointer; a still finger chooses the square under it, a dragging one 44 px above it.
+ *   Releasing (or a click) places the point: the template fills, the diamond marks the origin and a dashed line measures it from the caster. A second tap on the same
  *   point confirms. A cone, a line and a cube take the nearest of eight directions from the caster instead.
  * - **The server's word:** once a preview answers for the placed point (`preview`), its squares replace the outline and its
  *   point is the effective one; when a wall moved it, the tap is drawn as an ✕ and the origin where the server put it.

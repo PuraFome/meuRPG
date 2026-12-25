@@ -254,9 +254,10 @@ async function actingTable(
   phone = { width: 390, height: 844 },
   character: { build?: CharacterBuild; sheet?: Record<string, unknown> } = {},
   at?: Record<string, [number, number]>,
+  hasTouch = false,
 ): Promise<ActingTable> {
   const master: BrowserContext = await newSignedInContext(browser, 'Mestre Teste', { viewport: { width: 1280, height: 900 } });
-  const player: BrowserContext = await newSignedInContext(browser, 'Jogador Teste', { viewport: phone });
+  const player: BrowserContext = await newSignedInContext(browser, 'Jogador Teste', { viewport: phone, hasTouch });
   const m = await master.newPage();
   const p = await player.newPage();
   await m.goto('/');
@@ -1403,6 +1404,30 @@ test('a Bola de Fogo é posta num ponto do mapa: o ponto, quem está na área, a
     // One roll for all three: each took 28 or 14, and the goblins fell.
     const goblins = (await getEncounterRPC(m, campaignId)).combatants.filter((c) => c.label.startsWith('Goblin'));
     expect(goblins.every((g) => g.defeated)).toBe(true);
+  } finally {
+    await done();
+  }
+});
+
+test('no celular, um toque parado põe a Bola de Fogo no quadrado tocado, e o segundo toque confirma', { tag: ['@MR-014'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const { p, campaignId, done } = await actingTable(browser, 'Toque no mapa', playerFirst, [], undefined, fireballCaster, aroundGoblin1Far, true);
+  try {
+    await openSessionPage(p, campaignId);
+    await openActionTab(p, 'Magias');
+    await p.getByRole('button', { name: 'Conjurar Bola de Fogo' }).click();
+    const sheet = p.getByRole('dialog', { name: 'Conjurar Bola de Fogo' });
+    const map = sheet.getByRole('application', { name: 'Mapa: escolha o ponto da Bola de Fogo' });
+    await map.scrollIntoViewIfNeeded();
+    const box = (await map.boundingBox())!;
+    const tap = { x: box.x + box.width * 0.625, y: box.y + box.height * 0.55 };
+    await p.touchscreen.tap(tap.x, tap.y);
+    // The diamond marks the square's center: within half a square of the finger, not 44 px above it.
+    const diamond = (await sheet.locator('.am__diamond').boundingBox())!;
+    expect(Math.abs(diamond.x + diamond.width / 2 - tap.x)).toBeLessThan(10);
+    expect(Math.abs(diamond.y + diamond.height / 2 - tap.y)).toBeLessThan(10);
+    await p.touchscreen.tap(tap.x, tap.y);
+    await expect(sheet.getByRole('heading', { name: 'Quem está na área' })).toBeVisible();
   } finally {
     await done();
   }
