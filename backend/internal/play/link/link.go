@@ -327,6 +327,8 @@ type Traits struct {
 	PackTactics bool
 	// MagicResistance is a monster's trait.
 	MagicResistance bool
+	// Flyby is a monster's trait: flying out of an enemy's reach provokes no opportunity attack.
+	Flyby bool
 	// SunlightSensitivity and SunlightWeakness are a monster's traits: in sunlight its attack rolls (both), the checks
 	// the sun spoils and, for the Weakness, its saving throws have disadvantage (combat.Creature).
 	SunlightSensitivity, SunlightWeakness bool
