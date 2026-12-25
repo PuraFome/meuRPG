@@ -373,7 +373,7 @@ Closed without an answer, it is reached from the page's button, which a weapon a
 The die's sheet is settled when its question is gone (the master answered it, or the roll was taken back).
 The server keeps one open die question for each roller and refuses that roller's other rolls until it is answered (`heldBlocked`, `gateOpen`).
 So while a weapon die of the player's character is held, the character's questions that need a d20 do not open and do not count as waiting (`core/combat/die-first.ts`).
-Those are the concentration save, the effect save, a readied weapon or spell attack and an opportunity offer.
+Those are the concentration save, the effect save, a readied weapon or spell and an opportunity offer.
 A readied window whose own sheet asks that die, as its release's, still opens.
 A question with no d20 of the character opens as any other.
 A sheet on screen that still asks for one of those rolls closes (`givesWayToDie` in `combat/settled-sheet.ts`), and its host asks it again once the die is gone.

@@ -16,18 +16,15 @@ import { isCreature } from './creature-names';
 import { readiedOfWindow } from './reaction-readied';
 import { ReleaseAsking } from './release-question';
 
-/** Whether a question of this kind asks a d20 of its reactor; `readied` is the kind of the readied action of a window, and
- * `hits` says whether a readied spell is an attack. */
-export function needsOwnD20(kind: ReactionKind, readied?: ReadiedKind, hits = false): boolean {
+/** Whether a question of this kind asks a d20 of its reactor; `readied` is the kind of the readied action of a window. */
+export function needsOwnD20(kind: ReactionKind, readied?: ReadiedKind): boolean {
   switch (kind) {
     case ReactionKind.OPPORTUNITY:
     case ReactionKind.CONCENTRATION_SAVE:
     case ReactionKind.EFFECT_SAVE:
       return true;
     case ReactionKind.READIED:
-      return readied === ReadiedKind.SPELL
-        ? hits
-        : readied !== ReadiedKind.MOVE && readied !== ReadiedKind.OTHER;
+      return readied !== ReadiedKind.MOVE && readied !== ReadiedKind.OTHER;
     default:
       return false;
   }
@@ -40,16 +37,12 @@ export function ownDie(e: Encounter, reactorId: string): HeldRollOffer | null {
   return reactor?.mine && !isCreature(reactor) ? weaponHold(heldOfferOf(reactor)) : null;
 }
 
-/** The die that comes before this window, or `null` when the window opens as any other. `attackSpell` is the key of the
- * readied spell known to be an attack. A readied window whose own sheet asks the die, as its release's, opens. */
-export function dieBeforeWindow(
-  e: Encounter,
-  w: ReactionWindow,
-  attackSpell = '',
-): HeldRollOffer | null {
+/** The die that comes before this window, or `null` when the window opens as any other. A readied window whose own sheet
+ * asks the die, as its release's, opens. */
+export function dieBeforeWindow(e: Encounter, w: ReactionWindow): HeldRollOffer | null {
   const die = ownDie(e, w.reactorId);
   const readied = readiedOfWindow(e, w);
-  if (!die || !needsOwnD20(w.kind, readied?.kind, readied?.actionKey === attackSpell)) {
+  if (!die || !needsOwnD20(w.kind, readied?.kind)) {
     return null;
   }
   const releases = w.kind === ReactionKind.READIED && new ReleaseAsking(readied, w).owns(die, e);

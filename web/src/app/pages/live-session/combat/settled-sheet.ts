@@ -61,7 +61,7 @@ export function givesReleaseWayToDie(
   data: {
     readonly state: CombatState;
     readonly window: Pick<ReactionWindow, 'reactorId'>;
-    readonly readied?: { readonly kind: ReadiedKind; readonly actionKey: string };
+    readonly readied?: { readonly kind: ReadiedKind };
   },
   release: ReleaseAsking,
   stage: () => string,
@@ -72,8 +72,7 @@ export function givesReleaseWayToDie(
     if (!unsent) {
       return false;
     }
-    const hits = data.readied?.actionKey === data.state.readiedAttackSpell();
-    if (!needsOwnD20(ReactionKind.READIED, data.readied?.kind, hits)) {
+    if (!needsOwnD20(ReactionKind.READIED, data.readied?.kind)) {
       return false;
     }
     const die = ownDie(e, data.window.reactorId);

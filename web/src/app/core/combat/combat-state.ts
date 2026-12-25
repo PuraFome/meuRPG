@@ -173,8 +173,6 @@ export class CombatState {
   /** Goes up on every `combat_log_changed` and every (re)connection: the log
    * panel reads the log again whenever it changes. */
   readonly logTick = signal(0);
-  /** The key of the player's readied spell that is known to roll to hit (`die-first.ts`). */
-  readonly readiedAttackSpell = signal('');
   /** The latest attack that hurt the player's own character, read from the combat log (the sheet says it as the attack's damage). */
   readonly ownHit = signal<OwnHit | null>(null);
   /** The parts the master took out of a damage, from the combat log (the master's and the attacker's reading carry the reason). */

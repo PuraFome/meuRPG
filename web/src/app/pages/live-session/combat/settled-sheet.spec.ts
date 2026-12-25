@@ -685,15 +685,12 @@ describe('the sheet of a question, when another question comes', () => {
       expect(close).toHaveBeenCalledTimes(1);
     });
 
-    it.each([
-      ['closes the window of a readied spell attack', 'spell:guiding-bolt', 1],
-      ['keeps the window of a readied spell that is no attack', 'spell:magic-missile', 0],
-    ])('%s', async (_, actionKey, closes) => {
+    it('closes the window of a readied spell', async () => {
       const row = create(ReadiedActionSchema, {
         id: 'r1',
         triggerText: 'Quando o zumbi passar pela porta',
         kind: ReadiedKind.SPELL,
-        actionKey,
+        actionKey: 'spell:magic-missile',
         actionNamePt: 'Magia',
         targetCombatantId: 'z1',
         slotLevel: 1,
@@ -706,12 +703,11 @@ describe('the sheet of a question, when another question comes', () => {
         { readied: row, reactorLabel: 'Brisa', asking: new ReleaseAsking(row, window) },
         me({ readied: row }),
       );
-      state.readiedAttackSpell.set('spell:guiding-bolt');
       await s.arrive(
         [window],
         me({ readied: row, heldRollOffer: die(HeldRollKind.WEAPON_ATTACK) }),
       );
-      expect(close).toHaveBeenCalledTimes(closes);
+      expect(close).toHaveBeenCalledTimes(1);
     });
   });
 });

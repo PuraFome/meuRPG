@@ -1468,7 +1468,7 @@ A new question waits while the sheet on screen still asks something: a typed num
 That sheet keeps what was typed in it, and the new question opens when it closes.
 The sheet of a question already answered, or gone, closes when another question waits, and that one opens; with none it stays until "Fechar".
 While a weapon attack of the player's character waits for a question about its die (Lucky, Bardic Inspiration), that question goes first.
-The questions that need a d20 of the character wait for it: a concentration or effect saving throw, a readied weapon or spell attack, an opportunity offer.
+The questions that need a d20 of the character wait for it: a concentration or effect saving throw, a readied weapon or spell, an opportunity offer.
 They open one at a time once the die is answered or gone.
 A sheet on screen that still asks for one of those rolls closes, and is asked again after the die.
 A question with no d20 of the character (Shield, a readied move) opens as any other, and the die's question never opens over it.

@@ -14,7 +14,6 @@ import {
   CombatantSide,
   CoverDegree,
   EncounterStatus,
-  ReadiedKind,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
 import {
   type MineTab,
@@ -37,7 +36,6 @@ import { answerRiderWarned } from './hit-rider/answer-rider';
 import { MasterReleases } from './reaction-queue/master-releases';
 import { type RiderPick } from './hit-rider/hit-rider-card';
 import { heldToOpen } from './held-to-open';
-import { readAttackSpell } from './readied-attack-spell';
 
 /**
  * The combat on the session page (MR-013, E6-01 to E6-16): it picks the
@@ -227,15 +225,6 @@ export class CombatView extends CombatViewItemsDirective {
             this.inspirationHandled.add(held.holdId);
           }
         });
-      }
-    });
-    // A readied spell that is an attack rolls a d20 when released: a held weapon roll goes before its window.
-    effect(() => {
-      const readied = this.own()?.readied;
-      const state = this.state();
-      const campaignId = this.campaignId();
-      if (readied?.kind === ReadiedKind.SPELL) {
-        untracked(() => void readAttackSpell(this.catalog, state, campaignId, readied.actionKey));
       }
     });
     // The master's questions follow the combat: the rolls that wait for their roller sit in the roller's row. The roller reads

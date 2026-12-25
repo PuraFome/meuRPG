@@ -1468,7 +1468,7 @@ Uma pergunta nova espera enquanto a folha na tela ainda pergunta algo: um númer
 Essa folha guarda o que foi digitado nela, e a pergunta nova abre quando ela se fecha.
 A folha de uma pergunta já respondida, ou que sumiu, se fecha quando outra pergunta espera, e essa abre; sem nenhuma, ela fica até "Fechar".
 Enquanto um ataque com arma do personagem do jogador espera uma pergunta sobre o seu dado (Sortudo, Inspiração de Bardo), essa pergunta vem primeiro.
-As perguntas que pedem um d20 do personagem esperam por ela: o teste de resistência de concentração ou de efeito, o ataque preparado com arma ou magia, a oferta de ataque de oportunidade.
+As perguntas que pedem um d20 do personagem esperam por ela: o teste de resistência de concentração ou de efeito, a arma ou a magia preparada, a oferta de ataque de oportunidade.
 Elas abrem uma por vez quando a pergunta do dado é respondida ou some.
 Uma folha na tela que ainda pede uma dessas rolagens se fecha, e a pergunta volta a ser feita depois do dado.
 Uma pergunta sem d20 do personagem (Escudo Arcano, um movimento preparado) abre como qualquer outra, e a pergunta do dado nunca abre por cima dela.

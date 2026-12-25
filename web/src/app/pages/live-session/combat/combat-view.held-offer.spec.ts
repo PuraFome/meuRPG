@@ -15,11 +15,7 @@ import {
   ReadiedKind,
   ReadiedStatus,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
-import {
-  AttackKind,
-  SpellAttackType,
-  TurnOptionsSchema,
-} from '../../../../gen/meurpg/rules/v1/rules_pb';
+import { AttackKind, TurnOptionsSchema } from '../../../../gen/meurpg/rules/v1/rules_pb';
 import { combatant, encounter, reactionWindow } from '../../../core/combat/combat-testing';
 import { PHONE_QUERY } from '../../../shared/map-view/media-query';
 import { settle } from '../../../../test-settle';
@@ -119,12 +115,8 @@ const turn = () => ({
 });
 const answer = { attackKey: sword.key, options: turn() };
 
-async function setup(
-  start: ReturnType<typeof enc>,
-  matches: string[],
-  spellDetails?: (key: string) => unknown,
-) {
-  const m = mountCombatView({ enc: start, turnOptions: turn, matches, spellDetails });
+async function setup(start: ReturnType<typeof enc>, matches: string[]) {
+  const m = mountCombatView({ enc: start, turnOptions: turn, matches });
   await settle(m.fixture, 2);
   const shown = () => m.opened.map((o) => o.component);
   const apply = async (next: ReturnType<typeof enc>) => {
@@ -313,18 +305,9 @@ describe.each([
     reactorIsPlayer: true,
   });
 
-  it('opens the window of a readied spell that is no attack while the die is closed', async () => {
+  it('holds back the window of a readied spell while the die is held', async () => {
     const own = readiedSpell('spell:magic-missile');
-    const m = await setup(enc({ ...die, ...own }), matches, () => ({ healBySlotLevel: {} }));
-    await m.close(0, false);
-    await m.apply(enc({ ...die, ...own }, { reactionWindows: [fired] }, 2));
-    expect(m.shown()).toEqual([AttackSheet, ReadiedWindowSheet]);
-  });
-
-  it('holds back the window of a readied spell attack while the die is held', async () => {
-    const own = readiedSpell('spell:guiding-bolt');
-    const ranged = () => ({ attackType: SpellAttackType.RANGED, healBySlotLevel: {} });
-    const m = await setup(enc({ ...die, ...own }), matches, ranged);
+    const m = await setup(enc({ ...die, ...own }), matches);
     await m.close(0, false);
     await m.apply(enc({ ...die, ...own }, { reactionWindows: [fired] }, 2));
     expect(m.shown()).toEqual([AttackSheet]);

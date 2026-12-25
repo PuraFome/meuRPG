@@ -41,12 +41,11 @@ describe('needsOwnD20', () => {
   });
 
   it.each([
-    [ReadiedKind.ATTACK, false, true],
-    [ReadiedKind.SPELL, true, true],
-    [ReadiedKind.SPELL, false, false],
-    [ReadiedKind.MOVE, false, false],
-    [ReadiedKind.OTHER, false, false],
-  ])('a readied action of kind %s, a spell attack %s: %s', (kind, hits, needs) => {
-    expect(needsOwnD20(ReactionKind.READIED, kind, hits)).toBe(needs);
+    [ReadiedKind.ATTACK, true],
+    [ReadiedKind.SPELL, true],
+    [ReadiedKind.MOVE, false],
+    [ReadiedKind.OTHER, false],
+  ])('a readied action of kind %s: %s', (kind, needs) => {
+    expect(needsOwnD20(ReactionKind.READIED, kind)).toBe(needs);
   });
 });
