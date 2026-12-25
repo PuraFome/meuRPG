@@ -980,6 +980,11 @@ message TableCreatureAttack {
   // It wins over attack_bonus_formula.
   // Empty is attack_bonus_formula, or +0 when that is empty too.
   string to_hit = 10;
+  // Optional: what a hit of this attack offers the creature's owner, a push or a pull. The same shape as a
+  // feature's hit_rider: `type` "hit_rider", `forced_move` with `forced_move_ft`, `frequency`, `text_pt`, and
+  // `save_ability` with `ability`. The DC is 8 + the CREATURE's proficiency bonus + the modifier of `ability` in the
+  // creature's own scores. `hit_effect`, `line`, `while` and `when` are refused at their field, under `hit_rider`.
+  TableEffect hit_rider = 11;
 }
 
 // TableCreatureTrait is a trait of a table creature: a name and a text. The app does not read the text;

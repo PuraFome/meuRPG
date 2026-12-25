@@ -9,6 +9,7 @@ import {
   isPull,
   riderButton,
   riderSentence,
+  riderTitle,
   UNNAMED_PLAYER,
 } from '../../../../core/combat/feature-rider-text';
 import { isTableKey, riderOwnerKey } from '../../../../core/content/catalog';
@@ -76,7 +77,7 @@ import type { FeaturePick } from './feature-rider-flow';
           @for (o of offers(); track o.id) {
             <div class="rider__said">
               <p class="rider__text">
-                <strong>{{ lead() }}{{ o.actionNamePt }}</strong>
+                <strong>{{ title(o) }}</strong>
                 @if (table(o)) {
                   &ngsp;<app-table-mark [fromTable]="true" />
                 }
@@ -222,6 +223,8 @@ export class FeatureRiderCard {
   readonly decider = input('');
   /** The name the move goes away from or toward on that card: the attacker's. */
   readonly from = input('');
+  /** The table creature that made the hit: its name is the title, and the move goes away from or toward it. */
+  readonly creature = input('');
   /** A combat without a map: no distance. */
   readonly noMap = input(false);
   readonly busy = input(false);
@@ -248,7 +251,7 @@ export class FeatureRiderCard {
       return `${this.lead()}Acerto em ${this.target()}: ${this.offers().length} efeitos`;
     }
     const suffix = this.suffix() ? `, ${this.suffix()}` : '';
-    return `${this.lead()}${this.offers()[0].actionNamePt} em ${this.target()}${suffix}`;
+    return `${this.title(this.offers()[0])} em ${this.target()}${suffix}`;
   });
   protected readonly icon = computed(() => {
     if (this.several()) {
@@ -282,11 +285,17 @@ export class FeatureRiderCard {
   }
 
   protected table(o: HitRiderOffer): boolean {
-    return isTableKey(riderOwnerKey(o.actionKey));
+    return !this.creature() && isTableKey(riderOwnerKey(o.actionKey));
   }
 
   protected sentence(o: HitRiderOffer): string {
-    return riderSentence(o, this.noMap(), this.from());
+    return riderSentence(o, this.noMap(), this.from(), this.creature());
+  }
+
+  /** A creature's title is the same for whoever reads it: it never takes the player's name. */
+  protected title(o: HitRiderOffer): string {
+    const said = riderTitle(o, this.creature());
+    return this.creature() ? said : `${this.lead()}${said}`;
   }
 
   protected chooses(o: HitRiderOffer): boolean {
