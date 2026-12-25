@@ -1739,6 +1739,7 @@ WITH hold AS (
     FROM hold
     WHERE hold.state = 'dropped' AND w.encounter_id = hold.encounter_id AND w.reactor_id = hold.actor_id
       AND w.kind = 'readied' AND w.status = 'open'
+    RETURNING w.id
 )
 UPDATE opportunity_offers AS o SET answered_at = sqlc.arg(restarted_at)::TIMESTAMPTZ
 FROM hold
