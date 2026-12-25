@@ -7,12 +7,14 @@ One map component, `shared/map-view`, serves the editor, the player's viewer and
 - **The player never receives what is hidden.** Hidden points, tokens, traps and secret doors do not exist on the player's screen, not even drawn grey: the server does not send them and the map component filters again.
 - **State is line, icon and word, never colour alone:** dashed + seal + "Escondido".
 - **The map's marks use the `--mr-map-*` tokens,** which do not follow the theme, like the image.
+- **A move on the map** (`app-move-overlay`: the line, the rings, the X and its label) is `--mr-map-accent` with an edge of `--mr-map-token-surface`, the same in both themes.
 - **A pointer-free path always exists:** the lists "Pontos do mapa" and "Tokens no mapa" (`shared/map-lists`), arrows on a chosen item, a hidden list of positions.
 - **A button the server would refuse is dashed but clickable,** with the reason under it linked by `aria-describedby`.
 
 ## `app-map-view`
 
-- The box has the image's aspect ratio (nothing moves while it loads) and never exceeds about 78% of the screen height.
+- The box has the image's aspect ratio (nothing moves while it loads) and never exceeds `--fm-max-h`, 78 vh by default.
+- **Where it opens** (`openAt`): a screen may give the spot, shown at 2x once; after that the map keeps its place and zoom whatever the tokens do, and `keepInView` slides it, at the same zoom, only when a square is outside the window, until it is one square inside.
 - Points and tokens sit at base points (0 to 10000) as a percentage.
 - Zoom 100% to 400% without a library: wheel around the pointer, two-finger pinch (one finger still scrolls the page), drag to pan, and the 44 px buttons "Reduzir", "Ampliar", "Ajustar à tela" and "Tela cheia" (`aria-pressed`; the browser's full screen, left out where the API does not exist; `FullscreenOverlay` keeps dialogs working). On a phone the buttons sit below the map.
 - Modes: `preview` (still), `view` (pans and zooms, points open), `tokens` (the master drags tokens) and `edit` (drags points).
@@ -45,6 +47,7 @@ The browser draws only what the server sends: each square comes from `GetMapVisi
 One component (`app-fog-map`) serves the player, the master's own map ("Todos") and "Ver como".
 
 - **Inputs of the table screen:** `tools` (default on) draws the zoom, fit and full-screen buttons under the map, and the TV turns it off; the picture is at most `--fm-max-h` tall (78 vh by default) and the TV's card sets it to the height it has, so the legend never leaves the card.
+- **Inputs of a view that moves a token:** `openAt` takes the place of the party's centre on a phone; `chipsAndCaption` (default on) off leaves out the party's chips and "Você vê".
 - **Square states:** Visto (the image as is), Penumbra (25% black), No escuro em cinza (no colour), Já visto (60% black with fine dots, no NPCs, layer marks faded) and Não visto (black). Contrast comes from brightness and texture.
 - **Loading** shows thin still stripes and "Carregando o mapa" only on the first load of a map and player; the party's tokens always show.
 - **Tokens:** the player's own has an `accent` ring and is above the others; creature tokens have the dashed ring.

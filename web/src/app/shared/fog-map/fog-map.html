@@ -42,7 +42,7 @@
     <p class="fm__badge"><mat-icon aria-hidden="true">visibility</mat-icon>{{ badge() }}</p>
   }
 
-  @if (phone() && party().length > 0 && vision() && !empty()) {
+  @if (chipsAndCaption() && phone() && party().length > 0 && vision() && !empty()) {
     <ul class="fm__chips" aria-label="Personagens do grupo: toque para ir até um">
       @for (t of party(); track key(t)) {
         <li>
@@ -81,6 +81,7 @@
           [onlyToken]="onlyToken()"
           [squares]="v.columns"
           [startAt]="startAt()"
+          [openAt]="openAt()"
           [initialOf]="initialOf"
           (pointSelect)="pointSelect.emit($event)"
           (moved)="moved.emit($event)"
@@ -188,7 +189,7 @@
         <app-map-pins-legend [points]="points()" [isMaster]="isMaster()" />
       }
     }
-    @if (caption() && !isMaster()) {
+    @if (chipsAndCaption() && caption() && !isMaster()) {
       @if (offMap()) {
         <p class="fm__caption" data-testid="fog-nothing">
           <mat-icon aria-hidden="true">visibility_off</mat-icon>

@@ -193,6 +193,22 @@ export class TokenMover {
     this.target.set(centerOf(at.col, at.row, this.grid()));
   }
 
+  /**
+   * One square further in a direction (the arrows of a phone): from the destination, or from the anchor's token when none is chosen.
+   * Kept on the map; back on the token's own square, nothing is chosen. Off while a move is on its way, with no grid or no token.
+   */
+  step(direction: Direction): void {
+    const anchor = this.anchor();
+    const info = DIRECTIONS.find((d) => d.id === direction);
+    if (this.busy() || !anchor || !info || !this.hasGrid()) {
+      return;
+    }
+    this.forgetMove();
+    this.direction.set(null);
+    const next = targetAfter(this.target() ?? anchor, info, 1, this.grid());
+    this.target.set(squaresBetween(anchor, next, this.grid()) === 0 ? null : next);
+  }
+
   /** "Mover Tor" / "Mover os 3 juntos": the move the panel set up. */
   async move(): Promise<boolean> {
     const target = this.target();

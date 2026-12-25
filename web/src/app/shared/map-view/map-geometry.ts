@@ -268,6 +268,36 @@ export function focusTransform(
   );
 }
 
+/** One axis of `slideToSquare`: how far to slide so the span `[low, low + cell]` is `cell` inside `[0, room]`; 0 when it is inside already. */
+function slideBy(low: number, cell: number, room: number): number {
+  if (low < 0) {
+    return cell - low;
+  }
+  return low + cell > room ? room - cell - (low + cell) : 0;
+}
+
+/**
+ * `t` slid, at the same zoom, so that the square holding `at` is one square inside the window. A square already wholly in the window
+ * moves nothing; at the image's edge there is no square beyond, and the image stays against the window.
+ */
+export function slideToSquare(
+  t: ViewTransform,
+  at: { xBp: number; yBp: number },
+  grid: { columns: number; rows: number },
+  width: number,
+  height: number,
+): ViewTransform {
+  const cellW = (width * t.scale) / grid.columns;
+  const cellH = (height * t.scale) / grid.rows;
+  const col = Math.min(grid.columns - 1, Math.floor((at.xBp / BP_MAX) * grid.columns));
+  const row = Math.min(grid.rows - 1, Math.floor((at.yBp / BP_MAX) * grid.rows));
+  const dx = slideBy(t.x + col * cellW, cellW, width);
+  const dy = slideBy(t.y + row * cellH, cellH, height);
+  return dx === 0 && dy === 0
+    ? t
+    : clampTransform({ scale: t.scale, x: t.x + dx, y: t.y + dy }, width, height);
+}
+
 export function distance(a: { x: number; y: number }, b: { x: number; y: number }): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
