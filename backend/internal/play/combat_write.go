@@ -808,7 +808,7 @@ func withEndedEffects(c *combatTx, payload any, held int) any {
 	if len(c.endedEffects)+len(c.endedConcentrations)+len(c.endedZones)+len(c.fell) == 0 {
 		return ev
 	}
-	ev.Restore, ev.EndedLines, ev.FollowUps, ev.FollowUpLines = c.endedEffects, c.endedLines, c.followUps, c.followUpLines
+	ev.Restore, ev.EndedLines, ev.FollowUps, ev.FollowUpLines = append(ev.Restore, c.endedEffects...), append(ev.EndedLines, c.endedLines...), c.followUps, c.followUpLines
 	ev.TempCleared, ev.EndedConcentrations, ev.Fell = c.tempCleared, c.endedConcentrations, c.fell
 	ev.EndedZones = c.endedZones
 	return ev
@@ -847,7 +847,7 @@ func (c *combatTx) takeEnded(m endedMark, ev actionEvent) any {
 		}
 		return ev
 	}
-	ev.Restore, c.endedEffects = takeSince(c.endedEffects, m.effects)
+	ev.Restore, c.endedEffects = append(ev.Restore, c.endedEffects[m.effects:]...), slices.Clip(c.endedEffects[:m.effects])
 	ev.EndedLines, c.endedLines = takeSince(c.endedLines, m.lines)
 	ev.FollowUps, c.followUps = takeSince(c.followUps, m.followUps)
 	ev.FollowUpLines, c.followUpLines = takeSince(c.followUpLines, m.followUpLines)
