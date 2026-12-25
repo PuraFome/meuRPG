@@ -567,26 +567,6 @@ func (s *Service) refreshMageArmor(ctx context.Context, c *combatTx, cs []playdb
 	return nil
 }
 
-// casting is the rows of one casting of an effect: they share a group and a source key.
-type casting struct {
-	key, group string
-	rows       []playdb.CombatantState
-}
-
-// castingsOf groups rows by casting, in the order of their first rows.
-func castingsOf(rows []playdb.CombatantState) []*casting {
-	var castings []*casting
-	for _, st := range rows {
-		i := slices.IndexFunc(castings, func(k *casting) bool { return k.group == conv.OrZero(st.GroupID) && k.key == conv.OrZero(st.SourceKey) })
-		if i < 0 {
-			castings = append(castings, &casting{key: conv.OrZero(st.SourceKey), group: conv.OrZero(st.GroupID)})
-			i = len(castings) - 1
-		}
-		castings[i].rows = append(castings[i].rows, st)
-	}
-	return castings
-}
-
 // endEffectRows ends effects: it closes the saving throws they ask, takes the rows away,
 // gives what follows (the lethargy a Velocidade leaves, the web that burns away freeing
 // its prisoners), writes a line for each casting that ended and works out what the
@@ -604,7 +584,7 @@ func (s *Service) endEffectRows(ctx context.Context, c *combatTx, cs []playdb.Co
 		reason = endLeft // the log and the windows know one reason for a leaver
 	}
 	touched := map[string]bool{}
-	for _, k := range castingsOf(rows) {
+	for _, k := range castingsOf(rows, reason == endLeftArea) { // who reads of one that left is its own: a line each
 		if err := s.endCasting(ctx, c, cs, content, k, reason, followUp, touched); err != nil {
 			return err
 		}

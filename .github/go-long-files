@@ -29,7 +29,7 @@ internal/play/combat_spells.go 931
 internal/play/combat_undo.go 1188
 internal/play/combat_view.go 1281
 internal/play/combat_write.go 1289
-internal/play/lasting_effects.go 969
+internal/play/lasting_effects.go 949
 internal/play/link/link.go 1280
 internal/play/revivify.go 839
 internal/play/scene.go 1409

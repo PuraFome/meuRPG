@@ -171,3 +171,25 @@ func (f *castFlow) endOnCast(ctx context.Context) error {
 	}
 	return f.s.endOnSpellCast(ctx, f.c, f.caster, f.sp.FeatureSummon)
 }
+
+// casting is the rows of one casting of an effect: they share a group and a source key.
+type casting struct {
+	key, group string
+	rows       []playdb.CombatantState
+}
+
+// castingsOf groups rows by casting, in the order of their first rows; apart gives each creature its own group.
+func castingsOf(rows []playdb.CombatantState, apart bool) []*casting {
+	var castings []*casting
+	for _, st := range rows {
+		i := slices.IndexFunc(castings, func(k *casting) bool {
+			return k.group == conv.OrZero(st.GroupID) && k.key == conv.OrZero(st.SourceKey) && (!apart || k.rows[0].CombatantID == st.CombatantID)
+		})
+		if i < 0 {
+			castings = append(castings, &casting{key: conv.OrZero(st.SourceKey), group: conv.OrZero(st.GroupID)})
+			i = len(castings) - 1
+		}
+		castings[i].rows = append(castings[i].rows, st)
+	}
+	return castings
+}

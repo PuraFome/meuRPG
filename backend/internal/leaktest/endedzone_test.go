@@ -2,6 +2,7 @@ package leaktest
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
@@ -132,6 +133,43 @@ func TestAHiddenCreatureLeavingAWebTellsThePlayersNothing(t *testing.T) {
 	events := z.endAndCollect(watchers)
 	for _, p := range players {
 		requireClean(t, p.name, "the stream of the move and its undo", bytesOf(events[p]), needles)
+	}
+}
+
+// A character and a monster held by a web leave it in one change: the character's player reads the line of their own, and
+// no line of the end that they read names the monster.
+func TestACharacterAndAMonsterLeavingAWebAtOnceEachHaveTheirLine(t *testing.T) {
+	z := newZoneTable(t, false)
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("%v", r)
+		}
+	}()
+	z.untilTurn(z.wizardC)
+	z.forceMove(z.warlockC, foeCol+1, foeRow)
+	z.cast(z.ana, z.wizardC, "spell:web", 2, foeCol, foeRow)
+	// The warlock is put outside with no change of the combat, so the monster's move judges both at once.
+	if _, err := z.pool.Exec(t.Context(), `UPDATE combatants SET grid_col = $2, grid_row = $3 WHERE id = $1`, z.warlockC, warlockCol, warlockRow); err != nil {
+		t.Fatalf("move the warlock out: %v", err)
+	}
+	z.forceMove(z.foeC, foeCol, foeRow+6)
+	if z.leftAreaLines(z.foeC)+z.leftAreaLines(z.warlockC) == 0 {
+		t.Fatal("the master reads no line of an end: the row proves nothing")
+	}
+	var mine []string
+	for _, r := range z.combatLog(z.caio, 0).GetRounds() {
+		for _, en := range r.GetEntries() {
+			if en.GetEffect().GetReason() == "left_area" {
+				mine = append(mine, jsonOf(en))
+			}
+		}
+	}
+	if len(mine) == 0 {
+		t.Fatal("Caio reads no line of the end of his own character")
+	}
+	requireClean(t, z.caio.name, "the lines of the end", strings.Join(mine, "\n"), []string{z.foeName, z.foeC})
+	if z.leftAreaLines(z.foeC) == 0 || z.leftAreaLines(z.warlockC) == 0 {
+		t.Error("the master lacks the line of one of the two")
 	}
 }
 
