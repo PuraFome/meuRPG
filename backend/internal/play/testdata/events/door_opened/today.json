@@ -1803,6 +1803,11 @@
     "x"
   ],
   "rule_breaker_id": "x",
+  "own_before": {
+    "x": [
+      "x"
+    ]
+  },
   "ended_holds": [
     {
       "GrappledID": "x",

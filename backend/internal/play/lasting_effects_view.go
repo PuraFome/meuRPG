@@ -122,7 +122,7 @@ func (ev *effectViewer) conditionHidden(who playdb.Combatant, cond string) bool 
 	if ev.v.master || ev.v.owns(who) {
 		return false
 	}
-	if !slices.Contains(manualConditions(who), cond) { // one that stands by itself is read as if no effect gave it
+	if slices.Contains(who.EffectConditions, cond) && !slices.Contains(manualConditions(who), cond) { // one that stands by itself is read as if no effect gave it
 		for _, st := range effectsOn(statesOf(ev.d.states), who.ID) {
 			if slices.Contains(st.ConditionKeys, cond) && st.PlayerVisible && st.Audience == "all" && !slices.Contains(ownerOnlyConditions, cond) {
 				return false

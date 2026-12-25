@@ -779,7 +779,8 @@ The advantages on saving throws that hold against one kind of source (racial one
 The master sets a combatant's conditions and ends concentration; a player ends only the concentration of their own character.
 A condition with two sources (an effect and a mark of the master, a trap, a hold, a shove, a familiar's sight) ends with the last of them.
 The others read a condition that also stands by itself as if no effect gave it, and the master's list shows both cards, where ending "Do mestre" takes the mark alone.
-Taking a condition off the list ends every source of it, and so do standing up (Prone) and a cure.
+Taking a condition off the master's list ends every source of it.
+Standing up (Prone) and a cure take the condition off and end no effect: an effect that gives it puts it back while it lasts.
 Everyone who sees a combatant reads that it is concentrating.
 The master and the combatant's own player read the name of the spell.
 The others read the name of the party's and not of an enemy's, until the master chooses for that combatant.

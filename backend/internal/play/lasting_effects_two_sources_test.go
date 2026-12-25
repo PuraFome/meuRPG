@@ -16,9 +16,10 @@ import (
 // with the last of them. These tests need the database (MEURPG_TEST_DATABASE_URL).
 
 const (
-	proneCondition    = "condition:prone"
-	grappledCondition = "condition:grappled"
-	blindedCondition  = "condition:blinded"
+	proneCondition     = "condition:prone"
+	grappledCondition  = "condition:grappled"
+	blindedCondition   = "condition:blinded"
+	paralyzedCondition = "condition:paralyzed"
 )
 
 // ownOf is the conditions of the combatant that stand by themselves and that an effect gives too, as stored.
@@ -136,22 +137,31 @@ func TestEndingTheEffectOfAStandingConditionSaysNothingOfTheCondition(t *testing
 	e := a.castersFight(t, 1)
 	a.setConditions(t, e, "Goblin", restrainedCondition)
 	effect := a.giveByEffect(t, e, restrainedCondition, "Goblin")
-	since := a.log(t, a.master, e).GetLastSeq()
+	before := entryIDs(a.log(t, a.master, e))
 	a.endByID(t, e, effect)
 	a.wantHas(t, "after the effect", "Goblin", restrainedCondition, true)
-	res, err := a.master.combat.ListCombatLog(t.Context(), connect.NewRequest(&playv1.ListCombatLogRequest{CampaignId: a.campaignID, EncounterId: e.GetId(), SinceSeq: since}))
-	if err != nil {
-		t.Fatalf("ListCombatLog(since %d) error = %v", since, err)
-	}
 	var kinds []playv1.CombatLogKind
-	for _, r := range res.Msg.GetRounds() {
+	for _, r := range a.log(t, a.master, e).GetRounds() {
 		for _, line := range r.GetEntries() {
-			kinds = append(kinds, line.GetKind())
+			if !slices.Contains(before, line.GetId()) {
+				kinds = append(kinds, line.GetKind())
+			}
 		}
 	}
 	if !slices.Equal(kinds, []playv1.CombatLogKind{playv1.CombatLogKind_COMBAT_LOG_KIND_EFFECT}) {
 		t.Errorf("the lines of the end = %v, want the effect's alone", kinds)
 	}
+}
+
+// entryIDs are the IDs of the lines of the log.
+func entryIDs(log *playv1.ListCombatLogResponse) []string {
+	var ids []string
+	for _, r := range log.GetRounds() {
+		for _, line := range r.GetEntries() {
+			ids = append(ids, line.GetId())
+		}
+	}
+	return ids
 }
 
 // A shove and a grapple over an effect's condition are sources of their own.
@@ -270,9 +280,18 @@ func TestAConditionOfTwoEffectsStaysUntilTheSecondEnds(t *testing.T) {
 	t.Parallel()
 	a := newCasters(t)
 	e := a.castersFight(t, 1)
-	first, second := a.giveByEffect(t, e, restrainedCondition, "Goblin"), a.giveByEffect(t, e, "spell:web", "Goblin")
+	first, second := a.giveByEffect(t, e, paralyzedCondition, "Goblin"), a.giveByEffect(t, e, "spell:hold-person", "Goblin")
+	given := 0
+	for _, card := range byLabel(t, a.get(t, a.master), "Goblin").GetEffects() {
+		if key := card.GetSourceKey(); key == paralyzedCondition || key == "spell:hold-person" {
+			given++
+		}
+	}
+	if given != 2 {
+		t.Fatalf("the Goblin has %d of the two effects, want both", given)
+	}
 	a.endByID(t, e, first)
-	a.wantHas(t, "after the first", "Goblin", restrainedCondition, true)
+	a.wantHas(t, "after the first", "Goblin", paralyzedCondition, true)
 	a.endByID(t, e, second)
-	a.wantHas(t, "after the second", "Goblin", restrainedCondition, false)
+	a.wantHas(t, "after the second", "Goblin", paralyzedCondition, false)
 }

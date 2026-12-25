@@ -1,7 +1,9 @@
 package leaktest
 
 import (
+	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -38,7 +40,7 @@ func (rt *rollsTable) endOnShrub(effectID string) {
 func (rt *rollsTable) shrubCard() string {
 	res := must(rt.master.lasting.ListLastingEffects(rt.t.Context(), rq(&playv1.ListLastingEffectsRequest{CampaignId: rt.campaign, EncounterId: rt.encounter.GetId()})))
 	for _, card := range res.GetEffects() {
-		if card.GetOriginPt() == "Do mestre" && card.GetSourceKey() == sharedCondition && slices.Contains(card.GetTargetIds(), rt.ids["Arbusto"]) {
+		if card.GetOriginPt() == "Do mestre" && strings.HasPrefix(card.GetId(), "loose:") && card.GetSourceKey() == sharedCondition && slices.Contains(card.GetTargetIds(), rt.ids["Arbusto"]) {
 			return card.GetId()
 		}
 	}
@@ -53,6 +55,23 @@ func (rt *rollsTable) wantSameReads(when string, got, want map[string]string) {
 			rt.t.Errorf("%s: %s = %s\nwant %s", when, what, got[what], w)
 		}
 	}
+}
+
+// withoutLog is the table screen's answer with its log left out.
+func withoutLog(t *testing.T, screen string) string {
+	t.Helper()
+	var all map[string]any
+	if err := json.Unmarshal([]byte(screen), &all); err != nil {
+		t.Fatalf("read the table screen: %v", err)
+	}
+	if fight, ok := all["combat"].(map[string]any); ok {
+		delete(fight, "log")
+	}
+	body, err := json.Marshal(all)
+	if err != nil {
+		t.Fatalf("write the table screen: %v", err)
+	}
+	return string(body)
 }
 
 func TestAHiddenEffectOverAVisibleConditionChangesNothingPlayersRead(t *testing.T) {
@@ -77,11 +96,10 @@ func TestAVisibleSourceThatEndsFirstLeavesWhatTheHiddenEffectAloneReads(t *testi
 			rt.endOnShrub(rt.shrubCard())
 		}
 		reads := rt.playersRead(t, rt.encounter.GetId())
-		for what := range reads { // the log keeps the lines of the mark, which everyone saw being made
-			if what == labelToren+" log" || what == labelPens+" log" || what == "table screen" {
-				delete(reads, what)
-			}
-		}
+		// The logs keep the lines of the mark, which everyone saw being made.
+		delete(reads, labelToren+" log")
+		delete(reads, labelPens+" log")
+		reads["table screen"] = withoutLog(t, reads["table screen"])
 		return reads
 	}
 	alone, ended := encounterReads(t, false), encounterReads(t, true)

@@ -76,7 +76,11 @@ func applyGrapple(ctx context.Context, c *combatTx, grappler, target playdb.Comb
 	if byHold {
 		given = append(given, condRestrained)
 	}
-	if err := writeConditions(ctx, c, &target, conditions, given, nil); err != nil {
+	var taken []string
+	if old.Restrained && !byHold { // the restraint of the grip this one replaces ends with it
+		taken = []string{condRestrained}
+	}
+	if err := writeConditions(ctx, c, &target, conditions, given, taken); err != nil {
 		return err
 	}
 	cs, err := listCombatants(ctx, c) // the feet are between the spaces the two hold, mounts included

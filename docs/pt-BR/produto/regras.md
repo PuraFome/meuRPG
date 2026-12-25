@@ -777,6 +777,10 @@ Uma criatura invisível contornada pelo Fogo das Fadas não ganha nada por estar
 O esconderijo de uma criatura contornada continua contando.
 As vantagens em testes de resistência que valem contra um tipo de fonte (as raciais: a Bravura do halfling contra ficar amedrontado, o Ancestral Feérico do elfo contra ficar enfeitiçado, a Esperteza Gnômica do gnomo em testes de Inteligência, Sabedoria e Carisma contra magia, a Resiliência Anã do anão contra veneno; e as de uma característica da mesa ou de um item mágico, como o Manto de resistência a magia contra magia) se aplicam sozinhas quando o app sabe contra o que é o teste: o de uma magia (magia, e veneno, encanto ou medo quando a magia causa ou impõe), o de um efeito que dura (magia, se for de uma magia, mais o que o efeito dá) e o de uma armadilha (veneno, encanto, medo), e o cartão da rolagem diz qual característica ou item dá a vantagem. Um teste sem fonte conhecida (o de concentração, um teste que o mestre pede) mantém o lembrete da ficha, e o mestre decide.
 O mestre define as condições de um combatente e encerra a concentração; o jogador encerra só a concentração do próprio personagem.
+Uma condição com duas fontes (um efeito e uma marca do mestre, uma armadilha, uma imobilização, um empurrão, a visão de um familiar) acaba com a última delas.
+Os demais leem uma condição que também se sustenta sozinha como se nenhum efeito a desse, e a lista do mestre mostra os dois cartões, em que encerrar "Do mestre" tira só a marca.
+Tirar uma condição da lista do mestre encerra todas as fontes dela.
+Levantar-se (Derrubado) e uma cura tiram a condição e não encerram nenhum efeito: um efeito que a dá a devolve enquanto durar.
 Quem vê um combatente lê que ele está concentrando.
 O mestre e o jogador do próprio combatente leem o nome da magia.
 Os demais leem o nome se ele é do grupo e não o leem se é inimigo, até o mestre escolher para aquele combatente.

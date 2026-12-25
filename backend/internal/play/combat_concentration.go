@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/conditions"
 	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -142,6 +143,7 @@ func (s *Service) putConditions(ctx context.Context, c *combatTx, who *playdb.Co
 	fell := false
 	if own != nil { // the master's list: no immunity is asked, and no mount save, as for a Prone he marks
 		list = withFall(who.Conditions, list)
+		given = append(given, conditions.Without(list, who.Conditions)...) // what he marks is a source of its own
 	} else if list, fell, err = c.fallFor(ctx, *who, list); err != nil {
 		return err
 	}
