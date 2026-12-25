@@ -43,9 +43,10 @@ import { ReleaseSheets } from './release-sheets';
 /**
  * Every sheet and dialog the combat screen opens for the player or the master. What each is handed is built by pure
  * functions next to the sheet (`attack-sheet-data.ts`, `cast-sheet-data.ts`); this class opens the attack and the cast
- * sheets, and the other sheets live in the classes it builds: `ReactionSheets` (the reactions and the opportunity
- * attacks) and `ActionSheets` (the dialogs of one purpose). It keeps what the screen must know about the attack sheet
- * (a held roll's question waits for it) and the held rolls whose sheet already opened by itself.
+ * sheets, and the other sheets live in the classes it builds: `ReactionSheets` (the reaction windows),
+ * `OpportunitySheets` (the opportunity attacks) and `ActionSheets` (the dialogs of one purpose). It keeps what the screen
+ * must know about the attack sheet (a held roll's question waits for it) and the held rolls whose sheet already opened by
+ * itself.
  */
 export class CombatSheets {
   /** The attack sheet is on screen: it is the one that gets the answer of its own roll. */
@@ -140,8 +141,8 @@ export class CombatSheets {
     );
     trackOpen(
       this.attackOpen,
-      // The monk's throw back is part of the reaction's question.
-      req.catchWindowId ? this.ctx.state().questions.hold(sheet) : sheet,
+      // The monk's throw back is part of the reaction's question, and a held roll's sheet is a question of its own.
+      req.catchWindowId || req.held ? this.ctx.state().questions.hold(sheet) : sheet,
       {
         complete: () => {
           if (req.catchWindowId) {

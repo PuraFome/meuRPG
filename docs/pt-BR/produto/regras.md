@@ -1467,6 +1467,7 @@ O jogador tem uma pergunta na tela por vez: uma janela de reação, uma oferta d
 Uma pergunta nova espera enquanto a folha na tela ainda pergunta algo: um número digitado, uma escolha, uma chamada a caminho, o arremesso de volta do monge, uma rolagem que espera uma pergunta ou um dano ainda por rolar.
 Essa folha guarda o que foi digitado nela, e a pergunta nova abre quando ela se fecha.
 A folha de uma pergunta já respondida, ou que sumiu, se fecha quando outra pergunta espera, e essa abre; sem nenhuma, ela fica até "Fechar".
+Quando o ataque que responde uma oferta espera uma pergunta sobre o seu dado (Sortudo, Inspiração de Bardo), essa é a pergunta feita: a oferta só volta a ser feita se a rolagem for retirada.
 
 | Reação | O que faz (SRD 5.1) |
 | --- | --- |

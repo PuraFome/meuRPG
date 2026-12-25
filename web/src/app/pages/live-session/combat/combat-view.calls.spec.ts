@@ -1131,19 +1131,21 @@ describe('CombatView calls: opportunity attacks', () => {
     expect(opened[2].component).toBe(OpportunitySheet);
   });
 
-  it('does not ask again once the offer was answered or taken back', () => {
-    const { opened, state } = mountCombatView({ enc: withOffer() });
+  it('does not ask again once the offer was answered or taken back', async () => {
+    const { opened, state, fixture } = mountCombatView({ enc: withOffer() });
     opened[0].close({ attackKey: 'scimitar', options: reactorAnswer() });
     state.apply({ ...grid('t', toren(), goblin()), opportunityOffers: [] } as Encounter);
     opened[1].close(true);
+    await settle(fixture);
     expect(opened).toHaveLength(2);
   });
 
-  it('does not ask again when the offer is no longer for this player', () => {
-    const { opened, state } = mountCombatView({ enc: withOffer() });
+  it('does not ask again when the offer is no longer for this player', async () => {
+    const { opened, state, fixture } = mountCombatView({ enc: withOffer() });
     opened[0].close({ attackKey: 'scimitar', options: reactorAnswer() });
     state.apply(withOffer(offer({ forYou: false })));
     opened[1].close(true);
+    await settle(fixture);
     expect(opened).toHaveLength(2);
   });
 

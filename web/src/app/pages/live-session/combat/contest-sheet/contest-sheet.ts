@@ -316,8 +316,9 @@ export class ContestSheet {
   constructor() {
     // A request in the air: Esc and the backdrop do not close the sheet under it.
     effect(() => this.sheet.lock(this.busy()));
-    // The player is choosing or rolling: nothing opens over it. Once started, the winner's choice is the question; the
-    // wait and the result ask nothing.
+    // Choosing and rolling are the player's own action: the sheet takes the screen only with a call on its way or a roll
+    // held for a question. Once started it holds the screen, asking the winner's choice; the wait and the result ask
+    // nothing, and give way.
     const own = () => this.stage() === 'target' || this.stage() === 'roll';
     const asks = () => this.busy() || !!this.held.offer() || this.stage() === 'choice';
     holdsQuestionWhile(this.data.state, () => !own() || asks());

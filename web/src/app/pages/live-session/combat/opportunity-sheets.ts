@@ -1,11 +1,13 @@
 import { signal, untracked } from '@angular/core';
 import type { Observable } from 'rxjs';
 import {
+  type Encounter,
   EncounterStatus,
   type GetTurnOptionsResponse,
   type OpportunityOffer,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { offersToAnswer, reactorAttacks } from '../../../core/combat/opportunity';
+import { heldOfferOf, weaponHold } from '../../../core/held-rolls/held-roll-offer';
 import { tradesOf } from '../../../core/combat/power-attack-trade';
 import { isPlayer } from '../../../core/combat/combat-view';
 import { openSheet } from '../../../shared/sheet/sheet-host';
@@ -35,13 +37,25 @@ export class OpportunitySheets {
     private readonly onHeld: (holdId: string) => void,
   ) {}
 
-  /** The first offer this player has not been asked about. */
+  /** The attack that answers the offer waits for a question about its die (Lucky, Bardic Inspiration): that question is
+   * the one asked, and the server takes no other answer to the offer. A roll taken back frees the offer. */
+  private rollHeld(e: Encounter, offer: OpportunityOffer): boolean {
+    const reactor = e.combatants.find((c) => c.id === offer.reactorId);
+    const hold = reactor ? weaponHold(heldOfferOf(reactor)) : null;
+    return (
+      !!hold &&
+      hold.targetId === offer.moverId &&
+      offer.attacks.some((a) => a.key === hold.attackKey)
+    );
+  }
+
+  /** The first offer this player has not been asked about, and can answer now. */
   private nextOffer(): OpportunityOffer | undefined {
     const e = this.ctx.encounter();
     if (this.ctx.isMaster() || !e || e.status !== EncounterStatus.ACTIVE) {
       return undefined;
     }
-    return offersToAnswer(e).find((o) => !this.offersHandled.has(o.id));
+    return offersToAnswer(e).find((o) => !this.offersHandled.has(o.id) && !this.rollHeld(e, o));
   }
 
   /** An offer the player answers opens its prompt by itself (E9-13), one at a time. Call it from an effect. */

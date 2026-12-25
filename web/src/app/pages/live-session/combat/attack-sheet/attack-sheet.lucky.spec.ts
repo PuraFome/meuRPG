@@ -293,6 +293,25 @@ describe('AttackSheet: the halfling’s Lucky question, "Tirou 1: rolar de novo?
   // A hold of its own: the page remembers which questions this browser answered, across specs.
   const masterHold = create(HeldRollOfferSchema, { ...lucky, holdId: 'hold-master' });
 
+  it('opened at the question, gives way to the next question only once the question is answered', async () => {
+    const { el, state, settle, button } = open({ held: { offer: lucky, targetLabel: 'Goblin' } });
+    let waits = false;
+    state.questions.source('window', () => waits);
+    answerHeldRoll.mockImplementation(() =>
+      Promise.resolve(heldAttackAnswer(resolved(state, null))),
+    );
+    const close = vi.mocked(TestBed.inject(MatDialogRef).close);
+    const changed = () => encounter({ currentCombatantId: 'p', combatants: [pipo, goblin] });
+    waits = true;
+    state.apply({ ...changed(), revision: 2 });
+    await settle();
+    expect(close).not.toHaveBeenCalled();
+    button('Ficar com o 1')!.click();
+    await settle();
+    expect(flat(el)).toContain('Errou');
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
   it('drops the question and says the master answered when the combat no longer carries it', async () => {
     const { fixture, el, state, settle, button } = open({
       held: { offer: masterHold, targetLabel: 'Goblin' },

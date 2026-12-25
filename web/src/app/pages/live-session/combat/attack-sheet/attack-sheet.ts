@@ -305,8 +305,10 @@ export class AttackSheet {
 
   constructor() {
     const { s } = this;
-    // An attack that answers a question (an opportunity offer, the monk's throw back) gives way once it is over.
-    if (this.data.opportunity ? !this.data.opportunity.byMaster : !!this.data.catchWindowId) {
+    // An attack that answers a question (an opportunity offer, the monk's throw back, a held roll) gives way once it is
+    // over.
+    const { opportunity, catchWindowId, held } = this.data;
+    if (opportunity ? !opportunity.byMaster : !!catchWindowId || !!held) {
       givesWayWhenSettled({ close: () => this.close() }, this.data.state, () => this.settled());
     }
     this.question.ask(this.data.held?.offer);

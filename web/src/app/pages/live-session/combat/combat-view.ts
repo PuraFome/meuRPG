@@ -35,6 +35,7 @@ import { openAddCombatants } from './add-combatants';
 import { answerRiderWarned } from './hit-rider/answer-rider';
 import { MasterReleases } from './reaction-queue/master-releases';
 import { type RiderPick } from './hit-rider/hit-rider-card';
+import { heldToOpen } from './held-to-open';
 
 /**
  * The combat on the session page (MR-013, E6-01 to E6-16): it picks the
@@ -205,29 +206,23 @@ export class CombatView extends CombatViewItemsDirective {
       this.sheets.reactions.openOwn(e, own);
     });
     // A roll held for a question, Lucky or Bardic Inspiration (the player read the screen again, or left the sheet): the
-    // question opens by itself, once.
+    // question opens by itself, once, and like every question waits for the screen (`state.questions`).
     effect(() => {
-      const e = this.encounter();
-      const offer = this.ownHeld();
-      // The turn options arrive after the combat: the question opens when its attack is in them.
-      const ready = this.options() !== null;
-      // While an attack sheet is open it is the one that gets the answer of its own roll, and while a readied window's sheet
-      // is open it asks the question of its own release.
-      if (
-        this.isMaster() ||
-        !e ||
-        !offer ||
-        !ready ||
-        this.attackSheetOpen() ||
-        this.sheets.reactions.asksHeld(this.own()?.id ?? '', offer) ||
-        e.status !== EncounterStatus.ACTIVE
-      ) {
-        return;
-      }
-      if (!this.inspirationHandled.has(offer.holdId)) {
+      const { questions } = this.state();
+      const toOpen = () =>
+        heldToOpen(this.ownHeld(), {
+          sheets: this.sheets,
+          isMaster: this.isMaster(),
+          encounter: this.encounter(),
+          ownId: this.own()?.id ?? '',
+          options: this.options(),
+        });
+      questions.source('held', () => !!toOpen());
+      const held = toOpen();
+      if (held && !questions.onScreen()) {
         untracked(() => {
           if (this.openHeldRoll()) {
-            this.inspirationHandled.add(offer.holdId);
+            this.inspirationHandled.add(held.holdId);
           }
         });
       }

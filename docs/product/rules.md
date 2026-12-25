@@ -1467,6 +1467,7 @@ A player has one question on screen at a time: a reaction window, an opportunity
 A new question waits while the sheet on screen still asks something: a typed number, a choice, a call on its way, the monk's throw back, a roll held for a question or a damage still to roll.
 That sheet keeps what was typed in it, and the new question opens when it closes.
 The sheet of a question already answered, or gone, closes when another question waits, and that one opens; with none it stays until "Fechar".
+When the attack that answers an offer waits for a question about its die (Lucky, Bardic Inspiration), that question is the one asked: the offer is not asked until the question is answered, and it comes back if the roll is taken back.
 
 | Reaction | What it does (SRD 5.1) |
 | --- | --- |

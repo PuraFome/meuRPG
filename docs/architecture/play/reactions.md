@@ -363,7 +363,15 @@ With no other question it stays until "Fechar".
 A window or an offer already opened does not count as waiting, also when the player closed its sheet.
 A sheet is not settled while it has a question to answer, a call on its way, the monk's throw back, a roll held for a question or a damage still to roll (`combat/settled-sheet.ts`).
 The sheets a player opens for their own action are not questions, except the attack that answers an offer or throws back a missile.
+A contest's sheet is the player's own action while they choose and roll, and takes the screen only with a call on its way or a roll held for a question.
+From then on it holds the screen and gives way when it has nothing left to ask: the winner's choice, the contest's result, a Hide once made, a Help once done (`combat/settled-sheet.ts`, `holdsQuestionWhile`).
 An offer whose attack sheet closes without a roll is asked again.
+
+A roll held for a question (Lucky, Bardic Inspiration) is a question too.
+Its sheet opens by itself once (`combat/combat-view.ts`), waits while another question is on screen, and holds the screen.
+Closed without an answer, it is reached again from the page's button.
+While the attack that answers an offer is held, the held roll is the question and the offer is not asked: the server takes no other answer to it (`mustOfferNotBeHeld`).
+An offer that is still pending once the held roll is gone is asked again.
 
 ## The automatic pass (client side)
 
