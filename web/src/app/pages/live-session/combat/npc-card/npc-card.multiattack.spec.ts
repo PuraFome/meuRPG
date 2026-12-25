@@ -92,6 +92,8 @@ function optionsOf(names: [string, string][], per: number, left: number, off?: O
 
 type Off = 'ACTION_USED' | 'ATTACKS_USED';
 
+const rollAttack = vi.fn(async () => ({ encounter: undefined, roll: {}, pending: null }));
+
 async function open(
   block: Creature | null,
   names: [string, string][],
@@ -110,7 +112,7 @@ async function open(
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
-      { provide: CombatClient, useValue: fakeCombatClient({}) },
+      { provide: CombatClient, useValue: fakeCombatClient({ rollAttack }) },
       { provide: CreaturesClient, useValue: { statBlock } },
     ],
   });
@@ -290,5 +292,159 @@ describe("NpcCard: the creature's Multiattack", () => {
       expect(button(root, 'Encerrar os ataques')).toBeUndefined();
       expect(root.querySelector('app-roll-picker')).not.toBeNull();
     }
+  });
+});
+
+const gargoyle = (): Creature => bear(); // bite and claws in one routine, like the brown and the black bear
+const PAIR: [string, string][] = [
+  ['basic:0', 'Mordida'],
+  ['basic:1', 'Garras'],
+];
+type Fixture = Awaited<ReturnType<typeof open>>['fixture'];
+
+const chosen = (root: HTMLElement) =>
+  root.querySelector<HTMLInputElement>('input[name="npc-attack"]:checked')?.value;
+
+/** The attack rows of the card, tapped as the master would. */
+async function pick(fixture: Fixture, key: string) {
+  const root = fixture.nativeElement as HTMLElement;
+  root.querySelector<HTMLInputElement>(`input[name="npc-attack"][value="${key}"]`)!.click();
+  await settle(fixture);
+}
+
+async function roll(fixture: Fixture) {
+  const card = fixture.componentInstance as unknown as { rollApp(): Promise<void> };
+  await card.rollApp();
+  await settle(fixture);
+}
+
+/** What the server says after: the options with what is left, and then the log. */
+async function counted(fixture: Fixture, names: [string, string][], per: number, left: number) {
+  fixture.componentRef.setInput('options', optionsOf(names, per, left));
+  await settle(fixture);
+}
+
+async function logged(fixture: Fixture, keys: string[]) {
+  fixture.componentRef.setInput('attacksLogged', keys);
+  await settle(fixture);
+}
+
+describe('NpcCard: the next attack of the routine', () => {
+  it('the gargoyle bites and the card has Garras chosen, before the log arrives and after it', async () => {
+    const { fixture, root } = await open(gargoyle(), PAIR, 2, 2);
+    expect(chosen(root)).toBe('basic:0');
+    await roll(fixture);
+    await counted(fixture, PAIR, 2, 1);
+    expect(chosen(root)).toBe('basic:1');
+    await logged(fixture, ['basic:0']);
+    expect(chosen(root)).toBe('basic:1');
+    expect(text(root)).toContain('1 de 2 ataques feitos');
+  });
+
+  it('keeps the same attack until its count is done', async () => {
+    const claws = create(CreatureSchema, {
+      actions: [
+        act('Multiattack', 'Ataques múltiplos', false, [[part('Claws', 2), part('Bite')]]),
+        act('Claws', 'Garras', true),
+        act('Bite', 'Mordida', true),
+      ],
+    });
+    const { fixture, root } = await open(claws, PAIR, 3, 3);
+    expect(chosen(root)).toBe('basic:1');
+    await logged(fixture, ['basic:1']);
+    await counted(fixture, PAIR, 3, 2);
+    expect(chosen(root)).toBe('basic:1');
+    await logged(fixture, ['basic:1', 'basic:1']);
+    await counted(fixture, PAIR, 3, 1);
+    expect(chosen(root)).toBe('basic:0');
+  });
+
+  it('a choice made by hand stands until that attack is rolled, then the card goes on', async () => {
+    const { fixture, root } = await open(gargoyle(), PAIR, 2, 2);
+    await pick(fixture, 'basic:1');
+    await counted(fixture, PAIR, 2, 2);
+    expect(chosen(root)).toBe('basic:1');
+    await roll(fixture);
+    await counted(fixture, PAIR, 2, 1);
+    expect(chosen(root)).toBe('basic:0');
+  });
+
+  it('an undo gives the part back', async () => {
+    const { fixture, root } = await open(gargoyle(), PAIR, 2, 2);
+    await roll(fixture);
+    await counted(fixture, PAIR, 2, 1);
+    TestBed.inject(CombatUndone).mark();
+    await settle(fixture);
+    await counted(fixture, PAIR, 2, 2);
+    expect(chosen(root)).toBe('basic:0');
+  });
+
+  it('after a reload the log says what was made; with no log yet, the first part', async () => {
+    const { fixture, root } = await open(gargoyle(), PAIR, 2, 1);
+    expect(chosen(root)).toBe('basic:0');
+    await logged(fixture, ['basic:0']);
+    expect(chosen(root)).toBe('basic:1');
+    expect(text(root)).toContain('1 de 2 ataques feitos');
+  });
+
+  it('a step that took the place of an attack is not counted as made', async () => {
+    const { fixture, root } = await open(gargoyle(), PAIR, 2, 2);
+    fixture.componentRef.setInput('options', optionsOf(PAIR, 2, 1, undefined, 1));
+    await settle(fixture);
+    expect(chosen(root)).toBe('basic:0');
+  });
+
+  it('a new turn starts at the first part, with no hand choice left', async () => {
+    const { fixture, root } = await open(gargoyle(), PAIR, 2, 1);
+    await logged(fixture, ['basic:0']);
+    await pick(fixture, 'basic:1');
+    const npc = combatant({ id: 'npc', label: 'Gárgula', bestiaryCreatureKey: 'monster:gargoyle' });
+    fixture.componentRef.setInput('encounter', encounter({ combatants: [npc], round: 2 }));
+    await logged(fixture, []);
+    await counted(fixture, PAIR, 2, 2);
+    expect(chosen(root)).toBe('basic:0');
+  });
+
+  it('a routine done leaves the choice where it is', async () => {
+    const { fixture, root } = await open(gargoyle(), PAIR, 2, 1);
+    await logged(fixture, ['basic:0']);
+    await roll(fixture);
+    await counted(fixture, PAIR, 2, 0);
+    expect(chosen(root)).toBe('basic:1');
+  });
+
+  it('a choice of routines with the same total goes by the parts of the chosen one', async () => {
+    const either = create(CreatureSchema, {
+      actions: [
+        act('Multiattack', 'Ataques múltiplos', false, [
+          [part('Bite'), part('Claws')],
+          [part('Claws', 2)],
+        ]),
+        act('Bite', 'Mordida', true),
+        act('Claws', 'Garras', true),
+      ],
+    });
+    const { fixture, root } = await open(either, PAIR, 2, 1);
+    await logged(fixture, ['basic:1']);
+    expect(chosen(root)).toBe('basic:0');
+    const card = fixture.componentInstance as unknown as {
+      turn: { routineIdx: { set(i: number): void } };
+    };
+    card.turn.routineIdx.set(1);
+    await settle(fixture);
+    expect(chosen(root)).toBe('basic:1');
+    expect(text(root)).toContain('1 de 2 ataques feitos');
+  });
+
+  it('a creature without Multiattack keeps the attack chosen', async () => {
+    const plain = create(CreatureSchema, {
+      actions: [act('Bite', 'Mordida', true), act('Claws', 'Garras', true)],
+    });
+    const { fixture, root } = await open(plain, PAIR, 1, 1);
+    await pick(fixture, 'basic:1');
+    await roll(fixture);
+    await logged(fixture, ['basic:1']);
+    await counted(fixture, PAIR, 1, 0);
+    expect(chosen(root)).toBe('basic:1');
   });
 });

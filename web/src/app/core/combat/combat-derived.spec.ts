@@ -1,7 +1,9 @@
 import {
   type Combatant,
+  CombatLogEntrySchema,
   CombatLogKind,
   type CombatLogRound,
+  CombatLogRoundSchema,
   CombatantKind,
   CombatantState,
   CoverDegree,
@@ -10,7 +12,9 @@ import {
   type GetTurnOptionsResponse,
   PendingDamageStatus,
 } from '../../../gen/meurpg/play/v1/combat_pb';
+import { create } from '@bufbuild/protobuf';
 import {
+  attacksLogged,
   coverAgainst,
   creatureTrapNotes,
   deathDueOf,
@@ -334,5 +338,29 @@ describe('unactedPlayerOnTurn', () => {
 
   it('still asks for a conscious character who has not acted, hurt as they are', () => {
     expect(unactedPlayerOnTurn(turn({ state: CombatantState.BADLY_HURT }))).toBe('Toren');
+  });
+});
+
+describe('attacksLogged: the attacks of the one on turn this round', () => {
+  const entry = (key: string, over: object = {}) =>
+    create(CombatLogEntrySchema, { kind: CombatLogKind.ATTACK, actorId: 'npc', key, ...over });
+  const rounds = [
+    create(CombatLogRoundSchema, {
+      round: 2,
+      entries: [
+        entry('claws'),
+        entry('reaction', { asReaction: true }),
+        entry('other', { actorId: 'toren' }),
+        entry('action', { kind: CombatLogKind.ACTION }),
+        entry('bite'),
+      ],
+    }),
+    create(CombatLogRoundSchema, { round: 1, entries: [entry('old')] }),
+  ];
+
+  it('keeps the round, newest first, with no reaction and no other actor or kind', () => {
+    expect(attacksLogged(rounds, 2, 'npc')).toEqual(['claws', 'bite']);
+    expect(attacksLogged(rounds, 3, 'npc')).toEqual([]);
+    expect(attacksLogged(rounds, 2, undefined)).toEqual([]);
   });
 });

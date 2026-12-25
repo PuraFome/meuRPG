@@ -35,11 +35,10 @@ import {
   offerMarks,
   opportunityAttacks,
   pendingRollOf,
-  rechargeRolls,
-  stoppedByReaction,
   trapNote,
   unactedPlayerOnTurn,
 } from '../../../core/combat/combat-derived';
+import { actorLogOf } from './combat-actor-log';
 import { cuttingWordsWindowOpen, reactionWait } from '../../../core/combat/reactions';
 import { legendaryLeftLine } from '../../../core/combat/legendary-left';
 import type { CombatantInfo } from './combat-info';
@@ -446,13 +445,11 @@ export abstract class CombatViewDerivedDirective extends CombatViewStateDirectiv
     const e = this.encounter();
     return this.isMaster() && !!e && masterQueue(e).count > 0;
   });
-  /** The newest attack of the one on turn was stopped by the target's Escudo (from the log). */
-  protected readonly reactionStopped = computed(() =>
-    stoppedByReaction(this.log.rounds(), this.subject()?.id),
-  );
-  /** The d6 rolled for the creature on turn at the start of its turn (a Recharge action it had spent), from the log. */
-  protected readonly rechargeRolls = computed(() =>
-    rechargeRolls(this.log.rounds(), this.encounter()?.round, this.subject()?.id),
+  /** What the card of the one on turn reads of the log. */
+  protected readonly actorLog = actorLogOf(
+    () => this.log.rounds(),
+    () => this.encounter()?.round,
+    () => this.subject()?.id,
   );
   /** What a trap did to this player's character this round (E9-08 E), from the combat log. */
   protected readonly trapNote = computed(() =>

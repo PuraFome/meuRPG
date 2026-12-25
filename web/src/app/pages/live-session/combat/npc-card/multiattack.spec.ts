@@ -7,7 +7,7 @@ import {
   CreatureMultiattackRoutineSchema,
   CreatureSchema,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
-import { routinesOf } from './multiattack';
+import { nextPartKey, routinesOf } from './multiattack';
 
 const part = (name: string, count = 1, kind = 'melee', countText = '') => ({
   name,
@@ -85,5 +85,45 @@ describe('routinesOf: the Multiattack routines of a creature', () => {
     ]);
     expect(routines.map((r) => r.total)).toEqual([2, 1, 1]);
     expect(routines[2].label).toBe('1 × Presença Aterradora + 1 × Espada longa');
+  });
+});
+
+describe('nextPartKey: the next attack of a routine', () => {
+  const part = (attackKey: string, count = 1) => ({ name: attackKey, count, attackKey });
+  const gargoyle = [part('bite'), part('claws')]; // the bears have the same shape
+  const twoThenOne = [part('bite', 2), part('claws')];
+
+  it('starts at the first part and goes on once its count is made', () => {
+    expect(nextPartKey(gargoyle, [], 0)).toBe('bite');
+    expect(nextPartKey(gargoyle, ['bite'], 1)).toBe('claws');
+    expect(nextPartKey(gargoyle, ['claws'], 1)).toBe('bite'); // the claws first, by hand
+    expect(nextPartKey(twoThenOne, ['bite'], 1)).toBe('bite');
+    expect(nextPartKey(twoThenOne, ['bite', 'bite'], 2)).toBe('claws');
+  });
+
+  it('has nothing to go on to when every part is made', () => {
+    expect(nextPartKey(gargoyle, ['claws', 'bite'], 2)).toBe('');
+  });
+
+  it('takes the attack just rolled while the log is behind the count', () => {
+    expect(nextPartKey(gargoyle, [], 1, 'bite')).toBe('claws');
+    expect(nextPartKey(twoThenOne, ['bite'], 2, 'bite')).toBe('claws');
+    // The log has caught up: the roll is not counted twice.
+    expect(nextPartKey(twoThenOne, ['bite'], 1, 'bite')).toBe('bite');
+  });
+
+  it('chooses the first part it cannot rule out when nothing says which are made', () => {
+    expect(nextPartKey(gargoyle, [], 1)).toBe('bite');
+    // An attack out of the routine rules no part out.
+    expect(nextPartKey(gargoyle, ['bow'], 1)).toBe('bite');
+  });
+
+  it('reads the newest attacks only: an older one of the round is no part of this turn', () => {
+    expect(nextPartKey(gargoyle, ['bite', 'claws'], 1)).toBe('claws');
+    expect(nextPartKey(gargoyle, ['claws'], 0)).toBe('bite');
+  });
+
+  it('skips a part the card has no attack for', () => {
+    expect(nextPartKey([part(''), part('claws')], [], 0)).toBe('claws');
   });
 });

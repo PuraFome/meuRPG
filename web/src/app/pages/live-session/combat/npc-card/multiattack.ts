@@ -1,4 +1,11 @@
-import { type Signal, computed, effect, signal, untracked } from '@angular/core';
+import {
+  type Signal,
+  type WritableSignal,
+  computed,
+  effect,
+  signal,
+  untracked,
+} from '@angular/core';
 
 import {
   type Attack,
@@ -6,6 +13,7 @@ import {
   DisabledReasonCode,
   type TurnOptions,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import { onChange } from './on-change';
 
 /** One part of a routine: "2 × Pancada", with the attack of the NPC that makes it (`''` when the card has none by that name). */
 export interface RoutinePart {
@@ -79,6 +87,39 @@ export function routineCount(
 }
 
 /**
+ * The attack of the next part of a routine: the first, in the routine's order, with attacks left to make (`''` when none
+ * has). `made` is the server's count of this turn; `logged` are the keys of the creature's attacks of the round, newest
+ * first, of which only the `made` newest are this turn's. While the log is behind the count, `rolled` (the attack just
+ * rolled on the card) is one of them. An attack that nothing names rules no part out.
+ */
+export function nextPartKey(
+  parts: readonly RoutinePart[],
+  logged: readonly string[],
+  made: number,
+  rolled = '',
+): string {
+  const known = logged.slice(0, made);
+  if (rolled && known.length < made) {
+    known.push(rolled);
+  }
+  for (const part of parts.filter((p) => p.attackKey)) {
+    let left = part.count;
+    for (
+      let i = known.indexOf(part.attackKey);
+      left > 0 && i >= 0;
+      i = known.indexOf(part.attackKey)
+    ) {
+      known.splice(i, 1);
+      left--;
+    }
+    if (left > 0) {
+      return part.attackKey;
+    }
+  }
+  return '';
+}
+
+/**
  * A routine not done is under way once an attack was made, or a step that is no attack took the action first and the
  * routine's attacks are still to make (the server keeps them in `attacksLeft`).
  */
@@ -139,6 +180,12 @@ export class MultiattackTurn {
   /** "Encerrar os ataques": the creature whose routine the master ended before its last attack; its action counts as used. */
   private readonly endedFor = signal('');
   readonly ended: Signal<boolean>;
+  /** The attack the master picked by hand: it stands until it is rolled. */
+  private readonly hand = signal('');
+  /** The attack last rolled on this card this turn, for while the log is behind the count. */
+  private readonly lastRolled = signal('');
+  /** The attack of the next part of the routine; `''` with no routine, or with the routine done. */
+  private readonly next: Signal<string>;
   /** The routines this NPC can make; none for a creature without one (the card is then as it was). */
   readonly routines: Signal<Routine[]>;
   readonly routine: Signal<Routine | null>;
@@ -160,6 +207,12 @@ export class MultiattackTurn {
       readonly economy: () =>
         { attacksPerAction: number; attacksLeft: number; attacksReplaced?: number } | undefined;
       readonly actionUsed: () => boolean;
+      /** The keys of the attacks it made this round, newest first, from the log. */
+      readonly logged: () => readonly string[];
+      readonly round: () => number;
+      /** The attack the card shows, and what starts again when it moves to another. */
+      readonly shown: WritableSignal<string>;
+      readonly moved: () => void;
     },
   ) {
     this.ended = computed(() => this.endedFor() === card.id());
@@ -173,6 +226,12 @@ export class MultiattackTurn {
     this.routineDone = computed(
       () => !!this.routine() && (this.ended() || this.made() >= this.of()),
     );
+    this.next = computed(() => {
+      const routine = this.routine();
+      return routine && !this.routineDone()
+        ? nextPartKey(routine.parts, card.logged(), this.made(), this.lastRolled())
+        : '';
+    });
     this.underWay = computed(() =>
       routineUnderWay(
         !!this.routine() && !this.routineDone(),
@@ -192,13 +251,50 @@ export class MultiattackTurn {
     );
   }
 
+  /** The attack to show, of the ones the card has: the hand's pick, else the routine's next, else the one it shows. */
+  private choice(keys: readonly string[], shown: string): string {
+    return [this.hand(), this.next(), shown].find((k) => keys.includes(k)) ?? keys[0] ?? '';
+  }
+
+  pick(key: string): void {
+    this.hand.set(key);
+  }
+
+  /** An attack was rolled on the card: a pick by hand is spent. */
+  rolled(key: string): void {
+    this.lastRolled.set(key);
+    this.hand.set('');
+  }
+
+  /** Another turn, or another creature: it starts at the first part. */
+  private startTurn(): void {
+    this.hand.set('');
+    this.lastRolled.set('');
+  }
+
   /** "Encerrar os ataques": the rest of the routine is not made; the action counts as used. */
   end(): void {
     this.endedFor.set(this.card.id());
   }
 
-  /** A new turn (no attack counted, the action free) starts the routine again. Called in an injection context. */
+  /**
+   * Keeps the card's attack on the routine, and starts it again on a new turn (also with no attack counted and the action
+   * free, after "Encerrar os ataques"). Called in an injection context.
+   */
   follow(): void {
+    const { id, round, attacks, shown, moved } = this.card;
+    onChange(
+      () => `${round()} ${id()}`,
+      () => this.startTurn(),
+    );
+    effect(() => {
+      const keys = attacks().map((a) => a.key);
+      const key = this.choice(keys, shown());
+      if (key !== shown()) {
+        shown.set(key);
+        moved();
+      }
+    });
     effect(() => {
       if (this.made() === 0 && !this.card.actionUsed() && untracked(() => this.ended())) {
         this.restart();
@@ -206,8 +302,9 @@ export class MultiattackTurn {
     });
   }
 
-  /** The routine starts again. */
+  /** The routine starts again (a new turn, or an undo, which may have taken back the last roll). */
   restart(): void {
     this.endedFor.set('');
+    this.lastRolled.set('');
   }
 }

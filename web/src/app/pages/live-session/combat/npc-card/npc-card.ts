@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   ElementRef,
   inject,
   input,
@@ -164,6 +163,8 @@ export class NpcCard {
   readonly reactionStopped = input(false);
   /** The d6 the server rolled for this creature at the start of its turn (a Recharge action it had spent), from the log. */
   readonly rechargeRolls = input<readonly RechargeRoll[]>([]);
+  /** The attacks this one made this round, newest first, by key (from the log: no reaction, no undone one). */
+  readonly attacksLogged = input<readonly string[]>([]);
   /** The page's own call (the turn passing) is in flight. */
   readonly turnBusy = input(false);
   /** The combat is played without a map (RN-25): movement is a number. The opportunity offer is in "Mais ações" with a map too. */
@@ -265,6 +266,10 @@ export class NpcCard {
     attacks: () => this.attacks(),
     economy: () => this.options()?.options?.economy,
     actionUsed: () => this.subject().actionUsed,
+    logged: () => this.attacksLogged(),
+    round: () => this.encounter().round,
+    shown: this.attackKey,
+    moved: () => this.restart(),
   });
   protected readonly result = computed(() =>
     resultOf(
@@ -329,13 +334,6 @@ export class NpcCard {
     const kind = () => this.subject().bestiaryCreatureKey ?? '';
     this.statBlock.follow(this.creatures, this.campaignId, kind, () => this.turn.routineIdx.set(0));
     this.turn.follow();
-    effect(() => {
-      const keys = this.attacks().map((a) => a.key);
-      if (!keys.includes(this.attackKey())) {
-        this.attackKey.set(keys[0] ?? '');
-        this.key = newKey();
-      }
-    });
     this.aim.follow();
   }
 
@@ -355,6 +353,7 @@ export class NpcCard {
   }
 
   protected pickAttack(key: string): void {
+    this.turn.pick(key);
     this.attackKey.set(key);
     this.restart();
   }
@@ -441,6 +440,7 @@ export class NpcCard {
       this.dups.succeeded(target);
       this.state().apply(res.encounter);
       if (this.subject().id === attackerId) {
+        this.turn.rolled(a.key);
         this.last.set({ roll: res.roll, pending: res.pending ?? null, subject: attackerId });
       }
       const show = attackShow(a, res.roll);

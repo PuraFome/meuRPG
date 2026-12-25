@@ -8,6 +8,7 @@ import { MasterOfferForm } from './theatre/master-offer-form';
 /** What `CombatMasterNpc` reads of the view and the actions it calls. */
 export type CombatMasterNpcReads = Pick<
   CombatViewReads,
+  | 'attacksLogged'
   | 'busy'
   | 'campaignId'
   | 'contest'

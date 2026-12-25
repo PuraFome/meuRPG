@@ -445,16 +445,16 @@ describe('CombatView state: the combat as the master reads it', () => {
     let answer = rounds(true);
     const m = master({}, { api: { log: () => ({ rounds: answer, undoableEventId: '' }) } });
     await settle(m.fixture);
-    expect(m.view.reactionStopped()).toBe(true);
+    expect(m.view.actorLog.reactionStopped()).toBe(true);
     answer = rounds(false);
     m.state.touchLog();
     await settle(m.fixture);
-    expect(m.view.reactionStopped()).toBe(false);
+    expect(m.view.actorLog.reactionStopped()).toBe(false);
     answer = rounds(true, 'outro');
     m.state.touchLog();
     await settle(m.fixture);
     // The attacks are someone else's.
-    expect(m.view.reactionStopped()).toBe(false);
+    expect(m.view.actorLog.reactionStopped()).toBe(false);
   });
 
   it('finds the own hit whose damage is still to roll', async () => {

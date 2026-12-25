@@ -31,6 +31,7 @@ import { placeTokenRPC } from './maps-support';
 import { setTableRulesRPC } from './table-rules-support';
 import { sq20, thirdPlayer, trapTable } from './trap-support';
 import { masterLog, openCombatPanel, openOrderRow } from './combat-layout';
+import { gargoyleTable, npcCardOf } from './master-warning-support';
 import { waitForEncounterRevision } from './revision-support';
 
 // The combat on screen (Etapa 6, slice 6.5a, MR-013, RN-18 to RN-22): the
@@ -1624,5 +1625,23 @@ test('Crítico Brutal com dados físicos: o jogador rola três dados, o botão l
     await expect(p.getByRole('log', { name: 'Registro do combate' })).toContainText('dano 3d12 (2d12 + 1d12 Crítico Brutal) = 22 + 3 = 25 de cortante, dados físicos');
   } finally {
     await done();
+  }
+});
+
+test('a gárgula morde e o cartão do mestre no celular passa às garras', { tag: ['@RN-29'] }, async ({ browser }) => {
+  test.setTimeout(180_000);
+  const t = await gargoyleTable(browser, 'Gárgula', { width: 390, height: 844, colorScheme: 'light' });
+  try {
+    await openSessionPage(t.m, t.campaignId);
+    const card = npcCardOf(t.m, 'Gárgula');
+    await expect(card.getByRole('radio', { name: /^Mordida/ })).toBeChecked();
+    await card.getByRole('button', { name: 'Rolar ataque' }).click();
+    await expect(card.getByText('1 de 2 ataques feitos')).toBeVisible();
+    await expect(card.getByRole('radio', { name: /^Garras/ })).toBeChecked();
+    // A reload keeps it: the combat log says the bite was made.
+    await t.m.reload();
+    await expect(card.getByRole('radio', { name: /^Garras/ })).toBeChecked();
+  } finally {
+    await t.done();
   }
 });
