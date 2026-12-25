@@ -25,21 +25,6 @@ func TestTheAgeOfAWindowReachesOnlyWhoAnswersIt(t *testing.T) {
 			}
 		}
 	})
-	t.Run("an offer of Caio's", func(t *testing.T) {
-		rt := skeletonProvokes(t)
-		before := rt.offerBytes(rt.master, rt.caio, rt.ana)
-		if _, err := rt.pool.Exec(t.Context(), `UPDATE opportunity_offers SET created_at = created_at - INTERVAL '1 hour'`); err != nil {
-			t.Fatal(err)
-		}
-		after := rt.offerBytes(rt.master, rt.caio, rt.ana)
-		requireNoAge(t, rt.ana, after[rt.ana])
-		requireSame(t, rt.ana, before[rt.ana], after[rt.ana])
-		for _, p := range []*person{rt.master, rt.caio} { // the positive control
-			if !contains(after[p], `"openedAt"`) || bytes.Equal(after[p], before[p]) {
-				t.Errorf("%s, who answers, does not read the offer's age", p.name)
-			}
-		}
-	})
 	t.Run("a hidden creature's window", func(t *testing.T) {
 		w, window := featureAskedOfCaio(t, true)
 		before := w.haloBytes(w.master, w.caio, w.ana)
@@ -51,6 +36,23 @@ func TestTheAgeOfAWindowReachesOnlyWhoAnswersIt(t *testing.T) {
 		requireSame(t, w.caio, before[w.caio], after[w.caio])
 		requireSame(t, w.ana, before[w.ana], after[w.ana])
 	})
+}
+
+// An opportunity offer has its age the same way (RN-10, RN-31).
+func TestTheAgeOfAnOfferReachesOnlyWhoAnswersIt(t *testing.T) {
+	rt := skeletonProvokes(t)
+	before := rt.offerBytes(rt.master, rt.caio, rt.ana)
+	if _, err := rt.pool.Exec(t.Context(), `UPDATE opportunity_offers SET created_at = created_at - INTERVAL '1 hour'`); err != nil {
+		t.Fatal(err)
+	}
+	after := rt.offerBytes(rt.master, rt.caio, rt.ana)
+	requireNoAge(t, rt.ana, after[rt.ana])
+	requireSame(t, rt.ana, before[rt.ana], after[rt.ana])
+	for _, p := range []*person{rt.master, rt.caio} { // the positive control
+		if !contains(after[p], `"openedAt"`) || bytes.Equal(after[p], before[p]) {
+			t.Errorf("%s, who answers, does not read the offer's age", p.name)
+		}
+	}
 }
 
 // featureAskedOfCaio is a fight with the window of Toren's feature open, for a goblin in view or hidden.
