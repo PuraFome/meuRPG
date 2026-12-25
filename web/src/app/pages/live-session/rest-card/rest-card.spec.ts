@@ -437,7 +437,9 @@ describe('RestCard (PM-07b 9)', () => {
     const fold = (el: HTMLElement) =>
       el.querySelector<HTMLButtonElement>('app-rest-before .mr-fold__button');
     const rows = (el: HTMLElement) =>
-      Array.from(el.querySelectorAll('app-rest-before .was__one'), flat);
+      Array.from(el.querySelectorAll('app-rest-before .was__one'), (one) =>
+        Array.from(one.querySelectorAll('h4, .was__lines li, .was__none'), flat).join(' · '),
+      );
 
     it('folds, closed, the numbers from before the rest, one block for each character', async () => {
       const r = render([ana, bia]);
@@ -450,7 +452,7 @@ describe('RestCard (PM-07b 9)', () => {
       expect(flat(r.el.querySelector('app-rest-before .was__lead'))).toBe(
         'Descanso feito por engano? Volte a estes números em “Ajustar”, no Grupo.',
       );
-      expect(rows(r.el)).toEqual(['Ana Pontos de vida 14 de 23', 'Bia Nada mudou.']);
+      expect(rows(r.el)).toEqual(['Ana · Pontos de vida 14 de 23', 'Bia · Nada mudou.']);
     });
 
     it('has no fold when the rest changed nobody', async () => {
@@ -471,7 +473,7 @@ describe('RestCard (PM-07b 9)', () => {
       await r.settle();
       fold(r.el)!.click();
       await r.settle();
-      expect(rows(r.el)).toEqual(['Ana Pontos de vida 14 de 23']);
+      expect(rows(r.el)).toEqual(['Ana · Pontos de vida 14 de 23']);
     });
 
     it('a second rest takes the place of the first, closed again', async () => {
@@ -480,11 +482,11 @@ describe('RestCard (PM-07b 9)', () => {
       fold(r.el)!.click();
       r.fixture.componentRef.setInput('party', [{ ...ana, hitPointsCurrent: 5 }]);
       await rest(r, 'Descanso curto');
-      expect(r.el.querySelectorAll('app-rest-before').length).toBe(1);
+      expect(r.el.querySelectorAll('app-rest-before app-fold').length).toBe(1);
       expect(fold(r.el)!.getAttribute('aria-expanded')).toBe('false');
       fold(r.el)!.click();
       await r.settle();
-      expect(rows(r.el)).toEqual(['Ana Pontos de vida 5 de 23']);
+      expect(rows(r.el)).toEqual(['Ana · Pontos de vida 5 de 23']);
     });
 
     it('keeps the fold of the rest before when a rest fails', async () => {

@@ -5,6 +5,7 @@ import {
   Injector,
   afterNextRender,
   computed,
+  effect,
   inject,
   input,
   output,
@@ -33,6 +34,8 @@ import { CountStepper } from '../../../shared/count-stepper/count-stepper';
 import { HiddenSwitch } from '../../../shared/hidden-switch/hidden-switch';
 import { toVitalsVm } from '../../../core/play/live-session-source.live';
 import type { VitalsVm } from '../../../core/play/live-session.types';
+import { RestBefore } from './rest-before';
+import { type RestBeforeRow, restChanges } from './rest-changes';
 
 /** The die sizes' counts of each character that chooses which hit dice come back: character, then die size. */
 type DiceCounts = Readonly<Record<string, Readonly<Record<number, number>>>>;
@@ -46,12 +49,13 @@ type DiceCounts = Readonly<Record<string, Readonly<Record<number, number>>>>;
  * "Cancelar" or Esc closes the question and gives the focus back. A long rest of a character with dice of several sizes
  * spent, and room for fewer than are spent, asks which sizes come back (a small stepper per size, at most the limit in
  * all, the server's default to start with). The new vitals go to the page (`restTaken`), and the stream sends them to
- * the other screens. Only the master's page draws this card.
+ * the other screens. After a rest, "Como estava antes" keeps the numbers from before it (`RestBefore`) until the page is
+ * read again, a fight starts or another rest is taken. Only the master's page draws this card.
  */
 @Component({
   selector: 'app-rest-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CheckBox, CountStepper, HiddenSwitch, MatButtonModule, MatIconModule],
+  imports: [CheckBox, CountStepper, HiddenSwitch, MatButtonModule, MatIconModule, RestBefore],
   templateUrl: './rest-card.html',
   styleUrl: './rest-card.scss',
 })
@@ -59,6 +63,8 @@ export class RestCard {
   readonly campaignId = input.required<string>();
   /** The party as the page has it: which resources also come back on a short rest. */
   readonly party = input<readonly VitalsVm[]>([]);
+  /** A combat is being set up or is running: the numbers from before the last rest are dropped. */
+  readonly fight = input(false);
   /** The vitals of every character the rest touched. */
   readonly restTaken = output<readonly VitalsVm[]>();
 
@@ -98,7 +104,18 @@ export class RestCard {
   protected readonly dawnOn = signal(true);
   protected readonly dawnInfo = signal(false);
 
+  /** What the last rest changed, as it was before; empty with no rest taken, or one that changed nobody. */
+  protected readonly before = signal<readonly RestBeforeRow[]>([]);
+
   private readonly key = new ActionKey();
+
+  constructor() {
+    effect(() => {
+      if (this.fight()) {
+        this.before.set([]);
+      }
+    });
+  }
 
   protected readonly summary = computed(() => {
     const kind = this.asking();
@@ -210,6 +227,8 @@ export class RestCard {
     // The dawn is sent explicitly (the server's default is off): the row's answer when it is drawn, on for a long rest
     // with no row (the server gives nothing to an item that is full) and off for a short one.
     const restoreDawn = kind === RestKind.LONG && (!this.dawnRow() || this.dawnOn());
+    // The party as it is at the tap: the stream may bring the new numbers before the answer does.
+    const partyBefore = this.party();
     this.saving.set(true);
     this.error.set('');
     try {
@@ -225,7 +244,16 @@ export class RestCard {
       if (restoreDawn) {
         void this.loadCharges();
       }
-      this.restTaken.emit(vitals.map(toVitalsVm));
+      const after = vitals.map(toVitalsVm);
+      // Somebody who left the party while the answer was on its way is not listed.
+      const here = new Set(this.party().map((v) => v.characterId));
+      this.before.set(
+        restChanges(
+          partyBefore.filter((v) => here.has(v.characterId)),
+          after,
+        ),
+      );
+      this.restTaken.emit(after);
       this.close();
       this.done.set(restDoneText(kind));
       this.focusButton(kind);

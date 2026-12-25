@@ -647,6 +647,7 @@
   <app-rest-card
     [campaignId]="state.campaignId()"
     [party]="state.vitals()"
+    [fight]="view.openFight() === 'setup' || view.openFight() === 'active'"
     (restTaken)="takeVitals($event)"
   />
   <!-- The effects on the characters outside a combat, the exhaustion and "Passar o tempo" (W7-E). -->
