@@ -25887,7 +25887,8 @@ type CombatLogEffect struct {
 	// EXHAUSTION: the level now, and the level before.
 	ExhaustionLevel  int32 `protobuf:"varint,12,opt,name=exhaustion_level,json=exhaustionLevel,proto3" json:"exhaustion_level,omitempty"`
 	ExhaustionBefore int32 `protobuf:"varint,13,opt,name=exhaustion_before,json=exhaustionBefore,proto3" json:"exhaustion_before,omitempty"`
-	// ENDED: why ("duration", "ended_by_master", "concentration", "saved", "caster_left", "damage").
+	// ENDED: why ("duration", "ended_by_master", "concentration", "saved", "caster_left", "damage", and "left_area" when the
+	// creature left the area that held it).
 	// EXHAUSTION: "frenzy" when the level came from the end of a Berserker's frenzied rage.
 	// DAMAGE: what caught the creature; "moved" for the damage a mark fires when its bearer moves.
 	Reason string `protobuf:"bytes,14,opt,name=reason,proto3" json:"reason,omitempty"`

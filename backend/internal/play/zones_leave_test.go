@@ -4,7 +4,6 @@ import (
 	"slices"
 	"testing"
 
-
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
@@ -50,15 +49,12 @@ func TestWebLetsGoOfWhoIsMovedOut(t *testing.T) {
 	if got := c.zonesOf(t, webSpell); got != 1 {
 		t.Fatalf("webs = %d, want the area kept", got)
 	}
-	entries := c.logEntries(t, c.master, c.get(t, c.master))
-	moved := slices.IndexFunc(entries, func(e *playv1.CombatLogEntry) bool { return e.GetKind() == playv1.CombatLogKind_COMBAT_LOG_KIND_MOVED })
-	left := c.leftLines(t)
-	if len(left) != 1 || moved < 0 {
-		t.Fatalf("left lines %v, move line %d, want one of each", left, moved)
+	// The master's forced move has no line in the log, so the order is read from the events: the move first, then what ended.
+	if got := c.lastEvents(t, 2); !slices.Equal(got, []string{eventCombatantMoved, eventLastingEnded}) {
+		t.Errorf("the last events = %v, want the move and then what ended", got)
 	}
-	// The log lists the newest first: what ended comes after the move, so before it in the list.
-	if left[0] >= moved {
-		t.Errorf("the end stands at %d and the move at %d: want the move first, then what ended", left[0], moved)
+	if left := c.leftLines(t); len(left) != 1 {
+		t.Fatalf("lines of the end = %v, want one", left)
 	}
 	c.undoLast(t)
 	c.wantWebbed(t, "Goblin", true)
@@ -68,6 +64,17 @@ func TestWebLetsGoOfWhoIsMovedOut(t *testing.T) {
 	if left := c.leftLines(t); len(left) != 0 {
 		t.Errorf("lines of the end after the undo = %v, want none", left)
 	}
+}
+
+// lastEvents are the kinds of the latest events of the session, the oldest first.
+func (c *cave) lastEvents(t *testing.T, n int) []string {
+	t.Helper()
+	var out []string
+	const q = `SELECT array_agg(kind ORDER BY seq) FROM (SELECT kind, seq FROM session_events ORDER BY seq DESC LIMIT $1) latest`
+	if err := c.h.pool.QueryRow(t.Context(), q, n).Scan(&out); err != nil {
+		t.Fatalf("read the latest events: %v", err)
+	}
+	return out
 }
 
 func (c *cave) zonesOf(t *testing.T, spell string) int {

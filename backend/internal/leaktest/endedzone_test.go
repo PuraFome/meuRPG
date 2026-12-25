@@ -100,6 +100,10 @@ func TestAHiddenCreatureLeavingAWebTellsThePlayersNothing(t *testing.T) {
 	z.forceMove(z.casterC, foeCol+1, foeRow)
 	z.untilTurn(z.wizardC)
 	z.cast(z.ana, z.wizardC, "spell:web", 2, foeCol, foeRow)
+	// The area that caught it made it appear (the table's rule): the master hides it again.
+	must(z.master.combat.SetCombatantHidden(ctx, rq(&playv1.SetCombatantHiddenRequest{
+		CampaignId: z.campaign, EncounterId: z.enc.GetId(), CombatantId: z.casterC, Hidden: true, IdempotencyKey: newKey(),
+	})))
 	players := []*person{z.ana, z.caio}
 	needles := []string{z.casterName, z.caster.GetId(), z.casterC}
 	before := map[*person]zoneSeen{}
@@ -107,20 +111,8 @@ func TestAHiddenCreatureLeavingAWebTellsThePlayersNothing(t *testing.T) {
 		before[p] = z.seenBy(p)
 	}
 	watchers := z.streamsOf()
-	leftLines := func() (n int) {
-		log := must(z.master.combat.ListCombatLog(ctx, rq(&playv1.ListCombatLogRequest{CampaignId: z.campaign, EncounterId: z.enc.GetId()})))
-		for _, r := range log.GetRounds() {
-			for _, en := range r.GetEntries() {
-				if en.GetEffect().GetReason() == "left_area" && en.GetTargetId() == z.casterC {
-					n++
-				}
-			}
-		}
-		return n
-	}
-
 	z.forceMove(z.casterC, casterCol, casterRow)
-	if leftLines() == 0 {
+	if z.leftAreaLines(z.casterC) == 0 {
 		t.Fatal("the master reads no line of the end: the web held nobody hidden, and the row proves nothing")
 	}
 	for _, p := range players {
@@ -131,7 +123,7 @@ func TestAHiddenCreatureLeavingAWebTellsThePlayersNothing(t *testing.T) {
 	must(z.master.combat.UndoLastAction(ctx, rq(&playv1.UndoLastActionRequest{
 		CampaignId: z.campaign, EncounterId: z.enc.GetId(), ExpectedEventId: log.GetUndoableEventId(), IdempotencyKey: newKey(),
 	})))
-	if n := leftLines(); n != 0 {
+	if n := z.leftAreaLines(z.casterC); n != 0 {
 		t.Errorf("the master reads %d lines of the end after the undo, want none", n)
 	}
 	for _, p := range players {
@@ -141,4 +133,17 @@ func TestAHiddenCreatureLeavingAWebTellsThePlayersNothing(t *testing.T) {
 	for _, p := range players {
 		requireClean(t, p.name, "the stream of the move and its undo", bytesOf(events[p]), needles)
 	}
+}
+
+// leftAreaLines counts the lines the master reads that say what was on the combatant ended because it left the area.
+func (z *zoneTable) leftAreaLines(combatantID string) (n int) {
+	log := must(z.master.combat.ListCombatLog(z.t.Context(), rq(&playv1.ListCombatLogRequest{CampaignId: z.campaign, EncounterId: z.enc.GetId()})))
+	for _, r := range log.GetRounds() {
+		for _, en := range r.GetEntries() {
+			if en.GetEffect().GetReason() == "left_area" && en.GetTargetId() == combatantID {
+				n++
+			}
+		}
+	}
+	return n
 }

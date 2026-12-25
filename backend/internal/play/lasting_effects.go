@@ -61,6 +61,7 @@ const (
 	endCasterLeft    = "caster_left"     // internal: the caster left or died; the log keeps it as endLeft
 	endIncapacitated = "incapacitated"   // the caster was incapacitated: no concentration
 	endUsed          = "used"            // a roll spent it (Guidance, Resistance), or the bearer's attack or cast ended it (Invisibility)
+	endLeftArea      = "left_area"       // the creature left the area that held it (Web)
 )
 
 // lastingEvent is the payload of an effect's event: keys, ids and numbers, never a name
@@ -637,10 +638,15 @@ func (s *Service) endCasting(ctx context.Context, c *combatTx, cs []playdb.Comba
 	if err != nil {
 		return err
 	}
-	line, err := insertEventID(ctx, c, eventLastingEnded, &c.actorUserID, nil, actionEvent{
+	ended := actionEvent{
 		Round: c.enc.Round, Secret: hidden, Actor: conv.OrZero(first.SourceID), Target: targets[0],
 		Lasting: &lastingEvent{Key: k.key, Change: "ended", Targets: targets, Reason: reason, Effects: ids, OwnerOnly: first.Audience != audienceAll, Unused: unused},
-	})
+	}
+	if reason == endLeftArea { // it reads after the change's own line; the undo finds it by its reason
+		c.queueZone(eventLastingEnded, ended)
+		return nil
+	}
+	line, err := insertEventID(ctx, c, eventLastingEnded, &c.actorUserID, nil, ended)
 	if err != nil {
 		return err
 	}
@@ -698,7 +704,7 @@ func (s *Service) afterEffectEnded(ctx context.Context, c *combatTx, cs []playdb
 	if !ok {
 		return nil
 	}
-	if reason == endLeft || reason == endReplaced {
+	if reason == endLeft || reason == endReplaced || reason == endLeftArea {
 		return nil
 	}
 	for _, st := range rows {

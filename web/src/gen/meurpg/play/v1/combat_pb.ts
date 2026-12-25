@@ -13101,7 +13101,8 @@ export type CombatLogEffect = Message<"meurpg.play.v1.CombatLogEffect"> & {
   exhaustionBefore: number;
 
   /**
-   * ENDED: why ("duration", "ended_by_master", "concentration", "saved", "caster_left", "damage").
+   * ENDED: why ("duration", "ended_by_master", "concentration", "saved", "caster_left", "damage", and "left_area" when the
+   * creature left the area that held it).
    * EXHAUSTION: "frenzy" when the level came from the end of a Berserker's frenzied rage.
    * DAMAGE: what caught the creature; "moved" for the damage a mark fires when its bearer moves.
    *

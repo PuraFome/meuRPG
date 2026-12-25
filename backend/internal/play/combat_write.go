@@ -297,6 +297,7 @@ type combatTx struct {
 	// endedConcentrations are the concentrations the change ended by incapacitating their casters, kept in its
 	// event with the effects (loseToIncapacity).
 	endedConcentrations []endedConcentration
+	leftWindows         []string // the questions closed because their creature left the area (releaseLeavers)
 	// endedZones are the areas that ended with a concentration in the change (endZonesOf), kept in its event.
 	endedZones []string
 	// fell are those a fall of the change put Prone on (putConditions, fallOfEffects), kept in its event for the undo and
@@ -799,6 +800,7 @@ func withEndedEffects(c *combatTx, payload any, held int) any {
 		return ev
 	}
 	ev.MadeHold, ev.EndedHolds = c.madeHold[held:], c.endedHolds
+	ev.LeftWindows = c.leftWindows
 	if len(c.endedEffects)+len(c.endedConcentrations)+len(c.endedZones)+len(c.fell) == 0 {
 		return ev
 	}
@@ -850,6 +852,7 @@ func (c *combatTx) takeEnded(m endedMark, ev actionEvent) any {
 	ev.EndedZones, c.endedZones = takeSince(c.endedZones, m.zones)
 	ev.EndedHolds, c.endedHolds = takeSince(c.endedHolds, m.grapples)
 	ev.Fell, c.fell = c.fell, nil
+	ev.LeftWindows, c.leftWindows = c.leftWindows, nil
 	ev.MadeHold, c.madeHold = takeSince(c.madeHold, m.holds)
 	return ev
 }

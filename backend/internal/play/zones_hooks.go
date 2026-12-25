@@ -63,7 +63,70 @@ func (s *Service) zonesAfterSteps(ctx context.Context, c *combatTx, steps ...zon
 			}
 		}
 	}
+	return s.releaseLeavers(ctx, c, zs...)
+}
+
+// releaseLeavers ends what the areas that let go (zonedef.Def.LetsGo) have on each creature a change left outside them.
+func (s *Service) releaseLeavers(ctx context.Context, c *combatTx, zs ...*zone) error {
+	for _, z := range zs {
+		if z.def.LetsGo {
+			if err := s.releaseFrom(ctx, c, z); err != nil {
+				return err
+			}
+		}
+	}
 	return nil
+}
+
+// releaseFrom ends, for who is out of the area, the effects of its casting and the saving throws it waits on. Their
+// lines follow the change's own, and its undo opens again the questions the change did not ask itself.
+func (s *Service) releaseFrom(ctx context.Context, c *combatTx, z *zone) error {
+	cs, err := listCombatants(ctx, c)
+	if err != nil {
+		return err
+	}
+	rows, err := c.q.ListLastingEffects(ctx, c.enc.ID)
+	if err != nil {
+		return fmt.Errorf("list the effects: %w", err)
+	}
+	out := func(id string) bool {
+		who, ok := combatantByID(cs, id)
+		return ok && !z.inside(cs, who)
+	}
+	rows = slices.DeleteFunc(rows, func(st playdb.CombatantState) bool {
+		return conv.OrZero(st.GroupID) != z.row.CastID || !out(st.CombatantID)
+	})
+	before := len(c.reactionNotes)
+	if err := s.endEffectRows(ctx, c, cs, rows, endLeftArea); err != nil {
+		return err
+	}
+	if err := s.closeZoneSaves(ctx, c, endLeftArea, func(t windowTrigger) bool { return t.Zone == z.row.ID && out(t.Target) }); err != nil {
+		return err
+	}
+	for _, n := range c.reactionNotes[before:] {
+		opened := func(o reactionNote) bool { return o.opened && o.window.ID == n.window.ID }
+		if !slices.ContainsFunc(c.reactionNotes[:before], opened) {
+			c.leftWindows = append(c.leftWindows, n.window.ID)
+		}
+	}
+	return nil
+}
+
+// settleFall settles the mounts after a rider came off one, and lets go of it where it landed outside an area.
+func (s *Service) settleFall(ctx context.Context, c *combatTx) error {
+	if err := settleMounts(ctx, c); err != nil {
+		return err
+	}
+	zs, err := listZones(ctx, c)
+	if err != nil {
+		return err
+	}
+	return s.releaseLeavers(ctx, c, zs...)
+}
+
+// leftAreaLine says the event is the line of an effect that ended because its creature left the area.
+func leftAreaLine(kind string, ev actionEvent) bool {
+	return kind == eventLastingEnded && ev.Lasting != nil && ev.Lasting.Reason == endLeftArea
 }
 
 // withRiders adds to the steps the rider of each creature that stepped: it went along on its mount's square, so it entered what the
@@ -242,7 +305,7 @@ func (s *Service) relocate(ctx context.Context, c *combatTx, z *zone, terrain gr
 			return err
 		}
 	}
-	return nil
+	return s.releaseLeavers(ctx, c, z)
 }
 
 // goneAfter says whether the zone ended with one of the catches this change has made of it: a catch may take the caster's

@@ -88,6 +88,8 @@ The answer to a feature's offer is a `HIT_RIDER` line with the feature's name (`
 
 On a fogged map, each event is also stamped with the users who saw its NPCs (see [Combat under fog](fog.md)).
 
+An effect that ends because its creature left the area that held it (reason `left_area`, [Spell zones](spell-zones.md#the-save-question-the-end-and-the-other-effects)) is written after the line of the change that took the creature out.
+
 ## Reading the log again
 
 `ListCombatLog` answers with the whole log or with what changed after the number the app holds.

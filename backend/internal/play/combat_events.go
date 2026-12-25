@@ -665,6 +665,8 @@ type actionEvent struct {
 	// their answer as it did. A discard written before this keeps none, and its undo lets
 	// the hit go on to its roll.
 	ClosedWindows []string `json:"closed_windows,omitempty"`
+	// LeftWindows are the saving throws closed because their creature left the area: the undo opens them again.
+	LeftWindows []string `json:"left_windows,omitempty"`
 	// ProtectedBy are the shield-bearers whose Protection gave an attack roll disadvantage:
 	// the undo of the attack gives their reaction back.
 	ProtectedBy []string `json:"protected_by,omitempty"`
