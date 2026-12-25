@@ -1,0 +1,63 @@
+import { expect } from '@playwright/test';
+
+import { test } from './diagnostics';
+import { ELOWEN, sheetQuestionTable } from './sheet-question-support';
+
+// A question that waits for a player shows over their open character sheet (RN-31): a player who reads a spell in the middle of a
+// fight learns that everybody waits for them, and "Responder" takes them to it.
+
+test(
+  'quem lê a própria ficha no celular é atingido, lê a pergunta sobre a ficha e responde na sessão',
+  { tag: ['@RN-31', '@MR-004'] },
+  async ({ browser }) => {
+    test.setTimeout(240_000);
+    const t = await sheetQuestionTable(browser, 'Pergunta sobre a ficha', { width: 390, height: 844 });
+    const { p } = t;
+    try {
+      await p.goto(t.sheet);
+      await expect(p.getByRole('heading', { level: 1, name: ELOWEN })).toBeVisible();
+      const strip = p.getByRole('status').filter({ hasText: 'Você foi atingido' });
+      await expect(strip).toHaveCount(0);
+
+      // The player reads the spells, far down the page.
+      const spells = p.getByRole('heading', { name: 'Magias de mago' });
+      await spells.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      const before = (await spells.boundingBox())!.y;
+      await t.hit();
+
+      // The strip shows without a scroll, and the line they were reading stays where it was.
+      await expect(strip).toBeInViewport();
+      await expect(strip).toContainText('Usar Escudo Arcano?');
+      expect(Math.abs((await spells.boundingBox())!.y - before)).toBeLessThan(2);
+
+      await strip.getByRole('link', { name: 'Responder' }).click();
+      const shield = p.getByRole('alertdialog', { name: 'Você foi atingido: usar Escudo Arcano?' });
+      await expect(shield).toBeVisible();
+      await shield.getByRole('button', { name: 'Deixar passar' }).click();
+      await expect(shield).toHaveCount(0);
+
+      // Nothing waits any more: the sheet says nothing.
+      await p.goto(t.sheet);
+      await expect(p.getByRole('heading', { level: 1, name: ELOWEN })).toBeVisible();
+      await expect(p.getByRole('link', { name: 'Responder' })).toHaveCount(0);
+    } finally {
+      await t.done();
+    }
+  },
+);
+
+test('a pergunta de um jogador não aparece na ficha aberta pelo mestre', { tag: ['@RN-31', '@RN-10'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const t = await sheetQuestionTable(browser, 'Ficha do mestre', { width: 390, height: 844 });
+  try {
+    await t.m.goto(t.sheet);
+    await t.p.goto(t.sheet);
+    await expect(t.m.getByRole('heading', { level: 1, name: ELOWEN })).toBeVisible();
+    await t.hit();
+    // The player's page is the clock: once it has the strip, the event went out to both.
+    await expect(t.p.getByRole('link', { name: 'Responder' })).toBeVisible();
+    await expect(t.m.getByRole('link', { name: 'Responder' })).toHaveCount(0);
+  } finally {
+    await t.done();
+  }
+});
