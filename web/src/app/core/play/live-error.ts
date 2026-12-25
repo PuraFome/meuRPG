@@ -38,6 +38,10 @@ export function classifyLiveError(err: unknown): LiveErrorKind {
         ? 'no-session'
         : 'transient';
     }
+    case Code.Unavailable: {
+      const [detail] = connectErr.findDetails(GameSessionBlockedSchema);
+      return detail?.reason === GameSessionBlockedReason.STREAM_REPLACED ? 'replaced' : 'transient';
+    }
     default:
       return 'transient';
   }

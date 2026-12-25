@@ -759,6 +759,13 @@
   "fell": [
     "x"
   ],
+  "relabeled": [
+    {
+      "id": "x",
+      "old": 1,
+      "new": 1
+    }
+  ],
   "follow_ups": [
     {
       "id": "x",

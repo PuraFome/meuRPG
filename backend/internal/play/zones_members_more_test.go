@@ -292,28 +292,39 @@ func TestTheUndoOfAHiddenMembersEditTellsThePlayersNothing(t *testing.T) {
 	}
 }
 
-// The hint of a hidden caster's area: the undo of an edit of it tells the master alone.
-func TestTheUndoOfAnEditHintsNobodyOfAHiddenCastersArea(t *testing.T) {
+// The hint of a hidden caster's area: the undo of an edit of it tells the players only of a creature that they read otherwise.
+func TestTheUndoOfAnEditOfAHiddenCastersAreaTellsWhoReadsADifference(t *testing.T) {
 	t.Parallel()
-	c := conjurerFight(t, "class:druid", moonbeamKey, true)
-	c.toughen(t, "Goblin")
-	c.castListed(t, c.master, conjurer, moonbeamKey, 2, "Ogro")
-	c.hide(t, conjurer)
-	c.mustSetMembers(t, moonbeamKey, c.members(t, "Ogro", "Goblin"))
-	e := c.get(t, c.master)
-	edit := c.log(t, c.master, e).GetUndoableEventId()
-	ana, gm := c.ana.watch(t, c.campaignID), c.master.watch(t, c.campaignID)
-	for _, s := range []*watcher{ana, gm} {
-		s.ready(t)
-	}
-	if err := c.undo(t, c.master, e, edit); err != nil {
-		t.Fatalf("UndoLastAction() error = %v", err)
-	}
-	c.master.markCurrentMap(t, c.campaignID, c.mapID, ana, gm)
-	if got := ana.beforeMarker(t); len(got) != 0 {
-		t.Errorf("a player's stream heard %v, want nothing", got)
-	}
-	if len(gm.beforeMarker(t)) == 0 {
-		t.Error("the master's stream heard nothing of the undo")
+	for name, tc := range map[string]struct {
+		list []string
+		told bool
+	}{
+		"a creature that left the area":           {},
+		"a creature that entered it and was hurt": {list: []string{"Ogro", "Goblin"}, told: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := conjurerFight(t, "class:druid", moonbeamKey, true)
+			c.toughen(t, "Goblin")
+			c.castListed(t, c.master, conjurer, moonbeamKey, 2, "Ogro")
+			c.hide(t, conjurer)
+			c.mustSetMembers(t, moonbeamKey, c.members(t, tc.list...))
+			e := c.get(t, c.master)
+			edit := c.log(t, c.master, e).GetUndoableEventId()
+			ana, gm := c.ana.watch(t, c.campaignID), c.master.watch(t, c.campaignID)
+			for _, s := range []*watcher{ana, gm} {
+				s.ready(t)
+			}
+			if err := c.undo(t, c.master, e, edit); err != nil {
+				t.Fatalf("UndoLastAction() error = %v", err)
+			}
+			c.master.markCurrentMap(t, c.campaignID, c.mapID, ana, gm)
+			if got := ana.beforeMarker(t); len(got) > 1 || (len(got) == 1) != tc.told {
+				t.Errorf("a player's stream heard %v, want a hint = %v", got, tc.told)
+			}
+			if len(gm.beforeMarker(t)) == 0 {
+				t.Error("the master's stream heard nothing of the undo")
+			}
+		})
 	}
 }

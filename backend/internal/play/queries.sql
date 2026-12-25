@@ -216,12 +216,12 @@ INSERT INTO combatants (
     encounter_id, character_id, user_id, label, kind, hidden, initiative, initiative_bonus, initiative_face,
     order_index, grid_col, grid_row, speed_ft, hp_current, hp_max, hp_temp, created_at, xp_value,
     side, size, speed_fly_ft, jump_long_dft, jump_high_dft, jump_long_bonus_dft,
-    speed_swim_ft, speed_climb_ft, speed_burrow_ft, hovers, airborne
+    speed_swim_ft, speed_climb_ft, speed_burrow_ft, hovers, airborne, unread_name
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9,
     $10, $11, $12, $13, $14, $15, $16, $17, $18,
     $19, $20, $21, $22, $23, $24,
-    $25, $26, $27, $28, $21 > 0 AND $21 >= $13
+    $25, $26, $27, $28, $21 > 0 AND $21 >= $13, sqlc.narg(unread_name)
 )
 RETURNING *;
 
@@ -326,6 +326,12 @@ WHERE id = $1;
 -- name: SetCombatantHidden :exec
 UPDATE combatants
 SET hidden = $2
+WHERE id = $1;
+
+-- name: SetCombatantLabel :exec
+-- The label of a copy and the name of one no player has read (play/copies), written together.
+UPDATE combatants
+SET label = $2, unread_name = $3
 WHERE id = $1;
 
 -- name: ResetCombatantTurn :exec

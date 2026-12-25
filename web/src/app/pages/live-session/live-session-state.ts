@@ -80,6 +80,8 @@ export class LiveSessionState {
 
   readonly connection = computed(() => this.stream()?.status() ?? 'connecting');
   readonly lastUpdate = computed(() => this.stream()?.lastMessageAt() ?? null);
+  /** The stream keeps being replaced by newer ones of this person. */
+  readonly streamReplaced = computed(() => this.stream()?.replacedRepeatedly() ?? false);
   readonly isMaster = computed(() => this.campaign()?.isMaster ?? false);
   /** The player's own character: the only one the server sends them. */
   readonly ownVitals = computed(() => this.vitals()[0] ?? null);

@@ -238,7 +238,7 @@ func (f modeFacts) attackMode(attacker, target playdb.Combatant, attackerTraits 
 	// of a paralyzed or unconscious target is a condition they see on a target they
 	// picked.
 	self := v.master || v.owns(attacker)
-	ctx := advantage.TextContext{Self: self, Names: names, Attacker: attacker.Label, Target: target.Label, AllyLabel: f.allyLabelNear(attacker, target, nil)}
+	ctx := advantage.TextContext{Self: self, Names: names, Attacker: attacker.Label, Target: target.Label, AllyLabel: f.allyLabelNear(attacker, target, &v)}
 	if h := f.helperOf(attacker, target); h != nil && (self || v.sees(*h)) {
 		ctx.Helper = h.Label
 	}
@@ -246,7 +246,6 @@ func (f modeFacts) attackMode(attacker, target playdb.Combatant, attackerTraits 
 	hide := v.hidesSource(f.states, attacker, target)
 	if f.theatre && !v.readsBesideOfAll() { // and so is what a creature they do not see gives from beside
 		known, hide = advantage.UnnamedBeside(out.Sources, known, hide)
-		ctx.AllyLabel = f.allyLabelNear(attacker, target, &v)
 	}
 	out.Hide = hide
 	out.read = advantage.Reading{Expected: expected, Known: known, Master: v.readsSenses(), Ctx: ctx, Hide: hide}

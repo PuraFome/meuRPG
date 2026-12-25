@@ -547,6 +547,7 @@ Initiative is untouched.
   Cover, Rage and the other rules for a ranged attack follow the same reach.
   Without a map the [distance said](theatre.md#how-far-the-target-is) stands for the squares; nothing said of a thrown weapon with the usual 5 ft reach is a melee attack within 5 ft.
   A weapon with a longer reach is within 5 ft there only when the two are [beside each other](theatre.md#who-stands-beside-whom) or the distance says so.
+- **The ally's name.** The sentence of Pack Tactics names an ally that its reader sees, or none; the master and the attacker's player read the sentence with no name.
 - **Spell attacks.** `GetTurnOptions` writes the same `roll_mode`, `sources` and `critical_on_hit` on each target of a spell that makes an attack roll (`turnModes.annotateShape` with `shapeOfSpell`), so the cast sheet suggests the mode `CastSpell` will roll and asks for the right number of typed d20.
   A spell attack of the `half_on_miss` kind (Acid Arrow) that misses opens a pending damage with `half` set: the dice are rolled as usual and the amount is half of the total, rounded down, taken through the target's resistance like any damage.
 

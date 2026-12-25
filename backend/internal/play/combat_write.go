@@ -11,6 +11,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/copies"
 	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
 
 	"connectrpc.com/connect"
@@ -313,6 +314,8 @@ type combatTx struct {
 	// the log (takeFall). holdFall is above 0 while a concentration ends (loseToIncapacity): no line takes them then.
 	fell     []string
 	holdFall int
+	// relabeled are the changes of the copies' numbers (relabel), kept in the change's event for the undo.
+	relabeled []copies.Record
 	// tempCleared are the temporary hit points the ended effects took off, kept in the event
 	// with the ended effects.
 	tempCleared []tempCleared
@@ -805,6 +808,7 @@ func withEndedEffects(c *combatTx, payload any, held int) any {
 	if !ok {
 		return payload
 	}
+	ev.Relabeled = c.relabeled // the undo of a cast reads it in the answers to its catches, which have no undo of their own
 	if !slices.Contains(undoableKinds, c.kind) {
 		if ownLine(c.kind) || (ev.Reaction != nil && ev.Reaction.Used) {
 			ev.Fell = c.fell
@@ -822,12 +826,12 @@ func withEndedEffects(c *combatTx, payload any, held int) any {
 }
 
 // endedMark is how much the change had ended at one point of it (withEndedEffects).
-type endedMark struct{ effects, lines, followUps, followUpLines, temp, concentrations, zones, grapples, holds int }
+type endedMark struct{ effects, lines, followUps, followUpLines, temp, concentrations, zones, grapples, holds, relabels int }
 
 func (c *combatTx) endedMark() endedMark {
 	return endedMark{
 		len(c.endedEffects), len(c.endedLines), len(c.followUps), len(c.followUpLines), len(c.tempCleared),
-		len(c.endedConcentrations), len(c.endedZones), len(c.endedHolds), len(c.madeHold),
+		len(c.endedConcentrations), len(c.endedZones), len(c.endedHolds), len(c.madeHold), len(c.relabeled),
 	}
 }
 
@@ -865,6 +869,7 @@ func (c *combatTx) takeEnded(m endedMark, ev actionEvent) any {
 	ev.EndedHolds, c.endedHolds = takeSince(c.endedHolds, m.grapples)
 	ev.Fell, c.fell = c.fell, nil
 	ev.MadeHold, c.madeHold = takeSince(c.madeHold, m.holds)
+	ev.Relabeled, c.relabeled = takeSince(c.relabeled, m.relabels)
 	return ev
 }
 

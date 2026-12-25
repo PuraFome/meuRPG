@@ -253,6 +253,7 @@ type Combatant struct {
 	StaysPt                 string
 	AttackFigures           []string
 	OwnConditions           []string
+	UnreadName              *string
 }
 
 type CombatantState struct {

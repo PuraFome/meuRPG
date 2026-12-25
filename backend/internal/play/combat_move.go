@@ -14,7 +14,6 @@ import (
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
-	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
@@ -369,7 +368,7 @@ func (s *Service) MoveCombatant(
 	if err != nil {
 		return nil, s.dbError(ctx, "move a combatant", err)
 	}
-	out, err := s.finish(ctx, mv.m, res, func(ctx context.Context, d *encounterData) { s.publishMove(ctx, mv.m.CampaignID, d, &a) })
+	out, err := s.finish(ctx, mv.m, res, func(ctx context.Context, d *encounterData) { s.publishMove(ctx, mv.m.CampaignID, d, &a, res.released) })
 	if err != nil {
 		return nil, err
 	}
@@ -987,8 +986,9 @@ func (a *moveAttempt) isALine() bool {
 	return a.landing || ((a.onTurn || a.req.legendary != "" || a.readied != nil) && (a.length > 0 || a.made.Jump == jumpHigh))
 }
 
-// publishMove tells the streams about the move, after the commit.
-func (s *Service) publishMove(ctx context.Context, campaignID string, d *encounterData, a *moveAttempt) {
+// publishMove tells the streams about the move, after the commit; read are who reads what else it changed: a grapple, a
+// wait, an offer or a question.
+func (s *Service) publishMove(ctx context.Context, campaignID string, d *encounterData, a *moveAttempt, read endReaders) {
 	if a.idle {
 		return
 	}
@@ -1000,8 +1000,11 @@ func (s *Service) publishMove(ctx context.Context, campaignID string, d *encount
 	if a.made.MoveID != "" { // the offers are in the combat, not in the move's hint
 		s.publishOffersMade(campaignID, d, a.moved, a.offered)
 	}
-	if a.markCleared { // the mark is on the combatant, not in the move's hint: who saw it reads again
-		s.publishCoverCleared(ctx, campaignID, d.enc, a.moved)
+	switch {
+	case a.markCleared && !a.moved.Hidden: // the mark is on the combatant, not in the move's hint: who saw it reads again
+		s.publishEncounterChanged(ctx, campaignID, d.enc)
+	case a.markCleared || read.some():
+		s.publishReaders(ctx, campaignID, d, read)
 	}
 	s.positionChanged(ctx, campaignID, d.enc, a.moved, squareOfState(a.made.From)) // the fog remembers what it showed
 	// A landing changes no square, so the rider has no move to tell.
@@ -1011,15 +1014,6 @@ func (s *Service) publishMove(ctx context.Context, campaignID string, d *encount
 	s.publishDoorsOpened(ctx, campaignID, d.enc, a)
 	a.th.after(ctx, campaignID, d.enc)
 	s.noticeAfterMove(ctx, campaignID, d.enc, d.cs, a.moved) // a trap near where the mover ended may be noticed (MR-035)
-}
-
-// publishCoverCleared tells who saw the combatant that its cover mark is gone.
-func (s *Service) publishCoverCleared(ctx context.Context, campaignID string, enc playdb.Encounter, moved playdb.Combatant) {
-	if moved.Hidden {
-		s.sayOf(ctx)(campaignID, live.Event{Audience: live.Audience{Master: true}, Message: encounterChangedMessage(enc)})
-		return
-	}
-	s.publishEncounterChanged(ctx, campaignID, enc)
 }
 
 // publishDoorsOpened tells the watchers of the map that its layers changed, and

@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { MapPointKind } from '../../../gen/meurpg/maps/v1/maps_pb';
 import { type Encounter, EncounterStatus } from '../../../gen/meurpg/play/v1/combat_pb';
+import { STREAM_REPLACED_TEXT } from '../../core/play/game-session-blocked';
 import type { VitalsVm } from '../../core/play/live-session.types';
 import { applyVitals } from '../../core/play/vitals';
 import { setPageSubject } from '../../core/title/page-title';
@@ -66,6 +67,7 @@ const BADGE_MAX = 99;
 export class LiveSession {
   private readonly services = injectLiveSessionServices();
   protected readonly state = new LiveSessionState();
+  protected readonly replacedText = STREAM_REPLACED_TEXT;
   private readonly parts = new LiveSessionParts(this.services, this.state);
   protected readonly mapState = this.parts.mapState;
   protected readonly mover = this.parts.mover;

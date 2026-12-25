@@ -59,6 +59,7 @@ var replayRestoredBy = map[string]string{
 	"endedConcentrations": "append only during a replay: the restored header hides what it added",
 	"endedZones":          "append only during a replay: the restored header hides what it added",
 	"ownBefore":           "writeAmbient sets it aside (nil) before the replayed action and puts the old map back: a replay writes a map of its own",
+	"relabeled":           "append only during a replay (takeEnded moves what the replay added to its own event): the restored header hides what it added",
 	"fell":                "append only during a replay: the restored header hides what it added",
 	"endedHolds":          "append only during a replay: takeEnded puts the grapples the replay ended on its own event, so they go with it, and the restored header hides what it added",
 	"dropped":             "setFellAside sets it aside and puts it back; a replay only appends to its own empty one",

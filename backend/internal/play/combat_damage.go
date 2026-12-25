@@ -680,7 +680,8 @@ func (s *Service) damageResponse(ctx context.Context, m authz.Membership, res co
 		return nil, s.dbError(ctx, "read the damage", err)
 	}
 	enc, err := s.finish(ctx, m, res, func(ctx context.Context, d *encounterData) {
-		s.publishSaveAnswered(ctx, m.CampaignID, d, out.quiet, []string{ev.Target})
+		res.released.all = res.released.all || !out.quiet // one that is the master's alone has the readers of the change by hand
+		s.publishChangedWithEnd(ctx, m.CampaignID, d, res.released, ev.Target)
 		s.publishReturned(ctx, m.CampaignID, d, ev)
 		s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, !ev.Secret)
 		for _, vit := range out.vitals {

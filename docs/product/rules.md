@@ -627,7 +627,7 @@ The master sees everything.
 - Cover reaches the player only as a degree and an origin ("Meia cobertura, do mapa"), never as an armor class or "+2 sobre 14". A target the player cannot see is not in the list.
 - **A creature's trait that turns a failed saving throw into a success** (Legendary Resistance) is the master's: a player reads that the creature's save succeeded, never the roll that failed, how many uses are left or the name of the trait.
 - **What a creature spent of its limited actions** (Recharge, N/day), the Recharge roll at the start of its turn and the reason a spent action is refused belong to the master and to the player who controls the creature; every other player reads none of them.
-- **What the design accepts.** Splitting a turn with a visible NPC shows that the two tied. Copies of an NPC are numbered together, so revealing Goblin 2 and hiding Goblin 1 shows another exists. The master avoids the hint by hiding the last copies.
+- **What the design accepts.** Splitting a turn with a visible NPC shows that the two tied. The numbers of the copies of an NPC that the players read have no gap made by a copy they have never read: a copy the master brings in hidden takes its number after all the others, and a copy the players have read keeps its label. The master's list never has two copies with one label.
 
 **Joint turns.**
 A player sees a group only if it has a player character.

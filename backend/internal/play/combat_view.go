@@ -1192,14 +1192,11 @@ func (s *Service) publishEncounterChangedToMaster(ctx context.Context, campaignI
 	s.sayOf(ctx)(campaignID, live.Event{Audience: live.Audience{Master: true}, Message: encounterChangedMessage(enc)})
 }
 
-// allHidden says whether every id is a combatant of cs that is hidden now.
+// allHidden says whether there are ids and every one is a combatant of cs that is hidden now.
 func allHidden(cs []playdb.Combatant, ids []string) bool {
-	if len(ids) == 0 {
-		return false
-	}
-	return !slices.ContainsFunc(ids, func(id string) bool {
-		i := slices.IndexFunc(cs, func(c playdb.Combatant) bool { return c.ID == id })
-		return i < 0 || !cs[i].Hidden
+	return len(ids) > 0 && !slices.ContainsFunc(ids, func(id string) bool {
+		c, ok := combatantByID(cs, id)
+		return !ok || !c.Hidden
 	})
 }
 

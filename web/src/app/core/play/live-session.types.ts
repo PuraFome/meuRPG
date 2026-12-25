@@ -247,11 +247,14 @@ export type LiveEventVm =
  * - `signed-out`: `unauthenticated`;
  * - `invalid`: `invalid_argument` (a value outside 0 to its maximum);
  * - `forbidden`: `permission_denied` (a player calling a master's method);
+ * - `replaced`: `unavailable` with `STREAM_REPLACED`: a newer stream of this
+ *   person took this one's place; only the stream ends so, and it is tried
+ *   again like a `transient` end;
  * - `transient`: anything else (the network, `unavailable`, `aborted`):
  *   trying again may work.
  */
 export type LiveErrorKind =
-  'no-access' | 'no-session' | 'signed-out' | 'invalid' | 'forbidden' | 'transient';
+  'no-access' | 'no-session' | 'signed-out' | 'invalid' | 'forbidden' | 'replaced' | 'transient';
 
 /** `GetCampaign`, for the lead and to know who is looking. */
 export interface CampaignInfoVm {
