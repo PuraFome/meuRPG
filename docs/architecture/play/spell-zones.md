@@ -324,7 +324,7 @@ Whether an NPC attacks a player it cannot see with disadvantage is not ruled, no
   The windows of one creature on one turn share a group (`zoneWindowGroup`), so the existing order rule applies, and `openOne` lists a player the first only.
   A zone that ends closes its windows (`closeZoneWindows`), except a quiet one that does not restrain.
 - **Who leaves.** An area with `LetsGo` holds only who is in it. `releaseLeavers` (`zones_hooks.go`) takes every creature that is outside by the area's own test (`inside`, any square of its space, or the list without a map) after a change, ends the rows of the casting on it in one call with the reason `left_area`, and closes the saving throws it waits on.
-  A save closed before its roll takes the creature's mark of the turn with it.
+  A save closed before its result takes the creature's mark of the turn with it.
   It is one place: `settleRest` (`combat_write.go`), beside the rule of the grapples (`pruneHolds`), so it judges where a change left the creatures, by whatever road (a walk, a push, a teleport, a mount removed, an opportunity attack that puts the mover back, a list edited).
   A held action that is replayed is a change with its own event, so `writeAmbient` runs it too, and the undo of that event puts back what ended.
   A move that springs a trap has its own event before the firing's, so `fireAll` runs it before it fires, and the move's undo puts back what ended.

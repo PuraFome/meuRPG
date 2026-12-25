@@ -88,7 +88,7 @@ func (s *Service) stopAtWebs(ctx context.Context, a *moveAttempt) error {
 }
 
 // releaseLeavers ends what the areas that let go (zonedef.Def.LetsGo) have on each creature a change left outside them:
-// the effects, a line for each, and the saves it waits on (one not rolled was not asked on the turn). It runs where every
+// the effects, a line for each, and the saves it waits on (one with no result was not asked on the turn). It runs where every
 // change settles (settleRest), by whatever road, and, ahead of their own event, in a replayed action (writeAmbient) and a
 // move that springs a trap (fireAll). The undo of the change opens again the questions that change did not ask itself.
 func (s *Service) releaseLeavers(ctx context.Context, c *combatTx) error {
