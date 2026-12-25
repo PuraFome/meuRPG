@@ -304,7 +304,7 @@ test('o mover de tokens passa no axe e nas conferências de layout no tema claro
 });
 
 // MR-012, RN-10 (B2, C9-01 to C9-03): the player's side of moving tokens outside combat, under the map of the scene's card: the line
-// "O mestre move os tokens agora.", the notice when the master frees it, "Mover Brisa" and its panel (a sheet on a phone), the amber notice of a
+// "O mestre move os tokens agora.", the notice when the master frees it, "Mover Pensantus" and its panel (on a phone, a view with the map), the amber notice of a
 // move that stopped before a marked square, and the notice when the master locks it again.
 async function scanPlayerMoveScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
   const viewport = { width, height: width >= 768 ? 1000 : 844 };
@@ -337,12 +337,15 @@ async function scanPlayerMoveScreens(browser: Browser, colorScheme: 'light' | 'd
     await expect(p.getByText('O mestre liberou: agora você move Pensantus.').first()).toBeVisible();
     await expectScreenPasses(p, `Jogador, o mestre liberou ${where}`);
     await p.getByRole('button', { name: 'Mover Pensantus', exact: true }).click();
-    await expect(p.getByRole('button', { name: 'Ir para a direita' })).toBeVisible();
+    // On a phone it is a view with the map, whose arrows take one square at a time; from 768 px the card's panel.
+    const right = p.getByRole('button', { name: width < 768 ? 'Um quadrado para a direita' : 'Ir para a direita' });
+    const more = width < 768 ? right : p.getByRole('button', { name: 'Mais um quadrado' });
+    await expect(right).toBeVisible();
     await p.waitForFunction(() => document.getAnimations().every((x) => x.playState !== 'running'));
     await expectScreenPasses(p, `Jogador, Mover Pensantus, sem plano ${where}`);
-    await p.getByRole('button', { name: 'Ir para a direita' }).click();
+    await right.click();
     for (let i = 0; i < 9; i++) {
-      await p.getByRole('button', { name: 'Mais um quadrado' }).click();
+      await more.click();
     }
     await expectScreenPasses(p, `Jogador, Mover Pensantus, com plano ${where}`);
     await p.getByRole('button', { name: 'Mover Pensantus', exact: true }).click();
@@ -1729,7 +1732,7 @@ async function expectEqualHalves(move: Locator, search: Locator) {
 }
 
 // MR-012, RN-10 (#1645): the player's map card on a phone with no scene open: the line that says who moves, "Mover Pensantus" and
-// "Procurar armadilhas" in two equal halves of one row, the light under them, the sheet and the notices of 8 s. E2E_SHOTS_DIR, when set,
+// "Procurar armadilhas" in two equal halves of one row, the light under them, the view with the map and the notices of 8 s. E2E_SHOTS_DIR, when set,
 // also saves the screenshots (feat-options-support.ts).
 async function scanPhoneMapCardScreens(browser: Browser, colorScheme: 'light' | 'dark'): Promise<void> {
   const width = 390;
@@ -1755,7 +1758,9 @@ async function scanPhoneMapCardScreens(browser: Browser, colorScheme: 'light' | 
     const search = card.getByRole('button', { name: 'Procurar armadilhas' });
     const judge = async (screen: string, what: string) => {
       await expectScreenPasses(p, `${what} ${where}`);
-      await card.scrollIntoViewIfNeeded();
+      if (await card.isVisible()) {
+        await card.scrollIntoViewIfNeeded();
+      }
       await shootFeat(p, `1645-${screen}`, width, colorScheme);
     };
 
@@ -1780,10 +1785,16 @@ async function scanPhoneMapCardScreens(browser: Browser, colorScheme: 'light' | 
     expect(Math.abs(find.x - alone.x) + Math.abs(find.width - alone.width), 'the search keeps its half').toBeLessThanOrEqual(2);
 
     await move.click();
-    await expect(p.getByRole('dialog', { name: 'Mover Pensantus' })).toBeVisible();
-    await expectScreenPasses(p, `O cartão do mapa, a folha "Mover Pensantus" ${where}`);
+    const title = p.getByRole('heading', { level: 1, name: 'Mover Pensantus' });
+    await expect(title).toBeVisible();
+    await judge('vista', 'A vista "Mover Pensantus"');
+    // A short phone: the title is for a screen reader, the map and the dock still fit with no scroll.
+    await p.setViewportSize({ width: 390, height: 640 });
+    await expect(p.getByRole('button', { name: 'Mover Pensantus', exact: true })).toBeInViewport({ ratio: 1 });
+    await expectScreenPasses(p, `A vista "Mover Pensantus" num celular baixo ${where}`);
+    await p.setViewportSize(sizeOf(width));
     await switchTo(false);
-    await expect(p.getByRole('dialog', { name: 'Mover Pensantus' })).toBeHidden();
+    await expect(title).toBeHidden();
     await expect(card.getByText('O mestre voltou a mover os tokens.').first()).toBeVisible();
     await judge('voltou', 'O cartão do mapa, o mestre voltou a mover os tokens');
   } finally {
