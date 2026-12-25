@@ -126,7 +126,12 @@ describe('the question that waits', () => {
       const value = field.fieldKind === 'message' ? create(field.message) : {};
       const e = encounter({
         combatants: [lyra],
-        reactionWindows: [win(field.localName, value)],
+        // A contest's window has its own kind, and the sheets of the windows never see it.
+        reactionWindows: [
+          win(field.localName, value, {
+            kind: field.localName === 'contest' ? ReactionKind.CONTEST : ReactionKind.UNSPECIFIED,
+          }),
+        ],
       } as never);
       if (!sheetWindow(e)) {
         noSheet.push(field.localName);
@@ -136,8 +141,9 @@ describe('the question that waits', () => {
       expect(got?.title, field.localName).toBeTruthy();
       expect(got?.line, field.localName).toBeTruthy();
     }
-    // The master's cards only: a new kind of prompt has to be worded or listed here.
+    // The master's cards, and the contest (read apart): a new kind of prompt has to be worded or listed here.
     expect(noSheet.sort()).toEqual([
+      'contest',
       'hellishRebukeSave',
       'legendaryResistance',
       'masterCheck',

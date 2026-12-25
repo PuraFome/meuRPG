@@ -33,7 +33,8 @@ export class XpWatcher {
    * player sent it again or it was revived (`character_changes_requested`, `character_resubmitted`,
    * `character_revived`), with that character. `onCombat` is for what waits in the running fight: on every
    * `encounter_changed` and every `ready`, the first included, and with `over` when the session ends or cannot be read
-   * any more. */
+   * any more; it may answer whether its read worked. A heartbeat that shows a lost hint reads once what a later `ready`
+   * reads, and asks again at the next one only if `onCombat` answered `false`. */
   follow(
     campaignId: string | null,
     onChange: () => void,
@@ -42,7 +43,7 @@ export class XpWatcher {
     onForm?: (characterId: string | null) => void,
     onVitals?: (vitals: VitalsVm) => void,
     onCharacter?: (characterId: string) => void,
-    onCombat?: (over: boolean) => void,
+    onCombat?: (over: boolean) => void | Promise<boolean>,
   ): void {
     if (campaignId === this.campaignId) {
       // The same session, asked again (the page moved to another character of it, or read its sheet again): the live
@@ -59,25 +60,37 @@ export class XpWatcher {
       return;
     }
     let first = true;
+    const readVitals = () => {
+      if (onVitals) {
+        this.readVitals(campaignId, onVitals);
+      }
+    };
+    // An event may have been missed: the XP, the creatures, the content and the form are read again.
+    const readAgain = () => {
+      onChange();
+      onCreatures?.();
+      onContent?.();
+      onForm?.(null);
+    };
     const stream: LiveStream = new LiveStream({
       open: (signal) => this.source.watch(campaignId, signal),
       classify: (err) => this.source.classifyError(err),
       document: this.document,
       handlers: {
         // The page reads on load itself: only a later `ready` (a reconnection, the tab back after a
-        // while) reads again, both the XP and the creatures: an event may have been missed.
+        // while) reads again.
         onReady: () => {
-          if (onVitals) {
-            this.readVitals(campaignId, onVitals);
-          }
+          readVitals();
           if (!first) {
-            onChange();
-            onCreatures?.();
-            onContent?.();
-            onForm?.(null);
+            readAgain();
           }
           first = false;
-          onCombat?.(false);
+          void onCombat?.(false);
+        },
+        onBehind: () => {
+          readVitals();
+          readAgain();
+          return Promise.resolve(onCombat?.(false)).then((worked) => worked !== false);
         },
         onVitals: (v) => {
           onVitals?.(v);
@@ -85,18 +98,18 @@ export class XpWatcher {
         },
         onEncounterChanged: () => {
           onForm?.(null);
-          onCombat?.(false);
+          void onCombat?.(false);
         },
         onXpChanged: onChange,
         onCreaturesChanged: onCreatures,
         onContentChanged: onContent,
         onCharacterChanged: onCharacter,
         onEnded: () => {
-          onCombat?.(true);
+          void onCombat?.(true);
           this.stop(stream);
         },
         onFatal: () => {
-          onCombat?.(true);
+          void onCombat?.(true);
           this.stop(stream);
         },
       },

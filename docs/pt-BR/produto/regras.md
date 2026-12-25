@@ -1456,7 +1456,7 @@ A Queda Suave pede só a distância: o personagem de um jogador é perguntado so
 A queda de uma criatura do mestre que o jogador não vê (escondida, ou em uma casa da névoa que o jogador não vê) não abre janela de Queda Suave, e a criatura não é citada em nenhuma (RN-10).
 Uma oferta de ataque de oportunidade que espera continua quando o reator está cego e ainda percebe quem se move.
 O jogador da reação de um NPC lê "Esperando o mestre".
-Um jogador que está lendo uma ficha é avisado ali da pergunta que espera por ele, e de mais ninguém, com "Responder" para a sessão ao vivo.
+Um jogador que está lendo uma ficha é avisado ali de uma reação, um teste de resistência, um ataque de oportunidade ou a resposta a um agarrar ou empurrar que espera por ele, e de mais ninguém, com "Responder" para a sessão ao vivo.
 O teste de concentração, ou o teste que um efeito pede ao sofrer dano, que uma rolagem de dano pede a uma criatura do mestre que o jogador de quem atacou não vê não segura nada: o jogo segue, e o mestre responde quando quiser.
 O teste de resistência de um efeito ou de concentração que uma criatura do mestre faz só entra na espera de um jogador que vê essa criatura.
 O mestre responde por todo NPC, e pode responder por um jogador (o aviso diz isso).

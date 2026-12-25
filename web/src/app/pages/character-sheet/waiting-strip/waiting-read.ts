@@ -1,4 +1,4 @@
-import { inject, signal } from '@angular/core';
+import { DestroyRef, inject, signal } from '@angular/core';
 
 import type { Encounter } from '../../../../gen/meurpg/play/v1/combat_pb';
 import type { ContestView } from '../../../../gen/meurpg/play/v1/contest_types_pb';
@@ -20,6 +20,7 @@ export class WaitingRead {
   readonly question = this.shown.asReadonly();
   private reading = false;
   private again = false;
+  private running = Promise.resolve(true);
   private generation = 0;
 
   constructor(
@@ -31,17 +32,22 @@ export class WaitingRead {
   ) {}
 
   /** What the stream of the session is handed for the combat; nothing for the master, who is never told. */
-  follower(campaignId: string, master: boolean): ((over: boolean) => void) | undefined {
+  follower(
+    campaignId: string,
+    master: boolean,
+  ): ((over: boolean) => void | Promise<boolean>) | undefined {
     return master ? undefined : (over) => (over ? this.clear() : this.refresh(campaignId));
   }
 
-  refresh(campaignId: string): void {
+  /** Whether the last read of the burst worked. */
+  refresh(campaignId: string): Promise<boolean> {
     if (this.reading) {
       this.again = true;
-      return;
+    } else {
+      this.reading = true;
+      this.running = this.run(campaignId, this.generation);
     }
-    this.reading = true;
-    void this.run(campaignId, this.generation);
+    return this.running;
   }
 
   clear(): void {
@@ -61,7 +67,8 @@ export class WaitingRead {
     return contestQuestion(e, await this.contests(campaignId, e.id), contest);
   }
 
-  private async run(campaignId: string, generation: number): Promise<void> {
+  private async run(campaignId: string, generation: number): Promise<boolean> {
+    let worked: boolean;
     do {
       this.again = false;
       try {
@@ -69,13 +76,16 @@ export class WaitingRead {
         if (generation === this.generation) {
           this.shown.set(question);
         }
+        worked = true;
       } catch {
-        // The next event or reconnection reads again.
+        // The next event, reconnection or lost hint reads again.
+        worked = false;
       }
     } while (generation === this.generation && this.again);
     if (generation === this.generation) {
       this.reading = false;
     }
+    return worked;
   }
 }
 
@@ -83,8 +93,11 @@ export class WaitingRead {
 export function injectWaitingRead(): WaitingRead {
   const combat = inject(CombatClient);
   const contests = inject(ContestClient);
-  return new WaitingRead(
+  const waiting = new WaitingRead(
     (campaignId) => combat.turn.get(campaignId),
     async (campaignId, encounterId) => (await contests.state(campaignId, encounterId)).contests,
   );
+  // The page is gone: a burst in flight reads no more.
+  inject(DestroyRef).onDestroy(() => waiting.clear());
+  return waiting;
 }

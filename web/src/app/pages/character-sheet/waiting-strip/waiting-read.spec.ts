@@ -36,9 +36,9 @@ describe('WaitingRead', () => {
   it('reads once per burst: events during a read cause one more', async () => {
     const { calls, read } = held();
     const w = new WaitingRead(read, vi.fn());
-    w.refresh('c');
-    w.refresh('c');
-    w.refresh('c');
+    void w.refresh('c');
+    void w.refresh('c');
+    void w.refresh('c');
     expect(read).toHaveBeenCalledTimes(1);
     calls[0].resolve(fight('Bram'));
     await nextTurn();
@@ -53,11 +53,11 @@ describe('WaitingRead', () => {
   it('keeps what is shown when a read fails, and reads again for an event that came meanwhile', async () => {
     const { calls, read } = held();
     const w = new WaitingRead(read, vi.fn());
-    w.refresh('c');
+    void w.refresh('c');
     calls[0].resolve(fight('Bram'));
     await nextTurn();
-    w.refresh('c');
-    w.refresh('c');
+    void w.refresh('c');
+    void w.refresh('c');
     calls[1].reject(new Error('down'));
     await nextTurn();
     expect(line(w)).toBe('O Bram');
@@ -84,8 +84,8 @@ describe('WaitingRead', () => {
       ],
     });
     const w = TestBed.runInInjectionContext(() => injectWaitingRead());
-    w.refresh('c');
-    w.refresh('c');
+    void w.refresh('c');
+    void w.refresh('c');
     TestBed.resetTestingModule();
     calls[0].resolve(fight('Bram'));
     await nextTurn();
@@ -95,10 +95,10 @@ describe('WaitingRead', () => {
   it('empties when the fight is over', async () => {
     const { calls, read } = held();
     const w = new WaitingRead(read, vi.fn());
-    w.refresh('c');
+    void w.refresh('c');
     calls[0].resolve(fight('Bram'));
     await nextTurn();
-    w.refresh('c');
+    void w.refresh('c');
     calls[1].resolve(null);
     await nextTurn();
     expect(w.question()).toBeNull();
@@ -107,10 +107,10 @@ describe('WaitingRead', () => {
   it('drops the answer of a read made before it was cleared, after a newer one arrived', async () => {
     const { calls, read } = held();
     const w = new WaitingRead(read, vi.fn());
-    w.refresh('c');
+    void w.refresh('c');
     w.clear();
     expect(w.question()).toBeNull();
-    w.refresh('c');
+    void w.refresh('c');
     calls[1].resolve(fight('Lyra'));
     await nextTurn();
     calls[0].resolve(fight('Bram'));
@@ -139,7 +139,7 @@ describe('WaitingRead: a grapple or a shove', () => {
 
   async function read(e: Encounter, contests = vi.fn()) {
     const w = new WaitingRead(() => Promise.resolve(e), contests);
-    w.refresh('c');
+    void w.refresh('c');
     await nextTurn();
     return w;
   }
@@ -176,12 +176,12 @@ describe('WaitingRead: a grapple or a shove', () => {
     const contests = vi.fn(() => Promise.resolve([contest(ContestPurpose.GRAPPLE)]));
     const w = await read(wrestle(), contests);
     contests.mockRejectedValue(new Error('down'));
-    w.refresh('c');
+    void w.refresh('c');
     await nextTurn();
     expect(w.question()?.title).toBe('Goblin 1 tenta agarrar você');
     let answer: (list: ReturnType<typeof contest>[]) => void = () => undefined;
     contests.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
-    w.refresh('c');
+    void w.refresh('c');
     await nextTurn();
     w.clear();
     answer([contest(ContestPurpose.SHOVE)]);

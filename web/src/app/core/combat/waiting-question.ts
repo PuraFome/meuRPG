@@ -5,12 +5,14 @@ import {
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { type ContestView, ContestStatus } from '../../../gen/meurpg/play/v1/contest_types_pb';
 import { abilityName } from '../effects/ability-choice';
-import { zoneCasterLabel, zoneSaveTitle } from '../effects/zone-save';
+import { effectSaveTitle } from '../effects/effects';
+import { zoneCasterLabel } from '../effects/zone-save';
 import { playerLabels, ownCombatant } from './combat-view';
 import { defenderAsk, defenderTitle } from './contest-view';
 import { leavingReachText, offersToAnswer, reactorIsOwn } from './opportunity';
 import { featureWindowView, isFeatureWindow } from './reaction-feature';
-import { MANEUVER_ASK } from './reaction-prompts';
+import { MANEUVER_ASK, THROW_ASK } from './reaction-prompts';
+import { REACTION_NAMES } from './reaction-view';
 import { isReadiedWindow, readiedOfWindow, readiedPrompt } from './reaction-readied';
 import { contestIdOf, contestWindows, promptView, sheetWindow } from './reactions';
 
@@ -38,9 +40,13 @@ function ofWindow(e: Encounter, w: ReactionWindow): WaitingQuestion | null {
     const p = w.prompt.value;
     return {
       icon: 'wb_twilight',
-      title: p.zoneId ? zoneSaveTitle(p, zoneCasterLabel(e, p.zoneId)) : 'Teste de resistência',
+      title: effectSaveTitle(p, zoneCasterLabel(e, p.zoneId)),
       line: `Teste de resistência de ${abilityName(p.ability, p.abilityNamePt)}`,
     };
+  }
+  // The second step of Deflect Missiles has no prompt view: its sheet is titled by the reaction and asks to throw back.
+  if (w.prompt.case === 'deflectThrow') {
+    return { icon: 'swap_calls', title: REACTION_NAMES.deflectMissiles, line: THROW_ASK };
   }
   if (isFeatureWindow(w)) {
     const view = featureWindowView(w, e.round);
