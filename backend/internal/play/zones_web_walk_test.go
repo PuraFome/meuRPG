@@ -122,7 +122,73 @@ func TestWebStopsAPlayersWalkOnItsFirstSquare(t *testing.T) {
 		if c.torenSave(t) != nil {
 			t.Error("the save is still asked after the undo")
 		}
+		// Not rolled, it was not asked on the turn: the same walk stops and asks again.
+		c.wantWalk(t, c.caio, "Toren", 17, 15, true, false)
+		if c.torenSave(t) == nil {
+			t.Error("Toren is not asked again after the undo")
+		}
 	})
+	// pushed has Toren stop on the web and be put back outside it before he answers.
+	pushed := func(t *testing.T) *cave {
+		t.Helper()
+		c, e := webWalkCave(t)
+		c.thinWeb(t)
+		c.execSQL(t, `UPDATE combatants SET speed_ft = 200 WHERE id = $1`, c.id(t, "Toren"))
+		c.passTo(t, e, "Toren")
+		c.wantWalk(t, c.caio, "Toren", 17, 15, true, false)
+		c.mustMove(t, c.master, "Toren", 13, 7)
+		if c.torenSave(t) != nil {
+			t.Fatal("Toren left the web and is still asked")
+		}
+		return c
+	}
+	t.Run("pushed out before the answer and back", func(t *testing.T) {
+		t.Parallel()
+		c := pushed(t)
+		c.wantWalk(t, c.caio, "Toren", 17, 15, true, false)
+		if c.torenSave(t) == nil {
+			t.Error("Toren is not asked again on coming back")
+		}
+	})
+	t.Run("the undo of the push asks again", func(t *testing.T) {
+		t.Parallel()
+		c := pushed(t)
+		c.undoLast(t)
+		c.rollTorenSave(t, 1)
+		c.wantWebbed(t, "Toren", true)
+	})
+}
+
+// A non-player's save is rolled at once, in the change that moved it into the web: that move is not one the app undoes.
+func TestAWalkThatAWebCaughtANonPlayerOnIsNotUndone(t *testing.T) {
+	t.Parallel()
+	c, e := webWalkCave(t)
+	c.thinWeb(t)
+	c.passTo(t, e, "Goblin")
+	c.h.roller.queue(1)
+	c.mustMove(t, c.master, "Goblin", 15, 7)
+	c.wantWebbed(t, "Goblin", true)
+	if got := c.log(t, c.master, c.get(t, c.master)).GetUndoableEventId(); got != "" {
+		t.Errorf("the undoable event = %q, want none", got)
+	}
+}
+
+// A readied move is a walk: it stops on the web too.
+func TestWebStopsAReadiedMove(t *testing.T) {
+	t.Parallel()
+	c, e := webWalkCave(t)
+	c.thinWeb(t)
+	e = c.passTo(t, e, "Toren")
+	c.mustReady(t, c.caio, &playv1.ReadyActionRequest{
+		CampaignId: c.campaignID, EncounterId: e.GetId(), CombatantId: c.id(t, "Toren"), IdempotencyKey: newKey(),
+		TriggerText: readyTrigger, Kind: playv1.ReadiedKind_READIED_KIND_MOVE,
+	})
+	e = c.mustEndTurn(t, c.master, e)
+	c.mustFire(t, e, "Toren")
+	c.wantWalk(t, c.caio, "Toren", 17, 15, true, false)
+	if c.torenSave(t) == nil {
+		t.Error("Toren's player is asked no save")
+	}
 }
 
 func TestWebDoesNotStopAWalkThatEndsInside(t *testing.T) {

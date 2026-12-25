@@ -850,9 +850,11 @@ func TestAHiddenCastersSpikeGrowthAndItsWalkReachNoPlayer(t *testing.T) {
 func TestAWalkStoppedByAHiddenCastersWebAnswersAsOneStoppedByAnUnseenCreature(t *testing.T) {
 	ctx := t.Context()
 	// walk has Pensantus walk east on its turn, from (3,5) to (10,5), with the hidden caster having done what set says.
+	var watchers map[*person]*streamWatcher
 	walk := func(set func(z *zoneTable)) (*zoneTable, *playv1.MoveCombatantResponse) {
 		t.Helper()
 		z := newZoneTableOf(t, &hiddenCaster{level: 5, spells: []string{"spell:web"}})
+		watchers = z.streamsOf()
 		z.forceMove(z.foeC, casterCol, casterRow+4)
 		if _, err := z.pool.Exec(ctx, `UPDATE combatants SET speed_ft = 200 WHERE id = $1`, z.wizardC); err != nil {
 			t.Fatalf("give the walker room: %v", err)
@@ -868,6 +870,7 @@ func TestAWalkStoppedByAHiddenCastersWebAnswersAsOneStoppedByAnUnseenCreature(t 
 		z.untilTurn(z.casterC)
 		z.zoneID = z.cast(z.master, z.casterC, "spell:web", 2, 6, 6).GetEncounter().GetZones()[0].GetId()
 	})
+	webStreams := watchers
 	_, creature := walk(func(z *zoneTable) { z.forceMove(z.casterC, 6, wizardRow) })
 	if !web.GetStoppedEarly() {
 		t.Fatal("the web did not stop the walk: the test proves nothing")
@@ -884,10 +887,31 @@ func TestAWalkStoppedByAHiddenCastersWebAnswersAsOneStoppedByAnUnseenCreature(t 
 		}
 		body := z.read(p)
 		if p == z.ana { // the save asked of her names the area by its id, as every save of an area does
-			body = regexp.MustCompile(`"(effectId|zoneId)": *"`+z.zoneID+`"`).ReplaceAllString(body, "")
+			body = z.withoutTheAreaOfHerSave(t, body)
 		}
 		requireClean(t, p.name, "the map, the combat and its log with the hidden caster's web", body, needles)
 	}
+	events := z.endAndCollect(webStreams)
+	for _, p := range []*person{z.ana, z.caio} {
+		requireClean(t, p.name, "the stream of the walk the hidden caster's web stopped", bytesOf(events[p]), needles)
+	}
+}
+
+// withoutTheAreaOfHerSave takes the area's id out of the save window Ana is asked, and out of nothing else of the body.
+func (z *zoneTable) withoutTheAreaOfHerSave(t *testing.T, body string) string {
+	t.Helper()
+	id := regexp.MustCompile(`"(effectId|zoneId)": *"` + z.zoneID + `"`)
+	asked := 0
+	for _, w := range must(z.ana.combat.GetEncounter(t.Context(), rq(&playv1.GetEncounterRequest{CampaignId: z.campaign}))).GetEncounter().GetReactionWindows() {
+		if own := jsonOf(w); w.GetKind() == playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE && strings.Contains(body, own) {
+			body = strings.ReplaceAll(body, own, id.ReplaceAllString(own, ""))
+			asked++
+		}
+	}
+	if asked != 1 {
+		t.Fatalf("Ana is asked %d saves, want one: the row proves nothing", asked)
+	}
+	return body
 }
 
 // The master's calls ride a zone's notes (master_light, master_wind, master_breath, master_moonlight, master_webs) and belong to the master alone: the
