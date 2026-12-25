@@ -50,6 +50,13 @@ test('a pergunta de um jogador não aparece na ficha aberta pelo mestre', { tag:
   test.setTimeout(240_000);
   const t = await sheetQuestionTable(browser, 'Ficha do mestre', { width: 390, height: 844 });
   try {
+    // The master's sheet page never reads the fight for a question: there is nothing it could show late.
+    const reads: string[] = [];
+    t.m.on('request', (r) => {
+      if (r.url().endsWith('/GetEncounter')) {
+        reads.push(r.url());
+      }
+    });
     await t.m.goto(t.sheet);
     await t.p.goto(t.sheet);
     await expect(t.m.getByRole('heading', { level: 1, name: ELOWEN })).toBeVisible();
@@ -57,6 +64,7 @@ test('a pergunta de um jogador não aparece na ficha aberta pelo mestre', { tag:
     // The player's page is the clock: once it has the strip, the event went out to both.
     await expect(t.p.getByRole('link', { name: 'Responder' })).toBeVisible();
     await expect(t.m.getByRole('link', { name: 'Responder' })).toHaveCount(0);
+    expect(reads).toEqual([]);
   } finally {
     await t.done();
   }
