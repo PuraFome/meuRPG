@@ -62,9 +62,11 @@ describe('MoveRow', () => {
     expect(buttons()).toHaveLength(0);
   });
 
-  it('has no button with nothing to move', () => {
-    expect(setup({ left: 0 }).buttons()).toHaveLength(0);
+  it('says why there is nothing to move: all used, or grappled', () => {
+    expect(text(setup({ left: 0 }).el)).toContain('Sem movimento');
     TestBed.resetTestingModule();
-    expect(setup({ grappled: true }).buttons()).toHaveLength(0);
+    const grappled = text(setup({ grappled: true }).el);
+    expect(grappled).toContain('Indisponível: Agarrada.');
+    expect(grappled).not.toContain('Restam');
   });
 });

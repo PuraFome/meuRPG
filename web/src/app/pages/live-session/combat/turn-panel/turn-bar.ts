@@ -9,9 +9,9 @@ import { MineTabs } from '../mine-tabs/mine-tabs';
 import { EndTurn } from './end-turn';
 
 /**
- * The bar pinned to the bottom of a player's own turn on a phone and a tablet (C4-03, C4-04): "Ainda tem" and the shapes of
- * what the turn still has (a circle for the Ação, a triangle for the Bônus, a square for the Reação, the walker with the metres
- * left), and "Encerrar turno", which is an outline until the Ação and the Bônus are spent (then it is the filled button). It sits
+ * The bar pinned to the bottom of a player's own turn on a phone and a tablet (C4-03, C4-04): "Encerrar turno" (the filled
+ * button), the line of a wait that is not the master's, and the tabs above when there is more than one; in a joint turn, the
+ * part's button and its note instead. It draws no shapes: they are in the economy row of "O que você pode fazer". It sits
  * at the end of the page's column so that it sticks to the bottom of the screen while the page scrolls, right above the phone's
  * pinned nav (`--mr-session-nav`).
  * From 1024px this bar is hidden, and "Encerrar turno" is in the turn bar at the top.
@@ -68,7 +68,7 @@ import { EndTurn } from './end-turn';
       }
     }
 
-    // One slim row: the movement left, when there is one, and "Encerrar turno" at the end. The
+    // One slim row: the line of a wait, when there is one, and "Encerrar turno" at the end. The
     // question "Encerrar mesmo?" takes the whole row while it is open.
     .row {
       display: flex;
