@@ -117,6 +117,16 @@ describe('LiveSessionEvents: reading the whole combat log', () => {
   });
 });
 
+describe('LiveSessionEvents: a copy that counts ahead of the server', () => {
+  it('reads the combat on a hint with no number, not on a smaller one', () => {
+    const { priv, loader } = setup(() => Promise.resolve(true), true); // the copy is at 3
+    priv.combatHandlers(1).onEncounterChanged({ encounterId: 'e1', revision: 2 });
+    expect(loader.loadCombat).not.toHaveBeenCalled();
+    priv.combatHandlers(1).onEncounterChanged({ encounterId: 'e1', revision: 0 });
+    expect(loader.loadCombat).toHaveBeenCalledWith(1);
+  });
+});
+
 describe('LiveSessionEvents: the questions of the held rolls', () => {
   it('moves the recheck, never the held-rolls tick, when a map, a vision, a scene or a stage changed', () => {
     const { priv, ticks } = setup(() => Promise.resolve(true), false);
