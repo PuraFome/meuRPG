@@ -434,11 +434,12 @@ func (f *castFlow) revealLanded(ctx context.Context, m authz.Membership, reveal 
 }
 
 // quietPublisher tells the streams of a quiet answer: the master, who sees a creature it touched, and what a reveal changes.
-// When a concentration ended in the answer, who reads the end and who sees a creature it hit are asked player by player.
+// When a concentration ended in the answer, or its creatures are all hidden, who reads what it changed and who sees a
+// creature it hit are asked player by player.
 func (s *Service) quietPublisher(c *combatTx, ev actionEvent, held, revealed []string, vitals []*playv1.CharacterVitals) func(context.Context, *encounterData) {
 	campaignID, ids := c.session.CampaignID, append(hitIDs(ev.Hits), held...)
 	return func(ctx context.Context, d *encounterData) {
-		if read := c.releasedNow(); read.ended {
+		if read := c.releasedNow(); read.ended || allHidden(d.cs, ids) {
 			read.see(hitIDs(ev.Hits)...)
 			s.publishReaders(ctx, campaignID, d, read)
 		} else {
@@ -686,17 +687,14 @@ func (s *Service) takeBackAnswerCompanions(ctx context.Context, c *combatTx, run
 }
 
 // publishAnswerUndone tells the streams what the answer told them: the master, who sees a creature it touched, and
-// everybody when it had made one appear.
-func (s *Service) publishAnswerUndone(ctx context.Context, campaignID string, d *encounterData, answer actionEvent, held []string) {
+// everybody when it had made one appear. When only the master would hear, the readers of read do too.
+func (s *Service) publishAnswerUndone(ctx context.Context, campaignID string, d *encounterData, answer actionEvent, held []string, read endReaders) {
 	ids := append(hitIDs(answer.Hits), held...)
 	revealed := answer.revealedIDs()
-	switch {
-	case len(revealed) > 0:
+	if len(revealed) == 0 && (len(ids) == 0 || allHidden(d.cs, ids)) {
+		s.publishReaders(ctx, campaignID, d, read)
+	} else {
 		s.publishEncounterChanged(ctx, campaignID, d.enc)
-	case len(ids) == 0:
-		s.publishEncounterChangedToMaster(ctx, campaignID, d.enc)
-	default:
-		s.publishEncounterChangedFor(ctx, campaignID, d, ids...)
 	}
 	s.publishLogChange(ctx, campaignID, d.enc.ID, len(revealed) > 0, true)
 	if !answer.Secret && len(revealed) == 0 {

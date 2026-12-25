@@ -15,7 +15,6 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/latejoin"
-	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -510,7 +509,7 @@ type undoRun struct {
 	gearOwner  string                    // the owner of the character whose swap was undone: his log changed
 	answer     *actionEvent              // the answer to a kept save that was taken back, for who is told
 	heldBy     []string                  // who a concentration that came back with that undo holds, and whose it is
-	asked      endReaders                // who reads what the undo of an asked save gives back
+	read       endReaders                // who reads the difference the undo makes
 	rider      *actionEvent              // the answer to a feature's offer that was taken back, for who is told
 }
 
@@ -599,7 +598,7 @@ func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun,
 	if last.Kind == eventLegendarySaveAnswered {
 		answered = hitIDs(ev.Hits)
 	}
-	given, err := s.askedReaders(ctx, c, last.Kind, ev.Actor)
+	readers, err := s.undoReaders(ctx, c, last.Kind, ev.Actor)
 	if err != nil {
 		return err
 	}
@@ -621,7 +620,7 @@ func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun,
 	if err != nil {
 		return err
 	}
-	run.asked, err = given()
+	run.read, err = readers()
 	return err
 }
 
@@ -636,11 +635,10 @@ func (u *undoRun) notePushes(kind string, ev *actionEvent) {
 	}
 }
 
-// askedReaders reads the combat before the undo of an asked save, and returns what says, after it, who reads what the undo
-// gave back. For any other kind it says nobody.
-func (s *Service) askedReaders(ctx context.Context, c *combatTx, kind, actor string) (func() (endReaders, error), error) {
+// undoReaders reads the combat before the undo, and returns what says, after it, who reads the difference.
+func (s *Service) undoReaders(ctx context.Context, c *combatTx, kind, actor string) (func() (endReaders, error), error) {
 	if kind != eventConcentrationSaveAsked {
-		return func() (endReaders, error) { return endReaders{}, nil }, nil
+		actor = "" // only the caster of an asked save is left out: askUndone tells of its line
 	}
 	was, err := readEndState(ctx, c)
 	return func() (endReaders, error) {
@@ -648,6 +646,7 @@ func (s *Service) askedReaders(ctx context.Context, c *combatTx, kind, actor str
 		if err != nil {
 			return endReaders{}, err
 		}
+		is.undo = kind != eventConcentrationSaveAsked // that of an asked save counts every area
 		return s.changedReaders(ctx, c, was, is, actor)
 	}, err
 }
@@ -894,15 +893,15 @@ func (s *Service) publishUndoRun(ctx context.Context, campaignID string, d *enco
 	}
 	switch {
 	case run.answer != nil:
-		s.publishAnswerUndone(ctx, campaignID, d, *run.answer, run.heldBy)
+		s.publishAnswerUndone(ctx, campaignID, d, *run.answer, run.heldBy, run.read)
 	case ev.UndoneKind == eventConcentrationSaveAsked:
-		s.publishReaders(ctx, campaignID, d, s.askUndone(ctx, campaignID, d, ev, run.asked))
+		s.publishReaders(ctx, campaignID, d, s.askUndone(ctx, campaignID, d, ev, run.read))
 		s.publishLogChange(ctx, campaignID, d.enc.ID, !ev.Secret, true)
 	case run.rider != nil: // told as the answer was (publishRiderAnswered)
 		s.publishRiderAnswered(ctx, campaignID, d, run.rider)
 		s.publishLogChange(ctx, campaignID, d.enc.ID, !ev.Secret, true)
 	default:
-		s.publishUndone(ctx, campaignID, d, ev)
+		s.publishUndone(ctx, campaignID, d, ev, run.read)
 		// The undo rewrote the log: full.
 		s.publishLogChange(ctx, campaignID, d.enc.ID, !ev.Secret, true)
 	}
@@ -940,14 +939,14 @@ func (s *Service) followToSquare(ctx context.Context, campaignID string, d *enco
 // publishUndone tells the combat changed after an undo. On a map with the fog the
 // players' hint goes only to those who were told of the action it takes back (the
 // event keeps who saw it) and to the owners of the player characters and creatures
-// in it, whose own sheet it changes; the others would learn that something happened
-// out of their sight (RN-10).
-func (s *Service) publishUndone(ctx context.Context, campaignID string, d *encounterData, ev actionEvent) {
+// in it, whose own sheet it changes (RN-10). The readers of the difference it makes
+// (read) are told too.
+func (s *Service) publishUndone(ctx context.Context, campaignID string, d *encounterData, ev actionEvent, read endReaders) {
 	// The master's text spend, an edit of an area no player was told of, or a hidden caster's area: the master alone. No
 	// undo goes past a change of who is hidden, so the mark of the event still holds.
 	ofZone := ev.UndoneKind == eventZoneMoved || ev.UndoneKind == eventZoneMembersSet
 	if ev.UndoneKind == eventLegendarySpent || (ofZone && ev.Secret) {
-		s.publishEncounterChangedToMaster(ctx, campaignID, d.enc)
+		s.publishReaders(ctx, campaignID, d, read)
 		return
 	}
 	f, err := s.fogSightOf(ctx, campaignID, d.enc)
@@ -955,13 +954,8 @@ func (s *Service) publishUndone(ctx context.Context, campaignID string, d *encou
 		s.publishEncounterChanged(ctx, campaignID, d.enc)
 		return
 	}
-	s.sayOf(ctx)(campaignID, live.Event{Audience: live.Audience{Master: true}, Message: encounterChangedMessage(d.enc)})
-	told := toldOfUndo(d, ev)
-	slices.Sort(told)
-	blind := encounterChangedMessage(playdb.Encounter{ID: d.enc.ID, Mode: d.enc.Mode})
-	for _, u := range slices.Compact(told) {
-		s.sayOf(ctx)(campaignID, live.Event{Audience: live.Audience{UserID: u}, Message: blind})
-	}
+	read.tell(toldOfUndo(d, ev))
+	s.publishReaders(ctx, campaignID, d, read)
 }
 
 // toldOfUndo are the players who were told of the action on a fog map: who saw it, and the owners of the player
@@ -988,9 +982,7 @@ func (s *Service) askUndone(ctx context.Context, campaignID string, d *encounter
 		r.all = true
 		return r
 	}
-	for _, u := range toldOfUndo(d, ev) {
-		r.own = append(r.own, playdb.Combatant{UserID: &u})
-	}
+	r.tell(toldOfUndo(d, ev))
 	return r
 }
 

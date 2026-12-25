@@ -369,7 +369,7 @@ func (s *Service) MoveCombatant(
 	if err != nil {
 		return nil, s.dbError(ctx, "move a combatant", err)
 	}
-	out, err := s.finish(ctx, mv.m, res, func(ctx context.Context, d *encounterData) { s.publishMove(ctx, mv.m.CampaignID, d, &a) })
+	out, err := s.finish(ctx, mv.m, res, func(ctx context.Context, d *encounterData) { s.publishMove(ctx, mv.m.CampaignID, d, &a, res.released) })
 	if err != nil {
 		return nil, err
 	}
@@ -987,8 +987,9 @@ func (a *moveAttempt) isALine() bool {
 	return a.landing || ((a.onTurn || a.req.legendary != "" || a.readied != nil) && (a.length > 0 || a.made.Jump == jumpHigh))
 }
 
-// publishMove tells the streams about the move, after the commit.
-func (s *Service) publishMove(ctx context.Context, campaignID string, d *encounterData, a *moveAttempt) {
+// publishMove tells the streams about the move, after the commit; read are who reads what else it changed: a grapple, a
+// wait, an offer or a question.
+func (s *Service) publishMove(ctx context.Context, campaignID string, d *encounterData, a *moveAttempt, read endReaders) {
 	if a.idle {
 		return
 	}
@@ -1000,8 +1001,11 @@ func (s *Service) publishMove(ctx context.Context, campaignID string, d *encount
 	if a.made.MoveID != "" { // the offers are in the combat, not in the move's hint
 		s.publishOffersMade(campaignID, d, a.moved, a.offered)
 	}
-	if a.markCleared { // the mark is on the combatant, not in the move's hint: who saw it reads again
+	switch told := read.all || len(read.seen)+len(read.own)+len(read.waits) > 0; {
+	case a.markCleared && (!told || !a.moved.Hidden): // the mark is on the combatant, not in the move's hint: who saw it reads again
 		s.publishCoverCleared(ctx, campaignID, d.enc, a.moved)
+	case told:
+		s.publishReaders(ctx, campaignID, d, read)
 	}
 	s.positionChanged(ctx, campaignID, d.enc, a.moved, squareOfState(a.made.From)) // the fog remembers what it showed
 	// A landing changes no square, so the rider has no move to tell.

@@ -339,6 +339,8 @@ What an effect does to a player's character when the master hides it or its owne
 A wait that opens or closes is told to who reads that wait, and the caster itself is told to who sees it: the wait for a saving throw of an effect or of a concentration made by an NPC is read by who sees the NPC, and every other wait by everyone.
 When the last such wait closes and the turn that waited for it passes, everyone is told.
 
+The same reading decides three other hints. An undo tells, besides those it tells anyway, the players who read a difference it makes. A change by hand to the hit points or conditions of a hidden creature tells the players who read what it ends (a grapple it held, a creature that fell, a wait). So does a move that ends a grapple, opens or closes a wait, or closes an offer or a question. A difference is also a grapple that came or went (read by who sees the one held, and by the holder's player) and a creature that stands in an area or no longer does. After an undo, the area of a caster its player does not see counts only when it does something to who is inside it: a condition, the sight, the ground or the speed.
+
 ## Idempotency and concurrency
 
 Every write carries `idempotency_key`.

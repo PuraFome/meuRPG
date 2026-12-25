@@ -5,12 +5,13 @@ import (
 	"slices"
 
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/crossing"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
-// Who the end of a concentration is told to, player by player: each effect, condition, number and area it changes is asked
+// Who a change of a combat is told to, player by player: each effect, condition, number, area and wait it changes is asked
 // who reads it, and the hint goes to the master and to those players.
 
 // endReaders are the players who read a change: all of them, those who see one of seen, and the players of own.
@@ -26,6 +27,13 @@ func (r *endReaders) add(o endReaders) {
 	r.all, r.ended = r.all || o.all, r.ended || o.ended
 	r.seen, r.own = append(r.seen, o.seen...), append(r.own, o.own...)
 	r.waits = append(r.waits, o.waits...)
+}
+
+// tell adds the players of users.
+func (r *endReaders) tell(users []string) {
+	for _, u := range users {
+		r.own = append(r.own, playdb.Combatant{UserID: &u})
+	}
 }
 
 // see adds those who see the combatants.
@@ -81,7 +89,7 @@ func (s *Service) tellReaders(ctx context.Context, say sayFn, campaignID string,
 	f, err := s.fogSightOf(ctx, campaignID, enc)
 	if err != nil {
 		s.logger.ErrorContext(ctx, "play: cannot work out what the players see in a combat", "error", err)
-		r.all = true // the hint only says "read it again"
+		r.all = r.all || len(r.seen)+len(r.own)+len(r.waits) > 0 // the hint only says "read it again"
 	}
 	all, users := r.users(cs, f)
 	if all {
@@ -98,12 +106,9 @@ func (s *Service) tellReaders(ctx context.Context, say sayFn, campaignID string,
 	}
 }
 
-// releasedNow is c.released with what the change did beyond the end itself: a creature that fell, a wait that opened or closed.
+// releasedNow is c.released with what else the change did: a creature that fell, a wait that opened or closed.
 func (c *combatTx) releasedNow() endReaders {
 	r := c.released
-	if !r.ended {
-		return r
-	}
 	r.see(c.fell...)
 	r.waits = append(slices.Clip(r.waits), c.changedWaits()...)
 	return r
@@ -121,10 +126,11 @@ func (c *combatTx) changedWaits() (out []playdb.ReactionWindow) {
 	return out
 }
 
-// publishChangedWithEnd is publishEncounterChangedFor for a change of the combatant that may have ended concentrations.
+// publishChangedWithEnd tells everyone of a change of a combatant in sight that ended no concentration, and else the readers
+// of r and those who see the combatant.
 func (s *Service) publishChangedWithEnd(ctx context.Context, campaignID string, d *encounterData, r endReaders, combatantID string) {
-	if !r.ended {
-		s.publishEncounterChangedFor(ctx, campaignID, d, combatantID)
+	if !r.ended && !allHidden(d.cs, []string{combatantID}) {
+		s.publishEncounterChanged(ctx, campaignID, d.enc)
 		return
 	}
 	r.see(combatantID)
@@ -137,6 +143,8 @@ type endState struct {
 	rows  []playdb.CombatantState
 	zones []*zone
 	waits []playdb.ReactionWindow // the windows that hold the combat
+	holds []playdb.CombatHold
+	undo  bool // the state an undo leaves, that of an asked save apart
 }
 
 func readEndState(ctx context.Context, c *combatTx) (st endState, err error) {
@@ -147,6 +155,9 @@ func readEndState(ctx context.Context, c *combatTx) (st endState, err error) {
 		return st, err
 	}
 	if st.zones, err = readZonesOf(ctx, c.q, c.enc.ID); err != nil {
+		return st, err
+	}
+	if st.holds, err = c.q.ListHolds(ctx, c.enc.ID); err != nil {
 		return st, err
 	}
 	open, err := openWindowsOf(ctx, c)
@@ -180,14 +191,37 @@ func (s *Service) changedReaders(ctx context.Context, c *combatTx, was, is endSt
 		}
 	}
 	out.add(creatureReaders(was.cs, is.cs, rows, skip))
-	for _, z := range append(zonesOnlyIn(was.zones, is.zones), zonesOnlyIn(is.zones, was.zones)...) {
-		for _, who := range is.cs {
-			if who.ID != skip && z.holds(boardOf(c.enc), is.cs, who) {
-				out.own = append(out.own, who)
+	err = c.crossedReaders(ctx, &out, was, is, skip)
+	return out, err
+}
+
+// crossedReaders adds who reads the areas a creature came into or left and the grapples that came or went. After an undo
+// other than an asked save's, the area of a caster its player does not see is read only when it does something to the creature.
+func (c *combatTx) crossedReaders(ctx context.Context, out *endReaders, was, is endState, skip string) (err error) {
+	board := boardOf(c.enc)
+	stands := func(st endState) []crossing.Pair[*zone, playdb.Combatant] {
+		return crossing.Pairs(st.zones, st.cs, func(z *zone, who playdb.Combatant) bool { return z.holds(board, st.cs, who) })
+	}
+	key := func(p crossing.Pair[*zone, playdb.Combatant]) [2]string { return [2]string{p.Area.row.ID, p.In.ID} }
+	for _, p := range crossing.Changed(stands(was), stands(is), key) {
+		owner, _ := combatantByID(is.cs, p.Area.row.OwnerID)
+		unread := false
+		if is.undo && p.In.UserID != nil && !crossing.Felt(p.Area.def, p.Area.members != nil, p.Area.spares(owner, p.In)) {
+			if unread, err = c.unseenBy(ctx, *p.In.UserID, owner, is.cs); err != nil {
+				return err
 			}
 		}
+		if !unread && p.In.ID != skip {
+			out.own = append(out.own, p.In)
+		}
 	}
-	return out, nil
+	grip := func(h playdb.CombatHold) [2]string { return [2]string{h.GrappledID, h.GrapplerID} }
+	for _, h := range crossing.Changed(was.holds, is.holds, grip) { // who sees the one held, and the holder's player
+		holder, _ := combatantByID(is.cs, h.GrapplerID)
+		out.see(h.GrappledID)
+		out.own = append(out.own, holder)
+	}
+	return nil
 }
 
 // rowReaders are who reads that the effect row on who came or went; kept are the conditions who carries now.
@@ -255,12 +289,6 @@ func rowsOnlyIn(a, b []playdb.CombatantState) []playdb.CombatantState {
 	})
 }
 
-func zonesOnlyIn(a, b []*zone) []*zone {
-	return slices.DeleteFunc(slices.Clone(a), func(z *zone) bool {
-		return slices.ContainsFunc(b, func(o *zone) bool { return o.row.ID == z.row.ID })
-	})
-}
-
 // characterEffectOfRow is what of a row in a combat says who reads it, as on a character outside one.
 func characterEffectOfRow(st playdb.CombatantState) playdb.CharacterEffect {
 	return playdb.CharacterEffect{PlayerVisible: st.PlayerVisible, Audience: st.Audience, SourceKey: conv.OrZero(st.SourceKey)}
@@ -297,5 +325,5 @@ func ownNumbersChanged(a, b playdb.Combatant) bool {
 	return !slices.Equal(a.Conditions, b.Conditions) || a.EffectAcBonus != b.EffectAcBonus || a.EffectSpeedPct != b.EffectSpeedPct ||
 		a.EffectSpeedAddFt != b.EffectSpeedAddFt || a.EffectNoAction != b.EffectNoAction || a.EffectNoReaction != b.EffectNoReaction ||
 		a.EffectNoMove != b.EffectNoMove || conv.OrZero(a.MageArmorAc) != conv.OrZero(b.MageArmorAc) ||
-		a.HpMaxBonus != b.HpMaxBonus || conv.OrZero(a.HpMax) != conv.OrZero(b.HpMax) || conv.OrZero(a.HpTemp) != conv.OrZero(b.HpTemp)
+		a.HpMaxBonus != b.HpMaxBonus || conv.OrZero(a.HpCurrent) != conv.OrZero(b.HpCurrent) || conv.OrZero(a.HpMax) != conv.OrZero(b.HpMax) || conv.OrZero(a.HpTemp) != conv.OrZero(b.HpTemp)
 }
