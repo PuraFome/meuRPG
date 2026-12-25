@@ -426,6 +426,51 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       );
     });
 
+    type Step = Awaited<ReturnType<typeof toStepTwo>>;
+    const turnComes = async (s: Step) => {
+      s.state.apply({
+        ...s.state.encounter()!,
+        revision: 9,
+        // The same window, mark and all, now with its turn come.
+        reactionWindows: [
+          { ...s.state.encounter()!.reactionWindows[0], openedAt: window.openedAt },
+        ],
+      } as never);
+      await s.settle();
+    };
+    const queued = { window: { openedAt: undefined } };
+
+    it('marks the dice again when the turn comes for a window that was queued at the step', async () => {
+      markReactionRolling.mockRejectedValueOnce(new Error('not your turn'));
+      const s = await toStepTwo(queued);
+      expect(markReactionRolling).toHaveBeenCalledTimes(1);
+      await turnComes(s);
+      expect(markReactionRolling).toHaveBeenCalledTimes(2);
+      expect(markReactionRolling).toHaveBeenLastCalledWith(
+        'c',
+        'enc',
+        'w1',
+        false,
+        ReactionBusy.DICE,
+      );
+    });
+
+    it('marks nothing at the turn for a player who went back from the step', async () => {
+      markReactionRolling.mockRejectedValueOnce(new Error('not your turn'));
+      const s = await toStepTwo(queued);
+      s.button('Voltar').click();
+      await s.settle();
+      await turnComes(s);
+      expect(markReactionRolling).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not mark again at the turn a held window the server already took the mark of', async () => {
+      markReactionRolling.mockResolvedValue(marked(ReactionBusy.DICE, { openedAt: undefined }));
+      const s = await toStepTwo(queued);
+      await turnComes(s);
+      expect(markReactionRolling).toHaveBeenCalledTimes(1);
+    });
+
     it('answers with the number typed, once, on "Confirmar"', async () => {
       answerReaction.mockResolvedValue({
         encounter: encounter({ revision: 5 } as never),

@@ -535,6 +535,37 @@ describe('ReactionSheet', () => {
       expect(api.markReactionRolling).toHaveBeenCalledWith('camp', 'enc', 'w1');
     });
 
+    const queuedWords = () => ({ ...words(), openedAt: undefined }) as ReturnType<typeof win>;
+    const turnComes = (state: CombatState, revision: number) => {
+      opened = words();
+      state.apply(encounter({ revision, reactionWindows: [opened] } as never));
+    };
+
+    it('tells the server once, when the turn comes, of a die chosen while the window was queued', async () => {
+      const { fixture, el, state } = setup(queuedWords(), { diceMode: DiceMode.PHYSICAL });
+      button(el, 'Usar Palavras de Interrupção').click();
+      await flush(fixture);
+      expect(api.markReactionRolling).not.toHaveBeenCalled();
+      turnComes(state, 2);
+      await flush(fixture);
+      expect(api.markReactionRolling).toHaveBeenCalledTimes(1);
+      expect(api.markReactionRolling).toHaveBeenCalledWith('camp', 'enc', 'w1');
+      turnComes(state, 3);
+      await flush(fixture);
+      expect(api.markReactionRolling).toHaveBeenCalledTimes(1);
+    });
+
+    it('tells nothing of a queued window the player went back from before its turn', async () => {
+      const { fixture, el, state } = setup(queuedWords(), { diceMode: DiceMode.PHYSICAL });
+      button(el, 'Usar Palavras de Interrupção').click();
+      await flush(fixture);
+      button(el, 'Voltar').click();
+      fixture.detectChanges();
+      turnComes(state, 2);
+      await flush(fixture);
+      expect(api.markReactionRolling).not.toHaveBeenCalled();
+    });
+
     it('does not mark the window when the app rolls the die, or when the player passes', async () => {
       api.answerReaction.mockRejectedValue(new Error('stop'));
       const { fixture, el } = setup(words());
