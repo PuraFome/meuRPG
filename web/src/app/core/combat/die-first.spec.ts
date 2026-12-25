@@ -1,4 +1,4 @@
-// Which questions wait for a held die of the player's character: the ones that need a d20 of its own.
+// Which questions wait for a held weapon die of the player's character: the ones that need a d20 of its own.
 import { ReactionKind, ReadiedKind } from '../../../gen/meurpg/play/v1/combat_pb';
 import { needsOwnD20 } from './die-first';
 
@@ -41,11 +41,12 @@ describe('needsOwnD20', () => {
   });
 
   it.each([
-    [ReadiedKind.ATTACK, true],
-    [ReadiedKind.SPELL, true],
-    [ReadiedKind.MOVE, false],
-    [ReadiedKind.OTHER, false],
-  ])('a readied action of kind %s: %s', (kind, needs) => {
-    expect(needsOwnD20(ReactionKind.READIED, kind)).toBe(needs);
+    [ReadiedKind.ATTACK, false, true],
+    [ReadiedKind.SPELL, true, true],
+    [ReadiedKind.SPELL, false, false],
+    [ReadiedKind.MOVE, false, false],
+    [ReadiedKind.OTHER, false, false],
+  ])('a readied action of kind %s, a spell attack %s: %s', (kind, hits, needs) => {
+    expect(needsOwnD20(ReactionKind.READIED, kind, hits)).toBe(needs);
   });
 });

@@ -41,8 +41,8 @@ export class OpportunitySheets {
     private readonly onHeld: (holdId: string) => void,
   ) {}
 
-  /** The offer waits for a die: a held roll of the character goes before it (the server takes no other roll of that
-   * character), and a creature's offer waits while the attack that answers it is held. */
+  /** The offer waits for a die: a held weapon roll of the character goes before it (the server takes no other roll of
+   * that character), and a creature's offer waits while the attack that answers it is held. */
   private dieFirst(e: Encounter, offer: OpportunityOffer): boolean {
     if (ownDie(e, offer.reactorId)) {
       return true;

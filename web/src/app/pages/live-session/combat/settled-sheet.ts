@@ -29,7 +29,7 @@ export function givesWayWhenSettled(
   });
 }
 
-/** A question's sheet that still asks for a roll gives way to a die the server holds it behind (`core/combat/die-first.ts`):
+/** A question's sheet that still asks for a roll gives way to a weapon die that goes before it (`core/combat/die-first.ts`):
  * it closes, and its host asks it again once the die is gone. Call it in the sheet's injection context. */
 export function givesWayToDie(
   sheet: { close(): void },
@@ -61,7 +61,7 @@ export function givesReleaseWayToDie(
   data: {
     readonly state: CombatState;
     readonly window: Pick<ReactionWindow, 'reactorId'>;
-    readonly readied?: { readonly kind: ReadiedKind };
+    readonly readied?: { readonly kind: ReadiedKind; readonly actionKey: string };
   },
   release: ReleaseAsking,
   stage: () => string,
@@ -69,7 +69,11 @@ export function givesReleaseWayToDie(
 ): void {
   givesWayToDie(sheet, data.state, (e) => {
     const unsent = (stage() === 'ask' || stage() === 'roll') && !busy() && !release.inAir();
-    if (!unsent || !needsOwnD20(ReactionKind.READIED, data.readied?.kind)) {
+    if (!unsent) {
+      return false;
+    }
+    const hits = data.readied?.actionKey === data.state.readiedAttackSpell();
+    if (!needsOwnD20(ReactionKind.READIED, data.readied?.kind, hits)) {
       return false;
     }
     const die = ownDie(e, data.window.reactorId);

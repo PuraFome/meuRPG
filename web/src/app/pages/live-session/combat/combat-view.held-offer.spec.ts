@@ -15,7 +15,11 @@ import {
   ReadiedKind,
   ReadiedStatus,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
-import { AttackKind, TurnOptionsSchema } from '../../../../gen/meurpg/rules/v1/rules_pb';
+import {
+  AttackKind,
+  SpellAttackType,
+  TurnOptionsSchema,
+} from '../../../../gen/meurpg/rules/v1/rules_pb';
 import { combatant, encounter, reactionWindow } from '../../../core/combat/combat-testing';
 import { PHONE_QUERY } from '../../../shared/map-view/media-query';
 import { settle } from '../../../../test-settle';
@@ -63,6 +67,23 @@ const concentration = reactionWindow({
   } as never,
 });
 
+const shield = reactionWindow({
+  id: 'w2',
+  kind: ReactionKind.SHIELD,
+  reactorId: 't',
+  reactorLabel: 'Toren',
+  reactorIsPlayer: true,
+  prompt: { case: 'shield', value: { attackerLabel: 'Goblin', slots: [] } } as never,
+});
+const effectSave = reactionWindow({
+  id: 'w3',
+  kind: ReactionKind.EFFECT_SAVE,
+  reactorId: 't',
+  reactorLabel: 'Toren',
+  reactorIsPlayer: true,
+  prompt: { case: 'effectSave', value: {} } as never,
+});
+
 /** The goblin's turn: it leaves Toren's reach; `own` is what Toren's row carries. */
 function enc(
   own: object = {},
@@ -98,8 +119,12 @@ const turn = () => ({
 });
 const answer = { attackKey: sword.key, options: turn() };
 
-async function setup(start: ReturnType<typeof enc>, matches: string[]) {
-  const m = mountCombatView({ enc: start, turnOptions: turn, matches });
+async function setup(
+  start: ReturnType<typeof enc>,
+  matches: string[],
+  spellDetails?: (key: string) => unknown,
+) {
+  const m = mountCombatView({ enc: start, turnOptions: turn, matches, spellDetails });
   await settle(m.fixture, 2);
   const shown = () => m.opened.map((o) => o.component);
   const apply = async (next: ReturnType<typeof enc>) => {
@@ -211,28 +236,98 @@ describe.each([
   });
 
   it('opens a question with no d20 of the character while the die is closed', async () => {
-    const shield = reactionWindow({
-      id: 'w2',
-      kind: ReactionKind.SHIELD,
-      reactorId: 't',
-      reactorLabel: 'Toren',
-      reactorIsPlayer: true,
-      prompt: { case: 'shield', value: { attackerLabel: 'Goblin', slots: [] } } as never,
-    });
     const m = await setup(enc(die), matches);
     await m.close(0, false);
     await m.apply(enc(die, { reactionWindows: [shield] }, 2));
     expect(m.shown()).toEqual([AttackSheet, ReactionSheet]);
   });
 
-  it('asks the die again once for one more question that needs a roll', async () => {
+  it('does not ask a closed die again by itself: the page button does', async () => {
     const m = await setup(enc(die), matches);
     await m.close(0, false);
     await m.apply(enc(die, window, 2));
+    expect(m.shown()).toEqual([AttackSheet]);
+    m.el.querySelector<HTMLButtonElement>('[data-testid="inspiration-pending"] button')?.click();
+    await settle(m.fixture, 2);
     expect(m.shown()).toEqual([AttackSheet, AttackSheet]);
-    await m.close(1, false);
-    await m.apply(enc(die, window, 3));
-    expect(m.shown()).toEqual([AttackSheet, AttackSheet]);
+  });
+
+  it('keeps Shield on screen when an offer arrives after the die was closed', async () => {
+    // A die of another attack than the one the offer asks.
+    const other = { heldRollOffer: { ...held, targetId: 'x' } };
+    const m = await setup(enc(other), matches);
+    await m.close(0, false);
+    await m.apply(enc(other, { reactionWindows: [shield] }, 2));
+    await m.apply(enc(other, { reactionWindows: [shield], ...offered }, 3));
+    expect(m.shown()).toEqual([AttackSheet, ReactionSheet]);
+  });
+
+  it('after a reload asks the die once Shield is closed, never over it', async () => {
+    const m = await setup(enc(die, { reactionWindows: [shield], ...offered }), matches);
+    expect(m.shown()).toEqual([ReactionSheet]);
+    await m.close(0);
+    expect(m.shown()).toEqual([ReactionSheet, AttackSheet]);
+  });
+
+  it('opens no second attack sheet over the one that answers an offer', async () => {
+    const m = await setup(enc({}, offered), matches);
+    await m.close(0, answer);
+    await m.apply(enc(die, offered, 2));
+    expect(m.shown()).toEqual([OpportunitySheet, AttackSheet]);
+  });
+
+  /** A die that is not a weapon attack's: it names no attack. */
+  const otherDie = (kind: HeldRollKind) => ({ heldRollOffer: { ...held, kind, attackKey: '' } });
+
+  it('opens an offer while the die of a spell attack is held', async () => {
+    const m = await setup(enc(otherDie(HeldRollKind.SPELL_ATTACK), offered), matches);
+    expect(m.shown()).toEqual([OpportunitySheet]);
+  });
+
+  it.each([
+    ['concentration', concentration, ReactionSheet],
+    ['effect', effectSave, undefined],
+  ])("opens a %s save while a save's die is held: nothing waits", async (_, w, sheet) => {
+    const own = otherDie(HeldRollKind.CONCENTRATION_SAVE);
+    const m = await setup(enc(own, { reactionWindows: [w] }), matches);
+    expect(m.shown()).toHaveLength(1);
+    if (sheet) {
+      expect(m.shown()).toEqual([sheet]);
+    }
+  });
+
+  const readiedSpell = (key: string) => ({
+    readied: {
+      id: 'r1',
+      kind: ReadiedKind.SPELL,
+      actionKey: key,
+      actionNamePt: 'Magia',
+      status: ReadiedStatus.WAITING,
+    },
+  });
+  const fired = reactionWindow({
+    id: 'w9',
+    kind: ReactionKind.READIED,
+    reactorId: 't',
+    reactorLabel: 'Toren',
+    reactorIsPlayer: true,
+  });
+
+  it('opens the window of a readied spell that is no attack while the die is closed', async () => {
+    const own = readiedSpell('spell:magic-missile');
+    const m = await setup(enc({ ...die, ...own }), matches, () => ({ healBySlotLevel: {} }));
+    await m.close(0, false);
+    await m.apply(enc({ ...die, ...own }, { reactionWindows: [fired] }, 2));
+    expect(m.shown()).toEqual([AttackSheet, ReadiedWindowSheet]);
+  });
+
+  it('holds back the window of a readied spell attack while the die is held', async () => {
+    const own = readiedSpell('spell:guiding-bolt');
+    const ranged = () => ({ attackType: SpellAttackType.RANGED, healBySlotLevel: {} });
+    const m = await setup(enc({ ...die, ...own }), matches, ranged);
+    await m.close(0, false);
+    await m.apply(enc({ ...die, ...own }, { reactionWindows: [fired] }, 2));
+    expect(m.shown()).toEqual([AttackSheet]);
   });
 
   it("opens the questions once the master's answer takes the die away", async () => {
@@ -247,9 +342,10 @@ describe.each([
     const other = { ...held, attackKey: sword.key, targetId: 'x' };
     const m = await setup(enc({}, offered), matches);
     await m.apply(enc({ heldRollOffer: other }, offered, 2));
-    expect(m.shown()).toEqual([OpportunitySheet, AttackSheet]);
+    expect(m.shown()).toEqual([OpportunitySheet]);
     // The offer's sheet gives way to the die (its own spec): it closes with no answer.
     await m.close(0, null);
+    expect(m.shown()).toEqual([OpportunitySheet, AttackSheet]);
     await m.apply(enc({}, offered, 3));
     await m.close(1, false);
     expect(m.shown()).toEqual([OpportunitySheet, AttackSheet, OpportunitySheet]);

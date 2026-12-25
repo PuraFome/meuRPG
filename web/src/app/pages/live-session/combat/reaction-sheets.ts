@@ -102,7 +102,8 @@ export class ReactionSheets {
 
   /** The window whose sheet opens by itself now: one that needs a d20 of the character waits for a held die. */
   private openable(e: Encounter): ReactionWindow | undefined {
-    return sheetWindow(e, (w) => !!dieBeforeWindow(e, w));
+    const spell = this.ctx.state().readiedAttackSpell();
+    return sheetWindow(e, (w) => !!dieBeforeWindow(e, w, spell));
   }
 
   /** A sheet with the screen taken while it is up (`state.questions`). One that gave way to a die is asked again. */
@@ -112,7 +113,7 @@ export class ReactionSheets {
   ): Observable<R | undefined> {
     const gaveWay = () => {
       const e = this.ctx.encounter();
-      if (e && dieBeforeWindow(e, window)) {
+      if (e && dieBeforeWindow(e, window, this.ctx.state().readiedAttackSpell())) {
         this.reactionHandled.delete(window.id);
       }
     };
@@ -299,7 +300,8 @@ export class ReactionSheets {
     if (!e || !window || !isReadiedWindow(window) || this.reactionOpen()) {
       return;
     }
-    if (this.ctx.state().questions.onScreen() || dieBeforeWindow(e, window)) {
+    const state = this.ctx.state();
+    if (state.questions.onScreen() || dieBeforeWindow(e, window, state.readiedAttackSpell())) {
       // A die or another question comes first: this one waits its turn, as one not opened yet.
       this.reactionHandled.delete(windowId);
       this.again.update((n) => n + 1);

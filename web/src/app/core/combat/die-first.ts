@@ -1,10 +1,10 @@
-// A held roll of the player's character goes first. The server keeps one open die question for each roller and refuses
-// that roller's other rolls until it is answered, so a question that needs a d20 of the character waits for the die.
+// A held weapon attack roll of the player's character goes before the questions that need its d20. The server keeps one
+// open die question for each roller and refuses that roller's other rolls until it is answered; the page's button reaches
+// this one, so those questions wait for it. No other held die makes a question wait.
 
 import {
   type Combatant,
   type Encounter,
-  HeldRollKind,
   type HeldRollOffer,
   type OpportunityOffer,
   ReactionKind,
@@ -13,52 +13,47 @@ import {
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { heldOfferOf, weaponHold } from '../held-rolls/held-roll-offer';
 import { isCreature } from './creature-names';
-import { offersToAnswer } from './opportunity';
-import { openWindows } from './reactions';
 import { readiedOfWindow } from './reaction-readied';
 import { ReleaseAsking } from './release-question';
 
-/** Whether a question of this kind asks a d20 of its reactor; `readied` is the kind of the readied action of a window. */
-export function needsOwnD20(kind: ReactionKind, readied?: ReadiedKind): boolean {
+/** Whether a question of this kind asks a d20 of its reactor; `readied` is the kind of the readied action of a window, and
+ * `hits` says whether a readied spell is an attack. */
+export function needsOwnD20(kind: ReactionKind, readied?: ReadiedKind, hits = false): boolean {
   switch (kind) {
     case ReactionKind.OPPORTUNITY:
     case ReactionKind.CONCENTRATION_SAVE:
     case ReactionKind.EFFECT_SAVE:
       return true;
     case ReactionKind.READIED:
-      return readied !== ReadiedKind.MOVE && readied !== ReadiedKind.OTHER;
+      return readied === ReadiedKind.SPELL
+        ? hits
+        : readied !== ReadiedKind.MOVE && readied !== ReadiedKind.OTHER;
     default:
       return false;
   }
 }
 
-/** The die held for the player's own character, when `reactorId` is that character; a creature's is another roller. */
+/** The held weapon attack roll of the player's own character, when `reactorId` is that character; a creature's is another
+ * roller. */
 export function ownDie(e: Encounter, reactorId: string): HeldRollOffer | null {
   const reactor: Combatant | undefined = e.combatants.find((c) => c.id === reactorId);
-  return reactor?.mine && !isCreature(reactor) ? (heldOfferOf(reactor) ?? null) : null;
+  return reactor?.mine && !isCreature(reactor) ? weaponHold(heldOfferOf(reactor)) : null;
 }
 
-/** Whether the die is the one the window's own sheet asks: of its save, or of its readied release. */
-function windowAsks(e: Encounter, w: ReactionWindow, die: HeldRollOffer): boolean {
-  switch (w.kind) {
-    case ReactionKind.CONCENTRATION_SAVE:
-      return die.kind === HeldRollKind.CONCENTRATION_SAVE;
-    case ReactionKind.EFFECT_SAVE:
-      return die.kind === HeldRollKind.EFFECT_SAVE;
-    case ReactionKind.READIED:
-      return new ReleaseAsking(readiedOfWindow(e, w), w).owns(die, e);
-    default:
-      return false;
-  }
-}
-
-/** The die that comes before this window, or `null` when the window opens as any other. */
-export function dieBeforeWindow(e: Encounter, w: ReactionWindow): HeldRollOffer | null {
+/** The die that comes before this window, or `null` when the window opens as any other. `attackSpell` is the key of the
+ * readied spell known to be an attack. A readied window whose own sheet asks the die, as its release's, opens. */
+export function dieBeforeWindow(
+  e: Encounter,
+  w: ReactionWindow,
+  attackSpell = '',
+): HeldRollOffer | null {
   const die = ownDie(e, w.reactorId);
-  if (!die || !needsOwnD20(w.kind, readiedOfWindow(e, w)?.kind)) {
+  const readied = readiedOfWindow(e, w);
+  if (!die || !needsOwnD20(w.kind, readied?.kind, readied?.actionKey === attackSpell)) {
     return null;
   }
-  return windowAsks(e, w, die) ? null : die;
+  const releases = w.kind === ReactionKind.READIED && new ReleaseAsking(readied, w).owns(die, e);
+  return releases ? null : die;
 }
 
 /** Whether the die is the one of the attack that answers this offer. */
@@ -67,14 +62,4 @@ export function answersOffer(die: HeldRollOffer, offer: OpportunityOffer): boole
   return (
     !!hold && hold.targetId === offer.moverId && offer.attacks.some((a) => a.key === hold.attackKey)
   );
-}
-
-/** The player's windows and offers that wait for a die of another question, by id. */
-export function questionsWaitingForDie(e: Encounter): string[] {
-  const windows = openWindows(e).filter((w) => w.forYou && !!dieBeforeWindow(e, w));
-  const offers = offersToAnswer(e).filter((o) => {
-    const die = ownDie(e, o.reactorId);
-    return !!die && !answersOffer(die, o);
-  });
-  return [...windows, ...offers].map((q) => q.id);
 }

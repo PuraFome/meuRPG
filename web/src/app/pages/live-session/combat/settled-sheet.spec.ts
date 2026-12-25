@@ -666,7 +666,7 @@ describe('the sheet of a question, when another question comes', () => {
       expect(close).toHaveBeenCalledTimes(1);
     });
 
-    it('keeps a concentration save whose own die it is', async () => {
+    it('keeps a concentration save while a die that is no weapon attack is held', async () => {
       const s = await open(ReactionSheet, concentration());
       const own = me({ heldRollOffer: die(HeldRollKind.CONCENTRATION_SAVE) });
       await s.arrive([concentration()], own);
@@ -685,13 +685,16 @@ describe('the sheet of a question, when another question comes', () => {
       expect(close).toHaveBeenCalledTimes(1);
     });
 
-    it("closes a readied action's window that still asks", async () => {
+    it.each([
+      ['closes the window of a readied spell attack', 'spell:guiding-bolt', 1],
+      ['keeps the window of a readied spell that is no attack', 'spell:magic-missile', 0],
+    ])('%s', async (_, actionKey, closes) => {
       const row = create(ReadiedActionSchema, {
         id: 'r1',
         triggerText: 'Quando o zumbi passar pela porta',
         kind: ReadiedKind.SPELL,
-        actionKey: 'spell:magic-missile',
-        actionNamePt: 'Mísseis Mágicos',
+        actionKey,
+        actionNamePt: 'Magia',
         targetCombatantId: 'z1',
         slotLevel: 1,
         status: ReadiedStatus.WAITING,
@@ -703,11 +706,12 @@ describe('the sheet of a question, when another question comes', () => {
         { readied: row, reactorLabel: 'Brisa', asking: new ReleaseAsking(row, window) },
         me({ readied: row }),
       );
+      state.readiedAttackSpell.set('spell:guiding-bolt');
       await s.arrive(
         [window],
         me({ readied: row, heldRollOffer: die(HeldRollKind.WEAPON_ATTACK) }),
       );
-      expect(close).toHaveBeenCalledTimes(1);
+      expect(close).toHaveBeenCalledTimes(closes);
     });
   });
 });

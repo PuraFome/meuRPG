@@ -1467,11 +1467,13 @@ A player has one question on screen at a time: a reaction window, an opportunity
 A new question waits while the sheet on screen still asks something: a typed number, a choice, a call on its way, the monk's throw back, a roll held for a question or a damage still to roll.
 That sheet keeps what was typed in it, and the new question opens when it closes.
 The sheet of a question already answered, or gone, closes when another question waits, and that one opens; with none it stays until "Fechar".
-A question about a die of the player's character (Lucky, Bardic Inspiration) is asked first, as the server takes no other roll of that character until it is answered.
-While it waits, the questions that need a d20 of the character (a concentration or effect saving throw, a readied weapon or spell, an opportunity offer) do not open; they open one at a time once the die is answered or gone.
-A question with no d20 of the character (Shield, Uncanny Dodge, Parry) opens as any other.
-A sheet that still asks for one of those rolls closes, and is asked again after the die.
-Closed without an answer, the die's question is reached from the page's button, and is asked again once for each further question that needs a roll.
+While a weapon attack of the player's character waits for a question about its die (Lucky, Bardic Inspiration), that question goes first.
+The questions that need a d20 of the character wait for it: a concentration or effect saving throw, a readied weapon or spell attack, an opportunity offer.
+They open one at a time once the die is answered or gone.
+A sheet on screen that still asks for one of those rolls closes, and is asked again after the die.
+A question with no d20 of the character (Shield, a readied move) opens as any other, and the die's question never opens over it.
+The die's question opens by itself once; closed without an answer, it is reached from the page's button.
+The held die of any other roll makes no question wait.
 
 | Reaction | What it does (SRD 5.1) |
 | --- | --- |

@@ -367,17 +367,17 @@ A contest's sheet is the player's own action while they choose and roll, and tak
 From then on it holds the screen and gives way when it has nothing left to ask: the winner's choice, the contest's result, a Hide once made, a Help once done (`combat/settled-sheet.ts`, `holdsQuestionWhile`).
 An offer whose attack sheet closes without a roll is asked again.
 
-A roll held for a question (Lucky, Bardic Inspiration) is a question too, and a held roll of the player's character goes first.
+A roll held for a question (Lucky, Bardic Inspiration) is a question too.
+Its sheet opens by itself once (`combat/combat-view.ts`, `combat/held-to-open.ts`), when no question's sheet is on screen and no attack sheet is open, and holds the screen.
+Closed without an answer, it is reached from the page's button, which a weapon attack's die has.
+The die's sheet is settled when its question is gone (the master answered it, or the roll was taken back).
 The server keeps one open die question for each roller and refuses that roller's other rolls until it is answered (`heldBlocked`, `gateOpen`).
-Its sheet opens by itself once (`combat/combat-view.ts`, `combat/held-to-open.ts`), over whatever is on screen, and holds the screen.
-While the encounter shows the die, the character's questions that need a d20 of its own do not open and do not count as waiting (`core/combat/die-first.ts`).
-Those are the concentration save, the effect save, a readied weapon or spell window and an opportunity offer.
-A window whose own sheet asks that die (its save, or its readied release) still opens.
+So while a weapon die of the player's character is held, the character's questions that need a d20 do not open and do not count as waiting (`core/combat/die-first.ts`).
+Those are the concentration save, the effect save, a readied weapon or spell attack and an opportunity offer.
+A readied window whose own sheet asks that die, as its release's, still opens.
 A question with no d20 of the character opens as any other.
 A sheet on screen that still asks for one of those rolls closes (`givesWayToDie` in `combat/settled-sheet.ts`), and its host asks it again once the die is gone.
-The die's sheet closed without an answer is reached from the page's button, which a weapon attack's die has.
-It opens again once for each further question that comes to wait for it.
-The die's sheet is settled when its question is gone (the master answered it, or the roll was taken back).
+No other held die of the character makes a question wait.
 A creature's die leaves out only the offer that its held attack answers.
 
 ## The automatic pass (client side)

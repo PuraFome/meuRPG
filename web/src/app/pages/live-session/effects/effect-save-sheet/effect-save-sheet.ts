@@ -251,7 +251,7 @@ export class EffectSaveSheet {
       this.sheet,
       this.data.state,
       () => this.data.window,
-      () => this.stage() === 'ask' && !this.busy() && !this.held.offer(),
+      () => this.stage() === 'ask' && !this.busy(),
     );
     // The master answers the question for the roller: the sheet drops it, so it never offers an answer that is no longer open.
     effect(() => {

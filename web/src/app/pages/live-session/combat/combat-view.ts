@@ -14,6 +14,7 @@ import {
   CombatantSide,
   CoverDegree,
   EncounterStatus,
+  ReadiedKind,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
 import {
   type MineTab,
@@ -35,7 +36,8 @@ import { openAddCombatants } from './add-combatants';
 import { answerRiderWarned } from './hit-rider/answer-rider';
 import { MasterReleases } from './reaction-queue/master-releases';
 import { type RiderPick } from './hit-rider/hit-rider-card';
-import { HeldAsking } from './held-to-open';
+import { heldToOpen } from './held-to-open';
+import { readAttackSpell } from './readied-attack-spell';
 
 /**
  * The combat on the session page (MR-013, E6-01 to E6-16): it picks the
@@ -206,26 +208,34 @@ export class CombatView extends CombatViewItemsDirective {
       this.sheets.reactions.openOwn(e, own);
     });
     // A roll held for a question, Lucky or Bardic Inspiration (the player read the screen again, or left the sheet): the
-    // question opens by itself over whatever is up, as the server takes no other roll of the character until then.
-    const asking = new HeldAsking();
+    // question opens by itself, once, when no question's sheet is on screen.
     effect(() => {
       const { questions } = this.state();
-      const page = () => ({
-        sheets: this.sheets,
-        isMaster: this.isMaster(),
-        encounter: this.encounter(),
-        ownId: this.own()?.id ?? '',
-        options: this.options(),
-      });
-      questions.source('held', () => !!asking.next(this.ownHeld(), page()));
-      asking.note(this.ownHeld(), page());
-      const held = asking.next(this.ownHeld(), page());
-      if (held) {
+      const next = () =>
+        heldToOpen(this.ownHeld(), {
+          sheets: this.sheets,
+          isMaster: this.isMaster(),
+          encounter: this.encounter(),
+          ownId: this.own()?.id ?? '',
+          options: this.options(),
+        });
+      questions.source('held', () => !!next());
+      const held = next();
+      if (held && !questions.onScreen()) {
         untracked(() => {
           if (this.openHeldRoll()) {
-            asking.opened(held.holdId, page());
+            this.inspirationHandled.add(held.holdId);
           }
         });
+      }
+    });
+    // A readied spell that is an attack rolls a d20 when released: a held weapon roll goes before its window.
+    effect(() => {
+      const readied = this.own()?.readied;
+      const state = this.state();
+      const campaignId = this.campaignId();
+      if (readied?.kind === ReadiedKind.SPELL) {
+        untracked(() => void readAttackSpell(this.catalog, state, campaignId, readied.actionKey));
       }
     });
     // The master's questions follow the combat: the rolls that wait for their roller sit in the roller's row. The roller reads

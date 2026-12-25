@@ -354,7 +354,7 @@ export class ReactionSheet {
       this.sheet,
       this.data.state,
       this.asked,
-      () => this.stage() === 'ask' && !this.busy() && !this.held.offer(),
+      () => this.stage() === 'ask' && !this.busy(),
     );
     // The countdown stops with the sheet.
     inject(DestroyRef).onDestroy(() => clearInterval(this.clockTimer));
