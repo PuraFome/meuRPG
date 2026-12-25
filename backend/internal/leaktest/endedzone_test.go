@@ -85,3 +85,60 @@ func (z *zoneTable) wantSeenAs(p *person, want zoneSeen) {
 		z.t.Errorf("%s does not see after the undo what they saw with the cloud up", p.name)
 	}
 }
+
+// A hidden NPC held by a web is moved out of it by the master, which ends what the web had on it, and the undo gives it back:
+// a player reads the combat, the log and the map the same before the move, after it and after the undo. The master reads the
+// line of the end, the proof that one was written.
+func TestAHiddenCreatureLeavingAWebTellsThePlayersNothing(t *testing.T) {
+	z := newZoneTable(t, true)
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("%v", r)
+		}
+	}()
+	ctx := t.Context()
+	z.forceMove(z.casterC, foeCol+1, foeRow)
+	z.untilTurn(z.wizardC)
+	z.cast(z.ana, z.wizardC, "spell:web", 2, foeCol, foeRow)
+	players := []*person{z.ana, z.caio}
+	needles := []string{z.casterName, z.caster.GetId(), z.casterC}
+	before := map[*person]zoneSeen{}
+	for _, p := range players {
+		before[p] = z.seenBy(p)
+	}
+	watchers := z.streamsOf()
+	leftLines := func() (n int) {
+		log := must(z.master.combat.ListCombatLog(ctx, rq(&playv1.ListCombatLogRequest{CampaignId: z.campaign, EncounterId: z.enc.GetId()})))
+		for _, r := range log.GetRounds() {
+			for _, en := range r.GetEntries() {
+				if en.GetEffect().GetReason() == "left_area" && en.GetTargetId() == z.casterC {
+					n++
+				}
+			}
+		}
+		return n
+	}
+
+	z.forceMove(z.casterC, casterCol, casterRow)
+	if leftLines() == 0 {
+		t.Fatal("the master reads no line of the end: the web held nobody hidden, and the row proves nothing")
+	}
+	for _, p := range players {
+		requireClean(t, p.name, "the combat and log after the move", jsonOf(z.seenBy(p).log)+jsonOf(z.seenBy(p).e), needles)
+		z.wantSeenAs(p, before[p])
+	}
+	log := must(z.master.combat.ListCombatLog(ctx, rq(&playv1.ListCombatLogRequest{CampaignId: z.campaign, EncounterId: z.enc.GetId()})))
+	must(z.master.combat.UndoLastAction(ctx, rq(&playv1.UndoLastActionRequest{
+		CampaignId: z.campaign, EncounterId: z.enc.GetId(), ExpectedEventId: log.GetUndoableEventId(), IdempotencyKey: newKey(),
+	})))
+	if n := leftLines(); n != 0 {
+		t.Errorf("the master reads %d lines of the end after the undo, want none", n)
+	}
+	for _, p := range players {
+		z.wantSeenAs(p, before[p])
+	}
+	events := z.endAndCollect(watchers)
+	for _, p := range players {
+		requireClean(t, p.name, "the stream of the move and its undo", bytesOf(events[p]), needles)
+	}
+}

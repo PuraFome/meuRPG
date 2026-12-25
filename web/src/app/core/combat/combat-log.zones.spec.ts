@@ -198,6 +198,7 @@ describe('the log lines of spell zones', () => {
     ['concentration', 'Raio Lunar acabou em Bartolo: a concentração acabou'],
     ['duration', 'Raio Lunar acabou em Bartolo: o tempo da magia passou'],
     ['ended_by_master', 'Raio Lunar acabou em Bartolo: o mestre a encerrou'],
+    ['left_area', 'Raio Lunar acabou em Bartolo: saiu da área'],
   ])('says why a zone ended: %s', (reason, line) => {
     expect(text(effect({ change: CombatLogEffectChange.ENDED, reason }))).toBe(line);
   });
