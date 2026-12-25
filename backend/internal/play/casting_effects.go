@@ -292,13 +292,6 @@ func (s *Service) healTargets(ctx context.Context, c *combatTx, plan castPlan, o
 	}
 	healedOther := false
 	for _, t := range plan.g.targets {
-		if !t.Player {
-			if err := s.cureOutside(ctx, c, t.ID, ends); err != nil { // an NPC with a sheet: its healing stays narrated
-				return rolled, nil, err
-			}
-			targets = append(targets, castTarget{ID: t.ID, Effect: castNarrated})
-			continue
-		}
 		ct, err := s.healCastTarget(ctx, c, t, amount, extra, ends, out)
 		if err != nil {
 			return rolled, nil, err
@@ -361,8 +354,11 @@ func (s *Service) rollHealDice(plan castPlan, h combat.HealFeatures, rolled *cas
 }
 
 // healCastTarget heals one player character by the cast's healing plus Disciple of Life's extra
-// and returns what the cast did to it.
+// and returns what the cast did to it. An NPC is cured all the same, and its healing is narrated.
 func (s *Service) healCastTarget(ctx context.Context, c *combatTx, t link.Character, amount, extra int, ends []string, out *castOutcome) (castTarget, error) {
+	if !t.Player {
+		return castTarget{ID: t.ID, Effect: castNarrated}, s.cureOutside(ctx, c, t.ID, ends)
+	}
 	hit, v, err := s.healCombatant(ctx, c, stub(t), clamp32(amount+extra, 0, math.MaxInt32))
 	if err != nil {
 		return castTarget{}, err

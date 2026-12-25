@@ -26,7 +26,7 @@ internal/play/combat_log.go 2280
 internal/play/combat_move.go 1458
 internal/play/combat_parts.go 1767
 internal/play/combat_spells.go 931
-internal/play/combat_undo.go 1218
+internal/play/combat_undo.go 1215
 internal/play/combat_view.go 1283
 internal/play/combat_write.go 1285
 internal/play/lasting_effects.go 975
