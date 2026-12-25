@@ -168,11 +168,8 @@ func TestACreatureMovedIntoSightOutOfAWebTellsThePlayersNoEnd(t *testing.T) {
 		now := z.seenBy(p)
 		requireClean(t, p.name, "the log and combat after the move into sight", jsonOf(now.log)+jsonOf(now.e), []string{"left_area"})
 	}
-	// Ana now sees the creature, so the log's lastSeq counts the move she reads: the lines are what is compared.
 	wantNoNewLine := func(when string) {
-		now := z.seenBy(z.ana)
-		now.log.LastSeq = before.log.GetLastSeq()
-		if !proto.Equal(now.log, before.log) {
+		if now := z.seenBy(z.ana); !proto.Equal(now.log, before.log) {
 			t.Errorf("Ana reads the log %s %s, want %s", jsonOf(now.log), when, jsonOf(before.log))
 		}
 	}

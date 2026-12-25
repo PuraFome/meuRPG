@@ -4,6 +4,8 @@ import (
 	"slices"
 	"testing"
 
+	"connectrpc.com/connect"
+
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
@@ -298,4 +300,172 @@ func TestEntangleKeepsWhoIsMovedOut(t *testing.T) {
 	if cardOf(t, ogre, entangleFx) == nil || !slices.Contains(ogre.GetConditions(), restrainedC) {
 		t.Errorf("the ogre = %v, want it restrained still", ogre)
 	}
+}
+
+// An opportunity attack that drops the mover to 0 hit points puts it back where it left the reach (SRD 5.1): outside the
+// web it walked into, so it is free of it.
+func TestWebLetsGoOfTheMoverAnOpportunityAttackPutsBack(t *testing.T) {
+	t.Parallel()
+	c, e, _ := webOverTheGoblin(t)
+	c.execSQL(t, `UPDATE combatants SET hp_current = 1 WHERE id = $1`, c.id(t, "Goblin"))
+	c.mustMove(t, c.master, "Goblin", 18, 7)
+	c.mustMove(t, c.master, "Toren", 17, 7)
+	c.passTo(t, e, "Goblin")
+	c.h.roller.queue(1) // the goblin fails when it walks back in
+	c.moveOffering(t, "Goblin", 19, 7)
+	c.wantWebbed(t, "Goblin", true)
+	offers := c.offersOf(t, c.caio)
+	if len(offers) != 1 {
+		t.Fatalf("Toren's player's offers = %v, want one", offers)
+	}
+	res, err := c.offerAttack(t, c.caio, "Toren", offers[0].GetAttacks()[0].GetKey(), "Goblin", offers[0].GetId(), func(r *playv1.RollAttackRequest) { // advantage: the goblin is restrained
+		r.Roll, r.D20Faces = nil, []int32{15, 15}
+	})
+	if err != nil || res.GetPendingDamage() == nil {
+		t.Fatalf("Toren's opportunity attack = (%v, %v), want a hit", res, err)
+	}
+	if _, err := c.damage(t, c.caio, c.get(t, c.master), res.GetPendingDamage().GetId(), typedDamage(8)); err != nil {
+		t.Fatalf("RollDamage() error = %v", err)
+	}
+	if got := c.square(t, "Goblin"); got != [2]int32{18, 7} {
+		t.Fatalf("the goblin stands on %v, want it put back on 18,7", got)
+	}
+	c.wantWebbed(t, "Goblin", false)
+	c.undoLast(t)
+	c.wantWebbed(t, "Goblin", true)
+}
+
+// A rider held by the square of its mount that is in the web is outside it once the master removes the mount.
+func TestWebLetsGoOfARiderWhoseMountIsRemoved(t *testing.T) {
+	t.Parallel()
+	c, _, _ := webOverTheGoblin(t)
+	c.execSQL(t, `UPDATE combatants SET grid_col = 18, grid_row = 7 WHERE id = ANY($1)`, []string{c.id(t, "Goblin"), c.id(t, "Ogro")})
+	c.ride(t, "Goblin", "Ogro")
+	c.wantWebbed(t, "Goblin", true)
+	if _, err := c.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
+		CampaignId: c.campaignID, EncounterId: c.get(t, c.master).GetId(), CombatantId: c.id(t, "Ogro"), IdempotencyKey: newKey(),
+	})); err != nil {
+		t.Fatalf("RemoveCombatant(Ogro) error = %v", err)
+	}
+	c.wantWebbed(t, "Goblin", false)
+}
+
+// A creature that crosses a corner of the web in one move and ends outside is not caught: no save, no line, and it is
+// still to be caught on this turn.
+func TestWebDoesNotCatchWhoCrossesIt(t *testing.T) {
+	t.Parallel()
+	for _, label := range []string{"Toren", "Goblin"} {
+		t.Run(label, func(t *testing.T) {
+			t.Parallel()
+			c, e, _ := webOverTheGoblin(t)
+			if label == "Goblin" { // the one the cast caught stands aside
+				c.mustMove(t, c.master, "Goblin", 15, 7)
+			}
+			c.nextTurnOf(t, label)
+			c.mustMove(t, c.master, label, 18, 7)
+			lines := len(c.zoneLines(t, c.master, webSpell))
+			who := c.master
+			if label == "Toren" {
+				who = c.caio
+			}
+			if _, err := c.move(t, who, label, 20, 5); err != nil {
+				t.Fatalf("MoveCombatant(%s) across the web, from %v: %v", label, e.GetId(), err)
+			}
+			c.wantWebbed(t, label, false)
+			if w := c.windowOf(t, c.caio, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE); w != nil {
+				t.Errorf("a save waits after the crossing: %v", w)
+			}
+			if got := len(c.zoneLines(t, c.master, webSpell)); got != lines {
+				t.Errorf("lines of the web after the crossing = %d, want %d", got, lines)
+			}
+			c.h.roller.queue(1)
+			c.mustMove(t, c.master, label, 20, 8)
+			if label == "Goblin" {
+				c.wantWebbed(t, label, true)
+			} else if c.windowOf(t, c.caio, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE) == nil {
+				t.Error("Toren is not asked when he ends a move inside, on the turn he crossed")
+			}
+		})
+	}
+}
+
+// Only the area left behind lets go: the web of another caster and an entangle keep what they hold.
+func TestWebLetsGoOfItsOwnHoldAlone(t *testing.T) {
+	t.Parallel()
+	t.Run("two webs", func(t *testing.T) {
+		t.Parallel()
+		c := newCaveOf(t, 5, []string{webSpell}, func(a *armed) *charactersv1.Character {
+			return a.caio.caster(t, a.campaignID, "Toren", "class:wizard", "race:human", 3, abilities(10, 12, 14, 16, 10),
+				nil, nil, []string{webSpell}, []string{webSpell})
+		})
+		e := c.zoneFight(t)
+		c.mustMove(t, c.master, "Toren", 12, 8)
+		c.passTo(t, e, "Toren")
+		c.h.roller.queue(1)
+		c.mustCastArea(t, c.caio, "Toren", webSpell, slotOfLevel(2), at(19, 7), nil) // columns 18 to 21
+		c.passTo(t, e, "Pensantus")
+		c.h.roller.queue(1)
+		c.mustCastArea(t, c.ana, "Pensantus", webSpell, slotOfLevel(2), at(20, 7), nil) // columns 19 to 22
+		// Pensantus's web holds it now. Out of Toren's alone it stays held; out of the one that holds, it is free.
+		c.mustMove(t, c.master, "Goblin", 22, 7)
+		c.wantWebbed(t, "Goblin", true)
+		c.mustMove(t, c.master, "Goblin", 15, 7)
+		c.wantWebbed(t, "Goblin", false)
+	})
+	t.Run("web and entangle", func(t *testing.T) {
+		t.Parallel()
+		c := newCaveOf(t, 5, []string{webSpell}, func(a *armed) *charactersv1.Character {
+			return a.caio.caster(t, a.campaignID, "Toren", "class:druid", "race:human", 3, abilities(12, 12, 14, 16, 10),
+				nil, nil, nil, []string{entangleKey})
+		})
+		e := c.passTo(t, c.zoneFight(t), "Toren")
+		c.h.roller.queue(1)
+		c.mustCastArea(t, c.caio, "Toren", entangleKey, slotOfLevel(1), at(20, 7), nil)
+		c.passTo(t, e, "Pensantus")
+		c.h.roller.queue(1)
+		c.mustCastArea(t, c.ana, "Pensantus", webSpell, slotOfLevel(2), at(20, 7), nil)
+		c.mustMove(t, c.master, "Goblin", 15, 7)
+		goblin := byLabel(t, c.get(t, c.master), "Goblin")
+		if c.webbed(t, "Goblin") || cardOf(t, goblin, entangleFx) == nil || !slices.Contains(goblin.GetConditions(), restrainedC) {
+			t.Errorf("the goblin = %v, want the web gone and the entangle kept", goblin)
+		}
+	})
+}
+
+// A teleport held for a Counterspell that lets it through takes the creature out of the web all the same.
+func TestWebLetsGoAfterAHeldCastGoesOff(t *testing.T) {
+	t.Parallel()
+	c := newCaveOf(t, 5, []string{webSpell, mistyStep}, func(a *armed) *charactersv1.Character {
+		return a.caio.druidBarbarian(t, a.campaignID, []string{moonbeamKey})
+	})
+	e := c.zoneFight(t)
+	c.h.roller.queue(1)
+	c.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) { r.CreatureKey, r.Count = mageKey, 1 })
+	c.mustMove(t, c.master, "Mago", 12, 8)
+	if _, err := c.master.combat.SetCombatantHidden(t.Context(), connect.NewRequest(&playv1.SetCombatantHiddenRequest{
+		CampaignId: c.campaignID, EncounterId: e.GetId(), CombatantId: c.id(t, "Mago"), IdempotencyKey: newKey(),
+	})); err != nil {
+		t.Fatalf("SetCombatantHidden(Mago) error = %v", err)
+	}
+	c.passTo(t, c.get(t, c.master), "Pensantus")
+	c.h.roller.queue(1)
+	c.mustCastArea(t, c.ana, "Pensantus", webSpell, slotOfLevel(2), at(20, 7), nil)
+	for _, w := range c.windows(t, c.master) { // the mage lets the web be cast
+		if w.GetKind() == playv1.ReactionKind_REACTION_KIND_COUNTERSPELL {
+			c.mustAnswer(t, c.master, e, w.GetId(), passAnswer)
+		}
+	}
+	c.mustMove(t, c.master, "Pensantus", 20, 8)
+	c.answerWeb(t, 1)
+	c.wantWebbed(t, "Pensantus", true)
+	c.nextTurnOf(t, "Pensantus")
+	if _, err := c.misty(t, c.ana, at(16, 8)); err != nil {
+		t.Fatalf("CastSpell(Misty Step) error = %v", err)
+	}
+	w := c.windowOf(t, c.master, playv1.ReactionKind_REACTION_KIND_COUNTERSPELL)
+	if w == nil {
+		t.Fatal("the cast is not held: the test proves nothing")
+	}
+	c.mustAnswer(t, c.master, e, w.GetId(), passAnswer)
+	c.wantWebbed(t, "Pensantus", false)
 }
