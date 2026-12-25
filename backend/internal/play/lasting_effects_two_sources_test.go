@@ -243,7 +243,8 @@ func TestAFamiliarsSightAndAnEffectThatBlindsEndEachAlone(t *testing.T) {
 		s := newShapers(t)
 		s.nanquim(t)
 		e := s.pensantusFirst(t, nil)
-		return s, e, s.giveByEffect(t, e, blindedCondition, "Pensantus")
+		effect := s.giveByEffect(t, e, blindedCondition, "Pensantus")
+		return s, e, effect
 	}
 	t.Run("the effect ends first", func(t *testing.T) {
 		t.Parallel()
