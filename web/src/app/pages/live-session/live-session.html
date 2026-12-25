@@ -86,7 +86,7 @@
           (diceModeStale)="loader.refreshCampaign()"
         />
       } @else {
-      @if (!combat.fullPage()) {
+      @if (!combat.fullPage() && !moving.open()) {
       <app-session-header
         [campaignId]="state.campaignId()"
         [campaignName]="state.campaign()?.name ?? ''"
@@ -127,9 +127,6 @@
       @if (!state.isMaster()) {
         <!-- The master is calling this player ("Chamar a atenção"): a polite line, in and out of combat. -->
         <app-calling-notice [on]="state.calling()" (dismissed)="state.calling.set(false)" />
-      }
-
-      @if (!state.isMaster()) {
         <!-- The player's own character lives again (Revivificar or "Reviver"): a polite status, the focus stays where it is. -->
         <app-revived-notice
           [class.revived]="state.revivedId() !== ''"
@@ -491,18 +488,20 @@
           (opened)="sheets.openNotes()"
           (dismissed)="notes.dismissNotice()"
         />
+        <!-- Above the board and the moving view, so it shows over both: one card, never two. -->
+        <app-image-news [on]="moving.imageNews()" (see)="seeImage()" />
+        <app-group-check-card
+          class="group-card"
+          (needsRoll)="state.groupWaiting.set($event)"
+          [campaignId]="state.campaignId()"
+          [tick]="state.groupCheckTick()"
+          [heldTick]="state.heldRollsTick()"
+          [diceMode]="state.campaign()?.diceMode ?? 1"
+          [preference]="state.campaign()?.dicePreference ?? 1"
+        />
         <!-- The player's scene (C5-01, C5-02, C6-08): on a phone one column (the image shown, the scene, the map row, the images left);
              from 1024px the image (and the images left under it) beside the scene, the map under them, and the rail on the right. -->
-        <div class="player-board" [class.board--scene]="sceneOpen()" [class.player-board--split]="sceneOpen() && (state.shownImage() || state.leftImages().length > 0)" [class.player-board--image]="state.shownImage()" [class.player-board--left]="state.leftImages().length > 0 && (slot.phone() || !state.shownImage())">
-          <app-group-check-card
-            class="player-board__group"
-            (needsRoll)="state.groupWaiting.set($event)"
-            [campaignId]="state.campaignId()"
-            [tick]="state.groupCheckTick()"
-            [heldTick]="state.heldRollsTick()"
-            [diceMode]="state.campaign()?.diceMode ?? 1"
-            [preference]="state.campaign()?.dicePreference ?? 1"
-          />
+        <div class="player-board" [hidden]="moving.open()" [attr.inert]="moving.open() ? '' : null" [class.board--scene]="sceneOpen()" [class.player-board--split]="sceneOpen() && (state.shownImage() || state.leftImages().length > 0)" [class.player-board--image]="state.shownImage()" [class.player-board--left]="state.leftImages().length > 0 && (slot.phone() || !state.shownImage())">
           <div class="player-top">
             <app-shown-image-block class="player-board__image" [image]="state.shownImage()" [animate]="state.phase() === 'live'">
               @if (!slot.phone() && state.shownImage()) {
@@ -548,10 +547,23 @@
             </div>
           }
         </div>
+        @if (moving.open()) {
+          <app-moving-view
+            [mover]="mover"
+            [mapState]="mapState"
+            [fog]="fog"
+            [name]="view.ownCharacterName()"
+            [sessionNumber]="s.sessionNumber"
+            [reconnecting]="state.connection() === 'reconnecting' || state.connection() === 'paused'"
+            [openAt]="moving.spot()"
+            [activity]="trapBoard.activity()"
+            (back)="moving.back()"
+          />
+        }
         <p class="mr-visually-hidden" role="status" aria-live="polite">{{ state.shownNotice() }}</p>
         <p class="mr-visually-hidden" role="status" aria-live="polite">{{ scene.notice() }}</p>
       }
-      @if (!combat.fullPage() && !(state.isMaster() && !view.combatOnScreen())) {
+      @if (!combat.fullPage() && !moving.open() && !(state.isMaster() && !view.combatOnScreen())) {
         <!-- The free rolls of the session (MR-052): under the board, so no screen's layout moves for it; the player's is a fold. The master's board outside a combat closes its "Cena" with them. -->
         <app-free-roll-log [rolls]="freeDice.table()" [listState]="freeDice.listState()" [fold]="!state.isMaster()" (retry)="freeDice.refresh()" />
       }
@@ -760,5 +772,6 @@
             [seeingFamiliar]="state.familiarNameNow()"
             [creaturesTick]="state.creaturesTick()"
             [mover]="mover"
+            (moveView)="moving.start()"
           />
 </ng-template>

@@ -1,4 +1,14 @@
-import { Component, TemplateRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  TemplateRef,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { MapPointKind } from '../../../gen/meurpg/maps/v1/maps_pb';
@@ -26,6 +36,9 @@ import { LiveSessionSheets } from './live-session-sheets';
 import { changeVitals } from './zero-hit-points';
 import { LiveSessionState } from './live-session-state';
 import { LiveSessionView } from './live-session-view';
+import { Moving } from './moving/moving';
+import { MovingView } from './moving/moving-view';
+import { ShownImageBlock } from './shown-image-block/shown-image-block';
 
 export { CALLING_NOTICE_MS };
 
@@ -134,6 +147,30 @@ export class LiveSession {
     ),
   });
   protected readonly ownEffects = this.view.ownEffects;
+  /** "Mover <nome>" on a phone: the view that takes the board's place. */
+  protected readonly moving = new Moving(
+    {
+      phone: this.slot.phone,
+      live: computed(() => this.state.phase() === 'live'),
+      combatOnScreen: this.view.combatOnScreen,
+      currentMapId: this.state.currentMapId,
+      shownImage: this.state.shownImage,
+      mapState: this.mapState,
+      mover: this.mover,
+    },
+    inject<ElementRef<HTMLElement>>(ElementRef),
+    inject(Injector),
+  );
+  private readonly imageBlock = viewChild(ShownImageBlock);
+  /** "Ver" of the image the master shows while the view is open. */
+  private readonly movingView = viewChild(MovingView);
+  protected seeImage(): void {
+    // The row goes with the tap, so the focus comes back to the view's title.
+    this.imageBlock()
+      ?.openFull()
+      .subscribe(() => this.movingView()?.focusTitle());
+    this.moving.imageSeen();
+  }
   /** The master's board outside a combat: "Cena", "Mapa" and "Grupo", in the address (`?vista=`). */
   protected readonly board = new MasterBoard({
     route: this.services.route,

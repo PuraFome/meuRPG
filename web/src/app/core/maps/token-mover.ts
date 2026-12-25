@@ -72,6 +72,8 @@ export class TokenMover {
     readonly lines: readonly string[];
     readonly trail: MoveTrail | null;
   } | null>(null);
+  /** The view that asked for the move closed before its answer: the map's card says it (a phone). The next choice forgets it. */
+  readonly late = signal(false);
   /** What a screen reader hears: who moved and how far. */
   readonly status = signal('');
 
@@ -166,6 +168,12 @@ export class TokenMover {
     this.afterSelection();
   }
 
+  /** The destination and what the last move said go; the chosen token stays ("Tirar a escolha", or a view that closes). */
+  drop(): void {
+    this.forgetMove();
+    this.afterSelection();
+  }
+
   setSelecting(on: boolean): void {
     this.selecting.set(on);
   }
@@ -241,6 +249,7 @@ export class TokenMover {
   }
 
   private forgetMove(): void {
+    this.late.set(false);
     this.last.set(null);
     this.error.set('');
   }
@@ -253,8 +262,7 @@ export class TokenMover {
     const anchor = this.characters().find((t) => t.characterId === ids[0]);
     const who = anchor?.name ?? 'o token';
     this.busy.set(true);
-    this.error.set('');
-    this.last.set(null);
+    this.forgetMove();
     try {
       const outcome = await this.api.moveTokens(this.campaignId(), mapId, ids, to.xBp, to.yBp);
       this.apply(outcome);
