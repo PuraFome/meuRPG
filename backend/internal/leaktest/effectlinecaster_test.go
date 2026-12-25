@@ -269,8 +269,12 @@ func TestRN10_TheMastersLineOfAHiddenCastersEffectIsNotMarkedHidden(t *testing.T
 	z := newEffTable(t, false)
 	z.mark()
 	z.castFrom("spell:longstrider", "B", []string{"ana"}, 10)
-	for name, act := range map[string]func(){"hidden": func() { z.hide("B", true) }, "removed": func() { z.remove("B") }} {
-		act()
+	for _, name := range []string{"hidden", "removed"} {
+		if name == "hidden" {
+			z.hide("B", true)
+		} else {
+			z.remove("B")
+		}
 		got := z.entriesOf(z.master, effAdded)
 		if len(got) != 1 || got[0].GetHidden() {
 			t.Errorf("after B was %s, the master reads %v, want one line not marked hidden", name, got)
