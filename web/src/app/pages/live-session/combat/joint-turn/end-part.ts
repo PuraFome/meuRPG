@@ -81,15 +81,13 @@ import { MatIconModule } from '@angular/material/icon';
       overflow-wrap: anywhere;
     }
 
-    // The two answers: stacked on a phone, side by side from a tablet (both as tall as the taller one), never wider than a button needs.
+    // The two answers follow the box's width, not the screen's: side by side (both as tall as the taller one, 240px each at most) when each
+    // gets 200px, else stacked at full width.
     .ask__buttons {
       display: grid;
-      grid-template-columns: minmax(0, 1fr);
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
       gap: 10px;
-
-      @media (min-width: 768px) {
-        grid-template-columns: repeat(2, minmax(0, 240px));
-      }
+      max-width: 490px;
     }
 
     .ask {
