@@ -15,6 +15,7 @@ import type { AdvantageSource, RollMode } from '../../../gen/meurpg/play/v1/comb
 import { LastingEffectOutcome } from '../../../gen/meurpg/play/v1/lasting_effects_pb';
 import { ActionEconomy } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { rollFormula, typedTotal } from './combat-dice';
+import { partLine } from './combat-log-dice';
 import { d20Formula } from './roll-mode';
 import { tight } from '../format/text';
 import { article } from './combat-log';
@@ -409,9 +410,18 @@ function damagePart(
     return { lines, summary: '', owed };
   }
   if (t.darts === 0) {
-    lines.push(rollFormula(p.roll));
+    lines.push(...rollLines(p, p.roll));
   }
   return { lines, summary: damageSummary(p), owed };
+}
+
+/** The dice of a rolled damage: one line for each part when the app rolled more than one, so the written dice add up to
+ * the total ("Foco Ardente 1d8 (7) = 7"); else the one formula. */
+function rollLines(p: PendingDamage, roll: DiceRoll): string[] {
+  const parts = p.partRolls ?? [];
+  return parts.length > 1 && !roll.physical && !p.healing
+    ? parts.map((part) => partLine(part, parts))
+    : [rollFormula(roll)];
 }
 
 /** The big line of a rolled damage: "7 de energia", "8 de cura", "6 de frio. Esperando o mestre aplicar". */
