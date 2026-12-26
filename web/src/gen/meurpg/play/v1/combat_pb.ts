@@ -4584,7 +4584,9 @@ export type ReachableSquare = Message<"meurpg.play.v1.ReachableSquare"> & {
    * provokes nothing, or the mover took Disengage. For a player it is a warning
    * worked out from what they see (hostile, visible, not defeated, its visible
    * conditions, a 5 ft reach): it may name a reactor whose reaction is already
-   * spent, or that has no melee attack, so the screen says "pode provocar". The
+   * spent, or that has no melee attack, so the screen says "pode provocar". A
+   * player's warning for a creature that is not theirs counts none of its
+   * traits (Flyby keeps only the caller's own creature clear). The
    * master's list is exact. The screen warns before confirming ("Sair do alcance
    * do Goblin 2 pode provocar um ataque de oportunidade").
    *
