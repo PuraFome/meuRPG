@@ -273,18 +273,24 @@ describe('the master ends the turn of a character with something still to make',
     expect(turnsEnded).toEqual(['p']);
   });
 
-  it('waits for the options of after a change before it ends the turn', async () => {
-    let held = false;
-    const { fixture, el, state, turnsEnded } = await mount(enc('p'), { hold: () => held });
-    button(el, 'Agir por Pensantus')!.click();
-    await settle(fixture);
-    held = true;
-    state.apply({ ...enc('p'), revision: 9 });
-    await settle(fixture);
-    button(el, end)!.click();
-    await settle(fixture);
-    expect(turnsEnded).toEqual([]);
-  });
+  it.each([
+    ['laptop', false, 'app-combat-bar'],
+    ['phone', true, '.phone__bar'],
+  ])(
+    'the %s bar waits for the options of after a change before it ends the turn',
+    async (_, phone, host) => {
+      let held = false;
+      const { fixture, el, state, turnsEnded } = await mount(enc('p'), { phone, hold: () => held });
+      button(el, 'Agir por Pensantus')!.click();
+      await settle(fixture);
+      held = true;
+      state.apply({ ...enc('p'), revision: 9 });
+      await settle(fixture);
+      el.querySelector<HTMLButtonElement>(`${host} app-next-turn .next`)!.click();
+      await settle(fixture);
+      expect(turnsEnded).toEqual([]);
+    },
+  );
 
   it('"Próximo turno" on a turn the master did not take passes at once', async () => {
     const { fixture, el, turnsEnded } = await mount(enc('g'), { attacks: [beam] });
@@ -292,5 +298,54 @@ describe('the master ends the turn of a character with something still to make',
     await settle(fixture);
     expect(el.querySelector('app-next-turn [role="alertdialog"]')).toBeNull();
     expect(turnsEnded).toEqual(['g']);
+  });
+});
+
+describe('the master ends a part in a joint turn of two players', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  const brisa = pensantus({ id: 'b', label: 'Brisa', characterId: 'brisa-c' });
+  const group = (ids: string[], over = {}) => ({
+    ...encounter({
+      mode: EncounterMode.THEATRE,
+      mapId: '',
+      gridColumns: 0,
+      gridRows: 0,
+      currentCombatantId: 'p',
+      turnGroupIds: ids,
+      combatants: [pensantus(), brisa, goblin],
+    }),
+    ...over,
+  });
+  const end = 'Encerrar a parte do Pensantus';
+  const card = (el: HTMLElement) => el.querySelector<HTMLElement>('app-joint-card')!;
+  const question = (el: HTMLElement) => card(el).querySelector<HTMLElement>('[role="alertdialog"]');
+
+  it.each([
+    ['laptop', false],
+    ['phone', true],
+  ])('asks before it ends the part of the one the master acts for (%s)', async (_, phone) => {
+    const { fixture, el, turnsEnded } = await mount(group(['p', 'b']), { phone, attacks: [beam] });
+    button(el, 'Agir por Pensantus')!.click();
+    await settle(fixture);
+    button(card(el), end)!.click();
+    await settle(fixture);
+    expect(plain(question(el)?.textContent)).toContain('Ainda falta 1 raio de Rajada Mística.');
+    expect(turnsEnded).toEqual([]);
+    button(question(el)!, end)!.click();
+    await settle(fixture);
+    expect(turnsEnded).toEqual(['p']);
+  });
+
+  it("never says another's words: with an NPC's options on screen it asks nothing of them", async () => {
+    const { fixture, el, state, turnsEnded } = await mount(group(['p', 'b']), { attacks: [beam] });
+    button(el, 'Agir por Pensantus')!.click();
+    await settle(fixture);
+    state.apply(group(['p', 'b', 'g'], { revision: 9 }));
+    await settle(fixture);
+    button(card(el), end)!.click();
+    await settle(fixture);
+    expect(question(el)).toBeNull();
+    expect(turnsEnded).toEqual(['p']);
   });
 });

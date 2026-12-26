@@ -275,6 +275,15 @@ describe('NextTurn', () => {
       expect(el.querySelector('[role="alertdialog"]')).toBeNull();
     });
 
+    it('has the damage question described by its text, with what is left', () => {
+      const opened = acting(beam, 'Falta aplicar 5 de dano');
+      press(opened);
+      const ask = opened.el.querySelector('[role="alertdialog"]')!;
+      const id = ask.getAttribute('aria-describedby');
+      expect(id).toBeTruthy();
+      expect(opened.el.querySelector(`[id="${id}"]`)?.textContent).toContain(beam);
+    });
+
     it('closes when the words change', () => {
       const opened = acting(strikes);
       press(opened);

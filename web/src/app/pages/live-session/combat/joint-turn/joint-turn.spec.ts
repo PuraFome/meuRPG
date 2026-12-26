@@ -106,6 +106,80 @@ describe("JointCard (the master's)", () => {
   });
 });
 
+describe('JointCard: the part of the member the master acts for', () => {
+  const two = encounter({
+    combatants: [brisa, combatant({ id: 'p', label: 'Pensantus', kind: P, initiative: 19 })],
+    turnGroupIds: ['b', 'p'],
+    currentCombatantId: 'p',
+  });
+  const end = 'Encerrar a parte do Pensantus';
+
+  function card(words: string, settling = false) {
+    const fixture = TestBed.createComponent(JointCard);
+    fixture.componentRef.setInput('encounter', two);
+    fixture.componentRef.setInput('actingId', 'p');
+    fixture.componentRef.setInput('actingStillToMake', words);
+    fixture.componentRef.setInput('actingSettling', settling);
+    const ended: string[] = [];
+    fixture.componentInstance.endPart.subscribe((id) => ended.push(id));
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const press = (label: string, within: Element = el) => {
+      [...within.querySelectorAll('button')]
+        .find((b) => b.textContent!.replace('flag', '').trim() === label)!
+        .click();
+      fixture.detectChanges();
+    };
+    return { fixture, el, ended, press };
+  }
+  const dialog = (el: HTMLElement) => el.querySelector('[role="alertdialog"]');
+
+  it.each(['Ainda falta 1 raio de Rajada Mística.', 'Ainda faltam 2 golpes de Rajada de Golpes.'])(
+    'asks first, with what is still to make: %s',
+    (words) => {
+      const { el, ended, press } = card(words);
+      press(end);
+      expect(ended).toEqual([]);
+      const ask = dialog(el)!;
+      expect(ask.querySelector('h3')?.textContent).toBe(`${end}?`);
+      const text = ask.textContent!.replace(/\s+/g, ' ');
+      expect(text).toContain(words);
+      expect(text).toContain('Não dá para reabrir esta parte depois.');
+      press(end, ask);
+      expect(ended).toEqual(['p']);
+    },
+  );
+
+  it("ends the other member's part at once, as today", () => {
+    const { el, ended, press } = card('Ainda falta 1 raio de Rajada Mística.');
+    press('Encerrar a parte da Brisa');
+    expect(dialog(el)).toBeNull();
+    expect(ended).toEqual(['b']);
+  });
+
+  it('ends at once when there is nothing to make', () => {
+    const { el, ended, press } = card('');
+    press(end);
+    expect(dialog(el)).toBeNull();
+    expect(ended).toEqual(['p']);
+  });
+
+  it.each(['', 'Ainda falta 1 raio de Rajada Mística.'])(
+    'ends no part on options that are being read again (%#)',
+    (words) => {
+      const { el, ended, press } = card(words, true);
+      press(end);
+      const ask = dialog(el);
+      if (ask) {
+        press(end, ask);
+      }
+      expect(ended).toEqual([]);
+      press('Encerrar a parte da Brisa');
+      expect(ended).toEqual(['b']);
+    },
+  );
+});
+
 describe("JointOthers (the player's)", () => {
   it('says what the others still have, in words, and a summary after the own part ended', () => {
     const fixture = TestBed.createComponent(JointOthers);
