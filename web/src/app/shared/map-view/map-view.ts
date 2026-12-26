@@ -22,12 +22,13 @@ import {
   ViewTransform,
   bpToPercent,
   centroid,
-  clampTransform,
   focusTransform,
   labelSide,
   squareKey,
   nudge,
+  resizeTransform,
   screenToBp,
+  slideToSquare,
   stepScale,
   tokenKey,
   tokenInitial,
@@ -144,6 +145,11 @@ export class MapView {
   readonly squares = input(0);
   /** Opens zoomed in on this spot, once the view has its size (the phone's fog map: the party at 2x). Read again only when it changes to another spot. */
   readonly startAt = input<{ xBp: number; yBp: number } | null>(null);
+  /**
+   * The screen's own opening spot, at 2x, taken once when the view has its size. While it is given the map is the person's: no later
+   * change of the spot, of the tokens, `startAt` or `focusParty` moves or zooms it (`keepInView` slides it when asked).
+   */
+  readonly openAt = input<{ xBp: number; yBp: number } | null>(null);
   /** The initial of a token: `tokenInitial` by default; the fog map writes an NPC's number too ("G2"). */
   readonly initialOf = input<((token: ViewToken, all: readonly ViewToken[]) => string) | null>(
     null,
@@ -246,9 +252,17 @@ export class MapView {
     afterNextRender(() => {
       const el = this.viewport().nativeElement;
       const measure = () => {
-        const rect = el.getBoundingClientRect();
-        this.size.set({ width: rect.width, height: rect.height });
-        this.transform.update((t) => clampTransform(t, rect.width, rect.height));
+        const { width, height } = el.getBoundingClientRect();
+        // A hidden map measures 0: it keeps its size, place and zoom.
+        if (width === 0 || height === 0) {
+          return;
+        }
+        const before = this.size();
+        this.size.set({ width, height });
+        // With an opening spot the map is the person's: a new size shows the same place.
+        this.transform.update((t) =>
+          resizeTransform(t, before, width, height, this.openAt() !== null),
+        );
       };
       measure();
       // The labels are measured again once the fonts are in: before, their
@@ -283,15 +297,17 @@ export class MapView {
       untracked(() => this.settled.set(null));
     });
 
-    // The map opens on a spot the screen chose, once, until the spot changes (it never pulls the map back while it is used).
+    // The map opens on a spot the screen chose: once for `openAt`, and for `startAt` until the spot changes (it never pulls the map
+    // back while it is used).
     effect(() => {
-      const spot = this.startAt();
+      const own = this.openAt();
+      const spot = own ?? this.startAt();
       const { width, height } = this.size();
       if (!spot || width === 0) {
         return;
       }
       untracked(() => {
-        const key = `${spot.xBp}:${spot.yBp}`;
+        const key = own ? 'own' : `${spot.xBp}:${spot.yBp}`;
         if (this.startedAt !== key) {
           this.startedAt = key;
           this.transform.set(focusTransform(spot, PREVIEW_SCALE, width, height));
@@ -302,7 +318,7 @@ export class MapView {
     // The phone's preview opens on the party, zoomed in.
     effect(() => {
       const { width, height } = this.size();
-      if (!this.focusParty() || width === 0) {
+      if (!this.focusParty() || this.openAt() || width === 0) {
         return;
       }
       const around = this.shownTokens().length > 0 ? this.shownTokens() : this.shownPoints();
@@ -335,6 +351,14 @@ export class MapView {
     const { width, height } = this.size();
     if (width > 0) {
       this.transform.set(focusTransform(at, scale, width, height));
+    }
+  }
+
+  /** Slides, at the same zoom, only when the square holding `at` is outside the window, until it is one square inside. */
+  keepInView(at: { xBp: number; yBp: number }, grid: { columns: number; rows: number }): void {
+    const { width, height } = this.size();
+    if (width > 0 && grid.columns > 0 && grid.rows > 0) {
+      this.transform.update((t) => slideToSquare(t, at, grid, width, height));
     }
   }
 

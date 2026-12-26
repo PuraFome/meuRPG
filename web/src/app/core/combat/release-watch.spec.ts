@@ -34,6 +34,8 @@ const win = (over: object = {}) =>
     reactorId: 'pen',
     reactorLabel: 'Pensantus',
     reactorIsPlayer: true,
+    openedAt: timestampFromMs(T0),
+    openMs: 100_000n,
     ...over,
   } as never);
 

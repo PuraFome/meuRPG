@@ -109,7 +109,9 @@ func (x *deriver) weaponAttack(i int, key string, martialArts bool, martialDie i
 		a.ReachFt = t.reachFt // the weapon keeps its own range: a reach is not a throwing range
 	}
 	ammo, fires := c.ammunition[key]
-	if !x.repeats(key) {
+	if x.repeats(key) { // it makes its own ammunition and ignores the loading property
+		a.Properties = slices.DeleteFunc(a.Properties, func(p string) bool { return p == weaponPropertyLoading })
+	} else {
 		a.AmmunitionKey = ammo
 	}
 	a.InfusionNamePT = x.infusionName(key)

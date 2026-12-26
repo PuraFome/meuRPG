@@ -1,3 +1,4 @@
+import { timestampFromMs } from '@bufbuild/protobuf/wkt';
 import { TestBed } from '@angular/core/testing';
 import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError } from '@connectrpc/connect';
@@ -445,16 +446,16 @@ describe('CombatView state: the combat as the master reads it', () => {
     let answer = rounds(true);
     const m = master({}, { api: { log: () => ({ rounds: answer, undoableEventId: '' }) } });
     await settle(m.fixture);
-    expect(m.view.reactionStopped()).toBe(true);
+    expect(m.view.actorLog.reactionStopped()).toBe(true);
     answer = rounds(false);
     m.state.touchLog();
     await settle(m.fixture);
-    expect(m.view.reactionStopped()).toBe(false);
+    expect(m.view.actorLog.reactionStopped()).toBe(false);
     answer = rounds(true, 'outro');
     m.state.touchLog();
     await settle(m.fixture);
     // The attacks are someone else's.
-    expect(m.view.reactionStopped()).toBe(false);
+    expect(m.view.actorLog.reactionStopped()).toBe(false);
   });
 
   it('finds the own hit whose damage is still to roll', async () => {
@@ -884,6 +885,9 @@ describe('CombatView state: the master bar and the clock of the automatic pass',
       reactorId: 't',
       reactorLabel: 'Toren',
       reactorIsPlayer: true,
+      // The start the server gave: the window passes by itself.
+      openedAt: timestampFromMs(1000),
+      openMs: 0n,
       ...over,
     } as never);
   const withWindow = (w = shield(), over: Partial<Encounter> = {}) =>
@@ -905,6 +909,11 @@ describe('CombatView state: the master bar and the clock of the automatic pass',
       forYou: true,
       attacks: [],
     }) as unknown as OpportunityOffer;
+  /** The offers, each with its entry in the reaction windows, which carries its start. */
+  const offers = (...list: OpportunityOffer[]) => ({
+    opportunityOffers: list,
+    reactionWindows: list.map((o) => shield({ id: o.id, kind: ReactionKind.OPPORTUNITY })),
+  });
 
   it('says nothing to a player, and has no clocks', () => {
     const { view } = mountCombatView({ enc: withWindow() });
@@ -942,7 +951,7 @@ describe('CombatView state: the master bar and the clock of the automatic pass',
       'enc',
       'w1',
       { use: false },
-      autoPassKey('w1'),
+      autoPassKey('w1', 1000),
     ]);
     // The answer is applied: the window is gone, and so is the clock.
     expect(state.encounter()?.revision).toBe(2);
@@ -955,21 +964,33 @@ describe('CombatView state: the master bar and the clock of the automatic pass',
 
   it('waits up to two minutes for a reaction its player is rolling', () => {
     vi.useFakeTimers();
-    const { view } = mountCombatView({ enc: withWindow(shield({ rolling: true })), master: true });
+    const { view } = mountCombatView({
+      enc: withWindow(shield({ rolling: true, waitBeganAt: timestampFromMs(1000), waitedMs: 0n })),
+      master: true,
+    });
     expect(view.autoLeft()).toEqual({ w1: 120 });
   });
 
   it('gives no clock to a window that is not an optional reaction of a player, and writes only the wait', () => {
-    const concentration = shield({ kind: ReactionKind.CONCENTRATION_SAVE });
+    const concentration = shield({ kind: ReactionKind.CONCENTRATION_SAVE, openedAt: undefined });
     const { view } = mountCombatView({ enc: withWindow(concentration), master: true });
     expect(view.autoLeft()).toEqual({});
     expect(view.autoPass.timer).toBeUndefined();
     expect(view.waitNote()).toBe('Esperando a reação de Toren');
-    const npc = shield({ reactorIsPlayer: false, reactorId: 'g', reactorLabel: 'Goblin' });
+    const npc = shield({
+      reactorIsPlayer: false,
+      reactorId: 'g',
+      reactorLabel: 'Goblin',
+      openedAt: undefined,
+    });
     expect(mountCombatView({ enc: withWindow(npc), master: true }).view.waitNote()).toBe(
       'Esperando a sua reação: Goblin',
     );
-    const check = shield({ kind: ReactionKind.MASTER_CHECK, reactorLabel: '' });
+    const check = shield({
+      kind: ReactionKind.MASTER_CHECK,
+      reactorLabel: '',
+      openedAt: undefined,
+    });
     expect(mountCombatView({ enc: withWindow(check), master: true }).view.waitNote()).toBe(
       'Esperando a sua resposta',
     );
@@ -989,12 +1010,12 @@ describe('CombatView state: the master bar and the clock of the automatic pass',
     });
     expect(own.view.waitNote()).toBe('Esperando a sua reação: Goblin');
     const player = mountCombatView({
-      enc: encounter({ combatants: [toren, goblin], opportunityOffers: [offerToPlayer()] }),
+      enc: encounter({ combatants: [toren, goblin], ...offers(offerToPlayer()) }),
       master: true,
     });
     expect(player.view.waitNote()).toBe('Esperando a reação do jogador de Toren');
     const named = mountCombatView({
-      enc: encounter({ combatants: [toren, goblin], opportunityOffers: [offerToPlayer()] }),
+      enc: encounter({ combatants: [toren, goblin], ...offers(offerToPlayer()) }),
       master: true,
       inputs: { partyInfo: new Map([['toren-c', { classSummary: '', playerName: 'Caio' }]]) },
     });
@@ -1026,7 +1047,7 @@ describe('CombatView state: the master bar and the clock of the automatic pass',
     const { view } = mountCombatView({
       enc: encounter({
         combatants: [toren, goblin],
-        opportunityOffers: [offerToPlayer(), npcOffer] as never,
+        ...offers(offerToPlayer(), npcOffer as never),
       }),
       master: true,
     });
@@ -1039,7 +1060,7 @@ describe('CombatView state: the master bar and the clock of the automatic pass',
     const enc = encounter({
       currentCombatantId: 'g',
       combatants: [toren, goblin],
-      opportunityOffers: [offerToPlayer()],
+      ...offers(offerToPlayer()),
     });
     const done = next(enc, { opportunityOffers: [] });
     const { view, fixture, callsOf, state } = mountCombatView({
@@ -1052,7 +1073,7 @@ describe('CombatView state: the master bar and the clock of the automatic pass',
     await vi.advanceTimersByTimeAsync(1000);
     await settle(fixture);
     expect(callsOf('skipOpportunity').map((c) => c.args)).toEqual([
-      ['c', 'enc', 'o1', autoPassKey('o1')],
+      ['c', 'enc', 'o1', autoPassKey('o1', 1000)],
     ]);
     expect(state.encounter()).toEqual(done);
     expect(view.offerLeft()).toEqual({});
@@ -1073,7 +1094,7 @@ describe('CombatView state: the master bar and the clock of the automatic pass',
       };
       const offerEnc = encounter({
         combatants: [toren, goblin],
-        opportunityOffers: [offerToPlayer()],
+        ...offers(offerToPlayer()),
       });
       const a = mountCombatView({
         enc: withWindow(),
@@ -1097,7 +1118,7 @@ describe('CombatView state: the master bar and the clock of the automatic pass',
     await vi.advanceTimersByTimeAsync(40_000);
     expect(a.callsOf('answerReaction')).toHaveLength(1);
     const b = mountCombatView({
-      enc: encounter({ combatants: [toren, goblin], opportunityOffers: [offerToPlayer()] }),
+      enc: encounter({ combatants: [toren, goblin], ...offers(offerToPlayer()) }),
       master: true,
       api: { skipOpportunity: refuse },
     });

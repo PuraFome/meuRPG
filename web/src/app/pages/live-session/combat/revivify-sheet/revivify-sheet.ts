@@ -10,6 +10,7 @@ import {
   inject,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
@@ -19,9 +20,11 @@ import { Code, ConnectError } from '@connectrpc/connect';
 import type { Observable } from 'rxjs';
 
 import type { PreviewRevivifyResponse } from '../../../../../gen/meurpg/play/v1/revivify_pb';
+import { CastBefore, CastHeld, CastWaitWatch } from '../../../../core/combat/cast-wait';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { combatErrorMessage, encounterBlocked } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
+import { circleLabel } from '../../../../core/combat/combat-grid';
 import { combatSubject, RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import { describeConnectError } from '../../../../core/connect/connect-errors';
 import { ActionKey } from '../../../../core/connect/idempotency';
@@ -45,6 +48,9 @@ import {
   targetRows,
 } from '../../../../core/revivify/revivify-flow';
 import { RevivifyClient } from '../../../../core/revivify/revivify-client';
+import { CastDoneParts, type DonePart } from '../../../../shared/cast-wait/cast-done-parts';
+import { CastWaitRegion } from '../../../../shared/cast-wait/cast-wait-card';
+import { followCastWait, waitExit } from '../../../../shared/cast-wait/follow-cast-wait';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { OutsideRuleNote, RowReason } from '../../../../shared/rule-warning/outside-rule-note';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
@@ -62,6 +68,8 @@ export interface RevivifySheetData {
     readonly casterId: string;
     readonly round: number;
     readonly state: CombatState;
+    /** The master casts it: the sheet closes as soon as a wait for an answer ends. */
+    readonly master?: boolean;
     /** The words of a refused end of turn, or `''` for the usual ones. */
     readonly endTurnWords?: (err: unknown) => string;
   } | null;
@@ -102,7 +110,15 @@ const WAITS_MASTER_TEXT =
  */
 @Component({
   selector: 'app-revivify-sheet',
-  imports: [MatButtonModule, MatIconModule, OutsideRuleNote, RowReason, SheetFrame],
+  imports: [
+    CastDoneParts,
+    CastWaitRegion,
+    MatButtonModule,
+    MatIconModule,
+    OutsideRuleNote,
+    RowReason,
+    SheetFrame,
+  ],
   templateUrl: './revivify-sheet.html',
   styleUrl: './revivify-sheet.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -113,10 +129,27 @@ export class RevivifySheet {
   private readonly warning = inject(MasterWarning);
   private readonly sheet = injectSheet<RevivifySheetData, boolean>();
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly closeButton = viewChild('closeButton', { read: ElementRef<HTMLButtonElement> });
   private readonly injector = inject(Injector);
   protected readonly data = this.sheet.data;
   protected readonly inSheet = this.sheet.inSheet;
   protected readonly inCombat = this.data.combat !== null;
+
+  /** In a combat: a cast that waits for somebody's answer (RN-31). */
+  protected readonly wait = new CastWaitWatch(
+    () => this.data.combat?.state.encounter() ?? null,
+    !!this.data.combat?.master,
+  );
+  /** What was chosen, as it was when the cast was held. */
+  protected readonly parts = signal<readonly DonePart[]>([]);
+  /** The sheet's close button: outlined, and filled once the answer of a held cast came. */
+  protected readonly back = computed(
+    () =>
+      waitExit(this.wait, 'Voltar à sessão', 'Voltar à sua vez') ?? {
+        look: 'outlined' as const,
+        label: 'Voltar à sessão',
+      },
+  );
 
   protected readonly nobody = NOBODY_TEXT;
   protected readonly noSlot = NO_SLOT_TEXT;
@@ -132,6 +165,8 @@ export class RevivifySheet {
   protected readonly deniedText = DENIED_TEXT;
 
   protected readonly step = signal<RevivifyStep>('target');
+  /** The step the sheet draws: none of its own while the cast waits. */
+  protected readonly shown = computed(() => (this.wait.held() ? 'held' : this.step()));
   protected readonly preview = signal<PreviewRevivifyResponse | null>(null);
   protected readonly loading = signal(true);
   protected readonly chosen = signal('');
@@ -168,19 +203,26 @@ export class RevivifySheet {
       ? `Revivificar em ${this.target()?.name}`
       : 'Revivificar',
   );
+  /** A held cast has no result to tell: the line is the caster's, as on the first step. */
   protected readonly subtitle = computed(() =>
-    this.step() === 'confirm'
+    this.shown() === 'confirm'
       ? `${this.target()?.name ?? ''} volta à vida com 1 PV.`
-      : this.step() === 'result'
+      : this.shown() === 'result'
         ? 'Resultado'
         : sheetSubtitle(this.data.casterName, this.data.classes),
   );
 
   /** One key for the cast, kept across a retry of the same target and slot. */
   private readonly keys = new ActionKey();
+  private readonly before = new CastBefore();
   private seq = 0;
 
   constructor() {
+    followCastWait(this.wait, {
+      master: !!this.data.combat?.master,
+      close: () => this.sheet.close(false),
+      button: () => this.closeButton(),
+    });
     void this.readPreview();
     // Outside a combat the master's answer comes as a hint: read the casts again while waiting.
     effect(() => {
@@ -263,20 +305,22 @@ export class RevivifySheet {
       const key = this.keys.keyFor({ target: target.id, slot: [slot.level, slot.pact] });
       const c = this.data.combat;
       if (c) {
-        const res = await this.warning.send(
-          () => combatSubject(c.state.encounter(), c.casterId, 'Revivificar'),
-          key,
-          (rules, sentKey) =>
-            this.combatApi.casts.castRevivify(
-              this.data.campaignId,
-              c.encounterId,
-              c.casterId,
-              { level: slot.level, pact: slot.pact },
-              target.id,
-              sentKey,
-              rules,
-            ),
-        );
+        const send = () =>
+          this.warning.send(
+            () => combatSubject(c.state.encounter(), c.casterId, 'Revivificar'),
+            key,
+            (rules, sentKey) =>
+              this.combatApi.casts.castRevivify(
+                this.data.campaignId,
+                c.encounterId,
+                c.casterId,
+                { level: slot.level, pact: slot.pact },
+                target.id,
+                sentKey,
+                rules,
+              ),
+          );
+        const res = await this.before.send(key, c.state.encounter(), send);
         if (res === RULE_CANCELLED) {
           return;
         }
@@ -298,6 +342,20 @@ export class RevivifySheet {
         void this.readAnswer();
       }
     } catch (err) {
+      const c = this.data.combat;
+      if (err instanceof CastHeld && c) {
+        // The key stays: nothing is left to tap.
+        this.parts.set([
+          { cap: 'Espaço de magia', line: `${circleLabel(slot.level)}, com os diamantes` },
+        ]);
+        c.state.apply(err.encounter);
+        this.wait.hold({
+          before: this.before.of(err.encounter),
+          casterId: c.casterId,
+          release: false,
+        });
+        return;
+      }
       this.fail(err);
     } finally {
       this.busy.set(false);

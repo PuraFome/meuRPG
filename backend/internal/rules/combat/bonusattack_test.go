@@ -185,6 +185,20 @@ func TestOptionsFlurryStrikesCountDownWithTheBonusActionSpent(t *testing.T) {
 	}
 }
 
+// A level 5 monk has Extra Attack: Flurry of Blows spent after the first attack leaves its strikes beside the second.
+func TestOptionsFlurryStrikesAreCountedWhileExtraAttackIsLeft(t *testing.T) {
+	t.Parallel()
+	turn := TurnState{ActionUsed: true, BonusActionUsed: true, AttacksMade: 1, LastAttackKey: "equipment:longsword", FlurryLeft: 2}
+	o := Options(bonusSheet(2, false), turn, Usage{})
+	got := attackOptionOf(t, o, rules.UnarmedStrikeKey)
+	if !got.Enabled || got.Bonus != BonusNone || got.FlurryLeft != 2 {
+		t.Errorf("unarmed strike with an attack left = enabled %v, rule %d, left %d, want an attack of the action with 2 strikes left", got.Enabled, got.Bonus, got.FlurryLeft)
+	}
+	if got := attackOptionOf(t, o, "equipment:longsword"); !got.Enabled || got.FlurryLeft != 0 {
+		t.Errorf("sword with an attack left = enabled %v, left %d, want no strikes on it", got.Enabled, got.FlurryLeft)
+	}
+}
+
 func TestOptionsFlurryOfBlowsNeedsTheAttackAction(t *testing.T) {
 	t.Parallel()
 	flurry := func(turn TurnState) ActionOption {

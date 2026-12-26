@@ -139,8 +139,6 @@ export class CombatOffers {
         ]),
       ),
   );
-  /** The offers whose prompt the player's screen has opened already. */
-  readonly handled = new Set<string>();
   readonly reading = new Set<string>();
   /** The offers whose reactor's attacks could not be read: the master's card offers "Tentar de novo". */
   readonly failed = signal<ReadonlySet<string>>(new Set());

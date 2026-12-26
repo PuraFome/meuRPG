@@ -156,6 +156,24 @@ export function rechargeRolls(
   return out;
 }
 
+/** An attack's line of the combat log: the id of the line and the key of the attack. */
+export interface LoggedAttack {
+  readonly id: string;
+  readonly key: string;
+}
+
+/** The attacks the combatant made this round, newest first: no reaction, and the log leaves undone ones out. */
+export function attacksLogged(
+  rounds: readonly CombatLogRound[],
+  round: number | undefined,
+  actorId: string | undefined,
+): LoggedAttack[] {
+  const entries = rounds.find((r) => r.round === round)?.entries ?? [];
+  return entries
+    .filter((e) => e.kind === CombatLogKind.ATTACK && e.actorId === actorId && !e.asReaction)
+    .map((e) => ({ id: e.id, key: e.key }));
+}
+
 /** The first trap of the round's log that caught the combatant. */
 function trapNoteIn(
   round: CombatLogRound | undefined,

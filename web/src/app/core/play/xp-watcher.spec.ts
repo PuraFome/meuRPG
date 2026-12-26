@@ -242,4 +242,86 @@ describe('XpWatcher (E7-10)', () => {
     expect(onVitals).toHaveBeenCalledWith({ characterId: 'char-2', revision: 4 });
     watcher.follow(null, vi.fn());
   });
+
+  it('tells the combat callback on every `ready`, the first included, and on `encounter_changed`, and that it is over when the session ends', async () => {
+    const onCombat = vi.fn();
+    const watcher = TestBed.inject(XpWatcher);
+    watcher.follow(
+      'camp-1',
+      vi.fn(),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      onCombat,
+    );
+    await nextTurn();
+    calls[0].push({ kind: 'ready' });
+    calls[0].push({ kind: 'xpChanged' });
+    await nextTurn();
+    expect(onCombat.mock.calls).toEqual([[false]]);
+    calls[0].push({ kind: 'encounterChanged', encounterId: 'enc-1', revision: 3 });
+    calls[0].push({ kind: 'ready' });
+    await nextTurn();
+    expect(onCombat.mock.calls).toEqual([[false], [false], [false]]);
+    calls[0].push({ kind: 'ended' });
+    await nextTurn();
+    expect(onCombat).toHaveBeenLastCalledWith(true);
+  });
+
+  it('asks for the combat alone when a reaction window opens or closes', async () => {
+    const onForm = vi.fn();
+    const onCombat = vi.fn();
+    const watcher = TestBed.inject(XpWatcher);
+    watcher.follow('camp-1', vi.fn(), undefined, undefined, onForm, undefined, undefined, onCombat);
+    await nextTurn();
+    calls[0].push({ kind: 'reactionWindowOpened', encounterId: 'enc-1', windowId: 'w-1' });
+    calls[0].push({
+      kind: 'reactionWindowClosed',
+      encounterId: 'enc-1',
+      windowId: 'w-1',
+      closedByItself: false,
+      passedAlone: false,
+      text: '',
+    });
+    await nextTurn();
+    expect(onCombat.mock.calls).toEqual([[false], [false]]);
+    expect(onForm).not.toHaveBeenCalled();
+    watcher.follow(null, vi.fn());
+  });
+
+  it('asks for the combat alone when a heartbeat has a newer number, and again only if that read failed', async () => {
+    const onChange = vi.fn();
+    const onForm = vi.fn();
+    const onCombat = vi.fn<(over: boolean) => Promise<boolean>>(() => Promise.resolve(true));
+    const watcher = TestBed.inject(XpWatcher);
+    watcher.follow(
+      'camp-1',
+      onChange,
+      undefined,
+      undefined,
+      onForm,
+      undefined,
+      undefined,
+      onCombat,
+    );
+    await nextTurn();
+    calls[0].push({ kind: 'ready', sessionSeq: 7 });
+    await nextTurn();
+    onCombat.mockClear();
+    onCombat.mockResolvedValueOnce(false);
+    calls[0].push({ kind: 'heartbeat', sessionSeq: 9 });
+    await nextTurn();
+    expect(onCombat).toHaveBeenCalledExactlyOnceWith(false);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onForm).not.toHaveBeenCalled();
+    // The read failed: the next heartbeat asks again, and after one that works no more.
+    calls[0].push({ kind: 'heartbeat', sessionSeq: 9 });
+    await nextTurn();
+    calls[0].push({ kind: 'heartbeat', sessionSeq: 9 });
+    await nextTurn();
+    expect(onCombat).toHaveBeenCalledTimes(2);
+    watcher.follow(null, onChange);
+  });
 });

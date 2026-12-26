@@ -111,6 +111,7 @@ export const MASTER_RULE_TEXT: ReadonlyMap<MasterRule, string> = new Map([
   [MasterRule.BONUS_ACTION_USED, 'A ação bônus deste turno já foi usada'],
   [MasterRule.REACTION_USED, 'A reação já foi usada'],
   [MasterRule.ATTACKS_USED, 'Os ataques da ação Atacar já foram feitos'],
+  [MasterRule.WEAPON_LOADING, 'A arma com Recarga já disparou nesta ação'],
   [
     MasterRule.BONUS_ACTION_SPELL_LIMIT,
     'Depois de uma magia de ação bônus, só um truque de 1 ação',
@@ -170,6 +171,7 @@ const BLOCKED_TEXT: ReadonlyMap<EncounterBlockedReason, string> = new Map([
   [EncounterBlockedReason.ACTION_USED, 'Sua ação já foi usada neste turno.'],
   [EncounterBlockedReason.BONUS_ACTION_USED, 'Sua ação bônus já foi usada neste turno.'],
   [EncounterBlockedReason.ATTACKS_USED, 'Os ataques desta ação já foram usados.'],
+  [EncounterBlockedReason.WEAPON_LOADING, 'Uma arma com Recarga dispara uma vez por ação.'],
   [EncounterBlockedReason.TARGET_DEFEATED, 'Esse alvo já foi derrotado. Escolha outro.'],
   [
     EncounterBlockedReason.PENDING_DAMAGE,
@@ -299,7 +301,7 @@ const BLOCKED_TEXT: ReadonlyMap<EncounterBlockedReason, string> = new Map([
   ],
   [
     EncounterBlockedReason.NO_OPPORTUNITY,
-    'Esse ataque de oportunidade não pode ser oferecido agora: quem ia reagir não pode atacar, está do mesmo lado, ou a oferta já espera.',
+    'Esse ataque de oportunidade não pode ser oferecido agora: quem ia reagir não pode atacar ou está do mesmo lado, quem se move desengajou, ou a oferta já espera.',
   ],
   [EncounterBlockedReason.RAGING_CANNOT_CAST, 'Você está em fúria: não pode lançar magias.'],
   [

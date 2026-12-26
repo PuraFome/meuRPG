@@ -71,6 +71,7 @@ import { ContestRoll } from '../contest-roll/contest-roll';
 import { AttackSteps } from '../attack-sheet/attack-steps';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { injectSheet, openSheet } from '../../../../shared/sheet/sheet-host';
+import { givesWayWhenSettled, holdsQuestionWhile } from '../settled-sheet';
 import { upFirst } from '../../../../core/format/text';
 import { FavorSpend, circumstancesOfNotes, favorWho } from '../../../../core/play/favor-spend';
 import { FavorState } from '../../../../core/play/favor-state';
@@ -315,6 +316,13 @@ export class ContestSheet {
   constructor() {
     // A request in the air: Esc and the backdrop do not close the sheet under it.
     effect(() => this.sheet.lock(this.busy()));
+    // Choosing and rolling are the player's own action: the sheet takes the screen only with a call on its way or a roll
+    // held for a question. Once started it holds the screen, asking the winner's choice; the wait and the result ask
+    // nothing, and give way.
+    const own = () => this.stage() === 'target' || this.stage() === 'roll';
+    const asks = () => this.busy() || !!this.held.offer() || this.stage() === 'choice';
+    holdsQuestionWhile(this.data.state, () => !own() || asks());
+    givesWayWhenSettled({ close: () => this.close() }, this.data.state, () => !own() && !asks());
     // The target tapped on the map starts chosen; with no tap the first one within the rules, as the board draws it.
     effect(() => {
       const tapped = this.rows().find((r) => r.id === this.data.target && !r.blocked);

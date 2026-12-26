@@ -18,8 +18,8 @@ import { MatIconModule } from '@angular/material/icon';
  * member's own button, an outline 48px and full width, never filled (the turn
  * does not end with it: the group's does, when the last part ends). A part
  * that ended cannot be reopened, so the button asks in place first,
- * "Encerrar a sua parte?", with what is still left, and "Voltar" takes the
- * focus; "Encerrar a minha parte" under it ends it. It stands in the pinned
+ * "Encerrar a sua parte?", with what is still to make and still left, and
+ * "Voltar" takes the focus; "Encerrar a minha parte" under it ends it. It stands in the pinned
  * bar on a phone and in the turn card from the tablet up.
  */
 @Component({
@@ -30,6 +30,7 @@ import { MatIconModule } from '@angular/material/icon';
       <div #question class="ask" role="alertdialog" aria-labelledby="part-title" aria-describedby="part-text">
         <h3 class="ask__title" id="part-title">{{ heading() }}</h3>
         <p class="ask__text" id="part-text">
+          {{ stillToMake() }}
           @if (detail()) {
             {{ detail() }}
           } @else if (left()) {
@@ -61,10 +62,10 @@ import { MatIconModule } from '@angular/material/icon';
 
     // The button that opens the question is the same as "Encerrar turno": an outline in the ink (the accent is the filled button's).
     .btn {
-      --mat-button-outlined-container-height: 48px;
       --mat-button-outlined-label-text-color: var(--mr-ink);
       --mat-button-outlined-outline-color: var(--mr-control-line);
-      --mat-button-filled-container-height: 48px;
+      height: auto;
+      min-height: 48px;
       width: 100%;
       white-space: nowrap;
     }
@@ -73,15 +74,20 @@ import { MatIconModule } from '@angular/material/icon';
       --mat-button-outlined-label-text-color: var(--mr-ink);
     }
 
-    // The two answers: stacked on a phone, side by side from a tablet, never wider than a button needs.
+    // Words with a long name ("Encerrar a parte do …") wrap inside the box instead of sticking out of it.
+    .btn:not(.btn--back) {
+      padding-block: 6px;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    // The two answers follow the box's width, not the screen's: side by side (both as tall as the taller one, 240px each at most) when each
+    // gets 200px, else stacked at full width.
     .ask__buttons {
       display: grid;
-      grid-template-columns: minmax(0, 1fr);
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
       gap: 10px;
-
-      @media (min-width: 768px) {
-        grid-template-columns: repeat(2, minmax(0, 240px));
-      }
+      max-width: 490px;
     }
 
     .ask {
@@ -133,6 +139,8 @@ export class EndPart {
   readonly heading = input('Encerrar a sua parte?');
   readonly confirmLabel = input('Encerrar a minha parte');
   readonly warning = input('Não dá para reabrir a sua parte depois.');
+  /** The beams or strikes still to make (`stillToMakeWords`), said before what is left; `''` when there is none. */
+  readonly stillToMake = input('');
   /** What is still left, "Ação, Ação bônus, Reação e 9 m · 6 quadrados"; empty when nothing. */
   readonly left = input('');
   /** The whole sentence of what is left, when the caller has it better than a list ("Os 2 Lobos ainda têm ação e movimento."). */

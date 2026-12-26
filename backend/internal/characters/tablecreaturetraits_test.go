@@ -28,6 +28,7 @@ func TestWhichTraitNamesOfATableCreatureTakeEffect(t *testing.T) {
 	sensitivity := func(c *rules.Content, d rules.Derived) bool { return traitsOf(c, d).SunlightSensitivity }
 	weakness := func(c *rules.Content, d rules.Derived) bool { return traitsOf(c, d).SunlightWeakness }
 	evasion := func(c *rules.Content, d rules.Derived) bool { return traitsOf(c, d).Evasion }
+	flyby := func(c *rules.Content, d rules.Derived) bool { return traitsOf(c, d).Flyby }
 	legendary := func(c *rules.Content, _ rules.Derived) bool {
 		cr, _ := c.CreatureByKey(key)
 		return rules.ReadLegendaryProfile(cr).ResistancePerDay > 0
@@ -52,6 +53,7 @@ func TestWhichTraitNamesOfATableCreatureTakeEffect(t *testing.T) {
 		{dragon, "Sunlight Sensitivity", sensitivity, true},
 		{dragon, "Sunlight Weakness", weakness, true},
 		{dragon, "Evasion", evasion, true},
+		{dragon, "FLYBY!", flyby, true},
 		{wolf, "Legendary Resistance", legendary, false}, // a table trait has no uses per day
 		{wolf, "Legendary Resistance (3/Day)", legendary, false},
 	}

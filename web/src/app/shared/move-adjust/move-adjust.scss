@@ -31,3 +31,10 @@
   color: var(--mr-ink);
   cursor: pointer;
 }
+
+// Off while a move is on its way: dashed and muted, still focusable (`aria-disabled`).
+.adj__btn[aria-disabled='true'] {
+  border-style: dashed;
+  color: var(--mr-ink-muted);
+  cursor: default;
+}

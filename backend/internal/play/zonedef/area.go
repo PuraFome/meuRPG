@@ -13,9 +13,9 @@ import (
 // PlacementOf says how a spell's area is set on a grid. A sphere or a cylinder is
 // centered on a point within range, or on the caster when the spell's range is
 // Self; a cone, a line and a cube come out of the caster (range Self) in one of the
-// eight directions. Anything else (a wall far away, a cube at a distance, a spell
-// with a range of sight or Touch) stays on the caster's list: the SRD gives the
-// shape a point of origin the table does not lay out here.
+// eight directions; one cube at a distance is centered on a point within range.
+// Anything else (a wall far away, the cubes of notOneCube, a spell with a range of
+// sight or Touch) stays on the caster's list.
 func PlacementOf(sp link.Spell) playv1.AreaPlacement {
 	if z, ok := OfSpell(sp); ok && laidAsZone(sp, z) { // a cast that lays its area on the map as a zone: laid out as the zone says
 		return z.Placement
@@ -32,6 +32,9 @@ func PlacementOf(sp link.Spell) playv1.AreaPlacement {
 	case grid.ShapeCone, grid.ShapeLine, grid.ShapeCube:
 		if sp.RangeKind == rules.RangeSelf {
 			return playv1.AreaPlacement_AREA_PLACEMENT_DIRECTION
+		}
+		if _, listed := notOneCube[sp.Key]; shape == grid.ShapeCube && sp.RangeKind == rules.RangeRanged && !listed {
+			return playv1.AreaPlacement_AREA_PLACEMENT_POINT
 		}
 	}
 	return playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED

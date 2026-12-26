@@ -3,6 +3,7 @@ import { ConnectError, Code } from '@connectrpc/connect';
 
 import { CombatEffect, JumpKind } from '../../../gen/meurpg/play/v1/combat_pb';
 import { CONNECT_TRANSPORT } from '../connect/transport';
+import { CastHeld } from './cast-wait';
 import { CombatClient } from './combat-client';
 
 // A change the combat sends carries the key of its request: a retry after a lost answer reuses it (the server
@@ -419,5 +420,48 @@ describe('CombatClient.casts.castSpell, the mark "beyond reach" (#1475)', () => 
     );
     expect(sent?.targets[0]).toMatchObject({ combatantId: 'g1', beyondReach: true });
     expect(sent?.targets[1]['beyondReach']).toBeUndefined();
+  });
+});
+
+describe('CombatClient, a cast that waits for an answer', () => {
+  function answering(answer: Record<string, unknown>): CombatClient {
+    TestBed.configureTestingModule({
+      providers: [CombatClient, { provide: CONNECT_TRANSPORT, useValue: {} }],
+    });
+    const client = TestBed.inject(CombatClient);
+    (client as unknown as { base: { client: unknown } }).base.client = {
+      castSpell: () => Promise.resolve({ summonedCombatantIds: [], hiddenHits: [], ...answer }),
+    };
+    return client;
+  }
+  const cast = (c: CombatClient) =>
+    c.casts.castSpell('c', 'e', 'p', 'spell:magic-missile', null, [], null, 'k');
+  const revive = (c: CombatClient) =>
+    c.casts.castRevivify('c', 'e', 'p', { level: 3, pact: false }, 'dead', 'k');
+
+  it.each([
+    ['castSpell', cast],
+    ['castRevivify', revive],
+  ])('%s: a combat with no cast is a held cast, with the combat', async (_, call) => {
+    const sent = call(answering({ encounter: { id: 'enc' } }));
+    await expect(sent).rejects.toBeInstanceOf(CastHeld);
+    await sent.catch((err: unknown) => expect((err as CastHeld).encounter.id).toBe('enc'));
+  });
+
+  it.each([
+    ['castSpell', cast],
+    ['castRevivify', revive],
+  ])('%s: a combat with its cast is the cast', async (_, call) => {
+    const res = await call(answering({ encounter: { id: 'enc' }, cast: {} }));
+    expect(res.encounter.id).toBe('enc');
+  });
+
+  it.each([
+    ['castSpell', cast],
+    ['castRevivify', revive],
+  ])('%s: a reply with nothing is the error it was', async (_, call) => {
+    const err = await call(answering({})).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err).not.toBeInstanceOf(CastHeld);
   });
 });

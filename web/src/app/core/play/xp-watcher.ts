@@ -31,7 +31,10 @@ export class XpWatcher {
    * numbers of the session's characters (the counters on the sheet): the snapshot on every `ready` (the master's has them
    * all, a player's only their own character) and each `vitals_changed` after it. `onCharacter` runs when the master asked for changes, its
    * player sent it again or it was revived (`character_changes_requested`, `character_resubmitted`,
-   * `character_revived`), with that character. */
+   * `character_revived`), with that character. `onCombat` is for what waits in the running fight: on every
+   * `encounter_changed`, every reaction window that opens or closes and every `ready`, the first included, and with `over`
+   * when the session ends or cannot be read any more; it may answer whether its read worked. A heartbeat with a newer
+   * number asks it alone (a hint may have been lost), and again at the next one if it answered `false`. */
   follow(
     campaignId: string | null,
     onChange: () => void,
@@ -40,6 +43,7 @@ export class XpWatcher {
     onForm?: (characterId: string | null) => void,
     onVitals?: (vitals: VitalsVm) => void,
     onCharacter?: (characterId: string) => void,
+    onCombat?: (over: boolean) => void | Promise<boolean>,
   ): void {
     if (campaignId === this.campaignId) {
       // The same session, asked again (the page moved to another character of it, or read its sheet again): the live
@@ -74,18 +78,34 @@ export class XpWatcher {
             onForm?.(null);
           }
           first = false;
+          void onCombat?.(false);
         },
+        // The combat alone: a question that waits may hold the whole table, and the rest arrives with its own events.
+        onBehind:
+          onCombat && (() => Promise.resolve(onCombat(false)).then((worked) => worked !== false)),
         onVitals: (v) => {
           onVitals?.(v);
           onForm?.(v.characterId);
         },
-        onEncounterChanged: () => onForm?.(null),
+        onEncounterChanged: () => {
+          onForm?.(null);
+          void onCombat?.(false);
+        },
+        // A window that opens or closes with no change of the fight: only the question that waits reads again.
+        onReactionWindowOpened: () => void onCombat?.(false),
+        onReactionWindowClosed: () => void onCombat?.(false),
         onXpChanged: onChange,
         onCreaturesChanged: onCreatures,
         onContentChanged: onContent,
         onCharacterChanged: onCharacter,
-        onEnded: () => this.stop(stream),
-        onFatal: () => this.stop(stream),
+        onEnded: () => {
+          void onCombat?.(true);
+          this.stop(stream);
+        },
+        onFatal: () => {
+          void onCombat?.(true);
+          this.stop(stream);
+        },
       },
     });
     this.stream = stream;

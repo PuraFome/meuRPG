@@ -17,7 +17,7 @@
   @switch (stage()) {
     @case ('choose') {
       <p class="line">
-        Você escolhe <b>Força (Atletismo)</b> ou <b>Destreza (Acrobacia)</b> {{ intro().tail }}
+        {{ ask().lead }} <b>{{ ask().athletics }}</b> {{ ask().or }} <b>{{ ask().acrobatics }}</b> {{ intro().tail }}
       </p>
       <div class="list" role="radiogroup" aria-label="Habilidade">
         @for (o of options(); track o.skill) {

@@ -213,6 +213,22 @@ func (st endState) readings(rows []playdb.CombatantState) func(playdb.Combatant)
 	}
 }
 
+// diffReaders runs change and says who reads the difference it made, the combatant skip apart, and the state it left.
+func (s *Service) diffReaders(ctx context.Context, c *combatTx, skip string, change func() error) (read endReaders, is endState, err error) {
+	was, err := readEndState(ctx, c)
+	if err != nil {
+		return read, is, err
+	}
+	if err := change(); err != nil {
+		return read, is, err
+	}
+	if is, err = readEndState(ctx, c); err != nil {
+		return read, is, err
+	}
+	read, err = s.changedReaders(ctx, c, was, is, skip)
+	return read, is, err
+}
+
 // changedReaders are who reads the difference between two states of a combat, the creature skip apart.
 func (s *Service) changedReaders(ctx context.Context, c *combatTx, was, is endState, skip string) (endReaders, error) {
 	out := endReaders{waits: crossing.Changed(was.waits, is.waits, func(w playdb.ReactionWindow) string { return w.ID })}

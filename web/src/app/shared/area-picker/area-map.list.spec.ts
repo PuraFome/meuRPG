@@ -196,6 +196,7 @@ describe('AreaMap, keys and pointers', () => {
   it('takes a pen like a finger, ignores another pointer, and a cancel clears the finger', () => {
     const { el, pointer, places } = setup();
     pointer('pointerdown', 4, 2, 'pen');
+    pointer('pointermove', 5, 2, 'pen');
     expect(el.querySelector('.am__finger, [class*="finger"]')).not.toBeNull();
     pointer('pointercancel', 4, 2, 'pen');
     pointer('pointerup', 4, 2, 'pen');

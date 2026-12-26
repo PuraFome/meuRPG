@@ -162,6 +162,11 @@
     min-width: 0;
   }
 
+  // Under the moving view the board stays mounted.
+  &[hidden] {
+    display: none;
+  }
+
   // A block with nothing to say takes no row and no gap.
   > :empty,
   .player-top > :empty,
@@ -170,8 +175,17 @@
   }
 }
 
-.player-board__group {
-  order: 0;
+// The group check's card sits above the board (and above the moving view, which takes the board's place).
+.group-card {
+  margin-top: var(--mr-space-6);
+
+  &:empty {
+    display: none;
+  }
+
+  &:not(:empty) + .player-board {
+    margin-top: var(--mr-space-4);
+  }
 }
 
 .player-board__image {

@@ -26,7 +26,7 @@ func TestAReadiedPassWithTheAutoPassKeyIsRecordedAsAlone(t *testing.T) {
 			ana := listen(t, a.h, a.campaignID, a.ana.id, false)
 			key := newKey()
 			if tc.alone {
-				key = autopass.Key(w.GetId())
+				key = autopass.Key(w.GetId(), w.GetOpenedAt().AsTime())
 			}
 			a.mustAnswer(t, a.master, e, w.GetId(), func(r *playv1.AnswerReactionRequest) {
 				passAnswer(r)
@@ -66,7 +66,7 @@ func TestAReadiedPassWithTheAutoPassKeyFromThePlayerIsNotAlone(t *testing.T) {
 	caio := listen(t, a.h, a.campaignID, a.caio.id, false)
 	a.mustAnswer(t, a.caio, e, w.GetId(), func(r *playv1.AnswerReactionRequest) {
 		passAnswer(r)
-		r.IdempotencyKey = autopass.Key(w.GetId())
+		r.IdempotencyKey = autopass.Key(w.GetId(), w.GetOpenedAt().AsTime())
 	})
 	var alone int
 	if err := a.h.pool.QueryRow(t.Context(), `SELECT count(*) FROM reaction_windows WHERE id = $1 AND (outcome->>'alone') IS NOT NULL`, w.GetId()).Scan(&alone); err != nil || alone != 0 {

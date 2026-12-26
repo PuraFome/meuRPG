@@ -144,6 +144,17 @@ export function defenderTitle(initiatorLabel: string, purpose: ContestPurpose): 
   return `${initiatorLabel} tenta ${verb(purpose)} você`;
 }
 
+/** The question of that sheet, in its parts (the two checks are bold there); `against` closes it: "contra o teste dele". */
+export function defenderAsk(initiatorLabel: string) {
+  return {
+    lead: 'Você escolhe',
+    athletics: skillLine(ContestSkill.ATHLETICS),
+    or: 'ou',
+    acrobatics: skillLine(ContestSkill.ACROBATICS),
+    against: `contra o teste ${initiatorLabel && article(initiatorLabel) === 'a' ? 'dela' : 'dele'}`,
+  };
+}
+
 /** The d20 that counts of a roll, from the pair and the mode: the higher with advantage, the lower with disadvantage. */
 export function countedFace(roll: CheckRoll): number {
   const faces = roll.faces;
@@ -282,6 +293,13 @@ export function isSettled(c: ContestView): boolean {
   return c.status === ContestStatus.RESOLVED || c.status === ContestStatus.CLOSED;
 }
 
+/** What the winner of a shove reads over the choice: the sheet's first line, which the strip says too. */
+export function shoveChoiceWords(target: Who): { readonly won: string; readonly lead: string } {
+  return { won: WON_CONTEST, lead: `Escolha o que fazer com ${named(target)}.` };
+}
+
+const WON_CONTEST = 'Você venceu a disputa.';
+
 /** What the initiator reads once a grapple or a shove is decided: "Você venceu a disputa", "Você não conseguiu agarrar o Hobgoblin". */
 export interface InitiatorVerdict {
   /** The bold sentence. */
@@ -310,7 +328,7 @@ export function initiatorVerdict(
   const the = named(target);
   if (initiatorWon(c)) {
     return {
-      lead: 'Você venceu a disputa.',
+      lead: WON_CONTEST,
       rest:
         c.purpose === ContestPurpose.SHOVE
           ? shoveDone(c, target)
@@ -335,7 +353,7 @@ function shoveDone(c: ContestView, target: Who): string {
     case ShoveOutcome.STAYS:
       return `${upFirst(the)} não saiu do lugar.`;
     default:
-      return `Escolha o que fazer com ${the}.`;
+      return shoveChoiceWords(target).lead;
   }
 }
 

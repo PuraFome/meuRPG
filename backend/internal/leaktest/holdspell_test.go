@@ -109,7 +109,7 @@ func (rt *rollsTable) castHolds(t *testing.T) {
 	must(m.combat.CastSpell(t.Context(), rq(&playv1.CastSpellRequest{
 		CampaignId: w.campaign, EncounterId: rt.encounter.GetId(), CasterId: rt.ids[labelPens], SpellKey: "spell:hypnotic-pattern",
 		Slot: &playv1.SpellSlot{Level: 3}, IdempotencyKey: newKey(),
-		Targets: []*playv1.SpellTarget{{CombatantId: rt.ids["Bandido"]}, {CombatantId: rt.ids["Armadura"]}},
+		Area: &playv1.CastSpellRequest_Origin{Origin: &playv1.SpellOrigin{Col: 10, Row: 12}}, // the cube holds the bandit and the armor, nobody else
 	})))
 }
 

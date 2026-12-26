@@ -74,11 +74,12 @@ async function mount(
   matches: readonly string[],
   current = 't',
   inputs: Record<string, unknown> = {},
+  turnOptions: () => unknown = options,
 ) {
   const mounted = mountCombatView({
     enc: turnOf(current),
     matches,
-    turnOptions: options,
+    turnOptions: turnOptions as typeof options,
     inputs: { armorClass: 17, ...inputs },
   });
   mounted.mapState.setMap({
@@ -240,5 +241,31 @@ describe('CombatView: the rail at 1280 and off turn on a phone', () => {
     expect(chat.hidden).toBe(false);
     await settle(mounted.fixture);
     expect(opened.at(-1)).toBe(true);
+  });
+});
+
+describe('CombatView: "Encerrar turno" with beams still to fire', () => {
+  const withBeam = () => {
+    const made = options();
+    made.options.attacks.push(
+      create(AttackOptionSchema, {
+        attack: { key: 'spell:eldritch-blast', namePt: 'Rajada Mística' },
+        enabled: true,
+        beamsLeft: 1,
+      }),
+    );
+    return made;
+  };
+
+  it.each([
+    ['the phone’s bar', [PHONE_QUERY], 'app-turn-bar'],
+    ['the card at 1280', LAPTOP, 'app-turn-panel .banner'],
+  ])('asks from %s', async (_, matches, host) => {
+    const { el, fixture } = await mount(matches, 't', {}, withBeam);
+    el.querySelector<HTMLButtonElement>(`${host} app-end-turn button`)!.click();
+    await settle(fixture);
+    expect(el.querySelector(`${host} [role="alertdialog"]`)?.textContent).toContain(
+      'Ainda falta 1 raio de Rajada Mística. Encerrar mesmo?',
+    );
   });
 });

@@ -665,16 +665,6 @@ func (s *Service) takeBackOf(ctx context.Context, c *combatTx, run *undoRun, las
 	return s.takeBack(ctx, c, last.Kind, ev)
 }
 
-// creatureToPutBack is the creature whose square the undo of ev changes behind the mover's
-// back: the target of a damage that took the mover back to where it left the reach, or the
-// creature a move dragged.
-func creatureToPutBack(ev actionEvent) string {
-	if ev.ReturnedFrom != nil {
-		return ev.Target
-	}
-	return ev.Dragged
-}
-
 // noteSnapBack remembers where the creature the undo puts back stands now, if it is
 // placed: the fog follows it when the undo moves it.
 func (u *undoRun) noteSnapBack(ctx context.Context, c *combatTx, id string) error {
@@ -1060,6 +1050,9 @@ func (u *undoer) undoWithTemp(ctx context.Context, kind string, undo func(*undoe
 // their end left behind (ev.FollowUps: Haste's lethargy), which never happened once the
 // effects are back. A follow-up the action made and ended again is in both lists, and goes.
 func (s *Service) effectsBack(ctx context.Context, c *combatTx, ev actionEvent) error {
+	if err := reopenWindows(ctx, c, ev.ClosedWindows); err != nil { // the questions the action closed wait again
+		return err
+	}
 	if err := s.restoreEffects(ctx, c, ev.Restore); err != nil {
 		return err
 	}

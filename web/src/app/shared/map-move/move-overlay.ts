@@ -22,11 +22,14 @@ const RING_SQUARES = 1.5;
   template: `
     <svg class="lines" viewBox="0 0 100 100" preserveAspectRatio="none">
       @if (plan(); as p) {
+        <line class="edge edge--plan" [attr.x1]="x(p.from)" [attr.y1]="y(p.from)" [attr.x2]="x(p.to)" [attr.y2]="y(p.to)" />
         <line class="line line--plan" [attr.x1]="x(p.from)" [attr.y1]="y(p.from)" [attr.x2]="x(p.to)" [attr.y2]="y(p.to)" />
       }
       @if (trail(); as t) {
+        <line class="edge" [attr.x1]="x(t.from)" [attr.y1]="y(t.from)" [attr.x2]="x(t.to)" [attr.y2]="y(t.to)" />
         <line class="line line--done" [attr.x1]="x(t.from)" [attr.y1]="y(t.from)" [attr.x2]="x(t.to)" [attr.y2]="y(t.to)" />
         @if (t.stop; as stop) {
+          <line class="edge edge--plan" [attr.x1]="x(t.to)" [attr.y1]="y(t.to)" [attr.x2]="x(stop.at)" [attr.y2]="y(stop.at)" />
           <line class="line line--plan" [attr.x1]="x(t.to)" [attr.y1]="y(t.to)" [attr.x2]="x(stop.at)" [attr.y2]="y(stop.at)" />
         }
       }
@@ -59,15 +62,23 @@ const RING_SQUARES = 1.5;
       overflow: visible;
     }
 
-    .line {
+    // The map's own colours (the picture does not follow the theme): the accent, with an edge of the surface under it.
+    .line,
+    .edge {
       fill: none;
-      stroke: var(--mr-accent);
+      stroke: var(--mr-map-accent);
       stroke-width: 3;
       stroke-linecap: round;
       vector-effect: non-scaling-stroke;
     }
 
-    .line--plan {
+    .edge {
+      stroke: var(--mr-map-token-surface);
+      stroke-width: 5;
+    }
+
+    .line--plan,
+    .edge--plan {
       stroke-dasharray: 6 5;
     }
 
@@ -75,9 +86,12 @@ const RING_SQUARES = 1.5;
       position: absolute;
       box-sizing: border-box;
       transform: translate(-50%, -50%);
-      border: 2px dashed var(--mr-accent);
+      border: 2px dashed var(--mr-map-accent);
       border-radius: 50%;
-      background: color-mix(in srgb, var(--mr-accent) 16%, transparent);
+      background: color-mix(in srgb, var(--mr-map-accent) 16%, transparent);
+      box-shadow:
+        0 0 0 1px var(--mr-map-token-surface),
+        inset 0 0 0 1px var(--mr-map-token-surface);
     }
 
     .ring--dest {
@@ -89,8 +103,8 @@ const RING_SQUARES = 1.5;
       position: absolute;
       display: flex;
       transform: translate(-50%, -50%) scale(calc(1 / var(--s, 1)));
-      color: var(--mr-accent);
-      filter: drop-shadow(0 0 2px var(--mr-surface));
+      color: var(--mr-map-accent);
+      filter: drop-shadow(0 0 2px var(--mr-map-token-surface));
 
       .mat-icon {
         width: 22px;
@@ -103,10 +117,10 @@ const RING_SQUARES = 1.5;
       position: absolute;
       transform: translate(-50%, -140%) scale(calc(1 / var(--s, 1)));
       padding: 2px 10px;
-      border: 1px solid var(--mr-accent);
+      border: 1px solid var(--mr-map-accent);
       border-radius: 999px;
-      background: var(--mr-surface);
-      color: var(--mr-ink);
+      background: var(--mr-map-token-surface);
+      color: var(--mr-map-token-ink);
       font-size: var(--mr-font-12);
       font-weight: 700;
       line-height: 16px;

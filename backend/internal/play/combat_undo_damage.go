@@ -267,15 +267,12 @@ func (u *undoer) ridersBack(ctx context.Context, pending string) error {
 
 // damageDiscarded: the damage is back in the status it was discarded from, and a hit
 // that waited for a reaction waits for it again: the windows the discard closed are open
-// as they were (ev.ClosedWindows), so that the next settleReactions does not let the hit
-// go on.
+// as they were (ev.ClosedWindows, opened by effectsBack), so that the next settleReactions
+// does not let the hit go on.
 func (u *undoer) damageDiscarded(ctx context.Context, ev actionEvent) error {
 	prev := ev.PrevStatus
 	if prev != pendingAwaitingReaction && prev != pendingAwaitingRoll && prev != pendingAwaitingGroupSum && prev != pendingRolled {
 		prev = pendingRolled // never: only these can be discarded
 	}
-	if err := u.setStatus(ctx, ev.Pending, prev); err != nil {
-		return err
-	}
-	return reopenWindows(ctx, u.c, ev.ClosedWindows)
+	return u.setStatus(ctx, ev.Pending, prev)
 }

@@ -2,6 +2,7 @@ package leaktest
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
@@ -84,4 +85,171 @@ func (z *zoneTable) wantSeenAs(p *person, want zoneSeen) {
 	if !slices.Equal(now.states, want.states) {
 		z.t.Errorf("%s does not see after the undo what they saw with the cloud up", p.name)
 	}
+}
+
+// A hidden NPC held by a web is moved out of it by the master, which ends what the web had on it, and the undo gives it back:
+// a player reads the combat, the log and the map the same before the move, after it and after the undo. The master reads the
+// line of the end, the proof that one was written.
+func TestAHiddenCreatureLeavingAWebTellsThePlayersNothing(t *testing.T) {
+	z := newZoneTable(t, true)
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("%v", r)
+		}
+	}()
+	ctx := t.Context()
+	z.forceMove(z.casterC, foeCol+1, foeRow)
+	z.untilTurn(z.wizardC)
+	z.cast(z.ana, z.wizardC, "spell:web", 2, foeCol, foeRow)
+	// The area that caught it made it appear (the table's rule): the master hides it again.
+	must(z.master.combat.SetCombatantHidden(ctx, rq(&playv1.SetCombatantHiddenRequest{
+		CampaignId: z.campaign, EncounterId: z.enc.GetId(), CombatantId: z.casterC, Hidden: true, IdempotencyKey: newKey(),
+	})))
+	players := []*person{z.ana, z.caio}
+	needles := []string{z.casterName, z.caster.GetId(), z.casterC}
+	before := map[*person]zoneSeen{}
+	for _, p := range players {
+		before[p] = z.seenBy(p)
+	}
+	watchers := z.streamsOf()
+	z.forceMove(z.casterC, casterCol, casterRow)
+	if z.leftAreaLines(z.casterC) == 0 {
+		t.Fatal("the master reads no line of the end: the web held nobody hidden, and the row proves nothing")
+	}
+	for _, p := range players {
+		requireClean(t, p.name, "the combat and log after the move", jsonOf(z.seenBy(p).log)+jsonOf(z.seenBy(p).e), needles)
+		z.wantSeenAs(p, before[p])
+	}
+	log := must(z.master.combat.ListCombatLog(ctx, rq(&playv1.ListCombatLogRequest{CampaignId: z.campaign, EncounterId: z.enc.GetId()})))
+	must(z.master.combat.UndoLastAction(ctx, rq(&playv1.UndoLastActionRequest{
+		CampaignId: z.campaign, EncounterId: z.enc.GetId(), ExpectedEventId: log.GetUndoableEventId(), IdempotencyKey: newKey(),
+	})))
+	if n := z.leftAreaLines(z.casterC); n != 0 {
+		t.Errorf("the master reads %d lines of the end after the undo, want none", n)
+	}
+	for _, p := range players {
+		z.wantSeenAs(p, before[p])
+	}
+	events := z.endAndCollect(watchers)
+	for _, p := range players {
+		requireClean(t, p.name, "the stream of the move and its undo", bytesOf(events[p]), needles)
+	}
+}
+
+// A character and a monster held by a web leave it in one change: the character's player reads the line of their own, and
+// no line of the end that they read names the monster.
+func TestACharacterAndAMonsterLeavingAWebAtOnceEachHaveTheirLine(t *testing.T) {
+	z := newZoneTable(t, false)
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("%v", r)
+		}
+	}()
+	z.untilTurn(z.wizardC)
+	z.forceMove(z.warlockC, foeCol+1, foeRow)
+	z.cast(z.ana, z.wizardC, "spell:web", 2, foeCol, foeRow)
+	// The warlock is put outside with no change of the combat, so the monster's move judges both at once.
+	if _, err := z.pool.Exec(t.Context(), `UPDATE combatants SET grid_col = $2, grid_row = $3 WHERE id = $1`, z.warlockC, warlockCol, warlockRow); err != nil {
+		t.Fatalf("move the warlock out: %v", err)
+	}
+	z.forceMove(z.foeC, foeCol, foeRow+6)
+	if z.leftAreaLines(z.foeC)+z.leftAreaLines(z.warlockC) == 0 {
+		t.Fatal("the master reads no line of an end: the row proves nothing")
+	}
+	var mine []string
+	for _, r := range z.combatLog(z.caio, 0).GetRounds() {
+		for _, en := range r.GetEntries() {
+			if en.GetEffect().GetReason() == "left_area" {
+				mine = append(mine, jsonOf(en))
+			}
+		}
+	}
+	if len(mine) == 0 {
+		t.Fatal("Caio reads no line of the end of his own character")
+	}
+	requireClean(t, z.caio.name, "the lines of the end", strings.Join(mine, "\n"), []string{z.foeName, z.foeC})
+	if z.leftAreaLines(z.foeC) == 0 || z.leftAreaLines(z.warlockC) == 0 {
+		t.Error("the master lacks the line of one of the two")
+	}
+}
+
+// A creature that no player of darkvision sees, held by a web inside a Darkness, is moved by the master out of both into
+// their sight. The line of the end is the master's (and would be the leaver's own player's): the player who now sees the
+// creature reads no line of it, neither after the move nor after the undo.
+func TestACreatureMovedIntoSightOutOfAWebTellsThePlayersNoEnd(t *testing.T) {
+	z := newZoneTableOf(t, &hiddenCaster{level: 5, spells: []string{"spell:darkness"}})
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("%v", r)
+		}
+	}()
+	ctx := t.Context()
+	z.untilTurn(z.wizardC)
+	z.cast(z.ana, z.wizardC, "spell:web", 2, foeCol, foeRow)
+	z.untilTurn(z.foeC) // it starts its turn in the web: the save that makes the web hold it
+	z.failOpenSaves()
+	if !slices.Contains(z.conditionsOf(z.ana, z.foeC), "condition:restrained") {
+		t.Fatal("Ana does not read the creature held by the web: the row proves nothing")
+	}
+	z.untilTurn(z.casterC)
+	z.cast(z.master, z.casterC, "spell:darkness", 2, foeCol, foeRow)
+	if z.onTheMap(z.ana, z.foeC) {
+		t.Fatal("Ana sees the creature in the Darkness: the row proves nothing")
+	}
+	before := z.seenBy(z.ana)
+	watchers := z.streamsOf()
+	z.forceMove(z.foeC, foeCol, foeRow+6)
+	if !z.onTheMap(z.ana, z.foeC) || z.leftAreaLines(z.foeC) == 0 {
+		t.Fatal("the creature is not in Ana's sight or the master reads no line of the end: the row proves nothing")
+	}
+	for _, p := range []*person{z.ana, z.caio} {
+		now := z.seenBy(p)
+		requireClean(t, p.name, "the log and combat after the move into sight", jsonOf(now.log)+jsonOf(now.e), []string{"left_area"})
+	}
+	if now := z.seenBy(z.ana); !proto.Equal(now.log, before.log) {
+		t.Errorf("Ana reads the log %s after the move, want %s", jsonOf(now.log), jsonOf(before.log))
+	}
+	log := must(z.master.combat.ListCombatLog(ctx, rq(&playv1.ListCombatLogRequest{CampaignId: z.campaign, EncounterId: z.enc.GetId()})))
+	must(z.master.combat.UndoLastAction(ctx, rq(&playv1.UndoLastActionRequest{
+		CampaignId: z.campaign, EncounterId: z.enc.GetId(), ExpectedEventId: log.GetUndoableEventId(), IdempotencyKey: newKey(),
+	})))
+	if n := z.leftAreaLines(z.foeC); n != 0 {
+		t.Errorf("the master reads %d lines of the end after the undo, want none", n)
+	}
+	// The undo of a move she now sees moves the number of her log, web or no web: the lines are what is compared.
+	after := z.seenBy(z.ana)
+	after.log.LastSeq = before.log.GetLastSeq()
+	if !proto.Equal(after.log, before.log) || !proto.Equal(after.e, before.e) || !slices.Equal(after.states, before.states) {
+		t.Errorf("Ana reads %s and %s after the undo, want %s and %s", jsonOf(after.log), jsonOf(after.e), jsonOf(before.log), jsonOf(before.e))
+	}
+	events := z.endAndCollect(watchers)
+	for _, p := range []*person{z.ana, z.caio} {
+		requireClean(t, p.name, "the stream of the move and its undo", bytesOf(events[p]), []string{"left_area"})
+	}
+}
+
+// failOpenSaves has the master fail every saving throw of an effect that waits.
+func (z *zoneTable) failOpenSaves() {
+	ctx := z.t.Context()
+	e := must(z.master.combat.GetEncounter(ctx, rq(&playv1.GetEncounterRequest{CampaignId: z.campaign}))).GetEncounter()
+	for _, w := range e.GetReactionWindows() {
+		if w.GetKind() == playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE {
+			must(z.master.lasting.RollEffectSave(ctx, rq(&playv1.RollEffectSaveRequest{
+				CampaignId: z.campaign, EncounterId: z.enc.GetId(), WindowId: w.GetId(), IdempotencyKey: newKey(), Roll: &playv1.RollEffectSaveRequest_D20Face{D20Face: 1},
+			})))
+		}
+	}
+}
+
+// leftAreaLines counts the lines the master reads that say what was on the combatant ended because it left the area.
+func (z *zoneTable) leftAreaLines(combatantID string) (n int) {
+	log := must(z.master.combat.ListCombatLog(z.t.Context(), rq(&playv1.ListCombatLogRequest{CampaignId: z.campaign, EncounterId: z.enc.GetId()})))
+	for _, r := range log.GetRounds() {
+		for _, en := range r.GetEntries() {
+			if en.GetEffect().GetReason() == "left_area" && en.GetTargetId() == combatantID {
+				n++
+			}
+		}
+	}
+	return n
 }

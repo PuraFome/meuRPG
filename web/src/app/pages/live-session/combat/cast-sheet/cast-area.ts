@@ -31,9 +31,9 @@ function stepWords(
   wall: boolean,
   placement: AreaPlacement,
   near: AreaListWords | null,
-  targets: { readonly keepsArea: boolean } | undefined,
+  targets: { readonly keepsArea: boolean; readonly areaShape: SpellAreaShape } | undefined,
 ) {
-  const title = stepOneTitle(placement, !!targets?.keepsArea);
+  const title = stepOneTitle(placement, !!targets?.keepsArea, targets?.areaShape);
   if (near && placement === AreaPlacement.POINT) {
     return {
       one: title,

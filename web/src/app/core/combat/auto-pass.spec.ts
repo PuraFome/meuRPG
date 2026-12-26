@@ -22,6 +22,8 @@ import { beginReleaseWait } from './release-mark';
 import { masterRowWait } from './readied-wait';
 import { fakeCombatClient } from './combat-client-testing';
 
+/** A start the server gave: the window passes by itself. */
+const opened = { openedAt: timestampFromMs(1000), openMs: 0n };
 const toren = combatant({ id: 't', label: 'Toren', kind: CombatantKind.PLAYER, mine: true });
 const goblin = combatant({ id: 'g', label: 'Goblin' });
 const shield = (id = 'w1') =>
@@ -31,11 +33,30 @@ const shield = (id = 'w1') =>
     reactorId: 't',
     reactorIsPlayer: true,
     answerNow: true,
-  });
+    ...opened,
+  } as never);
 const offer = (id: string, reactorId: string) =>
   ({ id, reactorId, moverId: 'g', forYou: true }) as never;
+/** The entry of an offer in the reaction windows, which carries its start. */
+const offerWindow = (o: { id: string }, startMs = 1000) =>
+  reactionWindow({
+    id: o.id,
+    kind: ReactionKind.OPPORTUNITY,
+    ...opened,
+    openedAt: timestampFromMs(startMs),
+  } as never);
+const withOffers = (
+  windows: ReturnType<typeof reactionWindow>[],
+  offers: readonly { id: string }[],
+  startMs?: number,
+) => [...windows, ...offers.map((o) => offerWindow(o, startMs))];
 const withWindows = (over: Partial<Encounter> = {}) =>
-  encounter({ revision: 2, combatants: [toren, goblin], reactionWindows: [shield()], ...over });
+  encounter({
+    revision: 2,
+    combatants: [toren, goblin],
+    ...over,
+    reactionWindows: withOffers(over.reactionWindows ?? [shield()], over.opportunityOffers ?? []),
+  });
 
 function setup(opts: { master?: boolean; enc?: Encounter } = {}) {
   vi.useFakeTimers({ now: new Date('2026-10-16T12:00:00Z') });
@@ -77,7 +98,7 @@ describe('MasterAutoPass', () => {
       'enc',
       'w1',
       { use: false },
-      autoPassKey('w1'),
+      autoPassKey('w1', 1000),
     );
     expect(state.shown()?.round).toBe(7);
   });
@@ -107,7 +128,7 @@ describe('MasterAutoPass', () => {
     const { pass, api } = setup({ enc });
     expect(pass.offersLeft()).toEqual({ o1: AUTO_PASS_SECONDS });
     await vi.advanceTimersByTimeAsync(30_000);
-    expect(api.skipOpportunity).toHaveBeenCalledWith('c', 'enc', 'o1', autoPassKey('o1'));
+    expect(api.skipOpportunity).toHaveBeenCalledWith('c', 'enc', 'o1', autoPassKey('o1', 1000));
     expect(api.skipOpportunity).toHaveBeenCalledTimes(1);
   });
 
@@ -141,6 +162,8 @@ describe('MasterAutoPass', () => {
       reactorIsPlayer: true,
       answerNow: true,
       rolling: true,
+      openedAt: timestampFromMs(t0),
+      openMs: 10_000n,
       waitBeganAt: timestampFromMs(t0),
       waitedMs: 10_000n,
     } as never);
@@ -163,11 +186,13 @@ describe('MasterAutoPass', () => {
         reactorLabel: 'Toren',
         reactorIsPlayer: true,
         answerNow: true,
+        ...opened,
         ...over,
       } as never);
     const began = (ms: number) => ({
       waitBeganAt: timestampFromMs(T0 + 29_000 - ms),
       waitedMs: BigInt(ms),
+      openMs: BigInt(ms),
     });
     const ids = { campaignId: 'c', encounterId: 'enc', windowId: 'r1' };
 
@@ -261,6 +286,7 @@ describe('MasterAutoPass', () => {
             kind: ReactionKind.SHIELD,
             reactorIsPlayer: true,
             answerNow: true,
+            ...opened,
           } as never),
         ),
       }),
@@ -322,6 +348,8 @@ describe('MasterAutoPass with an offer whose attack was rolled and waits (#1580)
       wolfHeld?: unknown;
       windows?: ReturnType<typeof reactionWindow>[];
       revision?: number;
+      /** The start of the offers' wait: the server restarts it when it drops the held attack or its die. */
+      startMs?: number;
     } = {},
   ) =>
     encounter({
@@ -331,7 +359,11 @@ describe('MasterAutoPass with an offer whose attack was rolled and waits (#1580)
         goblin,
         { ...wolf, heldRollOffer: over.wolfHeld } as typeof wolf,
       ],
-      reactionWindows: over.windows ?? [],
+      reactionWindows: withOffers(
+        over.windows ?? [],
+        (over.offers ?? [offer('o1', 't')]) as never,
+        over.startMs,
+      ),
       opportunityOffers: over.offers ?? [offer('o1', 't')],
     });
   const weaponOnGoblin = held(HeldRollKind.WEAPON_ATTACK, 'g');
@@ -397,7 +429,7 @@ describe('MasterAutoPass with an offer whose attack was rolled and waits (#1580)
     expect(pass.offersLeft()).toEqual({ o1: AUTO_PASS_SECONDS });
   });
 
-  it('counts 30 s again from when the attack stops waiting and the offer stays', async () => {
+  it('counts again from the read that brings the start back once the attack stops waiting', async () => {
     const { pass, state, api } = setup({ enc: facing() });
     await vi.advanceTimersByTimeAsync(20_000);
     state.apply(facing({ revision: 3, held: weaponOnGoblin }));
@@ -406,11 +438,21 @@ describe('MasterAutoPass with an offer whose attack was rolled and waits (#1580)
     await vi.advanceTimersByTimeAsync(40_000);
     expect(api.skipOpportunity).not.toHaveBeenCalled();
 
-    state.apply(facing({ revision: 4 }));
+    // The server dropped the held attack or its die: the offer's wait starts again.
+    state.apply(facing({ revision: 4, startMs: 61_000 }));
     TestBed.tick();
     expect(pass.offersLeft()).toEqual({ o1: AUTO_PASS_SECONDS });
     await vi.advanceTimersByTimeAsync(30_000);
     expect(api.skipOpportunity).toHaveBeenCalledTimes(1);
+    expect(api.skipOpportunity).toHaveBeenCalledWith('c', 'enc', 'o1', autoPassKey('o1', 61_000));
+  });
+
+  it('counts and passes the offer of a player’s creature', async () => {
+    const enc = facing({ offers: [offer('o3', 'w')] });
+    const { pass, api } = setup({ enc });
+    expect(pass.offersLeft()).toEqual({ o3: AUTO_PASS_SECONDS });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(api.skipOpportunity).toHaveBeenCalledWith('c', 'enc', 'o3', autoPassKey('o3', 1000));
   });
 
   it('passes it again when the pass met the roll and was refused', async () => {
@@ -432,7 +474,7 @@ describe('MasterAutoPass with an offer whose attack was rolled and waits (#1580)
     expect(pass.offersLeft()).toEqual({ o3: AUTO_PASS_SECONDS });
     await vi.advanceTimersByTimeAsync(40_000);
     expect(api.skipOpportunity).toHaveBeenCalledTimes(1);
-    expect(api.skipOpportunity).toHaveBeenCalledWith('c', 'enc', 'o3', autoPassKey('o3'));
+    expect(api.skipOpportunity).toHaveBeenCalledWith('c', 'enc', 'o3', autoPassKey('o3', 1000));
   });
 });
 

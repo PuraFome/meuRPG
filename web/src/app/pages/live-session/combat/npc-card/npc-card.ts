@@ -42,7 +42,7 @@ import { AIM_CHANGED, RULE_CANCELLED, sendNpcAttack } from './npc-attack';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
 import { combatantInitial, isDown, isPlayer } from '../../../../core/combat/combat-view';
-import type { RechargeRoll } from '../../../../core/combat/combat-derived';
+import type { LoggedAttack, RechargeRoll } from '../../../../core/combat/combat-derived';
 import { ownDamages } from '../../../../core/combat/attack-flow';
 import { isCreature } from '../../../../core/combat/creature-names';
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
@@ -171,6 +171,8 @@ export class NpcCard {
   readonly reactionStopped = input(false);
   /** The d6 the server rolled for this creature at the start of its turn (a Recharge action it had spent), from the log. */
   readonly rechargeRolls = input<readonly RechargeRoll[]>([]);
+  /** The attacks this one made this round, newest first (from the log: no reaction, no undone one); `null` while the log is not read. */
+  readonly attacksLogged = input<readonly LoggedAttack[] | null>(null);
   /** The page's own call (the turn passing) is in flight. */
   readonly turnBusy = input(false);
   /** The combat is played without a map (RN-25): movement is a number. The opportunity offer is in "Mais ações" with a map too. */
@@ -272,6 +274,11 @@ export class NpcCard {
     attacks: () => this.attacks(),
     economy: () => this.options()?.options?.economy,
     actionUsed: () => this.subject().actionUsed,
+    logged: () => this.attacksLogged(),
+    round: () => this.encounter().round,
+    shown: this.attackKey,
+    moved: () => this.far.reset(),
+    dice: () => ({ typing: this.typing(), picker: this.picker(), multi: this.multi() }),
   });
   protected readonly result = computed(() =>
     resultOf(
@@ -366,6 +373,7 @@ export class NpcCard {
   }
 
   protected pickAttack(key: string): void {
+    this.turn.pick(key);
     this.attackKey.set(key);
     this.far.reset();
   }
@@ -406,6 +414,7 @@ export class NpcCard {
     // The turn may move while the warning is open: the result is the creature's that rolled.
     const attackerId = this.subject().id;
     const answered = this.figure.answered(a);
+    const seen = this.turn.seen();
     try {
       const res = await sendNpcAttack(this.warning, this.api, {
         campaignId: this.campaignId(),
@@ -428,6 +437,7 @@ export class NpcCard {
       this.keys.renew();
       this.dups.succeeded(target);
       this.state().apply(res.encounter);
+      this.turn.rolled(attackerId, a.key, seen, res.roll);
       if (this.subject().id === attackerId) {
         this.last.set(lastRollOf(res, attackerId, target));
       }

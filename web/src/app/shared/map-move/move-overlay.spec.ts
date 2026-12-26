@@ -45,4 +45,22 @@ describe('MoveOverlay', () => {
     expect(el.querySelector('.tag')?.textContent?.trim()).toBe('7,5 m · parou antes');
     expect(el.querySelector('.tag')?.getAttribute('style')).toContain('left: 60%');
   });
+
+  it('puts an edge of the map surface under every line, so it reads on any floor', () => {
+    const el = mount({
+      columns: 20,
+      plan: { from: { xBp: 2500, yBp: 2500 }, to: { xBp: 7500, yBp: 2500 } },
+      trail: {
+        from: { xBp: 1000, yBp: 5000 },
+        to: { xBp: 4000, yBp: 5000 },
+        stop: { label: '7,5 m · parou antes', at: { xBp: 8000, yBp: 5000 } },
+      },
+    });
+    const edges = el.querySelectorAll('line.edge');
+    expect(edges).toHaveLength(3);
+    for (const edge of Array.from(edges)) {
+      expect(edge.nextElementSibling?.classList.contains('line')).toBe(true);
+      expect(edge.nextElementSibling?.getAttribute('x2')).toBe(edge.getAttribute('x2'));
+    }
+  });
 });

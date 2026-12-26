@@ -623,3 +623,43 @@ func TestPactFamiliarOptionsFollowTheWarlock(t *testing.T) {
 	c.e = c.passTo(t, c.e, "Goblin")
 	want("on another's turn", rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_FAMILIAR_NOT_OWNER_TURN)
 }
+
+// The attack given to the familiar is the familiar's reaction, not a shot of the warlock: a weapon with loading still
+// shoots once in the action, before or after it.
+func TestPactFamiliarAttackIsNoShotOfTheWarlocksLoadingWeapon(t *testing.T) {
+	t.Parallel()
+	for name, familiarFirst := range map[string]bool{"the familiar first": true, "the crossbow first": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s := twoAttackWarlock()
+			s.weapons, s.warlock = []string{lightCrossbow}, [2]int32{4, 8}
+			c := newChainTable(t, s)
+			steps := []func(){func() { c.mustFamiliar(t, 1) }, func() { c.mustShootCrossbow(t) }}
+			if !familiarFirst {
+				slices.Reverse(steps)
+			}
+			for _, step := range steps {
+				step()
+			}
+			if _, err := c.crossbow(t); err == nil {
+				t.Error("a second shot of the action was accepted")
+			}
+			if n := c.count(t, `SELECT count(*) FROM session_events WHERE kind = 'attack_rolled' AND payload->>'as_reaction' = 'true'`); n != 1 {
+				t.Errorf("attacks made as a reaction = %d, want the familiar's one", n)
+			}
+		})
+	}
+}
+
+// crossbow is Brisa's light crossbow on the goblin, a miss.
+func (c *chainTable) crossbow(t *testing.T) (*playv1.RollAttackResponse, error) {
+	t.Helper()
+	return c.attack(t, c.bia, c.e, "Brisa", lightCrossbow, "Goblin", d20(1))
+}
+
+func (c *chainTable) mustShootCrossbow(t *testing.T) {
+	t.Helper()
+	if _, err := c.crossbow(t); err != nil {
+		t.Fatalf("the crossbow's shot error = %v", err)
+	}
+}

@@ -17,6 +17,7 @@ export function warnsOnEconomy(reason: DisabledReason | undefined): boolean {
     case DisabledReasonCode.BONUS_ACTION_USED:
     case DisabledReasonCode.REACTION_USED:
     case DisabledReasonCode.ATTACKS_USED:
+    case DisabledReasonCode.WEAPON_LOADING:
     case DisabledReasonCode.BONUS_ACTION_SPELL_LIMIT:
       return true;
     default:

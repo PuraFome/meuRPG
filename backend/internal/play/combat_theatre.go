@@ -413,7 +413,7 @@ func (s *Service) offerWrite(ctx context.Context, c *combatTx, call offerCall, r
 }
 
 // offerParties finds the mover (kept in the run) and the reactor, as the master sees them,
-// and checks that the mover is on turn and the reactor may be offered the attack.
+// and checks that the mover is on turn and that the reactor may be offered the attack.
 func (s *Service) offerParties(ctx context.Context, c *combatTx, call offerCall, run *offerRun) (playdb.Combatant, error) {
 	cs, err := listCombatants(ctx, c)
 	if err != nil {

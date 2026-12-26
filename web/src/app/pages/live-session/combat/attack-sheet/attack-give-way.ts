@@ -1,0 +1,53 @@
+import type { Encounter } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { awaitsReaction } from '../../../../core/combat/attack-flow';
+import { ownDie } from '../../../../core/combat/die-first';
+import type { HeldRollController } from '../../../../core/held-rolls/held-roll-controller';
+import type { HeldVanishWatch } from '../../../../core/held-rolls/held-vanish';
+import { givesWayToDie, givesWayWhenSettled } from '../settled-sheet';
+import type { AttackSheetData } from './attack-sheet-types';
+import type { AttackState } from './attack-state';
+
+/** What the attack sheet knows of itself to tell whether it still has something to ask. */
+export interface AttackAsking {
+  close(): void;
+  readonly data: AttackSheetData;
+  readonly s: AttackState;
+  readonly question: HeldRollController;
+  readonly vanish: HeldVanishWatch;
+}
+
+/** An attack that answers a question (an opportunity offer, the monk's throw back, a held roll) gives way once it is over.
+ * Call it in the sheet's injection context. */
+export function attackGivesWay(sheet: AttackAsking): void {
+  const { opportunity, catchWindowId, held, state } = sheet.data;
+  if (opportunity ? !opportunity.byMaster : !!catchWindowId || !!held) {
+    givesWayWhenSettled(sheet, state, () => settled(sheet));
+  }
+  if (opportunity && !opportunity.byMaster) {
+    givesWayToDie(sheet, state, (e) => behindDie(sheet, e));
+  }
+}
+
+/** The roll is still to make and a die of the character, which this sheet does not ask, comes before it. */
+function behindDie({ data, s, question }: AttackAsking, e: Encounter): boolean {
+  const beforeRoll = s.stage() === 'target' || s.stage() === 'roll';
+  return beforeRoll && !s.busy() && !question.offer() && !!ownDie(e, data.attackerId);
+}
+
+/** Nothing left to ask: the attack is over, its die's question is gone (the master answered it, or the roll was taken
+ * back), or its offer was answered elsewhere before the roll. */
+function settled({ data, s, question, vanish }: AttackAsking): boolean {
+  if (s.busy()) {
+    return false;
+  }
+  if (s.stage() === 'done') {
+    return !awaitsReaction(s.pending()) && !s.roll()?.heldForReaction;
+  }
+  if (s.asking() && !question.offer() && !!vanish.notice()) {
+    return true;
+  }
+  const offerId = data.opportunity?.offerId;
+  const offers = data.state.encounter()?.opportunityOffers ?? [];
+  const beforeRoll = s.stage() === 'target' || s.stage() === 'roll';
+  return beforeRoll && !!offerId && !offers.some((o) => o.id === offerId);
+}

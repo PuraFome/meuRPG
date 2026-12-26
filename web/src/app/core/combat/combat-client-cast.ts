@@ -5,6 +5,7 @@ import {
   type PreviewSpellAreaResponse,
   type PreviewSpellZoneMoveResponse,
 } from '../../../gen/meurpg/play/v1/combat_pb';
+import { CastHeld } from './cast-wait';
 import { type CombatClientBase } from './combat-client-base';
 import {
   type AttackDie,
@@ -32,6 +33,14 @@ import type { Square } from './combat-grid';
 import { wallBody, type WallChoice } from './spell-wall';
 import { HeldRollAsked, heldOfferOf } from '../held-rolls/held-roll-offer';
 import { type ZoneMoveTarget, zoneMoveTarget } from './zone-move-target';
+
+/** A combat with no cast: the server held it for somebody's answer. Whether it still waits is what the combat says, the
+ * reply's own included (`castWaitState`): a retry answered late brings a fight where nothing waits. */
+function heldIfNoCast(res: { readonly encounter?: Encounter; readonly cast?: unknown }): void {
+  if (res.encounter && !res.cast) {
+    throw new CastHeld(res.encounter);
+  }
+}
 
 /** The calls of spells: casting, previewing an area, the hidden creatures an area reached, and the zones a spell keeps. */
 export class CombatCastCalls {
@@ -96,6 +105,7 @@ export class CombatCastCalls {
       // nothing was spent.
       throw new HeldRollAsked(asked, need(res.encounter, 'CastSpell'));
     }
+    heldIfNoCast(res);
     return {
       encounter: need(res.encounter, 'CastSpell'),
       cast: need(res.cast, 'CastSpell'),
@@ -132,6 +142,7 @@ export class CombatCastCalls {
       idempotencyKey: key,
       ...confirmedBody(confirmedRules),
     });
+    heldIfNoCast(res);
     return {
       encounter: need(res.encounter, 'CastSpell'),
       cast: need(res.cast, 'CastSpell'),

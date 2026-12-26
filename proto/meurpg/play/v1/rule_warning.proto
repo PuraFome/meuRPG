@@ -46,6 +46,8 @@ enum MasterRule {
   // "Monsters"). Asked at the attack roll, and again when the grapple is applied (UseHitRider) if another hold of
   // the attack was made after that roll.
   MASTER_RULE_ATTACK_ALREADY_HOLDS = 14;
+  // The weapon with the loading property already shot in this action (SRD 5.1, "Weapons").
+  MASTER_RULE_WEAPON_LOADING = 15;
 }
 
 // MasterRuleWarning is the error detail of a `failed_precondition` of a master's call that breaks rules the request does

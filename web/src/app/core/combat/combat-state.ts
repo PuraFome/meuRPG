@@ -11,8 +11,10 @@ import { MovedAway } from './moved-away';
 import { ownerOf } from './creature-names';
 import { type Removal, type SpellSave } from './group-take-out';
 import { turnMembers } from './joint-turn';
+import { QuestionQueue } from './question-queue';
 import { isTheatre } from './theatre';
 import { turnHolder } from './turn-stand';
+import { noteRead } from './wait-age';
 
 /** What `turn_changed` carries (play.proto). */
 export interface TurnChange {
@@ -175,6 +177,8 @@ export class CombatState {
   /** The player is on the "Mover" page (E6-10): the session page leaves its
    * header out, since the page has its own one-line one. */
   readonly moving = signal(false);
+  /** The questions the player is asked in sheets: one at a time, whatever asks it. */
+  readonly questions = new QuestionQueue();
   /** The player opened the full-screen map ("Ver mapa"): same one-line header. */
   readonly mapOpen = signal(false);
   /** Either full-page view is open. */
@@ -235,6 +239,7 @@ export class CombatState {
       return;
     }
     this.applied++;
+    noteRead(next?.reactionWindows ?? []);
     this.letGo.clear();
     this.known.set(true);
     this.encounter.set(next);
@@ -260,6 +265,7 @@ export class CombatState {
       return false;
     }
     this.lastReadApplied = ticket.seq;
+    noteRead(next?.reactionWindows ?? []);
     this.letGo.clear();
     this.known.set(true);
     this.encounter.set(next);

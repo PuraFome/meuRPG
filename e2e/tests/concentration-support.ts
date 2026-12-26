@@ -49,7 +49,7 @@ export async function concentrationInCombat(browser: Browser, colorScheme: Schem
     const mage = enc.combatants.find((c) => c.label === 'Goblin Mago')!.id;
     await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: enc.id, combatantId: mage, col: 11, row: 5 });
     enc = await combatRPC(m, 'BeginCombat', { campaignId, encounterId: enc.id });
-    const castWeb = async (page: Page, casterId: string) => {
+    const castWeb = async (page: Page, casterId: string, col: number) => {
       const cast = await callRPC(page, 'meurpg.play.v1.CombatService/CastSpell', {
         campaignId,
         encounterId: enc.id,
@@ -57,13 +57,14 @@ export async function concentrationInCombat(browser: Browser, colorScheme: Schem
         spellKey: 'spell:web',
         slot: { level: 2 },
         targets: [],
+        origin: { col, row: 2 },
         idempotencyKey: crypto.randomUUID(),
       });
       expect(cast.ok(), await cast.text()).toBeTruthy();
     };
-    await castWeb(m, mage);
+    await castWeb(m, mage, 14);
     enc = await passTurnsTo(m, campaignId, 'Pensantus');
-    await castWeb(p, enc.combatants.find((c) => c.label === 'Pensantus')!.id);
+    await castWeb(p, enc.combatants.find((c) => c.label === 'Pensantus')!.id, 3);
 
     await openSessionPage(m, campaignId);
     await openSessionPage(p, campaignId);

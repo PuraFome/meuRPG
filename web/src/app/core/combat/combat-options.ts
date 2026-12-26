@@ -33,6 +33,7 @@ const REASON_TEXT: Partial<Record<DisabledReasonCode, string>> = {
   [DisabledReasonCode.REACTION_USED]: 'Reação já usada',
   // Extra Attack: the attacks of this Attack action are all made.
   [DisabledReasonCode.ATTACKS_USED]: 'Ataques desta ação já usados',
+  [DisabledReasonCode.WEAPON_LOADING]: 'Recarga: já disparou nesta ação',
   // Surto de ação: one use per turn, even with another use left.
   [DisabledReasonCode.ALREADY_USED_THIS_TURN]: 'Já usado neste turno',
   // A bonus action spell leaves no other spell this turn but a cantrip of 1 action.
@@ -192,6 +193,21 @@ export function beamsLeftLine(o: AttackOption): string {
     return '';
   }
   return `${attackName(o.attack)}: ${o.beamsLeft === 1 ? '1 raio restante' : `${o.beamsLeft} raios restantes`}`;
+}
+
+/** What both end buttons say while beams of a cantrip cast, or else strikes of Rajada de Golpes, are still to make. `''` when none is. */
+export function stillToMakeWords(attacks: readonly AttackOption[]): string {
+  const blast = attacks.find((o) => o.enabled && o.beamsLeft > 0 && o.attack);
+  if (blast?.attack) {
+    return leftWords(blast.beamsLeft, 'raio', 'raios', attackName(blast.attack));
+  }
+  const strike = attacks.find((o) => o.enabled && o.bonusAttacksLeft > 0);
+  return strike ? leftWords(strike.bonusAttacksLeft, 'golpe', 'golpes', 'Rajada de Golpes') : '';
+}
+
+function leftWords(left: number, one: string, many: string, name: string): string {
+  const what = left === 1 ? `falta 1 ${one}` : `faltam ${left} ${many}`;
+  return `Ainda ${what} de ${name}.`;
 }
 
 /** What a beam spent, once it is fired: the beams still to fire, or the action

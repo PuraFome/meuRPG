@@ -101,7 +101,7 @@ weapon-property:ammunition	part	issue=998,1012
 weapon-property:finesse	wrong	issue=1200
 weapon-property:heavy	said	issue=998
 weapon-property:light	wrong	issue=1189
-weapon-property:loading	said	issue=998
+weapon-property:loading	runs	proof=TestAWeaponWithLoadingShootsOnceInAnActionAlsoWithExtraAttack
 weapon-property:monk	silent	issue=999
 weapon-property:reach	wrong	issue=1202
 weapon-property:special	no-effect

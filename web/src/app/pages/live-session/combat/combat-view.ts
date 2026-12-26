@@ -23,7 +23,7 @@ import {
   ownCreatures,
   validTab,
 } from '../../../core/combat/mine';
-import { offersToAnswer, reactorIsMasters } from '../../../core/combat/opportunity';
+import { reactorIsMasters } from '../../../core/combat/opportunity';
 import { questions } from '../../../core/combat/hidden-reveal';
 import { heldOfferOf } from '../../../core/held-rolls/held-roll-offer';
 import { COMBAT_VIEW_IMPORTS } from './combat-view-imports';
@@ -35,6 +35,7 @@ import { openAddCombatants } from './add-combatants';
 import { answerRiderWarned } from './hit-rider/answer-rider';
 import { MasterReleases } from './reaction-queue/master-releases';
 import { type RiderPick } from './hit-rider/hit-rider-card';
+import { heldToOpen } from './held-to-open';
 
 /**
  * The combat on the session page (MR-013, E6-01 to E6-16): it picks the
@@ -198,41 +199,30 @@ export class CombatView extends CombatViewItemsDirective {
     effect(() => {
       const e = this.encounter();
       const own = this.own();
-      if (
-        this.isMaster() ||
-        !e ||
-        !own ||
-        e.status !== EncounterStatus.ACTIVE ||
-        this.reactionOpen()
-      ) {
+      if (this.isMaster() || !e || !own || e.status !== EncounterStatus.ACTIVE) {
         return;
       }
+      // One question at a time: the sheets follow `state.questions`.
       this.sheets.reactions.openOwn(e, own);
     });
     // A roll held for a question, Lucky or Bardic Inspiration (the player read the screen again, or left the sheet): the
-    // question opens by itself, once.
+    // question opens by itself, once, when no question's sheet is on screen.
     effect(() => {
-      const e = this.encounter();
-      const offer = this.ownHeld();
-      // The turn options arrive after the combat: the question opens when its attack is in them.
-      const ready = this.options() !== null;
-      // While an attack sheet is open it is the one that gets the answer of its own roll, and while a readied window's sheet
-      // is open it asks the question of its own release.
-      if (
-        this.isMaster() ||
-        !e ||
-        !offer ||
-        !ready ||
-        this.attackSheetOpen() ||
-        this.sheets.reactions.asksHeld(this.own()?.id ?? '', offer) ||
-        e.status !== EncounterStatus.ACTIVE
-      ) {
-        return;
-      }
-      if (!this.inspirationHandled.has(offer.holdId)) {
+      const { questions } = this.state();
+      const next = () =>
+        heldToOpen(this.ownHeld(), {
+          sheets: this.sheets,
+          isMaster: this.isMaster(),
+          encounter: this.encounter(),
+          ownId: this.own()?.id ?? '',
+          options: this.options(),
+        });
+      questions.source('held', () => !!next());
+      const held = next();
+      if (held && !questions.onScreen()) {
         untracked(() => {
           if (this.openHeldRoll()) {
-            this.inspirationHandled.add(offer.holdId);
+            this.inspirationHandled.add(held.holdId);
           }
         });
       }
@@ -268,12 +258,7 @@ export class CombatView extends CombatViewItemsDirective {
       if (this.isMaster() || !e || e.status !== EncounterStatus.ACTIVE) {
         return;
       }
-      for (const offer of offersToAnswer(e)) {
-        if (!this.offers.handled.has(offer.id)) {
-          this.offers.handled.add(offer.id);
-          untracked(() => this.sheets.reactions.opportunity(offer));
-        }
-      }
+      this.sheets.opportunities.openOffers();
     });
     // The turn alert: the turn passing to a group the player plays (vibration, chime, shake, title); the first look is only the baseline.
     effect(() => {

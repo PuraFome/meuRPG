@@ -488,3 +488,38 @@ func (u *undoer) wildShapeEnded(ctx context.Context, ev actionEvent) error {
 func (u *undoer) familiarSight(ctx context.Context, ev actionEvent) error {
 	return u.s.sightUndo(ctx, u.c, ev, u.find, u.keep)
 }
+
+// withEndedEffects keeps what the change ended in its event, so that the undo puts it back (RN-22), and the quiet windows
+// it made hold from held on.
+func withEndedEffects(c *combatTx, payload any, held int) any {
+	ev, ok := payload.(actionEvent)
+	if !ok {
+		return payload
+	}
+	ev.Relabeled = c.relabeled // the undo of a cast reads it in the answers to its catches, which have no undo of their own
+	if !slices.Contains(undoableKinds, c.kind) {
+		if ownLine(c.kind) || (ev.Reaction != nil && ev.Reaction.Used) {
+			ev.Fell = c.fell
+		}
+		return ev
+	}
+	ev.MadeHold, ev.EndedHolds = c.madeHold[held:], c.endedHolds
+	ev.ClosedWindows = append(ev.ClosedWindows, c.leftWindows...)
+	if len(c.endedEffects)+len(c.endedConcentrations)+len(c.endedZones)+len(c.fell) == 0 {
+		return ev
+	}
+	ev.Restore, ev.EndedLines, ev.FollowUps, ev.FollowUpLines = append(ev.Restore, c.endedEffects...), append(ev.EndedLines, c.endedLines...), c.followUps, c.followUpLines
+	ev.TempCleared, ev.EndedConcentrations, ev.Fell = c.tempCleared, c.endedConcentrations, c.fell
+	ev.EndedZones = c.endedZones
+	return ev
+}
+
+// creatureToPutBack is the creature whose square the undo of ev changes behind the mover's
+// back: the target of a damage that took the mover back to where it left the reach, or the
+// creature a move dragged.
+func creatureToPutBack(ev actionEvent) string {
+	if ev.ReturnedFrom != nil {
+		return ev.Target
+	}
+	return ev.Dragged
+}

@@ -77,7 +77,7 @@ func TestSilenceRefusesAVerbalSpellToACasterInside(t *testing.T) {
 	if byLabel(t, c.get(t, c.master), "Pensantus").GetActionUsed() {
 		t.Error("the refused cast spent the action")
 	}
-	if _, err := c.castAt(t, c.ana, "Pensantus", hypnoticPatternKey, 3, nil, "Ogro"); err != nil {
+	if _, err := c.castAt(t, c.ana, "Pensantus", hypnoticPatternKey, 3, at(7, 7)); err != nil {
 		t.Errorf("Hypnotic Pattern (somatic and material) inside the sphere: error = %v, want it cast", err)
 	}
 }

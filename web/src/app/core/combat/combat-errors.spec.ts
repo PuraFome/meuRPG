@@ -16,6 +16,13 @@ import { metersText } from '../units';
 import { undoChangedText } from './combat-errors-limits';
 
 describe('combat errors', () => {
+  it('names the causes of a refused offer on both sides, and no Flyby of the mover', () => {
+    const message = blockedMessage({ reason: EncounterBlockedReason.NO_OPPORTUNITY } as never);
+    expect(message).toContain('quem ia reagir não pode atacar ou está do mesmo lado');
+    expect(message).toContain('quem se move desengajou, ou a oferta já espera.');
+    expect(message).not.toContain('Flyby');
+  });
+
   it('says an undo was refused because hit points changed, names who, and says nothing was undone', () => {
     const blocked = {
       reason: EncounterBlockedReason.UNDO_TARGET_CHANGED,
@@ -241,6 +248,9 @@ describe('the reasons slice 6.5c added', () => {
     expect(said(EncounterBlockedReason.BONUS_ACTION_USED)).toMatch(/ação bônus/);
     expect(said(EncounterBlockedReason.BONUS_ACTION_SPELL_LIMIT)).toMatch(/truque de 1 ação/);
     expect(said(EncounterBlockedReason.ATTACKS_USED)).toMatch(/ataques/);
+    expect(said(EncounterBlockedReason.WEAPON_LOADING)).toBe(
+      'Uma arma com Recarga dispara uma vez por ação.',
+    );
     expect(said(EncounterBlockedReason.ATTACK_ACTION_FIRST)).toMatch(/Rajada de Golpes.*Atacar/);
     expect(said(EncounterBlockedReason.REACTION_USED)).toMatch(/reação/);
     expect(said(EncounterBlockedReason.DEATH_SAVE_DUE)).toMatch(/teste contra a morte/);

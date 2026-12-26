@@ -143,7 +143,7 @@ export class LiveSessionEvents {
     const { state, parts, loader, view } = this;
     return {
       onCurrentMap: (mapId) => this.showMap(mapId),
-      onMapChanged: (mapId) => this.mapChanged(mapId),
+      onMapChanged: (mapId) => this.mapChanged(mapId, generation),
       onVisionChanged: (mapId) => {
         // On a fog map a token hidden reaches the players only as a vision hint.
         this.heldRollsMayHaveChanged();
@@ -311,7 +311,7 @@ export class LiveSessionEvents {
     this.state.heldRollsRecheck.update((n) => n + 1);
   }
 
-  private mapChanged(mapId: string): void {
+  private mapChanged(mapId: string, generation: number): void {
     const { state, parts } = this;
     this.heldRollsMayHaveChanged();
     // The damage that waits covers the whole campaign (ListTrapDamages): a trap on another map may have fired.
@@ -324,6 +324,9 @@ export class LiveSessionEvents {
     }
     if (state.isMaster()) {
       void this.loader.reloadMaps();
+    } else if (parts.combat.encounter()?.mapId === mapId) {
+      // The fog of the fight's map may have gone off: the player's copy counted by itself, and may be ahead.
+      void this.loader.loadCombat(generation);
     }
   }
 

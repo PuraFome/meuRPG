@@ -16,6 +16,7 @@ import {
 } from '../../../../core/combat/joint-turn';
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
 import type { CombatantInfo } from '../combat-info';
+import { EndPart } from './end-part';
 import { PartState } from './part-state';
 import { combatantArmorClass } from '../../../../core/combat/combat-effects';
 
@@ -23,7 +24,9 @@ import { combatantArmorClass } from '../../../../core/combat/combat-effects';
  * The master's card of a joint turn (E8-01, states 4 and 6): one block per
  * member of the group on turn, with its state in a word and an icon and what
  * it still has, and "Encerrar a parte da Brisa" in the block of each one who
- * still acts, so the master ends the part of a player who is away. There is no
+ * still acts, so the master ends the part of a player who is away. For the
+ * member the master acts for, with beams or strikes still to make, that button
+ * asks first with the player's question (`EndPart`). There is no
  * "end the group's turn": it passes by itself when the last part ends. A live
  * line says who is missing and, when the turn passes, "A vez passou para ...".
  * It takes the place of the NPC card while a group of two or more is on turn;
@@ -31,7 +34,7 @@ import { combatantArmorClass } from '../../../../core/combat/combat-effects';
  */
 @Component({
   selector: 'app-joint-card',
-  imports: [CombatantToken, MatButtonModule, MatIconModule, PartState],
+  imports: [CombatantToken, EndPart, MatButtonModule, MatIconModule, PartState],
   templateUrl: './joint-card.html',
   styleUrl: './joint-card.scss',
 })
@@ -39,6 +42,12 @@ export class JointCard {
   readonly encounter = input.required<Encounter>();
   readonly info = input<ReadonlyMap<string, CombatantInfo>>(new Map());
   readonly busy = input(false);
+  /** The combatant id of the member the master acts for, or `''`. */
+  readonly actingId = input('');
+  /** The beams or strikes that member still has to make (`stillToMakeWords`), `''` for none. */
+  readonly actingStillToMake = input('');
+  /** That member's options are being read again after a change: no part of theirs ends on the old ones. */
+  readonly actingSettling = input(false);
   /** "Encerrar a parte da Brisa": the member's combatant ID. */
   readonly endPart = output<string>();
 

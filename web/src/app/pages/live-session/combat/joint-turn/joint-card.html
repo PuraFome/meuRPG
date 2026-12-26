@@ -25,15 +25,27 @@
             }
           </ul>
           @if (!ended(m)) {
-            <button
-              matButton="outlined"
-              type="button"
-              class="member__end"
-              [disabled]="busy()"
-              (click)="endPart.emit(m.id)"
-            >
-              {{ endLabel(m) }}
-            </button>
+            @if (m.id === actingId() && actingStillToMake()) {
+              <app-end-part
+                [label]="endLabel(m)"
+                [heading]="endLabel(m) + '?'"
+                [confirmLabel]="endLabel(m)"
+                warning="Não dá para reabrir esta parte depois."
+                [stillToMake]="actingStillToMake()"
+                [busy]="busy() || actingSettling()"
+                (endPart)="endPart.emit(m.id)"
+              />
+            } @else {
+              <button
+                matButton="outlined"
+                type="button"
+                class="member__end"
+                [disabled]="busy() || (m.id === actingId() && actingSettling())"
+                (click)="endPart.emit(m.id)"
+              >
+                {{ endLabel(m) }}
+              </button>
+            }
           }
         </li>
       }

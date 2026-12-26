@@ -2,6 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
 import { DiceMode, DicePreference } from '../../../gen/meurpg/campaigns/v1/campaigns_pb';
+import { CastHeld } from '../../core/combat/cast-wait';
+import { CombatState } from '../../core/combat/combat-state';
 import { CombatClient } from '../../core/combat/combat-client';
 import { combatant, encounter } from '../../core/combat/combat-testing';
 import { CreaturesClient } from '../../core/creatures/creatures-client';
@@ -17,6 +19,9 @@ import { summonCircle } from '../../core/creatures/summon-circle-testing';
 import { SummonSheet, type SummonSheetData } from './summon-sheet';
 import { nextTurn } from '../../../test-settle';
 import { fakeCombatClient } from '../../core/combat/combat-client-testing';
+import { EncounterStatus, ReactionWaitSchema } from '../../../gen/meurpg/play/v1/combat_pb';
+import { create } from '@bufbuild/protobuf';
+import { Code, ConnectError } from '@connectrpc/connect';
 import { MasterRule } from '../../../gen/meurpg/play/v1/rule_warning_pb';
 import { answerWarnings, warningError } from '../rule-warning/rule-warning-testing';
 
@@ -237,5 +242,166 @@ describe("SummonSheet in a combat: the group's initiative die", () => {
     const sent = castSpell.mock.calls[0] as unknown[];
     expect(sent[4]).toEqual({ level: 2, pact: true });
     expect(sent[12]).toEqual({ grantedBy: 'feature:chamado@mesa' });
+  });
+});
+
+describe('SummonSheet in a combat: a summoning that waits for an answer', () => {
+  const after = (over: Record<string, unknown> = {}) =>
+    encounter({
+      id: 'enc',
+      revision: 2,
+      reactionWait: create(ReactionWaitSchema, { titlePt: 'Esperando o mestre' }),
+      combatants: [combatant({ id: 'sal', label: 'Sálvia', mine: true })],
+      ...over,
+    } as never);
+
+  async function held(master = false, send?: ReturnType<typeof vi.fn>) {
+    const api = new FakeCreaturesClient();
+    api.options = summonAnswer([beastSpell()], [[3, 2, 2]]);
+    api.catalog = [summary('monster:wolf', 'Lobo', { challengeRating: '1/4' })];
+    const state = new CombatState();
+    state.apply(after({ revision: 1, reactionWait: undefined }));
+    const castSpell =
+      send ??
+      vi.fn(async () => {
+        throw new CastHeld(after());
+      });
+    const close = vi.fn();
+    const data: SummonSheetData = {
+      campaignId: 'camp',
+      characterId: 'char-1',
+      spellKey: beastSpell().spellKey,
+      combat: {
+        encounterId: 'enc',
+        casterId: 'sal',
+        diceMode: DiceMode.APP,
+        preference: DicePreference.APP,
+        state,
+        concentrating: '',
+        master,
+      },
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: CreaturesClient, useValue: api },
+        { provide: CombatClient, useValue: fakeCombatClient({ castSpell }) },
+        { provide: MAT_DIALOG_DATA, useValue: data },
+        { provide: MatDialogRef, useValue: { close } },
+      ],
+    });
+    const fixture = TestBed.createComponent(SummonSheet);
+    const settle = async () => {
+      for (let i = 0; i < 5; i++) {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        await nextTurn();
+      }
+      fixture.detectChanges();
+    };
+    fixture.detectChanges();
+    await settle();
+    const el = fixture.nativeElement as HTMLElement;
+    const buttons = () => Array.from(el.querySelectorAll<HTMLButtonElement>('button'));
+    const button = (label: string) => buttons().find((b) => flat(b) === label);
+    el.querySelectorAll<HTMLInputElement>('input[name=option]')[1].click();
+    await settle();
+    for (let i = 0; i < 2; i++) {
+      el.querySelector<HTMLButtonElement>(
+        'button[aria-label="Escolher Lobo"], button[aria-label="Mais Lobo"]',
+      )!.click();
+      await settle();
+    }
+    buttons()
+      .find((b) => flat(b)?.includes('Conjurar Animais'))!
+      .click();
+    await settle();
+    return { el, state, button, buttons, close, castSpell, settle };
+  }
+
+  it('keeps the creatures as a done step, the card, and "Fechar" outlined', async () => {
+    const h = await held();
+    expect(flat(h.el.querySelector('app-cast-done-parts'))).toContain('Criaturas 2 Lobos');
+    expect(flat(h.el.querySelector('app-cast-wait'))).toContain('Esperando o mestre');
+    expect(h.el.querySelector('input[name=option]')).toBeNull();
+    expect(h.el.querySelector('[role="alert"]')).toBeNull();
+    expect(h.buttons().some((b) => flat(b)?.includes('Conjurar'))).toBe(false);
+    expect(h.button('Cancelar')).toBeUndefined();
+    expect(h.button('Fechar')!.classList.contains('mat-mdc-outlined-button')).toBe(true);
+    expect(h.castSpell).toHaveBeenCalledTimes(1);
+  });
+
+  it('says the answer came, and closes when the fight ends', async () => {
+    const h = await held();
+    h.state.apply(after({ revision: 3, reactionWait: undefined }));
+    await h.settle();
+    expect(flat(h.el)).toContain('A resposta veio');
+    expect(h.button('Voltar à sua vez')!.classList.contains('mat-mdc-unelevated-button')).toBe(
+      true,
+    );
+    h.state.apply(after({ revision: 4, status: EncounterStatus.ENDED }));
+    await h.settle();
+    expect(h.close).toHaveBeenCalled();
+  });
+
+  const lateSend = () =>
+    vi
+      .fn()
+      .mockRejectedValueOnce(new ConnectError('gone', Code.Unavailable))
+      .mockRejectedValueOnce(new CastHeld(after({ revision: 3, reactionWait: undefined })));
+  const again = async (h: Awaited<ReturnType<typeof held>>) => {
+    h.buttons()
+      .find((b) => flat(b)?.includes('Conjurar Animais'))!
+      .click();
+    await h.settle();
+  };
+
+  it('says the answer came on a retry answered late', async () => {
+    const h = await held(false, lateSend());
+    await again(h);
+    expect(h.castSpell).toHaveBeenCalledTimes(2);
+    expect(flat(h.el)).toContain('A resposta veio');
+    expect(h.button('Voltar à sua vez')!.classList.contains('mat-mdc-unelevated-button')).toBe(
+      true,
+    );
+  });
+
+  it('closes the master’s sheet on a retry answered late', async () => {
+    const h = await held(true, lateSend());
+    await again(h);
+    expect(h.close).toHaveBeenCalled();
+  });
+
+  const spent = () =>
+    after({
+      combatants: [combatant({ id: 'sal', label: 'Sálvia', mine: true, actionUsed: true })],
+    });
+
+  async function sentTwice(first: unknown) {
+    const send = vi.fn().mockRejectedValueOnce(first).mockRejectedValueOnce(new CastHeld(spent()));
+    const h = await held(false, send);
+    h.state.apply(spent());
+    await h.settle();
+    await again(h);
+    expect(send).toHaveBeenCalledTimes(2);
+    return h;
+  }
+
+  it('reads what was used from before the first request, past a read that showed it spent', async () => {
+    const h = await sentTwice(new ConnectError('gone', Code.Unavailable));
+    expect(flat(h.el)).toContain('A resposta veio');
+  });
+
+  it('compares with the fresh copy after a refusal, which stored nothing', async () => {
+    const h = await sentTwice(new ConnectError('no', Code.FailedPrecondition));
+    expect(flat(h.el.querySelector('app-cast-wait'))).toContain('Esperando o mestre');
+    expect(flat(h.el)).not.toContain('A resposta veio');
+  });
+
+  it('closes the master’s sheet when the wait ends', async () => {
+    const h = await held(true);
+    expect(h.close).not.toHaveBeenCalled();
+    h.state.apply(after({ revision: 3, reactionWait: undefined }));
+    await h.settle();
+    expect(h.close).toHaveBeenCalled();
   });
 });

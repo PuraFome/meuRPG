@@ -23,10 +23,13 @@ import {
 } from '../../../gen/meurpg/characters/v1/characters_pb';
 import type { Combatant } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { SlotRow } from '../../core/combat/cast-flow';
+import { CastHeld } from '../../core/combat/cast-wait';
 import { CombatClient } from '../../core/combat/combat-client';
 import { combatErrorMessage } from '../../core/combat/combat-errors';
 import { parseSum } from '../../core/combat/combat-dice';
 import { stateWord } from '../../core/combat/combat-view';
+import { CastDoneParts } from '../cast-wait/cast-done-parts';
+import { CastWaitRegion } from '../cast-wait/cast-wait-card';
 import { CreatureArt } from '../creatures/creature-art';
 import { LeaveDialog } from '../leave-question/leave-dialog';
 import { asksInSheet } from '../leave-question/sheet-leave';
@@ -60,6 +63,7 @@ import {
 } from './summon-views';
 import { MasterWarning } from '../rule-warning/master-warning';
 import { castSummonInCombat } from './summon-combat-cast';
+import { SummonWaiting } from './summon-waiting';
 
 import type { SummonCombat, SummonSheetData } from './summon-sheet-data';
 
@@ -81,6 +85,8 @@ export type { SummonCombat, SummonSheetData, SummonSheetResult };
 @Component({
   selector: 'app-summon-sheet',
   imports: [
+    CastDoneParts,
+    CastWaitRegion,
     CreatureArt,
     CreatureChoiceList,
     FormsModule,
@@ -121,6 +127,12 @@ export class SummonSheet {
   /** The face field shows, and the cast needs and sends the face. */
   protected readonly needsFace = computed(() => this.rolls() && (this.typing() || !this.canApp));
   private readonly back = viewChild('back', { read: ElementRef<HTMLButtonElement> });
+  /** In a combat: a cast that waits for somebody's answer. */
+  protected readonly waiting: SummonWaiting = new SummonWaiting(this.combat, {
+    done: () => this.result() !== null,
+    close: () => this.sheet.close(),
+    button: () => this.back(),
+  });
   protected readonly inSheet = this.sheet.inSheet;
   protected readonly max = CREATURE_NAME_MAX;
   protected readonly nameCounter = nameCounter;
@@ -142,7 +154,7 @@ export class SummonSheet {
   protected readonly leave = asksInSheet(
     () =>
       typedInSummon(this.title(), {
-        done: this.result() !== null,
+        done: this.result() !== null || this.waiting.wait.held(),
         name: this.familiar() ? this.name() : '',
         had: this.spell()?.replaces[0]?.name,
         face: this.needsFace() ? this.typed() : '',
@@ -161,6 +173,8 @@ export class SummonSheet {
   protected readonly spell = computed<SummonSpellOptions | null>(
     () => this.options()?.spells.find((s) => s.spellKey === this.data.spellKey) ?? null,
   );
+  /** What there is to choose: nothing once the cast waits. */
+  protected readonly choosing = computed(() => (this.waiting.wait.held() ? null : this.spell()));
   /** A ritual spends no slot: the server says whether the character can cast this one as one. */
   protected readonly ritual = computed(() => !this.combat && (this.spell()?.canRitual ?? false));
   /** The creatures come from a table's feature or spell: its list is of creatures to bring, named by the master. */
@@ -412,6 +426,10 @@ export class SummonSheet {
         ...(spell.grantedBy && !slot ? { use: true as const } : {}),
       });
     } catch (err) {
+      if (err instanceof CastHeld) {
+        this.waiting.hold(err.encounter, this.rows(), this.counts());
+        return;
+      }
       this.error.set(
         this.combat
           ? combatErrorMessage(err, 'conjurar a magia')
@@ -442,7 +460,7 @@ export class SummonSheet {
       slot,
       face: this.needsFace() ? this.face() : null,
       summon: { option: this.option(), creatureKeys: keys, names },
-      key: this.key,
+      ...this.waiting.keyed(this.key),
     });
     if (made) {
       this.result.set(made);
@@ -451,13 +469,8 @@ export class SummonSheet {
     }
   }
 
-  protected line(c: Combatant): string {
-    return resultLineOf(c, this.resultAc().get(c.monsterKey));
-  }
-
-  protected word(c: Combatant): string {
-    return stateWord(c.state);
-  }
+  protected readonly line = (c: Combatant) => resultLineOf(c, this.resultAc().get(c.monsterKey));
+  protected readonly word = (c: Combatant) => stateWord(c.state);
 
   protected close(): void {
     // A casting in a combat hands nothing back: the combat already has what it did.

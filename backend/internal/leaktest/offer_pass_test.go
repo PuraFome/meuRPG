@@ -11,10 +11,10 @@ import (
 // The answer to the question of an opportunity attack that does not find the mover ends the question (RN-10): once the master passed the
 // offer and the turn, the players and the table screen read what they read of a mover that left the fight.
 
-// askedOffer is Toren's opportunity attack on the Esqueleto, made by his player and waiting for the die's question.
-func askedOffer(t *testing.T) (rt *rollsTable, offerID, holdID string) {
+// skeletonProvokes is the table where the Esqueleto, on its turn, walks out of Toren's reach: Toren's offer waits.
+func skeletonProvokes(t *testing.T) *rollsTable {
 	t.Helper()
-	rt = newRollsTable(t)
+	rt := newRollsTable(t)
 	ctx := t.Context()
 	skeleton := rt.ids["Esqueleto"]
 	rt.toTurn("Esqueleto")
@@ -25,6 +25,13 @@ func askedOffer(t *testing.T) (rt *rollsTable, offerID, holdID string) {
 	must(rt.master.combat.MoveCombatant(ctx, rq(&playv1.MoveCombatantRequest{
 		CampaignId: rt.campaign, EncounterId: encounter, CombatantId: skeleton, IdempotencyKey: newKey(), Col: 4, Row: 15,
 	})))
+	return rt
+}
+
+// askedOffer is Toren's opportunity attack on the Esqueleto, made by his player and waiting for the die's question.
+func askedOffer(t *testing.T) (rt *rollsTable, offerID, holdID string) {
+	t.Helper()
+	rt = skeletonProvokes(t)
 	rt.giveDie(labelToren)
 	offers := rt.encounterOf(rt.caio).GetOpportunityOffers()
 	if len(offers) != 1 {

@@ -1,0 +1,57 @@
+:host {
+  display: block;
+
+  // No rest to show: no gap of its own in the card's column.
+  &:empty {
+    display: none;
+  }
+}
+
+.was__lead {
+  margin: 0 0 var(--mr-space-3);
+  font-size: var(--mr-font-15);
+  line-height: 20px;
+  color: var(--mr-ink-muted);
+}
+
+// A phone: one character under the other; from a tablet up, columns.
+.was {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mr-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @media (min-width: 768px) {
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  }
+}
+
+.was__one {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.was__name {
+  margin: 0;
+  font-size: var(--mr-font-16);
+  line-height: 22px;
+}
+
+.was__lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.was__lines,
+.was__none {
+  font-size: var(--mr-font-15);
+  line-height: 22px;
+}
+
+.was__none {
+  margin: 0;
+  color: var(--mr-ink-muted);
+}

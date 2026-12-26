@@ -47,6 +47,8 @@ export type CombatMasterPageReads = Pick<
   | 'mapName'
   | 'moves'
   | 'nextTurn'
+  | 'actingSettling'
+  | 'actingStillToMake'
   | 'offers'
   | 'otherOwed'
   | 'owed'

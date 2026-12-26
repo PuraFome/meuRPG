@@ -23,7 +23,7 @@ import (
 // armed "Ao entrar na área" trap, and, once the move is made, fires what it
 // entered. MoveCombatant creates one with newTrapHook, passes stops() to
 // Terrain.MoveUntil, tells it where the mover landed and calls finish where it used
-// to return the move's event. A hook with no traps does nothing.
+// to return the move's event. The hook also carries the webs a walk ends on.
 type trapHook struct {
 	s      *Service
 	mapID  string
@@ -33,6 +33,7 @@ type trapHook struct {
 	space grid.Space
 	// traps are the armed "Ao entrar na área" traps the mover is not standing in.
 	traps []maplink.Trap
+	webs  grid.Squares // of the areas that end this walk on their first square (stopAtWebs)
 	// ground is what the squares held at each step are read from (grid.Terrain.Held); zero for one square.
 	ground grid.Terrain
 	// entered are the traps the move entered, at the first step that entered one (moving.TrapsEntered).
@@ -43,8 +44,8 @@ type trapHook struct {
 
 // newTrapHook reads the armed traps of the combat's map that this mover may fire:
 // a player's character or a creature of one, in a combat that is running. An NPC,
-// a combat that has not begun and a map with no traps give a hook that does
-// nothing. A failure to read them is the move's failure: the read runs in the
+// a combat that has not begun and a map with no traps give a hook with no
+// traps. A failure to read them is the move's failure: the read runs in the
 // move's transaction, where a failed statement aborts it, so swallowing the error
 // would turn a retryable conflict (40001) into a 25P02.
 func (s *Service) newTrapHook(ctx context.Context, tx pgx.Tx, campaignID string, enc playdb.Encounter, cs []playdb.Combatant, mover playdb.Combatant) (*trapHook, error) {
@@ -71,13 +72,13 @@ func (s *Service) newTrapHook(ctx context.Context, tx pgx.Tx, campaignID string,
 	return th, nil
 }
 
-// stops is the set of squares the move must stop at: the areas of the armed traps.
+// stops is the set of squares the move must stop at: the areas of the armed traps and of the webs.
 // nil when there are none (MoveUntil then ignores it).
 func (th *trapHook) stops() grid.Set {
-	if th == nil || len(th.traps) == 0 {
+	if th == nil || len(th.traps)+len(th.webs) == 0 {
 		return nil
 	}
-	var all grid.Squares
+	all := slices.Clone(th.webs)
 	for _, t := range th.traps {
 		all = append(all, t.Squares...)
 	}
@@ -117,6 +118,13 @@ func (th *trapHook) fireAll(ctx context.Context, c *combatTx, kind string, made 
 	own := made
 	if th == nil {
 		return own, nil
+	}
+	if len(th.entered) > 0 { // what the areas let go of is the move's to undo, not the firing's
+		mark := c.endedMark()
+		if err := th.s.releaseLeavers(ctx, c); err != nil {
+			return own, err
+		}
+		own, _ = c.takeEnded(mark, own).(actionEvent)
 	}
 	for _, trap := range th.entered {
 		before := c.ownBefore // the event written below keeps the notes of what came before this firing
