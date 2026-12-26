@@ -215,7 +215,8 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   A ray may take another number of d20 than asked (Zombaria Viciosa counts for the first attack roll alone): the server's refusal names it, spends nothing, and the named ray and those after it get that many fields, with "Os raios 2 e 3 levam só um d20 cada: digite de novo." (or "levam dois d20 cada: digite os dois de cada um.") and no reason. The sentence and the fields stay while the mode, the slot, the targets and the rays do, through an update of the combat.
   Under the steppers, "3 de 3 raios distribuídos."; while one has no target, the count is above the app's button.
   A damage with parts typed from physical dice has one field for each damage type, because the target's resistance counts by type (`app-multi-roll`, `core/combat/typed-fields.ts`).
-  A field of one part reads "Rapieira, perfurante: 1d8" with "De 1 a 8." under it; parts of the same type share one field, "Soma dos dados: 1d8 + 1d6", with the combined range. A damage with no dice of its own (a spell attack with no damage that takes a mark's die) asks that die in the field of its part, and the screens name it.
+  A field of one part reads "Rapieira, perfurante: 1d8" with "De 1 a 8." under it; parts of the same type share one field, "Soma dos dados: 1d8 + 1d6", with the combined range.
+  A damage with no dice of its own (a spell attack with no damage that takes a mark's die) asks that die in the field of its part, and the screens name it.
   The extra die of Golpe Divino keeps a field of its own.
   The ranges are the critical hit's (the dice the server sends are already doubled).
   Under the fields, "Sem o + 3: o app soma o bônus." says the fixed number is not typed; "Aplicar 14 de dano" is the filled button once every field is valid, with "Rolar no app" beside it (stacked on a phone).
