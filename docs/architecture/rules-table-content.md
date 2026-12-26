@@ -853,7 +853,7 @@ An archived or switched-off spell has no effect.
   `save_advantage`, `check_advantage`, `attack_advantage`, `attack_disadvantage`, `save_disadvantage` and `check_disadvantage` give a roll a mode.
   `resistance` takes a `resistance_kind` (`resist`, `immune` or `vulnerable`) and `damage_types` as the feature effect does.
   `temp_hp` gives temporary hit points when the effect lands.
-  `weapon_hit_damage` leaves extra weapon damage on a hit of the caster, not on the targets (see [The damage a spell adds to the caster's hits](#the-damage-a-spell-adds-to-the-casters-hits)).
+  `weapon_hit_damage` leaves extra damage on a hit of the caster, not on the targets (see [The damage a spell adds to the caster's hits](#the-damage-a-spell-adds-to-the-casters-hits)).
   `roll_bonus`, `temp_hp`, `resistance`, `attack_advantage`, `save_disadvantage`, `check_disadvantage` and `weapon_hit_damage` are kinds of the shared vocabulary: the SRD file may use them too.
   The table keeps no list of its own.
 - **Refused, each at its field.**
