@@ -22,12 +22,12 @@ import (
 // warning in GetMoveOptions: only what the viewer sees (RN-20), so hostile, not
 // defeated, visible, its visible conditions, and a 5 ft reach, never the reaction,
 // the stat block or the vitals of an NPC. A mover that flies with Flyby has no
-// reactor in either list. tx is the open transaction, or nil for a read.
+// reactor in the exact list, nor in the warning of its own player (another's trait is not theirs to read). tx is the open transaction, or nil for a read.
 func (s *Service) opportunityReactors(ctx context.Context, tx pgx.Tx, campaignID string, cs []playdb.Combatant, mover playdb.Combatant, v *combatViewer, draggedID string) ([]candidate, error) {
 	if (mover.Hidden && !carriesSeenRider(cs, mover)) || mover.Disengaged || !placed(mover) {
 		return nil, nil
 	}
-	if flies, err := s.fliesBy(ctx, tx, campaignID, mover); flies || err != nil {
+	if flies, err := s.fliesBy(ctx, tx, campaignID, mover); err != nil || flies && (v.exact() || v.owns(mover)) {
 		return nil, err
 	}
 	known := cs // a player's warning measures a rider with a mount they do not see as its own square (RN-10)
