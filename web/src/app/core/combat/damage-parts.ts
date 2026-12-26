@@ -1,3 +1,4 @@
+import type { PendingDamage } from '../../../gen/meurpg/play/v1/combat_pb';
 import type {
   DamagePart,
   DamagePartRoll,
@@ -138,6 +139,14 @@ export function inTypedGroup(roll: DamagePartRoll, rolls: readonly DamagePartRol
     roll.damageTypeKey !== '' &&
     rolls.some((o) => o !== roll && groupHolder(o, rolls) === roll)
   );
+}
+
+/** The one type a rolled sum is called by: the damage's own, or none when a part that counts has another. */
+export function sumTypePt(
+  p: Pick<PendingDamage, 'damageTypeKey' | 'damageTypePt' | 'partRolls'>,
+): string {
+  const mixed = p.partRolls?.some((r) => r.counted && r.damageTypeKey !== p.damageTypeKey);
+  return mixed ? '' : p.damageTypePt;
 }
 
 /** "rolou de novo 1→4" for each die Great Weapon Fighting rolled again. */

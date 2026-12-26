@@ -16,7 +16,7 @@ import { LastingEffectOutcome } from '../../../gen/meurpg/play/v1/lasting_effect
 import { ActionEconomy } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { rollFormula, typedTotal } from './combat-dice';
 import { partLine } from './combat-log-dice';
-import { partTotal } from './damage-parts';
+import { partTotal, sumTypePt } from './damage-parts';
 import { d20Formula } from './roll-mode';
 import { tight } from '../format/text';
 import { article } from './combat-log';
@@ -447,7 +447,7 @@ function damageSummary(p: PendingDamage): string {
   if (p.healing) {
     return `${p.amount} de cura`;
   }
-  const base = `${p.amount} de ${p.damageTypePt || 'dano'}`;
+  const base = `${p.amount} de ${sumTypePt(p) || 'dano'}`;
   return p.status === PendingDamageStatus.ROLLED ? `${base}. Esperando o mestre aplicar` : base;
 }
 

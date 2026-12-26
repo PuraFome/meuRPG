@@ -46,6 +46,7 @@ function rolled(
     targetId: 't',
     status: PendingDamageStatus.APPLIED,
     amount: 16,
+    damageTypeKey: 'damage-type:fire',
     damageTypePt: 'fogo',
     roll: { diceCount: 2, diceSides: 6, faces: [5, 4], total: 16 },
     partRolls,
@@ -53,7 +54,7 @@ function rolled(
   } as never);
 }
 
-const linesOf = (...pendings: PendingDamage[]) =>
+const rowsOf = (...pendings: PendingDamage[]) =>
   castRows(
     create(SpellCastSchema, {
       spellKey: 'spell:scorching-ray',
@@ -61,7 +62,9 @@ const linesOf = (...pendings: PendingDamage[]) =>
     }),
     new Map(pendings.map((p) => [p.id, p])),
     new Map([['t', { label: 'Goblin', state: CombatantState.UNSPECIFIED }]]),
-  ).map((r) => r.lines);
+  );
+const linesOf = (...pendings: PendingDamage[]) => rowsOf(...pendings).map((r) => r.lines);
+const summariesOf = (...pendings: PendingDamage[]) => rowsOf(...pendings).map((r) => r.summary);
 
 describe('the dice of a cast result', () => {
   it('lists each part of a damage with a die of its own', () => {
@@ -131,6 +134,42 @@ describe('the dice of a cast result', () => {
     expect(linesOf(rolled('p1', [spellPart, tableDie('Outra fonte')]))[0]).toContain(
       'Outra fonte 1d8 (7) = 7',
     );
+  });
+
+  describe('the big line of a sum', () => {
+    const necrotic = (over: Record<string, unknown> = {}) =>
+      part({ ...tableDie(), damageTypeKey: 'damage-type:necrotic', ...over });
+
+    it('names no type when the parts that count have two', () => {
+      expect(summariesOf(rolled('p1', [spellPart, necrotic()]))).toEqual(['16 de dano']);
+    });
+
+    it('keeps the type when every part has it', () => {
+      expect(summariesOf(rolled('p1', [spellPart, tableDie()]))).toEqual(['16 de fogo']);
+    });
+
+    it('ignores a part of another type that does not count', () => {
+      const out = necrotic({ counted: false });
+      expect(summariesOf(rolled('p1', [spellPart, out]))).toEqual(['16 de fogo']);
+    });
+
+    it('names no type for a typed roll with two, and still says it waits for the master', () => {
+      const typed = rolled('p1', [spellPart, necrotic()], {
+        status: PendingDamageStatus.ROLLED,
+        roll: { diceCount: 2, diceSides: 6, total: 16, physical: true },
+      });
+      expect(summariesOf(typed)).toEqual(['16 de dano. Esperando o mestre aplicar']);
+    });
+
+    it('holds for the other targets of an area spell', () => {
+      const roll = { diceCount: 2, diceSides: 6, faces: [5, 4], total: 16 };
+      const shared = { castId: 'cast', damageTypeKey: 'damage-type:fire', roll };
+      const parts = [spellPart, necrotic()];
+      expect(summariesOf(rolled('p1', parts, shared), rolled('p2', [], shared))).toEqual([
+        '16 de dano',
+        '16 de dano',
+      ]);
+    });
   });
 
   it('draws the parts on the sheet after the roll', async () => {
