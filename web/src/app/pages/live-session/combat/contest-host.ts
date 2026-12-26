@@ -124,6 +124,7 @@ export class ContestHost {
       this.ask(next.contest);
       return;
     }
+    this.reopenDecided(list);
   }
 
   /** The sheet of a pending contest, with the screen taken while it asks. */
