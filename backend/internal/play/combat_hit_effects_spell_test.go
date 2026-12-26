@@ -14,7 +14,7 @@ import (
 const (
 	necroticType = "damage-type:necrotic"
 	forceType    = "damage-type:force"
-	tableBarb    = "spell:table-farpa-firme"
+	tableBarb    = "spell:farpa-firme@mesa"
 )
 
 // markedMod is a marked_target d8 that rides on spell attacks too; edit changes it.
@@ -362,6 +362,9 @@ func TestAConcentrationSpellAttackThatReplacesTheMarkTakesNoDie(t *testing.T) {
 	e := a.hitFight(t)
 	a.castSpellMark(t, e, rayHitter, "Capitão Goblin")
 	e = a.nextTurn(t, e)
+	if all, _ := a.rows(t); all != 2 {
+		t.Fatalf("before the second spell: %d rows of the mark, want the pair", all)
+	}
 	pending := a.castAttack(t, e, tableBarb, 1, a.at(t, "Capitão Goblin"), 19)
 	if len(pending) != 1 {
 		t.Fatalf("pending damages = %v, want one", pending)
