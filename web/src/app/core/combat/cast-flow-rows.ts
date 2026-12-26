@@ -16,7 +16,7 @@ import { LastingEffectOutcome } from '../../../gen/meurpg/play/v1/lasting_effect
 import { ActionEconomy } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { rollFormula, typedTotal } from './combat-dice';
 import { partLine } from './combat-log-dice';
-import { partTotal, sumTypePt } from './damage-parts';
+import { isEmptyPart, partTotal, sumTypePt } from './damage-parts';
 import { d20Formula } from './roll-mode';
 import { tight } from '../format/text';
 import { article } from './combat-log';
@@ -438,7 +438,7 @@ function damagePart(
 function rollLines(p: PendingDamage, roll: DiceRoll): string[] {
   const parts = p.partRolls ?? [];
   return parts.length > 1 && !roll.physical && !p.healing
-    ? parts.map((part) => partLine(part, parts))
+    ? parts.filter((x) => !isEmptyPart(x)).map((part) => partLine(part, parts))
     : [rollFormula(roll)];
 }
 

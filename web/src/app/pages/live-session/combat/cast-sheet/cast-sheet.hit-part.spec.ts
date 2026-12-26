@@ -5,11 +5,15 @@ import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
-import { PendingDamageStatus } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import {
+  type PendingDamage,
+  PendingDamageStatus,
+} from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { ActionEconomy } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
+import { noDamagePending } from '../../../../core/combat/no-damage-testing';
 import { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { CastSheet, type CastSheetData } from './cast-sheet';
 
@@ -20,7 +24,11 @@ const part = (over: Record<string, unknown>) => ({
 });
 
 /** The sheet at one damage still to roll, with the spell's own part and the part of the effect. */
-async function open(effectType: { key: string; pt: string }, preference: DicePreference) {
+async function open(
+  effectType: { key: string; pt: string },
+  preference: DicePreference,
+  pending?: PendingDamage,
+) {
   TestBed.resetTestingModule();
   const rollDamage = vi.fn().mockRejectedValue(new Error('lost'));
   const data = {
@@ -48,7 +56,7 @@ async function open(effectType: { key: string; pt: string }, preference: DicePre
       apply: vi.fn(),
     },
     resume: [
-      {
+      pending ?? {
         id: 'p1',
         targetId: 't',
         status: PendingDamageStatus.AWAITING_ROLL,
@@ -174,5 +182,36 @@ describe("the damage of a spell attack with the part of the caster's effect", ()
     button.click();
     await sheet.settle();
     expect(sheet.rollDamage.mock.calls[0]).toEqual(sent({ inApp: true }));
+  });
+});
+
+describe('the damage of a spell attack with no damage of its own', () => {
+  const necrotic = { key: 'damage-type:necrotic', pt: 'necrótico' };
+  const text = (e: Element) => e.textContent!.replace(/\s+/g, ' ');
+
+  it.each([
+    [false, '1d8'],
+    [true, '2d8'],
+  ])('rolls the mark’s die in the app (critical: %s)', async (critical, dice) => {
+    const sheet = await open(necrotic, DicePreference.APP, noDamagePending(critical));
+    expect(text(sheet.step())).toContain(`Rolar ${dice} no app`);
+    expect(text(sheet.step())).not.toContain('0d0');
+  });
+
+  it.each([
+    [false, 'Marca de Nanquim, necrótico: 1d8', 'De 1 a 8.', ''],
+    [true, 'Marca de Nanquim, necrótico: 2d8', 'De 2 a 16.', 'dados duas vezes (2d8 no total)'],
+  ])('asks the physical die in the field of its part (critical: %s)', async (...row) => {
+    const [critical, label, range, crit] = row;
+    const sheet = await open(necrotic, DicePreference.PHYSICAL, noDamagePending(critical));
+    await type(sheet, ['5']);
+    expect(text(sheet.step())).toContain(label);
+    expect(text(sheet.step())).toContain(range);
+    expect(text(sheet.step())).toContain(crit);
+    expect(text(sheet.step())).not.toContain('0d0');
+    expect(text(sheet.step())).not.toContain('de 0 a 0');
+    expect(sheet.rollDamage.mock.calls[0]).toEqual(
+      sent({ parts: true }, { typedParts: [{ damageType: necrotic.key, sum: 5 }] }),
+    );
   });
 });

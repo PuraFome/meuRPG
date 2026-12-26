@@ -16,6 +16,7 @@ import { ActionEconomy } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { castRows } from '../../../../core/combat/cast-flow';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
+import { NO_DAMAGE_ROLLS } from '../../../../core/combat/no-damage-testing';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { CastSheet, type CastSheetData } from './cast-sheet';
@@ -170,6 +171,17 @@ describe('the dice of a cast result', () => {
         '16 de dano',
       ]);
     });
+  });
+
+  it('lists no line for the empty part of a spell with no damage, and names the one type', () => {
+    const marked = rolled('p1', NO_DAMAGE_ROLLS, {
+      amount: 3,
+      damageTypeKey: '',
+      damageTypePt: '',
+      roll: { total: 3 },
+    });
+    expect(linesOf(marked)).toEqual([['Marca de Nanquim 1d8 (3) = 3']]);
+    expect(summariesOf(marked)).toEqual(['3 de necrótico']);
   });
 
   it('draws the parts on the sheet after the roll', async () => {

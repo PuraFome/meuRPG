@@ -177,3 +177,33 @@ func TestAPassedShieldLetsASpellAttackWithNoDamageLandOnce(t *testing.T) {
 	a.wantEffects(t, e, "after the pass", "Brisa", tableBarb, 1)
 	a.rollCurse(t, res, e, "Brisa")
 }
+
+// The player types the physical die of the mark: under the type the mark states, or, when it states none, under the part's
+// own key.
+func TestTheMarksDieOfASpellWithNoDamageIsTypedFromPhysicalDice(t *testing.T) {
+	t.Parallel()
+	for name, stated := range map[string]string{"by its damage type": necroticType, "by its part": ""} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			mark := markedMod(func(m *tableMod) { m.DamageType = stated })
+			a := newSpellHitParty(t, rayHitter, markSpellOf(mark), curseOf(curseShape))
+			e := a.hitFight(t)
+			a.castSpellMark(t, e, rayHitter, "Capitão Goblin")
+			e = a.nextTurn(t, e)
+			res := a.curse(t, e, 19, "Capitão Goblin")
+			id := a.targetOf(t, e, res, "Capitão Goblin").GetPendingDamageId()
+			part := &playv1.TypedPart{DamageType: stated, Sum: 5}
+			if stated == "" {
+				for _, p := range a.pendingOfPensantus(t, a.ana, a.get(t, a.master)) {
+					if parts := p.GetParts(); p.GetId() == id && len(parts) > 0 {
+						part.PartKey = parts[len(parts)-1].GetKey()
+					}
+				}
+			}
+			got := a.mustDamage(t, a.ana, a.get(t, a.master), id, typedParts(part)).GetPendingDamage()
+			if r := hitRoll(got); r == nil || r.GetSum() != 5 || got.GetAmount() != 5 {
+				t.Errorf("the damage = %d with %v, want the typed 5", got.GetAmount(), got.GetPartRolls())
+			}
+		})
+	}
+}
