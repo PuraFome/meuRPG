@@ -162,6 +162,7 @@ export class EndPart {
   readonly detail = input('');
   /** The line above the button: "O turno passa quando você e a Brisa encerrarem." */
   readonly note = input('');
+  /** A call is running, or the turn's options are being read again: nothing is asked or ended meanwhile. */
   readonly busy = input(false);
   readonly endPart = output<void>();
   /** The question is open: the footer leaves its list out while it asks. */
@@ -173,6 +174,10 @@ export class EndPart {
   private readonly open = viewChild('open', { read: ElementRef<HTMLButtonElement> });
 
   protected ask(): void {
+    // `disabledInteractive` keeps the button focusable, so a tap still comes.
+    if (this.busy()) {
+      return;
+    }
     this.asking.set(true);
     this.asked.emit(true);
     afterNextRender(

@@ -4,6 +4,7 @@ import { CombatantKind } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { mineTabs } from '../../../../core/combat/mine';
 import { flat } from '../../../../core/creatures/creatures-testing';
+import { expectPartWaits } from '../joint-turn/end-part-testing';
 import { CreatureBar } from './creature-bar';
 import { CreatureHero } from './creature-hero';
 
@@ -155,6 +156,30 @@ describe('the header and the bar of a commanded creature (#874)', () => {
       expect(flat(root.querySelector('app-end-part .ask__text'))).toContain(
         'Ainda falta 1 ataque desta ação.',
       );
+    }
+  });
+
+  it.each([
+    [2, 1],
+    [1, 0],
+  ] as const)("the owner's part waits for the options: %i attacks, then %i", (before, after) => {
+    const owner = { ...nadia, actionUsed: true };
+    for (const component of [CreatureHero, CreatureBar]) {
+      vi.stubGlobal('matchMedia', () => ({
+        matches: true,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }));
+      const fixture = TestBed.createComponent<CreatureHero | CreatureBar>(component);
+      if (component === CreatureHero) {
+        fixture.componentRef.setInput('encounter', e);
+      } else {
+        fixture.componentRef.setInput('tabs', mineTabs(e));
+      }
+      fixture.componentRef.setInput('tab', tab);
+      fixture.componentRef.setInput('ownerTurn', owner);
+      fixture.componentRef.setInput('joint', ['Nanquim']);
+      expectPartWaits(fixture, 'settling', [before, after]);
     }
   });
 
