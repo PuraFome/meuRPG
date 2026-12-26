@@ -660,21 +660,21 @@ func (s *Service) openSpellAttackHit(ctx context.Context, c *combatTx, modes *sp
 	if result.Critical {
 		hit.Outcome = outcomeCrit
 	}
-	if len(sp.Damages) == 0 {
-		return nil
+	// With no damage of its own, only what the caster's spells add to the hit of the attack opens a damage.
+	dmg, parts, err := s.spellAttackParts(ctx, c, sp, caster, target, modes)
+	if err != nil || len(sp.Damages) == 0 && !slices.ContainsFunc(parts, addsDamage) {
+		return err
 	}
-	// A spell attack deals its first damage type: no spell of the SRD that rolls an
-	// attack lists a second one.
-	p, err := s.openHit(ctx, c, modes.in.cs, caster, target, sp.Key, sp.Damages[0], result.Critical, 0, 0, result.Total, acSum)
+	p, err := s.openHit(ctx, c, modes.in.cs, caster, target, sp.Key, dmg, result.Critical, 0, 0, result.Total, acSum)
 	if err != nil {
 		return err
 	}
 	hit.Pending = p.ID
-	if err := s.addSpellAttackParts(ctx, c, p.ID, sp, caster, target, modes); err != nil {
+	if err := addCastDies(ctx, c, p.ID, sp.Name, dmg, sp.Dies, parts...); err != nil {
 		return err
 	}
 	// A part the caster's table options added (another damage type) is its own damage, apart from the hit.
-	for _, part := range sp.Damages[1:] {
+	for _, part := range sp.Damages[min(1, len(sp.Damages)):] {
 		if err := s.openSpellPending(ctx, c, sp, part, caster, target, false, false, hit); err != nil {
 			return err
 		}

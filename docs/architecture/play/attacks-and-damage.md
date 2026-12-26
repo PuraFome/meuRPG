@@ -381,8 +381,10 @@ The caster's player and the master read it true, and so do the other players whe
   Only the caster's player and the master read it and its reason.
   A spent row, another caster's row and a `marked_target` on an unmarked target are not listed at all.
 - **On a spell attack.**
-  Each beam of a cantrip and each ray of a levelled spell is its own hit and takes the part (`hitParts`, `addSpellAttackParts`).
-  An attack spell that asks for concentration ends the caster's marks before it rolls, so the effects are read again for it.
+  Each beam of a cantrip and each ray of a levelled spell is its own hit and takes the part (`hitParts`, `spellAttackParts`).
+  An attack spell with no damage of its own opens one for that damage alone, and none when there is none to add.
+  Its own lasting effect lands once: by the hit when a damage opens, else by the cast.
+  An attack spell that asks for concentration ends the caster's marks before it rolls, so the effects are read again when it hits.
   The log line of a levelled spell shows the damage and its dice, with no list of parts.
 - **The dice.**
   The row holds the dice already worked out for the slot of the cast: `dice` plus `per_slot_dice` for each slot level above the spell's own, never more than `max_dice` when it has one (`effectmods.HitDiceAt`).

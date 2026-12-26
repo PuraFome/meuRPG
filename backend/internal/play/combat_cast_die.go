@@ -39,18 +39,16 @@ func addCastDies(ctx context.Context, c *combatTx, pendingID, name string, dmg l
 	return err
 }
 
-// addSpellAttackParts stores the parts of a spell attack's damage, with what the caster's spells add to the hit. A
-// concentration spell has just ended what the caster held, so the effects are read again.
-func (s *Service) addSpellAttackParts(ctx context.Context, c *combatTx, pendingID string, sp link.Spell, caster, target playdb.Combatant, modes *spellModes) error {
-	states, err := modes.in.states, error(nil)
-	if sp.Concentration {
-		if states, err = s.readStates(ctx, c.tx, c.enc.ID); err != nil {
-			return err
-		}
+// spellAttackParts are the spell's own damage, its first type or none (no attack spell of the SRD lists a second), and
+// what the caster's spells add to the hit. A concentration spell has just ended what the caster held: read again.
+func (s *Service) spellAttackParts(ctx context.Context, c *combatTx, sp link.Spell, caster, target playdb.Combatant, modes *spellModes) (link.Dice, []partRecord, error) {
+	dmg := append(slices.Clip(sp.Damages), link.Dice{})[0]
+	states, err := s.readStates(ctx, c.tx, c.enc.ID)
+	if err != nil {
+		return dmg, nil, err
 	}
-	dmg := sp.Damages[0]
 	h := hitFacts{attacker: caster, target: target, states: states, names: modes.names, attack: link.Attack{Spell: true, DamageType: dmg.DamageType}}
-	return addCastDies(ctx, c, pendingID, sp.Name, dmg, sp.Dies, h.hitEffectParts()...)
+	return dmg, h.hitEffectParts(), nil
 }
 
 // cantripDies are the dice a player's options add to the hit of the cantrip the attack casts. Their casting is the one of
