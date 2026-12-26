@@ -82,12 +82,13 @@ func TestACastWithNoPointOnAMapSaysNoZoneWasLaid(t *testing.T) {
 	t.Parallel()
 	c := zoneCave(t)
 	e := c.zoneFight(t)
-	c.passTo(t, e, "Pensantus")
-	res, err := c.castAt(t, c.ana, "Pensantus", webKey, 2, nil, "Ogro")
+	c.passTo(t, e, "Toren")
+	c.h.roller.queue(5)
+	res, err := c.castAt(t, c.caio, "Toren", spiritGuardiansKey, 3, nil, "Ogro")
 	if err != nil {
-		t.Fatalf("CastSpell(Web) with only targets error = %v", err)
+		t.Fatalf("CastSpell(Spirit Guardians) with only targets error = %v", err)
 	}
-	if res.GetCast().GetZoneLaid() || c.zoneCastLine(t, c.master, webKey).GetSpell().GetZoneLaid() {
+	if res.GetCast().GetZoneLaid() || c.zoneCastLine(t, c.master, spiritGuardiansKey).GetSpell().GetZoneLaid() {
 		t.Errorf("cast = %v, want no zone_laid in the answer nor on the master's line", res.GetCast())
 	}
 }

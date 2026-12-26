@@ -40,10 +40,8 @@ export function waitingQuestion(e: Encounter | null): WaitingQuestion | null {
   if (e?.status !== EncounterStatus.ACTIVE) {
     return null;
   }
-  const window = sheetWindow(e);
-  if (window && releaseWaits(e, window)) {
-    return null; // Already answered: the release waits for somebody else, and the session opens no sheet for it.
-  }
+  // The window of a release already answered waits for somebody else: the session opens no sheet for it, and goes on.
+  const window = sheetWindow(e, (w) => releaseWaits(e, w));
   return window ? ofWindow(e, window) : ofOffer(e);
 }
 

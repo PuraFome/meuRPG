@@ -91,6 +91,15 @@ The Attack action makes one attack, or more with Extra Attack: `combatants.attac
 Extra Attack belongs to weapon attacks only: a cantrip spends the whole action and counts no attack, and after a weapon attack a cantrip gives `ACTION_USED`, and vice versa.
 The economy holds everyone: where a player is refused (`ACTION_USED`, `BONUS_ACTION_USED`, `ATTACKS_USED`, `REACTION_USED`), the master's call (for an NPC or for a player's character) is warned with `MasterRuleWarning` and goes once the rule is in `confirmed_rules`, spending what it can. A legendary attack has its own count. A line of a stat block (a creature, or a basic sheet) is never a two-weapon or Martial Arts attack: neither `basicDerived` nor `rules.MonsterDerived` marks an attack as light, unarmed or Martial Arts, which `combat.BonusAttack` asks for. Its count of attacks is the Multiattack's alone. The routine itself (which attacks, in which mix) is not stored: the screen reads it from the stat block, and ending the routine early is the screen's.
 
+**Loading.**
+A weapon with the loading property shoots once in an action, also with Extra Attack (`combat.LoadingSpent`, beside `AttacksLeft`).
+The line of a weapon under the repeating infusion does not carry the property.
+The count is by weapon, over the `attack_rolled` events of the turn since its start or the last Action Surge (`statblock.ShotsInTurn`), the undone ones left out.
+An attack held for a reaction is no shot until it is rolled.
+A shot as a bonus action, a reaction, the extra action or a legendary action is not of the action.
+The turn options disable the line with `WEAPON_LOADING` and `RollAttack` refuses it with the same code, through the same rule; the master is warned (`MASTER_RULE_WEAPON_LOADING`) and may go past.
+An action or attacks already used give `ACTION_USED` or `ATTACKS_USED` first.
+
 **Ammunition.**
 A player's character that attacks at range with a weapon that fires ammunition (a bow, a crossbow, a sling, a blowgun) takes one piece of it for each attack roll, so Extra Attack takes one for each attack (`combat_ammunition.go`).
 The sheet's attack line carries the kind (`rules.Attack.AmmunitionKey`, from `effects/ammunition.json`, and `link.Attack.Ammunition`).

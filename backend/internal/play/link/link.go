@@ -327,6 +327,8 @@ type Traits struct {
 	PackTactics bool
 	// MagicResistance is a monster's trait.
 	MagicResistance bool
+	// Flyby is a monster's trait: flying out of an enemy's reach provokes no opportunity attack.
+	Flyby bool
 	// SunlightSensitivity and SunlightWeakness are a monster's traits: in sunlight its attack rolls (both), the checks
 	// the sun spoils and, for the Weakness, its saving throws have disadvantage (combat.Creature).
 	SunlightSensitivity, SunlightWeakness bool
@@ -550,19 +552,6 @@ func (a Attack) WholeAction() bool { return a.Spell || a.CastSpellKey != "" }
 
 // IsLineOf says the line is that weapon's: the weapon's own line, or a cantrip made with it.
 func (a Attack) IsLineOf(weaponLine string) bool { return weaponLine == cmp.Or(a.WeaponKey, a.Key) }
-
-// CantripHit is the automatic line a cantrip made with a weapon adds to a hit: the spell's dice of the
-// character's level with the options' fixed damage, of the spell's damage type. None for another line, or with no dice yet.
-func (a Attack) CantripHit() []combat.Extra {
-	if a.CantripAdds == nil || a.CantripAdds.Hit == nil {
-		return nil
-	}
-	h := a.CantripAdds.Hit
-	return []combat.Extra{{
-		Key: a.CastSpellKey, Source: a.CastSpellKey, DamageType: h.DamageType, Count: h.Count, Sides: h.Sides, Flat: a.CantripAdds.HitBonus,
-		Auto: true, Selected: true, Available: true,
-	}}
-}
 
 // CantripLine says an attack line of the turn options is a cantrip's, for the action it takes and for when it
 // may be made: an attack cantrip's, or a cantrip made with a weapon (rules.Attack.WholeAction, as the API
@@ -948,9 +937,9 @@ type Spent struct {
 	ResourcesUsed map[string]int
 }
 
-// Turn is what a combatant used in the current turn, for working out what it
-// can still do.
+// Turn is what a combatant used in the current turn, for working out what it can still do.
 type Turn struct {
+	Shots                                     []combat.Shot // statblock.ShotsInTurn: what the loading property reads
 	ActionUsed, BonusActionUsed, ReactionUsed bool
 	// Spent is what a combatant that has no vitals (an NPC) spent of its spell slots and daily uses in this
 	// combat, counted on the combatant: SlotsUsed[l-1] slots of level l, the pact slots, and the uses of each

@@ -613,6 +613,12 @@ func (s *Service) resolveSave(ctx context.Context, c *combatTx, x *effectSaveSte
 	if x.zone != nil {
 		return s.settleZoneSave(ctx, c, x, saved)
 	}
+	// A result of the save an area that lets go asked at the start of the turn is its one catch of the creature on it (RN-37).
+	if x.t.Phase == combat.PhaseStart && !x.call.skip {
+		if err := markZones(ctx, c, x.reactor.ID, currentMark(c), func(z *zone) bool { return z.def.LetsGo && z.row.CastID == conv.OrZero(x.st.GroupID) }); err != nil {
+			return err
+		}
+	}
 	return s.resolveEffectSave(ctx, c, x.cs, x.content, x.def, x.st, x.reactor, x.t.Phase, saved, x.call.skip, &x.run.result)
 }
 
@@ -713,4 +719,12 @@ func savedResultOf(res combatResult, made actionEvent, master, showDC bool) *pla
 		out.Dc = &dc
 	}
 	return out
+}
+
+// windowReasonOf is how a window closes when its effect ended for the reason.
+func windowReasonOf(reason string) reaction.Reason {
+	if reason == endConcentration || reason == endIncapacitated {
+		return reaction.ReasonCasterLostConcentration
+	}
+	return reaction.ReasonEffectEnded
 }

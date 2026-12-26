@@ -143,6 +143,11 @@ func (s *Service) writeAmbient(ctx context.Context, a *ambient, w combatWrite, d
 	if err := s.settleSpaces(ctx, c); err != nil {
 		return combatResult{}, err
 	}
+	// The replay is a change of its own, with its own event: what it takes out of an area ends here, so that its undo
+	// puts it back (the settle of the answer runs this before the replay).
+	if err := s.releaseLeavers(ctx, c); err != nil {
+		return combatResult{}, err
+	}
 	// A check's event names the group of its cuts, and keeps its total, where it is written (nameCheckCut).
 	if st := c.replay; st != nil && st.reduction > 0 && ev.Contest == nil {
 		ev.CutGroup, ev.CutTotal = st.hold.GroupID, st.rolledTotal() // a damage keeps what was rolled, 0 for any other
@@ -203,7 +208,7 @@ func (s *Service) releaseHold(ctx context.Context, c *combatTx, h playdb.Reactio
 		return fmt.Errorf("list the windows of a held action: %w", err)
 	}
 	st := replayStateOf(h, windows)
-	if err := c.q.SetReactionHoldState(ctx, playdb.SetReactionHoldStateParams{ID: h.ID, State: "released"}); err != nil {
+	if err := c.q.SetReactionHoldState(ctx, playdb.SetReactionHoldStateParams{ID: h.ID, State: "released", RestartedAt: c.now}); err != nil {
 		return fmt.Errorf("release a held action: %w", err)
 	}
 	m := authz.Membership{CampaignID: c.session.CampaignID, UserID: h.ActorUserID, Role: authz.RolePlayer}
@@ -356,7 +361,7 @@ func (s *Service) settleReplay(ctx context.Context, c *combatTx, h playdb.Reacti
 		if err := g.undo(ctx, c); err != nil {
 			return err
 		}
-		if err := c.q.SetReactionHoldState(ctx, playdb.SetReactionHoldStateParams{ID: h.ID, State: "dropped"}); err != nil {
+		if err := c.q.SetReactionHoldState(ctx, playdb.SetReactionHoldStateParams{ID: h.ID, State: "dropped", RestartedAt: c.now}); err != nil {
 			return err
 		}
 		ev := actionEvent{Round: c.enc.Round, Secret: true, Actor: h.ActorID, Reaction: &reactionEvent{Kind: reactionHeldDropped, Used: true, Group: h.GroupID, Roll: h.Kind, Why: err.Error()}}

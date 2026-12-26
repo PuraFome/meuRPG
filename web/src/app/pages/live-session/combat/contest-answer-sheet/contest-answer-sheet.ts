@@ -53,6 +53,7 @@ import { CheckRollForm } from '../check-roll-form/check-roll-form';
 import { ContestRoll } from '../contest-roll/contest-roll';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { injectSheet, openSheet } from '../../../../shared/sheet/sheet-host';
+import { givesWayWhenSettled, holdsQuestionWhile } from '../settled-sheet';
 import { FavorSpend, circumstancesOfNotes } from '../../../../core/play/favor-spend';
 import { FavorState } from '../../../../core/play/favor-state';
 import { isPlayer } from '../../../../core/combat/combat-view';
@@ -223,6 +224,9 @@ export class ContestAnswerSheet {
 
   constructor() {
     effect(() => this.sheet.lock(this.busy()));
+    const asks = () => this.busy() || !!this.held.offer() || this.stage() === 'choose';
+    holdsQuestionWhile(this.data.state, () => true);
+    givesWayWhenSettled({ close: () => this.close() }, this.data.state, () => !asks());
     // The skill that rolls best starts chosen, as the board draws it.
     effect(() => {
       const best = this.options()[0];

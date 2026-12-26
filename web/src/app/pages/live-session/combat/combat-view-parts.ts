@@ -22,12 +22,12 @@ import { ZoneFlow } from './zone-flow';
 import { SunlightFlow } from './sunlight-flow';
 import { ContestClient } from '../../../core/combat/contest-client';
 import { resourceFlow } from '../../../core/resources/resource-actions';
-import { openWindows } from '../../../core/combat/reactions';
 import { type RevealAnswer } from './hidden-reveal/hidden-reveal-card';
 import { CombatViewActingDirective } from './combat-view-acting';
 import { DiceMode } from '../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import { HeldQuestions } from '../../../core/held-rolls/held-questions';
 import { HeldVanishWatch } from '../../../core/held-rolls/held-vanish';
+import { ownEffectSaveWindow } from '../../../core/combat/die-first';
 import { pendingCountText } from '../../../core/held-rolls/held-text';
 import { GearClient } from '../../../core/characters/gear';
 import { GearFlow } from '../../../core/combat/gear-flow';
@@ -153,7 +153,7 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
     toAnswer: () => this.toAnswer(),
     info: () => this.info(),
     attack: (offer, key, options) =>
-      this.sheets.reactions.opportunityAttack(offer, key, options, true),
+      this.sheets.opportunities.opportunityAttack(offer, key, options, true),
   });
   /** The player's side of the contests (W7-X): grapple, shove, escape, Hide, Help, and the questions a contest asks. */
   protected readonly contest = new ContestHost({
@@ -468,10 +468,6 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
     if (this.isMaster() || !e || e.status !== EncounterStatus.ACTIVE) {
       return null;
     }
-    return (
-      openWindows(e).find(
-        (w) => w.forYou && w.prompt.case === 'effectSave' && !this.reactionOpen(),
-      ) ?? null
-    );
+    return this.reactionOpen() ? null : ownEffectSaveWindow(e);
   });
 }

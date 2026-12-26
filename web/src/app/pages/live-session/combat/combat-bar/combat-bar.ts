@@ -79,6 +79,9 @@ export class CombatBar {
   readonly legendary = input('');
   /** The name of the character the master acts for (C8-01): the bar says "Você age por …" and its one filled button ends that turn. */
   readonly actingFor = input('');
+  /** What that character still has to make, and whether its options are being read again: "Encerrar o turno de …" asks or waits. */
+  readonly stillToMake = input('');
+  readonly settling = input(false);
   protected readonly nextLabel = computed(() =>
     this.actingFor() ? `Encerrar o turno de ${this.actingFor()}` : 'Próximo turno',
   );

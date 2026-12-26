@@ -164,10 +164,22 @@ RETURNING *;
 -- Where the combat is: its status, round and whose turn it is. Every change
 -- to a combat raises its revision, so a write that changes only combatants
 -- uses TouchEncounter.
+-- same_turn_of is the current combatant that this write replaces by another
+-- member of its group, on the same turn (NULL otherwise): the areas of spells
+-- mark who they caught as "<round>:<current combatant>[:suffix]", and those
+-- marks are renamed to the new one (RN-37).
+WITH renamed AS (
+    UPDATE spell_zones
+    SET hit_marks = replace(hit_marks::TEXT,
+        '"' || sqlc.arg(round)::INT4::TEXT || ':' || sqlc.narg(same_turn_of)::TEXT,
+        '"' || sqlc.arg(round)::INT4::TEXT || ':' || sqlc.narg(current_combatant_id)::UUID::TEXT)::JSONB
+    WHERE encounter_id = sqlc.arg(id) AND sqlc.narg(same_turn_of)::TEXT IS NOT NULL
+    RETURNING id -- CockroachDB refuses a WITH clause that returns no column
+)
 UPDATE encounters
 SET status = sqlc.arg(status), round = sqlc.arg(round), current_combatant_id = sqlc.narg(current_combatant_id),
     started_at = sqlc.narg(started_at), ended_at = sqlc.narg(ended_at), revision = revision + 1
-WHERE id = sqlc.arg(id)
+WHERE encounters.id = sqlc.arg(id)
 RETURNING *;
 
 -- name: TouchEncounter :one
@@ -400,9 +412,19 @@ WHERE id = $1;
 
 -- name: KeepAnsweredWindowsOfLeaver :exec
 -- The windows a combatant that leaves had answered stay, with no reactor and closed_reason 'trigger_gone' as the mark that they
--- are not to reopen: what they took off a held roll is read from them.
-UPDATE reaction_windows SET reactor_id = NULL, closed_reason = 'trigger_gone'
-WHERE reactor_id = sqlc.arg(reactor_id)::UUID AND status = 'answered';
+-- are not to reopen: what they took off a held roll is read from them. In the same statement, a group whose first open window
+-- is the leaver's (that one goes with the combatant, by the foreign key) passes the turn to answer on: the wait of its other
+-- open windows starts at left_at (RN-31).
+UPDATE reaction_windows AS w SET
+    reactor_id = CASE WHEN w.status = 'answered' THEN NULL ELSE w.reactor_id END,
+    closed_reason = CASE WHEN w.status = 'answered' THEN 'trigger_gone' ELSE w.closed_reason END,
+    created_at = CASE WHEN w.status = 'open' THEN sqlc.arg(left_at)::TIMESTAMPTZ ELSE w.created_at END
+WHERE (w.status = 'answered' AND w.reactor_id = sqlc.arg(reactor_id)::UUID)
+   OR (w.status = 'open' AND w.reactor_id IS DISTINCT FROM sqlc.arg(reactor_id)::UUID AND w.group_id IN (
+       SELECT f.group_id FROM reaction_windows AS f
+       WHERE f.reactor_id = sqlc.arg(reactor_id)::UUID AND f.status = 'open' AND NOT EXISTS (
+           SELECT 1 FROM reaction_windows AS e
+           WHERE e.encounter_id = f.encounter_id AND e.group_id = f.group_id AND e.status = 'open' AND e.seq < f.seq)));
 
 -- name: DeleteCombatant :exec
 DELETE FROM combatants
@@ -1729,7 +1751,21 @@ SELECT * FROM reaction_holds WHERE encounter_id = $1 AND id = $2;
 SELECT * FROM reaction_holds WHERE encounter_id = $1 AND group_id = $2;
 
 -- name: SetReactionHoldState :exec
-UPDATE reaction_holds SET state = $2 WHERE id = $1;
+-- The held action goes on or is dropped. A dropped one may leave its actor's READIED window or opportunity offer to be asked
+-- again: its wait starts at restarted_at, not when it was first asked (RN-31).
+WITH hold AS (
+    UPDATE reaction_holds AS h SET state = sqlc.arg(state) WHERE h.id = sqlc.arg(id)
+    RETURNING h.encounter_id, h.actor_id, h.state
+), windows AS (
+    UPDATE reaction_windows AS w SET created_at = sqlc.arg(restarted_at)::TIMESTAMPTZ
+    FROM hold
+    WHERE hold.state = 'dropped' AND w.encounter_id = hold.encounter_id AND w.reactor_id = hold.actor_id
+      AND w.kind = 'readied' AND w.status = 'open'
+    RETURNING w.id
+)
+UPDATE opportunity_offers AS o SET answered_at = sqlc.arg(restarted_at)::TIMESTAMPTZ
+FROM hold
+WHERE hold.state = 'dropped' AND o.encounter_id = hold.encounter_id AND o.reactor_id = hold.actor_id AND o.state = 'pending';
 
 -- name: ListHeldReactionHolds :many
 SELECT * FROM reaction_holds WHERE encounter_id = $1 AND state = 'held' ORDER BY created_at, id;
@@ -1769,6 +1805,12 @@ UPDATE reaction_windows
 SET status = $2, closed_reason = $3, outcome = $4, answered_at = $5
 WHERE id = $1 AND status = 'open'
 RETURNING *;
+
+-- name: RestartReactionWindowsAfter :exec
+-- A window closed: the turn to answer passes on, so the wait of the open windows of its group after it starts now. created_at
+-- is when a window's turn came (RN-31); seq, not it, orders them.
+UPDATE reaction_windows SET created_at = sqlc.arg(created_at)
+WHERE encounter_id = sqlc.arg(encounter_id) AND group_id = sqlc.arg(group_id) AND status = 'open' AND seq > sqlc.arg(seq);
 
 -- name: SetReactionWindowStep :one
 -- The answer asks one more thing: the window stays open at its second step, with
@@ -1914,11 +1956,11 @@ USING characters ch
 WHERE ch.id = npc_spell_use.character_id AND ch.campaign_id = $1;
 
 -- name: ReopenReactionWindow :exec
--- The undo of a reaction's answer: the window waits again. Not the answered one whose reactor left (KeepAnsweredWindowsOfLeaver):
+-- The undo of a reaction's answer: the window waits again, from created_at on (its turn to be answered starts over). Not the answered one whose reactor left (KeepAnsweredWindowsOfLeaver):
 -- nobody could answer it.
 UPDATE reaction_windows
-SET status = 'open', closed_reason = NULL, outcome = NULL, answered_at = NULL
-WHERE id = $1 AND NOT (status = 'answered' AND reactor_id IS NULL AND closed_reason IS NOT DISTINCT FROM 'trigger_gone');
+SET status = 'open', closed_reason = NULL, outcome = NULL, answered_at = NULL, created_at = sqlc.arg(created_at)
+WHERE id = sqlc.arg(id) AND NOT (status = 'answered' AND reactor_id IS NULL AND closed_reason IS NOT DISTINCT FROM 'trigger_gone');
 
 -- name: CloseOpenReactionWindowsOfPending :exec
 -- The undo of a damage takes back the windows it opened (a concentration save, a
@@ -2284,11 +2326,24 @@ SELECT * FROM inspiration_holds WHERE encounter_id = $1 AND kind = 'weapon_attac
 
 -- name: DeleteInspirationHold :many
 -- One hold, answered or not. Says whether it spent the character's Inspiration and never got the roll (no answer yet): that
--- spend goes back. Only hold_forget.go calls it.
+-- spend goes back. Only hold_forget.go calls it. The unanswered question of an attack's roll held its roller's READIED window
+-- or opportunity offer: without it they are asked again, so their wait starts at restarted_at (RN-31).
 WITH changed AS (
 DELETE FROM inspiration_holds
-WHERE id = $1
-RETURNING id, campaign_id, character_id, user_id, combatant_id, encounter_id, window_hold, idempotency_key, favor_spent, favor_prompt_id, answer_key
+WHERE inspiration_holds.id = sqlc.arg(id)
+RETURNING id, campaign_id, character_id, user_id, combatant_id, encounter_id, window_hold, idempotency_key, favor_spent, favor_prompt_id, answer_key, kind
+), windows AS (
+    UPDATE reaction_windows AS w SET created_at = sqlc.arg(restarted_at)::TIMESTAMPTZ
+    FROM changed
+    WHERE changed.answer_key IS NULL AND changed.kind IN ('weapon_attack', 'spell_attack')
+      AND w.encounter_id = changed.encounter_id AND w.reactor_id = changed.combatant_id AND w.kind = 'readied' AND w.status = 'open'
+    RETURNING w.id
+), offers AS (
+    UPDATE opportunity_offers AS o SET answered_at = sqlc.arg(restarted_at)::TIMESTAMPTZ
+    FROM changed
+    WHERE changed.answer_key IS NULL AND changed.kind IN ('weapon_attack', 'spell_attack')
+      AND o.encounter_id = changed.encounter_id AND o.reactor_id = changed.combatant_id AND o.state = 'pending'
+    RETURNING o.id
 )
 SELECT campaign_id, character_id, user_id, combatant_id, encounter_id, window_hold, idempotency_key, (answer_key IS NULL)::boolean AS unanswered, (favor_spent AND answer_key IS NULL)::boolean AS unsettled_favor, favor_prompt_id FROM changed ORDER BY id;
 

@@ -27,7 +27,7 @@ import (
 // zoneStep is a creature that changed square (moving.Step).
 type zoneStep = moving.Step
 
-// currentMark is the turn that runs: the round and the first member of the group on turn.
+// currentMark is the turn that runs: the round and the current combatant (setCurrent renames the marks).
 func currentMark(c *combatTx) string {
 	return turnMark(c.enc.Round, conv.OrZero(c.enc.CurrentCombatantID))
 }
@@ -66,6 +66,85 @@ func (s *Service) zonesAfterSteps(ctx context.Context, c *combatTx, steps ...zon
 	return nil
 }
 
+// stopAtWebs adds the areas that let go (Web) a walk would cross: the mover starts and would end outside, and the area
+// would ask it or its rider now. The walk ends on the first square of one, where zonesAfterMove asks the save.
+func (s *Service) stopAtWebs(ctx context.Context, a *moveAttempt) error {
+	zs, err := listZones(ctx, a.c)
+	if err != nil || !placed(a.target) || a.c.enc.Status != statusActive {
+		return err
+	}
+	end, mark := spaceOf(a.cs, a.target).MoveTo(a.to), currentMark(a.c)
+	for _, z := range zs {
+		owner, ok := combatantByID(a.cs, z.row.OwnerID)
+		if !ok || !z.def.LetsGo || !z.asks(zoneWhyEnter) || z.inside(a.cs, a.target) || end.Any(z.has) {
+			continue
+		}
+		rider := riderOf(a.cs, a.target.ID)
+		if z.catches(owner, a.target, mark) || rider != nil && z.catches(owner, *rider, mark) {
+			a.th.webs = append(a.th.webs, z.squares...)
+		}
+	}
+	return nil
+}
+
+// releaseLeavers ends what the areas that let go (zonedef.Def.LetsGo) have on each creature a change left outside them:
+// the effects, a line for each, and the saves it waits on (one with no result was not asked on the turn). It runs where every
+// change settles (settleRest), by whatever road, and, ahead of their own event, in a replayed action (writeAmbient) and a
+// move that springs a trap (fireAll). The undo of the change opens again the questions that change did not ask itself.
+func (s *Service) releaseLeavers(ctx context.Context, c *combatTx) error {
+	if c.enc.ID == "" { // a change of vitals with no combat
+		return nil
+	}
+	zs, err := listZones(ctx, c)
+	if err != nil {
+		return err
+	}
+	for _, z := range slices.DeleteFunc(zs, func(z *zone) bool { return !z.def.LetsGo }) {
+		if err := s.releaseFrom(ctx, c, z); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// releaseFrom is releaseLeavers for one area.
+func (s *Service) releaseFrom(ctx context.Context, c *combatTx, z *zone) error {
+	cs, err := listCombatants(ctx, c)
+	if err != nil {
+		return err
+	}
+	rows, err := c.q.ListLastingEffects(ctx, c.enc.ID)
+	if err != nil {
+		return fmt.Errorf("list the effects: %w", err)
+	}
+	before := len(c.reactionNotes)
+	out := slices.DeleteFunc(slices.Clone(cs), func(who playdb.Combatant) bool { return z.inside(cs, who) })
+	held := slices.DeleteFunc(rows, func(st playdb.CombatantState) bool {
+		return conv.OrZero(st.GroupID) != z.row.CastID || !slices.ContainsFunc(out, func(o playdb.Combatant) bool { return o.ID == st.CombatantID })
+	})
+	if len(held) > 0 { // only an end is worth the two reads that say who is told of it
+		read, _, err := s.diffReaders(ctx, c, "", func() error { return s.endEffectRows(ctx, c, cs, held, endLeftArea) })
+		if err != nil {
+			return err
+		}
+		c.released.add(read)
+	}
+	if err := s.closeZoneSaves(ctx, c, endLeftArea, func(t windowTrigger) bool {
+		return t.Zone == z.row.ID && slices.ContainsFunc(out, func(o playdb.Combatant) bool { return o.ID == t.Target })
+	}); err != nil {
+		return err
+	}
+	for _, n := range c.reactionNotes[before:] {
+		if err := z.markHit(ctx, c, windowTriggerOf(n.window).Target, ""); err != nil {
+			return err
+		}
+		if !c.openedNow(n.window.ID) {
+			c.leftWindows = append(c.leftWindows, n.window.ID)
+		}
+	}
+	return nil
+}
+
 // withRiders adds to the steps the rider of each creature that stepped: it went along on its mount's square, so it entered what the
 // mount did (combat_mount.go, carryRider). A creature that has a step of its own keeps it.
 func withRiders(cs []playdb.Combatant, steps []zoneStep) []zoneStep {
@@ -98,14 +177,15 @@ func (s *Service) zoneAfterStep(ctx context.Context, c *combatTx, z *zone, st zo
 	return s.catchByID(ctx, c, zoneCatch{z: z, why: zoneWhyEnter, mark: mark, round: c.enc.Round}, st.Who)
 }
 
-// catchByID catches the creature with the id, as it stands now.
+// catchByID catches the creature with the id, as it stands now. An area that lets go catches only who is in it then: a
+// move that only crossed it brings nothing.
 func (s *Service) catchByID(ctx context.Context, c *combatTx, k zoneCatch, id string) error {
 	cs, err := listCombatants(ctx, c)
 	if err != nil {
 		return err
 	}
 	who, ok := combatantByID(cs, id)
-	if !ok {
+	if !ok || k.z.def.LetsGo && !k.z.inside(cs, who) {
 		return nil
 	}
 	k.who = who

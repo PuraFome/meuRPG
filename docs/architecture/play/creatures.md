@@ -189,6 +189,7 @@ A hit by one of its own attacks may offer its owner a push or a pull ([Attacks a
 - **Had no effect.** When a ward or an immunity keeps the condition of a creature's action or rider off, `no_effect` is set on `CreatureActionTarget`, `CombatLogSpellTarget` and `CombatLogHitRider` for whoever would read the condition (`combatViewer.readsKeptOff`); the reason is the master's alone.
   In the log the master reads the reason of a spell's target too (`CombatLogSpellTarget.no_effect_reason`), and `no_effect` stays a creature's.
   The duration and the repeated save are sent only when somebody got the condition.
+- **A trait that changes who reacts.** Flyby is read from the stat block's traits too: a creature that moves in the air with it provokes no opportunity attack ([movement](movement.md#opportunity-attacks)).
 - **Traits that change rolls.** Pack Tactics and Magic Resistance are read from the stat block's traits and become advantage sources (`combat.SourcePackTactics`, `combat.SourceMagicResistance`).
   Magic Resistance gives advantage on a saving throw against a spell or another magical effect; a creature's own non-spell action is not magic.
   Only the master and the owner of the creature read the mode of its save; any other player reads the outcome.

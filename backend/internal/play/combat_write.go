@@ -248,8 +248,8 @@ type combatTx struct {
 	// told are the vitals of the characters whose Wild Shape form or familiar sight
 	// ended: write tells the streams and the fog after the commit (MR-036).
 	told []*playv1.CharacterVitals
-	// released are who reads what the concentrations that ended changed (stopConcentrating), and
-	// everyone when an asked save waits (askConcentrationWrite).
+	// released are who reads what the concentrations (stopConcentrating) and areas (releaseFrom) that
+	// ended changed, and everyone when an asked save waits (askConcentrationWrite).
 	released endReaders
 	// creaturesLeft are the characters whose creatures a concentration that ended sent away, and setupChanged that the
 	// combat in setup changed: a keyed event keeps them, with who was told of the change, for its retry (castrow.Told).
@@ -308,6 +308,7 @@ type combatTx struct {
 	// endedConcentrations are the concentrations the change ended, by incapacitating their casters (loseToIncapacity)
 	// or by leaving their casting with nobody (releaseEmptyConcentration), kept in its event with the effects.
 	endedConcentrations []endedConcentration
+	leftWindows         []string // the questions closed because their creature left the area (releaseLeavers)
 	// endedZones are the areas that ended with a concentration in the change (endZonesOf), kept in its event.
 	endedZones []string
 	// fell are those a fall of the change put Prone on (putConditions, fallOfEffects), kept in its event for the undo and
@@ -755,6 +756,10 @@ func (s *Service) settleRest(ctx context.Context, c *combatTx) error {
 	if err := s.pruneHolds(ctx, c, ""); err != nil {
 		return err
 	}
+	// An area that holds only who is in it (Web) lets go of who the change left outside.
+	if err := s.releaseLeavers(ctx, c); err != nil {
+		return err
+	}
 	// The reaction windows that stopped being valid close, what the ones that are all answered held goes on, and the
 	// questions that wait for nothing any more end.
 	if err := s.settleReactions(ctx, c); err != nil {
@@ -802,37 +807,13 @@ func (r *changeRun) record(ctx context.Context, c *combatTx, w combatWrite, payl
 	return flushZoneLines(ctx, c)
 }
 
-// withEndedEffects keeps what the change ended in its event, so that the undo puts it back (RN-22), and the quiet windows
-// it made hold from held on.
-func withEndedEffects(c *combatTx, payload any, held int) any {
-	ev, ok := payload.(actionEvent)
-	if !ok {
-		return payload
-	}
-	ev.Relabeled = c.relabeled // the undo of a cast reads it in the answers to its catches, which have no undo of their own
-	if !slices.Contains(undoableKinds, c.kind) {
-		if ownLine(c.kind) || (ev.Reaction != nil && ev.Reaction.Used) {
-			ev.Fell = c.fell
-		}
-		return ev
-	}
-	ev.MadeHold, ev.EndedHolds = c.madeHold[held:], c.endedHolds
-	if len(c.endedEffects)+len(c.endedConcentrations)+len(c.endedZones)+len(c.fell) == 0 {
-		return ev
-	}
-	ev.Restore, ev.EndedLines, ev.FollowUps, ev.FollowUpLines = c.endedEffects, c.endedLines, c.followUps, c.followUpLines
-	ev.TempCleared, ev.EndedConcentrations, ev.Fell = c.tempCleared, c.endedConcentrations, c.fell
-	ev.EndedZones = c.endedZones
-	return ev
-}
-
 // endedMark is how much the change had ended at one point of it (withEndedEffects).
-type endedMark struct{ effects, lines, followUps, followUpLines, temp, concentrations, zones, grapples, holds, relabels int }
+type endedMark struct{ effects, lines, followUps, followUpLines, temp, concentrations, zones, grapples, holds, windows, relabels int }
 
 func (c *combatTx) endedMark() endedMark {
 	return endedMark{
 		len(c.endedEffects), len(c.endedLines), len(c.followUps), len(c.followUpLines), len(c.tempCleared),
-		len(c.endedConcentrations), len(c.endedZones), len(c.endedHolds), len(c.madeHold), len(c.relabeled),
+		len(c.endedConcentrations), len(c.endedZones), len(c.endedHolds), len(c.madeHold), len(c.leftWindows), len(c.relabeled),
 	}
 }
 
@@ -860,7 +841,7 @@ func (c *combatTx) takeEnded(m endedMark, ev actionEvent) any {
 		}
 		return ev
 	}
-	ev.Restore, c.endedEffects = takeSince(c.endedEffects, m.effects)
+	ev.Restore, c.endedEffects = append(ev.Restore, c.endedEffects[m.effects:]...), slices.Clip(c.endedEffects[:m.effects])
 	ev.EndedLines, c.endedLines = takeSince(c.endedLines, m.lines)
 	ev.FollowUps, c.followUps = takeSince(c.followUps, m.followUps)
 	ev.FollowUpLines, c.followUpLines = takeSince(c.followUpLines, m.followUpLines)
@@ -869,6 +850,8 @@ func (c *combatTx) takeEnded(m endedMark, ev actionEvent) any {
 	ev.EndedZones, c.endedZones = takeSince(c.endedZones, m.zones)
 	ev.EndedHolds, c.endedHolds = takeSince(c.endedHolds, m.grapples)
 	ev.Fell, c.fell = c.fell, nil
+	closed, kept := takeSince(c.leftWindows, m.windows)
+	ev.ClosedWindows, c.leftWindows = append(ev.ClosedWindows, closed...), kept
 	ev.MadeHold, c.madeHold = takeSince(c.madeHold, m.holds)
 	ev.Relabeled, c.relabeled = takeSince(c.relabeled, m.relabels)
 	return ev

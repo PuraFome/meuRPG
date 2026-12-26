@@ -2,6 +2,7 @@ import { expect, type Locator, type Browser, type BrowserContext, type Page } fr
 import { test } from './diagnostics';
 
 import {
+  mira,
   adjustVitalsRPC,
   beginAttackCombatRPC,
   brisa,
@@ -25,11 +26,13 @@ import {
 } from './combat-support';
 import type { CharacterBuild } from './support';
 import { endOpenSessionRPC, openSessionPage, clickStartCombat, expectStartCombatOffered } from './live-session-support';
+import { expectScreenPasses } from './a11y-support';
 import { boxOf, callRPC, layoutSize, newSignedInContext, openActionTab, openSpentGroup, pensantus, viaTargetList } from './support';
 import { placeTokenRPC } from './maps-support';
 import { setTableRulesRPC } from './table-rules-support';
 import { sq20, thirdPlayer, trapTable } from './trap-support';
 import { masterLog, openCombatPanel, openOrderRow } from './combat-layout';
+import { gargoyleTable, npcCardOf } from './master-warning-support';
 import { waitForEncounterRevision } from './revision-support';
 
 // The combat on screen (Etapa 6, slice 6.5a, MR-013, RN-18 to RN-22): the
@@ -254,9 +257,10 @@ async function actingTable(
   phone = { width: 390, height: 844 },
   character: { build?: CharacterBuild; sheet?: Record<string, unknown> } = {},
   at?: Record<string, [number, number]>,
+  hasTouch = false,
 ): Promise<ActingTable> {
   const master: BrowserContext = await newSignedInContext(browser, 'Mestre Teste', { viewport: { width: 1280, height: 900 } });
-  const player: BrowserContext = await newSignedInContext(browser, 'Jogador Teste', { viewport: phone });
+  const player: BrowserContext = await newSignedInContext(browser, 'Jogador Teste', { viewport: phone, hasTouch });
   const m = await master.newPage();
   const p = await player.newPage();
   await m.goto('/');
@@ -1338,21 +1342,6 @@ test('Sono em dois goblins e no Capitão: o mestre vê o total e os PV, o jogado
   }
 });
 
-const mira: CharacterBuild = {
-  name: 'Mira',
-  raceKey: 'race:human',
-  race: 'Humano',
-  classKey: 'class:monk',
-  class: 'Monge',
-  level: 3,
-  background: 'Soldado',
-  backgroundSkillKeys: ['skill:athletics', 'skill:intimidation'],
-  backgroundSkills: ['Atletismo', 'Intimidação'],
-  extraSkillKeys: ['skill:acrobatics', 'skill:stealth'],
-  extraSkills: ['Acrobacia', 'Furtividade'],
-  scores: { for: 12, des: 17, con: 14, int: 10, sab: 15, car: 8 },
-};
-
 test('monge 3: o golpe das Artes Marciais e a Rajada de Golpes aparecem como ataques de ação bônus, e a Rajada espera o ataque da ação', { tag: ['@MR-014'] }, async ({ browser }) => {
   test.setTimeout(240_000);
   const { m, p, campaignId, done } = await actingTable(browser, 'Monge', { Mira: 20, 'Capitão Goblin': 15, 'Goblin 1': 5, 'Goblin 2': 4 }, [], undefined, { build: mira });
@@ -1393,6 +1382,11 @@ test('monge 3: o golpe das Artes Marciais e a Rajada de Golpes aparecem como ata
     // The counter is the note of the bonus action attack, in the attacks' tab.
     await openActionTab(p, 'Ataques');
     await expect(groups.getByText('Rajada de Golpes: 2 golpes restantes')).toBeVisible();
+    // Ending the turn with strikes left asks first, by name.
+    await p.getByRole('button', { name: 'Encerrar turno' }).click();
+    await expect(p.getByRole('alertdialog', { name: 'Ainda faltam 2 golpes de Rajada de Golpes. Encerrar mesmo?' })).toBeVisible();
+    await expectScreenPasses(p, 'Encerrar turno com golpes da Rajada por dar (390px)');
+    await p.getByRole('button', { name: 'Voltar' }).click();
     sheet = await strike();
     await expect(sheet.getByText('Rajada de Golpes: 1 golpe restante.')).toBeVisible();
     await sheet.getByRole('button', { name: 'Voltar à sua vez' }).click();
@@ -1449,6 +1443,30 @@ test('a Bola de Fogo é posta num ponto do mapa: o ponto, quem está na área, a
     // One roll for all three: each took 28 or 14, and the goblins fell.
     const goblins = (await getEncounterRPC(m, campaignId)).combatants.filter((c) => c.label.startsWith('Goblin'));
     expect(goblins.every((g) => g.defeated)).toBe(true);
+  } finally {
+    await done();
+  }
+});
+
+test('no celular, um toque parado põe a Bola de Fogo no quadrado tocado, e o segundo toque confirma', { tag: ['@MR-014'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const { p, campaignId, done } = await actingTable(browser, 'Toque no mapa', playerFirst, [], undefined, fireballCaster, aroundGoblin1Far, true);
+  try {
+    await openSessionPage(p, campaignId);
+    await openActionTab(p, 'Magias');
+    await p.getByRole('button', { name: 'Conjurar Bola de Fogo' }).click();
+    const sheet = p.getByRole('dialog', { name: 'Conjurar Bola de Fogo' });
+    const map = sheet.getByRole('application', { name: 'Mapa: escolha o ponto da Bola de Fogo' });
+    await map.scrollIntoViewIfNeeded();
+    const box = (await map.boundingBox())!;
+    const tap = { x: box.x + box.width * 0.625, y: box.y + box.height * 0.55 };
+    await p.touchscreen.tap(tap.x, tap.y);
+    // The diamond marks the square's center: within half a square of the finger, not 44 px above it.
+    const diamond = (await sheet.locator('.am__diamond').boundingBox())!;
+    expect(Math.abs(diamond.x + diamond.width / 2 - tap.x)).toBeLessThan(10);
+    expect(Math.abs(diamond.y + diamond.height / 2 - tap.y)).toBeLessThan(10);
+    await p.touchscreen.tap(tap.x, tap.y);
+    await expect(sheet.getByRole('heading', { name: 'Quem está na área' })).toBeVisible();
   } finally {
     await done();
   }
@@ -1639,5 +1657,23 @@ test('Crítico Brutal com dados físicos: o jogador rola três dados, o botão l
     await expect(p.getByRole('log', { name: 'Registro do combate' })).toContainText('dano 3d12 (2d12 + 1d12 Crítico Brutal) = 22 + 3 = 25 de cortante, dados físicos');
   } finally {
     await done();
+  }
+});
+
+test('a gárgula morde e o cartão do mestre no celular passa às garras', { tag: ['@RN-29'] }, async ({ browser }) => {
+  test.setTimeout(180_000);
+  const t = await gargoyleTable(browser, 'Gárgula', { width: 390, height: 844, colorScheme: 'light' });
+  try {
+    await openSessionPage(t.m, t.campaignId);
+    const card = npcCardOf(t.m, 'Gárgula');
+    await expect(card.getByRole('radio', { name: /^Mordida/ })).toBeChecked();
+    await card.getByRole('button', { name: 'Rolar ataque' }).click();
+    await expect(card.getByText('1 de 2 ataques feitos')).toBeVisible();
+    await expect(card.getByRole('radio', { name: /^Garras/ })).toBeChecked();
+    // A reload keeps it: the combat log says the bite was made.
+    await t.m.reload();
+    await expect(card.getByRole('radio', { name: /^Garras/ })).toBeChecked();
+  } finally {
+    await t.done();
   }
 });

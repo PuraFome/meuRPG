@@ -36,6 +36,9 @@ const (
 // magicResistanceSuffix ends the key of a monster's Magic Resistance trait.
 const magicResistanceSuffix = "#magic-resistance"
 
+// flybySuffix ends the key of a monster's Flyby trait ("monster:owl#flyby").
+const flybySuffix = "#flyby"
+
 // feyAncestryTrait is the elf's trait and feyAncestrySuffix ends a monster's ("monster:drow#fey-ancestry").
 const (
 	feyAncestryTrait  = "trait:fey-ancestry"
@@ -176,6 +179,7 @@ func traitsOf(content *rules.Content, d rules.Derived) link.Traits {
 	t.GreatWeaponFighting = slices.ContainsFunc(greatWeaponFighting, func(k string) bool { return rules.HasFeature(d, k) })
 	t.PackTactics = slices.ContainsFunc(d.Features, func(f rules.Feature) bool { return strings.HasSuffix(f.Key, packTacticsSuffix) })
 	t.MagicResistance = slices.ContainsFunc(d.Features, func(f rules.Feature) bool { return strings.HasSuffix(f.Key, magicResistanceSuffix) })
+	t.Flyby = slices.ContainsFunc(d.Features, func(f rules.Feature) bool { return strings.HasSuffix(f.Key, flybySuffix) })
 	t.SunlightSensitivity = slices.ContainsFunc(d.Features, func(f rules.Feature) bool { return strings.HasSuffix(f.Key, sunlightSensitivitySuffix) })
 	t.SunlightWeakness = slices.ContainsFunc(d.Features, func(f rules.Feature) bool { return strings.HasSuffix(f.Key, sunlightWeaknessSuffix) })
 	// The halfling's Lucky is a race trait, so every halfling has it, whichever its subrace.

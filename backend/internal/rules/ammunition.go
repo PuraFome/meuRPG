@@ -9,7 +9,10 @@ import (
 // Ammunition (SRD 5.1, "Weapons": the ammunition property): a weapon with the property fires one kind of
 // ammunition, and each attack spends one piece. effects/ammunition.json says which kind each such weapon fires.
 
-const weaponPropertyAmmunition = "weapon-property:ammunition"
+const (
+	weaponPropertyAmmunition = "weapon-property:ammunition"
+	weaponPropertyLoading    = "weapon-property:loading"
+)
 
 // loadAmmunition reads effects/ammunition.json, which maps the key of each weapon with the ammunition property to the
 // key of the ammunition it fires. It refuses a key that is not a catalog weapon with the property, ammunition that

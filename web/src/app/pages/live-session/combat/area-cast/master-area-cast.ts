@@ -178,7 +178,7 @@ export class MasterAreaCast {
   protected readonly lays = !!this.flow.wall();
   protected readonly stepOne = this.lays
     ? 'Onde fica'
-    : stepOneTitle(this.placement, this.data.targets.keepsArea);
+    : stepOneTitle(this.placement, this.data.targets.keepsArea, this.data.targets.areaShape);
   protected readonly confirmText = this.lays ? WALL_NEXT : confirmLabel(this.placement);
 
   /** `PreviewSpellArea` for the placed area; a wall (Muralha de Fogo) goes as the last argument. */

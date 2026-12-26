@@ -249,7 +249,7 @@ func (s *Service) openWindows(ctx context.Context, c *combatTx, group string, ho
 
 // closeWindow answers a window, or closes it by itself with a reason.
 func (s *Service) closeWindow(ctx context.Context, c *combatTx, w playdb.ReactionWindow, status string, reason reaction.Reason, out windowOutcome, spentOn reaction.Kind) (playdb.ReactionWindow, error) {
-	out.Alone = status == windowAnswered && !out.Used && out.ByMaster && autopass.Is(w.ID, c.key)
+	out.Alone = status == windowAnswered && !out.Used && out.ByMaster && autopass.Is(w.ID, c.key, w.CreatedAt)
 	body, err := json.Marshal(out)
 	if err != nil {
 		return w, fmt.Errorf("encode the window's outcome: %w", err)
@@ -264,6 +264,9 @@ func (s *Service) closeWindow(ctx context.Context, c *combatTx, w playdb.Reactio
 	}
 	if err != nil {
 		return w, fmt.Errorf("close a reaction window: %w", err)
+	}
+	if err := c.q.RestartReactionWindowsAfter(ctx, playdb.RestartReactionWindowsAfterParams{EncounterID: c.enc.ID, GroupID: w.GroupID, CreatedAt: c.now, Seq: closed.Seq}); err != nil {
+		return w, fmt.Errorf("start the wait of the windows after it: %w", err)
 	}
 	c.hits.keep(closed)
 	c.reactionNotes = append(c.reactionNotes, reactionNote{window: closed, byItself: status == windowClosed, reason: reason, spentOn: spentOn})

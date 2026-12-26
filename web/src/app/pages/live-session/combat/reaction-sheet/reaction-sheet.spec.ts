@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { timestampFromMs } from '@bufbuild/protobuf/wkt';
+import { vi } from 'vitest';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError } from '@connectrpc/connect';
@@ -35,6 +37,8 @@ function win(case_: string, value: object, over: object = {}) {
     reactorId: 'me',
     reactorLabel: 'Brisa',
     reactorIsPlayer: true,
+    openedAt: timestampFromMs(1000),
+    openMs: 0n,
     prompt: { case: case_, value } as never,
     ...over,
   } as never);
@@ -71,6 +75,8 @@ describe('ReactionSheet', () => {
     over: Partial<ReactionSheetData> & {
       announced?: boolean;
       others?: ReturnType<typeof win>[];
+      /** The sheet opens this long after the read (another sheet was in the way). */
+      later?: number;
     } = {},
   ) {
     opened = window;
@@ -108,6 +114,9 @@ describe('ReactionSheet', () => {
         { provide: ResourceClient, useValue: resources },
       ],
     });
+    if (over.later) {
+      vi.advanceTimersByTime(over.later);
+    }
     const fixture = TestBed.createComponent(ReactionSheet);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
@@ -135,6 +144,22 @@ describe('ReactionSheet', () => {
     api.markReactionRolling.mockImplementation(async () =>
       encounter({ reactionWindows: [{ ...opened, rolling: true }] } as never),
     );
+  });
+
+  describe('the clock of the prompt is the server’s', () => {
+    afterEach(() => vi.useRealTimers());
+    const aged = (openMs: bigint) => ({ ...shield(), openedAt: timestampFromMs(1000), openMs });
+
+    it('says what is left of a window it reads already old (a reload)', () => {
+      const { el } = setup(aged(20_000n) as ReturnType<typeof win>);
+      expect(plain(el.textContent)).toContain('passa sozinho em 10 s.');
+    });
+
+    it('counts the time since the read, though it opens late behind another sheet', () => {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval', 'performance'] });
+      const { el } = setup(aged(5000n) as ReturnType<typeof win>, { later: 15_000 });
+      expect(plain(el.textContent)).toContain('passa sozinho em 10 s.');
+    });
   });
 
   describe('the question', () => {
@@ -497,6 +522,48 @@ describe('ReactionSheet', () => {
       button(el, 'Usar Palavras de Interrupção').click();
       await flush(fixture);
       expect(api.markReactionRolling).toHaveBeenCalledTimes(1);
+    });
+
+    it('marks a window that was queued when the sheet opened and whose turn came after', async () => {
+      const queued = { ...words(), openedAt: undefined } as ReturnType<typeof win>;
+      const { fixture, el, state } = setup(queued, { diceMode: DiceMode.PHYSICAL });
+      opened = words();
+      state.apply(encounter({ revision: 2, reactionWindows: [opened] } as never));
+      fixture.detectChanges();
+      button(el, 'Usar Palavras de Interrupção').click();
+      await flush(fixture);
+      expect(api.markReactionRolling).toHaveBeenCalledWith('camp', 'enc', 'w1');
+    });
+
+    const queuedWords = () => ({ ...words(), openedAt: undefined }) as ReturnType<typeof win>;
+    const turnComes = (state: CombatState, revision: number) => {
+      opened = words();
+      state.apply(encounter({ revision, reactionWindows: [opened] } as never));
+    };
+
+    it('tells the server once, when the turn comes, of a die chosen while the window was queued', async () => {
+      const { fixture, el, state } = setup(queuedWords(), { diceMode: DiceMode.PHYSICAL });
+      button(el, 'Usar Palavras de Interrupção').click();
+      await flush(fixture);
+      expect(api.markReactionRolling).not.toHaveBeenCalled();
+      turnComes(state, 2);
+      await flush(fixture);
+      expect(api.markReactionRolling).toHaveBeenCalledTimes(1);
+      expect(api.markReactionRolling).toHaveBeenCalledWith('camp', 'enc', 'w1');
+      turnComes(state, 3);
+      await flush(fixture);
+      expect(api.markReactionRolling).toHaveBeenCalledTimes(1);
+    });
+
+    it('tells nothing of a queued window the player went back from before its turn', async () => {
+      const { fixture, el, state } = setup(queuedWords(), { diceMode: DiceMode.PHYSICAL });
+      button(el, 'Usar Palavras de Interrupção').click();
+      await flush(fixture);
+      button(el, 'Voltar').click();
+      fixture.detectChanges();
+      turnComes(state, 2);
+      await flush(fixture);
+      expect(api.markReactionRolling).not.toHaveBeenCalled();
     });
 
     it('does not mark the window when the app rolls the die, or when the player passes', async () => {

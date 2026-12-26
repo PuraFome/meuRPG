@@ -161,11 +161,6 @@ func (u *undoer) actionSpentBack(ctx context.Context, who playdb.Combatant, ev a
 	if err := u.fallCutsBack(ctx, ev); err != nil {
 		return err
 	}
-	if len(ev.FallCuts) > 0 { // the monk's question about the fall the button closed
-		if err := reopenWindows(ctx, u.c, ev.ClosedWindows); err != nil {
-			return err
-		}
-	}
 	if ev.Resource != "" && who.Kind == kindPlayer {
 		if err := u.spendResourcesBack(ctx, who, ev.Resource, max(ev.PointsSpent, 1)); err != nil {
 			return err

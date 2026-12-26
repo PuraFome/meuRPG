@@ -1,6 +1,7 @@
 package leaktest
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -854,6 +855,76 @@ func TestAHiddenCastersSpikeGrowthAndItsWalkReachNoPlayer(t *testing.T) {
 	requireHolds(t, master.name, "the master's stream", bytesOf(events[master]), []string{z.casterC}) // the stream names the combatant, not the name
 }
 
+// A hidden caster's Web ends a walk across it on its first square: the walker's answer is the one of a walk an unseen
+// creature stops, and no player receives the zone or the caster. The save asked on that square is the walker's to roll, and
+// is all the walker gets of the web.
+func TestAWalkStoppedByAHiddenCastersWebAnswersAsOneStoppedByAnUnseenCreature(t *testing.T) {
+	ctx := t.Context()
+	// walk has Pensantus walk east on its turn, from (3,5) to (10,5), with the hidden caster having done what set says.
+	var watchers map[*person]*streamWatcher
+	walk := func(set func(z *zoneTable)) (*zoneTable, *playv1.MoveCombatantResponse) {
+		t.Helper()
+		z := newZoneTableOf(t, &hiddenCaster{level: 5, spells: []string{"spell:web"}})
+		watchers = z.streamsOf()
+		z.forceMove(z.foeC, casterCol, casterRow+4)
+		if _, err := z.pool.Exec(ctx, `UPDATE combatants SET speed_ft = 200 WHERE id = $1`, z.wizardC); err != nil {
+			t.Fatalf("give the walker room: %v", err)
+		}
+		set(z)
+		z.untilTurn(z.wizardC)
+		res := must(z.ana.combat.MoveCombatant(ctx, rq(&playv1.MoveCombatantRequest{
+			CampaignId: z.campaign, EncounterId: z.enc.GetId(), CombatantId: z.wizardC, IdempotencyKey: newKey(), Col: 10, Row: wizardRow,
+		})))
+		return z, res
+	}
+	z, web := walk(func(z *zoneTable) {
+		z.untilTurn(z.casterC)
+		z.zoneID = z.cast(z.master, z.casterC, "spell:web", 2, 6, 6).GetEncounter().GetZones()[0].GetId()
+	})
+	webStreams := watchers
+	_, creature := walk(func(z *zoneTable) { z.forceMove(z.casterC, 6, wizardRow) })
+	if !web.GetStoppedEarly() {
+		t.Fatal("the web did not stop the walk: the test proves nothing")
+	}
+	web.Encounter, creature.Encounter = nil, nil
+	if !proto.Equal(web, creature) {
+		t.Errorf("the answers differ: %v by the web, %v by the unseen creature", web, creature)
+	}
+	needles := []string{z.casterName, z.caster.GetId(), z.casterC, z.zoneID}
+	requireHolds(t, z.master.name, "the master's combat with the web", z.read(z.master), []string{z.casterC, z.zoneID})
+	for _, p := range []*person{z.ana, z.caio} {
+		if zs := z.zonesOf(p); len(zs) != 0 {
+			t.Errorf("%s reads the zones %v of a hidden caster", p.name, zs)
+		}
+		body := z.read(p)
+		if p == z.ana { // the save asked of her names the area by its id, as every save of an area does
+			body = z.withoutTheAreaOfHerSave(t, body)
+		}
+		requireClean(t, p.name, "the map, the combat and its log with the hidden caster's web", body, needles)
+	}
+	events := z.endAndCollect(webStreams)
+	for _, p := range []*person{z.ana, z.caio} {
+		requireClean(t, p.name, "the stream of the walk the hidden caster's web stopped", bytesOf(events[p]), needles)
+	}
+}
+
+// withoutTheAreaOfHerSave takes the area's id out of the save window Ana is asked, and out of nothing else of the body.
+func (z *zoneTable) withoutTheAreaOfHerSave(t *testing.T, body string) string {
+	t.Helper()
+	id := regexp.MustCompile(`"(effectId|zoneId)": *"` + z.zoneID + `"`)
+	asked := 0
+	for _, w := range must(z.ana.combat.GetEncounter(t.Context(), rq(&playv1.GetEncounterRequest{CampaignId: z.campaign}))).GetEncounter().GetReactionWindows() {
+		if own := jsonOf(w); w.GetKind() == playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE && strings.Contains(body, own) {
+			body = strings.ReplaceAll(body, own, id.ReplaceAllString(own, ""))
+			asked++
+		}
+	}
+	if asked != 1 {
+		t.Fatalf("Ana is asked %d saves, want one: the row proves nothing", asked)
+	}
+	return body
+}
+
 // The master's calls ride a zone's notes (master_light, master_wind, master_breath, master_moonlight, master_webs) and belong to the master alone: the
 // caster's own player, who reads the zone's numbers, and another player get no such note in the raw body of the combat.
 // The line of the cast says zone_laid to the master alone too; the table screen reads no line and no such field.
@@ -919,13 +990,22 @@ func (z *zoneTable) castLine(p *person, spell string) *playv1.CombatLogEntry {
 	return nil
 }
 
-// webCastLines casts Web on a new table, with its area on the map or without it, and returns the line of the cast
-// that each person reads, by name, without the ids and the time.
-func webCastLines(t *testing.T, laid bool) map[string]*playv1.CombatLogEntry {
+// zoneCast is a cast of a spell that takes a list on a map and is placed only when a point lays its zone.
+type zoneCast struct {
+	hero  anaHero
+	spell string
+	slot  int32
+}
+
+// castLinesOf casts the spell on a new table, with its area on the map or without it, and returns the line of the cast that
+// each person reads, by name, without the ids and the time.
+func castLinesOf(t *testing.T, c zoneCast, laid bool) map[string]*playv1.CombatLogEntry {
 	t.Helper()
-	z := newZoneTable(t, false)
+	spell := c.spell
+	c.hero.spells = []string{spell}
+	z := newZoneTableAs(t, nil, c.hero)
 	z.untilTurn(z.wizardC)
-	z.cast(z.ana, z.wizardC, "spell:web", 2, 14, 8, func(r *playv1.CastSpellRequest) {
+	z.cast(z.ana, z.wizardC, spell, c.slot, 14, 8, func(r *playv1.CastSpellRequest) {
 		if !laid {
 			r.Area = nil
 		}
@@ -935,7 +1015,7 @@ func webCastLines(t *testing.T, laid bool) map[string]*playv1.CombatLogEntry {
 	}
 	out := map[string]*playv1.CombatLogEntry{}
 	for _, p := range []*person{z.master, z.ana, z.caio} {
-		line := z.castLine(p, "spell:web")
+		line := z.castLine(p, spell)
 		line.Id, line.ActorId, line.At = "", "", nil
 		out[p.name] = line
 	}
@@ -945,12 +1025,22 @@ func webCastLines(t *testing.T, laid bool) map[string]*playv1.CombatLogEntry {
 }
 
 // A player's line of a cast reads the same, field by field, whether it laid its area on the map or not: zone_laid is
-// the master's. Web is cast on an empty square with a point, and on another table with no point and no target, so no die is
-// rolled. Only the ids and the time differ between two casts. The master's lines differ in zone_laid: the positive control.
+// the master's. Each spell is cast with a point, and on another table with no point and no target, with nobody near, so no
+// die is rolled. Only the ids and the time differ between two casts. The master's lines differ in zone_laid: the positive control.
 func TestAPlayersLineOfACastReadsAlikeWithAndWithoutAZone(t *testing.T) {
+	for _, c := range []zoneCast{
+		{anaHero{class: "class:cleric", level: 5}, "spell:spirit-guardians", 3}, // around the caster
+		{anaHero{class: "class:wizard", level: 5}, "spell:flaming-sphere", 2},   // at a point
+	} {
+		t.Run(c.spell, func(t *testing.T) { checkTheCastLineReadsAlike(t, c) })
+	}
+}
+
+func checkTheCastLineReadsAlike(t *testing.T, c zoneCast) {
+	t.Helper()
 	var with, without map[string]*playv1.CombatLogEntry
-	t.Run("with the area", func(t *testing.T) { with = webCastLines(t, true) })
-	t.Run("without it", func(t *testing.T) { without = webCastLines(t, false) })
+	t.Run("with the area", func(t *testing.T) { with = castLinesOf(t, c, true) })
+	t.Run("without it", func(t *testing.T) { without = castLinesOf(t, c, false) })
 	if !with["Mestre"].GetSpell().GetZoneLaid() {
 		t.Error("the master reads no zone_laid on the cast that laid the area: the row proves nothing")
 	}

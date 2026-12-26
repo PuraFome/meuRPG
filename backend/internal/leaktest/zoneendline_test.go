@@ -14,7 +14,7 @@ import (
 var areaOwner = &hiddenCaster{level: 5, spells: []string{"spell:fog-cloud", "spell:web"}, fixedOrder: true}
 
 // The areas stand south of every combatant, so none hides the owner from a player.
-const areaCol, areaRow = 9, 13
+const endLineCol, endLineRow = 9, 13
 
 // areaEnd is one way an area ends: prepare leaves the table one call from the end, and end makes that call.
 type areaEnd struct {
@@ -33,7 +33,7 @@ var areaEnds = []areaEnd{
 		z.untilTurn(z.foeC)
 		z.untilTurn(z.casterC)
 	}, func(z *zoneTable, _ string) {
-		z.cast(z.master, z.casterC, "spell:web", 2, areaCol, areaRow)
+		z.cast(z.master, z.casterC, "spell:web", 2, endLineCol, endLineRow)
 	}},
 	{"the time", func(z *zoneTable, zoneID string) {
 		if _, err := z.pool.Exec(z.t.Context(), `UPDATE spell_zones SET ends_round = 2 WHERE id = $1`, zoneID); err != nil {
@@ -76,7 +76,7 @@ func areaEndReads(t *testing.T, e areaEnd, hiddenFirst bool) (hidden, removed ma
 	}()
 	z.setHidden(z.casterC, false)
 	z.untilTurn(z.casterC)
-	zoneID := z.cast(z.master, z.casterC, "spell:fog-cloud", 1, areaCol, areaRow).GetEncounter().GetZones()[0].GetId()
+	zoneID := z.cast(z.master, z.casterC, "spell:fog-cloud", 1, endLineCol, endLineRow).GetEncounter().GetZones()[0].GetId()
 	e.prepare(z, zoneID)
 	since := map[*person]int64{}
 	for _, p := range []*person{z.ana, z.caio} {

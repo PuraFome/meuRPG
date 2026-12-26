@@ -11,8 +11,8 @@ import type { Square } from './combat-grid';
  * - Squares are 5 ft; a square is inside when its center is.
  * - A sphere or a cylinder of radius n squares holds every square with dc² + dr² <= n² around the origin square, the
  *   origin included.
- * - A cone, a line and a cube come out of the caster in one of eight directions; the caster's own square is never
- *   inside.
+ * - A cone, a line and a cube of range Self come out of the caster in one of eight directions; the caster's own square
+ *   is never inside. A cube at a distance is centered on a point instead.
  * - The direction toward a square is the server's `Toward`, worked out with integers.
  */
 
@@ -63,7 +63,7 @@ function squaresOf(feet: number): number {
   return Math.max(0, Math.floor(feet / FEET_PER_SQUARE));
 }
 
-/** Whether the area is centered on a point (a sphere or a cylinder) rather than coming out of the caster. */
+/** Whether the area is a circle around its point: a sphere or a cylinder. */
 export function centered(shape: SpellAreaShape): boolean {
   return shape === SpellAreaShape.SPHERE || shape === SpellAreaShape.CYLINDER;
 }
@@ -155,7 +155,7 @@ export function fromCaster(caster: Square, d: Direction, area: AreaShape): Squar
   return [];
 }
 
-/** The squares of a shape centered on a point: a sphere, a cylinder, or a cube (a square a zone lays at a point). */
+/** The squares of a shape centered on a point: a sphere, a cylinder, or a cube at a distance. */
 function fromPoint(origin: Square, area: AreaShape): Square[] {
   if (area.shape === SpellAreaShape.CUBE) {
     return cubeSquares(origin, { dx: 0, dy: 0 }, area.sizeFt);

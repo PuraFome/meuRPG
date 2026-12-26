@@ -231,7 +231,7 @@ func (f *castFlow) fireTrapOnLanding(ctx context.Context, made actionEvent) (any
 	}
 	own, err := th.fireAll(ctx, f.c, eventSpellCast, made, f.cs, *f.landed)
 	if err != nil || own.Trap == nil {
-		return made, err
+		return own, err
 	}
 	f.c.warn = rulewarn.Collector{} // the rules are on the cast's own event: the trap's line has none
 	f.out.hook = th

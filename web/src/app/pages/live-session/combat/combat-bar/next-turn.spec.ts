@@ -206,4 +206,138 @@ describe('NextTurn', () => {
     // Under the button, and the button still passes the turn.
     expect(line?.previousElementSibling?.classList.contains('next')).toBe(true);
   });
+
+  describe('the master acts for a character with something still to make', () => {
+    const label = 'Encerrar o turno de Pensantus';
+    const beam = 'Ainda falta 1 raio de Rajada Mística.';
+    const strikes = 'Ainda faltam 2 golpes de Rajada de Golpes.';
+    const buttons = (el: HTMLElement) =>
+      Array.from(el.querySelectorAll<HTMLButtonElement>('.ask__buttons button'));
+
+    function acting(words: string, pendingNote: string | null = null) {
+      const opened = setup(pendingNote);
+      opened.fixture.componentRef.setInput('label', label);
+      opened.fixture.componentRef.setInput('stillToMake', words);
+      opened.fixture.detectChanges();
+      return opened;
+    }
+
+    function press({ fixture, el }: ReturnType<typeof setup>) {
+      el.querySelector<HTMLButtonElement>('.next')!.click();
+      fixture.detectChanges();
+    }
+
+    it.each([beam, strikes])('asks "%s Encerrar mesmo?", on the safe "Voltar"', async (words) => {
+      const opened = acting(words);
+      const { fixture, el, sent } = opened;
+      press(opened);
+      await fixture.whenStable();
+      expect(el.querySelector('[role="alertdialog"]')?.textContent).toContain(
+        `${words} Encerrar mesmo?`,
+      );
+      expect(buttons(el).map((b) => b.textContent?.trim())).toEqual(['Voltar', label]);
+      expect(document.activeElement).toBe(buttons(el)[0]);
+      expect(sent).toEqual([]);
+      buttons(el)[0].click();
+      fixture.detectChanges();
+      expect(el.querySelector('[role="alertdialog"]')).toBeNull();
+      press(opened);
+      buttons(el)[1].click();
+      expect(sent).toEqual([false]);
+    });
+
+    it('closes on Escape', () => {
+      const opened = acting(beam);
+      press(opened);
+      opened.el
+        .querySelector('[role="alertdialog"]')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      opened.fixture.detectChanges();
+      expect(opened.el.querySelector('[role="alertdialog"]')).toBeNull();
+      expect(opened.sent).toEqual([]);
+    });
+
+    it('names what is left inside the question about the damage, one question only', () => {
+      const opened = acting(beam, 'Falta aplicar 5 de dano');
+      const { fixture, el, sent } = opened;
+      press(opened);
+      expect(el.querySelectorAll('[role="alertdialog"]')).toHaveLength(1);
+      expect(el.querySelector('.ask__title')?.textContent).toContain(
+        'Há dano sem aplicar. Passar o turno mesmo assim?',
+      );
+      const text = el.querySelector('.ask__text')?.textContent;
+      expect(text).toContain('O dano que ficou esperando é descartado.');
+      expect(text).toContain(beam);
+      expect(el.textContent).not.toContain('Encerrar mesmo?');
+      buttons(el)[1].click();
+      fixture.detectChanges();
+      expect(sent).toEqual([true]);
+      expect(el.querySelector('[role="alertdialog"]')).toBeNull();
+    });
+
+    it('has the damage question described by its text, with what is left', () => {
+      const opened = acting(beam, 'Falta aplicar 5 de dano');
+      press(opened);
+      const ask = opened.el.querySelector('[role="alertdialog"]')!;
+      const id = ask.getAttribute('aria-describedby');
+      expect(id).toBeTruthy();
+      expect(opened.el.querySelector(`[id="${id}"]`)?.textContent).toContain(beam);
+    });
+
+    it('closes when the words change', () => {
+      const opened = acting(strikes);
+      press(opened);
+      opened.fixture.componentRef.setInput(
+        'stillToMake',
+        'Ainda falta 1 golpe de Rajada de Golpes.',
+      );
+      opened.fixture.detectChanges();
+      expect(opened.el.querySelector('[role="alertdialog"]')).toBeNull();
+    });
+
+    it('does not decide on old options: a tap waits for them, then asks', () => {
+      const opened = acting('');
+      const { fixture, el, sent } = opened;
+      fixture.componentRef.setInput('settling', true);
+      fixture.detectChanges();
+      press(opened);
+      expect(sent).toEqual([]);
+      expect(el.querySelector('.next')!.getAttribute('aria-busy')).toBe('true');
+      fixture.componentRef.setInput('stillToMake', beam);
+      fixture.componentRef.setInput('settling', false);
+      fixture.detectChanges();
+      expect(el.querySelector('[role="alertdialog"]')?.textContent).toContain(
+        `${beam} Encerrar mesmo?`,
+      );
+      expect(sent).toEqual([]);
+    });
+
+    it('ends the turn once the fresh options leave nothing to make', () => {
+      const opened = acting(beam);
+      const { fixture, sent } = opened;
+      fixture.componentRef.setInput('settling', true);
+      fixture.detectChanges();
+      press(opened);
+      fixture.componentRef.setInput('stillToMake', '');
+      fixture.componentRef.setInput('settling', false);
+      fixture.detectChanges();
+      expect(sent).toEqual([false]);
+    });
+
+    it.each([
+      ['turn', 'g:1'],
+      ['label', 'Próximo turno'],
+    ])('forgets the waiting tap when the %s changes', (input, value) => {
+      const opened = acting('');
+      const { fixture, el, sent } = opened;
+      fixture.componentRef.setInput('settling', true);
+      fixture.detectChanges();
+      press(opened);
+      fixture.componentRef.setInput(input, value);
+      fixture.componentRef.setInput('settling', false);
+      fixture.detectChanges();
+      expect(sent).toEqual([]);
+      expect(el.querySelector('[role="alertdialog"]')).toBeNull();
+    });
+  });
 });

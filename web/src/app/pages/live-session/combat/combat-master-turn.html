@@ -74,7 +74,15 @@
   (answer)="r.answerRider($event)"
   (answered)="r.focusOrder()"
 />
-<app-joint-card [encounter]="e" [info]="r.info()" [busy]="r.busy()" (endPart)="r.endPart($event)" />
+<app-joint-card
+  [encounter]="e"
+  [info]="r.info()"
+  [busy]="r.busy()"
+  [actingId]="r.acting()?.id ?? ''"
+  [actingStillToMake]="r.actingStillToMake()"
+  [actingSettling]="r.actingSettling()"
+  (endPart)="r.endPart($event)"
+/>
 @if (r.queueFirst()) {
   <!-- A window that blocks the table is answered from the first screen: it stands above the card. -->
   <ng-container *ngTemplateOutlet="masterAfter" />

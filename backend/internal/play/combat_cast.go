@@ -540,8 +540,8 @@ func (f *castFlow) placeArea(ctx context.Context) error {
 	if f.call.answering && laysZoneOnMap(f.sp, f.c.enc) { // the answer carries no point to lay it at (ready_spell.go)
 		return badArea("this spell lays a zone on the map, which the answer cannot place")
 	}
-	// On a map, a spell that keeps its area lays it only when the request chooses a point: a cast without one is the
-	// spell as it was before the zones (its targets, its effects), and lays nothing.
+	// On a map, a spell that keeps its area lays it only when the request chooses a point: a cast without one lays
+	// nothing, and is refused when the spell's own data place it at a point.
 	// Without a map there is no point: the cast lays the zone with the listed creatures in it.
 	if theatre := isTheatre(f.c.enc); theatre || f.req.GetOrigin() != nil {
 		f.sp = zonedef.LaidFor(f.sp, f.slotLevel, theatre)

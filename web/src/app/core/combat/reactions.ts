@@ -36,7 +36,8 @@ export function isOpen(w: ReactionWindow): boolean {
 /**
  * A player's question that came to the master (`unanswered`: 10 s without an answer, C8-04). A readied action's window never does: the
  * server flags every window of a player that is 10 s old whenever the combat is sent again (the mark of the map is one such change),
- * but this one keeps its own clock (30 s, then the 2 min of the map) and its own buttons, and the table still waits for the player.
+ * but this one keeps its own buttons, and the table still waits for the player. The automatic pass counts on for a late window of
+ * either kind.
  */
 export function cameToMaster(w: ReactionWindow): boolean {
   return w.unanswered && w.kind !== ReactionKind.READIED;
@@ -88,11 +89,15 @@ function masterOffer(w: ReactionWindow): boolean {
 }
 
 /** The window whose sheet opens by itself for a player: the first they answer that has a prompt of its own (the
- * master's check and the aggressor's saving throw are the master's cards). */
-export function sheetWindow(e: Encounter): ReactionWindow | undefined {
+ * master's check and the aggressor's saving throw are the master's cards). `waits` leaves out the ones that wait. */
+export function sheetWindow(
+  e: Encounter,
+  waits: (w: ReactionWindow) => boolean = () => false,
+): ReactionWindow | undefined {
   return openWindows(e).find(
     (w) =>
       w.forYou &&
+      !waits(w) &&
       !masterOffer(w) &&
       // A feature window and a readied action's have no prompt of their own: their sheets read the trigger and the row.
       (w.prompt.case !== undefined ||

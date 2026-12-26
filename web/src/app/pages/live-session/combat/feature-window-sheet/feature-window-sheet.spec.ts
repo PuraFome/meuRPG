@@ -1,5 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 import { TestBed } from '@angular/core/testing';
+import { timestampFromMs } from '@bufbuild/protobuf/wkt';
+import { vi } from 'vitest';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { Code, ConnectError } from '@connectrpc/connect';
 
@@ -47,6 +49,8 @@ const window = reactionWindow({
   reactorId: 'sal',
   reactorLabel: 'Sálvia',
   reactorIsPlayer: true,
+  openedAt: timestampFromMs(1000),
+  openMs: 0n,
   trigger: {
     actorId: 'z1',
     actorLabel: 'Zumbi 1',
@@ -74,20 +78,32 @@ describe('FeatureWindowSheet (#743, board 743-02)', () => {
   const answerReaction = vi.fn();
   const close = vi.fn();
 
-  function setup(opts: { fail?: boolean; gone?: boolean; reactionUsed?: boolean } = {}) {
+  function setup(
+    opts: {
+      fail?: boolean;
+      gone?: boolean;
+      reactionUsed?: boolean;
+      /** The age of the window at the read, and how long after it the sheet opens. */
+      openMs?: bigint;
+      later?: number;
+    } = {},
+  ) {
+    const asked = opts.openMs
+      ? { ...window, openedAt: timestampFromMs(1000), openMs: opts.openMs }
+      : window;
     const state = new State();
     state.apply(
       encounter({
         combatants: [
           combatant({ id: 'sal', label: 'Sálvia', mine: true, reactionUsed: !!opts.reactionUsed }),
         ],
-        reactionWindows: opts.gone ? [] : [window],
+        reactionWindows: opts.gone ? [] : [asked],
       } as never),
     );
     const data: FeatureWindowSheetData = {
       campaignId: 'c',
       encounterId: 'enc',
-      window,
+      window: asked,
       round: 2,
       load: async () => {
         if (opts.fail) {
@@ -116,6 +132,9 @@ describe('FeatureWindowSheet (#743, board 743-02)', () => {
         { provide: CombatClient, useValue: fakeCombatClient({ answerReaction }) },
       ],
     });
+    if (opts.later) {
+      vi.advanceTimersByTime(opts.later);
+    }
     const fixture = TestBed.createComponent(FeatureWindowSheet);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
@@ -160,6 +179,18 @@ describe('FeatureWindowSheet (#743, board 743-02)', () => {
     expect(flat(el.querySelector('.foot__clock'))).toMatch(
       /^Se você não responder, passa sozinho em \d+ s\.$/,
     );
+  });
+
+  it('counts from the server’s start, also when it opens late or after a reload', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval', 'performance'] });
+    try {
+      const { el } = setup({ openMs: 5000n, later: 15_000 });
+      expect(flat(el.querySelector('.foot__clock'))).toBe(
+        'Se você não responder, passa sozinho em 10 s.',
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('answers USE with the creature chosen and closes', async () => {

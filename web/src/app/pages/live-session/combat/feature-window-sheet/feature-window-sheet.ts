@@ -35,7 +35,8 @@ import {
 import { article } from '../../../../core/format/article';
 import { theName } from '../../../../core/combat/reaction-view';
 import { ownCombatant } from '../../../../core/combat/combat-view';
-import { playerAutoPassText, playerSecondsLeft } from '../../../../core/combat/reaction-autopass';
+import { playerAutoPassText } from '../../../../core/combat/reaction-autopass';
+import { latestWindow, waitSecondsLeft } from '../../../../core/combat/wait-age';
 import { featureWindowView } from '../../../../core/combat/reaction-feature';
 import { ActionKey } from '../../../../core/connect/idempotency';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
@@ -44,6 +45,7 @@ import { ResourcePick } from '../resource-pick/resource-pick';
 import { RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { answerWarned } from '../answer-warned';
+import { givesWayWhenSettled } from '../settled-sheet';
 
 /** How often the prompt's countdown redraws, in ms. */
 const CLOCK_TICK_MS = 1000;
@@ -231,13 +233,14 @@ export class FeatureWindowSheet {
   protected readonly error = signal<{ readonly lead: string; readonly rest: string } | null>(null);
   private readonly key = new ActionKey();
 
-  /** The master's screen passes the window after 30 s without an answer, like any optional reaction. */
-  private readonly openedAt = Date.now();
-  private readonly clock = signal(this.openedAt);
-  private readonly clockTimer = setInterval(() => this.clock.set(Date.now()), CLOCK_TICK_MS);
-  protected readonly autoPass = computed(() =>
-    playerAutoPassText(playerSecondsLeft(this.openedAt, this.clock())),
-  );
+  /** The master's screen passes the window 30 s after its turn: the server's start, counted on the monotonic clock. */
+  private readonly mono = signal(performance.now());
+  private readonly clockTimer = setInterval(() => this.mono.set(performance.now()), CLOCK_TICK_MS);
+  protected readonly autoPass = computed(() => {
+    const w = latestWindow(this.data.state.encounter(), this.data.window);
+    const seconds = waitSecondsLeft(w, this.mono());
+    return seconds === null ? '' : playerAutoPassText(seconds);
+  });
 
   /** The window is no longer in the combat: the time ran out, or the master answered for the player. */
   protected readonly gone = computed(
@@ -257,6 +260,7 @@ export class FeatureWindowSheet {
   });
 
   constructor() {
+    givesWayWhenSettled(this.sheet, this.data.state, () => this.gone());
     inject(DestroyRef).onDestroy(() => clearInterval(this.clockTimer));
     void this.read();
     // The safe answer has the focus, and its ring: the sheet opens for a keyboard-style answer.

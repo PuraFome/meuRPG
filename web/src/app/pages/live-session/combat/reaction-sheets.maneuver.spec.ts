@@ -18,6 +18,7 @@ import { combatant, encounter, reactionWindow } from '../../../core/combat/comba
 import type { AttackSheetData } from './attack-sheet/attack-sheet';
 import type { CombatSheetsContext } from './combat-sheets-context';
 import type { ReactionSheetData } from './reaction-sheet/reaction-sheet-data';
+import { OpportunitySheets } from './opportunity-sheets';
 import { ReactionSheets } from './reaction-sheets';
 
 const sword = create(AttackSchema, {
@@ -67,11 +68,16 @@ function opened(byMaster: boolean): AttackSheetData {
     diceMode: () => DiceMode.PLAYERS_CHOOSE,
     preference: () => DicePreference.APP,
   } as unknown as CombatSheetsContext;
-  new ReactionSheets(ctx, () => undefined).opportunityAttack(offer, sword.key, options, byMaster);
+  new OpportunitySheets(ctx, () => undefined).opportunityAttack(
+    offer,
+    sword.key,
+    options,
+    byMaster,
+  );
   return configs[0].data;
 }
 
-describe('ReactionSheets.opportunityAttack: the maneuver dice', () => {
+describe('OpportunitySheets.opportunityAttack: the maneuver dice', () => {
   it("hands the character's dice to the attack sheet, which sends the reaction with its key", () => {
     const data = opened(false);
     expect(data.maneuverDice).toEqual([strike]);

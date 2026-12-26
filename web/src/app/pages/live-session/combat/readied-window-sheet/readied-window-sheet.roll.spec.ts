@@ -76,6 +76,8 @@ const window = reactionWindow({
   reactorLabel: 'Caio',
   reactorIsPlayer: true,
   forYou: true,
+  openedAt: timestampFromMs(1000),
+  openMs: 0n,
 } as never);
 
 const sleep = create(SpellDetailsSchema, {
@@ -509,8 +511,33 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       expect(flat(document.activeElement)).toContain('Atacar o Zumbi 1');
     });
 
+    it('on a held window, tells a choice once, nothing more after "Voltar", and again on the next touch', async () => {
+      markReactionRolling.mockResolvedValue(marked(undefined));
+      const { el, settle, button } = setup({ second: true, window: { openedAt: undefined } });
+      await settle();
+      const choose = async (i: number) => {
+        el.querySelectorAll<HTMLInputElement>('input[type=radio]')[i].click();
+        await settle();
+      };
+      await choose(1);
+      await choose(0);
+      expect(markReactionRolling.mock.calls).toEqual([['c', 'enc', 'w1']]);
+      button('Atacar o Zumbi 1').click();
+      await settle();
+      markReactionRolling.mockClear();
+      button('Voltar').click();
+      await settle();
+      expect(markReactionRolling.mock.calls).toEqual([['c', 'enc', 'w1', true]]);
+      await choose(1);
+      expect(markReactionRolling.mock.calls.slice(1)).toEqual([['c', 'enc', 'w1']]);
+    });
+
     it('does not restart the one wait: the second visit to step 2 marks again but the clock goes on from the first mark', async () => {
-      const first = { waitBeganAt: timestampFromMs(Date.now() - 48_000), waitedMs: 48_000n };
+      const first = {
+        waitBeganAt: timestampFromMs(Date.now() - 48_000),
+        waitedMs: 48_000n,
+        openMs: 48_000n,
+      };
       // The server keeps the first mark's time, whatever marks come after it.
       markReactionRolling.mockImplementation(async (_c, _e, _w, clear?: boolean) =>
         marked(clear ? undefined : ReactionBusy.DICE, first),
@@ -535,6 +562,7 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
           busy: ReactionBusy.DICE,
           waitBeganAt: timestampFromMs(Date.now() - 29_000),
           waitedMs: 29_000n,
+          openMs: 29_000n,
         },
       });
       await settle();

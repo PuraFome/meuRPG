@@ -29,6 +29,7 @@ import { ResourceClient } from '../../../../core/resources/resources-client';
 import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
 import type { SheetHandle } from '../../../../shared/sheet/sheet-host';
 import { watchGroupSum } from '../attack-sheet/group-sum-follow';
+import { givesReleaseWayToDie, givesWayWhenSettled } from '../settled-sheet';
 import { waitingNow } from '../reaction-queue/master-release-reads';
 import type { ReadiedWindowSheetData } from './readied-window-data';
 import type { ReadiedWindowWait } from './readied-window-wait';
@@ -53,6 +54,8 @@ export interface ReadiedAfterHost {
   readonly target: () => string | undefined;
   /** The server dropped the roll it held: the window takes an answer again, and so does the sheet. */
   readonly giveBack: () => void;
+  /** The window left the combat before any use was sent. */
+  readonly gone: () => boolean;
 }
 
 /** What was known when the use was sent. */
@@ -83,6 +86,19 @@ export class ReadiedAfter {
   readonly follow = new HeldFollow(this.question);
   /** What the release rolled: the attack with its damage, or the cast. */
   readonly result = signal<ReleaseResult | null>(null);
+  /** The question this sheet asked was answered elsewhere and left nothing: only the line that says so is in it. */
+  private readonly leftEmpty = signal(false);
+  /** Nothing of the release is left to answer or roll: the result with no damage to come, or a question gone for good. */
+  private readonly spent = computed(() => {
+    const r = this.result();
+    if (this.busy()) {
+      return false;
+    }
+    if (this.h.stage() === 'result') {
+      return !!r && r.finished() && !r.waiting() && !r.castWaits();
+    }
+    return this.leftEmpty() && !this.question.offer();
+  });
   /** The use was sent and its roll is held for other windows: the window leaving the combat is then the use. */
   readonly useHeld = signal(false);
   /** The roll is out (it waits for other reactions) or its damage is owed: the sheet can be closed. */
@@ -109,6 +125,8 @@ export class ReadiedAfter {
 
   constructor(private readonly h: ReadiedAfterHost) {
     this.release = h.data.asking ?? new ReleaseAsking(h.data.readied, h.data.window);
+    givesWayWhenSettled(h.sheet, h.data.state, () => h.gone() || this.spent());
+    givesReleaseWayToDie(h.sheet, h.data, this.release, h.stage, h.busy);
     inject(DestroyRef).onDestroy(() => (this.destroyed = true));
     effect(() => this.release.inAir.set(h.busy() || this.question.busy()));
     effect(() => {
@@ -285,7 +303,9 @@ export class ReadiedAfter {
       return;
     }
     if (made.length === 0) {
-      if (!asked) {
+      if (asked) {
+        this.leftEmpty.set(true);
+      } else {
         this.h.sheet.close();
       }
       return;

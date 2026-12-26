@@ -2,7 +2,7 @@ package play
 
 import (
 	"context"
-	"fmt"
+	"sync"
 
 	"github.com/jackc/pgx/v5"
 
@@ -11,18 +11,17 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
-// takenInTurn reads the stat block actions the combatant used in the turn that is on (statblock.TakenInTurn).
-func takenInTurn(ctx context.Context, q *playdb.Queries, encounterID, actorID string) (map[string]int, error) {
-	rows, err := q.ListEncounterEvents(ctx, playdb.ListEncounterEventsParams{EncounterID: &encounterID, Limit: logEventLimit})
-	if err != nil {
-		return nil, fmt.Errorf("read what the turn did: %w", err)
-	}
-	return statblock.TakenInTurn(len(rows), func(i int) (string, string, []byte) { return rows[i].ID, rows[i].Kind, rows[i].Payload }, actorID)
+// turnEvents reads the combat's events, newest first, at the first call and once, as statblock reads them.
+func turnEvents(ctx context.Context, q *playdb.Queries, encounterID string) statblock.Events {
+	return sync.OnceValues(func() (statblock.Rows, error) {
+		rows, err := q.ListEncounterEvents(ctx, playdb.ListEncounterEventsParams{EncounterID: &encounterID, Limit: logEventLimit})
+		return statblock.Rows{N: len(rows), At: func(i int) (string, string, []byte) { return rows[i].ID, rows[i].Kind, rows[i].Payload }}, err
+	})
 }
 
 // attacksReplaced is how many attacks of an NPC's Multiattack the steps of its turn took the place of
-// (combat.AttacksReplaced). The events are read for a creature with uneven routines that spent its action, and no other.
-func (s *Service) attacksReplaced(ctx context.Context, tx pgx.Tx, campaignID string, who playdb.Combatant) (int, error) {
+// (combat.AttacksReplaced). events is read for a creature with uneven routines that spent its action, and no other.
+func (s *Service) attacksReplaced(ctx context.Context, tx pgx.Tx, campaignID string, who playdb.Combatant, events statblock.Events) (int, error) {
 	if who.Kind != kindNPC || !who.ActionUsed {
 		return 0, nil
 	}
@@ -38,6 +37,6 @@ func (s *Service) attacksReplaced(ctx context.Context, tx pgx.Tx, campaignID str
 	if !ok || !combat.UnevenRoutines(plan) {
 		return 0, nil
 	}
-	taken, err := takenInTurn(ctx, s.queriesIn(tx), who.EncounterID, who.ID)
+	taken, err := statblock.TakenInTurn(events, who.ID)
 	return combat.AttacksReplaced(plan, taken), err
 }

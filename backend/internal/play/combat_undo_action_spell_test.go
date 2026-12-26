@@ -254,6 +254,12 @@ func TestUndoKindAttackRolledFrenzy(t *testing.T) {
 	w.run(t, "the frenzy attack", nil, func() { a.mustAttack(t, a.bia, e, "Brisa", battleaxe, "Goblin", d20(15)) })
 }
 
+// offerPutBack is what an undone answer of an offer keeps: the moment it was put back, where its wait starts again (RN-31).
+var offerPutBack = slices.Concat(
+	deltaOf("+", "db", "opportunity_offers[#].", `answered_at=set`),
+	deltaOf("-", "db", "opportunity_offers[#].", `answered_at=null`),
+)
+
 // TestUndoKindAttackRolledOfAnOffer: the opportunity attack of an offer (ev.OfferID)
 // spends the reactor's reaction and answers the offer, and the undo makes the offer wait
 // again.
@@ -265,7 +271,7 @@ func TestUndoKindAttackRolledOfAnOffer(t *testing.T) {
 	offer := c.offersOf(t, c.master)[0]
 	w := newUndoWatch(t, c.armed)
 
-	w.run(t, "the attack of the offer", nil, func() {
+	w.run(t, "the attack of the offer", offerPutBack, func() {
 		if _, err := c.offerAttack(t, c.master, "Goblin 1", sword, "Toren", offer.GetId(), d20(15)); err != nil {
 			t.Fatalf("the offer's attack error = %v", err)
 		}
@@ -282,7 +288,7 @@ func TestUndoKindReactionDeclinedOffer(t *testing.T) {
 	offer := c.offersOf(t, c.master)[0]
 	w := newUndoWatch(t, c.armed)
 
-	w.run(t, "declining the offer", nil, func() {
+	w.run(t, "declining the offer", offerPutBack, func() {
 		if err := c.decline(t, c.master, offer.GetId()); err != nil {
 			t.Fatalf("DeclineOpportunity() error = %v", err)
 		}

@@ -158,6 +158,7 @@ async function scanCastingScreens(browser: Browser, colorScheme: 'light' | 'dark
       casterId: enc2.combatants.find((c) => c.label === 'Pensantus')!.id,
       spellKey: 'spell:web',
       slot: { level: 2 },
+      origin: { col: 3, row: 2 },
       targets: [],
       idempotencyKey: crypto.randomUUID(),
     });

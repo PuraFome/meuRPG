@@ -369,9 +369,13 @@ export function masterDamages(
   const own = last ? [] : split.own;
   const { others } = split;
   const labelOf = (id: string) => e?.combatants.find((c) => c.id === id)?.label;
+  const open = openPendingDamages(own);
   return {
     own,
     owed: pendingNote(own, (p) => labelOf(p.attackerId)),
+    /** All that waits of them is the target's reaction. */
+    reactionOnly:
+      open.length > 0 && open.every((p) => p.status === PendingDamageStatus.AWAITING_REACTION),
     otherOwed: othersNote(others, labelOf),
     cards: others.flatMap((o) => o.pendings),
   };

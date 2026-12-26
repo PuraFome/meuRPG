@@ -13,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
+	"github.com/PuraFome/meuRPG/backend/internal/play/autopass"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/waitline"
@@ -245,6 +246,9 @@ func (wv *windowView) opportunityWindow(o playdb.OpportunityOffer, mover, reacto
 	if wv.v.master {
 		pw.Trigger = &playv1.ReactionTrigger{ActorId: mover.ID, ActorLabel: mover.Label, TargetId: reactor.ID, TargetLabel: reactor.Label}
 	}
+	// Its start is when it was made, or put back (answered_at); none while its attack is held. A player's creature passes too.
+	at := autopass.Facts{Kind: autopass.Opportunity, Turn: mustOfferNotBeHeld(wv.ctx, wv.s.queries, wv.d.enc.ID, "", o.ID) == nil, Player: reactor.Kind != kindNPC}.Opened(*cmp.Or(o.AnsweredAt, &o.CreatedAt))
+	pw.OpenedAt, pw.OpenMs = timestampOrNil(at), waitedMs(at, wv.s.now())
 	return pw
 }
 
@@ -358,17 +362,19 @@ func (wv *windowView) window(w playdb.ReactionWindow, reactor *playdb.Combatant,
 	if reactor != nil {
 		out.ReactorId, out.ReactorLabel, out.ReactorIsPlayer = reactor.ID, reactor.Label, reactor.Kind == kindPlayer
 	}
+	if kind == reaction.Readied && answerNow { // its attack's roll held for other windows: not to be answered (nor passed) now
+		held, err := readiedHeld(wv.ctx, wv.s.queries, wv.d.enc.ID, w.ID)
+		if err != nil {
+			return nil, err
+		}
+		answerNow = !held
+	}
+	at := autopass.Facts{Kind: kind, Turn: answerNow, Player: out.ReactorIsPlayer, SecondStep: out.SecondStep, Hidden: mark.Hidden, Quiet: mark.Quiet}.Opened(w.CreatedAt)
+	out.OpenedAt, out.OpenMs = timestampOrNil(at), waitedMs(at, wv.s.now())
 	if wv.v.master {
 		out.AnswerNow = answerNow
 		out.Trigger = wv.trigger(w)
 		out.Unanswered = wv.unanswered(w, reactor)
-		if kind == reaction.Readied && answerNow { // its attack's roll held for other windows: not to be answered (nor passed) now
-			held, err := readiedHeld(wv.ctx, wv.s.queries, wv.d.enc.ID, w.ID)
-			if err != nil {
-				return nil, err
-			}
-			out.AnswerNow = !held
-		}
 	}
 	var err error
 	switch kind {

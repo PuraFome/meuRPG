@@ -1,6 +1,7 @@
 import { RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import { create } from '@bufbuild/protobuf';
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { Code, ConnectError } from '@connectrpc/connect';
 
@@ -65,6 +66,8 @@ const window = reactionWindow({
   reactorLabel: 'Tor',
   reactorIsPlayer: true,
   forYou: true,
+  openedAt: timestampFromMs(1000),
+  openMs: 0n,
 } as never);
 
 describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
@@ -83,6 +86,8 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
       toMap?: ReturnType<typeof vi.fn>;
       moveLeft?: number;
       window?: Record<string, unknown>;
+      /** How long after the read the sheet opens. */
+      later?: number;
       conditions?: string[];
       /** A combat without a map: the options of the longsword ask how far. */
       distances?: boolean;
@@ -191,6 +196,9 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
         },
       ],
     });
+    if (opts.later) {
+      vi.advanceTimersByTime(opts.later);
+    }
     const fixture = TestBed.createComponent(ReadiedWindowSheet);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
@@ -452,6 +460,34 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
       );
     });
 
+    it('tells the server for a window that was held when the sheet opened and is shown now', async () => {
+      const { el, settle, state } = setup({ ...missiles, window: { openedAt: undefined } });
+      await settle();
+      state.apply(
+        encounter({
+          revision: 2,
+          combatants: [
+            combatant({ id: 'tor', label: 'Tor', mine: true, readied: held(missiles.row) }),
+            combatant({ id: 'z1', label: 'Zumbi 1' }),
+          ],
+          reactionWindows: [window],
+        } as never),
+      );
+      await settle();
+      add(el, 'Zumbi 1');
+      await settle();
+      expect(markReactionRolling).toHaveBeenCalledWith('c', 'enc', 'w1');
+    });
+
+    it('tells the server once for a choice made while the window is held', async () => {
+      const { el, settle } = setup({ ...missiles, window: { openedAt: undefined } });
+      await settle();
+      add(el, 'Zumbi 1');
+      add(el, 'Tor');
+      await settle();
+      expect(markReactionRolling.mock.calls).toEqual([['c', 'enc', 'w1']]);
+    });
+
     it('marks it on the first creature ticked of a spell that takes several, and on the first of an attack', async () => {
       const bless = setup({
         row: { kind: ReadiedKind.SPELL, actionKey: 'spell:bless', targetCombatantId: '' },
@@ -602,7 +638,7 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
 
   it('counts the 120 s from the start the server dated, and says it is another device when the player is on the map', async () => {
     const began = timestampFromMs(Date.now() - 48_000);
-    const mine = setup({ window: { waitBeganAt: began, waitedMs: 48_000n } });
+    const mine = setup({ window: { waitBeganAt: began, waitedMs: 48_000n, openMs: 48_000n } });
     await mine.settle();
     expect(flat(mine.el.querySelector('[data-testid=readied-clock]'))).toBe(
       'Se você não responder, passa sozinho em 1 min 12 s.',
@@ -610,7 +646,7 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
     const other = setup({
       toMap: vi.fn(),
       row: { kind: ReadiedKind.MOVE, moveFt: 25, actionNamePt: '' },
-      window: { waitBeganAt: began, waitedMs: 48_000n, rolling: true },
+      window: { waitBeganAt: began, waitedMs: 48_000n, openMs: 48_000n, rolling: true },
     });
     await other.settle();
     expect(flat(other.el.querySelector('[data-testid=readied-clock]'))).toContain(
@@ -618,11 +654,26 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
     );
   });
 
+  it('counts the 30 s from the server’s start, also when it opens late or after a reload', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval', 'performance'] });
+    try {
+      const { el } = setup({
+        window: { openedAt: timestampFromMs(1000), openMs: 5000n },
+        later: 15_000,
+      });
+      expect(flat(el.querySelector('[data-testid=readied-clock]'))).toBe(
+        'Se você não responder, passa sozinho em 10 s.',
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('does not say the map is open elsewhere when the mark is a player choosing targets', async () => {
     const began = timestampFromMs(Date.now() - 48_000);
     const { el, settle } = setup({
       row: { kind: ReadiedKind.ATTACK },
-      window: { waitBeganAt: began, waitedMs: 48_000n, rolling: true },
+      window: { waitBeganAt: began, waitedMs: 48_000n, openMs: 48_000n, rolling: true },
     });
     await settle();
     const clock = flat(el.querySelector('[data-testid=readied-clock]'));

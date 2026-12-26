@@ -304,7 +304,7 @@ func TestHypnoticPatternStopsWalkingAndFlying(t *testing.T) {
 	c := holdCases[3]
 	c.stage = squares{"Águia": {10, 3}, "Bandida": {10, 5}}
 	bandit := a.walkAndFly(t, "Bandida")
-	a.castHold(t, a.ana, e, c, []int{1, 20}, "Águia", "Bandida")
+	a.castHold(t, a.ana, e, c, []int{20, 1}, "Águia", "Bandida") // the saves in the order of the combat: Bandida passes, the eagle fails
 	if got := a.walkAndFly(t, "Águia"); got != [2]int32{} {
 		t.Errorf("the held eagle walks and flies %v ft, want none", got)
 	}

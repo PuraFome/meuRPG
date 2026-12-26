@@ -126,9 +126,8 @@ export class ReadiedAimList implements OnChanges, OnInit {
   readonly busy = input(false);
   /** The readier's own turn options as they were read: the roll step of a released attack or spell reads its bonus, its dice and the mode the server suggests from them (#938). */
   readonly options = model<GetTurnOptionsResponse | null>(null);
-  /** The first time the one answering touches the list (a creature, a dart): the parent tells the table they are choosing. Once. */
+  /** The one answering touched the list (a creature, a dart): the parent tells the table they are choosing, once. */
   readonly touched = output<void>();
-  private told = false;
 
   private readonly api = inject(CombatClient);
   private readonly result = signal<GetTurnOptionsResponse | null>(null);
@@ -194,10 +193,7 @@ export class ReadiedAimList implements OnChanges, OnInit {
     () => new Set((this.encounter()?.combatants ?? []).filter(isCreature).map((c) => c.id)),
   );
   protected touch(): void {
-    if (!this.told) {
-      this.told = true;
-      this.touched.emit();
-    }
+    this.touched.emit();
   }
   protected toggled(pick: ReleasePick, id: string): ReleasePick {
     const plan = this.aim().plan;

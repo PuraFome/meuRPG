@@ -12,20 +12,23 @@ import (
 )
 
 // opportunityReactors lists the combatants that could make an opportunity attack
-// on the mover if it left their reach. exact is the server's own list (who is
-// really offered the attack): hostile to the mover (the other side), placed, not
-// defeated, awake (no incapacitating condition, not down), with the reaction
-// unused, able to attack with it (a creature that may not, may not) and holding
-// a melee attack, whose longest reach is the reach. The callers ask who sees the
-// mover (combat_sight.go) of the reactors a move leaves, after the reach filter. A reactor in the mover's own turn group
-// may react too (the SRD allows reactions on any turn). Not exact is a player's
-// warning in GetMoveOptions: only what the viewer sees (RN-20), so hostile, not
-// defeated, visible, its visible conditions, and a 5 ft reach, never the reaction,
-// the stat block or the vitals of an NPC. tx is the open transaction, or nil for a
-// read.
+// on the mover if it left their reach. exact is the server's own list and the master's
+// warning: hostile to the mover (the other side), placed, not defeated, awake (no
+// incapacitating condition, not down), with the reaction unused, able to attack with it (a
+// creature that may not, may not) and holding a melee attack, whose longest reach is the
+// reach. The callers ask who sees the mover (combat_sight.go) of the reactors a move leaves,
+// after the reach filter. A reactor in the mover's own turn group may react too (the SRD
+// allows reactions on any turn). Not exact is a player's warning in GetMoveOptions: only
+// what the viewer sees (RN-20), so hostile, not defeated, visible, its visible conditions,
+// and a 5 ft reach, never the reaction, the stat block or the vitals of an NPC. A mover that
+// flies with Flyby has no reactor in the exact list, nor in the warning of its own player
+// (another's trait is not theirs to read). tx is the open transaction, or nil for a read.
 func (s *Service) opportunityReactors(ctx context.Context, tx pgx.Tx, campaignID string, cs []playdb.Combatant, mover playdb.Combatant, v *combatViewer, draggedID string) ([]candidate, error) {
 	if (mover.Hidden && !carriesSeenRider(cs, mover)) || mover.Disengaged || !placed(mover) {
 		return nil, nil
+	}
+	if flies, err := s.fliesBy(ctx, tx, campaignID, mover); err != nil || flies && (v.exact() || v.owns(mover)) {
+		return nil, err
 	}
 	known := cs // a player's warning measures a rider with a mount they do not see as its own square (RN-10)
 	if v != nil {
@@ -46,6 +49,18 @@ func (s *Service) opportunityReactors(ctx context.Context, tx pgx.Tx, campaignID
 		}
 	}
 	return out, nil
+}
+
+// fliesBy says the mover is in the air with Flyby (SRD 5.1), so it provokes nobody; a sheet that is not there has no trait.
+func (s *Service) fliesBy(ctx context.Context, tx pgx.Tx, campaignID string, mover playdb.Combatant) (bool, error) {
+	if !bodyOf(mover).InTheAir() {
+		return false, nil
+	}
+	sheet, err := s.bareSheetOf(ctx, tx, campaignID, mover)
+	if connect.CodeOf(err) == connect.CodeNotFound {
+		return false, nil
+	}
+	return sheet.Traits.Flyby, err
 }
 
 // exact says the list of reactors is the server's own (no viewer) or the master's, not a player's warning.

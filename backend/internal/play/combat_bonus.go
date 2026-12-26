@@ -1,6 +1,7 @@
 package play
 
 import (
+	"context"
 	"slices"
 
 	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
@@ -65,6 +66,19 @@ func attackEconomy(attacker playdb.Combatant, sheet link.Sheet, attack link.Atta
 		NoSecondLight: combat.SecondLightWeaponMissing(statblock.LightMelee(sheet)), FrenzyReady: frenzy,
 	}, traitsOf(attack))
 	return bonusAttackEconomy(attacker, kind, castCantrip, perAction)
+}
+
+// loadingEconomy is attackEconomy and, for an attack of the action, the loading property of the weapon.
+func (f *attackFlow) loadingEconomy(ctx context.Context, frenzy bool) (combat.BonusKind, error) {
+	kind, err := attackEconomy(f.attacker, f.sheet, f.attack, frenzy)
+	if err != nil || kind != combat.BonusNone {
+		return kind, err
+	}
+	shots, err := statblock.ShotsInTurn(turnEvents(ctx, f.c.q, f.attacker.EncounterID), f.attacker.ID, f.attacker.AttacksMade)
+	if err == nil && f.sheet.LoadingSpent(f.attack, shots) {
+		err = errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WEAPON_LOADING, "this weapon loads: it shot all it may in this action")
+	}
+	return kind, err
 }
 
 // turnOfAttacks is what combat.AttacksLeft reads of the combatant's turn.

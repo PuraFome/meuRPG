@@ -3,8 +3,9 @@ import { type Combatant, type PendingDamage } from '../../../../gen/meurpg/play/
 import { isRevivify } from '../../../core/revivify/revivify-flow';
 import { openSheet, trackOpen } from '../../../shared/sheet/sheet-host';
 import { SummonSheet, type SummonSheetData } from '../../../shared/summon-sheet/summon-sheet';
-import { AttackSheet, type AttackSheetData } from './attack-sheet/attack-sheet';
-import { attackAriaLabel, attackSheetData } from './attack-sheet/attack-sheet-data';
+import type { AttackSheetData } from './attack-sheet/attack-sheet';
+import { attackSheetData } from './attack-sheet/attack-sheet-data';
+import { openAttackSheet } from './attack-sheet/open-attack-sheet';
 import type { MasterAreaCastData } from './area-cast/master-area-cast-data';
 import {
   type CreatureActionOutcome,
@@ -38,15 +39,17 @@ import {
   liveOptionsOf,
   zoneMoverOf,
 } from './combat-sheets-context';
+import { OpportunitySheets } from './opportunity-sheets';
 import { ReactionSheets } from './reaction-sheets';
 import { ReleaseSheets } from './release-sheets';
 
 /**
  * Every sheet and dialog the combat screen opens for the player or the master. What each is handed is built by pure
  * functions next to the sheet (`attack-sheet-data.ts`, `cast-sheet-data.ts`); this class opens the attack and the cast
- * sheets, and the other sheets live in the classes it builds: `ReactionSheets` (the reactions and the opportunity
- * attacks) and `ActionSheets` (the dialogs of one purpose). It keeps what the screen must know about the attack sheet
- * (a held roll's question waits for it) and the held rolls whose sheet already opened by itself.
+ * sheets, and the other sheets live in the classes it builds: `ReactionSheets` (the reaction windows),
+ * `OpportunitySheets` (the opportunity attacks) and `ActionSheets` (the dialogs of one purpose). It keeps what the screen
+ * must know about the attack sheet (a held roll's question waits for it) and the held rolls whose sheet already opened by
+ * itself.
  */
 export class CombatSheets {
   /** The attack sheet is on screen: it is the one that gets the answer of its own roll. */
@@ -55,8 +58,10 @@ export class CombatSheets {
   readonly inspirationHandled = new Set<string>();
   /** The summon options `GetSummonOptions` lists, as cast refs (the spell and the feature that grants it), read once for the character. */
   private summonSpells: Promise<ReadonlySet<string>> | null = null;
-  /** The sheets that answer a question of the combat: the reactions and the opportunity attacks. */
+  /** The sheets that answer a reaction window. */
   readonly reactions: ReactionSheets;
+  /** The offer of an opportunity attack and the attack that answers it. */
+  readonly opportunities: OpportunitySheets;
   /** The dialogs of one purpose (the door, the conditions, the resources...). */
   readonly actions: ActionSheets;
   /** The map of a readied spell or move released from its window (#857, #856). */
@@ -74,6 +79,9 @@ export class CombatSheets {
       (id) => this.release.open(id),
     );
     this.reactions.onHeld = (holdId) => this.inspirationHandled.add(holdId);
+    this.opportunities = new OpportunitySheets(ctx, (holdId) =>
+      this.inspirationHandled.add(holdId),
+    );
     this.actions = new ActionSheets(ctx);
   }
 
@@ -119,23 +127,11 @@ export class CombatSheets {
 
   /** The attack sheet, at the roll when the target is already named. */
   private openAttack(req: AttackOpen, data: AttackSheetData, target: string | null): void {
+    const sheet = openAttackSheet(this.ctx, req, target ? { ...data, target } : data);
     trackOpen(
       this.attackOpen,
-      openSheet<AttackSheet, AttackSheetData, boolean>(
-        this.ctx.dialog,
-        this.ctx.bottomSheet,
-        AttackSheet,
-        {
-          data: target ? { ...data, target } : data,
-          ariaLabel: attackAriaLabel(
-            data.attack,
-            req.asReaction ?? false,
-            req.who,
-            data.givenUpAttack,
-          ),
-          labelledBy: 'sheet-t',
-        },
-      ),
+      // The monk's throw back is part of the reaction's question, and a held roll's sheet is a question of its own.
+      req.catchWindowId || req.held ? this.ctx.state().questions.hold(sheet) : sheet,
       {
         complete: () => {
           if (req.catchWindowId) {

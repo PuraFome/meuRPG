@@ -6106,7 +6106,9 @@ type WatchGameSessionResponse_EncounterChanged struct {
 	// Its revision after the change. Read again when it is larger than the
 	// one on screen. On a map with the fog of war a player's copy says 0 ("read
 	// it again"): the master's number goes up for everything that happens, and
-	// a player who got it could count the moves out of their sight.
+	// a player who got it could count the moves out of their sight. It says 0
+	// to a player too at the end of a combat that had a map, whose copy may
+	// count ahead of the real number.
 	Revision int32 `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
 	// How the combat is played (RN-25): the same for the whole combat. A screen
 	// that reads the hint of a combat it has not read yet knows at once whether

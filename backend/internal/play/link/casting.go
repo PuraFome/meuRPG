@@ -230,3 +230,16 @@ func (m Maneuver) Fits(applies, skillKey, ability string) bool {
 	}
 	return true
 }
+
+// CantripHit is the automatic line a cantrip made with a weapon adds to a hit: the spell's dice of the
+// character's level with the options' fixed damage, of the spell's damage type. None for another line, or with no dice yet.
+func (a Attack) CantripHit() []combat.Extra {
+	if a.CantripAdds == nil || a.CantripAdds.Hit == nil {
+		return nil
+	}
+	h := a.CantripAdds.Hit
+	return []combat.Extra{{
+		Key: a.CastSpellKey, Source: a.CastSpellKey, DamageType: h.DamageType, Count: h.Count, Sides: h.Sides, Flat: a.CantripAdds.HitBonus,
+		Auto: true, Selected: true, Available: true,
+	}}
+}

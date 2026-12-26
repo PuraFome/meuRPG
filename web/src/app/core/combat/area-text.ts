@@ -43,14 +43,18 @@ export function theSpell(name: string): string {
 }
 
 /**
- * The step's title: "Para onde?" for a direction; for a point, "Onde ela aparece" when the area stays on the map
- * (`keeps_area`), else "Onde ela explode".
+ * The step's title: "Para onde?" for a direction; for a point, "Onde ela aparece" for a cube or an area that stays on
+ * the map (`keeps_area`), else "Onde ela explode".
  */
-export function stepOneTitle(placement: AreaPlacement, keepsArea: boolean): string {
+export function stepOneTitle(
+  placement: AreaPlacement,
+  keepsArea: boolean,
+  shape: SpellAreaShape | undefined,
+): string {
   if (placement === AreaPlacement.DIRECTION) {
     return 'Para onde?';
   }
-  return keepsArea ? 'Onde ela aparece' : 'Onde ela explode';
+  return keepsArea || shape === SpellAreaShape.CUBE ? 'Onde ela aparece' : 'Onde ela explode';
 }
 
 /** "Confirmar local" or "Confirmar direção". */
