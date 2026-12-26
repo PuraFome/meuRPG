@@ -435,6 +435,8 @@ The violation is `table_spell.effect.modifiers[1].value` and the like.
 The spell editor of the web app builds its body from its own draft (`spell-draft.ts`), and the effect has two blocks that write it side by side.
 "Deixa um efeito nos alvos" (`spell-effect-draft.ts`, `spell-effect.ts`) edits every modifier but the next-hit one: seven kinds of change, "Em quem fica", the conditions, the aura, who sees it and the label.
 "Efeito no próximo golpe" (`hit-effect-draft.ts`) edits only the `weapon_hit_damage` modifier, and `spellEffect` writes it last, after the first block's modifiers, so the paths of that block's refusals keep their index.
+Its row "Vale também em ataque de magia" is drawn under the four cards only while the marked target is chosen.
+The draft keeps the tick under the other triggers, and `hitToModifier` sends `spell_attacks` only with the marked target (`countsSpellAttacks`, which the texts read too).
 With only the second block on, the stored effect's `applies`, audience and label go on carrying it; a modifier kind neither block offers goes back untouched.
 The editor has no call to tag a draft, so it writes the card's labels itself (`rowTags`), kept equal to `rules.EffectTagsPT` by a table of cases on each side.
 A zone is still kept as it was loaded; saving a spell in the editor replaces the body, so a zone written through the API stays only as the draft carried it.
@@ -474,4 +476,5 @@ A spell with this modifier works only in a combat: casting it outside one is ref
 `TestTableSpellWeaponHitDamageIsReadFromTheMessage`, `TestTableSpellHitTriggersAreReadOneByOne`, `TestTableSpellHitConditionDurationsAreReadOneByOne` and `TestSpellAttacksOfAHitModifierReachesTheRules` pin the copy.
 The spell page of a player reads it through `readHit` (`core/content/hit-effect-read.ts`): the section "Efeito no próximo golpe" with the damage, the save and who sees it.
 The preview line says it as "Em cada golpe com arma no alvo marcado: +1d6 do tipo da arma, enquanto durar.".
+With `spell_attacks` on the marked target it says "Em cada golpe com arma ou ataque de magia no alvo marcado: +1d6 do tipo do ataque, enquanto durar.".
 The play side is in [Lasting effects](play/lasting-effects.md#the-damage-a-spell-adds-to-the-casters-hits).
