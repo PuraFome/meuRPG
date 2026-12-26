@@ -35,11 +35,11 @@ let nextWhy = 0;
   imports: [MatButtonModule, MatIconModule],
   template: `
     @if (asking()) {
-      <div class="ask" role="alertdialog" aria-labelledby="next-title">
+      <div class="ask" role="alertdialog" aria-labelledby="next-title" aria-describedby="next-text">
         <p class="ask__title" id="next-title">
           {{ healing() ? 'Há cura sem rolar' : 'Há dano sem aplicar' }}. Passar o turno mesmo assim?
         </p>
-        <p class="ask__text">
+        <p class="ask__text" id="next-text">
           {{ healing() ? 'A cura que ficou esperando é descartada.' : 'O dano que ficou esperando é descartado.' }}
           @if (stillToMake()) {
             <br />{{ stillToMake() }}
@@ -180,6 +180,18 @@ let nextWhy = 0;
         --mat-button-filled-container-height: 48px;
         flex: 1 1 0;
         min-width: max-content;
+      }
+
+      // "Encerrar o turno de …" with a long name takes its own row and wraps inside the box.
+      .ask__end {
+        flex: 1 1 auto;
+        min-width: 0;
+        max-width: 100%;
+        height: auto;
+        min-height: 48px;
+        padding-block: 6px;
+        white-space: normal;
+        overflow-wrap: anywhere;
       }
 
       .ask__go {

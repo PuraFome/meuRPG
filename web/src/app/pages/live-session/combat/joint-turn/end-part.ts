@@ -74,6 +74,15 @@ import { MatIconModule } from '@angular/material/icon';
       --mat-button-outlined-label-text-color: var(--mr-ink);
     }
 
+    // Words with a long name ("Encerrar a parte do …") wrap inside the box instead of sticking out of it.
+    .btn:not(.btn--back) {
+      height: auto;
+      min-height: 48px;
+      padding-block: 6px;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
     // The two answers: stacked on a phone, side by side from a tablet, never wider than a button needs.
     .ask__buttons {
       display: grid;

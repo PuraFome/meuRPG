@@ -41,6 +41,8 @@ export type CombatMasterTurnReads = Pick<
   | 'actCardTitle'
   | 'actFor'
   | 'acting'
+  | 'actingSettling'
+  | 'actingStillToMake'
   | 'actingShapes'
   | 'answerReveal'
   | 'answerRider'
