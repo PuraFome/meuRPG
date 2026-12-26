@@ -252,7 +252,7 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   The NPC card puts the duplicates' line before the formula and shows no "contra CA" when a duplicate was struck.
   The cast sheet's result lists each ray against duplicates in two lines.
   A damage the app rolled that has more than the spell's own dice (a spell's hit effect, a die of the table's options) lists one line for each part in the cast result, as the attack sheet does ("Foco Ardente 1d8 (7) = 7"), so the dice written add up to the total of the roll (a save then halves it); every target of one roll lists the same parts, and with rays each hit shows its own.
-  The big line and the dice tray call the sum by a damage type only when every part that counts has it ("9 de fogo"), and else "9 de dano".
+  The big line of the cast sheet calls the sum by a damage type only when every part that counts has it ("9 de fogo"), and else "9 de dano"; its dice tray names the type in the same case, and else none.
   A typed roll the server refuses for want of that die shows the danger notice "O alvo tem reflexos: digite também o d20 dos reflexos. Nada foi gasto.", then the notice and the field, which takes the focus; the numbers typed stay.
   A reader who may not read the effect gets no label, notice or field, and an attack that went to a duplicate reads as an ordinary miss ("Errou").
 - **Arma Mágica** (both cast sheets): once a bearer is chosen, "Qual arma?" under the targets is a radio group of choice cards (`app-weapon-picker`); a weapon that cannot take the spell is off with "Esta arma não pode receber a magia".

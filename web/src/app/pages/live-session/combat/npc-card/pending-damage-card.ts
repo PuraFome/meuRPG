@@ -283,7 +283,7 @@ function takeOutOf(p: PendingDamage) {
     : { removable, noTakeOut: '' };
 }
 
-/** One typed field for each part when the dice come in more than one, else none (one `typed_sum`). */
+/** The typed fields of the parts (`splitFields`); none when only the damage's own dice are rolled (one `typed_sum`). */
 function typedByPart(p: PendingDamage) {
   const parts = weaponAlone(p.attackKey ?? '', p.parts ?? []);
   const flat = partsFlat(parts);

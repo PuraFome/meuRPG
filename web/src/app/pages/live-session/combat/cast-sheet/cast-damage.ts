@@ -68,7 +68,7 @@ export class CastDamage {
   readonly groups = computed(() => rollGroups([...this.pendings().values()]));
   readonly owed = computed(() => this.groups().length > 0);
   private readonly parts = computed(() => this.groups()[0]?.[0]?.parts ?? []);
-  /** One field for each part of the first group when it has more than one dice part; else empty. */
+  /** The fields of the first group's parts (`splitFields`); empty when only the damage's own dice are rolled. */
   readonly fields = computed(() => splitFields(this.parts()));
   readonly flat = computed(() => partsFlat(this.parts()));
   /** One key per damage roll of a pending (its die): the same die again is a retry, another die a new request. */
