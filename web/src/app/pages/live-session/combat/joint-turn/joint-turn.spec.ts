@@ -228,6 +228,38 @@ describe('EndPart', () => {
   });
 });
 
+describe('EndPart: a tap while the options are read again', () => {
+  function settlingPart() {
+    const fixture = TestBed.createComponent(EndPart);
+    const ended: number[] = [];
+    const asked: boolean[] = [];
+    fixture.componentInstance.endPart.subscribe(() => ended.push(1));
+    fixture.componentInstance.asked.subscribe((open) => asked.push(open));
+    fixture.componentRef.setInput('settling', true);
+    fixture.detectChanges();
+    (fixture.nativeElement as HTMLElement).querySelector('button')!.click();
+    TestBed.tick();
+    return { fixture, ended, asked };
+  }
+
+  it('asks once they are fresh, and ends nothing by itself', () => {
+    const { fixture, ended, asked } = settlingPart();
+    expect(asked).toEqual([]);
+    fixture.componentRef.setInput('settling', false);
+    TestBed.tick();
+    expect(asked).toEqual([true]);
+    expect(ended).toEqual([]);
+  });
+
+  it('drops the kept tap with the component', () => {
+    const { fixture, ended, asked } = settlingPart();
+    fixture.destroy();
+    TestBed.tick();
+    expect(asked).toEqual([]);
+    expect(ended).toEqual([]);
+  });
+});
+
 describe('EndPart: the attacks of the action still to make', () => {
   function question(inputs: Record<string, unknown>) {
     const fixture = TestBed.createComponent(EndPart);

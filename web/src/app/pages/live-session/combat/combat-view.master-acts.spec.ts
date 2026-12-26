@@ -369,6 +369,19 @@ describe('the master ends a part in a joint turn of two players', () => {
     expect(turnsEnded).toEqual([]);
   });
 
+  it('names the beam, not the attack, when both are still to make', async () => {
+    const acted = group(['p', 'b'], {
+      combatants: [pensantus({ actionUsed: true }), brisa, goblin],
+    });
+    const { fixture, el } = await mount(acted, { attacks: [beam], attacksLeft: 1 });
+    button(el, 'Agir por Pensantus')!.click();
+    await settle(fixture);
+    button(card(el), end)!.click();
+    await settle(fixture);
+    expect(plain(question(el)?.textContent)).toContain('Ainda falta 1 raio de Rajada Mística.');
+    expect(plain(question(el)?.textContent)).not.toContain('desta ação');
+  });
+
   it("never says another's attacks: with an NPC's options on screen it asks nothing of them", async () => {
     const acted = [pensantus({ actionUsed: true }), brisa, goblin];
     const { fixture, el, state, turnsEnded } = await mount(
