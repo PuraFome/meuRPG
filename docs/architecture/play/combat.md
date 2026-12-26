@@ -358,6 +358,7 @@ A read that began before one of those events, or before an answer to a call was 
 A read that fails is retried once 1.5 s later; after that the next stream event or reconnection reads it.
 The "Alvo" of an NPC's attack (`NpcCard`, `defaultTarget`) starts on a hostile creature (hostile: the party against the enemies by `side`).
 Among those the attack can target, one in reach comes first, then one that stands (not down, dying, stable, dead or defeated).
+Who has fallen is read from the combat (`Combatant.state` and `defeated`), for every creature: the target list has no state for a player's character.
 Then comes one `beside` (a combat without a map), then the nearest, then the list's order.
 An ally is proposed only when no hostile creature exists.
 The proposal follows the NPC when it moves (`AttackAim`).

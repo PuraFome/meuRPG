@@ -1,6 +1,7 @@
 import {
   AttackOutcome,
   type AttackRoll,
+  type Combatant,
   CombatantSide,
   CombatantState,
   type Encounter,
@@ -165,42 +166,53 @@ export function isHostile(of: CombatantSide, to: CombatantSide): boolean {
   );
 }
 
-/** A creature that is out of the fight or at 0 hit points: it does not stand. */
-export function isFallen(target: TargetInReach): boolean {
-  return isDown(target) || isDead(target) || target.state === CombatantState.DEFEATED;
+/** A creature that is out of the fight or at 0 hit points: it does not stand. Read from the combat, never from the
+ * target list, which carries no state for a player's character. */
+export function isFallen(c: Pick<Combatant, 'state' | 'defeated'>): boolean {
+  return isDown(c) || isDead(c) || c.state === CombatantState.DEFEATED;
+}
+
+/** What the default asks of the combat about a creature of the list, by its id. */
+export interface CombatFacts {
+  readonly isFoe: (combatantId: string) => boolean;
+  readonly isFallen: (combatantId: string) => boolean;
 }
 
 /** In reach, then standing, then beside (a combat without a map), then nearest (no distance is farthest). */
-function byPreference(a: TargetInReach, b: TargetInReach): number {
-  return (
+function byPreference(fallen: CombatFacts['isFallen']) {
+  return (a: TargetInReach, b: TargetInReach): number =>
     Number(a.tooFar) - Number(b.tooFar) ||
-    Number(isFallen(a)) - Number(isFallen(b)) ||
+    Number(fallen(a.combatantId)) - Number(fallen(b.combatantId)) ||
     Number(b.beside) - Number(a.beside) ||
-    (a.distanceFt ?? Number.MAX_SAFE_INTEGER) - (b.distanceFt ?? Number.MAX_SAFE_INTEGER)
-  );
+    (a.distanceFt ?? Number.MAX_SAFE_INTEGER) - (b.distanceFt ?? Number.MAX_SAFE_INTEGER);
 }
 
 /** The best of `targets`, the list's order among equals; one the attack cannot target only when there is no other. */
-function preferred(targets: readonly TargetInReach[]): string | undefined {
+function preferred(
+  targets: readonly TargetInReach[],
+  fallen: CombatFacts['isFallen'],
+): string | undefined {
   const open = targets.filter((t) => !t.untargetable);
-  return [...(open.length > 0 ? open : targets)].sort(byPreference)[0]?.combatantId;
+  return [...(open.length > 0 ? open : targets)].sort(byPreference(fallen))[0]?.combatantId;
 }
 
 /**
  * The creature an attack starts aimed at: a hostile one (a player's character, for an NPC), in the order of `byPreference`;
  * never an ally, unless no hostile creature exists, and then one of the others in the same order, the attacker itself
  * (`attackerId`: a spell attack lists it) only when it is the only one left.
- * `isFoe` says whether the creature with that id is hostile to the attacker. The list itself keeps the server's order.
+ * `facts` says whether the creature with that id is hostile to the attacker and whether it has fallen. The list itself
+ * keeps the server's order.
  */
 export function defaultTarget(
   targets: readonly TargetInReach[],
-  isFoe: (combatantId: string) => boolean,
+  facts: CombatFacts,
   attackerId = '',
 ): string {
+  const best = (some: readonly TargetInReach[]) => preferred(some, facts.isFallen);
   return (
-    preferred(targets.filter((t) => isFoe(t.combatantId))) ??
-    preferred(targets.filter((t) => t.combatantId !== attackerId)) ??
-    preferred(targets) ??
+    best(targets.filter((t) => facts.isFoe(t.combatantId))) ??
+    best(targets.filter((t) => t.combatantId !== attackerId)) ??
+    best(targets) ??
     ''
   );
 }

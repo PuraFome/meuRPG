@@ -5,7 +5,12 @@ import type {
   Encounter,
   TargetInReach,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
-import { defaultTarget, isFallen, isHostile } from '../../../../core/combat/attack-flow';
+import {
+  type CombatFacts,
+  defaultTarget,
+  isFallen,
+  isHostile,
+} from '../../../../core/combat/attack-flow';
 
 /** What the card knows when it picks a target: the attack's list, the combat and the one on turn. */
 export interface AimSources {
@@ -50,9 +55,20 @@ export class AttackAim {
           .map((c) => c.id),
       );
     });
+    /** Those that do not stand. The list says nothing of a player's character, so the combat says it for every one. */
+    const fallenIds = computed(
+      () =>
+        new Set(
+          this.from
+            .encounter()
+            .combatants.filter(isFallen)
+            .map((c) => c.id),
+        ),
+    );
     effect(() => {
       const targets = this.from.targets();
       const foes = foeIds();
+      const fallen = fallenIds();
       const made = this.from.made();
       untracked(() => {
         // From above 0 back to 0. A 0 that stays is a roll whose options are not read again yet.
@@ -66,12 +82,17 @@ export class AttackAim {
           return;
         }
         this.pickedByHand = false;
-        const next = defaultTarget(targets, (id) => foes.has(id), this.from.subject().id);
+        const facts: CombatFacts = {
+          isFoe: (id) => foes.has(id),
+          isFallen: (id) => fallen.has(id),
+        };
+        const next = defaultTarget(targets, facts, this.from.subject().id);
         this.held &&=
           !!listed &&
           this.keeps(
             listed,
             targets.find((t) => t.combatantId === next),
+            facts.isFallen,
           );
         if (!this.held && next !== current) {
           this.id.set(next);
@@ -82,9 +103,13 @@ export class AttackAim {
   }
 
   /** Whether the target rolled at stays, with `best` the default's choice now. */
-  private keeps(held: TargetInReach, best: TargetInReach | undefined): boolean {
-    const reachesAnother = !!best && !best.tooFar && !isFallen(best);
-    return !held.untargetable && !isFallen(held) && !(held.tooFar && reachesAnother);
+  private keeps(
+    held: TargetInReach,
+    best: TargetInReach | undefined,
+    fallen: CombatFacts['isFallen'],
+  ): boolean {
+    const reachesAnother = !!best && !best.tooFar && !fallen(best.combatantId);
+    return !held.untargetable && !fallen(held.combatantId) && !(held.tooFar && reachesAnother);
   }
 
   /** The server accepted an attack roll of `attackerId` at `targetId`; one that is no longer shown is not held. */
