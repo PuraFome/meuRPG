@@ -1200,8 +1200,8 @@ func (s *Service) hitParts(ctx context.Context, c *combatTx, campaignID string, 
 	return kept, c.q.SetPendingDamageParts(ctx, playdb.SetPendingDamagePartsParams{ID: pendingID, Parts: kept})
 }
 
-// storeBonusParts stores the parts of a spell attack's hit with more than its own dice: its own, then a damage of
-// another type, a die of the table's options or of a spell left on the caster's hits. It gives them as stored.
+// storeBonusParts stores the parts of a spell's damage (an attack's hit or a save's) with more than its own dice: its own,
+// then a damage of another type, a die of the table's options or of a spell left on the caster. It gives them as stored.
 func storeBonusParts(ctx context.Context, c *combatTx, attack link.Attack, bonus int, pendingID string, dies []partRecord) ([]byte, error) {
 	adds := cantripParts(attack, dies)
 	if len(adds) == 0 {

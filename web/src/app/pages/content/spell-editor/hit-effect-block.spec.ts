@@ -427,7 +427,8 @@ describe('HitEffectBlock (#577)', () => {
       const issues = (p: string) => (p.endsWith('.spell_attacks') ? ['Só no alvo marcado.'] : []);
       const el = setup({ hit: marked(), issuesOf: issues });
       expect(box(el).getAttribute('aria-invalid')).toBe('true');
-      expect(text(el)).toContain('Só no alvo marcado.');
+      const id = box(el).getAttribute('aria-describedby')!;
+      expect(text(el.querySelector(`[id="${id}"]`)!)).toContain('Só no alvo marcado.');
     });
 
     it("calls the empty damage type the attack's while ticked, and the weapon's otherwise", () => {

@@ -81,6 +81,37 @@ describe('the dice of a cast result', () => {
     ]);
   });
 
+  describe('a save spell on two targets, one roll for both', () => {
+    const faces = { diceCount: 3, diceSides: 6, faces: [2, 2, 2] };
+    const roll = { ...faces, total: 11 };
+    const parts = [
+      part({ partKey: 'weapon', labelPt: 'Mãos Flamejantes', ...faces, sum: 6 }),
+      part({ ...tableDie(), faces: [5], sum: 5 }),
+    ];
+    const shared = { roll, castId: 'cast', damageTypeKey: 'damage-type:fire', amount: 11 };
+    const listed = ['Mãos Flamejantes 3d6 (2, 2, 2) = 6', 'Foco Ardente 1d8 (5) = 5'];
+    const sibling = (over: Record<string, unknown> = {}) =>
+      rolled('p2', [], { ...shared, ...over });
+
+    it('lists the parts on both', () => {
+      expect(linesOf(rolled('p1', parts, shared), sibling())).toEqual([listed, listed]);
+    });
+
+    it('lists the roll, not the half, on the one that passed its save', () => {
+      const half = sibling({ half: true, amount: 5 });
+      expect(linesOf(rolled('p1', parts, shared), half)).toEqual([listed, listed]);
+    });
+
+    it.each([
+      ['whose parts add up to another number', { roll: { ...faces, total: 12 } }],
+      ['of another cast', { castId: 'other' }],
+      ['with no cast, as a ray', { castId: '' }],
+      ['of another damage type', { damageTypeKey: 'damage-type:cold' }],
+    ])('keeps the formula of a damage %s', (_, over) => {
+      expect(linesOf(rolled('p1', parts, shared), sibling(over))[1]).toHaveLength(1);
+    });
+  });
+
   it('keeps the formula of a damage with no other part', () => {
     const one = rolled('p1', [spellPart], {
       roll: { diceCount: 2, diceSides: 6, faces: [5, 4], total: 9 },
