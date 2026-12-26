@@ -1,7 +1,6 @@
 import { expect, type Locator } from '@playwright/test';
 import { test } from './diagnostics';
 
-import { pickChoice } from './casting-support';
 import { beginAttackCombatRPC, combatRPC, passTurnsToAndWait, pensantusCasting, tableForCombat } from './combat-support';
 import { createEntryRPC, hitSpellBody, spellBody } from './content-support';
 import { endOpenSessionRPC, openSessionPage } from './live-session-support';
@@ -72,7 +71,7 @@ test(
       await p.getByRole('button', { name: 'Conjurar Selo de Penumbra' }).click();
       const marking = p.getByRole('dialog', { name: 'Conjurar Selo de Penumbra' });
       await viaTargetList(p, marking);
-      await pickChoice(marking, 'Goblin 1');
+      await marking.locator('label', { hasText: 'Goblin 1' }).click();
       await marking.getByRole('button', { name: 'Conjurar Selo de Penumbra' }).click();
       await p.getByRole('dialog', { name: 'Você conjurou Selo de Penumbra' }).getByRole('button', { name: 'Voltar à sua vez' }).click();
       await openActionTab(p, 'Ataques');
@@ -106,7 +105,7 @@ test(
       await p.getByRole('button', { name: 'Conjurar Farpa de Breu' }).click();
       const casting = p.getByRole('dialog', { name: 'Conjurar Farpa de Breu' });
       await viaTargetList(p, casting);
-      await pickChoice(casting, 'Goblin 1');
+      await casting.locator('label', { hasText: 'Goblin 1' }).click();
       await p.getByRole('button', { name: 'Digitar o resultado' }).click();
       await p.getByLabel(/Role 1d20 para Farpa de Breu/).fill('15');
       await p.getByRole('button', { name: 'Confirmar 15' }).click();
