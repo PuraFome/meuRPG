@@ -109,8 +109,9 @@ const (
 	// spell's or feature's aura, never chosen as a modifier.
 	ModifierAura = "aura"
 	// ModifierWeaponHitDamage adds weapon damage to a hit of the caster, as Trigger says: Dice of Die (more
-	// per slot level above the spell's own, up to MaxDice), of DamageType (empty: the weapon's own), and
-	// optionally a Save of the target that a fail answers with OnFailConditions. It reads no other field.
+	// per slot level above the spell's own, up to MaxDice), of DamageType (empty: the type of the attack), and
+	// optionally a Save of the target that a fail answers with OnFailConditions. With SpellAttacks, the
+	// marked_target one rides on spell attack hits too. It reads no other field.
 	ModifierWeaponHitDamage = "weapon_hit_damage"
 	// ModifierOnMoveDamage is damage the creature takes the next time it moves on its own, once: Dice of Die,
 	// of DamageType. Only a weapon attack cantrip with on_move puts it, on whoever it hits; it is never chosen as
@@ -249,7 +250,7 @@ type EffectModifier struct {
 	Claim     int  `json:"claim,omitempty"`
 	Unclaimed bool `json:"unclaimed,omitempty"`
 	// Trigger is a HitTrigger* constant; with Die (d4 to d12), Dice, PerSlotDice, MaxDice, DamageType (an SRD
-	// damage type key, empty is the weapon's), Save (an ability key) and OnFailConditions (SRD condition keys,
+	// damage type key, empty is the attack's, weapon or spell), Save (an ability key) and OnFailConditions (SRD condition keys,
 	// only with a Save) these are the fields of ModifierWeaponHitDamage.
 	Trigger          string   `json:"trigger,omitempty"`
 	Dice             int      `json:"dice,omitempty"`
@@ -261,6 +262,9 @@ type EffectModifier struct {
 	// ConditionDuration is how long the conditions of a failed Save last: ConditionDurationNextTurn (also unset) or
 	// ConditionDurationSpellEnd. Only with a Save.
 	ConditionDuration string `json:"condition_duration,omitempty"`
+	// SpellAttacks, on a marked_target ModifierWeaponHitDamage only, puts the damage on the caster's spell attacks
+	// that roll to hit and hit the marked creature too; a spell with a saving throw never takes it.
+	SpellAttacks bool `json:"spell_attacks,omitempty"`
 }
 
 // EffectDuration is how long an effect lasts.
@@ -929,6 +933,9 @@ func checkModifier(m EffectModifier) error {
 	}
 	if len(m.SaveAbilities) > 0 && m.Kind != ModifierRollBonus {
 		return modifierField("save_abilities", "only roll_bonus takes save_abilities")
+	}
+	if m.SpellAttacks && m.Kind != ModifierWeaponHitDamage {
+		return modifierField("spell_attacks", "only the marked_target weapon_hit_damage takes spell_attacks")
 	}
 	if check, ok := modifierChecks[m.Kind]; ok {
 		return check(m)

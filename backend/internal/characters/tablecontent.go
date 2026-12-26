@@ -819,6 +819,7 @@ func tableSpellEffectOf(m *rulesv1.TableSpellEffect) *rules.TableSpellEffect {
 			MaxDice: int(x.GetMaxDice()), DamageType: x.GetDamageType(), Save: x.GetSave(), OnFailConditions: x.GetOnFailConditions(),
 			ConditionDuration: enumOrUnknown(hitConditionDurationOf, x.GetConditionDuration()),
 			ValueAbility:      x.GetValueAbility(), ValueMin: int(x.GetValueMin()), ExceptSource: x.GetExceptSource(),
+			SpellAttacks: x.GetSpellAttacks(),
 		}
 		for _, r := range x.GetAppliesTo() {
 			w := enumOrUnknown(effectRollOf, r)

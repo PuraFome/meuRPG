@@ -35,6 +35,9 @@ func checkWeaponHitDamage(m EffectModifier) error {
 	if !slices.Contains(hitTriggers, m.Trigger) {
 		return modifierField("trigger", "weapon_hit_damage needs a trigger: next_hit, next_melee_hit, each_hit or marked_target")
 	}
+	if m.SpellAttacks && m.Trigger != HitTriggerMarkedTarget {
+		return modifierField("spell_attacks", "spell_attacks goes with the trigger marked_target only")
+	}
 	if !slices.Contains(hitDice, m.Die) {
 		return modifierField("die", "weapon_hit_damage rolls a d4, d6, d8, d10 or d12")
 	}
