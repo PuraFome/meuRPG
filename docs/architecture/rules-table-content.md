@@ -898,13 +898,15 @@ Its fields are the modifier's own:
 | `dice` | The dice at the spell's own slot level, 1 to 10 | `dice`: out of range |
 | `per_slot_dice` | The dice added for each slot level above the spell's own, 0 to 5 | `per_slot_dice`: out of range |
 | `max_dice` | The most dice there are at any slot, from `dice` to 20; 0 is no limit | `max_dice`: below `dice` or above 20, or negative |
-| `damage_type` | An SRD damage type key; unset is the weapon's | `damage_type`: not an SRD damage type |
+| `damage_type` | An SRD damage type key; unset is the type of the attack, weapon or spell | `damage_type`: not an SRD damage type |
 | `save` | The ability (`str` to `cha`) of the target's saving throw against the hit | `save`: not an ability |
 | `on_fail_conditions` | SRD condition keys a failed save gives, each once, 1 to 8 | `on_fail_conditions`: a save with none, a list without a `save`, more than 8, an unknown or repeated key (at `[i]`) |
 | `condition_duration` | `next_turn` (the default: until the end of the target's next turn) or `spell_end` | `condition_duration`: unknown, or without a `save` |
+| `spell_attacks` | `marked_target` only: spell attacks that roll to hit and hit the marked creature carry the damage too; a spell with a saving throw never does; false is weapon hits only | `spell_attacks`: true with any other `trigger` |
 
 - **A field of another kind is refused at that field.**
   `weapon_hit_damage` reads no `sign`, `value`, `applies_to`, `skill`, `abilities`, `conditions`, `except_source`, `once`, `choose`, `from_caster`, `allowed`, `max_weapon_attacks`, `resistance_kind`, `damage_types`, `claim` or `unclaimed` (`checkHitStrays`).
+  Every other kind of modifier refuses `spell_attacks` at that field (`checkModifier`), in a table spell, a `hit_effect`, an aura and a feature alike.
 - **What the spell must be.**
   The spell lasts: an instantaneous spell has no effect.
   `each_hit` and `marked_target` need a spell that asks for concentration, refused at `trigger` (`HitTriggerNeedsConcentration`).
