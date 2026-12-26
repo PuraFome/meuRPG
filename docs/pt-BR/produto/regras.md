@@ -1496,6 +1496,7 @@ Uma jogada dentro das regras não avisa, salvo o passo de um Ataque Múltiplo ou
 | Cobertura total | Um ataque ou uma magia contra um alvo em cobertura total |
 | A ação, a ação bônus, a reação | Uma parte do turno que já foi usada |
 | Os ataques | Um ataque depois do último que a ação Atacar ou o Ataque Múltiplo dá |
+| Uma arma com recarga | Um segundo tiro da mesma arma na mesma ação (RN-02) |
 | Magia de ação bônus | Uma segunda magia no turno que não é um truque de 1 ação |
 | O tamanho na agarrada | Agarrar ou empurrar uma criatura mais de um tamanho acima |
 | O número de alvos | Mais alvos, ou raios, do que a magia leva com o espaço |

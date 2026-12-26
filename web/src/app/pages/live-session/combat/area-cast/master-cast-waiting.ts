@@ -47,7 +47,8 @@ export class MasterCastWaiting {
     followCastWait(this.wait, { master: true, close: host.close, button: host.button });
   }
 
-  /** `MasterWarning.send` of the cast: the combat on the page now is the one from before it (`CastBefore`). */
+  /** `MasterWarning.send` of the cast: the combat on the page at the first send of a key is the one from before the cast
+   * (`CastBefore`). */
   send<T>(
     subject: () => RuleSubject,
     key: string,

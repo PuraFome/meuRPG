@@ -40,7 +40,7 @@ export class SummonWaiting {
     });
   }
 
-  /** Sends the cast of `key`: the combat on the page now is the one from before it (`CastBefore`). */
+  /** Sends the cast of `key`: the combat on the page at the first send of a key is the one from before the cast (`CastBefore`). */
   keyed(key: string): Pick<SummonCombatCast, 'key' | 'send'> {
     const page = () => this.combat?.state.encounter() ?? null;
     return { key, send: (k, send) => this.before.send(k, page(), send) };

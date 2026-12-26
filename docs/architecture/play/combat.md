@@ -142,6 +142,7 @@ The product rule is [RN-29](../../product/rules.md#the-masters-warning).
 | `ACTION_USED`, `BONUS_ACTION_USED` | Every call that spends one and has `confirmed_rules`: attacks, casts, standard actions, Help, Hide, grapple, shove and escape, a creature action, a feature, a maneuver's grapple, a metamagic cost and Revivify (`takeEconomy`); for a commanded creature, the owner's bonus action, on its attack, action of text, walk in feet and standing up | none |
 | `REACTION_USED` | A reaction attack, a reaction window's answer, an opportunity offer made by hand and a readied release for an NPC, and a feature that spends the reaction (`takeEconomy`, `takeSpent`) | none |
 | `ATTACKS_USED` | An attack after the last one of the Attack action or the Multiattack (`attackEconomy`) | none |
+| `WEAPON_LOADING` | A shot of the action with a weapon with loading that already shot in it (`attackFlow.loadingEconomy`) | none |
 | `BONUS_ACTION_SPELL_LIMIT` | A cast in a turn that already has the bonus action spell, or the other way round (`takeEconomy`, `behindEconomy`) | none |
 | `COMMAND_RANGE` | An act of a commanded creature past its distance from its owner (`passOrder`); see [Creatures](creatures.md#a-creature-commanded-by-its-owner) | feet past the distance |
 | `ACTION_RANGE` | A target of a stat block action that picks its targets, past the distance its text gives (`creatureFlow.measure`) | feet past the distance |

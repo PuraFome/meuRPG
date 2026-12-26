@@ -58,7 +58,8 @@ export class CastCaller {
       readonly windowClosed?: () => void;
       /** The reactor's name when the master releases the spell: the refusals he reads name the reactor. */
       readonly reactor?: string;
-      /** The cast waits for somebody's answer: the sheet keeps what was chosen. `before` is the combat from before it. */
+      /** The server held the cast: the sheet keeps what was chosen, and `reply` says whether it still waits. `before` is the
+       * page's combat at the first request of the key. */
       readonly held: (reply: Encounter, before: Encounter) => void;
     },
   ) {}

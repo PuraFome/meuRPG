@@ -1496,6 +1496,7 @@ Legal play does not warn, except for a step of a Multiattack or for a bonus acti
 | Total cover | An attack or a spell aimed at a target in total cover |
 | The action, the bonus action, the reaction | A part of the turn that is already used |
 | The attacks | An attack after the last one the Attack action or the Multiattack gives |
+| A weapon with loading | A second shot of the same weapon in one action (RN-02) |
 | A bonus action spell | A second spell in the turn that is not a 1-action cantrip |
 | The grapple's size | A grapple or a shove of a creature more than one size larger |
 | The number of targets | More targets, or rays, than the spell takes with the slot |

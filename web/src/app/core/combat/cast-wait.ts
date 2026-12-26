@@ -24,7 +24,7 @@ import { MASTER_WAIT_TITLE, reactionWait } from './reactions';
  * whatever holds the cast: never who may answer, nor that it is a reaction (RN-10).
  */
 
-/** What the client throws for a cast that waits: not an error, but the call has no cast to give. */
+/** What the client throws for a cast the server held: not an error, but the call has no cast to give. Whether it still waits is what `encounter` says. */
 export class CastHeld extends Error {
   constructor(readonly encounter: Encounter) {
     super('The cast waits for an answer');

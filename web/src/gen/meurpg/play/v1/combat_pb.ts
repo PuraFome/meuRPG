@@ -24036,8 +24036,9 @@ export const CombatService: GenService<{
    * MarkReactionRolling says the reactor's player is using an optional reaction and
    * is rolling its die now (a physical die takes a while to type). It sets
    * `ReactionWindow.rolling`, which the master's screen reads: the 30 s automatic
-   * pass then waits a longer, still bounded time (the screen's clock; the master can
-   * always pass it by hand). With `clear` it takes the mark off, when the player came
+   * pass then waits a longer, still bounded time: 120 s on the server's clock, from
+   * the later of `wait_began_at` and `opened_at` (the master can always pass it by
+   * hand). With `clear` it takes the mark off, when the player came
    * back from the map. It changes nothing else, writes no log line, and is idempotent:
    * marking or clearing a window twice is the same as once, and writes and publishes nothing.
    * The wait begins (`wait_began_at`) at the reactor's player's first mark or the master's opening
