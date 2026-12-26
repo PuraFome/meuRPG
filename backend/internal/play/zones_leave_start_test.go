@@ -299,6 +299,27 @@ func TestWebCatchOfTheTurnOfAGroup(t *testing.T) {
 		c.wantWalk(t, c.caio, "Toren", 19, 19, false, false)
 		c.wantNotCaught(t, "Toren")
 	})
+	// A mark of the end of a part ("<round>:<current>:end") follows the current combatant too. A part ends once in a turn,
+	// so no second question shows it: the mark is read where it is kept.
+	t.Run("the mark of a part's end follows the turn of the group", func(t *testing.T) {
+		t.Parallel()
+		c := greaseCave(t)
+		c.passTo(t, c.zoneFight(t), "Pensantus")
+		c.h.roller.queue(20)
+		c.mustCastArea(t, c.ana, "Pensantus", greaseKey, slotOfLevel(1), at(7, 7), nil) // under the ogre
+		c.toStartOf(t, "Goblin")
+		c.emptyTheDice()
+		c.h.roller.queue(20)
+		ogreEnds(t, c)
+		var mark string
+		if err := c.h.pool.QueryRow(t.Context(), `SELECT hit_marks ->> $1 FROM spell_zones WHERE spell_key = $2`,
+			c.id(t, "Ogro"), greaseKey).Scan(&mark); err != nil {
+			t.Fatalf("read the mark of the ogre: %v", err)
+		}
+		if want := turnMark(c.get(t, c.master).GetRound(), c.id(t, "Goblin")) + ":end"; mark != want {
+			t.Errorf("mark of the ogre = %q, want %q", mark, want)
+		}
+	})
 	t.Run("the next group's turn in the same round asks again", func(t *testing.T) {
 		t.Parallel()
 		c, _, _ := webOverTheGoblin(t)
