@@ -227,3 +227,41 @@ describe('EndPart', () => {
     expect(ended).toEqual([1]);
   });
 });
+
+describe('EndPart: the attacks of the action still to make', () => {
+  function question(inputs: Record<string, unknown>) {
+    const fixture = TestBed.createComponent(EndPart);
+    fixture.componentRef.setInput('left', '9 m · 6 quadrados');
+    for (const [name, value] of Object.entries(inputs)) {
+      fixture.componentRef.setInput(name, value);
+    }
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    el.querySelector('button')!.click();
+    fixture.detectChanges();
+    return el.querySelector('.ask__text')!.textContent!.replace(/\s+/g, ' ').trim();
+  }
+  const spent = { actionUsed: true, bonusActionUsed: false };
+  const rest = 'Ainda sobram 9 m · 6 quadrados. Não dá para reabrir a sua parte depois.';
+
+  it.each([
+    [1, 'Ainda falta 1 ataque desta ação.'],
+    [2, 'Ainda faltam 2 ataques desta ação.'],
+  ])('says %i before what is left', (attacksLeft, words) => {
+    expect(question({ own: spent, attacksLeft })).toBe(`${words} ${rest}`);
+  });
+
+  it.each([
+    ['the action is free', { actionUsed: false, bonusActionUsed: false }],
+    ['the one cannot act', { ...spent, conditions: ['condition:paralyzed'] }],
+  ])('says nothing of attacks when %s', (_, own) => {
+    expect(question({ own, attacksLeft: 1 })).toBe(rest);
+  });
+
+  it.each(['Ainda falta 1 raio de Rajada Mística.', 'Ainda faltam 2 golpes de Rajada de Golpes.'])(
+    'says only the beams or strikes: %s',
+    (stillToMake) => {
+      expect(question({ own: spent, attacksLeft: 1, stillToMake })).toBe(`${stillToMake} ${rest}`);
+    },
+  );
+});

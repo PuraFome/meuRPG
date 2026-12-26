@@ -5,6 +5,7 @@ import {
   Injector,
   afterNextRender,
   inject,
+  computed,
   input,
   output,
   signal,
@@ -12,6 +13,9 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+
+import type { Combatant } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { attacksLeftWords } from '../../../../core/combat/combat-options';
 
 /**
  * "Encerrar a minha parte" of a joint turn (E8-01, states 5 and 6): the
@@ -30,7 +34,7 @@ import { MatIconModule } from '@angular/material/icon';
       <div #question class="ask" role="alertdialog" aria-labelledby="part-title" aria-describedby="part-text">
         <h3 class="ask__title" id="part-title">{{ heading() }}</h3>
         <p class="ask__text" id="part-text">
-          {{ stillToMake() }}
+          {{ toMake() }}
           @if (detail()) {
             {{ detail() }}
           } @else if (left()) {
@@ -141,6 +145,17 @@ export class EndPart {
   readonly warning = input('Não dá para reabrir a sua parte depois.');
   /** The beams or strikes still to make (`stillToMakeWords`), said before what is left; `''` when there is none. */
   readonly stillToMake = input('');
+  /** The one who ends the part, to say its attacks still to make; `null` for a part that names none. */
+  readonly own = input<
+    | (Pick<Combatant, 'actionUsed' | 'bonusActionUsed'> & Partial<Pick<Combatant, 'conditions'>>)
+    | null
+  >(null);
+  /** Extra Attack: the attacks left once the first spent the action, said when there is no beam or strike to say. */
+  readonly attacksLeft = input(0);
+  protected readonly toMake = computed(() => {
+    const own = this.own();
+    return this.stillToMake() || (own ? attacksLeftWords(own, this.attacksLeft()) : '');
+  });
   /** What is still left, "Ação, Ação bônus, Reação e 9 m · 6 quadrados"; empty when nothing. */
   readonly left = input('');
   /** The whole sentence of what is left, when the caller has it better than a list ("Os 2 Lobos ainda têm ação e movimento."). */

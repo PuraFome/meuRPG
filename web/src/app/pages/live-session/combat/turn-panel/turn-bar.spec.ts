@@ -82,4 +82,11 @@ describe('TurnBar', () => {
       'Ainda falta 1 raio de Rajada Mística. Ainda sobram',
     );
   });
+
+  it('in a joint turn says the attack still to make in the question of the part', () => {
+    const el = setup({ actionUsed: true }, { joint: ['Brisa'], attacksLeft: 1 });
+    el.querySelector<HTMLButtonElement>('app-end-part button')!.click();
+    TestBed.tick();
+    expect(text(el.querySelector('.ask__text'))).toContain('Ainda falta 1 ataque desta ação.');
+  });
 });

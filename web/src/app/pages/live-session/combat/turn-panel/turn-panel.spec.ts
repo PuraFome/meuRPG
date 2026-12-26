@@ -74,6 +74,33 @@ describe('TurnPanel', () => {
     );
   });
 
+  it.each([
+    ['the banner', false],
+    ['the phone card', true],
+  ])('in a joint turn %s says the attack still to make', (_, phone) => {
+    if (phone) {
+      onPhone();
+    }
+    const fixture = TestBed.createComponent(TurnPanel);
+    fixture.componentRef.setInput(
+      'encounter',
+      encounter({
+        combatants: order.map((c) => (c.id === 'pen' ? { ...c, actionUsed: true } : c)),
+        currentCombatantId: 'brisa',
+        turnGroupIds: ['brisa', 'pen'],
+      }),
+    );
+    fixture.componentRef.setInput('attacksLeft', 1);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    el.querySelector<HTMLButtonElement>('app-end-part button')!.click();
+    fixture.detectChanges();
+    expect(textOf(el.querySelector('app-end-part .ask__text'))).toContain(
+      'Ainda falta 1 ataque desta ação.',
+    );
+    vi.unstubAllGlobals();
+  });
+
   it('says a spent reaction stays spent until the start of the next turn', () => {
     const spent = order.map((c) => (c.id === 'pen' ? { ...c, reactionUsed: true } : c));
     const el = text({ currentCombatantId: 'cap', combatants: spent });

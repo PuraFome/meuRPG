@@ -143,6 +143,33 @@ describe('the header and the bar of a commanded creature (#874)', () => {
     }
   });
 
+  it("says the owner's attack still to make in the question of the part, in the header and in the bar", () => {
+    const owner = { ...nadia, actionUsed: true };
+    const { el, fixture } = hero(owner);
+    fixture.componentRef.setInput('joint', ['Nanquim']);
+    fixture.componentRef.setInput('attacksLeft', 1);
+    fixture.detectChanges();
+    for (const root of [el, bar({ ownerTurn: owner, joint: ['Nanquim'], attacksLeft: 1 })]) {
+      root.querySelector<HTMLButtonElement>('app-end-part button')!.click();
+      TestBed.tick();
+      expect(flat(root.querySelector('app-end-part .ask__text'))).toContain(
+        'Ainda falta 1 ataque desta ação.',
+      );
+    }
+  });
+
+  it("keeps the owner's attacks out of the question of the creatures' part", () => {
+    const pack = { ...tab, command: undefined, state: 'turn' as const };
+    const members = [
+      { ...canhao, actionUsed: true },
+      { ...canhao, id: 'c2', actionUsed: true },
+    ];
+    const el = bar({ tab: { ...pack, members, acting: members }, attacksLeft: 1 });
+    el.querySelector<HTMLButtonElement>('app-end-part button')!.click();
+    TestBed.tick();
+    expect(flat(el.querySelector('app-end-part .ask__text'))).not.toContain('ataque desta ação');
+  });
+
   it('takes the focus to the title when it appears, as the button that opened the tab is gone', async () => {
     const { el } = hero(null);
     document.body.appendChild(el);
