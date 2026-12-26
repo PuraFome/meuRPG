@@ -307,6 +307,7 @@ The leak rows plant 77 temporary hit points and a +13 bonus and read them as eve
 ## The damage a spell adds to the caster's hits
 
 A spell with a `weapon_hit_damage` modifier (`lasting_effects_hit.go`, `applyHitSpell`) leaves its effect on the caster, not on the spell's target.
+The damage counts on the caster's weapon hits, and a `marked_target` with `spell_attacks` counts it on the hits of spell attacks too.
 How the hit uses it is in [Attacks and damage](attacks-and-damage.md#a-spells-hit-effect).
 
 - **The pending effect is the caster's row.**

@@ -608,7 +608,7 @@ func (s *Service) spellAttack(ctx context.Context, c *combatTx, m authz.Membersh
 			return nil
 		}
 	}
-	return s.openSpellAttackHit(ctx, c, modes.in.cs, sp, caster, target, hit, result, acSum)
+	return s.openSpellAttackHit(ctx, c, modes, sp, caster, target, hit, result, acSum)
 }
 
 // spellDuplicates is what a spell attack meets of the target's Mirror Image: what the held d20 was rolled with, else rolled now.
@@ -651,7 +651,7 @@ func (s *Service) resolveSpellAttack(ctx context.Context, c *combatTx, m authz.M
 }
 
 // openSpellAttackHit says the outcome of a spell attack and opens its pending damage on a hit.
-func (s *Service) openSpellAttackHit(ctx context.Context, c *combatTx, cs []playdb.Combatant, sp link.Spell, caster, target playdb.Combatant, hit *castHit, result combat.AttackResult, acSum int) error {
+func (s *Service) openSpellAttackHit(ctx context.Context, c *combatTx, modes *spellModes, sp link.Spell, caster, target playdb.Combatant, hit *castHit, result combat.AttackResult, acSum int) error {
 	hit.Outcome = outcomeMiss
 	if !result.Hit {
 		return s.openSplash(ctx, c, sp, caster, target, hit)
@@ -665,12 +665,12 @@ func (s *Service) openSpellAttackHit(ctx context.Context, c *combatTx, cs []play
 	}
 	// A spell attack deals its first damage type: no spell of the SRD that rolls an
 	// attack lists a second one.
-	p, err := s.openHit(ctx, c, cs, caster, target, sp.Key, sp.Damages[0], result.Critical, 0, 0, result.Total, acSum)
+	p, err := s.openHit(ctx, c, modes.in.cs, caster, target, sp.Key, sp.Damages[0], result.Critical, 0, 0, result.Total, acSum)
 	if err != nil {
 		return err
 	}
 	hit.Pending = p.ID
-	if err := addCastDies(ctx, c, p.ID, sp.Name, sp.Damages[0], sp.Dies); err != nil {
+	if err := s.addSpellAttackParts(ctx, c, p.ID, sp, caster, target, modes); err != nil {
 		return err
 	}
 	// A part the caster's table options added (another damage type) is its own damage, apart from the hit.

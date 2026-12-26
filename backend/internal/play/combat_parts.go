@@ -1153,16 +1153,16 @@ func freeSmiteSlots(v *playv1.CharacterVitals) []*playv1.SlotOption {
 
 // hitParts works out the parts of the hit of a weapon attack and stores them on the
 // pending damage the attack opened, and gives them as they are stored. A hit with no extra and no automatic line has none.
-// A cantrip's hit has parts when it also deals a damage of another type.
+// A cantrip's hit has parts when it also deals a damage of another type, or a spell of the caster adds to it.
 func (s *Service) hitParts(ctx context.Context, c *combatTx, campaignID string, v combatViewer, in attackModeInputs, attacker, target playdb.Combatant,
 	sheet link.Sheet, attack link.Attack, weaponBonus int, mode combat.RollMode, disadvantaged, opportunity bool, pendingID string, power *powerAttackEvent, dies []partRecord,
 ) ([]byte, error) {
-	if !attack.Weapon {
-		return storeBonusParts(ctx, c, attack, weaponBonus, pendingID, dies)
-	}
 	names, err := s.namerFor(ctx, c.tx, campaignID)
 	if err != nil {
 		return nil, err
+	}
+	if !attack.Weapon {
+		return storeBonusParts(ctx, c, attack, weaponBonus, pendingID, append(dies, hitFacts{attacker: attacker, target: target, states: in.states, attack: attack, names: names}.hitEffectParts()...))
 	}
 	h := hitFacts{
 		attacker: attacker, target: target, sheet: sheet, attack: attack, weaponBonus: weaponBonus, mode: mode, disadvantaged: disadvantaged,

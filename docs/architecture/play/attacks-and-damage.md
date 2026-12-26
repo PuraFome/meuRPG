@@ -348,9 +348,10 @@ The master discarding the damage of a hit that stands leaves the effect.
 
 ### A spell's hit effect
 
-A table spell can leave weapon damage on its caster's hits (the `weapon_hit_damage` modifier, [Table content: rules](../rules-table-content.md#the-lasting-effect-of-a-spell)).
+A table spell can leave damage on its caster's hits (the `weapon_hit_damage` modifier, [Table content: rules](../rules-table-content.md#the-lasting-effect-of-a-spell)).
 The effect is a row of the caster ([Lasting effects](lasting-effects.md#the-damage-a-spell-adds-to-the-casters-hits)).
 After a weapon hit, `hitFacts.hitEffectParts` (`combat_hit_effects.go`) offers one part for each such row that is not spent and whose trigger holds.
+A spell attack that hits is offered the rows that have `spell_attacks` on, and no other row.
 The part is automatic: the player never chooses it, it is the spell's rider.
 Its key and label are the spell's.
 Its roll (`DamagePartRoll`) carries `hit_effect` true.
@@ -362,11 +363,13 @@ The caster's player and the master read it true, and so do the other players whe
 | `next_hit` | The caster's next weapon hit, melee or ranged | By the damage roll of that hit |
 | `next_melee_hit` | The next melee weapon hit; a thrown weapon at range is not melee (`thrownAtRange`) | By the damage roll of that hit |
 | `each_hit` | Every weapon hit while the caster concentrates | Never; ends with the concentration |
-| `marked_target` | Every weapon hit on the creature that carries the spell's mark ("Cada golpe no alvo marcado"), while the caster concentrates | Never; ends with the concentration |
+| `marked_target` | Every weapon hit on the creature that carries the spell's mark ("Cada golpe no alvo marcado"), and, with `spell_attacks`, every hit of a spell attack on it, while the caster concentrates | Never; ends with the concentration |
 
 - **What does not count.**
-  A spell attack offers no part: it is not a weapon hit.
+  A spell attack offers no part for a row without `spell_attacks`, and no off part.
+  A spell with a saving throw and a dart that hits by itself are no spell attack and offer no part.
   A miss opens no damage, so it offers nothing and keeps the effect for the next hit.
+  The half damage a spell attack deals on a miss (Acid Arrow) takes no part.
   A row of another caster is never read, and Hunter's Mark stays its own hard-coded path (an offered extra on `combatant_states`), not a `weapon_hit_damage`.
 - **The words.**
   The part's `note_pt` is the effect's own sentence, built from the modifier by `effecttext.HitNote`: what the trigger means, then, with a `save`, "Depois do dano, o alvo faz um teste de resistência de <habilidade>; se falhar, fica <condições> <duração>".
@@ -377,12 +380,16 @@ The caster's player and the master read it true, and so do the other players whe
   Its row stays unspent through the damage roll and the undo.
   Only the caster's player and the master read it and its reason.
   A spent row, another caster's row and a `marked_target` on an unmarked target are not listed at all.
+- **On a spell attack.**
+  Each beam of a cantrip and each ray of a levelled spell is its own hit and takes the part (`hitParts`, `addSpellAttackParts`).
+  An attack spell that asks for concentration ends the caster's marks before it rolls, so the effects are read again for it.
+  The log line of a levelled spell shows the damage and its dice, with no list of parts.
 - **The dice.**
   The row holds the dice already worked out for the slot of the cast: `dice` plus `per_slot_dice` for each slot level above the spell's own, never more than `max_dice` when it has one (`effectmods.HitDiceAt`).
   The part rolls them like every other part, with the app's dice or the typed sum of the part.
   A critical hit doubles them (`partCriticalDice`, as for a maneuver's die or an extra damage), never the fixed damage.
 - **The damage type.**
-  The modifier's `damage_type`, or the weapon's when it has none.
+  The modifier's `damage_type`, or the attack's when it has none: the weapon's or the spell's.
   The part lands in `byType` under it, so a resistance takes only that line.
 - **Spend timing.**
   The effect is used when the damage is rolled and counted, not when the hit is made (`useHitEffects`, called from `damageFlow.landAll`).
