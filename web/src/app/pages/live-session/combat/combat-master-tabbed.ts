@@ -21,6 +21,8 @@ export type CombatMasterTabbedReads = Pick<
   CombatViewReads,
   | 'actCard'
   | 'acting'
+  | 'actingSettling'
+  | 'actingStillToMake'
   | 'busy'
   | 'campaignId'
   | 'coverRequest'

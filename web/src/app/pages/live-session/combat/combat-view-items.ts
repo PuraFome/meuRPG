@@ -192,6 +192,8 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     cuttingWindow: this.cuttingWindow,
     attacksLeft: this.attacksLeft,
     stillToMake: this.stillToMake,
+    actingStillToMake: this.actingStillToMake,
+    actingSettling: this.actingSettling,
     attacksPerAction: this.attacksPerAction,
     ownSlots: this.ownSlots,
     spellDetails: this.spellDetails,

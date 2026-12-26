@@ -9,7 +9,9 @@ import {
   input,
   output,
   signal,
+  untracked,
   viewChild,
+  type WritableSignal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -24,6 +26,9 @@ let nextWhy = 0;
  * dano sem aplicar. Passar o turno mesmo assim?" ("Há cura sem rolar..." when
  * all that waits is healing), the focus on the safe "Voltar"; "Passar o turno" sends the call with the discard flag. It stands
  * in the combat bar on a laptop and at the end of the turn card on a phone.
+ * While the master acts for a character it ends that turn and, like the player's
+ * "Encerrar turno", asks first with what is left to make (`stillToMake`), and a
+ * tap on options that are being read again (`settling`) waits for them.
  */
 @Component({
   selector: 'app-next-turn',
@@ -36,10 +41,21 @@ let nextWhy = 0;
         </p>
         <p class="ask__text">
           {{ healing() ? 'A cura que ficou esperando é descartada.' : 'O dano que ficou esperando é descartado.' }}
+          @if (stillToMake()) {
+            <br />{{ stillToMake() }}
+          }
         </p>
         <div class="ask__buttons">
           <button #safe matButton="outlined" type="button" (click)="asking.set(false)">Voltar</button>
           <button matButton="outlined" type="button" class="ask__go" (click)="confirm()">Passar o turno</button>
+        </div>
+      </div>
+    } @else if (leaving()) {
+      <div class="ask" role="alertdialog" aria-labelledby="left-title" (keydown.escape)="leaving.set(false)">
+        <p class="ask__title" id="left-title">{{ stillToMake() }} Encerrar mesmo?</p>
+        <div class="ask__buttons">
+          <button #safe matButton="outlined" type="button" (click)="leaving.set(false)">Voltar</button>
+          <button matButton="outlined" type="button" class="ask__end" (click)="end()">{{ label() }}</button>
         </div>
       </div>
     } @else if (passing()) {
@@ -56,8 +72,9 @@ let nextWhy = 0;
         type="button"
         class="next"
         [class.next--off]="off()"
-        [disabled]="busy() || off()"
+        [disabled]="busy() || off() || queued()"
         disabledInteractive
+        [attr.aria-busy]="queued() || null"
         [attr.aria-describedby]="off() && reason() ? whyId : null"
         (click)="press()"
       >
@@ -198,6 +215,10 @@ export class NextTurn {
   protected readonly whyId = `next-why-${nextWhy++}`;
   /** Whose turn it is and the round: the question belongs to one turn. */
   readonly turn = input('');
+  /** The beams or strikes still to make of the character the master acts for (`stillToMakeWords`), `''` for none or while he does not act. */
+  readonly stillToMake = input('');
+  /** That character's options are being read again after a change (`TurnOptionsState.settling`): `stillToMake` may be the old one. */
+  readonly settling = input(false);
   /** `true` when the master passes the turn although a damage waits. */
   readonly next = output<boolean>();
 
@@ -205,6 +226,10 @@ export class NextTurn {
   readonly idle = input('');
   protected readonly asking = signal(false);
   protected readonly passing = signal(false);
+  /** The question about what is still to make is open. */
+  protected readonly leaving = signal(false);
+  /** A tap that came while the options were settling: it is decided as soon as they are fresh. */
+  protected readonly queued = signal(false);
   private readonly safe = viewChild('safe', { read: ElementRef<HTMLButtonElement> });
 
   constructor() {
@@ -217,8 +242,25 @@ export class NextTurn {
       this.waiting();
       this.busy();
       this.idle();
+      this.stillToMake();
       this.asking.set(false);
       this.passing.set(false);
+      this.leaving.set(false);
+    });
+    // A tap that waits belongs to the turn and the character it was made for. This effect is before the one that decides it.
+    effect(() => {
+      this.turn();
+      this.label();
+      this.waiting();
+      this.queued.set(false);
+    });
+    effect(() => {
+      if (this.queued() && !this.settling()) {
+        untracked(() => {
+          this.queued.set(false);
+          this.decide();
+        });
+      }
     });
   }
 
@@ -226,17 +268,39 @@ export class NextTurn {
     if (this.off()) {
       return;
     }
-    if (this.idle() && !this.pendingNote()) {
-      this.passing.set(true);
-      afterNextRender(() => this.safe()?.nativeElement.focus(), { injector: this.injector });
+    if (this.settling()) {
+      this.queued.set(true);
       return;
     }
-    if (!this.pendingNote()) {
+    this.decide();
+  }
+
+  /** Ends the turn, or asks first: about a damage that waits, else about what is still to make, else about an idle character. */
+  private decide(): void {
+    if (this.off() || this.busy()) {
+      return;
+    }
+    if (this.pendingNote()) {
+      this.ask(this.asking);
+    } else if (this.stillToMake()) {
+      this.ask(this.leaving);
+    } else if (this.idle()) {
+      this.ask(this.passing);
+    } else {
       this.next.emit(false);
-      return;
     }
-    this.asking.set(true);
+  }
+
+  private ask(question: WritableSignal<boolean>): void {
+    question.set(true);
     afterNextRender(() => this.safe()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  protected end(): void {
+    this.leaving.set(false);
+    if (!this.waiting() && !this.busy()) {
+      this.next.emit(false);
+    }
   }
 
   protected pass(): void {

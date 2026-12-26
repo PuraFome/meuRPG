@@ -18,6 +18,9 @@ export abstract class CombatViewActingDirective extends CombatViewDerivedDirecti
   protected readonly stillToMake = computed(() =>
     stillToMakeWords(this.options()?.options?.attacks ?? []),
   );
+  /** What the master's "Encerrar o turno de …" asks about, and whether its options are being read again: only while he acts. */
+  protected readonly actingStillToMake = computed(() => (this.acting() ? this.stillToMake() : ''));
+  protected readonly actingSettling = computed(() => !!this.acting() && this.turn.settling());
   /** The player character on turn, on its feet, that the master has not taken the turn of: its card has "Agir por". */
   protected readonly actCard = computed(() => {
     const c = this.masterCard();
