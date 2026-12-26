@@ -323,7 +323,7 @@ func (s *Service) checkOutsideCast(ctx context.Context, c *combatTx, m authz.Mem
 	return s.checkCastInput(ctx, c, m, plan)
 }
 
-// checkNotAHitSpell refuses a spell that adds damage to the caster's weapon hits (a weapon_hit_damage): its effect
+// checkNotAHitSpell refuses a spell that adds damage to the caster's hits (a weapon_hit_damage): its effect
 // is spent on the hits of a combat, and a character outside one has no hit to spend it on.
 func (s *Service) checkNotAHitSpell(ctx context.Context, c *combatTx, plan castPlan) error {
 	content, err := s.contentOf(ctx, c)

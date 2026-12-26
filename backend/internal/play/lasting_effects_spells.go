@@ -63,7 +63,7 @@ func (s *Service) applyLastingSpell(
 		reportHitEffects(c, sp.Key, made)
 		return nil
 	}
-	if _, hits := effectmods.HitModifier(def.Modifiers); hits { // the damage it adds to the caster's weapon hits (lasting_effects_hit.go)
+	if _, hits := effectmods.HitModifier(def.Modifiers); hits { // the damage it adds to the caster's hits (lasting_effects_hit.go)
 		return s.applyHitSpell(ctx, c, cs, sp, slotLevel, caster, targs, ability, def, made)
 	}
 	_, err = s.putLastingOnTargets(ctx, c, cs, sp, slotLevel, caster, targs, ability, def, made)

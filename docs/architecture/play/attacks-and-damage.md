@@ -277,7 +277,7 @@ A hit with more than the weapon opens `PendingDamage.parts[]`:
 - the **automatic** lines (Rage's bonus, only on a melee Strength weapon attack; Improved Divine Smite; Dueling; Brutal Critical through `automaticLines`; the damage a spell left on the caster's hits, [below](#a-spells-hit-effect); the spell's part of a [cantrip made with a weapon](#a-cantrip-made-with-a-weapon));
 - the power attack's flat damage, when the attack made the trade ([below](#a-power-attacks-damage)).
 
-A cantrip's attack has none of these; its hit has parts only when a table feature adds damage of another type (`Attack.bonus_parts`): the cantrip's dice and one fixed part for each ([Spells](casting.md#casting-in-combat)).
+A spell's attack takes none of these but the damage a spell left on the caster's hits, when its modifier says `spell_attacks`. Its hit has parts only when something is added to the spell's own dice: that damage, a die of the table's options, or, for a cantrip, a damage of another type from a table feature (`Attack.bonus_parts`, one fixed part for each; [Spells](casting.md#casting-in-combat)).
 
 A critical doubles the dice of every part (or follows the table's "maximum plus a roll"), never the fixed numbers (SRD 5.1 "Critical Hits").
 In the app the server rolls every part; with physical dice the player types a sum for each part (`typed_parts[]`).
