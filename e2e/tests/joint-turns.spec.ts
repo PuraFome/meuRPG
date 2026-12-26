@@ -101,9 +101,8 @@ test(
       await p.getByRole('button', { name: 'Encerrar a minha parte' }).click();
       await expect(p.getByRole('alertdialog', { name: 'Encerrar a sua parte?' })).toContainText('Ainda falta 1 ataque desta ação.');
     } finally {
-      if (campaignId) {
-        await endOpenSessionRPC(m, campaignId).catch(() => undefined);
-      }
+      // With no campaign yet the list is refused, and the call returns by itself.
+      await endOpenSessionRPC(m, campaignId).catch(() => undefined);
       await master.close();
       await player.close();
     }
