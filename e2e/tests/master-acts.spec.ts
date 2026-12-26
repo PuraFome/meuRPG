@@ -1,9 +1,9 @@
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { test } from './diagnostics';
 
-import { adjustVitalsRPC, beginAttackCombatRPC, combatRPC, getEncounterRPC, passTurnsTo, passTurnsToAndWait, pensantusCasting, tableForCombat, type CombatTable } from './combat-support';
+import { adjustVitalsRPC, beginAttackCombatRPC, combatRPC, getEncounterRPC, mira, passTurnsTo, passTurnsToAndWait, pensantusCasting, tableForCombat, type CombatTable } from './combat-support';
 import { endOpenSessionRPC, openSessionPage } from './live-session-support';
-import { newSignedInContext } from './support';
+import { callRPC, newSignedInContext, type CharacterBuild } from './support';
 
 // The master acts for a player's character (MR-053, C8-01 to C8-03): "Agir por Pensantus" on the character's turn, the band and
 // "Voltar ao mestre", the one end-of-turn button named for the character, and the death save that starts a downed character's
@@ -19,16 +19,16 @@ interface ActsTable {
   done: () => Promise<void>;
 }
 
-/** A combat with Pensantus (casting), the Capitão and two Goblins, begun with Pensantus first; the master at 1280, the player on a phone. */
-async function actsTable(browser: Browser, name: string): Promise<ActsTable> {
+/** A combat with Pensantus (casting), or the given build, the Capitão and two Goblins, the character first; the master at 1280, the player on a phone. */
+async function actsTable(browser: Browser, name: string, build?: CharacterBuild): Promise<ActsTable> {
   const master: BrowserContext = await newSignedInContext(browser, 'Mestre Teste', { viewport: { width: 1280, height: 900 } });
   const player: BrowserContext = await newSignedInContext(browser, 'Jogador Teste', { viewport: { width: 390, height: 844 } });
   const m = await master.newPage();
   const p = await player.newPage();
   await m.goto('/');
   await p.goto('/');
-  const table = await tableForCombat(m, p, `${name} ${Date.now()}`, true, true, { sheet: pensantusCasting });
-  await beginAttackCombatRPC(m, table, playerFirst);
+  const table = await tableForCombat(m, p, `${name} ${Date.now()}`, true, true, build ? { build } : { sheet: pensantusCasting });
+  await beginAttackCombatRPC(m, table, build ? { ...playerFirst, [build.name]: playerFirst.Pensantus } : playerFirst);
   return {
     m,
     p,
@@ -75,6 +75,38 @@ test('o mestre age pelo Pensantus: a faixa, "Voltar ao mestre" e um só botão p
     await expect(m.getByText('Vez do Capitão Goblin').first()).toBeVisible();
     await expect(m.getByText('Você está agindo por Pensantus')).toHaveCount(0);
     await expect(p.getByRole('heading', { name: 'Sua vez, Pensantus' })).toHaveCount(0);
+  } finally {
+    await done();
+  }
+});
+
+test('o mestre que age por um personagem é perguntado antes de encerrar o turno dele com golpes por dar', { tag: ['@MR-053', '@MR-014'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const { m, campaignId, done } = await actsTable(browser, 'Agir com golpes', mira);
+  try {
+    // Mira, beside the Goblin 1, attacks with the action (a natural 1 misses) and uses Rajada de Golpes: two strikes are left.
+    let enc = await getEncounterRPC(m, campaignId);
+    const idOf = (label: string) => enc.combatants.find((c) => c.label === label)!.id;
+    const miraId = idOf('Mira');
+    enc = await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: enc.id, combatantId: miraId, col: 8, row: 9 });
+    const read = await callRPC(m, 'meurpg.play.v1.CombatService/GetTurnOptions', { campaignId, encounterId: enc.id, combatantId: miraId });
+    expect(read.ok(), await read.text()).toBeTruthy();
+    const attacks = (await read.json()).options.attacks as { attack: { key: string; namePt: string } }[];
+    const unarmed = attacks.find((a) => a.attack.namePt.startsWith('Golpe desarmado'))!.attack.key;
+    await combatRPC(m, 'RollAttack', { campaignId, encounterId: enc.id, attackerId: miraId, attackKey: unarmed, targetId: idOf('Goblin 1'), d20Face: 1 });
+    await combatRPC(m, 'TakeAction', { campaignId, encounterId: enc.id, combatantId: miraId, actionKey: 'feature:flurry-of-blows' });
+
+    await openSessionPage(m, campaignId);
+    await m.getByRole('button', { name: 'Agir por Mira' }).click();
+    await m.getByRole('button', { name: 'Encerrar o turno de Mira' }).click();
+    const ask = m.getByRole('alertdialog', { name: 'Ainda faltam 2 golpes de Rajada de Golpes. Encerrar mesmo?' });
+    await expect(ask).toBeVisible();
+    await expect(ask.getByRole('button', { name: 'Voltar' })).toBeFocused();
+    await ask.getByRole('button', { name: 'Voltar' }).click();
+    await expect(m.getByText('Você está agindo por Mira')).toBeVisible();
+    await m.getByRole('button', { name: 'Encerrar o turno de Mira' }).click();
+    await ask.getByRole('button', { name: 'Encerrar o turno de Mira' }).click();
+    await expect(m.getByText('Vez do Capitão Goblin').first()).toBeVisible();
   } finally {
     await done();
   }

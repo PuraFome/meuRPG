@@ -238,6 +238,22 @@ export const pensantusCasting = {
   preparedSpellKeys: [...pensantusAttacks.preparedSpellKeys, 'spell:burning-hands'],
 };
 
+/** Mira, a human Monk 3: the Martial Arts strike and Flurry of Blows. */
+export const mira: CharacterBuild = {
+  name: 'Mira',
+  raceKey: 'race:human',
+  race: 'Humano',
+  classKey: 'class:monk',
+  class: 'Monge',
+  level: 3,
+  background: 'Soldado',
+  backgroundSkillKeys: ['skill:athletics', 'skill:intimidation'],
+  backgroundSkills: ['Atletismo', 'Intimidação'],
+  extraSkillKeys: ['skill:acrobatics', 'skill:stealth'],
+  extraSkills: ['Acrobacia', 'Furtividade'],
+  scores: { for: 12, des: 17, con: 14, int: 10, sab: 15, car: 8 },
+};
+
 /** Toren, a human Fighter 5 (Extra Attack, Retomar o Fôlego, Surto de Ação)
  * with a longsword and chain mail, for the feature specs. */
 export const toren: CharacterBuild = {

@@ -2,6 +2,7 @@ import { expect, type Locator, type Browser, type BrowserContext, type Page } fr
 import { test } from './diagnostics';
 
 import {
+  mira,
   adjustVitalsRPC,
   beginAttackCombatRPC,
   brisa,
@@ -1340,21 +1341,6 @@ test('Sono em dois goblins e no Capitão: o mestre vê o total e os PV, o jogado
     await done();
   }
 });
-
-const mira: CharacterBuild = {
-  name: 'Mira',
-  raceKey: 'race:human',
-  race: 'Humano',
-  classKey: 'class:monk',
-  class: 'Monge',
-  level: 3,
-  background: 'Soldado',
-  backgroundSkillKeys: ['skill:athletics', 'skill:intimidation'],
-  backgroundSkills: ['Atletismo', 'Intimidação'],
-  extraSkillKeys: ['skill:acrobatics', 'skill:stealth'],
-  extraSkills: ['Acrobacia', 'Furtividade'],
-  scores: { for: 12, des: 17, con: 14, int: 10, sab: 15, car: 8 },
-};
 
 test('monge 3: o golpe das Artes Marciais e a Rajada de Golpes aparecem como ataques de ação bônus, e a Rajada espera o ataque da ação', { tag: ['@MR-014'] }, async ({ browser }) => {
   test.setTimeout(240_000);
