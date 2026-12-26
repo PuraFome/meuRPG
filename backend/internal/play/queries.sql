@@ -164,10 +164,22 @@ RETURNING *;
 -- Where the combat is: its status, round and whose turn it is. Every change
 -- to a combat raises its revision, so a write that changes only combatants
 -- uses TouchEncounter.
+-- same_turn_of is the current combatant that this write replaces by another
+-- member of its group, on the same turn (NULL otherwise): the areas of spells
+-- mark who they caught as "<round>:<current combatant>[:suffix]", and those
+-- marks are renamed to the new one (RN-37).
+WITH renamed AS (
+    UPDATE spell_zones
+    SET hit_marks = replace(hit_marks::TEXT,
+        '"' || sqlc.arg(round)::INT4::TEXT || ':' || sqlc.narg(same_turn_of)::TEXT,
+        '"' || sqlc.arg(round)::INT4::TEXT || ':' || sqlc.narg(current_combatant_id)::UUID::TEXT)::JSONB
+    WHERE encounter_id = sqlc.arg(id) AND sqlc.narg(same_turn_of)::TEXT IS NOT NULL
+    RETURNING id -- CockroachDB refuses a WITH clause that returns no column
+)
 UPDATE encounters
 SET status = sqlc.arg(status), round = sqlc.arg(round), current_combatant_id = sqlc.narg(current_combatant_id),
     started_at = sqlc.narg(started_at), ended_at = sqlc.narg(ended_at), revision = revision + 1
-WHERE id = sqlc.arg(id)
+WHERE encounters.id = sqlc.arg(id)
 RETURNING *;
 
 -- name: TouchEncounter :one

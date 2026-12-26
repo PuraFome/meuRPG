@@ -353,7 +353,7 @@ func (s *Service) passTheTurn(ctx context.Context, c *combatTx, cs []playdb.Comb
 	if acting := othersActing(cs, current.ID); len(acting) > 0 {
 		out.secret = partIsMasters(cs, current)
 		c.kind = eventTurnPartEnded
-		if err := setCurrent(ctx, c, acting[0], c.enc.Round); err != nil {
+		if err := setCurrent(ctx, c, acting[0], c.enc.Round, c.enc.CurrentCombatantID); err != nil {
 			return nil, err
 		}
 		return actionEvent{Round: c.enc.Round, Secret: out.secret, Actor: current.ID}, nil

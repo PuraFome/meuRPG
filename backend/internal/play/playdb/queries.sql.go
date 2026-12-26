@@ -12200,10 +12200,18 @@ func (q *Queries) SetCurrentMap(ctx context.Context, arg SetCurrentMapParams) (G
 }
 
 const setEncounterState = `-- name: SetEncounterState :one
+WITH renamed AS (
+    UPDATE spell_zones
+    SET hit_marks = replace(hit_marks::TEXT,
+        '"' || $2::INT4::TEXT || ':' || $7::TEXT,
+        '"' || $2::INT4::TEXT || ':' || $3::UUID::TEXT)::JSONB
+    WHERE encounter_id = $6 AND $7::TEXT IS NOT NULL
+    RETURNING id -- CockroachDB refuses a WITH clause that returns no column
+)
 UPDATE encounters
 SET status = $1, round = $2, current_combatant_id = $3,
     started_at = $4, ended_at = $5, revision = revision + 1
-WHERE id = $6
+WHERE encounters.id = $6
 RETURNING id, game_session_id, map_id, map_point_id, name, status, round, current_combatant_id, grid_columns, grid_rows, revision, created_at, started_at, ended_at, mode, sunlight_on, sunlight_scope, sunlight_squares
 `
 
@@ -12214,11 +12222,16 @@ type SetEncounterStateParams struct {
 	StartedAt          *time.Time
 	EndedAt            *time.Time
 	ID                 string
+	SameTurnOf         *string
 }
 
 // Where the combat is: its status, round and whose turn it is. Every change
 // to a combat raises its revision, so a write that changes only combatants
 // uses TouchEncounter.
+// same_turn_of is the current combatant that this write replaces by another
+// member of its group, on the same turn (NULL otherwise): the areas of spells
+// mark who they caught as "<round>:<current combatant>[:suffix]", and those
+// marks are renamed to the new one (RN-37).
 func (q *Queries) SetEncounterState(ctx context.Context, arg SetEncounterStateParams) (Encounter, error) {
 	row := q.db.QueryRow(ctx, setEncounterState,
 		arg.Status,
@@ -12227,6 +12240,7 @@ func (q *Queries) SetEncounterState(ctx context.Context, arg SetEncounterStatePa
 		arg.StartedAt,
 		arg.EndedAt,
 		arg.ID,
+		arg.SameTurnOf,
 	)
 	var i Encounter
 	err := row.Scan(

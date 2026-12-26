@@ -27,7 +27,7 @@ import (
 // zoneStep is a creature that changed square (moving.Step).
 type zoneStep = moving.Step
 
-// currentMark is the turn that runs: the round and the first member of the group on turn.
+// currentMark is the turn that runs: the round and the current combatant (setCurrent renames the marks).
 func currentMark(c *combatTx) string {
 	return turnMark(c.enc.Round, conv.OrZero(c.enc.CurrentCombatantID))
 }

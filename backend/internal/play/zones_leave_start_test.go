@@ -216,7 +216,9 @@ func TestWebStartSaveWithAResultIsTheCatchOfTheTurn(t *testing.T) {
 		c := goblinStart(t)
 		c.answerStart(t, c.master, effectSaveFace(20))
 		c.mustMove(t, c.master, "Goblin", 15, 7)
-		c.nextTurnOf(t, "Goblin")
+		c.nextTurnOf(t, "Toren") // the whole turn of the group ends
+		c.toStartOf(t, "Goblin")
+		c.emptyTheDice()
 		c.h.roller.queue(1)
 		c.mustMove(t, c.master, "Goblin", 20, 7)
 		c.wantWebbed(t, "Goblin", true)

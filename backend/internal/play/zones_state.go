@@ -156,7 +156,7 @@ func (z *zone) place(ctx context.Context, c *combatTx, origin grid.Square, squar
 	return nil
 }
 
-// turnMark names a turn: the round and the first combatant of the group on turn. A creature is hit
+// turnMark names a turn: the round and the current combatant (setCurrent keeps the marks with it). A creature is hit
 // once by a zone for each turn mark.
 func turnMark(round int32, leader string) string { return strconv.Itoa(int(round)) + ":" + leader }
 
