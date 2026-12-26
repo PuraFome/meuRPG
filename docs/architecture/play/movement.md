@@ -75,11 +75,13 @@ Its event is a normal `combatant_moved` with `spend_cost`; the log reads it as a
 
 A move that leaves an enemy's reach lands at once and offers an attack to that enemy; the mover's turn waits for the answer (`combat_opportunity.go`).
 `play` calls `grid.SpaceLeavesReach` (the whole line, from the mover's space to the reactor's: no square of the mover in reach at the end, and the last stored square still inside the reach) and the existing attack and damage path.
-A mover in the air whose stat block has Flyby (`link.Traits.Flyby`) has no reactor: `opportunityReactors` answers for the offers and for the warning of `GetMoveOptions` alike, and nothing about it reaches a player (no offer, line, hint or reason).
+A mover in the air whose stat block has Flyby (`link.Traits.Flyby`) has no reactor in the offers a move makes, nor in the warning of `GetMoveOptions` that the master or the creature's own player reads, and nothing about it reaches a player (no offer, line, hint or reason).
+In another player's warning (the rider of a mount that is not theirs, say) the trait does not count, and the squares are marked as for a flier without it: the warning says nothing of a creature that is not the reader's.
 In theatre the server finds no offer, so the master makes it by hand (see [Theatre of the mind](theatre.md)).
 On a grid the master can also offer one by hand, for a reach the server cannot see (`OfferOpportunity`; no square, and no reach check).
 On a fog map the reactor's player must still see the mover to read the offer; otherwise the master withdraws or skips it.
-A by-hand offer follows the same refusals as a move's: a surprised reactor, a reactor that does not sense the mover, a reactor on the mover's side or with its reaction used, a hidden mover, a mover in the air with Flyby, and the same mover and reactor already waiting.
+A by-hand offer follows the same refusals as a move's: a surprised reactor, a reactor that does not sense the mover, a reactor on the mover's side or with its reaction used, a hidden mover, and the same mover and reactor already waiting.
+The mover's Flyby is no refusal and no warning there: without a map the app does not know whether the creature walked or flew.
 
 ```mermaid
 sequenceDiagram

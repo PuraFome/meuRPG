@@ -22668,7 +22668,7 @@ export const CombatService: GenService<{
    *     (defeated, surprised, down, incapacitated, its reactions taken by an effect), or is on the mover's side, or has
    *     no melee attack, or does not sense the mover (an invisible mover, or a
    *     blinded reactor, say, with no sense that reaches it), or the mover is
-   *     defeated, hidden, took the Disengage action or flies with Flyby, or the
+   *     defeated, hidden or took the Disengage action, or the
    *     same offer already waits (NO_OPPORTUNITY), also when a move made it; the reactor is a creature
    *     that may not attack or has no reaction (`acts_on_owner_bonus`)
    *     (CREATURE_CANNOT_ATTACK).

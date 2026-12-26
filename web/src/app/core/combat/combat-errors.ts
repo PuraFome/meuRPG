@@ -301,7 +301,7 @@ const BLOCKED_TEXT: ReadonlyMap<EncounterBlockedReason, string> = new Map([
   ],
   [
     EncounterBlockedReason.NO_OPPORTUNITY,
-    'Esse ataque de oportunidade não pode ser oferecido agora: quem ia reagir não pode atacar ou está do mesmo lado, quem se move desengajou ou voa com Flyby, ou a oferta já espera.',
+    'Esse ataque de oportunidade não pode ser oferecido agora: quem ia reagir não pode atacar ou está do mesmo lado, quem se move desengajou, ou a oferta já espera.',
   ],
   [EncounterBlockedReason.RAGING_CANNOT_CAST, 'Você está em fúria: não pode lançar magias.'],
   [
