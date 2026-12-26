@@ -9,6 +9,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 )
 
 // whatAPlayerReads is what each player gets of a creature's move from (9, 9) to (6, 9): the stream, the combat and the log,
@@ -85,4 +86,60 @@ func readText(t *testing.T, msg proto.Message) string {
 		t.Fatalf("marshal: %v", err)
 	}
 	return strings.Join(strings.Fields(readTime.ReplaceAllString(readID.ReplaceAllString(string(b), "ID"), "TIME")), "")
+}
+
+// flybyMount is a fight where Caio's paladin, on turn, rides a flying NPC of the master's in the air, beside two foes of the
+// mount: a table creature made from the giant eagle with one trait of the name given. It answers the move options of the
+// mount as Caio and as the master read them.
+func flybyMount(t *testing.T, trait string) (caio, master *playv1.GetMoveOptionsResponse) {
+	t.Helper()
+	rt := newRollsTableFog(t, false, nil)
+	w, m := rt.world, rt.master
+	ctx := t.Context()
+	e := rt.encounterOf(m)
+	entry := must(m.table.CreateTableEntry(ctx, rq(&rulesv1.CreateTableEntryRequest{
+		CampaignId: w.campaign, Body: &rulesv1.CreateTableEntryRequest_TableCreature{TableCreature: &rulesv1.TableCreature{
+			NamePt: "Montaria", BaseKey: "monster:giant-eagle", Traits: []*rulesv1.TableCreatureTrait{{NamePt: trait, TextPt: "x"}},
+		}},
+	}))).GetEntry()
+	mount := must(m.combat.AddMonsters(ctx, rq(&playv1.AddMonstersRequest{
+		CampaignId: w.campaign, EncounterId: e.GetId(), IdempotencyKey: newKey(), CreatureKey: entry.GetKey(), Count: 1, Name: "Montaria", Hidden: new(false),
+	}))).GetCombatantIds()[0]
+	rider := rt.ids[labelToren]
+	must(m.combat.SetCombatantSide(ctx, rq(&playv1.SetCombatantSideRequest{CampaignId: w.campaign, EncounterId: e.GetId(), CombatantId: mount, IdempotencyKey: newKey(), Side: playv1.CombatantSide_COMBATANT_SIDE_PARTY})))
+	w.placeForced(m, e.GetId(), placement{mount, 5, 5})
+	must(m.combat.SetCombatantMount(ctx, rq(&playv1.SetCombatantMountRequest{CampaignId: w.campaign, EncounterId: e.GetId(), CombatantId: mount, IdempotencyKey: newKey(), Kind: "controlled"})))
+	w.placeForced(m, e.GetId(), placement{rider, 5, 4})
+	must(m.combat.MountCombatant(ctx, rq(&playv1.MountCombatantRequest{CampaignId: w.campaign, EncounterId: e.GetId(), RiderId: rider, MountId: mount, IdempotencyKey: newKey()})))
+	if _, err := w.pool.Exec(ctx, `UPDATE combatants SET airborne = true WHERE id = $1`, mount); err != nil {
+		t.Fatalf("put the mount in the air: %v", err)
+	}
+	rt.endTurn(rt.master) // the turn was running before the pair was made: the next one of the rider is theirs
+	rt.toTurn(labelToren)
+	read := func(p *person) *playv1.GetMoveOptionsResponse {
+		return must(p.combat.GetMoveOptions(ctx, rq(&playv1.GetMoveOptionsRequest{CampaignId: w.campaign, EncounterId: e.GetId(), CombatantId: mount, Mode: playv1.MoveMode_MOVE_MODE_FLY})))
+	}
+	return read(rt.caio), read(m)
+}
+
+// marked says whether a square of the answer warns of an opportunity attack.
+func marked(res *playv1.GetMoveOptionsResponse) bool {
+	return slices.ContainsFunc(res.GetReachable(), func(r *playv1.ReachableSquare) bool { return len(r.GetProvokesReactorIds()) > 0 })
+}
+
+// A player's warning for a mount that is not theirs says nothing of the mount's traits: a rider reads the same move options on
+// two mounts that differ only in Flyby. The master's warning for the one with the trait marks no square.
+func TestRN21_AFlybyOfAnothersCreatureReadsAsNone(t *testing.T) {
+	t.Parallel()
+	flies, masterFlies := flybyMount(t, "Flyby")
+	plain, masterPlain := flybyMount(t, "Penas")
+	if got, want := readText(t, flies), readText(t, plain); got != want {
+		t.Errorf("Caio reads the Flyby of the mount:\n%s\n--- without the trait\n%s", got, want)
+	}
+	if !marked(plain) || !marked(masterPlain) {
+		t.Fatal("the positive control failed: no square of the plain mount is marked")
+	}
+	if marked(masterFlies) {
+		t.Error("the master's warning marks a square for a flier with Flyby")
+	}
 }
