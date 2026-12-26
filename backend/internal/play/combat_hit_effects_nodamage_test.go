@@ -178,6 +178,18 @@ func TestAPassedShieldLetsASpellAttackWithNoDamageLandOnce(t *testing.T) {
 	a.rollCurse(t, res, e, "Brisa")
 }
 
+// lastPartKey is the key of the last part of a damage of Pensantus, the one his mark adds.
+func (a *armed) lastPartKey(t *testing.T, id string) string {
+	t.Helper()
+	for _, p := range a.pendingOfPensantus(t, a.ana, a.get(t, a.master)) {
+		if parts := p.GetParts(); p.GetId() == id && len(parts) > 0 {
+			return parts[len(parts)-1].GetKey()
+		}
+	}
+	t.Fatalf("no parts on the damage %s", id)
+	return ""
+}
+
 // The player types the physical die of the mark: under the type the mark states, or, when it states none, under the part's
 // own key.
 func TestTheMarksDieOfASpellWithNoDamageIsTypedFromPhysicalDice(t *testing.T) {
@@ -194,11 +206,7 @@ func TestTheMarksDieOfASpellWithNoDamageIsTypedFromPhysicalDice(t *testing.T) {
 			id := a.targetOf(t, e, res, "Capitão Goblin").GetPendingDamageId()
 			part := &playv1.TypedPart{DamageType: stated, Sum: 5}
 			if stated == "" {
-				for _, p := range a.pendingOfPensantus(t, a.ana, a.get(t, a.master)) {
-					if parts := p.GetParts(); p.GetId() == id && len(parts) > 0 {
-						part.PartKey = parts[len(parts)-1].GetKey()
-					}
-				}
+				part.PartKey = a.lastPartKey(t, id)
 			}
 			got := a.mustDamage(t, a.ana, a.get(t, a.master), id, typedParts(part)).GetPendingDamage()
 			if r := hitRoll(got); r == nil || r.GetSum() != 5 || got.GetAmount() != 5 {
