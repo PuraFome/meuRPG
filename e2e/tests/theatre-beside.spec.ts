@@ -177,7 +177,7 @@ test(
       await openSessionPage(m, campaignId);
       const target = m.locator('app-npc-card').getByRole('combobox', { name: 'Alvo' });
       await expect(target).toContainText('Brisa');
-      await expect(m.locator('app-cover-panel').getByText('Junto de Toren e Brisa')).toBeVisible();
+      await expect(m.locator('app-cover-panel').getByText('Junto de Goblin')).toHaveCount(2);
       // Toren stands again and Brisa falls: the target goes with the combat.
       await adjustVitalsRPC(m, campaignId, table.characterId, { hitPointsCurrent: 10 });
       await adjustVitalsRPC(m, campaignId, other.characterId, { hitPointsCurrent: 0 });
