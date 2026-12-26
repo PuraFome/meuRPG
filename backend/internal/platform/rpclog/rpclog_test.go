@@ -220,6 +220,13 @@ func replacedError(t *testing.T) error {
 	return failure
 }
 
+func TestStreamReplacedReasonIsPlays(t *testing.T) {
+	t.Parallel()
+	if want := playv1.GameSessionBlockedReason_GAME_SESSION_BLOCKED_REASON_STREAM_REPLACED.String(); reasonStreamReplaced != want {
+		t.Errorf("reasonStreamReplaced = %q, want %q", reasonStreamReplaced, want)
+	}
+}
+
 // endStream runs one stream that ends with err and returns what the client got.
 func endStream(t *testing.T, r *rig) error {
 	t.Helper()

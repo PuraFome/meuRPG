@@ -26,13 +26,15 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/logging"
 )
 
 // maxErrorLen caps the error text on a line. Handler messages are short
 // fixed sentences; the cap is for the odd one that echoes input.
 const maxErrorLen = 500
+
+// reasonStreamReplaced is pinned by a test to play's enum, which this package may not import.
+const reasonStreamReplaced = "GAME_SESSION_BLOCKED_REASON_STREAM_REPLACED"
 
 // Interceptor returns the logging interceptor. A nil logger means
 // slog.Default().
@@ -161,7 +163,7 @@ var ErrInstanceFull = errors.New("this server holds the most live streams it all
 // reason play puts on it.
 func isReplaced(err error) bool {
 	ce, ok := errors.AsType[*connect.Error](err)
-	return ok && reasonOf(ce) == playv1.GameSessionBlockedReason_GAME_SESSION_BLOCKED_REASON_STREAM_REPLACED.String()
+	return ok && reasonOf(ce) == reasonStreamReplaced
 }
 
 // closeReasonOf says why a stream ended, from what the server can see. A
