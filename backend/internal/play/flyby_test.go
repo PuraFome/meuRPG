@@ -63,9 +63,9 @@ func wantWarned(t *testing.T, s *shapers, e *playv1.Encounter, who string, mode 
 	}
 }
 
-// TestRN21_AFlybyIsNotOfferedByHand: the master's offer by hand refuses a mover in the air with Flyby, on a map and
-// without one, and accepts the same creature on foot.
-func TestRN21_AFlybyIsNotOfferedByHand(t *testing.T) {
+// TestRN21_AFlybyIsOfferedByHand: the master's offer by hand is accepted, with no warning, for a mover with Flyby, in the
+// air and on foot, on a map and without one: the app does not know whether the creature walked or flew.
+func TestRN21_AFlybyIsOfferedByHand(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name              string
@@ -82,11 +82,8 @@ func TestRN21_AFlybyIsNotOfferedByHand(t *testing.T) {
 			e := s.flybyFight(t, tc.theatre)
 			s.mustAssume(t, s.bia, s.bri, "monster:owl")
 			s.execSQL(t, `UPDATE combatants SET airborne = $2 WHERE id = $1`, s.id(t, "Sálvia"), tc.inTheAir)
-			_, err := s.offer(t, s.master, e, "Sálvia", "Goblin")
-			if tc.inTheAir {
-				wantBlockedBy(t, "the offer on an owl in the air", err, blockedNoOpportunity)
-			} else if err != nil {
-				t.Errorf("OfferOpportunity() on an owl on foot error = %v", err)
+			if _, err := s.offer(t, s.master, e, "Sálvia", "Goblin"); err != nil {
+				t.Errorf("OfferOpportunity() on a mover with Flyby error = %v", err)
 			}
 		})
 	}
