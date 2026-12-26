@@ -1,4 +1,5 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { expect } from 'vitest';
 
 /**
  * A part's button while the turn's options are read again, one attack after the other: a tap on the old number is kept
