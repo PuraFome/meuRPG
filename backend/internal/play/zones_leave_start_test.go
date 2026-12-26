@@ -4,6 +4,8 @@ import (
 	"slices"
 	"testing"
 
+	"connectrpc.com/connect"
+
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
@@ -218,6 +220,153 @@ func TestWebStartSaveWithAResultIsTheCatchOfTheTurn(t *testing.T) {
 		c.h.roller.queue(1)
 		c.mustMove(t, c.master, "Goblin", 20, 7)
 		c.wantWebbed(t, "Goblin", true)
+	})
+}
+
+// The turn of a group is one turn from its start to its end: a member that ends its part, or leaves the fight, takes
+// no catch of the turn away, though the current combatant becomes the next member of the group (RN-20).
+func TestWebCatchOfTheTurnOfAGroup(t *testing.T) {
+	t.Parallel()
+	ogreEnds := func(t *testing.T, c *cave) {
+		t.Helper()
+		c.mustEndPart(t, c.master, c.get(t, c.master), "Ogro")
+		if e := c.get(t, c.master); e.GetCurrentCombatantId() != c.id(t, "Goblin") {
+			t.Fatalf("current = %v, want the goblin, the other member of the group", e.GetCurrentCombatantId())
+		}
+	}
+	t.Run("the first member ends its part after a passed start save", func(t *testing.T) {
+		t.Parallel()
+		c := goblinStart(t)
+		c.answerStart(t, c.master, effectSaveFace(20))
+		ogreEnds(t, c)
+		c.goblinOutAndIn(t)
+		c.wantNotCaught(t, "Goblin")
+	})
+	t.Run("the first member leaves the fight", func(t *testing.T) {
+		t.Parallel()
+		c := goblinStart(t)
+		c.answerStart(t, c.master, effectSaveFace(20))
+		if _, err := c.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
+			CampaignId: c.campaignID, EncounterId: c.get(t, c.master).GetId(), CombatantId: c.id(t, "Ogro"), IdempotencyKey: newKey(),
+		})); err != nil {
+			t.Fatalf("RemoveCombatant(Ogro) error = %v", err)
+		}
+		c.goblinOutAndIn(t)
+		c.wantNotCaught(t, "Goblin")
+	})
+	t.Run("a catch on entering counts too", func(t *testing.T) {
+		t.Parallel()
+		c, _, _ := webOverTheGoblin(t)
+		c.mustMove(t, c.master, "Goblin", 15, 7)
+		c.toStartOf(t, "Goblin")
+		c.emptyTheDice()
+		c.h.roller.queue(20)
+		c.mustMove(t, c.master, "Goblin", 20, 7)
+		c.wantWebbed(t, "Goblin", false)
+		ogreEnds(t, c)
+		c.goblinOutAndIn(t)
+		c.wantNotCaught(t, "Goblin")
+	})
+	t.Run("two players' characters, the second walks across", func(t *testing.T) {
+		t.Parallel()
+		c := newCaveOf(t, 9, []string{webKey}, func(a *armed) *charactersv1.Character {
+			return a.caio.caster(t, a.campaignID, "Toren", "class:cleric", "race:human", 7, abilities(14, 12, 14, 16, 10),
+				[]string{maceKey}, []string{sacredFlame}, nil, []string{blessKey})
+		})
+		fight := c.start(t, plan{
+			npcs:     []*playv1.Participant{{CharacterId: c.ogre.GetId()}, {CharacterId: c.goblins.GetId()}},
+			npcRolls: []int{2, 2},
+			players:  map[string]int32{"Toren": 18, "Brisa": 15, "Pensantus": 10},
+			reveal:   []string{"Ogro", "Goblin"},
+			at:       map[string][2]int32{"Toren": {5, 7}, "Pensantus": {12, 7}, "Brisa": {3, 7}, "Ogro": {7, 7}, "Goblin": {20, 7}},
+		})
+		c.passTo(t, fight, "Pensantus")
+		c.mustMove(t, c.master, "Toren", 16, 7)
+		c.mustCastArea(t, c.ana, "Pensantus", webKey, slotOfLevel(2), at(16, 7), nil)
+		c.execSQL(t, `UPDATE combatants SET speed_ft = 200 WHERE id = $1`, c.id(t, "Toren"))
+		c.toStartOf(t, "Toren")
+		c.startSave(t, c.caio)
+		c.emptyTheDice()
+		c.answerStart(t, c.caio, effectSaveFace(20))
+		e := c.get(t, c.master)
+		if e.GetCurrentCombatantId() != c.id(t, "Brisa") || !slices.Contains(e.GetTurnGroupIds(), c.id(t, "Toren")) {
+			t.Fatalf("turn = %s of %s, want Brisa leading Toren's group", current(e), group(e))
+		}
+		c.mustEndPart(t, c.bia, e, "Brisa")
+		c.mustMove(t, c.master, "Toren", 13, 7)
+		c.wantWalk(t, c.caio, "Toren", 19, 19, false, false)
+		c.wantNotCaught(t, "Toren")
+	})
+	t.Run("the next group's turn in the same round asks again", func(t *testing.T) {
+		t.Parallel()
+		c, _, _ := webOverTheGoblin(t)
+		c.mustMove(t, c.master, "Goblin", 15, 7)
+		c.emptyTheDice()
+		c.h.roller.queue(20)
+		c.mustMove(t, c.master, "Goblin", 20, 7)
+		c.wantWebbed(t, "Goblin", false)
+		round := c.get(t, c.master).GetRound()
+		if _, err := c.endTurn(t, c.master, c.get(t, c.master), true); err != nil {
+			t.Fatalf("EndTurn() error = %v", err)
+		}
+		if got := c.get(t, c.master).GetRound(); got != round {
+			t.Fatalf("round = %d, want %d still", got, round)
+		}
+		c.goblinOutAndIn(t)
+		c.wantWebbed(t, "Goblin", true)
+	})
+}
+
+// An auto-failed save of the start of the turn has a result, so it counts; only the areas of the cast that asked are
+// marked; and a combat without a map counts the same.
+func TestWebStartSaveCountsForItsOwnCast(t *testing.T) {
+	t.Parallel()
+	t.Run("auto-failed", func(t *testing.T) {
+		t.Parallel()
+		c := goblinStart(t)
+		if _, err := c.conditions(t, c.master, c.get(t, c.master), "Goblin", []string{"condition:paralyzed"}, true, false); err != nil {
+			t.Fatalf("SetCombatantConditions() error = %v", err)
+		}
+		if res := c.answerStart(t, c.master, effectSaveInApp).GetResult(); res.GetD20() != 0 {
+			t.Fatalf("the save rolled %v, want the failure with no die", res)
+		}
+		c.goblinOutAndIn(t)
+		c.wantNotCaught(t, "Goblin")
+	})
+	t.Run("a second web of another caster is not marked", func(t *testing.T) {
+		t.Parallel()
+		c := newCaveOf(t, 5, []string{webKey}, func(a *armed) *charactersv1.Character {
+			return a.caio.caster(t, a.campaignID, "Toren", "class:wizard", "race:human", 5, abilities(8, 14, 12, 16, 10),
+				nil, []string{fireBolt}, []string{webKey}, []string{webKey})
+		})
+		c.zoneFight(t)
+		c.mustCastArea(t, c.caio, "Toren", webKey, slotOfLevel(2), at(15, 7), nil) // nobody is in it
+		c.passTo(t, c.get(t, c.master), "Pensantus")
+		c.h.roller.queue(1)
+		c.mustCastArea(t, c.ana, "Pensantus", webKey, slotOfLevel(2), at(20, 7), nil)
+		c.toStartOf(t, "Goblin")
+		c.emptyTheDice()
+		c.answerStart(t, c.master, effectSaveFace(20))
+		c.h.roller.queue(1, 1)
+		c.mustMove(t, c.master, "Goblin", 15, 7) // out of the web that asked, into the other one
+		if !slices.Contains(byLabel(t, c.get(t, c.master), "Goblin").GetConditions(), restrainedC) {
+			t.Error("the web that asked nothing did not catch the goblin")
+		}
+	})
+	t.Run("without a map", func(t *testing.T) {
+		t.Parallel()
+		c := newCaveOf(t, 5, []string{webKey}, func(a *armed) *charactersv1.Character {
+			return a.caio.druidBarbarian(t, a.campaignID, []string{moonbeamKey})
+		})
+		c.passTo(t, c.theatreZoneFight(t), "Pensantus")
+		c.castListed(t, c.ana, "Pensantus", webKey, 2, "Goblin")
+		c.wantWebbed(t, "Goblin", true)
+		c.toStartOf(t, "Goblin")
+		c.emptyTheDice()
+		c.answerStart(t, c.master, effectSaveFace(20))
+		c.mustSetMembers(t, webKey, c.members(t))
+		c.mustSetMembers(t, webKey, c.members(t, "Goblin"))
+		c.wantNotCaught(t, "Goblin")
 	})
 }
 
