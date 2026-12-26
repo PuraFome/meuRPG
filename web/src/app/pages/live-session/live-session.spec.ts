@@ -1338,6 +1338,162 @@ describe('LiveSession', () => {
     });
   });
 
+  describe('"Mover <nome>" on a phone (MR-012)', () => {
+    let maps: FakeMapsClient;
+    const at = { mine: true, mapId: 'map-1', xBp: 5200, yBp: 5400 };
+    const serve = (playersMoveTokens: boolean) => {
+      const map = mapMessage('map-1', 'Estrada', {
+        revealed: true,
+        current: true,
+        gridColumns: 20,
+        gridRows: 20,
+        playersMoveTokens,
+      });
+      maps.responses.set('map-1', mapResponse(map, [], [mapToken('pensantus', 'Pensantus', at)]));
+      maps.maps = [map];
+    };
+
+    beforeEach(() => {
+      startPhone();
+      maps = TestBed.inject(MapsClient) as unknown as FakeMapsClient;
+      serve(true);
+      source.snapshot = { ...(source.snapshot as LiveSnapshotVm), currentMapId: 'map-1' };
+    });
+    afterEach(() => endPhone());
+
+    async function opened() {
+      const fixture = TestBed.createComponent(LiveSession);
+      const el = await settle(fixture);
+      button(el, 'Mover Pensantus').click();
+      await settle(fixture);
+      return { fixture, el };
+    }
+
+    it("takes the board's place: the title focused, the board hidden and inert, no header, and the tabs stay", async () => {
+      const { el } = await opened();
+      const title = el.querySelector('app-moving-view h1')!;
+      expect(title.textContent).toContain('Mover Pensantus');
+      expect(document.activeElement).toBe(title);
+      const board = el.querySelector('.player-board')!;
+      expect(board.hasAttribute('hidden')).toBe(true);
+      expect(board.hasAttribute('inert')).toBe(true);
+      expect(el.querySelector('app-session-header')).toBeNull();
+      expect(el.querySelector('app-free-roll-log')).toBeNull();
+      expect(el.querySelector('app-session-tabs')).not.toBeNull();
+      expect(el.querySelectorAll('h1')).toHaveLength(1);
+    });
+
+    it('keeps one group check card, above the board and the view', async () => {
+      const { el } = await opened();
+      const cards = el.querySelectorAll('app-group-check-card');
+      expect(cards).toHaveLength(1);
+      expect(el.querySelector('.player-board')!.contains(cards[0])).toBe(false);
+      expect(
+        cards[0].compareDocumentPosition(el.querySelector('app-moving-view')!) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it('"Voltar à sessão" brings the board back with the focus on "Mover Pensantus"', async () => {
+      const { fixture, el } = await opened();
+      el.querySelector<HTMLButtonElement>('button[aria-label="Voltar à sessão"]')!.click();
+      await settle(fixture);
+      expect(el.querySelector('app-moving-view')).toBeNull();
+      expect(el.querySelector('.player-board')!.hasAttribute('hidden')).toBe(false);
+      expect(el.querySelector('app-session-header')).not.toBeNull();
+      expect(document.activeElement).toBe(el.querySelector('.pm__go'));
+    });
+
+    it('has a row for an image the master shows, which goes when it stops', async () => {
+      const { fixture, el } = await opened();
+      const row = () => el.querySelector('app-image-news')!;
+      expect(row().textContent?.trim()).toBe('');
+      source.push({
+        kind: 'shownImage',
+        image: { id: 'img-1', name: 'Mapa antigo', width: 400, height: 300, url: '/i/1' },
+      } as unknown as LiveEventVm);
+      await settle(fixture);
+      expect(row().textContent).toContain('O mestre está mostrando uma imagem');
+      // One voice: the page's own notice says it, the row is not a second status region.
+      expect(row().querySelector('[role="status"]')).toBeNull();
+      expect(
+        Array.from(el.querySelectorAll('[role="status"]')).filter((s) =>
+          s.textContent?.includes('mostrando'),
+        ),
+      ).toHaveLength(1);
+      source.push({ kind: 'shownImage', image: null } as unknown as LiveEventVm);
+      await settle(fixture);
+      expect(row().textContent?.trim()).toBe('');
+    });
+
+    it('"Ver" opens the image, the row goes and the focus comes back to the title', async () => {
+      const { fixture, el } = await opened();
+      source.push({
+        kind: 'shownImage',
+        image: { id: 'img-1', name: 'Mapa antigo', width: 400, height: 300, url: '/i/1' },
+      } as unknown as LiveEventVm);
+      await settle(fixture);
+      el.querySelector<HTMLButtonElement>('app-image-news button')!.click();
+      await settle(fixture);
+      expect(document.querySelector('app-shown-image-viewer')).not.toBeNull();
+      expect(el.querySelector('app-image-news button')).toBeNull();
+      TestBed.inject(MatDialog).closeAll();
+      await settle(fixture);
+      expect(document.activeElement).toBe(el.querySelector('app-moving-view h1'));
+    });
+
+    it('opens from the scene\'s "Mapa" tab too', async () => {
+      scenes.scene = playerScene();
+      const fixture = TestBed.createComponent(LiveSession);
+      const el = await settle(fixture);
+      expect(el.querySelector('app-scene-player app-player-move .pm__go')).not.toBeNull();
+      button(el, 'Mover Pensantus').click();
+      await settle(fixture);
+      expect(el.querySelector('app-moving-view h1')).not.toBeNull();
+    });
+
+    it('a scene that opened over the view leaves the focus on its selected tab', async () => {
+      const { fixture, el } = await opened();
+      scenes.scene = playerScene();
+      source.push({ kind: 'sceneChanged' } as unknown as LiveEventVm);
+      await settle(fixture);
+      el.querySelector<HTMLButtonElement>('button[aria-label="Voltar à sessão"]')!.click();
+      await settle(fixture);
+      expect(document.activeElement).not.toBe(document.body);
+      expect(document.activeElement!.closest('[hidden]')).toBeNull();
+    });
+
+    it('the header is there while "Ficha" or "Conversa" is on screen', async () => {
+      const { fixture, el } = await opened();
+      const page = fixture.componentInstance as unknown as { phoneNav(tab: string): void };
+      for (const tab of ['sheet', 'chat']) {
+        page.phoneNav(tab);
+        await settle(fixture);
+        expect(el.querySelector('app-session-header'), tab).not.toBeNull();
+        page.phoneNav('scene');
+        await settle(fixture);
+        expect(el.querySelector('app-session-header'), tab).toBeNull();
+      }
+    });
+
+    it('closes when the master takes the switch back, and the card says who moves', async () => {
+      const { fixture, el } = await opened();
+      serve(false);
+      source.push({ kind: 'mapChanged', mapId: 'map-1' });
+      await settle(fixture);
+      expect(el.querySelector('app-moving-view')).toBeNull();
+      expect(el.querySelector('.pm__line')?.textContent).toContain('voltou a mover os tokens');
+    });
+
+    it('closes when a fight comes on screen', async () => {
+      const { fixture, el } = await opened();
+      const combat = (fixture.componentInstance as unknown as { combat: CombatState }).combat;
+      combat.apply(encounter({ id: 'e1', status: EncounterStatus.ACTIVE }));
+      await settle(fixture);
+      expect(el.querySelector('app-moving-view')).toBeNull();
+    });
+  });
+
   describe('RP scene (MR-015, E7-02, E7-03)', () => {
     async function tick(): Promise<void> {
       await nextTurn();

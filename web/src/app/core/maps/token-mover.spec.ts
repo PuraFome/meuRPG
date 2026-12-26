@@ -250,6 +250,85 @@ describe('TokenMover', () => {
     });
   });
 
+  describe('one square at a time (the arrows of the phone)', () => {
+    it('moves the target one square each way, from the token when nothing is chosen', async () => {
+      const { mover, at } = await setup();
+      mover.pick('tor');
+      for (const [direction, col, row] of [
+        ['n', 5, 4],
+        ['s', 5, 6],
+        ['w', 4, 5],
+        ['e', 6, 5],
+      ] as const) {
+        mover.clear();
+        mover.pick('tor');
+        mover.step(direction);
+        expect(mover.target()).toEqual(at(col, row));
+        expect(mover.direction()).toBeNull();
+      }
+    });
+
+    it('goes on from the target, a diagonal is two taps, and coming back to the token chooses nothing', async () => {
+      const { mover, at } = await setup();
+      mover.pick('tor');
+      mover.tap(at(8, 5));
+      mover.step('n');
+      expect(mover.target()).toEqual(at(8, 4));
+      mover.clear();
+      mover.pick('tor');
+      mover.step('e');
+      mover.step('s');
+      expect(mover.target()).toEqual(at(6, 6));
+      mover.step('n');
+      mover.step('w');
+      expect(mover.target()).toBeNull();
+    });
+
+    it("stops at the map's edge", async () => {
+      const { mover, at } = await setup();
+      mover.pick('tor');
+      mover.tap(at(0, 0));
+      mover.step('w');
+      mover.step('n');
+      expect(mover.target()).toEqual(at(0, 0));
+      mover.tap(at(23, 15));
+      mover.step('e');
+      mover.step('s');
+      expect(mover.target()).toEqual(at(23, 15));
+    });
+
+    it('does nothing with no token chosen, with no grid, or while a move is on its way', async () => {
+      const { mover, state, at } = await setup();
+      mover.step('e');
+      expect(mover.target()).toBeNull();
+      mover.pick('tor');
+      mover.tap(at(8, 5));
+      mover.busy.set(true);
+      mover.step('e');
+      expect(mover.target()).toEqual(at(8, 5));
+      mover.busy.set(false);
+      vi.spyOn(mover, 'hasGrid').mockReturnValue(false);
+      mover.step('e');
+      expect(mover.target()).toEqual(at(8, 5));
+      expect(state.map()?.gridColumns).toBe(24);
+    });
+
+    it('takes away the last answer and the last error, as a tap does', async () => {
+      const { api, mover, at } = await setup();
+      mover.pick('tor');
+      mover.tap(at(8, 5));
+      await mover.move();
+      expect(mover.last()).not.toBeNull();
+      mover.step('e');
+      expect(mover.last()).toBeNull();
+      api.failWith = new ConnectError('x', Code.NotFound);
+      await mover.move();
+      expect(mover.error()).not.toBe('');
+      mover.step('e');
+      expect(mover.error()).toBe('');
+    });
+  });
+
   it('writes a refusal and the token stays: one move at a time, and no destination, no move', async () => {
     const { api, mover, at } = await setup();
     expect(await mover.move()).toBe(false);
@@ -261,5 +340,22 @@ describe('TokenMover', () => {
       'Não deu para mover Tor. Ele não está mais neste mapa. O token voltou para onde estava.',
     );
     expect(mover.busy()).toBe(false);
+  });
+
+  it('"Tirar a escolha" drops the destination and the last words, and keeps the token chosen', async () => {
+    const { mover, at } = await setup();
+    mover.pick('tor');
+    mover.tap(at(8, 5));
+    mover.drop();
+    expect(mover.target()).toBeNull();
+    expect(mover.selected()).toEqual(['tor']);
+  });
+
+  it('a late move is forgotten with the next choice', async () => {
+    const { mover, at } = await setup();
+    mover.pick('tor');
+    mover.late.set(true);
+    mover.tap(at(8, 5));
+    expect(mover.late()).toBe(false);
   });
 });

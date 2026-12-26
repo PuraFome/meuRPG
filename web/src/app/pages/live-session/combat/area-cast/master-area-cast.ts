@@ -37,12 +37,14 @@ import {
   saveAbility,
   spellKind,
 } from '../../../../core/combat/cast-flow';
+import { CastHeld } from '../../../../core/combat/cast-wait';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { type AreaChoice, type PoolDie } from '../../../../core/combat/combat-client-types';
 import { circleLabel } from '../../../../core/combat/combat-grid';
 import { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { ActionKey } from '../../../../core/connect/idempotency';
 import { type WallChoice, WALL_NEXT, laysWall } from '../../../../core/combat/spell-wall';
+import { CastWaitRegion } from '../../../../shared/cast-wait/cast-wait-card';
 import { AreaList } from '../../../../shared/area-picker/area-list';
 import { AreaCastNote } from '../../../../shared/area-picker/area-cast-note';
 import { AreaNotice } from '../../../../shared/area-picker/area-notice';
@@ -67,6 +69,7 @@ import {
 import { ReleaseWatch, windowClosedRefusal } from '../../../../core/combat/release-watch';
 import { focusSafeWhenGone } from '../release-focus';
 import type { MasterAreaCastData } from './master-area-cast-data';
+import { MasterCastWaiting } from './master-cast-waiting';
 import { areaCombatants } from './master-area-combatants';
 import { SpellUnread } from './spell-unread';
 import { MasterCastSlot } from './master-cast-slot';
@@ -75,7 +78,6 @@ import { masterSpellRead } from './master-spell-read';
 import { ReadiedRollStep } from '../readied-window-sheet/readied-roll-step';
 import { ReleaseBandView } from '../release-band/release-band';
 import { combatSubject, RULE_CANCELLED } from '../../../../core/combat/rule-warning';
-import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 
 /**
  * "Zuk conjura Bola de Fogo" (PM-02d state 11): the master casts an NPC's area spell with the same picker as the player,
@@ -94,6 +96,7 @@ import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
     AreaRefusal,
     AreaMap,
     AreaStep,
+    CastWaitRegion,
     HiddenSwitch,
     MatButtonModule,
     MatIconModule,
@@ -110,7 +113,6 @@ import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 })
 export class MasterAreaCast {
   private readonly api = inject(CombatClient);
-  private readonly masterWarning = inject(MasterWarning);
   private readonly rules = inject(TableRulesClient);
   private readonly catalog = inject(SpellCatalog);
   private readonly injector = inject(Injector);
@@ -147,10 +149,13 @@ export class MasterAreaCast {
         },
       )
     : null;
-  /** The window went away under the map (the player answered first): the map goes and the one button is "Voltar à sessão". */
-  protected readonly gone = computed(() =>
-    this.watch && this.watch.gone() && !this.busy() ? this.watch.view() : null,
-  );
+  protected readonly waiting: MasterCastWaiting = new MasterCastWaiting(this.data, {
+    watch: this.watch,
+    busy: () => this.busy(),
+    doneLabel: this.doneLabel,
+    close: () => this.sheet.close(true),
+    button: () => this.doneButton(),
+  });
 
   protected readonly placement = this.data.targets.placement;
   protected readonly Placement = AreaPlacement;
@@ -363,7 +368,7 @@ export class MasterAreaCast {
 
   /** `die` is the master's: the sum he typed or the app's roll; without one the app rolls a pool. */
   protected async cast(die?: PoolDie): Promise<void> {
-    if (this.flow.step() !== 'list' || this.sendOff()) {
+    if (this.flow.step() !== 'list' || this.sendOff() || this.waiting.wait.held()) {
       return;
     }
     if (this.nobody()) {
@@ -381,7 +386,7 @@ export class MasterAreaCast {
         (spellKind(this.data.spellKey, this.details()) === 'pool'
           ? { inApp: true as const }
           : null);
-      const res = await this.masterWarning.send(
+      const res = await this.waiting.send(
         () => combatSubject(this.data.state.encounter(), this.data.caster.id, this.data.name),
         this.key.keyFor([slot, area, this.flow.wall(), revealHidden, roll]),
         (confirmedRules, key) =>
@@ -413,7 +418,9 @@ export class MasterAreaCast {
       this.data.state.apply(res.encounter);
       this.sheet.close(true);
     } catch (err) {
-      if (this.watch && windowClosedRefusal(err)) {
+      if (err instanceof CastHeld) {
+        this.waiting.hold(err.encounter);
+      } else if (this.watch && windowClosedRefusal(err)) {
         this.watch.closedByServer();
       } else if (!this.flow.refuseCast(err)) {
         this.error.set(releaseRefusal(err, 'conjurar a magia', this.release?.reactorLabel));

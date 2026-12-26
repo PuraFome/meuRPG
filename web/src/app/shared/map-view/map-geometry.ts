@@ -268,6 +268,66 @@ export function focusTransform(
   );
 }
 
+/** `t` on a window that changed from `before` to `width` x `height`: clamped, and, with `keepPlace`, showing the same place of the image. */
+export function resizeTransform(
+  t: ViewTransform,
+  before: { width: number; height: number },
+  width: number,
+  height: number,
+  keepPlace: boolean,
+): ViewTransform {
+  const kept =
+    keepPlace && before.width > 0 && before.height > 0
+      ? { scale: t.scale, x: (t.x * width) / before.width, y: (t.y * height) / before.height }
+      : t;
+  return clampTransform(kept, width, height);
+}
+
+/** Half a CSS pixel: after a slide the window's edges line up with the grid, and floats must not make a flush square "outside". */
+const EDGE = 0.5;
+
+/**
+ * One axis of `slideToSquare`: how far to slide the span `[low, low + cell]` into `[0, room]`; 0 when it is inside already. It
+ * ends one square inside, or as far as a window under two squares allows; a square larger than the window ends centred.
+ */
+function slideBy(low: number, cell: number, room: number): number {
+  if (cell > room) {
+    const centred = (room - cell) / 2 - low;
+    return Math.abs(centred) > EDGE ? centred : 0;
+  }
+  const inset = Math.min(cell, room - cell);
+  if (low < -EDGE) {
+    return inset - low;
+  }
+  return low + cell > room + EDGE ? room - inset - cell - low : 0;
+}
+
+/**
+ * `t` slid, at the same zoom, so that the square holding `at` is one square inside the window (see `slideBy` for a small window).
+ * A square already wholly in the window moves nothing; at the image's edge there is no square beyond, and the image stays against
+ * the window.
+ */
+export function slideToSquare(
+  t: ViewTransform,
+  at: { xBp: number; yBp: number },
+  grid: { columns: number; rows: number },
+  width: number,
+  height: number,
+): ViewTransform {
+  const cellW = (width * t.scale) / grid.columns;
+  const cellH = (height * t.scale) / grid.rows;
+  const col = Math.min(grid.columns - 1, Math.floor((at.xBp / BP_MAX) * grid.columns));
+  const row = Math.min(grid.rows - 1, Math.floor((at.yBp / BP_MAX) * grid.rows));
+  const dx = slideBy(t.x + col * cellW, cellW, width);
+  const dy = slideBy(t.y + row * cellH, cellH, height);
+  if (dx === 0 && dy === 0) {
+    return t;
+  }
+  const slid = clampTransform({ scale: t.scale, x: t.x + dx, y: t.y + dy }, width, height);
+  // The image's edge may leave nothing to move: the same object then, so nothing is drawn again.
+  return slid.x === t.x && slid.y === t.y ? t : slid;
+}
+
 export function distance(a: { x: number; y: number }, b: { x: number; y: number }): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }

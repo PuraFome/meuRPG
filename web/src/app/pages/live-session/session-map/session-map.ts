@@ -41,6 +41,7 @@ import { ViewAsMapView } from '../../../shared/fog-map/view-as-map';
 import { MapPointsList } from '../../../shared/map-lists/map-points-list';
 import { MapPins } from '../../../shared/map-pins/map-pins';
 import { PlayerMove } from '../player-move/player-move';
+import { LateMove } from '../moving/move-said';
 import { MoveOverlay } from '../../../shared/map-move/move-overlay';
 import { MapPinsLegend } from '../../../shared/map-pins/map-pins-legend';
 import { MapLegend } from '../../../shared/map-view/map-legend/map-legend';
@@ -95,6 +96,7 @@ export interface MapToolCounts {
     MapToken,
     MoveOverlay,
     PlayerMove,
+    LateMove,
     MapPointsList,
     MapView,
     MatButtonModule,
@@ -160,6 +162,8 @@ export class SessionMap {
   readonly currentChanged = output<string | null>();
   /** "Procurar armadilhas": the page opens the search sheet. */
   readonly searchTraps = output<void>();
+  /** A phone's "Mover <nome>": the page opens the view with the map. */
+  readonly moveView = output<void>();
   /** "Ver como": the line about the view, and the ways back to "Todos". */
   readonly viewNoteChange = output<string>();
   readonly viewAsGone = output<void>();

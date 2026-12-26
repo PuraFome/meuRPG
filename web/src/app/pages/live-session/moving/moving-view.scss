@@ -1,0 +1,196 @@
+// The whole screen between the app bar and the phone's tabs: the bar, the title, the map, and the dock at the foot.
+:host {
+  // `--fm-max-h`: the tallest the map may be, what is left of the screen so the page does not scroll.
+  --fm-max-h: max(160px, calc(100dvh - 530px));
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-height: calc(
+    100dvh - var(--mr-app-bar-height) - var(--mr-space-4) - var(--mr-session-nav, 0px)
+  );
+  // The page's bottom padding is under the dock, not between it and the tabs.
+  margin-bottom: calc(-1 * var(--mr-space-8));
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: var(--mr-space-2);
+}
+
+.bar__back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-left: -10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mr-ink);
+  cursor: pointer;
+}
+
+.bar__title {
+  font-family: var(--mr-font-display);
+  font-weight: 800;
+  font-size: var(--mr-font-26);
+  line-height: 30px;
+}
+
+.title {
+  margin-bottom: var(--mr-space-2);
+  font-size: var(--mr-font-30);
+  line-height: 34px;
+  overflow-wrap: anywhere;
+}
+
+.map {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mr-space-3);
+}
+
+.zoom {
+  display: flex;
+  gap: var(--mr-space-2);
+
+  button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--mr-control-line);
+    border-radius: var(--mr-radius-sm);
+    background: var(--mr-surface);
+    color: var(--mr-ink);
+    cursor: pointer;
+  }
+
+  button:disabled {
+    border-style: dashed;
+    color: var(--mr-ink-muted);
+    cursor: default;
+  }
+}
+
+.dock {
+  position: sticky;
+  bottom: var(--mr-session-nav, 0);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mr-space-3);
+  margin: auto calc(var(--mr-gutter) * -1) 0;
+  padding: var(--mr-space-3) var(--mr-gutter);
+  border-top: 1px solid var(--mr-line);
+  background: var(--mr-ground);
+}
+
+.dock__said:empty {
+  display: none;
+}
+
+.box {
+  display: flex;
+  align-items: center;
+  gap: var(--mr-space-3);
+  padding: 8px 14px;
+  border: 1px solid var(--mr-line);
+  border-radius: var(--mr-radius-md);
+  background: var(--mr-surface);
+}
+
+.box__text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+
+  span {
+    font-size: var(--mr-font-14);
+    line-height: 19px;
+    color: var(--mr-ink-muted);
+  }
+}
+
+.box__x {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--mr-radius-sm);
+  background: none;
+  color: var(--mr-ink);
+  cursor: pointer;
+}
+
+.dock__row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mr-space-3);
+}
+
+.go {
+  --mat-button-filled-container-height: 48px;
+  width: 100%;
+  height: auto;
+  min-height: 48px;
+  overflow-wrap: anywhere;
+}
+
+.go--off {
+  --mat-button-filled-disabled-container-color: var(--mr-surface);
+  --mat-button-filled-disabled-label-text-color: var(--mr-ink-muted);
+  --mat-button-filled-container-color: var(--mr-surface);
+  --mat-button-filled-label-text-color: var(--mr-ink-muted);
+  border: 1px dashed var(--mr-control-line);
+  cursor: default;
+}
+
+// A short phone: the title is for a screen reader only, and the arrows and the button share a row.
+@media (max-height: 700px) {
+  :host {
+    --fm-max-h: max(160px, calc(100dvh - 420px));
+  }
+
+  .title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .dock__row {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  app-move-adjust {
+    flex: none;
+  }
+
+  app-move-adjust ::ng-deep .adj__cap {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .go {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}

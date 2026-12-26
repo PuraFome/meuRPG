@@ -32,7 +32,7 @@
       </ul>
     } @else if (options() === null) {
       <p class="wait" role="status">Lendo o que a sua ficha conjura…</p>
-    } @else if (spell(); as s) {
+    } @else if (choosing(); as s) {
       @if (replacesNote()) {
         <div class="mr-notice mr-notice--warning" role="status">
           <mat-icon aria-hidden="true">info</mat-icon>
@@ -116,11 +116,13 @@
         </p>
       }
     }
+    <app-cast-done-parts [parts]="waiting.parts()" />
+    <app-cast-wait [card]="waiting.wait.card()" />
   </div>
 
   <div foot>
-    @if (result()) {
-      <button #back type="button" matButton="outlined" class="no" (click)="close()">Fechar</button>
+    @if (waiting.exit(); as f) {
+      <button #back type="button" [matButton]="f.look" class="no" (click)="close()">{{ f.label }}</button>
     } @else {
       @if (spell()) {
         @if (concentrationLine(); as c) {

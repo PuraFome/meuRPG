@@ -22,6 +22,8 @@ import { RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import type { SpellGrantOption } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { effectivePreference } from '../../../../core/campaigns/dice-labels';
 import type { SlotRow } from '../../../../core/combat/cast-flow';
+import { CastDoneParts } from '../../../../shared/cast-wait/cast-done-parts';
+import { CastWaitRegion } from '../../../../shared/cast-wait/cast-wait-card';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { grantLine } from '../../../../core/combat/combat-options';
@@ -89,6 +91,7 @@ import { RayCountLine } from './ray-count-line';
 import { CastResult, CastSlots } from './cast-result';
 import type { CastSheetData } from './cast-sheet-types';
 import { CastState } from './cast-state';
+import { CastWaiting } from './cast-waiting';
 import { casterView } from './cast-npc';
 import { OverLimitLine } from '../../../../shared/rule-warning/outside-rule-note';
 import { CastTargets } from './cast-targets';
@@ -126,6 +129,8 @@ export type { CastMapData, CastRelease, CastSheetData } from './cast-sheet-types
     AreaRefusal,
     AreaMap,
     AreaStep,
+    CastDoneParts,
+    CastWaitRegion,
     WallControls,
     DuplicateDie,
     CastResult,
@@ -234,7 +239,12 @@ export class CastSheet {
     newCast: () => this.caller.newCast(),
   };
   protected readonly ch = new CastChoices(this.s, this.ar, this.hooks, this.canTypeDamage);
-  protected readonly ft = new CastFoot(this.s, this.ch, this.ar, () => this.gone());
+  protected readonly ft = new CastFoot(
+    this.s,
+    this.ch,
+    this.ar,
+    () => this.gone() || this.waiting.wait.held(),
+  );
   /** The master's Inspiração (RN-43): one spell attack at one target, by a player's character; the master's own cast reads
    * "O mestre agindo por …". */
   protected readonly fav: FavorSpend = new FavorSpend({
@@ -296,10 +306,26 @@ export class CastSheet {
       // Only a release has a window to lose: an ordinary cast shows every refusal's sentence.
       windowClosed: this.release ? () => this.watch?.closedByServer() : undefined,
       reactor: this.data.master ? this.release?.reactorLabel : undefined,
+      held: (reply, before) => this.waiting.hold(reply, before),
     },
   );
   /** Tells the caster that the master answered the question for them: the question goes and a line takes its place. */
   protected readonly follow = new HeldFollow(this.questions.held);
+  /** A cast that waits for somebody's answer (RN-31). */
+  protected readonly waiting: CastWaiting = new CastWaiting(
+    this.s,
+    this.ch,
+    this.ar,
+    this.questions,
+    {
+      follow: this.follow,
+      button: () => this.back(),
+      gone: () => this.gone(),
+      doneLabel: this.caster.doneLabel,
+      close: () => this.sheet.close(false),
+      finishRelease: () => this.mark?.finish(),
+    },
+  );
   // What the specs next to this one reach by name.
   protected readonly offer = this.questions.held.offer;
   protected readonly cast = this.s.cast;
@@ -317,14 +343,17 @@ export class CastSheet {
 
   /** The window went away while the map was open: the map goes, and the one button left is "Voltar à sessão". */
   protected readonly gone = computed(() =>
-    this.watch && this.watch.gone() && !this.s.done() && !this.s.busy() ? this.watch.view() : null,
+    // A window a held cast used is not one that went away under the map.
+    this.watch && this.watch.gone() && !this.s.done() && !this.s.busy() && !this.waiting.wait.held()
+      ? this.watch.view()
+      : null,
   );
 
   constructor() {
     void this.mark?.enter();
     // Esc, the backdrop or a swipe close the sheet without "Voltar": the mark still comes off, unless the window is gone or the cast was made.
     this.destroyRef.onDestroy(() => {
-      if (!this.s.done() && !this.watch?.gone()) {
+      if (!this.s.done() && !this.watch?.gone() && !this.waiting.wait.held()) {
         void this.mark?.leave();
       }
     });
@@ -374,6 +403,21 @@ export class CastSheet {
     });
   }
 
+  protected readonly headLead = computed(() =>
+    this.release && !this.s.done() ? this.releaseLead : this.caster.lead,
+  );
+  protected readonly headIcon = computed(() => (this.release && !this.s.done() ? 'alarm' : ''));
+
+  /** An area draws its own foot, until the cast is made, held or its window gone. */
+  protected readonly areaFoot = computed(() =>
+    this.s.done() || this.gone() || this.waiting.on() ? null : this.ar.flow,
+  );
+
+  /** While it waits the title is the spell's name alone. */
+  protected readonly heading = computed(() =>
+    this.waiting.on() ? this.data.name : this.tx.title(),
+  );
+
   /** "Confirmar local" (or the second tap): the list of who is inside. */
   protected confirmArea(): Promise<boolean> {
     return this.ar.flow ? this.ar.flow.confirm() : Promise.resolve(false);
@@ -409,7 +453,7 @@ export class CastSheet {
     if (this.s.busy()) {
       return;
     }
-    if (this.release && !this.s.done() && !this.gone()) {
+    if (this.release && !this.s.done() && !this.gone() && !this.waiting.wait.held()) {
       // "Voltar": the mark comes off first, so the window shows what is true when it opens again.
       await this.mark?.leave();
     }

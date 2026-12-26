@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-import { beginAttackCombatRPC, brisa, brisaSheet, combatRPC, tableForCombat, toren, torenSheet, type CombatTable } from './combat-support';
+import { attackCombatSquares, beginAttackCombatRPC, brisa, brisaSheet, combatRPC, tableForCombat, toren, torenSheet, type CombatTable } from './combat-support';
 import { startSessionRPC } from './live-session-support';
 import { tableForMaps } from './maps-support';
 import { callRPC, characterRpcBody, createCharacterRPC, type CharacterBuild } from './support';
@@ -19,11 +19,12 @@ export interface RevivifyCombat {
 
 /**
  * A combat on Ilaria's turn where two enemies are down: Goblin 1 beside her and Goblin 2 far away (the list must hold only the
- * first). Master and player pages must be signed in as each; neither navigates.
+ * first). With `mage`, a Mago who sees her may answer her spells. Master and player pages must be signed in as each; neither
+ * navigates.
  */
-export async function combatWithTwoDown(master: Page, player: Page, name: string): Promise<RevivifyCombat> {
+export async function combatWithTwoDown(master: Page, player: Page, name: string, mage = false): Promise<RevivifyCombat> {
   const table = await tableForCombat(master, player, `${name} ${Date.now()}`, true, true, { build: ilaria, sheet: ilariaSheet });
-  let enc = await beginAttackCombatRPC(master, table, { Ilaria: 20, 'Capitão Goblin': 15, 'Goblin 1': 5, 'Goblin 2': 4 });
+  let enc = await beginAttackCombatRPC(master, table, { Ilaria: 20, 'Capitão Goblin': 15, 'Goblin 1': 5, 'Goblin 2': 4, Mago: 1 }, { ...attackCombatSquares, ...(mage ? { Mago: [8, 8] } : {}) }, [], mage ? ['monster:mage'] : []);
   const me = enc.combatants.find((c) => c.label === 'Ilaria')!;
   const near = enc.combatants.find((c) => c.label === 'Goblin 1')!;
   const far = enc.combatants.find((c) => c.label === 'Goblin 2')!;

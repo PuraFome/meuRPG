@@ -6,10 +6,12 @@ import {
   type PoolDie,
   type RayDie,
 } from '../../../../core/combat/combat-client-types';
+import { CastBefore, CastHeld } from '../../../../core/combat/cast-wait';
 import { ActionKey, newKey } from '../../../../core/connect/idempotency';
 import { combatSubject, RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import { releaseRefusal } from '../../../../core/combat/release-text';
 import { windowClosedRefusal } from '../../../../core/combat/release-watch';
+import type { MasterRule } from '../../../../../gen/meurpg/play/v1/rule_warning_pb';
 import { metamagicChoices } from '../../../../core/resources/metamagic';
 import type { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import type { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
@@ -32,6 +34,7 @@ export class CastCaller {
   private castKey = newKey();
   /** The faces of several rays are part of the request: other faces are another cast, the same ones a retry. */
   private readonly rayKey = new ActionKey();
+  private readonly before = new CastBefore();
 
   constructor(
     private readonly s: CastState,
@@ -55,6 +58,8 @@ export class CastCaller {
       readonly windowClosed?: () => void;
       /** The reactor's name when the master releases the spell: the refusals he reads name the reactor. */
       readonly reactor?: string;
+      /** The cast waits for somebody's answer: the sheet keeps what was chosen. `before` is the combat from before it. */
+      readonly held: (reply: Encounter, before: Encounter) => void;
     },
   ) {}
 
@@ -141,7 +146,7 @@ export class CastCaller {
             picked: targets.reduce((n, t) => n + (t.darts || 1), 0),
             beyondFt: (id) => rows.get(id)?.beyondFt,
           });
-        const res = await this.host.warning.send(subject, key, (confirmedRules, sendKey) =>
+        const send = (confirmedRules: MasterRule[] | undefined, sendKey: string) =>
           this.host.api.casts.castSpell(
             data.campaignId,
             data.encounterId,
@@ -161,7 +166,9 @@ export class CastCaller {
               ...(dup ? { duplicateD20Face: dup } : {}),
               confirmedRules,
             },
-          ),
+          );
+        const res = await this.before.send(key, data.state.encounter(), () =>
+          this.host.warning.send(subject, key, send),
         );
         if (res === RULE_CANCELLED) {
           return;
@@ -174,7 +181,10 @@ export class CastCaller {
         if (isDuplicateRefusal(err)) {
           void this.host.duplicates.refused(err, this.host.api);
         }
-        if (this.questions.asks(err)) {
+        if (err instanceof CastHeld) {
+          // The key stays: nothing is left to tap, and the same cast would get the same answer.
+          this.host.held(err.encounter, this.before.of(err.encounter));
+        } else if (this.questions.asks(err)) {
           // The d20 is rolled and kept for a question: the Inspiração is spent already.
           this.host.md.fav.spent();
         } else if (this.host.windowClosed && windowClosedRefusal(err)) {

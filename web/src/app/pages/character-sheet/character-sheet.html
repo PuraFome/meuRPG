@@ -1,3 +1,6 @@
+<!-- The question of the fight that waits for this player: on the page from the start, so it is announced. -->
+<app-waiting-strip [question]="waiting.question()" [campaignId]="campaignId()" />
+
 @if (campaignId()) {
   <a class="back" [routerLink]="['/campaigns', campaignId()]">
     <mat-icon aria-hidden="true">arrow_back</mat-icon>

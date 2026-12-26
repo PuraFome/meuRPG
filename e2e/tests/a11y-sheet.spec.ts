@@ -3,6 +3,7 @@ import { test } from './diagnostics';
 import { openSheetTab, endOpenSessionRPC, openSessionPage, openLive, startSessionRPC } from './live-session-support';
 import { tableForMaps } from './maps-support';
 import { beginAttackCombatRPC, startEncounterRPC, tableForCombat, toren, torenSheet } from './combat-support';
+import { ELOWEN, sheetQuestionTable, shoveSheetTable } from './sheet-question-support';
 import { tableForScenes } from './scene-support';
 import { createNoteRPC } from './notes-support';
 import { bardSpells, bardWithoutInstruments, tableWithOpenChoices, takeOutInstrumentsRPC } from './choices-support';
@@ -1248,6 +1249,13 @@ async function scanRestScreens(browser: Browser, colorScheme: 'light' | 'dark', 
     await card.getByRole('button', { name: 'Descanso longo' }).click();
     await card.getByRole('button', { name: 'Descansar' }).click();
     await expect(card.getByText('Descanso longo feito.').first()).toBeVisible();
+    // The numbers from before the rest, folded, for a rest taken by mistake (RN-02).
+    const before = card.getByRole('button', { name: /Como estava antes/ });
+    await expect(before).toHaveAttribute('aria-expanded', 'false');
+    await expectScreenPasses(m, `Descanso longo, feito, com "Como estava antes" fechado ${where}`);
+    await before.click();
+    await expect(card.getByText('Volte a estes números em')).toBeVisible();
+    await expectScreenPasses(m, `Descanso longo, "Como estava antes" aberto ${where}`);
     await card.getByRole('button', { name: 'Descanso longo' }).click();
     await expect(card.getByText('Já houve um descanso longo nesta sessão.')).toBeVisible();
     await expectScreenPasses(m, `Descanso longo, com o aviso do outro descanso ${where}`);
@@ -2062,4 +2070,64 @@ for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as c
       await playerContext.close();
     }
   });
+}
+
+// RN-31: the question of the fight that waits for the player, pinned under the app bar over their sheet: at the top of the page, where
+// it takes room, and over the spells of a page already scrolled.
+async function scanQuestionOverSheet(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const t = await sheetQuestionTable(browser, 'Acessibilidade pergunta na ficha', sizeOf(width), colorScheme);
+  const { p } = t;
+  try {
+    await p.goto(t.sheet);
+    await expect(p.getByRole('heading', { level: 1, name: ELOWEN })).toBeVisible();
+    await t.hit();
+    const answer = p.getByRole('link', { name: 'Responder' });
+    await expect(answer).toBeVisible();
+    await expectScreenPasses(p, `Ficha, a pergunta que espera ${where}`);
+    expect((await boxOf(answer)).height, 'o alvo de "Responder"').toBeGreaterThanOrEqual(44);
+    await p.getByRole('heading', { name: 'Magias de mago' }).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await expect(answer).toBeInViewport();
+    await expectScreenPasses(p, `Ficha rolada, a pergunta que espera ${where}`);
+    expect(await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `rolagem lateral ${where}`).toBeLessThanOrEqual(0);
+  } finally {
+    await t.done();
+  }
+}
+
+for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as const) {
+  for (const width of [320, 390, 1280]) {
+    test(`a pergunta que espera, sobre a ficha, passa no axe e nas conferências de layout no tema ${theme}, a ${width} px`, { tag: ['@a11y', '@RN-31'] }, async ({ browser }) => {
+      test.setTimeout(180_000);
+      await scanQuestionOverSheet(browser, colorScheme, width);
+    });
+  }
+}
+
+/** The strip with the choice of a won shove, over the player's sheet. */
+async function scanChoiceOverSheet(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `no tema ${colorScheme} em ${width}`;
+  const t = await shoveSheetTable(browser, 'Acessibilidade empurrão na ficha', width, colorScheme);
+  const { p } = t;
+  try {
+    await p.goto(t.sheet);
+    await expect(p.getByRole('heading', { level: 1, name: 'Grog' })).toBeVisible();
+    await t.win();
+    const answer = p.getByRole('link', { name: 'Responder' });
+    await expect(p.getByRole('status').filter({ hasText: 'Você venceu a disputa.' })).toBeVisible();
+    await expectScreenPasses(p, `Ficha, a escolha do empurrão ${where}`);
+    expect((await boxOf(answer)).height, 'o alvo de "Responder"').toBeGreaterThanOrEqual(44);
+    expect(await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `rolagem lateral ${where}`).toBeLessThanOrEqual(0);
+  } finally {
+    await t.done();
+  }
+}
+
+for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as const) {
+  for (const width of [390, 768, 1280]) {
+    test(`a escolha do empurrão vencido, sobre a ficha, passa no axe e nas conferências de layout no tema ${theme}, a ${width} px`, { tag: ['@a11y', '@RN-31'] }, async ({ browser }) => {
+      test.setTimeout(180_000);
+      await scanChoiceOverSheet(browser, colorScheme, width);
+    });
+  }
 }

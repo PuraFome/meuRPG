@@ -51,7 +51,7 @@
     <div class="adjust__rows">
       <app-vitals-stepper
         layout="wide"
-        [label]="beast ? 'Pontos de vida de ' + v.name : 'Pontos de vida'"
+        [label]="beast ? hitPointsLabel + ' de ' + v.name : hitPointsLabel"
         [hint]="'máximo ' + v.hitPointsMax"
         [max]="v.hitPointsMax"
         [steps]="[5, 1]"
@@ -61,7 +61,7 @@
       />
       @if (beast; as b) {
         <app-vitals-stepper
-          [label]="'PV da fera: ' + b.beastNamePt"
+          [label]="beastHitPointsLabel(b.beastNamePt)"
           [hint]="'máximo ' + b.hitPointsMax + ', 0 encerra a forma'"
           [max]="b.hitPointsMax"
           fieldLabel="Pontos de vida da fera"
@@ -70,29 +70,29 @@
         />
       }
       <app-vitals-stepper
-        label="PV temporários"
+        [label]="temporaryLabel"
         hint="Somem antes dos PV"
         [max]="maxTemporary"
-        fieldLabel="PV temporários"
+        [fieldLabel]="temporaryLabel"
         [stepLabel]="tempLabel"
         [(value)]="temp"
       />
       @for (slot of slots; track slot.level) {
         <app-vitals-stepper
-          [label]="'Espaços de ' + slotLevelLabel(slot.level)"
+          [label]="spellSlotsLabel(slot.level)"
           [hint]="usedWords(slot.used(), slot.total)"
           [max]="slot.total"
-          [fieldLabel]="'Espaços de ' + slotLevelLabel(slot.level) + ' usados'"
+          [fieldLabel]="spellSlotsLabel(slot.level) + ' usados'"
           [stepLabel]="slotLabel(slot.level)"
           [(value)]="slot.used"
         />
       }
       @if (v.pactSlots; as p) {
         <app-vitals-stepper
-          label="Espaços de pacto"
+          [label]="pactSlotsLabel"
           [hint]="slotLevelLabel(p.slotLevel) + ', ' + usedWords(pact(), p.total)"
           [max]="p.total"
-          fieldLabel="Espaços de pacto usados"
+          [fieldLabel]="pactSlotsLabel + ' usados'"
           [stepLabel]="pactLabel"
           [(value)]="pact"
         />

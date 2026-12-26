@@ -51,8 +51,7 @@ import { ReleaseSheets } from './release-sheets';
 export class CombatSheets {
   /** The attack sheet is on screen: it is the one that gets the answer of its own roll. */
   readonly attackOpen = signal(false);
-  /** The held rolls the page already opened its question for: a roll's own sheet registers its hold, so the reading
-   * of the screen does not open the question a second time. */
+  /** The held rolls whose question already opened: a roll's own sheet registers its hold, so no second one opens. */
   readonly inspirationHandled = new Set<string>();
   /** The summon options `GetSummonOptions` lists, as cast refs (the spell and the feature that grants it), read once for the character. */
   private summonSpells: Promise<ReadonlySet<string>> | null = null;
@@ -67,7 +66,7 @@ export class CombatSheets {
     this.release = new ReleaseSheets(
       ctx,
       () => this.castMap(),
-      (id) => this.reactions.reopenReadied(id),
+      () => this.reactions,
     );
     this.reactions = new ReactionSheets(
       ctx,
@@ -217,6 +216,7 @@ export class CombatSheets {
         casterId: own.id,
         round: e.round,
         state: this.ctx.state(),
+        master: this.ctx.isMaster(),
         endTurnWords: this.ctx.endTurnWords,
       },
       casterCharacterId: own.characterId,
@@ -427,25 +427,25 @@ export class CombatSheets {
     if (!e || !own) {
       return;
     }
-    const data: SummonSheetData = {
-      campaignId: this.ctx.campaignId(),
-      characterId: own.characterId,
-      spellKey: key,
-      combat: {
-        encounterId: e.id,
-        casterId: own.id,
-        diceMode: this.ctx.diceMode(),
-        preference: this.ctx.preference(),
-        state: this.ctx.state(),
-        concentrating: own.concentrationSpellNamePt,
-      },
-    };
     openSheet<SummonSheet, SummonSheetData, unknown>(
       this.ctx.dialog,
       this.ctx.bottomSheet,
       SummonSheet,
       {
-        data,
+        data: {
+          campaignId: this.ctx.campaignId(),
+          characterId: own.characterId,
+          spellKey: key,
+          combat: {
+            encounterId: e.id,
+            casterId: own.id,
+            diceMode: this.ctx.diceMode(),
+            preference: this.ctx.preference(),
+            state: this.ctx.state(),
+            concentrating: own.concentrationSpellNamePt,
+            master: this.ctx.isMaster(),
+          },
+        },
         ariaLabel: `Conjurar ${name}`,
         labelledBy: 'summon-t',
         width: '560px',

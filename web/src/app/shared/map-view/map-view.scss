@@ -27,7 +27,8 @@
 .mv-wrap {
   position: relative;
   width: 100%;
-  max-width: calc(78vh * var(--mv-ar, 1.5));
+  // `--fm-max-h`: the tallest the picture may be, as in the fog map.
+  max-width: calc(var(--fm-max-h, 78vh) * var(--mv-ar, 1.5));
   margin-inline: auto;
 }
 

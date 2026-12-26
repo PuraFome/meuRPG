@@ -8,6 +8,7 @@ import {
   type OpportunityOffer,
   type ReactionWindow,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
+import { type CastWait, castWaitState, releaseWaits } from '../../../core/combat/cast-wait';
 import { ReleaseAsking } from '../../../core/combat/release-question';
 import { reactorAttacks } from '../../../core/combat/opportunity';
 import { tradesOf } from '../../../core/combat/power-attack-trade';
@@ -58,6 +59,9 @@ export class ReactionSheets {
   /** The reaction windows whose sheet already opened by itself: it opens once for each, never again after it closed. */
   readonly reactionHandled = new Set<string>();
 
+  /** The player's releases the server answered as held, by window id, until the wait of each ends. */
+  private readonly heldReleases = new Map<string, CastWait>();
+
   /** Another sheet the reopening waited for has closed. */
   private readonly otherClosed = signal(0);
   private waitingForOther = false;
@@ -79,7 +83,7 @@ export class ReactionSheets {
   openOwn(e: Encounter, own: Combatant): void {
     this.otherClosed();
     const window = sheetWindow(e);
-    if (!window) {
+    if (!window || this.keptClosed(e, window)) {
       return;
     }
     const spell = this.releaseSpellHold(e, own, window);
@@ -259,11 +263,28 @@ export class ReactionSheets {
     return releasing.asking.inAir() || releasing.asking.owns(offer, this.ctx.encounter());
   }
 
+  /** The server held the release of the window: `reaction_wait` may name another hold, so it is remembered here. */
+  releaseHeld(windowId: string, wait: CastWait): void {
+    this.heldReleases.set(windowId, wait);
+  }
+
+  /** The window of a held release is not shown: both answers to it are refused until its wait ends. */
+  private keptClosed(e: Encounter, window: ReactionWindow): boolean {
+    const held = this.heldReleases.get(window.id);
+    if (held && castWaitState(held, e).kind === 'waiting') {
+      return true;
+    }
+    this.heldReleases.delete(window.id);
+    return releaseWaits(e, window); // what the combat says, after a reload
+  }
+
   /** The player went back from the map of a release: the window of the readied action shows again, if it is still open. */
   reopenReadied(windowId: string): void {
     const e = this.ctx.encounter();
     const window = e?.reactionWindows.find((w) => w.id === windowId);
-    if (e && window && isReadiedWindow(window) && !this.reactionOpen()) {
+    if (e && window && this.keptClosed(e, window)) {
+      this.reactionHandled.delete(windowId); // openOwn shows it if it is still listed when the wait ends
+    } else if (e && window && isReadiedWindow(window) && !this.reactionOpen()) {
       this.readiedWindow(window, e);
     }
   }

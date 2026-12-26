@@ -27,7 +27,18 @@ import {
   VitalsVm,
 } from '../../../core/play/live-session.types';
 import { dieName } from '../../../core/resources/hit-dice-text';
-import { slotLevelLabel, usedWords, whoSeesTheChange } from '../../../core/play/vitals';
+import {
+  HIT_POINTS_LABEL,
+  PACT_SLOTS_LABEL,
+  TEMPORARY_HIT_POINTS_LABEL,
+  beastHitPointsLabel,
+  hitDiceLabel,
+  resourceName,
+  slotLevelLabel,
+  spellSlotsLabel,
+  usedWords,
+  whoSeesTheChange,
+} from '../../../core/play/vitals';
 import { ConcentrationLine } from '../concentration-line/concentration-line';
 import {
   ConcentrationLineData,
@@ -98,6 +109,11 @@ export class AdjustVitals {
   protected readonly inSheet = this.sheetRef !== null;
   protected readonly maxTemporary = MAX_TEMPORARY_HP;
   protected readonly slotLevelLabel = slotLevelLabel;
+  protected readonly spellSlotsLabel = spellSlotsLabel;
+  protected readonly beastHitPointsLabel = beastHitPointsLabel;
+  protected readonly hitPointsLabel = HIT_POINTS_LABEL;
+  protected readonly temporaryLabel = TEMPORARY_HIT_POINTS_LABEL;
+  protected readonly pactSlotsLabel = PACT_SLOTS_LABEL;
   protected readonly note = whoSeesTheChange(this.data.playerName, this.data.vitals.name);
 
   private readonly initial = draftFrom(this.v);
@@ -121,7 +137,7 @@ export class AdjustVitals {
     .filter((r) => r.total > 0)
     .map((r) => ({
       key: r.key,
-      name: r.namePt || 'Recurso',
+      name: resourceName(r.namePt),
       total: r.total,
       used: signal(r.used),
     }));
@@ -157,9 +173,8 @@ export class AdjustVitals {
     step < 0 ? `Tirar ${-step} PV` : `Somar ${step} PV`;
   protected readonly tempLabel = (step: number) =>
     step < 0 ? 'Tirar 1 PV temporário' : 'Somar 1 PV temporário';
-  /** "Dados de vida", or "Dados de vida d10" when the character has dice of several sizes. */
   protected diceName(faces: number): string {
-    return this.manySizes ? `Dados de vida ${dieName(faces)}` : 'Dados de vida';
+    return hitDiceLabel(faces, this.manySizes);
   }
   protected diceHint(d: { faces: number; total: number; used: () => number }): string {
     return `${d.total}${dieName(d.faces)}, ${usedWords(d.used(), d.total)}`;

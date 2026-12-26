@@ -24,6 +24,7 @@ import {
   type ReactorAttack,
   attackLabel,
   playerQuestion,
+  reactorIsOwn,
   spendText,
 } from '../../../../core/combat/opportunity';
 import { playerAutoPassText, playerSecondsLeft } from '../../../../core/combat/reaction-autopass';
@@ -163,7 +164,7 @@ export class OpportunitySheet {
   private readonly charReacts = computed(() => {
     const e = this.data.state.encounter();
     const own = e ? ownCombatant(e) : null;
-    return !own || own.id === this.data.offer.reactorId;
+    return reactorIsOwn(own, this.data.offer);
   });
   protected readonly question = computed(() => playerQuestion(this.data.offer, this.charReacts()));
   protected readonly spend = computed(() => spendText(this.data.offer, this.charReacts()));

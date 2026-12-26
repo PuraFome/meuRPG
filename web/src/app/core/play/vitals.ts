@@ -1,5 +1,6 @@
 import { PartyMemberInfoVm, VitalsVm } from './live-session.types';
 import { isUnlimited } from '../combat/unlimited-uses';
+import { dieName } from '../resources/hit-dice-text';
 
 /**
  * Applies a snapshot (`GetLiveSession`) to what is on screen. The snapshot
@@ -79,6 +80,28 @@ export function hitPointsState(
 /** "2 de 4 usados": every count on these screens says "usados" (README-A); "ilimitado" when the uses never run out. */
 export function usedWords(used: number, total: number): string {
   return isUnlimited(total) ? 'ilimitado' : `${used} de ${total} usados`;
+}
+
+/** The names of the numbers in "Ajustar", which "Como estava antes" uses too, so the master finds each row by its name. */
+export const HIT_POINTS_LABEL = 'Pontos de vida';
+export const TEMPORARY_HIT_POINTS_LABEL = 'PV temporários';
+export const PACT_SLOTS_LABEL = 'Espaços de pacto';
+
+export function beastHitPointsLabel(beastName: string): string {
+  return `PV da fera: ${beastName}`;
+}
+
+export function spellSlotsLabel(level: number): string {
+  return `Espaços de ${slotLevelLabel(level)}`;
+}
+
+/** "Dados de vida", or "Dados de vida d10" when the character has dice of several sizes. */
+export function hitDiceLabel(faces: number, manySizes: boolean): string {
+  return manySizes ? `Dados de vida ${dieName(faces)}` : 'Dados de vida';
+}
+
+export function resourceName(namePt: string | undefined): string {
+  return namePt || 'Recurso';
 }
 
 /** "1º nível". */
