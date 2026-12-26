@@ -12,6 +12,8 @@ export interface AimSources {
   readonly targets: () => readonly TargetInReach[];
   readonly encounter: () => Encounter;
   readonly subject: () => Combatant;
+  /** The attacks of the turn's Attack action the server counts as made. */
+  readonly made: () => number;
   /** The default moved the target: what was chosen for the last one (the roll mode, the request key) starts over. */
   readonly moved: () => void;
 }
@@ -20,7 +22,7 @@ export interface AimSources {
  * The target of the NPC card's attack. It starts on the default (`defaultTarget`: a hostile creature that stands, in
  * reach) and follows the creature when it moves, until an attack is rolled at it or the master picks one.
  * After a roll it stays for the rest of the turn, while it stands, can be targeted and is listed, unless the attack shown
- * does not reach it and reaches another that stands.
+ * does not reach it and reaches another that stands. An undo that leaves no attack of the turn made ends that too.
  */
 export class AttackAim {
   readonly id = signal('');
@@ -28,6 +30,8 @@ export class AttackAim {
   private pickedByHand = false;
   /** An attack was rolled at the target shown, this turn. */
   private held = false;
+  /** The count at the last look: it says when attacks were taken back, not that none is counted yet. */
+  private madeBefore = 0;
   readonly target = computed(
     () => this.from.targets().find((t) => t.combatantId === this.id()) ?? null,
   );
@@ -49,7 +53,13 @@ export class AttackAim {
     effect(() => {
       const targets = this.from.targets();
       const foes = foeIds();
+      const made = this.from.made();
       untracked(() => {
+        // From above 0 back to 0. A 0 that stays is a roll whose options are not read again yet.
+        if (made === 0 && this.madeBefore > 0) {
+          this.held = false;
+        }
+        this.madeBefore = made;
         const current = this.id();
         const listed = targets.find((t) => t.combatantId === current);
         if (this.pickedByHand && listed) {
@@ -84,7 +94,6 @@ export class AttackAim {
 
   pick(id: string): void {
     this.pickedByHand = true;
-    this.held = false;
     this.id.set(id);
   }
 

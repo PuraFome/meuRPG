@@ -297,6 +297,7 @@ export class NpcCard {
     targets: () => this.targets(),
     encounter: () => this.encounter(),
     subject: () => this.subject(),
+    made: () => this.turn.made(),
     moved: () => this.far.reset(),
   });
   protected readonly targetId = this.aim.id;

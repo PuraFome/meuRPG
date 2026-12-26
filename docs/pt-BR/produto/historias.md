@@ -415,12 +415,17 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 **Turno do mestre e o registro**
 - **Dado** a vez de um NPC, **quando** o mestre a joga, **então** o cartão "Ações do Capitão Goblin" mostra pontos de vida, classe de armadura, velocidade e o ataque com o campo "Alvo", que propõe uma criatura hostil (um personagem de jogador, para um NPC).
   Vem primeiro a que está ao alcance, depois a que está de pé, depois a que está ao lado (sem mapa), depois a mais próxima, depois a primeira da ordem.
+  A que não pode ser alvo vem por último.
   Um aliado só é proposto quando não existe criatura hostil.
   A proposta acompanha o NPC quando ele se move.
   Depois que um ataque é rolado contra ela, ela fica até o fim do turno enquanto estiver de pé e puder ser atacada.
-  Um alvo que o mestre escolhe à mão fica.
+  Ela cede quando o ataque mostrado não a alcança e alcança outra que está de pé.
+  Se todos os ataques do turno forem desfeitos, a proposta volta a acompanhar.
+  Um alvo que o mestre escolhe à mão fica enquanto estiver na lista, até um novo turno.
   A lista mantém a ordem do servidor.
-  "Rolar ataque" funciona no app ou digitado ("Acertou contra CA 18 do Toren"), e "Aplicar 5 de dano" / "Não aplicar" (que pergunta "Descartar o dano de 5?"). Enquanto há dano sem aplicar, "Próximo turno" pergunta "Há dano sem aplicar. Passar o turno mesmo assim?". A classe de armadura é só do mestre.
+  "Rolar ataque" funciona no app ou digitado ("Acertou contra CA 18 do Toren"), e "Aplicar 5 de dano" / "Não aplicar" (que pergunta "Descartar o dano de 5?").
+  Enquanto há dano sem aplicar, "Próximo turno" pergunta "Há dano sem aplicar. Passar o turno mesmo assim?".
+  A classe de armadura é só do mestre.
 - **Dado** a vez de um personagem de jogador que ainda não agiu (sem Ação, sem ação bônus, sem movimento gasto), **quando** o mestre toca em "Próximo turno", **então** o app pergunta no lugar "Passar a vez de Toren, que ainda não agiu?" com "Cancelar" e "Passar a vez" (um turno passado não volta); a vez de um NPC, de um personagem que agiu e de um personagem a 0 pontos de vida não perguntam: o teste contra a morte é a vez inteira dele, então depois de feito "Próximo turno" passa na hora.
 - **Dado** o registro do combate, **quando** qualquer pessoa o lê, **então** ele mostra as rodadas, as mais recentes primeiro, como cada público pode lê-las, com o cabeçalho "Em andamento desde 20:05". O mestre desfaz a última ação pelo nome ("Desfazer o ataque do Capitão Goblin ao Toren (5 de dano)?").
 

@@ -876,6 +876,57 @@ describe('NpcCard: the target an NPC attack starts on (G3)', () => {
     expect(card.targetId()).toBe('pens');
   });
 
+  /** The same options with the server's count of the turn's attacks: `left` of `per` still to make. */
+  const counted = (options: never, left: number, per = 1) => {
+    const o = options as { options: object };
+    return {
+      ...o,
+      options: { ...o.options, economy: { attacksPerAction: per, attacksLeft: left } },
+    } as never;
+  };
+
+  it('frees the target when the only attack of a creature with no routine is undone', async () => {
+    const { card, refresh } = await mount(counted(torenNearest(), 1));
+    await card.rollApp();
+    await refresh(counted(torenNearest(), 0));
+    await refresh(counted(torenNearest(), 1));
+    await refresh(counted(pensNearer(), 1));
+    expect(card.targetId()).toBe('pens');
+  });
+
+  it('keeps the target when only the second of two attacks is undone', async () => {
+    const { card, refresh } = await mount(counted(torenNearest(), 2, 2));
+    await card.rollApp();
+    await refresh(counted(torenNearest(), 1, 2));
+    await card.rollApp();
+    await refresh(counted(torenNearest(), 0, 2));
+    await refresh(counted(pensNearer(), 1, 2));
+    expect(card.targetId()).toBe('toren');
+  });
+
+  it('holds the target rolled at while the count is still the one from before the roll', async () => {
+    const { card, refresh } = await mount(counted(torenNearest(), 1));
+    await card.rollApp();
+    await refresh(counted(pensNearer(), 1));
+    expect(card.targetId()).toBe('toren');
+    await refresh(counted(pensNearer(), 0));
+    expect(card.targetId()).toBe('toren');
+  });
+
+  it('does not hold a target the roll was not made at, when the answer arrives after it moved', async () => {
+    let answer!: () => void;
+    const late = vi.fn(
+      () => new Promise<typeof rolled>((resolve) => (answer = () => resolve(rolled))),
+    );
+    const { card, refresh } = await mount(torenNearest(), late);
+    const sent = card.rollApp();
+    await refresh(pensNearer());
+    answer();
+    await sent;
+    await refresh(torenNearest());
+    expect(card.targetId()).toBe('toren');
+  });
+
   it('starts on a player character in reach, not on its own ally standing first in the list', async () => {
     const { card } = await mount(
       withDistances([

@@ -364,6 +364,7 @@ The proposal follows the NPC when it moves (`AttackAim`).
 Once an attack is rolled at it, it stays for the rest of the turn, through later option reads and a change of attack.
 It gives way when it falls, can no longer be targeted or leaves the list.
 It also gives way when the attack shown does not reach it and reaches another that stands.
+An undo that takes the server's count of the turn's attacks back to 0 ends the hold.
 A target the master picks by hand stays while it is listed (`pickedByHand`).
 A new turn starts clean.
 The pass-turn question ("Passar a vez de Toren, que ainda não agiu?", `unactedPlayerOnTurn`) is for a conscious player character who has spent nothing; a character at 0 hit points (down, stable or dying) is never asked: their death save is the whole turn.

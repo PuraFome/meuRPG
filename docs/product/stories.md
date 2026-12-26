@@ -415,12 +415,17 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
 **Master's turn and the log**
 - **Given** an NPC's turn, **when** the master plays it, **then** the card "Ações do Capitão Goblin" shows hit points, armor class, speed and the attack with the "Alvo" field, which proposes a hostile creature (a player's character, for an NPC).
   One in reach comes first, then one that stands, then one beside (without a map), then the nearest, then the first of the order.
+  One that cannot be targeted comes last.
   An ally is proposed only when no hostile creature exists.
   The proposal follows the NPC when it moves.
   Once an attack is rolled at it, it stays for the rest of the turn while it stands and can be attacked.
-  A target the master picks by hand stays.
+  It gives way when the attack shown does not reach it and reaches another that stands.
+  If every attack of the turn is undone, the proposal follows again.
+  A target the master picks by hand stays while it is listed, until a new turn.
   The list keeps the server's order.
-  "Rolar ataque" works in the app or typed ("Acertou contra CA 18 do Toren"), and "Aplicar 5 de dano" / "Não aplicar" (which asks "Descartar o dano de 5?"). While damage is unapplied, "Próximo turno" asks "Há dano sem aplicar. Passar o turno mesmo assim?". Armor class is master-only.
+  "Rolar ataque" works in the app or typed ("Acertou contra CA 18 do Toren"), and "Aplicar 5 de dano" / "Não aplicar" (which asks "Descartar o dano de 5?").
+  While damage is unapplied, "Próximo turno" asks "Há dano sem aplicar. Passar o turno mesmo assim?".
+  Armor class is master-only.
 - **Given** the turn of a player's character that has not acted (no Action, no bonus action, no movement spent), **when** the master taps "Próximo turno", **then** the app asks in place "Passar a vez de Toren, que ainda não agiu?" with "Cancelar" and "Passar a vez" (a turn that passed does not come back); an NPC's turn, a character who acted and a character at 0 hit points are not asked: the death save is the whole of their turn, so once it is made "Próximo turno" passes at once.
 - **Given** the combat log, **when** anyone reads it, **then** it shows the rounds, newest first, as each audience may read it, with the header "Em andamento desde 20:05". The master undoes the last action by name ("Desfazer o ataque do Capitão Goblin ao Toren (5 de dano)?").
 
