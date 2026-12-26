@@ -332,7 +332,7 @@ func (s *Service) checkNotAHitSpell(ctx context.Context, c *combatTx, plan castP
 	}
 	if def, ok := content.CombatSpellEffect(plan.spell); ok {
 		if _, hits := effectmods.HitModifier(def.Modifiers); hits {
-			return connect.NewError(connect.CodeFailedPrecondition, errors.New("this spell adds damage to weapon hits and works only in a combat"))
+			return connect.NewError(connect.CodeFailedPrecondition, errors.New("this spell adds damage to its caster's hits and works only in a combat"))
 		}
 	}
 	return nil

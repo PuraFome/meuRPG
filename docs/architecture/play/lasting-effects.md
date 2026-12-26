@@ -258,7 +258,7 @@ A table spell writes none of `attacked_disadvantage`, `duplicates`, `weapon_bonu
   Outside a combat the same holds on the vitals of each character the cast reaches (`giveCharacterTempHP`, `afterCharacterEffectsGone`).
 
 - **`weapon_hit_damage`.**
-  Damage added to the caster's weapon hits; it has a section of its own [below](#the-damage-a-spell-adds-to-the-casters-hits).
+  Damage added to the caster's hits; it has a section of its own [below](#the-damage-a-spell-adds-to-the-casters-hits).
 
 ## Auras
 
@@ -329,7 +329,7 @@ How the hit uses it is in [Attacks and damage](attacks-and-damage.md#a-spells-hi
 - **Only in a combat.**
   A character outside a combat has no hit to spend it on: the cast is refused with `failed_precondition` before a slot is spent (`checkNotAHitSpell`).
 - **The card.**
-  `EffectModifier.hit` (`WeaponHitDamage`: `trigger`, `die`, `dice`, `per_slot_dice`, `max_dice`, `damage_type_key`, `damage_type_pt`, `save`, `condition_keys`, `condition_names_pt`, `condition_duration`) is set by `effectViewer.modifierCard`, and `LastingEffect.spent` says a `next_hit` was used.
+  `EffectModifier.hit` (`WeaponHitDamage`: `trigger`, `die`, `dice`, `per_slot_dice`, `max_dice`, `damage_type_key`, `damage_type_pt`, `save`, `condition_keys`, `condition_names_pt`, `condition_duration`, `spell_attacks`) is set by `effectViewer.modifierCard`, and `LastingEffect.spent` says a `next_hit` was used.
   The card of the caster says "pending" or "used"; its tags read the damage ("+1d6 no próximo golpe com arma, ...", `effectmods.RowTags`), and a row on a target reads what the spell does to that creature, never the damage.
   Only the master and the combatant's own player are given a card at all (`decorateCard`), and a mark has no modifier, so no other player is ever given these numbers: they read the label alone.
 - **The marked creature's id.**

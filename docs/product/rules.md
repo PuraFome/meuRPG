@@ -1024,7 +1024,7 @@ Members read the campaign's content, except creatures (below); only the master w
   The master picks the die, the dice (more per slot level above, up to a cap the master may leave out) and the damage type (the attack's if none, weapon or spell).
   It may add a saving throw for the target of the hit, with the conditions a fail gives, until the end of its next turn or as long as the spell lasts.
   So a table spell writes a lasting effect on its targets, a next-hit effect on its caster, or both, and never code.
-  The damage is offered automatically after a weapon hit, doubled on a critical hit, and a miss keeps the effect.
+  The damage is offered automatically after the hit, doubled on a critical hit, and a miss keeps the effect.
   For the marked target alone, the master may say it also counts on spell attacks: every spell attack of the caster that rolls to hit and hits that creature carries the damage too, and a spell with a saving throw never does.
   Otherwise a spell attack does not use it.
   It works only in a combat.

@@ -108,7 +108,7 @@ const (
 	// the effect are what the aura gives them. It has no value of its own; it is written by the code of a table
 	// spell's or feature's aura, never chosen as a modifier.
 	ModifierAura = "aura"
-	// ModifierWeaponHitDamage adds weapon damage to a hit of the caster, as Trigger says: Dice of Die (more
+	// ModifierWeaponHitDamage adds damage to a hit of the caster, as Trigger says: Dice of Die (more
 	// per slot level above the spell's own, up to MaxDice), of DamageType (empty: the type of the attack), and
 	// optionally a Save of the target that a fail answers with OnFailConditions. With SpellAttacks, the
 	// marked_target one rides on spell attack hits too. It reads no other field.

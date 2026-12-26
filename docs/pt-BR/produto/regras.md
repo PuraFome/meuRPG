@@ -1024,7 +1024,7 @@ Os membros leem o conteúdo da campanha, menos as criaturas; só o mestre escrev
   O mestre escolhe o dado, a quantidade (mais por nível de espaço acima, até um teto, que o mestre pode deixar sem) e o tipo de dano (o do ataque, de arma ou de magia, se não escolher nenhum).
   Pode somar um teste de resistência do alvo do golpe, com as condições de uma falha, até o fim do próximo turno dele ou enquanto a magia durar.
   Assim uma magia da mesa escreve um efeito duradouro nos alvos, um efeito no próximo golpe de quem conjura, ou os dois, e nunca código.
-  O dano é oferecido sozinho depois de um golpe de arma, dobra num golpe crítico, e um erro mantém o efeito.
+  O dano é oferecido sozinho depois do golpe, dobra num golpe crítico, e um erro mantém o efeito.
   Só no alvo marcado, o mestre pode dizer que vale também em ataque de magia: todo ataque de magia de quem conjura que rola para acertar e acerta essa criatura também leva o dano, e uma magia com teste de resistência nunca leva.
   Sem isso, um ataque de magia não o usa.
   Ele vale só em combate.
