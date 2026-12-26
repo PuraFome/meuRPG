@@ -135,24 +135,6 @@ const (
 	ModifierClimbAsWalk = "climb_as_walk"
 )
 
-// The hits a ModifierWeaponHitDamage rides on.
-const (
-	// HitTriggerNextHit is the caster's next weapon hit, and HitTriggerNextMeleeHit the next melee one.
-	HitTriggerNextHit      = "next_hit"
-	HitTriggerNextMeleeHit = "next_melee_hit"
-	// HitTriggerEachHit is every weapon hit of the caster while it concentrates.
-	HitTriggerEachHit = "each_hit"
-	// HitTriggerMarkedTarget is every hit on the marked creature while the caster concentrates.
-	HitTriggerMarkedTarget = "marked_target"
-)
-
-// The lengths of the conditions a weapon_hit_damage's failed save gives: until the end of the target's next turn
-// (the default, as the SRD's riders do), or as long as the spell.
-const (
-	ConditionDurationNextTurn = "next_turn"
-	ConditionDurationSpellEnd = "spell_end"
-)
-
 // The sides an aura reaches, from its bearer's side.
 const (
 	AuraAffectsSelf    = "self"
