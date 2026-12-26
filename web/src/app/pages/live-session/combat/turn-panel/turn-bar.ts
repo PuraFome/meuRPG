@@ -29,7 +29,7 @@ import { EndTurn } from './end-turn';
         @if (!asking()) {
           <p class="what">{{ note(who) }}</p>
         }
-        <app-end-part [left]="partLeft()" [stillToMake]="stillToMake()" [busy]="busy()" (endPart)="endTurn.emit()" (asked)="asking.set($event)" />
+        <app-end-part [left]="partLeft()" [own]="me" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="optionsSettling()" [busy]="busy()" (endPart)="endTurn.emit()" (asked)="asking.set($event)" />
       } @else {
         <div class="row">
           @if (waiting() && !masterWait()) {
