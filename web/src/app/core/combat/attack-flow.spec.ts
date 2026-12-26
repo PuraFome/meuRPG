@@ -12,7 +12,6 @@ import {
   missMark,
   defaultTarget,
   isHostile,
-  nearestInReach,
   outcomeWord,
   stageAfterRoll,
   steps,
@@ -203,37 +202,6 @@ describe('the damage that waits for the master', () => {
   });
 });
 
-describe('the target an attack starts on', () => {
-  const at = (id: string, distanceFt: number | undefined, extra: object = {}) =>
-    create(TargetInReachSchema, { combatantId: id, label: id, distanceFt, ...extra });
-
-  it('is the nearest creature in reach, not the first of the order when that one is out of reach', () => {
-    const list = [at('toren', 10, { tooFar: true }), at('pensantus', 5), at('brisa', 5)];
-    expect(nearestInReach(list)).toBe('pensantus');
-  });
-
-  it('is the nearest of those in reach, and the first of the order among equals', () => {
-    const list = [at('a', 15), at('b', 5), at('c', 5), at('d', 10)];
-    expect(nearestInReach(list)).toBe('b');
-  });
-
-  it('skips a creature behind total cover the player cannot target', () => {
-    const list = [at('hidden', 5, { untargetable: true }), at('open', 10)];
-    expect(nearestInReach(list)).toBe('open');
-  });
-
-  it('puts a creature with no distance (no map) after those it can measure', () => {
-    const list = [at('unknown', undefined), at('near', 15)];
-    expect(nearestInReach(list)).toBe('near');
-  });
-
-  it('with nothing in reach starts on the first of the order, and with no one on none', () => {
-    const list = [at('far1', 20, { tooFar: true }), at('far2', 25, { tooFar: true })];
-    expect(nearestInReach(list)).toBe('far1');
-    expect(nearestInReach([])).toBe('');
-  });
-});
-
 describe('the target an attack starts on, by who is hostile (G3)', () => {
   const at = (id: string, distanceFt: number | undefined, extra: object = {}) =>
     create(TargetInReachSchema, { combatantId: id, label: id, distanceFt, ...extra });
@@ -272,6 +240,82 @@ describe('the target an attack starts on, by who is hostile (G3)', () => {
     const list = [at('me', 0), at('ally', 10)];
     expect(defaultTarget(list, foes(), 'me')).toBe('ally');
     expect(defaultTarget([at('me', 0)], foes(), 'me')).toBe('me');
+  });
+  const down = { state: CombatantState.DOWN };
+  const party = foes('toren', 'brisa', 'pensantus');
+
+  it('is the nearest hostile in reach, and the first of the order among equals', () => {
+    const list = [at('toren', 15), at('brisa', 5), at('pensantus', 5)];
+    expect(defaultTarget(list, party)).toBe('brisa');
+  });
+
+  it('puts a creature with no distance after those it can measure', () => {
+    const list = [at('toren', undefined), at('brisa', 15)];
+    expect(defaultTarget(list, party)).toBe('brisa');
+  });
+
+  it('with nothing in reach and equal distances starts on the first of the order, and with no one on none', () => {
+    const far = [at('toren', 20, { tooFar: true }), at('brisa', 20, { tooFar: true })];
+    expect(defaultTarget(far, party)).toBe('toren');
+    expect(defaultTarget([], party)).toBe('');
+  });
+
+  it.each([
+    CombatantState.DOWN,
+    CombatantState.DYING,
+    CombatantState.STABLE,
+    CombatantState.DEAD,
+    CombatantState.DEFEATED,
+  ])('passes over a nearer creature that is fallen (state %s) for one that stands', (state) => {
+    const list = [at('toren', 5, { state }), at('brisa', 15)];
+    expect(defaultTarget(list, party)).toBe('brisa');
+  });
+
+  it('takes the nearest fallen one when only fallen ones are there', () => {
+    const list = [at('toren', 15, down), at('brisa', 5, down)];
+    expect(defaultTarget(list, party)).toBe('brisa');
+  });
+
+  it('takes a fallen one in reach before a standing one out of reach', () => {
+    const list = [at('toren', 40, { tooFar: true }), at('brisa', 5, down)];
+    expect(defaultTarget(list, party)).toBe('brisa');
+  });
+
+  it('takes a standing one out of reach before a fallen one out of reach', () => {
+    const list = [at('toren', 30, { tooFar: true, ...down }), at('brisa', 60, { tooFar: true })];
+    expect(defaultTarget(list, party)).toBe('brisa');
+  });
+
+  it('with no map takes the one beside, though it is later in the list', () => {
+    const list = [at('toren', undefined), at('brisa', undefined, { beside: true })];
+    expect(defaultTarget(list, party)).toBe('brisa');
+  });
+
+  it('takes a standing one before a fallen one beside', () => {
+    const list = [at('toren', undefined, { beside: true, ...down }), at('brisa', undefined)];
+    expect(defaultTarget(list, party)).toBe('brisa');
+  });
+
+  it('with no map, no one beside and all standing starts on the first of the order', () => {
+    const list = [at('toren', undefined), at('brisa', undefined)];
+    expect(defaultTarget(list, party)).toBe('toren');
+  });
+
+  it('counts beside before the distance, also for a ranged attack', () => {
+    const list = [at('toren', 5), at('brisa', 10, { beside: true })];
+    expect(defaultTarget(list, party)).toBe('brisa');
+  });
+
+  it('takes a hostile it cannot target only when no other hostile is left', () => {
+    const list = [at('toren', 5, { untargetable: true }), at('espada', 5)];
+    expect(defaultTarget(list, party)).toBe('toren');
+    expect(defaultTarget([...list, at('brisa', 60, { tooFar: true })], party)).toBe('brisa');
+  });
+
+  it('takes a standing creature first among the others too, the attacker last', () => {
+    const list = [at('me', 0), at('ally', 5, down), at('other', 10)];
+    expect(defaultTarget(list, foes(), 'me')).toBe('other');
+    expect(defaultTarget([at('me', 0), at('ally', 5, down)], foes(), 'me')).toBe('ally');
   });
 });
 

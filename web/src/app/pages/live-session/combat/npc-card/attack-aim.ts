@@ -5,7 +5,7 @@ import type {
   Encounter,
   TargetInReach,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
-import { defaultTarget, isHostile } from '../../../../core/combat/attack-flow';
+import { defaultTarget, isFallen, isHostile } from '../../../../core/combat/attack-flow';
 
 /** What the card knows when it picks a target: the attack's list, the combat and the one on turn. */
 export interface AimSources {
@@ -17,14 +17,17 @@ export interface AimSources {
 }
 
 /**
- * The target of the NPC card's attack. It starts on the nearest hostile creature in reach, then the nearest out of reach,
- * never an ally while another creature exists, and follows the creature when it moves (the distances change) until the
- * master picks one.
+ * The target of the NPC card's attack. It starts on the default (`defaultTarget`: a hostile creature that stands, in
+ * reach) and follows the creature when it moves, until an attack is rolled at it or the master picks one.
+ * After a roll it stays for the rest of the turn, while it stands, can be targeted and is listed, unless the attack shown
+ * does not reach it and reaches another that stands.
  */
 export class AttackAim {
   readonly id = signal('');
-  /** The master chose the target himself: a move of the creature does not take it away. */
+  /** The master chose the target himself: nothing but its leaving the list takes it away. */
   private pickedByHand = false;
+  /** An attack was rolled at the target shown, this turn. */
+  private held = false;
   readonly target = computed(
     () => this.from.targets().find((t) => t.combatantId === this.id()) ?? null,
   );
@@ -48,12 +51,19 @@ export class AttackAim {
       const foes = foeIds();
       untracked(() => {
         const current = this.id();
-        if (this.pickedByHand && targets.some((t) => t.combatantId === current)) {
+        const listed = targets.find((t) => t.combatantId === current);
+        if (this.pickedByHand && listed) {
           return;
         }
         this.pickedByHand = false;
         const next = defaultTarget(targets, (id) => foes.has(id), this.from.subject().id);
-        if (next !== current) {
+        this.held &&=
+          !!listed &&
+          this.keeps(
+            listed,
+            targets.find((t) => t.combatantId === next),
+          );
+        if (!this.held && next !== current) {
           this.id.set(next);
           this.from.moved();
         }
@@ -61,13 +71,26 @@ export class AttackAim {
     });
   }
 
+  /** Whether the target rolled at stays, with `best` the default's choice now. */
+  private keeps(held: TargetInReach, best: TargetInReach | undefined): boolean {
+    const reachesAnother = !!best && !best.tooFar && !isFallen(best);
+    return !held.untargetable && !isFallen(held) && !(held.tooFar && reachesAnother);
+  }
+
+  /** The server accepted an attack roll of `attackerId` at `targetId`; one that is no longer shown is not held. */
+  rolled(attackerId: string, targetId: string): void {
+    this.held ||= attackerId === this.from.subject().id && targetId === this.id();
+  }
+
   pick(id: string): void {
     this.pickedByHand = true;
+    this.held = false;
     this.id.set(id);
   }
 
   /** A new turn: the default takes over again. */
   release(): void {
     this.pickedByHand = false;
+    this.held = false;
   }
 }
