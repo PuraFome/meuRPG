@@ -62,10 +62,10 @@ import { MatIconModule } from '@angular/material/icon';
 
     // The button that opens the question is the same as "Encerrar turno": an outline in the ink (the accent is the filled button's).
     .btn {
-      --mat-button-outlined-container-height: 48px;
       --mat-button-outlined-label-text-color: var(--mr-ink);
       --mat-button-outlined-outline-color: var(--mr-control-line);
-      --mat-button-filled-container-height: 48px;
+      height: auto;
+      min-height: 48px;
       width: 100%;
       white-space: nowrap;
     }
@@ -76,14 +76,12 @@ import { MatIconModule } from '@angular/material/icon';
 
     // Words with a long name ("Encerrar a parte do …") wrap inside the box instead of sticking out of it.
     .btn:not(.btn--back) {
-      height: auto;
-      min-height: 48px;
       padding-block: 6px;
       white-space: normal;
       overflow-wrap: anywhere;
     }
 
-    // The two answers: stacked on a phone, side by side from a tablet, never wider than a button needs.
+    // The two answers: stacked on a phone, side by side from a tablet (both as tall as the taller one), never wider than a button needs.
     .ask__buttons {
       display: grid;
       grid-template-columns: minmax(0, 1fr);

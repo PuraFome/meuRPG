@@ -33,6 +33,8 @@ let nextWhy = 0;
 @Component({
   selector: 'app-next-turn',
   imports: [MatButtonModule, MatIconModule],
+  // The page around it gives an open question its room (the footer of the phone and the tablet).
+  host: { '[class.asking]': 'asking() || leaving() || passing()' },
   template: `
     @if (asking()) {
       <div class="ask" role="alertdialog" aria-labelledby="next-title" aria-describedby="next-text">
@@ -136,6 +138,11 @@ let nextWhy = 0;
       border-radius: var(--mr-radius-md);
       background: var(--mr-warning-surface);
       color: var(--mr-warning-ink);
+
+      // In the laptop's bar the question wraps instead of squeezing whose turn it is.
+      @media (min-width: 1024px) {
+        max-width: 360px;
+      }
     }
 
     .ask__title {
@@ -152,7 +159,7 @@ let nextWhy = 0;
       line-height: 20px;
     }
 
-    // Side by side while they fit, else two full rows of the same height.
+    // Side by side while they fit, both as tall as the taller one; else each on its own full row.
     .ask__buttons {
       display: flex;
       flex-wrap: wrap;
@@ -160,7 +167,8 @@ let nextWhy = 0;
       margin-top: 4px;
 
       button {
-        --mat-button-outlined-container-height: 48px;
+        height: auto;
+        min-height: 48px;
         --mat-button-outlined-label-text-color: var(--mr-ink);
         --mat-button-outlined-outline-color: var(--mr-control-line);
         flex: 1 1 0;
@@ -172,12 +180,11 @@ let nextWhy = 0;
         }
 
         @media (min-width: 768px) {
-          --mat-button-outlined-container-height: 44px;
+          min-height: 44px;
         }
       }
 
       .ask__pass {
-        --mat-button-filled-container-height: 48px;
         flex: 1 1 0;
         min-width: max-content;
       }
@@ -187,8 +194,6 @@ let nextWhy = 0;
         flex: 1 1 auto;
         min-width: 0;
         max-width: 100%;
-        height: auto;
-        min-height: 48px;
         padding-block: 6px;
         white-space: normal;
         overflow-wrap: anywhere;

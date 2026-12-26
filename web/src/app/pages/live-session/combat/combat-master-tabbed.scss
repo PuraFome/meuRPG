@@ -81,6 +81,16 @@
   margin-inline-start: auto;
 }
 
+// An open question takes the footer's whole width; a tag keeps its own row above it.
+.phone__bar:has(> .phone__next.asking) {
+  flex-wrap: wrap;
+
+  > .phone__next {
+    flex-basis: 100%;
+    max-width: 100%;
+  }
+}
+
 // A long wait ("Caio rola o dado · passa sozinho em 2 min") or a long name breaks in lines: the button stays whole inside the screen.
 .phone__bar > .mr-tag {
   flex: 0 1 auto;
