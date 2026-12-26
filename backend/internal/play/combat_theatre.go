@@ -1,7 +1,6 @@
 package play
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -414,7 +413,7 @@ func (s *Service) offerWrite(ctx context.Context, c *combatTx, call offerCall, r
 }
 
 // offerParties finds the mover (kept in the run) and the reactor, as the master sees them,
-// and checks that the mover is on turn and, without Flyby in the air, that the reactor may be offered the attack.
+// and checks that the mover is on turn and that the reactor may be offered the attack.
 func (s *Service) offerParties(ctx context.Context, c *combatTx, call offerCall, run *offerRun) (playdb.Combatant, error) {
 	cs, err := listCombatants(ctx, c)
 	if err != nil {
@@ -431,9 +430,6 @@ func (s *Service) offerParties(ctx context.Context, c *combatTx, call offerCall,
 	// The offer is made on the mover's turn, like the offers a move makes.
 	if !actsNow(c.enc, run.mover) {
 		return playdb.Combatant{}, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_YOUR_TURN, "the mover is not on turn")
-	}
-	if flies, err := s.fliesBy(ctx, c.tx, c.session.CampaignID, run.mover); flies || err != nil {
-		return playdb.Combatant{}, cmp.Or(err, errNoOpportunity("the mover has Flyby"))
 	}
 	if err := s.checkReactor(ctx, c, cs, reactor, run.mover); err != nil {
 		return playdb.Combatant{}, err
