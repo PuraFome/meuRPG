@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import { ReactionKind } from '../../../gen/meurpg/play/v1/combat_pb';
 import { reactionWindow } from './combat-testing';
 import {
-  MAP_WAIT_SECONDS,
   OTHER_DEVICE_TEXT,
   ON_MAP_TEXT,
   masterBarWait,
@@ -38,8 +37,7 @@ function left(w: ReturnType<typeof win>, readAt: number, mono: number) {
 }
 
 describe('the wait of a readied window (#857)', () => {
-  it('is 120 s long, once, counted from the wait the server says has run when the window was read', () => {
-    expect(MAP_WAIT_SECONDS).toBe(120);
+  it('runs once, counted from the wait the server says has run when the window was read', () => {
     const w = win({ waitBeganAt: timestampFromMs(T0), waitedMs: 5000n, rolling: true });
     expect(waitBeganMs(w)).toBe(T0);
     // read at 1000 (5 s of the wait had run), 12 s later: 17 s have run.

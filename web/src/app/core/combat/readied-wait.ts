@@ -1,7 +1,7 @@
 import { timestampMs } from '@bufbuild/protobuf/wkt';
 
 import { ReactionBusy, type ReactionWindow } from '../../../gen/meurpg/play/v1/combat_pb';
-import { ROLLING_WAIT_SECONDS, clockText } from './reaction-clock';
+import { clockText } from './reaction-clock';
 
 /**
  * The wait of a readied action's window while its player is on the map (#857, #856, boards 857-08 and 857-09): the 30 s of the window
@@ -9,9 +9,6 @@ import { ROLLING_WAIT_SECONDS, clockText } from './reaction-clock';
  * once; no later mark or clear changes it) and says how long it has run (`waited_ms`); the master's screen passes the window when the 120 s end
  * (`waitSecondsLeft`). Pure functions.
  */
-
-/** The one wait the player gets once on the map, in seconds. */
-export const MAP_WAIT_SECONDS: number = ROLLING_WAIT_SECONDS;
 
 /** What the player reads under the map: the table waits once, 2 minutes, from the first entry. */
 export const ON_MAP_TEXT = 'A mesa espera você: até 2 min.';
