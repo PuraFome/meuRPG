@@ -27,8 +27,8 @@ import { attacksLeftWords } from '../../../../core/combat/combat-options';
  * "Encerrar a sua parte?", with what is still to make and still left, and
  * "Voltar" takes the focus; "Encerrar a minha parte" under it ends it. It stands in the pinned
  * bar on a phone and in the turn card from the tablet up. As with `EndTurn`, a tap while the turn's options are being
- * read again (`settling`) is kept and asks once they are fresh, so the question never names what was left before the
- * action just spent; a question already open confirms nothing meanwhile.
+ * read again (`settling`) is kept and asks once that read is over, so the question does not open on what was left before
+ * the action just spent; a question already open confirms nothing meanwhile.
  */
 @Component({
   selector: 'app-end-part',
@@ -194,7 +194,7 @@ export class EndPart {
   readonly detail = input('');
   /** The line above the button: "O turno passa quando você e a Brisa encerrarem." */
   readonly note = input('');
-  /** A call is running: nothing is asked or ended meanwhile. The master's card counts its options being read again here. */
+  /** A call is running: a tap asks nothing and ends nothing meanwhile. The master's card counts its options being read again here. */
   readonly busy = input(false);
   /** The turn's options are being read again after a change of the combat (`TurnOptionsState.settling`): `attacksLeft` and `stillToMake` may be old. */
   readonly settling = input(false);

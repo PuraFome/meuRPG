@@ -22,7 +22,7 @@ export interface AimSources {
  * The target of the NPC card's attack. It starts on the default (`defaultTarget`: a hostile creature that stands, in
  * reach) and follows the creature when it moves, until an attack is rolled at it or the master picks one.
  * After a roll it stays for the rest of the turn, while it stands, can be targeted and is listed, unless the attack shown
- * does not reach it and reaches another that stands. An undo that leaves no attack of the turn made ends that too.
+ * does not reach it and reaches another that stands. An undo that takes `made` back to 0 ends that too.
  */
 export class AttackAim {
   readonly id = signal('');

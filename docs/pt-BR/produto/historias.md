@@ -420,7 +420,7 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
   A proposta acompanha o NPC quando ele se move.
   Depois que um ataque é rolado contra ela, ela fica até o fim do turno enquanto estiver de pé e puder ser atacada.
   Ela cede quando o ataque mostrado não a alcança e alcança outra que está de pé.
-  Se todos os ataques do turno forem desfeitos, a proposta volta a acompanhar.
+  Quando um desfazer deixa a ação sem nenhum ataque contado como feito, a proposta volta a acompanhar.
   Um alvo que o mestre escolhe à mão fica enquanto estiver na lista, até um novo turno.
   A lista mantém a ordem do servidor.
   "Rolar ataque" funciona no app ou digitado ("Acertou contra CA 18 do Toren"), e "Aplicar 5 de dano" / "Não aplicar" (que pergunta "Descartar o dano de 5?").

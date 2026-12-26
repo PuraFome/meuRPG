@@ -420,7 +420,7 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
   The proposal follows the NPC when it moves.
   Once an attack is rolled at it, it stays for the rest of the turn while it stands and can be attacked.
   It gives way when the attack shown does not reach it and reaches another that stands.
-  If every attack of the turn is undone, the proposal follows again.
+  When an undo leaves no attack of the action counted as made, the proposal follows again.
   A target the master picks by hand stays while it is listed, until a new turn.
   The list keeps the server's order.
   "Rolar ataque" works in the app or typed ("Acertou contra CA 18 do Toren"), and "Aplicar 5 de dano" / "Não aplicar" (which asks "Descartar o dano de 5?").
