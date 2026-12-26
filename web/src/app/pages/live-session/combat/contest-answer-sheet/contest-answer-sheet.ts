@@ -28,7 +28,6 @@ import { ActionKey } from '../../../../core/connect/idempotency';
 import { contestHeld, waysOf } from '../contest-held';
 import { ResourceClient } from '../../../../core/resources/resources-client';
 import { HeldRollPrompt } from '../../../../shared/held-roll-prompt/held-roll-prompt';
-import { article } from '../../../../core/combat/combat-log';
 import { RollAnimator, showOfCheck } from '../../../../shared/roll-overlay/roll-animator';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
@@ -36,6 +35,7 @@ import { type CheckDie, ContestClient } from '../../../../core/combat/contest-cl
 import type { ContestState } from '../../../../core/combat/contest-state';
 import {
   contestSteps,
+  defenderAsk,
   defenderTitle,
   defenderVerdict,
   isSettled,
@@ -53,6 +53,7 @@ import { CheckRollForm } from '../check-roll-form/check-roll-form';
 import { ContestRoll } from '../contest-roll/contest-roll';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { injectSheet, openSheet } from '../../../../shared/sheet/sheet-host';
+import { givesWayWhenSettled, holdsQuestionWhile } from '../settled-sheet';
 import { FavorSpend, circumstancesOfNotes } from '../../../../core/play/favor-spend';
 import { FavorState } from '../../../../core/play/favor-state';
 import { isPlayer } from '../../../../core/combat/combat-view';
@@ -176,14 +177,12 @@ export class ContestAnswerSheet {
   protected readonly byPlayer = computed(
     () => !!this.initiator() && whoIs(this.initiator()).player,
   );
+  protected readonly ask = computed(() => defenderAsk(this.initiator()?.label ?? ''));
   /** "contra o teste dele (SRD, Grappling)": the citation is the board's wording for an NPC's test. */
   protected readonly intro = computed(() => {
-    const label = this.initiator()?.label ?? '';
-    const of = label ? (article(label) === 'a' ? 'dela' : 'dele') : 'dele';
+    const { against } = this.ask();
     const rule = this.purpose() === ContestPurpose.SHOVE ? 'Shoving a Creature' : 'Grappling';
-    return this.byPlayer()
-      ? { tail: `contra o teste ${of}.` }
-      : { tail: `contra o teste ${of} (SRD, ${rule}).` };
+    return this.byPlayer() ? { tail: `${against}.` } : { tail: `${against} (SRD, ${rule}).` };
   });
   protected readonly options = computed<readonly ContestSkillOption[]>(() =>
     skillChoices(this.contest()?.answerOptions ?? []),
@@ -225,6 +224,9 @@ export class ContestAnswerSheet {
 
   constructor() {
     effect(() => this.sheet.lock(this.busy()));
+    const asks = () => this.busy() || !!this.held.offer() || this.stage() === 'choose';
+    holdsQuestionWhile(this.data.state, () => true);
+    givesWayWhenSettled({ close: () => this.close() }, this.data.state, () => !asks());
     // The skill that rolls best starts chosen, as the board draws it.
     effect(() => {
       const best = this.options()[0];

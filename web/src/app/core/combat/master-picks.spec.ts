@@ -7,6 +7,7 @@ import { overTargetsText, targetHeading, targetRows, targetRuleOf } from '../cas
 import { targetRule } from './cast-flow';
 import { MasterRows, warnsOnEconomy } from './master-warns';
 import { enough, pickWords, tapped } from './target-pick';
+import { reasonText } from './combat-options';
 
 const spent = (code: DisabledReasonCode) => create(DisabledReasonSchema, { code });
 const goblin = create(TargetInReachSchema, { combatantId: 'g1', label: 'Goblin 1' });
@@ -14,6 +15,13 @@ const held = (over: Record<string, unknown>) =>
   create(SpellTargetsSchema, { spellKey: 'spell:x', maxTargets: 1, targets: [goblin], ...over });
 
 describe("the master's economy rows", () => {
+  it('warns, and does not block, the master on a weapon with loading that shot', () => {
+    expect(warnsOnEconomy(spent(DisabledReasonCode.WEAPON_LOADING))).toBe(true);
+    expect(reasonText(spent(DisabledReasonCode.WEAPON_LOADING))).toBe(
+      'Recarga: já disparou nesta ação',
+    );
+  });
+
   it('keeps the weapon row on once the Attack action made all its attacks, for the master alone', () => {
     const row = { enabled: false, reason: spent(DisabledReasonCode.ATTACKS_USED) };
     expect(warnsOnEconomy(row.reason)).toBe(true);

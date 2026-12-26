@@ -5,8 +5,10 @@ import { of } from 'rxjs';
 
 import {
   CombatantKind,
+  type Encounter,
   HeldRollKind,
   ReactionKind,
+  ReactionWaitSchema,
   ReadiedActionSchema,
   ReadiedKind,
   ReadiedStatus,
@@ -25,7 +27,10 @@ const spell = create(ReadiedActionSchema, {
   status: ReadiedStatus.WAITING,
 });
 
-function setup(windows: 'open' | 'none' = 'open') {
+function setup(
+  windows: 'open' | 'none' = 'open',
+  over: { detail?: string; row?: typeof spell } = {},
+) {
   const opened: { data: ReadiedWindowSheetData }[] = [];
   const dialog = {
     open: (_c: unknown, config: { data: ReadiedWindowSheetData }) => {
@@ -34,22 +39,33 @@ function setup(windows: 'open' | 'none' = 'open') {
     },
   };
   const state = new CombatState();
-  const enc = encounter({
-    combatants: [
-      combatant({ id: 'pen', label: 'Pensantus', kind: CombatantKind.PLAYER, readied: spell }),
-    ],
-    reactionWindows:
-      windows === 'open'
-        ? [
-            reactionWindow({
-              id: 'w1',
-              kind: ReactionKind.READIED,
-              reactorId: 'pen',
-              reactorLabel: 'Pensantus',
-            } as never),
-          ]
-        : [],
-  } as never);
+  const combat = (detail: string | undefined) =>
+    encounter({
+      reactionWait:
+        detail === undefined
+          ? undefined
+          : create(ReactionWaitSchema, { titlePt: 'Esperando o mestre', detailPt: detail }),
+      combatants: [
+        combatant({
+          id: 'pen',
+          label: 'Pensantus',
+          kind: CombatantKind.PLAYER,
+          readied: over.row ?? spell,
+        }),
+      ],
+      reactionWindows:
+        windows === 'open'
+          ? [
+              reactionWindow({
+                id: 'w1',
+                kind: ReactionKind.READIED,
+                reactorId: 'pen',
+                reactorLabel: 'Pensantus',
+              } as never),
+            ]
+          : [],
+    } as never);
+  let enc = combat(over.detail);
   const ctx = {
     dialog,
     bottomSheet: {},
@@ -62,7 +78,18 @@ function setup(windows: 'open' | 'none' = 'open') {
     preference: () => DicePreference.PHYSICAL,
   } as unknown as CombatSheetsContext;
   const release = vi.fn();
-  return { sheets: new ReactionSheets(ctx, () => undefined, release), opened, release };
+  /** A newer combat that waits again. */
+  const waiting = () => (enc = combat(over.detail));
+  /** The combat with the wait over. */
+  const answered = () => (enc = combat(undefined));
+  return {
+    sheets: new ReactionSheets(ctx, () => undefined, release),
+    opened,
+    release,
+    answered,
+    waiting,
+    now: () => enc,
+  };
 }
 
 describe('ReactionSheets, the window of a readied action (#857, #856)', () => {
@@ -98,6 +125,76 @@ describe('ReactionSheets, the window of a readied action (#857, #856)', () => {
       e,
       own({ holdId: 'h-spell', kind: HeldRollKind.SPELL_ATTACK, createdAt: timestampFromMs(3000) }),
     );
+    expect(opened).toHaveLength(1);
+  });
+
+  const HELD = 'A sua conjuração se resolve quando ele responder.';
+  const me = () => combatant({ id: 'pen', label: 'Pensantus' });
+
+  it('keeps the window of a held release closed, by itself and after the map, until the wait ends', () => {
+    const { sheets, opened, answered, now } = setup('open', { detail: HELD });
+    sheets.openOwn(now(), me());
+    sheets.reopenReadied('w1');
+    expect(opened).toHaveLength(0);
+    sheets.openOwn(answered(), me());
+    expect(opened).toHaveLength(1);
+  });
+
+  it('opens a window it had shown once more when the held release is over and it is still listed', () => {
+    const { sheets, opened, answered, now } = setup('open', { detail: HELD });
+    sheets.reaction(encounterWindow());
+    sheets.reactionHandled.add('w1');
+    sheets.reopenReadied('w1');
+    expect(opened).toHaveLength(1);
+    sheets.openOwn(answered(), me());
+    expect(opened).toHaveLength(2);
+    expect(now().reactionWait).toBeUndefined();
+  });
+
+  it.each([
+    [
+      'a wait that is not of the player’s casting',
+      { detail: 'O turno continua quando ele responder.' },
+    ],
+    [
+      'a readied attack beside the held cast',
+      { detail: HELD, row: create(ReadiedActionSchema, { ...spell, kind: ReadiedKind.ATTACK }) },
+    ],
+  ])('leaves the window as it is with %s', (_, over) => {
+    const { sheets, opened } = setup('open', over);
+    sheets.reopenReadied('w1');
+    expect(opened).toHaveLength(1);
+  });
+
+  const OTHERS = 'O turno continua quando ele responder.';
+  const heldOf = (before: Encounter) => ({ before, casterId: 'pen', release: true });
+
+  it('keeps the window of its own held release closed, though another readied action holds the line', () => {
+    const { sheets, opened, answered, now } = setup('open', { detail: OTHERS });
+    sheets.releaseHeld('w1', heldOf(now()));
+    sheets.reopenReadied('w1');
+    sheets.openOwn(now(), me());
+    expect(opened).toHaveLength(0);
+    sheets.openOwn(answered(), me());
+    expect(opened).toHaveLength(1);
+  });
+
+  it('forgets the held release once its wait ended, whatever holds the line after', () => {
+    const { sheets, opened, answered, waiting, now } = setup('open', { detail: OTHERS });
+    sheets.releaseHeld('w1', heldOf(now()));
+    answered();
+    sheets.reopenReadied('w1');
+    expect(opened).toHaveLength(1);
+    waiting();
+    sheets.reopenReadied('w1');
+    expect(opened).toHaveLength(2);
+  });
+
+  it('keeps nothing closed when the reply’s own combat says the wait is over', () => {
+    const { sheets, opened, answered } = setup('open', { detail: OTHERS });
+    const late = answered();
+    sheets.releaseHeld('w1', heldOf(late));
+    sheets.openOwn(late, me());
     expect(opened).toHaveLength(1);
   });
 

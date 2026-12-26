@@ -112,7 +112,7 @@
       [by]="r.acting()?.label ?? ''"
     />
   } @else {
-    @if (r.owed(); as note) {
+    @if (owedTag(); as note) {
       <span class="mr-tag mr-tag--pending"
         ><mat-icon aria-hidden="true">warning</mat-icon>{{ note }}</span
       >
@@ -145,6 +145,8 @@
       [why]="r.waitWhy()"
       [legendary]="r.legendaryLeft()"
       [label]="r.acting() ? 'Encerrar o turno de ' + r.acting()!.label : 'Próximo turno'"
+      [stillToMake]="r.actingStillToMake()"
+      [settling]="r.actingSettling()"
       [idle]="r.acting() ? '' : r.idleOnTurn()"
       [joint]="!!r.joint()"
       [quiet]="r.offers.offering()"

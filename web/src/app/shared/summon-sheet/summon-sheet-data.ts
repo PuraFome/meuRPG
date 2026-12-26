@@ -12,6 +12,8 @@ export interface SummonCombat {
   readonly state: CombatState;
   /** The spell the caster concentrates on now ("Teia"); empty when none: casting this ends it. */
   readonly concentrating: string;
+  /** The master casts it: the sheet closes as soon as a wait for an answer ends. */
+  readonly master?: boolean;
 }
 
 /** What the panel (or the combat) hands the sheet. */

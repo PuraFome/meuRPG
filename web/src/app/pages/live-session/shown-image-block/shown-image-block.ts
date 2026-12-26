@@ -13,6 +13,7 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import type { Observable } from 'rxjs';
 
 import { PHONE_QUERY, mediaQuery } from '../../../shared/map-view/media-query';
 import type { ShownImageVm } from '../../../core/play/live-session.types';
@@ -130,9 +131,10 @@ export class ShownImageBlock {
     }
   }
 
-  protected openFull(): void {
+  /** "Ver em tela cheia": also the page's "Ver" over the moving view, while this block is hidden under it. */
+  openFull(): Observable<unknown> {
     if (this.viewer) {
-      return;
+      return this.viewer.afterClosed();
     }
     const phone = this.phone();
     this.viewer = this.dialog.open<ShownImageViewer, unknown>(ShownImageViewer, {
@@ -144,7 +146,9 @@ export class ShownImageBlock {
       maxHeight: phone ? '100dvh' : '88dvh',
       autoFocus: 'dialog',
     });
-    this.viewer.afterClosed().subscribe(() => (this.viewer = null));
+    const closed = this.viewer.afterClosed();
+    closed.subscribe(() => (this.viewer = null));
+    return closed;
   }
 
   protected retry(): void {

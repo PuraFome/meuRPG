@@ -98,6 +98,10 @@ export class FogMap {
   readonly image = input<FogImage | null>(null);
   /** Who sees: names the character in the off-map notice, the legend and the chips. */
   readonly viewer = input<FogViewer | null>(null);
+  /** The screen's opening spot: it takes the place of the party's centre, once, and the map stays where the person leaves it. */
+  readonly openAt = input<{ xBp: number; yBp: number } | null>(null);
+  /** The party's chips and the "Você vê" card, both for looking: a view that only moves a token leaves them out. */
+  readonly chipsAndCaption = input(true);
   /** The master's own map: hidden tokens and points are drawn (dashed), and the legend names his marks. */
   readonly isMaster = input(false);
   /** `tokens`: the master drags a token; `view`: pan and zoom only. */
@@ -322,6 +326,11 @@ export class FogMap {
         this.phone() ? undefined : this.view()?.scale(),
       );
     }
+  }
+
+  /** `MapView.keepInView`: slides only when the square is outside the window. */
+  keepInView(at: { xBp: number; yBp: number }, grid: { columns: number; rows: number }): void {
+    this.view()?.keepInView(at, grid);
   }
 
   zoomIn(): void {

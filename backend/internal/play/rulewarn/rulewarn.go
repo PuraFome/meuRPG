@@ -154,6 +154,7 @@ var economyRules = map[playv1.EncounterBlockedReason]playv1.MasterRule{
 	playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_REACTION_USED:            playv1.MasterRule_MASTER_RULE_REACTION_USED,
 	playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ATTACKS_USED:             playv1.MasterRule_MASTER_RULE_ATTACKS_USED,
 	playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_BONUS_ACTION_SPELL_LIMIT: playv1.MasterRule_MASTER_RULE_BONUS_ACTION_SPELL_LIMIT,
+	playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WEAPON_LOADING:           playv1.MasterRule_MASTER_RULE_WEAPON_LOADING,
 }
 
 // TakeEconomy is Take for a refusal of the turn's economy, which names no target; reason is the refusal's, and one of

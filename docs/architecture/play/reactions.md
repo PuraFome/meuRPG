@@ -351,32 +351,90 @@ A window the reactor can no longer use closes by itself (the Hellish Rebuke's se
 A dismount window that closes this way throws its rider (`fallWithWindow`), because nobody is left to answer it.
 Ending the combat discards every window and held action.
 
+## One question after another (client side)
+
+A player has one question on screen at a time, whatever asks it: a reaction window, an opportunity offer (with the attack sheet that answers it) or a contest (the defender's answer, the winner's choice).
+`state.questions` (`core/combat/question-queue.ts`) holds which sheet has the screen and whether a question not opened yet waits.
+The three hosts read it: `combat/reaction-sheets.ts`, `combat/opportunity-sheets.ts` and `combat/contest-host.ts`.
+A host opens nothing while a question's sheet is on screen, and marks a question as opened only when it opens it.
+A sheet is settled when it has nothing left to ask: it shows its result, its window or offer is gone, it passed by itself, or its contest, Hide or Help is told.
+A settled sheet closes when another question waits for this player, and that one opens.
+With no other question it stays until "Fechar".
+A window or an offer already opened does not count as waiting, also when the player closed its sheet.
+A sheet is not settled while it has a question to answer, a call on its way, the monk's throw back, a roll held for a question or a damage still to roll (`combat/settled-sheet.ts`).
+The sheets a player opens for their own action are not questions, except the attack that answers an offer or throws back a missile.
+A contest's sheet is the player's own action while they choose and roll, and takes the screen only with a call on its way or a roll held for a question.
+From then on it holds the screen and gives way when it has nothing left to ask: the winner's choice, the contest's result, a Hide once made, a Help once done (`combat/settled-sheet.ts`, `holdsQuestionWhile`).
+An offer whose attack sheet closes without a roll is asked again.
+
+A roll held for a question (Lucky, Bardic Inspiration) is a question too.
+Its sheet opens by itself once (`combat/combat-view.ts`, `combat/held-to-open.ts`), when no question's sheet is on screen and no attack sheet is open, and holds the screen.
+Closed without an answer, it is reached from the page's button, which a weapon attack's die has.
+The die's sheet is settled when its question is gone (the master answered it, or the roll was taken back).
+The server keeps one open die question for each roller and refuses that roller's other rolls until it is answered (`heldBlocked`, `gateOpen`).
+So while a weapon die of the player's character is held, the character's questions that need a d20 do not open and do not count as waiting (`core/combat/die-first.ts`).
+Those are the concentration save, the effect save, a readied weapon or spell and an opportunity offer.
+A readied window whose own sheet asks that die, as its release's, still opens.
+A question with no d20 of the character opens as any other.
+A sheet on screen that still asks for one of those rolls closes (`givesWayToDie` in `combat/settled-sheet.ts`), and its host asks it again once the die is gone.
+No other held die of the character makes a question wait.
+A creature's die leaves out only the offer that its held attack answers.
+
+## The start of a wait
+
+`reaction_windows.created_at` is the moment a window's turn to be answered came, not only when the row was made.
+Six writes set it, all with the service's clock:
+
+- `InsertReactionWindow`, when the window opens;
+- `ReopenReactionWindow`, when an undo opens it again;
+- `RestartReactionWindowsAfter`, called by `closeWindow`: the open windows of the group after the closed one (`seq`, which alone orders them) wait from now;
+- `KeepAnsweredWindowsOfLeaver`, when a combatant is deleted: in a group whose first open window was its own (the foreign key deletes that one), the other open windows wait from now;
+- `SetReactionHoldState`, when a held action is dropped: the actor's READIED window, which took no answer while the action was held, is asked again;
+- `DeleteInspirationHold`, when the unanswered die question of an attack's roll is dropped (the roller's READIED window the same way).
+
+`unanswered` (the 10 s before a question comes to the master) counts from it.
+An opportunity offer keeps `created_at`, which orders the offers; a pending offer's `answered_at` is when an undo, a dropped held action or a dropped die question of its attack put it back, and its wait starts at `answered_at`, else at `created_at`.
+
+The read sends `opened_at` (that moment) and `open_ms` (how long ago, on the server's clock, as `waited_ms` is for `wait_began_at`) with a window that passes by itself, to the master and to the player it asks, and to nobody else.
+Which windows pass is `autopass.Facts.Opened` (`play/autopass`): an optional reaction of a player's character whose turn has come, never a saving throw, a contest, the master's check, a second step, a quiet window, a hidden creature's window or one whose action waits for other reactions or for a die.
+An opportunity offer passes when its reactor is a player's character or a player's creature, also when the mover was hidden after the move (no player reads that offer then; the master does, and passes it); it has no start while its attack waits.
+A table test names every kind of `rules/reaction`, so a new kind has to say which it is.
+A window reopened with its die marked keeps `wait_began_at`, which may then be older than `opened_at`: the wait for the die counts from the later of the two.
+
+The key of the automatic pass is made of the window's id and `opened_at` (`autopass.Key`): the id's hex digits flipped (but the version and variant ones), then the last 12 XOR the start in Unix milliseconds, floored, as 12 hex digits.
+So the pass of a window asked again is a new call, not a repeat of the old one.
+`autopass.Is` reads the same key to record a pass that came alone.
+A screen that sends another key passes the window as the master's own tap.
+
 ## The automatic pass (client side)
 
 An optional reaction a player does not answer passes after 30 seconds.
 The server keeps no timer.
-The master's screen (`core/combat/reaction-autopass.ts`, driven by `combat-view`) keeps the clock.
-It remembers when it first saw each open window waiting for its player (`reactor_is_player`, `answer_now`).
-The kinds are Shield, Uncanny Dodge, Hellish Rebuke (the cast), Counterspell, Cutting Words, Deflect Missiles, Protection, Feather Fall, Slow Fall, Readied action and Reaction feature.
+The master's screen (`core/combat/reaction-autopass.ts`, driven by `combat-view`) sends the pass.
+It runs a clock only for a window that came with `opened_at`, so the server alone says which kinds pass.
+The time is the server's (`core/combat/wait-age.ts`): `open_ms` as read, plus the time since that read on the screen's monotonic clock, never the device's clock set against the server's.
+So a reload, another tab, a sheet that opens late and a re-read count the same, and `unanswered` does not stop the count.
 After `AUTO_PASS_SECONDS` (30) it sends the same `AnswerReaction` "Deixar passar" the master can tap.
-Its idempotency key is the window's id with every hex digit flipped but the version and the variant ones (`autoPassKey`: the server takes only a UUID), so two tabs or a retry never answer twice.
+Its idempotency key is made of the window's id and `opened_at` (`autoPassKey`, the same as `autopass.Key`), so two tabs or a retry never answer twice, and a window that waits again is a new pass.
+With no master's page on the session nothing is sent: the server keeps no timer.
 The same pass and a player's "Usar" can reach the server together: the first answer wins, the other is refused (`failed_precondition`) and nothing is spent twice.
 A refusal because it was answered meanwhile is ignored.
-Saving throws (`CONCENTRATION_SAVE`, `EFFECT_SAVE`, the Hellish Rebuke second step), contests and the master's check never auto-pass.
-An NPC's window never auto-passes, a READIED one included.
-A reload starts the 30 s again (in memory only).
+Saving throws, contests, the master's check and an NPC's window never come with `opened_at`.
 The server records a pass that came alone: the master's call with the window's auto-pass key.
 It tells it, with the closed window, to the master and the window's reactor alone.
 The screens say "Passou sozinho" from that record, never from their own clock.
-The player's prompt only shows the countdown; their client never answers by itself.
-The same clock passes the opportunity attack offers a player's character answers (`core/combat/auto-pass.ts`, with `SkipOpportunity`).
-It leaves out an offer whose attack was made and waits, on the reactor's own question or on a window of that roll, and counts 30 s again if the attack stops waiting and the offer stays.
+The player's sheets count from the same two fields; their client never answers by itself.
+The same clock passes the opportunity attack offers a player answers, for their character or their creature (`core/combat/auto-pass.ts`, with `SkipOpportunity`), from the offer's own `REACTION_KIND_OPPORTUNITY` entry.
+It leaves out an offer whose attack was made and waits, on the reactor's own question or on a window of that roll.
 
 **The player is rolling.** A physical die takes longer than 30 s to find, roll and type, so when a player taps "Usar" on an optional reaction and moves to the die step, their screen calls `MarkReactionRolling` (the reactor's player alone; others get `permission_denied`).
 It is idempotent, writes no event or log line, and stores `rolling` in the window's `trigger` JSON.
-The window then carries `rolling` for the master and the reactor, and the master's clock (`AutoPassClock`) restarts the wait from when it first saw the mark with `ROLLING_WAIT_SECONDS` (120), still bounded: after it the window passes like any other, and the master can pass it by hand at any time.
+The window then carries `rolling` and `wait_began_at` for the master and the reactor, and the wait is `ROLLING_WAIT_SECONDS` (120): 120 s less the smaller of `waited_ms` and `open_ms`, and less the time since the read.
+It is still bounded: after it the window passes like any other, and the master can pass it by hand at any time.
 The player reads the same countdown on the die step; the master's card reads "Rolando… passa sozinho em N s".
 If the call fails the roll goes on with the 30 s clock.
+The server refuses the mark of a window that is still queued, so a die chosen before the turn is told when the turn comes, if the player is still at the die step or has not gone back.
+The window of a readied action is never queued: it is alone in its group.
 
 ## Who reads what (RN-10, RN-20)
 

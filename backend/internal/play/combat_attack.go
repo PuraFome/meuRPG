@@ -588,7 +588,7 @@ func (f *attackFlow) turnEconomy(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		f.bonusKind, err = attackEconomy(f.attacker, f.sheet, f.attack, frenzy)
+		f.bonusKind, err = f.loadingEconomy(ctx, frenzy)
 		return err
 	}
 	return nil
@@ -638,14 +638,7 @@ func (f *attackFlow) reachRefusal() (int32, error) {
 // comes right before the mover leaves the reach: the cover is measured with it on the square it left the
 // reach at, not where it stands now (a door it walked through is not between the two).
 func (f *attackFlow) readCover(ctx context.Context) error {
-	f.coverTarget = f.target
-	if f.call.offerID != "" && f.offer.LeftCol != nil && f.offer.LeftRow != nil { // an offer made by hand has no square
-		if m := ridingOn(coverPool(f.cs, f.v), f.target); m != nil {
-			f.coverTarget.Size = m.Size
-		}
-		f.coverTarget.EncounterID = "" // a stand-in on the square it left the reach at (spaceOf)
-		f.coverTarget.GridCol, f.coverTarget.GridRow = f.offer.LeftCol, f.offer.LeftRow
-	}
+	f.coverTarget = onSquareLeft(coverPool(f.cs, f.v), f.target, f.offer) // no offer, no square
 	terrain, err := f.s.terrainOf(ctx, f.c.tx, f.m.CampaignID, f.c.enc)
 	if err != nil {
 		return err
@@ -738,7 +731,7 @@ func (f *attackFlow) holdForWindow(ctx context.Context) (bool, error) {
 func (f *attackFlow) modeShape() attackShape {
 	shape := shapeOfAttack(f.attack)
 	if f.call.opportunity() {
-		shape.Thrown, shape.RangeFt, shape.LongRangeFt = false, shape.MeleeReachFt, 0
+		shape = asOpportunity(shape)
 	}
 	shape.farFt = f.aim.Ft
 	return shape

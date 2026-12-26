@@ -1,8 +1,10 @@
 import { PreparedSpellsClient } from '../../core/characters/prepared-spells';
 import { create } from '@bufbuild/protobuf';
 import {
+  type Encounter,
   EncounterBlockedReason,
   EncounterBlockedSchema,
+  OpportunityOfferSchema,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { AuthService } from '../../core/auth/auth.service';
 import { CONNECT_TRANSPORT } from '../../core/connect/transport';
@@ -50,6 +52,9 @@ import type { GearVm } from '../../core/characters/gear';
 import type { PieceBonusData } from './piece-bonus/piece-bonus-sheet';
 import type { WeaponMarksData } from './weapon-marks/weapon-marks-sheet';
 import { nextTurn } from '../../../test-settle';
+import { CombatClient } from '../../core/combat/combat-client';
+import { ContestClient } from '../../core/combat/contest-client';
+import { encounter, reactionWindow } from '../../core/combat/combat-testing';
 
 @Injectable()
 class FakeCharacterSheetSource {
@@ -348,9 +353,14 @@ const xpWatcher = {
         onForm?: (characterId: string | null) => void,
         onVitals?: (vitals: VitalsVm) => void,
         onCharacter?: (characterId: string) => void,
+        onCombat?: (over: boolean) => void,
       ) => void
     >(),
 };
+/** The combat the page reads for the question that waits. */
+const combatApi = { turn: { get: vi.fn<() => Promise<Encounter | null>>() } };
+/** The contests the page reads for a grapple or a shove: none, unless a test says so. */
+const contestApi = { state: vi.fn(() => Promise.resolve({ contests: [] })) };
 /** Who has the master's Inspiração: nobody, unless a test says so. */
 const favorApi = new FakeFavorClient();
 /** The player's notes panel reads this; nothing here talks to a server. */
@@ -372,6 +382,8 @@ function xpProviders() {
     },
     { provide: OpenSessions, useValue: { sessions: openSessions } },
     { provide: XpWatcher, useValue: xpWatcher },
+    { provide: CombatClient, useValue: combatApi },
+    { provide: ContestClient, useValue: contestApi },
     { provide: FavorClient, useValue: favorApi.asClient() },
   ];
 }
@@ -3253,6 +3265,7 @@ describe('CharacterSheetPage: the XP block (MR-016, RN-12, E7-10)', () => {
       expect.any(Function),
       expect.any(Function),
       expect.any(Function),
+      expect.any(Function),
     );
 
     openSessions.set([
@@ -3269,6 +3282,7 @@ describe('CharacterSheetPage: the XP block (MR-016, RN-12, E7-10)', () => {
     await fixture.whenStable();
     expect(xpWatcher.follow).toHaveBeenLastCalledWith(
       'camp-1',
+      expect.any(Function),
       expect.any(Function),
       expect.any(Function),
       expect.any(Function),
@@ -4329,5 +4343,135 @@ describe('CharacterSheetPage: "Mudar" of the prepared spells', () => {
     await t.settle();
     t.button()!.click();
     expect(opened).toEqual([expect.objectContaining({ isMaster: true })]);
+  });
+});
+
+describe('CharacterSheetPage: the question that waits', () => {
+  let fake: FakeCharacterSheetSource;
+  const session = {
+    sessionId: 's1',
+    campaignId: 'camp-1',
+    campaignName: 'Mirathel',
+    sessionNumber: 5,
+    startedAt: new Date(),
+    isMaster: false,
+  };
+  const fight = (over: object = {}) =>
+    encounter({
+      opportunityOffers: [
+        create(OpportunityOfferSchema, {
+          id: 'o1',
+          moverLabel: 'Goblin 2',
+          forYou: true,
+          ...over,
+        }),
+      ],
+    });
+
+  beforeEach(() => {
+    openSessions.set([session]);
+    xpWatcher.follow.mockClear();
+    combatApi.turn.get.mockReset();
+    TestBed.configureTestingModule({
+      imports: [CharacterSheetPage],
+      providers: [
+        { provide: CharacterSheetSource, useClass: FakeCharacterSheetSource },
+        { provide: ActivatedRoute, useValue: activatedRouteFor('camp-1', 'char-1') },
+        ...xpProviders(),
+      ],
+    });
+    fake = TestBed.inject(CharacterSheetSource) as unknown as FakeCharacterSheetSource;
+  });
+  afterEach(() => openSessions.set([]));
+
+  async function open(over: Partial<CharacterSheetVm> = {}) {
+    fake.getCharacterSheetFn = () => Promise.resolve(vm(over));
+    const fixture = TestBed.createComponent(CharacterSheetPage);
+    const el = fixture.nativeElement as HTMLElement;
+    const settled = async () => {
+      fixture.detectChanges();
+      await nextTurn();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    await settled();
+    const onCombat = xpWatcher.follow.mock.calls.at(-1)?.[7];
+    const say = async (isOver = false) => {
+      onCombat!(isOver);
+      await settled();
+    };
+    const strip = () => el.querySelector('app-waiting-strip')!;
+    return { el, say, strip, settled, onCombat };
+  }
+
+  it('is the first thing of the page, empty until the combat asks', async () => {
+    const { el, strip } = await open();
+    expect(el.firstElementChild).toBe(strip());
+    expect(strip().getAttribute('role')).toBe('status');
+    expect(strip().textContent).toBe('');
+    expect(combatApi.turn.get).not.toHaveBeenCalled();
+  });
+
+  it('reads on the stream, shows the question, and takes it away once answered', async () => {
+    combatApi.turn.get.mockResolvedValue(fight());
+    const { say, strip } = await open();
+    await say();
+    expect(combatApi.turn.get).toHaveBeenCalledWith('camp-1');
+    expect(strip().textContent).toContain('Ataque de oportunidade');
+    expect(strip().querySelector('a')!.getAttribute('href')).toBe('/campaigns/camp-1/session');
+    combatApi.turn.get.mockResolvedValue(encounter());
+    await say();
+    expect(strip().textContent).toBe('');
+  });
+
+  it('keeps it when a read fails, and clears it when the session ends', async () => {
+    combatApi.turn.get.mockResolvedValue(fight());
+    const { say, strip, settled } = await open();
+    await say();
+    combatApi.turn.get.mockRejectedValue(new Error('down'));
+    await say();
+    expect(strip().textContent).toContain('Ataque de oportunidade');
+    await say(true);
+    expect(strip().textContent).toBe('');
+    combatApi.turn.get.mockResolvedValue(fight());
+    await say();
+    openSessions.set([]);
+    await settled();
+    expect(strip().textContent).toBe('');
+  });
+
+  it("shows the player the question on another character's sheet, an NPC's included", async () => {
+    combatApi.turn.get.mockResolvedValue(fight());
+    const { say, strip } = await open({ characterKind: 'enemy' });
+    await say();
+    expect(strip().textContent).toContain('Ataque de oportunidade');
+  });
+
+  it('never reads or shows it for the master', async () => {
+    const { onCombat, strip } = await open({ isMaster: true });
+    expect(onCombat).toBeUndefined();
+    expect(combatApi.turn.get).not.toHaveBeenCalled();
+    expect(strip().textContent).toBe('');
+  });
+
+  it("gives the same screen with somebody else's window or offer as with none", async () => {
+    const theirs = reactionWindow({
+      id: 'w',
+      forYou: false,
+      prompt: { case: 'shield', value: { slots: [] } },
+    } as never);
+    const { say, el } = await open();
+    combatApi.turn.get.mockResolvedValue(encounter());
+    await say();
+    const none = el.innerHTML;
+    combatApi.turn.get.mockResolvedValue(
+      encounter({
+        ...fight({ forYou: false }),
+        reactionWindows: [theirs],
+        reactionWait: { titlePt: 'Esperando a reação de Bram', detailPt: '' },
+      } as never),
+    );
+    await say();
+    expect(el.innerHTML).toBe(none);
   });
 });

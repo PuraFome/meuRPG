@@ -49,6 +49,7 @@ export type CombatPlayerTurnReads = Pick<
   | 'rollOwed'
   | 'showTabs'
   | 'stickyTurn'
+  | 'stillToMake'
   | 'tab'
   | 'tabId'
   | 'tabs'

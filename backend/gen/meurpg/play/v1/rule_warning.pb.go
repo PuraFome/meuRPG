@@ -68,6 +68,8 @@ const (
 	// "Monsters"). Asked at the attack roll, and again when the grapple is applied (UseHitRider) if another hold of
 	// the attack was made after that roll.
 	MasterRule_MASTER_RULE_ATTACK_ALREADY_HOLDS MasterRule = 14
+	// The weapon with the loading property already shot in this action (SRD 5.1, "Weapons").
+	MasterRule_MASTER_RULE_WEAPON_LOADING MasterRule = 15
 )
 
 // Enum value maps for MasterRule.
@@ -88,6 +90,7 @@ var (
 		12: "MASTER_RULE_COMMAND_RANGE",
 		13: "MASTER_RULE_ATTACK_GRAPPLE_SIZE",
 		14: "MASTER_RULE_ATTACK_ALREADY_HOLDS",
+		15: "MASTER_RULE_WEAPON_LOADING",
 	}
 	MasterRule_value = map[string]int32{
 		"MASTER_RULE_UNSPECIFIED":              0,
@@ -105,6 +108,7 @@ var (
 		"MASTER_RULE_COMMAND_RANGE":            12,
 		"MASTER_RULE_ATTACK_GRAPPLE_SIZE":      13,
 		"MASTER_RULE_ATTACK_ALREADY_HOLDS":     14,
+		"MASTER_RULE_WEAPON_LOADING":           15,
 	}
 )
 
@@ -304,7 +308,7 @@ const file_meurpg_play_v1_rule_warning_proto_rawDesc = "" +
 	"\ttarget_id\x18\x03 \x01(\tR\btargetId\x12\x14\n" +
 	"\x05limit\x18\x04 \x01(\x05R\x05limit\x12\x19\n" +
 	"\bmax_size\x18\x05 \x01(\tR\amaxSize\x12\x19\n" +
-	"\bheld_ids\x18\x06 \x03(\tR\aheldIds*\xe5\x03\n" +
+	"\bheld_ids\x18\x06 \x03(\tR\aheldIds*\x85\x04\n" +
 	"\n" +
 	"MasterRule\x12\x1b\n" +
 	"\x17MASTER_RULE_UNSPECIFIED\x10\x00\x12\x1b\n" +
@@ -322,7 +326,8 @@ const file_meurpg_play_v1_rule_warning_proto_rawDesc = "" +
 	"\x18MASTER_RULE_TARGET_COUNT\x10\v\x12\x1d\n" +
 	"\x19MASTER_RULE_COMMAND_RANGE\x10\f\x12#\n" +
 	"\x1fMASTER_RULE_ATTACK_GRAPPLE_SIZE\x10\r\x12$\n" +
-	" MASTER_RULE_ATTACK_ALREADY_HOLDS\x10\x0eB\xbe\x01\n" +
+	" MASTER_RULE_ATTACK_ALREADY_HOLDS\x10\x0e\x12\x1e\n" +
+	"\x1aMASTER_RULE_WEAPON_LOADING\x10\x0fB\xbe\x01\n" +
 	"\x12com.meurpg.play.v1B\x10RuleWarningProtoP\x01Z<github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1;playv1\xa2\x02\x03MPX\xaa\x02\x0eMeurpg.Play.V1\xca\x02\x0eMeurpg\\Play\\V1\xe2\x02\x1aMeurpg\\Play\\V1\\GPBMetadata\xea\x02\x10Meurpg::Play::V1b\x06proto3"
 
 var (

@@ -699,8 +699,8 @@ type CombatServiceClient interface {
 	//     (defeated, surprised, down, incapacitated, its reactions taken by an effect), or is on the mover's side, or has
 	//     no melee attack, or does not sense the mover (an invisible mover, or a
 	//     blinded reactor, say, with no sense that reaches it), or the mover is
-	//     defeated, hidden or took the Disengage action, or the same offer already
-	//     waits (NO_OPPORTUNITY), also when a move made it; the reactor is a creature
+	//     defeated, hidden or took the Disengage action, or the
+	//     same offer already waits (NO_OPPORTUNITY), also when a move made it; the reactor is a creature
 	//     that may not attack or has no reaction (`acts_on_owner_bonus`)
 	//     (CREATURE_CANNOT_ATTACK).
 	// For an NPC reactor with its reaction spent the master is warned instead (MasterRuleWarning): confirmed, the offer
@@ -1056,8 +1056,8 @@ type CombatServiceClient interface {
 	//     with its warlock).
 	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN
 	//     (the attacker is not on turn; not for as_reaction), ACTION_USED,
-	//     BONUS_ACTION_USED, ATTACKS_USED or REACTION_USED (as_reaction), these four
-	//     for a player, COMBATANT_DOWN,
+	//     BONUS_ACTION_USED, ATTACKS_USED, WEAPON_LOADING or REACTION_USED
+	//     (as_reaction), these five for a player, COMBATANT_DOWN,
 	//     TARGET_DEFEATED, NOT_PLACED (a player without a square, or a target
 	//     without one), TARGET_OUT_OF_REACH (with missing_ft) and WRONG_DICE_MODE.
 	//     With opportunity_offer_id, also REACTION_PENDING while another attack
@@ -1388,13 +1388,13 @@ type CombatServiceClient interface {
 	// second step of "Conjurar" on a map ("Quem está na área"). CastSpell works it
 	// all out again and trusts nothing of this answer.
 	//
-	// The point of origin (SRD 5.1, "Areas of Effect"): a sphere or a cylinder is
-	// centered on a point within the spell's range (`origin`); a cone, a line and a
-	// cube come out of the edge of the caster's space (the middle of the side that
-	// faces the direction, or the corner on a diagonal; with a wall there, the
-	// nearest square of those sides with none), the caster points a direction
-	// (`direction`), and the caster's space is not inside; a sphere or a cylinder
-	// that is itself Self
+	// The point of origin (SRD 5.1, "Areas of Effect"): a sphere, a cylinder or one
+	// cube at a distance is centered on a point within the spell's range
+	// (`origin`); a cone, a line and a cube of a Self spell come out of the edge of
+	// the caster's space (the middle of the side that faces the direction, or the
+	// corner on a diagonal; with a wall there, the nearest square of those sides
+	// with none), the caster points a direction (`direction`), and the caster's
+	// space is not inside; a sphere or a cylinder that is itself Self
 	// ("a 15-foot radius around you") is centered on the caster and needs neither.
 	// A location is outside the area when no unblocked straight line runs from the
 	// origin to it, and only total cover (a wall, a closed door) blocks; a spell
@@ -1737,8 +1737,9 @@ type CombatServiceClient interface {
 	// MarkReactionRolling says the reactor's player is using an optional reaction and
 	// is rolling its die now (a physical die takes a while to type). It sets
 	// `ReactionWindow.rolling`, which the master's screen reads: the 30 s automatic
-	// pass then waits a longer, still bounded time (the screen's clock; the master can
-	// always pass it by hand). With `clear` it takes the mark off, when the player came
+	// pass then waits a longer, still bounded time: 120 s on the server's clock, from
+	// the later of `wait_began_at` and `opened_at` (the master can always pass it by
+	// hand). With `clear` it takes the mark off, when the player came
 	// back from the map. It changes nothing else, writes no log line, and is idempotent:
 	// marking or clearing a window twice is the same as once, and writes and publishes nothing.
 	// The wait begins (`wait_began_at`) at the reactor's player's first mark or the master's opening
@@ -3311,8 +3312,8 @@ type CombatServiceHandler interface {
 	//     (defeated, surprised, down, incapacitated, its reactions taken by an effect), or is on the mover's side, or has
 	//     no melee attack, or does not sense the mover (an invisible mover, or a
 	//     blinded reactor, say, with no sense that reaches it), or the mover is
-	//     defeated, hidden or took the Disengage action, or the same offer already
-	//     waits (NO_OPPORTUNITY), also when a move made it; the reactor is a creature
+	//     defeated, hidden or took the Disengage action, or the
+	//     same offer already waits (NO_OPPORTUNITY), also when a move made it; the reactor is a creature
 	//     that may not attack or has no reaction (`acts_on_owner_bonus`)
 	//     (CREATURE_CANNOT_ATTACK).
 	// For an NPC reactor with its reaction spent the master is warned instead (MasterRuleWarning): confirmed, the offer
@@ -3668,8 +3669,8 @@ type CombatServiceHandler interface {
 	//     with its warlock).
 	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN
 	//     (the attacker is not on turn; not for as_reaction), ACTION_USED,
-	//     BONUS_ACTION_USED, ATTACKS_USED or REACTION_USED (as_reaction), these four
-	//     for a player, COMBATANT_DOWN,
+	//     BONUS_ACTION_USED, ATTACKS_USED, WEAPON_LOADING or REACTION_USED
+	//     (as_reaction), these five for a player, COMBATANT_DOWN,
 	//     TARGET_DEFEATED, NOT_PLACED (a player without a square, or a target
 	//     without one), TARGET_OUT_OF_REACH (with missing_ft) and WRONG_DICE_MODE.
 	//     With opportunity_offer_id, also REACTION_PENDING while another attack
@@ -4000,13 +4001,13 @@ type CombatServiceHandler interface {
 	// second step of "Conjurar" on a map ("Quem está na área"). CastSpell works it
 	// all out again and trusts nothing of this answer.
 	//
-	// The point of origin (SRD 5.1, "Areas of Effect"): a sphere or a cylinder is
-	// centered on a point within the spell's range (`origin`); a cone, a line and a
-	// cube come out of the edge of the caster's space (the middle of the side that
-	// faces the direction, or the corner on a diagonal; with a wall there, the
-	// nearest square of those sides with none), the caster points a direction
-	// (`direction`), and the caster's space is not inside; a sphere or a cylinder
-	// that is itself Self
+	// The point of origin (SRD 5.1, "Areas of Effect"): a sphere, a cylinder or one
+	// cube at a distance is centered on a point within the spell's range
+	// (`origin`); a cone, a line and a cube of a Self spell come out of the edge of
+	// the caster's space (the middle of the side that faces the direction, or the
+	// corner on a diagonal; with a wall there, the nearest square of those sides
+	// with none), the caster points a direction (`direction`), and the caster's
+	// space is not inside; a sphere or a cylinder that is itself Self
 	// ("a 15-foot radius around you") is centered on the caster and needs neither.
 	// A location is outside the area when no unblocked straight line runs from the
 	// origin to it, and only total cover (a wall, a closed door) blocks; a spell
@@ -4349,8 +4350,9 @@ type CombatServiceHandler interface {
 	// MarkReactionRolling says the reactor's player is using an optional reaction and
 	// is rolling its die now (a physical die takes a while to type). It sets
 	// `ReactionWindow.rolling`, which the master's screen reads: the 30 s automatic
-	// pass then waits a longer, still bounded time (the screen's clock; the master can
-	// always pass it by hand). With `clear` it takes the mark off, when the player came
+	// pass then waits a longer, still bounded time: 120 s on the server's clock, from
+	// the later of `wait_began_at` and `opened_at` (the master can always pass it by
+	// hand). With `clear` it takes the mark off, when the player came
 	// back from the map. It changes nothing else, writes no log line, and is idempotent:
 	// marking or clearing a window twice is the same as once, and writes and publishes nothing.
 	// The wait begins (`wait_began_at`) at the reactor's player's first mark or the master's opening

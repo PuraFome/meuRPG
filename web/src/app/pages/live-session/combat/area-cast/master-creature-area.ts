@@ -153,7 +153,7 @@ export class MasterCreatureArea {
   protected readonly name = actionName(this.data.action);
   protected readonly shape = areaShapeOf(this.data.action);
   /** A creature's action hits once and leaves nothing on the map. */
-  protected readonly stepOne = stepOneTitle(this.data.placement, false);
+  protected readonly stepOne = stepOneTitle(this.data.placement, false, this.shape.shape);
   protected readonly subtitle = `${shapeText(this.shape)} · ${
     this.data.placement === AreaPlacement.DIRECTION
       ? 'escolha a direção no mapa'

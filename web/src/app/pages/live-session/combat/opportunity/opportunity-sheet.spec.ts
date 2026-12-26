@@ -1,14 +1,19 @@
 import { create } from '@bufbuild/protobuf';
 import { TestBed } from '@angular/core/testing';
+import { timestampFromMs } from '@bufbuild/protobuf/wkt';
+import { vi } from 'vitest';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
 import {
   GetTurnOptionsResponseSchema,
+  HeldRollKind,
+  HeldRollOfferSchema,
   ManeuverDieOptionSchema,
   OpportunityOfferSchema,
+  ReactionKind,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
-import { combatant, encounter } from '../../../../core/combat/combat-testing';
+import { combatant, encounter, reactionWindow } from '../../../../core/combat/combat-testing';
 import { CombatState } from '../../../../core/combat/combat-state';
 import { OpportunitySheet, type OpportunitySheetData } from './opportunity-sheet';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
@@ -35,6 +40,9 @@ function setup(
     fail?: boolean;
     dice?: { uses: number; name: string; pool?: string }[];
     attacks?: { key: string; name: string; detail: string; attack: null }[];
+    /** The age of the offer's window at the read, and how long after it the sheet opens. */
+    openMs?: bigint;
+    later?: number;
   } = {},
 ) {
   const state = new CombatState();
@@ -42,6 +50,16 @@ function setup(
     encounter({
       combatants: [combatant({ id: 'g2', label: 'Goblin 2' })],
       opportunityOffers: opts.present === false ? [] : [offer],
+      reactionWindows: opts.openMs
+        ? [
+            reactionWindow({
+              id: offer.id,
+              kind: ReactionKind.OPPORTUNITY,
+              openedAt: timestampFromMs(1000),
+              openMs: opts.openMs,
+            } as never),
+          ]
+        : [],
     }),
   );
   const declined: string[] = [];
@@ -92,12 +110,25 @@ function setup(
       },
     ],
   });
+  if (opts.later) {
+    vi.advanceTimersByTime(opts.later);
+  }
   const fixture = TestBed.createComponent(OpportunitySheet);
   fixture.detectChanges();
-  return { fixture, el: fixture.nativeElement as HTMLElement, declined, closed };
+  return { fixture, el: fixture.nativeElement as HTMLElement, state, declined, closed };
 }
 
 describe('OpportunitySheet', () => {
+  it('counts from the server’s start, also when it opens late or after a reload', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval', 'performance'] });
+    try {
+      const { el } = setup({ openMs: 5000n, later: 15_000 });
+      expect(plain(el.textContent)).toContain('passa sozinho em 10 s.');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('asks the player, names the weapon with its numbers and the cost, and never shows an armor class', async () => {
     const { fixture, el } = setup();
     await fixture.whenStable();
@@ -229,5 +260,30 @@ describe('OpportunitySheet', () => {
       expect(el.querySelector('.mr-die-note')).toBeNull();
       expect(plain(el.querySelector('.stack .btn')?.textContent)).toBe('Não atacar');
     });
+  });
+
+  it('gives way to a die of the reactor that came with no sheet of its own', async () => {
+    const { fixture, state, closed } = setup();
+    await fixture.whenStable();
+    const heldRollOffer = create(HeldRollOfferSchema, {
+      holdId: 'h1',
+      kind: HeldRollKind.WEAPON_ATTACK,
+      attackKey: 'attack:shortbow',
+      targetId: 'x',
+      question: { case: 'die' as const, value: { sides: 8, fromName: 'Orla' } },
+    });
+    state.apply(
+      encounter({
+        revision: 2,
+        combatants: [
+          combatant({ id: 'toren', label: 'Toren', mine: true, heldRollOffer }),
+          combatant({ id: 'g2', label: 'Goblin 2' }),
+        ],
+        opportunityOffers: [offer],
+      }),
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(closed).toEqual([null]);
   });
 });

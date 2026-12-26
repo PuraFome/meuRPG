@@ -42,12 +42,14 @@ import { injectSheet } from '../../../../shared/sheet/sheet-host';
 import { ExtraDice } from '../../effects/extra-dice/extra-dice';
 import { DistanceRowView } from '../distance-row/distance-row';
 import { AttackDamageStep } from './attack-damage-step';
+import { attackGivesWay } from './attack-give-way';
 import { DuplicatesLabel } from '../duplicates/duplicates-label';
 import { DuplicateDie } from '../duplicates/duplicate-die';
 import { DuplicatesState } from '../duplicates/duplicates-state';
 import { watchGroupSum } from './group-sum-follow';
 import { headingSubtitle, headingTitle } from './attack-heading';
 import { MultiRoll, type RollField } from '../../../../shared/multi-roll/multi-roll';
+import { SourceRows } from '../roll-mode/source-rows';
 import { RollModePicker } from '../roll-mode/roll-mode-picker';
 import { AttackDamage } from './attack-damage';
 import { AttackDistanceChoice } from './attack-distance';
@@ -74,6 +76,7 @@ import {
 import { spentOf } from './attack-spent';
 import { AttackState } from './attack-state';
 import { AttackSteps } from './attack-steps';
+import { askedDice } from './offer-dice';
 import { ModeRequests } from './mode-requests';
 import { PowerTrade, dieLegend } from './power-trade';
 import { PowerTradeOffer } from './power-trade-offer';
@@ -123,6 +126,7 @@ export type { AttackSheetData } from './attack-sheet-types';
     HeldRollPrompt,
     PowerTradeOffer,
     RollPicker,
+    SourceRows,
   ],
   templateUrl: './attack-sheet.html',
   styleUrl: './attack-sheet.scss',
@@ -178,6 +182,8 @@ export class AttackSheet {
   protected readonly far: AttackDistanceChoice = new AttackDistanceChoice(this.figure, () =>
     this.modes.drop(),
   );
+  /** The d20 fields drawn: one or the pair. */
+  protected readonly faces = askedDice(this.s, () => this.mode.faceCount());
   protected readonly outcome = computed(() => outcomeOf(this.s.roll(), this.s.asking()));
   protected readonly waitingLines = computed(() =>
     waitingLinesOf(this.s.secondWaits(), this.data, this.outcome()?.hit),
@@ -322,6 +328,13 @@ export class AttackSheet {
 
   constructor() {
     const { s } = this;
+    attackGivesWay({
+      close: () => this.close(),
+      data: this.data,
+      s,
+      question: this.question,
+      vanish: this.vanish,
+    });
     this.question.ask(this.data.held?.offer);
     watchGroupSum(s, this.api);
     watchLostFocus(s);

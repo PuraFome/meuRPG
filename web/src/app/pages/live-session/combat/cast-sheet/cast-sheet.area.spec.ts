@@ -404,9 +404,15 @@ describe('CastSheet: the first step of an area at a point', () => {
     }
   });
 
-  it('says where it explodes for a spell that hits once', async () => {
+  it('says where it explodes for a sphere that hits once', async () => {
     const { el } = await open({ targets: at(false) });
     expect(plain(el.textContent)).toContain('Onde ela explode');
+  });
+
+  it('says where it appears for a square that hits once, which nothing makes explode', async () => {
+    const { el } = await open({ targets: at(false, SpellAreaShape.CUBE) });
+    expect(plain(el.textContent)).toContain('Onde ela aparece');
+    expect(plain(el.textContent)).not.toContain('Onde ela explode');
   });
 });
 

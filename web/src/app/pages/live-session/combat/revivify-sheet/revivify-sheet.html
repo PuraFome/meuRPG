@@ -1,7 +1,7 @@
 <app-sheet-frame [title]="title()" [subtitle]="subtitle()" [phone]="inSheet" [focusableBody]="step() === 'result'" (closed)="close()">
   <div class="body">
     <p class="mr-visually-hidden" role="status">{{ said() }}</p>
-    <ol class="steps" aria-label="Passos">
+    <ol class="steps" aria-label="Passos" [hidden]="wait.held()">
       @for (m of marks(); track m.n) {
         <li class="steps__item" [class.steps__item--done]="m.state === 'done'" [class.steps__item--now]="m.state === 'current'" [attr.aria-current]="m.state === 'current' ? 'step' : null">
           <span class="steps__dot" aria-hidden="true">
@@ -28,7 +28,7 @@
 
     <!-- Searching and "nobody" replace each other in a status region that stays in the page. -->
     <div class="mr-live" role="status">
-      @if (step() === 'target') {
+      @if (shown() === 'target') {
         @if (loading()) {
           <p class="plain">Procurando quem morreu por perto…</p>
         } @else if (rows().length === 0 && !error()) {
@@ -37,7 +37,7 @@
       }
     </div>
 
-    @if (step() === 'target' && !loading() && rows().length > 0) {
+    @if (shown() === 'target' && !loading() && rows().length > 0) {
         <span class="cap" id="revivify-who">Quem morreu por perto</span>
         <div class="rows" role="radiogroup" aria-labelledby="revivify-who" [attr.aria-describedby]="outside() ? 'revivify-outside' : null">
           @for (r of rows(); track r.id) {
@@ -73,7 +73,7 @@
         }
     }
 
-    @if (step() === 'confirm') {
+    @if (shown() === 'confirm') {
       @if (slot()) {
         <div class="mr-notice mr-notice--neutral">
           <mat-icon aria-hidden="true">info</mat-icon>
@@ -116,15 +116,17 @@
         }
       }
     </div>
+    <app-cast-done-parts [parts]="parts()" />
+    <app-cast-wait [card]="wait.card()" />
   </div>
 
   <div foot>
-    @if (step() === 'target') {
+    @if (shown() === 'target') {
       <div class="actions">
         <button matButton="outlined" type="button" class="back" (click)="close()">Voltar</button>
         <button matButton="filled" type="button" class="go" [class.go--off]="!hasTarget()" [disabled]="!hasTarget()" disabledInteractive (click)="next()">Próximo</button>
       </div>
-    } @else if (step() === 'confirm') {
+    } @else if (shown() === 'confirm') {
       @if (!diamonds()) {
         <p class="hint" id="revivify-hint"><mat-icon aria-hidden="true">block</mat-icon>{{ hint }}</p>
       }
@@ -146,7 +148,7 @@
     } @else if (inCombat && lines()) {
       <button matButton="filled" type="button" class="go go--one" [disabled]="busy()" (click)="endTurn()">Encerrar turno</button>
     } @else {
-      <button matButton="outlined" type="button" class="back back--one" (click)="close()">Voltar à sessão</button>
+      <button #closeButton [matButton]="back().look" type="button" class="back back--one" (click)="close()">{{ back().label }}</button>
     }
   </div>
 </app-sheet-frame>

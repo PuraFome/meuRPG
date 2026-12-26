@@ -53,7 +53,7 @@ import type { MoveReleaseView } from '../../../../core/combat/move-release';
 import { focusSafeWhenGone } from '../release-focus';
 import { ReleaseBandView } from '../release-band/release-band';
 import { JumpPanel } from './jump-panel';
-import { MoveAdjust } from './move-adjust';
+import { MoveAdjust } from '../../../../shared/move-adjust/move-adjust';
 import {
   type JumpScene,
   canMoveOf,

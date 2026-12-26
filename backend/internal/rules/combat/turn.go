@@ -37,6 +37,64 @@ type TurnState struct {
 	// FrenzyReady says the character is in a frenzied rage that began in an earlier
 	// turn (the Berserker's Frenzy, SRD 5.1): a melee weapon attack is its bonus action.
 	FrenzyReady bool
+	// Shots are the attack rolls of the present action, since the turn or the last Action Surge began: what the
+	// loading property reads (LoadingSpent).
+	Shots []Shot
+}
+
+// Shot is one attack roll of the turn: the line it was made with and what paid for it.
+type Shot struct {
+	Key                               string
+	Bonus, Reaction, Extra, Legendary bool
+}
+
+// loadingProperty is the key of the loading property of a weapon.
+const loadingProperty = "weapon-property:loading"
+
+// LoadingLine is what the loading property reads of an attack line: its key, the weapon it is made with when that is
+// another key (a cantrip made with a weapon) and the weapon's properties.
+type LoadingLine struct {
+	Key, Weapon string
+	Properties  []string
+}
+
+// loads says a shot of the line is limited: the weapon has loading.
+func (l LoadingLine) loads() bool { return slices.Contains(l.Properties, loadingProperty) }
+
+func (l LoadingLine) weapon() string { return cmp.Or(l.Weapon, l.Key) }
+
+// LoadingSpent says the weapon of line already shot all it may in the present action (SRD 5.1, "Weapons": loading,
+// one piece of ammunition in an action, a bonus action or a reaction). The count is by weapon, whatever the line it
+// shot with. A sheet lists each weapon once, so that is one shot. A shot as a bonus action, a reaction, the extra action
+// or a legendary action is not of the action.
+func LoadingSpent(lines []LoadingLine, line LoadingLine, shots []Shot) bool {
+	if !line.loads() {
+		return false
+	}
+	return slices.ContainsFunc(shots, func(s Shot) bool {
+		if s.Bonus || s.Reaction || s.Extra || s.Legendary {
+			return false
+		}
+		i := slices.IndexFunc(lines, func(l LoadingLine) bool { return l.Key == s.Key })
+		return i >= 0 && lines[i].loads() && lines[i].weapon() == line.weapon()
+	})
+}
+
+// loadingLine is what LoadingSpent reads of a sheet attack.
+func loadingLine(a rules.Attack) LoadingLine {
+	return LoadingLine{Key: a.Key, Weapon: a.WeaponKey, Properties: a.Properties}
+}
+
+// loadingSpent is LoadingSpent for an attack of the sheet.
+func loadingSpent(d rules.Derived, turn TurnState, a rules.Attack) bool {
+	if len(turn.Shots) == 0 {
+		return false
+	}
+	lines := make([]LoadingLine, len(d.Attacks))
+	for i, each := range d.Attacks {
+		lines[i] = loadingLine(each)
+	}
+	return LoadingSpent(lines, loadingLine(a), turn.Shots)
 }
 
 // actionSurgeResource is the resource of Action Surge.
@@ -49,6 +107,8 @@ const (
 	// ReasonAttacksUsed: the Attack action made all its attacks (Extra
 	// Attack); the plain ReasonActionUsed says it for a single attack.
 	ReasonAttacksUsed = "ATTACKS_USED"
+	// ReasonWeaponLoading: the weapon with loading shot all it may in this action (LoadingSpent).
+	ReasonWeaponLoading = "WEAPON_LOADING"
 	// ReasonActionUsed, ReasonBonusActionUsed and ReasonReactionUsed: the
 	// economy the option needs is spent.
 	ReasonActionUsed      = "ACTION_USED"
@@ -135,7 +195,8 @@ type AttackOption struct {
 	Attack rules.Attack
 	// Bonus is the rule that makes it a bonus action attack now (BonusNone while
 	// the Attack action has attacks left), and FlurryLeft the strikes of Flurry
-	// of Blows left when Bonus is BonusFlurry. Attack.Damage is already the
+	// of Blows left: set when Bonus is BonusFlurry, and on the unarmed strike
+	// while the Attack action has attacks left. Attack.Damage is already the
 	// damage the server rolls: without the ability modifier for BonusTwoWeapon.
 	Bonus      BonusKind
 	FlurryLeft int
@@ -315,6 +376,11 @@ func sheetAttackOption(d rules.Derived, turn TurnState, e Economy, castCantrip b
 		ao.Option = Option{Reason: &Reason{Code: ReasonActionUsed}}
 	case e.AttacksLeft == 0:
 		ao = bonusAttackOption(d, turn, ao)
+	case loadingSpent(d, turn, a):
+		ao.Option = Option{Reason: &Reason{Code: ReasonWeaponLoading}}
+	case a.Key == rules.UnarmedStrikeKey:
+		// Flurry of Blows may be spent between the attacks of Extra Attack: its strikes are counted beside them.
+		ao.FlurryLeft = turn.FlurryLeft
 	}
 	return ao
 }

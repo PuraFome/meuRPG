@@ -12,7 +12,7 @@ import { dcLabel } from '../format/save-dc';
 import { upFirst } from '../format/text';
 import { abilityName } from './ability-choice';
 import { hitCardLine, hitOf, timeLeftText } from './hit-effect-text';
-import { zoneSheetWords } from './zone-save';
+import { zoneSaveTitle, zoneSheetWords } from './zone-save';
 
 /**
  * The effects that last (RN-22) as the player reads them: the cards of "Seus efeitos", the exhaustion card, the
@@ -271,6 +271,17 @@ function afterAbility(text: string): string {
   return lead ? text.slice(lead[0].length).trim() : '';
 }
 
+/** The title of the sheet of an effect's saving throw: the zone and its caster, or else the moment of the turn. */
+export function effectSaveTitle(prompt: EffectSavePrompt, zoneCaster: string): string {
+  if (prompt.zoneId) {
+    return zoneSaveTitle(prompt, zoneCaster);
+  }
+  if (prompt.phase === EffectPhase.UNSPECIFIED) {
+    return 'Teste de resistência';
+  }
+  return prompt.phase === EffectPhase.START ? 'Começo do seu turno' : 'Fim do seu turno';
+}
+
 /** The sheet of the saving throw an effect asks (RN-22), from the window's prompt. */
 export function effectSaveView(
   prompt: EffectSavePrompt,
@@ -278,14 +289,12 @@ export function effectSaveView(
   /** The caster of the zone the save is about, from the encounter's zones; empty when not seen. */
   zoneCaster = '',
 ): EffectSaveView {
-  const start = prompt.phase === EffectPhase.START;
-  const untimed = prompt.phase === EffectPhase.UNSPECIFIED;
   const mode =
     prompt.mode === 'advantage' || prompt.mode === 'disadvantage' ? prompt.mode : 'normal';
   const after = afterAbility(prompt.textPt);
   const ability = abilityName(prompt.ability, prompt.abilityNamePt);
   const base: EffectSaveView = {
-    title: untimed ? 'Teste de resistência' : start ? 'Começo do seu turno' : 'Fim do seu turno',
+    title: effectSaveTitle(prompt, zoneCaster),
     subtitle: prompt.sourceNamePt || `Rodada ${round}`,
     ability,
     consequence: after,

@@ -13,6 +13,7 @@ import {
   placeLabel,
   scaleLabel,
   screenToBp,
+  slideToSquare,
   squareKey,
   stepScale,
   tokenInitial,
@@ -280,5 +281,47 @@ describe('one label per square', () => {
       ]),
     ).toEqual({ left: 0, top: 2, right: 5, bottom: 9 });
     expect(unionBox([])).toBeNull();
+  });
+});
+
+describe('slideToSquare', () => {
+  const middle = (col: number, row: number, columns: number, rows: number) => ({
+    xBp: Math.round(((col + 0.5) / columns) * 10000),
+    yBp: Math.round(((row + 0.5) / rows) * 10000),
+  });
+
+  it('does not take a square flush with an edge for one outside, on a window that is not a round number', () => {
+    const grid = { columns: 24, rows: 16 };
+    const width = 358;
+    const height = (width * grid.rows) / grid.columns;
+    const cell = (width * 2) / grid.columns;
+    let t = { scale: 2, x: 0, y: 0 };
+    for (let col = 0; col < grid.columns; col++) {
+      const low = t.x + col * cell;
+      const inside = low > -0.5 && low + cell < width + 0.5;
+      const next = slideToSquare(t, middle(col, 0, grid.columns, grid.rows), grid, width, height);
+      if (inside) {
+        expect(next, `column ${col}`).toBe(t);
+      }
+      t = next;
+    }
+  });
+
+  // 600 x 240 at 4x: a square of 3 rows is 320 px tall, one of 6 rows 160 px.
+  it('leaves the square wholly visible in a window under two squares tall, and then stays put', () => {
+    const grid = { columns: 12, rows: 6 };
+    const at = middle(0, 1, 12, 6);
+    const slid = slideToSquare({ scale: 4, x: 0, y: 0 }, at, grid, 600, 240);
+    expect(slid.y + 160).toBeGreaterThanOrEqual(0);
+    expect(slid.y + 320).toBeLessThanOrEqual(240);
+    expect(slideToSquare(slid, at, grid, 600, 240)).toBe(slid);
+  });
+
+  it('centres a square larger than the window, and then stays put', () => {
+    const grid = { columns: 12, rows: 3 };
+    const at = middle(0, 1, 12, 3);
+    const slid = slideToSquare({ scale: 4, x: 0, y: 0 }, at, grid, 600, 240);
+    expect(slid.y + 320 + 160).toBeCloseTo(120);
+    expect(slideToSquare(slid, at, grid, 600, 240)).toBe(slid);
   });
 });

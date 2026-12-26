@@ -44,6 +44,7 @@ import { CheckRollForm } from '../check-roll-form/check-roll-form';
 import { ContestRoll } from '../contest-roll/contest-roll';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { injectSheet, openSheet } from '../../../../shared/sheet/sheet-host';
+import { givesWayWhenSettled, holdsQuestionWhile } from '../settled-sheet';
 import { FavorSpend, circumstancesOfNotes } from '../../../../core/play/favor-spend';
 import { FavorState } from '../../../../core/play/favor-state';
 import { isPlayer } from '../../../../core/combat/combat-view';
@@ -190,6 +191,10 @@ export class HideSheet {
 
   constructor() {
     effect(() => this.sheet.lock(this.busy()));
+    // Once the attempt is made the sheet asks nothing: it gives way to a question, and holds the screen until then.
+    const made = () => !!this.started() && !this.busy() && !this.held.offer();
+    holdsQuestionWhile(this.data.state, made);
+    givesWayWhenSettled({ close: () => this.close() }, this.data.state, made);
     effect(() => {
       if (this.error()) {
         this.frame()?.scrollToTop();

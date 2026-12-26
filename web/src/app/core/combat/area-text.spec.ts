@@ -70,10 +70,12 @@ describe('what the area picker says', () => {
     ).toBe('Toque no mapa ou arraste para escolher o ponto. A área tem 6 m de lado (4 quadrados).');
   });
 
-  it('titles the first step by whether the area stays on the map', () => {
-    expect(stepOneTitle(AreaPlacement.POINT, true)).toBe('Onde ela aparece');
-    expect(stepOneTitle(AreaPlacement.POINT, false)).toBe('Onde ela explode');
-    expect(stepOneTitle(AreaPlacement.DIRECTION, true)).toBe('Para onde?');
+  it('titles the first step by whether the area stays on the map, and never says a cube explodes', () => {
+    const { SPHERE, CUBE, CONE } = SpellAreaShape;
+    expect(stepOneTitle(AreaPlacement.POINT, true, SPHERE)).toBe('Onde ela aparece');
+    expect(stepOneTitle(AreaPlacement.POINT, false, SPHERE)).toBe('Onde ela explode');
+    expect(stepOneTitle(AreaPlacement.POINT, false, CUBE)).toBe('Onde ela aparece');
+    expect(stepOneTitle(AreaPlacement.DIRECTION, true, CONE)).toBe('Para onde?');
   });
 
   it('refuses a point out of range with the range and the distance', () => {

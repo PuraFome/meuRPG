@@ -29,7 +29,7 @@ import { getOpenSceneRPC, openSceneRPC, rollSceneRPC, tableForScenes } from './s
 import { movingTable, paintRPC, pickRadio, tapSquare } from './move-support';
 import { flyingTable, grappleRPC, halflingPath, proneRPC, tapNanquim } from './move-ways-support';
 import { sessionRoute } from './creatures-combat-support';
-import { beginManeuverCombatRPC, maneuverTable, spendPoolRPC } from './maneuver-support';
+import { beginManeuverCombatRPC, brutus, maneuverTable, spendPoolRPC } from './maneuver-support';
 import {
   authStatePath,
   boxOf,
@@ -4391,3 +4391,55 @@ for (const [scheme, width] of [['light', 390], ['dark', 1280]] as const) {
     await scanMoveMark(browser, scheme, width);
   });
 }
+
+/** A level 5 fighter whose light crossbow already shot: the row is off with the reason, and the turn goes on. */
+async function scanLoadingRefusal(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const viewport = { width, height: 900 };
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  const where = `(${colorScheme}, ${width}px)`;
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const fighter = { ...brutus, classKey: 'class:fighter', class: 'Guerreiro', subclassKey: 'subclass:champion', subclass: 'Campeão', level: 5 };
+    const table = await tableForCombat(m, p, `Acessibilidade recarga ${Date.now()}`, true, true, {
+      build: fighter,
+      sheet: { weaponKeys: ['equipment:crossbow-light'] },
+    });
+    campaignId = table.campaignId;
+    const enc = await beginAttackCombatRPC(m, table, { [fighter.name]: 20, 'Capitão Goblin': 15, 'Goblin 1': 5, 'Goblin 2': 4 });
+    const idOf = (label: string) => enc.combatants.find((c) => c.label === label)!.id;
+    await combatRPC(m, 'RollAttack', {
+      campaignId,
+      encounterId: enc.id,
+      attackerId: idOf(fighter.name),
+      attackKey: 'equipment:crossbow-light',
+      targetId: idOf('Goblin 1'),
+      d20Face: 1,
+      confirmedRules: ['MASTER_RULE_REACH'],
+    });
+
+    await openSessionPage(p, campaignId);
+    await expect(p.getByText('Recarga: já disparou nesta ação')).toBeVisible();
+    await expectScreenPasses(p, `Ataque com Recarga já usado ${where}`);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+test('a arma com Recarga que já disparou passa no axe e nas conferências de layout no tema claro, no desktop', { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await scanLoadingRefusal(browser, 'light', 1280);
+});
+
+test('a arma com Recarga que já disparou passa no axe e nas conferências de layout no tema escuro, no celular', { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await scanLoadingRefusal(browser, 'dark', 390);
+});

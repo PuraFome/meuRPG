@@ -290,9 +290,8 @@ func spentFor(ctx context.Context, c *combatTx, r playdb.Combatant, o playdb.Opp
 // losesMover says a blinded reactor no longer senses the mover: it keeps the offer while it still does on the square the
 // mover left; what the mover did after it drops none.
 func (s *Service) losesMover(ctx context.Context, c *combatTx, byID map[string]playdb.Combatant, mover, r playdb.Combatant, o playdb.OpportunityOffer) (bool, error) {
-	if o.LeftCol != nil {
-		mover.GridCol, mover.GridRow = o.LeftCol, o.LeftRow
-	}
+	cs := slices.Collect(maps.Values(byID))
+	mover = onSquareLeft(cs, mover, o)
 	mover.Hidden = false
 	e, err := s.eyesOf(ctx, c)
 	if err != nil {
@@ -305,7 +304,7 @@ func (s *Service) losesMover(ctx context.Context, c *combatTx, byID map[string]p
 	if connect.CodeOf(err) == connect.CodeNotFound {
 		return true, nil // no sheet, no attack
 	}
-	return !e.seesMover(r, mover, slices.Collect(maps.Values(byID)), sheet.Senses), err
+	return !e.seesMover(r, mover, cs, sheet.Senses), err
 }
 
 // parseOfferID reads an offer's id: one that is not a UUID is invalid_argument.
@@ -441,9 +440,9 @@ func (s *Service) publishReturned(ctx context.Context, campaignID string, d *enc
 }
 
 // offerWaits puts an offer back to pending, with no attack: the undo of its
-// answer. An offer that is gone (the combatant left the fight) is skipped.
+// answer. answered_at of a pending offer is when it was put back: its wait starts then. An offer that is gone (the combatant left the fight) is skipped.
 func offerWaits(ctx context.Context, c *combatTx, offerID string) error {
-	if _, err := c.q.SetOpportunityOfferState(ctx, playdb.SetOpportunityOfferStateParams{ID: offerID, State: offerPending}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	if _, err := c.q.SetOpportunityOfferState(ctx, playdb.SetOpportunityOfferStateParams{ID: offerID, State: offerPending, AnsweredAt: &c.now}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return fmt.Errorf("put back the opportunity offer: %w", err)
 	}
 	return nil

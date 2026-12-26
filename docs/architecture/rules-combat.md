@@ -50,6 +50,7 @@ The first reason that applies wins: what the spell is, then the economy, then th
 | --- | --- | --- |
 | `ACTION_USED`, `BONUS_ACTION_USED`, `REACTION_USED` | The action, bonus action or reaction the option needs was already used. | none |
 | `ATTACKS_USED` | The Attack action made all its attacks (Extra Attack); with a single attack the code is `ACTION_USED`. | none |
+| `WEAPON_LOADING` | The weapon with loading already shot in this action, with attacks left. | none |
 | `ATTACK_ACTION_FIRST` | Flurry of Blows before the Attack action was taken with a weapon or an unarmed strike (a cantrip does not count). | none |
 | `ALREADY_USED_THIS_TURN` | A feature usable once per turn (Action Surge) was already used this turn. | none |
 | `NO_SLOT` | A spell of level 1 or higher with no free slot at its level or above (nor pact). | `min_level`: the spell's level |
@@ -75,7 +76,7 @@ Each `AttackOption` says whether the attack is a bonus action attack right now (
 Each `AttackOption` also carries `magic_bonus`, the counting magic bonus (0 to 3) that is inside the attack's numbers now, the same one the sheet's `Attack.magic_bonus` has.
 The combatant's `action_attack_key` and `bonus_attacks_left` feed it.
 Such an attack is enabled even with `attacks_left` 0 and has its `attack_targets`; Extra Attack's attacks come first, so `bonus_rule` stays unspecified while one is left.
-The off-hand option carries the damage `RollAttack` will roll (`bonus_drops_modifier` says the ability modifier was left out); during Flurry of Blows `bonus_attacks_left` counts the strikes down; when the bonus action is spent the option is disabled with `BONUS_ACTION_USED` and keeps its `bonus_rule`.
+The off-hand option carries the damage `RollAttack` will roll (`bonus_drops_modifier` says the ability modifier was left out); `bonus_attacks_left` counts the strikes of Flurry of Blows from the moment it is spent; only the unarmed strike carries it while the Attack action has attacks left, with `bonus_rule` unspecified; when the bonus action is spent the option is disabled with `BONUS_ACTION_USED` and keeps its `bonus_rule`.
 A cantrip cast with the action spends the whole Attack action in the options too: `attacks_left` is 0 and every weapon attack is disabled with `ACTION_USED`.
 The cantrip with several beams (Eldritch Blast) is the exception: while the cast that spent the action has beams left, its option stays enabled with `beams_left` counting them, and every other attack and spell is disabled as the action's.
 `TakeAction` refuses Flurry of Blows before the Attack action the same way (`ATTACK_ACTION_FIRST`, the master excepted) before it spends the ki point.

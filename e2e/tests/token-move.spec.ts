@@ -226,13 +226,14 @@ test(
       // No scene is open: the page has no tabs of a scene, so the card is where the button is.
       await expect(ap.getByRole('tab', { name: /^Mapa/ })).toHaveCount(0);
       await card.getByRole('button', { name: 'Mover Pensantus', exact: true }).click();
-      const sheet = ap.getByRole('dialog', { name: 'Mover Pensantus' });
-      await sheet.getByRole('button', { name: 'Ir para a direita' }).click();
-      await sheet.getByRole('button', { name: 'Mover Pensantus', exact: true }).click();
+      const title = ap.getByRole('heading', { level: 1, name: 'Mover Pensantus' });
+      await expect(title).toBeVisible();
+      await ap.getByRole('button', { name: 'Um quadrado para a direita' }).click();
+      await ap.getByRole('button', { name: 'Mover Pensantus', exact: true }).click();
       await expect.poll(() => squareOf(mp, table, table.pensantusId)).toEqual({ col: 3, row: 7 });
 
       await switchTo(false);
-      await expect(ap.getByRole('dialog', { name: 'Mover Pensantus' })).toBeHidden();
+      await expect(title).toBeHidden();
       await expect(card.getByText('O mestre voltou a mover os tokens.').first()).toBeVisible();
       await expect(card.getByRole('button', { name: 'Mover Pensantus', exact: true })).toHaveCount(0);
       // A page opened with the switch off has the usual line, not the notice.

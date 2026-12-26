@@ -287,6 +287,139 @@ describe('MapView', () => {
     expect(discs).toEqual(['Br', 'Bo', 'T']);
   });
 
+  describe('where the screen puts the view', () => {
+    const SPOT = { xBp: 2500, yBp: 2500 };
+    const GRID = { columns: 12, rows: 8 };
+    // A 600 x 400 window: at 2x a square is 100 px wide and tall.
+    const cell = (col: number, row: number) => ({
+      xBp: Math.round(((col + 0.5) / GRID.columns) * 10000),
+      yBp: Math.round(((row + 0.5) / GRID.rows) * 10000),
+    });
+
+    function measured(inputs: Record<string, unknown>) {
+      setup(inputs);
+      fixture.componentInstance['size'].set({ width: 600, height: 400 });
+      fixture.detectChanges();
+    }
+
+    const at = () => fixture.componentInstance['transform']();
+    const lookAt = (x: number, y: number) =>
+      fixture.componentInstance['transform'].set({ scale: 2, x, y });
+
+    it('opens on the given spot, at 2x', () => {
+      measured({ openAt: { xBp: 5000, yBp: 5000 } });
+      expect(at()).toEqual({ scale: 2, x: -300, y: -200 });
+    });
+
+    it('keeps the zoom and the place when the tokens change, the spot changes, or a focus on the party is asked', () => {
+      measured({ openAt: SPOT });
+      lookAt(-120, -80);
+      fixture.componentRef.setInput('tokens', [mapToken('t1', 'Pensantus', { xBp: 9000 })]);
+      fixture.componentRef.setInput('openAt', { xBp: 9000, yBp: 9000 });
+      fixture.componentRef.setInput('startAt', { xBp: 9000, yBp: 9000 });
+      fixture.componentRef.setInput('focusParty', true);
+      fixture.detectChanges();
+      expect(at()).toEqual({ scale: 2, x: -120, y: -80 });
+    });
+
+    it('follows the party as before when no spot is given', () => {
+      measured({ focusParty: true });
+      const before = at();
+      fixture.componentRef.setInput('tokens', [mapToken('t1', 'Pensantus', { xBp: 9000 })]);
+      fixture.detectChanges();
+      expect(at()).not.toEqual(before);
+    });
+
+    it('does not move for a square that is inside the window, or on the whole map', () => {
+      measured({ openAt: SPOT });
+      fixture.componentInstance.keepInView(cell(0, 0), GRID);
+      fixture.componentInstance.keepInView(cell(5, 3), GRID);
+      expect(at()).toEqual({ scale: 2, x: 0, y: 0 });
+      fixture.componentInstance.fit();
+      fixture.componentInstance.keepInView(cell(11, 7), GRID);
+      expect(at()).toEqual({ scale: 1, x: 0, y: 0 });
+    });
+
+    it('slides just until the square is one square inside, from each side, at the same zoom', () => {
+      measured({ openAt: SPOT });
+      const view = fixture.componentInstance;
+      view.keepInView(cell(6, 2), GRID);
+      expect(at()).toEqual({ scale: 2, x: -200, y: 0 });
+      lookAt(-600, -200);
+      view.keepInView(cell(2, 3), GRID);
+      expect(at()).toEqual({ scale: 2, x: -100, y: -200 });
+      lookAt(0, 0);
+      view.keepInView(cell(2, 5), GRID);
+      expect(at()).toEqual({ scale: 2, x: 0, y: -300 });
+      lookAt(-200, -400);
+      view.keepInView(cell(3, 2), GRID);
+      expect(at()).toEqual({ scale: 2, x: -200, y: -100 });
+    });
+
+    it('stops at the edge of the image, where no square is left beyond', () => {
+      measured({ openAt: SPOT });
+      fixture.componentInstance.keepInView(cell(11, 7), GRID);
+      expect(at()).toEqual({ scale: 2, x: -600, y: -400 });
+    });
+  });
+
+  describe('when the size changes', () => {
+    let changed: () => void;
+    beforeEach(() => {
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(callback: () => void) {
+            changed = callback;
+          }
+          observe(): void {
+            /* the test calls back itself */
+          }
+          disconnect(): void {
+            /* nothing to stop */
+          }
+        },
+      );
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    async function sized(inputs: Record<string, unknown>) {
+      setup(inputs);
+      await fixture.whenStable();
+      const viewport = el.querySelector<HTMLElement>('.mv')!;
+      return (width: number, height: number) => {
+        viewport.getBoundingClientRect = () => ({ width, height }) as DOMRect;
+        changed();
+        fixture.detectChanges();
+      };
+    }
+    const at = () => fixture.componentInstance['transform']();
+
+    for (const [what, inputs] of [
+      ['a view with an opening spot', { openAt: { xBp: 5000, yBp: 5000 } }],
+      ['any other map', {}],
+    ] as const) {
+      it(`keeps place and zoom of ${what} while it is hidden, which measures 0`, async () => {
+        const size = await sized(inputs);
+        size(600, 400);
+        fixture.componentInstance['transform'].set({ scale: 2, x: -240, y: -100 });
+        size(0, 0);
+        expect(at()).toEqual({ scale: 2, x: -240, y: -100 });
+        size(600, 400);
+        expect(at()).toEqual({ scale: 2, x: -240, y: -100 });
+      });
+    }
+
+    it('keeps the same place of a view with an opening spot when it grows', async () => {
+      const size = await sized({ openAt: { xBp: 8000, yBp: 5000 } });
+      size(358, 240);
+      size(0, 0);
+      size(716, 480);
+      // The token at 80% is still in the middle of the window, as when it opened.
+      expect(at()).toEqual({ scale: 2, x: -716, y: -240 });
+    });
+  });
+
   describe('full screen', () => {
     let fs: ReturnType<typeof stubFullscreen>;
     afterEach(() => fs.restore());

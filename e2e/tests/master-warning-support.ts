@@ -69,6 +69,13 @@ const gripTurn: Layout = {
   at: { 'Capitão Goblin': [19, 1], Ankheg: [10, 5], 'Gigante do gelo': [10, 2], Brisa: [9, 5], 'Goblin 1': [6, 7], 'Goblin 2': [4, 7] },
 };
 
+/** A Gargoyle (bite and claws) acts first, next to Brisa. */
+const gargoyleTurn: Layout = {
+  monsters: ['monster:gargoyle'],
+  faces: { Gárgula: 20, Brisa: 10, 'Capitão Goblin': 5, 'Goblin 1': 4, 'Goblin 2': 3 },
+  at: { Gárgula: [6, 7], Brisa: [5, 7], 'Capitão Goblin': [19, 1], 'Goblin 1': [9, 9], 'Goblin 2': [14, 10] },
+};
+
 async function tableFor(browser: Browser, name: string, look: Look, layout: Layout): Promise<WarningTable> {
   const scheme = { colorScheme: look.colorScheme, deviceScaleFactor: look.deviceScaleFactor };
   const master = await newSignedInContext(browser, 'Mestre Teste', { viewport: { width: look.width, height: look.height }, ...scheme });
@@ -94,6 +101,7 @@ async function tableFor(browser: Browser, name: string, look: Look, layout: Layo
 
 export const brisaTable = (browser: Browser, name: string, look: Look) => tableFor(browser, name, look, brisaTurn);
 export const npcTable = (browser: Browser, name: string, look: Look) => tableFor(browser, name, look, npcTurn);
+export const gargoyleTable = (browser: Browser, name: string, look: Look) => tableFor(browser, name, look, gargoyleTurn);
 export const gripTable = (browser: Browser, name: string, look: Look) => tableFor(browser, name, look, gripTurn);
 
 export interface CastOutTable {

@@ -281,3 +281,9 @@ export class SheetWrites {
     }
   };
 }
+
+/** The same, starting a sentence. */
+export function playerNameCapitalOf(vm: CharacterSheetVm): string {
+  const name = playerNameOf(vm);
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}

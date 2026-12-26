@@ -110,6 +110,8 @@ export class MultiRoll {
   protected readonly id = `multi-roll-${nextId++}`;
   protected readonly texts = signal<Partial<Record<string, string>>>({});
   protected readonly showTyping = computed(() => this.typing() || !this.canApp());
+  /** Something is typed in one of the fields. */
+  readonly started = computed(() => Object.values(this.texts()).some((t) => !!t?.trim()));
   protected readonly values = computed(() =>
     this.fields().map((f) => parseSum(this.texts()[f.key] ?? '', f.min, f.max)),
   );

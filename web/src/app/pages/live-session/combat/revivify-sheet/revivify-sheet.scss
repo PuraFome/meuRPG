@@ -199,3 +199,8 @@
     white-space: nowrap;
   }
 }
+
+// A cast that waits has no steps left to walk.
+.steps[hidden] {
+  display: none;
+}

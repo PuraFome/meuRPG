@@ -3,6 +3,7 @@ package play
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -159,7 +160,8 @@ func TestAfterFiringTellsEachAudienceOnlyWhatItMayCount(t *testing.T) {
 
 // On a map with the fog of war the revision is the master's alone: a firing in a combat tells the players "read again" with
 // revision 0 and the master the real number (publishEncounterChanged's split), and a firing that adds nothing for any
-// player tells the master alone. A combat that ended has no fog: everyone gets the real revision.
+// player tells the master alone. A combat that ended on a map tells the players no number either: their copy may count
+// ahead of it.
 func TestAfterFiringOnAFogMapTellsThePlayersNoRevision(t *testing.T) {
 	f := newFogCave(t)
 	e := f.fight(t)
@@ -189,9 +191,19 @@ func TestAfterFiringOnAFogMapTellsThePlayersNoRevision(t *testing.T) {
 		want(t, "Toren's player", a)
 		want(t, "Pensantus's player", b)
 	})
-	t.Run("a combat that ended has no fog", func(t *testing.T) {
+	t.Run("a combat that ended on a map tells the players no number", func(t *testing.T) {
 		over := enc
 		over.Status = statusEnded
+		fire(&trapFireEvent{MapID: *enc.MapID, PointID: "point-1", Caught: []trapCaughtEvent{{Target: "c1"}}}, over)
+		m, a, b := ears.heard(t)
+		want(t, "the master", m, "map_changed", rev, "log_changed full=false")
+		for who, got := range map[string][]string{"Toren's player": a, "Pensantus's player": b} {
+			want(t, who, got, "encounter_changed rev=0", "log_changed full=false")
+		}
+	})
+	t.Run("a combat that ended without a map", func(t *testing.T) {
+		over := enc
+		over.Status, over.MapID = statusEnded, nil
 		fire(&trapFireEvent{MapID: *enc.MapID, PointID: "point-1", Caught: []trapCaughtEvent{{Target: "c1"}}}, over)
 		m, a, b := ears.heard(t)
 		want(t, "the master", m, "map_changed", rev, "log_changed full=false")
@@ -199,4 +211,27 @@ func TestAfterFiringOnAFogMapTellsThePlayersNoRevision(t *testing.T) {
 			want(t, who, got, rev, "log_changed full=false")
 		}
 	})
+}
+
+// TestRN10_TheEndOfAFightOnAMapReachesAPlayerWhoseCopyCountsAhead: on a fog map a player's copy counts what they saw, which
+// may be ahead of the combat's revision. The end of the fight tells them no number, so their page reads at once.
+func TestRN10_TheEndOfAFightOnAMapReachesAPlayerWhoseCopyCountsAhead(t *testing.T) {
+	t.Parallel()
+	f := newFogCave(t)
+	e := f.fight(t)
+	ears := openEars(t, f.armed)
+	// Writes that log several lines each put a player's count ahead of the revision: here the revision is put behind it.
+	f.execSQL(t, `UPDATE encounters SET revision = 1 WHERE id = $1`, e.GetId())
+	copied, counted := f.get(t, f.caio).GetRevision(), f.get(t, f.master).GetRevision()
+	if copied <= counted {
+		t.Fatalf("Toren's player's copy counts %d and the combat %d: the copy is not ahead", copied, counted)
+	}
+	f.endCombat(t, e)
+	m, a, b := ears.heard(t)
+	hints := func(all []string) []string {
+		return slices.DeleteFunc(all, func(s string) bool { return !strings.HasPrefix(s, "encounter_changed") })
+	}
+	want(t, "the master", hints(m), fmt.Sprintf("encounter_changed rev=%d", f.get(t, f.master).GetRevision()))
+	want(t, "Toren's player", hints(a), "encounter_changed rev=0")
+	want(t, "Pensantus's player", hints(b), "encounter_changed rev=0")
 }

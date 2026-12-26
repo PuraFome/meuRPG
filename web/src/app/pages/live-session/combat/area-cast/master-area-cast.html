@@ -2,7 +2,7 @@
   @if (band; as b) {
     <app-release-band [band]="b" />
   }
-  @if (gone(); as g) {
+  @if (waiting.gone(); as g) {
     @if (g.lead) {
     <div class="mr-notice mr-notice--neutral" role="status" data-testid="release-gone">
       <mat-icon aria-hidden="true">info</mat-icon>
@@ -13,7 +13,7 @@
   <div class="cols">
     <div class="col">
       @if (slots.rows.length) {
-        <app-slot-picker [rows]="slots.rows" [chosen]="slots.row()" [disabled]="busy()" (pick)="pickSlot($event)" />
+        <app-slot-picker [rows]="slots.rows" [chosen]="slots.row()" [disabled]="waiting.locked()" (pick)="pickSlot($event)" />
       }
       <app-area-step [n]="1" [title]="stepOne" />
       @if (flow.wall(); as w) {
@@ -76,7 +76,7 @@
             label="Revelar as escondidas atingidas"
             [hint]="switchHint()"
             [checked]="reveal()"
-            [disabled]="busy()"
+            [disabled]="waiting.locked()"
             (toggle)="toggle($event)"
           />
         }
@@ -87,7 +87,7 @@
       } @else {
         <p class="wait">Coloque o ponto no mapa e confirme o local para ver quem está {{ words.where }}.</p>
       }
-      @if (poolStep.drawn() && poolStep.pool(); as roll) {
+      @if (!waiting.wait.held() && poolStep.drawn() && poolStep.pool(); as roll) {
         <!-- Hidden on the map step, not removed. -->
         <div #dice [hidden]="flow.step() !== 'list' || !!nobody()">
           <app-readied-roll-step
@@ -107,6 +107,7 @@
         </div>
       }
       <app-spell-unread [spell]="spell" [listed]="flow.step() === 'list'" />
+      <app-cast-wait [card]="waiting.wait.card()" />
       @if (flow.error() || error()) {
         <app-area-refusal [text]="error() || flow.error()" [held]="!!flow.refused()" />
       }
@@ -114,9 +115,9 @@
   </div>
   }
 
-  @if (gone()) {
+  @if (waiting.exit(); as f) {
     <div foot class="foot">
-      <button #doneButton matButton="filled" type="button" class="btn" data-testid="release-done" (click)="close()">{{ doneLabel }}</button>
+      <button #doneButton [matButton]="f.look" type="button" class="btn" [attr.data-testid]="f.testid" (click)="close()">{{ f.label }}</button>
     </div>
   } @else {
   <div foot class="foot">

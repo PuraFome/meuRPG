@@ -31,6 +31,11 @@ export function offersToAnswer(e: Encounter): OpportunityOffer[] {
   return e.opportunityOffers.filter((o) => o.forYou);
 }
 
+/** Whether the one who would react is the player's own character, not one of their creatures (`own`: their combatant). */
+export function reactorIsOwn(own: Combatant | null, offer: OpportunityOffer): boolean {
+  return !own || own.id === offer.reactorId;
+}
+
 /** The offers that hold a combatant's turn: it moved, and each is not answered yet. */
 export function offersOn(e: Encounter, moverId: string): OpportunityOffer[] {
   return e.opportunityOffers.filter((o) => o.moverId === moverId);
@@ -137,8 +142,13 @@ export function barText(e: Encounter, playerName: (characterId: string) => strin
 /** The player's question: "O Goblin 2 está saindo do seu alcance. Ataque de oportunidade?"; when the one who would react is one of
  * their creatures, it is named ("…do alcance do Lobo atroz 1"), never "seu". */
 export function playerQuestion(offer: OpportunityOffer, reactorIsCharacter = true): string {
+  return `${leavingReachText(offer, reactorIsCharacter)} Ataque de oportunidade?`;
+}
+
+/** The first sentence of that question: "O Goblin 2 está saindo do seu alcance." */
+export function leavingReachText(offer: OpportunityOffer, reactorIsCharacter = true): string {
   const reach = reactorIsCharacter ? 'seu alcance' : `alcance ${ofThe([offer.reactorLabel])}`;
-  return `${upFirst(`${article(offer.moverLabel)} ${offer.moverLabel}`)} está saindo do ${reach}. Ataque de oportunidade?`;
+  return `${upFirst(`${article(offer.moverLabel)} ${offer.moverLabel}`)} está saindo do ${reach}.`;
 }
 
 /** What the answer spends: "Gasta a sua reação." or "Gasta a reação do Lobo atroz 1.". */

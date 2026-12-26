@@ -6,6 +6,8 @@ import { Fold } from '../../shared/fold/fold';
 import { TabList } from '../../shared/tab-list/tab-list';
 import { MasterPanel } from './master-board/master-panel';
 import { MapTab } from './combat/map-tabs/map-tab';
+import { ImageNews } from './moving/image-news';
+import { MovingView } from './moving/moving-view';
 import { SessionTabs } from './conversation/session-tabs';
 import { UnreadNotice } from './conversation/unread-notice';
 import { ClueNotice } from './clue-notice/clue-notice';
@@ -67,6 +69,8 @@ export const LIVE_SESSION_IMPORTS = [
   ClueNotice,
   FreeRollLog,
   SessionTabs,
+  ImageNews,
+  MovingView,
   NgTemplateOutlet,
   MapTab,
   UnreadNotice,

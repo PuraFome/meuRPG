@@ -2089,11 +2089,28 @@ func (q *Queries) DeleteHitRidersOfPending(ctx context.Context, pendingID *strin
 const deleteInspirationHold = `-- name: DeleteInspirationHold :many
 WITH changed AS (
 DELETE FROM inspiration_holds
-WHERE id = $1
-RETURNING id, campaign_id, character_id, user_id, combatant_id, encounter_id, window_hold, idempotency_key, favor_spent, favor_prompt_id, answer_key
+WHERE inspiration_holds.id = $1
+RETURNING id, campaign_id, character_id, user_id, combatant_id, encounter_id, window_hold, idempotency_key, favor_spent, favor_prompt_id, answer_key, kind
+), windows AS (
+    UPDATE reaction_windows AS w SET created_at = $2::TIMESTAMPTZ
+    FROM changed
+    WHERE changed.answer_key IS NULL AND changed.kind IN ('weapon_attack', 'spell_attack')
+      AND w.encounter_id = changed.encounter_id AND w.reactor_id = changed.combatant_id AND w.kind = 'readied' AND w.status = 'open'
+    RETURNING w.id
+), offers AS (
+    UPDATE opportunity_offers AS o SET answered_at = $2::TIMESTAMPTZ
+    FROM changed
+    WHERE changed.answer_key IS NULL AND changed.kind IN ('weapon_attack', 'spell_attack')
+      AND o.encounter_id = changed.encounter_id AND o.reactor_id = changed.combatant_id AND o.state = 'pending'
+    RETURNING o.id
 )
 SELECT campaign_id, character_id, user_id, combatant_id, encounter_id, window_hold, idempotency_key, (answer_key IS NULL)::boolean AS unanswered, (favor_spent AND answer_key IS NULL)::boolean AS unsettled_favor, favor_prompt_id FROM changed ORDER BY id
 `
+
+type DeleteInspirationHoldParams struct {
+	ID          string
+	RestartedAt time.Time
+}
 
 type DeleteInspirationHoldRow struct {
 	CampaignID     string
@@ -2109,9 +2126,10 @@ type DeleteInspirationHoldRow struct {
 }
 
 // One hold, answered or not. Says whether it spent the character's Inspiration and never got the roll (no answer yet): that
-// spend goes back. Only hold_forget.go calls it.
-func (q *Queries) DeleteInspirationHold(ctx context.Context, id string) ([]DeleteInspirationHoldRow, error) {
-	rows, err := q.db.Query(ctx, deleteInspirationHold, id)
+// spend goes back. Only hold_forget.go calls it. The unanswered question of an attack's roll held its roller's READIED window
+// or opportunity offer: without it they are asked again, so their wait starts at restarted_at (RN-31).
+func (q *Queries) DeleteInspirationHold(ctx context.Context, arg DeleteInspirationHoldParams) ([]DeleteInspirationHoldRow, error) {
+	rows, err := q.db.Query(ctx, deleteInspirationHold, arg.ID, arg.RestartedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -6945,14 +6963,29 @@ func (q *Queries) JoinCombatantTurn(ctx context.Context, id string) error {
 }
 
 const keepAnsweredWindowsOfLeaver = `-- name: KeepAnsweredWindowsOfLeaver :exec
-UPDATE reaction_windows SET reactor_id = NULL, closed_reason = 'trigger_gone'
-WHERE reactor_id = $1::UUID AND status = 'answered'
+UPDATE reaction_windows AS w SET
+    reactor_id = CASE WHEN w.status = 'answered' THEN NULL ELSE w.reactor_id END,
+    closed_reason = CASE WHEN w.status = 'answered' THEN 'trigger_gone' ELSE w.closed_reason END,
+    created_at = CASE WHEN w.status = 'open' THEN $1::TIMESTAMPTZ ELSE w.created_at END
+WHERE (w.status = 'answered' AND w.reactor_id = $2::UUID)
+   OR (w.status = 'open' AND w.reactor_id IS DISTINCT FROM $2::UUID AND w.group_id IN (
+       SELECT f.group_id FROM reaction_windows AS f
+       WHERE f.reactor_id = $2::UUID AND f.status = 'open' AND NOT EXISTS (
+           SELECT 1 FROM reaction_windows AS e
+           WHERE e.encounter_id = f.encounter_id AND e.group_id = f.group_id AND e.status = 'open' AND e.seq < f.seq)))
 `
 
+type KeepAnsweredWindowsOfLeaverParams struct {
+	LeftAt    time.Time
+	ReactorID string
+}
+
 // The windows a combatant that leaves had answered stay, with no reactor and closed_reason 'trigger_gone' as the mark that they
-// are not to reopen: what they took off a held roll is read from them.
-func (q *Queries) KeepAnsweredWindowsOfLeaver(ctx context.Context, reactorID string) error {
-	_, err := q.db.Exec(ctx, keepAnsweredWindowsOfLeaver, reactorID)
+// are not to reopen: what they took off a held roll is read from them. In the same statement, a group whose first open window
+// is the leaver's (that one goes with the combatant, by the foreign key) passes the turn to answer on: the wait of its other
+// open windows starts at left_at (RN-31).
+func (q *Queries) KeepAnsweredWindowsOfLeaver(ctx context.Context, arg KeepAnsweredWindowsOfLeaverParams) error {
+	_, err := q.db.Exec(ctx, keepAnsweredWindowsOfLeaver, arg.LeftAt, arg.ReactorID)
 	return err
 }
 
@@ -10661,14 +10694,19 @@ func (q *Queries) ReopenHitRiders(ctx context.Context, arg ReopenHitRidersParams
 
 const reopenReactionWindow = `-- name: ReopenReactionWindow :exec
 UPDATE reaction_windows
-SET status = 'open', closed_reason = NULL, outcome = NULL, answered_at = NULL
-WHERE id = $1 AND NOT (status = 'answered' AND reactor_id IS NULL AND closed_reason IS NOT DISTINCT FROM 'trigger_gone')
+SET status = 'open', closed_reason = NULL, outcome = NULL, answered_at = NULL, created_at = $1
+WHERE id = $2 AND NOT (status = 'answered' AND reactor_id IS NULL AND closed_reason IS NOT DISTINCT FROM 'trigger_gone')
 `
 
-// The undo of a reaction's answer: the window waits again. Not the answered one whose reactor left (KeepAnsweredWindowsOfLeaver):
+type ReopenReactionWindowParams struct {
+	CreatedAt time.Time
+	ID        string
+}
+
+// The undo of a reaction's answer: the window waits again, from created_at on (its turn to be answered starts over). Not the answered one whose reactor left (KeepAnsweredWindowsOfLeaver):
 // nobody could answer it.
-func (q *Queries) ReopenReactionWindow(ctx context.Context, id string) error {
-	_, err := q.db.Exec(ctx, reopenReactionWindow, id)
+func (q *Queries) ReopenReactionWindow(ctx context.Context, arg ReopenReactionWindowParams) error {
+	_, err := q.db.Exec(ctx, reopenReactionWindow, arg.CreatedAt, arg.ID)
 	return err
 }
 
@@ -10716,6 +10754,30 @@ WHERE ch.id = npc_spell_use.character_id AND ch.campaign_id = $1
 // The table's long rest: every hand-made NPC of the campaign gets its slots, its uses and its Legendary Resistance back.
 func (q *Queries) ResetNPCSpellUseOfCampaign(ctx context.Context, campaignID *string) error {
 	_, err := q.db.Exec(ctx, resetNPCSpellUseOfCampaign, campaignID)
+	return err
+}
+
+const restartReactionWindowsAfter = `-- name: RestartReactionWindowsAfter :exec
+UPDATE reaction_windows SET created_at = $1
+WHERE encounter_id = $2 AND group_id = $3 AND status = 'open' AND seq > $4
+`
+
+type RestartReactionWindowsAfterParams struct {
+	CreatedAt   time.Time
+	EncounterID string
+	GroupID     string
+	Seq         int64
+}
+
+// A window closed: the turn to answer passes on, so the wait of the open windows of its group after it starts now. created_at
+// is when a window's turn came (RN-31); seq, not it, orders them.
+func (q *Queries) RestartReactionWindowsAfter(ctx context.Context, arg RestartReactionWindowsAfterParams) error {
+	_, err := q.db.Exec(ctx, restartReactionWindowsAfter,
+		arg.CreatedAt,
+		arg.EncounterID,
+		arg.GroupID,
+		arg.Seq,
+	)
 	return err
 }
 
@@ -12138,10 +12200,18 @@ func (q *Queries) SetCurrentMap(ctx context.Context, arg SetCurrentMapParams) (G
 }
 
 const setEncounterState = `-- name: SetEncounterState :one
+WITH renamed AS (
+    UPDATE spell_zones
+    SET hit_marks = replace(hit_marks::TEXT,
+        '"' || $2::INT4::TEXT || ':' || $7::TEXT,
+        '"' || $2::INT4::TEXT || ':' || $3::UUID::TEXT)::JSONB
+    WHERE encounter_id = $6 AND $7::TEXT IS NOT NULL
+    RETURNING id -- CockroachDB refuses a WITH clause that returns no column
+)
 UPDATE encounters
 SET status = $1, round = $2, current_combatant_id = $3,
     started_at = $4, ended_at = $5, revision = revision + 1
-WHERE id = $6
+WHERE encounters.id = $6
 RETURNING id, game_session_id, map_id, map_point_id, name, status, round, current_combatant_id, grid_columns, grid_rows, revision, created_at, started_at, ended_at, mode, sunlight_on, sunlight_scope, sunlight_squares
 `
 
@@ -12152,11 +12222,16 @@ type SetEncounterStateParams struct {
 	StartedAt          *time.Time
 	EndedAt            *time.Time
 	ID                 string
+	SameTurnOf         *string
 }
 
 // Where the combat is: its status, round and whose turn it is. Every change
 // to a combat raises its revision, so a write that changes only combatants
 // uses TouchEncounter.
+// same_turn_of is the current combatant that this write replaces by another
+// member of its group, on the same turn (NULL otherwise): the areas of spells
+// mark who they caught as "<round>:<current combatant>[:suffix]", and those
+// marks are renamed to the new one (RN-37).
 func (q *Queries) SetEncounterState(ctx context.Context, arg SetEncounterStateParams) (Encounter, error) {
 	row := q.db.QueryRow(ctx, setEncounterState,
 		arg.Status,
@@ -12165,6 +12240,7 @@ func (q *Queries) SetEncounterState(ctx context.Context, arg SetEncounterStatePa
 		arg.StartedAt,
 		arg.EndedAt,
 		arg.ID,
+		arg.SameTurnOf,
 	)
 	var i Encounter
 	err := row.Scan(
@@ -13014,16 +13090,31 @@ func (q *Queries) SetPuzzleArchived(ctx context.Context, arg SetPuzzleArchivedPa
 }
 
 const setReactionHoldState = `-- name: SetReactionHoldState :exec
-UPDATE reaction_holds SET state = $2 WHERE id = $1
+WITH hold AS (
+    UPDATE reaction_holds AS h SET state = $2 WHERE h.id = $3
+    RETURNING h.encounter_id, h.actor_id, h.state
+), windows AS (
+    UPDATE reaction_windows AS w SET created_at = $1::TIMESTAMPTZ
+    FROM hold
+    WHERE hold.state = 'dropped' AND w.encounter_id = hold.encounter_id AND w.reactor_id = hold.actor_id
+      AND w.kind = 'readied' AND w.status = 'open'
+    RETURNING w.id
+)
+UPDATE opportunity_offers AS o SET answered_at = $1::TIMESTAMPTZ
+FROM hold
+WHERE hold.state = 'dropped' AND o.encounter_id = hold.encounter_id AND o.reactor_id = hold.actor_id AND o.state = 'pending'
 `
 
 type SetReactionHoldStateParams struct {
-	ID    string
-	State string
+	RestartedAt time.Time
+	State       string
+	ID          string
 }
 
+// The held action goes on or is dropped. A dropped one may leave its actor's READIED window or opportunity offer to be asked
+// again: its wait starts at restarted_at, not when it was first asked (RN-31).
 func (q *Queries) SetReactionHoldState(ctx context.Context, arg SetReactionHoldStateParams) error {
-	_, err := q.db.Exec(ctx, setReactionHoldState, arg.ID, arg.State)
+	_, err := q.db.Exec(ctx, setReactionHoldState, arg.RestartedAt, arg.State, arg.ID)
 	return err
 }
 

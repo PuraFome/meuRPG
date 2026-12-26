@@ -17,6 +17,7 @@ import {
   throwNote,
   beamSpentText,
   beamsLeftLine,
+  stillToMakeWords,
   bonusAttackLine,
   bonusSpentText,
   endTurnIsPrimary,
@@ -345,5 +346,47 @@ describe('the magic bonus of an attack option', () => {
     expect(magicBonusOf(create(AttackOptionSchema, { magicBonus: 2 }))).toBe(2);
     expect(magicBonusOf(create(AttackOptionSchema, {}))).toBe(0);
     expect(magicBonusOf(undefined)).toBe(0);
+  });
+});
+
+describe('what "Encerrar turno" says is still to make', () => {
+  const blast = (beamsLeft: number, enabled = true) =>
+    create(AttackOptionSchema, {
+      attack: { key: 'spell:eldritch-blast', namePt: 'Rajada Mística' },
+      enabled,
+      beamsLeft,
+    });
+  const strikes = (bonusAttacksLeft: number, enabled = true) =>
+    create(AttackOptionSchema, {
+      attack: { key: 'unarmed', namePt: 'Golpe desarmado' },
+      enabled,
+      bonusRule: BonusAttackRule.FLURRY_OF_BLOWS,
+      bonusAttacksLeft,
+    });
+
+  it('names the beams of the cantrip, by its own name', () => {
+    expect(stillToMakeWords([blast(1)])).toBe('Ainda falta 1 raio de Rajada Mística.');
+    expect(stillToMakeWords([blast(2)])).toBe('Ainda faltam 2 raios de Rajada Mística.');
+  });
+
+  it('names the strikes of Rajada de Golpes, after any beams', () => {
+    expect(stillToMakeWords([strikes(1)])).toBe('Ainda falta 1 golpe de Rajada de Golpes.');
+    expect(stillToMakeWords([strikes(2)])).toBe('Ainda faltam 2 golpes de Rajada de Golpes.');
+    expect(stillToMakeWords([strikes(2), blast(1)])).toContain('raio de Rajada Mística');
+  });
+
+  it('names the strikes an attack of Extra Attack carries beside it, with no bonus rule', () => {
+    const attack = create(AttackOptionSchema, {
+      attack: { key: 'unarmed', namePt: 'Golpe desarmado' },
+      enabled: true,
+      bonusAttacksLeft: 2,
+    });
+    expect(stillToMakeWords([attack])).toBe('Ainda faltam 2 golpes de Rajada de Golpes.');
+  });
+
+  it('says nothing when nothing is left, or the option cannot be used', () => {
+    expect(stillToMakeWords([])).toBe('');
+    expect(stillToMakeWords([blast(0), strikes(0)])).toBe('');
+    expect(stillToMakeWords([blast(2, false), strikes(2, false)])).toBe('');
   });
 });

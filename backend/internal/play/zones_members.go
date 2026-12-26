@@ -11,6 +11,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonemove"
@@ -44,12 +45,14 @@ func (s *Service) SetSpellZoneMembers(
 		return nil, s.dbError(ctx, "set who is in a spell zone", err)
 	}
 	out, err := s.finish(ctx, m, res, func(ctx context.Context, d *encounterData) {
-		if done.Secret {
-			s.publishEncounterChangedToMaster(ctx, m.CampaignID, d.enc)
-		} else {
-			s.publishEncounterChanged(ctx, m.CampaignID, d.enc)
+		read := res.released // who reads a creature the edit let go, and everyone when a player reads another list
+		read.all = read.all || !done.Secret
+		s.publishReaders(ctx, m.CampaignID, d, read)
+		all, users := read.users(d.cs, nil) // the log is told as the combat is: there is no map, so no fog
+		s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, all)
+		for _, u := range users {
+			s.sayOf(ctx)(m.CampaignID, live.Event{Audience: live.Audience{UserID: u}, Message: combatLogChangedMessage(d.enc.ID, false)})
 		}
-		s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, !done.Secret)
 	})
 	if err != nil {
 		return nil, err

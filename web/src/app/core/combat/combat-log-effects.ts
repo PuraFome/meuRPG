@@ -105,6 +105,7 @@ const ENDED_WHY: Readonly<Record<string, string>> = {
   duration: 'o tempo da magia passou',
   ended_by_master: 'o mestre a encerrou',
   damage: 'sofreu dano',
+  left_area: 'saiu da área',
   cured: 'uma cura a encerrou',
 };
 

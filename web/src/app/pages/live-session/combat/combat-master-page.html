@@ -110,6 +110,8 @@
             [legendary]="r.legendaryLeft()"
             [theatre]="r.theatre()"
             [actingFor]="r.acting()?.label ?? ''"
+            [stillToMake]="r.actingStillToMake()"
+            [settling]="r.actingSettling()"
             [quiet]="r.offers.offering()"
             (next)="r.nextTurn($event)"
             (end)="r.endCombat()"

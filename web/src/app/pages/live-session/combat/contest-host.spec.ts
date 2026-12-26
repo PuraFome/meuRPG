@@ -110,7 +110,7 @@ function setup(
     enc.set(encounter({ combatants: [toren, orla, hob], revision }));
     await settle();
   };
-  return { api, host, opened, closes, options, settle, read, master, enc };
+  return { api, host, opened, closes, options, settle, read, master, enc, state };
 }
 
 describe('ContestHost', () => {
@@ -288,5 +288,37 @@ describe('ContestHost', () => {
     );
     expect(s.opened).toEqual([]);
     expect(s.host.pending()).toEqual([]);
+  });
+
+  const asked = contestView({
+    id: 'ct9',
+    defenderId: 't',
+    initiatorId: 'h',
+    youAnswer: true,
+    answerOptions: [skillOption()],
+  });
+
+  it('asks nothing while another question’s sheet is on screen, and asks when it closes', async () => {
+    const s = setup();
+    const release = s.state.questions.take();
+    await s.read(contestState({ contests: [asked] }), 2);
+    expect(s.opened).toEqual([]);
+    release();
+    await s.settle();
+    expect(s.opened.map((o) => o.component)).toEqual([ContestAnswerSheet]);
+  });
+
+  it('holds the screen while it asks, and says a question waits until it opens', async () => {
+    const s = setup();
+    const release = s.state.questions.take();
+    await s.read(contestState({ contests: [asked] }), 2);
+    expect(s.state.questions.waits()).toBe(true);
+    release();
+    await s.settle();
+    expect(s.state.questions.waits()).toBe(false);
+    expect(s.state.questions.onScreen()).toBe(true);
+    s.closes[0].next({ contestId: 'ct9' });
+    s.closes[0].complete();
+    expect(s.state.questions.onScreen()).toBe(false);
   });
 });

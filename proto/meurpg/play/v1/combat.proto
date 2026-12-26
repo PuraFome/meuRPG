@@ -582,8 +582,8 @@ service CombatService {
   //     (defeated, surprised, down, incapacitated, its reactions taken by an effect), or is on the mover's side, or has
   //     no melee attack, or does not sense the mover (an invisible mover, or a
   //     blinded reactor, say, with no sense that reaches it), or the mover is
-  //     defeated, hidden or took the Disengage action, or the same offer already
-  //     waits (NO_OPPORTUNITY), also when a move made it; the reactor is a creature
+  //     defeated, hidden or took the Disengage action, or the
+  //     same offer already waits (NO_OPPORTUNITY), also when a move made it; the reactor is a creature
   //     that may not attack or has no reaction (`acts_on_owner_bonus`)
   //     (CREATURE_CANNOT_ATTACK).
   // For an NPC reactor with its reaction spent the master is warned instead (MasterRuleWarning): confirmed, the offer
@@ -958,8 +958,8 @@ service CombatService {
   //     with its warlock).
   //   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN
   //     (the attacker is not on turn; not for as_reaction), ACTION_USED,
-  //     BONUS_ACTION_USED, ATTACKS_USED or REACTION_USED (as_reaction), these four
-  //     for a player, COMBATANT_DOWN,
+  //     BONUS_ACTION_USED, ATTACKS_USED, WEAPON_LOADING or REACTION_USED
+  //     (as_reaction), these five for a player, COMBATANT_DOWN,
   //     TARGET_DEFEATED, NOT_PLACED (a player without a square, or a target
   //     without one), TARGET_OUT_OF_REACH (with missing_ft) and WRONG_DICE_MODE.
   //     With opportunity_offer_id, also REACTION_PENDING while another attack
@@ -1298,13 +1298,13 @@ service CombatService {
   // second step of "Conjurar" on a map ("Quem está na área"). CastSpell works it
   // all out again and trusts nothing of this answer.
   //
-  // The point of origin (SRD 5.1, "Areas of Effect"): a sphere or a cylinder is
-  // centered on a point within the spell's range (`origin`); a cone, a line and a
-  // cube come out of the edge of the caster's space (the middle of the side that
-  // faces the direction, or the corner on a diagonal; with a wall there, the
-  // nearest square of those sides with none), the caster points a direction
-  // (`direction`), and the caster's space is not inside; a sphere or a cylinder
-  // that is itself Self
+  // The point of origin (SRD 5.1, "Areas of Effect"): a sphere, a cylinder or one
+  // cube at a distance is centered on a point within the spell's range
+  // (`origin`); a cone, a line and a cube of a Self spell come out of the edge of
+  // the caster's space (the middle of the side that faces the direction, or the
+  // corner on a diagonal; with a wall there, the nearest square of those sides
+  // with none), the caster points a direction (`direction`), and the caster's
+  // space is not inside; a sphere or a cylinder that is itself Self
   // ("a 15-foot radius around you") is centered on the caster and needs neither.
   // A location is outside the area when no unblocked straight line runs from the
   // origin to it, and only total cover (a wall, a closed door) blocks; a spell
@@ -1663,8 +1663,9 @@ service CombatService {
   // MarkReactionRolling says the reactor's player is using an optional reaction and
   // is rolling its die now (a physical die takes a while to type). It sets
   // `ReactionWindow.rolling`, which the master's screen reads: the 30 s automatic
-  // pass then waits a longer, still bounded time (the screen's clock; the master can
-  // always pass it by hand). With `clear` it takes the mark off, when the player came
+  // pass then waits a longer, still bounded time: 120 s on the server's clock, from
+  // the later of `wait_began_at` and `opened_at` (the master can always pass it by
+  // hand). With `clear` it takes the mark off, when the player came
   // back from the map. It changes nothing else, writes no log line, and is idempotent:
   // marking or clearing a window twice is the same as once, and writes and publishes nothing.
   // The wait begins (`wait_began_at`) at the reactor's player's first mark or the master's opening
@@ -2613,6 +2614,10 @@ enum EncounterBlockedReason {
   // many as the attack takes, and this attack is on another creature. It names nobody, and nothing is spent. The
   // master is warned instead.
   ENCOUNTER_BLOCKED_REASON_ATTACK_ALREADY_HOLDS = 165;
+  // RollAttack: the weapon has the loading property (SRD 5.1, "Weapons") and shot all it may in this action: one shot
+  // for each such weapon held, also with Extra Attack. The extra action, a bonus action and a reaction are apart.
+  // Nothing is written. The master is warned instead.
+  ENCOUNTER_BLOCKED_REASON_WEAPON_LOADING = 166;
 }
 
 // FamiliarSightBlockedReason says why "Ver pelos olhos do familiar" was refused
@@ -3357,6 +3362,14 @@ message OpportunityAttack {
   string key = 1;
   // Its Portuguese name ("Espada longa").
   string name_pt = 2;
+  // The mode its roll against the offer's mover has (SRD 5.1, advantage and disadvantage): the server
+  // works it out as RollAttack does, with the mover on the square it left (an offer made by hand: where
+  // it stands), so physical dice type one d20 or two.
+  RollMode roll_mode = 3;
+  // The circumstances behind the mode as the caller reads them: one that rests on something they do not
+  // see is in the mode and reads "Outra fonte" or is not listed (RN-10).
+  // A caller who does not see the mover where it stands now reads no source, only the mode.
+  repeated AdvantageSource sources = 4;
 }
 
 // NpcGroup is a group of NPCs that act together, for a player to name (see
@@ -4417,7 +4430,9 @@ message ReachableSquare {
   // provokes nothing, or the mover took Disengage. For a player it is a warning
   // worked out from what they see (hostile, visible, not defeated, its visible
   // conditions, a 5 ft reach): it may name a reactor whose reaction is already
-  // spent, or that has no melee attack, so the screen says "pode provocar". The
+  // spent, or that has no melee attack, so the screen says "pode provocar". A
+  // player's warning for a creature that is not theirs counts none of its
+  // traits (Flyby keeps only the caller's own creature clear). The
   // master's list is exact. The screen warns before confirming ("Sair do alcance
   // do Goblin 2 pode provocar um ataque de oportunidade").
   repeated string provokes_reactor_ids = 4;
@@ -5252,7 +5267,8 @@ message SpellTargets {
 // "Areas of Effect" and "Spell Range").
 enum AreaPlacement {
   AREA_PLACEMENT_UNSPECIFIED = 0;
-  // A sphere or a cylinder centered on a point the caster chooses within range.
+  // A sphere, a cylinder or one cube at a distance, centered on a point the
+  // caster chooses within range.
   AREA_PLACEMENT_POINT = 1;
   // A cone, a line or a cube that comes out of the caster (range Self): the
   // caster picks one of eight directions.
@@ -6330,8 +6346,8 @@ message CastSpellRequest {
   repeated MetamagicChoice metamagic = 30;
   // Where an area spell is placed, for a spell that has a placement on a map with
   // a grid (see CastSpell and PreviewSpellArea). At most one is set: a point for a
-  // sphere or a cylinder, a direction for a cone, a line and a cube. A sphere or
-  // a cylinder that is Self takes neither.
+  // sphere, a cylinder or one cube at a distance, a direction for a cone, a line
+  // and a cube of a Self spell. A sphere or a cylinder that is Self takes neither.
   oneof area {
     SpellOrigin origin = 13;
     SpellDirection direction = 14;
@@ -6529,9 +6545,10 @@ enum WallSide {
 }
 
 // SpellArea is where an area spell landed: the point of origin it really had (for
-// a cone, a line and a cube, the square of the caster's space the shape starts
-// from) and the squares it covers, after
-// the line of effect cut it (walls and doors cut it; cover does not).
+// a cone, a line and a cube that come out of the caster, the square of the
+// caster's space the shape starts from; for a cube at a distance, the point it is
+// placed on) and the squares it covers, after the line of effect cut it (walls and
+// doors cut it; cover does not).
 message SpellArea {
   SpellOrigin origin = 1;
   repeated SpellOrigin squares = 2;
@@ -6683,8 +6700,8 @@ message PreviewSpellAreaRequest {
 // PreviewSpellAreaResponse is who an area reaches.
 message PreviewSpellAreaResponse {
   // The point of origin the area really has: the one asked for, or the near side
-  // of a wall for a player's point behind it; for a cone, a line and a cube, the
-  // square of the caster's space the shape starts from.
+  // of a wall for a player's point behind it; for a shape that comes out of the
+  // caster, the square of the caster's space it starts from.
   SpellOrigin origin = 1;
   // The squares inside, in rows from the top.
   repeated SpellOrigin squares = 2;
@@ -6695,8 +6712,8 @@ message PreviewSpellAreaResponse {
   // helps (SRD, "Cover"); with another ability each target's `cover` is NONE and
   // the screen says the spell gets no cover bonus.
   bool cover_counts = 4;
-  // The most the area can reach from the caster, in feet: the spell's range for a
-  // sphere or a cylinder, 0 for a spell that comes out of the caster. The screen
+  // The most the area can reach from the caster, in feet: the spell's range for an
+  // area placed at a point, 0 for a spell that comes out of the caster. The screen
   // dims the squares beyond it.
   int32 range_ft = 5;
   // True when the point of origin is not the one asked for (a wall was in the
@@ -7875,7 +7892,7 @@ message CombatLogEffect {
   int32 exhaustion_level = 12;
   int32 exhaustion_before = 13;
   // ENDED: why ("duration", "ended_by_master", "concentration", "saved", "caster_left", "damage",
-  // "cured").
+  // "cured", and "left_area" when the creature left the area that held it).
   // EXHAUSTION: "frenzy" when the level came from the end of a Berserker's frenzied rage.
   // DAMAGE: what caught the creature; "moved" for the damage a mark fires when its bearer moves.
   string reason = 14;
@@ -8654,6 +8671,19 @@ message ReactionWindow {
   }
   // Only the master: the window holds nothing, and the combat goes on while it is open.
   bool holds_nothing = 46;
+  // When the window's turn to be answered came: it was opened, opened again by an undo, the window before it in the group
+  // closed or its reactor left, or the held attack or the die question it waited for was dropped (an opportunity offer:
+  // opened, put back by an undo, or freed by such a drop). Read by the master and by the player the window asks, of their
+  // own window alone. Unset for everybody else, for a window whose turn has not come or whose action waits for other
+  // reactions or a die, and for a window that never passes by itself (a saving throw, a contest, the master's check, a
+  // second step, a quiet window, the window of an NPC, of a player's creature or of a hidden creature's trigger). An
+  // opportunity offer to a player's creature or character does have it, also when the mover was hidden after the move (the
+  // master alone reads that offer then). With `wait_began_at`, a die being rolled counts from the later of the two. The key of the
+  // automatic pass is made of the window's id and this moment.
+  google.protobuf.Timestamp opened_at = 47;
+  // The milliseconds since `opened_at` on the server's clock, as `waited_ms` is for `wait_began_at`; 0 when unset. A screen
+  // counts its own time from the read on top of it, and never compares its clock with the server's.
+  int64 open_ms = 48;
 }
 
 // ReactionTrigger is what happened, for the master (RN-20: the numbers of NPCs

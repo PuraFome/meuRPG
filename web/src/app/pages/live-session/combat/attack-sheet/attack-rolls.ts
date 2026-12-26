@@ -1,4 +1,6 @@
 import { followReaction } from './follow-reaction';
+import { askOfferDice } from './offer-dice';
+import { singleDiceRefusal } from '../../../../core/combat/release-roll';
 import { computed, signal } from '@angular/core';
 
 import {
@@ -104,7 +106,7 @@ export class AttackRolls {
     this.damageRolls = new DamageRolls(s, damage, {
       api: host.api,
       animator: host.animator,
-      fail: (err) => this.fail(err),
+      fail: (err) => void this.fail(err),
     });
     this.maneuverDice.set(s.data.maneuverDice ?? []);
     this.extraFields.set(
@@ -280,10 +282,24 @@ export class AttackRolls {
     this.extra.maneuver.set(this.maneuverDice().find((o) => o.die?.key === key)?.die ?? null);
   }
 
-  private fail(err: unknown): void {
+  /** A refusal of a screen older than the fight: the fields it lacks are asked again; `null` for any other refusal. */
+  private asksAgain(err: unknown): Promise<void> | null {
+    const count = this.s.data.opportunity ? singleDiceRefusal(err) : null;
+    if (count) {
+      return this.askOfferDice(err, count);
+    }
     if (isDuplicateRefusal(err)) {
       void this.askDuplicates(err);
-      return;
+      return Promise.resolve();
+    }
+    return null;
+  }
+
+  /** A promise keeps the sheet busy until it ends (`runBusy`). */
+  private fail(err: unknown): Promise<void> | void {
+    const again = this.asksAgain(err);
+    if (again) {
+      return again;
     }
     const refused = this.host.fav?.refused(err);
     if (refused !== null && refused !== undefined) {
@@ -311,6 +327,12 @@ export class AttackRolls {
       this.extraFields.set(genericDieFields(refusal.more, EFFECT_DIE_FACES));
     }
     this.s.error.set(creatureRefusal(err, this.s.data.order?.creature) || refusal.message);
+  }
+
+  private async askOfferDice(err: unknown, count: 1 | 2): Promise<void> {
+    if (!(await askOfferDice(this.s, this.host.api, count))) {
+      this.s.error.set(rollRefusal(err).message);
+    }
   }
 
   /** The screen was older than the combat: the target has duplicates. Nothing was spent; the field appears, the number

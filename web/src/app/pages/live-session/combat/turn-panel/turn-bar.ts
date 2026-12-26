@@ -29,13 +29,13 @@ import { EndTurn } from './end-turn';
         @if (!asking()) {
           <p class="what">{{ note(who) }}</p>
         }
-        <app-end-part [left]="partLeft()" [busy]="busy()" (endPart)="endTurn.emit()" (asked)="asking.set($event)" />
+        <app-end-part [left]="partLeft()" [stillToMake]="stillToMake()" [busy]="busy()" (endPart)="endTurn.emit()" (asked)="asking.set($event)" />
       } @else {
         <div class="row">
           @if (waiting() && !masterWait()) {
             <p class="what">{{ waiting() }}: a vez continua quando responderem.</p>
           }
-          <app-end-turn class="row__end" [block]="true" [filled]="true" [own]="me" [attacksLeft]="attacksLeft()" [settling]="optionsSettling()" [busy]="busy()" [waiting]="waiting()" [label]="surprised() ? 'Passar o turno' : 'Encerrar turno'" [surprised]="surprised()" (endTurn)="endTurn.emit()" />
+          <app-end-turn class="row__end" [block]="true" [filled]="true" [own]="me" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="optionsSettling()" [busy]="busy()" [waiting]="waiting()" [label]="surprised() ? 'Passar o turno' : 'Encerrar turno'" [surprised]="surprised()" (endTurn)="endTurn.emit()" />
         </div>
       }
     }
@@ -102,6 +102,8 @@ export class TurnBar {
   readonly busy = input(false);
   /** Extra Attack: the attacks that remain once the action is spent. */
   readonly attacksLeft = input(0);
+  /** The beams or strikes still to make, `''` when there is none (`EndTurn` and `EndPart`). */
+  readonly stillToMake = input('');
   /** The turn's options are being read again after a change: "Encerrar turno" waits for them (`EndTurn.settling`). */
   readonly optionsSettling = input(false);
   /** An opportunity attack waits for an answer: the list of what is left and the end button say so instead. */

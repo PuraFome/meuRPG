@@ -1,0 +1,21 @@
+@for (rows of rests(); track rows) {
+<app-fold appearance="flush" title="Como estava antes">
+  <p class="was__lead">Descanso feito por engano? Volte a estes números em “Ajustar”, no Grupo.</p>
+  <ul class="was">
+    @for (row of rows; track row.characterId) {
+      <li class="was__one">
+        <h4 class="was__name">{{ row.name }}</h4>
+        @if (row.lines.length > 0) {
+          <ul class="was__lines">
+            @for (line of row.lines; track $index) {
+              <li>{{ line }}</li>
+            }
+          </ul>
+        } @else {
+          <p class="was__none">Nada mudou.</p>
+        }
+      </li>
+    }
+  </ul>
+</app-fold>
+}

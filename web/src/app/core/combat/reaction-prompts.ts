@@ -170,6 +170,9 @@ function deflectMissilesPrompt(d: PromptOf<'deflectMissiles'>, rodada: string): 
   };
 }
 
+/** What the sheet of a maneuver asks, without its die. */
+export const MANEUVER_ASK = 'Usar uma manobra?';
+
 function maneuverReducePrompt(d: PromptOf<'maneuverReduce'>, rodada: string): PromptView {
   const first = d.options[0];
   const plus =
@@ -183,7 +186,7 @@ function maneuverReducePrompt(d: PromptOf<'maneuverReduce'>, rodada: string): Pr
     subtitle: joinDots([d.attackerLabel, ...(d.attackNamePt ? [d.attackNamePt] : []), rodada]),
     icon: 'shield',
     name: 'Manobra',
-    question: `Usar uma manobra? O dano cai ${sides}. ${REACTION_SPENT}`,
+    question: `${MANEUVER_ASK} O dano cai ${sides}. ${REACTION_SPENT}`,
     costs: ['Reação', 'Gasta um uso da manobra'],
     note: `O ataque já acertou e causaria ${d.damage} de dano; ele ainda não foi aplicado.`,
     useLabel: 'Usar a manobra',
@@ -378,9 +381,12 @@ export function rebukeRows(w: ReactionWindow): readonly RebukeRow[] {
   return p.case === 'hellishRebuke' ? p.value.options.map(rebukeRow) : [];
 }
 
+/** What the sheet of the monk's second step asks, before its cost and range. */
+export const THROW_ASK = 'Devolver o ataque?';
+
 /** The question of the monk's second step: throw the caught missile back, for 1 ki, as part of the same reaction. */
 export function throwText(kiLeft: number, normalFt: number, longFt: number): string {
-  return `Devolver o ataque? Gasta 1 de chi (${kiLeft} ${kiLeft === 1 ? 'restante' : 'restantes'}) e faz parte da mesma reação: um ataque à distância com o projétil, com proficiência, alcance ${metersText(normalFt)} e ${metersText(longFt)}.`;
+  return `${THROW_ASK} Gasta 1 de chi (${kiLeft} ${kiLeft === 1 ? 'restante' : 'restantes'}) e faz parte da mesma reação: um ataque à distância com o projétil, com proficiência, alcance ${metersText(normalFt)} e ${metersText(longFt)}.`;
 }
 
 /** How many d20 the concentration save takes: two with advantage or disadvantage (SRD 5.1), as the server rolls it. */

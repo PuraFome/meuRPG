@@ -11,6 +11,7 @@ import (
 
 // A row of spell_zones with ended_at set is an area that is gone for everybody: it stays only for the master's undo of
 // the end of its concentration. So every read and write of the live areas says `ended_at IS NULL` in its own SQL.
+// SetEncounterState (queries.sql) renames the marks of a turn in the ended areas too, for that undo.
 
 // endedZoneQueries are the queries of spell_zones that do not, each because of what it is for.
 var endedZoneQueries = map[string]string{

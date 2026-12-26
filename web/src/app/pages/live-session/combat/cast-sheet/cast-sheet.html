@@ -1,4 +1,4 @@
-<app-sheet-frame [title]="tx.title()" [subtitle]="tx.subtitle()" [subtitleLead]="release && !s.done() ? releaseLead : caster.lead" [leadMark]="!!release" [icon]="release && !s.done() ? 'alarm' : ''" [phone]="inSheet" [closable]="!release" (closed)="close()">
+<app-sheet-frame [title]="heading()" [subtitle]="tx.subtitle()" [subtitleLead]="headLead()" [leadMark]="!!release" [icon]="headIcon()" [phone]="inSheet" [closable]="!release" (closed)="close()">
   @if (!s.done() && !gone()) {
     <app-spell-help head-action [name]="data.name" (press)="describe()" />
   }
@@ -41,7 +41,10 @@
         <mat-icon aria-hidden="true">info</mat-icon>
         <p role="status">{{ notice }}</p>
       </div>
+    } @else if (waiting.on()) {
+      <app-cast-done-parts [parts]="waiting.parts()" />
     } @else if (!s.done()) {
+      <!-- The whole of the choosing step: a held cast (above) takes every way of casting away at once. -->
       @if (ch.grant; as g) {
         <p class="grant" role="note">{{ grantLine(g) }}</p>
         @if (g.alsoWithSlot) {
@@ -401,14 +404,15 @@
       }
       <app-cast-slots [after]="tx.after()" [shieldLost]="tx.shieldLost()" [notes]="tx.notes()" />
     }
+    <app-cast-wait [card]="waiting.card()" />
   </div>
 
-  @if (gone()) {
+  @if (waiting.exit(); as f) {
     <div foot>
-      <button #back matButton="filled" type="button" class="cast" data-testid="release-done" (click)="close()">{{ caster.doneLabel }}</button>
+      <button #back [matButton]="f.look" type="button" class="cast" [attr.data-testid]="f.testid" (click)="close()">{{ f.label }}</button>
     </div>
   }
-  @if (!s.done() && !gone() && ar.flow; as f) {
+  @if (areaFoot(); as f) {
     <div foot>
       @if (release) {
         <p class="wait" role="status"><mat-icon aria-hidden="true">hourglass_empty</mat-icon><span data-testid="release-wait">{{ waitLine }}</span></p>

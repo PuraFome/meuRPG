@@ -48,7 +48,7 @@ describe('the master warning', () => {
 
   it('has a sentence for every rule', () => {
     const rules = Object.values(MasterRule).filter((r) => typeof r === 'number' && r !== 0);
-    expect(rules).toHaveLength(14);
+    expect(rules).toHaveLength(15);
     for (const rule of rules) {
       expect(MASTER_RULE_TEXT.get(rule as MasterRule)).toBeTruthy();
     }

@@ -15,7 +15,7 @@ import { MatIconModule } from '@angular/material/icon';
   imports: [MatIconModule],
   template: `
     <div class="wait" data-testid="master-wait">
-      <mat-icon aria-hidden="true">hourglass_top</mat-icon>
+      <mat-icon aria-hidden="true">{{ icon() }}</mat-icon>
       <p class="wait__text">
         <strong class="wait__title">{{ title() }}<span class="mr-visually-hidden">{{ '. ' }}</span></strong>
         @if (detail()) {
@@ -69,6 +69,8 @@ import { MatIconModule } from '@angular/material/icon';
   `,
 })
 export class MasterWait {
+  /** The hourglass of a wait; "info" once the answer came. */
+  readonly icon = input('hourglass_top');
   /** "Esperando o mestre". */
   readonly title = input.required<string>();
   /** "O resultado do seu ataque sai quando ele responder.", or `''`. */

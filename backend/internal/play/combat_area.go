@@ -23,8 +23,8 @@ import (
 
 // An area spell placed on the map (SRD 5.1, "Areas of Effect", "Spell Range",
 // "Targets" and "Cover"). On a map with a grid the caster does not list who the
-// spell touches: they choose where it lands (a point for a sphere or a cylinder, a
-// direction for a cone, a line or a cube that come out of them) and the server
+// spell touches: they choose where it lands (a point, or a direction for a shape
+// that comes out of them; zonedef.PlacementOf says which) and the server
 // works out who is inside, each one's cover from the point of origin, and who the
 // cast hits. The shapes and the line of effect are package grid's
 // (grid.Area, Terrain.OpenArea); this file puts them on a combat.

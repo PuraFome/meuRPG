@@ -132,6 +132,9 @@ type Def struct {
 	Level int
 	// RestrainKey is the effect a failed save puts on the creature of a restraining zone.
 	RestrainKey string
+	// LetsGo says the area holds only who is in it (Web): what it put on a creature, and the save it asks of it, end
+	// when the creature is out of it. Entangle does not let go.
+	LetsGo bool
 	// Slows says a creature the zone catches moves at half speed for the turn (Spirit Guardians), and
 	// Difficult says the squares are difficult terrain (Web, Grease, Entangle); FillsAir that the area fills its volume
 	// (Web), so a flier pays it too.
@@ -232,7 +235,7 @@ var Defs = map[string]Def{
 		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_DRIFTS,
 	},
 	"spell:web": {
-		Kind: Restrain, OnEnter: true, OnStart: true, Shape: grid.ShapeCube, SizeFt: webFt, Save: "dex", KeepsCastHits: true, Difficult: true, FillsAir: true,
+		Kind: Restrain, OnEnter: true, OnStart: true, Shape: grid.ShapeCube, SizeFt: webFt, Save: "dex", KeepsCastHits: true, Difficult: true, FillsAir: true, LetsGo: true,
 		RestrainKey: webRestrainedKey, calls: [2]string{"master_webs"},
 		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	},

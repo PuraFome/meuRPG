@@ -54,6 +54,26 @@ describe('TurnPanel', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  it('in a joint turn says what is still to make before what is left of the part', () => {
+    const fixture = TestBed.createComponent(TurnPanel);
+    fixture.componentRef.setInput(
+      'encounter',
+      encounter({
+        combatants: order,
+        currentCombatantId: 'brisa',
+        turnGroupIds: ['brisa', 'pen'],
+      }),
+    );
+    fixture.componentRef.setInput('stillToMake', 'Ainda falta 1 raio de Rajada Mística.');
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    el.querySelector<HTMLButtonElement>('app-end-part button')!.click();
+    fixture.detectChanges();
+    expect(textOf(el.querySelector('app-end-part .ask__text'))).toContain(
+      'Ainda falta 1 raio de Rajada Mística. Ainda sobram',
+    );
+  });
+
   it('says a spent reaction stays spent until the start of the next turn', () => {
     const spent = order.map((c) => (c.id === 'pen' ? { ...c, reactionUsed: true } : c));
     const el = text({ currentCombatantId: 'cap', combatants: spent });
@@ -144,6 +164,25 @@ describe('TurnPanel', () => {
     expect(buttons.some((b) => b?.endsWith('Mover'))).toBe(false);
     expect(buttons.some((b) => b?.endsWith('Encerrar turno'))).toBe(true);
     expect(el.querySelector('.eco')).toBeNull();
+  });
+
+  it('asks about the beams still to fire', () => {
+    const fixture = TestBed.createComponent(TurnPanel);
+    fixture.componentRef.setInput(
+      'encounter',
+      encounter({ combatants: order, currentCombatantId: 'pen' }),
+    );
+    fixture.componentRef.setInput(
+      'stillToMake',
+      'Ainda faltam 2 raios de Rajada Mística. Encerrar mesmo?',
+    );
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    el.querySelector<HTMLButtonElement>('app-end-turn button')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('[role="alertdialog"]')?.textContent).toContain(
+      'Ainda faltam 2 raios de Rajada Mística. Encerrar mesmo?',
+    );
   });
 
   it('keeps the order strip in the card, unless the page draws it under the actions on the own turn', () => {

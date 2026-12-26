@@ -122,27 +122,25 @@ import { PHONE_QUERY, mediaQuery } from '../../../shared/map-view/media-query';
         }
 
         @if (mover().hasGrid()) {
-          <div class="acts" [class.acts--stack]="sheet()" [class.acts--full]="!player()">
+          <div class="acts" [class.acts--full]="!player()">
           <button
             type="button"
             class="go"
-            [class.go--outline]="player() && !sheet()"
+            [class.go--outline]="player()"
             [class.go--off]="!ready()"
             [attr.aria-disabled]="ready() ? null : 'true'"
             [attr.aria-describedby]="ready() ? null : 'mp-why'"
             (click)="move()"
           >
-            @if (player() && !sheet()) {
+            @if (player()) {
               <mat-icon aria-hidden="true">open_with</mat-icon>
             }
             {{ goLabel() }}
           </button>
           @if (player()) {
-            <button type="button" [class]="sheet() ? 'clear' : 'close'" (click)="closed.emit()">
-              @if (!sheet()) {
-                <mat-icon aria-hidden="true">close</mat-icon>
-              }
-              {{ sheet() ? 'Cancelar' : 'Fechar' }}
+            <button type="button" class="close" (click)="closed.emit()">
+              <mat-icon aria-hidden="true">close</mat-icon>
+              Fechar
             </button>
           }
           </div>
@@ -161,9 +159,7 @@ import { PHONE_QUERY, mediaQuery } from '../../../shared/map-view/media-query';
 })
 export class TokenMovePanel {
   readonly mover = input.required<TokenMover>();
-  /** The panel in a sheet (a phone): the button is the filled one and the way out says "Cancelar". */
-  readonly sheet = input(false);
-  /** "Fechar" / "Cancelar": the player's way to put the panel away (the master's stays while someone is chosen). */
+  /** "Fechar": the player's way to put the panel away (the master's stays while someone is chosen). */
   readonly closed = output<void>();
   protected readonly phone = mediaQuery(PHONE_QUERY);
   /** The player moves only themselves (C9-02): their words, and no "Selecionar". */

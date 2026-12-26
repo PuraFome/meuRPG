@@ -4,8 +4,11 @@ import type { AreaPick } from '../../core/combat/area-flow';
 import { samePick } from '../../core/combat/area-flow';
 import { fingerAt } from './area-moves';
 
-/** How far above the finger the template follows a touch, so the finger does not cover what is chosen (PM-02a). */
+/** How far above the finger the template follows a dragging touch, so the finger does not cover what is chosen (PM-02a). */
 export const FINGER_LIFT_PX = 44;
+
+/** A touch that stays within this many pixels of where it went down is a tap, not a drag. */
+export const TAP_SLOP_PX = 8;
 
 /** What the pointer of the area map needs from the map. */
 export interface AreaPointerHost {
@@ -22,13 +25,16 @@ function touchLike(event: PointerEvent): boolean {
 }
 
 /**
- * The mouse and the finger on the area map: the mouse moves the template and a release places it; a finger drags it 44 px above
- * itself, with a dotted line to it, and lifting places it.
+ * The mouse and the finger on the area map: the mouse moves the template and a release places it. A still finger chooses the
+ * square under itself; once it moves past 8 px it drags the template 44 px above itself, with a dotted line to it, for the rest
+ * of that touch. Lifting places it.
  */
 export class AreaPointer {
   /** Where the finger is, in percent of the map, while it drags. */
   readonly finger = signal<{ x: number; y: number } | null>(null);
   private touching: number | null = null;
+  private start = { x: 0, y: 0 };
+  private dragging = false;
 
   constructor(private readonly host: AreaPointerHost) {}
 
@@ -37,6 +43,8 @@ export class AreaPointer {
       return;
     }
     this.touching = event.pointerId;
+    this.start = { x: event.clientX, y: event.clientY };
+    this.dragging = false;
     (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
     this.follow(event);
   }
@@ -65,9 +73,10 @@ export class AreaPointer {
       if (this.touching !== event.pointerId) {
         return;
       }
+      this.noteDrag(event);
       this.touching = null;
       this.finger.set(null);
-      this.host.tap(this.host.pickUnder(event, FINGER_LIFT_PX));
+      this.host.tap(this.host.pickUnder(event, this.lift()));
       return;
     }
     if (event.button <= 0) {
@@ -88,7 +97,17 @@ export class AreaPointer {
   }
 
   private follow(event: PointerEvent): void {
-    this.host.setHover(this.host.pickUnder(event, FINGER_LIFT_PX), false);
-    this.finger.set(fingerAt(event));
+    this.noteDrag(event);
+    this.host.setHover(this.host.pickUnder(event, this.lift()), false);
+    this.finger.set(this.dragging ? fingerAt(event) : null);
+  }
+
+  private noteDrag(event: PointerEvent): void {
+    this.dragging ||=
+      Math.hypot(event.clientX - this.start.x, event.clientY - this.start.y) > TAP_SLOP_PX;
+  }
+
+  private lift(): number {
+    return this.dragging ? FINGER_LIFT_PX : 0;
   }
 }

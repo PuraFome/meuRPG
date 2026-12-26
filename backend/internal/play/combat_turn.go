@@ -143,7 +143,7 @@ func startTurn(ctx context.Context, c *combatTx, ids []string, round int32) erro
 	if err := c.svc.startOfTurnEffects(ctx, c, turn, round); err != nil {
 		return err
 	}
-	if err := setCurrent(ctx, c, ids[0], round); err != nil {
+	if err := setCurrent(ctx, c, ids[0], round, nil); err != nil {
 		return err
 	}
 	return c.svc.openStartFeatures(ctx, c, ids)
@@ -216,16 +216,16 @@ func (s *Service) startOfTurnEffects(ctx context.Context, c *combatTx, ids []str
 }
 
 // setCurrent saves where the combat is: the round and the member that the
-// stored current_combatant_id names, the first of the group on turn (the API's
-// current_combatant_id is worked out for each viewer from turn_state).
-func setCurrent(ctx context.Context, c *combatTx, id string, round int32) error {
+// stored current_combatant_id names, the first of the group on turn (the API's is
+// worked out for each viewer). sameTurnOf: the one replaced while the turn goes on.
+func setCurrent(ctx context.Context, c *combatTx, id string, round int32, sameTurnOf *string) error {
 	var cur *string
 	if id != "" {
 		cur = &id
 	}
 	var err error
 	if c.enc, err = c.q.SetEncounterState(ctx, playdb.SetEncounterStateParams{
-		ID: c.enc.ID, Status: statusActive, Round: round, CurrentCombatantID: cur, StartedAt: c.enc.StartedAt,
+		ID: c.enc.ID, Status: statusActive, Round: round, CurrentCombatantID: cur, StartedAt: c.enc.StartedAt, SameTurnOf: sameTurnOf,
 	}); err != nil {
 		return fmt.Errorf("pass the turn: %w", err)
 	}
@@ -262,14 +262,14 @@ func leaveTurn(ctx context.Context, c *combatTx, cs []playdb.Combatant, who play
 	}
 	if acting := othersActing(cs, who.ID); len(acting) > 0 {
 		// The group's turn goes on without it.
-		return false, setCurrent(ctx, c, acting[0], c.enc.Round)
+		return false, setCurrent(ctx, c, acting[0], c.enc.Round, c.enc.CurrentCombatantID)
 	}
 	next, newRound, ok := nextTurnGroup(cs, who.ID, who.ID)
 	if !ok {
 		if err := c.q.ClearCombatTurns(ctx, c.enc.ID); err != nil {
 			return false, fmt.Errorf("clear the turn: %w", err)
 		}
-		return true, setCurrent(ctx, c, "", c.enc.Round)
+		return true, setCurrent(ctx, c, "", c.enc.Round, nil)
 	}
 	round := c.enc.Round
 	if newRound {

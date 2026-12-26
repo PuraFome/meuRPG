@@ -19,7 +19,6 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
-	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
 // Effects that last (RN-22, SRD 5.1: "Conditions", "Duration", "Concentration"): a
@@ -62,6 +61,7 @@ const (
 	endCasterLeft    = "caster_left"     // internal: the caster left or died; the log keeps it as endLeft
 	endIncapacitated = "incapacitated"   // the caster was incapacitated: no concentration
 	endUsed          = "used"            // a roll spent it (Guidance, Resistance), or the bearer's attack or cast ended it (Invisibility)
+	endLeftArea      = "left_area"       // the creature left the area that held it (Web)
 )
 
 // lastingEvent is the payload of an effect's event: keys, ids and numbers, never a name
@@ -567,26 +567,6 @@ func (s *Service) refreshMageArmor(ctx context.Context, c *combatTx, cs []playdb
 	return nil
 }
 
-// casting is the rows of one casting of an effect: they share a group and a source key.
-type casting struct {
-	key, group string
-	rows       []playdb.CombatantState
-}
-
-// castingsOf groups rows by casting, in the order of their first rows.
-func castingsOf(rows []playdb.CombatantState) []*casting {
-	var castings []*casting
-	for _, st := range rows {
-		i := slices.IndexFunc(castings, func(k *casting) bool { return k.group == conv.OrZero(st.GroupID) && k.key == conv.OrZero(st.SourceKey) })
-		if i < 0 {
-			castings = append(castings, &casting{key: conv.OrZero(st.SourceKey), group: conv.OrZero(st.GroupID)})
-			i = len(castings) - 1
-		}
-		castings[i].rows = append(castings[i].rows, st)
-	}
-	return castings
-}
-
 // endEffectRows ends effects: it closes the saving throws they ask, takes the rows away,
 // gives what follows (the lethargy a Velocidade leaves, the web that burns away freeing
 // its prisoners), writes a line for each casting that ended and works out what the
@@ -604,7 +584,7 @@ func (s *Service) endEffectRows(ctx context.Context, c *combatTx, cs []playdb.Co
 		reason = endLeft // the log and the windows know one reason for a leaver
 	}
 	touched := map[string]bool{}
-	for _, k := range castingsOf(rows) {
+	for _, k := range castingsOf(rows, reason == endLeftArea) { // who reads of one that left is its own: a line each
 		if err := s.endCasting(ctx, c, cs, content, k, reason, followUp, touched); err != nil {
 			return err
 		}
@@ -636,14 +616,16 @@ func (s *Service) endCasting(ctx context.Context, c *combatTx, cs []playdb.Comba
 		return err
 	}
 	first := k.rows[0]
-	hidden := s.effectHiddenFrom(first, targetsOf(cs, targets))
+	on := targetsOf(cs, targets)
+	// That a creature outside the party left an area is the master's alone: no player's line, number or delta moves with it.
+	hidden := s.effectHiddenFrom(first, on) || reason == endLeftArea && !slices.ContainsFunc(on, inParty)
 	unused, err := endedUnused(ctx, c, k.rows)
 	if err != nil {
 		return err
 	}
 	line, err := insertEventID(ctx, c, eventLastingEnded, &c.actorUserID, nil, actionEvent{
 		Round: c.enc.Round, Secret: hidden, Actor: conv.OrZero(first.SourceID), Target: targets[0],
-		Lasting: &lastingEvent{Key: k.key, Change: "ended", Targets: targets, Reason: reason, Effects: ids, OwnerOnly: first.Audience != audienceAll, Unused: unused},
+		Lasting: &lastingEvent{Key: k.key, Change: "ended", Targets: targets, Reason: reason, Effects: ids, OwnerOnly: first.Audience != audienceAll || reason == endLeftArea, Unused: unused}, // who left, of the party, is told to its player alone
 	})
 	if err != nil {
 		return err
@@ -702,7 +684,7 @@ func (s *Service) afterEffectEnded(ctx context.Context, c *combatTx, cs []playdb
 	if !ok {
 		return nil
 	}
-	if reason == endLeft || reason == endReplaced {
+	if reason == endLeft || reason == endReplaced || reason == endLeftArea {
 		return nil
 	}
 	for _, st := range rows {
@@ -862,14 +844,6 @@ func (s *Service) endConcentrationEffects(ctx context.Context, c *combatTx, cast
 // one that never was (RN-10).
 func errEffectNotFound() error {
 	return connect.NewError(connect.CodeNotFound, errors.New("effect not found"))
-}
-
-// windowReasonOf is how a window closes when its effect ended for the reason.
-func windowReasonOf(reason string) reaction.Reason {
-	if reason == endConcentration || reason == endIncapacitated {
-		return reaction.ReasonCasterLostConcentration
-	}
-	return reaction.ReasonEffectEnded
 }
 
 // abilitiesOfKind are the abilities the effects on a combatant give through the modifiers of the kind.
