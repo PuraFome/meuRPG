@@ -110,20 +110,31 @@ func TestWritesGoThroughTheFunnel(t *testing.T) {
 	keys, decls, files := sessionWriteFound(t, os.DirFS(backendRoot), sessionWriteGroups(playSubjects))
 	found := map[string]string{}
 	for _, k := range keys {
-		if strings.HasSuffix(k, autocommitSuffix) {
-			found[k] = fmt.Sprintf("%q writes with a Queries that has no WithTx: the write commits on its own, outside any transaction "+
-				"and outside the funnel: call it on s.queries.WithTx(tx) inside Service.tx, or list the function in "+
-				"sessionwrite_exceptions.txt (# permanent: <reason> if it never touches session state)", k)
-			continue
-		}
-		found[k] = fmt.Sprintf("%q writes in a transaction outside the funnel: use Service.tx (internal/play/hints.go) "+
-			"and collect the hints with h.tell, or list the function in sessionwrite_exceptions.txt "+
-			"(# permanent: <reason> if it never touches session state)", k)
+		found[k] = writeProblem(k)
 	}
 	failProblems(t, compareExceptions("sessionwrite_exceptions.txt", parseExceptions(sessionWriteExceptions), found))
 	failProblems(t, hostExceptionProblems("sessionwrite_exceptions.txt", sessionWriteExceptions, decls))
 	work, permanent := countExceptions(sessionWriteExceptions)
 	t.Logf("%d non-test Go files checked; %d known exceptions: %d in the work queue, %d permanent", files, len(found), work, permanent)
+}
+
+// writeProblem returns the message for the key of a function that writes outside the funnel. It names the funnel that the
+// author can call: a subject (the package of the key) reaches it through play/seam only.
+func writeProblem(key string) string {
+	pkg, _, _ := strings.Cut(key, " ")
+	_, subject := playSubjects[pkg]
+	bound, funnel := "s.queries.WithTx(tx) inside Service.tx", "Service.tx (internal/play/hints.go) and collect the hints with h.tell"
+	if subject {
+		bound = "s.Queries().WithTx(tx) inside TxOpen or TxOrNone"
+		funnel = "TxOpen or TxOrNone of play/seam and collect the hints with h.Touch and h.After"
+	}
+	if strings.HasSuffix(key, autocommitSuffix) {
+		return fmt.Sprintf("%q writes with a Queries that has no WithTx: the write commits on its own, outside any transaction "+
+			"and outside the funnel: call it on %s, or list the function in "+
+			"sessionwrite_exceptions.txt (# permanent: <reason> if it never touches session state)", key, bound)
+	}
+	return fmt.Sprintf("%q writes in a transaction outside the funnel: use %s, or list the function in "+
+		"sessionwrite_exceptions.txt (# permanent: <reason> if it never touches session state)", key, funnel)
 }
 
 // sessionWriteFound reads each group of root as one and returns the keys of sessionWriteKeys, the function declarations by
@@ -990,6 +1001,37 @@ func TestSessionWriteGroups(t *testing.T) {
 	want := []string{"play a.go (*Service).F", "talk a.go F", "talk a.go G"}
 	if files != 7 || !slices.Equal(keys, want) {
 		t.Errorf("sessionWriteFound = %d files, keys %q, want 7 files and %q", files, keys, want)
+	}
+}
+
+// TestWriteProblem pins the names that each message gives the author: a subject cannot call play's own funnel.
+func TestWriteProblem(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		key       string
+		want, not []string
+	}{
+		{"play a.go (*Service).F", []string{"Service.tx", "h.tell"}, []string{"TxOpen"}},
+		{"play a.go (*Service).F" + autocommitSuffix, []string{"s.queries.WithTx(tx) inside Service.tx"}, []string{"TxOpen"}},
+		{"conversation a.go (*Service).F", []string{"TxOpen or TxOrNone", "h.Touch", "h.After"}, []string{"Service.tx", "h.tell"}},
+		{
+			"conversation a.go (*Service).F" + autocommitSuffix,
+			[]string{"s.Queries().WithTx(tx) inside TxOpen or TxOrNone"},
+			[]string{"Service.tx", "s.queries"},
+		},
+	}
+	for _, c := range cases {
+		got := writeProblem(c.key)
+		for _, w := range c.want {
+			if !strings.Contains(got, w) {
+				t.Errorf("writeProblem(%q) = %q, want it to name %q", c.key, got, w)
+			}
+		}
+		for _, n := range c.not {
+			if strings.Contains(got, n) {
+				t.Errorf("writeProblem(%q) = %q, want it not to name %q", c.key, got, n)
+			}
+		}
 	}
 }
 

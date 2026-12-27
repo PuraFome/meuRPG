@@ -675,7 +675,7 @@ func playPackageDirs(t *testing.T, root fs.FS) []string {
 func TestPlaySubjectRule(t *testing.T) {
 	t.Parallel()
 	lists := playLists{
-		subjects: map[string][]string{"talk": {"voice"}, "rolls": {}},
+		subjects: map[string][]string{"talk": {"voice"}, "rolls": {"talk"}},
 		logic:    map[string][]string{"words": {}, "bad": {"seam", "talk"}},
 		seams:    []string{"link", "seam"},
 	}
