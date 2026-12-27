@@ -417,6 +417,8 @@ func TestPassFavorRetries(t *testing.T) {
 	}
 	_, err = f.askAs(f.caio, f.toren.GetId(), f.bri.GetId(), key)
 	wantCode(t, "the key for another receiver", err, connect.CodeInvalidArgument)
+	_, err = f.askAs(f.ana, f.toren.GetId(), f.pens.GetId(), key)
+	wantKeyReused(t, "another player's PassFavor with the key", err)
 	f.wantSame(t, "the key reused", w)
 }
 
@@ -734,6 +736,12 @@ func TestCancelFavorPass(t *testing.T) {
 	_, err = f.answer(p.GetId(), true)
 	wantFavorBlocked(t, "an accept of a canceled pass", err, blockedPassClosed)
 	f.wantSame(t, "the later calls", after)
+	// Toren's new player has no character: a member has one living character.
+	nova := f.h.newUser("Nova")
+	f.h.join(f.master, f.campaignID, nova)
+	f.h.giveCharacter(t, f.toren.GetId(), nova)
+	_, err = f.cancelAs(nova, p.GetId(), key)
+	wantKeyReused(t, "the new player's CancelFavorPass with the key", err)
 }
 
 // Of an accept and a cancel at once exactly one wins, and the world agrees with the winner.

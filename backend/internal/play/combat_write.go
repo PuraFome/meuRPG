@@ -1222,15 +1222,12 @@ func errCombatantNotFound() error {
 // EncounterBlocked detail that tells the app why. edit fills the detail's
 // extra fields.
 func errEncounter(reason playv1.EncounterBlockedReason, msg string, edit ...func(*playv1.EncounterBlocked)) error {
-	err := connect.NewError(connect.CodeFailedPrecondition, errors.New(msg))
 	blocked := &playv1.EncounterBlocked{Reason: reason}
 	for _, e := range edit {
 		e(blocked)
 	}
-	if detail, detailErr := connect.NewErrorDetail(blocked); detailErr == nil {
-		err.AddDetail(detail)
-	}
-	return err
+	detail, _ := connect.NewErrorDetail(blocked)
+	return blockedError(msg, detail)
 }
 
 // findCombatant returns the combatant with the ID, or `not_found`; for a

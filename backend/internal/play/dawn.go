@@ -3,10 +3,8 @@ package play
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -83,11 +81,11 @@ func (s *Service) Dawn(ctx context.Context, req *connect.Request[playv1.DawnRequ
 	if err != nil {
 		return nil, err
 	}
-	key, err := uuid.Parse(req.Msg.GetIdempotencyKey())
+	key, err := parseKey(req.Msg.GetIdempotencyKey())
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("idempotency_key must be a UUID"))
+		return nil, err
 	}
-	call := chargeCall{m: m, keyText: key.String(), hash: idem.Hash(req.Msg)}
+	call := keyedCall{m: m, keyText: key, hash: idem.Hash(req.Msg)}
 	var res *playv1.DawnResponse
 	repeated := false
 	err = s.txOpen(ctx, call.m.CampaignID, func(tx pgx.Tx, h *hints, session playdb.GameSession) error {
@@ -106,9 +104,9 @@ func (s *Service) Dawn(ctx context.Context, req *connect.Request[playv1.DawnRequ
 }
 
 // dawnTx is the transaction of Dawn (the session is locked): retry, the dawn, its events and the call's own.
-func (s *Service) dawnTx(ctx context.Context, tx pgx.Tx, h *hints, session playdb.GameSession, call chargeCall) (*playv1.DawnResponse, bool, error) {
+func (s *Service) dawnTx(ctx context.Context, tx pgx.Tx, h *hints, session playdb.GameSession, call keyedCall) (*playv1.DawnResponse, bool, error) {
 	q := s.queries.WithTx(tx)
-	done, again, err := eventByKey(ctx, q, session.ID, call.keyText, eventDawnTaken, call.hash)
+	done, again, err := eventByKey(ctx, q, session.ID, call.keyText, call.hash, eventDawnTaken)
 	if err != nil {
 		return nil, false, err
 	}
@@ -136,7 +134,7 @@ func (s *Service) dawnTx(ctx context.Context, tx pgx.Tx, h *hints, session playd
 
 // dawnAgain answers the retry of a key found stored: the items the first call restored, as they stand now, and the
 // hints the first call may have died before telling. It only reads, so it locks nothing.
-func (s *Service) dawnAgain(ctx context.Context, tx pgx.Tx, h *hints, call chargeCall, payload []byte) (*playv1.DawnResponse, error) {
+func (s *Service) dawnAgain(ctx context.Context, tx pgx.Tx, h *hints, call keyedCall, payload []byte) (*playv1.DawnResponse, error) {
 	var ev dawnEvent
 	if err := json.Unmarshal(payload, &ev); err != nil {
 		return nil, fmt.Errorf("read the dawn event: %w", err)

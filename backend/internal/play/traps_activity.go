@@ -26,8 +26,7 @@ import (
 // characters do not know (a trap that fired is public; a search line names only what
 // that search found for its own character).
 
-// creatureLabels names the creatures a firing caught outside a combat (their owner's free text, read now and never
-// kept in the event: docs/privacy.md), by creature ID.
+// creatureLabels names the creatures a firing caught outside a combat, by creature ID.
 func (s *Service) creatureLabels(ctx context.Context, campaignID string, caught []trapCaughtEvent) (map[string]string, error) {
 	var owners []string
 	for _, cc := range caught {
@@ -35,14 +34,21 @@ func (s *Service) creatureLabels(ctx context.Context, campaignID string, caught 
 			owners = append(owners, cc.Character)
 		}
 	}
+	return s.creatureNames(ctx, campaignID, owners)
+}
+
+// creatureNames names the creatures of the owners, by creature ID. A creature dropped into a trap
+// is caught under its owner's character: its name is the owner's free text, read now and never
+// kept in the event (docs/privacy.md).
+func (s *Service) creatureNames(ctx context.Context, campaignID string, ownerIDs []string) (map[string]string, error) {
 	out := map[string]string{}
-	if len(owners) == 0 {
+	if len(ownerIDs) == 0 {
 		return out, nil
 	}
 	var found []link.Creature
 	err := db.InTx(ctx, s.pool, func(tx pgx.Tx) error {
 		var err error
-		found, err = s.roster.CharacterCreatures(ctx, tx, campaignID, slices.Compact(slices.Sorted(slices.Values(owners))))
+		found, err = s.roster.CharacterCreatures(ctx, tx, campaignID, slices.Compact(slices.Sorted(slices.Values(ownerIDs))))
 		return err
 	})
 	for _, c := range found {
@@ -239,7 +245,7 @@ func (refs *activityRefs) addFiring(tr *trapFireEvent) {
 // resolveActivity reads the names and the damage statuses the lines name.
 func (s *Service) resolveActivity(ctx context.Context, campaignID string, lines []*activityLine) (activityFacts, error) {
 	refs := refsOf(lines)
-	f := activityFacts{trapNames: map[string]string{}, names: map[string]string{}, creatureNames: map[string]string{}}
+	f := activityFacts{trapNames: map[string]string{}, names: map[string]string{}}
 	var err error
 	if s.traps != nil && len(refs.points)+len(refs.found) > 0 {
 		all := slices.Compact(slices.Sorted(slices.Values(append(slices.Clone(refs.points), refs.found...))))
@@ -256,35 +262,13 @@ func (s *Service) resolveActivity(ctx context.Context, campaignID string, lines 
 			f.names[c.ID] = c.Name
 		}
 	}
-	if err := s.readCreatureNames(ctx, campaignID, refs.owners, f.creatureNames); err != nil {
-		return f, err
+	if f.creatureNames, err = s.creatureNames(ctx, campaignID, refs.owners); err != nil {
+		return f, s.dbError(ctx, "read the creatures' names", err)
 	}
 	if f.statuses, f.applied, err = s.readTrapDamageStatuses(ctx, refs.damages); err != nil {
 		return f, err
 	}
 	return f, nil
-}
-
-// readCreatureNames fills out with the names of the creatures of the owners. A creature dropped
-// into a trap is caught under its owner's character: its name is the owner's free text, read now
-// and never kept in the event (docs/privacy.md).
-func (s *Service) readCreatureNames(ctx context.Context, campaignID string, ownerIDs []string, out map[string]string) error {
-	if len(ownerIDs) == 0 {
-		return nil
-	}
-	var found []link.Creature
-	err := db.InTx(ctx, s.pool, func(tx pgx.Tx) error {
-		var err error
-		found, err = s.roster.CharacterCreatures(ctx, tx, campaignID, slices.Compact(slices.Sorted(slices.Values(ownerIDs))))
-		return err
-	})
-	if err != nil {
-		return s.dbError(ctx, "read the creatures' names", err)
-	}
-	for _, c := range found {
-		out[c.ID] = c.Name
-	}
-	return nil
 }
 
 // damageStatusProto maps the status a trap damage is stored with.

@@ -241,3 +241,101 @@ func heldD20Of(h heldRoll) *playv1.DiceRoll {
 	roll.Rerolled = rerolledOf(h).Proto()
 	return roll
 }
+
+// lastRule tells whether a question asked last is asked for a roll, and whether the roller may be told it failed.
+type lastRule interface {
+	decide(face, total int) (ask, told bool)
+}
+
+// lastQuestion is a question asked last, on the result of a roll (Indomitable, Stroke of Luck), as it stands for one
+// roll and its roller. The two never meet in one roll.
+type lastQuestion struct {
+	kind questionKind
+	// name is the feature, in the words of the errors.
+	name string
+	// asked and answered are what the row says of the question.
+	asked, answered bool
+	// has says the roller has a use left; rule is read only then.
+	has  bool
+	rule lastRule
+	// ask writes the question in the roll and in its row.
+	ask func(ctx context.Context, h *heldRoll, told bool) error
+}
+
+func (ae answering) indomitableLast(h heldRoll) lastQuestion {
+	return lastQuestion{
+		kind: askIndomitable, name: "Indomitable", asked: h.IndomAsk, answered: h.IndomAnswerKey != nil, has: ae.st.Indom, rule: ae.spec.Save,
+		ask: func(ctx context.Context, h *heldRoll, told bool) error {
+			h.IndomAsk, h.IndomFailed = true, told
+			return ae.stores().askIndomitable(ctx, *h)
+		},
+	}
+}
+
+func (ae answering) strokeLast(h heldRoll) lastQuestion {
+	return lastQuestion{
+		kind: askStroke, name: "Stroke of Luck", asked: h.StrokeAsk, answered: h.StrokeAnswerKey != nil, has: ae.st.Stroke, rule: ae.spec.Stroke,
+		ask: func(ctx context.Context, h *heldRoll, told bool) error {
+			h.StrokeAsk, h.StrokeFailed = true, told
+			return ae.stores().askStroke(ctx, *h)
+		},
+	}
+}
+
+// asksAtOnce says the roll is held for the question as soon as it is rolled: the roller has a use, nothing else
+// waits for an answer first (no 1 for Lucky, no die, no reroll) and the roll failed (or the roller may not know).
+func (ae answering) asksAtOnce(q lastQuestion, roll d20Roll, luckyAt *int32) (ask, told bool) {
+	if luckyAt != nil || ae.st.Holds || !q.has || ae.rerollAt(roll, luckyAt) != nil {
+		return false, false
+	}
+	return q.rule.decide(roll.Value(), roll.Total)
+}
+
+// gateLastNext is what the gate does when the Lucky and die questions are answered and the roll would settle: when the
+// roll as it stands failed, with the die added, the question is asked and the roll stays open. The die answered with it
+// is kept on the row, since the roll is not closed. It answers false when the roll settles: it went well, nothing is
+// left to use, or the question itself is being answered.
+func (s *Service) gateLastNext(ctx context.Context, q lastQuestion, ae answering, h heldRoll, a heldReply, roll d20Roll, die *bonusUse) (gateResult, bool, error) {
+	if a.question == q.kind || q.answered {
+		return gateResult{}, false, nil
+	}
+	if q.asked { // the answer that asked it, again
+		return gateResult{Held: new(askedBy(h, ae.st))}, true, nil
+	}
+	if !q.has {
+		return gateResult{}, false, nil
+	}
+	total := roll.Total
+	if die != nil {
+		total += int(die.Face)
+	}
+	ask, told := q.rule.decide(roll.Value(), total)
+	if !ask {
+		return gateResult{}, false, nil
+	}
+	if a.die != nil {
+		if err := ae.spendDie(ctx, h, a.die); err != nil {
+			return gateResult{}, false, err
+		}
+	}
+	h.DieUsed = die
+	if a.question == askDie {
+		h.DieAnswerKey = &a.key
+	}
+	if err := q.ask(ctx, &h, told); err != nil {
+		return gateResult{}, false, fmt.Errorf("ask the %s question: %w", q.name, err)
+	}
+	if err := ae.stores().asked(ctx, ae.gateEnv, h); err != nil {
+		return gateResult{}, false, err
+	}
+	return gateResult{Held: new(askedBy(h, ae.st))}, true, nil
+}
+
+// gateLastAnswer applies the answer to a question asked last and settles the roll.
+func (s *Service) gateLastAnswer(ctx context.Context, q question, ae answering, h heldRoll, a heldReply) (gateResult, error) {
+	h, err := q.apply(ctx, ae, h, a)
+	if err != nil {
+		return gateResult{}, err
+	}
+	return s.gateSettle(ctx, ae, h, a)
+}

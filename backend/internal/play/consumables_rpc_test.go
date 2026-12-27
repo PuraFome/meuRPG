@@ -319,7 +319,9 @@ func TestADeadCharacterNeitherUsesNorReceivesAPotion(t *testing.T) {
 		wantChargeBlock(t, "the dead user", err, charactersv1.CharacterBlockedReason_CHARACTER_BLOCKED_REASON_CHARACTER_DEAD)
 	}
 	_, err := s.use(t, s.ana, s.pens, potionCommon, giveTo(s.toren))
-	wantChargeBlock(t, "the dead receiver", err, charactersv1.CharacterBlockedReason_CHARACTER_BLOCKED_REASON_CHARACTER_DEAD)
+	if b := wantChargeBlock(t, "the dead receiver", err, charactersv1.CharacterBlockedReason_CHARACTER_BLOCKED_REASON_CHARACTER_DEAD); b.GetCharacterId() != s.toren.GetId() {
+		t.Errorf("blocked character = %q, want the receiver", b.GetCharacterId())
+	}
 	if !s.holds(t, s.pens, potionCommon) {
 		t.Error("a potion given to the dead was spent")
 	}

@@ -77,7 +77,8 @@ func conditionFiles(t *testing.T, root string, dirs []string) []string {
 	return files
 }
 
-// conditionKey is the name of a file in conditionWriters: its base, after the subject's directory for a file of a subject.
+// conditionKey is the name of a file in conditionWriters: its base, after its directory for a file of a subject or of
+// play/seam.
 func conditionKey(file string) string {
 	if dir := filepath.Base(filepath.Dir(file)); dir != "play" {
 		return dir + "/" + filepath.Base(file)

@@ -233,7 +233,7 @@ func (s *Service) tickTableStates(ctx context.Context, c *combatTx, ids []string
 		return err
 	}
 	for _, id := range ids {
-		who, ok := findByID(cs, id)
+		who, ok := combatantByID(cs, id)
 		if !ok || who.Kind != kindPlayer {
 			continue
 		}

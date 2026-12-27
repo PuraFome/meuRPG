@@ -7,6 +7,7 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
 // Characterization of RollEffectSave and ResolveConcentrationSave: every refusal with its code and
@@ -395,5 +396,47 @@ func TestRollEffectSaveAfterDamageRollsWithAdvantage(t *testing.T) {
 	}
 	if r := res.GetResult(); r.GetD20() != 18 || r.GetTotal() != 18 || len(r.GetD20Faces()) != 2 || !r.GetSaved() || !r.GetEffectEnded() || r.GetTextPt() != "Riso Histérico acabou." || r.GetDc() != 10 {
 		t.Errorf("the result = %v, want the higher of 5 and 18 against the default DC 10, ending the laughter", r)
+	}
+}
+
+// An effect that ends closes the save it asked, and leaves the save of another effect open. The window keeps why:
+// Toren's effect is Brisa's concentration, which the master ends last, with its group.
+func TestEndingAnEffectClosesItsOwnSaveAlone(t *testing.T) {
+	t.Parallel()
+	a := newCasters(t)
+	e := a.closeFight(t)
+	a.mustAddEffect(t, e, holdPerson, []string{"Toren"}, func(r *playv1.AddLastingEffectRequest) {
+		a.rounds(t, 10, "Toren")(r)
+		r.CasterId = a.id(t, "Brisa")
+	})
+	a.mustAddEffect(t, e, holdPerson, []string{"Pensantus"}, a.rounds(t, 10, "Pensantus"))
+	a.passTo(t, e, "Toren")
+	if _, err := a.endTurnRaw(t, a.master, e, true); err != nil {
+		t.Fatalf("EndTurn() error = %v", err)
+	}
+	for _, c := range []struct {
+		label  string
+		scope  playv1.EffectEndScope
+		closes bool
+	}{
+		{"Pensantus", playv1.EffectEndScope_EFFECT_END_SCOPE_THIS, false},
+		{"Toren", playv1.EffectEndScope_EFFECT_END_SCOPE_CONCENTRATION_GROUP, true},
+	} {
+		held := a.effectsOf(t, e, c.label, holdPerson)
+		if len(held) != 1 {
+			t.Fatalf("%s's effects = %v, want Hold Person", c.label, held)
+		}
+		if _, err := a.master.lasting.EndLastingEffect(t.Context(), connect.NewRequest(&playv1.EndLastingEffectRequest{
+			CampaignId: a.campaignID, EncounterId: e.GetId(), IdempotencyKey: newKey(), EffectId: held[0].GetId(), Scope: c.scope,
+		})); err != nil {
+			t.Fatalf("EndLastingEffect(%s) error = %v", c.label, err)
+		}
+		if w := a.windowOf(t, a.caio, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE); (w == nil) != c.closes {
+			t.Errorf("after %s's effect ended, Toren's save = %v; want closed %v", c.label, w, c.closes)
+		}
+	}
+	var why string
+	if err := a.h.pool.QueryRow(t.Context(), `SELECT closed_reason FROM reaction_windows WHERE kind = $1`, string(reaction.EffectSave)).Scan(&why); err != nil || why != string(reaction.ReasonCasterLostConcentration) {
+		t.Errorf("the save closed as %q, %v; want %q", why, err, reaction.ReasonCasterLostConcentration)
 	}
 }

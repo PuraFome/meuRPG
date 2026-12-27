@@ -22,3 +22,18 @@ func TestBookCooldown(t *testing.T) {
 		t.Error("a nudge after the cooldown was refused")
 	}
 }
+
+func TestBookWaitOfItsOwn(t *testing.T) {
+	t.Parallel()
+	b := Book{Wait: 2 * time.Second}
+	at := time.Date(2026, 10, 11, 20, 0, 0, 0, time.UTC)
+	if !b.Take("a", at) {
+		t.Fatal("the first signal was refused")
+	}
+	if b.Take("a", at.Add(b.Wait-time.Millisecond)) {
+		t.Error("a signal inside the book's wait was allowed")
+	}
+	if !b.Take("a", at.Add(b.Wait)) {
+		t.Error("a signal after the book's wait, inside Cooldown, was refused")
+	}
+}

@@ -1,6 +1,7 @@
 package archtest
 
 import (
+	"cmp"
 	_ "embed"
 	"fmt"
 	"go/ast"
@@ -65,12 +66,13 @@ var sessionSentinels = []string{"send", "Send", "tellMembers", "publish", "touch
 //     else the method calls counts as for any function, so a decorator that also writes through a query of its own is
 //     still judged, and a forward under another name is followed as before. The embedded field is an interface declared in
 //     the package or a type of a package outside the group; an embedded struct of the package, and a type of a package of
-//     the group (a subject's embedded seam.Play), are followed by name. The adapter of seam.Play is in play, so it is
-//     read here; the roster and the images of the seam are followed by name too, but other modules implement them and
-//     that code is not read. An implementation outside the group is not read either, because it lives in a package this
-//     test does not scan (characters, which part 3 scans):
-//     what the callers of a delegation do with the number is pinned by the seq rows of the play package (hints_*_test.go),
-//     and that a caller is followed through the name the handler shares is a bonus of the by-name rule, not a guarantee;
+//     the group (a subject's embedded seam.Play), are followed by name. A package is known by the last element of its
+//     import path, under whatever name the file imports it. The adapter of seam.Play is in play, so it is read here. The
+//     roster and the images of the seam are implemented in other modules: the images in maps, which is read as a group of
+//     its own, so a call of them is not followed there, and the roster in a module that is not read. An implementation
+//     outside the group is not read: what the callers of a delegation do with the number is pinned by the seq rows
+//     of the play package (hints_*_test.go), and that a caller is followed through the name the handler shares is a bonus
+//     of the by-name rule, not a guarantee;
 //   - a call of a parameter of the enclosing function that has a function type counts as a write too (the closure
 //     that the caller passes in is not seen, so it is taken to write: changeRun, changeActions);
 //   - the call is followed through the group: a call of a name that is the name of a function or method declared in a
@@ -84,9 +86,11 @@ var sessionSentinels = []string{"send", "Send", "tellMembers", "publish", "touch
 //     sessiontell.Direct and the funnel's own collectors (an undo's, characters' localTold);
 //   - a writer query called on a Queries that has no WithTx in its chain is an autocommit write: it commits on its own, outside
 //     any transaction and so outside the funnel. The key is the function with the suffix " autocommit". The receiver is the
-//     "queries" field or another Queries field that nothing in the package binds with WithTx, the call of a method named
-//     Queries, or a local name assigned from one of them; s.queries.WithTx(tx).X(...) and q := s.queries.WithTx(tx) are not. The same exceptions file lists it, and
-//     only a "# permanent:" reason fits a write that never touches session state;
+//     "queries" field or another Queries field that nothing binds with WithTx where the field is seen (see below), the call of a
+//     method named Queries, or a local name assigned from one of them; s.queries.WithTx(tx).X(...) and q := s.queries.WithTx(tx) are not.
+//     An unexported field is its directory's. An exported one is every directory's of the group, and is bound when any of
+//     them binds it. The same exceptions file lists it, and only a "# permanent:" reason fits a write that never touches
+//     session state;
 //   - an exception whose reason starts with "host:" says the function runs inside its caller's
 //     transaction: the entry fails if the function takes no pgx.Tx parameter (or is not declared), so the reason cannot go stale.
 //
@@ -99,9 +103,7 @@ var sessionSentinels = []string{"send", "Send", "tellMembers", "publish", "touch
 //   - Begin on a field not named pool: only pool.Begin and x.pool.Begin (and their BeginTx) open a transaction;
 //   - closures passed as parameters or method values: a closure that is a method value, a field, a package-level function or
 //     a parameter of the enclosing function is not read (a literal that calls a parameter of function type is taken to write);
-//   - calls through interfaces or function values are not followed;
-//   - a package of the group is known by its name, so a forward to a type of play/seam imported under another name is
-//     not followed;
+//   - function values are not followed; a call through an interface is, by name, to a function of the group;
 //   - helpers matched by bare name across the group: a name that two functions share, in one directory or in two, is followed
 //     in both, which can list a site that only reads (list it, with the reason, or rename the helper);
 //   - a write by raw SQL in a string is seen only through the named queries (the txhints rule keeps hint_seq out of strings);
@@ -109,9 +111,8 @@ var sessionSentinels = []string{"send", "Send", "tellMembers", "publish", "touch
 //   - a sentinel is matched by its bare name: any x.send, x.Send, x.publish, x.touch or x.Touch call marks a writer, even if x is not a
 //     session stream;
 //   - the autocommit rule does not judge a Queries that arrives as a parameter or from a function's result other than that of a
-//     method named Queries (the caller binds it), and a Queries field name is bound for every struct of its directory once any literal or assignment there gives it a WithTx value;
-//   - a Queries field is known in its own directory only, so an autocommit write through an exported Queries field of
-//     another directory of the group is not seen;
+//     method named Queries (the caller binds it), and a Queries field name is bound for every struct of its directory (of the group,
+//     for an exported one) once any literal or assignment there gives it a WithTx value;
 //   - the host check proves a pgx.Tx parameter, not that the caller passes its own transaction or that the session row is locked.
 func TestWritesGoThroughTheFunnel(t *testing.T) {
 	keys, decls, files := sessionWriteFound(t, os.DirFS(backendRoot), sessionWriteGroups(playSubjects))
@@ -125,15 +126,19 @@ func TestWritesGoThroughTheFunnel(t *testing.T) {
 	t.Logf("%d non-test Go files checked; %d known exceptions: %d in the work queue, %d permanent", files, len(found), work, permanent)
 }
 
-// writeProblem returns the message for the key of a function that writes outside the funnel. For a subject (the package of
-// the key) it names what a subject can call, through play/seam; for any other package it names the funnel of play.
+// writeProblem returns the message for the key of a function that writes outside the funnel. For a subject or play/seam (the
+// package of the key) it names what that package can call, through seam.Play; for any other package it names the funnel of play.
 func writeProblem(key string) string {
 	pkg, _, _ := strings.Cut(key, " ")
 	_, subject := playSubjects[pkg]
 	bound, funnel := "s.queries.WithTx(tx) inside Service.tx", "Service.tx (internal/play/hints.go) and collect the hints with h.tell"
-	if subject {
+	switch {
+	case subject:
 		bound = "s.Queries().WithTx(tx) inside TxOpen or TxOrNone"
 		funnel = "TxOpen or TxOrNone of play/seam and collect the hints with h.Touch and h.After"
+	case pkg == "seam":
+		bound = "Play.Queries().WithTx(tx) inside Play.TxOpen or Play.TxOrNone"
+		funnel = "Play.TxOpen or Play.TxOrNone of the Play it is given and collect the hints with h.Touch and h.After"
 	}
 	if strings.HasSuffix(key, autocommitSuffix) {
 		return fmt.Sprintf("%q writes with a Queries that has no WithTx: the write commits on its own, outside any transaction "+
@@ -369,8 +374,8 @@ func sessionWriteKeys(srcs map[string][]byte, writers map[string]bool) ([]string
 	return keys, nil
 }
 
-// readDirectories does what is of one directory, whatever the group: it drops the pure delegations of each and returns
-// the unbound Queries fields of each.
+// readDirectories reads the files of a group by directory: it drops the pure delegations of each and returns the Queries
+// fields that each sees, its own unexported ones and the group's exported ones.
 func readDirectories(files []sessionFile) map[string]map[string]bool {
 	dirs := map[string][]sessionFile{}
 	for _, f := range files {
@@ -380,10 +385,16 @@ func readDirectories(files []sessionFile) map[string]map[string]bool {
 	for _, f := range files {
 		inGroup[f.ast.Name.Name] = true
 	}
+	ofGroup := queriesFields(files)
 	fields := map[string]map[string]bool{}
 	for dir, own := range dirs {
 		dropDelegations(own, inGroup)
 		fields[dir] = queriesFields(own)
+		for name, unbound := range ofGroup {
+			if ast.IsExported(name) {
+				fields[dir][name] = unbound
+			}
+		}
 	}
 	return fields
 }
@@ -391,7 +402,7 @@ func readDirectories(files []sessionFile) map[string]map[string]bool {
 // autocommitSuffix ends the key of a function that writes on a *db.Queries that is not bound to a transaction.
 const autocommitSuffix = " autocommit"
 
-// queriesFields returns the names of the struct fields of one directory whose type is a Queries of any package
+// queriesFields returns the names of the struct fields of the files whose type is a Queries of any package
 // (*db.Queries, *playdb.Queries) and that are never given a value from a WithTx call (a keyed literal field: v or an
 // assignment x.field = v): a call of a writer query on one of them has no transaction. The service's own field (queries) is
 // one; the field of a struct that a transaction builds around s.queries.WithTx(tx) is not.
@@ -561,15 +572,27 @@ func embeddedFields(files []sessionFile, ifaces, inGroup map[string]bool) map[st
 	for _, f := range files {
 		for _, decl := range f.ast.Decls {
 			if gd, ok := decl.(*ast.GenDecl); ok {
-				recordEmbeddedIn(embedded, ifaces, inGroup, gd)
+				recordEmbeddedIn(embedded, ifaces, inGroup, importAliases(f.ast), gd)
 			}
 		}
 	}
 	return embedded
 }
 
+// importAliases maps each name the file gives an import to the last element of the import's path: for a package of a group,
+// its name there.
+func importAliases(f *ast.File) map[string]string {
+	out := map[string]string{}
+	for _, imp := range f.Imports {
+		if imp.Name != nil {
+			out[imp.Name.Name] = path.Base(strings.Trim(imp.Path.Value, `"`))
+		}
+	}
+	return out
+}
+
 // recordEmbeddedIn records the embedded fields of the struct types the declaration gd declares.
-func recordEmbeddedIn(embedded map[string]map[string]bool, ifaces, inGroup map[string]bool, gd *ast.GenDecl) {
+func recordEmbeddedIn(embedded map[string]map[string]bool, ifaces, inGroup map[string]bool, aliases map[string]string, gd *ast.GenDecl) {
 	for _, spec := range gd.Specs {
 		ts, ok := spec.(*ast.TypeSpec)
 		if !ok {
@@ -579,18 +602,20 @@ func recordEmbeddedIn(embedded map[string]map[string]bool, ifaces, inGroup map[s
 		if !ok {
 			continue
 		}
-		recordEmbedded(embedded, ifaces, inGroup, ts.Name.Name, st)
+		recordEmbedded(embedded, ifaces, inGroup, aliases, ts.Name.Name, st)
 	}
 }
 
 // recordEmbedded adds to embedded the fields that the struct st (the type typeName) embeds and that count.
-func recordEmbedded(embedded map[string]map[string]bool, ifaces, inGroup map[string]bool, typeName string, st *ast.StructType) {
+func recordEmbedded(embedded map[string]map[string]bool, ifaces, inGroup map[string]bool, aliases map[string]string,
+	typeName string, st *ast.StructType,
+) {
 	for _, fld := range st.Fields.List {
 		if len(fld.Names) != 0 {
 			continue
 		}
 		name, pkg := embeddedFieldName(fld)
-		outside := pkg != "" && !inGroup[pkg]
+		outside := pkg != "" && !inGroup[cmp.Or(aliases[pkg], pkg)]
 		if name != "" && (outside || (pkg == "" && ifaces[name])) {
 			if embedded[typeName] == nil {
 				embedded[typeName] = map[string]bool{}
@@ -1026,7 +1051,61 @@ func TestSessionWriteGroups(t *testing.T) {
 	}
 }
 
-// TestWriteProblem pins the names that each message gives the author: a subject cannot call play's own funnel.
+// TestSessionWriteGroupNames reads trees of the three groups and pins what is known across the directories of play's group: an
+// exported Queries field, and not an unexported one; and a package imported under another name.
+func TestSessionWriteGroupNames(t *testing.T) {
+	t.Parallel()
+	const hold = "package play\ntype Hold struct{ Q *playdb.Queries }\n"
+	cases := []struct {
+		name       string
+		play, talk string
+		want       []string
+	}{
+		{
+			"an exported Queries field is known in another directory",
+			hold,
+			"func (s *Service) F(c C) error { return s.hold.Q.UpdateThing(c, p) }",
+			[]string{"talk a.go (*Service).F" + autocommitSuffix},
+		},
+		{
+			"an exported Queries field that another directory binds is not autocommit",
+			hold + "func (h *Hold) save(c C) error { return h.Q.UpdateThing(c, p) }",
+			"func (s *Service) f(c C, tx pgx.Tx) { use(&play.Hold{Q: s.queries.WithTx(tx)}) }",
+			nil,
+		},
+		{
+			"an unexported Queries field is its directory's",
+			"package play\ntype hold struct{ q *playdb.Queries }",
+			"func (s *Service) F(c C) error { return s.hold.q.UpdateThing(c, p) }",
+			nil,
+		},
+		{
+			"a forward to the seam imported under another name is followed",
+			"package play\nfunc (p subjectSeam) Prepare(c C, q *playdb.Queries) error { return q.UpdateThing(c) }",
+			"import theseam \"example.com/internal/play/seam\"\ntype Service struct{ theseam.Play }\n" +
+				"func (s *Service) Prepare(c C) error { return db.InTx(c, p, func(tx pgx.Tx) error { return s.Play.Prepare(c, s.Queries().WithTx(tx)) }) }",
+			[]string{"talk a.go (*Service).Prepare"},
+		},
+	}
+	for _, c := range cases {
+		root := fstest.MapFS{
+			"internal/play/queries.sql":      {Data: []byte("-- name: UpdateThing :exec\nUPDATE t SET a = 1;")},
+			"internal/play/a.go":             {Data: []byte(c.play)},
+			"internal/play/talk/a.go":        {Data: []byte("package talk\n" + c.talk)},
+			"internal/play/seam/seam.go":     {Data: []byte("package seam")},
+			"internal/maps/a.go":             {Data: []byte("package maps")},
+			"internal/maps/queries.sql":      {Data: []byte("-- name: UpdateMap :exec\nUPDATE m SET a = 1;")},
+			"internal/progression/a.go":      {Data: []byte("package progression")},
+			"internal/progression/query.sql": {Data: []byte("-- name: UpdateXP :exec\nUPDATE x SET a = 1;")},
+		}
+		keys, _, _ := sessionWriteFound(t, root, sessionWriteGroups(map[string][]string{"talk": nil}))
+		if !slices.Equal(keys, c.want) {
+			t.Errorf("%s: keys %q, want %q", c.name, keys, c.want)
+		}
+	}
+}
+
+// TestWriteProblem pins the names that each message gives the author: neither a subject nor play/seam can call play's own funnel.
 func TestWriteProblem(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -1040,6 +1119,12 @@ func TestWriteProblem(t *testing.T) {
 			"conversation a.go (*Service).F" + autocommitSuffix,
 			[]string{"s.Queries().WithTx(tx) inside TxOpen or TxOrNone"},
 			[]string{"Service.tx", "s.queries"},
+		},
+		{"seam seam.go F", []string{"Play.TxOpen or Play.TxOrNone", "h.Touch", "h.After"}, []string{"Service.tx", "h.tell"}},
+		{
+			"seam seam.go F" + autocommitSuffix,
+			[]string{"Play.Queries().WithTx(tx) inside Play.TxOpen or Play.TxOrNone"},
+			[]string{"Service.tx", "s.queries", "s.Queries"},
 		},
 	}
 	for _, c := range cases {

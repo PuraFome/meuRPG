@@ -45,7 +45,8 @@ func parseLastingInput(msg *playv1.AddLastingEffectRequest) (lastingInput, error
 	if in.encounterID, err = parseCombatID(msg.GetEncounterId(), "encounter"); err != nil {
 		return in, err
 	}
-	if in.targetIDs, err = parseTargetIDs(msg.GetTargetIds()); err != nil {
+	target := func(raw string) (string, error) { return parseCombatID(raw, "combatant") }
+	if in.targetIDs, err = effectIDs(msg.GetTargetIds(), "target_ids", "combatant", target); err != nil {
 		return in, err
 	}
 	if raw := msg.GetCasterId(); raw != "" {
@@ -59,19 +60,19 @@ func parseLastingInput(msg *playv1.AddLastingEffectRequest) (lastingInput, error
 	return in, checkEffectLabel(msg.GetPlayerLabel())
 }
 
-// parseTargetIDs reads the targets: one to ten combatants, none twice.
-func parseTargetIDs(raw []string) ([]string, error) {
+// effectIDs reads who an effect goes on, from the request's field: one to ten, none twice. read reads one ID and refuses it.
+func effectIDs(raw []string, field, one string, read func(string) (string, error)) ([]string, error) {
 	if n := len(raw); n < 1 || n > maxEffectTargets {
-		return nil, errInvalidEffect("target_ids must have 1 to 10 combatants")
+		return nil, errInvalidEffect(field + " must have 1 to 10 " + one + "s")
 	}
 	var ids []string
 	for _, r := range raw {
-		id, err := parseCombatID(r, "combatant")
+		id, err := read(r)
 		if err != nil {
 			return nil, err
 		}
 		if slices.Contains(ids, id) {
-			return nil, errInvalidEffect("target_ids repeats a combatant")
+			return nil, errInvalidEffect(field + " repeats a " + one)
 		}
 		ids = append(ids, id)
 	}

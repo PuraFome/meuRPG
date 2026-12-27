@@ -100,15 +100,12 @@ func readCastEvent(payload []byte) (castEvent, error) {
 // errCasting is CastingService's failed_precondition, with the CastingBlocked detail
 // that tells the app why.
 func errCasting(reason playv1.CastingBlockedReason, msg string, edit ...func(*playv1.CastingBlocked)) error {
-	err := connect.NewError(connect.CodeFailedPrecondition, errors.New(msg))
 	blocked := &playv1.CastingBlocked{Reason: reason}
 	for _, e := range edit {
 		e(blocked)
 	}
-	if detail, detailErr := connect.NewErrorDetail(blocked); detailErr == nil {
-		err.AddDetail(detail)
-	}
-	return err
+	detail, _ := connect.NewErrorDetail(blocked)
+	return blockedError(msg, detail)
 }
 
 func errCastNotFound() error {

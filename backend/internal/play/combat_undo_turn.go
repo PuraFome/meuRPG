@@ -191,10 +191,5 @@ func (u *undoer) channelBack(ctx context.Context, ch *channelEvent) error {
 			return err
 		}
 	}
-	for _, id := range ch.Effects {
-		if err := u.c.q.DeleteLastingEffect(ctx, id); err != nil {
-			return fmt.Errorf("take the turned effect away: %w", err)
-		}
-	}
-	return u.s.refreshCombatants(ctx, u.c, ch.Targets...)
+	return u.takeEffectsAway(ctx, ch.Effects, ch.Targets...)
 }
