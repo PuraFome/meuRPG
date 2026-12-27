@@ -82,7 +82,7 @@ The combat, casting, wild shape, familiar sight, trap and puzzle calls are descr
 
 ## Subpackages
 
-The package `play` itself is capped in size (`.github/play-cap`, [CI](../../ci.md#the-play-size-cap)).
+The package `play` itself is capped in size, and so is its total with every package below it (`.github/play-cap`, [CI](../../ci.md#the-play-size-cap)).
 The packages under `internal/play` are of three kinds:
 
 | Kind | What it is | What it may import of `play` | Why |
@@ -107,10 +107,10 @@ Every kind also follows [the module boundaries](../overview.md#module-boundaries
 
 | Package | Holds | Its row |
 | --- | --- | --- |
-| `play/conversation` | [The conversation of the scene](live-session.md#the-conversation-of-the-scene): the lines of a session, who reads each one, their voice and the master's typing hint | `play/voice` |
+| `play/conversation` | [The conversation of the scene](live-session.md#the-conversation-of-the-scene): the lines of a session, who reads each one, their voice and the master's typing hint | `play/voice`, `play/nudge` |
 
 A subject may import `pgx` and Connect, because it runs its own queries and serves its own calls.
-It has no subpackages: the checks on publishing, hints, writes and conditions read only the files directly in `play`, in each subject and in `play/seam`.
+It has no subpackages: under `internal/play`, the checks on publishing, hints, writes and conditions read only the files directly in `play`, in each subject and in `play/seam`.
 
 A subject takes from `play` what `seam.Play` gives: the queries, the logger, the clock, the roster, the campaign's images, the transactions of the write funnel (`TxOpen`, `TxOrNone`), `Send`, the mapping of database errors and the preparation of a shown image.
 `play` also hands a subject its own state at `New` (for the conversation, `conversation.MessageDeps`).
@@ -121,7 +121,6 @@ A subject takes from `play` what `seam.Play` gives: the queries, the logger, the
 - The calls of `PlayService` stay methods of `play.Service`, which pass on to the subject.
 
 A new subject is a directory under `internal/play` with a row in `playSubjects` of `backend/internal/archtest/boundaries_test.go`, naming the other `play` packages it imports.
-`play` builds it in its `New` with the adapter and the subject's own state (`conversation.MessageDeps` for the conversation).
 `TestPlaySubpackagesStayBelowPlay` fails for a directory in no list, and `TestPlaySubjectsStayApart` for a row with no package, an import its row does not allow and a subpackage of a subject.
 
 ### Logic packages
@@ -161,7 +160,7 @@ Logic that needs no store, no transport and no `Service` lives in a logic packag
 | `play/traprolls` | What a fired trap does to the creatures it caught, over plain values: its attacks, its damage and each saving throw with the modes, the Lucky reroll and the floor, from dice the caller gives (generic over the die an effect adds to a save) |
 | `play/critdice` | The extra weapon dice Brutal Critical and Savage Attacks add to a critical hit, and the name the damage line writes for them |
 | `play/favorwords` | The words of the combat log's lines about the Inspiration (RN-43), for the master, the giver and the receiver |
-| `play/nudge` | When each character was last nudged by the master, in memory, with the cooldown between two nudges |
+| `play/nudge` | When each character was last nudged, and each campaign's master last signaled typing, in memory, with the cooldown between two signals |
 | `play/rollbonus` | The fixed bonuses effects add to a roll: their sum and the sources of the roll that show them, hidden from a viewer who may not know them |
 | `play/latejoin` | What the undo of a running fight's entry and initiative keeps, as plain values, what the rolls there left about the first turns and the place of a combatant and of the turn in the order |
 | `play/loglines` | What the kind of a combat log line says, over plain values: who reads it, when the master acted for a player and its round group |

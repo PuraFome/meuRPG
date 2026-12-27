@@ -516,6 +516,11 @@ func TestSearchForTrapsRetries(t *testing.T) {
 	wantRefusal(t, "the key with another skill", err, connect.CodeInvalidArgument, searchKeyReused)
 	_, err = call(14, 18, investigation)
 	wantRefusal(t, "the key with another roll", err, connect.CodeInvalidArgument, searchKeyReused)
+	_, err = r.trapSearchCall(t, r.caio, func(q *playv1.SearchForTrapsRequest) {
+		trapSearchFaces(investigation, 15, 18)(q)
+		q.IdempotencyKey = key
+	})
+	wantKeyReused(t, "another player's SearchForTraps with the key", err)
 	if n := r.eventCount(t, "trap_searched"); n != 1 {
 		t.Errorf("trap_searched events = %d, want the refusals to add none", n)
 	}

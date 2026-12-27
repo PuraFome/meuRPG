@@ -205,13 +205,13 @@ func (s *Service) answerDismount(ctx context.Context, c *combatTx, w playdb.Reac
 	return nil
 }
 
-// dismountWait adds a rider's dismount to the line the caller reads: the master reads every one, a player only the character they
-// see sit on a mount they see. A hidden mount or rider makes the wait the master's (RN-10), and so does a creature's.
-func (wv *windowView) dismountWait(w playdb.ReactionWindow, reactor *playdb.Combatant, answers bool, wait *reaction.Wait) {
+// riderWait adds a rider's window of a mount to the line the caller reads, under names: the master reads every one, a player only
+// the character they see sit on a mount they see. A hidden mount or rider makes the wait the master's (RN-10), and so does a creature's.
+func (wv *windowView) riderWait(w playdb.ReactionWindow, reactor *playdb.Combatant, answers bool, names *[]string, wait *reaction.Wait) {
 	player := reactor != nil && reactor.Kind == kindPlayer
 	if wv.v.master {
 		if player {
-			wait.Reactors = append(wait.Reactors, reactor.Label)
+			*names = append(*names, reactor.Label)
 		} else {
 			wait.Self = true
 		}
@@ -222,7 +222,7 @@ func (wv *windowView) dismountWait(w playdb.ReactionWindow, reactor *playdb.Comb
 	}
 	mount, known := wv.byID[windowTriggerOf(w).Target]
 	if player && wv.v.sees(*reactor) && known && wv.v.sees(mount) {
-		wait.Reactors = append(wait.Reactors, reactor.Label)
+		*names = append(*names, reactor.Label)
 		return
 	}
 	wait.Master = true

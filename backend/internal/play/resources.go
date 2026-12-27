@@ -74,18 +74,25 @@ type RestKeeper interface {
 	UndoSpendSpellSlot(ctx context.Context, tx pgx.Tx, campaignID, characterID string, level int) (*playv1.CharacterVitals, error)
 }
 
+// blockedError is a failed_precondition with the words msg and the detail that tells the app why, when there is one. The caller
+// builds the detail from a literal of its message, so archtest can read its type.
+func blockedError(msg string, detail *connect.ErrorDetail) error {
+	err := connect.NewError(connect.CodeFailedPrecondition, errors.New(msg))
+	if detail != nil {
+		err.AddDetail(detail)
+	}
+	return err
+}
+
 // resourceBlocked is the failed_precondition of a rule's refusal, with the
 // ResourceBlocked detail that tells the app why.
 func resourceBlocked(reason playv1.ResourceBlockedReason, msg string, edit ...func(*playv1.ResourceBlocked)) error {
-	err := connect.NewError(connect.CodeFailedPrecondition, errors.New(msg))
 	blocked := &playv1.ResourceBlocked{Reason: reason}
 	for _, e := range edit {
 		e(blocked)
 	}
-	if detail, detailErr := connect.NewErrorDetail(blocked); detailErr == nil {
-		err.AddDetail(detail)
-	}
-	return err
+	detail, _ := connect.NewErrorDetail(blocked)
+	return blockedError(msg, detail)
 }
 
 // resourceError turns a refusal of the characters module into the typed answer;

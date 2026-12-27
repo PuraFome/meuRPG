@@ -286,11 +286,8 @@ func (s *Service) holdCombatant(ctx context.Context, h heldRoll) (playdb.Combata
 	if err != nil {
 		return playdb.Combatant{}, false, s.dbError(ctx, "list the combatants", err)
 	}
-	i := slices.IndexFunc(cs, func(c playdb.Combatant) bool { return c.ID == h.CombatantID })
-	if i < 0 {
-		return playdb.Combatant{}, false, nil
-	}
-	return cs[i], true, nil
+	c, found := combatantByID(cs, h.CombatantID)
+	return c, found, nil
 }
 
 // replyTo checks the answer against the roll as it stands and makes the heldReply of it: the question must
@@ -300,13 +297,13 @@ func (h heldRoll) replyTo(req answerRequest) (heldReply, answerState, error) {
 	a := heldReply{holdID: h.ID, key: req.key, question: req.question}
 	switch req.question {
 	case askLucky:
-		return h.luckyReplyTo(a)
+		return h.earlyReplyTo(a, h.LuckyIndex != nil, h.LuckyAnswerKey, luckyOf(h), "Lucky")
 	case askIndomitable:
-		return h.indomitableReplyTo(a)
+		return h.lastReplyTo(a, h.IndomAsk, "Indomitable")
 	case askStroke:
-		return h.strokeReplyTo(a)
+		return h.lastReplyTo(a, h.StrokeAsk, "Stroke of Luck")
 	case askReroll:
-		return h.rerollReplyTo(a)
+		return h.earlyReplyTo(a, h.RerollAsk, h.RerollAnswerKey, nil, "reroll")
 	}
 	return h.dieReplyTo(a)
 }
@@ -333,12 +330,12 @@ func (h heldRoll) dieReplyTo(a heldReply) (heldReply, answerState, error) {
 	return a, answerOpen, nil
 }
 
-// indomitableReplyTo is replyTo for the Indomitable question: it must have been asked, and an answer already given is
-// answered again, never twice with another key.
-func (h heldRoll) indomitableReplyTo(a heldReply) (heldReply, answerState, error) {
+// lastReplyTo is replyTo for a question asked last (Indomitable, Stroke of Luck): it must have been asked, and an
+// answer already given is answered again, never twice with another key.
+func (h heldRoll) lastReplyTo(a heldReply, asked bool, name string) (heldReply, answerState, error) {
 	switch {
-	case !h.IndomAsk:
-		return a, answerOpen, connect.NewError(connect.CodeFailedPrecondition, errors.New("the roll asks no Indomitable question"))
+	case !asked:
+		return a, answerOpen, errNotAsked(name)
 	case h.AnswerKey != nil && *h.AnswerKey != a.key:
 		return a, answerOpen, errAnsweredAlready()
 	case h.AnswerKey != nil:
@@ -347,42 +344,32 @@ func (h heldRoll) indomitableReplyTo(a heldReply) (heldReply, answerState, error
 	return a, answerOpen, nil
 }
 
-// strokeReplyTo is replyTo for the Stroke of Luck question: it must have been asked, and an answer already given is
-// answered again, never twice with another key.
-func (h heldRoll) strokeReplyTo(a heldReply) (heldReply, answerState, error) {
+// earlyReplyTo is replyTo for a question after which the roll may still wait (Lucky, the reroll). answered is the key
+// its answer was given under, and reroll is the new die a repeat carries (Lucky's).
+func (h heldRoll) earlyReplyTo(a heldReply, asked bool, answered *string, reroll *luckyReroll, name string) (heldReply, answerState, error) {
 	switch {
-	case !h.StrokeAsk:
-		return a, answerOpen, connect.NewError(connect.CodeFailedPrecondition, errors.New("the roll asks no Stroke of Luck question"))
-	case h.AnswerKey != nil && *h.AnswerKey != a.key:
-		return a, answerOpen, errAnsweredAlready()
+	case !asked:
+		return a, answerOpen, errNotAsked(name)
 	case h.AnswerKey != nil:
-		return a, answerSettled, nil
-	}
-	return a, answerOpen, nil
-}
-
-// luckyReplyTo is replyTo for the Lucky question.
-func (h heldRoll) luckyReplyTo(a heldReply) (heldReply, answerState, error) {
-	switch {
-	case h.LuckyIndex == nil:
-		return a, answerOpen, connect.NewError(connect.CodeFailedPrecondition, errors.New("the roll asks no Lucky question"))
-	case h.AnswerKey != nil:
-		// Resolved already: the same Lucky answer again gives the roll as it was resolved, under the key it
-		// was resolved with.
-		if *h.AnswerKey != a.key && deref(h.LuckyAnswerKey) != a.key {
+		// Resolved already: the same answer again gives the roll as it was resolved, under the key it was resolved with.
+		if *h.AnswerKey != a.key && deref(answered) != a.key {
 			return a, answerOpen, errAnsweredAlready()
 		}
 		return heldReply{holdID: h.ID, key: *h.AnswerKey, question: askDie}, answerSettled, nil
-	case h.LuckyAnswerKey != nil:
-		// Answered, and held for the Bardic Inspiration question: the same answer again reads the roll as it
-		// is, and rolls nothing.
-		if *h.LuckyAnswerKey != a.key {
-			return a, answerOpen, connect.NewError(connect.CodeFailedPrecondition, errors.New("the Lucky question was answered already"))
+	case answered != nil:
+		// Answered, and held for a question that follows: the same answer again reads the roll as it is, and rolls
+		// nothing.
+		if *answered != a.key {
+			return a, answerOpen, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("the %s question was answered already", name))
 		}
-		a.reroll = luckyOf(h)
+		a.reroll = reroll
 		return a, answerRepeated, nil
 	}
 	return a, answerOpen, nil
+}
+
+func errNotAsked(name string) error {
+	return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("the roll asks no %s question", name))
 }
 
 func errAnsweredAlready() error {

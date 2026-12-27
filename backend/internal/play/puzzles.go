@@ -234,11 +234,8 @@ type puzzleEvent struct {
 // puzzleBlocked is PuzzleService's failed_precondition, with the PuzzleBlocked
 // detail the app reads.
 func puzzleBlocked(reason playv1.PuzzleBlockedReason, msg string) error {
-	err := connect.NewError(connect.CodeFailedPrecondition, errors.New(msg))
-	if detail, detailErr := connect.NewErrorDetail(&playv1.PuzzleBlocked{Reason: reason}); detailErr == nil {
-		err.AddDetail(detail)
-	}
-	return err
+	detail, _ := connect.NewErrorDetail(&playv1.PuzzleBlocked{Reason: reason})
+	return blockedError(msg, detail)
 }
 
 // puzzleInvalid is PuzzleService's invalid_argument, with the PuzzleInvalid detail:

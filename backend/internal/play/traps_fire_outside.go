@@ -211,22 +211,16 @@ func (f *outsideFiring) replay(ctx context.Context, q *playdb.Queries, sessionID
 	if f.key == "" {
 		return false, nil
 	}
-	done, err := q.GetSessionEventByIdempotencyKey(ctx, playdb.GetSessionEventByIdempotencyKeyParams{GameSessionID: sessionID, IdempotencyKey: &f.key})
-	switch {
-	case err == nil:
-		if done.Kind != eventTrapTriggered || hashDiffers(done.IdempotencyHash, f.hash) {
-			return false, errKeyReused()
-		}
-		var ev actionEvent
-		if err := json.Unmarshal(done.Payload, &ev); err != nil {
-			return false, fmt.Errorf("decode the event of %s: %w", done.ID, err)
-		}
-		f.fired, f.firingID, f.repeated = ev.Trap, done.ID, true
-		return true, nil
-	case !errors.Is(err, pgx.ErrNoRows):
-		return false, fmt.Errorf("find the event of this idempotency key: %w", err)
+	done, again, err := eventByKey(ctx, q, sessionID, f.key, f.hash, eventTrapTriggered)
+	if err != nil || !again {
+		return false, err
 	}
-	return false, nil
+	var ev actionEvent
+	if err := json.Unmarshal(done.Payload, &ev); err != nil {
+		return false, fmt.Errorf("decode the event of %s: %w", done.ID, err)
+	}
+	f.fired, f.firingID, f.repeated = ev.Trap, done.ID, true
+	return true, nil
 }
 
 // refuseFiringBesideCombat checks, under the session's lock, that no combat runs on the trap's

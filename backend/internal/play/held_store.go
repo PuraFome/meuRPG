@@ -232,6 +232,15 @@ func (hs heldStores) byKeyOf(ctx context.Context, kind heldKind, roller heldRoll
 	return h, true, nil
 }
 
+// heldOfInspirationHolds are inspiration_holds rows in the shape of the gate.
+func heldOfInspirationHolds(rows []playdb.InspirationHold) []heldRoll {
+	out := make([]heldRoll, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, heldOfInspirationHold(row))
+	}
+	return out
+}
+
 // heldOfInspirationHold is an inspiration_holds row in the shape of the gate.
 func heldOfInspirationHold(row playdb.InspirationHold) heldRoll {
 	request, dice := heldmsg.Split(row.Kind, row.Request)
@@ -291,11 +300,7 @@ func (st inspirationHoldStore) openOf(ctx context.Context, roller heldRoller) ([
 	if err != nil {
 		return nil, fmt.Errorf("list the held rolls: %w", err)
 	}
-	out := make([]heldRoll, len(rows))
-	for i, row := range rows {
-		out[i] = heldOfInspirationHold(row)
-	}
-	return out, nil
+	return heldOfInspirationHolds(rows), nil
 }
 
 // holdOwner is whom the holds of inspiration_holds belong to: the combatant, in its combat, and the character

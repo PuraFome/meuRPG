@@ -268,21 +268,15 @@ func (s *Service) searchRolled(ctx context.Context, h *hints, c *combatTx, ts *t
 // searchRetried answers a retry of a search already made with that search, and changes nothing. It
 // says whether the change is over.
 func (s *Service) searchRetried(ctx context.Context, q *playdb.Queries, session playdb.GameSession, ts *trapSearch) (bool, error) {
-	done, err := q.GetSessionEventByIdempotencyKey(ctx, playdb.GetSessionEventByIdempotencyKeyParams{GameSessionID: session.ID, IdempotencyKey: &ts.key})
-	switch {
-	case err == nil:
-		if done.Kind != eventTrapSearched || hashDiffers(done.IdempotencyHash, ts.hash) {
-			return true, errKeyReused()
-		}
-		if err := keyAuthorOnly(done, ts.m.UserID); err != nil {
-			return true, err
-		}
-		ts.repeated = true
-		return true, json.Unmarshal(done.Payload, &ts.ev)
-	case !errors.Is(err, pgx.ErrNoRows):
-		return true, fmt.Errorf("find the event of this idempotency key: %w", err)
+	done, again, err := eventByKeyOfAuthor(ctx, q, session.ID, ts.key, ts.hash, ts.m.UserID, eventTrapSearched)
+	if err != nil {
+		return true, err
 	}
-	return false, nil
+	if !again {
+		return false, nil
+	}
+	ts.repeated = true
+	return true, json.Unmarshal(done.Payload, &ts.ev)
 }
 
 // searchGuards are the refusals of a search that come from the state: a combat without a map, the

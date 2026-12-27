@@ -290,7 +290,7 @@ func (s *Service) finishCastTx(ctx context.Context, c *combatTx, m authz.Members
 	if err != nil {
 		return castOutcome{}, err
 	}
-	if err := s.mayFinishNow(ctx, c, g.caster); err != nil {
+	if err := s.freeToCast(ctx, c, g.caster, "the character is in a combat: the casting goes on there, and completes when the combat is over"); err != nil {
 		return castOutcome{}, err
 	}
 	// The character's own casting (a slot or a ritual, no grant) finishes as it started, whatever the prepared list says now.
@@ -352,30 +352,6 @@ func (s *Service) guardFinish(ctx context.Context, c *combatTx, m authz.Membersh
 		}
 	}
 	return g, nil
-}
-
-// mayFinishNow checks the caster is not in a combat and is not in a beast form.
-func (s *Service) mayFinishNow(ctx context.Context, c *combatTx, caster link.Character) error {
-	if caster.ArmorUntrained {
-		return errCastingArmorNotProficient()
-	}
-	if caster.Player {
-		now, err := s.vitals.GetVitalsTx(ctx, c.tx, c.session.CampaignID, caster.ID)
-		if err != nil {
-			return err
-		}
-		if err := noSpellsIn(now, caster.CastsInBeastForm); err != nil {
-			return err
-		}
-	}
-	fighting, err := s.inCombat(ctx, c.q, c.session.ID, caster.ID)
-	if err != nil {
-		return err
-	}
-	if fighting {
-		return errCasting(playv1.CastingBlockedReason_CASTING_BLOCKED_REASON_IN_COMBAT, "the character is in a combat: the casting goes on there, and completes when the combat is over")
-	}
-	return nil
 }
 
 // planFinish rebuilds the plan of a started cast and checks the sheet still allows it

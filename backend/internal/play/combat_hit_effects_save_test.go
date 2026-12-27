@@ -117,3 +117,32 @@ func TestRN10_TheAttackerOfAPublicHitEffectReadsItsNameOnTheSaveLine(t *testing.
 	a, e := hitWithAnotherCharactersSpell(t, rulesv1.TableEffectAudience_TABLE_EFFECT_AUDIENCE_PUBLIC)
 	wantAttackersSaveLineWithAbility(t, a, a.caio, e, tableMark, "Marca de Nanquim", "wis", "Sabedoria")
 }
+
+// The undo of a damage roll takes away what the failed save of the spell put on the target: the effect's row and the
+// condition on the combatant.
+func TestTheUndoOfADamageRollTakesTheFailedSaveConditionAway(t *testing.T) {
+	t.Parallel()
+	const target = "Capitão Goblin"
+	a := newHitCasters(t, nil, saveMod())
+	e := a.hitFight(t)
+	a.castMark(t, e, 1)
+	pending := a.strike(t, e, battleaxe, target, d20(19))
+	rows := func() (n int) {
+		if err := a.h.pool.QueryRow(t.Context(), `SELECT count(*) FROM combatant_states WHERE kind = 'effect' AND combatant_id = $1`, a.id(t, target)).Scan(&n); err != nil {
+			t.Fatalf("count the effects on the target: %v", err)
+		}
+		return n
+	}
+	before, had := a.derivedState(t, target), rows()
+	a.rollDamage(t, pending, 1, 1, 4) // the weapon, the die of the effect, the save (a 4: it fails)
+	if !hasCondition(a.get(t, a.master), t, target, frightenedKey) || rows() != had+1 {
+		t.Fatalf("after the roll: %s and %d rows, want the condition and its row", a.derivedState(t, target), rows())
+	}
+	a.undoLast(t, e)
+	if got := rows(); got != had {
+		t.Errorf("after the undo %s has %d effect rows, want %d", target, got, had)
+	}
+	if got := a.derivedState(t, target); got != before {
+		t.Errorf("after the undo %s has %s, want %s", target, got, before)
+	}
+}

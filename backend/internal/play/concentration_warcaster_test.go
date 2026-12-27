@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	campaignsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/campaigns/v1"
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
@@ -135,9 +136,18 @@ func TestTheConcentrationSaveOfAFlagHolderTakesTwoTypedFaces(t *testing.T) {
 	w := a.askedWindow(t, e, a.ana, "Pensantus", 10)
 	_, err := a.resolveConcentration(t, a.ana, e, w.GetId(), concentrationFace(18))
 	wantCode(t, "one typed face", err, connect.CodeInvalidArgument)
-	res, err := a.resolveConcentration(t, a.ana, e, w.GetId(), typedTwoFaces(2, 18))
+	key := newKey()
+	two := func(r *playv1.ResolveConcentrationSaveRequest) {
+		typedTwoFaces(2, 18)(r)
+		r.IdempotencyKey = key
+	}
+	res, err := a.resolveConcentration(t, a.ana, e, w.GetId(), two)
 	if err != nil || !res.GetResult().GetKept() || res.GetResult().GetSave().GetCountedIndex() != 1 {
 		t.Errorf("ResolveConcentrationSave(2, 18) = %v, %v; want the 18 to keep it", res.GetResult(), err)
+	}
+	again, err := a.resolveConcentration(t, a.ana, e, w.GetId(), two)
+	if err != nil || !proto.Equal(again.GetResult(), res.GetResult()) {
+		t.Errorf("the retry = %v, %v; want %v, the 18 still the one counted", again.GetResult(), err, res.GetResult())
 	}
 }
 

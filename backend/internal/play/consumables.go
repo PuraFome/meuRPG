@@ -36,7 +36,7 @@ type consumableUsedEvent = consumable.Used
 
 // consumableCall is what UseConsumable reads from its request: the call (the user's character and the key) and the receiver.
 type consumableCall struct {
-	chargeCall
+	keyedCall
 	req    *playv1.UseConsumableRequest
 	target string
 	// bare says the receiver is the user and no player's character: an NPC has no hit points and no effects of its own outside a combat.
@@ -56,14 +56,11 @@ type consumableRun struct {
 // UseConsumable implements playv1connect.ChargesServiceHandler: the character's player or the master uses up a consumable of
 // the sheet, out of a combat. The receiver is the character or, for a gift, another one.
 func (s *Service) UseConsumable(ctx context.Context, req *connect.Request[playv1.UseConsumableRequest]) (*connect.Response[playv1.UseConsumableResponse], error) {
-	call, err := readChargeCall(ctx, req.Msg.GetCampaignId(), req.Msg.GetCharacterId(), req.Msg.GetIdempotencyKey(), req.Msg)
+	call, err := readKeyedCall(ctx, req.Msg.GetCampaignId(), req.Msg.GetCharacterId(), req.Msg.GetIdempotencyKey(), req.Msg)
 	if err != nil {
 		return nil, err
 	}
-	if call.keyText == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("idempotency_key must be a UUID"))
-	}
-	use := consumableCall{chargeCall: call, req: req.Msg, target: call.charText}
+	use := consumableCall{keyedCall: call, req: req.Msg, target: call.charText}
 	if t := req.Msg.GetTargetCharacterId(); t != "" {
 		id, ok := uid.Canonical(t)
 		if !ok {
@@ -94,7 +91,7 @@ func (s *Service) useConsumableTx(ctx context.Context, tx pgx.Tx, h *hints, sess
 	if _, err := s.mayUseConsumable(ctx, tx, use); err != nil { // the retry of a key is answered to who may use it only
 		return err
 	}
-	done, again, err := chargeEventByKey(ctx, q, session.ID, use.chargeCall, eventConsumableUsed)
+	done, again, err := eventByKey(ctx, q, session.ID, use.keyText, use.hash, eventConsumableUsed)
 	if err != nil {
 		return err
 	}

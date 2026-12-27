@@ -46,17 +46,14 @@ type featureTargetUse struct {
 	TempHP int32  `json:"temp_hp,omitempty"`
 }
 
-// featureEffectsBack takes away the effects the use put on its targets, and works the targets out again.
-func (u *undoer) featureEffectsBack(ctx context.Context, ev actionEvent) error {
-	if ev.Lasting == nil {
-		return nil
-	}
-	for _, id := range ev.Lasting.Effects {
+// takeEffectsAway deletes the effects of the ids and works the targets out again.
+func (u *undoer) takeEffectsAway(ctx context.Context, ids []string, targets ...string) error {
+	for _, id := range ids {
 		if err := u.c.q.DeleteLastingEffect(ctx, id); err != nil {
-			return fmt.Errorf("take the effect of the use away: %w", err)
+			return fmt.Errorf("take the effects away: %w", err)
 		}
 	}
-	return u.s.refreshCombatants(ctx, u.c, ev.Lasting.Targets...)
+	return u.s.refreshCombatants(ctx, u.c, targets...)
 }
 
 // featureUsed puts back what a use did: the economy, the feature's state, the use of the resource, the hit points of
@@ -73,7 +70,7 @@ func (u *undoer) featureUsed(ctx context.Context, ev actionEvent) error {
 	if err := u.setRun(ctx, who, ev.RunBefore); err != nil {
 		return err
 	}
-	if err := u.featureEffectsBack(ctx, ev); err != nil {
+	if err := u.lastingBack(ctx, ev); err != nil {
 		return err
 	}
 	if err := u.s.reopenWindowOf(ctx, u.c, ev); err != nil { // a use that answered a FEATURE window: it waits again

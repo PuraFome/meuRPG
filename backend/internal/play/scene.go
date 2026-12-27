@@ -126,11 +126,8 @@ type sceneGrantEvent struct {
 // errScene is the failed_precondition of the scene calls, with the
 // SceneBlocked detail that tells the app why.
 func errScene(reason playv1.SceneBlockedReason, msg string) error {
-	err := connect.NewError(connect.CodeFailedPrecondition, errors.New(msg))
-	if detail, detailErr := connect.NewErrorDetail(&playv1.SceneBlocked{Reason: reason}); detailErr == nil {
-		err.AddDetail(detail)
-	}
-	return err
+	detail, _ := connect.NewErrorDetail(&playv1.SceneBlocked{Reason: reason})
+	return blockedError(msg, detail)
 }
 
 func errScenePointNotFound() error {
@@ -1096,25 +1093,11 @@ func (c *sceneRollCall) floorOf(ctx context.Context, action link.SceneAction, op
 
 // replay answers a retry of the key with the roll it made. It says whether it did.
 func (c *sceneRollCall) replay(ctx context.Context, sessionID string) (bool, error) {
-	done, err := c.q.GetSessionEventByIdempotencyKey(ctx, playdb.GetSessionEventByIdempotencyKeyParams{
-		GameSessionID: sessionID, IdempotencyKey: &c.key,
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
-	}
-	if err != nil {
-		return false, fmt.Errorf("find the event of this idempotency key: %w", err)
-	}
-	c.out.doneRow = done
-	if done.Kind != eventSceneCheckRolled {
-		return false, errKeyReused()
-	}
-	if hashDiffers(done.IdempotencyHash, c.hash) {
-		return false, errKeyReused()
-	}
-	if err := keyAuthorOnly(done, c.m.UserID); err != nil {
+	done, again, err := eventByKeyOfAuthor(ctx, c.q, sessionID, c.key, c.hash, c.m.UserID, eventSceneCheckRolled)
+	if err != nil || !again {
 		return false, err
 	}
+	c.out.doneRow = done
 	c.out.repeated = true
 	c.out.rollID, c.out.at = done.ID, done.CreatedAt
 	if err := json.Unmarshal(done.Payload, &c.out.ev); err != nil {
