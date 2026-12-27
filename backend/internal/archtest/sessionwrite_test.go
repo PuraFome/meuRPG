@@ -64,8 +64,10 @@ var sessionSentinels = []string{"send", "Send", "tellMembers", "publish", "touch
 //     package that has the name (the RPC handler Service.AssumeWildShape) and the wrapper would be listed for it. What
 //     else the method calls counts as for any function, so a decorator that also writes through a query of its own is
 //     still judged, and a forward under another name is followed as before. The embedded field is an interface declared in
-//     the package or a type of another package; an embedded struct of the package is followed by name. The forwarded
-//     implementation is not read, because it lives in a package this test does not scan (characters, which part 3 scans):
+//     the package or a type of a package outside the group; an embedded struct of the package, and a type of a package of
+//     the group (a subject's embedded seam.Play), are followed by name, because their implementation is read here. The
+//     forwarded implementation is otherwise not read, because it lives in a package this test does not scan (characters,
+//     which part 3 scans):
 //     what the callers of a delegation do with the number is pinned by the seq rows of the play package (hints_*_test.go),
 //     and that a caller is followed through the name the handler shares is a bonus of the by-name rule, not a guarantee;
 //   - a call of a parameter of the enclosing function that has a function type counts as a write too (the closure
@@ -105,6 +107,8 @@ var sessionSentinels = []string{"send", "Send", "tellMembers", "publish", "touch
 //     session stream;
 //   - the autocommit rule does not judge a Queries that arrives as a parameter or from a function's result other than that of a
 //     method named Queries (the caller binds it), and a Queries field name is bound for every struct of its directory once any literal or assignment there gives it a WithTx value;
+//   - a Queries field is known in its own directory only, so an autocommit write through an exported Queries field of
+//     another directory of the group is not seen;
 //   - the host check proves a pgx.Tx parameter, not that the caller passes its own transaction or that the session row is locked.
 func TestWritesGoThroughTheFunnel(t *testing.T) {
 	keys, decls, files := sessionWriteFound(t, os.DirFS(backendRoot), sessionWriteGroups(playSubjects))
@@ -369,9 +373,13 @@ func readDirectories(files []sessionFile) map[string]map[string]bool {
 	for _, f := range files {
 		dirs[path.Dir(f.path)] = append(dirs[path.Dir(f.path)], f)
 	}
+	inGroup := map[string]bool{}
+	for _, f := range files {
+		inGroup[f.ast.Name.Name] = true
+	}
 	fields := map[string]map[string]bool{}
 	for dir, own := range dirs {
-		dropDelegations(own)
+		dropDelegations(own, inGroup)
 		fields[dir] = queriesFields(own)
 	}
 	return fields
@@ -511,11 +519,11 @@ func hasWithTx(e ast.Expr) bool {
 }
 
 // dropDelegations makes the pure delegations of the package invisible to the rules: in a method whose receiver type embeds a
-// field F that is an interface declared in the package or a type of another package, a call recv.F.M(...) with M the name
-// of the method itself is renamed to a name nothing declares.
-func dropDelegations(files []sessionFile) {
+// field F that is an interface declared in the package or a type of a package outside its group, a call recv.F.M(...) with M
+// the name of the method itself is renamed to a name nothing declares. inGroup holds the package names of the group.
+func dropDelegations(files []sessionFile, inGroup map[string]bool) {
 	ifaces := declaredInterfaces(files)
-	embedded := embeddedFields(files, ifaces)
+	embedded := embeddedFields(files, ifaces, inGroup)
 	for _, f := range files {
 		for _, decl := range f.ast.Decls {
 			if d, ok := decl.(*ast.FuncDecl); ok {
@@ -543,13 +551,14 @@ func declaredInterfaces(files []sessionFile) map[string]bool {
 	return ifaces
 }
 
-// embeddedFields returns embedded[T][F]: T embeds F, which is an interface of the package or a type of another package.
-func embeddedFields(files []sessionFile, ifaces map[string]bool) map[string]map[string]bool {
+// embeddedFields returns embedded[T][F]: T embeds F, which is an interface of the package or a type of a package outside the
+// group.
+func embeddedFields(files []sessionFile, ifaces, inGroup map[string]bool) map[string]map[string]bool {
 	embedded := map[string]map[string]bool{}
 	for _, f := range files {
 		for _, decl := range f.ast.Decls {
 			if gd, ok := decl.(*ast.GenDecl); ok {
-				recordEmbeddedIn(embedded, ifaces, gd)
+				recordEmbeddedIn(embedded, ifaces, inGroup, gd)
 			}
 		}
 	}
@@ -557,7 +566,7 @@ func embeddedFields(files []sessionFile, ifaces map[string]bool) map[string]map[
 }
 
 // recordEmbeddedIn records the embedded fields of the struct types the declaration gd declares.
-func recordEmbeddedIn(embedded map[string]map[string]bool, ifaces map[string]bool, gd *ast.GenDecl) {
+func recordEmbeddedIn(embedded map[string]map[string]bool, ifaces, inGroup map[string]bool, gd *ast.GenDecl) {
 	for _, spec := range gd.Specs {
 		ts, ok := spec.(*ast.TypeSpec)
 		if !ok {
@@ -567,18 +576,19 @@ func recordEmbeddedIn(embedded map[string]map[string]bool, ifaces map[string]boo
 		if !ok {
 			continue
 		}
-		recordEmbedded(embedded, ifaces, ts.Name.Name, st)
+		recordEmbedded(embedded, ifaces, inGroup, ts.Name.Name, st)
 	}
 }
 
 // recordEmbedded adds to embedded the fields that the struct st (the type typeName) embeds and that count.
-func recordEmbedded(embedded map[string]map[string]bool, ifaces map[string]bool, typeName string, st *ast.StructType) {
+func recordEmbedded(embedded map[string]map[string]bool, ifaces, inGroup map[string]bool, typeName string, st *ast.StructType) {
 	for _, fld := range st.Fields.List {
 		if len(fld.Names) != 0 {
 			continue
 		}
-		name, foreign := embeddedFieldName(fld)
-		if name != "" && (foreign || ifaces[name]) {
+		name, pkg := embeddedFieldName(fld)
+		outside := pkg != "" && !inGroup[pkg]
+		if name != "" && (outside || (pkg == "" && ifaces[name])) {
 			if embedded[typeName] == nil {
 				embedded[typeName] = map[string]bool{}
 			}
@@ -587,8 +597,8 @@ func recordEmbedded(embedded map[string]map[string]bool, ifaces map[string]bool,
 	}
 }
 
-// embeddedFieldName is the name of an embedded field's type, and whether it comes from another package.
-func embeddedFieldName(fld *ast.Field) (name string, foreign bool) {
+// embeddedFieldName is the name of an embedded field's type, and the name of its package when it is of another one.
+func embeddedFieldName(fld *ast.Field) (name, pkg string) {
 	t := fld.Type
 	if star, ok := t.(*ast.StarExpr); ok {
 		t = star.X
@@ -597,9 +607,12 @@ func embeddedFieldName(fld *ast.Field) (name string, foreign bool) {
 	case *ast.Ident:
 		name = x.Name
 	case *ast.SelectorExpr:
-		name, foreign = x.Sel.Name, true
+		name = x.Sel.Name
+		if id, ok := x.X.(*ast.Ident); ok {
+			pkg = id.Name
+		}
 	}
-	return name, foreign
+	return name, pkg
 }
 
 // renameDelegationsIn renames, in the body of the method d, the calls recv.F.M(...) that forward to an embedded field.
@@ -974,7 +987,8 @@ func TestSeamProblems(t *testing.T) {
 }
 
 // TestSessionWriteGroups reads a tree of play, a subject and the seam as the real tree is read: the subject has no queries of
-// its own, a write is followed from play into the subject and from the subject into play's seam, and no test file is read.
+// its own, a write is followed from play into the subject and from the subject into play's seam, by a forward to the embedded
+// seam.Play too, and no test file is read.
 func TestSessionWriteGroups(t *testing.T) {
 	t.Parallel()
 	root := fstest.MapFS{
@@ -990,6 +1004,11 @@ func TestSessionWriteGroups(t *testing.T) {
 			"func G(s S) error { return db.InTx(c, p, func(tx pgx.Tx) error { return s.q.UpdateThing(c) }) }")},
 		"internal/play/subject_seam.go": {Data: []byte("package play\n" +
 			"func (p subjectSeam) PrepareThing(c C, tx T) error { return p.s.queries.WithTx(tx).UpdateThing(c) }")},
+		// a subject forwards to the seam it embeds, and play's adapter writes.
+		"internal/play/talk/c.go": {Data: []byte("package talk\ntype Service struct{ seam.Play }\n" +
+			"func (s *Service) Prepare(c C) error { return db.InTx(c, p, func(tx pgx.Tx) error { return s.Play.Prepare(c, s.Queries().WithTx(tx)) }) }")},
+		"internal/play/prepare.go": {Data: []byte("package play\n" +
+			"func (p subjectSeam) Prepare(c C, q *playdb.Queries) error { return q.UpdateThing(c) }")},
 		"internal/play/talk/a_test.go":   {Data: []byte("package talk")},
 		"internal/play/seam/seam.go":     {Data: []byte("package seam")},
 		"internal/maps/a.go":             {Data: []byte("package maps")},
@@ -998,9 +1017,9 @@ func TestSessionWriteGroups(t *testing.T) {
 		"internal/progression/query.sql": {Data: []byte("-- name: UpdateXP :exec\nUPDATE x SET a = 1;")},
 	}
 	keys, _, files := sessionWriteFound(t, root, sessionWriteGroups(map[string][]string{"talk": nil}))
-	want := []string{"play a.go (*Service).F", "talk a.go F", "talk a.go G"}
-	if files != 7 || !slices.Equal(keys, want) {
-		t.Errorf("sessionWriteFound = %d files, keys %q, want 7 files and %q", files, keys, want)
+	want := []string{"play a.go (*Service).F", "talk a.go F", "talk a.go G", "talk c.go (*Service).Prepare"}
+	if files != 9 || !slices.Equal(keys, want) {
+		t.Errorf("sessionWriteFound = %d files, keys %q, want 9 files and %q", files, keys, want)
 	}
 }
 
