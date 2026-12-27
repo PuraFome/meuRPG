@@ -296,15 +296,9 @@ func (c *npcCheckCall) hold(ctx context.Context, tc *combatTx, h *hints, ev npcC
 
 // replay answers a retry of the key with the first call's read, changing nothing. It says whether it did.
 func (c *npcCheckCall) replay(ctx context.Context, q *playdb.Queries, h *hints, session playdb.GameSession) (bool, error) {
-	done, err := q.GetSessionEventByIdempotencyKey(ctx, playdb.GetSessionEventByIdempotencyKeyParams{GameSessionID: session.ID, IdempotencyKey: &c.key})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
-	}
-	if err != nil {
-		return false, fmt.Errorf("find the event of this idempotency key: %w", err)
-	}
-	if (done.Kind != eventNpcCheckHeld && done.Kind != eventNpcCheckResolved) || hashDiffers(done.IdempotencyHash, c.hash) {
-		return false, errKeyReused()
+	done, again, err := eventByKey(ctx, q, session.ID, c.key, c.hash, eventNpcCheckHeld, eventNpcCheckResolved)
+	if err != nil || !again {
+		return false, err
 	}
 	if err := keyAuthorOnly(done, c.m.UserID); err != nil {
 		return false, err

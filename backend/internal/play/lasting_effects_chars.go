@@ -159,7 +159,7 @@ func (s *Service) endCharacterEffect(
 // end the effect or its casting, write the event, and collect what the streams are told.
 func (s *Service) endCharacterEffectTx(ctx context.Context, tx pgx.Tx, h *hints, session playdb.GameSession, m authz.Membership, msg *playv1.EndLastingEffectRequest, id, key string, hash *string, out *endCharacterEnd) error {
 	q := s.queries.WithTx(tx)
-	done, again, err := eventByKey(ctx, q, session.ID, key, eventLastingEnded, hash)
+	done, again, err := eventByKey(ctx, q, session.ID, key, hash, eventLastingEnded)
 	if err != nil {
 		return err
 	}

@@ -65,7 +65,7 @@ type gameTimeDone struct {
 // the first call did; a combat that runs stops it. It collects what the streams are told.
 func (s *Service) advanceGameTimeIn(ctx context.Context, tx pgx.Tx, h *hints, session playdb.GameSession, m authz.Membership, keyText string, hash *string, seconds int32, done *gameTimeDone) error {
 	q := s.queries.WithTx(tx)
-	first, again, err := eventByKey(ctx, q, session.ID, keyText, eventGameTimeAdvanced, hash)
+	first, again, err := eventByKey(ctx, q, session.ID, keyText, hash, eventGameTimeAdvanced)
 	if err != nil {
 		return err
 	}

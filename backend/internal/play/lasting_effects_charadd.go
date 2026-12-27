@@ -137,7 +137,7 @@ func (s *Service) AddCharacterEffect(
 // characters), resolve what the effect is, write it and the event, and collect what the streams are told. It answers what was made.
 func (s *Service) giveCharacterEffect(ctx context.Context, tx pgx.Tx, h *hints, session playdb.GameSession, m authz.Membership, in charEffectInput, hash *string, msg *playv1.AddCharacterEffectRequest) (charEffectEvent, error) {
 	q := s.queries.WithTx(tx)
-	done, again, err := eventByKey(ctx, q, session.ID, in.key, eventLastingAdded, hash)
+	done, again, err := eventByKey(ctx, q, session.ID, in.key, hash, eventLastingAdded)
 	if err != nil {
 		return charEffectEvent{}, err
 	}

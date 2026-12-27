@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 	"strings"
 	"uuid"
 
@@ -153,21 +152,6 @@ func readItemUse(payload []byte) (itemUseEvent, error) {
 // chargeKinds are the kinds of event a call of ChargesService may have written for its key.
 var chargeKinds = []string{eventItemChargeSpent, eventItemChargesRestored, eventItemDestroyed}
 
-// chargeEventByKey is eventByKey for a call that writes one of several kinds, by what it found.
-func chargeEventByKey(ctx context.Context, q *playdb.Queries, sessionID string, call chargeCall, kinds ...string) (done playdb.GetSessionEventByIdempotencyKeyRow, repeated bool, err error) {
-	done, err = q.GetSessionEventByIdempotencyKey(ctx, playdb.GetSessionEventByIdempotencyKeyParams{GameSessionID: sessionID, IdempotencyKey: &call.keyText})
-	switch {
-	case err == nil:
-		if !slices.Contains(kinds, done.Kind) || hashDiffers(done.IdempotencyHash, call.hash) {
-			return done, false, errKeyReused()
-		}
-		return done, true, nil
-	case errors.Is(err, pgx.ErrNoRows):
-		return done, false, nil
-	}
-	return done, false, fmt.Errorf("find the event of this idempotency key: %w", err)
-}
-
 // characterBlocked is the failed_precondition of a character that cannot do this now, with the detail the app reads.
 func characterBlocked(reason charactersv1.CharacterBlockedReason, characterID, msg string) error {
 	detail, _ := connect.NewErrorDetail(&charactersv1.CharacterBlocked{Reason: reason, CharacterId: characterID})
@@ -305,7 +289,7 @@ func (s *Service) SpendCharges(ctx context.Context, req *connect.Request[playv1.
 // spendChargesTx is the transaction of SpendCharges (the session is locked): the retry (its author only), who may, spend, write, tell.
 func (s *Service) spendChargesTx(ctx context.Context, tx pgx.Tx, h *hints, session playdb.GameSession, call chargeCall, req *playv1.SpendChargesRequest, run *chargeRun) error {
 	q := s.queries.WithTx(tx)
-	done, again, err := chargeEventByKey(ctx, q, session.ID, call, chargeKinds...)
+	done, again, err := eventByKey(ctx, q, session.ID, call.keyText, call.hash, chargeKinds...)
 	if err != nil {
 		return err
 	}
@@ -425,7 +409,7 @@ func regainedOf(ev itemUseEvent) int32 {
 // dice, the keeper's settling, the event.
 func (s *Service) rollLastChargeTx(ctx context.Context, tx pgx.Tx, h *hints, session playdb.GameSession, call chargeCall, entryID string, input rollLastChargeInput, run *chargeRun) error {
 	q := s.queries.WithTx(tx)
-	done, again, err := chargeEventByKey(ctx, q, session.ID, call, chargeKinds...)
+	done, again, err := eventByKey(ctx, q, session.ID, call.keyText, call.hash, chargeKinds...)
 	if err != nil {
 		return err
 	}
@@ -544,7 +528,7 @@ func (s *Service) SetCharges(ctx context.Context, req *connect.Request[playv1.Se
 // setChargesTx is the transaction of SetCharges: retry, the keeper's write, the event (never a line of a combat's log).
 func (s *Service) setChargesTx(ctx context.Context, tx pgx.Tx, h *hints, session playdb.GameSession, call chargeCall, req *playv1.SetChargesRequest, run *chargeRun) error {
 	q := s.queries.WithTx(tx)
-	done, again, err := chargeEventByKey(ctx, q, session.ID, call, chargeKinds...)
+	done, again, err := eventByKey(ctx, q, session.ID, call.keyText, call.hash, chargeKinds...)
 	if err != nil {
 		return err
 	}
@@ -643,7 +627,7 @@ func (s *Service) RecoverAmmunition(ctx context.Context, req *connect.Request[pl
 // recovery, the event.
 func (s *Service) recoverAmmunitionTx(ctx context.Context, tx pgx.Tx, h *hints, session playdb.GameSession, call chargeCall) ([]*charactersv1.SheetAmmunition, bool, error) {
 	q := s.queries.WithTx(tx)
-	done, again, err := eventByKey(ctx, q, session.ID, call.keyText, eventAmmunitionRecovered, call.hash)
+	done, again, err := eventByKey(ctx, q, session.ID, call.keyText, call.hash, eventAmmunitionRecovered)
 	if err != nil {
 		return nil, false, err
 	}

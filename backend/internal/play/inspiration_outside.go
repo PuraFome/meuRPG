@@ -89,7 +89,7 @@ func (s *Service) giveOutsideTx(ctx context.Context, m authz.Membership, key str
 	err := s.txOpen(ctx, m.CampaignID, func(tx pgx.Tx, h *hints, session playdb.GameSession) error {
 		given = outsideGiven{}
 		q := s.queries.WithTx(tx)
-		done, again, err := eventByKey(ctx, q, session.ID, key, eventInspirationGiven, hash)
+		done, again, err := eventByKey(ctx, q, session.ID, key, hash, eventInspirationGiven)
 		if err != nil {
 			return err
 		}

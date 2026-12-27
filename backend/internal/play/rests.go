@@ -167,7 +167,7 @@ func (s *Service) TakeRest(
 // and the clock, the combats that show the vitals, the event, and what it tells.
 func (s *Service) takeRestTx(ctx context.Context, tx pgx.Tx, h *hints, session playdb.GameSession, call restCall, run *restRun) error {
 	q := s.queries.WithTx(tx)
-	done, again, err := eventByKey(ctx, q, session.ID, call.keyText, eventRestTaken, call.hash)
+	done, again, err := eventByKey(ctx, q, session.ID, call.keyText, call.hash, eventRestTaken)
 	if err != nil {
 		return err
 	}

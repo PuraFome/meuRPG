@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -13,13 +14,13 @@ import (
 )
 
 // eventByKey finds the event a change with this key wrote and checks that the key
-// is not being reused for another change: the same kind, the same request. It says
-// repeated for a retry. An event of another kind or request is `invalid_argument`.
-func eventByKey(ctx context.Context, q *playdb.Queries, sessionID, key, kind string, hash *string) (done playdb.GetSessionEventByIdempotencyKeyRow, repeated bool, err error) {
+// is not being reused for another change: one of the kinds it may write, the same
+// request. It says repeated for a retry. An event of another kind or request is `invalid_argument`.
+func eventByKey(ctx context.Context, q *playdb.Queries, sessionID, key string, hash *string, kinds ...string) (done playdb.GetSessionEventByIdempotencyKeyRow, repeated bool, err error) {
 	done, err = q.GetSessionEventByIdempotencyKey(ctx, playdb.GetSessionEventByIdempotencyKeyParams{GameSessionID: sessionID, IdempotencyKey: &key})
 	switch {
 	case err == nil:
-		if done.Kind != kind || hashDiffers(done.IdempotencyHash, hash) {
+		if !slices.Contains(kinds, done.Kind) || hashDiffers(done.IdempotencyHash, hash) {
 			return done, false, errKeyReused()
 		}
 		return done, true, nil

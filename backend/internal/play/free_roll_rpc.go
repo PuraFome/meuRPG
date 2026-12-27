@@ -143,7 +143,7 @@ func (s *Service) RollFreeDice(
 // roll told once it committed (again for a retry: a table roll to the table, a secret one to nobody).
 func (s *Service) freeRollTx(ctx context.Context, tx pgx.Tx, h *hints, session playdb.GameSession, call freeRollCall, run *freeRollRun) error {
 	q := s.queries.WithTx(tx)
-	done, again, err := eventByKey(ctx, q, session.ID, call.keyText, eventFreeRoll, call.hash)
+	done, again, err := eventByKey(ctx, q, session.ID, call.keyText, call.hash, eventFreeRoll)
 	if err != nil {
 		return err
 	}

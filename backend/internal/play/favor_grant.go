@@ -79,7 +79,7 @@ func (s *Service) grantFavorIn(ctx context.Context, tx pgx.Tx, h *hints, g favor
 	if err != nil {
 		return err
 	}
-	done, again, err := eventByKey(ctx, q, session.ID, g.key, eventFavorGranted, g.hash)
+	done, again, err := eventByKey(ctx, q, session.ID, g.key, g.hash, eventFavorGranted)
 	if err != nil {
 		return err
 	}

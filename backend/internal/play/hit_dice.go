@@ -163,7 +163,7 @@ func (s *Service) SpendHitDice(
 // spendHitDiceTx is the transaction of SpendHitDice (the session is locked): the retry (its author only), who may, when, roll, spend, write, and tell the vitals.
 func (s *Service) spendHitDiceTx(ctx context.Context, tx pgx.Tx, h *hints, session playdb.GameSession, call hitDiceCall, run *hitDiceRun) error {
 	q := s.queries.WithTx(tx)
-	done, again, err := eventByKey(ctx, q, session.ID, call.keyText, eventHitDiceSpent, call.hash)
+	done, again, err := eventByKey(ctx, q, session.ID, call.keyText, call.hash, eventHitDiceSpent)
 	if err != nil {
 		return err
 	}

@@ -136,7 +136,7 @@ func retryOfCorrection(done playdb.GetSessionEventByIdempotencyKeyRow, call adju
 // change, the event, the beast form that ended, the combat that shows it, the concentration, and what it tells.
 func (s *Service) adjustWrite(ctx context.Context, tx pgx.Tx, h *hints, session playdb.GameSession, call adjustCall, run *adjustRun) error {
 	q := s.queries.WithTx(tx)
-	done, again, err := eventByKey(ctx, q, session.ID, call.keyText, eventCharacterVitalsAdjusted, call.hash)
+	done, again, err := eventByKey(ctx, q, session.ID, call.keyText, call.hash, eventCharacterVitalsAdjusted)
 	if err != nil {
 		return err
 	}

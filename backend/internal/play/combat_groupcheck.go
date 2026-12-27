@@ -109,15 +109,9 @@ func (s *Service) groupWrite(ctx context.Context, m authz.Membership, key string
 // groupReplay finds the event a retry of the call's key already made. found is false when the key
 // is new; a key used for another change, kind or caller is refused.
 func groupReplay(ctx context.Context, q *playdb.Queries, sessionID string, call groupCall) (ev groupCheckEvent, found bool, err error) {
-	done, err := q.GetSessionEventByIdempotencyKey(ctx, playdb.GetSessionEventByIdempotencyKeyParams{GameSessionID: sessionID, IdempotencyKey: &call.key})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return groupCheckEvent{}, false, nil
-	}
-	if err != nil {
-		return groupCheckEvent{}, false, fmt.Errorf("find the event of this idempotency key: %w", err)
-	}
-	if done.Kind != call.kind || hashDiffers(done.IdempotencyHash, call.hash) {
-		return groupCheckEvent{}, false, errKeyReused()
+	done, again, err := eventByKey(ctx, q, sessionID, call.key, call.hash, call.kind)
+	if err != nil || !again {
+		return groupCheckEvent{}, false, err
 	}
 	if err := keyAuthorOnly(done, call.m.UserID); err != nil {
 		return groupCheckEvent{}, false, err

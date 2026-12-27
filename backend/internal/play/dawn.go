@@ -108,7 +108,7 @@ func (s *Service) Dawn(ctx context.Context, req *connect.Request[playv1.DawnRequ
 // dawnTx is the transaction of Dawn (the session is locked): retry, the dawn, its events and the call's own.
 func (s *Service) dawnTx(ctx context.Context, tx pgx.Tx, h *hints, session playdb.GameSession, call chargeCall) (*playv1.DawnResponse, bool, error) {
 	q := s.queries.WithTx(tx)
-	done, again, err := eventByKey(ctx, q, session.ID, call.keyText, eventDawnTaken, call.hash)
+	done, again, err := eventByKey(ctx, q, session.ID, call.keyText, call.hash, eventDawnTaken)
 	if err != nil {
 		return nil, false, err
 	}

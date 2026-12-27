@@ -94,7 +94,7 @@ func (s *Service) useConsumableTx(ctx context.Context, tx pgx.Tx, h *hints, sess
 	if _, err := s.mayUseConsumable(ctx, tx, use); err != nil { // the retry of a key is answered to who may use it only
 		return err
 	}
-	done, again, err := chargeEventByKey(ctx, q, session.ID, use.chargeCall, eventConsumableUsed)
+	done, again, err := eventByKey(ctx, q, session.ID, use.keyText, use.hash, eventConsumableUsed)
 	if err != nil {
 		return err
 	}
