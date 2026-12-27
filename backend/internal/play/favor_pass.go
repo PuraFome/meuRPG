@@ -471,14 +471,31 @@ func (s *Service) closePass(ctx context.Context, c favorPassCall, run func(conte
 	return out, nil
 }
 
-// answerPassIn is the transaction of AnswerFavorPass: the retry of a key already used, then the pass is read again under the lock
-// (another answer may have closed it), then the accept or the refusal.
+// answerPassIn is the transaction of AnswerFavorPass: the accept or the refusal of a pending pass.
 func (s *Service) answerPassIn(ctx context.Context, tx pgx.Tx, h *hints, c favorPassCall) (playdb.FavorPass, error) {
-	q := s.queries.WithTx(tx)
 	kind := eventFavorAskRefused
 	if c.accept {
 		kind = eventFavorPassed
 	}
+	return s.onPendingPass(ctx, tx, h, c, kind, func(pass playdb.FavorPass) (playdb.FavorPass, error) {
+		if c.accept {
+			return s.acceptPass(ctx, tx, h, c, pass)
+		}
+		return s.closeWith(ctx, tx, h, c, pass, passRefused, eventFavorAskRefused)
+	})
+}
+
+// cancelPassIn is the transaction of CancelFavorPass.
+func (s *Service) cancelPassIn(ctx context.Context, tx pgx.Tx, h *hints, c favorPassCall) (playdb.FavorPass, error) {
+	return s.onPendingPass(ctx, tx, h, c, eventFavorPassCanceled, func(pass playdb.FavorPass) (playdb.FavorPass, error) {
+		return s.closeWith(ctx, tx, h, c, pass, passCanceled, eventFavorPassCanceled)
+	})
+}
+
+// onPendingPass answers a retry of the key, which wrote an event of the kind, or else runs do on the pass read again under the
+// lock: another answer may have closed it.
+func (s *Service) onPendingPass(ctx context.Context, tx pgx.Tx, h *hints, c favorPassCall, kind string, do func(playdb.FavorPass) (playdb.FavorPass, error)) (playdb.FavorPass, error) {
+	q := s.queries.WithTx(tx)
 	payload, again, err := passKeyRetry(ctx, q, c, kind)
 	if err != nil {
 		return playdb.FavorPass{}, err
@@ -496,33 +513,7 @@ func (s *Service) answerPassIn(ctx context.Context, tx pgx.Tx, h *hints, c favor
 	if pass.Status != passPending {
 		return playdb.FavorPass{}, errFavorPassClosed()
 	}
-	if c.accept {
-		return s.acceptPass(ctx, tx, h, c, pass)
-	}
-	return s.closeWith(ctx, tx, h, c, pass, passRefused, eventFavorAskRefused)
-}
-
-// cancelPassIn is the transaction of CancelFavorPass.
-func (s *Service) cancelPassIn(ctx context.Context, tx pgx.Tx, h *hints, c favorPassCall) (playdb.FavorPass, error) {
-	q := s.queries.WithTx(tx)
-	payload, again, err := passKeyRetry(ctx, q, c, eventFavorPassCanceled)
-	if err != nil {
-		return playdb.FavorPass{}, err
-	}
-	if again {
-		return s.tellPassAgain(ctx, tx, h, c.m.CampaignID, payload)
-	}
-	pass, err := q.GetFavorPass(ctx, playdb.GetFavorPassParams{ID: c.passID, CampaignID: c.m.CampaignID})
-	if errors.Is(err, pgx.ErrNoRows) { // the master rejected the pending character while the call waited: the ask went with it
-		return playdb.FavorPass{}, errFavorPassNotFound()
-	}
-	if err != nil {
-		return playdb.FavorPass{}, fmt.Errorf("read the ask again: %w", err)
-	}
-	if pass.Status != passPending {
-		return playdb.FavorPass{}, errFavorPassClosed()
-	}
-	return s.closeWith(ctx, tx, h, c, pass, passCanceled, eventFavorPassCanceled)
+	return do(pass)
 }
 
 // closeKeyError is the error of closing an ask: a closing key that another session of the campaign already used (the retry check reads the
