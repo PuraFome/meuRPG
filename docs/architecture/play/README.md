@@ -110,7 +110,7 @@ Every kind also follows [the module boundaries](../overview.md#module-boundaries
 | `play/conversation` | [The conversation of the scene](live-session.md#the-conversation-of-the-scene): the lines of a session, who reads each one, their voice and the master's typing hint | `play/voice` |
 
 A subject may import `pgx` and Connect, because it runs its own queries and serves its own calls.
-It has no subpackages: the checks on publishing, hints, writes and conditions read only the files directly in `play`, in each subject and in `play/seam`.
+It has no subpackages: under `internal/play`, the checks on publishing, hints, writes and conditions read only the files directly in `play`, in each subject and in `play/seam`.
 
 A subject takes from `play` what `seam.Play` gives: the queries, the logger, the clock, the roster, the campaign's images, the transactions of the write funnel (`TxOpen`, `TxOrNone`), `Send`, the mapping of database errors and the preparation of a shown image.
 `play` also hands a subject its own state at `New` (for the conversation, `conversation.MessageDeps`).
@@ -121,7 +121,6 @@ A subject takes from `play` what `seam.Play` gives: the queries, the logger, the
 - The calls of `PlayService` stay methods of `play.Service`, which pass on to the subject.
 
 A new subject is a directory under `internal/play` with a row in `playSubjects` of `backend/internal/archtest/boundaries_test.go`, naming the other `play` packages it imports.
-`play` builds it in its `New` with the adapter and the subject's own state (`conversation.MessageDeps` for the conversation).
 `TestPlaySubpackagesStayBelowPlay` fails for a directory in no list, and `TestPlaySubjectsStayApart` for a row with no package, an import its row does not allow and a subpackage of a subject.
 
 ### Logic packages

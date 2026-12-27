@@ -74,7 +74,8 @@ An exported function with a `pgx.Tx` parameter that also takes a `sessiontell.Te
 The rule trusts the `Tell` parameter and the name, and cannot see a caller that passes a `Tell` around a plain `db.InTx`; a `Tell` is also made by `sessiontell.None` and `sessiontell.Direct` and by the collectors of an undo and of the characters module.
 Another exported function with a `pgx.Tx` and a `Tell` that writes is an offender until it is listed.
 A method that only forwards its own name to an embedded keeper of another module (`clockedVitals.AssumeWildShape`) is not a writer by itself: the combat write that calls it is the one judged.
-The rule does not see a `db` package aliased on import, a `Begin` on a field not named `pool`, a closure passed as a parameter or a method value, or a call through an interface.
+The rule does not see a `db` package aliased on import, a `Begin` on a field not named `pool`, a closure passed as a parameter, or a method value.
+It follows a call through an interface by name, to a function of the group.
 It matches helpers by bare name across `play`, its subjects and `play/seam` as one (and across `maps` or `progression`), so two functions of one name are one.
 It does not judge a `Queries` that arrives as a parameter, and the host check proves a `pgx.Tx` parameter, not that the caller passes its own transaction.
 The writers of the characters module that go through `InSession` are pinned by name in `archtest` (`TestCharactersSessionWritersRunInTheSeam`): each must open no transaction of its own, tell nothing itself and call `inSession` (`UpdateCharacter`, the only caller of `writeSheetSave`, must call that).
