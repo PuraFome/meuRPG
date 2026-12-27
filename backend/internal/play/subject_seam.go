@@ -13,7 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/seam"
 )
 
-// subjectSeam is the play that a subject sees (seam.Play). It is unexported, so Service exports no way to open a transaction or send.
+// subjectSeam is the play that a subject sees (seam.Play). It is unexported, so it adds to Service no exported way to open a transaction or to send.
 type subjectSeam struct{ s *Service }
 
 // subjectHints is the collector that a subject sees (seam.Hints).

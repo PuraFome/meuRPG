@@ -391,7 +391,8 @@ func queriesFields(files []sessionFile) map[string]bool {
 }
 
 // autocommitWrite reports whether n calls a writer query on a Queries that has no WithTx in its chain: a selector that is a
-// Queries field (s.queries.UpdateThing(...)), or a local name assigned from one (q := s.queries; q.UpdateThing(...)). Such a
+// Queries field (s.queries.UpdateThing(...)), the call x.Queries() (p.Queries().UpdateThing(...)), or a local name assigned
+// from one of the two (q := s.queries; q.UpdateThing(...)). Such a
 // call commits on its own, outside any transaction and so outside the funnel. A local name that is also assigned from a
 // WithTx call anywhere in n is taken as bound to a transaction; a parameter is not judged (the caller binds it).
 func autocommitWrite(n ast.Node, writers, fields map[string]bool) bool {

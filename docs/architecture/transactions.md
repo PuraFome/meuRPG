@@ -109,13 +109,14 @@ The effect on a session's live streams is in [Live session](play/live-session.md
 
 `TestHintsAreNotSentInsideATransaction` (`backend/internal/archtest/txhints_test.go`) fails for:
 
-- a call to `send`, `tellMembers` or `Send` inside a function literal passed to a transaction of the funnel (`Service.tx` and the helpers over it, `TxOpen` and `TxOrNone` of `play/seam`) or to `db.InTx` in a non-test file of `internal/play` or of a [subject](play/README.md#subjects), because it would tell before the commit and again on a retry;
+- a call to `send`, `tellMembers` or `Send` inside a function literal passed to `tx`, `txOn`, `txOpen`, `txOpenOr` or `txOrNone` of `Service`, to `TxOpen` or `TxOrNone` of `play/seam`, or to `db.InTx` in a non-test file of `internal/play` or of a [subject](play/README.md#subjects), because it would tell before the commit and again on a retry;
 - a call to `BumpHintSeq` outside `Service.txOn`, and a string literal that names `hint_seq` in a non-test file, because a raw `UPDATE` would move the number outside the funnel.
 
 Its exceptions (`txhints_exceptions.txt`) can only shrink.
 Its limits:
 
 - It reads a closure given as a literal, or as an identifier assigned a literal in the same function. A method value, a parameter or a package-level function is not read.
+- A closure given to another helper over those calls (`Service.write`) is not read.
 - A helper that the closure calls and that itself calls `send` is not seen; only the closure's own calls are.
 - It reads the files directly in `internal/play` and in each subject only.
 

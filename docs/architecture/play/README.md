@@ -3,7 +3,7 @@
 The `play` module runs the game table: game sessions, the live session stream, combat, casting, reactions, scenes, traps and puzzles.
 The code is `backend/internal/play`; the contracts are `proto/meurpg/play/v1/*.proto`.
 This page is the map: what the module owns, its services, the seams to other modules, how a write works and how it keeps secrets.
-Every subject has its own page, listed at the end.
+Every topic has its own page, listed at the end.
 
 ## What it owns
 
@@ -98,10 +98,9 @@ Every kind also follows [the module boundaries](../overview.md#module-boundaries
 | Package | Holds |
 | --- | --- |
 | `play/link` | The plain types that cross to other modules ([Seams to other modules](#seams-to-other-modules)) |
-| `play/heldmsg` | The messages of a held action (RN-31) over their own values: what its kept request says, what the gate pins in it, the dice the effects added to it, the response of its answer, and the refusals that say what a held roll was for is closed (`ClosedBy`) |
 | `play/live` | The live stream's hub |
 | `play/playdb` | The sqlc queries (generated) |
-| `play/seam` | The interfaces between `play` and a subject |
+| `play/seam` | The interfaces between `play` and a subject, the answers they share (the errors of `seam/errors.go`) and `ImagesPath` |
 | `play/voice` | The voice generator and its fake |
 
 ### Subjects
@@ -114,14 +113,15 @@ A subject may import `pgx` and Connect, because it runs its own queries and serv
 It has no subpackages: the checks on publishing, hints, writes and conditions read only the files directly in each subject.
 
 A subject takes from `play` what `seam.Play` gives: the queries, the logger, the clock, the roster, the campaign's images, the transactions of the write funnel (`TxOpen`, `TxOrNone`), `Send`, the mapping of database errors and the preparation of a shown image.
+`play` also hands a subject its own state at `New` (for the conversation, `conversation.MessageDeps`).
 
-- The adapter that implements `seam.Play` is unexported (`subject_seam.go`), so `play.Service` exports no way to open a transaction or to send.
+- The adapter that implements `seam.Play` is unexported (`subject_seam.go`), so it adds to `play.Service` no exported way to open a transaction or to send.
 - A subject keeps at `New` what `play` never changes after its own `New`: the queries, the logger, the roster and the images. A swap that a test makes later does not reach the subject.
 - The clock is read at each call (`Now`).
 - The calls of `PlayService` stay methods of `play.Service`, which pass on to the subject.
 
 A new subject is a directory under `internal/play` with a row in `playSubjects` of `backend/internal/archtest/boundaries_test.go`, naming the other `play` packages it imports.
-It gets what it needs from `play` through `play/seam`, and `play` builds it in its `New` with the adapter.
+It gets what it needs from `play` through `play/seam`, and `play` builds it in its `New` with the adapter and the subject's own state (`conversation.MessageDeps` for the conversation).
 `TestPlaySubjectsStayApart` fails for a directory in no list, a row with no package, an import its row does not allow and a subpackage of a subject.
 
 ### Logic packages
@@ -130,6 +130,7 @@ Logic that needs no store, no transport and no `Service` lives in a logic packag
 
 | Package | Holds |
 | --- | --- |
+| `play/heldmsg` | The messages of a held action (RN-31) over their own values: what its kept request says, what the gate pins in it, the dice the effects added to it, the response of its answer, and the refusals that say what a held roll was for is closed (`ClosedBy`) |
 | `play/castrow` | What the row of a cast made outside a combat keeps, over plain values: its audience from the scene, at the cast and at the finish of a long casting, who is out of it and who reads it, the timed duration, the rest that ends it, the dice faces and the API spellings of the row |
 | `play/sourcenames` | The messages of an answer that name a feature next to its content key, and the names filled beside them |
 | `play/damagesteps` | What a damage comes to after resistance, vulnerability, immunity and flat reductions, the steps as the store keeps them (JSON), the modifiers a sheet and an effect give (a sheet's resistance, immunity or vulnerability among them), and the Portuguese text of each step with the hiding of an effect the master does not show, and whether Relentless Endurance holds a damage |
