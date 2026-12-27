@@ -116,13 +116,12 @@ A subject takes from `play` what `seam.Play` gives: the queries, the logger, the
 `play` also hands a subject its own state at `New` (for the conversation, `conversation.MessageDeps`).
 
 - The adapter that implements `seam.Play` is unexported (`subject_seam.go`), so it adds to `play.Service` no exported way to open a transaction or to send.
-- A subject keeps at `New` what `play` never changes after its own `New`: the queries, the logger, the roster and the images. A swap that a test makes later does not reach the subject.
-- The clock is read at each call (`Now`).
+- A subject asks `play` for the queries, the clock, the roster and the images at each call, so a swap that a test makes on `play` reaches it.
 - The calls of `PlayService` stay methods of `play.Service`, which pass on to the subject.
 
 A new subject is a directory under `internal/play` with a row in `playSubjects` of `backend/internal/archtest/boundaries_test.go`, naming the other `play` packages it imports.
-It gets what it needs from `play` through `play/seam`, and `play` builds it in its `New` with the adapter and the subject's own state (`conversation.MessageDeps` for the conversation).
-`TestPlaySubjectsStayApart` fails for a directory in no list, a row with no package, an import its row does not allow and a subpackage of a subject.
+`play` builds it in its `New` with the adapter and the subject's own state (`conversation.MessageDeps` for the conversation).
+`TestPlaySubpackagesStayBelowPlay` fails for a directory in no list, and `TestPlaySubjectsStayApart` for a row with no package, an import its row does not allow and a subpackage of a subject.
 
 ### Logic packages
 

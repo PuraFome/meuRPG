@@ -22,14 +22,14 @@ func (s *Service) SignalMasterTyping(
 	if err != nil {
 		return nil, err
 	}
-	if _, err := s.queries.GetOpenGameSession(ctx, m.CampaignID); errors.Is(err, pgx.ErrNoRows) {
+	if _, err := s.Queries().GetOpenGameSession(ctx, m.CampaignID); errors.Is(err, pgx.ErrNoRows) {
 		return nil, seam.ErrNoOpenSession()
 	} else if err != nil {
 		return nil, s.DBError(ctx, "find the open session to signal typing in", err)
 	}
 	// A hint that comes too soon after the last is answered and sent to nobody: the app asks
 	// while the master types, and the players need it once every few seconds.
-	if s.msgs.typing.take(m.CampaignID, s.now()) {
+	if s.msgs.typing.take(m.CampaignID, s.Now()) {
 		s.Send(m.CampaignID, live.Event{
 			Audience: live.Audience{Players: true},
 			Message: &playv1.WatchGameSessionResponse{Event: &playv1.WatchGameSessionResponse_MasterTyping_{

@@ -90,7 +90,7 @@ func (s *Service) readersOf(ctx context.Context, rows []playdb.SessionMessage, v
 	if len(ids) == 0 {
 		return out, nil
 	}
-	found, err := s.queries.ListSessionMessageReaders(ctx, ids)
+	found, err := s.Queries().ListSessionMessageReaders(ctx, ids)
 	if err != nil {
 		return nil, s.DBError(ctx, "list the readers of the messages", err)
 	}
@@ -130,7 +130,7 @@ func (s *Service) lineImage(ctx context.Context, r playdb.SessionMessage, cache 
 	if image, ok := cache[*r.ImageID]; ok {
 		return image, nil
 	}
-	shown, err := s.maps.ShownImage(ctx, r.CampaignID, *r.ImageID)
+	shown, err := s.Images().ShownImage(ctx, r.CampaignID, *r.ImageID)
 	if err != nil {
 		if connect.CodeOf(err) == connect.CodeNotFound {
 			cache[*r.ImageID] = nil
@@ -212,7 +212,7 @@ func (s *Service) sayMessage(ctx context.Context, say seam.SayFn, row playdb.Ses
 // NPC with it as its portrait speaks. It implements maps.LiveSession: the image route lets a player open
 // that image (RN-36), and nothing else a line mentions, the same way "mostrar imagem" does.
 func (s *Service) ImageInConversation(ctx context.Context, campaignID, userID, imageID string) (bool, error) {
-	ok, err := s.queries.ImageInReadableMessage(ctx, playdb.ImageInReadableMessageParams{CampaignID: campaignID, ImageID: &imageID, UserID: userID})
+	ok, err := s.Queries().ImageInReadableMessage(ctx, playdb.ImageInReadableMessageParams{CampaignID: campaignID, ImageID: &imageID, UserID: userID})
 	if err != nil {
 		return false, fmt.Errorf("check the image of a line: %w", err)
 	}

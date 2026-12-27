@@ -156,7 +156,7 @@ func (s *Service) audibleMessage(ctx context.Context, rawID, userID string) (pla
 	if err != nil {
 		return playdb.SessionMessage{}, errNoAudio
 	}
-	line, err := s.queries.GetSessionMessage(ctx, id.String())
+	line, err := s.Queries().GetSessionMessage(ctx, id.String())
 	if err != nil {
 		return playdb.SessionMessage{}, errNoAudio
 	}
@@ -239,7 +239,7 @@ func (s *Service) makeVoice(ctx context.Context, row playdb.SessionMessage) erro
 // runs plain.
 func (s *Service) markVoiced(ctx context.Context, row playdb.SessionMessage) error {
 	return s.TxOrNone(ctx, row.CampaignID, func(tx pgx.Tx, h seam.Hints, _ string) error {
-		n, err := s.queries.WithTx(tx).MarkSessionMessageVoiced(ctx, playdb.MarkSessionMessageVoicedParams{ID: row.ID, AudioMadeAt: timeRef(s.now())})
+		n, err := s.Queries().WithTx(tx).MarkSessionMessageVoiced(ctx, playdb.MarkSessionMessageVoicedParams{ID: row.ID, AudioMadeAt: timeRef(s.Now())})
 		if err != nil {
 			return fmt.Errorf("mark the line voiced: %w", err)
 		}
@@ -252,7 +252,7 @@ func (s *Service) markVoiced(ctx context.Context, row playdb.SessionMessage) err
 
 // checkVoiceCap refuses a new voice once the server made its day's limit (Brasília days, as the images).
 func (s *Service) checkVoiceCap(ctx context.Context) error {
-	n, err := s.queries.CountSessionMessagesFrom(ctx, timeRef(voiceDayStart(s.now())))
+	n, err := s.Queries().CountSessionMessagesFrom(ctx, timeRef(voiceDayStart(s.Now())))
 	if err != nil {
 		return fmt.Errorf("count the day's voices: %w", err)
 	}

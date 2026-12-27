@@ -179,7 +179,7 @@ func (s *Service) readSpeaker(ctx context.Context, in *newMessage, rawID string)
 	if err != nil {
 		return seam.ErrCharacterNotFound()
 	}
-	chars, err := s.roster.CombatCharacters(ctx, nil, in.m.CampaignID, []string{id.String()})
+	chars, err := s.Roster().CombatCharacters(ctx, nil, in.m.CampaignID, []string{id.String()})
 	if err != nil {
 		return err
 	}
@@ -211,7 +211,7 @@ func (s *Service) readReaders(ctx context.Context, in *newMessage, msg *playv1.S
 	if len(msg.GetReaderUserIds()) == 0 {
 		return nil
 	}
-	party, err := s.roster.CombatParty(ctx, nil, in.m.CampaignID)
+	party, err := s.Roster().CombatParty(ctx, nil, in.m.CampaignID)
 	if err != nil {
 		return err
 	}
@@ -239,7 +239,7 @@ type sentMessage struct {
 // after the commit (again, when the key made it already). The copy of a fog map's image gets its gallery row here, before the line
 // that names it.
 func (s *Service) sendMessageTx(ctx context.Context, tx pgx.Tx, h seam.Hints, session playdb.GameSession, in newMessage, imageCopy seam.ShownCopy) (sentMessage, error) {
-	q := s.queries.WithTx(tx)
+	q := s.Queries().WithTx(tx)
 	var err error
 	if in, err = s.withoutHiddenPortrait(ctx, q, session.ID, in); err != nil {
 		return sentMessage{}, err
@@ -293,7 +293,7 @@ func (s *Service) insertMessage(ctx context.Context, q *playdb.Queries, sessionI
 	row, err := q.InsertSessionMessage(ctx, playdb.InsertSessionMessageParams{
 		CampaignID: in.m.CampaignID, GameSessionID: sessionID, AuthorUserID: &in.m.UserID, SpeakerKind: in.kind,
 		SpeakerRef: in.speakerRef, SpeakerName: in.speakerName, SpeakerImageID: in.speakerImg, Text: in.text, ImageID: image,
-		ForEveryone: in.everyone, CreateKey: in.scopedKey, CreateHash: in.requestHash, Now: s.now(),
+		ForEveryone: in.everyone, CreateKey: in.scopedKey, CreateHash: in.requestHash, Now: s.Now(),
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

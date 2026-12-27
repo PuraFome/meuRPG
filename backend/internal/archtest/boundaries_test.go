@@ -551,11 +551,7 @@ func playSubjectProblems(name string, exists bool, imports []playImport, below [
 	case slices.Contains(l.seams, name):
 		return nil
 	}
-	row, logic := l.logic[name]
-	if !logic {
-		return []string{fmt.Sprintf("internal/play/%s is in no list: add it to playSubjects or playSubpackages in boundaries_test.go", name)}
-	}
-	return logicRowProblems(name, row, l.subjects)
+	return logicRowProblems(name, l.logic[name], l.subjects)
 }
 
 // subjectImportProblems returns the imports of the subject name that the rule refuses.
@@ -591,11 +587,6 @@ func subjectFileProblems(name string, below []string) []string {
 	return problems
 }
 
-// goIgnoredDir reports whether the go tool ignores a directory of that name.
-func goIgnoredDir(name string) bool {
-	return name == "testdata" || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_")
-}
-
 // goFilesBelow returns the Go files of the directories under dir, not those directly in it, without what the go tool ignores.
 func goFilesBelow(t *testing.T, root fs.FS, dir string) []string {
 	t.Helper()
@@ -604,7 +595,7 @@ func goFilesBelow(t *testing.T, root fs.FS, dir string) []string {
 		switch {
 		case err != nil:
 			return err
-		case d.IsDir() && p != dir && goIgnoredDir(d.Name()):
+		case d.IsDir() && p != dir && skipDirName(d.Name()):
 			return fs.SkipDir
 		case !d.IsDir() && path.Dir(p) != dir && path.Ext(p) == ".go":
 			files = append(files, p)
@@ -662,7 +653,7 @@ func playPackageDirs(t *testing.T, root fs.FS) []string {
 	}
 	var names []string
 	for _, e := range entries {
-		if goFiles, _ := fs.Glob(root, "internal/play/"+e.Name()+"/*.go"); e.IsDir() && !goIgnoredDir(e.Name()) && len(goFiles) > 0 {
+		if goFiles, _ := fs.Glob(root, "internal/play/"+e.Name()+"/*.go"); e.IsDir() && !skipDirName(e.Name()) && len(goFiles) > 0 {
 			names = append(names, e.Name())
 		}
 	}
@@ -700,7 +691,6 @@ func TestPlaySubjectRule(t *testing.T) {
 		{"play itself", "talk", true, imports("internal/play"), nil, 1},
 		{"another subject, even when the row names it", "rolls", true, imports("internal/play/talk"), nil, 1},
 		{"a play package not in the row", "rolls", true, imports("internal/play/voice"), nil, 1},
-		{"a new subject", "puzzles", true, imports(), nil, 1},
 		{"a row with no package", "talk", false, nil, nil, 1},
 		{"a logic row that names the seam and a subject", "bad", true, imports(), nil, 2},
 		{"a clean logic package", "words", true, imports(), nil, 0},

@@ -61,7 +61,7 @@ func (s *Service) ListSessionMessages(
 // messagesSession is the session whose lines are read: the one asked for, or the open one.
 func (s *Service) messagesSession(ctx context.Context, campaignID, raw string) (string, error) {
 	if raw == "" {
-		session, err := s.queries.GetOpenGameSession(ctx, campaignID)
+		session, err := s.Queries().GetOpenGameSession(ctx, campaignID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "", seam.ErrNoOpenSession()
 		}
@@ -74,7 +74,7 @@ func (s *Service) messagesSession(ctx context.Context, campaignID, raw string) (
 	if err != nil {
 		return "", seam.ErrSessionNotFound()
 	}
-	session, err := s.queries.GetGameSessionInCampaign(ctx, playdb.GetGameSessionInCampaignParams{CampaignID: campaignID, ID: id.String()})
+	session, err := s.Queries().GetGameSessionInCampaign(ctx, playdb.GetGameSessionInCampaignParams{CampaignID: campaignID, ID: id.String()})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", seam.ErrSessionNotFound()
 	}
@@ -101,7 +101,7 @@ func (s *Service) readableCursor(ctx context.Context, campaignID, raw string, v 
 // readableMessage is the line of the campaign if the viewer may read it, else errMessageNotFound: the
 // same answer for a line that does not exist and one that is not theirs (RN-36).
 func (s *Service) readableMessage(ctx context.Context, campaignID, id string, v viewer) (playdb.SessionMessage, error) {
-	row, err := s.queries.GetSessionMessageForReader(ctx, playdb.GetSessionMessageForReaderParams{ID: id, CampaignID: campaignID, IsMaster: v.master, UserID: v.userID})
+	row, err := s.Queries().GetSessionMessageForReader(ctx, playdb.GetSessionMessageForReaderParams{ID: id, CampaignID: campaignID, IsMaster: v.master, UserID: v.userID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return playdb.SessionMessage{}, errMessageNotFound()
 	}
@@ -114,7 +114,7 @@ func (s *Service) readableMessage(ctx context.Context, campaignID, id string, v 
 // messagePage reads up to size lines the viewer may read, newest first in the table and returned oldest
 // first, and says whether older ones are left.
 func (s *Service) messagePage(ctx context.Context, sessionID string, before *string, size int, v viewer) ([]*playv1.SessionMessage, bool, error) {
-	rows, err := s.queries.ListSessionMessages(ctx, playdb.ListSessionMessagesParams{
+	rows, err := s.Queries().ListSessionMessages(ctx, playdb.ListSessionMessagesParams{
 		GameSessionID: sessionID, IsMaster: v.master, UserID: v.userID, BeforeID: before, PageSize: int32(size + 1), //nolint:gosec // G115: at most 201
 	})
 	if err != nil {

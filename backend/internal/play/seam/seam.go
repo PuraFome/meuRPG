@@ -15,8 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
 
-// Play is what a subject takes from play. A subject keeps at New what play never changes after New (the queries, the logger, the
-// roster and the images), so a swap that a test makes later does not reach it; Now is read at each call.
+// Play is what a subject takes from play.
 type Play interface {
 	Queries() *playdb.Queries
 	Logger() *slog.Logger
