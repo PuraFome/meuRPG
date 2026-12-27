@@ -122,8 +122,8 @@ func TestWritesGoThroughTheFunnel(t *testing.T) {
 	t.Logf("%d non-test Go files checked; %d known exceptions: %d in the work queue, %d permanent", files, len(found), work, permanent)
 }
 
-// writeProblem returns the message for the key of a function that writes outside the funnel. It names the funnel that the
-// author can call: a subject (the package of the key) reaches it through play/seam only.
+// writeProblem returns the message for the key of a function that writes outside the funnel. For a subject (the package of
+// the key) it names what a subject can call, through play/seam; for any other package it names the funnel of play.
 func writeProblem(key string) string {
 	pkg, _, _ := strings.Cut(key, " ")
 	_, subject := playSubjects[pkg]
@@ -150,7 +150,7 @@ func sessionWriteFound(t *testing.T, root fs.FS, groups [][]string) (keys []stri
 		srcs, sqls := sessionWriteSources(t, root, dirs)
 		writers := writerQueries(sqls)
 		if len(writers) == 0 {
-			t.Errorf("%s: found no writer query: is backendRoot right?", dirs[0])
+			t.Fatalf("%s: found no writer query: is backendRoot right?", dirs[0])
 		}
 		files += len(srcs)
 		parsed, err := funcDeclsByKey(srcs)
