@@ -83,33 +83,49 @@ func (s *Service) txOpenOr(ctx context.Context, campaignID string, none func() e
 	})
 }
 
-// txOrNone is the write of a call that needs no session but moves the screens of one that is open: it takes the open session's
-// row first and tells through h, like txOpen, or, when the campaign has none, runs fn in a plain transaction whose hints are
-// dropped (sessionID is "" then). A session that opens between the unlocked read and the commit is not locked by that write, and its
-// screens read the change at their next Ready or read. A session that closes in between makes the write go again.
+// txOrNone is the write of a call that needs no session but moves the screens of one that is open: onOpenSession, or, when the
+// campaign has none, fn in a plain transaction whose hints are dropped (sessionID is "" then). A session that opens between the
+// unlocked read and the commit is not locked by that write, and its screens read the change at their next Ready or read.
 func (s *Service) txOrNone(ctx context.Context, campaignID string, fn func(tx pgx.Tx, h *hints, sessionID string) error) error {
+	open, err := s.onOpenSession(ctx, campaignID, fn)
+	if err != nil || open {
+		return err
+	}
+	return s.inNoSession(ctx, campaignID, func(tx pgx.Tx, _ sessiontell.Tell) error { return fn(tx, &hints{}, "") })
+}
+
+// errSessionMoved says the open session is not the one read with no lock: it ended, or another opened.
+var errSessionMoved = errors.New("the open session changed")
+
+// maxSessionTries bounds how many times a write starts over because the session moved under the lock.
+const maxSessionTries = 3
+
+// onOpenSession is Service.tx on the campaign's open session for a write that also works without one. The session is read with no
+// lock and checked under it: one that moved in between makes the write start over on the one open then. open is false, and fn has
+// not run, when the campaign has none.
+func (s *Service) onOpenSession(ctx context.Context, campaignID string, fn func(tx pgx.Tx, h *hints, sessionID string) error) (open bool, err error) {
 	for try := 1; ; try++ {
-		open, err := s.queries.GetOpenGameSession(ctx, campaignID)
+		session, err := s.queries.GetOpenGameSession(ctx, campaignID)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return s.inNoSession(ctx, campaignID, func(tx pgx.Tx, _ sessiontell.Tell) error { return fn(tx, &hints{}, "") })
+			return false, nil
 		}
 		if err != nil {
-			return fmt.Errorf("find the open session: %w", err)
+			return false, fmt.Errorf("find the open session: %w", err)
 		}
 		if s.afterSessionRead != nil {
 			s.afterSessionRead(campaignID) // a test changes the session here
 		}
-		err = s.tx(ctx, open.ID, func(tx pgx.Tx, h *hints) error {
-			if _, err := stillOpen(ctx, s.queries.WithTx(tx), campaignID, open.ID); err != nil {
+		err = s.tx(ctx, session.ID, func(tx pgx.Tx, h *hints) error {
+			if _, err := stillOpen(ctx, s.queries.WithTx(tx), campaignID, session.ID); err != nil {
 				return errSessionMoved // the lock is held: nothing was written
 			}
-			return fn(tx, h, open.ID)
+			return fn(tx, h, session.ID)
 		})
 		if !errors.Is(err, errSessionMoved) {
-			return err
+			return true, err
 		}
 		if try >= maxSessionTries {
-			return connect.NewError(connect.CodeAborted, errors.New("the session keeps changing: try again"))
+			return true, connect.NewError(connect.CodeAborted, errors.New("the session keeps changing: try again"))
 		}
 	}
 }

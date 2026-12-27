@@ -110,7 +110,7 @@ The effect on a session's live streams is in [Live session](play/live-session.md
 
 `TestHintsAreNotSentInsideATransaction` (`backend/internal/archtest/txhints_test.go`) fails for:
 
-- a call to `send`, `tellMembers` or `Send` inside a function literal passed to `tx`, `txOn`, `txOpen`, `txOpenOr` or `txOrNone` of `Service`, to `TxOpen` or `TxOrNone` of `play/seam`, or to `db.InTx` in a non-test file of `internal/play`, of a [subject](play/README.md#subjects) or of `play/seam`, because it would tell before the commit and again on a retry;
+- a call to `send`, `tellMembers` or `Send` inside a function literal passed to `tx`, `txOn`, `txOpen`, `txOpenOr`, `txOrNone` or `onOpenSession` of `Service`, to `TxOpen` or `TxOrNone` of `play/seam`, or to `db.InTx` in a non-test file of `internal/play`, of a [subject](play/README.md#subjects) or of `play/seam`, because it would tell before the commit and again on a retry;
 - a call to `BumpHintSeq` outside `Service.txOn`, and a string literal that names `hint_seq` in a non-test file, because a raw `UPDATE` would move the number outside the funnel.
 
 Its exceptions (`txhints_exceptions.txt`) can only shrink.

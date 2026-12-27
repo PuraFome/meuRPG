@@ -25,7 +25,7 @@ const bumpFunnel = "internal/play/hints.go:(*Service).txOn"
 
 // txCalls are the calls whose function literal is a transaction, besides db.InTx: Service.tx, its forms on the open session and
 // those of play/seam.
-var txCalls = []string{"tx", "txOn", "txOpen", "txOpenOr", "txOrNone", "TxOpen", "TxOrNone"}
+var txCalls = []string{"tx", "txOn", "txOpen", "txOpenOr", "txOrNone", "onOpenSession", "TxOpen", "TxOrNone"}
 
 // tellCalls are the calls that send to the streams at once.
 var tellCalls = []string{"send", "tellMembers", "Send"}
