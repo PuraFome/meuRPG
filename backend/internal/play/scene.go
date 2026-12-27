@@ -126,7 +126,8 @@ type sceneGrantEvent struct {
 // errScene is the failed_precondition of the scene calls, with the
 // SceneBlocked detail that tells the app why.
 func errScene(reason playv1.SceneBlockedReason, msg string) error {
-	return blockedError(msg, &playv1.SceneBlocked{Reason: reason})
+	detail, _ := connect.NewErrorDetail(&playv1.SceneBlocked{Reason: reason})
+	return blockedError(msg, detail)
 }
 
 func errScenePointNotFound() error {

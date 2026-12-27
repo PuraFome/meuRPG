@@ -115,7 +115,8 @@ func errContest(reason playv1.ContestBlockedReason, msg string, edit ...func(*pl
 	for _, e := range edit {
 		e(blocked)
 	}
-	return blockedError(msg, blocked)
+	detail, _ := connect.NewErrorDetail(blocked)
+	return blockedError(msg, detail)
 }
 
 // errNotAwaiting is a contest or an attempt that waits for nothing of what the call does.

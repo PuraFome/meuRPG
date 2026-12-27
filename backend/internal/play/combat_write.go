@@ -1226,7 +1226,8 @@ func errEncounter(reason playv1.EncounterBlockedReason, msg string, edit ...func
 	for _, e := range edit {
 		e(blocked)
 	}
-	return blockedError(msg, blocked)
+	detail, _ := connect.NewErrorDetail(blocked)
+	return blockedError(msg, detail)
 }
 
 // findCombatant returns the combatant with the ID, or `not_found`; for a

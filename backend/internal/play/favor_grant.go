@@ -23,7 +23,8 @@ import (
 
 // favorBlocked is FavorService's failed_precondition, with the FavorBlocked detail the app reads.
 func favorBlocked(reason playv1.FavorBlockedReason, msg string) error {
-	return blockedError(msg, &playv1.FavorBlocked{Reason: reason})
+	detail, _ := connect.NewErrorDetail(&playv1.FavorBlocked{Reason: reason})
+	return blockedError(msg, detail)
 }
 
 // errNotAPlayerCharacter is the one answer for every id that is not a player character of this campaign: an NPC, a reserved

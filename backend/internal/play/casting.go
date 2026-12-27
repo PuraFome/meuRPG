@@ -104,7 +104,8 @@ func errCasting(reason playv1.CastingBlockedReason, msg string, edit ...func(*pl
 	for _, e := range edit {
 		e(blocked)
 	}
-	return blockedError(msg, blocked)
+	detail, _ := connect.NewErrorDetail(blocked)
+	return blockedError(msg, detail)
 }
 
 func errCastNotFound() error {
