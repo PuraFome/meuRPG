@@ -7,10 +7,12 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 // backendRoot is the backend module's directory, seen from this package's
@@ -534,15 +536,17 @@ type playLists struct {
 }
 
 // playSubjectProblems returns what is wrong with the directory name of internal/play. imports are those of its non-test files,
-// relative to the module, and exists says whether it has a Go file. A subject imports of play only playSubjectImports, what its
-// row names and its own subpackages: never play, never another subject. The row of a logic package names no subject and not seam.
-func playSubjectProblems(name string, exists bool, imports []playImport, l playLists) []string {
+// relative to the module, exists says whether it has a Go file, and below are the Go files of the directories under it. A
+// subject imports of play only playSubjectImports and what its row names: never play, never another subject. It has no
+// subpackages, which the checks on publishing, hints, writes and conditions would not read. The row of a logic package names
+// no subject and not seam.
+func playSubjectProblems(name string, exists bool, imports []playImport, below []string, l playLists) []string {
 	row, subject := l.subjects[name]
 	switch {
 	case subject && !exists:
 		return []string{fmt.Sprintf("playSubjects lists play/%s, which is no package of internal/play: remove the row", name)}
 	case subject:
-		return subjectImportProblems(name, row, imports, l.subjects)
+		return append(subjectImportProblems(name, row, imports, l.subjects), subjectFileProblems(name, below)...)
 	case slices.Contains(l.seams, name):
 		return nil
 	}
@@ -568,14 +572,48 @@ func subjectImportProblems(name string, row []string, imports []playImport, subj
 		top, _, _ := strings.Cut(sub, "/")
 		_, other := subjects[top]
 		switch {
-		case top == name:
-		case other:
+		case other && top != name:
 			problems = append(problems, fmt.Sprintf("%s imports play/%s: a subject never imports another subject", imp.file, sub))
 		case !slices.Contains(playSubjectImports, sub) && !slices.Contains(row, sub):
 			problems = append(problems, fmt.Sprintf("%s imports play/%s, which the row of play/%s in playSubjects does not list", imp.file, sub, name))
 		}
 	}
 	return problems
+}
+
+// subjectFileProblems returns a problem for each of the Go files below the subject name.
+func subjectFileProblems(name string, below []string) []string {
+	var problems []string
+	for _, file := range below {
+		problems = append(problems, fmt.Sprintf("%s is below play/%s: a subject has no subpackages", file, name))
+	}
+	return problems
+}
+
+// goIgnoredDir reports whether the go tool ignores a directory of that name.
+func goIgnoredDir(name string) bool {
+	return name == "testdata" || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_")
+}
+
+// goFilesBelow returns the Go files of the directories under dir, not those directly in it, without what the go tool ignores.
+func goFilesBelow(t *testing.T, root fs.FS, dir string) []string {
+	t.Helper()
+	var files []string
+	err := fs.WalkDir(root, dir, func(p string, d fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case d.IsDir() && p != dir && goIgnoredDir(d.Name()):
+			return fs.SkipDir
+		case !d.IsDir() && path.Dir(p) != dir && path.Ext(p) == ".go":
+			files = append(files, p)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk %s: %v", dir, err)
+	}
+	return files
 }
 
 // logicRowProblems returns what the row of the logic package name lists and may not.
@@ -599,20 +637,22 @@ func TestPlaySubjectsStayApart(t *testing.T) {
 	slices.Sort(names)
 	for _, name := range slices.Compact(names) {
 		var imports []playImport
+		var below []string
 		exists := slices.Contains(found, name)
 		if exists {
 			imports = playSubpackageImports(t, root, "internal/play/"+name)
+			below = goFilesBelow(t, root, "internal/play/"+name)
 		}
 		for i := range imports {
 			imports[i].path = strings.TrimPrefix(imports[i].path, module+"/")
 		}
-		for _, p := range playSubjectProblems(name, exists, imports, lists) {
+		for _, p := range playSubjectProblems(name, exists, imports, below, lists) {
 			t.Error(p)
 		}
 	}
 }
 
-// playPackageDirs returns the names of the directories of internal/play that hold a Go file.
+// playPackageDirs returns the names of the directories of internal/play that hold a Go file, without what the go tool ignores.
 func playPackageDirs(t *testing.T, root fs.FS) []string {
 	t.Helper()
 	entries, err := fs.ReadDir(root, "internal/play")
@@ -621,7 +661,7 @@ func playPackageDirs(t *testing.T, root fs.FS) []string {
 	}
 	var names []string
 	for _, e := range entries {
-		if goFiles, _ := fs.Glob(root, "internal/play/"+e.Name()+"/*.go"); e.IsDir() && len(goFiles) > 0 {
+		if goFiles, _ := fs.Glob(root, "internal/play/"+e.Name()+"/*.go"); e.IsDir() && !goIgnoredDir(e.Name()) && len(goFiles) > 0 {
 			names = append(names, e.Name())
 		}
 	}
@@ -649,26 +689,51 @@ func TestPlaySubjectRule(t *testing.T) {
 		name, dir string
 		exists    bool
 		imports   []playImport
+		below     []string
 		want      int
 	}{
 		{"clean subject", "talk", true, imports("internal/play/seam", "internal/play/playdb", "internal/play/link", "internal/play/live",
-			"internal/play/voice", "internal/play/talk/part", "internal/platform/db", "github.com/jackc/pgx/v5", "connectrpc.com/connect"), 0},
-		{"play itself", "talk", true, imports("internal/play"), 1},
-		{"another subject, even when the row names it", "rolls", true, imports("internal/play/talk"), 1},
-		{"a play package not in the row", "rolls", true, imports("internal/play/voice"), 1},
-		{"a new subject", "puzzles", true, imports(), 1},
-		{"a row with no package", "talk", false, nil, 1},
-		{"a logic row that names the seam and a subject", "bad", true, imports(), 2},
-		{"a clean logic package", "words", true, imports(), 0},
-		{"a seam package", "seam", true, imports(), 0},
+			"internal/play/voice", "internal/platform/db", "github.com/jackc/pgx/v5", "connectrpc.com/connect"), nil, 0},
+		{"its own subpackage", "talk", true, imports("internal/play/talk/part"), nil, 1},
+		{"a Go file below a subject", "talk", true, nil, []string{"internal/play/talk/part/a.go"}, 1},
+		{"play itself", "talk", true, imports("internal/play"), nil, 1},
+		{"another subject, even when the row names it", "rolls", true, imports("internal/play/talk"), nil, 1},
+		{"a play package not in the row", "rolls", true, imports("internal/play/voice"), nil, 1},
+		{"a new subject", "puzzles", true, imports(), nil, 1},
+		{"a row with no package", "talk", false, nil, nil, 1},
+		{"a logic row that names the seam and a subject", "bad", true, imports(), nil, 2},
+		{"a clean logic package", "words", true, imports(), nil, 0},
+		{"a seam package", "seam", true, imports(), nil, 0},
 	}
 	for _, c := range cases {
-		if got := playSubjectProblems(c.dir, c.exists, c.imports, lists); len(got) != c.want {
+		if got := playSubjectProblems(c.dir, c.exists, c.imports, c.below, lists); len(got) != c.want {
 			t.Errorf("%s: got %q, want %d problem(s)", c.name, got, c.want)
 		}
 	}
 	if got, want := playSubjectDirs(lists.subjects), []string{"internal/play/rolls", "internal/play/talk"}; !slices.Equal(got, want) {
 		t.Errorf("playSubjectDirs = %q, want %q", got, want)
+	}
+}
+
+func TestPlayDirsSkipWhatGoIgnores(t *testing.T) {
+	t.Parallel()
+	file := &fstest.MapFile{Data: []byte("package x")}
+	root := fstest.MapFS{
+		"internal/play/talk/a.go":            file,
+		"internal/play/talk/part/b.go":       file,
+		"internal/play/talk/testdata/c.go":   file,
+		"internal/play/talk/_old/d.go":       file,
+		"internal/play/talk/.cache/e.go":     file,
+		"internal/play/testdata/f.go":        file,
+		"internal/play/_old/g.go":            file,
+		"internal/play/.cache/h.go":          file,
+		"internal/play/talk/part/readme.txt": file,
+	}
+	if got, want := playPackageDirs(t, root), []string{"talk"}; !slices.Equal(got, want) {
+		t.Errorf("playPackageDirs = %q, want %q", got, want)
+	}
+	if got, want := goFilesBelow(t, root, "internal/play/talk"), []string{"internal/play/talk/part/b.go"}; !slices.Equal(got, want) {
+		t.Errorf("goFilesBelow = %q, want %q", got, want)
 	}
 }
 

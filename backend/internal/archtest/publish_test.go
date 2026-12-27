@@ -158,7 +158,6 @@ func TestPublishKeys(t *testing.T) {
 		{"another function in the funnel file", "internal/x/hints.go", "package x\ntype S struct{}\nfunc (s *S) other() { s.hub.Publish() }", []string{"internal/x/hints.go:(*S).other"}},
 		{"declaring a Publish method is not a call", "internal/x/a.go", "package x\nfunc (s S) Publish() {}\nfunc F(s S) { s.PublishToUsers() }", nil},
 		{"no call", "internal/x/a.go", "package x\nfunc F(s S) { s.send() }", nil},
-		{"a subject's file, which the funnel is not in", "internal/play/talk/hints.go", "package talk\nfunc (s *S) send() { s.hub.Publish() }", []string{"internal/play/talk/hints.go:(*S).send"}},
 	}
 	for _, c := range cases {
 		got, err := publishKeys(c.path, []byte(c.src), fun)

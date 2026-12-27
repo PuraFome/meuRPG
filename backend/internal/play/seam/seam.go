@@ -25,7 +25,8 @@ type Play interface {
 	Images() Images
 	// TxOpen runs fn in the funnel on the campaign's open session, and refuses with NO_OPEN_SESSION when there is none.
 	TxOpen(ctx context.Context, campaignID string, fn func(tx pgx.Tx, h Hints, session playdb.GameSession) error) error
-	// TxOrNone runs fn in the funnel on the open session, or in a plain transaction, with sessionID "", when there is none.
+	// TxOrNone runs fn in the funnel on the open session, or in a plain transaction, with sessionID "", when there is none:
+	// the hints given then are dropped, so an After step never runs.
 	TxOrNone(ctx context.Context, campaignID string, fn func(tx pgx.Tx, h Hints, sessionID string) error) error
 	// Send sends ev to the campaign's streams now, with no write, and returns how many subscriptions received it.
 	Send(campaignID string, ev live.Event) int

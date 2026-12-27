@@ -44,6 +44,9 @@ import (
 // portraits at the narrowest width (E8-10).
 const maxStage = 4
 
+// imagesPath is where package maps serves the gallery's images (maps.ImagesPath).
+const imagesPath = seam.ImagesPath
+
 // stageEvent is the payload of stage_changed: ids only.
 type stageEvent struct {
 	// Change is "put", "taken_off", "speaker", "hidden", "shown" or "cleared".
@@ -115,7 +118,7 @@ func (s *Service) stageOf(ctx context.Context, m authz.Membership, sessionID str
 		}
 		npc := &playv1.StageNpc{Id: r.ID, Name: c.Name, Speaking: r.Speaking}
 		if c.PortraitImageID != "" {
-			npc.PortraitUrl = seam.ImagesPath + c.PortraitImageID
+			npc.PortraitUrl = imagesPath + c.PortraitImageID
 		}
 		if master {
 			npc.CharacterId, npc.Hidden = r.CharacterID, r.Hidden

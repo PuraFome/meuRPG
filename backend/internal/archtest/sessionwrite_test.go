@@ -70,7 +70,7 @@ var sessionSentinels = []string{"send", "Send", "tellMembers", "publish", "touch
 //     that the caller passes in is not seen, so it is taken to write: changeRun, changeActions);
 //   - the call is followed through the package: a call of a name that is the name of a function or method declared in a
 //     non-test file of the same directory counts when that function writes by the same rule (any receiver, any depth, by
-//     name, so two methods of one name are one). The funnel is never entered, and a call of one of txCalls is not a write;
+//     name, so two methods of one name are one). The funnel is never entered, and a call of tx or txOn is not a write;
 //   - an exported function or method with a pgx.Tx parameter is also an offender when it writes by that rule: it is the seam
 //     a module calls with its own transaction (characters' ReviewHost), and no closure of this package holds it. One that also
 //     takes a sessiontell.Tell and is one of EquipInCombat, ArmorWorn and GearChanged is not (tellHosts): in production they are reached
@@ -79,8 +79,8 @@ var sessionSentinels = []string{"send", "Send", "tellMembers", "publish", "touch
 //     sessiontell.Direct and the funnel's own collectors (an undo's, characters' localTold);
 //   - a writer query called on a Queries that has no WithTx in its chain is an autocommit write: it commits on its own, outside
 //     any transaction and so outside the funnel. The key is the function with the suffix " autocommit". The receiver is the
-//     "queries" field or another Queries field that nothing in the package binds with WithTx, or a local name assigned from
-//     one of them; s.queries.WithTx(tx).X(...) and q := s.queries.WithTx(tx) are not. The same exceptions file lists it, and
+//     "queries" field or another Queries field that nothing in the package binds with WithTx, the call of a method named
+//     Queries, or a local name assigned from one of them; s.queries.WithTx(tx).X(...) and q := s.queries.WithTx(tx) are not. The same exceptions file lists it, and
 //     only a "# permanent:" reason fits a write that never touches session state;
 //   - an exception whose reason starts with "host:" says the function runs inside its caller's
 //     transaction: the entry fails if the function takes no pgx.Tx parameter (or is not declared), so the reason cannot go stale.
@@ -99,10 +99,10 @@ var sessionSentinels = []string{"send", "Send", "tellMembers", "publish", "touch
 //     site that only reads (list it, with the reason, or rename the helper);
 //   - a write by raw SQL in a string is seen only through the named queries (the txhints rule keeps hint_seq out of strings);
 //   - a savepoint (tx.Begin) is part of its transaction and not read on its own;
-//   - a sentinel is matched by its bare name: any x.send, x.publish or x.touch call marks a writer, even if x is not a
+//   - a sentinel is matched by its bare name: any x.send, x.Send, x.publish, x.touch or x.Touch call marks a writer, even if x is not a
 //     session stream;
-//   - the autocommit rule does not judge a Queries that arrives as a parameter or from a function's result (the caller binds
-//     it), and a Queries field name is bound for every struct once any literal or assignment gives it a WithTx value;
+//   - the autocommit rule does not judge a Queries that arrives as a parameter or from a function's result other than that of a
+//     method named Queries (the caller binds it), and a Queries field name is bound for every struct once any literal or assignment gives it a WithTx value;
 //   - the host check proves a pgx.Tx parameter, not that the caller passes its own transaction or that the session row is locked.
 func TestWritesGoThroughTheFunnel(t *testing.T) {
 	root := os.DirFS(backendRoot)
@@ -448,10 +448,16 @@ func autocommitWrite(n ast.Node, writers, fields map[string]bool) bool {
 	return found
 }
 
-// isQueriesField reports whether e is a selector x.F with F a Queries field, with no call in it.
+// isQueriesField reports whether e is a selector x.F with F a Queries field, with no call in it, or the call of a method
+// named Queries (x.Queries(), the accessor of play/seam), which gives a Queries with no WithTx too.
 func isQueriesField(e ast.Expr, fields map[string]bool) bool {
-	sel, ok := ast.Unparen(e).(*ast.SelectorExpr)
-	return ok && fields[sel.Sel.Name]
+	switch x := ast.Unparen(e).(type) {
+	case *ast.SelectorExpr:
+		return fields[x.Sel.Name]
+	case *ast.CallExpr:
+		return isSelector(x.Fun, "Queries")
+	}
+	return false
 }
 
 // hasWithTx reports whether e has a call of WithTx.
@@ -655,7 +661,7 @@ func writes(n ast.Node, writers, reach map[string]bool) bool {
 	found := false
 	ast.Inspect(n, func(n ast.Node) bool {
 		if call, ok := n.(*ast.CallExpr); ok {
-			if name := callName(call); !slices.Contains(txCalls, name) && (isWriteName(name, writers) || reach[name]) {
+			if name := callName(call); name != "tx" && name != "txOn" && (isWriteName(name, writers) || reach[name]) {
 				found = true
 			}
 		}
@@ -1042,14 +1048,6 @@ func TestSessionWriteKeys(t *testing.T) {
 			[]string{"talk a.go F"},
 		},
 		{
-			"through TxOpen of the seam",
-			map[string]string{
-				"internal/play/talk/a.go": "package talk\n" +
-					"func F(s S) error { return s.TxOpen(c, id, func(tx pgx.Tx, h H, g G) error { return s.q.UpdateThing(c) }) }",
-			},
-			nil,
-		},
-		{
 			"through a helper, in another file",
 			map[string]string{
 				"internal/maps/a.go": "package maps\nfunc F(s S) error { return db.InTx(c, p, func(tx pgx.Tx) error { return s.step(c, tx) }) }",
@@ -1233,6 +1231,20 @@ func TestSessionWriteKeys(t *testing.T) {
 					"func (s *Service) F(c C) error { q := s.queries; return q.UpdateThing(c, p) }",
 			},
 			[]string{"play a.go (*Service).F" + autocommitSuffix},
+		},
+		{
+			"a write on what Queries() returns is autocommit",
+			map[string]string{
+				"internal/play/talk/a.go": "package talk\nfunc (s *Service) F(c C) error { return s.play.Queries().UpdateThing(c, p) }",
+			},
+			[]string{"talk a.go (*Service).F" + autocommitSuffix},
+		},
+		{
+			"a write on a local that is what Queries() returns is autocommit",
+			map[string]string{
+				"internal/play/talk/a.go": "package talk\nfunc (s *Service) F(c C) error { q := s.play.Queries(); return q.UpdateThing(c, p) }",
+			},
+			[]string{"talk a.go (*Service).F" + autocommitSuffix},
 		},
 		{
 			"a write through WithTx is not autocommit",

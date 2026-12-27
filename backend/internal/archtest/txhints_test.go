@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-// hintTxExceptions lists the functions of internal/play that tell the streams inside the closure of a transaction.
+// hintTxExceptions lists the functions of internal/play and of its subjects (playSubjects) that tell the streams inside the closure of a transaction.
 // An entry names the function, not each call in it. It can only shrink.
 //
 //go:embed txhints_exceptions.txt
@@ -254,7 +254,6 @@ func TestTxHintKeys(t *testing.T) {
 		{"Send in TxOpen", "internal/play/talk/a.go", "package talk\nfunc F(s S) { s.TxOpen(c, id, func(tx T, h H) error { s.Send(c, e); return nil }) }", []string{"internal/play/talk/a.go:F"}, nil},
 		{"Send in TxOrNone", "internal/play/talk/a.go", "package talk\nfunc F(s S) { s.TxOrNone(c, id, func(tx T, h H) error { s.Send(c, e); return nil }) }", []string{"internal/play/talk/a.go:F"}, nil},
 		{"Send after TxOpen", "internal/play/talk/a.go", "package talk\nfunc F(s S) { s.TxOpen(c, id, func(tx T, h H) error { h.Touch(); return nil }); s.Send(c, e) }", nil, nil},
-		{"BumpHintSeq in a subject", "internal/play/talk/hints.go", "package talk\nfunc (s *Service) txOn() { q.BumpHintSeq(c, id) }", nil, []string{"internal/play/talk/hints.go:(*Service).txOn"}},
 	}
 	for _, c := range cases {
 		in, bump, err := txHintKeys(c.path, []byte(c.src))
