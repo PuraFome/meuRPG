@@ -44,7 +44,7 @@ func eventByKeyOfAuthor(ctx context.Context, q *playdb.Queries, sessionID, key s
 	return done, repeated, err
 }
 
-// keyedCall is what a call about a character reads from its request before the transaction.
+// keyedCall is what a call reads from its request before the transaction. Dawn's has no character: its charText is empty.
 type keyedCall struct {
 	m        authz.Membership
 	charText string
