@@ -176,7 +176,8 @@ func (g *castGuard) pickTargets(byID map[string]link.Character, targetIDs []stri
 	return nil
 }
 
-// freeToCast checks the caster is not in a beast form and is not in a combat. refusal is what the refusal of a combat says.
+// freeToCast checks the caster has training in the armor it wears, is not in a beast form and is not in a combat.
+// refusal is what the refusal of a combat says.
 func (s *Service) freeToCast(ctx context.Context, c *combatTx, caster link.Character, refusal string) error {
 	if caster.ArmorUntrained {
 		return errCastingArmorNotProficient()
