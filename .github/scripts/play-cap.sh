@@ -56,7 +56,7 @@ play_cap=
 total_cap=
 line_form='^(play|total) ([0-9]+)$'
 while IFS= read -r line || [ -n "$line" ]; do
-  [[ $line =~ $line_form ]] || bad_cap_file "found the line: $line"
+  [[ $line =~ $line_form ]] || bad_cap_file "found the line: $(printf '%q' "$line")"
   case "${BASH_REMATCH[1]}" in
     play)
       [ -z "$play_cap" ] || bad_cap_file "found two play lines"
@@ -107,7 +107,7 @@ over() {
   [ "$3" -gt "$4" ] || return 0
   echo "::error file=.github/play-cap::$2: $3 lines, over the $1 cap of $4. $5"
   echo "Largest files of the $1 count (yours are in your diff):"
-  xargs wc -l < "$tmp/$1" | grep -v ' total$' | LC_ALL=C sort -rn | head -10
+  xargs wc -l < "$tmp/$1" | grep -v ' total$' | LC_ALL=C sort -rn | sed -n 1,10p
   status=1
 }
 over play "backend/internal/play" "$play" "$play_cap" "Put the logic that needs no store, transport or Service in a subpackage of play in this PR; if the lines have to stay, raise play in .github/play-cap in this PR and say why in the description."

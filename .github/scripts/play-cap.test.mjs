@@ -11,11 +11,12 @@ const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'play-cap
 
 // A repository of its own: the script finds the repository from its own path, so it is copied in.
 // files maps a name in backend/internal/play to its content ('' dirs are made as needed).
-function run(cap, files, args = []) {
+// end is what follows the last character of the cap file's text.
+function run(cap, files, args = [], end = '\n') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'play-cap-'));
   fs.mkdirSync(path.join(dir, '.github', 'scripts'), { recursive: true });
   fs.copyFileSync(script, path.join(dir, '.github', 'scripts', 'play-cap.sh'));
-  if (cap !== null) fs.writeFileSync(path.join(dir, '.github', 'play-cap'), `${cap}\n`);
+  if (cap !== null) fs.writeFileSync(path.join(dir, '.github', 'play-cap'), `${cap}${end}`);
   for (const [name, content] of Object.entries(files)) {
     const file = path.join(dir, 'backend', 'internal', 'play', name);
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -67,6 +68,27 @@ test('both counts over their caps are both said', () => {
   assert.equal(r.status, 1);
   assert.match(r.out, playOver);
   assert.match(r.out, totalOver);
+});
+
+test('a list of files longer than a pipe holds ends neither the check nor --lower early', () => {
+  const many = {};
+  for (let i = 0; i < 700; i++) many[`${'f'.repeat(200)}${i}.go`] = four; // about 150 KiB of names
+  const check = run(caps(1, 1), many);
+  assert.equal(check.status, 1);
+  assert.match(check.out, playOver);
+  assert.match(check.out, totalOver);
+  const lower = run(caps(1, 3000), many, ['--lower']);
+  assert.equal(lower.status, 1);
+  assert.equal(lower.capAfter, caps(1, 2800));
+});
+
+test('the list of an over count holds the ten largest files, the largest first', () => {
+  const sized = {};
+  for (let n = 1; n <= 12; n++) sized[`f${String(n).padStart(2, '0')}.go`] = 'func A() {}\n'.repeat(n);
+  const r = run(caps(1, 1000), sized);
+  assert.equal(r.status, 1);
+  const listed = [...r.out.matchAll(/^ *\d+ internal\/play\/(\S+)$/gm)].map((m) => m[1]);
+  assert.deepEqual(listed, [12, 11, 10, 9, 8, 7, 6, 5, 4, 3].map((n) => `f${String(n).padStart(2, '0')}.go`));
 });
 
 test('play under its cap passes with a notice, and leaves the file alone', () => {
@@ -156,6 +178,16 @@ test('a cap file that does not hold the two numbers is refused, not passed', () 
     assert.match(r.out, /must hold two lines, "play <lines>" and "total <lines>"/, `${cap}`);
     if (cap !== null) assert.equal(r.capAfter, cap);
   }
+});
+
+test('a cap file with no last newline is read to its end', () => {
+  assert.equal(run(caps(8, 12), tree, [], '').status, 0);
+});
+
+test('a cap file with CRLF line ends is refused, and the message shows the CR', () => {
+  const r = run('play 8\r\ntotal 12\r', tree);
+  assert.equal(r.status, 2);
+  assert.match(r.out, /found the line: .*play 8\\r/);
 });
 
 test('no Go file in the package is an error, not a pass', () => {
