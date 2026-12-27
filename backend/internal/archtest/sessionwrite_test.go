@@ -65,9 +65,10 @@ var sessionSentinels = []string{"send", "Send", "tellMembers", "publish", "touch
 //     else the method calls counts as for any function, so a decorator that also writes through a query of its own is
 //     still judged, and a forward under another name is followed as before. The embedded field is an interface declared in
 //     the package or a type of a package outside the group; an embedded struct of the package, and a type of a package of
-//     the group (a subject's embedded seam.Play), are followed by name, because their implementation is read here. The
-//     forwarded implementation is otherwise not read, because it lives in a package this test does not scan (characters,
-//     which part 3 scans):
+//     the group (a subject's embedded seam.Play), are followed by name. The adapter of seam.Play is in play, so it is
+//     read here; the roster and the images of the seam are followed by name too, but other modules implement them and
+//     that code is not read. An implementation outside the group is not read either, because it lives in a package this
+//     test does not scan (characters, which part 3 scans):
 //     what the callers of a delegation do with the number is pinned by the seq rows of the play package (hints_*_test.go),
 //     and that a caller is followed through the name the handler shares is a bonus of the by-name rule, not a guarantee;
 //   - a call of a parameter of the enclosing function that has a function type counts as a write too (the closure
@@ -99,6 +100,8 @@ var sessionSentinels = []string{"send", "Send", "tellMembers", "publish", "touch
 //   - closures passed as parameters or method values: a closure that is a method value, a field, a package-level function or
 //     a parameter of the enclosing function is not read (a literal that calls a parameter of function type is taken to write);
 //   - calls through interfaces or function values are not followed;
+//   - a package of the group is known by its name, so a forward to a type of play/seam imported under another name is
+//     not followed;
 //   - helpers matched by bare name across the group: a name that two functions share, in one directory or in two, is followed
 //     in both, which can list a site that only reads (list it, with the reason, or rename the helper);
 //   - a write by raw SQL in a string is seen only through the named queries (the txhints rule keeps hint_seq out of strings);

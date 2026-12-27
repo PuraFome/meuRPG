@@ -117,6 +117,7 @@ A subject takes from `play` what `seam.Play` gives: the queries, the logger, the
 
 - The adapter that implements `seam.Play` is unexported (`subject_seam.go`), so it adds to `play.Service` no exported way to open a transaction or to send.
 - A subject asks `play` for the queries, the clock, the roster and the images at each call, so a swap that a test makes on `play` reaches it.
+  The logger is kept at `New`, so a swap of `play`'s logger does not reach a subject.
 - The calls of `PlayService` stay methods of `play.Service`, which pass on to the subject.
 
 A new subject is a directory under `internal/play` with a row in `playSubjects` of `backend/internal/archtest/boundaries_test.go`, naming the other `play` packages it imports.
