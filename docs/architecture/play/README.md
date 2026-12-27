@@ -87,7 +87,7 @@ The packages under `internal/play` are of three kinds:
 
 | Kind | What it is | What it may import of `play` | Why |
 | --- | --- | --- | --- |
-| [Seam package](#seam-packages) | What `play` and the packages below it share | Never `play` itself | `play` imports it, so it stays below `play` |
+| [Seam package](#seam-packages) | What `play` and the packages below it share | Never `play` itself | `play` imports it, directly or through a subject (`play/voice`), so it stays below `play` |
 | [Subject](#subjects) | One thing of the live session, with its calls and its queries | `play/link`, `play/live`, `play/playdb`, `play/seam` and what its row names; never `play`, never another subject | It reaches `play` only through `play/seam`, so what it takes is written down |
 | [Logic package](#logic-packages) | Logic that needs no store, no transport and no `Service` | `play/link` and what its row names; never `play`, `play/playdb`, `play/seam` or a subject | It works over plain values and is tested without a database |
 
@@ -182,17 +182,14 @@ Logic that needs no store, no transport and no `Service` lives in a logic packag
 | `play/sourcenames` | The names of the features an answer of an RPC names by their content key, and the name of an attack or action on a sheet |
 | `play/puzzlereason` | The reason of the API for an error of `rules/puzzle` |
 | `play/npcslots` | An NPC's spell slots in a combat: the count of what the fight spent, the slots free of a level or of the pact slots, and the table the master's card reads |
-| `play/statblock` | The stat block action that an attack of an NPC's basic sheet was made from: by the name, cut to the sheet's length, then by the numbers when two actions share it; an action's Portuguese name, the action read as a spell, the names of the actions that pending damages come from, what a creature took of its Multiattack in the turn that is on, and the damage figures of an attack with the one in force |
+| `play/statblock` | The stat block action that an attack of an NPC's basic sheet was made from: by the name, cut to the sheet's length, then by the numbers when two actions share it; an action's Portuguese name, the action read as a spell, the names of the actions that pending damages come from, what a creature took of its Multiattack in the turn that is on, and the damage figures of an attack with the one in force; the line of the attack a legendary creature's option makes, in Portuguese (bonus, damage, reach), for the master's card |
 | `play/lingering` | A concentration that outlives its combat: the cast that holds it, the game time it has left and who may read it |
 | `play/settling` | What a change of a combat made outside its write read before its transaction, kept in the call's context, against the combat the transaction found under the lock |
-| `play/legendary` | The line of the attack a legendary creature's option makes, in Portuguese (bonus, damage, reach), for the master's card |
-| `play/summon` | What a summoning spell records of the creatures it brings: their source and the casting the roster keeps |
-| `play/puzzlekind` | What each kind of puzzle does (lights, lock, pillars, riddle, sequence, cipher): check what the master wrote, start, move, solved, minimum and what a player reads of the configuration; its refusal is a typed error that `play` turns into the API's |
 | `play/featurestate` | The document of the state of a combatant's features (`combatants.feature_state`): its entries, when they still hold and the limits |
 | `play/contestrule` | The plain part of the contests and special actions: the values the tables keep and how the API spells them, the notes of a check and their hiding, and the log lines |
 | `play/puzzlerules` | The rules of a puzzle over plain values: the limits of the split information and of "Ao errar", the checks of an imported puzzle's "Ao resolver" target, parts and "Ao errar" (it reads the package as maps and a function that gives the new ids) |
 | `play/apiwords` | The API's names and the sentences of plain values: a grid shape, the state word of the table screen, the critical rule, the line of a solved puzzle, a puzzle's symbols and a creature's sunlight trait |
-| `play/puzzlekinds` | The kinds of puzzle (lights, lock, pillars, riddle, sequence, cipher): how each checks what the master wrote, starts, moves, is solved, and its fewest moves |
+| `play/puzzlekinds` | The kinds of puzzle (lights, lock, pillars, riddle, sequence, cipher): how each checks what the master wrote, starts, moves, is solved, its fewest moves and what a player reads of its configuration; its refusal is a typed error that `play` turns into the API's |
 | `play/waitline` | What the open reaction windows a member does not answer say of the wait: who is waited for and what the first of them holds |
 | `play/vitalsdiff` | What a change of a character's vitals is: the changes a heal and a damage on a beast form ask for, the states one ended, the payload of the event of a correction (the numbers before and after) and what a resource pool of the vitals reads as (uses left, name, recharge) |
 | `play/spellarea` | How a spell's area of effect is laid on a grid: where its origin may be, its shape and its size |

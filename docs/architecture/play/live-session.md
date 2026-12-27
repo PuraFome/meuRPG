@@ -364,7 +364,7 @@ A line the caller may not read is answered exactly like one that does not exist 
 | `SignalMasterTyping` | The master | A content-free hint that expires on its own (6 s); one per campaign every 2 s, the rest are answered and sent to nobody |
 
 - **The stream.** After `COMMIT`, `session_message_added` carries the line itself.
-  The hub's audience names one user, so the line is published once per reader (`live.Audience{UserID}`) and once to the master; a line for everyone goes to the master and the players (`Audience{Master}` plus `Audience{Players}`), never twice to the same stream.
+  The hub's audience names one user, so the line is published once per reader (`live.Audience{UserID}`) and once to the master; a line for everyone goes to everybody at once (`Audience{Everyone}`), never twice to the same stream.
   `master_typing` goes to `Audience{Players}` and says nothing but how long to show it.
   A retry with the same key stores nothing and tells the line again, to the same readers, with the session's number as it stands (it does not move it).
 - **The image.** A fog map's image is copied first (`PrepareShow`, as "mostrar imagem"), so the raw image of a fog map never leaves through a line.

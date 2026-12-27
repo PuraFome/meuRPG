@@ -26,7 +26,7 @@ func errMessageNotFound() error {
 	return connect.NewError(connect.CodeNotFound, errors.New("message not found"))
 }
 
-// ListSessionMessages implements playv1connect.PlayServiceHandler.
+// ListSessionMessages serves the call of PlayService that play.Service passes on.
 func (s *Service) ListSessionMessages(
 	ctx context.Context,
 	req *connect.Request[playv1.ListSessionMessagesRequest],

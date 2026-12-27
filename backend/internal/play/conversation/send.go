@@ -54,7 +54,7 @@ type newMessage struct {
 	requestHash *string
 }
 
-// SendSessionMessage implements playv1connect.PlayServiceHandler.
+// SendSessionMessage serves the call of PlayService that play.Service passes on.
 func (s *Service) SendSessionMessage(
 	ctx context.Context,
 	req *connect.Request[playv1.SendSessionMessageRequest],

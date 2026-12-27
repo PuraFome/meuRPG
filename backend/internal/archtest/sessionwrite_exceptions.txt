@@ -1,4 +1,4 @@
-# Functions in internal/play, internal/maps and internal/progression (non-test) that open a transaction which writes (INSERT, UPDATE or DELETE of the package's own queries) outside the funnel (Service.tx, Service.txOn).
+# Functions in internal/play, its subjects, play/seam, internal/maps and internal/progression (non-test) that open a transaction which writes (INSERT, UPDATE or DELETE of the package's own queries) outside the funnel (Service.tx, Service.txOn).
 # One entry per line, sorted: "package file function" ("(*T).Method" for a method). The reason after # starts with the area of the #735 plan.
 # Two sections, told apart by the reason:
 #   work queue: any reason but "permanent:". Areas: 4b, 4c, 4d (play), 4d maps, session lifecycle, host (a writer that its caller runs inside its own funnel transaction: play's call on a maps writer, characters' call on a play one).

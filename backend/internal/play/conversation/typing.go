@@ -13,7 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/seam"
 )
 
-// SignalMasterTyping implements playv1connect.PlayServiceHandler.
+// SignalMasterTyping serves the call of PlayService that play.Service passes on.
 func (s *Service) SignalMasterTyping(
 	ctx context.Context,
 	req *connect.Request[playv1.SignalMasterTypingRequest],

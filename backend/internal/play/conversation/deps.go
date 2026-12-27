@@ -43,7 +43,7 @@ type MessagesConfig struct {
 	Send, Audio *ratelimit.Limiter
 }
 
-// MessageDeps is the conversation's state in the Service.
+// MessageDeps is the conversation's state: play.Service builds it, gives it to New and reads the display names in it.
 type MessageDeps struct {
 	Profiles    DisplayNames
 	Voice       voice.Generator

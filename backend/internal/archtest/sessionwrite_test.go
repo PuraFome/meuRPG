@@ -17,11 +17,11 @@ import (
 	"testing/fstest"
 )
 
-// sessionWriteExceptions lists the functions of internal/play and internal/maps that write (INSERT, UPDATE or DELETE of the
-// package's own queries) in a transaction of their own, outside the funnel (Service.tx and Service.txOn in
-// internal/play/hints.go). An entry names the function, not each site in it. The rule does not know which table a query
-// writes: an entry whose reason starts with "permanent:" is accepted forever (the function never touches what a live
-// session shows) and the rest is the work queue of #735 part 2, which can only shrink. Both kinds are listed, so a new
+// sessionWriteExceptions lists the functions of internal/play, its subjects, play/seam, internal/maps and internal/progression
+// that write (INSERT, UPDATE or DELETE of the package's own queries) in a transaction of their own, outside the funnel
+// (Service.tx and Service.txOn in internal/play/hints.go). An entry names the function, not each site in it.
+// The rule does not know which table a query writes: an entry whose reason starts with "permanent:" is accepted forever
+// (the function never touches what a live session shows) and the rest is the work queue of #735 part 2, which can only shrink. Both kinds are listed, so a new
 // writer is noticed, and a function that is no longer an offender fails the test ("remove it").
 // An entry sits on the callee: converting it can need the calling module (characters, progression) to change too.
 //

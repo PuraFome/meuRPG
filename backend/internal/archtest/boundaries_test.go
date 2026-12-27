@@ -366,8 +366,8 @@ func reachable(edges map[string]map[string]string, from string) map[string]bool 
 }
 
 // playSubpackages are the subpackages of play that hold logic moved out of it (docs/architecture/play/README.md#subpackages): each
-// with the other play subpackages it may import. A subpackage that is not here, and is not one of
-// playSeamPackages, fails the test, so a new one is added on purpose with its place in the order.
+// with the other play subpackages it may import. A subpackage that is not here, in playSubjects
+// or in playSeamPackages fails the test, so a new one is added on purpose with its place in the order.
 var playSubpackages = map[string][]string{
 	"battleplan":   {},                                                   // what a request of the encounter builder may hold, how a saved encounter is written and read, its refusals
 	"castrow":      {"effecttext"},                                       // the row of a cast made outside a combat: its audience and who reads it, the spell's duration and rest, the dice faces, the API names
@@ -447,11 +447,11 @@ var playSubpackages = map[string][]string{
 	"distance":     {"beside"},                                           // how far a target is in a combat without a map: the choices, the distance taken and what it does to who is beside
 }
 
-// playSeamPackages are the subpackages of play that are not moved logic: the seam to other modules, the live hub, the
-// sqlc queries, the seam to a subject and the voice generator. They are not held to playSubpackages.
+// playSeamPackages are the subpackages of play that are neither moved logic nor a subject: the seam to other modules, the
+// live hub, the sqlc queries, the seam to a subject and the voice generator. They are not held to playSubpackages.
 var playSeamPackages = []string{"link", "live", "playdb", "seam", "voice"}
 
-// playSubpackageForbidden are the imports a play subpackage never has: play itself, its queries, the database driver and the
+// playSubpackageForbidden are the imports a logic package of play never has: play itself, its queries, the database driver and the
 // transport (play itself is checked on its own). Other modules' packages are refused by the module rules above.
 var playSubpackageForbidden = []string{"internal/play/playdb", "github.com/jackc/pgx", "connectrpc.com/connect"}
 
@@ -487,7 +487,7 @@ func TestPlaySubpackagesStayBelowPlay(t *testing.T) {
 			}
 			for _, bad := range playSubpackageForbidden {
 				if rel == bad || strings.HasPrefix(rel, bad+"/") {
-					t.Errorf("%s imports %s: a play subpackage never imports it (docs/architecture/play/README.md#subpackages)", imp.file, rel)
+					t.Errorf("%s imports %s: a logic package of play never imports it (docs/architecture/play/README.md#subpackages)", imp.file, rel)
 				}
 			}
 			if sub, ok := strings.CutPrefix(rel, "internal/play/"); ok && !slices.Contains(allowed, sub) && sub != "link" && sub != name && !strings.HasPrefix(sub, name+"/") {

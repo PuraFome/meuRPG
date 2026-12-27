@@ -209,7 +209,7 @@ func (s *Service) sayMessage(ctx context.Context, say seam.SayFn, row playdb.Ses
 }
 
 // ImageInConversation says whether the user may read a line that carries the gallery image, or that an
-// NPC with it as its portrait speaks. It implements maps.LiveSession: the image route lets a player open
+// NPC with it as its portrait speaks. play.Service passes it on for maps.LiveSession: the image route lets a player open
 // that image (RN-36), and nothing else a line mentions, the same way "mostrar imagem" does.
 func (s *Service) ImageInConversation(ctx context.Context, campaignID, userID, imageID string) (bool, error) {
 	ok, err := s.Queries().ImageInReadableMessage(ctx, playdb.ImageInReadableMessageParams{CampaignID: campaignID, ImageID: &imageID, UserID: userID})
