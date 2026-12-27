@@ -176,9 +176,8 @@ func (g *castGuard) pickTargets(byID map[string]link.Character, targetIDs []stri
 	return nil
 }
 
-// mayCastNow checks the caster is not in a combat (it casts there), is not in a beast
-// form and has no cast going.
-func (s *Service) mayCastNow(ctx context.Context, c *combatTx, caster link.Character) error {
+// freeToCast checks the caster is not in a beast form and is not in a combat. refusal is what the refusal of a combat says.
+func (s *Service) freeToCast(ctx context.Context, c *combatTx, caster link.Character, refusal string) error {
 	if caster.ArmorUntrained {
 		return errCastingArmorNotProficient()
 	}
@@ -196,7 +195,16 @@ func (s *Service) mayCastNow(ctx context.Context, c *combatTx, caster link.Chara
 		return err
 	}
 	if fighting {
-		return errCasting(playv1.CastingBlockedReason_CASTING_BLOCKED_REASON_IN_COMBAT, "the character is in a combat: cast the spell there")
+		return errCasting(playv1.CastingBlockedReason_CASTING_BLOCKED_REASON_IN_COMBAT, refusal)
+	}
+	return nil
+}
+
+// mayCastNow checks the caster is not in a combat (it casts there), is not in a beast
+// form and has no cast going.
+func (s *Service) mayCastNow(ctx context.Context, c *combatTx, caster link.Character) error {
+	if err := s.freeToCast(ctx, c, caster, "the character is in a combat: cast the spell there"); err != nil {
+		return err
 	}
 	live, err := c.q.ListLiveSpellCastsOfCaster(ctx, caster.ID)
 	if err != nil {
