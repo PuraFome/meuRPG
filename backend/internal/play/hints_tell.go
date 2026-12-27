@@ -101,8 +101,8 @@ var errSessionMoved = errors.New("the open session changed")
 const maxSessionTries = 3
 
 // onOpenSession is Service.tx on the campaign's open session for a write that also works without one. The session is read with no
-// lock and checked under it: one that moved in between makes the write start over on the one open then. open is false, and fn has
-// not run, when the campaign has none.
+// lock and checked under it: one that moved in between makes the write start over on the one open then. open is false, and nothing
+// that fn did stands, when the campaign has none.
 func (s *Service) onOpenSession(ctx context.Context, campaignID string, fn func(tx pgx.Tx, h *hints, sessionID string) error) (open bool, err error) {
 	for try := 1; ; try++ {
 		session, err := s.queries.GetOpenGameSession(ctx, campaignID)

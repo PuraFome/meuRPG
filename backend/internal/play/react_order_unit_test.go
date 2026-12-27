@@ -27,7 +27,7 @@ func wantReactRefusal(t *testing.T, call string, err error, want reactRefusal) {
 }
 
 // When two things refuse a reaction at once, the one that is told is the first of: the combat ended, not running, the
-// combatant defeated, no reaction of its own, its own turn (only a reaction off an offer). None of these reads the database.
+// combatant defeated, no reaction of its own, its own turn (only a reaction that no offer made). None of these reads the database.
 func TestTheRefusalOfAReactionWhenTwoHold(t *testing.T) {
 	t.Parallel()
 	refused := func(msg string, reason playv1.EncounterBlockedReason) reactRefusal {
