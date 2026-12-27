@@ -9,6 +9,7 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/castrow"
 	"github.com/PuraFome/meuRPG/backend/internal/play/deathsave"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -110,12 +111,9 @@ func dieUsedOf(raw []byte) *bonusUse {
 }
 
 func (st inspirationHoldStore) askIndomitable(ctx context.Context, h heldRoll) error {
-	var raw []byte
-	if d := h.DieUsed; d != nil {
-		var err error
-		if raw, err = json.Marshal(dieUsedJSON{Sides: d.Sides, Face: d.Face, From: d.From, ExpiresRound: d.ExpiresRound}); err != nil {
-			return fmt.Errorf("keep the die: %w", err)
-		}
+	raw, err := dieKept(h.DieUsed)
+	if err != nil {
+		return err
 	}
 	if err := st.q.AskInspirationHoldIndomitable(ctx, playdb.AskInspirationHoldIndomitableParams{
 		ID: h.ID, IndomitableFailed: h.IndomFailed, DieAnswerKey: h.DieAnswerKey, DieUsed: raw,
@@ -197,69 +195,6 @@ func (s *Service) indomitableLeft(ctx context.Context, env gateEnv, spec rollSpe
 	if err != nil {
 		return false, fmt.Errorf("read the vitals: %w", err)
 	}
-	for _, r := range v.GetResources() {
-		if r.GetKey() == indomitableResource {
-			return r.GetTotal()-r.GetUsed() > 0, nil
-		}
-	}
-	return false, nil
-}
-
-// asksAtOnce says the roll is held for Indomitable as soon as it is rolled: the roller has a use, nothing else
-// waits for an answer first (no 1 for Lucky, no die) and the save failed (or the roller may not know).
-func (ae answering) asksAtOnce(roll d20Roll, luckyAt *int32) (ask, told bool) {
-	if luckyAt != nil || ae.st.Holds || !ae.st.Indom || ae.rerollAt(roll, luckyAt) != nil {
-		return false, false
-	}
-	return ae.spec.Save.decide(roll.Value(), roll.Total)
-}
-
-// gateIndomitableNext is what the gate does when the Lucky and die questions are answered and the roll would settle:
-// when the save failed on the roll as it stands, with the die added, the question is asked and the roll stays open.
-// The die answered with it is kept on the row, since the roll is not closed. It answers false when the roll
-// settles: the save passed, nothing is left to use, or Indomitable itself is being answered.
-func (s *Service) gateIndomitableNext(ctx context.Context, ae answering, h heldRoll, a heldReply, roll d20Roll, die *bonusUse) (gateResult, bool, error) {
-	if a.question == askIndomitable || h.IndomAnswerKey != nil {
-		return gateResult{}, false, nil
-	}
-	if h.IndomAsk { // the answer that asked it, again
-		return gateResult{Held: new(askedBy(h, ae.st))}, true, nil
-	}
-	if !ae.st.Indom {
-		return gateResult{}, false, nil
-	}
-	total := roll.Total
-	if die != nil {
-		total += int(die.Face)
-	}
-	ask, told := ae.spec.Save.decide(roll.Value(), total)
-	if !ask {
-		return gateResult{}, false, nil
-	}
-	if a.die != nil {
-		if err := ae.spendDie(ctx, h, a.die); err != nil {
-			return gateResult{}, false, err
-		}
-	}
-	h.IndomAsk, h.IndomFailed, h.DieUsed = true, told, die
-	if a.question == askDie {
-		h.DieAnswerKey = &a.key
-	}
-	stores := ae.stores()
-	if err := stores.askIndomitable(ctx, h); err != nil {
-		return gateResult{}, false, fmt.Errorf("ask the Indomitable question: %w", err)
-	}
-	if err := stores.asked(ctx, ae.gateEnv, h); err != nil {
-		return gateResult{}, false, err
-	}
-	return gateResult{Held: new(askedBy(h, ae.st))}, true, nil
-}
-
-// gateIndomitableAnswer applies the Indomitable answer and settles the roll with the new d20.
-func (s *Service) gateIndomitableAnswer(ctx context.Context, ae answering, h heldRoll, a heldReply) (gateResult, error) {
-	h, err := (indomitableQuestion{}).apply(ctx, ae, h, a)
-	if err != nil {
-		return gateResult{}, err
-	}
-	return s.gateSettle(ctx, ae, h, a)
+	r := castrow.ResourceOf(v, indomitableResource)
+	return r != nil && r.GetTotal()-r.GetUsed() > 0, nil
 }

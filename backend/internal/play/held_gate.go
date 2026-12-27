@@ -438,8 +438,8 @@ func (s *Service) gateAsk(ctx context.Context, ae answering) (gateResult, error)
 	}
 	// A lucky roller without a die is asked only about a 1: any other roll goes on at once.
 	luckyAt := lucky.IndexOf(roll.Faces, spec.Lucky)
-	ask, _ := ae.asksAtOnce(roll, luckyAt)
-	strokeAsk, _ := ae.asksStrokeAtOnce(roll, luckyAt)
+	ask, _ := ae.asksAtOnce(ae.indomitableLast(heldRoll{}), roll, luckyAt)
+	strokeAsk, _ := ae.asksAtOnce(ae.strokeLast(heldRoll{}), roll, luckyAt)
 	if !ae.st.Holds && luckyAt == nil && !ask && !strokeAsk && ae.rerollAt(roll, luckyAt) == nil {
 		return gateResult{Settled: true, Roll: roll}, nil
 	}
@@ -503,8 +503,8 @@ func (ae answering) newRoll(body []byte, roll d20Roll, luckyAt *int32) heldRoll 
 		Physical: roll.Physical, Request: body, Faces: roll.Faces, Counted: roll.Index, Modifier: spec.Modifier, Total: roll.Total, CountedBy: roll.CountedBy,
 		LuckyIndex: luckyAt, FavorSpent: spec.FavorSpent, FavorPrompt: spec.FavorPrompt,
 	}
-	h.IndomAsk, h.IndomFailed = ae.asksAtOnce(roll, luckyAt)
-	h.StrokeAsk, h.StrokeFailed = ae.asksStrokeAtOnce(roll, luckyAt)
+	h.IndomAsk, h.IndomFailed = ae.asksAtOnce(ae.indomitableLast(h), roll, luckyAt)
+	h.StrokeAsk, h.StrokeFailed = ae.asksAtOnce(ae.strokeLast(h), roll, luckyAt)
 	ae.rerollAt(roll, luckyAt).keep(&h)
 	if r.Combatant != nil && spec.Kind != heldInitiative { // it names no combatant and no round: it never goes stale with one
 		h.CombatantID, h.EncounterID, h.Round = r.Combatant.ID, r.Combatant.EncounterID, &r.Round
@@ -569,9 +569,9 @@ func (s *Service) gateOwnAnswer(ctx context.Context, ae answering, h heldRoll, a
 	var err error
 	switch a.question {
 	case askIndomitable:
-		res, err = s.gateIndomitableAnswer(ctx, ae, h, a)
+		res, err = s.gateLastAnswer(ctx, indomitableQuestion{}, ae, h, a)
 	case askStroke:
-		res, err = s.gateStrokeAnswer(ctx, ae, h, a)
+		res, err = s.gateLastAnswer(ctx, strokeQuestion{}, ae, h, a)
 	case askReroll:
 		res, err = s.gateRerollAnswer(ctx, ae, h, a)
 	default:
@@ -605,11 +605,10 @@ func (s *Service) gateSettle(ctx context.Context, ae answering, h heldRoll, a he
 	if h.DieUsed != nil { // answered before Indomitable's question, which kept the roll open
 		die = h.DieUsed
 	}
-	if asked, ok, err := s.gateIndomitableNext(ctx, ae, h, a, roll, die); ok || err != nil {
-		return asked, err
-	}
-	if asked, ok, err := s.gateStrokeNext(ctx, ae, h, a, roll, die); ok || err != nil {
-		return asked, err
+	for _, q := range []lastQuestion{ae.indomitableLast(h), ae.strokeLast(h)} {
+		if asked, ok, err := s.gateLastNext(ctx, q, ae, h, a, roll, die); ok || err != nil {
+			return asked, err
+		}
 	}
 	closed, err := (dieQuestion{}).apply(ctx, ae, h, a)
 	if err != nil {
