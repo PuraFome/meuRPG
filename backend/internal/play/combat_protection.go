@@ -79,7 +79,7 @@ func (s *Service) answerProtection(ctx context.Context, c *combatTx, w playdb.Re
 	if _, err := s.closeWindow(ctx, c, w, windowAnswered, reaction.ReasonNone, windowOutcome{ByMaster: c.master, Used: true}, reaction.ProtectionKind); err != nil {
 		return err
 	}
-	if err := s.closeOtherProtections(ctx, c, w); err != nil {
+	if err := s.closeGroup(ctx, c, w, reaction.ReasonTriggerGone, w.Kind); err != nil {
 		return err
 	}
 	c.lastAnswered = reaction.ProtectionKind
@@ -93,23 +93,6 @@ func (s *Service) answerProtection(ctx context.Context, c *combatTx, w playdb.Re
 		Result: &playv1.ReactionResult_Protection{Protection: &playv1.ProtectionResult{}},
 	}
 	c.characterID = &reactor.CharacterID
-	return nil
-}
-
-// closeOtherProtections closes the Protection windows still open on the attack the window w holds.
-func (s *Service) closeOtherProtections(ctx context.Context, c *combatTx, w playdb.ReactionWindow) error {
-	group, err := c.q.ListReactionWindowsOfGroup(ctx, playdb.ListReactionWindowsOfGroupParams{EncounterID: c.enc.ID, GroupID: w.GroupID})
-	if err != nil {
-		return err
-	}
-	for _, o := range group {
-		if o.ID == w.ID || o.Kind != w.Kind || o.Status != windowOpen {
-			continue
-		}
-		if _, err := s.closeWindow(ctx, c, o, windowClosed, reaction.ReasonTriggerGone, windowOutcome{}, ""); err != nil {
-			return err
-		}
-	}
 	return nil
 }
 

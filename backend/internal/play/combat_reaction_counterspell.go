@@ -357,14 +357,14 @@ func (s *Service) counterspellD20(ctx context.Context, c *combatTx, req *playv1.
 	return gateResult{Settled: true, Roll: floorD20(d20Roll{Faces: []int{face}, Total: roll.Total, Physical: roll.Physical}, k.st.CheckMod, floor)}, nil
 }
 
-// closeGroup closes the other open windows of a window's group by themselves.
-func (s *Service) closeGroup(ctx context.Context, c *combatTx, w playdb.ReactionWindow, reason reaction.Reason) error {
+// closeGroup closes the other open windows of a window's group by themselves: all of them, or those of the kinds given.
+func (s *Service) closeGroup(ctx context.Context, c *combatTx, w playdb.ReactionWindow, reason reaction.Reason, kinds ...string) error {
 	all, err := c.q.ListReactionWindowsOfGroup(ctx, playdb.ListReactionWindowsOfGroupParams{EncounterID: c.enc.ID, GroupID: w.GroupID})
 	if err != nil {
 		return fmt.Errorf("list the windows of a trigger: %w", err)
 	}
 	for _, o := range all {
-		if o.ID == w.ID || o.Status != windowOpen {
+		if o.ID == w.ID || o.Status != windowOpen || (len(kinds) > 0 && !slices.Contains(kinds, o.Kind)) {
 			continue
 		}
 		if _, err := s.closeWindow(ctx, c, o, windowClosed, reason, windowOutcome{}, ""); err != nil {
