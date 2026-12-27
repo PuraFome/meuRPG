@@ -4,12 +4,10 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -131,11 +129,11 @@ func readRestCall(ctx context.Context, msg *playv1.TakeRestRequest) (restCall, e
 	if err != nil {
 		return restCall{}, err
 	}
-	key, err := uuid.Parse(msg.GetIdempotencyKey())
+	key, err := parseKey(msg.GetIdempotencyKey())
 	if err != nil {
-		return restCall{}, connect.NewError(connect.CodeInvalidArgument, errors.New("idempotency_key must be a UUID"))
+		return restCall{}, err
 	}
-	return restCall{m: m, kind: kind, keyText: key.String(), hash: idem.Hash(msg), msg: msg}, nil
+	return restCall{m: m, kind: kind, keyText: key, hash: idem.Hash(msg), msg: msg}, nil
 }
 
 // TakeRest implements playv1connect.ResourceServiceHandler: the master's short or

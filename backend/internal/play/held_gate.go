@@ -584,7 +584,7 @@ func (s *Service) gateOwnAnswer(ctx context.Context, ae answering, h heldRoll, a
 // and, in a table that checks its answers, one whose question went stale.
 func (h heldRoll) answerable(st rollerState, key string) error {
 	if h.AnswerKey != nil && *h.AnswerKey != key {
-		return connect.NewError(connect.CodeFailedPrecondition, errors.New("the roll was answered already"))
+		return errAnsweredAlready()
 	}
 	if h.AnswerKey == nil && st.RerollsOff && rerollAsks(h) {
 		return connect.NewError(connect.CodeFailedPrecondition, errors.New("the roll waited too long: the reroll is switched off"))

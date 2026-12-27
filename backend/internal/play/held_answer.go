@@ -286,11 +286,8 @@ func (s *Service) holdCombatant(ctx context.Context, h heldRoll) (playdb.Combata
 	if err != nil {
 		return playdb.Combatant{}, false, s.dbError(ctx, "list the combatants", err)
 	}
-	i := slices.IndexFunc(cs, func(c playdb.Combatant) bool { return c.ID == h.CombatantID })
-	if i < 0 {
-		return playdb.Combatant{}, false, nil
-	}
-	return cs[i], true, nil
+	c, found := combatantByID(cs, h.CombatantID)
+	return c, found, nil
 }
 
 // replyTo checks the answer against the roll as it stands and makes the heldReply of it: the question must

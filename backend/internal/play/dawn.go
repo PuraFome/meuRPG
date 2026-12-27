@@ -3,10 +3,8 @@ package play
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -83,11 +81,11 @@ func (s *Service) Dawn(ctx context.Context, req *connect.Request[playv1.DawnRequ
 	if err != nil {
 		return nil, err
 	}
-	key, err := uuid.Parse(req.Msg.GetIdempotencyKey())
+	key, err := parseKey(req.Msg.GetIdempotencyKey())
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("idempotency_key must be a UUID"))
+		return nil, err
 	}
-	call := keyedCall{m: m, keyText: key.String(), hash: idem.Hash(req.Msg)}
+	call := keyedCall{m: m, keyText: key, hash: idem.Hash(req.Msg)}
 	var res *playv1.DawnResponse
 	repeated := false
 	err = s.txOpen(ctx, call.m.CampaignID, func(tx pgx.Tx, h *hints, session playdb.GameSession) error {
