@@ -170,20 +170,12 @@ func chargeEventByKey(ctx context.Context, q *playdb.Queries, sessionID string, 
 
 // characterBlocked is the failed_precondition of a character that cannot do this now, with the detail the app reads.
 func characterBlocked(reason charactersv1.CharacterBlockedReason, characterID, msg string) error {
-	err := connect.NewError(connect.CodeFailedPrecondition, errors.New(msg))
-	if detail, derr := connect.NewErrorDetail(&charactersv1.CharacterBlocked{Reason: reason, CharacterId: characterID}); derr == nil {
-		err.AddDetail(detail)
-	}
-	return err
+	return blockedError(msg, &charactersv1.CharacterBlocked{Reason: reason, CharacterId: characterID})
 }
 
 // chargesBlocked is the failed_precondition of a rule of ChargesService, with its detail.
 func chargesBlocked(reason playv1.ChargesBlockedReason, msg string, needed int) error {
-	err := connect.NewError(connect.CodeFailedPrecondition, errors.New(msg))
-	if detail, derr := connect.NewErrorDetail(&playv1.ChargesBlocked{Reason: reason, Needed: clamp32(needed, 0, 1<<20)}); derr == nil {
-		err.AddDetail(detail)
-	}
-	return err
+	return blockedError(msg, &playv1.ChargesBlocked{Reason: reason, Needed: clamp32(needed, 0, 1<<20)})
 }
 
 // requireItemCharacter lets through the master and the character's player and nobody else, and refuses a dead character

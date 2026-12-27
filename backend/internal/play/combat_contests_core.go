@@ -111,15 +111,11 @@ func (r contestRoll) proto(master bool) *playv1.CheckRoll {
 // errContest is the failed_precondition of the contest calls, with the ContestBlocked
 // detail that tells the app why. edit fills the detail's extra fields.
 func errContest(reason playv1.ContestBlockedReason, msg string, edit ...func(*playv1.ContestBlocked)) error {
-	err := connect.NewError(connect.CodeFailedPrecondition, errors.New(msg))
 	blocked := &playv1.ContestBlocked{Reason: reason}
 	for _, e := range edit {
 		e(blocked)
 	}
-	if detail, detailErr := connect.NewErrorDetail(blocked); detailErr == nil {
-		err.AddDetail(detail)
-	}
-	return err
+	return blockedError(msg, blocked)
 }
 
 // errNotAwaiting is a contest or an attempt that waits for nothing of what the call does.
