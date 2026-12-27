@@ -449,6 +449,8 @@ func TestGroupCheckWritesAreIdempotent(t *testing.T) {
 	changed := &playv1.RollGroupCheckRequest{CampaignId: a.campaignID, IdempotencyKey: roll.GetIdempotencyKey(), GroupCheckId: id, Roll: faces(3)}
 	_, err = a.caio.contests.RollGroupCheck(t.Context(), connect.NewRequest(changed))
 	wantCode(t, "the same key with another roll", err, connect.CodeInvalidArgument)
+	_, err = a.ana.contests.RollGroupCheck(t.Context(), connect.NewRequest(roll))
+	wantKeyReused(t, "another player's RollGroupCheck with the key", err)
 
 	forPlayer := &playv1.RollForPlayerRequest{CampaignId: a.campaignID, IdempotencyKey: newKey(), GroupCheckId: id, CharacterId: a.bri.GetId(), Roll: rollIn()}
 	a.h.roller.queue(10)

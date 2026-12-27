@@ -205,12 +205,15 @@ func TestNpcCheckAnswerRetryIsIdempotent(t *testing.T) {
 func TestNpcCheckWithNobodyToAskSettlesAtOnce(t *testing.T) {
 	t.Parallel()
 	n := newNpcTable(t, charactersv1.CuttingWordsAsk_CUTTING_WORDS_ASK_ALL)
-	res, err := n.roll(t, 15, false)
-	if err != nil {
-		t.Fatalf("RollNpcCheck() error = %v", err)
-	}
-	if res.GetHeld() || !res.GetCheck().GetSettled() || res.GetCheck().GetTotal() != 15 {
-		t.Fatalf("RollNpcCheck() = %v, want a settled 15", res)
+	key := newKey()
+	for _, try := range []string{"the first call", "the retry"} {
+		res, err := n.rollWith(t, 15, false, key)
+		if err != nil {
+			t.Fatalf("RollNpcCheck(), %s: error = %v", try, err)
+		}
+		if res.GetHeld() || !res.GetCheck().GetSettled() || res.GetCheck().GetTotal() != 15 {
+			t.Fatalf("RollNpcCheck(), %s = %v, want a settled 15", try, res)
+		}
 	}
 }
 

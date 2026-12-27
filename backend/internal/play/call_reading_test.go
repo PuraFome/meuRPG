@@ -23,6 +23,8 @@ func wantReadingOrder(t *testing.T, role reactRefusal, asMember, asRefused func(
 		"a bad character":               {badIDs{"no", good.key}, connect.CodeNotFound, "character not found"},
 		"a bad key":                     {badIDs{good.character, "no"}, connect.CodeInvalidArgument, "idempotency_key must be a UUID"},
 		"both bad":                      {badIDs{"no", "no"}, connect.CodeNotFound, "character not found"},
+		"an empty key":                  {badIDs{good.character, ""}, connect.CodeInvalidArgument, "idempotency_key must be a UUID"},
+		"a bad character, an empty key": {badIDs{"no", ""}, connect.CodeNotFound, "character not found"},
 		"a character in round brackets": {badIDs{"(" + good.character + ")", "no"}, connect.CodeNotFound, "character not found"},
 	} {
 		wantPlainRefusal(t, name, asMember(c.ids), c.code, c.msg)

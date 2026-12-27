@@ -98,6 +98,8 @@ func TestBardicInspirationOutsideSpendsAUseAndStoresTheDie(t *testing.T) {
 	if got := a.usesLeft(t); got != 2 {
 		t.Errorf("uses left after the retry = %d, want 2", got)
 	}
+	_, err = a.caio.resource.GiveBardicInspirationOutside(t.Context(), connect.NewRequest(req))
+	wantKeyReused(t, "another player's GiveBardicInspirationOutside with the key", err)
 	req.TargetCharacterId = a.pens.GetId()
 	if _, err := a.bia.resource.GiveBardicInspirationOutside(t.Context(), connect.NewRequest(req)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("the key reused for another target = %v, want invalid_argument", err)

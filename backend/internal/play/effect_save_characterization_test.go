@@ -397,3 +397,33 @@ func TestRollEffectSaveAfterDamageRollsWithAdvantage(t *testing.T) {
 		t.Errorf("the result = %v, want the higher of 5 and 18 against the default DC 10, ending the laughter", r)
 	}
 }
+
+// An effect that ends closes the save it asked, and leaves the save of another effect open.
+func TestEndingAnEffectClosesItsOwnSaveAlone(t *testing.T) {
+	t.Parallel()
+	a := newCasters(t)
+	e := a.closeFight(t)
+	a.mustAddEffect(t, e, holdPerson, []string{"Toren"}, a.rounds(t, 10, "Toren"))
+	a.mustAddEffect(t, e, holdPerson, []string{"Pensantus"}, a.rounds(t, 10, "Pensantus"))
+	a.passTo(t, e, "Toren")
+	if _, err := a.endTurnRaw(t, a.master, e, true); err != nil {
+		t.Fatalf("EndTurn() error = %v", err)
+	}
+	for _, c := range []struct {
+		label  string
+		closes bool
+	}{{"Pensantus", false}, {"Toren", true}} {
+		held := a.effectsOf(t, e, c.label, holdPerson)
+		if len(held) != 1 {
+			t.Fatalf("%s's effects = %v, want Hold Person", c.label, held)
+		}
+		if _, err := a.master.lasting.EndLastingEffect(t.Context(), connect.NewRequest(&playv1.EndLastingEffectRequest{
+			CampaignId: a.campaignID, EncounterId: e.GetId(), IdempotencyKey: newKey(), EffectId: held[0].GetId(), Scope: playv1.EffectEndScope_EFFECT_END_SCOPE_THIS,
+		})); err != nil {
+			t.Fatalf("EndLastingEffect(%s) error = %v", c.label, err)
+		}
+		if w := a.windowOf(t, a.caio, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE); (w == nil) != c.closes {
+			t.Errorf("after %s's effect ended, Toren's save = %v; want closed %v", c.label, w, c.closes)
+		}
+	}
+}

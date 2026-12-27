@@ -110,6 +110,42 @@ func TestDeathEndsTheEffectsAndReviveBringsNoneBack(t *testing.T) {
 	}
 }
 
+// Death also ends the effects the character has outside the combat, and the armor class its effects gave it is worked out
+// again.
+func TestDeathEndsTheCharactersOwnEffectsAndTheirArmor(t *testing.T) {
+	t.Parallel()
+	a := newCastersWithMageArmor(t)
+	e := a.castersFight(t, 1)
+	a.mustAddEffect(t, e, mageArmorKey, []string{"Toren"}, a.rounds(t, 10, "Toren"))
+	armor := func() (base *int32) {
+		t.Helper()
+		if err := a.h.pool.QueryRow(t.Context(), `SELECT armor_class_base FROM character_vitals WHERE character_id = $1`, a.toren.GetId()).Scan(&base); err != nil {
+			t.Fatalf("read Toren's armor class: %v", err)
+		}
+		return base
+	}
+	if armor() == nil {
+		t.Fatal("Mage Armor left no base armor class on Toren")
+	}
+	a.execSQL(t, `INSERT INTO character_effects (campaign_id, character_id, group_id, source_key, source_kind, duration_kind)
+		VALUES ($1, $2, gen_random_uuid(), 'spell:bless', 'spell', 'until_dismissed')`, a.campaignID, a.toren.GetId())
+	if _, err := a.setExhaustion(t, e, "Toren", 6, 0, true); err != nil {
+		t.Fatalf("SetExhaustion(6) error = %v", err)
+	}
+	if _, err := a.master.combat.ConfirmDeath(t.Context(), connect.NewRequest(&playv1.ConfirmDeathRequest{
+		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Toren"), IdempotencyKey: newKey(),
+	})); err != nil {
+		t.Fatalf("ConfirmDeath() error = %v", err)
+	}
+	var n int
+	if err := a.h.pool.QueryRow(t.Context(), `SELECT count(*) FROM character_effects WHERE character_id = $1`, a.toren.GetId()).Scan(&n); err != nil || n != 0 {
+		t.Errorf("the dead Toren has %d effects of his own (%v), want none", n, err)
+	}
+	if base := armor(); base != nil {
+		t.Errorf("the dead Toren's base armor class = %d, want none", *base)
+	}
+}
+
 // The line of an exhaustion change is the owner's and the master's, so the hint that the combat log
 // changed goes to the master alone: a player who must not read the line is not told it exists (the
 // owner is told through the vitals).
