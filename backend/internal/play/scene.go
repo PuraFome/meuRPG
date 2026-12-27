@@ -1093,14 +1093,11 @@ func (c *sceneRollCall) floorOf(ctx context.Context, action link.SceneAction, op
 
 // replay answers a retry of the key with the roll it made. It says whether it did.
 func (c *sceneRollCall) replay(ctx context.Context, sessionID string) (bool, error) {
-	done, again, err := eventByKey(ctx, c.q, sessionID, c.key, c.hash, eventSceneCheckRolled)
+	done, again, err := eventByKeyOfAuthor(ctx, c.q, sessionID, c.key, c.hash, c.m.UserID, eventSceneCheckRolled)
 	if err != nil || !again {
 		return false, err
 	}
 	c.out.doneRow = done
-	if err := keyAuthorOnly(done, c.m.UserID); err != nil {
-		return false, err
-	}
 	c.out.repeated = true
 	c.out.rollID, c.out.at = done.ID, done.CreatedAt
 	if err := json.Unmarshal(done.Payload, &c.out.ev); err != nil {

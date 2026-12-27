@@ -251,14 +251,11 @@ func (s *Service) SpendCharges(ctx context.Context, req *connect.Request[playv1.
 // spendChargesTx is the transaction of SpendCharges (the session is locked): the retry (its author only), who may, spend, write, tell.
 func (s *Service) spendChargesTx(ctx context.Context, tx pgx.Tx, h *hints, session playdb.GameSession, call keyedCall, req *playv1.SpendChargesRequest, run *chargeRun) error {
 	q := s.queries.WithTx(tx)
-	done, again, err := eventByKey(ctx, q, session.ID, call.keyText, call.hash, chargeKinds...)
+	done, again, err := eventByKeyOfAuthor(ctx, q, session.ID, call.keyText, call.hash, call.m.UserID, chargeKinds...)
 	if err != nil {
 		return err
 	}
 	if again {
-		if err := keyAuthorOnly(done, call.m.UserID); err != nil {
-			return err
-		}
 		return s.chargeRetry(ctx, tx, h, call, done, req.GetEntryId(), run)
 	}
 	if _, err := s.requireItemCharacter(ctx, tx, call.m, call.charText); err != nil {
@@ -371,14 +368,11 @@ func regainedOf(ev itemUseEvent) int32 {
 // dice, the keeper's settling, the event.
 func (s *Service) rollLastChargeTx(ctx context.Context, tx pgx.Tx, h *hints, session playdb.GameSession, call keyedCall, entryID string, input rollLastChargeInput, run *chargeRun) error {
 	q := s.queries.WithTx(tx)
-	done, again, err := eventByKey(ctx, q, session.ID, call.keyText, call.hash, chargeKinds...)
+	done, again, err := eventByKeyOfAuthor(ctx, q, session.ID, call.keyText, call.hash, call.m.UserID, chargeKinds...)
 	if err != nil {
 		return err
 	}
 	if again {
-		if err := keyAuthorOnly(done, call.m.UserID); err != nil {
-			return err
-		}
 		return s.chargeRetry(ctx, tx, h, call, done, entryID, run)
 	}
 	if _, err := s.requireItemCharacter(ctx, tx, call.m, call.charText); err != nil {
@@ -589,14 +583,11 @@ func (s *Service) RecoverAmmunition(ctx context.Context, req *connect.Request[pl
 // recovery, the event.
 func (s *Service) recoverAmmunitionTx(ctx context.Context, tx pgx.Tx, h *hints, session playdb.GameSession, call keyedCall) ([]*charactersv1.SheetAmmunition, bool, error) {
 	q := s.queries.WithTx(tx)
-	done, again, err := eventByKey(ctx, q, session.ID, call.keyText, call.hash, eventAmmunitionRecovered)
+	done, again, err := eventByKeyOfAuthor(ctx, q, session.ID, call.keyText, call.hash, call.m.UserID, eventAmmunitionRecovered)
 	if err != nil {
 		return nil, false, err
 	}
 	if again {
-		if err := keyAuthorOnly(done, call.m.UserID); err != nil {
-			return nil, false, err
-		}
 		var ev ammunitionRecoveredEvent
 		if err := replayCharacterEvent(done, call.charText, "ammunition recovery", &ev); err != nil {
 			return nil, false, err

@@ -172,14 +172,11 @@ func (s *Service) useRecovery(ctx context.Context, rec slotRecovery, req slotRec
 // keeper's recovery, the short rest it needs, the event, and the vitals it tells.
 func (s *Service) recoveryTx(ctx context.Context, tx pgx.Tx, h *hints, session playdb.GameSession, rec slotRecovery, call recoveryCall, run *recoveryRun) error {
 	q := s.queries.WithTx(tx)
-	done, again, err := eventByKey(ctx, q, session.ID, call.keyText, call.hash, rec.event)
+	done, again, err := eventByKeyOfAuthor(ctx, q, session.ID, call.keyText, call.hash, call.m.UserID, rec.event)
 	if err != nil {
 		return err
 	}
 	if again {
-		if err := keyAuthorOnly(done, call.m.UserID); err != nil {
-			return err
-		}
 		run.repeated = true
 		return s.tellCharacterAgain(h, call.m.CampaignID, call.charText, replayCharacterEvent(done, call.charText, rec.name, &run.ev))
 	}

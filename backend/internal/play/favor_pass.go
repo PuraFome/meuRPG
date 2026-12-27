@@ -155,15 +155,12 @@ func (s *Service) askOfAnotherSession(ctx context.Context, c favorPassCall, open
 	return &pass, nil
 }
 
-// passKeyRetry is eventByKey for a pass call: a retry is the same actor's. The key of another user's call, with the same body, is refused
-// as a key used for another change (errKeyReused), the answer eventByKey gives a key of another request; it never answers the pass.
+// passKeyRetry is eventByKeyOfAuthor for a pass call, answering the payload of the retry: the key of another user's call never answers
+// the pass.
 func passKeyRetry(ctx context.Context, q *playdb.Queries, c favorPassCall, kind string) (payload []byte, again bool, err error) {
-	done, again, err := eventByKey(ctx, q, c.sessionID, c.key, c.hash, kind)
+	done, again, err := eventByKeyOfAuthor(ctx, q, c.sessionID, c.key, c.hash, c.m.UserID, kind)
 	if err != nil || !again {
 		return nil, false, err
-	}
-	if done.ActorUserID == nil || *done.ActorUserID != c.m.UserID {
-		return nil, false, errKeyReused()
 	}
 	return done.Payload, true, nil
 }

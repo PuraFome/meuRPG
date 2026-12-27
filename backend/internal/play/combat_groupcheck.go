@@ -109,11 +109,8 @@ func (s *Service) groupWrite(ctx context.Context, m authz.Membership, key string
 // groupReplay finds the event a retry of the call's key already made. found is false when the key
 // is new; a key used for another change, kind or caller is refused.
 func groupReplay(ctx context.Context, q *playdb.Queries, sessionID string, call groupCall) (ev groupCheckEvent, found bool, err error) {
-	done, again, err := eventByKey(ctx, q, sessionID, call.key, call.hash, call.kind)
+	done, again, err := eventByKeyOfAuthor(ctx, q, sessionID, call.key, call.hash, call.m.UserID, call.kind)
 	if err != nil || !again {
-		return groupCheckEvent{}, false, err
-	}
-	if err := keyAuthorOnly(done, call.m.UserID); err != nil {
 		return groupCheckEvent{}, false, err
 	}
 	// A retry answers what the first call made: the check it names is in the event.

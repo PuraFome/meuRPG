@@ -35,6 +35,15 @@ func eventByKey(ctx context.Context, q *playdb.Queries, sessionID, key string, h
 	return done, false, fmt.Errorf("find the event of this idempotency key: %w", err)
 }
 
+// eventByKeyOfAuthor is eventByKey for a change whose retry is its author's alone (keyAuthorOnly).
+func eventByKeyOfAuthor(ctx context.Context, q *playdb.Queries, sessionID, key string, hash *string, userID string, kinds ...string) (done playdb.GetSessionEventByIdempotencyKeyRow, repeated bool, err error) {
+	done, repeated, err = eventByKey(ctx, q, sessionID, key, hash, kinds...)
+	if err == nil && repeated {
+		err = keyAuthorOnly(done, userID)
+	}
+	return done, repeated, err
+}
+
 // keyedCall is what a call about a character reads from its request before the transaction.
 type keyedCall struct {
 	m        authz.Membership

@@ -268,15 +268,12 @@ func (s *Service) searchRolled(ctx context.Context, h *hints, c *combatTx, ts *t
 // searchRetried answers a retry of a search already made with that search, and changes nothing. It
 // says whether the change is over.
 func (s *Service) searchRetried(ctx context.Context, q *playdb.Queries, session playdb.GameSession, ts *trapSearch) (bool, error) {
-	done, again, err := eventByKey(ctx, q, session.ID, ts.key, ts.hash, eventTrapSearched)
+	done, again, err := eventByKeyOfAuthor(ctx, q, session.ID, ts.key, ts.hash, ts.m.UserID, eventTrapSearched)
 	if err != nil {
 		return true, err
 	}
 	if !again {
 		return false, nil
-	}
-	if err := keyAuthorOnly(done, ts.m.UserID); err != nil {
-		return true, err
 	}
 	ts.repeated = true
 	return true, json.Unmarshal(done.Payload, &ts.ev)

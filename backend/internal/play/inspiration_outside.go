@@ -89,12 +89,12 @@ func (s *Service) giveOutsideTx(ctx context.Context, m authz.Membership, key str
 	err := s.txOpen(ctx, m.CampaignID, func(tx pgx.Tx, h *hints, session playdb.GameSession) error {
 		given = outsideGiven{}
 		q := s.queries.WithTx(tx)
-		done, again, err := eventByKey(ctx, q, session.ID, key, hash, eventInspirationGiven)
+		_, again, err := eventByKeyOfAuthor(ctx, q, session.ID, key, hash, m.UserID, eventInspirationGiven)
 		if err != nil {
 			return err
 		}
 		if again {
-			return s.replayGive(ctx, tx, h, m, done, target, &given)
+			return s.replayGive(ctx, tx, h, m, target, &given)
 		}
 		if given.bard, given.after, err = s.giveDie(ctx, tx, q, m, session, key, hash, target); err != nil {
 			return err
@@ -112,10 +112,7 @@ func (s *Service) giveOutsideTx(ctx context.Context, m authz.Membership, key str
 
 // replayGive answers a key the caller already used: the bard, and nothing written. It tells again what the first call told, which
 // may have died before it sent: the dice held, and the vitals of the bard and the target as they stand.
-func (s *Service) replayGive(ctx context.Context, tx pgx.Tx, h *hints, m authz.Membership, done playdb.GetSessionEventByIdempotencyKeyRow, target string, given *outsideGiven) error {
-	if err := keyAuthorOnly(done, m.UserID); err != nil {
-		return err
-	}
+func (s *Service) replayGive(ctx context.Context, tx pgx.Tx, h *hints, m authz.Membership, target string, given *outsideGiven) error {
 	bard, _, err := s.myCharacter(ctx, tx, m)
 	given.bard = bard
 	if err != nil {
