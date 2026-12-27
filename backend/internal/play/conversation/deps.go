@@ -10,6 +10,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/blob"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/ratelimit"
+	"github.com/PuraFome/meuRPG/backend/internal/play/nudge"
 	"github.com/PuraFome/meuRPG/backend/internal/play/voice"
 )
 
@@ -53,7 +54,7 @@ type MessageDeps struct {
 	sendHit     *ratelimit.Notifier
 	audioHit    *ratelimit.Notifier
 
-	typing typingBook
+	typing nudge.Book
 	// gate lets one voice be made at a time on this server, so the daily count and the call to the
 	// model take turns; flights makes a second request for the same line wait for the first, and stops the work when the last reader leaves.
 	gate    sync.Mutex
@@ -62,7 +63,7 @@ type MessageDeps struct {
 
 // NewMessageDeps builds the conversation's state from cfg.
 func NewMessageDeps(cfg MessagesConfig) *MessageDeps {
-	d := &MessageDeps{Profiles: cfg.Profiles, Voice: cfg.Voice, Blobs: cfg.Blobs, DailyCap: cfg.VoiceDailyLimit, Send: cfg.Send, audio: cfg.Audio}
+	d := &MessageDeps{Profiles: cfg.Profiles, Voice: cfg.Voice, Blobs: cfg.Blobs, DailyCap: cfg.VoiceDailyLimit, Send: cfg.Send, audio: cfg.Audio, typing: nudge.Book{Wait: typingCooldown}}
 	d.sendHit = ratelimit.NewNotifier(cfg.Logger, "session messages by user")
 	d.audioHit = ratelimit.NewNotifier(cfg.Logger, "session audio by user")
 	if d.DailyCap <= 0 {
@@ -80,33 +81,6 @@ const (
 	typingCooldown = 2 * time.Second
 	typingTTL      = 6 * time.Second
 )
-
-// typingBook remembers, in memory, when each campaign's master last signaled typing. The zero
-// value is ready to use.
-type typingBook struct {
-	mu   sync.Mutex
-	last map[string]time.Time
-}
-
-// take says whether a hint may go out for the campaign at now, and records it. Entries past the
-// cooldown are dropped on the way.
-func (b *typingBook) take(campaignID string, now time.Time) bool {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.last == nil {
-		b.last = map[string]time.Time{}
-	}
-	for id, at := range b.last {
-		if now.Sub(at) >= typingCooldown {
-			delete(b.last, id)
-		}
-	}
-	if _, waiting := b.last[campaignID]; waiting {
-		return false
-	}
-	b.last[campaignID] = now
-	return true
-}
 
 // MountVoice registers the audio route when the sessions can authenticate a plain request (the
 // identity service can; a test's fake may not).

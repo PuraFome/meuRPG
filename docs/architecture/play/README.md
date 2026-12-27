@@ -107,7 +107,7 @@ Every kind also follows [the module boundaries](../overview.md#module-boundaries
 
 | Package | Holds | Its row |
 | --- | --- | --- |
-| `play/conversation` | [The conversation of the scene](live-session.md#the-conversation-of-the-scene): the lines of a session, who reads each one, their voice and the master's typing hint | `play/voice` |
+| `play/conversation` | [The conversation of the scene](live-session.md#the-conversation-of-the-scene): the lines of a session, who reads each one, their voice and the master's typing hint | `play/voice`, `play/nudge` |
 
 A subject may import `pgx` and Connect, because it runs its own queries and serves its own calls.
 It has no subpackages: under `internal/play`, the checks on publishing, hints, writes and conditions read only the files directly in `play`, in each subject and in `play/seam`.
@@ -160,7 +160,7 @@ Logic that needs no store, no transport and no `Service` lives in a logic packag
 | `play/traprolls` | What a fired trap does to the creatures it caught, over plain values: its attacks, its damage and each saving throw with the modes, the Lucky reroll and the floor, from dice the caller gives (generic over the die an effect adds to a save) |
 | `play/critdice` | The extra weapon dice Brutal Critical and Savage Attacks add to a critical hit, and the name the damage line writes for them |
 | `play/favorwords` | The words of the combat log's lines about the Inspiration (RN-43), for the master, the giver and the receiver |
-| `play/nudge` | When each character was last nudged by the master, in memory, with the cooldown between two nudges |
+| `play/nudge` | When each character was last nudged, and each campaign's master last signaled typing, in memory, with the cooldown between two signals |
 | `play/rollbonus` | The fixed bonuses effects add to a roll: their sum and the sources of the roll that show them, hidden from a viewer who may not know them |
 | `play/latejoin` | What the undo of a running fight's entry and initiative keeps, as plain values, what the rolls there left about the first turns and the place of a combatant and of the turn in the order |
 | `play/loglines` | What the kind of a combat log line says, over plain values: who reads it, when the master acted for a player and its round group |
