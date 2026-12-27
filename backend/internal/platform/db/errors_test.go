@@ -33,6 +33,29 @@ func TestIsUniqueViolation(t *testing.T) {
 	}
 }
 
+func TestIsForeignKeyViolation(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"23503", &pgconn.PgError{Code: "23503"}, true},
+		{"wrapped", fmt.Errorf("insert: %w", &pgconn.PgError{Code: "23503"}), true},
+		{"other code", &pgconn.PgError{Code: "23505"}, false},
+		{"not a database error", errors.New("boom"), false},
+		{"nil", nil, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := IsForeignKeyViolation(tt.err); got != tt.want {
+				t.Errorf("IsForeignKeyViolation() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestIsSerializationFailure(t *testing.T) {
 	t.Parallel()
 	tests := []struct {

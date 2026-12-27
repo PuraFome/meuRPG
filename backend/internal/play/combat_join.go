@@ -19,6 +19,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/copies"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/seam"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -172,9 +173,7 @@ func (s *Service) refuseReserved(ctx context.Context, campaignID, characterID st
 	return nil
 }
 
-func errCharacterNotFound() error {
-	return connect.NewError(connect.CodeNotFound, errors.New("character not found"))
-}
+func errCharacterNotFound() error { return seam.ErrCharacterNotFound() }
 
 // joining is a join in progress: the combat's squares and tokens, and the combatants there
 // are and the ones added.

@@ -1,4 +1,4 @@
-package play
+package conversation
 
 import (
 	"bytes"
@@ -17,12 +17,13 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/blob"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/rpcerr"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/seam"
 	"github.com/PuraFome/meuRPG/backend/internal/play/voice"
 )
 
-// audioKey is where the voice of a line is kept: under the campaign's prefix, so it goes with the
+// AudioKey is where the voice of a line is kept: under the campaign's prefix, so it goes with the
 // campaign's files.
-func audioKey(campaignID, messageID string) string {
+func AudioKey(campaignID, messageID string) string {
 	return "campaigns/" + campaignID + "/voice/" + messageID
 }
 
@@ -93,7 +94,7 @@ func (s *Service) withRequestSession(authenticate func(*http.Request) (context.C
 
 // limitAudio applies the per-user limit of requests for audio. A caller with no session passes: the
 // IP limit covered it and the handler refuses it.
-func (s *Service) limitAudio(sessions Sessions, next http.Handler) http.Handler {
+func (s *Service) limitAudio(sessions authz.SessionRechecker, next http.Handler) http.Handler {
 	if s.msgs.audio == nil {
 		return next
 	}
@@ -155,7 +156,7 @@ func (s *Service) audibleMessage(ctx context.Context, rawID, userID string) (pla
 	if err != nil {
 		return playdb.SessionMessage{}, errNoAudio
 	}
-	line, err := s.queries.GetSessionMessage(ctx, id.String())
+	line, err := s.Queries().GetSessionMessage(ctx, id.String())
 	if err != nil {
 		return playdb.SessionMessage{}, errNoAudio
 	}
@@ -176,8 +177,8 @@ func (s *Service) audibleMessage(ctx context.Context, rawID, userID string) (pla
 // openVoice opens the stored voice of the line, making it first when nobody asked before. One voice is
 // made at a time per line: a second request waits for the first instead of paying twice.
 func (s *Service) openVoice(ctx context.Context, row playdb.SessionMessage) (*blob.Object, error) {
-	key := audioKey(row.CampaignID, row.ID)
-	if obj, err := s.msgs.blobs.Open(ctx, key); err == nil {
+	key := AudioKey(row.CampaignID, row.ID)
+	if obj, err := s.msgs.Blobs.Open(ctx, key); err == nil {
 		return obj, nil
 	} else if !errors.Is(err, blob.ErrNotFound) {
 		return nil, fmt.Errorf("open the voice: %w", err)
@@ -190,7 +191,7 @@ func (s *Service) openVoice(ctx context.Context, row playdb.SessionMessage) (*bl
 	if err != nil {
 		return nil, err
 	}
-	obj, err := s.msgs.blobs.Open(ctx, key)
+	obj, err := s.msgs.Blobs.Open(ctx, key)
 	if err != nil {
 		return nil, fmt.Errorf("open the voice just made: %w", err)
 	}
@@ -206,8 +207,8 @@ func (s *Service) makeVoice(ctx context.Context, row playdb.SessionMessage) erro
 	if err := ctx.Err(); err != nil {
 		return err // nobody waits for it any more, or its time is up: do not start the call
 	}
-	key := audioKey(row.CampaignID, row.ID)
-	if obj, err := s.msgs.blobs.Open(ctx, key); err == nil {
+	key := AudioKey(row.CampaignID, row.ID)
+	if obj, err := s.msgs.Blobs.Open(ctx, key); err == nil {
 		_ = obj.Close()
 		return nil // another request made it while this one waited
 	}
@@ -218,15 +219,15 @@ func (s *Service) makeVoice(ctx context.Context, row playdb.SessionMessage) erro
 	if row.SpeakerKind == speakerNPC && row.SpeakerRef != nil {
 		name = voice.ForNPC(*row.SpeakerRef)
 	}
-	audio, err := s.msgs.voice.Speak(ctx, row.Text, name)
+	audio, err := s.msgs.Voice.Speak(ctx, row.Text, name)
 	switch {
 	case errors.Is(err, voice.ErrRefused):
 		return errVoiceNot
 	case err != nil:
-		s.logger.WarnContext(ctx, "play: the voice of a line was not made", "model", s.msgs.voice.Model(), "kind", row.SpeakerKind)
+		s.logger.WarnContext(ctx, "play: the voice of a line was not made", "model", s.msgs.Voice.Model(), "kind", row.SpeakerKind)
 		return errVoiceBad
 	}
-	if err := s.msgs.blobs.Put(ctx, key, audio.ContentType, bytes.NewReader(audio.Data)); err != nil {
+	if err := s.msgs.Blobs.Put(ctx, key, audio.ContentType, bytes.NewReader(audio.Data)); err != nil {
 		return fmt.Errorf("store the voice: %w", err)
 	}
 	return s.markVoiced(ctx, row)
@@ -237,13 +238,13 @@ func (s *Service) makeVoice(ctx context.Context, row playdb.SessionMessage) erro
 // once so every screen reads the line again. A line already marked (another maker was first) moves nothing; with no open session it
 // runs plain.
 func (s *Service) markVoiced(ctx context.Context, row playdb.SessionMessage) error {
-	return s.txOrNone(ctx, row.CampaignID, func(tx pgx.Tx, h *hints, _ string) error {
-		n, err := s.queries.WithTx(tx).MarkSessionMessageVoiced(ctx, playdb.MarkSessionMessageVoicedParams{ID: row.ID, AudioMadeAt: timeRef(s.now())})
+	return s.TxOrNone(ctx, row.CampaignID, func(tx pgx.Tx, h seam.Hints, _ string) error {
+		n, err := s.Queries().WithTx(tx).MarkSessionMessageVoiced(ctx, playdb.MarkSessionMessageVoicedParams{ID: row.ID, AudioMadeAt: timeRef(s.Now())})
 		if err != nil {
 			return fmt.Errorf("mark the line voiced: %w", err)
 		}
 		if n > 0 {
-			h.touch()
+			h.Touch()
 		}
 		return nil
 	})
@@ -251,11 +252,11 @@ func (s *Service) markVoiced(ctx context.Context, row playdb.SessionMessage) err
 
 // checkVoiceCap refuses a new voice once the server made its day's limit (Brasília days, as the images).
 func (s *Service) checkVoiceCap(ctx context.Context) error {
-	n, err := s.queries.CountSessionMessagesFrom(ctx, timeRef(voiceDayStart(s.now())))
+	n, err := s.Queries().CountSessionMessagesFrom(ctx, timeRef(voiceDayStart(s.Now())))
 	if err != nil {
 		return fmt.Errorf("count the day's voices: %w", err)
 	}
-	if int(n) >= s.msgs.dailyCap {
+	if int(n) >= s.msgs.DailyCap {
 		return errVoiceCap
 	}
 	return nil

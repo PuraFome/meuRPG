@@ -16,10 +16,11 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/seam"
 )
 
 // sayFn is what an after-commit step of Service.tx sends through (hints.after): it stamps the event with the session's number.
-type sayFn = func(campaignID string, ev live.Event)
+type sayFn = seam.SayFn
 
 // sayNow sends without a number, for the callers that tell the streams outside Service.tx (the calls of other modules after
 // their own commit).

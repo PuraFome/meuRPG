@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/seam"
 )
 
 // The stage: the NPCs "em cena" in the open RP scene (MR-031, D7; question 62
@@ -42,9 +43,6 @@ import (
 // maxStage is how many NPCs can be on the stage at once: the screens fit four
 // portraits at the narrowest width (E8-10).
 const maxStage = 4
-
-// imagesPath is where package maps serves the gallery's images (maps.ImagesPath).
-const imagesPath = "/images/"
 
 // stageEvent is the payload of stage_changed: ids only.
 type stageEvent struct {
@@ -117,7 +115,7 @@ func (s *Service) stageOf(ctx context.Context, m authz.Membership, sessionID str
 		}
 		npc := &playv1.StageNpc{Id: r.ID, Name: c.Name, Speaking: r.Speaking}
 		if c.PortraitImageID != "" {
-			npc.PortraitUrl = imagesPath + c.PortraitImageID
+			npc.PortraitUrl = seam.ImagesPath + c.PortraitImageID
 		}
 		if master {
 			npc.CharacterId, npc.Hidden = r.CharacterID, r.Hidden

@@ -60,7 +60,7 @@ var unmigratedBodyReasons = []struct{ pkg, reason string }{
 	{"maps", "QUOTA"},
 	{"maps", "BUSY"},
 	{"maps", "RATE_LIMITED"},
-	// TODO(play): internal/play/messages_voice.go literals.
+	// TODO(play): internal/play/conversation/voice.go literals.
 	{"play", "OFF"},
 	{"play", "DAILY_LIMIT_REACHED"},
 	{"play", "UNAVAILABLE"},
