@@ -503,7 +503,7 @@ func (s *Service) d20With(in rollInput, modifier int, mode combat.RollMode) (d20
 	return d20Roll{Faces: faces, Index: idx, Total: faces[idx] + modifier, Physical: !in.inApp}, nil
 }
 
-// d20Faces are the dice of an attack roll in the order they were rolled.
+// d20Faces are the dice of a stored d20 roll in the order they were rolled.
 func (ev actionEvent) d20Faces() []int32 {
 	switch {
 	case ev.D20B == 0:
