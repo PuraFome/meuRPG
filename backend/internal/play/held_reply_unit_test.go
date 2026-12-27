@@ -94,3 +94,27 @@ func TestTheAnswerToARerollAsTheRollStands(t *testing.T) {
 		wantReply(t, askReroll, c)
 	}
 }
+
+// Each of the two last questions reads what was asked and answered of it from its own columns of the row. The
+// other question's columns say the opposite, and both answers come before the database.
+func TestEachLastQuestionReadsItsOwnColumns(t *testing.T) {
+	t.Parallel()
+	var ae answering
+	for _, c := range []struct {
+		name string
+		q    func(heldRoll) lastQuestion
+		h    heldRoll
+		held bool
+	}{
+		{"Stroke of Luck asked", ae.strokeLast, heldRoll{StrokeAsk: true, IndomAnswerKey: new("other")}, true},
+		{"Stroke of Luck answered", ae.strokeLast, heldRoll{StrokeAnswerKey: new("own"), IndomAsk: true}, false},
+		{"Indomitable asked", ae.indomitableLast, heldRoll{IndomAsk: true, StrokeAnswerKey: new("other")}, true},
+		{"Indomitable answered", ae.indomitableLast, heldRoll{IndomAnswerKey: new("own"), StrokeAsk: true}, false},
+	} {
+		q := c.q(c.h)
+		got, held, err := (&Service{}).gateLastNext(t.Context(), q, ae, c.h, heldReply{question: askDie}, d20Roll{}, nil)
+		if err != nil || held != c.held || (got.Held != nil) != c.held || c.held && got.Held.Asks != q.kind {
+			t.Errorf("%s: gateLastNext() asks %v, held %v, %v; want held %v", c.name, got.Held != nil, held, err, c.held)
+		}
+	}
+}
