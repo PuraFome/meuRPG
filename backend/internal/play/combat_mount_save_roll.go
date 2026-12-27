@@ -144,16 +144,16 @@ func mountSaveResultOf(ev actionEvent) *playv1.MountSaveResult {
 	if ev.D20 == 0 {
 		return out
 	}
-	faces := []int32{ev.D20}
-	if ev.D20B != 0 {
-		faces = []int32{ev.D20, ev.D20B}
-		if ev.Counted == 1 {
-			faces = []int32{ev.D20B, ev.D20}
-		}
-	}
-	out.Save = ev.Mark(diceRoll(clamp32(len(faces), 1, 2), 20, faces, re.SaveBonus, ev.Total, ev.Physical))
-	out.Save.Rerolled = ev.rerolls()
+	out.Save = savedRollOf(ev)
 	out.BonusDice = bonusDiceOf(ev)
+	return out
+}
+
+// savedRollOf is the d20 of a written save that rolled one, with the d20 rolled again.
+func savedRollOf(ev actionEvent) *playv1.DiceRoll {
+	faces := ev.d20Faces()
+	out := ev.Mark(diceRoll(clamp32(len(faces), 1, 2), 20, faces, ev.Reaction.SaveBonus, ev.Total, ev.Physical))
+	out.Rerolled = ev.rerolls()
 	return out
 }
 
@@ -290,7 +290,7 @@ func (s *Service) mountSaveOutcome(ctx context.Context, c *combatTx, call mountS
 	if err != nil {
 		return false, err
 	}
-	return recordMountRoll(ev, gate, save.Bonus, delta), nil
+	return recordSaveRoll(ev, gate, save.Bonus, delta, mountSaveDC), nil
 }
 
 // mountSaveDice rolls the dice the effects add to the rider's save, spends them and answers what they add.
@@ -306,27 +306,27 @@ func (s *Service) mountSaveDice(ctx context.Context, c *combatTx, call mountSave
 	return delta, err
 }
 
-// recordMountRoll writes what the save showed in the event and answers whether the rider holds: the d20 and the dice the effects added
-// reach the DC.
-func recordMountRoll(ev *actionEvent, gate gateResult, bonus, delta int) bool {
+// recordSaveRoll writes what the save showed in the event and answers whether it passed: the d20 and the dice the effects
+// added reach the DC.
+func recordSaveRoll(ev *actionEvent, gate gateResult, bonus, delta, dc int) bool {
 	roll := gate.Roll
 	bonusFace := 0
 	if gate.Bonus != nil && gate.Indomitable == nil {
-		bonusFace = int(gate.Bonus.Face)
+		bonusFace = int(gate.Bonus.Face) // the die the player added after rolling (a reroll leaves it out of the total)
 	}
 	total := roll.Total + delta
-	held := total >= mountSaveDC
+	passed := total >= dc
 	re := ev.Reaction
-	re.SaveD20, re.SaveBonus, re.Saved = clamp32(roll.Face(), 1, 20), conv.Int32(bonus+delta+bonusFace), held
+	re.SaveD20, re.SaveBonus, re.Saved = clamp32(roll.Face(), 1, 20), conv.Int32(bonus+delta+bonusFace), passed
 	ev.D20, ev.Modifier, ev.Total, ev.Physical = re.SaveD20, re.SaveBonus, conv.Int32(total), roll.Physical
 	ev.D20B, ev.Counted = clamp32(roll.otherFace(), 0, 20), clamp32(roll.Index, 0, 1)
 	ev.countedRoll = countedOf(roll)
-	ev.Lucky, ev.Indomitable = gate.Lucky, gate.Indomitable
+	ev.Lucky, ev.Indomitable = gate.Lucky, gate.Indomitable // the d20 rolled again: the log says "Sortudo: 1 → 14"
 	ev.D20Reroll = rerollUse(gate.Lucky)
 	if gate.Bonus != nil {
-		ev.Res = &resourceEvent{Kind: resBardicUse, Sides: gate.Bonus.Sides, Face: gate.Bonus.Face}
+		ev.Res = &resourceEvent{Kind: resBardicUse, Sides: gate.Bonus.Sides, Face: gate.Bonus.Face} // a retry reads the die back from here
 	}
-	return held
+	return passed
 }
 
 // throwRider is the fall of a rider that failed its save: Prone (unless it is immune), on the square landingOf picks, off the mount,
