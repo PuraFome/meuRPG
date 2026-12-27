@@ -63,7 +63,7 @@ The hints that are events (`CreaturesChanged`) go nowhere, because no stream is 
 `AppendEvent`, `OpenSessionID` and the writers that play calls inside its own transaction (`OpenDoors`, the puzzle seam's `PuzzleOpenDoor`, `PuzzleRevealPoint` and `PuzzleRevealClue`, the session maps' `RevealMap`, `LeaveImage`, `TakeBackImage`, `SetTokenPositions`, `DiscoverScene` and `DiscoverSceneFor`, the shown image's copy, `TriggerTrap`, `RestoreTrap` and `SearchTraps`) take that transaction and open none: the session row is already held.
 An experience award and its undo (`progression`'s `give` and `UndoLastXPAward`) run in `InSession` too, through `SetSessionHost`.
 The fog's memory (`rememberFor`) takes the session's lock and moves no number.
-The `sessionwrite` rule of `archtest` scans the `play`, `maps` and `progression` packages and follows calls by name, without types.
+The `sessionwrite` rule of `archtest` scans the `play`, `maps` and `progression` packages and the [subjects of `play`](play/README.md#subjects), and follows calls by name, without types.
 It fails for a function that opens a transaction outside `Service.tx` and `Service.txOn` and writes in it.
 It fails too for an autocommit write: a writer query called on a `Queries` with no `WithTx` in the chain (`s.queries.X(...)`), which commits on its own, outside any transaction and so outside the funnel.
 Both kinds are listed in `sessionwrite_exceptions.txt`, which can only shrink, and an entry whose reason starts with `permanent:` records a writer that never touches session state.
@@ -109,7 +109,7 @@ The effect on a session's live streams is in [Live session](play/live-session.md
 
 `TestHintsAreNotSentInsideATransaction` (`backend/internal/archtest/txhints_test.go`) fails for:
 
-- a call to `send` or `tellMembers` inside a function literal passed to `Service.tx` or `db.InTx` in a non-test file of `internal/play`, because it would tell before the commit and again on a retry;
+- a call to `send`, `tellMembers` or `Send` inside a function literal passed to a transaction of the funnel (`Service.tx` and the helpers over it, `TxOpen` and `TxOrNone` of `play/seam`) or to `db.InTx` in a non-test file of `internal/play` or of a [subject](play/README.md#subjects), because it would tell before the commit and again on a retry;
 - a call to `BumpHintSeq` outside `Service.txOn`, and a string literal that names `hint_seq` in a non-test file, because a raw `UPDATE` would move the number outside the funnel.
 
 Its exceptions (`txhints_exceptions.txt`) can only shrink.
@@ -117,7 +117,7 @@ Its limits:
 
 - It reads a closure given as a literal, or as an identifier assigned a literal in the same function. A method value, a parameter or a package-level function is not read.
 - A helper that the closure calls and that itself calls `send` is not seen; only the closure's own calls are.
-- It reads the files directly in `internal/play` only.
+- It reads the files directly in `internal/play` and in each subject only.
 
 The behaviour is proved by `backend/internal/play/hints_test.go`: the collector reset on a retry, an error and an ambiguous commit that send nothing, the number saved with the write, one bump per transaction, the lock taken first, and the replay that does not bump.
 `TestHintSeqContentionOnCockroachDB` runs concurrent writers of one session on CockroachDB.

@@ -82,15 +82,54 @@ The combat, casting, wild shape, familiar sight, trap and puzzle calls are descr
 
 ## Subpackages
 
-The package `play` itself is capped in size (`.github/play-cap`, [CI](../../ci.md#the-play-size-cap)). Logic that needs no store, no transport and no `Service` lives in a subpackage:
+The package `play` itself is capped in size (`.github/play-cap`, [CI](../../ci.md#the-play-size-cap)).
+The packages under `internal/play` are of three kinds:
+
+| Kind | What it is | What it may import of `play` | Why |
+| --- | --- | --- | --- |
+| [Seam package](#seam-packages) | What `play` and the packages below it share | Never `play` itself | `play` imports it, so it stays below `play` |
+| [Subject](#subjects) | One thing of the live session, with its calls and its queries | `play/link`, `play/live`, `play/playdb`, `play/seam` and what its row names; never `play`, never another subject | It reaches `play` only through `play/seam`, so what it takes is written down |
+| [Logic package](#logic-packages) | Logic that needs no store, no transport and no `Service` | `play/link` and what its row names; never `play`, `play/playdb`, `play/seam` or a subject | It works over plain values and is tested without a database |
+
+Every kind also follows [the module boundaries](../overview.md#module-boundaries-are-a-test).
+
+### Seam packages
 
 | Package | Holds |
 | --- | --- |
-| `play/link` | The plain types that cross to other modules (the seam below) |
+| `play/link` | The plain types that cross to other modules ([Seams to other modules](#seams-to-other-modules)) |
 | `play/heldmsg` | The messages of a held action (RN-31) over their own values: what its kept request says, what the gate pins in it, the dice the effects added to it, the response of its answer, and the refusals that say what a held roll was for is closed (`ClosedBy`) |
 | `play/live` | The live stream's hub |
 | `play/playdb` | The sqlc queries (generated) |
+| `play/seam` | The interfaces between `play` and a subject |
 | `play/voice` | The voice generator and its fake |
+
+### Subjects
+
+| Package | Holds | Its row |
+| --- | --- | --- |
+| `play/conversation` | [The conversation of the scene](live-session.md#the-conversation-of-the-scene): the lines of a session, who reads each one, their voice and the master's typing hint | `play/voice` |
+
+A subject may import `pgx` and Connect, because it runs its own queries and serves its own calls.
+It has no subpackages: the checks on publishing, hints, writes and conditions read only the files directly in each subject.
+
+A subject takes from `play` what `seam.Play` gives: the queries, the logger, the clock, the roster, the campaign's images, the transactions of the write funnel (`TxOpen`, `TxOrNone`), `Send`, the mapping of database errors and the preparation of a shown image.
+
+- The adapter that implements `seam.Play` is unexported (`subject_seam.go`), so `play.Service` exports no way to open a transaction or to send.
+- A subject keeps at `New` what `play` never changes after its own `New`: the queries, the logger, the roster and the images. A swap that a test makes later does not reach the subject.
+- The clock is read at each call (`Now`).
+- The calls of `PlayService` stay methods of `play.Service`, which pass on to the subject.
+
+A new subject is a directory under `internal/play` with a row in `playSubjects` of `backend/internal/archtest/boundaries_test.go`, naming the other `play` packages it imports.
+It gets what it needs from `play` through `play/seam`, and `play` builds it in its `New` with the adapter.
+`TestPlaySubjectsStayApart` fails for a directory in no list, a row with no package, an import its row does not allow and a subpackage of a subject.
+
+### Logic packages
+
+Logic that needs no store, no transport and no `Service` lives in a logic package:
+
+| Package | Holds |
+| --- | --- |
 | `play/castrow` | What the row of a cast made outside a combat keeps, over plain values: its audience from the scene, at the cast and at the finish of a long casting, who is out of it and who reads it, the timed duration, the rest that ends it, the dice faces and the API spellings of the row |
 | `play/sourcenames` | The messages of an answer that name a feature next to its content key, and the names filled beside them |
 | `play/damagesteps` | What a damage comes to after resistance, vulnerability, immunity and flat reductions, the steps as the store keeps them (JSON), the modifiers a sheet and an effect give (a sheet's resistance, immunity or vulnerability among them), and the Portuguese text of each step with the hiding of an effect the master does not show, and whether Relentless Endurance holds a damage |
@@ -172,18 +211,18 @@ A function of `play` that takes no `context.Context`, reads no query and is no `
 
 `battleplan` and `spellreason` hold, in the same way, the encounter builder's request and stored form, and the reason of a disabled spell.
 
-A new subpackage is listed in `playSubpackages` of `backend/internal/archtest/boundaries_test.go` with the subpackages of `play` it may import, and it:
+A new logic package is listed in `playSubpackages` of `backend/internal/archtest/boundaries_test.go` with the subpackages of `play` it may import, and it:
 
-- never imports `play`, `play/playdb`, `pgx` or Connect, and imports the other `play` subpackages only as its row lists (`play/link` always);
+- never imports `play`, `play/playdb`, `pgx` or Connect, and imports the other `play` subpackages only as its row lists (`play/link` always), never `play/seam` or a subject;
 - imports no other module's packages beyond what [the module boundaries](../overview.md#module-boundaries-are-a-test) allow.
 
-`TestPlaySubpackagesStayBelowPlay` fails for a subpackage that is not listed, that is listed but missing, or that imports more than its row allows.
+`TestPlaySubpackagesStayBelowPlay` fails for a logic package that is not listed, that is listed but missing, or that imports more than its row allows.
 
 ## Seams to other modules
 
 `play` never imports another module.
 It declares small interfaces; `cmd/api` wires an implementation into each.
-The plain types that cross are in `play/link`, a package that imports nothing from the project.
+The plain types that cross are in `play/link`, a package that imports nothing of `play`.
 
 | `play` interface | Implemented by | What for |
 | --- | --- | --- |
