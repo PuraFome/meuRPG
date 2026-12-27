@@ -241,6 +241,7 @@ func TestTxHintKeys(t *testing.T) {
 		{"Send in txOpen", "internal/play/talk/a.go", "package talk\nfunc F(s S) { s.txOpen(c, id, func(tx T, h H) error { s.Send(c, e); return nil }) }", []string{"internal/play/talk/a.go:F"}, nil},
 		{"Send in txOpenOr", "internal/play/talk/a.go", "package talk\nfunc F(s S) { s.txOpenOr(c, id, none, func(tx T, h H) error { s.Send(c, e); return nil }) }", []string{"internal/play/talk/a.go:F"}, nil},
 		{"Send in txOrNone", "internal/play/talk/a.go", "package talk\nfunc F(s S) { s.txOrNone(c, id, func(tx T, h H) error { s.Send(c, e); return nil }) }", []string{"internal/play/talk/a.go:F"}, nil},
+		{"Send in onOpenSession", "internal/play/talk/a.go", "package talk\nfunc F(s S) { s.onOpenSession(c, id, func(tx T, h H) error { s.Send(c, e); return nil }) }", []string{"internal/play/talk/a.go:F"}, nil},
 		{"Send in TxOpen", "internal/play/talk/a.go", "package talk\nfunc F(s S) { s.TxOpen(c, id, func(tx T, h H) error { s.Send(c, e); return nil }) }", []string{"internal/play/talk/a.go:F"}, nil},
 		{"Send in TxOrNone", "internal/play/talk/a.go", "package talk\nfunc F(s S) { s.TxOrNone(c, id, func(tx T, h H) error { s.Send(c, e); return nil }) }", []string{"internal/play/talk/a.go:F"}, nil},
 		{"Send after TxOpen", "internal/play/talk/a.go", "package talk\nfunc F(s S) { s.TxOpen(c, id, func(tx T, h H) error { h.Touch(); return nil }); s.Send(c, e) }", nil, nil},
