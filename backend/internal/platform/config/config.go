@@ -178,7 +178,7 @@ type Voice struct {
 	// voice on without a key. It is refused on Cloud Run.
 	Fake bool
 	// DailyLimit is the voices the whole server may make per day (TTS_DAILY_LIMIT): a ceiling on the
-	// Gemini bill. Zero means play.DefaultVoiceDailyLimit.
+	// Gemini bill. Zero means conversation.DefaultVoiceDailyLimit.
 	DailyLimit int
 }
 

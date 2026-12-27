@@ -25,7 +25,6 @@ internal/archtest	archtest	TestNoBareGoStatements	8	16
 internal/archtest	archtest	TestPlaySubpackagesStayBelowPlay	23	32
 internal/archtest	archtest	TestPlayV1StaysInPlayAndWiring	8	16
 internal/archtest	archtest	TestPublishOnlyThroughTheFunnel	11	19
-internal/archtest	archtest	TestWritesGoThroughTheFunnel	15	27
 internal/archtest	archtest	autocommitWrite	16	27
 internal/archtest	archtest	bareDigitSearches	14	29
 internal/archtest	archtest	combatantFields	10	20

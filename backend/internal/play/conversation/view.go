@@ -1,4 +1,4 @@
-package play
+package conversation
 
 import (
 	"context"
@@ -9,15 +9,18 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/ratelimit"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/seam"
 )
 
 // AudioPath is where the audio of a line is served: AudioPath + id + "/audio".
 const AudioPath = "/session-messages/"
 
-// viewer is who reads a line: the master, or a player (userID).
+// viewer is who reads a line: the master, or a player (userID). Package play has one of its own, for the free rolls; when they
+// move, the type goes to play/seam and the reader check of archtest learns its name.
 type viewer struct {
 	master bool
 	userID string
@@ -25,10 +28,10 @@ type viewer struct {
 
 // allowMessage applies the per-user limit of lines.
 func (s *Service) allowMessage(ctx context.Context, userID string) error {
-	if s.msgs.send == nil {
+	if s.msgs.Send == nil {
 		return nil
 	}
-	if ok, wait := s.msgs.send.Allow(userID); !ok {
+	if ok, wait := s.msgs.Send.Allow(userID); !ok {
 		s.msgs.sendHit.Hit(ctx)
 		return ratelimit.RPCError(wait)
 	}
@@ -87,9 +90,9 @@ func (s *Service) readersOf(ctx context.Context, rows []playdb.SessionMessage, v
 	if len(ids) == 0 {
 		return out, nil
 	}
-	found, err := s.queries.ListSessionMessageReaders(ctx, ids)
+	found, err := s.Queries().ListSessionMessageReaders(ctx, ids)
 	if err != nil {
-		return nil, s.dbError(ctx, "list the readers of the messages", err)
+		return nil, s.DBError(ctx, "list the readers of the messages", err)
 	}
 	for _, f := range found {
 		out[f.MessageID] = append(out[f.MessageID], f.UserID)
@@ -100,7 +103,7 @@ func (s *Service) readersOf(ctx context.Context, rows []playdb.SessionMessage, v
 // authorNames reads the display names of the authors of out-of-character lines. An account that never chose
 // a name has none, and an erased account has no author id at all: only the second says author_removed.
 func (s *Service) authorNames(ctx context.Context, rows []playdb.SessionMessage) (map[string]string, error) {
-	if s.msgs.profiles == nil {
+	if s.msgs.Profiles == nil {
 		return nil, nil
 	}
 	var ids []string
@@ -112,9 +115,9 @@ func (s *Service) authorNames(ctx context.Context, rows []playdb.SessionMessage)
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	names, err := s.msgs.profiles.DisplayNames(ctx, ids)
+	names, err := s.msgs.Profiles.DisplayNames(ctx, ids)
 	if err != nil {
-		return nil, s.dbError(ctx, "read the display names", err)
+		return nil, s.DBError(ctx, "read the display names", err)
 	}
 	return names, nil
 }
@@ -127,7 +130,7 @@ func (s *Service) lineImage(ctx context.Context, r playdb.SessionMessage, cache 
 	if image, ok := cache[*r.ImageID]; ok {
 		return image, nil
 	}
-	shown, err := s.maps.ShownImage(ctx, r.CampaignID, *r.ImageID)
+	shown, err := s.Images().ShownImage(ctx, r.CampaignID, *r.ImageID)
 	if err != nil {
 		if connect.CodeOf(err) == connect.CodeNotFound {
 			cache[*r.ImageID] = nil
@@ -152,8 +155,8 @@ var speakerKindsOfRow = map[string]playv1.SessionMessageSpeakerKind{
 // voiceOn says the server can voice a line, and only then does a narrator or NPC line offer its audio.
 func messageToProto(r playdb.SessionMessage, image *playv1.SessionMessageImage, readers []string, names map[string]string, voiceOn bool) *playv1.SessionMessage {
 	out := &playv1.SessionMessage{
-		Id: r.ID, GameSessionId: r.GameSessionID, SpeakerKind: speakerKindsOfRow[r.SpeakerKind], SpeakerId: deref(r.SpeakerRef),
-		SpeakerName: deref(r.SpeakerName), AuthorUserId: deref(r.AuthorUserID), AuthorRemoved: r.AuthorUserID == nil,
+		Id: r.ID, GameSessionId: r.GameSessionID, SpeakerKind: speakerKindsOfRow[r.SpeakerKind], SpeakerId: conv.OrZero(r.SpeakerRef),
+		SpeakerName: conv.OrZero(r.SpeakerName), AuthorUserId: conv.OrZero(r.AuthorUserID), AuthorRemoved: r.AuthorUserID == nil,
 		Text: r.Text, Image: image, ForEveryone: r.ForEveryone, ReaderUserIds: readers, CreatedAt: timestamppb.New(r.CreatedAt),
 	}
 	if r.SpeakerKind == speakerOutOfCharacter && r.AuthorUserID != nil {
@@ -162,7 +165,7 @@ func messageToProto(r playdb.SessionMessage, image *playv1.SessionMessageImage, 
 		out.SpeakerName = names[*r.AuthorUserID]
 	}
 	if r.SpeakerImageID != nil {
-		out.SpeakerPortrait = &playv1.SessionMessageImage{Id: *r.SpeakerImageID, Url: imagesPath + *r.SpeakerImageID, ThumbnailUrl: imagesPath + *r.SpeakerImageID + "/thumb"}
+		out.SpeakerPortrait = &playv1.SessionMessageImage{Id: *r.SpeakerImageID, Url: seam.ImagesPath + *r.SpeakerImageID, ThumbnailUrl: seam.ImagesPath + *r.SpeakerImageID + "/thumb"}
 	}
 	if voiceOn && (r.SpeakerKind == speakerNarrator || r.SpeakerKind == speakerNPC) { // with the voice off the app shows no "Ouvir"
 		out.CanHear, out.AudioUrl = true, AudioPath+r.ID+"/audio"
@@ -172,8 +175,8 @@ func messageToProto(r playdb.SessionMessage, image *playv1.SessionMessageImage, 
 
 // sayMessage tells the streams of a line that was added, to the readers and to nobody else
 // (RN-10): everyone for a line for the table; for a line for chosen readers, the master (who also gets the
-// readers), each chosen reader and the author. It runs after the commit, through the say of Service.tx.
-func (s *Service) sayMessage(ctx context.Context, say sayFn, row playdb.SessionMessage, readers []string) {
+// readers), each chosen reader and the author. It runs after the commit, through the say of TxOpen.
+func (s *Service) sayMessage(ctx context.Context, say seam.SayFn, row playdb.SessionMessage, readers []string) {
 	forPlayers, err := s.messageView(ctx, row, viewer{}, nil)
 	if err != nil {
 		s.logger.WarnContext(ctx, "play: cannot shape a message to publish it", "error", err)
@@ -206,10 +209,10 @@ func (s *Service) sayMessage(ctx context.Context, say sayFn, row playdb.SessionM
 }
 
 // ImageInConversation says whether the user may read a line that carries the gallery image, or that an
-// NPC with it as its portrait speaks. It implements maps.LiveSession: the image route lets a player open
+// NPC with it as its portrait speaks. play.Service passes it on for maps.LiveSession: the image route lets a player open
 // that image (RN-36), and nothing else a line mentions, the same way "mostrar imagem" does.
 func (s *Service) ImageInConversation(ctx context.Context, campaignID, userID, imageID string) (bool, error) {
-	ok, err := s.queries.ImageInReadableMessage(ctx, playdb.ImageInReadableMessageParams{CampaignID: campaignID, ImageID: &imageID, UserID: userID})
+	ok, err := s.Queries().ImageInReadableMessage(ctx, playdb.ImageInReadableMessageParams{CampaignID: campaignID, ImageID: &imageID, UserID: userID})
 	if err != nil {
 		return false, fmt.Errorf("check the image of a line: %w", err)
 	}

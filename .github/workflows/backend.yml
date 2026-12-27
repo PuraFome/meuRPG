@@ -18,6 +18,7 @@ on:
       - "Makefile"
       - ".github/workflows/backend.yml"
       - ".github/scripts/go-db-shard.sh"
+      - ".github/scripts/go-test-deadline.sh"
       - ".github/go-test-seconds"
       - ".github/scripts/cockroach-only.sh"
       - ".github/scripts/start-cockroach.sh"
@@ -106,14 +107,14 @@ jobs:
         if: env.DIFF == 'true'
         uses: ./.github/actions/select
         with:
-          pattern: '^(backend/|proto/|web/|Makefile$|\.github/workflows/backend\.yml$|\.github/scripts/(go-(db-shard|coverage|complexity|file-length)|nolint-cap|play-cap|cockroach-only|start-(cockroach|postgres)|database-image|go-db-template|e2e-db-copy)\.sh$|\.github/actions/(test-database|load-database-image|go-modules|go-test-template|find-database-copy)/|\.github/((nolint|play)-cap|go-(test-(complexity|seconds)|long-files))$|\.node-version$)'
+          pattern: '^(backend/|proto/|web/|Makefile$|\.github/workflows/backend\.yml$|\.github/scripts/(go-(db-shard|test-deadline|coverage|complexity|file-length)|nolint-cap|play-cap|cockroach-only|start-(cockroach|postgres)|database-image|go-db-template|e2e-db-copy)\.sh$|\.github/actions/(test-database|load-database-image|go-modules|go-test-template|find-database-copy)/|\.github/((nolint|play)-cap|go-(test-(complexity|seconds)|long-files))$|\.node-version$)'
 
       - name: Do the Go jobs run
         id: go
         if: env.DIFF == 'true'
         uses: ./.github/actions/select
         with:
-          pattern: '^(backend/|proto/|Makefile$|\.github/workflows/backend\.yml$|\.github/scripts/(go-(db-shard|coverage|complexity|file-length)|nolint-cap|play-cap|cockroach-only|start-(cockroach|postgres)|database-image|go-db-template|e2e-db-copy)\.sh$|\.github/actions/(test-database|load-database-image|go-modules|go-test-template|find-database-copy)/|\.github/((nolint|play)-cap|go-(test-(complexity|seconds)|long-files))$)'
+          pattern: '^(backend/|proto/|Makefile$|\.github/workflows/backend\.yml$|\.github/scripts/(go-(db-shard|test-deadline|coverage|complexity|file-length)|nolint-cap|play-cap|cockroach-only|start-(cockroach|postgres)|database-image|go-db-template|e2e-db-copy)\.sh$|\.github/actions/(test-database|load-database-image|go-modules|go-test-template|find-database-copy)/|\.github/((nolint|play)-cap|go-(test-(complexity|seconds)|long-files))$)'
 
   # The one job that saves the Go module cache (docs/ci.md, "The Go module cache"). The other jobs only restore it
   # (.github/actions/go-modules). It runs on main only, whenever a Go job runs (`run` holds whenever `go` does): a pull
@@ -336,8 +337,8 @@ jobs:
   # on its own runner with its own CockroachDB, so the wall time is the
   # slowest group's, not the sum. 07/10/2026, one runner: 1105 s of go test.
   # 10/10/2026, four groups: 18 min for "rest" and "play", which was one
-  # package of 920 s. Now play is split by test (play-1 to play-16), leaktest
-  # too (leak-1 to leak-10), and migrations (migrations-1 to migrations-3), and the CPU-bound pure packages (rules, and
+  # package of 920 s. Now play is split by test (play-1 to play-20), leaktest
+  # too (leak-1 to leak-12), and migrations (migrations-1 to migrations-3), and the CPU-bound pure packages (rules, and
   # dungeon with puzzle) have runners of their own, so they stop fighting for
   # four vCPUs. "rest" is still the catch-all for a new package.
   # Pulls the test database image the run needs (PostgreSQL in a preflight, CockroachDB in a train: the action test-database
@@ -385,11 +386,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [play-1, play-2, play-3, play-4, play-5, play-6, play-7, play-8, play-9, play-10, play-11, play-12, play-13, play-14, play-15, play-16, rules-3, leak-1, leak-2, leak-3, leak-4, leak-5, leak-6, leak-7, leak-8, leak-9, leak-10, rules-1, maps, rest]
+        group: [play-1, play-2, play-3, play-4, play-5, play-6, play-7, play-8, play-9, play-10, play-11, play-12, play-13, play-14, play-15, play-16, play-17, play-18, play-19, play-20, rules-3, leak-1, leak-2, leak-3, leak-4, leak-5, leak-6, leak-7, leak-8, leak-9, leak-10, leak-11, leak-12, rules-1, maps, rest]
     defaults:
       run:
         working-directory: backend
     steps: &go-db-shard-steps
+      # The job's clock: the tests end 2 minutes before the `timeout-minutes` of 30 of both jobs that run these steps
+      # (.github/scripts/go-test-deadline.sh).
+      - name: Take the job's clock
+        working-directory: ${{ github.workspace }}
+        run: echo "GO_TEST_DEADLINE=$(($(date +%s) + 28 * 60))" >> "$GITHUB_ENV"
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -424,10 +431,9 @@ jobs:
         # With MEURPG_TEST_DATABASE_URL set, the integration tests
         # (migrations, stores, the 40001 retry) run instead of being skipped.
         # Each test creates and drops its own database.
-        # -timeout: each package gets 25 minutes, under the job's 30. Go's
-        # default is 10 minutes per package; play and maps took 7 to 10
-        # minutes sharing one CockroachDB with every other package (04 and
-        # 07/10/2026). Each group now has its own database, so they have room.
+        # -timeout: each package gets 25 minutes at most (Go's default is 10).
+        # -exec: a test binary that starts too late for that gets what is left
+        # of the job instead, so a stuck test is always named in the log.
         # MEURPG_REQUIRE_DB=1: a missing URL fails the tests instead of
         # skipping them (about a thousand would skip and the job stay green).
         # On PostgreSQL the tests that need CockroachDB itself (backend/cockroach-only-tests.txt) are left out by name
@@ -452,7 +458,8 @@ jobs:
             ../.github/scripts/cockroach-only.sh show
             run_args+=(-skip "$(../.github/scripts/cockroach-only.sh skip-regex)")
           fi
-          go test -race -timeout 25m -covermode=atomic -coverpkg=./... \
+          go test -race -timeout 25m -exec "$GITHUB_WORKSPACE/.github/scripts/go-test-deadline.sh" \
+            -covermode=atomic -coverpkg=./... \
             -coverprofile="cover-$GROUP.out" \
             "${run_args[@]}" "${packages[@]}"
 

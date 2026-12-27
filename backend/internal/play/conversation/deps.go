@@ -1,4 +1,4 @@
-package play
+package conversation
 
 import (
 	"context"
@@ -43,13 +43,13 @@ type MessagesConfig struct {
 	Send, Audio *ratelimit.Limiter
 }
 
-// messageDeps is the conversation's state in the Service.
-type messageDeps struct {
-	profiles    DisplayNames
-	voice       voice.Generator
-	blobs       blob.Store
-	dailyCap    int
-	send, audio *ratelimit.Limiter
+// MessageDeps is the conversation's state: play.Service builds it, gives it to New and reads the display names in it.
+type MessageDeps struct {
+	Profiles    DisplayNames
+	Voice       voice.Generator
+	Blobs       blob.Store
+	DailyCap    int
+	Send, audio *ratelimit.Limiter
 	sendHit     *ratelimit.Notifier
 	audioHit    *ratelimit.Notifier
 
@@ -60,18 +60,19 @@ type messageDeps struct {
 	flights voice.Flights
 }
 
-func newMessageDeps(cfg MessagesConfig) *messageDeps {
-	d := &messageDeps{profiles: cfg.Profiles, voice: cfg.Voice, blobs: cfg.Blobs, dailyCap: cfg.VoiceDailyLimit, send: cfg.Send, audio: cfg.Audio}
+// NewMessageDeps builds the conversation's state from cfg.
+func NewMessageDeps(cfg MessagesConfig) *MessageDeps {
+	d := &MessageDeps{Profiles: cfg.Profiles, Voice: cfg.Voice, Blobs: cfg.Blobs, DailyCap: cfg.VoiceDailyLimit, Send: cfg.Send, audio: cfg.Audio}
 	d.sendHit = ratelimit.NewNotifier(cfg.Logger, "session messages by user")
 	d.audioHit = ratelimit.NewNotifier(cfg.Logger, "session audio by user")
-	if d.dailyCap <= 0 {
-		d.dailyCap = DefaultVoiceDailyLimit
+	if d.DailyCap <= 0 {
+		d.DailyCap = DefaultVoiceDailyLimit
 	}
 	return d
 }
 
 // voiceOn says the server can make and keep the voice of a line.
-func (d *messageDeps) voiceOn() bool { return d.voice != nil && d.blobs != nil }
+func (d *MessageDeps) voiceOn() bool { return d.Voice != nil && d.Blobs != nil }
 
 // typingCooldown is the shortest time between two typing hints of a campaign, and typingTTL is how
 // long the app shows one.
@@ -107,9 +108,9 @@ func (b *typingBook) take(campaignID string, now time.Time) bool {
 	return true
 }
 
-// mountVoice registers the audio route when the sessions can authenticate a plain request (the
+// MountVoice registers the audio route when the sessions can authenticate a plain request (the
 // identity service can; a test's fake may not).
-func (s *Service) mountVoice(handle func(pattern string, handler http.Handler), sessions Sessions, members authz.MembershipSource) {
+func (s *Service) MountVoice(handle func(pattern string, handler http.Handler), sessions authz.SessionRechecker, members authz.MembershipSource) {
 	as, ok := sessions.(interface {
 		AuthenticateRequest(r *http.Request) (context.Context, error)
 	})

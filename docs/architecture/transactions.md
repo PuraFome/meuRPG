@@ -63,7 +63,7 @@ The hints that are events (`CreaturesChanged`) go nowhere, because no stream is 
 `AppendEvent`, `OpenSessionID` and the writers that play calls inside its own transaction (`OpenDoors`, the puzzle seam's `PuzzleOpenDoor`, `PuzzleRevealPoint` and `PuzzleRevealClue`, the session maps' `RevealMap`, `LeaveImage`, `TakeBackImage`, `SetTokenPositions`, `DiscoverScene` and `DiscoverSceneFor`, the shown image's copy, `TriggerTrap`, `RestoreTrap` and `SearchTraps`) take that transaction and open none: the session row is already held.
 An experience award and its undo (`progression`'s `give` and `UndoLastXPAward`) run in `InSession` too, through `SetSessionHost`.
 The fog's memory (`rememberFor`) takes the session's lock and moves no number.
-The `sessionwrite` rule of `archtest` scans the `play`, `maps` and `progression` packages and follows calls by name, without types.
+The `sessionwrite` rule of `archtest` scans `play` with its [subjects](play/README.md#subjects) and `play/seam`, and the `maps` and `progression` packages, and follows calls by name, without types, from `play` to a subject or the seam and back.
 It fails for a function that opens a transaction outside `Service.tx` and `Service.txOn` and writes in it.
 It fails too for an autocommit write: a writer query called on a `Queries` with no `WithTx` in the chain (`s.queries.X(...)`), which commits on its own, outside any transaction and so outside the funnel.
 Both kinds are listed in `sessionwrite_exceptions.txt`, which can only shrink, and an entry whose reason starts with `permanent:` records a writer that never touches session state.
@@ -75,7 +75,7 @@ The rule trusts the `Tell` parameter and the name, and cannot see a caller that 
 Another exported function with a `pgx.Tx` and a `Tell` that writes is an offender until it is listed.
 A method that only forwards its own name to an embedded keeper of another module (`clockedVitals.AssumeWildShape`) is not a writer by itself: the combat write that calls it is the one judged.
 The rule does not see a `db` package aliased on import, a `Begin` on a field not named `pool`, a closure passed as a parameter or a method value, or a call through an interface.
-It matches helpers by bare name across the package, so two functions of one name are one.
+It matches helpers by bare name across `play`, its subjects and `play/seam` as one (and across `maps` or `progression`), so two functions of one name are one.
 It does not judge a `Queries` that arrives as a parameter, and the host check proves a `pgx.Tx` parameter, not that the caller passes its own transaction.
 The writers of the characters module that go through `InSession` are pinned by name in `archtest` (`TestCharactersSessionWritersRunInTheSeam`): each must open no transaction of its own, tell nothing itself and call `inSession` (`UpdateCharacter`, the only caller of `writeSheetSave`, must call that).
 The module is pinned by name and not scanned, so a writer of it that touches the session is not seen until it is listed.
@@ -109,15 +109,16 @@ The effect on a session's live streams is in [Live session](play/live-session.md
 
 `TestHintsAreNotSentInsideATransaction` (`backend/internal/archtest/txhints_test.go`) fails for:
 
-- a call to `send` or `tellMembers` inside a function literal passed to `Service.tx` or `db.InTx` in a non-test file of `internal/play`, because it would tell before the commit and again on a retry;
+- a call to `send`, `tellMembers` or `Send` inside a function literal passed to `tx`, `txOn`, `txOpen`, `txOpenOr` or `txOrNone` of `Service`, to `TxOpen` or `TxOrNone` of `play/seam`, or to `db.InTx` in a non-test file of `internal/play`, of a [subject](play/README.md#subjects) or of `play/seam`, because it would tell before the commit and again on a retry;
 - a call to `BumpHintSeq` outside `Service.txOn`, and a string literal that names `hint_seq` in a non-test file, because a raw `UPDATE` would move the number outside the funnel.
 
 Its exceptions (`txhints_exceptions.txt`) can only shrink.
 Its limits:
 
 - It reads a closure given as a literal, or as an identifier assigned a literal in the same function. A method value, a parameter or a package-level function is not read.
+- A closure given to another helper over those calls (`Service.write`) is not read.
 - A helper that the closure calls and that itself calls `send` is not seen; only the closure's own calls are.
-- It reads the files directly in `internal/play` only.
+- It reads the files directly in `internal/play`, in each subject and in `play/seam` only.
 
 The behaviour is proved by `backend/internal/play/hints_test.go`: the collector reset on a retry, an error and an ambiguous commit that send nothing, the number saved with the write, one bump per transaction, the lock taken first, and the replay that does not bump.
 `TestHintSeqContentionOnCockroachDB` runs concurrent writers of one session on CockroachDB.

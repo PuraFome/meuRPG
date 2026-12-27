@@ -5,6 +5,7 @@ import (
 	"go/parser"
 	"go/token"
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -49,14 +50,10 @@ var conditionWriters = map[string]int{
 var conditionWrites = []string{"SetCombatantConditions", "SetCombatantEffectState", "writeConditions", "endSightConditions"}
 
 // TestConditionWritesGoThroughPutConditions: a new function that writes a combatant's conditions is named above, after
-// its writer said what happens to the concentration.
+// its writer said what happens to the concentration. It reads play, its subjects (playSubjects) and play/seam.
 func TestConditionWritesGoThroughPutConditions(t *testing.T) {
 	t.Parallel()
-	files, err := filepath.Glob(filepath.Join(backendRoot, "internal", "play", "*.go"))
-	if err != nil || len(files) == 0 {
-		t.Fatalf("find the files of play: %d files, error = %v", len(files), err)
-	}
-	found := conditionWritesOf(t, files)
+	found := conditionWritesOf(t, conditionFiles(t, backendRoot, playDirs(playSubjects)))
 	names := slices.Concat(slices.Collect(maps.Keys(found)), slices.Collect(maps.Keys(conditionWriters)))
 	slices.Sort(names)
 	for _, name := range slices.Compact(names) {
@@ -64,6 +61,28 @@ func TestConditionWritesGoThroughPutConditions(t *testing.T) {
 			t.Errorf("%s writes conditions %d times, the list says %d", name, found[name], conditionWriters[name])
 		}
 	}
+}
+
+// conditionFiles returns the Go files directly in each of the directories (playDirs), under root.
+func conditionFiles(t *testing.T, root string, dirs []string) []string {
+	t.Helper()
+	var files []string
+	for _, dir := range dirs {
+		found, err := filepath.Glob(filepath.Join(root, filepath.FromSlash(dir), "*.go"))
+		if err != nil || (dir == "internal/play" && len(found) == 0) {
+			t.Fatalf("find the files of %s: %d files, error = %v", dir, len(found), err)
+		}
+		files = append(files, found...)
+	}
+	return files
+}
+
+// conditionKey is the name of a file in conditionWriters: its base, after the subject's directory for a file of a subject.
+func conditionKey(file string) string {
+	if dir := filepath.Base(filepath.Dir(file)); dir != "play" {
+		return dir + "/" + filepath.Base(file)
+	}
+	return filepath.Base(file)
 }
 
 // conditionWritesOf counts the writes of each function of the non-test files, by "file:function".
@@ -81,12 +100,36 @@ func conditionWritesOf(t *testing.T, files []string) map[string]int {
 		for _, decl := range parsed.Decls {
 			if fn, ok := decl.(*ast.FuncDecl); ok {
 				if n := conditionWritesIn(fn); n > 0 {
-					found[filepath.Base(file)+":"+fn.Name.Name] = n
+					found[conditionKey(file)+":"+fn.Name.Name] = n
 				}
 			}
 		}
 	}
 	return found
+}
+
+func TestConditionWritesOfASubject(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	for name, src := range map[string]string{
+		"internal/play/a.go":           "package play\nfunc F(q Q) { q.SetCombatantConditions() }",
+		"internal/play/talk/a.go":      "package talk\nfunc F(q Q) { q.SetCombatantEffectState() }",
+		"internal/play/seam/a.go":      "package seam\nfunc I(q Q) { q.SetCombatantConditions() }",
+		"internal/play/talk/a_test.go": "package talk\nfunc G(q Q) { q.SetCombatantConditions() }",
+		"internal/play/other/a.go":     "package other\nfunc H(q Q) { q.SetCombatantConditions() }",
+	} {
+		file := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(src), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := conditionWritesOf(t, conditionFiles(t, root, playDirs(map[string][]string{"talk": nil})))
+	if want := map[string]int{"a.go:F": 1, "talk/a.go:F": 1, "seam/a.go:I": 1}; !maps.Equal(got, want) {
+		t.Errorf("conditionWritesOf = %v, want %v", got, want)
+	}
 }
 
 // conditionWritesIn counts the calls of the function to one of conditionWrites.

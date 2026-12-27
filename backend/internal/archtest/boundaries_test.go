@@ -5,11 +5,14 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"maps"
 	"os"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 // backendRoot is the backend module's directory, seen from this package's
@@ -363,8 +366,8 @@ func reachable(edges map[string]map[string]string, from string) map[string]bool 
 }
 
 // playSubpackages are the subpackages of play that hold logic moved out of it (docs/architecture/play/README.md#subpackages): each
-// with the other play subpackages it may import. A subpackage that is not here, and is not one of
-// playSeamPackages, fails the test, so a new one is added on purpose with its place in the order.
+// with the other play subpackages it may import. A subpackage that is not here, in playSubjects
+// or in playSeamPackages fails the test, so a new one is added on purpose with its place in the order.
 var playSubpackages = map[string][]string{
 	"battleplan":   {},                                                   // what a request of the encounter builder may hold, how a saved encounter is written and read, its refusals
 	"castrow":      {"effecttext"},                                       // the row of a cast made outside a combat: its audience and who reads it, the spell's duration and rest, the dice faces, the API names
@@ -444,15 +447,16 @@ var playSubpackages = map[string][]string{
 	"distance":     {"beside"},                                           // how far a target is in a combat without a map: the choices, the distance taken and what it does to who is beside
 }
 
-// playSeamPackages are the subpackages of play that are not moved logic: the seam to other modules, the live hub, the
-// sqlc queries and the voice generator. They are not held to playSubpackages.
-var playSeamPackages = []string{"link", "live", "playdb", "voice"}
+// playSeamPackages are the subpackages of play that are neither moved logic nor a subject: the seam to other modules, the
+// live hub, the sqlc queries, the seam to a subject and the voice generator. They are not held to playSubpackages.
+var playSeamPackages = []string{"link", "live", "playdb", "seam", "voice"}
 
-// playSubpackageForbidden are the imports a play subpackage never has: play itself, its queries, the database driver and the
+// playSubpackageForbidden are the imports a logic package of play never has: play itself, its queries, the database driver and the
 // transport (play itself is checked on its own). Other modules' packages are refused by the module rules above.
 var playSubpackageForbidden = []string{"internal/play/playdb", "github.com/jackc/pgx", "connectrpc.com/connect"}
 
-// TestPlaySubpackagesStayBelowPlay reads every non-test file of every directory under internal/play that is not a seam package:
+// TestPlaySubpackagesStayBelowPlay reads every non-test file of every directory under internal/play that is not a seam package
+// or a subject (playSubjects):
 // it must be listed in playSubpackages, and its imports are the ones its row allows and none of playSubpackageForbidden.
 func TestPlaySubpackagesStayBelowPlay(t *testing.T) {
 	root := os.DirFS(backendRoot)
@@ -464,7 +468,7 @@ func TestPlaySubpackagesStayBelowPlay(t *testing.T) {
 	seen := map[string]bool{}
 	for _, e := range entries {
 		name := e.Name()
-		if !e.IsDir() || name == "testdata" || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") || slices.Contains(playSeamPackages, name) {
+		if !e.IsDir() || name == "testdata" || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") || notPlayLogic(name) {
 			continue
 		}
 		if goFiles, _ := fs.Glob(root, "internal/play/"+name+"/*.go"); len(goFiles) == 0 {
@@ -473,7 +477,7 @@ func TestPlaySubpackagesStayBelowPlay(t *testing.T) {
 		seen[name] = true
 		allowed, listed := playSubpackages[name]
 		if !listed {
-			t.Errorf("internal/play/%s is a new subpackage of play: add it to playSubpackages in boundaries_test.go with the play subpackages it may import", name)
+			t.Errorf("internal/play/%s is a new subpackage of play: add it to playSubpackages (logic) or playSubjects in boundaries_test.go with the play subpackages it may import", name)
 			continue
 		}
 		for _, imp := range playSubpackageImports(t, root, "internal/play/"+name) {
@@ -483,7 +487,7 @@ func TestPlaySubpackagesStayBelowPlay(t *testing.T) {
 			}
 			for _, bad := range playSubpackageForbidden {
 				if rel == bad || strings.HasPrefix(rel, bad+"/") {
-					t.Errorf("%s imports %s: a play subpackage never imports it (docs/architecture/play/README.md#subpackages)", imp.file, rel)
+					t.Errorf("%s imports %s: a logic package of play never imports it (docs/architecture/play/README.md#subpackages)", imp.file, rel)
 				}
 			}
 			if sub, ok := strings.CutPrefix(rel, "internal/play/"); ok && !slices.Contains(allowed, sub) && sub != "link" && sub != name && !strings.HasPrefix(sub, name+"/") {
@@ -498,6 +502,235 @@ func TestPlaySubpackagesStayBelowPlay(t *testing.T) {
 		if !seen[name] {
 			t.Errorf("playSubpackages lists play/%s, which is no directory of internal/play: remove the row", name)
 		}
+	}
+}
+
+// playSubjects are the subpackages of play that do one thing of the live session through play/seam (the subjects), each with the
+// other play packages its row names. The boundaries rule and the checks on publishing, hints, writes and conditions read them.
+var playSubjects = map[string][]string{
+	"conversation": {"voice"},
+}
+
+// playSubjectImports are the packages of play that every subject may import.
+var playSubjectImports = []string{"link", "live", "playdb", "seam"}
+
+// notPlayLogic reports whether the directory of internal/play is a seam package or a subject, which have rules of their own.
+func notPlayLogic(name string) bool {
+	_, subject := playSubjects[name]
+	return subject || slices.Contains(playSeamPackages, name)
+}
+
+// playDirs returns the directories that the checks on publishing, hints, writes and conditions read: play, its subjects
+// (sorted) and play/seam.
+func playDirs(subjects map[string][]string) []string {
+	dirs := []string{"internal/play"}
+	for _, name := range slices.Sorted(maps.Keys(subjects)) {
+		dirs = append(dirs, "internal/play/"+name)
+	}
+	return append(dirs, "internal/play/seam")
+}
+
+// playLists are the lists that say what each directory of internal/play is.
+type playLists struct {
+	subjects, logic map[string][]string
+	seams           []string
+}
+
+// playSubjectProblems returns what is wrong with the directory name of internal/play. imports are those of its non-test files,
+// relative to the module, exists says whether it has a Go file, and below are the Go files of the directories under it. A
+// subject imports of play only playSubjectImports and what its row names: never play, never another subject. It has no
+// subpackages, which the checks on publishing, hints, writes and conditions would not read. The row of a logic package names
+// no subject and not seam.
+func playSubjectProblems(name string, exists bool, imports []playImport, below []string, l playLists) []string {
+	row, subject := l.subjects[name]
+	switch {
+	case subject && !exists:
+		return []string{fmt.Sprintf("playSubjects lists play/%s, which is no package of internal/play: remove the row", name)}
+	case subject:
+		return append(subjectImportProblems(name, row, imports, l.subjects), subjectFileProblems(name, below)...)
+	case slices.Contains(l.seams, name):
+		return nil
+	}
+	return logicRowProblems(name, l.logic[name], l.subjects)
+}
+
+// subjectImportProblems returns the imports of the subject name that the rule refuses.
+func subjectImportProblems(name string, row []string, imports []playImport, subjects map[string][]string) []string {
+	var problems []string
+	for _, imp := range imports {
+		if imp.path == "internal/play" {
+			problems = append(problems, fmt.Sprintf("%s imports play itself: a subject takes what it needs from play/seam", imp.file))
+			continue
+		}
+		sub, ok := strings.CutPrefix(imp.path, "internal/play/")
+		if !ok {
+			continue
+		}
+		top, _, _ := strings.Cut(sub, "/")
+		_, other := subjects[top]
+		switch {
+		case other && top != name:
+			problems = append(problems, fmt.Sprintf("%s imports play/%s: a subject never imports another subject", imp.file, sub))
+		case !slices.Contains(playSubjectImports, sub) && !slices.Contains(row, sub):
+			problems = append(problems, fmt.Sprintf("%s imports play/%s, which the row of play/%s in playSubjects does not list", imp.file, sub, name))
+		}
+	}
+	return problems
+}
+
+// subjectFileProblems returns a problem for each of the Go files below the subject name.
+func subjectFileProblems(name string, below []string) []string {
+	var problems []string
+	for _, file := range below {
+		problems = append(problems, fmt.Sprintf("%s is below play/%s: a subject has no subpackages", file, name))
+	}
+	return problems
+}
+
+// goFilesBelow returns the Go files of the directories under dir, not those directly in it, without what the go tool ignores.
+func goFilesBelow(t *testing.T, root fs.FS, dir string) []string {
+	t.Helper()
+	var files []string
+	err := fs.WalkDir(root, dir, func(p string, d fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case d.IsDir() && p != dir && skipDirName(d.Name()):
+			return fs.SkipDir
+		case !d.IsDir() && path.Dir(p) != dir && path.Ext(p) == ".go":
+			files = append(files, p)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk %s: %v", dir, err)
+	}
+	return files
+}
+
+// logicRowProblems returns what the row of the logic package name lists and may not.
+func logicRowProblems(name string, row []string, subjects map[string][]string) []string {
+	var problems []string
+	for _, dep := range row {
+		if _, subject := subjects[dep]; subject || dep == "seam" {
+			problems = append(problems, fmt.Sprintf("the row of play/%s in playSubpackages lists play/%s: logic stays below the seam and the subjects", name, dep))
+		}
+	}
+	return problems
+}
+
+// TestPlaySubjectsStayApart applies playSubjectProblems to every directory of internal/play and every row of playSubjects.
+func TestPlaySubjectsStayApart(t *testing.T) {
+	root := os.DirFS(backendRoot)
+	module := modulePath(t, root)
+	lists := playLists{subjects: playSubjects, logic: playSubpackages, seams: playSeamPackages}
+	found := playPackageDirs(t, root)
+	names := slices.Concat(found, slices.Collect(maps.Keys(playSubjects)))
+	slices.Sort(names)
+	for _, name := range slices.Compact(names) {
+		var imports []playImport
+		var below []string
+		exists := slices.Contains(found, name)
+		if exists {
+			imports = playSubpackageImports(t, root, "internal/play/"+name)
+			below = goFilesBelow(t, root, "internal/play/"+name)
+		}
+		for i := range imports {
+			imports[i].path = strings.TrimPrefix(imports[i].path, module+"/")
+		}
+		for _, p := range playSubjectProblems(name, exists, imports, below, lists) {
+			t.Error(p)
+		}
+	}
+}
+
+// playPackageDirs returns the names of the directories of internal/play that hold a Go file, without what the go tool ignores.
+func playPackageDirs(t *testing.T, root fs.FS) []string {
+	t.Helper()
+	entries, err := fs.ReadDir(root, "internal/play")
+	if err != nil {
+		t.Fatalf("read internal/play: %v", err)
+	}
+	var names []string
+	for _, e := range entries {
+		if goFiles, _ := fs.Glob(root, "internal/play/"+e.Name()+"/*.go"); e.IsDir() && !skipDirName(e.Name()) && len(goFiles) > 0 {
+			names = append(names, e.Name())
+		}
+	}
+	if len(names) == 0 {
+		t.Fatal("found no subpackage of play: is backendRoot right?")
+	}
+	return names
+}
+
+func TestPlaySubjectRule(t *testing.T) {
+	t.Parallel()
+	lists := playLists{
+		subjects: map[string][]string{"talk": {"voice"}, "rolls": {"talk"}},
+		logic:    map[string][]string{"words": {}, "bad": {"seam", "talk"}},
+		seams:    []string{"link", "seam"},
+	}
+	imports := func(paths ...string) []playImport {
+		var out []playImport
+		for _, p := range paths {
+			out = append(out, playImport{file: "a.go", path: p})
+		}
+		return out
+	}
+	cases := []struct {
+		name, dir string
+		exists    bool
+		imports   []playImport
+		below     []string
+		want      int
+	}{
+		{"clean subject", "talk", true, imports("internal/play/seam", "internal/play/playdb", "internal/play/link", "internal/play/live",
+			"internal/play/voice", "internal/platform/db", "github.com/jackc/pgx/v5", "connectrpc.com/connect"), nil, 0},
+		{"its own subpackage", "talk", true, imports("internal/play/talk/part"), nil, 1},
+		{"a Go file below a subject", "talk", true, nil, []string{"internal/play/talk/part/a.go"}, 1},
+		{"play itself", "talk", true, imports("internal/play"), nil, 1},
+		{"another subject, even when the row names it", "rolls", true, imports("internal/play/talk"), nil, 1},
+		{"a play package not in the row", "rolls", true, imports("internal/play/voice"), nil, 1},
+		{"a row with no package", "talk", false, nil, nil, 1},
+		{"a logic row that names the seam and a subject", "bad", true, imports(), nil, 2},
+		{"a clean logic package", "words", true, imports(), nil, 0},
+		{"a seam package", "seam", true, imports(), nil, 0},
+	}
+	for _, c := range cases {
+		if got := playSubjectProblems(c.dir, c.exists, c.imports, c.below, lists); len(got) != c.want {
+			t.Errorf("%s: got %q, want %d problem(s)", c.name, got, c.want)
+		}
+	}
+}
+
+func TestPlayDirs(t *testing.T) {
+	t.Parallel()
+	got := playDirs(map[string][]string{"talk": nil, "rolls": nil})
+	want := []string{"internal/play", "internal/play/rolls", "internal/play/talk", "internal/play/seam"}
+	if !slices.Equal(got, want) {
+		t.Errorf("playDirs = %q, want %q", got, want)
+	}
+}
+
+func TestPlayDirsSkipWhatGoIgnores(t *testing.T) {
+	t.Parallel()
+	file := &fstest.MapFile{Data: []byte("package x")}
+	root := fstest.MapFS{
+		"internal/play/talk/a.go":            file,
+		"internal/play/talk/part/b.go":       file,
+		"internal/play/talk/testdata/c.go":   file,
+		"internal/play/talk/_old/d.go":       file,
+		"internal/play/talk/.cache/e.go":     file,
+		"internal/play/testdata/f.go":        file,
+		"internal/play/_old/g.go":            file,
+		"internal/play/.cache/h.go":          file,
+		"internal/play/talk/part/readme.txt": file,
+	}
+	if got, want := playPackageDirs(t, root), []string{"talk"}; !slices.Equal(got, want) {
+		t.Errorf("playPackageDirs = %q, want %q", got, want)
+	}
+	if got, want := goFilesBelow(t, root, "internal/play/talk"), []string{"internal/play/talk/part/b.go"}; !slices.Equal(got, want) {
+		t.Errorf("goFilesBelow = %q, want %q", got, want)
 	}
 }
 
