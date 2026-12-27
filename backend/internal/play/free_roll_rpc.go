@@ -42,6 +42,12 @@ func freeRollAudience(ev freeroll.Event) (live.Audience, bool) {
 	return live.Audience{Everyone: true}, true
 }
 
+// viewer is who reads a line: the master, or a player (userID).
+type viewer struct {
+	master bool
+	userID string
+}
+
 // freeRollVisibleTo says whether v may read the roll: the master reads every roll, a player the
 // table's.
 func freeRollVisibleTo(ev freeroll.Event, v viewer) bool { return v.master || !ev.Secret }
@@ -195,10 +201,10 @@ func (s *Service) freeRollerName(ctx context.Context, userID string, byMaster bo
 // freeRollNames reads display names; a name that cannot be read is left out, and the roll says
 // "Mestre" or "Jogador" instead of failing: the roll is the answer, the name is a label.
 func (s *Service) freeRollNames(ctx context.Context, userIDs []string) map[string]string {
-	if s.msgs.profiles == nil {
+	if s.msgs.Profiles == nil {
 		return nil
 	}
-	names, err := s.msgs.profiles.DisplayNames(ctx, userIDs)
+	names, err := s.msgs.Profiles.DisplayNames(ctx, userIDs)
 	if err != nil {
 		s.logger.WarnContext(ctx, "read the display names of free rolls", slog.Any("error", err))
 		return nil

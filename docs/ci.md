@@ -54,13 +54,13 @@ A pull request that touches no file of a workflow still starts it, and its jobs 
 | `proto` | `buf lint`, `buf format`, `buf breaking` against `main`, and that `buf generate` and `make sqlc` leave the committed generated code unchanged |
 | `go (lint)` | `golangci-lint` as a ratchet, the [complexity limits](#complexity-limits), the [`//nolint` cap](#the-nolint-cap) and the [`play` size cap](#the-play-size-cap). It runs no `go test`: `go-db` runs every package |
 | `govulncheck (called vulnerabilities)` | `govulncheck ./...` (version pinned): fails on a known vulnerability in a module or in the Go standard library that the code actually calls. See [Vulnerability scans](#vulnerability-scans) |
-| `go-db <group>` | `go test -race -covermode=atomic -coverpkg=./...` for one group of packages against its own in-memory database, with `MEURPG_REQUIRE_DB=1`: [PostgreSQL or CockroachDB, by the event](#which-database-the-tests-run-on). Each package has a 25-minute `-timeout` inside the job's 30 |
+| `go-db <group>` | `go test -race -covermode=atomic -coverpkg=./...` for one group of packages against its own in-memory database, with `MEURPG_REQUIRE_DB=1`: [PostgreSQL or CockroachDB, by the event](#which-database-the-tests-run-on). Each package has a 25-minute `-timeout`, [cut to what the job has left](#a-stuck-test) |
 | `go-db groups` | Checks once per run that the groups hold every package and every test of the split packages (`play`, `leaktest`, `rules`, `migrations`) exactly once, that the matrices name every group exactly once, and that the tests read from the source are the ones `go test -list` prints. The groups do not wait for it |
 | `go-db cockroach-only list` | Checks the [list of the tests that need CockroachDB](#which-database-the-tests-run-on): every listed test exists and, on PostgreSQL, fails |
 | `go (integration tests against CockroachDB)` | Waits for every group, the group check and the list check; the stable check for a branch protection rule. The name is stable for a branch protection rule; a preflight runs it on PostgreSQL |
 | `go (coverage)` | Merges the groups' profiles and enforces the [coverage floor](#coverage-floors) |
 
-**The groups** are defined in `.github/scripts/go-db-shard.sh`: `play-1` to `play-16`, `maps`, `characters`, `migrations-1` to `migrations-3`, `rules-1` to `rules-3`, `dungeon` (with `rules/puzzle` and the pure subpackages of `play`, `play/advantage`, `play/damagesteps`), `leak-1` to `leak-10`, and `rest`.
+**The groups** are defined in `.github/scripts/go-db-shard.sh`: `play-1` to `play-20`, `maps`, `characters`, `migrations-1` to `migrations-3`, `rules-1` to `rules-3`, `dungeon` (with `rules/puzzle` and the pure subpackages of `play`, `play/advantage`, `play/damagesteps`), `leak-1` to `leak-12`, and `rest`.
 The heavy packages are named by hand and `rest` holds everything else, so a new package lands in `rest` and is never skipped.
 The `play`, `leaktest`, `rules` and `migrations` packages are split by test. Which part a test runs in:
 
@@ -92,6 +92,12 @@ A group reads those tests from the `func` lines of the package's `_test.go` file
 The `go-db groups` job runs both once per run.
 If a group nears its timeout, move a package between groups in that script, or split another package by test.
 The architecture test (`internal/archtest`) runs in `rest`.
+
+### A stuck test
+
+A test that hangs names itself in the log of its `go-db` job: `panic: test timed out`, then `running tests:` with its name.
+The job stops at 30 minutes, and each job's tests end 2 minutes before that, counted from the job's first step.
+`go test` runs each test binary through `.github/scripts/go-test-deadline.sh` (`-exec`), which starts after the compile and cuts `-test.timeout` to the time left when that is under 25 minutes.
 
 ### Two waves of groups
 

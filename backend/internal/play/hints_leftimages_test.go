@@ -7,6 +7,7 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/conversation"
 )
 
 // Taking back an image left on the table (#735 part 2) goes through Service.tx: the session's number moves once with the take-back,
@@ -103,7 +104,7 @@ func TestMakingAVoiceAlreadyMarkedMovesNothing(t *testing.T) {
 		t.Fatalf("audio = %d, want 200", r.status)
 	}
 	g := a.stageHints(t)
-	if err := a.h.svc.msgs.blobs.Delete(t.Context(), audioKey(a.campaignID, line.GetId())); err != nil {
+	if err := a.h.svc.msgs.Blobs.Delete(t.Context(), conversation.AudioKey(a.campaignID, line.GetId())); err != nil {
 		t.Fatalf("Delete() error = %v", err)
 	}
 	before := g.seq()

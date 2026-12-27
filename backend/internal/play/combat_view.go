@@ -9,10 +9,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
-	"github.com/PuraFome/meuRPG/backend/internal/play/summoned"
-	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
-
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -22,6 +18,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/beside"
 	"github.com/PuraFome/meuRPG/backend/internal/play/cutting"
 	"github.com/PuraFome/meuRPG/backend/internal/play/latejoin"
@@ -30,7 +27,10 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/mirror"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/riders"
+	"github.com/PuraFome/meuRPG/backend/internal/play/seam"
 	"github.com/PuraFome/meuRPG/backend/internal/play/space"
+	"github.com/PuraFome/meuRPG/backend/internal/play/summoned"
+	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
 	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -1087,7 +1087,7 @@ func (s *Service) npcDetails(ctx context.Context, m authz.Membership, d *encount
 	for _, c := range chars {
 		n := masterNPC{monsterKey: c.MonsterKey, challengeRating: c.ChallengeRating, persistent: !c.CombatOnly}
 		if c.PortraitImageID != "" {
-			n.portrait = imagesPath + c.PortraitImageID
+			n.portrait = seam.ImagesPath + c.PortraitImageID
 		}
 		out[c.ID] = n
 	}

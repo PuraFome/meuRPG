@@ -14,6 +14,13 @@ func IsUniqueViolation(err error, name string) bool {
 	return ok && pgErr.Code == "23505" && pgErr.ConstraintName == name
 }
 
+// IsForeignKeyViolation reports whether err is a foreign key violation
+// (23503).
+func IsForeignKeyViolation(err error) bool {
+	pgErr, ok := errors.AsType[*pgconn.PgError](err)
+	return ok && pgErr.Code == "23503"
+}
+
 // IsSerializationFailure reports whether err is a serialization failure
 // (40001): the database aborted the statement because it raced another one.
 // Outside a transaction, the statement is safe to resend.
