@@ -249,7 +249,8 @@ A file that does not hold exactly these two lines is refused.
   The PR that moves logic to a subpackage lowers `play` by what it moved.
 - `play` goes up by an edit of `.github/play-cap` in the same PR, and the description says why the lines cannot go to a subpackage: the reviewer sees the number change.
 - `total` goes up only in the PR that adds agreed new behaviour, by what that behaviour needs, and the description says which one.
-  A move to a subpackage never raises it by more than its border.
+  A move to a subpackage does not raise it.
+  The same PR takes out as many lines as the move's border adds.
 - When two PRs of a train both edit the file, the merge recounts: run `play-cap.sh` on the merged tree and write the counts it prints (or `--lower`).
   Never add the two edits to each other.
 - Which code moves, and the import rules of the subpackages: [Play module](architecture/play/README.md#subpackages).

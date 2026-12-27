@@ -22,7 +22,8 @@
 # .github/play-cap that the reviewer sees:
 #   play    with one sentence in the PR body on why the lines cannot go to a subpackage;
 #   total   only in the PR that adds agreed new behaviour, by what that behaviour needs, and the PR
-#           body says which one. A move to a subpackage never raises it by more than its border.
+#           body says which one. A move to a subpackage does not raise it: the same PR takes out
+#           as many lines as the move's border adds.
 # When two PRs of a train both edit the file, the merge recounts: run the script on the merged tree
 # and write the counts it prints (or `--lower`). It never adds the two edits.
 #
@@ -111,7 +112,7 @@ over() {
   status=1
 }
 over play "backend/internal/play" "$play" "$play_cap" "Put the logic that needs no store, transport or Service in a subpackage of play in this PR; if the lines have to stay, raise play in .github/play-cap in this PR and say why in the description."
-over total "backend/internal/play and everything below it" "$total" "$total_cap" "Only a PR that adds agreed new behaviour raises total in .github/play-cap, by what that behaviour needs, and its description says which one. A move to a subpackage never raises it by more than its border."
+over total "backend/internal/play and everything below it" "$total" "$total_cap" "Only a PR that adds agreed new behaviour raises total in .github/play-cap, by what that behaviour needs, and its description says which one. A move to a subpackage does not raise it: the same PR takes out as many lines as the move's border adds."
 
 # under <name> <lines> <cap>
 under() {

@@ -60,6 +60,7 @@ test('the total over its cap fails, says so and lists the files below play too',
   assert.equal(r.status, 1);
   assert.match(r.out, totalOver);
   assert.doesNotMatch(r.out, playOver);
+  assert.match(r.out, /A move to a subpackage does not raise it: the same PR takes out as many lines as the move's border adds\./);
   assert.match(r.out, /4 internal\/play\/advantage\/a\.go/);
 });
 
