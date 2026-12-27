@@ -70,7 +70,7 @@ var sessionSentinels = []string{"send", "Send", "tellMembers", "publish", "touch
 //     import path, under whatever name the file imports it. The adapter of seam.Play is in play, so it is read here. The
 //     roster and the images of the seam are implemented in other modules: the images in maps, which is read as a group of
 //     its own, so a call of them is not followed there, and the roster in a module that is not read. An implementation
-//     outside the group is not read with it: what the callers of a delegation do with the number is pinned by the seq rows
+//     outside the group is not read: what the callers of a delegation do with the number is pinned by the seq rows
 //     of the play package (hints_*_test.go), and that a caller is followed through the name the handler shares is a bonus
 //     of the by-name rule, not a guarantee;
 //   - a call of a parameter of the enclosing function that has a function type counts as a write too (the closure
@@ -86,8 +86,8 @@ var sessionSentinels = []string{"send", "Send", "tellMembers", "publish", "touch
 //     sessiontell.Direct and the funnel's own collectors (an undo's, characters' localTold);
 //   - a writer query called on a Queries that has no WithTx in its chain is an autocommit write: it commits on its own, outside
 //     any transaction and so outside the funnel. The key is the function with the suffix " autocommit". The receiver is the
-//     "queries" field or another Queries field that nothing in the package binds with WithTx, the call of a method named
-//     Queries, or a local name assigned from one of them; s.queries.WithTx(tx).X(...) and q := s.queries.WithTx(tx) are not.
+//     "queries" field or another Queries field that nothing binds with WithTx where the field is seen (see below), the call of a
+//     method named Queries, or a local name assigned from one of them; s.queries.WithTx(tx).X(...) and q := s.queries.WithTx(tx) are not.
 //     An unexported field is its directory's. An exported one is every directory's of the group, and is bound when any of
 //     them binds it. The same exceptions file lists it, and only a "# permanent:" reason fits a write that never touches
 //     session state;
@@ -579,8 +579,8 @@ func embeddedFields(files []sessionFile, ifaces, inGroup map[string]bool) map[st
 	return embedded
 }
 
-// importAliases maps each name the file gives an import to the last element of the import's path, which is the name of a
-// package of a group.
+// importAliases maps each name the file gives an import to the last element of the import's path: for a package of a group,
+// its name there.
 func importAliases(f *ast.File) map[string]string {
 	out := map[string]string{}
 	for _, imp := range f.Imports {
