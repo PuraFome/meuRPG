@@ -155,29 +155,6 @@ func mountSaveGone(w playdb.ReactionWindow, t windowTrigger, byID map[string]pla
 	return at != [2]int32{t.AtCol, t.AtRow} && !slices.Contains(t.Before, at)
 }
 
-// mountSaveWait adds a rider's save to the line the caller reads. The master reads every one and a player only the character they see
-// sit on a mount they see: a hidden mount or rider makes the wait the master's (RN-10).
-func (wv *windowView) mountSaveWait(w playdb.ReactionWindow, reactor *playdb.Combatant, answers bool, wait *reaction.Wait) {
-	player := reactor != nil && reactor.Kind == kindPlayer
-	if wv.v.master {
-		if player {
-			wait.Savers = append(wait.Savers, reactor.Label)
-		} else {
-			wait.Self = true
-		}
-		return
-	}
-	if answers && !isCreature(*reactor) { // a creature's owner waits for the master
-		return
-	}
-	mount, known := wv.byID[windowTriggerOf(w).Target]
-	if player && wv.v.sees(*reactor) && known && wv.v.sees(mount) {
-		wait.Savers = append(wait.Savers, reactor.Label)
-		return
-	}
-	wait.Master = true
-}
-
 // mountSaveView builds Encounter.mount_save for the caller: the master and the player of a character that rides read it, nobody else (a
 // creature's save is the master's, and so is one that holds nothing).
 func (s *Service) mountSaveView(ctx context.Context, m authz.Membership, d *encounterData, v combatViewer) (*playv1.MountSavePrompt, error) {
