@@ -395,3 +395,22 @@ func TestNpcCheckAnswerLosesTheRaceWithTheSkip(t *testing.T) {
 		t.Fatalf("%d resolved events, want exactly 1: the check settles once, by the skip or by the last answer", count)
 	}
 }
+
+// TestNpcCheckRetryOfAHeldCheckIsTheSameCheck: the key of a check the bards are still asked about reads that check, and
+// writes nothing.
+func TestNpcCheckRetryOfAHeldCheckIsTheSameCheck(t *testing.T) {
+	t.Parallel()
+	n := newNpcTable(t, charactersv1.CuttingWordsAsk_CUTTING_WORDS_ASK_ALL)
+	key := newKey()
+	first, err := n.rollWith(t, 15, true, key)
+	if err != nil || !first.GetHeld() {
+		t.Fatalf("RollNpcCheck() = %v, %v; want a held check", first, err)
+	}
+	again, err := n.rollWith(t, 15, true, key)
+	if err != nil || !again.GetHeld() || again.GetCheck().GetHoldId() != first.GetCheck().GetHoldId() {
+		t.Fatalf("the retry = %v, %v; want the held check %s", again, err, first.GetCheck().GetHoldId())
+	}
+	if got := n.h.eventsOfKind(t, n.campaignID, eventNpcCheckHeld); got != 1 {
+		t.Errorf("%d held events, want 1", got)
+	}
+}

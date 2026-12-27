@@ -736,8 +736,11 @@ func TestCancelFavorPass(t *testing.T) {
 	_, err = f.answer(p.GetId(), true)
 	wantFavorBlocked(t, "an accept of a canceled pass", err, blockedPassClosed)
 	f.wantSame(t, "the later calls", after)
-	f.h.giveCharacter(t, f.toren.GetId(), f.bia)
-	_, err = f.cancelAs(f.bia, p.GetId(), key)
+	// Toren's new player has no character: a member has one living character.
+	nova := f.h.newUser("Nova")
+	f.h.join(f.master, f.campaignID, nova)
+	f.h.giveCharacter(t, f.toren.GetId(), nova)
+	_, err = f.cancelAs(nova, p.GetId(), key)
 	wantKeyReused(t, "the new player's CancelFavorPass with the key", err)
 }
 

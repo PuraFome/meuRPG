@@ -1,6 +1,7 @@
 package play
 
 import (
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -99,6 +100,13 @@ func TestDeathEndsTheEffectsAndReviveBringsNoneBack(t *testing.T) {
 	if got := byLabel(t, a.get(t, a.master), "Toren").GetEffects(); len(got) != 0 {
 		t.Errorf("the dead Toren still has %v", got)
 	}
+	// The end of what was on him is told, as the end of any effect is.
+	if !slices.ContainsFunc(logLinesOf(t, a, a.master, e, playv1.CombatLogKind_COMBAT_LOG_KIND_EFFECT), func(l *playv1.CombatLogEntry) bool {
+		ef := l.GetEffect()
+		return ef.GetChange() == playv1.CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_ENDED && ef.GetSourceKey() == "spell:bless" && slices.Contains(ef.GetTargetLabels(), "Toren")
+	}) {
+		t.Error("the log has no line of the end of Bless on the dead Toren")
+	}
 	a.execSQL(t, `INSERT INTO character_effects (campaign_id, character_id, group_id, source_key, source_kind, duration_kind)
 		VALUES ($1, $2, gen_random_uuid(), 'spell:bless', 'spell', 'until_dismissed')`, a.campaignID, a.toren.GetId())
 	if _, err := a.master.characters.ReviveCharacter(t.Context(), connect.NewRequest(&charactersv1.ReviveCharacterRequest{CampaignId: a.campaignID, CharacterId: a.toren.GetId(), IdempotencyKey: newKey()})); err != nil {
@@ -129,6 +137,11 @@ func TestDeathEndsTheCharactersOwnEffectsAndTheirArmor(t *testing.T) {
 	}
 	a.execSQL(t, `INSERT INTO character_effects (campaign_id, character_id, group_id, source_key, source_kind, duration_kind)
 		VALUES ($1, $2, gen_random_uuid(), 'spell:bless', 'spell', 'until_dismissed')`, a.campaignID, a.toren.GetId())
+	// Mage Armor moves from the combat's row to Toren's own: only the death of his own effects takes its armor class.
+	a.execSQL(t, `INSERT INTO character_effects (campaign_id, character_id, group_id, source_key, source_kind, duration_kind, modifiers)
+		SELECT $1, $2, gen_random_uuid(), source_key, source_kind, 'until_dismissed', modifiers FROM combatant_states WHERE combatant_id = $3 AND source_key = $4`,
+		a.campaignID, a.toren.GetId(), a.id(t, "Toren"), mageArmorKey)
+	a.execSQL(t, `DELETE FROM combatant_states WHERE combatant_id = $1 AND source_key = $2`, a.id(t, "Toren"), mageArmorKey)
 	if _, err := a.setExhaustion(t, e, "Toren", 6, 0, true); err != nil {
 		t.Fatalf("SetExhaustion(6) error = %v", err)
 	}

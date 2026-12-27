@@ -400,14 +400,14 @@ func TestRollEffectSaveAfterDamageRollsWithAdvantage(t *testing.T) {
 }
 
 // An effect that ends closes the save it asked, and leaves the save of another effect open. The window keeps why:
-// Toren's effect is Pensantus's concentration, which the master ends.
+// Toren's effect is Brisa's concentration, which the master ends last, with its group.
 func TestEndingAnEffectClosesItsOwnSaveAlone(t *testing.T) {
 	t.Parallel()
 	a := newCasters(t)
 	e := a.closeFight(t)
 	a.mustAddEffect(t, e, holdPerson, []string{"Toren"}, func(r *playv1.AddLastingEffectRequest) {
 		a.rounds(t, 10, "Toren")(r)
-		r.CasterId = a.id(t, "Pensantus")
+		r.CasterId = a.id(t, "Brisa")
 	})
 	a.mustAddEffect(t, e, holdPerson, []string{"Pensantus"}, a.rounds(t, 10, "Pensantus"))
 	a.passTo(t, e, "Toren")
@@ -416,14 +416,18 @@ func TestEndingAnEffectClosesItsOwnSaveAlone(t *testing.T) {
 	}
 	for _, c := range []struct {
 		label  string
+		scope  playv1.EffectEndScope
 		closes bool
-	}{{"Pensantus", false}, {"Toren", true}} {
+	}{
+		{"Pensantus", playv1.EffectEndScope_EFFECT_END_SCOPE_THIS, false},
+		{"Toren", playv1.EffectEndScope_EFFECT_END_SCOPE_CONCENTRATION_GROUP, true},
+	} {
 		held := a.effectsOf(t, e, c.label, holdPerson)
 		if len(held) != 1 {
 			t.Fatalf("%s's effects = %v, want Hold Person", c.label, held)
 		}
 		if _, err := a.master.lasting.EndLastingEffect(t.Context(), connect.NewRequest(&playv1.EndLastingEffectRequest{
-			CampaignId: a.campaignID, EncounterId: e.GetId(), IdempotencyKey: newKey(), EffectId: held[0].GetId(), Scope: playv1.EffectEndScope_EFFECT_END_SCOPE_CONCENTRATION_GROUP,
+			CampaignId: a.campaignID, EncounterId: e.GetId(), IdempotencyKey: newKey(), EffectId: held[0].GetId(), Scope: c.scope,
 		})); err != nil {
 			t.Fatalf("EndLastingEffect(%s) error = %v", c.label, err)
 		}
