@@ -520,13 +520,14 @@ func notPlayLogic(name string) bool {
 	return subject || slices.Contains(playSeamPackages, name)
 }
 
-// playSubjectDirs returns the directories of the subjects, sorted.
-func playSubjectDirs(subjects map[string][]string) []string {
-	var dirs []string
+// playDirs returns the directories that the checks on publishing, hints, writes and conditions read: play, its subjects
+// (sorted) and play/seam.
+func playDirs(subjects map[string][]string) []string {
+	dirs := []string{"internal/play"}
 	for _, name := range slices.Sorted(maps.Keys(subjects)) {
 		dirs = append(dirs, "internal/play/"+name)
 	}
-	return dirs
+	return append(dirs, "internal/play/seam")
 }
 
 // playLists are the lists that say what each directory of internal/play is.
@@ -710,8 +711,14 @@ func TestPlaySubjectRule(t *testing.T) {
 			t.Errorf("%s: got %q, want %d problem(s)", c.name, got, c.want)
 		}
 	}
-	if got, want := playSubjectDirs(lists.subjects), []string{"internal/play/rolls", "internal/play/talk"}; !slices.Equal(got, want) {
-		t.Errorf("playSubjectDirs = %q, want %q", got, want)
+}
+
+func TestPlayDirs(t *testing.T) {
+	t.Parallel()
+	got := playDirs(map[string][]string{"talk": nil, "rolls": nil})
+	want := []string{"internal/play", "internal/play/rolls", "internal/play/talk", "internal/play/seam"}
+	if !slices.Equal(got, want) {
+		t.Errorf("playDirs = %q, want %q", got, want)
 	}
 }
 

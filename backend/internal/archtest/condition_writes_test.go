@@ -50,10 +50,10 @@ var conditionWriters = map[string]int{
 var conditionWrites = []string{"SetCombatantConditions", "SetCombatantEffectState", "writeConditions", "endSightConditions"}
 
 // TestConditionWritesGoThroughPutConditions: a new function that writes a combatant's conditions is named above, after
-// its writer said what happens to the concentration. It reads play and its subjects (playSubjects).
+// its writer said what happens to the concentration. It reads play, its subjects (playSubjects) and play/seam.
 func TestConditionWritesGoThroughPutConditions(t *testing.T) {
 	t.Parallel()
-	found := conditionWritesOf(t, conditionFiles(t, backendRoot, playSubjectDirs(playSubjects)))
+	found := conditionWritesOf(t, conditionFiles(t, backendRoot, playDirs(playSubjects)))
 	names := slices.Concat(slices.Collect(maps.Keys(found)), slices.Collect(maps.Keys(conditionWriters)))
 	slices.Sort(names)
 	for _, name := range slices.Compact(names) {
@@ -63,11 +63,11 @@ func TestConditionWritesGoThroughPutConditions(t *testing.T) {
 	}
 }
 
-// conditionFiles returns the Go files directly in play and in each of the subjects' directories, under root.
-func conditionFiles(t *testing.T, root string, subjects []string) []string {
+// conditionFiles returns the Go files directly in each of the directories (playDirs), under root.
+func conditionFiles(t *testing.T, root string, dirs []string) []string {
 	t.Helper()
 	var files []string
-	for _, dir := range append([]string{"internal/play"}, subjects...) {
+	for _, dir := range dirs {
 		found, err := filepath.Glob(filepath.Join(root, filepath.FromSlash(dir), "*.go"))
 		if err != nil || (dir == "internal/play" && len(found) == 0) {
 			t.Fatalf("find the files of %s: %d files, error = %v", dir, len(found), err)
@@ -114,6 +114,7 @@ func TestConditionWritesOfASubject(t *testing.T) {
 	for name, src := range map[string]string{
 		"internal/play/a.go":           "package play\nfunc F(q Q) { q.SetCombatantConditions() }",
 		"internal/play/talk/a.go":      "package talk\nfunc F(q Q) { q.SetCombatantEffectState() }",
+		"internal/play/seam/a.go":      "package seam\nfunc I(q Q) { q.SetCombatantConditions() }",
 		"internal/play/talk/a_test.go": "package talk\nfunc G(q Q) { q.SetCombatantConditions() }",
 		"internal/play/other/a.go":     "package other\nfunc H(q Q) { q.SetCombatantConditions() }",
 	} {
@@ -125,8 +126,8 @@ func TestConditionWritesOfASubject(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got := conditionWritesOf(t, conditionFiles(t, root, []string{"internal/play/talk"}))
-	if want := map[string]int{"a.go:F": 1, "talk/a.go:F": 1}; !maps.Equal(got, want) {
+	got := conditionWritesOf(t, conditionFiles(t, root, playDirs(map[string][]string{"talk": nil})))
+	if want := map[string]int{"a.go:F": 1, "talk/a.go:F": 1, "seam/a.go:I": 1}; !maps.Equal(got, want) {
 		t.Errorf("conditionWritesOf = %v, want %v", got, want)
 	}
 }

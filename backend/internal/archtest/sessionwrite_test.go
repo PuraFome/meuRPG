@@ -28,10 +28,10 @@ import (
 //go:embed sessionwrite_exceptions.txt
 var sessionWriteExceptions string
 
-// sessionWriteDirs are the packages whose transactions are read, with the module that owns the sqlc queries they call.
-// Only the files directly in each directory are read (their subpackages are other packages), and the *.sql files of the
-// directory name the queries. The subjects of play (playSubjects) are read too, with play's queries.
-var sessionWriteDirs = []string{"internal/play", "internal/maps", "internal/progression"}
+// sessionWriteGroups are the packages whose transactions are read, with the module that owns the sqlc queries they call.
+// A group is read as one: its *.sql files name the queries, and a call is followed by name from any of its directories to
+// any other. play, its subjects and play/seam are one group. Only the files directly in each directory are read.
+var sessionWriteGroups = [][]string{playDirs(playSubjects), {"internal/maps"}, {"internal/progression"}}
 
 // sessionFunnel holds the functions that are the funnel: the test does not read into them, and they are not offenders.
 var sessionFunnel = map[string]bool{
@@ -68,8 +68,8 @@ var sessionSentinels = []string{"send", "Send", "tellMembers", "publish", "touch
 //     and that a caller is followed through the name the handler shares is a bonus of the by-name rule, not a guarantee;
 //   - a call of a parameter of the enclosing function that has a function type counts as a write too (the closure
 //     that the caller passes in is not seen, so it is taken to write: changeRun, changeActions);
-//   - the call is followed through the package: a call of a name that is the name of a function or method declared in a
-//     non-test file of the same directory counts when that function writes by the same rule (any receiver, any depth, by
+//   - the call is followed through the group: a call of a name that is the name of a function or method declared in a
+//     non-test file of the same group (sessionWriteGroups: play, its subjects and play/seam are one, both directions) counts when that function writes by the same rule (any receiver, any depth, by
 //     name, so two methods of one name are one). The funnel is never entered, and a call of tx or txOn is not a write;
 //   - an exported function or method with a pgx.Tx parameter is also an offender when it writes by that rule: it is the seam
 //     a module calls with its own transaction (characters' ReviewHost), and no closure of this package holds it. One that also
@@ -95,36 +95,35 @@ var sessionSentinels = []string{"send", "Send", "tellMembers", "publish", "touch
 //   - closures passed as parameters or method values: a closure that is a method value, a field, a package-level function or
 //     a parameter of the enclosing function is not read (a literal that calls a parameter of function type is taken to write);
 //   - calls through interfaces or function values are not followed;
-//   - helpers matched by bare name across the package: a name that two functions share is followed in both, which can list a
-//     site that only reads (list it, with the reason, or rename the helper);
+//   - helpers matched by bare name across the group: a name that two functions share, in one directory or in two, is followed
+//     in both, which can list a site that only reads (list it, with the reason, or rename the helper);
 //   - a write by raw SQL in a string is seen only through the named queries (the txhints rule keeps hint_seq out of strings);
 //   - a savepoint (tx.Begin) is part of its transaction and not read on its own;
 //   - a sentinel is matched by its bare name: any x.send, x.Send, x.publish, x.touch or x.Touch call marks a writer, even if x is not a
 //     session stream;
 //   - the autocommit rule does not judge a Queries that arrives as a parameter or from a function's result other than that of a
-//     method named Queries (the caller binds it), and a Queries field name is bound for every struct once any literal or assignment gives it a WithTx value;
+//     method named Queries (the caller binds it), and a Queries field name is bound for every struct of its directory once any literal or assignment there gives it a WithTx value;
 //   - the host check proves a pgx.Tx parameter, not that the caller passes its own transaction or that the session row is locked.
 func TestWritesGoThroughTheFunnel(t *testing.T) {
 	root := os.DirFS(backendRoot)
 	found := map[string]string{}
 	decls := map[string]*ast.FuncDecl{}
 	files := 0
-	subjects := playSubjectDirs(playSubjects)
-	for _, dir := range slices.Concat(sessionWriteDirs, subjects) {
-		srcs, sqls := sessionWriteSources(t, root, dir, subjects)
+	for _, dirs := range sessionWriteGroups {
+		srcs, sqls := sessionWriteSources(t, root, dirs)
 		writers := writerQueries(sqls)
-		if len(writers) == 0 || len(srcs) == 0 {
-			t.Fatalf("%s: found %d writer queries and %d Go files: is backendRoot right?", dir, len(writers), len(srcs))
+		if len(writers) == 0 {
+			t.Fatalf("%s: found no writer query: is backendRoot right?", dirs[0])
 		}
 		files += len(srcs)
 		parsed, err := funcDeclsByKey(srcs)
 		if err != nil {
-			t.Fatalf("%s: %v", dir, err)
+			t.Fatalf("%s: %v", dirs[0], err)
 		}
 		maps.Copy(decls, parsed)
 		keys, err := sessionWriteKeys(srcs, writers)
 		if err != nil {
-			t.Fatalf("%s: %v", dir, err)
+			t.Fatalf("%s: %v", dirs[0], err)
 		}
 		for _, k := range keys {
 			if strings.HasSuffix(k, autocommitSuffix) {
@@ -144,14 +143,18 @@ func TestWritesGoThroughTheFunnel(t *testing.T) {
 	t.Logf("%d non-test Go files checked; %d known exceptions: %d in the work queue, %d permanent", files, len(found), work, permanent)
 }
 
-// sessionWriteSources returns the non-test Go files of dir and the text of the *.sql files that name its queries: those of dir,
-// and play's for a subject, which has none of its own.
-func sessionWriteSources(t *testing.T, root fs.FS, dir string, subjects []string) (map[string][]byte, string) {
+// sessionWriteSources returns the non-test Go files of the directories of a group and the text of their *.sql files. A
+// directory with no Go file fails the test.
+func sessionWriteSources(t *testing.T, root fs.FS, dirs []string) (map[string][]byte, string) {
 	t.Helper()
-	srcs, sqls := dirSources(t, root, dir)
-	if slices.Contains(subjects, dir) {
-		_, ofPlay := dirSources(t, root, "internal/play")
-		sqls += ofPlay
+	srcs, sqls := map[string][]byte{}, ""
+	for _, dir := range dirs {
+		goFiles, sql := dirSources(t, root, dir)
+		if len(goFiles) == 0 {
+			t.Fatalf("%s: found no Go file: is backendRoot right?", dir)
+		}
+		maps.Copy(srcs, goFiles)
+		sqls += sql
 	}
 	return srcs, sqls
 }
@@ -288,9 +291,9 @@ type sessionFile struct {
 	ast  *ast.File
 }
 
-// sessionWriteKeys returns the sorted keys "package file function" of the functions of one package (the files given by
-// path, the writers being the names of its writing queries) that open a transaction outside the funnel which writes, or
-// that are exported with a pgx.Tx parameter and write.
+// sessionWriteKeys returns the sorted keys "package file function" of the functions of one group (the files given by
+// path, of one directory or several, the writers being the names of its writing queries) that open a transaction outside the
+// funnel which writes, or that are exported with a pgx.Tx parameter and write.
 func sessionWriteKeys(srcs map[string][]byte, writers map[string]bool) ([]string, error) {
 	var files []sessionFile
 	for _, p := range slices.Sorted(maps.Keys(srcs)) {
@@ -300,9 +303,8 @@ func sessionWriteKeys(srcs map[string][]byte, writers map[string]bool) ([]string
 		}
 		files = append(files, sessionFile{p, f})
 	}
-	dropDelegations(files)
+	queryFields := readDirectories(files)
 	reach := writingNames(files, writers)
-	queryFields := queriesFields(files)
 	var keys []string
 	add := func(f sessionFile, fn string) {
 		k := fmt.Sprintf("%s %s %s", f.ast.Name.Name, path.Base(f.path), fn)
@@ -317,7 +319,7 @@ func sessionWriteKeys(srcs map[string][]byte, writers map[string]bool) ([]string
 				if d.Body == nil || sessionFunnel[f.path+":"+funcName(d)] {
 					continue
 				}
-				if autocommitWrite(d, writers, queryFields) {
+				if autocommitWrite(d, writers, queryFields[path.Dir(f.path)]) {
 					add(f, funcName(d)+autocommitSuffix)
 				}
 				if opensWritingTx(d, writers, reach) || (d.Name.IsExported() && hasTxParam(d) && !isTellHost(d) && writes(d.Body, writers, reach)) {
@@ -340,10 +342,25 @@ func sessionWriteKeys(srcs map[string][]byte, writers map[string]bool) ([]string
 	return keys, nil
 }
 
+// readDirectories does what is of one directory, whatever the group: it drops the pure delegations of each and returns
+// the unbound Queries fields of each.
+func readDirectories(files []sessionFile) map[string]map[string]bool {
+	dirs := map[string][]sessionFile{}
+	for _, f := range files {
+		dirs[path.Dir(f.path)] = append(dirs[path.Dir(f.path)], f)
+	}
+	fields := map[string]map[string]bool{}
+	for dir, own := range dirs {
+		dropDelegations(own)
+		fields[dir] = queriesFields(own)
+	}
+	return fields
+}
+
 // autocommitSuffix ends the key of a function that writes on a *db.Queries that is not bound to a transaction.
 const autocommitSuffix = " autocommit"
 
-// queriesFields returns the names of the struct fields of the package whose type is a Queries of any package
+// queriesFields returns the names of the struct fields of one directory whose type is a Queries of any package
 // (*db.Queries, *playdb.Queries) and that are never given a value from a WithTx call (a keyed literal field: v or an
 // assignment x.field = v): a call of a writer query on one of them has no transaction. The service's own field (queries) is
 // one; the field of a struct that a transaction builds around s.queries.WithTx(tx) is not.
@@ -613,7 +630,7 @@ func callName(call *ast.CallExpr) string {
 	return ""
 }
 
-// writingNames returns the names of the functions of the package that write: they call a writer query or a sentinel, or a
+// writingNames returns the names of the functions of the files of a group that write: they call a writer query or a sentinel, or a
 // name that writes (the funnel's own functions are not entered).
 func writingNames(files []sessionFile, writers map[string]bool) map[string]bool {
 	type fn struct {
@@ -940,16 +957,17 @@ func TestSessionWriteSourcesOfASubject(t *testing.T) {
 	t.Parallel()
 	root := fstest.MapFS{
 		"internal/play/queries.sql":    {Data: []byte("-- name: UpdateThing :exec\nUPDATE t SET a = 1;")},
+		"internal/play/a.go":           {Data: []byte("package play")},
 		"internal/play/talk/a.go":      {Data: []byte("package talk\nfunc F(s S) error { return db.InTx(c, p, func(tx T) error { return s.q.UpdateThing(c) }) }")},
 		"internal/play/talk/a_test.go": {Data: []byte("package talk")},
 	}
-	srcs, sqls := sessionWriteSources(t, root, "internal/play/talk", []string{"internal/play/talk"})
+	srcs, sqls := sessionWriteSources(t, root, []string{"internal/play", "internal/play/talk"})
 	keys, err := sessionWriteKeys(srcs, writerQueries(sqls))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"talk a.go F"}; len(srcs) != 1 || !slices.Equal(keys, want) {
-		t.Errorf("a subject: %d files, keys %q, want 1 file and %q", len(srcs), keys, want)
+	if want := []string{"talk a.go F"}; len(srcs) != 2 || !slices.Equal(keys, want) {
+		t.Errorf("a subject: %d files, keys %q, want 2 files and %q", len(srcs), keys, want)
 	}
 }
 
@@ -1286,6 +1304,35 @@ func TestSessionWriteKeys(t *testing.T) {
 				"internal/play/a.go": "package play\nfunc F(c C, q *playdb.Queries) error { return q.UpdateThing(c, p) }",
 			},
 			nil,
+		},
+		{
+			"play calls a subject that writes",
+			map[string]string{
+				"internal/play/a.go": "package play\n" +
+					"func (s *Service) F(c C) error { return db.InTx(c, s.pool, func(tx pgx.Tx) error { return s.talk.Unvoice(c, s.queries.WithTx(tx), id) }) }",
+				"internal/play/talk/b.go": "package talk\n" +
+					"func (s *Service) Unvoice(c C, q *playdb.Queries, id string) error { return q.UpdateThing(c, id) }",
+			},
+			[]string{"play a.go (*Service).F"},
+		},
+		{
+			"a subject calls the seam that writes",
+			map[string]string{
+				"internal/play/talk/a.go": "package talk\nfunc F(s S) error { return db.InTx(c, p, func(tx pgx.Tx) error { return s.PrepareThing(c, tx) }) }",
+				"internal/play/subject_seam.go": "package play\n" +
+					"func (p subjectSeam) PrepareThing(c C, tx T) error { return p.s.queries.WithTx(tx).UpdateThing(c) }",
+			},
+			[]string{"talk a.go F"},
+		},
+		{
+			"a Queries field of one directory is not one of another",
+			map[string]string{
+				"internal/play/a.go": "package play\ntype hold struct{ q *playdb.Queries }\n" +
+					"func (h *hold) save(c C) error { return h.q.UpdateThing(c, p) }",
+				"internal/play/talk/b.go": "package talk\ntype flow struct{ q Q }\n" +
+					"func (s *Service) f(c C, tx pgx.Tx) error { f := &flow{q: s.queries.WithTx(tx)}; return f.q.UpdateThing(c, p) }",
+			},
+			[]string{"play a.go (*hold).save" + autocommitSuffix},
 		},
 		{
 			"one key per function",

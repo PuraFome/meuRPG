@@ -110,7 +110,7 @@ Every kind also follows [the module boundaries](../overview.md#module-boundaries
 | `play/conversation` | [The conversation of the scene](live-session.md#the-conversation-of-the-scene): the lines of a session, who reads each one, their voice and the master's typing hint | `play/voice` |
 
 A subject may import `pgx` and Connect, because it runs its own queries and serves its own calls.
-It has no subpackages: the checks on publishing, hints, writes and conditions read only the files directly in each subject.
+It has no subpackages: the checks on publishing, hints, writes and conditions read only the files directly in `play`, in each subject and in `play/seam`.
 
 A subject takes from `play` what `seam.Play` gives: the queries, the logger, the clock, the roster, the campaign's images, the transactions of the write funnel (`TxOpen`, `TxOrNone`), `Send`, the mapping of database errors and the preparation of a shown image.
 `play` also hands a subject its own state at `New` (for the conversation, `conversation.MessageDeps`).

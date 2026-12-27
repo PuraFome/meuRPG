@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-// hintTxExceptions lists the functions of internal/play and of its subjects (playSubjects) that tell the streams inside the closure of a transaction.
+// hintTxExceptions lists the functions of internal/play and of its subjects (playSubjects) and of play/seam that tell the streams inside the closure of a transaction.
 // An entry names the function, not each call in it. It can only shrink.
 //
 //go:embed txhints_exceptions.txt
@@ -30,11 +30,8 @@ var txCalls = []string{"tx", "txOn", "txOpen", "txOpenOr", "txOrNone", "TxOpen",
 // tellCalls are the calls that send to the streams at once.
 var tellCalls = []string{"send", "tellMembers", "Send"}
 
-// txHintDirs returns the directories that the check reads: play and its subjects.
-func txHintDirs(subjects []string) []string { return append([]string{"internal/play"}, subjects...) }
-
 // TestHintsAreNotSentInsideATransaction fails for a call of one of tellCalls inside a function literal that is an argument
-// of one of txCalls or of db.InTx in a non-test file of internal/play or of a subject (playSubjects): it would tell the streams before the commit, and again on a
+// of one of txCalls or of db.InTx in a non-test file of internal/play, of a subject (playSubjects) or of play/seam: it would tell the streams before the commit, and again on a
 // retry. A closure collects with h.tell and h.touch; Service.tx sends after the commit.
 // BumpHintSeq may be called only by Service.txOn (the body of Service.tx), and no string literal of a non-test file may name hint_seq (a raw
 // UPDATE would move the number outside the funnel; the queries live in queries.sql and the generated playdb package).
@@ -42,12 +39,12 @@ func txHintDirs(subjects []string) []string { return append([]string{"internal/p
 // Limits, by name and by file, as the other rules here: a closure given by a literal or by an identifier assigned a literal in
 // the same function is read; a closure that is a method value, a parameter or a package-level function is not. A helper that the
 // closure calls and that itself calls send is not seen (only the closure's own calls are). Only the files directly in
-// internal/play and in each subject are read.
+// internal/play, in each subject and in play/seam are read.
 func TestHintsAreNotSentInsideATransaction(t *testing.T) {
 	root := os.DirFS(backendRoot)
 	inTx, bumps := map[string]string{}, map[string]string{}
 	files := 0
-	for _, dir := range txHintDirs(playSubjectDirs(playSubjects)) {
+	for _, dir := range playDirs(playSubjects) {
 		files += txHintsIn(t, root, dir, inTx, bumps)
 	}
 	if files == 0 {
@@ -215,13 +212,6 @@ func callsTell(lit *ast.FuncLit) bool {
 		return !found
 	})
 	return found
-}
-
-func TestTxHintDirs(t *testing.T) {
-	t.Parallel()
-	if got, want := txHintDirs([]string{"internal/play/talk"}), []string{"internal/play", "internal/play/talk"}; !slices.Equal(got, want) {
-		t.Errorf("txHintDirs = %q, want %q", got, want)
-	}
 }
 
 func TestTxHintKeys(t *testing.T) {
