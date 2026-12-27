@@ -28,10 +28,12 @@ import (
 //go:embed sessionwrite_exceptions.txt
 var sessionWriteExceptions string
 
-// sessionWriteGroups are the packages whose transactions are read, with the module that owns the sqlc queries they call.
+// sessionWriteGroups returns the packages whose transactions are read, with the module that owns the sqlc queries they call.
 // A group is read as one: its *.sql files name the queries, and a call is followed by name from any of its directories to
 // any other. play, its subjects and play/seam are one group. Only the files directly in each directory are read.
-var sessionWriteGroups = [][]string{playDirs(playSubjects), {"internal/maps"}, {"internal/progression"}}
+func sessionWriteGroups(subjects map[string][]string) [][]string {
+	return [][]string{playDirs(subjects), {"internal/maps"}, {"internal/progression"}}
+}
 
 // sessionFunnel holds the functions that are the funnel: the test does not read into them, and they are not offenders.
 var sessionFunnel = map[string]bool{
@@ -105,15 +107,35 @@ var sessionSentinels = []string{"send", "Send", "tellMembers", "publish", "touch
 //     method named Queries (the caller binds it), and a Queries field name is bound for every struct of its directory once any literal or assignment there gives it a WithTx value;
 //   - the host check proves a pgx.Tx parameter, not that the caller passes its own transaction or that the session row is locked.
 func TestWritesGoThroughTheFunnel(t *testing.T) {
-	root := os.DirFS(backendRoot)
+	keys, decls, files := sessionWriteFound(t, os.DirFS(backendRoot), sessionWriteGroups(playSubjects))
 	found := map[string]string{}
-	decls := map[string]*ast.FuncDecl{}
-	files := 0
-	for _, dirs := range sessionWriteGroups {
+	for _, k := range keys {
+		if strings.HasSuffix(k, autocommitSuffix) {
+			found[k] = fmt.Sprintf("%q writes with a Queries that has no WithTx: the write commits on its own, outside any transaction "+
+				"and outside the funnel: call it on s.queries.WithTx(tx) inside Service.tx, or list the function in "+
+				"sessionwrite_exceptions.txt (# permanent: <reason> if it never touches session state)", k)
+			continue
+		}
+		found[k] = fmt.Sprintf("%q writes in a transaction outside the funnel: use Service.tx (internal/play/hints.go) "+
+			"and collect the hints with h.tell, or list the function in sessionwrite_exceptions.txt "+
+			"(# permanent: <reason> if it never touches session state)", k)
+	}
+	failProblems(t, compareExceptions("sessionwrite_exceptions.txt", parseExceptions(sessionWriteExceptions), found))
+	failProblems(t, hostExceptionProblems("sessionwrite_exceptions.txt", sessionWriteExceptions, decls))
+	work, permanent := countExceptions(sessionWriteExceptions)
+	t.Logf("%d non-test Go files checked; %d known exceptions: %d in the work queue, %d permanent", files, len(found), work, permanent)
+}
+
+// sessionWriteFound reads each group of root as one and returns the keys of sessionWriteKeys, the function declarations by
+// key and the number of Go files read. A group with no writer query fails the test.
+func sessionWriteFound(t *testing.T, root fs.FS, groups [][]string) (keys []string, decls map[string]*ast.FuncDecl, files int) {
+	t.Helper()
+	decls = map[string]*ast.FuncDecl{}
+	for _, dirs := range groups {
 		srcs, sqls := sessionWriteSources(t, root, dirs)
 		writers := writerQueries(sqls)
 		if len(writers) == 0 {
-			t.Fatalf("%s: found no writer query: is backendRoot right?", dirs[0])
+			t.Errorf("%s: found no writer query: is backendRoot right?", dirs[0])
 		}
 		files += len(srcs)
 		parsed, err := funcDeclsByKey(srcs)
@@ -121,26 +143,13 @@ func TestWritesGoThroughTheFunnel(t *testing.T) {
 			t.Fatalf("%s: %v", dirs[0], err)
 		}
 		maps.Copy(decls, parsed)
-		keys, err := sessionWriteKeys(srcs, writers)
+		ofGroup, err := sessionWriteKeys(srcs, writers)
 		if err != nil {
 			t.Fatalf("%s: %v", dirs[0], err)
 		}
-		for _, k := range keys {
-			if strings.HasSuffix(k, autocommitSuffix) {
-				found[k] = fmt.Sprintf("%q writes with a Queries that has no WithTx: the write commits on its own, outside any transaction "+
-					"and outside the funnel: call it on s.queries.WithTx(tx) inside Service.tx, or list the function in "+
-					"sessionwrite_exceptions.txt (# permanent: <reason> if it never touches session state)", k)
-				continue
-			}
-			found[k] = fmt.Sprintf("%q writes in a transaction outside the funnel: use Service.tx (internal/play/hints.go) "+
-				"and collect the hints with h.tell, or list the function in sessionwrite_exceptions.txt "+
-				"(# permanent: <reason> if it never touches session state)", k)
-		}
+		keys = append(keys, ofGroup...)
 	}
-	failProblems(t, compareExceptions("sessionwrite_exceptions.txt", parseExceptions(sessionWriteExceptions), found))
-	failProblems(t, hostExceptionProblems("sessionwrite_exceptions.txt", sessionWriteExceptions, decls))
-	work, permanent := countExceptions(sessionWriteExceptions)
-	t.Logf("%d non-test Go files checked; %d known exceptions: %d in the work queue, %d permanent", files, len(found), work, permanent)
+	return keys, decls, files
 }
 
 // sessionWriteSources returns the non-test Go files of the directories of a group and the text of their *.sql files. A
@@ -953,21 +962,34 @@ func TestSeamProblems(t *testing.T) {
 	}
 }
 
-func TestSessionWriteSourcesOfASubject(t *testing.T) {
+// TestSessionWriteGroups reads a tree of play, a subject and the seam as the real tree is read: the subject has no queries of
+// its own, a write is followed from play into the subject and from the subject into play's seam, and no test file is read.
+func TestSessionWriteGroups(t *testing.T) {
 	t.Parallel()
 	root := fstest.MapFS{
-		"internal/play/queries.sql":    {Data: []byte("-- name: UpdateThing :exec\nUPDATE t SET a = 1;")},
-		"internal/play/a.go":           {Data: []byte("package play")},
-		"internal/play/talk/a.go":      {Data: []byte("package talk\nfunc F(s S) error { return db.InTx(c, p, func(tx T) error { return s.q.UpdateThing(c) }) }")},
-		"internal/play/talk/a_test.go": {Data: []byte("package talk")},
+		"internal/play/queries.sql": {Data: []byte("-- name: UpdateThing :exec\nUPDATE t SET a = 1;")},
+		// play calls a subject that writes.
+		"internal/play/a.go": {Data: []byte("package play\n" +
+			"func (s *Service) F(c C) error { return db.InTx(c, s.pool, func(tx pgx.Tx) error { return s.talk.Unvoice(c, s.queries.WithTx(tx), id) }) }")},
+		"internal/play/talk/b.go": {Data: []byte("package talk\n" +
+			"func (s *Service) Unvoice(c C, q *playdb.Queries, id string) error { return q.UpdateThing(c, id) }")},
+		// a subject calls the seam that writes.
+		"internal/play/talk/a.go": {Data: []byte("package talk\n" +
+			"func F(s S) error { return db.InTx(c, p, func(tx pgx.Tx) error { return s.PrepareThing(c, tx) }) }\n" +
+			"func G(s S) error { return db.InTx(c, p, func(tx pgx.Tx) error { return s.q.UpdateThing(c) }) }")},
+		"internal/play/subject_seam.go": {Data: []byte("package play\n" +
+			"func (p subjectSeam) PrepareThing(c C, tx T) error { return p.s.queries.WithTx(tx).UpdateThing(c) }")},
+		"internal/play/talk/a_test.go":   {Data: []byte("package talk")},
+		"internal/play/seam/seam.go":     {Data: []byte("package seam")},
+		"internal/maps/a.go":             {Data: []byte("package maps")},
+		"internal/maps/queries.sql":      {Data: []byte("-- name: UpdateMap :exec\nUPDATE m SET a = 1;")},
+		"internal/progression/a.go":      {Data: []byte("package progression")},
+		"internal/progression/query.sql": {Data: []byte("-- name: UpdateXP :exec\nUPDATE x SET a = 1;")},
 	}
-	srcs, sqls := sessionWriteSources(t, root, []string{"internal/play", "internal/play/talk"})
-	keys, err := sessionWriteKeys(srcs, writerQueries(sqls))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := []string{"talk a.go F"}; len(srcs) != 2 || !slices.Equal(keys, want) {
-		t.Errorf("a subject: %d files, keys %q, want 2 files and %q", len(srcs), keys, want)
+	keys, _, files := sessionWriteFound(t, root, sessionWriteGroups(map[string][]string{"talk": nil}))
+	want := []string{"play a.go (*Service).F", "talk a.go F", "talk a.go G"}
+	if files != 7 || !slices.Equal(keys, want) {
+		t.Errorf("sessionWriteFound = %d files, keys %q, want 7 files and %q", files, keys, want)
 	}
 }
 
@@ -1304,25 +1326,6 @@ func TestSessionWriteKeys(t *testing.T) {
 				"internal/play/a.go": "package play\nfunc F(c C, q *playdb.Queries) error { return q.UpdateThing(c, p) }",
 			},
 			nil,
-		},
-		{
-			"play calls a subject that writes",
-			map[string]string{
-				"internal/play/a.go": "package play\n" +
-					"func (s *Service) F(c C) error { return db.InTx(c, s.pool, func(tx pgx.Tx) error { return s.talk.Unvoice(c, s.queries.WithTx(tx), id) }) }",
-				"internal/play/talk/b.go": "package talk\n" +
-					"func (s *Service) Unvoice(c C, q *playdb.Queries, id string) error { return q.UpdateThing(c, id) }",
-			},
-			[]string{"play a.go (*Service).F"},
-		},
-		{
-			"a subject calls the seam that writes",
-			map[string]string{
-				"internal/play/talk/a.go": "package talk\nfunc F(s S) error { return db.InTx(c, p, func(tx pgx.Tx) error { return s.PrepareThing(c, tx) }) }",
-				"internal/play/subject_seam.go": "package play\n" +
-					"func (p subjectSeam) PrepareThing(c C, tx T) error { return p.s.queries.WithTx(tx).UpdateThing(c) }",
-			},
-			[]string{"talk a.go F"},
 		},
 		{
 			"a Queries field of one directory is not one of another",
