@@ -259,7 +259,7 @@ func TestMessageRetryTellsTheSameLineAgain(t *testing.T) {
 
 func TestMessageRateLimit(t *testing.T) {
 	a := newArmed(t)
-	a.h.svc.msgs.send = ratelimit.New(ratelimit.Config{
+	a.h.svc.msgs.Send = ratelimit.New(ratelimit.Config{
 		PerClient: ratelimit.Rate{Burst: 2, Every: time.Hour}, Global: ratelimit.Rate{Burst: 100, Every: time.Millisecond}, MaxClients: 100,
 	})
 	a.mustSay(a.master, asNarrator, "um")
@@ -486,7 +486,7 @@ func TestAudioIsMadeOnceForSimultaneousRequests(t *testing.T) {
 
 func TestAudioDailyCap(t *testing.T) {
 	a := newArmed(t)
-	a.h.svc.msgs.dailyCap = 1
+	a.h.svc.msgs.DailyCap = 1
 	first := a.mustSay(a.master, asNarrator, "primeira")
 	second := a.mustSay(a.master, asNarrator, "segunda")
 	a.wantAudioStatus("the first line", first.GetId(), a.ana.id, http.StatusOK)
@@ -502,7 +502,7 @@ func TestAudioDailyCap(t *testing.T) {
 
 func TestAudioIsOffWithoutAVoice(t *testing.T) {
 	a := newArmed(t)
-	a.h.svc.msgs.voice = nil
+	a.h.svc.msgs.Voice = nil
 	line := a.mustSay(a.master, asNarrator, "sem voz")
 	if line.GetCanHear() {
 		t.Errorf("line = %v, want no \"Ouvir\" while the voice is off", line)

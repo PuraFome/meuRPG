@@ -43,6 +43,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/nostore"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/ratelimit"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/wiring"
+	"github.com/PuraFome/meuRPG/backend/internal/play/conversation"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/nudge"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -207,8 +208,10 @@ type Service struct {
 	free freeRollDeps
 	// nudges remembers when each character was last nudged (nudge.go), in memory.
 	nudges nudge.Book
-	// msgs is what the scene's conversation needs besides the database (messages_deps.go).
-	msgs *messageDeps
+	// msgs is what the scene's conversation needs besides the database (conversation/deps.go).
+	msgs *conversation.MessageDeps
+	// conversation is the scene's conversation.
+	conversation *conversation.Service
 }
 
 // namerFor is the Portuguese name of a content key the combat shows, bound to one
@@ -288,7 +291,7 @@ func New(cfg Config) (*Service, error) {
 		live:       cfg.Live,
 		d20Rerolls: cfg.D20Rerolls,
 	}
-	s.msgs = newMessageDeps(cfg.Messages)
+	s.msgs = conversation.NewMessageDeps(cfg.Messages)
 	s.conditionNames = map[string]string{}
 	for _, c := range cfg.Roster.Conditions() {
 		s.conditionNames[c.Key] = c.NamePT
@@ -299,6 +302,7 @@ func New(cfg Config) (*Service, error) {
 	if s.now == nil {
 		s.now = time.Now
 	}
+	s.conversation = conversation.New(subjectSeam{s}, s.msgs)
 	s.free = freeRollDeps{limit: cfg.FreeRolls, hit: ratelimit.NewNotifier(s.logger, "free dice rolls by user")}
 	s.puzzles.hints.logger = s.logger
 	s.puzzles.hints.after = cfg.Live.HintAfter
@@ -354,7 +358,7 @@ func (s *Service) Mount(handle func(pattern string, handler http.Handler), sessi
 	handle(playv1connect.NewRevivifyServiceHandler(s, opts...))
 	handle(playv1connect.NewReadyServiceHandler(s, opts...))
 	handle(playv1connect.NewTableScreenServiceHandler(s, opts...))
-	s.mountVoice(handle, sessions, members)
+	s.conversation.MountVoice(handle, sessions, members)
 }
 
 // queriesIn is the queries on the transaction, or on the pool when tx is nil. A

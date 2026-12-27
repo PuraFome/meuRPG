@@ -1,4 +1,4 @@
-package play
+package conversation
 
 import (
 	"context"
@@ -18,6 +18,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/seam"
 )
 
 // MaxMessageLength is the longest line of the conversation, in characters.
@@ -62,14 +63,14 @@ func (s *Service) SendSessionMessage(
 	if err != nil {
 		return nil, err
 	}
-	var imageCopy ShownCopy
+	var imageCopy seam.ShownCopy
 	if in.imageID != "" {
-		if _, imageCopy, _, err = s.prepareShownImage(ctx, in.m.CampaignID, &in.imageID); err != nil {
+		if _, imageCopy, _, err = s.PrepareShownImage(ctx, in.m.CampaignID, &in.imageID); err != nil {
 			return nil, err
 		}
 	}
 	var sent sentMessage
-	err = s.txOpen(ctx, in.m.CampaignID, func(tx pgx.Tx, h *hints, session playdb.GameSession) error {
+	err = s.TxOpen(ctx, in.m.CampaignID, func(tx pgx.Tx, h seam.Hints, session playdb.GameSession) error {
 		var err error
 		sent, err = s.sendMessageTx(ctx, tx, h, session, in, imageCopy)
 		return err
@@ -81,7 +82,7 @@ func (s *Service) SendSessionMessage(
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("image not found")) // deleted meanwhile
 	}
 	if err != nil {
-		return nil, s.dbError(ctx, "send a message", err)
+		return nil, s.DBError(ctx, "send a message", err)
 	}
 	view, err := s.messageView(ctx, sent.row, viewer{master: in.m.Role == authz.RoleMaster, userID: in.m.UserID}, nil)
 	if err != nil {
@@ -176,21 +177,21 @@ func (s *Service) readSpeaker(ctx context.Context, in *newMessage, rawID string)
 	}
 	id, err := uuid.Parse(rawID)
 	if err != nil {
-		return errCharacterNotFound()
+		return seam.ErrCharacterNotFound()
 	}
 	chars, err := s.roster.CombatCharacters(ctx, nil, in.m.CampaignID, []string{id.String()})
 	if err != nil {
 		return err
 	}
 	if len(chars) != 1 {
-		return errCharacterNotFound()
+		return seam.ErrCharacterNotFound()
 	}
 	c := chars[0]
 	switch {
 	case in.kind == speakerNPC && (c.Player || c.CombatOnly):
-		return errCharacterNotFound() // a player's character is not an NPC, nor a monster's
+		return seam.ErrCharacterNotFound() // a player's character is not an NPC, nor a monster's
 	case in.kind == speakerCharacter && (!c.Player || c.PlayerUserID != in.m.UserID):
-		return errCharacterNotFound() // RN-18: only one's own character
+		return seam.ErrCharacterNotFound() // RN-18: only one's own character
 	}
 	in.speakerRef, in.speakerName = &c.ID, &c.Name
 	if in.kind == speakerNPC && c.PortraitImageID != "" {
@@ -237,7 +238,7 @@ type sentMessage struct {
 // sendMessageTx finds the line the key already made or inserts a new one with its readers, and has the line told to its readers
 // after the commit (again, when the key made it already). The copy of a fog map's image gets its gallery row here, before the line
 // that names it.
-func (s *Service) sendMessageTx(ctx context.Context, tx pgx.Tx, h *hints, session playdb.GameSession, in newMessage, imageCopy ShownCopy) (sentMessage, error) {
+func (s *Service) sendMessageTx(ctx context.Context, tx pgx.Tx, h seam.Hints, session playdb.GameSession, in newMessage, imageCopy seam.ShownCopy) (sentMessage, error) {
 	q := s.queries.WithTx(tx)
 	var err error
 	if in, err = s.withoutHiddenPortrait(ctx, q, session.ID, in); err != nil {
@@ -261,11 +262,11 @@ func (s *Service) sendMessageTx(ctx context.Context, tx pgx.Tx, h *hints, sessio
 		return out, err
 	}
 	if out.replayed {
-		h.replay()
+		h.Replay()
 	}
 	row := out.row
-	h.touch()
-	h.after(func(ctx context.Context, say sayFn) { s.sayMessage(ctx, say, row, in.readers) })
+	h.Touch()
+	h.After(func(ctx context.Context, say seam.SayFn) { s.sayMessage(ctx, say, row, in.readers) })
 	return out, nil
 }
 

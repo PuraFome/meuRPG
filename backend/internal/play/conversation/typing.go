@@ -1,4 +1,4 @@
-package play
+package conversation
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
+	"github.com/PuraFome/meuRPG/backend/internal/play/seam"
 )
 
 // SignalMasterTyping implements playv1connect.PlayServiceHandler.
@@ -22,14 +23,14 @@ func (s *Service) SignalMasterTyping(
 		return nil, err
 	}
 	if _, err := s.queries.GetOpenGameSession(ctx, m.CampaignID); errors.Is(err, pgx.ErrNoRows) {
-		return nil, errNoOpenSession()
+		return nil, seam.ErrNoOpenSession()
 	} else if err != nil {
-		return nil, s.dbError(ctx, "find the open session to signal typing in", err)
+		return nil, s.DBError(ctx, "find the open session to signal typing in", err)
 	}
 	// A hint that comes too soon after the last is answered and sent to nobody: the app asks
 	// while the master types, and the players need it once every few seconds.
 	if s.msgs.typing.take(m.CampaignID, s.now()) {
-		s.send(m.CampaignID, live.Event{
+		s.Send(m.CampaignID, live.Event{
 			Audience: live.Audience{Players: true},
 			Message: &playv1.WatchGameSessionResponse{Event: &playv1.WatchGameSessionResponse_MasterTyping_{
 				MasterTyping: &playv1.WatchGameSessionResponse_MasterTyping{ExpiresInSeconds: int32(typingTTL.Seconds())},

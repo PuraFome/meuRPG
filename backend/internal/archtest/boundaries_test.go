@@ -505,7 +505,9 @@ func TestPlaySubpackagesStayBelowPlay(t *testing.T) {
 
 // playSubjects are the subpackages of play that do one thing of the live session through play/seam (the subjects), each with the
 // other play packages its row names. The boundaries rule and the checks on publishing, hints, writes and conditions read them.
-var playSubjects = map[string][]string{}
+var playSubjects = map[string][]string{
+	"conversation": {"voice"},
+}
 
 // playSubjectImports are the packages of play that every subject may import.
 var playSubjectImports = []string{"link", "live", "playdb", "seam"}
