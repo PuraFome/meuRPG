@@ -22,6 +22,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/rpcerr"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/seam"
 )
 
 // Every handler starts with one explicit check, authz.RequireCampaignRole
@@ -327,12 +328,7 @@ func errKeyReused() error {
 	return connect.NewError(connect.CodeInvalidArgument, errors.New("idempotency_key was already used for another change"))
 }
 
-// errNoOpenSession is the live session's failed_precondition: the campaign
-// has no open session.
-func errNoOpenSession() error {
-	return errBlocked(playv1.GameSessionBlockedReason_GAME_SESSION_BLOCKED_REASON_NO_OPEN_SESSION,
-		"the campaign has no open game session")
-}
+func errNoOpenSession() error { return seam.ErrNoOpenSession() }
 
 // errBlocked is PlayService's failed_precondition, with the
 // GameSessionBlocked detail that tells the app why.
@@ -340,20 +336,11 @@ func errBlocked(reason playv1.GameSessionBlockedReason, msg string) error {
 	return errReason(connect.CodeFailedPrecondition, reason, msg)
 }
 
-// errReason is an error of the code with the GameSessionBlocked detail.
 func errReason(code connect.Code, reason playv1.GameSessionBlockedReason, msg string) error {
-	err := connect.NewError(code, errors.New(msg))
-	if detail, detailErr := connect.NewErrorDetail(&playv1.GameSessionBlocked{Reason: reason}); detailErr == nil {
-		err.AddDetail(detail)
-	}
-	return err
+	return seam.ErrReason(code, reason, msg)
 }
 
-// errSessionNotFound is the answer for a session that is not in the
-// campaign.
-func errSessionNotFound() error {
-	return connect.NewError(connect.CodeNotFound, errors.New("game session not found"))
-}
+func errSessionNotFound() error { return seam.ErrSessionNotFound() }
 
 // isUniqueViolation reports whether err is a unique violation (23505).
 // Inside StartGameSession's transaction only game_sessions' unique indexes

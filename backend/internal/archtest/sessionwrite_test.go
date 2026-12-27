@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 // sessionWriteExceptions lists the functions of internal/play and internal/maps that write (INSERT, UPDATE or DELETE of the
@@ -29,7 +30,7 @@ var sessionWriteExceptions string
 
 // sessionWriteDirs are the packages whose transactions are read, with the module that owns the sqlc queries they call.
 // Only the files directly in each directory are read (their subpackages are other packages), and the *.sql files of the
-// directory name the queries.
+// directory name the queries. The subjects of play (playSubjects) are read too, with play's queries.
 var sessionWriteDirs = []string{"internal/play", "internal/maps", "internal/progression"}
 
 // sessionFunnel holds the functions that are the funnel: the test does not read into them, and they are not offenders.
@@ -40,8 +41,8 @@ var sessionFunnel = map[string]bool{
 
 // sessionSentinels are the names whose call is a write or a tell of one in any package: the number of the session's event
 // (NextSessionEventSeq), the hint number (BumpHintSeq), the streams (send, tellMembers in play, publish in maps) and the
-// touch of the session (touch). They are matched by bare name.
-var sessionSentinels = []string{"send", "tellMembers", "publish", "touch", "NextSessionEventSeq", "BumpHintSeq"}
+// touch of the session (touch), with Send and Touch of play/seam. They are matched by bare name.
+var sessionSentinels = []string{"send", "Send", "tellMembers", "publish", "touch", "Touch", "NextSessionEventSeq", "BumpHintSeq"}
 
 // TestWritesGoThroughTheFunnel fails for a transaction that writes and is not Service.tx or Service.txOn: part 2 of #735
 // moves every writer of session state into the funnel, so that the hint number moves with the write, and this test keeps a
@@ -69,7 +70,7 @@ var sessionSentinels = []string{"send", "tellMembers", "publish", "touch", "Next
 //     that the caller passes in is not seen, so it is taken to write: changeRun, changeActions);
 //   - the call is followed through the package: a call of a name that is the name of a function or method declared in a
 //     non-test file of the same directory counts when that function writes by the same rule (any receiver, any depth, by
-//     name, so two methods of one name are one). The funnel is never entered, and a call of tx or txOn is not a write;
+//     name, so two methods of one name are one). The funnel is never entered, and a call of one of txCalls is not a write;
 //   - an exported function or method with a pgx.Tx parameter is also an offender when it writes by that rule: it is the seam
 //     a module calls with its own transaction (characters' ReviewHost), and no closure of this package holds it. One that also
 //     takes a sessiontell.Tell and is one of EquipInCombat, ArmorWorn and GearChanged is not (tellHosts): in production they are reached
@@ -108,28 +109,9 @@ func TestWritesGoThroughTheFunnel(t *testing.T) {
 	found := map[string]string{}
 	decls := map[string]*ast.FuncDecl{}
 	files := 0
-	for _, dir := range sessionWriteDirs {
-		entries, err := fs.ReadDir(root, dir)
-		if err != nil {
-			t.Fatalf("reading %s: %v", dir, err)
-		}
-		srcs, sqls := map[string][]byte{}, ""
-		for _, e := range entries {
-			p := path.Join(dir, e.Name())
-			if e.IsDir() {
-				continue
-			}
-			src, err := fs.ReadFile(root, p)
-			if err != nil {
-				t.Fatalf("reading %s: %v", p, err)
-			}
-			switch {
-			case path.Ext(p) == ".sql":
-				sqls += "\n" + string(src)
-			case path.Ext(p) == ".go" && !isTestFile(p):
-				srcs[p] = src
-			}
-		}
+	subjects := playSubjectDirs(playSubjects)
+	for _, dir := range slices.Concat(sessionWriteDirs, subjects) {
+		srcs, sqls := sessionWriteSources(t, root, dir, subjects)
 		writers := writerQueries(sqls)
 		if len(writers) == 0 || len(srcs) == 0 {
 			t.Fatalf("%s: found %d writer queries and %d Go files: is backendRoot right?", dir, len(writers), len(srcs))
@@ -160,6 +142,45 @@ func TestWritesGoThroughTheFunnel(t *testing.T) {
 	failProblems(t, hostExceptionProblems("sessionwrite_exceptions.txt", sessionWriteExceptions, decls))
 	work, permanent := countExceptions(sessionWriteExceptions)
 	t.Logf("%d non-test Go files checked; %d known exceptions: %d in the work queue, %d permanent", files, len(found), work, permanent)
+}
+
+// sessionWriteSources returns the non-test Go files of dir and the text of the *.sql files that name its queries: those of dir,
+// and play's for a subject, which has none of its own.
+func sessionWriteSources(t *testing.T, root fs.FS, dir string, subjects []string) (map[string][]byte, string) {
+	t.Helper()
+	srcs, sqls := dirSources(t, root, dir)
+	if slices.Contains(subjects, dir) {
+		_, ofPlay := dirSources(t, root, "internal/play")
+		sqls += ofPlay
+	}
+	return srcs, sqls
+}
+
+// dirSources returns the non-test Go files directly in dir, by path, and the text of its *.sql files.
+func dirSources(t *testing.T, root fs.FS, dir string) (map[string][]byte, string) {
+	t.Helper()
+	entries, err := fs.ReadDir(root, dir)
+	if err != nil {
+		t.Fatalf("reading %s: %v", dir, err)
+	}
+	srcs, sqls := map[string][]byte{}, ""
+	for _, e := range entries {
+		p := path.Join(dir, e.Name())
+		if e.IsDir() {
+			continue
+		}
+		src, err := fs.ReadFile(root, p)
+		if err != nil {
+			t.Fatalf("reading %s: %v", p, err)
+		}
+		switch {
+		case path.Ext(p) == ".sql":
+			sqls += "\n" + string(src)
+		case path.Ext(p) == ".go" && !isTestFile(p):
+			srcs[p] = src
+		}
+	}
+	return srcs, sqls
 }
 
 // hostPrefixes start the reason of an exception that is a host: a function that runs inside the transaction of the module
@@ -634,7 +655,7 @@ func writes(n ast.Node, writers, reach map[string]bool) bool {
 	found := false
 	ast.Inspect(n, func(n ast.Node) bool {
 		if call, ok := n.(*ast.CallExpr); ok {
-			if name := callName(call); name != "tx" && name != "txOn" && (isWriteName(name, writers) || reach[name]) {
+			if name := callName(call); !slices.Contains(txCalls, name) && (isWriteName(name, writers) || reach[name]) {
 				found = true
 			}
 		}
@@ -908,6 +929,23 @@ func TestSeamProblems(t *testing.T) {
 	}
 }
 
+func TestSessionWriteSourcesOfASubject(t *testing.T) {
+	t.Parallel()
+	root := fstest.MapFS{
+		"internal/play/queries.sql":    {Data: []byte("-- name: UpdateThing :exec\nUPDATE t SET a = 1;")},
+		"internal/play/talk/a.go":      {Data: []byte("package talk\nfunc F(s S) error { return db.InTx(c, p, func(tx T) error { return s.q.UpdateThing(c) }) }")},
+		"internal/play/talk/a_test.go": {Data: []byte("package talk")},
+	}
+	srcs, sqls := sessionWriteSources(t, root, "internal/play/talk", []string{"internal/play/talk"})
+	keys, err := sessionWriteKeys(srcs, writerQueries(sqls))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"talk a.go F"}; len(srcs) != 1 || !slices.Equal(keys, want) {
+		t.Errorf("a subject: %d files, keys %q, want 1 file and %q", len(srcs), keys, want)
+	}
+}
+
 func TestCountExceptions(t *testing.T) {
 	work, permanent := countExceptions("# c\n\na f F # 4d: x\nb g G # permanent: y\nc h H\nd i I # permanent: z\n")
 	if work != 2 || permanent != 2 {
@@ -988,6 +1026,28 @@ func TestSessionWriteKeys(t *testing.T) {
 				"internal/play/a.go": "package play\nfunc F(s S) error { return db.InTx(c, p, func(tx pgx.Tx) error { s.touch(c); return nil }) }",
 			},
 			[]string{"play a.go F"},
+		},
+		{
+			"a Send in a transaction",
+			map[string]string{
+				"internal/play/talk/a.go": "package talk\nfunc F(s S) error { return db.InTx(c, p, func(tx pgx.Tx) error { s.Send(c, e); return nil }) }",
+			},
+			[]string{"talk a.go F"},
+		},
+		{
+			"a Touch in a transaction",
+			map[string]string{
+				"internal/play/talk/a.go": "package talk\nfunc F(s S) error { return db.InTx(c, p, func(tx pgx.Tx) error { h.Touch(); return nil }) }",
+			},
+			[]string{"talk a.go F"},
+		},
+		{
+			"through TxOpen of the seam",
+			map[string]string{
+				"internal/play/talk/a.go": "package talk\n" +
+					"func F(s S) error { return s.TxOpen(c, id, func(tx pgx.Tx, h H, g G) error { return s.q.UpdateThing(c) }) }",
+			},
+			nil,
 		},
 		{
 			"through a helper, in another file",

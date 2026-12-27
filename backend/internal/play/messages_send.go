@@ -14,6 +14,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -76,7 +77,7 @@ func (s *Service) SendSessionMessage(
 	if imageCopy != nil && (err != nil || !sent.copyUsed) {
 		imageCopy.Discard(ctx) // the copy's files were made for nothing
 	}
-	if isForeignKeyViolation(err) {
+	if db.IsForeignKeyViolation(err) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("image not found")) // deleted meanwhile
 	}
 	if err != nil {

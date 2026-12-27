@@ -12,6 +12,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/ratelimit"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/seam"
 )
 
 // AudioPath is where the audio of a line is served: AudioPath + id + "/audio".
@@ -162,7 +163,7 @@ func messageToProto(r playdb.SessionMessage, image *playv1.SessionMessageImage, 
 		out.SpeakerName = names[*r.AuthorUserID]
 	}
 	if r.SpeakerImageID != nil {
-		out.SpeakerPortrait = &playv1.SessionMessageImage{Id: *r.SpeakerImageID, Url: imagesPath + *r.SpeakerImageID, ThumbnailUrl: imagesPath + *r.SpeakerImageID + "/thumb"}
+		out.SpeakerPortrait = &playv1.SessionMessageImage{Id: *r.SpeakerImageID, Url: seam.ImagesPath + *r.SpeakerImageID, ThumbnailUrl: seam.ImagesPath + *r.SpeakerImageID + "/thumb"}
 	}
 	if voiceOn && (r.SpeakerKind == speakerNarrator || r.SpeakerKind == speakerNPC) { // with the voice off the app shows no "Ouvir"
 		out.CanHear, out.AudioUrl = true, AudioPath+r.ID+"/audio"

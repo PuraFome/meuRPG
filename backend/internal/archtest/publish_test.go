@@ -7,6 +7,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"slices"
@@ -28,15 +29,34 @@ var publishFunnels = map[string]string{
 	"internal/maps": "internal/maps/visibility.go:(*Service).publish",
 }
 
+// publishDirs returns the directories that the publish check reads, each with its funnel: a subject of play has none, it sends
+// with Send of play/seam.
+func publishDirs(subjects []string) map[string]string {
+	dirs := maps.Clone(publishFunnels)
+	for _, dir := range subjects {
+		dirs[dir] = ""
+	}
+	return dirs
+}
+
+// publishProblem is what the check says of the function k that uses Publish in a directory with that funnel.
+func publishProblem(k, funnel string) string {
+	if funnel == "" {
+		return k + " uses Publish: a subject of play tells the streams with h.After in the funnel, or Send of play/seam"
+	}
+	return fmt.Sprintf("%s uses Publish: tell the streams through %s "+
+		"(Service.send in play, Service.publish in maps), or list the function in publish_exceptions.txt", k, funnel)
+}
+
 // TestPublishOnlyThroughTheFunnel fails for a use of Publish (a call or a method value), on any value, in a non-test file of
-// internal/play or internal/maps other than its funnel function.
+// internal/play or internal/maps other than its funnel function, and for any in a subject of play (playSubjects).
 // A function that publish_exceptions.txt lists is allowed.
 // A listed function that no longer calls Publish fails.
 func TestPublishOnlyThroughTheFunnel(t *testing.T) {
 	root := os.DirFS(backendRoot)
 	found := map[string]string{}
 	files := 0
-	for dir, funnel := range publishFunnels {
+	for dir, funnel := range publishDirs(playSubjectDirs(playSubjects)) {
 		entries, err := fs.ReadDir(root, dir)
 		if err != nil {
 			t.Fatalf("reading %s: %v", dir, err)
@@ -56,8 +76,7 @@ func TestPublishOnlyThroughTheFunnel(t *testing.T) {
 				t.Fatalf("parsing %s: %v", p, err)
 			}
 			for _, k := range keys {
-				found[k] = fmt.Sprintf("%s uses Publish: tell the streams through %s "+
-					"(Service.send in play, Service.publish in maps), or list the function in publish_exceptions.txt", k, funnel)
+				found[k] = publishProblem(k, funnel)
 			}
 		}
 	}
@@ -115,6 +134,14 @@ func callsPublish(n ast.Node) bool {
 	return found
 }
 
+func TestPublishDirs(t *testing.T) {
+	t.Parallel()
+	dirs := publishDirs([]string{"internal/play/talk"})
+	if funnel, ok := dirs["internal/play/talk"]; !ok || funnel != "" || len(dirs) != len(publishFunnels)+1 {
+		t.Errorf("publishDirs = %q, want the funnels and the subject with none", dirs)
+	}
+}
+
 func TestPublishKeys(t *testing.T) {
 	const fun = "internal/x/hints.go:(*S).send"
 	cases := []struct {
@@ -131,6 +158,7 @@ func TestPublishKeys(t *testing.T) {
 		{"another function in the funnel file", "internal/x/hints.go", "package x\ntype S struct{}\nfunc (s *S) other() { s.hub.Publish() }", []string{"internal/x/hints.go:(*S).other"}},
 		{"declaring a Publish method is not a call", "internal/x/a.go", "package x\nfunc (s S) Publish() {}\nfunc F(s S) { s.PublishToUsers() }", nil},
 		{"no call", "internal/x/a.go", "package x\nfunc F(s S) { s.send() }", nil},
+		{"a subject's file, which the funnel is not in", "internal/play/talk/hints.go", "package talk\nfunc (s *S) send() { s.hub.Publish() }", []string{"internal/play/talk/hints.go:(*S).send"}},
 	}
 	for _, c := range cases {
 		got, err := publishKeys(c.path, []byte(c.src), fun)

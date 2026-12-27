@@ -13,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/sessiontell"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/tablerules"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
+	"github.com/PuraFome/meuRPG/backend/internal/play/seam"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -104,15 +105,8 @@ type VitalsKeeper interface {
 	SetFamiliarSight(ctx context.Context, tx pgx.Tx, campaignID, characterID, creatureID string, inCombat bool, conditions []string) (*playv1.CharacterVitals, error)
 }
 
-// ShownCopy is a copy of a gallery image made to show it, not yet in the gallery
-// (see MapKeeper.PrepareShow).
-type ShownCopy = interface {
-	// Insert adds the copy's gallery row inside tx and returns the image to show:
-	// the copy, or the one another show committed first (created false: the
-	// caller then discards these files, as when the show does not happen).
-	Insert(ctx context.Context, tx pgx.Tx) (id string, created bool, err error)
-	Discard(ctx context.Context)
-}
+// ShownCopy is seam.ShownCopy.
+type ShownCopy = seam.ShownCopy
 
 // MapKeeper is what the session's screen needs from the maps module
 // (maps.SessionMaps), whose tables the maps and the gallery images are: it

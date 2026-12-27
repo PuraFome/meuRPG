@@ -23,8 +23,18 @@ var hintTxExceptions string
 // bumpFunnel is the one function that may write game_sessions.hint_seq: Service.tx takes the bump in the transaction of the write.
 const bumpFunnel = "internal/play/hints.go:(*Service).txOn"
 
-// TestHintsAreNotSentInsideATransaction fails for a call of send or tellMembers inside a function literal that is an argument
-// of Service.tx or db.InTx in a non-test file of internal/play: it would tell the streams before the commit, and again on a
+// txCalls are the calls whose function literal is a transaction, besides db.InTx: Service.tx, its forms on the open session and
+// those of play/seam.
+var txCalls = []string{"tx", "txOn", "txOpen", "txOpenOr", "txOrNone", "TxOpen", "TxOrNone"}
+
+// tellCalls are the calls that send to the streams at once.
+var tellCalls = []string{"send", "tellMembers", "Send"}
+
+// txHintDirs returns the directories that the check reads: play and its subjects.
+func txHintDirs(subjects []string) []string { return append([]string{"internal/play"}, subjects...) }
+
+// TestHintsAreNotSentInsideATransaction fails for a call of one of tellCalls inside a function literal that is an argument
+// of one of txCalls or of db.InTx in a non-test file of internal/play or of a subject (playSubjects): it would tell the streams before the commit, and again on a
 // retry. A closure collects with h.tell and h.touch; Service.tx sends after the commit.
 // BumpHintSeq may be called only by Service.txOn (the body of Service.tx), and no string literal of a non-test file may name hint_seq (a raw
 // UPDATE would move the number outside the funnel; the queries live in queries.sql and the generated playdb package).
@@ -32,15 +42,31 @@ const bumpFunnel = "internal/play/hints.go:(*Service).txOn"
 // Limits, by name and by file, as the other rules here: a closure given by a literal or by an identifier assigned a literal in
 // the same function is read; a closure that is a method value, a parameter or a package-level function is not. A helper that the
 // closure calls and that itself calls send is not seen (only the closure's own calls are). Only the files directly in
-// internal/play are read.
+// internal/play and in each subject are read.
 func TestHintsAreNotSentInsideATransaction(t *testing.T) {
 	root := os.DirFS(backendRoot)
-	const dir = "internal/play"
+	inTx, bumps := map[string]string{}, map[string]string{}
+	files := 0
+	for _, dir := range txHintDirs(playSubjectDirs(playSubjects)) {
+		files += txHintsIn(t, root, dir, inTx, bumps)
+	}
+	if files == 0 {
+		t.Fatal("found no Go file: is backendRoot right?")
+	}
+	failProblems(t, compareExceptions("txhints_exceptions.txt", parseExceptions(hintTxExceptions), inTx))
+	for _, p := range bumps {
+		t.Error(p)
+	}
+	t.Logf("%d non-test Go files checked; %d known exceptions", files, len(inTx))
+}
+
+// txHintsIn adds to inTx and bumps the problems of the non-test files of dir, and returns how many it read.
+func txHintsIn(t *testing.T, root fs.FS, dir string, inTx, bumps map[string]string) int {
+	t.Helper()
 	entries, err := fs.ReadDir(root, dir)
 	if err != nil {
 		t.Fatalf("reading %s: %v", dir, err)
 	}
-	inTx, bumps := map[string]string{}, map[string]string{}
 	files := 0
 	for _, e := range entries {
 		p := path.Join(dir, e.Name())
@@ -57,24 +83,17 @@ func TestHintsAreNotSentInsideATransaction(t *testing.T) {
 			t.Fatalf("parsing %s: %v", p, err)
 		}
 		for _, k := range in {
-			inTx[k] = fmt.Sprintf("%s tells the streams (send or tellMembers) inside a transaction's closure: collect with h.tell in Service.tx, "+
-				"or send after db.InTx returns, or list the function in txhints_exceptions.txt", k)
+			inTx[k] = fmt.Sprintf("%s tells the streams (send, tellMembers or Send) inside a transaction's closure: collect with "+
+				"h.tell or h.After, or send after the transaction returns, or list the function in txhints_exceptions.txt", k)
 		}
 		for _, k := range bump {
 			bumps[k] = fmt.Sprintf("%s calls BumpHintSeq: only %s may", k, bumpFunnel)
 		}
 	}
-	if files == 0 {
-		t.Fatal("found no Go file: is backendRoot right?")
-	}
-	failProblems(t, compareExceptions("txhints_exceptions.txt", parseExceptions(hintTxExceptions), inTx))
-	for _, p := range bumps {
-		t.Error(p)
-	}
-	t.Logf("%d non-test Go files checked; %d known exceptions", files, len(inTx))
+	return files
 }
 
-// txHintKeys returns the "file:function" keys of a file's functions that call send or tellMembers inside a transaction's
+// txHintKeys returns the "file:function" keys of a file's functions that call one of tellCalls inside a transaction's
 // closure, and of those that call BumpHintSeq (other than the funnel).
 func txHintKeys(p string, src []byte) (inTx, bump []string, err error) {
 	f, err := parser.ParseFile(token.NewFileSet(), p, src, parser.SkipObjectResolution)
@@ -171,29 +190,38 @@ func isSelector(e ast.Expr, name string) bool {
 	return ok && sel.Sel.Name == name
 }
 
-// isTxCall reports whether call is x.tx(...), x.txOn(...) or db.InTx(...).
+// isTxCall reports whether call is x.name(...), name one of txCalls, or db.InTx(...).
 func isTxCall(call *ast.CallExpr) bool {
-	if isSelector(call.Fun, "tx") || isSelector(call.Fun, "txOn") {
-		return true
-	}
 	sel, ok := call.Fun.(*ast.SelectorExpr)
-	if !ok || sel.Sel.Name != "InTx" {
+	if !ok {
 		return false
 	}
+	if slices.Contains(txCalls, sel.Sel.Name) {
+		return true
+	}
 	id, ok := sel.X.(*ast.Ident)
-	return ok && id.Name == "db"
+	return ok && id.Name == "db" && sel.Sel.Name == "InTx"
 }
 
-// callsTell reports whether the literal, nested literals included, calls send or tellMembers.
+// callsTell reports whether the literal, nested literals included, calls one of tellCalls.
 func callsTell(lit *ast.FuncLit) bool {
 	found := false
 	ast.Inspect(lit, func(n ast.Node) bool {
-		if call, ok := n.(*ast.CallExpr); ok && (isSelector(call.Fun, "send") || isSelector(call.Fun, "tellMembers")) {
-			found = true
+		if call, ok := n.(*ast.CallExpr); ok {
+			if sel, ok := call.Fun.(*ast.SelectorExpr); ok && slices.Contains(tellCalls, sel.Sel.Name) {
+				found = true
+			}
 		}
 		return !found
 	})
 	return found
+}
+
+func TestTxHintDirs(t *testing.T) {
+	t.Parallel()
+	if got, want := txHintDirs([]string{"internal/play/talk"}), []string{"internal/play", "internal/play/talk"}; !slices.Equal(got, want) {
+		t.Errorf("txHintDirs = %q, want %q", got, want)
+	}
 }
 
 func TestTxHintKeys(t *testing.T) {
@@ -220,6 +248,13 @@ func TestTxHintKeys(t *testing.T) {
 		{"BumpHintSeq elsewhere", "internal/play/a.go", "package play\nfunc F(q Q) { q.BumpHintSeq(c, id) }", nil, []string{"internal/play/a.go:F"}},
 		{"BumpHintSeq in the funnel", "internal/play/hints.go", "package play\nfunc (s *Service) txOn() { q.BumpHintSeq(c, id) }", nil, nil},
 		{"BumpHintSeq elsewhere in the funnel file", "internal/play/hints.go", "package play\nfunc (s *Service) other() { q.BumpHintSeq(c, id) }", nil, []string{"internal/play/hints.go:(*Service).other"}},
+		{"Send in txOpen", "internal/play/talk/a.go", "package talk\nfunc F(s S) { s.txOpen(c, id, func(tx T, h H) error { s.Send(c, e); return nil }) }", []string{"internal/play/talk/a.go:F"}, nil},
+		{"Send in txOpenOr", "internal/play/talk/a.go", "package talk\nfunc F(s S) { s.txOpenOr(c, id, none, func(tx T, h H) error { s.Send(c, e); return nil }) }", []string{"internal/play/talk/a.go:F"}, nil},
+		{"Send in txOrNone", "internal/play/talk/a.go", "package talk\nfunc F(s S) { s.txOrNone(c, id, func(tx T, h H) error { s.Send(c, e); return nil }) }", []string{"internal/play/talk/a.go:F"}, nil},
+		{"Send in TxOpen", "internal/play/talk/a.go", "package talk\nfunc F(s S) { s.TxOpen(c, id, func(tx T, h H) error { s.Send(c, e); return nil }) }", []string{"internal/play/talk/a.go:F"}, nil},
+		{"Send in TxOrNone", "internal/play/talk/a.go", "package talk\nfunc F(s S) { s.TxOrNone(c, id, func(tx T, h H) error { s.Send(c, e); return nil }) }", []string{"internal/play/talk/a.go:F"}, nil},
+		{"Send after TxOpen", "internal/play/talk/a.go", "package talk\nfunc F(s S) { s.TxOpen(c, id, func(tx T, h H) error { h.Touch(); return nil }); s.Send(c, e) }", nil, nil},
+		{"BumpHintSeq in a subject", "internal/play/talk/hints.go", "package talk\nfunc (s *Service) txOn() { q.BumpHintSeq(c, id) }", nil, []string{"internal/play/talk/hints.go:(*Service).txOn"}},
 	}
 	for _, c := range cases {
 		in, bump, err := txHintKeys(c.path, []byte(c.src))

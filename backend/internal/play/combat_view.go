@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
+	"github.com/PuraFome/meuRPG/backend/internal/play/seam"
 	"github.com/PuraFome/meuRPG/backend/internal/play/summoned"
 	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
 
@@ -1087,7 +1088,7 @@ func (s *Service) npcDetails(ctx context.Context, m authz.Membership, d *encount
 	for _, c := range chars {
 		n := masterNPC{monsterKey: c.MonsterKey, challengeRating: c.ChallengeRating, persistent: !c.CombatOnly}
 		if c.PortraitImageID != "" {
-			n.portrait = imagesPath + c.PortraitImageID
+			n.portrait = seam.ImagesPath + c.PortraitImageID
 		}
 		out[c.ID] = n
 	}

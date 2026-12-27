@@ -8,11 +8,11 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
@@ -121,7 +121,7 @@ func (s *Service) SetShownImage(
 			return nil, s.dbError(ctx, "find the shown image", err)
 		}
 	}
-	if isForeignKeyViolation(err) {
+	if db.IsForeignKeyViolation(err) {
 		// The master deleted the image in another tab meanwhile.
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("image not found"))
 	}
@@ -397,10 +397,3 @@ func optionalID(raw, notFound string) (*string, error) {
 
 // deref is conv.OrZero for the files of the held rolls, which still call it.
 func deref(s *string) string { return conv.OrZero(s) }
-
-// isForeignKeyViolation reports whether err is a foreign key violation
-// (23503).
-func isForeignKeyViolation(err error) bool {
-	pgErr, ok := errors.AsType[*pgconn.PgError](err)
-	return ok && pgErr.Code == "23503"
-}
