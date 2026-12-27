@@ -291,10 +291,11 @@ jobs:
         if: ${{ !cancelled() }}
         run: ../.github/scripts/nolint-cap.sh
 
-      - name: No more lines in backend/internal/play than the committed cap
-        # The package every session edits may not grow past the number in
-        # .github/play-cap. A lower count passes; raising the number is an
-        # edit the reviewer sees.
+      - name: No more lines in backend/internal/play than the committed caps
+        # The package every session edits may not grow past the play number
+        # in .github/play-cap, nor it and everything below it past the total
+        # one. A lower count passes; raising a number is an edit the reviewer
+        # sees.
         if: ${{ !cancelled() }}
         run: ../.github/scripts/play-cap.sh
 
