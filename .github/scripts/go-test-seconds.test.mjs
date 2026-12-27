@@ -70,7 +70,7 @@ function partsOf(tests, rows) {
   fs.writeFileSync(path.join(dir, '.github', 'go-test-seconds'), rows.map((r) => `${r}\n`).join(''));
   fs.writeFileSync(path.join(leak, 'a_test.go'), tests.map((t) => `func ${t}(t *testing.T) {}\n`).join(''));
   const parts = new Map();
-  for (let n = 1; n <= 10; n++) {
+  for (let n = 1; n <= 12; n++) {
     const { stdout } = spawnSync('bash', [script, '--run', `leak-${n}`], { cwd: path.join(dir, 'backend'), encoding: 'utf8' });
     for (const name of stdout.match(/Test\w+/g) ?? []) parts.set(name, [...(parts.get(name) ?? []), n]);
   }
@@ -83,10 +83,10 @@ test('every test is in one part, and the slow ones even the parts out', () => {
   const parts = partsOf([...quick, ...slow], [...slow.map((t, i) => `leak ${t} ${60 - i}`), 'leak TestGone 500', 'play TestQuick0 900']);
   assert.equal(parts.size, 100);
   assert.ok([...parts.values()].every((p) => p.length === 1));
-  const load = Array.from({ length: 10 }, (_, n) => {
+  const load = Array.from({ length: 12 }, (_, n) => {
     const here = [...parts].filter(([, [p]]) => p === n + 1).map(([t]) => t);
     return here.reduce((sum, t) => sum + (slow.includes(t) ? 60 - slow.indexOf(t) : 5), 0);
   });
-  // The rows add up to 1620 and the others to 300: 192 a part.
+  // The rows add up to 1620 and the others to 300: 160 a part.
   assert.ok(Math.max(...load) - Math.min(...load) <= 30, `the parts hold ${load.join(', ')}`);
 });
