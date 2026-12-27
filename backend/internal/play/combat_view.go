@@ -436,11 +436,7 @@ func openAttackHolds(ctx context.Context, q *playdb.Queries, encounterID string,
 	if err != nil {
 		return nil, fmt.Errorf("list the held attacks: %w", err)
 	}
-	out := make([]heldRoll, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, heldOfInspirationHold(row))
-	}
-	return withoutDeadRerolls(out, rerolls), nil
+	return withoutDeadRerolls(heldOfInspirationHolds(rows), rerolls), nil
 }
 
 // openHoldsOfCombat are the rolls of every kind held in the combat that wait for an answer, in the shape of the gate.
@@ -449,11 +445,7 @@ func openHoldsOfCombat(ctx context.Context, q *playdb.Queries, encounterID strin
 	if err != nil {
 		return nil, fmt.Errorf("list the held rolls of the combat: %w", err)
 	}
-	out := make([]heldRoll, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, heldOfInspirationHold(row))
-	}
-	return withoutDeadRerolls(out, rerolls), nil
+	return withoutDeadRerolls(heldOfInspirationHolds(rows), rerolls), nil
 }
 
 // turnView is the turn as one viewer sees it (RN-20, joint turns): who acts,
