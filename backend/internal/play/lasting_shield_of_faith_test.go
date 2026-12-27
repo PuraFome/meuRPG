@@ -72,19 +72,23 @@ func (a *armed) derivedState(t *testing.T, label string) string {
 	return s
 }
 
-// The undo of a cast works out again what its effect left on the target.
-func TestTheUndoOfACastTakesTheArmorClassOffTheTarget(t *testing.T) {
+// The undo of a feature works out again what its effect left on the target: an armor class, with nothing
+// else of the use that does it (no heal, no temporary hit points, no zone).
+func TestTheUndoOfAFeatureTakesTheArmorClassOffTheTarget(t *testing.T) {
 	t.Parallel()
-	a := newCastersWithShieldOfFaith(t)
-	a.castersFight(t, 1)
-	e := a.turnOf(t, "Brisa")
-	before := a.derivedState(t, "Toren")
-	a.mustCast(t, a.bia, e, "Brisa", shieldOfFaithKey, slotOfLevel(1), a.at(t, "Toren"), noCastRoll)
-	if a.derivedState(t, "Toren") == before {
-		t.Fatalf("Shield of Faith left nothing on Toren: %s", before)
+	ward := &rulesv1.TableSpellEffect{Modifiers: []*rulesv1.TableEffectModifier{{Kind: rulesv1.TableEffectModifierKind_TABLE_EFFECT_MODIFIER_KIND_AC_BONUS, Value: 2}}}
+	self := &rulesv1.FeatureTargets{Who: rulesv1.FeatureTargetWho_FEATURE_TARGET_WHO_SELF}
+	m := newFeatureTableOf(t, []*rulesv1.TableFeature{
+		grantFeature("Guarda", "bonus_action", "", useOf(rulesv1.UseScope_USE_SCOPE_COMBAT, "1", self, &rulesv1.FeatureApplies{Effect: ward, EffectRounds: 3})),
+	})
+	e := m.fight(t)
+	before := m.derivedState(t, "Pensantus")
+	m.mustUse(t, m.ana, e, "Pensantus", "Guarda", nil)
+	if m.derivedState(t, "Pensantus") == before {
+		t.Fatalf("Guarda left nothing on Pensantus: %s", before)
 	}
-	a.undoLast(t, e)
-	if got := a.derivedState(t, "Toren"); got != before {
-		t.Errorf("after the undo Toren has %s, want %s", got, before)
+	m.undoLast(t, e)
+	if got := m.derivedState(t, "Pensantus"); got != before {
+		t.Errorf("after the undo Pensantus has %s, want %s", got, before)
 	}
 }
