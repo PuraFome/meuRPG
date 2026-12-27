@@ -50,7 +50,7 @@ func parseCharEffectInput(msg *playv1.AddCharacterEffectRequest) (charEffectInpu
 		return in, err
 	}
 	in.key = key
-	if in.characterIDs, err = parseCharacterIDs(msg.GetCharacterIds()); err != nil {
+	if in.characterIDs, err = effectIDs(msg.GetCharacterIds(), "character_ids", "character", effectCharacterID); err != nil {
 		return in, err
 	}
 	if err := checkEffectLabel(msg.GetPlayerLabel()); err != nil {
@@ -70,23 +70,13 @@ func charKindOf(msg *playv1.AddCharacterEffectRequest) string {
 	return effecttext.DurationKindOf(msg.GetDurationKind())
 }
 
-// parseCharacterIDs reads the characters: one to ten, all UUIDs, none twice.
-func parseCharacterIDs(raw []string) ([]string, error) {
-	if n := len(raw); n < 1 || n > maxEffectTargets {
-		return nil, errInvalidEffect("character_ids must have 1 to 10 characters")
+// effectCharacterID reads one of character_ids.
+func effectCharacterID(raw string) (string, error) {
+	id, ok := uid.Canonical(raw)
+	if !ok {
+		return "", errInvalidEffect("character_ids must be UUIDs")
 	}
-	var ids []string
-	for _, r := range raw {
-		id, ok := uid.Canonical(r)
-		if !ok {
-			return nil, errInvalidEffect("character_ids must be UUIDs")
-		}
-		if slices.Contains(ids, id) {
-			return nil, errInvalidEffect("character_ids repeats a character")
-		}
-		ids = append(ids, id)
-	}
-	return ids, nil
+	return id, nil
 }
 
 // charDurationOf is the duration kind and the seconds outside a combat: only the clock of game
