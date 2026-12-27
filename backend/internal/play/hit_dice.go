@@ -5,15 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
-	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
-	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/logging"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -91,10 +88,7 @@ func hitDieRequest(req *playv1.SpendHitDiceRequest) (faces int, in rollInput, er
 
 // hitDiceCall is what SpendHitDice reads from its request before the transaction.
 type hitDiceCall struct {
-	m         authz.Membership
-	charText  string
-	keyText   string
-	hash      *string
+	keyedCall
 	faces     int
 	in        rollInput
 	typedSong int
@@ -109,25 +103,16 @@ type hitDiceRun struct {
 
 // readHitDiceCall reads and checks the request. The refusals come in the order of the checks below.
 func readHitDiceCall(ctx context.Context, req *playv1.SpendHitDiceRequest) (hitDiceCall, error) {
-	m, err := authz.RequireCampaignMember(ctx, req.GetCampaignId())
+	call, err := readKeyedCall(ctx, req.GetCampaignId(), req.GetCharacterId(), req.GetIdempotencyKey(), req)
 	if err != nil {
 		return hitDiceCall{}, err
-	}
-	characterID, err := uuid.Parse(req.GetCharacterId())
-	if err != nil {
-		return hitDiceCall{}, connect.NewError(connect.CodeNotFound, errors.New("character not found"))
-	}
-	key, err := uuid.Parse(req.GetIdempotencyKey())
-	if err != nil {
-		return hitDiceCall{}, connect.NewError(connect.CodeInvalidArgument, errors.New("idempotency_key must be a UUID"))
 	}
 	faces, in, err := hitDieRequest(req)
 	if err != nil {
 		return hitDiceCall{}, err
 	}
 	return hitDiceCall{
-		m: m, charText: characterID.String(), keyText: key.String(), hash: idem.Hash(req),
-		faces: faces, in: in, typedSong: int(req.GetTypedSongFace()),
+		keyedCall: call, faces: faces, in: in, typedSong: int(req.GetTypedSongFace()),
 	}, nil
 }
 

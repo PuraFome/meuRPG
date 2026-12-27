@@ -6,15 +6,12 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/proto"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
-	"github.com/PuraFome/meuRPG/backend/internal/authz"
-	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/logging"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -86,11 +83,8 @@ var (
 
 // recoveryCall is what a recovery reads from its request before the transaction.
 type recoveryCall struct {
-	m        authz.Membership
-	charText string
-	keyText  string
-	hash     *string
-	slots    map[int]int
+	keyedCall
+	slots map[int]int
 }
 
 // maxFeatureKeyLen bounds the feature key a request names (a table feature's key is a slug and a hash).
@@ -105,23 +99,15 @@ type recoveryRun struct {
 
 // readRecoveryCall reads and checks the request. The refusals come in the order of the checks below.
 func readRecoveryCall(ctx context.Context, req slotRecoveryRequest) (recoveryCall, error) {
-	m, err := authz.RequireCampaignMember(ctx, req.GetCampaignId())
+	call, err := readKeyedCall(ctx, req.GetCampaignId(), req.GetCharacterId(), req.GetIdempotencyKey(), req)
 	if err != nil {
 		return recoveryCall{}, err
-	}
-	characterID, err := uuid.Parse(req.GetCharacterId())
-	if err != nil {
-		return recoveryCall{}, connect.NewError(connect.CodeNotFound, errors.New("character not found"))
-	}
-	key, err := uuid.Parse(req.GetIdempotencyKey())
-	if err != nil {
-		return recoveryCall{}, connect.NewError(connect.CodeInvalidArgument, errors.New("idempotency_key must be a UUID"))
 	}
 	slots, err := recoverySlots(req)
 	if err != nil {
 		return recoveryCall{}, err
 	}
-	return recoveryCall{m: m, charText: characterID.String(), keyText: key.String(), hash: idem.Hash(req), slots: slots}, nil
+	return recoveryCall{keyedCall: call, slots: slots}, nil
 }
 
 // UseArcaneRecovery implements playv1connect.ResourceServiceHandler: the wizard's

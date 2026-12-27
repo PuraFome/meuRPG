@@ -8,8 +8,13 @@ import (
 	"slices"
 	"time"
 
+	"connectrpc.com/connect"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"google.golang.org/protobuf/proto"
 
+	"github.com/PuraFome/meuRPG/backend/internal/authz"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
 
@@ -28,6 +33,59 @@ func eventByKey(ctx context.Context, q *playdb.Queries, sessionID, key string, h
 		return done, false, nil
 	}
 	return done, false, fmt.Errorf("find the event of this idempotency key: %w", err)
+}
+
+// keyedCall is what a call about a character reads from its request before the transaction.
+type keyedCall struct {
+	m        authz.Membership
+	charText string
+	keyText  string
+	hash     *string
+}
+
+// readOptionallyKeyedCall is optionallyKeyedCallOf for a member of the campaign.
+func readOptionallyKeyedCall(ctx context.Context, campaignID, characterID, key string, req proto.Message) (keyedCall, error) {
+	m, err := authz.RequireCampaignMember(ctx, campaignID)
+	if err != nil {
+		return keyedCall{}, err
+	}
+	return optionallyKeyedCallOf(m, characterID, key, req)
+}
+
+// optionallyKeyedCallOf reads the character and the key, in that order of refusals. It lets an empty key through: SetAmmunition
+// has none.
+func optionallyKeyedCallOf(m authz.Membership, characterID, key string, req proto.Message) (keyedCall, error) {
+	id, err := uuid.Parse(characterID)
+	if err != nil {
+		return keyedCall{}, connect.NewError(connect.CodeNotFound, errors.New("character not found"))
+	}
+	call := keyedCall{m: m, charText: id.String(), hash: idem.Hash(req)}
+	if key == "" {
+		return call, nil
+	}
+	call.keyText, err = parseKey(key)
+	if err != nil {
+		return keyedCall{}, err
+	}
+	return call, nil
+}
+
+// keyedCallOf is optionallyKeyedCallOf for a call that must have a key.
+func keyedCallOf(m authz.Membership, characterID, key string, req proto.Message) (keyedCall, error) {
+	call, err := optionallyKeyedCallOf(m, characterID, key, req)
+	if err == nil && call.keyText == "" {
+		_, err = parseKey(key)
+	}
+	return call, err
+}
+
+// readKeyedCall is keyedCallOf for a member of the campaign.
+func readKeyedCall(ctx context.Context, campaignID, characterID, key string, req proto.Message) (keyedCall, error) {
+	m, err := authz.RequireCampaignMember(ctx, campaignID)
+	if err != nil {
+		return keyedCall{}, err
+	}
+	return keyedCallOf(m, characterID, key, req)
 }
 
 // replayCharacterEvent reads the event a retry finds, which must be about the same
