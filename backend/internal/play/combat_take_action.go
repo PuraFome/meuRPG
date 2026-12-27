@@ -293,7 +293,7 @@ func (f *takeActionFlow) spend(ctx context.Context) error {
 			return fmt.Errorf("spend the extra action: %w", err)
 		}
 	}
-	after := f.afterEconomy()
+	after := spentEconomy(f.who, f.economy)
 	if f.call.actionKey == actionSurge {
 		after.ActionUsed = false
 		if err := f.surge(ctx); err != nil {
@@ -309,22 +309,6 @@ func (f *takeActionFlow) spend(ctx context.Context) error {
 		return recordReaction(ctx, f.c, f.who.ID, f.call.actionKey)
 	}
 	return nil
-}
-
-// afterEconomy is the combatant with the economy the action spends marked used.
-func (f *takeActionFlow) afterEconomy() playdb.Combatant {
-	after := f.who
-	switch f.economy {
-	case rulesv1.ActionEconomy_ACTION_ECONOMY_BONUS_ACTION:
-		after.BonusActionUsed = true
-	case rulesv1.ActionEconomy_ACTION_ECONOMY_REACTION:
-		after.ReactionUsed = true
-	case rulesv1.ActionEconomy_ACTION_ECONOMY_FREE, rulesv1.ActionEconomy_ACTION_ECONOMY_MOVEMENT:
-		// costs no economy (Surto de ação)
-	default:
-		after.ActionUsed = true
-	}
-	return after
 }
 
 // surge is Action Surge: an additional action this turn, with the attacks of the Attack action.

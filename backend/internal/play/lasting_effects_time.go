@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -37,14 +36,14 @@ func (s *Service) AdvanceGameTime(
 	if err != nil {
 		return nil, err
 	}
-	key, err := uuid.Parse(req.Msg.GetIdempotencyKey())
+	keyText, err := parseKey(req.Msg.GetIdempotencyKey())
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("idempotency_key must be a UUID"))
+		return nil, err
 	}
 	if req.Msg.GetSeconds() < 1 || req.Msg.GetSeconds() > maxGameTimeStep {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("seconds must be 1 to 86400"))
 	}
-	keyText, hash := key.String(), idem.Hash(req.Msg)
+	hash := idem.Hash(req.Msg)
 	var done gameTimeDone
 	err = s.txOpen(ctx, m.CampaignID, func(tx pgx.Tx, h *hints, session playdb.GameSession) error {
 		done = gameTimeDone{}
@@ -65,7 +64,7 @@ type gameTimeDone struct {
 // the first call did; a combat that runs stops it. It collects what the streams are told.
 func (s *Service) advanceGameTimeIn(ctx context.Context, tx pgx.Tx, h *hints, session playdb.GameSession, m authz.Membership, keyText string, hash *string, seconds int32, done *gameTimeDone) error {
 	q := s.queries.WithTx(tx)
-	first, again, err := eventByKey(ctx, q, session.ID, keyText, eventGameTimeAdvanced, hash)
+	first, again, err := eventByKey(ctx, q, session.ID, keyText, hash, eventGameTimeAdvanced)
 	if err != nil {
 		return err
 	}

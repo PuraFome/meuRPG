@@ -256,66 +256,6 @@ func (s *Service) strokeLeft(ctx context.Context, env gateEnv, spec rollSpec) (b
 	return r != nil && r.GetTotal()-r.GetUsed() > 0, nil
 }
 
-// asksStrokeAtOnce says the roll is held for Stroke of Luck as soon as it is rolled: the roller has a use, nothing
-// else waits for an answer first (no 1 for Lucky, no die) and the attack missed or the check failed (or the roller
-// may not know).
-func (ae answering) asksStrokeAtOnce(roll d20Roll, luckyAt *int32) (ask, told bool) {
-	if luckyAt != nil || ae.st.Holds || !ae.st.Stroke || ae.rerollAt(roll, luckyAt) != nil {
-		return false, false
-	}
-	return ae.spec.Stroke.decide(roll.Value(), roll.Total)
-}
-
-// gateStrokeNext is what the gate does when the Lucky and die questions are answered and the roll would settle: when
-// the attack missed or the check failed on the roll as it stands, with the die added, the question is asked and the
-// roll stays open. The die answered with it is kept on the row, since the roll is not closed. It answers false when the
-// roll settles: it went well, nothing is left to use, or Stroke of Luck itself is being answered.
-func (s *Service) gateStrokeNext(ctx context.Context, ae answering, h heldRoll, a heldReply, roll d20Roll, die *bonusUse) (gateResult, bool, error) {
-	if a.question == askStroke || h.StrokeAnswerKey != nil {
-		return gateResult{}, false, nil
-	}
-	if h.StrokeAsk { // the answer that asked it, again
-		return gateResult{Held: new(askedBy(h, ae.st))}, true, nil
-	}
-	if !ae.st.Stroke {
-		return gateResult{}, false, nil
-	}
-	total := roll.Total
-	if die != nil {
-		total += int(die.Face)
-	}
-	ask, told := ae.spec.Stroke.decide(roll.Value(), total)
-	if !ask {
-		return gateResult{}, false, nil
-	}
-	if a.die != nil {
-		if err := ae.spendDie(ctx, h, a.die); err != nil {
-			return gateResult{}, false, err
-		}
-	}
-	h.StrokeAsk, h.StrokeFailed, h.DieUsed = true, told, die
-	if a.question == askDie {
-		h.DieAnswerKey = &a.key
-	}
-	stores := ae.stores()
-	if err := stores.askStroke(ctx, h); err != nil {
-		return gateResult{}, false, fmt.Errorf("ask the Stroke of Luck question: %w", err)
-	}
-	if err := stores.asked(ctx, ae.gateEnv, h); err != nil {
-		return gateResult{}, false, err
-	}
-	return gateResult{Held: new(askedBy(h, ae.st))}, true, nil
-}
-
-// gateStrokeAnswer applies the Stroke of Luck answer and settles the roll.
-func (s *Service) gateStrokeAnswer(ctx context.Context, ae answering, h heldRoll, a heldReply) (gateResult, error) {
-	h, err := (strokeQuestion{}).apply(ctx, ae, h, a)
-	if err != nil {
-		return gateResult{}, err
-	}
-	return s.gateSettle(ctx, ae, h, a)
-}
-
 // strokeAvailable says the roll may be held for Stroke of Luck: a path that asks it, and a roller with a use left. A
 // failure to read the vitals counts as no, since the gate reads them again and reports the error.
 func (s *Service) strokeAvailable(ctx context.Context, env gateEnv, spec rollSpec) bool {

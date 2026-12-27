@@ -204,7 +204,7 @@ func spentOf(c playdb.Combatant) link.Spent {
 
 // mustReactNow checks, inside a write, that the combatant may spend its
 // reaction now: the combat is running, it is not out of the fight or down, and
-// it is not its own turn (then an attack spends the action).
+// it is not its own turn (then an attack spends the action). onOffer lets it be its own turn.
 func (s *Service) mustReactNow(ctx context.Context, c *combatTx, who playdb.Combatant, onOffer bool) error {
 	if err := notEnded(c.enc); err != nil {
 		return err
@@ -229,27 +229,7 @@ func (s *Service) mustReactNow(ctx context.Context, c *combatTx, who playdb.Comb
 	return s.mustNotBeSurprised(ctx, c, who)
 }
 
-// mustReactNowOrOnTurn checks that a combatant may take a reaction now: the
-// combat is running and it is not out of the fight or down; whether it is its
-// own turn does not matter.
+// mustReactNowOrOnTurn is mustReactNow for a reaction that may come on the combatant's own turn.
 func (s *Service) mustReactNowOrOnTurn(ctx context.Context, c *combatTx, who playdb.Combatant) error {
-	if err := notEnded(c.enc); err != nil {
-		return err
-	}
-	switch {
-	case c.enc.Status != statusActive:
-		return gateError(rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_COMBAT_NOT_ACTIVE)
-	case who.Defeated:
-		return gateError(rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_COMBATANT_DEFEATED)
-	case who.ActsOnOwnerBonus:
-		return noReaction(who)
-	}
-	down, err := s.isDown(ctx, c.tx, c.session.CampaignID, who)
-	if err != nil {
-		return err
-	}
-	if down {
-		return gateError(rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_COMBATANT_DOWN)
-	}
-	return s.mustNotBeSurprised(ctx, c, who)
+	return s.mustReactNow(ctx, c, who, true)
 }

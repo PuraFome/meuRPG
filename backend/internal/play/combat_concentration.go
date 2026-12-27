@@ -421,16 +421,8 @@ func concentrationResultOf(ev actionEvent) *playv1.ConcentrationSaveResult {
 	if ev.D20 == 0 { // kept with no roll
 		return out
 	}
-	faces := []int32{ev.D20}
-	if ev.D20B != 0 { // two d20, in the order they were rolled: the one that counted is Counted
-		faces = []int32{ev.D20, ev.D20B}
-		if ev.Counted == 1 {
-			faces = []int32{ev.D20B, ev.D20}
-		}
-	}
-	out.Save = ev.Mark(diceRoll(clamp32(len(faces), 1, 2), 20, faces, re.SaveBonus, ev.Total, ev.Physical))
+	out.Save = savedRollOf(ev)
 	out.Save.CountedIndex = ev.Counted
-	out.Save.Rerolled = ev.rerolls()
 	out.BonusDice = bonusDiceOf(ev)
 	return out
 }
@@ -629,22 +621,11 @@ func (s *Service) concentrationFavor(ctx context.Context, c *combatTx, call conc
 }
 
 // recordConcentrationRoll writes what the save showed in the event and the result, and answers
-// whether the concentration is kept: the d20 and the dice the effects added reach the DC.
+// whether the concentration is kept.
 func recordConcentrationRoll(ev *actionEvent, run *concentrationRun, gate gateResult, bonus, delta int, dc int32, spell string) bool {
-	roll := gate.Roll
-	bonusFace := 0
-	if gate.Bonus != nil && gate.Indomitable == nil {
-		bonusFace = int(gate.Bonus.Face) // the die the player added after rolling (a reroll leaves it out of the total)
-	}
-	total := roll.Total + delta
-	kept := total >= int(dc)
-	re := ev.Reaction
-	re.SaveD20, re.SaveBonus, re.Saved, re.Kept = clamp32(roll.Face(), 1, 20), conv.Int32(bonus+delta+bonusFace), kept, kept
-	ev.D20, ev.Modifier, ev.Total, ev.Physical = re.SaveD20, re.SaveBonus, conv.Int32(total), roll.Physical
-	ev.D20B, ev.Counted = clamp32(roll.otherFace(), 0, 20), clamp32(roll.Index, 0, 1)
-	ev.countedRoll = countedOf(roll)
-	ev.Lucky, ev.Indomitable = gate.Lucky, gate.Indomitable // the d20 rolled again: the log says "Sortudo: 1 → 14"
-	ev.D20Reroll = rerollUse(gate.Lucky)
+	kept := recordSaveRoll(ev, gate, bonus, delta, int(dc))
+	re, roll := ev.Reaction, gate.Roll
+	re.Kept = kept
 	run.result = &playv1.ConcentrationSaveResult{
 		Save: ev.Mark(diceRoll(clamp32(len(roll.Faces), 1, 2), 20, faces32(roll.Faces), re.SaveBonus, ev.Total, roll.Physical)), Dc: dc, Kept: kept, SpellKey: spell,
 	}
@@ -652,7 +633,6 @@ func recordConcentrationRoll(ev *actionEvent, run *concentrationRun, gate gateRe
 	run.result.Save.Rerolled = rerollsOf(gate.Lucky, gate.Indomitable)
 	if gate.Bonus != nil {
 		run.result.BonusDice = []*playv1.BonusDie{gate.Bonus}
-		ev.Res = &resourceEvent{Kind: resBardicUse, Sides: gate.Bonus.Sides, Face: gate.Bonus.Face} // a retry reads the die back from here
 	}
 	return kept
 }

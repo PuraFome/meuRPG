@@ -2,9 +2,7 @@ package play
 
 import (
 	"context"
-	"errors"
 
-	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/proto"
 
@@ -186,30 +184,13 @@ func (o *sessionOut) Send(ctx context.Context, to sessiontell.Audience, msg prot
 // session's number once if fn told or touched and sends what fn told, stamped with it. fn's error rolls everything back and tells
 // nothing. When the campaign has no open session, fn runs in a plain transaction, t moves no number and the steps fn collected go out after the commit with none; a session that opens between the unlocked read and the commit is not locked by that write, and its screens read the change at their next Ready or read.
 func (s *Service) InSession(ctx context.Context, campaignID string, fn func(tx pgx.Tx, t sessiontell.Tell) error) error {
-	for try := 1; ; try++ {
-		open, err := s.queries.GetOpenGameSession(ctx, campaignID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return s.inNoSession(ctx, campaignID, fn)
-		}
-		if err != nil {
-			return err
-		}
-		if s.afterSessionRead != nil {
-			s.afterSessionRead(campaignID) // a test changes the session here
-		}
-		err = s.tx(ctx, open.ID, func(tx pgx.Tx, h *hints) error {
-			if _, err := stillOpen(ctx, s.queries.WithTx(tx), campaignID, open.ID); err != nil {
-				return errSessionMoved // the lock is held: nothing was written
-			}
-			return fn(tx, &SessionTell{s: s, h: h, campaignID: campaignID, sessionID: open.ID})
-		})
-		if !errors.Is(err, errSessionMoved) {
-			return err
-		}
-		if try >= maxSessionTries {
-			return connect.NewError(connect.CodeAborted, errors.New("the session keeps changing: try again"))
-		}
+	open, err := s.onOpenSession(ctx, campaignID, func(tx pgx.Tx, h *hints, sessionID string) error {
+		return fn(tx, &SessionTell{s: s, h: h, campaignID: campaignID, sessionID: sessionID})
+	})
+	if err != nil || open {
+		return err
 	}
+	return s.inNoSession(ctx, campaignID, fn)
 }
 
 // inNoSession is the write of InSession when the campaign has no open session: a plain transaction, with nothing to move; every step the write collected (After, and the hints that are steps: a combat that changed) still goes out after the commit, with no number. The hints that are events (CreaturesChanged) tell nothing: no stream is open. A session that opens between the unlocked read and the commit is not locked by it.

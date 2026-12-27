@@ -88,17 +88,12 @@ func (u *undoer) castEffectsBack(ctx context.Context, who playdb.Combatant, ev a
 	return u.marksBack(ctx, ev.MarksBefore)
 }
 
-// lastingBack takes away the effects the cast put on its targets.
+// lastingBack takes away the effects a cast or a use of a feature put on its targets.
 func (u *undoer) lastingBack(ctx context.Context, ev actionEvent) error {
 	if ev.Lasting == nil {
 		return nil
 	}
-	for _, id := range ev.Lasting.Effects {
-		if err := u.c.q.DeleteLastingEffect(ctx, id); err != nil {
-			return fmt.Errorf("take the effects of the cast away: %w", err)
-		}
-	}
-	return u.s.refreshCombatants(ctx, u.c, ev.Lasting.Targets...)
+	return u.takeEffectsAway(ctx, ev.Lasting.Effects, ev.Lasting.Targets...)
 }
 
 // castZonesBack takes the zones of a cast away, with the questions they had open and the effects their answers added.

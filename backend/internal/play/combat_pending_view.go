@@ -190,11 +190,5 @@ func decorate(p *playv1.PendingDamage, ev actionEvent, v combatViewer, owner fun
 // membersOf returns a lookup of the combat's combatants, for decorate.
 func (s *Service) membersOf(ctx context.Context, res combatResult) func(string) (playdb.Combatant, bool) {
 	cs, _ := s.queries.ListCombatants(ctx, res.encounterID)
-	return func(id string) (playdb.Combatant, bool) {
-		i := slices.IndexFunc(cs, func(c playdb.Combatant) bool { return c.ID == id })
-		if i < 0 {
-			return playdb.Combatant{}, false
-		}
-		return cs[i], true
-	}
+	return func(id string) (playdb.Combatant, bool) { return combatantByID(cs, id) }
 }

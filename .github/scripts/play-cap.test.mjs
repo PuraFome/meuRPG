@@ -11,11 +11,12 @@ const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'play-cap
 
 // A repository of its own: the script finds the repository from its own path, so it is copied in.
 // files maps a name in backend/internal/play to its content ('' dirs are made as needed).
-function run(cap, files, args = []) {
+// end is what follows the last character of the cap file's text.
+function run(cap, files, args = [], end = '\n') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'play-cap-'));
   fs.mkdirSync(path.join(dir, '.github', 'scripts'), { recursive: true });
   fs.copyFileSync(script, path.join(dir, '.github', 'scripts', 'play-cap.sh'));
-  if (cap !== null) fs.writeFileSync(path.join(dir, '.github', 'play-cap'), `${cap}\n`);
+  if (cap !== null) fs.writeFileSync(path.join(dir, '.github', 'play-cap'), `${cap}${end}`);
   for (const [name, content] of Object.entries(files)) {
     const file = path.join(dir, 'backend', 'internal', 'play', name);
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -27,58 +28,171 @@ function run(cap, files, args = []) {
 }
 
 const four = 'package play\n\nfunc A() {}\nfunc B() {}\n'; // 4 lines, 2 functions
-const files = { 'a.go': four, 'b.go': four }; // 8 lines
+const files = { 'a.go': four, 'b.go': four }; // play 8 lines
+const tree = { ...files, 'advantage/a.go': four }; // play 8 lines, total 12
 
-test('a count equal to the cap passes and prints the three numbers', () => {
-  const r = run(8, files);
+// The text of .github/play-cap.
+const caps = (play, total) => `play ${play}\ntotal ${total}`;
+
+const playOver = /over the play cap of/;
+const totalOver = /over the total cap of/;
+
+test('counts equal to their caps pass and print the numbers of both', () => {
+  const r = run(caps(8, 12), tree);
   assert.equal(r.status, 0);
-  assert.match(r.out, /8 lines in 2 files, 4 functions \(cap 8 lines\)/);
+  assert.match(r.out, /play: 8 lines in 2 files, 4 functions \(play cap 8 lines\)/);
+  assert.match(r.out, /below: 12 lines in 3 files, 6 functions \(total cap 12 lines\)/);
+  assert.doesNotMatch(r.out, /::notice|::error/);
 });
 
-test('a count over the cap fails and names the cap file', () => {
-  const r = run(7, files);
+test('play over its cap fails, says so and lists the files of play alone', () => {
+  const r = run(caps(7, 12), tree);
   assert.equal(r.status, 1);
   assert.match(r.out, /file=\.github\/play-cap/);
+  assert.match(r.out, playOver);
+  assert.doesNotMatch(r.out, totalOver);
+  assert.match(r.out, /4 internal\/play\/a\.go/);
+  assert.doesNotMatch(r.out, /advantage\/a\.go/);
 });
 
-test('a count under the cap passes with a notice, and leaves the file alone', () => {
-  const r = run(9, files);
-  assert.equal(r.status, 0);
-  assert.match(r.out, /::notice/);
-  assert.equal(r.capAfter, '9');
-});
-
-test('--lower writes the cap down to the count', () => {
-  const r = run(20, files, ['--lower']);
-  assert.equal(r.status, 0);
-  assert.equal(r.capAfter, '8');
-});
-
-test('--lower never raises the cap', () => {
-  const r = run(5, files, ['--lower']);
+test('the total over its cap fails, says so and lists the files below play too', () => {
+  const r = run(caps(8, 11), tree);
   assert.equal(r.status, 1);
-  assert.equal(r.capAfter, '5');
+  assert.match(r.out, totalOver);
+  assert.doesNotMatch(r.out, playOver);
+  assert.match(r.out, /A move to a subpackage does not raise it: the same PR takes out as many lines as the move's border adds\./);
+  assert.match(r.out, /4 internal\/play\/advantage\/a\.go/);
 });
 
-test('test files, generated files and subpackages count for nothing', () => {
-  const r = run(8, {
-    ...files,
+test('both counts over their caps are both said', () => {
+  const r = run(caps(7, 11), tree);
+  assert.equal(r.status, 1);
+  assert.match(r.out, playOver);
+  assert.match(r.out, totalOver);
+});
+
+test('a list of files longer than a pipe holds ends neither the check nor --lower early', () => {
+  const many = {};
+  for (let i = 0; i < 700; i++) many[`${'f'.repeat(200)}${i}.go`] = four; // about 150 KiB of names
+  const check = run(caps(1, 1), many);
+  assert.equal(check.status, 1);
+  assert.match(check.out, playOver);
+  assert.match(check.out, totalOver);
+  const lower = run(caps(1, 3000), many, ['--lower']);
+  assert.equal(lower.status, 1);
+  assert.equal(lower.capAfter, caps(1, 2800));
+});
+
+test('the list of an over count holds the ten largest files, the largest first', () => {
+  const sized = {};
+  for (let n = 1; n <= 12; n++) sized[`f${String(n).padStart(2, '0')}.go`] = 'func A() {}\n'.repeat(n);
+  const r = run(caps(1, 1000), sized);
+  assert.equal(r.status, 1);
+  const listed = [...r.out.matchAll(/^ *\d+ internal\/play\/(\S+)$/gm)].map((m) => m[1]);
+  assert.deepEqual(listed, [12, 11, 10, 9, 8, 7, 6, 5, 4, 3].map((n) => `f${String(n).padStart(2, '0')}.go`));
+});
+
+test('play under its cap passes with a notice, and leaves the file alone', () => {
+  const r = run(caps(9, 12), tree);
+  assert.equal(r.status, 0);
+  assert.match(r.out, /::notice.*The play count \(8\).*can go down/);
+  assert.doesNotMatch(r.out, /The total count/);
+  assert.equal(r.capAfter, caps(9, 12));
+});
+
+test('the total under its cap passes with a notice, and leaves the file alone', () => {
+  const r = run(caps(8, 13), tree);
+  assert.equal(r.status, 0);
+  assert.match(r.out, /::notice.*The total count \(12\).*can go down/);
+  assert.doesNotMatch(r.out, /The play count/);
+  assert.equal(r.capAfter, caps(8, 13));
+});
+
+test('a subpackage that grows while play shrinks fails on the total', () => {
+  const r = run(caps(8, 12), { 'a.go': four, 'advantage/a.go': four, 'advantage/b.go': four, 'advantage/deep/c.go': four });
+  assert.equal(r.status, 1);
+  assert.match(r.out, totalOver);
+  assert.doesNotMatch(r.out, playOver);
+});
+
+test('--lower writes both caps down to the counts', () => {
+  const r = run(caps(20, 30), tree, ['--lower']);
+  assert.equal(r.status, 0);
+  assert.equal(r.capAfter, caps(8, 12));
+});
+
+test('--lower writes down the one cap that is over its count', () => {
+  const play = run(caps(20, 12), tree, ['--lower']);
+  assert.equal(play.status, 0);
+  assert.equal(play.capAfter, caps(8, 12));
+  const total = run(caps(8, 30), tree, ['--lower']);
+  assert.equal(total.status, 0);
+  assert.equal(total.capAfter, caps(8, 12));
+});
+
+test('--lower never raises a cap', () => {
+  const both = run(caps(5, 5), tree, ['--lower']);
+  assert.equal(both.status, 1);
+  assert.equal(both.capAfter, caps(5, 5));
+  const play = run(caps(5, 30), tree, ['--lower']);
+  assert.equal(play.status, 1);
+  assert.equal(play.capAfter, caps(5, 12));
+  const total = run(caps(20, 5), tree, ['--lower']);
+  assert.equal(total.status, 1);
+  assert.equal(total.capAfter, caps(8, 5));
+});
+
+test('test files, generated files and testdata count for nothing in either number', () => {
+  const generated = '// Code generated by x. DO NOT EDIT.\npackage play\n';
+  const r = run(caps(8, 12), {
+    ...tree,
     'a_test.go': four,
-    'gen.go': '// Code generated by x. DO NOT EDIT.\npackage play\n',
+    'gen.go': generated,
     'testdata/x.go': four,
-    'advantage/a.go': four,
+    'advantage/a_test.go': four,
+    'advantage/gen.go': generated,
+    'advantage/testdata/x.go': four,
   });
   assert.equal(r.status, 0);
-  assert.match(r.out, /8 lines in 2 files/);
+  assert.match(r.out, /play: 8 lines in 2 files/);
+  assert.match(r.out, /below: 12 lines in 3 files/);
 });
 
-test('a missing or malformed cap file is an error, not a pass', () => {
-  assert.equal(run(null, files).status, 2);
-  assert.equal(run('lots', files).status, 2);
+test('a cap file that does not hold the two numbers is refused, not passed', () => {
+  const refused = [
+    null,
+    '',
+    '8',
+    'lots',
+    'play 8',
+    'total 12',
+    'play lots\ntotal 12',
+    'play 8\ntotal',
+    'play 8\ntotal 12\nweb 1',
+    'play 8\ntotal 12 13',
+    'play 8\nplay 9\ntotal 12',
+    'play 8\ntotal 12\ntotal 13',
+  ];
+  for (const cap of refused) {
+    const r = run(cap, tree, ['--lower']);
+    assert.equal(r.status, 2, `${cap}`);
+    assert.match(r.out, /must hold two lines, "play <lines>" and "total <lines>"/, `${cap}`);
+    if (cap !== null) assert.equal(r.capAfter, cap);
+  }
+});
+
+test('a cap file with no last newline is read to its end', () => {
+  assert.equal(run(caps(8, 12), tree, [], '').status, 0);
+});
+
+test('a cap file with CRLF line ends is refused, and the message shows the CR', () => {
+  const r = run('play 8\r\ntotal 12\r', tree);
+  assert.equal(r.status, 2);
+  assert.match(r.out, /found the line: .*play 8\\r/);
 });
 
 test('no Go file in the package is an error, not a pass', () => {
-  assert.equal(run(8, { 'a_test.go': four }).status, 2);
+  assert.equal(run(caps(8, 12), { 'a_test.go': four, 'advantage/a.go': four }).status, 2);
 });
 
-test('an unknown argument is a usage error', () => assert.equal(run(8, files, ['--raise']).status, 2));
+test('an unknown argument is a usage error', () => assert.equal(run(caps(8, 12), tree, ['--raise']).status, 2));

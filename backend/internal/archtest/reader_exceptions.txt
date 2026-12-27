@@ -76,7 +76,7 @@ internal/play/combat_damage.go (*damageFlow).rollPlainDamage flag 1
 internal/play/combat_death.go (*Service).deathSaveGates flag 1
 internal/play/combat_death.go deathSaveProto flag 1
 internal/play/combat_dismount.go (*Service).answerDismount flag 5
-internal/play/combat_dismount.go (*windowView).dismountWait flag 1
+internal/play/combat_dismount.go (*windowView).riderWait flag 1
 internal/play/combat_endturn.go (*Service).dropPendingDamageOnEnd flag 1
 internal/play/combat_endturn.go (*Service).dropPendingDamageOnEnd mint 1
 internal/play/combat_endturn.go (*Service).readEndTurnState flag 1
@@ -169,7 +169,6 @@ internal/play/combat_mount_limits.go limitMountOptions flag 1
 internal/play/combat_mount_save.go (*Service).mountSavePrompt flag 1
 internal/play/combat_mount_save.go (*Service).mountSaveView flag 1
 internal/play/combat_mount_save.go (*logEntry).fillMountSave flag 3
-internal/play/combat_mount_save.go (*windowView).mountSaveWait flag 1
 internal/play/combat_mount_save.go mountSaveHidden flag 1
 internal/play/combat_mount_save.go mountSaveHidden mint 1
 internal/play/combat_mount_save_roll.go (*Service).mountSaveOutcome role 1

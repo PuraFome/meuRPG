@@ -152,17 +152,7 @@ func (s *Service) startFlow(ctx context.Context, c *combatTx, m authz.Membership
 		AttacksBefore: who.AttacksMade, DisengagedBefore: who.Disengaged, SurgedBefore: who.ActionSurged,
 		AttackKeyBefore: conv.OrZero(who.ActionAttackKey), FlurryBefore: who.BonusAttacksLeft,
 	}
-	after := who
-	switch action.GetAction().GetEconomy() {
-	case rulesv1.ActionEconomy_ACTION_ECONOMY_BONUS_ACTION:
-		after.BonusActionUsed = true
-	case rulesv1.ActionEconomy_ACTION_ECONOMY_REACTION:
-		after.ReactionUsed = true
-	case rulesv1.ActionEconomy_ACTION_ECONOMY_FREE, rulesv1.ActionEconomy_ACTION_ECONOMY_MOVEMENT:
-		// costs no economy
-	default:
-		after.ActionUsed = true
-	}
+	after := spentEconomy(who, action.GetAction().GetEconomy())
 	if err := spendFeatureEconomy(ctx, c, after, actionKey, action.GetAction().GetEconomy()); err != nil {
 		return nil, err
 	}

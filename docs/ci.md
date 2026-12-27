@@ -231,12 +231,28 @@ It needs only `grep`, and runs in a second.
 ### The `play` size cap
 
 `backend/internal/play` is the package every session edits, so its size is capped.
-`.github/scripts/play-cap.sh` counts the lines (`wc -l`) of the hand-written, non-test Go files directly in the package (generated files and `testdata/` left out, the subpackages not counted) and fails when the count passes the number in `.github/play-cap`.
-It prints the files and the functions too, and caps neither.
+And so is the total of `play` and everything below it, so that a move to a subpackage does not hide growth.
+`.github/play-cap` holds the two numbers, one a line: `play <lines>` and `total <lines>`.
+`.github/scripts/play-cap.sh` counts the lines (`wc -l`) of the hand-written, non-test Go files (generated files and `testdata/` left out):
 
-- A lower count always passes; `.github/scripts/play-cap.sh --lower` writes the cap down to the count (it never raises it). The PR that moves logic to a subpackage lowers the cap by what it moved.
-- To go up, edit `.github/play-cap` in the same PR and say in the description why the lines cannot go to a subpackage: the reviewer sees the number change.
-- When two PRs of a train both edit the cap, the merge recounts: run `play-cap.sh` on the merged tree and write the count it prints (or `--lower`). Never add the two edits to each other.
+| Number | What it counts |
+| --- | --- |
+| `play` | The files directly in `backend/internal/play` |
+| `total` | The files of `backend/internal/play` and of every directory below it |
+
+The check fails when a count passes its number, says which one and lists the largest files of that count.
+It prints the files and the functions of each too, and caps neither.
+A file that does not hold exactly these two lines is refused.
+
+- A count under its number passes, and the check says that the number can go down; `.github/scripts/play-cap.sh --lower` writes down each number that is over its count (it never raises one).
+  Both numbers go down with each clean-up.
+  The PR that moves logic to a subpackage lowers `play` by what it moved.
+- `play` goes up by an edit of `.github/play-cap` in the same PR, and the description says why the lines cannot go to a subpackage: the reviewer sees the number change.
+- `total` goes up only in the PR that adds agreed new behaviour, by what that behaviour needs, and the description says which one.
+  A move to a subpackage does not raise it.
+  The same PR takes out as many lines as the move's border adds.
+- When two PRs of a train both edit the file, the merge recounts: run `play-cap.sh` on the merged tree and write the counts it prints (or `--lower`).
+  Never add the two edits to each other.
 - Which code moves, and the import rules of the subpackages: [Play module](architecture/play/README.md#subpackages).
 
 ### The length of a Go file

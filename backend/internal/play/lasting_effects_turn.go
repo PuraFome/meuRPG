@@ -139,6 +139,14 @@ func (s *Service) endEffectsOfLeaver(ctx context.Context, c *combatTx, cs []play
 	if err := s.effectsToCharacters(ctx, c, cs, []playdb.Combatant{who}); err != nil {
 		return err
 	}
+	return s.endRowsOfLeaver(ctx, c, cs, who)
+}
+
+// endRowsOfLeaver ends the effects a combatant's leaving (or death) takes away. What was on the
+// leaver itself just goes; what it held by concentration on others ends like any spell that ends,
+// so its consequence follows (Haste's lethargy, SRD 5.1: "when the spell ends, the target can't
+// move or take actions until after its next turn"; Heroism's temporary hit points go).
+func (s *Service) endRowsOfLeaver(ctx context.Context, c *combatTx, cs []playdb.Combatant, who playdb.Combatant) error {
 	rows, err := c.q.ListLastingEffects(ctx, c.enc.ID)
 	if err != nil {
 		return fmt.Errorf("list the effects: %w", err)
@@ -146,14 +154,6 @@ func (s *Service) endEffectsOfLeaver(ctx context.Context, c *combatTx, cs []play
 	rows = slices.DeleteFunc(rows, func(st playdb.CombatantState) bool {
 		return st.CombatantID != who.ID && (!st.Concentration || conv.OrZero(st.SourceID) != who.ID)
 	})
-	return s.endRowsOfLeaver(ctx, c, cs, rows, who)
-}
-
-// endRowsOfLeaver ends the effects a combatant's leaving (or death) takes away. What was on the
-// leaver itself just goes; what it held by concentration on others ends like any spell that ends,
-// so its consequence follows (Haste's lethargy, SRD 5.1: "when the spell ends, the target can't
-// move or take actions until after its next turn"; Heroism's temporary hit points go).
-func (s *Service) endRowsOfLeaver(ctx context.Context, c *combatTx, cs []playdb.Combatant, rows []playdb.CombatantState, who playdb.Combatant) error {
 	own := slices.DeleteFunc(slices.Clone(rows), func(st playdb.CombatantState) bool { return st.CombatantID != who.ID })
 	held := slices.DeleteFunc(slices.Clone(rows), func(st playdb.CombatantState) bool { return st.CombatantID == who.ID })
 	if err := s.endEffectRows(ctx, c, cs, own, endLeft); err != nil {
@@ -249,14 +249,7 @@ const conditionStunned = "condition:stunned"
 // endEffectsOfTheDead ends every effect on a combatant that died and those its concentration
 // held, and the character's own outside a combat.
 func (s *Service) endEffectsOfTheDead(ctx context.Context, c *combatTx, cs []playdb.Combatant, who playdb.Combatant) error {
-	rows, err := c.q.ListLastingEffects(ctx, c.enc.ID)
-	if err != nil {
-		return fmt.Errorf("list the effects: %w", err)
-	}
-	rows = slices.DeleteFunc(rows, func(st playdb.CombatantState) bool {
-		return st.CombatantID != who.ID && (!st.Concentration || conv.OrZero(st.SourceID) != who.ID)
-	})
-	if err := s.endRowsOfLeaver(ctx, c, cs, rows, who); err != nil {
+	if err := s.endRowsOfLeaver(ctx, c, cs, who); err != nil {
 		return err
 	}
 	if who.CharacterID == "" {

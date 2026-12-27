@@ -1,6 +1,7 @@
 package play
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -165,6 +166,46 @@ func TestWaitOfFreezesTheLineEachViewerReads(t *testing.T) {
 				t.Errorf("wait = %+v, want %+v", got, c.want)
 			}
 		})
+	}
+}
+
+func TestWaitOfNamesTheRiderOfAMountsWindow(t *testing.T) {
+	rider := &playdb.Combatant{Label: "Sálvia", Kind: kindPlayer}
+	owned := &playdb.Combatant{Label: "Coruja", Kind: kindCreature}
+	master := combatViewer{master: true}
+	reader := combatViewer{userID: "u"}
+	named := []string{"Sálvia"}
+	for name, c := range map[string]struct {
+		v           combatViewer
+		reactor     *playdb.Combatant
+		answers     bool
+		mountHidden bool
+		save        reaction.Wait
+		dismount    reaction.Wait
+	}{
+		"the master":                        {master, rider, false, false, reaction.Wait{Savers: named}, reaction.Wait{Reactors: named}},
+		"a player who sees both":            {reader, rider, false, false, reaction.Wait{Savers: named}, reaction.Wait{Reactors: named}},
+		"a player who does not see a mount": {reader, rider, false, true, reaction.Wait{Master: true}, reaction.Wait{Master: true}},
+		"a creature's owner":                {reader, owned, true, false, reaction.Wait{Master: true}, reaction.Wait{}},
+	} {
+		wv := &windowView{v: c.v, byID: map[string]playdb.Combatant{"m": {ID: "m", Kind: kindNPC, Hidden: c.mountHidden}}}
+		for kind, want := range map[reaction.Kind]reaction.Wait{reaction.MountSave: c.save, reaction.Dismount: c.dismount} {
+			var got reaction.Wait
+			wv.waitOf(playdb.ReactionWindow{Kind: string(kind), Trigger: []byte(`{"target":"m"}`)}, c.reactor, c.answers, &got)
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("%s, %s: wait = %+v, want %+v", name, kind, got, want)
+			}
+		}
+	}
+}
+
+func TestRecordSaveRollPassesAtTheDCOfTheSave(t *testing.T) {
+	for dc, passed := range map[int]bool{mountSaveDC: true, 15: false} {
+		ev := actionEvent{Reaction: &reactionEvent{}}
+		gate := gateResult{Roll: d20Roll{Faces: []int{12}, Total: 12}}
+		if got := recordSaveRoll(&ev, gate, 0, 0, dc); got != passed || ev.Reaction.Saved != passed {
+			t.Errorf("a 12 against %d: passed %v, saved %v; want %v", dc, got, ev.Reaction.Saved, passed)
+		}
 	}
 }
 

@@ -71,19 +71,7 @@ func (s *Service) openEffectSave(ctx context.Context, c *combatTx, group string,
 // closeEffectWindows closes the saving throws an effect row had open: it ended, or its
 // caster lost the concentration.
 func (s *Service) closeEffectWindows(ctx context.Context, c *combatTx, st playdb.CombatantState, reason string) error {
-	open, err := openWindowsOf(ctx, c)
-	if err != nil {
-		return err
-	}
-	for _, w := range open {
-		if reaction.Kind(w.Kind) != reaction.EffectSave || windowTriggerOf(w).Effect != st.ID {
-			continue
-		}
-		if _, err := s.closeWindow(ctx, c, w, windowClosed, windowReasonOf(reason), windowOutcome{}, ""); err != nil {
-			return err
-		}
-	}
-	return nil
+	return s.closeZoneSaves(ctx, c, reason, func(t windowTrigger) bool { return t.Effect == st.ID })
 }
 
 // effectDie is a die an effect adds to or takes from a roll, with the face it showed.

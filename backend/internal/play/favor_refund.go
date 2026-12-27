@@ -225,7 +225,7 @@ func (s *Service) answerRefundIn(ctx context.Context, tx pgx.Tx, h *hints, c ref
 	if c.giveBack {
 		kind = eventFavorRefunded
 	}
-	done, again, err := eventByKey(ctx, q, c.sessionID, c.key, kind, c.hash)
+	done, again, err := eventByKey(ctx, q, c.sessionID, c.key, c.hash, kind)
 	if err != nil {
 		return playdb.FavorRefundPrompt{}, err
 	}

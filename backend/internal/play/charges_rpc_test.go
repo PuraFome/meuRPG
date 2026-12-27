@@ -151,7 +151,7 @@ func (c *charged) correct(t *testing.T, u *user, key string, left int32, lost ch
 	return res.Msg, nil
 }
 
-func wantChargeBlock(t *testing.T, call string, err error, want charactersv1.CharacterBlockedReason) {
+func wantChargeBlock(t *testing.T, call string, err error, want charactersv1.CharacterBlockedReason) *charactersv1.CharacterBlocked {
 	t.Helper()
 	wantCode(t, call, err, connect.CodeFailedPrecondition)
 	var ce *connect.Error
@@ -161,11 +161,12 @@ func wantChargeBlock(t *testing.T, call string, err error, want charactersv1.Cha
 	for _, d := range ce.Details() {
 		if v, derr := d.Value(); derr == nil {
 			if b, ok := v.(*charactersv1.CharacterBlocked); ok && b.GetReason() == want {
-				return
+				return b
 			}
 		}
 	}
 	t.Fatalf("%s error = %v, want CharacterBlocked %v", call, err, want)
+	return nil
 }
 
 func wantChargesBlocked(t *testing.T, call string, err error, want playv1.ChargesBlockedReason) *playv1.ChargesBlocked {
@@ -218,9 +219,15 @@ func TestSpendingTheLastChargeLosesAScarabAndWaitsTheD20OfAWand(t *testing.T) {
 	if got.GetChargesLeft() != 0 || !got.GetLastRollPending() || got.GetLost() != charactersv1.ItemLoss_ITEM_LOSS_UNSPECIFIED {
 		t.Errorf("the wand's last charge left %v, want 0 left and the d20 pending", got)
 	}
-	got = c.mustSpend(t, c.ana, chargeScarab, 12)
-	if got.GetLost() != charactersv1.ItemLoss_ITEM_LOSS_GONE || got.GetLastRollPending() {
-		t.Errorf("the scarab's last charge left %v, want it lost at once", got)
+	key := newKey()
+	for _, try := range []string{"the last charge", "its retry"} {
+		res, err := c.spend(c.ana, chargeScarab, 12, func(r *playv1.SpendChargesRequest) { r.IdempotencyKey = key })(t)
+		if err != nil {
+			t.Fatalf("SpendCharges(), %s: error = %v", try, err)
+		}
+		if got = res.GetItem(); got.GetLost() != charactersv1.ItemLoss_ITEM_LOSS_GONE || got.GetLastRollPending() {
+			t.Errorf("the scarab after %s = %v, want it lost at once", try, got)
+		}
 	}
 	if n := c.countEvents(t, eventItemDestroyed); n != 1 {
 		t.Errorf("the session has %d item_destroyed events, want 1 (the scarab)", n)
@@ -259,7 +266,10 @@ func TestSpendChargesRefusals(t *testing.T) {
 	}
 	for _, u := range []*user{c.ana, c.master} {
 		_, err = c.spend(u, chargeLuck, 1)(t)
-		wantChargeBlock(t, "a dead character's SpendCharges", err, charactersv1.CharacterBlockedReason_CHARACTER_BLOCKED_REASON_CHARACTER_DEAD)
+		b := wantChargeBlock(t, "a dead character's SpendCharges", err, charactersv1.CharacterBlockedReason_CHARACTER_BLOCKED_REASON_CHARACTER_DEAD)
+		if b.GetCharacterId() != c.pens.GetId() {
+			t.Errorf("blocked character = %q, want Pensantus", b.GetCharacterId())
+		}
 	}
 }
 

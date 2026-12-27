@@ -261,28 +261,6 @@ func (ae answering) rerolled(ctx context.Context, h heldRoll) (heldRoll, error) 
 	return h, nil
 }
 
-// rerollReplyTo is replyTo for the reroll question: it must have been asked, and an answer already given is answered
-// again, never twice with another key.
-func (h heldRoll) rerollReplyTo(a heldReply) (heldReply, answerState, error) {
-	switch {
-	case !h.RerollAsk:
-		return a, answerOpen, connect.NewError(connect.CodeFailedPrecondition, errors.New("the roll asks no reroll question"))
-	case h.AnswerKey != nil:
-		// Resolved already: the same answer again gives the roll as it was resolved, under the key it was resolved with.
-		if *h.AnswerKey != a.key && deref(h.RerollAnswerKey) != a.key {
-			return a, answerOpen, errAnsweredAlready()
-		}
-		return heldReply{holdID: h.ID, key: *h.AnswerKey, question: askDie}, answerSettled, nil
-	case h.RerollAnswerKey != nil:
-		// Answered, and held for a question that follows: the same answer again reads the roll as it is.
-		if *h.RerollAnswerKey != a.key {
-			return a, answerOpen, connect.NewError(connect.CodeFailedPrecondition, errors.New("the reroll question was answered already"))
-		}
-		return a, answerRepeated, nil
-	}
-	return a, answerOpen, nil
-}
-
 // gateRerollAnswer applies the reroll answer: the new d20 is written in the roll first; a roller that holds a die is asked
 // about it next, on the new roll, else the roll settles (Indomitable's and Stroke of Luck's questions are looked at on
 // the new roll).

@@ -267,9 +267,10 @@ func (wv *windowView) waitOf(w playdb.ReactionWindow, reactor *playdb.Combatant,
 	case reaction.EffectSave:
 		wv.effectSaveWait(w, reactor, answers, wait)
 	case reaction.MountSave:
-		wv.mountSaveWait(w, reactor, answers, wait)
+		own := answers && reactor != nil && !isCreature(*reactor) // a creature's owner waits for the master
+		wv.riderWait(w, reactor, own, &wait.Savers, wait)
 	case reaction.Dismount:
-		wv.dismountWait(w, reactor, answers, wait)
+		wv.riderWait(w, reactor, answers, &wait.Reactors, wait)
 	case reaction.Concentration:
 		if windowTriggerOf(w).Spell == concentrationReadied && !wv.v.master && !answers { // a held spell's save is the readier's secret (RN-10)
 			wait.Master = true

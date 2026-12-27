@@ -139,9 +139,11 @@ func TestCastingOutside_ALongCastFailsWhenInterruptedAndGoesOnInACombat(t *testi
 	}
 	_, err = a.finish(t, a.master, start.GetId())
 	wantCastingBlocked(t, "FinishCast in a combat", err, playv1.CastingBlockedReason_CASTING_BLOCKED_REASON_IN_COMBAT)
+	wantRefusal(t, "FinishCast in a combat", err, connect.CodeFailedPrecondition, "the character is in a combat: the casting goes on there, and completes when the combat is over")
 	// A character in a combat casts there.
 	_, err = a.castOut(t, a.bia, a.bri, cureWounds, slotOfLevel(1), false, tor)
 	wantCastingBlocked(t, "a cast outside while in a combat", err, playv1.CastingBlockedReason_CASTING_BLOCKED_REASON_IN_COMBAT)
+	wantRefusal(t, "a cast outside while in a combat", err, connect.CodeFailedPrecondition, "the character is in a combat: cast the spell there")
 
 	// The concentration survives the combat: it ends, and the cast is still going.
 	if _, err := a.master.combat.EndEncounter(t.Context(), connect.NewRequest(&playv1.EndEncounterRequest{CampaignId: a.campaignID, EncounterId: e.GetId(), IdempotencyKey: newKey()})); err != nil {

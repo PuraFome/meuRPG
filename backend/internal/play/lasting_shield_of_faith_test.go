@@ -60,3 +60,35 @@ func TestShieldOfFaithGivesTwoArmorClassWhileTheCasterConcentrates(t *testing.T)
 		t.Errorf("the Shield of Faith card is still on Toren: %v", f)
 	}
 }
+
+// derivedState is what the effects leave on the combatant's row: its conditions, armor class, speed and what it cannot do.
+func (a *armed) derivedState(t *testing.T, label string) string {
+	t.Helper()
+	var s string
+	if err := a.h.pool.QueryRow(t.Context(), `SELECT concat_ws(' ', conditions::TEXT, effect_conditions::TEXT, own_conditions::TEXT, effect_ac_bonus, effect_ac_min,
+		effect_speed_pct, effect_speed_add_ft, effect_no_action, effect_no_reaction, effect_no_move, effect_climb) FROM combatants WHERE id = $1`, a.id(t, label)).Scan(&s); err != nil {
+		t.Fatalf("read what the effects leave on %s: %v", label, err)
+	}
+	return s
+}
+
+// The undo of a feature works out again what its effect left on the target: an armor class, with nothing
+// else of the use that does it (no heal, no temporary hit points, no zone).
+func TestTheUndoOfAFeatureTakesTheArmorClassOffTheTarget(t *testing.T) {
+	t.Parallel()
+	ward := &rulesv1.TableSpellEffect{Modifiers: []*rulesv1.TableEffectModifier{{Kind: rulesv1.TableEffectModifierKind_TABLE_EFFECT_MODIFIER_KIND_AC_BONUS, Value: 2}}}
+	self := &rulesv1.FeatureTargets{Who: rulesv1.FeatureTargetWho_FEATURE_TARGET_WHO_SELF}
+	m := newFeatureTableOf(t, []*rulesv1.TableFeature{
+		grantFeature("Guarda", "bonus_action", "", useOf(rulesv1.UseScope_USE_SCOPE_COMBAT, "1", self, &rulesv1.FeatureApplies{Effect: ward, EffectRounds: 3})),
+	})
+	e := m.fight(t)
+	before := m.derivedState(t, "Pensantus")
+	m.mustUse(t, m.ana, e, "Pensantus", "Guarda", nil)
+	if m.derivedState(t, "Pensantus") == before {
+		t.Fatalf("Guarda left nothing on Pensantus: %s", before)
+	}
+	m.undoLast(t, e)
+	if got := m.derivedState(t, "Pensantus"); got != before {
+		t.Errorf("after the undo Pensantus has %s, want %s", got, before)
+	}
+}

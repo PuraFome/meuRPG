@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -14,7 +13,6 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
-	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
@@ -25,11 +23,8 @@ const eventCharacterVitalsAdjusted = "character_vitals_adjusted"
 
 // adjustCall is what AdjustCharacterVitals reads from its request before the transaction.
 type adjustCall struct {
-	m        authz.Membership
-	charText string
-	keyText  string
-	hash     *string
-	msg      *playv1.AdjustCharacterVitalsRequest
+	keyedCall
+	msg *playv1.AdjustCharacterVitalsRequest
 }
 
 // adjustRun is what the transaction of AdjustCharacterVitals leaves for after the commit.
@@ -49,15 +44,11 @@ func readAdjustCall(ctx context.Context, msg *playv1.AdjustCharacterVitalsReques
 	if err != nil {
 		return adjustCall{}, err
 	}
-	characterID, err := uuid.Parse(msg.GetCharacterId())
+	call, err := keyedCallOf(m, msg.GetCharacterId(), msg.GetIdempotencyKey(), msg)
 	if err != nil {
-		return adjustCall{}, connect.NewError(connect.CodeNotFound, errors.New("character not found"))
+		return adjustCall{}, err
 	}
-	key, err := uuid.Parse(msg.GetIdempotencyKey())
-	if err != nil {
-		return adjustCall{}, connect.NewError(connect.CodeInvalidArgument, errors.New("idempotency_key must be a UUID"))
-	}
-	return adjustCall{m: m, charText: characterID.String(), keyText: key.String(), hash: idem.Hash(msg), msg: msg}, nil
+	return adjustCall{keyedCall: call, msg: msg}, nil
 }
 
 // AdjustCharacterVitals implements playv1connect.PlayServiceHandler: the
@@ -136,7 +127,7 @@ func retryOfCorrection(done playdb.GetSessionEventByIdempotencyKeyRow, call adju
 // change, the event, the beast form that ended, the combat that shows it, the concentration, and what it tells.
 func (s *Service) adjustWrite(ctx context.Context, tx pgx.Tx, h *hints, session playdb.GameSession, call adjustCall, run *adjustRun) error {
 	q := s.queries.WithTx(tx)
-	done, again, err := eventByKey(ctx, q, session.ID, call.keyText, eventCharacterVitalsAdjusted, call.hash)
+	done, again, err := eventByKey(ctx, q, session.ID, call.keyText, call.hash, eventCharacterVitalsAdjusted)
 	if err != nil {
 		return err
 	}
