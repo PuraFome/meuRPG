@@ -25,8 +25,8 @@
 # everything not named here, so a NEW package lands in "rest" on its own and
 # is never skipped. If a group gets too slow, move a package up.
 #
-# The play package is split by test: play-1 to play-16, each with `-run '^(TestA|TestB)$'`, and the leaktest package the
-# same way, in leak-1 to leak-10: every test builds its own world, so no test needs another to run first. The rules
+# The play package is split by test: play-1 to play-20, each with `-run '^(TestA|TestB)$'`, and the leaktest package the
+# same way, in leak-1 to leak-12: every test builds its own world, so no test needs another to run first. The rules
 # package (pure, CPU-bound under -race and coverage) is split in rules-1 to rules-3: whole, it reached the 25-minute
 # -timeout. The migrations package is split in migrations-1 to migrations-3: every test migrates its own fresh database,
 # and whole it neared the -timeout too. A package is split by adding its prefix to split_prefixes, its directory under
@@ -59,7 +59,7 @@ case_packages() {
   esac
 }
 
-# play-2 to play-16 name the same package as play-1, leak-2 to leak-10 the same as leak-1,
+# play-2 to play-20 name the same package as play-1, leak-2 to leak-12 the same as leak-1,
 # rules-2 and rules-3 the same as rules-1, and migrations-2 and migrations-3 the same as
 # migrations-1: only the first part of a split package counts here.
 named_groups="play-1 maps characters rules-1 dungeon leak-1 migrations-1"
@@ -77,8 +77,8 @@ split_path() {
 }
 split_parts() {
   case "$1" in
-    play) echo 16 ;;
-    leak) echo 10 ;;
+    play) echo 20 ;;
+    leak) echo 12 ;;
     rules) echo 3 ;;
     migrations) echo 3 ;;
     *) echo "not a split package: $1" >&2; return 1 ;;
