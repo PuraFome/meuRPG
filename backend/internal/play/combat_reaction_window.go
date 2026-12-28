@@ -88,7 +88,7 @@ type windowTrigger struct {
 	ByMaster bool `json:"by_master,omitempty"`
 	hitTerms      // of a spell attack's hit, for the effect it leaves when it goes on
 	// Rolling says the reactor's player is using the reaction and rolling its die
-	// (MarkReactionRolling): the master's clock waits longer before it passes the window.
+	// (MarkReactionRolling): the server waits longer before it passes the window.
 	Rolling bool `json:"rolling,omitempty"`
 	// Busy is what the player is busy with while Rolling: the map or the dice. A mark kept before the choice existed has none
 	// and reads as the map (busyOf).
