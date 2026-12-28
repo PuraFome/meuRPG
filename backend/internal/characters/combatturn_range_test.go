@@ -1,6 +1,7 @@
 package characters
 
 import (
+	"errors"
 	"testing"
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
@@ -116,7 +117,8 @@ func TestCheckAttackChecksTheLongRange(t *testing.T) {
 		if tc.ok != (err == nil) {
 			t.Errorf("%d/%d: err = %v, want ok = %v", tc.normal, tc.long, err, tc.ok)
 		}
-		if fe, isField := err.(*fieldError); err != nil && (!isField || fe.field != "sheet.basic.attacks[0].long_range_ft") {
+		var fe *fieldError
+		if err != nil && (!errors.As(err, &fe) || fe.field != "sheet.basic.attacks[0].long_range_ft") {
 			t.Errorf("%d/%d: err = %v, want it on long_range_ft", tc.normal, tc.long, err)
 		}
 	}
