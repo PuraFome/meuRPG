@@ -47,6 +47,7 @@ import { DuplicateDie } from '../duplicates/duplicate-die';
 import { DuplicatesState } from '../duplicates/duplicates-state';
 import { watchGroupSum } from './group-sum-follow';
 import { headingSubtitle, headingTitle } from './attack-heading';
+import { holdSecondTap } from './hold-second-tap';
 import { MultiRoll, type RollField } from '../../../../shared/multi-roll/multi-roll';
 import { SourceRows } from '../roll-mode/source-rows';
 import { RollModePicker } from '../roll-mode/roll-mode-picker';
@@ -342,7 +343,6 @@ export class AttackSheet {
     this.question.ask(this.data.held?.offer);
     watchGroupSum(s, this.api);
     watchLostFocus(s);
-    follow.holdSecondTap(this.body, () => s.stage());
     follow.watchTarget(s, this.target, this.reading, () => this.change());
     // The master answers the question for the roller: the sheet drops it (or shows the next one), so it never offers an answer that is no longer open.
     effect(() => {
@@ -408,19 +408,20 @@ export class AttackSheet {
   }
 
   /** A mouse or a finger went down on a row of the list (and no key since): its click goes on to the roll. */
-  protected pointed = false;
+  protected readonly press = holdSecondTap(() => this.s.stage());
 
   /**
-   * The click on a row's radio (the one the browser re-sends from the label carries no `detail`, so the pointer press before it is
-   * what says a mouse or a touch chose it): choose the target and go on to the roll at once. A key (Space) only selects, and Enter
-   * goes on by its own handler. The handler returns nothing: one that returns `false` cancels the click.
+   * The click on a row's radio: choose the target and go on to the roll at once, when a mouse or a touch pressed the row. Its
+   * `detail` does not say so in every browser (the one re-sent from the label carries the tap's count in some, a script's none),
+   * so the pointer press before it does. A key (Space) only selects, and Enter goes on by its own handler. The handler returns
+   * nothing: one that returns `false` cancels the click.
    */
   protected clicked(row: { readonly id: string; readonly blocked?: string }): void {
-    if (this.pointed && !row.blocked) {
+    if (this.press.pointed && !row.blocked) {
       this.pick(row.id);
       this.advance();
     }
-    this.pointed = false;
+    this.press.pointed = false;
   }
 
   protected pick(id: string): void {

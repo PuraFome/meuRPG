@@ -9,6 +9,8 @@ import {
   inject,
   Injector,
   signal,
+  untracked,
+  viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -235,6 +237,13 @@ export class FeatureWindowSheet {
   protected readonly lockWhileBusy = effect(() => this.sheet.lock(this.busy()));
   protected readonly error = signal<{ readonly lead: string; readonly rest: string } | null>(null);
   private readonly key = new ActionKey();
+  private readonly frame = viewChild.required(SheetFrame);
+  /** A refusal is written at the top of the body, which a long list may have scrolled away. */
+  protected readonly showRefusal = effect(() => {
+    if (this.error()) {
+      untracked(() => queueMicrotask(() => this.frame().scrollToTop()));
+    }
+  });
 
   /** The master's screen passes the window 30 s after its turn: the server's start, counted on the monotonic clock. */
   private readonly mono = signal(performance.now());
