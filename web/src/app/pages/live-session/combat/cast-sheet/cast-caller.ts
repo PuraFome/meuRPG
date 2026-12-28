@@ -37,6 +37,8 @@ export class CastCaller {
   /** The faces of several rays are part of the request: other faces are another cast, the same ones a retry. */
   private readonly rayKey = new ActionKey();
   private readonly before = new CastBefore();
+  /** The key of the last cast sent. */
+  private sentKey = '';
 
   constructor(
     private readonly s: CastState,
@@ -131,6 +133,9 @@ export class CastCaller {
           : die && 'rays' in die
             ? this.rayKey.keyFor([this.castKey, die, picked, this.s.reason()])
             : this.castKey;
+        if (this.dropsPicks(key)) {
+          return;
+        }
         const spend = this.host.md.fav.spend();
         const destination = this.s.teleportFt > 0 ? this.s.destination() : null;
         const rows = this.choices.distanceRows();
@@ -208,6 +213,17 @@ export class CastCaller {
         }
       },
     );
+  }
+
+  /** Another key is another cast: the sheet is no longer held by the last one and takes the list as it is now. True
+   * when that drops a pick: nothing is sent, and the sheet asks again. */
+  private dropsPicks(key: string): boolean {
+    if (key === this.sentKey) {
+      return false;
+    }
+    this.sentKey = key;
+    this.s.sent.set(false);
+    return this.choices.keepFitting();
   }
 
   /** What a cast adds to the request beyond the spell, the slot and the targets. */

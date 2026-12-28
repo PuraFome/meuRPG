@@ -45,9 +45,7 @@ import {
   castRowsOf,
   damageChoicesOf,
   damageTypeOf,
-  dartsAfterChange,
   idsWhere,
-  keptTargets,
   picksAfterTargets,
   rayRowsOf,
   reachAskOf,
@@ -59,6 +57,7 @@ import {
 } from './cast-sheet-view';
 import type { CastState } from './cast-state';
 import { CastDistances } from './cast-distances';
+import { fitCast } from './cast-fit';
 import { CastWeapon } from './cast-weapon';
 import type { SculptRow } from './sculpt-picker';
 
@@ -322,38 +321,25 @@ export class CastChoices {
     if (first) {
       s.slot.set(first);
     }
-    effect(() => this.keepFitting());
+    effect(() => void this.keepFitting());
   }
 
-  /** When the targets list or the slot changes the choice may no longer fit. */
-  private keepFitting(): void {
-    const r = this.rule();
-    const ok = new Set(
-      this.targetRows()
-        .filter((t) => !t.blocked)
-        .map((t) => t.id),
-    );
-    const kept = keptTargets(this.s.chosen(), ok, pickLimit(r));
-    if (kept) {
-      this.s.chosen.set(kept);
-      untracked(() => this.hooks.changed());
+  /** When the targets list or the slot changes the choice may no longer fit. A cast that was sent stays as it was.
+   * Says whether a pick was dropped. */
+  keepFitting(): boolean {
+    if (this.s.sent() || this.s.done()) {
+      return false;
     }
-    if (r.kind === 'darts') {
-      // Darts place themselves only on a creature within the rules: a warned one is the master's to pick.
-      const dealt = dartsAfterChange(
-        this.s.dealt(),
-        this.targetRows()
-          .filter((t) => !t.blocked && !t.warn)
-          .map((t) => t.id),
-        this.dartsTotal(),
-        !!this.s.cast(),
-        pickLimit(this.rule(), this.dartsTotal()),
-      );
-      if (dealt) {
-        this.s.dealt.set(dealt);
-        untracked(() => this.hooks.changed());
-      }
+    const fits = {
+      rows: this.targetRows(),
+      rule: this.rule(),
+      darts: () => this.dartsTotal(),
+    };
+    if (!fitCast(this.s, fits)) {
+      return false;
     }
+    untracked(() => this.hooks.changed());
+    return true;
   }
 
   /** The Sculpt Spells ids the cast sends. */

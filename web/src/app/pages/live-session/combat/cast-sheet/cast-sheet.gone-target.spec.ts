@@ -107,7 +107,12 @@ async function open(spell: 'missile' | 'ray' | 'twinned') {
     void sheet.caller.cast(die);
     await draw();
   };
-  return { el, sheet, draw, listed, deal, sent, cast, castSpell };
+  /** A cast the server answers (or refuses) at once: waited for, so the sheet is free again. */
+  const answered = async (die: unknown) => {
+    await sheet.caller.cast(die);
+    await draw();
+  };
+  return { el, sheet, answered, draw, listed, deal, sent, cast, castSpell };
 }
 
 describe('CastSheet: a target that leaves the list takes its picks with it', () => {
@@ -150,12 +155,12 @@ describe('CastSheet: a target that leaves the list takes its picks with it', () 
     t.castSpell.mockRejectedValue(new ConnectError('lost', Code.Unavailable));
     await t.deal('a', 'a', 'b');
     const first = { rays: [[5], [6], [7]] };
-    await t.cast(first);
+    await t.answered(first);
     await t.listed('b', 'c');
     expect(flat(t.el)).toContain('Alvo a');
-    await t.cast(first);
+    await t.answered(first);
     expect(t.sent(1)).toEqual(['a', 'b']);
-    await t.cast({ rays: [[8], [9], [10]] });
+    await t.answered({ rays: [[8], [9], [10]] });
     expect(t.castSpell).toHaveBeenCalledTimes(2);
     expect(flat(t.el)).not.toContain('Alvo a');
     expect(t.sheet.ch.missing()).toContain('1 de 3');

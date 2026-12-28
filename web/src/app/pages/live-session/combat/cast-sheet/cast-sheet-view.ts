@@ -327,6 +327,30 @@ export function dartsAfterChange(
   return changed ? new Map(next) : null;
 }
 
+/** The darts without those of a target the list no longer has, or `null` when all of them stand. */
+export function listedDarts(
+  dealt: ReadonlyMap<string, number>,
+  listed: ReadonlySet<string>,
+): Map<string, number> | null {
+  const kept = [...dealt].filter(([id]) => listed.has(id));
+  return kept.length === dealt.size ? null : new Map(kept);
+}
+
+/** The Metamagic picks without the creatures the list no longer has, or `null` when all of them stand. */
+export function listedPicks(p: MetamagicPicks, listed: ReadonlySet<string>): MetamagicPicks | null {
+  const keep = (id: string) => (listed.has(id) ? id : '');
+  const next = {
+    twinned: keep(p.twinned),
+    careful: p.careful.filter((id) => listed.has(id)),
+    heightened: keep(p.heightened),
+  };
+  const same =
+    next.twinned === p.twinned &&
+    next.heightened === p.heightened &&
+    next.careful.length === p.careful.length;
+  return same ? null : next;
+}
+
 /** The Metamagic picks after the targets changed: a creature no longer a target cannot stay the second target or the
  * one with disadvantage. */
 export function picksAfterTargets(p: MetamagicPicks, chosen: readonly string[]): MetamagicPicks {
