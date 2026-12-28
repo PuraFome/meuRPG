@@ -53,10 +53,7 @@ describe('CreatureOptionsState', () => {
 
   it.each([Code.Aborted, Code.Internal])('asks again after the failure %s', async (code) => {
     const state = new CreatureOptionsState();
-    const t = scripted([
-      () => Promise.reject(new ConnectError('again', code)),
-      () => answer(true),
-    ]);
+    const t = scripted([() => Promise.reject(new ConnectError('again', code)), () => answer(true)]);
     await state.load(t.client, 'c', 'e', ['w'], 1, '1:w');
     expect(state.settling()).toBe(true);
     await vi.advanceTimersByTimeAsync(1000);
