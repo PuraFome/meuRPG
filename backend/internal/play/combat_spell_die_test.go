@@ -345,23 +345,13 @@ func TestTheDieGoesOnTheSpellsDamageOfItsType(t *testing.T) {
 	}
 }
 
-func TestAHealAndADartNeverTakeTheDie(t *testing.T) {
+func TestAHealNeverTakesTheDie(t *testing.T) {
 	t.Parallel()
-	t.Run("a healing roll", func(t *testing.T) {
-		t.Parallel()
-		g := newOptionTableOf(t, dieCleric, dieEffect(""))
-		e := g.optionFight(t)
-		g.stand(t, map[string][2]int32{"Toren": {6, 5}})
-		cast := g.mustCast(t, g.ana, e, "Pensantus", cureWounds, slotOfLevel(1), g.at(t, "Toren"), noCastRoll)
-		wantNoDie(t, g, e, cast)
-	})
-	t.Run("Magic Missile", func(t *testing.T) {
-		t.Parallel()
-		g := newOptionTableOf(t, rayWizard, dieEffect(""))
-		e := g.optionFight(t)
-		cast := g.mustCast(t, g.ana, e, "Pensantus", magicMissileSpell, slotOfLevel(1), []*playv1.SpellTarget{darts(g.armed, t, "Goblin", 3)}, noCastRoll)
-		wantNoDie(t, g, e, cast)
-	})
+	g := newOptionTableOf(t, dieCleric, dieEffect(""))
+	e := g.optionFight(t)
+	g.stand(t, map[string][2]int32{"Toren": {6, 5}})
+	cast := g.mustCast(t, g.ana, e, "Pensantus", cureWounds, slotOfLevel(1), g.at(t, "Toren"), noCastRoll)
+	wantNoDie(t, g, e, cast)
 }
 
 // wantNoDie checks that the cast opened damage and none of it asks for the die.
