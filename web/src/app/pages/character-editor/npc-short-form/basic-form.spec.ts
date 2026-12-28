@@ -58,6 +58,7 @@ describe('the NPC short form', () => {
         damageBonus: 2,
         damageType: 'slashing',
         rangeFt: 0,
+        longRangeFt: 0,
       },
       {
         name: 'Arco curto',
@@ -67,6 +68,7 @@ describe('the NPC short form', () => {
         damageBonus: -1,
         damageType: 'piercing',
         rangeFt: 80,
+        longRangeFt: 320,
       },
     ],
     legacyDamage: '',
@@ -96,10 +98,66 @@ describe('the NPC short form', () => {
     expect(basicFormToValue(form).size).toBe(3);
   });
 
-  it('keeps the reach of an attack although the form has no field for it', () => {
+  it('shows the range and the long range in metres, empty for none', () => {
     const form = createBasicForm(fb());
     patchBasicForm(fb(), form, goblin);
-    expect(basicFormToValue(form).attacks[1].rangeFt).toBe(80);
+    const [sword, bow] = form.controls.attacks.controls;
+
+    expect([sword.controls.rangeM.value, sword.controls.longRangeM.value]).toEqual(['', '']);
+    expect([bow.controls.rangeM.value, bow.controls.longRangeM.value]).toEqual(['24', '96']);
+  });
+
+  it('gives back the same feet for every reach a sheet can hold', () => {
+    for (let ft = 0; ft <= 600; ft++) {
+      const attack = createAttackGroup(fb(), { name: 'A', damageType: 'fire', rangeFt: ft });
+      const form = createBasicForm(fb());
+      form.controls.attacks.push(attack);
+      expect(basicFormToValue(form).attacks[0].rangeFt).toBe(ft);
+    }
+  });
+
+  it('stores what is typed in metres as feet', () => {
+    const form = createBasicForm(fb());
+    form.controls.attacks.push(
+      createAttackGroup(fb(), { name: 'Arco longo', damageType: 'piercing' }),
+    );
+    form.controls.attacks.at(0).patchValue({ rangeM: '45', longRangeM: '180' });
+
+    expect(basicFormToValue(form).attacks[0]).toMatchObject({ rangeFt: 150, longRangeFt: 600 });
+  });
+
+  it.each([
+    ['', '', null, null],
+    ['1,5', '', null, null],
+    ['3', '', null, null],
+    ['45', '180', null, null],
+    ['181', '', 'range', null],
+    ['três', '', 'range', null],
+    ['45', '181', null, 'range'],
+    ['45', 'x', null, 'range'],
+    ['', '18', null, 'normal'],
+    ['1,5', '18', null, 'normal'],
+    ['18', '9', null, 'short'],
+  ])('checks a range of %j and a long range of %j', (rangeM, longRangeM, range, long) => {
+    const attack = createAttackGroup(fb(), { name: 'A', damageType: 'fire' });
+    // The long range first: it is checked again when the normal one changes.
+    attack.controls.longRangeM.setValue(longRangeM);
+    attack.controls.rangeM.setValue(rangeM);
+
+    expect(Object.keys(attack.controls.rangeM.errors ?? {})).toEqual(range ? [range] : []);
+    expect(Object.keys(attack.controls.longRangeM.errors ?? {})).toEqual(long ? [long] : []);
+  });
+
+  it('names a refused distance with its attack', () => {
+    const form = createBasicForm(fb());
+    form.controls.name.setValue('Arqueiro');
+    form.controls.attacks.push(createAttackGroup(fb(), { name: 'A', damageType: 'fire' }));
+    form.controls.attacks.at(0).patchValue({ rangeM: '200', longRangeM: '9' });
+
+    expect(invalidBasicFields(form).map((f) => f.label)).toEqual([
+      'Ataque 1: Distância normal',
+      'Ataque 1: Distância longa',
+    ]);
   });
 
   it('keeps the old damage text for the note, and loading twice does not stack cards', () => {

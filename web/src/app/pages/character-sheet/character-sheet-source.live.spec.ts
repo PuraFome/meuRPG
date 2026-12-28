@@ -307,6 +307,7 @@ describe('the sheet header shows alignment and XP, read from the stored FullShee
           damageBonus: 2,
           damageType: DamageType.SLASHING,
           rangeFt: 0,
+          longRangeFt: 0,
         },
       ],
       challengeRating: '',
