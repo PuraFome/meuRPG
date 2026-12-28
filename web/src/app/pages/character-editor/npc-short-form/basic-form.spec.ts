@@ -150,6 +150,24 @@ describe('the NPC short form', () => {
     expect(Object.keys(attack.controls.longRangeM.errors ?? {})).toEqual(long ? [long] : []);
   });
 
+  // A table creature's distance need not sit on a 1,5 m step (33 ft reads "9,9"): the sheet copied from it must
+  // still save its other fields, with the same feet back (#1870).
+  it('keeps a stored distance off the 1,5 m steps, and saves the same feet', () => {
+    const form = createBasicForm(fb());
+    patchBasicForm(fb(), form, {
+      ...goblin,
+      attacks: [{ ...goblin.attacks[0], rangeFt: 33, longRangeFt: 122 }],
+    });
+    form.controls.name.setValue('Goblin chefe');
+    expect(form.valid).toBe(true);
+    const [attack] = basicFormToValue(form).attacks;
+    expect([attack.rangeFt, attack.longRangeFt]).toEqual([33, 122]);
+
+    // A distance the master types still takes the steps.
+    form.controls.attacks.at(0).controls.rangeM.setValue('10');
+    expect(form.controls.attacks.at(0).controls.rangeM.errors).toEqual({ step: true });
+  });
+
   it('names a refused distance with its attack', () => {
     const form = createBasicForm(fb());
     form.controls.name.setValue('Arqueiro');
