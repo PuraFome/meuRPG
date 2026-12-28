@@ -31,6 +31,13 @@ async function open(spell: 'missile' | 'ray' | 'twinned') {
       targets: ids.map(target),
     });
   const live = signal(list(['a', 'b', 'c']));
+  /** The same list with `far` still on it, too far now. */
+  const tooFar = async (far: string) => {
+    const now = list(['a', 'b', 'c']);
+    now.targets.filter((t) => t.combatantId === far).forEach((t) => (t.tooFar = true));
+    live.set(now);
+    await draw();
+  };
   const castSpell = vi.fn((..._: unknown[]): Promise<unknown> => new Promise(() => {}));
   const data = {
     campaignId: 'c',
@@ -112,7 +119,7 @@ async function open(spell: 'missile' | 'ray' | 'twinned') {
     await sheet.caller.cast(die);
     await draw();
   };
-  return { el, sheet, answered, draw, listed, deal, sent, cast, castSpell };
+  return { el, sheet, answered, draw, tooFar, listed, deal, sent, cast, castSpell };
 }
 
 describe('CastSheet: a target that leaves the list takes its picks with it', () => {
@@ -132,6 +139,24 @@ describe('CastSheet: a target that leaves the list takes its picks with it', () 
     const t = await open('ray');
     await t.deal('a', 'a', 'b');
     await t.listed('b', 'c');
+    expect(t.sheet.ch.missing()).toContain('1 de 3');
+    await t.cast({ inApp: true });
+    expect(t.castSpell).not.toHaveBeenCalled();
+  });
+
+  it('takes back the darts of Magic Missile from a target that stays listed, too far now', async () => {
+    const t = await open('missile');
+    await t.deal('a', 'a', 'b');
+    await t.tooFar('a');
+    expect(t.sheet.ch.missing()).toContain('1 de 3');
+    await t.cast();
+    expect(t.castSpell).not.toHaveBeenCalled();
+  });
+
+  it('takes back the rays of Raio Ardente from a target that stays listed, too far now', async () => {
+    const t = await open('ray');
+    await t.deal('a', 'a', 'b');
+    await t.tooFar('a');
     expect(t.sheet.ch.missing()).toContain('1 de 3');
     await t.cast({ inApp: true });
     expect(t.castSpell).not.toHaveBeenCalled();
