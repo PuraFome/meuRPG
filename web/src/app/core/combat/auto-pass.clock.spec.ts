@@ -15,14 +15,11 @@ import { combatant, encounter, reactionWindow } from './combat-testing';
 
 // The clock of the automatic pass is the server's (`opened_at`, `open_ms`): these are the measures of the evening repairs, item 9.
 
-const ID = '0f1e2d3c-4b5a-4987-a6b5-c4d3e2f1a0b9';
+const ID = 'w1';
 const at = (iso: string, nanos = 0): Timestamp =>
   ({ seconds: BigInt(Date.parse(iso) / 1000), nanos }) as Timestamp;
-/** 2026-12-25T10:00:00.123999Z and 10:00:30.124Z, with the keys both sides derive from them. */
 const FIRST = at('2026-12-25T10:00:00Z', 123_999_000);
-const FIRST_KEY = 'f0e1d2c3-b4a5-4678-a94a-3a8eb1aafe3d';
 const SECOND = at('2026-12-25T10:00:30Z', 124_000_000);
-const SECOND_KEY = 'f0e1d2c3-b4a5-4678-a94a-3a8eb1ab49ea';
 
 const toren = combatant({ id: 't', label: 'Toren', kind: CombatantKind.PLAYER, mine: true });
 const goblin = combatant({ id: 'g', label: 'Goblin' });
@@ -46,12 +43,15 @@ function screen(state: CombatState, api: object) {
   return TestBed.runInInjectionContext(
     () =>
       new MasterAutoPass({
-        api: fakeCombatClient(api as never),
-        campaignId: () => 'c',
         encounter: () => state.shown(),
         isMaster: () => true,
-        state: () => state,
-      }),
+        // The calls are handed over too: whatever the clock is given, it sends nothing with it.
+        ...({
+          api: fakeCombatClient(api as never),
+          campaignId: () => 'c',
+          state: () => state,
+        } as object),
+      } as ConstructorParameters<typeof MasterAutoPass>[0]),
   );
 }
 
@@ -76,49 +76,53 @@ function setup(first: ReactionWindow[] = [shield()], offers: string[] = []) {
     TestBed.tick();
   };
   const wait = (seconds: number) => vi.advanceTimersByTimeAsync(seconds * 1000);
-  const passes = () => api.answerReaction.mock.calls.length;
-  const keys = () => (api.answerReaction.mock.calls as unknown[][]).map((c) => c[4]);
-  return { pass, state, api, reread, wait, passes, keys };
+  /** The calls the screen made that answer a window or an offer. */
+  const sent = () => api.answerReaction.mock.calls.length + api.skipOpportunity.mock.calls.length;
+  const left = () => pass.windowsLeft()[ID];
+  return { pass, state, reread, wait, sent, left };
 }
 
 describe('the automatic pass counts the server’s clock', () => {
   afterEach(() => vi.useRealTimers());
 
   for (const seconds of [5, 13, 20]) {
-    it(`passes at 30 s when the page reads the fight again at ${seconds} s`, async () => {
-      const { reread, wait, passes, pass } = setup();
+    it(`counts to 0 at 30 s when the page reads the fight again at ${seconds} s, and sends nothing`, async () => {
+      const { reread, wait, sent, left } = setup();
       await wait(seconds);
       reread(shield({ openMs: BigInt(seconds * 1000), unanswered: seconds >= 10 }));
-      expect(pass.windowsLeft()[ID]).toBe(30 - seconds);
+      expect(left()).toBe(30 - seconds);
       await wait(29 - seconds);
-      expect(passes()).toBe(0);
+      expect(left()).toBe(1);
       await wait(1);
-      expect(passes()).toBe(1);
+      expect(left()).toBe(0);
+      expect(sent()).toBe(0);
     });
   }
 
   for (const age of [4, 20]) {
     it(`goes on after a reload at ${age} s`, async () => {
-      const { wait, passes, pass } = setup([
+      const { wait, sent, left } = setup([
         shield({ openMs: BigInt(age * 1000), unanswered: age >= 10 }),
       ]);
-      expect(pass.windowsLeft()[ID]).toBe(30 - age);
+      expect(left()).toBe(30 - age);
       await wait(29 - age);
-      expect(passes()).toBe(0);
+      expect(left()).toBe(1);
       await wait(1);
-      expect(passes()).toBe(1);
+      expect(left()).toBe(0);
+      expect(sent()).toBe(0);
     });
   }
 
-  it('passes at once a window three minutes old when the page opens', async () => {
-    const { wait, keys } = setup([shield({ openMs: 180_000n, unanswered: true })]);
+  it('stands at 0 on a window three minutes old when the page opens', async () => {
+    const { wait, sent, left } = setup([shield({ openMs: 180_000n, unanswered: true })]);
     await wait(1);
-    expect(keys()).toEqual([FIRST_KEY]);
+    expect(left()).toBe(0);
+    expect(sent()).toBe(0);
   });
 
   for (const marked of [4, 14]) {
-    it(`waits 120 s from the mark of a die said at ${marked} s`, async () => {
-      const { reread, wait, passes } = setup();
+    it(`counts 120 s from the mark of a die said at ${marked} s`, async () => {
+      const { reread, wait, sent, left } = setup();
       await wait(marked);
       reread(
         shield({
@@ -130,62 +134,49 @@ describe('the automatic pass counts the server’s clock', () => {
         }),
       );
       await wait(119);
-      expect(passes()).toBe(0);
+      expect(left()).toBe(1);
       await wait(1);
-      expect(passes()).toBe(1);
+      expect(left()).toBe(0);
+      expect(sent()).toBe(0);
     });
   }
 
   it('counts a die marked before the window’s turn came from the turn', async () => {
-    const { pass } = setup([
+    const { left } = setup([
       shield({ openMs: 10_000n, rolling: true, waitBeganAt: FIRST, waitedMs: 50_000n }),
     ]);
-    expect(pass.windowsLeft()[ID]).toBe(110);
+    expect(left()).toBe(110);
   });
 
-  it('passes again after an undo gave the window a new start, though it never left the list', async () => {
-    const { reread, wait, keys } = setup();
+  it('counts again from the new start an undo gave the window, though it never left the list', async () => {
+    const { reread, wait, sent, left } = setup();
     await wait(30);
-    expect(keys()).toEqual([FIRST_KEY]);
+    expect(left()).toBe(0);
     reread(shield({ openedAt: SECOND }));
-    await wait(29);
-    expect(keys()).toEqual([FIRST_KEY]);
-    await wait(1);
-    expect(keys()).toEqual([FIRST_KEY, SECOND_KEY]);
-    await wait(60);
-    expect(keys()).toEqual([FIRST_KEY, SECOND_KEY]);
-  });
-
-  it('makes two tabs of the master send one pass: the same key', async () => {
-    const { state, wait, keys } = setup();
-    const other = {
-      answerReaction: vi.fn(async () => ({ encounter: encounter({ revision: 1 }) })),
-    };
-    screen(state, other);
-    TestBed.tick();
+    expect(left()).toBe(30);
     await wait(30);
-    expect(keys()).toEqual([FIRST_KEY]);
-    expect((other.answerReaction.mock.calls as unknown[][]).map((c) => c[4])).toEqual([FIRST_KEY]);
+    expect(left()).toBe(0);
+    expect(sent()).toBe(0);
   });
 
-  it('runs no clock on a window the server gave no start, and never passes it', async () => {
-    const { wait, passes, pass } = setup([shield({ openedAt: undefined })]);
+  it('runs no clock on a window the server gave no start', async () => {
+    const { wait, sent, pass } = setup([shield({ openedAt: undefined })]);
     expect(pass.windowsLeft()).toEqual({});
     await wait(150);
-    expect(passes()).toBe(0);
+    expect(sent()).toBe(0);
   });
 
-  it('counts and passes an opportunity attack from its own entry’s start', async () => {
+  it('counts an opportunity attack from its own entry’s start, and sends nothing at 0', async () => {
     const offer = shield({
       kind: ReactionKind.OPPORTUNITY,
       openMs: 20_000n,
       answerNow: true,
     });
-    const { pass, api, wait } = setup([offer], [ID]);
+    const { pass, wait, sent } = setup([offer], [ID]);
     expect(pass.offersLeft()).toEqual({ [ID]: 10 });
     expect(pass.windowsLeft()).toEqual({});
-    await wait(10);
-    expect(api.skipOpportunity).toHaveBeenCalledWith('c', 'enc', ID, FIRST_KEY);
-    expect(api.answerReaction).not.toHaveBeenCalled();
+    await wait(15);
+    expect(pass.offersLeft()).toEqual({ [ID]: 0 });
+    expect(sent()).toBe(0);
   });
 });
