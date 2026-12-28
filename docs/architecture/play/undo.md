@@ -115,12 +115,16 @@ A roll that started a turn cannot be taken back.
 ### A question let pass
 
 "Deixar passar" on a Shield, Parry or Hellish Rebuke window is a step of its own (`reaction_declined`), whoever answers it, the reactor's player or the master, and whether `AnswerReaction` or `DeclineReaction` does.
-The first "Desfazer" opens the question again: the window waits from that moment, and the hit it held waits for it with its effect taken back.
+The first "Desfazer" opens the question again: the window waits from that moment, and, for a Shield or a Parry, the hit it held waits for it with its effect taken back.
+A pass has no log line of its own: the master's newest line offers its undo (`ListCombatLog`).
 The second takes back what came before it, the attack or the damage.
 A window the server closed by itself is no step.
+A Shield or Parry asked by the replay of a held attack (after Protection) is passed and undone like any other.
 
-A pass leaves nothing to undo when it lets a held action go on (Counterspell, Cutting Words, Protection, Uncanny Dodge, Deflect Missiles, the maneuver that reduces), and so do the passes of a fall (Feather Fall, Slow Fall), a dismount, the master's check of "Sempre" and Legendary Resistance.
+A pass leaves nothing to undo when it lets a held action go on (Counterspell, Cutting Words, Protection, Uncanny Dodge, Deflect Missiles, the maneuver that reduces), and so do the passes of a fall (Feather Fall, Slow Fall), a dismount and the master's check of "Sempre".
 Their events are `reaction_answered`, as is a Shield, Parry or Hellish Rebuke pass stored with that kind: it closes the chain.
+The answer about a cast held for Legendary Resistance does not: the undo passes over it (`chainResistance`).
+The answer to a saving throw kept for the master (`legendary_save_answered`) has an undo of its own.
 
 ## What the befores hold
 

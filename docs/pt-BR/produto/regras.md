@@ -254,6 +254,7 @@ O mestre também pode corrigir à mão, a qualquer momento da sessão, PV, PV te
   Um "Ajustar" que encerra os efeitos de uma concentração fecha o "Desfazer".
   "Deixar passar" no Escudo Arcano, no Aparar ou na Repreensão Infernal é um passo próprio, respondido pelo jogador ou pelo mestre por ele: o primeiro "Desfazer" abre a pergunta de novo, e o segundo desfaz o ataque ou o dano que veio antes.
   Quando deixar passar faz seguir uma ação que esperava a resposta (uma magia, um ataque, um teste ou uma rolagem de dano), e numa queda ou numa desmontagem, não há o que desfazer.
+  A resposta sobre a Resistência Lendária numa magia que esperava por ela não é um passo: o "Desfazer" passa por ela.
 
 **Descansos** (SRD 5.1, "Resting").
 O mestre faz um descanso curto ou longo pela mesa, depois de uma confirmação que lista o que volta para cada personagem.
