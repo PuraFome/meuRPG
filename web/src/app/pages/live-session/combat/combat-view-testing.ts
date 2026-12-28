@@ -36,6 +36,8 @@ export interface Opened {
   };
   /** Closes it with a result (`next` then `complete`), as the sheet's own "Fechar" or confirm would. */
   readonly close: (result?: unknown) => void;
+  /** It was closed: by `close` above, or by the page through the ref (`close`, `dismiss`). */
+  readonly closed: boolean;
 }
 
 /** One call to the combat client: its name and the arguments it got. */
@@ -121,29 +123,34 @@ export function mountCombatView(opts: MountOptions) {
     }
   };
   const api = anyCallCombatClient(answer);
-  const record = (component: Type<unknown>, config: Opened['config'], result: Subject<unknown>) =>
-    opened.push({
+  const record = (component: Type<unknown>, config: Opened['config'], result: Subject<unknown>) => {
+    const sheet = {
       component,
       config,
-      close: (value) => {
+      closed: false,
+      close: (value?: unknown) => {
+        sheet.closed = true;
         if (value !== undefined) {
           result.next(value);
         }
         result.complete();
       },
-    });
+    };
+    opened.push(sheet);
+    return sheet;
+  };
   const dialog = {
     open: (component: Type<unknown>, config: Opened['config']) => {
       const closed = new Subject<unknown>();
-      record(component, config, closed);
-      return { afterClosed: () => closed.asObservable() };
+      const sheet = record(component, config, closed);
+      return { afterClosed: () => closed.asObservable(), close: sheet.close };
     },
   };
   const bottomSheet = {
     open: (component: Type<unknown>, config: Opened['config']) => {
       const closed = new Subject<unknown>();
-      record(component, config, closed);
-      return { afterDismissed: () => closed.asObservable() };
+      const sheet = record(component, config, closed);
+      return { afterDismissed: () => closed.asObservable(), dismiss: sheet.close };
     },
   };
   TestBed.configureTestingModule({
