@@ -86,7 +86,8 @@ test('na troca de vez com a leitura falhando, a página diz que está lendo e n�
     await waitForEncounterRevision(p, await combatRPC(m, 'EndTurn', { campaignId, encounterId: encounter.id, expectedCombatantId: encounter.currentCombatantId }));
 
     await expect(p.getByRole('heading', { name: 'Sua vez, Pensantus' })).toBeVisible();
-    await expect(p.getByText(READING)).toBeVisible();
+    await expect(p.getByRole('complementary', { name: 'Ações' }).getByText(READING)).toBeVisible();
+    await expect(p.locator('app-move-row').getByText(READING)).toBeVisible();
     await expect(p.getByText('Não é a sua vez')).toHaveCount(0);
 
     // The network answers again: the failed read is asked again by itself.
