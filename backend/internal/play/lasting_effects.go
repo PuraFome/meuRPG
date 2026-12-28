@@ -380,22 +380,15 @@ func (s *Service) dropSameSpell(ctx context.Context, c *combatTx, cs []playdb.Co
 // speed, and whether it can act and move; and the exhaustion it carries (a character's is
 // its vitals').
 func (s *Service) refreshCombatants(ctx context.Context, c *combatTx, ids ...string) error {
-	var (
-		cs      []playdb.Combatant
-		rows    []playdb.CombatantState
-		players []string // the characters whose base armor class is worked out again
-		err     error
-	)
-	read := -1
+	var players []string // the characters whose base armor class is worked out again
 	for _, id := range ids {
-		if read != len(c.endedEffects) { // what the end of an earlier target's effects took away is read again
-			read = len(c.endedEffects)
-			if cs, err = listCombatants(ctx, c); err != nil {
-				return err
-			}
-			if rows, err = c.q.ListLastingEffects(ctx, c.enc.ID); err != nil {
-				return fmt.Errorf("list the effects: %w", err)
-			}
+		cs, err := listCombatants(ctx, c) // read for each target: the end of an earlier one's effects changes them
+		if err != nil {
+			return err
+		}
+		rows, err := c.q.ListLastingEffects(ctx, c.enc.ID)
+		if err != nil {
+			return fmt.Errorf("list the effects: %w", err)
 		}
 		i := slices.IndexFunc(cs, func(o playdb.Combatant) bool { return o.ID == id })
 		if i < 0 {

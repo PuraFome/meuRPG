@@ -682,12 +682,10 @@ type Dice struct {
 	Figure string
 }
 
-// Die is the dice a table feature's option adds to one damage roll of a cast: Key is the feature, NamePT its name.
+// Die is the dice a table feature's option adds to one damage roll of a cast (Key the feature); Flat is for one roll only (Spell.AddOnce).
 type Die struct {
 	Key, NamePT, DamageType string
-	Count, Sides            int
-	// Flat is a fixed bonus kept apart from the spell's damage, for one roll of the cast (Spell.AddOnce).
-	Flat int `json:",omitempty"`
+	Count, Sides, Flat      int
 }
 
 // Spell is what a cast needs from a spell and the caster's sheet, resolved at
@@ -749,10 +747,8 @@ type Spell struct {
 	// above its own.
 	Area                bool
 	ExtraTargetPerLevel bool
-	// Picked says the caster names one creature or more, with no limit of count (rules.SpellTarget.Picked).
-	Picked bool
-	// Willing says the spell helps a willing creature and waits for one (rules.Content.ForAWillingCreature).
-	Willing bool `json:",omitempty"`
+	// Picked says the caster names creatures with no limit of count (rules.SpellTarget.Picked); Willing, that it waits for a willing one.
+	Picked, Willing bool
 	// AreaTarget says the spell's target is an area itself (Area also holds for "creatures of your choice" with no count).
 	AreaTarget bool
 	// Evocation says the spell is of the school of evocation, and Sculpts that the
