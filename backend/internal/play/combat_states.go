@@ -510,6 +510,8 @@ type conditionSource struct {
 	// combatant's turn.
 	EndsCombatantID string `json:"ends_combatant_id,omitempty"`
 	EndsPhase       string `json:"ends_phase,omitempty"`
+	// Lasts says the condition outlives the fight (combat_condition_lasting.go).
+	Lasts bool `json:"lasts,omitempty"`
 }
 
 func readConditionSources(raw []byte) []conditionSource {
@@ -648,8 +650,9 @@ func conditionSourcesFor(who playdb.Combatant, cs []playdb.Combatant, v combatVi
 	var out []*playv1.ConditionSource
 	for _, src := range readConditionSources(who.ConditionSources) {
 		source, _ := combatantByID(cs, src.SourceID)
-		if source.ID != "" && !v.sees(source) {
-			continue // what a player does not see never explains a condition (RN-10)
+		if src.Lasts || source.ID != "" && !v.sees(source) {
+			// A note for the end of the fight explains nothing in it, and what a player does not see never explains a condition (RN-10).
+			continue
 		}
 		item := &playv1.ConditionSource{
 			ConditionKey: src.Condition, SourceId: src.SourceID, SourceLabel: source.Label, EndsCombatantId: src.EndsCombatantID,

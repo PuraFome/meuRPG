@@ -418,13 +418,17 @@ func (f *creatureFlow) hitTarget(ctx context.Context, i int, t playdb.Combatant)
 }
 
 // giveCondition gives the condition of the action to a target that failed its save, unless the target
-// is immune to it or already has it. The duration is a note of the line: nothing counts the time.
+// is immune to it or already has it. Nothing counts the time: what the text says of it decides whether the condition outlives the fight.
 func (f *creatureFlow) giveCondition(ctx context.Context, t playdb.Combatant, hit *castHit) error {
 	sv := f.plan.Save
 	if sv == nil || sv.ConditionKey == "" || hit.Save == nil || hit.Save.Saved {
 		return nil
 	}
-	return f.s.giveConditionFrom(ctx, f.c, f.actor, t, sv.ConditionKey, hit)
+	if err := f.s.giveConditionFrom(ctx, f.c, f.actor, t, sv.ConditionKey, hit); err != nil {
+		return err
+	}
+	_, err := noteLasting(ctx, f.c, t.ID, sv.ConditionKey, sv.Outlasts())
+	return err
 }
 
 // seal writes the last marks of the event: the cover seen, who it is secret from, the area, the hidden

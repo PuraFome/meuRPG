@@ -17,7 +17,11 @@ The content (the catalogue of effects, with their conditions, dice and modifiers
 
 In a running combat an effect is a `combatant_states` row of kind `effect` with its clock in rounds (`ends_round`, `ends_combatant_id`, `ends_phase`); outside a combat it is a `character_effects` row with its clock in game time (`seconds_left`).
 Taking a character into a combat (`effectsToCombat`, called by `addParticipants`) or ending the combat or removing the character (`effectsToCharacters`) moves the row, with the same id, inside the transaction.
-A monster's or a creature's effects have no outside home and end with the combat.
+Only the combatants that `keepersOf` names have an outside home: a player's character, and a named NPC that stands in the fight once.
+A bestiary monster, copies of one NPC and a creature keep nothing: their rows stay with the combat, and `effectsToCombat` brings nothing into them.
+A condition that outlives the fight and has no row of its own is noted among the combatant's `condition_sources` with `lasts` (`noteLasting`, for a failed save of an attack, an action or a trap, `rules.Outlasts`), and no player reads the note.
+`keepLastingConditions` turns each noted condition the combatant still has, and petrified, into a `character_effects` row that lasts until the master ends it, when the combat ends or the character leaves.
+A condition that leaves the combatant takes its note along (`writeConditions`), and so does the undo of the trap that noted it.
 An effect in a combat names the combatant of its caster (`source_id`), which is what ends it with the caster's concentration.
 A caster who comes in after its effects gets them: the effects with no source of its active casts take its combatant, and the clock stays as it is (`linkCasters`, called by `settleJoined`).
 A cast held by concentration takes only the combatant that concentrates on its spell, and none when no combatant does; any other cast takes the first combatant of its caster (`casterCombatantOf`, also used for an effect a character brings in).
@@ -114,6 +118,7 @@ Temporary hit points, Aid's raise of the maximum, the master's correction and re
 ## Outside a combat
 
 `castCharacterEffects` writes the rows when a cast that lasts takes effect (`takeEffect`), and `closeCast` deletes the cast's rows with it (`endCharacterEffectsOfCast`).
+A `character_effects` row of a concentration that no running cast holds is deleted when a combat ends, after `keepConcentrations`, and by a rest taken with no combat open (`endUnheldConcentrations`).
 `AdvanceGameTime`, a finished long cast and `TakeRest` move game time on (`advanceGameTime`); an effect whose seconds run out is deleted, and a concentration spell whose time runs out ends (see [Casting](casting.md)).
 `checkModeOf` (scene checks, puzzle hints, trap searches, the checks and saves the master asks for) reads the character's rows when it is not a combatant (`outsideModeOf`): conditions, exhaustion, the advantage on saves, the dice (Bless, Bane) and the fixed bonuses (Pass without Trace) go in the roll, and `checkMode.shownCheck` writes the sources.
 An asked check or save keeps them as notes of the roll instead (`checkMode.effectNotes`; see [Contests](contests.md#asking-for-a-roll-the-group-check)), and `spendOnceEffects` ends a Guidance or Resistance when the roll is written.

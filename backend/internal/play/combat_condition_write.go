@@ -22,7 +22,7 @@ func writeConditions(ctx context.Context, c *combatTx, who *playdb.Combatant, li
 		return fmt.Errorf("set the conditions: %w", err)
 	}
 	who.Conditions, who.OwnConditions = list, own
-	return nil
+	return dropLasting(ctx, c, who, func(k string) bool { return !slices.Contains(list, k) })
 }
 
 // noteOwn keeps what own_conditions held before the change's first write of it, for the event's undo.

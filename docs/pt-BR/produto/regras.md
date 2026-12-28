@@ -864,7 +864,10 @@ Quem lê por que uma criatura foi ignorada está na [RN-20](#rn-20-o-que-o-jogad
 Uma magia ou o mestre põe um efeito num personagem, num NPC, numa criatura ou num monstro: uma condição com fim, um bônus ou uma penalidade nas jogadas, na classe de armadura ou na velocidade, uma ação extra, um teste de resistência que se repete (SRD 5.1, "Duration", "Conditions", "Combining Magical Effects").
 Um efeito é um registro só, que pertence ao alvo, dentro e fora de um combate.
 Um personagem que entra num combate ou sai dele leva os efeitos junto, sem cópia e sem perda.
-Os efeitos de um monstro terminam com o combate.
+O personagem de um jogador mantém seus efeitos depois de um combate, e também um NPC com nome que está no combate uma vez só.
+Os efeitos sobre um monstro do bestiário e sobre cópias de um mesmo NPC terminam com o combate, e um novo combate nunca os começa com o que um anterior deixou.
+Uma concentração que ninguém mais mantém encerra o que deixou num personagem quando um combate termina, e num descanso feito sem combate aberto.
+Uma condição que um teste falho dá por mais de um minuto, ou até uma cura, fica no personagem que mantém seus efeitos (RN-39).
 
 - **Um só tempo de jogo.** Uma rodada tem 6 segundos, dentro e fora de um combate: 1 minuto são 10 rodadas, 1 hora são 600. Fora de um combate não há relógio correndo. O tempo de jogo só anda quando o mestre o move ("Passar o tempo"), quando uma conjuração leva tempo, ou num descanso (um descanso curto é 1 hora, um descanso longo 8 horas). O cartão diz "Dura 1 minuto", nunca uma hora do dia. Entrar num combate converte os segundos que restam em rodadas inteiras, arredondando para baixo. Sair dele devolve ao tempo de jogo as rodadas que sobraram. Um efeito preso a um turno que nunca chega termina com o fim do combate. Um descanso longo encerra os efeitos que duram até um.
 - **O relógio num combate.** Um efeito termina no início ou no fim do turno que ele nomeia, e o cartão diz "Restam N rodadas". No fim de um turno, os efeitos que pedem um teste de resistência abrem uma janela de reação cada um (RN-31), o turno espera por elas, e então termina o que acaba naquele turno. No início de um turno, termina o que acaba no início, um efeito que causa dano rola esse dano uma vez para cada criatura, e abrem-se os testes de início de turno. Uma janela se fecha sozinha quando o efeito dela termina antes.
@@ -1987,6 +1990,9 @@ Testes: `combat_creature_action_test.go` em `internal/play`, `creatureaction_tes
 
 Quando o teste de uma ação de criatura (RN-38) nomeia uma condição, o alvo que falha recebe a condição, como qualquer outra (RN-22), a menos que seja imune a ela ou já a tenha.
 O SRD diz a duração ("por 1 minuto") e às vezes um novo teste no fim de cada turno do alvo; o app escreve as duas coisas na linha do registro e numa nota sob o resultado e não conta o tempo, então o mestre encerra a condição.
+A condição de um ataque ou de uma armadilha que dura mais de um minuto vira um efeito do personagem quando o combate termina, e o mestre também a encerra fora do combate; o combate seguinte a traz junto.
+O mesmo vale para uma condição que o texto só encerra com uma cura: o veneno do cão da morte e o do otyugh, a flecha da erínia, e petrificado, como quer que tenha sido dado.
+O que acaba com o que prende (um agarrão, uma teia, uma rede) e uma condição sem tempo vão embora com o combate.
 A linha do registro diz quais alvos a receberam. Um jogador lê a condição de um alvo que é dele e de um que tem um sinal que todos veem; de qualquer outro alvo, só se passou ou falhou.
 Quando uma proteção ou uma imunidade impede a condição num alvo que falhou, o resultado diz "Não teve efeito." e a linha do registro termina com "Não teve efeito no [alvo]" ("A condição não teve efeito no [alvo]" quando a ação também o feriu), para quem leria a condição; só o mestre lê o motivo, e um jogador lê as mesmas palavras para a proteção e para a imunidade.
 De um alvo que passou, ou que já tinha a condição, nada disso é escrito, e a duração e o novo teste só aparecem quando algum alvo recebeu a condição.

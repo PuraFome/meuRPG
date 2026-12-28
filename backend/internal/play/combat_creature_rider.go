@@ -169,6 +169,9 @@ func (s *Service) savingRider(ctx context.Context, c *combatTx, m authz.Membersh
 		}
 		re.ConditionKey, re.ConditionName, re.Given = sv.ConditionKey, sv.ConditionNamePT, hit.CondSet
 		re.NoEffectWhy = cmp.Or(hit.NoEffectWhy, re.NoEffectWhy) // a grapple of the same hit may have been kept off
+		if _, err := noteLasting(ctx, c, target.ID, sv.ConditionKey, sv.Outlasts()); err != nil {
+			return err
+		}
 	}
 	return nil
 }

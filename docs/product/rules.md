@@ -864,7 +864,10 @@ Who reads why a creature was passed over is in [RN-20](#rn-20-what-players-see-o
 A spell or the master puts an effect on a character, an NPC, a creature or a monster: a condition with an end, a bonus or a penalty to rolls, to armor class or to speed, an extra action, a saving throw that repeats (SRD 5.1, "Duration", "Conditions", "Combining Magical Effects").
 An effect is one record that belongs to its target, in a combat and outside it.
 A character that enters or leaves a combat takes its effects along, with no copy and no loss.
-A monster's effects end with the combat.
+A player's character keeps its effects after a fight, and so does a named NPC that stands in the fight once.
+The effects on a bestiary monster and on copies of one NPC end with the combat, and a new fight never starts them with what an earlier one left.
+A concentration that nobody holds any more ends what it left on a character when a fight ends, and at a rest taken with no combat open.
+A condition that a failed save gives for more than a minute, or until a cure, stays on a character that keeps its effects (RN-39).
 
 - **One game time.** A round is 6 seconds, in a combat and outside it: 1 minute is 10 rounds, 1 hour is 600. Outside a combat there is no running clock. Game time moves only when the master moves it ("Passar o tempo"), when a cast takes time, or on a rest (a short rest is 1 hour, a long rest 8 hours). The card says "Dura 1 minuto", never a time of the day. Entering a combat converts the remaining seconds to whole rounds, rounded down. Leaving it gives the rounds left back to game time. An effect bound to a turn that never comes after the combat ends with the combat. A long rest ends the effects that last until one.
 - **The clock in a combat.** An effect ends at the start or the end of the turn it names, and its card says "Restam N rodadas". At the end of a turn, the effects that ask a saving throw open one reaction window each (RN-31), the turn waits for them, then what ends at that turn ends. At the start of a turn, what ends at the start ends, an effect that deals damage rolls it once for each creature, and the start-of-turn saves open. A window closes by itself when its effect ends first.
@@ -1987,6 +1990,9 @@ Tests: `combat_creature_action_test.go` in `internal/play`, `creatureaction_test
 
 When the save of a creature's action (RN-38) names a condition, a target that fails it gets the condition, like any other condition (RN-22), unless it is immune to it or already has it.
 The SRD words the duration ("for 1 minute") and sometimes a new save at the end of each of the target's turns; the app writes both in the log line and in a note under the result and counts no time, so the master ends the condition.
+The condition of an attack or a trap that lasts more than a minute becomes an effect of the character when the fight ends, and the master ends it outside the combat too; the next fight brings it in.
+So does a condition that the text ends only by a cure: the death dog's and the otyugh's poison, the erinyes's arrow, and petrified however it was given.
+What ends with the hold (a grapple, a web, a net) and a condition with no time go with the fight.
 The log line says which targets got it. A player reads the condition for a target they own and for one that wears a sign everyone sees; for any other target, only the pass or fail.
 When a ward or an immunity keeps the condition off a target that failed, the result says "Não teve efeito." and the log line ends with "Não teve efeito no [alvo]" ("A condição não teve efeito no [alvo]" when the action also hurt it), to whoever would have read the condition; the master alone reads why, and a player reads the same words for a ward and for an immunity.
 A target that saved, or had the condition already, reads nothing of this, and the duration and the new save are written only when some target got the condition.

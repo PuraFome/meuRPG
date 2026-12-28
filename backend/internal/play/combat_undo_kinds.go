@@ -293,6 +293,9 @@ func (s *Service) takeBackTrap(ctx context.Context, c *combatTx, ev trapFireEven
 				return err
 			}
 		}
+		if err := dropLasting(ctx, c, &who, func(k string) bool { return slices.Contains(cc.Lasts, k) }); err != nil {
+			return err
+		}
 	}
 	if s.traps == nil || ev.ExtendsID != "" {
 		return nil // an extension never changed the trap

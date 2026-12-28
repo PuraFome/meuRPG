@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -271,6 +272,14 @@ func (s *Service) restEndsSpells(ctx context.Context, tx pgx.Tx, q *playdb.Queri
 	}
 	if err := s.advanceGameTime(ctx, ct, clamp32(minutes*secondsPerMinute, 0, 1<<30)); err != nil {
 		return err
+	}
+	// With a combat open, a character that left it may be held by a caster that fights on.
+	if _, err := q.GetOpenEncounter(ctx, session.ID); errors.Is(err, pgx.ErrNoRows) {
+		if err := s.endUnheldConcentrations(ctx, ct); err != nil {
+			return err
+		}
+	} else if err != nil {
+		return fmt.Errorf("find the open encounter: %w", err)
 	}
 	run.spellVitals = append(run.spellVitals, ct.told...)
 	return nil

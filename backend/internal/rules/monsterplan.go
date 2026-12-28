@@ -144,6 +144,8 @@ type ActionSave struct {
 	// master; nothing counts the time.
 	Duration   string
 	RepeatSave bool
+	// UntilCured says the text ends the condition only by a cure.
+	UntilCured bool
 	// OnHit says the save is the rider of an attack: asked of the target once the
 	// attack hits. Without it the action asks it of the creatures it affects.
 	OnHit bool
@@ -489,6 +491,7 @@ func (c *content) planSave(a srd51.MonsterAction, p *ActionPlan, damage []Action
 		s.ConditionNamePT = c.namePT(s.ConditionKey)
 	}
 	s.Duration, s.RepeatSave = conditionDuration(a.Desc)
+	s.UntilCured = onlyACureRe.MatchString(a.Desc)
 	if p.Attack == nil {
 		p.Kind = ActionKindSave
 		s.Damage = damage

@@ -92,6 +92,8 @@ type trapCaughtEvent struct {
 	// Conditions are the keys the trap gave; in a combat CondBefore are the
 	// combatant's conditions before, which the undo puts back (CondSet).
 	Conditions []string `json:"conditions,omitempty"`
+	// Lasts are the conditions this firing noted as outliving the fight, which the undo forgets.
+	Lasts []string `json:"lasts,omitempty"`
 	// On a map with the fog of war, Fogged says an NPC was caught and SeenBy lists the
 	// players (user IDs) who saw it then: the firing is public, the NPC's part of its
 	// line is theirs alone (combat_fog_stamp.go).
@@ -241,6 +243,9 @@ func (s *Service) fireInCombat(ctx context.Context, c *combatTx, trap maplink.Tr
 	for i, o := range outcomes {
 		cc, err := s.caughtInCombat(ctx, c, ev.PointID, caught[i], o, holdFall)
 		if err != nil {
+			return nil, err
+		}
+		if err := noteTrapLasting(ctx, c, prev.Spec.GetEffect(), &cc); err != nil {
 			return nil, err
 		}
 		ev.Caught = append(ev.Caught, cc)

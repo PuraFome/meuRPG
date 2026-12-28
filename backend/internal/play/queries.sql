@@ -2092,6 +2092,16 @@ WITH changed AS (
 )
 SELECT * FROM changed ORDER BY created_at, id;
 
+-- name: DeleteUnheldConcentrationEffects :many
+-- The effects of a concentration that no running cast holds any more. Oldest first.
+WITH changed AS (
+    DELETE FROM character_effects AS e WHERE e.campaign_id = $1 AND e.concentration AND NOT EXISTS (
+        SELECT 1 FROM spell_casts AS s
+        WHERE s.campaign_id = e.campaign_id AND s.id = e.group_id AND s.status = 'active' AND s.concentrating
+    ) RETURNING *
+)
+SELECT * FROM changed ORDER BY created_at, id;
+
 -- name: SetCharacterEffectSeconds :exec
 UPDATE character_effects SET seconds_left = $2 WHERE id = $1;
 

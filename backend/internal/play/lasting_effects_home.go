@@ -33,6 +33,30 @@ func backedByCharacter(a playdb.Combatant) bool {
 	return a.CharacterID != "" && !isCreature(a) && (a.Kind == kindPlayer || a.Kind == kindNPC)
 }
 
+// keepersOf are the combatants whose effects outlive the fight (RN-22), by id: a player's character, and a named NPC
+// that stands in the fight once. A bestiary monster and the copies of one NPC keep none. only limits it to some (a leaver).
+func (s *Service) keepersOf(ctx context.Context, c *combatTx, cs, only []playdb.Combatant) (map[string]bool, error) {
+	npcs := slices.DeleteFunc(slices.Clone(cs), func(a playdb.Combatant) bool { return !backedByCharacter(a) || a.Kind != kindNPC })
+	chars, err := s.combatCharacters(ctx, c, npcs)
+	if err != nil {
+		return nil, err
+	}
+	copies := map[string]int{}
+	for _, a := range npcs {
+		copies[a.CharacterID]++
+	}
+	out := map[string]bool{}
+	for _, a := range cs {
+		if _, asked := combatantByID(only, a.ID); only != nil && !asked {
+			continue
+		}
+		if backedByCharacter(a) && (a.Kind == kindPlayer || copies[a.CharacterID] == 1 && !chars[a.CharacterID].CombatOnly) {
+			out[a.ID] = true
+		}
+	}
+	return out, nil
+}
+
 // castCharacterEffects puts the effect of a spell that lasts on the characters it was cast
 // on, outside a combat. The duration is the spell's, in game time; the caster's concentration
 // holds it. A spell that asks a saving throw has none here: the master adds it where it took hold.
@@ -190,6 +214,26 @@ func (s *Service) endCharacterEffectsOfCast(ctx context.Context, c *combatTx, ca
 	return s.syncArmorBase(ctx, c, touched...)
 }
 
+// endUnheldConcentrations ends what a concentration left on the characters when no running cast holds it any more
+// (SRD 5.1, "Concentration"): a monster's or a creature's, for which no cast outlives the fight. Run it only with no combat
+// open, when every concentration that goes on has its cast.
+func (s *Service) endUnheldConcentrations(ctx context.Context, c *combatTx) error {
+	rows, err := c.q.DeleteUnheldConcentrationEffects(ctx, c.session.CampaignID)
+	if err != nil {
+		return fmt.Errorf("end the effects nobody concentrates on: %w", err)
+	}
+	gone := characterEffects(rows)
+	c.news().effectsTold(gone...)
+	var touched []string
+	for _, r := range gone {
+		touched = append(touched, r.CharacterID)
+	}
+	if err := s.afterCharacterEffectsGone(ctx, c, gone, ""); err != nil {
+		return err
+	}
+	return s.syncArmorBase(ctx, c, touched...)
+}
+
 // refreshIn works out again the combatants that lost effects, telling the combat's streams when the change is not that combat's.
 func (s *Service) refreshIn(ctx context.Context, c *combatTx, encounterID string, ids []string) error {
 	enc, err := c.q.GetEncounterByID(ctx, encounterID)
@@ -307,8 +351,12 @@ func (s *Service) effectsToCombat(ctx context.Context, c *combatTx, all, added [
 	if err != nil {
 		return err
 	}
+	keeps, err := s.keepersOf(ctx, c, all, nil)
+	if err != nil {
+		return err
+	}
 	for _, r := range rows {
-		i := slices.IndexFunc(added, func(a playdb.Combatant) bool { return a.CharacterID == r.CharacterID && backedByCharacter(a) })
+		i := slices.IndexFunc(added, func(a playdb.Combatant) bool { return a.CharacterID == r.CharacterID && keeps[a.ID] })
 		if i < 0 {
 			continue
 		}
@@ -381,21 +429,30 @@ func (s *Service) effectsToCharacters(ctx context.Context, c *combatTx, cs, only
 	return s.effectRowsToCharacters(ctx, c, cs, only)
 }
 
-// effectRowsToCharacters is the effects half of effectsToCharacters: the rows of the combatants
-// backed by a character (only limits it to some) go back to game time. A character taken out of
-// a combat in setup takes this path without its die, which stays with the inspiration rules.
+// effectRowsToCharacters is the effects half of effectsToCharacters: the rows of the combatants that keep their effects
+// (only limits it to some) go back to game time, and then the conditions that last past the fight. A character taken out
+// of a combat in setup takes this path without its die, which stays with the inspiration rules.
 func (s *Service) effectRowsToCharacters(ctx context.Context, c *combatTx, cs, only []playdb.Combatant) error {
 	rows, err := c.q.ListLastingEffects(ctx, c.enc.ID)
 	if err != nil {
 		return fmt.Errorf("list the effects: %w", err)
 	}
+	keeps, err := s.keepersOf(ctx, c, cs, only)
+	if err != nil {
+		return err
+	}
 	for _, st := range rows {
-		i := slices.IndexFunc(cs, func(a playdb.Combatant) bool { return a.ID == st.CombatantID })
-		if i < 0 || !backedByCharacter(cs[i]) || (only != nil && !slices.ContainsFunc(only, func(a playdb.Combatant) bool { return a.ID == st.CombatantID })) {
-			continue
+		if who, ok := combatantByID(cs, st.CombatantID); ok && keeps[who.ID] {
+			if err := s.giveBackOrDrop(ctx, c, cs, who, st); err != nil {
+				return err
+			}
 		}
-		if err := s.giveBackOrDrop(ctx, c, cs, cs[i], st); err != nil {
-			return err
+	}
+	for _, who := range cs {
+		if keeps[who.ID] {
+			if err := s.keepLastingConditions(ctx, c, who); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
