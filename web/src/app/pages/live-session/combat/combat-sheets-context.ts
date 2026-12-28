@@ -24,6 +24,7 @@ import type { SearchSkills } from '../../../core/traps/trap-search';
 import { type ThrownAttack } from './attack-sheet/attack-sheet-data';
 import type { AttackSheetData } from './attack-sheet/attack-sheet-types';
 import { type CastMapData } from './cast-sheet/cast-sheet';
+import { fightOn } from '../../../shared/sheet/fight-sheets';
 import type { TargetFlow } from './target-mode/target-flow';
 import type { ZoneMoveSheetData } from './zone-move/zone-move-sheet';
 
@@ -92,6 +93,12 @@ export interface CombatSheetsContext {
   /** The calls that answer with the combat (a use of a feature that asks nothing is made at once) and the note of the turn it leaves. */
   readonly calls: Pick<CombatCalls, 'run'>;
   readonly note: (text: string) => void;
+}
+
+/** For a sheet that reads before it opens: whether the fight it was asked in is still on screen (#2012). */
+export function sameFight(ctx: CombatSheetsContext): () => boolean {
+  const asked = fightOn(ctx.encounter());
+  return () => fightOn(ctx.encounter()) === asked;
 }
 
 /** The NPC of the card that casts from its card, and what runs when its sheet closes. */

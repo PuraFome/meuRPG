@@ -37,6 +37,7 @@ import {
   isPlaced,
   liveOptionsOf,
   readingOptionsOf,
+  sameFight,
   zoneMoverOf,
 } from './combat-sheets-context';
 import { OpportunitySheets } from './opportunity-sheets';
@@ -94,13 +95,14 @@ export class CombatSheets {
     }
     // The player's own attack on a turn: the target is tapped on the map first (C7-04); any other opens the sheet at once.
     // The list read while the person picks is the one the sheet opens with.
+    const same = sameFight(this.ctx);
     if (
       aimsOnMap(req) &&
-      this.ctx
-        .target?.()
-        ?.attack(data, (target) =>
-          this.openAttack(req, attackNow(this.ctx, req, this.onHeld) ?? data, target),
-        )
+      this.ctx.target?.()?.attack(data, (target) => {
+        if (same()) {
+          this.openAttack(req, attackNow(this.ctx, req, this.onHeld) ?? data, target);
+        }
+      })
     ) {
       return;
     }
@@ -132,16 +134,21 @@ export class CombatSheets {
   async cast(ref: string): Promise<void> {
     const { key, grantedBy } = splitCastRef(ref);
     const spell = optionOfRef(this.ctx.options()?.options?.spells ?? [], ref);
+    const same = sameFight(this.ctx);
     // A summoning spell (the classes' or a feature's) and Revivificar have their own sheets.
-    if (spell?.spell && (await this.isSummon(key, grantedBy))) {
-      this.summon(key, spell.spell.namePt || spell.spell.name);
+    const summons = !!spell?.spell && (await this.isSummon(key, grantedBy));
+    if (!same()) {
+      return;
+    }
+    if (summons) {
+      this.summon(key, spell!.spell!.namePt || spell!.spell!.name);
       return;
     }
     if (grantedBy === '' && isRevivify(key)) {
       this.revivify();
       return;
     }
-    if (!(await this.castOnMap(ref))) {
+    if (!(await this.castOnMap(ref)) && same()) {
       this.castSheet(ref);
     }
   }
@@ -176,10 +183,16 @@ export class CombatSheets {
     if (!flow || !data) {
       return false;
     }
+    const same = sameFight(this.ctx);
     const details = await this.ctx.catalog.details(this.ctx.campaignId(), key);
-    return flow.cast(data, spellKind(key, details ?? null), (preset) =>
-      this.castSheet(ref, undefined, preset ?? undefined),
-    );
+    if (!same()) {
+      return true;
+    }
+    return flow.cast(data, spellKind(key, details ?? null), (preset) => {
+      if (same()) {
+        this.castSheet(ref, undefined, preset ?? undefined);
+      }
+    });
   }
 
   /** Revivificar has its own sheet (who died nearby, the diamonds, the result), not the target picker. */

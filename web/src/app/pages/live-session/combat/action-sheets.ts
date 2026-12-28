@@ -32,7 +32,7 @@ import { readyChoices } from '../../../core/combat/ready-choices';
 import { ActionKey } from '../../../core/connect/idempotency';
 import { openBardicInspiration, openFlexibleCasting, openLayOnHands } from './resource-sheets';
 import { SpendSheet, type SpendSheetData } from './theatre/spend-sheet';
-import type { CombatSheetsContext } from './combat-sheets-context';
+import { type CombatSheetsContext, sameFight } from './combat-sheets-context';
 import { combatSubject, RULE_CANCELLED } from '../../../core/combat/rule-warning';
 import { MasterWarning } from '../../../shared/rule-warning/master-warning';
 import { inject } from '@angular/core';
@@ -277,6 +277,7 @@ export class ActionSheets {
     // The sheet opens after the reads, so a second tap before they end would open a second one.
     this.readyOpening = true;
     const campaignId = this.ctx.campaignId();
+    const same = sameFight(this.ctx);
     let choices: Awaited<ReturnType<typeof readyChoices>>;
     try {
       choices = await readyChoices(options.options.spells, {
@@ -290,6 +291,9 @@ export class ActionSheets {
       });
     } finally {
       this.readyOpening = false;
+    }
+    if (!same()) {
+      return;
     }
     const data: ReadySheetData = {
       campaignId: this.ctx.campaignId(),

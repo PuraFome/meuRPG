@@ -11,9 +11,8 @@ import {
   viewChild,
   viewChildren,
 } from '@angular/core';
-import { MatBottomSheet } from '@angular/material/bottom-sheet';
+import { FightSheets } from '../../../../shared/sheet/fight-sheets';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
@@ -172,8 +171,8 @@ export class CastSheet {
   private readonly lazyInjector = inject(Injector);
   private readonly animator = inject(RollAnimator);
   private readonly catalog = inject(SpellCatalog);
-  private readonly dialog = inject(MatDialog);
-  private readonly bottomSheet = inject(MatBottomSheet);
+  private readonly dialog = inject(FightSheets).dialog;
+  private readonly bottomSheet = inject(FightSheets).bottomSheet;
   private readonly sheet = injectSheet<CastSheetData, boolean>();
   protected readonly data = this.sheet.data;
   protected readonly inSheet = this.sheet.inSheet;

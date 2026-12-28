@@ -1,3 +1,4 @@
+import { NEVER } from 'rxjs';
 // `cast-sheet.ts` off the happy path: the page before the combat is read, what "Conjurar" waits for, the targets and darts
 // that follow the slot, the result's notes, the damage still to roll, and the questions a cast can answer with. It reads
 // the sheet through its protected members, as the specs next to this one do.
@@ -1266,7 +1267,14 @@ describe('CastSheet: the told attack and the closed cast', () => {
 
 describe('CastSheet: the description of the spell', () => {
   it('loads the description for the dialog, and fails when the details are gone', async () => {
-    const dialog = { open: vi.fn() };
+    const dialog = {
+      open: vi.fn(
+        (
+          _component: unknown,
+          _config?: { data: { namePt: string; load(): Promise<unknown> } },
+        ) => ({ afterClosed: () => NEVER }),
+      ),
+    };
     TestBed.resetTestingModule();
     const first = await openWithDialog(dialog, {
       spell: { level: 1, key: 'spell:x' },

@@ -10,9 +10,8 @@ import {
   untracked,
   output,
 } from '@angular/core';
-import { MatBottomSheet } from '@angular/material/bottom-sheet';
+import { FightSheets } from '../../../../shared/sheet/fight-sheets';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 
 import type { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
@@ -156,8 +155,8 @@ let nextId = 0;
 })
 export class ContestMaster {
   private readonly api = inject(ContestClient);
-  private readonly dialog = inject(MatDialog);
-  private readonly bottomSheet = inject(MatBottomSheet);
+  private readonly dialog = inject(FightSheets).dialog;
+  private readonly bottomSheet = inject(FightSheets).bottomSheet;
   private readonly keys = new ActionKey();
 
   readonly encounter = input.required<Encounter | null>();

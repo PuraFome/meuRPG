@@ -12,9 +12,10 @@ import {
   input,
   output,
   signal,
+  DestroyRef,
+  untracked,
 } from '@angular/core';
-import { MatBottomSheet } from '@angular/material/bottom-sheet';
-import { MatDialog } from '@angular/material/dialog';
+import { FightSheets, fightOn } from '../../../shared/sheet/fight-sheets';
 import type { DiceMode, DicePreference } from '../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import { CombatClient } from '../../../core/combat/combat-client';
 import { CombatUndone } from '../../../core/combat/combat-undone';
@@ -72,10 +73,12 @@ export abstract class CombatViewStateDirective {
   protected readonly roster = inject(RosterClient);
   protected readonly maps = inject(MapsClient);
   protected readonly catalog = inject(SpellCatalog);
-  protected readonly dialog = inject(MatDialog);
+  /** The sheets of the fight on screen open through it, and close with that fight (#2012). */
+  private readonly fightSheets = inject(FightSheets);
+  protected readonly dialog = this.fightSheets.dialog;
   protected readonly creaturesApi = inject(CreaturesClient);
   protected readonly tableRules = inject(TableRulesClient);
-  protected readonly bottomSheet = inject(MatBottomSheet);
+  protected readonly bottomSheet = this.fightSheets.bottomSheet;
   protected readonly turnAlert = inject(TurnAlert);
   protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly injector = inject(Injector);
@@ -173,6 +176,14 @@ export abstract class CombatViewStateDirective {
     this.state().saves.set(spellSavesOf(this.log.rounds()));
   });
   protected readonly encounter = computed(() => this.state().shown());
+  constructor() {
+    effect(() => {
+      const fight = fightOn(this.encounter());
+      untracked(() => this.fightSheets.show(fight));
+    });
+    inject(DestroyRef).onDestroy(() => this.fightSheets.show(''));
+  }
+
   /** The fight is on a map with no fog: the light does not count, and the master's roll mode picker says so. */
   private readonly combatFog = inject(CombatFog);
   protected readonly noFog = effect((onCleanup) => {

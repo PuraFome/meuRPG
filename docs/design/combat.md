@@ -131,6 +131,12 @@ On a player character's turn the master's "Turno" leads with that character's ca
 
 A player's screen says only their own character's surprise: no walker, "Mover" or metres left, and no other creature is marked.
 
+**The sheets of a fight** (attack, cast, table action, reaction and the rest, the player's and the master's, `shared/sheet/fight-sheets.ts`):
+
+- One closes when its fight ends or another fight is on screen, also with an answer on its way; the answer, when it arrives, opens nothing, and the result is in the log.
+- A change inside the same fight closes none.
+- The log, the XP and the highlights are not sheets of a turn and stay.
+
 ### What the chosen attack asks
 
 Under the NPC card's attack list, only for the chosen attack and only when its stat block asks something (`attack-figure/attack-figure.ts`, [RN-42](../product/rules.md#rn-42-a-monster-attack-with-several-damage-parts)). The server says the figures, the one in force and the app's pick; the page writes them.
