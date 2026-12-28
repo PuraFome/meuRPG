@@ -1,3 +1,19 @@
+import { Code, ConnectError } from '@connectrpc/connect';
+
+/** The refusals the same question cannot change: after one, nothing is asked until the combat changes. */
+const FINAL: ReadonlySet<Code> = new Set([
+  Code.NotFound,
+  Code.PermissionDenied,
+  Code.Unauthenticated,
+  Code.FailedPrecondition,
+  Code.InvalidArgument,
+]);
+
+/** A failed read worth asking again. */
+export function askAgain(err: unknown): boolean {
+  return !FINAL.has(ConnectError.from(err).code);
+}
+
 const FIRST_MS = 1000;
 const LONGEST_MS = 30_000;
 

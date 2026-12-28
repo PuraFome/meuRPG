@@ -14,6 +14,7 @@ export type CombatMasterNpcReads = Pick<
   | 'contest'
   | 'laptop'
   | 'npcCardOn'
+  | 'turn'
   | 'offers'
   | 'options'
   | 'rage'

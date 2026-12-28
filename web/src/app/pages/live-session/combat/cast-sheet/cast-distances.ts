@@ -2,7 +2,7 @@ import { type Signal, computed, effect, untracked } from '@angular/core';
 
 import type { AttackDistance } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { SpellRangeKind } from '../../../../../gen/meurpg/rules/v1/rules_pb';
-import { type DistanceList, followDistances } from '../../../../core/combat/live-distances';
+import { type DistanceList, followList } from '../../../../core/combat/live-distances';
 import { type DistanceRow, distanceLineId, distanceRow } from '../../../../core/combat/reach-mark';
 import type { CastState } from './cast-state';
 
@@ -59,7 +59,7 @@ export class CastDistances {
       readonly changed: () => void;
     },
   ) {
-    this.far = followDistances(
+    this.far = followList(
       { targets: s.data.targets?.targets ?? [], distances: s.data.targets?.distances ?? [] },
       () => (s.sent() || s.done() ? undefined : s.data.liveTargets?.()),
     );

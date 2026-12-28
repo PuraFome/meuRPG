@@ -86,6 +86,8 @@ export class CreatureBlock {
   readonly creature = input.required<Combatant>();
   /** Its options (`GetTurnOptions`); `null` until they are read. */
   readonly options = input<GetTurnOptionsResponse | null>(null);
+  /** They could not be read (`CreatureOptionsState.unread`). */
+  readonly unread = input(false);
   /** It may act now (its part of the turn is running). */
   readonly acting = input(false);
   /** Part of a joint turn of two or more: the state pill says whether its part ended. */

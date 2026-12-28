@@ -130,6 +130,8 @@
       [actingFor]="who.label"
       [creatureAttacksLeft]="r.creatureAttacksLeft(ct)"
       [creatureSettling]="r.creatureOptions.settling()"
+      [creatureUnread]="r.creatureOptions.unread().has(ct.members[0].id)"
+      [unread]="r.turn.unread()"
       [turn]="r.turnKey()"
       [settling]="r.turn.settling()"
       (asked)="r.partAsking.set($event)"

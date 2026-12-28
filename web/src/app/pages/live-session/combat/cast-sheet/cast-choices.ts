@@ -306,7 +306,7 @@ export class CastChoices {
     this.metaOptions = s.data.metamagic ?? [];
     this.sorceryPoints = s.data.sorceryPoints ?? null;
     this.sculptOffered = s.data.sculptSpells ?? false;
-    this.weapon = new CastWeapon(s);
+    this.weapon = new CastWeapon(s, () => this.far().targets);
     this.reach = new CastDistances(s, {
       kind: () => this.kind(),
       aimed: (id) => this.aimed().includes(id),

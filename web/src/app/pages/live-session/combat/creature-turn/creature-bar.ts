@@ -33,6 +33,7 @@ import { EndTurn } from '../turn-panel/end-turn';
           [stillToMake]="stillToMake()"
           [surprised]="surprised()"
           [settling]="settling()"
+          [unread]="unread()"
           [busy]="busy()"
           [waiting]="waiting()"
           [block]="true"
@@ -53,7 +54,7 @@ import { EndTurn } from '../turn-panel/end-turn';
           (endPart)="endPart.emit()"
         />
       } @else {
-        <app-end-turn [own]="tab().members[0]" [attacksLeft]="creatureAttacksLeft()" [settling]="creatureSettling()" [label]="label()" [busy]="busy()" [waiting]="waiting()" [block]="true" (endTurn)="endPart.emit()" />
+        <app-end-turn [own]="tab().members[0]" [attacksLeft]="creatureAttacksLeft()" [settling]="creatureSettling()" [unread]="creatureUnread()" [label]="label()" [busy]="busy()" [waiting]="waiting()" [block]="true" (endTurn)="endPart.emit()" />
       }
     }
   `,
@@ -92,6 +93,9 @@ export class CreatureBar {
   /** The attacks left in the routine of the tab's one creature, and its options being read again. */
   readonly creatureAttacksLeft = input(0);
   readonly creatureSettling = input(false);
+  /** The options could not be read (`EndTurn.unread`): the owner's, and the one creature's. */
+  readonly unread = input(false);
+  readonly creatureUnread = input(false);
   /** The turn on screen: a confirmation that waits does not outlive it (`EndPart.turn`). */
   readonly turn = input('');
   readonly endOwnTurn = output<void>();

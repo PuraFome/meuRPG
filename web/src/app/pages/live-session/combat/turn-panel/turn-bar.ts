@@ -35,7 +35,7 @@ import { EndTurn } from './end-turn';
           @if (waiting() && !masterWait()) {
             <p class="what">{{ waiting() }}: a vez continua quando responderem.</p>
           }
-          <app-end-turn class="row__end" [block]="true" [filled]="true" [own]="me" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="optionsSettling()" [busy]="busy()" [waiting]="waiting()" [label]="surprised() ? 'Passar o turno' : 'Encerrar turno'" [surprised]="surprised()" (endTurn)="endTurn.emit()" />
+          <app-end-turn class="row__end" [block]="true" [filled]="true" [own]="me" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="optionsSettling()" [unread]="optionsUnread()" [busy]="busy()" [waiting]="waiting()" [label]="surprised() ? 'Passar o turno' : 'Encerrar turno'" [surprised]="surprised()" (endTurn)="endTurn.emit()" />
         </div>
       }
     }
@@ -106,6 +106,7 @@ export class TurnBar {
   readonly stillToMake = input('');
   /** The turn's options are being read again after a change: "Encerrar turno" and "Encerrar a minha parte" wait for them (`EndTurn.settling`, `EndPart.settling`). */
   readonly optionsSettling = input(false);
+  readonly optionsUnread = input(false);
   /** The turn on screen: a confirmation that waits does not outlive it. */
   readonly turn = input('');
   /** An opportunity attack waits for an answer: the list of what is left and the end button say so instead. */

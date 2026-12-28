@@ -164,6 +164,7 @@ export class NpcCard {
   /** The one on turn (a player's character too: only its pending damage). */
   readonly subject = input.required<Combatant>();
   readonly options = input<GetTurnOptionsResponse | null>(null);
+  readonly unread = input(false);
   readonly state = input.required<CombatState>();
   /** The card has its own accent frame (the theatre's, in the middle of the page); inside the rail it is bare. */
   readonly framed = input(true);

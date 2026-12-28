@@ -8,6 +8,7 @@ import {
 } from '../../../../core/combat/combat-client-types';
 import { CastBefore, CastHeld } from '../../../../core/combat/cast-wait';
 import { ActionKey, newKey } from '../../../../core/connect/idempotency';
+import { HeldRollAsked } from '../../../../core/held-rolls/held-roll-offer';
 import { combatSubject, RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import { releaseRefusal } from '../../../../core/combat/release-text';
 import { windowClosedRefusal } from '../../../../core/combat/release-watch';
@@ -183,8 +184,8 @@ export class CastCaller {
         this.show(res.encounter, res.cast);
       },
       (err) => {
-        // A lost answer keeps the sheet as it was sent: sent again, it is the same cast.
-        this.s.sent.set(answerLost(err));
+        // A lost answer keeps the sheet as it was sent: sent again, it is the same cast. A held one was sent.
+        this.s.sent.set(answerLost(err) || err instanceof HeldRollAsked);
         if (isDuplicateRefusal(err)) {
           void this.host.duplicates.refused(err, this.host.api);
         }

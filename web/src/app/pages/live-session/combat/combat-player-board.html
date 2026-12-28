@@ -63,6 +63,7 @@
           [grappled]="r.contestFacts()?.grappled === true"
           [locked]="r.waiting()?.title ?? ''"
           [drag]="r.laptop() && !!me.placed"
+          [reading]="r.turn.awaiting()"
         />
       }
     </app-combat-map-card>
@@ -106,6 +107,8 @@
       [ownerTurn]="r.myTurn() && !r.ownDown() ? r.own() : null"
       [creatureAttacksLeft]="r.creatureAttacksLeft(ct)"
       [creatureSettling]="r.creatureOptions.settling()"
+      [creatureUnread]="r.creatureOptions.unread().has(ct.members[0].id)"
+      [unread]="r.turn.unread()"
       [turn]="r.turnKey()"
       [attacksLeft]="r.attacksLeft()"
       [stillToMake]="r.stillToMake()"
@@ -125,6 +128,7 @@
       [attacksLeft]="r.attacksLeft()"
       [stillToMake]="r.stillToMake()"
       [optionsSettling]="r.turn.settling()"
+      [optionsUnread]="r.turn.unread()"
       [turn]="r.turnKey()"
       [busy]="r.busy()"
       [waiting]="r.waiting()?.title ?? ''"

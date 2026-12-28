@@ -18,12 +18,16 @@ import { moveLine } from '../../../../core/combat/move-line';
   template: `
     <mat-icon class="row__icon" aria-hidden="true">directions_walk</mat-icon>
     <div class="row__text" role="status">
-      <span class="row__line"
-        ><b>{{ line().lead }}</b
-        >@if (line().rest) { · {{ line().rest }} }@if (drag()) { · arraste o seu token no mapa }</span
-      >
-      @if (!drag()) {
-        <span class="row__bar" aria-hidden="true"><span class="row__fill" [style.width.%]="line().percent"></span></span>
+      @if (reading()) {
+        <span class="row__line">Lendo as suas opções…</span>
+      } @else {
+        <span class="row__line"
+          ><b>{{ line().lead }}</b
+          >@if (line().rest) { · {{ line().rest }} }@if (drag()) { · arraste o seu token no mapa }</span
+        >
+        @if (!drag()) {
+          <span class="row__bar" aria-hidden="true"><span class="row__fill" [style.width.%]="line().percent"></span></span>
+        }
       }
       @if (locked() && !masterWait()) {
         <span class="row__why"><mat-icon aria-hidden="true">block</mat-icon>{{ locked() }}</span>
@@ -39,6 +43,8 @@ export class MoveRow {
   readonly locked = input('');
   /** The token can be dragged on the map: the row says so, and has no bar. */
   readonly drag = input(false);
+  /** The turn's options are on the way: what is left is not said yet (a grappled creature has no movement). */
+  readonly reading = input(false);
 
   protected readonly line = computed(() => moveLine(this.own(), this.grappled()));
   /** The wait is the master's: the turn card says it once, so the row does not. */

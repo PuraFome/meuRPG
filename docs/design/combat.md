@@ -28,8 +28,12 @@ The browser draws what the server sends (reach from `GetMoveOptions`, totals, ve
   The end of one creature's turn does the same, and with an attack of its action unused it asks first and names it. The bar's height is kept in the page's `scroll-padding-bottom` (`keepClear`), so a focused field is never under it.
 - **Options being read:** what comes from the turn's options reads as loading until this turn's come: the attacks, the spells, and what is left of the action and the movement.
   "Sua vez" stays, as it comes from the combat.
-  A read whose answer is lost is asked again, and the page stays loading meanwhile.
-  A refused read ends the wait with no options.
+  The movement row under the map waits the same way.
+  A failed read is asked again, and the page stays loading meanwhile.
+  A refusal that the same question cannot change (`NotFound`, `PermissionDenied`, `Unauthenticated`, `FailedPrecondition`, `InvalidArgument`) is not asked again until the combat changes.
+  What was read in the same turn then stays on screen.
+  Where nothing was read, the actions, the creature's block and the NPC's card say "Não deu para ler as opções.".
+  "Encerrar turno" then asks "Encerrar turno?" (with the button's own words) where the used action would have ended the turn at once.
   "Este combatente não tem ataques na ficha." is said only of an answer that has none.
 - **Layout:** the DOM reads turn card, notes, actions, order strip, map, log, vitals and the bar (the keyboard order); under 1024 px the map comes first on the screen (`order`), then the card and the tabs; on a phone the map is a wide window of about 160 px (354 px wide, `turnWindow`) around the player's token and the creatures near it, so the turn card and the tabs start on the first screen ("Ver mapa" has the whole map; choosing a target grows it to about 340 px). From 1024 px the turn bar is the first row and sticks under the page's bars (the card's host is `display: contents`, so the page's column is its room; its height is kept in `scroll-padding-top`): the round, the token, the title and "Encerrar turno" on one row. Below it, from 1280 px, three columns: "Ordem" (words for everyone else's hit points, "Você · 23 de 23 PV" for the person's own,: the server sends a player's character's numbers through its vitals, which the page passes down when the combatant carries none), the map with its movement row and "Registro do combate" as a fold, and the actions rail; from 1024 to 1279 px two columns. The master's combat has its own layout, below.
 - **Concentration in the players' order** (`app-combatant-tags`): a combatant that concentrates has the mark before its states, in the column a pill with the hourglass, "Concentração: Raio Lunar" when the name comes and "Concentração" when only the fact does, wrapping beside the icon; in the strip one line with no frame, the name or the word "Concentração", cut with an ellipsis, with "+N" for the rest on the same line, and read by a screen reader as "Concentração: Raio Lunar". The person's own row and chip have the name.
@@ -217,7 +221,10 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   A target picked that is offered no more takes the sheet back to the list, which says so.
   A target tapped on the map is checked against the newest list.
   Once sent, the sheet stays as it was, so sending a lost roll again is the same roll.
-  An open cast sheet of a spell that rolls to hit follows and waits the same way.
+  Another die, mode or distance is another roll, which counts from the newest options.
+  An open cast sheet follows its list of targets: a new one appears and a gone one leaves.
+  One of a spell that rolls to hit waits for the options the same way.
+  It stays as it was once the cast is sent, and while a sent cast is held.
   `app-roll-picker` offers the two RN-18 ways; the typing field's border is its focus (2 px `accent`, 2 px `danger-ink` on error); "Confirmar 16" is dashed until valid.
   A spell with several attack rolls (Raio Ardente's rays, or one for each target) takes its typed d20s in one step (`app-ray-roll`), one row for each ray in the order of the targets and of each target's rays, and "Confirmar os 3 raios".
   Where the player chooses the dice, "Conjurar e rolar no app" and "Digitar o resultado" come first and typing opens the rows.

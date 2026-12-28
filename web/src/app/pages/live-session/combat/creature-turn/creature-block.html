@@ -109,7 +109,7 @@
   }
 
   @if (!options()) {
-    <p class="note" role="status">Lendo os ataques…</p>
+    <p class="note" role="status">{{ unread() ? 'Não deu para ler as opções.' : 'Lendo os ataques…' }}</p>
   }
 
   @for (a of texts(); track a.action?.key) {
