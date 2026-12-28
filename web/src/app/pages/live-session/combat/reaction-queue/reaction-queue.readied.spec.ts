@@ -782,22 +782,57 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
         expect(marks()).toEqual([]);
       });
 
-      it('sends no second call while one is on its way', async () => {
+      it('applies the reply of the opening call only, not of a repeat nor of "Voltar"', async () => {
+        const s = await open();
+        const before = s.state.encounter();
+        api.markReactionRolling.mockImplementation(async () =>
+          encounter(stillOpen(99, true) as never),
+        );
+        await wait(10_000);
+        await settle(s.fixture);
+        expect(marks()).toHaveLength(2);
+        expect(s.state.encounter()).toBe(before);
+        stepButton(s.el, 'Voltar').click();
+        await settle(s.fixture);
+        expect(marks()).toHaveLength(3);
+        expect(s.state.encounter()).toBe(before);
+      });
+
+      it('applies the reply of the opening call', async () => {
         const s = setup();
         await settle(s.fixture);
-        let answer!: () => void;
-        api.markReactionRolling.mockImplementation(
-          () => new Promise((resolve) => (answer = () => resolve(s.state.encounter()))),
+        api.markReactionRolling.mockImplementation(async () =>
+          encounter(stillOpen(99, true) as never),
         );
         buttons(s.el)[1].click();
         await settle(s.fixture);
-        await wait(30_000);
-        expect(marks()).toHaveLength(1);
-        answer();
-        await settle(s.fixture);
-        await wait(10_000);
-        expect(marks()).toHaveLength(2);
+        expect(s.state.encounter()?.revision).toBe(99);
       });
+
+      it('goes on calling while a call hangs', async () => {
+        const s = setup();
+        await settle(s.fixture);
+        api.markReactionRolling.mockImplementation(() => new Promise(() => undefined));
+        buttons(s.el)[1].click();
+        await settle(s.fixture);
+        await wait(30_000);
+        expect(marks()).toHaveLength(4);
+      });
+
+      for (const kind of ['reactions', 'question'] as const) {
+        it(`calls at once when the roll the server held is given back (${kind})`, async () => {
+          const { s } = await sendHeld(kind);
+          push(s, stillOpen(5, false));
+          await settle(s.fixture);
+          await settle(s.fixture);
+          await wait(30_000);
+          expect(marks()).toEqual([MARK]);
+          push(s, stillOpen(6, true));
+          await settle(s.fixture);
+          await settle(s.fixture);
+          expect(marks()).toEqual([MARK, MARK]);
+        });
+      }
 
       it('keeps calling, and writes no error, after a refusal', async () => {
         const s = setup();
