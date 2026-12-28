@@ -130,3 +130,37 @@ func (w *world) wantNothingNewOfTheAct(p *person, was, is playerView, stream *st
 		}
 	}
 }
+
+// The master undoes the walk of a creature that was hidden when it walked and is shown now: a player reads it on the square
+// it walked from, and no line that says it was there before or that a walk went back (RN-10).
+func TestTheUndoOfAHiddenWalkTellsThePlayersOnlyWhereTheCreatureStands(t *testing.T) {
+	w := newWorld(t)
+	w.withoutFog()
+	hound := w.monsterOnTurn("monster:hell-hound", w.secrets.public("undo-walk-name"), true)
+	m, e := w.master, w.encounter.GetId()
+	at := func(p *person) *playv1.Combatant {
+		enc := must(p.combat.GetEncounter(t.Context(), rq(&playv1.GetEncounterRequest{CampaignId: w.campaign}))).GetEncounter()
+		for _, c := range enc.GetCombatants() {
+			if c.GetId() == hound.GetId() {
+				return c
+			}
+		}
+		return nil
+	}
+	from := at(m)
+	must(m.combat.MoveCombatant(t.Context(), rq(&playv1.MoveCombatantRequest{
+		CampaignId: w.campaign, EncounterId: e, CombatantId: hound.GetId(), IdempotencyKey: newKey(), Col: from.GetCol(), Row: from.GetRow() - 1,
+	})))
+	must(m.combat.SetCombatantHidden(t.Context(), rq(&playv1.SetCombatantHiddenRequest{CampaignId: w.campaign, EncounterId: e, CombatantId: hound.GetId(), IdempotencyKey: newKey(), Hidden: false})))
+	before := map[*person][]*playv1.CombatLogEntry{w.ana: w.logOfPerson(w.ana), w.caio: w.logOfPerson(w.caio)}
+	log := must(m.combat.ListCombatLog(t.Context(), rq(&playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: e})))
+	must(m.combat.UndoLastAction(t.Context(), rq(&playv1.UndoLastActionRequest{CampaignId: w.campaign, EncounterId: e, ExpectedEventId: log.GetUndoableEventId(), IdempotencyKey: newKey()})))
+	for p, was := range before {
+		if got := at(p); got.GetCol() != from.GetCol() || got.GetRow() != from.GetRow() {
+			t.Errorf("%s reads the creature at %d,%d after the undo, want %d,%d", p.name, got.GetCol(), got.GetRow(), from.GetCol(), from.GetRow())
+		}
+		if got := w.logOfPerson(p); !slices.EqualFunc(got, was, func(a, b *playv1.CombatLogEntry) bool { return proto.Equal(a, b) }) {
+			t.Errorf("%s reads the lines %v after the undo, before %v", p.name, got, was)
+		}
+	}
+}

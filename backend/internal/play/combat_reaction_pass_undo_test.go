@@ -312,3 +312,25 @@ func wantNothingOfAPass(t *testing.T, a *armed, e *playv1.Encounter, when string
 		}
 	}
 }
+
+// The newest line may be a reaction's own: it offers the undo of the pass as any other line does.
+func TestThePassAfterASaveIsOfferedOnTheSavesLine(t *testing.T) {
+	t.Parallel()
+	a, e := reactorFight(t, pactWarlock)
+	a.concentrate(t, "Reator", webSpell)
+	passer, window := rebukeStrike(t, a, e, func() {})
+	save := a.windowOf(t, a.ana, concentrationSaveKind)
+	if _, err := a.resolveConcentration(t, a.ana, e, save.GetId(), concentrationFace(20)); err != nil {
+		t.Fatalf("ResolveConcentrationSave() error = %v", err)
+	}
+	a.mustAnswer(t, passer, e, window, passAnswer)
+	want := []playv1.CombatLogKind{playv1.CombatLogKind_COMBAT_LOG_KIND_REACTION_WINDOW}
+	if got := offeredLines(t, a, a.master, e); !slices.Equal(got, want) {
+		t.Errorf("lines offering the undo after the pass = %v, want %v", got, want)
+	}
+	for _, u := range []*user{a.ana, a.caio, a.bia} {
+		if got := offeredLines(t, a, u, e); len(got) != 0 {
+			t.Errorf("a player is offered the undo on %v", got)
+		}
+	}
+}

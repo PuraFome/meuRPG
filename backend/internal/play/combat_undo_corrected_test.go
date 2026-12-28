@@ -100,3 +100,44 @@ func TestUndoOfAMoveAfterACoverMarkedGivesBackTheOldSquaresCover(t *testing.T) {
 		t.Errorf("after the undo Toren = cover %v on column %d, want half on column 6", got.GetCoverMark(), got.GetCol())
 	}
 }
+
+// A creature's character is its owner's: an "Ajustar" of the owner says nothing of what the creature did.
+func TestUndoOfACreaturesAttackGoesThroughAfterItsOwnerWasAdjusted(t *testing.T) {
+	t.Parallel()
+	a := newSummoners(t)
+	e := a.toSalvia(t, a.summonersFight(t))
+	if _, err := a.summonWolves(t, a.bia, e, 12); err != nil {
+		t.Fatalf("summonWolves() error = %v", err)
+	}
+	a.stand(t, map[string][2]int32{"Lobo atroz 1": {3, 4}})
+	e = a.mustEndTurn(t, a.bia, e)
+	a.mustAttack(t, a.bia, e, "Lobo atroz 1", direWolfBite, "Goblin", twoD20(2))
+	last := lastUndoable(t, a)
+	a.correct(t, a.bri, hpIs(3))
+	a.wantUndone(t, e, last)
+	if got := a.vitals(t, a.bri).GetHitPointsCurrent(); got != 3 {
+		t.Errorf("Sálvia has %d hit points after the undo, want the corrected 3", got)
+	}
+}
+
+// The take-out of a part of a group is no "Desfazer": a correction of the character the damage waits on does not refuse it.
+func TestTakingAPartOutGoesThroughAfterTheTargetWasAdjusted(t *testing.T) {
+	t.Parallel()
+	a, _, _ := partsFight(t, func(a *armed) {
+		a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:rogue", "race:human", 3, abilities(16, 16, 14, 12, 10), []string{rapier}, nil)
+	}, "monster:awakened-shrub")
+	e := a.passTo(t, a.get(t, a.master), "Toren")
+	a.setConditions(t, e, "Pensantus", "condition:restrained")
+	hit := a.mustAttack(t, a.caio, e, "Toren", rapier, "Pensantus", func(r *playv1.RollAttackRequest) { r.D20Faces = []int32{5, 18} })
+	id := hit.GetPendingDamage().GetId()
+	a.mustDamage(t, a.caio, e, id, extrasMarked([]*playv1.SelectedExtra{{Key: "sneak-attack"}}, &playv1.TypedPart{DamageType: groupPiercing, Sum: 9}))
+	a.correct(t, a.pens, hpIs(3))
+	g := &groupHit{a: a, e: e, id: id}
+	res, err := g.takeOut(t, "sneak-attack", "sem aliado perto")
+	if err != nil {
+		t.Fatalf("RemoveDamagePart() error = %v", err)
+	}
+	if got := res.GetPendingDamage().GetStatus(); got != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_GROUP_SUM {
+		t.Errorf("status = %v, want AWAITING_GROUP_SUM", got)
+	}
+}

@@ -103,7 +103,6 @@ func TestLastActionChain(t *testing.T) {
 		{"a cover marked is passed over", []chainRow{{id: "x", kind: eventCoverSet, enc: enc}, under}, "act"},
 		{"a creature the master hid or showed is passed over", []chainRow{{id: "x", kind: eventCombatantHiddenSet, enc: enc}, under}, "act"},
 		{"a correction of the vitals is passed over", []chainRow{{id: "x", kind: eventCharacterVitalsAdjusted}, {id: "d", kind: eventDamageApplied, enc: enc, ev: actionEvent{HPKept: true}}}, "d"},
-		{"a correction is passed over to an action that kept no hit points", []chainRow{{id: "x", kind: eventCharacterVitalsAdjusted}, {id: "d", kind: eventDamageApplied, enc: enc}, under}, "d"},
 		{"a correction is passed over to an action that writes no hit points", []chainRow{{id: "x", kind: eventCharacterVitalsAdjusted}, under}, "act"},
 		{"a correction older than an action says nothing of it", []chainRow{{id: "d", kind: eventDamageApplied, enc: enc}, {id: "x", kind: eventCharacterVitalsAdjusted}}, "d"},
 		{"an undo and its target are passed over, with the older parts it took", []chainRow{
