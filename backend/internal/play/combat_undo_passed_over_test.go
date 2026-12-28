@@ -172,15 +172,17 @@ func TestACorrectionThatEndsTheEffectsOfAConcentrationClosesTheRoad(t *testing.T
 	if _, err := a.adjustHP(t, e, "Goblin", damageHP(1)); err != nil {
 		t.Fatalf("AdjustCombatantHitPoints() error = %v", err)
 	}
+	if a.log(t, a.master, e).GetUndoableEventId() == "" {
+		t.Fatal("nothing to undo before the correction: the rest proves nothing")
+	}
 	a.correct(t, a.bri, hpIs(0))
 	if got := a.log(t, a.master, e).GetUndoableEventId(); got != "" {
 		t.Errorf("undoable event = %q, want none", got)
 	}
 }
 
-// A failed death save writes no hit points. After an "Ajustar" that gives them, its undo leaves the death saves as the
-// correction did.
-func TestUndoOfADeathSaveAfterACorrectionThatGaveHitPoints(t *testing.T) {
+// A failed death save writes no hit points. After an "Ajustar" that gives them, its undo is refused.
+func TestUndoOfADeathSaveIsRefusedAfterACorrectionThatGaveHitPoints(t *testing.T) {
 	t.Parallel()
 	a := newCasters(t)
 	e := a.castersFight(t, 1)
@@ -197,12 +199,12 @@ func TestUndoOfADeathSaveAfterACorrectionThatGaveHitPoints(t *testing.T) {
 	wantTally(t, a, "Toren", deathTally{failures: 2})
 	last := lastUndoable(t, a)
 	a.correct(t, a.toren, hpIs(5))
-	a.wantUndone(t, e, last)
+	a.wantRefused(t, e, last, "Toren")
 	wantTally(t, a, "Toren", deathTally{hp: 5})
 }
 
 // The same with a damage taken at 0 hit points.
-func TestUndoOfADamageAtZeroAfterACorrectionThatGaveHitPoints(t *testing.T) {
+func TestUndoOfADamageAtZeroIsRefusedAfterACorrectionThatGaveHitPoints(t *testing.T) {
 	t.Parallel()
 	a, e, id := zeroHPHit(t, false, 0, 0)
 	withCounts(t, a, 0, 1)
@@ -210,7 +212,7 @@ func TestUndoOfADamageAtZeroAfterACorrectionThatGaveHitPoints(t *testing.T) {
 	wantTally(t, a, "Toren", deathTally{failures: 2})
 	last := lastUndoable(t, a)
 	a.correct(t, a.toren, hpIs(5))
-	a.wantUndone(t, e, last)
+	a.wantRefused(t, e, last, "Toren")
 	wantTally(t, a, "Toren", deathTally{hp: 5})
 }
 

@@ -33,6 +33,10 @@ func TestAnUndoPastAHiddenCreatureShowsThePlayersNothingOfIt(t *testing.T) {
 		if !r.ok() || bytes.Contains(r.body, []byte(hound.GetId())) || bytes.Contains(r.body, []byte(name)) {
 			t.Errorf("%s reads the hidden creature after the undo: %d %s", p.name, r.status, r.body)
 		}
+		lines := p.call(playv1connect.CombatServiceListCombatLogProcedure, list)
+		if !lines.ok() || bytes.Contains(lines.body, []byte(hound.GetId())) || bytes.Contains(lines.body, []byte(name)) {
+			t.Errorf("%s reads a line of the hidden creature after the undo: %d %s", p.name, lines.status, lines.body)
+		}
 		if got := must(p.combat.ListCombatLog(t.Context(), rq(list))).GetUndoableEventId(); got != "" {
 			t.Errorf("%s: the log offers to undo %s", p.name, got)
 		}
