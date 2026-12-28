@@ -1,4 +1,4 @@
-// Package autopass says which reaction windows pass by themselves and since when they wait (RN-31), times that wait (End, Due,
+// Package autopass says which reaction windows pass by themselves and since when they wait (RN-31), times that wait (Due,
 // Clock), and tells the idempotency key of that automatic pass: the key the master's screen sends with "Deixar passar" when the
 // wait ends (web/src/app/core/combat/reaction-autopass.ts, autoPassKey). The key is made of the window's id and of the moment its
 // turn came, so a window asked again (an undo) is a new pass and not the retry of the old one.
