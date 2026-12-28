@@ -1,0 +1,326 @@
+package play
+
+import (
+	"bytes"
+	"log/slog"
+	"regexp"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+)
+
+// The server itself passes a reaction nobody answers, from the streams of the session (RN-31). The stream's timer is moved by
+// hand: a test reads how long the stream asked to wait, moves the service's clock and fires it. These tests need the database.
+
+// passClock stands in for the streams' timer of the reactions.
+type passClock struct{ timers chan passTimer }
+
+type passTimer struct {
+	wait time.Duration
+	fire chan time.Time
+}
+
+// passing takes the timer of the streams that open from now on.
+func passing(h *harness) passClock {
+	c := passClock{timers: make(chan passTimer, 64)}
+	h.svc.live.PassAfter = func(d time.Duration) <-chan time.Time {
+		tm := passTimer{wait: d, fire: make(chan time.Time, 1)}
+		c.timers <- tm
+		return tm.fire
+	}
+	return c
+}
+
+// next is the next timer a stream starts, which must be of the wait want.
+func (c passClock) next(t *testing.T, want time.Duration) passTimer {
+	t.Helper()
+	select {
+	case tm := <-c.timers:
+		if (tm.wait - want).Abs() > 50*time.Millisecond {
+			t.Errorf("the stream waits %v, want %v", tm.wait, want)
+		}
+		return tm
+	case <-time.After(waitLimit):
+		t.Fatal("no stream started a wait for a reaction")
+		return passTimer{}
+	}
+}
+
+// elapse moves the service's clock on and fires the timer.
+func elapse(h *harness, d time.Duration, timers ...passTimer) {
+	h.clock.advance(d)
+	for _, tm := range timers {
+		tm.fire <- h.clock.Now()
+	}
+}
+
+// joined opens u's stream and reads its `ready`.
+func (a *armed) joined(t *testing.T, u *user) *watcher {
+	t.Helper()
+	w := u.watch(t, a.campaignID)
+	w.ready(t)
+	return w
+}
+
+// sawChange waits for the stream to forward a change of the combat: it forwards only after its own look is over.
+func sawChange(t *testing.T, w *watcher) {
+	t.Helper()
+	for w.nextChange(t).GetEncounterChanged() == nil {
+	}
+}
+
+// unpassed is how many windows and offers of a player's character still wait, as the master reads them.
+func (a *armed) unpassed(t *testing.T) (n int) {
+	t.Helper()
+	for _, w := range a.windows(t, a.master) {
+		if w.GetOpenedAt() != nil {
+			n++
+		}
+	}
+	return n
+}
+
+var anID = regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`)
+
+// left is what the passes left in the database after the first `after` events, ids apart: the events with their author, the
+// windows and the offers. `alone` is left out: only the server's own pass sets it.
+func (a *armed) left(t *testing.T, after int) string {
+	t.Helper()
+	var out []string
+	for _, q := range []struct {
+		sql  string
+		args []any
+	}{
+		{`SELECT kind || ' by ' || CASE WHEN actor_user_id::text = $1 THEN 'the master' ELSE 'another' END || ' ' || payload::text FROM session_events WHERE seq > $2 ORDER BY seq`, []any{a.master.id, after}},
+		{`SELECT kind || ' ' || status || ' ' || coalesce((outcome - 'alone')::text, '') FROM reaction_windows ORDER BY seq`, nil},
+		{`SELECT state FROM opportunity_offers ORDER BY created_at, id`, nil},
+	} {
+		rows, err := a.h.pool.Query(t.Context(), q.sql, q.args...)
+		if err != nil {
+			t.Fatalf("read what the pass left: %v", err)
+		}
+		for rows.Next() {
+			var line string
+			if err := rows.Scan(&line); err != nil {
+				t.Fatalf("read what the pass left: %v", err)
+			}
+			out = append(out, anID.ReplaceAllString(line, "#"))
+		}
+		rows.Close()
+	}
+	return strings.Join(out, "\n")
+}
+
+// passByHand is the master's own "Deixar passar" of everything that waits.
+func (a *armed) passByHand(t *testing.T) {
+	t.Helper()
+	e := a.get(t, a.master)
+	for _, w := range a.windows(t, a.master) {
+		switch {
+		case w.GetOpenedAt() == nil:
+		case w.GetKind() == oppKind:
+			if _, err := a.master.combat.SkipOpportunity(t.Context(), connect.NewRequest(&playv1.SkipOpportunityRequest{
+				CampaignId: a.campaignID, EncounterId: e.GetId(), OpportunityOfferId: w.GetId(), IdempotencyKey: newKey(),
+			})); err != nil {
+				t.Fatalf("SkipOpportunity() error = %v", err)
+			}
+		default:
+			a.mustAnswer(t, a.master, e, w.GetId(), passAnswer)
+		}
+	}
+}
+
+// A plain window, a readied spell, a feature and an offer pass by the stream of a player who has nothing to do with them, 2 s
+// after the screens' 30 s and not before, and leave what the master's own "Deixar passar" leaves, its author included.
+func TestTheServerPassesAsTheMasterDoes(t *testing.T) {
+	t.Parallel()
+	for name, table := range map[string]func(t *testing.T) (*armed, *user){
+		"a plain window": func(t *testing.T) (*armed, *user) {
+			a, _ := missilesToCounter(t, 19)
+			return a, a.caio
+		},
+		"a readied spell": func(t *testing.T) (*armed, *user) {
+			a := newCasters(t)
+			a.mustFire(t, a.readyForRelease(t, magicMissileSpell, 1, "Goblin"), "Pensantus")
+			return a, a.caio
+		},
+		"a feature": func(t *testing.T) (*armed, *user) {
+			m := haloTable(t)
+			m.haloWindow(t)
+			return m.armed, m.caio
+		},
+		"offers": func(t *testing.T) (*armed, *user) {
+			c := newCave(t)
+			c.fight(t)
+			c.moveOffering(t, "Goblin 1", 6, 8)
+			c.onTurnOf(t, c.get(t, c.master), "Goblin 1")
+			c.moveOffering(t, "Goblin 1", 9, 8)
+			return c.armed, c.bia
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			run := func(pass func(a *armed, streamer *user)) string {
+				a, streamer := table(t)
+				if a.unpassed(t) == 0 {
+					t.Fatal("nothing waits")
+				}
+				var after int
+				if err := a.h.pool.QueryRow(t.Context(), `SELECT coalesce(max(seq), 0) FROM session_events`).Scan(&after); err != nil {
+					t.Fatal(err)
+				}
+				pass(a, streamer)
+				if n := a.unpassed(t); n != 0 {
+					t.Fatalf("%d wait(s) left", n)
+				}
+				return a.left(t, after)
+			}
+			byHand := run(func(a *armed, _ *user) { a.passByHand(t) })
+			byStream := run(func(a *armed, streamer *user) {
+				clock := passing(a.h)
+				w := a.joined(t, streamer)
+				n := a.unpassed(t)
+				first := clock.next(t, 32*time.Second)
+				elapse(a.h, 31*time.Second, first)
+				second := clock.next(t, time.Second)
+				if got := a.unpassed(t); got != n {
+					t.Fatalf("a second early, %d of %d wait(s) are left", got, n)
+				}
+				elapse(a.h, time.Second, second)
+				sawChange(t, w)
+			})
+			if byStream != byHand {
+				t.Errorf("the server's pass left\n%s\nwant what the master's leaves\n%s", byStream, byHand)
+			}
+		})
+	}
+}
+
+// A window its player marked passes 120 s after the mark, and 2 s.
+func TestAMarkedWaitPassesAfterItsOwnTime(t *testing.T) {
+	t.Parallel()
+	a, e := missilesToCounter(t, 19)
+	if err := a.markRolling(t, a.ana, e, a.windowOf(t, a.ana, counterKind).GetId()); err != nil {
+		t.Fatalf("MarkReactionRolling() error = %v", err)
+	}
+	clock := passing(a.h)
+	w := a.joined(t, a.caio)
+	elapse(a.h, 122*time.Second, clock.next(t, 122*time.Second))
+	sawChange(t, w)
+	if n := a.unpassed(t); n != 0 {
+		t.Errorf("%d wait(s) left", n)
+	}
+}
+
+// loudLog keeps what the service logs above DEBUG.
+func loudLog(h *harness) func() string {
+	var mu sync.Mutex
+	var kept bytes.Buffer
+	h.svc.logger = slog.New(slog.NewTextHandler(writerFunc(func(b []byte) (int, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		return kept.Write(b)
+	}), &slog.HandlerOptions{Level: slog.LevelInfo}))
+	return func() string {
+		mu.Lock()
+		defer mu.Unlock()
+		return kept.String()
+	}
+}
+
+// Two streams whose waits end at the same moment: one pass, and the other's is an ordinary refusal, which is no line.
+func TestTwoStreamsPassAWaitOnce(t *testing.T) {
+	t.Parallel()
+	a, _ := missilesToCounter(t, 19)
+	logged := loudLog(a.h)
+	clock := passing(a.h)
+	caio := a.joined(t, a.caio)
+	first := clock.next(t, 32*time.Second)
+	bia := a.joined(t, a.bia)
+	second := clock.next(t, 32*time.Second)
+	elapse(a.h, 32*time.Second, first, second)
+	sawChange(t, caio)
+	sawChange(t, bia)
+	if n := a.countOf(t, `SELECT count(*) FROM session_events WHERE kind = 'reaction_answered'`); n != 1 {
+		t.Errorf("%d answers written, want one", n)
+	}
+	if got := logged(); got != "" {
+		t.Errorf("logged above DEBUG:\n%s", got)
+	}
+}
+
+// A stream that connects after the wait is over, while another watched all along, does not hold it: it passes on time.
+func TestAStreamThatConnectsLateDoesNotHoldTheWait(t *testing.T) {
+	t.Parallel()
+	a, _ := missilesToCounter(t, 19)
+	clock := passing(a.h)
+	watched := a.joined(t, a.caio)
+	first := clock.next(t, 32*time.Second)
+	a.h.clock.advance(40 * time.Second)
+	a.joined(t, a.bia)
+	clock.next(t, 32*time.Second) // the late one waits a fresh wait of its own
+	elapse(a.h, 0, first)
+	sawChange(t, watched)
+	if n := a.unpassed(t); n != 0 {
+		t.Errorf("%d wait(s) left", n)
+	}
+}
+
+// A wait that ended with nobody watching begins again when the first stream connects.
+func TestAWaitThatNobodyWatchedBeginsAgain(t *testing.T) {
+	t.Parallel()
+	a, _ := missilesToCounter(t, 19)
+	a.h.clock.advance(time.Hour)
+	clock := passing(a.h)
+	w := a.joined(t, a.caio)
+	first := clock.next(t, 32*time.Second)
+	if n := a.unpassed(t); n == 0 {
+		t.Fatal("the wait passed as soon as the stream connected")
+	}
+	elapse(a.h, 32*time.Second, first)
+	sawChange(t, w)
+	if n := a.unpassed(t); n != 0 {
+		t.Errorf("%d wait(s) left", n)
+	}
+}
+
+// The master's repeated call for an open step of a readied window holds it past its 120 s, writes nothing else and, once it
+// stops, lets it pass 30 s after the last one.
+func TestTheMastersOpenStepHoldsAReadiedWait(t *testing.T) {
+	t.Parallel()
+	a := newCasters(t)
+	e := a.readyForRelease(t, magicMissileSpell, 1, "Goblin")
+	window := a.mustFire(t, e, "Pensantus")
+	hold := func() {
+		t.Helper()
+		if err := a.markRolling(t, a.master, e, window.GetId()); err != nil {
+			t.Fatalf("MarkReactionRolling() by the master error = %v", err)
+		}
+	}
+	hold()
+	clock := passing(a.h)
+	w := a.joined(t, a.caio)
+	first := clock.next(t, 122*time.Second)
+	a.h.clock.advance(115 * time.Second)
+	written := `SELECT (SELECT count(*) FROM session_events) + (SELECT max(hint_seq) FROM game_sessions) + (SELECT max(revision) FROM encounters)`
+	before := a.countOf(t, written)
+	hold()
+	if after := a.countOf(t, written); after != before {
+		t.Errorf("the repeated call wrote more than the moment: %d, then %d", before, after)
+	}
+	elapse(a.h, 7*time.Second, first)
+	second := clock.next(t, 25*time.Second)
+	if n := a.unpassed(t); n != 1 {
+		t.Fatalf("%d wait(s) while the step is open, want one", n)
+	}
+	elapse(a.h, 25*time.Second, second)
+	sawChange(t, w)
+	if n := a.unpassed(t); n != 0 {
+		t.Errorf("%d wait(s) left after the step ended", n)
+	}
+}
