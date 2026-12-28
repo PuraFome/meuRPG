@@ -26,3 +26,15 @@ func TestEndAndDue(t *testing.T) {
 		}
 	}
 }
+
+func TestRetryDelay(t *testing.T) {
+	t.Parallel()
+	for failures, want := range []time.Duration{5, 10, 20, 40, 60, 60} {
+		if got := retryDelay(failures); got != want*time.Second {
+			t.Errorf("after %d failures = %v, want %v", failures, got, want*time.Second)
+		}
+	}
+	if got := retryDelay(1000); got != time.Minute {
+		t.Errorf("after 1000 failures = %v, want %v", got, time.Minute)
+	}
+}
