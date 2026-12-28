@@ -1449,6 +1449,9 @@ enum CharacterBlockedReason {
   CHARACTER_BLOCKED_REASON_PREPARE_NEEDS_LONG_REST = 31;
   // The owner's SetPreparedSpells while the character is in a combat that has not ended.
   CHARACTER_BLOCKED_REASON_PREPARE_IN_COMBAT = 32;
+  // A summon that would leave the character with more live creatures of the same
+  // option than its max_live. They are dismissed on the character's sheet.
+  CHARACTER_BLOCKED_REASON_SUMMON_LIVE_LIMIT = 33;
 }
 
 // CharacterBlocked is the error detail of CharacterService's

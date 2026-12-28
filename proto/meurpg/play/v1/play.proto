@@ -1035,6 +1035,8 @@ service PlayService {
   //   - `failed_precondition`: no open session (GameSessionBlocked,
   //     NO_OPEN_SESSION); EncounterBlocked: SUMMON_CHOICE_INVALID,
   //     NO_SLOT, SUMMON_IN_COMBAT.
+  //   - `failed_precondition` (CharacterBlocked): CREATURE_LIMIT and
+  //     SUMMON_LIVE_LIMIT. Nothing is spent and nothing is made.
   rpc CastSummon(CastSummonRequest) returns (CastSummonResponse);
 
   // AssumeWildShape turns a druid into a beast (MR-037, D7): during an

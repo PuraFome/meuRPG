@@ -538,6 +538,9 @@ const (
 	CharacterBlockedReason_CHARACTER_BLOCKED_REASON_PREPARE_NEEDS_LONG_REST CharacterBlockedReason = 31
 	// The owner's SetPreparedSpells while the character is in a combat that has not ended.
 	CharacterBlockedReason_CHARACTER_BLOCKED_REASON_PREPARE_IN_COMBAT CharacterBlockedReason = 32
+	// A summon that would leave the character with more live creatures of the same
+	// option than its max_live. They are dismissed on the character's sheet.
+	CharacterBlockedReason_CHARACTER_BLOCKED_REASON_SUMMON_LIVE_LIMIT CharacterBlockedReason = 33
 )
 
 // Enum value maps for CharacterBlockedReason.
@@ -576,6 +579,7 @@ var (
 		30: "CHARACTER_BLOCKED_REASON_ITEM_NO_CHARGES",
 		31: "CHARACTER_BLOCKED_REASON_PREPARE_NEEDS_LONG_REST",
 		32: "CHARACTER_BLOCKED_REASON_PREPARE_IN_COMBAT",
+		33: "CHARACTER_BLOCKED_REASON_SUMMON_LIVE_LIMIT",
 	}
 	CharacterBlockedReason_value = map[string]int32{
 		"CHARACTER_BLOCKED_REASON_UNSPECIFIED":             0,
@@ -611,6 +615,7 @@ var (
 		"CHARACTER_BLOCKED_REASON_ITEM_NO_CHARGES":         30,
 		"CHARACTER_BLOCKED_REASON_PREPARE_NEEDS_LONG_REST": 31,
 		"CHARACTER_BLOCKED_REASON_PREPARE_IN_COMBAT":       32,
+		"CHARACTER_BLOCKED_REASON_SUMMON_LIVE_LIMIT":       33,
 	}
 )
 
@@ -16745,7 +16750,7 @@ const file_meurpg_characters_v1_characters_proto_rawDesc = "" +
 	"\x10CLAIM_STATE_SENT\x10\x02\x12\x17\n" +
 	"\x13CLAIM_STATE_EXPIRED\x10\x03\x12\x17\n" +
 	"\x13CLAIM_STATE_REVOKED\x10\x04\x12\x14\n" +
-	"\x10CLAIM_STATE_USED\x10\x05*\xae\f\n" +
+	"\x10CLAIM_STATE_USED\x10\x05*\xde\f\n" +
 	"\x16CharacterBlockedReason\x12(\n" +
 	"$CHARACTER_BLOCKED_REASON_UNSPECIFIED\x10\x00\x12)\n" +
 	"%CHARACTER_BLOCKED_REASON_SHEET_LOCKED\x10\x01\x12+\n" +
@@ -16780,7 +16785,8 @@ const file_meurpg_characters_v1_characters_proto_rawDesc = "" +
 	"'CHARACTER_BLOCKED_REASON_ITEM_DESTROYED\x10\x1d\x12,\n" +
 	"(CHARACTER_BLOCKED_REASON_ITEM_NO_CHARGES\x10\x1e\x124\n" +
 	"0CHARACTER_BLOCKED_REASON_PREPARE_NEEDS_LONG_REST\x10\x1f\x12.\n" +
-	"*CHARACTER_BLOCKED_REASON_PREPARE_IN_COMBAT\x10 *r\n" +
+	"*CHARACTER_BLOCKED_REASON_PREPARE_IN_COMBAT\x10 \x12.\n" +
+	"*CHARACTER_BLOCKED_REASON_SUMMON_LIVE_LIMIT\x10!*r\n" +
 	"\x10InfusionItemKind\x12\"\n" +
 	"\x1eINFUSION_ITEM_KIND_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17INFUSION_ITEM_KIND_GEAR\x10\x01\x12\x1d\n" +
