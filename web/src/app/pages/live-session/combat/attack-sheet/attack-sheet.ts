@@ -342,6 +342,7 @@ export class AttackSheet {
     this.question.ask(this.data.held?.offer);
     watchGroupSum(s, this.api);
     watchLostFocus(s);
+    follow.holdSecondTap(this.body, () => s.stage());
     follow.watchTarget(s, this.target, this.reading, () => this.change());
     // The master answers the question for the roller: the sheet drops it (or shows the next one), so it never offers an answer that is no longer open.
     effect(() => {

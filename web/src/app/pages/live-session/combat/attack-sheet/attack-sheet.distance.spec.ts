@@ -365,17 +365,16 @@ function pickMode(s: ReturnType<typeof setup>, mode: string): void {
 }
 
 describe('AttackSheet: a second tap on what took the list’s place', () => {
-  /** A mouse or a finger on the row: the press, then the click. */
-  const tapTarget = (s: ReturnType<typeof setup>) => {
-    const input = s.el.querySelector<HTMLInputElement>('.target input')!;
-    input.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
-    input.click();
-    s.fixture.detectChanges();
-  };
   /** A click with its place in the gesture: 1 is a new tap, 2 the second one, 0 a key or a screen reader. */
   const press = (s: ReturnType<typeof setup>, el: Element, detail: number) => {
     el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail }));
     s.fixture.detectChanges();
+  };
+  /** A mouse or a finger on the row: the press, then the first click of the gesture. */
+  const tapTarget = (s: ReturnType<typeof setup>) => {
+    const row = s.el.querySelector('.target')!;
+    row.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    press(s, row, 1);
   };
   const far = (s: ReturnType<typeof setup>) =>
     Array.from(s.el.querySelectorAll('app-distance-row [role="radio"]')).find((r) =>

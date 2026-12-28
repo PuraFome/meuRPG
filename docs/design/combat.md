@@ -237,6 +237,8 @@ The number and unit travel together (non-breaking space) and a "·" never starts
 ## Rolling and results
 
 - **Attack sheet:** a bottom sheet under 768 px, a 480 px dialog above (`openSheet`). Three steps (Alvo, Rolar, Dano); a target out of reach is dashed with `block` and the reason.
+  A pointer pick goes on to the roll at once, so a second tap of the same gesture presses nothing on the step that took the list's place.
+  A key or a screen reader press always counts.
   Until the roll is sent, an open sheet follows the turn's options: the roll mode, the targets and the counts.
   While they are read it says "Lendo as suas opções…" and offers no roll.
   A target picked that is offered no more takes the sheet back to the list, which says so.

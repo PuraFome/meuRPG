@@ -68,3 +68,29 @@ export function watchTarget(
     });
   });
 }
+
+/**
+ * A click can replace the sheet's view at once (a pointer pick goes on to the roll), so the second tap of the same gesture
+ * falls on a button the person never saw. The browser counts the taps at one place (`detail`): a later one presses nothing
+ * when the view is not the one the first fell on. A key or a screen reader clicks with `detail` 0 and always counts.
+ */
+export function holdSecondTap(
+  within: () => { readonly nativeElement: HTMLElement } | undefined,
+  view: () => string,
+): void {
+  let tapped: string | null = null;
+  const click = (e: MouseEvent) => {
+    if (e.detail === 1) {
+      tapped = view();
+    } else if (e.detail > 1 && tapped !== null && tapped !== view()) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
+  // In the capture phase, before the button, the card or the label under the finger hears it.
+  effect((onCleanup) => {
+    const el = within()?.nativeElement;
+    el?.addEventListener('click', click, true);
+    onCleanup(() => el?.removeEventListener('click', click, true));
+  });
+}
