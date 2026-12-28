@@ -429,7 +429,10 @@ describe('CombatView, the contests of the player (W7-X)', () => {
     await settle(players.fixture);
     const card = players.el.querySelector<HTMLElement>('[data-testid="act-as-card"]')!;
     expect(textOf(card)).toContain('Surpreso');
-    expect(textOf(card)).toContain('Deslocamento Indisponível');
+    // The word does not fit the box: a dash is drawn and a screen reader hears the word (#1901).
+    const movement = card.querySelectorAll<HTMLElement>('.tile dd b')[2];
+    expect(textOf(movement.querySelector('[aria-hidden="true"]')!)).toBe('—');
+    expect(textOf(movement.querySelector('.mr-visually-hidden')!)).toBe('Indisponível');
     const act = [...card.querySelectorAll('button')].find((b) => textOf(b).includes('Agir por'))!;
     expect(act.disabled).toBe(true);
     const why = card.querySelector(`#${act.getAttribute('aria-describedby')}`)!;
@@ -439,6 +442,12 @@ describe('CombatView, the contests of the player (W7-X)', () => {
       'Ação bônus indisponível',
       'Reação indisponível',
     ]);
+    const next = [...players.el.querySelectorAll('button')].find((b) =>
+      textOf(b).includes('Próximo turno'),
+    )!;
+    next.click();
+    await settle(players.fixture);
+    expect(textOf(players.el)).not.toContain('ainda não agiu');
     const rows = [...players.el.querySelectorAll<HTMLElement>('app-order-list li.row')];
     expect(rows.map((r) => textOf(r).includes('Surpreso'))).toEqual([true, true, false]);
 

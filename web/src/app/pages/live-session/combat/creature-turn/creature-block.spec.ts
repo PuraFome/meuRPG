@@ -1,3 +1,4 @@
+import { ContestTurnStateSchema } from '../../../../../gen/meurpg/play/v1/contest_types_pb';
 import { create } from '@bufbuild/protobuf';
 import { TestBed } from '@angular/core/testing';
 
@@ -76,6 +77,16 @@ describe('CreatureBlock (E9-12 states 3 and 6)', () => {
     fixture.detectChanges();
     return { fixture, el: fixture.nativeElement as HTMLElement };
   }
+  it('says why "Mover" is off for a surprised creature, and offers no "Levantar-se" (#1901)', () => {
+    const down = { conditions: ['condition:prone'] };
+    const contestState = create(ContestTurnStateSchema, { surprised: true });
+    const { el } = setup(down, { ...(options([]) as object), contestState });
+    const move = [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Mover'))!;
+    const why = el.querySelector(`[id="${move.getAttribute('aria-describedby')}"]`);
+    expect(why?.textContent?.trim()).toContain('Indisponível: Surpresa.');
+    expect(el.textContent).not.toContain('Levantar-se');
+  });
+
   const settle = async (f: { whenStable(): Promise<unknown>; detectChanges(): void }) => {
     await f.whenStable();
     f.detectChanges();

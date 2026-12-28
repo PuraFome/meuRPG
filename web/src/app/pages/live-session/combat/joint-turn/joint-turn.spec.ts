@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { CombatantKind } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
+import { MasterHides } from '../contest-master/master-hides';
 import { EndPart } from './end-part';
 import { JointCard } from './joint-card';
 import { JointOthers } from './joint-others';
@@ -42,6 +43,15 @@ describe("JointCard (the master's)", () => {
     expect(buttons.map((b) => b.textContent?.trim())).toEqual(['Encerrar a parte da Brisa']);
     buttons[0].click();
     expect(ended).toEqual(['b']);
+  });
+
+  it('says "Surpreso" by the surprised member, and by no one else (#1901)', () => {
+    TestBed.inject(MasterHides).current.set({ surprised: () => ['b'] } as never);
+    const fixture = TestBed.createComponent(JointCard);
+    fixture.componentRef.setInput('encounter', joint);
+    fixture.detectChanges();
+    const members = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.member'));
+    expect(members.map((m) => m.textContent?.includes('Surpreso'))).toEqual([true, false]);
   });
 
   it("says each member's armor class under a floor", () => {

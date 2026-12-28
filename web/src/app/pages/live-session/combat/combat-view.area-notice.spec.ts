@@ -110,9 +110,12 @@ describe('the master reads what an area did at the change of turn (#1977)', () =
     expect(m.notice()).toContain(SKELETON);
     const ok = m.el.querySelector<HTMLButtonElement>('[data-testid="area-notice"] button')!;
     expect(ok.textContent?.trim()).toBe('Entendi');
+    ok.focus();
     ok.click();
     await settle(m.fixture);
     expect(m.notice()).toBe('');
+    // The button left with the notice: the focus goes on, not to the page.
+    expect(document.activeElement).not.toBe(document.body);
   });
 
   it('is gone at the next change of turn', async () => {
