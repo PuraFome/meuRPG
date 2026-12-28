@@ -15,11 +15,10 @@ func TestAMarkOfAHitThatWaitsForShieldLandsOnlyWhenTheHitGoesOn(t *testing.T) {
 		face   int32
 		answer func(*playv1.AnswerReactionRequest)
 		lands  int
-		used   bool
 	}{
-		{"Shield stops the hit", 8, useAnswer(1), 0, true},
-		{"Shield passed", 8, passAnswer, 1, false},
-		{"Shield used and the hit still lands", 15, useAnswer(1), 1, true},
+		{"Shield stops the hit", 8, useAnswer(1), 0},
+		{"Shield passed", 8, passAnswer, 1},
+		{"Shield used and the hit still lands", 15, useAnswer(1), 1},
 	} {
 		a, e := monsterFightOn(t, markParty(t, 5), mageKey, "Mago")
 		a.mustAttack(t, a.caio, e, "Toren", markRow, "Mago", d20(tt.face))
@@ -27,11 +26,9 @@ func TestAMarkOfAHitThatWaitsForShieldLandsOnlyWhenTheHitGoesOn(t *testing.T) {
 		a.wantEffects(t, e, tt.name+", while the window waits", "Mago", emberKey, 0)
 		a.mustAnswer(t, a.master, e, w.GetId(), tt.answer)
 		a.wantEffects(t, e, tt.name, "Mago", emberKey, tt.lands)
-		if tt.used { // after a passed Shield there is nothing to undo yet, as for a plain dagger
-			a.undoLast(t, e)
-			a.wantEffects(t, e, tt.name+", after the undo", "Mago", emberKey, 0)
-			a.shieldWindow(t)
-		}
+		a.undoLast(t, e)
+		a.wantEffects(t, e, tt.name+", after the undo", "Mago", emberKey, 0)
+		a.shieldWindow(t)
 	}
 }
 
