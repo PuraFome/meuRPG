@@ -83,9 +83,8 @@ export class NpcAttackCard {
     const damageBonus = parseSigned(v.damageBonus ?? '');
     const rangeFt = distanceFeet(v.rangeM ?? '');
     const longFt = distanceFeet(v.longRangeM ?? '');
-    const unread =
-      !dice || attackBonus === null || damageBonus === null || Number.isNaN(rangeFt + longFt);
-    if (unread || !v.name?.trim() || !v.damageType) {
+    const unread = !dice || attackBonus === null || damageBonus === null;
+    if (this.group().invalid || unread || !v.name?.trim() || !v.damageType) {
       return null;
     }
     const to = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);

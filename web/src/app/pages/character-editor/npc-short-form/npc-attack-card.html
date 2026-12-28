@@ -41,7 +41,7 @@
         <input matInput formControlName="rangeM" inputmode="decimal" autocomplete="off" />
         <span matTextSuffix>m</span>
         <mat-hint>{{ rangeHint() }}</mat-hint>
-        <mat-error>Em metros, até 180 m.</mat-error>
+        <mat-error>De 0 a 180, de 1,5 em 1,5.</mat-error>
       </mat-form-field>
 
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -55,7 +55,7 @@
           } @else if (group().controls.longRangeM.hasError('short')) {
             Não pode ser menor que a normal.
           } @else {
-            Em metros, até 180 m.
+            De 0 a 180, de 1,5 em 1,5.
           }
         </mat-error>
       </mat-form-field>

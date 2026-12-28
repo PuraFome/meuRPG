@@ -105,15 +105,22 @@ export function distanceFeet(text: string): number {
   return metersToFeet(readDecimal(text));
 }
 
-const tooFar = (ft: number): boolean => Number.isNaN(ft) || ft > MAX_RANGE_FT;
+/** A distance as the speed is: at most 600 ft (180 m), in 1,5 m steps; empty is none. */
+function distanceError(text: string): ValidationErrors | null {
+  const meters = readDecimal(text);
+  const ft = metersToFeet(meters);
+  if (Number.isNaN(ft) || ft > MAX_RANGE_FT) return { range: true };
+  return Math.round(meters * 10) % (WALK_STEP_METERS * 10) === 0 ? null : { step: true };
+}
 
-const rangeValidator: ValidatorFn = (control) =>
-  tooFar(distanceFeet(String(control.value ?? ''))) ? { range: true } : null;
+const rangeValidator: ValidatorFn = (control) => distanceError(String(control.value ?? ''));
 
 /** The server's checks of a long range, against the normal range beside it. */
 const longRangeValidator: ValidatorFn = (control) => {
-  const long = distanceFeet(String(control.value ?? ''));
-  if (tooFar(long)) return { range: true };
+  const text = String(control.value ?? '');
+  const error = distanceError(text);
+  if (error) return error;
+  const long = distanceFeet(text);
   if (long === 0) return null;
   const normal = distanceFeet(String(control.parent?.get('rangeM')?.value ?? ''));
   if (normal <= MELEE_FT) return { normal: true };
