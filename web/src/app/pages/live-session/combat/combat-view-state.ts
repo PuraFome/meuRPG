@@ -16,6 +16,7 @@ import {
   untracked,
 } from '@angular/core';
 import { FightSheets, fightOn } from '../../../shared/sheet/fight-sheets';
+import { MasterHides } from './contest-master/master-hides';
 import type { DiceMode, DicePreference } from '../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import { CombatClient } from '../../../core/combat/combat-client';
 import { CombatUndone } from '../../../core/combat/combat-undone';
@@ -72,6 +73,9 @@ export abstract class CombatViewStateDirective {
   protected readonly undone = inject(CombatUndone);
   protected readonly roster = inject(RosterClient);
   protected readonly maps = inject(MapsClient);
+  private readonly hides = inject(MasterHides);
+  /** Surprised, so unable to act: as the master reads it; nobody on a player's page. */
+  protected readonly noAct = (id: string) => this.hides.isSurprised(id);
   protected readonly catalog = inject(SpellCatalog);
   /** The sheets of the fight on screen open through it, and close with that fight (#2012). */
   private readonly fightSheets = inject(FightSheets);

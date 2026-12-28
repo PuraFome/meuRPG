@@ -240,6 +240,12 @@ export class CreatureBlock {
   protected readonly stillWhy = computed(() =>
     this.surprised() && !this.off() ? SURPRISED_UNAVAILABLE : '',
   );
+  /** The line under the tiles: a surprised creature's reason first, else `why`. "Mover" points to it. */
+  protected readonly note = computed(() => this.stillWhy() || this.why());
+  protected readonly noteIcon = computed(() => (this.stillWhy() ? 'block' : this.whyIcon()));
+  protected readonly moveHint = computed(() =>
+    this.stillWhy() ? `still-${this.creature().id}` : this.costId() || null,
+  );
   protected readonly moveLabel = computed(() =>
     this.command() ? moveLabel(this.creature()) : `Mover o ${this.creature().label}`,
   );

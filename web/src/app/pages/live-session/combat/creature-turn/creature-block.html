@@ -34,8 +34,8 @@
       }
     </li>
   </ul>
-  @if (why()) {
-    <p class="why" [id]="costId() || null"><mat-icon aria-hidden="true">{{ whyIcon() }}</mat-icon>{{ why() }}</p>
+  @if (note()) {
+    <p class="why" [id]="moveHint()"><mat-icon aria-hidden="true">{{ noteIcon() }}</mat-icon>{{ note() }}</p>
   }
 
   <div class="mr-live" role="status">
@@ -132,9 +132,6 @@
     />
   }
 
-  @if (stillWhy()) {
-    <p class="why" [id]="'still-' + c().id"><mat-icon aria-hidden="true">block</mat-icon>{{ stillWhy() }}</p>
-  }
   <button
     type="button"
     matButton="outlined"
@@ -144,7 +141,7 @@
     [disabled]="busy() || off() || spent()"
     disabledInteractive
     [attr.aria-label]="moveLabel()"
-    [attr.aria-describedby]="(stillWhy() ? 'still-' + c().id : costId()) || null"
+    [attr.aria-describedby]="moveHint()"
     (click)="move.emit()"
   >
     <mat-icon aria-hidden="true">directions_run</mat-icon>{{ moveLabel() }}
