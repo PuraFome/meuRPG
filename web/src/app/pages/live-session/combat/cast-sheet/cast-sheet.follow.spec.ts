@@ -14,6 +14,8 @@ import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { SpellCatalog } from '../../../../core/combat/spell-catalog';
+import { HeldRollAsked } from '../../../../core/held-rolls/held-roll-offer';
+import { heldLucky } from '../../../../core/held-rolls/held-roll-testing';
 import { flat } from '../../../../core/creatures/creatures-testing';
 import { CastSheet, type CastSheetData } from './cast-sheet';
 
@@ -75,12 +77,13 @@ async function open() {
     damage: [],
     higherLevel: [],
   };
+  const castSpell = vi.fn((): Promise<unknown> => new Promise(() => {}));
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
       { provide: MAT_DIALOG_DATA, useValue: data },
       { provide: MatDialogRef, useValue: { close: () => undefined } },
-      { provide: CombatClient, useValue: fakeCombatClient({}) },
+      { provide: CombatClient, useValue: fakeCombatClient({ castSpell }) },
       { provide: SpellCatalog, useValue: { details: () => Promise.resolve(bolt) } },
     ],
   });
@@ -100,7 +103,15 @@ async function open() {
     await draw();
   };
   const row = () => flat(el.querySelector('app-cast-targets .target'));
-  return { el, set, radio, row };
+  const replace = async (targets: SpellTargets['targets']) => {
+    live.set({ ...list(), targets });
+    await draw();
+  };
+  const sheet = fixture.componentInstance as unknown as {
+    caller: { cast(die: unknown): Promise<void> };
+    ch: { far(): { targets: { distanceFt: number }[] } };
+  };
+  return { el, set, radio, row, replace, sheet, castSpell };
 }
 
 describe('CastSheet: an open sheet follows the turn’s options', () => {
@@ -125,5 +136,31 @@ describe('CastSheet: an open sheet follows the turn’s options', () => {
     await t.set({ distanceFt: 600, tooFar: true });
     expect(t.radio().disabled).toBe(true);
     expect(t.radio().checked).toBe(false);
+  });
+
+  it('lists a target that appears', async () => {
+    const t = await open();
+    const [goblin] = list().targets;
+    await t.replace([goblin, { ...goblin, combatantId: 'h', label: 'Hobgoblin' }]);
+    expect(flat(t.el.querySelector('app-cast-targets'))).toContain('Hobgoblin');
+  });
+
+  it('cannot pick a target that is gone', async () => {
+    const t = await open();
+    const [goblin] = list().targets;
+    await t.replace([{ ...goblin, combatantId: 'h', label: 'Hobgoblin' }]);
+    expect(flat(t.el.querySelector('app-cast-targets'))).not.toContain('Goblin ');
+    expect(t.radio().checked).toBe(false);
+  });
+
+  it('stays as it was while the roll it sent is held for a question', async () => {
+    const t = await open();
+    t.castSpell.mockRejectedValueOnce(
+      new HeldRollAsked(heldLucky([1], 6, { holdId: 'h1' }), encounter({ combatants: [] })),
+    );
+    await t.sheet.caller.cast({ face: 1 });
+    await t.set({ distanceFt: 60 });
+    expect(t.castSpell).toHaveBeenCalledTimes(1);
+    expect(t.sheet.ch.far().targets[0].distanceFt).toBe(30);
   });
 });

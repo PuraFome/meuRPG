@@ -5,6 +5,7 @@ import {
   ReadiedKind,
   ReadiedStatus,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
+import { Code, ConnectError } from '@connectrpc/connect';
 import { combatant, encounter, spellZone } from '../../../core/combat/combat-testing';
 import { settle } from '../../../../test-settle';
 import { PHONE_QUERY } from '../../../shared/map-view/media-query';
@@ -194,5 +195,24 @@ describe('CombatView: the player’s page while the options of a new turn come',
     await settle(m.fixture, 2);
     expect(m.el.textContent).toContain('Sua vez');
     expect(m.el.textContent).toContain('Lendo as suas opções…');
+  });
+
+  it('says it could not read them, never that it is reading, after a refused read', async () => {
+    const toren = combatant({
+      id: 't',
+      label: 'Toren',
+      kind: CombatantKind.PLAYER,
+      side: CombatantSide.PARTY,
+      mine: true,
+    });
+    const m = mountCombatView({
+      enc: encounter({ revision: 1, currentCombatantId: 't', combatants: [toren] }),
+      api: {
+        turnOptions: () => Promise.reject(new ConnectError('no', Code.NotFound)),
+      },
+    });
+    await settle(m.fixture, 2);
+    expect(m.el.textContent).toContain('Não deu para ler as opções.');
+    expect(m.el.textContent).not.toContain('Lendo as suas opções…');
   });
 });

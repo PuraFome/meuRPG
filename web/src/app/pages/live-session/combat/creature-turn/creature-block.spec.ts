@@ -325,4 +325,10 @@ describe('CreatureBlock (E9-12 states 3 and 6)', () => {
     const { el } = setup({ hitPointsCurrent: undefined, hitPointsMax: undefined }, null);
     expect(flat(el.querySelector('.head__sub'))).not.toMatch(/PV|\d+ de \d+/);
   });
+
+  it('says it could not read the attacks, not that it reads them, after a refused read', () => {
+    const { el } = setup({}, null, { unread: true });
+    expect(flat(el)).toContain('Não deu para ler as opções.');
+    expect(flat(el)).not.toContain('Lendo os ataques');
+  });
 });

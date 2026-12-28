@@ -51,6 +51,28 @@ describe('CreatureOptionsState', () => {
     expect(turnOptions).toHaveBeenCalledTimes(2);
   });
 
+  it.each([Code.Aborted, Code.Internal])('asks again after the failure %s', async (code) => {
+    const state = new CreatureOptionsState();
+    const t = scripted([
+      () => Promise.reject(new ConnectError('again', code)),
+      () => answer(true),
+    ]);
+    await state.load(t.client, 'c', 'e', ['w'], 1, '1:w');
+    expect(state.settling()).toBe(true);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(state.data().get('w')?.yourTurn).toBe(true);
+  });
+
+  it('keeps what this turn had of a refused creature, and marks one with nothing read', async () => {
+    const no = () => Promise.reject(new ConnectError('no', Code.PermissionDenied));
+    const state = new CreatureOptionsState();
+    await state.load(scripted([() => answer(true)]).client, 'c', 'e', ['w'], 1, '1:w');
+    const t = scripted([no, no]);
+    await state.load(t.client, 'c', 'e', ['w', 'k'], 2, '1:w');
+    expect(state.data().get('w')?.yourTurn).toBe(true);
+    expect([...state.unread()]).toEqual(['k']);
+  });
+
   it('asks again only for the lost answer, not for the refused one', async () => {
     let lost = true;
     const turnOptions = vi.fn((_c: string, _e: string, id: string) => {

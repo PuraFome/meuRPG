@@ -45,7 +45,7 @@ const goblin = (mode: RollMode, over: Partial<TargetInReach> = {}) =>
     ...over,
   }) as unknown as TargetInReach;
 
-function setup(opened = 'g') {
+function setup(opened = 'g', fromMap = true) {
   const state = new CombatState();
   state.apply(
     encounter({
@@ -76,7 +76,7 @@ function setup(opened = 'g') {
     preference: DicePreference.APP,
     state,
     target: opened,
-    fromMap: true,
+    fromMap,
     attacksLeft: 2,
     attacksPerAction: 2,
     live: () => ({
@@ -160,6 +160,16 @@ describe('AttackSheet: an open sheet follows the turn’s options', () => {
     );
   });
 
+  it('goes back to the targets when the one of a sheet not opened on the map goes', async () => {
+    const t = setup('g', false);
+    await t.draw();
+    t.list.set([goblin(RollMode.NORMAL, { combatantId: 'h', label: 'Hobgoblin' })]);
+    await t.draw();
+    expect(flat(t.el.querySelector('[role="alert"]'))).toContain(
+      'O alvo escolhido não pode mais ser atacado. Escolha outro.',
+    );
+  });
+
   it('goes back to the targets when it opens on one that is not offered', async () => {
     const t = setup('gone');
     await t.draw();
@@ -185,5 +195,21 @@ describe('AttackSheet: an open sheet follows the turn’s options', () => {
     await t.confirm(3);
     expect(t.api.rollAttack).toHaveBeenCalledTimes(2);
     expect(flat(t.el)).toContain('Você ainda tem 1 ataque desta ação.');
+  });
+
+  it('counts from the options as they are now once another d20 makes it another roll', async () => {
+    const t = setup();
+    await t.draw();
+    t.api.rollAttack.mockRejectedValueOnce(new ConnectError('down', Code.Unavailable));
+    await t.confirm(3);
+    t.attacksLeft.set(1);
+    await t.draw();
+    t.api.rollAttack.mockResolvedValueOnce({
+      roll: create(AttackRollSchema, { attackerId: 't', targetId: 'g', attackKey: sword.key }),
+      pending: undefined,
+      encounter: t.state.encounter(),
+    });
+    await t.confirm(4);
+    expect(flat(t.el)).toContain('Sua ação foi usada.');
   });
 });

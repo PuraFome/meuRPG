@@ -235,6 +235,47 @@ describe('TurnOptionsState', () => {
     expect(state.awaiting()).toBe(false);
   });
 
+  it.each([Code.Aborted, Code.Internal])(
+    'keeps loading and asks again after the failure %s, which is no refusal',
+    async (code) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      onTestFinished(() => void vi.useRealTimers());
+      const state = new TurnOptionsState();
+      const turnOptions = vi.fn(() => Promise.reject(new ConnectError('again', code)));
+      await state.load(fakeCombatClient({ turnOptions }), 'c', 'e', 'x');
+      expect(state.awaiting()).toBe(true);
+      expect(state.unread()).toBe(false);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(turnOptions).toHaveBeenCalledTimes(2);
+      state.clear();
+    },
+  );
+
+  it.each([
+    Code.NotFound,
+    Code.PermissionDenied,
+    Code.Unauthenticated,
+    Code.FailedPrecondition,
+    Code.InvalidArgument,
+  ])('says it could not read them after the refusal %s', async (code) => {
+    const state = new TurnOptionsState();
+    const turnOptions = () => Promise.reject(new ConnectError('no', code));
+    await state.load(fakeCombatClient({ turnOptions }), 'c', 'e', 'x');
+    expect(state.settling()).toBe(false);
+    expect(state.unread()).toBe(true);
+  });
+
+  it('keeps what this turn had when a new read is refused', async () => {
+    const state = new TurnOptionsState();
+    const old = { yourTurn: true } as GetTurnOptionsResponse;
+    await state.load(api([Promise.resolve(old)]), 'c', 'e', 'x', 1, '1:x');
+    const no = Promise.reject(new ConnectError('no', Code.NotFound));
+    await state.load(api([no]), 'c', 'e', 'x', 2, '1:x');
+    expect(state.data()).toBe(old);
+    expect(state.settling()).toBe(false);
+    expect(state.unread()).toBe(false);
+  });
+
   it('ends the settling with no data on a refusal, and does not ask again', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     onTestFinished(() => void vi.useRealTimers());

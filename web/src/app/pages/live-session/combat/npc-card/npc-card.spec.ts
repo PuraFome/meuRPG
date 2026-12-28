@@ -1307,7 +1307,7 @@ describe('NpcCard: an NPC squeezed (#973)', () => {
 });
 
 describe('NpcCard: the attacks while the options are not here', () => {
-  function card(options: unknown): string {
+  function card(options: unknown, unread = false): string {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [{ provide: CombatClient, useValue: fakeCombatClient({}) }],
@@ -1320,6 +1320,7 @@ describe('NpcCard: the attacks while the options are not here', () => {
     const state = new CombatState();
     fixture.componentRef.setInput('state', state);
     fixture.componentRef.setInput('options', options);
+    fixture.componentRef.setInput('unread', unread);
     fixture.detectChanges();
     return (fixture.nativeElement as HTMLElement).textContent!;
   }
@@ -1327,6 +1328,11 @@ describe('NpcCard: the attacks while the options are not here', () => {
   it('says it is reading them', () => {
     expect(card(null)).toContain('Lendo os ataques…');
     expect(card(null)).not.toContain('não tem ataques');
+  });
+
+  it('says it could not read them once the read was refused', () => {
+    expect(card(null, true)).toContain('Não deu para ler as opções.');
+    expect(card(null, true)).not.toContain('Lendo os ataques');
   });
 
   it('says there is none once the answer has none', () => {
