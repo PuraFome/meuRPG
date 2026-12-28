@@ -53,7 +53,7 @@ export function livingRefusal(err: unknown): LivingRefusal | null {
 
 /** A summon over its own max_live: dismissed on the sheet, not by the 40 creatures of `creature_limit`. */
 export const SUMMON_LIVE_LIMIT_TEXT =
-  'O personagem já tem criatura desta invocação, e mais passaria do limite dela. Dispense na ficha antes.';
+  'O personagem já tem todas as criaturas que esta opção permite ao mesmo tempo. Dispense uma na ficha antes.';
 
 /**
  * Turns a `CharacterBlocked.reason` into the message the sheet and the
