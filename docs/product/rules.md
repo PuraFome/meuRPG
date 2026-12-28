@@ -824,6 +824,7 @@ A druid that falls unconscious returns to its own form, whatever gave the condit
 Casting a second concentration spell ends the first, and the log says that it ended; which spell it was is read by the master and the caster's own player.
 A spell that holds only who fails its save or is hit (Hold Person, Ray of Enfeeblement) stops being concentrated on once it holds nobody, at the cast or with a later save.
 The slot stays spent, and a spell the app only narrates keeps its concentration.
+The line that says it ended is the master's alone when the targets were hidden from the players.
 Concentration does not end with a combat: a character, NPCs included, still concentrating on a spell when the combat ends keeps it (RN-32).
 A readied spell holds the concentration until it is released or lost (RN-31): readying a spell ends another concentration, and the end of its concentration loses the spell.
 A spell or the master that ends concentration on a summoning spell (Conjure Animals) dismisses the creatures of a player's character's casting.

@@ -390,8 +390,11 @@ func (s *Service) refreshCombatants(ctx context.Context, c *combatTx, ids ...str
 	for _, id := range ids {
 		if read != len(c.endedEffects) { // what the end of an earlier target's effects took away is read again
 			read = len(c.endedEffects)
-			if cs, rows, err = combatantsAndEffects(ctx, c); err != nil {
+			if cs, err = listCombatants(ctx, c); err != nil {
 				return err
+			}
+			if rows, err = c.q.ListLastingEffects(ctx, c.enc.ID); err != nil {
+				return fmt.Errorf("list the effects: %w", err)
 			}
 		}
 		i := slices.IndexFunc(cs, func(o playdb.Combatant) bool { return o.ID == id })

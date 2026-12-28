@@ -43,7 +43,12 @@ func (s *Service) endOnAction(ctx context.Context, c *combatTx, who playdb.Comba
 	if err != nil {
 		return err
 	}
-	if err := s.endEffectRows(ctx, c, cs, rows, endUsed); err != nil {
+	return s.endAndRelease(ctx, c, cs, rows, endUsed)
+}
+
+// endAndRelease ends the rows, and the concentration of each caster they leave holding nobody.
+func (s *Service) endAndRelease(ctx context.Context, c *combatTx, cs []playdb.Combatant, rows []playdb.CombatantState, reason string) error {
+	if err := s.endEffectRows(ctx, c, cs, rows, reason); err != nil {
 		return err
 	}
 	for _, st := range rows {
@@ -64,9 +69,9 @@ func (s *Service) endOnSpellCast(ctx context.Context, c *combatTx, who playdb.Co
 	return s.endOnAction(ctx, c, who, rules.EndsOnCast)
 }
 
-// releaseEmptyConcentration has the caster of an ended row stop concentrating on it when its casting holds nobody
-// any more, and notes it for the undo (endedConcentrations); cs is marked, so a casting is released once. The casting's
-// other targets keep it (loseConcentration would end them too).
+// releaseEmptyConcentration ends the concentration of an ended row's caster once the spell holds nobody any more
+// (concentrationHolds); cs is marked, so it ends once. With the row's creature hidden, the line of the end is the
+// master's (RN-10).
 func (s *Service) releaseEmptyConcentration(ctx context.Context, c *combatTx, cs []playdb.Combatant, st playdb.CombatantState) error {
 	i := slices.IndexFunc(cs, func(o playdb.Combatant) bool {
 		return o.ID == conv.OrZero(st.SourceID) && holdsConcentration(o, conv.OrZero(st.SourceKey))
@@ -74,16 +79,42 @@ func (s *Service) releaseEmptyConcentration(ctx context.Context, c *combatTx, cs
 	if !st.Concentration || i < 0 {
 		return nil
 	}
-	held, err := castingHoldsAnyone(ctx, c, conv.OrZero(st.GroupID))
+	held, err := concentrationHolds(ctx, c, cs[i], conv.OrZero(st.SourceKey))
 	if err != nil || held {
 		return err
 	}
-	if err := c.q.SetCombatantConcentration(ctx, playdb.SetCombatantConcentrationParams{ID: cs[i].ID}); err != nil {
-		return fmt.Errorf("end the concentration: %w", err)
+	defer func(was bool) { c.unheard = was }(c.unheard)
+	c.unheard = c.unheard || allHidden(cs, []string{st.CombatantID})
+	return s.breakConcentration(ctx, c, &cs[i], nil)
+}
+
+// concentrationHolds says whether the caster's spell still holds anybody: an effect on a combatant or on a character, a
+// window of the cast that waits, or its area on the map.
+func concentrationHolds(ctx context.Context, c *combatTx, caster playdb.Combatant, key string) (bool, error) {
+	rows, err := c.q.ListLastingEffects(ctx, c.enc.ID)
+	if err != nil {
+		return false, fmt.Errorf("list the effects: %w", err)
 	}
-	c.endedConcentrations = append(c.endedConcentrations, endedConcentration{Combatant: cs[i].ID, Spell: *cs[i].ConcentrationSpell})
-	cs[i].ConcentrationSpell = nil
-	return nil
+	outside, err := c.q.ListCharacterEffectsOfCampaign(ctx, c.session.CampaignID)
+	if err != nil {
+		return false, fmt.Errorf("list the characters' effects: %w", err)
+	}
+	open, err := openWindowsOf(ctx, c)
+	if err != nil {
+		return false, err
+	}
+	zs, err := listZones(ctx, c)
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(rows, func(st playdb.CombatantState) bool {
+		return st.Concentration && conv.OrZero(st.SourceID) == caster.ID && conv.OrZero(st.SourceKey) == key
+	}) || slices.ContainsFunc(outside, func(r playdb.CharacterEffect) bool {
+		return r.Concentration && r.SourceCharacterID != nil && *r.SourceCharacterID == caster.CharacterID && r.SourceKey == key
+	}) || slices.ContainsFunc(open, func(w playdb.ReactionWindow) bool {
+		t := windowTriggerOf(w)
+		return t.Actor == caster.ID && t.Key == key
+	}) || slices.ContainsFunc(owned(zs, caster.ID), func(z *zone) bool { return z.row.SpellKey == key }), nil
 }
 
 // castingHoldsAnyone says whether a casting still has a target, in a combat or out of one.
@@ -194,40 +225,22 @@ func castingsOf(rows []playdb.CombatantState, apart bool) []*casting {
 	return castings
 }
 
-// releaseUnheld ends the caster's concentration on a spell that holds only who fails its save or is hit (SRD 5.1: Hold
-// Person, Ray of Enfeeblement) once it has no effect and no window of the cast is open.
-func (s *Service) releaseUnheld(ctx context.Context, c *combatTx, casterID, key string) error {
-	cs, rows, err := combatantsAndEffects(ctx, c)
-	if err != nil {
-		return err
-	}
-	i := slices.IndexFunc(cs, func(o playdb.Combatant) bool { return o.ID == casterID && holdsConcentration(o, key) })
-	if i < 0 || slices.ContainsFunc(rows, func(st playdb.CombatantState) bool {
-		return st.Concentration && conv.OrZero(st.SourceID) == casterID && conv.OrZero(st.SourceKey) == key
-	}) {
-		return nil
-	}
+// releaseUnheld releases the concentration of a cast or a hit that may have taken hold of nobody, on a spell that
+// holds only who fails its save or is hit (SRD 5.1: Hold Person, Ray of Enfeeblement); the app does not know whom any
+// other holds. With every one of targets hidden, the line of the end is the master's (RN-10).
+func (s *Service) releaseUnheld(ctx context.Context, c *combatTx, casterID, key string, targets []string) error {
 	content, err := s.contentOf(ctx, c)
 	if err != nil {
 		return err
 	}
 	if def, ok := content.CombatSpellEffect(key); !ok || (def.Applies != "failed_save" && def.Applies != "hit") {
-		return nil // the app does not know whom such a spell holds
+		return nil
 	}
-	open, err := openWindowsOf(ctx, c)
-	if err != nil || slices.ContainsFunc(open, func(w playdb.ReactionWindow) bool {
-		t := windowTriggerOf(w)
-		return t.Actor == casterID && t.Key == key
-	}) {
+	cs, err := listCombatants(ctx, c)
+	if err != nil {
 		return err
 	}
-	return s.breakConcentration(ctx, c, &cs[i], nil)
-}
-
-// combatantsAndEffects reads the combatants of the combat and the effects on them, as they are now.
-func combatantsAndEffects(ctx context.Context, c *combatTx) (cs []playdb.Combatant, rows []playdb.CombatantState, err error) {
-	if cs, err = listCombatants(ctx, c); err == nil {
-		rows, err = c.q.ListLastingEffects(ctx, c.enc.ID)
-	}
-	return cs, rows, err
+	defer func(was bool) { c.unheard = was }(c.unheard)
+	c.unheard = c.unheard || allHidden(cs, targets)
+	return s.releaseEmptyConcentration(ctx, c, cs, playdb.CombatantState{Concentration: true, SourceID: &casterID, SourceKey: &key})
 }

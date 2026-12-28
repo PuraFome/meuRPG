@@ -332,6 +332,7 @@ func (s *Service) landQuietSaves(ctx context.Context, c *combatTx, m authz.Membe
 		v: c.viewer(m, cs), cs: cs, caster: caster, stood: land.stood(caster), sp: land.Spell, slotLevel: land.Level, abilityKey: land.Ability, terrain: terrain,
 	}
 	c.castID, c.roller, c.lateAnswer = land.CastID, t.Actor, true
+	c.kind = eventLegendarySaveAnswered // what the landing ends is noted for this event's undo
 	f.out.made = actionEvent{Round: c.enc.Round, Secret: true, Actor: t.Actor, Key: t.Key, CastID: land.CastID, CoverUsers: land.CoverUsers, Reaction: got.ev.Reaction}
 	var revealed []string
 	var rolls []actionEvent
@@ -390,9 +391,7 @@ func (f *castFlow) landQuiet(ctx context.Context, land *quietLanding, chosen []s
 	if err := f.s.applyLastingSpell(ctx, f.c, f.cs, f.sp, f.slotLevel, f.caster, f.targs, f.abilityKey, &f.out.made); err != nil {
 		return revealed, err
 	}
-	defer func(was bool) { f.c.unheard = was }(f.c.unheard)
-	f.c.unheard = true // the caster's player does not see whose save this was: the line of the end is the master's (RN-10)
-	return revealed, f.s.releaseUnheld(ctx, f.c, f.caster.ID, f.call.spellKey)
+	return revealed, f.s.releaseUnheld(ctx, f.c, f.caster.ID, f.call.spellKey, idsOf(f.targs))
 }
 
 // landQuietHit is one creature's kept save: Legendary Resistance when the master chose it, and the damage it leaves.

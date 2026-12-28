@@ -1080,7 +1080,7 @@ func (f *castFlow) affect(ctx context.Context) error {
 	if err := f.openQuiet(ctx); err != nil {
 		return err
 	}
-	return f.s.releaseUnheld(ctx, f.c, f.caster.ID, f.call.spellKey)
+	return f.s.releaseUnheld(ctx, f.c, f.caster.ID, f.call.spellKey, idsOf(f.targs))
 }
 
 // affectHitPoints is a hit point spell (a pool of dice that sleeps, or hit points that change).

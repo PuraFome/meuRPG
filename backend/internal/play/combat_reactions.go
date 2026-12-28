@@ -267,6 +267,7 @@ func (s *Service) useShield(ctx context.Context, c *combatTx, w playdb.ReactionW
 	if err := spendReactionAs(ctx, c, target, string(reaction.Shield)); err != nil {
 		return none, nil, err
 	}
+	c.kind = eventReactionUsed // by AnswerReaction too: what it ends is noted for the undo
 	if err := s.endOnAction(ctx, c, target, rules.EndsOnCast); err != nil {
 		return none, nil, err
 	}
@@ -290,7 +291,7 @@ func (s *Service) useShield(ctx context.Context, c *combatTx, w playdb.ReactionW
 	if _, err := s.closeWindow(ctx, c, w, windowAnswered, reaction.ReasonNone, windowOutcome{Used: true, Slot: slot, Stopped: stopped, ByMaster: c.master}, ""); err != nil {
 		return none, nil, err
 	}
-	if err := s.releaseUnheld(ctx, c, attacker.ID, p.AttackKey); err != nil { // a stopped hit holds nobody
+	if err := s.releaseUnheld(ctx, c, attacker.ID, p.AttackKey, []string{target.ID}); err != nil { // a stopped hit holds nobody
 		return none, nil, err
 	}
 	c.lastAnswered = reaction.Shield
