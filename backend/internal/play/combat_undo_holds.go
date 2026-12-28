@@ -7,6 +7,7 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
 
 // An undo writes the "before" of an action back as absolute numbers, so it would erase a change
@@ -114,6 +115,22 @@ func (s *Service) checkHolds(ctx context.Context, c *combatTx, ev actionEvent) e
 	return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_UNDO_TARGET_CHANGED,
 		"something changed hit points after the action: nothing was undone",
 		func(b *playv1.EncounterBlocked) { b.CombatantIds = changed })
+}
+
+// chainUnheld: an action that kept no hit points (no hp_kept) cannot tell what a later correction of the vitals changed,
+// so the correction closes the chain when the undo would write them.
+func chainUnheld(c chainEvent) chainVerdict {
+	ev, ok := c.payload()
+	if !ok || ev.HPKept || !slices.Contains(undoableKinds, c.row.Kind) || slices.Contains(leavesHPAlone, c.row.Kind) {
+		return chainGoOn
+	}
+	i := slices.IndexFunc(c.recent, func(e playdb.ListRecentSessionEventsRow) bool {
+		return e.ID == c.row.ID || e.Kind == eventCharacterVitalsAdjusted
+	})
+	if i >= 0 && c.recent[i].Kind == eventCharacterVitalsAdjusted {
+		return chainClose
+	}
+	return chainGoOn
 }
 
 // leavesHP says the undo writes no hit points for the combatant: the event kept its holds and holds

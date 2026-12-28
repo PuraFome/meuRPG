@@ -51,6 +51,12 @@ The closing of a reminder of a hit (a `hit_rider` event marked `reminder`, secre
 So is the master's choice of who reads a concentration's name (`concentration_name_set`, secret, no log line).
 
 So is the master's list of who stands beside whom (`beside_set`, secret, no log line); the undo of an action gives back the pairs its event changed ([Theatre of the mind](theatre.md#who-stands-beside-whom)).
+So are a cover the master marked (`cover_set`), a creature he hid or showed (`combatant_hidden_set`) and his "Ajustar" of a character's vitals (`character_vitals_adjusted`): the undo leaves what they set, and the master changes it back by the same control.
+When "Ajustar" changed hit points that the action also wrote, the undo is refused (`UNDO_TARGET_CHANGED`).
+A spell slot or a use the action spent is given back to the count "Ajustar" left.
+An action that kept no hit points (no `hp_kept`) and whose undo would write them stays closed by an "Ajustar" after it (`chainUnheld`).
+An "Ajustar" that ends a beast form is passed over; the undo of the action that entered the form is refused.
+An "Ajustar" that ends the effects of a concentration leaves nothing to undo: the line of each ended effect is not passed over.
 A changed prepared list (`character_spells_prepared`) is the sheet's, not the combat's: it never closes the chain, and an undo does not take it back.
 The drop of a held roll (`held_roll_dropped`, secret, no log line) is not one of the events the undo reads: `ListRecentSessionEvents` leaves it out, so no rule of the chain and no walk over the older events meets it.
 Any later event that is not undoable leaves `NOTHING_TO_UNDO`, because undoing over it would stop being a restoration of what was before.

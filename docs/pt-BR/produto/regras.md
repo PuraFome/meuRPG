@@ -248,6 +248,9 @@ O mestre também pode corrigir à mão, a qualquer momento da sessão, PV, PV te
   As duas gastam a ação e um uso.
 - **Magias e recursos.** Uma magia gasta o espaço (ou o espaço de pacto) quando é conjurada, e um reenvio não gasta duas vezes. Uma magia de cura cura na hora, até o máximo, e levanta quem estava em 0. Os usos de classe e raça (Retomar o Fôlego, Surto de Ação, Fúria...) também são contados. Um recurso sem limite mostra "ilimitado".
 - **O "Desfazer última ação" do mestre** desfaz a última ação; cada desfazer também fica registrado.
+  Marcar cobertura, esconder ou mostrar uma criatura e "Ajustar" um personagem não fecham o "Desfazer": ele volta a ação anterior e deixa o que o mestre mudou.
+  Se o "Ajustar" mudou pontos de vida que a ação também mudou, o "Desfazer" é recusado.
+  Um "Ajustar" que encerra os efeitos de uma concentração fecha o "Desfazer".
 
 **Descansos** (SRD 5.1, "Resting").
 O mestre faz um descanso curto ou longo pela mesa, depois de uma confirmação que lista o que volta para cada personagem.

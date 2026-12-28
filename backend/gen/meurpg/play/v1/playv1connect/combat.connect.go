@@ -1229,8 +1229,11 @@ type CombatServiceClient interface {
 	// sees as the last action (ListCombatLog.undoable_event_id): if another is
 	// the last now, the call changes nothing and fails with `aborted`, so two
 	// masters never undo two things. Only the very last change of the session
-	// can be undone: any later event (a turn passing, a move, a correction of
-	// the vitals) leaves nothing to undo (NOTHING_TO_UNDO).
+	// can be undone: a later event (a turn passing, a move) leaves nothing to
+	// undo (NOTHING_TO_UNDO).
+	// A cover marked, a creature hidden or shown by the master and a correction
+	// of a character's vitals do not: the undo passes over them and leaves what
+	// they set.
 	//
 	// An undo writes back the hit points, temporary hit points, Wild Shape pool and defeat the
 	// action changed only if each of them still holds what the action left. If something
@@ -3842,8 +3845,11 @@ type CombatServiceHandler interface {
 	// sees as the last action (ListCombatLog.undoable_event_id): if another is
 	// the last now, the call changes nothing and fails with `aborted`, so two
 	// masters never undo two things. Only the very last change of the session
-	// can be undone: any later event (a turn passing, a move, a correction of
-	// the vitals) leaves nothing to undo (NOTHING_TO_UNDO).
+	// can be undone: a later event (a turn passing, a move) leaves nothing to
+	// undo (NOTHING_TO_UNDO).
+	// A cover marked, a creature hidden or shown by the master and a correction
+	// of a character's vitals do not: the undo passes over them and leaves what
+	// they set.
 	//
 	// An undo writes back the hit points, temporary hit points, Wild Shape pool and defeat the
 	// action changed only if each of them still holds what the action left. If something
