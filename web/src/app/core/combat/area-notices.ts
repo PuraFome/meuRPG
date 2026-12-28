@@ -14,7 +14,8 @@ interface Turn {
 }
 
 function turnNow(e: Encounter): Turn {
-  return { round: e.round, who: [...new Set([e.currentCombatantId, ...e.turnGroupIds])] };
+  const who = [e.currentCombatantId, ...e.turnGroupIds].filter((id) => id !== '');
+  return { round: e.round, who: [...new Set(who)] };
 }
 
 /** One turn: the same round and a combatant of one in the other (each acts once in a round). */
@@ -85,6 +86,10 @@ export class AreaNotices {
   private follow(e: Encounter): void {
     const now = turnNow(e);
     const { began } = this;
+    // A turn held for a save has nobody on it: it is no turn, and what was said stays.
+    if (now.who.length === 0) {
+      return;
+    }
     if (began && sameTurn(now, began)) {
       this.began = { round: now.round, who: [...new Set([...began.who, ...now.who])] };
       return;
