@@ -1,5 +1,6 @@
 @let r = reads();
 @let e = encounter();
+<app-area-notice [lines]="r.notices.areaLines()" (dismiss)="r.notices.dismissArea()" />
 <!-- A player's reaction nobody answered in 10 s (C8-04): the question comes to the master, at the top. -->
 <app-reaction-queue
   [encounter]="e"

@@ -5,6 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import type { Encounter } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { EconomyShapes } from '../../../shared/economy-shapes/economy-shapes';
 import { HeldQuestion } from '../held-questions/held-question';
+import { AreaNotice } from './area-notice/area-notice';
 import { CombatActions, type CombatActionsReads } from './combat-actions';
 import { CombatMasterNpc, type CombatMasterNpcReads } from './combat-master-npc';
 import { CombatOrderBlock, type CombatOrderBlockReads } from './combat-order-block';
@@ -108,6 +109,7 @@ export type CombatMasterTurnReads = Pick<
   imports: [
     ActAsCard,
     ActingBand,
+    AreaNotice,
     CombatActions,
     CombatMasterNpc,
     CombatOrderBlock,

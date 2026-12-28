@@ -12,6 +12,9 @@ import {
   formNoticeText,
   lostNoticeText,
 } from '../../../core/combat/combat-notices';
+import { AreaNotices } from '../../../core/combat/area-notices';
+import { type LogLine, logLine } from '../../../core/combat/combat-log';
+import { isPlayer } from '../../../core/combat/combat-view';
 import { CommandWatch } from '../../../core/combat/commanded-watch';
 import {
   type ReadiedLost,
@@ -53,6 +56,9 @@ export class CombatNotices {
     const lost = this.readiedLost();
     return lost ? readiedLostNoticeText(lost) : null;
   });
+  /** The master's: what an area did to their creatures at the last change of turn (#1977), in the words of the log. */
+  readonly areaLines = signal<readonly LogLine[]>([]);
+  private readonly areaNotices = new AreaNotices();
   /** A commanded creature's undone order and its end at 0 hit points (#874). */
   readonly command = new CommandWatch();
   readonly concentration = new ConcentrationWatch();
@@ -81,6 +87,23 @@ export class CombatNotices {
     if (readied.notice) {
       this.readiedLost.set(readied.notice);
     }
+  }
+
+  /** The combat and its log, read again on the master's page. */
+  readArea(e: Encounter, entries: readonly CombatLogEntry[]): void {
+    const players = new Set(e.combatants.filter(isPlayer).map((c) => c.label));
+    const labels = new Map(e.combatants.map((c) => [c.id, c.label]));
+    this.areaLines.set(
+      this.areaNotices.read(e, entries).flatMap((entry) => {
+        const line = logLine(entry, e.name, { master: true, players, labels });
+        return line ? [line] : [];
+      }),
+    );
+  }
+
+  dismissArea(): void {
+    this.areaNotices.dismiss();
+    this.areaLines.set([]);
   }
 
   /** The player's spell and the creatures it holds, read again: a loss is told, an undo takes it away. */

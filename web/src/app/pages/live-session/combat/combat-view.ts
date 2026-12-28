@@ -325,17 +325,18 @@ export class CombatView extends CombatViewItemsDirective {
     // the combat log's line says why and how much damage passed on (the server's number; nothing is worked out here). The lines that
     // were there when the combat was read are not news, so a reconnect or a re-read never repeats a notice.
     effect(() => {
-      const id = this.encounter()?.id ?? '';
+      const e = this.encounter();
+      const id = e?.id ?? '';
+      const master = this.isMaster();
       const own = this.own();
       const rounds = this.log.rounds();
       const loaded = this.log.loaded();
       untracked(() => {
-        this.notices.readForm(
-          id,
-          own?.id ?? '',
-          loaded,
-          rounds.flatMap((r) => r.entries),
-        );
+        const entries = rounds.flatMap((r) => r.entries);
+        this.notices.readForm(id, own?.id ?? '', loaded, entries);
+        if (master && e) {
+          this.notices.readArea(e, entries);
+        }
       });
     });
     // When the concentration that held creatures ends (a lost save, another spell, the master), the player is told too. It reads the

@@ -137,6 +137,13 @@ A player's screen says only their own character's surprise: no walker, "Mover" o
 - A change inside the same fight closes none.
 - The log, the XP and the highlights are not sheets of a turn and stay.
 
+**What an area did at the change of turn** (RN-37) is told on the master's page, above the turn card:
+
+- The log's own lines for the master's creatures: at the end of the turn that passed and at the start of the new one, saves passed too, a hidden creature named.
+- It stays until "Entendi" or the next change of turn.
+- It is not told again after a reload, and it goes when the turn is undone.
+- A player's page never shows it: players read the log as always.
+
 ### What the chosen attack asks
 
 Under the NPC card's attack list, only for the chosen attack and only when its stat block asks something (`attack-figure/attack-figure.ts`, [RN-42](../product/rules.md#rn-42-a-monster-attack-with-several-damage-parts)). The server says the figures, the one in force and the app's pick; the page writes them.
