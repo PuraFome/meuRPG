@@ -251,8 +251,11 @@ describe('CombatView, the step of the master who rolls for a player (#938)', () 
     await settle(m.fixture);
     expect(plain(m.el.textContent)).toContain('Você responde por Caio · o tempo acabou');
     expect(plain(m.el.textContent)).not.toContain('o relógio espera');
+    // A real clock has moved since the last tick; on the fake one it has to be moved, or the count is not read again.
+    await vi.advanceTimersByTimeAsync(500);
     await click(m, step(m)!, 'Voltar');
-    await vi.advanceTimersByTimeAsync(1000);
+    expect(plain(m.el.textContent)).toContain('Esperando Caio · passa sozinho em 30 s');
+    await vi.advanceTimersByTimeAsync(1500);
     await settle(m.fixture);
     expect(plain(m.el.textContent)).toContain('Esperando Caio · passa sozinho em 29 s');
     await vi.advanceTimersByTimeAsync(32_000);

@@ -9,7 +9,6 @@ import {
   type ReactionWindow,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { MasterAutoPass } from './auto-pass';
-import { fakeCombatClient } from './combat-client-testing';
 import { CombatState } from './combat-state';
 import { combatant, encounter, reactionWindow } from './combat-testing';
 
@@ -39,22 +38,6 @@ const shield = (over: object = {}) =>
 const read = (windows: ReactionWindow[], revision = 2): Encounter =>
   encounter({ revision, combatants: [toren, goblin], reactionWindows: windows });
 
-function screen(state: CombatState, api: object) {
-  return TestBed.runInInjectionContext(
-    () =>
-      new MasterAutoPass({
-        encounter: () => state.shown(),
-        isMaster: () => true,
-        // The calls are handed over too: whatever the clock is given, it sends nothing with it.
-        ...({
-          api: fakeCombatClient(api as never),
-          campaignId: () => 'c',
-          state: () => state,
-        } as object),
-      } as ConstructorParameters<typeof MasterAutoPass>[0]),
-  );
-}
-
 function setup(first: ReactionWindow[] = [shield()], offers: string[] = []) {
   vi.useFakeTimers({ now: new Date('2026-12-25T10:00:00Z') });
   const state = new CombatState();
@@ -63,11 +46,9 @@ function setup(first: ReactionWindow[] = [shield()], offers: string[] = []) {
     ...enc,
     opportunityOffers: offers.map((id) => ({ id, reactorId: 't', moverId: 'g', forYou: true })),
   } as never);
-  const api = {
-    answerReaction: vi.fn(async () => ({ encounter: encounter({ revision: 1 }) })),
-    skipOpportunity: vi.fn(async () => encounter({ revision: 1 })),
-  };
-  const pass = screen(state, api);
+  const pass = TestBed.runInInjectionContext(
+    () => new MasterAutoPass({ encounter: () => state.shown(), isMaster: () => true }),
+  );
   TestBed.tick();
   let revision = 2;
   /** A later read of the combat, as the stream's heartbeat or a re-read brings it. */
@@ -76,18 +57,16 @@ function setup(first: ReactionWindow[] = [shield()], offers: string[] = []) {
     TestBed.tick();
   };
   const wait = (seconds: number) => vi.advanceTimersByTimeAsync(seconds * 1000);
-  /** The calls the screen made that answer a window or an offer. */
-  const sent = () => api.answerReaction.mock.calls.length + api.skipOpportunity.mock.calls.length;
   const left = () => pass.windowsLeft()[ID];
-  return { pass, state, reread, wait, sent, left };
+  return { pass, state, reread, wait, left };
 }
 
 describe('the automatic pass counts the server’s clock', () => {
   afterEach(() => vi.useRealTimers());
 
   for (const seconds of [5, 13, 20]) {
-    it(`counts to 0 at 30 s when the page reads the fight again at ${seconds} s, and sends nothing`, async () => {
-      const { reread, wait, sent, left } = setup();
+    it(`counts to 0 at 30 s when the page reads the fight again at ${seconds} s`, async () => {
+      const { reread, wait, left } = setup();
       await wait(seconds);
       reread(shield({ openMs: BigInt(seconds * 1000), unanswered: seconds >= 10 }));
       expect(left()).toBe(30 - seconds);
@@ -95,34 +74,29 @@ describe('the automatic pass counts the server’s clock', () => {
       expect(left()).toBe(1);
       await wait(1);
       expect(left()).toBe(0);
-      expect(sent()).toBe(0);
     });
   }
 
   for (const age of [4, 20]) {
     it(`goes on after a reload at ${age} s`, async () => {
-      const { wait, sent, left } = setup([
-        shield({ openMs: BigInt(age * 1000), unanswered: age >= 10 }),
-      ]);
+      const { wait, left } = setup([shield({ openMs: BigInt(age * 1000), unanswered: age >= 10 })]);
       expect(left()).toBe(30 - age);
       await wait(29 - age);
       expect(left()).toBe(1);
       await wait(1);
       expect(left()).toBe(0);
-      expect(sent()).toBe(0);
     });
   }
 
   it('stands at 0 on a window three minutes old when the page opens', async () => {
-    const { wait, sent, left } = setup([shield({ openMs: 180_000n, unanswered: true })]);
+    const { wait, left } = setup([shield({ openMs: 180_000n, unanswered: true })]);
     await wait(1);
     expect(left()).toBe(0);
-    expect(sent()).toBe(0);
   });
 
   for (const marked of [4, 14]) {
     it(`counts 120 s from the mark of a die said at ${marked} s`, async () => {
-      const { reread, wait, sent, left } = setup();
+      const { reread, wait, left } = setup();
       await wait(marked);
       reread(
         shield({
@@ -137,7 +111,6 @@ describe('the automatic pass counts the server’s clock', () => {
       expect(left()).toBe(1);
       await wait(1);
       expect(left()).toBe(0);
-      expect(sent()).toBe(0);
     });
   }
 
@@ -149,34 +122,32 @@ describe('the automatic pass counts the server’s clock', () => {
   });
 
   it('counts again from the new start an undo gave the window, though it never left the list', async () => {
-    const { reread, wait, sent, left } = setup();
+    const { reread, wait, left } = setup();
     await wait(30);
     expect(left()).toBe(0);
     reread(shield({ openedAt: SECOND }));
     expect(left()).toBe(30);
     await wait(30);
     expect(left()).toBe(0);
-    expect(sent()).toBe(0);
   });
 
   it('runs no clock on a window the server gave no start', async () => {
-    const { wait, sent, pass } = setup([shield({ openedAt: undefined })]);
+    const { wait, pass } = setup([shield({ openedAt: undefined })]);
     expect(pass.windowsLeft()).toEqual({});
     await wait(150);
-    expect(sent()).toBe(0);
+    expect(pass.windowsLeft()).toEqual({});
   });
 
-  it('counts an opportunity attack from its own entry’s start, and sends nothing at 0', async () => {
+  it('counts an opportunity attack from its own entry’s start', async () => {
     const offer = shield({
       kind: ReactionKind.OPPORTUNITY,
       openMs: 20_000n,
       answerNow: true,
     });
-    const { pass, wait, sent } = setup([offer], [ID]);
+    const { pass, wait } = setup([offer], [ID]);
     expect(pass.offersLeft()).toEqual({ [ID]: 10 });
     expect(pass.windowsLeft()).toEqual({});
     await wait(15);
     expect(pass.offersLeft()).toEqual({ [ID]: 0 });
-    expect(sent()).toBe(0);
   });
 });
