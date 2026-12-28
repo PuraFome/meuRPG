@@ -26,3 +26,13 @@ func Due(start time.Time, marked, held *time.Time) time.Time {
 	}
 	return due.Add(grace)
 }
+
+// PassDue is when a stream that watches since passes a wait: Due, and for a wait that was already past it at since, Due as if it
+// had started at since, so that after a time with nobody watching the screens have a wait again.
+func PassDue(start time.Time, marked, held *time.Time, since time.Time) time.Time {
+	due := Due(start, marked, held)
+	if !due.After(since) {
+		return Due(since, marked, held)
+	}
+	return due
+}

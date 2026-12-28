@@ -8,11 +8,9 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
-	"github.com/PuraFome/meuRPG/backend/internal/play/autopass"
 )
 
-// The clock of the automatic pass (RN-31): when a window's turn came (opened_at) and how long ago that is (open_ms), and
-// the key of the pass, made of both the id and that moment.
+// The clock of the automatic pass (RN-31): when a window's turn came (opened_at) and how long ago that is (open_ms).
 
 const (
 	oppKind     = playv1.ReactionKind_REACTION_KIND_OPPORTUNITY
@@ -94,40 +92,26 @@ func TestAWindowsStartFollowsTheTurnToAnswerIt(t *testing.T) {
 	r.wantNoStart(t, r.ana, featherKind)
 }
 
-// The master's clock passes a window with the key of its start; the undo gives a new start and the pass of it, with its own
-// key, closes the window again and is recorded as alone. The old key is not the new pass.
-func TestTheAutomaticPassOfAWindowTakenBackIsANewPass(t *testing.T) {
+// A window the server passed and the undo took back waits again from the undo, and the server's pass of it closes it again,
+// recorded as alone both times.
+func TestTheServersPassOfAWindowTakenBackIsANewPass(t *testing.T) {
 	t.Parallel()
 	a := newArmed(t)
 	e := a.readyThenPass(t, nil)
 	w := a.mustFire(t, e, "Toren")
-	pass := func() string {
-		seen := a.windowOf(t, a.master, kindReadied)
-		key := autopass.Key(seen.GetId(), seen.GetOpenedAt().AsTime())
-		a.h.clock.advance(31 * time.Second)
-		a.mustAnswer(t, a.master, e, w.GetId(), func(r *playv1.AnswerReactionRequest) {
-			passAnswer(r)
-			r.IdempotencyKey = key
-		})
-		return key
-	}
-	alone := func() {
+	clock := passing(a.h)
+	master := a.joined(t, a.master)
+	pass := func() {
 		t.Helper()
-		var n int
-		if err := a.h.pool.QueryRow(t.Context(), `SELECT count(*) FROM reaction_windows WHERE id = $1 AND status = 'answered' AND outcome->>'alone' = 'true'`, w.GetId()).Scan(&n); err != nil || n != 1 {
-			t.Errorf("the window passed alone: rows %d, err %v", n, err)
+		elapse(a.h, 32*time.Second, clock.next(t, 32*time.Second))
+		waitFor(t, master, func(ev *playv1.WatchGameSessionResponse) bool { return ev.GetReactionWindowClosed() != nil })
+		if n := a.countOf(t, `SELECT count(*) FROM reaction_windows WHERE id = $1 AND status = 'answered' AND outcome->>'alone' = 'true'`, w.GetId()); n != 1 {
+			t.Errorf("the window passed alone: rows %d", n)
 		}
 	}
-	first := pass()
-	alone()
+	pass()
 	a.undoLast(t, a.get(t, a.master))
-	if second := pass(); second == first {
-		t.Errorf("the second pass has the first one's key %s", first)
-	}
-	if a.windowOf(t, a.master, kindReadied) != nil {
-		t.Error("the second pass left the window open")
-	}
-	alone()
+	pass()
 }
 
 // An NPC's window, a concentration save and a readied window held for other reactions never pass by themselves.

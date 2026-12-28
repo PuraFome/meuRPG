@@ -13,7 +13,6 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
-	"github.com/PuraFome/meuRPG/backend/internal/play/autopass"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/waitline"
@@ -95,10 +94,7 @@ func (s *Service) reactionView(ctx context.Context, m authz.Membership, d *encou
 // openWindows builds the open windows the caller answers and adds each to the line the
 // caller reads.
 func (wv *windowView) openWindows(open []playdb.ReactionWindow, line *waitline.Line) ([]*playv1.ReactionWindow, error) {
-	order := make([]reaction.Window, len(open))
-	for i, w := range open {
-		order[i] = reaction.Window{ID: w.ID, Group: w.GroupID, Seq: w.Seq, Open: true}
-	}
+	order := windowOrder(open)
 	var windows []*playv1.ReactionWindow
 	for _, w := range open {
 		pw, err := wv.openOne(w, order, line)
@@ -110,6 +106,15 @@ func (wv *windowView) openWindows(open []playdb.ReactionWindow, line *waitline.L
 		}
 	}
 	return windows, nil
+}
+
+// windowOrder is the open windows as reaction.AnswerNow reads them.
+func windowOrder(open []playdb.ReactionWindow) []reaction.Window {
+	order := make([]reaction.Window, len(open))
+	for i, w := range open {
+		order[i] = reaction.Window{ID: w.ID, Group: w.GroupID, Seq: w.Seq, Open: true}
+	}
+	return order
 }
 
 // openOne is one open window: the window the caller answers (nil when it is not theirs, or not theirs yet) and its
@@ -246,8 +251,7 @@ func (wv *windowView) opportunityWindow(o playdb.OpportunityOffer, mover, reacto
 	if wv.v.master {
 		pw.Trigger = &playv1.ReactionTrigger{ActorId: mover.ID, ActorLabel: mover.Label, TargetId: reactor.ID, TargetLabel: reactor.Label}
 	}
-	// Its start is when it was made, or put back (answered_at); none while its attack is held. A player's creature passes too.
-	at := autopass.Facts{Kind: autopass.Opportunity, Turn: mustOfferNotBeHeld(wv.ctx, wv.s.queries, wv.d.enc.ID, "", o.ID) == nil, Player: reactor.Kind != kindNPC}.Opened(*cmp.Or(o.AnsweredAt, &o.CreatedAt))
+	at := offerStart(wv.ctx, wv.s.queries, wv.d.enc.ID, o, reactor)
 	pw.OpenedAt, pw.OpenMs = timestampOrNil(at), waitedMs(at, wv.s.now())
 	return pw
 }
@@ -363,21 +367,17 @@ func (wv *windowView) window(w playdb.ReactionWindow, reactor *playdb.Combatant,
 	if reactor != nil {
 		out.ReactorId, out.ReactorLabel, out.ReactorIsPlayer = reactor.ID, reactor.Label, reactor.Kind == kindPlayer
 	}
-	if kind == reaction.Readied && answerNow { // its attack's roll held for other windows: not to be answered (nor passed) now
-		held, err := readiedHeld(wv.ctx, wv.s.queries, wv.d.enc.ID, w.ID)
-		if err != nil {
-			return nil, err
-		}
-		answerNow = !held
+	answerNow, err := turnNow(wv.ctx, wv.s.queries, wv.d.enc.ID, w, answerNow) // a readied attack held for other windows is not to be answered now
+	if err != nil {
+		return nil, err
 	}
-	at := autopass.Facts{Kind: kind, Turn: answerNow, Player: out.ReactorIsPlayer, SecondStep: out.SecondStep, Hidden: mark.Hidden, Quiet: mark.Quiet}.Opened(w.CreatedAt)
+	at := windowStart(w, out.ReactorIsPlayer, answerNow)
 	out.OpenedAt, out.OpenMs = timestampOrNil(at), waitedMs(at, wv.s.now())
 	if wv.v.master {
 		out.AnswerNow = answerNow
 		out.Trigger = wv.trigger(w)
 		out.Unanswered = wv.unanswered(w, reactor)
 	}
-	var err error
 	switch kind {
 	case reaction.Feature:
 		out.Trigger = wv.featureTrigger(w, reactor) // the reactor reads the creature that triggered it, as the master does

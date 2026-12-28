@@ -252,6 +252,7 @@ func (s *Service) watchLoop(ctx context.Context, stream *connect.ServerStream[pl
 	defer recheck.Stop()
 	lifetime := time.NewTimer(s.live.MaxLifetime)
 	defer lifetime.Stop()
+	pass := s.watchPasses(ctx, m.CampaignID, session)
 
 	for {
 		select {
@@ -263,6 +264,9 @@ func (s *Service) watchLoop(ctx context.Context, stream *connect.ServerStream[pl
 			if done, err := forwardHubEvent(stream, sub, session.ID, ev, ok); done {
 				return err
 			}
+			pass.heard(ctx, ev.Message.GetSessionSeq())
+		case <-pass.due:
+			pass.look(ctx)
 		case <-heartbeat.C:
 			seq := s.currentHintSeq(ctx, session.ID)
 			if err := stream.Send(&playv1.WatchGameSessionResponse{SessionSeq: seq, Event: &playv1.WatchGameSessionResponse_Heartbeat_{
@@ -270,6 +274,7 @@ func (s *Service) watchLoop(ctx context.Context, stream *connect.ServerStream[pl
 			}}); err != nil {
 				return nil
 			}
+			pass.beat(ctx, seq)
 		case <-recheck.C:
 			if done, err := s.recheckTick(ctx, m.CampaignID, session.ID, false, func() error { return s.sendSessionEnded(ctx, stream, session.ID, m.CampaignID) }); done {
 				return err

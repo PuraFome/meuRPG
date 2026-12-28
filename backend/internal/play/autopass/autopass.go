@@ -1,57 +1,12 @@
-// Package autopass says which reaction windows pass by themselves and since when they wait (RN-31), times that wait (Due,
-// Clock), and tells the idempotency key of that automatic pass: the key the master's screen sends with "Deixar passar" when the
-// wait ends (web/src/app/core/combat/reaction-autopass.ts, autoPassKey). The key is made of the window's id and of the moment its
-// turn came, so a window asked again (an undo) is a new pass and not the retry of the old one.
+// Package autopass says which reaction windows pass by themselves and since when they wait (RN-31), and times that wait (Due,
+// PassDue).
 package autopass
 
 import (
-	"fmt"
-	"strings"
 	"time"
 
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
-
-// The digits of a UUID that stay as they are when the key is made: its version and variant ones.
-const (
-	versionAt = 14
-	variantAt = 19
-)
-
-const hexDigits = "0123456789abcdef"
-
-// tail is where the last group of a UUID begins: 12 hex digits, which hold a Unix time in milliseconds.
-const (
-	tailAt = 24
-	uuidTo = 36
-)
-
-// Key is the idempotency key of the automatic pass of a window that began to wait at start (an opportunity offer alike): the
-// window's id with every hex digit flipped (d -> 15-d), but the version and variant ones, then its last 12 digits XOR start in
-// Unix milliseconds (floored) written as 12 hex digits. It is the derivation of autoPassKey on the web.
-func Key(windowID string, start time.Time) string {
-	b := []byte(strings.ToLower(windowID))
-	for i, ch := range b {
-		if i == versionAt || i == variantAt {
-			continue
-		}
-		if d := strings.IndexByte(hexDigits, ch); d >= 0 {
-			b[i] = hexDigits[15-d]
-		}
-	}
-	if len(b) == uuidTo {
-		ms := fmt.Sprintf("%012x", uint64(start.UnixMilli())%(1<<48))
-		for i := range uuidTo - tailAt {
-			b[tailAt+i] = hexDigits[strings.IndexByte(hexDigits, b[tailAt+i])^strings.IndexByte(hexDigits, ms[i])]
-		}
-	}
-	return string(b)
-}
-
-// Is says the key is the automatic pass of the window that began to wait at start, case apart.
-func Is(windowID, key string, start time.Time) bool {
-	return key != "" && strings.EqualFold(key, Key(windowID, start))
-}
 
 // Opportunity is the kind of an opportunity-attack offer, which is not a row of reaction_windows.
 const Opportunity reaction.Kind = "opportunity"

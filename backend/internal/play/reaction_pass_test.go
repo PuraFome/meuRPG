@@ -70,7 +70,14 @@ func (a *armed) joined(t *testing.T, u *user) *watcher {
 // sawChange waits for the stream to forward a change of the combat: it forwards only after its own look is over.
 func sawChange(t *testing.T, w *watcher) {
 	t.Helper()
-	for w.nextChange(t).GetEncounterChanged() == nil {
+	waitFor(t, w, func(ev *playv1.WatchGameSessionResponse) bool { return ev.GetEncounterChanged() != nil })
+}
+
+// waitFor reads the stream up to the first change that is says is the one.
+func waitFor(t *testing.T, w *watcher, is func(*playv1.WatchGameSessionResponse) bool) {
+	t.Helper()
+	for !is(w.nextChange(t)) {
+		continue
 	}
 }
 
@@ -135,65 +142,81 @@ func (a *armed) passByHand(t *testing.T) {
 	}
 }
 
+// passed makes a table, passes what waits in it and says what the pass left.
+func passed(t *testing.T, table func(t *testing.T) (*armed, *user), pass func(a *armed, streamer *user)) string {
+	t.Helper()
+	a, streamer := table(t)
+	if a.unpassed(t) == 0 {
+		t.Fatal("nothing waits")
+	}
+	after := a.countOf(t, `SELECT coalesce(max(seq), 0) FROM session_events`)
+	pass(a, streamer)
+	if n := a.unpassed(t); n != 0 {
+		t.Fatalf("%d wait(s) left", n)
+	}
+	return a.left(t, after)
+}
+
+// passByStream has streamer's stream pass what waits: not a second before 32 s, and at 32 s.
+func (a *armed) passByStream(t *testing.T, streamer *user) {
+	t.Helper()
+	clock := passing(a.h)
+	w := a.joined(t, streamer)
+	n := a.unpassed(t)
+	first := clock.next(t, 32*time.Second)
+	elapse(a.h, 31*time.Second, first)
+	second := clock.next(t, time.Second)
+	if got := a.unpassed(t); got != n {
+		t.Fatalf("a second early, %d of %d wait(s) are left", got, n)
+	}
+	elapse(a.h, time.Second, second)
+	sawChange(t, w)
+}
+
+// passTables are the fights with something that waits, and the player whose stream passes it.
+var passTables = map[string]func(t *testing.T) (*armed, *user){
+	"a plain window": counterspellTable, "a readied spell": readiedSpellTable, "a feature": featureWindowTable, "offers": offersTable,
+}
+
+func counterspellTable(t *testing.T) (*armed, *user) {
+	t.Helper()
+	a, _ := missilesToCounter(t, 19)
+	return a, a.caio
+}
+
+func readiedSpellTable(t *testing.T) (*armed, *user) {
+	t.Helper()
+	a := newCasters(t)
+	a.mustFire(t, a.readyForRelease(t, magicMissileSpell, 1, "Goblin"), "Pensantus")
+	return a, a.caio
+}
+
+func featureWindowTable(t *testing.T) (*armed, *user) {
+	t.Helper()
+	m := haloTable(t)
+	m.haloWindow(t)
+	return m.armed, m.caio
+}
+
+func offersTable(t *testing.T) (*armed, *user) {
+	t.Helper()
+	c := newCave(t)
+	c.fight(t)
+	c.moveOffering(t, "Goblin 1", 6, 8)
+	c.onTurnOf(t, c.get(t, c.master), "Goblin 1")
+	c.moveOffering(t, "Goblin 1", 9, 8)
+	return c.armed, c.bia
+}
+
 // A plain window, a readied spell, a feature and an offer pass by the stream of a player who has nothing to do with them, 2 s
 // after the screens' 30 s and not before, and leave what the master's own "Deixar passar" leaves, its author included.
 func TestTheServerPassesAsTheMasterDoes(t *testing.T) {
 	t.Parallel()
-	for name, table := range map[string]func(t *testing.T) (*armed, *user){
-		"a plain window": func(t *testing.T) (*armed, *user) {
-			a, _ := missilesToCounter(t, 19)
-			return a, a.caio
-		},
-		"a readied spell": func(t *testing.T) (*armed, *user) {
-			a := newCasters(t)
-			a.mustFire(t, a.readyForRelease(t, magicMissileSpell, 1, "Goblin"), "Pensantus")
-			return a, a.caio
-		},
-		"a feature": func(t *testing.T) (*armed, *user) {
-			m := haloTable(t)
-			m.haloWindow(t)
-			return m.armed, m.caio
-		},
-		"offers": func(t *testing.T) (*armed, *user) {
-			c := newCave(t)
-			c.fight(t)
-			c.moveOffering(t, "Goblin 1", 6, 8)
-			c.onTurnOf(t, c.get(t, c.master), "Goblin 1")
-			c.moveOffering(t, "Goblin 1", 9, 8)
-			return c.armed, c.bia
-		},
-	} {
+	for name, table := range passTables {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			run := func(pass func(a *armed, streamer *user)) string {
-				a, streamer := table(t)
-				if a.unpassed(t) == 0 {
-					t.Fatal("nothing waits")
-				}
-				var after int
-				if err := a.h.pool.QueryRow(t.Context(), `SELECT coalesce(max(seq), 0) FROM session_events`).Scan(&after); err != nil {
-					t.Fatal(err)
-				}
-				pass(a, streamer)
-				if n := a.unpassed(t); n != 0 {
-					t.Fatalf("%d wait(s) left", n)
-				}
-				return a.left(t, after)
-			}
-			byHand := run(func(a *armed, _ *user) { a.passByHand(t) })
-			byStream := run(func(a *armed, streamer *user) {
-				clock := passing(a.h)
-				w := a.joined(t, streamer)
-				n := a.unpassed(t)
-				first := clock.next(t, 32*time.Second)
-				elapse(a.h, 31*time.Second, first)
-				second := clock.next(t, time.Second)
-				if got := a.unpassed(t); got != n {
-					t.Fatalf("a second early, %d of %d wait(s) are left", got, n)
-				}
-				elapse(a.h, time.Second, second)
-				sawChange(t, w)
-			})
+			byHand := passed(t, table, func(a *armed, _ *user) { a.passByHand(t) })
+			byStream := passed(t, table, func(a *armed, streamer *user) { a.passByStream(t, streamer) })
 			if byStream != byHand {
 				t.Errorf("the server's pass left\n%s\nwant what the master's leaves\n%s", byStream, byHand)
 			}

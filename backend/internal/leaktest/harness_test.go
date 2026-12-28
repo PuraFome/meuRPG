@@ -217,7 +217,7 @@ func newStackOf(t *testing.T, d20Rerolls bool) *stack {
 	chars.SetGallery(sessionMaps)
 	live, err := play.New(play.Config{
 		Pool: pool, Sheets: chars, Vitals: chars, Campaigns: camps, Maps: sessionMaps, Roster: chars,
-		Dice: dice{camps}, Defaults: camps, Live: play.LiveConfig{Heartbeat: heartbeat, HintAfter: s.hints.After}, Roller: s.dice, Logger: logger, Now: clock.Now, D20Rerolls: d20Rerolls,
+		Dice: dice{camps}, Defaults: camps, Live: play.LiveConfig{Heartbeat: heartbeat, HintAfter: s.hints.After, PassAfter: func(time.Duration) <-chan time.Time { return nil }}, Roller: s.dice, Logger: logger, Now: clock.Now, D20Rerolls: d20Rerolls,
 		Messages: play.MessagesConfig{Profiles: s.users, Voice: &voice.Fake{}, Blobs: blobs},
 	})
 	if err != nil {
