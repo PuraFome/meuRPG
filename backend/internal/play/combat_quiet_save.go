@@ -387,7 +387,12 @@ func (f *castFlow) landQuiet(ctx context.Context, land *quietLanding, chosen []s
 	}
 	f.c.landClock = landClockOf(f.c.enc, f.cs, land.Round, land.Turn)
 	defer func() { f.c.landClock = nil }()
-	return revealed, f.s.applyLastingSpell(ctx, f.c, f.cs, f.sp, f.slotLevel, f.caster, f.targs, f.abilityKey, &f.out.made)
+	if err := f.s.applyLastingSpell(ctx, f.c, f.cs, f.sp, f.slotLevel, f.caster, f.targs, f.abilityKey, &f.out.made); err != nil {
+		return revealed, err
+	}
+	defer func(was bool) { f.c.unheard = was }(f.c.unheard)
+	f.c.unheard = true // the caster's player does not see whose save this was: the line of the end is the master's (RN-10)
+	return revealed, f.s.releaseUnheld(ctx, f.c, f.caster.ID, f.call.spellKey)
 }
 
 // landQuietHit is one creature's kept save: Legendary Resistance when the master chose it, and the damage it leaves.

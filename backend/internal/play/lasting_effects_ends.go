@@ -193,3 +193,41 @@ func castingsOf(rows []playdb.CombatantState, apart bool) []*casting {
 	}
 	return castings
 }
+
+// releaseUnheld ends the caster's concentration on a spell that holds only who fails its save or is hit (SRD 5.1: Hold
+// Person, Ray of Enfeeblement) once it has no effect and no window of the cast is open.
+func (s *Service) releaseUnheld(ctx context.Context, c *combatTx, casterID, key string) error {
+	cs, rows, err := combatantsAndEffects(ctx, c)
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(cs, func(o playdb.Combatant) bool { return o.ID == casterID && holdsConcentration(o, key) })
+	if i < 0 || slices.ContainsFunc(rows, func(st playdb.CombatantState) bool {
+		return st.Concentration && conv.OrZero(st.SourceID) == casterID && conv.OrZero(st.SourceKey) == key
+	}) {
+		return nil
+	}
+	content, err := s.contentOf(ctx, c)
+	if err != nil {
+		return err
+	}
+	if def, ok := content.CombatSpellEffect(key); !ok || (def.Applies != "failed_save" && def.Applies != "hit") {
+		return nil // the app does not know whom such a spell holds
+	}
+	open, err := openWindowsOf(ctx, c)
+	if err != nil || slices.ContainsFunc(open, func(w playdb.ReactionWindow) bool {
+		t := windowTriggerOf(w)
+		return t.Actor == casterID && t.Key == key
+	}) {
+		return err
+	}
+	return s.breakConcentration(ctx, c, &cs[i], nil)
+}
+
+// combatantsAndEffects reads the combatants of the combat and the effects on them, as they are now.
+func combatantsAndEffects(ctx context.Context, c *combatTx) (cs []playdb.Combatant, rows []playdb.CombatantState, err error) {
+	if cs, err = listCombatants(ctx, c); err == nil {
+		rows, err = c.q.ListLastingEffects(ctx, c.enc.ID)
+	}
+	return cs, rows, err
+}

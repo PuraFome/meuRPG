@@ -162,6 +162,12 @@ Their entries are in `combat_effects.json`; the slot and, for Magic Weapon, the 
   A cast ends the old effects before it puts its own; an attack ends them after its d20 is settled, so a held attack ends nothing and the attack keeps its advantage.
   The master's undo puts back the row, its clock and the concentration (`ended_concentrations`, [Undo](undo.md)).
   A condition the master marked is not an effect and stays.
+- **Holding nobody** (`releaseUnheld`, `lasting_effects_ends.go`).
+  It applies to a spell whose effect applies to `failed_save` or `hit`.
+  It runs after a cast, a kept quiet save, a passed save and a hit that Shield stops.
+  With no concentration effect of the spell and no open window of the cast, the concentration ends as for an incapacitated caster.
+  After a quiet save the line is the master's.
+- **Start saves.** `openStartSaves` asks none while what its failure brings, from the same cast, holds the creature.
 - **Ending by a cure** (`combat_cure.go`).
   Lay on Hands against a poison and Heal end every source of the condition they cure: the mark that stands by itself and every effect that gives it (reason `cured`).
   An effect that gives other conditions too ends whole.

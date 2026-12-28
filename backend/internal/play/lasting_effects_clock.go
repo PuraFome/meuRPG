@@ -217,7 +217,10 @@ func (s *Service) rollTurnDamages(ctx context.Context, c *combatTx, cs []playdb.
 func (s *Service) openStartSaves(ctx context.Context, c *combatTx, group string, cs []playdb.Combatant, rows []playdb.CombatantState, ids []string) error {
 	for _, st := range rows {
 		i := startingIndex(cs, ids, st.CombatantID)
-		if i < 0 || st.StartSaveAbility == nil {
+		held := slices.ContainsFunc(rows, func(o playdb.CombatantState) bool { // what a failure brings already holds it
+			return o.CombatantID == st.CombatantID && conv.OrZero(o.GroupID) == conv.OrZero(st.GroupID) && conv.OrZero(o.SourceKey) == conv.OrZero(st.OnFailEffect)
+		})
+		if i < 0 || st.StartSaveAbility == nil || held {
 			continue
 		}
 		if _, err := s.openEffectSave(ctx, c, group, st, cs[i], combat.PhaseStart, nil); err != nil {

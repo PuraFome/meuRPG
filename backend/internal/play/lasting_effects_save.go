@@ -632,7 +632,10 @@ func (s *Service) resolveEffectSave(ctx context.Context, c *combatTx, cs []playd
 		if def.NamePT == "" {
 			r.TextPt = "O efeito acabou."
 		}
-		return s.endEffectRows(ctx, c, cs, []playdb.CombatantState{st}, endSaved)
+		if err := s.endEffectRows(ctx, c, cs, []playdb.CombatantState{st}, endSaved); err != nil {
+			return err
+		}
+		return s.releaseUnheld(ctx, c, conv.OrZero(st.SourceID), conv.OrZero(st.SourceKey))
 	case !saved && save.OnFail != "":
 		next, ok := content.CombatEffect(save.OnFail)
 		if !ok {

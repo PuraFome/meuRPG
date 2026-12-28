@@ -140,6 +140,7 @@ Its sentence is "<spell> precisa de uma arma corpo a corpo na mão." when the sh
 The second damage of such a cantrip is rolled with the hit's damage, not by `CastSpell` ([The second creature](attacks-and-damage.md#the-second-creature)).
 
 **Concentration.** A concentration spell puts its name in `concentration_spell`; casting another swaps it, and the log says that one ended, naming it to the master and to the caster's own player (see [Attacks and damage](attacks-and-damage.md#conditions-and-concentration)).
+A spell that holds only who fails its save or is hit ends it when it holds nobody ([Lasting effects](lasting-effects.md)).
 The cast sheets show a damage cantrip's dice from `Attack.spell_dice`, never from the first row of the spell's table.
 
 ## An NPC's spells
