@@ -100,6 +100,12 @@ func TestLastActionChain(t *testing.T) {
 		{"an undoable kind of another combat closes the chain", []chainRow{{id: "x", kind: eventAttackRolled, enc: "other"}, under}, ""},
 		{"an undoable kind with no combat closes the chain", []chainRow{{id: "x", kind: eventAttackRolled}, under}, ""},
 		{"a kind an undo cannot take back closes the chain", []chainRow{{id: "x", kind: eventTurnEnded, enc: enc}, under}, ""},
+		{"a cover marked is passed over", []chainRow{{id: "x", kind: eventCoverSet, enc: enc}, under}, "act"},
+		{"a creature the master hid or showed is passed over", []chainRow{{id: "x", kind: eventCombatantHiddenSet, enc: enc}, under}, "act"},
+		{"a correction of the vitals is passed over", []chainRow{{id: "x", kind: eventCharacterVitalsAdjusted}, {id: "d", kind: eventDamageApplied, enc: enc, ev: actionEvent{HPKept: true}}}, "d"},
+		{"a correction closes an older action that kept no hit points", []chainRow{{id: "x", kind: eventCharacterVitalsAdjusted}, {id: "d", kind: eventDamageApplied, enc: enc}, under}, ""},
+		{"a correction is passed over to an action that writes no hit points", []chainRow{{id: "x", kind: eventCharacterVitalsAdjusted}, under}, "act"},
+		{"a correction older than an action says nothing of it", []chainRow{{id: "d", kind: eventDamageApplied, enc: enc}, {id: "x", kind: eventCharacterVitalsAdjusted}}, "d"},
 		{"an undo and its target are passed over, with the older parts it took", []chainRow{
 			{id: "u", kind: eventActionUndone, enc: enc, ev: actionEvent{Undone: "x", UndoneAlso: []string{"y"}}},
 			{id: "x", kind: eventDamageRolled, enc: enc},
