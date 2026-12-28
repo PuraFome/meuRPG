@@ -113,7 +113,9 @@ export function mountCombatView(opts: MountOptions) {
           calls.push({ name, args });
           return { ...emptyOptions(), ...opts.turnOptions?.(args[2] as string) };
         };
+      // These two answer with the combat itself, as the client does.
       case 'get':
+      case 'markReactionRolling':
         return async () => opts.enc;
       default:
         return async (...args: unknown[]) => {

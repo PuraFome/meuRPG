@@ -218,6 +218,8 @@ export class CombatState {
    * encounter's `revision`: on a fog map it is a count of what the player
    * saw, which can be lower than the number of an earlier copy. */
   private readsStarted = 0;
+  /** The fights the screen moved away from: an answer about one of them is late, and dropped. A read may bring one back. */
+  private readonly left = new Set<string>();
   private lastReadApplied = 0;
   private applied = 0;
   /** `turn_changed` and `combatant_moved` applied in place: a read that began before one of them may not show it. */
@@ -235,15 +237,27 @@ export class CombatState {
    * turns on the answers compare against the player's own count. */
   apply(next: Encounter | null): void {
     const current = this.encounter();
-    if (next && current && next.id === current.id && next.revision < current.revision) {
+    const older = next && current && next.id === current.id && next.revision < current.revision;
+    if (older || (next && this.left.has(next.id))) {
       return;
     }
+    this.noteLeftFight(next);
     this.applied++;
     noteRead(next?.reactionWindows ?? []);
     this.letGo.clear();
     this.known.set(true);
     this.encounter.set(next);
     this.movedAway.follow(next);
+  }
+
+  private noteLeftFight(next: Encounter | null): void {
+    const current = this.encounter();
+    if (next) {
+      this.left.delete(next.id);
+    }
+    if (current && current.id !== next?.id) {
+      this.left.add(current.id);
+    }
   }
 
   /** Call just before asking the server for the combat; give the ticket to
@@ -265,6 +279,7 @@ export class CombatState {
       return false;
     }
     this.lastReadApplied = ticket.seq;
+    this.noteLeftFight(next);
     noteRead(next?.reactionWindows ?? []);
     this.letGo.clear();
     this.known.set(true);

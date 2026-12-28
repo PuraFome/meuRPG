@@ -28,7 +28,7 @@ import {
   ShoveOutcome,
 } from '../../../../../gen/meurpg/play/v1/contest_types_pb';
 import { ActionKey } from '../../../../core/connect/idempotency';
-import { RollAnimator, showOfCheck } from '../../../../shared/roll-overlay/roll-animator';
+import { showOfCheck } from '../../../../shared/roll-overlay/roll-animator';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import { type CheckDie, ContestClient } from '../../../../core/combat/contest-client';
 import {
@@ -80,6 +80,7 @@ import { warnsOnEconomy } from '../../../../core/combat/master-warns';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { OutsideRuleNote, RowReason } from '../../../../shared/rule-warning/outside-rule-note';
 import type { ContestSheetData } from './contest-sheet-view';
+import { FightSheets } from '../../../../shared/sheet/fight-sheets';
 
 export type { ContestSheetData };
 
@@ -129,7 +130,7 @@ export function openContestSheet(
 })
 export class ContestSheet {
   private readonly api = inject(ContestClient);
-  private readonly animator = inject(RollAnimator);
+  private readonly animator = inject(FightSheets).rollDice();
   private readonly sheet = injectSheet<ContestSheetData, ContestSheetResult>();
   protected readonly data = this.sheet.data;
   protected readonly inSheet = this.sheet.inSheet;

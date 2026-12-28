@@ -28,7 +28,7 @@ import { ResourceClient } from '../../../../core/resources/resources-client';
 import { HeldRollPrompt } from '../../../../shared/held-roll-prompt/held-roll-prompt';
 import { waysOf } from '../contest-held';
 import { article } from '../../../../core/combat/combat-log';
-import { RollAnimator, showOfCheck } from '../../../../shared/roll-overlay/roll-animator';
+import { showOfCheck } from '../../../../shared/roll-overlay/roll-animator';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import { type CheckDie, ContestClient } from '../../../../core/combat/contest-client';
@@ -52,6 +52,7 @@ import { ofThe } from '../../../../core/combat/move-plan';
 import { npcActorName } from '../../../../core/combat/npc-actor';
 import { combatSubject, RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
+import { FightSheets } from '../../../../shared/sheet/fight-sheets';
 
 /** What the page hands the Hide sheet. */
 export interface HideSheetData {
@@ -117,7 +118,7 @@ export function openHideSheet(
 })
 export class HideSheet {
   private readonly api = inject(ContestClient);
-  private readonly animator = inject(RollAnimator);
+  private readonly animator = inject(FightSheets).rollDice();
   private readonly sheet = injectSheet<HideSheetData, HideSheetResult>();
   protected readonly data = this.sheet.data;
   protected readonly inSheet = this.sheet.inSheet;

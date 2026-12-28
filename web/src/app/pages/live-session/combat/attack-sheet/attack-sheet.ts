@@ -36,7 +36,6 @@ import { HeldRollPrompt } from '../../../../shared/held-roll-prompt/held-roll-pr
 import { RollDieOffer } from '../../../../shared/roll-die-offer/roll-die-offer';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { OutsideRuleNote, RowReason } from '../../../../shared/rule-warning/outside-rule-note';
-import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
 import { ExtraDice } from '../../effects/extra-dice/extra-dice';
@@ -82,6 +81,7 @@ import { PowerTradeOffer } from './power-trade-offer';
 import { type TypedExtra, extrasSum, typedExtrasOf, typedFormulaOf } from './typed-extras';
 import { waitingLinesOf } from './waiting-effects';
 import { SqueezedMark } from '../squeezed-mark/squeezed-mark';
+import { FightSheets } from '../../../../shared/sheet/fight-sheets';
 
 export type { AttackSheetData } from './attack-sheet-types';
 
@@ -133,7 +133,7 @@ export type { AttackSheetData } from './attack-sheet-types';
 })
 export class AttackSheet {
   private readonly api = inject(CombatClient);
-  private readonly animator = inject(RollAnimator);
+  private readonly animator = inject(FightSheets).rollDice();
   private readonly resources = inject(ResourceClient);
   private readonly sheet = injectSheet<AttackSheetData, boolean>();
   protected readonly data = this.sheet.data;

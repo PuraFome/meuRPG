@@ -50,7 +50,6 @@ import { HeldFollow } from '../../../../core/held-rolls/held-follow';
 import { heldOfferOf } from '../../../../core/held-rolls/held-roll-offer';
 import { HeldRollPrompt } from '../../../../shared/held-roll-prompt/held-roll-prompt';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
-import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
@@ -169,7 +168,7 @@ export class CastSheet {
   private readonly destroyRef = inject(DestroyRef);
   /** Read when the player answers about the die: a sheet that never asks does not build the client. */
   private readonly lazyInjector = inject(Injector);
-  private readonly animator = inject(RollAnimator);
+  private readonly animator = inject(FightSheets).rollDice();
   private readonly catalog = inject(SpellCatalog);
   private readonly dialog = inject(FightSheets).dialog;
   private readonly bottomSheet = inject(FightSheets).bottomSheet;

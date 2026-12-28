@@ -96,7 +96,7 @@ export interface CombatSheetsContext {
 }
 
 /** For a sheet that reads before it opens: whether the fight it was asked in is still on screen (#2012). */
-export function sameFight(ctx: CombatSheetsContext): () => boolean {
+export function sameFight(ctx: Pick<CombatSheetsContext, 'encounter'>): () => boolean {
   const asked = fightOn(ctx.encounter());
   return () => fightOn(ctx.encounter()) === asked;
 }

@@ -4,6 +4,7 @@ import { MatDialog } from '@angular/material/dialog';
 import type { Observable } from 'rxjs';
 
 import { type Encounter, EncounterStatus } from '../../../gen/meurpg/play/v1/combat_pb';
+import { RollAnimator } from '../roll-overlay/roll-animator';
 
 /** The fight on screen, as its sheets know it: `''` when there is none or it is over. */
 export function fightOn(e: Encounter | null): string {
@@ -20,6 +21,7 @@ export function fightOn(e: Encounter | null): string {
 export class FightSheets {
   private readonly matDialog = inject(MatDialog);
   private readonly matBottomSheet = inject(MatBottomSheet);
+  private readonly animator = inject(RollAnimator);
   private readonly open = new Set<() => void>();
   private fight = '';
 
@@ -64,6 +66,21 @@ export class FightSheets {
   same(): () => boolean {
     const asked = this.fight;
     return () => this.fight === asked;
+  }
+
+  /**
+   * The dice of a roll sheet, taken when it is built: a throw answered after its fight is over is not shown. The encounter such
+   * an answer carries is dropped by `CombatState.apply`.
+   */
+  rollDice(): Pick<RollAnimator, 'play'> {
+    const same = this.same();
+    return {
+      play: (show) => {
+        if (same()) {
+          this.animator.play(show);
+        }
+      },
+    };
   }
 
   private hold(close: () => void, closed: Observable<unknown> | undefined): void {

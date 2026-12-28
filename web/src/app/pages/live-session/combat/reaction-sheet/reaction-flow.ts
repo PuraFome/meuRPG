@@ -51,7 +51,7 @@ export interface ReactionFlowHost {
   readonly api: CombatClient;
   /** Read when the player answers about the die: a sheet that never asks does not build the client. */
   readonly resources: () => ResourceClient;
-  readonly animator: RollAnimator;
+  readonly animator: Pick<RollAnimator, 'play'>;
   readonly close: (result?: ReactionSheetResult) => void;
   /** The window being asked: the first one, then the second step the answer opened. */
   readonly asked: () => ReactionWindow;
