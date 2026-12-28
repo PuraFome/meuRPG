@@ -336,6 +336,9 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   A ring adds a card under its controls: "Anel de 6 m · 16 quadrados" and "Na muralha agora: …" with the creatures the server named.
   [Spell zones](../architecture/play/spell-zones.md#the-web-onde-fica) has the rules.
 - **Reactions and opportunity attacks** open an `alertdialog` by themselves, with no close button or Esc, and focus on the safe choice ("Deixar passar", "Não atacar"). The result shows only what the player may read: their own numbers, never an NPC's total or armor class.
+  The question of a table feature lists whom it may be aimed at once the reactor's options are read.
+  From a tablet up its dialog opens at its full height, and on a phone it hangs from the bottom, so the answers do not move when the list comes.
+  The question and the list scroll above the answers.
 - **The damage of a readied attack** off the readier's turn is rolled by its player from the notice of the turn card, or by the master from the card in "Turno".
   The sheet that released the attack, the player's window or the master's row, asks for the damage of a hit in place, and the player's window also the damage of darts or of a saving throw; no other sheet opens by itself, and closing it without a roll leaves the notice.
 - **What stands under the creature's card in "Turno" waits for the first options of the turn** (`TurnOptionsState.awaiting`), because the card grows when they come and moves it.

@@ -81,6 +81,7 @@ export interface FeatureWindowSheetData {
       [title]="view.title"
       [subtitle]="view.subtitle"
       [phone]="inSheet"
+      [height]="height"
       [closable]="false"
       [focusableBody]="true"
     >
@@ -179,6 +180,8 @@ export class FeatureWindowSheet {
   protected readonly sheet = injectSheet<FeatureWindowSheetData, void>();
   protected readonly data = this.sheet.data;
   protected readonly inSheet = this.sheet.inSheet;
+  /** The dialog is centred, so it opens at its full height: the answers stay put when the list comes. The phone's sheet hangs from the bottom. */
+  protected readonly height = this.inSheet ? '' : 'min(640px, calc(92dvh - 48px))';
 
   protected readonly view = featureWindowView(this.data.window, this.data.round);
   private readonly actorId = this.data.window.trigger?.actorId ?? '';
