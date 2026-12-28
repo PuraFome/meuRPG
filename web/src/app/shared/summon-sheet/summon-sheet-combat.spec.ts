@@ -196,7 +196,7 @@ describe("SummonSheet in a combat: the group's initiative die", () => {
     go().click();
     await settle();
     expect(flat(el.querySelector('[role="alert"]'))).toContain(
-      'O personagem já tem criatura desta invocação',
+      'O personagem já tem todas as criaturas que esta opção permite ao mesmo tempo. Dispense uma na ficha antes.',
     );
   });
 

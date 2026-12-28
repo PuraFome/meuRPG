@@ -15,7 +15,7 @@ const blocked = (reason: CharacterBlockedReason) =>
 describe('creatureErrorMessage: the two limits of a summon', () => {
   it('says there is one of the summon already, and that it is dismissed on the sheet', () => {
     expect(creatureErrorMessage(blocked(CharacterBlockedReason.SUMMON_LIVE_LIMIT), 'cast')).toBe(
-      'O personagem já tem criatura desta invocação, e mais passaria do limite dela. Dispense na ficha antes.',
+      'O personagem já tem todas as criaturas que esta opção permite ao mesmo tempo. Dispense uma na ficha antes.',
     );
   });
 
