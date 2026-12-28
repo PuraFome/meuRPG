@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
@@ -10,6 +10,8 @@ import { EconomyShapes, economyShapes } from '../../../../shared/economy-shapes/
 import { WildBand } from '../../../../shared/wild-shape/wild-band';
 import type { OwnHitPoints } from '../turn-panel/own-numbers';
 import { combatantArmorClass } from '../../../../core/combat/combat-effects';
+import { SURPRISED_WHY, SURPRISED_MARK } from '../../../../core/combat/surprise';
+import { MasterHides } from '../contest-master/master-hides';
 
 /**
  * The turn card of a player character on the master's "Turno" (C8-01, C8-02): "Vez do Pensantus", whose player plays on their own
@@ -28,6 +30,9 @@ import { combatantArmorClass } from '../../../../core/combat/combat-effects';
         <div class="card__who">
           <h2 class="card__title">{{ title() }}</h2>
           <p class="card__sub">{{ sub() }}</p>
+          @if (surprised()) {
+            <span class="mr-tag mr-tag--pending"><mat-icon aria-hidden="true">bolt</mat-icon>{{ mark }}</span>
+          }
         </div>
       </div>
       <dl class="tiles">
@@ -62,9 +67,12 @@ import { combatantArmorClass } from '../../../../core/combat/combat-effects';
       <p class="card__wait">
         Esperando {{ who().label }}. Se o jogador não estiver, jogue este turno por ele.
       </p>
-      <button matButton="outlined" type="button" class="card__act" [disabled]="busy()" (click)="act.emit()">
+      <button matButton="outlined" type="button" class="card__act" [disabled]="busy() || surprised()" [attr.aria-describedby]="surprised() ? 'act-why-' + who().id : null" (click)="act.emit()">
         <mat-icon aria-hidden="true">person</mat-icon>Agir por {{ who().label }}
       </button>
+      @if (surprised()) {
+        <p class="card__wait" [id]="'act-why-' + who().id">{{ actWhy }}</p>
+      }
     </section>
   `,
   styleUrl: './act-as-card.scss',
@@ -89,9 +97,16 @@ export class ActAsCard {
     [this.classLine(), 'o jogador joga na tela dele'].filter(Boolean).join(' · '),
   );
   protected readonly armorClass = computed(() => combatantArmorClass(this.who()));
-  protected readonly line = computed(() => moveLine(this.who(), false));
-  protected readonly speed = computed(() => this.line().left);
+  private readonly hides = inject(MasterHides);
+  protected readonly surprised = computed(() => this.hides.isSurprised(this.who().id));
+  protected readonly mark = SURPRISED_MARK;
+  protected readonly actWhy = SURPRISED_WHY;
+  protected readonly line = computed(() => moveLine(this.who(), false, this.surprised()));
+  protected readonly speed = computed(() => (this.surprised() ? 'Indisponível' : this.line().left));
   protected readonly shapes = computed(() =>
-    economyShapes(this.who(), { moveText: this.line().canMove ? this.line().left : null }),
+    economyShapes(this.who(), {
+      surprised: this.surprised(),
+      moveText: this.line().canMove ? this.line().left : null,
+    }),
   );
 }

@@ -23,7 +23,7 @@ import { moveLine } from '../../../../core/combat/move-line';
       } @else {
         <span class="row__line"
           ><b>{{ line().lead }}</b
-          >@if (line().rest) { · {{ line().rest }} }@if (drag()) { · arraste o seu token no mapa }</span
+          >@if (line().rest) { · {{ line().rest }} }@if (drag() && !surprised()) { · arraste o seu token no mapa }</span
         >
         @if (!drag()) {
           <span class="row__bar" aria-hidden="true"><span class="row__fill" [style.width.%]="line().percent"></span></span>
@@ -39,6 +39,7 @@ import { moveLine } from '../../../../core/combat/move-line';
 export class MoveRow {
   readonly own = input.required<Combatant>();
   readonly grappled = input(false);
+  readonly surprised = input(false);
   /** Why nothing can be done now ("Esperando a reação do mestre"); `''` when free. */
   readonly locked = input('');
   /** The token can be dragged on the map: the row says so, and has no bar. */
@@ -46,7 +47,7 @@ export class MoveRow {
   /** The turn's options are on the way: what is left is not said yet (a grappled creature has no movement). */
   readonly reading = input(false);
 
-  protected readonly line = computed(() => moveLine(this.own(), this.grappled()));
+  protected readonly line = computed(() => moveLine(this.own(), this.grappled(), this.surprised()));
   /** The wait is the master's: the turn card says it once, so the row does not. */
   protected readonly masterWait = computed(() => isMasterWait(this.locked()));
 }

@@ -74,20 +74,15 @@ import { EndAidQuestion } from './end-aid-question';
 import { LoseQuestion } from './lose-question';
 import { OrderLegend } from './order-legend';
 import { RowCover } from './row-cover';
-import {
-  isDown,
-  isDying,
-  compactLine,
-  rowFacts,
-  rowState,
-  sumShield,
-  waitingDetail,
-} from './row-words';
+import { isDown, isDying, closedLine, rowFacts, rowState, sumShield } from './row-words';
 import { rowsBelow } from './rows-below';
 import { ShieldWatch } from './shield-watch';
 import { DeathRow } from '../death-saves/death-marks';
 import { OrderGroup } from '../joint-turn/order-group';
 import { OrderPair } from '../turn-panel/order-pair';
+import { RowSurprise } from './row-surprise';
+import { SURPRISED_MARK } from '../../../../core/combat/surprise';
+import { MasterHides } from '../contest-master/master-hides';
 import { PartState } from '../joint-turn/part-state';
 
 /**
@@ -118,6 +113,7 @@ import { PartState } from '../joint-turn/part-state';
     RowCover,
     RowStateLine,
     RowConcentration,
+    RowSurprise,
     RowCuttingWordsLine,
     DeathRow,
     MatButtonModule,
@@ -305,18 +301,17 @@ export class OrderList {
     const pool = combatPool(c);
     const hp = pool ? `${pool.current} de ${pool.max} PV` : '';
     const waits = this.waits(c) ? 'Falta a iniciativa' : '';
-    return [c.label, this.current(c) ? 'é a vez' : '', rowState(c), waits, hp]
+    const surprised = this.hides.isSurprised(c.id) ? SURPRISED_MARK : '';
+    return [c.label, this.current(c) ? 'é a vez' : '', surprised, rowState(c), waits, hp]
       .filter(Boolean)
       .join(', ');
   }
 
   /** The line under the name of a compact row: "Inic. 14 · CA 15", or the state word first ("Escondido · inic. 7"). */
   protected compactSub(c: Combatant, inGroup: boolean): string {
-    if (this.waits(c)) {
-      return waitingDetail(c, this.encounter(), rowState(c));
-    }
     const info = this.info().get(c.characterId);
-    return compactLine(c, this.encounter(), info, this.sumShield(c) !== 0, inGroup);
+    const shown = { waits: this.waits(c), shielded: this.sumShield(c) !== 0, inGroup };
+    return closedLine(c, this.encounter(), info, shown, this.hides.isSurprised(c.id));
   }
 
   /** Something comes before "Na luz do sol" in the line. */
@@ -364,6 +359,7 @@ export class OrderList {
   protected readonly down = isDown;
   protected readonly dying = isDying;
   protected readonly player = isPlayer;
+  private readonly hides = inject(MasterHides);
   protected readonly favor = new RowFavor(inject(FavorState));
   protected readonly cutting = rowCuttingWords(this.campaignId, this.encounter);
 

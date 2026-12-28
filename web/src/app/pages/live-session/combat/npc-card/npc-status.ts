@@ -7,6 +7,7 @@ import { HideAttemptStatus } from '../../../../../gen/meurpg/play/v1/contest_typ
 import { hiddenWord, possessive } from '../../../../core/combat/contest-view';
 import { article } from '../../../../core/format/article';
 import { cannotAct, listNames } from '../../../../core/combat/conditions';
+import { SURPRISED_WHY } from '../../../../core/combat/surprise';
 import { MasterHides } from '../contest-master/master-hides';
 
 /** Every speed the creature has now is 0 (the server leaves them all 0 while something holds it). */
@@ -63,6 +64,10 @@ export class NpcStatus {
     const subject = this.subject();
     const { label, disengaged, dashed, states } = subject;
     const out: { icon: string; text: string }[] = [];
+    // A player's card too (no map): the master reads it there as well.
+    if (this.hides.isSurprised(subject.id)) {
+      out.push({ icon: 'bolt', text: SURPRISED_WHY });
+    }
     if (!this.npc()) {
       return out;
     }

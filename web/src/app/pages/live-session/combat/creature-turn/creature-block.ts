@@ -213,9 +213,14 @@ export class CreatureBlock {
   );
   /** A creature of the table's own content: "Da mesa" beside its name. */
   protected readonly fromTable = computed(() => this.creature().monsterKey.endsWith('@mesa'));
-  protected readonly actionWord = computed(() =>
-    this.creature().actionUsed ? 'Usada' : 'Disponível',
-  );
+  /** A surprised creature has no action and no movement (SRD 5.1, Surprise). */
+  protected readonly surprised = computed(() => this.options()?.contestState?.surprised === true);
+  protected readonly actionWord = computed(() => {
+    if (this.surprised()) {
+      return 'Indisponível';
+    }
+    return this.creature().actionUsed ? 'Usada' : 'Disponível';
+  });
   protected readonly flies = computed(() => this.creature().speedFlyFt > 0);
   protected readonly moveLeft = computed(() =>
     tight(metersFixed(this.creature().movementLeftDft / 10)),
@@ -224,7 +229,7 @@ export class CreatureBlock {
     tight(metersFixed(Math.max(1, this.creature().speedDft) / 10)),
   );
   protected readonly spent = computed(
-    () => this.creature().movementLeftDft <= 0 && !this.mayLand(),
+    () => this.surprised() || (this.creature().movementLeftDft <= 0 && !this.mayLand()),
   );
   protected readonly standRow = computed(() => standUpRow(this.creature()));
   protected readonly moveLabel = computed(() =>

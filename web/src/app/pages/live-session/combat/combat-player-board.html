@@ -61,6 +61,7 @@
           mapFoot
           [own]="me"
           [grappled]="r.contestFacts()?.grappled === true"
+          [surprised]="r.contestFacts()?.surprised === true"
           [locked]="r.waiting()?.title ?? ''"
           [drag]="r.laptop() && !!me.placed"
           [reading]="r.turn.awaiting()"
@@ -91,7 +92,7 @@
     />
     <app-zones-panel [zones]="r.zoneFlow.views()" />
     @if (r.theatre() && r.own() && !r.ownDown(); as me) {
-      <app-theatre-reaction [used]="r.own()!.reactionUsed" />
+      <app-theatre-reaction [used]="r.own()!.reactionUsed" [surprised]="r.contestFacts()?.surprised === true" />
     }
   </div>
   @if (r.targeting.mode.active() && !r.laptop()) {

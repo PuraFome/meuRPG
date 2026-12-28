@@ -18,18 +18,11 @@
 </div>
 
 <ul class="chips" [class.mr-visually-hidden]="covered()" aria-label="O que ele já usou neste turno">
-  <li class="chip" [class.chip--used]="actionChip().used">
-    Ação <span class="chip__word">{{ actionChip().word }}</span>
-  </li>
-  <li class="chip" [class.chip--used]="subject().bonusActionUsed">
-    Ação bônus <span class="chip__word">{{ subject().bonusActionUsed ? 'Usada' : 'Disponível' }}</span>
-  </li>
-  <li class="chip" [class.chip--used]="subject().reactionUsed">
-    Reação <span class="chip__word">{{ subject().reactionUsed ? 'Usada' : 'Disponível' }}</span>
-  </li>
-  <li class="chip" [class.chip--used]="subject().movementLeftFt <= 0">
-    Movimento <span class="chip__word">{{ stats().movement }}</span>
-  </li>
+  @for (chip of chips(); track chip.name) {
+    <li class="chip" [class.chip--used]="chip.used">
+      {{ chip.name }} <span class="chip__word">{{ chip.word }}</span>
+    </li>
+  }
 </ul>
 @if (npc() && subject().concentrationSpellNamePt; as spell) {
   <p class="conc"><mat-icon aria-hidden="true">hourglass_empty</mat-icon><span>Concentração: <b>{{ spell }}</b></span></p>

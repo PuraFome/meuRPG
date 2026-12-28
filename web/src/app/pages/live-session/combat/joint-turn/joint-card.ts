@@ -2,6 +2,7 @@ import {
   Component,
   computed,
   effect,
+  inject,
   input,
   output,
   signal,
@@ -25,6 +26,7 @@ import {
 } from '../../../../core/combat/joint-turn';
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
 import type { CombatantInfo } from '../combat-info';
+import { MasterHides } from '../contest-master/master-hides';
 import { EndPart } from './end-part';
 import { PartState } from './part-state';
 import { combatantArmorClass } from '../../../../core/combat/combat-effects';
@@ -110,6 +112,8 @@ export class JointCard {
     });
   }
 
+  private readonly hides = inject(MasterHides);
+
   protected initial(c: Combatant): string {
     return combatantInitial(c.label);
   }
@@ -135,6 +139,13 @@ export class JointCard {
 
   protected chips(c: Combatant): { name: string; word: string; used: boolean }[] {
     const e = partEconomy(c);
+    if (this.hides.isSurprised(c.id)) {
+      return ['Ação', 'Ação bônus', 'Reação', 'Movimento'].map((name) => ({
+        name,
+        word: 'Indisponível',
+        used: true,
+      }));
+    }
     return [
       { name: 'Ação', word: c.actionUsed ? 'Usada' : 'Disponível', used: c.actionUsed },
       {

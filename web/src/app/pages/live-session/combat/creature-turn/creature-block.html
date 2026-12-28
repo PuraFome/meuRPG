@@ -24,7 +24,11 @@
     }
     <li class="tile" [class.tile--used]="command() && spent()">
       <span class="tile__name">Movimento</span>
-      <span class="tile__num">{{ moveLeft() }} <small>de {{ moveTotal() }}</small></span>
+      @if (surprised()) {
+        <span class="tile__word">Indisponível</span>
+      } @else {
+        <span class="tile__num">{{ moveLeft() }} <small>de {{ moveTotal() }}</small></span>
+      }
       @if (flies()) {
         <span class="tile__sub">voo</span>
       }

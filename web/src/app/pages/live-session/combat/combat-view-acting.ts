@@ -75,8 +75,10 @@ export abstract class CombatViewActingDirective extends CombatViewDerivedDirecti
     if (!c) {
       return [];
     }
-    const line = moveLine(c, this.contestFacts()?.grappled === true);
+    const surprised = this.contestFacts()?.surprised === true;
+    const line = moveLine(c, this.contestFacts()?.grappled === true, surprised);
     return economyShapes(c, {
+      surprised,
       attacksLeft: this.attacksLeft(),
       attacksPerAction: this.attacksPerAction(),
       moveText: line.canMove ? line.left : null,

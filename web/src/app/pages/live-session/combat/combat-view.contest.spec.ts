@@ -458,7 +458,7 @@ describe('CombatView, the contests of the player (W7-X)', () => {
       contests: contestState({ surprise: { combatantIds: ['h'] } }),
     });
     await settle(fixture);
-    expect(textOf(el)).toContain('Indisponível: Surpresa.');
+    expect(textOf(el)).toContain('Movimento Indisponível Surpresa.');
     expect(textOf(el)).not.toContain('Restam');
     expect(el.querySelector('[aria-label^="Movimento:"]')).toBeNull();
     expect(textOf(el)).not.toContain('Surpreso');

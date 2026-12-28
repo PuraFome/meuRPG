@@ -17,6 +17,7 @@
               [current]="current(c)"
               [size]="36"
             />
+            <app-row-surprise [id]="c.id" />
             @if (pool(c)) {
               <span class="strip__bar" aria-hidden="true"><span class="row__fill" [style.width.%]="percent(c)"></span></span>
             }

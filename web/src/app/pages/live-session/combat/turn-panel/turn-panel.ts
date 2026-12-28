@@ -295,7 +295,7 @@ export class TurnPanel {
   /** What the own part still has, for the question before ending it. */
   protected readonly partLeft = computed(() => {
     const c = this.own();
-    return c ? leftSentence(c) : '';
+    return c && !this.surprised() ? leftSentence(c) : '';
   });
   /** "Falta a Brisa. O turno passa quando ela encerrar a parte dela." */
   protected readonly missing = computed(() => {
