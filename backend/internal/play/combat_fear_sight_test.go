@@ -230,10 +230,10 @@ func TestAFrightenedMoveThatEndsNoNearerIsMade(t *testing.T) {
 		col, row int32
 		master   bool
 	}{
-		"away":                         {col: 7, row: 4},
-		"as far":                       {col: 8, row: 6},
-		"as far, round the other side": {col: 12, row: 5},
-		"nearer, by the master's hand": {col: 9, row: 5, master: true},
+		"away":                              {col: 7, row: 4},
+		"as far":                            {col: 8, row: 6},
+		"as far, by way of a nearer square": {col: 10, row: 7}, // the diagonal from 8,5 passes 9,6, beside the mummy
+		"nearer, by the master's hand":      {col: 9, row: 5, master: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -290,7 +290,10 @@ type fearRead struct{ disadvantage, fear bool }
 func checkRead(mode playv1.RollModeKind, notes []*playv1.RollNote) fearRead {
 	return fearRead{
 		disadvantage: mode == playv1.RollModeKind_ROLL_MODE_KIND_DISADVANTAGE,
-		fear:         slices.ContainsFunc(notes, func(n *playv1.RollNote) bool { return n.GetKind() == "frightened" }),
+		// A group check keeps the rules' own kind of the circumstance ("frightened_check"), the others write "frightened".
+		fear: slices.ContainsFunc(notes, func(n *playv1.RollNote) bool {
+			return n.GetKind() == "frightened" || n.GetKind() == "frightened_check"
+		}),
 	}
 }
 
@@ -327,7 +330,18 @@ func TestFearCountsInAnAbilityCheckOnlyWhileItsSourceIsInSight(t *testing.T) {
 			unseen(t, a, e, mummy, out)
 			v := a.mustRequestGroup(t, func(r *playv1.RequestGroupCheckRequest) { r.SkillKey = investigationKey })
 			option := memberOf(v, a.toren.GetId()).GetMasterOption()
-			return checkRead(option.GetMode(), option.GetNotes())
+			master := checkRead(option.GetMode(), option.GetNotes())
+			// The player reads no note before the roll, and the roll keeps them.
+			a.h.roller.queue(10, 10)
+			res, err := a.rollGroupWith(t, a.caio, v.GetId(), rollIn())
+			if err != nil {
+				t.Fatalf("RollGroupCheck() error = %v", err)
+			}
+			roll := memberOf(res.GetGroupCheck(), a.toren.GetId()).GetRoll()
+			if player := checkRead(roll.GetMode(), roll.GetNotes()); player != master {
+				t.Errorf("the player's roll reads %+v, the master's option %+v", player, master)
+			}
+			return master
 		},
 		"a contest": func(t *testing.T, out bool) fearRead {
 			t.Helper()
