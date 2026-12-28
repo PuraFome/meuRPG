@@ -56,10 +56,14 @@ const fell = caught('l1', 'zone_end', 's2', 'Esqueleto 2');
 const stood = caught('l2', 'zone_start', 'g', 'Goblin', true);
 const ownFall = caught('l3', 'zone_start', 't', 'Toren');
 
-async function mount(master = true, start: Parameters<typeof caught>[0][] = []) {
+async function mount(
+  master = true,
+  start: Parameters<typeof caught>[0][] = [],
+  first = turn('s2'),
+) {
   let entries = start.map((id) => (id === 'l1' ? fell : stood));
   const m = mountCombatView({
-    enc: turn('s2'),
+    enc: first,
     master,
     api: { log: () => ({ rounds: [{ round: 1, entries }], full: true, undoableEventId: '' }) },
   });
@@ -133,6 +137,50 @@ describe('the master reads what an area did at the change of turn (#1977)', () =
   it("says nothing of a player's character, which its player reads", async () => {
     const m = await mount();
     await m.tell(turn('t', 1, 2), [ownFall]);
+    expect(m.notice()).toBe('');
+  });
+
+  const joint = (who: string, members: string[], revision: number): Encounter => ({
+    ...turn(who, 1, revision),
+    turnGroupIds: members,
+  });
+  const dismiss = async (m: Awaited<ReturnType<typeof mount>>) => {
+    m.el.querySelector<HTMLButtonElement>('[data-testid="area-notice"] button')!.click();
+    await settle(m.fixture);
+  };
+
+  it('takes the group that the full read brings as the same turn (a joint turn)', async () => {
+    const m = await mount();
+    await m.tell(turn('g', 1, 2), [fell]);
+    await m.tell(joint('g', ['g', 't'], 2), [stood, fell]);
+    expect(m.notice()).toContain(SKELETON);
+    expect(m.notice()).toContain('O Goblin começou o turno');
+  });
+
+  it('keeps a dismissed notice away while the group of the turn shrinks or grows', async () => {
+    const m = await mount();
+    await m.tell(joint('g', ['g', 't'], 2), [stood, fell]);
+    await dismiss(m);
+    await m.tell(turn('g', 1, 3), [stood, fell]);
+    expect(m.notice()).toBe('');
+    await m.tell(joint('g', ['g', 't'], 4), [stood, fell]);
+    expect(m.notice()).toBe('');
+  });
+
+  const opened = caught('l4', 'zone_start', 's2', 'Esqueleto 2');
+
+  it('tells nothing of a second undo either', async () => {
+    const m = await mount();
+    await m.tell(turn('g', 1, 2), [fell]);
+    await m.tell(turn('t', 1, 3), [fell]);
+    await m.tell(turn('g', 1, 4), [opened]);
+    await m.tell(turn('s2', 1, 5), [opened]);
+    expect(m.notice()).toBe('');
+  });
+
+  it('tells nothing of an undo past the turn the page first read', async () => {
+    const m = await mount(true, [], turn('t'));
+    await m.tell(turn('g', 1, 2), [stood]);
     expect(m.notice()).toBe('');
   });
 
