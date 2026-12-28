@@ -347,3 +347,23 @@ func TestTheMastersOpenStepHoldsAReadiedWait(t *testing.T) {
 		t.Errorf("%d wait(s) left after the step ended", n)
 	}
 }
+
+// A wait the master's call holds is not tried before the hold is over: the stream asks for the later moment.
+func TestAHeldWaitIsAskedForItsLaterMoment(t *testing.T) {
+	t.Parallel()
+	a := newCasters(t)
+	e := a.readyForRelease(t, magicMissileSpell, 1, "Goblin")
+	window := a.mustFire(t, e, "Pensantus")
+	hold := func() {
+		t.Helper()
+		if err := a.markRolling(t, a.master, e, window.GetId()); err != nil {
+			t.Fatalf("MarkReactionRolling() by the master error = %v", err)
+		}
+	}
+	hold()
+	a.h.clock.advance(100 * time.Second)
+	hold()
+	clock := passing(a.h)
+	a.joined(t, a.caio)
+	clock.next(t, 32*time.Second) // 22 s without the hold
+}

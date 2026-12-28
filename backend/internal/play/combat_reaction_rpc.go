@@ -307,11 +307,10 @@ func (s *Service) markRolling(ctx context.Context, c *combatTx, m authz.Membersh
 	} else {
 		changed = setMark(&t, off, busy, c.now)
 	}
-	if !changed && !master {
-		return false, reactorUser, nil
-	}
-	if err := setWindowTrigger(ctx, c.q, w.ID, t); err != nil {
-		return false, "", err
+	if changed || master {
+		if err := setWindowTrigger(ctx, c.q, w.ID, t); err != nil {
+			return false, "", err
+		}
 	}
 	if !changed { // the held moment alone: nothing is told
 		return false, reactorUser, nil

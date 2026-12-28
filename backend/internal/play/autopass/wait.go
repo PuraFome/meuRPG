@@ -17,22 +17,16 @@ func end(start time.Time, marked *time.Time) time.Time {
 	return start.Add(markedWait)
 }
 
-// Due is when the server passes a wait nobody answered. held is the last time the master's page said that it still answers
-// for the player, which holds the wait for 30 s more; nil for never.
-func Due(start time.Time, marked, held *time.Time) time.Time {
+// Due is when a stream that watches since passes a wait nobody answered. held is the last time the master's page said that it
+// still answers for the player, which holds the wait for 30 s more; nil for never. A wait already past at since ends as if it
+// had started at since, so that after a time with nobody watching the screens have a wait again.
+func Due(start time.Time, marked, held *time.Time, since time.Time) time.Time {
 	due := end(start, marked)
 	if held != nil && held.Add(wait).After(due) {
 		due = held.Add(wait)
 	}
-	return due.Add(grace)
-}
-
-// PassDue is when a stream that watches since passes a wait: Due, and for a wait that was already past it at since, Due as if it
-// had started at since, so that after a time with nobody watching the screens have a wait again.
-func PassDue(start time.Time, marked, held *time.Time, since time.Time) time.Time {
-	due := Due(start, marked, held)
-	if !due.After(since) {
-		return Due(since, marked, held)
+	if due = due.Add(grace); !due.After(since) {
+		return Due(since, marked, held, since)
 	}
 	return due
 }

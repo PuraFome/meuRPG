@@ -1,6 +1,7 @@
 package play
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -64,7 +65,7 @@ func answerInTx(ctx context.Context, c *combatTx, m authz.Membership, offerID, s
 	if err := mustOfferNotBeHeld(ctx, c.q, c.enc.ID, "", o.ID); err != nil {
 		return nil, err
 	}
-	if err := c.judgeOffer(o); err != nil {
+	if _, err := c.judge(o.ID, *cmp.Or(o.AnsweredAt, &o.CreatedAt), windowTrigger{}); err != nil {
 		return nil, err
 	}
 	if err := storeAnswer(ctx, c, o, state); err != nil {

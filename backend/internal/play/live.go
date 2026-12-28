@@ -264,7 +264,7 @@ func (s *Service) watchLoop(ctx context.Context, stream *connect.ServerStream[pl
 			if done, err := forwardHubEvent(stream, sub, session.ID, ev, ok); done {
 				return err
 			}
-			pass.heard(ctx, ev.Message.GetSessionSeq())
+			pass.heard(ctx, ev.Message.GetSessionSeq(), false)
 		case <-pass.due:
 			pass.look(ctx)
 		case <-heartbeat.C:
@@ -274,7 +274,7 @@ func (s *Service) watchLoop(ctx context.Context, stream *connect.ServerStream[pl
 			}}); err != nil {
 				return nil
 			}
-			pass.beat(ctx, seq)
+			pass.heard(ctx, seq, true)
 		case <-recheck.C:
 			if done, err := s.recheckTick(ctx, m.CampaignID, session.ID, false, func() error { return s.sendSessionEnded(ctx, stream, session.ID, m.CampaignID) }); done {
 				return err

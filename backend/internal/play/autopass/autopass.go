@@ -1,5 +1,4 @@
-// Package autopass says which reaction windows pass by themselves and since when they wait (RN-31), and times that wait (Due,
-// PassDue).
+// Package autopass says which reaction windows pass by themselves and since when they wait (RN-31), and times that wait (Due).
 package autopass
 
 import (

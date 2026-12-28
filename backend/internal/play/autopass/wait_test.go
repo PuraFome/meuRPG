@@ -21,7 +21,7 @@ func TestEndAndDue(t *testing.T) {
 		if got, want := end(start, tc.marked), start.Add(tc.end); !got.Equal(want) {
 			t.Errorf("%s: end = %v, want %v", name, got, want)
 		}
-		if got, want := Due(start, tc.marked, nil), start.Add(tc.due); !got.Equal(want) {
+		if got, want := Due(start, tc.marked, nil, start), start.Add(tc.due); !got.Equal(want) {
 			t.Errorf("%s: Due = %v, want %v", name, got, want)
 		}
 	}
@@ -42,7 +42,7 @@ func TestDueHeld(t *testing.T) {
 		"marked outlasts held":     {at(0), at(10 * time.Second), 122 * time.Second},
 		"held outlasts the marked": {at(0), at(100 * time.Second), 132 * time.Second},
 	} {
-		if got, want := Due(start, tc.marked, tc.held), start.Add(tc.due); !got.Equal(want) {
+		if got, want := Due(start, tc.marked, tc.held, start), start.Add(tc.due); !got.Equal(want) {
 			t.Errorf("%s: Due = %v, want %v", name, got, want)
 		}
 	}
