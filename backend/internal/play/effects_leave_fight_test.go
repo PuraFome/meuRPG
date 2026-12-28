@@ -13,7 +13,7 @@ import (
 )
 
 // What leaves a fight with a creature (RN-22, RN-39): who keeps its effects, the condition a failed save gives for
-// longer than a minute, and a concentration that nobody holds any more.
+// longer than a minute, and the concentration of a caster that keeps nothing.
 
 const (
 	poisonedKey  = "condition:poisoned"
@@ -86,15 +86,13 @@ func (a *armed) characterBehind(t *testing.T, label string) string {
 	return id
 }
 
-// storeEffect writes a row on a character outside a combat, as an earlier fight left it: a concentration names the
-// character it came from.
-func (a *armed) storeEffect(t *testing.T, characterID, key string, concentration bool) {
+// storeEffect writes a row on a character outside a combat, as an earlier fight left it.
+func (a *armed) storeEffect(t *testing.T, characterID, key string) {
 	t.Helper()
 	if _, err := a.h.pool.Exec(t.Context(), `INSERT INTO character_effects (campaign_id, character_id, group_id, source_key, source_kind,
-		concentration, condition_keys, modifiers, duration_kind, player_visible, audience, created_at, source_character_id)
-		VALUES ($1, $2, gen_random_uuid(), $3, 'spell', $4, ARRAY['condition:paralyzed'], '[]', 'until_dismissed', true, 'all', now(),
-			CASE WHEN $4 THEN $2::UUID END)`,
-		a.campaignID, characterID, key, concentration); err != nil {
+		concentration, condition_keys, modifiers, duration_kind, player_visible, audience, created_at)
+		VALUES ($1, $2, gen_random_uuid(), $3, 'spell', false, ARRAY['condition:paralyzed'], '[]', 'until_dismissed', true, 'all', now())`,
+		a.campaignID, characterID, key); err != nil {
 		t.Fatalf("store an effect: %v", err)
 	}
 }
@@ -112,7 +110,7 @@ func TestABestiaryMonsterOfANewFightStartsWithNothingOfTheLastOne(t *testing.T) 
 	a.endCombat(t, e)
 
 	// What an earlier fight left on the monster's character never enters.
-	a.storeEffect(t, monster, "spell:hold-person", false)
+	a.storeEffect(t, monster, "spell:hold-person")
 	a.goblinFight(t)
 	a.wantUntouched(t, "Duende")
 }
@@ -320,30 +318,32 @@ func TestTheUndoOfATrapLeavesNoPoisonBehind(t *testing.T) {
 	}
 }
 
-func TestAConcentrationNobodyHoldsEndsWithTheFight(t *testing.T) {
+func TestAMonstersSpellOnACharacterLeavesNothingAfterTheFight(t *testing.T) {
 	t.Parallel()
-	a := newBlessParty(t)
-	e := a.goblinFight(t)
-	a.catalogEffect(t, e, "spell:hold-person", "Toren", "Duende")
-	a.endCombat(t, e)
-	if n := a.effectRows(t, a.toren.GetId(), "spell:hold-person"); n != 0 {
-		t.Errorf("%d rows of the monster's spell after the fight, want none", n)
-	}
-}
-
-func TestAnOldConcentrationNobodyHoldsEndsWithARestAndAHeldOneStays(t *testing.T) {
-	t.Parallel()
-	a := blessedAndOut(t)
-	a.storeEffect(t, a.toren.GetId(), "spell:entangle", true)
-	a.endCombat(t, a.closeFight(t))
-	a.wantBlessRows(t, "after another fight", 1)
-	if n := a.effectRows(t, a.toren.GetId(), "spell:entangle"); n != 0 {
-		t.Errorf("%d rows of the old spell after a fight, want none", n)
-	}
-	a.storeEffect(t, a.toren.GetId(), "spell:entangle", true)
-	shortRest(t, a)
-	if n := a.effectRows(t, a.toren.GetId(), "spell:entangle"); n != 0 {
-		t.Errorf("%d rows of the old spell after a short rest, want none", n)
+	for name, gone := range map[string]func(t *testing.T, a *armed, e *playv1.Encounter){
+		"standing": func(*testing.T, *armed, *playv1.Encounter) {},
+		"fallen": func(t *testing.T, a *armed, e *playv1.Encounter) {
+			if _, err := a.adjustHP(t, e, "Duende", damageHP(100)); err != nil {
+				t.Fatalf("fell the monster: %v", err)
+			}
+		},
+		"removed": func(t *testing.T, a *armed, e *playv1.Encounter) {
+			if _, err := a.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
+				CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Duende"), IdempotencyKey: newKey(),
+			})); err != nil {
+				t.Fatalf("RemoveCombatant(Duende) error = %v", err)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newBlessParty(t)
+			e := a.goblinFight(t)
+			a.heldByHand(t, e, "spell:hold-person", "Toren", "Duende")
+			gone(t, a, e)
+			a.endCombat(t, e)
+			a.wantRowsHeld(t, "after the fight", a.toren.GetId(), "spell:hold-person", 0)
+		})
 	}
 }
 
@@ -428,13 +428,6 @@ func TestACopysConcentrationGoesWithTheFightAndASingleNPCsStays(t *testing.T) {
 	a.heldByHand(t, e, "spell:hold-person", "Toren", "Acolito")
 	a.endCombat(t, e)
 	a.wantRowsHeld(t, "after the single NPC's fight", a.toren.GetId(), "spell:hold-person", 1)
-
-	// The cast it carries into a fight with two of it ends there.
-	a.endCombat(t, a.acolyteFight(t, npc, 2))
-	a.wantRowsHeld(t, "after the carried cast's fight", a.toren.GetId(), "spell:hold-person", 0)
-	if all := a.activeCasts(t, a.master); len(all) != 0 {
-		t.Errorf("running casts after the carried cast's fight = %v, want none", all)
-	}
 }
 
 func TestAConcentrationAddedByHandWithNoCasterStaysThroughTheFightAndTheRests(t *testing.T) {
@@ -461,7 +454,8 @@ func TestAConcentrationAddedByHandForAPlayersCasterStaysAfterTheFight(t *testing
 	a.wantRowsHeld(t, "after a short rest", a.toren.GetId(), "spell:hold-person", 0)
 }
 
-func TestWhoLeavesKeepsAMonstersSpellWhileItsCasterFightsOn(t *testing.T) {
+// A single NPC that leaves a running fight goes home still held: the master ends it by hand.
+func TestWhoLeavesKeepsAMonstersSpellUntilTheMasterEndsIt(t *testing.T) {
 	t.Parallel()
 	a := newBlessParty(t)
 	npc := a.acolyte(t) // a player's combatant cannot leave a running fight; a single NPC keeps its effects as one does
@@ -480,9 +474,9 @@ func TestWhoLeavesKeepsAMonstersSpellWhileItsCasterFightsOn(t *testing.T) {
 	})); err != nil {
 		t.Fatalf("RemoveCombatant(Acolito) error = %v", err)
 	}
-	a.wantRowsHeld(t, "while the caster fights on", npc.GetId(), blessKey, 1)
+	a.wantRowsHeld(t, "as it leaves", npc.GetId(), blessKey, 1)
 	a.endCombat(t, e)
-	a.wantRowsHeld(t, "after the fight", npc.GetId(), blessKey, 0)
+	a.wantRowsHeld(t, "after the fight", npc.GetId(), blessKey, 1)
 }
 
 // The first casting reaches somebody who is not in the next fight: casting the spell again there ends it (SRD 5.1,
@@ -506,22 +500,4 @@ func TestCastingTheSpellAgainInAFightEndsTheOneOfSomebodyOutOfIt(t *testing.T) {
 	a.endCombat(t, e)
 	a.wantRowsHeld(t, "after the fight", a.toren.GetId(), blessKey, 0)
 	a.wantRowsHeld(t, "after the fight", a.pens.GetId(), blessKey, 1)
-}
-
-// An old row whose caster is gone from the database is told by the event of its cast.
-func TestAnOldConcentrationWithNoSourceEndsWhenItsCastIsInTheHistory(t *testing.T) {
-	t.Parallel()
-	a := newBlessParty(t)
-	a.storeEffect(t, a.toren.GetId(), "spell:entangle", true)
-	if _, err := a.h.pool.Exec(t.Context(), `WITH old AS (
-			UPDATE character_effects SET source_character_id = NULL WHERE source_key = 'spell:entangle' RETURNING campaign_id, group_id
-		)
-		INSERT INTO session_events (game_session_id, seq, kind, payload, created_at)
-		SELECT g.id, COALESCE((SELECT max(seq) FROM session_events WHERE game_session_id = g.id), 0) + 1, 'spell_cast',
-			jsonb_build_object('cast_id', old.group_id::TEXT), now()
-		FROM old JOIN game_sessions g ON g.campaign_id = old.campaign_id LIMIT 1`); err != nil {
-		t.Fatalf("write the old row's cast: %v", err)
-	}
-	shortRest(t, a)
-	a.wantRowsHeld(t, "after a short rest", a.toren.GetId(), "spell:entangle", 0)
 }
