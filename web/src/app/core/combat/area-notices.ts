@@ -9,14 +9,30 @@ import {
 
 interface Turn {
   readonly round: number;
-  /** The combatants on turn: the group of a joint turn, else one. */
+  /** Every combatant seen on this turn: the group of a joint turn arrives, grows and shrinks inside it. */
   readonly who: readonly string[];
-  readonly key: string;
 }
 
 function turnNow(e: Encounter): Turn {
-  const who = e.turnGroupIds.length > 1 ? [...e.turnGroupIds].sort() : [e.currentCombatantId];
-  return { round: e.round, who, key: `${e.round}:${who.join()}` };
+  return { round: e.round, who: [...new Set([e.currentCombatantId, ...e.turnGroupIds])] };
+}
+
+/** One turn: the same round and a combatant of one in the other (each acts once in a round). */
+function sameTurn(a: Turn, b: Turn): boolean {
+  return a.round === b.round && a.who.some((id) => b.who.includes(id));
+}
+
+/** Where a turn stands in the order of the fight; `-1` when none of it is in the fight any more. */
+function placeOf(e: Encounter, turn: Turn): number {
+  return e.combatants.findIndex((c) => turn.who.includes(c.id));
+}
+
+/** Whether `now` comes before `before` in the fight: the turn was undone, however many times. */
+function goesBack(e: Encounter, now: Turn, before: Turn): boolean {
+  if (now.round !== before.round) {
+    return now.round < before.round;
+  }
+  return placeOf(e, now) < placeOf(e, before);
 }
 
 /** A line of an area at the end of a turn that passed or at the start of the one that began. */
@@ -34,26 +50,26 @@ function ofChange(line: CombatLogEntry, passed: Turn, began: Turn): boolean {
 /**
  * Which lines of the log say what an area did at the last change of turn, to the creatures of the master (#1977). A line is
  * matched by whose turn and which round it belongs to, so the log and the combat may arrive in either order. Nothing is told
- * of the turn the page first read (a reload retells nothing), and going back to the turn before (an undo) tells nothing.
+ * of the turn the page first read (a reload retells nothing), and going back in the order (an undo) tells nothing.
  */
 export class AreaNotices {
   private combat = '';
   private passed: Turn | null = null;
   private began: Turn | null = null;
-  private dismissed = '';
+  private dismissed = false;
 
   read(e: Encounter, entries: readonly CombatLogEntry[]): readonly CombatLogEntry[] {
     if (e.id !== this.combat) {
       this.combat = e.id;
       this.passed = this.began = null;
-      this.dismissed = '';
+      this.dismissed = false;
     }
     if (e.status !== EncounterStatus.ACTIVE) {
       return [];
     }
-    this.follow(turnNow(e));
+    this.follow(e);
     const { passed, began } = this;
-    if (!passed || !began || this.dismissed === began.key) {
+    if (!passed || !began || this.dismissed) {
       return [];
     }
     const theirs = new Set(e.combatants.filter(isTheMasters).map((c) => c.id));
@@ -63,17 +79,19 @@ export class AreaNotices {
 
   /** Touched: nothing more is said of this change. */
   dismiss(): void {
-    this.dismissed = this.began?.key ?? '';
+    this.dismissed = true;
   }
 
-  private follow(now: Turn): void {
-    if (now.key === this.began?.key) {
+  private follow(e: Encounter): void {
+    const now = turnNow(e);
+    const { began } = this;
+    if (began && sameTurn(now, began)) {
+      this.began = { round: now.round, who: [...new Set([...began.who, ...now.who])] };
       return;
     }
-    const undone = now.key === this.passed?.key;
-    this.passed = undone ? null : this.began;
+    this.passed = began && !goesBack(e, now, began) ? began : null;
     this.began = now;
-    this.dismissed = '';
+    this.dismissed = false;
   }
 }
 
