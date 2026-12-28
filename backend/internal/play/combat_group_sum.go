@@ -32,7 +32,7 @@ import (
 //     is found among the latest events wherever it stands, what the roll spent and opened is put back, but an offer of
 //     the damage that was answered already leaves nothing to undo (NOTHING_TO_UNDO).
 //
-// The take-out is no undoable action: it ends the undo chain, as a correction of the hit points does.
+// The take-out is no undoable action: it ends the undo chain.
 
 // takeOutOfGroup takes the part out of the group the damage was rolled with, inside the removal's transaction.
 func (s *Service) takeOutOfGroup(ctx context.Context, c *combatTx, run *undoRun, r partRemoval, p playdb.PendingDamage, attacker, target playdb.Combatant, parts []partRecord, rolls []partRoll) (actionEvent, error) {

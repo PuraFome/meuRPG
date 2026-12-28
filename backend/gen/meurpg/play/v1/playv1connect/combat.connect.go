@@ -1930,8 +1930,8 @@ type CombatServiceClient interface {
 	// applied to a player's character is DAMAGE_RESOLVED: the master corrects the vitals.
 	//
 	// The take-out cannot be undone by UndoLastAction (it is no undoable action, and ends the
-	// chain, as a correction of the hit points does); the roll that follows it can, and puts
-	// the damage back to AWAITING_ROLL with the part still out.
+	// chain); the roll that follows it can, and puts the damage back to AWAITING_ROLL with the
+	// part still out.
 	//
 	// Errors:
 	//   - `not_found`: no such pending damage or part.
@@ -4548,8 +4548,8 @@ type CombatServiceHandler interface {
 	// applied to a player's character is DAMAGE_RESOLVED: the master corrects the vitals.
 	//
 	// The take-out cannot be undone by UndoLastAction (it is no undoable action, and ends the
-	// chain, as a correction of the hit points does); the roll that follows it can, and puts
-	// the damage back to AWAITING_ROLL with the part still out.
+	// chain); the roll that follows it can, and puts the damage back to AWAITING_ROLL with the
+	// part still out.
 	//
 	// Errors:
 	//   - `not_found`: no such pending damage or part.

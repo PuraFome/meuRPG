@@ -1057,7 +1057,7 @@ const (
 	// UndoLastAction: the undo would write the "before" over a change made after the action, and lose
 	// it, so nothing is undone. Either a combatant's hit points, temporary hit points, Wild Shape pool or
 	// defeat are not the ones the action left (a correction, a rest or a level change), or the master
-	// corrected a character the undo would write over (UndoLastAction). `combatant_ids`
+	// corrected a character the action's stored events name (UndoLastAction). `combatant_ids`
 	// names the combatants that changed; the numbers are never sent.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_UNDO_TARGET_CHANGED EncounterBlockedReason = 126
 	// CharacterService.SetEquipped, by a player in a running combat: the body armor

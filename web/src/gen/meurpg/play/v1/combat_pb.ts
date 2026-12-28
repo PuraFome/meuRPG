@@ -19078,7 +19078,7 @@ export enum EncounterBlockedReason {
    * UndoLastAction: the undo would write the "before" over a change made after the action, and lose
    * it, so nothing is undone. Either a combatant's hit points, temporary hit points, Wild Shape pool or
    * defeat are not the ones the action left (a correction, a rest or a level change), or the master
-   * corrected a character the undo would write over (UndoLastAction). `combatant_ids`
+   * corrected a character the action's stored events name (UndoLastAction). `combatant_ids`
    * names the combatants that changed; the numbers are never sent.
    *
    * @generated from enum value: ENCOUNTER_BLOCKED_REASON_UNDO_TARGET_CHANGED = 126;
@@ -24294,8 +24294,8 @@ export const CombatService: GenService<{
    * applied to a player's character is DAMAGE_RESOLVED: the master corrects the vitals.
    *
    * The take-out cannot be undone by UndoLastAction (it is no undoable action, and ends the
-   * chain, as a correction of the hit points does); the roll that follows it can, and puts
-   * the damage back to AWAITING_ROLL with the part still out.
+   * chain); the roll that follows it can, and puts the damage back to AWAITING_ROLL with the
+   * part still out.
    *
    * Errors:
    *   - `not_found`: no such pending damage or part.

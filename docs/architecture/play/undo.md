@@ -54,8 +54,8 @@ So is the master's list of who stands beside whom (`beside_set`, secret, no log 
 So are a cover the master marked (`cover_set`), a creature he hid or showed (`combatant_hidden_set`) and his "Ajustar" of a character's vitals (`character_vitals_adjusted`): the undo goes past them, and the master changes them back by the same control.
 A cover mark belongs to the square: a move clears it, and the undo of the move gives back the one of the square it goes back to, not one marked on the square it leaves.
 The undo of a cast that revealed hidden creatures hides them again, a creature the master hid and then showed included: the spell never happened, and the players read less, not more.
-A spell slot or a use the action spent is given back to the count "Ajustar" left.
-An undo is refused (`UNDO_TARGET_CHANGED`) when "Ajustar" changed hit points that the action also wrote (`checkHolds`), and when a character adjusted after the action is named, by its combatant id, in the stored event that goes back or in one that goes back with it (`correctedSince`).
+An undo is refused (`UNDO_TARGET_CHANGED`) when "Ajustar" changed hit points that the action also wrote (`checkHolds`), and when a character adjusted after the action is named, by its combatant id, in the stored event that goes back or in one that goes back with it (`refuseCorrected`).
+A creature or an NPC holds its own hit points, so its owner's "Ajustar" does not refuse it; neither rule applies to the take-out of a part of a group damage.
 The second rule reads no field, so it refuses more than it must: an attack is not undone after an "Ajustar" of its attacker or its target.
 An "Ajustar" that ends a beast form is passed over like any other.
 The action that entered the form names the druid, so its undo is refused after that "Ajustar".
@@ -116,7 +116,7 @@ A roll that started a turn cannot be taken back.
 
 "Deixar passar" on a Shield, Parry or Hellish Rebuke window is a step of its own (`reaction_declined`), whoever answers it, the reactor's player or the master, and whether `AnswerReaction` or `DeclineReaction` does.
 The first "Desfazer" opens the question again: the window waits from that moment, and, for a Shield or a Parry, the hit it held waits for it with its effect taken back.
-A pass has no log line of its own: the master's newest line offers its undo (`ListCombatLog`).
+A pass has no log line of its own: the undo of a Shield or Parry pass is offered on the attack's line, of a Hellish Rebuke pass on the master's newest line (`ListCombatLog`).
 The second takes back what came before it, the attack or the damage.
 A window the server closed by itself is no step.
 A Shield or Parry asked by the replay of a held attack (after Protection) is passed and undone like any other.

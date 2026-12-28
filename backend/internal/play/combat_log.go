@@ -93,7 +93,7 @@ type logEntry struct {
 	noMap bool
 	// masterOnly is a line only the master gets, whatever the combatants.
 	masterOnly bool
-	// askedSave is the line of a concentration save the master asked, the one reaction line he can undo.
+	// askedSave is the line of a concentration save the master asked.
 	askedSave bool
 	// gear is the swap of a GEAR_SWAPPED line: its payload is its own type (equip_event.go).
 	gear gearSwapEvent
@@ -1199,18 +1199,16 @@ func (e *logEntry) landApplied(ev actionEvent) {
 	}
 }
 
-// reactionView is view for a reaction's line. The line of a concentration save, asked or answered, is the one with an
-// undo (lastID is empty for a player), and while an asked save waits it is the master's alone.
+// reactionView is view for a reaction's line. lastID is empty for a player, and while an asked save waits its line is
+// the master's alone.
 func (e *logEntry) reactionView(ctx context.Context, v combatViewer, byID map[string]playdb.Combatant, names *keyNames, lastID string) (*playv1.CombatLogEntry, bool) {
 	if !v.gets(e.masterOnly) {
 		return nil, false
 	}
 	out, ok := e.reactionEntry(ctx, v, byID, names)
 	if ok {
-		out.Fell = e.fellRead(v, byID)
-	}
-	if ok && e.ev.Reaction.Kind == string(reaction.Concentration) {
-		out.Undoable, out.Hidden = slices.Contains(e.hosts, lastID), out.Hidden || e.masterOnly
+		out.Fell, out.Undoable = e.fellRead(v, byID), e.undoes(lastID)
+		out.Hidden = out.Hidden || e.masterOnly
 	}
 	return out, ok
 }

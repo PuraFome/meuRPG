@@ -321,9 +321,8 @@ func chainProtection(c chainEvent) chainVerdict {
 	return chainGoOn
 }
 
-// switchKinds are what the master changes back by the same control: how a monster's Parry is decided, the sunlight, who
-// reads the name of a concentration, who stands beside a combatant in a combat without a map, a cover, a creature hidden
-// or shown, and a correction of a character's vitals. The undo passes over them and leaves what they set.
+// switchKinds are what the master changes back by the same control: a monster's Parry mode, the sunlight, who reads a concentration's
+// name, who stands beside whom, a cover, a creature hidden or shown and a correction of vitals. The undo passes over them.
 var switchKinds = []string{eventMonsterReactionSet, eventSunlightSet, eventConcentrationNameSet, eventBesideSet, eventCoverSet, eventCombatantHiddenSet, eventCharacterVitalsAdjusted}
 
 // chainSwitch: a switch never closes the chain: the undo goes on to the action before it.
@@ -569,6 +568,10 @@ func (s *Service) undoInTx(ctx context.Context, c *combatTx, expected string, ru
 	if err != nil {
 		return nil, err
 	}
+	cs, err := listCombatants(ctx, c) // before the undo removes a combatant
+	if err != nil {
+		return nil, err
+	}
 	if err := s.takeBackAction(ctx, c, run, recent, last, ev); err != nil {
 		return nil, err
 	}
@@ -578,23 +581,24 @@ func (s *Service) undoInTx(ctx context.Context, c *combatTx, expected string, ru
 	// The undo is told to the players who were told of the action it takes back,
 	// and counts for them alone.
 	run.made = actionEvent{Round: c.enc.Round, Secret: ev.Secret, Fogged: ev.Fogged, SeenBy: ev.SeenBy, Actor: ev.Actor, Target: ev.Target, Undone: last.ID, UndoneKind: last.Kind, UndoneAlso: run.alsoUndone}
-	return run.made, nil
+	return run.made, run.refuseCorrected(cs, recent, last)
 }
 
 // takeBackAction takes one action back with what went with it: the check that its target is as it left it, the
 // action's own put-back, the lines it wrote, and the companions of its kind. The master's undo and the take-out of
 // a part of a group (combat_group_sum.go) both run it, so what depends on a damage is put back by the same code.
 func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, ev actionEvent) error {
-	cs, err := listCombatants(ctx, c) // before the undo removes a combatant
-	if err != nil {
-		return err
-	}
+	var err error
 	// Before anything is written: the hit points the action left must still be there.
 	if err := s.checkHolds(ctx, c, ev); err != nil {
 		return err
 	}
 	run.notePushes(last.Kind, &ev)
-	run.noteSnapBack(cs, creatureToPutBack(ev))
+	if id := creatureToPutBack(ev); id != "" {
+		if err := run.noteSnapBack(ctx, c, id); err != nil {
+			return err
+		}
+	}
 	if c.endedAir, err = airOfFormsEnded(recent, last); err != nil { // putShape reads it
 		return err
 	}
@@ -622,9 +626,6 @@ func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun,
 		return s.takeBackAround(ctx, c, run, recent, last, ev)
 	})
 	if err != nil {
-		return err
-	}
-	if err := run.refuseCorrected(cs, recent, last); err != nil {
 		return err
 	}
 	run.read, err = readers()
@@ -673,11 +674,16 @@ func (s *Service) takeBackOf(ctx context.Context, c *combatTx, run *undoRun, las
 
 // noteSnapBack remembers where the creature the undo puts back stands now, if it is
 // placed: the fog follows it when the undo moves it.
-func (u *undoRun) noteSnapBack(cs []playdb.Combatant, id string) {
+func (u *undoRun) noteSnapBack(ctx context.Context, c *combatTx, id string) error {
+	cs, err := listCombatants(ctx, c)
+	if err != nil {
+		return err
+	}
 	if t, ok := combatantByID(cs, id); ok && placed(t) {
 		sq := squareOfCombatant(t)
 		u.snapBack, u.snapped = &sq, id
 	}
+	return nil
 }
 
 // takeBackAround takes back what goes with the action (takeBackCompanions) and makes a held spell the action broke
@@ -942,9 +948,8 @@ func (s *Service) followToSquare(ctx context.Context, campaignID string, d *enco
 // told of the action, everyone where the event is not one of a map with the fog, and there only those the event keeps as
 // having seen it and the owners of the player characters and creatures in it, whose own sheet it changes (RN-10).
 func (s *Service) publishUndone(ctx context.Context, campaignID string, d *encounterData, ev actionEvent, read endReaders) {
-	// Told of no action: the master's text spend, an edit of an area no player was told of, a hidden caster's area or
-	// concentration save. A creature hidden or shown since changes nothing here: the message carries no line, and each player reads the
-	// combat again as it is now.
+	// Told of no action: the master's text spend, an edit of an area no player was told of, an area or a concentration save of a
+	// caster hidden now. The message carries no line: each player reads the combat again as it is now.
 	ofZone := ev.UndoneKind == eventZoneMoved || ev.UndoneKind == eventZoneMembersSet
 	caster, ok := combatantByID(d.cs, ev.Actor)
 	ofHidden := (ev.UndoneKind == eventConcentrationSaveAsked || ev.UndoneKind == eventConcentrationSaveRolled) && (!ok || caster.Hidden)
