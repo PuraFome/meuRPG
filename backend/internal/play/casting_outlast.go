@@ -141,7 +141,7 @@ func (s *Service) keepConcentrations(ctx context.Context, c *combatTx, cs []play
 			return err
 		}
 	}
-	return s.endUnheldConcentrations(ctx, c) // what no kept cast holds ends with the fight
+	return nil
 }
 
 // combatCharacters are the characters behind the combatants, by ID.

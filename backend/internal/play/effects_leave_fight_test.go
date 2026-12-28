@@ -323,11 +323,13 @@ func TestAMonstersSpellOnACharacterLeavesNothingAfterTheFight(t *testing.T) {
 	for name, gone := range map[string]func(t *testing.T, a *armed, e *playv1.Encounter){
 		"standing": func(*testing.T, *armed, *playv1.Encounter) {},
 		"fallen": func(t *testing.T, a *armed, e *playv1.Encounter) {
+			t.Helper()
 			if _, err := a.adjustHP(t, e, "Duende", damageHP(100)); err != nil {
 				t.Fatalf("fell the monster: %v", err)
 			}
 		},
 		"removed": func(t *testing.T, a *armed, e *playv1.Encounter) {
+			t.Helper()
 			if _, err := a.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
 				CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Duende"), IdempotencyKey: newKey(),
 			})); err != nil {

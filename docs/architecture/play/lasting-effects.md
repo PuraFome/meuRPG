@@ -119,8 +119,9 @@ Temporary hit points, Aid's raise of the maximum, the master's correction and re
 ## Outside a combat
 
 `castCharacterEffects` writes the rows when a cast that lasts takes effect (`takeEffect`), and `closeCast` deletes the cast's rows with it (`endCharacterEffectsOfCast`).
-A `character_effects` row of a concentration that no running cast holds is deleted when a combat ends, after `keepConcentrations`, and by a rest taken with no combat open (`endUnheldConcentrations`).
-A row with no source character is deleted only when the history has the `spell_cast` of its group, so what the master added by hand with no caster stays.
+When a combat ends, an effect under concentration whose named caster fell or keeps no effects (`keepersOf`) is not given back (`effectRowsToCharacters`).
+One with no caster named is given back.
+A creature that leaves a running fight takes its effects as they are, one held by a monster too, and the master ends it by hand.
 `AdvanceGameTime`, a finished long cast and `TakeRest` move game time on (`advanceGameTime`); an effect whose seconds run out is deleted, and a concentration spell whose time runs out ends (see [Casting](casting.md)).
 `checkModeOf` (scene checks, puzzle hints, trap searches, the checks and saves the master asks for) reads the character's rows when it is not a combatant (`outsideModeOf`): conditions, exhaustion, the advantage on saves, the dice (Bless, Bane) and the fixed bonuses (Pass without Trace) go in the roll, and `checkMode.shownCheck` writes the sources.
 An asked check or save keeps them as notes of the roll instead (`checkMode.effectNotes`; see [Contests](contests.md#asking-for-a-roll-the-group-check)), and `spendOnceEffects` ends a Guidance or Resistance when the roll is written.

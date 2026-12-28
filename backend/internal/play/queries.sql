@@ -2097,20 +2097,6 @@ SELECT * FROM changed ORDER BY created_at, id;
 UPDATE character_effects SET group_id = sqlc.arg(group_id)
 WHERE campaign_id = sqlc.arg(campaign_id) AND source_character_id = sqlc.arg(caster_id)::UUID AND source_key = sqlc.arg(source_key) AND concentration;
 
--- name: DeleteUnheldConcentrationEffects :many
--- The effects of a concentration that no running cast holds any more. One with no caster goes only if a cast made it:
--- the history has its event, which what the master added by hand has not. Oldest first.
-WITH changed AS (
-    DELETE FROM character_effects AS e WHERE e.campaign_id = $1 AND e.concentration AND NOT EXISTS (
-        SELECT 1 FROM spell_casts AS s
-        WHERE s.campaign_id = e.campaign_id AND s.id = e.group_id AND s.status = 'active' AND s.concentrating
-    ) AND (e.source_character_id IS NOT NULL OR EXISTS (
-        SELECT 1 FROM game_sessions AS g JOIN session_events AS v ON v.game_session_id = g.id
-        WHERE g.campaign_id = $1 AND v.kind = 'spell_cast' AND v.payload->>'cast_id' = e.group_id::TEXT
-    )) RETURNING *
-)
-SELECT * FROM changed ORDER BY created_at, id;
-
 -- name: SetCharacterEffectSeconds :exec
 UPDATE character_effects SET seconds_left = $2 WHERE id = $1;
 

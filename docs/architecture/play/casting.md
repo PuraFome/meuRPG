@@ -277,7 +277,7 @@ The slot, targets and dice are checked by the server alone: `invalid_argument` c
   `combatants.mage_armor_ac` copies Mage Armor's armor class when a combat starts or the character joins.
 - **A concentration outlives its combat** (`casting_outlast.go`, after `endCarriedCasts`; the session's end does the same).
   Each character still concentrating on a spell, NPCs included, has one live `spell_casts` row; a creature, a bestiary monster (a `combat_only` NPC), a copy of an NPC and a readied spell have none (`keepersOf`).
-  A cast that a copy carried into the combat ends with it (`endCopysCast`).
+  A cast carried into the combat goes back to its caster while one of its combatants still concentrates on it (`endCarriedCasts`).
   What the caster's concentration on the spell holds on characters goes under the kept cast's id (`holdTogether`), so it ends together.
   A row carried in and not cast again is given back, with the time its effects have left or, with nothing timed, its own time less 6 seconds for each round since the caster came into the combat (all its rounds, for one there from the start); with none left it ends.
   A cast made in the fight gets a new row whose id is the combat cast's (the group of its effects and areas, from the combat's events when it holds nothing), so ending it ends what it left.

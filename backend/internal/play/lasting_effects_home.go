@@ -213,24 +213,6 @@ func (s *Service) endCharacterEffectsOfCast(ctx context.Context, c *combatTx, ca
 	return s.syncArmorBase(ctx, c, touched...)
 }
 
-// endUnheldConcentrations ends what a concentration left on the characters when no running cast holds it any more
-// (SRD 5.1, "Concentration"): a monster's or a copy's, for which no cast outlives the fight. What the master added by
-// hand with no caster stays. With a combat open it ends nothing: who left it may be held by a caster that fights on.
-func (s *Service) endUnheldConcentrations(ctx context.Context, c *combatTx) error {
-	if _, err := c.q.GetOpenEncounter(ctx, c.session.ID); !errors.Is(err, pgx.ErrNoRows) {
-		return err
-	}
-	rows, err := c.q.DeleteUnheldConcentrationEffects(ctx, c.session.CampaignID)
-	if err != nil {
-		return fmt.Errorf("end the effects nobody concentrates on: %w", err)
-	}
-	touched, err := s.endedOnCharacters(ctx, c, characterEffects(rows), "")
-	if err != nil {
-		return err
-	}
-	return s.syncArmorBase(ctx, c, touched...)
-}
-
 // refreshIn works out again the combatants that lost effects, telling the combat's streams when the change is not that combat's.
 func (s *Service) refreshIn(ctx context.Context, c *combatTx, encounterID string, ids []string) error {
 	enc, err := c.q.GetEncounterByID(ctx, encounterID)
@@ -439,7 +421,10 @@ func (s *Service) effectRowsToCharacters(ctx context.Context, c *combatTx, cs, o
 			if st.CombatantID != who.ID {
 				continue
 			}
-			if err := s.giveBackOrDrop(ctx, c, cs, who, st); err != nil {
+			// At the end, a concentration whose named caster fell or keeps nothing is not given back (SRD 5.1, "Concentration").
+			lost := only == nil && st.Concentration && st.SourceID != nil &&
+				!slices.ContainsFunc(keeps, func(k playdb.Combatant) bool { return k.ID == *st.SourceID && !k.Defeated })
+			if err := s.giveBackOrDrop(ctx, c, cs, who, st, lost); err != nil {
 				return err
 			}
 		}

@@ -272,9 +272,6 @@ func (s *Service) restEndsSpells(ctx context.Context, tx pgx.Tx, q *playdb.Queri
 	if err := s.advanceGameTime(ctx, ct, clamp32(minutes*secondsPerMinute, 0, 1<<30)); err != nil {
 		return err
 	}
-	if err := s.endUnheldConcentrations(ctx, ct); err != nil {
-		return err
-	}
 	run.spellVitals = append(run.spellVitals, ct.told...)
 	return nil
 }
