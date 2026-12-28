@@ -86,6 +86,36 @@ test(
 );
 
 test(
+  'na troca de vez, a página do mestre diz o que a área fez com a criatura dele, e a do jogador não',
+  { tag: ['@RN-37', '@RN-10'] },
+  async ({ browser }) => {
+    test.setTimeout(300_000);
+    const t = await moreZonesTable(browser, 'Área na troca de vez', [
+      { label: 'Druida', at: [3, 2], face: 20 },
+      { label: 'Mago', at: [12, 3], face: 19 },
+    ]);
+    try {
+      await castZoneRPC(t.m, t, t.id('Druida'), 'spell:grease', { col: 12, row: 3 }, 1);
+      await openSessionPage(t.m, t.campaignId);
+      await openSessionPage(t.p, t.campaignId);
+      await passTurnsToAndWait(t.m, t.campaignId, 'Mago', [t.m, t.p]);
+
+      // The app rolls the save of the master's creature: both results are told in the log's words.
+      const said = /Mago terminou o turno na Área Escorregadia e (falhou|passou) no teste de Destreza/;
+      await t.m.getByRole('button', { name: 'Próximo turno' }).click();
+      const notice = t.m.locator('.notices').getByText(said);
+      await expect(notice).toBeVisible();
+      await expect(t.p.getByRole('heading', { name: 'Sua vez, Pensantus' })).toBeVisible();
+      await expect(t.p.locator('.notices')).not.toContainText(said);
+      await t.m.locator('.notices').getByRole('button', { name: 'Entendi' }).click();
+      await expect(notice).toHaveCount(0);
+    } finally {
+      await t.done();
+    }
+  },
+);
+
+test(
   'Constrição: o teste é de Força, quem falha fica impedido e o registro diz que falhou',
   { tag: ['@RN-37'] },
   async ({ browser }) => {

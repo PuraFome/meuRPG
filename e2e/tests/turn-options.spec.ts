@@ -1,37 +1,16 @@
-import { expect, type Browser } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { test } from './diagnostics';
 
-import { beginAttackCombatRPC, combatRPC, tableForCombat } from './combat-support';
+import { combatRPC } from './combat-support';
 import { openSessionPage } from './live-session-support';
 import { waitForEncounterRevision } from './revision-support';
-import { newSignedInContext, openActionTab, viaTargetList } from './support';
+import { openActionTab, viaTargetList } from './support';
+import { turnTable } from './turn-table-support';
 
 // The turn's options as they are read again (`GetTurnOptions`): what was read before the last change is never an answer.
 
 const OPTIONS = '**/meurpg.play.v1.CombatService/GetTurnOptions';
 const READING = 'Lendo as suas opções…';
-
-/** A master and a player with physical dice, in a combat with everyone in plain sight; the faces set who starts. */
-async function turnTable(browser: Browser, name: string, faces: Record<string, number>) {
-  const master = await newSignedInContext(browser, 'Mestre Teste', { viewport: { width: 1280, height: 900 } });
-  const player = await newSignedInContext(browser, 'Jogador Teste', { viewport: { width: 390, height: 844 } });
-  const m = await master.newPage();
-  const p = await player.newPage();
-  await m.goto('/');
-  await p.goto('/');
-  const table = await tableForCombat(m, p, `${name} ${Date.now()}`, true, true);
-  const pref = await p.request.post('/meurpg.campaigns.v1.CampaignService/SetMyDicePreference', {
-    data: { campaignId: table.campaignId, preference: 'DICE_PREFERENCE_PHYSICAL' },
-    headers: { 'Connect-Protocol-Version': '1' },
-  });
-  expect(pref.ok()).toBeTruthy();
-  const encounter = await beginAttackCombatRPC(m, table, faces);
-  const done = async () => {
-    await master.close();
-    await player.close();
-  };
-  return { m, p, campaignId: table.campaignId, encounter, done };
-}
 
 test('uma ficha de ataque aberta logo depois de um movimento pede os d20 da casa nova', { tag: ['@MR-014'] }, async ({ browser }) => {
   test.setTimeout(240_000);
