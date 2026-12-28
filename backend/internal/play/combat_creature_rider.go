@@ -51,20 +51,20 @@ func (s *Service) offerCreatureRider(ctx context.Context, c *combatTx, target pl
 	card, reminder := statblock.AfterHit(plan, d.hit.After != nil && (d.hit.After.HP == 0 || d.hit.After.Defeated))
 	switch {
 	case card:
-		return s.insertHitOffer(ctx, c, riderCreature, attacker, target, plan, d.pending.ID)
+		return s.insertHitOffer(ctx, c, riderCreature, c.enc.Round, attacker, target, plan, d.pending.ID)
 	case reminder:
-		return s.insertHitOffer(ctx, c, riderReminder, attacker, target, plan, d.pending.ID)
+		return s.insertHitOffer(ctx, c, riderReminder, c.enc.Round, attacker, target, plan, d.pending.ID)
 	}
 	return nil
 }
 
 // insertHitOffer writes a rider or a reminder, once for the damage that opened it.
-func (s *Service) insertHitOffer(ctx context.Context, c *combatTx, kind string, attacker, target playdb.Combatant, plan rules.ActionPlan, pending string) error {
+func (s *Service) insertHitOffer(ctx context.Context, c *combatTx, kind string, round int32, attacker, target playdb.Combatant, plan rules.ActionPlan, pending string) error {
 	if n, err := c.q.CountHitRidersOfPending(ctx, playdb.CountHitRidersOfPendingParams{PendingID: &pending, Kind: kind}); err != nil || n > 0 {
 		return err
 	}
 	if _, err := c.q.InsertHitRider(ctx, playdb.InsertHitRiderParams{
-		EncounterID: c.enc.ID, AttackerID: attacker.ID, TargetID: target.ID, Kind: kind, Round: c.enc.Round, CreatedAt: c.now, ActionKey: &plan.Key, PendingID: &pending,
+		EncounterID: c.enc.ID, AttackerID: attacker.ID, TargetID: target.ID, Kind: kind, Round: round, CreatedAt: c.now, ActionKey: &plan.Key, PendingID: &pending,
 	}); err != nil {
 		return fmt.Errorf("offer what follows the hit: %w", err)
 	}
@@ -175,7 +175,7 @@ func (s *Service) savingRider(ctx context.Context, c *combatTx, m authz.Membersh
 		}
 	}
 	if sv.MaxDrop != "" { // the app lowers no maximum: the master keeps the number on a reminder
-		return s.insertHitOffer(ctx, c, riderReminder, attacker, target, plan, pending)
+		return s.insertHitOffer(ctx, c, riderReminder, 0, attacker, target, plan, pending) // round 0: until dismissed
 	}
 	return nil
 }
@@ -225,7 +225,7 @@ func (s *Service) sayMaxDrop(ctx context.Context, d *encounterData, o *playv1.Hi
 	if err != nil {
 		return fmt.Errorf("read the damage of the drain: %w", err)
 	}
-	taken := conv.OrZero(cmp.Or(p.AppliedAmount, p.AfterSteps, p.Amount))
+	taken := conv.OrZero(cmp.Or(p.AppliedAmount, p.Amount))
 	o.EffectTextPt = fmt.Sprintf("o máximo de pontos de vida cai %d, o dano sofrido, %s. O app não muda o máximo; se ele chegar a 0, o alvo morre, e quem resolve é o mestre.", taken, sv.MaxDrop)
 	return nil
 }

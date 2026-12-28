@@ -87,7 +87,7 @@ The cast sheet draws the pick as radio cards (`damage-type-picker`) whenever `da
 
 - always-on options (no resource, not a swap) apply by themselves; the others are named in `CastSpellRequest.spell_options` (a swap names the new type in `damage_type_key`, one of the types the option offers) and an option the spell does not fit, one ticked twice or a bad pick is `invalid_argument`;
 - swaps apply first, so a bonus damage with no type of its own follows the new type; a bonus damage adds to the spell's part of that type (or is a part of its own), and the extra dice go to the first part with dice (the part of the named damage type for an `applies_to` that is one);
-- each ticked option with a resource spends one use with the slot (`spendTableOptions`; no use left is `NO_USES` and the cast spends nothing); the uses are in the event (`actionEvent.TableUses`) and the master's undo gives them back;
+- each ticked option with a resource spends one use with the slot (`spendTableOptions`; no use left is `NO_USES` and the cast spends nothing); the uses are in the event (`actionEvent.TableUses`) and the master's undo gives them back; paid extra dice ticked at the spell's own level, or on a cantrip, have no die to add and spend nothing;
 - a spell attack opens a pending damage for each part, the first as the hit's and the rest with it.
 
 **A bonus of dice**, and on Magic Missile a fixed bonus too, is taken by one damage roll of the cast, the first one made (`combat_cast_die.go`). It is a part of the damage with the key `cast-die:<feature key>` and the casting's id, stored on every pending damage that could be first:
@@ -230,7 +230,7 @@ stateDiagram-v2
 Every call also answers `NO_OPEN_SESSION`, `unauthenticated` and `not_found` for a campaign the caller is not in.
 The slot, targets and dice are checked by the server alone: `invalid_argument` covers a spell that is not the caster's, a spell that helps a willing creature sent with nobody, a slot that does not fit, a ritual with a slot and a missing roll.
 
-- **Who a spell waits for.** A spell that helps a willing creature takes somebody, in a combat and outside it (`rules.Content.ForAWillingCreature`): no saving throw, no attack roll, creatures only, and either the text says a willing creature or it leaves an effect on every target.
+- **Who a spell waits for.** A spell that helps a willing creature takes somebody, in a combat and outside it (`rules.Content.ForAWillingCreature`): no saving throw, no attack roll, creatures only, and it leaves an effect on every target, or its text says a willing creature, or it is a touch spell whose text says it touches a creature, not a dead one.
   A spell that takes a creature or an object, or the caster with others, goes on with nobody.
 - **Granted spells.** A spell a `granted_spell` effect gives ([Table content](../rules-table-content.md#granted-spells)) is one more way to cast it: `GetCastOptions` lists each grant on the spell (`CastingSpell.grants`: source, uses left, ability, attack bonus and DC), and a spell the character has from a grant alone is listed too.
   `granted_by` names the grant: the cast takes no slot (a slot only when the grant has `also_with_slot`, and then no use), spends one use of the grant's resource unless it is `at_will` (`NO_USES` when none is left), and reads the spell with the grant's casting ability.

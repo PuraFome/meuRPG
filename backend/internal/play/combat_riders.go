@@ -137,7 +137,7 @@ func (s *Service) offerRiders(ctx context.Context, c *combatTx, attacker, target
 func (d *encounterData) hitRidersView(v combatViewer, vitals map[string]*playv1.CharacterVitals) []*playv1.HitRiderOffer {
 	var out []*playv1.HitRiderOffer
 	for _, r := range d.riders {
-		if r.Used || r.Round != d.enc.Round || r.Kind == riders.Feature {
+		if riderClosed(r, d.enc.Round) || r.Kind == riders.Feature {
 			continue
 		}
 		a, okA := combatantByID(d.cs, r.AttackerID)
@@ -151,6 +151,11 @@ func (d *encounterData) hitRidersView(v combatViewer, vitals map[string]*playv1.
 		out = append(out, offerProto(r, a, t, vitals))
 	}
 	return out
+}
+
+// riderClosed says an offer was answered or its round is over; one of round 0 has no round to be over.
+func riderClosed(r playdb.HitRider, round int32) bool {
+	return r.Used || (r.Round != 0 && r.Round != round)
 }
 
 // offerProto is the open offer as the view writes it: the ki the attacker has left, and for a reminder whether the
@@ -366,7 +371,7 @@ func (s *Service) riderOffer(ctx context.Context, c *combatTx, m authz.Membershi
 	if !okA || !okT {
 		return row, attacker, target, connect.NewError(connect.CodeNotFound, errors.New("offer not found"))
 	}
-	if row.Used || row.Round != c.enc.Round {
+	if riderClosed(row, c.enc.Round) {
 		return row, attacker, target, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_UNSPECIFIED, "the offer was answered or its round is over")
 	}
 	return row, attacker, target, nil

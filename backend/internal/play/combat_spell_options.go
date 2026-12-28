@@ -74,7 +74,7 @@ func (s *Service) applyTableSpellOptions(ctx context.Context, c *combatTx, campa
 // spendTableOptions spends a use of the resource of each option ticked, noting them in the event for the undo.
 func (f *castFlow) spendTableOptions(ctx context.Context) error {
 	for _, t := range f.ticks {
-		if t.Mod.Resource == "" {
+		if t.Mod.Resource == "" || (t.Mod.Change == rules.SpellChangeExtraDice && f.slotLevel <= f.sp.Level) { // no die to add: not spent
 			continue
 		}
 		v, err := f.s.spendResource(ctx, f.c, f.caster.CharacterID, t.Mod.Resource, clamp32(spelloptions.Cost(t.Mod), 1, math.MaxInt32))
