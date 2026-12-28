@@ -6,7 +6,6 @@ import (
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
-	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
@@ -25,15 +24,15 @@ func typedAttack(t *testing.T, name string, rangeFt, longFt int32) link.Attack {
 func TestAnAttackOf10FtWithNoLongRangeIsMelee(t *testing.T) {
 	t.Parallel()
 	a := typedAttack(t, "Alabarda", 10, 0)
-	if !a.Melee || a.LongRangeFt != 0 || reach.AttackMelee(a) != 10 || a.ReachFt != 10 {
+	if !a.Melee || a.ReachFt != 10 || a.RangeFt != 10 || a.LongRangeFt != 0 {
 		t.Fatalf("attack = %+v, want melee with a 10 ft reach", a)
 	}
 	mode := combat.AttackMode(combat.AttackScene{Ranged: !a.Melee, DistanceKnown: true, DistanceFt: 10, ReachFt: a.RangeFt, HostileNearAttacker: true})
 	if len(mode.Sources) != 0 {
 		t.Errorf("sources = %v, want none", mode.Sources)
 	}
-	if short := typedAttack(t, "Espada", 0, 0); !short.Melee || reach.AttackMelee(short) != 5 {
-		t.Errorf("attack with no range = %+v, want melee at 5 ft", short)
+	if short := typedAttack(t, "Espada", 0, 0); !short.Melee || short.ReachFt != 0 || short.RangeFt != 0 || short.LongRangeFt != 0 {
+		t.Errorf("attack with no range = %+v, want melee with the normal reach", short)
 	}
 }
 
@@ -41,7 +40,7 @@ func TestAnAttackOf10FtWithNoLongRangeIsMelee(t *testing.T) {
 func TestATypedLongRangeGivesDisadvantagePastTheNormalRange(t *testing.T) {
 	t.Parallel()
 	a := typedAttack(t, "Arco", 60, 150)
-	if a.Melee || a.RangeFt != 60 || a.LongRangeFt != 150 || reach.Attack(a, false) != 150 {
+	if a.Melee || a.RangeFt != 60 || a.LongRangeFt != 150 || a.ReachFt != 0 {
 		t.Fatalf("attack = %+v, want ranged 60/150 ft", a)
 	}
 	for _, tc := range []struct {
