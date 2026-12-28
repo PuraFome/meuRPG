@@ -42,7 +42,7 @@ func (d settled) shown() int32 {
 // (settleLanding: the target's own, its lasting effects', a Silence's). Only a target that takes the damage at
 // once has the amount adjusted; for a player's character the steps are what the master applies from, and the
 // amount is the one given.
-func (s *Service) settleDamage(ctx context.Context, c *combatTx, target playdb.Combatant, damageType string, amount int32) (settled, error) {
+func (s *Service) settleDamage(ctx context.Context, c *combatTx, target playdb.Combatant, damageType string, amount int32, more ...map[string]int) (settled, error) {
 	d := settled{raw: amount, amount: amount}
 	if damageType == "" || amount <= 0 {
 		return d, nil
@@ -51,7 +51,14 @@ func (s *Service) settleDamage(ctx context.Context, c *combatTx, target playdb.C
 	if err != nil {
 		return d, err
 	}
-	if d.steps, err = s.settleLanding(ctx, c, states, target, map[string]int{damageType: int(amount)}, combat.Origin{}); err != nil {
+	byType := map[string]int{damageType: int(amount)}
+	for _, other := range more { // damage of other types in the same hit
+		for typ, n := range other {
+			byType[typ] += n
+			d.raw, d.amount = d.raw+conv.Int32(n), d.amount+conv.Int32(n)
+		}
+	}
+	if d.steps, err = s.settleLanding(ctx, c, states, target, byType, combat.Origin{}); err != nil {
 		return d, err
 	}
 	if holdsHP(target) && d.steps.Changed {

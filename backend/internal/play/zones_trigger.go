@@ -1,6 +1,7 @@
 package play
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
@@ -58,6 +59,8 @@ type zoneCatch struct {
 	made *actionEvent
 	// times is how many times the damage dice count; 0 counts them once.
 	times int
+	// extra is what the cast's options add to the damage of this catch.
+	extra []link.Die
 }
 
 // spares says the zone leaves the creature alone: the caster and the caster's allies for the zones
@@ -223,6 +226,24 @@ type zoneDamageDealt struct {
 	landed  bool
 }
 
+// rollCastExtra rolls what the cast's options add to this catch: by damage type, and in all.
+func (s *Service) rollCastExtra(k zoneCatch) (map[string]int, int, error) {
+	byType, added := map[string]int{}, 0
+	for _, x := range k.extra {
+		n := x.Flat
+		if x.Count > 0 {
+			r, err := dice.Roll(s.roller, dice.Expr{Count: x.Count, Sides: x.Sides})
+			if err != nil {
+				return nil, 0, fmt.Errorf("roll a zone's damage: %w", err)
+			}
+			n = r.Total
+		}
+		byType[cmp.Or(x.DamageType, k.z.row.DamageType)] += n
+		added += n
+	}
+	return byType, added, nil
+}
+
 // dealZoneDamage rolls the damage of the zone, halves it for a creature that passed its save and lands
 // it as the damage of an effect lands.
 func (s *Service) dealZoneDamage(ctx context.Context, c *combatTx, k zoneCatch, saved bool) (zoneDamageDealt, error) {
@@ -234,11 +255,19 @@ func (s *Service) dealZoneDamage(ctx context.Context, c *combatTx, k zoneCatch, 
 	if err != nil {
 		return zoneDamageDealt{}, fmt.Errorf("roll a zone's damage: %w", err)
 	}
-	total := roll.Total
+	more, added, err := s.rollCastExtra(k)
+	if err != nil {
+		return zoneDamageDealt{}, err
+	}
+	total := roll.Total + more[k.z.row.DamageType]
+	delete(more, k.z.row.DamageType)
 	if saved {
 		total /= 2
+		for typ := range more {
+			more[typ] /= 2
+		}
 	}
-	d, err := s.settleDamage(ctx, c, k.who, k.z.row.DamageType, clamp32(total, 0, math.MaxInt32))
+	d, err := s.settleDamage(ctx, c, k.who, k.z.row.DamageType, clamp32(total, 0, math.MaxInt32), more)
 	if err != nil {
 		return zoneDamageDealt{}, err
 	}
@@ -248,8 +277,8 @@ func (s *Service) dealZoneDamage(ctx context.Context, c *combatTx, k zoneCatch, 
 	}
 	p, err := c.q.InsertEffectPendingDamage(ctx, playdb.InsertEffectPendingDamageParams{
 		EncounterID: c.enc.ID, TargetID: k.who.ID, Status: status, DiceCount: clamp32(f.Count, 0, 100), DiceSides: clamp32(f.Sides, 0, 100),
-		DiceBonus: clamp32(f.Bonus, -1000, 1000), DamageType: k.z.row.DamageType, Faces: faces32(roll.Faces), Amount: &d.amount,
-		RollTotal: new(conv.Int32(roll.Total)), CreatedAt: c.now, ResolvedAt: resolved, EffectSourceKey: &k.z.row.SpellKey,
+		DiceBonus: clamp32(f.Bonus+added, -1000, 1000), DamageType: k.z.row.DamageType, Faces: faces32(roll.Faces), Amount: &d.amount,
+		RollTotal: new(conv.Int32(roll.Total + added)), CreatedAt: c.now, ResolvedAt: resolved, EffectSourceKey: &k.z.row.SpellKey,
 	})
 	if err != nil {
 		return zoneDamageDealt{}, fmt.Errorf("open the zone's damage: %w", err)

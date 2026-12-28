@@ -90,10 +90,13 @@ The cast sheet draws the pick as radio cards (`damage-type-picker`) whenever `da
 - each ticked option with a resource spends one use with the slot (`spendTableOptions`; no use left is `NO_USES` and the cast spends nothing); the uses are in the event (`actionEvent.TableUses`) and the master's undo gives them back;
 - a spell attack opens a pending damage for each part, the first as the hit's and the rest with it.
 
-**A bonus of dice** is taken by one damage roll of the cast, the first one made (`combat_cast_die.go`). It is a part of the damage with the key `cast-die:<feature key>` and the casting's id, stored on every pending damage that could be first:
+**A bonus of dice**, and on Magic Missile or a wall a fixed bonus too, is taken by one damage roll of the cast, the first one made (`combat_cast_die.go`). It is a part of the damage with the key `cast-die:<feature key>` and the casting's id, stored on every pending damage that could be first:
 
 - a spell that rolls to hit has it on each hit (each ray), of its own type or of another; a critical hit doubles it, and a miss, a hit a reaction turns into a miss or a damage discarded before its roll leave it for the next;
-- a spell with a saving throw or an area has it on the damage of its type (one roll for every target, halved with the rest); of a type the spell does not deal, it is a damage of its own;
+- Magic Missile has it on each target's darts, and each dart stays 1d4 + 1;
+- an area that damages as it appears (Wall of Fire) gives it to the first creature it catches, with that creature's saving throw, and to no later damage; it reads as part of that damage's bonus;
+- an area that deals no damage as it appears takes no bonus and no extra dice: they are not offered, and ticked they are `invalid_argument`;
+- a spell with a saving throw or an area rolled at the cast has it on the damage of its type (one roll for every target, halved with the rest); of a type the spell does not deal, it is a damage of its own;
 - a cantrip cast with `RollAttack` has it on the hit (always-on options alone); the beams of one casting share an id (`cast` in the attack's event), and a second casting of the turn has its own;
 - the roll of a damage drops the die when another damage of the cast rolled it, or a reaction window holds a roll with it (`CastDieTaken`), and the damage no longer offers it; the undo of that roll gives it back;
 - no typed damage-type sum covers it: it has its own `part_key`;
@@ -226,8 +229,10 @@ stateDiagram-v2
 | `ListSpellCasts` | Campaign members, each reading what RN-10 and RN-20 allow | None |
 
 Every call also answers `NO_OPEN_SESSION`, `unauthenticated` and `not_found` for a campaign the caller is not in.
-The slot, targets and dice are checked by the server alone: `invalid_argument` covers a spell that is not the caster's, a slot that does not fit, a ritual with a slot and a missing roll.
+The slot, targets and dice are checked by the server alone: `invalid_argument` covers a spell that is not the caster's, a spell that helps a willing creature sent with nobody, a slot that does not fit, a ritual with a slot and a missing roll.
 
+- **Who a spell waits for.** A spell that helps a willing creature takes somebody, in a combat and outside it (`rules.Content.ForAWillingCreature`): no saving throw, no attack roll, creatures only, and either the text says a willing creature or it leaves an effect on every target.
+  A spell that takes a creature or an object, or the caster with others, goes on with nobody.
 - **Granted spells.** A spell a `granted_spell` effect gives ([Table content](../rules-table-content.md#granted-spells)) is one more way to cast it: `GetCastOptions` lists each grant on the spell (`CastingSpell.grants`: source, uses left, ability, attack bonus and DC), and a spell the character has from a grant alone is listed too.
   `granted_by` names the grant: the cast takes no slot (a slot only when the grant has `also_with_slot`, and then no use), spends one use of the grant's resource unless it is `at_will` (`NO_USES` when none is left), and reads the spell with the grant's casting ability.
   A table feature's summon with no use left is the exception: it takes a `slot` without `also_with_slot` when the entry's `slot_min_level` lets one pay ([Creatures](creatures.md)), and outside a combat `GetCastOptions` then gives the grant `ready` while such a slot is free.

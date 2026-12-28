@@ -15,6 +15,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/autopass"
+	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
@@ -62,6 +63,8 @@ type windowTrigger struct {
 	Taken  int32 `json:"taken,omitempty"`
 	// Magic says a Magic Missile is what hits the reactor (Shield).
 	Magic bool `json:"magic,omitempty"`
+	// Extra is what the cast's options add to the damage of the creature a zone asks.
+	Extra []link.Die `json:"extra,omitempty"`
 	// Ranged says the attack was a ranged weapon attack (Deflect Missiles).
 	Ranged bool `json:"ranged,omitempty"`
 	// Spell and Level are the spell a Counterspell is about (never sent to a

@@ -29,6 +29,25 @@ var (
 	extraTargetRE = regexp.MustCompile(`(?i)additional (creature|target|humanoid)|one additional`)
 )
 
+var (
+	willingRE  = regexp.MustCompile(`\bwilling creatures?\b`)
+	orObjectRE = regexp.MustCompile(`\bor (a|an)( single)? object\b|\b[Yy]ou and up to\b`)
+)
+
+// ForAWillingCreature says the spell helps whoever takes it, so it waits for somebody: it asks no saving throw and no
+// attack roll, takes creatures, and either the text says a willing creature (not an object, nor the caster with others)
+// or it leaves a lasting effect on every target.
+func (c *Content) ForAWillingCreature(det *SpellDetails) bool {
+	if det.Save != nil || det.AttackType != "" || (det.Target.Kind != TargetCreature && det.Target.Kind != TargetCreatures) {
+		return false
+	}
+	if def, ok := c.CombatSpellEffect(det.Spell.Key); ok && (def.Applies == "" || def.Applies == "all") {
+		return true
+	}
+	text := strings.Join(det.Description, " ")
+	return willingRE.MatchString(text) && !orObjectRE.MatchString(text)
+}
+
 // textArea says whether the SRD's prose makes a spell hit any number of targets:
 // a spell attack takes one, a healing spell that is not mass or a prayer takes one,
 // and a spell that comes out of the caster and damages (Mãos Flamejantes, Onda

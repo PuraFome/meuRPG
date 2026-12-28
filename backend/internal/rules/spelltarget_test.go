@@ -401,3 +401,24 @@ func TestAidTakesThreeCreatures(t *testing.T) {
 		}
 	}
 }
+
+// TestSRDSpellsForAWillingCreature: the spells that help whoever takes them wait for somebody; a saving throw, a
+// creature or an object, or the caster with others does not.
+func TestSRDSpellsForAWillingCreature(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	for key, want := range map[string]bool{
+		"spell:haste": true, "spell:fly": true, "spell:bless": true, "spell:water-breathing": true, "spell:longstrider": true,
+		"spell:levitate": false, "spell:enlarge-reduce": false, "spell:dispel-magic": false, "spell:hold-person": false,
+		"spell:web": false, "spell:nondetection": false, "spell:word-of-recall": false, "spell:fire-bolt": false,
+	} {
+		d, ok := c.SpellDetails(key)
+		if !ok {
+			t.Errorf("%s is not in the content", key)
+			continue
+		}
+		if got := c.ForAWillingCreature(d); got != want {
+			t.Errorf("ForAWillingCreature(%s) = %v, want %v", key, got, want)
+		}
+	}
+}

@@ -127,7 +127,8 @@ func (s *Service) attachTableOptions(ctx context.Context, reads *turnReads, who 
 		if !ok {
 			continue
 		}
-		so.TableOptions = spelloptions.For(spelloptions.FactsOfDetails(det), sheet.Traits.SpellModifiers, vitals)
+		_, zone := content.SpellZone(det.Spell.Key)
+		so.TableOptions = spelloptions.For(spelloptions.FactsOfDetails(det).Cast(det.Spell.Key, zone), sheet.Traits.SpellModifiers, vitals)
 	}
 	return nil
 }

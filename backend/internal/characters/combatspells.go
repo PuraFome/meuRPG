@@ -168,6 +168,7 @@ func spellKinds(out *link.Spell, content *rules.Content, d rules.Derived, det *r
 	}
 	out.IgnoresCover = content.IgnoresCover(spellKey)
 	out.HalfOnMiss = content.HalvesOnMiss(spellKey)
+	out.Willing = content.ForAWillingCreature(det)
 	out.Evocation = det.Spell.School == "school:evocation"
 	out.Sculpts = rules.HasFeature(d, "feature:sculpt-spells")
 }

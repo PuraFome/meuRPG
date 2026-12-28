@@ -686,6 +686,8 @@ type Dice struct {
 type Die struct {
 	Key, NamePT, DamageType string
 	Count, Sides            int
+	// Flat is a fixed bonus kept apart from the spell's damage, for one roll of the cast (Spell.AddOnce).
+	Flat int `json:",omitempty"`
 }
 
 // Spell is what a cast needs from a spell and the caster's sheet, resolved at
@@ -749,6 +751,8 @@ type Spell struct {
 	ExtraTargetPerLevel bool
 	// Picked says the caster names one creature or more, with no limit of count (rules.SpellTarget.Picked).
 	Picked bool
+	// Willing says the spell helps a willing creature and waits for one (rules.Content.ForAWillingCreature).
+	Willing bool `json:",omitempty"`
 	// AreaTarget says the spell's target is an area itself (Area also holds for "creatures of your choice" with no count).
 	AreaTarget bool
 	// Evocation says the spell is of the school of evocation, and Sculpts that the

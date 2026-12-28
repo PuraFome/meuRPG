@@ -190,7 +190,7 @@ func (s *Service) checkCastTargets(_ context.Context, c *combatTx, m authz.Membe
 			return badCast("this spell reaches the caster alone: leave the targets out")
 		}
 	default:
-		if !sp.Area && len(plan.g.targets) == 0 && (plan.osp.Effect != link.EffectNarrated || sp.Picked) {
+		if !sp.Area && len(plan.g.targets) == 0 && (plan.osp.Effect != link.EffectNarrated || sp.Picked || sp.Willing) {
 			return badCast("this spell needs a target")
 		}
 		limit := sp.MaxTargetsAt(levelOf(plan))

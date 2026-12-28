@@ -12,6 +12,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -20,6 +21,7 @@ type Facts struct {
 	level  int
 	school string
 	types  []string
+	noRoll bool // no roll of a cast can take what an option adds
 }
 
 // FactsOfSpell is what the options read of a spell as it is cast.
@@ -30,12 +32,26 @@ func FactsOfSpell(sp link.Spell) Facts {
 			f.types = append(f.types, d.DamageType)
 		}
 	}
+	return f.Cast(sp.Key, sp.Zone != nil)
+}
+
+// Cast says of the facts how the spell, of the SRD or a table's zone, rolls when it is cast.
+func (f Facts) Cast(key string, tableZone bool) Facts {
+	kept, appears := areaRoll(key, tableZone)
+	f.noRoll = kept && !appears
 	return f
+}
+
+// areaRoll says whether the spell's damage is that of an area it keeps, not of the cast's own hits, and whether the area
+// deals it as it appears.
+func areaRoll(key string, tableZone bool) (kept, appears bool) {
+	def, srd := zonedef.Of(key)
+	return (srd || tableZone) && !def.KeepsCastHits, def.OnCast && def.Burns()
 }
 
 // Fits says the modifier is for the spell (rules.SpellModifierFits, which the sheet's cantrip lines read too).
 func (f Facts) Fits(m link.SpellModifier) bool {
-	return rules.SpellModifierFits(m.AppliesTo, f.level, f.school, f.types)
+	return (!f.noRoll || m.Change == rules.SpellChangeDamageTypeSwap) && rules.SpellModifierFits(m.AppliesTo, f.level, f.school, f.types)
 }
 
 // SwapTypes are the damage types a swap lets the caster pick for the spell: the effect's types, when the spell
@@ -65,7 +81,8 @@ type Tick struct {
 }
 
 // Apply gives the spell what the options that apply do to its damage: the always-on ones and the
-// ticked ones, swaps first so the others see the new type.
+// ticked ones, swaps first so the others see the new type. Darts and an area roll the cast's damage more than once:
+// there what an option adds is kept apart, for the first roll alone.
 func Apply(sp link.Spell, mods []link.SpellModifier, ticks []Tick, slotLevel int) link.Spell {
 	f := FactsOfSpell(sp)
 	sp.Damages = slices.Clone(sp.Damages)
@@ -74,6 +91,10 @@ func Apply(sp link.Spell, mods []link.SpellModifier, ticks []Tick, slotLevel int
 			sp.SwapDamage(t.Mod, t.Pick)
 		}
 	}
+	add := sp.AddDamage
+	if kept, appears := areaRoll(sp.Key, sp.Zone != nil); sp.DartsAt(slotLevel) > 0 || kept && appears {
+		add = sp.AddOnce
+	}
 	for _, m := range mods {
 		if m.Change == rules.SpellChangeDamageTypeSwap || !f.Fits(m) {
 			continue
@@ -81,7 +102,7 @@ func Apply(sp link.Spell, mods []link.SpellModifier, ticks []Tick, slotLevel int
 		if !AlwaysOn(m) && !slices.ContainsFunc(ticks, func(t Tick) bool { return t.Mod.Key == m.Key }) {
 			continue
 		}
-		sp.AddDamage(m, slotLevel)
+		add(m, slotLevel)
 	}
 	return sp
 }

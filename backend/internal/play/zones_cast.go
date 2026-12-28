@@ -28,7 +28,7 @@ func (f *castFlow) affectZone(ctx context.Context, def zonedef.Def) error {
 	if err != nil || z == nil {
 		return err
 	}
-	return f.s.catchWhoIsInside(ctx, f.c, z, &f.out.made)
+	return f.s.catchWhoIsInside(ctx, f.c, z, &f.out.made, f.sp.Dies)
 }
 
 // sealListed marks the event of a cast that laid its zone without a map. As for a placed area, the line is the players'
@@ -47,8 +47,9 @@ func (f *castFlow) sealListed() {
 func (ev *actionEvent) keptArea() bool { return ev.Placed || ev.Listed }
 
 // catchWhoIsInside catches each creature standing in the area of a zone that has just been cast, when the zone
-// asks for it (Grease and Entangle): the ones that come in later are the business of the other triggers.
-func (s *Service) catchWhoIsInside(ctx context.Context, c *combatTx, z *zone, made *actionEvent) error {
+// asks for it (Grease and Entangle): the ones that come in later are the business of the other triggers. extra is what
+// the cast's options add to one roll: the first creature caught takes it.
+func (s *Service) catchWhoIsInside(ctx context.Context, c *combatTx, z *zone, made *actionEvent, extra []link.Die) error {
 	if !z.def.OnCast {
 		return nil
 	}
@@ -61,8 +62,13 @@ func (s *Service) catchWhoIsInside(ctx context.Context, c *combatTx, z *zone, ma
 		if !z.inside(cs, who) {
 			continue
 		}
-		if err := s.catchByID(ctx, c, zoneCatch{z: z, why: zoneWhyCast, mark: mark, round: c.enc.Round, made: made}, who.ID); err != nil {
+		owner, _ := combatantByID(cs, z.row.OwnerID)
+		caught := z.catches(owner, who, mark)
+		if err := s.catchByID(ctx, c, zoneCatch{z: z, why: zoneWhyCast, mark: mark, round: c.enc.Round, made: made, extra: extra}, who.ID); err != nil {
 			return err
+		}
+		if caught {
+			extra = nil
 		}
 	}
 	return nil
