@@ -14,7 +14,7 @@ One the app already applied (a non-player creature's, rolled with its save) has 
 ## What can be undone
 
 The last action is the session's latest `session_events` row that an undo has not yet undone (`lastAction`, looking at the latest 100 events).
-It can be undone if it is one of `undoableKinds`: an attack, a damage, an "Aplicar" or "Não aplicar", a standard or feature action (a use of a feature, `feature_used`, puts back the economy, the resource, the hit points it healed, the effect it made and the feature state), an NPC's HP adjustment, a cast spell (a teleport puts the caster back on the square it left), a Shield used or declined, a Parry used (the creature gets its reaction back and the hit waits for the window again), a death save, the conditions or concentration, a move (including a jump), a trap triggered in the combat, the start of Wild Shape or of the familiar's sight, a move of a spell's area by hand, and the master's reveal of a hider.
+It can be undone if it is one of `undoableKinds`: an attack, a damage, an "Aplicar" or "Não aplicar", a standard or feature action (a use of a feature, `feature_used`, puts back the economy, the resource, the hit points it healed, the effect it made and the feature state), an NPC's HP adjustment, a cast spell (a teleport puts the caster back on the square it left), a Shield used, a Shield, Parry or Hellish Rebuke let pass ([below](#a-question-let-pass)), a Parry used (the creature gets its reaction back and the hit waits for the window again), a death save, the conditions or concentration, a move (including a jump), a trap triggered in the combat, the start of Wild Shape or of the familiar's sight, a move of a spell's area by hand, and the master's reveal of a hider.
 The move of an area by hand (`spell_zone_moved` with `zone_move` in its payload) is one step: the caster's, the master's for the caster and the master's own.
 The undo puts the area back on its squares with the turns it had caught each creature on, gives back what the move spent, and takes away what its catches did and the questions they opened.
 The lines of those catches go with it (`by_zone_move`).
@@ -111,6 +111,16 @@ Only an addition that brought a player's character into a running fight and an i
 The undo of the roll puts back the order, a mount's initiative, the die and the uses the roll spent or gave back.
 The undo of the entry gives each character back its effects, die, concentration and familiar's sight, removes what came in and restores the order.
 A roll that started a turn cannot be taken back.
+
+### A question let pass
+
+"Deixar passar" on a Shield, Parry or Hellish Rebuke window is a step of its own (`reaction_declined`), whoever answers it, the reactor's player or the master, and whether `AnswerReaction` or `DeclineReaction` does.
+The first "Desfazer" opens the question again: the window waits from that moment, and the hit it held waits for it with its effect taken back.
+The second takes back what came before it, the attack or the damage.
+A window the server closed by itself is no step.
+
+A pass leaves nothing to undo when it lets a held action go on (Counterspell, Cutting Words, Protection, Uncanny Dodge, Deflect Missiles, the maneuver that reduces), and so do the passes of a fall (Feather Fall, Slow Fall), a dismount, the master's check of "Sempre" and Legendary Resistance.
+Their events are `reaction_answered`, as is a Shield, Parry or Hellish Rebuke pass stored with that kind: it closes the chain.
 
 ## What the befores hold
 

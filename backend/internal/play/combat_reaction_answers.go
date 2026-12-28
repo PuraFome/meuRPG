@@ -316,6 +316,7 @@ func (s *Service) answerHellishRebuke(ctx context.Context, c *combatTx, m authz.
 		return s.resolveRebuke(ctx, c, w, reactor, t, req, got)
 	}
 	if !use {
+		got.kind = eventReactionDeclined
 		return s.passWindow(ctx, c, w, reactor, got)
 	}
 	k, err := s.reactorKit(ctx, c, reactor)

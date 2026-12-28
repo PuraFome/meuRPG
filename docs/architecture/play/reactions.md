@@ -467,6 +467,7 @@ A held action that runs again never asks: what it breaks by then goes through an
 Each reaction is one line (`COMBAT_LOG_KIND_REACTION_WINDOW`) with the master's and the players' text; `reaction_answered`, `concentration_save_rolled` and `concentration_save_asked` (see [Combat log](combat-log.md)) are the session event kinds.
 The line of a concentration save names the spell to the master and the reactor's own player alone; anyone else reads that the concentration was kept, with no name, and no line for a failed save.
 A used Shield keeps `reaction_used` (undoable), and so does a used Parry (the automatic one is undone with the attack).
+A Shield, Parry or Hellish Rebuke let pass writes `reaction_declined` (undoable): the undo opens the question again ([Undo](undo.md#a-question-let-pass)).
 The event of a Cutting Words answer cannot be undone; undoing the roll that completed its line puts the line back to waiting.
 A spent reaction records its kind and the round in `combatants.reaction_kind` and `reaction_round`.
 The kind is the reaction window's key, `opportunity` for an opportunity attack, or the key of the feature whose action is a reaction.

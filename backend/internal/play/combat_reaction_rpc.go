@@ -24,7 +24,7 @@ type answered struct {
 	vitals []*playv1.CharacterVitals
 	result *playv1.ReactionResult
 	// kind is the session event kind when it is not reaction_answered (a Shield
-	// that was used keeps reaction_used, which the undo knows).
+	// that was used keeps reaction_used, and a pass the undo opens again is reaction_declined).
 	kind string
 	// held is the question a roll of the answer waits on (the Counterspell's check): the answer is not made yet.
 	held *playv1.HeldRollOffer
@@ -100,8 +100,12 @@ func (s *Service) AnswerReaction(
 		return out, err
 	}
 
+	altKind := eventReactionUsed // a retry finds its answer's own kind
+	if in.choice == playv1.ReactionChoice_REACTION_CHOICE_PASS {
+		altKind = eventReactionDeclined
+	}
 	var got answered
-	res, err := s.write(ctx, combatWrite{m: m, key: in.key, hash: idem.Hash(req.Msg), kind: eventReactionAnswered, altKind: eventReactionUsed, encounterID: in.encID, sameHeld: retryOfHeld(req.Msg)}, func(c *combatTx) (any, error) {
+	res, err := s.write(ctx, combatWrite{m: m, key: in.key, hash: idem.Hash(req.Msg), kind: eventReactionAnswered, altKind: altKind, encounterID: in.encID, sameHeld: retryOfHeld(req.Msg)}, func(c *combatTx) (any, error) {
 		got = answered{}
 		return s.answerWindow(ctx, c, m, in, req.Msg, &got)
 	})
@@ -379,7 +383,7 @@ func (s *Service) answerShield(ctx context.Context, c *combatTx, w playdb.Reacti
 	}
 	if !use {
 		ev, err := s.passShield(ctx, c, w, p, reactor)
-		got.ev = ev
+		got.ev, got.kind = ev, eventReactionDeclined
 		got.result = &playv1.ReactionResult{Kind: playv1.ReactionKind_REACTION_KIND_SHIELD, ByMaster: c.master}
 		return err
 	}

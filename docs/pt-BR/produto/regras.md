@@ -253,6 +253,8 @@ O mestre também pode corrigir à mão, a qualquer momento da sessão, PV, PV te
   Se a ação não mudou os pontos de vida e o "Ajustar" os devolveu, o "Desfazer" não mexe nas salvaguardas contra a morte.
   Se o "Desfazer" devolveria uma concentração a quem agora está com 0 pontos de vida, ele é recusado.
   Um "Ajustar" que encerra os efeitos de uma concentração fecha o "Desfazer".
+  "Deixar passar" no Escudo Arcano, no Aparar ou na Repreensão Infernal é um passo próprio, respondido pelo jogador ou pelo mestre por ele: o primeiro "Desfazer" abre a pergunta de novo, e o segundo desfaz o ataque ou o dano que veio antes.
+  Quando deixar passar faz seguir uma ação que esperava a resposta (uma magia, um ataque, um teste ou uma rolagem de dano), e numa queda ou numa desmontagem, não há o que desfazer.
 
 **Descansos** (SRD 5.1, "Resting").
 O mestre faz um descanso curto ou longo pela mesa, depois de uma confirmação que lista o que volta para cada personagem.
