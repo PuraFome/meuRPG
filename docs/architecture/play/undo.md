@@ -56,8 +56,11 @@ A cover mark belongs to the square: a move clears it, and the undo of the move g
 The undo of a cast that revealed hidden creatures hides them again, a creature the master hid and then showed included: the spell never happened, and the players read less, not more.
 A spell slot or a use the action spent is given back to the count "Ajustar" left.
 An action that kept no hit points (no `hp_kept`) and whose undo would write them stays closed by an "Ajustar" after it (`chainUnheld`).
-An undo is refused (`UNDO_TARGET_CHANGED`, `checkHolds`) when "Ajustar" changed hit points that the action also wrote, and when it was made, after the action, on a character whose state the undo writes back as the event kept it: temporary hit points an effect took off or a feature's answer gave, the uses of a late initiative roll, table states, conditions, or the death saves of one whose hit points the action left alone.
-The same holds for a concentration the undo gives back, when that character is at 0 HP now; a correction of anything else of a caster refuses nothing.
+An undo is refused (`UNDO_TARGET_CHANGED`, `checkHolds`) when "Ajustar" changed hit points that the action also wrote.
+It is refused too when "Ajustar" was made, after the action, on a character the action's event names, and the undo writes something back as the event kept it: temporary hit points, the uses of a late initiative roll, table states, conditions, or the hit of a feature's answer.
+For a character whose hit points the action left alone, death saves the action wrote refuse it too, and so does a concentration it gives back when the character is at 0 HP now.
+The rule does not say which of the named characters each value belongs to, so a character the event only names is refused as well.
+An event that writes none of these is never refused for this: an attack is undone after an "Ajustar" of the attacker's hit points.
 An "Ajustar" that ends a beast form is passed over like any other.
 The action that entered the form keeps no `hp_kept`, so after that "Ajustar" the log offers no undo of it (`NOTHING_TO_UNDO`).
 An "Ajustar" that ends the effects of a concentration leaves nothing to undo: the line of each ended effect is not passed over.

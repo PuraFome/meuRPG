@@ -9,7 +9,8 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/latejoin"
 )
 
-// An undo that writes back whole something of a character's state is refused after an "Ajustar" of that character.
+// An undo that writes back whole something of a character's state is refused after an "Ajustar" of a character the
+// action names.
 
 // rewriteEvent stores the event of the action as edit leaves it.
 func rewriteEvent(t *testing.T, a *armed, id string, edit func(*actionEvent)) {
@@ -100,6 +101,17 @@ func TestACorrectionOfAnotherCharacterRefusesNothing(t *testing.T) {
 	t.Parallel()
 	a, e, last := damageWith(t, func(ev *actionEvent, id string) { ev.TempCleared = []tempCleared{{Combatant: id, Temp: 3}} })
 	a.correct(t, a.pens, hpIs(3))
+	a.wantUndone(t, e, last)
+}
+
+// An attack writes nothing of the attacker back, so a correction of his hit points leaves its undo.
+func TestACorrectionOfTheAttackerLeavesTheUndoOfHisAttack(t *testing.T) {
+	t.Parallel()
+	a := newArmed(t)
+	e := a.threeAndAGoblin(t)
+	a.mustAttack(t, a.caio, e, "Toren", battleaxe, "Goblin", d20(15))
+	last := lastUndoable(t, a)
+	a.correct(t, a.toren, hpIs(3))
 	a.wantUndone(t, e, last)
 }
 

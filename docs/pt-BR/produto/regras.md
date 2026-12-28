@@ -250,8 +250,9 @@ O mestre também pode corrigir à mão, a qualquer momento da sessão, PV, PV te
 - **O "Desfazer última ação" do mestre** desfaz a última ação; cada desfazer também fica registrado.
   Marcar cobertura, esconder ou mostrar uma criatura e "Ajustar" um personagem não fecham o "Desfazer": ele volta a ação anterior e deixa o que o mestre mudou.
   Se o "Ajustar" mudou pontos de vida que a ação também mudou, o "Desfazer" é recusado.
-  Ele também é recusado quando devolveria, como estava antes da ação, algo de um personagem que o mestre ajustou depois dela: pontos de vida temporários, usos de uma iniciativa rolada no meio do combate, estados de mesa, condições ou salvaguardas contra a morte.
-  Uma concentração só é recusada assim quando o personagem está com 0 pontos de vida: corrigir os espaços de magia de quem se concentra não impede o "Desfazer".
+  Ele também é recusado quando o mestre ajustou, depois da ação, um personagem que ela envolve, e o "Desfazer" devolveria, como antes: pontos de vida temporários, usos de uma iniciativa rolada no meio do combate, estados de mesa ou condições.
+  Se a ação não mudou os pontos de vida desse personagem, o mesmo vale para salvaguardas contra a morte e, com ele agora em 0 pontos de vida, para uma concentração.
+  Um "Desfazer" que não devolve nada disso nunca é recusado por esse motivo.
   Um "Ajustar" que encerra os efeitos de uma concentração fecha o "Desfazer".
   "Deixar passar" no Escudo Arcano, no Aparar ou na Repreensão Infernal é um passo próprio, respondido pelo jogador ou pelo mestre por ele: o primeiro "Desfazer" abre a pergunta de novo, e o segundo desfaz o ataque ou o dano que veio antes.
   Quando deixar passar faz seguir uma ação que esperava a resposta (uma magia, um ataque, um teste ou uma rolagem de dano), e numa queda ou numa desmontagem, não há o que desfazer.

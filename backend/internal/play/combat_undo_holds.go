@@ -1,7 +1,7 @@
 package play
 
 import (
-	"cmp"
+	"bytes"
 	"context"
 	"slices"
 
@@ -87,7 +87,7 @@ func (s *Service) withHolds(ctx context.Context, c *combatTx, payload any) (any,
 
 // checkHolds refuses the undo of an action when a combatant's hit points are no longer the ones
 // the action left: the undo would write the "before" over the change. It refuses too when an "Ajustar" newer than the
-// action was made on a character whose state the undo writes back whole (corrected). Nothing has been written yet.
+// action was made on a character the action names and the undo would write over (corrected). Nothing has been written yet.
 // The refusal names who changed and never the numbers.
 func (s *Service) checkHolds(ctx context.Context, c *combatTx, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, ev actionEvent) error {
 	adjusted := map[string]bool{} // the characters an "Ajustar" newer than the action was made on
@@ -107,7 +107,7 @@ func (s *Service) checkHolds(ctx context.Context, c *combatTx, recent []playdb.L
 	if err != nil {
 		return err
 	}
-	changed := corrected(ev, cs, adjusted, now)
+	changed := corrected(ev, last.Payload, cs, adjusted, now)
 	for id, held := range ev.Holds {
 		// A character's maximum may have dropped since (a level lost): the sheet cut the hit points,
 		// nobody wrote them, and the undo cuts its "before" the same way (putVitals).
@@ -129,74 +129,39 @@ func (s *Service) checkHolds(ctx context.Context, c *combatTx, recent []playdb.L
 		func(b *playv1.EncounterBlocked) { b.CombatantIds = changed })
 }
 
-// corrected are the characters' combatants an "Ajustar" was made on (adjusted) whose state the undo of ev writes back as
-// the event kept it: temporary hit points, uses, table states, conditions, the death saves of one whose hit points it
-// does not hold, and a concentration over a correction that left the character at 0 hit points.
-func corrected(ev actionEvent, cs []playdb.Combatant, adjusted map[string]bool, now map[string]hpState) (changed []string) {
-	var whole, conc []string
-	for _, e := range append([]actionEvent{ev}, ev.Rolls...) { // an answer to a kept save holds its rolls
-		whole = append(append(whole, writtenWhole(e)...), savesWritten(e, ev.Holds)...)
-	}
-	if ev.ConcBefore+ev.ConcEnded != "" {
-		conc = append(conc, ev.Actor)
-	}
-	for _, e := range ev.EndedConcentrations {
-		conc = append(conc, e.Combatant)
-	}
+// corrected are the players' combatants an "Ajustar" was made on (adjusted) that the event of the action names (payload)
+// and the undo would write over. An event that writes something back whole refuses each of them; for one whose hit points
+// it does not hold, so do death saves, and a concentration given back to a character now at 0 hit points.
+func corrected(ev actionEvent, payload []byte, cs []playdb.Combatant, adjusted map[string]bool, now map[string]hpState) (changed []string) {
+	whole, deaths := writesWhole(ev), writesDeathSaves(ev)
+	conc := ev.ConcBefore+ev.ConcEnded != "" || len(ev.EndedConcentrations) > 0
 	for _, who := range cs {
-		if holdsHP(who) || !adjusted[who.CharacterID] { // an "Ajustar" writes nothing on an NPC or a creature
+		if holdsHP(who) || !adjusted[who.CharacterID] || !bytes.Contains(payload, []byte(who.ID)) {
 			continue
 		}
 		_, held := ev.Holds[who.ID]
 		cur, ok := now[who.ID]
-		if slices.Contains(whole, who.ID) || !held && ok && cur.HP == 0 && slices.Contains(conc, who.ID) {
+		if whole || !held && (deaths || conc && ok && cur.HP == 0) {
 			changed = append(changed, who.ID)
 		}
 	}
 	return changed
 }
 
-// writtenWhole are the combatants whose temporary hit points, uses, table states or conditions the undo of ev writes back.
-func writtenWhole(ev actionEvent) (ids []string) {
-	add := func(id string, written bool) {
-		if written {
-			ids = append(ids, id)
-		}
-	}
-	add(ev.Actor, ev.StatesChanged || ev.CondSet || ev.LateRoll != nil)
-	add(ev.Target, ev.Res != nil && ev.Res.CondSet)
-	for _, t := range slices.Concat(ev.TempCleared, ev.TempBeforeSecond) {
-		add(t.Combatant, true)
-	}
-	for _, h := range ev.Hits {
-		add(h.Target, h.CondSet)
-	}
-	if ev.Trap != nil {
-		for _, caught := range ev.Trap.Caught {
-			add(caught.Target, caught.CondSet)
-		}
-	}
-	if ev.Rider != nil && ev.Rider.Hit != nil {
-		add(ev.Rider.Hit.Target, true)
-	}
-	return ids
+// writesWhole says the undo of ev writes back temporary hit points, uses, table states or conditions.
+func writesWhole(ev actionEvent) bool {
+	return ev.StatesChanged || ev.CondSet || ev.LateRoll != nil || len(ev.TempCleared)+len(ev.TempBeforeSecond) > 0 ||
+		ev.Rider != nil && ev.Rider.Hit != nil || ev.Res != nil && ev.Res.CondSet ||
+		slices.ContainsFunc(ev.Hits, func(h castHit) bool { return h.CondSet }) ||
+		ev.Trap != nil && slices.ContainsFunc(ev.Trap.Caught, func(t trapCaughtEvent) bool { return t.CondSet }) ||
+		slices.ContainsFunc(ev.Rolls, writesWhole) // an answer to a kept save holds its rolls
 }
 
-// savesWritten are the combatants whose death saves the undo of ev writes back without writing their hit points (holds).
-func savesWritten(ev actionEvent, holds map[string]hpState) (ids []string) {
-	add := func(id string, d *deathState) {
-		if _, held := holds[id]; d != nil && !held {
-			ids = append(ids, id)
-		}
-	}
-	add(cmp.Or(ev.Target, ev.Actor), ev.DeathBefore)
-	for _, h := range ev.Settled {
-		add(h.Target, h.DeathBefore)
-	}
-	for _, h := range ev.Hits {
-		add(h.Target, h.DeathBefore)
-	}
-	return ids
+// writesDeathSaves says the undo of ev writes death saves back.
+func writesDeathSaves(ev actionEvent) bool {
+	return ev.DeathBefore != nil || slices.ContainsFunc(ev.Settled, func(h damageHit) bool { return h.DeathBefore != nil }) ||
+		slices.ContainsFunc(ev.Hits, func(h castHit) bool { return h.DeathBefore != nil }) ||
+		slices.ContainsFunc(ev.Rolls, writesDeathSaves)
 }
 
 // chainUnheld: an action that kept no hit points (no hp_kept) cannot tell what a later correction of the vitals changed,

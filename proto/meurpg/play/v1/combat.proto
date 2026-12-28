@@ -1147,9 +1147,10 @@ service CombatService {
   // action changed only if each of them still holds what the action left. If something
   // else changed one since, the whole undo is refused and nothing is written. It writes
   // none of these for a combatant the action did not change.
-  // It is refused too when the master corrected, after the action, a character
-  // whose temporary hit points, uses, table states, conditions, death saves or (at
-  // 0 hit points) concentration the undo would write back.
+  // It is refused too when the master corrected, after the action, a character the
+  // action names and the undo would write back temporary hit points, uses, table
+  // states or conditions, or, where the action left that character's hit points
+  // alone, death saves or (at 0 hit points) a concentration.
   //
   // Errors:
   //   - `not_found`: the combat is not this campaign's.
@@ -2505,7 +2506,7 @@ enum EncounterBlockedReason {
   // UndoLastAction: the undo would write the "before" over a change made after the action, and lose
   // it, so nothing is undone. Either a combatant's hit points, temporary hit points, Wild Shape pool or
   // defeat are not the ones the action left (a correction, a rest or a level change), or the master
-  // corrected a character whose state the undo writes back whole (UndoLastAction). `combatant_ids`
+  // corrected a character the undo would write over (UndoLastAction). `combatant_ids`
   // names the combatants that changed; the numbers are never sent.
   ENCOUNTER_BLOCKED_REASON_UNDO_TARGET_CHANGED = 126;
   // CharacterService.SetEquipped, by a player in a running combat: the body armor
