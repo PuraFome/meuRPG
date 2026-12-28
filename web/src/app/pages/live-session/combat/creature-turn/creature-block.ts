@@ -243,8 +243,9 @@ export class CreatureBlock {
   /** The line under the tiles: a surprised creature's reason first, else `why`. "Mover" points to it. */
   protected readonly note = computed(() => this.stillWhy() || this.why());
   protected readonly noteIcon = computed(() => (this.stillWhy() ? 'block' : this.whyIcon()));
-  protected readonly moveHint = computed(() =>
-    this.stillWhy() ? `still-${this.creature().id}` : this.costId() || null,
+  /** The id of that line: the attack rows point at the cost's, so it stays when the reason takes its place. */
+  protected readonly moveHint = computed(
+    () => this.costId() || (this.stillWhy() ? `still-${this.creature().id}` : null),
   );
   protected readonly moveLabel = computed(() =>
     this.command() ? moveLabel(this.creature()) : `Mover o ${this.creature().label}`,

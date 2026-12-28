@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { CombatantKind } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { combatant } from '../../../../core/combat/combat-testing';
+import { MasterHides } from '../contest-master/master-hides';
 import { ActAsCard } from './act-as-card';
 import { ActingBand } from './acting-band';
 
@@ -35,10 +36,10 @@ describe('ActAsCard', () => {
 
 describe('ActAsCard of a surprised character', () => {
   it('does not tell the master to play the turn beside a button that is off (#1901)', () => {
+    TestBed.inject(MasterHides).current.set({ surprised: () => ['p'] } as never);
     const fixture = TestBed.createComponent(ActAsCard);
     fixture.componentRef.setInput('who', combatant({ id: 'p', label: 'Pensantus' }));
     fixture.componentRef.setInput('title', 'Vez do Pensantus');
-    fixture.componentRef.setInput('surprised', true);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.card__act')!.hasAttribute('disabled')).toBe(true);

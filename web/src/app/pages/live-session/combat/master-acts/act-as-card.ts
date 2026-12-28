@@ -70,7 +70,10 @@ import { MasterHides } from '../contest-master/master-hides';
       }
       <app-economy-shapes [shapes]="shapes()" />
       <p class="card__wait">
-        Esperando {{ who().label }}. Se o jogador não estiver, jogue este turno por ele.
+        Esperando {{ who().label }}.
+        @if (!surprised()) {
+          Se o jogador não estiver, jogue este turno por ele.
+        }
       </p>
       <button matButton="outlined" type="button" class="card__act" [disabled]="busy() || surprised()" [attr.aria-describedby]="surprised() ? 'act-why-' + who().id : null" (click)="act.emit()">
         <mat-icon aria-hidden="true">person</mat-icon>Agir por {{ who().label }}
