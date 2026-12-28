@@ -468,3 +468,43 @@ func TestALookWithNothingWaitingAsksOneQuestion(t *testing.T) {
 		t.Errorf("the look's queries = %v, want one", line)
 	}
 }
+
+// A window its player marks between a stream's look and its pass is not passed: the pass is refused without a line, and the
+// window passes at the marked wait's own time.
+func TestAWindowMarkedBeforeItsPassWaitsItsMarkedTime(t *testing.T) {
+	t.Parallel()
+	a, e := missilesToCounter(t, 19)
+	window := a.windowOf(t, a.ana, counterKind).GetId()
+	logged := loudLog(a.h)
+	directory := hooked(a.h)
+	clock := passing(a.h)
+	a.h.svc.live.Heartbeat = 10 * time.Millisecond // the mark tells this stream nothing: its next heartbeat looks again
+	w := a.joined(t, a.caio)
+	first := clock.next(t, 32*time.Second)
+	mark := sync.OnceFunc(func() {
+		if err := a.markRolling(t, a.ana, e, window); err != nil {
+			t.Errorf("MarkReactionRolling() between the look and the pass: %v", err)
+		}
+	})
+	hook := func() error { mark(); return nil }
+	directory.hook.Store(&hook)
+	const written = `SELECT coalesce(max(seq), 0) FROM session_events`
+	after := a.countOf(t, written)
+	elapse(a.h, 32*time.Second, first)
+	// The mark was at 32 s, so its wait ends 120 s later, and the server's 2 s.
+	second := clock.next(t, 122*time.Second)
+	if n := a.unpassed(t); n != 1 {
+		t.Fatalf("%d wait(s) after the mark, want the window still open", n)
+	}
+	if n := a.countOf(t, written); n != after {
+		t.Errorf("session events after the refused pass: %d, want %d", n, after)
+	}
+	if got := logged(); got != "" {
+		t.Errorf("logged above DEBUG:\n%s", got)
+	}
+	elapse(a.h, 122*time.Second, second)
+	sawChange(t, w)
+	if n := a.unpassed(t); n != 0 {
+		t.Errorf("%d wait(s) left after the marked wait", n)
+	}
+}
