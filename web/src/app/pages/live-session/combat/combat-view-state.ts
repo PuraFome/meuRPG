@@ -151,15 +151,12 @@ export abstract class CombatViewStateDirective {
   protected readonly familiar = this.reads.familiar;
   protected readonly deathsHidden = this.reads.deathsHidden;
 
-  /** The master's screen passes by itself the reactions a player leaves unanswered (`MasterAutoPass`). */
+  /** The master's count of the reactions a player leaves unanswered, which the server passes by itself (`MasterAutoPass`). */
   protected readonly answering = inject(MasterAnswering);
   protected readonly autoPass = new MasterAutoPass({
     held: () => this.answering.ids(),
-    api: this.api,
-    campaignId: () => this.campaignId(),
     encounter: () => this.encounter(),
     isMaster: () => this.isMaster(),
-    state: () => this.state(),
   });
   protected readonly autoLeft = this.autoPass.windowsLeft;
   protected readonly offerLeft = this.autoPass.offersLeft;

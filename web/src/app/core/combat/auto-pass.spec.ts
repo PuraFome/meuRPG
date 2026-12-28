@@ -239,8 +239,9 @@ describe('MasterAutoPass', () => {
     expect(pass.windowsLeft()).toEqual({ w1: 0, w2: 0 });
     held.set(new Set());
     TestBed.tick();
-    expect(pass.windowsLeft()).toEqual({ w1: 30, w2: 0 });
-    await vi.advanceTimersByTimeAsync(30_000);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(pass.windowsLeft()).toEqual({ w1: 29, w2: 0 });
+    await vi.advanceTimersByTimeAsync(29_000);
     expect(pass.windowsLeft()['w1']).toBe(0);
     expect(answerReaction).not.toHaveBeenCalled();
   });

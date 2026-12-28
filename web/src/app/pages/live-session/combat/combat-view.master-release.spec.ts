@@ -82,10 +82,12 @@ const enc = (revision: number, windows: unknown[]) =>
 let reach = ['z1'];
 
 function mount(windows: unknown[], matches = ['(min-width: 1024px)']) {
-  return mountCombatView({
+  const mounted: ReturnType<typeof mountCombatView> = mountCombatView({
     enc: enc(1, windows),
     master: true,
     matches,
+    // The open step tells the server it is open, and the server answers the combat as it is.
+    api: { markReactionRolling: () => mounted.state.encounter() },
     turnOptions: () => ({
       options: create(TurnOptionsSchema, {
         attacks: [
@@ -115,6 +117,7 @@ function mount(windows: unknown[], matches = ['(min-width: 1024px)']) {
       ],
     }),
   });
+  return mounted;
 }
 
 type Mounted = ReturnType<typeof mount>;
@@ -249,7 +252,9 @@ describe('CombatView, the step of the master who rolls for a player (#938)', () 
     expect(plain(m.el.textContent)).toContain('Você responde por Caio · o tempo acabou');
     expect(plain(m.el.textContent)).not.toContain('o relógio espera');
     await click(m, step(m)!, 'Voltar');
-    expect(plain(m.el.textContent)).toContain('passa sozinho em 30 s');
+    await vi.advanceTimersByTimeAsync(1000);
+    await settle(m.fixture);
+    expect(plain(m.el.textContent)).toContain('Esperando Caio · passa sozinho em 29 s');
     await vi.advanceTimersByTimeAsync(32_000);
     expect(m.callsOf('answerReaction')).toHaveLength(0);
   });

@@ -182,7 +182,7 @@ export type LiveEventVm =
       readonly encounterId: string;
       readonly windowId: string;
       readonly closedByItself: boolean;
-      /** The master's screen passed the window by itself (the server recorded it). */
+      /** The server passed the window by itself. */
       readonly passedAlone: boolean;
       readonly text: string;
     }
