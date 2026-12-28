@@ -286,6 +286,16 @@ describe('FeatureWindowSheet (#743, board 743-02)', () => {
     expect(button('Usar no Zumbi 1').hasAttribute('disabled')).toBe(false);
   });
 
+  it('scrolls to the top of the body, where the refusal is written', async () => {
+    answerReaction.mockRejectedValue(new ConnectError('não', Code.FailedPrecondition));
+    const { fixture, settle, button } = setup();
+    await settle();
+    const toTop = vi.spyOn(frame(fixture), 'scrollToTop');
+    button('Usar no Zumbi 1').click();
+    await settle();
+    expect(toTop).toHaveBeenCalled();
+  });
+
   it('says the time ran out when the window closed with the reaction free, and only closes', async () => {
     const { el, settle, button } = setup({ gone: true });
     await settle();

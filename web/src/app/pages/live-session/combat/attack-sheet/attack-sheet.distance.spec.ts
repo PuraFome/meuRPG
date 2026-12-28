@@ -412,4 +412,30 @@ describe('AttackSheet: a second tap on what took the list’s place', () => {
     press(s, far(s), 2);
     expect(s.chosen()).toBe('checkLonge');
   });
+
+  it('presses nothing outside the sheet’s body either: the head and the backdrop', () => {
+    const s = setup();
+    const backdrop = document.body.appendChild(document.createElement('div'));
+    const closed = vi.fn();
+    backdrop.addEventListener('click', closed);
+    tapTarget(s);
+    press(s, backdrop, 2);
+    expect(closed).not.toHaveBeenCalled();
+    s.fixture.destroy();
+    press(s, backdrop, 2);
+    expect(closed).toHaveBeenCalled();
+    backdrop.remove();
+  });
+
+  it('keeps no mouse pick from a press it held back', () => {
+    const s = setup();
+    tapTarget(s);
+    press(s, s.button('Trocar'), 1);
+    const row = s.el.querySelector('.target')!;
+    row.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    press(s, row, 2);
+    // A screen reader then clicks the radio alone: it chooses, and does not go on.
+    press(s, row.querySelector('input')!, 0);
+    expect(s.el.querySelector('.target')).not.toBeNull();
+  });
 });
