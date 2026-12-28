@@ -22,7 +22,6 @@ import {
   type Encounter,
   type GetTurnOptionsResponse,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
-import { type Attack } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { NpcFigure } from './npc-figure';
 import { AttackFigure } from '../attack-figure/attack-figure';
 import { RechargeNotice } from './recharge-notice';
@@ -236,7 +235,7 @@ export class NpcCard {
   protected readonly full = computed(
     () => this.isNpc() || (this.theatre() && !this.isCreatureSubject()),
   );
-  protected readonly attacks = computed<Attack[]>(() => rollableAttacks(this.options()));
+  protected readonly attacks = computed(() => rollableAttacks(this.options()));
   protected readonly attack = computed(
     () => this.attacks().find((a) => a.key === this.attackKey()) ?? null,
   );
@@ -255,8 +254,7 @@ export class NpcCard {
   protected readonly owedWord = computed(() => (onlyHealing(this.pendings()) ? 'Cura' : 'Dano'));
   /** A hit whose damage is still to roll or to apply holds the attacker's next attack: the server refuses it too. */
   protected readonly rollWhy = computed(() => rollWhyOf(this.options(), this.pendings()));
-  // Every condition `rollAttack` checks, in one place, so a "Confirmar" that looks enabled is never dropped: the attack, the
-  // target and the reason can change under the card when the turn's options are read again, e.g. after the turn passes.
+  // Every condition `rollAttack` checks, so an enabled "Confirmar" is never dropped: a new read can change them under the card.
   protected readonly canRoll = computed(
     () =>
       !!this.attack() && !!this.targetId() && !this.busy() && !this.rollWhy() && this.mode.ready(),
