@@ -1283,13 +1283,13 @@ describe('CastSheet: the description of the spell', () => {
       higherLevel: [],
     });
     first.describe();
-    const data = dialog.open.mock.calls[0][1].data;
+    const data = dialog.open.mock.calls[0][1]!.data;
     expect(data.namePt).toBe('Feitiço');
     await expect(data.load()).resolves.toBeDefined();
 
     const missing = await openWithDialog(dialog, null);
     missing.describe();
-    await expect(dialog.open.mock.calls[1][1].data.load()).rejects.toThrow(
+    await expect(dialog.open.mock.calls[1][1]!.data.load()).rejects.toThrow(
       'spell details unavailable',
     );
   });
