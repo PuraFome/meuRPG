@@ -1229,16 +1229,19 @@ type CombatServiceClient interface {
 	// sees as the last action (ListCombatLog.undoable_event_id): if another is
 	// the last now, the call changes nothing and fails with `aborted`, so two
 	// masters never undo two things. Only the very last change of the session
-	// can be undone: a later event (a turn passing, a move) leaves nothing to
-	// undo (NOTHING_TO_UNDO).
+	// can be undone: a later event that is no action (a turn passing) leaves nothing
+	// to undo (NOTHING_TO_UNDO).
 	// A cover marked, a creature hidden or shown by the master and a correction
-	// of a character's vitals do not: the undo passes over them and leaves what
-	// they set.
+	// of a character's vitals do not: the undo passes over them. The undo of a
+	// move gives back the cover of the square it goes back to.
 	//
 	// An undo writes back the hit points, temporary hit points, Wild Shape pool and defeat the
 	// action changed only if each of them still holds what the action left. If something
 	// else changed one since, the whole undo is refused and nothing is written. It writes
 	// none of these for a combatant the action did not change.
+	// It is refused too when the master corrected, after the action, a character
+	// whose temporary hit points, uses, table states, conditions, death saves or (at
+	// 0 hit points) concentration the undo would write back.
 	//
 	// Errors:
 	//   - `not_found`: the combat is not this campaign's.
@@ -3845,16 +3848,19 @@ type CombatServiceHandler interface {
 	// sees as the last action (ListCombatLog.undoable_event_id): if another is
 	// the last now, the call changes nothing and fails with `aborted`, so two
 	// masters never undo two things. Only the very last change of the session
-	// can be undone: a later event (a turn passing, a move) leaves nothing to
-	// undo (NOTHING_TO_UNDO).
+	// can be undone: a later event that is no action (a turn passing) leaves nothing
+	// to undo (NOTHING_TO_UNDO).
 	// A cover marked, a creature hidden or shown by the master and a correction
-	// of a character's vitals do not: the undo passes over them and leaves what
-	// they set.
+	// of a character's vitals do not: the undo passes over them. The undo of a
+	// move gives back the cover of the square it goes back to.
 	//
 	// An undo writes back the hit points, temporary hit points, Wild Shape pool and defeat the
 	// action changed only if each of them still holds what the action left. If something
 	// else changed one since, the whole undo is refused and nothing is written. It writes
 	// none of these for a combatant the action did not change.
+	// It is refused too when the master corrected, after the action, a character
+	// whose temporary hit points, uses, table states, conditions, death saves or (at
+	// 0 hit points) concentration the undo would write back.
 	//
 	// Errors:
 	//   - `not_found`: the combat is not this campaign's.

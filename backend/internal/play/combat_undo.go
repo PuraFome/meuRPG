@@ -23,9 +23,9 @@ import (
 
 // The master's "Desfazer" (MR-012, MR-014): one step back, a compensating
 // event. Only the very last change of the session can be undone, and only
-// when it is one of the actions below: any later event (a turn passing, a move,
-// a correction of the vitals) puts what the action changed beyond a simple
-// put-back, so there is nothing to undo then. The master's confirming a death
+// when it is one of the actions below: a later change that is not one (a turn passing)
+// leaves nothing to undo. The walk passes over some (chainRules), and a correction of the
+// vitals among them refuses the undo of what it would be written over (checkHolds). The master's confirming a death
 // is not one of them: the character is dead in the characters module. The events keep what was before
 // (actionEvent: Before, ActionBefore...), and the undo writes it back.
 
@@ -582,8 +582,8 @@ func (s *Service) undoInTx(ctx context.Context, c *combatTx, expected string, ru
 // a part of a group (combat_group_sum.go) both run it, so what depends on a damage is put back by the same code.
 func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, ev actionEvent) error {
 	var err error
-	// Before anything is written: the hit points the action left must still be there.
-	if err := s.checkHolds(ctx, c, ev); err != nil {
+	// Before anything is written: what the undo writes over must still be as the action left it.
+	if err := s.checkHolds(ctx, c, recent, last, ev); err != nil {
 		return err
 	}
 	run.notePushes(last.Kind, &ev)
@@ -935,7 +935,7 @@ func (s *Service) followToSquare(ctx context.Context, campaignID string, d *enco
 // having seen it and the owners of the player characters and creatures in it, whose own sheet it changes (RN-10).
 func (s *Service) publishUndone(ctx context.Context, campaignID string, d *encounterData, ev actionEvent, read endReaders) {
 	// Told of no action: the master's text spend, an edit of an area no player was told of, a hidden caster's area or asked
-	// save. No undo goes past a change of who is hidden, so the mark of the event still holds.
+	// save.
 	ofZone := ev.UndoneKind == eventZoneMoved || ev.UndoneKind == eventZoneMembersSet
 	caster, ok := combatantByID(d.cs, ev.Actor)
 	ofHidden := ev.UndoneKind == eventConcentrationSaveAsked && (!ok || caster.Hidden)

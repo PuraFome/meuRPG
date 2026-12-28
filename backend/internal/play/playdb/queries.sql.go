@@ -9861,7 +9861,7 @@ func (q *Queries) ListRecentPuzzleHintTries(ctx context.Context, runID string) (
 }
 
 const listRecentSessionEvents = `-- name: ListRecentSessionEvents :many
-SELECT id, seq, kind, encounter_id, payload, idempotency_key FROM session_events
+SELECT id, seq, kind, encounter_id, payload, idempotency_key, character_id FROM session_events
 WHERE game_session_id = $1 AND kind <> 'held_roll_dropped'
 ORDER BY seq DESC
 LIMIT $2
@@ -9879,6 +9879,7 @@ type ListRecentSessionEventsRow struct {
 	EncounterID    *string
 	Payload        []byte
 	IdempotencyKey *string
+	CharacterID    *string
 }
 
 // The session's latest events, newest first (the undo looks for the last action). The drop of a held roll is left out: it
@@ -9899,6 +9900,7 @@ func (q *Queries) ListRecentSessionEvents(ctx context.Context, arg ListRecentSes
 			&i.EncounterID,
 			&i.Payload,
 			&i.IdempotencyKey,
+			&i.CharacterID,
 		); err != nil {
 			return nil, err
 		}

@@ -45,7 +45,10 @@ var undonePasses = []passCase{
 	{"Shield passed by the master for the player", casterFight, shieldStrike(true)},
 	{
 		"Parry",
-		func(t *testing.T) (*armed, *playv1.Encounter) { return parryFight(t, knightKey, knight) },
+		func(t *testing.T) (*armed, *playv1.Encounter) {
+			t.Helper()
+			return parryFight(t, knightKey, knight)
+		},
 		func(t *testing.T, a *armed, e *playv1.Encounter, mark func()) (*user, string) {
 			t.Helper()
 			mark()
@@ -55,7 +58,10 @@ var undonePasses = []passCase{
 	},
 	{
 		"Hellish Rebuke",
-		func(t *testing.T) (*armed, *playv1.Encounter) { return reactorFight(t, pactWarlock) },
+		func(t *testing.T) (*armed, *playv1.Encounter) {
+			t.Helper()
+			return reactorFight(t, pactWarlock)
+		},
 		func(t *testing.T, a *armed, e *playv1.Encounter, mark func()) (*user, string) {
 			t.Helper()
 			hit := a.mustAttack(t, a.master, e, "Goblin", sword, "Reator", d20(15)).GetPendingDamage()
@@ -136,6 +142,7 @@ func TestAPassThatLetsAHeldActionGoOnLeavesNothingToUndo(t *testing.T) {
 		"Uncanny Dodge":    damageRoll(rogueFive, sword, d20(15), playv1.ReactionKind_REACTION_KIND_UNCANNY_DODGE),
 		"Deflect Missiles": damageRoll(monkThree, shortBow, disadvantage(15), playv1.ReactionKind_REACTION_KIND_DEFLECT_MISSILES),
 		"a maneuver that reduces": func(t *testing.T) {
+			t.Helper()
 			m := newManeuverTable(t, "4")
 			e := m.passTo(t, m.castersFight(t, 1), "Capitão Goblin")
 			m.h.roller.queue(4)
@@ -144,6 +151,7 @@ func TestAPassThatLetsAHeldActionGoOnLeavesNothingToUndo(t *testing.T) {
 			passAndWantNoUndo(t, m.armed, e, m.ana, playv1.ReactionKind_REACTION_KIND_MANEUVER_REDUCE)
 		},
 		"Cutting Words": func(t *testing.T) {
+			t.Helper()
 			a, e := reactorFight(t, loreBard)
 			bardWindow(t, a, e, 8)
 			passAndWantNoUndo(t, a, e, a.ana, playv1.ReactionKind_REACTION_KIND_CUTTING_WORDS)

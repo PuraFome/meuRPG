@@ -81,6 +81,7 @@ func TestUndoIsRefusedAfterACorrectionOfWhatItWritesBackWhole(t *testing.T) {
 		"the conditions in an answer's roll": {3, func(ev *actionEvent, id string) { ev.Rolls = []actionEvent{{Actor: id, CondSet: true}} }},
 		"death saves":                        {3, func(ev *actionEvent, id string) { ev.Target, ev.DeathBefore = id, &deathState{} }},
 		"death saves of a cast":              {3, func(ev *actionEvent, id string) { ev.Hits = []castHit{{Target: id, DeathBefore: &deathState{}}} }},
+		"death saves of a roll":              {3, func(ev *actionEvent, id string) { ev.Settled = []damageHit{{Target: id, DeathBefore: &deathState{}}} }},
 		"a concentration of the actor":       {0, func(ev *actionEvent, id string) { ev.Actor, ev.ConcEnded = id, huntersMark }},
 		"a concentration the action ended": {0, func(ev *actionEvent, id string) {
 			ev.EndedConcentrations = []endedConcentration{{Combatant: id, Spell: huntersMark}}

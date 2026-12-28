@@ -128,12 +128,6 @@ func (u *undoer) setDeath(ctx context.Context, who playdb.Combatant, d *deathSta
 	if d == nil {
 		return nil
 	}
-	if u.leavesHP(who.ID) && !holdsHP(who) { // hit points given since ended the death saves: nothing is written back
-		now, err := u.s.vitals.GetVitalsTx(ctx, u.c.tx, u.c.session.CampaignID, who.CharacterID)
-		if err != nil || now.GetHitPointsCurrent() > 0 {
-			return err
-		}
-	}
 	if err := u.s.writeDeathSaves(ctx, u.c, who, playdb.SetCombatantDeathSavesParams{DeathSuccesses: d.Successes, DeathFailures: d.Failures, DeathSaveRolled: d.Rolled, Defeated: d.Dead}); err != nil {
 		return fmt.Errorf("put back the death saves: %w", err)
 	}

@@ -64,7 +64,7 @@ export type EncounterBlocked = Message<"meurpg.play.v1.EncounterBlocked"> & {
 
   /**
    * INITIATIVE_MISSING: the combatants that have no initiative (UUIDs).
-   * UNDO_TARGET_CHANGED: the combatants whose hit points changed since the action (UUIDs).
+   * UNDO_TARGET_CHANGED: the combatants whose hit points or state changed since the action (UUIDs).
    * SQUARE_OCCUPIED of the master's drop of a creature bigger than a square: who is in the space (UUIDs), each once, in
    * the order of the combat, a mount and its rider both. A player's refusal never carries it.
    *
@@ -19075,10 +19075,11 @@ export enum EncounterBlockedReason {
   WALL_PLACEMENT_REQUIRED = 125,
 
   /**
-   * UndoLastAction: a combatant's hit points, temporary hit points, Wild Shape pool or defeat are not the
-   * ones the action left, because something else changed them after it (a rest or a level
-   * change, which leave no event). The undo would write the "before" over that change and lose it, so
-   * nothing is undone. `combatant_ids` names the combatants that changed; the numbers are never sent.
+   * UndoLastAction: the undo would write the "before" over a change made after the action, and lose
+   * it, so nothing is undone. Either a combatant's hit points, temporary hit points, Wild Shape pool or
+   * defeat are not the ones the action left (a correction, a rest or a level change), or the master
+   * corrected a character whose state the undo writes back whole (UndoLastAction). `combatant_ids`
+   * names the combatants that changed; the numbers are never sent.
    *
    * @generated from enum value: ENCOUNTER_BLOCKED_REASON_UNDO_TARGET_CHANGED = 126;
    */
@@ -23384,16 +23385,19 @@ export const CombatService: GenService<{
    * sees as the last action (ListCombatLog.undoable_event_id): if another is
    * the last now, the call changes nothing and fails with `aborted`, so two
    * masters never undo two things. Only the very last change of the session
-   * can be undone: a later event (a turn passing, a move) leaves nothing to
-   * undo (NOTHING_TO_UNDO).
+   * can be undone: a later event that is no action (a turn passing) leaves nothing
+   * to undo (NOTHING_TO_UNDO).
    * A cover marked, a creature hidden or shown by the master and a correction
-   * of a character's vitals do not: the undo passes over them and leaves what
-   * they set.
+   * of a character's vitals do not: the undo passes over them. The undo of a
+   * move gives back the cover of the square it goes back to.
    *
    * An undo writes back the hit points, temporary hit points, Wild Shape pool and defeat the
    * action changed only if each of them still holds what the action left. If something
    * else changed one since, the whole undo is refused and nothing is written. It writes
    * none of these for a combatant the action did not change.
+   * It is refused too when the master corrected, after the action, a character
+   * whose temporary hit points, uses, table states, conditions, death saves or (at
+   * 0 hit points) concentration the undo would write back.
    *
    * Errors:
    *   - `not_found`: the combat is not this campaign's.
