@@ -103,11 +103,11 @@ test(
       // The app rolls the save of the master's creature: both results are told in the log's words.
       const said = /Mago terminou o turno na Área Escorregadia e (falhou|passou) no teste de Destreza/;
       await t.m.getByRole('button', { name: 'Próximo turno' }).click();
-      const notice = t.m.locator('.notices').getByText(said);
-      await expect(notice).toBeVisible();
+      const notice = t.m.getByTestId('area-notice');
+      await expect(notice).toContainText(said);
       await expect(t.p.getByRole('heading', { name: 'Sua vez, Pensantus' })).toBeVisible();
-      await expect(t.p.locator('.notices')).not.toContainText(said);
-      await t.m.locator('.notices').getByRole('button', { name: 'Entendi' }).click();
+      await expect(t.p.getByTestId('area-notice')).toHaveCount(0);
+      await notice.getByRole('button', { name: 'Entendi' }).click();
       await expect(notice).toHaveCount(0);
     } finally {
       await t.done();

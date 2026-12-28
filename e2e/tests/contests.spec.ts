@@ -277,6 +277,13 @@ test('o teste em grupo é encerrado pelo mestre sem mostrar a CD, e a surpresa m
     await combatRPC(m, 'BeginCombat', { campaignId, encounterId: enc.id });
     await expect(p.getByRole('heading', { name: 'Sua vez, Vex' })).toBeVisible();
     await expect(p.getByText(/Você está surpres[oa] neste turno/)).toBeVisible();
+    // Her map shows no movement left, and the master reads the same state in his order and on the turn's card.
+    await expect(p.locator('app-move-row')).toContainText('Indisponível');
+    await expect(p.locator('app-move-row')).not.toContainText('Restam');
+    await openSessionPage(m, campaignId);
+    await expect(m.locator('app-order-list').getByText(/^Surpreso/)).toHaveCount(1);
+    await expect(m.getByRole('button', { name: 'Agir por Vex' })).toBeDisabled();
+    await expect(m.locator('app-act-as-card')).toContainText('Surpreso');
     await expect(p.getByRole('button', { name: 'Passar o turno' })).toBeVisible();
     for (const line of ['Atacar', 'Movimento', 'Ação bônus', 'Reação']) {
       await expect(p.getByText(line, { exact: true }).first()).toBeVisible();
