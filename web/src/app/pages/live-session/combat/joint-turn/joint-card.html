@@ -32,7 +32,8 @@
                 [confirmLabel]="endLabel(m)"
                 warning="Não dá para reabrir esta parte depois."
                 [stillToMake]="actingStillToMake()"
-                [busy]="busy() || actingSettling()"
+                [busy]="busy()"
+                [settling]="actingSettling()"
                 (endPart)="endPart.emit(m.id)"
               />
             } @else {

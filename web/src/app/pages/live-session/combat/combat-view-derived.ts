@@ -283,7 +283,7 @@ export abstract class CombatViewDerivedDirective extends CombatViewStateDirectiv
   /** The actions column is a rail: on the player's turn with its options, a creature's page, or off turn with a reaction to say, and with the conversation in it. */
   protected readonly railOn = computed(
     () =>
-      (this.myTurn() && !!this.options()) ||
+      (this.myTurn() && (!!this.options() || this.turn.awaiting())) ||
       !!this.creatureTab() ||
       !!this.offRail() ||
       (this.laptop() && this.lateRoll()) ||

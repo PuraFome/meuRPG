@@ -108,6 +108,10 @@
     }
   }
 
+  @if (!options()) {
+    <p class="note" role="status">Lendo os ataques…</p>
+  }
+
   @for (a of texts(); track a.action?.key) {
     <app-action-row
       class="atk text"

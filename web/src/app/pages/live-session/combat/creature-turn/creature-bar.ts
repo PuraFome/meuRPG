@@ -24,7 +24,7 @@ import { EndTurn } from '../turn-panel/end-turn';
     @if (tab().command) {
       @if (ownerTurn(); as own) {
         @if (joint()) {
-          <app-end-part [left]="partLeft()" [own]="own" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="settling()" [busy]="busy()" (asked)="asking.set($event)" (endPart)="endOwnTurn.emit()" />
+          <app-end-part [left]="partLeft()" [own]="own" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="settling()" [turn]="turn()" [busy]="busy()" (asked)="asking.set($event)" (endPart)="endOwnTurn.emit()" />
         } @else {
         <app-end-turn
           [own]="own"
@@ -53,7 +53,7 @@ import { EndTurn } from '../turn-panel/end-turn';
           (endPart)="endPart.emit()"
         />
       } @else {
-        <app-end-turn [own]="tab().members[0]" [label]="label()" [busy]="busy()" [waiting]="waiting()" [block]="true" (endTurn)="endPart.emit()" />
+        <app-end-turn [own]="tab().members[0]" [attacksLeft]="creatureAttacksLeft()" [settling]="creatureSettling()" [label]="label()" [busy]="busy()" [waiting]="waiting()" [block]="true" (endTurn)="endPart.emit()" />
       }
     }
   `,
@@ -89,6 +89,11 @@ export class CreatureBar {
   readonly stillToMake = input('');
   readonly surprised = input(false);
   readonly settling = input(false);
+  /** The attacks left in the routine of the tab's one creature, and its options being read again. */
+  readonly creatureAttacksLeft = input(0);
+  readonly creatureSettling = input(false);
+  /** The turn on screen: a confirmation that waits does not outlive it (`EndPart.turn`). */
+  readonly turn = input('');
   readonly endOwnTurn = output<void>();
   /** In a joint turn, who else must end: the owner then ends only its part (asked first). */
   readonly joint = input<readonly string[] | null>(null);

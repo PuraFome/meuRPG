@@ -1,6 +1,6 @@
 /**
- * What an open sheet of a combat without a map follows while the fight goes on (#1165): who is beside whom is the server's, so each
- * target's `beside`, its entries and its mode come from the options as they are now, not from the copy made when the sheet opened.
+ * What an open sheet follows while the fight goes on: each target's mode, and without a map who is beside whom and the
+ * distances, come from the options as they are now, not from the copy made when the sheet opened.
  */
 
 import { type Signal, linkedSignal } from '@angular/core';
@@ -14,7 +14,8 @@ export interface DistanceList {
 }
 
 function followed(base: DistanceList, now: DistanceList | null | undefined): DistanceList {
-  if (!now?.distances.length) {
+  // Without a map the list says distances; one that lost them is not this spell's any more.
+  if (!now || (base.distances.length && !now.distances.length)) {
     return base;
   }
   return {

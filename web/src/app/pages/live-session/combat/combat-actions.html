@@ -46,6 +46,8 @@
         (endTurn)="r.nextTurn()"
       />
     </div>
+  } @else if (r.turn.awaiting()) {
+    <p class="offturn__note" role="status">Lendo as suas opções…</p>
   } @else if (r.options(); as opts) {
     @if (opts.options; as turnOptions) {
       <div class="player__blocks">

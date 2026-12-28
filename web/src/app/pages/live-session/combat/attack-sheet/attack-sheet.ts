@@ -62,18 +62,17 @@ import { AttackResult } from './attack-result';
 import { AttackFigure } from '../attack-figure/attack-figure';
 import { SheetFigure } from './attack-figure-state';
 import { watchLostFocus } from './second-refusal';
+import * as follow from './attack-reading';
 import { AttackRolls } from './attack-rolls';
 import type { AttackSheetData } from './attack-sheet-types';
 import {
   D20_PAIR_FIELDS,
-  sheetTargetRows,
   rangeTextOf,
   heldWait,
   outcomeOf,
   signedBonus,
   besideLine,
 } from './attack-sheet-view';
-import { spentOf } from './attack-spent';
 import { AttackState } from './attack-state';
 import { AttackSteps } from './attack-steps';
 import { askedDice } from './offer-dice';
@@ -125,6 +124,7 @@ export type { AttackSheetData } from './attack-sheet-types';
     RollModePicker,
     HeldRollPrompt,
     PowerTradeOffer,
+    follow.OptionsReading,
     RollPicker,
     SourceRows,
   ],
@@ -200,7 +200,7 @@ export class AttackSheet {
   /** The target's duplicates (Reflexos): the notice, and the d20 typed before the attack's. */
   protected readonly dups = new DuplicatesState({
     target: () => this.s.targetId(),
-    row: () => this.data.targets.find((t) => t.combatantId === this.s.targetId()),
+    row: () => this.s.far().targets.find((t) => t.combatantId === this.s.targetId()),
     typing: () => this.s.typing() || !this.canApp,
     pair: () => this.mode.faceCount() === 2,
     alsoWaits: () => this.extrasPending(),
@@ -264,7 +264,11 @@ export class AttackSheet {
   protected readonly cantrip = takesWholeAction(this.attack);
   protected readonly rangeText = rangeTextOf(this.attack, this.thrown, this.opportunityReach);
   /** An opportunity attack reaches 5 ft, whatever range the weapon has when thrown. */
-  protected readonly rows = computed(() => sheetTargetRows(this.data, this.thrown, this.attack));
+  protected readonly rows = follow.rowsOf(this.s, this.thrown, this.attack);
+  /** The options are being read again after a change: no roll is offered, and the sheet says why. */
+  protected readonly reading = follow.readingOf(this.data);
+  protected readonly rollBlocked = computed(() => this.far.blocked() || this.reading());
+  protected readonly rollDescribedBy = follow.rollLinesOf(this.dups, this.far, this.reading);
   protected readonly d20Fields: readonly RollField[] = D20_PAIR_FIELDS;
   protected readonly stepList = computed(() => steps(this.s.stage()));
   protected readonly target = computed(() => {
@@ -298,7 +302,7 @@ export class AttackSheet {
   protected readonly waiting = computed(() => awaitsReaction(this.s.pending()));
   /** What the attack spent: the reaction, one of Extra Attack's attacks (the
    * action stays open for the rest) or the action. */
-  protected readonly spent = computed(() => spentOf(this.data, this.name, this.cantrip));
+  protected readonly spent = follow.spentNow(this.s, this.name, this.cantrip);
   protected readonly again = computed(() => !!this.data.resume && !!this.dmg.awaited());
   protected readonly title = computed(() => headingTitle(this.heading()));
   protected readonly subtitle = computed(() => headingSubtitle(this.heading()));
@@ -338,6 +342,7 @@ export class AttackSheet {
     this.question.ask(this.data.held?.offer);
     watchGroupSum(s, this.api);
     watchLostFocus(s);
+    follow.watchTarget(s, this.target, this.reading, () => this.change());
     // The master answers the question for the roller: the sheet drops it (or shows the next one), so it never offers an answer that is no longer open.
     effect(() => {
       const me = this.data.state.encounter()?.combatants.find((c) => c.id === this.data.attackerId);

@@ -87,6 +87,7 @@ import { CastQuestions } from './cast-questions';
 import { CastRays } from './cast-rays';
 import { CastFoot } from './cast-foot';
 import { CastRayView } from './cast-ray-view';
+import { CastReading } from './cast-reading';
 import { RayCountLine } from './ray-count-line';
 import { CastResult, CastSlots } from './cast-result';
 import type { CastSheetData } from './cast-sheet-types';
@@ -264,6 +265,8 @@ export class CastSheet {
   protected readonly rv = new CastRayView(this.s, this.ch, this.md, this.canApp);
   /** The targets' duplicates (Reflexos): the notices, and the d20 typed for a single spell attack. */
   protected readonly dups = new CastDuplicates(this.s, this.ch, () => this.md, this.canApp);
+  /** Why the attack roll is off, the options being read again among it. */
+  protected readonly opts = new CastReading(this.data, this.ch, this.rv, this.dups);
   /** The cast of a spell attack held for a question (Lucky's, then the Bardic Inspiration die's): the sheet asks it before
    * the result is told (`CastQuestions`). */
   protected readonly questions = new CastQuestions({

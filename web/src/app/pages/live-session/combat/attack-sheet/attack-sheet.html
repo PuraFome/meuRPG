@@ -23,6 +23,7 @@
       <p>{{ s.error() }}</p>
     </div>
   }
+  <app-options-reading [reading]="reading() && (s.stage() === 'target' || s.stage() === 'roll')" lineId="attack-reading" />
   @switch (s.stage()) {
     @case ('target') {
       <p class="sheet__ask" id="target-label">{{ theatre() ? 'Escolha o alvo (quem você vê)' : 'Escolha o alvo (só quem você vê)' }}</p>
@@ -108,7 +109,7 @@
           [busy]="s.busy()"
           (ask)="modes.ask()"
           (cancelAsk)="modes.cancel()"
-          [blocked]="far.blocked()"
+          [blocked]="rollBlocked()"
           [describedBy]="far.describedBy()"
         />
         @if (mode.criticalOnHit()) {
@@ -170,8 +171,8 @@
             [waiting]="dups.waits()"
             [leadIn]="dups.leadIn()"
             [busy]="s.busy()"
-            [blocked]="far.blocked()"
-            [describedBy]="(dups.describedBy() + ' ' + far.describedBy()).trim()"
+            [blocked]="rollBlocked()"
+            [describedBy]="rollDescribedBy()"
             [sticky]="true"
             [typedAtEnd]="s.far().distances.length > 0"
             [typeOutlined]="true"
@@ -194,8 +195,8 @@
             [appLabel]="trade.rollLabel(mode.rollMode()) ?? 'Rolar 2d20 no app'"
             [hint]="'Role os dois d20 e digite os dois números, na ordem em que saíram (1 a 20 cada). Conta o ' + (mode.combine() === 'lower' ? 'menor' : 'maior') + '.'"
             [busy]="s.busy()"
-            [blocked]="far.blocked()"
-            [describedBy]="(dups.describedBy() + ' ' + far.describedBy()).trim()"
+            [blocked]="rollBlocked()"
+            [describedBy]="rollDescribedBy()"
             [(typing)]="s.typing"
             (app)="rollAttack({ inApp: true })"
             (typed)="rollAttackPair($event)"

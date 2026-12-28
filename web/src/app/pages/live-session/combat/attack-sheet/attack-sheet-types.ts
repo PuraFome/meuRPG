@@ -15,6 +15,14 @@ import type {
 import type { CombatState } from '../../../../core/combat/combat-state';
 import type { OrderSpend } from '../../../../core/combat/commanded-words';
 
+/** What an open sheet follows of the options: the targets and distances of its attack, and the counts before it. */
+export interface LiveAttack extends DistanceList {
+  readonly attacksLeft?: number;
+  readonly attacksPerAction?: number;
+  readonly beamsLeft?: number;
+  readonly bonusAttacksLeft?: number;
+}
+
 /** What the page hands the attack sheet. */
 export interface AttackSheetData {
   readonly campaignId: string;
@@ -30,8 +38,10 @@ export interface AttackSheetData {
   readonly targets: readonly TargetInReach[];
   /** Without a map: the distances that may be said for the target (`AttackTargets.distances`); none on a map. */
   readonly distances?: readonly AttackDistanceOption[];
-  /** The same list as the options have it now: an open sheet follows who is beside whom. */
-  readonly live?: () => DistanceList | null | undefined;
+  /** The attack in the options as they are now: an open sheet follows its targets and counts until it rolls. */
+  readonly live?: () => LiveAttack | null | undefined;
+  /** The options are being read again after a change of the combat: the sheet offers no roll meanwhile. */
+  readonly reading?: () => boolean;
   /** The weapon attack of the extra action an effect gives (Velocidade): it spends that action, not the Attack action. */
   readonly useExtraAction?: boolean;
   readonly diceMode: DiceMode;

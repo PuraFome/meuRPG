@@ -305,6 +305,9 @@
           />
         }
       }
+      <p class="wait" id="cast-reading" role="status" [hidden]="!opts.reading()">
+        <mat-icon aria-hidden="true">hourglass_empty</mat-icon><span>Lendo as suas opções…</span>
+      </p>
       @if (ch.kind() === 'attack') {
         @if (md.hasTargets()) {
           <app-favor-spend [control]="fav" [busy]="s.busy()" />
@@ -335,8 +338,8 @@
           [dice]="md.rayDice()"
           [spellName]="data.name"
           [appLabel]="rv.appLabel(castText())"
-          [blocked]="rv.blocked()"
-          [notReady]="!ch.ready()"
+          [blocked]="opts.rays()"
+          [notReady]="opts.raysNotReady()"
           [busy]="s.busy()"
           [refused]="rv.dice.ask()"
           [(typing)]="s.typing"
@@ -355,8 +358,8 @@
           appLabel="Conjurar e rolar no app"
           [hint]="'Role os dois d20 e digite os dois números, na ordem em que saíram (1 a 20 cada). Conta o ' + (md.combine() === 'lower' ? 'menor' : 'maior') + '.'"
           [busy]="s.busy() || !ch.ready()"
-          [blocked]="ch.refused()"
-          [describedBy]="(dups.noteIds() + ' ' + ch.beyondLineId()).trim()"
+          [blocked]="opts.blocked()"
+          [describedBy]="opts.describedBy()"
           [(typing)]="s.typing"
           [waiting]="dups.state.waits()"
           [leadIn]="dups.state.leadIn()"
@@ -374,8 +377,8 @@
           totalNote="Total do ataque"
           [modifier]="data.attackBonus"
           [busy]="s.busy() || !ch.ready()"
-          [blocked]="ch.refused()"
-          [describedBy]="(dups.noteIds() + ' ' + ch.beyondLineId()).trim()"
+          [blocked]="opts.blocked()"
+          [describedBy]="opts.describedBy()"
           [appLabel]="ch.metaCost() > 0 ? castText() : 'Conjurar e rolar no app'"
           [sticky]="true"
           [(typing)]="s.typing"

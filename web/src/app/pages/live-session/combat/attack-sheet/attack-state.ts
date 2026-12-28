@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf';
-import { type Signal, type WritableSignal, computed, signal } from '@angular/core';
+import { type Signal, type WritableSignal, computed, linkedSignal, signal } from '@angular/core';
 
 import {
   type AttackDistance,
@@ -13,7 +13,7 @@ import { type DistanceList, followDistances } from '../../../../core/combat/live
 import type { ExtraPick } from '../../../../core/combat/damage-parts';
 import { SecondChoice, secondWords } from '../../../../core/combat/second-creature';
 import { asksLucky } from '../../../../core/held-rolls/held-roll-offer';
-import type { AttackSheetData } from './attack-sheet-types';
+import type { AttackSheetData, LiveAttack } from './attack-sheet-types';
 import { followLegendary } from './legendary-live';
 
 /** Where the sheet opens: at the held roll's question, at the damage never rolled, at the roll of an opportunity attack
@@ -26,6 +26,21 @@ function initialStage(data: AttackSheetData): AttackStage {
     return 'damage';
   }
   return data.opportunity || data.target ? 'roll' : 'target';
+}
+
+/**
+ * The attack as the fight has it now: the options' own list, so a target out of it is gone. A legendary attack's creature
+ * is not the one those options are of, so its list keeps what it opened with and follows who is beside whom.
+ */
+function followAttack(stage: Signal<AttackStage>, data: AttackSheetData): Signal<LiveAttack> {
+  const copy: DistanceList = { targets: data.targets, distances: data.distances ?? [] };
+  if (data.legendary) {
+    return followDistances(copy, followLegendary(data).live);
+  }
+  return linkedSignal<{ now: LiveAttack | null | undefined; open: boolean }, LiveAttack>({
+    source: () => ({ now: data.live?.(), open: stage() === 'target' || stage() === 'roll' }),
+    computation: ({ now, open }, previous) => (open && now ? now : (previous?.value ?? copy)),
+  });
 }
 
 const NO_PARTS: PendingDamage['parts'] = [];
@@ -44,8 +59,8 @@ export class AttackState {
   readonly targetId: WritableSignal<string | null>;
   /** Without a map: the distance picked for the chosen target; `null` follows the one it opens on. */
   readonly distance = signal<AttackDistance | null>(null);
-  /** The targets and the distances that may be said, as the fight has them now. */
-  readonly far: Signal<DistanceList>;
+  /** The targets, the distances that may be said and the counts, as the fight has them now; once rolled, as it rolled. */
+  readonly far: Signal<LiveAttack>;
   readonly typing = signal(false);
   /** Without a map: the attack put the two beside each other. */
   readonly nowBeside = signal(false);
@@ -111,10 +126,7 @@ export class AttackState {
         : null,
     );
     this.pending = signal(data.resume?.pending ?? null);
-    this.far = followDistances(
-      { targets: data.targets, distances: data.distances ?? [] },
-      followLegendary(data).live,
-    );
+    this.far = followAttack(this.stage, data);
     this.second = new SecondChoice(
       this.pending,
       computed(() => data.state.encounter()),

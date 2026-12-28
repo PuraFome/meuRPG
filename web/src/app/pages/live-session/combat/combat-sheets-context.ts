@@ -67,6 +67,8 @@ export interface CombatSheetsContext {
   readonly options: () => GetTurnOptionsResponse | null;
   /** The `GetTurnOptions` of each creature the player plays. */
   readonly creatureOptions: () => ReadonlyMap<string, GetTurnOptionsResponse>;
+  /** The options of the one in the spotlight, or of the creatures, are being read again. */
+  readonly optionsSettling: (creature: boolean) => boolean;
   readonly vitals: () => readonly VitalsVm[];
   readonly ownVitals: Signal<VitalsVm | null>;
   readonly casterClasses: () => string;
@@ -121,6 +123,18 @@ export function liveOptionsOf(
     }
     const acts = ctx.own()?.id === id || (ctx.isMaster() && ctx.subject()?.id === id);
     return acts ? ctx.options() : null;
+  };
+}
+
+/** Whether the options `liveOptionsOf` gives are being read again. */
+export function readingOptionsOf(
+  ctx: CombatSheetsContext,
+  id: string,
+  creature: boolean,
+): () => boolean {
+  return () => {
+    const read = creature || ctx.own()?.id === id || (ctx.isMaster() && ctx.subject()?.id === id);
+    return read && ctx.optionsSettling(creature);
   };
 }
 

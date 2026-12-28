@@ -296,6 +296,7 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     creatureAction: (id: string, key: string) => this.creatureAction(id, key),
     useTextAction: (id: string, key: string) => this.useTextAction(id, key),
     creatureAttacked: (id: string) => this.creatureAttacked(id),
+    creatureAttacksLeft: (tab: MineTab) => this.creatureAttacksLeft(tab),
     standUp: () => this.standUp(),
     standUpCreature: (id: string) => this.standUp(id),
     openAttack: (key: string) => this.openAttack(key),

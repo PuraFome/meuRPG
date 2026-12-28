@@ -37,6 +37,7 @@ import {
   aimsOnMap,
   isPlaced,
   liveOptionsOf,
+  readingOptionsOf,
   zoneMoverOf,
 } from './combat-sheets-context';
 import { OpportunitySheets } from './opportunity-sheets';
@@ -108,6 +109,7 @@ export class CombatSheets {
       resume: req.resume,
       held: req.held,
       live: liveOptionsOf(this.ctx, attacker.id, !!req.who),
+      reading: readingOptionsOf(this.ctx, attacker.id, !!req.who),
       thrown: req.thrown,
       legendary: req.legendary,
       onHeld: (holdId) => this.inspirationHandled.add(holdId),
@@ -269,6 +271,7 @@ export class CombatSheets {
       map: this.castMap(),
       theatre: this.ctx.theatre(),
       live: liveOptionsOf(this.ctx, caster.id, false),
+      reading: readingOptionsOf(this.ctx, caster.id, false),
     });
   }
 

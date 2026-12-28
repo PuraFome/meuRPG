@@ -28,7 +28,7 @@ import { attacksLeftWords } from '../../../../core/combat/combat-options';
  * "Voltar" takes the focus; "Encerrar a minha parte" under it ends it. It stands in the pinned
  * bar on a phone and in the turn card from the tablet up. As with `EndTurn`, a tap while the turn's options are being
  * read again (`settling`) is kept and asks once that read is over, so the question does not open on what was left before
- * the action just spent; a question already open confirms nothing meanwhile.
+ * the action just spent. A confirmation made while they are read ends the part once they come.
  */
 @Component({
   selector: 'app-end-part',
@@ -55,7 +55,7 @@ import { attacksLeftWords } from '../../../../core/combat/combat-options';
             class="btn btn--go"
             [disabled]="busy() || settling()"
             disabledInteractive
-            [attr.aria-busy]="settling() || null"
+            [attr.aria-busy]="settling() || confirmed() || null"
             (click)="confirm()"
           >
             {{ confirmLabel() }}
@@ -165,6 +165,16 @@ export class EndPart {
         });
       }
     });
+    // A confirmation that waits belongs to the turn it was made in. This effect is before the one that ends the part.
+    effect(() => {
+      this.turn();
+      untracked(() => this.confirmed.set(false));
+    });
+    effect(() => {
+      if (this.confirmed() && !this.settling() && !this.busy()) {
+        untracked(() => this.end());
+      }
+    });
   }
 
   /** The button's words, and the question's: "Encerrar a parte dos Lobos" asks "Encerrar a parte dos Lobos?" (E9-12). */
@@ -198,6 +208,8 @@ export class EndPart {
   readonly busy = input(false);
   /** The turn's options are being read again after a change of the combat (`TurnOptionsState.settling`): `attacksLeft` and `stillToMake` may be old. */
   readonly settling = input(false);
+  /** The turn on screen. */
+  readonly turn = input('');
   readonly endPart = output<void>();
   /** The question is open: the footer leaves its list out while it asks. */
   readonly asked = output<boolean>();
@@ -205,6 +217,8 @@ export class EndPart {
   protected readonly asking = signal(false);
   /** A tap that came while the options were settling: the question opens as soon as they are fresh. */
   protected readonly queued = signal(false);
+  /** A confirmation that came while the options were settling: the part ends as soon as they are read. */
+  protected readonly confirmed = signal(false);
   private readonly safe = viewChild('safe', { read: ElementRef<HTMLButtonElement> });
   private readonly question = viewChild('question', { read: ElementRef<HTMLElement> });
   private readonly open = viewChild('open', { read: ElementRef<HTMLButtonElement> });
@@ -235,15 +249,25 @@ export class EndPart {
   }
 
   protected back(): void {
+    this.confirmed.set(false);
     this.asking.set(false);
     this.asked.emit(false);
     afterNextRender(() => this.open()?.nativeElement.focus(), { injector: this.injector });
   }
 
   protected confirm(): void {
-    if (this.busy() || this.settling()) {
+    if (this.busy()) {
       return;
     }
+    if (this.settling()) {
+      this.confirmed.set(true);
+      return;
+    }
+    this.end();
+  }
+
+  private end(): void {
+    this.confirmed.set(false);
     this.asking.set(false);
     this.asked.emit(false);
     this.endPart.emit();

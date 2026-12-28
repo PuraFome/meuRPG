@@ -59,6 +59,8 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
     preference: () => this.dicePreference(),
     options: () => this.options(),
     creatureOptions: () => this.creatureOptions.data(),
+    optionsSettling: (creature) =>
+      creature ? this.creatureOptions.settling() : this.turn.settling(),
     vitals: () => this.vitals(),
     ownVitals: this.ownVitals,
     casterClasses: () => this.casterClasses(),

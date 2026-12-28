@@ -126,6 +126,8 @@ export class TurnPanel {
   readonly attacksPerAction = input(1);
   /** The turn's options are being read again after a change: "Encerrar turno" and "Encerrar a minha parte" wait for them (`EndTurn.settling`, `EndPart.settling`). */
   readonly optionsSettling = input(false);
+  /** The turn on screen: a confirmation that waits does not outlive it (`EndPart.turn`). */
+  readonly turn = input('');
   /** The player's maximum hit points, for "com 0 de 24 pontos de vida". */
   readonly hitPointsMax = input<number | null>(null);
   /** The melee attacks an opportunity attack can use (off turn, reaction free). */
