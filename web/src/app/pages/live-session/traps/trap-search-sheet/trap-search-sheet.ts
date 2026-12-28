@@ -27,6 +27,7 @@ import type { HeldRollOffer } from '../../../../../gen/meurpg/play/v1/combat_pb'
 import type { AnswerHeldRollResponse } from '../../../../../gen/meurpg/play/v1/resources_pb';
 import { parseFace } from '../../../../core/combat/combat-dice';
 import { RollAnimator, showOfDice } from '../../../../shared/roll-overlay/roll-animator';
+import { FightSheets } from '../../../../shared/sheet/fight-sheets';
 import { ActionKey } from '../../../../core/connect/idempotency';
 import type { MapState } from '../../../../core/maps/map-state';
 import { hasModeInfo, needsTwoD20, searchFaces } from '../../../../core/play/check-roll';
@@ -127,10 +128,13 @@ export class TrapSearchSheet {
   private get resources(): ResourceClient {
     return this.lazyInjector.get(ResourceClient);
   }
-  private readonly animator = inject(RollAnimator);
   private readonly injector = inject(Injector);
   private readonly sheet = injectSheet<TrapSearchData, boolean>();
   protected readonly data = this.sheet.data;
+  /** In a fight, a search answered after it is over throws no dice. */
+  private readonly animator = this.data.inCombat
+    ? inject(FightSheets).rollDice()
+    : inject(RollAnimator);
   protected readonly inSheet = this.sheet.inSheet;
 
   protected readonly steps = SEARCH_STEPS;

@@ -232,7 +232,8 @@ export class CombatState {
    * being started. Of two copies of the same combat the larger revision
    * wins, so an answer that began before another change and arrives after a
    * read that showed it does not bring the older copy back; another combat
-   * replaces it. The comparison is between numbers of the same kind: a read
+   * replaces it, unless the screen already moved away from that one, whose late
+   * answer is dropped. The comparison is between numbers of the same kind: a read
    * (`applyRead`) sets the number on screen whatever it is, so after the fog
    * turns on the answers compare against the player's own count. */
   apply(next: Encounter | null): void {
