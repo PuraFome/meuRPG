@@ -52,7 +52,8 @@ test('uma ficha de ataque aberta logo depois de um movimento pede os d20 da casa
       await route.continue();
     });
     // Next to it, while the options of the new square are held: a ranged attack has disadvantage, two d20.
-    await waitForEncounterRevision(p, await moveTo(8, 9));
+    // A move alone brings the page no new revision: its question for the options says that it has the new square.
+    await Promise.all([p.waitForRequest(OPTIONS), moveTo(8, 9)]);
     await p.getByRole('region', { name: 'O que você pode fazer' }).getByRole('button', { name: /^Atacar com Raio de Fogo/ }).click();
     const sheet = p.getByRole('dialog', { name: /Atacar com Raio de Fogo/ });
     await viaTargetList(p, sheet);
