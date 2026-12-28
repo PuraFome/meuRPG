@@ -40,8 +40,14 @@ func (s *answeredScene) answered(t *testing.T) bool {
 // struckScene is a scene whose save a blow on Pensantus asks, answered by Ana with a 1 until the row says otherwise.
 func struckScene(a *armed, e *playv1.Encounter) *answeredScene {
 	s := &answeredScene{a: a, e: e}
-	s.ask = func(t *testing.T) { a.blowOnPensantus(t, s.e, 6) }
-	s.answer = func(t *testing.T) { s.send(t, a.ana, concentrationFace(1)) }
+	s.ask = func(t *testing.T) {
+		t.Helper()
+		a.blowOnPensantus(t, s.e, 6)
+	}
+	s.answer = func(t *testing.T) {
+		t.Helper()
+		s.send(t, a.ana, concentrationFace(1))
+	}
 	s.spent = s.answered
 	return s
 }
@@ -142,19 +148,26 @@ var undoneSaves = []struct {
 	{"kept", func(t *testing.T) *answeredScene {
 		t.Helper()
 		s := webScene(t)
-		s.answer = func(t *testing.T) { s.send(t, s.a.ana, concentrationFace(20)) }
+		s.answer = func(t *testing.T) {
+			t.Helper()
+			s.send(t, s.a.ana, concentrationFace(20))
+		}
 		return s
 	}},
 	{"Manter by the master", func(t *testing.T) *answeredScene {
 		t.Helper()
 		s := webScene(t)
-		s.answer = func(t *testing.T) { s.send(t, s.a.master, keepConcentration) }
+		s.answer = func(t *testing.T) {
+			t.Helper()
+			s.send(t, s.a.master, keepConcentration)
+		}
 		return s
 	}},
 	{"asked by the master, answered by the player", func(t *testing.T) *answeredScene {
 		t.Helper()
 		s := webScene(t)
 		s.ask = func(t *testing.T) {
+			t.Helper()
 			if _, err := s.a.askConcentration(t, s.a.master, s.e, "Pensantus", 10, newKey()); err != nil {
 				t.Fatalf("AskConcentrationSave() error = %v", err)
 			}
@@ -167,6 +180,7 @@ var undoneSaves = []struct {
 		f := favorFightOf(t, s.a, s.e)
 		f.give(t, s.a.pens)
 		s.answer = func(t *testing.T) {
+			t.Helper()
 			s.a.h.roller.queue(1, 2)
 			s.send(t, s.a.ana, func(r *playv1.ResolveConcentrationSaveRequest) {
 				r.Roll, r.SpendFavor = &playv1.ResolveConcentrationSaveRequest_RollInApp{RollInApp: true}, true
@@ -187,8 +201,9 @@ var undoneSaves = []struct {
 			t.Fatalf("name who gave the die: %v", err)
 		}
 		s.answer = func(t *testing.T) {
+			t.Helper()
 			res := s.send(t, a.ana, concentrationFace(1))
-			if _, err := a.answerOutside(t, a.ana, res.GetInspirationOffer().GetHoldId(), true, false, 2); err != nil {
+			if _, err := a.answerOutside(t, a.ana, res.GetHeldRollOffer().GetHoldId(), true, false, 2); err != nil {
 				t.Fatalf("AnswerOutsideInspiration() error = %v", err)
 			}
 		}
@@ -205,6 +220,7 @@ var undoneSaves = []struct {
 		a.concentrate(t, "Pensantus", webSpell)
 		s := struckScene(a, e)
 		s.answer = func(t *testing.T) {
+			t.Helper()
 			res := s.send(t, a.ana, concentrationFace(5))
 			a.h.roller.queue(17)
 			if _, err := a.answerHeldRoll(t, a.ana, res.GetHeldRollOffer().GetHoldId(), indomitableAnswer(true, 0)); err != nil {
@@ -225,6 +241,7 @@ var undoneSaves = []struct {
 		g.concentrate(t, "Pensantus", webSpell)
 		s := struckScene(g.armed, e)
 		s.answer = func(t *testing.T) {
+			t.Helper()
 			g.h.roller.queue(1, 2)
 			s.send(t, g.ana, func(r *playv1.ResolveConcentrationSaveRequest) {
 				r.Roll, r.ManeuverKey = &playv1.ResolveConcentrationSaveRequest_RollInApp{RollInApp: true}, g.brace
@@ -240,8 +257,14 @@ var undoneSaves = []struct {
 		t.Helper()
 		a, e := dragonDuel(t)
 		s := &answeredScene{a: a, e: e}
-		s.ask = func(t *testing.T) { a.bitesTheDragon(t, e) }
-		s.answer = func(t *testing.T) { s.send(t, a.master, resistingConcentration(concentrationFace(1))) }
+		s.ask = func(t *testing.T) {
+			t.Helper()
+			a.bitesTheDragon(t, e)
+		}
+		s.answer = func(t *testing.T) {
+			t.Helper()
+			s.send(t, a.master, resistingConcentration(concentrationFace(1)))
+		}
 		s.spent = func(t *testing.T) bool {
 			t.Helper()
 			return a.resistanceSpent(t) == 1
@@ -254,6 +277,7 @@ var undoneSaves = []struct {
 		a := s.a
 		a.mustAddEffect(t, s.e, resistanceKey, []string{"Pensantus"}, withCaster(t, a, "Brisa"))
 		s.answer = func(t *testing.T) {
+			t.Helper()
 			a.h.roller.queue(1, 4)
 			s.send(t, a.ana, func(r *playv1.ResolveConcentrationSaveRequest) {
 				r.Roll = &playv1.ResolveConcentrationSaveRequest_RollInApp{RollInApp: true}
