@@ -57,7 +57,9 @@ export class MasterReleases {
     // A step that was answered, or whose window went away, is no longer being answered.
     effect(() => {
       for (const release of this.all()) {
-        this.answering.set(release.window.id, release.rolling());
+        const rolling = release.rolling();
+        this.answering.set(release.window.id, rolling);
+        untracked(() => this.holds.get(release.window.id)?.observe(rolling));
       }
     });
     // The steps of a combat that is over, or that gave way to another, go with it.
