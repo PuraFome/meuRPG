@@ -28,8 +28,10 @@ func TestAKeptPoisonReachesNoOtherPlayer(t *testing.T) {
 	list := func(p *person) reply {
 		return p.call(playv1connect.LastingEffectServiceListCharacterEffectsProcedure, &playv1.ListCharacterEffectsRequest{CampaignId: w.campaign})
 	}
+	// The combat has ended, and an ended combat has no fog (RN-20): its boss is everyone's to read.
+	ended := []string{"boss-name", "combatant-id"}
 	for _, r := range append(w.reads(w.ana), list(w.ana)) {
-		for _, f := range w.inspect(w.ana, r, nil) {
+		for _, f := range w.inspect(w.ana, r, ended) {
 			t.Errorf("%s: %s", w.ana.name, f)
 		}
 	}
