@@ -76,6 +76,7 @@ function setup(opened = 'g') {
     preference: DicePreference.APP,
     state,
     target: opened,
+    fromMap: true,
     attacksLeft: 2,
     attacksPerAction: 2,
     live: () => ({

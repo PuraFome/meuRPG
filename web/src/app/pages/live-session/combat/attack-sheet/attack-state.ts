@@ -32,13 +32,21 @@ function initialStage(data: AttackSheetData): AttackStage {
  * The attack as the fight has it now: the options' own list, so a target out of it is gone. A legendary attack's creature
  * is not the one those options are of, so its list keeps what it opened with and follows who is beside whom.
  */
-function followAttack(stage: Signal<AttackStage>, data: AttackSheetData): Signal<LiveAttack> {
+function followAttack(
+  stage: Signal<AttackStage>,
+  sent: Signal<boolean>,
+  data: AttackSheetData,
+): Signal<LiveAttack> {
   const copy: DistanceList = { targets: data.targets, distances: data.distances ?? [] };
   if (data.legendary) {
-    return followDistances(copy, followLegendary(data).live);
+    const { live } = followLegendary(data);
+    return followDistances(copy, () => (sent() ? undefined : live?.()));
   }
   return linkedSignal<{ now: LiveAttack | null | undefined; open: boolean }, LiveAttack>({
-    source: () => ({ now: data.live?.(), open: stage() === 'target' || stage() === 'roll' }),
+    source: () => ({
+      now: data.live?.(),
+      open: !sent() && (stage() === 'target' || stage() === 'roll'),
+    }),
     computation: ({ now, open }, previous) => (open && now ? now : (previous?.value ?? copy)),
   });
 }
@@ -59,7 +67,9 @@ export class AttackState {
   readonly targetId: WritableSignal<string | null>;
   /** Without a map: the distance picked for the chosen target; `null` follows the one it opens on. */
   readonly distance = signal<AttackDistance | null>(null);
-  /** The targets, the distances that may be said and the counts, as the fight has them now; once rolled, as it rolled. */
+  /** A roll went out and was not refused: the server may have made it, so the sheet follows nothing. */
+  readonly sent = signal(false);
+  /** The targets, the distances that may be said and the counts, as the fight has them now; once sent, as they were. */
   readonly far: Signal<LiveAttack>;
   readonly typing = signal(false);
   /** Without a map: the attack put the two beside each other. */
@@ -70,6 +80,13 @@ export class AttackState {
   readonly lostFocus = signal(false);
   /** The refusal of two checks that spend one pool with a use for one: drawn under the checks, not at the top of the sheet. */
   readonly poolNotice = signal('');
+
+  /** Back to the list of targets: the next roll is another one, made with the list as it is now. */
+  toTargets(): void {
+    this.typing.set(false);
+    this.sent.set(false);
+    this.stage.set('target');
+  }
 
   /** Neither refusal holds any more (a check or the target changed). */
   clearRefusals(): void {
@@ -126,7 +143,7 @@ export class AttackState {
         : null,
     );
     this.pending = signal(data.resume?.pending ?? null);
-    this.far = followAttack(this.stage, data);
+    this.far = followAttack(this.stage, this.sent, data);
     this.second = new SecondChoice(
       this.pending,
       computed(() => data.state.encounter()),

@@ -4,8 +4,7 @@ import { isRevivify } from '../../../core/revivify/revivify-flow';
 import { openSheet, trackOpen } from '../../../shared/sheet/sheet-host';
 import { SummonSheet, type SummonSheetData } from '../../../shared/summon-sheet/summon-sheet';
 import type { AttackSheetData } from './attack-sheet/attack-sheet';
-import { attackSheetData } from './attack-sheet/attack-sheet-data';
-import { openAttackSheet } from './attack-sheet/open-attack-sheet';
+import { attackNow, openAttackSheet } from './attack-sheet/open-attack-sheet';
 import type { MasterAreaCastData } from './area-cast/master-area-cast-data';
 import {
   type CreatureActionOutcome,
@@ -59,6 +58,7 @@ export class CombatSheets {
   readonly inspirationHandled = new Set<string>();
   /** The summon options `GetSummonOptions` lists, as cast refs (the spell and the feature that grants it), read once for the character. */
   private summonSpells: Promise<ReadonlySet<string>> | null = null;
+  private readonly onHeld = (holdId: string) => void this.inspirationHandled.add(holdId);
   /** The sheets that answer a reaction window. */
   readonly reactions: ReactionSheets;
   /** The offer of an opportunity attack and the attack that answers it. */
@@ -88,39 +88,19 @@ export class CombatSheets {
 
   /** "Atacar": the attack sheet (Alvo, Rolar, Dano) for the character, a creature of theirs or the master's NPC. */
   attack(req: AttackOpen): void {
-    const e = this.ctx.encounter();
-    const attacker = req.who ?? this.ctx.own();
-    if (!e || !attacker) {
-      return;
-    }
-    const data = attackSheetData({
-      key: req.key,
-      campaignId: this.ctx.campaignId(),
-      encounter: e,
-      attacker,
-      options: req.who ? req.creatureOpts : this.ctx.options(),
-      diceMode: this.ctx.diceMode(),
-      preference: this.ctx.preference(),
-      state: this.ctx.state(),
-      master: this.ctx.isMaster(),
-      asReaction: req.asReaction ?? false,
-      useExtraAction: req.useExtraAction ?? false,
-      catchWindowId: req.catchWindowId ?? '',
-      resume: req.resume,
-      held: req.held,
-      live: liveOptionsOf(this.ctx, attacker.id, !!req.who),
-      reading: readingOptionsOf(this.ctx, attacker.id, !!req.who),
-      thrown: req.thrown,
-      legendary: req.legendary,
-      onHeld: (holdId) => this.inspirationHandled.add(holdId),
-    });
+    const data = attackNow(this.ctx, req, this.onHeld);
     if (!data) {
       return;
     }
     // The player's own attack on a turn: the target is tapped on the map first (C7-04); any other opens the sheet at once.
+    // The list read while the person picks is the one the sheet opens with.
     if (
       aimsOnMap(req) &&
-      this.ctx.target?.()?.attack(data, (target) => this.openAttack(req, data, target))
+      this.ctx
+        .target?.()
+        ?.attack(data, (target) =>
+          this.openAttack(req, attackNow(this.ctx, req, this.onHeld) ?? data, target),
+        )
     ) {
       return;
     }
@@ -129,7 +109,11 @@ export class CombatSheets {
 
   /** The attack sheet, at the roll when the target is already named. */
   private openAttack(req: AttackOpen, data: AttackSheetData, target: string | null): void {
-    const sheet = openAttackSheet(this.ctx, req, target ? { ...data, target } : data);
+    const sheet = openAttackSheet(
+      this.ctx,
+      req,
+      target ? { ...data, target, fromMap: true } : data,
+    );
     trackOpen(
       this.attackOpen,
       // The monk's throw back is part of the reaction's question, and a held roll's sheet is a question of its own.

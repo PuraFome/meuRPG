@@ -54,11 +54,13 @@ export function watchTarget(
 ): void {
   const opened = s.far();
   effect(() => {
-    const changed = s.far() !== opened;
+    // A target tapped on the map is checked against the list the sheet opens with too: it may be a newer one.
+    const changed = s.far() !== opened || !!s.data.fromMap;
     const gone = target();
     const lost = changed && s.stage() === 'roll' && !s.data.opportunity;
+    const read = !reading();
     untracked(() => {
-      if (lost && !reading() && (!gone || gone.blocked)) {
+      if (lost && read && (!gone || gone.blocked)) {
         back();
         s.targetId.set(null);
         s.error.set('O alvo escolhido não pode mais ser atacado. Escolha outro.');

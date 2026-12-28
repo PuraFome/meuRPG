@@ -437,8 +437,7 @@ export class AttackSheet {
   }
 
   protected change(): void {
-    this.s.typing.set(false);
-    this.s.stage.set('target');
+    this.s.toTargets();
     this.modes.drop();
   }
 

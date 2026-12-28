@@ -325,15 +325,16 @@ describe('AttackSheet: an open sheet follows the marks', () => {
     expect(s.chosen()).toBe('checkLonge');
   });
 
-  it('sends a new key once the choice changes under a lost answer', async () => {
+  it('keeps what it sent under a lost answer, so sending it again is the same roll', async () => {
     const s = live();
     s.api.rollAttack.mockRejectedValue(new Error('lost'));
     s.el.querySelector('.sheet__body')!.scrollTo = () => undefined;
     await s.roll();
     await s.mark(true);
-    await s.roll('Rolar 2d20 no app');
+    expect(s.el.querySelector('app-multi-roll')).toBeNull();
+    await s.roll();
     const [first, second] = s.api.rollAttack.mock.calls;
-    expect(second[6]).not.toBe(first[6]);
+    expect(second[6]).toBe(first[6]);
   });
 
   it('takes back a waiting request when the pair is marked', async () => {
