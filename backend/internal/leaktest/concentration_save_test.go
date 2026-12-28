@@ -206,11 +206,12 @@ func TestRN10_TheUndoOfAHiddenNPCsConcentrationSaveTellsThePlayersNothing(t *tes
 	w := newWorld(t)
 	w.withoutFog()
 	toren := w.combatant(w.toren)
-	e, enemy := w.addMonsterWithATotalOfItsOwn("monster:vampire-vampire", "Vampiro", true)
+	e, enemy := w.addMonsterWithATotalOfItsOwn("monster:vampire-vampire", "Vampiro", false)
 	w.placeForced(w.master, e.GetId(), placement{toren.GetId(), 12, 14}, placement{enemy.GetId(), 13, 14})
 	w.passTurnsTo(toren.GetId())
 	w.makeConcentrate(t, enemy.GetId())
-	w.banditsBlow(enemy, toren) // Toren's hit on it
+	w.banditsBlow(enemy, toren) // Toren's hit on it, while it is seen
+	must(w.master.combat.SetCombatantHidden(t.Context(), rq(&playv1.SetCombatantHiddenRequest{CampaignId: w.campaign, EncounterId: e.GetId(), CombatantId: enemy.GetId(), IdempotencyKey: newKey(), Hidden: true})))
 	win := windowOfKind(w.master, w, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE)
 	if win == nil {
 		t.Fatal("the damage asks no concentration save")

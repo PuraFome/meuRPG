@@ -179,6 +179,7 @@ var undoneSaves = []struct {
 		s := webScene(t)
 		f := favorFightOf(t, s.a, s.e)
 		f.give(t, s.a.pens)
+		s.a.execSQL(t, `UPDATE character_favor SET granted_by_user_id = NULL`) // the undo of a spent Inspiration names no giver
 		s.answer = func(t *testing.T) {
 			t.Helper()
 			s.a.h.roller.queue(1, 2)
@@ -210,6 +211,23 @@ var undoneSaves = []struct {
 		s.spent = func(t *testing.T) bool {
 			t.Helper()
 			return byLabel(t, a.get(t, a.ana), "Pensantus").GetInspirationDie() == nil
+		}
+		return s
+	}},
+	{"a reroll rule's use", func(t *testing.T) *answeredScene {
+		t.Helper()
+		r := d20RerollParty(t, true, d20RerollEffects("2", 2, "1"), "", "Pensantus")
+		e := r.castersFightNPCFirst(t)
+		r.concentrate(t, "Pensantus", webSpell)
+		s := struckScene(r.armed, e)
+		s.answer = func(t *testing.T) {
+			t.Helper()
+			res := s.send(t, r.ana, concentrationFace(2))
+			r.rolledAgain(t, r.ana, res.GetHeldRollOffer(), 3)
+		}
+		s.spent = func(t *testing.T) bool {
+			t.Helper()
+			return r.leftOf(t, r.pens, rerollUses) == 1
 		}
 		return s
 	}},
@@ -346,4 +364,53 @@ func TestAConcentrationSaveIsNotUndoneAfterTheSaversVitalsWereAdjusted(t *testin
 	s.a.correct(t, s.a.pens, hpIs(5))
 	err := s.a.undo(t, s.a.master, s.e, s.a.log(t, s.a.master, s.e).GetUndoableEventId())
 	wantBlockedBy(t, "the undo after an Ajustar", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_UNDO_TARGET_CHANGED)
+}
+
+// heldForTheSave is a turn that waits for the Goblin's save against Hold Person, which Pensantus concentrates on.
+func heldForTheSave(t *testing.T) (*armed, *playv1.Encounter, string) {
+	t.Helper()
+	a := newCasters(t)
+	e := a.passTo(t, a.holdTheGoblin(t), "Goblin")
+	if _, err := a.endTurnRaw(t, a.master, e, true); err != nil {
+		t.Fatalf("EndTurn() error = %v", err)
+	}
+	w := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
+	if w == nil {
+		t.Fatal("no saving throw window holds the turn")
+	}
+	return a, e, w.GetId()
+}
+
+// wantTurnPassedAndNothingToUndo requires that the Goblin's turn is over and no undo is offered.
+func wantTurnPassedAndNothingToUndo(t *testing.T, a *armed, e *playv1.Encounter) {
+	t.Helper()
+	if got := current(a.get(t, a.master)); got == "Goblin" || got == "" {
+		t.Fatalf("current = %q, want the next one: the case is not the one under test", got)
+	}
+	if got := a.log(t, a.master, e).GetUndoableEventId(); got != "" {
+		t.Errorf("the log offers the undo of %q after the turn passed, want none", got)
+	}
+}
+
+func TestASaveWhoseAnswerPassesTheTurnLeavesNothingToUndo(t *testing.T) {
+	t.Parallel()
+	a, e, goblins := heldForTheSave(t)
+	if _, err := a.askConcentration(t, a.master, e, "Pensantus", 10, newKey()); err != nil {
+		t.Fatalf("AskConcentrationSave() error = %v", err)
+	}
+	a.skipSave(t, e, goblins)
+	s := &answeredScene{a: a, e: e}
+	s.send(t, a.ana, concentrationFace(20))
+	wantTurnPassedAndNothingToUndo(t, a, e)
+}
+
+// The Goblin's turn waits for no one here by the row written by hand: the app opens a Rebuke's question by a damage, and
+// none lands while a turn waits.
+func TestAPassThatPassesTheTurnLeavesNothingToUndo(t *testing.T) {
+	t.Parallel()
+	a, e := reactorFight(t, pactWarlock)
+	passer, window := rebukeStrike(t, a, e, func() {})
+	a.execSQL(t, `UPDATE combatants SET turn_state = 'ended' WHERE id = $1`, a.id(t, "Goblin"))
+	a.mustAnswer(t, passer, e, window, passAnswer)
+	wantTurnPassedAndNothingToUndo(t, a, e)
 }

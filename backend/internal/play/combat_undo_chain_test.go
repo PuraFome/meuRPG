@@ -100,6 +100,8 @@ func TestLastActionChain(t *testing.T) {
 		{"an undoable kind of another combat closes the chain", []chainRow{{id: "x", kind: eventAttackRolled, enc: "other"}, under}, ""},
 		{"an undoable kind with no combat closes the chain", []chainRow{{id: "x", kind: eventAttackRolled}, under}, ""},
 		{"a kind an undo cannot take back closes the chain", []chainRow{{id: "x", kind: eventTurnEnded, enc: enc}, under}, ""},
+		{"a save whose change passed the turn closes the chain", []chainRow{{id: "x", kind: eventConcentrationSaveRolled, enc: enc, ev: actionEvent{HPKept: true}}, {id: "t", kind: eventTurnEnded}, under}, ""},
+		{"a pass whose change passed the turn closes the chain", []chainRow{{id: "x", kind: eventReactionDeclined, enc: enc}, {id: "t", kind: eventTurnEnded}, under}, ""},
 		{"a cover marked is passed over", []chainRow{{id: "x", kind: eventCoverSet, enc: enc}, under}, "act"},
 		{"a creature the master hid or showed is passed over", []chainRow{{id: "x", kind: eventCombatantHiddenSet, enc: enc}, under}, "act"},
 		{"a correction of the vitals is passed over", []chainRow{{id: "x", kind: eventCharacterVitalsAdjusted}, {id: "d", kind: eventDamageApplied, enc: enc, ev: actionEvent{HPKept: true}}}, "d"},
