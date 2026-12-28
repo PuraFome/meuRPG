@@ -129,11 +129,17 @@ On a player character's turn the master's "Turno" leads with that character's ca
 - The turn panel says "Surpreso", its Ação, Ação bônus and Reação are not available, and it has no movement ("Indisponível", with no "Levantar-se" and nothing to spend without a map).
 - "Agir por …" is disabled, with "Surpreso: não se move, não age e não reage até o fim do turno." under it. The mark is only changed before the combat begins, so the line names no place.
 
-A player's screen says only their own character's surprise: no walker, "Mover" or metres left, and no other creature is marked.
+- The joint turn card says "Surpreso" first in the line under the member's name.
+- The movement box of the turn card draws a dash, which a screen reader hears as "Indisponível".
+- Passing the turn of a surprised character asks nothing.
+
+A player's screen says the surprise of their own character and of their own creature, and marks no one else.
+Their map has no walker, "Mover" or metres left.
+The card of a surprised creature says why its "Mover" is off and offers no "Levantar-se".
 
 **The sheets of a fight** (attack, cast, table action, reaction and the rest, the player's and the master's, `shared/sheet/fight-sheets.ts`):
 
-- One closes when its fight ends or another fight is on screen, also with an answer on its way; the answer, when it arrives, opens nothing, and the result is in the log.
+- One closes when its fight ends or another fight is on screen, also with an answer on its way; the answer, when it arrives, opens nothing, throws no dice and does not change the fight on screen, and the result is in the log.
 - A change inside the same fight closes none.
 - The log, the XP and the highlights are not sheets of a turn and stay.
 
