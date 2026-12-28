@@ -62,10 +62,14 @@ func TestTheFirstDartsRolledTakeTheOptionOnce(t *testing.T) {
 					r.SpellOptions = o.ticked(t, g)
 				}).GetCast().GetPendingDamages()
 			}
+			// Two actions, two undos: the roll's first, then the cast's, which gives the use back.
 			g.undoes(t, "the darts at one target", func() {
 				p := cast(darts(g.armed, t, "Capitão Goblin", 3))
 				o.wantUses(t, g, 1)
-				g.rollRay(t, e, p[0].GetId(), append([]int{2, 2, 2}, o.face...), 9+o.add, true)
+				g.undoes(t, "the darts' roll", func() {
+					g.rollRay(t, e, p[0].GetId(), append([]int{2, 2, 2}, o.face...), 9+o.add, true)
+				})
+				o.wantUses(t, g, 1)
 			})
 			o.wantUses(t, g, 2)
 			p := cast(darts(g.armed, t, "Goblin", 1), darts(g.armed, t, "Capitão Goblin", 2))
@@ -115,14 +119,19 @@ func TestOnlyOneCreatureOfAWallTakesTheOptionAsItAppears(t *testing.T) {
 				g := newOptionTableOf(t, wallWizard, o.effects...)
 				e := g.optionFight(t)
 				g.stand(t, map[string][2]int32{"Capitão Goblin": tc.capitao, "Toren": {8, 9}, "Brisa": {7, 9}})
-				g.undoes(t, "the wall", func() {
-					g.castWallOfFire(t, e, o)
-					o.wantUses(t, g, 1)
-					if got := g.lost(t); got != tc.damage+o.add {
-						t.Errorf("hit points lost = %d, want %d: the option once", got, tc.damage+o.add)
-					}
-				})
+				g.castWallOfFire(t, e, o)
+				o.wantUses(t, g, 1)
+				if got := g.lost(t); got != tc.damage+o.add {
+					t.Errorf("hit points lost = %d, want %d: the option once", got, tc.damage+o.add)
+				}
+				// The undo of the cast gives back what it spent; the damage the area did is no part of it.
+				if err := g.undo(t, g.master, e, g.log(t, g.master, e).GetUndoableEventId()); err != nil {
+					t.Fatalf("UndoLastAction() error = %v", err)
+				}
 				o.wantUses(t, g, 2)
+				if got := usedSlots(g.vitals(t, g.pens), 4); got != 0 {
+					t.Errorf("slots used = %d, want 0", got)
+				}
 			})
 		}
 	}
