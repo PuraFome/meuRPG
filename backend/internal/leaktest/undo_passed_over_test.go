@@ -15,6 +15,7 @@ func TestAnUndoPastAHiddenCreatureShowsThePlayersNothingOfIt(t *testing.T) {
 	name := w.secrets.public("undo-hidden-name")
 	hound := w.monsterOnTurn("monster:hell-hound", name, false)
 	m, e := w.master, w.encounter.GetId()
+	w.seenByAna(hound) // before the damage, which stays the last action
 	must(m.combat.AdjustCombatantHitPoints(t.Context(), rq(&playv1.AdjustCombatantHitPointsRequest{
 		CampaignId: w.campaign, EncounterId: e, CombatantId: hound.GetId(), IdempotencyKey: newKey(),
 		Change: &playv1.AdjustCombatantHitPointsRequest_Damage{Damage: 1},

@@ -1,6 +1,7 @@
 package play
 
 import (
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -177,8 +178,68 @@ func TestACorrectionThatEndsTheEffectsOfAConcentrationClosesTheRoad(t *testing.T
 	}
 }
 
-// A correction that takes the beast to 0 ends the form: the undo of entering it is refused, and the undo of another
-// action leaves the druid in its own shape.
+// A failed death save writes no hit points. After an "Ajustar" that gives them, its undo leaves the death saves as the
+// correction did.
+func TestUndoOfADeathSaveAfterACorrectionThatGaveHitPoints(t *testing.T) {
+	t.Parallel()
+	a := newCasters(t)
+	e := a.castersFight(t, 1)
+	a.passTo(t, e, "Toren")
+	a.correct(t, a.toren, hpIs(0))
+	if _, err := a.endTurn(t, a.master, e, true); err != nil {
+		t.Fatalf("EndTurn() error = %v", err)
+	}
+	a.passTo(t, e, "Toren")
+	withCounts(t, a, 0, 1)
+	if _, err := a.deathSave(t, a.caio, e, "Toren", deathFace(5)); err != nil {
+		t.Fatalf("RollDeathSave(5) error = %v", err)
+	}
+	wantTally(t, a, "Toren", deathTally{failures: 2})
+	last := lastUndoable(t, a)
+	a.correct(t, a.toren, hpIs(5))
+	a.wantUndone(t, e, last)
+	wantTally(t, a, "Toren", deathTally{hp: 5})
+}
+
+// The same with a damage taken at 0 hit points.
+func TestUndoOfADamageAtZeroAfterACorrectionThatGaveHitPoints(t *testing.T) {
+	t.Parallel()
+	a, e, id := zeroHPHit(t, false, 0, 0)
+	withCounts(t, a, 0, 1)
+	zeroHPApply(t, a, e, id, 4)
+	wantTally(t, a, "Toren", deathTally{failures: 2})
+	last := lastUndoable(t, a)
+	a.correct(t, a.toren, hpIs(5))
+	a.wantUndone(t, e, last)
+	wantTally(t, a, "Toren", deathTally{hp: 5})
+}
+
+// A cast that replaced the caster's concentration, then an "Ajustar" to 0: the undo would leave him concentrating at 0.
+func TestUndoIsRefusedWhenItWouldGiveAConcentrationToACharacterAtZero(t *testing.T) {
+	t.Parallel()
+	a := newCasters(t)
+	e := a.castersFight(t, 1)
+	a.concentrate(t, "Pensantus", webSpell)
+	a.h.roller.queue(20) // the Goblin saves: the new spell has no effect to end
+	a.mustCast(t, a.ana, e, "Pensantus", holdPerson, slotOfLevel(2), a.at(t, "Goblin"), noCastRoll)
+	last := lastUndoable(t, a)
+	a.correct(t, a.pens, hpIs(0))
+	err := a.undo(t, a.master, e, last)
+	wantCode(t, "UndoLastAction after the correction", err, connect.CodeFailedPrecondition)
+	b := blockedOf(t, err)
+	if b.GetReason() != playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_UNDO_TARGET_CHANGED || !slices.Equal(b.GetCombatantIds(), []string{a.id(t, "Pensantus")}) {
+		t.Errorf("refusal = %v %v, want UNDO_TARGET_CHANGED naming Pensantus", b.GetReason(), b.GetCombatantIds())
+	}
+	if got := a.concentrationAs(t, a.master, "Pensantus"); got != "" {
+		t.Errorf("Pensantus concentrates on %q after the refused undo, want none", got)
+	}
+	if got := usedSlots(a.vitals(t, a.pens), 2); got != 1 {
+		t.Errorf("slots used after the refused undo = %d, want 1: nothing is written", got)
+	}
+}
+
+// A correction that takes the beast to 0 ends the form. Entering it kept no hit points, so the correction closes the
+// road to that action; the undo of a later one leaves the druid in its own shape.
 func TestUndoAfterACorrectionEndedABeastForm(t *testing.T) {
 	t.Parallel()
 	beastToZero := func(r *playv1.AdjustCharacterVitalsRequest) { r.WildShapeHitPointsCurrent = new(int32(0)) }
@@ -189,11 +250,10 @@ func TestUndoAfterACorrectionEndedABeastForm(t *testing.T) {
 		s.mustAssume(t, s.bia, s.bri, wolfKey)
 		last := s.log(t, s.master, e).GetUndoableEventId()
 		s.correct(t, s.bri, beastToZero)
-		err := s.undo(t, s.master, e, last)
-		wantCode(t, "UndoLastAction after the form ended", err, connect.CodeFailedPrecondition)
-		if b := blockedOf(t, err); b.GetReason() != playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_UNDO_TARGET_CHANGED {
-			t.Errorf("reason = %v, want UNDO_TARGET_CHANGED", b.GetReason())
+		if got := s.log(t, s.master, e).GetUndoableEventId(); got != "" {
+			t.Errorf("undoable event = %q after the correction, want none", got)
 		}
+		wantEncounterBlocked(t, s.undo(t, s.master, e, last), blockedNothingToUndo)
 	})
 	t.Run("another action", func(t *testing.T) {
 		t.Parallel()
