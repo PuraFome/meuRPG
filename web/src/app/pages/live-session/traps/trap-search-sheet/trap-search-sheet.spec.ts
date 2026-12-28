@@ -14,6 +14,8 @@ import { SearchForTrapsResponseSchema } from '../../../../../gen/meurpg/play/v1/
 import { heldAnswer, heldDie } from '../../../../core/held-rolls/held-roll-testing';
 import { ResourceClient } from '../../../../core/resources/resources-client';
 import { TrapsClient } from '../../../../core/traps/traps-client';
+import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
+import { FightSheets } from '../../../../shared/sheet/fight-sheets';
 import { TrapSearchSheet, type TrapSearchData } from './trap-search-sheet';
 
 const roll = (face: number, total: number) => ({
@@ -35,6 +37,7 @@ describe('TrapSearchSheet', () => {
   function setup(
     responses: (unknown | Error)[],
     listed?: ReturnType<typeof create<typeof MapPointSchema>>[],
+    inCombat = false,
   ) {
     const sent: unknown[] = [];
     const keys: string[] = [];
@@ -81,7 +84,7 @@ describe('TrapSearchSheet', () => {
         refresh: async () => undefined,
         points: () => listed ?? [found],
       } as unknown as TrapSearchData['state'],
-      inCombat: false,
+      inCombat,
     };
     TestBed.configureTestingModule({
       providers: [
@@ -91,14 +94,30 @@ describe('TrapSearchSheet', () => {
         { provide: MatDialogRef, useValue: { close: vi.fn() } },
       ],
     });
+    if (inCombat) {
+      TestBed.inject(FightSheets).show('enc');
+    }
+    const play = vi.spyOn(TestBed.inject(RollAnimator), 'play');
     const fixture = TestBed.createComponent(TrapSearchSheet);
     fixture.detectChanges();
     const roller = fixture.componentInstance as unknown as {
       rollWith(d: unknown): Promise<void>;
       pick(s: string): void;
     };
-    return { fixture, el: fixture.nativeElement as HTMLElement, sent, keys, extras, roller };
+    return { fixture, el: fixture.nativeElement as HTMLElement, sent, keys, extras, roller, play };
   }
+
+  it.each([
+    ['its own fight', 'enc', 1],
+    ['another fight', 'fight-2', 0],
+  ])('in a fight, an answer that arrives in %s (#2012)', async (_, onScreen, throws) => {
+    const answer = create(SearchForTrapsResponseSchema, { roll: roll(12, 20) });
+    const { roller, play } = setup([answer], undefined, true);
+    const sent = roller.rollWith({ inApp: true });
+    TestBed.inject(FightSheets).show(onScreen);
+    await sent;
+    expect(play).toHaveBeenCalledTimes(throws);
+  });
 
   it('offers Percepção and Investigação with the bonus, the helper line and the three steps', () => {
     const { el } = setup([]);

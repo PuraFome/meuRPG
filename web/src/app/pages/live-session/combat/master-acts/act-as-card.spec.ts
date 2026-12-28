@@ -33,6 +33,20 @@ describe('ActAsCard', () => {
   });
 });
 
+describe('ActAsCard of a surprised character', () => {
+  it('does not tell the master to play the turn beside a button that is off (#1901)', () => {
+    const fixture = TestBed.createComponent(ActAsCard);
+    fixture.componentRef.setInput('who', combatant({ id: 'p', label: 'Pensantus' }));
+    fixture.componentRef.setInput('title', 'Vez do Pensantus');
+    fixture.componentRef.setInput('surprised', true);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.card__act')!.hasAttribute('disabled')).toBe(true);
+    expect(el.textContent).toContain('Esperando Pensantus.');
+    expect(el.textContent).not.toContain('Se o jogador não estiver');
+  });
+});
+
 describe('ActAsCard under a floor', () => {
   it('shows the floor, with the shield not added to it', () => {
     const fixture = TestBed.createComponent(ActAsCard);

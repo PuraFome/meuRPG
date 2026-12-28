@@ -187,6 +187,13 @@ describe('the master reads what an area did at the change of turn (#1977)', () =
     expect(m.notice()).toBe('');
   });
 
+  it('takes a turn held for a save, with nobody on turn, for no turn: the end line is told once', async () => {
+    const m = await mount();
+    await m.tell(turn('', 1, 2), []);
+    await m.tell(turn('g', 1, 3), [fell]);
+    expect(m.notice().split(SKELETON)).toHaveLength(2);
+  });
+
   it("never shows on a player's page", async () => {
     const m = await mount(false);
     await m.tell(turn('g', 1, 2), [stood, fell]);
