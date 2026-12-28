@@ -146,9 +146,13 @@ describe('CombatView: what stands under the creature’s card waits for the firs
     expect(t.off(FIRE)).toBe(false);
   });
 
-  it('is free when reading them fails', async () => {
+  it('stays off while the read fails, and is free when it is read at last', async () => {
     const t = await held();
     await t.fail();
+    expect(t.off(FIRE)).toBe(true);
+    t.state.logTick.update((n) => n + 1);
+    await settle(t.fixture, 2);
+    await t.answer();
     expect(t.off(FIRE)).toBe(false);
   });
 

@@ -297,3 +297,49 @@ describe('EndPart: the attacks of the action still to make', () => {
     },
   );
 });
+
+describe('EndPart: a confirmation made while the options are read', () => {
+  function asking() {
+    const fixture = TestBed.createComponent(EndPart);
+    let ended = 0;
+    fixture.componentInstance.endPart.subscribe(() => ended++);
+    fixture.componentRef.setInput('left', 'Ação');
+    fixture.componentRef.setInput('turn', '2:a');
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    el.querySelector('button')!.click();
+    fixture.detectChanges();
+    fixture.componentRef.setInput('settling', true);
+    fixture.detectChanges();
+    const go = () => el.querySelector<HTMLButtonElement>('.btn--go');
+    go()!.click();
+    fixture.detectChanges();
+    const set = (name: string, value: unknown) => {
+      fixture.componentRef.setInput(name, value);
+      fixture.detectChanges();
+    };
+    return { go, set, el, fixture, ended: () => ended };
+  }
+
+  it('ends the part once they are read, saying it waits until then', () => {
+    const t = asking();
+    expect(t.ended()).toBe(0);
+    expect(t.go()!.getAttribute('aria-busy')).toBe('true');
+    t.set('settling', false);
+    expect(t.ended()).toBe(1);
+  });
+
+  it('is taken back by "Voltar"', () => {
+    const t = asking();
+    t.el.querySelector<HTMLButtonElement>('.btn--back')!.click();
+    t.set('settling', false);
+    expect(t.ended()).toBe(0);
+  });
+
+  it('does not outlive the turn it was made in', () => {
+    const t = asking();
+    t.set('turn', '3:a');
+    t.set('settling', false);
+    expect(t.ended()).toBe(0);
+  });
+});

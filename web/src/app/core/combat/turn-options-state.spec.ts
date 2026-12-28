@@ -32,6 +32,7 @@ describe('TurnOptionsState', () => {
     );
     await state.load(api([Promise.reject(new Error('down'))]), 'c', 'e', 'x');
     expect(state.data()?.yourTurn).toBe(true);
+    expect(state.settling()).toBe(true);
     state.clear();
     expect(state.data()).toBeNull();
   });
@@ -82,13 +83,83 @@ describe('TurnOptionsState', () => {
     expect(state.settling()).toBe(false);
   });
 
-  it('does not stay settling after a question fails', async () => {
+  it('drops the options of the turn that ended while this turn’s come', async () => {
     const state = new TurnOptionsState();
-    await state.load(api([Promise.reject(new Error('down'))]), 'c', 'e', 'x');
-    expect(state.settling()).toBe(false);
+    const old = { yourTurn: false, pendingDamages: [] } as unknown as GetTurnOptionsResponse;
+    await state.load(api([Promise.resolve(old)]), 'c', 'e', 'x', 1, '1:a');
+    void state.load(api([new Promise<GetTurnOptionsResponse>(() => {})]), 'c', 'e', 'x', 2, '1:x');
+    expect(state.data()).toBeNull();
+    expect(state.awaiting()).toBe(true);
   });
 
-  it('awaits the first answer for a combatant, not a new read of it, nor one that failed', async () => {
+  it('keeps the rows of the same turn while they are read again', async () => {
+    const state = new TurnOptionsState();
+    const old = { yourTurn: true } as GetTurnOptionsResponse;
+    await state.load(api([Promise.resolve(old)]), 'c', 'e', 'x', 1, '1:x');
+    void state.load(api([new Promise<GetTurnOptionsResponse>(() => {})]), 'c', 'e', 'x', 2, '1:x');
+    expect(state.data()).toBe(old);
+    expect(state.settling()).toBe(true);
+    state.clear();
+  });
+
+  describe('a read that failed', () => {
+    beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+    afterEach(() => vi.useRealTimers());
+
+    const down = () => Promise.reject(new Error('down'));
+    const good = () => Promise.resolve({ yourTurn: true } as GetTurnOptionsResponse);
+    function scripted(script: (() => Promise<GetTurnOptionsResponse>)[]) {
+      const turnOptions = vi.fn(() => (script.shift() ?? down)());
+      return { turnOptions, client: fakeCombatClient({ turnOptions }) };
+    }
+
+    it('stays loading and is asked again after a wait that grows to 30 s', async () => {
+      const state = new TurnOptionsState();
+      const t = scripted([]);
+      await state.load(t.client, 'c', 'e', 'x');
+      expect(state.settling()).toBe(true);
+      expect(state.awaiting()).toBe(true);
+      for (const [wait, calls] of [[1000, 2], [2000, 3], [4000, 4], [8000, 5], [16000, 6], [30000, 7], [30000, 8]]) {
+        await vi.advanceTimersByTimeAsync(wait - 1);
+        expect(t.turnOptions).toHaveBeenCalledTimes(calls - 1);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(t.turnOptions).toHaveBeenCalledTimes(calls);
+      }
+      state.clear();
+    });
+
+    it('settles once an answer comes', async () => {
+      const state = new TurnOptionsState();
+      const t = scripted([down, good]);
+      await state.load(t.client, 'c', 'e', 'x');
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(state.data()?.yourTurn).toBe(true);
+      expect(state.settling()).toBe(false);
+    });
+
+    it('is asked at once when the connection returns', async () => {
+      const state = new TurnOptionsState();
+      const t = scripted([down, good]);
+      await state.load(t.client, 'c', 'e', 'x');
+      state.retry();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(state.data()?.yourTurn).toBe(true);
+      state.retry();
+      expect(t.turnOptions).toHaveBeenCalledTimes(2);
+    });
+
+    it('is not asked again after a clear', async () => {
+      const state = new TurnOptionsState();
+      const t = scripted([]);
+      await state.load(t.client, 'c', 'e', 'x');
+      state.clear();
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(t.turnOptions).toHaveBeenCalledTimes(1);
+      expect(state.settling()).toBe(false);
+    });
+  });
+
+  it('awaits the first answer for a combatant, not a new read of it, and still when it failed', async () => {
     const state = new TurnOptionsState();
     expect(state.awaiting()).toBe(false);
     const answer = () => Promise.resolve({ yourTurn: true } as GetTurnOptionsResponse);
@@ -102,7 +173,7 @@ describe('TurnOptionsState', () => {
     const next = state.load(api([Promise.reject(new Error('down'))]), 'c', 'e', 'B');
     expect(state.awaiting()).toBe(true);
     await next;
-    expect(state.awaiting()).toBe(false);
+    expect(state.awaiting()).toBe(true);
     void state.load(api([answer()]), 'c', 'e', 'C');
     state.clear();
     expect(state.awaiting()).toBe(false);

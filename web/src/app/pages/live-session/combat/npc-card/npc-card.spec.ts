@@ -1305,3 +1305,32 @@ describe('NpcCard: an NPC squeezed (#973)', () => {
     expect(closed()).toBe('Toren Espremido');
   });
 });
+
+describe('NpcCard: the attacks while the options are not here', () => {
+  function card(options: unknown): string {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [{ provide: CombatClient, useValue: fakeCombatClient({}) }],
+    });
+    const fixture = TestBed.createComponent(NpcCard);
+    const who = combatant({ id: 'npc', label: 'Goblin' });
+    fixture.componentRef.setInput('campaignId', 'c');
+    fixture.componentRef.setInput('encounter', encounter({ combatants: [who] }));
+    fixture.componentRef.setInput('subject', who);
+    const state = new CombatState();
+    fixture.componentRef.setInput('state', state);
+    fixture.componentRef.setInput('options', options);
+    fixture.detectChanges();
+    return (fixture.nativeElement as HTMLElement).textContent!;
+  }
+
+  it('says it is reading them', () => {
+    expect(card(null)).toContain('Lendo os ataques…');
+    expect(card(null)).not.toContain('não tem ataques');
+  });
+
+  it('says there is none once the answer has none', () => {
+    const text = card({ options: { attacks: [] }, attackTargets: [], pendingDamages: [] });
+    expect(text).toContain('Este combatente não tem ataques na ficha.');
+  });
+});
