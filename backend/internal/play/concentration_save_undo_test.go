@@ -72,6 +72,10 @@ func undoneSave(t *testing.T, build func(t *testing.T) *answeredScene) {
 	if !s.spent(t) {
 		t.Fatal("the answer ended or spent nothing")
 	}
+	saveLine := []playv1.CombatLogKind{playv1.CombatLogKind_COMBAT_LOG_KIND_REACTION_WINDOW}
+	if got := offeredLines(t, s.a, s.a.master, s.e); !slices.Equal(got, saveLine) {
+		t.Errorf("lines offering the undo of the answer = %v, want the save's own", got)
+	}
 	s.a.undoLast(t, s.e)
 	if s.spent(t) {
 		t.Error("after the undo of the answer what it ended or spent is still gone")
