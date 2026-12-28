@@ -27,8 +27,8 @@ import (
 // the same id in one transaction, so there is never a copy of it. A round is 6 seconds
 // (SRD 5.1, "The Order of Combat"), in a combat and out of it.
 
-// backedByCharacter says the combatant is a character (a player's, or an NPC with a sheet):
-// its effects outlive the combat. A monster and a creature are the combat's alone.
+// backedByCharacter says the combatant is a character (a player's, or an NPC with a sheet, a bestiary monster's and a
+// copy's included). Whose effects outlive the combat is keepersOf's answer.
 func backedByCharacter(a playdb.Combatant) bool {
 	return a.CharacterID != "" && !isCreature(a) && (a.Kind == kindPlayer || a.Kind == kindNPC)
 }
@@ -214,8 +214,8 @@ func (s *Service) endCharacterEffectsOfCast(ctx context.Context, c *combatTx, ca
 }
 
 // endUnheldConcentrations ends what a concentration left on the characters when no running cast holds it any more
-// (SRD 5.1, "Concentration"): a monster's or a creature's, for which no cast outlives the fight. With a combat open it
-// ends nothing: a character that left it may be held by a caster that fights on.
+// (SRD 5.1, "Concentration"): a monster's or a copy's, for which no cast outlives the fight. What the master added by
+// hand with no caster stays. With a combat open it ends nothing: who left it may be held by a caster that fights on.
 func (s *Service) endUnheldConcentrations(ctx context.Context, c *combatTx) error {
 	if _, err := c.q.GetOpenEncounter(ctx, c.session.ID); !errors.Is(err, pgx.ErrNoRows) {
 		return err

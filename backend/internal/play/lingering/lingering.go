@@ -3,7 +3,6 @@
 package lingering
 
 import (
-	"math"
 	"slices"
 
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -126,29 +125,6 @@ func Left(held []Holder, round int32, spellSeconds int, cast Cast) Time {
 type Time struct {
 	Seconds *int32
 	Over    bool
-}
-
-// rank orders times: none left, then a counted time, then one with nothing to count.
-func (t Time) rank() int64 {
-	switch {
-	case t.Over:
-		return 0
-	case t.Seconds == nil:
-		return math.MaxInt64
-	}
-	return int64(*t.Seconds)
-}
-
-// Longest is the place of the time that lasts the longest, the first of equals. An NPC's copies share one character, which
-// concentrates on one spell out of a combat: this picks the copy whose cast goes on.
-func Longest(times []Time) int {
-	best := 0
-	for i, t := range times {
-		if t.rank() > times[best].rank() {
-			best = i
-		}
-	}
-	return best
 }
 
 // MayRead says a player is among those a cast is read by; nil names nobody and keeps nobody out.

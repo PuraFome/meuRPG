@@ -28,7 +28,7 @@ var (
 	// longDurationRe reads a length of time as the SRD ("1 hour") or a trap of the master's ("1 hora") writes it.
 	longDurationRe = regexp.MustCompile(`(?i)\b(\d+) *(minuto|minute|hora|hour|dia|day)s?\b`)
 	// onlyACureRe reads an end that nothing but a cure brings, in the SRD's words or a trap's.
-	onlyACureRe = regexp.MustCompile(`(?i)\buntil (?:the disease is cured|freed by|magic)\b|\blasts until it is removed\b|\baté (?:ser )?(?:curad|removid)`)
+	onlyACureRe = regexp.MustCompile(`(?i)\buntil (?:the disease is cured|(?:it is )?cured|the curse is removed|freed by|magic)\b|\blasts until it is removed\b|\bser curad|\baté (?:ser )?(?:curad|removid)`)
 )
 
 // Outlasts says whether the text of a condition's end, a length of time or the words for it, lasts past any fight

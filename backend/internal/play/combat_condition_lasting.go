@@ -50,7 +50,7 @@ func noteTrapLasting(ctx context.Context, c *combatTx, effect *rulesv1.TrapEffec
 }
 
 // keepLastingConditions gives the character of a combatant that keeps its effects one effect for each condition it has
-// that outlives the fight, unless it has one of that condition already. The master ends it: nothing counts its time.
+// that outlives the fight, unless it has one of that condition with no clock already. The master ends it.
 func (s *Service) keepLastingConditions(ctx context.Context, c *combatTx, who playdb.Combatant) error {
 	sources := readConditionSources(who.ConditionSources)
 	keys := slices.DeleteFunc(manualConditions(who), func(k string) bool {
@@ -64,7 +64,7 @@ func (s *Service) keepLastingConditions(ctx context.Context, c *combatTx, who pl
 		return fmt.Errorf("list the effects: %w", err)
 	}
 	for _, key := range keys {
-		if slices.ContainsFunc(has, func(e playdb.CharacterEffect) bool { return e.SourceKey == key }) {
+		if slices.ContainsFunc(has, func(e playdb.CharacterEffect) bool { return e.SourceKey == key && e.SecondsLeft == nil }) {
 			continue
 		}
 		plan, err := s.planCharEffect(ctx, c, charEffectInput{}, &playv1.AddCharacterEffectRequest{CatalogKey: key})

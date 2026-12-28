@@ -21,9 +21,16 @@ func writeConditions(ctx context.Context, c *combatTx, who *playdb.Combatant, li
 	if err := c.q.SetCombatantConditions(ctx, playdb.SetCombatantConditionsParams{ID: who.ID, Conditions: nonNil(list), OwnConditions: own}); err != nil {
 		return fmt.Errorf("set the conditions: %w", err)
 	}
+	had := who.Conditions
 	who.Conditions, who.OwnConditions = list, own
-	// A condition that left has no source any more.
-	kept := slices.DeleteFunc(readConditionSources(who.ConditionSources), func(cs conditionSource) bool { return !slices.Contains(list, cs.Condition) })
+	// A condition that left has no source any more. The note that it lasts (RN-39) stays, so that an undo brings both
+	// back, until the condition is given afresh.
+	kept := slices.DeleteFunc(readConditionSources(who.ConditionSources), func(cs conditionSource) bool {
+		if cs.Lasts {
+			return slices.Contains(given, cs.Condition) && !slices.Contains(had, cs.Condition)
+		}
+		return !slices.Contains(list, cs.Condition)
+	})
 	if len(kept) == len(readConditionSources(who.ConditionSources)) {
 		return nil
 	}

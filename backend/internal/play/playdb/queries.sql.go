@@ -2579,7 +2579,10 @@ WITH changed AS (
     DELETE FROM character_effects AS e WHERE e.campaign_id = $1 AND e.concentration AND NOT EXISTS (
         SELECT 1 FROM spell_casts AS s
         WHERE s.campaign_id = e.campaign_id AND s.id = e.group_id AND s.status = 'active' AND s.concentrating
-    ) RETURNING id, campaign_id, character_id, source_character_id, group_id, source_key, source_kind, concentration, condition_keys, modifiers, duration_kind, seconds_left, end_save_ability, start_save_ability, save_dc, on_fail_effect, follows_key, trigger_dice, trigger_damage_type, trigger_max_triggers, triggers_fired, player_visible, audience, player_label, created_at
+    ) AND (e.source_character_id IS NOT NULL OR EXISTS (
+        SELECT 1 FROM game_sessions AS g JOIN session_events AS v ON v.game_session_id = g.id
+        WHERE g.campaign_id = $1 AND v.kind = 'spell_cast' AND v.payload->>'cast_id' = e.group_id::TEXT
+    )) RETURNING id, campaign_id, character_id, source_character_id, group_id, source_key, source_kind, concentration, condition_keys, modifiers, duration_kind, seconds_left, end_save_ability, start_save_ability, save_dc, on_fail_effect, follows_key, trigger_dice, trigger_damage_type, trigger_max_triggers, triggers_fired, player_visible, audience, player_label, created_at
 )
 SELECT id, campaign_id, character_id, source_character_id, group_id, source_key, source_kind, concentration, condition_keys, modifiers, duration_kind, seconds_left, end_save_ability, start_save_ability, save_dc, on_fail_effect, follows_key, trigger_dice, trigger_damage_type, trigger_max_triggers, triggers_fired, player_visible, audience, player_label, created_at FROM changed ORDER BY created_at, id
 `
@@ -2612,7 +2615,8 @@ type DeleteUnheldConcentrationEffectsRow struct {
 	CreatedAt          time.Time
 }
 
-// The effects of a concentration that no running cast holds any more. Oldest first.
+// The effects of a concentration that no running cast holds any more. One with no caster goes only if a cast made it:
+// the history has its event, which what the master added by hand has not. Oldest first.
 func (q *Queries) DeleteUnheldConcentrationEffects(ctx context.Context, campaignID string) ([]DeleteUnheldConcentrationEffectsRow, error) {
 	rows, err := q.db.Query(ctx, deleteUnheldConcentrationEffects, campaignID)
 	if err != nil {
@@ -4616,6 +4620,29 @@ func (q *Queries) GetTrapDamageBySettleKey(ctx context.Context, settleKey *strin
 		&i.SettleHash,
 	)
 	return i, err
+}
+
+const groupConcentrationEffects = `-- name: GroupConcentrationEffects :exec
+UPDATE character_effects SET group_id = $1
+WHERE campaign_id = $2 AND source_character_id = $3::UUID AND source_key = $4 AND concentration
+`
+
+type GroupConcentrationEffectsParams struct {
+	GroupID    string
+	CampaignID string
+	CasterID   string
+	SourceKey  string
+}
+
+// What one concentration of a caster holds, under the one cast that keeps it.
+func (q *Queries) GroupConcentrationEffects(ctx context.Context, arg GroupConcentrationEffectsParams) error {
+	_, err := q.db.Exec(ctx, groupConcentrationEffects,
+		arg.GroupID,
+		arg.CampaignID,
+		arg.CasterID,
+		arg.SourceKey,
+	)
+	return err
 }
 
 const hasAskedCut = `-- name: HasAskedCut :one
