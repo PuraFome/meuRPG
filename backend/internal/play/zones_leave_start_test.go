@@ -453,3 +453,22 @@ func TestWebStartSaveAndTheUndo(t *testing.T) {
 		c.wantNotCaught(t, "Goblin")
 	})
 }
+
+// A creature the web already holds is not asked again at the start of its turn, and another web asks its own.
+func TestWebStartSaveIsNotAskedOfACreatureTheWebHolds(t *testing.T) {
+	t.Parallel()
+	c := goblinStart(t)
+	c.h.roller.queue(1)
+	c.answerStart(t, c.master, effectSaveInApp)
+	c.wantWebbed(t, "Goblin", true)
+	c.toStartOf(t, "Goblin")
+	if w := c.windowOf(t, c.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE); w != nil {
+		t.Fatalf("the held goblin is asked again: %v", w)
+	}
+	if n := c.count(t, `SELECT count(*) FROM combatant_states WHERE source_key = 'effect:web-restrained' AND combatant_id = $1`, c.id(t, "Goblin")); n != 1 {
+		t.Errorf("effects that restrain the goblin = %d, want 1", n)
+	}
+	c.catalogEffect(t, c.get(t, c.master), webKey, "Goblin", "Ogro")
+	c.toStartOf(t, "Goblin")
+	c.startSave(t, c.master)
+}
