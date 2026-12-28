@@ -363,3 +363,54 @@ function pickMode(s: ReturnType<typeof setup>, mode: string): void {
   reason.dispatchEvent(new Event('input'));
   s.fixture.detectChanges();
 }
+
+describe('AttackSheet: a second tap on what took the list’s place', () => {
+  /** A mouse or a finger on the row: the press, then the click. */
+  const tapTarget = (s: ReturnType<typeof setup>) => {
+    const input = s.el.querySelector<HTMLInputElement>('.target input')!;
+    input.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    input.click();
+    s.fixture.detectChanges();
+  };
+  /** A click with its place in the gesture: 1 is a new tap, 2 the second one, 0 a key or a screen reader. */
+  const press = (s: ReturnType<typeof setup>, el: Element, detail: number) => {
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail }));
+    s.fixture.detectChanges();
+  };
+  const far = (s: ReturnType<typeof setup>) =>
+    Array.from(s.el.querySelectorAll('app-distance-row [role="radio"]')).find((r) =>
+      flat(r).includes('Longe'),
+    )!;
+
+  it('presses nothing after a pointer pick', () => {
+    const s = setup();
+    tapTarget(s);
+    press(s, far(s), 2);
+    press(s, far(s), 3);
+    expect(s.chosen()).toBe('checkAo alcance');
+    press(s, s.button('Rolar no app'), 2);
+    expect(s.api.rollAttack).not.toHaveBeenCalled();
+  });
+
+  it('counts a key or a screen reader press at once', () => {
+    const s = setup();
+    tapTarget(s);
+    press(s, far(s), 0);
+    expect(s.chosen()).toBe('checkLonge');
+  });
+
+  it('counts every click once a new tap began', () => {
+    const s = setup();
+    tapTarget(s);
+    press(s, s.el.querySelector('.sheet__body')!, 1);
+    press(s, far(s), 2);
+    expect(s.chosen()).toBe('checkLonge');
+  });
+
+  it('holds nothing back after a pick by the keyboard', () => {
+    const s = setup();
+    s.choose();
+    press(s, far(s), 2);
+    expect(s.chosen()).toBe('checkLonge');
+  });
+});
