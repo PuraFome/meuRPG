@@ -174,6 +174,11 @@ function setup(opts: {
     switch (name) {
       case 'log':
         return async () => ({ rounds: [], undoableEventId: '' });
+      case 'endTurn':
+        return async () => {
+          taken.push('endTurn');
+          return state.encounter();
+        };
       case 'turnOptions':
         return async () => options;
       case 'takeAction':
@@ -448,6 +453,7 @@ describe('CombatView, the contests of the player (W7-X)', () => {
     next.click();
     await settle(players.fixture);
     expect(textOf(players.el)).not.toContain('ainda não agiu');
+    expect(players.taken).toEqual(['endTurn']);
     const rows = [...players.el.querySelectorAll<HTMLElement>('app-order-list li.row')];
     expect(rows.map((r) => textOf(r).includes('Surpreso'))).toEqual([true, true, false]);
 

@@ -1,5 +1,14 @@
 import { noticeOpenedDoors } from './door-notice';
-import { TemplateRef, computed, effect, input, output, signal, Directive } from '@angular/core';
+import {
+  TemplateRef,
+  computed,
+  inject,
+  effect,
+  input,
+  output,
+  signal,
+  Directive,
+} from '@angular/core';
 import {
   CombatLogKind,
   CombatantSide,
@@ -46,6 +55,7 @@ import { heldWait, revealWhy } from '../../../core/combat/hidden-reveal';
 import { CombatDeaths } from './combat-deaths';
 import { CombatInitiative } from './combat-initiative';
 import { CombatNotices } from './combat-notices';
+import { MasterHides } from './contest-master/master-hides';
 import { CombatRage } from './combat-rage';
 import { CombatViewStateDirective } from './combat-view-state';
 
@@ -432,7 +442,10 @@ export abstract class CombatViewDerivedDirective extends CombatViewStateDirectiv
   );
   /** The characters at three failures: the master is asked to confirm each death (E6-30). */
   /** The player on turn who has not acted: "Próximo turno" asks before passing. */
-  protected readonly idleOnTurn = computed(() => unactedPlayerOnTurn(this.encounter()));
+  private readonly hides = inject(MasterHides);
+  protected readonly idleOnTurn = computed(() =>
+    unactedPlayerOnTurn(this.encounter(), (id) => this.hides.isSurprised(id)),
+  );
   protected readonly dying = computed(() => (this.isMaster() ? dyingOf(this.encounter()) : []));
   /** The downed player characters whose death save is due this turn: the master rolls it when the player is away (RN-03). */
   protected readonly deathDue = computed(() =>

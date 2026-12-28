@@ -48,6 +48,7 @@ import { TableMark } from '../../../../shared/table-mark/table-mark';
 import { ActionRow } from '../action-groups/action-row';
 import { PartState } from '../joint-turn/part-state';
 import { BesideNote } from '../theatre/beside-note';
+import { SURPRISED_UNAVAILABLE } from '../../../../core/combat/surprise';
 
 /**
  * One creature of the player on the page of its turn (MR-037, E9-12 states 3 and 6): the picture, the name, its
@@ -231,7 +232,14 @@ export class CreatureBlock {
   protected readonly spent = computed(
     () => this.surprised() || (this.creature().movementLeftDft <= 0 && !this.mayLand()),
   );
-  protected readonly standRow = computed(() => standUpRow(this.creature()));
+  /** A surprised creature does not move: no "Levantar-se". */
+  protected readonly standRow = computed(() =>
+    this.surprised() ? null : standUpRow(this.creature()),
+  );
+  /** Why "Mover" is off for a surprised creature, when no other reason is on screen; `''` otherwise. */
+  protected readonly stillWhy = computed(() =>
+    this.surprised() && !this.off() ? SURPRISED_UNAVAILABLE : '',
+  );
   protected readonly moveLabel = computed(() =>
     this.command() ? moveLabel(this.creature()) : `Mover o ${this.creature().label}`,
   );

@@ -132,6 +132,9 @@
     />
   }
 
+  @if (stillWhy()) {
+    <p class="why" [id]="'still-' + c().id"><mat-icon aria-hidden="true">block</mat-icon>{{ stillWhy() }}</p>
+  }
   <button
     type="button"
     matButton="outlined"
@@ -141,7 +144,7 @@
     [disabled]="busy() || off() || spent()"
     disabledInteractive
     [attr.aria-label]="moveLabel()"
-    [attr.aria-describedby]="costId() || null"
+    [attr.aria-describedby]="(stillWhy() ? 'still-' + c().id : costId()) || null"
     (click)="move.emit()"
   >
     <mat-icon aria-hidden="true">directions_run</mat-icon>{{ moveLabel() }}

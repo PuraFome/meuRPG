@@ -27,6 +27,7 @@ import {
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
 import type { CombatantInfo } from '../combat-info';
 import { MasterHides } from '../contest-master/master-hides';
+import { SURPRISED_MARK } from '../../../../core/combat/surprise';
 import { EndPart } from './end-part';
 import { PartState } from './part-state';
 import { combatantArmorClass } from '../../../../core/combat/combat-effects';
@@ -128,13 +129,14 @@ export class JointCard {
 
   protected sub(c: Combatant): string {
     const info = this.info().get(c.characterId);
+    const surprised = this.hides.isSurprised(c.id) ? SURPRISED_MARK : '';
     const shown = combatantArmorClass(c);
     const ac = shown === undefined ? '' : `CA ${shown}`;
     if (isCreature(c)) {
-      return [kindWord(c), ac, ofOwner(this.encounter(), c)].filter(Boolean).join(' · ');
+      return [surprised, kindWord(c), ac, ofOwner(this.encounter(), c)].filter(Boolean).join(' · ');
     }
     const first = isPlayer(c) ? (info?.classSummary ?? '') : (info?.kindLabel ?? 'NPC');
-    return [first, ac].filter(Boolean).join(' · ');
+    return [surprised, first, ac].filter(Boolean).join(' · ');
   }
 
   protected chips(c: Combatant): { name: string; word: string; used: boolean }[] {

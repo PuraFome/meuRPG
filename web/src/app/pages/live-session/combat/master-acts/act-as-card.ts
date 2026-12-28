@@ -55,7 +55,12 @@ import { MasterHides } from '../contest-master/master-hides';
         <div class="tile">
           <dt>Deslocamento</dt>
           <dd>
-            <b>{{ speed() }}</b>
+            @if (surprised()) {
+              <!-- The word does not fit the box: the dash is drawn, the tag and the reason below say why. -->
+              <b><span aria-hidden="true">—</span><span class="mr-visually-hidden">Indisponível</span></b>
+            } @else {
+              <b>{{ line().left }}</b>
+            }
           </dd>
         </div>
       </dl>
@@ -102,7 +107,6 @@ export class ActAsCard {
   protected readonly mark = SURPRISED_MARK;
   protected readonly actWhy = SURPRISED_WHY;
   protected readonly line = computed(() => moveLine(this.who(), false, this.surprised()));
-  protected readonly speed = computed(() => (this.surprised() ? 'Indisponível' : this.line().left));
   protected readonly shapes = computed(() =>
     economyShapes(this.who(), {
       surprised: this.surprised(),
