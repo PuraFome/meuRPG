@@ -99,19 +99,22 @@ func TestTheServersPassOfAWindowTakenBackIsANewPass(t *testing.T) {
 	a := newArmed(t)
 	e := a.readyThenPass(t, nil)
 	w := a.mustFire(t, e, "Toren")
+	after := a.lastSeq(t)
 	clock := passing(a.h)
 	master := a.joined(t, a.master)
-	pass := func() {
+	pass := func(lines int) {
 		t.Helper()
 		elapse(a.h, 32*time.Second, clock.next(t, 32*time.Second))
 		waitFor(t, master, func(ev *playv1.WatchGameSessionResponse) bool { return ev.GetReactionWindowClosed() != nil })
 		if n := a.countOf(t, `SELECT count(*) FROM reaction_windows WHERE id = $1 AND status = 'answered' AND outcome->>'alone' = 'true'`, w.GetId()); n != 1 {
 			t.Errorf("the window passed alone: rows %d", n)
 		}
+		a.wantTable(t, after, 0, lines, 1) // a pass spends no reaction
 	}
-	pass()
+	pass(1)
 	a.undoLast(t, a.get(t, a.master))
-	pass()
+	a.wantTable(t, after, 1, 2, 0)
+	pass(3)
 }
 
 // An NPC's window, a concentration save and a readied window held for other reactions never pass by themselves.

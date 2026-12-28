@@ -209,12 +209,19 @@ func featureWindowTable(t *testing.T) (*armed, *user) {
 
 func offersTable(t *testing.T) (*armed, *user) {
 	t.Helper()
+	c := offerCave(t)
+	return c.armed, c.bia
+}
+
+// offerCave is the cave where a goblin walked out of the reach of the characters around it, whose offers wait.
+func offerCave(t *testing.T) *cave {
+	t.Helper()
 	c := newCave(t)
 	c.fight(t)
 	c.moveOffering(t, "Goblin 1", 6, 8)
 	c.onTurnOf(t, c.get(t, c.master), "Goblin 1")
 	c.moveOffering(t, "Goblin 1", 9, 8)
-	return c.armed, c.bia
+	return c
 }
 
 // A plain window, a readied spell, a feature and an offer pass by the stream of a player who has nothing to do with them, 2 s
