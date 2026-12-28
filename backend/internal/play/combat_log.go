@@ -1199,14 +1199,16 @@ func (e *logEntry) landApplied(ev actionEvent) {
 	}
 }
 
-// reactionView is view for a reaction's line: lastID is empty for a player, and a waiting asked save's line is the master's alone.
+// reactionView is view for a reaction's line. A line has the undo when it stands for the last event (lastID is empty
+// for a player), and while an asked save waits it is the master's alone.
 func (e *logEntry) reactionView(ctx context.Context, v combatViewer, byID map[string]playdb.Combatant, names *keyNames, lastID string) (*playv1.CombatLogEntry, bool) {
 	if !v.gets(e.masterOnly) {
 		return nil, false
 	}
 	out, ok := e.reactionEntry(ctx, v, byID, names)
 	if ok {
-		out.Fell, out.Undoable = e.fellRead(v, byID), e.undoes(lastID)
+		out.Fell = e.fellRead(v, byID)
+		out.Undoable = e.undoes(lastID)
 		out.Hidden = out.Hidden || e.masterOnly
 	}
 	return out, ok

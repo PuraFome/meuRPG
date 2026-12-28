@@ -21,10 +21,12 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
-// The master's "Desfazer" (MR-012, MR-014): one step back, a compensating event. Only the very last change of the session can be undone,
-// and only when it is one of the actions below: a later change that is not one (a turn passing) leaves nothing to undo. The walk passes
-// over some (chainRules), and a correction of the vitals among them refuses the undo of what names the character (refuseCorrected). The
-// master's confirming a death is not one of them: the character is dead in the characters module. The events keep what was before
+// The master's "Desfazer" (MR-012, MR-014): one step back, a compensating
+// event. Only the very last change of the session can be undone, and only
+// when it is one of the actions below: a later change that is not one (a turn passing)
+// leaves nothing to undo. The walk passes over some (chainRules), and a correction of the
+// vitals among them refuses the undo of what names the character (refuseCorrected). The master's confirming a death
+// is not one of them: the character is dead in the characters module. The events keep what was before
 // (actionEvent: Before, ActionBefore...), and the undo writes it back.
 
 // undoableKinds are the events UndoLastAction can take back.
@@ -219,8 +221,9 @@ func chainCastZoneCatch(c chainEvent) chainVerdict {
 	return chainGoOn
 }
 
-// chainConcentrationEnd: the marked line of an ended concentration (concentrationEnd) never closes
-// the chain: the undo of what caused it gives the concentration back.
+// chainConcentrationEnd: the marked line of an ended concentration (concentrationEnd) is written
+// before the event of what caused it, never closes the chain, and goes with it when that is
+// undone.
 func chainConcentrationEnd(c chainEvent) chainVerdict {
 	if ev, ok := c.payload(); ok && ev.Reaction != nil && ev.Reaction.Kind == concentrationEnd {
 		return chainSkip
@@ -319,8 +322,10 @@ func chainProtection(c chainEvent) chainVerdict {
 	return chainGoOn
 }
 
-// switchKinds are what the master changes back by the same control: a monster's Parry mode, the sunlight, who reads a concentration's
-// name, who stands beside whom, a cover, a creature hidden or shown and a correction of vitals. The undo passes over them.
+// switchKinds are the master's switches: how a monster's Parry is decided, the sunlight, who reads the name of a
+// concentration, who stands beside a combatant in a combat without a map, a cover, a creature hidden or shown and
+// a correction of vitals. Calling the switch again changes it
+// back, so the undo passes over them.
 var switchKinds = []string{eventMonsterReactionSet, eventSunlightSet, eventConcentrationNameSet, eventBesideSet, eventCoverSet, eventCombatantHiddenSet, eventCharacterVitalsAdjusted}
 
 // chainSwitch: a switch never closes the chain: the undo goes on to the action before it.
@@ -951,8 +956,9 @@ func (s *Service) followToSquare(ctx context.Context, campaignID string, d *enco
 // told of the action, everyone where the event is not one of a map with the fog, and there only those the event keeps as
 // having seen it and the owners of the player characters and creatures in it, whose own sheet it changes (RN-10).
 func (s *Service) publishUndone(ctx context.Context, campaignID string, d *encounterData, ev actionEvent, read endReaders) {
-	// Told of no action: the master's text spend, an edit of an area no player was told of, an area or a concentration save of a
-	// caster hidden now. The message carries no line: each player reads the combat again as it is now.
+	// Told of no action: the master's text spend, an edit of an area no player was told of, an area
+	// or a concentration save of a caster hidden now. The message carries no line: each player
+	// reads the combat again as it is now.
 	ofZone := ev.UndoneKind == eventZoneMoved || ev.UndoneKind == eventZoneMembersSet
 	caster, ok := combatantByID(d.cs, ev.Actor)
 	ofHidden := (ev.UndoneKind == eventConcentrationSaveAsked || ev.UndoneKind == eventConcentrationSaveRolled) && (!ok || caster.Hidden)
