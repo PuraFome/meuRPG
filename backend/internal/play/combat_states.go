@@ -538,26 +538,19 @@ func (s *Service) endConditionSources(ctx context.Context, c *combatTx, ends fun
 		return err
 	}
 	for _, who := range cs {
-		sources := readConditionSources(who.ConditionSources)
-		if len(sources) == 0 {
-			continue
-		}
-		var keep []conditionSource
 		var ended []string
-		changed := false
-		for _, src := range sources {
+		keep := slices.DeleteFunc(readConditionSources(who.ConditionSources), func(src conditionSource) bool {
 			if !ends(src) {
-				keep = append(keep, src)
-				continue
+				return false
 			}
-			changed = true
 			ended = append(ended, src.Condition)
-		}
-		if !changed {
+			return true
+		})
+		if len(ended) == 0 {
 			continue
 		}
-		if err := c.q.SetCombatantConditionSources(ctx, playdb.SetCombatantConditionSourcesParams{ID: who.ID, ConditionSources: mustJSON(append([]conditionSource{}, keep...))}); err != nil {
-			return fmt.Errorf("end the condition's source: %w", err)
+		if err := setConditionSources(ctx, c, &who, keep); err != nil {
+			return err
 		}
 		if err := writeConditions(ctx, c, &who, conditions.Drop(who.Conditions, who.EffectConditions, ended), nil, ended); err != nil {
 			return err
@@ -618,7 +611,7 @@ func (s *Service) afterDamageTaken(ctx context.Context, c *combatTx, target play
 }
 
 // afterConditionsSet runs when the master set a combatant's conditions: a barbarian made
-// unconscious stops raging, and a condition that left has no source any more.
+// unconscious stops raging.
 func (s *Service) afterConditionsSet(ctx context.Context, c *combatTx, target playdb.Combatant, conditions []string) error {
 	if slices.Contains(conditions, "condition:unconscious") {
 		if err := s.endRage(ctx, c, target, "unconscious"); err != nil {
@@ -627,21 +620,7 @@ func (s *Service) afterConditionsSet(ctx context.Context, c *combatTx, target pl
 	}
 	now := target
 	now.Conditions = conditions
-	if err := s.dropStatesIfIncapacitated(ctx, c, now); err != nil {
-		return err
-	}
-	sources := readConditionSources(target.ConditionSources)
-	if len(sources) == 0 {
-		return nil
-	}
-	kept := slices.DeleteFunc(slices.Clone(sources), func(cs conditionSource) bool { return !slices.Contains(conditions, cs.Condition) })
-	if len(kept) == len(sources) {
-		return nil
-	}
-	if err := c.q.SetCombatantConditionSources(ctx, playdb.SetCombatantConditionSourcesParams{ID: target.ID, ConditionSources: mustJSON(append([]conditionSource{}, kept...))}); err != nil {
-		return fmt.Errorf("drop the source of a condition: %w", err)
-	}
-	return nil
+	return s.dropStatesIfIncapacitated(ctx, c, now)
 }
 
 // conditionSourcesFor says where the conditions of a combatant that come from something

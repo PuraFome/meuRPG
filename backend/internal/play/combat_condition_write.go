@@ -22,7 +22,21 @@ func writeConditions(ctx context.Context, c *combatTx, who *playdb.Combatant, li
 		return fmt.Errorf("set the conditions: %w", err)
 	}
 	who.Conditions, who.OwnConditions = list, own
-	return dropLasting(ctx, c, who, func(k string) bool { return !slices.Contains(list, k) })
+	// A condition that left has no source any more.
+	kept := slices.DeleteFunc(readConditionSources(who.ConditionSources), func(cs conditionSource) bool { return !slices.Contains(list, cs.Condition) })
+	if len(kept) == len(readConditionSources(who.ConditionSources)) {
+		return nil
+	}
+	return setConditionSources(ctx, c, who, kept)
+}
+
+func setConditionSources(ctx context.Context, c *combatTx, who *playdb.Combatant, sources []conditionSource) error {
+	raw := mustJSON(append([]conditionSource{}, sources...))
+	if err := c.q.SetCombatantConditionSources(ctx, playdb.SetCombatantConditionSourcesParams{ID: who.ID, ConditionSources: raw}); err != nil {
+		return fmt.Errorf("set the sources of the conditions: %w", err)
+	}
+	who.ConditionSources = raw
+	return nil
 }
 
 // noteOwn keeps what own_conditions held before the change's first write of it, for the event's undo.

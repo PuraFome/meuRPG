@@ -203,10 +203,7 @@ func (s *Service) settleEndedCombatants(ctx context.Context, c *combatTx, cs []p
 	if err := s.endCarriedCasts(ctx, c, cs); err != nil {
 		return err
 	}
-	if err := s.keepConcentrations(ctx, c, cs, held); err != nil { // the ones cast in the fight go on after it (casting_outlast.go)
-		return err
-	}
-	return s.endUnheldConcentrations(ctx, c) // what no kept cast holds ends with the fight
+	return s.keepConcentrations(ctx, c, cs, held) // the ones cast in the fight go on after it (casting_outlast.go)
 }
 
 // moveTokensToTheirSquares moves the tokens of the player characters, and of the creatures

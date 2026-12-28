@@ -7,8 +7,8 @@ import (
 
 	"github.com/google/uuid"
 
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
-	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
@@ -19,58 +19,33 @@ import (
 
 const conditionPetrified = "condition:petrified"
 
-// noteLasting notes on the combatant that the condition it has outlives the fight, when it does. It says whether it added
-// the note.
-func noteLasting(ctx context.Context, c *combatTx, combatantID, key string, outlasts bool) (bool, error) {
+// noteLasting notes on the combatant that the condition it has outlives the fight, when it does.
+func noteLasting(ctx context.Context, c *combatTx, who playdb.Combatant, key string, outlasts bool) error {
 	if !outlasts {
-		return false, nil
+		return nil
 	}
-	cs, err := listCombatants(ctx, c)
+	who, err := asNow(ctx, c, who)
 	if err != nil {
-		return false, err
+		return err
 	}
-	who, ok := combatantByID(cs, combatantID)
 	note := conditionSource{Condition: key, Lasts: true}
 	sources := readConditionSources(who.ConditionSources)
-	if !ok || !slices.Contains(who.OwnConditions, key) || slices.Contains(sources, note) {
-		return false, nil
+	if !slices.Contains(manualConditions(who), key) || slices.Contains(sources, note) {
+		return nil
 	}
-	return true, setConditionSources(ctx, c, &who, append(sources, note))
+	return setConditionSources(ctx, c, &who, append(sources, note))
 }
 
-// noteTrapLasting notes the conditions of a firing that outlive the fight, and keeps in the event which ones it noted.
-func noteTrapLasting(ctx context.Context, c *combatTx, effect *rulesv1.TrapEffect, cc *trapCaughtEvent) error {
+// noteTrapLasting notes the conditions of a firing that outlive the fight.
+func noteTrapLasting(ctx context.Context, c *combatTx, effect *rulesv1.TrapEffect, cc trapCaughtEvent) error {
 	for _, tc := range append(slices.Clone(effect.GetConditions()), effect.GetSave().GetOnFail().GetCondition()) {
 		if !slices.Contains(cc.Conditions, tc.GetConditionKey()) {
 			continue
 		}
-		added, err := noteLasting(ctx, c, cc.Target, tc.GetConditionKey(), rules.Outlasts(tc.GetDurationPt()))
-		if err != nil {
+		if err := noteLasting(ctx, c, playdb.Combatant{ID: cc.Target}, tc.GetConditionKey(), rules.Outlasts(tc.GetDurationPt())); err != nil {
 			return err
 		}
-		if added {
-			cc.Lasts = append(cc.Lasts, tc.GetConditionKey())
-		}
 	}
-	return nil
-}
-
-// dropLasting forgets the notes of the conditions gone says.
-func dropLasting(ctx context.Context, c *combatTx, who *playdb.Combatant, gone func(string) bool) error {
-	sources := readConditionSources(who.ConditionSources)
-	keep := slices.DeleteFunc(slices.Clone(sources), func(cs conditionSource) bool { return cs.Lasts && gone(cs.Condition) })
-	if len(keep) == len(sources) {
-		return nil
-	}
-	return setConditionSources(ctx, c, who, keep)
-}
-
-func setConditionSources(ctx context.Context, c *combatTx, who *playdb.Combatant, sources []conditionSource) error {
-	raw := mustJSON(append([]conditionSource{}, sources...))
-	if err := c.q.SetCombatantConditionSources(ctx, playdb.SetCombatantConditionSourcesParams{ID: who.ID, ConditionSources: raw}); err != nil {
-		return fmt.Errorf("set the sources of the conditions: %w", err)
-	}
-	who.ConditionSources = raw
 	return nil
 }
 
@@ -78,7 +53,7 @@ func setConditionSources(ctx context.Context, c *combatTx, who *playdb.Combatant
 // that outlives the fight, unless it has one of that condition already. The master ends it: nothing counts its time.
 func (s *Service) keepLastingConditions(ctx context.Context, c *combatTx, who playdb.Combatant) error {
 	sources := readConditionSources(who.ConditionSources)
-	keys := slices.DeleteFunc(slices.Clone(who.OwnConditions), func(k string) bool {
+	keys := slices.DeleteFunc(manualConditions(who), func(k string) bool {
 		return k != conditionPetrified && !slices.Contains(sources, conditionSource{Condition: k, Lasts: true})
 	})
 	if len(keys) == 0 {
@@ -88,25 +63,17 @@ func (s *Service) keepLastingConditions(ctx context.Context, c *combatTx, who pl
 	if err != nil {
 		return fmt.Errorf("list the effects: %w", err)
 	}
-	content, err := s.contentOf(ctx, c)
-	if err != nil {
-		return err
-	}
 	for _, key := range keys {
 		if slices.ContainsFunc(has, func(e playdb.CharacterEffect) bool { return e.SourceKey == key }) {
 			continue
 		}
-		info, _ := content.ConditionInfo(key)
-		masterOnly, audience := effecttext.StoredAudience(info.Visibility)
-		row, err := c.q.InsertCharacterEffect(ctx, playdb.InsertCharacterEffectParams{
-			CampaignID: c.session.CampaignID, CharacterID: who.CharacterID, GroupID: uuid.New().String(), SourceKey: key,
-			SourceKind: "master", ConditionKeys: []string{key}, Modifiers: []byte("[]"), DurationKind: rules.EffectDurationUntilDismissed,
-			PlayerVisible: !masterOnly, Audience: audience, CreatedAt: c.now,
-		})
+		plan, err := s.planCharEffect(ctx, c, charEffectInput{}, &playv1.AddCharacterEffectRequest{CatalogKey: key})
 		if err != nil {
-			return fmt.Errorf("keep the condition on the character: %w", err)
+			return err
 		}
-		c.news().effectsTold(row)
+		if _, err := s.insertCharEffect(ctx, c, c.session.CampaignID, plan, who.CharacterID, uuid.New().String(), nil); err != nil {
+			return err
+		}
 	}
 	return nil
 }

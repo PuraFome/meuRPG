@@ -281,24 +281,16 @@ func TestATrapsPoisonStaysAfterTheFightOnlyWhenItLastsMoreThanAMinute(t *testing
 
 func TestTheUndoOfATrapLeavesNoPoisonBehind(t *testing.T) {
 	t.Parallel()
-	for name, had := range map[string]bool{"first poison": false, "already poisoned": true} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			r := newTrapRig(t)
-			p := r.needle(t, "1 hora")
-			e := r.fight(t)
-			if had {
-				r.setConditions(t, e, "Toren", poisonedKey)
-			}
-			r.prick(t, p)
-			if err := r.undo(t, r.master, e, lastUndoable(t, r.armed)); err != nil {
-				t.Fatalf("UndoLastAction() error = %v", err)
-			}
-			r.endCombat(t, e)
-			if n := r.effectRows(t, r.toren.GetId(), poisonedKey); n != 0 {
-				t.Errorf("%d poison rows after the fight, want none", n)
-			}
-		})
+	r := newTrapRig(t)
+	p := r.needle(t, "1 hora")
+	e := r.fight(t)
+	r.prick(t, p)
+	if err := r.undo(t, r.master, e, lastUndoable(t, r.armed)); err != nil {
+		t.Fatalf("UndoLastAction() error = %v", err)
+	}
+	r.endCombat(t, e)
+	if n := r.effectRows(t, r.toren.GetId(), poisonedKey); n != 0 {
+		t.Errorf("%d poison rows after the fight, want none", n)
 	}
 }
 

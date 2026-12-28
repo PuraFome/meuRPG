@@ -427,8 +427,7 @@ func (f *creatureFlow) giveCondition(ctx context.Context, t playdb.Combatant, hi
 	if err := f.s.giveConditionFrom(ctx, f.c, f.actor, t, sv.ConditionKey, hit); err != nil {
 		return err
 	}
-	_, err := noteLasting(ctx, f.c, t.ID, sv.ConditionKey, sv.Outlasts())
-	return err
+	return noteLasting(ctx, f.c, t, sv.ConditionKey, sv.Outlasts())
 }
 
 // seal writes the last marks of the event: the cover seen, who it is secret from, the area, the hidden

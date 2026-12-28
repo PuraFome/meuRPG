@@ -206,14 +206,10 @@ func (s *Service) endCharacterCasting(ctx context.Context, c *combatTx, row play
 	if err != nil {
 		return 0, fmt.Errorf("end the casting: %w", err)
 	}
-	c.news().effectsTold(characterEffects(gone)...)
 	ended := int32(len(gone)) //nolint:gosec // a handful of effects
-	if err := s.afterCharacterEffectsGone(ctx, c, characterEffects(gone), endedMasterEnded); err != nil {
+	touched, err := s.endedOnCharacters(ctx, c, characterEffects(gone), endedMasterEnded)
+	if err != nil {
 		return 0, err
-	}
-	var touched []string
-	for _, g := range gone {
-		touched = append(touched, g.CharacterID)
 	}
 	if err := s.syncArmorBase(ctx, c, touched...); err != nil {
 		return 0, err
