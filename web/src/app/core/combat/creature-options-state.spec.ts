@@ -1,3 +1,5 @@
+import { Code, ConnectError } from '@connectrpc/connect';
+
 import type { GetTurnOptionsResponse } from '../../../gen/meurpg/play/v1/combat_pb';
 import { fakeCombatClient } from './combat-client-testing';
 import { CreatureOptionsState } from './creature-options-state';
@@ -34,6 +36,35 @@ describe('CreatureOptionsState', () => {
     expect(state.settling()).toBe(true);
     await vi.advanceTimersByTimeAsync(1000);
     expect(state.data().get('w')?.yourTurn).toBe(false);
+    expect(state.settling()).toBe(false);
+  });
+
+  it('settles on a refusal with no data for that creature, and asks no more', async () => {
+    const turnOptions = vi.fn((_c: string, _e: string, id: string) =>
+      id === 'w' ? Promise.reject(new ConnectError('gone', Code.NotFound)) : answer(true),
+    );
+    const state = new CreatureOptionsState();
+    await state.load(fakeCombatClient({ turnOptions }), 'c', 'e', ['w', 'k'], 1, '1:w');
+    expect(state.settling()).toBe(false);
+    expect([...state.data().keys()]).toEqual(['k']);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(turnOptions).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks again only for the lost answer, not for the refused one', async () => {
+    let lost = true;
+    const turnOptions = vi.fn((_c: string, _e: string, id: string) => {
+      if (id === 'w') {
+        return Promise.reject(new ConnectError('gone', Code.NotFound));
+      }
+      const first = lost;
+      lost = false;
+      return first ? down() : answer(true);
+    });
+    const state = new CreatureOptionsState();
+    await state.load(fakeCombatClient({ turnOptions }), 'c', 'e', ['w', 'k'], 1, '1:w');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(turnOptions.mock.calls.map((c) => c[2])).toEqual(['w', 'k', 'k']);
     expect(state.settling()).toBe(false);
   });
 });

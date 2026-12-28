@@ -1,9 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { signal } from '@angular/core';
+import { create } from '@bufbuild/protobuf';
+import { Code, ConnectError } from '@connectrpc/connect';
 
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import {
+  AttackRollSchema,
   CombatantKind,
   CombatantSide,
   type TargetInReach,
@@ -15,6 +18,7 @@ import { fakeCombatClient } from '../../../../core/combat/combat-client-testing'
 import { CombatState } from '../../../../core/combat/combat-state';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { flat } from '../../../../core/creatures/creatures-testing';
+import { settle } from '../../../../../test-settle';
 import { AttackSheet, type AttackSheetData } from './attack-sheet';
 
 const sword = {
@@ -37,10 +41,11 @@ const goblin = (mode: RollMode, over: Partial<TargetInReach> = {}) =>
     rollMode: mode,
     sources: [],
     longRange: false,
+    duplicates: 0,
     ...over,
   }) as unknown as TargetInReach;
 
-function setup() {
+function setup(opened = 'g') {
   const state = new CombatState();
   state.apply(
     encounter({
@@ -59,6 +64,7 @@ function setup() {
   );
   const list = signal([goblin(RollMode.NORMAL)]);
   const reading = signal(false);
+  const attacksLeft = signal(2);
   const data: AttackSheetData = {
     campaignId: 'c',
     encounterId: 'enc',
@@ -69,11 +75,18 @@ function setup() {
     diceMode: DiceMode.PHYSICAL,
     preference: DicePreference.APP,
     state,
-    target: 'g',
-    live: () => ({ targets: list(), distances: [] }),
+    target: opened,
+    attacksLeft: 2,
+    attacksPerAction: 2,
+    live: () => ({
+      targets: list(),
+      distances: [],
+      attacksLeft: attacksLeft(),
+      attacksPerAction: 2,
+    }),
     reading: () => reading(),
   };
-  const api = { rollAttack: vi.fn(() => new Promise(() => {})) };
+  const api = { rollAttack: vi.fn((): Promise<unknown> => new Promise(() => {})) };
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
@@ -91,10 +104,27 @@ function setup() {
     fixture.detectChanges();
   };
   const inputs = () => Array.from(el.querySelectorAll<HTMLInputElement>('input[inputmode]'));
-  return { fixture, el, list, reading, api, draw, inputs };
+  /** Types the d20 and presses "Confirmar". */
+  const confirm = async (face: number) => {
+    for (const input of inputs()) {
+      input.value = String(face);
+      input.dispatchEvent(new Event('input'));
+    }
+    await draw();
+    Array.from(el.querySelectorAll('button'))
+      .find((b) => b.textContent!.includes('Confirmar'))!
+      .click();
+    await settle(fixture, 2);
+  };
+  return { fixture, el, list, reading, attacksLeft, state, api, draw, confirm };
 }
 
 describe('AttackSheet: an open sheet follows the turn’s options', () => {
+  // jsdom has no scrollTo: the sheet scrolls a refusal into view.
+  const scrollTo = Element.prototype.scrollTo;
+  beforeEach(() => (Element.prototype.scrollTo = () => undefined));
+  afterEach(() => (Element.prototype.scrollTo = scrollTo));
+
   it('asks for the number of d20 of the square it is on now', async () => {
     const t = setup();
     await t.draw();
@@ -109,13 +139,13 @@ describe('AttackSheet: an open sheet follows the turn’s options', () => {
     t.reading.set(true);
     await t.draw();
     expect(flat(t.el.querySelector('#attack-reading'))).toContain('Lendo as suas opções…');
-    for (const b of Array.from(t.el.querySelectorAll<HTMLButtonElement>('app-roll-picker button'))) {
-      b.click();
-    }
+    await t.confirm(12);
     expect(t.api.rollAttack).not.toHaveBeenCalled();
     t.reading.set(false);
     await t.draw();
     expect(t.el.querySelector('#attack-reading')).toBeNull();
+    await t.confirm(12);
+    expect(t.api.rollAttack).toHaveBeenCalledTimes(1);
   });
 
   it('goes back to the targets when the one picked is offered no more, and says so', async () => {
@@ -127,5 +157,32 @@ describe('AttackSheet: an open sheet follows the turn’s options', () => {
     expect(flat(t.el.querySelector('[role="alert"]'))).toContain(
       'O alvo escolhido não pode mais ser atacado. Escolha outro.',
     );
+  });
+
+  it('goes back to the targets when it opens on one that is not offered', async () => {
+    const t = setup('gone');
+    await t.draw();
+    expect(t.el.querySelector('.targets')).not.toBeNull();
+    expect(flat(t.el.querySelector('[role="alert"]'))).toContain(
+      'O alvo escolhido não pode mais ser atacado. Escolha outro.',
+    );
+  });
+
+  it('keeps the counts of the roll it sent when its answer is lost and it is sent again', async () => {
+    const t = setup();
+    await t.draw();
+    t.api.rollAttack.mockRejectedValueOnce(new ConnectError('down', Code.Unavailable));
+    await t.confirm(3);
+    // The server made it: the options read meanwhile count one attack less.
+    t.attacksLeft.set(1);
+    await t.draw();
+    t.api.rollAttack.mockResolvedValueOnce({
+      roll: create(AttackRollSchema, { attackerId: 't', targetId: 'g', attackKey: sword.key }),
+      pending: undefined,
+      encounter: t.state.encounter(),
+    });
+    await t.confirm(3);
+    expect(t.api.rollAttack).toHaveBeenCalledTimes(2);
+    expect(flat(t.el)).toContain('Você ainda tem 1 ataque desta ação.');
   });
 });

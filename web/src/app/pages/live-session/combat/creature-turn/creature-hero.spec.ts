@@ -235,9 +235,20 @@ describe('the end of the turn of one creature with an attack left', () => {
     currentCombatantId: 'w',
     turnGroupIds: ['w'],
   });
-  const wolfTab = mineTabs(enc).find((t) => t.id === 'w')!;
+  /** The same creature's turn joint with another one's. */
+  const joint = encounter({
+    ...enc,
+    combatants: [nadia, wolf, combatant({ id: 'x', label: 'Brisa', kind: CombatantKind.PLAYER })],
+    turnGroupIds: ['w', 'x'],
+  });
 
-  function mount(kind: typeof CreatureHero | typeof CreatureBar, left: number, settling = false) {
+  function mount(
+    kind: typeof CreatureHero | typeof CreatureBar,
+    left: number,
+    settling = false,
+    at = enc,
+  ) {
+    const tabOfIt = mineTabs(at).find((t) => t.id === 'w')!;
     vi.stubGlobal('matchMedia', () => ({
       matches: kind === CreatureHero,
       addEventListener: () => undefined,
@@ -245,11 +256,11 @@ describe('the end of the turn of one creature with an attack left', () => {
     }));
     const fixture = TestBed.createComponent<CreatureHero | CreatureBar>(kind);
     if (kind === CreatureHero) {
-      fixture.componentRef.setInput('encounter', enc);
+      fixture.componentRef.setInput('encounter', at);
     } else {
-      fixture.componentRef.setInput('tabs', mineTabs(enc));
+      fixture.componentRef.setInput('tabs', mineTabs(at));
     }
-    fixture.componentRef.setInput('tab', wolfTab);
+    fixture.componentRef.setInput('tab', tabOfIt);
     fixture.componentRef.setInput('creatureAttacksLeft', left);
     fixture.componentRef.setInput('creatureSettling', settling);
     let ended = 0;
@@ -267,6 +278,15 @@ describe('the end of the turn of one creature with an attack left', () => {
 
   it.each([CreatureHero, CreatureBar])('asks, naming it (%o)', (kind) => {
     const m = mount(kind, 1);
+    m.press();
+    expect(flat(m.el.querySelector('.ask__text'))).toBe(
+      'Ainda tem 1 ataque desta ação. Encerrar mesmo?',
+    );
+    expect(m.ended()).toBe(0);
+  });
+
+  it.each([CreatureHero, CreatureBar])('asks in a joint turn too (%o)', (kind) => {
+    const m = mount(kind, 1, false, joint);
     m.press();
     expect(flat(m.el.querySelector('.ask__text'))).toBe(
       'Ainda tem 1 ataque desta ação. Encerrar mesmo?',

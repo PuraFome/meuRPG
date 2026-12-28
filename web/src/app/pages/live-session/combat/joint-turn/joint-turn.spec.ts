@@ -150,6 +150,27 @@ describe('JointCard: the part of the member the master acts for', () => {
     },
   );
 
+  it('keeps a confirmation made meanwhile when the options show nothing left', () => {
+    const { fixture, el, ended, press } = card('Ainda falta 1 ataque desta ação.');
+    press(end);
+    fixture.componentRef.setInput('actingSettling', true);
+    fixture.detectChanges();
+    press(end, dialog(el)!);
+    fixture.componentRef.setInput('actingStillToMake', '');
+    fixture.componentRef.setInput('actingSettling', false);
+    fixture.detectChanges();
+    expect(ended).toEqual(['p']);
+  });
+
+  it('keeps a tap made meanwhile when the options show nothing left, and asks', () => {
+    const { fixture, el, press } = card('Ainda falta 1 ataque desta ação.', true);
+    press(end);
+    fixture.componentRef.setInput('actingStillToMake', '');
+    fixture.componentRef.setInput('actingSettling', false);
+    fixture.detectChanges();
+    expect(dialog(el)).not.toBeNull();
+  });
+
   it("ends the other member's part at once, as today", () => {
     const { el, ended, press } = card('Ainda falta 1 raio de Rajada Mística.');
     press('Encerrar a parte da Brisa');

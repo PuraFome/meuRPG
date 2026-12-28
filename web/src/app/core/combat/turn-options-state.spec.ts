@@ -1,3 +1,7 @@
+import { Code, ConnectError } from '@connectrpc/connect';
+
+import { onTestFinished } from 'vitest';
+
 import type { GetTurnOptionsResponse } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { CombatClient } from './combat-client';
 import { TurnOptionsState } from './turn-options-state';
@@ -229,5 +233,17 @@ describe('TurnOptionsState', () => {
     void state.load(api([answer()]), 'c', 'e', 'C');
     state.clear();
     expect(state.awaiting()).toBe(false);
+  });
+
+  it('ends the settling with no data on a refusal, and does not ask again', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    onTestFinished(() => void vi.useRealTimers());
+    const state = new TurnOptionsState();
+    const turnOptions = vi.fn(() => Promise.reject(new ConnectError('gone', Code.NotFound)));
+    await state.load(fakeCombatClient({ turnOptions }), 'c', 'e', 'x');
+    expect(state.settling()).toBe(false);
+    expect(state.data()).toBeNull();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(turnOptions).toHaveBeenCalledTimes(1);
   });
 });
