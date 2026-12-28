@@ -1,5 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { timestampFromMs } from '@bufbuild/protobuf/wkt';
 import { vi } from 'vitest';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -26,6 +28,7 @@ import { fakeCombatClient } from '../../../../core/combat/combat-client-testing'
 import { CombatState as State } from '../../../../core/combat/combat-state';
 import { combatant, encounter, reactionWindow } from '../../../../core/combat/combat-testing';
 import { FeatureWindowSheet, type FeatureWindowSheetData } from './feature-window-sheet';
+import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { answerWarnings, warningError } from '../../../../shared/rule-warning/rule-warning-testing';
 import { MasterRule } from '../../../../../gen/meurpg/play/v1/rule_warning_pb';
 
@@ -86,6 +89,8 @@ describe('FeatureWindowSheet (#743, board 743-02)', () => {
       /** The age of the window at the read, and how long after it the sheet opens. */
       openMs?: bigint;
       later?: number;
+      /** The phone's bottom sheet instead of the dialog. */
+      phone?: boolean;
     } = {},
   ) {
     const asked = opts.openMs
@@ -127,8 +132,15 @@ describe('FeatureWindowSheet (#743, board 743-02)', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
-        { provide: MAT_DIALOG_DATA, useValue: data },
-        { provide: MatDialogRef, useValue: { close, disableClose: false } },
+        ...(opts.phone
+          ? [
+              { provide: MAT_BOTTOM_SHEET_DATA, useValue: data },
+              { provide: MatBottomSheetRef, useValue: { dismiss: close, disableClose: false } },
+            ]
+          : [
+              { provide: MAT_DIALOG_DATA, useValue: data },
+              { provide: MatDialogRef, useValue: { close, disableClose: false } },
+            ]),
         { provide: CombatClient, useValue: fakeCombatClient({ answerReaction }) },
       ],
     });
@@ -150,6 +162,25 @@ describe('FeatureWindowSheet (#743, board 743-02)', () => {
   beforeEach(() => {
     answerReaction.mockReset();
     close.mockReset();
+  });
+
+  const frame = (f: ReturnType<typeof setup>['fixture']) =>
+    f.debugElement.query(By.directive(SheetFrame)).componentInstance as SheetFrame;
+
+  it('has its full height from the first draw, so the answers do not move when the list comes', async () => {
+    const { fixture, el, settle } = setup();
+    expect(flat(el)).toContain('Lendo quem está ao alcance…');
+    const first = frame(fixture).height();
+    expect(first).toContain('92dvh');
+    await settle();
+    expect(el.querySelectorAll('input[type="radio"]').length).toBe(2);
+    expect(frame(fixture).height()).toBe(first);
+  });
+
+  it('keeps the height of its content on a phone, where the answers stand at the bottom', async () => {
+    const { fixture, settle } = setup({ phone: true });
+    await settle();
+    expect(frame(fixture).height()).toBe('');
   });
 
   it('names the feature, the creature and its distance, and what the reaction costs', async () => {
