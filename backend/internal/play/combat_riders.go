@@ -153,9 +153,9 @@ func (d *encounterData) hitRidersView(v combatViewer, vitals map[string]*playv1.
 	return out
 }
 
-// riderClosed says an offer was answered or its round is over; one of round 0 has no round to be over.
+// riderClosed says an offer was answered or its round is over; a reminder of round 0 has no round to be over.
 func riderClosed(r playdb.HitRider, round int32) bool {
-	return r.Used || (r.Round != 0 && r.Round != round)
+	return r.Used || (r.Round != round && (r.Round != 0 || r.Kind != riderReminder))
 }
 
 // offerProto is the open offer as the view writes it: the ki the attacker has left, and for a reminder whether the
