@@ -80,11 +80,11 @@ func (g *passGate) look(ctx context.Context) {
 
 // passOver is look's work: it reads the windows and offers as the master does, so that the start of a wait is the screens' own.
 func (g *passGate) passOver(ctx context.Context) error {
-	enc, err := g.s.openEncounterOf(ctx, g.campaignID)
-	if enc == nil {
+	waiting, err := g.s.queries.ListWaitingEncounter(ctx, g.campaignID) // one read while nothing waits
+	if len(waiting) == 0 {
 		return err
 	}
-	d, err := loadEncounter(ctx, g.s.queries, *enc, g.s.d20Rerolls)
+	d, err := loadEncounter(ctx, g.s.queries, waiting[0], g.s.d20Rerolls)
 	if err != nil {
 		return err
 	}
@@ -137,8 +137,7 @@ func (g *passGate) pass(ctx context.Context, m authz.Membership, encounterID str
 // report keeps a failure for the next heartbeat and writes its line: the stream's first is an ERROR, the next ones are WARN. An
 // ordinary refusal (answered, undone, marked, passed by another stream) is no failure, and nil is none.
 func (g *passGate) report(ctx context.Context, err error) {
-	switch code := connect.CodeOf(err); {
-	case err == nil, code == connect.CodeFailedPrecondition, code == connect.CodeNotFound, code == connect.CodeAborted:
+	if code := connect.CodeOf(err); err == nil || code == connect.CodeFailedPrecondition || code == connect.CodeNotFound || code == connect.CodeAborted {
 		return
 	}
 	level := slog.LevelError

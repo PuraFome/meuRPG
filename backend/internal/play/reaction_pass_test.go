@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -15,6 +16,7 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/logging"
 )
 
 // The server itself passes a reaction nobody answers, from the streams of the session (RN-31). The stream's timer is moved by
@@ -449,5 +451,20 @@ func TestAStreamsFailuresAreTriedAgainAtTheNextHeartbeat(t *testing.T) {
 	clock.next(t, 32*time.Second) // the next heartbeat's look works and waits for what is to come
 	if n := strings.Count(logged(), "level=ERROR "+line); n != 1 {
 		t.Errorf("%d ERROR lines, want one:\n%s", n, logged())
+	}
+}
+
+// A look with nothing waiting asks the database one question and reads no combat.
+func TestALookWithNothingWaitingAsksOneQuestion(t *testing.T) {
+	t.Parallel()
+	a, _ := reactorFight(t, monkThree)
+	g := &passGate{s: a.h.svc, campaignID: a.campaignID, since: a.h.svc.now()}
+	ctx := logging.WithRequest(t.Context(), logging.NewRequestID(), "")
+	if err := g.passOver(ctx); err != nil {
+		t.Fatalf("passOver() error = %v", err)
+	}
+	line := logging.CloseRequest(ctx)
+	if !slices.ContainsFunc(line, func(a slog.Attr) bool { return a.Equal(slog.Int("db_queries", 1)) }) {
+		t.Errorf("the look's queries = %v, want one", line)
 	}
 }
