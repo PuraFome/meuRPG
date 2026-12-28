@@ -527,4 +527,48 @@ describe('TrapSearchSheet', () => {
       ]);
     });
   });
+
+  describe('the typed die', () => {
+    const typed = async (s: ReturnType<typeof setup>, value: string) => {
+      const press = (words: string) =>
+        Array.from(s.el.querySelectorAll('button'))
+          .find((b) => b.textContent?.includes(words))!
+          .click();
+      const settle = async () => {
+        await s.fixture.whenStable();
+        s.fixture.detectChanges();
+      };
+      press('Digitar o resultado');
+      await settle();
+      const field = s.el.querySelector<HTMLInputElement>('input[inputmode="numeric"]')!;
+      field.value = value;
+      field.dispatchEvent(new Event('input'));
+      await settle();
+      press(`Confirmar ${value}`);
+      await settle();
+    };
+    const value = (el: HTMLElement) =>
+      el.querySelector<HTMLInputElement>('input[inputmode="numeric"]')?.value;
+
+    it('stays in the field when the search fails, and goes with the same key', async () => {
+      const s = setup([
+        new ConnectError('down', Code.Unavailable),
+        new ConnectError('down', Code.Unavailable),
+      ]);
+      await typed(s, '14');
+      expect(value(s.el)).toBe('14');
+      Array.from(s.el.querySelectorAll('button'))
+        .find((b) => b.textContent?.includes('Confirmar 14'))!
+        .click();
+      await s.fixture.whenStable();
+      expect(s.keys[0]).toBe(s.keys[1]);
+    });
+
+    it('leaves the field empty for the second die once the first is kept', async () => {
+      const s = setup([twoDiceError()]);
+      await typed(s, '14');
+      expect(s.el.textContent).toContain('Digite o segundo dado');
+      expect(value(s.el)).toBe('');
+    });
+  });
 });

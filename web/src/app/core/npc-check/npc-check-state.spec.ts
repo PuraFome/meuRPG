@@ -129,6 +129,19 @@ describe('NpcCheckState', () => {
     expect(state.error()).toBe('');
   });
 
+  it('says nothing of a skip whose answer was lost when the read shows the check settled', async () => {
+    const settled = npcCheckRead({ settled: true, total: 17, asks: [] });
+    let reads = 0;
+    const state = new NpcCheckState({
+      latest: () => Promise.resolve(reads++ === 0 ? npcCheckRead() : settled),
+      skip: () => Promise.reject(new ConnectError('x', Code.Unavailable)),
+    });
+    await state.load('c1');
+    await state.skip('c1');
+    expect(state.card()?.settled).toBe(true);
+    expect(state.error()).toBe('');
+  });
+
   it('keeps the hidden card in the signal it was given, so a board built again does not draw it', async () => {
     const hidden = signal('');
     const read = () => Promise.resolve(npcCheckRead({ settled: true, total: 17, asks: [] }));

@@ -127,7 +127,7 @@ describe('CuttingFlow', () => {
   it('keeps the question and the same key when the answer fails for another reason', async () => {
     const answer = vi
       .fn()
-      .mockRejectedValueOnce(new ConnectError('down', Code.Unavailable))
+      .mockRejectedValueOnce(new ConnectError('down', Code.Internal))
       .mockResolvedValueOnce(answered(true));
     const { flow } = flowWith(answer);
     flow.sync([cuttingOffer()]);
@@ -138,6 +138,32 @@ describe('CuttingFlow', () => {
     expect(answer.mock.calls[0][3]).toBe(answer.mock.calls[1][3]);
     expect(flow.phase()).toBe('result');
     expect(flow.error()).toBeNull();
+  });
+
+  it('repeats a cut whose answer was lost with the same key', async () => {
+    const answer = vi
+      .fn()
+      .mockRejectedValueOnce(new ConnectError('down', Code.Unavailable))
+      .mockResolvedValueOnce(answered(true));
+    const { flow } = flowWith(answer);
+    flow.sync([cuttingOffer()]);
+    await flow.answer(true, 5);
+    expect(flow.error()?.lead).toBe('Não deu para saber se o corte foi feito.');
+    await flow.answer(true, 5);
+    expect(answer.mock.calls[0][3]).toBe(answer.mock.calls[1][3]);
+    expect(flow.phase()).toBe('result');
+  });
+
+  it('does not say nothing was spent when the question ends after a lost cut', async () => {
+    const answer = vi.fn().mockRejectedValueOnce(new ConnectError('down', Code.Unavailable));
+    const { flow } = flowWith(answer);
+    flow.sync([cuttingOffer()]);
+    await flow.answer(true, null);
+    flow.sync([]);
+    expect(flow.phase()).toBe('skipped');
+    expect(flow.unsure()).toBe(true);
+    flow.acknowledge();
+    expect(flow.unsure()).toBe(false);
   });
 
   it('does not ask again what was answered, and asks the next hold', async () => {

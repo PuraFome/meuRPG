@@ -253,4 +253,24 @@ describe('NpcCheckSheet', () => {
     expect(text()).toContain('Capitão bandido');
     expect(picker).toHaveBeenCalledTimes(2);
   });
+
+  it('says it does not know after a lost answer, and repeats the roll with the same key', async () => {
+    let calls = 0;
+    const { flush, choose, button, roll, text, close } = setup({
+      roll: () =>
+        calls++ === 0
+          ? Promise.reject(new ConnectError('down', Code.Unavailable))
+          : Promise.resolve(npcCheckRead()),
+    });
+    await flush();
+    await choose('Capitão bandido');
+    button('Rolar Enganação')!.click();
+    await flush();
+    expect(text()).toContain('Não deu para saber se o teste foi rolado.');
+    expect(text()).not.toContain('Nada foi rolado');
+    button('Rolar Enganação')!.click();
+    await flush();
+    expect(roll.mock.calls[0][2]).toBe(roll.mock.calls[1][2]);
+    expect(close).toHaveBeenCalledWith(true);
+  });
 });
