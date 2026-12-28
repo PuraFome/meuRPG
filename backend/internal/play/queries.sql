@@ -2437,9 +2437,8 @@ RETURNING *;
 DELETE FROM hit_riders WHERE pending_id = $1;
 
 -- name: CountHitRidersOfPending :one
--- Whether the damage already opened a creature's rider or a reminder (one damage offers it once; a feature's offer of the
--- same hit is another).
-SELECT count(*) FROM hit_riders WHERE pending_id = $1 AND kind IN ('creature', 'reminder');
+-- Whether the damage already opened an offer of the kind, a creature's rider or a reminder: one damage offers each once.
+SELECT count(*) FROM hit_riders WHERE pending_id = $1 AND kind = $2;
 
 -- name: GetHitRider :one
 SELECT * FROM hit_riders WHERE encounter_id = $1 AND id = $2;

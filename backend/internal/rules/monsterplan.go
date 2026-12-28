@@ -146,6 +146,9 @@ type ActionSave struct {
 	RepeatSave bool
 	// UntilCured says the text ends the condition only by a cure.
 	UntilCured bool
+	// MaxDrop is set for a drain: a failed save lowers the hit point maximum by the damage taken, until what it says
+	// (in Portuguese).
+	MaxDrop string
 	// OnHit says the save is the rider of an attack: asked of the target once the
 	// attack hits. Without it the action asks it of the creatures it affects.
 	OnHit bool
@@ -263,6 +266,8 @@ var planConditions = []string{
 
 var (
 	conditionWordRe = regexp.MustCompile(`\b(` + strings.Join(planConditions, "|") + `)\b`)
+	// maxDropRe reads the failed save of a drain: the hit point maximum falls by what the hit took.
+	maxDropRe       = regexp.MustCompile(`(?:its hit point maximum is reduced|have its hit point maximum reduced) by an amount equal to the damage taken`)
 	damageMentionRe = regexp.MustCompile(`\b\d+ \([0-9d +\-]+\) [a-z]+ damage|\b\d+ (?:bludgeoning|piercing|slashing|acid|cold|fire|force|lightning|necrotic|poison|psychic|radiant|thunder) damage`)
 	dcMentionRe     = regexp.MustCompile(`\bDC \d+`)
 	damageChainRe   = regexp.MustCompile(`^(\d+) \(([0-9d +\-]+)\) ([a-z]+) damage`)
@@ -492,6 +497,12 @@ func (c *content) planSave(a srd51.MonsterAction, p *ActionPlan, damage []Action
 	}
 	s.Duration, s.RepeatSave = conditionDuration(a.Desc)
 	s.UntilCured = onlyACureRe.MatchString(a.Desc)
+	if s.OnHit && maxDropRe.MatchString(a.Desc) {
+		s.MaxDrop = "até um descanso longo"
+		if strings.Contains(a.Desc, "greater restoration") {
+			s.MaxDrop = "até Restauração Maior ou outra magia"
+		}
+	}
 	if p.Attack == nil {
 		p.Kind = ActionKindSave
 		s.Damage = damage

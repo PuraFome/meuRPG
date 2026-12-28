@@ -349,6 +349,9 @@ export class HitRiderCard {
 
   /** What the app leaves to the table (#1637). "O ataque Teia": an article before the name alone would not fit every one. */
   protected reminderLine(o: HitRiderOffer): string {
+    if (o.effectTextPt) {
+      return `Falhou no teste: ${o.effectTextPt}`;
+    }
     const rest = 'O app não faz o resto deste ataque: leia e resolva na mesa.';
     if (o.noDamage) {
       const attack = ['O ataque', o.actionNamePt].filter(Boolean).join(' ');

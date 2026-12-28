@@ -5650,7 +5650,8 @@ type HitRiderOffer struct {
 	MaxFt       int32          `protobuf:"varint,15,opt,name=max_ft,json=maxFt,proto3" json:"max_ft,omitempty"`
 	SaveAbility string         `protobuf:"bytes,16,opt,name=save_ability,json=saveAbility,proto3" json:"save_ability,omitempty"`
 	// APPLY alone: the server's sentence of what the effect does and until when, with the target's name as the reader
-	// sees it; the attacker is "você" only to the reader who is its player, and is named to everyone else.
+	// sees it; the attacker is "você" only to the reader who is its player, and is named to everyone else. Also on the
+	// CREATURE offer of a drain and on the REMINDER its failed save leaves (the master's): how far the maximum falls.
 	EffectTextPt string `protobuf:"bytes,17,opt,name=effect_text_pt,json=effectTextPt,proto3" json:"effect_text_pt,omitempty"`
 	// The attack's text as the stat block writes it: on a REMINDER, and on a CREATURE offer whose text says more than
 	// the offer applies. Empty otherwise.

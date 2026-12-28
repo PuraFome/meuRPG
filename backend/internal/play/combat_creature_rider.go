@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/google/uuid"
 
@@ -59,7 +60,7 @@ func (s *Service) offerCreatureRider(ctx context.Context, c *combatTx, target pl
 
 // insertHitOffer writes a rider or a reminder, once for the damage that opened it.
 func (s *Service) insertHitOffer(ctx context.Context, c *combatTx, kind string, attacker, target playdb.Combatant, plan rules.ActionPlan, pending string) error {
-	if n, err := c.q.CountHitRidersOfPending(ctx, &pending); err != nil || n > 0 {
+	if n, err := c.q.CountHitRidersOfPending(ctx, playdb.CountHitRidersOfPendingParams{PendingID: &pending, Kind: kind}); err != nil || n > 0 {
 		return err
 	}
 	if _, err := c.q.InsertHitRider(ctx, playdb.InsertHitRiderParams{
@@ -100,7 +101,7 @@ func (s *Service) answerCreatureRider(ctx context.Context, c *combatTx, m authz.
 		}
 	}
 	if sv := plan.Save; sv != nil && sv.OnHit {
-		return s.savingRider(ctx, c, m, plan, attacker, target, re)
+		return s.savingRider(ctx, c, m, plan, attacker, target, conv.OrZero(row.PendingID), re)
 	}
 	return nil
 }
@@ -135,7 +136,7 @@ func (s *Service) grapplingRider(ctx context.Context, c *combatTx, cs []playdb.C
 
 // savingRider has the server roll the target's save against the DC of the attack, as a spell's, opens the
 // damage the save governs and gives the condition to a target that fails.
-func (s *Service) savingRider(ctx context.Context, c *combatTx, m authz.Membership, plan rules.ActionPlan, attacker, target playdb.Combatant, re *riderEvent) error {
+func (s *Service) savingRider(ctx context.Context, c *combatTx, m authz.Membership, plan rules.ActionPlan, attacker, target playdb.Combatant, pending string, re *riderEvent) error {
 	cs, err := listCombatants(ctx, c)
 	if err != nil {
 		return err
@@ -173,12 +174,15 @@ func (s *Service) savingRider(ctx context.Context, c *combatTx, m authz.Membersh
 			return err
 		}
 	}
+	if sv.MaxDrop != "" { // the app lowers no maximum: the master keeps the number on a reminder
+		return s.insertHitOffer(ctx, c, riderReminder, attacker, target, plan, pending)
+	}
 	return nil
 }
 
 // decorateCreatureRiders fills in the creature offers and reminders the master reads with what the stat block says:
 // the attack's name, the condition, the DC and the text. A player's copy has neither.
-func (s *Service) decorateCreatureRiders(ctx context.Context, m authz.Membership, out *playv1.Encounter) error {
+func (s *Service) decorateCreatureRiders(ctx context.Context, m authz.Membership, d *encounterData, out *playv1.Encounter) error {
 	if m.Role != authz.RoleMaster {
 		return nil
 	}
@@ -199,7 +203,30 @@ func (s *Service) decorateCreatureRiders(ctx context.Context, m authz.Membership
 			continue
 		}
 		statblock.DecorateOffer(o, plan, reminder)
+		if err := s.sayMaxDrop(ctx, d, o, plan.Save); err != nil {
+			return err
+		}
 	}
+	return nil
+}
+
+// sayMaxDrop writes on a drain's card, and on the reminder its failed save left, how far the maximum falls. The reminder
+// of a target the hit downed has no card beside it and no save made: it says nothing of the maximum.
+func (s *Service) sayMaxDrop(ctx context.Context, d *encounterData, o *playv1.HitRiderOffer, sv *rules.ActionSave) error {
+	if sv == nil || sv.MaxDrop == "" {
+		return nil
+	}
+	row := d.riders[slices.IndexFunc(d.riders, func(r playdb.HitRider) bool { return r.ID == o.GetId() })]
+	pending := conv.OrZero(row.PendingID)
+	if !slices.ContainsFunc(d.riders, func(r playdb.HitRider) bool { return r.Kind == riderCreature && conv.OrZero(r.PendingID) == pending }) {
+		return nil
+	}
+	p, err := s.queries.GetPendingDamage(ctx, playdb.GetPendingDamageParams{EncounterID: d.enc.ID, ID: pending})
+	if err != nil {
+		return fmt.Errorf("read the damage of the drain: %w", err)
+	}
+	taken := conv.OrZero(cmp.Or(p.AppliedAmount, p.AfterSteps, p.Amount))
+	o.EffectTextPt = fmt.Sprintf("o máximo de pontos de vida cai %d, o dano sofrido, %s. O app não muda o máximo; se ele chegar a 0, o alvo morre, e quem resolve é o mestre.", taken, sv.MaxDrop)
 	return nil
 }
 

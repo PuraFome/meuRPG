@@ -47,20 +47,24 @@ func TestALifeDrainLeavesTheMasterTheNumberOfTheMaximum(t *testing.T) {
 			if got := a.get(t, a.bia).GetHitRiders(); len(got) != 0 {
 				t.Errorf("the player reads the offers %v, want none", got)
 			}
-			if !tc.failed {
-				if got := a.reminders(t); len(got) != 0 {
-					t.Errorf("reminders after a passed save = %v, want none", got)
-				}
-				return
-			}
-			left := a.reminders(t)
-			wantDrop(t, "the reminders", left, lost)
-			if _, err := a.useRider(t, a.master, e, left[0].GetId(), playv1.HitRiderChoice_HIT_RIDER_CHOICE_DECLINE); err != nil {
-				t.Fatalf("close the reminder: %v", err)
-			}
-			if got := a.reminders(t); len(got) != 0 {
-				t.Errorf("reminders after closing = %v, want none", got)
+			if tc.failed {
+				a.closeTheDrop(t, e, lost)
+			} else if got := a.reminders(t); len(got) != 0 {
+				t.Errorf("reminders after a passed save = %v, want none", got)
 			}
 		})
+	}
+}
+
+// closeTheDrop checks the reminder a failed save left, closes it and checks that it is gone.
+func (a *armed) closeTheDrop(t *testing.T, e *playv1.Encounter, lost int32) {
+	t.Helper()
+	left := a.reminders(t)
+	wantDrop(t, "the reminders", left, lost)
+	if _, err := a.useRider(t, a.master, e, left[0].GetId(), playv1.HitRiderChoice_HIT_RIDER_CHOICE_DECLINE); err != nil {
+		t.Fatalf("close the reminder: %v", err)
+	}
+	if got := a.reminders(t); len(got) != 0 {
+		t.Errorf("reminders after closing = %v, want none", got)
 	}
 }

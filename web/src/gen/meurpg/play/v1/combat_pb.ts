@@ -882,7 +882,8 @@ export type HitRiderOffer = Message<"meurpg.play.v1.HitRiderOffer"> & {
 
   /**
    * APPLY alone: the server's sentence of what the effect does and until when, with the target's name as the reader
-   * sees it; the attacker is "você" only to the reader who is its player, and is named to everyone else.
+   * sees it; the attacker is "você" only to the reader who is its player, and is named to everyone else. Also on the
+   * CREATURE offer of a drain and on the REMINDER its failed save leaves (the master's): how far the maximum falls.
    *
    * @generated from field: string effect_text_pt = 17;
    */

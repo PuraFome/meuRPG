@@ -949,7 +949,7 @@ func (s *Service) viewFor(ctx context.Context, m authz.Membership, d *encounterD
 	if err := s.deathSaveModes(ctx, m.CampaignID, d, v, names, out); err != nil {
 		return nil, s.dbError(ctx, "work out how a death save rolls", err)
 	}
-	if err := s.decorateCreatureRiders(ctx, m, out); err != nil {
+	if err := s.decorateCreatureRiders(ctx, m, d, out); err != nil {
 		return nil, s.dbError(ctx, "read the creature riders", err)
 	}
 	if v.sight != nil { // a fog map: the revision is what this player could see happen
