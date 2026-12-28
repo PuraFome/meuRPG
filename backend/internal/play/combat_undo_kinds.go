@@ -437,24 +437,6 @@ func (u *undoer) endedConcentrationBack(ctx context.Context, who playdb.Combatan
 	return u.marksBack(ctx, ev.MarksBefore)
 }
 
-// takeBackConcentrationEnds takes back the concentration end lines with the ids, newest first.
-func (s *Service) takeBackConcentrationEnds(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, ids []string) error {
-	for _, id := range slices.Backward(ids) {
-		i := slices.IndexFunc(recent, func(e playdb.ListRecentSessionEventsRow) bool { return e.ID == id })
-		if i < 0 {
-			continue
-		}
-		pe, err := readEvent(recent[i].Payload)
-		if err != nil {
-			return err
-		}
-		if err := s.takeBackOlder(ctx, c, run, recent[i], pe); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // endedConcentrationsBack puts back the concentrations the action ended (ev.EndedConcentrations), never over
 // another spell one of them concentrates on since. Nor over what a cast that started a concentration of its own put
 // back (castConcentrationBack).

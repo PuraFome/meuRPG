@@ -608,12 +608,9 @@ type actionEvent struct {
 	// log still says the effects ended and the lines do not stop the undo chain.
 	Restore    []playdb.CombatantState `json:"restore,omitempty"`
 	EndedLines []string                `json:"ended_lines,omitempty"`
-	// EndedConcentrations are those the action ended, by incapacitating their casters (loseToIncapacity) or by
+	// EndedConcentrations are those the action ended, on a line of their own (endOnItsLine) or by
 	// leaving their casting with nobody (releaseEmptyConcentration): its undo puts them back.
 	EndedConcentrations []endedConcentration `json:"ended_concentrations,omitempty"`
-	// ConcentrationEnds are the IDs of the concentration end lines written before this event, since the undoable
-	// event before it in the same change (keepConcentrationEnds): its undo takes them back with it.
-	ConcentrationEnds []string `json:"concentration_ends,omitempty"`
 	// EndedZones are the areas that ended with a concentration the action ended (endZonesOf): its undo gives them back.
 	// Sent to nobody.
 	EndedZones []string `json:"ended_zones,omitempty"`

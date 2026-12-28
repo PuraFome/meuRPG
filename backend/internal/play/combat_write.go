@@ -305,12 +305,10 @@ type combatTx struct {
 	endedLines    []string
 	followUps     []effectRef
 	followUpLines []string
-	// endedConcentrations are the concentrations the change ended, by incapacitating their casters (loseToIncapacity)
+	// endedConcentrations are the concentrations the change ended, on a line of their own (endOnItsLine)
 	// or by leaving their casting with nobody (releaseEmptyConcentration), kept in its event with the effects.
 	endedConcentrations []endedConcentration
-	// concentrationEnds are the concentration end lines no event has taken yet (keepConcentrationEnds).
-	concentrationEnds []string
-	leftWindows       []string // the questions closed because their creature left the area (releaseLeavers)
+	leftWindows         []string // the questions closed because their creature left the area (releaseLeavers)
 	// endedZones are the areas that ended with a concentration in the change (endZonesOf), kept in its event.
 	endedZones []string
 	// fell are those a fall of the change put Prone on (putConditions, fallOfEffects), kept in its event for the undo and
@@ -825,15 +823,12 @@ func takeSince[S ~[]E, E any](list S, mark int) (since, before S) {
 }
 
 // setFellAside gives a replayed action an empty list of who fell, so that its lines and its event name its own falls alone
-// (takeFall empties the list), of who dropped to 0 (sayDropped) and of the concentration end lines. restore puts the ones
-// of before back, then those the replay left unsaid.
+// (takeFall empties the list), and of who dropped to 0 (sayDropped). restore puts the ones of before back, then those the
+// replay left unsaid.
 func (c *combatTx) setFellAside() (restore func()) {
-	before, dropped, ends := slices.Clip(c.fell), slices.Clip(c.dropped), slices.Clip(c.concentrationEnds)
-	c.fell, c.dropped, c.concentrationEnds = nil, nil, nil
-	return func() {
-		c.fell, c.dropped = append(before, c.fell...), append(dropped, c.dropped...)
-		c.concentrationEnds = append(ends, c.concentrationEnds...)
-	}
+	before, dropped := slices.Clip(c.fell), slices.Clip(c.dropped)
+	c.fell, c.dropped = nil, nil
+	return func() { c.fell, c.dropped = append(before, c.fell...), append(dropped, c.dropped...) }
 }
 
 // takeEnded puts in a replayed action's event what the replay ended and the windows it made hold, for the undo of that
@@ -956,7 +951,7 @@ func insertEventID(ctx context.Context, c *combatTx, kind string, actor, key *st
 			return "", fmt.Errorf("an event of kind %s cannot say who stands beside whom", kind)
 		}
 		var err error
-		ev = c.nameCheckCut(c.keepUnseated(c.keepConcentrationEnds(kind, c.takeFall(kind, ev))))
+		ev = c.nameCheckCut(c.keepUnseated(c.takeFall(kind, ev)))
 		if ev, err = c.stampLine(ctx, kind, ev); err != nil { // who could see it, on a fog map
 			return "", err
 		}
