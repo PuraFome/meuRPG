@@ -90,20 +90,19 @@ The cast sheet draws the pick as radio cards (`damage-type-picker`) whenever `da
 - each ticked option with a resource spends one use with the slot (`spendTableOptions`; no use left is `NO_USES` and the cast spends nothing); the uses are in the event (`actionEvent.TableUses`) and the master's undo gives them back;
 - a spell attack opens a pending damage for each part, the first as the hit's and the rest with it.
 
-**A bonus of dice**, and on Magic Missile or a wall a fixed bonus too, is taken by one damage roll of the cast, the first one made (`combat_cast_die.go`). It is a part of the damage with the key `cast-die:<feature key>` and the casting's id, stored on every pending damage that could be first:
+**A bonus of dice**, and on Magic Missile a fixed bonus too, is taken by one damage roll of the cast, the first one made (`combat_cast_die.go`). It is a part of the damage with the key `cast-die:<feature key>` and the casting's id, stored on every pending damage that could be first:
 
 - a spell that rolls to hit has it on each hit (each ray), of its own type or of another; a critical hit doubles it, and a miss, a hit a reaction turns into a miss or a damage discarded before its roll leave it for the next;
 - Magic Missile has it on each target's darts, and each dart stays 1d4 + 1;
-- an area that damages as it appears (Wall of Fire) gives it to the first creature it catches, with that creature's saving throw, and to no later damage; it reads as part of that damage's bonus;
-- an area that deals no damage as it appears takes no bonus and no extra dice: they are not offered, and ticked they are `invalid_argument`;
+- an area the spell keeps (Wall of Fire, Spirit Guardians) takes no bonus and no extra dice, only the swap of damage type: they are not offered, and ticked they are `invalid_argument`;
 - a spell with a saving throw or an area rolled at the cast has it on the damage of its type (one roll for every target, halved with the rest); of a type the spell does not deal, it is a damage of its own;
 - a cantrip cast with `RollAttack` has it on the hit (always-on options alone); the beams of one casting share an id (`cast` in the attack's event), and a second casting of the turn has its own;
 - the roll of a damage drops the die when another damage of the cast rolled it, or a reaction window holds a roll with it (`CastDieTaken`), and the damage no longer offers it; the undo of that roll gives it back;
 - no typed damage-type sum covers it: it has its own `part_key`;
 - a damage already rolled lists the die when its roll had it, also for the other targets of the one roll;
-- a healing roll, the later rolls of a lasting area and Magic Missile's darts never take it.
+- a healing roll never takes it.
 
-Options apply to casts (`CastSpell`); the darts of Magic Missile do not read them, and a lasting area that damages at the cast (as Wall of Fire does) deals the area's own dice, with no bonus damage, fixed or of dice.
+Options apply to casts (`CastSpell`).
 A cantrip's attack line (the sheet, the turn options and `RollAttack`) carries the always-on bonus damage that fits it, by the same two tests the cast uses (`rules.SpellModifierFits`, `rules.SpellModifierAlwaysOn`).
 This is a player's character's sheet only, as the cast options are: an NPC's lines, rolls and casts stay plain (`rules.Build.NotPlayerCharacter`).
 

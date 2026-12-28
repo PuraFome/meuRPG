@@ -35,18 +35,11 @@ func FactsOfSpell(sp link.Spell) Facts {
 	return f.Cast(sp.Key, sp.Zone != nil)
 }
 
-// Cast says of the facts how the spell, of the SRD or a table's zone, rolls when it is cast.
+// Cast says of the facts whether the spell, of the SRD or a table's zone, keeps an area whose damage no option adds to.
 func (f Facts) Cast(key string, tableZone bool) Facts {
-	kept, appears := areaRoll(key, tableZone)
-	f.noRoll = kept && !appears
-	return f
-}
-
-// areaRoll says whether the spell's damage is that of an area it keeps, not of the cast's own hits, and whether the area
-// deals it as it appears.
-func areaRoll(key string, tableZone bool) (kept, appears bool) {
 	def, srd := zonedef.Of(key)
-	return (srd || tableZone) && !def.KeepsCastHits, def.OnCast && def.Burns()
+	f.noRoll = (srd || tableZone) && !def.KeepsCastHits
+	return f
 }
 
 // Fits says the modifier is for the spell (rules.SpellModifierFits, which the sheet's cantrip lines read too).
@@ -81,7 +74,7 @@ type Tick struct {
 }
 
 // Apply gives the spell what the options that apply do to its damage: the always-on ones and the
-// ticked ones, swaps first so the others see the new type. Darts and an area roll the cast's damage more than once:
+// ticked ones, swaps first so the others see the new type. Darts roll the cast's damage more than once:
 // there what an option adds is kept apart, for the first roll alone.
 func Apply(sp link.Spell, mods []link.SpellModifier, ticks []Tick, slotLevel int) link.Spell {
 	f := FactsOfSpell(sp)
@@ -92,7 +85,7 @@ func Apply(sp link.Spell, mods []link.SpellModifier, ticks []Tick, slotLevel int
 		}
 	}
 	add := sp.AddDamage
-	if kept, appears := areaRoll(sp.Key, sp.Zone != nil); sp.DartsAt(slotLevel) > 0 || kept && appears {
+	if sp.DartsAt(slotLevel) > 0 {
 		add = sp.AddOnce
 	}
 	for _, m := range mods {

@@ -38,7 +38,7 @@ func zoneWindowGroup(encounterID, reactorID, mark string) string {
 // Resistance, to the master (asksTheSave). The question about an NPC the player of the zone's owner does not see at the
 // catch, or a hidden one when the owner is an NPC, holds nothing (holds) and keeps what the catch needs to land after the area is gone.
 func (s *Service) askZoneSave(ctx context.Context, c *combatTx, cs []playdb.Combatant, k zoneCatch, owner playdb.Combatant) error {
-	trigger := windowTrigger{Actor: owner.ID, Target: k.who.ID, Key: k.z.row.SpellKey, Zone: k.z.row.ID, Phase: k.why, Extra: k.extra}
+	trigger := windowTrigger{Actor: owner.ID, Target: k.who.ID, Key: k.z.row.SpellKey, Zone: k.z.row.ID, Phase: k.why}
 	if k.who.Kind == kindNPC {
 		quiet := k.who.Hidden
 		if owner.Kind == kindPlayer && owner.UserID != nil {
@@ -132,7 +132,7 @@ func (s *Service) settleZoneSave(ctx context.Context, c *combatTx, x *effectSave
 	if x.call.skip {
 		return nil
 	}
-	k := zoneCatch{z: x.zone.z, who: x.reactor, why: x.t.Phase, round: c.enc.Round, extra: x.t.Extra}
+	k := zoneCatch{z: x.zone.z, who: x.reactor, why: x.t.Phase, round: c.enc.Round}
 	if x.t.Quiet { // a late answer of the master: what its landing opens is counted over the zone's owner
 		c.lateAnswer, c.roller = true, x.zone.owner.ID
 		if lands, err := s.stillLands(ctx, c, k, x.zone.owner, x.t); err != nil || !lands {

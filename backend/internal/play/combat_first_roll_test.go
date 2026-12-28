@@ -10,7 +10,8 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
-// A table option's bonus on a spell of darts or on an area: the first damage roll of the cast takes it, once.
+// A table option's bonus on a spell of darts: the first damage roll of the cast takes it, once. An area that is kept
+// takes none.
 
 var wallWizard = optionCaster{class: "class:wizard", level: 7, subLevel: 2, cantrips: []string{fireBolt}, spells: []string{wallOfFireKey}}
 
@@ -84,98 +85,41 @@ func TestTheFirstDartsRolledTakeTheOptionOnce(t *testing.T) {
 	}
 }
 
-// castWallOfFire lays the wall north from (5,3), where the Goblin stands.
-func (g *optionTable) castWallOfFire(t *testing.T, e *playv1.Encounter, o onceOption) {
-	t.Helper()
-	ones := make([]int, 14) // the saves fail and every die is a 1
-	for i := range ones {
-		ones[i] = 1
-	}
-	g.h.roller.queue(ones...)
-	g.mustCast(t, g.ana, e, "Pensantus", wallOfFireKey, slotOfLevel(4), nil, func(r *playv1.CastSpellRequest) {
-		r.Area = &playv1.CastSpellRequest_Origin{Origin: at(5, 3)}
-		r.Wall = &playv1.SpellWall{Direction: toward(0, -1), Side: playv1.WallSide_WALL_SIDE_LEFT}
-		r.SpellOptions = o.ticked(t, g)
-	})
-}
-
-// lost is what the Goblin (7) and the Capitão (27) lost.
-func (g *optionTable) lost(t *testing.T) int32 {
-	t.Helper()
-	goblin, _, _ := g.hp(t, "Goblin")
-	capitao, _, _ := g.hp(t, "Capitão Goblin")
-	return 7 - goblin + 27 - capitao
-}
-
-func TestOnlyOneCreatureOfAWallTakesTheOptionAsItAppears(t *testing.T) {
-	t.Parallel()
-	for _, o := range onceOptions() {
-		for name, tc := range map[string]struct {
-			capitao [2]int32
-			damage  int32 // 5d8 of ones for each creature inside
-		}{"one creature inside": {[2]int32{9, 9}, 5}, "two inside": {[2]int32{5, 2}, 10}} {
-			t.Run(o.name+", "+name, func(t *testing.T) {
-				t.Parallel()
-				g := newOptionTableOf(t, wallWizard, o.effects...)
-				e := g.optionFight(t)
-				g.stand(t, map[string][2]int32{"Capitão Goblin": tc.capitao, "Toren": {8, 9}, "Brisa": {7, 9}})
-				g.castWallOfFire(t, e, o)
-				o.wantUses(t, g, 1)
-				if got := g.lost(t); got != tc.damage+o.add {
-					t.Errorf("hit points lost = %d, want %d: the option once", got, tc.damage+o.add)
-				}
-				// The undo of the cast gives back what it spent; the damage the area did is no part of it.
-				if err := g.undo(t, g.master, e, g.log(t, g.master, e).GetUndoableEventId()); err != nil {
-					t.Fatalf("UndoLastAction() error = %v", err)
-				}
-				o.wantUses(t, g, 2)
-				if got := usedSlots(g.vitals(t, g.pens), 4); got != 0 {
-					t.Errorf("slots used = %d, want 0", got)
-				}
-			})
-		}
-	}
-}
-
-// The wall's later damage is not the cast's roll.
-func TestTheLaterDamageOfAWallTakesNoOption(t *testing.T) {
-	t.Parallel()
-	for _, o := range onceOptions() {
-		t.Run(o.name, func(t *testing.T) {
-			t.Parallel()
-			g := newOptionTableOf(t, wallWizard, o.effects...)
-			e := g.optionFight(t)
-			g.stand(t, map[string][2]int32{"Toren": {8, 9}, "Brisa": {7, 9}})
-			g.castWallOfFire(t, e, o)
-			g.passTo(t, e, "Goblin")
-			g.mustEndTurn(t, g.master, e) // it ends its turn inside the wall
-			later := g.mustOptions(t, g.ana, e, "Pensantus").GetPendingDamages()
-			if len(later) != 1 || later[0].GetBonus() != 0 || len(later[0].GetParts()) != 0 {
-				t.Errorf("later damage = %v, want 5d8 alone", later)
-			}
-		})
-	}
-}
-
-// An area that deals no damage as it appears has no roll to take a bonus: the option is not offered, and ticked it is
-// refused with nothing spent.
-func TestAnAreaWithNoDamageAsItAppearsTakesNoOption(t *testing.T) {
+// A spell that keeps its area takes no option, whether or not the area deals damage as it appears: none is offered, and
+// ticked it is refused with nothing spent.
+func TestAnAreaThatIsKeptTakesNoOption(t *testing.T) {
 	t.Parallel()
 	o := onceOptions()[2]
-	g := newOptionTableOf(t, dieCleric, o.effects...)
-	e := g.optionFight(t)
-	if got := spellOption(g.mustOptions(t, g.ana, e, "Pensantus"), spiritGuardiansSpell).GetTableOptions(); len(got) != 0 {
-		t.Errorf("table options of Spirit Guardians = %v, want none", got)
+	for name, tc := range map[string]struct {
+		caster optionCaster
+		spell  string
+		slot   int32
+		origin *playv1.SpellOrigin
+	}{
+		"Spirit Guardians": {dieCleric, spiritGuardiansSpell, 3, at(5, 5)},
+		"Wall of Fire":     {wallWizard, wallOfFireKey, 4, at(5, 3)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			g := newOptionTableOf(t, tc.caster, o.effects...)
+			e := g.optionFight(t)
+			if got := spellOption(g.mustOptions(t, g.ana, e, "Pensantus"), tc.spell).GetTableOptions(); len(got) != 0 {
+				t.Errorf("table options = %v, want none", got)
+			}
+			_, err := g.cast(t, g.ana, e, "Pensantus", tc.spell, slotOfLevel(tc.slot), nil, func(r *playv1.CastSpellRequest) {
+				r.Area = &playv1.CastSpellRequest_Origin{Origin: tc.origin}
+				if tc.spell == wallOfFireKey {
+					r.Wall = &playv1.SpellWall{Direction: toward(0, -1), Side: playv1.WallSide_WALL_SIDE_LEFT}
+				}
+				r.SpellOptions = o.ticked(t, g)
+			})
+			if connect.CodeOf(err) != connect.CodeInvalidArgument {
+				t.Errorf("CastSpell(ticked) error = %v, want invalid_argument", err)
+			}
+			if got := usedSlots(g.vitals(t, g.pens), tc.slot); got != 0 {
+				t.Errorf("slots used = %d, want 0", got)
+			}
+			o.wantUses(t, g, 2)
+		})
 	}
-	_, err := g.cast(t, g.ana, e, "Pensantus", spiritGuardiansSpell, slotOfLevel(3), nil, func(r *playv1.CastSpellRequest) {
-		r.Area = &playv1.CastSpellRequest_Origin{Origin: at(5, 5)}
-		r.SpellOptions = o.ticked(t, g)
-	})
-	if connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Errorf("CastSpell(ticked) error = %v, want invalid_argument", err)
-	}
-	if got := usedSlots(g.vitals(t, g.pens), 3); got != 0 {
-		t.Errorf("slots used = %d, want 0", got)
-	}
-	o.wantUses(t, g, 2)
 }
