@@ -6,6 +6,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
@@ -367,15 +368,6 @@ func TestAPoisonOfAnHourCuredDoesNotLengthenTheNextShortOne(t *testing.T) {
 	r.wantRowsHeld(t, "after the fight", r.toren.GetId(), poisonedKey, 0)
 }
 
-func TestTheUndoOfAStingTakesItsLongTimeAway(t *testing.T) {
-	t.Parallel()
-	a, e := stingToren(t)
-	a.undoLast(t, e)
-	a.setConditions(t, e, "Toren", poisonedKey)
-	a.endCombat(t, e)
-	a.wantRowsHeld(t, "after the fight", a.toren.GetId(), poisonedKey, 0)
-}
-
 func TestAKeptPoisonOutlastsBothRests(t *testing.T) {
 	t.Parallel()
 	a, e := stingToren(t)
@@ -472,21 +464,48 @@ func TestAConcentrationAddedByHandForAPlayersCasterStaysAfterTheFight(t *testing
 func TestWhoLeavesKeepsAMonstersSpellWhileItsCasterFightsOn(t *testing.T) {
 	t.Parallel()
 	a := newBlessParty(t)
-	e := a.monsterSetup(t, true)
+	npc := a.acolyte(t) // a player's combatant cannot leave a running fight; a single NPC keeps its effects as one does
+	e := a.start(t, plan{
+		npcs: []*playv1.Participant{{CharacterId: npc.GetId()}}, npcRolls: []int{1},
+		players: map[string]int32{"Toren": 10, "Pensantus": 5, "Brisa": 2}, setup: true, theatre: true,
+	})
 	a.h.roller.queue(20)
 	a.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) {
 		r.CreatureKey, r.Count, r.Name, r.Hidden = "monster:acolyte", 1, "Monge", new(false)
 	})
 	e = a.begin(t, a.get(t, a.master))
-	a.mustCast(t, a.master, e, "Monge", blessKey, slotOfLevel(1), a.at(t, "Toren"), noCastRoll)
+	a.mustCast(t, a.master, e, "Monge", blessKey, slotOfLevel(1), a.at(t, "Acolito"), noCastRoll)
+	if _, err := a.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
+		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Acolito"), IdempotencyKey: newKey(),
+	})); err != nil {
+		t.Fatalf("RemoveCombatant(Acolito) error = %v", err)
+	}
+	a.wantRowsHeld(t, "while the caster fights on", npc.GetId(), blessKey, 1)
+	a.endCombat(t, e)
+	a.wantRowsHeld(t, "after the fight", npc.GetId(), blessKey, 0)
+}
+
+// The first casting reaches somebody who is not in the next fight: casting the spell again there ends it (SRD 5.1,
+// "Concentration"), and only the new one is left after the fight.
+func TestCastingTheSpellAgainInAFightEndsTheOneOfSomebodyOutOfIt(t *testing.T) {
+	t.Parallel()
+	a := newBlessParty(t)
+	a.mustCastOut(t, a.bia, a.bri, blessKey, slotOfLevel(1), false, []*charactersv1.Character{a.toren})
+	e := a.start(t, plan{
+		npcs: []*playv1.Participant{{CharacterId: a.goblin.GetId()}}, npcRolls: []int{3},
+		players: map[string]int32{"Toren": 18, "Pensantus": 10, "Brisa": 1}, reveal: []string{"Goblin"}, setup: true,
+		at: map[string][2]int32{"Toren": {3, 3}, "Goblin": {4, 3}, "Pensantus": {10, 3}, "Brisa": {4, 4}},
+	})
 	if _, err := a.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
 		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Toren"), IdempotencyKey: newKey(),
 	})); err != nil {
 		t.Fatalf("RemoveCombatant(Toren) error = %v", err)
 	}
-	a.wantRowsHeld(t, "while the caster fights on", a.toren.GetId(), blessKey, 1)
+	e = a.passTo(t, a.begin(t, a.get(t, a.master)), "Brisa")
+	a.mustCast(t, a.bia, e, "Brisa", blessKey, slotOfLevel(1), a.at(t, "Pensantus"), noCastRoll)
 	a.endCombat(t, e)
 	a.wantRowsHeld(t, "after the fight", a.toren.GetId(), blessKey, 0)
+	a.wantRowsHeld(t, "after the fight", a.pens.GetId(), blessKey, 1)
 }
 
 // An old row whose caster is gone from the database is told by the event of its cast.

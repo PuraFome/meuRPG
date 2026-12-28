@@ -109,6 +109,21 @@ func TestConcentrationWaitsForTheQuietSaveOfAHiddenCreature(t *testing.T) {
 	a.wantOn(t, "after the undo", "Pensantus", charmCloud)
 }
 
+// A creature that falls while its kept save waits takes nothing from the cast, and nobody is left to hold.
+func TestConcentrationEndsWhenTheOnlyQuietTargetFallsBeforeTheAnswer(t *testing.T) {
+	t.Parallel()
+	a, e := quietFight(t, []string{"Draco"}, "Draco")
+	w := cloudAt(t, a, 10, 5, 1)
+	if _, err := a.adjustHP(t, e, "Draco", damageHP(1000)); err != nil {
+		t.Fatalf("AdjustCombatantHitPoints() error = %v", err)
+	}
+	a.mustResist(t, w) // the master passes
+	a.wantOn(t, "after the answer", "Pensantus", "")
+	if got := a.concentrationLines(t, a.ana, e); got != 0 {
+		t.Errorf("the player reads %d lines of a concentration that ended, want none", got)
+	}
+}
+
 // The line of a hidden caster's concentration ending is the master's.
 func TestTheEndOfAHiddenCastersConcentrationIsTheMasters(t *testing.T) {
 	t.Parallel()
