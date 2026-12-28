@@ -423,6 +423,47 @@ describe('CombatView, the contests of the player (W7-X)', () => {
     expect(textOf(surprised.el)).toContain('Reação Indisponível Surpresa até o fim do turno.');
   });
 
+  it('marks the surprised on the master’s order and turn card, a player’s and a creature’s (#1901)', async () => {
+    const surprised = contestState({ surprise: { combatantIds: ['t', 'h'] } });
+    const players = setup({ master: true, contests: surprised });
+    await settle(players.fixture);
+    const card = players.el.querySelector<HTMLElement>('[data-testid="act-as-card"]')!;
+    expect(textOf(card)).toContain('Surpreso');
+    expect(textOf(card)).toContain('Deslocamento Indisponível');
+    const act = [...card.querySelectorAll('button')].find((b) => textOf(b).includes('Agir por'))!;
+    expect(act.disabled).toBe(true);
+    const why = card.querySelector(`#${act.getAttribute('aria-describedby')}`)!;
+    expect(textOf(why)).toBe('Surpreso: não se move, não age e não reage até o fim do turno.');
+    expect([...card.querySelectorAll('.shape')].map((e) => e.getAttribute('aria-label'))).toEqual([
+      'Ação indisponível',
+      'Ação bônus indisponível',
+      'Reação indisponível',
+    ]);
+    const rows = [...players.el.querySelectorAll<HTMLElement>('app-order-list li.row')];
+    expect(rows.map((r) => textOf(r).includes('Surpreso'))).toEqual([true, true, false]);
+
+    const creatures = setup({ master: true, current: 'h', contests: surprised });
+    await settle(creatures.fixture);
+    const npc = creatures.el.querySelector<HTMLElement>('app-npc-card')!;
+    expect(textOf(npc)).toContain('Surpreso');
+    for (const chip of ['Ação', 'Ação bônus', 'Reação', 'Movimento']) {
+      expect(textOf(npc)).toContain(`${chip} Indisponível`);
+    }
+  });
+
+  it('leaves no movement on a surprised player’s screen, and names no one else surprised (#1901)', async () => {
+    // Worst case: a read that named another creature must still not mark it on a player's order.
+    const { fixture, el } = setup({
+      contest: create(ContestTurnStateSchema, { surprised: true }),
+      contests: contestState({ surprise: { combatantIds: ['h'] } }),
+    });
+    await settle(fixture);
+    expect(textOf(el)).toContain('Indisponível: Surpresa.');
+    expect(textOf(el)).not.toContain('Restam');
+    expect(el.querySelector('[aria-label^="Movimento:"]')).toBeNull();
+    expect(textOf(el)).not.toContain('Surpreso');
+  });
+
   it('the master’s screen answers a contest in a card of his own and opens no player sheet', async () => {
     const { fixture, el, opened, contestApi } = setup({
       master: true,
