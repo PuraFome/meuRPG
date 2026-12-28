@@ -26,7 +26,7 @@ interface Fits {
 /** Drops what no longer fits; says whether a pick was dropped. */
 export function fitCast(s: CastState, fits: Fits): boolean {
   const listed = new Set(fits.rows.map((t) => t.id));
-  const dropped = [fitChosen(s, fits), fitDarts(s, fits, listed), fitMetamagic(s, listed)];
+  const dropped = [fitChosen(s, fits), fitDarts(s, fits), fitMetamagic(s, listed)];
   return dropped.includes(true);
 }
 
@@ -40,11 +40,13 @@ function fitChosen(s: CastState, fits: Fits): boolean {
   return !!kept;
 }
 
-function fitDarts(s: CastState, fits: Fits, listed: ReadonlySet<string>): boolean {
+function fitDarts(s: CastState, fits: Fits): boolean {
   if (fits.rule.kind !== 'darts') {
     return false;
   }
-  const left = listedDarts(s.dealt(), listed);
+  // A blocked card's stepper is off, so nobody could take its darts back.
+  const ok = new Set(fits.rows.filter((t) => !t.blocked).map((t) => t.id));
+  const left = listedDarts(s.dealt(), ok);
   // Darts place themselves only on a creature within the rules: a warned one is the master's to pick.
   const placed = dartsAfterChange(
     left ?? s.dealt(),
