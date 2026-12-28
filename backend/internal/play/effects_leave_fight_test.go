@@ -116,18 +116,18 @@ func TestCopiesOfOneNPCKeepNothingAndASingleNPCAndAPlayerKeepTheirs(t *testing.T
 	}
 }
 
-// stingToren has a pseudodragon sting Toren, who fails the save: poisoned for 1 hour.
-func stingToren(t *testing.T) (*armed, *playv1.Encounter) {
+// biteToren has the monster's attack hit Toren and the rider's save fail: Toren is poisoned.
+func biteToren(t *testing.T, monster, attack, action string) (*armed, *playv1.Encounter) {
 	t.Helper()
-	a, e, drag := creatureFight(t, true, "monster:pseudodragon", false)
-	res := a.mustAttack(t, a.master, e, drag, "basic:1", "Toren", d20(19))
+	a, e, label := creatureFight(t, true, monster, false)
+	res := a.mustAttack(t, a.master, e, label, attack, "Toren", d20(19))
 	a.mustDamage(t, a.master, e, res.GetPendingDamage().GetId(), typedDamage(3))
 	if _, err := a.settle(t, a.master, e, res.GetPendingDamage().GetId(), true); err != nil {
-		t.Fatalf("apply the sting: %v", err)
+		t.Fatalf("apply the damage: %v", err)
 	}
 	offers := ridersOfKind(a.get(t, a.master), playv1.HitRiderKind_HIT_RIDER_KIND_CREATURE)
-	if len(offers) != 1 || offers[0].GetActionKey() != "monster:pseudodragon#sting" {
-		t.Fatalf("creature offers = %v, want the sting's rider", offers)
+	if len(offers) != 1 || offers[0].GetActionKey() != action {
+		t.Fatalf("creature offers = %v, want the rider of %s", offers, action)
 	}
 	a.h.roller.queue(1)
 	after, err := a.useRider(t, a.master, e, offers[0].GetId(), playv1.HitRiderChoice_HIT_RIDER_CHOICE_APPLY)
@@ -140,6 +140,43 @@ func stingToren(t *testing.T) (*armed, *playv1.Encounter) {
 	return a, e
 }
 
+// stingToren has a pseudodragon sting Toren: poisoned for 1 hour.
+func stingToren(t *testing.T) (*armed, *playv1.Encounter) {
+	t.Helper()
+	return biteToren(t, "monster:pseudodragon", "basic:1", "monster:pseudodragon#sting")
+}
+
+// keptEffect is Toren's effect of the condition outside a combat, as the master reads it, with its name.
+func (a *armed) keptEffect(t *testing.T, key, name string) *playv1.CharacterEffect {
+	t.Helper()
+	res, err := a.master.lasting.ListCharacterEffects(t.Context(), connect.NewRequest(&playv1.ListCharacterEffectsRequest{CampaignId: a.campaignID}))
+	if err != nil {
+		t.Fatalf("ListCharacterEffects() error = %v", err)
+	}
+	i := slices.IndexFunc(res.Msg.GetEffects(), func(f *playv1.CharacterEffect) bool { return f.GetSourceKey() == key })
+	if i < 0 {
+		t.Fatalf("effects after the fight = %v, want %s", res.Msg.GetEffects(), key)
+	}
+	f := res.Msg.GetEffects()[i]
+	if f.GetSourceNamePt() != name || f.GetCharacterId() != a.toren.GetId() {
+		t.Errorf("the kept effect = %v, want Toren's %s", f, name)
+	}
+	return f
+}
+
+// endByHand has the master end the effect outside a combat.
+func (a *armed) endByHand(t *testing.T, f *playv1.CharacterEffect) {
+	t.Helper()
+	if _, err := a.master.lasting.EndLastingEffect(t.Context(), connect.NewRequest(&playv1.EndLastingEffectRequest{
+		CampaignId: a.campaignID, IdempotencyKey: newKey(), EffectId: f.GetId(), Scope: playv1.EffectEndScope_EFFECT_END_SCOPE_THIS,
+	})); err != nil {
+		t.Fatalf("EndLastingEffect() error = %v", err)
+	}
+	if n := a.effectRows(t, a.toren.GetId(), f.GetSourceKey()); n != 0 {
+		t.Errorf("%d rows after the master ends it, want none", n)
+	}
+}
+
 func TestAPoisonOfAnHourStaysAfterTheFightUntilTheMasterEndsIt(t *testing.T) {
 	t.Parallel()
 	a, e := stingToren(t)
@@ -147,17 +184,7 @@ func TestAPoisonOfAnHourStaysAfterTheFightUntilTheMasterEndsIt(t *testing.T) {
 		t.Errorf("Toren's player reads the sources %v in the fight, want none", got)
 	}
 	a.endCombat(t, e)
-	res, err := a.master.lasting.ListCharacterEffects(t.Context(), connect.NewRequest(&playv1.ListCharacterEffectsRequest{CampaignId: a.campaignID}))
-	if err != nil {
-		t.Fatalf("ListCharacterEffects() error = %v", err)
-	}
-	i := slices.IndexFunc(res.Msg.GetEffects(), func(f *playv1.CharacterEffect) bool { return f.GetSourceKey() == poisonedKey })
-	if i < 0 {
-		t.Fatalf("effects after the fight = %v, want the poison", res.Msg.GetEffects())
-	}
-	if f := res.Msg.GetEffects()[i]; f.GetSourceNamePt() != "Envenenado" || f.GetCharacterId() != a.toren.GetId() {
-		t.Errorf("the kept effect = %v, want Toren's Envenenado", f)
-	}
+	kept := a.keptEffect(t, poisonedKey, "Envenenado")
 	next := a.begin(t, a.monsterSetup(t, true))
 	if !hasCondition(next, t, "Toren", poisonedKey) {
 		t.Errorf("the next fight's conditions = %v, want poisoned", byLabel(t, next, "Toren").GetConditions())
@@ -166,17 +193,40 @@ func TestAPoisonOfAnHourStaysAfterTheFightUntilTheMasterEndsIt(t *testing.T) {
 	if n := a.effectRows(t, a.toren.GetId(), poisonedKey); n != 1 {
 		t.Fatalf("%d poison rows after the next fight, want 1", n)
 	}
-	var id string
-	if err := a.h.pool.QueryRow(t.Context(), `SELECT id FROM character_effects WHERE source_key = $1`, poisonedKey).Scan(&id); err != nil {
-		t.Fatalf("read the effect: %v", err)
-	}
-	if _, err := a.master.lasting.EndLastingEffect(t.Context(), connect.NewRequest(&playv1.EndLastingEffectRequest{
-		CampaignId: a.campaignID, IdempotencyKey: newKey(), EffectId: id, Scope: playv1.EffectEndScope_EFFECT_END_SCOPE_THIS,
-	})); err != nil {
-		t.Fatalf("EndLastingEffect() error = %v", err)
-	}
-	if n := a.effectRows(t, a.toren.GetId(), poisonedKey); n != 0 {
-		t.Errorf("%d poison rows after the master ends it, want none", n)
+	a.endByHand(t, kept)
+}
+
+func TestAPoisonThatOnlyACureEndsStaysAfterTheFight(t *testing.T) {
+	t.Parallel()
+	a, e := biteToren(t, "monster:death-dog", "basic:0", "monster:death-dog#bite")
+	a.endCombat(t, e)
+	a.keptEffect(t, poisonedKey, "Envenenado")
+}
+
+func TestAPetrifiedCharacterStaysPetrifiedAfterTheFight(t *testing.T) {
+	t.Parallel()
+	a := newBlessParty(t)
+	e := a.closeFight(t)
+	a.setConditions(t, e, "Toren", "condition:petrified")
+	a.endCombat(t, e)
+	a.endByHand(t, a.keptEffect(t, "condition:petrified", "Petrificado"))
+}
+
+func TestARestraintThatEndsWithTheHoldGoesWithTheFight(t *testing.T) {
+	t.Parallel()
+	r := newTrapRig(t)
+	p := r.trap(t, "Rede", 8, 7, func(s *mapsv1.TrapSpec) {
+		s.Trigger = rulesv1.TrapTrigger_TRAP_TRIGGER_MANUAL
+		s.Effect = &rulesv1.TrapEffect{
+			Targets:    rulesv1.TrapTargets_TRAP_TARGETS_MANUAL,
+			Conditions: []*rulesv1.TrapCondition{{ConditionKey: "condition:restrained", DurationPt: "até se soltar"}},
+		}
+	})
+	e := r.fight(t)
+	r.prick(t, p)
+	r.endCombat(t, e)
+	if n := r.effectRows(t, r.toren.GetId(), "condition:restrained"); n != 0 {
+		t.Errorf("%d restraint rows after the fight, want none", n)
 	}
 }
 
