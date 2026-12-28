@@ -21,6 +21,10 @@ import { nextTurn } from '../../../test-settle';
 import { fakeCombatClient } from '../../core/combat/combat-client-testing';
 import { EncounterStatus, ReactionWaitSchema } from '../../../gen/meurpg/play/v1/combat_pb';
 import { create } from '@bufbuild/protobuf';
+import {
+  CharacterBlockedReason,
+  CharacterBlockedSchema,
+} from '../../../gen/meurpg/characters/v1/characters_pb';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { MasterRule } from '../../../gen/meurpg/play/v1/rule_warning_pb';
 import { answerWarnings, warningError } from '../rule-warning/rule-warning-testing';
@@ -174,6 +178,26 @@ describe("SummonSheet in a combat: the group's initiative die", () => {
     el.querySelector<HTMLButtonElement>('.setup__edit')!.click();
     await settle();
     expect(el.querySelector('app-slot-picker')).not.toBeNull();
+  });
+
+  it("says the summon's own limit when the cast is refused for it", async () => {
+    const send = vi.fn().mockRejectedValue(
+      new ConnectError('x', Code.FailedPrecondition, undefined, [
+        {
+          desc: CharacterBlockedSchema,
+          value: create(CharacterBlockedSchema, {
+            reason: CharacterBlockedReason.SUMMON_LIVE_LIMIT,
+          }),
+        },
+      ]),
+    );
+    const { el, go, choose, settle } = await setup(DiceMode.APP, DicePreference.UNSPECIFIED, send);
+    await choose();
+    go().click();
+    await settle();
+    expect(flat(el.querySelector('[role="alert"]'))).toContain(
+      'O personagem já tem criatura desta invocação',
+    );
   });
 
   it('the warning: "Cancelar" summons nothing and keeps the choice, a yes sends the same cast with the listed rules', async () => {

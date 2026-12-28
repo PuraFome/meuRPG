@@ -133,8 +133,8 @@ func TestMR578_ATableSpellSummonsItsCreaturesOutsideACombat(t *testing.T) {
 
 	// The limit of the spell: four at most. Two more fit; three more do not, and the slot of the refused cast stays.
 	_, err = a.castSummon(t, a.ana, a.pens, tablePackSpell, slotOfLevel(3), 0, wolves(3))
-	if got := charactersBlocked(t, err); got != charactersv1.CharacterBlockedReason_CHARACTER_BLOCKED_REASON_CREATURE_LIMIT {
-		t.Fatalf("CastSummon(over max_live) reason = %v, want CREATURE_LIMIT", got)
+	if got := charactersBlocked(t, err); got != charactersv1.CharacterBlockedReason_CHARACTER_BLOCKED_REASON_SUMMON_LIVE_LIMIT {
+		t.Fatalf("CastSummon(over max_live) reason = %v, want SUMMON_LIVE_LIMIT", got)
 	}
 	if usedSlots(a.vitals(t, a.pens), 3) != 0 || len(a.mustCreatures(t, a.ana, a.pens)) != 2 {
 		t.Error("a cast over the limit must spend nothing and make nothing")
