@@ -1,6 +1,7 @@
 package play
 
 import (
+	"regexp"
 	"slices"
 	"testing"
 	"time"
@@ -117,6 +118,17 @@ func undoneWithNoPass(t *testing.T, tt passCase) []string {
 	return difference(before, w.picture(t))
 }
 
+var heldRequest = regexp.MustCompile(`(reaction_holds\[[^\]]*\]\.request=).*`)
+
+// acrossFights masks what two fights of their own differ in: the ids' numbers, and a hold's stored request, which has raw ids.
+func acrossFights(diff []string) []string {
+	out := slices.Clone(diff)
+	for i, l := range out {
+		out[i] = heldRequest.ReplaceAllString(l, "${1}<request>")
+	}
+	return unnumbered(out)
+}
+
 func TestAPassIsUndoneBeforeWhatOpenedItsQuestion(t *testing.T) {
 	t.Parallel()
 	for _, tt := range undonePasses {
@@ -134,7 +146,7 @@ func TestAPassIsUndoneBeforeWhatOpenedItsQuestion(t *testing.T) {
 			}
 			a.undoLast(t, e)
 			// A pass adds nothing: with it or without, the action undone differs the same from before it.
-			if got, want := difference(before, w.picture(t)), undoneWithNoPass(t, tt); !slices.Equal(got, want) {
+			if got, want := difference(before, w.picture(t)), undoneWithNoPass(t, tt); !slices.Equal(acrossFights(got), acrossFights(want)) {
 				t.Errorf("after the second undo, the difference from before the action = %q, want %q", got, want)
 			}
 		})
