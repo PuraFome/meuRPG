@@ -14,9 +14,13 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/dbtest"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/logging"
+	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
 
 // The server itself passes a reaction nobody answers, from the streams of the session (RN-31). The stream's timer is moved by
@@ -246,14 +250,17 @@ func TestAMarkedWaitPassesAfterItsOwnTime(t *testing.T) {
 }
 
 // loudLog keeps what the service logs above DEBUG.
-func loudLog(h *harness) func() string {
+func loudLog(h *harness) func() string { return keptLog(h, slog.LevelInfo) }
+
+// keptLog keeps what the service logs from level up.
+func keptLog(h *harness, level slog.Level) func() string {
 	var mu sync.Mutex
 	var kept bytes.Buffer
 	h.svc.logger = slog.New(slog.NewTextHandler(writerFunc(func(b []byte) (int, error) {
 		mu.Lock()
 		defer mu.Unlock()
 		return kept.Write(b)
-	}), &slog.HandlerOptions{Level: slog.LevelInfo}))
+	}), &slog.HandlerOptions{Level: level}))
 	return func() string {
 		mu.Lock()
 		defer mu.Unlock()
@@ -506,5 +513,109 @@ func TestAWindowMarkedBeforeItsPassWaitsItsMarkedTime(t *testing.T) {
 	sawChange(t, w)
 	if n := a.unpassed(t); n != 0 {
 		t.Errorf("%d wait(s) left after the marked wait", n)
+	}
+}
+
+// A wait the stream was told of by no event is armed by the heartbeat whose hint number moved.
+func TestAHeartbeatWithAMovedNumberArmsAWaitNoEventTold(t *testing.T) {
+	t.Parallel()
+	a, _ := missilesToCounter(t, 19)
+	exec := func(sql string) {
+		t.Helper()
+		if _, err := a.h.pool.Exec(t.Context(), sql); err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+	}
+	exec(`UPDATE reaction_windows SET status = 'answered' WHERE status = 'open'`) // nothing waits for the first look
+	clock := passing(a.h)
+	a.h.svc.live.Heartbeat = 10 * time.Millisecond
+	w := a.joined(t, a.caio)
+	for w.next(t).GetHeartbeat() == nil { // the first look is over once the loop beats
+		continue
+	}
+	exec(`UPDATE reaction_windows SET status = 'open' WHERE status = 'answered'`)
+	exec(`UPDATE game_sessions SET hint_seq = hint_seq + 1`)
+	late := time.After(waitLimit) // one limit for the whole loop: the heartbeats never stop
+	for {
+		select {
+		case tm := <-clock.timers:
+			if (tm.wait - 32*time.Second).Abs() > 50*time.Millisecond {
+				t.Errorf("the stream waits %v, want 32s", tm.wait)
+			}
+			return
+		case _, open := <-w.events: // the heartbeats are read so that the stream goes on
+			if !open {
+				t.Fatal("the stream ended")
+			}
+		case <-late:
+			t.Fatal("no stream started a wait for a reaction")
+		}
+	}
+}
+
+// A page that closes in the middle of its stream's look leaves the pass whole, and its hints are told.
+func TestAPageThatClosesDuringAPassLeavesItWhole(t *testing.T) {
+	t.Parallel()
+	a, _ := missilesToCounter(t, 19)
+	directory := hooked(a.h)
+	g := &passGate{s: a.h.svc, campaignID: a.campaignID, since: a.h.svc.now()}
+	a.h.clock.advance(32 * time.Second)
+	master := listen(t, a.h, a.campaignID, a.master.id, true)
+	page, closePage := context.WithCancel(t.Context())
+	hook := func() error { closePage(); return nil }
+	directory.hook.Store(&hook)
+	g.look(page)
+	if page.Err() == nil {
+		t.Fatal("the page did not close during the look")
+	}
+	directory.hook.Store(nil)
+	if n := a.unpassed(t); n != 0 {
+		t.Errorf("%d wait(s) left", n)
+	}
+	if !slices.ContainsFunc(master.heard(t, a.h), func(ev *playv1.WatchGameSessionResponse) bool { return ev.GetReactionWindowClosed() != nil }) {
+		t.Error("the master was not told that the window closed")
+	}
+}
+
+// failingQueries gives the service a pool whose queries the test can fail, for what starts from now on.
+func failingQueries(t *testing.T, h *harness) *dbtest.QueryFaults {
+	t.Helper()
+	faults := dbtest.NewQueryFaults(h.pool.Config().ConnConfig.Tracer)
+	pool, err := db.NewPoolWith(t.Context(), h.pool.Config().ConnString(), func(pc *pgxpool.Config) {
+		pc.MaxConns = 1
+		pc.ConnConfig.Tracer = faults
+	})
+	if err != nil {
+		t.Fatalf("NewPoolWith() error = %v", err)
+	}
+	t.Cleanup(pool.Close)
+	h.svc.pool, h.svc.queries = pool, playdb.New(pool)
+	return faults
+}
+
+// A pass whose write fails in the database writes the stream's one line, an ERROR the first time, and no line of the road's own.
+func TestAPassThatCannotWriteIsOneLine(t *testing.T) {
+	t.Parallel()
+	a, _ := missilesToCounter(t, 19)
+	logged := keptLog(a.h, slog.LevelDebug)
+	faults := failingQueries(t, a.h)
+	faults.Arm("CloseReactionWindow")
+	clock := passing(a.h)
+	a.h.svc.live.Heartbeat = 10 * time.Millisecond
+	w := a.joined(t, a.caio)
+	elapse(a.h, 32*time.Second, clock.next(t, 32*time.Second))
+	const line = `msg="play: cannot pass a reaction by itself"`
+	for beats := 0; !strings.Contains(logged(), "level=WARN "+line); beats++ {
+		if beats == 500 {
+			t.Fatalf("no WARN line after %d heartbeats:\n%s", beats, logged())
+		}
+		w.next(t)
+	}
+	got := logged()
+	if failures, ours := strings.Count(got, `msg="play: cannot `), strings.Count(got, line); failures != ours || strings.Count(got, "level=ERROR ") != 1 {
+		t.Errorf("%d failure lines of which %d the stream's, want all the stream's and one at ERROR:\n%s", failures, ours, got)
+	}
+	if first := got[strings.Index(got, line)-len("level=ERROR "):]; !strings.HasPrefix(first, "level=ERROR ") {
+		t.Errorf("the first line is not at ERROR:\n%s", got)
 	}
 }

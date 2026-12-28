@@ -47,3 +47,27 @@ func TestDueHeld(t *testing.T) {
 		}
 	}
 }
+
+// A stream that began to watch after a wait was over gives it the whole wait again, from then; one that began before it was over
+// does not move it.
+func TestDueOfAStreamThatBeganLater(t *testing.T) {
+	t.Parallel()
+	start := time.Date(2026, 12, 25, 10, 0, 0, 0, time.UTC)
+	at := func(d time.Duration) *time.Time { m := start.Add(d); return &m }
+	for name, tc := range map[string]struct {
+		marked, held *time.Time
+		since, due   time.Duration
+	}{
+		"plain, over":         {nil, nil, time.Hour, time.Hour + 32*time.Second},
+		"plain, still on":     {nil, nil, 20 * time.Second, 32 * time.Second},
+		"marked, over":        {at(10 * time.Second), nil, time.Hour, time.Hour + 122*time.Second},
+		"marked, still on":    {at(10 * time.Second), nil, time.Minute, 132 * time.Second},
+		"held, over":          {nil, at(10 * time.Second), time.Hour, time.Hour + 32*time.Second},
+		"held, still on":      {nil, at(100 * time.Second), time.Minute, 132 * time.Second},
+		"over at that moment": {nil, nil, 32 * time.Second, 64 * time.Second},
+	} {
+		if got, want := Due(start, tc.marked, tc.held, start.Add(tc.since)), start.Add(tc.due); !got.Equal(want) {
+			t.Errorf("%s: Due = %v, want %v", name, got, want)
+		}
+	}
+}
