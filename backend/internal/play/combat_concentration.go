@@ -125,7 +125,25 @@ func (s *Service) endConcentrationAtZero(ctx context.Context, c *combatTx, targe
 	if err := s.stopConcentrating(ctx, c, target, &ev); err != nil {
 		return err
 	}
-	return insertEvent(ctx, c, eventConditionsSet, &c.actorUserID, nil, ev)
+	return c.insertConcentrationEnd(ctx, ev)
+}
+
+// insertConcentrationEnd writes the line of a concentration that ended and notes it for the event of what ended it.
+func (c *combatTx) insertConcentrationEnd(ctx context.Context, ev actionEvent) error {
+	line, err := insertEventID(ctx, c, eventConditionsSet, &c.actorUserID, nil, ev)
+	if err != nil {
+		return err
+	}
+	c.concentrationEnds = append(c.concentrationEnds, line)
+	return nil
+}
+
+// keepConcentrationEnds moves the end lines noted so far into an event an undo acts on. An end line takes none.
+func (c *combatTx) keepConcentrationEnds(kind string, ev actionEvent) actionEvent {
+	if slices.Contains(undoableKinds, kind) && (ev.Reaction == nil || ev.Reaction.Kind != concentrationEnd) {
+		ev.ConcentrationEnds, c.concentrationEnds = c.concentrationEnds, nil
+	}
+	return ev
 }
 
 // endedConcentration is a concentration an action ended by incapacitating its caster, with what went with it.
@@ -535,11 +553,11 @@ func (s *Service) loseConcentration(ctx context.Context, c *combatTx, reactor pl
 	if c.kind == eventConcentrationSaveAsked {
 		return s.breakConcentration(ctx, c, &reactor, nil)
 	}
-	stop := actionEvent{Round: c.enc.Round, Secret: reactor.Hidden || c.unheard, Actor: reactor.ID}
+	stop := actionEvent{Round: c.enc.Round, Secret: reactor.Hidden || c.unheard, Actor: reactor.ID, Reaction: &reactionEvent{Kind: concentrationEnd}}
 	if err := s.stopConcentrating(ctx, c, reactor, &stop); err != nil {
 		return err
 	}
-	return insertEvent(ctx, c, eventConditionsSet, &c.actorUserID, nil, stop)
+	return c.insertConcentrationEnd(ctx, stop)
 }
 
 // rollConcentration checks the way of rolling, takes the save's d20 from the gate and writes what it

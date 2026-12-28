@@ -57,6 +57,7 @@ var replayRestoredBy = map[string]string{
 	"released":            "append only during a replay: the restored header hides what it added",
 	"creaturesLeft":       "append only during a replay: the restored header hides what it added",
 	"endedConcentrations": "append only during a replay: the restored header hides what it added",
+	"concentrationEnds":   "setFellAside sets it aside for the replayed action and puts it back; a replay only appends to its own list and keepConcentrationEnds sets it nil, and a refused one gets back the header the guard copied",
 	"endedZones":          "append only during a replay: the restored header hides what it added",
 	"ownBefore":           "writeAmbient sets it aside (nil) before the replayed action and puts the old map back: a replay writes a map of its own",
 	"relabeled":           "append only during a replay (takeEnded moves what the replay added to its own event): the restored header hides what it added",

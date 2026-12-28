@@ -59,7 +59,8 @@ Some events are written just before the change's own event and never close the c
 
 - the creatures a cast made or an ended concentration dismissed (`creature_summoned`, `creature_dismissed`);
 - the "revealed" line (`combatant_hidden_set`, `by_area`) of a creature an area made appear;
-- a concentration that ended at 0 HP, whether a damage or the master's adjustment of an NPC's HP took the combatant there (the event is grouped by the pending damage or by the combatant, and the undo of the change takes it back);
+- a concentration that ended at 0 HP, whether a damage or the master's adjustment of an NPC's HP took the combatant there;
+- a concentration that a spent die ended ([the concentration end lines](#what-the-befores-hold));
 - the opportunity offers a move made (an offer the master makes by hand closes the chain instead);
 - a door a move opened (it stays open after the undo) and a hiding an attack ended;
 - the heal a drain spell's damage gave its caster (`DrainOf`, linked to the pending damage);
@@ -127,6 +128,14 @@ A roll that started a turn cannot be taken back.
   The event keeps the new rows (`follow_ups`) and their lines (`follow_up_lines`); the undo puts the ended effects back (`effectsBack`), deletes those rows, works the combatants out again and takes the lines back in `undone_also`.
 - **The concentration a rage ended.** A barbarian who rages while concentrating loses the concentration (`beginRage` calls `stopConcentrating`); the action's event keeps the spell (`conc_ended`) and the creatures that went with it, and the undo of the rage puts both back, as the undo of a conditions change does.
 - **The concentrations an action ended.** A casting left with nobody, by an act that ends an effect (`EndsOn`) or by a cure, is kept in the action's `ended_concentrations` (`releaseEmptyConcentration`). When the change that gives an incapacitating condition has no `conc_ended` of its own (a spell, a creature, a trap or an effect), the end writes a conditions line marked `concentration_end`, listed in `ended_lines`, and the action's event keeps what ended in `ended_concentrations` (combatant, spell, dismissed creatures, riders, Hunter's Marks). The undo puts them back after everything else of the action (`endedConcentrationsBack`), never over another spell the combatant concentrates on since (nor over what a cast that started one of its own puts back); the effects come back through `restore`, and the combatants they are on are worked out again after the undo. A held action a reaction window replayed keeps what it ended in its own event, not in the answer's. An event without the field gives no concentration back.
+- **The concentration end lines.**
+  A concentration that ends at 0 HP, on a failed save or on a die a roll spent writes a conditions line marked `concentration_end`.
+  A save the master asked and rolled at once keeps what ended in `ended_concentrations` instead.
+  For the other ends, the next event of the same change whose kind is undoable keeps the ids of those lines (`concentration_ends`).
+  The undo takes the lines back by id, newest first, before the action's own put-back, and lists them in `action_undone.undone_also`.
+  The concentration comes back with what its line kept: the creatures, the riders and the Hunter's Marks.
+  When a roll of an undoable action spends an effect of its own combat, the event also keeps the ended effect (`restore`).
+  An event without the field finds the lines of a 0 HP end by their group: the pending damage or the adjusted combatant.
 - **The windows of a discarded hit.** A hit that waits for a reaction holds it in a reaction window, and the master's "Não aplicar" closes that window (`settleReactions` finds the trigger gone).
   The discard's `damage_discarded` keeps the ids of the windows that were open (`closed_windows`, `discardHit`), and its undo puts the damage back in `awaiting_reaction` and reopens them as they were (`reopenWindows`: same row, reactor, trigger and place in the order).
   The wait's clock is the master's screen's, which starts again when it sees the window open.
@@ -148,8 +157,9 @@ A roll that started a turn cannot be taken back.
 ## When the event is too large
 
 An action never fails because of what only its undo needs.
-An event whose Go encoding is over `undoHelpersBudget` (14,000 bytes: the database's text is about 8% longer, and the table allows 16 KiB) drops those lists one at a time, in a fixed order, until it fits (`trimUndoHelpers`, `combat_event_budget.go`): the line lists first (`reveal_lines`, `follow_up_lines`, `ended_lines`), then `follow_ups`, `marks_before`, `ended_concentrations`, `ended_zones` and `closed_windows`.
+An event whose Go encoding is over `undoHelpersBudget` (14,000 bytes: the database's text is about 8% longer, and the table allows 16 KiB) drops those lists one at a time, in a fixed order, until it fits (`trimUndoHelpers`, `combat_event_budget.go`): the line lists first (`reveal_lines`, `follow_up_lines`, `ended_lines`), then `follow_ups`, `marks_before`, `ended_concentrations`, `ended_zones`, `closed_windows` and `concentration_ends`.
 `play` logs a warning with the event's kind and the names of the lists it dropped (never an id).
 The undo of that event then does what it did without them: the lines stay and stop the chain, the lethargy stays, the first target stays unmarked, the concentration stays ended, the area stays off the map, the hit goes on to its roll.
+Without `concentration_ends`, only the ends grouped with the damage come back.
 `restore` is never dropped.
 A placed area cast with 40 targets fits: each target adds a few hundred bytes (more with a saving throw, two damage types, cover, fog or a hidden target).

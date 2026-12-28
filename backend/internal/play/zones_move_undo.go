@@ -190,7 +190,7 @@ func (s *Service) takeBackZoneMoveCompanions(ctx context.Context, c *combatTx, r
 	}
 	at := slices.IndexFunc(recent, func(e playdb.ListRecentSessionEventsRow) bool { return e.ID == last.ID })
 	for i, row := range recent {
-		if i > at {
+		if i > at && !slices.Contains(run.alsoUndone, row.ID) {
 			if end, ok := concentrationEndOf(row, ev.ZoneMove.Pendings...); ok {
 				if err := s.takeBackOlder(ctx, c, run, row, end); err != nil {
 					return err

@@ -604,9 +604,15 @@ func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun,
 		return err
 	}
 	run.heldBy, err = whoWasHeld(ctx, c, answered, func() (err error) {
-		if run.vitals, err = s.takeBackOf(ctx, c, run, last, ev); err != nil {
+		// The end lines go first, so that the action's own put-back has the last word on its actor's concentration.
+		if err := s.takeBackConcentrationEnds(ctx, c, run, recent, ev.ConcentrationEnds); err != nil {
 			return err
 		}
+		vitals, err := s.takeBackOf(ctx, c, run, last, ev)
+		if err != nil {
+			return err
+		}
+		run.vitals = append(run.vitals, vitals...)
 		if err := putAirBack(ctx, c, ev.AirBefore); err != nil { // after the forms are back
 			return err
 		}
@@ -859,6 +865,9 @@ func (s *Service) takeBackFiring(ctx context.Context, c *combatTx, run *undoRun,
 	for _, older := range firingBefore(recent, last) {
 		pe, err := readEvent(older.Payload)
 		if err != nil {
+			return err
+		}
+		if err := s.takeBackConcentrationEnds(ctx, c, run, recent, pe.ConcentrationEnds); err != nil {
 			return err
 		}
 		if err := s.takeBackOlder(ctx, c, run, older, pe); err != nil {
