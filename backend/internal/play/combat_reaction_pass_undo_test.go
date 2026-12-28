@@ -1,6 +1,7 @@
 package play
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -62,17 +63,58 @@ var undonePasses = []passCase{
 			t.Helper()
 			return reactorFight(t, pactWarlock)
 		},
-		func(t *testing.T, a *armed, e *playv1.Encounter, mark func()) (*user, string) {
-			t.Helper()
-			hit := a.mustAttack(t, a.master, e, "Goblin", sword, "Reator", d20(15)).GetPendingDamage()
-			a.mustDamage(t, a.master, e, hit.GetId(), typedDamage(3))
-			mark()
-			if _, err := a.settle(t, a.master, e, hit.GetId(), true); err != nil {
-				t.Fatalf("ApplyPendingDamage() error = %v", err)
-			}
-			return a.ana, a.windowOf(t, a.ana, playv1.ReactionKind_REACTION_KIND_HELLISH_REBUKE).GetId()
-		},
+		rebukeStrike,
 	},
+	{"Shield inside an attack held for Protection", bearerFight, protectedShieldStrike},
+}
+
+// rebukeStrike is the Goblin's damage on Reator, whose Hellish Rebuke Ana answers.
+func rebukeStrike(t *testing.T, a *armed, e *playv1.Encounter, mark func()) (*user, string) {
+	t.Helper()
+	hit := a.mustAttack(t, a.master, e, "Goblin", sword, "Reator", d20(15)).GetPendingDamage()
+	a.mustDamage(t, a.master, e, hit.GetId(), typedDamage(3))
+	mark()
+	if _, err := a.settle(t, a.master, e, hit.GetId(), true); err != nil {
+		t.Fatalf("ApplyPendingDamage() error = %v", err)
+	}
+	return a.ana, a.windowOf(t, a.ana, playv1.ReactionKind_REACTION_KIND_HELLISH_REBUKE).GetId()
+}
+
+// bearerFight is the casters' fight with Toren, next to Pensantus, holding a shield and the Protection style.
+func bearerFight(t *testing.T) (*armed, *playv1.Encounter) {
+	t.Helper()
+	a := newArmedWith(t, func(a *armed) {
+		a.toren = newShieldBearer(t, a, a.caio, "Toren")
+		a.pens = a.ana.caster(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 3, abilities(10, 14, 12, 16, 10),
+			nil, []string{fireBolt}, []string{shieldSpell}, []string{shieldSpell})
+		a.bri = a.bia.caster(t, a.campaignID, "Brisa", "class:cleric", "race:human", 3, abilities(10, 16, 14, 16, 8),
+			[]string{maceKey}, []string{sacredFlame}, nil, []string{cureWounds})
+	})
+	e := a.castersFightNPCFirst(t)
+	return a, e
+}
+
+// protectedShieldStrike is the Capitão's attack on Pensantus, held for Toren's Protection; used, it goes on to
+// Pensantus's Shield.
+func protectedShieldStrike(t *testing.T, a *armed, e *playv1.Encounter, mark func()) (*user, string) {
+	t.Helper()
+	mark()
+	a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", d20(15))
+	a.h.roller.queue(15) // the second d20
+	a.mustAnswer(t, a.caio, e, a.windowOf(t, a.caio, playv1.ReactionKind_REACTION_KIND_PROTECTION).GetId(), useAnswer(0))
+	return a.ana, a.windowOf(t, a.ana, shieldKind).GetId()
+}
+
+// undoneWithNoPass is what differs after the same action is made and undone in a fight of its own, its question
+// never answered.
+func undoneWithNoPass(t *testing.T, tt passCase) []string {
+	t.Helper()
+	a, e := tt.fight(t)
+	w := newUndoWatch(t, a)
+	var before []string
+	tt.strike(t, a, e, func() { before = w.picture(t) })
+	a.undoLast(t, e)
+	return difference(before, w.picture(t))
 }
 
 func TestAPassIsUndoneBeforeWhatOpenedItsQuestion(t *testing.T) {
@@ -91,11 +133,44 @@ func TestAPassIsUndoneBeforeWhatOpenedItsQuestion(t *testing.T) {
 				t.Errorf("after the undo of the pass, the difference from the open question = %q, want none", d)
 			}
 			a.undoLast(t, e)
-			if d := difference(before, w.picture(t)); len(d) != 0 {
-				t.Errorf("after the second undo, the difference from before the action = %q, want none", d)
+			// A pass adds nothing: with it or without, the action undone differs the same from before it.
+			if got, want := difference(before, w.picture(t)), undoneWithNoPass(t, tt); !slices.Equal(got, want) {
+				t.Errorf("after the second undo, the difference from before the action = %q, want %q", got, want)
 			}
 		})
 	}
+}
+
+// A pass has no line of its own: the master's log offers its undo on one line, and after it on the damage's own.
+func TestThePassOfARebukeIsOfferedOnOneLineOfTheMastersLog(t *testing.T) {
+	t.Parallel()
+	a, e := reactorFight(t, pactWarlock)
+	passer, window := rebukeStrike(t, a, e, func() {})
+	a.mustAnswer(t, passer, e, window, passAnswer)
+	if got := offeredLines(t, a, a.master, e); len(got) != 1 {
+		t.Errorf("lines offering the undo after the pass = %v, want one", got)
+	}
+	for _, u := range []*user{a.ana, a.caio, a.bia} {
+		if got := offeredLines(t, a, u, e); len(got) != 0 {
+			t.Errorf("a player is offered the undo on %v", got)
+		}
+	}
+	a.undoLast(t, e)
+	want := []playv1.CombatLogKind{playv1.CombatLogKind_COMBAT_LOG_KIND_ATTACK}
+	if got := offeredLines(t, a, a.master, e); !slices.Equal(got, want) {
+		t.Errorf("lines offering the undo of the damage = %v, want %v", got, want)
+	}
+}
+
+// offeredLines are the kinds of the lines the user's log offers the undo on.
+func offeredLines(t *testing.T, a *armed, u *user, e *playv1.Encounter) (kinds []playv1.CombatLogKind) {
+	t.Helper()
+	for _, en := range a.logEntries(t, u, e) {
+		if en.GetUndoable() {
+			kinds = append(kinds, en.GetKind())
+		}
+	}
+	return kinds
 }
 
 // Passed, taken back, passed again with another key and taken back: the same picture, and the question waits from
