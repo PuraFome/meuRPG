@@ -85,11 +85,18 @@ func (s *Service) withHolds(ctx context.Context, c *combatTx, payload any) (any,
 }
 
 // checkHolds refuses the undo of an action when a combatant's hit points are no longer the ones
-// the action left: the undo would write the "before" over the change. Nothing has been written
-// yet. The refusal names who changed and never the numbers. An event without Holds (older, or a
-// change that moved no hit points) has nothing to check.
+// the action left: the undo would write the "before" over the change. It refuses too when the undo would give a
+// concentration back to a combatant at 0 hit points whose hit points it does not write. Nothing has been written yet.
+// The refusal names who changed and never the numbers.
 func (s *Service) checkHolds(ctx context.Context, c *combatTx, ev actionEvent) error {
-	if len(ev.Holds) == 0 {
+	var back []string // who the undo gives a concentration back to
+	if ev.ConcBefore+ev.ConcEnded != "" {
+		back = append(back, ev.Actor)
+	}
+	for _, e := range ev.EndedConcentrations {
+		back = append(back, e.Combatant)
+	}
+	if len(ev.Holds)+len(back) == 0 {
 		return nil
 	}
 	now, maxes, err := s.hpSnapshot(ctx, c)
@@ -108,10 +115,16 @@ func (s *Service) checkHolds(ctx context.Context, c *combatTx, ev actionEvent) e
 			changed = append(changed, id)
 		}
 	}
+	changed = append(changed, slices.DeleteFunc(back, func(id string) bool {
+		_, held := ev.Holds[id] // a held one was compared above
+		cur, ok := now[id]
+		return held || !ok || cur.HP != 0
+	})...)
 	if len(changed) == 0 {
 		return nil
 	}
 	slices.Sort(changed)
+	changed = slices.Compact(changed)
 	return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_UNDO_TARGET_CHANGED,
 		"something changed hit points after the action: nothing was undone",
 		func(b *playv1.EncounterBlocked) { b.CombatantIds = changed })

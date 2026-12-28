@@ -55,7 +55,10 @@ So are a cover the master marked (`cover_set`), a creature he hid or showed (`co
 When "Ajustar" changed hit points that the action also wrote, the undo is refused (`UNDO_TARGET_CHANGED`).
 A spell slot or a use the action spent is given back to the count "Ajustar" left.
 An action that kept no hit points (no `hp_kept`) and whose undo would write them stays closed by an "Ajustar" after it (`chainUnheld`).
-An "Ajustar" that ends a beast form is passed over; the undo of the action that entered the form is refused.
+An "Ajustar" that ends a beast form is passed over like any other.
+The action that entered the form keeps no `hp_kept`, so after that "Ajustar" the log offers no undo of it (`NOTHING_TO_UNDO`).
+When the undo leaves a character's hit points and the character has some now, it writes no death saves for it (`setDeath`).
+An undo that would give a concentration back to a combatant at 0 HP whose hit points the event does not hold is refused (`UNDO_TARGET_CHANGED`, `checkHolds`).
 An "Ajustar" that ends the effects of a concentration leaves nothing to undo: the line of each ended effect is not passed over.
 A changed prepared list (`character_spells_prepared`) is the sheet's, not the combat's: it never closes the chain, and an undo does not take it back.
 The drop of a held roll (`held_roll_dropped`, secret, no log line) is not one of the events the undo reads: `ListRecentSessionEvents` leaves it out, so no rule of the chain and no walk over the older events meets it.
@@ -118,7 +121,8 @@ A roll that started a turn cannot be taken back.
   The undo writes no hit points for a combatant the action did not change, so a change made since stays.
   A write that leaves no event, such as a rest or a level change, is what the check catches.
   A character's held hit points are cut to the maximum it has now, so a lowered maximum does not refuse the undo.
-  An event without held values is not checked, and neither are death saves or conditions, which change only through combat events.
+  An event without held values has no hit points to check.
+  Death saves and conditions are not compared; [What can be undone](#what-can-be-undone) says what the undo does with them after "Ajustar".
 - **The melee hit mark.** A melee weapon hit marks the turn on the attacker (`combatants.melee_hit_turn`, which the grapple maneuver needs), and the attack's event keeps the mark it replaced (`melee_hit`, `melee_hit_before`).
   The undo puts that one back: undoing the second hit of a turn leaves the first one's mark, undoing the only hit takes the maneuver away.
 - **The parts of a damage.** A roll that has no parts of its own leaves `pending_damages.parts` as the hit left it (`ClearPendingDamageRoll` gives back the empty list).

@@ -250,6 +250,8 @@ O mestre também pode corrigir à mão, a qualquer momento da sessão, PV, PV te
 - **O "Desfazer última ação" do mestre** desfaz a última ação; cada desfazer também fica registrado.
   Marcar cobertura, esconder ou mostrar uma criatura e "Ajustar" um personagem não fecham o "Desfazer": ele volta a ação anterior e deixa o que o mestre mudou.
   Se o "Ajustar" mudou pontos de vida que a ação também mudou, o "Desfazer" é recusado.
+  Se a ação não mudou os pontos de vida e o "Ajustar" os devolveu, o "Desfazer" não mexe nas salvaguardas contra a morte.
+  Se o "Desfazer" devolveria uma concentração a quem agora está com 0 pontos de vida, ele é recusado.
   Um "Ajustar" que encerra os efeitos de uma concentração fecha o "Desfazer".
 
 **Descansos** (SRD 5.1, "Resting").
