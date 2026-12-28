@@ -12,6 +12,7 @@ func TestOutlasts(t *testing.T) {
 		"1 minute": false, "5 minutes": true, "10 minutes": true, "1 hour": true, "24 hours": true, "": false,
 		"1 minuto": false, "10 minutos": true, "1 hora": true, "2 horas": true, "1 dia": true, "30 dias": true,
 		"por 1 hora": true, "0 horas": false, "até se soltar": false, "até ser dissipada": false, "até ser curado": true,
+		"até a doença ser curada": true, "until cured": true, "until it is cured": true, "until the curse is removed": true,
 	} {
 		if got := Outlasts(text); got != want {
 			t.Errorf("Outlasts(%q) = %v, want %v", text, got, want)

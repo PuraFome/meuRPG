@@ -279,8 +279,8 @@ func TestAnNPCsKeptConcentrationGoesIntoTheNextCombatAndEndsWithARest(t *testing
 	}
 }
 
-// Copies of one NPC share a character: the one with the most time left has the cast, and what the other held ends.
-func TestTheCopyWithTheMostTimeLeftKeepsTheNPCsConcentration(t *testing.T) {
+// Copies of one NPC keep no concentration: what each held goes with the fight.
+func TestTheCopiesOfAnNPCKeepNoConcentration(t *testing.T) {
 	t.Parallel()
 	a := newBlessParty(t)
 	e := a.acolyteFight(t, a.acolyte(t), 2)
@@ -288,16 +288,12 @@ func TestTheCopyWithTheMostTimeLeftKeepsTheNPCsConcentration(t *testing.T) {
 		e = a.passTo(t, e, label)
 		a.mustCast(t, a.master, e, label, shieldOfFaithKey, slotOfLevel(1), a.at(t, target), noCastRoll)
 	}
-	if _, err := a.h.pool.Exec(t.Context(), `UPDATE combatant_states SET ends_round = 5 WHERE source_id = $1`, a.id(t, "Acolito 1")); err != nil {
-		t.Fatalf("shorten the first copy's spell: %v", err)
-	}
 	a.endCombat(t, e)
-	got := a.oneActive(t, a.master, shieldOfFaithKey)
-	if targets := got.GetTargets(); len(targets) != 1 || targets[0].GetCharacterId() != a.pens.GetId() {
-		t.Errorf("the kept cast's targets = %v, want Pensantus, the second copy's", targets)
+	if all := a.activeCasts(t, a.master); len(all) != 0 {
+		t.Errorf("running casts after the fight = %v, want none", all)
 	}
-	if n, m := a.effectRows(t, a.toren.GetId(), shieldOfFaithKey), a.effectRows(t, a.pens.GetId(), shieldOfFaithKey); n != 0 || m != 1 {
-		t.Errorf("Shield of Faith effects: Toren %d, Pensantus %d; want 0 and 1", n, m)
+	if n, m := a.effectRows(t, a.toren.GetId(), shieldOfFaithKey), a.effectRows(t, a.pens.GetId(), shieldOfFaithKey); n != 0 || m != 0 {
+		t.Errorf("Shield of Faith effects: Toren %d, Pensantus %d; want none", n, m)
 	}
 }
 

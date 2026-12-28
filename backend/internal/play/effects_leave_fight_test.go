@@ -33,6 +33,29 @@ func (a *armed) catalogEffect(t *testing.T, e *playv1.Encounter, key, target, ca
 	}
 }
 
+// heldByHand has the master add the spell by hand as a concentration with no clock, by the caster named or by nobody.
+func (a *armed) heldByHand(t *testing.T, e *playv1.Encounter, key, target, caster string) {
+	t.Helper()
+	req := &playv1.AddLastingEffectRequest{
+		CampaignId: a.campaignID, EncounterId: e.GetId(), IdempotencyKey: newKey(), CatalogKey: key, TargetIds: []string{a.id(t, target)},
+		Duration: &playv1.EffectDurationChoice{Kind: playv1.EffectDurationKind_EFFECT_DURATION_KIND_CONCENTRATION},
+	}
+	if caster != "" {
+		req.CasterId = a.id(t, caster)
+	}
+	if _, err := a.master.lasting.AddLastingEffect(t.Context(), connect.NewRequest(req)); err != nil {
+		t.Fatalf("AddLastingEffect(%s) error = %v", key, err)
+	}
+}
+
+// wantRowsHeld checks how many effects of the key the character holds outside a combat.
+func (a *armed) wantRowsHeld(t *testing.T, when, characterID, key string, want int) {
+	t.Helper()
+	if n := a.effectRows(t, characterID, key); n != want {
+		t.Errorf("%s: %d rows of %s, want %d", when, n, key, want)
+	}
+}
+
 // wantUntouched checks the combatant starts with no effect and no condition.
 func (a *armed) wantUntouched(t *testing.T, label string) {
 	t.Helper()
@@ -62,12 +85,14 @@ func (a *armed) characterBehind(t *testing.T, label string) string {
 	return id
 }
 
-// storeEffect writes a row on a character outside a combat, as an earlier fight left it.
+// storeEffect writes a row on a character outside a combat, as an earlier fight left it: a concentration names the
+// character it came from.
 func (a *armed) storeEffect(t *testing.T, characterID, key string, concentration bool) {
 	t.Helper()
 	if _, err := a.h.pool.Exec(t.Context(), `INSERT INTO character_effects (campaign_id, character_id, group_id, source_key, source_kind,
-		concentration, condition_keys, modifiers, duration_kind, player_visible, audience, created_at)
-		VALUES ($1, $2, gen_random_uuid(), $3, 'spell', $4, ARRAY['condition:paralyzed'], '[]', 'until_dismissed', true, 'all', now())`,
+		concentration, condition_keys, modifiers, duration_kind, player_visible, audience, created_at, source_character_id)
+		VALUES ($1, $2, gen_random_uuid(), $3, 'spell', $4, ARRAY['condition:paralyzed'], '[]', 'until_dismissed', true, 'all', now(),
+			CASE WHEN $4 THEN $2::UUID END)`,
 		a.campaignID, characterID, key, concentration); err != nil {
 		t.Fatalf("store an effect: %v", err)
 	}
@@ -319,4 +344,165 @@ func TestAnOldConcentrationNobodyHoldsEndsWithARestAndAHeldOneStays(t *testing.T
 	if n := a.effectRows(t, a.toren.GetId(), "spell:entangle"); n != 0 {
 		t.Errorf("%d rows of the old spell after a short rest, want none", n)
 	}
+}
+
+func TestTheUndoOfACureOrOfAnUntickBringsTheLongTimeBack(t *testing.T) {
+	t.Parallel()
+	a, e := stingToren(t)
+	a.setConditions(t, e, "Toren")
+	a.undoLast(t, e)
+	a.endCombat(t, e)
+	a.wantRowsHeld(t, "after the untick is undone", a.toren.GetId(), poisonedKey, 1)
+}
+
+func TestAPoisonOfAnHourCuredDoesNotLengthenTheNextShortOne(t *testing.T) {
+	t.Parallel()
+	r := newTrapRig(t)
+	long, short := r.needle(t, "1 hora"), r.needle(t, "1 minuto")
+	e := r.fight(t)
+	r.prick(t, long)
+	r.setConditions(t, e, "Toren")
+	r.prick(t, short)
+	r.endCombat(t, e)
+	r.wantRowsHeld(t, "after the fight", r.toren.GetId(), poisonedKey, 0)
+}
+
+func TestTheUndoOfAStingTakesItsLongTimeAway(t *testing.T) {
+	t.Parallel()
+	a, e := stingToren(t)
+	a.undoLast(t, e)
+	a.setConditions(t, e, "Toren", poisonedKey)
+	a.endCombat(t, e)
+	a.wantRowsHeld(t, "after the fight", a.toren.GetId(), poisonedKey, 0)
+}
+
+func TestAKeptPoisonOutlastsBothRests(t *testing.T) {
+	t.Parallel()
+	a, e := stingToren(t)
+	a.endCombat(t, e)
+	shortRest(t, a)
+	a.longRest(t)
+	a.wantRowsHeld(t, "after the rests", a.toren.GetId(), poisonedKey, 1)
+}
+
+func TestATimedPoisonDoesNotStandInForTheLongOne(t *testing.T) {
+	t.Parallel()
+	a, e := stingToren(t)
+	if _, err := a.master.lasting.AddLastingEffect(t.Context(), connect.NewRequest(&playv1.AddLastingEffectRequest{
+		CampaignId: a.campaignID, EncounterId: e.GetId(), IdempotencyKey: newKey(), CatalogKey: poisonedKey, TargetIds: []string{a.id(t, "Toren")},
+		Duration: &playv1.EffectDurationChoice{Kind: playv1.EffectDurationKind_EFFECT_DURATION_KIND_ROUNDS, Rounds: 3},
+	})); err != nil {
+		t.Fatalf("AddLastingEffect() error = %v", err)
+	}
+	a.endCombat(t, e)
+	var untimed int
+	if err := a.h.pool.QueryRow(t.Context(), `SELECT count(*) FROM character_effects WHERE character_id = $1 AND source_key = $2 AND seconds_left IS NULL`,
+		a.toren.GetId(), poisonedKey).Scan(&untimed); err != nil {
+		t.Fatalf("count the effects: %v", err)
+	}
+	if untimed != 1 {
+		t.Errorf("%d poison rows with no clock, want 1", untimed)
+	}
+}
+
+func TestOneConcentrationKeepsWhatTheMasterAddedToIt(t *testing.T) {
+	t.Parallel()
+	a := newBlessParty(t)
+	e := a.passTo(t, a.closeFight(t), "Brisa")
+	a.mustCast(t, a.bia, e, "Brisa", blessKey, slotOfLevel(1), a.at(t, "Toren"), noCastRoll)
+	a.catalogEffect(t, e, blessKey, "Pensantus", "Brisa")
+	a.endCombat(t, e)
+	a.wantBlessRows(t, "after the fight", 1)
+	cast := a.oneActive(t, a.master, blessKey)
+	if _, err := a.endSpell(t, a.bia, cast.GetId()); err != nil {
+		t.Fatalf("EndActiveSpell() error = %v", err)
+	}
+	a.wantBlessRows(t, "after the caster stops", 0)
+}
+
+func TestACopysConcentrationGoesWithTheFightAndASingleNPCsStays(t *testing.T) {
+	t.Parallel()
+	a := newBlessParty(t)
+	npc := a.acolyte(t)
+	e := a.acolyteFight(t, npc, 2)
+	a.heldByHand(t, e, "spell:hold-person", "Toren", "Acolito 1")
+	a.endCombat(t, e)
+	a.wantRowsHeld(t, "after the copy's fight", a.toren.GetId(), "spell:hold-person", 0)
+	if all := a.activeCasts(t, a.master); len(all) != 0 {
+		t.Errorf("running casts after the copy's fight = %v, want none", all)
+	}
+
+	e = a.acolyteFight(t, npc, 1)
+	a.heldByHand(t, e, "spell:hold-person", "Toren", "Acolito")
+	a.endCombat(t, e)
+	a.wantRowsHeld(t, "after the single NPC's fight", a.toren.GetId(), "spell:hold-person", 1)
+
+	// The cast it carries into a fight with two of it ends there.
+	a.endCombat(t, a.acolyteFight(t, npc, 2))
+	a.wantRowsHeld(t, "after the carried cast's fight", a.toren.GetId(), "spell:hold-person", 0)
+	if all := a.activeCasts(t, a.master); len(all) != 0 {
+		t.Errorf("running casts after the carried cast's fight = %v, want none", all)
+	}
+}
+
+func TestAConcentrationAddedByHandWithNoCasterStaysThroughTheFightAndTheRests(t *testing.T) {
+	t.Parallel()
+	a := newBlessParty(t)
+	e := a.closeFight(t)
+	a.heldByHand(t, e, "spell:hold-person", "Toren", "")
+	a.endCombat(t, e)
+	a.wantRowsHeld(t, "after the fight", a.toren.GetId(), "spell:hold-person", 1)
+	shortRest(t, a)
+	a.longRest(t)
+	a.wantRowsHeld(t, "after the rests", a.toren.GetId(), "spell:hold-person", 1)
+}
+
+func TestAConcentrationAddedByHandForAPlayersCasterStaysAfterTheFight(t *testing.T) {
+	t.Parallel()
+	a := newBlessParty(t)
+	e := a.closeFight(t)
+	a.heldByHand(t, e, "spell:hold-person", "Toren", "Brisa")
+	a.endCombat(t, e)
+	a.endCombat(t, a.closeFight(t))
+	a.wantRowsHeld(t, "after two fights", a.toren.GetId(), "spell:hold-person", 1)
+	shortRest(t, a) // covers the whole minute of the spell, so it ends it
+	a.wantRowsHeld(t, "after a short rest", a.toren.GetId(), "spell:hold-person", 0)
+}
+
+func TestWhoLeavesKeepsAMonstersSpellWhileItsCasterFightsOn(t *testing.T) {
+	t.Parallel()
+	a := newBlessParty(t)
+	e := a.monsterSetup(t, true)
+	a.h.roller.queue(20)
+	a.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) {
+		r.CreatureKey, r.Count, r.Name, r.Hidden = "monster:acolyte", 1, "Monge", new(false)
+	})
+	e = a.begin(t, a.get(t, a.master))
+	a.mustCast(t, a.master, e, "Monge", blessKey, slotOfLevel(1), a.at(t, "Toren"), noCastRoll)
+	if _, err := a.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
+		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Toren"), IdempotencyKey: newKey(),
+	})); err != nil {
+		t.Fatalf("RemoveCombatant(Toren) error = %v", err)
+	}
+	a.wantRowsHeld(t, "while the caster fights on", a.toren.GetId(), blessKey, 1)
+	a.endCombat(t, e)
+	a.wantRowsHeld(t, "after the fight", a.toren.GetId(), blessKey, 0)
+}
+
+// An old row whose caster is gone from the database is told by the event of its cast.
+func TestAnOldConcentrationWithNoSourceEndsWhenItsCastIsInTheHistory(t *testing.T) {
+	t.Parallel()
+	a := newBlessParty(t)
+	a.storeEffect(t, a.toren.GetId(), "spell:entangle", true)
+	if _, err := a.h.pool.Exec(t.Context(), `WITH old AS (
+			UPDATE character_effects SET source_character_id = NULL WHERE source_key = 'spell:entangle' RETURNING campaign_id, group_id
+		)
+		INSERT INTO session_events (game_session_id, seq, kind, payload, created_at)
+		SELECT g.id, COALESCE((SELECT max(seq) FROM session_events WHERE game_session_id = g.id), 0) + 1, 'spell_cast',
+			jsonb_build_object('cast_id', old.group_id::TEXT), now()
+		FROM old JOIN game_sessions g ON g.campaign_id = old.campaign_id LIMIT 1`); err != nil {
+		t.Fatalf("write the old row's cast: %v", err)
+	}
+	shortRest(t, a)
+	a.wantRowsHeld(t, "after a short rest", a.toren.GetId(), "spell:entangle", 0)
 }
