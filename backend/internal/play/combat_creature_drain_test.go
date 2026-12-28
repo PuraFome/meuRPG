@@ -90,8 +90,9 @@ func drainResistance(t *testing.T) *armed {
 		a.toren = a.caio.heroSheet(t, a.campaignID, "Toren", &charactersv1.FullSheet{
 			BaseScores: &rulesv1.AbilityScores{Strength: 16, Dexterity: 13, Constitution: 14, Intelligence: 10, Wisdom: 10, Charisma: 8},
 			RaceKey:    "race:human", Classes: []*charactersv1.ClassLevel{{ClassKey: "class:fighter", Level: 5}},
-			WeaponKeys: []string{battleaxe}, FeatKeys: []string{res.Msg.GetEntry().GetKey()},
+			WeaponKeys: []string{battleaxe},
 		})
+		a.giveFeat(t, a.toren, res.Msg.GetEntry().GetKey()) // a player puts no feat on a sheet
 		a.pens = a.ana.hero(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 1,
 			&rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 12, Intelligence: 16, Wisdom: 10, Charisma: 8}, nil, []string{fireBolt})
 		a.bri = a.bia.hero(t, a.campaignID, "Brisa", "class:fighter", "race:human", 2,
