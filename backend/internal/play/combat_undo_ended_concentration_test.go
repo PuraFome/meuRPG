@@ -2,6 +2,7 @@ package play
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
@@ -69,16 +70,7 @@ func TestUndoOfAreaDamageGivesAnotherTargetsHuntersMarkBack(t *testing.T) {
 func TestUndoOfATrapWhoseSaveSpendsResistance(t *testing.T) {
 	t.Parallel()
 	r := newTrapRig(t)
-	statue := r.trap(t, "Estátua de Fogo", 15, 12, manualTrap, func(s *mapsv1.TrapSpec) {
-		s.Effect = &rulesv1.TrapEffect{
-			Save: &rulesv1.TrapSaveEffect{
-				Ability: rulesv1.Ability_ABILITY_DEXTERITY, Dc: 12, AppliesTo: rulesv1.TrapSaveApplies_TRAP_SAVE_APPLIES_CAUGHT,
-				OnFail: &rulesv1.TrapOnFail{Damage: []*rulesv1.TrapDamage{{Dice: "1d6", DamageTypeKey: "damage-type:fire"}}},
-				OnPass: rulesv1.TrapPassOutcome_TRAP_PASS_OUTCOME_NONE,
-			},
-			Targets: rulesv1.TrapTargets_TRAP_TARGETS_MANUAL,
-		}
-	})
+	statue := r.trap(t, "Estátua de Fogo", 15, 12, manualTrap, fireSave(12, "1d6"))
 	e := r.fight(t)
 	r.mustAddEffect(t, e, resistanceKey, []string{"Toren"}, withCaster(t, r.armed, "Brisa"))
 	toren := r.id(t, "Toren")
@@ -121,17 +113,102 @@ func TestUndoOfACasterHeldByItsOwnHoldPerson(t *testing.T) {
 	}
 }
 
-// A damage event stored without the list of the concentration end lines is undone by the group of
-// its pending damage, as before.
-func TestUndoOfADamageEventWithoutConcentrationEnds(t *testing.T) {
+// The statue's trap asks a save of who walks in: Resistance's d4 ends the spell and Brisa's concentration. One undo takes
+// the firing back, and the next takes the walk.
+func TestUndoOfAWalkIntoATrapWhoseSaveSpendsResistance(t *testing.T) {
+	t.Parallel()
+	r := newTrapRig(t)
+	r.trap(t, "Estátua de Fogo", 7, 7, fireSave(12, "1d6"))
+	e := r.fight(t)
+	r.mustAddEffect(t, e, resistanceKey, []string{"Toren"}, withCaster(t, r.armed, "Brisa"))
+	w := newUndoWatch(t, r.armed)
+	before := w.picture(t)
+
+	r.h.roller.queue(10, 4, 3)
+	r.mustMoveTo(t, "Toren", 7, 7)
+	if cardOf(t, byLabel(t, r.get(t, r.master), "Toren"), resistanceKey) != nil || r.concentrationAs(t, r.master, "Brisa") != "" {
+		t.Fatal("the save did not spend Resistance")
+	}
+
+	if err := r.undo(t, r.master, e, lastUndoable(t, r.armed)); err != nil {
+		t.Fatalf("UndoLastAction() error = %v", err)
+	}
+	if cardOf(t, byLabel(t, r.get(t, r.master), "Toren"), resistanceKey) == nil {
+		t.Error("after the undo of the firing Toren has no Resistance")
+	}
+	if got := r.concentrationAs(t, r.master, "Brisa"); got != resistanceKey {
+		t.Errorf("after the undo of the firing Brisa concentrates on %q, want %q", got, resistanceKey)
+	}
+	if err := r.undo(t, r.master, e, lastUndoable(t, r.armed)); err != nil {
+		t.Fatalf("UndoLastAction() error = %v", err)
+	}
+	if got := difference(before, w.picture(t)); len(got) != 0 {
+		t.Errorf("after the undo of the walk the combat differs by\n%s", strings.Join(got, "\n"))
+	}
+}
+
+// A trap on a walk fells a concentrating Goblin: the undo of the firing gives its concentration back.
+func TestUndoOfAWalkIntoATrapThatFellsAConcentratingNPC(t *testing.T) {
+	t.Parallel()
+	r := newTrapRig(t)
+	r.trap(t, "Estátua de Fogo", 18, 6, fireSave(30, "10d6"))
+	e := r.fight(t)
+	r.concentrate(t, "Goblin 1", huntersMark)
+
+	r.h.roller.queue(1, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6)
+	r.mustMoveTo(t, "Goblin 1", 18, 6)
+	if got := r.concentrationAs(t, r.master, "Goblin 1"); got != "" {
+		t.Fatalf("Goblin 1 concentrates on %q after the trap, want none", got)
+	}
+	if err := r.undo(t, r.master, e, lastUndoable(t, r.armed)); err != nil {
+		t.Fatalf("UndoLastAction() error = %v", err)
+	}
+	if got := r.concentrationAs(t, r.master, "Goblin 1"); got != huntersMark {
+		t.Errorf("after the undo Goblin 1 concentrates on %q, want %q", got, huntersMark)
+	}
+}
+
+// fireSave is a trap that asks a Dexterity save of who it catches, with fire damage on a failure.
+func fireSave(dc int32, dice string) func(*mapsv1.TrapSpec) {
+	return func(s *mapsv1.TrapSpec) {
+		s.Effect = &rulesv1.TrapEffect{
+			Save: &rulesv1.TrapSaveEffect{
+				Ability: rulesv1.Ability_ABILITY_DEXTERITY, Dc: dc, AppliesTo: rulesv1.TrapSaveApplies_TRAP_SAVE_APPLIES_CAUGHT,
+				OnFail: &rulesv1.TrapOnFail{Damage: []*rulesv1.TrapDamage{{Dice: dice, DamageTypeKey: "damage-type:fire"}}},
+				OnPass: rulesv1.TrapPassOutcome_TRAP_PASS_OUTCOME_NONE,
+			},
+			Targets: rulesv1.TrapTargets_TRAP_TARGETS_MANUAL,
+		}
+	}
+}
+
+// Brisa concentrates on Resistance on the Capitão, who spends it on the save of Pensantus's readied Hold Person.
+func TestUndoOfAReadiedSpellWhoseSaveSpendsResistance(t *testing.T) {
+	t.Parallel()
+	a := newCasters(t)
+	w := newUndoWatch(t, a)
+	e := a.readyHoldPerson(t)
+	a.mustAddEffect(t, e, resistanceKey, []string{"Capitão Goblin"}, withCaster(t, a, "Brisa"))
+	window := a.mustFire(t, e, "Pensantus")
+
+	w.run(t, "the release of a spell whose save spends Resistance", nil, func() {
+		a.h.roller.queue(1, 1)
+		a.mustAnswer(t, a.ana, e, window.GetId(), useSpellAnswer)
+		if got := a.concentrationAs(t, a.master, "Brisa"); got != "" {
+			t.Fatalf("Brisa concentrates on %q after the die was spent, want none", got)
+		}
+	})
+}
+
+// A damage event stored without the lists of what it ended is undone by the group of its pending damage, as before.
+func TestUndoOfADamageEventThatKeepsNoEndedLists(t *testing.T) {
 	t.Parallel()
 	c := newAreaCave(t)
 	e := c.areaFight(t)
 	c.concentrate(t, "Goblin 1", huntersMark)
 	fellGoblins(t, c, e, fireballOnGoblins(t, c), "Goblin 1")
-	tag, err := c.h.pool.Exec(t.Context(), `UPDATE session_events SET payload = payload - 'concentration_ends' WHERE payload ? 'concentration_ends'`)
-	if err != nil || tag.RowsAffected() != 1 {
-		t.Fatalf("strip the field: %v rows, error = %v", tag.RowsAffected(), err)
+	if _, err := c.h.pool.Exec(t.Context(), `UPDATE session_events SET payload = payload - 'ended_concentrations' - 'ended_lines'`); err != nil {
+		t.Fatalf("strip the lists: %v", err)
 	}
 	if err := c.undo(t, c.master, e, lastUndoable(t, c.armed)); err != nil {
 		t.Fatalf("UndoLastAction() error = %v", err)
