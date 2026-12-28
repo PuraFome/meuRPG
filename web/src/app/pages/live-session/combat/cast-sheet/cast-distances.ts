@@ -61,7 +61,7 @@ export class CastDistances {
   ) {
     this.far = followDistances(
       { targets: s.data.targets?.targets ?? [], distances: s.data.targets?.distances ?? [] },
-      s.data.liveTargets,
+      () => (s.sent() || s.done() ? undefined : s.data.liveTargets?.()),
     );
     effect(() => {
       const rows = this.rows();

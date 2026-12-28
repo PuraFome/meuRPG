@@ -1,6 +1,6 @@
 /**
- * What an open sheet follows while the fight goes on: each target's mode, and without a map who is beside whom and the
- * distances, come from the options as they are now, not from the copy made when the sheet opened.
+ * What an open sheet follows while the fight goes on: each target's mode, distance and what blocks it, and without a map
+ * who is beside whom and the distances, come from the options as they are now, not from the copy made when the sheet opened.
  */
 
 import { type Signal, linkedSignal } from '@angular/core';
@@ -25,6 +25,14 @@ function followed(base: DistanceList, now: DistanceList | null | undefined): Dis
       return found
         ? {
             ...t,
+            state: found.state,
+            distanceFt: found.distanceFt,
+            tooFar: found.tooFar,
+            tooFarDistant: found.tooFarDistant,
+            cover: found.cover,
+            coverSource: found.coverSource,
+            untargetable: found.untargetable,
+            notSeen: found.notSeen,
             beside: found.beside,
             atDistance: found.atDistance,
             rollMode: found.rollMode,

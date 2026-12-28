@@ -15,6 +15,7 @@ import type { MasterRule } from '../../../../../gen/meurpg/play/v1/rule_warning_
 import { metamagicChoices } from '../../../../core/resources/metamagic';
 import type { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import type { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
+import { answerLost } from '../../../../core/connect/idempotency';
 import { runBusy } from '../../../../shared/sheet/run-busy';
 import { DUPLICATE_REFUSAL, isDuplicateRefusal } from '../../../../core/combat/duplicates';
 import type { CastArea } from './cast-area';
@@ -66,6 +67,7 @@ export class CastCaller {
 
   /** A new slot, target or dart is a new cast, not a retry. */
   newCast(): void {
+    this.s.sent.set(false);
     this.castKey = newKey();
   }
 
@@ -168,10 +170,12 @@ export class CastCaller {
               confirmedRules,
             },
           );
+        this.s.sent.set(true);
         const res = await this.before.send(key, data.state.encounter(), () =>
           this.host.warning.send(subject, key, send),
         );
         if (res === RULE_CANCELLED) {
+          this.s.sent.set(false);
           return;
         }
         this.host.md.fav.spent();
@@ -179,6 +183,8 @@ export class CastCaller {
         this.show(res.encounter, res.cast);
       },
       (err) => {
+        // A lost answer keeps the sheet as it was sent: sent again, it is the same cast.
+        this.s.sent.set(answerLost(err));
         if (isDuplicateRefusal(err)) {
           void this.host.duplicates.refused(err, this.host.api);
         }

@@ -157,7 +157,7 @@ export class CastChoices {
   private readonly reachFt = computed(() => reachFtOf(this.s.details()));
   readonly targetList = computed(() => {
     const rows = castRowsOf(
-      this.s.data.targets,
+      this.s.data.targets && { ...this.s.data.targets, targets: [...this.far().targets] },
       this.kind(),
       this.s.data.casterId,
       this.reachFt(),
