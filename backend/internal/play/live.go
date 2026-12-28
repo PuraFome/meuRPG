@@ -252,7 +252,8 @@ func (s *Service) watchLoop(ctx context.Context, stream *connect.ServerStream[pl
 	defer recheck.Stop()
 	lifetime := time.NewTimer(s.live.MaxLifetime)
 	defer lifetime.Stop()
-	pass := s.watchPasses(ctx, m.CampaignID, session)
+	pass := &passGate{s: s, campaignID: m.CampaignID, since: s.now(), seq: session.HintSeq}
+	pass.look(ctx)
 
 	for {
 		select {

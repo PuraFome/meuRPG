@@ -35,20 +35,19 @@ func passOf(ctx context.Context) *passPlan {
 	return p
 }
 
-// judge says the change is the server's own pass of the window or offer id, whose row was read under the session's lock, and
-// refuses it when that wait is not the one the stream read, is not over, or the window was answered meanwhile and asks its second
-// question (second). The road itself refuses the rest (turn, hold, status).
-func (c *combatTx) judge(id string, start time.Time, second bool, t windowTrigger) (bool, error) {
+// judge refuses the server's own pass of window or offer id, whose row was read under the session's lock, when the wait is not the
+// one the stream read or is not over, or when the window asks its second question (second). The road refuses turn, hold and status.
+func (c *combatTx) judge(id string, start time.Time, second bool, t windowTrigger) error {
 	if c.pass == nil || c.pass.id != id {
-		return false, nil
+		return nil
 	}
 	if second || !start.Equal(c.pass.start) || c.now.Before(autopass.Due(start, t.WaitBegan, t.HeldAt, c.pass.since)) {
-		return false, errNotYourTurnToAnswer()
+		return errNotYourTurnToAnswer()
 	}
-	return true, nil
+	return nil
 }
 
-// passGate is one stream's own timer of the waits that pass by themselves.
+// passGate is one stream's own timer of the waits that pass by themselves; the stream makes its first look when it connects.
 type passGate struct {
 	s          *Service
 	campaignID string
@@ -57,13 +56,6 @@ type passGate struct {
 	// retry: the next heartbeat looks whatever the number says. failed: the stream has written its ERROR line.
 	retry, failed bool
 	due           <-chan time.Time // nil while nothing is to come
-}
-
-// watchPasses starts the timer of a stream that has just connected, with its first look.
-func (s *Service) watchPasses(ctx context.Context, campaignID string, session playdb.GameSession) *passGate {
-	g := &passGate{s: s, campaignID: campaignID, since: s.now(), seq: session.HintSeq}
-	g.look(ctx)
-	return g
 }
 
 // heard looks when the hint number moved since the last look; a heartbeat (beat) also after a look that left something to try
@@ -100,7 +92,6 @@ func (g *passGate) passOver(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("find the campaign's master: %w", err)
 	}
-	logging.SetUserID(ctx, masterID)
 	m := authz.Membership{CampaignID: g.campaignID, UserID: masterID, Role: authz.RoleMaster}
 	windows, _, err := g.s.reactionView(ctx, m, d, viewerOf(m), g.s.namesFor(ctx, g.campaignID))
 	if err != nil {

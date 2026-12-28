@@ -2,10 +2,13 @@ package play
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"log/slog"
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -366,4 +369,85 @@ func TestAHeldWaitIsAskedForItsLaterMoment(t *testing.T) {
 	clock := passing(a.h)
 	a.joined(t, a.caio)
 	clock.next(t, 32*time.Second) // 22 s without the hold
+}
+
+// hookedDirectory is the campaigns' directory with a hook where a stream's look asks for the master: it has read the windows and
+// has not passed any yet.
+type hookedDirectory struct {
+	CampaignDirectory
+	hook atomic.Pointer[func() error]
+}
+
+func (d *hookedDirectory) MasterID(ctx context.Context, campaignID string) (string, error) {
+	if f := d.hook.Load(); f != nil {
+		if err := (*f)(); err != nil {
+			return "", err
+		}
+	}
+	return d.CampaignDirectory.MasterID(ctx, campaignID)
+}
+
+// hooked puts the hooked directory in front of the harness's, for the streams that open from now on.
+func hooked(h *harness) *hookedDirectory {
+	d := &hookedDirectory{CampaignDirectory: h.svc.campaigns}
+	h.svc.campaigns = d
+	return d
+}
+
+// A window answered between a stream's look and its pass, which now asks its second question, is not passed: the refusal is an
+// ordinary one and writes no line.
+func TestAWindowAnsweredBeforeItsPassKeepsItsSecondQuestion(t *testing.T) {
+	t.Parallel()
+	a, e := reactorFight(t, monkThree)
+	hit := a.mustAttack(t, a.master, e, "Goblin", shortBow, "Reator", disadvantage(15))
+	a.mustDamage(t, a.master, e, hit.GetPendingDamage().GetId(), typedDamage(6))
+	const kind = playv1.ReactionKind_REACTION_KIND_DEFLECT_MISSILES
+	window := a.windowOf(t, a.ana, kind).GetId()
+	logged := loudLog(a.h)
+	directory := hooked(a.h)
+	clock := passing(a.h)
+	w := a.joined(t, a.caio)
+	first := clock.next(t, 32*time.Second)
+	answer := sync.OnceFunc(func() {
+		if _, err := a.answerReaction(t, a.ana, e, window, func(r *playv1.AnswerReactionRequest) {
+			r.Answer, r.Roll = playv1.ReactionChoice_REACTION_CHOICE_USE, &playv1.AnswerReactionRequest_Typed{Typed: 8}
+		}); err != nil {
+			t.Errorf("AnswerReaction() between the look and the pass: %v", err)
+		}
+	})
+	hook := func() error { answer(); return nil }
+	directory.hook.Store(&hook)
+	elapse(a.h, 32*time.Second, first)
+	sawChange(t, w) // forwarded once the look, with its pass, is over
+	if q := a.windowOf(t, a.ana, kind); q == nil || !q.GetSecondStep() {
+		t.Errorf("the monk's window = %v, want the throw back still asked", q)
+	}
+	if got := logged(); got != "" {
+		t.Errorf("logged above DEBUG:\n%s", got)
+	}
+}
+
+// A stream whose looks fail tries again at each heartbeat, writes one ERROR line and then WARN ones, and passes on once they work.
+func TestAStreamsFailuresAreTriedAgainAtTheNextHeartbeat(t *testing.T) {
+	t.Parallel()
+	a, _ := missilesToCounter(t, 19)
+	logged := loudLog(a.h)
+	directory := hooked(a.h)
+	down := func() error { return errors.New("the directory is down") }
+	directory.hook.Store(&down)
+	clock := passing(a.h)
+	a.h.svc.live.Heartbeat = 10 * time.Millisecond
+	w := a.joined(t, a.caio)
+	const line = `msg="play: cannot pass a reaction by itself"`
+	for beats := 0; strings.Count(logged(), "level=WARN "+line) < 2; beats++ {
+		if beats == 500 {
+			t.Fatalf("no second WARN line after %d heartbeats:\n%s", beats, logged())
+		}
+		w.next(t)
+	}
+	directory.hook.Store(nil)
+	clock.next(t, 32*time.Second) // the next heartbeat's look works and waits for what is to come
+	if n := strings.Count(logged(), "level=ERROR "+line); n != 1 {
+		t.Errorf("%d ERROR lines, want one:\n%s", n, logged())
+	}
 }
