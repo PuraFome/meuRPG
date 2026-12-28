@@ -60,6 +60,29 @@ func (u *undoer) fallCutsBack(ctx context.Context, ev actionEvent) error {
 	return nil
 }
 
+// concentrationSaved: the save waits for its answer again, and what its roll spent comes back.
+func (u *undoer) concentrationSaved(ctx context.Context, ev actionEvent) error {
+	who, ok := u.find(ev.Actor)
+	if !ok {
+		return nil
+	}
+	if err := u.s.reopenWindowOf(ctx, u.c, ev); err != nil {
+		return err
+	}
+	if err := u.dieHeldAgain(ctx, who, ev); err != nil {
+		return err
+	}
+	if ev.Indomitable != nil {
+		if err := u.spendResourceBack(ctx, who, indomitableResource); err != nil {
+			return err
+		}
+	}
+	if err := u.rollUsesBack(ctx, who, ev); err != nil { // a maneuver's use and a reroll's
+		return err
+	}
+	return spentOnSaveBack(ctx, u.c, who, ev)
+}
+
 // reactionSpentBack gives back the slot and the maneuver uses the reaction spent.
 func (u *undoer) reactionSpentBack(ctx context.Context, who playdb.Combatant, ev actionEvent) error {
 	if ev.Slot != nil {

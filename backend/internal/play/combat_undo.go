@@ -38,7 +38,7 @@ var undoableKinds = []string{
 	eventLegendarySpent, eventGearSwapped, eventFeatureUsed, eventCombatantMounted, eventCombatantDismounted,
 	eventActionReadied, eventReadiedFired,
 	eventFavorGranted, eventFavorPassed, eventFavorAskRefused, eventFavorPassCanceled,
-	eventConcentrationSaveAsked,
+	eventConcentrationSaveAsked, eventConcentrationSaveRolled, // a rolled one only with its hit points kept (lateUndoable)
 	eventCombatantsAdded, eventInitiativeSubmitted, // only the ones of a running fight (lateUndoable)
 	eventLegendarySaveAnswered,
 	eventZoneMoved, // by hand only: the drift of an area keeps nothing to put back (chainAction)
@@ -432,6 +432,10 @@ func chainAction(c chainEvent) chainVerdict {
 // lateUndoable says an addition or an initiative is one the undo can take back: the entry of a player's character into a
 // running fight, and a roll made in one (#1625). Any other event of the kinds passes as it is.
 func lateUndoable(c chainEvent) bool {
+	if c.row.Kind == eventConcentrationSaveRolled { // a save stored with no hit points kept closes the chain
+		ev, ok := c.payload()
+		return ok && ev.HPKept
+	}
 	if c.row.Kind != eventCombatantsAdded && c.row.Kind != eventInitiativeSubmitted {
 		return true
 	}
@@ -938,12 +942,12 @@ func (s *Service) followToSquare(ctx context.Context, campaignID string, d *enco
 // told of the action, everyone where the event is not one of a map with the fog, and there only those the event keeps as
 // having seen it and the owners of the player characters and creatures in it, whose own sheet it changes (RN-10).
 func (s *Service) publishUndone(ctx context.Context, campaignID string, d *encounterData, ev actionEvent, read endReaders) {
-	// Told of no action: the master's text spend, an edit of an area no player was told of, a hidden caster's area or asked
-	// save. A creature hidden or shown since changes nothing here: the message carries no line, and each player reads the
+	// Told of no action: the master's text spend, an edit of an area no player was told of, a hidden caster's area or
+	// concentration save. A creature hidden or shown since changes nothing here: the message carries no line, and each player reads the
 	// combat again as it is now.
 	ofZone := ev.UndoneKind == eventZoneMoved || ev.UndoneKind == eventZoneMembersSet
 	caster, ok := combatantByID(d.cs, ev.Actor)
-	ofHidden := ev.UndoneKind == eventConcentrationSaveAsked && (!ok || caster.Hidden)
+	ofHidden := (ev.UndoneKind == eventConcentrationSaveAsked || ev.UndoneKind == eventConcentrationSaveRolled) && (!ok || caster.Hidden)
 	f, err := s.fogSightOf(ctx, campaignID, d.enc)
 	switch {
 	case ofHidden || ev.UndoneKind == eventLegendarySpent || ofZone && ev.Secret:

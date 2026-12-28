@@ -255,6 +255,8 @@ O mestre também pode corrigir à mão, a qualquer momento da sessão, PV, PV te
   "Deixar passar" no Escudo Arcano, no Aparar ou na Repreensão Infernal é um passo próprio, respondido pelo jogador ou pelo mestre por ele: o primeiro "Desfazer" abre a pergunta de novo, e o segundo desfaz o ataque ou o dano que veio antes.
   Quando deixar passar faz seguir uma ação que esperava a resposta (uma magia, um ataque, um teste ou uma rolagem de dano), e numa queda ou numa desmontagem, não há o que desfazer.
   A resposta sobre a Resistência Lendária numa magia que esperava por ela não é um passo: o "Desfazer" passa por ela.
+  A resposta a um teste de concentração, rolada ou "Manter", é um passo próprio: o "Desfazer" abre a pergunta de novo, e o seguinte desfaz o que pediu o teste.
+  Ele devolve o que a falha encerrou e o que a rolagem gastou: a Inspiração, o dado guardado, Indomável, um dado de manobra, uma nova rolagem com usos, a Resistência Lendária e o dado de Resistência.
 
 **Descansos** (SRD 5.1, "Resting").
 O mestre faz um descanso curto ou longo pela mesa, depois de uma confirmação que lista o que volta para cada personagem.
@@ -819,6 +821,7 @@ Até lá, os demais não leem o nome de uma concentração enquanto ela mantém 
 A escolha do mestre vale até o fim do combate, inclusive nas concentrações seguintes.
 A concentração de uma magia preparada é lida só pelo mestre e pelo jogador de quem a preparou (RN-10).
 Quando um personagem concentrado leva dano, o jogo pede ao dono o teste de resistência de concentração: Constituição contra CD 10 ou metade do dano, o que for maior (RN-31).
+O "Desfazer" do mestre volta um teste respondido e devolve a concentração que a falha encerrou ([RN-02](#rn-02-pv-e-espaços-de-magia)).
 O teste de concentração conta o golpe inteiro, inclusive o que os PV temporários absorveram.
 Uma característica da mesa pode dar vantagem nesse teste, e em nenhum outro; o app a aplica ("Manter a concentração: vantagem"), e uma desvantagem a anula.
 A linha do teste de concentração no registro diz o nome da magia ao mestre e ao jogador de quem fez o teste; os demais leem que a concentração foi mantida, sem o nome, e não têm linha de um teste que falhou.

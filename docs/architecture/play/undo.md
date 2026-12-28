@@ -14,7 +14,7 @@ One the app already applied (a non-player creature's, rolled with its save) has 
 ## What can be undone
 
 The last action is the session's latest `session_events` row that an undo has not yet undone (`lastAction`, looking at the latest 100 events).
-It can be undone if it is one of `undoableKinds`: an attack, a damage, an "Aplicar" or "Não aplicar", a standard or feature action (a use of a feature, `feature_used`, puts back the economy, the resource, the hit points it healed, the effect it made and the feature state), an NPC's HP adjustment, a cast spell (a teleport puts the caster back on the square it left), a Shield used, a Shield, Parry or Hellish Rebuke let pass ([below](#a-question-let-pass)), a Parry used (the creature gets its reaction back and the hit waits for the window again), a death save, the conditions or concentration, a move (including a jump), a trap triggered in the combat, the start of Wild Shape or of the familiar's sight, a move of a spell's area by hand, and the master's reveal of a hider.
+It can be undone if it is one of `undoableKinds`: an attack, a damage, an "Aplicar" or "Não aplicar", a standard or feature action (a use of a feature, `feature_used`, puts back the economy, the resource, the hit points it healed, the effect it made and the feature state), an NPC's HP adjustment, a cast spell (a teleport puts the caster back on the square it left), a Shield used, a Shield, Parry or Hellish Rebuke let pass ([below](#a-question-let-pass)), a Parry used (the creature gets its reaction back and the hit waits for the window again), a death save, the answer to a concentration save ([below](#an-answered-concentration-save)), the conditions or concentration, a move (including a jump), a trap triggered in the combat, the start of Wild Shape or of the familiar's sight, a move of a spell's area by hand, and the master's reveal of a hider.
 The move of an area by hand (`spell_zone_moved` with `zone_move` in its payload) is one step: the caster's, the master's for the caster and the master's own.
 The undo puts the area back on its squares with the turns it had caught each creature on, gives back what the move spent, and takes away what its catches did and the questions they opened.
 The lines of those catches go with it (`by_zone_move`).
@@ -37,9 +37,9 @@ A saving throw answered from a window that holds nothing closes the chain as any
 The cast is older than its answer, so it is undone after it.
 The use of a limited action is given back by the undo of the event that spent it (`limit_key` on the event): the Recharge action is available again, or the action with uses a day has the use back ([Creatures](creatures.md#limited-actions)).
 The roll of a Recharge action at a turn start (`recharge_rolled`) cannot be undone, and it closes the chain like the turn change.
-The death confirmation cannot be undone, and neither can a contest, a monk's or a creature's hit rider, the closing of a reminder, the line of a spell's hit effect, a turn passing, an effect's or a concentration's saving throw (so a use of Legendary Resistance on those saves, or on a monk's or a creature's rider, is not given back; a zone's catch at a cast is the exception above).
+The death confirmation cannot be undone, and neither can a contest, a monk's or a creature's hit rider, the closing of a reminder, the line of a spell's hit effect, a turn passing, an effect's saving throw (so a use of Legendary Resistance on that save, or on a monk's or a creature's rider, is not given back; a zone's catch at a cast is the exception above).
 A concentration save the master asked (`concentration_save_asked`) is undoable until its owner answers: the undo closes the window.
-When the call rolled the save at once (an NPC or a creature), the undo gives back what a failed save ended: the concentration, its effects, creatures, Hunter's Mark and temporary hit points (so it keeps `holds`, and is refused when those hit points changed since). An answered window stays answered, and the owner's answer (`concentration_save_rolled`) closes the chain.
+When the call rolled the save at once (an NPC or a creature), the undo gives back what a failed save ended: the concentration, its effects, creatures, Hunter's Mark and temporary hit points (so it keeps `holds`, and is refused when those hit points changed since). An answered window stays answered.
 The undo of an attack gives back the piece of ammunition the shot took, in the same transaction, and takes the shot's line out of the log ([Attacks and damage](attacks-and-damage.md#the-two-step-attack)).
 The use of a charge of a magic item cannot be undone: `item_charge_spent`, `item_charges_restored` and `item_destroyed` are not undoable kinds, so each closes the chain, and the attack before it can no longer be undone ([Item charges](item-charges.md)).
 The use of a consumable (`consumable_used`) is the same: it spends a unit of the sheet, and it closes the chain.
@@ -125,6 +125,15 @@ A pass leaves nothing to undo when it lets a held action go on (Counterspell, Cu
 Their events are `reaction_answered`, as is a Shield, Parry or Hellish Rebuke pass stored with that kind: it closes the chain.
 The answer about a cast held for Legendary Resistance does not: the undo passes over it (`chainResistance`).
 The answer to a saving throw kept for the master (`legendary_save_answered`) has an undo of its own.
+
+### An answered concentration save
+
+The answer (`concentration_save_rolled`, rolled or kept by the master) is a step of its own (`concentrationSaved`).
+The undo opens the window again.
+It gives back what a failed save ended: the concentration, its effects, areas, creatures, Hunter's Mark and temporary hit points.
+It gives back what the roll spent: the Inspiration, the Bardic Inspiration die, the use of Indomitable, of a table maneuver or of a reroll rule, Legendary Resistance and a die such as Resistance's.
+The next "Desfazer" takes back what asked the save.
+A save stored with no hit points kept (`hp_kept`) closes the chain (`lateUndoable`).
 
 ## What the befores hold
 

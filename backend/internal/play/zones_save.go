@@ -268,16 +268,21 @@ func (s *Service) zoneAnswerBack(ctx context.Context, c *combatTx, cs []playdb.C
 	if err := relabelBack(ctx, c, ev.Relabeled); err != nil {
 		return err
 	}
-	if ev.Favor && reactor.CharacterID != "" {
+	return spentOnSaveBack(ctx, c, reactor, ev)
+}
+
+// spentOnSaveBack gives back the Inspiration the roller of a saving throw spent, or the master's Legendary Resistance.
+func spentOnSaveBack(ctx context.Context, c *combatTx, who playdb.Combatant, ev actionEvent) error {
+	if ev.Favor && who.CharacterID != "" {
 		// The master's question about that spend has nothing left to refund.
-		if err := favorBackOfRoll(ctx, c.q, c.session.CampaignID, reactor.CharacterID, ev.FavorPrompt); err != nil {
+		if err := favorBackOfRoll(ctx, c.q, c.session.CampaignID, who.CharacterID, ev.FavorPrompt); err != nil {
 			return err
 		}
 	}
 	if !ev.Resisted {
 		return nil
 	}
-	if _, err := bumpCreatureSpent(ctx, c.q, ev.Target, spentLegendaryResistance, -1); err != nil {
+	if _, err := bumpCreatureSpent(ctx, c.q, who.ID, spentLegendaryResistance, -1); err != nil {
 		return fmt.Errorf("give the Legendary Resistance back: %w", err)
 	}
 	return nil

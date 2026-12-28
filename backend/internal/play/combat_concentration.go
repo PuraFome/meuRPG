@@ -602,7 +602,9 @@ func (s *Service) rollConcentration(
 	if ev.ManeuverSpent, err = s.spendManeuverDice(ctx, c, reactor.CharacterID, extra); err != nil {
 		return false, err
 	}
-	return recordConcentrationRoll(ev, run, gate, save.Bonus, delta, dc, t.concentrationSpell()), nil
+	kept := recordConcentrationRoll(ev, run, gate, save.Bonus, delta, dc, t.concentrationSpell())
+	ev.Res = bardicSpent(gate, reactor)
+	return kept, nil
 }
 
 // concentrationFavor spends the Inspiration the save asked for, over the modes the save has before it.

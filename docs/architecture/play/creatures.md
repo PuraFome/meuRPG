@@ -330,8 +330,8 @@ The effect ends or the concentration is kept.
 The line has no roll, no count and no name for the trait.
 The event is the ordinary save event, with `resisted` and `resist_left`, neutral names that no player-visible payload carries.
 The hints are those of a save that passed, so the stream tells a player nothing more.
-The save events are not among the undoable kinds ([Undo](undo.md)), so the use stays spent.
-The one exception is the answer to a zone's catch at a cast: the undo of the cast gives its use back.
+The effect save is not among the undoable kinds ([Undo](undo.md)), so the use stays spent.
+The exceptions are a concentration save, whose own undo gives the use back, and the answer to a zone's catch at a cast, whose use the undo of the cast gives back.
 
 **A player's action that makes the creature save** (`combat_legendary_hold.go`).
 A spell with a saving throw, on one target or many (`CastSpell`), asks the master first when a creature with the trait and a use left that the caster's player sees is among its targets, whether its save passed or failed.

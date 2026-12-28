@@ -65,7 +65,8 @@ var undoers = map[string]func(*undoer, context.Context, actionEvent) error{
 	eventCombatantMounted:    (*undoer).mountBack,
 	eventCombatantDismounted: (*undoer).dismountBack,
 
-	eventConcentrationSaveAsked: (*undoer).concentrationAsked,
+	eventConcentrationSaveAsked:  (*undoer).concentrationAsked,
+	eventConcentrationSaveRolled: (*undoer).concentrationSaved,
 }
 
 // find is the combatant of that ID among the ones the undo found.
