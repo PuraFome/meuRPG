@@ -2,6 +2,7 @@ import { Code, ConnectError } from '@connectrpc/connect';
 
 import { ResourceBlockedReason } from '../../../gen/meurpg/play/v1/resources_pb';
 import { sessionClosed } from '../combat/combat-errors';
+import { answerLost } from '../connect/idempotency';
 import { resourceBlocked } from '../resources/resources-errors';
 import { ofName } from './npc-check-picker';
 
@@ -21,7 +22,14 @@ export interface CutError {
   readonly closed: boolean;
 }
 
-/** What `RollNpcCheck` refused, worded so that nothing looks rolled: a combat in the way, no open session, or any failure. */
+/** The app keeps the key of an unanswered request, so pressing again gets the roll that was made, if one was. */
+const SAME_ROLL = 'Aperte de novo: o app pede a mesma rolagem.';
+const SAME_REQUEST = 'Aperte de novo: o app repete o mesmo pedido.';
+
+/**
+ * What `RollNpcCheck` failed with: a combat in the way, no open session, a lost answer (the check may have been rolled), or
+ * another refusal, which rolled nothing.
+ */
 export function rollErrorOf(err: unknown, creature: string): RollError {
   if (resourceBlocked(err)?.reason === ResourceBlockedReason.COMBAT_OPEN) {
     return {
@@ -33,6 +41,9 @@ export function rollErrorOf(err: unknown, creature: string): RollError {
   if (sessionClosed(err)) {
     return { lead: 'Só numa sessão aberta.', text: 'Nada foi rolado.', combat: false };
   }
+  if (answerLost(err)) {
+    return { lead: 'Não deu para saber se o teste foi rolado.', text: SAME_ROLL, combat: false };
+  }
   return {
     lead: 'Não deu para rolar agora.',
     text: 'Nada foi rolado. Tente de novo.',
@@ -41,8 +52,10 @@ export function rollErrorOf(err: unknown, creature: string): RollError {
 }
 
 /** "Continuar sem esperar" that did not get through. */
-export function skipErrorText(): string {
-  return 'Não deu para continuar sem esperar agora. Tente de novo.';
+export function skipErrorText(err: unknown): string {
+  return answerLost(err)
+    ? `Não deu para saber se a espera acabou. ${SAME_REQUEST}`
+    : 'Não deu para continuar sem esperar agora. Tente de novo.';
 }
 
 /** Said beside the entry while a combat is open. */
@@ -50,10 +63,26 @@ export const COMBAT_OPEN_TEXT = 'Há um combate aberto: os testes das criaturas 
 /** The picker that could not be read. */
 export const PICKER_ERROR_TEXT = 'Não deu para ler as criaturas.';
 
-/** What the bard's answer that did not get through says. Nothing is spent in any of them. */
-export function cutErrorOf(err: unknown, cut: boolean): CutError {
+/** The server took neither a cut nor a pass, or its answer never came. */
+function cutFailure(err: unknown, cut: boolean): CutError {
+  if (answerLost(err)) {
+    return cut
+      ? { lead: 'Não deu para saber se o corte foi feito.', text: SAME_ROLL, closed: false }
+      : { lead: 'Não deu para saber se você deixou passar.', text: SAME_REQUEST, closed: false };
+  }
+  return cut
+    ? { lead: 'Não deu para cortar agora.', text: 'Nada foi gasto. Tente de novo.', closed: false }
+    : { lead: 'Não deu para deixar passar agora.', text: 'Tente de novo.', closed: false };
+}
+
+/**
+ * What the bard's answer that did not get through says. `unsure` is that an earlier cut of this question got no answer: then
+ * a question that is over says nothing about what was spent.
+ */
+export function cutErrorOf(err: unknown, cut: boolean, unsure = false): CutError {
   const connectErr = ConnectError.from(err, Code.Unavailable);
   const blocked = resourceBlocked(err);
+  const nothingSpent = unsure ? '' : 'Nada foi gasto.';
   if (blocked && cut) {
     return {
       lead: 'Não dá para cortar agora.',
@@ -63,13 +92,11 @@ export function cutErrorOf(err: unknown, cut: boolean): CutError {
   }
   // not_found, or no open session: the question is gone (closed, passed on by the server, or the bard's player left the scene).
   if (connectErr.code === Code.NotFound || sessionClosed(err)) {
-    return { lead: 'A pergunta já foi encerrada.', text: 'Nada foi gasto.', closed: true };
+    return { lead: 'A pergunta já foi encerrada.', text: nothingSpent, closed: true };
   }
   // failed_precondition: this bard answered it already.
   if (connectErr.code === Code.FailedPrecondition && !blocked) {
-    return { lead: 'Essa pergunta já foi respondida.', text: 'Nada foi gasto.', closed: true };
+    return { lead: 'Essa pergunta já foi respondida.', text: nothingSpent, closed: true };
   }
-  return cut
-    ? { lead: 'Não deu para cortar agora.', text: 'Nada foi gasto. Tente de novo.', closed: false }
-    : { lead: 'Não deu para deixar passar agora.', text: 'Tente de novo.', closed: false };
+  return cutFailure(err, cut);
 }

@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 
 import type { HeldRollOffer } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { CuttingWordsAnswered } from '../../../gen/meurpg/play/v1/resources_pb';
-import { ActionKey, newKey } from '../connect/idempotency';
+import { ActionKey, answerLost, newKey } from '../connect/idempotency';
 import { type CuttingResultVm, isCuttingOffer, resultView } from './cutting-question';
 import type { CutAnswer } from './npc-check-client';
 import { type CutError, cutErrorOf } from './npc-check-errors';
@@ -31,6 +31,8 @@ export class CuttingFlow {
   readonly busy = signal(false);
   readonly error = signal<CutError | null>(null);
   readonly result = signal<CuttingResultVm | null>(null);
+  /** A cut of the question on screen got no answer: it may have gone through, so nothing says that nothing was spent. */
+  readonly unsure = signal(false);
   private readonly done = new Set<string>();
   private readonly keys: ActionKey;
 
@@ -56,6 +58,7 @@ export class CuttingFlow {
         this.phase.set('asking');
         this.error.set(null);
         this.result.set(null);
+        this.unsure.set(false);
       }
       return;
     }
@@ -87,7 +90,10 @@ export class CuttingFlow {
       this.result.set(cut ? resultView(offer, read) : null);
       this.phase.set(cut ? 'result' : 'passed');
     } catch (err) {
-      const failure = cutErrorOf(err, cut);
+      const failure = cutErrorOf(err, cut, this.unsure());
+      if (cut && answerLost(err)) {
+        this.unsure.set(true);
+      }
       this.error.set(failure);
       if (failure.closed) {
         this.done.add(offer.holdId);
@@ -110,6 +116,7 @@ export class CuttingFlow {
     this.offer.set(null);
     this.result.set(null);
     this.error.set(null);
+    this.unsure.set(false);
     this.phase.set('asking');
   }
 }

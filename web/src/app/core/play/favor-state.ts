@@ -1,6 +1,7 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 
 import { sessionClosed } from '../combat/combat-errors';
+import { answerLost } from '../connect/idempotency';
 import { FavorClient } from './favor-client';
 import { favorBlocked, favorBlockedMessage } from './favor-errors';
 
@@ -8,6 +9,8 @@ import { favorBlocked, favorBlockedMessage } from './favor-errors';
 export const FAVOR_NO_SESSION = 'Só numa sessão aberta.';
 /** A grant that failed for a reason the server does not name (the network, an error). */
 export const FAVOR_GRANT_FAILED = 'Não foi possível dar a Inspiração. Tente de novo.';
+/** A grant whose answer was lost, and the read that would tell failed too. */
+export const FAVOR_GRANT_UNKNOWN = 'Não deu para saber se a Inspiração foi dada. Tente de novo.';
 /** The reason under a dashed "Dar Inspiração": "Pensantus já tem Inspiração." */
 export function favorHoldsText(name: string): string {
   return `${name} já tem Inspiração.`;
@@ -56,7 +59,8 @@ export class FavorState {
   readonly note = signal<FavorNote | null>(null);
 
   private seq = 0;
-  private reading = false;
+  /** The read on its way, with the ones asked for while it ran. */
+  private reading: Promise<void> | null = null;
   private again = false;
   /** The last read that worked, to tell a new holder from one the player already had; `null` until the first one. */
   private lastGood: ReadonlySet<string> | null = null;
@@ -89,17 +93,30 @@ export class FavorState {
   }
 
   /** Reads who has it. A read already on its way runs once more when it ends, so a burst of hints is one read behind the last one. */
-  async refresh(): Promise<void> {
+  refresh(): Promise<void> {
     const campaignId = this.campaignId();
     if (campaignId === '') {
-      return;
+      return Promise.resolve();
     }
     if (this.reading) {
       this.again = true;
-      return;
+      return this.reading;
     }
-    this.reading = true;
-    const seq = this.seq;
+    this.reading = this.readUntilQuiet(campaignId, this.seq);
+    return this.reading;
+  }
+
+  private async readUntilQuiet(campaignId: string, seq: number): Promise<void> {
+    do {
+      this.again = false;
+      await this.readOnce(campaignId, seq);
+    } while (this.again && seq === this.seq);
+    if (seq === this.seq) {
+      this.reading = null;
+    }
+  }
+
+  private async readOnce(campaignId: string, seq: number): Promise<void> {
     try {
       const list = await this.client.read(campaignId);
       if (seq === this.seq) {
@@ -113,14 +130,6 @@ export class FavorState {
         this.holders.set(new Map());
         this.failed.set(true);
       }
-    } finally {
-      if (seq === this.seq) {
-        this.reading = false;
-      }
-    }
-    if (this.again && seq === this.seq) {
-      this.again = false;
-      await this.refresh();
     }
   }
 
@@ -139,6 +148,9 @@ export class FavorState {
       await this.client.grant(campaignId, characterId, crypto.randomUUID());
       this.say(characterId, `${name} ganhou Inspiração.`, false);
     } catch (err) {
+      if (answerLost(err)) {
+        return await this.sayWhatTheReadShows(characterId, name);
+      }
       this.say(characterId, this.refusal(err), true);
     } finally {
       this.granting.update((s) => {
@@ -149,6 +161,20 @@ export class FavorState {
     }
     // A grant, or a refusal because it was already there: either way the master's read is what is true now.
     await this.refresh();
+  }
+
+  /** A lost answer: the grant may have been made, so the read says what happened, or that it is not known. */
+  private async sayWhatTheReadShows(characterId: string, name: string): Promise<void> {
+    const seq = this.seq;
+    await this.refresh();
+    if (seq !== this.seq) {
+      return;
+    }
+    if (this.has(characterId)) {
+      this.say(characterId, favorHoldsText(name), false);
+    } else {
+      this.say(characterId, this.failed() ? FAVOR_GRANT_UNKNOWN : FAVOR_GRANT_FAILED, true);
+    }
   }
 
   /** The player closed the notice. */
@@ -188,7 +214,7 @@ export class FavorState {
 
   private reset(): void {
     this.seq++;
-    this.reading = false;
+    this.reading = null;
     this.again = false;
     this.lastGood = null;
     this.holders.set(new Map());

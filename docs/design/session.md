@@ -301,13 +301,15 @@ No text of this feature takes a gender from a creature's name: a name follows "d
   The one filled button names the roll ("Rolar Enganação de Capitão bandido").
   With nothing chosen, or a d20 outside 1 to 20, it is the dashed one with the reason above it ("Escolha quem rola e o teste.", "O d20 vai de 1 a 20."), and "Rolando…" while the roll is on the way.
   A refusal stays in the sheet as an alert: "Um combate começou.", "Só numa sessão aberta.", "Não deu para rolar agora."
-  Each says nothing was rolled.
+  Each of these says nothing was rolled.
+  When the answer is lost the alert says it does not know whether the check was rolled: pressing again asks for the same roll.
 - **The master's card** (`app-npc-check-card`) is under the head of "Ações e rolagens" (or with the entry when no scene is open), titled "Capitão bandido · Enganação".
   It shows the number in a box, how it came ("d20 (13) + 4 = 17"; after a cut "17 − 4 = 13, por enquanto"), "Só você vê", and one row for each bard asked in the party's order.
   The tags are "Esperando Brisa", "Na fila", "Cortou 4", "Deixou passar" and "Sem resposta".
   A question the server closed (the master went on, the creature's token was hidden after the roll, or the bard's player left the scene) reads "Sem resposta" with "d8 · a pergunta foi encerrada · nada gasto".
   Only the formula and its line are a polite live region; the number in the box is read once, as "Total 13".
   While a bard may still answer the card has "Continuar sem esperar" (it closes every open question and keeps the cuts); a skip that fails reads the card again.
+  A lost answer to the skip says it does not know whether the wait ended, unless that read shows the check settled.
   A settled card has the "X" that hides it on this device only: the hidden card is kept for the page, so a scene opening or closing does not bring it back, and a reload shows it again until the next check or the end of the session.
   The "X" sends the focus to the button "Teste de um NPC".
   A creature with no known bonus adds "Sem bônus: Bartolo não tem número para Persuasão. O d20 contou com +0: some o bônus que achar justo."
@@ -323,7 +325,9 @@ No text of this feature takes a gender from a creature's name: a name follows "d
   Letting it pass closes the sheet and leaves "Você deixou passar. Nada foi gasto." on the page for a moment.
   When the question is closed while the sheet is open (the master went on, the creature's token was hidden after the roll, the bard's player left the scene) the open sheet reads "A pergunta foi encerrada. Nada foi gasto." as an alert, with only "Fechar".
   An answer that arrives after that is refused: "A pergunta já foi encerrada. Nada foi gasto." when the server no longer has the question (not found, or no open session), and "Essa pergunta já foi respondida. Nada foi gasto." when this bard answered it already.
-  A failure reads "Não deu para cortar agora. Nada foi gasto. Tente de novo."
+  A failure the server answered reads "Não deu para cortar agora. Nada foi gasto. Tente de novo."
+  A lost answer reads "Não deu para saber se o corte foi feito. Aperte de novo: o app pede a mesma rolagem.", or says it does not know whether the pass was taken.
+  After a cut with a lost answer, a question that is over says nothing about what was spent.
   The content of the sheet is inside a polite live region, and when the phase changes the new primary button takes the focus.
   A different question that comes while a result is on screen or an answer is on its way waits for the sheet to close.
   RN-10: the bard never reads the creature's d20, bonus, total or DC, and no other player reads anything.

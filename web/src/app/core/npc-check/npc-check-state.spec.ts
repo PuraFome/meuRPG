@@ -111,7 +111,9 @@ describe('NpcCheckState', () => {
     await state.load('c1');
     failSkip();
     await state.skip('c1');
-    expect(state.error()).toBe('Não deu para continuar sem esperar agora. Tente de novo.');
+    expect(state.error()).toBe(
+      'Não deu para saber se a espera acabou. Aperte de novo: o app repete o mesmo pedido.',
+    );
     expect(state.busy()).toBe(false);
     expect(state.card()?.settled).toBe(false);
     expect(calls.filter((c) => c === 'latest c1')).toHaveLength(2);

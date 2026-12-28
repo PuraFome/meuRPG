@@ -275,7 +275,7 @@ export class TrapSearchSheet {
   protected confirmTyped(): void {
     const f = this.face();
     if (f !== null) {
-      void this.rollWith({ face: f }).then(() => this.text.set(''));
+      void this.rollWith({ face: f });
     }
   }
 
@@ -347,6 +347,8 @@ export class TrapSearchSheet {
         extra,
         spend,
       );
+      // The server took the typed die; until then it stays in the field.
+      this.text.set('');
       this.fav.spent();
       const asked = heldOfferOf(res);
       if (asked) {
@@ -365,6 +367,7 @@ export class TrapSearchSheet {
   private failed(err: unknown, die: SearchDie): void {
     if ((needsTwoDice(err) || needsTwoD20(err)) && 'face' in die && this.firstFace() === null) {
       this.firstFace.set(die.face);
+      this.text.set('');
       // Not an error: the step's own heading and text ask for the second die and say why.
       this.error.set('');
     } else {

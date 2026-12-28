@@ -149,7 +149,7 @@ describe('NpcCutSheet', () => {
     expect(button('Fechar')).toBeTruthy();
   });
 
-  it('says it could not cut and keeps both answers open', async () => {
+  it('says it does not know whether it cut and keeps both answers open', async () => {
     const { el, flush, button } = setup(
       false,
       vi.fn(() => Promise.reject(new ConnectError('x', Code.Unavailable))),
@@ -157,7 +157,7 @@ describe('NpcCutSheet', () => {
     button('Cortar')?.click();
     await flush();
     expect(el.querySelector('[role="alert"]')?.textContent).toContain(
-      'Não deu para cortar agora. Nada foi gasto. Tente de novo.',
+      'Não deu para saber se o corte foi feito. Aperte de novo: o app pede a mesma rolagem.',
     );
     expect(button('Deixar passar')).toBeTruthy();
     expect(button('Cortar')).toBeTruthy();
