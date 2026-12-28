@@ -198,8 +198,8 @@ func TestUndoOfADamageEventThatKeepsNoEndedLists(t *testing.T) {
 	}
 }
 
-// An event one byte over the budget drops one list, and its undo still works: the concentration it no longer
-// keeps stays ended.
+// An event one byte over the budget drops one list, its ended lines, and its undo still gives the concentration
+// back, once: the walk by group finds the line of one that is back already.
 func TestUndoOfADamageEventTrimmedToTheBudget(t *testing.T) {
 	t.Parallel()
 	c := newAreaCave(t)
@@ -211,8 +211,14 @@ func TestUndoOfADamageEventTrimmedToTheBudget(t *testing.T) {
 	if err := c.undo(t, c.master, e, last); err != nil {
 		t.Fatalf("UndoLastAction() error = %v", err)
 	}
-	if got := c.concentrationAs(t, c.master, "Goblin 2"); got != "" {
-		t.Errorf("after the undo Goblin 2 concentrates on %q, want none", got)
+	if got := c.concentrationAs(t, c.master, "Goblin 2"); got != huntersMark {
+		t.Errorf("after the undo Goblin 2 concentrates on %q, want %q", got, huntersMark)
+	}
+	if huntersMarkOn(t, c.get(t, c.master), "Brisa") == nil {
+		t.Error("Brisa is not marked after the undo")
+	}
+	if got := c.countOf(t, `SELECT count(*) FROM combatant_states WHERE kind = 'hunters_mark_target'`); got != 1 {
+		t.Errorf("%d marks after the undo, want 1", got)
 	}
 }
 

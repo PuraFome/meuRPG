@@ -871,11 +871,18 @@ func (s *Service) takeBackFiring(ctx context.Context, c *combatTx, run *undoRun,
 // takeBackOlder takes back one older event that goes with the undone action, and keeps
 // the vitals it restored and the lines it wrote.
 func (s *Service) takeBackOlder(ctx context.Context, c *combatTx, run *undoRun, older playdb.ListRecentSessionEventsRow, pe actionEvent) error {
-	more, err := s.takeBack(ctx, c, older.Kind, pe)
+	cs, err := listCombatants(ctx, c)
 	if err != nil {
 		return err
 	}
-	run.vitals = append(run.vitals, more...)
+	// A concentration that is back already (endedConcentrationsBack) is not given twice: its line only leaves the log.
+	if who, ok := combatantByID(cs, pe.Actor); !ok || who.ConcentrationSpell == nil || pe.Reaction == nil || pe.Reaction.Kind != concentrationEnd {
+		more, err := s.takeBack(ctx, c, older.Kind, pe)
+		if err != nil {
+			return err
+		}
+		run.vitals = append(run.vitals, more...)
+	}
 	run.alsoUndone = append(append(run.alsoUndone, older.ID), pe.linesBefore()...)
 	return nil
 }
