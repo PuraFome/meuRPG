@@ -113,25 +113,36 @@ function distanceError(text: string): ValidationErrors | null {
   return Math.round(meters * 10) % (WALK_STEP_METERS * 10) === 0 ? null : { step: true };
 }
 
-const rangeValidator: ValidatorFn = (control) => distanceError(String(control.value ?? ''));
+/** The step error is for a distance the master types: the one the sheet came with stands, and saves the same feet
+ * (a table creature's 33 ft reads "9,9"). */
+function rangeValidator(stored: string): ValidatorFn {
+  return (control) => {
+    const text = String(control.value ?? '');
+    return text === stored ? null : distanceError(text);
+  };
+}
 
 /** The server's checks of a long range, against the normal range beside it. */
-const longRangeValidator: ValidatorFn = (control) => {
-  const text = String(control.value ?? '');
-  const error = distanceError(text);
-  if (error) return error;
-  const long = distanceFeet(text);
-  if (long === 0) return null;
-  const normal = distanceFeet(String(control.parent?.get('rangeM')?.value ?? ''));
-  if (normal <= MELEE_FT) return { normal: true };
-  return long < normal ? { short: true } : null;
-};
+function longRangeValidator(stored: string): ValidatorFn {
+  const step = rangeValidator(stored);
+  return (control) => {
+    const error = step(control);
+    if (error) return error;
+    const long = distanceFeet(String(control.value ?? ''));
+    if (long === 0) return null;
+    const normal = distanceFeet(String(control.parent?.get('rangeM')?.value ?? ''));
+    if (normal <= MELEE_FT) return { normal: true };
+    return long < normal ? { short: true } : null;
+  };
+}
 
 export function createAttackGroup(
   fb: FormBuilder,
   value?: Partial<BasicAttackFormValue>,
 ): BasicAttackFormGroup {
   const bonus = (n: number | undefined) => formatModifier(n ?? 0);
+  const range = rangeMeters(value?.rangeFt ?? 0);
+  const long = rangeMeters(value?.longRangeFt ?? 0);
   const group: BasicAttackFormGroup = fb.nonNullable.group({
     name: [value?.name ?? '', [Validators.required, Validators.maxLength(40)]],
     attackBonus: [bonus(value?.attackBonus), [signedWithin(-10, 20)]],
@@ -141,8 +152,8 @@ export function createAttackGroup(
     ],
     damageBonus: [bonus(value?.damageBonus), [signedWithin(-20, 40)]],
     damageType: [value?.damageType ?? ('' as DamageTypeKey), Validators.required],
-    rangeM: [rangeMeters(value?.rangeFt ?? 0), rangeValidator],
-    longRangeM: [rangeMeters(value?.longRangeFt ?? 0), longRangeValidator],
+    rangeM: [range, rangeValidator(range)],
+    longRangeM: [long, longRangeValidator(long)],
   });
   const { rangeM, longRangeM } = group.controls;
   rangeM.valueChanges.subscribe(() => longRangeM.updateValueAndValidity());
