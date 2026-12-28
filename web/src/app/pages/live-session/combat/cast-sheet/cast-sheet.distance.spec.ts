@@ -367,3 +367,21 @@ describe('CastSheet: what a mark leaves typed', () => {
     expect(s.typed()).toBe('7');
   });
 });
+
+describe('CastSheet: the options being read again', () => {
+  it('says so under the attack roll and offers none, until they are read', async () => {
+    const reading = signal(true);
+    const s = setup({ reading: () => reading() });
+    await s.settle();
+    expect(flat(s.el.querySelector('#cast-reading'))).toContain('Lendo as suas opções…');
+    const off = () =>
+      Array.from(s.el.querySelectorAll('app-roll-picker button')).filter((b) =>
+        b.getAttribute('aria-describedby')?.includes('cast-reading'),
+      );
+    expect(off().length).toBeGreaterThan(0);
+    reading.set(false);
+    await s.settle();
+    expect(s.el.querySelector<HTMLElement>('#cast-reading')!.hidden).toBe(true);
+    expect(off()).toHaveLength(0);
+  });
+});

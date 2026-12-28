@@ -1346,7 +1346,8 @@ describe('CombatView sheets: the attacks of a creature', () => {
     m.view.rollCreatureDamage('w');
     expect(m.opened[0].component).toBe(AttackSheet);
     expect(m.opened[0].config.ariaLabel).toBe('Atacar com Mordida: Lobo');
-    expect(data(m)).toMatchObject({ attackerId: 'w', asReaction: false, attacksLeft: 1 });
+    // The options say one attack is left after the one this damage paid for: two before it.
+    expect(data(m)).toMatchObject({ attackerId: 'w', asReaction: false, attacksLeft: 2 });
     expect(data(m)['resume']).toMatchObject({ pending: { id: 'pw' }, targetLabel: 'Goblin' });
   });
 

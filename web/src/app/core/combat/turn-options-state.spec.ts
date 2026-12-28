@@ -119,7 +119,15 @@ describe('TurnOptionsState', () => {
       await state.load(t.client, 'c', 'e', 'x');
       expect(state.settling()).toBe(true);
       expect(state.awaiting()).toBe(true);
-      for (const [wait, calls] of [[1000, 2], [2000, 3], [4000, 4], [8000, 5], [16000, 6], [30000, 7], [30000, 8]]) {
+      for (const [wait, calls] of [
+        [1000, 2],
+        [2000, 3],
+        [4000, 4],
+        [8000, 5],
+        [16000, 6],
+        [30000, 7],
+        [30000, 8],
+      ]) {
         await vi.advanceTimersByTimeAsync(wait - 1);
         expect(t.turnOptions).toHaveBeenCalledTimes(calls - 1);
         await vi.advanceTimersByTimeAsync(1);
@@ -135,6 +143,50 @@ describe('TurnOptionsState', () => {
       await vi.advanceTimersByTimeAsync(1000);
       expect(state.data()?.yourTurn).toBe(true);
       expect(state.settling()).toBe(false);
+    });
+
+    const hide = (state: 'hidden' | 'visible') => {
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+
+    it('is asked one request at a time', async () => {
+      const state = new TurnOptionsState();
+      const t = scripted([down, () => new Promise<GetTurnOptionsResponse>(() => {})]);
+      await state.load(t.client, 'c', 'e', 'x');
+      await vi.advanceTimersByTimeAsync(1000);
+      await vi.advanceTimersByTimeAsync(120000);
+      state.retry();
+      expect(t.turnOptions).toHaveBeenCalledTimes(2);
+      state.clear();
+    });
+
+    it('is not asked while the page is hidden, and at once when it comes back', async () => {
+      const state = new TurnOptionsState();
+      const t = scripted([down, good]);
+      await state.load(t.client, 'c', 'e', 'x');
+      hide('hidden');
+      await vi.advanceTimersByTimeAsync(120000);
+      state.retry();
+      expect(t.turnOptions).toHaveBeenCalledTimes(1);
+      hide('visible');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(t.turnOptions).toHaveBeenCalledTimes(2);
+      expect(state.data()?.yourTurn).toBe(true);
+      vi.restoreAllMocks();
+    });
+
+    it('that fails while the page is hidden waits for it to come back', async () => {
+      const state = new TurnOptionsState();
+      const t = scripted([down, good]);
+      hide('hidden');
+      await state.load(t.client, 'c', 'e', 'x');
+      await vi.advanceTimersByTimeAsync(120000);
+      expect(t.turnOptions).toHaveBeenCalledTimes(1);
+      hide('visible');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(t.turnOptions).toHaveBeenCalledTimes(2);
+      vi.restoreAllMocks();
     });
 
     it('is asked at once when the connection returns', async () => {
