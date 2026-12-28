@@ -221,7 +221,7 @@ func checkSummonLive(ctx context.Context, q *charactersdb.Queries, sm link.Summo
 		return wrap("count the creatures of the spell", err)
 	}
 	if len(live)+len(sm.Creatures) > sm.MaxLive {
-		return errBlocked(charactersv1.CharacterBlockedReason_CHARACTER_BLOCKED_REASON_CREATURE_LIMIT, sm.CharacterID)
+		return errBlocked(charactersv1.CharacterBlockedReason_CHARACTER_BLOCKED_REASON_SUMMON_LIVE_LIMIT, sm.CharacterID)
 	}
 	return nil
 }

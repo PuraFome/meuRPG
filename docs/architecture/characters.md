@@ -131,7 +131,7 @@ The main reasons:
 | `ARCHIVED_CONTENT`, `SWITCHED_OFF_CONTENT`, `TABLE_CONTENT_STAYS` | A new choice of an archived or switched-off table entry, or a sheet with an `@mesa` key moved to another campaign. |
 | `NOT_RESERVED`, `NOT_CLAIMED`, `RESERVED`, `CLAIM_LINK_USED`, `CLAIM_OWN_LINK`, `CHARACTER_IN_COMBAT` | Reserved characters and claim links. |
 | `NO_CHANGES_REQUESTED`, `NOT_DEAD` | `ResubmitCharacter` with no request open; `ReviveCharacter` of a living character. |
-| `CREATURE_IN_COMBAT`, `CREATURE_LIMIT` | A character's creatures (at most 40 at a time). |
+| `CREATURE_IN_COMBAT`, `CREATURE_LIMIT`, `SUMMON_LIVE_LIMIT` | A character's creatures (at most 40 at a time, and at most a summon's `max_live` of it). |
 
 An `invalid_argument` names the field with the proto path (`sheet.full.base_scores.intelligence`) and the `InvalidField` detail, and never repeats what the person typed.
 
