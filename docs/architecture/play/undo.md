@@ -132,7 +132,8 @@ The answer (`concentration_save_rolled`, rolled or kept by the master) is a step
 The undo opens the window again.
 It gives back what a failed save ended: the concentration, its effects, areas, creatures, Hunter's Mark and temporary hit points.
 It gives back what the roll spent: the Inspiration, the Bardic Inspiration die, the use of Indomitable, of a table maneuver or of a reroll rule, Legendary Resistance and a die such as Resistance's.
-The next "Desfazer" takes back what asked the save.
+The next "Desfazer" takes back the change before the answer, which is what asked the save when nothing came between.
+An answer whose change passed a turn held for a save closes the chain, and so does a Shield, Parry or Hellish Rebuke let pass that does (`chainForcedFall`).
 A save stored with no hit points kept (`hp_kept`) closes the chain (`lateUndoable`).
 
 ## What the befores hold

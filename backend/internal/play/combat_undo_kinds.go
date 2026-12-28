@@ -355,13 +355,8 @@ func (u *undoer) deathSaveRolled(ctx context.Context, ev actionEvent) error {
 	if !ok {
 		return nil
 	}
-	if err := u.dieHeldAgain(ctx, who, ev); err != nil {
+	if err := u.saveRollBack(ctx, who, ev); err != nil {
 		return err
-	}
-	if ev.Indomitable != nil { // the use of Indomitable the new roll spent
-		if err := u.spendResourceBack(ctx, who, indomitableResource); err != nil {
-			return err
-		}
 	}
 	if ev.Before != nil { // a natural 20 brought it back with 1 hit point, or a hook gave hit points
 		after, err := u.putVitals(ctx, who, *ev.Before)
@@ -374,6 +369,14 @@ func (u *undoer) deathSaveRolled(ctx context.Context, ev actionEvent) error {
 		return err
 	}
 	return u.setDeath(ctx, who, ev.DeathBefore)
+}
+
+// saveRollBack gives back what a saving throw's roll kept aside: the held die and the use of Indomitable.
+func (u *undoer) saveRollBack(ctx context.Context, who playdb.Combatant, ev actionEvent) error {
+	if err := u.dieHeldAgain(ctx, who, ev); err != nil || ev.Indomitable == nil {
+		return err
+	}
+	return u.spendResourceBack(ctx, who, indomitableResource)
 }
 
 // conditionsSet: the master's conditions, the concentration it ended and the

@@ -21,12 +21,10 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
-// The master's "Desfazer" (MR-012, MR-014): one step back, a compensating
-// event. Only the very last change of the session can be undone, and only
-// when it is one of the actions below: a later change that is not one (a turn passing)
-// leaves nothing to undo. The walk passes over some (chainRules), and a correction of the
-// vitals among them refuses the undo of what names the character (refuseCorrected). The master's confirming a death
-// is not one of them: the character is dead in the characters module. The events keep what was before
+// The master's "Desfazer" (MR-012, MR-014): one step back, a compensating event. Only the very last change of the session can be undone,
+// and only when it is one of the actions below: a later change that is not one (a turn passing) leaves nothing to undo. The walk passes
+// over some (chainRules), and a correction of the vitals among them refuses the undo of what names the character (refuseCorrected). The
+// master's confirming a death is not one of them: the character is dead in the characters module. The events keep what was before
 // (actionEvent: Before, ActionBefore...), and the undo writes it back.
 
 // undoableKinds are the events UndoLastAction can take back.
@@ -381,7 +379,7 @@ func chainHideDecision(c chainEvent) chainVerdict {
 // chainForcedFall: an action whose change threw a rider at 0 hit points off its mount (the fall is written before the action's own
 // event, with no window: openMountSave) is no action an undo can take back, as the push whose save was answered is not. The change's own
 // events are the ones between the action's and the previous action's: the walk reads them all. A fall marked Apart is of no
-// action's change.
+// action's change. Nor is an answer to a save or a pass whose change passed a held turn (its rows before it have no key).
 func chainForcedFall(c chainEvent) chainVerdict {
 	if !slices.Contains(undoableKinds, c.row.Kind) {
 		return chainGoOn
@@ -390,7 +388,12 @@ func chainForcedFall(c chainEvent) chainVerdict {
 	if i < 0 {
 		return chainGoOn
 	}
+	answer := c.row.Kind == eventConcentrationSaveRolled || c.row.Kind == eventReactionDeclined
 	for _, e := range c.recent[i+1:] {
+		answer = answer && e.IdempotencyKey == nil // still in the answer's own change
+		if answer && e.Kind == eventTurnEnded {
+			return chainClose
+		}
 		if startsAction(e) {
 			break // the previous action's event: what is older is not this change's
 		}

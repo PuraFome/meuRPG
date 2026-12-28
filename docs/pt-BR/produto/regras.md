@@ -255,7 +255,8 @@ O mestre também pode corrigir à mão, a qualquer momento da sessão, PV, PV te
   "Deixar passar" no Escudo Arcano, no Aparar ou na Repreensão Infernal é um passo próprio, respondido pelo jogador ou pelo mestre por ele: o primeiro "Desfazer" abre a pergunta de novo, e o segundo desfaz o ataque ou o dano que veio antes.
   Quando deixar passar faz seguir uma ação que esperava a resposta (uma magia, um ataque, um teste ou uma rolagem de dano), e numa queda ou numa desmontagem, não há o que desfazer.
   A resposta sobre a Resistência Lendária numa magia que esperava por ela não é um passo: o "Desfazer" passa por ela.
-  A resposta a um teste de concentração, rolada ou "Manter", é um passo próprio: o "Desfazer" abre a pergunta de novo, e o seguinte desfaz o que pediu o teste.
+  A resposta a um teste de concentração, rolada ou "Manter", é um passo próprio: o "Desfazer" abre a pergunta de novo, e o seguinte desfaz a mudança anterior à resposta, que é a que pediu o teste quando nada veio no meio.
+  Quando a resposta a um teste, ou o "Deixar passar", faz passar o turno que esperava um teste de resistência, não há o que desfazer.
   Ele devolve o que a falha encerrou e o que a rolagem gastou: a Inspiração, o dado guardado, Indomável, um dado de manobra, uma nova rolagem com usos, a Resistência Lendária e o dado de Resistência.
 
 **Descansos** (SRD 5.1, "Resting").
@@ -1874,7 +1875,8 @@ Esses traços do SRD 5.1 mudam os números de um combate (Meio-orc, Halfling, Mo
     Ela também vem em todo teste quando dados de um efeito (Bênção, Praga, uma manobra) são somados depois da rolagem.
   - **Quem responde** é o mesmo do Sortudo: o jogador da rolagem, e o mestre depois de 10 segundos.
   - **Desfazer.** Desfazer um teste de morte devolve o uso.
-    O teste de um efeito e o de concentração não se desfazem, então o uso deles continua gasto.
+    Desfazer a resposta de um teste de concentração também devolve o uso.
+    O teste de um efeito não se desfaz, então o uso dele continua gasto.
   - **Fora do alcance:** um teste de resistência rolado dentro da ação de outra pessoa (de uma magia, de uma armadilha, de um efeito de acerto, da Repreensão Infernal) nunca é retido, então não pergunta.
     Um NPC e as criaturas do mestre nunca perguntam.
 - **Golpe de Sorte (ladino 20).**

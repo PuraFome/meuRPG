@@ -248,6 +248,9 @@ The master can also correct hit points, temporary hit points, spell slots (and p
   Both spend the action and a use.
 - **Spells and resources.** A spell spends its slot (or pact slot) when it is cast, and a resend does not spend twice. A healing spell heals at once, up to the maximum, and raises whoever was at 0. Class and race uses (Second Wind, Action Surge, Rage...) are counted too. A resource without a limit shows "ilimitado".
 - **The master's "Desfazer última ação"** undoes the last action; each undo is itself recorded.
+  The answer to a concentration save, rolled or "Manter", is a step of its own: "Desfazer" opens the question again, and the next one undoes the change before the answer, which is what asked the save when nothing came between.
+  It gives back what a failure ended and what the roll spent: the Inspiration, the Bardic Inspiration die, Indomitable, a maneuver die, a reroll with uses, Legendary Resistance and Resistance's die.
+  When the answer to a save, or "Deixar passar", passes a turn that was waiting for a saving throw, there is nothing to undo.
 
 **Rests** (SRD 5.1, "Resting").
 The master takes a short or a long rest for the table, after a confirmation that lists what comes back for each character.
@@ -1864,7 +1867,8 @@ These SRD 5.1 traits change the numbers of a combat (Half-Orc, Halfling, Monk, R
     It also comes on every save when dice of an effect (Bless, Bane, a maneuver) are added after the roll.
   - **Who answers** is the same as Lucky: the roller's player, and the master after 10 seconds.
   - **Undo.** Undoing a death save gives the use back.
-    The effect save and the concentration save cannot be undone, so their use stays spent.
+    Undoing the answer to a concentration save gives the use back too.
+    The effect save cannot be undone, so its use stays spent.
   - **Not covered:** a saving throw rolled inside someone else's action (a spell's, a trap's, a hit rider's, a Hellish Rebuke's) is never held, so it does not ask.
     An NPC and the master's own creatures never ask.
 - **Stroke of Luck (rogue 20).**

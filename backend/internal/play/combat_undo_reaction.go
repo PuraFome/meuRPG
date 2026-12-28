@@ -69,13 +69,8 @@ func (u *undoer) concentrationSaved(ctx context.Context, ev actionEvent) error {
 	if err := u.s.reopenWindowOf(ctx, u.c, ev); err != nil {
 		return err
 	}
-	if err := u.dieHeldAgain(ctx, who, ev); err != nil {
+	if err := u.saveRollBack(ctx, who, ev); err != nil {
 		return err
-	}
-	if ev.Indomitable != nil {
-		if err := u.spendResourceBack(ctx, who, indomitableResource); err != nil {
-			return err
-		}
 	}
 	if err := u.rollUsesBack(ctx, who, ev); err != nil { // a maneuver's use and a reroll's
 		return err
