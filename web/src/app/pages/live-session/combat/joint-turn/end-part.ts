@@ -219,6 +219,8 @@ export class EndPart {
   protected readonly queued = signal(false);
   /** A confirmation that came while the options were settling: the part ends as soon as they are read. */
   protected readonly confirmed = signal(false);
+  /** A tap, a question or a confirmation of the person is pending: whoever draws this button keeps it. */
+  readonly holding = computed(() => this.queued() || this.asking() || this.confirmed());
   private readonly safe = viewChild('safe', { read: ElementRef<HTMLButtonElement> });
   private readonly question = viewChild('question', { read: ElementRef<HTMLElement> });
   private readonly open = viewChild('open', { read: ElementRef<HTMLButtonElement> });

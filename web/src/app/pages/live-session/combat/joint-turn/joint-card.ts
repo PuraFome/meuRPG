@@ -1,4 +1,13 @@
-import { Component, computed, effect, input, output, signal, untracked } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  input,
+  output,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
@@ -51,6 +60,9 @@ export class JointCard {
   /** "Encerrar a parte da Brisa": the member's combatant ID. */
   readonly endPart = output<string>();
 
+  private readonly part = viewChild(EndPart);
+  /** The person already pressed: the options that show nothing left do not take the button, or what was pressed, away. */
+  protected readonly held = computed(() => this.part()?.holding() ?? false);
   protected readonly joint = computed<JointTurn | null>(() => jointTurn(this.encounter()));
   protected readonly title = computed(
     () => `Turno conjunto: ${listNames((this.joint()?.members ?? []).map((m) => m.label))}`,

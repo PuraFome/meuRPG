@@ -40,7 +40,7 @@ import { CHARACTER_TAB, type MineTab, mineTabs, ownCreatures } from '../../../co
 import { offersToAnswer } from '../../../core/combat/opportunity';
 import { LayersState } from '../../../core/maps/layers-state';
 import { CombatLogState } from '../../../core/combat/combat-log-state';
-import { TurnOptionsState } from '../../../core/combat/turn-options-state';
+import { TurnOptionsState, turnOf } from '../../../core/combat/turn-options-state';
 import {
   currentCombatant,
   isDown,
@@ -348,9 +348,7 @@ export abstract class CombatViewStateDirective {
   /** Changes only when the turn passes (or the combat ends): a string, so the effects that read it ignore the combat's other updates. */
   protected readonly turnKey = computed(() => {
     const e = this.encounter();
-    return e && e.status === EncounterStatus.ACTIVE
-      ? `${e.id}:${e.round}:${e.currentCombatantId}`
-      : '';
+    return e && e.status === EncounterStatus.ACTIVE ? `${e.id}:${turnOf(e)}` : '';
   });
   /** A refused end of turn of a player who owes a roll says which; `''` leaves the usual words. */
   protected endTurnWords(err: unknown): string {

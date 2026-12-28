@@ -25,7 +25,7 @@
             }
           </ul>
           @if (!ended(m)) {
-            @if (m.id === actingId() && actingStillToMake()) {
+            @if (m.id === actingId() && (actingStillToMake() || held())) {
               <app-end-part
                 [label]="endLabel(m)"
                 [heading]="endLabel(m) + '?'"
