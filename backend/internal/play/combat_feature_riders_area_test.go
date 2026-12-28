@@ -77,11 +77,15 @@ func goblinArea(t *testing.T, col, row int32) (*armed, *playv1.Encounter, *undoW
 	return a, e, w
 }
 
-// A push into an area that catches at once is not undone.
-func TestAPushIntoAnAreaIsNotUndone(t *testing.T) {
+// A push into an area that catches at once is one undo with what the area did.
+func TestUndoOfAPushIntoAnArea(t *testing.T) {
 	t.Parallel()
-	a, e, w := goblinArea(t, 6, 3)
-	a.wantUndoRefused(t, e, w)
+	a, e, _ := goblinArea(t, 6, 3)
+	a.mustUndo(t, e)
+	if got := a.squareOfLabel(t, "Goblin"); got != [2]int32{4, 3} {
+		t.Errorf("the Goblin stands at %v, want (4, 3)", got)
+	}
+	a.oneFeatureOffer(t, a.caio)
 }
 
 // A push that ends beside the area is one undo: the creature is back and the offer is open again.
@@ -95,14 +99,13 @@ func TestAPushBesideAnAreaIsUndone(t *testing.T) {
 	a.oneFeatureOffer(t, a.caio)
 }
 
-// A push into an area that asks a player's character for the save is not undone, pending or answered.
-func TestAPushIntoAnAreaThatAsksTheSaveIsNotUndone(t *testing.T) {
+// A push into an area that asks a player's character for the save is undone with the question, pending or answered.
+func TestUndoOfAPushIntoAnAreaThatAsksTheSave(t *testing.T) {
 	t.Parallel()
 	for name, answered := range map[string]bool{"the save pending": false, "the save answered": true} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			a, e := npcGreaseFight(t)
-			w := newUndoWatch(t, a)
 			a.answerAsMaster(t, e)
 			window := a.windowOf(t, a.caio, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
 			if window == nil {
@@ -113,7 +116,11 @@ func TestAPushIntoAnAreaThatAsksTheSaveIsNotUndone(t *testing.T) {
 					t.Fatalf("RollEffectSave() error = %v", err)
 				}
 			}
-			a.wantUndoRefused(t, e, w)
+			a.mustUndo(t, e)
+			if ws := a.windows(t, a.master); len(ws) != 0 {
+				t.Errorf("the questions after the undo = %v, want none", ws)
+			}
+			a.oneFeatureOffer(t, a.caio)
 		})
 	}
 }
@@ -341,21 +348,24 @@ func TestTheUndoOfAnAnswerOnAFogMapTellsABlindPlayerNothing(t *testing.T) {
 	}
 }
 
-// A creature with Legendary Resistance that a push takes into an area asks the master, and the push is not undone.
-func TestAPushIntoAnAreaThatAsksTheMasterIsNotUndone(t *testing.T) {
+// A creature with Legendary Resistance that a push takes into an area asks the master, and the push is undone with
+// the question.
+func TestUndoOfAPushIntoAnAreaThatAsksTheMaster(t *testing.T) {
 	t.Parallel()
 	a, e := vampirePush(t, func() []*rulesv1.TableEffect {
 		return []*rulesv1.TableEffect{moveEffect(rules.ForcedMovePush, 10, rules.ExtraDamageEachHit)}
 	})
 	a.put(t, "Pensantus", 6, 8)
 	a.greaseAt(t, e, 6, 3)
-	w := newUndoWatch(t, a)
 	a.hitFoe(t, e, "Vampiro")
 	a.answerFeature(t, e, featurePush, nil)
 	if a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE) == nil {
 		t.Fatal("the master is not asked the vampire's save")
 	}
-	a.wantUndoRefused(t, e, w)
+	a.mustUndo(t, e)
+	if ws := a.windows(t, a.master); len(ws) != 0 {
+		t.Errorf("the questions after the undo = %v, want none", ws)
+	}
 }
 
 // An answer held for Legendary Resistance is undone, with the use given back; the hit under it is not.
