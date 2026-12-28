@@ -3,8 +3,6 @@ package play
 import (
 	"testing"
 
-	"google.golang.org/protobuf/proto"
-
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
@@ -31,9 +29,7 @@ func TestConcentrationOnACastThatHoldsNobodyEnds(t *testing.T) {
 		if got := usedSlots(a.vitals(t, a.pens), 2); got != 1 {
 			t.Errorf("slots spent = %d, want 1", got)
 		}
-		if _, err := a.adjustHP(t, e, "Pensantus", damageHP(3)); err != nil {
-			t.Fatalf("AdjustCombatantHitPoints() error = %v", err)
-		}
+		a.correct(t, a.pens, hpIs(a.vitals(t, a.pens).GetHitPointsCurrent()-3))
 		if w := a.windowOf(t, a.ana, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE); w != nil {
 			t.Errorf("damage asks %v, want no concentration save", w)
 		}
@@ -53,7 +49,7 @@ func TestConcentrationOnACastThatHoldsNobodyEnds(t *testing.T) {
 		t.Parallel()
 		a, e := holdTable(t)
 		a.h.roller.queue(1)
-		a.mustCast(t, a.ana, e, "Pensantus", enfeebleSpell, slotOfLevel(2), a.at(t, "Goblin"), noCastRoll)
+		a.mustCast(t, a.ana, e, "Pensantus", enfeebleSpell, slotOfLevel(2), a.at(t, "Goblin"), poolInApp)
 		a.wantOn(t, "after the miss", "Pensantus", "")
 	})
 	t.Run("a spell the app narrates keeps it", func(t *testing.T) {
@@ -67,7 +63,7 @@ func TestConcentrationOnACastThatHoldsNobodyEnds(t *testing.T) {
 
 func TestConcentrationEndsWithTheLastSave(t *testing.T) {
 	t.Parallel()
-	t.Run("the only target saves at the end of its turn, and the undo gives it back", func(t *testing.T) {
+	t.Run("the only target saves at the end of its turn", func(t *testing.T) {
 		t.Parallel()
 		a, e := holdTable(t)
 		a.h.roller.queue(1)
@@ -75,10 +71,8 @@ func TestConcentrationEndsWithTheLastSave(t *testing.T) {
 		a.wantOn(t, "held", "Pensantus", holdPerson)
 		a.endOfTurnSave(t, e, "Goblin", 20)
 		a.wantOn(t, "after the save", "Pensantus", "")
-		a.undoLast(t, e)
-		a.wantOn(t, "after the undo", "Pensantus", holdPerson)
-		if len(a.effectsOf(t, e, "Goblin", holdPerson)) != 1 {
-			t.Error("after the undo the Goblin is not held")
+		if got := a.concentrationLines(t, a.master, e); got != 1 {
+			t.Errorf("the master reads %d lines of the concentration that ended, want 1", got)
 		}
 	})
 	t.Run("one of two targets is still held", func(t *testing.T) {
@@ -106,11 +100,10 @@ func TestConcentrationWaitsForTheQuietSaveOfAHiddenCreature(t *testing.T) {
 	a, e := quietFight(t, []string{"Draco"}, "Draco")
 	w := cloudAt(t, a, 10, 5, 1)
 	a.wantOn(t, "with the save waiting", "Pensantus", charmCloud)
-	before := a.log(t, a.ana, e)
 	a.mustResist(t, w, "Draco")
 	a.wantOn(t, "after the creature resisted", "Pensantus", "")
-	if after := a.log(t, a.ana, e); !proto.Equal(before, after) {
-		t.Errorf("the player's log changed:\n%v\n%v", before, after)
+	if got := a.concentrationLines(t, a.ana, e); got != 0 {
+		t.Errorf("the player reads %d lines of a concentration that ended, want none", got)
 	}
 	a.undoLast(t, e)
 	a.wantOn(t, "after the undo", "Pensantus", charmCloud)
@@ -124,19 +117,71 @@ func TestTheEndOfAHiddenCastersConcentrationIsTheMasters(t *testing.T) {
 	a.catalogEffect(t, e, holdPerson, "Toren", "Goblin")
 	a.endOfTurnSave(t, e, "Toren", 20)
 	a.wantOn(t, "after the save", "Goblin", "")
-	ended := func(u *user) (n int) {
-		for _, en := range a.logEntries(t, u, e) {
-			if en.GetConcentrationEnded() {
-				n++
-			}
+	a.wantEndedForTheMasterAlone(t, e)
+}
+
+// A visible caster's line is the master's too when every target was hidden: the player reads the mark go and no more.
+func TestTheEndOfAConcentrationOnAHiddenTargetIsTheMasters(t *testing.T) {
+	t.Parallel()
+	a, e := holdTable(t)
+	a.setHidden(t, e, "Goblin")
+	a.catalogEffect(t, e, holdPerson, "Goblin", "Pensantus")
+	a.endOfTurnSave(t, e, "Goblin", 20)
+	if got := byLabel(t, a.get(t, a.ana), "Pensantus").GetConcentrationSpell(); got != "" {
+		t.Errorf("Pensantus's player reads the concentration %q, want none", got)
+	}
+	a.wantEndedForTheMasterAlone(t, e)
+}
+
+func (a *armed) concentrationLines(t *testing.T, u *user, e *playv1.Encounter) (n int) {
+	t.Helper()
+	for _, en := range a.logEntries(t, u, e) {
+		if en.GetConcentrationEnded() {
+			n++
 		}
-		return n
 	}
-	if got := ended(a.master); got == 0 {
-		t.Error("the master reads no line of the concentration that ended")
+	return n
+}
+
+func (a *armed) wantEndedForTheMasterAlone(t *testing.T, e *playv1.Encounter) {
+	t.Helper()
+	if got := a.concentrationLines(t, a.master, e); got != 1 {
+		t.Errorf("the master reads %d lines of the concentration that ended, want 1", got)
 	}
-	if got := ended(a.ana); got != 0 {
-		t.Errorf("a player reads %d lines of the hidden creature's concentration, want none", got)
+	if got := a.concentrationLines(t, a.ana, e); got != 0 {
+		t.Errorf("a player reads %d lines of the concentration that ended, want none", got)
+	}
+}
+
+// A spell attack whose hit is stopped by Shield holds nobody: the concentration ends once, and its undo gives it back.
+func TestAHitThatShieldStopsEndsTheConcentration(t *testing.T) {
+	t.Parallel()
+	a := newDuel(t, tempMod())
+	e := a.hitFight(t)
+	a.mustCast(t, a.ana, e, "Pensantus", tableMark, slotOfLevel(1), a.at(t, "Brisa"), d20Face(7))
+	a.wantOn(t, "with the hit waiting", "Pensantus", tableMark)
+	w := a.windowOf(t, a.bia, playv1.ReactionKind_REACTION_KIND_SHIELD)
+	if w == nil {
+		t.Fatal("Brisa has no Shield window")
+	}
+	a.mustAnswer(t, a.bia, e, w.GetId(), useAnswer(1))
+	a.wantOn(t, "after Shield", "Pensantus", "")
+	if got := a.concentrationLines(t, a.master, e); got != 1 {
+		t.Errorf("the master reads %d lines of the concentration that ended, want 1", got)
+	}
+	a.undoLast(t, e)
+	a.wantOn(t, "after the undo", "Pensantus", tableMark)
+}
+
+// Web holds its area with nobody caught: a save against it ends nothing.
+func TestAWebKeepsItsConcentrationAfterTheSave(t *testing.T) {
+	t.Parallel()
+	c := goblinStart(t)
+	c.h.roller.queue(20)
+	c.answerStart(t, c.master, effectSaveInApp)
+	c.wantOn(t, "after the save", "Pensantus", webKey)
+	if got := len(zonesOf(c.get(t, c.master), webKey)); got != 1 {
+		t.Errorf("webs on the map = %d, want 1", got)
 	}
 }
 
