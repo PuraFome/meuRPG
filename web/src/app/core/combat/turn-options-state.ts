@@ -1,6 +1,7 @@
 import { computed, signal } from '@angular/core';
 
 import type { Encounter, GetTurnOptionsResponse } from '../../../gen/meurpg/play/v1/combat_pb';
+import { answerLost } from '../connect/idempotency';
 import type { CombatClient } from './combat-client';
 import { RetryLater } from './retry-later';
 
@@ -21,8 +22,9 @@ export type CarriedDamages = Pick<GetTurnOptionsResponse, 'pendingDamages'> & {
  * The options of one combatant on this screen (`GetTurnOptions`): the
  * player's own, or the master's current one. The page asks again whenever
  * the combat changes. Options asked for in another turn are never shown: the
- * page is loading until this turn's come. A failed read is asked again, and
- * the page stays loading meanwhile. An answer is shown when it is newer than the one on
+ * page is loading until this turn's come. A read whose answer was lost is asked
+ * again, and the page stays loading meanwhile; a refusal ends the loading with
+ * no data. An answer is shown when it is newer than the one on
  * screen, even if a newer question is already out: the screen never goes
  * back to an older economy, and never keeps an older one while a fresher
  * answer is in hand (dropping it kept the economy from before the last
@@ -34,7 +36,7 @@ export class TurnOptionsState {
   private readonly asked = signal(0);
   private readonly shown = signal(0);
   /**
-   * A newer question is out than the answer on screen, or it failed and waits to be asked
+   * A newer question is out than the answer on screen, or its answer was lost and it waits to be asked
    * again: the options may still be the ones from before the last change of the combat (an
    * action just spent). "Encerrar turno" waits for them before it decides whether to ask.
    */
@@ -98,13 +100,21 @@ export class TurnOptionsState {
           this.later.reset();
         }
       }
-    } catch {
-      // The screen stays loading. A newer question out answers for this one.
-      if (mine === this.asked()) {
+    } catch (err) {
+      // A newer question out answers for this one.
+      if (mine !== this.asked()) {
+        return;
+      }
+      if (answerLost(err)) {
         this.later.after(
           () => void this.load(api, campaignId, encounterId, combatantId, revision, turn),
         );
+        return;
       }
+      this.shown.set(mine);
+      this.later.reset();
+      this.data.set(null);
+      this.carried.set(null);
     }
   }
 
