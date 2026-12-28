@@ -34,6 +34,32 @@
       </mat-select>
       <mat-error>Escolha o tipo de dano.</mat-error>
     </mat-form-field>
+
+    <div class="card__ranges">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Distância normal</mat-label>
+        <input matInput formControlName="rangeM" inputmode="decimal" autocomplete="off" />
+        <span matTextSuffix>m</span>
+        <mat-hint>{{ rangeHint() }}</mat-hint>
+        <mat-error>Em metros, até 180 m.</mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Distância longa</mat-label>
+        <input matInput formControlName="longRangeM" inputmode="decimal" autocomplete="off" />
+        <span matTextSuffix>m</span>
+        <mat-hint>{{ longRangeHint() }}</mat-hint>
+        <mat-error>
+          @if (group().controls.longRangeM.hasError('normal')) {
+            Pede uma distância normal maior que 1,5 m.
+          } @else if (group().controls.longRangeM.hasError('short')) {
+            Não pode ser menor que a normal.
+          } @else {
+            Em metros, até 180 m.
+          }
+        </mat-error>
+      </mat-form-field>
+    </div>
   </div>
   <div class="card__foot">
     <span class="card__summary">@if (summary(); as text) {Na ficha: {{ text }}}</span>

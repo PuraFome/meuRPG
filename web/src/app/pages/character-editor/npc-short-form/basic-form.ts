@@ -11,7 +11,8 @@ import {
 
 import { CreatureSize } from '../../../../gen/meurpg/rules/v1/rules_pb';
 import { DamageTypeKey, formatModifier } from '../../../core/characters/character-labels';
-import { feetToMeters, metersToFeet } from '../../../core/units';
+import { readDecimal } from '../../../core/content/weapon-draft';
+import { feetToMeters, metersToFeet, rangeMeters } from '../../../core/units';
 import { BasicAttackFormValue, BasicCharacterFormValue } from '../character-editor.types';
 import { EditorField } from '../editor-labels';
 
@@ -21,18 +22,22 @@ export const MAX_ATTACKS = 3;
 const DIE_SIDES = [4, 6, 8, 10, 12];
 const MAX_SPEED_METERS = 90; // 300 ft
 const WALK_STEP_METERS = 1.5;
+const MAX_RANGE_FT = 600;
+/** A long range asks for a normal range over the 5 ft of a melee attack. */
+const MELEE_FT = 5;
 
 /** One attack card. The signed numbers and the dice are typed as text, so
  * "+4", "4" and "−1" all work ("Aceita 2, +2 ou −1"); `basicFormToValue`
- * turns them into numbers. `rangeFt` has no field on screen yet: it rides
- * along so editing a sheet never loses it. */
+ * turns them into numbers. The two distances are typed in metres, empty for
+ * none, and saved in feet. */
 export type BasicAttackFormGroup = FormGroup<{
   name: FormControl<string>;
   attackBonus: FormControl<string>;
   dice: FormControl<string>;
   damageBonus: FormControl<string>;
   damageType: FormControl<DamageTypeKey>;
-  rangeFt: FormControl<number>;
+  rangeM: FormControl<string>;
+  longRangeM: FormControl<string>;
 }>;
 
 export type BasicSheetFormGroup = FormGroup<{
@@ -95,12 +100,32 @@ const speedValidator: ValidatorFn = (control) => {
   return Math.round(m * 10) % (WALK_STEP_METERS * 10) === 0 ? null : { step: true };
 };
 
+/** The feet of a distance typed in metres: 0 for empty, NaN for text that is no number. */
+export function distanceFeet(text: string): number {
+  return metersToFeet(readDecimal(text));
+}
+
+const tooFar = (ft: number): boolean => Number.isNaN(ft) || ft > MAX_RANGE_FT;
+
+const rangeValidator: ValidatorFn = (control) =>
+  tooFar(distanceFeet(String(control.value ?? ''))) ? { range: true } : null;
+
+/** The server's checks of a long range, against the normal range beside it. */
+const longRangeValidator: ValidatorFn = (control) => {
+  const long = distanceFeet(String(control.value ?? ''));
+  if (tooFar(long)) return { range: true };
+  if (long === 0) return null;
+  const normal = distanceFeet(String(control.parent?.get('rangeM')?.value ?? ''));
+  if (normal <= MELEE_FT) return { normal: true };
+  return long < normal ? { short: true } : null;
+};
+
 export function createAttackGroup(
   fb: FormBuilder,
   value?: Partial<BasicAttackFormValue>,
 ): BasicAttackFormGroup {
   const bonus = (n: number | undefined) => formatModifier(n ?? 0);
-  return fb.nonNullable.group({
+  const group: BasicAttackFormGroup = fb.nonNullable.group({
     name: [value?.name ?? '', [Validators.required, Validators.maxLength(40)]],
     attackBonus: [bonus(value?.attackBonus), [signedWithin(-10, 20)]],
     dice: [
@@ -109,8 +134,13 @@ export function createAttackGroup(
     ],
     damageBonus: [bonus(value?.damageBonus), [signedWithin(-20, 40)]],
     damageType: [value?.damageType ?? ('' as DamageTypeKey), Validators.required],
-    rangeFt: [value?.rangeFt ?? 0],
+    rangeM: [rangeMeters(value?.rangeFt ?? 0), rangeValidator],
+    longRangeM: [rangeMeters(value?.longRangeFt ?? 0), longRangeValidator],
   });
+  const { rangeM, longRangeM } = group.controls;
+  rangeM.valueChanges.subscribe(() => longRangeM.updateValueAndValidity());
+  longRangeM.updateValueAndValidity();
+  return group;
 }
 
 export function createBasicForm(fb: FormBuilder): BasicSheetFormGroup {
@@ -175,7 +205,8 @@ export function basicFormToValue(form: BasicSheetFormGroup): BasicCharacterFormV
         damageDiceSides: dice?.sides ?? 6,
         damageBonus: parseSigned(a.damageBonus) ?? 0,
         damageType: a.damageType,
-        rangeFt: a.rangeFt,
+        rangeFt: distanceFeet(a.rangeM),
+        longRangeFt: distanceFeet(a.longRangeM),
       };
     }),
     legacyDamage: raw.legacyDamage,
@@ -205,6 +236,8 @@ const ATTACK_FIELD_LABELS: readonly [string, string][] = [
   ['dice', 'Dados do dano'],
   ['damageBonus', 'Bônus do dano'],
   ['damageType', 'Tipo de dano'],
+  ['rangeM', 'Distância normal'],
+  ['longRangeM', 'Distância longa'],
 ];
 
 /** Every invalid control of the short form, in screen order, for the "fix

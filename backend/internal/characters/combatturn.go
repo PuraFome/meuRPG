@@ -164,21 +164,33 @@ func basicDerived(content *rules.Content, b *charactersv1.BasicSheet) rules.Deri
 			Key: fmt.Sprintf("%s%d", basicAttackPrefix, i), Name: a.GetName(), NamePT: a.GetName(), Kind: "weapon",
 			AttackBonus: int(a.GetAttackBonus()), DamageDice: dice, Damage: diceText(dice),
 			DamageType: typeKey, DamageTypeNamePT: content.NamePT(typeKey), RangeFt: int(a.GetRangeFt()),
-			Melee: a.GetRangeFt() <= 5, // a basic sheet's attack that reaches 5 ft or less is a melee one
 		}
-		// The sheet writes a reach or a range in one number, so a melee attack with
-		// a longer reach (a giant's club) or a throwing range (a guard's spear)
-		// looks like a ranged one. The creature's stat block says which it is, and
-		// gives the long range of a ranged one too (a goblin's shortbow, 80/320).
-		// It also says whether the attack is magical; an attack the stat block does not have is not.
-		if from, ok := creatureAttackNamed(creature, a.GetName()); ok {
-			attack.Magical = from.Magical
-			attack.Melee, attack.LongRangeFt = attack.Melee || from.Melee, from.LongRangeFt
-		}
+		shapeBasicAttack(&attack, creature, a)
 		d.Attacks = append(d.Attacks, attack)
 	}
 	d.Attacks = withNeverFit(content, creature, d.Attacks)
 	return d
+}
+
+// shapeBasicAttack says whether an attack of a basic sheet is melee or ranged, and how far it
+// goes. With no long range, up to 10 ft is a melee attack with that reach (SRD 5.1: a reach is not
+// a range). For an attack the creature's stat block has, the block says which it is (a spear is
+// melee with a throwing range), whether it is magical, and the long range the sheet does not give.
+func shapeBasicAttack(attack *rules.Attack, creature rules.Derived, a *charactersv1.BasicAttack) {
+	ft := int(a.GetRangeFt())
+	attack.LongRangeFt = int(a.GetLongRangeFt())
+	if from, ok := creatureAttackNamed(creature, a.GetName()); ok {
+		attack.Magical = from.Magical
+		attack.Melee = from.Melee || ft <= meleeRangeFt
+		if attack.LongRangeFt == 0 {
+			attack.LongRangeFt = from.LongRangeFt
+		}
+		return
+	}
+	attack.Melee = ft <= maxReachFt && attack.LongRangeFt == 0
+	if attack.Melee && ft > meleeRangeFt {
+		attack.ReachFt = ft
+	}
 }
 
 // creatureAttackNamed is the attack of the creature's stat block that a basic
