@@ -18,23 +18,32 @@ func TestEndAndDue(t *testing.T) {
 		"marked at the start":     {at(0), 120 * time.Second, 122 * time.Second},
 		"marked after the start":  {at(25 * time.Second), 145 * time.Second, 147 * time.Second},
 	} {
-		if got, want := End(start, tc.marked), start.Add(tc.end); !got.Equal(want) {
-			t.Errorf("%s: End = %v, want %v", name, got, want)
+		if got, want := end(start, tc.marked), start.Add(tc.end); !got.Equal(want) {
+			t.Errorf("%s: end = %v, want %v", name, got, want)
 		}
-		if got, want := Due(start, tc.marked), start.Add(tc.due); !got.Equal(want) {
+		if got, want := Due(start, tc.marked, nil), start.Add(tc.due); !got.Equal(want) {
 			t.Errorf("%s: Due = %v, want %v", name, got, want)
 		}
 	}
 }
 
-func TestRetryDelay(t *testing.T) {
+// The master's page still answering holds the pass for a wait past the last time it said so.
+func TestDueHeld(t *testing.T) {
 	t.Parallel()
-	for failures, want := range []time.Duration{5, 10, 20, 40, 60, 60} {
-		if got := retryDelay(failures); got != want*time.Second {
-			t.Errorf("after %d failures = %v, want %v", failures, got, want*time.Second)
+	start := time.Date(2026, 12, 25, 10, 0, 0, 0, time.UTC)
+	at := func(d time.Duration) *time.Time { m := start.Add(d); return &m }
+	for name, tc := range map[string]struct {
+		marked, held *time.Time
+		due          time.Duration
+	}{
+		"held long ago":            {nil, at(-time.Minute), 32 * time.Second},
+		"held within the wait":     {nil, at(10 * time.Second), 42 * time.Second},
+		"held after the wait":      {nil, at(5 * time.Minute), 332 * time.Second},
+		"marked outlasts held":     {at(0), at(10 * time.Second), 122 * time.Second},
+		"held outlasts the marked": {at(0), at(100 * time.Second), 132 * time.Second},
+	} {
+		if got, want := Due(start, tc.marked, tc.held), start.Add(tc.due); !got.Equal(want) {
+			t.Errorf("%s: Due = %v, want %v", name, got, want)
 		}
-	}
-	if got := retryDelay(1000); got != time.Minute {
-		t.Errorf("after 1000 failures = %v, want %v", got, time.Minute)
 	}
 }

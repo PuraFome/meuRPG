@@ -30,8 +30,7 @@ type hand struct {
 	*Clock
 	looks  chan lookCall
 	timers chan *handTimer
-	// runs counts the goroutines the clock started; done delivers when one of them ends.
-	runs atomic.Int32
+	// done delivers when a fired kick returns.
 	done chan struct{}
 }
 
@@ -48,18 +47,34 @@ func newHand() *hand {
 			h.looks <- c
 			return <-c.end
 		})
-	h.spawn = func(f func()) {
-		h.runs.Add(1)
-		go func() {
-			f()
-			h.done <- struct{}{}
-		}()
-	}
 	return h
 }
 
-// look takes the next look, which must be of s and be first or not.
-func (h *hand) look(t *testing.T, s Session, first bool) lookCall {
+// queued takes the next timer armed and not stopped, nil for none. A timer is armed before the call that asks for it returns,
+// so no wait is needed to find it.
+func (h *hand) queued() *handTimer {
+	for {
+		select {
+		case tm := <-h.timers:
+			if !tm.stopped.Load() {
+				return tm
+			}
+		default:
+			return nil
+		}
+	}
+}
+
+// fire runs a timer on a goroutine of its own, as time.AfterFunc does.
+func (h *hand) fire(tm *handTimer) {
+	go func() {
+		tm.f()
+		h.done <- struct{}{}
+	}()
+}
+
+// take takes the next look of a timer already fired, which must be of s and be first or not.
+func (h *hand) take(t *testing.T, s Session, first bool) lookCall {
 	t.Helper()
 	c := <-h.looks
 	if c.s != s || c.first != first {
@@ -68,23 +83,27 @@ func (h *hand) look(t *testing.T, s Session, first bool) lookCall {
 	return c
 }
 
-// finish ends the look, waits for its run to end and gives the timer it armed, nil for none.
+// look fires the immediate look the clock has queued and takes it.
+func (h *hand) look(t *testing.T, s Session, first bool) lookCall {
+	t.Helper()
+	tm := h.queued()
+	checkTimer(t, tm, 0)
+	h.fire(tm)
+	return h.take(t, s, first)
+}
+
+// finish ends the look, waits for its timer to return and gives the one it armed, nil for none.
 func (h *hand) finish(c lookCall, r Look) *handTimer {
 	c.end <- r
 	<-h.done
-	select {
-	case tm := <-h.timers:
-		return tm
-	default:
-		return nil
-	}
+	return h.queued()
 }
 
-// started fails unless the clock started n runs so far. A run starts on the caller's goroutine, so no wait is needed.
-func (h *hand) started(t *testing.T, n int32) {
+// idle fails if the clock has a timer to fire.
+func (h *hand) idle(t *testing.T) {
 	t.Helper()
-	if got := h.runs.Load(); got != n {
-		t.Fatalf("runs started = %d, want %d", got, n)
+	if tm := h.queued(); tm != nil {
+		t.Fatalf("a timer of %v is armed, want none", tm.d)
 	}
 }
 
@@ -103,17 +122,16 @@ func checkTimer(t *testing.T, tm *handTimer, d time.Duration) {
 func TestClockLooksWhenTheFirstPageConnects(t *testing.T) {
 	t.Parallel()
 	h := newHand()
-	h.Join(table, 5)
+	h.Join(table, 0) // 0 is a number like any other
 	tm := h.finish(h.look(t, table, true), in(7*time.Second))
 	checkTimer(t, tm, 7*time.Second)
-	h.Join(table, 5) // a later page with the same number
-	h.Join(table, 0) // and one that did not read it
-	h.started(t, 1)
+	h.Join(table, 0) // a later page with the same number
+	h.idle(t)
 	h.Join(table, 6)
 	if armed := h.finish(h.look(t, table, false), quiet); armed != nil || !tm.stopped.Load() {
 		t.Errorf("a look with nothing to wait for armed %+v and left the old timer running", armed)
 	}
-	h.Join(other, 5) // another session has its own first page
+	h.Join(other, 0) // another session has its own first page
 	checkTimer(t, h.finish(h.look(t, other, true), in(time.Second)), time.Second)
 }
 
@@ -121,61 +139,61 @@ func TestClockSeenLooksOnlyAtANewNumber(t *testing.T) {
 	t.Parallel()
 	h := newHand()
 	h.Seen(table.ID, 1) // no page yet
-	h.started(t, 0)
+	h.idle(t)
 	h.Join(table, 5)
 	h.finish(h.look(t, table, true), quiet)
 	h.Seen(table.ID, 5)
-	h.Seen(table.ID, 0)
 	h.Seen(other.ID, 9)
-	h.started(t, 1)
+	h.idle(t)
 	h.Seen(table.ID, 6)
 	h.finish(h.look(t, table, false), quiet)
 	h.Seen(table.ID, 6)
-	h.started(t, 2)
+	h.idle(t)
 }
 
-func TestClockWake(t *testing.T) {
+func TestClockLooksAgainWhenTheWaitEnds(t *testing.T) {
 	t.Parallel()
 	h := newHand()
-	h.Wake(table.ID) // no page yet
-	h.started(t, 0)
 	h.Join(table, 1)
-	old := h.finish(h.look(t, table, true), in(time.Minute))
-	h.Wake(table.ID)
-	checkTimer(t, h.finish(h.look(t, table, false), in(time.Second)), time.Second)
-	if !old.stopped.Load() {
-		t.Error("the new arming left the old timer running")
-	}
-	old.f() // a stale timer that fires anyway only looks again
-	h.finish(h.look(t, table, false), quiet)
+	tm := h.finish(h.look(t, table, true), in(time.Minute))
+	h.fire(tm)
+	tm = h.finish(h.take(t, table, false), in(0)) // already due: through the timer again
+	checkTimer(t, tm, 0)
+	h.fire(tm)
+	checkTimer(t, h.finish(h.take(t, table, false), in(-time.Second)), -time.Second)
+	h.fire(tm) // a stale timer that fires anyway only looks again
+	h.finish(h.take(t, table, false), quiet)
 }
 
-func TestClockLooksOnceMoreAfterWakesDuringALook(t *testing.T) {
+func TestClockLooksOneAtATimeAndLosesNoNumber(t *testing.T) {
 	t.Parallel()
 	h := newHand()
 	h.Join(table, 1)
 	c := h.look(t, table, true)
-	h.Wake(table.ID)
-	h.Seen(table.ID, 2)
-	h.Join(table, 3)
-	h.started(t, 1) // no look beside the one in progress
-	c.end <- in(time.Minute)
-	if tm := h.finish(h.look(t, table, false), in(time.Second)); tm == nil || tm.d != time.Second || len(h.timers) != 0 {
-		t.Errorf("only the last look arms: got %+v and %d more", tm, len(h.timers))
+	if h.sessions[table.ID].looking.TryLock() {
+		t.Fatal("the look does not hold the session")
 	}
-	h.started(t, 1)
+	h.Seen(table.ID, 2)
+	h.Seen(table.ID, 3)
+	tm := h.queued()
+	checkTimer(t, tm, 0)
+	h.idle(t) // one look for both numbers
+	h.fire(tm)
+	c.end <- in(time.Minute) // the look that was overtaken arms nothing
+	<-h.done
+	c = h.take(t, table, false)
+	h.idle(t)
+	checkTimer(t, h.finish(c, in(time.Second)), time.Second)
 }
 
-func TestClockLooksAgainThroughTheTimerWhenDue(t *testing.T) {
+// A look that a new number overtook leaves the immediate look in place.
+func TestClockKeepsTheLookAskedDuringALook(t *testing.T) {
 	t.Parallel()
 	h := newHand()
 	h.Join(table, 1)
-	for _, next := range []time.Duration{0, -time.Second} {
-		tm := h.finish(h.look(t, table, h.runs.Load() == 1), in(next))
-		checkTimer(t, tm, next)
-		tm.f()
-	}
-	h.finish(h.look(t, table, false), quiet)
+	c := h.look(t, table, true)
+	h.Seen(table.ID, 2)
+	checkTimer(t, h.finish(c, in(time.Minute)), 0)
 }
 
 // The retry grows while the looks fail, and first is asked until a look says it began.
@@ -184,19 +202,18 @@ func TestClockRetriesAFailedLookLaterAndLater(t *testing.T) {
 	h := newHand()
 	h.Join(table, 1)
 	tm := h.finish(h.look(t, table, true), failed)
+	checkTimer(t, tm, 5*time.Second)
 	for _, d := range []time.Duration{10, 20, 40, 60, 60} {
-		tm.f()
-		tm = h.finish(h.look(t, table, true), failed)
+		h.fire(tm)
+		tm = h.finish(h.take(t, table, true), failed)
 		checkTimer(t, tm, d*time.Second)
 	}
-	h.Wake(table.ID) // looks at once, and moves the retry on
+	h.Seen(table.ID, 2) // looks at once, and moves the retry on
 	checkTimer(t, h.finish(h.look(t, table, true), Look{Failed: true, Begun: true}), time.Minute)
-	h.Wake(table.ID)
+	h.Seen(table.ID, 3)
 	h.finish(h.look(t, table, false), quiet)
-	h.Wake(table.ID)
+	h.Seen(table.ID, 4)
 	checkTimer(t, h.finish(h.look(t, table, false), failed), 5*time.Second)
-	h.Seen(table.ID, 2)
-	checkTimer(t, h.finish(h.look(t, table, false), failed), 10*time.Second)
 }
 
 // A failed look that still has a wait is armed for the sooner of the two.
@@ -206,7 +223,7 @@ func TestClockArmsTheSoonerOfTheRetryAndTheWait(t *testing.T) {
 	h.Join(table, 1)
 	part := func(next time.Duration) Look { return Look{Next: next, Armed: true, Failed: true, Begun: true} }
 	checkTimer(t, h.finish(h.look(t, table, true), part(time.Second)), time.Second)
-	h.Wake(table.ID)
+	h.Seen(table.ID, 2)
 	checkTimer(t, h.finish(h.look(t, table, false), part(time.Minute)), 10*time.Second)
 }
 
@@ -219,12 +236,12 @@ func TestClockRetriesALookThatPanics(t *testing.T) {
 		panic("a bad row")
 	}
 	h.Join(table, 1)
-	<-h.done
-	tm := <-h.timers
-	checkTimer(t, tm, 5*time.Second)
-	tm.f()
-	<-h.done
-	checkTimer(t, <-h.timers, 10*time.Second)
+	for _, d := range []time.Duration{5, 10} {
+		h.queued().f() // the panic does not block, so the timer runs here
+		tm := h.queued()
+		checkTimer(t, tm, d*time.Second)
+		h.timers <- tm
+	}
 	if !slices.Equal(firsts, []bool{true, true}) {
 		t.Errorf("first of the looks = %v, want true twice", firsts)
 	}
@@ -245,12 +262,21 @@ func TestClockForgetsTheSessionWithItsLastPage(t *testing.T) {
 	if !tm.stopped.Load() {
 		t.Error("the timer runs with no page")
 	}
-	tm.f()
-	h.Wake(table.ID)
+	tm.f() // no look: it would block here
 	h.Seen(table.ID, 2)
-	h.started(t, 1)
+	h.idle(t)
 	h.Join(table, 1)
 	h.finish(h.look(t, table, true), quiet)
+}
+
+func TestClockRunsNoLookForASessionAlreadyLeft(t *testing.T) {
+	t.Parallel()
+	h := newHand()
+	leave := h.Join(table, 1)
+	tm := h.queued()
+	leave()
+	tm.f() // a look would block here
+	h.idle(t)
 }
 
 func TestClockArmsNothingWhenTheLastPageLeftDuringALook(t *testing.T) {
@@ -259,27 +285,26 @@ func TestClockArmsNothingWhenTheLastPageLeftDuringALook(t *testing.T) {
 		h := newHand()
 		leave := h.Join(table, 1)
 		c := h.look(t, table, true)
-		h.Wake(table.ID)
 		leave()
-		h.Wake(table.ID)
 		if tm := h.finish(c, r); tm != nil {
 			t.Errorf("%s: armed %+v with no page", name, tm)
 		}
-		h.Join(table, 1)
-		h.finish(h.look(t, table, true), quiet)
 	}
 }
 
-func TestClockGivesAPageThatJoinsDuringALookItsOwnFirstLook(t *testing.T) {
+// A page that comes back gets its own first look, without waiting for the one it left behind.
+func TestClockIsFirstAgainForAPageThatComesBack(t *testing.T) {
 	t.Parallel()
 	h := newHand()
 	leave := h.Join(table, 1)
-	c := h.look(t, table, true)
+	old := h.look(t, table, true)
 	leave()
 	h.Join(table, 1)
-	h.started(t, 1) // the new first look waits for the old one
-	c.end <- in(time.Minute)
-	checkTimer(t, h.finish(h.look(t, table, true), in(time.Second)), time.Second)
+	back := h.look(t, table, true)
+	if tm := h.finish(old, in(time.Minute)); tm != nil {
+		t.Errorf("the look left behind armed %+v", tm)
+	}
+	checkTimer(t, h.finish(back, in(time.Second)), time.Second)
 }
 
 func TestClockClose(t *testing.T) {
@@ -289,7 +314,6 @@ func TestClockClose(t *testing.T) {
 	tm := h.finish(h.look(t, table, true), in(time.Minute))
 	h.Join(other, 1)
 	c := h.look(t, other, true)
-	h.Wake(other.ID)
 	h.Close()
 	h.Close()
 	if !tm.stopped.Load() {
@@ -298,12 +322,30 @@ func TestClockClose(t *testing.T) {
 	if armed := h.finish(c, in(time.Minute)); armed != nil {
 		t.Errorf("a look that ended after Close armed %+v", armed)
 	}
-	tm.f()
-	h.Wake(table.ID)
 	h.Seen(table.ID, 2)
 	h.Join(Session{ID: "s3"}, 1)()
 	leave()
-	h.started(t, 2)
+	h.idle(t)
+}
+
+// A timer function that never runs what it is given switches the clock off.
+func TestClockLooksOnlyThroughItsTimer(t *testing.T) {
+	t.Parallel()
+	var armed atomic.Int32
+	c := NewClock(
+		func(time.Duration, func()) func() {
+			armed.Add(1)
+			return func() {}
+		},
+		func(Session, bool) Look {
+			t.Error("looked without the timer")
+			return quiet
+		})
+	c.Join(table, 1)
+	c.Seen(table.ID, 2)
+	if armed.Load() != 2 {
+		t.Errorf("timers armed = %d, want 2", armed.Load())
+	}
 }
 
 // With no timer function the clock uses time.AfterFunc.
