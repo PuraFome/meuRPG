@@ -824,8 +824,8 @@ Um druida que fica inconsciente volta à própria forma, seja o que for que deu 
 Conjurar uma segunda magia de concentração encerra a primeira, e o registro diz que ela terminou; qual era a magia é lido pelo mestre e pelo jogador de quem conjurou.
 Uma magia que só prende quem falha no teste ou é atingido (Imobilizar Pessoa, Raio do Enfraquecimento) deixa de pedir concentração quando não prende ninguém, na conjuração ou num teste posterior.
 O espaço de magia continua gasto, e uma magia que o app só narra mantém a concentração.
-A linha que diz que ela terminou é só do mestre quando os alvos estavam escondidos dos jogadores.
-A concentração não acaba com o combate: um personagem, NPCs inclusive, que ainda se concentra numa magia quando o combate termina continua com ela (RN-32).
+A linha que diz que ela terminou é só do mestre quando os alvos que a fizeram terminar estavam escondidos dos jogadores.
+A concentração não acaba com o combate: um personagem ou um NPC único que ainda se concentra numa magia quando o combate termina continua com ela (RN-32).
 Uma magia preparada mantém a concentração até ser liberada ou perdida (RN-31): preparar uma magia encerra outra concentração, e o fim da concentração faz perder a magia.
 Uma magia, ou o mestre, que encerra a concentração de uma magia de invocação (Conjurar Animais) dispensa as criaturas da conjuração de um personagem de jogador.
 A invocação de um NPC só é registrada ([RN-29](#rn-29-monstros-no-combate)), então os monstros que o mestre adicionou por ela ficam.

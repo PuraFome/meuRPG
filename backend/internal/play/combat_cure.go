@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/conditions"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
@@ -51,7 +52,10 @@ func (s *Service) cureConditions(ctx context.Context, c *combatTx, target playdb
 		return err
 	}
 	for _, st := range c.endedEffects[mark:] {
-		if err := s.releaseEmptyConcentration(ctx, c, cs, st); err != nil {
+		if !st.Concentration {
+			continue
+		}
+		if err := s.releaseEmptyConcentration(ctx, c, cs, conv.OrZero(st.SourceID), conv.OrZero(st.SourceKey), []string{st.CombatantID}); err != nil {
 			return err
 		}
 	}

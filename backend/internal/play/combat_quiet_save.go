@@ -372,7 +372,7 @@ func (f *castFlow) landQuiet(ctx context.Context, land *quietLanding, chosen []s
 		}
 	}
 	if len(f.out.made.Hits) == 0 {
-		return nil, nil
+		return nil, f.s.releaseUnheld(ctx, f.c, f.caster.ID, f.call.spellKey, hitIDs(land.Hits))
 	}
 	// A creature the rule reveals appears before anything here opens a window on it.
 	if revealed, err = f.revealLanded(ctx, f.m, land.Reveal); err != nil {
