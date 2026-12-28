@@ -58,6 +58,19 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     );
   }
 
+  /** "Entendi" on what an area did: its button leaves with it, and the focus goes to the order. */
+  protected dismissArea(): void {
+    this.notices.dismissArea();
+    afterNextRender(
+      () => {
+        if (focusLost(document)) {
+          this.focusOrder();
+        }
+      },
+      { injector: this.injector },
+    );
+  }
+
   /** The potions and scrolls of the character on turn: the "Itens" tab and the "Usar" sheet of the combat (`CombatItems`). */
   protected readonly items = new CombatItems({
     client: () => this.injector.get(ChargesClient),
@@ -283,6 +296,7 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     // What the children do through the view: each entry calls the view's method with the arguments the template has always passed.
     answerReveal: (a: RevealAnswer) => this.answerReveal(a),
     focusOrder: () => this.focusOrder(),
+    dismissArea: () => this.dismissArea(),
     undoMove: () => this.undoMove(),
     answerRider: (pick: RiderPick) => this.answerRider(pick),
     featureRiders: this.featureRiders,

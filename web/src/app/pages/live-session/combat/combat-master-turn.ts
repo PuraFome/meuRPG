@@ -54,6 +54,7 @@ export type CombatMasterTurnReads = Pick<
   | 'canUndoMove'
   | 'deathDue'
   | 'deaths'
+  | 'dismissArea'
   | 'diceMode'
   | 'dicePreference'
   | 'dying'
