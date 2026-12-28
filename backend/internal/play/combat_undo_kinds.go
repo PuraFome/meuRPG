@@ -525,28 +525,23 @@ func creatureToPutBack(ev actionEvent) string {
 	return ev.Dragged
 }
 
-// correctedSince returns what refuses the undo when an event that went back names, by combatant id, a character the
-// master adjusted ("Ajustar") after the action. Asked at the end: the transaction then leaves nothing written.
-func correctedSince(ctx context.Context, c *combatTx, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow) func(*undoRun) error {
-	newer := recent[:max(0, slices.IndexFunc(recent, func(e playdb.ListRecentSessionEventsRow) bool { return e.ID == last.ID }))]
-	cs, err := listCombatants(ctx, c)
-	return func(run *undoRun) error {
-		back, changed := slices.Concat([]string{last.ID}, run.alsoUndone, run.unlisted), []string(nil)
+// refuseCorrected refuses the undo when the action, or an event that went back with it, names a character the master
+// adjusted ("Ajustar") since. Asked after the put-back: the transaction then leaves nothing written.
+func (u *undoRun) refuseCorrected(cs []playdb.Combatant, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow) error {
+	for _, e := range recent {
+		if e.ID == last.ID {
+			break
+		}
+		if e.Kind != eventCharacterVitalsAdjusted || e.CharacterID == nil {
+			continue
+		}
 		for _, who := range cs {
-			adjusted := slices.ContainsFunc(newer, func(e playdb.ListRecentSessionEventsRow) bool {
-				return e.Kind == eventCharacterVitalsAdjusted && e.CharacterID != nil && *e.CharacterID == who.CharacterID
-			})
-			if adjusted && slices.ContainsFunc(recent, func(e playdb.ListRecentSessionEventsRow) bool {
-				return slices.Contains(back, e.ID) && bytes.Contains(e.Payload, []byte(who.ID))
-			}) {
-				changed = append(changed, who.ID)
+			if id := []byte(who.ID); who.CharacterID == *e.CharacterID && (bytes.Contains(last.Payload, id) || bytes.Contains(u.back, id)) {
+				return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_UNDO_TARGET_CHANGED,
+					"something changed the character after the action: nothing was undone",
+					func(b *playv1.EncounterBlocked) { b.CombatantIds = []string{who.ID} })
 			}
 		}
-		if err != nil || changed == nil {
-			return err
-		}
-		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_UNDO_TARGET_CHANGED,
-			"something changed the character after the action: nothing was undone",
-			func(b *playv1.EncounterBlocked) { b.CombatantIds = changed })
 	}
+	return nil
 }

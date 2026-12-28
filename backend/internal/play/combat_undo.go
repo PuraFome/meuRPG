@@ -25,7 +25,7 @@ import (
 // event. Only the very last change of the session can be undone, and only
 // when it is one of the actions below: a later change that is not one (a turn passing)
 // leaves nothing to undo. The walk passes over some (chainRules), and a correction of the
-// vitals among them refuses the undo of what names the character (correctedSince). The master's confirming a death
+// vitals among them refuses the undo of what names the character (refuseCorrected). The master's confirming a death
 // is not one of them: the character is dead in the characters module. The events keep what was before
 // (actionEvent: Before, ActionBefore...), and the undo writes it back.
 
@@ -506,7 +506,7 @@ type undoRun struct {
 	unpushed   []*forcedMove             // the creatures a cast pushed that the undo put back
 	rearmed    *trapFireEvent            // the trap an undone firing armed again
 	alsoUndone []string                  // the older parts of a firing that went with it
-	unlisted   []string                  // the answers to a zone's catches that went with a cast, their lines kept
+	back       []byte                    // the stored payloads of the events that went back with the action
 	gearOwner  string                    // the owner of the character whose swap was undone: his log changed
 	answer     *actionEvent              // the answer to a kept save that was taken back, for who is told
 	heldBy     []string                  // who a concentration that came back with that undo holds, and whose it is
@@ -581,18 +581,16 @@ func (s *Service) undoInTx(ctx context.Context, c *combatTx, expected string, ru
 // action's own put-back, the lines it wrote, and the companions of its kind. The master's undo and the take-out of
 // a part of a group (combat_group_sum.go) both run it, so what depends on a damage is put back by the same code.
 func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, ev actionEvent) error {
-	var err error
+	cs, err := listCombatants(ctx, c) // before the undo removes a combatant
+	if err != nil {
+		return err
+	}
 	// Before anything is written: the hit points the action left must still be there.
 	if err := s.checkHolds(ctx, c, ev); err != nil {
 		return err
 	}
-	refuseCorrected := correctedSince(ctx, c, recent, last)
 	run.notePushes(last.Kind, &ev)
-	if id := creatureToPutBack(ev); id != "" {
-		if err := run.noteSnapBack(ctx, c, id); err != nil {
-			return err
-		}
-	}
+	run.noteSnapBack(cs, creatureToPutBack(ev))
 	if c.endedAir, err = airOfFormsEnded(recent, last); err != nil { // putShape reads it
 		return err
 	}
@@ -622,7 +620,7 @@ func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun,
 	if err != nil {
 		return err
 	}
-	if err := refuseCorrected(run); err != nil {
+	if err := run.refuseCorrected(cs, recent, last); err != nil {
 		return err
 	}
 	run.read, err = readers()
@@ -671,16 +669,11 @@ func (s *Service) takeBackOf(ctx context.Context, c *combatTx, run *undoRun, las
 
 // noteSnapBack remembers where the creature the undo puts back stands now, if it is
 // placed: the fog follows it when the undo moves it.
-func (u *undoRun) noteSnapBack(ctx context.Context, c *combatTx, id string) error {
-	cs, err := listCombatants(ctx, c)
-	if err != nil {
-		return err
-	}
+func (u *undoRun) noteSnapBack(cs []playdb.Combatant, id string) {
 	if t, ok := combatantByID(cs, id); ok && placed(t) {
 		sq := squareOfCombatant(t)
 		u.snapBack, u.snapped = &sq, id
 	}
-	return nil
 }
 
 // takeBackAround takes back what goes with the action (takeBackCompanions) and makes a held spell the action broke
@@ -731,7 +724,7 @@ func takeBackZoneDamages(ctx context.Context, c *combatTx, run *undoRun, recent 
 		if err := unmarkZoneHit(ctx, c, ev.Lasting.Zone, ev.Target, ev.Lasting.Mark); err != nil {
 			return err
 		}
-		run.alsoUndone = append(run.alsoUndone, newer.ID)
+		run.alsoUndone, run.back = append(run.alsoUndone, newer.ID), append(run.back, newer.Payload...)
 	}
 	return nil
 }
@@ -823,7 +816,7 @@ func (s *Service) takeBackDrain(ctx context.Context, c *combatTx, run *undoRun, 
 		if err := s.putBackDrained(ctx, c, run, pe); err != nil {
 			return err
 		}
-		run.alsoUndone = append(append(run.alsoUndone, older.ID), pe.linesBefore()...)
+		run.alsoUndone, run.back = append(append(run.alsoUndone, older.ID), pe.linesBefore()...), append(run.back, older.Payload...)
 		return nil // a landing wrote one heal: older ones were taken back already
 	}
 	return nil
@@ -887,7 +880,7 @@ func (s *Service) takeBackOlder(ctx context.Context, c *combatTx, run *undoRun, 
 		}
 		run.vitals = append(run.vitals, more...)
 	}
-	run.alsoUndone = append(append(run.alsoUndone, older.ID), pe.linesBefore()...)
+	run.alsoUndone, run.back = append(append(run.alsoUndone, older.ID), pe.linesBefore()...), append(run.back, older.Payload...)
 	return nil
 }
 

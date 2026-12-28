@@ -199,7 +199,7 @@ func (s *Service) takeBackZoneMoveCompanions(ctx context.Context, c *combatTx, r
 			}
 		}
 		if leftByZoneMove(ev.ZoneMove, row, i < at) {
-			run.alsoUndone = append(run.alsoUndone, row.ID)
+			run.alsoUndone, run.back = append(run.alsoUndone, row.ID), append(run.back, row.Payload...)
 		}
 	}
 	return nil
