@@ -176,3 +176,57 @@ func TestRN10_TheLineOfAnAllysConcentrationSaveNamesItsSpellToItsOwnPlayerAlone(
 		})
 	}
 }
+
+// The master's undo of a failed save opens the question again: another player reads no line of it and no name of the
+// spell, whichever it is, and hears none in the stream.
+func TestRN10_TheUndoOfAConcentrationSaveTellsAnotherPlayerNothingOfTheSpell(t *testing.T) {
+	n := newNameTable(t)
+	w := n.w
+	w.withoutFog()
+	toren, attacker := w.banditsTurn()
+	n.own[w.master] = toren.GetId()
+	n.hurtAndSave(t, toren, attacker, w.caio, saveFailed)
+	watcher := w.watchStream(w.ana)
+	w.settle(watcher)
+	mark := len(watcher.since(0))
+	w.undoLast(w.encounter.GetId())
+	w.settle(watcher)
+	for _, ev := range watcher.since(mark) {
+		requireClean(t, w.ana.name, "the stream of the undo", bytesOf([]*playv1.WatchGameSessionResponse{ev}), []string{teiaPt, teiaKey})
+	}
+	web := n.reads(t)
+	n.concentrate(t, paralyzeKey)
+	hold := n.reads(t)
+	wantUnnamedSave(t, "after the undo: Ana", web[w.ana], toren.GetLabel(), saveFailed)
+	sameAnswers(t, "after the undo", "Ana", web[w.ana][2:3], hold[w.ana][2:3])
+}
+
+// The save of a hidden NPC that holds nothing is rolled by the master: the undo of it is told to no player.
+func TestRN10_TheUndoOfAHiddenNPCsConcentrationSaveTellsThePlayersNothing(t *testing.T) {
+	w := newWorld(t)
+	w.withoutFog()
+	toren := w.combatant(w.toren)
+	e, enemy := w.addMonsterWithATotalOfItsOwn("monster:vampire-vampire", "Vampiro", true)
+	w.placeForced(w.master, e.GetId(), placement{toren.GetId(), 12, 14}, placement{enemy.GetId(), 13, 14})
+	w.passTurnsTo(toren.GetId())
+	w.makeConcentrate(t, enemy.GetId())
+	w.banditsBlow(enemy, toren) // Toren's hit on it
+	win := windowOfKind(w.master, w, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE)
+	if win == nil {
+		t.Fatal("the damage asks no concentration save")
+	}
+	must(w.master.combat.ResolveConcentrationSave(t.Context(), rq(&playv1.ResolveConcentrationSaveRequest{
+		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), WindowId: win.GetId(), IdempotencyKey: newKey(),
+		Roll: &playv1.ResolveConcentrationSaveRequest_D20Face{D20Face: 1},
+	})))
+	players := map[*person]*streamWatcher{w.ana: w.watchStream(w.ana), w.caio: w.watchStream(w.caio)}
+	w.settle(players[w.ana], players[w.caio])
+	before := map[*person][]reply{w.ana: w.reads(w.ana), w.caio: w.reads(w.caio)}
+	mark := map[*person]int{w.ana: len(players[w.ana].since(0)), w.caio: len(players[w.caio].since(0))}
+	w.undoLast(w.encounter.GetId())
+	after := map[*person][]reply{w.ana: w.reads(w.ana), w.caio: w.reads(w.caio)}
+	w.settle(players[w.ana], players[w.caio])
+	for p, sw := range players {
+		w.wantNothingNew(t, p, eventKinds(sw.since(mark[p])), before[p], after[p])
+	}
+}

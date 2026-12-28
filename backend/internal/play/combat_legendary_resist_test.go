@@ -245,6 +245,18 @@ func TestRN20_APlayerCannotUseLegendaryResistance(t *testing.T) {
 // Constitution save is +13, so a 1 fails).
 func concentratingDragon(t *testing.T) (*armed, *playv1.Encounter, *playv1.ReactionWindow) {
 	t.Helper()
+	a, e := dragonDuel(t)
+	a.bitesTheDragon(t, e)
+	w := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE)
+	if w == nil {
+		t.Fatalf("the master's windows = %v, want the dragon's concentration save", a.windows(t, a.master))
+	}
+	return a, e, w
+}
+
+// dragonDuel has a second dragon, Rival, on its turn next to the Draco, which concentrates on Teia.
+func dragonDuel(t *testing.T) (*armed, *playv1.Encounter) {
+	t.Helper()
 	a, e, _ := dragonFight(t)
 	a.h.roller.queue(3)
 	a.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) {
@@ -255,14 +267,15 @@ func concentratingDragon(t *testing.T) (*armed, *playv1.Encounter, *playv1.React
 	})
 	e = a.passTo(t, e, "Rival")
 	a.concentrate(t, "Draco", webSpell)
+	return a, e
+}
+
+// bitesTheDragon is Rival's hit and damage on the Draco, which asks its concentration save.
+func (a *armed) bitesTheDragon(t *testing.T, e *playv1.Encounter) {
+	t.Helper()
 	hit := a.mustAttack(t, a.master, e, "Rival", dragonBite, "Draco", d20(20))
 	a.h.roller.queue(10, 10, 10, 10)
 	a.mustDamage(t, a.master, e, hit.GetPendingDamage().GetId(), inAppDamage)
-	w := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE)
-	if w == nil {
-		t.Fatalf("the master's windows = %v, want the dragon's concentration save", a.windows(t, a.master))
-	}
-	return a, e, w
 }
 
 func (a *armed) dragonConcentratesOn(t *testing.T) string {
