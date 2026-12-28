@@ -36,12 +36,13 @@ func passOf(ctx context.Context) *passPlan {
 }
 
 // judge says the change is the server's own pass of the window or offer id, whose row was read under the session's lock, and
-// refuses it when that wait is not the one the stream read, or is not over. The road itself refuses the rest (turn, hold, status).
-func (c *combatTx) judge(id string, start time.Time, t windowTrigger) (bool, error) {
+// refuses it when that wait is not the one the stream read, is not over, or the window was answered meanwhile and asks its second
+// question (second). The road itself refuses the rest (turn, hold, status).
+func (c *combatTx) judge(id string, start time.Time, second bool, t windowTrigger) (bool, error) {
 	if c.pass == nil || c.pass.id != id {
 		return false, nil
 	}
-	if !start.Equal(c.pass.start) || c.now.Before(autopass.Due(start, t.WaitBegan, t.HeldAt, c.pass.since)) {
+	if second || !start.Equal(c.pass.start) || c.now.Before(autopass.Due(start, t.WaitBegan, t.HeldAt, c.pass.since)) {
 		return false, errNotYourTurnToAnswer()
 	}
 	return true, nil

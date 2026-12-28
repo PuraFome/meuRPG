@@ -250,7 +250,7 @@ func (s *Service) openWindows(ctx context.Context, c *combatTx, group string, ho
 
 // closeWindow answers a window, or closes it by itself with a reason.
 func (s *Service) closeWindow(ctx context.Context, c *combatTx, w playdb.ReactionWindow, status string, reason reaction.Reason, out windowOutcome, spentOn reaction.Kind) (playdb.ReactionWindow, error) {
-	alone, err := c.judge(w.ID, w.CreatedAt, windowTriggerOf(w))
+	alone, err := c.judge(w.ID, w.CreatedAt, w.Step == stepSecond, windowTriggerOf(w))
 	if err != nil {
 		return w, err
 	}
