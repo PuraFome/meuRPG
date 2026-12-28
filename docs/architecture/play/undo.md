@@ -144,14 +144,15 @@ A roll that started a turn cannot be taken back.
   In a change with an undo, the action's event lists the line in `ended_lines`.
   It also keeps what ended in `ended_concentrations`: combatant, spell, dismissed creatures, riders and Hunter's Marks.
   The undo lists the line in `action_undone.undone_also`.
-  It puts the concentration back after everything else of the action (`endedConcentrationsBack`).
+  It puts the concentration back after the action's own put-back and the fall (`endedConcentrationsBack`); the areas, the readied use and the holds come after it.
   It never writes over another spell the combatant concentrates on since, nor over what a cast that started one of its own puts back.
   The effects come back through `restore`, and their combatants are worked out again after the undo.
   When a walk, a ride or a teleport fires traps, the last firing's event keeps what ended.
   A firing written in parts keeps it on its first event.
   A held action a reaction window replayed keeps what it ended in its own event, not in the answer's.
   A waiting hit that goes on keeps none of it in the answer's event, unless the answer declines the reaction (`releaseOne`).
-  An event without these fields finds the line of a 0 HP end by its group, the pending damage or the adjusted combatant (`takeBackEndedConcentration`).
+  The undo of a damage rolled or applied, of adjusted HP and of a zone move also finds the line of a 0 HP end by its group, the pending damage or the adjusted combatant (`takeBackEndedConcentration`), so it gives that concentration back for an event without these fields.
+  The undo of another event without them leaves it ended.
 - **The windows of a discarded hit.** A hit that waits for a reaction holds it in a reaction window, and the master's "Não aplicar" closes that window (`settleReactions` finds the trigger gone).
   The discard's `damage_discarded` keeps the ids of the windows that were open (`closed_windows`, `discardHit`), and its undo puts the damage back in `awaiting_reaction` and reopens them as they were (`reopenWindows`: same row, reactor, trigger and place in the order).
   The wait's clock is the master's screen's, which starts again when it sees the window open.
@@ -173,8 +174,12 @@ A roll that started a turn cannot be taken back.
 ## When the event is too large
 
 An action never fails because of what only its undo needs.
-An event whose Go encoding is over `undoHelpersBudget` (14,000 bytes: the database's text is about 8% longer, and the table allows 16 KiB) drops those lists one at a time, in a fixed order, until it fits (`trimUndoHelpers`, `combat_event_budget.go`): the line lists first (`reveal_lines`, `follow_up_lines`, `ended_lines`), then `follow_ups`, `marks_before`, `ended_concentrations`, `ended_zones` and `closed_windows`.
+An event whose Go encoding is over `undoHelpersBudget` (14,000 bytes: the database's text is about 8% longer, and the table allows 16 KiB) drops those lists one at a time, in a fixed order, until it fits (`trimUndoHelpers`, `combat_event_budget.go`): `reveal_lines`, `follow_up_lines`, `follow_ups`, `marks_before`, `ended_concentrations`, `ended_lines`, `ended_zones` and `closed_windows`.
+`ended_lines` goes after `ended_concentrations`, so the walk by group never meets the line of a concentration the event still gives back.
 `play` logs a warning with the event's kind and the names of the lists it dropped (never an id).
-The undo of that event then does what it did without them: the lines stay and stop the chain, the lethargy stays, the first target stays unmarked, the concentration stays ended, the area stays off the map, the hit goes on to its roll.
+The undo of that event then does what it did without them: the lethargy stays, the first target stays unmarked, the area stays off the map, the hit goes on to its roll.
+A dropped line list leaves its lines in the log, and an effect's line among them stops the chain; the "revealed" line of an area and the line of an ended concentration never do.
+Without `ended_concentrations` the concentration stays ended.
+When `ended_lines` is dropped too, the undo of a damage rolled or applied, of adjusted HP or of a zone move gives back one that ended at 0 HP, found by its group.
 `restore` is never dropped.
 A placed area cast with 40 targets fits: each target adds a few hundred bytes (more with a saving throw, two damage types, cover, fog or a hidden target).

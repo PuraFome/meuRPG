@@ -13,7 +13,7 @@ import (
 // ended left behind, the Hunter's Marks a cast took off, the concentrations an action ended by incapacitating their
 // casters, the areas that ended with a concentration and the windows of a discarded hit. An action must never fail
 // because of them, so an event over undoHelpersBudget drops them, one at a time, until it fits, and its undo then does
-// what it did without them (the lines stay and stop the undo chain, the lethargy stays, the first target stays unmarked,
+// what it did without them (the lines stay, and an effect's line stops the undo chain, the lethargy stays, the first target stays unmarked,
 // the concentration stays ended, the area stays off the map, the hit goes on to its roll).
 
 // undoHelpersBudget is how many bytes of Go's encoding an event may take with its undo
@@ -25,9 +25,10 @@ import (
 // put back), and dropping its helpers there would undo less than the table allows.
 const undoHelpersBudget = 14000
 
-// undoHelpers are those lists, in the order an event over the budget drops them: the
-// lists of line IDs first, which only tidy the log and the undo chain, then the lists
-// that put rows back.
+// undoHelpers are those lists, in the order an event over the budget drops them: lists of
+// line IDs first, which only tidy the log and the undo chain, then lists that put rows back.
+// ended_lines goes after ended_concentrations: the undo's walk by group must not meet the
+// line of a concentration the event still gives back.
 var undoHelpers = []struct {
 	name string
 	drop func(*actionEvent) bool
@@ -36,14 +37,14 @@ var undoHelpers = []struct {
 	{"follow_up_lines", func(ev *actionEvent) bool {
 		return dropList(&ev.FollowUpLines)
 	}},
-	{"ended_lines", func(ev *actionEvent) bool {
-		return dropList(&ev.EndedLines)
-	}},
 	{"follow_ups", func(ev *actionEvent) bool {
 		return dropList(&ev.FollowUps)
 	}},
 	{"marks_before", func(ev *actionEvent) bool { return dropList(&ev.MarksBefore) }},
 	{"ended_concentrations", func(ev *actionEvent) bool { return dropList(&ev.EndedConcentrations) }},
+	{"ended_lines", func(ev *actionEvent) bool {
+		return dropList(&ev.EndedLines)
+	}},
 	{"ended_zones", func(ev *actionEvent) bool { return dropList(&ev.EndedZones) }},
 	{"closed_windows", func(ev *actionEvent) bool { return dropList(&ev.ClosedWindows) }},
 }

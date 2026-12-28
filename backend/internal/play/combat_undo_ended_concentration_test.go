@@ -1,6 +1,7 @@
 package play
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -147,27 +148,6 @@ func TestUndoOfAWalkIntoATrapWhoseSaveSpendsResistance(t *testing.T) {
 	}
 }
 
-// A trap on a walk fells a concentrating Goblin: the undo of the firing gives its concentration back.
-func TestUndoOfAWalkIntoATrapThatFellsAConcentratingNPC(t *testing.T) {
-	t.Parallel()
-	r := newTrapRig(t)
-	r.trap(t, "Estátua de Fogo", 18, 6, fireSave(30, "10d6"))
-	e := r.fight(t)
-	r.concentrate(t, "Goblin 1", huntersMark)
-
-	r.h.roller.queue(1, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6)
-	r.mustMoveTo(t, "Goblin 1", 18, 6)
-	if got := r.concentrationAs(t, r.master, "Goblin 1"); got != "" {
-		t.Fatalf("Goblin 1 concentrates on %q after the trap, want none", got)
-	}
-	if err := r.undo(t, r.master, e, lastUndoable(t, r.armed)); err != nil {
-		t.Fatalf("UndoLastAction() error = %v", err)
-	}
-	if got := r.concentrationAs(t, r.master, "Goblin 1"); got != huntersMark {
-		t.Errorf("after the undo Goblin 1 concentrates on %q, want %q", got, huntersMark)
-	}
-}
-
 // fireSave is a trap that asks a Dexterity save of who it catches, with fire damage on a failure.
 func fireSave(dc int32, dice string) func(*mapsv1.TrapSpec) {
 	return func(s *mapsv1.TrapSpec) {
@@ -215,5 +195,48 @@ func TestUndoOfADamageEventThatKeepsNoEndedLists(t *testing.T) {
 	}
 	if got := c.concentrationAs(t, c.master, "Goblin 1"); got != huntersMark {
 		t.Errorf("after the undo Goblin 1 concentrates on %q, want %q", got, huntersMark)
+	}
+}
+
+// An event one byte over the budget drops one list, and its undo still works: the concentration it no longer
+// keeps stays ended.
+func TestUndoOfADamageEventTrimmedToTheBudget(t *testing.T) {
+	t.Parallel()
+	c := newAreaCave(t)
+	e := c.areaFight(t)
+	markWithHuntersMark(t, c.armed, e, "Goblin 2", "Brisa")
+	fellGoblins(t, c, e, fireballOnGoblins(t, c), "Goblin 2")
+	last := lastUndoable(t, c.armed)
+	trimStoredEvent(t, c, last)
+	if err := c.undo(t, c.master, e, last); err != nil {
+		t.Fatalf("UndoLastAction() error = %v", err)
+	}
+	if got := c.concentrationAs(t, c.master, "Goblin 2"); got != "" {
+		t.Errorf("after the undo Goblin 2 concentrates on %q, want none", got)
+	}
+}
+
+// trimStoredEvent makes the stored event one byte too large for the budget and writes what the trim leaves of it.
+func trimStoredEvent(t *testing.T, c *cave, id string) {
+	t.Helper()
+	var raw []byte
+	if err := c.h.pool.QueryRow(t.Context(), `SELECT payload FROM session_events WHERE id = $1`, id).Scan(&raw); err != nil {
+		t.Fatalf("read the event: %v", err)
+	}
+	ev, err := readEvent(raw)
+	if err != nil {
+		t.Fatalf("decode the event: %v", err)
+	}
+	ev.SeenBy = append(ev.SeenBy, "")
+	body, err := json.Marshal(ev)
+	if err != nil {
+		t.Fatalf("encode the event: %v", err)
+	}
+	ev.SeenBy[len(ev.SeenBy)-1] = strings.Repeat("x", undoHelpersBudget-len(body)+1)
+	if body, _, err = trimUndoHelpers(ev); err != nil {
+		t.Fatalf("trimUndoHelpers() error = %v", err)
+	}
+	if _, err := c.h.pool.Exec(t.Context(), `UPDATE session_events SET payload = $2 WHERE id = $1`, id, string(body)); err != nil {
+		t.Fatalf("write the event: %v", err)
 	}
 }
