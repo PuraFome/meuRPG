@@ -1295,14 +1295,20 @@ func TestCombatUndoRestoresTheLastAction(t *testing.T) {
 	})); err != nil {
 		t.Fatalf("AdjustCharacterVitals() error = %v", err)
 	}
-	a.wantRefused(t, e, rolled, "Toren")
-	if got := a.vitals(t, a.toren).GetHitPointsCurrent(); got != 1 {
-		t.Errorf("Toren's hit points = %d after the refused undo, want the 1 the master set", got)
-	}
+	a.wantRefusedKeeping(t, e, rolled, 1)
 	if _, err := a.endTurn(t, a.master, e, true); err != nil {
 		t.Fatalf("EndTurn() error = %v", err)
 	}
 	wantBlockedBy(t, "UndoLastAction after a turn passed", a.undo(t, a.master, e, newKey()), blockedNothingToUndo)
+}
+
+// wantRefusedKeeping is wantRefused naming Toren, whose hit points stay at hp.
+func (a *armed) wantRefusedKeeping(t *testing.T, e *playv1.Encounter, last string, hp int32) {
+	t.Helper()
+	a.wantRefused(t, e, last, "Toren")
+	if got := a.vitals(t, a.toren).GetHitPointsCurrent(); got != hp {
+		t.Errorf("Toren's hit points = %d after the refused undo, want %d", got, hp)
+	}
 }
 
 // line writes a log entry as one short sentence, to compare whole logs.

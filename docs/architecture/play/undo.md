@@ -55,14 +55,10 @@ So are a cover the master marked (`cover_set`), a creature he hid or showed (`co
 A cover mark belongs to the square: a move clears it, and the undo of the move gives back the one of the square it goes back to, not one marked on the square it leaves.
 The undo of a cast that revealed hidden creatures hides them again, a creature the master hid and then showed included: the spell never happened, and the players read less, not more.
 A spell slot or a use the action spent is given back to the count "Ajustar" left.
-An action that kept no hit points (no `hp_kept`) and whose undo would write them stays closed by an "Ajustar" after it (`chainUnheld`).
-An undo is refused (`UNDO_TARGET_CHANGED`, `checkHolds`) when "Ajustar" changed hit points that the action also wrote.
-It is refused too when "Ajustar" was made, after the action, on a character the action's event names, and the undo writes something back as the event kept it: temporary hit points, the uses of a late initiative roll, table states, conditions, or the hit of a feature's answer.
-For a character whose hit points the action left alone, death saves the action wrote refuse it too, and so does a concentration it gives back when the character is at 0 HP now.
-The rule does not say which of the named characters each value belongs to, so a character the event only names is refused as well.
-An event that writes none of these is never refused for this: an attack is undone after an "Ajustar" of the attacker's hit points.
+An undo is refused (`UNDO_TARGET_CHANGED`) when "Ajustar" changed hit points that the action also wrote (`checkHolds`), and when a character adjusted after the action is named, by its combatant id, in the stored event that goes back or in one that goes back with it (`correctedSince`).
+The second rule reads no field, so it refuses more than it must: an attack is not undone after an "Ajustar" of its attacker or its target.
 An "Ajustar" that ends a beast form is passed over like any other.
-The action that entered the form keeps no `hp_kept`, so after that "Ajustar" the log offers no undo of it (`NOTHING_TO_UNDO`).
+The action that entered the form names the druid, so its undo is refused after that "Ajustar".
 An "Ajustar" that ends the effects of a concentration leaves nothing to undo: the line of each ended effect is not passed over.
 A changed prepared list (`character_spells_prepared`) is the sheet's, not the combat's: it never closes the chain, and an undo does not take it back.
 The drop of a held roll (`held_roll_dropped`, secret, no log line) is not one of the events the undo reads: `ListRecentSessionEvents` leaves it out, so no rule of the chain and no walk over the older events meets it.

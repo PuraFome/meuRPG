@@ -1240,9 +1240,7 @@ type CombatServiceClient interface {
 	// else changed one since, the whole undo is refused and nothing is written. It writes
 	// none of these for a combatant the action did not change.
 	// It is refused too when the master corrected, after the action, a character the
-	// action names and the undo would write back temporary hit points, uses, table
-	// states or conditions, or, where the action left that character's hit points
-	// alone, death saves or (at 0 hit points) a concentration.
+	// action's stored events name.
 	//
 	// Errors:
 	//   - `not_found`: the combat is not this campaign's.
@@ -3860,9 +3858,7 @@ type CombatServiceHandler interface {
 	// else changed one since, the whole undo is refused and nothing is written. It writes
 	// none of these for a combatant the action did not change.
 	// It is refused too when the master corrected, after the action, a character the
-	// action names and the undo would write back temporary hit points, uses, table
-	// states or conditions, or, where the action left that character's hit points
-	// alone, death saves or (at 0 hit points) a concentration.
+	// action's stored events name.
 	//
 	// Errors:
 	//   - `not_found`: the combat is not this campaign's.

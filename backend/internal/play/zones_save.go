@@ -248,7 +248,7 @@ func (s *Service) zoneResistsBack(ctx context.Context, c *combatTx, run *undoRun
 		if err := s.zoneAnswerBack(ctx, c, cs, ev); err != nil {
 			return err
 		}
-		run.alsoUndone = append(run.alsoUndone, ev.linesBefore()...)
+		run.alsoUndone, run.unlisted = append(run.alsoUndone, ev.linesBefore()...), append(run.unlisted, newer.ID)
 	}
 	return nil
 }

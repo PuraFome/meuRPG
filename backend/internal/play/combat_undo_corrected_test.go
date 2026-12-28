@@ -1,7 +1,6 @@
 package play
 
 import (
-	"encoding/json"
 	"fmt"
 	"slices"
 	"testing"
@@ -11,27 +10,6 @@ import (
 )
 
 // An undo is refused after an "Ajustar" of a character that an event going back names.
-
-// rewriteEvent stores the event of the action as edit leaves it.
-func rewriteEvent(t *testing.T, a *armed, id string, edit func(*actionEvent)) {
-	t.Helper()
-	var raw []byte
-	if err := a.h.pool.QueryRow(t.Context(), `SELECT payload FROM session_events WHERE id = $1`, id).Scan(&raw); err != nil {
-		t.Fatalf("read the event: %v", err)
-	}
-	ev, err := readEvent(raw)
-	if err != nil {
-		t.Fatalf("decode the event: %v", err)
-	}
-	edit(&ev)
-	body, err := json.Marshal(ev)
-	if err != nil {
-		t.Fatalf("encode the event: %v", err)
-	}
-	if _, err := a.h.pool.Exec(t.Context(), `UPDATE session_events SET payload = $2 WHERE id = $1`, id, string(body)); err != nil {
-		t.Fatalf("write the event: %v", err)
-	}
-}
 
 // wantRefused requires that the undo of the action is refused naming the combatant, and that it stays the one to undo.
 func (a *armed) wantRefused(t *testing.T, e *playv1.Encounter, last, label string) {
