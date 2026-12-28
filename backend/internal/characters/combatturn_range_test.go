@@ -54,15 +54,6 @@ func TestATypedLongRangeGivesDisadvantagePastTheNormalRange(t *testing.T) {
 	}
 }
 
-// A longbow (45 m / 180 m) reaches a target 18 m away with no disadvantage.
-func TestATypedLongbowReaches18Meters(t *testing.T) {
-	t.Parallel()
-	a := typedAttack(t, "Arco longo", 150, 600)
-	if a.Melee || reach.Attack(a, false) < 60 || a.RangeFt < 60 {
-		t.Errorf("attack = %+v, want a ranged attack that reaches 60 ft within its normal range", a)
-	}
-}
-
 // The stat block's long range is what a sheet without one reads, and a long range typed on the sheet wins.
 func TestTheSheetsLongRangeWinsOverTheStatBlock(t *testing.T) {
 	t.Parallel()

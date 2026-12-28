@@ -134,6 +134,8 @@ describe('the NPC short form', () => {
     ['181', '', 'range', null],
     ['três', '', 'range', null],
     ['45', '181', null, 'range'],
+    ['2', '', 'step', null],
+    ['45', '46', null, 'step'],
     ['45', 'x', null, 'range'],
     ['', '18', null, 'normal'],
     ['1,5', '18', null, 'normal'],

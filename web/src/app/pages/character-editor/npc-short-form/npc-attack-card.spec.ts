@@ -38,6 +38,15 @@ describe('NpcAttackCard', () => {
     expect(await card(rangeM, longRangeM)).toContain(`${line}, ${said}`);
   });
 
+  it.each([
+    ['200', ''],
+    ['2', ''],
+    ['', '18'],
+    ['18', '9'],
+  ])('draws no sheet line while %j and %j are refused', async (rangeM, longRangeM) => {
+    expect(await card(rangeM, longRangeM)).not.toContain('Na ficha:');
+  });
+
   it('says the feet under each distance', async () => {
     const text = await card('45', '180');
 
