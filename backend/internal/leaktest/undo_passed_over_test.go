@@ -2,7 +2,11 @@ package leaktest
 
 import (
 	"bytes"
+	"slices"
 	"testing"
+
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1/playv1connect"
@@ -39,6 +43,90 @@ func TestAnUndoPastAHiddenCreatureShowsThePlayersNothingOfIt(t *testing.T) {
 		}
 		if got := must(p.combat.ListCombatLog(t.Context(), rq(list))).GetUndoableEventId(); got != "" {
 			t.Errorf("%s: the log offers to undo %s", p.name, got)
+		}
+	}
+}
+
+// The master undoes a creature's act after he hid or showed it: the streams, the log, the encounter and the options
+// tell no player anything of the creature they had not read before (RN-10).
+func TestAnUndoPastAChangeOfWhoIsHiddenTellsThePlayersNothingNewOfTheCreature(t *testing.T) {
+	for name, actedHidden := range map[string]bool{"acts in sight, then hidden": false, "acts hidden, then shown": true} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			hidden := w.secrets.public("undo-act-name")
+			if actedHidden {
+				hidden = w.secrets.marker("undo-act-name")
+			}
+			hound := w.monsterOnTurn("monster:hell-hound", hidden, actedHidden)
+			w.seenByAna(hound)
+			m, e := w.master, w.encounter.GetId()
+			must(m.combat.RollAttack(t.Context(), rq(&playv1.RollAttackRequest{
+				CampaignId: w.campaign, EncounterId: e, AttackerId: hound.GetId(), AttackKey: w.firstAttack(hound), TargetId: w.combatant(w.toren).GetId(),
+				IdempotencyKey: newKey(), Roll: &playv1.RollAttackRequest_D20Face{D20Face: 2},
+			})))
+			must(m.combat.SetCombatantHidden(t.Context(), rq(&playv1.SetCombatantHiddenRequest{CampaignId: w.campaign, EncounterId: e, CombatantId: hound.GetId(), IdempotencyKey: newKey(), Hidden: !actedHidden})))
+			before := map[*person]playerView{w.ana: w.viewOf(w.ana, hound), w.caio: w.viewOf(w.caio, hound)}
+			listeners := map[*person]*streamWatcher{w.ana: w.watchStream(w.ana), w.caio: w.watchStream(w.caio)}
+			log := must(m.combat.ListCombatLog(t.Context(), rq(&playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: e})))
+			must(m.combat.UndoLastAction(t.Context(), rq(&playv1.UndoLastActionRequest{CampaignId: w.campaign, EncounterId: e, ExpectedEventId: log.GetUndoableEventId(), IdempotencyKey: newKey()})))
+			w.settle(listeners[w.ana], listeners[w.caio])
+			for p, was := range before {
+				w.wantNothingNewOfTheAct(p, was, w.viewOf(p, hound), listeners[p], hound.GetId(), hidden)
+			}
+		})
+	}
+}
+
+// playerView is what a player reads of a creature and of the combat's lines.
+type playerView struct {
+	creature *playv1.Combatant
+	options  []byte
+	lines    []string
+}
+
+func (w *world) viewOf(p *person, creature *playv1.Combatant) (v playerView) {
+	w.t.Helper()
+	enc := must(p.combat.GetEncounter(w.t.Context(), rq(&playv1.GetEncounterRequest{CampaignId: w.campaign}))).GetEncounter()
+	for _, c := range enc.GetCombatants() {
+		if c.GetId() == creature.GetId() {
+			v.creature = c
+		}
+		if p == w.ana && c.GetLabel() == w.combatant(w.pens).GetLabel() {
+			v.options = p.call(playv1connect.CombatServiceGetTurnOptionsProcedure, &playv1.GetTurnOptionsRequest{CampaignId: w.campaign, EncounterId: enc.GetId(), CombatantId: c.GetId()}).body
+		}
+	}
+	for _, entry := range w.logOfPerson(p) {
+		v.lines = append(v.lines, entry.GetId())
+	}
+	return v
+}
+
+// wantNothingNewOfTheAct requires that the creature reads as it did, that no line appeared, and that neither the options nor
+// the stream name a creature the player does not read.
+func (w *world) wantNothingNewOfTheAct(p *person, was, is playerView, stream *streamWatcher, creature, name string) {
+	w.t.Helper()
+	if !proto.Equal(was.creature, is.creature) {
+		w.t.Errorf("%s reads the creature as %v after the undo, before %v", p.name, is.creature, was.creature)
+	}
+	for _, id := range is.lines {
+		if !slices.Contains(was.lines, id) {
+			w.t.Errorf("%s reads a new line %s after the undo", p.name, id)
+		}
+	}
+	told := [][]byte{}
+	for _, ev := range stream.since(0) {
+		b, err := protojson.Marshal(ev)
+		if err != nil {
+			w.t.Fatal(err)
+		}
+		told = append(told, b)
+	}
+	if is.creature == nil {
+		told = append(told, is.options)
+	}
+	for _, b := range told {
+		if bytes.Contains(b, []byte(name)) || is.creature == nil && bytes.Contains(b, []byte(creature)) {
+			w.t.Errorf("%s is told of the creature after the undo: %s", p.name, b)
 		}
 	}
 }

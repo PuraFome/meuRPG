@@ -1279,9 +1279,9 @@ func TestCombatUndoRestoresTheLastAction(t *testing.T) {
 		t.Error("the goblin's action is not back after undoing its attack")
 	}
 
-	// What a later change makes impossible to put back: a discarded damage is
-	// undone, but nothing is undone past a turn that passed, or a correction of
-	// the vitals made in between.
+	// A discarded damage is undone. A correction of the vitals made after an action
+	// leaves it the one to undo, and its undo is refused when it names the corrected
+	// character. Nothing is undone past a turn that passed.
 	a.h.roller.queue(15, 3)
 	hit = a.mustAttack(t, a.master, e, "Goblin", sword, "Toren", inAppRoll)
 	a.mustDamage(t, a.master, e, hit.GetPendingDamage().GetId(), inAppDamage)
@@ -1289,12 +1289,16 @@ func TestCombatUndoRestoresTheLastAction(t *testing.T) {
 		t.Fatalf("DiscardPendingDamage() error = %v", err)
 	}
 	step(toren.GetHitPointsCurrent(), playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_ROLLED) // the discard is taken back
+	rolled := a.log(t, a.master, e).GetUndoableEventId()
 	if _, err := a.master.play.AdjustCharacterVitals(t.Context(), connect.NewRequest(&playv1.AdjustCharacterVitalsRequest{
 		CampaignId: a.campaignID, CharacterId: a.toren.GetId(), IdempotencyKey: newKey(), ExpectedRevision: a.master.revisionOf(t, a.campaignID, a.toren.GetId()), HitPointsCurrent: proto.Int32(1),
 	})); err != nil {
 		t.Fatalf("AdjustCharacterVitals() error = %v", err)
 	}
-	wantBlockedBy(t, "UndoLastAction after a correction of the vitals", a.undo(t, a.master, e, newKey()), blockedNothingToUndo)
+	a.wantRefused(t, e, rolled, "Toren")
+	if got := a.vitals(t, a.toren).GetHitPointsCurrent(); got != 1 {
+		t.Errorf("Toren's hit points = %d after the refused undo, want the 1 the master set", got)
+	}
 	if _, err := a.endTurn(t, a.master, e, true); err != nil {
 		t.Fatalf("EndTurn() error = %v", err)
 	}

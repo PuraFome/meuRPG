@@ -125,8 +125,8 @@ func TestUndoIsRefusedAfterACorrectionOfTheHitPointsTheActionWrote(t *testing.T)
 	}
 }
 
-// The undo of a cast gives back the one slot the cast spent from the count the master left.
-func TestUndoOfACastAfterACorrectionOfTheSlots(t *testing.T) {
+// The slots of a caster corrected after the cast: its undo is refused and the count stays.
+func TestUndoOfACastIsRefusedAfterACorrectionOfTheSlots(t *testing.T) {
 	t.Parallel()
 	a := newArmedWith(t, func(a *armed) {
 		a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:fighter", "race:human", 2, abilities(16, 13, 14, 10, 8), []string{battleaxe}, nil)
@@ -141,25 +141,32 @@ func TestUndoOfACastAfterACorrectionOfTheSlots(t *testing.T) {
 	a.correct(t, a.pens, func(r *playv1.AdjustCharacterVitalsRequest) {
 		r.SpellSlotsUsed = []*playv1.SpellSlotsUsed{{Level: 1, Used: 3}}
 	})
-	a.wantUndone(t, e, last)
-	if got := usedSlots(a.vitals(t, a.pens), 1); got != 2 {
-		t.Errorf("slots used after the undo = %d, want 2: the corrected 3 less the cast's one", got)
+	a.wantRefused(t, e, last, "Pensantus")
+	if got := usedSlots(a.vitals(t, a.pens), 1); got != 3 {
+		t.Errorf("slots used after the refused undo = %d, want the corrected 3", got)
 	}
 }
 
-func TestACorrectionClosesAnActionThatKeptNoHitPoints(t *testing.T) {
+// An event that kept no hit points answers as any other: the undo is refused for the character it names, and goes
+// through for one it does not.
+func TestACorrectionAfterAnActionThatKeptNoHitPoints(t *testing.T) {
 	t.Parallel()
-	a := newArmed(t)
-	e, last := appliedDamageOnToren(t, a)
-	if _, err := a.h.pool.Exec(t.Context(), `UPDATE session_events SET payload = payload - 'hp_kept' - 'holds' WHERE id = $1`, last); err != nil {
-		t.Fatalf("make the event an older one: %v", err)
-	}
-	if got := a.log(t, a.master, e).GetUndoableEventId(); got != last {
-		t.Fatalf("undoable event = %q before the correction, want %q", got, last)
-	}
-	a.correct(t, a.pens, hpIs(3))
-	if got := a.log(t, a.master, e).GetUndoableEventId(); got != "" {
-		t.Errorf("undoable event = %q after the correction, want none", got)
+	for name, named := range map[string]bool{"of the target": true, "of another character": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newArmed(t)
+			e, last := appliedDamageOnToren(t, a)
+			if _, err := a.h.pool.Exec(t.Context(), `UPDATE session_events SET payload = payload - 'hp_kept' - 'holds' WHERE id = $1`, last); err != nil {
+				t.Fatalf("make the event an older one: %v", err)
+			}
+			if named {
+				a.correct(t, a.toren, hpIs(3))
+				a.wantRefused(t, e, last, "Toren")
+				return
+			}
+			a.correct(t, a.pens, hpIs(3))
+			a.wantUndone(t, e, last)
+		})
 	}
 }
 
@@ -240,8 +247,8 @@ func TestUndoIsRefusedWhenItWouldGiveAConcentrationToACharacterAtZero(t *testing
 	}
 }
 
-// A correction that takes the beast to 0 ends the form. Entering it kept no hit points, so the correction closes the
-// road to that action; the undo of a later one leaves the druid in its own shape.
+// A correction that takes the beast to 0 ends the form. The action that entered it names the druid, so its undo is
+// refused; the undo of a later one that does not leaves the druid in its own shape.
 func TestUndoAfterACorrectionEndedABeastForm(t *testing.T) {
 	t.Parallel()
 	beastToZero := func(r *playv1.AdjustCharacterVitalsRequest) { r.WildShapeHitPointsCurrent = new(int32(0)) }
@@ -252,10 +259,7 @@ func TestUndoAfterACorrectionEndedABeastForm(t *testing.T) {
 		s.mustAssume(t, s.bia, s.bri, wolfKey)
 		last := s.log(t, s.master, e).GetUndoableEventId()
 		s.correct(t, s.bri, beastToZero)
-		if got := s.log(t, s.master, e).GetUndoableEventId(); got != "" {
-			t.Errorf("undoable event = %q after the correction, want none", got)
-		}
-		wantEncounterBlocked(t, s.undo(t, s.master, e, last), blockedNothingToUndo)
+		s.wantRefused(t, e, last, "Sálvia")
 	})
 	t.Run("another action", func(t *testing.T) {
 		t.Parallel()
