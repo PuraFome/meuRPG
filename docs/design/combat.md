@@ -320,6 +320,7 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   Once a pick of "Ajudar" has gone, "Continuar" chooses no target by itself.
   "Usar" shows the feature's limits, uses, choices and reason as the options have them; when it can no longer be used its button is off with the reason, or with "Esta característica não pode mais ser usada." once it is offered no more.
   After a lost answer, "Cura pelas Mãos" also keeps the pool it showed, so the same request is sent again.
+  While the options are read, the master's NPC card rolls nothing and its roll button and the typed d20's hint read "Lendo as opções…"; the typed number, the asked mode and its reason stay, and "Outras ações" and "Ações padrão" are off.
   When the screen holds another creature's options (the master's, once the turn went on), a sheet keeps the last ones it read, says "Lendo as suas opções…" and sends nothing.
   On the "Agarrar" sheet, a maneuver that can no longer be used goes back to "Só agarrar" and to the list, where the golpes are, and the sheet says "O golpe escolhido não pode mais ser usado. Escolha outro."
   A target and a maneuver that go together are both said.

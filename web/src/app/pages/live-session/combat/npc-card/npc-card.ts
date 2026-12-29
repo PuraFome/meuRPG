@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   ElementRef,
   inject,
   input,
@@ -57,7 +56,7 @@ import { NpcStatus } from './npc-status';
 import { NpcNumbers } from './npc-numbers';
 import { NpcResult } from './npc-result';
 import { NpcTabs } from './npc-tabs';
-import { AttackAim } from './attack-aim';
+import { AttackAim, keepAttackPicked } from './attack-aim';
 import { AimWords } from './aim-words';
 import { AttackChoice } from './attack-choice';
 import { FollowTab } from './follow-tab';
@@ -175,6 +174,8 @@ export class NpcCard {
   readonly attacksLogged = input<readonly LoggedAttack[] | null>(null);
   /** The page's own call (the turn passing) is in flight. */
   readonly turnBusy = input(false);
+  /** The turn's options are being read: the card sends nothing by the old ones. */
+  readonly reading = input(false);
   /** The combat is played without a map (RN-25): movement is a number. The opportunity offer is in "Mais ações" with a map too. */
   readonly theatre = input(false);
   /** Why "Oferecer ataque de oportunidade" cannot be used now ("Ninguém pode reagir agora."), or `''`. */
@@ -257,7 +258,12 @@ export class NpcCard {
   // Every condition `rollAttack` checks, so an enabled "Confirmar" is never dropped: a new read can change them under the card.
   protected readonly canRoll = computed(
     () =>
-      !!this.attack() && !!this.targetId() && !this.busy() && !this.rollWhy() && this.mode.ready(),
+      !!this.attack() &&
+      !!this.targetId() &&
+      !this.busy() &&
+      !this.reading() &&
+      !this.rollWhy() &&
+      this.mode.ready(),
   );
   /** The damage of the attack just rolled shows inside its result box. */
   protected readonly inBox = computed(() => this.pendings().filter((p) => this.isLast(p.id)));
@@ -351,13 +357,7 @@ export class NpcCard {
     const kind = () => this.subject().bestiaryCreatureKey ?? '';
     this.statBlock.follow(this.creatures, this.campaignId, kind, () => this.turn.routineIdx.set(0));
     this.turn.follow();
-    effect(() => {
-      const keys = this.attacks().map((a) => a.key);
-      if (!keys.includes(this.attackKey())) {
-        this.attackKey.set(keys[0] ?? '');
-        this.far.reset();
-      }
-    });
+    keepAttackPicked(this.attacks, this.attackKey, () => this.far.reset());
     this.aim.follow();
   }
 
@@ -391,8 +391,8 @@ export class NpcCard {
   ): Promise<void> {
     const a = this.attack();
     const target = this.targetId();
-    if (this.busy()) {
-      return; // the roll already on its way answers
+    if (this.busy() || this.reading()) {
+      return; // the roll on its way answers, or the button says that the options are read
     }
     if (this.rollWhy()) {
       return; // its reason is already written under the roll (#roll-why)

@@ -29,6 +29,7 @@
   <app-rage-status class="card__rage" [subject]="subject()" [busy]="turnBusy()" (endRage)="endRage.emit(subject().id)" />
 
   @if (full()) {
+    @let words = reading() ? 'Lendo as opções…' : '';
     @let railed = this.railed();
     <!-- On a map the numbers stand above the attack; without one the attack comes first (RN-25), and they follow its result. -->
     @if (!theatre()) {
@@ -102,10 +103,10 @@
               [outlined]="true"
               [canType]="true"
               [label]="rollLabel()"
-              hint="Digite o número do d20 (1 a 20)."
+              [hint]="words || 'Digite o número do d20 (1 a 20).'"
               totalNote="Total do ataque"
               [modifier]="attack()?.attackBonus ?? 0"
-              appLabel="Rolar ataque"
+              [appLabel]="words || 'Rolar ataque'"
               [busy]="!canRoll()"
               [waiting]="dups.waits()"
               [describedBy]="rollNotes()"
@@ -122,8 +123,8 @@
               [combine]="mode.combine()"
               [modifier]="attack()?.attackBonus ?? 0"
               totalNote="Total do ataque"
-              appLabel="Rolar 2d20 no app"
-              [hint]="pairHint()"
+              [appLabel]="words || 'Rolar 2d20 no app'"
+              [hint]="words || pairHint()"
               [busy]="!canRoll()"
               [waiting]="dups.waits()"
               [describedBy]="rollNotes()"
@@ -171,7 +172,7 @@
           [theatre]="theatre()"
           [targetLists]="options()?.creatureActionTargets"
           [turn]="options()?.options"
-          [turnBusy]="turnBusy()"
+          [turnBusy]="turnBusy() || reading()"
           (damageOpened)="creatureDamageIds.set($event)"
           (pickArea)="creatureArea.emit($event)"
           (settledNote)="settledNote.emit()"
@@ -184,7 +185,7 @@
           [turn]="options()?.options"
           [memoryKey]="tabs.key()"
           [noAttack]="!attacks().length"
-          [turnBusy]="turnBusy()"
+          [turnBusy]="turnBusy() || reading()"
           (sheet)="standardSheet.emit($event)"
         />
       }
