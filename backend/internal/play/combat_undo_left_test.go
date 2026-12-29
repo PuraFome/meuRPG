@@ -13,7 +13,10 @@ import (
 func TestAPlayersCharacterLeavingClosesTheUndo(t *testing.T) {
 	t.Parallel()
 	marks := map[string]func(t *testing.T, a *armed, e *playv1.Encounter){
-		"a creature hidden": func(t *testing.T, a *armed, e *playv1.Encounter) { a.masterHides(t, e, "Goblin", true) },
+		"a creature hidden": func(t *testing.T, a *armed, e *playv1.Encounter) {
+			t.Helper()
+			a.masterHides(t, e, "Goblin", true)
+		},
 		"a cover marked": func(t *testing.T, a *armed, e *playv1.Encounter) {
 			t.Helper()
 			if _, err := a.master.combat.SetCombatantCover(t.Context(), connect.NewRequest(&playv1.SetCombatantCoverRequest{
@@ -22,7 +25,10 @@ func TestAPlayersCharacterLeavingClosesTheUndo(t *testing.T) {
 				t.Fatalf("SetCombatantCover() error = %v", err)
 			}
 		},
-		"an Ajustar": func(t *testing.T, a *armed, _ *playv1.Encounter) { a.correct(t, a.pens, hpIs(3)) },
+		"an Ajustar": func(t *testing.T, a *armed, _ *playv1.Encounter) {
+			t.Helper()
+			a.correct(t, a.pens, hpIs(3))
+		},
 	}
 	for name, mark := range marks {
 		for _, after := range []bool{false, true} {
