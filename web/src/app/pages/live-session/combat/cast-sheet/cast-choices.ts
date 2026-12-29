@@ -61,12 +61,6 @@ import { fitCast } from './cast-fit';
 import { CastWeapon } from './cast-weapon';
 import type { SculptRow } from './sculpt-picker';
 
-/** What a change of the choices does to the cast being built. */
-export interface CastHooks {
-  /** The choice changed: the typed text is dropped (RN-18). */
-  changed(): void;
-}
-
 /** The choices of a cast before it is sent: the slot, the targets or darts, the damage type, the ability, the
  * Metamagic options and the creatures Sculpt Spells spares; and what is still missing for the button. */
 export class CastChoices {
@@ -294,7 +288,8 @@ export class CastChoices {
   constructor(
     private readonly s: CastState,
     private readonly area: CastArea,
-    private readonly hooks: CastHooks,
+    /** A choice changed: the typed text is dropped (RN-18). */
+    private readonly changed: () => void,
     private readonly canTypeDamage: boolean,
   ) {
     this.grant = s.data.grant ?? null;
@@ -321,9 +316,9 @@ export class CastChoices {
     effect(() => this.keepFitting());
   }
 
-  /** When the targets list or the slot changes the choice may no longer fit. A cast that was sent stays as it was. */
+  /** When the targets list or the slot changes the choice may no longer fit. A cast that is made stays as it was. */
   private keepFitting(): void {
-    if (this.s.sent() || this.s.done()) {
+    if (this.s.done()) {
       return;
     }
     const fits = {
@@ -332,7 +327,7 @@ export class CastChoices {
       darts: () => this.dartsTotal(),
     };
     if (fitCast(this.s, fits)) {
-      untracked(() => this.hooks.changed());
+      untracked(() => this.changed());
     }
   }
 
@@ -343,7 +338,7 @@ export class CastChoices {
 
   /** A choice was made: the cast being built changes, and the last error is no longer true. */
   private chose(): void {
-    this.hooks.changed();
+    this.changed();
     this.s.error.set('');
   }
 
@@ -425,7 +420,7 @@ export class CastChoices {
   noMetamagic(): void {
     this.s.chosenMeta.set([]);
     this.s.picks.set(NO_PICKS);
-    this.hooks.changed();
+    this.changed();
   }
 
   toggle(id: string): void {

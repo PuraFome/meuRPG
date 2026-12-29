@@ -169,7 +169,7 @@ export class AttackSheet {
     error: this.s.error,
   });
   protected readonly fav = attackFavor(
-    this.data,
+    this.s,
     () => this.mode,
     () => this.modes,
   );

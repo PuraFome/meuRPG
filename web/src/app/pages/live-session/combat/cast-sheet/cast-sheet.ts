@@ -112,9 +112,9 @@ export type { CastMapData, CastRelease, CastSheetData } from './cast-sheet-types
  * target). The result lists each target (the roll, the save, the dice) and the
  * damage still to roll comes right under it, in the same two ways of rolling as
  * an attack's. The slot count, the Escudo that lost its slot, the concentration
- * and "Sua ação foi usada" close it. The keys (one for the cast, one for each
- * damage) are made once, so a tap repeated after a lost answer never casts
- * twice. Focus: the title opens first; after the result it goes to "Voltar à
+ * and "Sua ação foi usada" close it. The cast's key follows the request (and
+ * each damage has its own), so the same request sent again after a lost answer
+ * is the same cast. Focus: the title opens first; after the result it goes to "Voltar à
  * sua vez".
  */
 @Component({
@@ -228,14 +228,12 @@ export class CastSheet {
   protected readonly caster = casterView(this.data);
   protected readonly ar = new CastArea(this.s, this.api);
   private readonly pickers = viewChildren(RollPicker);
-  private readonly hooks = {
-    changed: () => {
-      for (const picker of this.pickers()) {
-        picker.clear();
-      }
-    },
+  private readonly clearTyped = () => {
+    for (const picker of this.pickers()) {
+      picker.clear();
+    }
   };
-  protected readonly ch = new CastChoices(this.s, this.ar, this.hooks, this.canTypeDamage);
+  protected readonly ch = new CastChoices(this.s, this.ar, this.clearTyped, this.canTypeDamage);
   /** The window of a release went away, or the cast waits for somebody's answer. */
   private readonly stopped = (): boolean => !!this.gone() || this.waiting.wait.held();
   protected readonly ft = new CastFoot(this.s, this.ch, this.ar, this.stopped);
@@ -252,6 +250,7 @@ export class CastSheet {
     byMaster: () => !!this.data.master,
     circumstances: (): FavorCircumstances =>
       circumstancesOfSources(this.md.suggested(), this.md.sources()),
+    sent: () => this.s.sent(),
   });
   protected readonly md: CastMode = new CastMode(this.s, this.ch, this.fav);
   protected readonly rv = new CastRayView(this.s, this.ch, this.md, this.canApp);

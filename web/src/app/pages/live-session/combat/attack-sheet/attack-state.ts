@@ -30,7 +30,8 @@ function initialStage(data: AttackSheetData): AttackStage {
 
 /**
  * The attack as the fight has it now: the options' own list, so a target out of it is gone. A legendary attack's creature
- * is not the one those options are of, so its sheet reads that creature's own.
+ * is not the one those options are of: without a map its sheet reads that creature's own, and on a map it keeps the list it
+ * opened with.
  */
 function followAttack(
   stage: Signal<AttackStage>,

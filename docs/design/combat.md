@@ -250,11 +250,14 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   The line takes the place of the subtitle, which keeps its room, so nothing that can be pressed moves when it comes or goes.
   A target picked that is offered no more takes the sheet back to the list, which says so.
   Once sent, the sheet stays as it was, through a lost answer too, so sending that roll again is the same roll.
+  The Inspiração ticked on it stays ticked, here and on a cast.
   A refusal, or "Trocar", makes it follow the options again.
   An open cast sheet follows its list of targets: a new one appears and a gone one leaves.
   One of a spell that rolls to hit waits for the options the same way.
-  It stays as it was once the cast is sent, whatever is changed after a lost answer, and while a sent cast is held; a refusal makes it follow again.
-  The same request sent again keeps its key, and another die, pick or choice is another request with its own.
+  Once the cast is sent it no longer follows the options, through a lost answer too and while a sent cast is held; a refusal makes it follow again.
+  A lower slot picked by the caster after a lost answer still drops the picks it does not take.
+  The same request sent again, with nothing else sent in between, keeps its key.
+  Another die, pick or choice is another request with its own.
   `app-roll-picker` offers the two RN-18 ways; the typing field's border is its focus (2 px `accent`, 2 px `danger-ink` on error); "Confirmar 16" is dashed until valid.
   A spell with several attack rolls (Raio Ardente's rays, or one for each target) takes its typed d20s in one step (`app-ray-roll`), one row for each ray in the order of the targets and of each target's rays, and "Confirmar os 3 raios".
   Where the player chooses the dice, "Conjurar e rolar no app" and "Digitar o resultado" come first and typing opens the rows.
