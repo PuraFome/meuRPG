@@ -10,7 +10,6 @@ import {
   REROLL_PENDING_TEXT,
   blockedMessage,
   combatErrorMessage,
-  fearRefusal,
   pendingQuestionReasonText,
 } from './combat-errors';
 import { metersText } from '../units';
@@ -160,34 +159,6 @@ describe('combat errors', () => {
         jumpRunningStart: false,
       } as never),
     ).toContain('até 2,4\u00a0m parado');
-  });
-
-  it('names the source a frightened creature may not approach, and who is frightened when it is not the reader', () => {
-    const refused = (...combatantIds: string[]) =>
-      new ConnectError('refused', Code.FailedPrecondition, undefined, [
-        {
-          desc: EncounterBlockedSchema,
-          value: { reason: EncounterBlockedReason.FRIGHTENED, combatantIds },
-        },
-      ]);
-    const e = {
-      combatants: [
-        { id: 'm', label: 'Múmia' },
-        { id: 'me', label: 'Toren', mine: true },
-        { id: 'owl', label: 'Coruja' },
-        { id: 'ogre', label: 'Ogro' },
-      ],
-    } as never;
-    expect(fearRefusal(refused('m', 'me'), e)).toBe(
-      'Você está amedrontado: não pode se aproximar de Múmia.',
-    );
-    expect(fearRefusal(refused('m', 'owl'), e)).toContain(
-      'Coruja está amedrontado: não pode se aproximar de Múmia.',
-    );
-    expect(fearRefusal(refused('m', 'ogre'), e)).toBe(
-      'O Ogro está amedrontado: não pode se aproximar de Múmia.',
-    );
-    expect(fearRefusal(new ConnectError('x', Code.Aborted), e)).toBe('');
   });
 
   it('explains the refusals of walls, enemies and total cover (RN-21, MR-034)', () => {

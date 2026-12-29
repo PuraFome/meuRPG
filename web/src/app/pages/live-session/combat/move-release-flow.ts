@@ -12,8 +12,7 @@ import { currentCombatant, isPlayer } from '../../../core/combat/combat-view';
 import { type MoveRelease, moveReleaseView } from '../../../core/combat/move-release';
 import { readiedOfWindow } from '../../../core/combat/reaction-readied';
 import { ReleaseMark, beginReleaseWait } from '../../../core/combat/release-mark';
-import { creatureRefusal } from '../../../core/combat/commanded-words';
-import { fearRefusal } from '../../../core/combat/combat-errors';
+import { creatureRefusal, fearRefusal } from '../../../core/combat/commanded-words';
 import { releaseRefusal, turnOfText } from '../../../core/combat/release-text';
 import { ReleaseWatch, windowClosedRefusal } from '../../../core/combat/release-watch';
 
