@@ -238,12 +238,9 @@ export class CastSheet {
     newCast: () => this.caller.newCast(),
   };
   protected readonly ch = new CastChoices(this.s, this.ar, this.hooks, this.canTypeDamage);
-  protected readonly ft = new CastFoot(
-    this.s,
-    this.ch,
-    this.ar,
-    () => this.gone() || this.waiting.wait.held(),
-  );
+  /** The window of a release went away, or the cast waits for somebody's answer. */
+  private readonly stopped = (): boolean => !!this.gone() || this.waiting.wait.held();
+  protected readonly ft = new CastFoot(this.s, this.ch, this.ar, this.stopped);
   /** The master's Inspiração (RN-43): one spell attack at one target, by a player's character; the master's own cast reads
    * "O mestre agindo por …". */
   protected readonly fav: FavorSpend = new FavorSpend({
@@ -264,7 +261,7 @@ export class CastSheet {
   /** The targets' duplicates (Reflexos): the notices, and the d20 typed for a single spell attack. */
   protected readonly dups = new CastDuplicates(this.s, this.ch, () => this.md, this.canApp);
   /** Why the attack roll is off, the options being read again among it. */
-  protected readonly opts = new CastReading(this.data, this.ch, this.dups);
+  protected readonly opts = new CastReading(this.data, this.ch, this.dups, this.s, this.stopped);
   /** The cast of a spell attack held for a question (Lucky's, then the Bardic Inspiration die's): the sheet asks it before
    * the result is told (`CastQuestions`). */
   protected readonly questions = new CastQuestions({

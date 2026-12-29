@@ -17,6 +17,20 @@ export function spentNow(s: AttackState, name: string, cantrip: boolean): Signal
   return computed(() => spentOf({ ...s.data, ...s.far() }, name, cantrip));
 }
 
+/**
+ * The options are read and the roll has not gone: not once sent, at a result or at the damage. An opportunity attack reads
+ * its offer, not the options.
+ */
+export function readingOf(s: AttackState): Signal<boolean> {
+  return computed(
+    () =>
+      !s.data.opportunity &&
+      !s.sent() &&
+      (s.stage() === 'target' || s.stage() === 'roll') &&
+      !!s.data.reading?.(),
+  );
+}
+
 /** The lines that say why the roll is off, or what it is. */
 export function rollLinesOf(
   dups: { readonly describedBy: () => string },

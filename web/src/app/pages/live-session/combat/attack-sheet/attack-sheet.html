@@ -6,8 +6,8 @@
     <div class="sheet__titles">
       <h2 class="sheet__title" id="sheet-t" tabindex="-1">{{ title() }}</h2>
       <div class="sheet__sub-box">
-      <p class="sheet__sub" [class.sheet__sub--under]="reading() && (s.stage() === 'target' || s.stage() === 'roll')">{{ subtitle() }}@if (marks() || bonus() > 0) { <span class="sheet__marks">@if (marks(); as m) {<app-weapon-tags [marks]="m" />}@if (bonus() > 0) {<app-bonus-chip [bonus]="bonus()" [words]="true" />}</span>}</p>
-      <app-options-reading [reading]="reading() && (s.stage() === 'target' || s.stage() === 'roll')" lineId="attack-reading" />
+      <p class="sheet__sub" [class.sheet__sub--under]="reading()">{{ subtitle() }}@if (marks() || bonus() > 0) { <span class="sheet__marks">@if (marks(); as m) {<app-weapon-tags [marks]="m" />}@if (bonus() > 0) {<app-bonus-chip [bonus]="bonus()" [words]="true" />}</span>}</p>
+      <app-options-reading [reading]="reading()" lineId="attack-reading" [announces]="true" />
       </div>
     </div>
     <button type="button" class="sheet__close" aria-label="Fechar" [disabled]="s.busy()" (click)="close()">
