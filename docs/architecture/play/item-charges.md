@@ -129,6 +129,13 @@ In a combat (`consumables_combat.go`) the use follows the combat's rules, with t
 - A resistance for a receiver that fights in a combat in setup is put on its combatant, never on the character, whoever uses the potion.
 - The effect's card reads "Do item" and the potion's name (`EFFECT_SOURCE_KIND_ITEM`), not "Do mestre".
 - The event is written with the combat's id when the user fights in it, so the combat's log and undo chain read it; the line is `COMBAT_LOG_KIND_CONSUMABLE_USED`.
+- The master's undo takes back a use by a combatant in a running combat (`takeBackConsumable`).
+  Its event is one flat payload (`consumableCombatEvent`): the fields of the combat's other events (the economy before, the heal's hit points and death saves, the effect and what it replaced, `holds`) over the line's `consumable.Used`, with the entry's place and attunement on the sheet.
+  `RestoreConsumable` puts the unit back on the sheet it came from, the giver's also for a gift, in the undo's transaction.
+  An entry that is on the sheet again, with the same id and key, is not added twice, and another item that took the id keeps it: the unit gets a new one.
+  The rest goes back as a feature's use does (`featureUsed`).
+  The undo is refused when hit points the use changed, or the user or the receiver, were corrected since.
+  A use outside a combat or in a combat in setup keeps none of this and closes the chain.
 An entry that is no longer on the sheet is `EncounterBlocked` `ITEM_GONE`, in a combat or out of it.
 `ListConsumableTargets` is the read behind "Dar a…", and it offers only who the use accepts (`consumableTargets`).
 For a potion in a running combat a user that fights gets the player's characters within 5 feet of its combatant, with the distance and the state word (down or on its feet) that the order of the combat gives every player.

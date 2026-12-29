@@ -213,6 +213,10 @@ The master can also correct hit points, temporary hit points, spell slots (and p
   Every other consumable, a scroll for one, is spent and logged with no turn and no action.
   Its answer shows its text for the table to apply, and the master rules on its time.
   A spell scroll is not cast.
+  The master's "Desfazer última ação" takes back a use made in a running combat: the unit goes back to its place on the sheet it came from, also when it was given away, and the action, the hit points, the death saves and the effect go back, a replaced effect too.
+  A scroll, an oil or a text-only item gives back the unit (and the action, when it is a potion).
+  An item that is on the sheet again is not added twice.
+  A use outside a combat, or in a combat that has not begun, has no undo.
 - **Ammunition (SRD 5.1, "Weapons": the ammunition property).**
   Arrows, bolts, sling bullets and blowgun needles are counted on the sheet, one number for each kind.
   The owner sets the count while the sheet is open to editing, and the master at any time.

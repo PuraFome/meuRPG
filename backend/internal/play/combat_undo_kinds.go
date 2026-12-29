@@ -39,6 +39,7 @@ var undoers = map[string]func(*undoer, context.Context, actionEvent) error{
 	eventDamageDiscarded:   (*undoer).damageDiscarded,
 	eventHideResolved:      (*undoer).hideResolved,
 	eventFeatureUsed:       (*undoer).featureUsed,
+	eventConsumableUsed:    (*undoer).featureUsed, // its economy, its heal and its effect
 	eventCombatantMoved:    (*undoer).combatantMoved,
 	eventTrapTriggered:     (*undoer).trapTriggered,
 	eventActionTaken:       (*undoer).actionTaken,

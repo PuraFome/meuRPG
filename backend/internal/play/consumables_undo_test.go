@@ -36,18 +36,32 @@ func TestUndoingAUsedConsumablePutsEverythingBack(t *testing.T) {
 		setup func(t *testing.T, f *potionFight)
 		use   func(t *testing.T, f *potionFight)
 	}{
-		"a healing potion drunk": {potionCommon, func(t *testing.T, f *potionFight) { f.hurt(t, f.toren, 1) }, drinkAs(potionCommon)},
+		"a healing potion drunk": {potionCommon, func(t *testing.T, f *potionFight) {
+			t.Helper()
+			f.hurt(t, f.toren, 1)
+		}, drinkAs(potionCommon)},
 		"a potion given to somebody at 0 with death saves": {potionCommon, func(t *testing.T, f *potionFight) {
+			t.Helper()
 			f.hurt(t, f.pens, 0)
 			if _, err := f.h.pool.Exec(t.Context(), `UPDATE combatants SET death_successes = 1, death_failures = 2 WHERE id = $1`, f.id(t, "Pensantus")); err != nil {
 				t.Fatalf("set the death saves: %v", err)
 			}
-		}, func(t *testing.T, f *potionFight) { f.mustUse(t, f.caio, f.toren, potionCommon, giveTo(f.pens)) }},
-		"a resistance potion": {potionFire, nil, func(t *testing.T, f *potionFight) { f.mustUse(t, f.caio, f.toren, potionFire, giveTo(f.pens)) }},
+		}, func(t *testing.T, f *potionFight) {
+			t.Helper()
+			f.mustUse(t, f.caio, f.toren, potionCommon, giveTo(f.pens))
+		}},
+		"a resistance potion": {potionFire, nil, func(t *testing.T, f *potionFight) {
+			t.Helper()
+			f.mustUse(t, f.caio, f.toren, potionFire, giveTo(f.pens))
+		}},
 		"a second resistance potion that replaced the first": {potionFire, func(t *testing.T, f *potionFight) {
+			t.Helper()
 			f.mustUse(t, f.caio, f.toren, potionFire, giveTo(f.pens))
 			f.e = f.passTo(t, f.e, "Pensantus")
-		}, func(t *testing.T, f *potionFight) { f.mustUse(t, f.ana, f.pens, potionFire) }},
+		}, func(t *testing.T, f *potionFight) {
+			t.Helper()
+			f.mustUse(t, f.ana, f.pens, potionFire)
+		}},
 		"a scroll":            {scrollFirst, nil, drinkAs(scrollFirst)},
 		"an oil":              {oilSharpness, nil, drinkAs(oilSharpness)},
 		"a text only potion":  {potionClimb, nil, drinkAs(potionClimb)},
@@ -67,7 +81,7 @@ func TestUndoingAUsedConsumablePutsEverythingBack(t *testing.T) {
 
 // drinkAs is Toren's player using the item on Toren.
 func drinkAs(key string) func(t *testing.T, f *potionFight) {
-	return func(t *testing.T, f *potionFight) { f.mustUse(t, f.caio, f.toren, key) }
+	return func(t *testing.T, f *potionFight) { t.Helper(); f.mustUse(t, f.caio, f.toren, key) }
 }
 
 func TestUndoingAUsePutsTheUnitBackAtItsPlaceOnTheSheet(t *testing.T) {
@@ -124,8 +138,14 @@ func TestUndoingAUseAfterTheSheetChanged(t *testing.T) {
 func TestUndoingAUseIsRefusedWhenACharacterChanged(t *testing.T) {
 	t.Parallel()
 	for name, change := range map[string]func(t *testing.T, f *potionFight){
-		"the receiver's hit points": func(t *testing.T, f *potionFight) { f.correct(t, f.pens, hpIs(2)) },
-		"the user was corrected":    func(t *testing.T, f *potionFight) { f.correct(t, f.toren, hpIs(2)) },
+		"the receiver's hit points": func(t *testing.T, f *potionFight) {
+			t.Helper()
+			f.correct(t, f.pens, hpIs(2))
+		},
+		"the user was corrected": func(t *testing.T, f *potionFight) {
+			t.Helper()
+			f.correct(t, f.toren, hpIs(2))
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -142,7 +162,7 @@ func TestUndoingAUseIsRefusedWhenACharacterChanged(t *testing.T) {
 	}
 }
 
-func TestAUseWithNothingKeptToUndoClosesTheChain(t *testing.T) {
+func TestAUseThatTheFightHasNoUndoForClosesTheChain(t *testing.T) {
 	t.Parallel()
 	wantNone := func(t *testing.T, f *potionFight) {
 		t.Helper()
@@ -150,17 +170,6 @@ func TestAUseWithNothingKeptToUndoClosesTheChain(t *testing.T) {
 			t.Errorf("the undoable event = %q, want none", got)
 		}
 	}
-	t.Run("a use stored with no hit points kept", func(t *testing.T) {
-		t.Parallel()
-		f := newPotionFight(t, potionCommon)
-		f.mustUse(t, f.caio, f.toren, potionCommon)
-		id := f.lastEventID(t, f.e)
-		if _, err := f.h.pool.Exec(t.Context(), `UPDATE session_events SET payload = payload - 'hp_kept' WHERE kind = $1`, eventConsumableUsed); err != nil {
-			t.Fatalf("make the event old: %v", err)
-		}
-		wantNone(t, f)
-		wantBlockedBy(t, "the undo", f.undo(t, f.master, f.e, id), blockedNothingToUndo)
-	})
 	t.Run("a use of a character outside the combat", func(t *testing.T) {
 		t.Parallel()
 		f := newPotionFight(t, scrollFirst)

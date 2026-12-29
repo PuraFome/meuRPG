@@ -30,6 +30,8 @@ type consumableFight struct {
 	c           *combatTx
 	cs          []playdb.Combatant
 	giver, recv *playdb.Combatant
+	// back is what the use did to the receiver, for its undo.
+	back actionEvent
 }
 
 func errNotAdjacent() error {
@@ -66,7 +68,7 @@ func (s *Service) openFight(ctx context.Context, tx pgx.Tx, q *playdb.Queries, h
 	if giver == nil && recv == nil { // neither fights: the combat is not settled, so its sight is not asked for
 		return nil, nil
 	}
-	c, err := s.settlingTx(ctx, combatTx{tx: tx, q: q, session: session, enc: enc, now: s.now(), hints: h, actorUserID: use.m.UserID})
+	c, err := s.settlingTx(ctx, combatTx{tx: tx, q: q, session: session, enc: enc, now: s.now(), hints: h, actorUserID: use.m.UserID, kind: eventConsumableUsed})
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +83,10 @@ func (s *Service) openFight(ctx context.Context, tx pgx.Tx, q *playdb.Queries, h
 	if err := s.gateConsumable(ctx, use.m, f, acts); err != nil {
 		return nil, err
 	}
-	return f, nil
+	if enc.Status == statusActive { // the hit points before the use, which its undo checks and puts back (a running combat has the giver here)
+		c.hpBefore, _, err = s.hpSnapshot(ctx, c)
+	}
+	return f, err
 }
 
 // gateConsumable is what a use needs of the combat: for a potion in a running combat (acts) the user's turn, a receiver within reach
@@ -163,6 +168,7 @@ func (f *consumableFight) finish(ctx context.Context, s *Service, h *hints) erro
 // heal heals the receiver's combatant with the combat's heal and says the hit points it regained.
 func (f *consumableFight) heal(ctx context.Context, s *Service, total int32) (int32, error) {
 	hit, _, err := s.healCombatant(ctx, f.c, *f.recv, total)
+	f.back.Hits = []castHit{{Target: hit.Target, Restore: hit.Before, DeathBefore: hit.DeathBefore}}
 	return hit.Amount, err
 }
 
@@ -173,11 +179,14 @@ func (f *consumableFight) resist(ctx context.Context, s *Service, potion rules.P
 	if err := s.dropSameSpell(ctx, f.c, f.cs, f.recv.ID, key, group, "", nil); err != nil {
 		return err
 	}
-	_, err := s.addEffects(ctx, f.c, f.cs, effectSpec{
+	rows, err := s.addEffects(ctx, f.c, f.cs, effectSpec{
 		key: key, sourceKind: effecttext.SourceItem, group: group, targets: []playdb.Combatant{*f.recv}, audience: rules.EffectVisibilityOwner,
 		dur:       durationSpec{Kind: rules.EffectDurationRounds, Rounds: clamp32(potion.Rounds, 0, 1<<20), Anchor: f.recv.ID},
 		modifiers: []rules.EffectModifier{consumable.Resistance(potion)},
 	})
+	for _, row := range rows { // one receiver, one row
+		f.back.Lasting = &lastingEvent{Effects: []string{row.ID}, Targets: []string{row.CombatantID}}
+	}
 	return err
 }
 

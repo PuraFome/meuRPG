@@ -25,6 +25,9 @@ type Used struct {
 	Entry string `json:"use_entry,omitempty"`
 	Item  string `json:"use_item"`
 	Name  string `json:"use_name_pt,omitempty"`
+	// Place and Attuned are what the undo needs of the entry taken off the sheet, besides its id and key.
+	Place   int  `json:"use_at,omitempty"`
+	Attuned bool `json:"use_attuned,omitempty"`
 	// Outcome is one of the Outcome* values.
 	Outcome string `json:"use_outcome"`
 	// Target is the character that received the effect and TargetCombatant its combatant in a running combat; both are

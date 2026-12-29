@@ -203,6 +203,10 @@ O mestre também pode corrigir à mão, a qualquer momento da sessão, PV, PV te
   Todo outro consumível, um pergaminho por exemplo, é gasto e registrado sem turno e sem ação.
   A resposta mostra o texto dele para a mesa aplicar, e o mestre decide o tempo dele.
   Um pergaminho de magia não é conjurado.
+  O "Desfazer última ação" do mestre desfaz o uso feito num combate em andamento: a unidade volta ao lugar dela na ficha de onde saiu, também quando foi dada a outro, e voltam a ação, os pontos de vida, os testes contra a morte e o efeito, o que foi substituído também.
+  Um pergaminho, um óleo ou um item só de texto devolve a unidade (e a ação, quando é uma poção).
+  Um item que já está de volta na ficha não entra duas vezes.
+  Um uso fora de um combate, ou num combate que não começou, não tem desfazer.
 - **Munição (SRD 5.1, "Weapons": a propriedade de munição).**
   Flechas, virotes, balas de funda e dardos de zarabatana são contados na ficha, um número para cada tipo.
   O dono define a quantidade enquanto a ficha está aberta para edição, e o mestre a qualquer momento.

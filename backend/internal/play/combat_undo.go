@@ -43,7 +43,8 @@ var undoableKinds = []string{
 	eventLegendarySaveAnswered,
 	eventZoneMoved, // by hand only: the drift of an area keeps nothing to put back (chainAction)
 	eventZoneMembersSet,
-	eventHitRider, // only the answer to a feature's offer (undoableRiderAnswer)
+	eventHitRider,       // only the answer to a feature's offer (undoableRiderAnswer)
+	eventConsumableUsed, // one used in a running combat (lateUndoable)
 }
 
 // leavesHPAlone are the undoable kinds that keep no holds: their undo writes no hit points, but for the temporary ones the
@@ -440,7 +441,7 @@ func chainAction(c chainEvent) chainVerdict {
 // lateUndoable says an addition or an initiative is one the undo can take back: the entry of a player's character into a
 // running fight, and a roll made in one (#1625). Any other event of the kinds passes as it is.
 func lateUndoable(c chainEvent) bool {
-	if c.row.Kind == eventConcentrationSaveRolled { // a save stored with no hit points kept closes the chain
+	if c.row.Kind == eventConcentrationSaveRolled || c.row.Kind == eventConsumableUsed { // with no hit points kept (a use in a combat in setup keeps none), it closes the chain
 		ev, ok := c.payload()
 		return ok && ev.HPKept
 	}
@@ -677,6 +678,8 @@ func (s *Service) takeBackOf(ctx context.Context, c *combatTx, run *undoRun, las
 		return s.takeBackFavor(ctx, c, last.Kind, last.Payload, ev)
 	case last.Kind == eventGearSwapped: // the swap is the characters module's too: the sheet goes back with the economy
 		return nil, s.takeBackGearSwap(ctx, c, run, last.Payload)
+	case last.Kind == eventConsumableUsed: // and so is the unit of a consumable
+		return s.takeBackConsumable(ctx, c, last, ev)
 	}
 	return s.takeBack(ctx, c, last.Kind, ev)
 }

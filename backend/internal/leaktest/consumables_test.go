@@ -209,16 +209,23 @@ func TestAPotionGivenInACombatShowsAThirdPlayerTheLineAndNoNumbers(t *testing.T)
 			t.Errorf("%s read the log: %d %s", p.name, got.status, got.body)
 		}
 	}
-	// The master's undo takes the line away and gives a third player no number either.
-	cur := must(m.combat.GetEncounter(ctx, rq(&playv1.GetEncounterRequest{CampaignId: w.campaign}))).GetEncounter()
-	undoable := must(m.combat.ListCombatLog(ctx, rq(&playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: e.GetId()}))).GetUndoableEventId()
-	must(m.combat.UndoLastAction(ctx, rq(&playv1.UndoLastActionRequest{CampaignId: w.campaign, EncounterId: cur.GetId(), ExpectedEventId: undoable, IdempotencyKey: newKey()})))
-	after := logOf(dani)
+	wantNothingOfAnUndoneUse(w, dani, e.GetId(), logOf)
+}
+
+// wantNothingOfAnUndoneUse has the master undo the use and checks that the third player reads no line of it and no
+// number.
+func wantNothingOfAnUndoneUse(w *world, third *person, encounterID string, logOf func(*person) reply) {
+	w.t.Helper()
+	ctx := w.t.Context()
+	log := &playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: encounterID}
+	undoable := must(w.master.combat.ListCombatLog(ctx, rq(log))).GetUndoableEventId()
+	must(w.master.combat.UndoLastAction(ctx, rq(&playv1.UndoLastActionRequest{CampaignId: w.campaign, EncounterId: encounterID, ExpectedEventId: undoable, IdempotencyKey: newKey()})))
+	after := logOf(third)
 	if contains(after.body, "consumableUse") {
-		t.Errorf("the line of the undone use stayed: %s", after.body)
+		w.t.Errorf("the line of the undone use stayed: %s", after.body)
 	}
-	for _, f := range w.inspect(dani, after, nil) {
-		t.Errorf("Dani after the undo: %s", f)
+	for _, f := range w.inspect(third, after, nil) {
+		w.t.Errorf("%s after the undo: %s", third.name, f)
 	}
 }
 
