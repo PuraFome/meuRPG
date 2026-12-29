@@ -838,7 +838,7 @@ Uma criatura amedrontada tem desvantagem nos ataques e nos testes de habilidade,
 Cega, uma fonte que ela não pode ver e uma escondida que ela não notou estão fora de vista, com ou sem mapa.
 Nuvens e a Escuridão mágica escondem uma fonte em qualquer mapa; paredes e escuridão a escondem num mapa com névoa de guerra. Uma fonte que caiu ou saiu do combate não conta mais.
 Sem fonte registrada (uma condição marcada pelo mestre) a desvantagem continua, e também fora de um combate.
-O passo ou o salto de um jogador que terminaria mais perto de uma fonte que a criatura vê é recusado: os quadrados continuam oferecidos e o movimento é recusado. O mestre move qualquer um, e um empurrão ou arrasto nunca é recusado.
+O passo ou o salto de um jogador, ou o passo de uma montaria que o jogador conduz, que terminaria mais perto de uma fonte que a criatura amedrontada vê é recusado, seja a amedrontada quem se move ou quem cavalga: os quadrados continuam oferecidos e o movimento é recusado. O mestre move qualquer um, e um empurrão ou arrasto nunca é recusado.
 A rolagem diz o nome da fonte a quem a vê ("Amedrontado por Múmia"); uma fonte que ele não vê aparece como "Outra fonte".
 Num combate, quando a mudança que deu a condição tem "desfazer" (as condições que o mestre marca, uma magia, uma armadilha), desfazê-la traz de volta a concentração com os efeitos, as áreas, as criaturas e a Marca do Caçador; uma mudança sem "desfazer" (um efeito que o mestre acrescenta, o efeito de um golpe de criatura aplicado num acerto) não traz nada de volta.
 Fora de um combate, o mestre ou uma magia que incapacita um personagem encerra a magia em que ele se concentra, uma conjuração demorada falha, e tirar a condição não traz nada de volta.

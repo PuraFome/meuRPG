@@ -838,7 +838,7 @@ A frightened creature has disadvantage on attacks and ability checks, contests a
 Blinded, a source it cannot see and a hider it has not noticed are out of sight, with or without a map.
 Clouds and magical Darkness hide a source on any map; walls and darkness hide it on a map with fog of war. A source that fell or left the fight counts no longer.
 With no source kept (a condition the master marks by hand) the disadvantage holds, and so it does outside a combat.
-A player's walk or jump that would end nearer to a source the creature sees is refused: the squares are still offered and the move is refused. The master moves anyone, and a push or a drag is never refused.
+A player's walk or jump, or the walk of a mount the player steers, that would end nearer to a source the frightened creature sees is refused, be the frightened one the mover or the rider: the squares are still offered and the move is refused. The master moves anyone, and a push or a drag is never refused.
 The roll names the source to whoever sees it ("Amedrontado por Múmia"); a source they do not see reads "Outra fonte".
 In a combat, where the change that gave the condition has an undo (the conditions the master marks, a spell, a trap), undoing it brings the concentration back with its effects, areas, creatures and Hunter's Mark; a change with no undo (an effect the master adds, a creature's rider used on a hit) brings nothing back.
 Outside a combat, the master or a spell that incapacitates a character ends the cast it concentrates on, a casting that takes time fails, and taking the condition off brings nothing back.
