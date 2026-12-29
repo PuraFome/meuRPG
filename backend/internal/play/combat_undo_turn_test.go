@@ -188,14 +188,6 @@ func TestUndoTurnEnd_NotOfferedWhenSomethingElseWasWritten(t *testing.T) {
 			a.mustEndTurn(t, a.master, e)
 			return a, e, `SELECT count(*) FROM roll_mode_requests WHERE status <> 'open'`
 		},
-		"an effect's damage": func(t *testing.T) (*armed, *playv1.Encounter, string) {
-			t.Helper()
-			a, e := turnsFight(t)
-			a.effectEnding(t, e, "Goblin", "end_of_turn")
-			a.execSQL(t, `UPDATE combatant_states SET combatant_id = $1, ends_round = 5, ends_phase = 'start_of_turn', trigger_dice = '1d4', trigger_damage_type = 'damage-type:fire', trigger_max_triggers = 5 WHERE kind = 'effect'`, a.id(t, "Pensantus"))
-			a.mustEndTurnRaw(t, e)
-			return a, e, `SELECT count(*) FROM pending_damages`
-		},
 		"an area out of time": func(t *testing.T) (*armed, *playv1.Encounter, string) {
 			t.Helper()
 			c := druidCave(t)

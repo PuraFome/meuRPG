@@ -117,3 +117,29 @@ func aSightOfADismissedFamiliar(t *testing.T) {
 		t.Fatalf("UndoLastAction(the end) error = %v", err)
 	}
 }
+
+func TestUndoTurnEnd_TheDamageOfAnEffectAtTheStartGoesBack(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct{ on, before string }{
+		"a character's, waiting for the master":       {on: "Pensantus"},
+		"a creature's, applied":                       {on: "Goblin"},
+		"a creature it drops":                         {on: "Goblin", before: `hp_current = 1`},
+		"a concentration it asks or breaks":           {on: "Goblin", before: `concentration_spell = 'spell:bless'`},
+		"the last time of an effect, which then ends": {on: "Pensantus", before: `effect_conditions = '{}'`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, e := turnsFight(t)
+			a.effectEnding(t, e, "Goblin", "end_of_turn")
+			a.execSQL(t, `UPDATE combatant_states SET combatant_id = $1, ends_round = 5, ends_phase = 'start_of_turn', trigger_dice = '1d4',
+				trigger_damage_type = 'damage-type:fire', trigger_max_triggers = 5 WHERE kind = 'effect'`, a.id(t, tc.on))
+			if name == "the last time of an effect, which then ends" {
+				a.execSQL(t, `UPDATE combatant_states SET trigger_max_triggers = 1`)
+			}
+			if tc.before != "" {
+				a.execSQL(t, `UPDATE combatants SET `+tc.before+` WHERE id = $1`, a.id(t, tc.on))
+			}
+			theEndInto(t, a, e, tc.on, `SELECT count(*) FROM pending_damages`)
+		})
+	}
+}
