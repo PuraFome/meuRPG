@@ -31,7 +31,32 @@ A catch at the start or the end of a turn is not taken back.
 ## What can be undone
 
 The last action is the session's latest `session_events` row that an undo has not yet undone (`lastAction`, looking at the latest 100 events).
-It can be undone if it is one of `undoableKinds`: an attack, a damage, an "Aplicar" or "Não aplicar", a standard or feature action (a use of a feature, `feature_used`, puts back the economy, the resource, the hit points it healed, the effect it made and the feature state), an NPC's HP adjustment, a cast spell (a teleport puts the caster back on the square it left), a Shield used, a Shield, Parry or Hellish Rebuke let pass ([below](#a-question-let-pass)), a Parry used (the creature gets its reaction back and the hit waits for the window again), a death save, the answer to a concentration save ([below](#an-answered-concentration-save)), the conditions or concentration, a move (including a jump), a trap triggered in the combat, the start of Wild Shape or of the familiar's sight, a move of a spell's area by hand, and the master's reveal of a hider.
+It can be undone if it is one of `undoableKinds`:
+
+- an attack, a damage, "Aplicar" or "Não aplicar";
+- a standard or feature action (a use of a feature, `feature_used`, puts back the economy, the resource, the hit points it healed, the effect it made and the feature state);
+- an NPC's HP adjustment;
+- a cast spell (a teleport puts the caster back on the square it left);
+- a Shield, a Parry (the creature gets its reaction back and the hit waits for the window again) or a Slow Fall used;
+- a Shield, Parry or Hellish Rebuke let pass ([below](#a-question-let-pass)), a reaction feature's question let pass, and an opportunity offer turned down or skipped;
+- a used Hellish Rebuke ([below](#a-used-hellish-rebuke));
+- the answer to a feature's offer of a push, a pull or a lasting effect (above);
+- a death save;
+- a concentration save the master asked (below), and the answer to a concentration save ([below](#an-answered-concentration-save));
+- the conditions or concentration;
+- a move (including a jump), a mount and a dismount;
+- a trap triggered in the combat;
+- the start or end of Wild Shape, and the start of the familiar's sight;
+- a move of a spell's area by hand, and the master's edit of who is in an area;
+- the master's reveal of a hider;
+- the text spend of a legendary action;
+- a swap of gear;
+- a Ready and a readied action;
+- in a running combat, a grant of Inspiration, an accepted pass, a refusal or a cancel;
+- a player's character brought into a running fight, and an initiative rolled in one;
+- the master's answer to a kept save;
+- a use of a consumable in a running combat.
+
 The move of an area by hand (`spell_zone_moved` with `zone_move` in its payload) is one step: the caster's, the master's for the caster and the master's own.
 The undo puts the area back on its squares with the turns it had caught each creature on, gives back what the move spent, and takes away what its catches did and the questions they opened.
 The lines of those catches go with it (`by_zone_move`).
@@ -140,8 +165,20 @@ A Shield or Parry asked by the replay of a held attack (after Protection) is pas
 
 A pass leaves nothing to undo when it lets a held action go on (Counterspell, Cutting Words, Protection, Uncanny Dodge, Deflect Missiles, the maneuver that reduces), and so do the passes of a fall (Feather Fall, Slow Fall), a dismount and the master's check of "Sempre".
 Their events are `reaction_answered`.
+Of the uses written as `reaction_answered`, the undo takes back only a Hellish Rebuke's ([below](#a-used-hellish-rebuke)).
+It passes over a used Protection (`chainProtection`).
+The others, a Counterspell and Cutting Words among them, close the chain, so nothing older is offered after them.
 The answer about a cast held for Legendary Resistance does not: the undo passes over it (`chainResistance`).
 The answer to a saving throw kept for the master (`legendary_save_answered`) has an undo of its own.
+
+### A used Hellish Rebuke
+
+A used Hellish Rebuke writes `reaction_answered` (`rebukeBack`).
+When the aggressor's saving throw is the master's (an NPC or a creature), there are two events: the cast with its payment, then the save with its fire.
+The first "Desfazer" takes back the save: the fire goes with what it did, and the window waits for the save again.
+The second takes back the cast: the slot or the Infernal Legacy's use and the reaction come back, and the window asks its first question again.
+When the app rolls the save at once (the aggressor is a player's character), there is one event, and one "Desfazer" takes back all of it.
+While the save waits, the cast has no line of its own, and its undo is offered on the master's newest line (`ListCombatLog`).
 
 ### An answered concentration save
 
@@ -150,7 +187,8 @@ The undo opens the window again.
 It gives back what a failed save ended: the concentration, its effects, areas, creatures, Hunter's Mark and temporary hit points.
 It gives back what the roll spent: the Inspiration, the Bardic Inspiration die, the use of Indomitable, of a table maneuver or of a reroll rule, Legendary Resistance and a die such as Resistance's.
 The next "Desfazer" takes back the change before the answer, which is what asked the save when nothing came between.
-An answer whose change passed a turn held for a save closes the chain, and so does a Shield, Parry or Hellish Rebuke let pass that does (`chainForcedFall`).
+An answer whose change passed a turn held for a save closes the chain (`chainForcedFall`).
+This holds for the answer to a concentration save, a question let pass and a used reaction.
 
 ## What the befores hold
 

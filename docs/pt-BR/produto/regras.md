@@ -260,9 +260,12 @@ O mestre também pode corrigir à mão, a qualquer momento da sessão, PV, PV te
   Um "Ajustar" que encerra os efeitos de uma concentração fecha o "Desfazer".
   "Deixar passar" no Escudo Arcano, no Aparar ou na Repreensão Infernal é um passo próprio, respondido pelo jogador ou pelo mestre por ele: o primeiro "Desfazer" abre a pergunta de novo, e o segundo desfaz o ataque ou o dano que veio antes.
   Quando deixar passar faz seguir uma ação que esperava a resposta (uma magia, um ataque, um teste ou uma rolagem de dano), e numa queda ou numa desmontagem, não há o que desfazer.
+  Uma Repreensão Infernal usada se desfaz em dois passos quando o teste de resistência do agressor é do mestre: o primeiro "Desfazer" tira o fogo e o teste espera de novo; o segundo devolve o que a conjuração gastou e a reação, e a pergunta volta ao começo.
+  Quando o app rola o teste na hora, um "Desfazer" só volta tudo.
+  Depois de usar Contramágica ou Palavras de Interrupção, o "Desfazer" não oferece nada anterior.
   A resposta sobre a Resistência Lendária numa magia que esperava por ela não é um passo: o "Desfazer" passa por ela.
   A resposta a um teste de concentração, rolada ou "Manter", é um passo próprio: o "Desfazer" abre a pergunta de novo, e o seguinte desfaz a mudança anterior à resposta, que é a que pediu o teste quando nada veio no meio.
-  Quando a resposta a um teste, ou o "Deixar passar", faz passar o turno que esperava um teste de resistência, não há o que desfazer.
+  Quando a resposta a um teste, o "Deixar passar" ou uma reação usada faz passar o turno que esperava um teste de resistência, não há o que desfazer.
   Ele devolve o que a falha encerrou e o que a rolagem gastou: a Inspiração, o dado guardado, Indomável, um dado de manobra, uma nova rolagem com usos, a Resistência Lendária e o dado de Resistência.
 
 **Descansos** (SRD 5.1, "Resting").

@@ -254,9 +254,19 @@ The master can also correct hit points, temporary hit points, spell slots (and p
   Both spend the action and a use.
 - **Spells and resources.** A spell spends its slot (or pact slot) when it is cast, and a resend does not spend twice. A healing spell heals at once, up to the maximum, and raises whoever was at 0. Class and race uses (Second Wind, Action Surge, Rage...) are counted too. A resource without a limit shows "ilimitado".
 - **The master's "Desfazer última ação"** undoes the last action; each undo is itself recorded.
+  Marking cover, hiding or showing a creature and "Ajustar" on a character do not close "Desfazer": it takes back the earlier action and leaves what the master changed.
+  If the "Ajustar" changed hit points that the action also changed, "Desfazer" is refused.
+  It is also refused when the master adjusted, after the action, a character it involves, even if the adjustment is about something else: the master goes on by hand.
+  An "Ajustar" that ends the effects of a concentration closes "Desfazer".
+  "Deixar passar" on Shield, Parry or Hellish Rebuke is a step of its own, answered by the player or by the master for them: the first "Desfazer" opens the question again, and the second takes back the attack or the damage that came before.
+  When passing lets a waiting action go on (a spell, an attack, a test or a damage roll), and on a fall or a dismount, there is nothing to undo.
+  A used Hellish Rebuke is undone in two steps when the aggressor's saving throw is the master's: the first "Desfazer" removes the fire and the save waits again; the second gives back what the cast spent and the reaction, and the question returns to its start.
+  When the app rolls the save at once, one "Desfazer" takes back all of it.
+  After a use of Counterspell or Cutting Words, "Desfazer" offers nothing older.
+  The answer about Legendary Resistance on a spell that waited for it is not a step: "Desfazer" passes over it.
   The answer to a concentration save, rolled or "Manter", is a step of its own: "Desfazer" opens the question again, and the next one undoes the change before the answer, which is what asked the save when nothing came between.
   It gives back what a failure ended and what the roll spent: the Inspiration, the Bardic Inspiration die, Indomitable, a maneuver die, a reroll with uses, Legendary Resistance and Resistance's die.
-  When the answer to a save, or "Deixar passar", passes a turn that was waiting for a saving throw, there is nothing to undo.
+  When the answer to a save, "Deixar passar" or a used reaction passes a turn that was waiting for a saving throw, there is nothing to undo.
 
 **Rests** (SRD 5.1, "Resting").
 The master takes a short or a long rest for the table, after a confirmation that lists what comes back for each character.
