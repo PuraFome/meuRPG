@@ -34,7 +34,9 @@ import {
 } from '../../../../gen/meurpg/play/v1/contest_types_pb';
 import {
   ActionEconomy,
+  DisabledReasonCode,
   FeatureTargetWho,
+  UseScope,
   ActionOptionSchema,
   ActionSchema,
   AttackKind,
@@ -124,6 +126,9 @@ function options(near: readonly string[], held = false) {
           targetMin: 1,
           targetMax: 1,
           targetWho: FeatureTargetWho.ENEMY,
+          useScope: UseScope.TURN,
+          useTotal: 1,
+          useLeft: 1,
         }),
       ),
       standardActions: [
@@ -303,8 +308,13 @@ async function mount(held_ = false) {
       m.state.apply(at(2, 4));
       await draw();
     },
-    answer: async (near: readonly string[]) => {
-      held.shift()!(options(near, held_));
+    answer: async (
+      near: readonly string[],
+      change?: (turn: ReturnType<typeof options>['options']) => void,
+    ) => {
+      const next = options(near, held_);
+      change?.(next.options);
+      held.shift()!(next);
       await draw();
     },
   };
@@ -634,6 +644,69 @@ describe('CombatView: an open sheet while the options are read', () => {
     },
   );
 
+  it('"Ajudar" chooses nobody by itself once a pick went', async () => {
+    const m = await mount();
+    await m.walk();
+    await m.standard('Ajudar');
+    const s = show(HelpSheet, m.opened[0].config.data);
+    await s.draw();
+    await s.choose('Um ataque');
+    s.button('Continuar').click();
+    await s.draw();
+    await s.choose('Orla ataca o Goblin 2');
+    await m.answer(['g1']);
+    await s.draw();
+    s.button('Voltar').click();
+    await s.draw();
+    s.button('Continuar').click();
+    await s.draw();
+    expect(s.el.querySelector('input[name="help-target"]:checked')).toBeNull();
+    expect(s.button('Ajudar Orla').getAttribute('aria-disabled')).toBe('true');
+  });
+
+  async function halo(m: Mounted) {
+    await m.walk();
+    await m.feature('feature:halo');
+    const s = show(UseFeatureSheet, m.opened[0].config.data);
+    await s.draw();
+    await s.choose('Goblin 1');
+    return s;
+  }
+  const haloOf = (turn: ReturnType<typeof options>['options']) =>
+    turn.featureActions.find((a) => a.action?.key === 'feature:halo')!;
+
+  it('"Usar" shows what the feature allows now, and is off with the reason', async () => {
+    const m = await mount();
+    const s = await halo(m);
+    expect(s.text()).toContain('restam 1 de 1');
+    await m.answer(['g1'], (turn) =>
+      Object.assign(haloOf(turn), {
+        enabled: false,
+        useLeft: 0,
+        reason: { code: DisabledReasonCode.ALREADY_USED_THIS_TURN },
+      }),
+    );
+    await s.draw();
+    expect(s.text()).toContain('restam 0 de 1');
+    expect(s.text()).toContain('Já usado neste turno.');
+    expect(confirmOf(s.el).getAttribute('aria-disabled')).toBe('true');
+    confirmOf(s.el).click();
+    expect(m.useFeature).not.toHaveBeenCalled();
+  });
+
+  it('"Usar" is off and says so when the feature is offered no more', async () => {
+    const m = await mount();
+    const s = await halo(m);
+    await m.answer(['g1'], (turn) => {
+      turn.featureActions.splice(turn.featureActions.indexOf(haloOf(turn)), 1);
+    });
+    await s.draw();
+    expect(s.text()).toContain('Esta característica não pode mais ser usada.');
+    expect(confirmOf(s.el).getAttribute('aria-disabled')).toBe('true');
+    confirmOf(s.el).click();
+    expect(m.useFeature).not.toHaveBeenCalled();
+  });
+
   /** The sheet of "Preparar", with its trigger written and the card of `kind` picked. */
   async function readySheet(m: Mounted, kind: string) {
     await m.ready();
@@ -675,6 +748,39 @@ describe('CombatView: an open sheet while the options are read', () => {
     await s.draw();
     expect(s.text()).toContain(GONE_READY);
     expect(s.button('2º nível · resta 1').getAttribute('aria-pressed')).toBe('false');
+    expect(confirmOf(s.el).getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('"Preparar" takes the slot with a spell that is offered no more', async () => {
+    const m = await mount();
+    await m.walk();
+    const s = await readySheet(m, 'Magia');
+    await s.choose('Mãos');
+    expect(s.text()).toContain('Ação e espaço de 1º nível:');
+    await m.answer(['g1'], (turn) => {
+      turn.spells.splice(0, 1);
+    });
+    await s.draw();
+    expect(s.text()).toContain(GONE_READY);
+    expect(s.text()).not.toContain('Ação e espaço de');
+  });
+
+  it('"Preparar" says why what was chosen cannot be prepared, and asks for no other', async () => {
+    const m = await mount();
+    await m.walk();
+    const s = await readySheet(m, 'Magia');
+    await s.choose('Mãos');
+    await m.answer(['g1'], (turn) => {
+      for (const spell of turn.spells) {
+        Object.assign(spell, {
+          enabled: false,
+          reason: { code: DisabledReasonCode.ACTION_USED },
+        });
+      }
+    });
+    await s.draw();
+    expect(s.text()).toContain('O que você escolheu não pode mais ser preparado: ação já usada.');
+    expect(s.text()).not.toContain('Escolha de novo');
     expect(confirmOf(s.el).getAttribute('aria-disabled')).toBe('true');
   });
 
