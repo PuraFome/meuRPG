@@ -177,6 +177,9 @@ func TestTheSinceSeqAfterAnUnseenTargetOfAnEffectLeaves(t *testing.T) {
 	if before.GetFull() {
 		t.Fatal("Ana's answer is the whole log before anyone leaves: the row checks nothing")
 	}
+	if !slices.ContainsFunc(entriesIn(z.log(z.ana)), func(e *playv1.CombatLogEntry) bool { return e.GetTargetId() == z.ids["A"] }) {
+		t.Fatal("Ana does not hold the effect's line, on A alone: the row checks nothing")
+	}
 	z.remove("B")
 	if after := read(); !proto.Equal(after, before) {
 		t.Errorf("Ana reads:\n%s\nwant what she read before:\n%s", jsonOf(after), jsonOf(before))
@@ -256,6 +259,32 @@ func TestARetriedRemovalOfAHiddenCreatureGivesAPlayerNoLogHint(t *testing.T) {
 	for i, got := range heard {
 		if strings.Contains(got, "combat_log_changed") {
 			t.Errorf("player %d heard %q, want no combat_log_changed", i, got)
+		}
+	}
+}
+
+// The same retry when the creature held an effect: on Ana's character, both players hear again that the combat changed; on a creature
+// no player sees, they hear what they hear for one that held nothing.
+func TestARetriedRemovalOfAHiddenCreatureTellsWhatItsEffectsEndTells(t *testing.T) {
+	t.Parallel()
+	retried := func(t *testing.T, on ...string) [2]string {
+		t.Helper()
+		z := newEffTable(t, false)
+		z.hide("B", true)
+		if len(on) > 0 {
+			z.castFrom("spell:bless", "B", on, 10)
+		}
+		req := &playv1.RemoveCombatantRequest{CampaignId: z.campaign, EncounterId: z.enc.GetId(), CombatantId: z.ids["B"], IdempotencyKey: newKey()}
+		must(z.master.combat.RemoveCombatant(t.Context(), rq(req)))
+		return z.heardRemoving(t, func() { must(z.master.combat.RemoveCombatant(t.Context(), rq(req))) })
+	}
+	nothing := retried(t)
+	if got := retried(t, "C"); got != nothing {
+		t.Errorf("an effect on a creature nobody sees: Ana and Caio heard %q, want %q", got, nothing)
+	}
+	for i, got := range retried(t, "ana") {
+		if !strings.Contains(got, "encounter_changed") {
+			t.Errorf("an effect on Ana's character: player %d heard %q, want encounter_changed", i, got)
 		}
 	}
 }
