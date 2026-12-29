@@ -229,7 +229,7 @@ func sleepingToren(t *testing.T) *armed {
 	return a
 }
 
-// As after the undo of an applied damage: the hit points are back and the rage a fall ended stays ended.
+// The hit points are back, and so is the rage the fall ended.
 func TestUndoOfTheMastersHandThatEndedARage(t *testing.T) {
 	t.Parallel()
 	a, e := berserkerTable(t, 3, "subclass:berserker")
@@ -242,8 +242,33 @@ func TestUndoOfTheMastersHandThatEndedARage(t *testing.T) {
 		t.Fatalf("Brisa's rage after the fall = %v, want none", chip)
 	}
 	a.mustUndo(t, a.get(t, a.master))
-	if got, chip := a.vitals(t, a.bri).GetHitPointsCurrent(), frenzyChip(t, a.get(t, a.master)); got != top || chip != nil {
-		t.Errorf("after the undo: %d hit points and the rage %v, want %d and none", got, chip, top)
+	if got, chip := a.vitals(t, a.bri).GetHitPointsCurrent(), frenzyChip(t, a.get(t, a.master)); got != top || chip == nil {
+		t.Errorf("after the undo: %d hit points and the rage %v, want %d and the rage back", got, chip, top)
+	}
+}
+
+// An applied damage that drops a raging barbarian ends the rage, and its undo brings it back.
+func TestUndoOfAnAppliedDamageThatEndedARage(t *testing.T) {
+	t.Parallel()
+	a, e := berserkerTable(t, 3, "subclass:berserker")
+	if _, err := a.rage(t, e, false); err != nil {
+		t.Fatalf("TakeAction(Rage) error = %v", err)
+	}
+	a.execSQL(t, `UPDATE combatants SET attacked_hostile = true WHERE id = $1`, a.id(t, "Brisa"))
+	a.mustEndTurn(t, a.master, e)
+	a.correct(t, a.bri, hpIs(1))
+	a.h.roller.queue(19, 3)
+	hit := a.mustAttack(t, a.caio, e, "Toren", rapier, "Brisa", inAppRoll)
+	a.mustDamage(t, a.caio, e, hit.GetPendingDamage().GetId(), inAppDamage)
+	if _, err := a.settle(t, a.master, e, hit.GetPendingDamage().GetId(), true); err != nil {
+		t.Fatalf("ApplyPendingDamage() error = %v", err)
+	}
+	if chip := frenzyChip(t, a.get(t, a.master)); chip != nil {
+		t.Fatalf("Brisa's rage after the fall = %v, want none", chip)
+	}
+	a.mustUndo(t, a.get(t, a.master))
+	if chip := frenzyChip(t, a.get(t, a.master)); chip == nil {
+		t.Error("after the undo Brisa does not rage, want the rage back")
 	}
 }
 
