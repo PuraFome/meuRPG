@@ -2,7 +2,6 @@ package play
 
 import (
 	"slices"
-	"strings"
 	"testing"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -106,12 +105,14 @@ func TestARebukeRolledAtOnceIsUndoneInOnePress(t *testing.T) {
 		a.h.roller.queue(10, 5, 5, 5)
 		a.mustAnswer(t, a.master, e, window, useWith(legacyPayment))
 		a.undoLast(t, e)
-		// A count given back stays on the row as 0.
-		d := slices.DeleteFunc(difference(asked, w.picture(t)), func(l string) bool {
-			return strings.Contains(l, "slots_used") && strings.HasSuffix(l, "=0")
-		})
-		if len(d) != 0 {
-			t.Errorf("answer %d taken back: the difference = %q, want none", i+1, d)
+		// A count given back stays as 0 on the combatant and on the NPC's own row, as an NPC's slot does (deltaNPCCastZero).
+		want := []string{
+			"+ db/combatants[#].slots_used.res:infernal_legacy_hellish_rebuke=0",
+			"+ db/npc_spell_use[.character_id=#,.creature_spent={},.slots_used.res:infernal_legacy_hellish_rebuke=0]={}",
+			"- db/combatants[#].slots_used={}",
+		}
+		if d := unnumbered(difference(asked, w.picture(t))); !slices.Equal(d, want) {
+			t.Errorf("answer %d taken back: the difference = %q, want %q", i+1, d, want)
 		}
 	}
 }
