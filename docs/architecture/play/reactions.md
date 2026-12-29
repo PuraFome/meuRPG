@@ -418,7 +418,7 @@ It passes each wait that is over, once, and sets the timer to the soonest one st
 Inside its transaction, under the session's lock, the wait is judged again (`combatTx.judge`): the same start, not at a second question, and over by the row's mark and `held_at`.
 The road itself refuses a window answered meanwhile, one out of turn and one that is held.
 The first to commit wins: the server's pass and a player's "Usar", or the passes of two streams or two instances.
-The other is refused (`failed_precondition`) and nothing is spent twice.
+The other is refused (`failed_precondition`, or `aborted` for an offer already answered) and nothing is spent twice.
 
 **After a time with nobody watching.** A wait that was already over when a stream connected gets a whole wait more, counted by that stream from its own start and stored nowhere.
 The screens read 0 s until it ends.
