@@ -597,7 +597,7 @@ func (s *Service) planMove(ctx context.Context, a *moveAttempt) error {
 	if a.lands() {
 		return a.planLanding()
 	}
-	return s.planPlayerMove(ctx, a)
+	return s.planUnlessFeared(ctx, a)
 }
 
 // planForMaster is the master's move: a landing, an NPC's paid walk or a free move.

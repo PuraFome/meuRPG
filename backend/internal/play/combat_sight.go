@@ -5,10 +5,14 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/jackc/pgx/v5"
+
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	maplink "github.com/PuraFome/meuRPG/backend/internal/maps/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/sight"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/vision"
 )
@@ -183,6 +187,7 @@ func (s *Service) perceiving(ctx context.Context, c *combatTx, f modeFacts, atta
 	f.seen, err = e.pair(attacker, target, senses, func() (link.Sheet, error) {
 		return s.bareSheetOf(ctx, c.tx, c.session.CampaignID, target)
 	})
+	f.fright = e.fright(attacker, senses)
 	return f, err
 }
 
@@ -192,4 +197,104 @@ func (s *Service) pairsOf(ctx context.Context, campaignID string, e eyes, who pl
 	return sight.NewBook(func(c playdb.Combatant) (sight.Pair, error) {
 		return e.pair(who, c, senses, func() (link.Sheet, error) { return s.bareSheetOf(ctx, nil, campaignID, c) })
 	})
+}
+
+// A frightened creature has disadvantage only while a source of its fear is in sight, and walks no nearer to one it
+// sees (SRD 5.1, Frightened).
+
+const frightened = "condition:frightened"
+
+// fright is what one creature sees of what it fears.
+type fright struct {
+	seen []playdb.Combatant // the sources in its line of sight
+	lost bool               // there are sources and none is in sight
+}
+
+// fright is the one answer to "does this creature see what it fears". The sources are the casters of the effects that
+// frighten it and the ones kept with its condition; with none kept, the fear is from no known source.
+func (e eyes) fright(who playdb.Combatant, senses link.Senses) (out fright) {
+	if !slices.Contains(who.Conditions, frightened) {
+		return out
+	}
+	ids := e.fearSources(who)
+	for _, id := range ids {
+		src, ok := combatantByID(e.all, id)
+		if !ok || src.Defeated || src.Dismissed {
+			continue
+		}
+		if look := e.look(who, src, senses); !look.Blinded && look.sees() {
+			out.seen = append(out.seen, src)
+		}
+	}
+	out.lost = len(ids) > 0 && len(out.seen) == 0
+	return out
+}
+
+func (e eyes) fearSources(who playdb.Combatant) (ids []string) {
+	for _, src := range readConditionSources(who.ConditionSources) {
+		if src.Condition == frightened && src.SourceID != "" {
+			ids = append(ids, src.SourceID)
+		}
+	}
+	for _, st := range effectsOn(e.states, who.ID) {
+		if st.SourceID != nil && slices.Contains(st.ConditionKeys, frightened) {
+			ids = append(ids, *st.SourceID)
+		}
+	}
+	return ids
+}
+
+// fact is the fear as the rules read it, naming a source that whoever rolls sees (reads).
+func (f fright) fact(reads func(playdb.Combatant) bool) combat.Fear {
+	fear := combat.Fear{OutOfSight: f.lost}
+	if i := slices.IndexFunc(f.seen, reads); i >= 0 {
+		fear.Name = f.seen[i].Label
+	} else if len(f.seen) > 0 {
+		fear.Name, fear.Unread = f.seen[0].Label, true
+	}
+	return fear
+}
+
+// checkFear is the fear as it counts in an ability check of a combatant of the running combat.
+func (s *Service) checkFear(ctx context.Context, tx pgx.Tx, q *playdb.Queries, campaignID string, enc playdb.Encounter, who playdb.Combatant, senses link.Senses) (combat.Fear, error) {
+	if !slices.Contains(who.Conditions, frightened) {
+		return combat.Fear{}, nil
+	}
+	fog, err := s.fogSightIn(ctx, tx, campaignID, enc)
+	if err != nil {
+		return combat.Fear{}, err
+	}
+	e, err := readEyes(ctx, q, enc, fog)
+	return e.fright(who, senses).fact(func(src playdb.Combatant) bool { return e.knows(who, src) }), err
+}
+
+// planUnlessFeared plans a player's walk or jump, and refuses one that ends nearer to a source of the mover's fear than
+// it starts: a source in the mover's sight and seen by the player (RN-10).
+func (s *Service) planUnlessFeared(ctx context.Context, a *moveAttempt) error {
+	if !slices.Contains(a.target.Conditions, frightened) {
+		return s.planPlayerMove(ctx, a)
+	}
+	e, err := s.eyesOf(ctx, a.c)
+	if err != nil {
+		return err
+	}
+	sheet, err := s.sheetOf(ctx, a.c.tx, a.req.m.CampaignID, a.target)
+	if err != nil {
+		return err
+	}
+	asked := a.target
+	if a.req.jump != playv1.JumpKind_JUMP_KIND_HIGH { // which moves nobody
+		asked.GridCol, asked.GridRow = &a.col, &a.row
+	}
+	seen := e.fright(a.target, sheet.Senses).seen
+	i := slices.IndexFunc(seen, func(src playdb.Combatant) bool {
+		from, _ := distanceFt(a.cs, a.target, src)
+		to, ok := distanceFt(a.cs, asked, src)
+		return ok && to < from && a.v.sees(src)
+	})
+	if i < 0 {
+		return s.planPlayerMove(ctx, a)
+	}
+	return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_FRIGHTENED, "a frightened creature does not willingly move nearer to the source of its fear",
+		func(b *playv1.EncounterBlocked) { b.CombatantIds = []string{seen[i].ID} })
 }

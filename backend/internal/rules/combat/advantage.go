@@ -178,18 +178,7 @@ type Source struct {
 	// Against is, for SourceTaggedSave, the kind of source the advantage holds against (an Against* constant); for a
 	// SourcePerceptionIn*, the source a player reads in its place, "" when they read this one (ForPlayer).
 	Against string
-	// Fear is, for the frightened sources, what is known of who frightens.
-	Fear Fear
-}
-
-// Fear is what the rules read about the source of a frightened creature's fear (SRD 5.1, Frightened). The zero value
-// is a source the app does not keep: the disadvantage holds.
-type Fear struct {
-	// OutOfSight says no source of the fear is in the creature's line of sight.
-	OutOfSight bool
-	// Name is the source in sight, "" when none is recorded. Unread says whoever rolls does not see it (RN-10).
-	Name   string
-	Unread bool
+	Fear    Fear // for the frightened sources, what is known of who frightens
 }
 
 // Resolve is the mode the sources make together: any number of one side and
@@ -499,8 +488,7 @@ var targetConditionSources = []conditionSource{
 
 // AttackMode lists the circumstances of an attack roll (SRD 5.1, Conditions,
 // "Dodge", Barbarian "Reckless Attack", Monsters "Pack Tactics", "Unseen Attackers
-// and Targets", "Ranged Attacks", the spell Vicious Mockery). Frightened counts only
-// while a source of the fear is in sight, and with no source kept (Creature.Fear).
+// and Targets", "Ranged Attacks", the spell Vicious Mockery).
 func AttackMode(s AttackScene) AttackModeResult {
 	within, known := s.withinFive()
 	var out AttackModeResult
@@ -542,14 +530,9 @@ func appendRules(out []Source, rs []sourceRule) []Source {
 // order of the table.
 func appendConditions(out []Source, c Creature, table []conditionSource) []Source {
 	for _, r := range table {
-		if !c.Has(r.condition) || r.condition == conditionFrightened && c.Fear.OutOfSight {
-			continue
+		if c.Has(r.condition) {
+			out = append(out, Source{Kind: r.kind, Effect: r.effect, Condition: r.condition})
 		}
-		src := Source{Kind: r.kind, Effect: r.effect, Condition: r.condition}
-		if r.condition == conditionFrightened {
-			src.Fear = c.Fear
-		}
-		out = append(out, src)
 	}
 	return out
 }
@@ -576,7 +559,7 @@ func conditionSources(s AttackScene) []Source {
 			out = append(out, Source{Kind: SourceOutlinedTarget, Effect: ModeAdvantage})
 		}
 	}
-	return out
+	return withFear(out, s.Attacker)
 }
 
 // proneTargetSources is the source of a prone target, when the distance is
@@ -709,12 +692,9 @@ func SaveMode(s SaveScene) []Source {
 	rs = append(rs, sourceRule{!s.Check && s.TypeMode != ModeNormal, SourceTargetCreatureType, s.TypeMode, s.CreatureType})
 	rs = append(rs, sourceRule{!s.Check && s.FightingCaster, SourceFightingCaster, ModeAdvantage, ""})
 	out := append(appendRules(nil, rs), taggedSaveSources(s)...)
-	if i := slices.IndexFunc(out, func(src Source) bool { return src.Kind == SourceFrightenedCheck }); i >= 0 {
-		out[i].Fear = s.Creature.Fear
-	}
-	return appendRules(out, []sourceRule{
+	return withFear(appendRules(out, []sourceRule{
 		{!s.Check && s.KeepsConcentration && s.Creature.ConcentrationAdvantage, SourceConcentrationAdvantage, ModeAdvantage, ""},
-	})
+	}), s.Creature)
 }
 
 // ArmorSpoilsAbility says armor without proficiency spoils a roll made with the ability: only Strength
@@ -793,7 +773,7 @@ func checkRules(s SaveScene) []sourceRule {
 		{c.Exhaustion >= exhaustionCheckLevel, SourceExhaustionCheck, ModeDisadvantage, ""},
 		{s.StealthArmor && s.Ability == dexterityAbility, SourceStealthArmor, ModeDisadvantage, ""},
 		{c.Has(conditionPoisoned), SourcePoisonedCheck, ModeDisadvantage, conditionPoisoned},
-		{c.Has(conditionFrightened) && !c.Fear.OutOfSight, SourceFrightenedCheck, ModeDisadvantage, conditionFrightened},
+		{c.Has(conditionFrightened), SourceFrightenedCheck, ModeDisadvantage, conditionFrightened},
 		{c.Sunlit && (c.SunlightWeakness || c.SunlightSensitivity && s.Perception), SourceSunlightPerception, ModeDisadvantage, c.sunlightTrait()},
 	}
 }

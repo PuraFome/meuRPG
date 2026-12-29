@@ -1167,6 +1167,9 @@ const (
 	// for each such weapon held, also with Extra Attack. The extra action, a bonus action and a reaction are apart.
 	// Nothing is written. The master is warned instead.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WEAPON_LOADING EncounterBlockedReason = 166
+	// MoveCombatant: a frightened creature of a player would end nearer to a source of its fear that it sees
+	// (`combatant_ids` has it). Nothing is spent.
+	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_FRIGHTENED EncounterBlockedReason = 167
 )
 
 // Enum value maps for EncounterBlockedReason.
@@ -1314,6 +1317,7 @@ var (
 		161: "ENCOUNTER_BLOCKED_REASON_ZONE_MEMBERS_CHANGED",
 		165: "ENCOUNTER_BLOCKED_REASON_ATTACK_ALREADY_HOLDS",
 		166: "ENCOUNTER_BLOCKED_REASON_WEAPON_LOADING",
+		167: "ENCOUNTER_BLOCKED_REASON_FRIGHTENED",
 	}
 	EncounterBlockedReason_value = map[string]int32{
 		"ENCOUNTER_BLOCKED_REASON_UNSPECIFIED":                      0,
@@ -1458,6 +1462,7 @@ var (
 		"ENCOUNTER_BLOCKED_REASON_ZONE_MEMBERS_CHANGED":             161,
 		"ENCOUNTER_BLOCKED_REASON_ATTACK_ALREADY_HOLDS":             165,
 		"ENCOUNTER_BLOCKED_REASON_WEAPON_LOADING":                   166,
+		"ENCOUNTER_BLOCKED_REASON_FRIGHTENED":                       167,
 	}
 )
 
@@ -36908,7 +36913,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x14COMBATANT_STATE_DOWN\x10\x05\x12\x19\n" +
 	"\x15COMBATANT_STATE_DYING\x10\x06\x12\x1a\n" +
 	"\x16COMBATANT_STATE_STABLE\x10\a\x12\x18\n" +
-	"\x14COMBATANT_STATE_DEAD\x10\b*\x946\n" +
+	"\x14COMBATANT_STATE_DEAD\x10\b*\xbe6\n" +
 	"\x16EncounterBlockedReason\x12(\n" +
 	"$ENCOUNTER_BLOCKED_REASON_UNSPECIFIED\x10\x00\x123\n" +
 	"/ENCOUNTER_BLOCKED_REASON_ENCOUNTER_ALREADY_OPEN\x10\x01\x12+\n" +
@@ -37052,7 +37057,8 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"1ENCOUNTER_BLOCKED_REASON_COMMAND_OWNER_CANNOT_ACT\x10\xa0\x01\x122\n" +
 	"-ENCOUNTER_BLOCKED_REASON_ZONE_MEMBERS_CHANGED\x10\xa1\x01\x122\n" +
 	"-ENCOUNTER_BLOCKED_REASON_ATTACK_ALREADY_HOLDS\x10\xa5\x01\x12,\n" +
-	"'ENCOUNTER_BLOCKED_REASON_WEAPON_LOADING\x10\xa6\x01*\x91\x03\n" +
+	"'ENCOUNTER_BLOCKED_REASON_WEAPON_LOADING\x10\xa6\x01\x12(\n" +
+	"#ENCOUNTER_BLOCKED_REASON_FRIGHTENED\x10\xa7\x01*\x91\x03\n" +
 	"\x1aFamiliarSightBlockedReason\x12-\n" +
 	")FAMILIAR_SIGHT_BLOCKED_REASON_UNSPECIFIED\x10\x00\x12-\n" +
 	")FAMILIAR_SIGHT_BLOCKED_REASON_NO_FAMILIAR\x10\x01\x12,\n" +

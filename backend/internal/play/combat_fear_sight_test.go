@@ -301,87 +301,99 @@ func rollRead(mode playv1.RollMode, sources []*playv1.AdvantageSource) fearRead 
 	return fearRead{disadvantage: mode == playv1.RollMode_ROLL_MODE_DISADVANTAGE, fear: strings.Contains(sourceTextsOf(sources), "Amedrontado")}
 }
 
+// hideSource makes the source of the fear invisible, when the case is out of sight.
+func hideSource(t *testing.T, a *armed, e *playv1.Encounter, source string, out bool) {
+	t.Helper()
+	if out {
+		a.setConditions(t, e, source, "condition:invisible")
+	}
+}
+
+func sceneActionFear(t *testing.T, out bool) fearRead {
+	t.Helper()
+	a, e, mummy := glaredFight(t)
+	hideSource(t, a, e, mummy, out)
+	point, actions := a.h.newScene(a.mapID, "Ponte", true, 3, sceneSpec{key: investigationKey})
+	a.openScene(t, point)
+	a.h.roller.queue(10, 10)
+	roll, err := a.sceneRoll(t, a.caio, actions[0])
+	if err != nil {
+		t.Fatalf("RollSceneCheck() error = %v", err)
+	}
+	return rollRead(roll.GetMode(), roll.GetSources())
+}
+
+func groupCheckFear(t *testing.T, out bool) fearRead {
+	t.Helper()
+	a, e, mummy := glaredFight(t)
+	hideSource(t, a, e, mummy, out)
+	v := a.mustRequestGroup(t, func(r *playv1.RequestGroupCheckRequest) { r.SkillKey = investigationKey })
+	option := memberOf(v, a.toren.GetId()).GetMasterOption()
+	master := checkRead(option.GetMode(), option.GetNotes())
+	// The player reads no note before the roll, and the roll keeps them.
+	a.h.roller.queue(10, 10)
+	res, err := a.rollGroupWith(t, a.caio, v.GetId(), rollIn())
+	if err != nil {
+		t.Fatalf("RollGroupCheck() error = %v", err)
+	}
+	roll := memberOf(res.GetGroupCheck(), a.toren.GetId()).GetRoll()
+	if player := checkRead(roll.GetMode(), roll.GetNotes()); player != master {
+		t.Errorf("the player's roll reads %+v, the master's option %+v", player, master)
+	}
+	return master
+}
+
+func contestFear(t *testing.T, out bool) fearRead {
+	t.Helper()
+	a, e, mummy := glaredFight(t)
+	hideSource(t, a, e, mummy, out)
+	opt := grappleOption(a.mustOptions(t, a.caio, e, "Toren"), playv1.ContestAttackOptionKind_CONTEST_ATTACK_OPTION_KIND_GRAPPLE).GetRollOption()
+	return checkRead(opt.GetMode(), opt.GetNotes())
+}
+
+func puzzleHintFear(t *testing.T, out bool) fearRead {
+	t.Helper()
+	p := newPuzzleTable(t)
+	a, e, mummy := creatureFightOf(t, p.armed, false, "monster:mummy", false)
+	a.h.roller.queue(1)
+	a.mustUseAction(t, a.master, e, mummy, "monster:mummy#dreadful-glare", []string{"Toren"})
+	e = a.passTo(t, e, "Toren")
+	hideSource(t, a, e, mummy, out)
+	puz := p.riddle(t, "A porta da Cripta pergunta", hintCheck(investigationKey, 15))
+	p.show(t, puz.GetId())
+	a.h.roller.queue(10, 10)
+	res, err := p.tryHint(t, p.caio, puz.GetId(), 0)
+	if err != nil {
+		t.Fatalf("TryPuzzleHint() error = %v", err)
+	}
+	return rollRead(res.GetMode(), res.GetSources())
+}
+
+func trapSearchFear(t *testing.T, out bool) fearRead {
+	t.Helper()
+	r := newTrapRig(t)
+	e := r.zoneFight(t)
+	r.frightenedBy(t, e, "Toren", "Ogro")
+	hideSource(t, r.armed, e, "Ogro", out)
+	r.h.roller.queue(10, 10)
+	res, err := r.caio.play.SearchForTraps(t.Context(), connect.NewRequest(&playv1.SearchForTrapsRequest{
+		CampaignId: r.campaignID, IdempotencyKey: newKey(), Skill: investigation, Roll: &playv1.SearchForTrapsRequest_RollInApp{RollInApp: true},
+	}))
+	if err != nil {
+		t.Fatalf("SearchForTraps() error = %v", err)
+	}
+	return rollRead(res.Msg.GetMode(), res.Msg.GetSources())
+}
+
 // Every kind of ability check reads the same sight as the attack.
 func TestFearCountsInAnAbilityCheckOnlyWhileItsSourceIsInSight(t *testing.T) {
 	t.Parallel()
-	unseen := func(t *testing.T, a *armed, e *playv1.Encounter, source string, out bool) {
-		t.Helper()
-		if out {
-			a.setConditions(t, e, source, "condition:invisible")
-		}
-	}
 	kinds := map[string]func(*testing.T, bool) fearRead{
-		"a scene action": func(t *testing.T, out bool) fearRead {
-			t.Helper()
-			a, e, mummy := glaredFight(t)
-			unseen(t, a, e, mummy, out)
-			point, actions := a.h.newScene(a.mapID, "Ponte", true, 3, sceneSpec{key: investigationKey})
-			a.openScene(t, point)
-			a.h.roller.queue(10, 10)
-			roll, err := a.sceneRoll(t, a.caio, actions[0])
-			if err != nil {
-				t.Fatalf("RollSceneCheck() error = %v", err)
-			}
-			return rollRead(roll.GetMode(), roll.GetSources())
-		},
-		"a group check": func(t *testing.T, out bool) fearRead {
-			t.Helper()
-			a, e, mummy := glaredFight(t)
-			unseen(t, a, e, mummy, out)
-			v := a.mustRequestGroup(t, func(r *playv1.RequestGroupCheckRequest) { r.SkillKey = investigationKey })
-			option := memberOf(v, a.toren.GetId()).GetMasterOption()
-			master := checkRead(option.GetMode(), option.GetNotes())
-			// The player reads no note before the roll, and the roll keeps them.
-			a.h.roller.queue(10, 10)
-			res, err := a.rollGroupWith(t, a.caio, v.GetId(), rollIn())
-			if err != nil {
-				t.Fatalf("RollGroupCheck() error = %v", err)
-			}
-			roll := memberOf(res.GetGroupCheck(), a.toren.GetId()).GetRoll()
-			if player := checkRead(roll.GetMode(), roll.GetNotes()); player != master {
-				t.Errorf("the player's roll reads %+v, the master's option %+v", player, master)
-			}
-			return master
-		},
-		"a contest": func(t *testing.T, out bool) fearRead {
-			t.Helper()
-			a, e, mummy := glaredFight(t)
-			unseen(t, a, e, mummy, out)
-			opt := grappleOption(a.mustOptions(t, a.caio, e, "Toren"), playv1.ContestAttackOptionKind_CONTEST_ATTACK_OPTION_KIND_GRAPPLE).GetRollOption()
-			return checkRead(opt.GetMode(), opt.GetNotes())
-		},
-		"a puzzle hint": func(t *testing.T, out bool) fearRead {
-			t.Helper()
-			p := newPuzzleTable(t)
-			a, e, mummy := creatureFightOf(t, p.armed, false, "monster:mummy", false)
-			a.h.roller.queue(1)
-			a.mustUseAction(t, a.master, e, mummy, "monster:mummy#dreadful-glare", []string{"Toren"})
-			e = a.passTo(t, e, "Toren")
-			unseen(t, a, e, mummy, out)
-			puz := p.riddle(t, "A porta da Cripta pergunta", hintCheck(investigationKey, 15))
-			p.show(t, puz.GetId())
-			a.h.roller.queue(10, 10)
-			res, err := p.tryHint(t, p.caio, puz.GetId(), 0)
-			if err != nil {
-				t.Fatalf("TryPuzzleHint() error = %v", err)
-			}
-			return rollRead(res.GetMode(), res.GetSources())
-		},
-		"a search for traps": func(t *testing.T, out bool) fearRead {
-			t.Helper()
-			r := newTrapRig(t)
-			e := r.zoneFight(t)
-			r.frightenedBy(t, e, "Toren", "Ogro")
-			unseen(t, r.armed, e, "Ogro", out)
-			r.h.roller.queue(10, 10)
-			res, err := r.caio.play.SearchForTraps(t.Context(), connect.NewRequest(&playv1.SearchForTrapsRequest{
-				CampaignId: r.campaignID, IdempotencyKey: newKey(), Skill: investigation, Roll: &playv1.SearchForTrapsRequest_RollInApp{RollInApp: true},
-			}))
-			if err != nil {
-				t.Fatalf("SearchForTraps() error = %v", err)
-			}
-			return rollRead(res.Msg.GetMode(), res.Msg.GetSources())
-		},
+		"a scene action":     sceneActionFear,
+		"a group check":      groupCheckFear,
+		"a contest":          contestFear,
+		"a puzzle hint":      puzzleHintFear,
+		"a search for traps": trapSearchFear,
 	}
 	for kind, read := range kinds {
 		for sight, out := range map[string]bool{"in sight": false, "out of sight": true} {

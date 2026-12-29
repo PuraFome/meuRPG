@@ -135,6 +135,21 @@ func (s *Service) fogSightOfMap(ctx context.Context, campaignID, mapID string, r
 	return &fogSight{sight: sight, rev: rev}, nil
 }
 
+// fogSightIn is fogSightOf read in a change's transaction, with no memo.
+func (s *Service) fogSightIn(ctx context.Context, tx pgx.Tx, campaignID string, enc playdb.Encounter) (*fogSight, error) {
+	if s.fog == nil || enc.MapID == nil {
+		return nil, nil
+	}
+	sight, err := s.fog.CombatSight(ctx, tx, campaignID, *enc.MapID)
+	if err != nil {
+		return nil, fmt.Errorf("read what the players see: %w", err)
+	}
+	if sight == nil {
+		return nil, nil
+	}
+	return &fogSight{sight: sight}, nil
+}
+
 // encounterMapOf is the map and the revision of the combat with the id, for a change
 // that has not opened its transaction yet; "" when the combat has none or is not the
 // campaign's.

@@ -2618,6 +2618,9 @@ enum EncounterBlockedReason {
   // for each such weapon held, also with Extra Attack. The extra action, a bonus action and a reaction are apart.
   // Nothing is written. The master is warned instead.
   ENCOUNTER_BLOCKED_REASON_WEAPON_LOADING = 166;
+  // MoveCombatant: a frightened creature of a player would end nearer to a source of its fear that it sees
+  // (`combatant_ids` has it). Nothing is spent.
+  ENCOUNTER_BLOCKED_REASON_FRIGHTENED = 167;
 }
 
 // FamiliarSightBlockedReason says why "Ver pelos olhos do familiar" was refused

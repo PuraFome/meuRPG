@@ -81,7 +81,16 @@ func (s *Service) giveConditionFrom(ctx context.Context, c *combatTx, source, t 
 		h.NoEffectWhy = whyWarded // the refusal and its reason, which only the master reads
 		return nil
 	}
-	return s.giveCondition(ctx, c, t, key, h)
+	if err := s.giveCondition(ctx, c, t, key, h); err != nil || key != frightened {
+		return err
+	}
+	// Who frightened is kept with the condition, for sight of it to be asked; an immune target has none to keep.
+	t, err = asNow(ctx, c, t)
+	sources, entry := readConditionSources(t.ConditionSources), conditionSource{Condition: key, SourceID: source.ID}
+	if err != nil || !slices.Contains(t.Conditions, key) || slices.Contains(sources, entry) {
+		return err
+	}
+	return setConditionSources(ctx, c, &t, append(sources, entry))
 }
 
 // effectSaveExtras are the circumstances of an effect's new save that its sheet does not give: advantage after damage
