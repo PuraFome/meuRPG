@@ -232,6 +232,7 @@ The slot, targets and dice are checked by the server alone: `invalid_argument` c
 
 - **Who a spell waits for.** A spell that helps a willing creature takes somebody, in a combat and outside it (`rules.Content.ForAWillingCreature`): no saving throw, no attack roll, creatures only, and it leaves an effect on every target, or its text says a willing creature, or it is a touch spell whose text says it touches a creature, not a dead one.
   A spell that takes a creature or an object, or the caster with others, goes on with nobody.
+  Outside a combat, `CastingSpell.needs_target` says which spells wait, and the cast button waits for the pick.
 - **Granted spells.** A spell a `granted_spell` effect gives ([Table content](../rules-table-content.md#granted-spells)) is one more way to cast it: `GetCastOptions` lists each grant on the spell (`CastingSpell.grants`: source, uses left, ability, attack bonus and DC), and a spell the character has from a grant alone is listed too.
   `granted_by` names the grant: the cast takes no slot (a slot only when the grant has `also_with_slot`, and then no use), spends one use of the grant's resource unless it is `at_will` (`NO_USES` when none is left), and reads the spell with the grant's casting ability.
   A table feature's summon with no use left is the exception: it takes a `slot` without `also_with_slot` when the entry's `slot_min_level` lets one pay ([Creatures](creatures.md)), and outside a combat `GetCastOptions` then gives the grant `ready` while such a slot is free.

@@ -1588,7 +1588,7 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - **Given** a wizard with Detect Magic in the spellbook, **when** the player casts it "Como ritual", **then** no slot is spent, the casting takes 10 minutes more and the wizard concentrates on it from the start.
 - **Given** a cast that takes minutes or hours, **when** the master taps "Concluir conjuração", **then** the slot is spent and the spell takes effect. **And when** the caster's concentration breaks first, **then** the cast fails and no slot is spent.
 - **Given** a spell that lasts and a caster who concentrates on it, **when** the caster casts another concentration spell, **then** the screen asks "Isso encerra Bênção" first, and the first spell ends with the new cast.
-- **Given** a spell that helps a willing creature (Haste), **when** it is cast with nobody chosen, **then** the cast is refused and nothing is spent.
+- **Given** a spell that helps a willing creature (Haste), **when** nobody is chosen, **then** the cast button waits and says "Escolha em quem a magia age.", and a cast sent with nobody is refused and spends nothing.
 - **Given** an active spell, **when** the master or the caster taps "Encerrar", **then** it ends and what it changed goes back (Mage Armor's armor class).
 - **Given** a target that wears armor, **when** Mage Armor is cast on it, **then** the cast is refused with the reason.
 - **Given** the master casts for an NPC with "Conjurar como NPC", **then** the NPC spends no slot and a cast on an NPC changes nothing about it.

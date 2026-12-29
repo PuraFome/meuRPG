@@ -1587,7 +1587,7 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - **Dado** um mago com Detectar Magia no grimório, **quando** o jogador a conjura "Como ritual", **então** nenhum espaço é gasto, a conjuração leva 10 minutos a mais e o mago se concentra nela desde o início.
 - **Dado** uma conjuração que leva minutos ou horas, **quando** o mestre toca em "Concluir conjuração", **então** o espaço é gasto e a magia faz efeito. **E quando** a concentração do conjurador se quebra antes, **então** a conjuração falha e nenhum espaço é gasto.
 - **Dado** uma magia que dura e um conjurador que se concentra nela, **quando** o conjurador conjura outra magia de concentração, **então** a tela pergunta antes "Isso encerra Bênção", e a primeira magia termina com a nova conjuração.
-- **Dada** uma magia que ajuda uma criatura voluntária (Velocidade), **quando** ela é conjurada sem ninguém escolhido, **então** a conjuração é recusada e nada é gasto.
+- **Dada** uma magia que ajuda uma criatura voluntária (Velocidade), **quando** ninguém está escolhido, **então** o botão de conjurar espera e diz "Escolha em quem a magia age.", e uma conjuração enviada sem ninguém é recusada e não gasta nada.
 - **Dado** uma magia ativa, **quando** o mestre ou o conjurador toca em "Encerrar", **então** ela termina e o que ela mudou volta (a classe de armadura da Armadura Arcana).
 - **Dado** um alvo que veste armadura, **quando** a Armadura Arcana é conjurada nele, **então** a conjuração é recusada com o motivo.
 - **Dado** que o mestre conjura por um NPC com "Conjurar como NPC", **então** o NPC não gasta espaço, e uma conjuração sobre um NPC não muda nada nele.

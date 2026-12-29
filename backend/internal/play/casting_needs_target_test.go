@@ -6,6 +6,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 )
@@ -124,18 +125,10 @@ func TestTheSpellListSaysWhichSpellsWaitForSomebody(t *testing.T) {
 			if tc.cleric {
 				u, caster = a.bia, a.bri
 			}
-			o, err := a.casting(t, u, caster)
-			if err != nil {
-				t.Fatalf("GetCastOptions() error = %v", err)
-			}
-			i := slices.IndexFunc(o.GetSpells(), func(s *playv1.CastingSpell) bool { return s.GetSpell().GetKey() == tc.spell })
-			if i < 0 {
-				t.Fatalf("GetCastOptions() does not list %s", tc.spell)
-			}
-			if got := o.GetSpells()[i].GetNeedsTarget(); got != tc.needs {
+			if got := a.listedSpell(t, u, caster, tc.spell).GetNeedsTarget(); got != tc.needs {
 				t.Errorf("needs_target = %v, want %v", got, tc.needs)
 			}
-			_, err = a.castOut(t, u, caster, tc.spell, slotOfLevel(tc.slot), false, nil)
+			_, err := a.castOut(t, u, caster, tc.spell, slotOfLevel(tc.slot), false, nil)
 			if tc.needs {
 				wantRefusal(t, name+" with nobody", err, connect.CodeInvalidArgument, "this spell needs a target")
 			} else if err != nil {
@@ -143,4 +136,18 @@ func TestTheSpellListSaysWhichSpellsWaitForSomebody(t *testing.T) {
 			}
 		})
 	}
+}
+
+// listedSpell is the spell's row in GetCastOptions.
+func (a *armed) listedSpell(t *testing.T, u *user, caster *charactersv1.Character, key string) *playv1.CastingSpell {
+	t.Helper()
+	o, err := a.casting(t, u, caster)
+	if err != nil {
+		t.Fatalf("GetCastOptions() error = %v", err)
+	}
+	i := slices.IndexFunc(o.GetSpells(), func(s *playv1.CastingSpell) bool { return s.GetSpell().GetKey() == key })
+	if i < 0 {
+		t.Fatalf("GetCastOptions() does not list %s", key)
+	}
+	return o.GetSpells()[i]
 }
