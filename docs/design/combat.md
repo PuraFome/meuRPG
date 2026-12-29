@@ -143,8 +143,10 @@ The card of a surprised creature says why its "Mover" is off and offers no "Leva
 - A change inside the same fight closes none.
 - The log, the XP and the highlights are not sheets of a turn and stay.
 
-**What an area did at the change of turn** (RN-37) is told on the master's page, above the turn card:
+**What an area did at the change of turn** (RN-37) is told on the master's page, in sight under every tab:
 
+- From 1024 px it stands at the top of the right column; below that, in the fixed bar, above "Próximo turno".
+- "Entendi" leaves the open tab as it is and moves the focus into it.
 - The log's own lines for the master's creatures: at the end of the turn that passed and at the start of the new one, saves passed too, a hidden creature named.
 - It stays until "Entendi" or the next change of turn.
 - It is not told again after a reload, and it goes when the turn is undone.

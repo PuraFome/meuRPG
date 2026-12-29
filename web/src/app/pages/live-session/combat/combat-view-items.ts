@@ -19,6 +19,7 @@ import {
   type PendingDamage,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
 import type { MineTab } from '../../../core/combat/mine';
+import { focusOpenTab } from './area-turn-notice/area-turn-notice';
 import { CombatItems } from './combat-items';
 import { FeatureRiderFlow } from './hit-rider/feature-rider-flow';
 import { focusAfterRider, focusLost } from './hit-rider/rider-focus';
@@ -58,13 +59,13 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     );
   }
 
-  /** "Entendi" on what an area did: its button leaves with it, and the focus goes to the order. */
+  /** "Entendi" on what an area did: its button leaves with it, and the focus goes into the open tab. */
   protected dismissArea(): void {
     this.notices.dismissArea();
     afterNextRender(
       () => {
         if (focusLost(document)) {
-          this.focusOrder();
+          focusOpenTab(this.host.nativeElement);
         }
       },
       { injector: this.injector },

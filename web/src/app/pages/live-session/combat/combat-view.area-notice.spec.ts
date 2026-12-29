@@ -2,6 +2,7 @@
 import { ChangeDetectionStrategy, Component, TemplateRef, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { create } from '@bufbuild/protobuf';
+import { onTestFinished } from 'vitest';
 
 import {
   CombatantKind,
@@ -232,6 +233,9 @@ describe('the master reads what an area did at the change of turn (#1977)', () =
       const m = await mount(true, [], onMap('s2', 1), matches);
       const host = TestBed.createComponent(ChatHost);
       host.detectChanges();
+      // The second component takes the first one's element off the page: focus needs it back.
+      document.body.appendChild(m.el);
+      onTestFinished(() => m.el.remove());
       m.fixture.componentRef.setInput('chat', host.componentInstance.template());
       await settle(m.fixture);
       const open = () =>

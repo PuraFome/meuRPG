@@ -47,3 +47,28 @@ export class AreaTurnNotice {
   readonly lines = input.required<readonly LogLine[]>();
   readonly dismiss = output<void>();
 }
+
+/** After "Entendi": the focus goes to what the open tab shows, or else to the tab itself. No tab changes. */
+export function focusOpenTab(root: HTMLElement): void {
+  const shown = root.querySelectorAll<HTMLElement>(
+    '.phone__panel:not([hidden]), .tri__rail .rail__panel:not([hidden])',
+  );
+  for (const panel of shown) {
+    const stops = panel.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), [tabindex="0"]',
+    );
+    for (const stop of stops) {
+      if (!stop.closest('[hidden], [inert]')) {
+        stop.focus();
+        if (document.activeElement === stop) {
+          return;
+        }
+      }
+    }
+  }
+  root
+    .querySelector<HTMLElement>(
+      '.phone [role="tab"][aria-selected="true"], .tri__rail [role="tab"][aria-selected="true"]',
+    )
+    ?.focus();
+}
