@@ -37,7 +37,8 @@ import {
 } from '../../../../core/combat/ready-text';
 import type { CastChoice } from '../../../../core/combat/ready-choices';
 import { needsCondition } from '../../../../core/effects/condition-choice';
-import { ActionKey } from '../../../../core/connect/idempotency';
+import { ActionKey, answerLost } from '../../../../core/connect/idempotency';
+import { dropUnoffered, liveUntilSent } from '../../../../core/combat/live-distances';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
 import { ConditionPicker } from '../../casting/condition-picker/condition-picker';
@@ -50,24 +51,26 @@ export interface ReadySheetData {
   /** The readier: the player's character, or the combatant the master acts as. */
   readonly combatantId: string;
   readonly ownerLabel: string;
-  /** The turn as `GetTurnOptions` sends it: the attacks, the spells and the standard actions. */
-  readonly options: TurnOptions;
+  /** The turn as `GetTurnOptions` sends it now: the attacks, the spells and the standard actions. */
+  readonly options: () => TurnOptions;
+  /** Those options are being read again. */
+  readonly reading: () => boolean;
   /** The summary line of each spell, by key (`GetSpellDetails`); none while it is not read. */
   readonly summaries: ReadonlyMap<string, string>;
   /** The spells that ask an ability, creatures or a damage type when they are cast: the window sends none of them yet, so they stay off. */
   readonly choices: ReadonlyMap<string, CastChoice>;
   /** A combat with no map: no square to walk to. */
   readonly theatre: boolean;
-  /** The readier has no speed now. */
-  readonly noSpeed: boolean;
-  /** The metres the readied move may go: the speed now, in feet. */
-  readonly speedFt: number;
+  /** Whether the readier has no speed now, and the metres the readied move may go: the speed now, in feet. */
+  readonly speed: () => { readonly noSpeed: boolean; readonly speedFt: number };
   /** The spell the readier concentrates on now ("Névoa Obscurecente"), or `''`. */
   readonly concentrating: string;
   /** Everyone of the combat, to name in the trigger. */
   readonly combatants: readonly Combatant[];
   readonly state: CombatState;
 }
+
+const PICK_GONE = 'O que você escolheu não pode mais ser preparado. Escolha de novo.';
 
 /**
  * "Preparar uma ação" (#582, boards 582-01, 582-02 and 582-09): the sheet of the Ready action (`ActionOption.via_ready_action`),
@@ -92,30 +95,40 @@ export class ReadySheet {
   protected readonly max = READY_TRIGGER_MAX;
   protected readonly hint = TRIGGER_HINT;
 
-  protected readonly kinds = readyKinds(this.data.options, { theatre: this.data.theatre });
-  protected readonly moveText = readyMoveText(this.data.speedFt);
+  protected readonly busy = signal(false);
+  /** The call got no answer: the sheet stays as it was sent. */
+  private readonly lost = signal(false);
+  private readonly sent = computed(() => this.busy() || this.lost());
+  protected readonly reading = computed(() => !this.sent() && this.data.reading());
+  private readonly options = liveUntilSent(() => this.data.options(), this.sent);
+  private readonly speed = liveUntilSent(() => this.data.speed(), this.sent);
+  protected readonly kinds = computed(() =>
+    readyKinds(this.options(), { theatre: this.data.theatre }),
+  );
+  protected readonly moveText = computed(() => readyMoveText(this.speed().speedFt));
   /** The creatures the trigger may name: everyone in the fight but the readier and the fallen. */
   protected readonly targets = this.data.combatants
     .filter((c) => c.id !== this.data.combatantId && c.state !== CombatantState.DEFEATED)
     .map((c) => ({ id: c.id, label: c.label }));
 
-  protected readonly kind = signal<ReadyKind>(this.kinds.find((k) => !k.blocked)?.key ?? 'attack');
-  protected readonly key = signal('');
+  protected readonly kind = signal<ReadyKind>(
+    this.kinds().find((k) => !k.blocked)?.key ?? 'attack',
+  );
+  protected readonly key = signal<string | null>(null);
   protected readonly slotLevel = signal(0);
   protected readonly targetId = signal('');
   protected readonly triggerText = signal('');
   protected readonly touched = signal(false);
-  protected readonly busy = signal(false);
   protected readonly error = signal('');
 
   protected readonly rows = computed<readonly ReadyRow[]>(() => {
     switch (this.kind()) {
       case 'attack':
-        return readyAttackRows(this.data.options);
+        return readyAttackRows(this.options());
       case 'spell':
-        return readySpellRows(this.data.options, this.data.summaries, this.data.choices);
+        return readySpellRows(this.options(), this.data.summaries, this.data.choices);
       case 'other':
-        return readyOtherRows(this.data.options);
+        return readyOtherRows(this.options());
       default:
         return [];
     }
@@ -123,13 +136,13 @@ export class ReadySheet {
   protected readonly row = computed(() => this.rows().find((r) => r.id === this.key()));
   protected readonly conditionKey = signal('');
   protected readonly asksCondition = computed(
-    () => this.kind() === 'spell' && needsCondition(this.key()),
+    () => this.kind() === 'spell' && needsCondition(this.key() ?? ''),
   );
   protected readonly slots = computed(() =>
     this.kind() === 'spell' ? (this.row()?.slots ?? []) : [],
   );
   protected readonly kindBlocked = computed(
-    () => this.kinds.find((k) => k.key === this.kind())?.blocked ?? '',
+    () => this.kinds().find((k) => k.key === this.kind())?.blocked ?? '',
   );
   protected readonly listLabel = computed(() => {
     switch (this.kind()) {
@@ -144,7 +157,7 @@ export class ReadySheet {
   protected readonly trigger = computed(() => triggerState(this.triggerText(), this.touched()));
   private readonly pick = computed(() => ({
     kind: this.kind(),
-    key: this.key(),
+    key: this.key() ?? '',
     slotLevel: this.slotLevel(),
     targetId: this.targetId(),
     trigger: this.triggerText(),
@@ -166,15 +179,37 @@ export class ReadySheet {
   /** A request in the air: Esc and the backdrop do not close the sheet under it. */
   protected readonly lockWhileBusy = effect(() => this.sheet.lock(this.busy()));
   private readonly callKey = new ActionKey();
+  /** The line that says why "Preparar" is off. */
+  protected readonly describedBy = computed(() => {
+    if (this.reading()) {
+      return 'ready-reading';
+    }
+    if (this.kindBlocked()) {
+      return 'ready-kind-why';
+    }
+    return this.missing() && this.touched() ? 'ready-missing' : null;
+  });
 
   constructor() {
     this.fill();
+    const follows = () => !this.sent() && !this.reading();
+    const gone = () => this.error.set(PICK_GONE);
+    dropUnoffered(this.rows, this.key, follows, gone);
+    // The same for the slot level: one that can be spent no more goes, and no other is chosen for it.
+    effect(() => {
+      const level = this.slotLevel();
+      const row = this.row();
+      if (level > 0 && row && follows() && !row.slots.some((slot) => slot.level === level)) {
+        this.slotLevel.set(0);
+        gone();
+      }
+    });
   }
 
   /** The first card that can be held is chosen, as the board shows it, and its lowest slot. */
   private fill(): void {
     const first = this.rows().find((r) => !r.blocked);
-    this.key.set(first?.id ?? '');
+    this.key.set(first?.id ?? null);
     this.slotLevel.set(first?.slots[0]?.level ?? 0);
   }
 
@@ -205,7 +240,7 @@ export class ReadySheet {
 
   protected async ready(): Promise<void> {
     this.touched.set(true);
-    if (this.busy() || this.missing()) {
+    if (this.busy() || this.reading() || this.missing()) {
       return;
     }
     const args = {
@@ -218,11 +253,13 @@ export class ReadySheet {
     this.error.set('');
     try {
       const enc = await this.api.ready.readyAction(args, this.callKey.keyFor(args));
+      this.lost.set(false);
       this.callKey.renew();
       this.data.state.apply(enc);
       this.busy.set(false);
       this.sheet.close(true);
     } catch (err) {
+      this.lost.set(answerLost(err));
       this.error.set(this.refusal(err));
       this.busy.set(false);
     }

@@ -1,4 +1,9 @@
-import type { Combatant, Encounter } from '../../../../gen/meurpg/play/v1/combat_pb';
+import { create } from '@bufbuild/protobuf';
+import {
+  type Combatant,
+  type Encounter,
+  GetTurnOptionsResponseSchema,
+} from '../../../../gen/meurpg/play/v1/combat_pb';
 import { wallUnderDoor } from '../../../core/maps/door-paint';
 import type { DoorSquare } from '../../../core/maps/layers';
 import { openFamiliarEyes } from '../../../shared/familiar-eyes/familiar-eyes-sheet';
@@ -9,7 +14,7 @@ import { spellDetailsFromGen } from '../../../shared/spell-details/spell-details
 import { openWildShape } from '../../../shared/wild-shape/wild-shape-sheet';
 import { type DoorSheetData, openDoorSheet } from '../door-sheet/door-sheet';
 import { openTrapSearch } from '../traps/trap-search-sheet/trap-search-sheet';
-import { ActionEconomy } from '../../../../gen/meurpg/rules/v1/rules_pb';
+import { ActionEconomy, TurnOptionsSchema } from '../../../../gen/meurpg/rules/v1/rules_pb';
 import {
   TableActionSheet,
   type TableActionSheetData,
@@ -301,16 +306,19 @@ export class ActionSheets {
     if (!same()) {
       return;
     }
+    const live = liveOptionsOf(this.ctx, own.id, false);
+    const now = () => live() ?? create(GetTurnOptionsResponseSchema);
     const data: ReadySheetData = {
       campaignId: this.ctx.campaignId(),
       encounterId: e.id,
       combatantId: own.id,
       ownerLabel: own.label,
-      options: options.options,
+      options: () => now().options ?? create(TurnOptionsSchema),
+      reading: readingOptionsOf(this.ctx, own.id, false),
       summaries: new Map(),
       choices,
       theatre: this.ctx.theatre(),
-      ...readySpeed(own.speedFt, options),
+      speed: () => readySpeed(own.speedFt, now()),
       concentrating: own.concentrationSpell ? own.concentrationSpellNamePt : '',
       combatants: e.combatants,
       state: this.ctx.state(),

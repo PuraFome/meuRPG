@@ -99,9 +99,11 @@ describe('CombatView: Preparar (#582)', () => {
       combatantId: 't',
       ownerLabel: 'Toren',
       theatre: true,
+      concentrating: '',
+    });
+    expect((m.opened[0].config.data['speed'] as () => unknown)()).toEqual({
       noSpeed: false,
       speedFt: 30,
-      concentrating: '',
     });
     expect(
       (m.opened[0].config.data['combatants'] as { label: string }[]).map((c) => c.label),

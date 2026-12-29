@@ -2,6 +2,8 @@
   icon="alarm"
   title="Preparar uma ação"
   [subtitle]="data.ownerLabel + ' · fica guardada até o gatilho'"
+  [reading]="reading()"
+  readingId="ready-reading"
   [phone]="inSheet"
   (closed)="close()"
 >
@@ -16,8 +18,8 @@
       <div class="ready__col">
         <fieldset class="kinds">
           <legend class="ask">O que você prepara</legend>
-          <div class="kinds__grid" [class.kinds__grid--four]="kinds.length === 4">
-            @for (k of kinds; track k.key) {
+          <div class="kinds__grid" [class.kinds__grid--four]="kinds().length === 4">
+            @for (k of kinds(); track k.key) {
               <button
                 type="button"
                 class="kind"
@@ -44,7 +46,7 @@
         </fieldset>
         @if (kind() === 'move') {
           @if (!kindBlocked()) {
-            <p class="what" id="ready-move">{{ moveText }}</p>
+            <p class="what" id="ready-move">{{ moveText() }}</p>
           }
         } @else if (!kindBlocked()) {
           <app-resource-pick
@@ -130,9 +132,9 @@
         matButton="filled"
         type="button"
         class="pair__btn"
-        [disabled]="!!missing() || busy()"
+        [disabled]="!!missing() || reading() || busy()"
         disabledInteractive
-        [attr.aria-describedby]="kindBlocked() ? 'ready-kind-why' : missing() && touched() ? 'ready-missing' : null"
+        [attr.aria-describedby]="describedBy()"
         (click)="ready()"
       >
         <mat-icon aria-hidden="true">alarm</mat-icon>{{ busy() ? 'Preparando…' : doLabel() }}
