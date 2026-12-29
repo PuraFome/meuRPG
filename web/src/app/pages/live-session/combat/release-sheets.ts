@@ -12,7 +12,7 @@ import type { MasterAreaCastData } from './area-cast/master-area-cast-data';
 import { releaseCastData } from './cast-sheet/cast-release';
 import { opensOnMap, masterAreaFocus } from './cast-sheet/cast-sheet-data';
 import { CastSheet, type CastMapData, type CastSheetData } from './cast-sheet/cast-sheet';
-import type { CombatSheetsContext } from './combat-sheets-context';
+import { type CombatSheetsContext, sameFight } from './combat-sheets-context';
 import type { ReactionSheets } from './reaction-sheets';
 
 /** What it says when the map cannot be opened for the release. */
@@ -69,9 +69,13 @@ export class ReleaseSheets {
         (next) => this.ctx.state().apply(next),
       );
     }
+    const same = sameFight(this.ctx);
     try {
       // The held spell's targets come from the readier's own options, whoever releases it.
       const turn = await this.ctx.api.moves.turnOptions(this.ctx.campaignId(), e.id, w.reactorId);
+      if (!same()) {
+        return;
+      }
       const data = releaseCastData({
         campaignId: this.ctx.campaignId(),
         encounter: e,

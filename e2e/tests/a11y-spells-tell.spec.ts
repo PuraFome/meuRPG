@@ -4,7 +4,7 @@ import { test } from './diagnostics';
 import { expectScreenPasses } from './a11y-support';
 import { pickChoice } from './casting-support';
 import { openCombatPanel, openOrderRow } from './combat-layout';
-import { beginAttackCombatRPC, combatRPC, getEncounterRPC, passTurnsToAndWait, pensantusAttacks, tableForCombat, type CombatTable } from './combat-support';
+import { beginAttackCombatRPC, combatRPC, getEncounterRPC, passTurnsTo, passTurnsToAndWait, pensantusAttacks, tableForCombat, type CombatTable } from './combat-support';
 import { effectRow, effectsRPC } from './effects-support';
 import { endOpenSessionRPC, openSessionPage } from './live-session-support';
 import { waitForEncounterRevision } from './revision-support';
@@ -57,7 +57,7 @@ async function scanSheets(browser: Browser, colorScheme: 'light' | 'dark', width
 
 async function scanBreakFree(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
   const where = `(${colorScheme}, ${width}px)`;
-  const t = await moreZonesTable(browser, 'Acessibilidade soltar-se', [{ label: 'Druida', at: [3, 2], face: 20 }], { width, colorScheme });
+  const t = await moreZonesTable(browser, 'Acessibilidade soltar-se', [{ label: 'Druida', at: [3, 2], face: 20 }, { label: 'Mago', at: [12, 3], face: 19 }], { width, colorScheme });
   const { m, p, campaignId } = t;
   try {
     const me = (await getEncounterRPC(m, campaignId)).combatants.find((c) => c.label === 'Pensantus')!;
@@ -76,6 +76,15 @@ async function scanBreakFree(browser: Browser, colorScheme: 'light' | 'dark', wi
     await expectScreenPasses(p, `O cartão de quem está impedido, como se soltar ${where}`);
     await expect(zoneCard(m, 'Constrição · Druida')).toContainText('impedido; para se soltar');
     await expectScreenPasses(m, `A zona que impede, o mestre ${where}`);
+
+    // The next round, an area under the master's creature: what it did when the turn passed.
+    await passTurnsTo(m, campaignId, 'Pensantus');
+    await passTurnsTo(m, campaignId, 'Druida');
+    await castZoneRPC(m, t, t.id('Druida'), 'spell:grease', { col: 12, row: 3 }, 1);
+    await passTurnsToAndWait(m, campaignId, 'Mago', m);
+    await m.getByRole('button', { name: 'Próximo turno' }).click();
+    await expect(m.getByTestId('area-notice')).toContainText('Mago terminou o turno na Área Escorregadia');
+    await expectScreenPasses(m, `O que a área fez na troca de vez, o mestre ${where}`);
   } finally {
     await t.done();
   }
@@ -282,8 +291,7 @@ async function scanFearCreature(browser: Browser, colorScheme: 'light' | 'dark',
 }
 
 /**
- * Pensantus on (5, 7), frightened by the Capitão on (11, 5), so a step to the right is a step nearer. The fear comes before the
- * pages open the session: an attack's sheet keeps the options it opened with.
+ * Pensantus on (5, 7), frightened by the Capitão on (11, 5), so a step to the right is a step nearer.
  */
 const fearFight = async (m: Page, table: CombatTable) => {
   const enc = await beginAttackCombatRPC(m, table, { Pensantus: 20, 'Capitão Goblin': 15, 'Goblin 1': 5, 'Goblin 2': 4 }, { Pensantus: [5, 7], 'Capitão Goblin': [11, 5], 'Goblin 1': [9, 9], 'Goblin 2': [14, 10] });

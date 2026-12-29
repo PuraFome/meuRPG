@@ -5,7 +5,7 @@ import type { CuttingWordsAnswered } from '../../../gen/meurpg/play/v1/resources
 import { ActionKey, newKey } from '../connect/idempotency';
 import { type CuttingResultVm, isCuttingOffer, resultView } from './cutting-question';
 import type { CutAnswer } from './npc-check-client';
-import { type CutError, cutErrorOf } from './npc-check-errors';
+import { type CutError, cutErrorOf, outcomeLost } from './npc-check-errors';
 
 /** What the bard's question needs from the server. */
 export interface CutApi {
@@ -31,6 +31,8 @@ export class CuttingFlow {
   readonly busy = signal(false);
   readonly error = signal<CutError | null>(null);
   readonly result = signal<CuttingResultVm | null>(null);
+  /** A cut of the question on screen got no answer: it may have gone through, so nothing says that nothing was spent. */
+  readonly unsure = signal(false);
   private readonly done = new Set<string>();
   private readonly keys: ActionKey;
 
@@ -56,6 +58,7 @@ export class CuttingFlow {
         this.phase.set('asking');
         this.error.set(null);
         this.result.set(null);
+        this.unsure.set(false);
       }
       return;
     }
@@ -87,7 +90,10 @@ export class CuttingFlow {
       this.result.set(cut ? resultView(offer, read) : null);
       this.phase.set(cut ? 'result' : 'passed');
     } catch (err) {
-      const failure = cutErrorOf(err, cut);
+      const failure = cutErrorOf(err, cut, this.unsure());
+      if (cut && outcomeLost(err)) {
+        this.unsure.set(true);
+      }
       this.error.set(failure);
       if (failure.closed) {
         this.done.add(offer.holdId);
@@ -110,6 +116,7 @@ export class CuttingFlow {
     this.offer.set(null);
     this.result.set(null);
     this.error.set(null);
+    this.unsure.set(false);
     this.phase.set('asking');
   }
 }

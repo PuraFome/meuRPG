@@ -105,7 +105,7 @@ test('a folha lê as criaturas, mostra o erro com "Tentar de novo" e diz "Roland
   await withTable(browser, {}, (t) => loadingFlow(t, {}));
 });
 
-test('o corte que falha não gasta nada: "Cortando…" e "Não deu para cortar agora"', { tag: ['@MR-015'] }, async ({ browser }) => {
+test('o corte sem resposta deixa a pergunta aberta: "Cortando…" e "Não deu para saber se o corte foi feito"', { tag: ['@MR-015'] }, async ({ browser }) => {
   test.setTimeout(180_000);
   await withTable(browser, {}, (t) => cutFailureFlow(t, {}));
 });

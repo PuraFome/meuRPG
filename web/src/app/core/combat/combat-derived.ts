@@ -262,9 +262,13 @@ export function featureNote(name: string, resourceKey: string, frenzy: boolean):
 /**
  * The player character on turn who has not acted yet (Action, bonus action and movement all unspent; a reaction does not
  * count): "Próximo turno" asks before passing their turn. `''` for an NPC, a creature, one who acted, and a character at 0 hit
- * points: their death save is the whole turn, so once it is made (or while it is due) the turn passes without asking.
+ * points: their death save is the whole turn, so once it is made (or while it is due) the turn passes without asking. `''`
+ * for a surprised one too: they could not act.
  */
-export function unactedPlayerOnTurn(e: Encounter | null): string {
+export function unactedPlayerOnTurn(
+  e: Encounter | null,
+  surprised: (combatantId: string) => boolean = () => false,
+): string {
   const c = e?.combatants.find((x) => x.id === e.currentCombatantId);
   const idle =
     !!c &&
@@ -277,5 +281,5 @@ export function unactedPlayerOnTurn(e: Encounter | null): string {
     !c.actionUsed &&
     !c.bonusActionUsed &&
     c.movementUsedDft === 0;
-  return idle ? c.label : '';
+  return idle && !surprised(c.id) ? c.label : '';
 }

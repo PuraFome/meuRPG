@@ -147,6 +147,7 @@ export class NpcStandard {
   readonly memoryKey = input.required<string>();
   /** The card has no attack to show. */
   readonly noAttack = input(false);
+  /** The page's own call is in flight, or the turn's options are being read. */
   readonly turnBusy = input(false);
   /** "Ajudar" or "Esconder-se": the page opens the sheet, with the NPC as the actor. */
   readonly sheet = output<string>();

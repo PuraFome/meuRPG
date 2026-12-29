@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { Code, ConnectError } from '@connectrpc/connect';
 
 import { CharacterKind } from '../../../../gen/meurpg/characters/v1/characters_pb';
 import { Role } from '../../../../gen/meurpg/campaigns/v1/campaigns_pb';
@@ -196,6 +197,19 @@ describe('ConversationPanel', () => {
     retry.click();
     expect(api.sent).toHaveLength(2);
     expect(api.sent[1].idempotencyKey).toBe(api.sent[0].idempotencyKey);
+  });
+
+  it('puts a line refused for a lost sign-in back in the box, and says nothing of it (#1848)', async () => {
+    const { el, api, fixture } = await loaded();
+    const box = el.querySelector<HTMLTextAreaElement>('textarea')!;
+    box.value = 'Eu abro a porta devagar.';
+    box.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    el.querySelector('form')!.dispatchEvent(new Event('submit'));
+    api.failSend(new ConnectError('x', Code.Unauthenticated));
+    await settle(fixture, 2);
+    expect(box.value).toBe('Eu abro a porta devagar.');
+    expect(el.querySelector('app-pending-line')).toBeNull();
   });
 
   it('hides "Ouvir" while the voice is off and shows it when the server says it is on', async () => {

@@ -4828,6 +4828,8 @@ export const PlayService: GenService<{
    *   - `failed_precondition`: no open session (GameSessionBlocked,
    *     NO_OPEN_SESSION); EncounterBlocked: SUMMON_CHOICE_INVALID,
    *     NO_SLOT, SUMMON_IN_COMBAT.
+   *   - `failed_precondition` (CharacterBlocked): CREATURE_LIMIT and
+   *     SUMMON_LIVE_LIMIT. Nothing is spent and nothing is made.
    *
    * @generated from rpc meurpg.play.v1.PlayService.CastSummon
    */

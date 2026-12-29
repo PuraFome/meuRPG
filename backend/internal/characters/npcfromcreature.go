@@ -234,6 +234,10 @@ func basicAttackOf(a rules.Attack) (*charactersv1.BasicAttack, bool) {
 		Name: a.NamePT, AttackBonus: i32(a.AttackBonus), DamageDiceCount: i32(d.Count), DamageDiceSides: i32(d.Sides),
 		DamageBonus: i32(d.Bonus), DamageType: charactersv1.DamageType(dmg), RangeFt: i32(min(reach, maxRangeFt)),
 	}
+	// A thrown weapon stays with its one number: its long range is read from the stat block.
+	if !a.Melee && reach > meleeRangeFt {
+		at.LongRangeFt = i32(min(a.LongRangeFt, maxRangeFt))
+	}
 	if len([]rune(at.Name)) > maxAttackNameLength {
 		at.Name = string([]rune(at.Name)[:maxAttackNameLength])
 	}

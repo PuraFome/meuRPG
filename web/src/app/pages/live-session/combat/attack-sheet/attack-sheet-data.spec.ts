@@ -354,3 +354,35 @@ describe('attackSheetData: the damage of a creature that left the fight', () => 
     expect(attackAriaLabel(sword, false, wolf)).toBe('Atacar com Espada');
   });
 });
+
+describe('attackSheetData: a damage reopened after its attack was paid', () => {
+  const beams = create(AttackSchema, {
+    key: 'attack:sword',
+    namePt: 'Rajada',
+    kind: AttackKind.SPELL,
+    beams: 2,
+  });
+  const economy = (attacksLeft: number, beamsLeft: number) =>
+    turn({
+      options: create(TurnOptionsSchema, {
+        attacks: [{ attack: beams, beamsLeft }],
+        economy: { attacksLeft, attacksPerAction: 2 },
+      }),
+    });
+  const resume = { id: 'p', targetId: 'g', attackKey: 'attack:sword' } as unknown as PendingDamage;
+
+  it.each([
+    ['the first of two attacks', economy(1, 0), 2, 1],
+    ['the last one', economy(0, 0), 1, 1],
+    ['a beam with one to make', economy(0, 1), 1, 2],
+    ['the last beam', economy(0, 0), 1, 1],
+  ])('counts %s as it stood before it', (_, options, attacksLeft, beamsLeft) => {
+    const data = attackSheetData(request({ options, resume }));
+    expect(data).toMatchObject({ attacksLeft, beamsLeft });
+  });
+
+  it('counts an attack opened fresh as the options say', () => {
+    const data = attackSheetData(request({ options: economy(2, 2) }));
+    expect(data).toMatchObject({ attacksLeft: 2, beamsLeft: 2 });
+  });
+});

@@ -100,7 +100,7 @@ export class CreatureActions {
   readonly targetLists = input<readonly CreatureActionTargets[] | undefined>(undefined);
   /** The turn's options, for what took the action (a step of a Multiattack is no rule broken). */
   readonly turn = input<TurnOptions | undefined>(undefined);
-  /** The page's own call (the turn passing) is in flight. */
+  /** The page's own call (the turn passing) is in flight, or the turn's options are being read. */
   readonly turnBusy = input(false);
 
   /** The ids of the damage the last use opened (none once the turn moves on): the card leaves it out of its own list. */

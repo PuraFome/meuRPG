@@ -21,7 +21,7 @@
     @if (flow.phase() === 'skipped') {
       <div class="mr-notice mr-notice--neutral" role="alert">
         <mat-icon aria-hidden="true">info</mat-icon>
-        <p><strong>A pergunta foi encerrada.</strong> Nada foi gasto.</p>
+        <p><strong>A pergunta foi encerrada.</strong> {{ flow.unsure() ? '' : 'Nada foi gasto.' }}</p>
       </div>
     } @else if (flow.phase() === 'late') {
       <div class="mr-notice mr-notice--danger" role="alert">

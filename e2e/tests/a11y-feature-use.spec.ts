@@ -375,12 +375,14 @@ async function scanUseFeatureScreens(browser: Browser, colorScheme: 'light' | 'd
     await expect(mark.getByRole('button', { name: 'Usar no Capitão Goblin' })).toBeEnabled();
     await expectScreenPasses(p, `Usar característica, um alvo escolhido ${where}`);
 
-    // The captain left after it was picked: the server refuses and the sheet says who, keeping the choice.
+    // The captain left after it was picked: the sheet reads the reach again, says that the pick went, and offers another creature.
     await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: begun.id, combatantId: idOf('Capitão Goblin'), col: 19, row: 1 });
-    await mark.getByRole('button', { name: 'Usar no Capitão Goblin' }).click();
-    await expect(mark.getByText('saiu do alcance')).toBeVisible();
-    await expectScreenPasses(p, `Usar característica, a recusa do servidor ${where}`);
-    await shoot(p, 'usar-recusa');
+    await expect(mark.getByText('O alvo escolhido não pode mais ser escolhido. Escolha outro.')).toBeVisible();
+    await expect(mark.getByRole('radio', { name: /Capitão Goblin/ })).toBeDisabled();
+    await expect(mark.getByRole('radio', { checked: true })).toHaveCount(0);
+    await expect(mark.getByRole('button', { name: /^Usar/ })).toBeDisabled();
+    await expectScreenPasses(p, `Usar característica, o alvo escolhido saiu do alcance ${where}`);
+    await shoot(p, 'usar-alvo-saiu');
     await mark.locator('label', { hasText: 'Goblin 1' }).click();
     await mark.getByRole('button', { name: 'Usar no Goblin 1' }).click();
     await expect(mark).toHaveCount(0);

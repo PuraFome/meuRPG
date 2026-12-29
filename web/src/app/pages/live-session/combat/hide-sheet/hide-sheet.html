@@ -1,7 +1,9 @@
 <app-sheet-frame
   title="Esconder-se"
-  [subtitle]="subtitle"
+  [subtitle]="subtitle()"
   titleId="hide-t"
+  [reading]="reading()"
+  readingId="hide-reading"
   [phone]="inSheet"
   (closed)="close()"
 >
@@ -51,7 +53,7 @@
       <mat-icon aria-hidden="true">info</mat-icon>
       <p>O mestre confirma se há onde se esconder. {{ who }} não se esconde de quem {{ seen() }} vê claramente.</p>
     </div>
-    <p class="line">{{ checkOf }}: <b>{{ modifierText }}</b>.</p>
+    <p class="line">{{ checkOf }}: <b>{{ modifierText() }}</b>.</p>
     @if (held.offer(); as o) {
       <!-- The d20 is rolled and kept (a halfling's 1, a Bardic Inspiration die): the question comes before the attempt is made (SRD 5.1). -->
       <app-held-roll-prompt
@@ -65,13 +67,14 @@
       />
     } @else {
     <app-check-roll-form
-      [mode]="mode"
-      [notes]="notes"
-      [modifier]="modifier"
+      [mode]="mode()"
+      [notes]="notes()"
+      [modifier]="modifier()"
       [checkName]="checkName"
       [diceMode]="data.diceMode"
       [preference]="data.preference"
       [busy]="busy()"
+      [offBy]="reading() ? 'hide-reading' : ''"
       [favor]="fav"
       (roll)="roll($event)"
     />

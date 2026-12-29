@@ -1372,6 +1372,8 @@ type CombatServiceClient interface {
 	//     NO_SLOT (with min_level), NOT_PLACED and TARGET_OUT_OF_REACH (with
 	//     missing_ft; a player, also for a target marked `beyond_reach` where no grid says how far it
 	//     is), TARGET_DEFEATED and WRONG_DICE_MODE.
+	//   - `failed_precondition` (CharacterBlocked), for a spell that summons:
+	//     CREATURE_LIMIT and SUMMON_LIVE_LIMIT. Nothing is spent and nothing is made.
 	//
 	// The off-turn release of a readied spell (ReadyService.ReadyAction, kind SPELL): off the caster's turn, a
 	// cast of the spell its own open READIED window holds is the release, as the reaction. It is the way to
@@ -3989,6 +3991,8 @@ type CombatServiceHandler interface {
 	//     NO_SLOT (with min_level), NOT_PLACED and TARGET_OUT_OF_REACH (with
 	//     missing_ft; a player, also for a target marked `beyond_reach` where no grid says how far it
 	//     is), TARGET_DEFEATED and WRONG_DICE_MODE.
+	//   - `failed_precondition` (CharacterBlocked), for a spell that summons:
+	//     CREATURE_LIMIT and SUMMON_LIVE_LIMIT. Nothing is spent and nothing is made.
 	//
 	// The off-turn release of a readied spell (ReadyService.ReadyAction, kind SPELL): off the caster's turn, a
 	// cast of the spell its own open READIED window holds is the release, as the reaction. It is the way to

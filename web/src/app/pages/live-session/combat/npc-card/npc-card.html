@@ -29,6 +29,7 @@
   <app-rage-status class="card__rage" [subject]="subject()" [busy]="turnBusy()" (endRage)="endRage.emit(subject().id)" />
 
   @if (full()) {
+    @let words = reading() ? sayReading() : '';
     @let railed = this.railed();
     <!-- On a map the numbers stand above the attack; without one the attack comes first (RN-25), and they follow its result. -->
     @if (!theatre()) {
@@ -105,7 +106,8 @@
               hint="Digite o número do d20 (1 a 20)."
               totalNote="Total do ataque"
               [modifier]="attack()?.attackBonus ?? 0"
-              appLabel="Rolar ataque"
+              [appLabel]="(!typing() && words) || 'Rolar ataque'"
+              [submitWords]="words"
               [busy]="!canRoll()"
               [waiting]="dups.waits()"
               [describedBy]="rollNotes()"
@@ -122,8 +124,9 @@
               [combine]="mode.combine()"
               [modifier]="attack()?.attackBonus ?? 0"
               totalNote="Total do ataque"
-              appLabel="Rolar 2d20 no app"
+              [appLabel]="(!typing() && words) || 'Rolar 2d20 no app'"
               [hint]="pairHint()"
+              [confirmLabel]="words ? sayReading : null"
               [busy]="!canRoll()"
               [waiting]="dups.waits()"
               [describedBy]="rollNotes()"
@@ -137,6 +140,8 @@
         @if (rollWhy()) {
           <p class="offer__why" id="roll-why">{{ rollWhy() }}</p>
         }
+      } @else if (!options()) {
+        <p class="card__cap" role="status">{{ unread() ? 'Não deu para ler as opções.' : 'Lendo os ataques…' }}</p>
       } @else {
         <p class="card__cap">Este combatente não tem ataques na ficha. Use "Dano/Cura" na ordem para ajustar os PV.</p>
       }
@@ -169,7 +174,7 @@
           [theatre]="theatre()"
           [targetLists]="options()?.creatureActionTargets"
           [turn]="options()?.options"
-          [turnBusy]="turnBusy()"
+          [turnBusy]="turnBusy() || reading()"
           (damageOpened)="creatureDamageIds.set($event)"
           (pickArea)="creatureArea.emit($event)"
           (settledNote)="settledNote.emit()"
@@ -182,7 +187,7 @@
           [turn]="options()?.options"
           [memoryKey]="tabs.key()"
           [noAttack]="!attacks().length"
-          [turnBusy]="turnBusy()"
+          [turnBusy]="turnBusy() || reading()"
           (sheet)="standardSheet.emit($event)"
         />
       }

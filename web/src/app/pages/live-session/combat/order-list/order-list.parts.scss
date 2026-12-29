@@ -17,8 +17,8 @@
   text-overflow: ellipsis;
 }
 
-// A row with the mark has a line to spare, and one that waits for its initiative must be read whole: the leading part wraps instead of
-// ending in an ellipsis.
+// A row with the mark has a line to spare, and one that waits for its initiative or says "Surpreso" must be read whole: the leading
+// part wraps instead of ending in an ellipsis.
 .row__sub:has(.row__ready),
 .row__sub--wait {
   flex-wrap: wrap;

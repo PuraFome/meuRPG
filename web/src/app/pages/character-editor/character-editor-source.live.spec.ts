@@ -873,6 +873,7 @@ describe('a basic sheet through the editor', () => {
           damageBonus: 2,
           damageType: DamageType.PIERCING,
           rangeFt: 80,
+          longRangeFt: 320,
         },
       ],
     };
@@ -888,6 +889,7 @@ describe('a basic sheet through the editor', () => {
       damageBonus: 2,
       damageType: DamageType.PIERCING,
       rangeFt: 80,
+      longRangeFt: 320,
     });
     expect(init.initiativeBonus).toBe(2);
   });

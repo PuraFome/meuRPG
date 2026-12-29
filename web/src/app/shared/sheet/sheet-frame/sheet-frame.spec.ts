@@ -22,6 +22,15 @@ class SubHost {
   more = signal('');
 }
 
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [SheetFrame],
+  template: `<app-sheet-frame title="Teste" subtitle="Linha um" [reading]="reading()" readingId="r"><p>Corpo</p></app-sheet-frame>`,
+})
+class ReadingHost {
+  reading = signal('');
+}
+
 describe('SheetFrame', () => {
   const realResize = globalThis.ResizeObserver;
   const resizeCallbacks: (() => void)[] = [];
@@ -81,5 +90,22 @@ describe('SheetFrame', () => {
     expect(sub.querySelector('mat-icon')?.textContent?.trim()).toBe('handshake');
     expect(sub.querySelector('.frame__sub-more')?.textContent).toBe('a 1,5 m de você · Rodada 1');
     expect(sub.firstElementChild?.tagName).toBe('MAT-ICON');
+  });
+
+  it('says the options are read where the subtitle stands, which keeps its place', () => {
+    const fixture = TestBed.createComponent(ReadingHost);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const sub = el.querySelector('.frame__sub')!;
+    const status = el.querySelector('#r')!;
+    expect(status.getAttribute('role')).toBe('status');
+    expect(status.textContent!.trim()).toBe('');
+
+    fixture.componentInstance.reading.set('Lendo as suas opções…');
+    fixture.detectChanges();
+    expect(status.textContent).toContain('Lendo as suas opções…');
+    expect(el.querySelector('.frame__sub')).toBe(sub);
+    expect(sub.textContent?.trim()).toBe('Linha um');
+    expect(sub.classList).toContain('frame__sub--under');
   });
 });

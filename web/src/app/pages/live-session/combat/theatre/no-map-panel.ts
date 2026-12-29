@@ -76,7 +76,7 @@ export class NoMapPanel {
     <section class="panel" aria-labelledby="react-t">
       <div class="panel__head">
         <h2 class="panel__title panel__title--plain" id="react-t">Reação</h2>
-        <app-group-state [word]="used() ? 'Usada' : 'Disponível'" [used]="used()" />
+        <app-group-state [word]="surprised() ? 'Indisponível' : used() ? 'Usada' : 'Disponível'" [used]="used() || surprised()" />
       </div>
       <p class="panel__text">Se o mestre disser que um inimigo está saindo do seu alcance, a pergunta do ataque de oportunidade abre aqui.</p>
     </section>
@@ -85,4 +85,5 @@ export class NoMapPanel {
 })
 export class TheatreReaction {
   readonly used = input(false);
+  readonly surprised = input(false);
 }

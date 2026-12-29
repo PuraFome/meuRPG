@@ -1,6 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { Code, ConnectError } from '@connectrpc/connect';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
@@ -229,7 +230,9 @@ describe('AttackSheet: the distance of the target without a map', () => {
   });
 
   it('has no row and sends nothing on a reaction made by hand', async () => {
-    const s = setup({ asReaction: true });
+    // Five feet away: a reaction made by hand reaches it, so it can be picked.
+    const near = { ...target('g1', 'Goblin 1'), distanceFt: 5 };
+    const s = setup({ asReaction: true, targets: [near] });
     s.choose();
     expect(s.el.querySelector('app-distance-row [role="radio"]')).toBeNull();
     await s.roll();
@@ -325,15 +328,16 @@ describe('AttackSheet: an open sheet follows the marks', () => {
     expect(s.chosen()).toBe('checkLonge');
   });
 
-  it('sends a new key once the choice changes under a lost answer', async () => {
+  it('keeps what it sent under a lost answer, so sending it again is the same roll', async () => {
     const s = live();
     s.api.rollAttack.mockRejectedValue(new Error('lost'));
     s.el.querySelector('.sheet__body')!.scrollTo = () => undefined;
     await s.roll();
     await s.mark(true);
-    await s.roll('Rolar 2d20 no app');
+    expect(s.el.querySelector('app-multi-roll')).toBeNull();
+    await s.roll();
     const [first, second] = s.api.rollAttack.mock.calls;
-    expect(second[6]).not.toBe(first[6]);
+    expect(second[6]).toBe(first[6]);
   });
 
   it('takes back a waiting request when the pair is marked', async () => {
@@ -362,3 +366,120 @@ function pickMode(s: ReturnType<typeof setup>, mode: string): void {
   reason.dispatchEvent(new Event('input'));
   s.fixture.detectChanges();
 }
+
+describe('AttackSheet: a second tap on what took the list’s place', () => {
+  /** A click with its place in the gesture: 1 is a new tap, 2 the second one, 0 a key or a screen reader. */
+  const press = (s: ReturnType<typeof setup>, el: Element, detail: number) => {
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail }));
+    s.fixture.detectChanges();
+  };
+  /** A mouse or a finger on the row: the press, then the first click of the gesture. */
+  const tapTarget = (s: ReturnType<typeof setup>) => {
+    const row = s.el.querySelector('.target')!;
+    row.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    press(s, row, 1);
+  };
+  const far = (s: ReturnType<typeof setup>) =>
+    Array.from(s.el.querySelectorAll('app-distance-row [role="radio"]')).find((r) =>
+      flat(r).includes('Longe'),
+    )!;
+
+  it('presses nothing after a pointer pick', () => {
+    const s = setup();
+    tapTarget(s);
+    press(s, far(s), 2);
+    press(s, far(s), 3);
+    expect(s.chosen()).toBe('checkAo alcance');
+    press(s, s.button('Rolar no app'), 2);
+    expect(s.api.rollAttack).not.toHaveBeenCalled();
+  });
+
+  it('counts a key or a screen reader press at once', () => {
+    const s = setup();
+    tapTarget(s);
+    press(s, far(s), 0);
+    expect(s.chosen()).toBe('checkLonge');
+  });
+
+  it('counts every click once a new tap began', () => {
+    const s = setup();
+    tapTarget(s);
+    press(s, s.el.querySelector('.sheet__body')!, 1);
+    press(s, far(s), 2);
+    expect(s.chosen()).toBe('checkLonge');
+  });
+
+  it('holds nothing back after a pick by the keyboard', () => {
+    const s = setup();
+    s.choose();
+    press(s, far(s), 2);
+    expect(s.chosen()).toBe('checkLonge');
+  });
+
+  it('presses nothing outside the sheet’s body either: the head and the backdrop', () => {
+    const s = setup();
+    const backdrop = document.body.appendChild(document.createElement('div'));
+    const closed = vi.fn();
+    backdrop.addEventListener('click', closed);
+    tapTarget(s);
+    press(s, backdrop, 2);
+    expect(closed).not.toHaveBeenCalled();
+    s.fixture.destroy();
+    press(s, backdrop, 2);
+    expect(closed).toHaveBeenCalled();
+    backdrop.remove();
+  });
+
+  it('keeps no mouse pick from a press it held back', () => {
+    const s = setup();
+    tapTarget(s);
+    press(s, s.button('Trocar'), 1);
+    const row = s.el.querySelector('.target')!;
+    row.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    press(s, row, 2);
+    // A screen reader then clicks the radio alone: it chooses, and does not go on.
+    press(s, row.querySelector('input')!, 0);
+    expect(s.el.querySelector('.target')).not.toBeNull();
+  });
+});
+
+describe('AttackSheet: another request after a lost answer, with the list unchanged', () => {
+  // jsdom has no scrollTo: the sheet scrolls a refusal into view.
+  const scrollTo = Element.prototype.scrollTo;
+  beforeEach(() => (Element.prototype.scrollTo = () => undefined));
+  afterEach(() => (Element.prototype.scrollTo = scrollTo));
+
+  async function lost() {
+    const s = setup();
+    s.api.rollAttack.mockRejectedValue(new ConnectError('down', Code.Unavailable));
+    s.choose();
+    await s.roll();
+    return s;
+  }
+
+  it('sends another distance as another roll', async () => {
+    const s = await lost();
+    s.chip('Longe');
+    await s.roll('Rolar 2d20 no app');
+    const [first, other] = s.api.rollAttack.mock.calls;
+    expect(other[11]).toMatchObject({ distance: LONG });
+    expect(other[6]).not.toBe(first[6]);
+  });
+
+  it('sends another mode as another roll', async () => {
+    const s = await lost();
+    Array.from(s.el.querySelectorAll<HTMLElement>('app-roll-mode-picker .radio'))
+      .find((r) => flat(r).includes('Desvantagem'))!
+      .querySelector('input')!
+      .click();
+    s.fixture.detectChanges();
+    const reason = s.el.querySelector<HTMLInputElement>('.reason__field')!;
+    reason.value = 'está escuro';
+    reason.dispatchEvent(new Event('input'));
+    s.fixture.detectChanges();
+    await s.roll('Rolar 2d20 no app');
+    const [first, other] = s.api.rollAttack.mock.calls;
+    expect(other[9]).toMatchObject({ mode: RollMode.DISADVANTAGE });
+    expect(other[6]).not.toBe(first[6]);
+  });
+});

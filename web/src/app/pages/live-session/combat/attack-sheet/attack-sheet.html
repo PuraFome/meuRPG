@@ -5,7 +5,10 @@
   <div class="sheet__head">
     <div class="sheet__titles">
       <h2 class="sheet__title" id="sheet-t" tabindex="-1">{{ title() }}</h2>
-      <p class="sheet__sub">{{ subtitle() }}@if (marks() || bonus() > 0) { <span class="sheet__marks">@if (marks(); as m) {<app-weapon-tags [marks]="m" />}@if (bonus() > 0) {<app-bonus-chip [bonus]="bonus()" [words]="true" />}</span>}</p>
+      <div class="sheet__sub-box">
+      <p class="sheet__sub" [class.sheet__sub--under]="reading()">{{ subtitle() }}@if (marks() || bonus() > 0) { <span class="sheet__marks">@if (marks(); as m) {<app-weapon-tags [marks]="m" />}@if (bonus() > 0) {<app-bonus-chip [bonus]="bonus()" [words]="true" />}</span>}</p>
+      <app-options-reading [reading]="reading()" lineId="attack-reading" />
+      </div>
     </div>
     <button type="button" class="sheet__close" aria-label="Fechar" [disabled]="s.busy()" (click)="close()">
       <mat-icon aria-hidden="true">close</mat-icon>
@@ -28,7 +31,7 @@
       <p class="sheet__ask" id="target-label">{{ theatre() ? 'Escolha o alvo (quem você vê)' : 'Escolha o alvo (só quem você vê)' }}</p>
       <div class="targets" role="radiogroup" aria-labelledby="target-label" aria-describedby="attack-outside">
         @for (t of rows(); track t.id) {
-          <label class="target" [class.target--off]="t.blocked" (pointerdown)="pointed = true">
+          <label class="target" [class.target--off]="t.blocked" (pointerdown)="press.pointed = true">
             <input
               type="radio"
               class="mr-visually-hidden"
@@ -39,7 +42,7 @@
               [checked]="s.targetId() === t.id"
               (change)="pick(t.id)"
               (click)="clicked(t)"
-              (keydown)="pointed = false"
+              (keydown)="press.pointed = false"
               (keydown.enter)="pick(t.id); advance()"
             />
             <app-combatant-token [initial]="initial(t.label)" [npc]="npcTarget(t.id)" [creature]="creatureTarget(t.id)" [size]="30" />
@@ -108,7 +111,7 @@
           [busy]="s.busy()"
           (ask)="modes.ask()"
           (cancelAsk)="modes.cancel()"
-          [blocked]="far.blocked()"
+          [blocked]="rollBlocked()"
           [describedBy]="far.describedBy()"
         />
         @if (mode.criticalOnHit()) {
@@ -170,8 +173,8 @@
             [waiting]="dups.waits()"
             [leadIn]="dups.leadIn()"
             [busy]="s.busy()"
-            [blocked]="far.blocked()"
-            [describedBy]="(dups.describedBy() + ' ' + far.describedBy()).trim()"
+            [blocked]="rollBlocked()"
+            [describedBy]="rollDescribedBy()"
             [sticky]="true"
             [typedAtEnd]="s.far().distances.length > 0"
             [typeOutlined]="true"
@@ -194,8 +197,8 @@
             [appLabel]="trade.rollLabel(mode.rollMode()) ?? 'Rolar 2d20 no app'"
             [hint]="'Role os dois d20 e digite os dois números, na ordem em que saíram (1 a 20 cada). Conta o ' + (mode.combine() === 'lower' ? 'menor' : 'maior') + '.'"
             [busy]="s.busy()"
-            [blocked]="far.blocked()"
-            [describedBy]="(dups.describedBy() + ' ' + far.describedBy()).trim()"
+            [blocked]="rollBlocked()"
+            [describedBy]="rollDescribedBy()"
             [(typing)]="s.typing"
             (app)="rollAttack({ inApp: true })"
             (typed)="rollAttackPair($event)"

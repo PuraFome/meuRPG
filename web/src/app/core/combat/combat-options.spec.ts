@@ -11,6 +11,8 @@ import {
   VersatileGrip,
 } from '../../../gen/meurpg/rules/v1/rules_pb';
 import {
+  isMelee,
+  rangeText,
   attackDetail,
   versatileLine,
   throwLine,
@@ -137,6 +139,14 @@ describe('the line under an attack', () => {
     expect(plain(attackDetail(dagger, true))).toBe(
       '+4 para acertar · 1d4 + 2 perfurante · corpo a corpo, 1,5 m',
     );
+  });
+});
+
+describe('a melee attack with a reach', () => {
+  it('says the reach past 1,5 m, and is close as the server says', () => {
+    const halberd = create(AttackSchema, { attackBonus: 4, rangeFt: 10, melee: true });
+    expect(isMelee(halberd)).toBe(true);
+    expect(rangeText(halberd).replaceAll('\u00a0', ' ')).toBe('corpo a corpo, 3 m');
   });
 });
 

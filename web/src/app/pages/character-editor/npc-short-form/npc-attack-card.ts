@@ -12,7 +12,25 @@ import {
   damageTypeLabel,
   formatDamageDice,
 } from '../../../core/characters/character-labels';
-import { BasicAttackFormGroup, parseDice, parseSigned } from './basic-form';
+import { metersText } from '../../../core/units';
+import { BasicAttackFormGroup, distanceFeet, parseDice, parseSigned } from './basic-form';
+
+/** "150 pés." under a distance, or nothing while it is empty or unreadable. */
+function feetHint(text: string | undefined, tail: string): string {
+  const ft = distanceFeet(text ?? '');
+  return ft > 0 ? `${ft} pés${tail}.` : '';
+}
+
+/** What the sheet line says of the distances: "" for the 1,5 m melee attack. */
+function rangeSaid(rangeFt: number, longFt: number): string {
+  if (longFt > 0) {
+    return `, alcance ${metersText(rangeFt)}; até ${metersText(longFt)} com desvantagem`;
+  }
+  if (rangeFt === 0) return '';
+  return rangeFt <= 10
+    ? `, corpo a corpo, ${metersText(rangeFt)}`
+    : `, alcance ${metersText(rangeFt)}`;
+}
 
 /**
  * One attack of the NPC short form (E6-26): name, attack bonus, damage dice,
@@ -47,6 +65,15 @@ export class NpcAttackCard {
     { initialValue: {} as Partial<ReturnType<BasicAttackFormGroup['getRawValue']>> },
   );
 
+  protected readonly rangeHint = computed(() =>
+    this.value().rangeM?.trim()
+      ? feetHint(this.value().rangeM, '')
+      : 'Vazio: corpo a corpo de 1,5 m.',
+  );
+  protected readonly longRangeHint = computed(() =>
+    feetHint(this.value().longRangeM, ': até lá, com desvantagem'),
+  );
+
   /** "Cimitarra, +4 para acertar, 1d6 + 2 de dano cortante", or nothing
    * while a field is still invalid. */
   protected readonly summary = computed(() => {
@@ -54,13 +81,17 @@ export class NpcAttackCard {
     const dice = parseDice(v.dice ?? '');
     const attackBonus = parseSigned(v.attackBonus ?? '');
     const damageBonus = parseSigned(v.damageBonus ?? '');
-    if (!v.name?.trim() || !dice || attackBonus === null || damageBonus === null || !v.damageType) {
+    const rangeFt = distanceFeet(v.rangeM ?? '');
+    const longFt = distanceFeet(v.longRangeM ?? '');
+    const unread = !dice || attackBonus === null || damageBonus === null;
+    if (this.group().invalid || unread || !v.name?.trim() || !v.damageType) {
       return null;
     }
     const to = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
     return (
       `${v.name.trim()}, ${to(attackBonus)} para acertar, ` +
-      `${formatDamageDice(dice.count, dice.sides, damageBonus)} de dano ${damageTypeLabel(v.damageType)}`
+      `${formatDamageDice(dice.count, dice.sides, damageBonus)} de dano ${damageTypeLabel(v.damageType)}` +
+      rangeSaid(rangeFt, longFt)
     );
   });
 }

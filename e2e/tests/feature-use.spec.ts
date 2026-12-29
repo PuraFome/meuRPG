@@ -79,10 +79,10 @@ test('um jogador usa uma característica com alvo e o mestre usa uma com opção
 });
 
 /**
- * The server's refusal of a target (FEATURE_TARGET): the chosen goblin leaves the reach before the call, the sheet reads the sentence that names it,
- * keeps the choice, and a second pick goes through with the same sheet. Nothing is spent by the refused call.
+ * The chosen goblin leaves the reach while the sheet is open (#1774): the sheet follows the turn's options, so the goblin can no longer be picked,
+ * the sheet says so and chooses nobody in its place, and a second pick goes through with the same sheet. The use is spent once.
  */
-test('o servidor recusa um alvo que saiu do alcance e a folha deixa escolher outro', { tag: ['@MR-014', '@RN-19'] }, async ({ browser }) => {
+test('um alvo que saiu do alcance com a folha aberta deixa de ser oferecido, e a folha deixa escolher outro', { tag: ['@MR-014', '@RN-19'] }, async ({ browser }) => {
   test.setTimeout(240_000);
   const master = await newSignedInContext(browser, 'Mestre Teste', { viewport: { width: 1280, height: 900 } });
   const player = await newSignedInContext(browser, 'Jogador Teste', { viewport: { width: 1280, height: 900 } });
@@ -109,10 +109,10 @@ test('o servidor recusa um alvo que saiu do alcance e a folha deixa escolher out
 
     // The captain leaves the 9 m of the use after it was picked.
     await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: begun.id, combatantId: captain, col: 19, row: 1 });
-    await mark.getByRole('button', { name: 'Usar no Capitão Goblin' }).click();
-    const band = mark.locator('.mr-notice--danger');
-    await expect(band).toContainText('O Capitão Goblin saiu do alcance. Escolha outro alvo.');
-    await expect(mark.getByRole('radio', { name: /Capitão Goblin/ })).toBeChecked();
+    await expect(mark.getByText('O alvo escolhido não pode mais ser escolhido. Escolha outro.')).toBeVisible();
+    await expect(mark.getByRole('radio', { name: /Capitão Goblin/ })).toBeDisabled();
+    await expect(mark.getByRole('radio', { checked: true })).toHaveCount(0);
+    await expect(mark.getByRole('button', { name: /^Usar/ })).toBeDisabled();
     await expect(groups.getByText(/Uso de Marca de Teste/)).toHaveCount(0);
 
     // A second pick goes through, and the use is spent once.

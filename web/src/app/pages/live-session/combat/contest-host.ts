@@ -26,6 +26,7 @@ import { contestAsk, firstContestAsk } from '../../../core/combat/contest-ask';
 import { isSettled } from '../../../core/combat/contest-view';
 import { helpAllies, helpTargets } from '../../../core/combat/help-view';
 import { openContestAnswerSheet } from './contest-answer-sheet/contest-answer-sheet';
+import { liveOptionsOf, readingOptionsOf } from './combat-sheets-context';
 import { openContestSheet } from './contest-sheet/contest-sheet';
 import { openHelpSheet } from './help-sheet/help-sheet';
 import { openHideSheet } from './hide-sheet/hide-sheet';
@@ -43,6 +44,8 @@ export interface ContestHostDeps {
   readonly own: Signal<Combatant | null>;
   /** The player's `GetTurnOptions` (the special attacks, the contest facts of the turn). */
   readonly options: Signal<GetTurnOptionsResponse | null>;
+  /** What `liveOptionsOf` and `readingOptionsOf` read. */
+  readonly reads: Parameters<typeof readingOptionsOf>[0];
   readonly state: () => CombatState;
   readonly diceMode: () => DiceMode;
   readonly preference: () => DicePreference;
@@ -154,7 +157,8 @@ export class ContestHost {
       const attempt = this.contests.attempt(id);
       if (kind === 'hide' && attempt && attempt.status !== HideAttemptStatus.PENDING) {
         this.waiting.delete(key);
-        this.openHideAt(attempt.hiderId, attempt.id);
+        const creature = this.deps.reads.creatureOptions().has(attempt.hiderId);
+        this.openHideAt(attempt.hiderId, creature, attempt.id, '');
         return;
       }
     }
@@ -176,21 +180,28 @@ export class ContestHost {
   /** "Agarrar" or "Empurrar": the target, the roll and the wait. */
   openAttack(kind: ContestAttackOptionKind): void {
     const own = this.deps.own();
-    const option = this.deps.options()?.contestAttackOptions.find((o) => o.kind === kind);
     const e = this.deps.encounter();
-    if (!own || !option || !e) {
+    if (!own || !e) {
+      return;
+    }
+    const options = liveOptionsOf(this.deps.reads, own.id, false);
+    const reading = readingOptionsOf(this.deps.reads, own.id, false);
+    const find = () => options()?.contestAttackOptions.find((o) => o.kind === kind);
+    const option = find();
+    if (!option) {
       return;
     }
     const shove = kind === ContestAttackOptionKind.SHOVE;
-    const labelOf = (id: string) => e.combatants.find((c) => c.id === id)?.label ?? 'Alguém';
+    const labelOf = (id: string) =>
+      this.deps.encounter()?.combatants.find((c) => c.id === id)?.label ?? 'Alguém';
     // The target is tapped on the map first (C7-04); the sheet then opens with it chosen.
     const mapped = this.deps
       .target?.()
-      ?.contest(option, shove ? 'Empurrar' : 'Agarrar', labelOf, (target) =>
-        this.startContest(own.id, e.id, option, target),
+      ?.contest(find, reading, shove ? 'Empurrar' : 'Agarrar', labelOf, (target) =>
+        this.startContest(own.id, e.id, option.kind, find, reading, target),
       );
     if (!mapped) {
-      this.startContest(own.id, e.id, option, null);
+      this.startContest(own.id, e.id, option.kind, find, reading, null);
     }
   }
 
@@ -198,7 +209,9 @@ export class ContestHost {
   private startContest(
     initiatorId: string,
     encounterId: string,
-    option: ContestAttackOption,
+    kind: ContestAttackOptionKind,
+    find: () => ContestAttackOption | undefined,
+    reading: () => string,
     target: string | null,
   ): void {
     this.track(
@@ -208,10 +221,12 @@ export class ContestHost {
         initiatorId,
         master: this.deps.isMaster(),
         purpose:
-          option.kind === ContestAttackOptionKind.SHOVE
-            ? ContestPurpose.SHOVE
-            : ContestPurpose.GRAPPLE,
-        attack: target ? tappedFirst(option, target) : option,
+          kind === ContestAttackOptionKind.SHOVE ? ContestPurpose.SHOVE : ContestPurpose.GRAPPLE,
+        attack: () => {
+          const option = find();
+          return option && target ? tappedFirst(option, target) : option;
+        },
+        reading,
         ...(target ? { target } : {}),
         diceMode: this.deps.diceMode(),
         preference: this.deps.preference(),
@@ -225,9 +240,12 @@ export class ContestHost {
   /** "Escapar": the action, Atletismo or Acrobacia against whoever holds the character. */
   openEscape(): void {
     const own = this.deps.own();
-    const facts = this.deps.options()?.contestState;
     const e = this.deps.encounter();
-    if (!own || !facts || !e) {
+    if (!own || !e) {
+      return;
+    }
+    const options = liveOptionsOf(this.deps.reads, own.id, false);
+    if (!options()?.contestState) {
       return;
     }
     this.track(
@@ -236,8 +254,9 @@ export class ContestHost {
         encounterId: e.id,
         initiatorId: own.id,
         purpose: ContestPurpose.ESCAPE,
-        escape: facts.escapeOptions,
-        holderId: facts.grapplerId,
+        escape: () => options()?.contestState?.escapeOptions ?? [],
+        holderId: () => options()?.contestState?.grapplerId ?? '',
+        reading: readingOptionsOf(this.deps.reads, own.id, false),
         diceMode: this.deps.diceMode(),
         preference: this.deps.preference(),
         state: this.deps.state(),
@@ -264,6 +283,7 @@ export class ContestHost {
         encounterId: e.id,
         initiatorId,
         purpose,
+        reading: () => '',
         diceMode: this.deps.diceMode(),
         preference: this.deps.preference(),
         state: this.deps.state(),
@@ -307,39 +327,37 @@ export class ContestHost {
   openHide(actionKey: string): void {
     const own = this.deps.own();
     if (own) {
-      this.openHideAt(own.id, '', actionKey);
+      this.openHideAt(own.id, false, '', actionKey);
     }
   }
 
-  /** "Esconder" of one of the player's creatures, with the creature's own turn options. */
-  openHideFor(
-    combatantId: string,
-    actionKey: string,
-    options: GetTurnOptionsResponse | null,
-  ): void {
-    this.openHideAt(combatantId, '', actionKey, options);
+  /** "Esconder" of one of the player's creatures (with the creature's own turn options), or of the master's NPC. */
+  openHideFor(combatantId: string, actionKey: string, creature: boolean): void {
+    this.openHideAt(combatantId, creature, '', actionKey);
   }
 
   private openHideAt(
     combatantId: string,
+    creature: boolean,
     attemptId: string,
-    actionKey = '',
-    options: GetTurnOptionsResponse | null = this.deps.options(),
+    actionKey: string,
   ): void {
     const e = this.deps.encounter();
-    const facts = options?.contestState;
     if (!e) {
       return;
     }
-    const action = facts?.hideActions.find((a) => a.key === (actionKey || 'standard:hide'));
+    const options = liveOptionsOf(this.deps.reads, combatantId, creature);
+    const key = actionKey || 'standard:hide';
+    const spends = () => options()?.contestState?.hideActions.find((a) => a.key === key)?.economy;
     this.track(
       openHideSheet(this.deps.dialog, this.deps.bottomSheet, {
         campaignId: this.deps.campaignId(),
         encounterId: e.id,
         combatantId,
-        actionKey: actionKey || action?.key || 'standard:hide',
-        economy: action?.economy === ActionEconomy.BONUS_ACTION ? 'Ação bônus' : 'Ação',
-        option: facts?.hideOption,
+        actionKey: key,
+        economy: () => (spends() === ActionEconomy.BONUS_ACTION ? 'Ação bônus' : 'Ação'),
+        option: () => options()?.contestState?.hideOption,
+        reading: readingOptionsOf(this.deps.reads, combatantId, creature),
         diceMode: this.deps.diceMode(),
         preference: this.deps.preference(),
         state: this.deps.state(),
@@ -359,17 +377,18 @@ export class ContestHost {
   openHelp(): void {
     const own = this.deps.own();
     if (own) {
-      this.openHelpFor(own.id, this.deps.options());
+      this.openHelpFor(own.id, false);
     }
   }
 
   /** "Ajudar" of a combatant of the player's: the character, or a creature with its own turn options (a familiar can't
    * attack, but it can take the Help action: SRD 5.1, Find Familiar). */
-  openHelpFor(helperId: string, options: GetTurnOptionsResponse | null): void {
+  openHelpFor(helperId: string, creature: boolean): void {
     const e = this.deps.encounter();
     if (!e) {
       return;
     }
+    const options = liveOptionsOf(this.deps.reads, helperId, creature);
     this.track(
       openHelpSheet(this.deps.dialog, this.deps.bottomSheet, {
         campaignId: this.deps.campaignId(),
@@ -377,7 +396,8 @@ export class ContestHost {
         helperId,
         master: this.deps.isMaster(),
         allies: helpAllies(e, helperId),
-        targets: helpTargets(options, e, helperId),
+        targets: () => helpTargets(options(), this.deps.encounter() ?? e, helperId),
+        reading: readingOptionsOf(this.deps.reads, helperId, creature),
         state: this.deps.state(),
       }),
       () => undefined,

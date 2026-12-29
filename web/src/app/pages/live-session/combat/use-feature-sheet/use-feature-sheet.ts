@@ -17,7 +17,6 @@ import { reasonText } from '../../../../core/combat/combat-options';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import {
   asksTargets,
-  choiceComplete,
   featureRefusalText,
   leadOf,
   missingText,
@@ -27,6 +26,7 @@ import {
   useRows,
 } from '../../../../core/combat/feature-use';
 import { ActionKey } from '../../../../core/connect/idempotency';
+import { TARGET_GONE, sheetFollow } from '../../../../core/combat/live-distances';
 import type { ResourceUsageVm } from '../../../../core/play/resource-usage.types';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
@@ -42,10 +42,14 @@ export interface UseFeatureSheetData {
   /** The user: the player's character, or the one the master acts as. */
   readonly combatantId: string;
   readonly userLabel: string;
-  /** The action as `GetTurnOptions` sends it: its limits, its targets and its choices. */
+  /** The action as `GetTurnOptions` sent it when the sheet opened: its name, and whom it asks for. */
   readonly option: ActionOption;
+  /** The same action as the options have it now; `undefined` once they offer it no more. */
+  readonly current: () => ActionOption | undefined;
   /** The creatures the caller sees for this action, each with the reason it cannot be picked (`GetTurnOptionsResponse.feature_targets`). */
-  readonly targets: readonly ResourceTarget[];
+  readonly targets: () => readonly ResourceTarget[];
+  /** Why nothing is sent by those options now (they are being read again, or the turn passed), or `''`. */
+  readonly reading: () => string;
   /** The rest resource the use spends from, in the user's vitals, for its name. */
   readonly resource: ResourceUsageVm | undefined;
   /** The master acts: what is done is in the user's name, so the sheet asks to confirm even a use with nothing to choose. */
@@ -84,6 +88,8 @@ const ECONOMY_WORD: Readonly<Partial<Record<ActionEconomy, string>>> = {
       icon="auto_awesome"
       [title]="name()"
       [subtitle]="subtitle()"
+      [reading]="reading()"
+      readingId="use-reading"
       [phone]="inSheet"
       (closed)="close()"
     >
@@ -129,7 +135,7 @@ const ECONOMY_WORD: Readonly<Partial<Record<ActionEconomy, string>>> = {
         }
         @if (asksTargets) {
           <app-resource-pick
-            [label]="'Em quem · ' + limit"
+            [label]="'Em quem · ' + limit()"
             [rows]="rows()"
             [multi]="many"
             [picked]="targetIds()"
@@ -139,7 +145,7 @@ const ECONOMY_WORD: Readonly<Partial<Record<ActionEconomy, string>>> = {
           />
           @if (many) {
             <p class="small" role="status" aria-live="polite">
-              {{ targetIds().length }} de {{ data.option.targetMax }} {{ targetIds().length === 1 ? 'escolhido' : 'escolhidos' }}.
+              {{ targetIds().length }} de {{ option().targetMax }} {{ targetIds().length === 1 ? 'escolhido' : 'escolhidos' }}.
               @if (!data.master) {
                 Criaturas escondidas nunca aparecem aqui.
               }
@@ -172,9 +178,11 @@ const ECONOMY_WORD: Readonly<Partial<Record<ActionEconomy, string>>> = {
             matButton="filled"
             type="button"
             class="pair__btn"
-            [disabled]="!!missing() || busy()"
+            [disabled]="!!missing() || !!reading() || busy()"
             disabledInteractive
-            [attr.aria-describedby]="missing() ? 'use-missing' : null"
+            [attr.aria-describedby]="
+              [missing() ? 'use-missing' : '', reading() ? 'use-reading' : ''].join(' ').trim() || null
+            "
             (click)="use()"
           >
             {{ busy() ? 'Usando…' : overriding() && !warns() ? 'Usar mesmo assim' : doLabel() }}
@@ -192,43 +200,49 @@ export class UseFeatureSheet {
   protected readonly inSheet = this.sheet.inSheet;
 
   protected readonly name = computed(() => this.data.option.action?.namePt ?? '');
-  protected readonly choices = computed(() => this.data.option.choices);
+  protected readonly busy = signal(false);
+  private readonly follow = sheetFollow(this.busy, this.data.reading, () => false);
+  protected readonly reading = this.follow.reading;
+  private readonly current = this.follow.keep(this.data.current);
+  private readonly offered = this.follow.keep(this.data.targets);
+  protected readonly option = computed(() => this.current() ?? this.data.option);
+  protected readonly choices = computed(() => this.option().choices);
   /** The heading over the options: the feature's own question ("Qual forma"), else "Qual opção". */
-  protected readonly question = computed(() => this.data.option.useQuestionPt || 'Qual opção');
+  protected readonly question = computed(() => this.option().useQuestionPt || 'Qual opção');
   /** The master uses a feature whose part of the turn is spent: the server marked the row and lets the call through. */
   protected readonly overriding = computed(
-    () => this.data.master && this.data.option.masterMayOverride,
+    () => this.data.master && this.option().masterMayOverride,
   );
   /** The server warns about it (a part of the turn spent); what else the master may go past keeps its own words. */
   protected readonly warns = computed(
-    () => this.overriding() && warnsOnEconomy(this.data.option.reason),
+    () => this.overriding() && warnsOnEconomy(this.option().reason),
   );
   protected readonly overrideText = computed(() => {
     if (!this.overriding()) {
       return '';
     }
-    const why = reasonText(this.data.option.reason, true).replace(/\.$/, '');
+    const why = reasonText(this.option().reason, true).replace(/\.$/, '');
     const end = this.warns() ? 'O app avisa antes de usar.' : 'O mestre pode usar mesmo assim.';
     return `${why ? `${why}. ` : ''}${end}`;
   });
   protected readonly asksTargets = asksTargets(this.data.option);
   protected readonly many = this.data.option.targetMax > 1;
-  protected readonly limit = targetLimitText(this.data.option, 'head');
+  protected readonly limit = computed(() => targetLimitText(this.option(), 'head'));
   protected readonly subtitle = computed(() => {
-    const o = this.data.option;
+    const o = this.option();
     const word = ECONOMY_WORD[o.action?.economy ?? ActionEconomy.UNSPECIFIED] ?? '';
     return [word, useLine(o, this.data.resource)].filter(Boolean).join(' · ');
   });
   protected readonly gives = computed(() => {
-    const temp = this.data.option.action?.tempHp ?? 0;
+    const temp = this.option().action?.tempHp ?? 0;
     return temp > 0 ? `${this.data.userLabel} ganha ${temp} PV temporários.` : '';
   });
   protected readonly initial = computed(() => this.data.userLabel.slice(0, 1).toUpperCase());
 
   /** Once the most the use takes is chosen, the others are off (the count above says why); unchecking one frees them. */
   protected readonly rows = computed(() => {
-    const full = this.many && this.targetIds().length >= this.data.option.targetMax;
-    return useRows(this.data.targets, this.data.option).map((r) => ({
+    const full = this.many && this.targetIds().length >= this.option().targetMax;
+    return useRows(this.offered(), this.option()).map((r) => ({
       id: r.id,
       title: r.label,
       sub: r.sub,
@@ -242,23 +256,52 @@ export class UseFeatureSheet {
     targetIds: this.targetIds(),
     choice: this.choice(),
   }));
-  protected readonly missing = computed(() => missingText(this.data.option, this.picked()));
+  /** Why "Usar" is off: the feature itself cannot be used now, or the choice is not complete; `''` when it can. */
+  protected readonly missing = computed(() => {
+    const o = this.current();
+    if (!o) {
+      return this.reading() ? '' : 'Esta característica não pode mais ser usada.';
+    }
+    if (!o.enabled && !(this.data.master && o.masterMayOverride)) {
+      return `${reasonText(o.reason, this.data.master).replace(/\.$/, '')}.`;
+    }
+    return missingText(o, this.picked());
+  });
   protected readonly doLabel = computed(() =>
-    useButtonLabel(this.data.option, this.picked(), (id) => this.labelOf(id) ?? ''),
+    useButtonLabel(this.option(), this.picked(), (id) => this.labelOf(id) ?? ''),
   );
 
-  protected readonly busy = signal(false);
   /** A request in the air: Esc and the backdrop do not close the sheet under it. */
   protected readonly lockWhileBusy = effect(() => this.sheet.lock(this.busy()));
   protected readonly error = signal<{ readonly lead: string; readonly rest: string } | null>(null);
   private readonly key = new ActionKey();
   private readonly warning = inject(MasterWarning);
 
+  constructor() {
+    // A creature picked that the options offer no more goes, and no other is chosen for it.
+    effect(() => {
+      if (!this.follow.follows()) {
+        return;
+      }
+      const offered = new Set(
+        this.rows()
+          .filter((r) => !r.blocked)
+          .map((r) => r.id),
+      );
+      const picked = this.targetIds();
+      const kept = picked.filter((id) => offered.has(id));
+      if (kept.length < picked.length) {
+        this.targetIds.set(kept);
+        this.error.set({ lead: TARGET_GONE, rest: '' });
+      }
+    });
+  }
+
   /** The name of a creature of the list, or of the user. */
   private labelOf(id: string): string | undefined {
     return id === this.data.combatantId
       ? this.data.userLabel
-      : this.data.targets.find((t) => t.target?.combatantId === id)?.target?.label;
+      : this.offered().find((t) => t.target?.combatantId === id)?.target?.label;
   }
 
   protected pickChoice(key: string): void {
@@ -276,13 +319,13 @@ export class UseFeatureSheet {
     const now = this.targetIds();
     if (now.includes(id)) {
       this.targetIds.set(now.filter((t) => t !== id));
-    } else if (now.length < this.data.option.targetMax) {
+    } else if (now.length < this.option().targetMax) {
       this.targetIds.set([...now, id]);
     }
   }
 
   protected async use(): Promise<void> {
-    if (this.busy() || !choiceComplete(this.data.option, this.picked())) {
+    if (this.busy() || this.reading() || this.missing()) {
       return;
     }
     const args = {
@@ -301,15 +344,16 @@ export class UseFeatureSheet {
         this.key.keyFor(args),
         (confirmedRules, key) => this.api.features.useFeature({ ...args, confirmedRules }, key),
       );
+      this.follow.lost.set(false);
       if (res === RULE_CANCELLED) {
         this.busy.set(false);
         return;
       }
       this.key.renew();
       this.data.state.apply(res.encounter);
-      this.busy.set(false);
       this.sheet.close({ healed: res.healed, tempHp: res.tempHp });
     } catch (err) {
+      this.follow.failed(err);
       this.error.set(this.refusal(err));
       this.busy.set(false);
     }

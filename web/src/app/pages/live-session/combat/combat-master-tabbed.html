@@ -103,6 +103,7 @@
 <!-- While "Quem está na área" is open, its own foot takes this bar's place (the edit is on the "Turno" tab). -->
 @if (!(r.zoneFlow.editing() && layout().shownPhoneTab() === 'turn')) {
 <div class="phone__bar">
+  <app-area-turn-notice class="phone__area" [lines]="r.notices.areaLines()" (dismiss)="r.dismissArea()" />
   @if (r.targeting.mode.active() && r.acting()) {
     <!-- Choosing a target on the map for the character (C7-04): the bar takes the place of the turn's bar. -->
     <app-target-bar

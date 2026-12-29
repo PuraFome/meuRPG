@@ -99,10 +99,9 @@ describe('CombatView: Preparar (#582)', () => {
       combatantId: 't',
       ownerLabel: 'Toren',
       theatre: true,
-      noSpeed: false,
-      speedFt: 30,
       concentrating: '',
     });
+    expect((m.opened[0].config.data['speedFt'] as () => number)()).toBe(30);
     expect(
       (m.opened[0].config.data['combatants'] as { label: string }[]).map((c) => c.label),
     ).toEqual(['Toren', 'Zumbi 1']);

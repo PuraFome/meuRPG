@@ -15,6 +15,7 @@ import {
   CoverDegree,
   EncounterStatus,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
+import { turnOf } from '../../../core/combat/turn-options-state';
 import {
   type MineTab,
   actingTab,
@@ -165,7 +166,17 @@ export class CombatView extends CombatViewItemsDirective {
       // asked for again the moment the form changes, not when the next event of the combat arrives.
       // Drawing or stowing a shield or a weapon changes the grip of a versatile weapon, which the options carry: the gear is read too.
       void [who.wildShapeBeastKey, this.gearFlow.gear()];
-      untracked(() => void this.turn.load(this.api, campaignId, e.id, who.id, e.revision));
+      untracked(
+        () => void this.turn.load(this.api, campaignId, e.id, who.id, e.revision, turnOf(e)),
+      );
+    });
+    // Options that could not be read are asked again as soon as the live connection is back (the page bumps `logTick`).
+    effect(() => {
+      this.state().logTick();
+      untracked(() => {
+        this.turn.retry();
+        this.creatureOptions.retry();
+      });
     });
     // The log is read again on every `combat_log_changed` and after every
     // reconnection (the page bumps `logTick`).
@@ -181,11 +192,11 @@ export class CombatView extends CombatViewItemsDirective {
     });
     // The parts the master took out of a damage, read from the log: the reason of a part is not on the damage itself.
     // What a turn said is not carried into the next one.
-    let turnOf = '';
+    let shownOn = '';
     effect(() => {
       const id = this.encounter()?.currentCombatantId ?? '';
-      if (id !== turnOf) {
-        turnOf = id;
+      if (id !== shownOn) {
+        shownOn = id;
         untracked(() => {
           this.actionNote.set('');
           this.deaths.clearTurn();
@@ -270,6 +281,9 @@ export class CombatView extends CombatViewItemsDirective {
     inject(DestroyRef).onDestroy(() => {
       this.turnAlert.reset();
       this.held.dispose();
+      // Nothing is asked again once the page is gone.
+      this.turn.clear();
+      this.creatureOptions.clear();
     });
     // The tab follows the turn: when it comes to a group of the player's (the character or its creatures), the page shows it.
     let acting = '';
@@ -302,23 +316,27 @@ export class CombatView extends CombatViewItemsDirective {
         return;
       }
       void e.revision;
-      untracked(() => void this.creatureOptions.load(this.api, campaignId, e.id, ids, e.revision));
+      untracked(
+        () =>
+          void this.creatureOptions.load(this.api, campaignId, e.id, ids, e.revision, turnOf(e)),
+      );
     });
     // When the form ends without the druid asking (the beast fell to 0, the master ended it), the player is told, until they touch it:
     // the combat log's line says why and how much damage passed on (the server's number; nothing is worked out here). The lines that
     // were there when the combat was read are not news, so a reconnect or a re-read never repeats a notice.
     effect(() => {
-      const id = this.encounter()?.id ?? '';
+      const e = this.encounter();
+      const id = e?.id ?? '';
+      const master = this.isMaster();
       const own = this.own();
       const rounds = this.log.rounds();
       const loaded = this.log.loaded();
       untracked(() => {
-        this.notices.readForm(
-          id,
-          own?.id ?? '',
-          loaded,
-          rounds.flatMap((r) => r.entries),
-        );
+        const entries = rounds.flatMap((r) => r.entries);
+        this.notices.readForm(id, own?.id ?? '', loaded, entries);
+        if (master && e) {
+          this.notices.readArea(e, entries);
+        }
       });
     });
     // When the concentration that held creatures ends (a lost save, another spell, the master), the player is told too. It reads the

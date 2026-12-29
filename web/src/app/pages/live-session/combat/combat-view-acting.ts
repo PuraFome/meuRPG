@@ -3,6 +3,7 @@ import { computed, Directive } from '@angular/core';
 import { attacksLeftWords, stillToMakeWords } from '../../../core/combat/combat-options';
 import { isDead, isDown, isPlayer, soloTitle } from '../../../core/combat/combat-view';
 import { vitalsPool } from '../../../core/combat/form-pool';
+import type { MineTab } from '../../../core/combat/mine';
 import { moveLine } from '../../../core/combat/move-line';
 import { economyShapes } from '../../../shared/economy-shapes/economy-shapes';
 import { CombatViewDerivedDirective } from './combat-view-derived';
@@ -14,6 +15,12 @@ import { CombatViewDerivedDirective } from './combat-view-derived';
  */
 @Directive()
 export abstract class CombatViewActingDirective extends CombatViewDerivedDirective {
+  /** The attacks left in the routine of the one creature of a tab, for the end of its turn. */
+  protected creatureAttacksLeft(tab: MineTab): number {
+    const options = this.creatureOptions.data().get(tab.members[0].id);
+    return options?.options?.economy?.attacksLeft ?? 0;
+  }
+
   /** The beams and strikes still to make, said by both end buttons; from the same options as `attacksLeft`. */
   protected readonly stillToMake = computed(() =>
     stillToMakeWords(this.options()?.options?.attacks ?? []),
@@ -68,8 +75,10 @@ export abstract class CombatViewActingDirective extends CombatViewDerivedDirecti
     if (!c) {
       return [];
     }
-    const line = moveLine(c, this.contestFacts()?.grappled === true);
+    const surprised = this.contestFacts()?.surprised === true;
+    const line = moveLine(c, this.contestFacts()?.grappled === true, surprised);
     return economyShapes(c, {
+      surprised,
       attacksLeft: this.attacksLeft(),
       attacksPerAction: this.attacksPerAction(),
       moveText: line.canMove ? line.left : null,

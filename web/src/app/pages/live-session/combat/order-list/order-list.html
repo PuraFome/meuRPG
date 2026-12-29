@@ -17,6 +17,7 @@
               [current]="current(c)"
               [size]="36"
             />
+            <app-row-surprise [id]="c.id" />
             @if (pool(c)) {
               <span class="strip__bar" aria-hidden="true"><span class="row__fill" [style.width.%]="percent(c)"></span></span>
             }
@@ -129,7 +130,7 @@
             }
           </span>
           <span class="row__meta">
-            <span class="row__sub" [class.row__sub--wait]="waits(c)"><span class="row__lead">{{ compactSub(c, inGroup) }}<app-row-waiting [c]="c" [encounter]="encounter()" [lead]="compactSub(c, inGroup)" />@if (sumShield(c) !== 0) {{{ hasLead(c, inGroup) ? ' · ' : '' }}<b>CA {{ shieldSum(c.armorClass!, sumShield(c)) }}</b>}</span>@if (c.inSunlight && c.sunlightTrait !== NoSunTrait) {<span class="row__sun" data-testid="order-sun">{{ hasLead(c, inGroup) || sumShield(c) !== 0 ? ' · ' : '' }}Na luz do sol</span>}@if (holdsReadied(c)) {<span class="row__ready" data-testid="order-readied"><mat-icon aria-hidden="true">alarm</mat-icon>Preparada</span>}</span>
+            <span class="row__sub" [class.row__sub--wait]="wraps(c)"><span class="row__lead">{{ compactSub(c, inGroup) }}<app-row-waiting [c]="c" [encounter]="encounter()" [lead]="compactSub(c, inGroup)" />@if (sumShield(c) !== 0) {{{ hasLead(c, inGroup) ? ' · ' : '' }}<b>CA {{ shieldSum(c.armorClass!, sumShield(c)) }}</b>}</span>@if (c.inSunlight && c.sunlightTrait !== NoSunTrait) {<span class="row__sun" data-testid="order-sun">{{ hasLead(c, inGroup) || sumShield(c) !== 0 ? ' · ' : '' }}Na luz do sol</span>}@if (holdsReadied(c)) {<span class="row__ready" data-testid="order-readied"><mat-icon aria-hidden="true">alarm</mat-icon>Preparada</span>}</span>
           </span>
         </span>
         <span class="row__hp">

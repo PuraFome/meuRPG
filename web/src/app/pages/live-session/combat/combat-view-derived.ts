@@ -283,7 +283,7 @@ export abstract class CombatViewDerivedDirective extends CombatViewStateDirectiv
   /** The actions column is a rail: on the player's turn with its options, a creature's page, or off turn with a reaction to say, and with the conversation in it. */
   protected readonly railOn = computed(
     () =>
-      (this.myTurn() && !!this.options()) ||
+      (this.myTurn() && (!!this.options() || this.turn.awaiting() || this.turn.unread())) ||
       !!this.creatureTab() ||
       !!this.offRail() ||
       (this.laptop() && this.lateRoll()) ||
@@ -432,7 +432,7 @@ export abstract class CombatViewDerivedDirective extends CombatViewStateDirectiv
   );
   /** The characters at three failures: the master is asked to confirm each death (E6-30). */
   /** The player on turn who has not acted: "Próximo turno" asks before passing. */
-  protected readonly idleOnTurn = computed(() => unactedPlayerOnTurn(this.encounter()));
+  protected readonly idleOnTurn = computed(() => unactedPlayerOnTurn(this.encounter(), this.noAct));
   protected readonly dying = computed(() => (this.isMaster() ? dyingOf(this.encounter()) : []));
   /** The downed player characters whose death save is due this turn: the master rolls it when the player is away (RN-03). */
   protected readonly deathDue = computed(() =>

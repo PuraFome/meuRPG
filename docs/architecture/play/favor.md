@@ -40,6 +40,9 @@ A grant moves it once.
 A retry tells the hint again, from the stored event, and moves nothing.
 Of concurrent grants to the same character exactly one succeeds and the rest get `ALREADY_HAS`.
 
+When the answer to the master's grant is lost, the screen reads `GetFavor` and lets that read say what happened.
+A read that has the character says so, one that does not says the grant failed, and a failed read says it is not known.
+
 ## The pass
 
 A player passes the Inspiration only by asking, and the master answers ([RN-43](../../product/rules.md#rn-43-the-masters-inspiration)).

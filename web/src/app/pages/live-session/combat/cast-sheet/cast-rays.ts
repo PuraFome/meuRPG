@@ -36,6 +36,7 @@ import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
         [spellName]="spellName()"
         [confirmLabel]="confirmLabel()"
         [blocked]="blocked()"
+        [offBy]="offBy()"
         [busy]="busy()"
         [focusFirst]="asked"
         [asked]="refused()"
@@ -81,6 +82,8 @@ export class CastRays {
   readonly appLabel = input.required<string>();
   /** Why the typed rays cannot be sent yet. */
   readonly blocked = input.required<string>();
+  /** The id of a line elsewhere on the sheet that says why the typed rays are off now, or `''`. */
+  readonly offBy = input.required<string>();
   /** The cast still misses a choice: the app's button waits. */
   readonly notReady = input.required<boolean>();
   /** The ids of the notices the roll buttons are described by, or `''`. */

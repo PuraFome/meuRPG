@@ -36,7 +36,6 @@ import { HeldRollPrompt } from '../../../../shared/held-roll-prompt/held-roll-pr
 import { RollDieOffer } from '../../../../shared/roll-die-offer/roll-die-offer';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { OutsideRuleNote, RowReason } from '../../../../shared/rule-warning/outside-rule-note';
-import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
 import { ExtraDice } from '../../effects/extra-dice/extra-dice';
@@ -48,6 +47,7 @@ import { DuplicateDie } from '../duplicates/duplicate-die';
 import { DuplicatesState } from '../duplicates/duplicates-state';
 import { watchGroupSum } from './group-sum-follow';
 import { headingSubtitle, headingTitle } from './attack-heading';
+import { holdSecondTap } from './hold-second-tap';
 import { MultiRoll, type RollField } from '../../../../shared/multi-roll/multi-roll';
 import { SourceRows } from '../roll-mode/source-rows';
 import { RollModePicker } from '../roll-mode/roll-mode-picker';
@@ -62,18 +62,17 @@ import { AttackResult } from './attack-result';
 import { AttackFigure } from '../attack-figure/attack-figure';
 import { SheetFigure } from './attack-figure-state';
 import { watchLostFocus } from './second-refusal';
+import * as follow from './attack-reading';
 import { AttackRolls } from './attack-rolls';
 import type { AttackSheetData } from './attack-sheet-types';
 import {
   D20_PAIR_FIELDS,
-  sheetTargetRows,
   rangeTextOf,
   heldWait,
   outcomeOf,
   signedBonus,
   besideLine,
 } from './attack-sheet-view';
-import { spentOf } from './attack-spent';
 import { AttackState } from './attack-state';
 import { AttackSteps } from './attack-steps';
 import { askedDice } from './offer-dice';
@@ -83,6 +82,7 @@ import { PowerTradeOffer } from './power-trade-offer';
 import { type TypedExtra, extrasSum, typedExtrasOf, typedFormulaOf } from './typed-extras';
 import { waitingLinesOf } from './waiting-effects';
 import { SqueezedMark } from '../squeezed-mark/squeezed-mark';
+import { FightSheets } from '../../../../shared/sheet/fight-sheets';
 
 export type { AttackSheetData } from './attack-sheet-types';
 
@@ -125,6 +125,7 @@ export type { AttackSheetData } from './attack-sheet-types';
     RollModePicker,
     HeldRollPrompt,
     PowerTradeOffer,
+    follow.OptionsReading,
     RollPicker,
     SourceRows,
   ],
@@ -133,7 +134,7 @@ export type { AttackSheetData } from './attack-sheet-types';
 })
 export class AttackSheet {
   private readonly api = inject(CombatClient);
-  private readonly animator = inject(RollAnimator);
+  private readonly animator = inject(FightSheets).rollDice();
   private readonly resources = inject(ResourceClient);
   private readonly sheet = injectSheet<AttackSheetData, boolean>();
   protected readonly data = this.sheet.data;
@@ -168,7 +169,7 @@ export class AttackSheet {
     error: this.s.error,
   });
   protected readonly fav = attackFavor(
-    this.data,
+    this.s,
     () => this.mode,
     () => this.modes,
   );
@@ -200,7 +201,7 @@ export class AttackSheet {
   /** The target's duplicates (Reflexos): the notice, and the d20 typed before the attack's. */
   protected readonly dups = new DuplicatesState({
     target: () => this.s.targetId(),
-    row: () => this.data.targets.find((t) => t.combatantId === this.s.targetId()),
+    row: () => this.s.far().targets.find((t) => t.combatantId === this.s.targetId()),
     typing: () => this.s.typing() || !this.canApp,
     pair: () => this.mode.faceCount() === 2,
     alsoWaits: () => this.extrasPending(),
@@ -264,7 +265,11 @@ export class AttackSheet {
   protected readonly cantrip = takesWholeAction(this.attack);
   protected readonly rangeText = rangeTextOf(this.attack, this.thrown, this.opportunityReach);
   /** An opportunity attack reaches 5 ft, whatever range the weapon has when thrown. */
-  protected readonly rows = computed(() => sheetTargetRows(this.data, this.thrown, this.attack));
+  protected readonly rows = follow.rowsOf(this.s, this.thrown, this.attack);
+  /** The options are being read again: no roll is offered, and the sheet says why. An opportunity attack reads its offer, not them. */
+  protected readonly reading = follow.readingOf(this.s);
+  protected readonly rollBlocked = computed(() => this.far.blocked() || !!this.reading());
+  protected readonly rollDescribedBy = follow.rollLinesOf(this.dups, this.far, this.reading);
   protected readonly d20Fields: readonly RollField[] = D20_PAIR_FIELDS;
   protected readonly stepList = computed(() => steps(this.s.stage()));
   protected readonly target = computed(() => {
@@ -298,7 +303,7 @@ export class AttackSheet {
   protected readonly waiting = computed(() => awaitsReaction(this.s.pending()));
   /** What the attack spent: the reaction, one of Extra Attack's attacks (the
    * action stays open for the rest) or the action. */
-  protected readonly spent = computed(() => spentOf(this.data, this.name, this.cantrip));
+  protected readonly spent = follow.spentNow(this.s, this.name, this.cantrip);
   protected readonly again = computed(() => !!this.data.resume && !!this.dmg.awaited());
   protected readonly title = computed(() => headingTitle(this.heading()));
   protected readonly subtitle = computed(() => headingSubtitle(this.heading()));
@@ -338,6 +343,7 @@ export class AttackSheet {
     this.question.ask(this.data.held?.offer);
     watchGroupSum(s, this.api);
     watchLostFocus(s);
+    follow.watchTarget(s, this.target, this.reading, () => this.change());
     // The master answers the question for the roller: the sheet drops it (or shows the next one), so it never offers an answer that is no longer open.
     effect(() => {
       const me = this.data.state.encounter()?.combatants.find((c) => c.id === this.data.attackerId);
@@ -402,19 +408,20 @@ export class AttackSheet {
   }
 
   /** A mouse or a finger went down on a row of the list (and no key since): its click goes on to the roll. */
-  protected pointed = false;
+  protected readonly press = holdSecondTap(() => this.s.stage());
 
   /**
-   * The click on a row's radio (the one the browser re-sends from the label carries no `detail`, so the pointer press before it is
-   * what says a mouse or a touch chose it): choose the target and go on to the roll at once. A key (Space) only selects, and Enter
-   * goes on by its own handler. The handler returns nothing: one that returns `false` cancels the click.
+   * The click on a row's radio: choose the target and go on to the roll at once, when a mouse or a touch pressed the row. Its
+   * `detail` does not say so in every browser (the one re-sent from the label carries the tap's count in some, a script's none),
+   * so the pointer press before it does. A key (Space) only selects, and Enter goes on by its own handler. The handler returns
+   * nothing: one that returns `false` cancels the click.
    */
   protected clicked(row: { readonly id: string; readonly blocked?: string }): void {
-    if (this.pointed && !row.blocked) {
+    if (this.press.pointed && !row.blocked) {
       this.pick(row.id);
       this.advance();
     }
-    this.pointed = false;
+    this.press.pointed = false;
   }
 
   protected pick(id: string): void {
@@ -432,8 +439,7 @@ export class AttackSheet {
   }
 
   protected change(): void {
-    this.s.typing.set(false);
-    this.s.stage.set('target');
+    this.s.toTargets();
     this.modes.drop();
   }
 

@@ -1,3 +1,4 @@
+import { warnsOnEconomy } from '../../../../core/combat/master-warns';
 import type { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import type { ContestState } from '../../../../core/combat/contest-state';
@@ -42,14 +43,17 @@ export interface ContestSheetData {
   readonly encounterId: string;
   readonly initiatorId: string;
   readonly purpose: ContestPurpose;
-  /** A grapple or a shove: the targets and what the Strength (Athletics) check rolls (`contest_attack_options`). */
-  readonly attack?: ContestAttackOption;
+  /** A grapple or a shove: the targets and what the Strength (Athletics) check rolls (`contest_attack_options`), as the
+   * options have them now. */
+  readonly attack?: () => ContestAttackOption | undefined;
   /** The creature the player tapped on the map: the sheet opens with it chosen, warned or not. */
   readonly target?: string;
   /** An escape: what each of the two skills rolls (`contest_state.escape_options`). */
-  readonly escape?: readonly ContestSkillOption[];
+  readonly escape?: () => readonly ContestSkillOption[];
   /** An escape: who holds the player (`contest_state.grappler_id`), when they see that creature. */
-  readonly holderId?: string;
+  readonly holderId?: () => string;
+  /** Why nothing is sent by those options now (they are being read again, or the turn passed), or `''`. */
+  readonly reading: () => string;
   /** The master acts for the character: a target out of the rules stays pickable, and the server warns. */
   readonly master?: boolean;
   readonly diceMode: DiceMode;
@@ -155,6 +159,11 @@ export function whyOf(needsHand: boolean, free: boolean, hasTarget: boolean): st
     return 'Confirme que tem uma mão livre';
   }
   return hasTarget ? '' : 'Escolha o alvo';
+}
+
+/** The master's: only the turn's economy turns it off, so it is picked and the server warns. */
+export function maneuverWarned(o: ManeuverGrappleOption, master: boolean | undefined): boolean {
+  return !!master && !o.enabled && !o.noMeleeHit && warnsOnEconomy(o.reason);
 }
 
 /** What a maneuver says under its name: its die and uses, or why it is off. */

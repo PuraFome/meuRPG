@@ -101,7 +101,10 @@ describe('ReadySheet (#582)', () => {
   const readyAction = vi.fn();
   const close = vi.fn();
 
-  function render(over: Partial<ReadySheetData> = {}) {
+  function render({
+    options: turn = options(),
+    ...over
+  }: Partial<Omit<ReadySheetData, 'options'>> & { options?: ReturnType<typeof options> } = {}) {
     const state = new CombatState();
     state.apply(encounter());
     const data: ReadySheetData = {
@@ -109,12 +112,12 @@ describe('ReadySheet (#582)', () => {
       encounterId: 'enc',
       combatantId: 'tor',
       ownerLabel: 'Tor',
-      options: options(),
+      options: () => turn,
+      reading: () => '',
       summaries: new Map(),
       choices: new Map(),
       theatre: false,
-      noSpeed: false,
-      speedFt: 25,
+      speedFt: () => 25,
       concentrating: '',
       combatants,
       state,

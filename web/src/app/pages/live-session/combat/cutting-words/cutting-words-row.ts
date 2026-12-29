@@ -14,7 +14,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { MatBottomSheet } from '@angular/material/bottom-sheet';
+import { FightSheets } from '../../../../shared/sheet/fight-sheets';
 import { filter } from 'rxjs';
 
 import type { Combatant } from '../../../../../gen/meurpg/play/v1/combat_pb';
@@ -83,7 +83,7 @@ export class CuttingWordsRow {
   private readonly client = inject(CuttingWordsClient);
   private readonly reread = inject(CombatReread);
   private readonly overlay = inject(Overlay);
-  private readonly bottomSheet = inject(MatBottomSheet);
+  private readonly bottomSheet = inject(FightSheets).bottomSheet;
   private readonly injector = inject(Injector);
   private readonly phone = mediaQuery(PHONE_QUERY);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);

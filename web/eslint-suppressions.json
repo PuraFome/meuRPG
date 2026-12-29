@@ -24,11 +24,6 @@
       "count": 2
     }
   },
-  "src/app/core/combat/combat-options.ts": {
-    "@typescript-eslint/no-magic-numbers": {
-      "count": 2
-    }
-  },
   "src/app/core/combat/creature-names.ts": {
     "@typescript-eslint/no-magic-numbers": {
       "count": 1

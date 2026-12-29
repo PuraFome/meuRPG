@@ -5,6 +5,7 @@ import {
   ReadiedKind,
   ReadiedStatus,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
+import { Code, ConnectError } from '@connectrpc/connect';
 import { combatant, encounter, spellZone } from '../../../core/combat/combat-testing';
 import { settle } from '../../../../test-settle';
 import { PHONE_QUERY } from '../../../shared/map-view/media-query';
@@ -146,9 +147,13 @@ describe('CombatView: what stands under the creature’s card waits for the firs
     expect(t.off(FIRE)).toBe(false);
   });
 
-  it('is free when reading them fails', async () => {
+  it('stays off while the read fails, and is free when it is read at last', async () => {
     const t = await held();
     await t.fail();
+    expect(t.off(FIRE)).toBe(true);
+    t.state.logTick.update((n) => n + 1);
+    await settle(t.fixture, 2);
+    await t.answer();
     expect(t.off(FIRE)).toBe(false);
   });
 
@@ -161,4 +166,53 @@ describe('CombatView: what stands under the creature’s card waits for the firs
       expect(t.off(name)).toBe(false);
     },
   );
+});
+
+describe('CombatView: the player’s page while the options of a new turn come', () => {
+  it('keeps "Sua vez" and says it reads the attacks, showing none of the old ones', async () => {
+    const out: ((v: unknown) => void)[] = [];
+    const toren = combatant({
+      id: 't',
+      label: 'Toren',
+      kind: CombatantKind.PLAYER,
+      side: CombatantSide.PARTY,
+      mine: true,
+    });
+    const at = (turn: string, revision: number) =>
+      encounter({
+        revision,
+        currentCombatantId: turn,
+        combatants: [toren, combatant({ id: 'g', label: 'Goblin' })],
+      });
+    const m = mountCombatView({
+      enc: at('g', 1),
+      api: { turnOptions: () => new Promise((resolve) => out.push(resolve)) },
+    });
+    await settle(m.fixture, 2);
+    out.shift()!({ attackTargets: [], spellTargets: [], pendingDamages: [] });
+    await settle(m.fixture, 2);
+    m.state.apply(at('t', 2));
+    await settle(m.fixture, 2);
+    expect(m.el.textContent).toContain('Sua vez');
+    expect(m.el.textContent).toContain('Lendo as suas opções…');
+  });
+
+  it('says it could not read them, never that it is reading, after a refused read', async () => {
+    const toren = combatant({
+      id: 't',
+      label: 'Toren',
+      kind: CombatantKind.PLAYER,
+      side: CombatantSide.PARTY,
+      mine: true,
+    });
+    const m = mountCombatView({
+      enc: encounter({ revision: 1, currentCombatantId: 't', combatants: [toren] }),
+      api: {
+        turnOptions: () => Promise.reject(new ConnectError('no', Code.NotFound)),
+      },
+    });
+    await settle(m.fixture, 2);
+    expect(m.el.textContent).toContain('Não deu para ler as opções.');
+    expect(m.el.textContent).not.toContain('Lendo as suas opções…');
+  });
 });

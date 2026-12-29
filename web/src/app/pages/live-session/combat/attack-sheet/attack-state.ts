@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf';
-import { type Signal, type WritableSignal, computed, signal } from '@angular/core';
+import { type Signal, type WritableSignal, computed, linkedSignal, signal } from '@angular/core';
 
 import {
   type AttackDistance,
@@ -9,11 +9,11 @@ import {
   PendingDamageStatus,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { AttackStage } from '../../../../core/combat/attack-flow';
-import { type DistanceList, followDistances } from '../../../../core/combat/live-distances';
+import type { DistanceList } from '../../../../core/combat/live-distances';
 import type { ExtraPick } from '../../../../core/combat/damage-parts';
 import { SecondChoice, secondWords } from '../../../../core/combat/second-creature';
 import { asksLucky } from '../../../../core/held-rolls/held-roll-offer';
-import type { AttackSheetData } from './attack-sheet-types';
+import type { AttackSheetData, LiveAttack } from './attack-sheet-types';
 import { followLegendary } from './legendary-live';
 
 /** Where the sheet opens: at the held roll's question, at the damage never rolled, at the roll of an opportunity attack
@@ -26,6 +26,27 @@ function initialStage(data: AttackSheetData): AttackStage {
     return 'damage';
   }
   return data.opportunity || data.target ? 'roll' : 'target';
+}
+
+/**
+ * The attack as the fight has it now: the options' own list, so a target out of it is gone. A legendary attack's creature
+ * is not the one those options are of: without a map its sheet reads that creature's own, and on a map it keeps the list it
+ * opened with.
+ */
+function followAttack(
+  stage: Signal<AttackStage>,
+  sent: Signal<boolean>,
+  data: AttackSheetData,
+): Signal<LiveAttack> {
+  const copy: DistanceList = { targets: data.targets, distances: data.distances ?? [] };
+  const { live } = followLegendary(data);
+  return linkedSignal<{ now: LiveAttack | null | undefined; open: boolean }, LiveAttack>({
+    source: () => ({
+      now: live?.(),
+      open: !sent() && (stage() === 'target' || stage() === 'roll'),
+    }),
+    computation: ({ now, open }, previous) => (open && now ? now : (previous?.value ?? copy)),
+  });
 }
 
 const NO_PARTS: PendingDamage['parts'] = [];
@@ -44,8 +65,10 @@ export class AttackState {
   readonly targetId: WritableSignal<string | null>;
   /** Without a map: the distance picked for the chosen target; `null` follows the one it opens on. */
   readonly distance = signal<AttackDistance | null>(null);
-  /** The targets and the distances that may be said, as the fight has them now. */
-  readonly far: Signal<DistanceList>;
+  /** A roll went out and was not refused: the server may have made it, so the sheet follows nothing. */
+  readonly sent = signal(false);
+  /** The targets, the distances that may be said and the counts, as the fight has them now; once sent, as they were. */
+  readonly far: Signal<LiveAttack>;
   readonly typing = signal(false);
   /** Without a map: the attack put the two beside each other. */
   readonly nowBeside = signal(false);
@@ -55,6 +78,13 @@ export class AttackState {
   readonly lostFocus = signal(false);
   /** The refusal of two checks that spend one pool with a use for one: drawn under the checks, not at the top of the sheet. */
   readonly poolNotice = signal('');
+
+  /** Back to the list of targets: the next roll is another one, made with the list as it is now. */
+  toTargets(): void {
+    this.typing.set(false);
+    this.sent.set(false);
+    this.stage.set('target');
+  }
 
   /** Neither refusal holds any more (a check or the target changed). */
   clearRefusals(): void {
@@ -111,10 +141,7 @@ export class AttackState {
         : null,
     );
     this.pending = signal(data.resume?.pending ?? null);
-    this.far = followDistances(
-      { targets: data.targets, distances: data.distances ?? [] },
-      followLegendary(data).live,
-    );
+    this.far = followAttack(this.stage, this.sent, data);
     this.second = new SecondChoice(
       this.pending,
       computed(() => data.state.encounter()),

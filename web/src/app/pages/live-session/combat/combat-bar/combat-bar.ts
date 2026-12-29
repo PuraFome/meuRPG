@@ -32,6 +32,7 @@ import { PHONE_QUERY, mediaQuery } from '../../../../shared/map-view/media-query
 import { TheatrePill } from '../theatre/theatre-pill';
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
 import { waitIcon } from '../../../../core/combat/readied-wait';
+import { MasterHides } from '../contest-master/master-hides';
 
 /**
  * The master's combat bar (E6-04, E6-11, E6-12, E6-16): which combat, whose
@@ -86,8 +87,11 @@ export class CombatBar {
     this.actingFor() ? `Encerrar o turno de ${this.actingFor()}` : 'Próximo turno',
   );
   /** The player character on turn who has not acted: passing their turn asks first (never while the master acts for one). */
+  private readonly hides = inject(MasterHides);
   protected readonly idle = computed(() =>
-    this.actingFor() ? '' : unactedPlayerOnTurn(this.encounter()),
+    this.actingFor()
+      ? ''
+      : unactedPlayerOnTurn(this.encounter(), (id) => this.hides.isSurprised(id)),
   );
   /** The combat is played without a map (RN-25): the pill says it, and the end of the combat leaves no tokens behind. */
   readonly theatre = input(false);

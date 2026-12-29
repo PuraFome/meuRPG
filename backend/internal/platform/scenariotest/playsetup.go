@@ -74,7 +74,7 @@ type BasicCreature struct {
 	Attacks         []BasicAttack `json:"attacks"`
 }
 
-// BasicAttack is an attack of a basic creature; all six fields are required.
+// BasicAttack is an attack of a basic creature; all six fields are required, and long_range_ft is optional.
 type BasicAttack struct {
 	Name        string `json:"name"`
 	Bonus       int    `json:"bonus"`
@@ -82,6 +82,7 @@ type BasicAttack struct {
 	DamageBonus int    `json:"damage_bonus"`
 	Type        string `json:"type"`
 	RangeFt     int    `json:"range_ft"`
+	LongRangeFt int    `json:"long_range_ft"`
 }
 
 // requireKeys fails when the object lacks one of the keys.
@@ -445,7 +446,7 @@ func (b BasicCreature) validate() error {
 func (a BasicAttack) validate() error {
 	err := errors.Join(
 		inRange("bonus", a.Bonus, -10, 20), inRange("damage_bonus", a.DamageBonus, -20, 40),
-		inRange("range_ft", a.RangeFt, 0, 600), oneOf("type", a.Type, playDamageTypes), checkDice(a.Dice),
+		inRange("range_ft", a.RangeFt, 0, 600), inRange("long_range_ft", a.LongRangeFt, 0, 600), oneOf("type", a.Type, playDamageTypes), checkDice(a.Dice),
 	)
 	if a.Name == "" {
 		err = errors.Join(err, errors.New("no name"))

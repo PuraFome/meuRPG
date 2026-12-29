@@ -3,6 +3,7 @@ import { create } from '@bufbuild/protobuf';
 import { TestBed } from '@angular/core/testing';
 
 import { CombatantKind, CreatureAttack } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { ContestTurnStateSchema } from '../../../../../gen/meurpg/play/v1/contest_types_pb';
 import {
   ActionEconomy,
   AttackKind,
@@ -192,6 +193,17 @@ describe('CreatureBlock: a creature its owner commands (#874)', () => {
       expect(row.querySelector('button')!.getAttribute('aria-disabled')).toBe('true');
     }
     expect(el.querySelector('.go')!.getAttribute('aria-disabled')).not.toBe('true');
+  });
+
+  it('surprised: "Mover" says so, and no row points at a line that is not there (#1901)', () => {
+    const contestState = create(ContestTurnStateSchema, { surprised: true });
+    const { el } = commanded({}, { options: { ...(opts() as object), contestState } });
+    const ids = [...el.querySelectorAll('[aria-describedby]')].flatMap((e) =>
+      e.getAttribute('aria-describedby')!.split(' '),
+    );
+    expect(ids.filter((id) => !el.querySelector(`[id="${id}"]`))).toEqual([]);
+    const move = el.querySelector('.go')!.getAttribute('aria-describedby');
+    expect(flatText(el.querySelector(`[id="${move}"]`))).toContain('Indisponível: Surpresa.');
   });
 
   it('a multi-attack keeps the next row on after the first, as the server says', () => {

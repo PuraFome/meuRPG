@@ -109,6 +109,17 @@ describe('CombatState', () => {
     expect(state.encounter()?.id).toBe('new');
   });
 
+  it('drops an answer about a fight that is no longer the one on screen (#2012)', () => {
+    const state = new CombatState();
+    state.apply(encounter({ id: 'one', revision: 3 }));
+    state.applyRead(state.beginRead(), encounter({ id: 'two', revision: 1 }));
+    state.apply(encounter({ id: 'one', revision: 9 }));
+    expect(state.encounter()?.id).toBe('two');
+    // A read is the server's word: it may bring the first one back.
+    state.applyRead(state.beginRead(), encounter({ id: 'one', revision: 9 }));
+    expect(state.encounter()?.id).toBe('one');
+  });
+
   it('applies turn_changed in place', () => {
     const state = new CombatState();
     state.apply(encounter({ combatants: two, currentCombatantId: 'a' }));

@@ -541,6 +541,11 @@ async function scanXpScreens(browser: Browser, colorScheme: 'light' | 'dark', wi
     await m.getByLabel('XP ao derrotar').fill('0');
     await expect(m.getByRole('button', { name: 'Usar 50 XP' })).toBeVisible();
     await expectScreenPasses(m, `NPC curto, XP zero com Usar ${where}`);
+    await m.getByRole('button', { name: 'Adicionar ataque' }).click();
+    await m.getByLabel('Distância normal').fill('45');
+    await m.getByLabel('Distância longa').fill('18');
+    await m.getByLabel('Nome do ataque').fill('Arco longo');
+    await expectScreenPasses(m, `NPC curto, ataque com a distância longa recusada ${where}`);
     await leaveAnyway(m, () => open(m, `/campaigns/${campaignId}/characters/${npc}/edit`));
     await expect(m.getByLabel('XP ao derrotar')).toHaveValue('200');
     await expectScreenPasses(m, `Inimigo, ND e XP no passo Básico ${where}`);

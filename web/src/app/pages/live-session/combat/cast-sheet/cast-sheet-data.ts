@@ -56,6 +56,8 @@ export interface CastSheetRequest {
   readonly map: CastMapData | null;
   /** The options as they are now: an open sheet follows who is beside whom. */
   readonly live?: () => GetTurnOptionsResponse | null | undefined;
+  /** Why nothing is sent by those options now (they are being read again, or the turn passed), or `''`. */
+  readonly reading?: () => string;
   /** The combat has no grid (theatre of the mind), as the server decides it; the sheet asks about the range then (#1475). */
   readonly theatre?: boolean;
 }
@@ -161,16 +163,17 @@ function spellTargetsOf(req: CastSheetRequest, turn: SpellTurnOptions): SpellTar
     : turn.spellTargets.find((t) => t.spellKey === key);
 }
 
-/** The spell's list in the live options, for a sheet that asks how far. */
+/** The spell's list in the live options, which an open sheet follows. */
 function liveOf(
   req: CastSheetRequest,
   targets: SpellTargets | undefined,
-): Pick<CastSheetData, 'liveTargets'> {
-  const { live } = req;
-  if (!live || !targets?.distances?.length) {
+): Pick<CastSheetData, 'liveTargets' | 'reading'> {
+  const { live, reading } = req;
+  if (!live || !targets) {
     return {};
   }
   return {
+    reading,
     liveTargets: () => {
       const turn = live();
       return turn?.options ? spellTargetsOf(req, { ...turn, options: turn.options }) : undefined;

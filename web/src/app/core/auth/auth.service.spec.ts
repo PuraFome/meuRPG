@@ -165,6 +165,28 @@ describe('AuthService', () => {
     expect(service.state()).toEqual({ status: 'unavailable' });
   });
 
+  it('stays signed-out when a later GetMe fails for another reason, until one says who is signed in', async () => {
+    let answer: () => Promise<unknown> = () =>
+      Promise.reject(new ConnectError('down', Code.Unavailable));
+    const service = createService({
+      unary: (method) => answer().then((message) => ({ stream: false, method, message })) as never,
+      stream(): never {
+        throw new Error('IdentityService has no streaming RPCs');
+      },
+    });
+    const inFlight = service.refresh();
+    service.noteSignedOut();
+    await inFlight;
+    expect(service.state()).toEqual({ status: 'signed-out' });
+
+    await service.refresh();
+    expect(service.state()).toEqual({ status: 'signed-out' });
+
+    answer = () => Promise.resolve(create(GetMeResponseSchema, { user: { id: 'user-1' } }));
+    await service.refresh();
+    expect(service.state()).toMatchObject({ status: 'signed-in', user: { id: 'user-1' } });
+  });
+
   describe('signIn', () => {
     let assign: ReturnType<typeof vi.fn>;
 

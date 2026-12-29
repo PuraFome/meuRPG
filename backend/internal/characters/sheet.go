@@ -59,6 +59,8 @@ const (
 	minDamageBonus       = -20
 	maxDamageBonus       = 40
 	maxRangeFt           = 600
+	meleeRangeFt         = 5  // the normal reach, which a basic sheet writes as range 0
+	maxReachFt           = 10 // up to here, with no long range, a range is a melee reach
 
 	// Story.
 	maxPersonalityLength           = 1000
@@ -492,6 +494,15 @@ func checkAttack(a *charactersv1.BasicAttack, path string) error {
 		return fieldErr(path+".damage_type", "is required")
 	case a.GetRangeFt() < 0 || a.GetRangeFt() > maxRangeFt:
 		return fieldErr(path+".range_ft", "must be 0 to %d", maxRangeFt)
+	}
+	return checkLongRange(a, path)
+}
+
+// checkLongRange checks the long range of an attack, 0 for none: only a ranged attack has one.
+func checkLongRange(a *charactersv1.BasicAttack, path string) error {
+	long := a.GetLongRangeFt()
+	if long != 0 && (a.GetRangeFt() <= meleeRangeFt || long < a.GetRangeFt() || long > maxRangeFt) {
+		return fieldErr(path+".long_range_ft", "must be 0, or range_ft (over %d) to %d", meleeRangeFt, maxRangeFt)
 	}
 	return nil
 }
