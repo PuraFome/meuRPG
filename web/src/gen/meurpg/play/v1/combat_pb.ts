@@ -21802,7 +21802,7 @@ export enum ReactionKind {
    * turn within the reach, or moved to within it, and the owner may use the feature on it now, or not use it. The window
    * is the owner's player's, the master's for a hidden creature (the player reads nothing). The reactor and the
    * master read, in `trigger`, who it was (`actor_id`, `actor_label`), the feature (`action_key`, `action_name_pt`),
-   * the `distance_ft` and what happened (`feature_trigger`). AnswerReaction USE runs the feature as a reaction on that
+   * the `distance_ft` (none in a combat without a map) and what happened (`feature_trigger`). AnswerReaction USE runs the feature as a reaction on that
    * creature (or on `creature_ids`, which the feature's own targets check); PASS leaves everything unspent.
    *
    * @generated from enum value: REACTION_KIND_FEATURE = 21;

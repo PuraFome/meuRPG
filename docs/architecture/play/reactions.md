@@ -288,7 +288,8 @@ The move window needs it within `range_ft` at the end and outside it at the star
 Only the start and the end square of one `MoveCombatant` count: a creature that crosses the range in one call triggers nothing.
 Without a map (RN-25) `openStartFeatures` hands the moment who stands beside whom (`besideNow`): a creature beside the reactor is within every range from 5 ft up (`within`), and the window keeps no distance.
 A move opens nothing there, since no move says where it ends.
-`ActionOption.trigger_kinds` tells the app which rows wait for a trigger, so it can say that without a map only who is beside is asked about.
+A window that is open stays when the two stop being beside: `featureGone` does not read the list, and the owner still answers.
+`ActionOption.trigger_kinds` tells the app which rows wait for a trigger, and for which moments, so it can say what is asked without a map.
 The reactor is asked once about each feature for each creature in each turn (`askedThisTurn`): the window's own row is the mark, and `windowTrigger.turn` keeps the turn key (round and whose turn) it opened in.
 A row that is open or answered counts, whatever the answer, so a creature that goes out of the range and in again does not ask again, and the turn-start and the move are one question.
 The undo that deletes the window deletes the mark, and the undo of a pass or a use reopens the row, so the mark follows.
