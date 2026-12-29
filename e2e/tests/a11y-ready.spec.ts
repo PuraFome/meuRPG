@@ -12,7 +12,6 @@ import { waitForEncounterRevision } from './revision-support';
 import { fireReadied, freezeLiveUpdates, heldSpell, longReactor, masterQueue, mapSquares, moveWindow, pickFireballPoint, placeFireball, pickSleepPoint, readyMapTable, releaseSheet, releaseTexts, scrollToLegend, spellWindow, undoFire } from './ready-map-support';
 import { adjacentSquares, fireReadiedCase, goblinTrigger, heldUseAnswer, openReadySheet, pensantusReadyKit, rangedSquares, raysKit, readyAttackRPC, readyRPC, readySpellRPC, shootReady, summonOffText, type FiredCase } from './ready-support';
 import { expectScreenPasses } from './a11y-support';
-import { jumpPastTheWait } from './clock-support';
 
 /**
  * "Preparar" (#582, boards 582-01, 02, 03 and 09), the player's side: the row of "Outras", the sheet of each kind, the trigger refused over 200
@@ -625,6 +624,33 @@ async function scanReadyMapEndScreens(browser: Browser, colorScheme: 'light' | '
   const view = { ...featViewport(width), colorScheme, both: true };
   const shoot = async (page: Page, screen: string): Promise<void> => shootReady(page, screen, width, colorScheme, '857-ready-map');
 
+  // The window the player leaves alone is fired first and looked at last: the server passes it while the other states are scanned.
+  const alone = await readyMapTable(browser, 'Acessibilidade soltar sozinho', 'fireball', view);
+  try {
+    const { m, p } = alone;
+    p.setDefaultTimeout(20_000);
+    await fireReadied(m);
+    const win = spellWindow(p);
+    await expect(win).toBeVisible();
+
+    await scanReadyMapOtherEndStates(browser, view, where, shoot);
+
+    // Passed by the server 32 s after it opened, by its own clock: the longer wait is for a run that reaches here before that.
+    await expect(win).toContainText(/Passou sozinho: você não respondeu em 30 s\./, { timeout: 45_000 });
+    await expectScreenPasses(p, `Soltar, a janela que passou sozinha ${where}`);
+    await shoot(p, 'janela-passou-sozinha');
+  } finally {
+    await alone.done();
+  }
+}
+
+/** The states of `scanReadyMapEndScreens` other than the window that passed by itself, each on a table of its own. */
+async function scanReadyMapOtherEndStates(
+  browser: Browser,
+  view: NonNullable<Parameters<typeof readyMapTable>[3]>,
+  where: string,
+  shoot: (page: Page, screen: string) => Promise<void>,
+): Promise<void> {
   // The window goes away under the open screens: the trigger undone under the player's sheet, and the player letting it pass under the master's dialog.
   const gone = await readyMapTable(browser, 'Acessibilidade soltar desfeito', 'fireball', view);
   try {
@@ -727,24 +753,6 @@ async function scanReadyMapEndScreens(browser: Browser, colorScheme: 'light' | '
     } finally {
       await table.done();
     }
-  }
-
-  // The window the player left alone: it passes by itself after the 30 s, and says so.
-  const alone = await readyMapTable(browser, 'Acessibilidade soltar sozinho', 'fireball', { ...view, masterClock: true });
-  try {
-    const { m, p } = alone;
-    p.setDefaultTimeout(20_000);
-    await fireReadied(m);
-    const win = spellWindow(p);
-    await expect(win).toBeVisible();
-    // The master's screen counts the 30 s: jump its clock past them (strictly more than 30 s) instead of waiting.
-    await expect(masterQueue(m).getByTestId('readied-wait')).toContainText(/passa sozinho em/);
-    await jumpPastTheWait(m, 31_000);
-    await expect(win).toContainText(/Passou sozinho: você não respondeu em 30 s\./);
-    await expectScreenPasses(p, `Soltar, a janela que passou sozinha ${where}`);
-    await shoot(p, 'janela-passou-sozinha');
-  } finally {
-    await alone.done();
   }
 }
 

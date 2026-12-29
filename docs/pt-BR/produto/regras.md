@@ -1623,9 +1623,14 @@ Um jogador lê só as próprias janelas, e os números do gatilho (um total de a
   Os 30 segundos contam a partir de quando chegou a vez da janela, no relógio do servidor: recarregar, outra aba ou ler o combate de novo não os recomeça.
   Depois de 10 segundos a pergunta também é do mestre (MR-053), e a contagem segue.
   Uma janela perguntada de novo, depois de um desfazer, espera os seus 30 segundos outra vez.
-  A tela do mestre envia o passe: sem nenhuma página do mestre na sessão a janela espera, e passa quando uma abrir, se o tempo tiver acabado.
+  O servidor a passa enquanto pelo menos uma pessoa tem uma página da sessão aberta e conectada, o mestre ou um jogador (uma página escondida por 2 minutos se desconecta); a tela da mesa sozinha não passa nada.
+  As telas podem mostrar 0 s por cerca de 2 segundos antes de ela passar.
+  Sem ninguém conectado, a janela espera.
+  Se o tempo dela acabou sem ninguém conectado, ela espera um tempo inteiro outra vez a partir de quando alguém volta, e as telas mostram 0 s até essa nova espera acabar.
 - **Um jogador que está rolando ganha mais tempo.** Enquanto o jogador rola um dado físico, a janela espera até 2 minutos: "Você está rolando: a mesa espera 2 min", e o mestre lê "Rolando… passa sozinho em N s". O mestre pode passá-la antes.
-  O mestre que responde pela janela de uma ação preparada do jogador também rola ali, no app ou digitando as faces, seja qual for o modo de dados da mesa; enquanto esse passo está aberto na tela do mestre, essa tela não passa a janela sozinha.
+  O mestre que responde pela janela de uma ação preparada do jogador também rola ali, no app ou digitando as faces, seja qual for o modo de dados da mesa; enquanto esse passo está aberto na tela do mestre e espera os dados, a janela não passa sozinha, e as outras telas podem mostrar 0 s.
+  Depois de "Voltar", a janela espera pelo menos mais 30 segundos.
+  Se a página do mestre fecha com o passo aberto, o passo deixa de segurar a janela em cerca de meio minuto, e ela passa como qualquer outra.
   A mesma espera vale para o jogador que escolhe os alvos ou os dardos de uma magia preparada.
   A mesma espera vale para o jogador que leva um movimento ou uma magia preparada ao mapa ("Mover agora", "Soltar no mapa").
   A mesma espera vale para o jogador no segundo passo de uma ação preparada, digitando ou rolando os dados dela.

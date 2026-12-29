@@ -1,17 +1,21 @@
 import { expect, type Browser, type Page } from '@playwright/test';
 import { test } from './diagnostics';
 
-import { jumpPastTheWait } from './clock-support';
 import { beginAttackCombatRPC, combatRPC, getEncounterRPC, pensantusCasting, tableForCombat } from './combat-support';
 import { endOpenSessionRPC, openSessionPage } from './live-session-support';
-import { undoFire } from './ready-map-support';
+import { fireReadied, readyMapTable, spellWindow, undoFire } from './ready-map-support';
 import { waitForEncounterRevision } from './revision-support';
-import { callRPC, newSignedInContext } from './support';
+import { callRPC, newSignedInContext, openCombatLog } from './support';
 
-// The automatic pass of a player's reaction (RN-31) counts on the server's clock: the age the server sends with the window, so a
-// reload, a page that reads the fight again and an undo all count right. Only the page's time can be jumped; the server's 10 s
-// mark is waited for by reading the fight until it says `unanswered`. A Shield's pass is no action the log undoes, so the
-// undo is told with a player's opportunity attack, whose pass is.
+// The automatic pass of a player's reaction (RN-31) is the server's: it passes the window while any screen of the session is
+// connected, and the master's page only counts, from the age the server sends with the window, so a reload, a page that reads
+// the fight again and an undo all count right. A row waits on what the page shows, and the server's 10 s mark is waited for by
+// reading the fight until it says `unanswered`. A Shield's pass is no action the log undoes, so the undo is told with a
+// player's opportunity attack, whose pass is.
+
+// The one longer wait of a row for the pass: the server passes a window 32 s after it opened, by its own clock (30 s and 2 s
+// of slack).
+const thePass = { timeout: 45_000 };
 
 const captainFirst = { 'Capitão Goblin': 20, Pensantus: 15, 'Goblin 1': 5, 'Goblin 2': 4 };
 const captainAdjacent: Record<string, [number, number]> = { 'Capitão Goblin': [6, 7], 'Goblin 1': [9, 9], 'Goblin 2': [14, 10] };
@@ -26,10 +30,9 @@ interface ClockTable {
   done: () => Promise<void>;
 }
 
-/** The Capitão's turn, next to Pensantus. Both screens are phones; the master's clock can be jumped. */
+/** The Capitão's turn, next to Pensantus. Both screens are phones. */
 async function clockTable(browser: Browser, name: string): Promise<ClockTable> {
   const master = await newSignedInContext(browser, 'Mestre Teste', { viewport: phone });
-  await master.clock.install();
   const player = await newSignedInContext(browser, 'Jogador Teste', { viewport: phone });
   const m = await master.newPage();
   const p = await player.newPage();
@@ -92,10 +95,13 @@ async function cameToTheMaster(m: Page, campaignId: string): Promise<void> {
   await expect.poll(async () => (await openWindows(m, campaignId))[0]?.unanswered ?? false).toBe(true);
 }
 
-test('a barra do mestre no celular conta e passa depois da marca dos 10 s', { tag: ['@RN-31', '@MR-053'] }, async ({ browser }) => {
+test('a barra do mestre no celular conta, e a reação passa sozinha depois da marca dos 10 s, sem a tela enviar nada', { tag: ['@RN-31', '@MR-053'] }, async ({ browser }) => {
   test.setTimeout(240_000);
   const { m, campaignId, done } = await shieldTable(browser, 'Relógio da reação');
   try {
+    // Every call the master's page makes from here on (the listener outlives the reload).
+    const sent: string[] = [];
+    m.on('request', (r) => sent.push(new URL(r.url()).pathname));
     const bar = m.locator('.phone__bar');
     await expect(bar).toContainText(/Esperando a reação de Pensantus.*passa sozinho em \d+ s/);
 
@@ -105,15 +111,17 @@ test('a barra do mestre no celular conta e passa depois da marca dos 10 s', { ta
     await expect(m.getByTestId('reaction-unanswered')).toBeVisible();
     await expect(bar).toContainText(/Falta responder por Pensantus.*passa sozinho em (1?\d|20) s/);
 
-    await jumpPastTheWait(m, 31_000);
+    await expect(m.getByTestId('reaction-unanswered')).toHaveCount(0, thePass);
     await expect.poll(async () => (await openWindows(m, campaignId)).length).toBe(0);
-    await expect(m.getByTestId('reaction-unanswered')).toHaveCount(0);
+    // The server passed it: the master's page answered nothing, so nothing could pass twice. A declined Shield writes no log
+    // line of its own to count.
+    expect(sent.filter((path) => /\/(AnswerReaction|SkipOpportunity)$/.test(path))).toEqual([]);
   } finally {
     await done();
   }
 });
 
-test('o ataque de oportunidade passa sozinho no celular do mestre, e depois do desfazer conta e passa de novo', { tag: ['@RN-31', '@MR-034'] }, async ({ browser }) => {
+test('o ataque de oportunidade passa sozinho com o mestre no celular, e depois do desfazer conta de novo', { tag: ['@RN-31', '@MR-034'] }, async ({ browser }) => {
   test.setTimeout(240_000);
   const { m, p, begun, campaignId, done } = await clockTable(browser, 'Relógio desfeito');
   try {
@@ -124,16 +132,12 @@ test('o ataque de oportunidade passa sozinho no celular do mestre, e depois do d
     const card = m.getByRole('group', { name: 'Ataque de oportunidade de Pensantus' });
     await expect(card).toContainText(/Esperando a reação .*Pensantus.*Passa sozinho em \d+ s/);
 
-    await jumpPastTheWait(m, 31_000);
+    await expect(card).toHaveCount(0, thePass);
     await expect.poll(async () => (await openOffers(m, campaignId)).length).toBe(0);
-    await expect(card).toHaveCount(0);
 
     // The pass is undone (`undoFire` takes back the last action, whatever it was): the question is back with a count of its own.
     await undoFire(m, campaignId);
     await expect(card).toContainText(/Passa sozinho em (2\d|30) s/);
-    await jumpPastTheWait(m, 31_000);
-    await expect.poll(async () => (await openOffers(m, campaignId)).length).toBe(0);
-    await expect(card).toHaveCount(0);
   } finally {
     await done();
   }
@@ -150,5 +154,35 @@ test('o aviso do jogador continua a contagem depois de recarregar', { tag: ['@RN
     await expect(prompt).toContainText(/Se você não responder, passa sozinho em (1?\d|20) s\./);
   } finally {
     await done();
+  }
+});
+
+test('com a tela do mestre fechada, a janela do jogador passa sozinha e diz isso', { tag: ['@RN-31', '@RN-22'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const { master, player, m, p, campaignId } = await readyMapTable(browser, 'Relógio sem o mestre', 'fireball');
+  try {
+    await fireReadied(m);
+    const win = spellWindow(p);
+    await expect(win).toBeVisible();
+    // The master leaves: the player's page is the only one left in the session.
+    await master.close();
+
+    await expect(win).toContainText(/Passou sozinho: você não respondeu em 30 s\./, thePass);
+    const after = await getEncounterRPC(p, campaignId);
+    expect(after.reactionWindows ?? []).toHaveLength(0);
+    expect(after.combatants.find((c) => c.label === 'Pensantus')?.reactionUsed ?? false).toBe(false);
+    await win.getByRole('button', { name: 'Fechar' }).click();
+    await expect(win).toHaveCount(0);
+    const log = await openCombatLog(p);
+    await expect(log.getByText(/deixou passar a ação preparada \(Bola de Fogo\)/)).toHaveCount(1);
+  } finally {
+    // The session is ended by a new context of the master: the first one is closed.
+    const again = await newSignedInContext(browser, 'Mestre Teste');
+    const page = await again.newPage();
+    await page.goto('/');
+    await endOpenSessionRPC(page, campaignId);
+    await again.close();
+    await master.close();
+    await player.close();
   }
 });

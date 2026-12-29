@@ -52,7 +52,7 @@ A pull request that touches no file of a workflow still starts it, and its jobs 
 | --- | --- |
 | `go modules` | On `main` only: downloads the Go modules and saves the [module cache](#the-go-module-cache) the other Go jobs restore |
 | `proto` | `buf lint`, `buf format`, `buf breaking` against `main`, and that `buf generate` and `make sqlc` leave the committed generated code unchanged |
-| `go (lint)` | `golangci-lint` as a ratchet, the [complexity limits](#complexity-limits), the [`//nolint` cap](#the-nolint-cap) and the [`play` size cap](#the-play-size-cap). It runs no `go test`: `go-db` runs every package |
+| `go (lint)` | `golangci-lint` as a ratchet, the [complexity limits](#complexity-limits), the [`//nolint` cap](#the-nolint-cap) and the [size caps](#the-size-caps). It runs no `go test`: `go-db` runs every package |
 | `govulncheck (called vulnerabilities)` | `govulncheck ./...` (version pinned): fails on a known vulnerability in a module or in the Go standard library that the code actually calls. See [Vulnerability scans](#vulnerability-scans) |
 | `go-db <group>` | `go test -race -covermode=atomic -coverpkg=./...` for one group of packages against its own in-memory database, with `MEURPG_REQUIRE_DB=1`: [PostgreSQL or CockroachDB, by the event](#which-database-the-tests-run-on). Each package has a 25-minute `-timeout`, [cut to what the job has left](#a-stuck-test) |
 | `go-db groups` | Checks once per run that the groups hold every package and every test of the split packages (`play`, `leaktest`, `rules`, `migrations`) exactly once, that the matrices name every group exactly once, and that the tests read from the source are the ones `go test -list` prints. The groups do not wait for it |
@@ -228,28 +228,34 @@ It needs only `grep`, and runs in a second.
 - To go up, edit `.github/nolint-cap` in the same PR and say in the description why the suppression cannot be avoided: the reviewer sees the number change. Fixing the finding is the default.
 - The count is the whole backend's, so lower the number in the PR that removes suppressions: otherwise the room they leave could be used by a new one.
 
-### The `play` size cap
+### The size caps
 
-`backend/internal/play` is the package every session edits, so its size is capped.
-And so is the total of `play` and everything below it, so that a move to a subpackage does not hide growth.
-`.github/play-cap` holds the two numbers, one a line: `play <lines>` and `total <lines>`.
-`.github/scripts/play-cap.sh` counts the lines (`wc -l`) of the hand-written, non-test Go files (generated files and `testdata/` left out):
+The code every session writes most is capped in size, in four counts, so that a line moved from one of the four places to another shows.
+`.github/play-cap` holds the four numbers, one a line: `play <lines>`, `total <lines>`, `rules <lines>` and `web <lines>`.
+`.github/scripts/play-cap.sh` counts the lines (`wc -l`) of the hand-written files that are no test:
 
 | Number | What it counts |
 | --- | --- |
 | `play` | The files directly in `backend/internal/play` |
 | `total` | The files of `backend/internal/play` and of every directory below it |
+| `rules` | The files of `backend/internal/rules` and of every directory below it |
+| `web` | The `.ts`, `.html` and `.scss` files of `web/src` |
+
+A Go count leaves out `*_test.go`, the generated files and `testdata/`.
+The web count leaves out `src/gen/`, the specs and the tests' helpers (`test-*.ts`, `*-testing*.ts`, `*-fake.ts`), so a helper of the tests takes one of those names.
+The rest of the backend has no cap.
 
 The check fails when a count passes its number, says which one and lists the largest files of that count.
-It prints the files and the functions of each too, and caps neither.
-A file that does not hold exactly these two lines is refused.
+It prints the files of each count and the functions of a Go one, and caps neither.
+A file that does not hold exactly these four lines is refused.
+The check runs in the `go (lint)` job and in the `web` workflow's `test and build` job, because a pull request of the web alone runs no Go job.
 
 - A count under its number passes, and the check says that the number can go down; `.github/scripts/play-cap.sh --lower` writes down each number that is over its count (it never raises one).
-  Both numbers go down with each clean-up.
+  The numbers go down with each clean-up.
   The PR that moves logic to a subpackage lowers `play` by what it moved.
 - `play` goes up by an edit of `.github/play-cap` in the same PR, and the description says why the lines cannot go to a subpackage: the reviewer sees the number change.
-- `total` goes up only in the PR that adds agreed new behaviour, by what that behaviour needs, and the description says which one.
-  A move to a subpackage does not raise it.
+- `total`, `rules` and `web` go up only in the PR that adds agreed new behaviour, by what that behaviour needs, and the description says which one.
+  A move does not raise them.
   The same PR takes out as many lines as the move's border adds.
 - When two PRs of a train both edit the file, the merge recounts: run `play-cap.sh` on the merged tree and write the counts it prints (or `--lower`).
   Never add the two edits to each other.
@@ -317,7 +323,7 @@ What the phone downloads is smaller: `npm run build` runs `web/scripts/compress.
 
 ## Web
 
-`web / test and build` runs, in `web/`: `npm ci --ignore-scripts`, `npm run lint`, `npm run format:check`, `npm run depcruise`, `npm test` and `npm run build`.
+`web / test and build` runs, in `web/`: `npm ci --ignore-scripts`, `npm run lint`, the [size caps](#the-size-caps), `npm run format:check`, `npm run depcruise`, `npm test` and `npm run build`.
 `web / coverage` runs `ng test --coverage` against the floors in its own job so it cannot cancel or skip the build.
 
 ## End to end

@@ -120,7 +120,7 @@ export class MasterRelease {
     }
     return this.lost() || this.gone();
   });
-  /** The step is on screen and not answered yet: this screen's automatic pass of the window waits. */
+  /** The step is on screen and not answered yet: the server is told it is open, and does not pass the window. */
   readonly rolling = computed(
     () => !this.result() && !this.waiting() && !this.lost() && !this.watch.gone(),
   );

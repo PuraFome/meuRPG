@@ -1623,9 +1623,14 @@ A player reads only their own windows, and the numbers of the trigger (an attack
   The 30 seconds count from when the window's turn came, on the server's clock: a reload, another tab or reading the combat again does not start them over.
   After 10 seconds the question is also the master's (MR-053), and the count goes on.
   A window asked again, after an undo, waits its 30 seconds again.
-  The master's screen sends the pass: with no master's page on the session the window waits, and passes when one opens if its time is up.
+  The server passes it while at least one person has a page of the session open and connected, the master or a player (a page hidden for 2 minutes disconnects); the table screen alone passes nothing.
+  The screens may read 0 s for about 2 seconds before it passes.
+  With nobody connected the window waits.
+  If its time ran out with nobody connected, it waits a whole time again from when someone returns, and the screens read 0 s until that new wait ends.
 - **A player who is rolling gets longer.** While the player rolls a physical die, the window waits up to 2 minutes: "Você está rolando: a mesa espera 2 min", and the master reads "Rolando… passa sozinho em N s". The master can pass it sooner.
-  The master answering a readied action for the player rolls there too, in the app or typing the faces, whatever the table's dice mode; while that step is open on the master's screen, that screen does not pass the window by itself.
+  The master answering a readied action for the player rolls there too, in the app or typing the faces, whatever the table's dice mode; while that step is open on the master's screen and waits for the dice, the window does not pass by itself, and the other screens may read 0 s.
+  After "Voltar" the window waits at least 30 seconds more.
+  If the master's page closes with the step open, the step stops holding the window within about half a minute, and it passes as any other.
   The same wait is for a player choosing the targets or the darts of a held spell.
   The same wait is for a player who takes a held move or a held spell to the map ("Mover agora", "Soltar no mapa").
   The same wait is for a player at the second step of a held action, typing or rolling its dice.

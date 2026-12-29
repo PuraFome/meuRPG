@@ -69,7 +69,7 @@ export type { ReadiedWindowSheetData };
 /**
  * The `alertdialog` of a readied action's window (#582, boards 582-06 to 582-08), opened by itself for its readier and answered with
  * `AnswerReaction`. "Deixar passar" comes first and has the focus. An attack picks its target from the server's list; a held spell
- * picks with the cast screens' own list (#857); a spell that needs the map and a move go there (`toMap`). The master's screen passes
+ * picks with the cast screens' own list (#857); a spell that needs the map and a move go there (`toMap`). The server passes
  * the window after 30 s, or after the one wait of 120 s once the player is choosing, so the footer counts the seconds.
  */
 @Component({

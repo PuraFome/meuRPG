@@ -4941,11 +4941,10 @@ type WatchGameSessionResponse_ReactionWindowClosed struct {
 	// answered, and then `text_pt` is empty.
 	ClosedByItself bool   `protobuf:"varint,3,opt,name=closed_by_itself,json=closedByItself,proto3" json:"closed_by_itself,omitempty"`
 	TextPt         string `protobuf:"bytes,4,opt,name=text_pt,json=textPt,proto3" json:"text_pt,omitempty"`
-	// True when the window passed by itself: the master's screen sent "Deixar
-	// passar" with the window's auto-pass key (its id with every hex digit flipped
-	// but the version and variant ones) after the 30 s or 2 min wait. False for the
-	// master's own tap, the reactor's answer and a close by itself. Told to the
-	// master and the window's reactor, like the event.
+	// True when the window passed by itself: the server answered "Deixar passar" as
+	// the master after the 30 s or 2 min wait. False for the master's own tap, the
+	// reactor's answer and a close by itself. Told to the master and the window's
+	// reactor, like the event.
 	PassedAlone   bool `protobuf:"varint,5,opt,name=passed_alone,json=passedAlone,proto3" json:"passed_alone,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
