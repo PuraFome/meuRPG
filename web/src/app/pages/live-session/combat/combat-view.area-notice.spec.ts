@@ -194,6 +194,15 @@ describe('the master reads what an area did at the change of turn (#1977)', () =
     expect(m.notice().split(SKELETON)).toHaveLength(2);
   });
 
+  it('keeps its region on the page, out of the flow while it says nothing', async () => {
+    const m = await mount();
+    const host = m.el.querySelector<HTMLElement>('app-area-turn-notice')!;
+    expect(host.querySelector('[role="status"]')).not.toBeNull();
+    expect(getComputedStyle(host).position).toBe('absolute');
+    await m.tell(turn('g', 1, 2), [fell]);
+    expect(getComputedStyle(host).position).not.toBe('absolute');
+  });
+
   it("never shows on a player's page", async () => {
     const m = await mount(false);
     await m.tell(turn('g', 1, 2), [stood, fell]);
