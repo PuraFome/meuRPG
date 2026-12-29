@@ -524,7 +524,11 @@ func closeRequestsOf(ctx context.Context, c *combatTx, combatantID string) error
 	if err != nil {
 		return fmt.Errorf("close the roll mode requests: %w", err)
 	}
-	c.turnFixed = c.turnFixed || len(rows) > 0
+	if c.ending != nil {
+		for _, r := range rows {
+			c.ending.back.Requests = append(c.ending.back.Requests, playdb.ReopenRollModeRequestParams(r))
+		}
+	}
 	return nil
 }
 

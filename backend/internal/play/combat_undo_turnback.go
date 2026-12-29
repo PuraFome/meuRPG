@@ -31,6 +31,8 @@ type turnBack struct {
 	States  []actionEvent                            `json:"states,omitempty"`  // the table states before the next start counted them
 	Sights  []actionEvent                            `json:"sights,omitempty"`  // the familiar sights the next start ended
 	Fired   []playdb.SetLastingEffectTriggersParams  `json:"fired,omitempty"`   // the effects whose damage the next start dealt
+
+	Requests []playdb.ReopenRollModeRequestParams `json:"requests,omitempty"` // the roll mode requests the end closes
 }
 
 // turnWas is what the undo of a turn's end writes back on one combatant.
@@ -104,11 +106,16 @@ func (u *undoer) turnBack(ctx context.Context, ev actionEvent) error {
 	return setCurrent(ctx, u.c, t.Current, t.Round, u.c.enc.CurrentCombatantID)
 }
 
-// turnElsewhereBack puts back what the end of a turn wrote outside the combatants: offers, table states and familiar sights.
+// turnElsewhereBack puts back what the end of a turn wrote outside the combatants: offers, requests, table states and familiar sights.
 func (u *undoer) turnElsewhereBack(ctx context.Context, t *turnBack) error {
 	for _, o := range t.Offers {
 		if err := u.c.q.WaitOpportunityOfferAgain(ctx, o); err != nil {
 			return fmt.Errorf("make the offer wait again: %w", err)
+		}
+	}
+	for _, was := range t.Requests {
+		if err := u.c.q.ReopenRollModeRequest(ctx, was); err != nil {
+			return fmt.Errorf("open the roll mode request again: %w", err)
 		}
 	}
 	for _, was := range slices.Backward(t.States) { // the first of a combatant is what it had

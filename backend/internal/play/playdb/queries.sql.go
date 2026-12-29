@@ -1088,13 +1088,17 @@ func (q *Queries) CloseRollModeRequest(ctx context.Context, arg CloseRollModeReq
 }
 
 const closeRollModeRequestsOf = `-- name: CloseRollModeRequestsOf :many
-WITH changed AS (
-    UPDATE roll_mode_requests
-    SET status = 'closed', answered_at = COALESCE(answered_at, $2)
-    WHERE combatant_id = $1 AND status IN ('pending', 'answered')
-    RETURNING id
+WITH was AS (
+    SELECT q.id, q.status, q.answered_at FROM roll_mode_requests AS q
+    WHERE q.combatant_id = $1 AND q.status IN ('pending', 'answered')
+), changed AS (
+    UPDATE roll_mode_requests AS r
+    SET status = 'closed', answered_at = COALESCE(r.answered_at, $2)
+    FROM was
+    WHERE r.id = was.id
+    RETURNING was.id, was.status, was.answered_at
 )
-SELECT id FROM changed ORDER BY id
+SELECT id, status, answered_at FROM changed ORDER BY id
 `
 
 type CloseRollModeRequestsOfParams struct {
@@ -1102,21 +1106,27 @@ type CloseRollModeRequestsOfParams struct {
 	AnsweredAt  *time.Time
 }
 
+type CloseRollModeRequestsOfRow struct {
+	ID         string
+	Status     string
+	AnsweredAt *time.Time
+}
+
 // A new request, a used one, the end of the turn or of the combat: the open requests
-// of the combatant are closed. The IDs come back for the event, in ID order.
-func (q *Queries) CloseRollModeRequestsOf(ctx context.Context, arg CloseRollModeRequestsOfParams) ([]string, error) {
+// of the combatant are closed. They come back as they were, in ID order.
+func (q *Queries) CloseRollModeRequestsOf(ctx context.Context, arg CloseRollModeRequestsOfParams) ([]CloseRollModeRequestsOfRow, error) {
 	rows, err := q.db.Query(ctx, closeRollModeRequestsOf, arg.CombatantID, arg.AnsweredAt)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []string
+	var items []CloseRollModeRequestsOfRow
 	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
+		var i CloseRollModeRequestsOfRow
+		if err := rows.Scan(&i.ID, &i.Status, &i.AnsweredAt); err != nil {
 			return nil, err
 		}
-		items = append(items, id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -10793,6 +10803,24 @@ type ReopenReactionWindowParams struct {
 // nobody could answer it.
 func (q *Queries) ReopenReactionWindow(ctx context.Context, arg ReopenReactionWindowParams) error {
 	_, err := q.db.Exec(ctx, reopenReactionWindow, arg.CreatedAt, arg.ID)
+	return err
+}
+
+const reopenRollModeRequest = `-- name: ReopenRollModeRequest :exec
+UPDATE roll_mode_requests
+SET status = $2, answered_at = $3
+WHERE id = $1
+`
+
+type ReopenRollModeRequestParams struct {
+	ID         string
+	Status     string
+	AnsweredAt *time.Time
+}
+
+// The undo of the turn's end that closed it: the request is open as it was.
+func (q *Queries) ReopenRollModeRequest(ctx context.Context, arg ReopenRollModeRequestParams) error {
+	_, err := q.db.Exec(ctx, reopenRollModeRequest, arg.ID, arg.Status, arg.AnsweredAt)
 	return err
 }
 

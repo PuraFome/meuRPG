@@ -1523,14 +1523,24 @@ WHERE id = $1 AND status <> 'closed';
 
 -- name: CloseRollModeRequestsOf :many
 -- A new request, a used one, the end of the turn or of the combat: the open requests
--- of the combatant are closed. The IDs come back for the event, in ID order.
-WITH changed AS (
-    UPDATE roll_mode_requests
-    SET status = 'closed', answered_at = COALESCE(answered_at, $2)
-    WHERE combatant_id = $1 AND status IN ('pending', 'answered')
-    RETURNING id
+-- of the combatant are closed. They come back as they were, in ID order.
+WITH was AS (
+    SELECT q.id, q.status, q.answered_at FROM roll_mode_requests AS q
+    WHERE q.combatant_id = $1 AND q.status IN ('pending', 'answered')
+), changed AS (
+    UPDATE roll_mode_requests AS r
+    SET status = 'closed', answered_at = COALESCE(r.answered_at, $2)
+    FROM was
+    WHERE r.id = was.id
+    RETURNING was.id, was.status, was.answered_at
 )
-SELECT id FROM changed ORDER BY id;
+SELECT id, status, answered_at FROM changed ORDER BY id;
+
+-- name: ReopenRollModeRequest :exec
+-- The undo of the turn's end that closed it: the request is open as it was.
+UPDATE roll_mode_requests
+SET status = $2, answered_at = $3
+WHERE id = $1;
 
 -- name: InsertCombatReason :one
 INSERT INTO combat_reasons (encounter_id, kind, reason, created_at)
