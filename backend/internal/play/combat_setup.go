@@ -640,7 +640,9 @@ func (s *Service) RemoveCombatant(
 		if len(gone) > 0 {
 			s.publishCreaturesOfCombat(m.CampaignID, gone)
 			s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, !gone[0].Hidden)
-			s.tellCombatMap(m.CampaignID, d.enc.MapID)
+			if gone[0].Kind == kindPlayer { // the map is read again when a character left: its token moved
+				s.tellCombatMap(m.CampaignID, d.enc.MapID)
+			}
 		}
 	})
 	if err != nil {
