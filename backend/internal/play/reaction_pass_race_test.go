@@ -20,12 +20,12 @@ import (
 
 // The orders the two sides of a meeting come in.
 const (
-	otherFirst = "the other call first"
-	passFirst  = "the server's pass first"
-	atOnce     = "both at once"
+	otherFirst  = "the other call first"
+	serverFirst = "the server's pass first"
+	atOnce      = "both at once"
 )
 
-var orders = []string{otherFirst, passFirst, atOnce}
+var orders = []string{otherFirst, serverFirst, atOnce}
 
 // serverTry is one try of the server's pass. It calls read once it has read the wait and before it passes it.
 type serverTry func(read func())
@@ -35,7 +35,7 @@ func meet(order string, try serverTry, other func() error) (err error) {
 	switch order {
 	case otherFirst:
 		try(sync.OnceFunc(func() { err = other() }))
-	case passFirst:
+	case serverFirst:
 		try(func() {})
 		err = other()
 	default:
@@ -108,7 +108,7 @@ func oneWon(t *testing.T, order string, err error, server bool) {
 	if (err == nil) == server {
 		t.Errorf("the other call's error = %v and the server's pass won = %v, want exactly one of the two", err, server)
 	}
-	if order == otherFirst && server || order == passFirst && !server {
+	if order == otherFirst && server || order == serverFirst && !server {
 		t.Errorf("the server's pass won = %v, want the one that came first", server)
 	}
 }

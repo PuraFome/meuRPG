@@ -284,6 +284,35 @@ func readiedForToren(t *testing.T) (*world, string) {
 	return w, window.GetId()
 }
 
+// counters are the session's events, the combat's revision and the session's hint number.
+func (w *world) counters(t *testing.T) (got [3]int64) {
+	t.Helper()
+	const sql = `SELECT (SELECT count(*) FROM session_events), (SELECT max(revision) FROM encounters), (SELECT max(hint_seq) FROM game_sessions)`
+	if err := w.pool.QueryRow(t.Context(), sql).Scan(&got[0], &got[1], &got[2]); err != nil {
+		t.Fatalf("read the counters: %v", err)
+	}
+	return got
+}
+
+// heldAt is the moment the window's wait was last held, empty for none.
+func (w *world) heldAt(t *testing.T, window string) (at string) {
+	t.Helper()
+	if err := w.pool.QueryRow(t.Context(), `SELECT coalesce(trigger->>'held_at', '') FROM reaction_windows WHERE id = $1`, window).Scan(&at); err != nil {
+		t.Fatalf("read the held moment: %v", err)
+	}
+	return at
+}
+
+// heardNothing fails on anything but a heartbeat that a stream received after its first from events.
+func heardNothing(t *testing.T, streams []*streamWatcher, from []int) {
+	t.Helper()
+	for i, sw := range streams {
+		if got := heard(t, sw, from[i]); got != "" {
+			t.Errorf("%s heard %s", sw.p.name, got)
+		}
+	}
+}
+
 // waitTimes are the fields that say how long a wait has run, which the clock moves on its own.
 var waitTimes = regexp.MustCompile(`"(openMs|waitedMs)":\s*"?\d+"?`)
 
@@ -303,21 +332,6 @@ func TestTheMastersRepeatedCallOnAReadiedWindowTellsNobody(t *testing.T) {
 	w.hints.Settle(t)
 	beat(t, streams...)
 	w.clock.advance(100 * time.Second)
-	counters := func() (got [3]int64) {
-		t.Helper()
-		const sql = `SELECT (SELECT count(*) FROM session_events), (SELECT max(revision) FROM encounters), (SELECT max(hint_seq) FROM game_sessions)`
-		if err := w.pool.QueryRow(t.Context(), sql).Scan(&got[0], &got[1], &got[2]); err != nil {
-			t.Fatalf("read the counters: %v", err)
-		}
-		return got
-	}
-	held := func() (at string) {
-		t.Helper()
-		if err := w.pool.QueryRow(t.Context(), `SELECT coalesce(trigger->>'held_at', '') FROM reaction_windows WHERE id = $1`, window).Scan(&at); err != nil {
-			t.Fatalf("read the held moment: %v", err)
-		}
-		return at
-	}
 	read := func() map[string]string {
 		out := w.tableReads(t, w.encounter.GetId())
 		for what, got := range out {
@@ -325,7 +339,7 @@ func TestTheMastersRepeatedCallOnAReadiedWindowTellsNobody(t *testing.T) {
 		}
 		return out
 	}
-	before, written, moment := read(), counters(), held()
+	before, written, moment := read(), w.counters(t), w.heldAt(t, window)
 	var from []int
 	for _, sw := range streams {
 		from = append(from, sw.count())
@@ -336,20 +350,16 @@ func TestTheMastersRepeatedCallOnAReadiedWindowTellsNobody(t *testing.T) {
 	}
 	w.hints.Settle(t)
 	beat(t, streams...)
-	if held() == moment {
+	if w.heldAt(t, window) == moment {
 		t.Error("the repeated call did not move the held moment") // the positive control
 	}
-	if got := counters(); got != written {
+	if got := w.counters(t); got != written {
 		t.Errorf("events, revision and hint number = %v, want %v", got, written)
 	}
 	if after := read(); !maps.Equal(before, after) {
 		t.Errorf("after the repeated calls the table reads\n%v\nwant\n%v", after, before)
 	}
-	for i, sw := range streams {
-		if got := heard(t, sw, from[i]); got != "" {
-			t.Errorf("%s heard %s", sw.p.name, got)
-		}
-	}
+	heardNothing(t, streams, from)
 	if got := tv.count("changed"); got != screen {
 		t.Errorf("the table screen heard %d changes, want %d", got, screen)
 	}
