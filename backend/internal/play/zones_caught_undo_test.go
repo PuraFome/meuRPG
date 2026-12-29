@@ -209,15 +209,20 @@ func TestUndoOfAWalkGivesBackTheConcentrationTheSaveEnded(t *testing.T) {
 	c.mustCastArea(t, c.caio, "Toren", moonbeamKey, slotOfLevel(2), at(12, 7), nil)
 	c.declineCounterspell(t)
 	c.passTo(t, c.get(t, c.master), "Lich")
-	c.execSQL(t, `UPDATE combatants SET hp_current = 1, concentration_spell = $2 WHERE id = $1`, c.id(t, "Lich"), blessKey)
-	c.wantCaughtBack(t, "a failed save that defeats the lich", func() {
-		c.mustMove(t, c.master, "Lich", 12, 7)
-		c.h.roller.queue(5, 5)
-		w := c.windowOf(t, c.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
-		if _, err := c.answerBoss(t, w, 1, false); err != nil {
-			t.Fatalf("RollEffectSave() error = %v", err)
-		}
-	})
+	c.mustAddEffect(t, c.get(t, c.master), blessKey, []string{"Toren"}, withCaster(t, c.armed, "Lich"))
+	c.execSQL(t, `UPDATE combatants SET hp_current = 1 WHERE id = $1`, c.id(t, "Lich"))
+	c.wantAnswerBack(t, "a failed save that defeats the lich",
+		func() { c.mustMove(t, c.master, "Lich", 12, 7) },
+		func() {
+			c.h.roller.queue(5, 5)
+			w := c.windowOf(t, c.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
+			if _, err := c.answerBoss(t, w, 1, false); err != nil {
+				t.Fatalf("RollEffectSave() error = %v", err)
+			}
+			if got := c.concentrationAs(t, c.master, "Lich"); got != "" || cardOf(t, byLabel(t, c.get(t, c.master), "Toren"), blessKey) != nil {
+				t.Fatalf("the fallen lich concentrates on %q, want neither it nor the effect on Toren", got)
+			}
+		})
 }
 
 func TestUndoOfAPushIntoABeam(t *testing.T) {

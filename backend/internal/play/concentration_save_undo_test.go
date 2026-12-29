@@ -102,6 +102,20 @@ func undoneSave(t *testing.T, build func(t *testing.T) *answeredScene) {
 	}
 }
 
+// giveDieFrom is giveCombatantDie that names who gave the die.
+func (a *armed) giveDieFrom(t *testing.T, label, from string, e *playv1.Encounter) {
+	t.Helper()
+	a.giveCombatantDie(t, label, e)
+	a.execSQL(t, `UPDATE combatants SET inspiration_from = $2 WHERE id = $1`, a.id(t, label), a.id(t, from))
+}
+
+// indomitableSpent says whether Pensantus's one use of Indomitable is gone.
+func (a *armed) indomitableSpent(t *testing.T) bool {
+	t.Helper()
+	used, _ := resourceUsed(a.vitals(t, a.pens), "indomitable")
+	return used == 1
+}
+
 var undoneSaves = []struct {
 	name  string
 	build func(t *testing.T) *answeredScene
@@ -197,10 +211,7 @@ var undoneSaves = []struct {
 		t.Helper()
 		s := webScene(t)
 		a := s.a
-		a.giveCombatantDie(t, "Pensantus", s.e)
-		if _, err := a.h.pool.Exec(t.Context(), `UPDATE combatants SET inspiration_from = $2 WHERE id = $1`, a.id(t, "Pensantus"), a.id(t, "Brisa")); err != nil {
-			t.Fatalf("name who gave the die: %v", err)
-		}
+		a.giveDieFrom(t, "Pensantus", "Brisa", s.e)
 		s.answer = func(t *testing.T) {
 			t.Helper()
 			res := s.send(t, a.ana, concentrationFace(1))
@@ -245,11 +256,7 @@ var undoneSaves = []struct {
 				t.Fatalf("AnswerHeldRoll() error = %v", err)
 			}
 		}
-		s.spent = func(t *testing.T) bool {
-			t.Helper()
-			used, _ := resourceUsed(a.vitals(t, a.pens), "indomitable")
-			return used == 1
-		}
+		s.spent = a.indomitableSpent
 		return s
 	}},
 	{"a maneuver's die", func(t *testing.T) *answeredScene {
