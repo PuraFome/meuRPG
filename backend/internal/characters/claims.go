@@ -703,8 +703,8 @@ func (s *Service) checkClaimant(ctx context.Context, tx pgx.Tx, q *charactersdb.
 	return &livingForClaimError{campaignID: campaignID, id: living, name: existing.Name}
 }
 
-// spendClaim makes the caller the character's player, spends the link, and forgets the
-// link the caller signed in with.
+// spendClaim makes the caller the character's player, spends the link, and forgets it as
+// the one the caller signed in with. Another link they signed in with is kept.
 func spendClaim(ctx context.Context, q *charactersdb.Queries, target claimTarget, userID string, now time.Time) error {
 	link := target.link
 	if _, err := q.ClaimReservedCharacter(ctx, charactersdb.ClaimReservedCharacterParams{CampaignID: link.CampaignID, ID: target.character.ID, PlayerUserID: userID, Now: now}); err != nil {
@@ -717,7 +717,7 @@ func spendClaim(ctx context.Context, q *charactersdb.Queries, target claimTarget
 	if spent == 0 {
 		return errClaimLinkUnusable() // unreachable under the row lock; kept so a change cannot make a free pass
 	}
-	if err := q.DeleteClaimSignIn(ctx, userID); err != nil {
+	if err := q.DeleteClaimSignIn(ctx, charactersdb.DeleteClaimSignInParams{UserID: userID, TokenHash: link.TokenHash}); err != nil {
 		return wrap("delete the link signed in with", err)
 	}
 	return nil
