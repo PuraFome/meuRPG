@@ -389,7 +389,7 @@ describe('CombatView, the contests of the player (W7-X)', () => {
     await settle(fixture);
     expect(opened.map((o) => o.component)).toEqual([HideSheet]);
     expect(opened[0].config.data['actionKey']).toBe('standard:hide');
-    expect(opened[0].config.data['economy']).toBe('Ação');
+    expect((opened[0].config.data['economy'] as () => string)()).toBe('Ação');
     expect(taken).toEqual([]);
   });
 
