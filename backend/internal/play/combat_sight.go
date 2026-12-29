@@ -271,17 +271,13 @@ func (s *Service) checkFear(ctx context.Context, tx pgx.Tx, q *playdb.Queries, c
 	return e.fright(who, senses).fact(v.sees), cmp.Or(err, errReader)
 }
 
-// planUnlessFeared plans a player's walk or jump, and refuses one that ends nearer to a source of the mover's fear than
-// it starts: a source in the mover's sight and seen by the player (RN-10).
+// planUnlessFeared plans a player's walk or jump, and refuses one that ends nearer to a source of fear than it starts:
+// the mover's fear, or its rider's who steers it, of a source that one sees and the player sees (RN-10).
 func (s *Service) planUnlessFeared(ctx context.Context, a *moveAttempt) error {
-	if !slices.Contains(a.target.Conditions, frightened) {
+	if !slices.Contains(a.target.Conditions, frightened) && !slices.Contains(a.actor.Conditions, frightened) {
 		return s.planPlayerMove(ctx, a)
 	}
 	e, err := s.eyesOf(ctx, a.c)
-	if err != nil {
-		return err
-	}
-	sheet, err := s.sheetOf(ctx, a.c.tx, a.req.m.CampaignID, a.target)
 	if err != nil {
 		return err
 	}
@@ -289,15 +285,18 @@ func (s *Service) planUnlessFeared(ctx context.Context, a *moveAttempt) error {
 	if a.req.jump != playv1.JumpKind_JUMP_KIND_HIGH { // which moves nobody
 		asked.GridCol, asked.GridRow = &a.col, &a.row
 	}
-	seen := e.fright(a.target, sheet.Senses).seen
-	i := slices.IndexFunc(seen, func(src playdb.Combatant) bool {
-		from, _ := distanceFt(a.cs, a.target, src)
-		to, ok := distanceFt(a.cs, asked, src)
-		return ok && to < from && a.v.sees(src)
-	})
-	if i < 0 {
-		return s.planPlayerMove(ctx, a)
+	for _, who := range []playdb.Combatant{a.actor, a.target} {
+		sheet, err := s.sheetOf(ctx, a.c.tx, a.req.m.CampaignID, who)
+		if err != nil {
+			return err
+		}
+		for _, src := range e.fright(who, sheet.Senses).seen {
+			from, _ := distanceFt(a.cs, a.target, src) // the squares of what moves, for a rider too
+			if to, ok := distanceFt(a.cs, asked, src); ok && to < from && a.v.sees(src) {
+				return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_FRIGHTENED, "a frightened creature does not willingly move nearer to the source of its fear",
+					func(b *playv1.EncounterBlocked) { b.CombatantIds = []string{src.ID, who.ID} })
+			}
+		}
 	}
-	return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_FRIGHTENED, "a frightened creature does not willingly move nearer to the source of its fear",
-		func(b *playv1.EncounterBlocked) { b.CombatantIds = []string{seen[i].ID} })
+	return s.planPlayerMove(ctx, a)
 }

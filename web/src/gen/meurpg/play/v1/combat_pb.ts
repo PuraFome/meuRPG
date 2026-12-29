@@ -19369,8 +19369,8 @@ export enum EncounterBlockedReason {
   WEAPON_LOADING = 166,
 
   /**
-   * MoveCombatant: a frightened creature of a player would end nearer to a source of its fear that it sees
-   * (`combatant_ids` has it). Nothing is spent.
+   * MoveCombatant: a player's walk or jump would end nearer to a source of fear that the frightened creature, the
+   * mover or the rider who steers it, sees. `combatant_ids` has the source, then who is frightened. Nothing is spent.
    *
    * @generated from enum value: ENCOUNTER_BLOCKED_REASON_FRIGHTENED = 167;
    */

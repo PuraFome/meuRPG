@@ -1167,8 +1167,8 @@ const (
 	// for each such weapon held, also with Extra Attack. The extra action, a bonus action and a reaction are apart.
 	// Nothing is written. The master is warned instead.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WEAPON_LOADING EncounterBlockedReason = 166
-	// MoveCombatant: a frightened creature of a player would end nearer to a source of its fear that it sees
-	// (`combatant_ids` has it). Nothing is spent.
+	// MoveCombatant: a player's walk or jump would end nearer to a source of fear that the frightened creature, the
+	// mover or the rider who steers it, sees. `combatant_ids` has the source, then who is frightened. Nothing is spent.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_FRIGHTENED EncounterBlockedReason = 167
 )
 
