@@ -82,7 +82,7 @@ The combat, casting, wild shape, familiar sight, trap and puzzle calls are descr
 
 ## Subpackages
 
-The package `play` itself is capped in size, and so is its total with every package below it (`.github/play-cap`, [CI](../../ci.md#the-play-size-cap)).
+The package `play` itself is capped in size, and so is its total with every package below it (`.github/play-cap`, [CI](../../ci.md#the-size-caps)).
 The packages under `internal/play` are of three kinds:
 
 | Kind | What it is | What it may import of `play` | Why |
