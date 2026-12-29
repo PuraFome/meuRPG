@@ -14,6 +14,7 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
+import { OptionsReading } from '../../../../shared/sheet/options-reading';
 import { OverLimitLine } from '../../../../shared/rule-warning/outside-rule-note';
 import { clearBelowBar, keepClear } from '../../../../shared/scroll-clearance/scroll-clearance';
 import type { TargetRule } from '../../../../core/combat/cast-flow';
@@ -46,7 +47,7 @@ function tappedWhy(variant: 'bar' | 'card', note: PickNote | null): string | und
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-target-bar',
-  imports: [MatButtonModule, MatIconModule, OverLimitLine],
+  imports: [MatButtonModule, MatIconModule, OptionsReading, OverLimitLine],
   template: `
     @if (mode().session(); as s) {
       <section class="box" [class.box--card]="variant() === 'card'" aria-label="Escolha do alvo" [attr.aria-describedby]="mode().over() ? overId : null" tabindex="-1" (keydown.escape)="mode().cancel()">
@@ -54,12 +55,15 @@ function tappedWhy(variant: 'bar' | 'card', note: PickNote | null): string | und
           <mat-icon class="head__icon" aria-hidden="true">{{ s.rule.kind === 'darts' ? 'auto_fix_high' : 'my_location' }}</mat-icon>
           <div class="head__text">
             <b #head class="head__title" tabindex="-1">{{ title() }}</b>
-            <span class="head__hint">
-              @if (warned()) {
-                <mat-icon class="head__gavel" aria-hidden="true">gavel</mat-icon>
-              }
-              {{ hint() }}
-            </span>
+            <div class="head__hint">
+              <span class="head__words" [class.head__words--under]="s.reading">
+                @if (warned()) {
+                  <mat-icon class="head__gavel" aria-hidden="true">gavel</mat-icon>
+                }
+                {{ mode().said() || hint() }}
+              </span>
+              <app-options-reading [reading]="s.reading" [lineId]="readingId" />
+            </div>
           </div>
         </div>
         <app-over-limit [id]="overId" [text]="mode().over()" />
@@ -93,7 +97,7 @@ function tappedWhy(variant: 'bar' | 'card', note: PickNote | null): string | und
             </button>
           }
         </div>
-        <span class="mr-visually-hidden" role="status" aria-live="polite">{{ mode().status() }}</span>
+        <span class="mr-visually-hidden" role="status" aria-live="polite">{{ mode().said() || mode().status() }}</span>
       </section>
     }
   `,
@@ -166,9 +170,15 @@ function tappedWhy(variant: 'bar' | 'card', note: PickNote | null): string | und
     // As many lines as the words take: a cantrip made with a weapon says all it adds, four or five on a phone (#868), and
     // the server's words are read whole.
     .head__hint {
+      position: relative;
       font-size: var(--mr-font-14);
       line-height: 19px;
       color: var(--mr-ink);
+    }
+
+    // Under the line that says the options are being read, keeping the room it had.
+    .head__words--under {
+      visibility: hidden;
     }
 
     .links {
@@ -236,6 +246,7 @@ export class TargetBar {
   readonly by = input('');
 
   protected readonly overId = `target-over-${nextId++}`;
+  protected readonly readingId = `target-reading-${nextId++}`;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly heading = viewChild<ElementRef<HTMLElement>>('head');
@@ -283,7 +294,8 @@ export class TargetBar {
     keepClear(() => (this.variant() === 'bar' ? this.host.nativeElement : undefined), 'bottom');
     // The focus comes to the bar when the choice starts (the keyboard and the screen reader are told where they are).
     effect(() => {
-      if (this.mode().session()) {
+      // Only the start and the end of the choice: an answer that changes the session takes no focus.
+      if (this.mode().active()) {
         untracked(() =>
           afterNextRender(() => this.heading()?.nativeElement.focus({ preventScroll: true }), {
             injector: this.injector,

@@ -51,7 +51,11 @@ describe('CombatSheets: a target picked on the map', () => {
       preference: () => DicePreference.APP,
       state: () => state,
       target: () => ({
-        attack: (_data: AttackSheetData, then: (target: string | null) => void) => {
+        attack: (
+          _build: () => AttackSheetData,
+          _reading: () => boolean,
+          then: (target: string | null) => void,
+        ) => {
           picked = then;
           return true;
         },

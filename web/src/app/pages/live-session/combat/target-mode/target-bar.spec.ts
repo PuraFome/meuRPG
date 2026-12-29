@@ -10,16 +10,19 @@ function mount(variant: 'bar' | 'card', darts = false) {
   const mode = new TargetMode((run) => run());
   mode.begin({
     key: 'spell:fire-bolt',
-    name: darts ? 'Mísseis Mágicos' : 'Raio de Fogo',
-    rows: [
-      { id: 'g1', label: 'Goblin 1', reason: '', note: '' },
-      { id: 'g2', label: 'Goblin 2', reason: '', note: '' },
-    ],
-    rule: darts ? { kind: 'darts', max: 3, min: 1 } : { kind: 'single', max: 1, min: 1 },
-    detail: '+5 para acertar · 1d10 de fogo',
-    foe: true,
     origin: null,
     open,
+    reading: () => false,
+    live: () => ({
+      name: darts ? 'Mísseis Mágicos' : 'Raio de Fogo',
+      rows: [
+        { id: 'g1', label: 'Goblin 1', reason: '', note: '' },
+        { id: 'g2', label: 'Goblin 2', reason: '', note: '' },
+      ],
+      rule: darts ? { kind: 'darts', max: 3, min: 1 } : { kind: 'single', max: 1, min: 1 },
+      detail: '+5 para acertar · 1d10 de fogo',
+      foe: true,
+    }),
   });
   const fixture = TestBed.createComponent(TargetBar);
   fixture.componentRef.setInput('mode', mode);
@@ -88,7 +91,9 @@ describe('TargetBar on a phone', () => {
     mode.tap('g1');
     fixture.detectChanges();
     expect(el.textContent).toContain('Mísseis Mágicos · 2 de 3 dardos');
-    expect(el.querySelector('[role="status"]')?.textContent).toBe('2 de 3 dardos');
+    expect(el.querySelector('.mr-visually-hidden[role="status"]')?.textContent).toBe(
+      '2 de 3 dardos',
+    );
     button('Desfazer')!.click();
     fixture.detectChanges();
     expect(mode.picks()).toEqual(['g1']);

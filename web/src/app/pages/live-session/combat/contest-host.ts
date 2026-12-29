@@ -26,6 +26,7 @@ import { contestAsk, firstContestAsk } from '../../../core/combat/contest-ask';
 import { isSettled } from '../../../core/combat/contest-view';
 import { helpAllies, helpTargets } from '../../../core/combat/help-view';
 import { openContestAnswerSheet } from './contest-answer-sheet/contest-answer-sheet';
+import { liveOptionsOf, readingOptionsOf } from './combat-sheets-context';
 import { openContestSheet } from './contest-sheet/contest-sheet';
 import { openHelpSheet } from './help-sheet/help-sheet';
 import { openHideSheet } from './hide-sheet/hide-sheet';
@@ -43,6 +44,8 @@ export interface ContestHostDeps {
   readonly own: Signal<Combatant | null>;
   /** The player's `GetTurnOptions` (the special attacks, the contest facts of the turn). */
   readonly options: Signal<GetTurnOptionsResponse | null>;
+  /** What `liveOptionsOf` and `readingOptionsOf` read. */
+  readonly reads: Parameters<typeof readingOptionsOf>[0];
   readonly state: () => CombatState;
   readonly diceMode: () => DiceMode;
   readonly preference: () => DicePreference;
@@ -176,9 +179,14 @@ export class ContestHost {
   /** "Agarrar" or "Empurrar": the target, the roll and the wait. */
   openAttack(kind: ContestAttackOptionKind): void {
     const own = this.deps.own();
-    const option = this.deps.options()?.contestAttackOptions.find((o) => o.kind === kind);
     const e = this.deps.encounter();
-    if (!own || !option || !e) {
+    if (!own || !e) {
+      return;
+    }
+    const options = liveOptionsOf(this.deps.reads, own.id, false);
+    const find = () => options()?.contestAttackOptions.find((o) => o.kind === kind);
+    const option = find();
+    if (!option) {
       return;
     }
     const shove = kind === ContestAttackOptionKind.SHOVE;
@@ -186,8 +194,12 @@ export class ContestHost {
     // The target is tapped on the map first (C7-04); the sheet then opens with it chosen.
     const mapped = this.deps
       .target?.()
-      ?.contest(option, shove ? 'Empurrar' : 'Agarrar', labelOf, (target) =>
-        this.startContest(own.id, e.id, option, target),
+      ?.contest(
+        find,
+        readingOptionsOf(this.deps.reads, own.id, false),
+        shove ? 'Empurrar' : 'Agarrar',
+        labelOf,
+        (target) => this.startContest(own.id, e.id, find() ?? option, target),
       );
     if (!mapped) {
       this.startContest(own.id, e.id, option, null);

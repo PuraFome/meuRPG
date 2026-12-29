@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 
 import type { TargetRule } from '../../../../core/combat/cast-flow';
 import type { PickRow } from '../../../../core/combat/target-pick';
-import { type PickSession, TargetMode } from './target-mode';
+import { type PickAction, TargetMode } from './target-mode';
 
 const rows: PickRow[] = [
   { id: 'g1', label: 'Goblin 1', reason: '', note: '' },
@@ -17,17 +17,20 @@ function start(rule: TargetRule = SINGLE) {
   const origin = document.createElement('button');
   document.body.append(origin);
   const mode = new TargetMode((run) => run());
-  const session: PickSession = {
+  const action: PickAction = {
     key: 'spell:fire-bolt',
-    name: 'Raio de Fogo',
-    rows,
-    rule,
-    detail: '+5 para acertar · 1d10 de fogo',
-    foe: true,
     origin,
     open,
+    reading: () => false,
+    live: () => ({
+      name: 'Raio de Fogo',
+      rows,
+      rule,
+      detail: '+5 para acertar · 1d10 de fogo',
+      foe: true,
+    }),
   };
-  mode.begin(session);
+  mode.begin(action);
   return { mode, open, origin };
 }
 
@@ -107,11 +110,14 @@ describe('TargetMode for the master acting for a character', () => {
     const mode = new TargetMode((run) => run());
     mode.begin({
       key: 'attack:dagger',
-      name: 'Adaga',
-      rows: [{ id: 'c', label: 'Cultista', reason: 'não vê este alvo', note: '' }],
-      rule: SINGLE,
-      detail: '',
-      foe: true,
+      reading: () => false,
+      live: () => ({
+        name: 'Adaga',
+        rows: [{ id: 'c', label: 'Cultista', reason: 'não vê este alvo', note: '' }],
+        rule: SINGLE,
+        detail: '',
+        foe: true,
+      }),
       origin: null,
       by: 'Pensantus',
       open: vi.fn(),

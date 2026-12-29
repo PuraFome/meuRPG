@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from './diagnostics';
 
 import { combatRPC } from './combat-support';
@@ -78,3 +78,98 @@ test('na troca de vez com a leitura falhando, a página diz que está lendo e n�
     await done();
   }
 });
+
+const FACES = { Pensantus: 20, 'Capitão Goblin': 15, 'Goblin 1': 5, 'Goblin 2': 4 };
+
+/** Holds every read of the options until the function it answers is called. */
+async function holdOptions(p: Page): Promise<() => void> {
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await p.route(OPTIONS, async (route) => {
+    await gate;
+    await route.continue();
+  });
+  return release;
+}
+
+test('o alvo tocado no mapa sai da escolha quando o passo o deixa fora de alcance, e a barra diz isso', { tag: ['@MR-012'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  // Goblin 2 stands 60 ft from Pensantus, the last square a thrown dagger reaches.
+  const at: Record<string, [number, number]> = { 'Capitão Goblin': [11, 5], 'Goblin 1': [9, 9], 'Goblin 2': [17, 8] };
+  const { m, p, campaignId, encounter, done } = await turnTable(browser, 'Passo antes do toque', FACES, at);
+  try {
+    const bar = p.getByRole('region', { name: 'Escolha do alvo' });
+    const confirm = bar.getByRole('button', { name: 'Confirmar' });
+    const ring = (who: string) => p.getByRole('button', { name: new RegExp(`^Escolher ${who}`) });
+    await openSessionPage(p, campaignId);
+    await openActionTab(p, 'Ataques');
+    await p.getByRole('button', { name: 'Atacar com Adaga' }).click();
+    await ring('Goblin 2').click();
+    await expect(confirm).toBeEnabled();
+
+    const release = await holdOptions(p);
+    const id = encounter.combatants.find((c) => c.label === 'Pensantus')!.id;
+    await Promise.all([p.waitForRequest(OPTIONS), combatRPC(m, 'MoveCombatant', { campaignId, encounterId: encounter.id, combatantId: id, col: 2, row: 8 })]);
+    // The old list is not an answer: the bar says it reads, no creature is offered and nothing is confirmed.
+    await expect(bar).toContainText(READING);
+    await expect(confirm).toHaveAttribute('aria-disabled', 'true');
+    await expect(ring('Goblin 1')).toHaveCount(0);
+
+    release();
+    await expect(bar).toContainText('O alvo escolhido não pode mais ser escolhido. Escolha outro.');
+    await expect(confirm).toHaveAttribute('aria-disabled', 'true');
+    await expect(ring('Goblin 2')).toHaveCount(0);
+    await ring('Goblin 1').click();
+    await confirm.click();
+    await expect(p.getByRole('dialog', { name: 'Atacar com Adaga' }).locator('.chosen')).toContainText('Goblin 1');
+  } finally {
+    await done();
+  }
+});
+
+for (const width of [390, 1280]) {
+  test(`a leitura das opções não tira do lugar o primeiro alvo, "Rolar no app" nem "Fechar" em ${width} px`, { tag: ['@MR-012', '@RNF-07'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    const { m, p, campaignId, encounter, done } = await turnTable(browser, `Leitura parada ${width}`, FACES);
+    try {
+      await p.setViewportSize({ width, height: 844 });
+      await openSessionPage(p, campaignId);
+      await openActionTab(p, 'Ataques');
+      await p.getByRole('button', { name: /^Atacar com Raio de Fogo/ }).click();
+      const sheet = p.getByRole('dialog', { name: /Atacar com Raio de Fogo/ });
+      await viaTargetList(p, sheet);
+      // Goblin 2 takes one step: the options are read again and the sheet's own words stay the same.
+      const id = encounter.combatants.find((c) => c.label === 'Goblin 2')!.id;
+      const place = async (what: Locator) => {
+        await expect(what).toBeVisible();
+        return p.evaluate(async (el) => {
+          // The sheet slides in: its place counts once it stands still.
+          await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)));
+          const box = (el as Element).getBoundingClientRect();
+          return [box.top, box.left, box.height].map(Math.round);
+        }, await what.elementHandle());
+      };
+      // On a phone the sheet hangs from the bottom: what a line pushes there is what stands above it, "Fechar" with it.
+      const close = sheet.getByRole('button', { name: 'Fechar' });
+      const places = async (what: Locator) => [await place(what), await place(close)];
+      /** The same place before the read, while it is held and once it ended. */
+      const stays = async (what: Locator, col: number) => {
+        await expect(sheet.getByText(READING)).toHaveCount(0);
+        const before = await places(what);
+        const release = await holdOptions(p);
+        await Promise.all([p.waitForRequest(OPTIONS), combatRPC(m, 'MoveCombatant', { campaignId, encounterId: encounter.id, combatantId: id, col, row: 10 })]);
+        await expect(sheet.getByText(READING)).toBeVisible();
+        expect(await places(what)).toEqual(before);
+        release();
+        await expect(sheet.getByText(READING)).toHaveCount(0);
+        expect(await places(what)).toEqual(before);
+        await p.unroute(OPTIONS);
+      };
+      await stays(sheet.locator('label.target').first(), 15);
+      await sheet.locator('label', { hasText: 'Capitão Goblin' }).click();
+      await stays(sheet.getByRole('button', { name: 'Rolar no app' }), 14);
+    } finally {
+      await done();
+    }
+  });
+}

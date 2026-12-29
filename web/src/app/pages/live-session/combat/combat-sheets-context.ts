@@ -117,10 +117,16 @@ export function aimsOnMap(req: AttackOpen): boolean {
   return !req.who && !req.asReaction && !req.resume && !req.held && !req.thrown;
 }
 
+/** Whose options the screen holds. */
+type OptionsOwners = Pick<
+  CombatSheetsContext,
+  'own' | 'subject' | 'isMaster' | 'options' | 'creatureOptions'
+>;
+
 /** The options of one combatant as they are when read: a creature's own, else the character's while the screen acts for them,
  * or the NPC's on turn for the master. */
 export function liveOptionsOf(
-  ctx: CombatSheetsContext,
+  ctx: OptionsOwners,
   id: string,
   creature: boolean,
 ): () => GetTurnOptionsResponse | null {
@@ -135,7 +141,7 @@ export function liveOptionsOf(
 
 /** Whether the options `liveOptionsOf` gives are being read again. */
 export function readingOptionsOf(
-  ctx: CombatSheetsContext,
+  ctx: OptionsOwners & Pick<CombatSheetsContext, 'optionsSettling'>,
   id: string,
   creature: boolean,
 ): () => boolean {

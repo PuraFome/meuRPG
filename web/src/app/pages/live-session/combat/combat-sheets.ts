@@ -94,15 +94,19 @@ export class CombatSheets {
       return;
     }
     // The player's own attack on a turn: the target is tapped on the map first (C7-04); any other opens the sheet at once.
-    // The list read while the person picks is the one the sheet opens with.
+    // The map follows the options while the person picks, and the sheet opens with them as they are then.
     const same = sameFight(this.ctx);
     if (
       aimsOnMap(req) &&
-      this.ctx.target?.()?.attack(data, (target) => {
-        if (same()) {
-          this.openAttack(req, attackNow(this.ctx, req, this.onHeld) ?? data, target);
-        }
-      })
+      this.ctx.target?.()?.attack(
+        () => attackNow(this.ctx, req, this.onHeld),
+        readingOptionsOf(this.ctx, data.attackerId, false),
+        (target) => {
+          if (same()) {
+            this.openAttack(req, attackNow(this.ctx, req, this.onHeld) ?? data, target);
+          }
+        },
+      )
     ) {
       return;
     }
@@ -184,11 +188,16 @@ export class CombatSheets {
     if (!same()) {
       return true;
     }
-    return flow.cast(data, spellKind(key, details ?? null), (preset) => {
-      if (same()) {
-        this.castSheet(ref, undefined, preset ?? undefined);
-      }
-    });
+    return flow.cast(
+      () => this.castData(ref),
+      readingOptionsOf(this.ctx, data.casterId, false),
+      spellKind(key, details ?? null),
+      (preset) => {
+        if (same()) {
+          this.castSheet(ref, undefined, preset ?? undefined);
+        }
+      },
+    );
   }
 
   /** Revivificar has its own sheet (who died nearby, the diamonds, the result), not the target picker. */

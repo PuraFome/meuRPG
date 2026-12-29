@@ -11,6 +11,7 @@ import { awaitsRoll, featureNote } from '../../../core/combat/combat-derived';
 import { sheetDamages } from '../../../core/combat/owed-damage';
 import { goneAttacker } from './attack-sheet/attack-sheet-data';
 import { CombatSheets } from './combat-sheets';
+import type { CombatSheetsContext } from './combat-sheets-context';
 import { pressedButton, revealMap } from './target-mode/reveal-map';
 import { TargetFlow } from './target-mode/target-flow';
 import { TargetMode } from './target-mode/target-mode';
@@ -42,7 +43,7 @@ import { actionName, takeWarned } from './combat-take';
 export abstract class CombatViewPartsDirective extends CombatViewActingDirective {
   // Declared by the items directive, which opens what it gives.
   /** Every sheet and dialog the screen opens (`CombatSheets`). */
-  protected readonly sheets = new CombatSheets({
+  private readonly sheetsContext: CombatSheetsContext = {
     dialog: this.dialog,
     bottomSheet: this.bottomSheet,
     api: this.api,
@@ -78,7 +79,8 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
     calls: this.calls,
     note: (text) => this.actionNote.set(text),
     target: () => this.targeting,
-  });
+  };
+  protected readonly sheets = new CombatSheets(this.sheetsContext);
   /** The player's choice of a target on the map for an attack, a spell or a grapple (C7-04, C7-05); the sheets open with it named. */
   protected readonly targeting = new TargetFlow(
     new TargetMode((run) => afterNextRender(run, { injector: this.injector })),
@@ -167,6 +169,7 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
     encounter: this.encounter,
     own: this.own,
     options: this.options,
+    reads: this.sheetsContext,
     state: () => this.state(),
     diceMode: () => this.diceMode(),
     preference: () => this.dicePreference(),

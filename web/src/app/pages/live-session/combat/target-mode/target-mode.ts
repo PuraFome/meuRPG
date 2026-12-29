@@ -1,4 +1,4 @@
-import { computed, signal } from '@angular/core';
+import { computed, linkedSignal, signal } from '@angular/core';
 
 import type { PickMark, PickNote } from '../../../../shared/combat-map/combat-map';
 import { type TargetRule, overLimitText } from '../../../../core/combat/cast-flow';
@@ -12,10 +12,8 @@ import {
   tapped,
 } from '../../../../core/combat/target-pick';
 
-/** The action that waits for its target. */
-export interface PickSession {
-  /** The action's key (the row says "Escolhendo o alvo"). */
-  readonly key: string;
+/** What the options say of the choice now: the action's name, who is offered and how many. */
+export interface PickContent {
   /** "Raio de Fogo": the spell's or the attack's name. */
   readonly name: string;
   readonly rows: readonly PickRow[];
@@ -24,29 +22,90 @@ export interface PickSession {
   readonly detail: string;
   /** An attack aims at an enemy; a heal or a blessing at a creature. */
   readonly foe: boolean;
+}
+
+/** The action that waits for its target. */
+export interface PickAction {
+  /** The action's key (the row says "Escolhendo o alvo"). */
+  readonly key: string;
   /** The action's own button, where the focus goes back to. */
   readonly origin: HTMLElement | null;
   /** The master acts for this character: a target it does not see reads "<name> não vê este alvo". */
   readonly by?: string;
   /** Opens the action's sheet: with the picks (the target named, the darts placed), or with none for the list. */
   readonly open: (picks: readonly string[] | null) => void;
+  /** The content as the options have it now: read again with each answer. */
+  readonly live: () => PickContent;
+  /** The options are being read again: what is on screen is old and offers nothing. */
+  readonly reading: () => boolean;
 }
+
+/** The choice as it is drawn. */
+export type PickSession = Omit<PickAction, 'live' | 'reading'> &
+  PickContent & { readonly reading: boolean };
+
+/** Why nobody can be tapped while the options are read. */
+const OLD = 'lendo as opções';
+const NOBODY = 'Não há ninguém ao alcance.';
+const LOST = 'O alvo escolhido não pode mais ser escolhido. Escolha outro.';
+const NONE = { picks: [] as readonly string[], lost: false };
 
 /**
  * The player's choice of a target on the map (C7-04, C7-05), kept in memory: the action that waits (`session`), the creatures
  * the player tapped (`picks`, one entry per dart) and the chip of the last refusal. It decides nothing of the rules: the rows
- * are what the server offered, the taps follow the spell's own limits. "Confirmar" opens the action's sheet with the target
+ * are what the server offers now, the taps follow the spell's own limits. "Confirmar" opens the action's sheet with the target
  * named, "Escolher na lista" the sheet as it always was.
  */
 export class TargetMode {
-  readonly session = signal<PickSession | null>(null);
-  readonly picks = signal<readonly string[]>([]);
-  readonly note = signal<PickNote | null>(null);
+  private readonly action = signal<PickAction | null>(null);
+  readonly session = computed<PickSession | null>(() => {
+    const action = this.action();
+    if (!action) {
+      return null;
+    }
+    const content = action.live();
+    const reading = action.reading();
+    const rows = reading
+      ? content.rows.map((r) => ({ ...r, reason: OLD, warn: undefined }))
+      : content.rows;
+    return { ...action, ...content, rows, reading };
+  });
+  readonly reading = computed(() => !!this.session()?.reading);
+  /** The picks, kept to who is offered once the options are read; `lost` when one of them went. */
+  private readonly chosen = linkedSignal<PickSession | null, typeof NONE>({
+    source: this.session,
+    computation: (s, before) => {
+      const was = before?.value ?? NONE;
+      if (!s || s.reading) {
+        return was;
+      }
+      const offered = new Set(s.rows.filter((r) => !r.reason).map((r) => r.id));
+      const picks = was.picks.filter((id) => offered.has(id));
+      return picks.length === was.picks.length ? was : { picks, lost: true };
+    },
+  });
+  readonly picks = computed(() => this.chosen().picks);
+  /** The chip of the last refusal or warning: what was said of the old options goes when a read starts or ends. */
+  readonly note = linkedSignal<boolean, PickNote | null>({
+    source: this.reading,
+    computation: (reading) => (reading ? null : this.warnedNote()),
+  });
+  /** What an answer changed, in the hint's place: nobody is left to tap, or a pick went. */
+  readonly said = computed(() => {
+    const s = this.session();
+    if (!s || s.reading) {
+      return '';
+    }
+    if (s.rows.length === 0) {
+      return NOBODY;
+    }
+    return this.chosen().lost ? LOST : '';
+  });
 
   /** `after` runs once the page has drawn what a change brought (the focus goes back to the action's button). */
   constructor(private readonly after: (run: () => void) => void) {}
 
-  readonly active = computed(() => this.session() !== null);
+  readonly active = computed(() => this.action() !== null);
   /** The creatures of the map, each with its marks, in the server's order. */
   readonly marks = computed<readonly PickMark[] | null>(() => {
     const s = this.session();
@@ -59,7 +118,7 @@ export class TargetMode {
   });
   readonly ready = computed(() => {
     const s = this.session();
-    return !!s && enough(s.rule, this.picks());
+    return !!s && !s.reading && enough(s.rule, this.picks());
   });
   readonly words = computed<PickWords | null>(() => {
     const s = this.session();
@@ -101,17 +160,18 @@ export class TargetMode {
   });
 
   /** The player picked an action that asks for a target. */
-  begin(session: PickSession): void {
-    this.session.set(session);
-    this.picks.set([]);
+  begin(action: PickAction): void {
+    this.action.set(action);
+    this.chosen.set(NONE);
     this.note.set(null);
   }
 
-  /** A tap on a creature of the map: a ringed one is chosen, any other says why it cannot be. */
+  /** A tap on a creature of the map: a ringed one is chosen, any other says why it cannot be. While the options are read
+   * the tap picks nothing: the bar says that it is reading. */
   tap(id: string): void {
     const s = this.session();
     const row = s?.rows.find((r) => r.id === id);
-    if (!s || !row) {
+    if (!s || !row || s.reading) {
       return;
     }
     if (row.reason) {
@@ -120,24 +180,23 @@ export class TargetMode {
       this.note.set({ id, text });
       return;
     }
-    this.picks.update((p) => tapped(s.rule, p, id));
-    this.note.set(this.warnedNote(id));
+    this.chosen.set({ picks: tapped(s.rule, this.picks(), id), lost: false });
+    this.note.set(this.warnedNote(id, this.note()?.id));
   }
 
   /** "Desfazer": the last dart (or mark) goes. */
   undo(): void {
-    this.picks.update((p) => p.slice(0, -1));
-    this.note.set(this.warnedNote());
+    this.chosen.set({ picks: this.picks().slice(0, -1), lost: false });
+    this.note.set(this.warnedNote('', this.note()?.id));
   }
 
   /** The chip of a warned creature that is picked: `latest`, else the one the chip already names, else any. */
-  private warnedNote(latest = ''): PickNote | null {
+  private warnedNote(latest = '', shown = ''): PickNote | null {
     const warned = new Map(
       this.session()
         ?.rows.filter((r) => r.warn && this.picks().includes(r.id))
         .map((r) => [r.id, r]),
     );
-    const shown = this.note()?.id ?? '';
     const row = warned.get(latest) ?? warned.get(shown) ?? [...warned.values()][0];
     return row ? { id: row.id, text: `${row.label}: ${row.warn}`, warn: true } : null;
   }
@@ -178,8 +237,8 @@ export class TargetMode {
 
   /** The mode ends without a word (the turn passed, or another action began). */
   clear(): void {
-    this.session.set(null);
-    this.picks.set([]);
+    this.action.set(null);
+    this.chosen.set(NONE);
     this.note.set(null);
   }
 }

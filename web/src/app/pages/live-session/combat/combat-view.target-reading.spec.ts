@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf';
+import { onTestFinished } from 'vitest';
 
 import {
   AttackTargetsSchema,
@@ -211,7 +212,9 @@ describe('CombatView: a choice on the map while the options are read', () => {
         LOST,
       );
       expect(m.confirm().getAttribute('aria-disabled')).toBe('true');
-      expect(m.marks()).toEqual(['Escolher Goblin 1 como alvo', 'Goblin 2: fora de alcance']);
+      // The player's "Agarrar" offers only who stands within reach.
+      const goblin2 = action === 'attack' ? ['Goblin 2: fora de alcance'] : [];
+      expect(m.marks()).toEqual(['Escolher Goblin 1 como alvo', ...goblin2]);
       await m.tap('g1');
       expect(m.bar().textContent).not.toContain(LOST);
       expect(m.confirm().getAttribute('aria-disabled')).toBeNull();
@@ -253,12 +256,18 @@ describe('CombatView: a choice on the map while the options are read', () => {
   });
 
   it('does not take the focus back when an answer comes', async () => {
+    // jsdom's window is 1024 px wide, where target-bar.ts hides the phone bar: its host stays displayed here.
+    const style = document.createElement('style');
+    style.textContent = '.bar { display: block !important; }';
+    document.head.appendChild(style);
+    onTestFinished(() => style.remove());
     const m = await mount();
     await m.attack();
     const cancel = [...m.bar().querySelectorAll('button')].find((b) =>
       b.textContent!.includes('Cancelar'),
     )!;
     cancel.focus();
+    expect(document.activeElement).toBe(cancel);
     await m.walk();
     await m.answer(['g1']);
     expect(document.activeElement).toBe(cancel);
