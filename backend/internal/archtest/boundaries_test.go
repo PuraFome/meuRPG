@@ -411,7 +411,7 @@ var playSubpackages = map[string][]string{
 	"zonedef":      {"wall"},                                             // the catalog of the spell zones: what each does and the form a zone row stores
 	"spellreason":  {},                                                   // the sentence of a disabled spell of a turn's options, with the spell's name
 	"rulewarn":     {},                                                   // the master's warning over plain values: the rules a call breaks, the ones confirmed and what the event keeps
-	"spelloptions": {"vitalsdiff"},                                       // the cast options of a character's table features: which fit a spell, the sheet's list and the damage they change
+	"spelloptions": {"vitalsdiff", "zonedef"},                            // the cast options of a character's table features: which fit a spell, the sheet's list and the damage they change
 	"latejoin":     {},                                                   // what the undo of a running fight's entry and initiative keeps
 	"loglines":     {},                                                   // what the kind of a combat log line says: who reads it, when the master acted for a player, its round group
 	"puzzlerules":  {},                                                   // a puzzle's limits and the checks of an imported one
