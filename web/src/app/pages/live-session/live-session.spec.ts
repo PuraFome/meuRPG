@@ -1207,6 +1207,27 @@ describe('LiveSession', () => {
       expect(el.textContent).not.toContain(LOST);
     });
 
+    it("keeps the player's own lines as theirs", async () => {
+      conversation.list = () =>
+        Promise.resolve({
+          messages: [
+            line('m1', {
+              authorUserId: 'u-pensantus',
+              speakerKind: SessionMessageSpeakerKind.OUT_OF_CHARACTER,
+              text: 'Já volto.',
+            }),
+          ],
+          hasOlder: false,
+          voiceEnabled: false,
+        });
+      const { fixture, el } = await mounted();
+      const said = () => el.querySelector('app-conversation-line')?.textContent;
+      expect(said()).toContain('Você');
+      auth.set({ status: 'signed-out' });
+      await settle(fixture);
+      expect(said()).toContain('Você');
+    });
+
     it("says it on the master's page too", async () => {
       source.campaign = {
         name: 'Mirathel',
