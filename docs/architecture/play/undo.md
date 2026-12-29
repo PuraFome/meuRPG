@@ -25,7 +25,7 @@ When hit points changed since by another road, nothing is undone (`UNDO_TARGET_C
 The answer to a question opened without `zone_undo` closes the chain, except the answer to a catch at a cast.
 An event over the budget can drop `zone_move` (`undoHelpers`): it keeps `area_lost` and is not undone.
 A trap that fired after the catch keeps only what the firing did.
-Every undo lays the areas that follow a caster where it left the caster, and catches nobody (`takeBackAround`).
+An undo that moves a caster lays the areas that follow it where it left the caster, and catches nobody (`takeBackAround`).
 A catch at the start or the end of a turn is not taken back.
 
 ## What can be undone

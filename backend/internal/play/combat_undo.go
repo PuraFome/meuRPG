@@ -620,6 +620,10 @@ func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun,
 	if err != nil {
 		return err
 	}
+	was, err := listCombatants(ctx, c) // where each stood, for the areas that follow a caster
+	if err != nil {
+		return err
+	}
 	run.heldBy, err = whoWasHeld(ctx, c, answered, func() (err error) {
 		if run.vitals, err = s.takeBackOf(ctx, c, run, last, ev); err != nil {
 			return err
@@ -633,7 +637,7 @@ func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun,
 		if err := quietAgain(ctx, c, ev.MadeHold); err != nil {
 			return err
 		}
-		return s.takeBackAround(ctx, c, run, recent, last, ev)
+		return s.takeBackAround(ctx, c, run, recent, last, ev, was)
 	})
 	if err != nil {
 		return err
@@ -700,7 +704,7 @@ func (u *undoRun) noteSnapBack(ctx context.Context, c *combatTx, id string) erro
 
 // takeBackAround takes back what goes with the action (takeBackCompanions) and makes a held spell the action broke
 // wait again (brokenReadiedBack).
-func (s *Service) takeBackAround(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, ev actionEvent) error {
+func (s *Service) takeBackAround(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, ev actionEvent, was []playdb.Combatant) error {
 	if err := s.takeBackZoneMoveCompanions(ctx, c, run, recent, last, ev); err != nil {
 		return err
 	}
@@ -721,14 +725,16 @@ func (s *Service) takeBackAround(ctx context.Context, c *combatTx, run *undoRun,
 	if err := s.brokenReadiedBack(ctx, c, run, recent, last); err != nil {
 		return err
 	}
-	// An area that follows its caster goes back where the undo left the caster, and catches nobody.
-	zs, err := listZones(ctx, c)
-	for _, z := range zs {
-		if err == nil {
-			err = s.followCaster(ctx, c, zs, z.row.OwnerID, "", c.enc.Round, followResize)
+	// An area that follows a caster the undo moved goes back with it, and catches nobody.
+	zs, errZones := listZones(ctx, c)
+	cs, err := listCombatants(ctx, c)
+	for _, who := range cs {
+		old, _ := combatantByID(was, who.ID)
+		if err == nil && spaceOf(cs, who) != spaceOf(was, old) {
+			err = s.followCaster(ctx, c, zs, who.ID, "", c.enc.Round, followResize)
 		}
 	}
-	return err
+	return errors.Join(errZones, err)
 }
 
 // takeBackZoneDamages takes back what the action's movement (a walk, or the push or pull of a feature's answer) opened in zones that ask
