@@ -52,9 +52,9 @@ const SUMMON_REFUSALS: ReadonlyMap<EncounterBlockedReason, string> = new Map([
 /**
  * The Portuguese message for a failed call of the creatures (MR-037): what
  * happened and how to fix it, by code and by typed detail, never by the
- * message. `CastSummon`'s refusals come as an `EncounterBlocked` or a
- * `GameSessionBlocked`; `GiveCreature` and the correction as a
- * `CharacterBlocked`.
+ * message. `CastSummon`'s refusals come as an `EncounterBlocked`, a
+ * `GameSessionBlocked` or a `CharacterBlocked` (the character can't have more
+ * creatures); `GiveCreature` and the correction as a `CharacterBlocked`.
  */
 export function creatureErrorMessage(err: unknown, action: CreatureAction): string {
   const connectErr = ConnectError.from(err, Code.Unavailable);
