@@ -71,12 +71,17 @@ func TestBeside_AMeleeSpellCantripHasNoRangedDisadvantage(t *testing.T) {
 	}
 }
 
-// wantHostile checks, in what the master reads of the attack, whether the enemy beside counts.
+// wantHostile checks, in what the master reads of the attack and then in its roll, whether the enemy beside counts.
 func (a *armed) wantHostile(t *testing.T, e *playv1.Encounter, attacker, key, target string, want bool) {
 	t.Helper()
 	tg := targetOf(a.mustOptions(t, a.master, e, attacker), key, target)
 	if tg == nil || hasSource(tg, sourceHostile) != want {
 		t.Errorf("%s on %s = %v, want the enemy beside to count = %v", attacker, target, tg, want)
+	}
+	a.h.roller.queue(8, 9)
+	roll := a.mustAttack(t, a.master, e, attacker, key, target, inAppRoll).GetRoll()
+	if got := slices.ContainsFunc(roll.GetSources(), func(s *playv1.AdvantageSource) bool { return s.GetKind() == sourceHostile }); got != want {
+		t.Errorf("the roll of %s on %s = %v, want the enemy beside to count = %v", attacker, target, roll, want)
 	}
 }
 
@@ -154,7 +159,7 @@ func TestBeside_AHostileInACloudGivesNothing(t *testing.T) {
 				npcRolls: []int{2, 2},
 				players:  map[string]int32{"Pensantus": 18, "Toren": 10, "Brisa": 5},
 				reveal:   []string{"Ogro", "Goblin"},
-				at:       map[string][2]int32{"Toren": {2, 2}, "Pensantus": {12, 7}, "Brisa": {3, 2}, "Ogro": {20, 7}, "Goblin": {13, 7}},
+				at:       map[string][2]int32{"Toren": {3, 7}, "Pensantus": {12, 7}, "Brisa": {3, 8}, "Ogro": {20, 7}, "Goblin": {13, 7}},
 			})
 			if cloud {
 				c.mustCastArea(t, c.ana, "Pensantus", fogCloudKey, slotOfLevel(1), at(12, 7), nil)
