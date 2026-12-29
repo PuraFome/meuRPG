@@ -167,15 +167,6 @@ func TestUndoTurnEnd_NotOfferedWhenSomethingElseWasWritten(t *testing.T) {
 			a.mustEndTurnDiscarding(t, e)
 			return a, e, `SELECT count(*) FROM reaction_windows WHERE status <> 'open'`
 		},
-		"exhaustion after a Frenzy": func(t *testing.T) (*armed, *playv1.Encounter, string) {
-			t.Helper()
-			a, e := berserkerTable(t, 3, "subclass:berserker")
-			if _, err := a.rage(t, e, true); err != nil {
-				t.Fatalf("rage: %v", err)
-			}
-			a.mustEndTurn(t, a.master, e)
-			return a, e, `SELECT count(*) FROM session_events WHERE kind = 'exhaustion_changed'`
-		},
 		"a payload over the size budget": func(t *testing.T) (*armed, *playv1.Encounter, string) {
 			t.Helper()
 			a, e := turnsFight(t)

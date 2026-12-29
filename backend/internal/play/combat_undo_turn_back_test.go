@@ -191,3 +191,44 @@ func TestUndoTurnEnd_AnAreaThatDriftedGoesBack(t *testing.T) {
 		WHERE c.label = 'Ogro' AND z.hit_marks::jsonb ? c.id::text AND (z.origin_col, z.origin_row) <> (17, 7)`)
 	c.wantWritten(t, `SELECT count(*) FROM session_events WHERE kind = '`+eventZoneMoved+`'`)
 }
+
+const frenzyWritten = `SELECT count(*) FROM session_events WHERE kind = 'exhaustion_changed' AND payload->'lasting'->>'reason' = 'frenzy'`
+
+// The rage nobody fed ends with the turn, and its Frenzy's level of exhaustion with it.
+func TestUndoTurnEnd_TheExhaustionOfAFrenzyGoesBack(t *testing.T) {
+	t.Parallel()
+	for name, level := range map[string]int32{"the first level": 0, "the level that halves the hit points": 3, "the level that kills": 5} {
+		t.Run("a character's, "+name, func(t *testing.T) {
+			t.Parallel()
+			a, e := berserkerTable(t, 3, "subclass:berserker")
+			exhaust(t, a, e, "Brisa", level)
+			e, err := a.rage(t, e, true)
+			if err != nil {
+				t.Fatalf("rage: %v", err)
+			}
+			theEndGoesBack(t, a, e, newUndoWatch(t, a))
+			a.wantWritten(t, frenzyWritten)
+		})
+		t.Run("a creature's, "+name, func(t *testing.T) {
+			t.Parallel()
+			a, e := turnsFight(t)
+			a.passTo(t, e, "Goblin")
+			exhaust(t, a, e, "Goblin", level)
+			// No RPC makes a creature rage: the state row is written as a frenzied rage's.
+			a.execSQL(t, `INSERT INTO combatant_states (encounter_id, combatant_id, kind, source_id, started_round, amount, ends_round, created_at)
+				VALUES ($1, $2, $3, $2, 1, 2, 10, now())`, e.GetId(), a.id(t, "Goblin"), stateRage)
+			theEndGoesBack(t, a, e, newUndoWatch(t, a))
+			a.wantWritten(t, frenzyWritten)
+		})
+	}
+}
+
+func exhaust(t *testing.T, a *armed, e *playv1.Encounter, label string, level int32) {
+	t.Helper()
+	if level == 0 {
+		return
+	}
+	if _, err := a.setExhaustion(t, e, label, level, 0, false); err != nil {
+		t.Fatalf("SetExhaustion(%s) error = %v", label, err)
+	}
+}

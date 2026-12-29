@@ -10,7 +10,6 @@ import (
 func TestUndoTurnEnd_NotOfferedWhenTheSettlingWrote(t *testing.T) {
 	t.Parallel()
 	for name, run := range map[string]func(t *testing.T){
-		"the exhaustion of a creature's Frenzy":    aCreaturesFrenzyEndsWithTheTurn,
 		"another combatant's held roll goes stale": anotherHeldRollGoesStale,
 		"an offer nobody can answer is skipped":    anOfferGoesDead,
 	} {
@@ -19,19 +18,6 @@ func TestUndoTurnEnd_NotOfferedWhenTheSettlingWrote(t *testing.T) {
 			run(t)
 		})
 	}
-}
-
-// No RPC makes a creature rage: the state row is written as a frenzied rage's.
-func aCreaturesFrenzyEndsWithTheTurn(t *testing.T) {
-	t.Helper()
-	a, e := turnsFight(t)
-	a.passTo(t, e, "Goblin")
-	a.execSQL(t, `INSERT INTO combatant_states (encounter_id, combatant_id, kind, source_id, started_round, amount, ends_round, created_at) VALUES ($1, $2, $3, $2, 1, 2, 10, now())`,
-		e.GetId(), a.id(t, "Goblin"), stateRage)
-	a.mustEndTurn(t, a.master, e)
-	a.wantWritten(t, `SELECT count(*) FROM combatants WHERE exhaustion_level = 1`)
-	wantUnmarkedEnd(t, a)
-	wantEndNotOffered(t, a, e)
 }
 
 // Brisa asks about a reaction on Pensantus' turn, and the question is of no use once her own turn begins.
