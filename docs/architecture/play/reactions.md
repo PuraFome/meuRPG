@@ -304,7 +304,7 @@ The reaction, one use and the feature's resource are spent, the window closes as
 "Deixar passar" writes `reaction_declined` and spends nothing.
 The reactor's player or the master answers (`ByMaster`); another player gets `permission_denied`.
 A feature with a trigger takes no choice, because the answer carries none (`.use.trigger` is refused at save when the feature has choices).
-The web auto-passes the window at 30 s, as the other optional reactions.
+The server passes the window after 30 s, as the other optional reactions ([The automatic pass](#the-automatic-pass)).
 
 **Closing.** The window is checked again at every settle (`featureGone`): it closes as `trigger_gone`, with the other kinds' quiet path, when the creature is defeated, dismissed, on the reactor's side or hidden since the window opened for the player, or when the feature is not ready (no use or resource left, the reaction spent, nothing to aim at).
 A creature hidden after its window opened to the player closes it, so the player reads nothing more of the creature (RN-10).
@@ -397,35 +397,50 @@ An opportunity offer keeps `created_at`, which orders the offers; a pending offe
 
 The read sends `opened_at` (that moment) and `open_ms` (how long ago, on the server's clock, as `waited_ms` is for `wait_began_at`) with a window that passes by itself, to the master and to the player it asks, and to nobody else.
 Which windows pass is `autopass.Facts.Opened` (`play/autopass`): an optional reaction of a player's character whose turn has come, never a saving throw, a contest, the master's check, a second step, a quiet window, a hidden creature's window or one whose action waits for other reactions or for a die.
-An opportunity offer passes when its reactor is a player's character or a player's creature, also when the mover was hidden after the move (no player reads that offer then; the master does, and passes it); it has no start while its attack waits.
+An opportunity offer passes when its reactor is a player's character or a player's creature, also when the mover was hidden after the move (no player reads that offer then; only the master does); it has no start while its attack waits.
 A table test names every kind of `rules/reaction`, so a new kind has to say which it is.
 A window reopened with its die marked keeps `wait_began_at`, which may then be older than `opened_at`: the wait for the die counts from the later of the two.
 
-The key of the automatic pass is made of the window's id and `opened_at` (`autopass.Key`): the id's hex digits flipped (but the version and variant ones), then the last 12 XOR the start in Unix milliseconds, floored, as 12 hex digits.
-So the pass of a window asked again is a new call, not a repeat of the old one.
-`autopass.Is` reads the same key to record a pass that came alone.
-A screen that sends another key passes the window as the master's own tap.
+## The automatic pass
 
-## The automatic pass (client side)
+An optional reaction a player does not answer passes after 30 seconds, and the server passes it (`play/reaction_pass.go`).
+It passes 2 s after the count ends (30 s, or 120 s from the mark: `autopass.Due`), so an answer sent at the last moment arrives first, and a screen may read 0 s for about 2 s.
 
-An optional reaction a player does not answer passes after 30 seconds.
-The server keeps no timer.
-The master's screen (`core/combat/reaction-autopass.ts`, driven by `combat-view`) sends the pass.
-It runs a clock only for a window that came with `opened_at`, so the server alone says which kinds pass.
+**Who keeps the time.** No timer is shared and none is stored: each stream of `WatchGameSession` keeps its own (`passGate`).
+The server passes a wait while any page of the session is connected, the master's or a player's.
+The table's screen (`WatchTableScreen`) alone passes nothing, and with no page the window waits.
+A stream looks when it connects, after an event that moved [the hint number](live-session.md#the-hint-number), at a heartbeat that finds the number moved or a try left over, and when its timer fires.
+A look first asks whether the open combat has an open window or a pending offer (`ListWaitingEncounter`), and with none it reads no further.
+Otherwise it reads the master's view of the windows (`reactionView`), so the start of a wait is the `opened_at` the screens count from.
+It passes each wait that is over, once, and sets the timer to the soonest one still to come.
+
+**The pass.** It goes down the road of "Deixar passar" (`AnswerReaction`'s, or `SkipOpportunity`'s for an offer), as the campaign's master, with a new idempotency key.
+Inside its transaction, under the session's lock, the wait is judged again (`combatTx.judge`): the same start, not at a second question, and over by the row's mark and `held_at`.
+The road itself refuses a window answered meanwhile, one out of turn and one that is held.
+The first to commit wins: the server's pass and a player's "Usar", or the passes of two streams or two instances.
+The other is refused (`failed_precondition`) and nothing is spent twice.
+
+**After a time with nobody watching.** A wait that was already over when a stream connected gets a whole wait more, counted by that stream from its own start and stored nowhere.
+The screens read 0 s until it ends.
+A stream that watched all along passes the wait on time, and one that connects later does not hold it.
+
+**Failures.** A look or a pass that fails is tried again at the next heartbeat (25 s).
+The stream's first failure is one `ERROR` line and the next ones are `WARN`.
+A window answered, undone, marked or passed by another stream is an ordinary refusal and writes no line.
+A page that closes does not cut a pass in half: the look runs on a context of its own.
+
+**The record.** The server records a pass that came alone: its own pass of that window.
+A page's "Deixar passar" is the master's tap, whatever its key.
+It tells the record, with the closed window, to the master and the window's reactor alone.
+The screens say "Passou sozinho" from that record, never from their own clock.
+
+**The screens count and send nothing.** The master's screen runs a clock only for a window that came with `opened_at` (`core/combat/auto-pass.ts`, `MasterAutoPass`), so the server alone says which kinds pass.
 The time is the server's (`core/combat/wait-age.ts`): `open_ms` as read, plus the time since that read on the screen's monotonic clock, never the device's clock set against the server's.
 So a reload, another tab, a sheet that opens late and a re-read count the same, and `unanswered` does not stop the count.
-After `AUTO_PASS_SECONDS` (30) it sends the same `AnswerReaction` "Deixar passar" the master can tap.
-Its idempotency key is made of the window's id and `opened_at` (`autoPassKey`, the same as `autopass.Key`), so two tabs or a retry never answer twice, and a window that waits again is a new pass.
-With no master's page on the session nothing is sent: the server keeps no timer.
-The same pass and a player's "Usar" can reach the server together: the first answer wins, the other is refused (`failed_precondition`) and nothing is spent twice.
-A refusal because it was answered meanwhile is ignored.
+The player's sheets count from the same two fields, and their client never answers by itself.
+The opportunity attack offers a player answers, for their character or their creature, count the same way, from the offer's own `REACTION_KIND_OPPORTUNITY` entry.
+An offer whose attack was made and waits, on the reactor's own question or on a window of that roll, has no count.
 Saving throws, contests, the master's check and an NPC's window never come with `opened_at`.
-The server records a pass that came alone: the master's call with the window's auto-pass key.
-It tells it, with the closed window, to the master and the window's reactor alone.
-The screens say "Passou sozinho" from that record, never from their own clock.
-The player's sheets count from the same two fields; their client never answers by itself.
-The same clock passes the opportunity attack offers a player answers, for their character or their creature (`core/combat/auto-pass.ts`, with `SkipOpportunity`), from the offer's own `REACTION_KIND_OPPORTUNITY` entry.
-It leaves out an offer whose attack was made and waits, on the reactor's own question or on a window of that roll.
 
 **The player is rolling.** A physical die takes longer than 30 s to find, roll and type, so when a player taps "Usar" on an optional reaction and moves to the die step, their screen calls `MarkReactionRolling` (the reactor's player alone; others get `permission_denied`).
 It is idempotent, writes no event or log line, and stores `rolling` in the window's `trigger` JSON.
@@ -433,6 +448,7 @@ The window then carries `rolling` and `wait_began_at` for the master and the rea
 It is still bounded: after it the window passes like any other, and the master can pass it by hand at any time.
 The player reads the same countdown on the die step; the master's card reads "Rolando… passa sozinho em N s".
 If the call fails the roll goes on with the 30 s clock.
+The master's own call on a readied window of a player's character also holds the server's pass while his step is open ([Readying](readying.md#the-windows-second-step)).
 The server refuses the mark of a window that is still queued, so a die chosen before the turn is told when the turn comes, if the player is still at the die step or has not gone back.
 The window of a readied action is never queued: it is alone in its group.
 

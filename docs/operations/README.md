@@ -67,6 +67,12 @@ An instance that received unary calls and then goes 3 minutes without one ends t
 Each page then reconnects to the active revision.
 A cold instance never does this.
 
+The open live streams pass the reactions nobody answers, with no scheduler, job or extra instance ([The automatic pass](../architecture/play/reactions.md#the-automatic-pass)).
+Cloud Run gives CPU only while a request is open, and an open stream is one, so the timer runs while somebody watches.
+With nobody connected nothing runs, and nothing is charged for it.
+A pass that fails is tried again at the next heartbeat.
+A stream's first failure is one `ERROR` line (`play: cannot pass a reaction by itself`), which the [error alert](reference.md#alerts) sees, and the next ones are `WARN`.
+
 When one instance stops being enough, the hub gives way to a shared channel (see [roadmap](../roadmap.md#infrastructure-not-built-yet)), and `max-instances` can go up. Re-read [the abuse limits](reference.md#abuse-limits) when it does.
 
 ### Ingress and Cloud Tasks
