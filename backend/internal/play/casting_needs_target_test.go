@@ -1,6 +1,7 @@
 package play
 
 import (
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -16,6 +17,8 @@ const (
 	levitateKey       = "spell:levitate"
 	waterBreathingKey = "spell:water-breathing"
 	tableHelpKey      = "spell:pressa-de-teste@mesa"
+	fireballKey       = "spell:fireball"
+	healingWordKey    = "spell:healing-word"
 )
 
 // newHelpersParty has Pensantus, a wizard 5, with Haste, Levitate, Water Breathing and a table spell that helps one creature.
@@ -30,14 +33,14 @@ func newHelpersParty(t *testing.T) *armed {
 		if err := addTableSpell(t, a, sp); err != nil {
 			t.Fatalf("CreateTableEntry() error = %v", err)
 		}
-		book := []string{hasteKey, levitateKey, waterBreathingKey, tableHelpKey}
+		book := []string{hasteKey, levitateKey, waterBreathingKey, tableHelpKey, mageArmorKey, fireballKey}
 		a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:fighter", "race:human", 5,
 			&rulesv1.AbilityScores{Strength: 16, Dexterity: 13, Constitution: 14, Intelligence: 10, Wisdom: 10, Charisma: 8}, []string{battleaxe}, nil)
 		a.pens = a.ana.caster(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 5,
 			&rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 12, Intelligence: 16, Wisdom: 10, Charisma: 8}, nil, nil, book, book)
 		a.bri = a.bia.caster(t, a.campaignID, "Brisa", "class:cleric", "race:human", 3,
 			&rulesv1.AbilityScores{Strength: 10, Dexterity: 16, Constitution: 14, Intelligence: 10, Wisdom: 16, Charisma: 8}, []string{maceKey}, []string{sacredFlame}, nil,
-			[]string{cureWounds})
+			[]string{cureWounds, healingWordKey})
 	})
 }
 
@@ -93,6 +96,50 @@ func TestAHelpingSpellWithNobodyIsRefusedInAFight(t *testing.T) {
 			}
 			if got := byLabel(t, a.get(t, a.master), "Pensantus").GetConcentrationSpell(); got != "" {
 				t.Errorf("concentration = %q, want none", got)
+			}
+		})
+	}
+}
+
+// The list of spells says which ones wait for somebody, and it says what the cast refuses.
+func TestTheSpellListSaysWhichSpellsWaitForSomebody(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		spell  string
+		slot   int32
+		cleric bool
+		needs  bool
+	}{
+		"Haste":           {hasteKey, 3, false, true},
+		"Levitate":        {levitateKey, 2, false, false},
+		"Healing Word":    {healingWordKey, 1, true, true},
+		"Mage Armor":      {mageArmorKey, 1, false, true},
+		"an area spell":   {fireballKey, 3, false, false},
+		"a table's spell": {tableHelpKey, 1, false, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newHelpersParty(t)
+			u, caster := a.ana, a.pens
+			if tc.cleric {
+				u, caster = a.bia, a.bri
+			}
+			o, err := a.casting(t, u, caster)
+			if err != nil {
+				t.Fatalf("GetCastOptions() error = %v", err)
+			}
+			i := slices.IndexFunc(o.GetSpells(), func(s *playv1.CastingSpell) bool { return s.GetSpell().GetKey() == tc.spell })
+			if i < 0 {
+				t.Fatalf("GetCastOptions() does not list %s", tc.spell)
+			}
+			if got := o.GetSpells()[i].GetNeedsTarget(); got != tc.needs {
+				t.Errorf("needs_target = %v, want %v", got, tc.needs)
+			}
+			_, err = a.castOut(t, u, caster, tc.spell, slotOfLevel(tc.slot), false, nil)
+			if tc.needs {
+				wantRefusal(t, name+" with nobody", err, connect.CodeInvalidArgument, "this spell needs a target")
+			} else if err != nil {
+				t.Errorf("CastSpellOutsideCombat(%s) with nobody error = %v, want none", tc.spell, err)
 			}
 		})
 	}
