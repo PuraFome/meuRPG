@@ -175,7 +175,7 @@ export class TrapDamages {
   }
 
   /** Why "Aplicar" is off in a fight, or '': a window of the combat holds the damage. A trap's damage has no cast, so
-   * the target is all `applyHeldReason` reads of it. */
+   * every window that holds the combat holds it, as on the server. */
   private heldWhy(d: TrapDamage): string {
     const e = d.encounterId ? this.combat()?.encounter() : null;
     return e && e.id === d.encounterId
