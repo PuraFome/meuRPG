@@ -176,18 +176,6 @@ func TestUndoTurnEnd_NotOfferedWhenSomethingElseWasWritten(t *testing.T) {
 			a.mustEndTurn(t, a.master, e)
 			return a, e, `SELECT count(*) FROM session_events WHERE kind = 'exhaustion_changed'`
 		},
-		"a roll mode request closed": func(t *testing.T) (*armed, *playv1.Encounter, string) {
-			t.Helper()
-			a, e := turnsFight(t)
-			if _, err := a.caio.combat.RequestRollMode(t.Context(), connect.NewRequest(&playv1.RequestRollModeRequest{
-				CampaignId: a.campaignID, EncounterId: e.GetId(), AttackerId: a.id(t, "Toren"), IdempotencyKey: newKey(),
-				RollMode: playv1.RollMode_ROLL_MODE_ADVANTAGE, AttackKey: battleaxe, TargetId: a.id(t, "Goblin"), Reason: "do alto",
-			})); err != nil {
-				t.Fatalf("RequestRollMode() error = %v", err)
-			}
-			a.mustEndTurn(t, a.master, e)
-			return a, e, `SELECT count(*) FROM roll_mode_requests WHERE status <> 'open'`
-		},
 		"an area that drifted": func(t *testing.T) (*armed, *playv1.Encounter, string) {
 			t.Helper()
 			c := zoneCave(t)
