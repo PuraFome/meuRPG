@@ -1,4 +1,4 @@
-import { AttackOutcome } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { AttackOutcome, CombatantState } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { DisabledReasonCode } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import {
@@ -57,12 +57,14 @@ describe('npc card view', () => {
         attacks: [{ enabled: false, reason: { code: DisabledReasonCode.INCAPACITATED } }],
       },
     });
-    const card = (placed: boolean, theatre = false) => ({
+    const card = (placed: boolean, theatre = false, defeated = false) => ({
       theatre: () => theatre,
-      subject: () => ({ placed }),
+      subject: () => ({ placed, defeated, state: CombatantState.UNSPECIFIED }),
     });
     expect(rollWhyOf(options(), [], card(false))).toBe(why);
     expect(rollWhyOf(options(), [], card(true))).toBe('');
+    // A defeated creature is asked onto no square.
+    expect(rollWhyOf(options(), [], card(false, false, true))).toBe('');
     expect(rollWhyOf(options(), [], card(false, true))).toBe('');
     expect(rollWhyOf(off, [], card(false))).toBe('Você não pode agir.');
     expect(rollWhyOf(options(), [{ healing: false }], card(false))).toContain(
