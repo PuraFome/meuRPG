@@ -39,10 +39,13 @@ func (a *armed) wantNoRequest(t *testing.T, when string, e *playv1.Encounter) {
 	}
 }
 
-// spendFirstAttack makes the cannon's first attack of the two of its action and settles its damage.
-func (c *ordered) spendFirstAttack(t *testing.T) {
+// spendSlam makes one of the two slams of the cannon's Multiattack and settles its damage.
+func (c *ordered) spendSlam(t *testing.T) {
 	t.Helper()
-	first := c.mustShoot(t)
+	first, err := c.shoot(t, c.ana, c.cannonKey+"#slam")
+	if err != nil {
+		t.Fatalf("slam: %v", err)
+	}
 	c.h.roller.queue(2)
 	dmg := c.mustDamage(t, c.ana, c.get(t, c.master), first.GetPendingDamage().GetId(), inAppDamage).GetPendingDamage()
 	if dmg.GetStatus() == playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_ROLLED {
@@ -64,13 +67,17 @@ func TestRollModeMomentOfACommandedCreature(t *testing.T) {
 		},
 		"with the second attack left": func(t *testing.T, c *ordered) {
 			t.Helper()
-			c.spendFirstAttack(t)
+			c.spendSlam(t)
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			c := newOrdered(t, false)
+			slams := name == "with the second attack left" // the shot takes the whole action
+			c := newOrdered(t, slams)
 			key := c.shotKey(t)
+			if slams {
+				key = c.cannonKey + "#slam"
+			}
 			before(t, c)
 			was := c.stored(t)
 			id := c.askedWithNothingStored(t, key, was)
@@ -160,14 +167,21 @@ func TestRollModeMomentRefusesMoreOfTheCreaturesAttack(t *testing.T) {
 		}},
 		"after both attacks": {reason: playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ATTACKS_USED, setup: func(t *testing.T, c *ordered) {
 			t.Helper()
-			c.spendFirstAttack(t)
-			c.spendFirstAttack(t)
+			for range 2 {
+				if err := c.miss(t, c.ana, c.cannonKey+"#slam"); err != nil {
+					t.Fatalf("slam: %v", err)
+				}
+			}
 		}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			c := newOrdered(t, false)
+			slams := name == "after both attacks" // the shot takes the whole action
+			c := newOrdered(t, slams)
 			key := c.shotKey(t)
+			if slams {
+				key = c.cannonKey + "#slam"
+			}
 			tc.setup(t, c)
 			c.wantCreatureRefusal(t, key, tc.reason)
 		})

@@ -131,3 +131,17 @@ func TestAnAddedAttackOfAnNPCMadeFromATableCreatureIsOnceATurn(t *testing.T) {
 		t.Errorf("attacks left after both slams = %d, want 0", left)
 	}
 }
+
+// The extra action of Haste takes one weapon attack, the added one too (SRD 5.1, Haste).
+func TestAnAddedAttackIsTheOneOfTheExtraActionOfHaste(t *testing.T) {
+	t.Parallel()
+	a := newArmed(t)
+	key := createCannonEntry(t, a, &rulesv1.CreateTableEntryRequest{Body: &rulesv1.CreateTableEntryRequest_TableCreature{TableCreature: cannonEntry()}})
+	e := a.monsterSetup(t, true)
+	a.h.roller.queue(20)
+	a.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) { r.CreatureKey, r.Count, r.Name = key, 1, "Torre" })
+	e = a.begin(t, a.get(t, a.master))
+	a.mustAddEffect(t, e, "spell:haste", []string{"Torre"}, a.rounds(t, 1, "Torre"))
+	a.mustAttack(t, a.master, e, "Torre", "basic:1", "Toren", func(r *playv1.RollAttackRequest) { d20(1)(r); useExtra(r) })
+	a.wantAttackCodes(t, a.master, "Torre", "after the extra action", map[string]rulesv1.DisabledReasonCode{"basic:0": codeNone, "basic:1": codeNone})
+}

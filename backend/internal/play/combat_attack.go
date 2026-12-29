@@ -569,7 +569,7 @@ func (f *attackFlow) spendLimit(ctx context.Context) error {
 
 // checkExtraAction checks the extra action Velocidade gives takes one weapon attack (SRD 5.1, Haste).
 func (f *attackFlow) checkExtraAction(ctx context.Context) error {
-	if f.attack.WholeAction() {
+	if f.attack.WholeAction() && !f.attack.Added {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_EXTRA_ACTION_UNAVAILABLE, "the extra action takes one weapon attack, not a spell")
 	}
 	return f.s.mustHaveExtraAction(ctx, f.c, f.attacker, "attack")
