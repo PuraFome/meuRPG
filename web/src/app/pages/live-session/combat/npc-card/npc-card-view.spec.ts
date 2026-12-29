@@ -57,10 +57,17 @@ describe('npc card view', () => {
         attacks: [{ enabled: false, reason: { code: DisabledReasonCode.INCAPACITATED } }],
       },
     });
-    expect(rollWhyOf(options(), [], true)).toBe(why);
-    expect(rollWhyOf(options(), [], false)).toBe('');
-    expect(rollWhyOf(off, [], true)).toBe('Você não pode agir.');
-    expect(rollWhyOf(options(), [{ healing: false }], true)).toContain('Role ou aplique o dano');
+    const card = (placed: boolean, theatre = false) => ({
+      theatre: () => theatre,
+      subject: () => ({ placed }),
+    });
+    expect(rollWhyOf(options(), [], card(false))).toBe(why);
+    expect(rollWhyOf(options(), [], card(true))).toBe('');
+    expect(rollWhyOf(options(), [], card(false, true))).toBe('');
+    expect(rollWhyOf(off, [], card(false))).toBe('Você não pode agir.');
+    expect(rollWhyOf(options(), [{ healing: false }], card(false))).toContain(
+      'Role ou aplique o dano',
+    );
   });
 
   it('builds the stats of a map and of a theatre', () => {
