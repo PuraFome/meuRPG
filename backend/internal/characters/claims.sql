@@ -63,7 +63,8 @@ SELECT token_hash FROM claim_sign_ins
 WHERE user_id = sqlc.arg(user_id)::UUID AND expires_at > sqlc.arg(now)::TIMESTAMPTZ;
 
 -- name: DeleteClaimSignIn :exec
-DELETE FROM claim_sign_ins WHERE user_id = sqlc.arg(user_id)::UUID;
+-- Forgets the link a person signed in with, when it is this one: another link they hold goes on waiting.
+DELETE FROM claim_sign_ins WHERE user_id = sqlc.arg(user_id)::UUID AND token_hash = sqlc.arg(token_hash);
 
 -- name: ClaimReservedCharacter :one
 -- A player takes a reserved character. Like approval and death, a change of owner does

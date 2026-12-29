@@ -532,6 +532,7 @@ Opened signed out, `/claim#t=<token>` shows one page whatever the link: what a c
 The sign-in intent handler (`Service.ClaimIntent`, `ClaimIntentKind`) only checks the token's format and keeps its SHA-256; after the session exists it writes the hash to `claim_sign_ins` for the person for 10 minutes and sends the browser to `/claim`.
 Back on `/claim` there is no secret in the address, so the page calls `PreviewClaim` with an empty token, which means "the link this person signed in with"; the card appears only now.
 Only a click on "Assumir este personagem" calls `ClaimCharacter`.
+A claim forgets the kept link only when it is the one claimed, so a person who holds two links, of two campaigns, can take both.
 The sign-in mechanics are in the identity module's documentation.
 
 **What no player sees (RN-10).**
