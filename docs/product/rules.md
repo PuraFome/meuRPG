@@ -421,7 +421,7 @@ On a map with fog on, the player receives only what their character sees now or 
 - A fog map's image is the master's alone: showing it in the session, leaving it with the players, or using it as a portrait or as another map's background gives a copy.
 - Combat on a fog map is covered in RN-20. The player of a dead character sees what the living party sees. An ended combat has no fog.
 
-**What a player reads of an attack.** The reason of a mode reads "Outra fonte" when it rests on a creature's senses or on an area the player is not shown (a hidden caster's cloud or Darkness). A player never reads which sense a creature has.
+**What a player reads of an attack.** The reason of a mode reads "Outra fonte" when it rests on a creature's senses, on a creature beside that the player does not see, or on an area the player is not shown (a hidden caster's cloud or Darkness). A player never reads which sense a creature has.
 
 **The light in a Perception check.** A Wisdom (Perception) check that names no square (a scene's action, a group check or a roll the master asks for, a puzzle's hint) is read where the character stands, on a map with fog: the combat's map when the character is in a combat, else the map of the open scene's point. It has disadvantage:
 

@@ -251,7 +251,7 @@ func (f modeFacts) attackMode(attacker, target playdb.Combatant, attackerTraits 
 	}
 	// What an effect the master hides gives is "Outra fonte" to a player (RN-10).
 	hide := v.hidesSource(f.states, attacker, target)
-	if f.theatre && !v.readsBesideOfAll() { // and so is what a creature they do not see gives from beside
+	if !v.readsBesideOfAll() { // and so is what a creature they do not see gives from beside
 		known, hide = advantage.UnnamedBeside(out.Sources, known, hide)
 	}
 	out.Hide = hide

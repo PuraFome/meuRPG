@@ -667,7 +667,7 @@ func hasSource(sources []*playv1.AdvantageSource, kind playv1.AdvantageSourceKin
 
 // oneOtherSource says the list is one "Outra fonte" and nothing else.
 func oneOtherSource(sources []*playv1.AdvantageSource) bool {
-	return len(sources) == 1 && sources[0].GetKind() == playv1.AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_OTHER_SOURCE && sources[0].GetTextPt() == "Outra fonte"
+	return len(sources) == 1 && sources[0].GetKind() == playv1.AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_OTHER_SOURCE && sources[0].GetTextPt() == "Outra fonte: desvantagem"
 }
 
 // attackLine is the line of the log where the attacker hit the target, as p reads the log.
