@@ -74,6 +74,8 @@ type windowTrigger struct {
 	// Zone is the area a spell keeps on the map that asks the saving throw of an EffectSave window
 	// (zones_save.go); Phase is then why it was caught (zones_trigger.go).
 	Zone string `json:"zone,omitempty"`
+	// ZoneUndo says the answer keeps what it does: the undo of the action that asked takes it back.
+	ZoneUndo bool `json:"zone_undo,omitempty"`
 	// Roll is what Cutting Words answers: "attack", "test" or "damage".
 	Roll string `json:"roll,omitempty"`
 	// Distance is how far the reactor is from the trigger, in feet (0: no map).

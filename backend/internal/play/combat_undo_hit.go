@@ -10,11 +10,11 @@ import (
 // What the undo reads of the events of a hit that does more than its damage: the answer to a feature's offer and the
 // damage of a second creature.
 
-// undoableRiderAnswer says a hit_rider event is the answer to a feature's offer that reached no area: the monk's, a
-// creature's and the line of a spell's hit effect are not undone by themselves.
+// undoableRiderAnswer says a hit_rider event is the answer to a feature's offer that reached no area, or keeps what the
+// area did: the monk's, a creature's and the line of a spell's hit effect are not undone by themselves.
 func undoableRiderAnswer(payload []byte) bool {
 	ev, ok := featureAnswer(payload)
-	return ok && !ev.Rider.Area
+	return ok && (!ev.Rider.Area || ev.ZoneMove != nil)
 }
 
 // featureAnswer reads a hit_rider event that is the answer to a feature's offer, an action of its own.

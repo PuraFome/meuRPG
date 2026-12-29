@@ -46,6 +46,9 @@ const (
 	eventZoneMembersSet = "spell_zone_members_set"
 )
 
+// caughtKinds are the actions that carry a creature into an area: their event keeps what the area did (keepCaught).
+var caughtKinds = []string{eventCombatantMoved, eventCombatantMounted, eventCombatantDismounted, eventSpellCast, eventHitRider}
+
 // zoneCatch is one creature a zone catches now.
 type zoneCatch struct {
 	z     *zone
@@ -126,9 +129,10 @@ func (s *Service) markCaught(ctx context.Context, c *combatTx, cs []playdb.Comba
 			return false, err
 		}
 	}
-	// A damage with no save is taken back with what opened it (takeBackZoneDamages); a save asked or a creature slowed is not.
-	if !k.z.asksNoSave(k.why) || k.z.def.Slows {
-		c.areaTouched = true
+	// A feature's answer that asked a save or slowed is undone only with what it keeps of the catch (undoableRiderAnswer).
+	c.areaTouched = c.areaTouched || !k.z.asksNoSave(k.why) || k.z.def.Slows
+	if err := shootCaught(ctx, c, slices.Contains(caughtKinds, c.kind)); err != nil {
+		return false, err
 	}
 	if err := k.z.markHit(ctx, c, k.who.ID, k.mark); err != nil {
 		return false, err

@@ -39,6 +39,7 @@ func zoneWindowGroup(encounterID, reactorID, mark string) string {
 // catch, or a hidden one when the owner is an NPC, holds nothing (holds) and keeps what the catch needs to land after the area is gone.
 func (s *Service) askZoneSave(ctx context.Context, c *combatTx, cs []playdb.Combatant, k zoneCatch, owner playdb.Combatant) error {
 	trigger := windowTrigger{Actor: owner.ID, Target: k.who.ID, Key: k.z.row.SpellKey, Zone: k.z.row.ID, Phase: k.why}
+	trigger.ZoneUndo = c.caught != nil || c.kind == eventZoneMoved || c.kind == eventZoneMembersSet
 	if k.who.Kind == kindNPC {
 		quiet := k.who.Hidden
 		if owner.Kind == kindPlayer && owner.UserID != nil {
@@ -104,6 +105,13 @@ func (s *Service) loadZoneSave(ctx context.Context, c *combatTx, x *effectSaveSt
 	x.ability, x.dc = z.row.SaveAbility, z.row.SaveDc
 	x.ev = actionEvent{Round: c.enc.Round, Secret: owner.Hidden || x.reactor.Hidden, Actor: owner.ID, Target: x.reactor.ID, Key: z.row.SpellKey}
 	x.le = &lastingEvent{Key: z.row.SpellKey, Change: "saved", Targets: []string{x.reactor.ID}, Caster: owner.ID, Reason: x.t.Phase, Ability: x.ability, DC: x.dc}
+	// The answer keeps what it does, for the undo of the action that asked.
+	if err := shootCaught(ctx, c, x.t.ZoneUndo); err != nil {
+		return err
+	}
+	if c.caught != nil {
+		c.caught.answered = x.w.ID
+	}
 	if x.t.Phase == zoneWhyCast { // CastID rides on every cast-phase zone answer: the undo of the cast gives back the uses the answers spent (zoneResistsBack)
 		x.ev.CastID = z.row.CastID
 	}
@@ -225,37 +233,45 @@ func (s *Service) closeCastZoneWindows(ctx context.Context, c *combatTx, castID 
 	})
 }
 
-// zoneResistsBack gives back the uses of Legendary Resistance the master spent on the answers to the catches of a cast
-// (the creatures an area caught when it was cast): the answers are written after the cast, and the undo of the cast
-// takes back what they did.
-func (s *Service) zoneResistsBack(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, castID string) error {
+// zoneResistsBack takes back, newest first, the answers to the questions the action opened (for a cast, to its
+// catches), and then, with the action's hit points still as it left them, what its areas did.
+func (s *Service) zoneResistsBack(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, ev actionEvent) error {
 	at := slices.IndexFunc(recent, func(e playdb.ListRecentSessionEventsRow) bool { return e.ID == last.ID })
-	if at <= 0 {
-		return nil
+	for _, newer := range recent[:max(at, 0)] {
+		if newer.Kind != eventLastingSaved {
+			continue
+		}
+		a, err := readEvent(newer.Payload)
+		cast := last.Kind == eventSpellCast && ev.CastID != "" && a.CastID == ev.CastID
+		asked := ev.ZoneMove != nil && a.ZoneMove != nil && slices.Contains(ev.ZoneMove.Windows, a.ZoneMove.Answered)
+		if err != nil || !cast && !asked {
+			continue
+		}
+		if err := s.zoneAnswerBack(ctx, c, run, recent, newer, a); err != nil {
+			return err
+		}
+		run.alsoUndone, run.back = append(append(run.alsoUndone, newer.ID), a.linesBefore()...), append(run.back, newer.Payload...)
+	}
+	if err := s.checkHolds(ctx, c, ev); err != nil {
+		return err
+	}
+	return s.catchesBack(ctx, c, last.Kind, ev)
+}
+
+// zoneAnswerBack takes back what one answer to a catch did and spent: what it did to the creature, when it keeps that,
+// the creature it revealed, the master's Legendary Resistance, or the Inspiration of the player's character that rolled
+// the save. The undo's transaction puts the row back; it does not stack on a newer grant.
+func (s *Service) zoneAnswerBack(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, row playdb.ListRecentSessionEventsRow, ev actionEvent) error {
+	if err := s.catchesBack(ctx, c, row.Kind, ev); err != nil {
+		return err
+	}
+	if err := s.takeBackZoneMoveCompanions(ctx, c, run, recent, row, ev); err != nil {
+		return err
 	}
 	cs, err := listCombatants(ctx, c)
 	if err != nil {
 		return err
 	}
-	for _, newer := range recent[:at] {
-		if newer.Kind != eventLastingSaved {
-			continue
-		}
-		ev, err := readEvent(newer.Payload)
-		if err != nil || ev.CastID != castID {
-			continue
-		}
-		if err := s.zoneAnswerBack(ctx, c, cs, ev); err != nil {
-			return err
-		}
-		run.alsoUndone, run.back = append(run.alsoUndone, ev.linesBefore()...), append(run.back, newer.Payload...)
-	}
-	return nil
-}
-
-// zoneAnswerBack takes back what one answer to a catch of the cast did and spent: the creature it revealed, the master's Legendary Resistance, or the Inspiration of
-// the player's character that rolled the save. The undo's transaction puts the row back; it does not stack on a newer grant.
-func (s *Service) zoneAnswerBack(ctx context.Context, c *combatTx, cs []playdb.Combatant, ev actionEvent) error {
 	reactor, here := combatantByID(cs, ev.Target)
 	if !here {
 		return nil // a creature that left the combat has nothing to put back

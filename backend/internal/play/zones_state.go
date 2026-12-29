@@ -13,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonemove"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -166,6 +167,9 @@ func (z *zone) hitOn(who, mark string) bool { return z.marks[who] == mark }
 // markHit writes that the zone caught the creature on the turn.
 func (z *zone) markHit(ctx context.Context, c *combatTx, who, mark string) error {
 	z.marks[who] = mark
+	if c.caught != nil && mark != "" {
+		c.caught.marked = append(c.caught.marked, zonemove.Mark{Zone: z.row.ID, Who: who, Turn: mark})
+	}
 	return z.writeMarks(ctx, c)
 }
 

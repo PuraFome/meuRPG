@@ -131,7 +131,8 @@ The events a zone leaves (`spell_zone_triggered`, `spell_zone_moved`, and the `l
 They are registered as effect lines in `logHandlers` and `effectLogKinds`; `COMBAT_LOG_EFFECT_CHANGE_ZONE_MOVED` is the change of a zone that moved.
 None of the three is undoable by itself: the drift and the end close the undo chain.
 A move by hand is a `spell_zone_moved` that keeps what its undo puts back, and [the undo](undo.md#what-can-be-undone) takes it back with its catches.
-A catch that asked a save closes the undo chain once its line is written (an NPC's at once, a character's at the answer), so that movement cannot be undone as a movement.
+A catch goes back with the action that carried the creature in ([the undo](undo.md#what-an-area-did-because-of-an-action)).
+The catch of a turn's start or end does not.
 A catch that asks no save goes with the movement that opened it ([A damage that waits](#a-damage-that-waits)).
 
 ## A damage that waits
@@ -150,7 +151,8 @@ A damage discarded before it landed sets `CombatLogEffect.discarded` instead, ne
 Its `amount` is what an attack's discarded damage gives the same reader, and 0 when it was never rolled.
 The app says "12 de dano perfurante descartado" or "o dano foi descartado".
 [Discarding](#discarding-a-damage-that-waits) lists the ways it happens.
-The undo of a movement (a move, a mount, a dismount, a cast that pushes or teleports, or the push or pull of a feature's answer) takes these damages away (`takeBackZoneDamages`).
+The undo of a movement (a move, a mount, a dismount, a cast that pushes or teleports, or the push or pull of a feature's answer) takes these damages away with the rest of what the area did.
+For an event with no `zone_move` it takes the damages alone (`takeBackZoneDamages`).
 It deletes the pending damage, the line and the zone's mark on the creature.
 A damage already rolled or applied is undone first, as the newer action.
 A catch at the end of a turn cannot be taken back, because a turn passing is not undoable; its roll can.

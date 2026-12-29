@@ -159,6 +159,9 @@ func (s *Service) writeAmbient(ctx context.Context, a *ambient, w combatWrite, d
 	if err != nil {
 		return combatResult{}, err
 	}
+	if said, err = keepCaught(ctx, c, said); err != nil {
+		return combatResult{}, err
+	}
 	ev, _ = said.(actionEvent) // the same event, with who fell in it
 	if err := insertEvent(ctx, c, w.kind, &w.m.UserID, nil, c.keepRules(c.takeEnded(before, ev))); err != nil {
 		return combatResult{}, err

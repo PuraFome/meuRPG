@@ -203,7 +203,7 @@ func zoneDamageLine(kind string, ev actionEvent) bool {
 // chainCastZoneCatch: a creature caught by a zone at the cast (Grease, Entangle) is written after the cast's own
 // event, which is what an undo acts on: the line stays, what it changed goes with the cast, and it never closes
 // the undo chain. The same holds for the answer of a player's character to that catch, for the lines of the catches of
-// a move of an area by hand, which go with the move (the answer to one of those closes the chain), and for the line of a
+// an action or a move of an area by hand, and of the answers to their saves, which go with it, and for the line of a
 // damage that asked no save (zoneDamageLine): it goes with the movement that opened it (takeBackZoneDamages). The "revealed" line of a
 // creature an area made appear never closes the chain either; it is undone with the change it belongs to.
 func chainCastZoneCatch(c chainEvent) chainVerdict {
@@ -596,9 +596,9 @@ func (s *Service) undoInTx(ctx context.Context, c *combatTx, expected string, ru
 // action's own put-back, the lines it wrote, and the companions of its kind. The master's undo and the take-out of
 // a part of a group (combat_group_sum.go) both run it, so what depends on a damage is put back by the same code.
 func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, ev actionEvent) error {
-	var err error
-	// Before anything is written: the hit points the action left must still be there.
-	if err := s.checkHolds(ctx, c, ev); err != nil {
+	// Before the action is put back: the areas' answers and catches, and the hit points it left must still be there.
+	err := s.zoneResistsBack(ctx, c, run, recent, last, ev)
+	if err != nil {
 		return err
 	}
 	run.notePushes(last.Kind, &ev)
@@ -697,11 +697,10 @@ func (u *undoRun) noteSnapBack(ctx context.Context, c *combatTx, id string) erro
 // takeBackAround takes back what goes with the action (takeBackCompanions) and makes a held spell the action broke
 // wait again (brokenReadiedBack).
 func (s *Service) takeBackAround(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, ev actionEvent) error {
-	companions := s.takeBackCompanions
-	if last.Kind == eventZoneMoved || last.Kind == eventZoneMembersSet {
-		companions = s.takeBackZoneMoveCompanions
+	if err := s.takeBackZoneMoveCompanions(ctx, c, run, recent, last, ev); err != nil {
+		return err
 	}
-	if err := companions(ctx, c, run, recent, last, ev); err != nil {
+	if err := s.takeBackCompanions(ctx, c, run, recent, last, ev); err != nil {
 		return err
 	}
 	if err := relabelBack(ctx, c, ev.Relabeled); err != nil { // after the companions: the action's changes are the oldest
@@ -710,8 +709,10 @@ func (s *Service) takeBackAround(ctx context.Context, c *combatTx, run *undoRun,
 	if err := relabel(ctx, c); err != nil { // once, after every label went back: no two copies share one
 		return err
 	}
-	if err := takeBackZoneDamages(ctx, c, run, recent, last); err != nil {
-		return err
+	if ev.ZoneMove == nil { // an event that keeps what its areas did has these damages among it
+		if err := takeBackZoneDamages(ctx, c, run, recent, last); err != nil {
+			return err
+		}
 	}
 	return s.brokenReadiedBack(ctx, c, run, recent, last)
 }
@@ -720,7 +721,7 @@ func (s *Service) takeBackAround(ctx context.Context, c *combatTx, run *undoRun,
 // no save: the damages still to roll, their lines
 // (after it, not undone yet) and the zones' marks. One rolled or applied was taken back before, by the undo of its own events.
 func takeBackZoneDamages(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow) error {
-	if !slices.Contains([]string{eventCombatantMoved, eventCombatantMounted, eventCombatantDismounted, eventSpellCast, eventHitRider}, last.Kind) {
+	if !slices.Contains(caughtKinds, last.Kind) {
 		return nil
 	}
 	undone := map[string]bool{}
@@ -775,9 +776,6 @@ func (s *Service) takeBackCompanions(ctx context.Context, c *combatTx, run *undo
 	}
 	if last.Kind == eventTrapTriggered {
 		return s.takeBackFiring(ctx, c, run, recent, last, ev)
-	}
-	if last.Kind == eventSpellCast && ev.CastID != "" {
-		return s.zoneResistsBack(ctx, c, run, recent, last, ev.CastID)
 	}
 	return nil
 }

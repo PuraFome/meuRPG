@@ -282,7 +282,7 @@ type combatTx struct {
 	// keeps them for the undo (insertEventID).
 	unseated []unseat
 	// areaTouched says an area asked a creature of the change for a save or slowed it, or followed one to another square
-	// (a feature's answer that did any of these is not undone).
+	// (a feature's answer that did any of these and keeps no catch is not undone).
 	areaTouched bool
 	// stamped is the last event insertEvent stamped with who could see it, and
 	// lines every one of them: a change can write several lines (a dropped damage
@@ -326,6 +326,7 @@ type combatTx struct {
 	// zoneOut are the lines of the areas spells keep on the map (a creature caught, an area that moved or
 	// ended): written after the change's own event, so the log reads the move and then what it brought.
 	zoneOut []zoneLine
+	caught  *zoneMoveShot // taken before the areas did anything, until the change's event keeps the difference
 	// hash is the request hash kept with the event that carries the change's key.
 	hash *string
 	key  string // the call's idempotency key, empty where there is none: closeWindow tells an automatic pass by it
@@ -798,6 +799,9 @@ func (r *changeRun) record(ctx context.Context, c *combatTx, w combatWrite, payl
 		return err
 	}
 	if payload, err = sayDropped(ctx, c, c.kind, payload); err != nil {
+		return err
+	}
+	if payload, err = keepCaught(ctx, c, payload); err != nil {
 		return err
 	}
 	if err := insertEvent(ctx, c, c.kind, &w.m.UserID, &w.key, c.keepRules(withEndedEffects(c, payload, 0))); err != nil {

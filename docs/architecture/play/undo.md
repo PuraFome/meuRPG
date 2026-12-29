@@ -6,10 +6,24 @@ The code is `combat_undo.go`, `combat_undo_kinds.go` and the other `combat_undo_
 
 The answer to a feature's offer of a push, a pull or a lasting effect (`hit_rider` of the feature kind, `riderAnswered`) is an action of its own. Its undo puts the creature back or takes the effect off (bringing back the one it replaced and any temporary hit points), opens the offer again with the ones a once-a-turn answer closed, and gives back a Legendary Resistance its save spent. The undo of the hit then takes the offer away, except when the answer was held for a Legendary Resistance: the held event stays under it and closes the chain, so the hit is not undone.
 Its undo is told to whoever was told of the answer (`publishRiderAnswered`).
-A damage of an area of RN-37 that asks no save (Spike Growth) is taken back with the answer, as with a walk (`takeBackZoneDamages`: the damage still to roll, its line and the zone's mark); one already rolled or applied is undone first.
-An answer is not undone when the move reached an area that asks a save (pending or answered) or slowed the creature, or when the creature's own aura followed it (`Area` in the event).
+What an area of RN-37 did because of the answer is taken back with it ([below](#what-an-area-did-because-of-an-action)).
+An answer is not undone when the creature's own aura followed it and caught nobody, or when its event keeps `Area` and no `zone_move`.
 The master then puts the creature back with a forced move and discards an area's damage that still waits.
-One the app already applied (a non-player creature's, rolled with its save) has no undo of its own once its line closed the chain: the master gives the hit points back by hand.
+
+## What an area did because of an action
+
+The actions that carry a creature into an area are a move, a mount, a dismount, a cast and the answer to a feature's offer (`caughtKinds`).
+The first catch of one takes the shot a move by hand takes (`shootCaught`), and its event keeps the difference in `zone_move` (`keepCaught`).
+In place of the area's squares it keeps each mark the change wrote.
+The lines of the catches carry `by_zone_move` and go with the action.
+A question opened by such a catch says so (`zone_undo` in its trigger), and its answer keeps its own difference.
+The undo first takes back the answers to the action's questions, newest first, each with the hit points it left (`zoneResistsBack`).
+Then it takes back the action's own catches, and last the action.
+A damage rolled or applied by its own action is undone first.
+When hit points changed since by another road, nothing is undone (`UNDO_TARGET_CHANGED`).
+The answer to a question opened without `zone_undo` closes the chain, except the answer to a catch at a cast.
+An event over the budget can drop `zone_move` (`undoHelpers`), and its undo then leaves what the area did.
+A catch at the start or the end of a turn is not taken back.
 
 ## What can be undone
 
@@ -19,7 +33,7 @@ The move of an area by hand (`spell_zone_moved` with `zone_move` in its payload)
 The undo puts the area back on its squares with the turns it had caught each creature on, gives back what the move spent, and takes away what its catches did and the questions they opened.
 The lines of those catches go with it (`by_zone_move`).
 The ram of a Flaming Sphere is one of those catches: undoing the move puts back the hit points, the near squares, the bonus action and the ram's hit mark, and closes its question.
-An answer to one of those questions is a later event that cannot be undone, so once it is given the move is not undone either.
+An answer to one of those questions goes back with the move ([above](#what-an-area-did-because-of-an-action)).
 When the move dropped the area's own caster, the area stays ended.
 The drift of an area keeps no `zone_move` and cannot be undone by itself.
 Without a map, the caster's move and the master's edit of who is in an area (`spell_zone_members_set`) keep the same `zone_move`, and their undo gives back the list and the marks in place of the squares.
@@ -29,7 +43,7 @@ An undo cannot cross the reset of the creature's own turn: the turn passing is t
 So only the spends after the last turn change can be undone.
 A legendary attack's undo gives back only the cost, since it spent no action, attack or reaction.
 The undo of a cast gives back the uses of Legendary Resistance the master spent on its saves with the slot and the damage.
-It also gives back the uses spent on the answers to the catches of the cast's zone (`zoneResistsBack`).
+It also takes back the answers to the catches of the cast's zone and what they spent (`zoneResistsBack`).
 The undo of the master's answer to a kept save (`legendary_save_answered`, `savesAnswered`) takes back what the answer landed: its damage rolls, the hits with their pending damages, forced moves, effects and conditions, the creatures it made appear and the use of Legendary Resistance.
 Its window opens again on the master's screen, and the players are told what the answer told them and, when only the master would hear, those who read a difference the undo makes.
 The windows its damage opened close with it, the concentration save and the save an effect asks for damage.
@@ -37,7 +51,7 @@ A saving throw answered from a window that holds nothing closes the chain as any
 The cast is older than its answer, so it is undone after it.
 The use of a limited action is given back by the undo of the event that spent it (`limit_key` on the event): the Recharge action is available again, or the action with uses a day has the use back ([Creatures](creatures.md#limited-actions)).
 The roll of a Recharge action at a turn start (`recharge_rolled`) cannot be undone, and it closes the chain like the turn change.
-The death confirmation cannot be undone, and neither can a contest, a monk's or a creature's hit rider, the closing of a reminder, the line of a spell's hit effect, a turn passing, an effect's saving throw (so a use of Legendary Resistance on that save, or on a monk's or a creature's rider, is not given back; a zone's catch at a cast is the exception above).
+The death confirmation cannot be undone, and neither can a contest, a monk's or a creature's hit rider, the closing of a reminder, the line of a spell's hit effect, a turn passing, an effect's saving throw (so a use of Legendary Resistance on that save, or on a monk's or a creature's rider, is not given back; an answer that goes back with the action that asked it is the exception above).
 A concentration save the master asked (`concentration_save_asked`) is undoable until its owner answers: the undo closes the window.
 When the call rolled the save at once (an NPC or a creature), the undo gives back what a failed save ended: the concentration, its effects, creatures, Hunter's Mark and temporary hit points (so it keeps `holds`, and is refused when those hit points changed since). An answered window stays answered.
 The undo of an attack gives back the piece of ammunition the shot took, in the same transaction, and takes the shot's line out of the log ([Attacks and damage](attacks-and-damage.md#the-two-step-attack)).
