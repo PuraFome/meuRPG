@@ -84,7 +84,7 @@ func TestAWebDoesNotHoldWhoIsImmuneToRestrained(t *testing.T) {
 			c.catalogEffect(t, e, heroismKey, "Goblin", "")
 			c.execSQL(t, `UPDATE combatant_states SET modifiers = '[{"kind":"condition_immunity","conditions":["condition:restrained"]}]' WHERE source_key = 'spell:heroism'`)
 			if !inside {
-				c.mustMove(t, c.master, "Goblin", 14, 1)
+				c.mustMove(t, c.master, "Goblin", 15, 7)
 			}
 			c.mustCastArea(t, c.ana, "Pensantus", webSpell, slotOfLevel(2), at(20, 7), nil)
 			c.h.roller.queue(1)

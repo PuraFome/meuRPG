@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	campaignsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/campaigns/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/undotest"
 )
@@ -164,9 +165,10 @@ func TestTheEndOfAConcentrationOnAHiddenTargetIsReadWithTheCast(t *testing.T) {
 var stamp = regexp.MustCompile(`\d{4}-\d\d-\d\dT[0-9:.]+Z`)
 
 // readOfCloud is what the players read of a cast of the cloud at 10,5, with the hidden Draco on the square told.
-func readOfCloud(t *testing.T, col, row int32) []string {
+func readOfCloud(t *testing.T, rule campaignsv1.HiddenAreaHitRule, col, row int32) []string {
 	t.Helper()
 	a, e := quietFight(t, []string{"Draco"}, "Draco")
+	a.setRules(t, func(r *campaignsv1.TableRules) { r.HiddenAreaHits = rule })
 	a.put(t, "Draco", col, row)
 	a.h.roller.queue(20)
 	res, err := a.cast(t, a.ana, a.get(t, a.master), "Pensantus", charmCloud, slotOfLevel(3), nil, func(r *playv1.CastSpellRequest) {
@@ -188,9 +190,11 @@ func readOfCloud(t *testing.T, col, row int32) []string {
 // An area that holds nobody reads the same to the players, empty or with a hidden creature that passes at once (RN-10).
 func TestAnAreaThatHoldsNobodyReadsTheSameWithAHiddenCreatureInIt(t *testing.T) {
 	t.Parallel()
-	empty, held := readOfCloud(t, 19, 1), readOfCloud(t, 10, 6)
-	if !slices.Equal(empty, held) {
-		t.Errorf("the players read, apart:\n%s", strings.Join(undotest.Difference(empty, held), "\n"))
+	for _, rule := range []campaignsv1.HiddenAreaHitRule{campaignsv1.HiddenAreaHitRule_HIDDEN_AREA_HIT_RULE_KEEP_HIDDEN, campaignsv1.HiddenAreaHitRule_HIDDEN_AREA_HIT_RULE_ASK} {
+		empty, held := readOfCloud(t, rule, 17, 1), readOfCloud(t, rule, 10, 6)
+		if !slices.Equal(empty, held) {
+			t.Errorf("%v: the players read, apart:\n%s", rule, strings.Join(undotest.Difference(empty, held), "\n"))
+		}
 	}
 }
 

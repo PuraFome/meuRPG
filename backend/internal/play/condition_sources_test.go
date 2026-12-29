@@ -101,7 +101,7 @@ func TestAnEndedFearGivenAgainWhileAnEffectGivesItHasNoOldSource(t *testing.T) {
 	a.h.roller.queue(1)
 	a.mustUseAction(t, a.master, e, mummy, "monster:mummy#dreadful-glare", []string{"Toren"})
 	got := a.sourcesOf(t, "Toren")
-	if strings.Contains(got, a.id(t, "Goblin")) || !strings.Contains(got, mummy) {
+	if strings.Contains(got, a.id(t, "Goblin")) || !strings.Contains(got, a.id(t, mummy)) {
 		t.Errorf("Toren stores %s, want the mummy alone", got)
 	}
 }
