@@ -2,6 +2,7 @@ package play
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -167,6 +168,36 @@ func TestBeside_AHostileInACloudGivesNothing(t *testing.T) {
 				e = c.passTo(t, e, "Pensantus")
 			}
 			c.wantHostile(t, e, "Pensantus", fireBolt, "Ogro", !cloud)
+		})
+	}
+}
+
+// A frightened shooter beside an enemy has both reasons while it sees what it fears, and the enemy's alone when it does not.
+func TestBeside_AFrightenedShooterHasBothReasons(t *testing.T) {
+	t.Parallel()
+	for name, sees := range map[string]bool{"the source in sight": true, "the source invisible": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newBesideParty(t)
+			e := a.theatreCasters(t, 1)
+			a.passTo(t, e, "Toren")
+			a.mustBeside(t, e, "Toren", "Goblin")
+			a.frightenedBy(t, e, "Toren", "Capitão Goblin")
+			if !sees {
+				a.setConditions(t, e, "Capitão Goblin", "condition:invisible")
+			}
+			tg := targetOf(a.mustOptions(t, a.master, e, "Toren"), longbowKey, "Goblin")
+			a.h.roller.queue(8, 9)
+			roll := a.mustAttack(t, a.master, e, "Toren", longbowKey, "Goblin", inAppRoll).GetRoll()
+			for what, sources := range map[string][]*playv1.AdvantageSource{"options": tg.GetSources(), "roll": roll.GetSources()} {
+				hostile := slices.ContainsFunc(sources, func(s *playv1.AdvantageSource) bool { return s.GetKind() == sourceHostile })
+				if fear := strings.Contains(sourceTextsOf(sources), "Amedrontado"); !hostile || fear != sees {
+					t.Errorf("%s: sources %v, want the enemy beside, and the fear = %v", what, sources, sees)
+				}
+			}
+			if tg.GetRollMode() != rolledDisadvantage || roll.GetMode() != rolledDisadvantage {
+				t.Errorf("modes %v and %v, want disadvantage", tg.GetRollMode(), roll.GetMode())
+			}
 		})
 	}
 }
