@@ -97,9 +97,9 @@ func expectedSight(seen sight.Pair, attacker, target playdb.Combatant) sight.Pai
 	}
 }
 
-// foeNear says c is a creature hostile to the attacker, not incapacitated, within 5 ft of it in pool.
-func (f modeFacts) foeNear(pool []playdb.Combatant, attacker, c playdb.Combatant) bool {
-	return c.Side != attacker.Side && fighting(c) && !slices.Contains(f.down, c.ID) && f.near(pool, c, attacker)
+// foe says c is a creature hostile to the attacker and not incapacitated.
+func (f modeFacts) foe(attacker, c playdb.Combatant) bool {
+	return c.Side != attacker.Side && fighting(c) && !slices.Contains(f.down, c.ID)
 }
 
 // withFoes is the facts with the pair of the attacker and each enemy beside it, so that each is asked what it sees.
@@ -107,7 +107,7 @@ func (f modeFacts) foeNear(pool []playdb.Combatant, attacker, c playdb.Combatant
 func (f modeFacts) withFoes(attacker playdb.Combatant, pairs *sight.Book[playdb.Combatant, sight.Pair]) modeFacts {
 	f.foes = map[string]sight.Pair{}
 	for _, c := range f.cs {
-		if c.Side != attacker.Side && fighting(c) && (f.theatre || f.near(f.cs, c, attacker)) {
+		if f.foe(attacker, c) && (f.theatre || f.near(f.cs, c, attacker)) {
 			f.foes[c.ID] = pairs.Of(c.ID, c)
 		}
 	}

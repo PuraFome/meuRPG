@@ -400,7 +400,7 @@ func (f modeFacts) hostileNear(attacker playdb.Combatant, view *combatViewer) bo
 		pool = coverPool(f.cs, *view)
 	}
 	return slices.ContainsFunc(f.cs, func(c playdb.Combatant) bool {
-		return f.foeNear(pool, attacker, c) && (view == nil || view.sees(c)) && f.seesShooter(c, attacker)
+		return f.foe(attacker, c) && f.near(pool, c, attacker) && (view == nil || view.sees(c)) && f.seesShooter(c, attacker)
 	})
 }
 
