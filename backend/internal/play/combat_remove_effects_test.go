@@ -244,6 +244,14 @@ func TestRemoveCombatantThatGrapplesOrIsGrappledLeavesNoHold(t *testing.T) {
 		if got := c.state(t, a.master).GetGrapples(); len(got) != 0 {
 			t.Errorf("grapples = %v, want none", got)
 		}
+		// Its 30 ft in full, on its own turn: it drags nobody.
+		c.refresh(t)
+		if _, err := c.moveTo(t, a.master, c.hob, 4, 9); err != nil {
+			t.Fatalf("the hobgoblin walks its whole speed: %v", err)
+		}
+		if got := c.square(t, c.hob); got != [2]int32{4, 9} {
+			t.Errorf("the hobgoblin stands on %v, want (4,9)", got)
+		}
 	})
 }
 
@@ -256,4 +264,47 @@ func TestRemoveACreatureThePlayersSeeWritesItsLine(t *testing.T) {
 			t.Errorf("%s reads %v, want one line of the Goblin", who, got)
 		}
 	}
+}
+
+func TestRemoveCombatantWhoseTurnsAnotherCastersEffectCounts(t *testing.T) {
+	t.Parallel()
+	a := newBlessParty(t)
+	e := a.passTo(t, a.closeFight(t), "Brisa")
+	a.mustAddEffect(t, e, stunnedOn, []string{"Pensantus"}, func(r *playv1.AddLastingEffectRequest) {
+		a.rounds(t, 5, "Brisa")(r)
+		r.CasterId = a.id(t, "Toren")
+	})
+	read := func() (group, clock string) {
+		t.Helper()
+		if err := a.h.pool.QueryRow(t.Context(), `SELECT group_id::TEXT, ends_combatant_id::TEXT FROM combatant_states WHERE source_key = $1`,
+			stunnedOn).Scan(&group, &clock); err != nil {
+			t.Fatalf("read the effect: %v", err)
+		}
+		return group, clock
+	}
+	group, clock := read()
+	if clock != a.id(t, "Brisa") {
+		t.Fatal("the count is not on Brisa's turns: the test proves nothing")
+	}
+	a.mustRemove(t, e, "Brisa")
+	a.wantSource(t, "after the removal", stunnedOn, "Toren", 1)
+	if after, on := read(); after != group || on != a.id(t, "Pensantus") {
+		t.Errorf("group %s counted on %s, want group %s counted on Pensantus", after, on, group)
+	}
+}
+
+func TestRemoveAnNPCEndsWhatItsConcentrationHeld(t *testing.T) {
+	t.Parallel()
+	a := newBlessParty(t)
+	e := a.closeFight(t)
+	a.heldByHand(t, e, "spell:hold-person", "Toren", "Goblin")
+	a.heldByHand(t, e, "spell:hold-person", "Pensantus", "Goblin")
+	for _, who := range []string{"Toren", "Pensantus"} {
+		if cardOf(t, byLabel(t, a.get(t, a.master), who), "spell:hold-person") == nil {
+			t.Fatalf("%s holds no effect: the test proves nothing", who)
+		}
+	}
+	a.mustRemove(t, e, "Goblin")
+	a.wantUntouched(t, "Toren")
+	a.wantUntouched(t, "Pensantus")
 }
