@@ -134,6 +134,8 @@ export class HelpSheet {
   protected readonly error = signal('');
   /** The help got no answer: the sheet stays as it was sent. */
   private readonly lost = signal(false);
+  /** A pick went: from then on nobody is chosen for the person. */
+  private dropped = false;
   private readonly sent = computed(() => this.busy() || this.lost() || this.stage() === 'done');
   protected readonly reading = computed(() => !this.sent() && this.data.reading());
   private readonly offered = liveUntilSent(() => this.data.targets(), this.sent);
@@ -211,7 +213,10 @@ export class HelpSheet {
       this.targets,
       this.targetId,
       () => !this.sent() && !this.reading(),
-      () => this.error.set(TARGET_GONE),
+      () => {
+        this.dropped = true;
+        this.error.set(TARGET_GONE);
+      },
     );
   }
 
@@ -233,7 +238,7 @@ export class HelpSheet {
       this.stage.set('what');
       // The first target a help can reach starts chosen, as the board draws it.
       const first = this.offered().find((t) => t.reachable);
-      if (this.kind() === 'attack' && first && this.targetId() === null) {
+      if (this.kind() === 'attack' && first && this.targetId() === null && !this.dropped) {
         this.targetId.set(first.id);
       }
     }

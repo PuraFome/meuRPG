@@ -124,22 +124,23 @@ type OptionsOwners = Pick<
 >;
 
 /** The options of one combatant as they are when read: a creature's own, else the character's while the screen acts for them,
- * or the NPC's on turn for the master. */
+ * or the NPC's on turn for the master. Once the screen holds another's, the last ones read stay. */
 export function liveOptionsOf(
   ctx: OptionsOwners,
   id: string,
   creature: boolean,
 ): () => GetTurnOptionsResponse | null {
+  let last: GetTurnOptionsResponse | null = null;
   return () => {
     if (creature) {
       return ctx.creatureOptions().get(id) ?? null;
     }
     const acts = ctx.own()?.id === id || (ctx.isMaster() && ctx.subject()?.id === id);
-    return acts ? ctx.options() : null;
+    return (last = acts ? ctx.options() : last);
   };
 }
 
-/** Whether the options `liveOptionsOf` gives are being read again. */
+/** Whether the options `liveOptionsOf` gives are being read again, or are not the screen's now: nothing is sent by them. */
 export function readingOptionsOf(
   ctx: OptionsOwners & Pick<CombatSheetsContext, 'optionsSettling'>,
   id: string,
@@ -147,7 +148,7 @@ export function readingOptionsOf(
 ): () => boolean {
   return () => {
     const read = creature || ctx.own()?.id === id || (ctx.isMaster() && ctx.subject()?.id === id);
-    return read && ctx.optionsSettling(creature);
+    return !read || ctx.optionsSettling(creature);
   };
 }
 
