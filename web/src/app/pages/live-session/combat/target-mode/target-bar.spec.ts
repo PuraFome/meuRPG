@@ -178,6 +178,8 @@ describe('TargetBar while the options are read', () => {
       await t.draw();
       const confirm = t.button('Confirmar')!;
       const before = t.names();
+      // jsdom is as wide as a laptop, where the phone's bar is not displayed and takes no focus.
+      t.el.classList.remove('bar');
       confirm.focus();
       t.reading.set(true);
       await t.draw();

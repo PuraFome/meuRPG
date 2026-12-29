@@ -1,4 +1,4 @@
-import { computed, linkedSignal, signal } from '@angular/core';
+import { computed, linkedSignal, signal, untracked } from '@angular/core';
 
 import { TARGET_GONE } from '../../../../core/combat/live-distances';
 import type { PickMark, PickNote } from '../../../../shared/combat-map/combat-map';
@@ -85,15 +85,18 @@ export class TargetMode {
     },
   });
   readonly picks = computed(() => this.chosen().picks);
-  /** The chip of the last refusal or warning: what was said of the old options goes when a read starts or ends. */
-  readonly note = linkedSignal<boolean, PickNote | null>({
-    source: this.reading,
-    computation: (reading) => (reading ? null : this.warnedNote()),
+  /** The chip of the last refusal or warning. It stays through a read, and then says what the new rows say. */
+  readonly note = linkedSignal<PickSession | null, PickNote | null>({
+    source: this.session,
+    computation: (s, before) => {
+      const was = before?.value ?? null;
+      return s && !s.reading ? untracked(() => this.noteAfter(s, was)) : was;
+    },
   });
   /** What an answer changed, in the hint's place: nobody is left to tap, or a pick went. */
   readonly said = computed(() => {
     const s = this.session();
-    if (!s || s.reading) {
+    if (!s) {
       return '';
     }
     if (s.rows.length === 0) {
@@ -116,10 +119,12 @@ export class TargetMode {
     const mode = s.rule.kind === 'darts' ? 'darts' : 'target';
     return s.rows.map((r) => ({ ...r, count: n.get(r.id) ?? 0, mode }));
   });
-  readonly ready = computed(() => {
+  /** Enough is picked, whether or not it can be confirmed now. */
+  readonly picked = computed(() => {
     const s = this.session();
-    return !!s && !s.reading && enough(s.rule, this.picks());
+    return !!s && enough(s.rule, this.picks());
   });
+  readonly ready = computed(() => this.picked() && !this.reading());
   readonly words = computed<PickWords | null>(() => {
     const s = this.session();
     if (!s) {
@@ -175,9 +180,9 @@ export class TargetMode {
       return;
     }
     if (row.reason) {
-      const text =
-        row.reason === NOT_SEEN && s.by ? `${s.by} ${NOT_SEEN}` : `${row.label}: ${row.reason}`;
-      this.note.set({ id, text });
+      // What is tapped now is said, in the place of the sentence of a pick that went.
+      this.chosen.set({ picks: this.picks(), lost: false });
+      this.note.set(this.refusalNote(s, row));
       return;
     }
     this.chosen.set({ picks: tapped(s.rule, this.picks(), id), lost: false });
@@ -188,6 +193,19 @@ export class TargetMode {
   undo(): void {
     this.chosen.set({ picks: this.picks().slice(0, -1), lost: false });
     this.note.set(this.warnedNote('', this.note()?.id));
+  }
+
+  /** Why this creature cannot be tapped. */
+  private refusalNote(s: PickSession, row: PickRow): PickNote {
+    const text =
+      row.reason === NOT_SEEN && s.by ? `${s.by} ${NOT_SEEN}` : `${row.label}: ${row.reason}`;
+    return { id: row.id, text };
+  }
+
+  /** The note once new rows are read: the same creature's refusal as they give it, else the warning of a pick. */
+  private noteAfter(s: PickSession, was: PickNote | null): PickNote | null {
+    const row = s.rows.find((r) => r.id === was?.id);
+    return row?.reason ? this.refusalNote(s, row) : this.warnedNote('', was?.id);
   }
 
   /** The chip of a warned creature that is picked: `latest`, else the one the chip already names, else any. */

@@ -62,7 +62,7 @@ function tappedWhy(variant: 'bar' | 'card', note: PickNote | null): string | und
                 }
                 {{ mode().said() || hint() }}
               </span>
-              <app-options-reading [reading]="s.reading" [lineId]="readingId" />
+              <app-options-reading [reading]="s.reading" [lineId]="readingId" [announces]="false" />
             </div>
           </div>
         </div>
@@ -73,7 +73,7 @@ function tappedWhy(variant: 'bar' | 'card', note: PickNote | null): string | und
               <mat-icon aria-hidden="true">history</mat-icon>Desfazer
             </button>
           }
-          @if (variant() === 'bar' || mode().ready()) {
+          @if (confirms()) {
             <button type="button" class="link" (click)="mode().list()">
               <mat-icon aria-hidden="true">checklist</mat-icon>Escolher na lista
             </button>
@@ -83,12 +83,16 @@ function tappedWhy(variant: 'bar' | 'card', note: PickNote | null): string | und
           <button matButton="outlined" type="button" class="pair__btn" (click)="mode().cancel()">
             <mat-icon aria-hidden="true">close</mat-icon>Cancelar
           </button>
-          @if (mode().ready()) {
-            <button matButton="filled" type="button" class="pair__btn" (click)="mode().confirm()">
-              <mat-icon aria-hidden="true">check</mat-icon>Confirmar
-            </button>
-          } @else if (variant() === 'bar') {
-            <button matButton="outlined" type="button" class="pair__btn mr-button--off" disabledInteractive [disabled]="true" aria-disabled="true">
+          @if (confirms()) {
+            <button
+              [matButton]="mode().ready() ? 'filled' : 'outlined'"
+              type="button"
+              class="pair__btn"
+              [class.mr-button--off]="!mode().ready()"
+              disabledInteractive
+              [disabled]="!mode().ready()"
+              (click)="mode().confirm()"
+            >
               <mat-icon aria-hidden="true">check</mat-icon>Confirmar
             </button>
           } @else {
@@ -97,7 +101,7 @@ function tappedWhy(variant: 'bar' | 'card', note: PickNote | null): string | und
             </button>
           }
         </div>
-        <span class="mr-visually-hidden" role="status" aria-live="polite">{{ mode().said() || mode().status() }}</span>
+        <span class="mr-visually-hidden" role="status" aria-live="polite">{{ s.reading ? 'Lendo as suas opções…' : mode().said() || mode().status() }}</span>
       </section>
     }
   `,
@@ -251,6 +255,9 @@ export class TargetBar {
   private readonly injector = inject(Injector);
   private readonly heading = viewChild<ElementRef<HTMLElement>>('head');
 
+  /** "Confirmar" stands in the pair: always on the phone, on the card once enough is picked, on or off. */
+  protected readonly confirms = computed(() => this.variant() === 'bar' || this.mode().picked());
+
   protected readonly title = computed(() => {
     const m = this.mode();
     const words = m.words();
@@ -289,18 +296,35 @@ export class TargetBar {
     }
   }
 
+  /** The focus to the heading once the bar is drawn, when `still` holds then. */
+  private focusHeading(still: () => boolean = () => true): void {
+    afterNextRender(
+      () => {
+        if (still()) {
+          this.heading()?.nativeElement.focus({ preventScroll: true });
+        }
+      },
+      { injector: this.injector },
+    );
+  }
+
   constructor() {
     // The bar covers the foot of the page: what is focused or scrolled into view stops above it.
     keepClear(() => (this.variant() === 'bar' ? this.host.nativeElement : undefined), 'bottom');
-    // The focus comes to the bar when the choice starts (the keyboard and the screen reader are told where they are).
+    // The focus comes to the bar when a choice starts, or another action takes its place (the keyboard and the screen
+    // reader are told where they are). It follows the action's key: an answer that changes the session takes no focus.
+    const action = computed(() => this.mode().session()?.key);
     effect(() => {
-      // Only the start and the end of the choice: an answer that changes the session takes no focus.
-      if (this.mode().active()) {
-        untracked(() =>
-          afterNextRender(() => this.heading()?.nativeElement.focus({ preventScroll: true }), {
-            injector: this.injector,
-          }),
-        );
+      if (action() !== undefined) {
+        untracked(() => this.focusHeading());
+      }
+    });
+    // A button that had the focus and went with a pick leaves it on the heading. This runs before the bar is drawn again.
+    effect(() => {
+      this.mode().picks();
+      const bar = this.host.nativeElement;
+      if (bar.contains(document.activeElement)) {
+        untracked(() => this.focusHeading(() => !bar.contains(document.activeElement)));
       }
     });
   }

@@ -50,7 +50,7 @@ import { OptionsReading } from '../options-reading';
         <div class="frame__sub-box">
           <p class="frame__sub" [class.frame__sub--under]="reading()">@if (subtitleIcon()) {<mat-icon class="frame__sub-icon" aria-hidden="true">{{ subtitleIcon() }}</mat-icon>}@if (lead(); as word) {@if (leadMark()) {<span class="frame__mark" aria-hidden="true"></span>}<b>{{ word }}</b>{{ subtitle().slice(word.length) }}} @else {{{ subtitle() }}}@if (subtitleMore()) {<span class="frame__sub-more">{{ subtitleMore() }}</span>}</p>
           @if (readingId()) {
-            <app-options-reading [reading]="reading()" [lineId]="readingId()" />
+            <app-options-reading [reading]="reading()" [lineId]="readingId()" [announces]="true" />
           }
         </div>
       }
