@@ -210,12 +210,9 @@ async function scanCreatureStates(browser: Browser, colorScheme: 'light' | 'dark
     await expect(block.getByText('O Canhão já atacou neste turno.')).toHaveCount(0);
     await state('O mestre desfez o ataque do canhão', 'Com o seu bônus', block.locator('.undone').getByText('O mestre desfez o ataque do Canhão: a sua ação bônus voltou.'));
 
-    // The whole movement (25 ft) walked and both attacks of its action spent on a natural 1. The second is a blow, so a goblin
-    // stands beside where it stops.
+    // The whole movement (25 ft) walked and the action spent on an attack that rolls a natural 1.
     await combatRPC(p, 'MoveCombatant', { campaignId, encounterId: enc.id, combatantId: cannonId, col: 11, row: 8 });
     await attack('Disparo', 'Goblin 1', 1);
-    await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: enc.id, combatantId: id('Goblin 2'), col: 12, row: 8, forced: true });
-    await attack('Pancada', 'Goblin 2', 1);
     await state('O canhão que já andou e atacou', 'Já agiu', why('O Canhão já andou e atacou neste turno.'));
 
     await combatRPC(m, 'EndTurn', { campaignId, encounterId: enc.id, expectedCombatantId: id('Sálvia'), discardPendingDamage: true });
