@@ -168,6 +168,21 @@ func TestUndoTurnEnd_NotOfferedWhenSomethingElseWasWritten(t *testing.T) {
 			}
 			return s.armed, e, `SELECT 1`
 		},
+		"temporary hit points of a creature": func(t *testing.T) (*armed, *playv1.Encounter, string) {
+			t.Helper()
+			a := newCasters(t)
+			e := a.closeFight(t)
+			a.mustAddEffect(t, e, heroismSpell, []string{"Goblin"}, withCaster(t, a, "Pensantus"))
+			a.passTo(t, e, "Goblin")
+			return a, e, `SELECT count(*) FROM combatants WHERE kind = 'npc' AND hp_temp > 0`
+		},
+		"a window closed with the dropped damage": func(t *testing.T) (*armed, *playv1.Encounter, string) {
+			t.Helper()
+			a, e := mageFight(t)
+			a.mustAttack(t, a.caio, e, "Toren", battleaxe, "Mago", d20(9))
+			a.mustEndTurnDiscarding(t, e)
+			return a, e, `SELECT count(*) FROM reaction_windows WHERE status <> 'open'`
+		},
 		"exhaustion after a Frenzy": func(t *testing.T) (*armed, *playv1.Encounter, string) {
 			t.Helper()
 			a, e := berserkerTable(t, 3, "subclass:berserker")
@@ -265,7 +280,7 @@ func TestUndoTurnEnd_NotOfferedWhenSomethingElseWasWritten(t *testing.T) {
 			c.execSQL(t, `UPDATE spell_zones SET ends_round = 1`)
 			e = c.passTo(t, e, "Goblin")
 			c.passTo(t, e, "Toren")
-			return c.armed, e, `SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM spell_zones)`
+			return c.armed, e, `SELECT count(*) FROM session_events WHERE kind = 'lasting_effect_ended' AND payload->'lasting'->>'reason' = 'duration' AND NOT EXISTS (SELECT 1 FROM spell_zones)`
 		},
 		"an area that drifted": func(t *testing.T) (*armed, *playv1.Encounter, string) {
 			t.Helper()
@@ -274,7 +289,7 @@ func TestUndoTurnEnd_NotOfferedWhenSomethingElseWasWritten(t *testing.T) {
 			c.mustCastArea(t, c.ana, "Pensantus", cloudkillKey, slotOfLevel(5), at(17, 7), nil)
 			e = c.passTo(t, e, "Brisa")
 			c.passTo(t, e, "Pensantus")
-			return c.armed, e, `SELECT count(*) FROM session_events WHERE kind = '` + eventZoneMoved + `'`
+			return c.armed, e, `SELECT count(*) FROM spell_zones WHERE (origin_col, origin_row) <> (17, 7) AND EXISTS (SELECT 1 FROM session_events WHERE kind = '` + eventZoneMoved + `')`
 		},
 		"an area that caught at the end": func(t *testing.T) (*armed, *playv1.Encounter, string) {
 			t.Helper()
@@ -284,7 +299,7 @@ func TestUndoTurnEnd_NotOfferedWhenSomethingElseWasWritten(t *testing.T) {
 			c.put(t, "Ogro", 17, 7)
 			e = c.passTo(t, e, "Ogro")
 			c.mustEndTurnRaw(t, e)
-			return c.armed, e, `SELECT count(*) FROM session_events WHERE kind = '` + eventZoneTriggered + `'`
+			return c.armed, e, `SELECT count(*) FROM session_events WHERE kind = '` + eventZoneTriggered + `' AND payload->'lasting'->>'reason' = '` + zoneWhyEnd + `'`
 		},
 		"an area that caught at the start": func(t *testing.T) (*armed, *playv1.Encounter, string) {
 			t.Helper()
@@ -309,6 +324,7 @@ func TestUndoTurnEnd_NotOfferedWhenSomethingElseWasWritten(t *testing.T) {
 			t.Parallel()
 			a, e, written := run(t)
 			a.wantWritten(t, written)
+			wantUnmarkedEnd(t, a)
 			wantEndNotOffered(t, a, e)
 		})
 	}
@@ -322,6 +338,14 @@ func (a *armed) mustEndTurnRaw(t *testing.T, e *playv1.Encounter) {
 	}
 }
 
+// wantUnmarkedEnd requires that the latest end of a turn was written without what an undo goes back to.
+func wantUnmarkedEnd(t *testing.T, a *armed) {
+	t.Helper()
+	if n := a.countOf(t, `SELECT count(*) FROM (SELECT payload FROM session_events WHERE kind IN ('turn_ended', 'turn_part_ended') ORDER BY seq DESC LIMIT 1) last WHERE payload ? 'turn'`); n != 0 {
+		t.Error("the latest end of a turn kept its mark")
+	}
+}
+
 // The held question of a player's roll goes with the master's end of the turn.
 func TestUndoTurnEnd_NotOfferedWhenAHeldRollWasForgotten(t *testing.T) {
 	t.Parallel()
@@ -332,74 +356,107 @@ func TestUndoTurnEnd_NotOfferedWhenAHeldRollWasForgotten(t *testing.T) {
 	}
 	a.wantWritten(t, `SELECT count(*) FROM inspiration_holds`)
 	a.mustEndTurn(t, a.master, e)
+	wantUnmarkedEnd(t, a)
 	wantEndNotOffered(t, a, e)
 }
 
 func TestUndoTurnEnd_TheWalk(t *testing.T) {
 	t.Parallel()
-	t.Run("the next creature's action closes it", func(t *testing.T) {
-		t.Parallel()
-		a, e := turnsFight(t)
-		a.mustEndTurn(t, a.master, e)
-		end := a.log(t, a.master, e).GetUndoableEventId()
-		if end == "" {
-			t.Fatal("the end of the turn is not offered")
-		}
-		a.mustAct(t, a.ana, e, "Pensantus")
-		if got := a.log(t, a.master, e).GetUndoableEventId(); got == end || got == "" {
-			t.Errorf("after the next action the log offers %q, want the action", got)
-		}
-	})
-	t.Run("the next step is the last action of the turn", func(t *testing.T) {
-		t.Parallel()
-		a, e := turnsFight(t)
-		a.mustAct(t, a.caio, e, "Toren")
-		action := a.log(t, a.master, e).GetUndoableEventId()
-		a.mustEndTurn(t, a.caio, e)
-		end := a.log(t, a.master, e).GetUndoableEventId()
-		if end == "" || end == action {
-			t.Fatalf("the log offers %q, want the end of the player's turn", end)
-		}
-		wantCode(t, "a player's undo", a.undo(t, a.caio, e, end), connect.CodePermissionDenied)
-		if got := a.log(t, a.caio, e).GetUndoableEventId(); got != "" {
-			t.Errorf("the player is offered %q", got)
-		}
-		if err := a.undo(t, a.master, e, end); err != nil {
-			t.Fatalf("UndoLastAction() error = %v", err)
-		}
-		if got := a.log(t, a.master, e).GetUndoableEventId(); got != action {
-			t.Errorf("after the turn is back the log offers %q, want the action %q", got, action)
-		}
-	})
-	t.Run("a damage dropped with the turn is the next step", func(t *testing.T) {
-		t.Parallel()
-		a, e := turnsFight(t)
-		a.h.roller.queue(19)
-		a.mustAttack(t, a.caio, e, "Toren", battleaxe, "Goblin", inAppRoll)
-		a.mustEndTurnDiscarding(t, e)
-		if err := a.undo(t, a.master, e, a.log(t, a.master, e).GetUndoableEventId()); err != nil {
-			t.Fatalf("UndoLastAction(the end) error = %v", err)
-		}
-		if got := current(a.get(t, a.master)); got != "Toren" {
-			t.Fatalf("current = %q, want Toren", got)
-		}
-		if n := a.countOf(t, `SELECT count(*) FROM pending_damages WHERE status = 'discarded'`); n != 1 {
-			t.Fatalf("discarded damages = %d, want it still dropped", n)
-		}
-		if err := a.undo(t, a.master, e, a.log(t, a.master, e).GetUndoableEventId()); err != nil {
-			t.Fatalf("UndoLastAction(the drop) error = %v", err)
-		}
-		if n := a.countOf(t, `SELECT count(*) FROM pending_damages WHERE status = 'discarded'`); n != 0 {
-			t.Errorf("discarded damages = %d, want the damage waiting again", n)
-		}
-	})
-	t.Run("a turn passed by a leaving is not offered", func(t *testing.T) {
-		t.Parallel()
-		a, e := turnsFight(t)
-		a.passTo(t, e, "Goblin")
-		if err := a.removeAsMaster(t, e, "Goblin"); err != nil {
-			t.Fatalf("RemoveCombatant() error = %v", err)
-		}
-		wantEndNotOffered(t, a, e)
-	})
+	for name, run := range map[string]func(t *testing.T){
+		"the next creature's action closes it":            theNextActionClosesIt,
+		"the next step is the last action of the turn":    theNextStepIsTheLastAction,
+		"a damage dropped with the turn is the next step": aDroppedDamageIsTheNextStep,
+		"a turn passed by a leaving is not offered":       aTurnPassedByALeaving,
+		"a turn passed by a death is not offered":         aTurnPassedByADeath,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			run(t)
+		})
+	}
+}
+
+func theNextActionClosesIt(t *testing.T) {
+	t.Helper()
+	a, e := turnsFight(t)
+	a.mustEndTurn(t, a.master, e)
+	end := a.log(t, a.master, e).GetUndoableEventId()
+	if end == "" {
+		t.Fatal("the end of the turn is not offered")
+	}
+	a.mustAct(t, a.ana, e, "Pensantus")
+	if got := a.log(t, a.master, e).GetUndoableEventId(); got == end || got == "" {
+		t.Errorf("after the next action the log offers %q, want the action", got)
+	}
+}
+
+func theNextStepIsTheLastAction(t *testing.T) {
+	t.Helper()
+	a, e := turnsFight(t)
+	a.mustAct(t, a.caio, e, "Toren")
+	action := a.log(t, a.master, e).GetUndoableEventId()
+	a.mustEndTurn(t, a.caio, e)
+	end := a.log(t, a.master, e).GetUndoableEventId()
+	if end == "" || end == action {
+		t.Fatalf("the log offers %q, want the end of the player's turn", end)
+	}
+	wantCode(t, "a player's undo", a.undo(t, a.caio, e, end), connect.CodePermissionDenied)
+	if got := a.log(t, a.caio, e).GetUndoableEventId(); got != "" {
+		t.Errorf("the player is offered %q", got)
+	}
+	if err := a.undo(t, a.master, e, end); err != nil {
+		t.Fatalf("UndoLastAction() error = %v", err)
+	}
+	if got := a.log(t, a.master, e).GetUndoableEventId(); got != action {
+		t.Errorf("after the turn is back the log offers %q, want the action %q", got, action)
+	}
+}
+
+func aDroppedDamageIsTheNextStep(t *testing.T) {
+	t.Helper()
+	a, e := turnsFight(t)
+	a.h.roller.queue(19)
+	a.mustAttack(t, a.caio, e, "Toren", battleaxe, "Goblin", inAppRoll)
+	a.mustEndTurnDiscarding(t, e)
+	if err := a.undo(t, a.master, e, a.log(t, a.master, e).GetUndoableEventId()); err != nil {
+		t.Fatalf("UndoLastAction(the end) error = %v", err)
+	}
+	if got := current(a.get(t, a.master)); got != "Toren" {
+		t.Fatalf("current = %q, want Toren", got)
+	}
+	if n := a.countOf(t, `SELECT count(*) FROM pending_damages WHERE status = 'discarded'`); n != 1 {
+		t.Fatalf("discarded damages = %d, want it still dropped", n)
+	}
+	if err := a.undo(t, a.master, e, a.log(t, a.master, e).GetUndoableEventId()); err != nil {
+		t.Fatalf("UndoLastAction(the drop) error = %v", err)
+	}
+	if n := a.countOf(t, `SELECT count(*) FROM pending_damages WHERE status = 'discarded'`); n != 0 {
+		t.Errorf("discarded damages = %d, want the damage waiting again", n)
+	}
+}
+
+func aTurnPassedByALeaving(t *testing.T) {
+	t.Helper()
+	a, e := turnsFight(t)
+	a.passTo(t, e, "Goblin")
+	if err := a.removeAsMaster(t, e, "Goblin"); err != nil {
+		t.Fatalf("RemoveCombatant() error = %v", err)
+	}
+	wantEndNotOffered(t, a, e)
+}
+
+func aTurnPassedByADeath(t *testing.T) {
+	t.Helper()
+	a, e := turnsFight(t)
+	a.correct(t, a.toren, hpIs(0))
+	a.execSQL(t, `UPDATE combatants SET death_failures = 3 WHERE id = $1`, a.id(t, "Toren"))
+	if _, err := a.master.combat.ConfirmDeath(t.Context(), connect.NewRequest(&playv1.ConfirmDeathRequest{
+		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Toren"), IdempotencyKey: newKey(),
+	})); err != nil {
+		t.Fatalf("ConfirmDeath() error = %v", err)
+	}
+	if got := current(a.get(t, a.master)); got == "Toren" {
+		t.Fatalf("current = %q: the death did not pass the turn", got)
+	}
+	wantEndNotOffered(t, a, e)
 }

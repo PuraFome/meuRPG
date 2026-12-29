@@ -14,51 +14,78 @@ func TestAnUndoOfATurnsEndTellsThePlayersNothingOfAHiddenCreature(t *testing.T) 
 	w := newWorld(t)
 	name := w.secrets.marker("undo-turn-name")
 	hound := w.monsterOnTurn("monster:hell-hound", name, true)
-	m, e := w.master, w.encounter.GetId()
-	board := &playv1.GetEncounterRequest{CampaignId: w.campaign}
-	list := &playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: e}
-	now := func() *playv1.Encounter { return must(m.combat.GetEncounter(t.Context(), rq(board))).GetEncounter() }
-	endAndUndo := func(what string) {
-		cur := now()
-		must(m.combat.EndTurn(t.Context(), rq(&playv1.EndTurnRequest{CampaignId: w.campaign, EncounterId: e, IdempotencyKey: newKey(), ExpectedCombatantId: cur.GetCurrentCombatantId(), ExpectedRound: cur.GetRound()})))
-		listeners := []*streamWatcher{w.watchStream(w.ana), w.watchStream(w.caio)}
-		log := must(m.combat.ListCombatLog(t.Context(), rq(list)))
-		if log.GetUndoableEventId() == "" {
-			t.Fatalf("%s: the end of the turn is not offered", what)
-		}
-		must(m.combat.UndoLastAction(t.Context(), rq(&playv1.UndoLastActionRequest{CampaignId: w.campaign, EncounterId: e, ExpectedEventId: log.GetUndoableEventId(), IdempotencyKey: newKey()})))
-		w.settle(listeners...)
-		for _, p := range []*person{w.ana, w.caio} {
-			r := p.call(playv1connect.CombatServiceGetEncounterProcedure, board)
-			lines := p.call(playv1connect.CombatServiceListCombatLogProcedure, list)
-			for _, body := range [][]byte{r.body, lines.body} {
-				if bytes.Contains(body, []byte(hound.GetId())) || bytes.Contains(body, []byte(name)) {
-					t.Errorf("%s: %s reads the hidden creature: %s", what, p.name, body)
-				}
-			}
-		}
-		for _, l := range listeners {
-			l.mu.Lock()
-			for _, ev := range l.events {
-				requireClean(t, "a player's stream", what, jsonOf(ev), []string{hound.GetId(), name})
-			}
-			l.mu.Unlock()
-		}
-	}
-	endAndUndo("its turn given back")
+	u := turnUndoer{w: w, hidden: []string{hound.GetId(), name}}
+	u.endAndUndo(t, "its turn given back")
 	// End its turn, and go round until it is next.
 	for range 12 {
-		cur := now()
-		before := cur.GetCurrentCombatantId()
-		must(m.combat.EndTurn(t.Context(), rq(&playv1.EndTurnRequest{CampaignId: w.campaign, EncounterId: e, IdempotencyKey: newKey(), ExpectedCombatantId: before, ExpectedRound: cur.GetRound()})))
-		if now().GetCurrentCombatantId() == hound.GetId() {
-			must(m.combat.UndoLastAction(t.Context(), rq(&playv1.UndoLastActionRequest{
-				CampaignId: w.campaign, EncounterId: e,
-				ExpectedEventId: must(m.combat.ListCombatLog(t.Context(), rq(list))).GetUndoableEventId(), IdempotencyKey: newKey(),
-			})))
-			endAndUndo("the turn taken from it")
+		u.end(t)
+		if u.now(t).GetCurrentCombatantId() == hound.GetId() {
+			u.undo(t)
+			u.endAndUndo(t, "the turn taken from it")
 			return
 		}
 	}
 	t.Fatal("the hidden creature's turn never came round")
+}
+
+// turnUndoer is the master of w ending turns and taking them back, with what no player may read.
+type turnUndoer struct {
+	w      *world
+	hidden []string
+}
+
+func (u turnUndoer) now(t *testing.T) *playv1.Encounter {
+	return must(u.w.master.combat.GetEncounter(t.Context(), rq(&playv1.GetEncounterRequest{CampaignId: u.w.campaign}))).GetEncounter()
+}
+
+func (u turnUndoer) end(t *testing.T) {
+	cur := u.now(t)
+	for _, c := range cur.GetCombatants() {
+		if c.GetId() == cur.GetCurrentCombatantId() && c.GetDeathSaveDue() { // a downed character's turn waits for its save
+			must(u.w.master.combat.RollDeathSave(t.Context(), rq(&playv1.RollDeathSaveRequest{
+				CampaignId: u.w.campaign, EncounterId: cur.GetId(), CombatantId: c.GetId(), IdempotencyKey: newKey(), Roll: &playv1.RollDeathSaveRequest_D20Face{D20Face: 15},
+			})))
+		}
+	}
+	must(u.w.master.combat.EndTurn(t.Context(), rq(&playv1.EndTurnRequest{CampaignId: u.w.campaign, EncounterId: u.w.encounter.GetId(), IdempotencyKey: newKey(), ExpectedCombatantId: cur.GetCurrentCombatantId(), ExpectedRound: cur.GetRound()})))
+}
+
+// undo takes back the latest end of a turn, which the log must offer.
+func (u turnUndoer) undo(t *testing.T) {
+	log := must(u.w.master.combat.ListCombatLog(t.Context(), rq(&playv1.ListCombatLogRequest{CampaignId: u.w.campaign, EncounterId: u.w.encounter.GetId()})))
+	if log.GetUndoableEventId() == "" {
+		t.Fatal("the end of the turn is not offered")
+	}
+	must(u.w.master.combat.UndoLastAction(t.Context(), rq(&playv1.UndoLastActionRequest{CampaignId: u.w.campaign, EncounterId: u.w.encounter.GetId(), ExpectedEventId: log.GetUndoableEventId(), IdempotencyKey: newKey()})))
+}
+
+// endAndUndo ends the turn and takes it back with the players listening, and reads what each of them got.
+func (u turnUndoer) endAndUndo(t *testing.T, what string) {
+	u.end(t)
+	w := u.w
+	listeners := []*streamWatcher{w.watchStream(w.ana), w.watchStream(w.caio)}
+	u.undo(t)
+	w.settle(listeners...)
+	for _, p := range []*person{w.ana, w.caio} {
+		u.wantNotRead(t, what, p)
+	}
+	for _, l := range listeners {
+		l.mu.Lock()
+		for _, ev := range l.events {
+			requireClean(t, "a player's stream", what, jsonOf(ev), u.hidden)
+		}
+		l.mu.Unlock()
+	}
+}
+
+func (u turnUndoer) wantNotRead(t *testing.T, what string, p *person) {
+	board := p.call(playv1connect.CombatServiceGetEncounterProcedure, &playv1.GetEncounterRequest{CampaignId: u.w.campaign})
+	log := p.call(playv1connect.CombatServiceListCombatLogProcedure, &playv1.ListCombatLogRequest{CampaignId: u.w.campaign, EncounterId: u.w.encounter.GetId()})
+	for _, body := range [][]byte{board.body, log.body} {
+		for _, secret := range u.hidden {
+			if bytes.Contains(body, []byte(secret)) {
+				t.Errorf("%s: %s reads the hidden creature: %s", what, p.name, body)
+			}
+		}
+	}
 }
