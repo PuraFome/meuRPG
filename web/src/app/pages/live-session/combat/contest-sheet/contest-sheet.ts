@@ -154,12 +154,10 @@ export class ContestSheet {
 
   private readonly warning = inject(MasterWarning);
   private readonly injector = inject(Injector);
-  private get resources(): ResourceClient {
-    return this.injector.get(ResourceClient); // built when a question is answered: the sheet needs it for no other call
-  }
   /** The question of the initiator's roll when the d20 was kept for one: Lucky's 1, then the Bardic Inspiration die. */
   protected readonly held = contestHeld({
-    resources: () => this.resources,
+    // Built when a question is answered: the sheet needs the client for no other call.
+    resources: () => this.injector.get(ResourceClient),
     campaignId: this.data.campaignId,
     busy: this.busy,
     error: this.error,

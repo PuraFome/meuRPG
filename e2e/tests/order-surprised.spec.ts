@@ -1,9 +1,17 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { test } from './diagnostics';
 
 import { combatRPC, startEncounterRPC, tableForCombat } from './combat-support';
 import { openSessionPage } from './live-session-support';
+import { waitForEncounterRevision } from './revision-support';
 import { createCharacterRPC, newSignedInContext } from './support';
+
+/** Under 1024 px the order is a tab of its own. */
+async function showOrder(m: Page, width: number): Promise<void> {
+  if (width < 1024) {
+    await m.getByRole('tab', { name: /^Ordem/ }).click();
+  }
+}
 
 /** "Surpreso" is added to a line of the order and takes nothing from it (#1901): what the line had is read whole at every width. */
 test('na ordem do mestre, "Surpreso" não corta o que a linha já dizia, nem com um nome longo', { tag: ['@RN-19', '@a11y'] }, async ({ browser }) => {
@@ -28,14 +36,12 @@ test('na ordem do mestre, "Surpreso" não corta o que a linha já dizia, nem com
     for (const c of enc.combatants) {
       enc = await combatRPC(m, 'SubmitInitiative', { campaignId, encounterId: enc.id, combatantId: c.id, d20Face: c.label === 'Pensantus' ? 20 : 10 });
     }
-    await combatRPC(m, 'BeginCombat', { campaignId, encounterId: enc.id });
+    enc = await combatRPC(m, 'BeginCombat', { campaignId, encounterId: enc.id });
+    await waitForEncounterRevision(m, enc);
 
     for (const width of [390, 768, 1280]) {
       await m.setViewportSize({ width, height: width < 768 ? 844 : 900 });
-      const order = m.getByRole('tab', { name: /^Ordem/ });
-      if (width < 1024) {
-        await order.click();
-      }
+      await showOrder(m, width);
       for (const name of ['Pensantus', 'Goblin Batedor 12']) {
         const row = m.locator('.row:visible', { hasText: name }).first();
         await expect(row).toContainText('Surpreso');
