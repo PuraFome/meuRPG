@@ -697,6 +697,7 @@ func (s *Service) removeWrite(ctx context.Context, c *combatTx, m authz.Membersh
 		return nil, err
 	}
 	c.characterID = &target.CharacterID
+	ev.Secret = target.Hidden && !c.wroteOpenLine() // an effect's end that a player reads is told to them on a retry too
 	return ev, nil
 }
 
