@@ -51,10 +51,7 @@ func (u *undoer) rebukeBack(ctx context.Context, ev actionEvent) error {
 		return nil
 	}
 	fire := actionEvent{Pending: ev.Pending, Target: ev.Target, Applied: ev.Applied, Before: ev.Before}
-	ev.Pending, ev.ACBonusBefore = "", who.AcBonus           // no hit waits for this reaction, and a Shield in force stays
-	if who.Kind != kindPlayer && len(ev.ManeuverSpent) > 0 { // an NPC's Infernal Legacy is counted on the combatant
-		ev.Slot = &slotRef{Resource: ev.ManeuverSpent[0]}
-	}
+	ev.Pending, ev.ACBonusBefore = "", who.AcBonus // no hit waits for this reaction, and a Shield in force stays
 	if err := u.reactionUsed(ctx, ev); err != nil {
 		return err
 	}

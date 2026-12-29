@@ -330,7 +330,7 @@ func (s *Service) answerHellishRebuke(ctx context.Context, c *combatTx, m authz.
 	if err := c.settleRules(ctx, reactor.ID, nil); err != nil {
 		return err
 	}
-	if err := s.spendRebuke(ctx, c, reactor, racial, slot, k.st.LegacyResource, got); err != nil {
+	if err := s.spendRebuke(ctx, c, reactor, slot, got); err != nil {
 		return err
 	}
 	t.CastLevel, t.Racial, t.Dice = level, racial, int32(reaction.HellishRebukeDice(int(level))) //nolint:gosec // 2 to 10 dice
@@ -341,12 +341,13 @@ func (s *Service) answerHellishRebuke(ctx context.Context, c *combatTx, m authz.
 		return err
 	}
 	got.ev = actionEvent{Round: c.enc.Round, Secret: reactor.Hidden, Actor: reactor.ID, Target: t.Actor, Slot: slot, ReactionBefore: reactor.ReactionUsed}
+	got.ev.Reaction = &reactionEvent{Kind: w.Kind, Window: w.ID, Used: true, ByMaster: c.master, Slot: slot, Racial: racial}
 	if racial {
-		got.ev.ManeuverSpent = []string{k.st.LegacyResource}
+		got.ev.Reaction.Slot = nil // the legacy's use is the event's alone: the line names no slot
 	}
 	ai := slices.IndexFunc(cs, func(x playdb.Combatant) bool { return x.ID == t.Actor })
 	if ai >= 0 && cs[ai].Kind != kindPlayer {
-		return s.askAggressorSave(ctx, c, w, reactor, t, slot, got)
+		return s.askAggressorSave(ctx, c, w, t, got)
 	}
 	return s.resolveRebuke(ctx, c, w, reactor, t, &playv1.AnswerReactionRequest{Roll: &playv1.AnswerReactionRequest_RollInApp{RollInApp: true}}, got)
 }
@@ -358,7 +359,7 @@ func rebukePayment(k kit, req *playv1.AnswerReactionRequest) (level int32, racia
 		if k.legacyLeft() == 0 {
 			return 0, true, nil, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NO_USES, "the Infernal Legacy has no use left")
 		}
-		return clamp32(k.st.LegacyLevel, 0, math.MaxInt32), true, nil, nil
+		return clamp32(k.st.LegacyLevel, 0, math.MaxInt32), true, &slotRef{Resource: k.st.LegacyResource}, nil
 	}
 	sl, err := pickSlot(req.GetSlot(), k.slotsFor(spellHellishRebuke))
 	if err != nil {
@@ -367,15 +368,9 @@ func rebukePayment(k kit, req *playv1.AnswerReactionRequest) (level int32, racia
 	return sl.Level, false, &sl, nil
 }
 
-// spendRebuke spends what rebukePayment chose (the Infernal Legacy spends its own use, legacyUse), and the reactor's reaction.
-func (s *Service) spendRebuke(ctx context.Context, c *combatTx, reactor playdb.Combatant, racial bool, slot *slotRef, legacyUse string, got *answered) error {
-	var vit *playv1.CharacterVitals
-	var err error
-	if racial {
-		vit, err = s.spendResourceOf(ctx, c, reactor, legacyUse)
-	} else {
-		vit, err = s.spendSlotOf(ctx, c, reactor, *slot)
-	}
+// spendRebuke spends what rebukePayment chose, a slot or the Infernal Legacy's use, and the reactor's reaction.
+func (s *Service) spendRebuke(ctx context.Context, c *combatTx, reactor playdb.Combatant, slot *slotRef, got *answered) error {
+	vit, err := s.spendSlotOf(ctx, c, reactor, *slot)
 	if err != nil {
 		return err
 	}
@@ -390,7 +385,7 @@ func (s *Service) spendRebuke(ctx context.Context, c *combatTx, reactor playdb.C
 
 // askAggressorSave keeps the window open for the second step: the aggressor is an NPC, so its saving
 // throw is the master's.
-func (s *Service) askAggressorSave(ctx context.Context, c *combatTx, w playdb.ReactionWindow, reactor playdb.Combatant, t windowTrigger, slot *slotRef, got *answered) error {
+func (s *Service) askAggressorSave(ctx context.Context, c *combatTx, w playdb.ReactionWindow, t windowTrigger, got *answered) error {
 	t.ByMaster = c.master
 	body, err := json.Marshal(t)
 	if err != nil {
@@ -399,7 +394,6 @@ func (s *Service) askAggressorSave(ctx context.Context, c *combatTx, w playdb.Re
 	if _, err := c.q.SetReactionWindowStep(ctx, playdb.SetReactionWindowStepParams{ID: w.ID, Step: stepSecond, Trigger: body}); err != nil {
 		return fmt.Errorf("ask for the aggressor's saving throw: %w", err)
 	}
-	got.ev.Reaction = &reactionEvent{Kind: w.Kind, Window: w.ID, Used: true, ByMaster: c.master, Slot: slot, Racial: t.Racial}
 	got.result = &playv1.ReactionResult{Kind: playv1.ReactionKind_REACTION_KIND_HELLISH_REBUKE, ByMaster: c.master, Used: true, NextWindowId: w.ID}
 	return nil
 }
@@ -464,7 +458,7 @@ func (s *Service) resolveRebuke(ctx context.Context, c *combatTx, w playdb.React
 		got.vitals = append(got.vitals, vit)
 	}
 	s.rebukeEvent(c, w, reactor, aggressor, t, sv, hit, byMaster, got)
-	if _, err := s.closeWindow(ctx, c, w, windowAnswered, reaction.ReasonNone, windowOutcome{ByMaster: byMaster, Used: true, Slot: got.ev.Slot, Racial: t.Racial}, ""); err != nil {
+	if _, err := s.closeWindow(ctx, c, w, windowAnswered, reaction.ReasonNone, windowOutcome{ByMaster: byMaster, Used: true, Slot: got.ev.Reaction.Slot, Racial: t.Racial}, ""); err != nil {
 		return err
 	}
 	got.result = &playv1.ReactionResult{
@@ -526,7 +520,6 @@ func (s *Service) rebukeEvent(c *combatTx, w playdb.ReactionWindow, reactor, agg
 	if re == nil {
 		re = &reactionEvent{Kind: w.Kind, Window: w.ID, Used: true, ByMaster: byMaster, Racial: t.Racial}
 	}
-	re.Slot, re.Racial = got.ev.Slot, t.Racial
 	re.SaveD20, re.SaveBonus, re.SaveDC, re.Saved, re.Fire = clamp32(sv.face, 1, 20), conv.Int32(sv.bonus), clamp32(sv.dc, 0, math.MaxInt32), sv.saved, hit.Amount
 	re.Level = t.CastLevel
 	got.ev.countedRoll = countedOf(sv.roll)

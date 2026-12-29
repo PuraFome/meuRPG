@@ -85,6 +85,9 @@ func (s *Service) vitalsOf(ctx context.Context, c *combatTx, characterID string,
 // free. Giving back never fails for what the sheet became meanwhile: a slot level
 // the sheet no longer has is left alone, and a count above the new total is cut to it.
 func (s *Service) spendSlot(ctx context.Context, c *combatTx, characterID string, slot slotRef, delta int32) (*playv1.CharacterVitals, error) {
+	if slot.Resource != "" { // a use of a resource paid in a slot's place (the Infernal Legacy)
+		return s.spendResource(ctx, c, characterID, slot.Resource, delta)
+	}
 	now, err := s.vitals.GetVitalsTx(ctx, c.tx, c.session.CampaignID, characterID)
 	if err != nil {
 		return nil, err
