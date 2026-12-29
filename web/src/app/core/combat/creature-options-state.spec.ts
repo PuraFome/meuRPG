@@ -18,7 +18,10 @@ describe('CreatureOptionsState', () => {
     // The middle of the jitter: the plain wait.
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 
   it('drops the options of the turn that ended', async () => {
     const state = new CreatureOptionsState();

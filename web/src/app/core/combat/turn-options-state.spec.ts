@@ -112,7 +112,10 @@ describe('TurnOptionsState', () => {
       // The middle of the jitter: the plain wait.
       vi.spyOn(Math, 'random').mockReturnValue(0.5);
     });
-    afterEach(() => vi.useRealTimers());
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
 
     const down = () => Promise.reject(new Error('down'));
     const good = () => Promise.resolve({ yourTurn: true } as GetTurnOptionsResponse);
@@ -181,7 +184,6 @@ describe('TurnOptionsState', () => {
       await vi.advanceTimersByTimeAsync(0);
       expect(t.turnOptions).toHaveBeenCalledTimes(2);
       expect(state.data()?.yourTurn).toBe(true);
-      vi.restoreAllMocks();
     });
 
     it('that fails while the page is hidden waits for it to come back', async () => {
@@ -194,7 +196,6 @@ describe('TurnOptionsState', () => {
       hide('visible');
       await vi.advanceTimersByTimeAsync(0);
       expect(t.turnOptions).toHaveBeenCalledTimes(2);
-      vi.restoreAllMocks();
     });
 
     it('is asked at once when the connection returns', async () => {
@@ -243,8 +244,11 @@ describe('TurnOptionsState', () => {
     'keeps loading and asks again after the failure %s, which is no refusal',
     async (code) => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-      onTestFinished(() => void vi.useRealTimers());
-      vi.spyOn(Math, 'random').mockReturnValue(0.5);
+      const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+      onTestFinished(() => {
+        vi.useRealTimers();
+        random.mockRestore();
+      });
       const state = new TurnOptionsState();
       const turnOptions = vi.fn(() => Promise.reject(new ConnectError('again', code)));
       await state.load(fakeCombatClient({ turnOptions }), 'c', 'e', 'x');
