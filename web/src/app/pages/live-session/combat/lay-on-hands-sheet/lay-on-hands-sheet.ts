@@ -12,7 +12,8 @@ import { MatIconModule } from '@angular/material/icon';
 
 import type { ResourceTarget } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { CombatState } from '../../../../core/combat/combat-state';
-import { ActionKey } from '../../../../core/connect/idempotency';
+import { ActionKey, answerLost } from '../../../../core/connect/idempotency';
+import { TARGET_GONE, dropUnoffered, liveUntilSent } from '../../../../core/combat/live-distances';
 import {
   LAY_ON_HANDS_CURE_COST,
   type TouchResult,
@@ -39,7 +40,9 @@ export interface LayOnHandsSheetData {
   /** The paladin's combatant. */
   readonly actorId: string;
   /** Who the touch can pick (`GetTurnOptionsResponse.resource_targets`), the paladin itself among them. */
-  readonly targets: readonly ResourceTarget[];
+  readonly targets: () => readonly ResourceTarget[];
+  /** The options the targets come from are being read again. */
+  readonly reading: () => boolean;
   /** The paladin's own vitals: the pool is its `lay_on_hands` resource. */
   readonly vitals: Signal<VitalsVm | null>;
   readonly state: CombatState;
@@ -65,6 +68,8 @@ type Mode = 'heal' | 'poison' | 'disease';
     <app-sheet-frame
       title="Cura pelas Mãos"
       [subtitle]="subtitle()"
+      [reading]="reading()"
+      readingId="lay-reading"
       [phone]="inSheet"
       (closed)="close()"
     >
@@ -136,6 +141,7 @@ type Mode = 'heal' | 'poison' | 'disease';
               class="pair__btn"
               [disabled]="!ready() || busy()"
               disabledInteractive
+              [attr.aria-describedby]="reading() ? 'lay-reading' : null"
               (click)="touch()"
             >
               <mat-icon aria-hidden="true">favorite</mat-icon>{{ doLabel() }}
@@ -162,23 +168,26 @@ export class LayOnHandsSheet {
   protected readonly pool = computed(
     () => poolOf(this.data.vitals()?.resources, LAY_ON_HANDS_RESOURCE) ?? { left: 0, total: 0 },
   );
+  protected readonly result = signal<TouchResult | null>(null);
+  protected readonly busy = signal(false);
+  /** The request got no answer: the sheet stays as it was sent. */
+  private readonly lost = signal(false);
+  private readonly sent = computed(() => this.busy() || this.lost() || this.result() !== null);
+  protected readonly reading = computed(() => !this.sent() && this.data.reading());
+  private readonly offered = liveUntilSent(() => this.data.targets(), this.sent);
+  /** A request in the air: Esc and the backdrop do not close the sheet under it. */
   protected readonly targetRows = computed(() =>
-    touchTargetRows(this.data.targets, this.data.actorId),
+    touchTargetRows(this.offered(), this.data.actorId),
   );
   protected readonly targetPicks = computed<PickRow[]>(() =>
     this.targetRows().map((r) => ({ id: r.id, title: r.label, sub: r.sub, blocked: r.blocked })),
   );
 
-  private readonly pickedTarget = signal<string | null>(null);
-  /** The target picked; the first one that can be touched until the player picks another. */
-  protected readonly targetId = computed(() => {
-    const rows = this.targetRows();
-    const own = rows.find((r) => r.id === this.pickedTarget() && !r.blocked);
-    return (own ?? rows.find((r) => !r.blocked))?.id ?? null;
-  });
+  /** The target picked: the first one that can be touched when the sheet opens, until the player picks another. */
+  protected readonly targetId = signal(this.targetRows().find((r) => !r.blocked)?.id ?? null);
   protected readonly targetLabel = computed(
     () =>
-      this.data.targets.find((t) => t.target?.combatantId === this.targetId())?.target?.label ?? '',
+      this.offered().find((t) => t.target?.combatantId === this.targetId())?.target?.label ?? '',
   );
   protected readonly mode = signal<Mode>('heal');
   /** The points asked for; cut to the pool when it is smaller (the server limits it too). */
@@ -230,23 +239,29 @@ export class LayOnHandsSheet {
         return `Curar ${this.amount()} PV${label ? ` em ${label}` : ''}`;
     }
   });
-  protected readonly ready = computed(() => this.targetId() !== null);
+  protected readonly ready = computed(() => this.targetId() !== null && !this.reading());
 
   protected readonly subtitle = computed(() => {
     const p = this.pool();
     return `Ação · toque · Reserva: ${p.left} de ${p.total} pontos`;
   });
 
-  protected readonly busy = signal(false);
-  /** A request in the air: Esc and the backdrop do not close the sheet under it. */
   protected readonly lockWhileBusy = effect(() => this.sheet.lock(this.busy()));
   protected readonly error = signal('');
-  protected readonly result = signal<TouchResult | null>(null);
   /** One key per touch (who and what): the same values again are a retry, others another touch. */
   private readonly key = new ActionKey();
 
+  constructor() {
+    dropUnoffered(
+      this.targetPicks,
+      this.targetId,
+      () => !this.sent() && !this.reading(),
+      () => this.error.set(TARGET_GONE),
+    );
+  }
+
   protected pickTarget(id: string): void {
-    this.pickedTarget.set(id);
+    this.targetId.set(id);
     this.error.set('');
   }
 
@@ -262,7 +277,7 @@ export class LayOnHandsSheet {
 
   protected async touch(): Promise<void> {
     const target = this.targetId();
-    if (target === null || this.busy()) {
+    if (target === null || !this.ready() || this.busy()) {
       return;
     }
     this.busy.set(true);
@@ -278,6 +293,7 @@ export class LayOnHandsSheet {
         what,
         this.key.keyFor({ target, what }),
       );
+      this.lost.set(false);
       this.key.renew();
       if (res.encounter) {
         this.data.state.apply(res.encounter);
@@ -296,6 +312,7 @@ export class LayOnHandsSheet {
         ),
       );
     } catch (err) {
+      this.lost.set(answerLost(err));
       this.error.set(classResourceErrorMessage(err, 'usar a Cura pelas Mãos'));
     } finally {
       this.busy.set(false);

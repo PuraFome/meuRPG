@@ -12,7 +12,8 @@ import { MatIconModule } from '@angular/material/icon';
 
 import type { ResourceTarget } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { CombatState } from '../../../../core/combat/combat-state';
-import { ActionKey } from '../../../../core/connect/idempotency';
+import { ActionKey, answerLost } from '../../../../core/connect/idempotency';
+import { TARGET_GONE, dropUnoffered, liveUntilSent } from '../../../../core/combat/live-distances';
 import {
   BARDIC_INSPIRATION_REACH_FT,
   useCost,
@@ -35,7 +36,9 @@ export interface BardicInspirationSheetData {
   /** The bard's combatant. */
   readonly actorId: string;
   /** Who can be picked, and why a creature cannot (`GetTurnOptionsResponse.resource_targets`); never the bard. */
-  readonly targets: readonly ResourceTarget[];
+  readonly targets: () => readonly ResourceTarget[];
+  /** The options the targets come from are being read again. */
+  readonly reading: () => boolean;
   /** The bard's own vitals: the uses of Inspiração de Bardo. */
   readonly vitals: Signal<VitalsVm | null>;
   readonly state: CombatState;
@@ -56,6 +59,8 @@ export interface BardicInspirationSheetData {
     <app-sheet-frame
       title="Inspiração de Bardo"
       [subtitle]="subtitle()"
+      [reading]="reading()"
+      readingId="bard-reading"
       [phone]="inSheet"
       (closed)="close()"
     >
@@ -106,8 +111,9 @@ export interface BardicInspirationSheetData {
               matButton="filled"
               type="button"
               class="pair__btn"
-              [disabled]="targetId() === null || busy()"
+              [disabled]="!ready() || busy()"
               disabledInteractive
+              [attr.aria-describedby]="reading() ? 'bard-reading' : null"
               (click)="give()"
             >
               <mat-icon aria-hidden="true">music_note</mat-icon>{{ doLabel() }}
@@ -143,19 +149,24 @@ export class BardicInspirationSheet {
       : `Ação bônus · alcance ${this.reach}`;
   });
 
+  /** Who got the die, once it did. */
+  protected readonly given = signal('');
+  protected readonly busy = signal(false);
+  /** The request got no answer: the sheet stays as it was sent. */
+  private readonly lost = signal(false);
+  private readonly sent = computed(() => this.busy() || this.lost() || this.given() !== '');
+  protected readonly reading = computed(() => !this.sent() && this.data.reading());
+  private readonly offered = liveUntilSent(() => this.data.targets(), this.sent);
+  /** A request in the air: Esc and the backdrop do not close the sheet under it. */
   private readonly resourceRows = computed(() =>
-    resourceRows(this.data.targets, BARDIC_INSPIRATION_REACH_FT),
+    resourceRows(this.offered(), BARDIC_INSPIRATION_REACH_FT),
   );
   protected readonly rows = computed<PickRow[]>(() =>
     this.resourceRows().map((r) => ({ id: r.id, title: r.label, sub: r.sub, blocked: r.blocked })),
   );
-  private readonly picked = signal<string | null>(null);
-  /** The creature picked; the first one that can be inspired until the player picks another. */
-  protected readonly targetId = computed(() => {
-    const rows = this.resourceRows();
-    const own = rows.find((r) => r.id === this.picked() && !r.blocked);
-    return (own ?? rows.find((r) => !r.blocked))?.id ?? null;
-  });
+  /** The creature picked: the first one that can be inspired when the sheet opens, until the player picks another. */
+  protected readonly targetId = signal(this.resourceRows().find((r) => !r.blocked)?.id ?? null);
+  protected readonly ready = computed(() => this.targetId() !== null && !this.reading());
   protected readonly targetLabel = computed(
     () => this.resourceRows().find((r) => r.id === this.targetId())?.label ?? '',
   );
@@ -163,22 +174,27 @@ export class BardicInspirationSheet {
     this.targetLabel() ? `Inspirar ${this.targetLabel()}` : 'Inspirar',
   );
 
-  protected readonly busy = signal(false);
-  /** A request in the air: Esc and the backdrop do not close the sheet under it. */
   protected readonly lockWhileBusy = effect(() => this.sheet.lock(this.busy()));
   protected readonly error = signal('');
-  /** Who got the die, once it did. */
-  protected readonly given = signal('');
   private readonly key = new ActionKey();
 
+  constructor() {
+    dropUnoffered(
+      this.rows,
+      this.targetId,
+      () => !this.sent() && !this.reading(),
+      () => this.error.set(TARGET_GONE),
+    );
+  }
+
   protected pick(id: string): void {
-    this.picked.set(id);
+    this.targetId.set(id);
     this.error.set('');
   }
 
   protected async give(): Promise<void> {
     const target = this.targetId();
-    if (target === null || this.busy()) {
+    if (target === null || !this.ready() || this.busy()) {
       return;
     }
     this.busy.set(true);
@@ -191,12 +207,14 @@ export class BardicInspirationSheet {
         target,
         this.key.keyFor({ target }),
       );
+      this.lost.set(false);
       this.key.renew();
       if (res.encounter) {
         this.data.state.apply(res.encounter);
       }
       this.given.set(this.targetLabel());
     } catch (err) {
+      this.lost.set(answerLost(err));
       this.error.set(classResourceErrorMessage(err, 'dar a Inspiração de Bardo'));
     } finally {
       this.busy.set(false);

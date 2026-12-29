@@ -1,5 +1,6 @@
 import { computed, linkedSignal, signal } from '@angular/core';
 
+import { TARGET_GONE } from '../../../../core/combat/live-distances';
 import type { PickMark, PickNote } from '../../../../shared/combat-map/combat-map';
 import { type TargetRule, overLimitText } from '../../../../core/combat/cast-flow';
 import {
@@ -47,7 +48,6 @@ export type PickSession = Omit<PickAction, 'live' | 'reading'> &
 /** Why nobody can be tapped while the options are read. */
 const OLD = 'lendo as opções';
 const NOBODY = 'Não há ninguém ao alcance.';
-const LOST = 'O alvo escolhido não pode mais ser escolhido. Escolha outro.';
 const NONE = { picks: [] as readonly string[], lost: false };
 
 /**
@@ -99,7 +99,7 @@ export class TargetMode {
     if (s.rows.length === 0) {
       return NOBODY;
     }
-    return this.chosen().lost ? LOST : '';
+    return this.chosen().lost ? TARGET_GONE : '';
   });
 
   /** `after` runs once the page has drawn what a change brought (the focus goes back to the action's button). */

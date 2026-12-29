@@ -13,11 +13,9 @@ import {
 } from '@angular/core';
 
 import { skillChoices } from '../../../../core/combat/contest-view';
-import { liveUntilSent } from '../../../../core/combat/live-distances';
+import { TARGET_GONE, liveUntilSent } from '../../../../core/combat/live-distances';
 import type { ContestSkill } from '../../../../../gen/meurpg/play/v1/contest_types_pb';
 import { type ContestSheetData, targetRowsOf } from './contest-sheet-view';
-
-const TARGET_GONE = 'O alvo escolhido não pode mais ser escolhido. Escolha outro.';
 
 /** The sheet's own state that the options are followed for. */
 export interface ContestChoice {

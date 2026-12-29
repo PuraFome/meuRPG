@@ -203,6 +203,10 @@ const mapWithImage = () => {
   return mapState;
 };
 
+/** What the sheet's `key` answers now: the lists and labels that follow the options are functions. */
+const said = (m: Parameters<typeof data>[0], key: string, i = 0) =>
+  (data(m, i)[key] as () => unknown)();
+
 describe('CombatView sheets: Ver pelos olhos / Forma Selvagem', () => {
   const nanquim = {
     list: async () => [{ source: CreatureSource.FAMILIAR, name: 'Nanquim' }],
@@ -309,8 +313,8 @@ describe('CombatView sheets: the standard actions', () => {
       encounterId: 'enc',
       combatantId: 't',
       actionKey: 'standard:hide',
-      economy: 'Ação',
     });
+    expect(said(m, 'economy')).toBe('Ação');
     expect(m.callsOf('takeAction')).toHaveLength(0);
   });
 
@@ -441,9 +445,9 @@ describe('CombatView sheets: the standard actions of a creature', () => {
     expect(data(m)).toMatchObject({
       combatantId: 'w',
       actionKey: 'standard:hide',
-      economy: 'Ação bônus',
     });
-    expect(data(m)['option']).toBe(m.view.creatureOptions.data().get('w').contestState.hideOption);
+    expect(said(m, 'economy')).toBe('Ação bônus');
+    expect(said(m, 'option')).toBe(m.view.creatureOptions.data().get('w').contestState.hideOption);
   });
 
   it('opens Help and Hide for a creature whose options were not read, with none to hand over', async () => {
@@ -452,8 +456,9 @@ describe('CombatView sheets: the standard actions of a creature', () => {
     m.view.creatureAction('far', 'standard:hide');
     expect(m.opened.map((o) => o.component)).toEqual([HelpSheet, HideSheet]);
     expect(data(m, 0)['helperId']).toBe('far');
-    expect(data(m, 1)).toMatchObject({ combatantId: 'far', economy: 'Ação' });
-    expect(data(m, 1)['option']).toBeUndefined();
+    expect(data(m, 1)).toMatchObject({ combatantId: 'far' });
+    expect(said(m, 'economy', 1)).toBe('Ação');
+    expect(said(m, 'option', 1)).toBeUndefined();
   });
 
   it('takes any other standard action for the creature', async () => {
@@ -526,8 +531,8 @@ describe('CombatView sheets: useFeature', () => {
     expect(data(m)).toMatchObject({
       combatantId: 't',
       actionKey: 'feature:cunning-action-hide',
-      economy: 'Ação bônus',
     });
+    expect(said(m, 'economy')).toBe('Ação bônus');
     expect(m.callsOf('takeAction')).toHaveLength(0);
   });
 
@@ -543,7 +548,7 @@ describe('CombatView sheets: useFeature', () => {
     expect(data(m)['vitals']).toBe(m.view.ownVitals);
     expect(data(m)['state']).toBe(m.state);
     expect(
-      (data(m)['targets'] as { target: { label: string } }[]).map((t) => t.target.label),
+      (said(m, 'targets') as { target: { label: string } }[]).map((t) => t.target.label),
     ).toEqual(['Goblin']);
   });
 
@@ -555,7 +560,7 @@ describe('CombatView sheets: useFeature', () => {
     });
     await m.view.useFeature('feature:bardic-inspiration-d6');
     expect(m.opened[0].component).toBe(BardicInspirationSheet);
-    expect(data(m)['targets']).toEqual([]);
+    expect(said(m, 'targets')).toEqual([]);
   });
 
   it('opens Inspiração de Bardo with its own targets', async () => {
@@ -565,7 +570,7 @@ describe('CombatView sheets: useFeature', () => {
     await m.view.useFeature('feature:bardic-inspiration-d6');
     expect(m.opened[0].component).toBe(BardicInspirationSheet);
     expect(data(m)).toMatchObject({ actorId: 't', encounterId: 'enc' });
-    expect(data(m)['targets']).toHaveLength(1);
+    expect(said(m, 'targets')).toHaveLength(1);
   });
 
   it('opens Conjuração Flexível with no targets, in the direction of the action', async () => {

@@ -64,7 +64,12 @@ describe('UseFeatureSheet (#743)', () => {
   const useFeature = vi.fn();
   const close = vi.fn();
 
-  function render(over: Partial<UseFeatureSheetData> = {}) {
+  function render({
+    targets = [],
+    ...over
+  }: Partial<Omit<UseFeatureSheetData, 'targets'>> & {
+    targets?: ReturnType<typeof target>[];
+  } = {}) {
     const state = new CombatState();
     state.apply(encounter());
     const data: UseFeatureSheetData = {
@@ -73,7 +78,8 @@ describe('UseFeatureSheet (#743)', () => {
       combatantId: 'pensantus',
       userLabel: 'Pensantus',
       option: option(FIRE),
-      targets: [],
+      targets: () => targets,
+      reading: () => false,
       resource: undefined,
       master: false,
       state,
@@ -269,7 +275,7 @@ describe('UseFeatureSheet (#743)', () => {
       expect(box('Pensantus').disabled).toBe(true);
       expect(flat(box('Pensantus').closest('label'))).toContain('Fora de alcance: até 9 m');
       expect(flat(box('Jabuti').closest('label'))).toContain('Caído');
-      expect(flat(el.querySelector('p[role=status]'))).toBe(
+      expect(flat(el.querySelector('p.small[role=status]'))).toBe(
         '0 de 2 escolhidos. Criaturas escondidas nunca aparecem aqui.',
       );
     });
@@ -289,7 +295,7 @@ describe('UseFeatureSheet (#743)', () => {
       toggle('Tor');
       toggle('Wight');
       expect(box('Wight').disabled).toBe(true);
-      expect(flat(el.querySelector('p[role=status]'))).toContain('2 de 2 escolhidos.');
+      expect(flat(el.querySelector('p.small[role=status]'))).toContain('2 de 2 escolhidos.');
       expect(flat(button('Usar'))).toBe('Usar em 2');
       click(button('Usar em 2'));
       await settle();
@@ -304,7 +310,7 @@ describe('UseFeatureSheet (#743)', () => {
       expect(box('Tor').checked).toBe(true);
       toggle('Tor');
       expect(box('Tor').checked).toBe(false);
-      expect(flat(el.querySelector('p[role=status]'))).toContain('0 de 2');
+      expect(flat(el.querySelector('p.small[role=status]'))).toContain('0 de 2');
     });
 
     it('scrolls inside itself from eight creatures, and keeps the buttons out of the scroll', () => {
@@ -333,7 +339,7 @@ describe('UseFeatureSheet (#743)', () => {
       });
       expect(flat(el.querySelector('legend'))).toBe('Em quem · 1 inimigo até 3 m');
       expect(el.querySelectorAll('input[type=radio]').length).toBe(2);
-      expect(el.querySelector('p[role=status]')).toBeNull();
+      expect(el.querySelector('p.small[role=status]')).toBeNull();
       toggle('Zumbi 1');
       expect(flat(button('Usar'))).toBe('Usar no Zumbi 1');
     });
@@ -376,7 +382,7 @@ describe('UseFeatureSheet (#743)', () => {
         option: option({ targetMin: 1, targetMax: 2, targetWho: FeatureTargetWho.ANY }),
         targets: [target('a', 'Ana'), target('b', 'Bia')],
       });
-      expect(flat(el.querySelector('p[role=status]'))).toBe('0 de 2 escolhidos.');
+      expect(flat(el.querySelector('p.small[role=status]'))).toBe('0 de 2 escolhidos.');
     });
   });
 
@@ -460,7 +466,8 @@ describe('UseFeatureSheet: the master’s warning', () => {
             combatantId: 'a',
             userLabel: 'Sálvia',
             option: create(ActionOptionSchema, { action: { key: 'feature:x', namePt: 'Marca' } }),
-            targets: [],
+            targets: () => [],
+            reading: () => false,
             resource: undefined,
             master: true,
             state: new CombatState(),

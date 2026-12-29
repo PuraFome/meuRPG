@@ -29,7 +29,7 @@ import {
   helpedText,
   taskRow,
 } from '../../../../core/combat/help-view';
-import { liveUntilSent } from '../../../../core/combat/live-distances';
+import { TARGET_GONE, dropUnoffered, liveUntilSent } from '../../../../core/combat/live-distances';
 import { npcActorName } from '../../../../core/combat/npc-actor';
 import { Segmented, type Segment } from '../../../../shared/segmented/segmented';
 import { AttackSteps } from '../attack-sheet/attack-steps';
@@ -69,7 +69,6 @@ const KINDS: readonly Segment<Kind>[] = [
   { value: 'attack', label: 'Um ataque', icon: 'swords' },
 ];
 const AT: Record<Stage, number> = { ally: 0, what: 1, done: 2 };
-const TARGET_GONE = 'O alvo escolhido não pode mais ser escolhido. Escolha outro.';
 
 /** Who the sheet speaks of in the third person: whoever the master acts for, or an NPC. */
 function actorOf(data: HelpSheetData) {
@@ -208,22 +207,12 @@ export class HelpSheet {
       }
     });
     effect(() => this.done()?.nativeElement.focus());
-    this.dropLostTarget();
-  }
-
-  /** A target that the options offer no more goes, and no other is chosen for it. */
-  private dropLostTarget(): void {
-    effect(() => {
-      const rows = this.targets();
-      const id = this.targetId();
-      if (id === null || this.sent() || this.reading()) {
-        return;
-      }
-      if (!rows.some((r) => r.id === id && !r.blocked)) {
-        this.targetId.set(null);
-        this.error.set(TARGET_GONE);
-      }
-    });
+    dropUnoffered(
+      this.targets,
+      this.targetId,
+      () => !this.sent() && !this.reading(),
+      () => this.error.set(TARGET_GONE),
+    );
   }
 
   protected setKind(kind: Kind): void {

@@ -3,7 +3,7 @@
  * who is beside whom and the distances, come from the options as they are now, not from the copy made when the sheet opened.
  */
 
-import { type Signal, linkedSignal } from '@angular/core';
+import { type Signal, type WritableSignal, effect, linkedSignal } from '@angular/core';
 
 import type { AttackDistanceOption, TargetInReach } from '../../../gen/meurpg/play/v1/combat_pb';
 
@@ -59,5 +59,25 @@ export function liveUntilSent<T>(live: () => T, sent: () => boolean): Signal<T> 
   return linkedSignal<{ readonly now: T } | null, T>({
     source: () => (sent() ? null : { now: live() }),
     computation: (read, previous) => (read ? read.now : previous ? previous.value : live()),
+  });
+}
+
+/** What a sheet says when the pick it had is offered no more. */
+export const TARGET_GONE = 'O alvo escolhido não pode mais ser escolhido. Escolha outro.';
+
+/** While `follows`, a pick that the rows offer no more goes and `gone` says it: nothing else is chosen for it. Call in an
+ * injection context. */
+export function dropUnoffered(
+  rows: () => readonly { readonly id: string; readonly blocked: string }[],
+  picked: WritableSignal<string | null>,
+  follows: () => boolean,
+  gone: () => void,
+): void {
+  effect(() => {
+    const id = picked();
+    if (id !== null && follows() && !rows().some((r) => r.id === id && !r.blocked)) {
+      picked.set(null);
+      gone();
+    }
   });
 }

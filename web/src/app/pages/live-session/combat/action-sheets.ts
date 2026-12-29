@@ -32,7 +32,12 @@ import { readyChoices } from '../../../core/combat/ready-choices';
 import { ActionKey } from '../../../core/connect/idempotency';
 import { openBardicInspiration, openFlexibleCasting, openLayOnHands } from './resource-sheets';
 import { SpendSheet, type SpendSheetData } from './theatre/spend-sheet';
-import { type CombatSheetsContext, sameFight } from './combat-sheets-context';
+import {
+  type CombatSheetsContext,
+  liveOptionsOf,
+  readingOptionsOf,
+  sameFight,
+} from './combat-sheets-context';
 import { combatSubject, RULE_CANCELLED } from '../../../core/combat/rule-warning';
 import { MasterWarning } from '../../../shared/rule-warning/master-warning';
 import { inject } from '@angular/core';
@@ -240,13 +245,15 @@ export class ActionSheets {
     option: ActionOption,
   ): Observable<UseFeatureSheetResult | undefined> {
     const key = option.action?.key ?? '';
+    const options = liveOptionsOf(this.ctx, own.id, false);
     const data: UseFeatureSheetData = {
       campaignId: this.ctx.campaignId(),
       encounterId: e.id,
       combatantId: own.id,
       userLabel: own.label,
       option,
-      targets: this.ctx.options()?.featureTargets.find((t) => t.actionKey === key)?.targets ?? [],
+      targets: () => options()?.featureTargets.find((t) => t.actionKey === key)?.targets ?? [],
+      reading: readingOptionsOf(this.ctx, own.id, false),
       resource: resourceOf(option, this.ctx.ownVitals()?.resources),
       master: this.ctx.isMaster(),
       state: this.ctx.state(),
@@ -396,16 +403,19 @@ export class ActionSheets {
       vitals: this.ctx.ownVitals,
       state: this.ctx.state(),
     };
-    const targets =
-      this.ctx.options()?.resourceTargets.find((t) => t.actionKey === key)?.targets ?? [];
+    const options = liveOptionsOf(this.ctx, actorId, false);
+    const listed = {
+      targets: () => options()?.resourceTargets.find((t) => t.actionKey === key)?.targets ?? [],
+      reading: readingOptionsOf(this.ctx, actorId, false),
+    };
     switch (flow) {
       case 'lay-on-hands':
-        openLayOnHands(this.ctx.dialog, this.ctx.bottomSheet, { ...base, targets }).subscribe();
+        openLayOnHands(this.ctx.dialog, this.ctx.bottomSheet, { ...base, ...listed }).subscribe();
         break;
       case 'bardic-give':
         openBardicInspiration(this.ctx.dialog, this.ctx.bottomSheet, {
           ...base,
-          targets,
+          ...listed,
         }).subscribe();
         break;
       default:

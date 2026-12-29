@@ -26,7 +26,8 @@ import {
   useLine,
   useRows,
 } from '../../../../core/combat/feature-use';
-import { ActionKey } from '../../../../core/connect/idempotency';
+import { ActionKey, answerLost } from '../../../../core/connect/idempotency';
+import { TARGET_GONE, liveUntilSent } from '../../../../core/combat/live-distances';
 import type { ResourceUsageVm } from '../../../../core/play/resource-usage.types';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
@@ -45,7 +46,9 @@ export interface UseFeatureSheetData {
   /** The action as `GetTurnOptions` sends it: its limits, its targets and its choices. */
   readonly option: ActionOption;
   /** The creatures the caller sees for this action, each with the reason it cannot be picked (`GetTurnOptionsResponse.feature_targets`). */
-  readonly targets: readonly ResourceTarget[];
+  readonly targets: () => readonly ResourceTarget[];
+  /** The options the targets come from are being read again. */
+  readonly reading: () => boolean;
   /** The rest resource the use spends from, in the user's vitals, for its name. */
   readonly resource: ResourceUsageVm | undefined;
   /** The master acts: what is done is in the user's name, so the sheet asks to confirm even a use with nothing to choose. */
@@ -84,6 +87,8 @@ const ECONOMY_WORD: Readonly<Partial<Record<ActionEconomy, string>>> = {
       icon="auto_awesome"
       [title]="name()"
       [subtitle]="subtitle()"
+      [reading]="reading()"
+      readingId="use-reading"
       [phone]="inSheet"
       (closed)="close()"
     >
@@ -172,9 +177,9 @@ const ECONOMY_WORD: Readonly<Partial<Record<ActionEconomy, string>>> = {
             matButton="filled"
             type="button"
             class="pair__btn"
-            [disabled]="!!missing() || busy()"
+            [disabled]="!!missing() || reading() || busy()"
             disabledInteractive
-            [attr.aria-describedby]="missing() ? 'use-missing' : null"
+            [attr.aria-describedby]="describedBy()"
             (click)="use()"
           >
             {{ busy() ? 'Usando…' : overriding() && !warns() ? 'Usar mesmo assim' : doLabel() }}
@@ -225,10 +230,17 @@ export class UseFeatureSheet {
   });
   protected readonly initial = computed(() => this.data.userLabel.slice(0, 1).toUpperCase());
 
+  protected readonly busy = signal(false);
+  /** The use got no answer: the sheet stays as it was sent. */
+  private readonly lost = signal(false);
+  private readonly sent = computed(() => this.busy() || this.lost());
+  protected readonly reading = computed(() => !this.sent() && this.data.reading());
+  private readonly offered = liveUntilSent(() => this.data.targets(), this.sent);
+
   /** Once the most the use takes is chosen, the others are off (the count above says why); unchecking one frees them. */
   protected readonly rows = computed(() => {
     const full = this.many && this.targetIds().length >= this.data.option.targetMax;
-    return useRows(this.data.targets, this.data.option).map((r) => ({
+    return useRows(this.offered(), this.data.option).map((r) => ({
       id: r.id,
       title: r.label,
       sub: r.sub,
@@ -247,18 +259,47 @@ export class UseFeatureSheet {
     useButtonLabel(this.data.option, this.picked(), (id) => this.labelOf(id) ?? ''),
   );
 
-  protected readonly busy = signal(false);
-  /** A request in the air: Esc and the backdrop do not close the sheet under it. */
   protected readonly lockWhileBusy = effect(() => this.sheet.lock(this.busy()));
   protected readonly error = signal<{ readonly lead: string; readonly rest: string } | null>(null);
   private readonly key = new ActionKey();
   private readonly warning = inject(MasterWarning);
+  /** The lines that say why "Usar" is off. */
+  protected readonly describedBy = computed(
+    () =>
+      [this.missing() ? 'use-missing' : '', this.reading() ? 'use-reading' : '']
+        .filter(Boolean)
+        .join(' ') || null,
+  );
+
+  constructor() {
+    this.dropUnofferedTargets();
+  }
+
+  /** A creature picked that the options offer no more goes, and no other is chosen for it. */
+  private dropUnofferedTargets(): void {
+    effect(() => {
+      if (this.sent() || this.reading()) {
+        return;
+      }
+      const offered = new Set(
+        this.rows()
+          .filter((r) => !r.blocked)
+          .map((r) => r.id),
+      );
+      const picked = this.targetIds();
+      const kept = picked.filter((id) => offered.has(id));
+      if (kept.length < picked.length) {
+        this.targetIds.set(kept);
+        this.error.set({ lead: TARGET_GONE, rest: '' });
+      }
+    });
+  }
 
   /** The name of a creature of the list, or of the user. */
   private labelOf(id: string): string | undefined {
     return id === this.data.combatantId
       ? this.data.userLabel
-      : this.data.targets.find((t) => t.target?.combatantId === id)?.target?.label;
+      : this.offered().find((t) => t.target?.combatantId === id)?.target?.label;
   }
 
   protected pickChoice(key: string): void {
@@ -282,7 +323,7 @@ export class UseFeatureSheet {
   }
 
   protected async use(): Promise<void> {
-    if (this.busy() || !choiceComplete(this.data.option, this.picked())) {
+    if (this.busy() || this.reading() || !choiceComplete(this.data.option, this.picked())) {
       return;
     }
     const args = {
@@ -302,14 +343,17 @@ export class UseFeatureSheet {
         (confirmedRules, key) => this.api.features.useFeature({ ...args, confirmedRules }, key),
       );
       if (res === RULE_CANCELLED) {
+        this.lost.set(false);
         this.busy.set(false);
         return;
       }
+      this.lost.set(false);
       this.key.renew();
       this.data.state.apply(res.encounter);
       this.busy.set(false);
       this.sheet.close({ healed: res.healed, tempHp: res.tempHp });
     } catch (err) {
+      this.lost.set(answerLost(err));
       this.error.set(this.refusal(err));
       this.busy.set(false);
     }

@@ -57,11 +57,13 @@ describe('LayOnHandsSheet (PM-07c 9 and 9b)', () => {
       campaignId: 'camp',
       encounterId: 'enc',
       actorId: 'tavo',
-      targets: over.targets ?? [
-        target('brisa', 'Brisa', { feet: 5 }),
-        target('salvia', 'Sálvia', { feet: 15, far: true }),
-        target('tavo', 'Tavo', { feet: 0 }),
-      ],
+      reading: () => false,
+      targets: () =>
+        over.targets ?? [
+          target('brisa', 'Brisa', { feet: 5 }),
+          target('salvia', 'Sálvia', { feet: 15, far: true }),
+          target('tavo', 'Tavo', { feet: 0 }),
+        ],
       vitals: signal(pensantusVitals({ resources: pool(over.used ?? 8) })),
       state,
     };
@@ -122,13 +124,13 @@ describe('LayOnHandsSheet (PM-07c 9 and 9b)', () => {
 
   it('shows the sentence of the heal and moves it with the stepper', () => {
     const { el, step } = render();
-    expect(flat(el.querySelector('p[role=status]'))).toBe(
+    expect(flat(el.querySelector('p.what[role=status]'))).toBe(
       'Brisa recupera até 5 PV (não passa do máximo). Gasta 5: restam 12 de 25.',
     );
     step('Mais um ponto');
     step('Mais um ponto');
     step('Mais um ponto');
-    expect(flat(el.querySelector('p[role=status]'))).toContain('Gasta 8: restam 9 de 25.');
+    expect(flat(el.querySelector('p.what[role=status]'))).toContain('Gasta 8: restam 9 de 25.');
     expect(flat(el.querySelector('footer, .frame__foot'))).toContain('Curar 8 PV em Brisa');
   });
 
@@ -176,7 +178,7 @@ describe('LayOnHandsSheet (PM-07c 9 and 9b)', () => {
     const { el, button, choose, settle } = render();
     choose('Neutralizar um veneno');
     expect(el.querySelector('.step')).toBeNull();
-    expect(flat(el.querySelector('p[role=status]'))).toContain(
+    expect(flat(el.querySelector('p.what[role=status]'))).toContain(
       'Gasta 5 da reserva (cada doença ou veneno custa 5, separados).',
     );
     button('Neutralizar o veneno de Brisa').click();
