@@ -101,7 +101,7 @@ One Connect transport (`web/src/app/core/connect/transport.ts`) serves every gen
 - **`sessionEndedInterceptor`** reacts to `unauthenticated` ([below](#session-state)).
 
 Connect errors become Portuguese messages through a `Code → text` map (`core/connect/connect-errors.ts`).
-`unauthenticated` reads "Sua sessão acabou. Entre de novo para continuar." unless the screen has its own wording, never the "server unavailable" text, which no retry fixes.
+`unauthenticated` reads "Você saiu da conta. Entre de novo para continuar." (`SESSION_ENDED`, the one sentence for a lost sign-in), never the "server unavailable" text, which no retry fixes.
 `unknown`, which the server answers when a commit is ambiguous, reads "Não deu para confirmar se a alteração foi salva. Confira na tela antes de tentar de novo."
 `AcceptInvite`'s `failed_precondition` carries the `InviteUnusable` detail, which `core/campaigns/invite-errors.ts` reads to say why (expired, revoked, used up).
 `core/characters/character-errors.ts` gives every `CharacterBlockedReason` a sentence of its own, and `character-blocked-reasons.spec.ts` walks the generated enum so a reason added to `characters.proto` fails the spec until its sentence exists.
@@ -121,6 +121,10 @@ A campaign the user is not a member of and one that does not exist arrive as the
 
 - **A session that ends under an open tab** is learned from any unary call: `sessionEndedInterceptor` answers `unauthenticated` from any call except `GetMe` and `SignOut` (the reader itself, which would loop) by asking `AuthService.refresh()` to read `GetMe` again; calls arriving meanwhile share it.
   The account menu then shows "Entrar", the open-sessions poll stops and guarded routes send to sign-in on the next navigation.
+- **The live session page does not leave for the sign-in in the middle of a game**, the master's or a player's.
+  It reads `AuthService.state` and shows `SignedOutNotice`: the sentence once, with "Entrar", which signs in and returns to the same address.
+  The stream and the page's own reads do not go through the interceptor or must not redirect, so they call `AuthService.noteSignedOut` (`signedOut` in `live-session-deps.ts`); a page still loading goes to sign in.
+  A conversation line refused for it goes back to the composer's box (`ConversationState.draft`), in memory only, and the notice says it is lost with the sign-in only while there is one.
 - **Signing in** is always a full-page navigation to `/auth/login?return_to=<path>`, never an Angular route (`AuthService.signIn`): the server drives the OIDC flow ([Identity](identity.md)).
   `signIn` drops the fragment, which may hold a secret (`/invite#t=...`), and accepts only a path of this site.
 - **`authGuard`** protects the routes that need a session: `signed-in` passes; `signed-out` goes to sign-in with `return_to`; `unavailable` redirects to the "server unavailable" page with the path in `return_to`, so "Tentar de novo" returns to it; `unknown` waits for the first resolved state.
