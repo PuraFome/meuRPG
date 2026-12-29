@@ -166,6 +166,11 @@ func (sp Spell) SelfOnly() bool {
 	return sp.CasterOnly || (sp.RangeKind == rules.RangeSelf && !sp.Area && sp.ReachFt == 0)
 }
 
+// NeedsTarget says a cast outside a combat waits for somebody chosen, the answer of the list and of the refusal.
+func (o OutsideSpell) NeedsTarget() bool {
+	return (o.Effect != EffectSummon || o.NPC) && !o.Spell.SelfOnly() && !o.Spell.Area && (o.Effect != EffectNarrated || o.Spell.Picked || o.Spell.Willing)
+}
+
 // MaxTargetsAt is how many targets a spell takes at a slot level for a player:
 // 0 means any number. An area takes any; a spell that says how many it takes (a
 // table spell's target, or an SRD spell's worked out by the rules) takes that many

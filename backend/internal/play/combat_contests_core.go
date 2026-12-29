@@ -251,11 +251,17 @@ func (s *Service) stateNotes(ctx context.Context, tx pgx.Tx, campaignID string, 
 		Creature: sun.facts(creatureFacts(who, states, sheet.Traits), who), Ability: contestrule.CheckAbilityOf(skill), Check: true,
 		StealthArmor: skill == contestrule.SkillStealth && sheet.Traits.StealthDisadvantage, Perception: skill == contestrule.SkillPercept,
 	}
+	if scene.Creature.Fear, err = s.checkFear(ctx, tx, q, campaignID, enc, who, sheet.Senses); err != nil {
+		return nil, err
+	}
 	// What the roller may not read is told by the rule the other checks use (an effect the master hides, a condition it gives, the sun).
 	hide := hiddenToRoller(states, who, nil)
 	var out []rollnote.Note
 	for _, src := range combat.SaveMode(scene) {
 		if note, ok := rollnote.CheckSources[src.Kind]; ok {
+			if src.Kind == combat.SourceFrightenedCheck {
+				note.Label = advantage.TextContext{}.Sentence(src)
+			}
 			note = note.Judged(hide(src))
 			if src.Kind == combat.SourceEffectCheck {
 				note.Adv = src.Effect == combat.ModeAdvantage // a table spell's effect may give the disadvantage

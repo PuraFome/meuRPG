@@ -3,6 +3,8 @@
 package checkpin
 
 import (
+	"slices"
+
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -19,11 +21,14 @@ func Of(sources []combat.Source, hide func(combat.Source) bool, helps []string) 
 	return out
 }
 
-// Sources are the circumstances kept, and whether each one is hidden from the roller.
-func Sources(pin *playv1.CheckPin) (sources []combat.Source, hidden func(combat.Source) bool) {
+// Sources are the circumstances kept, and whether each one is hidden from the roller. A pin keeps no name of a fear: now has it.
+func Sources(pin *playv1.CheckPin, now []combat.Source) (sources []combat.Source, hidden func(combat.Source) bool) {
 	kept := map[combat.Source]bool{}
 	for _, p := range pin.GetSources() {
 		src := combat.Source{Kind: p.GetKind(), Effect: effectOf(p.GetEffect()), Condition: p.GetCondition(), Against: p.GetAgainst()}
+		if i := slices.IndexFunc(now, func(n combat.Source) bool { return n.Kind == src.Kind }); i >= 0 {
+			src.Fear = now[i].Fear
+		}
 		sources = append(sources, src)
 		if p.GetHidden() {
 			kept[src] = true

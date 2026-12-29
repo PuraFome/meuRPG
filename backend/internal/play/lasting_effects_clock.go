@@ -102,15 +102,59 @@ func (s *Service) dealDamageAtEnd(ctx context.Context, c *combatTx, cs []playdb.
 	}), nil
 }
 
-// effectsAfterTurnStart does what the start of the turn of ids does to the effects.
-func (s *Service) effectsAfterTurnStart(ctx context.Context, c *combatTx, ids []string, round int32) error {
+// listWithEffects reads the combatants and the effects on them, as they stand.
+func listWithEffects(ctx context.Context, c *combatTx) ([]playdb.Combatant, []playdb.CombatantState, error) {
 	cs, err := listCombatants(ctx, c)
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 	rows, err := c.q.ListLastingEffects(ctx, c.enc.ID)
 	if err != nil {
-		return fmt.Errorf("list the effects: %w", err)
+		return nil, nil, fmt.Errorf("list the effects: %w", err)
+	}
+	return cs, rows, nil
+}
+
+// refreshCombatants works out again what the effects leave on each combatant: the
+// conditions (the ones set by hand stay, the effects' come and go), the armor class, the
+// speed, and whether it can act and move; and the exhaustion it carries (a character's is
+// its vitals').
+func (s *Service) refreshCombatants(ctx context.Context, c *combatTx, ids ...string) error {
+	var players []string // the characters whose base armor class is worked out again
+	var cs []playdb.Combatant
+	var rows []playdb.CombatantState
+	var err error
+	seen := -1 // how many effects had ended at the last read
+	for _, id := range ids {
+		if seen != len(c.endedEffects) { // the end of an earlier one's effects changes them
+			seen = len(c.endedEffects)
+			if cs, rows, err = listWithEffects(ctx, c); err != nil {
+				return err
+			}
+		}
+		i := slices.IndexFunc(cs, func(o playdb.Combatant) bool { return o.ID == id })
+		if i < 0 {
+			continue
+		}
+		wasProne := isProne(cs[i])
+		if err := s.refreshOne(ctx, c, cs, rows, i); err != nil {
+			return err
+		}
+		if !wasProne && isProne(cs[i]) { // a fall may move or dismount another one
+			seen = -1
+		}
+		if cs[i].Kind == kindPlayer {
+			players = append(players, cs[i].CharacterID)
+		}
+	}
+	return s.syncArmorBase(ctx, c, players...)
+}
+
+// effectsAfterTurnStart does what the start of the turn of ids does to the effects.
+func (s *Service) effectsAfterTurnStart(ctx context.Context, c *combatTx, ids []string, round int32) error {
+	cs, rows, err := listWithEffects(ctx, c)
+	if err != nil {
+		return err
 	}
 	// (1) What ends now.
 	if err := s.endEffectRows(ctx, c, cs, effectsEndingAtStart(cs, rows, ids, round), endDuration); err != nil {
@@ -217,7 +261,10 @@ func (s *Service) rollTurnDamages(ctx context.Context, c *combatTx, cs []playdb.
 func (s *Service) openStartSaves(ctx context.Context, c *combatTx, group string, cs []playdb.Combatant, rows []playdb.CombatantState, ids []string) error {
 	for _, st := range rows {
 		i := startingIndex(cs, ids, st.CombatantID)
-		if i < 0 || st.StartSaveAbility == nil {
+		held := slices.ContainsFunc(rows, func(o playdb.CombatantState) bool { // what a failure brings already holds it
+			return o.CombatantID == st.CombatantID && conv.OrZero(o.GroupID) == conv.OrZero(st.GroupID) && conv.OrZero(o.SourceKey) == conv.OrZero(st.OnFailEffect)
+		})
+		if i < 0 || st.StartSaveAbility == nil || held {
 			continue
 		}
 		if _, err := s.openEffectSave(ctx, c, group, st, cs[i], combat.PhaseStart, nil); err != nil {

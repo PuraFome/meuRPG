@@ -29,6 +29,28 @@ var (
 	extraTargetRE = regexp.MustCompile(`(?i)additional (creature|target|humanoid)|one additional`)
 )
 
+var (
+	willingRE  = regexp.MustCompile(`\bwilling creatures?\b`)
+	orObjectRE = regexp.MustCompile(`\bor (a|an)( single)? object\b|\b[Yy]ou and up to\b`)
+	touchedRE  = regexp.MustCompile(`(?i)\btouch a (living )?creature\b|\bcreature you touch\b`)
+	deadRE     = regexp.MustCompile(`(?i)\b(dead|died)\b`)
+)
+
+// ForAWillingCreature says the spell helps whoever takes it, so it waits for somebody: it asks no saving throw and no
+// attack roll, takes creatures, and it leaves a lasting effect on every target, or its text (not an object, nor the
+// caster with others) says a willing creature, or it is a touch spell that says it touches a creature, not a dead one.
+func (c *Content) ForAWillingCreature(det *SpellDetails) bool {
+	if det.Save != nil || det.AttackType != "" || (det.Target.Kind != TargetCreature && det.Target.Kind != TargetCreatures) {
+		return false
+	}
+	if def, ok := c.CombatSpellEffect(det.Spell.Key); ok && (def.Applies == "" || def.Applies == "all") {
+		return true
+	}
+	text := strings.Join(det.Description, " ")
+	touched := det.Range.Kind == RangeTouch && touchedRE.MatchString(det.Description[0]) && !deadRE.MatchString(text) // the first paragraph: Identify touches a creature only "instead"
+	return (touched || willingRE.MatchString(text)) && !orObjectRE.MatchString(text)
+}
+
 // textArea says whether the SRD's prose makes a spell hit any number of targets:
 // a spell attack takes one, a healing spell that is not mass or a prayer takes one,
 // and a spell that comes out of the caster and damages (Mãos Flamejantes, Onda

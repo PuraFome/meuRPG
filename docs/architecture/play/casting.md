@@ -87,20 +87,22 @@ The cast sheet draws the pick as radio cards (`damage-type-picker`) whenever `da
 
 - always-on options (no resource, not a swap) apply by themselves; the others are named in `CastSpellRequest.spell_options` (a swap names the new type in `damage_type_key`, one of the types the option offers) and an option the spell does not fit, one ticked twice or a bad pick is `invalid_argument`;
 - swaps apply first, so a bonus damage with no type of its own follows the new type; a bonus damage adds to the spell's part of that type (or is a part of its own), and the extra dice go to the first part with dice (the part of the named damage type for an `applies_to` that is one);
-- each ticked option with a resource spends one use with the slot (`spendTableOptions`; no use left is `NO_USES` and the cast spends nothing); the uses are in the event (`actionEvent.TableUses`) and the master's undo gives them back;
+- each ticked option with a resource spends one use with the slot (`spendTableOptions`; no use left is `NO_USES` and the cast spends nothing); the uses are in the event (`actionEvent.TableUses`) and the master's undo gives them back; paid extra dice ticked at the spell's own level, or on a cantrip, have no die to add and spend nothing;
 - a spell attack opens a pending damage for each part, the first as the hit's and the rest with it.
 
-**A bonus of dice** is taken by one damage roll of the cast, the first one made (`combat_cast_die.go`). It is a part of the damage with the key `cast-die:<feature key>` and the casting's id, stored on every pending damage that could be first:
+**A bonus of dice**, and on Magic Missile a fixed bonus too, is taken by one damage roll of the cast, the first one made (`combat_cast_die.go`). It is a part of the damage with the key `cast-die:<feature key>` and the casting's id, stored on every pending damage that could be first:
 
 - a spell that rolls to hit has it on each hit (each ray), of its own type or of another; a critical hit doubles it, and a miss, a hit a reaction turns into a miss or a damage discarded before its roll leave it for the next;
-- a spell with a saving throw or an area has it on the damage of its type (one roll for every target, halved with the rest); of a type the spell does not deal, it is a damage of its own;
+- Magic Missile has it on each target's darts, and each dart stays 1d4 + 1;
+- an area the spell keeps (Wall of Fire, Spirit Guardians) takes no bonus and no extra dice, only the swap of damage type: they are not offered, and ticked they are `invalid_argument`;
+- a spell with a saving throw or an area rolled at the cast has it on the damage of its type (one roll for every target, halved with the rest); of a type the spell does not deal, it is a damage of its own;
 - a cantrip cast with `RollAttack` has it on the hit (always-on options alone); the beams of one casting share an id (`cast` in the attack's event), and a second casting of the turn has its own;
 - the roll of a damage drops the die when another damage of the cast rolled it, or a reaction window holds a roll with it (`CastDieTaken`), and the damage no longer offers it; the undo of that roll gives it back;
 - no typed damage-type sum covers it: it has its own `part_key`;
 - a damage already rolled lists the die when its roll had it, also for the other targets of the one roll;
-- a healing roll, the later rolls of a lasting area and Magic Missile's darts never take it.
+- a healing roll never takes it.
 
-Options apply to casts (`CastSpell`); the darts of Magic Missile do not read them, and a lasting area that damages at the cast (as Wall of Fire does) deals the area's own dice, with no bonus damage, fixed or of dice.
+Options apply to casts (`CastSpell`).
 A cantrip's attack line (the sheet, the turn options and `RollAttack`) carries the always-on bonus damage that fits it, by the same two tests the cast uses (`rules.SpellModifierFits`, `rules.SpellModifierAlwaysOn`).
 This is a player's character's sheet only, as the cast options are: an NPC's lines, rolls and casts stay plain (`rules.Build.NotPlayerCharacter`).
 
@@ -140,6 +142,7 @@ Its sentence is "<spell> precisa de uma arma corpo a corpo na mão." when the sh
 The second damage of such a cantrip is rolled with the hit's damage, not by `CastSpell` ([The second creature](attacks-and-damage.md#the-second-creature)).
 
 **Concentration.** A concentration spell puts its name in `concentration_spell`; casting another swaps it, and the log says that one ended, naming it to the master and to the caster's own player (see [Attacks and damage](attacks-and-damage.md#conditions-and-concentration)).
+A spell that holds only who fails its save or is hit ends it when it holds nobody ([Lasting effects](lasting-effects.md)).
 The cast sheets show a damage cantrip's dice from `Attack.spell_dice`, never from the first row of the spell's table.
 
 ## An NPC's spells
@@ -225,8 +228,11 @@ stateDiagram-v2
 | `ListSpellCasts` | Campaign members, each reading what RN-10 and RN-20 allow | None |
 
 Every call also answers `NO_OPEN_SESSION`, `unauthenticated` and `not_found` for a campaign the caller is not in.
-The slot, targets and dice are checked by the server alone: `invalid_argument` covers a spell that is not the caster's, a slot that does not fit, a ritual with a slot and a missing roll.
+The slot, targets and dice are checked by the server alone: `invalid_argument` covers a spell that is not the caster's, a spell that helps a willing creature sent with nobody, a slot that does not fit, a ritual with a slot and a missing roll.
 
+- **Who a spell waits for.** A spell that helps a willing creature takes somebody, in a combat and outside it (`rules.Content.ForAWillingCreature`): no saving throw, no attack roll, creatures only, and it leaves an effect on every target, or its text says a willing creature, or it is a touch spell whose text says it touches a creature, not a dead one.
+  A spell that takes a creature or an object, or the caster with others, goes on with nobody.
+  Outside a combat, `CastingSpell.needs_target` says which spells wait, and the cast button waits for the pick.
 - **Granted spells.** A spell a `granted_spell` effect gives ([Table content](../rules-table-content.md#granted-spells)) is one more way to cast it: `GetCastOptions` lists each grant on the spell (`CastingSpell.grants`: source, uses left, ability, attack bonus and DC), and a spell the character has from a grant alone is listed too.
   `granted_by` names the grant: the cast takes no slot (a slot only when the grant has `also_with_slot`, and then no use), spends one use of the grant's resource unless it is `at_will` (`NO_USES` when none is left), and reads the spell with the grant's casting ability.
   A table feature's summon with no use left is the exception: it takes a `slot` without `also_with_slot` when the entry's `slot_min_level` lets one pay ([Creatures](creatures.md)), and outside a combat `GetCastOptions` then gives the grant `ready` while such a slot is free.
@@ -271,8 +277,9 @@ The slot, targets and dice are checked by the server alone: `invalid_argument` c
   The list asks with the combat's own viewer: a combatant the reader does not see on the fog map sets nothing.
   `combatants.mage_armor_ac` copies Mage Armor's armor class when a combat starts or the character joins.
 - **A concentration outlives its combat** (`casting_outlast.go`, after `endCarriedCasts`; the session's end does the same).
-  Each character still concentrating on a spell, NPCs included, has one live `spell_casts` row; a creature, a bestiary monster (a `combat_only` NPC) and a readied spell have none.
-  The copies of one NPC share a character, so the copy whose spell has the most time left has the row, and what the other copies' concentrations held ends with the combat.
+  Each character still concentrating on a spell, NPCs included, has one live `spell_casts` row; a creature, a bestiary monster (a `combat_only` NPC), a copy of an NPC and a readied spell have none (`keepersOf`).
+  A cast carried into the combat goes back to its caster while one of its combatants still concentrates on it (`endCarriedCasts`).
+  What the caster's concentration on the spell holds on characters goes under the kept cast's id (`holdTogether`), so it ends together.
   A row carried in and not cast again is given back, with the time its effects have left or, with nothing timed, its own time less 6 seconds for each round since the caster came into the combat (all its rounds, for one there from the start); with none left it ends.
   A cast made in the fight gets a new row whose id is the combat cast's (the group of its effects and areas, from the combat's events when it holds nothing), so ending it ends what it left.
   `duration_seconds` is 6 times the rounds left of its effect or area, else the spell's time less the rounds since the cast, else `NULL`; with none left there is no row and the effects and creatures go.

@@ -29,7 +29,7 @@ func TestAdvantageSentencesFreezeEachSource(t *testing.T) {
 		{"restrained attacker, reader rolls", self, combat.Source{Kind: combat.SourceRestrainedAttacker, Condition: "condition:restrained"}, "Você está <condition:restrained>: desvantagem"},
 		{"blinded attacker", third, combat.Source{Kind: combat.SourceBlindedAttacker, Condition: "condition:blinded"}, "O atacante está <condition:blinded>: desvantagem"},
 		{"poisoned attacker", third, combat.Source{Kind: combat.SourcePoisonedAttacker, Condition: "condition:poisoned"}, "O atacante está <condition:poisoned>: desvantagem"},
-		{"frightened attacker", third, combat.Source{Kind: combat.SourceFrightenedAttacker, Condition: "condition:frightened"}, "O atacante está <condition:frightened>: desvantagem enquanto a fonte do medo está à vista"},
+		{"frightened attacker", third, combat.Source{Kind: combat.SourceFrightenedAttacker, Condition: "condition:frightened"}, "Amedrontado: desvantagem; a fonte do medo não está registrada"},
 		{"invisible attacker", self, combat.Source{Kind: combat.SourceInvisibleAttacker, Condition: "condition:invisible"}, "Você está <condition:invisible>: vantagem"},
 		{"restrained target", third, combat.Source{Kind: combat.SourceRestrainedTarget, Condition: "condition:restrained"}, "Alvo <condition:restrained>: vantagem"},
 		{"blinded target", third, combat.Source{Kind: combat.SourceBlindedTarget, Condition: "condition:blinded"}, "Alvo <condition:blinded>: vantagem"},

@@ -41,10 +41,10 @@ var conditionWriters = map[string]int{
 	"familiarsight.go:sightUndo":                   1,
 	"lasting_effects_rpc_end.go:endLooseCondition": 1,
 	// They put back what an undo saved.
-	"combat_condition_write.go:ownBack":      1,
-	"combat_grapple_hold.go:giveHoldsBack":   1,
-	"combat_undo_kinds.go:putBackConditions": 1,
-	"combat_undo_kinds.go:setConditionsBack": 1,
+	"combat_condition_write.go:conditionsBack": 1,
+	"combat_grapple_hold.go:giveHoldsBack":     1,
+	"combat_undo_kinds.go:putBackConditions":   1,
+	"combat_undo_kinds.go:setConditionsBack":   1,
 }
 
 var conditionWrites = []string{"SetCombatantConditions", "SetCombatantEffectState", "writeConditions", "endSightConditions"}

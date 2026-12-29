@@ -628,15 +628,13 @@ func (s *Service) resolveEffectSave(ctx context.Context, c *combatTx, cs []playd
 	switch {
 	case saved && save.OnPass == "end":
 		r.EffectEnded = true
-		r.TextPt = def.NamePT + " acabou."
-		if def.NamePT == "" {
-			r.TextPt = "O efeito acabou."
-		}
-		return s.endEffectRows(ctx, c, cs, []playdb.CombatantState{st}, endSaved)
+		r.TextPt = cmp.Or(def.NamePT, "O efeito") + " acabou."
+		return s.endAndRelease(ctx, c, cs, []playdb.CombatantState{st}, endSaved)
 	case !saved && save.OnFail != "":
 		next, ok := content.CombatEffect(save.OnFail)
-		if !ok {
-			return nil
+		immune, err := c.immuneToCondition(ctx, target, condRestrained) // the web's, the one effect that brings another
+		if err != nil || immune || !ok {
+			return err
 		}
 		var caster *playdb.Combatant
 		if j := slices.IndexFunc(cs, func(o playdb.Combatant) bool { return o.ID == conv.OrZero(st.SourceID) }); j >= 0 {

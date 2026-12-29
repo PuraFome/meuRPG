@@ -50,10 +50,8 @@ func (s *Service) cureConditions(ctx context.Context, c *combatTx, target playdb
 	if err != nil {
 		return err
 	}
-	for _, st := range c.endedEffects[mark:] {
-		if err := s.releaseEmptyConcentration(ctx, c, cs, st); err != nil {
-			return err
-		}
+	if err := s.releaseCasters(ctx, c, cs, c.endedEffects[mark:]); err != nil {
+		return err
 	}
 	return writeConditions(ctx, c, &now, conditions.Without(now.Conditions, keys), nil, keys)
 }

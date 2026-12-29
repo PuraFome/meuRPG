@@ -1841,6 +1841,9 @@
       "x"
     ]
   },
+  "sources_before": {
+    "x": {}
+  },
   "ended_holds": [
     {
       "GrappledID": "x",
