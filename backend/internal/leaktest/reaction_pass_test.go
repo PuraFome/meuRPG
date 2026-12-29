@@ -1,6 +1,7 @@
 package leaktest
 
 import (
+	"fmt"
 	"maps"
 	"regexp"
 	"slices"
@@ -96,8 +97,8 @@ func heard(t *testing.T, sw *streamWatcher, n int) string {
 	return normalizeRead(strings.Join(out, "\n"))
 }
 
-// beat waits for two heartbeats of each stream: the loop of a stream that beats has made its first look, and what was published
-// before the first of them has been sent.
+// beat waits for two heartbeats of each stream: a stream that beats has made its first look. What was published before the first
+// of them is expected to be sent by the second, not certain: the loop has no order between an event and the heartbeat's ticker.
 func beat(t *testing.T, streams ...*streamWatcher) {
 	t.Helper()
 	for _, sw := range streams {
@@ -134,6 +135,19 @@ func nextTimer(t *testing.T, timers <-chan passTimer, want time.Duration) passTi
 	case <-time.After(20 * time.Second):
 		t.Fatal("no stream started a wait for a reaction")
 		return passTimer{}
+	}
+}
+
+// changedScreen waits for the table screen's stream to hear that it changed: it says so a moment after the streams of the fight.
+func changedScreen(t *testing.T, tv *tvWatcher) {
+	t.Helper()
+	deadline := time.After(20 * time.Second)
+	for tv.count("changed") == 0 {
+		select {
+		case <-tv.more:
+		case <-deadline:
+			t.Fatal("the table screen never heard of the pass")
+		}
 	}
 }
 
@@ -185,9 +199,11 @@ func runPass(t *testing.T, build passWorld, byServer bool) map[string]string {
 	w.hints.Settle(t)
 	beat(t, watchers["the reactor"], watchers["the second player"])
 	read("after")
+	out["counters"] = fmt.Sprint(w.counters(t))
 	for name, sw := range watchers {
 		out["heard by "+name] = heard(t, sw, from[name])
 	}
+	changedScreen(t, tv)
 	screen := map[string]int{}
 	tv.mu.Lock()
 	for _, ev := range tv.events {

@@ -133,7 +133,7 @@ func noLine(t *testing.T, logged ...func() string) {
 	}
 }
 
-// The player's "Usar" meets the server's pass of her window: one wins, and the use and the reaction are spent only if he won.
+// The player's "Usar" meets the server's pass of her window: one wins, and the use and the reaction are spent only if she won.
 func TestAnAnswerMeetsTheServersPass(t *testing.T) {
 	t.Parallel()
 	for _, order := range orders {

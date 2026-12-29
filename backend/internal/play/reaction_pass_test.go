@@ -523,6 +523,75 @@ func TestAWindowMarkedBeforeItsPassWaitsItsMarkedTime(t *testing.T) {
 	}
 }
 
+// The master's page says again that its step is open between a stream's look and its pass: the pass is refused without a line,
+// nothing is told, and the window passes 30 s after that call, and 2 s.
+func TestAReadiedWindowHeldBeforeItsPassWaitsItsHeldTime(t *testing.T) {
+	t.Parallel()
+	a := newCasters(t)
+	e := a.readyForRelease(t, magicMissileSpell, 1, "Goblin")
+	window := a.mustFire(t, e, "Pensantus").GetId()
+	hold := func() {
+		if err := a.markRolling(t, a.master, e, window); err != nil {
+			t.Errorf("MarkReactionRolling() by the master: %v", err)
+		}
+	}
+	hold() // the first call begins the wait, so the later one is no new mark
+	logged := loudLog(a.h)
+	directory := hooked(a.h)
+	clock := passing(a.h)
+	a.h.svc.live.Heartbeat = 10 * time.Millisecond // the repeated call tells nothing: the next heartbeat looks again
+	w := a.joined(t, a.caio)
+	first := clock.next(t, 122*time.Second)
+	again := sync.OnceFunc(hold)
+	hook := func() error { again(); return nil }
+	directory.hook.Store(&hook)
+	after := a.lastSeq(t)
+	elapse(a.h, 122*time.Second, first)
+	second := armedOn(t, w, clock, 32*time.Second)
+	a.wantTable(t, after, 1, 0, 0)
+	if got := logged(); got != "" {
+		t.Errorf("logged above DEBUG:\n%s", got)
+	}
+	elapse(a.h, 32*time.Second, second)
+	sawChange(t, w)
+	if n := a.unpassed(t); n != 0 {
+		t.Errorf("%d wait(s) left after the held wait", n)
+	}
+}
+
+// A window passed and taken back between a look and its pass waits from the undo. Even when that new wait is over too, the try
+// of the old one is refused: it is another start. The look is made by hand, as a stream would look again and pass the new wait.
+func TestTheServersTryOfAWaitThatBeganAgainIsRefused(t *testing.T) {
+	t.Parallel()
+	a := newArmed(t)
+	e := a.readyThenPass(t, nil)
+	window := a.mustFire(t, e, "Toren").GetId()
+	logged := loudLog(a.h)
+	directory := hooked(a.h)
+	g := gateOf(a.h, a.campaignID)
+	a.h.clock.advance(32 * time.Second)
+	after := 0
+	again := sync.OnceFunc(func() {
+		a.mustAnswer(t, a.master, e, window, passAnswer)
+		a.undoLast(t, a.get(t, a.master))
+		a.h.clock.advance(32 * time.Second) // the new start's wait is over before the try
+		after = a.lastSeq(t)
+	})
+	hook := func() error { again(); return nil }
+	directory.hook.Store(&hook)
+	g.look(t.Context())
+	directory.hook.Store(nil)
+	if after == 0 {
+		t.Fatal("the look did not ask for the master")
+	}
+	if n, written := a.unpassed(t), a.lastSeq(t); n != 1 || written != after {
+		t.Errorf("%d wait(s) and event %d after the refused try, want the window open and event %d", n, written, after)
+	}
+	if got := logged(); got != "" {
+		t.Errorf("logged above DEBUG:\n%s", got)
+	}
+}
+
 // A wait the stream was told of by no event is armed by the heartbeat whose hint number moved.
 func TestAHeartbeatWithAMovedNumberArmsAWaitNoEventTold(t *testing.T) {
 	t.Parallel()
@@ -542,22 +611,7 @@ func TestAHeartbeatWithAMovedNumberArmsAWaitNoEventTold(t *testing.T) {
 	}
 	exec(`UPDATE reaction_windows SET status = 'open' WHERE status = 'answered'`)
 	exec(`UPDATE game_sessions SET hint_seq = hint_seq + 1`)
-	late := time.After(waitLimit) // one limit for the whole loop: the heartbeats never stop
-	for {
-		select {
-		case tm := <-clock.timers:
-			if (tm.wait - 32*time.Second).Abs() > 50*time.Millisecond {
-				t.Errorf("the stream waits %v, want 32s", tm.wait)
-			}
-			return
-		case _, open := <-w.events: // the heartbeats are read so that the stream goes on
-			if !open {
-				t.Fatal("the stream ended")
-			}
-		case <-late:
-			t.Fatal("no stream started a wait for a reaction")
-		}
-	}
+	armedOn(t, w, clock, 32*time.Second)
 }
 
 // A page that closes in the middle of its stream's look leaves the pass whole, and its hints are told.
