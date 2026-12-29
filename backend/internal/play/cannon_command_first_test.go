@@ -7,6 +7,7 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 )
 
 // The first thing the creature does on its owner's turn spends the owner's bonus action, once.
@@ -94,15 +95,20 @@ func TestCannonCommandWalkActWalkAgainCostsNothingMore(t *testing.T) {
 // The cannon's base makes two attacks with one action: after the first the second is still on and "Usar" is not.
 func TestCannonCommandOneActionMayBeSeveralAttacks(t *testing.T) {
 	t.Parallel()
-	c := newOrdered(t, false)
-	key := c.shotKey(t)
-	first := c.mustShoot(t)
+	c := newOrdered(t, true)
+	key := c.cannonKey + "#slam" // the base's: the added shot takes the whole action (#1914)
+	res, err := c.shoot(t, c.ana, key)
+	if err != nil {
+		t.Fatalf("the first attack: %v", err)
+	}
+	first := res
 	for who, u := range map[string]*user{"master": c.master, "owner": c.ana} {
-		if shot, text := c.optionCodes(t, u); shot != codeNone || text != codeDone {
-			t.Errorf("%s: codes after the first attack = %v, %v; want none, %v", who, shot, text, codeDone)
+		c.wantAttackCodes(t, u, "Canhão", who+" after the first attack", map[string]rulesv1.DisabledReasonCode{key: codeNone})
+		if _, text := c.optionCodes(t, u); text != codeDone {
+			t.Errorf("%s: the action of text after the first attack = %v, want %v", who, text, codeDone)
 		}
 	}
-	_, err := c.useText(t, c.ana)
+	_, err = c.useText(t, c.ana)
 	wantBlockedBy(t, "an action of text after an attack", err, blockedAction)
 	c.execSQL(t, `UPDATE combatants SET movement_used_dft = 10000 WHERE id = $1`, c.cannonOf(t, c.master).GetId())
 	if got := c.cannonOf(t, c.ana).GetCommandBlock(); got != codeNone {
