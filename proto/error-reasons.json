@@ -351,7 +351,6 @@
             "NOT_PLACED",
             "TOO_FAR",
             "SQUARE_OCCUPIED",
-            "PLAYER_IN_COMBAT",
             "ACTION_USED",
             "TARGET_OUT_OF_REACH",
             "TARGET_DEFEATED",
@@ -439,6 +438,7 @@
             "WEAPON_LOADING"
           ],
           "unsent": [
+            "PLAYER_IN_COMBAT",
             "RAGE_END_PENDING"
           ]
         },
