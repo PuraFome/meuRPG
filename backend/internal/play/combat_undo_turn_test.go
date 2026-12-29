@@ -160,33 +160,6 @@ func (a *armed) wantWritten(t *testing.T, query string) {
 func TestUndoTurnEnd_NotOfferedWhenSomethingElseWasWritten(t *testing.T) {
 	t.Parallel()
 	for name, run := range map[string]func(t *testing.T) (*armed, *playv1.Encounter, string){
-		"a table state ticked": func(t *testing.T) (*armed, *playv1.Encounter, string) {
-			t.Helper()
-			r := newStanceRig(t, stanceEffects("2", "dismiss"))
-			r.mustToggle(t, stanceName, false)
-			e := r.a.passTo(t, r.a.get(t, r.a.master), "Goblin")
-			r.a.passTo(t, e, "Toren")
-			if got := r.a.vitals(t, r.a.toren).GetActiveStates(); len(got) != 1 || got[0].GetRoundsLeft() != 1 {
-				t.Fatalf("states = %v, want one round left", got)
-			}
-			return r.a, e, `SELECT 1`
-		},
-		"Heroism's temporary hit points": func(t *testing.T) (*armed, *playv1.Encounter, string) {
-			t.Helper()
-			s, e := heroismFight(t, 0)
-			if s.pools(t).temp == 0 {
-				t.Fatal("Heroism granted nothing")
-			}
-			return s.armed, e, `SELECT 1`
-		},
-		"temporary hit points of a creature": func(t *testing.T) (*armed, *playv1.Encounter, string) {
-			t.Helper()
-			a := newCasters(t)
-			e := a.closeFight(t)
-			a.mustAddEffect(t, e, heroismSpell, []string{"Goblin"}, withCaster(t, a, "Pensantus"))
-			a.passTo(t, e, "Goblin")
-			return a, e, `SELECT count(*) FROM combatants WHERE kind = 'npc' AND hp_temp > 0`
-		},
 		"a window closed with the dropped damage": func(t *testing.T) (*armed, *playv1.Encounter, string) {
 			t.Helper()
 			a, e := mageFight(t)
@@ -202,16 +175,6 @@ func TestUndoTurnEnd_NotOfferedWhenSomethingElseWasWritten(t *testing.T) {
 			}
 			a.mustEndTurn(t, a.master, e)
 			return a, e, `SELECT count(*) FROM session_events WHERE kind = 'exhaustion_changed'`
-		},
-		"a familiar's sight": func(t *testing.T) (*armed, *playv1.Encounter, string) {
-			t.Helper()
-			s := newShapers(t)
-			s.nanquim(t)
-			e := s.pensantusFirst(t, nil)
-			s.mustSight(t, s.ana, s.pens, true)
-			e = s.passTo(t, e, "Nanquim")
-			s.passTo(t, e, "Pensantus")
-			return s.armed, e, `SELECT count(*) FROM session_events WHERE kind = 'familiar_sight' AND payload->>'sight' <> 'start'`
 		},
 		"a roll mode request closed": func(t *testing.T) (*armed, *playv1.Encounter, string) {
 			t.Helper()

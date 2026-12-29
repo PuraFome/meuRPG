@@ -1,6 +1,10 @@
 package play
 
-import "testing"
+import (
+	"testing"
+
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+)
 
 // What the master's "Desfazer" of a turn's end also gives back.
 
@@ -13,4 +17,103 @@ func TestUndoTurnEnd_APassedOverOfferWaitsAgain(t *testing.T) {
 	w := newUndoWatch(t, a)
 	theEndGoesBack(t, a, e, w)
 	a.wantWritten(t, `SELECT count(*) FROM opportunity_offers WHERE state = 'pending'`)
+}
+
+// theEndInto ends turns until label is on turn, undoes the last end, requires what was before and ends it again.
+func theEndInto(t *testing.T, a *armed, e *playv1.Encounter, label, written string) {
+	t.Helper()
+	w := newUndoWatch(t, a)
+	before := endsInto(t, a, e, w, label)
+	a.wantWritten(t, written)
+	theLastEndGoesBack(t, a, e, w, before)
+	a.wantWritten(t, written)
+}
+
+func TestUndoTurnEnd_WhatTheNextStartWroteInTheVitalsComesBack(t *testing.T) {
+	t.Parallel()
+	for name, run := range map[string]func(t *testing.T){
+		"a table state ticked":                          aStateTicks,
+		"a table state ended by the count":              aStateRunsOut,
+		"Heroism's temporary hit points":                heroismGrants,
+		"temporary hit points of a creature":            aCreatureIsGranted,
+		"one pool lost and another gained":              aPoolGivesWayToAnother,
+		"a familiar's sight":                            aSightEnds,
+		"a familiar dismissed since does not refuse it": aSightOfADismissedFamiliar,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			run(t)
+		})
+	}
+}
+
+func aStateTicks(t *testing.T) {
+	t.Helper()
+	r := newStanceRig(t, stanceEffects("2", "dismiss"))
+	r.mustToggle(t, stanceName, false)
+	theEndInto(t, r.a, r.a.get(t, r.a.master), "Toren", `SELECT count(*) FROM characters WHERE active_states::text LIKE '%"rounds_left": 1%'`)
+}
+
+func aStateRunsOut(t *testing.T) {
+	t.Helper()
+	r := newStanceRig(t, stanceEffects("2", "dismiss"))
+	r.mustToggle(t, stanceName, false)
+	e := r.a.passTo(t, r.a.get(t, r.a.master), "Goblin")
+	e = r.a.passTo(t, e, "Toren")
+	e = r.a.passTo(t, e, "Goblin")
+	theEndInto(t, r.a, e, "Toren", `SELECT count(*) FROM session_events WHERE kind = 'state_changed' AND payload->>'state_reason' = 'duration'`)
+}
+
+func heroismGrants(t *testing.T) {
+	t.Helper()
+	s, e := formWolfFight(t, 0)
+	s.mustAddEffect(t, e, heroismSpell, []string{"Sálvia"}, withCaster(t, s.armed, "Pensantus"))
+	theEndInto(t, s.armed, e, "Sálvia", `SELECT count(*) FROM character_vitals WHERE hit_points_temporary > 0`)
+}
+
+func aCreatureIsGranted(t *testing.T) {
+	t.Helper()
+	a := newCasters(t)
+	e := a.closeFight(t)
+	a.mustAddEffect(t, e, heroismSpell, []string{"Goblin"}, withCaster(t, a, "Pensantus"))
+	theEndInto(t, a, e, "Goblin", `SELECT count(*) FROM combatants WHERE kind = 'npc' AND hp_temp > 0`)
+}
+
+// A second Heroism, written by hand, goes on while the first ends at the start of the Goblin's turn.
+func aPoolGivesWayToAnother(t *testing.T) {
+	t.Helper()
+	a := newCasters(t)
+	e := a.closeFight(t)
+	a.mustAddEffect(t, e, heroismSpell, []string{"Goblin"}, withCaster(t, a, "Pensantus"))
+	a.execSQL(t, `UPDATE combatant_states SET ends_combatant_id = $1, ends_phase = 'start_of_turn', ends_round = 1 WHERE kind = 'effect'`, a.id(t, "Goblin"))
+	a.execSQL(t, `INSERT INTO combatant_states SELECT (jsonb_populate_record(s, jsonb_build_object('id', gen_random_uuid(), 'ends_round', 9))).*
+		FROM combatant_states s WHERE s.kind = 'effect'`)
+	a.execSQL(t, `UPDATE combatants SET hp_temp = 1 WHERE id = $1`, a.id(t, "Goblin"))
+	theEndInto(t, a, e, "Goblin", `SELECT count(*) FROM combatants WHERE kind = 'npc' AND hp_temp > 1`)
+	a.wantWritten(t, `SELECT count(*) FROM session_events WHERE kind = 'lasting_effect_ended'`)
+}
+
+func sightFight(t *testing.T) (*shapers, *playv1.Encounter) {
+	t.Helper()
+	s := newShapers(t)
+	s.nanquim(t)
+	e := s.pensantusFirst(t, nil)
+	s.mustSight(t, s.ana, s.pens, true)
+	return s, s.passTo(t, e, "Nanquim")
+}
+
+func aSightEnds(t *testing.T) {
+	t.Helper()
+	s, e := sightFight(t)
+	theEndInto(t, s.armed, e, "Pensantus", `SELECT count(*) FROM session_events WHERE kind = 'familiar_sight' AND payload->>'sight' = 'stop'`)
+}
+
+func aSightOfADismissedFamiliar(t *testing.T) {
+	t.Helper()
+	s, e := sightFight(t)
+	e = s.passTo(t, e, "Pensantus")
+	s.execSQL(t, `UPDATE character_creatures SET dismissed_at = now(), dismissed_reason = 'dismissed'`)
+	if err := s.undo(t, s.master, e, s.log(t, s.master, e).GetUndoableEventId()); err != nil {
+		t.Fatalf("UndoLastAction(the end) error = %v", err)
+	}
 }
