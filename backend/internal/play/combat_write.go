@@ -312,7 +312,8 @@ type combatTx struct {
 	// or by leaving their casting with nobody (releaseEmptyConcentration), kept in its event with the effects.
 	endedConcentrations []endedConcentration
 	leftWindows         []string // the questions closed because their creature left the area (releaseLeavers)
-	// endedZones are the areas that ended with a concentration in the change (endZonesOf), kept in its event.
+	// endedZones are the areas that ended in the change, kept in its event: with a concentration (endZonesOf), or out of
+	// time at an end of turn.
 	endedZones []string
 	// fell are those a fall of the change put Prone on (putConditions, fallOfEffects), kept in its event for the undo and
 	// the log (takeFall). holdFall is above 0 while a concentration ends (loseToIncapacity): no line takes them then.
@@ -321,8 +322,8 @@ type combatTx struct {
 	// relabeled are the copies the change showed for the first time or gave another number (relabel), kept in
 	// its event for the undo.
 	relabeled []copies.Record
-	// tempCleared are the temporary hit points the ended effects took off, kept in the event
-	// with the ended effects.
+	// tempCleared are the temporary hit points the ended effects took off, and at an end of turn what was there before a
+	// gift, kept in the event with the ended effects.
 	tempCleared []tempCleared
 	// madeHold are the quiet windows the change made hold (holdFrom), kept in the event so that the undo makes them quiet.
 	madeHold []string

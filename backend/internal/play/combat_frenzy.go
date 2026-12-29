@@ -5,10 +5,11 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/jackc/pgx/v5"
+
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
-	"github.com/jackc/pgx/v5"
 )
 
 // The Berserker's Frenzy (SRD 5.1, Barbarian, Path of the Berserker): when the barbarian

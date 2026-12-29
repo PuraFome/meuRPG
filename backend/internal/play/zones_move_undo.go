@@ -116,8 +116,11 @@ func keepCaught(ctx context.Context, c *combatTx, payload any) (any, error) {
 		ev.ZoneMove.Pendings = append(ev.ZoneMove.Pendings, ev.Pending)
 	}
 	ev.ByZoneMove = c.kind == eventLastingSaved
-	if c.ending != nil && ev.ZoneMove != nil && ev.ZoneMove.Nothing() { // an end of turn that reached nobody says nothing of it
-		ev.ZoneMove = nil
+	if c.ending != nil && ev.ZoneMove != nil {
+		ev.ZoneMove.Economy = nil  // the turn's own snaps give the actions back
+		if ev.ZoneMove.Nothing() { // an end of turn that reached nobody says nothing of it
+			ev.ZoneMove = nil
+		}
 	}
 	return ev, err
 }

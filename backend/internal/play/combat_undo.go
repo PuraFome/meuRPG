@@ -51,7 +51,8 @@ var undoableKinds = []string{
 }
 
 // leavesHPAlone are the undoable kinds that keep no holds: their undo writes no hit points, but for the temporary ones the
-// effect of a feature's answer gave (featureEffectBack). An asked concentration save is not one: a failed one can clear
+// effect of a feature's answer gave (featureEffectBack), and for a turn's end, whose areas and ended effects kept what
+// they took (catchesBack, tempBack). An asked concentration save is not one: a failed one can clear
 // temporary hit points (Heroism's), which its undo gives back.
 var leavesHPAlone = []string{
 	eventAttackRolled, eventDamageDiscarded, eventReactionDeclined, eventConditionsSet,

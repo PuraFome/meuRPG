@@ -45,7 +45,7 @@ func TestUndoTurnEnd_TemporaryHitPointsAreThoseFromBeforeTheEnd(t *testing.T) {
 			heroismUntil(t, a, e, "Toren", "Pensantus", 1)
 			theEndGoesBack(t, a, e, newUndoWatch(t, a))
 		},
-		"a creature's, an area's damage": func(t *testing.T) { beamOnAGiftedOne(t, "Ogro") },
+		"a creature's, an area's damage":  func(t *testing.T) { beamOnAGiftedOne(t, "Ogro") },
 		"a character's, an area's damage": func(t *testing.T) { beamOnAGiftedOne(t, "Brisa") },
 	} {
 		t.Run(name, func(t *testing.T) {

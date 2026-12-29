@@ -11,7 +11,7 @@ import (
 // 00200). Some lists an event keeps only so that the master's undo puts back more than
 // the action itself needs: the lines it takes back with the action, what an effect that
 // ended left behind, the Hunter's Marks a cast took off, the concentrations an action ended by incapacitating their
-// casters, the areas that ended with a concentration and the windows of a discarded hit. An action must never fail
+// casters, the areas that ended and the windows of a discarded hit. An action must never fail
 // because of them, so an event over undoHelpersBudget drops them, one at a time, until it fits, and its undo then does
 // what it did without them (the lines stay and stop the undo chain, the lethargy stays, the first target stays unmarked,
 // the concentration stays ended, the area stays off the map, the hit goes on to its roll). The last two are what an area did
