@@ -629,7 +629,7 @@ func conditionSourcesFor(who playdb.Combatant, cs []playdb.Combatant, v combatVi
 	var out []*playv1.ConditionSource
 	for _, src := range readConditionSources(who.ConditionSources) {
 		source, _ := combatantByID(cs, src.SourceID)
-		if src.Lasts || !slices.Contains(who.Conditions, src.Condition) || source.ID != "" && !v.sees(source) {
+		if src.Lasts || !slices.Contains(manualConditions(who), src.Condition) || source.ID != "" && !v.sees(source) {
 			// A note for the end of the fight explains nothing in it, and what a player does not see never explains a condition (RN-10).
 			continue
 		}

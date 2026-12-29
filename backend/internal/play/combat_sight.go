@@ -233,7 +233,7 @@ func (e eyes) fright(who playdb.Combatant, senses link.Senses) (out fright) {
 
 func (e eyes) fearSources(who playdb.Combatant) (ids []string) {
 	for _, src := range readConditionSources(who.ConditionSources) {
-		if src.Condition == frightened && src.SourceID != "" {
+		if src.Condition == frightened && src.SourceID != "" && slices.Contains(manualConditions(who), frightened) {
 			ids = append(ids, src.SourceID)
 		}
 	}
