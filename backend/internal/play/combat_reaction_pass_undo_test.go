@@ -72,13 +72,21 @@ var undonePasses = []passCase{
 // rebukeStrike is the Goblin's damage on Reator, whose Hellish Rebuke Ana answers.
 func rebukeStrike(t *testing.T, a *armed, e *playv1.Encounter, mark func()) (*user, string) {
 	t.Helper()
-	hit := a.mustAttack(t, a.master, e, "Goblin", sword, "Reator", d20(15)).GetPendingDamage()
-	a.mustDamage(t, a.master, e, hit.GetId(), typedDamage(3))
-	mark()
-	if _, err := a.settle(t, a.master, e, hit.GetId(), true); err != nil {
-		t.Fatalf("ApplyPendingDamage() error = %v", err)
+	return rebukeStrikeWith(d20(15))(t, a, e, mark)
+}
+
+// rebukeStrikeWith is rebukeStrike with the Goblin's attack rolled as roll says.
+func rebukeStrikeWith(roll func(*playv1.RollAttackRequest)) func(*testing.T, *armed, *playv1.Encounter, func()) (*user, string) {
+	return func(t *testing.T, a *armed, e *playv1.Encounter, mark func()) (*user, string) {
+		t.Helper()
+		hit := a.mustAttack(t, a.master, e, "Goblin", sword, "Reator", roll).GetPendingDamage()
+		a.mustDamage(t, a.master, e, hit.GetId(), typedDamage(3))
+		mark()
+		if _, err := a.settle(t, a.master, e, hit.GetId(), true); err != nil {
+			t.Fatalf("ApplyPendingDamage() error = %v", err)
+		}
+		return a.ana, a.windowOf(t, a.ana, playv1.ReactionKind_REACTION_KIND_HELLISH_REBUKE).GetId()
 	}
-	return a.ana, a.windowOf(t, a.ana, playv1.ReactionKind_REACTION_KIND_HELLISH_REBUKE).GetId()
 }
 
 // bearerFight is the casters' fight with Toren, next to Pensantus, holding a shield and the Protection style.

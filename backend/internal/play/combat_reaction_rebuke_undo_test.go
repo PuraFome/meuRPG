@@ -27,31 +27,33 @@ func TestARebukeIsUndoneInTwoSteps(t *testing.T) {
 		pay   func(*playv1.AnswerReactionRequest)
 		save  int32
 		fire  []int // the Goblin has 7 hit points
+		hit   func(*playv1.RollAttackRequest)
 	}{
-		{"a pact slot, the save failed", warlock, pactPayment, 1, []int{1, 1, 1}},
+		{"a pact slot, the save failed", warlock, pactPayment, 1, []int{1, 1, 1}, d20(15)},
 		{"the Infernal Legacy, the save made", func(t *testing.T) (*armed, *playv1.Encounter) {
 			t.Helper()
 			return reactorFight(t, tieflingFighter)
-		}, legacyPayment, 20, []int{1, 1, 1}},
+		}, legacyPayment, 20, []int{1, 1, 1}, d20(15)},
 		{"the aggressor felled, its concentration ended", func(t *testing.T) (*armed, *playv1.Encounter) {
 			t.Helper()
 			a, e := warlock(t)
 			a.concentrate(t, "Goblin", webSpell)
 			return a, e
-		}, pactPayment, 1, []int{8, 9, 7}},
+		}, pactPayment, 1, []int{8, 9, 7}, d20(15)},
 		{"the cast ended the caster's Invisibility", func(t *testing.T) (*armed, *playv1.Encounter) {
 			t.Helper()
 			a, e := warlock(t)
 			a.veilByHand(t, e, "Reator", "Brisa")
 			return a, e
-		}, pactPayment, 1, []int{1, 1, 1}},
+		}, pactPayment, 1, []int{1, 1, 1}, disadvantage(15)}, // the Goblin does not see Reator
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			a, e := tt.fight(t)
 			w := newUndoWatch(t, a)
 			var before []string
-			player, window := rebukeStrike(t, a, e, func() { before = w.picture(t) })
+			strike := rebukeStrikeWith(tt.hit)
+			player, window := strike(t, a, e, func() { before = w.picture(t) })
 			asked := w.picture(t)
 			var atSave []string
 			answer := func() {
@@ -82,7 +84,7 @@ func TestARebukeIsUndoneInTwoSteps(t *testing.T) {
 			same("cast again and taken back", asked)
 			// Then the damage that asked the question, which leaves the fight as when it was never answered.
 			a.undoLast(t, e)
-			want := undoneWithNoPass(t, passCase{name: tt.name, fight: tt.fight, strike: rebukeStrike})
+			want := undoneWithNoPass(t, passCase{name: tt.name, fight: tt.fight, strike: strike})
 			if got := difference(before, w.picture(t)); !slices.Equal(acrossFights(got), acrossFights(want)) {
 				t.Errorf("after the damage's undo, the difference from before it = %q, want %q", got, want)
 			}

@@ -166,7 +166,7 @@ func TestUndoingAUseAfterTheSheetChanged(t *testing.T) {
 		f.mustUse(t, f.caio, f.toren, potionCommon)
 		f.toren = f.withItems(t, f.toren, potionCommon) // the scroll holds a higher id, so the copy gets a new one
 		f.undoNewest(t)
-		if got, want := f.magicItems(t, f.toren), append(before, "m3 "+potionCommon+" false"); !slices.Equal(got, want) {
+		if got, want := f.magicItems(t, f.toren), slices.Concat(before, []string{"m3 " + potionCommon + " false"}); !slices.Equal(got, want) {
 			t.Errorf("after the undo the sheet holds %v, want %v", got, want)
 		}
 	})
