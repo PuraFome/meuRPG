@@ -98,7 +98,7 @@ func areaEndReads(t *testing.T, e areaEnd, hiddenFirst bool) (hidden, removed ma
 		CampaignId: z.campaign, EncounterId: z.enc.GetId(), CombatantId: z.casterC, IdempotencyKey: newKey(),
 	})))
 	z.wantEndLineMarkedHidden("removed")
-	return hidden, z.areaReads(since, needles)
+	return hidden, z.areaReads(since, needles, z.casterName)
 }
 
 func (z *zoneTable) setHidden(combatantID string, hidden bool) {
@@ -143,12 +143,17 @@ func (z *zoneTable) wantEndLineMarkedHidden(row string) {
 
 // areaReads are the whole log, the log since the number read before the end, and the table screen, with the ids, the
 // times and the counters set aside. None of them holds a needle.
-func (z *zoneTable) areaReads(since map[*person]int64, needles []string) map[string]string {
+func (z *zoneTable) areaReads(since map[*person]int64, needles []string, left ...string) map[string]string {
 	z.t.Helper()
 	out := map[string]string{"the table screen": jsonOf(must(z.master.screen.GetTableScreen(z.t.Context(), rq(&playv1.GetTableScreenRequest{CampaignId: z.campaign}))))}
 	for _, p := range []*person{z.ana, z.caio} {
-		out[p.name+"'s log"] = jsonOf(z.combatLog(p, 0))
-		out[p.name+"'s log since"] = jsonOf(z.combatLog(p, since[p]))
+		for what, seq := range map[string]int64{"'s log": 0, "'s log since": since[p]} {
+			log := z.combatLog(p, seq)
+			for _, name := range left {
+				takeOutLeft(z.t, p.name+what, log, name)
+			}
+			out[p.name+what] = jsonOf(log)
+		}
 	}
 	symbols := strings.NewReplacer(z.wizardC, "<wizard>", z.warlockC, "<warlock>", z.foeC, "<foe>", z.casterC, "<owner>")
 	for reader, text := range out {
