@@ -23,4 +23,20 @@ describe('the options of the one a sheet is for', () => {
     subject.set(combatant({ id: 'z', label: 'Zumbi 1' }));
     expect([options(), reading()]).toEqual([answer, 'A vez passou. Feche a folha e abra de novo.']);
   });
+
+  it('are read by the creature’s own flag for a creature’s sheet, whoever is on turn', () => {
+    const settling = signal(true);
+    const ctx = {
+      own: () => null,
+      subject: () => null,
+      isMaster: () => false,
+      options: () => null,
+      creatureOptions: () => new Map<string, GetTurnOptionsResponse>(),
+      optionsSettling: (creature: boolean) => creature && settling(),
+    };
+    const reading = readingOptionsOf(ctx, 'w', true);
+    expect(reading()).toBe('Lendo as suas opções…');
+    settling.set(false);
+    expect(reading()).toBe('');
+  });
 });

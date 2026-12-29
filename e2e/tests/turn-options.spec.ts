@@ -209,3 +209,50 @@ for (const width of [390, 1280]) {
     }
   });
 }
+
+for (const width of [390, 1280]) {
+  test(`no cartão do mestre, a leitura das opções guarda os d20 digitados e não tira nada do lugar em ${width} px`, { tag: ['@MR-012', '@RNF-07'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    const { m, campaignId, encounter, done } = await turnTable(browser, `Cartão parado ${width}`, { ...FACES, Pensantus: 15, 'Capitão Goblin': 20 });
+    try {
+      await m.setViewportSize({ width, height: 844 });
+      await openSessionPage(m, campaignId);
+      const card = m.getByRole('region', { name: /^(Ações do|Vez do) Capitão Goblin$/ });
+      await card.getByRole('combobox', { name: 'Alvo' }).click();
+      await m.getByRole('option', { name: /Pensantus/ }).click();
+      await card.getByRole('radiogroup', { name: 'Como rolar o d20' }).getByText('Vantagem', { exact: true }).click();
+      await card.getByLabel('Motivo').fill('Terreno alto');
+      await card.getByRole('button', { name: 'Digitar o resultado' }).click();
+      const form = card.getByRole('form', { name: 'Resultado dos dados físicos' });
+      const dice = form.getByRole('textbox');
+      await dice.nth(0).fill('12');
+      await dice.nth(1).fill('7');
+      const confirm = form.locator('button[type=submit]');
+      await expect(confirm).toBeEnabled();
+      /** What can be pressed in the form: its place in the card, and its words but for the button the read turns off. */
+      const places = () =>
+        form.locator('input, button').evaluateAll((all) =>
+          all.map((el) => {
+            const box = el.getBoundingClientRect();
+            const top = box.top - el.closest('app-npc-card')!.getBoundingClientRect().top;
+            return [el.matches('[type=submit]') ? '' : el.textContent?.trim(), Math.round(top), Math.round(box.left), Math.round(box.height)];
+          }),
+        );
+      const before = await places();
+      const release = await holdOptions(m);
+      const id = encounter.combatants.find((c) => c.label === 'Goblin 2')!.id;
+      await Promise.all([m.waitForRequest(OPTIONS), combatRPC(m, 'MoveCombatant', { campaignId, encounterId: encounter.id, combatantId: id, col: 15, row: 10 })]);
+      await expect(confirm).toBeDisabled();
+      await expect(confirm).toHaveText('Lendo as opções…');
+      expect(await places()).toEqual(before);
+      release();
+      await expect(confirm).toBeEnabled();
+      await expect(dice.nth(0)).toHaveValue('12');
+      await expect(dice.nth(1)).toHaveValue('7');
+      await expect(card.getByLabel('Motivo')).toHaveValue('Terreno alto');
+      expect(await places()).toEqual(before);
+    } finally {
+      await done();
+    }
+  });
+}

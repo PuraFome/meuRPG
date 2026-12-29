@@ -100,20 +100,36 @@ describe('NpcCard: while the turn’s options are read', () => {
     expect(t.rollAttack).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the typed d20, says so in the hint, and sends nothing by it', async () => {
+  it('keeps the typed d20 with its hint and link, says so on its submit, and sends nothing', async () => {
     const t = await open();
     await t.press('Digitar o resultado');
     await t.type(14);
     await t.reading(true);
-    expect(flat(t.el.querySelector('.type__hint'))).toBe(READING);
+    expect(flat(t.el.querySelector('.type__hint'))).toBe('Digite o número do d20 (1 a 20).');
+    expect(flat(t.el.querySelector('.type__back'))).toBe('Rolar ataque');
     expect(t.fields()[0].value).toBe('14');
-    expect(t.off('Confirmar 14')).toBe(true);
-    await t.press('Confirmar 14');
+    expect(t.button('Confirmar')).toBeUndefined();
+    expect(t.off(READING)).toBe(true);
+    await t.press(READING);
     expect(t.rollAttack).not.toHaveBeenCalled();
     await t.reading(false);
-    expect(flat(t.el.querySelector('.type__hint'))).toBe('Digite o número do d20 (1 a 20).');
     await t.press('Confirmar 14');
     expect(t.rollAttack).toHaveBeenCalledTimes(1);
+  });
+
+  it('does the same with the form of two d20', async () => {
+    const t = await open(RollMode.ADVANTAGE);
+    await t.press('Digitar o resultado');
+    await t.type(14);
+    const hint = flat(t.el.querySelector('.type__hint'));
+    await t.reading(true);
+    expect(flat(t.el.querySelector('.type__hint'))).toBe(hint);
+    expect(flat(t.el.querySelector('.type__back'))).toBe('Rolar 2d20 no app');
+    const submit = t.el.querySelector('button[type=submit]')!;
+    expect(flat(submit)).toBe(READING);
+    expect(submit.getAttribute('aria-disabled')).toBe('true');
+    await t.reading(false);
+    expect(flat(submit)).toBe('Confirmar');
   });
 
   it('keeps the asked mode and its reason, and says so for the two d20 too', async () => {

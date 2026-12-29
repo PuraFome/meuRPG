@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { create } from '@bufbuild/protobuf';
+import { Code, ConnectError } from '@connectrpc/connect';
 
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import { CombatantKind, CombatantSide } from '../../../../../gen/meurpg/play/v1/combat_pb';
@@ -149,5 +150,22 @@ describe('ContestSheet: the Inspiração on the initiator’s d20', () => {
       'A Inspiração não mudaria esta rolagem.',
     );
     expect(s.box()!.checked).toBe(false);
+  });
+
+  it('stays ticked as it was sent after a lost answer, though the read says it is spent', async () => {
+    const s = await setupAtRoll();
+    s.api.error = new ConnectError('down', Code.Unavailable);
+    s.box()!.click();
+    s.fixture.detectChanges();
+    s.button('no app')!.click();
+    await s.settle();
+    TestBed.inject(FavorState).holders.set(new Map());
+    s.fixture.detectChanges();
+    expect(s.box()?.checked).toBe(true);
+    s.button('no app')!.click();
+    await s.settle();
+    const [first, again] = s.api.started;
+    expect(again.input.spendFavor).toBe(true);
+    expect(again.key).toBe(first.key);
   });
 });
