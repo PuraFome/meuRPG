@@ -993,11 +993,7 @@ func hashOf(c *combatTx, key *string) *string {
 
 // insertRaw writes an encoded event and returns its ID.
 func insertRaw(ctx context.Context, c *combatTx, kind string, actor, key *string, body []byte) (string, error) {
-	id, err := insertRawAs(ctx, c, kind, actor, c.characterID, key, body)
-	if c.ending != nil && kind != eventDamageDiscarded { // a dropped damage's line has its own undo
-		c.ending.lines = append(c.ending.lines, id)
-	}
-	return id, err
+	return insertRawAs(ctx, c, kind, actor, c.characterID, key, body)
 }
 
 // insertRawAs is insertRaw for an event whose author is not the change's: the user and the character it names.
@@ -1017,6 +1013,9 @@ func insertRawAs(ctx context.Context, c *combatTx, kind string, actor, character
 	})
 	if err != nil {
 		return "", fmt.Errorf("insert session event: %w", err)
+	}
+	if c.ending != nil && kind != eventDamageDiscarded { // a dropped damage's line has its own undo
+		c.ending.lines = append(c.ending.lines, row.ID)
 	}
 	return row.ID, nil
 }

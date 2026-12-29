@@ -78,7 +78,6 @@ func (s *Service) rollRecharge(ctx context.Context, c *combatTx, creatureID stri
 	if err != nil {
 		return fmt.Errorf("roll a Recharge: %w", err)
 	}
-	c.turnFixed = true
 	recharged := a.Usage.RechargedBy(roll.Total)
 	if recharged {
 		if _, err := bumpCreatureSpent(ctx, c.q, creatureID, limitKeyOf(a), -1); err != nil {
