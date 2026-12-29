@@ -2751,6 +2751,10 @@ message AttackOption {
   // 0 for a cantrip, an unarmed strike, a creature's, an NPC's and an opportunity attack.
   // Display only: the server rolls with the numbers already in `attack`.
   int32 magic_bonus = 9;
+  // The attack takes the whole action and none of the turn's attacks, so after it the action is spent. True for
+  // an attack added beside a creature's Multiattack (a table creature's own), false for every other attack, a
+  // cantrip included.
+  bool whole_action = 10;
 }
 
 // PowerAttackOption is a trade of attack roll for damage the character may make on a weapon attack.

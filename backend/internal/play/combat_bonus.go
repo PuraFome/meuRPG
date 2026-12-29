@@ -55,7 +55,7 @@ func attackEconomy(attacker playdb.Combatant, sheet link.Sheet, attack link.Atta
 		return spellAttackEconomy(attacker, attack, last, hasLast)
 	}
 	perAction := max(sheet.AttacksPerAction, 1)
-	castCantrip := hasLast && last.WholeAction() // the action went to a cantrip: no Attack action attacks left
+	castCantrip := hasLast && last.WholeAction() // a whole action (cantrip, added attack): no attacks left
 	turn := turnOfAttacks(attacker, sheet.AttacksReplaced)
 	if !castCantrip && combat.AttacksLeft(perAction, turn) > 0 {
 		return combat.BonusNone, nil
@@ -91,7 +91,7 @@ func errActionUsed() error {
 	return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ACTION_USED, "the action of this turn is used")
 }
 
-// spellAttackEconomy is what a cantrip attack costs: the whole action, whatever the Attack
+// spellAttackEconomy is what a cantrip or an added attack costs: the whole action, whatever the Attack
 // action did; the beams of one cast (Eldritch Blast) are the exception.
 func spellAttackEconomy(attacker playdb.Combatant, attack, last link.Attack, hasLast bool) (combat.BonusKind, error) {
 	switch {

@@ -115,7 +115,8 @@ function economyOf(
     bonusRule: option?.bonusRule,
     bonusAttacksLeft: option?.bonusAttacksLeft,
     beamsLeft: option?.beamsLeft || attack.beams,
-    attacksLeft: economy?.attacksLeft ?? 0,
+    // None after an attack that takes the whole action, whatever the turn had.
+    attacksLeft: option?.wholeAction ? 0 : (economy?.attacksLeft ?? 0),
     attacksPerAction: economy?.attacksPerAction ?? 1,
   };
 }

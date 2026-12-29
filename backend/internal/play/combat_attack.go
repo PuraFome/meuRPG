@@ -1021,8 +1021,8 @@ func (f *attackFlow) spendTurn(ctx context.Context, after *playdb.Combatant) err
 	return nil
 }
 
-// countAttack counts the attack of the Attack action. A cantrip is no attack of the Attack action, but its
-// beams are counted (Eldritch Blast), so a cast makes no more than its beams.
+// countAttack counts the attack of the Attack action. A line that takes the whole action (a cantrip, an added
+// attack) is none of them, but beams are counted (Eldritch Blast), so a cast makes no more than its beams.
 func (f *attackFlow) countAttack(ctx context.Context) error {
 	a := f.attacker
 	if !f.attack.WholeAction() || f.attack.Beams > 1 {

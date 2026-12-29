@@ -32,7 +32,7 @@ const (
 
 // AttackTraits is what the bonus action rules read of an attack.
 type AttackTraits struct {
-	// Spell says it is a cantrip: no bonus action attack goes with it.
+	// Spell says it takes the whole action (a cantrip, an added attack): no bonus action attack goes with it.
 	Spell bool
 	// Melee and Light say it is a light melee weapon.
 	Melee, Light bool

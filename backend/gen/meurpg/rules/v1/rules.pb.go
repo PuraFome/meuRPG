@@ -12362,7 +12362,11 @@ type AttackOption struct {
 	// `attack.magic_bonus`: the part of the attack bonus and the damage that is a counting +N.
 	// 0 for a cantrip, an unarmed strike, a creature's, an NPC's and an opportunity attack.
 	// Display only: the server rolls with the numbers already in `attack`.
-	MagicBonus    int32 `protobuf:"varint,9,opt,name=magic_bonus,json=magicBonus,proto3" json:"magic_bonus,omitempty"`
+	MagicBonus int32 `protobuf:"varint,9,opt,name=magic_bonus,json=magicBonus,proto3" json:"magic_bonus,omitempty"`
+	// The attack takes the whole action and none of the turn's attacks, so after it the action is spent. True for
+	// an attack added beside a creature's Multiattack (a table creature's own), false for every other attack, a
+	// cantrip included.
+	WholeAction   bool `protobuf:"varint,10,opt,name=whole_action,json=wholeAction,proto3" json:"whole_action,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -12458,6 +12462,13 @@ func (x *AttackOption) GetMagicBonus() int32 {
 		return x.MagicBonus
 	}
 	return 0
+}
+
+func (x *AttackOption) GetWholeAction() bool {
+	if x != nil {
+		return x.WholeAction
+	}
+	return false
 }
 
 // PowerAttackOption is a trade of attack roll for damage the character may make on a weapon attack.
@@ -16112,7 +16123,7 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"\tmin_level\x18\x02 \x01(\x05R\bminLevel\x125\n" +
 	"\brecharge\x18\x03 \x01(\x0e2\x19.meurpg.rules.v1.RechargeR\brecharge\x12\x17\n" +
 	"\atext_pt\x18d \x01(\tR\x06textPt\x12$\n" +
-	"\x0etext_master_pt\x18e \x01(\tR\ftextMasterPt\"\xbc\x03\n" +
+	"\x0etext_master_pt\x18e \x01(\tR\ftextMasterPt\"\xdf\x03\n" +
 	"\fAttackOption\x12/\n" +
 	"\x06attack\x18\x01 \x01(\v2\x17.meurpg.rules.v1.AttackR\x06attack\x12\x18\n" +
 	"\aenabled\x18\x02 \x01(\bR\aenabled\x127\n" +
@@ -16125,7 +16136,9 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"beams_left\x18\a \x01(\x05R\tbeamsLeft\x12G\n" +
 	"\rpower_attacks\x18\b \x03(\v2\".meurpg.rules.v1.PowerAttackOptionR\fpowerAttacks\x12\x1f\n" +
 	"\vmagic_bonus\x18\t \x01(\x05R\n" +
-	"magicBonus\"\xbe\x02\n" +
+	"magicBonus\x12!\n" +
+	"\fwhole_action\x18\n" +
+	" \x01(\bR\vwholeAction\"\xbe\x02\n" +
 	"\x11PowerAttackOption\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +

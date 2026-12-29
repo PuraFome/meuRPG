@@ -560,8 +560,8 @@ func (a Attack) WholeAction() bool { return a.Added || a.Spell || a.CastSpellKey
 func (a Attack) IsLineOf(weaponLine string) bool { return weaponLine == cmp.Or(a.WeaponKey, a.Key) }
 
 // CantripLine says an attack line of the turn options is a cantrip's, for the action it takes and for when it
-// may be made: an attack cantrip's, or a cantrip made with a weapon (rules.Attack.WholeAction, as the API
-// says the line). Whether it is rolled as a spell or as a weapon is its Kind.
+// may be made: an attack cantrip's, or a cantrip made with a weapon. An added attack takes the whole action too and
+// is no cantrip (AttackOption.whole_action). Whether it is rolled as a spell or as a weapon is its Kind.
 func CantripLine(a *rulesv1.Attack) bool {
 	return a.GetKind() == rulesv1.AttackKind_ATTACK_KIND_SPELL || a.GetCastSpellKey() != ""
 }
