@@ -151,6 +151,7 @@ func TestTheMastersHandInABeastForm(t *testing.T) {
 func TestUndoOfTheMastersHandOnACharacterGivesEverythingBack(t *testing.T) {
 	t.Parallel()
 	fight := func(t *testing.T, prep func(*armed)) *armed {
+		t.Helper()
 		a := newArmed(t)
 		a.threeAndAGoblin(t)
 		if prep != nil {
