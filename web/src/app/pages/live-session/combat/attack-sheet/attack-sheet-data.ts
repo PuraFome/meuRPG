@@ -106,11 +106,6 @@ function attackFor(req: AttackSheetRequest): FoundAttack | null {
     : findAttack(req.options, req.key, req.thrown);
 }
 
-/** A count with the paid attack back, when the options give one. */
-function counted(left: number | undefined, back: number): number | undefined {
-  return left === undefined ? undefined : left + back;
-}
-
 /**
  * The Extra Attack, beam and bonus-attack counts as they stood before the attack of the sheet: the options' own, with
  * the defaults of a combatant that has no economy. A reopened damage's attack is paid already, so it is counted back.
@@ -123,9 +118,10 @@ function economyOf(
 ) {
   const economy = options?.options?.economy ?? { attacksLeft: 0, attacksPerAction: 1 };
   const back = paid ? 1 : 0;
+  const bonusLeft = option?.bonusAttacksLeft;
   return {
     bonusRule: option?.bonusRule,
-    bonusAttacksLeft: counted(option?.bonusAttacksLeft, back),
+    bonusAttacksLeft: bonusLeft === undefined ? undefined : bonusLeft + back,
     // Opened fresh, no beam left to fire is a new cast's full set.
     beamsLeft: paid ? (option?.beamsLeft ?? 0) + back : option?.beamsLeft || attack.beams,
     attacksLeft: economy.attacksLeft + back,
