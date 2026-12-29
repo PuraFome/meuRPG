@@ -243,6 +243,9 @@ func (s *Service) fireInCombat(ctx context.Context, c *combatTx, trap maplink.Tr
 		if err != nil {
 			return nil, err
 		}
+		if err := noteTrapLasting(ctx, c, prev.Spec.GetEffect(), cc); err != nil {
+			return nil, err
+		}
 		ev.Caught = append(ev.Caught, cc)
 	}
 	if holdFall {

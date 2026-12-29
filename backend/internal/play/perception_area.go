@@ -68,15 +68,11 @@ func (s *Service) playerViewerOf(ctx context.Context, tx pgx.Tx, campaignID, cha
 		}
 		v.userID = chars[0].PlayerUserID
 	}
-	if enc.MapID == nil {
-		return v, nil
+	f, err := s.fogSightIn(ctx, tx, campaignID, enc)
+	if f != nil {
+		v.unseen = f.unseenFor(v.userID, cs)
 	}
-	sight, err := s.fog.CombatSight(ctx, tx, campaignID, *enc.MapID)
-	if err != nil || sight == nil {
-		return v, err
-	}
-	v.unseen = (&fogSight{sight: sight, rev: enc.Revision}).unseenFor(v.userID, cs)
-	return v, nil
+	return v, err
 }
 
 // alsoHidden hides what either of the two hides.

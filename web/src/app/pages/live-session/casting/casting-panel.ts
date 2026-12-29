@@ -92,7 +92,9 @@ export class CastingPanel {
   /** The player's line under "Magias": the cast going on, and the concentration held (or none). */
   protected readonly status = computed(() => {
     const going = this.going()[0];
-    const holding = this.lasting().find((c) => c.concentrating);
+    const holding = this.lasting().find(
+      (c) => c.concentrating && c.casterId === this.characterId(),
+    );
     const first = going ? `Conjurando ${going.spellNamePt}.` : 'Nada sendo conjurado agora.';
     return `${first} Concentração: ${holding ? holding.spellNamePt : 'nenhuma'}.`;
   });

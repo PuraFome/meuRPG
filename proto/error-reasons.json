@@ -375,6 +375,7 @@
             "NOT_ENDED",
             "MOVE_BLOCKED",
             "ENEMY_IN_THE_WAY",
+            "FRIGHTENED",
             "TARGET_COVER_TOTAL",
             "CASTING_TIME_TOO_LONG",
             "SUMMON_CHOICE_INVALID",

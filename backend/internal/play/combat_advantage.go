@@ -190,6 +190,9 @@ type modeFacts struct {
 	down []string
 	// seen is what the attacker and the target of one attack perceive of each other (perceiving).
 	seen sight.Pair
+	// fright is what the attacker sees of what it fears, and fear how the rules read it for this reader.
+	fright fright
+	fear   combat.Fear
 	// sun is the combat's sunlight, off by default (Sunlight Sensitivity and Weakness).
 	sun sunlight
 	// beside is who stands beside whom in a combat without a map: within 5 ft there.
@@ -225,6 +228,7 @@ func (m modeResult) add(src combat.Source) modeResult {
 // attackMode works out the mode of an attack roll. v is the viewer who reads the
 // sources: the facts it does not see count in the mode and are left out of Shown.
 func (f modeFacts) attackMode(attacker, target playdb.Combatant, attackerTraits link.Traits, shape attackShape, ownTurn bool, v combatViewer, names func(string) string) modeResult {
+	f.fear = f.fright.fact(v.sees)
 	truth := f.scene(attacker, target, attackerTraits, shape, ownTurn, nil)
 	out := modeResult{Mode: combat.Resolve(combat.AttackMode(truth).Sources), Sources: combat.AttackMode(truth).Sources, CriticalOnHit: combat.AttackMode(truth).CriticalOnHit}
 	seen := f.scene(attacker, target, attackerTraits, shape, ownTurn, &v)
@@ -277,6 +281,7 @@ func (f modeFacts) scene(attacker, target playdb.Combatant, traits link.Traits, 
 		NoLongRangeDisadvantage:   shape.Weapon && traits.RangedWeaponNoLongRangeDisadvantage,
 		StrengthOrDexterityWeapon: shape.Weapon && shape.physical(),
 	}
+	s.Attacker.Fear = f.fear
 	s.Attacker.Perceived, s.Target.Perceived = f.seen.AttackerPerceived, f.seen.TargetPerceived
 	s.Target = advantage.Down(s.Target, slices.Contains(f.down, target.ID))
 	s.Helped = f.helperOf(attacker, target) != nil
@@ -561,7 +566,7 @@ func (s *Service) turnModes(ctx context.Context, campaignID string, d *encounter
 	see := eyes{hiding: hiding, states: statesOf(d.states), zones: d.zones, theatre: isTheatre(d.enc), board: boardOf(d.enc), fog: sight, all: d.cs}.hazed()
 	return turnModes{
 		pairs: s.pairsOf(ctx, campaignID, see, who, sheet.Senses), who: who, sheet: sheet, viewer: v, names: s.namesFor(ctx, campaignID), ownTurn: actsNow(d.enc, who),
-		facts: modeFacts{cs: d.cs, states: states, theatre: isTheatre(d.enc), sight: sight, hiding: hiding, helps: helps, enc: d.enc, surprised: surprised, down: down, sun: sun, beside: d.beside},
+		facts: modeFacts{fright: see.fright(who, sheet.Senses), cs: d.cs, states: states, theatre: isTheatre(d.enc), sight: sight, hiding: hiding, helps: helps, enc: d.enc, surprised: surprised, down: down, sun: sun, beside: d.beside},
 	}, nil
 }
 

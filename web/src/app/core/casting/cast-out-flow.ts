@@ -283,9 +283,9 @@ const REFUSED_TO_ALL: readonly string[] = [
   NO_WEAPON,
 ];
 
-/** Whether the cast needs a target before it can go: a spell the server applies to someone does. */
+/** Whether the cast needs a target before it can go: a spell the server applies to someone, or refuses with nobody. */
 export function needsTarget(spell: CastingSpell): boolean {
-  return !spell.casterOnly && spell.effect !== CastingEffectKind.NARRATED;
+  return spell.needsTarget || (!spell.casterOnly && spell.effect !== CastingEffectKind.NARRATED);
 }
 
 /** The toggle of a target in the chosen list, held to the rule (a radio replaces; a box list stops at the maximum). */

@@ -54,7 +54,7 @@ func (cm checkMode) pin() *playv1.CheckPin { return checkpin.Of(cm.Sources, cm.h
 
 // pinnedTo is the check with the circumstances kept in place of the ones of now.
 func (cm checkMode) pinnedTo(pin *playv1.CheckPin) checkMode {
-	sources, hidden := checkpin.Sources(pin)
+	sources, hidden := checkpin.Sources(pin, cm.Sources)
 	cm.Sources, cm.Mode, cm.Helps = sources, combat.Resolve(sources), pin.GetHelpIds()
 	cm.hide = alsoHidden(cm.hide, hidden)
 	return cm

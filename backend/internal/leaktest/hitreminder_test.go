@@ -2,6 +2,7 @@ package leaktest
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -45,6 +46,23 @@ func TestTheReminderOfAHitIsTheMasters(t *testing.T) {
 			t.Errorf("%s's stream heard the closing: %v", p.name, heard)
 		}
 	}
+}
+
+// The reminder a failed save against a life drain leaves (#1644), with the number the maximum drops by, is the
+// master's alone, as the card before it.
+func TestTheNumberOfALifeDrainIsTheMasters(t *testing.T) {
+	w := newWorld(t)
+	specter := w.monsterOnTurn("monster:specter", w.secrets.public("specter-name"), false)
+	card := w.hitTorenFor(specter, w.firstAttack(specter), playv1.HitRiderKind_HIT_RIDER_KIND_CREATURE)
+	w.scriptD20(1)
+	if ans := w.applyRider(card.GetId()); !ans.ok() {
+		t.Fatalf("apply the drain: status %d %s", ans.status, ans.body)
+	}
+	offers, text := []byte(`"hitRiders"`), []byte("o dano sofrido")
+	if master := jsonOf(must(w.master.combat.GetEncounter(t.Context(), rq(&playv1.GetEncounterRequest{CampaignId: w.campaign})))); !strings.Contains(master, string(text)) {
+		t.Fatalf("the master reads no number: the rest proves nothing: %s", shorten([]byte(master)))
+	}
+	w.noReminderFor(t, "after the failed save", offers, text)
 }
 
 // noReminderFor fails when a player's reads or the table screen hold the offer or its text.
