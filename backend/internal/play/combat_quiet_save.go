@@ -222,11 +222,16 @@ func (s *Service) hushWindowAnswer(c *combatTx, w playdb.ReactionWindow, got *an
 	campaignID, reactor, vitals := c.session.CampaignID, conv.OrZero(w.ReactorID), got.vitals
 	got.publish = func(ctx context.Context, d *encounterData) {
 		s.publishSaveAnswered(ctx, campaignID, d, true, []string{reactor})
-		s.publishLogChanged(ctx, campaignID, d.enc.ID, false)
+		s.publishLogChanged(ctx, campaignID, d.enc.ID, c.wroteOpenLine())
 		for _, v := range vitals {
 			s.publishVitals(ctx, campaignID, v)
 		}
 	}
+}
+
+// wroteOpenLine says the change wrote a line that is not the master's alone.
+func (c *combatTx) wroteOpenLine() bool {
+	return slices.ContainsFunc(c.lines, func(l actionEvent) bool { return !l.Secret })
 }
 
 // publishSaveAnswered tells the streams of an answered save, and of a damage discarded. Of a quiet one (a window
@@ -332,6 +337,7 @@ func (s *Service) landQuietSaves(ctx context.Context, c *combatTx, m authz.Membe
 		v: c.viewer(m, cs), cs: cs, caster: caster, stood: land.stood(caster), sp: land.Spell, slotLevel: land.Level, abilityKey: land.Ability, terrain: terrain,
 	}
 	c.castID, c.roller, c.lateAnswer = land.CastID, t.Actor, true
+	c.kind = eventLegendarySaveAnswered // what the landing ends is noted for this event's undo
 	f.out.made = actionEvent{Round: c.enc.Round, Secret: true, Actor: t.Actor, Key: t.Key, CastID: land.CastID, CoverUsers: land.CoverUsers, Reaction: got.ev.Reaction}
 	var revealed []string
 	var rolls []actionEvent
@@ -371,7 +377,7 @@ func (f *castFlow) landQuiet(ctx context.Context, land *quietLanding, chosen []s
 		}
 	}
 	if len(f.out.made.Hits) == 0 {
-		return nil, nil
+		return nil, f.s.releaseUnheld(ctx, f.c, f.caster.ID, f.call.spellKey)
 	}
 	// A creature the rule reveals appears before anything here opens a window on it.
 	if revealed, err = f.revealLanded(ctx, f.m, land.Reveal); err != nil {
@@ -387,7 +393,10 @@ func (f *castFlow) landQuiet(ctx context.Context, land *quietLanding, chosen []s
 	}
 	f.c.landClock = landClockOf(f.c.enc, f.cs, land.Round, land.Turn)
 	defer func() { f.c.landClock = nil }()
-	return revealed, f.s.applyLastingSpell(ctx, f.c, f.cs, f.sp, f.slotLevel, f.caster, f.targs, f.abilityKey, &f.out.made)
+	if err := f.s.applyLastingSpell(ctx, f.c, f.cs, f.sp, f.slotLevel, f.caster, f.targs, f.abilityKey, &f.out.made); err != nil {
+		return revealed, err
+	}
+	return revealed, f.s.releaseUnheld(ctx, f.c, f.caster.ID, f.call.spellKey)
 }
 
 // landQuietHit is one creature's kept save: Legendary Resistance when the master chose it, and the damage it leaves.
@@ -445,7 +454,7 @@ func (s *Service) quietPublisher(c *combatTx, ev actionEvent, held, revealed []s
 		} else {
 			s.publishEncounterChangedFor(ctx, campaignID, d, ids...)
 		}
-		s.publishLogChanged(ctx, campaignID, d.enc.ID, len(revealed) > 0 || !ev.Secret)
+		s.publishLogChanged(ctx, campaignID, d.enc.ID, len(revealed) > 0 || !ev.Secret || c.wroteOpenLine())
 		s.publishPushed(ctx, campaignID, d, pushesOf(ev.Hits))
 		for _, vit := range vitals {
 			s.publishVitals(ctx, campaignID, vit)
@@ -696,7 +705,9 @@ func (s *Service) publishAnswerUndone(ctx context.Context, campaignID string, d 
 	} else {
 		s.publishEncounterChanged(ctx, campaignID, d.enc)
 	}
-	s.publishLogChange(ctx, campaignID, d.enc.ID, len(revealed) > 0, true)
+	// The line of a concentration's end that goes back was read by the players, unless its caster is hidden.
+	ended := !answer.Secret && slices.ContainsFunc(answer.EndedConcentrations, func(e endedConcentration) bool { return !allHidden(d.cs, []string{e.Combatant}) })
+	s.publishLogChange(ctx, campaignID, d.enc.ID, len(revealed) > 0 || ended, true)
 	if !answer.Secret && len(revealed) == 0 {
 		for _, u := range answer.SeenBy {
 			s.sayOf(ctx)(campaignID, live.Event{Audience: live.Audience{UserID: u}, Message: combatLogChangedMessage(d.enc.ID, false)})

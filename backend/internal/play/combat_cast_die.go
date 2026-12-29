@@ -22,7 +22,7 @@ func dieParts(dies []link.Die, castID string) []partRecord {
 	var out []partRecord
 	for _, d := range dies {
 		out = append(out, partRecord{
-			Key: combat.ExtraCastDie + d.Key, Label: d.NamePT, Kind: partAuto, Count: clamp32(d.Count, 0, 100), Sides: clamp32(d.Sides, 0, 100),
+			Key: combat.ExtraCastDie + d.Key, Label: d.NamePT, Kind: partAuto, Count: clamp32(d.Count, 0, 100), Sides: clamp32(d.Sides, 0, 100), Flat: clamp32(d.Flat, 0, extraDamageMax),
 			DamageType: d.DamageType, Source: d.Key, Cast: castID, Selected: true, Available: true,
 		})
 	}

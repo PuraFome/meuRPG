@@ -18,7 +18,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
-// A concentration outlives its combat (SRD 5.1, "Duration"): each character, NPCs included, that still concentrates on a
+// A concentration outlives its combat (SRD 5.1, "Duration"): each character or single NPC (keepersOf) that still concentrates on a
 // spell when the combat ends has a live cast in spell_casts, with the id of the cast (the group of what it left on the
 // characters), the time it has left and the players who read the caster there (read_by). The areas stay with the combat.
 
@@ -101,7 +101,7 @@ func concentrationCastOf(ev actionEvent) lingering.Cast {
 	return cast
 }
 
-// keptCopy is the concentration one combatant of a character holds as its combat ends.
+// keptCopy is the concentration one combatant holds as its combat ends.
 type keptCopy struct {
 	lingering.Copy
 	cb   playdb.Combatant
@@ -110,10 +110,13 @@ type keptCopy struct {
 	det  *rules.SpellDetails
 }
 
-// keepConcentrations runs when a combat ends, after endCarriedCasts. A combat-only character (a bestiary monster) is like
-// a creature: no cast is kept for it.
+// keepConcentrations runs when a combat ends, after endCarriedCasts. Who keeps no effects (keepersOf) keeps no cast.
 func (s *Service) keepConcentrations(ctx context.Context, c *combatTx, cs []playdb.Combatant, holders []lingering.Holder) error {
 	chars, err := s.combatCharacters(ctx, c, cs)
+	if err != nil {
+		return err
+	}
+	keeps, err := s.keepersOf(ctx, c, cs, nil)
 	if err != nil {
 		return err
 	}
@@ -121,26 +124,20 @@ func (s *Service) keepConcentrations(ctx context.Context, c *combatTx, cs []play
 	if err != nil {
 		return err
 	}
-	byChar, order := map[string][]keptCopy{}, []string{}
-	for _, cb := range cs {
+	for _, cb := range keeps {
 		key := conv.OrZero(cb.ConcentrationSpell)
-		if key == "" || key == concentrationReadied || !backedByCharacter(cb) || cb.Defeated || chars[cb.CharacterID].CombatOnly {
+		if key == "" || key == concentrationReadied || cb.Defeated {
 			continue
 		}
 		k, known, err := s.keptCopyOf(ctx, c, cb, holders, casts[[2]string{cb.ID, key}], casts[[2]string{cb.ID, ""}].Round)
+		switch {
+		case err != nil || !known:
+		case k.Carried:
+			err = s.shortenCarried(ctx, c, k.held, k.Time)
+		default:
+			err = s.insertKeptCast(ctx, c, cs, chars, k)
+		}
 		if err != nil {
-			return err
-		}
-		if !known {
-			continue
-		}
-		if byChar[cb.CharacterID] == nil {
-			order = append(order, cb.CharacterID)
-		}
-		byChar[cb.CharacterID] = append(byChar[cb.CharacterID], k)
-	}
-	for _, id := range order {
-		if err := s.keepOneOf(ctx, c, cs, chars, byChar[id]); err != nil {
 			return err
 		}
 	}
@@ -190,32 +187,15 @@ func (s *Service) keptCopyOf(ctx context.Context, c *combatTx, cb playdb.Combata
 	return k, true, nil
 }
 
-// keepOneOf leaves the character with one concentration cast, that of its copy with the most time left. What the other
-// copies held ends with the combat.
-func (s *Service) keepOneOf(ctx context.Context, c *combatTx, cs []playdb.Combatant, chars map[string]link.Character, copies []keptCopy) error {
-	times := make([]lingering.Time, len(copies))
-	for i, k := range copies {
-		times[i] = k.Time
+// holdTogether puts what the caster's concentration on the spell left on the characters under the cast that keeps it,
+// so that they end together.
+func holdTogether(ctx context.Context, c *combatTx, castID, casterID, spellKey string) error {
+	if err := c.q.GroupConcentrationEffects(ctx, playdb.GroupConcentrationEffectsParams{
+		GroupID: castID, CampaignID: c.session.CampaignID, CasterID: casterID, SourceKey: spellKey,
+	}); err != nil {
+		return fmt.Errorf("group the effects of a concentration: %w", err)
 	}
-	win := copies[lingering.Longest(times)]
-	for _, k := range copies {
-		if k.ID == win.ID || (win.Carried && k.ID == win.held.ID) {
-			continue
-		}
-		if err := s.endKeptEffects(ctx, c, k.ID); err != nil {
-			return err
-		}
-	}
-	if win.Carried {
-		return s.shortenCarried(ctx, c, win.held, win.Time)
-	}
-	if held := win.held; held.ID != "" { // cast again: the old row closes; the creatures it would dismiss are the new cast's
-		held.Concentrating = false
-		if _, _, _, err := s.closeCast(ctx, c, held, castEnded, endConcentration); err != nil {
-			return err
-		}
-	}
-	return s.insertKeptCast(ctx, c, cs, chars, win)
+	return nil
 }
 
 // shortenCarried gives a cast carried through the combat the time it has left, or ends it with none.
@@ -226,8 +206,9 @@ func (s *Service) shortenCarried(ctx context.Context, c *combatTx, held playdb.S
 	case left.Over:
 		_, _, _, err := s.closeCast(ctx, c, held, castEnded, endConcentration)
 		return err
-	case left.Seconds == nil:
-		return nil
+	}
+	if err := holdTogether(ctx, c, held.ID, held.CasterID, held.SpellKey); err != nil || left.Seconds == nil {
+		return err
 	}
 	if err := c.q.SetSpellCastDuration(ctx, playdb.SetSpellCastDurationParams{ID: held.ID, DurationSeconds: left.Seconds}); err != nil {
 		return fmt.Errorf("set the time the cast has left: %w", err)
@@ -236,16 +217,27 @@ func (s *Service) shortenCarried(ctx context.Context, c *combatTx, held playdb.S
 }
 
 // insertKeptCast writes the row of a cast made in the combat; with no time left there is none, and all it held goes.
+// The character's cast from before closes.
 func (s *Service) insertKeptCast(ctx context.Context, c *combatTx, cs []playdb.Combatant, chars map[string]link.Character, k keptCopy) error {
+	id, err := freeCastID(ctx, c, k.ID)
+	if err != nil {
+		return err
+	}
+	if held := k.held; held.ID != "" {
+		held.Concentrating = false // the creatures it would dismiss are the new cast's
+		if _, _, _, err := s.closeCast(ctx, c, held, castEnded, endConcentration); err != nil {
+			return err
+		}
+	}
+	// After the old cast closed: what it held ends with it, never moves to the new one.
+	if err := holdTogether(ctx, c, id, k.cb.CharacterID, *k.cb.ConcentrationSpell); err != nil {
+		return err
+	}
 	if k.Time.Over {
-		if err := s.endKeptEffects(ctx, c, k.ID); err != nil {
+		if err := s.endKeptEffects(ctx, c, id); err != nil {
 			return err
 		}
 		_, err := s.dismissConcentrationCreatures(ctx, c, k.cb.CharacterID)
-		return err
-	}
-	id, err := freeCastID(ctx, c, k.ID)
-	if err != nil {
 		return err
 	}
 	players, err := s.campaigns.PlayerIDs(ctx, c.tx, c.session.CampaignID)

@@ -510,6 +510,8 @@ type conditionSource struct {
 	// combatant's turn.
 	EndsCombatantID string `json:"ends_combatant_id,omitempty"`
 	EndsPhase       string `json:"ends_phase,omitempty"`
+	// Lasts says the condition outlives the fight (combat_condition_lasting.go).
+	Lasts bool `json:"lasts,omitempty"`
 }
 
 func readConditionSources(raw []byte) []conditionSource {
@@ -536,26 +538,19 @@ func (s *Service) endConditionSources(ctx context.Context, c *combatTx, ends fun
 		return err
 	}
 	for _, who := range cs {
-		sources := readConditionSources(who.ConditionSources)
-		if len(sources) == 0 {
-			continue
-		}
-		var keep []conditionSource
 		var ended []string
-		changed := false
-		for _, src := range sources {
+		keep := slices.DeleteFunc(readConditionSources(who.ConditionSources), func(src conditionSource) bool {
 			if !ends(src) {
-				keep = append(keep, src)
-				continue
+				return false
 			}
-			changed = true
 			ended = append(ended, src.Condition)
-		}
-		if !changed {
+			return true
+		})
+		if len(ended) == 0 {
 			continue
 		}
-		if err := c.q.SetCombatantConditionSources(ctx, playdb.SetCombatantConditionSourcesParams{ID: who.ID, ConditionSources: mustJSON(append([]conditionSource{}, keep...))}); err != nil {
-			return fmt.Errorf("end the condition's source: %w", err)
+		if err := setConditionSources(ctx, c, &who, keep); err != nil {
+			return err
 		}
 		if err := writeConditions(ctx, c, &who, conditions.Drop(who.Conditions, who.EffectConditions, ended), nil, ended); err != nil {
 			return err
@@ -616,7 +611,7 @@ func (s *Service) afterDamageTaken(ctx context.Context, c *combatTx, target play
 }
 
 // afterConditionsSet runs when the master set a combatant's conditions: a barbarian made
-// unconscious stops raging, and a condition that left has no source any more.
+// unconscious stops raging.
 func (s *Service) afterConditionsSet(ctx context.Context, c *combatTx, target playdb.Combatant, conditions []string) error {
 	if slices.Contains(conditions, "condition:unconscious") {
 		if err := s.endRage(ctx, c, target, "unconscious"); err != nil {
@@ -625,31 +620,19 @@ func (s *Service) afterConditionsSet(ctx context.Context, c *combatTx, target pl
 	}
 	now := target
 	now.Conditions = conditions
-	if err := s.dropStatesIfIncapacitated(ctx, c, now); err != nil {
-		return err
-	}
-	sources := readConditionSources(target.ConditionSources)
-	if len(sources) == 0 {
-		return nil
-	}
-	kept := slices.DeleteFunc(slices.Clone(sources), func(cs conditionSource) bool { return !slices.Contains(conditions, cs.Condition) })
-	if len(kept) == len(sources) {
-		return nil
-	}
-	if err := c.q.SetCombatantConditionSources(ctx, playdb.SetCombatantConditionSourcesParams{ID: target.ID, ConditionSources: mustJSON(append([]conditionSource{}, kept...))}); err != nil {
-		return fmt.Errorf("drop the source of a condition: %w", err)
-	}
-	return nil
+	return s.dropStatesIfIncapacitated(ctx, c, now)
 }
 
 // conditionSourcesFor says where the conditions of a combatant that come from something
-// come from and when they end, written for the viewer: a source it does not see is left out.
+// come from and when they end: a source out of the fight or unseen is left out, and decorateConditions drops unread conditions.
 func conditionSourcesFor(who playdb.Combatant, cs []playdb.Combatant, v combatViewer, names func(string) string) []*playv1.ConditionSource {
 	var out []*playv1.ConditionSource
+	seen := slices.DeleteFunc(slices.Clone(cs), func(o playdb.Combatant) bool { return !v.sees(o) })
 	for _, src := range readConditionSources(who.ConditionSources) {
-		source, _ := combatantByID(cs, src.SourceID)
-		if source.ID != "" && !v.sees(source) {
-			continue // what a player does not see never explains a condition (RN-10)
+		source, there := combatantByID(seen, src.SourceID)
+		if src.Lasts || src.SourceID != "" && !there {
+			// A note for the end of the fight explains nothing in it, and what a player does not see never explains a condition (RN-10).
+			continue
 		}
 		item := &playv1.ConditionSource{
 			ConditionKey: src.Condition, SourceId: src.SourceID, SourceLabel: source.Label, EndsCombatantId: src.EndsCombatantID,
@@ -664,7 +647,7 @@ func conditionSourcesFor(who playdb.Combatant, cs []playdb.Combatant, v combatVi
 		if source.Label != "" {
 			item.TextPt += " (" + source.Label + ")"
 		}
-		if ends, ok := combatantByID(cs, src.EndsCombatantID); ok && v.sees(ends) {
+		if ends, ok := combatantByID(seen, src.EndsCombatantID); ok {
 			when := "até o fim da vez de "
 			if src.EndsPhase == "start_of_turn" {
 				when = "até o começo da vez de "

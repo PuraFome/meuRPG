@@ -15,7 +15,9 @@ import { dcLabel } from '../../../../core/format/save-dc';
  */
 export class CreatureRiderFacts {
   private readonly creatures: CreaturesClient;
-  private readonly abilities = signal<ReadonlyMap<string, string>>(new Map());
+  private readonly saves = signal<ReadonlyMap<string, { ability: string; damage: boolean }>>(
+    new Map(),
+  );
   private readonly texts = signal<
     ReadonlyMap<string, { text: string; maxSize: string; restrains: boolean }>
   >(new Map());
@@ -42,7 +44,7 @@ export class CreatureRiderFacts {
         (block) => {
           this.error.set('');
           const action = block?.actions.find((a) => a.key === o.actionKey);
-          const ability = action?.save?.ability;
+          const save = action?.save;
           const hold = action?.hitCondition;
           if (action && (action.text || hold)) {
             this.texts.update((m) =>
@@ -53,8 +55,10 @@ export class CreatureRiderFacts {
               }),
             );
           }
-          if (ability !== undefined && ability !== Ability.UNSPECIFIED) {
-            this.abilities.update((m) => new Map(m).set(o.id, abilityName(ability)));
+          if (save) {
+            const ability = save.ability === Ability.UNSPECIFIED ? '' : abilityName(save.ability);
+            const damage = save.damage.length > 0;
+            this.saves.update((m) => new Map(m).set(o.id, { ability, damage }));
           }
         },
         (err: unknown) => {
@@ -74,11 +78,10 @@ export class CreatureRiderFacts {
         : '';
       return `Agarrar (CD de fuga ${o.escapeDc})${condition}`;
     }
-    const detail = [dcLabel(o.saveDc), this.abilities().get(o.id) ?? ''].filter(Boolean).join(', ');
-    const fail = o.conditionNamePt
-      ? `. Se falhar: ${o.conditionNamePt}`
-      : '. Se falhar: dano extra';
-    return `Pedir teste de resistência de ${target}${detail ? ` (${detail})` : ''}${fail}`;
+    const save = this.saves().get(o.id);
+    const detail = [dcLabel(o.saveDc), save?.ability].filter(Boolean).join(', ');
+    const fail = o.conditionNamePt || o.effectTextPt || (save?.damage ? 'dano extra' : '');
+    return `Pedir teste de resistência de ${target}${detail ? ` (${detail})` : ''}${fail ? `. Se falhar: ${fail}` : ''}`;
   }
 
   /** The SRD's text of the action, the master's reminder of the exceptions the plan does not hold (the creature types, the sizes). */

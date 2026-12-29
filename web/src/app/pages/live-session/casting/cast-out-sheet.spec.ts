@@ -670,6 +670,28 @@ describe('CastOutSheet (MR-048)', () => {
     );
   });
 
+  it('waits for somebody when the spell says it needs a target', async () => {
+    const haste = castingSpell('spell:haste', 'Velocidade', 1, {
+      needsTarget: true,
+      maxTargets: 1,
+    });
+    const levitate = castingSpell('spell:levitate', 'Levitação', 1, { maxTargets: 1 });
+    const { el, click } = await setup(withSpells(haste, levitate));
+    const off = () => el.querySelector('.actions .cast')!.getAttribute('aria-disabled');
+    await click('label.row', 'Velocidade');
+    expect(plain(el.querySelector('.missing')?.textContent)).toContain(
+      'Escolha em quem a magia age.',
+    );
+    expect(off()).toBe('true');
+    await click('label.row', 'Toren');
+    expect(el.querySelector('.missing')).toBeNull();
+    expect(off()).not.toBe('true');
+    await click('button', 'Outra magia');
+    await click('label.row', 'Levitação');
+    expect(el.querySelector('.missing')).toBeNull();
+    expect(off()).not.toBe('true');
+  });
+
   it('turns a spell off in the list when there is neither a slot nor a ritual for it', async () => {
     const spent = castingSpell('spell:shield', 'Escudo', 1, { canCast: false, slots: [] });
     const { el } = await setup(withSpells(spent, alarm));

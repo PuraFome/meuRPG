@@ -164,7 +164,7 @@ func (ev *effectViewer) decorate(p *playv1.Combatant, c playdb.Combatant) {
 	}
 }
 
-// decorateConditions leaves on the combatant only the conditions the viewer may read.
+// decorateConditions leaves on the combatant only the conditions the viewer may read, and the sources of those.
 func (ev *effectViewer) decorateConditions(p *playv1.Combatant, c playdb.Combatant) {
 	p.Conditions, p.ConditionNamesPt = nil, nil
 	for _, k := range conditions.Listed(c.Conditions) {
@@ -173,6 +173,7 @@ func (ev *effectViewer) decorateConditions(p *playv1.Combatant, c playdb.Combata
 			p.ConditionNamesPt = append(p.ConditionNamesPt, ev.names(k))
 		}
 	}
+	p.ConditionSources = slices.DeleteFunc(p.ConditionSources, func(cs *playv1.ConditionSource) bool { return !slices.Contains(p.Conditions, cs.ConditionKey) })
 }
 
 // decorateCard puts the card of an effect on its combatant: for the master, its own player and casterReads.

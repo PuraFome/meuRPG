@@ -116,6 +116,17 @@ export function creatureRefusal(err: unknown, creature: Combatant | null | undef
   }
 }
 
+/** A frightened creature's refused walk or jump, naming who is frightened and the source the server sent; `''` for any other error. */
+export function fearRefusal(err: unknown, e: Encounter | null): string {
+  const blocked = encounterBlocked(err);
+  if (blocked?.reason !== EncounterBlockedReason.FRIGHTENED) {
+    return '';
+  }
+  const [source, who] = blocked.combatantIds.map((id) => e?.combatants.find((c) => c.id === id));
+  const subject = who && !who.mine ? theCreature(who) : 'Você';
+  return `${subject} está amedrontado: não pode se aproximar de ${source?.label ?? 'quem o assusta'}.`;
+}
+
 /** `creatureRefusal` as a call's refusal words, for whoever of the combat has this id. */
 export const creatureRefusalFor =
   (e: Encounter | null | undefined, id: string | undefined) =>

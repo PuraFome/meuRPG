@@ -862,7 +862,7 @@ func (s *Service) openDarts(ctx context.Context, c *combatTx, cs []playdb.Combat
 		return err
 	}
 	hit.Pending = p.ID
-	return nil
+	return addCastDies(ctx, c, p.ID, sp.Name, dmg, sp.Dies)
 }
 
 // openSpellPending opens a damage or a heal of a spell for a target, in the

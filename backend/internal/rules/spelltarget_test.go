@@ -401,3 +401,30 @@ func TestAidTakesThreeCreatures(t *testing.T) {
 		}
 	}
 }
+
+// TestSRDSpellsForAWillingCreature: the spells that help whoever takes them wait for somebody; a saving throw, a
+// creature or an object, or the caster with others does not.
+func TestSRDSpellsForAWillingCreature(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	for key, want := range map[string]bool{
+		"spell:haste": true, "spell:fly": true, "spell:bless": true, "spell:water-breathing": true, "spell:longstrider": true,
+		"spell:levitate": false, "spell:enlarge-reduce": false, "spell:dispel-magic": false, "spell:hold-person": false,
+		"spell:web": false, "spell:nondetection": false, "spell:word-of-recall": false, "spell:fire-bolt": false,
+		// A spell that touches a creature helps it, unless the creature is dead or the touch is on an object too.
+		"spell:death-ward": true, "spell:jump": true, "spell:tongues": true, "spell:lesser-restoration": true,
+		"spell:greater-restoration": true, "spell:protection-from-poison": true, "spell:regenerate": true,
+		"spell:spare-the-dying": true, "spell:raise-dead": false, "spell:revivify": false, "spell:resurrection": false,
+		"spell:true-resurrection": false, "spell:reincarnate": false, "spell:gentle-repose": false,
+		"spell:speak-with-dead": false, "spell:identify": false, "spell:arcane-lock": false, "spell:remove-curse": false,
+	} {
+		d, ok := c.SpellDetails(key)
+		if !ok {
+			t.Errorf("%s is not in the content", key)
+			continue
+		}
+		if got := c.ForAWillingCreature(d); got != want {
+			t.Errorf("ForAWillingCreature(%s) = %v, want %v", key, got, want)
+		}
+	}
+}

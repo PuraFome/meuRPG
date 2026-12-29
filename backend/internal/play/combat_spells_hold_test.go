@@ -55,7 +55,7 @@ func newHoldParty(t *testing.T) *armed {
 	return newArmedWith(t, func(a *armed) {
 		a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:fighter", "race:human", 5,
 			&rulesv1.AbilityScores{Strength: 16, Dexterity: 13, Constitution: 14, Intelligence: 10, Wisdom: 10, Charisma: 8}, []string{battleaxe}, nil)
-		spells := []string{blindnessSpell, fearSpell, hypnoticSpell, slowSpell, enfeebleSpell, holdPerson, charmPersonSpell, burningHands}
+		spells := []string{blindnessSpell, fearSpell, hypnoticSpell, slowSpell, enfeebleSpell, holdPerson, charmPersonSpell, burningHands, suggestionSpell}
 		a.pens = a.ana.caster(t, a.campaignID, "Pensantus", "class:wizard", "race:human", 9,
 			&rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 12, Intelligence: 16, Wisdom: 10, Charisma: 8}, nil, []string{fireBolt}, spells, spells)
 		a.bri = a.bia.caster(t, a.campaignID, "Brisa", "class:druid", "race:human", 5,

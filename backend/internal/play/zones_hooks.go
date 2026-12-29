@@ -109,13 +109,9 @@ func (s *Service) releaseLeavers(ctx context.Context, c *combatTx) error {
 
 // releaseFrom is releaseLeavers for one area.
 func (s *Service) releaseFrom(ctx context.Context, c *combatTx, z *zone) error {
-	cs, err := listCombatants(ctx, c)
+	cs, rows, err := listWithEffects(ctx, c)
 	if err != nil {
 		return err
-	}
-	rows, err := c.q.ListLastingEffects(ctx, c.enc.ID)
-	if err != nil {
-		return fmt.Errorf("list the effects: %w", err)
 	}
 	before := len(c.reactionNotes)
 	out := slices.DeleteFunc(slices.Clone(cs), func(who playdb.Combatant) bool { return z.inside(cs, who) })
