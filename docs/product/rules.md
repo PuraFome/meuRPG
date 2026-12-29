@@ -834,6 +834,11 @@ A reaction its hit already asked (Shield) is still answered. One asked at the ro
 The master's undo gives the concentration and the same creatures back.
 A caster that becomes incapacitated loses the concentration, whatever gave the condition: the master, a spell, a creature, a trap or an effect (SRD 5.1).
 A spell, a creature or a trap gives nothing to a creature immune to the condition, which keeps concentrating; the conditions the master marks read only the immunity an effect gives (Heroism, against Frightened), and an effect the master adds, or one given outside a combat, reads none.
+A frightened creature has disadvantage on attacks and ability checks, contests among them, only while a source of its fear is in sight (SRD 5.1).
+Blinded, a source it cannot see and a hider it has not noticed are out of sight, with or without a map; on a map, so are walls, darkness and clouds. A source that fell or left the fight counts no longer.
+With no source kept (a condition the master marks by hand) the disadvantage holds, and so it does outside a combat.
+A player's walk or jump that would end nearer to a source the creature sees is refused: the squares are still offered and the move is refused. The master moves anyone, and a push or a drag is never refused.
+The roll names the source to whoever sees it ("Amedrontado por Múmia"); a source they do not see reads "Outra fonte".
 In a combat, where the change that gave the condition has an undo (the conditions the master marks, a spell, a trap), undoing it brings the concentration back with its effects, areas, creatures and Hunter's Mark; a change with no undo (an effect the master adds, a creature's rider used on a hit) brings nothing back.
 Outside a combat, the master or a spell that incapacitates a character ends the cast it concentrates on, a casting that takes time fails, and taking the condition off brings nothing back.
 
