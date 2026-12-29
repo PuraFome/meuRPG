@@ -11,7 +11,7 @@ import (
 )
 
 // The master's "Desfazer" of a turn's end. What the end and the next start wrote in the combatants, in their states and in the
-// encounter comes back. A write anywhere else (combatTx.turnFixed, the vitals in told) leaves the event without its mark.
+// encounter comes back. A write it does not give back (combatTx.turnFixed, told past toldBack) leaves the event without its mark.
 
 // turnEnding is the turn as EndTurn found it, with the events the end writes before its own.
 type turnEnding struct {
