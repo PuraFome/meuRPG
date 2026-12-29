@@ -152,6 +152,7 @@ type claimBack struct {
 // castHit is what a cast did to one target.
 type castHit struct {
 	Target string `json:"target_id"`
+	Feared string `json:"feared,omitempty"` // the source of fear the hit added, for its undo
 	Darts  int32  `json:"darts,omitempty"`
 	// A spell attack: the d20, the bonus, the total and the outcome.
 	Outcome  string      `json:"outcome,omitempty"`
@@ -161,8 +162,7 @@ type castHit struct {
 	Extra    []effectDie `json:"extra,omitempty"`
 	Physical bool        `json:"physical,omitempty"`
 	Save     *saveRoll   `json:"save,omitempty"`
-	// countedRoll is the number the spell attack's d20 counted as when a minimum raised it.
-	// D20 is the face as it came up.
+	// countedRoll is the number the spell attack's d20 counted as when a minimum raised it (D20 stays the face).
 	countedRoll
 	// Pushed is the forced move a failed save made (combat_forced.go): nil when the target
 	// stayed where it was.

@@ -23,10 +23,10 @@ func writeConditions(ctx context.Context, c *combatTx, who *playdb.Combatant, li
 	}
 	had := who.Conditions
 	who.Conditions, who.OwnConditions = list, own
-	// A condition that left has no source any more. The note that it lasts (RN-39) stays, so that an undo brings both
-	// back, until the condition is given afresh.
+	// The source of a condition that left, and the note that it lasts (RN-39), stay, so that an undo brings them back
+	// with it, until the condition is given afresh. Who reads a source skips the ones of an absent condition.
 	kept := slices.DeleteFunc(readConditionSources(who.ConditionSources), func(cs conditionSource) bool {
-		if cs.Lasts {
+		if cs.Lasts || cs.SourceID != "" {
 			return slices.Contains(given, cs.Condition) && !slices.Contains(had, cs.Condition)
 		}
 		return !slices.Contains(list, cs.Condition)

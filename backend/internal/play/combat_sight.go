@@ -1,6 +1,7 @@
 package play
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -265,7 +266,9 @@ func (s *Service) checkFear(ctx context.Context, tx pgx.Tx, q *playdb.Queries, c
 		return combat.Fear{}, err
 	}
 	e, err := readEyes(ctx, q, enc, fog)
-	return e.fright(who, senses).fact(func(src playdb.Combatant) bool { return e.knows(who, src) }), err
+	// Who reads the name is the player who plays the combatant, a character or a creature of theirs (RN-10).
+	v, errReader := s.playerViewerOf(ctx, tx, campaignID, who.CharacterID, enc, e.all, who)
+	return e.fright(who, senses).fact(v.sees), cmp.Or(err, errReader)
 }
 
 // planUnlessFeared plans a player's walk or jump, and refuses one that ends nearer to a source of the mover's fear than
