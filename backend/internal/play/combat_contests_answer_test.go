@@ -759,7 +759,7 @@ func TestContestRollNotesNameEveryCircumstanceBehindTheMode(t *testing.T) {
 
 	// Advantage from the effect, disadvantage from two conditions: they cancel, the check is normal,
 	// and the option and the roll say each one.
-	wantNotes := []string{"effect:Efeito ativo", "poisoned:Envenenado", "frightened:Amedrontado"}
+	wantNotes := []string{"effect:Efeito ativo", "poisoned:Envenenado", "frightened:Amedrontado: desvantagem; a fonte do medo não está registrada"}
 	opt := grappleOption(a.mustOptions(t, a.caio, c.refresh(t), "Toren"), playv1.ContestAttackOptionKind_CONTEST_ATTACK_OPTION_KIND_GRAPPLE).GetRollOption()
 	if got := notesOf(opt.GetNotes()); !slices.Equal(got, wantNotes) || opt.GetMode() != playv1.RollModeKind_ROLL_MODE_KIND_NORMAL {
 		t.Errorf("the option reads notes %v in mode %v, want %v and normal", got, opt.GetMode(), wantNotes)

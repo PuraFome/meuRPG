@@ -178,6 +178,7 @@ type Source struct {
 	// Against is, for SourceTaggedSave, the kind of source the advantage holds against (an Against* constant); for a
 	// SourcePerceptionIn*, the source a player reads in its place, "" when they read this one (ForPlayer).
 	Against string
+	Fear    Fear // for the frightened sources, what is known of who frightens
 }
 
 // Resolve is the mode the sources make together: any number of one side and
@@ -263,6 +264,8 @@ func (m RollMode) Pick(faces []int) int {
 type Creature struct {
 	// Conditions are the condition keys ("condition:prone") it carries.
 	Conditions []string
+	// Fear is what it sees of the source of its fear, read only while it is frightened.
+	Fear Fear
 	// Dodging says it took the Dodge action and the effect has not ended.
 	Dodging bool
 	// Reckless says the barbarian attacked recklessly this turn.
@@ -485,9 +488,7 @@ var targetConditionSources = []conditionSource{
 
 // AttackMode lists the circumstances of an attack roll (SRD 5.1, Conditions,
 // "Dodge", Barbarian "Reckless Attack", Monsters "Pack Tactics", "Unseen Attackers
-// and Targets", "Ranged Attacks", the spell Vicious Mockery). The app does not keep
-// who a Frightened creature fears, so Frightened always counts as the source being in
-// sight.
+// and Targets", "Ranged Attacks", the spell Vicious Mockery).
 func AttackMode(s AttackScene) AttackModeResult {
 	within, known := s.withinFive()
 	var out AttackModeResult
@@ -558,7 +559,7 @@ func conditionSources(s AttackScene) []Source {
 			out = append(out, Source{Kind: SourceOutlinedTarget, Effect: ModeAdvantage})
 		}
 	}
-	return out
+	return withFear(out, s.Attacker)
 }
 
 // proneTargetSources is the source of a prone target, when the distance is
@@ -691,9 +692,9 @@ func SaveMode(s SaveScene) []Source {
 	rs = append(rs, sourceRule{!s.Check && s.TypeMode != ModeNormal, SourceTargetCreatureType, s.TypeMode, s.CreatureType})
 	rs = append(rs, sourceRule{!s.Check && s.FightingCaster, SourceFightingCaster, ModeAdvantage, ""})
 	out := append(appendRules(nil, rs), taggedSaveSources(s)...)
-	return appendRules(out, []sourceRule{
+	return withFear(appendRules(out, []sourceRule{
 		{!s.Check && s.KeepsConcentration && s.Creature.ConcentrationAdvantage, SourceConcentrationAdvantage, ModeAdvantage, ""},
-	})
+	}), s.Creature)
 }
 
 // ArmorSpoilsAbility says armor without proficiency spoils a roll made with the ability: only Strength

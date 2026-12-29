@@ -408,6 +408,8 @@ message CastingSpell {
   // cast at. Not empty means that the cast needs a `weapon_key`; a target with no weapon it may take,
   // and for a player an NPC, is out in `reach` with its reason. Empty for any other spell.
   repeated WeaponBonusAtSlot weapon_bonuses = 25;
+  // Whether the spell waits for somebody chosen: a cast of it with nobody is refused. Of the spell, not of the table.
+  bool needs_target = 26;
 }
 
 // CastingDice is the dice a cast rolls at one level, "3d8".

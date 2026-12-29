@@ -32,6 +32,12 @@ func commandedWorld(t *testing.T) (w *world, creatureID string) {
 // commandedWorldWith is commandedWorld with these own attacks of the creature.
 func commandedWorldWith(t *testing.T, attacks ...*rulesv1.TableCreatureAttack) (w *world, creatureID string) {
 	t.Helper()
+	return commandedWorldIn(t, playv1.EncounterMode_ENCOUNTER_MODE_THEATRE, func(*world) {}, attacks...)
+}
+
+// commandedWorldIn is commandedWorldWith with a combat of this mode, on what setUp puts up in the session.
+func commandedWorldIn(t *testing.T, mode playv1.EncounterMode, setUp func(*world), attacks ...*rulesv1.TableCreatureAttack) (w *world, creatureID string) {
+	t.Helper()
 	w = &world{stack: newStack(t), secrets: newSecrets(), pts: map[string]*mapsv1.MapPoint{}, puzzles: map[string]*playv1.Puzzle{}, notes: map[string]string{}}
 	w.buildPeople()
 	ctx := t.Context()
@@ -74,9 +80,10 @@ func commandedWorldWith(t *testing.T, attacks ...*rulesv1.TableCreatureAttack) (
 		CampaignId: w.campaign, CharacterId: w.pens.GetId(), SpellKey: opts[0].GetSpellKey(), GrantedBy: opts[0].GetGrantedBy(), IdempotencyKey: newKey(),
 		Summon: &playv1.SummonChoice{CreatureKeys: []string{entry.GetKey()}},
 	})))
+	setUp(w)
 	foe, _ := w.npc("commanded-foe", &charactersv1.BasicSheet{HitPointsMax: 40, ArmorClass: 12, SpeedFt: 30})
 	e := must(m.combat.StartEncounter(ctx, rq(&playv1.StartEncounterRequest{
-		CampaignId: w.campaign, IdempotencyKey: newKey(), Name: "Ponte", Mode: playv1.EncounterMode_ENCOUNTER_MODE_THEATRE,
+		CampaignId: w.campaign, IdempotencyKey: newKey(), Name: "Ponte", Mode: mode,
 		Participants: []*playv1.Participant{{CharacterId: foe.GetId()}},
 	}))).GetEncounter()
 	for label, face := range map[string]int32{"Pensantus": 18, "Toren": 5} {

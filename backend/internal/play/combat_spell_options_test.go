@@ -288,3 +288,20 @@ func TestExtraDicePerSlotLevelOverTheSpellsOwnGoToTheDamage(t *testing.T) {
 		t.Errorf("pending damages = %v, want 5d6 (4d6 and one more)", cast.GetCast().GetPendingDamages())
 	}
 }
+
+// A paid extra die adds nothing at the spell's own level: ticked there it spends no use (#1802).
+func TestPaidExtraDiceAtTheSpellsOwnLevelSpendNothing(t *testing.T) {
+	t.Parallel()
+	g := newOptionTable(t, emberResource(), &rulesv1.TableEffect{Type: "spell_modifier", AppliesTo: "damage_spell", SpellChange: rules.SpellChangeExtraDice, Count: 1, Resource: emberUses})
+	e := g.optionFight(t)
+	cast, err := g.burn(t, e, 1, &playv1.SpellOptionChoice{Key: g.featureKey(t)})
+	if err != nil {
+		t.Fatalf("CastSpell(ticked) error = %v", err)
+	}
+	if p := pendingOf(cast, fireType); p == nil || p.GetDiceCount() != 3 {
+		t.Errorf("pending damages = %v, want 3d6", cast.GetCast().GetPendingDamages())
+	}
+	if got := g.usesLeft(t); got != 2 {
+		t.Errorf("uses left = %d, want 2", got)
+	}
+}
