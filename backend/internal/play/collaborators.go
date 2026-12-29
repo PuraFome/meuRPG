@@ -436,4 +436,6 @@ type CampaignDirectory interface {
 	CampaignName(ctx context.Context, tx pgx.Tx, campaignID string) (string, error)
 	// PlayerIDs are the user IDs of the campaign's active players, read in tx.
 	PlayerIDs(ctx context.Context, tx pgx.Tx, campaignID string) ([]string, error)
+	// MasterID is the user ID of the campaign's master.
+	MasterID(ctx context.Context, campaignID string) (string, error)
 }

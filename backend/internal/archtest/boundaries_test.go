@@ -384,7 +384,7 @@ var playSubpackages = map[string][]string{
 	"mount":        {},                                                   // the turn options of a mount that carries a rider, over plain values
 	"steed":        {},                                                   // the rules of Find Steed over plain values: the spells that reach the steed, its notes, the Intelligence floor
 	"cutting":      {},                                                   // the rules of Cutting Words on an NPC check over plain values: the bards asked, their sight, the asks and the settled total
-	"autopass":     {},                                                   // which reaction windows pass by themselves, since when, and the key of that pass
+	"autopass":     {},                                                   // which reaction windows pass by themselves, since when and until when
 	"aid":          {},                                                   // the arithmetic of Aid's bonus to the hit point maximum: what a new Aid raises, what an ending one takes back
 	"copies":       {},                                                   // the labels of the copies of a creature in a combat: "Goblin 1", "Goblin 2", the longest label
 	"moving":       {},                                                   // the arithmetic of movement over plain values: the speeds, the cost of standing up, the jumps and the squares in reach

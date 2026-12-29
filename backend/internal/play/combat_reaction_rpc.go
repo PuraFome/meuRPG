@@ -90,13 +90,19 @@ func (s *Service) AnswerReaction(
 	if _, err := s.queries.GetOpportunityOffer(ctx, playdb.GetOpportunityOfferParams{EncounterID: in.encID, ID: in.winID}); err == nil {
 		return s.answerOpportunityOffer(ctx, m, in, req.Msg)
 	}
+	return s.answerOpenWindow(ctx, m, in, req.Msg)
+}
+
+// answerOpenWindow is AnswerReaction on a reaction window, for a caller already checked: the server's own pass comes in here too
+// (reaction_pass.go).
+func (s *Service) answerOpenWindow(ctx context.Context, m authz.Membership, in answerInput, msg *playv1.AnswerReactionRequest) (*connect.Response[playv1.AnswerReactionResponse], error) {
 	// A readied action's window runs the held action in its own change (ready_answer.go).
-	if out, handled, err := s.answerReadied(ctx, m, in, req.Msg); handled {
+	if out, handled, err := s.answerReadied(ctx, m, in, msg); handled {
 		return out, err
 	}
 
 	// A feature's window runs the feature in its own change (feature_window_answer.go).
-	if out, handled, err := s.answerFeature(ctx, m, in, req.Msg); handled {
+	if out, handled, err := s.answerFeature(ctx, m, in, msg); handled {
 		return out, err
 	}
 
@@ -105,9 +111,9 @@ func (s *Service) AnswerReaction(
 		altKind = eventReactionDeclined
 	}
 	var got answered
-	res, err := s.write(ctx, combatWrite{m: m, key: in.key, hash: idem.Hash(req.Msg), kind: eventReactionAnswered, altKind: altKind, encounterID: in.encID, sameHeld: retryOfHeld(req.Msg)}, func(c *combatTx) (any, error) {
+	res, err := s.write(ctx, combatWrite{m: m, key: in.key, hash: idem.Hash(msg), kind: eventReactionAnswered, altKind: altKind, encounterID: in.encID, sameHeld: retryOfHeld(msg)}, func(c *combatTx) (any, error) {
 		got = answered{}
-		return s.answerWindow(ctx, c, m, in, req.Msg, &got)
+		return s.answerWindow(ctx, c, m, in, msg, &got)
 	})
 	if err != nil {
 		return nil, s.dbError(ctx, "answer a reaction", err)
@@ -221,11 +227,11 @@ func keepOtherSide(ctx context.Context, c *combatTx, w playdb.ReactionWindow, ev
 }
 
 // MarkReactionRolling implements playv1connect.CombatServiceHandler. The reactor's player sets the
-// window's `rolling` mark for the master's clock, or takes it off with `clear`. The master, without `clear`, on an open
-// READIED window of a player's character, only begins the wait (`rolling` stays the player's own mark). Neither writes anything else: no session
+// window's `rolling` mark for the screens' count, or takes it off with `clear`. The master, without `clear`, on an open
+// READIED window of a player's character, begins the wait and, on every call, holds the server's pass (`rolling` stays the player's own mark). Neither writes anything else: no session
 // event, no log line (the closure returns no payload), so nothing is logged or bumped, and a retry or a second tab only
-// sets or clears the same mark again. A mark that changes nothing writes and tells nothing; one that does tells the master
-// and the reactor's player alone: no other player reads the wait.
+// sets or clears the same mark again. A repeat tells nothing, though the master's still writes held_at; a change tells the
+// master and the reactor's player alone: no other player reads the wait.
 func (s *Service) MarkReactionRolling(
 	ctx context.Context,
 	req *connect.Request[playv1.MarkReactionRollingRequest],
@@ -276,9 +282,9 @@ func (s *Service) MarkReactionRolling(
 
 // markRolling is the write of MarkReactionRolling: the mark on, or off when asked to. The mark is the reactor
 // player's own: the master reads it, never sets it or takes it off. The master's call on an open READIED window of a
-// player's character only begins the wait, once, and leaves the mark as it is. It returns no payload: the change is kept
-// and nothing is written to the log; changed says the call was a change (one already as asked writes nothing: a retry
-// or a second tab only sets or clears the same mark), busy is what the player is busy with (unspecified is the map), and reactorUser is the reactor's player, who is told with the master.
+// player's character begins the wait, once, keeps the moment of each call (held_at) and leaves the mark as it is. It returns no payload: the change is kept
+// and nothing is written to the log; changed says the call was a change (a repeat of the player's writes nothing, one of
+// the master's writes held_at alone), busy is what the player is busy with (unspecified is the map), and reactorUser is the reactor's player, who is told with the master.
 func (s *Service) markRolling(ctx context.Context, c *combatTx, m authz.Membership, winID string, off bool, busy playv1.ReactionBusy) (changed bool, reactorUser string, err error) {
 	if err := notEnded(c.enc); err != nil {
 		return false, "", err
@@ -300,15 +306,16 @@ func (s *Service) markRolling(ctx context.Context, c *combatTx, m authz.Membersh
 		busy = playv1.ReactionBusy_REACTION_BUSY_UNSPECIFIED // the mark of any other window is a die
 	}
 	if master {
+		t.HeldAt = &c.now // every call: the server holds the wait for 30 s more
 		changed = beginWait(&t, c.now)
 	} else {
 		changed = setMark(&t, off, busy, c.now)
 	}
-	if !changed {
+	if !changed && !master {
 		return false, reactorUser, nil
 	}
-	if err := setWindowTrigger(ctx, c.q, w.ID, t); err != nil {
-		return false, "", err
+	if err := setWindowTrigger(ctx, c.q, w.ID, t); err != nil || !changed { // the held moment alone: nothing is told
+		return false, reactorUser, err
 	}
 	return true, reactorUser, touch(ctx, c)
 }

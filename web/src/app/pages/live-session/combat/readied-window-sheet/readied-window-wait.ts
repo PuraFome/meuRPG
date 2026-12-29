@@ -161,7 +161,7 @@ export class ReadiedWindowWait {
   }
 
   /**
-   * The player's first touch on the list of targets or darts: the master's clock would pass the window at 30 s in the middle of the
+   * The player's first touch on the list of targets or darts: the server would pass the window at 30 s in the middle of the
    * choice, so the server is told they are at it (`MarkReactionRolling`) and the longer wait counts from now. Best effort.
    */
   choosing(): void {

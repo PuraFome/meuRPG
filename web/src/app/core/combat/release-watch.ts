@@ -82,7 +82,7 @@ export class ReleaseWatch {
   /** The combat the screen held when the server refused: the view is decided from the first read after it, never from this one. */
   private heldAtRefusal: Encounter | null = null;
   readonly gone = computed(() => !this.window() || this.refused());
-  /** The seconds left before the master's screen passes the window (`waitSecondsLeft`); `null` for one with no clock. */
+  /** The seconds left before the server passes the window (`waitSecondsLeft`); `null` for one with no clock. */
   readonly secondsLeft = computed(() => {
     const w = this.window() ?? this.last;
     return w ? waitSecondsLeft(w, this.goneAt() ?? this.mono()) : null;

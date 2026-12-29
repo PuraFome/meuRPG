@@ -1789,6 +1789,16 @@ SELECT EXISTS (
 -- name: ListOpenReactionWindows :many
 SELECT * FROM reaction_windows WHERE encounter_id = $1 AND status = 'open' ORDER BY seq;
 
+-- name: ListWaitingEncounter :many
+-- The campaign's open combat, at most one, only while it has an open window or a pending offer:
+-- the one question of a stream's look when nothing waits.
+SELECT e.* FROM encounters AS e
+JOIN game_sessions AS s ON s.id = e.game_session_id
+WHERE s.campaign_id = $1 AND s.ended_at IS NULL AND e.status <> 'ended'
+  AND (EXISTS (SELECT 1 FROM reaction_windows AS w WHERE w.encounter_id = e.id AND w.status = 'open')
+    OR EXISTS (SELECT 1 FROM opportunity_offers AS o WHERE o.encounter_id = e.id AND o.state = 'pending'))
+ORDER BY e.id;
+
 -- name: ListReactionWindowsOfGroup :many
 SELECT * FROM reaction_windows WHERE encounter_id = $1 AND group_id = $2 ORDER BY seq;
 

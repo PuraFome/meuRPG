@@ -274,6 +274,9 @@ func buildHarness(t *testing.T, opts harnessOptions) *harness {
 	t.Cleanup(rel.run)
 	rel.add(func() { _ = blobs.Close() })
 	h.voice = &voice.Fake{}
+	if opts.live.PassAfter == nil { // no stream's timer of the reactions fires, unless a test takes it by hand (passing)
+		opts.live.PassAfter = func(time.Duration) <-chan time.Time { return nil }
+	}
 	messages := MessagesConfig{Profiles: h.users, Voice: h.voice, Blobs: blobs}
 	svc, err := New(Config{Messages: messages, Pool: pool, Sheets: chars, Vitals: h.vitals, Campaigns: camps, Maps: h.vision, Roster: chars, Dice: testDice{camps}, Defaults: camps, Roller: h.roller, Live: opts.live, Logger: logger, Now: clock.Now})
 	if err != nil {

@@ -20,7 +20,6 @@ import {
   type OpportunityOffer,
   PendingDamageStatus,
   ReactionKind,
-  ReactionWindowStatus,
   WildShapeEndReason,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
 import {
@@ -35,7 +34,6 @@ import {
 } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { combatErrorMessage } from '../../../core/combat/combat-errors';
 import { combatant, encounter, reactionWindow } from '../../../core/combat/combat-testing';
-import { autoPassKey } from '../../../core/combat/reaction-autopass';
 import { SpellCatalog } from '../../../core/combat/spell-catalog';
 import { MapsClient } from '../../../core/maps/maps-client';
 import { RosterClient } from '../../../core/maps/roster-client';
@@ -897,8 +895,6 @@ describe('CombatView state: the master bar and the clock of the automatic pass',
       reactionWindows: [w],
       ...over,
     });
-  const answered = (enc: Encounter) =>
-    next(enc, { reactionWindows: [shield({ status: ReactionWindowStatus.ANSWERED })] });
   const offerToPlayer = (id = 'o1') =>
     ({
       id,
@@ -931,35 +927,16 @@ describe('CombatView state: the master bar and the clock of the automatic pass',
     expect(view.autoPass.timer).toBeDefined();
   });
 
-  it('counts the seconds down on the clock and passes the reaction when the 30 s are up, with its own key', async () => {
+  it('counts the seconds down on the clock to 0 and sends nothing: the server passes the reaction', async () => {
     vi.useFakeTimers();
     const enc = withWindow();
-    const { view, fixture, callsOf, state } = mountCombatView({
-      enc,
-      master: true,
-      api: { answerReaction: () => ({ encounter: answered(enc) }) },
-    });
+    const { view, callsOf } = mountCombatView({ enc, master: true });
     await vi.advanceTimersByTimeAsync(10_000);
     expect(view.autoLeft()).toEqual({ w1: 20 });
     expect(view.waitNote()).toBe('Esperando a reação de Toren · passa sozinho em 20 s');
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(view.autoLeft()).toEqual({ w1: 0 });
     expect(callsOf('answerReaction')).toHaveLength(0);
-    await vi.advanceTimersByTimeAsync(20_000);
-    await settle(fixture);
-    expect(callsOf('answerReaction')).toHaveLength(1);
-    expect(callsOf('answerReaction')[0].args).toEqual([
-      'c',
-      'enc',
-      'w1',
-      { use: false },
-      autoPassKey('w1', 1000),
-    ]);
-    // The answer is applied: the window is gone, and so is the clock.
-    expect(state.encounter()?.revision).toBe(2);
-    expect(view.autoLeft()).toEqual({});
-    expect(view.waitNote()).toBe('');
-    expect(view.autoPass.timer).toBeUndefined();
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(callsOf('answerReaction')).toHaveLength(1);
   });
 
   it('waits up to two minutes for a reaction its player is rolling', () => {
@@ -1055,90 +1032,19 @@ describe('CombatView state: the master bar and the clock of the automatic pass',
     expect(view.autoPass.timer).toBeDefined();
   });
 
-  it('passes the offer by itself after 30 s with its own key, and applies the combat the server answers', async () => {
+  it('counts the offer down to 0 and sends nothing: the server passes it', async () => {
     vi.useFakeTimers();
     const enc = encounter({
       currentCombatantId: 'g',
       combatants: [toren, goblin],
       ...offers(offerToPlayer()),
     });
-    const done = next(enc, { opportunityOffers: [] });
-    const { view, fixture, callsOf, state } = mountCombatView({
-      enc,
-      master: true,
-      api: { skipOpportunity: () => done },
-    });
+    const { view, callsOf } = mountCombatView({ enc, master: true });
     await vi.advanceTimersByTimeAsync(29_000);
+    expect(view.offerLeft()).toEqual({ o1: 1 });
+    await vi.advanceTimersByTimeAsync(11_000);
+    expect(view.offerLeft()).toEqual({ o1: 0 });
     expect(callsOf('skipOpportunity')).toHaveLength(0);
-    await vi.advanceTimersByTimeAsync(1000);
-    await settle(fixture);
-    expect(callsOf('skipOpportunity').map((c) => c.args)).toEqual([
-      ['c', 'enc', 'o1', autoPassKey('o1', 1000)],
-    ]);
-    expect(state.encounter()).toEqual(done);
-    expect(view.offerLeft()).toEqual({});
-    expect(view.autoPass.timer).toBeUndefined();
-  });
-
-  describe.each([
-    Code.Unavailable,
-    Code.DeadlineExceeded,
-    Code.Unknown,
-    Code.Internal,
-    Code.Aborted,
-  ])('a pass that fails with the network code %s', (code) => {
-    it('is sent again on the next tick, for a window and for an offer', async () => {
-      vi.useFakeTimers();
-      const fail = () => {
-        throw new ConnectError('x', code);
-      };
-      const offerEnc = encounter({
-        combatants: [toren, goblin],
-        ...offers(offerToPlayer()),
-      });
-      const a = mountCombatView({
-        enc: withWindow(),
-        master: true,
-        api: { answerReaction: fail },
-      });
-      await vi.advanceTimersByTimeAsync(31_000);
-      expect(a.callsOf('answerReaction').length).toBeGreaterThanOrEqual(2);
-      const b = mountCombatView({ enc: offerEnc, master: true, api: { skipOpportunity: fail } });
-      await vi.advanceTimersByTimeAsync(31_000);
-      expect(b.callsOf('skipOpportunity').length).toBeGreaterThanOrEqual(2);
-    });
-  });
-
-  it('does not send again a pass the server refused, for a window and for an offer', async () => {
-    vi.useFakeTimers();
-    const refuse = () => {
-      throw new ConnectError('answered meanwhile', Code.FailedPrecondition);
-    };
-    const a = mountCombatView({ enc: withWindow(), master: true, api: { answerReaction: refuse } });
-    await vi.advanceTimersByTimeAsync(40_000);
-    expect(a.callsOf('answerReaction')).toHaveLength(1);
-    const b = mountCombatView({
-      enc: encounter({ combatants: [toren, goblin], ...offers(offerToPlayer()) }),
-      master: true,
-      api: { skipOpportunity: refuse },
-    });
-    await vi.advanceTimersByTimeAsync(40_000);
-    expect(b.callsOf('skipOpportunity')).toHaveLength(1);
-  });
-
-  it('sends a pass that failed with something that is not a Connect error again', async () => {
-    vi.useFakeTimers();
-    const a = mountCombatView({
-      enc: withWindow(),
-      master: true,
-      api: {
-        answerReaction: () => {
-          throw new Error('boom');
-        },
-      },
-    });
-    await vi.advanceTimersByTimeAsync(32_000);
-    expect(a.callsOf('answerReaction').length).toBeGreaterThanOrEqual(2);
   });
 
   it('stops the clock with the component', async () => {

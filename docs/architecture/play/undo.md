@@ -160,7 +160,8 @@ A roll that started a turn cannot be taken back.
 The first "Desfazer" opens the question again: the window waits from that moment, and, for a Shield or a Parry, the hit it held waits for it with its effect taken back.
 A pass has no log line of its own: the undo of a Shield or Parry pass is offered on the attack's line, of a Hellish Rebuke pass on the master's newest line (`ListCombatLog`).
 The second takes back what came before it, the attack or the damage.
-A window the server closed by itself is no step.
+The server's own pass of a question nobody answered in time ([The automatic pass](reactions.md#the-automatic-pass)) is a step like the master's.
+A window that closes with no answer, because its reactor can no longer react or its trigger is gone, is no step.
 A Shield or Parry asked by the replay of a held attack (after Protection) is passed and undone like any other.
 
 A pass leaves nothing to undo when it lets a held action go on (Counterspell, Cutting Words, Protection, Uncanny Dodge, Deflect Missiles, the maneuver that reduces), and so do the passes of a fall (Feather Fall, Slow Fall), a dismount and the master's check of "Sempre".
@@ -233,7 +234,7 @@ This holds for the answer to a concentration save, a question let pass and a use
   A line so found whose combatant concentrates again by then, as when the event gave the concentration back, only leaves the log (`takeBackOlder`).
 - **The windows of a discarded hit.** A hit that waits for a reaction holds it in a reaction window, and the master's "Não aplicar" closes that window (`settleReactions` finds the trigger gone).
   The discard's `damage_discarded` keeps the ids of the windows that were open (`closed_windows`, `discardHit`), and its undo puts the damage back in `awaiting_reaction` and reopens them as they were (`reopenWindows`: same row, reactor, trigger and place in the order).
-  The wait's clock is the master's screen's, which starts again when it sees the window open.
+  Their wait starts again at the undo, by the server's clock ([the start of a wait](reactions.md#the-start-of-a-wait)).
 - **A Hunter's Mark the cast moved.** The caster has one mark at a time: a new Hunter's Mark on another target, or another concentration spell, takes the old one off.
   The cast's event keeps the marks it took off (`marks_before`, `clearHuntersMark`), and its undo writes them back with their ids (`marksBack`, `RestoreHuntersMark`).
 - **A Hunter's Mark a concentration ended.** A rage, a damage to 0 HP, a failed concentration save and the master's end of the concentration end the Hunter's Mark with `stopConcentrating`, which takes the mark off its target; the event keeps it (`marks_before`) and `endedConcentrationBack` writes it back with the concentration, for every undo that gives a concentration back.

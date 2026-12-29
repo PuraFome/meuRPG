@@ -95,6 +95,8 @@ type LiveConfig struct {
 	// `changed` events. Nil is time.After. It exists for tests, which fire it by hand; the server never
 	// sets it.
 	ScreenAfter func(d time.Duration) <-chan time.Time
+	// PassAfter is ScreenAfter for a stream's timer of the reactions it passes by itself (reaction_pass.go). Nil is time.After.
+	PassAfter func(d time.Duration) <-chan time.Time
 }
 
 // setDefaults fills the timing that was left zero.
@@ -107,6 +109,9 @@ func (c *LiveConfig) setDefaults() {
 	}
 	if c.ScreenAfter == nil {
 		c.ScreenAfter = time.After
+	}
+	if c.PassAfter == nil {
+		c.PassAfter = time.After
 	}
 	if c.Recheck <= 0 {
 		c.Recheck = DefaultRecheck

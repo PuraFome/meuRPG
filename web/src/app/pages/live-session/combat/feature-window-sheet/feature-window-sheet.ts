@@ -66,7 +66,7 @@ export interface FeatureWindowSheetData {
  * feature whose trigger happened (`ReactionKind.FEATURE`). The page opens it by itself and it cannot be closed without an
  * answer. It names the creature and says what the reaction costs, lists whom the feature may be aimed at (read from the
  * reactor's own turn options; the creature that triggered it is chosen), and answers with `AnswerReaction`: "Usar no Zumbi 1"
- * or "Não usar", the safe one first and with the focus. The master's screen passes it after 30 s, so the footer counts the
+ * or "Não usar", the safe one first and with the focus. The server passes it after 30 s, so the footer counts the
  * seconds. If the list cannot be read, the creature that triggered it is still used on. If the window closed meanwhile (the
  * time ran out, or the master answered), it says so and only closes. The server decides every refusal, and its sentence is
  * written in a red band with the sheet kept open.
@@ -233,7 +233,7 @@ export class FeatureWindowSheet {
   protected readonly error = signal<{ readonly lead: string; readonly rest: string } | null>(null);
   private readonly key = new ActionKey();
 
-  /** The master's screen passes the window 30 s after its turn: the server's start, counted on the monotonic clock. */
+  /** The server passes the window 30 s after its turn: the server's start, counted on the monotonic clock. */
   private readonly mono = signal(performance.now());
   private readonly clockTimer = setInterval(() => this.mono.set(performance.now()), CLOCK_TICK_MS);
   protected readonly autoPass = computed(() => {

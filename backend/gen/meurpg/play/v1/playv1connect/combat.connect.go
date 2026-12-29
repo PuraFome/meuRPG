@@ -1751,18 +1751,22 @@ type CombatServiceClient interface {
 	// pass then waits a longer, still bounded time: 120 s on the server's clock, from
 	// the later of `wait_began_at` and `opened_at` (the master can always pass it by
 	// hand). With `clear` it takes the mark off, when the player came
-	// back from the map. It changes nothing else, writes no log line, and is idempotent:
+	// back from the map. It writes no log line. For the reactor's player it is idempotent:
 	// marking or clearing a window twice is the same as once, and writes and publishes nothing.
 	// The wait begins (`wait_began_at`) at the reactor's player's first mark or the master's opening
 	// of the release, whichever comes first; once begun, no later mark or clear moves it. The master's
-	// call only begins the wait and never sets `rolling`. A READIED window is where the mark means the player is on the map to place
+	// call begins the wait, says that his step of the release is open, and never sets `rolling`. A READIED window is where the mark means the player is on the map to place
 	// a spell or a move; on a window of any other kind it is the player rolling a die. In no kind
 	// does it keep the window from being answered or closed.
 	//
 	// The reactor's player may call it, with or without `clear`.
 	// The master may call it, without `clear`, on an open READIED window of a player's character:
-	// it begins the wait if it has not begun, and changes nothing else (`rolling` stays the player's own).
-	// A wait that has begun is not touched: nothing is written and nobody is told.
+	// it begins the wait if it has not begun, and keeps the moment of each call, whether the wait has begun or
+	// not. The server does not pass the window by itself before 30 s after the last of them, plus the 2 s it
+	// adds to every wait (see `ReactionWindow.opened_at`). The master's screen calls it when the step opens,
+	// every 10 s while the step waits for the dice, and when he goes back from it. It changes nothing else
+	// (`rolling` stays the player's own). A call on a wait that has begun keeps the moment alone, and nobody
+	// is told.
 	// The master's `clear` is refused (`permission_denied`) whatever the window.
 	// His call on an open window, first in its group, of any other kind or of a creature's READIED window
 	// (a creature has no player to wait for) is refused (`permission_denied`).
@@ -4375,18 +4379,22 @@ type CombatServiceHandler interface {
 	// pass then waits a longer, still bounded time: 120 s on the server's clock, from
 	// the later of `wait_began_at` and `opened_at` (the master can always pass it by
 	// hand). With `clear` it takes the mark off, when the player came
-	// back from the map. It changes nothing else, writes no log line, and is idempotent:
+	// back from the map. It writes no log line. For the reactor's player it is idempotent:
 	// marking or clearing a window twice is the same as once, and writes and publishes nothing.
 	// The wait begins (`wait_began_at`) at the reactor's player's first mark or the master's opening
 	// of the release, whichever comes first; once begun, no later mark or clear moves it. The master's
-	// call only begins the wait and never sets `rolling`. A READIED window is where the mark means the player is on the map to place
+	// call begins the wait, says that his step of the release is open, and never sets `rolling`. A READIED window is where the mark means the player is on the map to place
 	// a spell or a move; on a window of any other kind it is the player rolling a die. In no kind
 	// does it keep the window from being answered or closed.
 	//
 	// The reactor's player may call it, with or without `clear`.
 	// The master may call it, without `clear`, on an open READIED window of a player's character:
-	// it begins the wait if it has not begun, and changes nothing else (`rolling` stays the player's own).
-	// A wait that has begun is not touched: nothing is written and nobody is told.
+	// it begins the wait if it has not begun, and keeps the moment of each call, whether the wait has begun or
+	// not. The server does not pass the window by itself before 30 s after the last of them, plus the 2 s it
+	// adds to every wait (see `ReactionWindow.opened_at`). The master's screen calls it when the step opens,
+	// every 10 s while the step waits for the dice, and when he goes back from it. It changes nothing else
+	// (`rolling` stays the player's own). A call on a wait that has begun keeps the moment alone, and nobody
+	// is told.
 	// The master's `clear` is refused (`permission_denied`) whatever the window.
 	// His call on an open window, first in its group, of any other kind or of a creature's READIED window
 	// (a creature has no player to wait for) is refused (`permission_denied`).

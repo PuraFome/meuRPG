@@ -1,6 +1,6 @@
 import { timestampFromMs } from '@bufbuild/protobuf/wkt';
 // The step where the master rolls a player's readied action (#938), driven through the whole combat view: it survives the queue
-// being drawn somewhere else, and while it is open this screen does not pass its window.
+// being drawn somewhere else, and while it is open the server holds its window's pass.
 import { create } from '@bufbuild/protobuf';
 
 import {
@@ -82,10 +82,12 @@ const enc = (revision: number, windows: unknown[]) =>
 let reach = ['z1'];
 
 function mount(windows: unknown[], matches = ['(min-width: 1024px)']) {
-  return mountCombatView({
+  const mounted: ReturnType<typeof mountCombatView> = mountCombatView({
     enc: enc(1, windows),
     master: true,
     matches,
+    // The open step tells the server it is open, and the server answers the combat as it is.
+    api: { markReactionRolling: () => mounted.state.encounter() },
     turnOptions: () => ({
       options: create(TurnOptionsSchema, {
         attacks: [
@@ -115,6 +117,7 @@ function mount(windows: unknown[], matches = ['(min-width: 1024px)']) {
       ],
     }),
   });
+  return mounted;
 }
 
 type Mounted = ReturnType<typeof mount>;
@@ -236,25 +239,27 @@ describe('CombatView, the step of the master who rolls for a player (#938)', () 
     expect(m.callsOf('answerReaction')).toHaveLength(0);
   });
 
-  it('does not pass the window of the open step past 30 s, passes another, and passes it after "Voltar"', async () => {
+  it('counts the window of the open step past 0 without sending a pass, and gives it 30 s after "Voltar"', async () => {
     vi.useFakeTimers();
     const m = mount([released('caio', 'Caio'), released('ana', 'Duda')]);
     await openStep(m);
     await vi.advanceTimersByTimeAsync(12_000);
     await settle(m.fixture);
-    // Another screen of the master's passes the window when its time ends, so the line says how long is left.
+    // The server passes the window once this screen stops saying the step is open, so the line says how long is left.
     expect(plain(m.el.textContent)).toMatch(/Você responde por Caio · passa sozinho em 1[78] s/);
     await vi.advanceTimersByTimeAsync(20_000);
     await settle(m.fixture);
-    const passed = () => m.callsOf('answerReaction').map((c) => c.args[2]);
-    expect(passed()).toEqual(['w-ana']);
     expect(plain(m.el.textContent)).toContain('Você responde por Caio · o tempo acabou');
     expect(plain(m.el.textContent)).not.toContain('o relógio espera');
+    // A real clock has moved since the last tick; on the fake one it has to be moved, or the count is not read again.
+    await vi.advanceTimersByTimeAsync(500);
     await click(m, step(m)!, 'Voltar');
-    await vi.advanceTimersByTimeAsync(27_000);
-    expect(passed()).not.toContain('w-caio');
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(passed()).toContain('w-caio');
+    expect(plain(m.el.textContent)).toContain('Esperando Caio · passa sozinho em 30 s');
+    await vi.advanceTimersByTimeAsync(1500);
+    await settle(m.fixture);
+    expect(plain(m.el.textContent)).toContain('Esperando Caio · passa sozinho em 29 s');
+    await vi.advanceTimersByTimeAsync(32_000);
+    expect(m.callsOf('answerReaction')).toHaveLength(0);
   });
 
   it('parts the phone bar’s wait at the "·", with the words a screen reader reads kept whole', async () => {

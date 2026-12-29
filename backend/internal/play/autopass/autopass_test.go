@@ -9,31 +9,6 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
-// The vectors of reaction-autopass.spec.ts: the server and the web derive the same key from the window's id and its start.
-func TestKeyIsTheWebs(t *testing.T) {
-	t.Parallel()
-	const id = "0f1e2d3c-4b5a-4987-a6b5-c4d3e2f1a0b9"
-	for _, tc := range []struct{ start, want string }{
-		{"1970-01-01T00:00:00Z", "f0e1d2c3-b4a5-4678-a94a-3b2c1d0e5f46"},        // a start of 0 changes nothing
-		{"2026-12-25T10:00:00.123999Z", "f0e1d2c3-b4a5-4678-a94a-3a8eb1aafe3d"}, // the milliseconds are floored
-		{"2026-12-25T10:00:30.124Z", "f0e1d2c3-b4a5-4678-a94a-3a8eb1ab49ea"},
-	} {
-		start, err := time.Parse(time.RFC3339Nano, tc.start)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got := Key(id, start); got != tc.want {
-			t.Errorf("Key at %s = %s, want %s", tc.start, got, tc.want)
-		}
-		if got := Key("0F1E2D3C-4B5A-4987-A6B5-C4D3E2F1A0B9", start); got != tc.want {
-			t.Errorf("Key of the upper case at %s = %s, want %s", tc.start, got, tc.want)
-		}
-		if !Is(id, tc.want, start) || Is(id, id, start) || Is(id, "", start) || Is(id, tc.want, start.Add(time.Second)) {
-			t.Errorf("Is at %s does not tell the auto-pass key of this start from another", tc.start)
-		}
-	}
-}
-
 // Every kind of window, by name: whether one that waits for its player passes by itself. A new kind has to choose.
 var passesByKind = map[reaction.Kind]bool{
 	"shield": true, "uncanny_dodge": true, "hellish_rebuke": true, "counterspell": true, "cutting_words": true,

@@ -28953,8 +28953,8 @@ type ReactionWindow struct {
 	Unanswered bool `protobuf:"varint,14,opt,name=unanswered,proto3" json:"unanswered,omitempty"`
 	// When the wait of 120 s began: the reactor's player's first mark or the master's opening of
 	// the release, whichever came first. Once, and no later mark or clear changes it. Unset before that.
-	// Read by the master and the reactor's player only. The master's screen passes the
-	// window when the 120 s end.
+	// Read by the master and the reactor's player only. The server passes a window that
+	// passes by itself 2 s after the 120 s end (see `opened_at`).
 	WaitBeganAt *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=wait_began_at,json=waitBeganAt,proto3" json:"wait_began_at,omitempty"`
 	// The milliseconds the wait has run, as the read works them out with the server's clock
 	// (now minus `wait_began_at`); 0 before the wait began. The clock is the server's, so a screen
@@ -28992,8 +28992,13 @@ type ReactionWindow struct {
 	// reactions or a die, and for a window that never passes by itself (a saving throw, a contest, the master's check, a
 	// second step, a quiet window, the window of an NPC, of a player's creature or of a hidden creature's trigger). An
 	// opportunity offer to a player's creature or character does have it, also when the mover was hidden after the move (the
-	// master alone reads that offer then). With `wait_began_at`, a die being rolled counts from the later of the two. The key of the
-	// automatic pass is made of the window's id and this moment.
+	// master alone reads that offer then). With `wait_began_at`, a die being rolled counts from the later of the two.
+	//
+	// The server passes such a window by itself ("Deixar passar", as the master) 2 s after its wait ends: 30 s from
+	// this moment, or 120 s once `wait_began_at` is set, and never before 30 s after the master's last call that says
+	// the step is open (see `MarkReactionRolling`). It does so while a page of the session is connected to
+	// WatchGameSession, the master's or a player's (WatchTableScreen alone does not count); with none, the window
+	// waits. A wait already over when a stream connects gets a whole wait more on that stream.
 	OpenedAt *timestamppb.Timestamp `protobuf:"bytes,47,opt,name=opened_at,json=openedAt,proto3" json:"opened_at,omitempty"`
 	// The milliseconds since `opened_at` on the server's clock, as `waited_ms` is for `wait_began_at`; 0 when unset. A screen
 	// counts its own time from the read on top of it, and never compares its clock with the server's.
@@ -31638,7 +31643,8 @@ func (*AnswerReactionRequest_Typed) isAnswerReactionRequest_Roll() {}
 
 func (*AnswerReactionRequest_PoolSum) isAnswerReactionRequest_Roll() {}
 
-// MarkReactionRollingRequest marks a window as being rolled, or, from the master on a READIED window, begins its wait.
+// MarkReactionRollingRequest marks a window as being rolled, or, from the master on a READIED window, begins its wait
+// and says that his step is still open.
 type MarkReactionRollingRequest struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	CampaignId  string                 `protobuf:"bytes,1,opt,name=campaign_id,json=campaignId,proto3" json:"campaign_id,omitempty"`

@@ -2164,11 +2164,10 @@ export type WatchGameSessionResponse_ReactionWindowClosed = Message<"meurpg.play
   textPt: string;
 
   /**
-   * True when the window passed by itself: the master's screen sent "Deixar
-   * passar" with the window's auto-pass key (its id with every hex digit flipped
-   * but the version and variant ones) after the 30 s or 2 min wait. False for the
-   * master's own tap, the reactor's answer and a close by itself. Told to the
-   * master and the window's reactor, like the event.
+   * True when the window passed by itself: the server answered "Deixar passar" as
+   * the master after the 30 s or 2 min wait. False for the master's own tap, the
+   * reactor's answer and a close by itself. Told to the master and the window's
+   * reactor, like the event.
    *
    * @generated from field: bool passed_alone = 5;
    */
