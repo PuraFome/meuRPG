@@ -106,15 +106,15 @@ func (th *trapHook) enter(s grid.Space) {
 	}
 }
 
-// finish is fireAll over the move's event: cs are the combatants before the move, moved the mover after it.
-func (th *trapHook) finish(ctx context.Context, c *combatTx, made actionEvent, cs []playdb.Combatant, moved playdb.Combatant) (any, error) {
-	return th.fireAll(ctx, c, eventCombatantMoved, c.withSpentMarks(made), cs, moved)
+// finish is fireAll over the move's event.
+func (th *trapHook) finish(ctx context.Context, c *combatTx, made actionEvent) (any, error) {
+	return th.fireAll(ctx, c, eventCombatantMoved, c.withSpentMarks(made))
 }
 
 // fireAll fires the traps entered, one by one, and returns the change's own event: made when none fired, else the last
 // firing. Before each firing lands, the event so far is written (closeBefore), so that it keeps what it did and the firing
 // comes after it in the history.
-func (th *trapHook) fireAll(ctx context.Context, c *combatTx, kind string, made actionEvent, cs []playdb.Combatant, moved playdb.Combatant) (actionEvent, error) {
+func (th *trapHook) fireAll(ctx context.Context, c *combatTx, kind string, made actionEvent) (actionEvent, error) {
 	own := made
 	if th == nil {
 		return own, nil
@@ -132,11 +132,11 @@ func (th *trapHook) fireAll(ctx context.Context, c *combatTx, kind string, made 
 			return own, err
 		}
 		kind, c.kind = eventTrapTriggered, eventTrapTriggered
-		if err := th.fire(ctx, c, trap, prev, ev, cs, moved); err != nil {
+		if err := th.fire(ctx, c, trap, prev, ev); err != nil {
 			return own, err
 		}
 		th.fired = append(th.fired, ev)
-		own = actionEvent{Round: c.enc.Round, Actor: moved.ID, Trap: ev, StoppedEarly: made.StoppedEarly, OnTurn: made.OnTurn, MoveID: made.MoveID}
+		own = actionEvent{Round: c.enc.Round, Actor: th.mover.ID, Trap: ev, StoppedEarly: made.StoppedEarly, OnTurn: made.OnTurn, MoveID: made.MoveID}
 	}
 	return own, nil
 }
@@ -164,35 +164,21 @@ func (s *Service) closeBefore(ctx context.Context, c *combatTx, kind string, own
 	return flushZoneLines(ctx, c)
 }
 
-// fire rolls a firing that has started on everyone it catches.
-func (th *trapHook) fire(ctx context.Context, c *combatTx, trap, prev maplink.Trap, ev *trapFireEvent, cs []playdb.Combatant, moved playdb.Combatant) error {
-	if len(th.fired) > 0 { // the firing before may have hurt the mover
-		var err error
-		if cs, err = listCombatants(ctx, c); err != nil {
-			return err
-		}
-		if now, ok := combatantByID(cs, moved.ID); ok {
-			moved = now
-		}
-	}
-	// Who is caught: the mover, and, when the trap hits the area, everyone in it.
-	after := slices.Clone(cs)
-	if i := slices.IndexFunc(after, func(o playdb.Combatant) bool { return o.ID == moved.ID }); i >= 0 {
-		after[i] = moved
-	}
-	if rider := riderOf(after, moved.ID); rider != nil { // the rider went along on the mount's square
-		rider.GridCol, rider.GridRow = moved.GridCol, moved.GridRow
-	}
-	after, err := th.s.standingNow(ctx, c, after)
+// fire rolls a firing that has started on everyone it catches, as the change left them until now: the action, its areas
+// and the firings before.
+func (th *trapHook) fire(ctx context.Context, c *combatTx, trap, prev maplink.Trap, ev *trapFireEvent) error {
+	cs, err := listCombatants(ctx, c)
 	if err != nil {
 		return err
 	}
-	if now, ok := combatantByID(after, moved.ID); ok { // the mover may squeeze where it landed
-		moved = now
+	moved, ok := combatantByID(cs, th.mover.ID)
+	if !ok {
+		moved = th.mover
 	}
+	// Who is caught: the mover, and, when the trap hits the area, everyone in it.
 	caught := []playdb.Combatant{moved}
 	if trap.Spec.GetEffect().GetTargets() != rulesv1.TrapTargets_TRAP_TARGETS_MANUAL {
-		caught = inArea(after, trap)
+		caught = inArea(cs, trap)
 		if !slices.ContainsFunc(caught, func(o playdb.Combatant) bool { return o.ID == moved.ID }) {
 			caught = append([]playdb.Combatant{moved}, caught...)
 		}

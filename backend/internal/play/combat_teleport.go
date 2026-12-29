@@ -126,13 +126,6 @@ func (f *castFlow) teleport(ctx context.Context) error {
 		return err
 	}
 	f.out.made.Teleport = &teleportEvent{From: moveStateIn(f.cs, f.caster), Col: col, Row: row, Mount: mount}
-	moved := f.caster
-	moved.GridCol, moved.GridRow, moved.CoverMark = &col, &row, "none"
-	landed := []playdb.Combatant{moved}
-	if err := f.refreshedConditions(ctx, landed); err != nil { // the trap on the landing square writes them back
-		return err
-	}
-	f.landed = &landed[0]
 	from := squareOfCombatant(f.caster)
 	// The landing comes into the areas spells keep on the map as a step does (zones_hooks.go).
 	step := zoneStep{Who: f.caster.ID, From: &from, Path: []grid.Square{*f.landing}, Was: &was}
@@ -214,7 +207,7 @@ func (s *Service) takeBackTeleport(ctx context.Context, c *combatTx, run *undoRu
 // event is written now and the firing is the change's own (so a retry finds it under the idempotency key and an
 // undo takes the firing back first, then the cast). The answer is still the cast's: the firing carries its fields.
 func (f *castFlow) fireTrapOnLanding(ctx context.Context, made actionEvent) (any, error) {
-	if f.landed == nil {
+	if f.landing == nil {
 		return made, nil
 	}
 	th, err := f.s.newTrapHook(ctx, f.c.tx, f.m.CampaignID, f.c.enc, f.cs, f.caster)
@@ -225,7 +218,7 @@ func (f *castFlow) fireTrapOnLanding(ctx context.Context, made actionEvent) (any
 	if kept, ok := f.c.keepRules(made).(actionEvent); ok { // the firing writes the cast's own event, with the rules it went past
 		made = kept
 	}
-	own, err := th.fireAll(ctx, f.c, eventSpellCast, made, f.cs, *f.landed)
+	own, err := th.fireAll(ctx, f.c, eventSpellCast, made)
 	if err != nil || own.Trap == nil {
 		return own, err
 	}
