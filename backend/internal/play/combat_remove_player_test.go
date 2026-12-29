@@ -257,7 +257,7 @@ func TestRemovePlayerWithItsCreatureOnTurnTellsTheTurnChanged(t *testing.T) {
 	t.Parallel()
 	a := newSummoners(t)
 	a.mustCastSummon(t, a.ana, a.pens, findFamiliar, nil, 0, []string{"monster:owl"}, "Nanquim")
-	e := a.familiarFight(t, map[string]int32{"Toren": 20, "Nanquim": 15, "Pensantus": 14, "Sálvia": 10})
+	e := a.familiarFight(t, map[string]int32{"Toren": 20, "Nanquim": 15, "Pensantus": 13, "Sálvia": 8})
 	e = a.passTo(t, e, "Nanquim")
 	a.mustAddEffect(t, e, "spell:longstrider", []string{"Toren"}, a.rounds(t, 1, "Pensantus"))
 	a.execSQL(t, `UPDATE combatant_states SET ends_round = 1 WHERE ends_combatant_id = $1`, a.id(t, "Pensantus")) // the start of its turn would end it
