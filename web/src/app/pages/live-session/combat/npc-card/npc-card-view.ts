@@ -91,10 +91,12 @@ export function onlyHealing(pendings: readonly Pick<PendingDamage, 'healing'>[])
 }
 
 /** Why a roll is not offered: a hit whose damage is still to roll or to apply holds the attacker's next attack (the
- * server refuses it too), and so does a combatant that cannot act (incapacitated, lethargy). */
+ * server refuses it too), and so does a combatant that cannot act (incapacitated, lethargy), or one with no square on
+ * the map (`noSquare`). */
 export function rollWhyOf(
   options: GetTurnOptionsResponse | null,
   pendings: readonly Pick<PendingDamage, 'healing'>[],
+  noSquare = false,
 ): string {
   if (pendings.length > 0) {
     return onlyHealing(pendings)
@@ -107,7 +109,10 @@ export function rollWhyOf(
       (a.reason?.code === DisabledReasonCode.INCAPACITATED ||
         a.reason?.code === DisabledReasonCode.EFFECT_LETHARGY),
   );
-  return off ? reasonText(off.reason, true) : '';
+  if (off) {
+    return reasonText(off.reason, true);
+  }
+  return noSquare ? 'Sem quadrado no mapa. Coloque a criatura num quadrado para ela atacar.' : '';
 }
 
 /** The card's speed line: the speeds the creature has now, as the server says them (`speeds_now`), the walk first. A

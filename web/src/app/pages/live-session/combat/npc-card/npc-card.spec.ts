@@ -224,6 +224,7 @@ describe('NpcCard: the idempotency key follows the target', () => {
       removals: () => [],
       movedAwayText: () => '',
       saves: () => [],
+      encounter: () => null,
     } as unknown as CombatState);
     fixture.componentRef.setInput('options', opts(['t1']));
     const why = async (placed: boolean, theatre: boolean) => {
