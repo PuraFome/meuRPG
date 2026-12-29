@@ -50,6 +50,19 @@ describe('npc card view', () => {
     expect(rollWhyOf(off, [])).toBe('Você não pode agir.');
   });
 
+  it('says a creature with no square cannot attack, after the damage owed and the lost action', () => {
+    const why = 'Sem quadrado no mapa. Coloque a criatura num quadrado para ela atacar.';
+    const off = options({
+      options: {
+        attacks: [{ enabled: false, reason: { code: DisabledReasonCode.INCAPACITATED } }],
+      },
+    });
+    expect(rollWhyOf(options(), [], true)).toBe(why);
+    expect(rollWhyOf(options(), [], false)).toBe('');
+    expect(rollWhyOf(off, [], true)).toBe('Você não pode agir.');
+    expect(rollWhyOf(options(), [{ healing: false }], true)).toContain('Role ou aplique o dano');
+  });
+
   it('builds the stats of a map and of a theatre', () => {
     const c = combatant({
       speedDft: 300,
