@@ -671,18 +671,21 @@ func (s *Service) removeWrite(ctx context.Context, c *combatTx, m authz.Membersh
 	if err != nil {
 		return nil, err
 	}
-	if cs, target, err = s.clearTheWay(ctx, c, cs, leaving, turnPassed); err != nil {
-		return nil, err
-	}
 	// A character keeps what is on it: it goes back before the row (and the effects with
 	// it) is deleted.
 	if err := s.leaveFight(ctx, c, cs, *gone, target); err != nil {
 		return nil, err
 	}
-	if err := s.resetWhenLast(ctx, c, cs, target); err != nil {
+	if err := s.letGo(ctx, c, leaving); err != nil {
 		return nil, err
 	}
-	if err := c.ownerGone(ctx, target.ID); err != nil {
+	if cs, err = listCombatants(ctx, c); err != nil { // as letGo left them
+		return nil, err
+	}
+	if cs, target, err = s.clearTheWay(ctx, c, cs, leaving, turnPassed); err != nil {
+		return nil, err
+	}
+	if err := s.resetWhenLast(ctx, c, cs, target); err != nil {
 		return nil, err
 	}
 	if err := deleteCombatant(ctx, c, target); err != nil {
@@ -748,10 +751,8 @@ func (s *Service) clearTheWay(ctx context.Context, c *combatTx, cs, leaving []pl
 		return nil, target, err
 	}
 	if len(leaving) > 1 {
-		staying := slices.Clone(cs) // the leaver starts no turn it will not have
-		staying[slices.IndexFunc(staying, func(o playdb.Combatant) bool { return o.ID == target.ID })].Defeated = true
 		var err error
-		if _, dropped, err = s.dropCombatants(ctx, c, staying, leaving[1:], false); err != nil {
+		if _, dropped, err = s.dropCombatants(ctx, c, cs, leaving[1:], false); err != nil {
 			return nil, target, err
 		}
 		if cs, err = listCombatants(ctx, c); err != nil { // the turn may have moved with its creatures

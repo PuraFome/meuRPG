@@ -2666,6 +2666,28 @@ func (q *Queries) FormClockSecondsLeft(ctx context.Context, characterID string) 
 	return seconds_left, err
 }
 
+const freeCombatEffect = `-- name: FreeCombatEffect :exec
+UPDATE combatant_states
+SET source_id = CASE WHEN source_id = $1::UUID THEN NULL ELSE source_id END,
+    ends_combatant_id = CASE WHEN ends_combatant_id = $1::UUID THEN combatant_id ELSE ends_combatant_id END,
+    group_id = $2::UUID
+WHERE id = $3
+`
+
+type FreeCombatEffectParams struct {
+	Leaver  string
+	GroupID *string
+	ID      string
+}
+
+// The source of an effect on somebody else leaves the combat: the row loses it, a clock anchored on it is anchored on its target,
+// and group_id is the cast that keeps it. Nothing is left to the foreign key: it would delete the row and leave the bearer's
+// conditions and speed as they were.
+func (q *Queries) FreeCombatEffect(ctx context.Context, arg FreeCombatEffectParams) error {
+	_, err := q.db.Exec(ctx, freeCombatEffect, arg.Leaver, arg.GroupID, arg.ID)
+	return err
+}
+
 const getBattleEncounter = `-- name: GetBattleEncounter :one
 
 SELECT map_point_id, campaign_id, map_id, encounter, created_at, updated_at FROM battle_encounters
@@ -13653,27 +13675,6 @@ type SyncNPCSpellUseParams struct {
 // starts fresh.
 func (q *Queries) SyncNPCSpellUse(ctx context.Context, arg SyncNPCSpellUseParams) error {
 	_, err := q.db.Exec(ctx, syncNPCSpellUse, arg.Key, arg.ID)
-	return err
-}
-
-const takeSourceOffCombatEffects = `-- name: TakeSourceOffCombatEffects :exec
-UPDATE combatant_states
-SET source_id = CASE WHEN source_id = $1::UUID THEN NULL ELSE source_id END,
-    ends_combatant_id = CASE WHEN ends_combatant_id = $1::UUID THEN combatant_id ELSE ends_combatant_id END
-WHERE (group_id = $2::UUID OR (NOT concentration AND duration_kind NOT IN ('until_start_of_turn_of', 'until_end_of_turn_of'))) AND kind = 'effect' AND combatant_id <> $1::UUID
-  AND (source_id = $1::UUID OR ends_combatant_id = $1::UUID)
-`
-
-type TakeSourceOffCombatEffectsParams struct {
-	Leaver string
-	CastID *string
-}
-
-// The caster leaves the combat and its row is deleted: the effects on the others of the casting cast_id, and the ones with
-// a duration that no concentration holds, lose it as their source, and a clock anchored on it is anchored on their target.
-// The foreign keys would delete them with it, as they do the ones that last until a turn of the leaver's.
-func (q *Queries) TakeSourceOffCombatEffects(ctx context.Context, arg TakeSourceOffCombatEffectsParams) error {
-	_, err := q.db.Exec(ctx, takeSourceOffCombatEffects, arg.Leaver, arg.CastID)
 	return err
 }
 
