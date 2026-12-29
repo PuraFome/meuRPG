@@ -147,7 +147,7 @@ export class OpportunityCard {
   readonly attacksByOffer = input<ReadonlyMap<string, readonly ReactorAttack[]>>(new Map());
   readonly info = input<ReadonlyMap<string, CombatantInfo>>(new Map());
   readonly busy = input(false);
-  /** The seconds left before the master's screen passes each offer by itself, by offer id. */
+  /** The seconds left before each offer passes by itself, by offer id. */
   readonly autoLeft = input<Readonly<Record<string, number>>>({});
   /** The offers whose reactor's attacks could not be read (the card offers to try again). */
   readonly failed = input<ReadonlySet<string>>(new Set());

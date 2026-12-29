@@ -10517,6 +10517,56 @@ func (q *Queries) ListUserFreeRollEvents(ctx context.Context, arg ListUserFreeRo
 	return items, nil
 }
 
+const listWaitingEncounter = `-- name: ListWaitingEncounter :many
+SELECT e.id, e.game_session_id, e.map_id, e.map_point_id, e.name, e.status, e.round, e.current_combatant_id, e.grid_columns, e.grid_rows, e.revision, e.created_at, e.started_at, e.ended_at, e.mode, e.sunlight_on, e.sunlight_scope, e.sunlight_squares FROM encounters AS e
+JOIN game_sessions AS s ON s.id = e.game_session_id
+WHERE s.campaign_id = $1 AND s.ended_at IS NULL AND e.status <> 'ended'
+  AND (EXISTS (SELECT 1 FROM reaction_windows AS w WHERE w.encounter_id = e.id AND w.status = 'open')
+    OR EXISTS (SELECT 1 FROM opportunity_offers AS o WHERE o.encounter_id = e.id AND o.state = 'pending'))
+ORDER BY e.id
+`
+
+// The campaign's open combat, at most one, only while it has an open window or a pending offer:
+// the one question of a stream's look when nothing waits.
+func (q *Queries) ListWaitingEncounter(ctx context.Context, campaignID string) ([]Encounter, error) {
+	rows, err := q.db.Query(ctx, listWaitingEncounter, campaignID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Encounter
+	for rows.Next() {
+		var i Encounter
+		if err := rows.Scan(
+			&i.ID,
+			&i.GameSessionID,
+			&i.MapID,
+			&i.MapPointID,
+			&i.Name,
+			&i.Status,
+			&i.Round,
+			&i.CurrentCombatantID,
+			&i.GridColumns,
+			&i.GridRows,
+			&i.Revision,
+			&i.CreatedAt,
+			&i.StartedAt,
+			&i.EndedAt,
+			&i.Mode,
+			&i.SunlightOn,
+			&i.SunlightScope,
+			&i.SunlightSquares,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWaitingOpportunityOffers = `-- name: ListWaitingOpportunityOffers :many
 SELECT o.id, o.encounter_id, o.move_id, o.mover_id, o.reactor_id, o.left_col, o.left_row, o.state, o.attack_pending_id, o.created_at, o.answered_at, o.jumped FROM opportunity_offers o
 LEFT JOIN pending_damages p ON p.id = o.attack_pending_id

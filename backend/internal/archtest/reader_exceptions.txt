@@ -441,6 +441,7 @@ internal/play/onscreen_audience.go (*Service).sayImageMove flag 1
 internal/play/onscreen_audience.go (*Service).shownImageFor role 1
 internal/play/onscreen_audience.go (imageMove).empty flag 1
 internal/play/puzzles_view.go (*Service).viewerOf role 1
+internal/play/reaction_pass.go (*passGate).passOver mint 1 # permanent: the server's own pass acts as the campaign's master, with no call to take a caller from
 internal/play/ready_answer.go (*Service).answerReadiedWrite role 1
 internal/play/ready_answer.go (*Service).mayAnswerReadied role 1
 internal/play/ready_answer.go (*Service).passReadiedTx flag 1

@@ -389,7 +389,7 @@ func TestTheWaitOfAReadiedWindowBeginsAtTheFirstMarkAndNeverMoves(t *testing.T) 
 }
 
 // A READIED window an undo opens again starts its wait clean: the mark and the beginning of the wait the window had
-// before its use (or its pass) are gone, so the master's screen does not pass it at once, and the next mark starts a new
+// before its use (or its pass) are gone, so the server does not pass it at once, and the next mark starts a new
 // wait. The same for the spell's release, the move's and the pass.
 func TestAnUndoThatReopensAReadiedWindowStartsItsWaitClean(t *testing.T) {
 	t.Parallel()

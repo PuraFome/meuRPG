@@ -76,7 +76,7 @@ describe("the master's clock of a readied window (#857)", () => {
     expect(clock.secondsLeft('w1', T0 + 40 * MS, T0 + 40 * MS)).toBe(80);
   });
 
-  it('passes the window once, when the 120 s end', () => {
+  it('reaches 0 when the 120 s end', () => {
     const clock = new AutoPassClock();
     clock.sync(
       [
@@ -89,9 +89,9 @@ describe("the master's clock of a readied window (#857)", () => {
       ],
       T0 + 5 * MS,
     );
-    expect(clock.due(T0 + 119 * MS, T0 + 119 * MS).map((d) => d.id)).toEqual([]);
-    expect(clock.due(T0 + 120 * MS, T0 + 120 * MS).map((d) => d.id)).toEqual(['w1']);
-    expect(clock.due(T0 + 121 * MS, T0 + 121 * MS).map((d) => d.id)).toEqual([]);
+    expect(clock.secondsLeft('w1', T0 + 119 * MS, T0 + 119 * MS)).toBe(1);
+    expect(clock.secondsLeft('w1', T0 + 120 * MS, T0 + 120 * MS)).toBe(0);
+    expect(clock.secondsLeft('w1', T0 + 121 * MS, T0 + 121 * MS)).toBe(0);
   });
 
   it('does not use the mark of the other windows this way: a Shield window rolling keeps its own wait', () => {
@@ -117,9 +117,9 @@ describe("the master's clock of a readied window (#857)", () => {
     clock.hold(new Set(['w1']), T0);
     clock.sync([readied({ answerNow: false })], T0 + 5 * MS);
     clock.sync([readied()], T0 + 10 * MS);
-    expect(clock.due(T0 + 90 * MS, T0 + 90 * MS).map((d) => d.id)).toEqual([]);
     clock.hold(new Set(), T0 + 90 * MS);
-    expect(clock.due(T0 + 121 * MS, T0 + 121 * MS).map((d) => d.id)).toEqual(['w1']);
+    // Still held across the gap: going back gives the 30 s.
+    expect(clock.secondsLeft('w1', T0 + 90 * MS, T0 + 90 * MS)).toBe(30);
   });
 
   it('says the time that runs on while the master answers, and gives him 30 s after "Voltar" past the 2 minutes (#938)', () => {
@@ -138,11 +138,10 @@ describe("the master's clock of a readied window (#857)", () => {
     clock.hold(new Set(['w1']), T0);
     expect(clock.secondsLeft('w1', T0 + 20 * MS, T0 + 20 * MS)).toBe(40);
     expect(clock.secondsLeft('w1', T0 + 90 * MS, T0 + 90 * MS)).toBe(0);
-    expect(clock.due(T0 + 90 * MS, T0 + 90 * MS).map((d) => d.id)).toEqual([]);
     clock.hold(new Set(), T0 + 90 * MS);
     expect(clock.secondsLeft('w1', T0 + 90 * MS, T0 + 90 * MS)).toBe(30);
-    expect(clock.due(T0 + 119 * MS, T0 + 119 * MS).map((d) => d.id)).toEqual([]);
-    expect(clock.due(T0 + 120 * MS, T0 + 120 * MS).map((d) => d.id)).toEqual(['w1']);
+    expect(clock.secondsLeft('w1', T0 + 119 * MS, T0 + 119 * MS)).toBe(1);
+    expect(clock.secondsLeft('w1', T0 + 120 * MS, T0 + 120 * MS)).toBe(0);
   });
 
   it('takes nothing from a longer wait when the master goes back early (#938)', () => {
@@ -151,6 +150,6 @@ describe("the master's clock of a readied window (#857)", () => {
     clock.hold(new Set(['w1']), T0);
     clock.hold(new Set(), T0 + 10 * MS);
     expect(clock.secondsLeft('w1', T0 + 10 * MS, T0 + 10 * MS)).toBe(110);
-    expect(clock.due(T0 + 60 * MS, T0 + 60 * MS).map((d) => d.id)).toEqual([]);
+    expect(clock.secondsLeft('w1', T0 + 60 * MS, T0 + 60 * MS)).toBe(60);
   });
 });

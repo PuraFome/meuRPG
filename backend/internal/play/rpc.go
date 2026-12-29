@@ -354,5 +354,8 @@ func isUniqueViolation(err error) bool {
 // dbError maps an error from the database to the Connect error the client gets
 // (see platform/rpcerr).
 func (s *Service) dbError(ctx context.Context, action string, err error) error {
+	if _, refused := errors.AsType[*connect.Error](err); !refused && passOf(ctx) != nil {
+		return fmt.Errorf("%s: %w", action, err) // the stream writes the one line of a pass that failed
+	}
 	return rpcerr.FromDB(ctx, s.logger, "play", action, err)
 }

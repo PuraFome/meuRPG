@@ -62,7 +62,7 @@ export class ReleaseSheets {
     }
     this.opening.add(w.id);
     if (this.ctx.isMaster()) {
-      // The wait (and the screen's guard) begins at the tap, before the readier's options are read.
+      // The wait begins at the tap, before the readier's options are read.
       void beginReleaseWait(
         this.ctx.api.attacks,
         { campaignId: this.ctx.campaignId(), encounterId: e.id, windowId: w.id },

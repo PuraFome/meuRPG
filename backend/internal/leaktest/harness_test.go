@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -168,6 +169,32 @@ type stack struct {
 	hints  *hinttest.Tracker
 	clock  *fakeClock       // the services' clock, which a test moves on instead of waiting
 	dice   *dicetest.Roller // the dice play rolls with: a test scripts a creature's initiative here
+	// passes gets the streams' timers of the reactions once a test takes them (takePassTimers).
+	passes atomic.Pointer[chan passTimer]
+}
+
+// passTimer is one stream's wait for a reaction: how long it asked for, and the channel that ends it.
+type passTimer struct {
+	wait time.Duration
+	fire chan time.Time
+}
+
+// passAfter is the streams' timer of the reactions: it never fires, unless a test took the timers.
+func (s *stack) passAfter(d time.Duration) <-chan time.Time {
+	taken := s.passes.Load()
+	if taken == nil {
+		return nil
+	}
+	timer := passTimer{wait: d, fire: make(chan time.Time, 1)}
+	*taken <- timer
+	return timer.fire
+}
+
+// takePassTimers takes the timers the streams start from now on, to be fired by hand.
+func (s *stack) takePassTimers() <-chan passTimer {
+	timers := make(chan passTimer, 64)
+	s.passes.Store(&timers)
+	return timers
 }
 
 // heartbeat is how often a stream says it is alive. The stream test reads every event
@@ -217,7 +244,7 @@ func newStackOf(t *testing.T, d20Rerolls bool) *stack {
 	chars.SetGallery(sessionMaps)
 	live, err := play.New(play.Config{
 		Pool: pool, Sheets: chars, Vitals: chars, Campaigns: camps, Maps: sessionMaps, Roster: chars,
-		Dice: dice{camps}, Defaults: camps, Live: play.LiveConfig{Heartbeat: heartbeat, HintAfter: s.hints.After}, Roller: s.dice, Logger: logger, Now: clock.Now, D20Rerolls: d20Rerolls,
+		Dice: dice{camps}, Defaults: camps, Live: play.LiveConfig{Heartbeat: heartbeat, HintAfter: s.hints.After, PassAfter: s.passAfter}, Roller: s.dice, Logger: logger, Now: clock.Now, D20Rerolls: d20Rerolls,
 		Messages: play.MessagesConfig{Profiles: s.users, Voice: &voice.Fake{}, Blobs: blobs},
 	})
 	if err != nil {

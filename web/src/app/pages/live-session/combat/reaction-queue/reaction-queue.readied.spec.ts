@@ -10,6 +10,7 @@ import {
   CombatantKind,
   EncounterBlockedReason,
   EncounterBlockedSchema,
+  EncounterStatus,
   GetTurnOptionsResponseSchema,
   HeldRollOfferSchema,
   PendingDamageSchema,
@@ -64,7 +65,13 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
   const turnOptions = vi.fn();
   const rollDamage = vi.fn();
   const log = vi.fn();
-  const api = { answerReaction: vi.fn(), turnOptions, rollDamage, log };
+  const api = {
+    answerReaction: vi.fn(),
+    markReactionRolling: vi.fn(),
+    turnOptions,
+    rollDamage,
+    log,
+  };
   /** Makes the next reads of the held spell's details fail. */
   let spellFails = false;
   /** Without a map: the options say how far the creature is, beyond the range alone. */
@@ -199,6 +206,7 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
         : undefined,
     } as never);
     state.apply(first);
+    api.markReactionRolling.mockReset().mockImplementation(async () => state.encounter()!);
     fixture.componentRef.setInput('encounter', first);
     fixture.componentRef.setInput('campaignId', 'camp');
     fixture.componentRef.setInput('state', state);
@@ -458,7 +466,7 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
       await settle(s.fixture);
     }
 
-    it('opens in the row with the two ways and "Voltar", no filled button, and sends nothing', async () => {
+    it('opens in the row with the two ways and "Voltar", no filled button, and answers nothing', async () => {
       const { el } = await open();
       expect(plain(step(el).textContent)).toContain('Role 1d20 para Espada longa (+6)');
       expect(
@@ -694,13 +702,148 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
       expect(step(s.el).querySelector('app-attack-damage-step .type--compact')).not.toBeNull();
     });
 
-    it('closes with "Voltar", back to the two answers, and sends nothing', async () => {
+    it('closes with "Voltar", back to the two answers, and answers nothing', async () => {
       const s = await open();
       stepButton(s.el, 'Voltar').click();
       await settle(s.fixture);
       expect(step(s.el)).toBeNull();
       expect(plain(s.el.textContent)).not.toContain('Você responde por');
       expect(api.answerReaction).not.toHaveBeenCalled();
+    });
+
+    describe('what the open step tells the server, so it does not pass the window', () => {
+      const MARK = ['camp', 'enc', 'w1', false];
+      const marks = () => api.markReactionRolling.mock.calls;
+      const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+
+      beforeEach(() => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }));
+      afterEach(() => vi.useRealTimers());
+
+      it('calls when it opens, again at 10 s and at 20 s, and not in between', async () => {
+        await open();
+        expect(marks()).toEqual([MARK]);
+        await wait(9999);
+        expect(marks()).toHaveLength(1);
+        await wait(1);
+        expect(marks()).toEqual([MARK, MARK]);
+        await wait(10_000);
+        expect(marks()).toEqual([MARK, MARK, MARK]);
+      });
+
+      it('calls once more on "Voltar", and no more', async () => {
+        const s = await open();
+        stepButton(s.el, 'Voltar').click();
+        await settle(s.fixture);
+        expect(marks()).toEqual([MARK, MARK]);
+        await wait(30_000);
+        expect(marks()).toHaveLength(2);
+      });
+
+      it('calls no more once the step is answered, nor on "Fechar"', async () => {
+        const s = await open();
+        api.answerReaction.mockImplementation(async () => ({
+          encounter: encounter(gone(5) as never),
+          result: { used: true },
+          attackRoll: { outcome: AttackOutcome.MISS, d20: { total: 8, faces: [2], modifier: 6 } },
+        }));
+        stepButton(s.el, 'Rolar no app').click();
+        await settle(s.fixture);
+        await wait(30_000);
+        expect(marks()).toEqual([MARK]);
+        stepButton(s.el, 'Fechar').click();
+        await settle(s.fixture);
+        expect(marks()).toEqual([MARK]);
+      });
+
+      it('calls no more once the view is gone', async () => {
+        await open();
+        TestBed.resetTestingModule();
+        await wait(30_000);
+        expect(marks()).toEqual([MARK]);
+      });
+
+      it('calls no more once the combat ended', async () => {
+        const s = await open();
+        push(s, { ...stillOpen(5, true), status: EncounterStatus.ENDED });
+        await settle(s.fixture);
+        await wait(30_000);
+        expect(marks()).toEqual([MARK]);
+      });
+
+      it('says nothing of a creature’s window', async () => {
+        const s = setup({}, { reactorIsPlayer: false });
+        await settle(s.fixture);
+        buttons(s.el)[1].click();
+        await settle(s.fixture);
+        expect(step(s.el)).not.toBeNull();
+        await wait(20_000);
+        stepButton(s.el, 'Voltar').click();
+        await settle(s.fixture);
+        expect(marks()).toEqual([]);
+      });
+
+      it('applies the reply of the opening call only, not of a repeat nor of "Voltar"', async () => {
+        const s = await open();
+        const before = s.state.encounter();
+        api.markReactionRolling.mockImplementation(async () =>
+          encounter(stillOpen(99, true) as never),
+        );
+        await wait(10_000);
+        await settle(s.fixture);
+        expect(marks()).toHaveLength(2);
+        expect(s.state.encounter()).toBe(before);
+        stepButton(s.el, 'Voltar').click();
+        await settle(s.fixture);
+        expect(marks()).toHaveLength(3);
+        expect(s.state.encounter()).toBe(before);
+      });
+
+      it('applies the reply of the opening call', async () => {
+        const s = setup();
+        await settle(s.fixture);
+        api.markReactionRolling.mockImplementation(async () =>
+          encounter(stillOpen(99, true) as never),
+        );
+        buttons(s.el)[1].click();
+        await settle(s.fixture);
+        expect(s.state.encounter()?.revision).toBe(99);
+      });
+
+      it('goes on calling while a call hangs', async () => {
+        const s = setup();
+        await settle(s.fixture);
+        api.markReactionRolling.mockImplementation(() => new Promise(() => undefined));
+        buttons(s.el)[1].click();
+        await settle(s.fixture);
+        await wait(30_000);
+        expect(marks()).toHaveLength(4);
+      });
+
+      for (const kind of ['reactions', 'question'] as const) {
+        it(`calls at once when the roll the server held is given back (${kind})`, async () => {
+          const { s } = await sendHeld(kind);
+          push(s, stillOpen(5, false));
+          await settle(s.fixture);
+          await settle(s.fixture);
+          await wait(30_000);
+          expect(marks()).toEqual([MARK]);
+          push(s, stillOpen(6, true));
+          await settle(s.fixture);
+          await settle(s.fixture);
+          expect(marks()).toEqual([MARK, MARK]);
+        });
+      }
+
+      it('keeps calling, and writes no error, after a refusal', async () => {
+        const s = setup();
+        await settle(s.fixture);
+        api.markReactionRolling.mockRejectedValue(new ConnectError('x', Code.Unavailable));
+        buttons(s.el)[1].click();
+        await settle(s.fixture);
+        await wait(10_000);
+        expect(marks()).toHaveLength(2);
+        expect(step(s.el).querySelector('[role=alert]')).toBeNull();
+      });
     });
 
     // A tapped button does not take the focus on iOS: the press itself says the master left the field.

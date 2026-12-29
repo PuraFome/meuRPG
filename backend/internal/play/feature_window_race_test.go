@@ -1,7 +1,6 @@
 package play
 
 import (
-	"strconv"
 	"sync"
 	"testing"
 
@@ -12,32 +11,8 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
-// The 30 s auto-pass of the master's screen answers "Deixar passar" with a key made from the window's id (docs/architecture/play/
-// reactions.md "The automatic pass"), so it can reach the server at the same time as the player's "Usar": one answer wins and the
-// other is refused, and nothing is spent twice. These tests need the database.
-
-// autoPassKey is the key of the master's clock (web core/combat/reaction-autopass.ts): the window's id with every hex digit flipped
-// but the version and the variant ones.
-func autoPassKey(windowID string) string {
-	out := []byte(windowID)
-	for i, c := range out {
-		if i == 14 || i == 19 {
-			continue
-		}
-		if v, err := strconv.ParseUint(string(c), 16, 8); err == nil {
-			out[i] = strconv.FormatUint(15-v, 16)[0]
-		}
-	}
-	return string(out)
-}
-
-// autoPass is the answer the master's clock sends.
-func autoPass(windowID string) func(*playv1.AnswerReactionRequest) {
-	return func(r *playv1.AnswerReactionRequest) {
-		passAnswer(r)
-		r.IdempotencyKey = autoPassKey(windowID)
-	}
-}
+// The master's "Deixar passar" (the server's pass goes down the same road) can reach the server at the same time as the player's
+// "Usar": one answer wins and the other is refused, and nothing is spent twice. These tests need the database.
 
 // settled checks what the two answers left: the uses and the reaction of Pensantus, and the lines of the use in the log.
 func (m *featureTable) settled(t *testing.T, e *playv1.Encounter, used bool) {
@@ -60,34 +35,34 @@ func (m *featureTable) settled(t *testing.T, e *playv1.Encounter, used bool) {
 	}
 }
 
-// The player's "Usar" came first: the auto-pass that follows is refused and spends nothing more.
-func TestTheAutoPassAfterAUseOfTheFeatureWindowIsRefused(t *testing.T) {
+// The player's "Usar" came first: the master's pass that follows is refused and spends nothing more.
+func TestTheMastersPassAfterAUseOfTheFeatureWindowIsRefused(t *testing.T) {
 	t.Parallel()
 	m := haloTable(t)
 	e, w := m.haloWindow(t)
 	m.mustAnswer(t, m.ana, e, w.GetId(), useAnswer(0))
-	_, err := m.answerReaction(t, m.master, e, w.GetId(), autoPass(w.GetId()))
+	_, err := m.answerReaction(t, m.master, e, w.GetId(), passAnswer)
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Fatalf("the auto-pass after the use: error = %v, want failed precondition", err)
+		t.Fatalf("the master's pass after the use: error = %v, want failed precondition", err)
 	}
 	m.settled(t, e, true)
 }
 
-// The auto-pass came first: the player's "Usar" is refused and nothing is spent.
-func TestAUseOfTheFeatureWindowAfterTheAutoPassIsRefused(t *testing.T) {
+// The master's pass came first: the player's "Usar" is refused and nothing is spent.
+func TestAUseOfTheFeatureWindowAfterTheMastersPassIsRefused(t *testing.T) {
 	t.Parallel()
 	m := haloTable(t)
 	e, w := m.haloWindow(t)
-	m.mustAnswer(t, m.master, e, w.GetId(), autoPass(w.GetId()))
+	m.mustAnswer(t, m.master, e, w.GetId(), passAnswer)
 	_, err := m.answerReaction(t, m.ana, e, w.GetId(), useAnswer(0))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Fatalf("the use after the auto-pass: error = %v, want failed precondition", err)
+		t.Fatalf("the use after the master's pass: error = %v, want failed precondition", err)
 	}
 	m.settled(t, e, false)
 }
 
 // Both at once: exactly one answer wins, whichever it is, and what it spent is spent once.
-func TestTheAutoPassAndAUseOfTheFeatureWindowRace(t *testing.T) {
+func TestTheMastersPassAndAUseOfTheFeatureWindowRace(t *testing.T) {
 	t.Parallel()
 	dbtest.PoolSize(t, 2)
 	m := haloTable(t)
@@ -95,7 +70,7 @@ func TestTheAutoPassAndAUseOfTheFeatureWindowRace(t *testing.T) {
 	var errs [2]error
 	var wg sync.WaitGroup
 	wg.Go(func() { _, errs[0] = m.answerReaction(t, m.ana, e, w.GetId(), useAnswer(0)) })
-	wg.Go(func() { _, errs[1] = m.answerReaction(t, m.master, e, w.GetId(), autoPass(w.GetId())) })
+	wg.Go(func() { _, errs[1] = m.answerReaction(t, m.master, e, w.GetId(), passAnswer) })
 	wg.Wait()
 	won := 0
 	for _, err := range errs {
