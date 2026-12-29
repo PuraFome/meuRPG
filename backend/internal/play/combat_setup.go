@@ -710,7 +710,7 @@ func leavingWith(cs []playdb.Combatant, target playdb.Combatant) []playdb.Combat
 // removalEvent is what the removal writes, with its line of the log in a running fight; gone then gets who leaves.
 func removalEvent(ctx context.Context, c *combatTx, leaving []playdb.Combatant, gone *[]playdb.Combatant) (actionEvent, error) {
 	target := leaving[0]
-	ev := actionEvent{Actor: target.ID, NowHidden: target.Hidden}
+	ev := actionEvent{Actor: target.ID, NowHidden: target.Hidden, Secret: target.Hidden}
 	if c.enc.Status != statusActive {
 		return ev, nil
 	}

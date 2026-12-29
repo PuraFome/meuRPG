@@ -333,7 +333,7 @@ var deltaSafeKinds = map[string]bool{
 // sinceSeqOf is the number the log is filtered by: sinceSeq, or 0 (the whole log) when an event after it may have changed an
 // entry the app holds. The master hears of every such event. A player hears only of what they may see, so the answer tells them
 // nothing a secret or unseen write did:
-//   - an event the player does not hear of (Secret, or off the fog's list of who saw it) is ignored;
+//   - an event the player does not hear of (Secret, or off the fog's list) is ignored, but for a removal (the next but one);
 //   - an undo counts only when the action it took back is one the player may see (not Secret, seen), not when the undo itself is;
 //   - a combatant toggle (shown, hidden, summoned, dismissed, removed) counts only when the combatant is in a line the player holds:
 //     one at or below sinceSeq that is not Secret, not the master's alone and seen. Lines that stay secret stay invisible after a
@@ -462,11 +462,11 @@ func (ev actionEvent) heardBy(v combatViewer) bool {
 }
 
 // names says the entry has the combatant as its actor, its target, the creature a Help is aimed at or one of its hits,
-// or as a cantrip's second creature, as a creature of a firing the viewer is given, or as one a Feather Fall saved. These
+// or as a cantrip's second creature, as a creature of a firing the viewer is given, or as one a Feather Fall saved. A hit the viewer's line leaves out does not count. These
 // are the only fields the visibility rules read today; a rule that reads another combatant of the line (an area's caught
 // list, a rider's target) must extend it. An effect's caster counts only for a viewer who reads it (sawCaster).
 func (e *logEntry) names(id string, v combatViewer, cs []playdb.Combatant) bool {
-	if e.ev.Actor == id && (!e.casterLine() || e.sawCaster(combatantsByID(cs)[id], v)) || e.ev.Target == id || e.ev.Aimed == id || (e.secondWasRead(v) && e.second.Target == id) {
+	if e.ev.Actor == id && (!e.casterLine() || e.sawCaster(combatantsByID(cs)[id], v)) || slices.Contains([]string{e.ev.Target, e.ev.Aimed}, id) || (e.secondWasRead(v) && e.second.Target == id) {
 		return true
 	}
 	// A creature a firing caught: its being shown or hidden changes the line, but only for a viewer the line gives it to. One hidden
@@ -477,7 +477,7 @@ func (e *logEntry) names(id string, v combatViewer, cs []playdb.Combatant) bool 
 	if re := e.ev.Reaction; re != nil && slices.Contains(re.Saved2, id) && !slices.Contains(re.SavedHidden, id) && !e.ev.savedUnseen(v.userID, id) { // the same for a Feather Fall
 		return true
 	}
-	return slices.ContainsFunc(e.ev.Hits, func(h castHit) bool { return h.Target == id })
+	return slices.ContainsFunc(e.ev.Hits, func(h castHit) bool { return h.Target == id && !e.spellTargetUnseen(v, h, playdb.Combatant{ID: id}) })
 }
 
 // lastSeqOf is the highest event number the combat's events reach, for the master. A player's is the highest entry number among the
