@@ -334,6 +334,7 @@ export class NpcCard {
     attack: () => this.attackKey(),
   });
   protected readonly d20Fields = D20_FIELDS;
+  protected readonly sayReading = () => 'Lendo as opções…';
   protected readonly pairHint = computed(() => pairHintOf(this.mode.combine()));
   protected readonly rollLabel = computed(() => rollLabelOf(this.attack()));
 

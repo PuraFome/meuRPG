@@ -29,7 +29,7 @@
   <app-rage-status class="card__rage" [subject]="subject()" [busy]="turnBusy()" (endRage)="endRage.emit(subject().id)" />
 
   @if (full()) {
-    @let words = reading() ? 'Lendo as opções…' : '';
+    @let words = reading() ? sayReading() : '';
     @let railed = this.railed();
     <!-- On a map the numbers stand above the attack; without one the attack comes first (RN-25), and they follow its result. -->
     @if (!theatre()) {
@@ -103,10 +103,11 @@
               [outlined]="true"
               [canType]="true"
               [label]="rollLabel()"
-              [hint]="words || 'Digite o número do d20 (1 a 20).'"
+              hint="Digite o número do d20 (1 a 20)."
               totalNote="Total do ataque"
               [modifier]="attack()?.attackBonus ?? 0"
-              [appLabel]="words || 'Rolar ataque'"
+              [appLabel]="(!typing() && words) || 'Rolar ataque'"
+              [submitWords]="words"
               [busy]="!canRoll()"
               [waiting]="dups.waits()"
               [describedBy]="rollNotes()"
@@ -123,8 +124,9 @@
               [combine]="mode.combine()"
               [modifier]="attack()?.attackBonus ?? 0"
               totalNote="Total do ataque"
-              [appLabel]="words || 'Rolar 2d20 no app'"
-              [hint]="words || pairHint()"
+              [appLabel]="(!typing() && words) || 'Rolar 2d20 no app'"
+              [hint]="pairHint()"
+              [confirmLabel]="words ? sayReading : null"
               [busy]="!canRoll()"
               [waiting]="dups.waits()"
               [describedBy]="rollNotes()"
