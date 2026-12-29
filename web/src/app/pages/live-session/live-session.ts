@@ -137,10 +137,7 @@ export class LiveSession {
     isMaster: this.state.isMaster,
     campaignId: this.state.campaignId,
     ownCharacterId: this.state.ownCharacterId,
-    userId: computed(() => {
-      const me = this.services.auth.state();
-      return me.status === 'signed-in' ? me.user.id : '';
-    }),
+    userId: this.services.userId,
     stageCharacterIds: computed(() =>
       this.scene
         .stage()
