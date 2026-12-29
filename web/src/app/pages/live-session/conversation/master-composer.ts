@@ -23,11 +23,6 @@ import type { ChooserPlayer, Speaker } from './conversation-roster';
 
 let nextId = 0;
 
-interface PickedImage {
-  readonly id: string;
-  readonly name: string;
-}
-
 /**
  * The master's composer (MR-051): who speaks ("Falar como": the narrator, then the NPCs, those on
  * stage first), who reads ("Para": the whole table, or the people chosen in a sheet), a picture
@@ -50,7 +45,7 @@ interface PickedImage {
             hideSingleSelectionIndicator
             [aria-labelledby]="id + '-as'"
             [value]="speaker()"
-            (selectionChange)="speaker.set($event.value)"
+            (selectionChange)="state().write({ speaker: $event.value })"
           >
             <mat-select-trigger>{{ speakerName() }}</mat-select-trigger>
             @for (s of speakers(); track s.value) {
@@ -67,8 +62,8 @@ interface PickedImage {
         </div>
       </div>
       <app-composer-field
-        [value]="state().draft()"
-          (valueChange)="state().draft.set($event)"
+        [value]="state().form().text"
+        (valueChange)="state().write({ text: $event })"
         [rows]="3"
         [dashed]="readerIds().length > 0"
         [error]="error()"
@@ -80,7 +75,7 @@ interface PickedImage {
         <p class="composer__chip">
           <mat-icon aria-hidden="true">image</mat-icon>
           <span class="composer__chip-name">{{ picked.name }}</span>
-          <button type="button" class="composer__chip-remove" [attr.aria-label]="'Tirar a imagem ' + picked.name" (click)="image.set(null)">
+          <button type="button" class="composer__chip-remove" [attr.aria-label]="'Tirar a imagem ' + picked.name" (click)="state().write({ image: null })">
             <mat-icon aria-hidden="true">close</mat-icon>
           </button>
         </p>
@@ -114,11 +109,9 @@ export class MasterComposer {
   private readonly phone = mediaQuery(PHONE_QUERY);
 
   protected readonly id = `mc-${nextId++}`;
-  /** The NPC's character id; empty is the narrator. */
-  protected readonly speaker = signal('');
-  /** Empty: the whole table. */
-  protected readonly readerIds = signal<readonly string[]>([]);
-  protected readonly image = signal<PickedImage | null>(null);
+  protected readonly speaker = computed(() => this.state().form().speaker);
+  protected readonly readerIds = computed(() => this.state().form().readerIds);
+  protected readonly image = computed(() => this.state().form().image);
   protected readonly error = signal('');
 
   protected readonly readers = computed(() => readersSummary(this.readerIds(), this.directory()));
@@ -145,7 +138,7 @@ export class MasterComposer {
       { data, ariaLabel: 'Quem lê esta mensagem?', labelledBy: 'audience-title' },
     ).subscribe((chosen) => {
       if (chosen) {
-        this.readerIds.set(chosen);
+        this.state().write({ readerIds: chosen });
       }
     });
   }
@@ -167,7 +160,7 @@ export class MasterComposer {
         emptyError: 'Escolha uma imagem.',
         wholeMapConfirmLabel: 'Usar mesmo assim',
         submit: (image) => {
-          this.image.set({ id: image.id, name: image.name });
+          this.state().write({ image: { id: image.id, name: image.name } });
           return Promise.resolve();
         },
         errorMessage: () => 'Não deu para usar essa imagem. Tente de novo.',
@@ -182,7 +175,7 @@ export class MasterComposer {
     const npcId = this.speaker();
     const problem = this.state().send({
       role: 'master',
-      text: this.state().draft(),
+      text: this.state().form().text,
       speaker: npcId === '' ? { kind: 'narrator' } : { kind: 'npc', npcId },
       readerUserIds: this.readerIds(),
       imageId: this.image()?.id,
@@ -190,8 +183,7 @@ export class MasterComposer {
     this.error.set(problem ?? '');
     if (!problem) {
       // The voice and the readers stay: a scene goes on in the same voice and for the same people.
-      this.state().draft.set('');
-      this.image.set(null);
+      this.state().write({ text: '', image: null });
     }
   }
 }

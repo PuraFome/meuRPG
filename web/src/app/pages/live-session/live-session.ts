@@ -152,7 +152,7 @@ export class LiveSession {
   protected readonly noticeInChat = computed(() => this.signedOut() && this.slot.chatOpen());
   /** A line typed and not sent: signing in loads the page again and loses it. */
   protected readonly typedLine = computed(
-    () => this.conversation.draft().trim() !== '' || this.conversation.pending().length > 0,
+    () => this.conversation.form().text.trim() !== '' || this.conversation.pending().length > 0,
   );
   protected signIn(): void {
     this.services.auth.signIn(this.services.router.url);

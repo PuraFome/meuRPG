@@ -124,7 +124,9 @@ A campaign the user is not a member of and one that does not exist arrive as the
 - **The live session page does not leave for the sign-in in the middle of a game**, the master's or a player's.
   It reads `AuthService.state` and shows `SignedOutNotice`: the sentence once, with "Entrar", which signs in and returns to the same address.
   The stream and the page's own reads do not go through the interceptor or must not redirect, so they call `AuthService.noteSignedOut` (`signedOut` in `live-session-deps.ts`); a page still loading goes to sign in.
-  A conversation line refused for it goes back to the composer's box (`ConversationState.draft`), in memory only, and the notice says it is lost with the sign-in only while there is one.
+  The composer's whole form, the text with its voice, readers and picture, is one value in memory (`ConversationState.form`).
+  A conversation line refused for the sign-in goes back to an empty box with that form; with text already in the box, the line stays as not sent.
+  The notice says that the typed line is lost with the sign-in only while there is one.
 - **Signing in** is always a full-page navigation to `/auth/login?return_to=<path>`, never an Angular route (`AuthService.signIn`): the server drives the OIDC flow ([Identity](identity.md)).
   `signIn` drops the fragment, which may hold a secret (`/invite#t=...`), and accepts only a path of this site.
 - **`authGuard`** protects the routes that need a session: `signed-in` passes; `signed-out` goes to sign-in with `return_to`; `unavailable` redirects to the "server unavailable" page with the path in `return_to`, so "Tentar de novo" returns to it; `unknown` waits for the first resolved state.

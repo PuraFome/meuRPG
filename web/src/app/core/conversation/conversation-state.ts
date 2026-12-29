@@ -44,6 +44,8 @@ const MAX_GAP_PAGES = 5;
 
 /** A line of this reader that left but is not confirmed yet (`sending`), or did not go (`failed`). */
 export interface PendingSend {
+  /** The composer's form as it was when the line left. */
+  readonly form: ComposerForm;
   /** The idempotency key, kept across retries: a retry never stores the line twice. */
   readonly key: string;
   readonly request: SendSessionMessageRequest;
@@ -52,6 +54,30 @@ export interface PendingSend {
   /** Why it failed, worded for the person; empty while sending. */
   readonly error: string;
 }
+
+/** The composer's whole form, so the text is never apart from who reads it and in which voice. */
+export interface ComposerForm {
+  readonly text: string;
+  /** A player's voice. */
+  readonly as: 'character' | 'out-of-character';
+  /** A player's "Só o mestre lê". */
+  readonly onlyMaster: boolean;
+  /** The master's voice: the NPC's character id; empty is the narrator. */
+  readonly speaker: string;
+  /** The master's readers; empty is the whole table. */
+  readonly readerIds: readonly string[];
+  /** The master's picked picture. */
+  readonly image: { readonly id: string; readonly name: string } | null;
+}
+
+const EMPTY_FORM: ComposerForm = {
+  text: '',
+  as: 'character',
+  onlyMaster: false,
+  speaker: '',
+  readerIds: [],
+  image: null,
+};
 
 export type ConversationEntry =
   | { readonly kind: 'line'; readonly message: SessionMessage }
@@ -100,8 +126,8 @@ export class ConversationState {
   readonly loaded = signal(false);
   /** Why the last read failed; empty when it did not. */
   readonly error = signal('');
-  /** The line in the composer's box, in memory only: it stays while the page does. */
-  readonly draft = signal('');
+  /** What the composer holds, in memory only: it stays while the page does. */
+  readonly form = signal(EMPTY_FORM);
   readonly entries = computed<readonly ConversationEntry[]>(() => [
     ...this.lines().map((message) => ({ kind: 'line' as const, message })),
     ...this.pending().map((pending) => ({ kind: 'pending' as const, pending })),
@@ -290,10 +316,12 @@ export class ConversationState {
     if (!built.ok) {
       return built.error;
     }
-    const key = built.request.idempotencyKey;
+    const { request } = built;
+    const key = request.idempotencyKey;
+    const form = this.form();
     this.pending.update((list) => [
       ...list,
-      { key, request: built.request, text: built.request.text, status: 'sending', error: '' },
+      { key, request, form, text: request.text, status: 'sending', error: '' },
     ]);
     void this.deliver(key);
     return null;
@@ -313,27 +341,28 @@ export class ConversationState {
   }
 
   private async deliver(key: string): Promise<void> {
-    const request = this.pending().find((p) => p.key === key)?.request;
-    if (!request) {
+    const line = this.pending().find((p) => p.key === key);
+    if (!line) {
       return;
     }
     try {
-      const message = await this.api.send(request);
+      const message = await this.api.send(line.request);
       this.discard(key);
       this.receive(message);
     } catch (err) {
-      if (signedOut(err)) {
-        this.giveBack(key, request.text);
+      // Refused for a lost sign-in: the form comes back whole to an empty box. Typed text is never joined to it.
+      if (signedOut(err) && !this.form().text.trim()) {
+        this.discard(key);
+        this.form.set(line.form);
         return;
       }
       this.setPending(key, { status: 'failed', error: sendErrorMessage(err) });
     }
   }
 
-  /** A line refused for a lost sign-in goes back to the box, before what was typed since: the page says why. */
-  private giveBack(key: string, text: string): void {
-    this.discard(key);
-    this.draft.update((typed) => (typed ? `${text}\n${typed}` : text));
+  /** A change to what the composer holds. */
+  write(change: Partial<ComposerForm>): void {
+    this.form.update((form) => ({ ...form, ...change }));
   }
 
   private setPending(key: string, change: Partial<PendingSend>): void {
@@ -374,7 +403,7 @@ export class ConversationState {
     this.openedFor = campaignId;
     this.lines.set([]);
     this.pending.set([]);
-    this.draft.set('');
+    this.form.set(EMPTY_FORM);
     this.hasOlder.set(false);
     this.unread.set(0);
     this.loaded.set(false);

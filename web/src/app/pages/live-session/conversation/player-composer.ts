@@ -18,13 +18,13 @@ type As = 'character' | 'out-of-character';
   imports: [ComposerField, MatIconModule, Segmented],
   template: `
     <form class="composer" (submit)="submit($event)">
-      <app-segmented appearance="track" label="Como você fala" [segments]="asSegments()" [value]="speech()" (choose)="choice.set($event)" />
+      <app-segmented appearance="track" label="Como você fala" [segments]="asSegments()" [value]="speech()" (choose)="state().write({ as: $event })" />
       <div class="composer__row">
         <app-composer-field
           class="composer__field"
           [labelled]="false"
-          [value]="state().draft()"
-          (valueChange)="state().draft.set($event)"
+          [value]="state().form().text"
+          (valueChange)="state().write({ text: $event })"
           [error]="error()"
           [placeholder]="placeholder()"
           (changed)="error.set('')"
@@ -35,7 +35,7 @@ type As = 'character' | 'out-of-character';
           class="composer__private"
           title="Só o mestre lê"
           [attr.aria-pressed]="onlyMaster()"
-          (click)="onlyMaster.update((on) => !on)"
+          (click)="state().write({ onlyMaster: !onlyMaster() })"
         >
           <mat-icon aria-hidden="true">{{ onlyMaster() ? 'lock' : 'lock_open' }}</mat-icon>
           <span class="composer__private-text">Só o mestre lê</span>
@@ -55,14 +55,13 @@ export class PlayerComposer {
   readonly characterId = input.required<string>();
   readonly characterName = input.required<string>();
 
-  protected readonly choice = signal<As>('character');
   /** "Para: só o mestre" (the default is the whole table). */
-  protected readonly onlyMaster = signal(false);
+  protected readonly onlyMaster = computed(() => this.state().form().onlyMaster);
   protected readonly error = signal('');
 
   /** Without a living character the only way to speak is out of it. */
   protected readonly speech = computed<As>(() =>
-    this.characterId() === '' ? 'out-of-character' : this.choice(),
+    this.characterId() === '' ? 'out-of-character' : this.state().form().as,
   );
   protected readonly asSegments = computed<readonly Segment<As>[]>(() => [
     {
@@ -82,14 +81,14 @@ export class PlayerComposer {
     event?.preventDefault();
     const problem = this.state().send({
       role: 'player',
-      text: this.state().draft(),
+      text: this.state().form().text,
       as: this.speech(),
       characterId: this.characterId(),
       onlyMaster: this.onlyMaster(),
     });
     this.error.set(problem ?? '');
     if (!problem) {
-      this.state().draft.set('');
+      this.state().write({ text: '' });
     }
   }
 }
