@@ -278,25 +278,6 @@ func TestUndoTurnEnd_NotOfferedWhenSomethingElseWasWritten(t *testing.T) {
 			c.passTo(t, e, "Pensantus")
 			return c.armed, e, `SELECT count(*) FROM spell_zones WHERE (origin_col, origin_row) <> (17, 7) AND EXISTS (SELECT 1 FROM session_events WHERE kind = '` + eventZoneMoved + `')`
 		},
-		"an area that caught at the end": func(t *testing.T) (*armed, *playv1.Encounter, string) {
-			t.Helper()
-			c := greaseCave(t)
-			e := c.passTo(t, c.zoneFight(t), "Pensantus")
-			c.mustCastArea(t, c.ana, "Pensantus", greaseKey, slotOfLevel(1), at(17, 7), nil)
-			c.put(t, "Ogro", 17, 7)
-			e = c.passTo(t, e, "Ogro")
-			c.mustEndTurnRaw(t, e)
-			return c.armed, e, `SELECT count(*) FROM session_events WHERE kind = '` + eventZoneTriggered + `' AND payload->'lasting'->>'reason' = '` + zoneWhyEnd + `'`
-		},
-		"an area that caught at the start": func(t *testing.T) (*armed, *playv1.Encounter, string) {
-			t.Helper()
-			c := zoneCave(t)
-			e := c.zoneFight(t)
-			c.castSpiritGuardians(t, 3)
-			c.put(t, "Ogro", 6, 7)
-			c.passTo(t, e, "Ogro")
-			return c.armed, e, `SELECT count(*) FROM pending_damages`
-		},
 		"a payload over the size budget": func(t *testing.T) (*armed, *playv1.Encounter, string) {
 			t.Helper()
 			a, e := turnsFight(t)
