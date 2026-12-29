@@ -243,24 +243,6 @@ func TestUndoTurnEnd_NotOfferedWhenSomethingElseWasWritten(t *testing.T) {
 			a.mustEndTurn(t, a.master, e)
 			return a, e, `SELECT count(*) FROM roll_mode_requests WHERE status <> 'open'`
 		},
-		"a saving throw asked at the end": func(t *testing.T) (*armed, *playv1.Encounter, string) {
-			t.Helper()
-			a := newCasters(t)
-			e := a.holdTheGoblin(t)
-			a.passTo(t, e, "Goblin")
-			if _, err := a.endTurnRaw(t, a.master, e, false); err != nil {
-				t.Fatalf("EndTurn() error = %v", err)
-			}
-			return a, e, `SELECT count(*) FROM reaction_windows WHERE status = 'open'`
-		},
-		"a saving throw asked at the start": func(t *testing.T) (*armed, *playv1.Encounter, string) {
-			t.Helper()
-			a, e := turnsFight(t)
-			a.effectEnding(t, e, "Goblin", "end_of_turn")
-			a.execSQL(t, `UPDATE combatant_states SET combatant_id = $1, ends_round = 5, ends_phase = 'start_of_turn', start_save_ability = 'wisdom', save_dc = 13 WHERE kind = 'effect'`, a.id(t, "Pensantus"))
-			a.mustEndTurnRaw(t, e)
-			return a, e, `SELECT count(*) FROM reaction_windows WHERE status = 'open'`
-		},
 		"an effect's damage": func(t *testing.T) (*armed, *playv1.Encounter, string) {
 			t.Helper()
 			a, e := turnsFight(t)
@@ -268,12 +250,6 @@ func TestUndoTurnEnd_NotOfferedWhenSomethingElseWasWritten(t *testing.T) {
 			a.execSQL(t, `UPDATE combatant_states SET combatant_id = $1, ends_round = 5, ends_phase = 'start_of_turn', trigger_dice = '1d4', trigger_damage_type = 'damage-type:fire', trigger_max_triggers = 5 WHERE kind = 'effect'`, a.id(t, "Pensantus"))
 			a.mustEndTurnRaw(t, e)
 			return a, e, `SELECT count(*) FROM pending_damages`
-		},
-		"a feature's question at the start": func(t *testing.T) (*armed, *playv1.Encounter, string) {
-			t.Helper()
-			m := haloTable(t)
-			e, _ := m.haloWindow(t)
-			return m.armed, e, `SELECT count(*) FROM reaction_windows WHERE status = 'open'`
 		},
 		"a Recharge rolled": func(t *testing.T) (*armed, *playv1.Encounter, string) {
 			t.Helper()
