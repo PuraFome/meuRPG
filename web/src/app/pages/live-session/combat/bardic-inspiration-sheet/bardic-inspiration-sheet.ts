@@ -157,7 +157,6 @@ export class BardicInspirationSheet {
   private readonly sent = computed(() => this.busy() || this.lost() || this.given() !== '');
   protected readonly reading = computed(() => !this.sent() && this.data.reading());
   private readonly offered = liveUntilSent(() => this.data.targets(), this.sent);
-  /** A request in the air: Esc and the backdrop do not close the sheet under it. */
   private readonly resourceRows = computed(() =>
     resourceRows(this.offered(), BARDIC_INSPIRATION_REACH_FT),
   );
@@ -174,6 +173,7 @@ export class BardicInspirationSheet {
     this.targetLabel() ? `Inspirar ${this.targetLabel()}` : 'Inspirar',
   );
 
+  /** A request in the air: Esc and the backdrop do not close the sheet under it. */
   protected readonly lockWhileBusy = effect(() => this.sheet.lock(this.busy()));
   protected readonly error = signal('');
   private readonly key = new ActionKey();

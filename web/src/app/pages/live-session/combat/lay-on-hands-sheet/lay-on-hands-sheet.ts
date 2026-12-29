@@ -165,9 +165,6 @@ export class LayOnHandsSheet {
   protected readonly inSheet = this.sheet.inSheet;
   protected readonly reach = reachNote();
 
-  protected readonly pool = computed(
-    () => poolOf(this.data.vitals()?.resources, LAY_ON_HANDS_RESOURCE) ?? { left: 0, total: 0 },
-  );
   protected readonly result = signal<TouchResult | null>(null);
   protected readonly busy = signal(false);
   /** The request got no answer: the sheet stays as it was sent. */
@@ -175,7 +172,11 @@ export class LayOnHandsSheet {
   private readonly sent = computed(() => this.busy() || this.lost() || this.result() !== null);
   protected readonly reading = computed(() => !this.sent() && this.data.reading());
   private readonly offered = liveUntilSent(() => this.data.targets(), this.sent);
-  /** A request in the air: Esc and the backdrop do not close the sheet under it. */
+  /** Held while a touch is on its way or unanswered, so that it is sent again as it was. */
+  protected readonly pool = liveUntilSent(
+    () => poolOf(this.data.vitals()?.resources, LAY_ON_HANDS_RESOURCE) ?? { left: 0, total: 0 },
+    () => this.busy() || this.lost(),
+  );
   protected readonly targetRows = computed(() =>
     touchTargetRows(this.offered(), this.data.actorId),
   );
@@ -246,6 +247,7 @@ export class LayOnHandsSheet {
     return `Ação · toque · Reserva: ${p.left} de ${p.total} pontos`;
   });
 
+  /** A request in the air: Esc and the backdrop do not close the sheet under it. */
   protected readonly lockWhileBusy = effect(() => this.sheet.lock(this.busy()));
   protected readonly error = signal('');
   /** One key per touch (who and what): the same values again are a retry, others another touch. */
