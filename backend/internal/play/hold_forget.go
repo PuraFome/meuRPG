@@ -260,6 +260,7 @@ func (s *Service) pruneQuestions(ctx context.Context, c *combatTx) error {
 			return x.ID == deref(h.CombatantID) && conv.OrZero(x.UserID) != h.UserID
 		})
 		if waits, _ := heldmsg.Waits(h.Kind, h.Request, deref(h.CombatantID), scene); !waits {
+			c.turnFixed = true
 			if err := forgetHold(ctx, combatGate(c), h.ID); err != nil {
 				return err
 			}

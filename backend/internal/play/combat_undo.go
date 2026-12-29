@@ -749,8 +749,6 @@ func (s *Service) takeBackCompanions(ctx context.Context, c *combatTx, run *undo
 		return err
 	}
 	switch last.Kind {
-	case eventTurnEnded, eventTurnPartEnded:
-		run.alsoUndone = append(run.alsoUndone, ev.Turn.linesSince(recent, last)...)
 	case eventCombatantsAdded:
 		run.alsoUndone = append(run.alsoUndone, ev.LateJoin.Lines(linesBeforeEvent(recent, last))...)
 	case eventLegendarySaveAnswered:

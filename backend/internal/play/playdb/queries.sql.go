@@ -5905,13 +5905,13 @@ INSERT INTO combatant_states (
     id, encounter_id, combatant_id, kind, source_id, ends_combatant_id, ends_phase, ends_round, started_round, amount, created_at,
     group_id, source_key, source_kind, concentration, condition_keys, modifiers, duration_kind,
     end_save_ability, start_save_ability, save_dc, on_fail_effect, follows_key,
-    trigger_dice, trigger_damage_type, trigger_max_triggers, player_visible, audience, player_label
+    trigger_dice, trigger_damage_type, trigger_max_triggers, player_visible, audience, player_label, triggers_fired
 ) VALUES (
     COALESCE($14::UUID, gen_random_uuid()), $1, $2, COALESCE($15::TEXT, 'effect'), $16, $17, $18, $19, $3,
     COALESCE($20::INT4, 0), $4,
     $5, $6, $7, $8, $9, $10, $11,
     $21, $22, $23, $24, $25,
-    $26, $27, $28, $12, $13, $29
+    $26, $27, $28, $12, $13, $29, COALESCE($30::INT4, 0)
 )
 RETURNING id, encounter_id, combatant_id, kind, source_id, ends_combatant_id, ends_phase, ends_round, started_round, amount, created_at, group_id, source_key, source_kind, concentration, condition_keys, modifiers, duration_kind, end_save_ability, start_save_ability, save_dc, on_fail_effect, follows_key, trigger_dice, trigger_damage_type, trigger_max_triggers, triggers_fired, player_visible, audience, player_label, spent_at
 `
@@ -5946,6 +5946,7 @@ type InsertLastingEffectParams struct {
 	TriggerDamageType  *string
 	TriggerMaxTriggers *int32
 	PlayerLabel        *string
+	TriggersFired      *int32
 }
 
 // Effects that last (RN-22): rows of combatant_states of the kind 'effect', one for each
@@ -5982,6 +5983,7 @@ func (q *Queries) InsertLastingEffect(ctx context.Context, arg InsertLastingEffe
 		arg.TriggerDamageType,
 		arg.TriggerMaxTriggers,
 		arg.PlayerLabel,
+		arg.TriggersFired,
 	)
 	var i CombatantState
 	err := row.Scan(

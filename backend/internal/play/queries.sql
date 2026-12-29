@@ -1989,13 +1989,13 @@ INSERT INTO combatant_states (
     id, encounter_id, combatant_id, kind, source_id, ends_combatant_id, ends_phase, ends_round, started_round, amount, created_at,
     group_id, source_key, source_kind, concentration, condition_keys, modifiers, duration_kind,
     end_save_ability, start_save_ability, save_dc, on_fail_effect, follows_key,
-    trigger_dice, trigger_damage_type, trigger_max_triggers, player_visible, audience, player_label
+    trigger_dice, trigger_damage_type, trigger_max_triggers, player_visible, audience, player_label, triggers_fired
 ) VALUES (
     COALESCE(sqlc.narg(id)::UUID, gen_random_uuid()), $1, $2, COALESCE(sqlc.narg(kind)::TEXT, 'effect'), sqlc.narg(source_id), sqlc.narg(ends_combatant_id), sqlc.narg(ends_phase), sqlc.narg(ends_round), $3,
     COALESCE(sqlc.narg(amount)::INT4, 0), $4,
     $5, $6, $7, $8, $9, $10, $11,
     sqlc.narg(end_save_ability), sqlc.narg(start_save_ability), sqlc.narg(save_dc), sqlc.narg(on_fail_effect), sqlc.narg(follows_key),
-    sqlc.narg(trigger_dice), sqlc.narg(trigger_damage_type), sqlc.narg(trigger_max_triggers), $12, $13, sqlc.narg(player_label)
+    sqlc.narg(trigger_dice), sqlc.narg(trigger_damage_type), sqlc.narg(trigger_max_triggers), $12, $13, sqlc.narg(player_label), COALESCE(sqlc.narg(triggers_fired)::INT4, 0)
 )
 RETURNING *;
 

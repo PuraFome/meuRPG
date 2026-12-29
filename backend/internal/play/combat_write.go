@@ -976,7 +976,11 @@ func insertEventID(ctx context.Context, c *combatTx, kind string, actor, key *st
 			return "", err
 		}
 	}
-	return insertRaw(ctx, c, kind, actor, key, body)
+	id, err := insertRaw(ctx, c, kind, actor, key, body)
+	if c.ending != nil && kind != eventDamageDiscarded { // a dropped damage's line has its own undo
+		c.ending.lines = append(c.ending.lines, id)
+	}
+	return id, err
 }
 
 // The request hash of a change and whether a kept one differs (play/shaping).

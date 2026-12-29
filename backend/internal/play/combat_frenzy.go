@@ -120,6 +120,7 @@ func (s *Service) addExhaustionLevel(ctx context.Context, c *combatTx, who playd
 // vitals, an NPC's in its combatant.
 func (s *Service) raiseExhaustion(ctx context.Context, c *combatTx, fresh playdb.Combatant, target int32) error {
 	if fresh.Kind != kindPlayer {
+		c.turnFixed = true
 		_, err := s.setNPCExhaustion(ctx, c, fresh, target)
 		return err
 	}
