@@ -267,12 +267,12 @@ func passAndWantNoUndo(t *testing.T, a *armed, e *playv1.Encounter, u *user, kin
 	}
 }
 
-// A used Counterspell or Cutting Words lets a held action go on or stops it: nothing older is offered or taken back
-// through it.
-func TestAUseThatSettlesAHeldActionLeavesNothingToUndo(t *testing.T) {
+// The answer to a Counterspell or a Cutting Words lets a held action go on or stops it: nothing older is offered or taken
+// back through it.
+func TestAnAnswerThatSettlesAHeldActionLeavesNothingToUndo(t *testing.T) {
 	t.Parallel()
-	for name, run := range map[string]func(*testing.T){
-		"Counterspell": func(t *testing.T) {
+	counterspell := func(answer func(*playv1.AnswerReactionRequest)) func(*testing.T) {
+		return func(t *testing.T) {
 			t.Helper()
 			a, e := mageFight(t)
 			a.pensantusTurn(t, e)
@@ -280,18 +280,24 @@ func TestAUseThatSettlesAHeldActionLeavesNothingToUndo(t *testing.T) {
 			if _, err := a.castMissile(t, e); err != nil {
 				t.Fatalf("CastSpell() error = %v", err)
 			}
-			a.mustAnswer(t, a.master, e, a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_COUNTERSPELL).GetId(), useAnswer(3))
+			a.mustAnswer(t, a.master, e, a.windowOf(t, a.master, counterKind).GetId(), answer)
 			a.wantNoUndoOf(t, e, older)
-		},
-		"Cutting Words": func(t *testing.T) {
+		}
+	}
+	cuttingWords := func(answer func(*playv1.AnswerReactionRequest)) func(*testing.T) {
+		return func(t *testing.T) {
 			t.Helper()
 			a, e := reactorFight(t, loreBard)
 			older := a.damageTheGoblin(t, e)
-			a.mustAnswer(t, a.ana, e, bardWindow(t, a, e, 8).GetId(), func(r *playv1.AnswerReactionRequest) {
-				r.Answer, r.Roll = playv1.ReactionChoice_REACTION_CHOICE_USE, &playv1.AnswerReactionRequest_Typed{Typed: 5}
-			})
+			a.mustAnswer(t, a.ana, e, bardWindow(t, a, e, 8).GetId(), answer)
 			a.wantNoUndoOf(t, e, older)
-		},
+		}
+	}
+	for name, run := range map[string]func(*testing.T){
+		"Counterspell used":      counterspell(useAnswer(3)),
+		"Counterspell let pass":  counterspell(passAnswer),
+		"Cutting Words used":     cuttingWords(useTyped(5)),
+		"Cutting Words let pass": cuttingWords(passAnswer),
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -316,7 +322,7 @@ func (a *armed) damageTheGoblin(t *testing.T, e *playv1.Encounter) string {
 func (a *armed) wantNoUndoOf(t *testing.T, e *playv1.Encounter, older string) {
 	t.Helper()
 	if id := a.log(t, a.master, e).GetUndoableEventId(); id != "" {
-		t.Errorf("the log offers the undo of %s after the use, want nothing", id)
+		t.Errorf("the log offers the undo of %s after the answer, want nothing", id)
 	}
 	if err := a.undo(t, a.master, e, older); err == nil {
 		t.Error("the damage before the held action was undone, want it refused")
