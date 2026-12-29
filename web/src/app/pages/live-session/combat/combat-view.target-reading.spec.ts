@@ -13,6 +13,7 @@ import { onTestFinished } from 'vitest';
 
 import {
   AttackTargetsSchema,
+  ResourceTargetSchema,
   CombatantKind,
   CombatantSide,
   DartsAtSlotSchema,
@@ -33,6 +34,7 @@ import {
 } from '../../../../gen/meurpg/play/v1/contest_types_pb';
 import {
   ActionEconomy,
+  FeatureTargetWho,
   ActionOptionSchema,
   ActionSchema,
   AttackKind,
@@ -44,12 +46,16 @@ import {
 } from '../../../../gen/meurpg/rules/v1/rules_pb';
 import { combatant, encounter } from '../../../core/combat/combat-testing';
 import { ContestClient } from '../../../core/combat/contest-client';
+import { ResourceClient } from '../../../core/resources/resources-client';
 import { PHONE_QUERY } from '../../../shared/map-view/media-query';
 import { settle } from '../../../../test-settle';
 import { mountCombatView } from './combat-view-testing';
 import { ContestSheet } from './contest-sheet/contest-sheet';
 import { HelpSheet } from './help-sheet/help-sheet';
 import { HideSheet } from './hide-sheet/hide-sheet';
+import { BardicInspirationSheet } from './bardic-inspiration-sheet/bardic-inspiration-sheet';
+import { LayOnHandsSheet } from './lay-on-hands-sheet/lay-on-hands-sheet';
+import { UseFeatureSheet } from './use-feature-sheet/use-feature-sheet';
 
 // A choice on the map follows the turn's options until it is confirmed: a walk makes them old, and old ones offer nothing.
 
@@ -95,8 +101,29 @@ function options(near: readonly string[], held = false) {
       distanceFt: near.includes(id) ? 5 : 30,
     }),
   );
+  const touchable = near.map((id) =>
+    create(ResourceTargetSchema, {
+      target: create(TargetInReachSchema, { combatantId: id, label: `Goblin ${id[1]}` }),
+    }),
+  );
+  const listed = (keys: readonly string[]) =>
+    keys.map((actionKey) => ({ actionKey, targets: touchable }));
   return {
     options: create(TurnOptionsSchema, {
+      featureActions: [
+        ['feature:lay-on-hands', 'Cura pelas Mãos'],
+        ['feature:bardic-inspiration-d6', 'Inspiração de Bardo'],
+        ['feature:halo', 'Halo'],
+      ].map(([key, namePt]) =>
+        create(ActionOptionSchema, {
+          enabled: true,
+          action: create(ActionSchema, { key, namePt }),
+          viaUseFeature: key === 'feature:halo',
+          targetMin: 1,
+          targetMax: 1,
+          targetWho: FeatureTargetWho.ENEMY,
+        }),
+      ),
       standardActions: [
         ['standard:help', 'Ajudar'],
         ['standard:hide', 'Esconder'],
@@ -180,7 +207,8 @@ function options(near: readonly string[], held = false) {
         : {}),
     }),
     pendingDamages: [],
-    resourceTargets: [],
+    resourceTargets: listed(['feature:lay-on-hands', 'feature:bardic-inspiration-d6']),
+    featureTargets: listed(['feature:halo']),
     maneuverDice: [],
   };
 }
@@ -188,10 +216,15 @@ function options(near: readonly string[], held = false) {
 async function mount(held_ = false) {
   const held: ((o: unknown) => void)[] = [];
   let reads = 0;
+  const useFeature = vi.fn(async () => ({ encounter: at(1, 2) }) as never);
   const m = mountCombatView({
     enc: at(1, 2),
     matches: [PHONE_QUERY],
+    inputs: {
+      vitals: [{ characterId: 'p-c', resources: [{ key: 'lay_on_hands', total: 10, used: 0 }] }],
+    },
     api: {
+      useFeature,
       turnOptions: () =>
         reads++ === 0 ? options(['g1', 'g2'], held_) : new Promise((resolve) => held.push(resolve)),
     },
@@ -219,6 +252,7 @@ async function mount(held_ = false) {
   };
   return {
     ...m,
+    useFeature,
     press,
     bar,
     draw,
@@ -236,6 +270,10 @@ async function mount(held_ = false) {
       await draw();
     },
     attack: () => press('Atacar com Adaga'),
+    feature: async (key: string) => {
+      await m.view.useFeature(key);
+      await draw();
+    },
     tap: (id: string) => click(`.cm__pick[data-pick="${id}"]`),
     confirm: () =>
       [...bar().querySelectorAll('button')].find((b) => b.textContent!.includes('Confirmar'))!,
@@ -499,4 +537,81 @@ describe('CombatView: an open sheet while the options are read', () => {
     expect(hide.mock.calls).toHaveLength(2);
     expect(hide.mock.calls[1]).toEqual(hide.mock.calls[0]);
   });
+
+  type Mounted = Awaited<ReturnType<typeof mount>>;
+  const uses = [
+    {
+      name: 'Cura pelas Mãos',
+      key: 'feature:lay-on-hands',
+      sheet: LayOnHandsSheet,
+      sends: () => vi.spyOn(TestBed.inject(ResourceClient), 'useLayOnHands'),
+    },
+    {
+      name: 'Inspiração de Bardo',
+      key: 'feature:bardic-inspiration-d6',
+      sheet: BardicInspirationSheet,
+      sends: () => vi.spyOn(TestBed.inject(ResourceClient), 'giveBardicInspiration'),
+    },
+    {
+      name: 'Usar',
+      key: 'feature:halo',
+      sheet: UseFeatureSheet,
+      sends: (m: Mounted) => m.useFeature,
+    },
+  ];
+  const confirmOf = (el: HTMLElement) =>
+    [...el.querySelectorAll<HTMLButtonElement>('.pair button')].find(
+      (b) => !b.textContent!.includes('Cancelar'),
+    )!;
+
+  it.each(uses)(
+    '"$name" sends nothing until they come, and drops a target they no longer offer',
+    async ({ key, sheet, sends }) => {
+      const m = await mount();
+      const send = sends(m);
+      await m.walk();
+      await m.feature(key);
+      const s = show(sheet, m.opened[0].config.data);
+      await s.draw();
+      await s.choose('Goblin 2');
+      expect(s.text()).toContain(READING);
+      expect(confirmOf(s.el).getAttribute('aria-disabled')).toBe('true');
+      confirmOf(s.el).click();
+      expect(send).not.toHaveBeenCalled();
+
+      await m.answer(['g1']);
+      await s.draw();
+      expect(s.text()).not.toContain(READING);
+      expect(s.text()).toContain(LOST);
+      expect(s.text()).not.toContain('Goblin 2');
+      expect(s.radio('Goblin 1')!.checked).toBe(false);
+      expect(confirmOf(s.el).getAttribute('aria-disabled')).toBe('true');
+    },
+  );
+
+  it.each(uses)(
+    '"$name" whose answer was lost follows nothing and sends the same request again',
+    async ({ key, sheet, sends }) => {
+      const m = await mount();
+      const send = sends(m).mockRejectedValue(lost());
+      await m.feature(key);
+      const s = show(sheet, m.opened[0].config.data);
+      await s.draw();
+      await s.choose('Goblin 2');
+      confirmOf(s.el).click();
+      await s.draw();
+
+      await m.walk();
+      await s.draw();
+      expect(s.text()).not.toContain(READING);
+      await m.answer(['g1']);
+      await s.draw();
+      expect(s.text()).not.toContain(LOST);
+      expect(s.radio('Goblin 2')!.checked).toBe(true);
+      confirmOf(s.el).click();
+      await s.draw();
+      expect(send.mock.calls).toHaveLength(2);
+      expect(send.mock.calls[1]).toEqual(send.mock.calls[0]);
+    },
+  );
 });
