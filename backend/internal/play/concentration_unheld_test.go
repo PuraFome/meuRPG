@@ -1,9 +1,13 @@
 package play
 
 import (
+	"regexp"
+	"slices"
+	"strings"
 	"testing"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/undotest"
 )
 
 // A concentration on a spell that holds nobody ends (SRD 5.1: Hold Person and Ray of Enfeeblement end for a target that
@@ -94,16 +98,22 @@ func TestConcentrationEndsWithTheLastSave(t *testing.T) {
 }
 
 // The quiet save of a hidden creature holds the concentration until the master answers it, and the line that says it ended
-// is the master's (RN-10).
+// is read by who reads the line of the cast (RN-10).
 func TestConcentrationWaitsForTheQuietSaveOfAHiddenCreature(t *testing.T) {
 	t.Parallel()
 	a, e := quietFight(t, []string{"Draco"}, "Draco")
 	w := cloudAt(t, a, 10, 5, 1)
 	a.wantOn(t, "with the save waiting", "Pensantus", charmCloud)
+	streams := a.listen(t)
 	a.mustResist(t, w, "Draco")
+	heard := a.heard(t, streams)
+	_, after, _ := strings.Cut(heard, "ana[")
+	if got, _, _ := strings.Cut(after, "]"); !strings.Contains(got, "CombatLogChanged") {
+		t.Errorf("the hints = %s, want the caster's player told that the log changed", heard)
+	}
 	a.wantOn(t, "after the creature resisted", "Pensantus", "")
-	if got := a.concentrationLines(t, a.ana, e); got != 0 {
-		t.Errorf("the player reads %d lines of a concentration that ended, want none", got)
+	if got := a.concentrationLines(t, a.ana, e); got != 1 {
+		t.Errorf("the player reads %d lines of a concentration that ended, want 1", got)
 	}
 	a.undoLast(t, e)
 	a.wantOn(t, "after the undo", "Pensantus", charmCloud)
@@ -119,8 +129,8 @@ func TestConcentrationEndsWhenTheOnlyQuietTargetFallsBeforeTheAnswer(t *testing.
 	}
 	a.mustResist(t, w) // the master passes
 	a.wantOn(t, "after the answer", "Pensantus", "")
-	if got := a.concentrationLines(t, a.ana, e); got != 0 {
-		t.Errorf("the player reads %d lines of a concentration that ended, want none", got)
+	if got := a.concentrationLines(t, a.ana, e); got != 1 {
+		t.Errorf("the player reads %d lines of a concentration that ended, want 1", got)
 	}
 }
 
@@ -135,8 +145,8 @@ func TestTheEndOfAHiddenCastersConcentrationIsTheMasters(t *testing.T) {
 	a.wantEndedForTheMasterAlone(t, e)
 }
 
-// A visible caster's line is the master's too when every target was hidden: the player reads the mark go and no more.
-func TestTheEndOfAConcentrationOnAHiddenTargetIsTheMasters(t *testing.T) {
+// The end of a visible caster's concentration is read with the cast, whoever it held.
+func TestTheEndOfAConcentrationOnAHiddenTargetIsReadWithTheCast(t *testing.T) {
 	t.Parallel()
 	a, e := holdTable(t)
 	a.setHidden(t, e, "Goblin")
@@ -145,7 +155,43 @@ func TestTheEndOfAConcentrationOnAHiddenTargetIsTheMasters(t *testing.T) {
 	if got := byLabel(t, a.get(t, a.ana), "Pensantus").GetConcentrationSpell(); got != "" {
 		t.Errorf("Pensantus's player reads the concentration %q, want none", got)
 	}
-	a.wantEndedForTheMasterAlone(t, e)
+	if got := a.concentrationLines(t, a.ana, e); got != 1 {
+		t.Errorf("the caster's player reads %d lines of the concentration that ended, want 1", got)
+	}
+}
+
+// stamp is a time as protojson writes it.
+var stamp = regexp.MustCompile(`\d{4}-\d\d-\d\dT[0-9:.]+Z`)
+
+// readOfCloud is what the players read of a cast of the cloud at 10,5, with the hidden Draco on the square told.
+func readOfCloud(t *testing.T, col, row int32) []string {
+	t.Helper()
+	a, e := quietFight(t, []string{"Draco"}, "Draco")
+	a.put(t, "Draco", col, row)
+	a.h.roller.queue(20)
+	res, err := a.cast(t, a.ana, a.get(t, a.master), "Pensantus", charmCloud, slotOfLevel(3), nil, func(r *playv1.CastSpellRequest) {
+		r.Area = &playv1.CastSpellRequest_Origin{Origin: at(10, 5)}
+	})
+	if err != nil {
+		t.Fatalf("CastSpell() error = %v", err)
+	}
+	w := &undoWatch{a: a, names: undotest.NewNames()}
+	out := w.protoLines(t, "ana/answer", res)
+	out = append(out, w.protoLines(t, "ana/log", a.log(t, a.ana, e))...)
+	out = append(out, w.protoLines(t, "bia/log", a.log(t, a.bia, e))...)
+	for i := range out {
+		out[i] = stamp.ReplaceAllString(out[i], "time")
+	}
+	return out
+}
+
+// An area that holds nobody reads the same to the players, empty or with a hidden creature that passes at once (RN-10).
+func TestAnAreaThatHoldsNobodyReadsTheSameWithAHiddenCreatureInIt(t *testing.T) {
+	t.Parallel()
+	empty, held := readOfCloud(t, 20, 1), readOfCloud(t, 10, 6)
+	if !slices.Equal(empty, held) {
+		t.Errorf("the players read, apart:\n%s", strings.Join(undotest.Difference(empty, held), "\n"))
+	}
 }
 
 func (a *armed) concentrationLines(t *testing.T, u *user, e *playv1.Encounter) (n int) {
