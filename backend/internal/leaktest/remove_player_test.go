@@ -178,3 +178,59 @@ func (w *lateJoinWorld) npcIn(t *testing.T) string {
 	t.Fatal("no creature of the master in Ana's combat")
 	return ""
 }
+
+// A creature the master keeps hidden leaves while a player's character is under its concentration (#1662): the effect ends,
+// the line of the end is one they read, and their log is read again.
+func TestALineTheRemovalOfAHiddenCreatureWritesIsReadAgain(t *testing.T) {
+	t.Parallel()
+	z := newEffTableWith(t, effOptions{fixedOrder: true, noFog: true})
+	z.hide("B", true)
+	z.castFrom("spell:bless", "B", []string{"ana"}, 10)
+	z.mark()
+	z.hints.Settle(t)
+	sw := z.watchStream(z.ana)
+	z.remove("B")
+	if got := z.entriesOf(z.ana, playv1.CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_ENDED); len(got) == 0 {
+		t.Error("Ana reads no line of the effect's end: the row checks nothing")
+	}
+	must(z.master.play.EndGameSession(t.Context(), rq(&playv1.EndGameSessionRequest{CampaignId: z.campaign, GameSessionId: z.session})))
+	select {
+	case <-sw.done:
+	case <-time.After(30 * time.Second):
+		t.Fatal("Ana's stream did not end with the session")
+	}
+	if got := gameHints(sw.since(1)); !strings.Contains(got, "combat_log_changed") {
+		t.Errorf("Ana heard %q, want combat_log_changed among it", got)
+	}
+}
+
+// A creature of the master seen before and out of sight in the fog of war when it leaves (#1662): the answer to a player's
+// since_seq is the whole log when they hold a line of it, and only then.
+func TestTheSinceSeqOfAPlayerWithALineOfAnUnseenLeaverAnswersInFull(t *testing.T) {
+	t.Parallel()
+	w := newLateJoinWorld(t, false)
+	id := w.seenIn(t)
+	must(w.master.combat.SetCombatantConditions(t.Context(), rq(&playv1.SetCombatantConditionsRequest{
+		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), CombatantId: id, IdempotencyKey: newKey(), Conditions: &playv1.ConditionList{Keys: []string{"condition:prone"}},
+	})))
+	w.placeForced(w.master, w.encounter.GetId(), placement{id, 15, 2})
+	if w.sees(w.ana, id) || w.sees(w.caio, id) {
+		t.Fatal("a player sees the creature: the row checks nothing")
+	}
+	held := map[*person]bool{}
+	since := map[*person]int64{}
+	for _, p := range []*person{w.ana, w.caio, w.duda} {
+		held[p] = slices.ContainsFunc(w.logOfPerson(p), func(l *playv1.CombatLogEntry) bool { return l.GetActorId() == id || l.GetTargetId() == id })
+		since[p] = w.logOf(p).GetLastSeq()
+	}
+	if !held[w.ana] || held[w.caio] && held[w.duda] {
+		t.Fatalf("lines of the creature held: Ana %t, Caio %t, Duda %t; want Ana one and somebody none", held[w.ana], held[w.caio], held[w.duda])
+	}
+	w.remove(t, id)
+	for p, want := range held {
+		res := must(p.combat.ListCombatLog(t.Context(), rq(&playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId(), SinceSeq: since[p]})))
+		if res.GetFull() != want {
+			t.Errorf("%s's since_seq answer has full = %t, want %t", p.name, res.GetFull(), want)
+		}
+	}
+}
