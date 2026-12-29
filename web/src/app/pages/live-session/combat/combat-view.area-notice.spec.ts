@@ -1,4 +1,6 @@
 // What an area did at the change of turn, told on the master's page (#1977).
+import { ChangeDetectionStrategy, Component, TemplateRef, viewChild } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import { create } from '@bufbuild/protobuf';
 
 import {
@@ -12,6 +14,14 @@ import {
 import { combatant, encounter } from '../../../core/combat/combat-testing';
 import { settle } from '../../../../test-settle';
 import { mountCombatView } from './combat-view-testing';
+
+@Component({
+  template: '<ng-template #t><textarea aria-label="Mensagem"></textarea></ng-template>',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class ChatHost {
+  readonly template = viewChild.required<TemplateRef<unknown>>('t');
+}
 
 const skeleton = combatant({ id: 's2', label: 'Esqueleto 2', placed: false, hidden: true });
 const goblin = combatant({ id: 'g', label: 'Goblin', placed: false });
@@ -60,11 +70,13 @@ async function mount(
   master = true,
   start: Parameters<typeof caught>[0][] = [],
   first = turn('s2'),
+  matches: readonly string[] = [],
 ) {
   let entries = start.map((id) => (id === 'l1' ? fell : stood));
   const m = mountCombatView({
     enc: first,
     master,
+    matches,
     api: { log: () => ({ rounds: [{ round: 1, entries }], full: true, undoableEventId: '' }) },
   });
   await settle(m.fixture);
@@ -202,6 +214,51 @@ describe('the master reads what an area did at the change of turn (#1977)', () =
     await m.tell(turn('g', 1, 2), [fell]);
     expect(getComputedStyle(host).position).not.toBe('absolute');
   });
+
+  const onMap = (who: string, revision: number): Encounter => ({
+    ...turn(who, 1, revision),
+    mode: EncounterMode.GRID,
+    mapId: 'map',
+    gridColumns: 20,
+    gridRows: 20,
+  });
+
+  for (const { tab, matches, home } of [
+    { tab: 'Mapa', matches: [], home: '.phone__bar' },
+    { tab: 'Ordem', matches: [], home: '.phone__bar' },
+    { tab: 'Conversa', matches: ['(min-width: 1024px)'], home: 'app-session-rail' },
+  ]) {
+    it(`is in sight with "${tab}" open, and "Entendi" leaves that tab open with the focus in it`, async () => {
+      const m = await mount(true, [], onMap('s2', 1), matches);
+      const host = TestBed.createComponent(ChatHost);
+      host.detectChanges();
+      m.fixture.componentRef.setInput('chat', host.componentInstance.template());
+      await settle(m.fixture);
+      const open = () =>
+        [...m.el.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((t) =>
+          t.textContent!.includes(tab),
+        )!;
+      if (open()) {
+        open().click();
+        await settle(m.fixture);
+      }
+      await m.tell(onMap('g', 2), [fell]);
+      const notices = m.el.querySelectorAll('[data-testid="area-notice"]');
+      expect(notices).toHaveLength(1);
+      expect(notices[0].closest('[hidden]')).toBeNull();
+      expect(notices[0].closest(home)).not.toBeNull();
+      expect(open().getAttribute('aria-selected')).toBe('true');
+
+      const ok = notices[0].querySelector('button')!;
+      ok.focus();
+      ok.click();
+      await settle(m.fixture);
+      expect(m.notice()).toBe('');
+      expect(open().getAttribute('aria-selected')).toBe('true');
+      const panel = m.el.querySelector(`#${open().getAttribute('aria-controls')}`)!;
+      expect(panel.contains(document.activeElement)).toBe(true);
+    });
+  }
 
   it("never shows on a player's page", async () => {
     const m = await mount(false);
