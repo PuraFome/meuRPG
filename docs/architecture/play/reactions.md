@@ -328,6 +328,10 @@ The leaktest has one row for each moment.
 
 ## The settle step and the gate
 
+`reactionGate` refuses the turn's actions and the damage while a window that holds is open.
+`ApplyPendingDamage` reads the pending damage first and leaves out of the gate the windows of `savesBeside`: a concentration save, or an effect's save asked on damage, of another creature, whose trigger names a damage with the same `cast_id` (NULL matches none).
+The web's `applyHeldReason` mirrors it from what a window says (dealer and attack, not the cast), and leaves "Aplicar" on beside an effect's save.
+
 After every write of a combat, `settleReactions` runs:
 
 1. it closes the windows that stopped being valid (the reactor spent the reaction, fell or is incapacitated, the trigger is gone) with a reason (`reaction.Closure`), but for the Hellish Rebuke's second step below;

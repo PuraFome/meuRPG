@@ -1,5 +1,6 @@
 import {
   type Encounter,
+  type PendingDamage,
   ReactionKind,
   type ReactionWindow,
   CombatantKind,
@@ -18,8 +19,7 @@ export function combatantIsPlayer(e: Encounter, id: string): boolean {
 }
 
 /** Why a held action of the master is off while a window is open: "Espere a reação do Mago 1." or "Responda ao pedido acima.". */
-export function heldReason(e: Encounter): string {
-  const open = holdingWindows(e);
+export function heldReason(e: Encounter, open = holdingWindows(e)): string {
   const of = (w: ReactionWindow): string =>
     ofReactor(w, w.reactorIsPlayer || combatantIsPlayer(e, w.reactorId));
   if (open.length === 0) {
@@ -36,6 +36,22 @@ export function heldReason(e: Encounter): string {
     return `Espere o teste de concentração ${of(first)}.`;
   }
   return first.reactorLabel ? `Espere a reação ${of(first)}.` : 'Responda ao pedido acima.';
+}
+
+/** Why "Aplicar" of this damage is off, or ''. A save that another target of the same cast owes does not hold it; a
+ * window says who dealt the damage and with what, not the cast, and an effect's save says neither (the server decides). */
+export function applyHeldReason(e: Encounter, p: PendingDamage): string {
+  const beside = (w: ReactionWindow): boolean =>
+    p.castId !== '' &&
+    w.reactorId !== p.targetId &&
+    (w.kind === ReactionKind.EFFECT_SAVE ||
+      (w.kind === ReactionKind.CONCENTRATION_SAVE &&
+        w.trigger?.actorId === p.attackerId &&
+        w.trigger?.actionKey === p.attackKey));
+  return heldReason(
+    e,
+    holdingWindows(e).filter((w) => !beside(w)),
+  );
 }
 
 /** The master's bar while a window is open: "Esperando a sua reação: Mago 1" or who the master waits on. */

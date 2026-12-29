@@ -35,7 +35,8 @@ func castBesideFight(t *testing.T, level int32, spell string, hiddenCaptain bool
 			"Goblin 1": {18, 7}, "Goblin 2": {22, 8}, "Goblin 3": {20, 3}, "Capitão Goblin": captain,
 		},
 	})
-	return c, c.passTo(t, e, "Pensantus")
+	e = c.passTo(t, e, "Pensantus")
+	return c, e
 }
 
 // castAndRoll casts the spell and rolls every damage of it with dice that all show 1; it answers the pending
@@ -97,44 +98,52 @@ func TestACastsDamageGoesInBesideTheSaveAnotherTargetOwes(t *testing.T) {
 			c, e := castBesideFight(t, 5, fireball, false)
 			c.mustAddEffect(t, e, tc.key, tc.on, withCaster(t, c.armed, tc.caster))
 			p := c.castAndRoll(t, e, fireball, 3, "Toren", "Brisa", "Pensantus")
-			toren, brisa, pens := p["Toren"][0], p["Brisa"][0], p["Pensantus"][0]
-			c.mustApply(t, e, toren)
+			c.mustApply(t, e, p["Toren"][0])
 			if c.windowOf(t, c.master, tc.kind) == nil {
 				t.Fatalf("the master's windows = %v, want the save the damage asks", c.windows(t, c.master))
 			}
+			c.wantOtherCastsHeld(t, e, p["Brisa"][0], tc.reason)
 
-			// A damage of another cast, and one of no cast, wait.
-			var castID string
-			if err := c.h.pool.QueryRow(t.Context(), `SELECT cast_id::TEXT FROM pending_damages WHERE id = $1`, brisa).Scan(&castID); err != nil {
-				t.Fatalf("read the cast id: %v", err)
-			}
-			c.execSQL(t, `UPDATE pending_damages SET cast_id = $2 WHERE id = $1`, brisa, uuid.New().String())
-			c.wantApplyHeld(t, e, "another cast's damage", brisa, tc.reason)
-			c.execSQL(t, `UPDATE pending_damages SET cast_id = NULL WHERE id = $1`, brisa)
-			c.wantApplyHeld(t, e, "a damage of no cast", brisa, tc.reason)
-			c.execSQL(t, `UPDATE pending_damages SET cast_id = $2 WHERE id = $1`, brisa, castID)
-
-			// The same cast's damage goes in on the others, and can be undone beside the open question.
-			w := newUndoWatch(t, c.armed)
-			w.run(t, "a damage applied beside an open save", nil, func() { c.mustApply(t, e, brisa) })
-			if c.windowOf(t, c.master, tc.kind) == nil {
-				t.Fatalf("the save closed with the undo of another target's damage")
-			}
+			c.wantUndoBesideTheSave(t, e, p["Brisa"][0], tc.kind)
 			before := c.vitals(t, c.bri).GetHitPointsCurrent()
-			c.mustApply(t, e, brisa)
+			c.mustApply(t, e, p["Brisa"][0])
 			if got := c.vitals(t, c.bri).GetHitPointsCurrent(); got >= before {
 				t.Errorf("Brisa has %d hit points, had %d; want the damage in", got, before)
 			}
 			if tc.caster == "Toren" && cardOf(t, byLabel(t, c.get(t, c.master), "Brisa"), tc.key) == nil {
 				t.Error("what the held spell gives Brisa is gone while the save waits")
 			}
-			c.mustApply(t, e, pens)
+			c.mustApply(t, e, p["Pensantus"][0])
 			// The rest of the turn still waits.
 			if _, err := c.endTurn(t, c.ana, e, false); err == nil {
 				t.Error("EndTurn went through while the save waits")
 			}
 		})
 	}
+}
+
+// wantUndoBesideTheSave applies the damage and undoes it with the save still open: nothing differs.
+func (c *cave) wantUndoBesideTheSave(t *testing.T, e *playv1.Encounter, id string, kind playv1.ReactionKind) {
+	t.Helper()
+	w := newUndoWatch(t, c.armed)
+	w.run(t, "a damage applied beside an open save", nil, func() { c.mustApply(t, e, id) })
+	if c.windowOf(t, c.master, kind) == nil {
+		t.Fatalf("the save closed with the undo of another target's damage")
+	}
+}
+
+// wantOtherCastsHeld checks that the damage waits when it is another cast's, or of no cast, and leaves it as it was.
+func (c *cave) wantOtherCastsHeld(t *testing.T, e *playv1.Encounter, id string, reason playv1.EncounterBlockedReason) {
+	t.Helper()
+	var castID string
+	if err := c.h.pool.QueryRow(t.Context(), `SELECT cast_id::TEXT FROM pending_damages WHERE id = $1`, id).Scan(&castID); err != nil {
+		t.Fatalf("read the cast id: %v", err)
+	}
+	c.execSQL(t, `UPDATE pending_damages SET cast_id = $2 WHERE id = $1`, id, uuid.New().String())
+	c.wantApplyHeld(t, e, "another cast's damage", id, reason)
+	c.execSQL(t, `UPDATE pending_damages SET cast_id = NULL WHERE id = $1`, id)
+	c.wantApplyHeld(t, e, "a damage of no cast", id, reason)
+	c.execSQL(t, `UPDATE pending_damages SET cast_id = $2 WHERE id = $1`, id, castID)
 }
 
 // A spell of two damage types hits everybody with both at once: the others' second type goes in, and the second

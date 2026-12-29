@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
 // The master settling a hit on a player's character (ApplyPendingDamage and DiscardPendingDamage).
@@ -195,11 +197,15 @@ func (f *applyDamageFlow) locate(ctx context.Context) error {
 	if err := notEnded(f.c.enc); err != nil {
 		return err
 	}
-	if err := f.s.reactionGate(ctx, f.c); err != nil { // a reaction window holds the damage too (PM-04)
-		return err
-	}
 	var err error
 	if f.p, f.attacker, f.target, err = f.s.settling(ctx, f.c, f.call.pendingID); err != nil {
+		return err
+	}
+	beside, err := savesBeside(ctx, f.c, f.p)
+	if err != nil {
+		return err
+	}
+	if err := f.s.reactionGate(ctx, f.c, beside...); err != nil { // a reaction window holds the damage too (PM-04)
 		return err
 	}
 	if err := settleable(f.p); err != nil {
@@ -209,6 +215,23 @@ func (f *applyDamageFlow) locate(ctx context.Context) error {
 		return fmt.Errorf("pending damage %s is rolled for an NPC", f.p.ID) // an NPC takes it when rolled
 	}
 	return nil
+}
+
+// savesBeside are the open saves a damage of p's cast asked another creature: they do not hold applying p (PM-04).
+func savesBeside(ctx context.Context, c *combatTx, p playdb.PendingDamage) (ids []string, err error) {
+	open, err := openWindowsOf(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	cast, err := c.q.ListCastPendingDamages(ctx, playdb.ListCastPendingDamagesParams{EncounterID: c.enc.ID, CastID: p.CastID})
+	for _, w := range open {
+		t, kind := windowTriggerOf(w), reaction.Kind(w.Kind)
+		if (kind == reaction.Concentration || kind == reaction.EffectSave) && t.Target != p.TargetID &&
+			slices.ContainsFunc(cast, func(o playdb.PendingDamage) bool { return o.ID == t.Pending }) {
+			ids = append(ids, w.ID)
+		}
+	}
+	return ids, err
 }
 
 // settleable refuses a pending damage that cannot be applied now: it waits for a reaction or for its roll,

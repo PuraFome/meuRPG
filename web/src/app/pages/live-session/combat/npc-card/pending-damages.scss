@@ -94,6 +94,10 @@
   cursor: default;
 }
 
+.dmg__why[hidden] {
+  display: none;
+}
+
 .dmg__why {
   display: flex;
   align-items: center;

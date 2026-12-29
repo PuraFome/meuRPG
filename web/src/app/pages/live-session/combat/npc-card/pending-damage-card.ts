@@ -30,7 +30,7 @@ import {
   removalFor,
   takeOutPlan,
 } from '../../../../core/combat/group-take-out';
-import { heldReason } from '../../../../core/combat/reaction-master';
+import { applyHeldReason, heldReason } from '../../../../core/combat/reaction-master';
 
 /**
  * Which part of a trap's hit a card is: "Armadilha: perfurante (2 de 4)". A trap that fires several times (darts) opens
@@ -113,6 +113,12 @@ function heldText(p: PendingDamage, e: Encounter, target: Combatant | undefined)
     return window;
   }
   return `Espere a reação ${article(target?.label ?? '') === 'a' ? 'da' : 'do'} ${target?.label ?? 'alvo'}.`;
+}
+
+/** Why "Aplicar" of a rolled damage is off, and the id of the line that says it. */
+function applyHeldOf(p: PendingDamage, e: Encounter) {
+  const why = p.status === PendingDamageStatus.ROLLED ? applyHeldReason(e, p) : '';
+  return { applyHeld: why, describedBy: why ? `held-${p.id}` : null };
 }
 
 /** What the roll form of a damage shows: its dice, the sum a typed roll may be and the critical's line (RN-24). With the
@@ -353,6 +359,7 @@ export function pendingCard(
     rolled,
     awaiting: p.status === PendingDamageStatus.AWAITING_REACTION,
     held: heldText(p, e, target),
+    ...applyHeldOf(p, e),
     ...sourcesOf(p, e, all, target),
     attacker: attacker?.label ?? '',
     target: target?.label ?? '',

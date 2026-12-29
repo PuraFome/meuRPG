@@ -1571,6 +1571,10 @@ A cast that somebody may answer first waits, and nothing is spent while it does:
 The master casting for somebody reads who is waited for.
 A player who is reading a character sheet is told there of a reaction, a saving throw, an opportunity attack, the answer to a grapple or a shove, or the choice of a won shove that waits for them, and of nobody else's, with "Responder" to the live session.
 The concentration save, or the save an effect asks on damage, that a damage roll asks of a creature of the master's the attacker's player does not see holds nothing: the game goes on, and the master answers it when they choose.
+A save that holds the combat still lets the damage of one cast go in on the others (PM-04): while every open window that holds is a save this cast's damage asked (the concentration save, or the save an effect asks on damage), the master applies the cast's rolled damage, of either damage type, to every other creature.
+The second type on the creature that owes the save waits, and so does everything else: rolling, moving, attacking, casting, the turn, the damage of another cast or of no cast, and every damage while a window of another kind is open.
+What the held spell gives stays while the save waits, a damage already applied stays when the concentration ends, and each applied damage is undone as any other.
+"Aplicar" is off where the server would refuse it and says whom it waits for; beside a save an effect asks, the screen cannot tell the cast and leaves the button on, and the server decides.
 A saving throw of an effect or of concentration that a creature of the master's makes is in the wait only of a player who sees that creature.
 The master answers for every NPC, and may answer for a player (the prompt says so).
 There is no "Pular": every window is answered with "Usar" or "Deixar passar", or it closes by itself and says why, only to its own reactor (the reactor spent its reaction, can no longer act, or what it would react to is gone).

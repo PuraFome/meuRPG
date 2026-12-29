@@ -319,7 +319,7 @@ func (s *Service) reactionGate(ctx context.Context, c *combatTx, ignoring ...str
 		return err
 	}
 	open = slices.DeleteFunc(holding(open), func(w playdb.ReactionWindow) bool {
-		return w.PendingDamageID != nil && slices.Contains(ignoring, *w.PendingDamageID)
+		return slices.Contains(ignoring, w.ID) || w.PendingDamageID != nil && slices.Contains(ignoring, *w.PendingDamageID)
 	})
 	if len(open) == 0 {
 		return nil
