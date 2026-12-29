@@ -2011,7 +2011,7 @@ A condição de um ataque, de uma ação ou de uma armadilha que dura mais de um
 O tempo que vale é o da condição que a ação dá, nunca o de uma imunidade ou de outra condição do mesmo texto.
 Uma condição sem tempo e sem cura, como o enfeitiçamento do Escravizar do aboleth, sai com o combate.
 Esse tempo e a fonte de uma condição acabam quando a condição deixa de existir sem um efeito, e o "desfazer" do mestre deixa os dois como estavam antes do ato.
-O mesmo vale para uma condição que o texto só encerra com uma cura: o veneno do cão da morte e o do otyugh, a flecha da erínia, e petrificado, como quer que tenha sido dado.
+Uma condição que o texto só encerra com uma cura também vira um efeito do personagem: o veneno do cão da morte e o do otyugh, a flecha da erínia, e petrificado, como quer que tenha sido dado, a não ser por um efeito com tempo próprio.
 O que acaba com o que prende (um agarrão, uma teia, uma rede) e uma condição sem tempo vão embora com o combate.
 A linha do registro diz quais alvos a receberam. Um jogador lê a condição de um alvo que é dele e de um que tem um sinal que todos veem; de qualquer outro alvo, só se passou ou falhou.
 Quando uma proteção ou uma imunidade impede a condição num alvo que falhou, o resultado diz "Não teve efeito." e a linha do registro termina com "Não teve efeito no [alvo]" ("A condição não teve efeito no [alvo]" quando a ação também o feriu), para quem leria a condição; só o mestre lê o motivo, e um jogador lê as mesmas palavras para a proteção e para a imunidade.

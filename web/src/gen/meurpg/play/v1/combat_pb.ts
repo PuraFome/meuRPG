@@ -2554,9 +2554,10 @@ export type Combatant = Message<"meurpg.play.v1.Combatant"> & {
   states: CombatantEffect[];
 
   /**
-   * Where the conditions in `conditions` that come from something (Stunned by a
-   * Stunning Strike) come from and when they end. The condition itself is in
-   * `conditions` as always.
+   * Where the conditions in `conditions` that come from something (Frightened by a
+   * creature's action) come from, only of a condition the reader reads, and only a
+   * source in the fight that they see. The condition itself is in `conditions` as
+   * always.
    *
    * @generated from field: repeated meurpg.play.v1.ConditionSource condition_sources = 68;
    */
@@ -19375,8 +19376,9 @@ export enum EncounterBlockedReason {
   WEAPON_LOADING = 166,
 
   /**
-   * MoveCombatant: a player's walk or jump would end nearer to a source of fear that the frightened creature, the
-   * mover or the rider who steers it, sees. `combatant_ids` has the source, then who is frightened. Nothing is spent.
+   * MoveCombatant: a player's walk or jump would end nearer to a source of fear that the frightened creature (the
+   * mover, or the rider who steers it) sees and the caller sees too. A source the caller does not see refuses
+   * nothing. `combatant_ids` has the source, then who is frightened. Nothing is spent.
    *
    * @generated from enum value: ENCOUNTER_BLOCKED_REASON_FRIGHTENED = 167;
    */

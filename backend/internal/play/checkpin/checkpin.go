@@ -21,7 +21,7 @@ func Of(sources []combat.Source, hide func(combat.Source) bool, helps []string) 
 	return out
 }
 
-// Sources are the circumstances kept, and whether each one is hidden from the roller. A pin keeps no name of a fear: now has it.
+// Sources are the circumstances kept, and whether each one is hidden from the roller. A pin keeps no name of a fear: it is read from the circumstances of now, and a fear whose source is out of sight by then has none.
 func Sources(pin *playv1.CheckPin, now []combat.Source) (sources []combat.Source, hidden func(combat.Source) bool) {
 	kept := map[combat.Source]bool{}
 	for _, p := range pin.GetSources() {

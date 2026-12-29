@@ -2011,7 +2011,7 @@ The condition of an attack, an action or a trap that lasts more than a minute be
 The time that counts is the one of the condition the action gives, never the time of an immunity or of another condition in the same text.
 A condition with no time and no cure, like the charm of the aboleth's Enslave, goes with the fight.
 That time and the source of a condition end when the condition no longer stands without an effect, and the master's undo leaves both as they were before the act.
-So does a condition that the text ends only by a cure: the death dog's and the otyugh's poison, the erinyes's arrow, and petrified however it was given.
+A condition that the text ends only by a cure becomes an effect of the character too: the death dog's and the otyugh's poison, the erinyes's arrow, and petrified however it was given, except by an effect with a time of its own.
 What ends with the hold (a grapple, a web, a net) and a condition with no time go with the fight.
 The log line says which targets got it. A player reads the condition for a target they own and for one that wears a sign everyone sees; for any other target, only the pass or fail.
 When a ward or an immunity keeps the condition off a target that failed, the result says "Não teve efeito." and the log line ends with "Não teve efeito no [alvo]" ("A condição não teve efeito no [alvo]" when the action also hurt it), to whoever would have read the condition; the master alone reads why, and a player reads the same words for a ward and for an immunity.

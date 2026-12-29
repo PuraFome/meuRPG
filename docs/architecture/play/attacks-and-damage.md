@@ -575,7 +575,7 @@ Initiative is untouched.
 ## States
 
 `combatant_states` holds what lasts a while: Rage, Marcado (Hunter's Mark), Esquivando (Dodge, also from Patient Defense) and Ataque descuidado, each with its source and end.
-A condition's source and end (Stunned by a Stunning Strike) live in `combatants.condition_sources`.
+Who frightened a creature by a creature's attack or action, and the note that a condition outlives the fight, live in `combatants.condition_sources`; the source and the end of a condition an effect gives are the effect's.
 A reader gets an entry only for a condition they read on that combatant (`decorateConditions`), with a source that is in the fight and that they see (`conditionSourcesFor`).
 The app refuses a spell to a raging character.
 The log has one line for each state that begins or ends.
