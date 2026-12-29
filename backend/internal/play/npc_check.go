@@ -157,6 +157,9 @@ func (s *Service) RollNpcCheck(ctx context.Context, req *connect.Request[playv1.
 			return call.run(ctx, tx, h, session)
 		})
 	})
+	if errors.Is(err, errSightStale) {
+		return nil, connect.NewError(connect.CodeAborted, errors.New("the session keeps changing: try again"))
+	}
 	if err != nil {
 		return nil, s.dbError(ctx, "roll an NPC's check", err)
 	}

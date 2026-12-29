@@ -16,7 +16,7 @@ const (
 )
 
 // RetryStale runs try, and again for as long as it fails with stale: what try read before its transaction no longer stands.
-// Once bound has passed since the call, the last refusal is returned as try gave it. It waits between tries, holding nothing,
+// The first refusal once bound has passed since the call is returned as try gave it: a wait that crosses the bound has one try more. It waits between tries, holding nothing,
 // so try must have closed its transaction when it returns. The end of ctx stops a wait, and ctx's error is returned alone.
 func RetryStale(ctx context.Context, bound time.Duration, stale error, try func() error) error {
 	deadline := time.Now().Add(bound)
