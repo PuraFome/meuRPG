@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
 // reasonFrightened is ENCOUNTER_BLOCKED_REASON_FRIGHTENED.
@@ -30,6 +31,25 @@ func (a *armed) walk(t *testing.T, u *user, e *playv1.Encounter, label string, c
 		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, label), IdempotencyKey: newKey(), Col: col, Row: row,
 	}))
 	return err
+}
+
+// A check kept for a die says the same name when the answer settles it.
+func TestAKeptCheckKeepsTheNameOfTheFear(t *testing.T) {
+	t.Parallel()
+	for name, fear := range map[string]combat.Fear{"seen": {Name: "Múmia"}, "not seen by the player": {Name: "Múmia", Unread: true}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			asked := checkMode{Sources: []combat.Source{{Kind: combat.SourceFrightenedCheck, Effect: combat.ModeDisadvantage, Condition: frightenedC, Fear: fear}}}
+			asked.hide = func(src combat.Source) bool { return src.Fear.Unread }
+			kept := asked.pinnedTo(asked.pin())
+			if got := kept.Sources[0].Fear; got != fear {
+				t.Errorf("the kept check reads the fear %+v, want %+v", got, fear)
+			}
+			if got := kept.hide(kept.Sources[0]); got != fear.Unread {
+				t.Errorf("hidden = %v, want %v", got, fear.Unread)
+			}
+		})
+	}
 }
 
 // A frightened player's character makes no willing move that ends nearer to the source it sees; a move that ends as far

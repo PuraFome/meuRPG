@@ -420,3 +420,62 @@ func TestFearOutsideAFightKeepsTheDisadvantageOfACheck(t *testing.T) {
 		t.Fatalf("a check out of a combat = %v, %v; want disadvantage", roll, err)
 	}
 }
+
+// A check that waits for a die is settled with the name it was asked with.
+func TestAHeldFrightenedCheckStillNamesTheSource(t *testing.T) {
+	t.Parallel()
+	a, e, mummy := glaredFight(t)
+	a.giveCombatantDie(t, "Toren", e)
+	point, actions := a.h.newScene(a.mapID, "Ponte", true, 3, sceneSpec{key: investigationKey})
+	a.openScene(t, point)
+	a.h.roller.queue(10, 10)
+	res, err := a.caio.play.RollSceneCheck(t.Context(), connect.NewRequest(&playv1.RollSceneCheckRequest{
+		CampaignId: a.campaignID, ActionId: actions[0], IdempotencyKey: newKey(), Roll: &playv1.RollSceneCheckRequest_RollInApp{RollInApp: true},
+	}))
+	if err != nil || res.Msg.GetHeldRollOffer() == nil {
+		t.Fatalf("RollSceneCheck() = %v, %v; want the die's question", res, err)
+	}
+	done, err := a.answerHeldRoll(t, a.caio, res.Msg.GetHeldRollOffer().GetHoldId(), dieAnswer(false))
+	if err != nil {
+		t.Fatalf("AnswerHeldRoll() error = %v", err)
+	}
+	if texts := sourceTextsOf(done.GetSceneCheck().GetRoll().GetSources()); !strings.Contains(texts, "Amedrontado por "+mummy) {
+		t.Errorf("the settled check reads %q, want frightened by %s", texts, mummy)
+	}
+}
+
+// The master's undo of a removed fear brings its source back; a fear marked again by hand has none.
+func TestUndoingTheRemovalOfFearBringsItsSourceBack(t *testing.T) {
+	t.Parallel()
+	a, e, mummy := glaredFight(t)
+	a.setConditions(t, e, "Toren")
+	a.undoLast(t, e)
+	wantEncounterBlocked(t, a.walk(t, a.caio, e, "Toren", 9, 5), reasonFrightened)
+	a.setConditions(t, e, mummy, "condition:invisible")
+	a.wantFear(t, e, "Goblin", "the mummy unseen after the undo", false)
+
+	a.setConditions(t, e, "Toren")
+	a.setConditions(t, e, "Toren", frightenedC)
+	a.wantFear(t, e, "Goblin", "marked again by hand", true)
+	if err := a.walk(t, a.caio, e, "Toren", 9, 5); err != nil {
+		t.Errorf("a move with no source of the fear: %v", err)
+	}
+}
+
+// Undoing the glare on a creature frightened already takes off the source it added.
+func TestUndoingASecondSourceOfFearTakesItOff(t *testing.T) {
+	t.Parallel()
+	a, e, mummy := creatureFight(t, false, "monster:mummy", false)
+	a.setConditions(t, e, "Toren", frightenedC)
+	a.h.roller.queue(1)
+	a.mustUseAction(t, a.master, e, mummy, "monster:mummy#dreadful-glare", []string{"Toren"})
+	a.undoLast(t, e)
+	e = a.passTo(t, e, "Toren")
+	tg, _ := a.firstTarget(t, a.caio, e, "Toren", "Goblin")
+	if texts := sourceTextsOf(tg.GetSources()); !strings.Contains(texts, "a fonte do medo não está registrada") {
+		t.Errorf("sources %q, want the fear with no source", texts)
+	}
+	if err := a.walk(t, a.caio, e, "Toren", 9, 5); err != nil {
+		t.Errorf("a move toward the creature whose glare was undone: %v", err)
+	}
+}

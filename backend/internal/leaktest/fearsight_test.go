@@ -1,12 +1,14 @@
 package leaktest
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
+	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
@@ -123,5 +125,89 @@ func TestAFrighteningSourceHiddenFromTheCharacterReadsAsNone(t *testing.T) {
 	}
 	if err := rt.walkTo(caio, labelToren, 3, 6); err != nil {
 		t.Errorf("a move toward a source hidden from Toren: %v", err)
+	}
+}
+
+// A player's creature reads its checks as its owner: a source of fear the owner does not see is not named to them.
+func TestAFrighteningSourceOfACreatureTheMasterHidesStaysTheMasters(t *testing.T) {
+	w, creatureID := commandedWorld(t)
+	foe := w.foeOf()
+	if _, err := w.pool.Exec(t.Context(), `UPDATE combatants SET hidden = true WHERE id = $1`, foe.GetId()); err != nil {
+		t.Fatal(err)
+	}
+	w.checkTheOwnerReadsNoSource(t, creatureID, foe)
+}
+
+// The creature sees the source behind a wall that its owner's characters do not see past.
+func TestAFrighteningSourceOfACreatureOutOfItsOwnersSightIsNotNamed(t *testing.T) {
+	w, creatureID := commandedWorldIn(t, playv1.EncounterMode_ENCOUNTER_MODE_UNSPECIFIED, func(w *world) {
+		ctx, m := w.t.Context(), w.master
+		img := m.upload(w.campaign, "img.png", pngOf(240, 160, 3))
+		w.fogMap = must(m.maps.CreateMap(ctx, rq(&mapsv1.CreateMapRequest{CampaignId: w.campaign, Name: "Estrada", ImageId: img}))).GetMap().GetId()
+		must(m.maps.SetMapRevealed(ctx, rq(&mapsv1.SetMapRevealedRequest{CampaignId: w.campaign, MapId: w.fogMap, Revealed: true})))
+		must(m.maps.SetMapGrid(ctx, rq(&mapsv1.SetMapGridRequest{CampaignId: w.campaign, MapId: w.fogMap, Columns: caveColumns})))
+		var wall [][2]int32
+		for row := range caveGrid.Rows {
+			wall = append(wall, [2]int32{12, int32(row)})
+		}
+		w.paint(w.fogMap, mapsv1.MapLayer_MAP_LAYER_WALL, 1, wall)
+		must(m.maps.SetMapFog(ctx, rq(&mapsv1.SetMapFogRequest{CampaignId: w.campaign, MapId: w.fogMap, FogEnabled: new(true), BaseLight: mapsv1.LightLevel_LIGHT_LEVEL_BRIGHT.Enum()})))
+		must(m.play.SetCurrentMap(ctx, rq(&playv1.SetCurrentMapRequest{CampaignId: w.campaign, MapId: w.fogMap})))
+	})
+	foe := w.foeOf()
+	w.placeForced(w.master, w.encounter.GetId(),
+		placement{w.combatantNamed("Pensantus"), 3, 5}, placement{w.combatantNamed("Toren"), 5, 5}, placement{creatureID, 14, 5}, placement{foe.GetId(), 16, 5})
+	for _, c := range w.commandedCombat(w.ana).GetCombatants() {
+		if c.GetId() == foe.GetId() {
+			t.Fatal("the owner sees the foe past the wall, so the test proves nothing")
+		}
+	}
+	w.checkTheOwnerReadsNoSource(t, creatureID, foe)
+}
+
+// foeOf is the NPC of the combat, as the master reads it.
+func (w *world) foeOf() *playv1.Combatant {
+	w.t.Helper()
+	for _, c := range w.commandedCombat(w.master).GetCombatants() {
+		if c.GetKind() == playv1.CombatantKind_COMBATANT_KIND_NPC {
+			return c
+		}
+	}
+	w.t.Fatal("no NPC in the combat")
+	return nil
+}
+
+// checkTheOwnerReadsNoSource frightens the creature of foe, which holds it, and reads the notes of its escape as the master
+// and as its owner.
+func (w *world) checkTheOwnerReadsNoSource(t *testing.T, creatureID string, foe *playv1.Combatant) {
+	t.Helper()
+	ctx := t.Context()
+	must(w.master.combat.SetCombatantConditions(ctx, rq(&playv1.SetCombatantConditionsRequest{
+		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), CombatantId: creatureID, IdempotencyKey: newKey(),
+		Conditions: &playv1.ConditionList{Keys: []string{"condition:frightened", "condition:grappled"}},
+	})))
+	stored := fmt.Sprintf(`[{"condition":"condition:frightened","source_id":%q}]`, foe.GetId())
+	if _, err := w.pool.Exec(ctx, `UPDATE combatants SET condition_sources = $1::jsonb WHERE id = $2`, stored, creatureID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.pool.Exec(ctx, `INSERT INTO combat_holds (grappled_id, encounter_id, grappler_id, created_at) VALUES ($1, $2, $3, now())`,
+		creatureID, w.encounter.GetId(), foe.GetId()); err != nil {
+		t.Fatal(err)
+	}
+	read := func(p *person) string {
+		return protojson.Format(must(p.combat.GetTurnOptions(ctx, rq(&playv1.GetTurnOptionsRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId(), CombatantId: creatureID}))))
+	}
+	// The positive control: the master reads who frightens, in the notes of the escape.
+	if got := read(w.master); !strings.Contains(got, fearText+" por "+foe.GetLabel()) {
+		t.Errorf("the master reads %s, want the name of the source", got)
+	}
+	got := read(w.ana)
+	if !strings.Contains(got, "Outra fonte") {
+		t.Errorf("the owner reads %s, want one other source", got)
+	}
+	for _, secret := range []string{fearText, foe.GetLabel(), foe.GetId()} {
+		if strings.Contains(got, secret) {
+			t.Errorf("the owner's turn options hold %q: %s", secret, got)
+		}
 	}
 }
