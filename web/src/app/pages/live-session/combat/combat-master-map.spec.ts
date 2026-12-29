@@ -27,7 +27,7 @@ describe('CombatMasterMap', () => {
       },
       offerMarks: empty,
       offers: { marks: none },
-      targeting: { mode: { marks: none, note: none } },
+      targeting: { mode: { marks: none, mapNote: none } },
       acting: none,
       sunPainting: signal(false),
       unplaced: empty,

@@ -48,7 +48,8 @@ export type PickSession = Omit<PickAction, 'live' | 'reading'> &
 /** Why nobody can be tapped while the options are read. */
 const OLD = 'lendo as opções';
 const NOBODY = 'Não há ninguém ao alcance.';
-const NONE = { picks: [] as readonly string[], lost: false };
+/** The picks, and one that went and is still not offered (`''` for none). */
+const NONE = { picks: [] as readonly string[], lost: '' };
 
 /**
  * The player's choice of a target on the map (C7-04, C7-05), kept in memory: the action that waits (`session`), the creatures
@@ -66,12 +67,12 @@ export class TargetMode {
     const content = action.live();
     const reading = action.reading();
     const rows = reading
-      ? content.rows.map((r) => ({ ...r, reason: OLD, warn: undefined }))
+      ? content.rows.map((r) => ({ ...r, reason: OLD, warn: undefined, note: '' }))
       : content.rows;
     return { ...action, ...content, rows, reading };
   });
   readonly reading = computed(() => !!this.session()?.reading);
-  /** The picks, kept to who is offered once the options are read; `lost` when one of them went. */
+  /** The picks, kept to who is offered once the options are read; `lost` is the one that went, until it is offered again. */
   private readonly chosen = linkedSignal<PickSession | null, typeof NONE>({
     source: this.session,
     computation: (s, before) => {
@@ -81,7 +82,9 @@ export class TargetMode {
       }
       const offered = new Set(s.rows.filter((r) => !r.reason).map((r) => r.id));
       const picks = was.picks.filter((id) => offered.has(id));
-      return picks.length === was.picks.length ? was : { picks, lost: true };
+      const lost =
+        was.picks.find((id) => !offered.has(id)) ?? (offered.has(was.lost) ? '' : was.lost);
+      return picks.length === was.picks.length && lost === was.lost ? was : { picks, lost };
     },
   });
   readonly picks = computed(() => this.chosen().picks);
@@ -93,6 +96,8 @@ export class TargetMode {
       return s && !s.reading ? untracked(() => this.noteAfter(s, was)) : was;
     },
   });
+  /** The chip as the map draws it: none while the options are read, since old ones are never an answer. */
+  readonly mapNote = computed(() => (this.reading() ? null : this.note()));
   /** What an answer changed, in the hint's place: nobody is left to tap, or a pick went. */
   readonly said = computed(() => {
     const s = this.session();
@@ -181,17 +186,17 @@ export class TargetMode {
     }
     if (row.reason) {
       // What is tapped now is said, in the place of the sentence of a pick that went.
-      this.chosen.set({ picks: this.picks(), lost: false });
+      this.chosen.set({ picks: this.picks(), lost: '' });
       this.note.set(this.refusalNote(s, row));
       return;
     }
-    this.chosen.set({ picks: tapped(s.rule, this.picks(), id), lost: false });
+    this.chosen.set({ picks: tapped(s.rule, this.picks(), id), lost: '' });
     this.note.set(this.warnedNote(id, this.note()?.id));
   }
 
   /** "Desfazer": the last dart (or mark) goes. */
   undo(): void {
-    this.chosen.set({ picks: this.picks().slice(0, -1), lost: false });
+    this.chosen.set({ picks: this.picks().slice(0, -1), lost: '' });
     this.note.set(this.warnedNote('', this.note()?.id));
   }
 

@@ -50,7 +50,7 @@
       [compact]="true"
       [legend]="false"
       [pick]="r.targeting.mode.marks()"
-      [pickNote]="r.targeting.mode.note()"
+      [pickNote]="r.targeting.mode.mapNote()"
       (pickTap)="r.targeting.mode.tap($event)"
       [ownMovable]="r.myTurn() && !!r.own()?.placed && !r.phone()"
       (tokenDrop)="r.moves.drop($event)"

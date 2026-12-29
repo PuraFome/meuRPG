@@ -91,6 +91,7 @@ function tappedWhy(variant: 'bar' | 'card', note: PickNote | null): string | und
               [class.mr-button--off]="!mode().ready()"
               disabledInteractive
               [disabled]="!mode().ready()"
+              [attr.aria-describedby]="s.reading ? readingId : null"
               (click)="mode().confirm()"
             >
               <mat-icon aria-hidden="true">check</mat-icon>Confirmar
