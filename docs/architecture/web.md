@@ -126,7 +126,7 @@ A campaign the user is not a member of and one that does not exist arrive as the
   The page's unary reads go through `sessionEndedInterceptor`, and the stream's error does not reach it.
   The page does not wait for the `GetMe` that follows: the stream and the snapshot read call `AuthService.noteSignedOut` (`signedOut` in `live-session-deps.ts`), and a page still loading goes to sign in.
   The composer's whole form, the text with its voice, readers and picture, is one value in memory (`ConversationState.form`).
-  A conversation line refused for the sign-in goes back to an empty box with that form; with text already in the box, the line stays as not sent.
+  A conversation line refused for the sign-in goes back with that form to a composer nobody changed since; else it stays as not sent.
   The notice says that the typed line is lost with the sign-in only while there is one.
 - **Signing in** is always a full-page navigation to `/auth/login?return_to=<path>`, never an Angular route (`AuthService.signIn`): the server drives the OIDC flow ([Identity](identity.md)).
   `signIn` drops the fragment, which may hold a secret (`/invite#t=...`), and accepts only a path of this site.

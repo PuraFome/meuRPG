@@ -101,6 +101,19 @@ function union(
   return [...known, ...added].sort((a, b) => timeOf(a) - timeOf(b));
 }
 
+/** The composer as the line `sent` left it: no text, no picture, and the same voice, readers and lock. */
+function asLeft(now: ComposerForm, sent: ComposerForm): boolean {
+  return (
+    !now.text.trim() &&
+    !now.image &&
+    now.as === sent.as &&
+    now.onlyMaster === sent.onlyMaster &&
+    now.speaker === sent.speaker &&
+    now.readerIds.length === sent.readerIds.length &&
+    now.readerIds.every((id) => sent.readerIds.includes(id))
+  );
+}
+
 /**
  * The conversation of the scene as this reader sees it (MR-051, RN-36): the
  * lines oldest first, the lines being sent, the unread count and the typing
@@ -353,8 +366,8 @@ export class ConversationState {
       if (!this.pending().includes(line)) {
         return; // Another campaign is open: nothing of this line comes back.
       }
-      // Refused for a lost sign-in: the form comes back whole to an empty box. Typed text is never joined to it.
-      if (signedOut(err) && !this.form().text.trim()) {
+      // Refused for a lost sign-in: the form comes back whole, only to a composer nobody changed since the line left it.
+      if (signedOut(err) && asLeft(this.form(), line.form)) {
         this.discard(key);
         this.form.set(line.form);
         return;
