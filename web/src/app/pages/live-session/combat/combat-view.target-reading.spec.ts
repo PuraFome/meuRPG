@@ -1,3 +1,12 @@
+import {
+  ApplicationRef,
+  type Type,
+  EnvironmentInjector,
+  Injector,
+  createComponent,
+} from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { create } from '@bufbuild/protobuf';
 import { onTestFinished } from 'vitest';
 
@@ -13,8 +22,11 @@ import {
 import {
   ContestAttackOptionKind,
   ContestAttackOptionSchema,
+  ContestSkill,
+  ContestSkillOptionSchema,
   ContestTargetReason,
   ContestTargetSchema,
+  ContestTurnStateSchema,
 } from '../../../../gen/meurpg/play/v1/contest_types_pb';
 import {
   ActionEconomy,
@@ -29,6 +41,7 @@ import { combatant, encounter } from '../../../core/combat/combat-testing';
 import { PHONE_QUERY } from '../../../shared/map-view/media-query';
 import { settle } from '../../../../test-settle';
 import { mountCombatView } from './combat-view-testing';
+import { ContestSheet } from './contest-sheet/contest-sheet';
 
 // A choice on the map follows the turn's options until it is confirmed: a walk makes them old, and old ones offer nothing.
 
@@ -61,8 +74,8 @@ const at = (revision: number, col: number) =>
     ],
   });
 
-/** The options of a square: who of the two goblins stands within reach. */
-function options(near: readonly string[]) {
+/** The options of a square: who of the two goblins stands within reach. `held`: a goblin grapples Toren. */
+function options(near: readonly string[], held = false) {
   const who = ['g1', 'g2'].map((id) =>
     create(TargetInReachSchema, {
       combatantId: id,
@@ -122,13 +135,28 @@ function options(near: readonly string[]) {
         ),
       }),
     ],
+    ...(held
+      ? {
+          contestState: create(ContestTurnStateSchema, {
+            grappled: true,
+            canEscape: true,
+            grapplerId: near[0],
+            escapeOptions: [
+              create(ContestSkillOptionSchema, {
+                skill: ContestSkill.ATHLETICS,
+                modifier: near.length,
+              }),
+            ],
+          }),
+        }
+      : {}),
     pendingDamages: [],
     resourceTargets: [],
     maneuverDice: [],
   };
 }
 
-async function mount() {
+async function mount(held_ = false) {
   const held: ((o: unknown) => void)[] = [];
   let reads = 0;
   const m = mountCombatView({
@@ -136,7 +164,7 @@ async function mount() {
     matches: [PHONE_QUERY],
     api: {
       turnOptions: () =>
-        reads++ === 0 ? options(['g1', 'g2']) : new Promise((resolve) => held.push(resolve)),
+        reads++ === 0 ? options(['g1', 'g2'], held_) : new Promise((resolve) => held.push(resolve)),
     },
   });
   m.mapState.setMap({
@@ -184,7 +212,7 @@ async function mount() {
       await draw();
     },
     answer: async (near: readonly string[]) => {
-      held.shift()!(options(near));
+      held.shift()!(options(near, held_));
       await draw();
     },
   };
@@ -271,5 +299,81 @@ describe('CombatView: a choice on the map while the options are read', () => {
     await m.walk();
     await m.answer(['g1']);
     expect(document.activeElement).toBe(cancel);
+  });
+});
+
+/** The sheet the page opened, drawn with the data the page gave it. */
+function show(component: Type<unknown>, data: unknown) {
+  const ref = { close: () => undefined, disableClose: false };
+  const sheet = createComponent(component, {
+    environmentInjector: TestBed.inject(EnvironmentInjector),
+    elementInjector: Injector.create({
+      parent: TestBed.inject(Injector),
+      providers: [
+        { provide: MAT_DIALOG_DATA, useValue: data },
+        { provide: MatDialogRef, useValue: ref },
+      ],
+    }),
+  });
+  TestBed.inject(ApplicationRef).attachView(sheet.hostView);
+  const el = sheet.location.nativeElement as HTMLElement;
+  const draw = async () => {
+    TestBed.tick();
+    await settle({ detectChanges: () => TestBed.tick(), whenStable: async () => undefined }, 2);
+  };
+  const text = () => el.textContent!.replace(/\s+/g, ' ');
+  const button = (name: string) =>
+    [...el.querySelectorAll('button')].find((b) => b.textContent!.trim().endsWith(name))!;
+  const radio = (label: string) =>
+    [...el.querySelectorAll('label')]
+      .find((l) => l.textContent!.includes(label))
+      ?.querySelector('input');
+  const choose = async (label: string) => {
+    radio(label)!.click();
+    await draw();
+  };
+  return { el, draw, text, button, radio, choose };
+}
+
+describe('CombatView: an open sheet while the options are read', () => {
+  it('"Agarrar" rolls nothing until they come, and drops a target they no longer offer', async () => {
+    const m = await mount();
+    await m.walk();
+    await m.grapple();
+    await m.press('Escolher na lista');
+    const s = show(ContestSheet, m.opened[0].config.data);
+    await s.draw();
+    await s.choose('Tenho uma mão livre');
+    await s.choose('Goblin 2');
+    expect(s.text()).toContain(READING);
+    expect(s.button('Rolar a disputa').getAttribute('aria-disabled')).toBe('true');
+
+    await m.answer(['g1']);
+    await s.draw();
+    expect(s.text()).not.toContain(READING);
+    expect(s.text()).toContain(LOST);
+    expect(s.text()).not.toContain('Goblin 2');
+    expect(s.radio('Goblin 1')!.checked).toBe(false);
+    expect(s.button('Rolar a disputa').getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('"Escapar" rolls nothing until they come, and then by what they say', async () => {
+    const m = await mount(true);
+    await m.walk();
+    [...m.el.querySelectorAll('app-action-row')]
+      .find((r) => r.querySelector('.row__name')?.textContent?.trim() === 'Escapar')!
+      .querySelector('button')!
+      .click();
+    await m.draw();
+    const s = show(ContestSheet, m.opened[0].config.data);
+    await s.draw();
+    expect(s.text()).toContain(READING);
+    expect(s.button('Rolar no app').getAttribute('aria-disabled')).toBe('true');
+
+    await m.answer(['g1']);
+    await s.draw();
+    expect(s.text()).not.toContain(READING);
+    expect(s.text()).toContain('Seu modificador: +1');
+    expect(s.button('Rolar no app').getAttribute('aria-disabled')).not.toBe('true');
   });
 });
