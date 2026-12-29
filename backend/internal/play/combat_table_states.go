@@ -270,6 +270,10 @@ func (s *Service) tickOne(ctx context.Context, c *combatTx, who playdb.Combatant
 		return err
 	}
 	c.told = append(c.told, after)
+	if c.ending != nil {
+		c.ending.back.States = append(c.ending.back.States, actionEvent{Actor: who.ID, StatesChanged: true, StatesBefore: recsOf(now)})
+		c.toldBack++
+	}
 	for _, st := range ended {
 		if _, err := s.tableStateLine(ctx, c, who, st, false, stateEndDuration); err != nil {
 			return err

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"slices"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -27,6 +28,8 @@ type turnBack struct {
 	Readied []string                                 `json:"readied,omitempty"` // the readied actions the next start lost
 	Held    []string                                 `json:"held,omitempty"`    // and who held one of them as a spell
 	Offers  []playdb.WaitOpportunityOfferAgainParams `json:"offers,omitempty"`  // the opportunity offers the end passes over
+	States  []actionEvent                            `json:"states,omitempty"`  // the table states before the next start counted them
+	Sights  []actionEvent                            `json:"sights,omitempty"`  // the familiar sights the next start ended
 }
 
 // turnWas is what the undo of a turn's end writes back on one combatant.
@@ -46,7 +49,7 @@ func (c *combatTx) keepTurn(ctx context.Context, payload any) (any, error) {
 	if !ok || c.ending == nil {
 		return payload, nil
 	}
-	if c.turnFixed || len(c.told) > 0 {
+	if c.turnFixed || len(c.told) > c.toldBack {
 		c.endedEffects = nil // no undo reads the rows, and nothing drops them from an event over the budget
 		ev.ZoneMove = nil    // nor what the areas did
 		return ev, nil
@@ -93,11 +96,33 @@ func (u *undoer) turnBack(ctx context.Context, ev actionEvent) error {
 			return fmt.Errorf("hold the readied spell again: %w", err)
 		}
 	}
+	if err := u.turnElsewhereBack(ctx, t); err != nil {
+		return err
+	}
+	// The areas' marks of a part of a shared turn are renamed back with it.
+	return setCurrent(ctx, u.c, t.Current, t.Round, u.c.enc.CurrentCombatantID)
+}
+
+// turnElsewhereBack puts back what the end of a turn wrote outside the combatants: offers, table states and familiar sights.
+func (u *undoer) turnElsewhereBack(ctx context.Context, t *turnBack) error {
 	for _, o := range t.Offers {
 		if err := u.c.q.WaitOpportunityOfferAgain(ctx, o); err != nil {
 			return fmt.Errorf("make the offer wait again: %w", err)
 		}
 	}
-	// The areas' marks of a part of a shared turn are renamed back with it.
-	return setCurrent(ctx, u.c, t.Current, t.Round, u.c.enc.CurrentCombatantID)
+	for _, was := range slices.Backward(t.States) { // the first of a combatant is what it had
+		who, _ := u.find(was.Actor) // one that is gone is no player's: it has no states to put back
+		if err := u.statesBack(ctx, who, was); err != nil {
+			return err
+		}
+	}
+	for _, was := range t.Sights {
+		after, err := u.s.vitals.SetFamiliarSight(ctx, u.c.tx, u.c.session.CampaignID, was.OwnerCharacter, was.Creature, true, was.SightConds)
+		if err != nil {
+			return fmt.Errorf("look through the familiar again: %w", err)
+		}
+		u.keep(after)
+		u.c.told = append(u.c.told, after) // the fog's view changes back
+	}
+	return nil
 }

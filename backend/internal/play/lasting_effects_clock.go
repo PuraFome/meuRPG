@@ -435,8 +435,11 @@ func (s *Service) turnTempHP(ctx context.Context, c *combatTx, who playdb.Combat
 	}
 	if v != nil {
 		c.told = append(c.told, v)
+		c.toldBack++
 	}
-	c.turnFixed = true // an NPC's temporary hit points are no turn column
+	if c.ending != nil { // what was there before the gift comes back with the end
+		c.tempCleared = append(c.tempCleared, tempCleared{Combatant: who.ID, Temp: clamp32(t.temp, 0, maxTempHitPoints)})
+	}
 	return insertEvent(ctx, c, eventLastingTriggered, &c.actorUserID, nil, actionEvent{
 		Round: round, Secret: s.effectHiddenFrom(st, []playdb.Combatant{who}), Actor: who.ID, Target: who.ID, Key: conv.OrZero(st.SourceKey),
 		Lasting: &lastingEvent{Key: conv.OrZero(st.SourceKey), Change: "temp_hp", Targets: []string{who.ID}, Amount: clamp32(amount, 0, 100), Effects: []string{st.ID}},
@@ -468,6 +471,7 @@ func (s *Service) clearTempHP(ctx context.Context, c *combatTx, who playdb.Comba
 	}
 	if after != nil {
 		c.told = append(c.told, after)
+		c.toldBack++
 	}
 	return nil
 }

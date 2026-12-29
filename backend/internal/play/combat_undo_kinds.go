@@ -413,7 +413,7 @@ func (u *undoer) tempBack(ctx context.Context, ev actionEvent) error {
 	if err != nil {
 		return err
 	}
-	for _, tc := range ev.TempCleared {
+	for _, tc := range slices.Backward(ev.TempCleared) { // the first of a combatant is what it had
 		who, ok := combatantByID(cs, tc.Combatant)
 		if !ok {
 			continue
