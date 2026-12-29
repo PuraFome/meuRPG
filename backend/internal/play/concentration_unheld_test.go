@@ -188,7 +188,7 @@ func readOfCloud(t *testing.T, col, row int32) []string {
 // An area that holds nobody reads the same to the players, empty or with a hidden creature that passes at once (RN-10).
 func TestAnAreaThatHoldsNobodyReadsTheSameWithAHiddenCreatureInIt(t *testing.T) {
 	t.Parallel()
-	empty, held := readOfCloud(t, 20, 1), readOfCloud(t, 10, 6)
+	empty, held := readOfCloud(t, 19, 1), readOfCloud(t, 10, 6)
 	if !slices.Equal(empty, held) {
 		t.Errorf("the players read, apart:\n%s", strings.Join(undotest.Difference(empty, held), "\n"))
 	}

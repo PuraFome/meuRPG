@@ -1,6 +1,7 @@
 package play
 
 import (
+	"strings"
 	"testing"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -82,22 +83,25 @@ func TestALongNoteEndsWhenTheConditionStopsStandingByItself(t *testing.T) {
 	long, short := r.needle(t, "1 hora"), r.needle(t, "1 minuto")
 	e := r.fight(t)
 	r.prick(t, long)
-	r.catalogEffect(t, e, poisonedKey, "Toren", "")
 	r.setConditions(t, e, "Toren")
+	r.catalogEffect(t, e, poisonedKey, "Toren", "") // poisoned again, by an effect
 	r.prick(t, short)
 	if got := r.sourcesOf(t, "Toren"); got != "[]" {
 		t.Errorf("Toren stores %s, want no note", got)
 	}
 }
 
-// The same for the source of a fear: given again by hand while an effect frightens, it has no source of its own.
+// The same for the source of a fear: ended, it does not come back with the next one while an effect frightens.
 func TestAnEndedFearGivenAgainWhileAnEffectGivesItHasNoOldSource(t *testing.T) {
 	t.Parallel()
-	a, e, _ := glaredFight(t)
-	a.mustAddEffect(t, a.get(t, a.master), fearEffect, []string{"Toren"}, func(r *playv1.AddLastingEffectRequest) { r.CasterId = a.id(t, "Goblin") })
+	a, e, mummy := creatureFight(t, false, "monster:mummy", false)
+	a.frightenedBy(t, e, "Toren", "Goblin")
 	a.setConditions(t, e, "Toren")
-	a.setConditions(t, e, "Toren", frightenedC)
-	if got := a.sourcesOf(t, "Toren"); got != "[]" {
-		t.Errorf("Toren stores %s, want no source", got)
+	a.mustAddEffect(t, a.get(t, a.master), fearEffect, []string{"Toren"}, func(r *playv1.AddLastingEffectRequest) { r.CasterId = a.id(t, "Goblin") })
+	a.h.roller.queue(1)
+	a.mustUseAction(t, a.master, e, mummy, "monster:mummy#dreadful-glare", []string{"Toren"})
+	got := a.sourcesOf(t, "Toren")
+	if strings.Contains(got, a.id(t, "Goblin")) || !strings.Contains(got, mummy) {
+		t.Errorf("Toren stores %s, want the mummy alone", got)
 	}
 }

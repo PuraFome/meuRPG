@@ -3,6 +3,7 @@ package play
 import (
 	"testing"
 
+	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 )
@@ -68,4 +69,45 @@ func TestHeroismKeepsATrapFromFrightening(t *testing.T) {
 	if after := r.get(t, r.master); hasCondition(after, t, "Toren", frightenedC) {
 		t.Errorf("Toren's conditions = %v under Heroism, want not frightened", byLabel(t, after, "Toren").GetConditions())
 	}
+}
+
+// A web restrains nobody who is immune to it, by what it asks at the start of the turn and by what it asks who walks in.
+func TestAWebDoesNotHoldWhoIsImmuneToRestrained(t *testing.T) {
+	t.Parallel()
+	for name, inside := range map[string]bool{"at the start of the turn": true, "coming in": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := newCaveOf(t, 5, []string{webSpell}, func(a *armed) *charactersv1.Character {
+				return a.caio.druidBarbarian(t, a.campaignID, []string{moonbeamKey})
+			})
+			e := c.passTo(t, c.zoneFight(t), "Pensantus")
+			c.catalogEffect(t, e, heroismKey, "Goblin", "")
+			c.execSQL(t, `UPDATE combatant_states SET modifiers = '[{"kind":"condition_immunity","conditions":["condition:restrained"]}]' WHERE source_key = 'spell:heroism'`)
+			if !inside {
+				c.mustMove(t, c.master, "Goblin", 14, 1)
+			}
+			c.mustCastArea(t, c.ana, "Pensantus", webSpell, slotOfLevel(2), at(20, 7), nil)
+			c.h.roller.queue(1)
+			if inside {
+				c.toStartOf(t, "Goblin")
+				c.answerStart(t, c.master, effectSaveInApp)
+			} else {
+				c.mustMove(t, c.master, "Goblin", 20, 7)
+			}
+			if c.dieLeft(t) {
+				t.Fatal("the save was not rolled: the test proves nothing")
+			}
+			if hasCondition(c.get(t, c.master), t, "Goblin", restrainedKey) {
+				t.Error("the web restrains a goblin immune to it")
+			}
+		})
+	}
+}
+
+// dieLeft says a queued die was not rolled.
+func (c *cave) dieLeft(t *testing.T) bool {
+	t.Helper()
+	c.h.roller.mu.Lock()
+	defer c.h.roller.mu.Unlock()
+	return len(c.h.roller.faces) > 0
 }
