@@ -237,7 +237,6 @@ func (s *Service) openWindows(ctx context.Context, c *combatTx, group string, ho
 		if sp.pending != "" {
 			pending = &sp.pending
 		}
-		c.turnFixed = true
 		w, err := c.q.InsertReactionWindow(ctx, playdb.InsertReactionWindowParams{
 			EncounterID: c.enc.ID, GroupID: group, Kind: string(sp.kind), ReactorID: reactor, PendingDamageID: pending, HoldID: holdID,
 			Step: 1, Trigger: body, CreatedAt: c.now,
