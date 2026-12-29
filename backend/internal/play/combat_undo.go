@@ -387,7 +387,7 @@ func chainHideDecision(c chainEvent) chainVerdict {
 // chainForcedFall: an action whose change threw a rider at 0 hit points off its mount (the fall is written before the action's own
 // event, with no window: openMountSave) is no action an undo can take back, as the push whose save was answered is not. The change's own
 // events are the ones between the action's and the previous action's: the walk reads them all. A fall marked Apart is of no
-// action's change. Nor is an answer to a save or a pass whose change passed a held turn (its rows before it have no key).
+// action's change. Nor is an answer to a save, a pass or a used reaction whose change passed a held turn (its rows before it have no key).
 func chainForcedFall(c chainEvent) chainVerdict {
 	if !slices.Contains(undoableKinds, c.row.Kind) {
 		return chainGoOn

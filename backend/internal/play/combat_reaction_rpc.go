@@ -248,7 +248,7 @@ func (s *Service) MarkReactionRolling(
 	var changed bool
 	var reactorUser string
 	// The window's own id is the key: no event is written, so it is never looked up as one.
-	res, err := s.write(ctx, combatWrite{m: m, key: winID, kind: eventReactionAnswered, encounterID: encID}, func(c *combatTx) (any, error) {
+	res, err := s.write(ctx, combatWrite{m: m, key: winID, encounterID: encID}, func(c *combatTx) (any, error) {
 		var err error
 		changed, reactorUser, err = s.markRolling(ctx, c, m, winID, req.Msg.GetClear(), req.Msg.GetBusy())
 		return nil, err
