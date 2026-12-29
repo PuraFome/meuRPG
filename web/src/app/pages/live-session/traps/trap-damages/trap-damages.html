@@ -66,11 +66,14 @@
       </div>
     } @else {
       <div class="td__pair">
-        <button matButton="filled" type="button" [attr.aria-disabled]="busy() || w.amount === null" (click)="apply(w.d, w.amount)">
+        <button matButton="filled" type="button" [disabled]="!!w.held" disabledInteractive [attr.aria-disabled]="busy() || w.amount === null || !!w.held" [attr.aria-describedby]="w.held ? 'held-' + w.d.id : null" (click)="apply(w.d, w.amount)">
           Aplicar {{ w.amount ?? '' }} de dano
         </button>
         <button matButton="outlined" type="button" [disabled]="busy()" (click)="askDiscard(w.d.id)">Não aplicar</button>
       </div>
+      @if (w.held) {
+        <p class="td__why" [id]="'held-' + w.d.id"><mat-icon aria-hidden="true">block</mat-icon>{{ w.held }}</p>
+      }
     }
   </section>
 }
