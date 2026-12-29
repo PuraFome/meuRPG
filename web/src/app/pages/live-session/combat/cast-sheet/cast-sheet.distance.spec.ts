@@ -369,11 +369,18 @@ describe('CastSheet: what a mark leaves typed', () => {
 });
 
 describe('CastSheet: the options being read again', () => {
-  it('says so under the attack roll and offers none, until they are read', async () => {
-    const reading = signal(true);
+  it('says so over the subtitle and offers no roll, until they are read', async () => {
+    const reading = signal(false);
     const s = setup({ reading: () => reading() });
     await s.settle();
-    expect(flat(s.el.querySelector('#cast-reading'))).toContain('Lendo as suas opções…');
+    const status = s.el.querySelector('#cast-reading')!;
+    expect(status.getAttribute('role')).toBe('status');
+    expect(flat(status)).toBe('');
+    reading.set(true);
+    await s.settle();
+    expect(flat(status)).toContain('Lendo as suas opções…');
+    expect(s.el.querySelector('.frame__body #cast-reading')).toBeNull();
+    expect(s.el.querySelector('.frame__sub')!.classList).toContain('frame__sub--under');
     const off = () =>
       Array.from(s.el.querySelectorAll('app-roll-picker button')).filter((b) =>
         b.getAttribute('aria-describedby')?.includes('cast-reading'),
@@ -381,7 +388,49 @@ describe('CastSheet: the options being read again', () => {
     expect(off().length).toBeGreaterThan(0);
     reading.set(false);
     await s.settle();
-    expect(s.el.querySelector<HTMLElement>('#cast-reading')!.hidden).toBe(true);
+    expect(flat(status)).toBe('');
+    expect(s.el.querySelector('.frame__sub')!.classList).not.toContain('frame__sub--under');
     expect(off()).toHaveLength(0);
+  });
+
+  it('turns the typed rays off without a line of its own under them', async () => {
+    const reading = signal(false);
+    const over = {
+      spellKey: 'spell:scorching-ray',
+      level: 2,
+      slots: [{ level: 2, total: 2, free: 2 }],
+      targets: create(SpellTargetsSchema, {
+        spellKey: 'spell:scorching-ray',
+        maxTargets: 3,
+        darts: [{ slotLevel: 2, darts: 3 }],
+        targets: [open],
+      }),
+      reading: () => reading(),
+    } as unknown as Partial<CastSheetData>;
+    const s = setup(over);
+    await s.settle();
+    s.ray('Goblin 1');
+    s.ray('Goblin 1');
+    s.ray('Goblin 1');
+    s.button('Digitar o resultado').click();
+    await s.settle();
+    for (const input of s.el.querySelectorAll<HTMLInputElement>('app-ray-roll input')) {
+      input.value = '12';
+      input.dispatchEvent(new Event('input'));
+    }
+    reading.set(true);
+    await s.settle();
+    const confirm = s.button('Confirmar os 3 raios');
+    expect(s.el.querySelector('app-ray-roll .missing')).toBeNull();
+    expect(confirm.getAttribute('aria-disabled')).toBe('true');
+    expect(confirm.getAttribute('aria-describedby')).toBe('cast-reading');
+    confirm.click();
+    await s.settle();
+    expect(s.castSpell).not.toHaveBeenCalled();
+    reading.set(false);
+    await s.settle();
+    confirm.click();
+    await s.settle();
+    expect(s.castSpell).toHaveBeenCalledTimes(1);
   });
 });

@@ -136,14 +136,22 @@ describe('AttackSheet: an open sheet follows the turn’s options', () => {
 
   it('says it is reading them and offers no roll meanwhile', async () => {
     const t = setup();
+    // The status element stands, silent, before the words: that is what a screen reader hears change.
+    const status = t.el.querySelector('#attack-reading')!;
+    expect(status.getAttribute('role')).toBe('status');
+    expect(flat(status)).toBe('');
     t.reading.set(true);
     await t.draw();
-    expect(flat(t.el.querySelector('#attack-reading'))).toContain('Lendo as suas opções…');
+    expect(flat(status)).toContain('Lendo as suas opções…');
+    // It lies over the subtitle, which keeps its place: nothing is added above what can be pressed.
+    expect(t.el.querySelector('.sheet__head #attack-reading')).toBe(status);
+    expect(t.el.querySelector('.sheet__sub')!.classList).toContain('sheet__sub--under');
     await t.confirm(12);
     expect(t.api.rollAttack).not.toHaveBeenCalled();
     t.reading.set(false);
     await t.draw();
-    expect(t.el.querySelector('#attack-reading')).toBeNull();
+    expect(flat(status)).toBe('');
+    expect(t.el.querySelector('.sheet__sub')!.classList).not.toContain('sheet__sub--under');
     await t.confirm(12);
     expect(t.api.rollAttack).toHaveBeenCalledTimes(1);
   });
