@@ -19,8 +19,6 @@ export function fightOn(e: Encounter | null): string {
  */
 @Injectable({ providedIn: 'root' })
 export class FightSheets {
-  private readonly matDialog = inject(MatDialog);
-  private readonly matBottomSheet = inject(MatBottomSheet);
   private readonly animator = inject(RollAnimator);
   private readonly open = new Set<() => void>();
   private fight = '';
@@ -29,8 +27,8 @@ export class FightSheets {
   readonly bottomSheet: MatBottomSheet;
 
   constructor() {
-    const material = this.matDialog;
-    const sheets = this.matBottomSheet;
+    const material = inject(MatDialog);
+    const sheets = inject(MatBottomSheet);
     this.dialog = {
       open: (...args: Parameters<MatDialog['open']>) => {
         const ref = material.open(...args);
