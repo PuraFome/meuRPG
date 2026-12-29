@@ -18,9 +18,9 @@ describe('the options of the one a sheet is for', () => {
     };
     const options = liveOptionsOf(ctx, 'w', false);
     const reading = readingOptionsOf(ctx, 'w', false);
-    expect([options(), reading()]).toEqual([answer, false]);
+    expect([options(), reading()]).toEqual([answer, '']);
 
     subject.set(combatant({ id: 'z', label: 'Zumbi 1' }));
-    expect([options(), reading()]).toEqual([answer, true]);
+    expect([options(), reading()]).toEqual([answer, 'A vez passou. Feche a folha e abra de novo.']);
   });
 });

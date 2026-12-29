@@ -9,6 +9,7 @@ import {
   AttackRollSchema,
   CombatantKind,
   CombatantSide,
+  type Combatant,
   type TargetInReach,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
@@ -19,7 +20,10 @@ import { CombatState } from '../../../../core/combat/combat-state';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { flat } from '../../../../core/creatures/creatures-testing';
 import { settle } from '../../../../../test-settle';
+import { readingOptionsOf } from '../combat-sheets-context';
 import { AttackSheet, type AttackSheetData } from './attack-sheet';
+
+const TURN_PASSED = 'A vez passou. Feche a folha e abra de novo.';
 
 const sword = {
   key: 'attack:sword',
@@ -45,7 +49,10 @@ const goblin = (mode: RollMode, over: Partial<TargetInReach> = {}) =>
     ...over,
   }) as unknown as TargetInReach;
 
-function setup(opened = 'g') {
+function setup(
+  opened = 'g',
+  over: (list: () => TargetInReach[]) => Partial<AttackSheetData> = () => ({}),
+) {
   const state = new CombatState();
   state.apply(
     encounter({
@@ -85,6 +92,7 @@ function setup(opened = 'g') {
       attacksPerAction: 2,
     }),
     reading: () => reading(),
+    ...over(list),
   };
   const api = { rollAttack: vi.fn((): Promise<unknown> => new Promise(() => {})) };
   TestBed.resetTestingModule();
@@ -116,7 +124,11 @@ function setup(opened = 'g') {
       .click();
     await settle(fixture, 2);
   };
-  return { fixture, el, list, reading, attacksLeft, state, api, draw, confirm };
+  const radio = (word: string) =>
+    Array.from(el.querySelectorAll<HTMLLabelElement>('.radio'))
+      .find((l) => l.textContent!.includes(word))!
+      .querySelector('input')!;
+  return { fixture, el, list, reading, attacksLeft, state, api, draw, confirm, inputs, radio };
 }
 
 describe('AttackSheet: an open sheet follows the turn’s options', () => {
@@ -219,5 +231,82 @@ describe('AttackSheet: an open sheet follows the turn’s options', () => {
     await t.draw();
     expect(flat(t.el.querySelector('#attack-reading'))).toBe('');
     expect(t.el.querySelector('.sheet__sub')!.classList).not.toContain('sheet__sub--under');
+  });
+
+  it('keeps the typed d20 through a read', async () => {
+    const t = setup();
+    await t.draw();
+    t.inputs()[0].value = '17';
+    t.inputs()[0].dispatchEvent(new Event('input'));
+    t.reading.set(true);
+    await t.draw();
+    t.list.set([goblin(RollMode.NORMAL)]);
+    t.reading.set(false);
+    await t.draw();
+    expect(t.inputs()[0].value).toBe('17');
+  });
+
+  it('keeps the mode asked for, with its reason, through a read', async () => {
+    const t = setup();
+    await t.draw();
+    t.radio('Desvantagem').click();
+    await t.draw();
+    const reason = () => t.el.querySelector<HTMLInputElement>('.reason__field')!;
+    reason().value = 'está escuro';
+    reason().dispatchEvent(new Event('input'));
+    t.reading.set(true);
+    await t.draw();
+    t.list.set([goblin(RollMode.NORMAL)]);
+    t.reading.set(false);
+    await t.draw();
+    expect(t.radio('Desvantagem').checked).toBe(true);
+    expect(reason().value).toBe('está escuro');
+  });
+
+  it('waits after "Levantar-se" for an attack opened at once, and rolls by the new options', async () => {
+    const t = setup();
+    // Opened on the options of a creature still prone, with the read of the stand-up on its way.
+    t.list.set([goblin(RollMode.DISADVANTAGE)]);
+    t.reading.set(true);
+    await t.draw();
+    expect(t.inputs()).toHaveLength(2);
+    await t.confirm(12);
+    expect(t.api.rollAttack).not.toHaveBeenCalled();
+    t.list.set([goblin(RollMode.NORMAL)]);
+    t.reading.set(false);
+    await t.draw();
+    expect(t.inputs()).toHaveLength(1);
+    await t.confirm(12);
+    expect(t.api.rollAttack).toHaveBeenCalledTimes(1);
+  });
+
+  it('says the turn went on when the master acts for a character and it did, and follows it back', async () => {
+    const subject = signal<Combatant | null>(combatant({ id: 't', label: 'Toren' }));
+    const t = setup('g', (list) => {
+      const ctx = {
+        own: () => null,
+        subject,
+        isMaster: () => true,
+        options: () => null,
+        creatureOptions: () => new Map(),
+        optionsSettling: () => false,
+      };
+      return {
+        live: () => ({ targets: list(), distances: [], attacksLeft: 2, attacksPerAction: 2 }),
+        reading: readingOptionsOf(ctx, 't', false),
+      };
+    });
+    await t.draw();
+    subject.set(combatant({ id: 'g', label: 'Goblin' }));
+    await t.draw();
+    expect(flat(t.el.querySelector('#attack-reading'))).toContain(TURN_PASSED);
+    expect(flat(t.el)).not.toContain('Lendo as suas opções…');
+    await t.confirm(12);
+    expect(t.api.rollAttack).not.toHaveBeenCalled();
+    subject.set(combatant({ id: 't', label: 'Toren' }));
+    await t.draw();
+    expect(flat(t.el.querySelector('#attack-reading'))).toBe('');
+    await t.confirm(12);
+    expect(t.api.rollAttack).toHaveBeenCalledTimes(1);
   });
 });

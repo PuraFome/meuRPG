@@ -1,9 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { signal } from '@angular/core';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { create } from '@bufbuild/protobuf';
 
-import { CombatantKind, CombatantSide } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import {
+  type Combatant,
+  CombatantKind,
+  CombatantSide,
+} from '../../../../../gen/meurpg/play/v1/combat_pb';
 import {
   ContestBlockedReason,
   ContestBlockedSchema,
@@ -14,6 +19,7 @@ import { CombatState } from '../../../../core/combat/combat-state';
 import { ContestClient } from '../../../../core/combat/contest-client';
 import { FakeContestClient, textOf } from '../../../../core/combat/contest-testing';
 import type { HelpAlly, HelpTarget } from '../../../../core/combat/help-view';
+import { readingOptionsOf } from '../combat-sheets-context';
 import { HelpSheet, type HelpSheetData } from './help-sheet';
 import { answerWarnings, warningError } from '../../../../shared/rule-warning/rule-warning-testing';
 import { MasterRule } from '../../../../../gen/meurpg/play/v1/rule_warning_pb';
@@ -306,6 +312,35 @@ describe('HelpSheet (board W7-Xc 9)', () => {
     expect(text()).toContain('O alvo precisa estar a até 1,5 m do Wight.');
     expect(text()).toContain('Não há ninguém ao alcance do Wight.');
     expect(text()).not.toContain('você');
+  });
+
+  it('says the turn went on when the master acts for the helper and it did, and follows it back', async () => {
+    const subject = signal<Combatant | null>(combatant({ id: 'o', label: 'Orla' }));
+    const ctx = {
+      own: () => null,
+      subject,
+      isMaster: () => true,
+      options: () => null,
+      creatureOptions: () => new Map(),
+      optionsSettling: () => false,
+    };
+    const { el, button, settle, text } = setup({
+      master: true,
+      reading: readingOptionsOf(ctx, 'o', false),
+    });
+    button('Continuar')!.click();
+    await settle();
+    el.querySelector<HTMLInputElement>('input[name="help-task"]')!.click();
+    await settle();
+    subject.set(combatant({ id: 'g', label: 'Goblin 1' }));
+    await settle();
+    expect(text()).toContain('A vez passou. Feche a folha e abra de novo.');
+    expect(text()).not.toContain('Lendo as suas opções…');
+    expect(button('Ajudar Tavo')!.getAttribute('aria-disabled')).toBe('true');
+    subject.set(combatant({ id: 'o', label: 'Orla' }));
+    await settle();
+    expect(text()).not.toContain('A vez passou.');
+    expect(button('Ajudar Tavo')!.getAttribute('aria-disabled')).not.toBe('true');
   });
 });
 

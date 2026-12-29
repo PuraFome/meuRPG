@@ -20,7 +20,8 @@ import {
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { CombatState } from '../../../../core/combat/combat-state';
-import { encounter } from '../../../../core/combat/combat-testing';
+import { combatant, encounter } from '../../../../core/combat/combat-testing';
+import { readingOptionsOf } from '../combat-sheets-context';
 import { UseFeatureSheet, type UseFeatureSheetData } from './use-feature-sheet';
 import { nextTurn } from '../../../../../test-settle';
 import { answerWarnings, warningError } from '../../../../shared/rule-warning/rule-warning-testing';
@@ -128,6 +129,28 @@ describe('UseFeatureSheet (#743)', () => {
   beforeEach(() => {
     useFeature.mockReset();
     close.mockReset();
+  });
+
+  it('does not say the feature can be used no more while the options are only being read', () => {
+    const ctx = {
+      own: () => null,
+      subject: () => null,
+      isMaster: () => false,
+      options: () => null,
+      creatureOptions: () => new Map(),
+      optionsSettling: () => true,
+    };
+    const { el, button } = render({
+      current: () => undefined,
+      reading: readingOptionsOf(
+        { ...ctx, own: () => combatant({ id: 'p', label: 'Pensantus' }) },
+        'p',
+        false,
+      ),
+    });
+    expect(flat(el)).toContain('Lendo as suas opções…');
+    expect(flat(el)).not.toContain('Esta característica não pode mais ser usada.');
+    expect(button('Usar').getAttribute('aria-disabled')).toBe('true');
   });
 
   it('is titled with the feature and says its economy and its limit', () => {
