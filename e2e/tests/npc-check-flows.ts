@@ -435,7 +435,9 @@ export async function cutFailureFlow(t: NpcTable, v: NpcView): Promise<void> {
   const q = cutSheet(p);
   let release = (): void => undefined;
   const gate = new Promise<void>((resolve) => (release = resolve));
+  let lostKey = '';
   await p.route('**/*ResourceService/AnswerHeldRoll', async (route) => {
+    lostKey = route.request().postDataJSON().idempotencyKey;
     await gate;
     await route.fulfill({ status: 503, contentType: 'application/json', body: '{"code":"unavailable","message":"x"}' });
   });
@@ -451,7 +453,9 @@ export async function cutFailureFlow(t: NpcTable, v: NpcView): Promise<void> {
   await p.unroute('**/*ResourceService/AnswerHeldRoll');
   // The question is still there to answer, and pressing again sends the same key.
   await expect(q.getByRole('button', { name: 'Deixar passar' })).toBeVisible();
+  const again = p.waitForRequest('**/*ResourceService/AnswerHeldRoll');
   await q.getByRole('button', { name: 'Cortar', exact: true }).click();
+  expect((await again).postDataJSON().idempotencyKey).toBe(lostKey);
   await expect(q).toContainText('Você cortou');
   await expect(q).toContainText('Restam 2');
   await q.getByRole('button', { name: 'Voltar à cena' }).click();

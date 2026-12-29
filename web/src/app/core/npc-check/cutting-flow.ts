@@ -2,10 +2,10 @@ import { signal } from '@angular/core';
 
 import type { HeldRollOffer } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { CuttingWordsAnswered } from '../../../gen/meurpg/play/v1/resources_pb';
-import { ActionKey, answerLost, newKey } from '../connect/idempotency';
+import { ActionKey, newKey } from '../connect/idempotency';
 import { type CuttingResultVm, isCuttingOffer, resultView } from './cutting-question';
 import type { CutAnswer } from './npc-check-client';
-import { type CutError, cutErrorOf } from './npc-check-errors';
+import { type CutError, cutErrorOf, outcomeLost } from './npc-check-errors';
 
 /** What the bard's question needs from the server. */
 export interface CutApi {
@@ -91,7 +91,7 @@ export class CuttingFlow {
       this.phase.set(cut ? 'result' : 'passed');
     } catch (err) {
       const failure = cutErrorOf(err, cut, this.unsure());
-      if (cut && answerLost(err)) {
+      if (cut && outcomeLost(err)) {
         this.unsure.set(true);
       }
       this.error.set(failure);

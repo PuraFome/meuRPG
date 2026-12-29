@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -12,6 +19,7 @@ import { NpcCheckClient } from '../../../core/npc-check/npc-check-client';
 import {
   type RollError,
   PICKER_ERROR_TEXT,
+  outcomeLost,
   rollErrorOf,
 } from '../../../core/npc-check/npc-check-errors';
 import { NpcCheckForm } from '../../../core/npc-check/npc-check-form';
@@ -98,7 +106,12 @@ export class NpcCheckSheet {
   protected readonly loading = signal(true);
   protected readonly loadFailed = signal(false);
   protected readonly busy = signal(false);
-  protected readonly error = signal<RollError | null>(null);
+  /** `request` is what a lost answer asked for: its sentence holds only while the form still asks for that. */
+  private readonly failure = signal<(RollError & { readonly request?: string }) | null>(null);
+  protected readonly error = computed(() => {
+    const e = this.failure();
+    return e?.request && e.request !== JSON.stringify(this.form.roll()) ? null : e;
+  });
   protected readonly pickerError = PICKER_ERROR_TEXT;
   private readonly keys = new ActionKey();
   protected readonly lockWhileBusy = effect(() => this.sheet.lock(this.busy()));
@@ -135,7 +148,7 @@ export class NpcCheckSheet {
         this.form.addFound(own);
       }
     } catch {
-      this.error.set({ lead: PICKER_ERROR_TEXT, text: '', combat: false });
+      this.failure.set({ lead: PICKER_ERROR_TEXT, text: '', combat: false });
     }
   }
 
@@ -146,7 +159,7 @@ export class NpcCheckSheet {
       return;
     }
     this.busy.set(true);
-    this.error.set(null);
+    this.failure.set(null);
     try {
       const read = await this.client.roll(this.data.campaignId, roll, this.keys.keyFor(roll));
       this.keys.renew();
@@ -156,7 +169,7 @@ export class NpcCheckSheet {
     } catch (err) {
       const failure = rollErrorOf(err, who.name);
       this.launcher.combatOpen.set(failure.combat);
-      this.error.set(failure);
+      this.failure.set(outcomeLost(err) ? { ...failure, request: JSON.stringify(roll) } : failure);
     } finally {
       this.busy.set(false);
     }

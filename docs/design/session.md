@@ -328,7 +328,8 @@ No text of this feature takes a gender from a creature's name: a name follows "d
   An answer that arrives after that is refused: "A pergunta já foi encerrada. Nada foi gasto." when the server no longer has the question (not found, or no open session), and "Essa pergunta já foi respondida. Nada foi gasto." when this bard answered it already.
   A failure the server answered reads "Não deu para cortar agora. Nada foi gasto. Tente de novo."
   A lost answer reads "Não deu para saber se o corte foi feito. Aperte de novo: o app pede a mesma rolagem.", or says it does not know whether the pass was taken.
-  After a cut with a lost answer, a question that is over says nothing about what was spent.
+  After a cut with a lost answer, nothing says that nothing was spent.
+  A call refused for asking too often was not carried out, and reads as any refusal.
   The content of the sheet is inside a polite live region, and when the phase changes the new primary button takes the focus.
   A different question that comes while a result is on screen or an answer is on its way waits for the sheet to close.
   RN-10: the bard never reads the creature's d20, bonus, total or DC, and no other player reads anything.
