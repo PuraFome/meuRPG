@@ -8,6 +8,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
+	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/undotest"
 )
@@ -116,6 +117,7 @@ func TestUndoOfAWalkGivesBackTheInspirationTheSaveSpent(t *testing.T) {
 	c.thinWeb(t)
 	c.passTo(t, e, "Toren")
 	c.grantInspiration(t, c.toren.GetId())
+	c.execSQL(t, `UPDATE character_favor SET granted_by_user_id = NULL`) // the undo of a spent Inspiration names no giver
 	c.wantCaughtBack(t, "a save with Inspiration", func() {
 		c.walk(t, c.caio, "Toren", 17, 7)
 		c.h.roller.queue(3, 4)
@@ -269,22 +271,29 @@ func TestUndoOfAMountIntoAnArea(t *testing.T) {
 }
 
 // A trap that fires after the walk's catch keeps only its own: its undo leaves what the area did, which the walk's takes.
+// A creature of the master's sets off no trap, so a player's character walks: into the beam, then onto the pit.
 func TestUndoOfATrapThenOfTheWalkThatAnAreaCaught(t *testing.T) {
 	t.Parallel()
 	c := druidCave(t)
 	r := newTrapRigOn(t, c)
-	r.trap(t, "Fosso", 14, 7, pit("1d6"))
+	r.trap(t, "Fosso", 16, 7, pit("1d6"), func(s *mapsv1.TrapSpec) { s.NoticeDc = 25 })
 	e := c.zoneFight(t)
-	c.mustCastArea(t, c.caio, "Toren", moonbeamKey, slotOfLevel(2), at(10, 7), nil)
-	c.passTo(t, e, "Ogro")
+	c.mustCastArea(t, c.caio, "Toren", moonbeamKey, slotOfLevel(2), at(14, 7), nil)
+	c.passTo(t, e, "Pensantus")
 	w := newUndoWatch(t, c.armed)
 	before := w.picture(t)
-	c.h.roller.queue(1, 5, 5, 4)
-	c.mustMove(t, c.master, "Ogro", 14, 7)
-	caught, _, _ := c.hp(t, "Ogro")
+	c.h.roller.queue(4)
+	c.walk(t, c.ana, "Pensantus", 16, 7)
+	damages := func() int {
+		return c.countOf(t, `SELECT count(*) FROM pending_damages WHERE target_id = $1`, c.id(t, "Pensantus"))
+	}
+	asked := func() bool { return c.windowOf(t, c.ana, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE) != nil }
+	if !asked() || damages() != 1 {
+		t.Fatalf("the walk: a save asked = %v with %d damages, want the beam's save and the pit's damage", asked(), damages())
+	}
 	c.undoLast(t) // the trap
-	if got, _, _ := c.hp(t, "Ogro"); got != 59-10 || caught >= got {
-		t.Errorf("the ogre's hit points = %d after the trap's undo, %d before it, want 49 above it", got, caught)
+	if !asked() || damages() != 0 {
+		t.Errorf("after the trap's undo: a save asked = %v with %d damages, want the save alone", asked(), damages())
 	}
 	c.undoLast(t) // the walk
 	if diff := difference(before, w.picture(t)); len(diff) != 0 {
