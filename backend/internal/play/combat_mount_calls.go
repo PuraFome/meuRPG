@@ -288,13 +288,13 @@ func (s *Service) rideWrite(ctx context.Context, c *combatTx, call rideCall, don
 	if err := s.zonesAfterSteps(ctx, c, zoneStep{Who: rider.ID, From: done.from, Path: []grid.Square{to}, Ride: true, Was: new(spaceOf(cs, rider))}); err != nil {
 		return nil, err
 	}
-	return s.fireTrapOnRide(ctx, c, call, cs, rider, after, to, made, done)
+	return s.fireTrapOnRide(ctx, c, call, cs, rider, to, made, done)
 }
 
 // fireTrapOnRide fires the trap on the square the rider ended on, as a move into it does: the ride's own event is written now and
 // the firing is the change's own (so a retry finds it under the idempotency key, and an undo takes the firing back first, then the
 // ride).
-func (s *Service) fireTrapOnRide(ctx context.Context, c *combatTx, call rideCall, cs []playdb.Combatant, before, after playdb.Combatant, to grid.Square, made actionEvent, done *rideDone) (any, error) {
+func (s *Service) fireTrapOnRide(ctx context.Context, c *combatTx, call rideCall, cs []playdb.Combatant, before playdb.Combatant, to grid.Square, made actionEvent, done *rideDone) (any, error) {
 	th, err := s.newTrapHook(ctx, c.tx, call.m.CampaignID, c.enc, cs, before)
 	if err != nil {
 		return nil, err
@@ -308,7 +308,7 @@ func (s *Service) fireTrapOnRide(ctx context.Context, c *combatTx, call rideCall
 	if call.dismount {
 		kind = eventCombatantDismounted
 	}
-	return th.fireAll(ctx, c, kind, c.withSpentMarks(made), cs, after)
+	return th.fireAll(ctx, c, kind, c.withSpentMarks(made))
 }
 
 // rideMountOf is the mount of the ride: the one the rider sits on for a dismount, the one the request names for a mount.
