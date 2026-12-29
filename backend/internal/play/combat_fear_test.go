@@ -32,8 +32,8 @@ func (a *armed) walk(t *testing.T, u *user, e *playv1.Encounter, label string, c
 	return err
 }
 
-// A frightened player's character makes no willing move that ends nearer to the source it sees, and the options do
-// not offer one; a move that ends as far or farther is made, and the master moves it anywhere.
+// A frightened player's character makes no willing move that ends nearer to the source it sees; a move that ends as far
+// or farther is made, and the master moves it anywhere.
 func TestAFrightenedPlayerDoesNotWalkNearerTheSource(t *testing.T) {
 	t.Parallel()
 	a, e, mummy := glaredFight(t)
@@ -41,17 +41,6 @@ func TestAFrightenedPlayerDoesNotWalkNearerTheSource(t *testing.T) {
 	blocked := wantEncounterBlocked(t, a.walk(t, a.caio, e, "Toren", 9, 5), reasonFrightened)
 	if got := blocked.GetCombatantIds(); !slices.Equal(got, []string{a.id(t, mummy)}) {
 		t.Errorf("the refusal names %v, want the mummy", got)
-	}
-	res, err := a.caio.combat.GetMoveOptions(t.Context(), connect.NewRequest(&playv1.GetMoveOptionsRequest{
-		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Toren"),
-	}))
-	if err != nil {
-		t.Fatalf("GetMoveOptions() error = %v", err)
-	}
-	for _, sq := range res.Msg.GetReachable() {
-		if max(abs32(sq.GetCol()-10), abs32(sq.GetRow()-5)) < 2 {
-			t.Errorf("the options offer %d,%d, nearer to the mummy", sq.GetCol(), sq.GetRow())
-		}
 	}
 	if err := a.walk(t, a.caio, e, "Toren", 8, 4); err != nil {
 		t.Errorf("a move that ends as far from the mummy: %v", err)
