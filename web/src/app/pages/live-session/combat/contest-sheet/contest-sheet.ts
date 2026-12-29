@@ -57,6 +57,7 @@ import {
   warningSubjectOf,
   startInputOf,
   limitTextOf,
+  maneuverWarned,
   maneuverWhy,
   stageOf,
   subtitleOf,
@@ -74,7 +75,6 @@ import { upFirst } from '../../../../core/format/text';
 import { FavorSpend, circumstancesOfNotes, favorWho } from '../../../../core/play/favor-spend';
 import { FavorState } from '../../../../core/play/favor-state';
 import { RULE_CANCELLED } from '../../../../core/combat/rule-warning';
-import { warnsOnEconomy } from '../../../../core/combat/master-warns';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { OutsideRuleNote, RowReason } from '../../../../shared/rule-warning/outside-rule-note';
 import type { ContestSheetData } from './contest-sheet-view';
@@ -171,11 +171,14 @@ export class ContestSheet {
     },
     asked: (encounter) => this.data.state.apply(encounter),
   });
+  /** The maneuver picked ("" is a plain grapple, which replaces an attack). */
+  protected readonly maneuverKey = signal('');
   protected readonly follow = new ContestFollow(this.data, {
     busy: this.busy,
     started: this.started,
     held: () => this.held.offer(),
     targetId: this.targetId,
+    maneuverKey: this.maneuverKey,
     skill: this.skill,
     rolling: this.rolling,
     error: this.error,
@@ -203,6 +206,10 @@ export class ContestSheet {
     }
     return this.rolling() ? 'roll' : 'target';
   });
+  /** What the body shows: the stage, or an escape with nobody holding the character any more (no roll). */
+  protected readonly view = computed(() =>
+    this.stage() === 'roll' && this.follow.unheld() ? 'unheld' : this.stage(),
+  );
   protected readonly stepNames = this.escape ? ESCAPE_STEPS : GRAPPLE_STEPS;
   protected readonly stepList = computed(() =>
     contestSteps(this.stepNames, (this.escape ? ESCAPE_AT : GRAPPLE_AT)[this.stage()]),
@@ -233,8 +240,6 @@ export class ContestSheet {
   protected readonly maneuvers = computed(() =>
     this.data.purpose === ContestPurpose.GRAPPLE ? (this.follow.attack()?.maneuvers ?? []) : [],
   );
-  /** The maneuver picked ("" is a plain grapple, which replaces an attack). */
-  protected readonly maneuverKey = signal('');
   /** The face of the maneuver's die, typed when the d20 is rolled with physical dice. */
   protected readonly maneuverFace = signal(0);
   protected readonly maneuver = computed(() =>
@@ -243,10 +248,8 @@ export class ContestSheet {
 
   protected readonly maneuverWhy = maneuverWhy;
 
-  /** The master's: only the turn's economy turns it off, so it is picked and the server warns. */
-  protected maneuverWarned(o: ManeuverGrappleOption): boolean {
-    return !!this.data.master && !o.enabled && !o.noMeleeHit && warnsOnEconomy(o.reason);
-  }
+  protected readonly maneuverWarned = (o: ManeuverGrappleOption) =>
+    maneuverWarned(o, this.data.master);
 
   protected pickManeuver(key: string): void {
     this.maneuverKey.set(key);
@@ -297,6 +300,9 @@ export class ContestSheet {
   );
   protected readonly subtitle = computed(() => subtitleOf(this.escape, this.stage()));
   protected readonly intro = computed(() => {
+    if (this.view() === 'unheld') {
+      return 'Ninguém está segurando você agora.';
+    }
     const c = this.contest();
     return escapeIntro(this.other(), c?.kind === ContestKind.ESCAPE_DC);
   });

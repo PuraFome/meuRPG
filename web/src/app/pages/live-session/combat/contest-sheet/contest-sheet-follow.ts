@@ -1,6 +1,7 @@
 /**
  * What an open "Agarrar", "Empurrar" or "Escapar" sheet follows while the turn's options change under it, until its roll
- * is sent: the targets, what each check rolls and who holds the character. Call in the sheet's injection context.
+ * is sent: the targets, the maneuver, what each check rolls and who holds the character. Call in the sheet's injection
+ * context.
  */
 
 import {
@@ -15,7 +16,7 @@ import {
 import { skillChoices } from '../../../../core/combat/contest-view';
 import { TARGET_GONE, liveUntilSent } from '../../../../core/combat/live-distances';
 import type { ContestSkill } from '../../../../../gen/meurpg/play/v1/contest_types_pb';
-import { type ContestSheetData, targetRowsOf } from './contest-sheet-view';
+import { type ContestSheetData, maneuverWarned, targetRowsOf } from './contest-sheet-view';
 
 /** The sheet's own state that the options are followed for. */
 export interface ContestChoice {
@@ -25,6 +26,7 @@ export interface ContestChoice {
   /** The d20 is kept for a question. */
   readonly held: () => unknown;
   readonly targetId: WritableSignal<string | null>;
+  readonly maneuverKey: WritableSignal<string>;
   readonly skill: WritableSignal<ContestSkill>;
   readonly rolling: WritableSignal<boolean>;
   readonly error: WritableSignal<string>;
@@ -41,6 +43,11 @@ export class ContestFollow {
   readonly offBy = computed(() => (this.reading() ? 'contest-reading' : ''));
   readonly attack = liveUntilSent(() => this.data.attack?.(), this.sent);
   readonly holderId = liveUntilSent(() => this.data.holderId?.(), this.sent);
+  /** An escape with nobody holding the character any more: there is nothing to roll against. */
+  readonly unheld = liveUntilSent(
+    () => this.data.holderId?.() === '',
+    () => this.sent() || this.data.reading(),
+  );
   private readonly escapes = liveUntilSent(() => this.data.escape?.() ?? [], this.sent);
   readonly options = computed(() => skillChoices(this.escapes()));
   readonly rows = computed(() =>
@@ -52,6 +59,7 @@ export class ContestFollow {
     private readonly s: ContestChoice,
   ) {
     this.followTarget();
+    this.followManeuver();
     this.startOnBest();
   }
 
@@ -79,6 +87,23 @@ export class ContestFollow {
           this.s.rolling.set(false);
           this.s.error.set(TARGET_GONE);
         }
+      });
+    });
+  }
+
+  /** A maneuver that can no longer be used goes back to "Só agarrar", and is said. */
+  private followManeuver(): void {
+    effect(() => {
+      const key = this.s.maneuverKey();
+      const usable = this.attack()?.maneuvers.some(
+        (o) => o.key === key && (o.enabled || maneuverWarned(o, this.data.master)),
+      );
+      if (key === '' || usable || this.sent() || this.reading()) {
+        return;
+      }
+      untracked(() => {
+        this.s.maneuverKey.set('');
+        this.s.error.set('O golpe escolhido não pode mais ser usado. Escolha outro.');
       });
     });
   }

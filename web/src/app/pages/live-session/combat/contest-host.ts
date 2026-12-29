@@ -192,7 +192,8 @@ export class ContestHost {
       return;
     }
     const shove = kind === ContestAttackOptionKind.SHOVE;
-    const labelOf = (id: string) => e.combatants.find((c) => c.id === id)?.label ?? 'Alguém';
+    const labelOf = (id: string) =>
+      this.deps.encounter()?.combatants.find((c) => c.id === id)?.label ?? 'Alguém';
     // The target is tapped on the map first (C7-04); the sheet then opens with it chosen.
     const mapped = this.deps
       .target?.()

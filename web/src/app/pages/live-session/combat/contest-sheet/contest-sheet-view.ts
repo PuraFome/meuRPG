@@ -1,3 +1,4 @@
+import { warnsOnEconomy } from '../../../../core/combat/master-warns';
 import type { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import type { ContestState } from '../../../../core/combat/contest-state';
@@ -158,6 +159,11 @@ export function whyOf(needsHand: boolean, free: boolean, hasTarget: boolean): st
     return 'Confirme que tem uma mão livre';
   }
   return hasTarget ? '' : 'Escolha o alvo';
+}
+
+/** The master's: only the turn's economy turns it off, so it is picked and the server warns. */
+export function maneuverWarned(o: ManeuverGrappleOption, master: boolean | undefined): boolean {
+  return !!master && !o.enabled && !o.noMeleeHit && warnsOnEconomy(o.reason);
 }
 
 /** What a maneuver says under its name: its die and uses, or why it is off. */

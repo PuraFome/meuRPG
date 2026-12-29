@@ -16,7 +16,7 @@
     </div>
   }
 
-  @switch (stage()) {
+  @switch (view()) {
     @case ('target') {
       <div class="mr-notice mr-notice--neutral note">
         <mat-icon aria-hidden="true">info</mat-icon>
@@ -171,7 +171,7 @@
     }
     @default {
       @if (escape) {
-        <div class="mr-notice mr-notice--neutral note">
+        <div class="mr-notice mr-notice--neutral note" [attr.role]="view() === 'unheld' ? 'alert' : null">
           <mat-icon aria-hidden="true">info</mat-icon>
           <p>{{ intro() }}</p>
         </div>
