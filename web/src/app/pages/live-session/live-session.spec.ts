@@ -1213,7 +1213,8 @@ describe('LiveSession', () => {
           messages: [
             line('m1', {
               authorUserId: 'u-pensantus',
-              speakerKind: SessionMessageSpeakerKind.OUT_OF_CHARACTER,
+              speakerKind: SessionMessageSpeakerKind.CHARACTER,
+              speakerName: 'Pensantus',
               text: 'Já volto.',
             }),
           ],
@@ -1222,10 +1223,10 @@ describe('LiveSession', () => {
         });
       const { fixture, el } = await mounted();
       const said = () => el.querySelector('app-conversation-line')?.textContent;
-      expect(said()).toContain('Você');
+      expect(said()).toContain('Pensantus · você');
       auth.set({ status: 'signed-out' });
       await settle(fixture);
-      expect(said()).toContain('Você');
+      expect(said()).toContain('Pensantus · você');
     });
 
     it("says it on the master's page too", async () => {
