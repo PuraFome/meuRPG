@@ -11,8 +11,8 @@ import (
 
 // The question kept for a combat save (the Bardic die, Lucky) and the Inspiration it may have spent go with the window of the save when the
 // window closes by itself: the roll never happens (hold_forget.go). These tests run the real triggers that close the window of a
-// concentration save and of the save of an effect (a player's combatant cannot be removed from a running combat, so that is no trigger; the
-// windows of a combat that ends are deleted with it, not closed; a player at 0 hit points keeps its window), each with a hold of a die, a hold of Lucky, and a hold that spent the Inspiration.
+// concentration save and of the save of an effect (the windows of a combat that ends are deleted with it,
+// not closed; a player at 0 hit points keeps its window), each with a hold of a die, a hold of Lucky, and a hold that spent the Inspiration.
 
 // savedHold is a table with an unanswered held question of a save and the way to read it.
 type savedHold struct {

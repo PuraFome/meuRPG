@@ -872,7 +872,9 @@ type CombatServiceClient interface {
 	// in StartEncounter, and player characters that are not in it. Only the master may call it, while the combat is in
 	// SETUP or ACTIVE. Each new NPC rolls its initiative at once and takes its
 	// place in the order; during an ACTIVE combat the turn does not change: an NPC that ties with the
-	// group on turn is in its box from the group's next turn, not now.
+	// group on turn is in its box from the group's next turn, not now. On a map an
+	// NPC stands on its token's square when that has room; in an ACTIVE combat one
+	// without a square gets one at once, and with no room, none.
 	// A player's character comes with its hit points, effects, form, concentration
 	// and creatures, and without an initiative. In an ACTIVE combat no turn is
 	// given to it until SubmitInitiative, the log gets a COMBATANT_JOINED line, and
@@ -926,8 +928,11 @@ type CombatServiceClient interface {
 	// combat's end would give it: its lasting effects and concentration go back to it and its token stays where it
 	// stood. Its creatures, its own mount among them, leave with it; another mount gets its own place back, whoever rode
 	// it stands on the ground, its grapples end and its open questions close, an Inspiration spent on one returning.
-	// An effect on it under a concentration whose caster fell or keeps no effects ends; what it put on the others that no
-	// concentration holds stays on them. Its earlier lines of the log keep its name.
+	// An effect on it under a concentration whose caster fell or keeps no effects ends. What it put on the others stays on
+	// them with the time it has left, without a source, a count that ran on its turn running on theirs, and a
+	// concentration that goes on keeps what it held; what lasts until a turn of its own ends, and so does what a
+	// concentration that does not go on held. Its areas end and let go of whoever they hold. Its earlier lines of the
+	// log keep its name.
 	// It comes back with AddCombatants. In an ACTIVE combat every removal writes a line of the log
 	// (COMBAT_LOG_KIND_COMBATANT_LEFT), and cannot be undone, nor can what came before it.
 	//
@@ -1159,7 +1164,10 @@ type CombatServiceClient interface {
 	//   - `permission_denied`: the caller is a player.
 	//   - `invalid_argument`: amount is outside 0 to 9,999.
 	//   - `failed_precondition` (EncounterBlocked): ENCOUNTER_ENDED,
-	//     DAMAGE_NOT_ROLLED, DAMAGE_RESOLVED and REACTION_PENDING.
+	//     DAMAGE_NOT_ROLLED, DAMAGE_RESOLVED, and REACTION_PENDING,
+	//     CONCENTRATION_SAVE_PENDING or MOUNT_SAVE_PENDING while a window holds the
+	//     combat. A concentration save, or an effect's save on damage, that this
+	//     damage's own cast asked of another creature does not hold it.
 	ApplyPendingDamage(context.Context, *connect.Request[v1.ApplyPendingDamageRequest]) (*connect.Response[v1.ApplyPendingDamageResponse], error)
 	// DiscardPendingDamage drops a damage without applying it ("Não aplicar"),
 	// rolled or not. Only the master may call it.
@@ -3512,7 +3520,9 @@ type CombatServiceHandler interface {
 	// in StartEncounter, and player characters that are not in it. Only the master may call it, while the combat is in
 	// SETUP or ACTIVE. Each new NPC rolls its initiative at once and takes its
 	// place in the order; during an ACTIVE combat the turn does not change: an NPC that ties with the
-	// group on turn is in its box from the group's next turn, not now.
+	// group on turn is in its box from the group's next turn, not now. On a map an
+	// NPC stands on its token's square when that has room; in an ACTIVE combat one
+	// without a square gets one at once, and with no room, none.
 	// A player's character comes with its hit points, effects, form, concentration
 	// and creatures, and without an initiative. In an ACTIVE combat no turn is
 	// given to it until SubmitInitiative, the log gets a COMBATANT_JOINED line, and
@@ -3566,8 +3576,11 @@ type CombatServiceHandler interface {
 	// combat's end would give it: its lasting effects and concentration go back to it and its token stays where it
 	// stood. Its creatures, its own mount among them, leave with it; another mount gets its own place back, whoever rode
 	// it stands on the ground, its grapples end and its open questions close, an Inspiration spent on one returning.
-	// An effect on it under a concentration whose caster fell or keeps no effects ends; what it put on the others that no
-	// concentration holds stays on them. Its earlier lines of the log keep its name.
+	// An effect on it under a concentration whose caster fell or keeps no effects ends. What it put on the others stays on
+	// them with the time it has left, without a source, a count that ran on its turn running on theirs, and a
+	// concentration that goes on keeps what it held; what lasts until a turn of its own ends, and so does what a
+	// concentration that does not go on held. Its areas end and let go of whoever they hold. Its earlier lines of the
+	// log keep its name.
 	// It comes back with AddCombatants. In an ACTIVE combat every removal writes a line of the log
 	// (COMBAT_LOG_KIND_COMBATANT_LEFT), and cannot be undone, nor can what came before it.
 	//
@@ -3799,7 +3812,10 @@ type CombatServiceHandler interface {
 	//   - `permission_denied`: the caller is a player.
 	//   - `invalid_argument`: amount is outside 0 to 9,999.
 	//   - `failed_precondition` (EncounterBlocked): ENCOUNTER_ENDED,
-	//     DAMAGE_NOT_ROLLED, DAMAGE_RESOLVED and REACTION_PENDING.
+	//     DAMAGE_NOT_ROLLED, DAMAGE_RESOLVED, and REACTION_PENDING,
+	//     CONCENTRATION_SAVE_PENDING or MOUNT_SAVE_PENDING while a window holds the
+	//     combat. A concentration save, or an effect's save on damage, that this
+	//     damage's own cast asked of another creature does not hold it.
 	ApplyPendingDamage(context.Context, *connect.Request[v1.ApplyPendingDamageRequest]) (*connect.Response[v1.ApplyPendingDamageResponse], error)
 	// DiscardPendingDamage drops a damage without applying it ("Não aplicar"),
 	// rolled or not. Only the master may call it.

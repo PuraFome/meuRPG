@@ -330,7 +330,9 @@ The leaktest has one row for each moment.
 
 `reactionGate` refuses the turn's actions and the damage while a window that holds is open.
 `ApplyPendingDamage` reads the pending damage first and leaves out of the gate the windows of `savesBeside`: a concentration save, or an effect's save asked on damage, of another creature, whose trigger names a damage with the same `cast_id` (NULL matches none).
-The web's `applyHeldReason` mirrors it from what reaches it: a concentration save of the same dealer and attack, or an effect's save asked on damage (a window carries no cast, and none starts while one holds).
+The web's `applyHeldReason` works from what reaches it, since a window carries no cast.
+For a cast's damage on another creature it leaves out a concentration save of the same dealer and attack, and any effect's save asked on damage.
+A damage of another cast, rolled before the save opened, may look the same: there the button is on and the server refuses.
 An effect's save of a creature in its own turn may be the turn's end, so "Aplicar" is off beside it.
 
 After every write of a combat, `settleReactions` runs:

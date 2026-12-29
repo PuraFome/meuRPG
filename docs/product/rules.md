@@ -442,7 +442,7 @@ On a map with fog on, the player receives only what their character sees now or 
 - A fog map's image is the master's alone: showing it in the session, leaving it with the players, or using it as a portrait or as another map's background gives a copy.
 - Combat on a fog map is covered in RN-20. The player of a dead character sees what the living party sees. An ended combat has no fog.
 
-**What a player reads of an attack.** The reason of a mode reads "Outra fonte" when it rests on a creature's senses or on an area the player is not shown (a hidden caster's cloud or Darkness). A player never reads which sense a creature has.
+**What a player reads of an attack.** The reason of a mode reads "Outra fonte" when it rests on a creature's senses, on a creature beside that the player does not see, or on an area the player is not shown (a hidden caster's cloud or Darkness). A player never reads which sense a creature has.
 
 **The light in a Perception check.** A Wisdom (Perception) check that names no square (a scene's action, a group check or a roll the master asks for, a puzzle's hint) is read where the character stands, on a map with fog: the combat's map when the character is in a combat, else the map of the open scene's point. It has disadvantage:
 
@@ -1623,7 +1623,8 @@ So does everything else: rolling, moving, attacking, casting, the turn, the dama
 What the held spell gives stays while the save waits, a damage already applied stays when the concentration ends, and each applied damage is undone as any other.
 "Aplicar" is off where the server would refuse it and says whom it waits for.
 It is also off beside the save an effect asks of a creature in its own turn, which may be the one of the turn's end.
-The screen reads who dealt the damage and with what, not the cast: where only the cast tells two damages apart, the button is on and the server decides.
+Beside a concentration save the screen reads who dealt the damage and with what, not the cast; beside a save an effect asks on damage it reads neither.
+Where that does not tell two damages apart, the button is on and the server decides.
 A saving throw of an effect or of concentration that a creature of the master's makes is in the wait only of a player who sees that creature.
 The master answers for every NPC, and may answer for a player (the prompt says so).
 There is no "Pular": every window is answered with "Usar" or "Deixar passar", or it closes by itself and says why, only to its own reactor (the reactor spent its reaction, can no longer act, or what it would react to is gone).

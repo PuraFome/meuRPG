@@ -553,6 +553,7 @@ Initiative is untouched.
   `advantage.ReaderList` and `AgreeingList` apply the rule to what an attack reads of who perceives whom and of the attacker's type (the other circumstances a viewer does not see stay as they are).
   An attacker's creature type always reads "Outra fonte" to a player, and so does who perceives whom when it rests on a creature's senses or on a zone the player does not read (`expectedSight`).
   Only the master reads which sense takes a circumstance away, in a note that changes no mode (`PERCEIVES_INVISIBLE`).
+  Pack Tactics or a hostile beside that rests on a creature the player does not see reads "Outra fonte", with a map and without (`advantage.UnnamedBeside`).
 - **The shape of an attack** (`shapeOfAttack`, `attackShape`) says whether it is melee or ranged.
   A spell line is melee or ranged as its spell attack says (`link.Attack.SpellAttackType`), and a stat block's melee line is melee.
   A spell line that says neither is ranged when its range is beyond touch.

@@ -50,7 +50,7 @@ function savesOnDamage(e: Encounter, w: ReactionWindow): boolean {
 }
 
 /** Why "Aplicar" of this damage is off, or ''. A save that another creature owes for the same cast does not hold it.
- * A window says the dealer and the attack, not the cast; no other cast starts while it holds, so they are enough. */
+ * A window says no cast: only the server tells an earlier cast's damage from this one's (RN-31). */
 export function applyHeldReason(e: Encounter, p: PendingDamage): string {
   const beside = (w: ReactionWindow): boolean => {
     if (!p.castId || w.reactorId === p.targetId) {

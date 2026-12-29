@@ -29,9 +29,10 @@ A cast held by concentration takes only the combatant that concentrates on its s
 While the caster is absent the effect has no source: it runs on its own clock and no concentration ends it.
 A player reads such an effect of a cast as from a caster they do not see, and an effect the master added by hand as the master's.
 A player who does not see the caster reads the count of the rounds, except when the clock is anchored on that caster.
-Deleting the caster's combatant (the undo of the entry, a removal) first takes the source off those effects, and anchors on the target a clock that was anchored on the caster (`casterLeaves`).
-A carried cast keeps its combat while its caster is out of it; only the undo of the entry gives the concentration back before the combat ends (`castsBack`).
-A caster put back in the same combat holds nothing (`carryCasts`).
+Deleting the caster's combatant (the undo of the entry, a removal) first ends or frees what it put on the others (`freeWhatItPut`, `FreeCombatEffects`): what stays loses its source, and a clock that was anchored on the caster is anchored on the target.
+A carried cast keeps its combat while its caster is out of it.
+Two things give the concentration back before the combat ends: the undo of the entry (`castsBack`), and a player's character leaving a running fight (`leaveFight`).
+A caster put back in a combat its cast still keeps holds nothing (`carryCasts`).
 When the combat ends (`endCarriedCasts`), the concentration goes back to the cast of a caster still out of it, and a cast whose caster is in it and holds nothing ends.
 A round is 6 seconds everywhere (`rules.SecondsPerRound`): seconds become `seconds / 6` rounds (rounded down, `roundsOfSeconds`) and rounds become `rounds * 6` seconds.
 `combatants` keeps what the effects leave on it, worked out again by `refreshCombatants` after every change: `conditions`, `effect_conditions`, `effect_ac_bonus`, `effect_ac_min`, `effect_climb`, `effect_speed_pct`, `effect_speed_add_ft`, `effect_no_action`, `effect_no_move`, `exhaustion_level`.
@@ -121,7 +122,7 @@ Temporary hit points, Aid's raise of the maximum, the master's correction and re
 `castCharacterEffects` writes the rows when a cast that lasts takes effect (`takeEffect`), and `closeCast` deletes the cast's rows with it (`endCharacterEffectsOfCast`).
 When a combat ends, an effect under concentration whose named caster fell or keeps no effects (`keepersOf`) is not given back (`effectRowsToCharacters`).
 One with no caster named is given back.
-A creature that leaves a running fight takes its effects as they are, one held by a monster too, and the master ends it by hand.
+A named NPC that leaves a running fight takes its effects as they are, one held by a monster too, and the master ends it by hand; a player's character that leaves gets what the fight's end would give it.
 `AdvanceGameTime`, a finished long cast and `TakeRest` move game time on (`advanceGameTime`); an effect whose seconds run out is deleted, and a concentration spell whose time runs out ends (see [Casting](casting.md)).
 `checkModeOf` (scene checks, puzzle hints, trap searches, the checks and saves the master asks for) reads the character's rows when it is not a combatant (`outsideModeOf`): conditions, exhaustion, the advantage on saves, the dice (Bless, Bane) and the fixed bonuses (Pass without Trace) go in the roll, and `checkMode.shownCheck` writes the sources.
 An asked check or save keeps them as notes of the roll instead (`checkMode.effectNotes`; see [Contests](contests.md#asking-for-a-roll-the-group-check)), and `spendOnceEffects` ends a Guidance or Resistance when the roll is written.

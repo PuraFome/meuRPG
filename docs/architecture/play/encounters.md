@@ -5,7 +5,6 @@
 ## Monsters in combat: "Pôr no combate"
 
 `CombatService.AddMonsters` (`combat_monsters.go`) puts 1 to 10 monsters of an SRD creature into a combat in `SETUP` or `ACTIVE`, like `AddCombatants`, and only the master calls it.
-In a running fight on a map the monsters take squares as they join ([Combat](combat.md#coming-into-a-running-fight)).
 
 **Monsters are copies, in the combat, of a single NPC per campaign and creature** (RN-29, "one per creature"): one for an SRD creature, one for each set of numbers of a table creature.
 `characters` makes it the first time and reuses it (`CombatRoster.MonsterNpc`, `characters/combatmonsters.go`).
@@ -26,7 +25,9 @@ The action keeps what it relabeled in its event (`relabeled`: ids and numbers, n
 From there the combat treats the monster as any NPC: the state word and hidden (RN-20, RN-10), the sheet's attacks through `RollAttack` (so the critical hit follows the table rule, RN-24), and XP for enemies, which adds the `xp_value` copied from the sheet to the combatant (the creature's CR XP, RN-09), with the usual split and remainder (`TestMR042_ThreeBanditsGiveTheirXPToTheParty`).
 The base name is the master's (1 to 30 characters) or the creature's in Portuguese; the bestiary is the public SRD, so a player who knows the creature can find its numbers, and the app only tells the player the name the master gave (whoever wants secrecy gives another base name, RN-20).
 HP is the creature's average (the default) or rolled: the server rolls the hit dice (`2d8+2`, read from `Creature.HitPointsRoll`) once per monster, at least 1, before the initiative d20s (one rolled per monster, with the Dexterity modifier, RN-19).
-They enter hidden unless the request says `hidden = false`, and without a square on the map: the master places them (in theatre nobody has a square, RN-25).
+They enter hidden unless the request says `hidden = false`.
+On a map they have no square in the setup, and the start of the fight places them; in a running fight they take one as they join ([Combat](combat.md#coming-into-a-running-fight)).
+With no room a monster has none, and in theatre nobody has one (RN-25).
 In a combat already running, the turn does not change.
 
 **The idempotency key covers the whole request.**

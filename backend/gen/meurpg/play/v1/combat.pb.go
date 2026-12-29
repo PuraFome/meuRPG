@@ -927,8 +927,9 @@ const (
 	// MoveCombatant with `place`: the map has no free square a creature can stand
 	// on, so the server found none to place the combatant on.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NO_FREE_SQUARE EncounterBlockedReason = 70
-	// MoveCombatant, RollAttack, CastSpell, TakeAction, EndTurn: a damage to a
-	// concentrating combatant waits for its Constitution save (a reaction window of
+	// MoveCombatant, RollAttack, CastSpell, TakeAction, EndTurn, RollDamage,
+	// ApplyPendingDamage: a damage to a concentrating combatant waits for its
+	// Constitution save (a reaction window of
 	// kind CONCENTRATION_SAVE is open). The screen reads Encounter.reaction_wait.
 	// (REACTION_PENDING, 24, is the same wait for any other reaction window.)
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CONCENTRATION_SAVE_PENDING EncounterBlockedReason = 71

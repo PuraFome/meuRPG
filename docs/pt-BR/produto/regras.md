@@ -442,7 +442,7 @@ Num mapa com a névoa ligada, o jogador recebe só o que o personagem dele vê a
 - A imagem de um mapa com névoa é só do mestre: mostrá-la na sessão, deixá-la com os jogadores, ou usá-la como retrato ou como fundo de outro mapa gera uma cópia.
 - O combate num mapa com névoa está na RN-20. O jogador de um personagem morto vê o que o grupo vivo vê. Um combate encerrado não tem névoa.
 
-**O que o jogador lê de um ataque.** O motivo de um modo aparece como "Outra fonte" quando depende dos sentidos de uma criatura ou de uma área que o jogador não vê (a nuvem ou a Escuridão de um conjurador escondido). Um jogador nunca lê que sentido uma criatura tem.
+**O que o jogador lê de um ataque.** O motivo de um modo aparece como "Outra fonte" quando depende dos sentidos de uma criatura, de uma criatura ao lado que o jogador não vê ou de uma área que o jogador não vê (a nuvem ou a Escuridão de um conjurador escondido). Um jogador nunca lê que sentido uma criatura tem.
 
 **A luz num teste de Percepção.** Um teste de Sabedoria (Percepção) que não nomeia um quadrado (uma ação de cena, um teste em grupo ou uma jogada que o mestre pede, a dica de um quebra-cabeça) é lido onde o personagem está, num mapa com névoa: o mapa do combate quando o personagem está num combate, senão o mapa do ponto da cena aberta. Ele tem desvantagem:
 
@@ -1623,7 +1623,8 @@ Todo o resto também espera: rolar, mover, atacar, conjurar, o turno, o dano de 
 O que a magia segurada dá continua enquanto o teste espera, um dano já aplicado continua quando a concentração acaba, e cada dano aplicado se desfaz como qualquer outro.
 "Aplicar" fica desligado onde o servidor recusaria e diz por quem espera.
 Fica desligado também ao lado do teste que um efeito pede de uma criatura no próprio turno, que pode ser o do fim do turno.
-A tela lê quem causou o dano e com o quê, não a conjuração: onde só a conjuração distingue dois danos, o botão fica ligado e o servidor decide.
+Ao lado de um teste de concentração, a tela lê quem causou o dano e com o quê, não a conjuração; ao lado do teste que um efeito pede ao sofrer dano, não lê nenhum dos dois.
+Onde isso não distingue dois danos, o botão fica ligado e o servidor decide.
 O teste de resistência de um efeito ou de concentração que uma criatura do mestre faz só entra na espera de um jogador que vê essa criatura.
 O mestre responde por todo NPC, e pode responder por um jogador (o aviso diz isso).
 Não existe "Pular": toda janela é respondida com "Usar" ou "Deixar passar", ou se fecha sozinha e diz por quê, só para o próprio reator (o reator gastou a reação, não pode mais agir, ou aquilo a que reagiria sumiu).

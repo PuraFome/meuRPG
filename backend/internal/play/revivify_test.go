@@ -43,7 +43,7 @@ func newMortuary(t *testing.T) (*armed, *playv1.Encounter) {
 }
 
 // newMortuaryWithout is newMortuary with one character left out of the combat, which the master
-// takes out during the set-up: a player's combatant cannot leave a combat that is running. more are spells Ilaria prepares too.
+// takes out during the set-up. more are spells Ilaria prepares too.
 func newMortuaryWithout(t *testing.T, out string, more ...string) (*armed, *playv1.Encounter) {
 	t.Helper()
 	a := newArmedWith(t, func(a *armed) {

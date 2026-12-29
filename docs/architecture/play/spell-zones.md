@@ -166,7 +166,7 @@ None of the SRD's zones deals a damage with no save at the start of a turn; a ta
 - A conjured creature that the end of a concentration takes out keeps its row, so nothing is written.
   Nobody can roll a damage on it, and the line reads discarded while it is dismissed (`awaitedDamage`).
   It holds nobody's turn, the master's `EndTurn` included, and does not keep its attacker in the fight.
-- `RemoveCombatant` cannot: it refuses a combatant that a damage still names (`mayLeave`), unless the damage is on a dismissed target.
+- `RemoveCombatant` cannot: it refuses a combatant while a damage names it, or a creature that leaves with it (`mayLeave`), unless the damage is on a dismissed target.
 
 ## Moving a zone
 

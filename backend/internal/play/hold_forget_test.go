@@ -126,7 +126,7 @@ func TestFavorGoesBackWhenACombatantWithALuckyHoldIsRemoved(t *testing.T) {
 	t.Parallel()
 	f := newHalflingFavorFight(t)
 	id := f.spentOnLucky(t)
-	// A player's combatant leaves only in the setup, so the combat goes back to it.
+	// The removal is made in a combat in setup.
 	if _, err := f.h.pool.Exec(t.Context(), `UPDATE encounters SET status = 'setup' WHERE id = $1`, f.e.GetId()); err != nil {
 		t.Fatalf("back to the setup: %v", err)
 	}
