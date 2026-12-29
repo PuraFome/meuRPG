@@ -1414,6 +1414,12 @@ Os ataques da criatura seguem a regra de crítico da mesa (RN-24), e o Ataque M�
 O cartão do mestre passa ao próximo ataque da rotina: o primeiro que ainda tem ataques, e com 2 × Garras ele oferece as Garras duas vezes.
 Um ataque que o mestre escolhe à mão continua escolhido até ser rolado.
 Um monstro tem uma ação, uma ação bônus e uma reação por turno, como um personagem; o Ataque Múltiplo, as ações lendárias e as características da ficha dão o resto.
+Algumas características dão um ataque à ação bônus: Rampage (gnoll, hiena gigante: mordida), Pounce (leão, pantera, tigre, tigre-dentes-de-sabre, homem-tigre nas formas híbrida e de tigre: mordida) e Trampling Charge (elefante, mamute, tricerátops: pisão; górgona, cavalo de guerra: cascos).
+Enquanto a ação ou um ataque do Ataque Múltiplo está livre, esse ataque a gasta.
+Quando nenhum sobra, ele gasta a ação bônus, sem aviso.
+Com a ação bônus também usada, o mestre recebe um aviso e o jogador é recusado.
+O app não verifica o que a característica pede antes (um abate, um alvo caído): o mestre julga.
+Um druida na forma de uma criatura dessas tem o mesmo ataque.
 As ações do turno cabem numa rotina do Ataque Múltiplo: um passo que não é ataque (o Olhar Pavoroso de uma múmia, a Presença Aterradora de um dragão) faz parte dessa única ação, antes, entre ou depois dos ataques, tantas vezes quanto a rotina diz.
 Um ataque depois do último, um passo feito uma vez a mais e um passo que o app não consegue ler da ficha geram o [aviso do mestre](#o-aviso-do-mestre).
 Um NPC feito a partir de uma ficha do Bestiário também tem os ataques que a ficha dele não guarda: os de dano fixo, os sem dano e os que vêm depois do terceiro.
