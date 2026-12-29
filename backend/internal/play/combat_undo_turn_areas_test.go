@@ -85,3 +85,12 @@ func TestUndoTurnEnd_WhatAnAreaDidComesBack(t *testing.T) {
 		})
 	}
 }
+
+// What an end of turn says the areas did keeps no action: the next creature's used one is in the turn it goes back to.
+func TestUndoTurnEnd_AnUsedActionComesBackWithTheTurn(t *testing.T) {
+	t.Parallel()
+	a, e := turnsFight(t)
+	a.execSQL(t, `UPDATE combatants SET action_used = true WHERE id = $1`, a.id(t, "Pensantus"))
+	theEndGoesBack(t, a, e, newUndoWatch(t, a))
+	a.wantWritten(t, `SELECT count(*) FROM session_events WHERE kind = 'turn_ended' AND NOT payload ? 'zone_move'`)
+}
