@@ -1,5 +1,4 @@
 import {
-  type Combatant,
   CombatantKind,
   type CombatLogEntry,
   CombatLogKind,
@@ -11,16 +10,6 @@ interface Turn {
   readonly round: number;
   /** Every combatant seen on this turn: the group of a joint turn arrives, grows and shrinks inside it. */
   readonly who: readonly string[];
-}
-
-function turnNow(e: Encounter): Turn {
-  const who = [e.currentCombatantId, ...e.turnGroupIds].filter((id) => id !== '');
-  return { round: e.round, who: [...new Set(who)] };
-}
-
-/** One turn: the same round and a combatant of one in the other (each acts once in a round). */
-function sameTurn(a: Turn, b: Turn): boolean {
-  return a.round === b.round && a.who.some((id) => b.who.includes(id));
 }
 
 /** Where a turn stands in the order of the fight; `-1` when none of it is in the fight any more. */
@@ -38,12 +27,11 @@ function goesBack(e: Encounter, now: Turn, before: Turn): boolean {
 
 /** A line of an area at the end of a turn that passed or at the start of the one that began. */
 function ofChange(line: CombatLogEntry, passed: Turn, began: Turn): boolean {
-  const turn = line.effect?.reason === 'zone_end' ? passed : began;
-  const atEdge = line.effect?.reason === 'zone_end' || line.effect?.reason === 'zone_start';
+  const reason = line.effect?.reason;
+  const turn = reason === 'zone_end' ? passed : reason === 'zone_start' ? began : null;
   return (
     line.kind === CombatLogKind.EFFECT &&
-    atEdge &&
-    line.round === turn.round &&
+    line.round === turn?.round &&
     turn.who.includes(line.targetId)
   );
 }
@@ -57,49 +45,46 @@ export class AreaNotices {
   private combat = '';
   private passed: Turn | null = null;
   private began: Turn | null = null;
-  private dismissed = false;
 
   read(e: Encounter, entries: readonly CombatLogEntry[]): readonly CombatLogEntry[] {
     if (e.id !== this.combat) {
       this.combat = e.id;
-      this.passed = this.began = null;
-      this.dismissed = false;
+      this.began = null;
     }
     if (e.status !== EncounterStatus.ACTIVE) {
       return [];
     }
     this.follow(e);
     const { passed, began } = this;
-    if (!passed || !began || this.dismissed) {
+    if (!passed || !began) {
       return [];
     }
-    const theirs = new Set(e.combatants.filter(isTheMasters).map((c) => c.id));
+    const theirs = new Set(
+      e.combatants.filter((c) => c.kind === CombatantKind.NPC).map((c) => c.id),
+    );
     // The log lists the latest first: what passed is said before what began.
     return entries.filter((l) => theirs.has(l.targetId) && ofChange(l, passed, began)).reverse();
   }
 
   /** Touched: nothing more is said of this change. */
   dismiss(): void {
-    this.dismissed = true;
+    this.passed = null;
   }
 
   private follow(e: Encounter): void {
-    const now = turnNow(e);
-    const { began } = this;
+    const who = [e.currentCombatantId, ...e.turnGroupIds].filter((id) => id !== '');
     // A turn held for a save has nobody on it: it is no turn, and what was said stays.
-    if (now.who.length === 0) {
+    if (who.length === 0) {
       return;
     }
-    if (began && sameTurn(now, began)) {
-      this.began = { round: now.round, who: [...new Set([...began.who, ...now.who])] };
+    const { began } = this;
+    // One turn: the same round and a combatant of one in the other (each acts once in a round).
+    if (began?.round === e.round && began.who.some((id) => who.includes(id))) {
+      this.began = { round: e.round, who: [...new Set([...began.who, ...who])] };
       return;
     }
+    const now = { round: e.round, who };
     this.passed = began && !goesBack(e, now, began) ? began : null;
     this.began = now;
-    this.dismissed = false;
   }
-}
-
-function isTheMasters(c: Combatant): boolean {
-  return c.kind === CombatantKind.NPC;
 }
