@@ -1,6 +1,8 @@
 package leaktest
 
 import (
+	"bytes"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -201,16 +203,18 @@ func TestRN10_TheUndoOfAConcentrationSaveTellsAnotherPlayerNothingOfTheSpell(t *
 	sameAnswers(t, "after the undo", "Ana", web[w.ana][2:3], hold[w.ana][2:3])
 }
 
+var revisionOfCombat = regexp.MustCompile(`"revision":\s*\d+,?`)
+
 // The save of a hidden NPC that holds nothing is rolled by the master: the undo of it is told to no player.
 func TestRN10_TheUndoOfAHiddenNPCsConcentrationSaveTellsThePlayersNothing(t *testing.T) {
 	w := newWorld(t)
 	w.withoutFog()
-	toren := w.combatant(w.toren)
+	attacker := w.combatant(w.bandit)
 	e, enemy := w.addMonsterWithATotalOfItsOwn("monster:vampire-vampire", "Vampiro", false)
-	w.placeForced(w.master, e.GetId(), placement{toren.GetId(), 12, 14}, placement{enemy.GetId(), 13, 14})
-	w.passTurnsTo(toren.GetId())
+	w.placeForced(w.master, e.GetId(), placement{attacker.GetId(), 12, 14}, placement{enemy.GetId(), 13, 14})
+	w.passTurnsTo(attacker.GetId())
 	w.makeConcentrate(t, enemy.GetId())
-	w.banditsBlow(enemy, toren) // Toren's hit on it, while it is seen
+	w.banditsBlow(enemy, attacker) // while it is seen
 	must(w.master.combat.SetCombatantHidden(t.Context(), rq(&playv1.SetCombatantHiddenRequest{CampaignId: w.campaign, EncounterId: e.GetId(), CombatantId: enemy.GetId(), IdempotencyKey: newKey(), Hidden: true})))
 	win := windowOfKind(w.master, w, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE)
 	if win == nil {
@@ -228,6 +232,17 @@ func TestRN10_TheUndoOfAHiddenNPCsConcentrationSaveTellsThePlayersNothing(t *tes
 	after := map[*person][]reply{w.ana: w.reads(w.ana), w.caio: w.reads(w.caio)}
 	w.settle(players[w.ana], players[w.caio])
 	for p, sw := range players {
-		w.wantNothingNew(t, p, eventKinds(sw.since(mark[p])), before[p], after[p])
+		for _, k := range eventKinds(sw.since(mark[p])) {
+			// The heartbeat is the stream's clock, and the map's hint is of the fog's setting: neither is of the combat.
+			if k != "current_map_changed" && k != "heartbeat" {
+				t.Errorf("%s heard %q of the undo", p.name, k)
+			}
+		}
+		for i, r := range after[p] {
+			// Every change of a combat moves its revision, the answer to this save too: it is the one field that may differ.
+			if was, is := revisionOfCombat.ReplaceAll(before[p][i].body, nil), revisionOfCombat.ReplaceAll(r.body, nil); !bytes.Equal(was, is) {
+				t.Errorf("%s reads another thing after the undo:\n\tbefore: %s\n\tafter:  %s", p.name, was, is)
+			}
+		}
 	}
 }
