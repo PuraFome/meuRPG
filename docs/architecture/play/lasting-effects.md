@@ -26,13 +26,13 @@ A note and a source of a condition are dropped when the condition stops standing
 An effect in a combat names the combatant of its caster (`source_id`), which is what ends it with the caster's concentration.
 A caster who comes in after its effects gets them: the effects with no source of its active casts take its combatant, and the clock stays as it is (`linkCasters`, called by `settleJoined`).
 A cast held by concentration takes only the combatant that concentrates on its spell, and none when no combatant does; any other cast takes the first combatant of its caster (`casterCombatantOf`, also used for an effect a character brings in).
-While the caster is absent the effect has no source: it runs on its own clock and no concentration ends it.
+While the caster is absent the effect has no source: it runs on its own clock, and ends with the cast when that ends outside the combat (`endCharacterEffectsOfCast`).
 A player reads such an effect of a cast as from a caster they do not see, and an effect the master added by hand as the master's.
+An effect of no running cast whose caster left the fight reads as the master's too.
 A player who does not see the caster reads the count of the rounds, except when the clock is anchored on that caster.
 Deleting the caster's combatant (the undo of the entry, a removal) first ends or frees what it put on the others (`freeWhatItPut`, `FreeCombatEffects`): what stays loses its source, and a clock that was anchored on the caster is anchored on the target.
-A carried cast keeps its combat while its caster is out of it.
-Two things give the concentration back before the combat ends: the undo of the entry (`castsBack`), and a player's character leaving a running fight (`leaveFight`).
-A caster put back in a combat its cast still keeps holds nothing (`carryCasts`).
+A carried cast keeps its combat while its caster is out of it; only the undo of the entry (`castsBack`) and the master taking a player's character out of the running fight (`leaveFight`) give the concentration back before the combat ends.
+A named NPC put back in the same combat holds nothing; a player's character concentrates again and its effects take it as their source (`carryCasts`, `linkCasters`).
 When the combat ends (`endCarriedCasts`), the concentration goes back to the cast of a caster still out of it, and a cast whose caster is in it and holds nothing ends.
 A round is 6 seconds everywhere (`rules.SecondsPerRound`): seconds become `seconds / 6` rounds (rounded down, `roundsOfSeconds`) and rounds become `rounds * 6` seconds.
 `combatants` keeps what the effects leave on it, worked out again by `refreshCombatants` after every change: `conditions`, `effect_conditions`, `effect_ac_bonus`, `effect_ac_min`, `effect_climb`, `effect_speed_pct`, `effect_speed_add_ft`, `effect_no_action`, `effect_no_move`, `exhaustion_level`.

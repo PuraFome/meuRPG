@@ -89,7 +89,7 @@ The answer to a feature's offer is a `HIT_RIDER` line with the feature's name (`
 
 On a fogged map, each event is also stamped with the users who saw its NPCs (see [Combat under fog](fog.md)).
 
-An effect that ends because its creature left the area that held it (reason `left_area`, [Spell zones](spell-zones.md#the-save-question-the-end-and-the-other-effects)) has a line for each effect that ended (a creature with the effect of the cast and the one of a catch has two), written when it ends as the line of any other ended effect, and taken back by the undo of the change.
+An effect that ends because its creature left the area that held it, or because the area went with its caster (reason `left_area`, [Spell zones](spell-zones.md#the-save-question-the-end-and-the-other-effects)) has a line for each effect that ended (a creature with the effect of the cast and the one of a catch has two), written when it ends as the line of any other ended effect, and taken back by the undo of the change; a removal has none.
 The master reads it, and so does the player of a character or creature that left (`OwnerOnly`, whatever the effect's audience: the line says where the creature was).
 The line of a creature outside the party is `Secret`, so nothing of it moves a player's `last_seq`, delta read or stream.
 
@@ -150,7 +150,7 @@ When in doubt a kind stays off the list.
 | Reader | What counts as a change to the whole log |
 | --- | --- |
 | The master | Every event off `deltaSafeKinds`, and any event the server cannot read |
-| A player | Only what the player may see: an event that is secret or out of their sight is ignored; an undo counts only when the action it took back was one they could see; a toggle counts only when the combatant is in a line the player holds (one at or below `since_seq`, not secret, not the master's alone, seen), and the caster of an effect's line counts only for who owns it or saw it when the line was written; a removal of a combatant already hidden is ignored; an add whose combatants all came in hidden is ignored |
+| A player | Only what the player may see: an event that is secret or out of their sight is ignored; an undo counts only when the action it took back was one they could see; a toggle counts only when the combatant is in a line the player holds (one at or below `since_seq`, not secret, not the master's alone, seen), and the caster of an effect's line counts only for who owns it or saw it when the line was written; a removal of a combatant already hidden is ignored, and a removal of any other counts by the lines the player holds, whether or not they heard of it; a hit or an effect's target that their line leaves out does not count; an add whose combatants all came in hidden is ignored |
 
 Because a player's answer ignores what they cannot see, it tells them nothing a hidden write did.
 A player's `last_seq` is the highest entry number among the entries they read, raised to the highest event that would have asked for the whole log, so the next read does not meet the same event again and ask for everything once more.
@@ -215,7 +215,7 @@ After `COMMIT`, `play` publishes to each audience what it may see (the hub has a
 | `encounter_changed{encounter_id, revision, mode}` | Any change in the combat | Everyone. A contentless notice: the app reads `GetEncounter` again, already filtered |
 | `turn_changed{round, current_combatant_id, master_turn}` | The combat begins, the turn passes, whoever is on turn disappears or changes state | Each their own copy: the master sees who it is; the player "Vez do mestre" if it is a hidden one |
 | `combatant_moved{combatant_id, col, row}` | A combatant moves | The master always; the player only if they see the combatant |
-| `combat_log_changed{encounter_id, full}` | A log line appeared, changed or vanished | The master always, with `full` set when the log was rewritten (an undo); the player only if the line has no hidden one (the end of a hidden combatant's rage, `EndRage` and `AnswerRageEnd`, included), and never with `full`. A notice with no log content: the app reads `ListCombatLog` again ([Reading the log again](#reading-the-log-again)) |
+| `combat_log_changed{encounter_id, full}` | A log line appeared, changed or vanished | The master always, with `full` set when the log was rewritten (an undo); the player only if the line has no hidden one (the end of a hidden combatant's rage, `EndRage` and `AnswerRageEnd`, included), and never with `full`; for a removal, the players who read a line it wrote: the leaver's own, when it was not hidden and they saw it, or another that is not secret. A notice with no log content: the app reads `ListCombatLog` again ([Reading the log again](#reading-the-log-again)) |
 | `reaction_window_opened`, `reaction_window_closed` | A reaction window opens or closes | The reactor and the master |
 
 `finish` publishes after the commit on a context that outlives the call, with a timeout.

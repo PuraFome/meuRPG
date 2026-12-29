@@ -336,6 +336,7 @@ A cloud or a Darkness keeps one creature from seeing another, in attacks and rea
   A save with a result, of a catch or of the start of the turn, keeps it: leaving and coming back on the turn asks nothing.
   It is one place: `settleRest` (`combat_write.go`), beside the rule of the grapples (`pruneHolds`), so it judges where a change left the creatures, by whatever road (a walk, a push, a teleport, a mount removed, an opportunity attack that puts the mover back, a list edited).
   A held action that is replayed is a change with its own event, so `writeAmbient` runs it too, and the undo of that event puts back what ended.
+  An area whose owner leaves the fight, Entangle's too, lets go of everyone it holds and closes its saves, the quiet ones too (`releaseArea`); it writes no line of its own.
   A move that springs a trap has its own event before the firing's, so `fireAll` runs it before it fires, and the move's undo puts back what ended.
   A change of the vitals made outside the combat's write (`settleAndTell`) runs it through `settleRest` and keeps nothing to undo, like the rest of what it ends.
   A move that only crosses such an area is not caught at all (`catchByID` catches only who is inside): no save, no line, no mark of the turn.

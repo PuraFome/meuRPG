@@ -163,8 +163,8 @@ func (s *Service) releaseArea(ctx context.Context, c *combatTx, z *zone) error {
 	return nil
 }
 
-// freeWhatItPut frees or ends what the leaver put on the others (FreeCombatEffects says which is which). Running it again
-// finds nothing.
+// freeWhatItPut frees or ends what the leaver put on the others (FreeCombatEffects says which is which). Running it again,
+// as the row goes, frees what the end of an effect left with the leaver as its source (Haste's lethargy).
 func (s *Service) freeWhatItPut(ctx context.Context, c *combatTx, who playdb.Combatant) error {
 	var character *string // of a creature, or of none: no cast of its own is running
 	if backedByCharacter(who) {

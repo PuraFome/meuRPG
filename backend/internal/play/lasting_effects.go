@@ -61,7 +61,7 @@ const (
 	endCasterLeft    = "caster_left"     // internal: the caster left or died; the log keeps it as endLeft
 	endIncapacitated = "incapacitated"   // the caster was incapacitated: no concentration
 	endUsed          = "used"            // a roll spent it (Guidance, Resistance), or the bearer's attack or cast ended it (Invisibility)
-	endLeftArea      = "left_area"       // the creature left the area that held it (Web)
+	endLeftArea      = "left_area"       // the creature left the area that held it (Web), or the area went with its caster
 )
 
 // lastingEvent is the payload of an effect's event: keys, ids and numbers, never a name

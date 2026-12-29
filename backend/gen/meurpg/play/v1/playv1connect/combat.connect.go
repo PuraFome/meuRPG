@@ -929,10 +929,8 @@ type CombatServiceClient interface {
 	// stood. Its creatures, its own mount among them, leave with it; another mount gets its own place back, whoever rode
 	// it stands on the ground, its grapples end and its open questions close, an Inspiration spent on one returning.
 	// An effect on it under a concentration whose caster fell or keeps no effects ends. What it put on the others stays on
-	// them with the time it has left, without a source, a count that ran on its turn running on theirs, and a
-	// concentration that goes on keeps what it held; what lasts until a turn of its own ends, and so does what a
-	// concentration that does not go on held. Its areas end and let go of whoever they hold. Its earlier lines of the
-	// log keep its name.
+	// them with its time, held by its concentration too while that goes on; what lasts until a turn of its own ends, and
+	// its areas end and let go of whoever they hold. Its earlier lines of the log keep its name.
 	// It comes back with AddCombatants. In an ACTIVE combat every removal writes a line of the log
 	// (COMBAT_LOG_KIND_COMBATANT_LEFT), and cannot be undone, nor can what came before it.
 	//
@@ -3577,10 +3575,8 @@ type CombatServiceHandler interface {
 	// stood. Its creatures, its own mount among them, leave with it; another mount gets its own place back, whoever rode
 	// it stands on the ground, its grapples end and its open questions close, an Inspiration spent on one returning.
 	// An effect on it under a concentration whose caster fell or keeps no effects ends. What it put on the others stays on
-	// them with the time it has left, without a source, a count that ran on its turn running on theirs, and a
-	// concentration that goes on keeps what it held; what lasts until a turn of its own ends, and so does what a
-	// concentration that does not go on held. Its areas end and let go of whoever they hold. Its earlier lines of the
-	// log keep its name.
+	// them with its time, held by its concentration too while that goes on; what lasts until a turn of its own ends, and
+	// its areas end and let go of whoever they hold. Its earlier lines of the log keep its name.
 	// It comes back with AddCombatants. In an ACTIVE combat every removal writes a line of the log
 	// (COMBAT_LOG_KIND_COMBATANT_LEFT), and cannot be undone, nor can what came before it.
 	//
