@@ -66,12 +66,8 @@ func (s *Service) addState(ctx context.Context, c *combatTx, who playdb.Combatan
 
 // dropState ends the states of the kind a combatant has, without a line.
 func (s *Service) dropState(ctx context.Context, c *combatTx, id, kind string) error {
-	rows, err := c.q.DeleteStatesOfCombatant(ctx, playdb.DeleteStatesOfCombatantParams{CombatantID: id, Kind: kind})
-	if err != nil {
+	if _, err := c.q.DeleteStatesOfCombatant(ctx, playdb.DeleteStatesOfCombatantParams{CombatantID: id, Kind: kind}); err != nil {
 		return fmt.Errorf("end the state: %w", err)
-	}
-	if c.ending != nil {
-		c.endedEffects = append(c.endedEffects, combatantStates(rows)...)
 	}
 	return nil
 }
