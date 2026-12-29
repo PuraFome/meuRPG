@@ -623,7 +623,7 @@ func (s *Service) RemoveCombatant(
 		return nil, err
 	}
 
-	var turnPassed, told bool    // told: the removal wrote a line, before its own, that is not the master's alone
+	var turnPassed, told bool   // told: the removal wrote a line, before its own, that is not the master's alone
 	var gone []playdb.Combatant // who left a running fight, the removed one first
 	res, err := s.write(ctx, combatWrite{m: m, key: key, hash: idem.Hash(req.Msg), kind: eventCombatantRemoved, encounterID: encID}, func(c *combatTx) (any, error) {
 		turnPassed, gone = false, nil
