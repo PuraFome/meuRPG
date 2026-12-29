@@ -3,6 +3,8 @@ package characters
 import (
 	"testing"
 
+	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
+
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -25,5 +27,16 @@ func TestTheAttackOptionSaysWholeActionOnlyForAnAddedAttack(t *testing.T) {
 	}
 	if len(out.GetAttacks()) != len(want) {
 		t.Errorf("attacks = %d, want %d", len(out.GetAttacks()), len(want))
+	}
+}
+
+// A stat block's attack that takes the whole action stays one on a basic sheet, and the long range typed on the sheet is kept.
+func TestASheetsStatBlockAttackKeepsTheWholeActionAndTheTypedLongRange(t *testing.T) {
+	t.Parallel()
+	creature := rules.Derived{Attacks: []rules.Attack{{NamePT: "Canhão", Added: true, LongRangeFt: 320}}}
+	attack := rules.Attack{Name: "Canhão", NamePT: "Canhão", Kind: "weapon", RangeFt: 80}
+	shapeBasicAttack(&attack, creature, &charactersv1.BasicAttack{Name: "Canhão", RangeFt: 80, LongRangeFt: 200})
+	if !combatAttack(attack).Added || !attack.WholeAction() || attack.Melee || attack.LongRangeFt != 200 {
+		t.Errorf("attack = %+v, want a ranged one of the whole action with a long range of 200", attack)
 	}
 }
