@@ -301,7 +301,7 @@ func TestUndoOfTheWalkOfACasterWhoseAreaReachesNobody(t *testing.T) {
 	c.wantCaughtBack(t, "the walk of the caster alone", func() { c.mustMove(t, c.caio, "Toren", 8, 7) })
 }
 
-// shamanAndSpikes is a druid of level 7 with Spike Growth and a druid NPC, the Xamã, who keeps Moonbeam.
+// The spikes lay their damage on the first steps and the beam takes the shot on a later one: the undo takes both.
 func TestUndoOfAWalkThroughSpikesIntoABeam(t *testing.T) {
 	t.Parallel()
 	var shaman *charactersv1.Character
