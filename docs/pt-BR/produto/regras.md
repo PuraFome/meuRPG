@@ -1676,6 +1676,9 @@ Um jogador lê só as próprias janelas, e os números do gatilho (um total de a
   O app abre a janela para o jogador de quem tem a característica quando uma criatura do outro lado começa o turno dentro da distância, ou sai de fora e entra nela, e quem a tem pode reagir.
   Uma criatura que já estava dentro da distância e se move dentro dela não dispara o gatilho de novo.
   O movimento conta da casa de onde a criatura saiu até a casa onde chegou: uma criatura que atravessa a distância e para fora dela não dispara nada.
+  Sem mapa (RN-25) não há distância: uma criatura [junto](#rn-25-junto) de quem tem a característica que começa o turno abre a janela, para todo gatilho de 1,5 m ou mais, e nenhuma distância é dita.
+  Sem ninguém junto, não há janela; um movimento para dentro da distância quem diz é a mesa.
+  A linha da característica no painel do turno avisa: "Sem mapa, o app só pergunta por quem está junto de você; além disso, a mesa decide."
   Quem tem a característica é perguntado uma vez sobre cada criatura em cada turno, seja qual for a resposta: uma criatura que sai da distância e volta no mesmo turno não pergunta de novo, e o começo do turno dela e o movimento são uma pergunta só.
   O turno seguinte da criatura pergunta de novo.
   A pergunta não aparece se a reação já foi gasta, se quem a tem não pode reagir, se não enxerga a criatura, se a característica não tem mais usos ou se não dá para mirá-la nessa criatura.

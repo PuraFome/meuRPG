@@ -1,4 +1,4 @@
-import type { Attack } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import type { ActionOption, Attack } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import type { ActionTabId, ActionTabItem } from '../../../../core/combat/action-tabs';
 import { GRAPPLE_DETAIL, SHOVE_DETAIL } from '../../../../core/combat/contest-view';
 import {
@@ -15,6 +15,18 @@ export const attackLines = {
   detail: (a: Attack) => attackDetail(a),
   versatile: versatileLine,
 };
+
+/** Without a map (RN-25) a reaction that waits for a creature to be near asks only about one beside its user. */
+export function besideNote(a: ActionOption, theatre: boolean): string {
+  return theatre && a.triggerKinds.length > 0
+    ? 'Sem mapa, o app só pergunta por quem está junto de você; além disso, a mesa decide.'
+    : '';
+}
+
+/** The SRD's own text of a creature's attack, under it (English); a character's attack has none shown. */
+export function riderOf(a: Attack): string {
+  return a.key.includes('#') ? a.notes : '';
+}
 
 /** The standard actions an extra action may be, by the key the server sends. */
 export const EXTRA_NAMES: Readonly<Record<string, string>> = {

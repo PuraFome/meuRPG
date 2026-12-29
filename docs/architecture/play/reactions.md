@@ -286,12 +286,15 @@ Two moments open it: a creature of the other side starts its turn (`startTurn`, 
 The turn-start window needs the creature within `range_ft` of the owner.
 The move window needs it within `range_ft` at the end and outside it at the start of the move.
 Only the start and the end square of one `MoveCombatant` count: a creature that crosses the range in one call triggers nothing.
+Without a map (RN-25) `openStartFeatures` hands the moment who stands beside whom (`besideNow`): a creature beside the reactor is within every range from 5 ft up (`within`), and the window keeps no distance.
+A move opens nothing there, since no move says where it ends.
+`ActionOption.trigger_kinds` tells the app which rows wait for a trigger, so it can say that without a map only who is beside is asked about.
 The reactor is asked once about each feature for each creature in each turn (`askedThisTurn`): the window's own row is the mark, and `windowTrigger.turn` keeps the turn key (round and whose turn) it opened in.
 A row that is open or answered counts, whatever the answer, so a creature that goes out of the range and in again does not ask again, and the turn-start and the move are one question.
 The undo that deletes the window deletes the mark, and the undo of a pass or a use reopens the row, so the mark follows.
 The creature's next turn has a new turn key and asks again.
 One window opens for each triggered feature of each reactor, all in one new group.
-The reactor is a player's character on the map, of the other side, with its reaction free, not incapacitated, and the feature has a use left.
+The reactor is a player's character on the map (or, without a map, in the fight), of the other side, with its reaction free, not incapacitated, and the feature has a use left.
 The reactor must see the creature (`watches`), and the creature must be a target the feature can aim at.
 A creature the reactor does not see opens no window.
 A creature the master hid opens one for the master whatever the reactor sees, unless the reactor is blinded and has no sense for it.

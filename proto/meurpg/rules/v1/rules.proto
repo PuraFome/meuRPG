@@ -2943,6 +2943,9 @@ message ActionOption {
   // The text of a table creature's action that the app does not roll (TableCreature.text_actions). Read by the
   // creature's owner and the master. Empty for every other action.
   string text_pt = 19;
+  // The kinds of trigger the reaction of a feature action waits for (FeatureTrigger.kinds); empty for any other action.
+  // Without a map the app asks only about a creature beside the user, and the app's row says so.
+  repeated FeatureTriggerKind trigger_kinds = 20;
 }
 
 // UseScope is how long a use of a feature counts against its limit.

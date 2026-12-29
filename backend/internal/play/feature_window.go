@@ -9,6 +9,7 @@ import (
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/beside"
 	"github.com/PuraFome/meuRPG/backend/internal/play/featureuse"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -27,11 +28,17 @@ type featureMoment struct {
 	kind  string
 	mover playdb.Combatant  // as it stands now
 	from  *playdb.Combatant // a move: as it stood before
+	// beside is who stands beside whom at the start of a turn without a map (RN-25); nil otherwise.
+	beside beside.State
 }
 
 // within is how far the creature is from the reactor, and whether the trigger fires for the range: the creature is within it
 // and, for a move, was not before (a creature already near that moves near does not trigger it again).
+// Without a map no distance is told, and one beside is within every range from 5 ft up.
 func (m featureMoment) within(cs []playdb.Combatant, reactor playdb.Combatant, rangeFt int) (int32, bool) {
+	if m.beside.Has(reactor.ID, m.mover.ID) {
+		return 0, rangeFt >= meleeReachFt
+	}
 	dist, ok := distanceFt(cs, reactor, m.mover)
 	if !ok || int(dist) > rangeFt {
 		return dist, false
@@ -55,9 +62,10 @@ func (m featureMoment) standing(cs []playdb.Combatant) []playdb.Combatant {
 	return out
 }
 
-// mayWatch says the combatant may be waiting for the creature: a player's character of the other side, in the fight and on the map.
+// mayWatch says the combatant may be waiting for the creature: a player's character of the other side, in the fight and
+// on the map, or without a map in a fight where somebody is beside somebody.
 func (m featureMoment) mayWatch(r playdb.Combatant) bool {
-	return r.Kind == kindPlayer && r.ID != m.mover.ID && r.Side != m.mover.Side && !r.Defeated && !r.Dismissed && !r.ReactionUsed && placed(r) && placed(m.mover)
+	return r.Kind == kindPlayer && r.ID != m.mover.ID && r.Side != m.mover.Side && !r.Defeated && !r.Dismissed && !r.ReactionUsed && (len(m.beside) > 0 || placed(r) && placed(m.mover))
 }
 
 // openFeatureWindows opens the windows of the features the moment triggers, one for each feature of each reactor, in the

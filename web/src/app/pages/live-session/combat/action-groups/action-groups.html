@@ -406,6 +406,7 @@
       [name]="f.action?.namePt ?? ''"
       economy="reaction"
       [detail]="featureDetail(f)"
+      [note]="besideNote(f, theatre())"
       [off]="featureOff(f) || !!locked()"
       [reason]="locked() || reasonText(f.reason)"
     />

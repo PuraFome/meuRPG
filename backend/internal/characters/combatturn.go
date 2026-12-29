@@ -573,11 +573,20 @@ func useOptionToProto(o *rulesv1.ActionOption, u *rules.ActionUse) {
 		o.Choices = append(o.Choices, &rulesv1.FeatureChoice{Key: c.Key, TextPt: c.TextPT})
 	}
 	o.UseQuestionPt = u.ChoiceLabel
+	if u.Trigger != nil {
+		for _, k := range u.Trigger.Kinds {
+			o.TriggerKinds = append(o.TriggerKinds, featureTriggerKindToProto[k])
+		}
+	}
 }
 
 var (
 	useScopeToProto = map[string]rulesv1.UseScope{
 		rules.UseScopeTurn: rulesv1.UseScope_USE_SCOPE_TURN, rules.UseScopeRound: rulesv1.UseScope_USE_SCOPE_ROUND, rules.UseScopeCombat: rulesv1.UseScope_USE_SCOPE_COMBAT,
+	}
+	featureTriggerKindToProto = map[string]rulesv1.FeatureTriggerKind{
+		rules.FeatureTriggerStartsTurn: rulesv1.FeatureTriggerKind_FEATURE_TRIGGER_KIND_ENEMY_STARTS_TURN_WITHIN,
+		rules.FeatureTriggerMoves:      rulesv1.FeatureTriggerKind_FEATURE_TRIGGER_KIND_ENEMY_MOVES_WITHIN,
 	}
 	featureWhoToProto = map[string]rulesv1.FeatureTargetWho{
 		rules.FeatureWhoSelf: rulesv1.FeatureTargetWho_FEATURE_TARGET_WHO_SELF, rules.FeatureWhoAlly: rulesv1.FeatureTargetWho_FEATURE_TARGET_WHO_ALLY,

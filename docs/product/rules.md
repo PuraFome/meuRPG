@@ -1676,6 +1676,9 @@ A player reads only their own windows, and the numbers of the trigger (an attack
   The app opens the window for the owner's player when a creature of the other side starts its turn within the distance, or moves from outside it to inside it, and the owner can react.
   A creature that was already within the distance and moves within it does not trigger it again.
   The move counts from the square it left to the square it reached: a creature that crosses the distance and stops outside it triggers nothing.
+  Without a map (RN-25) no distance exists: a creature [beside](#rn-25-beside) the owner that starts its turn opens the window, for every trigger of 1.5 m or more, and no distance is told.
+  Nobody beside, no window; a move into range is the table's to say.
+  The feature's row on the turn panel says so: "Sem mapa, o app só pergunta por quem está junto de você; além disso, a mesa decide."
   The owner is asked once about each creature in each turn, whatever the answer: a creature that goes out of the distance and in again in the same turn does not ask again, and the start of its turn and its move are one question.
   The creature's next turn asks again.
   The owner is not asked when its reaction is spent, it cannot react, it sees nothing of the creature, the feature has no use left or it cannot be aimed at the creature.
