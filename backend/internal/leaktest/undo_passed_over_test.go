@@ -164,3 +164,42 @@ func TestTheUndoOfAHiddenWalkTellsThePlayersOnlyWhereTheCreatureStands(t *testin
 		}
 	}
 }
+
+// The walk of a hidden creature into an area, the save the server rolls for it and the undo of the walk tell no player
+// anything (RN-10).
+func TestTheUndoOfAHiddenCreaturesWalkIntoAnAreaTellsThePlayersNothing(t *testing.T) {
+	z := newZoneTable(t, true)
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("%v", r)
+		}
+	}()
+	ctx := t.Context()
+	z.untilTurn(z.wizardC)
+	z.cast(z.ana, z.wizardC, "spell:moonbeam", 2, foeCol+3, foeRow)
+	players := []*person{z.ana, z.caio}
+	needles := []string{z.casterName, z.caster.GetId(), z.casterC}
+	before := map[*person]zoneSeen{}
+	for _, p := range players {
+		before[p] = z.seenBy(p)
+	}
+	watchers := z.streamsOf()
+	z.forceMove(z.casterC, foeCol+3, foeRow)
+	list := &playv1.ListCombatLogRequest{CampaignId: z.campaign, EncounterId: z.enc.GetId()}
+	log := must(z.master.combat.ListCombatLog(ctx, rq(list)))
+	requireHolds(t, "master", "the log after the walk", jsonOf(log), []string{z.casterC})
+	for _, p := range players {
+		requireClean(t, p.name, "the combat and log after the walk", jsonOf(z.seenBy(p).log)+jsonOf(z.seenBy(p).e), needles)
+		z.wantSeenAs(p, before[p])
+	}
+	must(z.master.combat.UndoLastAction(ctx, rq(&playv1.UndoLastActionRequest{
+		CampaignId: z.campaign, EncounterId: z.enc.GetId(), ExpectedEventId: log.GetUndoableEventId(), IdempotencyKey: newKey(),
+	})))
+	for _, p := range players {
+		z.wantSeenAs(p, before[p])
+	}
+	events := z.endAndCollect(watchers)
+	for _, p := range players {
+		requireClean(t, p.name, "the stream of the walk and its undo", bytesOf(events[p]), needles)
+	}
+}

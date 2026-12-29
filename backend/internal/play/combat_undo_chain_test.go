@@ -53,6 +53,10 @@ func TestLastActionChain(t *testing.T) {
 		rows []chainRow // newest first
 		want string     // "" for nothing to undo
 	}{
+		{"a walk that lost its areas' catches closes the chain", []chainRow{{id: "x", kind: eventCombatantMoved, enc: enc, raw: []byte(`{"from":{},"area_lost":true}`)}, under}, ""},
+		{"an answer's added effect is passed over", []chainRow{{id: "x", kind: eventLastingAdded, enc: enc, ev: actionEvent{ByZoneMove: true}}, under}, "act"},
+		{"an answer's ended effect is passed over", []chainRow{{id: "x", kind: eventLastingEnded, enc: enc, ev: actionEvent{ByZoneMove: true}}, under}, "act"},
+		{"an effect added by hand closes the chain", []chainRow{{id: "x", kind: eventLastingAdded, enc: enc}, under}, ""},
 		{"a summoned creature is passed over", []chainRow{{id: "x", kind: eventCreatureSummoned, enc: enc}, under}, "act"},
 		{"a dismissed creature is passed over", []chainRow{{id: "x", kind: eventCreatureDismissed, enc: enc}, under}, "act"},
 		{"a concentration that ended at 0 hit points is passed over", []chainRow{{id: "x", kind: eventDamageApplied, enc: enc, ev: actionEvent{Reaction: &reactionEvent{Kind: concentrationEnd}}}, under}, "act"},

@@ -159,7 +159,7 @@ func TestWebStopsAPlayersWalkOnItsFirstSquare(t *testing.T) {
 	})
 }
 
-// A non-player's save is rolled at once, in the change that moved it into the web: that move is not one the app undoes.
+// A non-player's save is rolled at once, in the change that moved it into the web: the undo of the move takes both back.
 func TestUndoOfAWalkThatAWebCaughtANonPlayerOn(t *testing.T) {
 	t.Parallel()
 	c, e := webWalkCave(t)

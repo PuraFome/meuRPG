@@ -5,8 +5,11 @@ import (
 	"strings"
 	"testing"
 
+	"google.golang.org/protobuf/proto"
+
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/undotest"
 )
 
 // The undo of an action that carried a creature into an area a spell keeps takes back what the area did because of
@@ -14,7 +17,7 @@ import (
 // database (MEURPG_TEST_DATABASE_URL).
 
 // wantCaughtBack runs do, has the master undo the last action and checks the fight is as it was before do. An answered
-// question stays as a record, so its row is left out.
+// question stays as a record, so its row is left out; an open one is compared.
 func (a *armed) wantCaughtBack(t *testing.T, name string, do func()) {
 	t.Helper()
 	w := newUndoWatch(t, a)
@@ -24,7 +27,11 @@ func (a *armed) wantCaughtBack(t *testing.T, name string, do func()) {
 		t.Fatalf("%s changed nothing", name)
 	}
 	(&cave{armed: a}).undoLast(t)
-	left := slices.DeleteFunc(difference(before, w.picture(t)), func(l string) bool { return strings.Contains(l, "db/reaction_windows") })
+	after := w.picture(t)
+	left := slices.DeleteFunc(difference(before, after), func(l string) bool {
+		row := pictureRow(undotest.PathOf(l))
+		return strings.HasPrefix(row, "db/reaction_windows") && slices.Contains(after, row+".answered_at=set")
+	})
 	if len(left) != 0 {
 		t.Errorf("%s: after the undo the combat differs from before by\n%s", name, strings.Join(left, "\n"))
 	}
@@ -135,10 +142,7 @@ func TestAWalkWhoseQuestionWasStoredBeforeItsAnswerClosesTheChain(t *testing.T) 
 
 func TestUndoOfAWalkTakesItsDamageAfterTheDamagesOwnUndo(t *testing.T) {
 	t.Parallel()
-	c := druidCave(t)
-	e := c.zoneFight(t)
-	c.mustCastArea(t, c.caio, "Toren", moonbeamKey, slotOfLevel(2), at(14, 7), nil)
-	c.passTo(t, e, "Pensantus")
+	c := pensantusBesideTheBeam(t)
 	c.wantCaughtBack(t, "a player's damage applied and undone", func() {
 		c.walk(t, c.ana, "Pensantus", 14, 7)
 		c.h.roller.queue(5, 5)
@@ -146,6 +150,26 @@ func TestUndoOfAWalkTakesItsDamageAfterTheDamagesOwnUndo(t *testing.T) {
 		c.applyTheOpenDamage(t)
 		c.undoLast(t)
 	})
+}
+
+func TestUndoOfAWalkTakesTheDamageItsAnswerLeftWaiting(t *testing.T) {
+	t.Parallel()
+	c := pensantusBesideTheBeam(t)
+	c.wantCaughtBack(t, "a save that left a player's damage waiting", func() {
+		c.walk(t, c.ana, "Pensantus", 14, 7)
+		c.h.roller.queue(5, 5)
+		c.rollTorenOrPensantusSave(t, c.ana, 1)
+	})
+}
+
+// pensantusBesideTheBeam has Toren lay Moonbeam at (14,7) and Pensantus, on his turn, two squares from it.
+func pensantusBesideTheBeam(t *testing.T) *cave {
+	t.Helper()
+	c := druidCave(t)
+	e := c.zoneFight(t)
+	c.mustCastArea(t, c.caio, "Toren", moonbeamKey, slotOfLevel(2), at(14, 7), nil)
+	c.passTo(t, e, "Pensantus")
+	return c
 }
 
 // rollTorenOrPensantusSave answers the player's question with the face.
@@ -160,12 +184,14 @@ func (c *cave) rollTorenOrPensantusSave(t *testing.T, u *user, face int32) {
 	}
 }
 
-// applyTheOpenDamage applies the one damage that waits for the master.
+// applyTheOpenDamage applies Pensantus's damage that waits for the master.
 func (c *cave) applyTheOpenDamage(t *testing.T) {
 	t.Helper()
-	p := c.openSpikes(t, c.caio, "Toren")
-	e := c.get(t, c.master)
-	if _, err := c.settle(t, c.master, e, p.GetId(), true); err != nil {
+	var id string
+	if err := c.h.pool.QueryRow(t.Context(), `SELECT id FROM pending_damages WHERE target_id = $1`, c.id(t, "Pensantus")).Scan(&id); err != nil {
+		t.Fatalf("read the damage of Pensantus: %v", err)
+	}
+	if _, err := c.settle(t, c.master, c.get(t, c.master), id, true); err != nil {
 		t.Fatalf("ApplyPendingDamage() error = %v", err)
 	}
 }
@@ -192,6 +218,109 @@ func TestUndoOfAWalkGivesBackTheLegendaryResistance(t *testing.T) {
 			t.Errorf("%s: the lich spent %d uses after the undo, want 0", name, got)
 		}
 	}
+}
+
+func TestUndoOfAWalkGivesBackTheConcentrationTheSaveEnded(t *testing.T) {
+	t.Parallel()
+	c := druidCave(t)
+	c.lichFight(t)
+	c.mustCastArea(t, c.caio, "Toren", moonbeamKey, slotOfLevel(2), at(12, 7), nil)
+	c.declineCounterspell(t)
+	c.passTo(t, c.get(t, c.master), "Lich")
+	c.execSQL(t, `UPDATE combatants SET hp_current = 1, concentration_spell = $2 WHERE id = $1`, c.id(t, "Lich"), blessKey)
+	c.wantCaughtBack(t, "a failed save that defeats the lich", func() {
+		c.mustMove(t, c.master, "Lich", 12, 7)
+		c.h.roller.queue(5, 5)
+		w := c.windowOf(t, c.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
+		if _, err := c.answerBoss(t, w, 1, false); err != nil {
+			t.Fatalf("RollEffectSave() error = %v", err)
+		}
+	})
+}
+
+func TestUndoOfAPushIntoABeam(t *testing.T) {
+	t.Parallel()
+	c := druidCave(t)
+	e := c.zoneFight(t)
+	c.mustMove(t, c.master, "Pensantus", 13, 7)
+	c.mustMove(t, c.master, "Ogro", 11, 7)
+	c.mustCastArea(t, c.caio, "Toren", moonbeamKey, slotOfLevel(2), at(9, 7), nil)
+	c.passTo(t, e, "Pensantus")
+	c.wantCaughtBack(t, "a push into Moonbeam", func() {
+		c.h.roller.queue(1, 5, 5, 5)
+		if _, err := c.castArea(t, c.ana, "Pensantus", thunderwave, slotOfLevel(1), nil, toward(-1, 0)); err != nil {
+			t.Fatalf("CastSpell(Thunderwave) error = %v", err)
+		}
+	})
+}
+
+func TestUndoOfAMountIntoAnArea(t *testing.T) {
+	t.Parallel()
+	c := zoneCave(t)
+	e := c.zoneFight(t)
+	c.mustMove(t, c.master, "Ogro", 8, 7) // its first column is in the aura to be
+	c.mustMove(t, c.master, "Goblin", 10, 7)
+	c.castSpiritGuardians(t, 3)
+	c.passTo(t, e, "Goblin")
+	c.wantCaughtBack(t, "a mount into Spirit Guardians", func() {
+		c.h.roller.queue(5, 4, 4, 4)
+		c.mustMount(t, c.master, "Goblin", "Ogro")
+	})
+}
+
+// A trap that fires after the walk's catch keeps only its own: its undo leaves what the area did, which the walk's takes.
+func TestUndoOfATrapThenOfTheWalkThatAnAreaCaught(t *testing.T) {
+	t.Parallel()
+	c := druidCave(t)
+	r := newTrapRigOn(t, c)
+	r.trap(t, "Fosso", 14, 7, pit("1d6"))
+	e := c.zoneFight(t)
+	c.mustCastArea(t, c.caio, "Toren", moonbeamKey, slotOfLevel(2), at(10, 7), nil)
+	c.passTo(t, e, "Ogro")
+	w := newUndoWatch(t, c.armed)
+	before := w.picture(t)
+	c.h.roller.queue(1, 5, 5, 4)
+	c.mustMove(t, c.master, "Ogro", 14, 7)
+	caught, _, _ := c.hp(t, "Ogro")
+	c.undoLast(t) // the trap
+	if got, _, _ := c.hp(t, "Ogro"); got != 59-10 || caught >= got {
+		t.Errorf("the ogre's hit points = %d after the trap's undo, %d before it, want 49 above it", got, caught)
+	}
+	c.undoLast(t) // the walk
+	if diff := difference(before, w.picture(t)); len(diff) != 0 {
+		t.Errorf("after both undos the combat differs from before by\n%s", strings.Join(diff, "\n"))
+	}
+}
+
+func TestUndoOfTheWalkOfACasterWhoseAreaReachesNobody(t *testing.T) {
+	t.Parallel()
+	c := zoneCave(t)
+	c.zoneFight(t)
+	c.mustMove(t, c.master, "Ogro", 16, 7)
+	c.castSpiritGuardians(t, 3)
+	c.wantCaughtBack(t, "the walk of the caster alone", func() { c.mustMove(t, c.caio, "Toren", 8, 7) })
+}
+
+// shamanAndSpikes is a druid of level 7 with Spike Growth and a druid NPC, the Xamã, who keeps Moonbeam.
+func TestUndoOfAWalkThroughSpikesIntoABeam(t *testing.T) {
+	t.Parallel()
+	var shaman *charactersv1.Character
+	c := newCaveOf(t, 9, []string{spikeGrowthKey}, func(a *armed) *charactersv1.Character {
+		shaman = a.master.fullCasterNPC(t, a.campaignID, shamanLabel, []string{moonbeamKey})
+		return a.caio.caster(t, a.campaignID, "Toren", "class:druid", "race:human", 7, abilities(12, 12, 14, 16, 10),
+			nil, nil, nil, []string{spikeGrowthKey})
+	})
+	z := &zoneBack{cave: c}
+	z.begin(t, shaman)
+	z.castBeam(t, z.master, shamanLabel, 15, 7)
+	z.passTo(t, z.get(t, z.master), "Toren")
+	z.mustCastArea(t, z.caio, "Toren", spikeGrowthKey, slotOfLevel(2), at(14, 7), nil)
+	z.passTo(t, z.get(t, z.master), "Goblin")
+	z.mustMove(t, z.master, "Goblin", 18, 7) // a placement: it travels nowhere
+	z.wantCaughtBack(t, "a walk through the spikes into the beam", func() {
+		z.h.roller.queue(1, 1, 1)
+		z.walkGoblin(t)
+	})
 }
 
 func TestUndoOfAPushIntoAnAura(t *testing.T) {
@@ -231,7 +360,7 @@ func TestUndoOfTheWalkOfACasterWhoseAreaReachesACreature(t *testing.T) {
 	t.Parallel()
 	c := zoneCave(t)
 	c.zoneFight(t)
-	c.mustMove(t, c.master, "Ogro", 11, 7)
+	c.mustMove(t, c.master, "Ogro", 10, 7) // outside the aura, which ends on column 8
 	c.castSpiritGuardians(t, 3)
 	c.wantCaughtBack(t, "the walk of the caster", func() {
 		c.h.roller.queue(5, 4, 4, 4)
@@ -241,20 +370,13 @@ func TestUndoOfTheWalkOfACasterWhoseAreaReachesACreature(t *testing.T) {
 
 func TestUndoOfATeleportIntoAWeb(t *testing.T) {
 	t.Parallel()
-	c, e := webWalkCave(t)
-	c.passTo(t, e, "Pensantus")
+	c, _ := webWalkCave(t)
+	c.nextTurnOf(t, "Pensantus") // the web took the turn's action: the bonus action spell goes on a later one
 	c.wantCaughtBack(t, "Misty Step into a web", func() {
 		if _, err := c.misty(t, c.ana, at(16, 7)); err != nil {
 			t.Fatalf("CastSpell(Misty Step) error = %v", err)
 		}
 	})
-}
-
-func TestUndoOfAWalkThroughAnAreaThatAsksNoSave(t *testing.T) {
-	t.Parallel()
-	c := spikeCave(t)
-	c.goblinInTheSpikes(t)
-	c.wantCaughtBack(t, "a walk through Spike Growth", func() { c.walkGoblin(t) })
 }
 
 // wallAndShaman is a wizard of level 9 and a druid NPC, the Xamã, who keeps Moonbeam and has 1 hit point.
@@ -276,11 +398,11 @@ func TestUndoOfAWalkThatDefeatedAConcentratingCreature(t *testing.T) {
 	t.Parallel()
 	z, e := wallAndShaman(t)
 	z.e = z.passTo(t, e, "Toren")
-	z.mustCastArea(t, z.caio, "Toren", moonbeamKey, slotOfLevel(2), at(12, 5), nil)
+	z.mustCastArea(t, z.caio, "Toren", moonbeamKey, slotOfLevel(2), at(15, 8), nil)
 	z.passTo(t, z.get(t, z.master), shamanLabel)
 	z.wantCaughtBack(t, "a walk that defeats the Xamã", func() {
 		z.h.roller.queue(1, 5, 5)
-		z.mustMove(t, z.master, shamanLabel, 12, 5)
+		z.mustMove(t, z.master, shamanLabel, 15, 8)
 	})
 }
 
@@ -298,20 +420,26 @@ func TestAPlayerReadsNothingOfAHiddenCreaturesCatchAndItsUndo(t *testing.T) {
 	t.Parallel()
 	c := ogreWalksIntoTheBeam(t)
 	c.execSQL(t, `UPDATE combatants SET hidden = true WHERE id = $1`, c.id(t, "Ogro"))
-	read := func() (out []int) {
+	read := func() (out []proto.Message) {
 		for _, u := range []*user{c.ana, c.bia} {
-			out = append(out, len(c.zoneLines(t, u, moonbeamKey)), len(c.windows(t, u)))
+			enc := c.get(t, u)
+			log := c.log(t, u, enc)
+			enc.Revision = 0 // every change of a combat moves it
+			out = append(out, enc, log)
+			for _, w := range c.windows(t, u) {
+				out = append(out, w)
+			}
 		}
 		return out
 	}
 	want := read()
 	c.h.roller.queue(1, 5, 5)
 	c.mustMove(t, c.master, "Ogro", 10, 7)
-	if got := read(); !slices.Equal(got, want) {
+	if got := read(); !slices.EqualFunc(got, want, proto.Equal) {
 		t.Errorf("the players read %v of the catch, want %v", got, want)
 	}
 	c.undoLast(t)
-	if got := read(); !slices.Equal(got, want) {
+	if got := read(); !slices.EqualFunc(got, want, proto.Equal) {
 		t.Errorf("the players read %v after the undo, want %v", got, want)
 	}
 }

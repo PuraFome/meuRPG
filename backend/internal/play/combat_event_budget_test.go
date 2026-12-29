@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -180,5 +181,18 @@ func TestRevealedIDsReadsTheHitsAndTheList(t *testing.T) {
 		if got := tc.ev.revealedIDs(); !slices.Equal(got, tc.want) && (len(got) != 0 || len(tc.want) != 0) {
 			t.Errorf("%s: revealedIDs = %v, want %v", name, got, tc.want)
 		}
+	}
+}
+
+// An event that loses what its areas did says so, and is no line the undo chain passes over (combat_undo.go).
+func TestTrimUndoHelpersSaysTheAreasCatchesWereLost(t *testing.T) {
+	t.Parallel()
+	ev := actionEvent{Round: 2, Actor: newKey(), ByZoneMove: true, ZoneMove: &zoneMoveUndo{Pendings: budgetIDs(1, undoHelpersBudget/39+10)}}
+	body, _, err := trimUndoHelpers(ev)
+	if err != nil {
+		t.Fatalf("trimUndoHelpers() error = %v", err)
+	}
+	if got := string(body); !strings.Contains(got, `"area_lost":true`) || strings.Contains(got, "by_zone_move") {
+		t.Errorf("the trimmed event = %s, want area_lost and no by_zone_move", got)
 	}
 }

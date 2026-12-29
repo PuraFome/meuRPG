@@ -58,40 +58,44 @@ func (a *armed) wantUndoRefused(t *testing.T, e *playv1.Encounter, w *undoWatch)
 }
 
 // goblinArea is Ragna's push of the Goblin from (4, 3) to (6, 3), with Grease cast at the point.
-func goblinArea(t *testing.T, col, row int32) (*armed, *playv1.Encounter, *undoWatch) {
+func goblinArea(t *testing.T, col, row int32) (a *armed, e *playv1.Encounter, w *undoWatch, before []string) {
 	t.Helper()
-	a, _ := areaFightOf(t, func() []*rulesv1.TableEffect {
+	a, _ = areaFightOf(t, func() []*rulesv1.TableEffect {
 		return []*rulesv1.TableEffect{moveEffect(rules.ForcedMovePush, 10, rules.ExtraDamageEachHit)}
 	})
 	p := sturdyPlan(a, 4)
 	p.players = map[string]int32{"Pensantus": 20, "Ragna": 18, "Brisa": 1}
-	e := a.start(t, p)
+	e = a.start(t, p)
 	a.greaseAt(t, e, col, row)
-	w := newUndoWatch(t, a)
+	w = newUndoWatch(t, a)
 	a.hitFoe(t, e, "Goblin")
+	before = w.picture(t)
 	a.h.roller.queue(20) // the Goblin's save against the grease, when the push takes it there
 	a.answerFeature(t, e, featurePush, nil)
 	if got := a.squareOfLabel(t, "Goblin"); got != [2]int32{6, 3} {
 		t.Fatalf("the Goblin stands at %v, want (6, 3)", got)
 	}
-	return a, e, w
+	return a, e, w, before
 }
 
 // A push into an area that catches at once is one undo with what the area did.
 func TestUndoOfAPushIntoAnArea(t *testing.T) {
 	t.Parallel()
-	a, e, _ := goblinArea(t, 6, 3)
+	a, e, w, before := goblinArea(t, 6, 3)
 	a.mustUndo(t, e)
 	if got := a.squareOfLabel(t, "Goblin"); got != [2]int32{4, 3} {
 		t.Errorf("the Goblin stands at %v, want (4, 3)", got)
 	}
 	a.oneFeatureOffer(t, a.caio)
+	if diff := difference(before, w.picture(t)); len(diff) != 0 {
+		t.Errorf("after the undo the combat differs from before the answer by %v", diff)
+	}
 }
 
 // A push that ends beside the area is one undo: the creature is back and the offer is open again.
 func TestAPushBesideAnAreaIsUndone(t *testing.T) {
 	t.Parallel()
-	a, e, _ := goblinArea(t, 6, 6)
+	a, e, _, _ := goblinArea(t, 6, 6)
 	a.mustUndo(t, e)
 	if got := a.squareOfLabel(t, "Goblin"); got != [2]int32{4, 3} {
 		t.Errorf("the Goblin stands at %v, want (4, 3)", got)
@@ -106,21 +110,19 @@ func TestUndoOfAPushIntoAnAreaThatAsksTheSave(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			a, e := npcGreaseFight(t)
-			a.answerAsMaster(t, e)
-			window := a.windowOf(t, a.caio, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
-			if window == nil {
-				t.Fatal("Ragna's player is not asked the save")
-			}
-			if answered {
-				if _, err := a.rollEffectSave(t, a.caio, a.get(t, a.caio), window.GetId(), effectSaveFace(20)); err != nil {
-					t.Fatalf("RollEffectSave() error = %v", err)
+			a.wantCaughtBack(t, "a push into Grease", func() {
+				a.answerAsMaster(t, e)
+				window := a.windowOf(t, a.caio, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
+				if window == nil {
+					t.Fatal("Ragna's player is not asked the save")
 				}
-			}
-			a.mustUndo(t, e)
-			if ws := a.windows(t, a.master); len(ws) != 0 {
-				t.Errorf("the questions after the undo = %v, want none", ws)
-			}
-			a.oneFeatureOffer(t, a.caio)
+				if answered {
+					if _, err := a.rollEffectSave(t, a.caio, a.get(t, a.caio), window.GetId(), effectSaveFace(20)); err != nil {
+						t.Fatalf("RollEffectSave() error = %v", err)
+					}
+				}
+			})
+			a.oneFeatureOffer(t, a.master) // Orla's offer is the master's
 		})
 	}
 }
@@ -357,14 +359,16 @@ func TestUndoOfAPushIntoAnAreaThatAsksTheMaster(t *testing.T) {
 	})
 	a.put(t, "Pensantus", 6, 8)
 	a.greaseAt(t, e, 6, 3)
+	w := newUndoWatch(t, a)
 	a.hitFoe(t, e, "Vampiro")
+	before := w.picture(t)
 	a.answerFeature(t, e, featurePush, nil)
 	if a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE) == nil {
 		t.Fatal("the master is not asked the vampire's save")
 	}
 	a.mustUndo(t, e)
-	if ws := a.windows(t, a.master); len(ws) != 0 {
-		t.Errorf("the questions after the undo = %v, want none", ws)
+	if diff := difference(before, w.picture(t)); len(diff) != 0 {
+		t.Errorf("after the undo the combat differs from before the answer by %v", diff)
 	}
 }
 

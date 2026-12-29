@@ -63,24 +63,15 @@ func entangledOgre(t *testing.T) *cave {
 	return c
 }
 
-func TestAnEditIsNotUndoneOnceItsSaveWasAnswered(t *testing.T) {
+// The undo of an edit takes back the answer to the save it asked too.
+func TestUndoOfAnEditWhoseSaveWasAnswered(t *testing.T) {
 	t.Parallel()
 	c := moonbeamOfToren(t)
-	c.mustSetMembers(t, moonbeamKey, c.members(t, "Pensantus"))
-	e := c.get(t, c.master)
-	edit := c.log(t, c.master, e).GetUndoableEventId()
-	w := c.windowOf(t, c.ana, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
-	if w == nil {
-		t.Fatal("Pensantus's player is asked no save")
-	}
-	c.h.roller.queue(5, 5)
-	if _, err := c.rollEffectSave(t, c.ana, e, w.GetId(), effectSaveFace(20)); err != nil {
-		t.Fatalf("RollEffectSave() error = %v", err)
-	}
-	if err := c.undo(t, c.master, e, edit); err == nil {
-		t.Error("the edit was undone after the save it asked was answered")
-	}
-	c.wantMembers(t, c.oneZone(t, c.master, moonbeamKey), "Pensantus")
+	c.wantCaughtBack(t, "an edit whose save was answered", func() {
+		c.mustSetMembers(t, moonbeamKey, c.members(t, "Pensantus"))
+		c.h.roller.queue(5, 5)
+		c.rollTorenOrPensantusSave(t, c.ana, 20)
+	})
 }
 
 // membersLines are the lines of an edit that u reads of the zone of the spell.
