@@ -194,11 +194,12 @@ func TestAnNPCsReactionWindowIsHeardByTheMasterAlone(t *testing.T) {
 	}
 }
 
-// rebukeOffered has the bandit, in plain sight, hurt Toren, made a tiefling and hidden or not, whose Hellish Rebuke
-// window is then open.
-func (w *world) rebukeOffered(hidden bool) {
-	w.t.Helper()
-	t := w.t
+// A Hellish Rebuke on a bestiary NPC (it has a sheet of numbers): the tiefling's player answers the
+// first question, and the second one (the aggressor's saving throw) is the master's. The player's
+// window never carries the aggressor's Dexterity modifier (RN-20); the master's does (positive
+// control).
+func TestHellishRebukeNeverGivesThePlayerTheAggressorsModifier(t *testing.T) {
+	w := newWorld(t)
 	ctx := t.Context()
 	m := w.master
 	sheet := w.fullSheet("class:wizard", "race:tiefling", 3)
@@ -230,7 +231,6 @@ func (w *world) rebukeOffered(hidden bool) {
 	if key == "" {
 		t.Fatal("the bandit has no attack to make")
 	}
-	must(m.combat.SetCombatantHidden(ctx, rq(&playv1.SetCombatantHiddenRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId(), CombatantId: toren.GetId(), IdempotencyKey: newKey(), Hidden: hidden})))
 	hit := must(m.combat.RollAttack(ctx, rq(&playv1.RollAttackRequest{
 		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), AttackerId: bandit.GetId(), AttackKey: key, TargetId: toren.GetId(), IdempotencyKey: newKey(),
 		Roll: &playv1.RollAttackRequest_D20Face{D20Face: 19},
@@ -240,17 +240,6 @@ func (w *world) rebukeOffered(hidden bool) {
 	}
 	must(m.combat.RollDamage(ctx, rq(&playv1.RollDamageRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId(), PendingDamageId: hit.GetPendingDamage().GetId(), IdempotencyKey: newKey(), Roll: &playv1.RollDamageRequest_RollInApp{RollInApp: true}})))
 	must(m.combat.ApplyPendingDamage(ctx, rq(&playv1.ApplyPendingDamageRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId(), PendingDamageId: hit.GetPendingDamage().GetId(), IdempotencyKey: newKey()})))
-}
-
-// A Hellish Rebuke on a bestiary NPC (it has a sheet of numbers): the tiefling's player answers the
-// first question, and the second one (the aggressor's saving throw) is the master's. The player's
-// window never carries the aggressor's Dexterity modifier (RN-20); the master's does (positive
-// control).
-func TestHellishRebukeNeverGivesThePlayerTheAggressorsModifier(t *testing.T) {
-	w := newWorld(t)
-	ctx := t.Context()
-	m := w.master
-	w.rebukeOffered(false)
 
 	first := windowOfKind(w.caio, w, playv1.ReactionKind_REACTION_KIND_HELLISH_REBUKE)
 	if first == nil {
@@ -278,16 +267,45 @@ func TestHellishRebukeNeverGivesThePlayerTheAggressorsModifier(t *testing.T) {
 	}
 }
 
-// A hidden caster's Hellish Rebuke, its save and the two presses that take them back tell another player nothing.
+// A hidden NPC's Hellish Rebuke against a player's character, and the undo of it, tell a player who does not see the
+// caster nothing. The aggressor's save is rolled at once, so one press takes the answer back.
 func TestAHiddenCastersRebukeAndItsUndoTellAnotherPlayerNothing(t *testing.T) {
 	w := newWorld(t)
 	ctx := t.Context()
 	m := w.master
-	w.rebukeOffered(true)
-	window := windowOfKind(w.caio, w, playv1.ReactionKind_REACTION_KIND_HELLISH_REBUKE)
-	if window == nil {
-		t.Fatal("the tiefling has no Hellish Rebuke window after the damage")
+	sheet := w.fullSheet("class:fighter", "race:tiefling", 9)
+	tiefling := must(m.characters.CreateCharacter(ctx, rq(&charactersv1.CreateCharacterRequest{
+		CampaignId: w.campaign, Kind: charactersv1.CharacterKind_CHARACTER_KIND_BOSS, Name: w.secrets.marker("rebuker-name"), Sheet: sheet,
+	}))).GetCharacter()
+	hidden := true
+	w.scriptD20(ownFace)
+	e := must(m.combat.AddCombatants(ctx, rq(&playv1.AddCombatantsRequest{
+		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), IdempotencyKey: newKey(), Participants: []*playv1.Participant{{CharacterId: tiefling.GetId(), Hidden: &hidden}},
+	}))).GetEncounter()
+	dagger := w.fullSheet("class:wizard", "race:human", 1)
+	dagger.GetFull().WeaponKeys = []string{"equipment:dagger"}
+	must(m.characters.UpdateCharacter(ctx, rq(&charactersv1.UpdateCharacterRequest{
+		CampaignId: w.campaign, CharacterId: w.toren.GetId(), Revision: w.toren.GetRevision(), Name: w.toren.GetName(), Sheet: dagger,
+	})))
+	toren, devil := w.combatant(w.toren), w.combatantOf(e, tiefling.GetId())
+	w.secrets.id("rebuker-combatant", devil.GetId())
+	w.requireOwnTotal(devil.GetId())
+	w.placeForced(m, e.GetId(), placement{toren.GetId(), 12, 14}, placement{devil.GetId(), 13, 14})
+	w.passTurnsTo(toren.GetId())
+	hit := must(m.combat.RollAttack(ctx, rq(&playv1.RollAttackRequest{
+		CampaignId: w.campaign, EncounterId: e.GetId(), AttackerId: toren.GetId(), AttackKey: "equipment:dagger", TargetId: devil.GetId(),
+		IdempotencyKey: newKey(), Roll: &playv1.RollAttackRequest_D20Face{D20Face: 19},
+	})))
+	pending := hit.GetPendingDamage().GetId()
+	if pending == "" {
+		t.Fatalf("Toren's attack = %v, want a hit", hit.GetRoll())
 	}
+	must(m.combat.RollDamage(ctx, rq(&playv1.RollDamageRequest{CampaignId: w.campaign, EncounterId: e.GetId(), PendingDamageId: pending, IdempotencyKey: newKey(), Roll: &playv1.RollDamageRequest_RollInApp{RollInApp: true}})))
+	window := windowOfKind(m, w, playv1.ReactionKind_REACTION_KIND_HELLISH_REBUKE)
+	if window == nil {
+		t.Fatal("the tiefling has no Hellish Rebuke window after being hurt")
+	}
+	w.encounter = e
 	w.secrets.add(&canary{needle: "Repreensão Infernal", kind: "reaction-name"})
 	w.secrets.add(&canary{needle: "spell:hellish-rebuke", kind: "reaction-spell"})
 	w.secrets.add(&canary{needle: window.GetId(), kind: "reaction-window-id"})
@@ -299,19 +317,18 @@ func TestAHiddenCastersRebukeAndItsUndoTellAnotherPlayerNothing(t *testing.T) {
 			}
 		}
 	}
-	answer := func(p *person, set func(*playv1.AnswerReactionRequest)) {
-		req := &playv1.AnswerReactionRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId(), WindowId: window.GetId(), Answer: playv1.ReactionChoice_REACTION_CHOICE_USE, IdempotencyKey: newKey()}
-		set(req)
-		must(p.combat.AnswerReaction(ctx, rq(req)))
+	answer := must(m.combat.AnswerReaction(ctx, rq(&playv1.AnswerReactionRequest{
+		CampaignId: w.campaign, EncounterId: e.GetId(), WindowId: window.GetId(), Answer: playv1.ReactionChoice_REACTION_CHOICE_USE, UseRacial: true, IdempotencyKey: newKey(),
+	})))
+	if answer.GetResult().GetHellishRebuke().GetSave() == nil {
+		t.Fatalf("the result = %v, want the save rolled at once", answer.GetResult())
 	}
-	answer(w.caio, func(r *playv1.AnswerReactionRequest) { r.UseRacial = true })
-	check("after the cast")
-	answer(m, func(r *playv1.AnswerReactionRequest) { r.Roll = &playv1.AnswerReactionRequest_Typed{Typed: 1} })
-	check("after the save")
-	w.undoLast(w.encounter.GetId())
-	check("after the undo of the save")
-	w.undoLast(w.encounter.GetId())
-	check("after the undo of the cast")
+	check("after the Rebuke")
+	w.undoLast(e.GetId())
+	check("after its undo")
+	if windowOfKind(m, w, playv1.ReactionKind_REACTION_KIND_HELLISH_REBUKE) == nil {
+		t.Error("the master reads no window after the undo, want the question asked again")
+	}
 }
 
 // windowOfKind is the first window of the kind that the person reads in the combat.
