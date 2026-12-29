@@ -236,7 +236,9 @@ func (f *castFlow) fireTrapOnLanding(ctx context.Context, made actionEvent) (any
 	f.c.warn = rulewarn.Collector{} // the rules are on the cast's own event: the trap's line has none
 	f.out.hook = th
 	f.out.made.Trap = own.Trap
-	return f.out.made, nil
+	firing := f.out.made
+	firing.HidBefore = nil // the undo of the cast gives the hiding back, not the firing's
+	return firing, nil
 }
 
 // castTeleportBack puts the caster back where it stood before a teleport.

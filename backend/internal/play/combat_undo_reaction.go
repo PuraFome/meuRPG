@@ -102,13 +102,7 @@ func (u *undoer) concentrationSaved(ctx context.Context, ev actionEvent) error {
 	if err := u.s.reopenWindowOf(ctx, u.c, ev); err != nil {
 		return err
 	}
-	if err := u.saveRollBack(ctx, who, ev); err != nil {
-		return err
-	}
-	if err := u.rollUsesBack(ctx, who, ev); err != nil { // a maneuver's use and a reroll's
-		return err
-	}
-	return spentOnSaveBack(ctx, u.c, who, ev)
+	return u.rollPaidBack(ctx, who, ev)
 }
 
 // reactionSpentBack gives back the slot and the maneuver uses the reaction spent.

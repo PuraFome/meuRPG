@@ -32,7 +32,7 @@ import (
 // opened it stays applied, and the turn waits for the owner's answer (the app's die,
 // a typed d20 or "Deixar o mestre rolar por mim") or the master's.
 
-// concentrationEnd marks the line of a concentration that ended at 0 hit points, or that a change with an undo ended for
+// concentrationEnd marks the line of a concentration that ended at 0 hit points, or that a change that is taken back ended for
 // another reason (breakConcentration). No such line closes the undo chain: the undo of what caused it gives it back.
 const concentrationEnd = "concentration_end"
 
@@ -119,7 +119,7 @@ func (s *Service) openConcentrationSave(ctx context.Context, c *combatTx, target
 // endConcentrationAtZero ends the concentration of a target the damage took to 0 hit points: it
 // is incapacitated and loses the concentration with no save (SRD, Duration). group names the change
 // that took it there (the pending damage, or the combatant the master adjusted), so that the undo of
-// that change finds this event and takes it back with it; a change with no undo passes "".
+// that change finds this event and takes it back with it; a change that is not taken back passes "".
 func (s *Service) endConcentrationAtZero(ctx context.Context, c *combatTx, target playdb.Combatant, group string) error {
 	ev := actionEvent{Round: c.enc.Round, Secret: target.Hidden, Actor: target.ID, Reaction: &reactionEvent{Kind: concentrationEnd, Group: group}}
 	return s.endOnItsLine(ctx, c, target, ev)

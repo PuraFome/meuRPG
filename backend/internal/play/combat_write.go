@@ -237,16 +237,14 @@ type combatTx struct {
 	// sculpted are the creatures the caster's Sculpt Spells spares in the casting in
 	// progress (nil without it).
 	sculpted map[string]bool
-	// actorUserID is who makes the change, for the events a change writes besides
-	// its own (the creatures it summons or dismisses).
+	// actorUserID is who makes the change, for the events it writes besides its own (the creatures it summons or dismisses).
 	actorUserID string
 	// ownBefore is what own_conditions held on each combatant the change wrote it of (combat_condition_write.go).
 	ownBefore map[string][]string
 	// svc is the service the change runs in, for what a turn starting does (ending a
 	// familiar's sight); nil in the few places that make a combatTx outside write.
 	svc *Service
-	// told are the vitals of the characters whose Wild Shape form or familiar sight
-	// ended: write tells the streams and the fog after the commit (MR-036).
+	// told are the vitals of characters whose Wild Shape or familiar sight ended: write tells streams and fog after the commit (MR-036).
 	told []*playv1.CharacterVitals
 	// released are who reads what the concentrations (stopConcentrating) and areas (releaseFrom) that
 	// ended changed, and everyone when an asked save waits (askConcentrationWrite).
@@ -259,6 +257,8 @@ type combatTx struct {
 	setupUsers    []string // else who was
 	// endedAir is, for an undo, where the combatants were whose form ended inside the action taken back.
 	endedAir map[string]bool
+	// from is what closeBefore takes from: nothing ended yet, but in a replayed action, what the answers ended before it.
+	from endedMark
 	// zonesMoved says the change put, moved or took away a spell zone that changes what is seen (a cloud, a
 	// darkness): write tells the fog after the commit.
 	zonesMoved bool
