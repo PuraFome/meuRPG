@@ -117,7 +117,7 @@ A campaign the user is not a member of and one that does not exist arrive as the
 | `unknown` | `GetMe` has not returned yet. |
 | `signed-out` | `GetMe` answered `unauthenticated`: at startup, or after another call did (signed out in another tab, "Sair dos outros dispositivos", expiry). |
 | `signed-in` | `GetMe` answered with the user and `sessionExpiresAt`. |
-| `unavailable` | Any other Connect code, or a network failure. It never becomes `signed-out`: a server or database down must not look like a signed-out user. |
+| `unavailable` | Any other Connect code, or a network failure. It never becomes `signed-out`: a server or database down must not look like a signed-out user. A state already `signed-out` stays so. |
 
 - **A session that ends under an open tab** is learned from any unary call: `sessionEndedInterceptor` answers `unauthenticated` from any call except `GetMe` and `SignOut` (the reader itself, which would loop) by asking `AuthService.refresh()` to read `GetMe` again; calls arriving meanwhile share it.
   The account menu then shows "Entrar", the open-sessions poll stops and guarded routes send to sign-in on the next navigation.
