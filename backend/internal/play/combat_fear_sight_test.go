@@ -479,3 +479,25 @@ func TestUndoingASecondSourceOfFearTakesItOff(t *testing.T) {
 		t.Errorf("a move toward the creature whose glare was undone: %v", err)
 	}
 }
+
+// A fear that ended leaves no source behind: frightened again by another's effect, only that caster counts.
+func TestAnEndedFearLeavesNoSourceBehind(t *testing.T) {
+	t.Parallel()
+	a, e, mummy := glaredFight(t)
+	a.setConditions(t, e, "Toren")
+	a.put(t, "Goblin", 4, 5) // Toren at 8,5, the mummy at 10,5
+	a.mustAddEffect(t, a.get(t, a.master), fearEffect, []string{"Toren"}, func(r *playv1.AddLastingEffectRequest) { r.CasterId = a.id(t, "Goblin") })
+
+	for _, src := range byLabel(t, a.get(t, a.master), "Toren").GetConditionSources() {
+		if src.GetSourceId() == a.id(t, mummy) {
+			t.Errorf("the conditions still name the mummy: %v", src)
+		}
+	}
+	blocked := wantEncounterBlocked(t, a.walk(t, a.caio, e, "Toren", 7, 5), reasonFrightened)
+	if got := blocked.GetCombatantIds(); !slices.Equal(got, []string{a.id(t, "Goblin")}) {
+		t.Errorf("toward the caster the refusal names %v", got)
+	}
+	if err := a.walk(t, a.caio, e, "Toren", 9, 5); err != nil {
+		t.Errorf("a move toward the creature whose fear ended: %v", err)
+	}
+}
