@@ -54,7 +54,7 @@ export interface ReadySheetData {
   readonly ownerLabel: string;
   /** The turn as `GetTurnOptions` sends it now: the attacks, the spells and the standard actions. */
   readonly options: () => TurnOptions;
-  /** Those options are being read again. */
+  /** Why nothing is sent by those options now (they are being read again, or the turn passed), or `''`. */
   readonly reading: () => string;
   /** The summary line of each spell, by key (`GetSpellDetails`); none while it is not read. */
   readonly summaries: ReadonlyMap<string, string>;

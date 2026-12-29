@@ -77,8 +77,8 @@ export class SheetFrame {
       ? this.subtitleLead()
       : '',
   );
-  /** The turn's options are being read again: the line that says it takes the subtitle's place, which keeps its room.
-   * `readingId` is that line's id; a sheet that follows no options gives none. */
+  /** Why the sheet sends nothing by the turn's options now (they are being read again, or the turn passed), or `''`: the line
+   * takes the subtitle's place, which keeps its room. `readingId` is that line's id; a sheet that follows no options gives none. */
   readonly reading = input('');
   readonly readingId = input('');
   readonly titleId = input('sheet-t');

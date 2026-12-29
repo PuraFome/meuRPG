@@ -74,7 +74,7 @@ export interface CastSheetData {
   readonly targets: SpellTargets | undefined;
   /** The same list as the options have it now: an open sheet follows the targets' roll mode and who is beside whom. */
   readonly liveTargets?: () => SpellTargets | undefined;
-  /** The options are being read again after a change of the combat: no attack roll is offered meanwhile. */
+  /** Why nothing is sent by those options now (they are being read again, or the turn passed), or `''`. */
   readonly reading?: () => string;
   /** How many free slots Escudo could still be cast with; `null` without Escudo. */
   readonly shieldFree: number | null;

@@ -52,7 +52,7 @@ export interface HelpSheetData {
   /** The creatures the helper sees on the other side, with the distance the server worked out, as the options have them
    * now. */
   readonly targets: () => readonly HelpTarget[];
-  /** The options those come from are being read again. */
+  /** Why nothing is sent by those options now (they are being read again, or the turn passed), or `''`. */
   readonly reading: () => string;
   readonly state: CombatState;
 }

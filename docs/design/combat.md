@@ -250,7 +250,7 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   The line takes the place of the subtitle, which keeps its room, so nothing that can be pressed moves when it comes or goes.
   A target picked that is offered no more takes the sheet back to the list, which says so.
   Once sent, the sheet stays as it was, through a lost answer too, so sending that roll again is the same roll.
-  The Inspiração ticked on it stays ticked, here and on a cast.
+  The Inspiração ticked on it stays ticked, here, on a cast, on a contest ("Agarrar", "Empurrar", "Escapar") and on "Esconder".
   A refusal, or "Trocar", makes it follow the options again.
   An open cast sheet follows its list of targets: a new one appears and a gone one leaves.
   One of a spell that rolls to hit waits for the options the same way.
@@ -323,7 +323,9 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   Once a pick of "Ajudar" has gone, "Continuar" chooses no target by itself.
   "Usar" shows the feature's limits, uses, choices and reason as the options have them; when it can no longer be used its button is off with the reason, or with "Esta característica não pode mais ser usada." once it is offered no more.
   After a lost answer, "Cura pelas Mãos" also keeps the pool it showed, so the same request is sent again.
-  While the options are read, the master's NPC card rolls nothing and its roll button and the typed d20's hint read "Lendo as opções…"; the typed number, the asked mode and its reason stay, and "Outras ações" and "Ações padrão" are off.
+  While the options are read, the master's NPC card rolls nothing: the app's roll button, or the typed form's submit button, reads "Lendo as opções…", and "Outras ações" and "Ações padrão" are off.
+  The typed number, the typed form's hint and link, the asked mode and its reason stay.
+  A row of "Magias" still opens the spell's sheet, where a spell that rolls to hit waits for the options too.
   When the screen holds another creature's options (the master's, once the turn went on), a sheet keeps the last ones it read, says "A vez passou. Feche a folha e abra de novo." and sends nothing.
   It follows the options again when the turn comes back.
   On the "Agarrar" sheet, a maneuver that can no longer be used goes back to "Só agarrar" and to the list, where the golpes are, and the sheet says "O golpe escolhido não pode mais ser usado. Escolha outro."

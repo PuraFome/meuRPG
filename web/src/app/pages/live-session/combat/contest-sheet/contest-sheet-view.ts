@@ -52,7 +52,7 @@ export interface ContestSheetData {
   readonly escape?: () => readonly ContestSkillOption[];
   /** An escape: who holds the player (`contest_state.grappler_id`), when they see that creature. */
   readonly holderId?: () => string;
-  /** The options those three come from are being read again. */
+  /** Why nothing is sent by those options now (they are being read again, or the turn passed), or `''`. */
   readonly reading: () => string;
   /** The master acts for the character: a target out of the rules stays pickable, and the server warns. */
   readonly master?: boolean;

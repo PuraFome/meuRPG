@@ -40,7 +40,7 @@ export interface AttackSheetData {
   readonly distances?: readonly AttackDistanceOption[];
   /** The attack in the options as they are now: an open sheet follows its targets and counts until it rolls. */
   readonly live?: () => LiveAttack | null | undefined;
-  /** The options are being read again after a change of the combat: the sheet offers no roll meanwhile. */
+  /** Why nothing is sent by those options now (they are being read again, or the turn passed), or `''`. */
   readonly reading?: () => string;
   /** The weapon attack of the extra action an effect gives (Velocidade): it spends that action, not the Attack action. */
   readonly useExtraAction?: boolean;

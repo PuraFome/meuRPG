@@ -56,7 +56,7 @@ export interface CastSheetRequest {
   readonly map: CastMapData | null;
   /** The options as they are now: an open sheet follows who is beside whom. */
   readonly live?: () => GetTurnOptionsResponse | null | undefined;
-  /** Those options are being read again. */
+  /** Why nothing is sent by those options now (they are being read again, or the turn passed), or `''`. */
   readonly reading?: () => string;
   /** The combat has no grid (theatre of the mind), as the server decides it; the sheet asks about the range then (#1475). */
   readonly theatre?: boolean;

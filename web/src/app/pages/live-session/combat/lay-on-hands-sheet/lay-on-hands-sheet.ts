@@ -41,7 +41,7 @@ export interface LayOnHandsSheetData {
   readonly actorId: string;
   /** Who the touch can pick (`GetTurnOptionsResponse.resource_targets`), the paladin itself among them. */
   readonly targets: () => readonly ResourceTarget[];
-  /** The options the targets come from are being read again. */
+  /** Why nothing is sent by those options now (they are being read again, or the turn passed), or `''`. */
   readonly reading: () => string;
   /** The paladin's own vitals: the pool is its `lay_on_hands` resource. */
   readonly vitals: Signal<VitalsVm | null>;

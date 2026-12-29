@@ -37,7 +37,7 @@ export interface BardicInspirationSheetData {
   readonly actorId: string;
   /** Who can be picked, and why a creature cannot (`GetTurnOptionsResponse.resource_targets`); never the bard. */
   readonly targets: () => readonly ResourceTarget[];
-  /** The options the targets come from are being read again. */
+  /** Why nothing is sent by those options now (they are being read again, or the turn passed), or `''`. */
   readonly reading: () => string;
   /** The bard's own vitals: the uses of Inspiração de Bardo. */
   readonly vitals: Signal<VitalsVm | null>;

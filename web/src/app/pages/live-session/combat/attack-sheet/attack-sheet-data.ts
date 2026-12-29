@@ -58,7 +58,7 @@ export interface AttackSheetRequest {
   readonly legendary?: AttackSheetData['legendary'];
   /** The same options as they are now; `null` or absent keeps the sheet with what it opened with. */
   readonly live?: () => GetTurnOptionsResponse | null | undefined;
-  /** Those options are being read again. */
+  /** Why nothing is sent by those options now (they are being read again, or the turn passed), or `''`. */
   readonly reading?: () => string;
   /** A roll of the sheet was held for a question: the page learns the hold. */
   readonly onHeld: (holdId: string) => void;

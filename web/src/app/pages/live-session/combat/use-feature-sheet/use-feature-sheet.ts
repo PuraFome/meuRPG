@@ -48,7 +48,7 @@ export interface UseFeatureSheetData {
   readonly current: () => ActionOption | undefined;
   /** The creatures the caller sees for this action, each with the reason it cannot be picked (`GetTurnOptionsResponse.feature_targets`). */
   readonly targets: () => readonly ResourceTarget[];
-  /** The options the targets come from are being read again. */
+  /** Why nothing is sent by those options now (they are being read again, or the turn passed), or `''`. */
   readonly reading: () => string;
   /** The rest resource the use spends from, in the user's vitals, for its name. */
   readonly resource: ResourceUsageVm | undefined;
