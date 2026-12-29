@@ -281,17 +281,23 @@ async function scanFearCreature(browser: Browser, colorScheme: 'light' | 'dark',
   }
 }
 
-/** Pensantus on (5, 7) and the Capitão who frightens him on (11, 5), so a step to the right is a step nearer. */
-const fearFight = (m: Page, table: CombatTable) =>
-  beginAttackCombatRPC(m, table, { Pensantus: 20, 'Capitão Goblin': 15, 'Goblin 1': 5, 'Goblin 2': 4 }, { Pensantus: [5, 7], 'Capitão Goblin': [11, 5], 'Goblin 1': [9, 9], 'Goblin 2': [14, 10] });
+/**
+ * Pensantus on (5, 7), frightened by the Capitão on (11, 5), so a step to the right is a step nearer. The fear comes before the
+ * pages open the session: an attack's sheet keeps the options it opened with.
+ */
+const fearFight = async (m: Page, table: CombatTable) => {
+  const enc = await beginAttackCombatRPC(m, table, { Pensantus: 20, 'Capitão Goblin': 15, 'Goblin 1': 5, 'Goblin 2': 4 }, { Pensantus: [5, 7], 'Capitão Goblin': [11, 5], 'Goblin 1': [9, 9], 'Goblin 2': [14, 10] });
+  const id = (label: string) => enc.combatants.find((c) => c.label === label)!.id;
+  await frighten(m, { campaignId: table.campaignId, encounterId: enc.id }, id('Capitão Goblin'), id('Pensantus'));
+  return enc;
+};
 
 /** The frightened player's attack, whose card names the source, and the walk the server refuses. */
 async function scanFearSource(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
   const where = `(${colorScheme}, ${width}px)`;
   const t = await sessionTable(browser, 'Acessibilidade medo fonte', width, colorScheme, {}, fearFight);
-  const { m, p } = t;
+  const { p } = t;
   try {
-    await frighten(m, t, t.id('Capitão Goblin'), t.id('Pensantus'));
     await expect(p.locator('app-effect-cards').filter({ visible: true }).first()).toContainText('Medo');
 
     await openActionTab(p, 'Ataques');
