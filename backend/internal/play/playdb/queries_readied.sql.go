@@ -245,10 +245,10 @@ func (q *Queries) ListWaitingReadiedActions(ctx context.Context, encounterID str
 const reopenReadiedAction = `-- name: ReopenReadiedAction :exec
 UPDATE readied_actions
 SET status = 'waiting'
-WHERE id = $1 AND status IN ('fired', 'ignored', 'broken')
+WHERE id = $1 AND status IN ('fired', 'ignored', 'broken', 'lost')
 `
 
-// The undo of a readied action's use or pass, or of the change that broke a held spell's concentration: it waits again.
+// The undo of a readied action's use or pass, or of the change that broke a held spell's concentration, or of the turn's end that lost it: it waits again.
 func (q *Queries) ReopenReadiedAction(ctx context.Context, id string) error {
 	_, err := q.db.Exec(ctx, reopenReadiedAction, id)
 	return err

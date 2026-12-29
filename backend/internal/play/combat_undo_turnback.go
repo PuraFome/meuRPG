@@ -24,6 +24,8 @@ type turnBack struct {
 	Round   int32              `json:"round"`
 	Current string             `json:"current"`
 	Snaps   map[string]turnWas `json:"snaps,omitempty"`
+	Readied []string           `json:"readied,omitempty"` // the readied actions the next start lost
+	Held    []string           `json:"held,omitempty"`    // and who held one of them as a spell
 }
 
 // turnWas is what the undo of a turn's end writes back on one combatant.
@@ -76,6 +78,17 @@ func (u *undoer) turnBack(ctx context.Context, ev actionEvent) error {
 		}
 		if err := u.c.q.SetCombatantConditions(ctx, playdb.SetCombatantConditionsParams{ID: id, Conditions: nonNil(was.Conditions), OwnConditions: nonNil(was.Own)}); err != nil {
 			return fmt.Errorf("put back the conditions: %w", err)
+		}
+	}
+	for _, id := range t.Readied {
+		if err := u.c.q.ReopenReadiedAction(ctx, id); err != nil {
+			return fmt.Errorf("make the readied action ready again: %w", err)
+		}
+	}
+	for _, id := range t.Held {
+		spell := concentrationReadied
+		if err := u.c.q.SetCombatantConcentration(ctx, playdb.SetCombatantConcentrationParams{ID: id, ConcentrationSpell: &spell}); err != nil {
+			return fmt.Errorf("hold the readied spell again: %w", err)
 		}
 	}
 	// The areas' marks of a part of a shared turn are renamed back with it.
