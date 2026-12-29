@@ -178,4 +178,12 @@ describe('CuttingFlow', () => {
     expect(flow.offer()?.holdId).toBe('hold-2');
     expect(flow.phase()).toBe('asking');
   });
+
+  it('takes a cut refused for asking too often as not made', async () => {
+    const limit = new ConnectError('x', Code.Unavailable, new Headers({ 'Retry-After': '3' }));
+    const { flow } = flowWith(vi.fn(() => Promise.reject(limit)));
+    flow.sync([cuttingOffer()]);
+    await flow.answer(true, null);
+    expect(flow.unsure()).toBe(false);
+  });
 });

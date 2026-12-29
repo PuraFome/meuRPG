@@ -13,6 +13,8 @@ import { cutErrorOf, rollErrorOf, skipErrorText } from './npc-check-errors';
 
 const failed = (code: Code, detail?: ConstructorParameters<typeof ConnectError>[3]) =>
   new ConnectError('x', code, undefined, detail);
+/** The limit's refusal as the transport hands it on: `unavailable`, with the wait in `Retry-After`. */
+const limited = () => new ConnectError('x', Code.Unavailable, new Headers({ 'Retry-After': '3' }));
 const blocked = (reason: ResourceBlockedReason) =>
   failed(Code.FailedPrecondition, [
     { desc: ResourceBlockedSchema, value: create(ResourceBlockedSchema, { reason }) },
@@ -76,7 +78,26 @@ describe('skipErrorText', () => {
   });
 });
 
+describe('a call refused for asking too often', () => {
+  it('says nothing was done, since the server did nothing', () => {
+    expect(rollErrorOf(limited(), 'Espião').text).toBe('Nada foi rolado. Tente de novo.');
+    expect(skipErrorText(limited())).toBe(
+      'Não deu para continuar sem esperar agora. Tente de novo.',
+    );
+    expect(cutErrorOf(limited(), true).text).toBe('Nada foi gasto. Tente de novo.');
+    expect(cutErrorOf(limited(), false).lead).toBe('Não deu para deixar passar agora.');
+  });
+});
+
 describe('cutErrorOf', () => {
+  it('does not say nothing was spent when the retry of a lost cut is refused another way', () => {
+    expect(cutErrorOf(failed(Code.Aborted), true, true).text).toBe('Tente de novo.');
+    expect(cutErrorOf(limited(), true, true).text).toBe('Tente de novo.');
+    expect(cutErrorOf(blocked(ResourceBlockedReason.NO_USES_LEFT), true, true).text).toBe(
+      'Você ainda pode deixar passar.',
+    );
+  });
+
   it('reads a roll answered already as a race lost and spends nothing', () => {
     expect(cutErrorOf(failed(Code.FailedPrecondition), true)).toEqual({
       lead: 'Essa pergunta já foi respondida.',

@@ -11,6 +11,7 @@ import {
 } from '../../../../gen/meurpg/play/v1/resources_pb';
 import { CreaturesClient } from '../../../core/creatures/creatures-client';
 import { NpcCheckClient, type NpcCheckRoll } from '../../../core/npc-check/npc-check-client';
+import type { NpcCheckForm } from '../../../core/npc-check/npc-check-form';
 import { NpcCheckLauncher } from '../../../core/npc-check/npc-check-launcher';
 import { NpcCheckState } from '../../../core/npc-check/npc-check-state';
 import { candidate, npcCheckRead } from '../../../core/npc-check/npc-check-testing';
@@ -273,4 +274,32 @@ describe('NpcCheckSheet', () => {
     expect(roll.mock.calls[0][2]).toBe(roll.mock.calls[1][2]);
     expect(close).toHaveBeenCalledWith(true);
   });
+
+  it.each(['creature', 'check', 'die', 'box'])(
+    'drops the lost-answer sentence when the %s changes: the next press is another roll',
+    async (what) => {
+      const lost = 'Aperte de novo: o app pede a mesma rolagem.';
+      const { fixture, flush, text, choose, button } = setup({
+        roll: () => Promise.reject(new ConnectError('x', Code.Unavailable)),
+      });
+      await flush();
+      await choose('Capitão bandido');
+      button('Rolar Enganação')!.click();
+      await flush();
+      expect(text()).toContain(lost);
+      const form = (fixture.componentInstance as unknown as { form: NpcCheckForm }).form;
+      if (what === 'creature') {
+        await choose('Bartolo');
+      } else if (what === 'check') {
+        form.setCheck(form.options().find((o) => o.key !== form.checkKey())!.key);
+      } else if (what === 'die') {
+        form.setMode('type');
+        form.setText('7');
+      } else {
+        form.setBox(!form.box());
+      }
+      await flush();
+      expect(text()).not.toContain(lost);
+    },
+  );
 });
