@@ -55,19 +55,7 @@ func TestTheActionsWhoseConditionOutlastsAFight(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var got []string
-	for key := range content.c.monsters {
-		plan, ok := content.MonsterPlan(key)
-		if !ok {
-			continue
-		}
-		for _, a := range plan.Actions {
-			if a.Save != nil && a.Save.ConditionKey != "" && a.Save.Outlasts() {
-				got = append(got, strings.TrimPrefix(a.Key, "monster:"))
-			}
-		}
-	}
-	slices.Sort(got)
+	got := outlastingActions(content)
 	want := []string{
 		"adult-brass-dragon#sleep-breath", "ancient-brass-dragon#sleep-breath", "cockatrice#bite", "couatl#bite", "death-dog#bite",
 		"drow#hand-crossbow", "dryad#fey-charm", "erinyes#longbow", "otyugh#bite", "pseudodragon#sting", "succubus-incubus#charm",
@@ -75,6 +63,15 @@ func TestTheActionsWhoseConditionOutlastsAFight(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("actions = %v, want %v", got, want)
+	}
+}
+
+// The end each of these texts gives, where another time or cure stands beside it.
+func TestTheTimeIsTheOneOfTheConditionGiven(t *testing.T) {
+	t.Parallel()
+	content, err := LoadSRD()
+	if err != nil {
+		t.Fatal(err)
 	}
 	for key, duration := range map[string]string{
 		// Restrained until the save of the next turn: the cure is the petrification's.
@@ -100,4 +97,18 @@ func TestTheActionsWhoseConditionOutlastsAFight(t *testing.T) {
 			t.Errorf("%s: duration = %q, want %q", key, a.Save.Duration, duration)
 		}
 	}
+}
+
+// outlastingActions are the actions whose failed save gives a condition that lasts past a fight, sorted.
+func outlastingActions(content *Content) (out []string) {
+	for key := range content.c.monsters {
+		plan, _ := content.MonsterPlan(key)
+		for _, a := range plan.Actions {
+			if a.Save != nil && a.Save.ConditionKey != "" && a.Save.Outlasts() {
+				out = append(out, strings.TrimPrefix(a.Key, "monster:"))
+			}
+		}
+	}
+	slices.Sort(out)
+	return out
 }

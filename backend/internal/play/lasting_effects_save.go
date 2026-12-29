@@ -628,10 +628,7 @@ func (s *Service) resolveEffectSave(ctx context.Context, c *combatTx, cs []playd
 	switch {
 	case saved && save.OnPass == "end":
 		r.EffectEnded = true
-		r.TextPt = def.NamePT + " acabou."
-		if def.NamePT == "" {
-			r.TextPt = "O efeito acabou."
-		}
+		r.TextPt = cmp.Or(def.NamePT, "O efeito") + " acabou."
 		return s.endAndRelease(ctx, c, cs, []playdb.CombatantState{st}, endSaved)
 	case !saved && save.OnFail != "":
 		next, ok := content.CombatEffect(save.OnFail)

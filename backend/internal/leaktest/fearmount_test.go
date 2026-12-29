@@ -60,7 +60,6 @@ func checkAFrightenedPairAndAHiddenSource(t *testing.T, afraid string) {
 		}
 	}()
 	rt.mountTorenOnTheWolf()
-	name := rt.combatantOf(rt.master, "EscondidoA").GetLabel()
 
 	// The same walk with no fear at all, and then the pair is put back.
 	offered := rt.moveOptionsOf(caio, "Lobo")
@@ -92,8 +91,21 @@ func checkAFrightenedPairAndAHiddenSource(t *testing.T, afraid string) {
 			t.Errorf("Caio reads the sources %v of a source he does not see", got)
 		}
 	}
+	rt.wantNoWordOf(t, afraid, walked, after)
+
+	// The positive control of the walk: once the goblin shows itself, the same walk is refused, naming it and who fears it.
+	rt.standAt("Lobo", 7, 9)
+	rt.setHidden(t, "EscondidoA", false)
+	_, err = rt.walkAnswer()
+	wantFearRefusal(t, err, rt.ids["EscondidoA"], rt.ids[afraid])
+}
+
+// wantNoWordOf asks that nothing Caio reads after the walk holds the hidden goblin's name or id.
+func (rt *rollsTable) wantNoWordOf(t *testing.T, afraid string, walked *playv1.MoveCombatantResponse, options proto.Message) {
+	t.Helper()
+	caio, name := rt.caio, rt.combatantOf(rt.master, "EscondidoA").GetLabel()
 	bodies := map[string]string{
-		"the walk": protojson.Format(walked), "the move options": protojson.Format(after), "the combat": protojson.Format(rt.encounterOf(caio)),
+		"the walk": protojson.Format(walked), "the move options": protojson.Format(options), "the combat": protojson.Format(rt.encounterOf(caio)),
 		"the log": protojson.Format(rt.logOf(caio)), "the options": protojson.Format(rt.optionsOf(caio, labelToren)),
 	}
 	if afraid == labelToren {
@@ -110,12 +122,6 @@ func checkAFrightenedPairAndAHiddenSource(t *testing.T, afraid string) {
 			}
 		}
 	}
-
-	// The positive control of the walk: once the goblin shows itself, the same walk is refused, naming it and who fears it.
-	rt.standAt("Lobo", 7, 9)
-	rt.setHidden(t, "EscondidoA", false)
-	_, err = rt.walkAnswer()
-	wantFearRefusal(t, err, rt.ids["EscondidoA"], rt.ids[afraid])
 }
 
 // wantFearRefusal asks the refusal of a walk nearer to a source of fear that the player sees.

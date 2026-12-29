@@ -375,44 +375,6 @@ func (s *Service) dropSameSpell(ctx context.Context, c *combatTx, cs []playdb.Co
 	return s.endEffectRows(ctx, c, cs, old, endReplaced)
 }
 
-// refreshCombatants works out again what the effects leave on each combatant: the
-// conditions (the ones set by hand stay, the effects' come and go), the armor class, the
-// speed, and whether it can act and move; and the exhaustion it carries (a character's is
-// its vitals').
-func (s *Service) refreshCombatants(ctx context.Context, c *combatTx, ids ...string) error {
-	var players []string // the characters whose base armor class is worked out again
-	var cs []playdb.Combatant
-	var rows []playdb.CombatantState
-	seen := -1 // how many effects had ended at the last read
-	for _, id := range ids {
-		if seen != len(c.endedEffects) { // the end of an earlier one's effects changes them
-			var err error
-			seen = len(c.endedEffects)
-			if cs, err = listCombatants(ctx, c); err != nil {
-				return err
-			}
-			if rows, err = c.q.ListLastingEffects(ctx, c.enc.ID); err != nil {
-				return fmt.Errorf("list the effects: %w", err)
-			}
-		}
-		i := slices.IndexFunc(cs, func(o playdb.Combatant) bool { return o.ID == id })
-		if i < 0 {
-			continue
-		}
-		wasProne := isProne(cs[i])
-		if err := s.refreshOne(ctx, c, cs, rows, i); err != nil {
-			return err
-		}
-		if !wasProne && isProne(cs[i]) { // a fall may move or dismount another one
-			seen = -1
-		}
-		if cs[i].Kind == kindPlayer {
-			players = append(players, cs[i].CharacterID)
-		}
-	}
-	return s.syncArmorBase(ctx, c, players...)
-}
-
 // effectState is what the effects leave on one combatant.
 type effectState struct {
 	conds, derived, own          []string
