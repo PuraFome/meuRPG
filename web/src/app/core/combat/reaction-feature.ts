@@ -36,24 +36,26 @@ function howFar(w: ReactionWindow): string {
   return feet === undefined ? '' : `a ${metersText(feet)}`;
 }
 
-/** "O Zumbi 1 chegou a 1,5 m de você." (the player's own words): "chegou perto de você" when there is no distance. */
+/**
+ * "O Zumbi 1 chegou a 1,5 m de você." (the player's own words). With no distance (without a map, RN-25) the creature "começou a
+ * vez junto de você", or "chegou perto de você".
+ */
 function leadText(w: ReactionWindow): string {
   const label = w.trigger?.actorLabel ?? '';
   const who = `${article(label) === 'a' ? 'A' : 'O'} ${label}`;
   const far = howFar(w);
   const did = whatItDid(w);
-  return far
-    ? `${who} ${did} ${far} de você.`
-    : `${who} ${did === 'chegou' ? 'chegou perto' : did} de você.`;
+  const near = did === 'chegou' ? 'chegou perto de' : 'começou a vez junto de';
+  return far ? `${who} ${did} ${far} de você.` : `${who} ${near} você.`;
 }
 
 /** What the master reads of the same moment, for his row: "o Hobgoblin começou a vez a 1,5 m de Pensantus". */
 export function featureWindowFact(w: ReactionWindow): string {
   const label = w.trigger?.actorLabel ?? '';
   const far = howFar(w);
-  return [`${article(label)} ${label}`, whatItDid(w), far, `de ${w.reactorLabel}`]
-    .filter(Boolean)
-    .join(' ');
+  const did = whatItDid(w);
+  const where = far ? `${far} de` : did === 'chegou' ? 'de' : 'junto de';
+  return `${article(label)} ${label} ${did} ${where} ${w.reactorLabel}`;
 }
 
 /** "Hobgoblin começou a vez": the subtitle of the master's group. */

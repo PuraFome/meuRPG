@@ -518,7 +518,7 @@ func (f *attackFlow) checkAttack(context.Context) error {
 	if why := f.attack.NotRolled(); why != "" {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New(why))
 	}
-	if f.attack.WholeAction() && f.sheet.Traits.ArmorUntrained { // no spells in armor without proficiency
+	if f.attack.WholeAction() && !f.attack.Added && f.sheet.Traits.ArmorUntrained { // no spells in armor without proficiency
 		return errArmorNotProficient()
 	}
 	if f.call.opportunity() && !reach.Opportunity(f.attack) {
@@ -569,7 +569,7 @@ func (f *attackFlow) spendLimit(ctx context.Context) error {
 
 // checkExtraAction checks the extra action Velocidade gives takes one weapon attack (SRD 5.1, Haste).
 func (f *attackFlow) checkExtraAction(ctx context.Context) error {
-	if f.attack.WholeAction() {
+	if f.attack.WholeAction() && !f.attack.Added {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_EXTRA_ACTION_UNAVAILABLE, "the extra action takes one weapon attack, not a spell")
 	}
 	return f.s.mustHaveExtraAction(ctx, f.c, f.attacker, "attack")
@@ -1021,8 +1021,8 @@ func (f *attackFlow) spendTurn(ctx context.Context, after *playdb.Combatant) err
 	return nil
 }
 
-// countAttack counts the attack of the Attack action. A cantrip is no attack of the Attack action, but its
-// beams are counted (Eldritch Blast), so a cast makes no more than its beams.
+// countAttack counts the attack of the Attack action. A line that takes the whole action (a cantrip, an added
+// attack) is none of them, but beams are counted (Eldritch Blast), so a cast makes no more than its beams.
 func (f *attackFlow) countAttack(ctx context.Context) error {
 	a := f.attacker
 	if !f.attack.WholeAction() || f.attack.Beams > 1 {

@@ -210,6 +210,38 @@ describe('NpcCard: the idempotency key follows the target', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('#roll-why')).toBeNull();
   });
 
+  it('says under the roll that a creature with no square on the map cannot attack', async () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [{ provide: CombatClient, useValue: fakeCombatClient({}) }],
+    });
+    const fixture = TestBed.createComponent(NpcCard);
+    const goblin = (placed: boolean) => combatant({ id: 'npc', label: 'Goblin', placed });
+    fixture.componentRef.setInput('campaignId', 'c');
+    fixture.componentRef.setInput('encounter', encounter({ combatants: [goblin(false)] }));
+    fixture.componentRef.setInput('state', {
+      apply: vi.fn(),
+      removals: () => [],
+      movedAwayText: () => '',
+      saves: () => [],
+      encounter: () => null,
+    } as unknown as CombatState);
+    fixture.componentRef.setInput('options', opts(['t1']));
+    const why = async (placed: boolean, theatre: boolean) => {
+      fixture.componentRef.setInput('subject', goblin(placed));
+      fixture.componentRef.setInput('theatre', theatre);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).querySelector('#roll-why')?.textContent?.trim();
+    };
+    expect(await why(false, false)).toBe(
+      'Sem quadrado no mapa. Coloque a criatura num quadrado para ela atacar.',
+    );
+    expect(await why(false, true)).toBeUndefined();
+    expect(await why(true, false)).toBeUndefined();
+  });
+
   it('names the healing that holds the next attack when only a healing is open', async () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({

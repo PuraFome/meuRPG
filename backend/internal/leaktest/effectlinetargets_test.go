@@ -615,7 +615,11 @@ func TestAnEffectLineLeavesOutATargetThatLeftTheCombat(t *testing.T) {
 		if !slices.Equal(got, want[name]) {
 			t.Errorf("%s reads the labels %v, want %v", name, got, want[name])
 		}
-		if _, reply := z.effectEntries(p); name != "master" && strings.Contains(reply, z.label["B"]) {
+		log := z.log(p)
+		if name == "caio" { // Caio sees B leave and reads the line of it; Ana, whom the fog hides B from, does not
+			log = takeOutLeft(t, name, log, z.label["B"])
+		}
+		if name != "master" && strings.Contains(jsonOf(log), z.label["B"]) {
 			t.Errorf("%s's reply holds the label of B", name)
 		}
 	}

@@ -635,7 +635,7 @@ func (s *Service) CreatureSheet(ctx context.Context, tx pgx.Tx, campaignID, crea
 			Key: a.Key, Name: name, Spell: a.Kind == "spell", ToHit: a.AttackBonus,
 			DiceCount: a.DamageDice.Count, DiceSides: a.DamageDice.Sides, DiceBonus: a.DamageDice.Bonus,
 			DamageType: a.DamageType, RangeFt: a.RangeFt, LongRangeFt: a.LongRangeFt, Melee: a.Melee, ReachFt: a.ReachFt,
-			Ability: string(a.Ability), Weapon: a.Kind == "weapon", Magical: a.Magical, Silvered: a.Silvered, Adamantine: a.Adamantine,
+			Ability: string(a.Ability), Weapon: a.Kind == "weapon", Magical: a.Magical, Silvered: a.Silvered, Adamantine: a.Adamantine, Added: a.Added, BonusTrait: a.BonusTrait,
 		})
 	}
 	for _, a := range d.StandardActions {

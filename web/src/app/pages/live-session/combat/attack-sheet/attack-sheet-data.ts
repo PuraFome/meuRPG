@@ -124,7 +124,8 @@ function economyOf(
     bonusAttacksLeft: bonusLeft === undefined ? undefined : bonusLeft + back,
     // Opened fresh, no beam left to fire is a new cast's full set.
     beamsLeft: paid ? (option?.beamsLeft ?? 0) + back : option?.beamsLeft || attack.beams,
-    attacksLeft: economy.attacksLeft + back,
+    // None after an attack that takes the whole action, whatever the turn had or a paid one counts back.
+    attacksLeft: option?.wholeAction ? 0 : economy.attacksLeft + back,
     attacksPerAction: economy.attacksPerAction,
   };
 }

@@ -29,6 +29,8 @@ interface Situation {
   readonly bonusUsed?: boolean;
   readonly attacks?: number;
   readonly resumed?: boolean;
+  /** The attack is one added beside the creature's Multiattack (`AttackOption.whole_action`). */
+  readonly wholeAction?: boolean;
   /** The server's refusal of the roll. */
   readonly refusal?: EncounterBlockedReason;
 }
@@ -48,7 +50,7 @@ function open(s: Situation = {}) {
     attacker: walker,
     options: {
       options: create(TurnOptionsSchema, {
-        attacks: [{ attack: { key: 'x#tiro', namePt: 'Tiro' } }],
+        attacks: [{ attack: { key: 'x#tiro', namePt: 'Tiro' }, wholeAction: !!s.wholeAction }],
         economy: { attacksLeft: attacks, attacksPerAction: attacks },
       }),
       attackTargets: [
@@ -167,6 +169,15 @@ describe('AttackSheet: what a commanded creature spent', () => {
       'nada mais foi gasto. O Canhão ainda tem 1 ataque nesta ação.',
     );
   });
+
+  it.each([false, true])(
+    'says only what was spent after an attack that takes the whole action (commanded %s)',
+    (commanded) => {
+      const done = open({ attacks: 2, commanded, wholeAction: true }).finish();
+      expect(done).toContain(commanded ? 'nada mais foi gasto.' : 'foi gasta no Canhão.');
+      expect(done).not.toContain('ainda tem');
+    },
+  );
 
   it('keeps what it said when it opened after the combat is read again', () => {
     const t = open();

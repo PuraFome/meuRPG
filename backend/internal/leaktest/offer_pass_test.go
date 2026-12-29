@@ -71,13 +71,14 @@ func TestARefusedOpportunityAnswerReadsAsAMoverThatLeftTheFight(t *testing.T) {
 	// The mover leaves on its own turn, which moves the turn on.
 	t.Run("the mover leaves the fight", func(t *testing.T) {
 		rt, _, _ := askedOffer(t)
+		name := rt.labelOfFighter(t, rt.ids["Esqueleto"])
 		must(rt.master.combat.RemoveCombatant(t.Context(), rq(&playv1.RemoveCombatantRequest{
 			CampaignId: rt.campaign, EncounterId: rt.encounter.GetId(), CombatantId: rt.ids["Esqueleto"], IdempotencyKey: newKey(),
 		})))
 		if len(rt.listHeld(rt.master)) != 0 {
 			t.Fatal("the question is still open after the mover left")
 		}
-		left = rt.playersRead(t, rt.encounter.GetId())
+		left = rt.playersRead(t, rt.encounter.GetId(), name)
 	})
 	if len(hidden) == 0 || len(left) == 0 {
 		t.Fatal("a reading is missing")

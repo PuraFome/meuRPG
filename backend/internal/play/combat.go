@@ -122,9 +122,6 @@ func (s *Service) endEncounter(ctx context.Context, c *combatTx, cs []playdb.Com
 	if err := s.settleEndedCombatants(ctx, c, cs); err != nil {
 		return err
 	}
-	if c.enc.MapID == nil {
-		return nil // the map was deleted: nothing to write back to
-	}
 	return s.moveTokensToTheirSquares(ctx, c, cs)
 }
 
@@ -176,16 +173,26 @@ func (s *Service) settleEndedCombatants(ctx context.Context, c *combatTx, cs []p
 	if err := s.discardReactions(ctx, c); err != nil {
 		return err
 	}
+	return s.giveBackHoldings(ctx, c, cs, nil)
+}
+
+// giveBackHoldings gives back what the running fight held of its combatants cs: of all of them when it ends, and of only
+// those of only when they leave it while it goes on (RN-22).
+func (s *Service) giveBackHoldings(ctx context.Context, c *combatTx, cs, only []playdb.Combatant) error {
+	leaving := cs
+	if only != nil {
+		leaving = only
+	}
 	// The creatures keep the hit points they had when the fight ended (MR-037).
-	if err := s.writeBackCreatures(ctx, c, cs); err != nil {
+	if err := s.writeBackCreatures(ctx, c, leaving); err != nil {
 		return err
 	}
 	// A familiar's sight begun in the fight ends with it (MR-036).
-	if err := s.endCombatSights(ctx, c, cs); err != nil {
+	if err := s.endCombatSights(ctx, c, leaving); err != nil {
 		return err
 	}
 	// The temporary states that last a number of rounds end with the fight that counted them.
-	if err := s.endCombatStates(ctx, c, cs); err != nil {
+	if err := s.endCombatStates(ctx, c, leaving); err != nil {
 		return err
 	}
 	held, err := s.concentrationHolders(ctx, c)
@@ -193,22 +200,41 @@ func (s *Service) settleEndedCombatants(ctx context.Context, c *combatTx, cs []p
 		return err
 	}
 	// The effects on the characters go back to game time with the rounds they have left.
-	if err := s.effectsToCharacters(ctx, c, cs, nil); err != nil {
+	if err := s.effectsToCharacters(ctx, c, cs, only); err != nil {
 		return err
 	}
-	if err := s.resetCuttingWords(ctx, c, cs); err != nil {
+	if err := s.resetCuttingWords(ctx, c, leaving); err != nil {
 		return err
 	}
 	// The concentration the combatants carried goes back to the casts (casting_combat.go).
-	if err := s.endCarriedCasts(ctx, c, cs); err != nil {
+	if err := s.endCarriedCasts(ctx, c, cs, only); err != nil {
 		return err
 	}
-	return s.keepConcentrations(ctx, c, cs, held) // the ones cast in the fight go on after it (casting_outlast.go)
+	return s.keepConcentrations(ctx, c, cs, only, held) // the ones cast in the fight go on after it (casting_outlast.go)
+}
+
+// leaveFight gives a player's character that leaves a running fight what the fight's end would give it (RN-22), and
+// leaves its token, and its creatures', where they stood. Any other leaver, and a fight in setup, gives back the effects.
+func (s *Service) leaveFight(ctx context.Context, c *combatTx, cs, gone []playdb.Combatant, who playdb.Combatant) error {
+	only := []playdb.Combatant{who}
+	if c.enc.Status != statusActive || who.Kind != kindPlayer {
+		return s.effectRowsToCharacters(ctx, c, cs, only)
+	}
+	if err := s.endFrenziedRages(ctx, c, only); err != nil {
+		return err
+	}
+	if err := s.giveBackHoldings(ctx, c, cs, only); err != nil {
+		return err
+	}
+	return s.moveTokensToTheirSquares(ctx, c, gone)
 }
 
 // moveTokensToTheirSquares moves the tokens of the player characters, and of the creatures
 // that have one, to where they stand.
 func (s *Service) moveTokensToTheirSquares(ctx context.Context, c *combatTx, cs []playdb.Combatant) error {
+	if c.enc.MapID == nil {
+		return nil // no map, or it was deleted: nothing to write back to
+	}
 	grid := link.Grid{Columns: c.enc.GridColumns, Rows: c.enc.GridRows}
 	var positions []link.TokenPosition
 	for _, cb := range cs {

@@ -303,7 +303,7 @@ func (x *deriver) cantripAttack(key string) {
 	}
 	switch {
 	case s.AttackType != "":
-		a.AttackBonus = sc.AttackBonus
+		a.AttackBonus, a.SpellAttackType = sc.AttackBonus, s.AttackType
 		// A `range.spell.<spell>` modifier may set the range of the spell and a
 		// ranged_attack effect may multiply it (a range in feet only: feet gives 0
 		// for touch and self).

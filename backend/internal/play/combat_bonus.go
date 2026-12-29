@@ -22,7 +22,7 @@ const flurryOfBlows = combat.FlurryOfBlowsKey
 
 // traitsOf is what the bonus action rules read of a sheet attack.
 func traitsOf(a link.Attack) combat.AttackTraits {
-	return combat.AttackTraits{Spell: a.WholeAction(), Melee: a.Melee, Light: a.Light, Unarmed: a.Unarmed, MartialArts: a.MartialArts}
+	return combat.AttackTraits{Spell: a.WholeAction(), Melee: a.Melee, Light: a.Light, Unarmed: a.Unarmed, MartialArts: a.MartialArts, Trait: a.BonusTrait}
 }
 
 // lastAttack is the sheet attack the combatant made last with its action this
@@ -46,7 +46,7 @@ func lastAttack(sheet link.Sheet, c playdb.Combatant) (link.Attack, bool) {
 // action when the action is free; the next attack of the Attack action when
 // Extra Attack leaves one; the next beam of the cantrip the action cast; and
 // otherwise the bonus action, when a bonus action attack rule lets it (Flurry
-// of Blows, the Berserker's Frenzy, Martial Arts, Two-Weapon Fighting). frenzy says a
+// of Blows, the Berserker's Frenzy, a stat block's trait, Martial Arts, Two-Weapon Fighting). frenzy says a
 // frenzied rage that began in an earlier turn is on. It returns the rule that made
 // it a bonus action attack, or the error that says why it cannot be made.
 func attackEconomy(attacker playdb.Combatant, sheet link.Sheet, attack link.Attack, frenzy bool) (combat.BonusKind, error) {
@@ -55,7 +55,7 @@ func attackEconomy(attacker playdb.Combatant, sheet link.Sheet, attack link.Atta
 		return spellAttackEconomy(attacker, attack, last, hasLast)
 	}
 	perAction := max(sheet.AttacksPerAction, 1)
-	castCantrip := hasLast && last.WholeAction() // the action went to a cantrip: no Attack action attacks left
+	castCantrip := hasLast && last.WholeAction() // a whole action (cantrip, added attack): no attacks left
 	turn := turnOfAttacks(attacker, sheet.AttacksReplaced)
 	if !castCantrip && combat.AttacksLeft(perAction, turn) > 0 {
 		return combat.BonusNone, nil
@@ -91,7 +91,7 @@ func errActionUsed() error {
 	return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ACTION_USED, "the action of this turn is used")
 }
 
-// spellAttackEconomy is what a cantrip attack costs: the whole action, whatever the Attack
+// spellAttackEconomy is what a cantrip or an added attack costs: the whole action, whatever the Attack
 // action did; the beams of one cast (Eldritch Blast) are the exception.
 func spellAttackEconomy(attacker playdb.Combatant, attack, last link.Attack, hasLast bool) (combat.BonusKind, error) {
 	switch {

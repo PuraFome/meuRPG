@@ -297,7 +297,7 @@ func (s *Service) finishStart(ctx context.Context, m authz.Membership, res comba
 	})
 }
 
-// tellCombatMap says to read the combat's map again, at its start and at its end: the tokens a player has on it differ.
+// tellCombatMap says to read the combat's map again, at its start, at its end and when a player's character leaves it: the tokens a player has on it differ.
 func (s *Service) tellCombatMap(campaignID string, mapID *string) {
 	if mapID != nil {
 		s.tellMembers(campaignID, true, &playv1.WatchGameSessionResponse{Event: &playv1.WatchGameSessionResponse_MapChanged_{

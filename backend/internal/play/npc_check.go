@@ -17,6 +17,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	maplink "github.com/PuraFome/meuRPG/backend/internal/maps/link"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/cutting"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
@@ -146,19 +147,18 @@ func (s *Service) RollNpcCheck(ctx context.Context, req *connect.Request[playv1.
 	}
 	var out npcCheckOut
 	call.out = &out
-	for try := 1; ; try++ {
+	err = db.RetryStale(ctx, s.staleFor, errSightStale, func() (err error) {
 		// The sight is read before the transaction opens, never inside it (the maps module reads through the pool).
 		if call.mapID, call.sight, err = s.npcCheckSight(ctx, m.CampaignID); err != nil {
-			return nil, err
+			return err
 		}
-		err = s.txOpen(ctx, m.CampaignID, func(tx pgx.Tx, h *hints, session playdb.GameSession) error {
+		return s.txOpen(ctx, m.CampaignID, func(tx pgx.Tx, h *hints, session playdb.GameSession) error {
 			out = npcCheckOut{}
 			return call.run(ctx, tx, h, session)
 		})
-		if errors.Is(err, errSightStale) && try < maxSightTries {
-			continue
-		}
-		break
+	})
+	if errors.Is(err, errSightStale) {
+		return nil, connect.NewError(connect.CodeAborted, errors.New("the session keeps changing: try again"))
 	}
 	if err != nil {
 		return nil, s.dbError(ctx, "roll an NPC's check", err)

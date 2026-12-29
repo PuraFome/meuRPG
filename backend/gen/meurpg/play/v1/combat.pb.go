@@ -747,7 +747,7 @@ const (
 	// MoveCombatant: another combatant stands on the square. CastSpell and PreviewSpellArea of a sphere that takes a free
 	// square (Flaming Sphere): a creature the caster's player sees holds it (`combatant_ids`).
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SQUARE_OCCUPIED EncounterBlockedReason = 13
-	// RemoveCombatant: a player's combatant cannot leave an ACTIVE combat.
+	// No longer sent: a player's combatant may leave an ACTIVE combat (RemoveCombatant).
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_PLAYER_IN_COMBAT EncounterBlockedReason = 14
 	// RollAttack, TakeAction: the action of this turn is already used.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ACTION_USED EncounterBlockedReason = 15
@@ -927,8 +927,9 @@ const (
 	// MoveCombatant with `place`: the map has no free square a creature can stand
 	// on, so the server found none to place the combatant on.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NO_FREE_SQUARE EncounterBlockedReason = 70
-	// MoveCombatant, RollAttack, CastSpell, TakeAction, EndTurn: a damage to a
-	// concentrating combatant waits for its Constitution save (a reaction window of
+	// MoveCombatant, RollAttack, CastSpell, TakeAction, EndTurn, RollDamage,
+	// ApplyPendingDamage: a damage to a concentrating combatant waits for its
+	// Constitution save (a reaction window of
 	// kind CONCENTRATION_SAVE is open). The screen reads Encounter.reaction_wait.
 	// (REACTION_PENDING, 24, is the same wait for any other reaction window.)
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CONCENTRATION_SAVE_PENDING EncounterBlockedReason = 71
@@ -3531,6 +3532,10 @@ const (
 	// A player's character came into a combat that was running ("Brisa entrou no combate"): the actor alone. Everybody reads it,
 	// the table screen too, since a player's character is never hidden.
 	CombatLogKind_COMBAT_LOG_KIND_COMBATANT_JOINED CombatLogKind = 122
+	// The master took a combatant out of a running combat ("Toren saiu do combate"): actor_label alone, since the combatant is gone.
+	// Everybody reads it of a player's character, and of a creature the players see; a creature the master keeps hidden gives
+	// only him the line, and on a map with the fog of war a player who did not see it gets none.
+	CombatLogKind_COMBAT_LOG_KIND_COMBATANT_LEFT CombatLogKind = 123
 )
 
 // Enum value maps for CombatLogKind.
@@ -3585,6 +3590,7 @@ var (
 		117: "COMBAT_LOG_KIND_FAVOR_REFUNDED",
 		118: "COMBAT_LOG_KIND_FAVOR_PASS_ANSWERED",
 		122: "COMBAT_LOG_KIND_COMBATANT_JOINED",
+		123: "COMBAT_LOG_KIND_COMBATANT_LEFT",
 	}
 	CombatLogKind_value = map[string]int32{
 		"COMBAT_LOG_KIND_UNSPECIFIED":             0,
@@ -3636,6 +3642,7 @@ var (
 		"COMBAT_LOG_KIND_FAVOR_REFUNDED":          117,
 		"COMBAT_LOG_KIND_FAVOR_PASS_ANSWERED":     118,
 		"COMBAT_LOG_KIND_COMBATANT_JOINED":        122,
+		"COMBAT_LOG_KIND_COMBATANT_LEFT":          123,
 	}
 )
 
@@ -4202,7 +4209,7 @@ const (
 	// turn within the reach, or moved to within it, and the owner may use the feature on it now, or not use it. The window
 	// is the owner's player's, the master's for a hidden creature (the player reads nothing). The reactor and the
 	// master read, in `trigger`, who it was (`actor_id`, `actor_label`), the feature (`action_key`, `action_name_pt`),
-	// the `distance_ft` and what happened (`feature_trigger`). AnswerReaction USE runs the feature as a reaction on that
+	// the `distance_ft` (none in a combat without a map) and what happened (`feature_trigger`). AnswerReaction USE runs the feature as a reaction on that
 	// creature (or on `creature_ids`, which the feature's own targets check); PASS leaves everything unspent.
 	ReactionKind_REACTION_KIND_FEATURE ReactionKind = 21
 )
@@ -15876,9 +15883,9 @@ type TargetInReach struct {
 	Untargetable bool `protobuf:"varint,8,opt,name=untargetable,proto3" json:"untargetable,omitempty"`
 	// The mode the attack rolls with against this target, worked out by the server
 	// (SRD 5.1, "Advantage and Disadvantage"), and the circumstances behind it as the
-	// caller may read them: a source that rests on something the master hides is
-	// counted in the mode and not listed (RN-10). NORMAL when the combat has no
-	// circumstance, never UNSPECIFIED.
+	// caller may read them: a source that rests on something hidden from the caller
+	// counts in the mode, left out or unnamed as "Outra fonte" (RN-10). NORMAL when
+	// the combat has no circumstance, never UNSPECIFIED.
 	RollMode RollMode           `protobuf:"varint,9,opt,name=roll_mode,json=rollMode,proto3,enum=meurpg.play.v1.RollMode" json:"roll_mode,omitempty"`
 	Sources  []*AdvantageSource `protobuf:"bytes,10,rep,name=sources,proto3" json:"sources,omitempty"`
 	// A hit on this target is a critical hit: it is paralyzed or unconscious and the
@@ -26267,8 +26274,9 @@ type CombatLogEffect struct {
 	// EXHAUSTION: the level now, and the level before.
 	ExhaustionLevel  int32 `protobuf:"varint,12,opt,name=exhaustion_level,json=exhaustionLevel,proto3" json:"exhaustion_level,omitempty"`
 	ExhaustionBefore int32 `protobuf:"varint,13,opt,name=exhaustion_before,json=exhaustionBefore,proto3" json:"exhaustion_before,omitempty"`
-	// ENDED: why ("duration", "ended_by_master", "concentration", "saved", "caster_left", "damage",
-	// "cured", and "left_area" when the creature left the area that held it).
+	// ENDED: why ("duration", "ended_by_master", "concentration", "saved", "left" (its caster, or its target, left the
+	// combat), "damage", "cured", and "left_area" when the creature left the area that held it, or the area went with its
+	// caster).
 	// EXHAUSTION: "frenzy" when the level came from the end of a Berserker's frenzied rage.
 	// DAMAGE: what caught the creature; "moved" for the damage a mark fires when its bearer moves.
 	Reason string `protobuf:"bytes,14,opt,name=reason,proto3" json:"reason,omitempty"`
@@ -37250,7 +37258,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x1aDEATH_SAVE_OUTCOME_SUCCESS\x10\x01\x12\x1e\n" +
 	"\x1aDEATH_SAVE_OUTCOME_FAILURE\x10\x02\x12'\n" +
 	"#DEATH_SAVE_OUTCOME_CRITICAL_FAILURE\x10\x03\x12\x1e\n" +
-	"\x1aDEATH_SAVE_OUTCOME_REVIVED\x10\x04*\xb8\r\n" +
+	"\x1aDEATH_SAVE_OUTCOME_REVIVED\x10\x04*\xdc\r\n" +
 	"\rCombatLogKind\x12\x1f\n" +
 	"\x1bCOMBAT_LOG_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18COMBAT_LOG_KIND_RESOURCE\x10Z\x12 \n" +
@@ -37301,7 +37309,8 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x1cCOMBAT_LOG_KIND_FAVOR_PASSED\x10t\x12\"\n" +
 	"\x1eCOMBAT_LOG_KIND_FAVOR_REFUNDED\x10u\x12'\n" +
 	"#COMBAT_LOG_KIND_FAVOR_PASS_ANSWERED\x10v\x12$\n" +
-	" COMBAT_LOG_KIND_COMBATANT_JOINED\x10z*\xb4\x02\n" +
+	" COMBAT_LOG_KIND_COMBATANT_JOINED\x10z\x12\"\n" +
+	"\x1eCOMBAT_LOG_KIND_COMBATANT_LEFT\x10{*\xb4\x02\n" +
 	"\x12WildShapeEndReason\x12%\n" +
 	"!WILD_SHAPE_END_REASON_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aWILD_SHAPE_END_REASON_LEFT\x10\x01\x12 \n" +

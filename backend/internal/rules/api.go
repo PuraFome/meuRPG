@@ -1002,15 +1002,6 @@ func (s AbilityScore) ownAndCeiling() (own, ceiling int) {
 	return s.OwnScore, max(s.ceiling, MaxNormalScore)
 }
 
-// itemLift is what a worn item's score lifts the ability over the character's own
-// score: 0 with no item, or with one that is not higher.
-func (s AbilityScore) itemLift() int {
-	if s.ItemScore == 0 {
-		return 0
-	}
-	return max(0, s.ItemScore-s.OwnScore)
-}
-
 // SavingThrow is one saving throw on the sheet.
 type SavingThrow struct {
 	Ability    Ability
@@ -1177,9 +1168,16 @@ type Attack struct {
 	// Key is the weapon or spell key; Name is the SRD's English name and
 	// NamePT ours.
 	Key, Name, NamePT string
+	// Added says it is an attack a table creature adds beside its base's: it takes the whole action (WholeAction).
+	Added bool `json:",omitempty"`
+	// BonusTrait says a trait of the stat block lets the creature make this attack as its bonus action once the action
+	// is spent (Rampage, Pounce, Trampling Charge).
+	BonusTrait bool `json:",omitempty"`
 	// Kind is "weapon" or "spell".
 	Kind    string
 	Ability Ability
+	// SpellAttackType is "melee" or "ranged" on the line of a spell that makes an attack roll, "" on any other.
+	SpellAttackType string `json:",omitempty"`
 	// CastSpellKey and WeaponKey are set on the line of a cantrip made with a weapon: the spell's key and the
 	// weapon line's. The line is the weapon's (Kind "weapon") with the key "<spell>@<weapon>"; CastAddsPT says
 	// in Portuguese what the spell adds at the character's level and CantripAdds holds the same for the combat.

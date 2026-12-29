@@ -89,3 +89,19 @@ func TestAnOutlinedInvisibleAttackerIsSeenByTheFoeBesideIt(t *testing.T) {
 		}
 	}
 }
+
+// A player's character at 0 hit points is incapacitated: it spoils no shot (#1954).
+func TestAFallenCharacterBesideTheShooterSpoilsNoShot(t *testing.T) {
+	t.Parallel()
+	for _, down := range []bool{false, true} {
+		attacker, foe := combatantAt("a", kindNPC, 0, 0), combatantAt("f", kindPlayer, 1, 0)
+		attacker.Side, foe.Side = "enemy", "party"
+		f := modeFacts{cs: []playdb.Combatant{attacker, foe}}
+		if down {
+			f.down = []string{foe.ID}
+		}
+		if got := f.hostileNear(attacker, nil); got == down {
+			t.Errorf("down %v: hostileNear = %v, want %v", down, got, !down)
+		}
+	}
+}

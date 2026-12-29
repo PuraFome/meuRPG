@@ -33,6 +33,7 @@ import { featShotScale } from './feat-options-support';
 import { beamCasterTable, beamListTable, beamRow, castZoneRPC, enterZoneRPC, expectOnMap, expectWallCalculated, moreZonesTable, nextStep, openWallSheet, openZoneMenu, sphereTable, tapWallSquare, WALL_SPELL, wallTable, zoneAction, zoneBadges, zoneCard, zoneLayer, zoneListTable, zoneOf, zoneTable, zonesPanel } from './zones-support';
 import { bardTable, cuttingBardDies, passWindow, setCuttingWords, type BardTable } from './cutting-words-support';
 import { openCombatPanel, openOrderRow, openTurn } from './combat-layout';
+import { playRPC, rollDamageRPC } from './offturn-damage-support';
 import { waitForEncounterRevision } from './revision-support';
 import { expectScreenPasses, open, sizeOf } from './a11y-support';
 import { createSheetRPC, emptyTable } from './table-sheet-support';
@@ -190,17 +191,37 @@ async function scanCastingScreens(browser: Browser, colorScheme: 'light' | 'dark
     await card2.getByRole('button', { name: 'Aplicar outro valor' }).click();
     await expectScreenPasses(m, `Aplicar outro valor ${where}`);
     await card2.getByLabel('Dano a aplicar').fill('1');
+    // A second hit of the captain's, with its damage rolled, waits while the first one goes in.
+    const enc3 = await getEncounterRPC(m, campaignId);
+    const second = await playRPC<{ pendingDamage: { id: string } }>(m, 'RollAttack', {
+      campaignId,
+      encounterId: enc3.id,
+      attackerId: enc3.combatants.find((c) => c.label === 'Capitão Goblin')!.id,
+      attackKey: 'equipment:scimitar',
+      targetId: enc3.combatants.find((c) => c.label === 'Pensantus')!.id,
+      d20Face: 20,
+      confirmedRules: ['MASTER_RULE_ACTION_USED'],
+      idempotencyKey: crypto.randomUUID(),
+    });
+    await rollDamageRPC(m, campaignId, enc3.id, second.pendingDamage.id);
+    const waiting = card2.getByRole('button', { name: /^Aplicar \d+ de dano$/ });
+    await expect(waiting).toHaveCount(2);
     await card2.getByRole('button', { name: 'Aplicar 1 de dano' }).click();
     await expect(card2.getByText(/1 de dano aplicado/).first()).toBeVisible();
     // The damage on a concentrating character asks its owner for the save (PM-04): the prompt, the master's card, the result.
     const save = p.getByRole('alertdialog', { name: 'Concentração em risco: teste de resistência de Constituição contra CD 10' });
     await expect(save).toBeVisible();
     await expectScreenPasses(p, `Concentração em risco, o aviso ${where}`);
-    await expectScreenPasses(m, `Concentração em risco, o cartão do mestre ${where}`);
+    await expect(waiting).toBeDisabled();
+    await expect(waiting).toHaveAccessibleDescription(/\S/);
+    await expectScreenPasses(m, `Concentração em risco, o cartão do mestre com um dano que espera ${where}`);
     await save.getByRole('button', { name: 'Rolar no app' }).click();
     await expect(save.getByRole('button', { name: 'Fechar' })).toBeVisible();
     await expectScreenPasses(p, `Concentração em risco, o resultado ${where}`);
     await save.getByRole('button', { name: 'Fechar' }).click();
+    await expect(waiting).toBeEnabled();
+    await card2.getByRole('button', { name: 'Não aplicar' }).click();
+    await card2.getByRole('button', { name: 'Descartar' }).click();
 
     // The fallen, first stable: three successes.
     await adjustVitalsRPC(m, campaignId, table.characterId, { hitPointsCurrent: 0 });

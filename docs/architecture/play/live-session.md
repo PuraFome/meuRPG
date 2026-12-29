@@ -294,7 +294,7 @@ What the stored event does not keep is not recovered:
 - a public cast change, because the spell level is not kept;
 - a reaction window that closed, because the combat the retry reads already shows it closed.
 - the combat of an in-combat `ReviveCharacter`: its repeat tells the revival and the vitals, and not the combat, because the stored event keeps no encounter id.
-- the `map_changed` hint of `EndEncounter`: its repeat tells the combat, the log and the vitals again, and not the map.
+- the `map_changed` hint of `EndEncounter`, and of `RemoveCombatant` for a player's character: a repeat tells the combat, the log and the vitals again, and not the map.
 
 The hints `AnswerReaction` tells from its handler after the write (`encounter_changed`, `combat_log_changed`, the answer's vitals) do not go through the collector; `finish` numbers them.
 A repeat of it sends the generic combat and log hints and the forced moves from the stored event (`publishRetried`), with the vitals coming from the replay's step for the combat's players.

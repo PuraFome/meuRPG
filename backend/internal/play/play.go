@@ -39,6 +39,7 @@ import (
 
 	"github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1/playv1connect"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/nostore"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/ratelimit"
@@ -182,6 +183,8 @@ type Service struct {
 	fog       FogSource
 	traps     TrapBook
 	puzzles   puzzleDeps // the puzzles' maps seam and seed source (puzzles.go)
+	// staleFor is how long a write whose sight went stale keeps reading it again; a test shortens it.
+	staleFor time.Duration
 	// afterSightRead is a test hook: it runs between the moment a change reads the
 	// sight and the moment it opens its transaction.
 	afterSightRead func(encounterID string)
@@ -292,6 +295,7 @@ func New(cfg Config) (*Service, error) {
 		roller:     cfg.Roller,
 		logger:     cfg.Logger,
 		now:        cfg.Now,
+		staleFor:   db.StaleBound,
 		hub:        live.New(cfg.Live.Buffer),
 		live:       cfg.Live,
 		d20Rerolls: cfg.D20Rerolls,
