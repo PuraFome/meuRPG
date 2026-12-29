@@ -58,6 +58,8 @@ interface Opts {
   master?: boolean;
   /** A combat without a map: the targets carry what each distance gives. */
   theatre?: boolean;
+  /** The turn's options are being read. */
+  reading?: boolean;
 }
 
 /** The server's refusal of a ray's dice, word for word (`d20With`, backend/internal/play/combat_advantage.go; the ray it
@@ -122,6 +124,7 @@ async function open(opts: Opts = {}) {
     preference: DicePreference.APP,
     master: opts.master,
     theatre: opts.theatre,
+    reading: () => !!opts.reading,
     state: {
       encounter: combat,
       apply: vi.fn(),
@@ -665,5 +668,14 @@ describe('CastSheet: the master hands out rays past the number of the slot', () 
     expect(s.text()).toContain('Alvos demais para este espaço: no máximo 3');
     expect(s.text()).not.toContain('raios distribuídos');
     expect(s.text()).not.toContain('Distribua todos os raios');
+  });
+
+  it('describes the button that rolls the rays in the app by the reading line', async () => {
+    const { el, give } = await open({ diceMode: DiceMode.PLAYERS_CHOOSE, reading: true });
+    await give('Goblin', 3);
+    const app = [...el.querySelectorAll('app-cast-rays button')].find((b) =>
+      b.textContent!.includes('no app'),
+    )!;
+    expect(app.getAttribute('aria-describedby')).toContain('cast-reading');
   });
 });

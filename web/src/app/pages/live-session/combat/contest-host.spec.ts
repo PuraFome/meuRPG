@@ -63,7 +63,12 @@ interface Opened {
 }
 
 function setup(
-  over: { master?: boolean; options?: GetTurnOptionsResponse | null; revision?: number } = {},
+  over: {
+    master?: boolean;
+    options?: GetTurnOptionsResponse | null;
+    revision?: number;
+    target?: ConstructorParameters<typeof ContestHost>[0]['target'];
+  } = {},
 ) {
   const api = new FakeContestClient();
   const opened: Opened[] = [];
@@ -103,6 +108,7 @@ function setup(
         optionsSettling: () => false,
       },
       state: () => state,
+      target: over.target,
       diceMode: () => DiceMode.PLAYERS_CHOOSE,
       preference: () => DicePreference.APP,
     });
@@ -194,6 +200,30 @@ describe('ContestHost', () => {
     s.closes[1].complete();
     await s.read(s.api.stateResponse, 4);
     expect(s.opened).toHaveLength(2);
+  });
+
+  it('names a creature on the map as the combat has it now', async () => {
+    let labelOf: (id: string) => string = () => '';
+    const flow = {
+      contest: (...args: unknown[]) => {
+        labelOf = args[3] as (id: string) => string;
+        return true;
+      },
+    };
+    const s = setup({
+      target: () => flow as never,
+      options: create(GetTurnOptionsResponseSchema, {
+        contestAttackOptions: [
+          create(ContestAttackOptionSchema, {
+            kind: ContestAttackOptionKind.GRAPPLE,
+            enabled: true,
+          }),
+        ],
+      }),
+    });
+    s.host.openAttack(ContestAttackOptionKind.GRAPPLE);
+    s.enc.set(encounter({ combatants: [toren, combatant({ id: 'n', label: 'Ogro' })] }));
+    expect(labelOf('n')).toBe('Ogro');
   });
 
   it('does not bring the sheet back when it was closed on the result', async () => {

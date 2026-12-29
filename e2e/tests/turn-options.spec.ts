@@ -173,3 +173,39 @@ for (const width of [390, 1280]) {
     }
   });
 }
+
+for (const width of [390, 1280]) {
+  test(`com o alvo tocado no mapa, a leitura das opções não troca nem move os botões da escolha em ${width} px`, { tag: ['@MR-012', '@RNF-07'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    const { m, p, campaignId, encounter, done } = await turnTable(browser, `Escolha parada ${width}`, FACES);
+    try {
+      await p.setViewportSize({ width, height: 844 });
+      await openSessionPage(p, campaignId);
+      await openActionTab(p, 'Ataques');
+      await p.getByRole('button', { name: 'Atacar com Adaga' }).click();
+      await p.getByRole('button', { name: /^Escolher Goblin 1/ }).click();
+      const bar = p.getByRole('region', { name: 'Escolha do alvo' });
+      const confirm = bar.getByRole('button', { name: 'Confirmar' });
+      await expect(confirm).toBeEnabled();
+      const places = () =>
+        bar.getByRole('button').evaluateAll((all) =>
+          all.map((el) => {
+            const box = el.getBoundingClientRect();
+            return [el.textContent, Math.round(box.top - all[0].closest('section')!.getBoundingClientRect().top), Math.round(box.left), Math.round(box.height)];
+          }),
+        );
+      const before = await places();
+      const release = await holdOptions(p);
+      const id = encounter.combatants.find((c) => c.label === 'Goblin 2')!.id;
+      await Promise.all([p.waitForRequest(OPTIONS), combatRPC(m, 'MoveCombatant', { campaignId, encounterId: encounter.id, combatantId: id, col: 15, row: 10 })]);
+      await expect(bar).toContainText(READING);
+      await expect(confirm).toHaveAttribute('aria-disabled', 'true');
+      expect(await places()).toEqual(before);
+      release();
+      await expect(confirm).toBeEnabled();
+      expect(await places()).toEqual(before);
+    } finally {
+      await done();
+    }
+  });
+}

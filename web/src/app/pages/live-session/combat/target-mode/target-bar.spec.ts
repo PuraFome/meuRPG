@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
@@ -128,5 +129,128 @@ describe('TargetBar on a laptop, past a rule', () => {
     fixture.detectChanges();
     expect(el.querySelector('.head__hint')?.textContent).toContain('Goblin 2: fora de alcance');
     expect(el.querySelector('.head__gavel')).not.toBeNull();
+  });
+});
+
+/** A bar over options that the test can read again and change. */
+async function follow(variant: 'bar' | 'card') {
+  const reading = signal(false);
+  const rows = signal([
+    { id: 'g1', label: 'Goblin 1', reason: '', note: '' },
+    { id: 'g2', label: 'Goblin 2', reason: '', note: '' },
+    { id: 'g3', label: 'Goblin 3', reason: 'longe demais', note: '' },
+  ]);
+  const mode = new TargetMode((run) => run());
+  const action = (key: string) => ({
+    key,
+    origin: null,
+    open: vi.fn(),
+    reading: () => reading(),
+    live: () => ({
+      name: 'Raio de Fogo',
+      rows: rows(),
+      rule: { kind: 'single' as const, max: 1, min: 1 },
+      detail: '+5 para acertar',
+      foe: true,
+    }),
+  });
+  mode.begin(action('spell:fire-bolt'));
+  const fixture = TestBed.createComponent(TargetBar);
+  fixture.componentRef.setInput('mode', mode);
+  fixture.componentRef.setInput('variant', variant);
+  const el = fixture.nativeElement as HTMLElement;
+  document.body.append(el);
+  const draw = () => settle(fixture, 2);
+  await draw();
+  const button = (name: string) =>
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.trim().endsWith(name));
+  const names = () => [...el.querySelectorAll('button')].map((b) => b.textContent?.trim());
+  const heading = () => el.querySelector('.head__title');
+  const hint = () => el.querySelector('.head__words')!.textContent!.trim();
+  return { el, mode, action, reading, rows, draw, button, names, heading, hint };
+}
+
+describe('TargetBar while the options are read', () => {
+  for (const variant of ['bar', 'card'] as const) {
+    it(`keeps its buttons, and the focus on Confirmar, through a read (${variant})`, async () => {
+      const t = await follow(variant);
+      t.mode.tap('g1');
+      await t.draw();
+      const confirm = t.button('Confirmar')!;
+      const before = t.names();
+      confirm.focus();
+      t.reading.set(true);
+      await t.draw();
+      expect(t.names()).toEqual(before);
+      expect(t.button('Confirmar')).toBe(confirm);
+      expect(confirm.getAttribute('aria-disabled')).toBe('true');
+      expect(document.activeElement).toBe(confirm);
+      t.reading.set(false);
+      await t.draw();
+      expect(t.button('Confirmar')).toBe(confirm);
+      expect(confirm.getAttribute('aria-disabled')).not.toBe('true');
+      expect(document.activeElement).toBe(confirm);
+      t.el.remove();
+    });
+  }
+
+  it('has one status region, which says that it is reading', async () => {
+    const t = await follow('bar');
+    t.reading.set(true);
+    await t.draw();
+    const status = t.el.querySelectorAll('[role="status"]');
+    expect(status).toHaveLength(1);
+    expect(status[0].textContent).toContain('Lendo as suas opções…');
+    t.el.remove();
+  });
+
+  it('takes the focus to the heading when the button that had it goes', async () => {
+    const t = await follow('card');
+    t.mode.tap('g1');
+    await t.draw();
+    t.button('Confirmar')!.focus();
+    t.rows.set(t.rows().filter((r) => r.id !== 'g1'));
+    await t.draw();
+    expect(document.activeElement).toBe(t.heading());
+    t.el.remove();
+  });
+
+  it('gives the heading the focus when another action is chosen, never for an answer', async () => {
+    const t = await follow('card');
+    const cancel = t.button('Cancelar')!;
+    cancel.focus();
+    t.rows.set([...t.rows()]);
+    await t.draw();
+    expect(document.activeElement).toBe(cancel);
+    t.mode.begin(t.action('spell:ray-of-frost'));
+    await t.draw();
+    expect(document.activeElement).toBe(t.heading());
+    t.el.remove();
+  });
+
+  it('says why a dimmed creature cannot be picked after the sentence of a pick that went', async () => {
+    const t = await follow('bar');
+    t.mode.tap('g1');
+    t.rows.set(t.rows().filter((r) => r.id !== 'g1'));
+    await t.draw();
+    expect(t.hint()).toContain('O alvo escolhido não pode mais ser escolhido.');
+    t.mode.tap('g3');
+    await t.draw();
+    expect(t.hint()).toBe('Goblin 3: longe demais');
+    t.el.remove();
+  });
+
+  it('keeps the note through a read, and says it as the new rows do', async () => {
+    const t = await follow('bar');
+    t.mode.tap('g3');
+    await t.draw();
+    t.reading.set(true);
+    await t.draw();
+    expect(t.hint()).toBe('Goblin 3: longe demais');
+    t.rows.set(t.rows().map((r) => (r.id === 'g3' ? { ...r, reason: 'sem visão' } : r)));
+    t.reading.set(false);
+    await t.draw();
+    expect(t.hint()).toBe('Goblin 3: sem visão');
+    t.el.remove();
   });
 });

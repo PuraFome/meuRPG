@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { create } from '@bufbuild/protobuf';
@@ -268,5 +269,21 @@ describe('ContestSheet: the maneuver, and the rows of the targets', () => {
     );
     expect(el.querySelectorAll('input[type="radio"]')).toHaveLength(0);
     expect(textOf(el)).toContain('Não há ninguém ao alcance.');
+  });
+
+  it('goes back to "Só agarrar", saying so, when the maneuver picked can no longer be used', async () => {
+    const list = signal(option([maneuver({})]));
+    const { fixture, el } = setup(option([]), undefined, { attack: () => list() });
+    const settle = async () => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    el.querySelectorAll<HTMLInputElement>('input[name="contest-maneuver"]')[1].click();
+    await settle();
+    list.set(option([maneuver({ enabled: false })]));
+    await settle();
+    const radios = el.querySelectorAll<HTMLInputElement>('input[name="contest-maneuver"]');
+    expect(radios[0].checked).toBe(true);
+    expect(textOf(el)).toContain('O golpe escolhido não pode mais ser usado. Escolha outro.');
   });
 });

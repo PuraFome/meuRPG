@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { Code, ConnectError } from '@connectrpc/connect';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
@@ -45,6 +46,7 @@ const list = (over: object = {}) =>
 
 async function open() {
   const live = signal(list());
+  const reading = signal(false);
   const data = {
     campaignId: 'c',
     encounterId: 'enc',
@@ -60,7 +62,7 @@ async function open() {
     pact: null,
     targets: live(),
     liveTargets: () => live(),
-    reading: () => false,
+    reading: () => reading(),
     shieldFree: null,
     attackBonus: 6,
     diceMode: DiceMode.PHYSICAL,
@@ -111,7 +113,11 @@ async function open() {
     caller: { cast(die: unknown): Promise<void> };
     ch: { far(): { targets: { distanceFt: number }[] } };
   };
-  return { el, set, radio, row, replace, sheet, castSpell };
+  const read = async () => {
+    reading.set(true);
+    await draw();
+  };
+  return { el, set, radio, row, replace, sheet, castSpell, read };
 }
 
 describe('CastSheet: an open sheet follows the turn’s options', () => {
@@ -162,5 +168,25 @@ describe('CastSheet: an open sheet follows the turn’s options', () => {
     await t.set({ distanceFt: 60 });
     expect(t.castSpell).toHaveBeenCalledTimes(1);
     expect(t.sheet.ch.far().targets[0].distanceFt).toBe(30);
+  });
+
+  it('sends the same roll again while the options are read after its answer was lost', async () => {
+    const t = await open();
+    t.castSpell.mockRejectedValueOnce(new ConnectError('down', Code.Unavailable));
+    await t.sheet.caller.cast({ face: 12 });
+    await t.read();
+    expect(flat(t.el.querySelector('#cast-reading'))).toBe('');
+    expect(t.el.querySelector('.frame__sub')!.classList).not.toContain('frame__sub--under');
+  });
+
+  it('keeps its subtitle while the roll it sent is held for a question', async () => {
+    const t = await open();
+    t.castSpell.mockRejectedValueOnce(
+      new HeldRollAsked(heldLucky([1], 6, { holdId: 'h1' }), encounter({ combatants: [] })),
+    );
+    await t.sheet.caller.cast({ face: 1 });
+    await t.read();
+    expect(flat(t.el.querySelector('#cast-reading'))).toBe('');
+    expect(t.el.querySelector('.frame__sub')!.classList).not.toContain('frame__sub--under');
   });
 });

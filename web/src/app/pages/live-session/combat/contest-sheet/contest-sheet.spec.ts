@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { create } from '@bufbuild/protobuf';
@@ -576,6 +577,23 @@ describe('ContestSheet', () => {
         holderId: () => 'h',
       });
     }
+
+    it('offers no roll once nobody holds the character, and says so without a name', async () => {
+      const holder = signal('h');
+      const { el, settle, text } = setup({
+        initiatorId: 'b',
+        purpose: ContestPurpose.ESCAPE,
+        attack: undefined,
+        escape: () => (holder() ? escapeOptions : []),
+        holderId: () => holder(),
+      });
+      holder.set('');
+      await settle();
+      expect(text()).toContain('Ninguém está segurando você agora.');
+      expect(text()).not.toContain('Hobgoblin');
+      expect(el.querySelector('input[name="contest-skill"]')).toBeNull();
+      expect(el.querySelector('app-check-roll-form')).toBeNull();
+    });
 
     it('says the action is used, against whom the test is, and offers the two skills with their modifiers', () => {
       const { el, text } = escape();

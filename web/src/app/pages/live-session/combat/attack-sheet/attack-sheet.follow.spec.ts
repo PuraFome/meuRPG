@@ -193,4 +193,31 @@ describe('AttackSheet: an open sheet follows the turn’s options', () => {
     expect(t.api.rollAttack).toHaveBeenCalledTimes(2);
     expect(flat(t.el)).toContain('Você ainda tem 1 ataque desta ação.');
   });
+
+  it('sends the same roll again while the options are read after its answer was lost', async () => {
+    const t = setup();
+    await t.draw();
+    t.api.rollAttack.mockRejectedValueOnce(new ConnectError('down', Code.Unavailable));
+    await t.confirm(3);
+    t.reading.set(true);
+    await t.draw();
+    expect(flat(t.el.querySelector('#attack-reading'))).toBe('');
+    await t.confirm(3);
+    expect(t.api.rollAttack).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the subtitle of the result through a read', async () => {
+    const t = setup();
+    await t.draw();
+    t.api.rollAttack.mockResolvedValueOnce({
+      roll: create(AttackRollSchema, { attackerId: 't', targetId: 'g', attackKey: sword.key }),
+      pending: undefined,
+      encounter: t.state.encounter(),
+    });
+    await t.confirm(3);
+    t.reading.set(true);
+    await t.draw();
+    expect(flat(t.el.querySelector('#attack-reading'))).toBe('');
+    expect(t.el.querySelector('.sheet__sub')!.classList).not.toContain('sheet__sub--under');
+  });
 });
