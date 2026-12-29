@@ -6,15 +6,9 @@
 import { type Signal, computed, effect, untracked } from '@angular/core';
 
 import { OptionsReading } from '../options-reading';
-import type { AttackSheetData } from './attack-sheet-types';
 import { sheetTargetRows } from './attack-sheet-view';
 import { spentOf } from './attack-spent';
 import type { AttackState } from './attack-state';
-
-/** An opportunity attack reads its offer, not the turn's options. */
-export function readingOf(data: AttackSheetData): Signal<boolean> {
-  return computed(() => !data.opportunity && !!data.reading?.());
-}
 
 export { OptionsReading };
 

@@ -266,8 +266,8 @@ export class AttackSheet {
   protected readonly rangeText = rangeTextOf(this.attack, this.thrown, this.opportunityReach);
   /** An opportunity attack reaches 5 ft, whatever range the weapon has when thrown. */
   protected readonly rows = follow.rowsOf(this.s, this.thrown, this.attack);
-  /** The options are being read again after a change: no roll is offered, and the sheet says why. */
-  protected readonly reading = follow.readingOf(this.data);
+  /** The options are being read again: no roll is offered, and the sheet says why. An opportunity attack reads its offer, not them. */
+  protected readonly reading = computed(() => !this.data.opportunity && !!this.data.reading?.());
   protected readonly rollBlocked = computed(() => this.far.blocked() || this.reading());
   protected readonly rollDescribedBy = follow.rollLinesOf(this.dups, this.far, this.reading);
   protected readonly d20Fields: readonly RollField[] = D20_PAIR_FIELDS;
