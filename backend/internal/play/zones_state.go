@@ -145,11 +145,13 @@ func zonesOfRows(rows []playdb.SpellZone) []*zone {
 
 // place writes where the zone stands now: its origin and the squares it covers there.
 func (z *zone) place(ctx context.Context, c *combatTx, origin grid.Square, squares []grid.Square) error {
+	if c.ending != nil { // the drift, which the undo of the end puts back
+		c.ending.back.Areas = append(c.ending.back.Areas, playdb.SetSpellZonePlaceParams{ID: z.row.ID, OriginCol: z.row.OriginCol, OriginRow: z.row.OriginRow, Squares: z.row.Squares})
+	}
 	z.row.OriginCol, z.row.OriginRow = clamp32(origin.Col, 0, math.MaxInt32), clamp32(origin.Row, 0, math.MaxInt32)
 	z.setSquares(squares)
 	z.row.Squares = zonedef.SquaresToJSON(squares)
 	c.zoneChanged(z)
-	c.turnFixed = true
 	if err := c.q.SetSpellZonePlace(ctx, playdb.SetSpellZonePlaceParams{
 		ID: z.row.ID, OriginCol: z.row.OriginCol, OriginRow: z.row.OriginRow, Squares: z.row.Squares,
 	}); err != nil {

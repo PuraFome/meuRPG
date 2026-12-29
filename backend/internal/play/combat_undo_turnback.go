@@ -33,6 +33,7 @@ type turnBack struct {
 	Fired   []playdb.SetLastingEffectTriggersParams  `json:"fired,omitempty"`   // the effects whose damage the next start dealt
 
 	Requests []playdb.ReopenRollModeRequestParams `json:"requests,omitempty"` // the roll mode requests the end closes
+	Areas    []playdb.SetSpellZonePlaceParams     `json:"areas,omitempty"`    // where the areas that drifted stood
 }
 
 // turnWas is what the undo of a turn's end writes back on one combatant.
@@ -106,7 +107,7 @@ func (u *undoer) turnBack(ctx context.Context, ev actionEvent) error {
 	return setCurrent(ctx, u.c, t.Current, t.Round, u.c.enc.CurrentCombatantID)
 }
 
-// turnElsewhereBack puts back what the end of a turn wrote outside the combatants: offers, requests, table states and familiar sights.
+// turnElsewhereBack puts back what the end of a turn wrote outside the combatants: offers, requests, areas, table states and familiar sights.
 func (u *undoer) turnElsewhereBack(ctx context.Context, t *turnBack) error {
 	for _, o := range t.Offers {
 		if err := u.c.q.WaitOpportunityOfferAgain(ctx, o); err != nil {
@@ -116,6 +117,12 @@ func (u *undoer) turnElsewhereBack(ctx context.Context, t *turnBack) error {
 	for _, was := range t.Requests {
 		if err := u.c.q.ReopenRollModeRequest(ctx, was); err != nil {
 			return fmt.Errorf("open the roll mode request again: %w", err)
+		}
+	}
+	for _, was := range t.Areas { // one drift for each area
+		u.c.zonesMoved = true
+		if err := u.c.q.SetSpellZonePlace(ctx, was); err != nil {
+			return fmt.Errorf("put the area back: %w", err)
 		}
 	}
 	for _, was := range slices.Backward(t.States) { // the first of a combatant is what it had

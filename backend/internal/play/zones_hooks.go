@@ -473,8 +473,9 @@ func (s *Service) drift(ctx context.Context, c *combatTx, z *zone, cs []playdb.C
 	if err := s.relocate(ctx, c, z, terrain, grid.Space{At: to}, mark, round); err != nil {
 		return err
 	}
-	c.queueZone(eventZoneMoved, zoneEvent(z, round, owner.Hidden, "zone_moved", ""))
-	return nil
+	// Written now: a queued line comes after what the undo of the end keeps.
+	_, err := insertEventID(ctx, c, eventZoneMoved, &c.actorUserID, nil, zoneEvent(z, round, owner.Hidden, "zone_moved", ""))
+	return err
 }
 
 // catchWhoStarts catches each creature that starts its turn in a zone.
