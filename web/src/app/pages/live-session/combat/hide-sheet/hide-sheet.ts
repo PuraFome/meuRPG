@@ -22,8 +22,8 @@ import {
   HideAttemptStatus,
   RollModeKind,
 } from '../../../../../gen/meurpg/play/v1/contest_types_pb';
-import { ActionKey, answerLost } from '../../../../core/connect/idempotency';
-import { liveUntilSent } from '../../../../core/combat/live-distances';
+import { ActionKey } from '../../../../core/connect/idempotency';
+import { sheetFollow } from '../../../../core/combat/live-distances';
 import { HeldRollController } from '../../../../core/held-rolls/held-roll-controller';
 import { ResourceClient } from '../../../../core/resources/resources-client';
 import { HeldRollPrompt } from '../../../../shared/held-roll-prompt/held-roll-prompt';
@@ -128,14 +128,14 @@ export class HideSheet {
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   private readonly started = signal(this.data.attemptId ?? '');
-  /** The roll got no answer: the sheet stays as it was sent. */
-  private readonly lost = signal(false);
-  private readonly sent = computed(
-    () => this.busy() || this.lost() || !!this.started() || !!this.held.offer(),
+  private readonly follow = sheetFollow(
+    this.busy,
+    this.data.reading,
+    () => !!this.started() || !!this.held.offer(),
   );
-  protected readonly reading = computed(() => !this.sent() && this.data.reading());
-  private readonly economy = liveUntilSent(() => this.data.economy(), this.sent);
-  private readonly option = liveUntilSent(() => this.data.option(), this.sent);
+  protected readonly reading = this.follow.reading;
+  private readonly economy = this.follow.keep(this.data.economy);
+  private readonly option = this.follow.keep(this.data.option);
   private readonly warning = inject(MasterWarning);
   private readonly injector = inject(Injector);
   /** The question of the Stealth roll when the d20 was kept for one: Lucky's 1, then the Bardic Inspiration die. */
@@ -243,7 +243,7 @@ export class HideSheet {
             ...(rules ? ([rules] as const) : ([] as const)),
           ),
       );
-      this.lost.set(false);
+      this.follow.lost.set(false);
       if (res === RULE_CANCELLED) {
         return;
       }
@@ -261,7 +261,7 @@ export class HideSheet {
       }
       this.attempted(res.attempt);
     } catch (err) {
-      this.lost.set(answerLost(err));
+      this.follow.failed(err);
       this.error.set(this.fav.refused(err) ?? combatErrorMessage(err, 'se esconder'));
     } finally {
       this.busy.set(false);

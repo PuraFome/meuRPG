@@ -134,7 +134,11 @@
         class="pair__btn"
         [disabled]="!!missing() || reading() || busy()"
         disabledInteractive
-        [attr.aria-describedby]="describedBy()"
+        [attr.aria-describedby]="
+          reading() ? 'ready-reading'
+          : kindBlocked() ? 'ready-kind-why'
+          : missing() && touched() ? 'ready-missing' : null
+        "
         (click)="ready()"
       >
         <mat-icon aria-hidden="true">alarm</mat-icon>{{ busy() ? 'Preparando…' : doLabel() }}

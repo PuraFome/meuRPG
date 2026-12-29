@@ -15,7 +15,7 @@ import { MatIconModule } from '@angular/material/icon';
 import type { Observable } from 'rxjs';
 
 import { HelpKind } from '../../../../../gen/meurpg/play/v1/contest_types_pb';
-import { ActionKey, answerLost } from '../../../../core/connect/idempotency';
+import { ActionKey } from '../../../../core/connect/idempotency';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import { ContestClient } from '../../../../core/combat/contest-client';
@@ -29,7 +29,7 @@ import {
   helpedText,
   taskRow,
 } from '../../../../core/combat/help-view';
-import { TARGET_GONE, dropUnoffered, liveUntilSent } from '../../../../core/combat/live-distances';
+import { TARGET_GONE, sheetFollow } from '../../../../core/combat/live-distances';
 import { npcActorName } from '../../../../core/combat/npc-actor';
 import { Segmented, type Segment } from '../../../../shared/segmented/segmented';
 import { AttackSteps } from '../attack-sheet/attack-steps';
@@ -132,13 +132,15 @@ export class HelpSheet {
   protected readonly targetId = signal<string | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
-  /** The help got no answer: the sheet stays as it was sent. */
-  private readonly lost = signal(false);
+  private readonly follow = sheetFollow(
+    this.busy,
+    this.data.reading,
+    () => this.stage() === 'done',
+  );
+  protected readonly reading = this.follow.reading;
+  private readonly offered = this.follow.keep(this.data.targets);
   /** A pick went: from then on nobody is chosen for the person. */
   private dropped = false;
-  private readonly sent = computed(() => this.busy() || this.lost() || this.stage() === 'done');
-  protected readonly reading = computed(() => !this.sent() && this.data.reading());
-  private readonly offered = liveUntilSent(() => this.data.targets(), this.sent);
   private readonly warning = inject(MasterWarning);
   private readonly keys = new ActionKey();
   private readonly frame = viewChild(SheetFrame);
@@ -178,14 +180,15 @@ export class HelpSheet {
   protected readonly chosenTarget = computed(
     () => this.offered().find((t) => t.id === this.targetId()) ?? null,
   );
-  protected readonly ready = computed(() =>
-    this.kind() === 'check'
-      ? this.chosenTask() !== null
-      : this.data.master
-        ? this.chosenTarget() !== null
-        : this.chosenTarget()?.reachable === true,
+  protected readonly ready = computed(
+    () =>
+      !this.reading() &&
+      (this.kind() === 'check'
+        ? this.chosenTask() !== null
+        : this.data.master
+          ? this.chosenTarget() !== null
+          : this.chosenTarget()?.reachable === true),
   );
-  protected readonly canHelp = computed(() => this.ready() && !this.reading());
   protected readonly helped = computed(() => {
     const ally = this.ally();
     return ally
@@ -209,15 +212,10 @@ export class HelpSheet {
       }
     });
     effect(() => this.done()?.nativeElement.focus());
-    dropUnoffered(
-      this.targets,
-      this.targetId,
-      () => !this.sent() && !this.reading(),
-      () => {
-        this.dropped = true;
-        this.error.set(TARGET_GONE);
-      },
-    );
+    this.follow.drop(this.targets, this.targetId, () => {
+      this.dropped = true;
+      this.error.set(TARGET_GONE);
+    });
   }
 
   protected setKind(kind: Kind): void {
@@ -251,7 +249,7 @@ export class HelpSheet {
 
   protected async help(): Promise<void> {
     const ally = this.ally();
-    if (!ally || !this.canHelp() || this.busy()) {
+    if (!ally || !this.ready() || this.busy()) {
       return;
     }
     this.busy.set(true);
@@ -271,14 +269,14 @@ export class HelpSheet {
         this.keys.keyFor(input),
         (confirmedRules, key) => this.api.help({ ...input, confirmedRules }, key),
       );
-      this.lost.set(false);
+      this.follow.lost.set(false);
       if (res === RULE_CANCELLED) {
         return;
       }
       this.data.state.apply(res.encounter);
       this.stage.set('done');
     } catch (err) {
-      this.lost.set(answerLost(err));
+      this.follow.failed(err);
       this.error.set(combatErrorMessage(err, 'ajudar'));
     } finally {
       this.busy.set(false);

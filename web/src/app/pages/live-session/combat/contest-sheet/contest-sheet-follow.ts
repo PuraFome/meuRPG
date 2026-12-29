@@ -4,17 +4,10 @@
  * context.
  */
 
-import {
-  type Signal,
-  type WritableSignal,
-  computed,
-  effect,
-  signal,
-  untracked,
-} from '@angular/core';
+import { type Signal, type WritableSignal, computed, effect, untracked } from '@angular/core';
 
 import { skillChoices } from '../../../../core/combat/contest-view';
-import { TARGET_GONE, liveUntilSent } from '../../../../core/combat/live-distances';
+import { TARGET_GONE, liveUntilSent, sheetFollow } from '../../../../core/combat/live-distances';
 import type { ContestSkill } from '../../../../../gen/meurpg/play/v1/contest_types_pb';
 import { type ContestSheetData, maneuverWarned, targetRowsOf } from './contest-sheet-view';
 
@@ -33,22 +26,23 @@ export interface ContestChoice {
 }
 
 export class ContestFollow {
-  /** The start got no answer: the sheet stays as it was sent. */
-  readonly lost = signal(false);
-  private readonly sent = computed(
-    () => this.s.busy() || this.lost() || !!this.s.started() || !!this.s.held(),
+  private readonly sheet = sheetFollow(
+    () => this.s.busy(),
+    () => this.data.reading(),
+    () => !!this.s.started() || !!this.s.held(),
   );
-  readonly reading = computed(() => !this.sent() && this.data.reading());
+  readonly lost = this.sheet.lost;
+  readonly reading = this.sheet.reading;
   /** The id of the line that turns the roll off, while it is said. */
   readonly offBy = computed(() => (this.reading() ? 'contest-reading' : ''));
-  readonly attack = liveUntilSent(() => this.data.attack?.(), this.sent);
-  readonly holderId = liveUntilSent(() => this.data.holderId?.(), this.sent);
+  readonly attack = this.sheet.keep(() => this.data.attack?.());
+  readonly holderId = this.sheet.keep(() => this.data.holderId?.());
   /** An escape with nobody holding the character any more: there is nothing to roll against. */
   readonly unheld = liveUntilSent(
     () => this.data.holderId?.() === '',
-    () => this.sent() || this.data.reading(),
+    () => !this.sheet.follows(),
   );
-  private readonly escapes = liveUntilSent(() => this.data.escape?.() ?? [], this.sent);
+  private readonly escapes = this.sheet.keep(() => this.data.escape?.() ?? []);
   readonly options = computed(() => skillChoices(this.escapes()));
   readonly rows = computed(() =>
     targetRowsOf(this.attack(), this.data.state.encounter()?.combatants ?? [], this.data.master),
@@ -70,7 +64,7 @@ export class ContestFollow {
     effect(() => {
       const rows = this.rows();
       const read = !this.reading();
-      if (this.sent()) {
+      if (this.sheet.sent()) {
         return;
       }
       untracked(() => {
@@ -98,7 +92,7 @@ export class ContestFollow {
       const usable = this.attack()?.maneuvers.some(
         (o) => o.key === key && (o.enabled || maneuverWarned(o, this.data.master)),
       );
-      if (key === '' || usable || this.sent() || this.reading()) {
+      if (key === '' || usable || !this.sheet.follows()) {
         return;
       }
       untracked(() => {

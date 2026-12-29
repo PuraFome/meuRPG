@@ -12,8 +12,8 @@ import { MatIconModule } from '@angular/material/icon';
 
 import type { ResourceTarget } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { CombatState } from '../../../../core/combat/combat-state';
-import { ActionKey, answerLost } from '../../../../core/connect/idempotency';
-import { TARGET_GONE, dropUnoffered, liveUntilSent } from '../../../../core/combat/live-distances';
+import { ActionKey } from '../../../../core/connect/idempotency';
+import { TARGET_GONE, liveUntilSent, sheetFollow } from '../../../../core/combat/live-distances';
 import {
   LAY_ON_HANDS_CURE_COST,
   type TouchResult,
@@ -167,25 +167,20 @@ export class LayOnHandsSheet {
 
   protected readonly result = signal<TouchResult | null>(null);
   protected readonly busy = signal(false);
-  /** The request got no answer: the sheet stays as it was sent. */
-  private readonly lost = signal(false);
-  private readonly sent = computed(() => this.busy() || this.lost() || this.result() !== null);
-  protected readonly reading = computed(() => !this.sent() && this.data.reading());
-  private readonly offered = liveUntilSent(() => this.data.targets(), this.sent);
+  private readonly follow = sheetFollow(this.busy, this.data.reading, () => this.result() !== null);
+  protected readonly reading = this.follow.reading;
+  private readonly offered = this.follow.keep(this.data.targets);
   /** Held while a touch is on its way or unanswered, so that it is sent again as it was. */
   protected readonly pool = liveUntilSent(
     () => poolOf(this.data.vitals()?.resources, LAY_ON_HANDS_RESOURCE) ?? { left: 0, total: 0 },
-    () => this.busy() || this.lost(),
-  );
-  protected readonly targetRows = computed(() =>
-    touchTargetRows(this.offered(), this.data.actorId),
+    () => this.busy() || this.follow.lost(),
   );
   protected readonly targetPicks = computed<PickRow[]>(() =>
-    this.targetRows().map((r) => ({ id: r.id, title: r.label, sub: r.sub, blocked: r.blocked })),
+    touchTargetRows(this.offered(), this.data.actorId).map((r) => ({ ...r, title: r.label })),
   );
 
   /** The target picked: the first one that can be touched when the sheet opens, until the player picks another. */
-  protected readonly targetId = signal(this.targetRows().find((r) => !r.blocked)?.id ?? null);
+  protected readonly targetId = signal(this.targetPicks().find((r) => !r.blocked)?.id ?? null);
   protected readonly targetLabel = computed(
     () =>
       this.offered().find((t) => t.target?.combatantId === this.targetId())?.target?.label ?? '',
@@ -254,12 +249,7 @@ export class LayOnHandsSheet {
   private readonly key = new ActionKey();
 
   constructor() {
-    dropUnoffered(
-      this.targetPicks,
-      this.targetId,
-      () => !this.sent() && !this.reading(),
-      () => this.error.set(TARGET_GONE),
-    );
+    this.follow.drop(this.targetPicks, this.targetId, () => this.error.set(TARGET_GONE));
   }
 
   protected pickTarget(id: string): void {
@@ -272,11 +262,6 @@ export class LayOnHandsSheet {
     this.error.set('');
   }
 
-  private chosenEffect(): LayOnHandsEffect {
-    const mode = this.mode();
-    return mode === 'heal' ? { amount: this.amount() } : { cure: mode };
-  }
-
   protected async touch(): Promise<void> {
     const target = this.targetId();
     if (target === null || !this.ready() || this.busy()) {
@@ -284,7 +269,8 @@ export class LayOnHandsSheet {
     }
     this.busy.set(true);
     this.error.set('');
-    const what = this.chosenEffect();
+    const mode = this.mode();
+    const what: LayOnHandsEffect = mode === 'heal' ? { amount: this.amount() } : { cure: mode };
     try {
       const total = this.pool().total;
       const res = await this.api.useLayOnHands(
@@ -295,7 +281,7 @@ export class LayOnHandsSheet {
         what,
         this.key.keyFor({ target, what }),
       );
-      this.lost.set(false);
+      this.follow.lost.set(false);
       this.key.renew();
       if (res.encounter) {
         this.data.state.apply(res.encounter);
@@ -314,7 +300,7 @@ export class LayOnHandsSheet {
         ),
       );
     } catch (err) {
-      this.lost.set(answerLost(err));
+      this.follow.failed(err);
       this.error.set(classResourceErrorMessage(err, 'usar a Cura pelas Mãos'));
     } finally {
       this.busy.set(false);

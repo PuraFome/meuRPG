@@ -130,8 +130,8 @@
             matButton="filled"
             type="button"
             class="foot__btn foot__btn--main"
-            [class.foot__btn--off]="!canHelp()"
-            [disabled]="!canHelp() || busy()"
+            [class.foot__btn--off]="!ready()"
+            [disabled]="!ready() || busy()"
             disabledInteractive
             [attr.aria-describedby]="reading() ? 'help-reading' : null"
             (click)="help()"

@@ -25,8 +25,8 @@ import {
   useLine,
   useRows,
 } from '../../../../core/combat/feature-use';
-import { ActionKey, answerLost } from '../../../../core/connect/idempotency';
-import { TARGET_GONE, liveUntilSent } from '../../../../core/combat/live-distances';
+import { ActionKey } from '../../../../core/connect/idempotency';
+import { TARGET_GONE, sheetFollow } from '../../../../core/combat/live-distances';
 import type { ResourceUsageVm } from '../../../../core/play/resource-usage.types';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
@@ -180,7 +180,9 @@ const ECONOMY_WORD: Readonly<Partial<Record<ActionEconomy, string>>> = {
             class="pair__btn"
             [disabled]="!!missing() || reading() || busy()"
             disabledInteractive
-            [attr.aria-describedby]="describedBy()"
+            [attr.aria-describedby]="
+              [missing() ? 'use-missing' : '', reading() ? 'use-reading' : ''].join(' ').trim() || null
+            "
             (click)="use()"
           >
             {{ busy() ? 'Usando…' : overriding() && !warns() ? 'Usar mesmo assim' : doLabel() }}
@@ -199,12 +201,10 @@ export class UseFeatureSheet {
 
   protected readonly name = computed(() => this.data.option.action?.namePt ?? '');
   protected readonly busy = signal(false);
-  /** The use got no answer: the sheet stays as it was sent. */
-  private readonly lost = signal(false);
-  private readonly sent = computed(() => this.busy() || this.lost());
-  protected readonly reading = computed(() => !this.sent() && this.data.reading());
-  private readonly current = liveUntilSent(() => this.data.current(), this.sent);
-  private readonly offered = liveUntilSent(() => this.data.targets(), this.sent);
+  private readonly follow = sheetFollow(this.busy, this.data.reading, () => false);
+  protected readonly reading = this.follow.reading;
+  private readonly current = this.follow.keep(this.data.current);
+  private readonly offered = this.follow.keep(this.data.targets);
   protected readonly option = computed(() => this.current() ?? this.data.option);
   protected readonly choices = computed(() => this.option().choices);
   /** The heading over the options: the feature's own question ("Qual forma"), else "Qual opção". */
@@ -256,19 +256,17 @@ export class UseFeatureSheet {
     targetIds: this.targetIds(),
     choice: this.choice(),
   }));
-  /** Why the feature itself cannot be used now, in words; `''` when it can. */
-  private readonly unusable = computed(() => {
+  /** Why "Usar" is off: the feature itself cannot be used now, or the choice is not complete; `''` when it can. */
+  protected readonly missing = computed(() => {
     const o = this.current();
     if (!o) {
       return 'Esta característica não pode mais ser usada.';
     }
-    return o.enabled || (this.data.master && o.masterMayOverride)
-      ? ''
-      : `${reasonText(o.reason, this.data.master).replace(/\.$/, '')}.`;
+    if (!o.enabled && !(this.data.master && o.masterMayOverride)) {
+      return `${reasonText(o.reason, this.data.master).replace(/\.$/, '')}.`;
+    }
+    return missingText(o, this.picked());
   });
-  protected readonly missing = computed(
-    () => this.unusable() || missingText(this.option(), this.picked()),
-  );
   protected readonly doLabel = computed(() =>
     useButtonLabel(this.option(), this.picked(), (id) => this.labelOf(id) ?? ''),
   );
@@ -278,22 +276,11 @@ export class UseFeatureSheet {
   protected readonly error = signal<{ readonly lead: string; readonly rest: string } | null>(null);
   private readonly key = new ActionKey();
   private readonly warning = inject(MasterWarning);
-  /** The lines that say why "Usar" is off. */
-  protected readonly describedBy = computed(
-    () =>
-      [this.missing() ? 'use-missing' : '', this.reading() ? 'use-reading' : '']
-        .filter(Boolean)
-        .join(' ') || null,
-  );
 
   constructor() {
-    this.dropUnofferedTargets();
-  }
-
-  /** A creature picked that the options offer no more goes, and no other is chosen for it. */
-  private dropUnofferedTargets(): void {
+    // A creature picked that the options offer no more goes, and no other is chosen for it.
     effect(() => {
-      if (this.sent() || this.reading()) {
+      if (!this.follow.follows()) {
         return;
       }
       const offered = new Set(
@@ -357,17 +344,16 @@ export class UseFeatureSheet {
         this.key.keyFor(args),
         (confirmedRules, key) => this.api.features.useFeature({ ...args, confirmedRules }, key),
       );
+      this.follow.lost.set(false);
       if (res === RULE_CANCELLED) {
-        this.lost.set(false);
         this.busy.set(false);
         return;
       }
-      this.lost.set(false);
       this.key.renew();
       this.data.state.apply(res.encounter);
       this.sheet.close({ healed: res.healed, tempHp: res.tempHp });
     } catch (err) {
-      this.lost.set(answerLost(err));
+      this.follow.failed(err);
       this.error.set(this.refusal(err));
       this.busy.set(false);
     }

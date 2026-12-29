@@ -3,9 +3,17 @@
  * who is beside whom and the distances, come from the options as they are now, not from the copy made when the sheet opened.
  */
 
-import { type Signal, type WritableSignal, effect, linkedSignal } from '@angular/core';
+import {
+  type Signal,
+  type WritableSignal,
+  computed,
+  effect,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 
 import type { AttackDistanceOption, TargetInReach } from '../../../gen/meurpg/play/v1/combat_pb';
+import { answerLost } from '../connect/idempotency';
 
 /** The targets of one attack or spell with the distances that may be said for them. */
 export interface DistanceList {
@@ -65,19 +73,31 @@ export function liveUntilSent<T>(live: () => T, sent: () => boolean): Signal<T> 
 /** What a sheet says when the pick it had is offered no more. */
 export const TARGET_GONE = 'O alvo escolhido não pode mais ser escolhido. Escolha outro.';
 
-/** While `follows`, a pick that the rows offer no more goes and `gone` says it: nothing else is chosen for it. Call in an
- * injection context. */
-export function dropUnoffered(
-  rows: () => readonly { readonly id: string; readonly blocked: string }[],
-  picked: WritableSignal<string | null>,
-  follows: () => boolean,
-  gone: (id: string) => void,
-): void {
-  effect(() => {
-    const id = picked();
-    if (id !== null && follows() && !rows().some((r) => r.id === id && !r.blocked)) {
-      picked.set(null);
-      gone(id);
-    }
-  });
+/** A sheet follows the options until what it sends is on its way, unanswered or done. `drop` (call it in an injection
+ * context) takes away a pick that the rows offer no more and has `gone` say it: nothing else is chosen for it. */
+export function sheetFollow(busy: () => boolean, reading: () => boolean, done: () => boolean) {
+  const lost = signal(false);
+  const sent = computed(() => busy() || lost() || done());
+  const follows = () => !sent() && !reading();
+  return {
+    /** The call got no answer: the sheet stays as it was sent. */
+    lost,
+    sent,
+    failed: (err: unknown) => lost.set(answerLost(err)),
+    follows,
+    reading: computed(() => !sent() && reading()),
+    keep: <T>(live: () => T) => liveUntilSent(live, sent),
+    drop: (
+      rows: () => readonly { readonly id: string; readonly blocked: string }[],
+      picked: WritableSignal<string | null>,
+      gone: (id: string) => void,
+    ) =>
+      effect(() => {
+        const id = picked();
+        if (id !== null && follows() && !rows().some((r) => r.id === id && !r.blocked)) {
+          picked.set(null);
+          gone(id);
+        }
+      }),
+  };
 }

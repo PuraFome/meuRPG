@@ -38,8 +38,8 @@ import {
 } from '../../../../core/combat/ready-text';
 import type { CastChoice } from '../../../../core/combat/ready-choices';
 import { needsCondition } from '../../../../core/effects/condition-choice';
-import { ActionKey, answerLost } from '../../../../core/connect/idempotency';
-import { dropUnoffered, liveUntilSent } from '../../../../core/combat/live-distances';
+import { ActionKey } from '../../../../core/connect/idempotency';
+import { sheetFollow } from '../../../../core/combat/live-distances';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
 import { ConditionPicker } from '../../casting/condition-picker/condition-picker';
@@ -95,12 +95,10 @@ export class ReadySheet {
   protected readonly hint = TRIGGER_HINT;
 
   protected readonly busy = signal(false);
-  /** The call got no answer: the sheet stays as it was sent. */
-  private readonly lost = signal(false);
-  private readonly sent = computed(() => this.busy() || this.lost());
-  protected readonly reading = computed(() => !this.sent() && this.data.reading());
-  private readonly options = liveUntilSent(() => this.data.options(), this.sent);
-  private readonly speedFt = liveUntilSent(() => this.data.speedFt(), this.sent);
+  private readonly follow = sheetFollow(this.busy, this.data.reading, () => false);
+  protected readonly reading = this.follow.reading;
+  private readonly options = this.follow.keep(this.data.options);
+  private readonly speedFt = this.follow.keep(this.data.speedFt);
   protected readonly kinds = computed(() =>
     readyKinds(this.options(), { theatre: this.data.theatre }),
   );
@@ -178,28 +176,17 @@ export class ReadySheet {
   /** A request in the air: Esc and the backdrop do not close the sheet under it. */
   protected readonly lockWhileBusy = effect(() => this.sheet.lock(this.busy()));
   private readonly callKey = new ActionKey();
-  /** The line that says why "Preparar" is off. */
-  protected readonly describedBy = computed(() => {
-    if (this.reading()) {
-      return 'ready-reading';
-    }
-    if (this.kindBlocked()) {
-      return 'ready-kind-why';
-    }
-    return this.missing() && this.touched() ? 'ready-missing' : null;
-  });
 
   constructor() {
     this.fill();
-    const follows = () => !this.sent() && !this.reading();
     const gone = (id?: string) =>
       this.error.set(readyGoneText(this.rows().find((r) => r.id === id)?.blocked ?? ''));
-    dropUnoffered(this.rows, this.key, follows, gone);
+    this.follow.drop(this.rows, this.key, gone);
     // The same for the slot level: one that can be spent no more goes, and no other is chosen for it.
     effect(() => {
       const level = this.slotLevel();
       const row = this.row();
-      if (level > 0 && follows() && !row?.slots.some((slot) => slot.level === level)) {
+      if (level > 0 && this.follow.follows() && !row?.slots.some((slot) => slot.level === level)) {
         this.slotLevel.set(0);
         // A card that went has been said already.
         if (row) {
@@ -256,12 +243,12 @@ export class ReadySheet {
     this.error.set('');
     try {
       const enc = await this.api.ready.readyAction(args, this.callKey.keyFor(args));
-      this.lost.set(false);
+      this.follow.lost.set(false);
       this.callKey.renew();
       this.data.state.apply(enc);
       this.sheet.close(true);
     } catch (err) {
-      this.lost.set(answerLost(err));
+      this.follow.failed(err);
       this.error.set(this.refusal(err));
       this.busy.set(false);
     }
