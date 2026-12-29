@@ -587,6 +587,7 @@
         "NamePT": "Raio de Fogo",
         "Kind": "spell",
         "Ability": "int",
+        "SpellAttackType": "ranged",
         "AttackBonus": 4,
         "SaveDC": 0,
         "SaveAbility": "",
