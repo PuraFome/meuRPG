@@ -337,7 +337,8 @@ func (u *undoer) hitPointsAdjusted(ctx context.Context, ev actionEvent) error {
 	case !ok || ev.Before == nil:
 		return nil
 	case !holdsHP(who):
-		return u.characterHitBack(ctx, who, ev)
+		ev.Target = ev.Actor // damageApplied's own road: a correction has no pending damage that waits again
+		return u.damageApplied(ctx, ev)
 	}
 	return u.setHP(ctx, who, *ev.Before)
 }

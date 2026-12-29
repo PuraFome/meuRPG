@@ -92,7 +92,7 @@ func (s *Service) concentrationAfterDamage(ctx context.Context, c *combatTx, tar
 	if after := d.hit.After; after != nil && after.HP == 0 {
 		return s.endConcentrationAtZero(ctx, c, target, d.pending.ID)
 	}
-	if d.hit.ConcentrationDC <= 0 {
+	if d.hit.ConcentrationDC <= 0 || c.enc.Status == statusSetup { // a combat in setup asks no save
 		return nil
 	}
 	taken, err := s.concentrationDamageTaken(ctx, c, target, d)
@@ -118,7 +118,7 @@ func (s *Service) openConcentrationSave(ctx context.Context, c *combatTx, target
 
 // endConcentrationAtZero ends the concentration of a target the damage took to 0 hit points: it
 // is incapacitated and loses the concentration with no save (SRD, Duration). group names the change
-// that took it there (the pending damage, or the combatant the master adjusted), so that the undo of
+// that took it there (the pending damage, the combatant or the correction the master made), so that the undo of
 // that change finds this event and takes it back with it; a change that is not taken back passes "".
 func (s *Service) endConcentrationAtZero(ctx context.Context, c *combatTx, target playdb.Combatant, group string) error {
 	ev := actionEvent{Round: c.enc.Round, Secret: target.Hidden, Actor: target.ID, Reaction: &reactionEvent{Kind: concentrationEnd, Group: group}}

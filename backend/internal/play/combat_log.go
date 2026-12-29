@@ -325,7 +325,7 @@ var deltaSafeKinds = map[string]bool{
 	eventEncounterStarted: true, eventInitiativeSubmitted: true, eventInitiativeOrderSet: true, eventCombatBegun: true,
 	eventTurnEnded: true, eventTurnPartEnded: true, eventCombatantMoved: true, eventCombatantMounted: true, eventCombatantDismounted: true,
 	eventAttackRolled: true, eventDamageRolled: true, eventDamageApplied: true, eventDamageDiscarded: true,
-	eventActionTaken: true, eventHitPointsAdjusted: true, eventCharacterVitalsAdjusted: true, eventDeathSaveRolled: true, eventDeathConfirmed: true,
+	eventActionTaken: true, eventHitPointsAdjusted: true, eventDeathSaveRolled: true, eventDeathConfirmed: true,
 	eventConditionsSet: true, eventSpellCast: true, eventReactionUsed: true, eventReactionDeclined: true,
 	eventLegendarySpent: true, eventRechargeRolled: true, eventFeatureUsed: true, eventLegendarySaveAnswered: true, eventBesideSet: true,
 }
@@ -653,7 +653,6 @@ var logHandlers = map[string]logHandler{
 	eventCombatantHiddenSet:      (*logBuilder).hiddenSet,
 	eventActionTaken:             (*logBuilder).actionTaken,
 	eventHitPointsAdjusted:       hitPointsLine,
-	eventCharacterVitalsAdjusted: hitPointsLine,
 	eventDeathSaveRolled:         plainLine(playv1.CombatLogKind_COMBAT_LOG_KIND_DEATH_SAVE),
 	eventDeathConfirmed:          plainLine(playv1.CombatLogKind_COMBAT_LOG_KIND_DEATH_CONFIRMED),
 	eventCharacterRevived:        plainLine(playv1.CombatLogKind_COMBAT_LOG_KIND_CHARACTER_REVIVED),

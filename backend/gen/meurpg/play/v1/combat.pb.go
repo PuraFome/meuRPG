@@ -3377,7 +3377,8 @@ const (
 	CombatLogKind_COMBAT_LOG_KIND_ACTION CombatLogKind = 3
 	// A combatant moved on its turn: the actor and `distance_ft`.
 	CombatLogKind_COMBAT_LOG_KIND_MOVED CombatLogKind = 4
-	// The master changed an NPC's hit points by hand. Master only.
+	// The master changed a combatant's hit points by hand. Master only for an NPC or a creature; a
+	// player's character's line is for the table, its numbers for the master and its player.
 	CombatLogKind_COMBAT_LOG_KIND_HIT_POINTS_ADJUSTED CombatLogKind = 5
 	// The master hid or revealed a combatant (`now_hidden`). Master only.
 	CombatLogKind_COMBAT_LOG_KIND_REVEAL_CHANGED CombatLogKind = 6
@@ -19581,9 +19582,10 @@ type AdjustCombatantHitPointsResponse struct {
 	// combatant (SRD 5.1, Concentration): 10 or half the damage, whichever is higher. A damage
 	// counts its amount; an exact number counts the fall in hit points and temporary hit points.
 	// 0 when the change asks none: a heal, a number that goes up, a combatant that does not
-	// concentrate, or one the change took to 0 hit points (its concentration is over). Nothing
-	// opens by itself: AskConcentrationSave asks the save. A retry of the same key answers the
-	// same number. Only the master calls the correction.
+	// concentrate, or one the change took to 0 hit points (its concentration is over). A damage to a
+	// player's character in a running combat opens the save's window by itself; for any other change
+	// nothing opens and AskConcentrationSave asks the save. A retry of the same key answers the same
+	// number. Only the master calls the correction.
 	ConcentrationDc int32 `protobuf:"varint,2,opt,name=concentration_dc,json=concentrationDc,proto3" json:"concentration_dc,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache

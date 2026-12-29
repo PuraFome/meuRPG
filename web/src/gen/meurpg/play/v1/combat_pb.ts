@@ -9242,9 +9242,10 @@ export type AdjustCombatantHitPointsResponse = Message<"meurpg.play.v1.AdjustCom
    * combatant (SRD 5.1, Concentration): 10 or half the damage, whichever is higher. A damage
    * counts its amount; an exact number counts the fall in hit points and temporary hit points.
    * 0 when the change asks none: a heal, a number that goes up, a combatant that does not
-   * concentrate, or one the change took to 0 hit points (its concentration is over). Nothing
-   * opens by itself: AskConcentrationSave asks the save. A retry of the same key answers the
-   * same number. Only the master calls the correction.
+   * concentrate, or one the change took to 0 hit points (its concentration is over). A damage to a
+   * player's character in a running combat opens the save's window by itself; for any other change
+   * nothing opens and AskConcentrationSave asks the save. A retry of the same key answers the same
+   * number. Only the master calls the correction.
    *
    * @generated from field: int32 concentration_dc = 2;
    */
@@ -20882,7 +20883,8 @@ export enum CombatLogKind {
   MOVED = 4,
 
   /**
-   * The master changed an NPC's hit points by hand. Master only.
+   * The master changed a combatant's hit points by hand. Master only for an NPC or a creature; a
+   * player's character's line is for the table, its numbers for the master and its player.
    *
    * @generated from enum value: COMBAT_LOG_KIND_HIT_POINTS_ADJUSTED = 5;
    */
@@ -23374,8 +23376,8 @@ export const CombatService: GenService<{
    *     typed (no resistance, no attacker): temporary hit points, the beast's
    *     hit points in a beast form with what carries over, Relentless Endurance,
    *     massive damage, the fall, the effects that end on damage and the
-   *     concentration save it owes (a reaction window). At 0 it changes nothing:
-   *     no failed death save, no death.
+   *     concentration save it owes (a reaction window, none in a combat in
+   *     setup). At 0 it changes nothing: no failed death save, no death.
    *   - heal wakes it from 0 and clears its death saves.
    *   - hit_points is the current hit points, the beast's in a beast form. To 0
    *     it falls like any drop; from 0 it wakes. The temporary ones stay.

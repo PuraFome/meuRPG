@@ -204,18 +204,6 @@ func (u *undoer) damageApplied(ctx context.Context, ev actionEvent) error {
 	if !ok || ev.Before == nil {
 		return nil
 	}
-	if err := u.characterHitBack(ctx, who, ev); err != nil {
-		return err
-	}
-	if _, err := u.c.q.ClearPendingDamageApplied(ctx, ev.Pending); err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return fmt.Errorf("put back the pending damage: %w", err)
-	}
-	return nil
-}
-
-// characterHitBack gives a character its numbers as they were before a damage: the vitals, the uses the damage
-// spent and the death saves.
-func (u *undoer) characterHitBack(ctx context.Context, who playdb.Combatant, ev actionEvent) error {
 	after, err := u.putVitals(ctx, who, *ev.Before)
 	if err != nil {
 		return err
@@ -229,7 +217,13 @@ func (u *undoer) characterHitBack(ctx context.Context, who playdb.Combatant, ev 
 	if err := u.hookBack(ctx, who, ev.Hook); err != nil { // the uses a drop_to_zero hook spent come back too
 		return err
 	}
-	return u.setDeath(ctx, who, ev.DeathBefore)
+	if err := u.setDeath(ctx, who, ev.DeathBefore); err != nil {
+		return err
+	}
+	if _, err := u.c.q.ClearPendingDamageApplied(ctx, ev.Pending); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("put back the pending damage: %w", err)
+	}
+	return nil
 }
 
 // riderAnswered: the answer to a feature's offer is taken back: the creature it moved is back, the offer is open again

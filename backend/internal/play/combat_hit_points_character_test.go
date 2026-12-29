@@ -221,27 +221,19 @@ func TestTwoDamagesOfTheMasterAtOnceBothCount(t *testing.T) {
 }
 
 // TestTheLineOfACharactersCorrection: the master and the character's player read the numbers, the others read the
-// line without them; by AdjustCombatantHitPoints and by AdjustCharacterVitals alike.
+// line without them.
 func TestTheLineOfACharactersCorrection(t *testing.T) {
 	t.Parallel()
-	for name, correct := range map[string]func(*testing.T, *armed, int32){
-		"the hand in the combat": func(t *testing.T, a *armed, hp int32) { t.Helper(); a.hand(t, "Toren", actionsRestSetHP(hp)) },
-		"Ajustar":                func(t *testing.T, a *armed, hp int32) { t.Helper(); a.correct(t, a.toren, hpIs(hp)) },
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			a := newArmed(t)
-			e := a.threeAndAGoblin(t)
-			top := a.vitals(t, a.toren).GetHitPointsCurrent()
-			correct(t, a, top-3)
-			toren := a.id(t, "Toren")
-			for _, p := range []struct {
-				who   *user
-				reads bool
-			}{{a.master, true}, {a.caio, true}, {a.ana, false}, {a.bia, false}} {
-				a.wantCorrectionLine(t, p.who, e, toren, p.reads, top-3)
-			}
-		})
+	a := newArmed(t)
+	e := a.threeAndAGoblin(t)
+	top := a.vitals(t, a.toren).GetHitPointsCurrent()
+	a.hand(t, "Toren", actionsRestSetHP(top-3))
+	toren := a.id(t, "Toren")
+	for _, p := range []struct {
+		who   *user
+		reads bool
+	}{{a.master, true}, {a.caio, true}, {a.ana, false}, {a.bia, false}} {
+		a.wantCorrectionLine(t, p.who, e, toren, p.reads, top-3)
 	}
 }
 

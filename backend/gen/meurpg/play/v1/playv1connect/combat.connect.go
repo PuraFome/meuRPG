@@ -1206,8 +1206,8 @@ type CombatServiceClient interface {
 	//     typed (no resistance, no attacker): temporary hit points, the beast's
 	//     hit points in a beast form with what carries over, Relentless Endurance,
 	//     massive damage, the fall, the effects that end on damage and the
-	//     concentration save it owes (a reaction window). At 0 it changes nothing:
-	//     no failed death save, no death.
+	//     concentration save it owes (a reaction window, none in a combat in
+	//     setup). At 0 it changes nothing: no failed death save, no death.
 	//   - heal wakes it from 0 and clears its death saves.
 	//   - hit_points is the current hit points, the beast's in a beast form. To 0
 	//     it falls like any drop; from 0 it wakes. The temporary ones stay.
@@ -3847,8 +3847,8 @@ type CombatServiceHandler interface {
 	//     typed (no resistance, no attacker): temporary hit points, the beast's
 	//     hit points in a beast form with what carries over, Relentless Endurance,
 	//     massive damage, the fall, the effects that end on damage and the
-	//     concentration save it owes (a reaction window). At 0 it changes nothing:
-	//     no failed death save, no death.
+	//     concentration save it owes (a reaction window, none in a combat in
+	//     setup). At 0 it changes nothing: no failed death save, no death.
 	//   - heal wakes it from 0 and clears its death saves.
 	//   - hit_points is the current hit points, the beast's in a beast form. To 0
 	//     it falls like any drop; from 0 it wakes. The temporary ones stay.

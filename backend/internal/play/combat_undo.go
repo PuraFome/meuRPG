@@ -1,6 +1,7 @@
 package play
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -754,7 +755,7 @@ func (s *Service) takeBackCompanions(ctx context.Context, c *combatTx, run *undo
 			return err
 		}
 	case eventHitPointsAdjusted:
-		if err := s.takeBackEndedConcentration(ctx, c, run, recent, last, ev.Actor); err != nil {
+		if err := s.takeBackEndedConcentration(ctx, c, run, recent, last, cmp.Or(ev.Pending, ev.Actor)); err != nil {
 			return err
 		}
 	}
@@ -766,7 +767,7 @@ func (s *Service) takeBackCompanions(ctx context.Context, c *combatTx, run *undo
 
 // takeBackEndedConcentration takes back the concentration the change ended (at 0 hit
 // points), written just before the change's own event and grouped by group (the pending damage,
-// or the combatant whose hit points the master adjusted).
+// the combatant of a creature the master adjusted or the id of a character's correction).
 func (s *Service) takeBackEndedConcentration(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, groups ...string) error {
 	at := slices.IndexFunc(recent, func(e playdb.ListRecentSessionEventsRow) bool { return e.ID == last.ID })
 	for _, older := range recent[at+1:] {
@@ -1037,13 +1038,10 @@ func (s *Service) refreshRestored(ctx context.Context, c *combatTx, rows []playd
 // closeDamageWindows closes the windows a damage opened (a concentration save, a
 // Hellish Rebuke) when the damage is taken back: they were about it.
 func closeDamageWindows(ctx context.Context, c *combatTx, kind string, ev actionEvent) error {
-	if kind != eventDamageRolled && kind != eventDamageApplied && kind != eventLegendarySaveAnswered && kind != eventReactionAnswered && !ev.OfSheet {
+	if kind != eventDamageRolled && kind != eventDamageApplied && kind != eventLegendarySaveAnswered && kind != eventReactionAnswered && kind != eventHitPointsAdjusted {
 		return nil
 	}
 	var pendings []string
-	if ev.OfSheet { // the master's hand on a character opens them under its id (handOnVitals)
-		pendings = []string{ev.Actor}
-	}
 	for _, roll := range append([]actionEvent{ev}, ev.Rolls...) { // an answer to a kept save holds its rolls
 		pendings = append(pendings, roll.Pending)
 		for _, h := range roll.Settled {

@@ -285,7 +285,7 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 - **Dado** um combate, **quando** o jogador vê um inimigo, **então** vê uma palavra (Ileso, Ferido, Muito ferido, Derrotado), não pontos de vida (RN-20).
 - **Dado** um ataque que acerta, **quando** ele causa dano a um NPC, **então** o dano é aplicado na hora (pontos de vida temporários primeiro; com 0 pontos de vida o NPC é derrotado e sai da ordem).
 - **Dado** um ataque ou uma magia que causa dano ao personagem de um jogador, **quando** ele acerta, **então** o dano espera o mestre, que o aplica ("Aplicar 5 de dano", ou outro valor) ou o descarta. Quando aplicado, o dono e o mestre o veem ao vivo. Dano a quem está com 0 pontos de vida conta uma falha no teste contra a morte (RN-03). Uma cura é aplicada na hora e levanta quem está com 0.
-- **Dado** o mestre, **quando** ele precisa corrigir algo, **então** pode editar os pontos de vida de um NPC ("Dano/Cura"), desfazer a última ação e ler o registro do combate. O jogador recebe o registro só com o que ele vê (RN-20).
+- **Dado** o mestre, **quando** ele precisa corrigir algo, **então** pode editar os pontos de vida de um combatente ("Dano/Cura"), desfazer a última ação e ler o registro do combate. O jogador recebe o registro só com o que ele vê (RN-20).
 
 #### No app
 - Num combate, a tela do jogador é o mapa primeiro, com o movimento embaixo ("Restam 9,0 m · 6 quadrados"), depois o cartão da vez com os próprios pontos de vida, classe de armadura e espaços de magia, depois as ações em abas, abaixo de "Mover"; os pontos de vida das outras criaturas são palavras, nunca números (RN-20).

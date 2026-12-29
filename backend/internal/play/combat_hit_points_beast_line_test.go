@@ -19,24 +19,17 @@ func TestTheLineOfACorrectionInABeastForm(t *testing.T) {
 	for _, c := range []struct {
 		name    string
 		correct func(*testing.T, *shapers)
-		want    func(own int32) beastLine
+		want    beastLine
 	}{
-		{"an exact value of the hand", func(t *testing.T, s *shapers) { t.Helper(); s.hand(t, "Sálvia", actionsRestSetHP(2)) }, func(int32) beastLine { return beastLine{-9, 2, wolfKey} }},
-		{"a damage that fells the beast", func(t *testing.T, s *shapers) { t.Helper(); s.hand(t, "Sálvia", damageHP(16)) }, func(int32) beastLine { return beastLine{-11, 0, wolfKey} }},
-		{"Ajustar on the beast", func(t *testing.T, s *shapers) {
-			t.Helper()
-			s.correct(t, s.bri, func(r *playv1.AdjustCharacterVitalsRequest) { r.WildShapeHitPointsCurrent = new(int32(2)) })
-		}, func(int32) beastLine { return beastLine{-9, 2, wolfKey} }},
-		{"Ajustar on the druid", func(t *testing.T, s *shapers) { t.Helper(); s.correct(t, s.bri, hpIs(3)) }, func(own int32) beastLine { return beastLine{delta: 3 - own, after: 3} }},
+		{"an exact value of the hand", func(t *testing.T, s *shapers) { t.Helper(); s.hand(t, "Sálvia", actionsRestSetHP(2)) }, beastLine{-9, 2, wolfKey}},
+		{"a damage that fells the beast", func(t *testing.T, s *shapers) { t.Helper(); s.hand(t, "Sálvia", damageHP(16)) }, beastLine{-11, 0, wolfKey}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			s, e := formWolfFight(t, 3)
-			own := s.vitals(t, s.bri).GetHitPointsCurrent()
 			c.correct(t, s)
-			want := c.want(own)
 			for _, u := range []*user{s.master, s.bia} {
-				s.wantBeastLine(t, u, e, want)
+				s.wantBeastLine(t, u, e, c.want)
 			}
 			for _, u := range []*user{s.ana, s.caio} {
 				s.wantNoNumbers(t, u, e)

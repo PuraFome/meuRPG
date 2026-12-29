@@ -697,13 +697,12 @@ type actionEvent struct {
 	SunlightSquares int    `json:"sunlight_squares,omitempty"`
 	// Readied is the readied action of action_readied, readied_fired and readied_lost (ready.go).
 	Readied *readiedEvent `json:"readied,omitempty"`
-	// Mode is how the master changed an NPC's hit points ("damage", "heal",
+	// Mode is how the master changed a combatant's hit points ("damage", "heal",
 	// "set"), and Delta the change.
 	Mode  string `json:"mode,omitempty"`
 	Delta int32  `json:"delta,omitempty"`
-	// OfSheet says the hit points are a character sheet's, and LineHP the current ones its line says.
-	OfSheet bool  `json:"of_sheet,omitempty"`
-	LineHP  int32 `json:"line_hp,omitempty"`
+	// OfSheet says the hit points are a character sheet's: its line is read from Before and After.
+	OfSheet bool `json:"of_sheet,omitempty"`
 
 	// A move: the square, what it cost the combatant and how far it went, in feet
 	// (rounded down) and in tenths of a foot, which is the exact number (RN-21;

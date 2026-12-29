@@ -285,7 +285,7 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
 - **Given** a combat, **when** the player sees an enemy, **then** they see a word (Ileso, Ferido, Muito ferido, Derrotado), not hit points (RN-20).
 - **Given** an attack that hits, **when** it deals damage to an NPC, **then** it is applied at once (temporary hit points first; at 0 hit points the NPC is defeated and leaves the order).
 - **Given** an attack or a spell that deals damage to a player's character, **when** it lands, **then** the damage waits for the master, who applies it ("Aplicar 5 de dano", or another amount) or discards it. When applied, the owner and the master see it live. Damage to someone at 0 hit points counts one death-save failure (RN-03). A heal is applied at once and raises someone at 0.
-- **Given** the master, **when** they need to fix something, **then** they can edit an NPC's hit points ("Dano/Cura"), undo the last action and read the combat log. The player gets the log only with what they see (RN-20).
+- **Given** the master, **when** they need to fix something, **then** they can edit a combatant's hit points ("Dano/Cura"), undo the last action and read the combat log. The player gets the log only with what they see (RN-20).
 
 #### In the app
 - In a combat the player's screen is the map first, with the movement under it ("Restam 9,0 m · 6 quadrados"), then the turn card with their own hit points, armor class and slots, then the actions in tabs under "Mover"; the other creatures' hit points are words, never numbers (RN-20).

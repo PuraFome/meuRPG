@@ -19,7 +19,7 @@ import (
 
 // The master's hand on a combatant's hit points (AdjustCombatantHitPoints). The call reads the request, runs the
 // transaction (find the combatant, work out the hit points, write them) and answers with the encounter. A player's
-// character has them in its vitals (combat_hit_points_character.go). The order is pinned by the golden of
+// character has them in its vitals (adjustCharacter). The order is pinned by the golden of
 // combat_adjust_hp_golden_test.go.
 
 // The ways the master changes hit points; the event keeps the word.
@@ -112,7 +112,14 @@ func (s *Service) AdjustCombatantHitPoints(
 // adjustHitPointsWrite is the transaction: the checks, the change and its event. It answers the event the
 // write stores.
 func (s *Service) adjustHitPointsWrite(ctx context.Context, c *combatTx, m authz.Membership, call adjustHitPointsCall) (any, error) {
-	target, err := locateHitPointHolder(ctx, c, m, call.combatantID)
+	if err := notEnded(c.enc); err != nil {
+		return nil, err
+	}
+	cs, err := listCombatants(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	target, err := findCombatant(cs, call.combatantID, viewerOf(m))
 	if err != nil {
 		return nil, err
 	}
@@ -132,7 +139,7 @@ func (s *Service) adjustHitPointsWrite(ctx context.Context, c *combatTx, m authz
 			return nil, err
 		}
 	}
-	if err := s.endConcentrationOfDown(ctx, c, target, after); err != nil {
+	if err := s.endConcentrationOfDown(ctx, c, target, after, target.ID); err != nil {
 		return nil, err
 	}
 	if err := touch(ctx, c); err != nil {
@@ -159,25 +166,117 @@ func (call adjustHitPointsCall) saveDC(target playdb.Combatant, before, after hp
 // endConcentrationOfDown ends the concentration of a combatant the change brought to 0 hit points: it
 // is unconscious and stops concentrating with no save (SRD 5.1, "Duration"), the same end a damage to
 // 0 has (endConcentrationAtZero), with the effects, the creatures and the log line that follow. The
-// event is written before the adjustment's own, grouped by the combatant, and the undo of the
-// adjustment takes it back.
-func (s *Service) endConcentrationOfDown(ctx context.Context, c *combatTx, target playdb.Combatant, after hpState) error {
+// event is written before the adjustment's own, filed under group (the combatant of a creature's correction, the id
+// of a character's), and the undo of the adjustment takes it back.
+func (s *Service) endConcentrationOfDown(ctx context.Context, c *combatTx, target playdb.Combatant, after hpState, group string) error {
 	if after.HP > 0 || target.ConcentrationSpell == nil {
 		return nil
 	}
-	return s.endConcentrationAtZero(ctx, c, target, target.ID)
+	return s.endConcentrationAtZero(ctx, c, target, group)
 }
 
-// locateHitPointHolder finds the combatant of a combat that has not ended.
-func locateHitPointHolder(ctx context.Context, c *combatTx, m authz.Membership, combatantID string) (playdb.Combatant, error) {
-	if err := notEnded(c.enc); err != nil {
-		return playdb.Combatant{}, err
+// adjustCharacter is adjustHitPointsWrite for a player's character. The dead keep their numbers.
+func (s *Service) adjustCharacter(ctx context.Context, c *combatTx, target playdb.Combatant, call adjustHitPointsCall) (any, error) {
+	made := actionEvent{Round: c.enc.Round, Secret: target.Hidden, Actor: target.ID, OfSheet: true, Pending: newGroup(), Mode: call.mode, Amount: call.amount}
+	c.characterID = &target.CharacterID
+	dead, err := s.isDead(ctx, c.tx, c.session.CampaignID, target)
+	if err != nil || dead {
+		return made, err
 	}
-	cs, err := listCombatants(ctx, c)
+	now, err := s.vitals.GetVitalsTx(ctx, c.tx, c.session.CampaignID, target.CharacterID)
 	if err != nil {
-		return playdb.Combatant{}, err
+		return nil, err
 	}
-	return findCombatant(cs, combatantID, viewerOf(m))
+	after, err := s.handOnVitals(ctx, c, target, now, call, &made)
+	if err == nil && call.temp != nil {
+		_, after, err = s.vitalsOf(ctx, c, target.CharacterID, &playv1.AdjustCharacterVitalsRequest{HitPointsTemporary: call.temp})
+	}
+	if err != nil {
+		return nil, err
+	}
+	before, left := hpStateOf(now), hpStateOf(after)
+	made.Before, made.After, made.ConcentrationDC = &before, &left, call.saveDC(target, before, left)
+	if made.DeathBefore == nil && !before.same(left) {
+		made.DeathBefore = deathOf(target)
+	}
+	c.hints.tell(c.session.CampaignID, vitalsHint(after))
+	return made, touch(ctx, c)
+}
+
+// handOnVitals makes the change and answers the vitals it left. A damage goes the road of an applied damage with no
+// attack behind it (the amount as typed: no resistance, no dealer); at 0 hit points it is no blow and changes nothing.
+// made.Pending stands for the pending damage in what the correction opens and ends, for its undo to take back that alone.
+func (s *Service) handOnVitals(ctx context.Context, c *combatTx, target playdb.Combatant, now *playv1.CharacterVitals, call adjustHitPointsCall, made *actionEvent) (*playv1.CharacterVitals, error) {
+	switch {
+	case call.mode == adjustHeal:
+		_, healed, err := s.healCombatant(ctx, c, target, call.amount)
+		return healed, err
+	case call.mode == adjustSet:
+		return s.setHitPoints(ctx, c, target, now, call.amount, made.Pending)
+	case call.mode != adjustDamage || vitalsdiff.IsDown(now):
+		return now, nil
+	}
+	f := &applyDamageFlow{s: s, c: c, out: &applyDamageOut{}, target: target, amount: call.amount, now: now, made: *made}
+	if err := f.land(ctx); err != nil {
+		return nil, err
+	}
+	*made = f.made
+	if err := s.afterDamageTaken(ctx, c, target, call.amount, made.Before, made.After); err != nil {
+		return nil, err
+	}
+	return f.out.vitals, s.afterDamage(ctx, c, target, damageLanded{pending: playdb.PendingDamage{ID: made.Pending}, hit: damageHit{
+		Target: target.ID, Amount: call.amount, Applied: true, Before: made.Before, After: made.After,
+		ConcentrationDC: call.saveDC(target, *made.Before, *made.After),
+	}})
+}
+
+// setHitPoints writes the exact current hit points, the beast's in a beast form. To 0 it falls like any drop, from
+// 0 it wakes (changeVitals).
+func (s *Service) setHitPoints(ctx context.Context, c *combatTx, target playdb.Combatant, now *playv1.CharacterVitals, amount int32, pending string) (*playv1.CharacterVitals, error) {
+	form, most, req := now.GetWildShape(), now.GetHitPointsMax(), &playv1.AdjustCharacterVitalsRequest{HitPointsCurrent: &amount}
+	if form != nil {
+		most, req = form.GetHitPointsMax(), &playv1.AdjustCharacterVitalsRequest{WildShapeHitPointsCurrent: &amount}
+	}
+	if amount > most {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("hit_points must be 0 to %d", most))
+	}
+	_, after, err := s.vitalsOf(ctx, c, target.CharacterID, req)
+	if err == nil && form != nil && amount == 0 {
+		after, err = s.beastFalls(ctx, c, target, form.GetBeastKey(), 0, endedByMaster)
+	}
+	if err != nil {
+		return nil, err
+	}
+	was, left := hpStateOf(now), hpStateOf(after)
+	if err := s.afterDamageTaken(ctx, c, target, 0, &was, &left); err != nil { // a fall ends a rage
+		return nil, err
+	}
+	return after, s.endConcentrationOfDown(ctx, c, target, left, pending)
+}
+
+// hitPointsLine is the handler of the master's correction: a creature's line is his alone, a character's is for the
+// table, without its numbers for whoever does not play it (fillHitPoints).
+func hitPointsLine(_ *logBuilder, _ playdb.ListEncounterEventsRow, entry *logEntry) bool {
+	entry.kind, entry.masterOnly = playv1.CombatLogKind_COMBAT_LOG_KIND_HIT_POINTS_ADJUSTED, !entry.ev.OfSheet
+	return true
+}
+
+// fillSheetPoints writes the numbers of a sheet's line, and the beast they are of, for the master and the character's
+// player alone (RN-10).
+func (e *logEntry) fillSheetPoints(c *logViewing, out *playv1.CombatLogEntry) bool {
+	if e.ev.Before == nil || !c.v.master && !c.v.owns(c.target) { // nothing before: the dead, whom nothing changes
+		return true
+	}
+	was, now := e.ev.Before.HP, e.ev.After.HP
+	if form := e.ev.Before.Shape; form != nil { // the pool corrected is the beast's, at 0 when it fell
+		was, now = form.HP, 0
+		if left := e.ev.After.Shape; left != nil {
+			now = left.HP
+		}
+		out.Key, out.KeyNamePt = form.Beast, c.names.contentName(c.ctx, form.Beast)
+	}
+	out.HitPointsDelta, out.HitPointsAfter = now-was, &now
+	return true
 }
 
 // hitPointsAfter works out the hit points the request leaves.
@@ -202,7 +301,7 @@ func hitPointsAfter(target playdb.Combatant, call adjustHitPointsCall) (hpState,
 	return hpState{HP: clamp32(hp, 0, math.MaxInt32), Temp: clamp32(tmp, 0, math.MaxInt32), Defeated: hp == 0}, nil
 }
 
-// The most damage or healing the master types for an NPC, and the most
+// The most damage or healing the master types for a combatant, and the most
 // temporary hit points (as for a character's vitals).
 const (
 	maxHitPointChange = 9999

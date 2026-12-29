@@ -159,18 +159,6 @@ func SaveDC(taken int32) int32 {
 type Asked struct {
 	DC     int32  `json:"concentration_dc,omitempty"`
 	CastID string `json:"cast_id,omitempty"`
-	*Line
-}
-
-// Line is what the combat log reads of a correction of a character in the running combat.
-type Line struct {
-	Round     int32  `json:"round"`
-	Combatant string `json:"combatant_id"`
-	Secret    bool   `json:"secret,omitempty"`
-	OfSheet   bool   `json:"of_sheet"`
-	Delta     int32  `json:"delta"`
-	LineHP    int32  `json:"line_hp"`
-	Beast     string `json:"beast,omitempty"`
 }
 
 // IsDown says whether the vitals are of a character at 0 hit points.
