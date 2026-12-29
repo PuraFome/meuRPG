@@ -414,15 +414,18 @@ func (s *Service) endZonesOutOfTime(ctx context.Context, c *combatTx, zs []*zone
 			left = append(left, z)
 			continue
 		}
-		c.turnFixed = true
-		if err := c.q.DeleteSpellZone(ctx, z.row.ID); err != nil {
+		c.endedZones = append(c.endedZones, z.row.ID) // kept, marked, for the undo of the end of the turn
+		if err := c.q.EndSpellZone(ctx, playdb.EndSpellZoneParams{ID: z.row.ID, EndedAt: &c.now}); err != nil {
 			return nil, fmt.Errorf("end the spell zone: %w", err)
 		}
 		c.zoneChanged(z)
 		if err := s.closeZoneWindows(ctx, c, z.row.ID, endDuration); err != nil {
 			return nil, err
 		}
-		c.queueZone(eventLastingEnded, zoneEvent(z, round, ownerHidden(cs, z), "ended", endDuration))
+		// Written now: a queued line comes after what the undo of the end keeps.
+		if _, err := insertEventID(ctx, c, eventLastingEnded, &c.actorUserID, nil, zoneEvent(z, round, ownerHidden(cs, z), "ended", endDuration)); err != nil {
+			return nil, err
+		}
 	}
 	return left, nil
 }

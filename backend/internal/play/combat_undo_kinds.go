@@ -476,7 +476,7 @@ func (u *undoer) endedConcentrationsBack(ctx context.Context, ev actionEvent) er
 	return nil
 }
 
-// endedZonesBack gives back the areas that ended with a concentration, as they were: an area whose caster is gone, or
+// endedZonesBack gives back the areas that ended, as they were: one of a concentration whose caster is gone, or
 // concentrates on something else by now, stays ended.
 func (u *undoer) endedZonesBack(ctx context.Context, ids []string) error {
 	if len(ids) == 0 {
