@@ -20,6 +20,7 @@ func TestATrapHurtsACreatureAsTheAreasOfTheWalkLeftIt(t *testing.T) {
 		rolls      []int
 	}{
 		"a creature beside the way": {hurt: "Ogro", area: 12, trap: 3, rolls: []int{5, 4, 4, 4, 3, 3}, walk: func(t *testing.T) (*cave, func()) {
+			t.Helper()
 			c := zoneCave(t)
 			newTrapRigOn(t, c).trap(t, "Fosso", 9, 7, pit("1d6"), func(s *mapsv1.TrapSpec) { s.NoticeDc, s.AreaSize = 25, 4 }) // columns 8 to 11
 			c.zoneFight(t)
@@ -29,6 +30,7 @@ func TestATrapHurtsACreatureAsTheAreasOfTheWalkLeftIt(t *testing.T) {
 			return c, func() { c.walk(t, c.caio, "Toren", 10, 7) }
 		}},
 		"the mover itself": {hurt: cannonName, area: 6, trap: 3, rolls: []int{5, 3, 3, 3}, walk: func(t *testing.T) (*cave, func()) {
+			t.Helper()
 			f := newCannoneers(t)
 			c := caveAround(t, f.armed)
 			newTrapRigOn(t, c).trap(t, "Fosso", 12, 7, pit("1d6"), func(s *mapsv1.TrapSpec) { s.NoticeDc = 25 })
