@@ -113,7 +113,7 @@ export class ReactionQueue extends ReactionQueueWords {
   readonly encounter = input.required<Encounter>();
   readonly campaignId = input.required<string>();
   readonly state = input.required<CombatState>();
-  /** The seconds left before a player's optional reaction passes by itself, by window id (the master's screen sends the pass). */
+  /** The seconds left before a player's optional reaction passes by itself, by window id (the server passes it). */
   readonly autoLeft = input<Readonly<Record<string, number>>>({});
 
   protected readonly uid = `rq-${nextId++}-`;

@@ -215,7 +215,7 @@ export function readiedLegend(rows: readonly ReadiedTargetRow[]): string {
 
 /**
  * What the readier reads when the window closed with no answer from them. The wait is said only when the server recorded the pass
- * as one that came alone (`passedAlone`: the master's screen sent it with the window's auto-pass key), never from this screen's clock.
+ * as one that came alone (`passedAlone`: the server passed it by itself), never from this screen's clock.
  */
 export function readiedGoneText(o: {
   readonly reactionUsed: boolean;

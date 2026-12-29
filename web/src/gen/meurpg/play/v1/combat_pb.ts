@@ -14994,8 +14994,8 @@ export type ReactionWindow = Message<"meurpg.play.v1.ReactionWindow"> & {
   /**
    * When the wait of 120 s began: the reactor's player's first mark or the master's opening of
    * the release, whichever came first. Once, and no later mark or clear changes it. Unset before that.
-   * Read by the master and the reactor's player only. The master's screen passes the
-   * window when the 120 s end.
+   * Read by the master and the reactor's player only. The server passes a window that
+   * passes by itself 2 s after the 120 s end (see `opened_at`).
    *
    * @generated from field: google.protobuf.Timestamp wait_began_at = 15;
    */
@@ -15146,8 +15146,12 @@ export type ReactionWindow = Message<"meurpg.play.v1.ReactionWindow"> & {
    * reactions or a die, and for a window that never passes by itself (a saving throw, a contest, the master's check, a
    * second step, a quiet window, the window of an NPC, of a player's creature or of a hidden creature's trigger). An
    * opportunity offer to a player's creature or character does have it, also when the mover was hidden after the move (the
-   * master alone reads that offer then). With `wait_began_at`, a die being rolled counts from the later of the two. The key of the
-   * automatic pass is made of the window's id and this moment.
+   * master alone reads that offer then). With `wait_began_at`, a die being rolled counts from the later of the two.
+   *
+   * The server passes such a window by itself ("Deixar passar", as the master) 2 s after its wait ends: 30 s from
+   * this moment, or 120 s once `wait_began_at` is set. It does so while a page of the session is connected to
+   * WatchGameSession, the master's or a player's (WatchTableScreen alone does not count); with none, the window
+   * waits. A wait already over when a stream connects gets a whole wait more on that stream.
    *
    * @generated from field: google.protobuf.Timestamp opened_at = 47;
    */
@@ -16397,7 +16401,8 @@ export const AnswerReactionRequestSchema: GenMessage<AnswerReactionRequest> = /*
   messageDesc(file_meurpg_play_v1_combat, 260);
 
 /**
- * MarkReactionRollingRequest marks a window as being rolled, or, from the master on a READIED window, begins its wait.
+ * MarkReactionRollingRequest marks a window as being rolled, or, from the master on a READIED window, begins its wait
+ * and says that his step is still open.
  *
  * @generated from message meurpg.play.v1.MarkReactionRollingRequest
  */
@@ -24039,18 +24044,22 @@ export const CombatService: GenService<{
    * pass then waits a longer, still bounded time: 120 s on the server's clock, from
    * the later of `wait_began_at` and `opened_at` (the master can always pass it by
    * hand). With `clear` it takes the mark off, when the player came
-   * back from the map. It changes nothing else, writes no log line, and is idempotent:
+   * back from the map. It writes no log line. For the reactor's player it is idempotent:
    * marking or clearing a window twice is the same as once, and writes and publishes nothing.
    * The wait begins (`wait_began_at`) at the reactor's player's first mark or the master's opening
    * of the release, whichever comes first; once begun, no later mark or clear moves it. The master's
-   * call only begins the wait and never sets `rolling`. A READIED window is where the mark means the player is on the map to place
+   * call begins the wait, says that his step of the release is open, and never sets `rolling`. A READIED window is where the mark means the player is on the map to place
    * a spell or a move; on a window of any other kind it is the player rolling a die. In no kind
    * does it keep the window from being answered or closed.
    *
    * The reactor's player may call it, with or without `clear`.
    * The master may call it, without `clear`, on an open READIED window of a player's character:
-   * it begins the wait if it has not begun, and changes nothing else (`rolling` stays the player's own).
-   * A wait that has begun is not touched: nothing is written and nobody is told.
+   * it begins the wait if it has not begun, and keeps the moment of each call, whether the wait has begun or
+   * not. The server does not pass the window by itself before 30 s after the last of them, plus the 2 s it
+   * adds to every wait (see `ReactionWindow.opened_at`). The master's screen calls it when the step opens,
+   * every 10 s while the step waits for the dice, and when he goes back from it. It changes nothing else
+   * (`rolling` stays the player's own). A call on a wait that has begun keeps the moment alone, and nobody
+   * is told.
    * The master's `clear` is refused (`permission_denied`) whatever the window.
    * His call on an open window, first in its group, of any other kind or of a creature's READIED window
    * (a creature has no player to wait for) is refused (`permission_denied`).

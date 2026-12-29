@@ -198,7 +198,7 @@ describe('ReactionSheet', () => {
       expect(pass.classList).toContain('pair__btn');
       expect(pass.hasAttribute('data-initial-focus')).toBe(true);
       expect(use.hasAttribute('data-initial-focus')).toBe(false);
-      // An optional reaction passes by itself after 30 s (the master's screen sends the pass).
+      // An optional reaction passes by itself after 30 s (the server passes it).
       expect(plain(el.textContent)).toMatch(/Se você não responder, passa sozinho em (29|30) s\./);
     });
 
@@ -517,7 +517,7 @@ describe('ReactionSheet', () => {
       expect(plain(el.textContent)).toContain('Você está rolando: a mesa espera 2 min.');
       button(el, 'Voltar').click();
       fixture.detectChanges();
-      // Back at the question, the same longer wait is the one the master's clock keeps.
+      // Back at the question, the same longer wait is the one the server keeps.
       expect(plain(el.textContent)).toContain('a mesa espera');
       button(el, 'Usar Palavras de Interrupção').click();
       await flush(fixture);

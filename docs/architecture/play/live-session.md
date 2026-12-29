@@ -59,7 +59,7 @@ Events, after `ready`:
 
 | Event | Meaning |
 | --- | --- |
-| `heartbeat` | Every 25 s (`DefaultHeartbeat`); carries the session's hint number ([The hint number](#the-hint-number)) |
+| `heartbeat` | Every 25 s (`DefaultHeartbeat`); carries the session's hint number ([The hint number](#the-hint-number)); the stream may then look at the waits of the reactions that pass by themselves ([Reactions](reactions.md#the-automatic-pass)) |
 | `vitals_changed` | A character's HP, slots or resources changed; to the master and the owner |
 | `attack_hit` | The master applied the damage of an attack to a player's character (`ApplyPendingDamage`): the pending damage's id, the attacker's name (empty when it is hidden: the sheet says "Alguém acertou você"), the amount that landed and the type in Portuguese. To that character's player only. The sheet says it as the attack's ("A Armadura animada acertou você: 5 de dano de concussão.") and not as "O mestre ajustou", also when the attacker is hidden and its log line is the master's alone; a real adjustment keeps "O mestre ajustou". It carries no hit points: they come with `vitals_changed` |
 | `current_map_changed`, `map_changed`, `token_moved`, `vision_changed`, `trap_noticed` | The map (see [Architecture](../maps/README.md#maps-points-and-tokens)) |
@@ -263,6 +263,7 @@ So the number on an event is not compared, deduped or searched for gaps.
 Only `ready` and `heartbeat` carry the session's own number.
 The heartbeat reads it from the database: one read of one row by its key, per stream, per tick.
 A heartbeat that cannot read it carries 0, which the page ignores.
+The stream uses the same number to know when to look again at the waits that pass by themselves: after an event that moved it, and at a heartbeat that finds it moved or has a try left over ([Reactions](reactions.md#the-automatic-pass)).
 
 ### The funnel
 

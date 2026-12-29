@@ -75,7 +75,7 @@ The fire event (`readied_fired` with `opened`) writes no log line.
   It also waits for its roller's answer about a die (a Bardic Inspiration die, Lucky, Stroke of Luck), kept in `inspiration_holds` (`readiedHeld`).
   Meanwhile the READIED window stays open and the row waits; `AnswerReaction` answers `used` false.
   While the roll is held, the window takes no answer: a second "Usar" and "Deixar passar" are `REACTION_PENDING` (`mustNotBeHeld`).
-  The master reads it with `answer_now` false, so the automatic pass leaves it alone.
+  The master reads it with `answer_now` false and no `opened_at`, so it does not pass by itself.
   A held roll that the attack refuses once replayed is dropped (`settleReplay`), as when the target fell meanwhile.
   The reaction stays free, the row waits and the window takes an answer again.
   The master reads the drop in the log (`held_dropped`); the readier's player reads only the window again.
@@ -136,14 +136,17 @@ A held question (Lucky, the Inspiration die) is asked in the sheet first, and th
 
 The master's "Atacar por" and "Soltar por" of an action that rolls open the same step inside his queue row (`app-master-release-step`), whatever the table's dice mode.
 The combat view owns the open steps (`MasterReleases`), not the queue that draws them: the queue moving to the top of the column, "Ver mapa" or a change of layout keep them, typed numbers included.
-While it is open, that screen holds back the window's automatic pass (`MasterAnswering`, `AutoPassClock.hold`), also while the window stops waiting for a moment; nothing is told to the server, so the player still answers, and another screen of the master's passes the window when its time ends.
-The time runs on under the open step, so the row and the band say how long is left, and at its end that the time is over.
-After "Voltar" that screen waits at least the 30 s of a first look before it passes the window, also when the 30 s or the 2 minutes (`wait_began_at`) ended under the step; a longer time that is left stays as it is.
-Closing the step, the answer or the window going away ends the hold.
+While it is open and waits for the dice, that screen tells the server so (`MasterReleaseHold`): it calls `MarkReactionRolling` without `clear` at once, every 10 s, and at once when the step waits for the dice again.
+The server stores the moment of each call in the window's trigger (`held_at`) and does not pass the window before 30 s after the last one, plus the 2 s of [the automatic pass](reactions.md#the-automatic-pass).
+A repeat tells nobody, and the player and another screen of the master's still answer.
+The count runs on under the open step, so the row and the band say how long is left, and at its end that the time is over; the other screens' count may stand at 0 s.
+After "Voltar" the screen calls once more, when the step still waited for the dice, and its own count shows at least the 30 s of a first look, also when the 30 s or the 2 minutes (`wait_began_at`) ended under the step; a longer time that is left stays as it is.
+The answer, the window going away or the closing of the step ends the calls.
+A page that dies stops calling, so the window then passes.
 When the turn options or the held spell's details do not load, the step gives the reason with "Tentar de novo" and "Rolar no app": nothing rolls without the master's tap.
 A roll the server holds (a question of the roller, other reactions) keeps the step open: it says what it waits for, then shows the damage left to roll.
 When nothing is left to read, it says that the action was used and that the result is in the combat log (the log has a line for a miss, a pool, a countered spell and an answer), and the window's gone sentence if it was not.
-A dropped roll (the window still listed, taking an answer again, with no question of this release open) gives the step back with what was typed, and holds the automatic pass again.
+A dropped roll (the window still listed, taking an answer again, with no question of this release open) gives the step back with what was typed, and the screen reports it open again at once.
 The player's window gives its step back too; the server says `answer_now` to the master only, so there the window takes an answer when the combat has no `reaction_wait`.
 `reaction_wait` carries only its two sentences, not the actor or the action it holds, so any wait the player reads keeps the step away, also one that is not about this release.
 The player's window is an alert again (a tap outside or Esc does not close it), the refusal of a held question goes, and the list of creatures is read again, so one that can no longer be picked is not left picked.
@@ -170,14 +173,14 @@ The window closes by itself, with the reason told to its reactor alone.
 That happens when the readier is defeated or incapacitated, spends its reaction elsewhere, or the row stops waiting.
 A change that ends the row (a held spell broken, a readier defeated) closes its window in the same call, a correction to 0 hit points too: the table does not wait for it.
 
-The automatic pass of 30 s counts from when the window's turn came, by the server's clock (`opened_at`, `open_ms`); the master's screen sends it.
+The automatic pass of 30 s counts from when the window's turn came, by the server's clock (`opened_at`, `open_ms`); the server passes it ([The automatic pass](reactions.md#the-automatic-pass)).
 It can pass a window whose player is still choosing a square for a move, or a target: the row is then ignored.
 The readier's player sets the mark (`MarkReactionRolling`) on the first touch of the list of creatures or the darts in the window, or on entering the map.
 The player can clear it, and the master's wait is 120 s from `wait_began_at`, not the 30 s of the window.
 The wait is one, begun by whoever acts on the window first: the player's first mark, or the master's call of `MarkReactionRolling` when he opens a release for the player (without `clear`).
 The readier's prompt says it: once the player is on the map, its line reads that the table waits for the player for up to 2 minutes.
-The master's call begins the wait and never sets or clears `rolling`: the mark is the reactor player's alone.
-The server records a pass that came alone: the master's call with the window's auto-pass key.
+The master's call begins the wait and records `held_at`, and never sets or clears `rolling`: the mark is the reactor player's alone.
+The server records a pass that came alone: its own pass of the window.
 It tells it, with the closed window, to the master and the reactor alone.
 The screens say "Passou sozinho" from that record, never from their own clock.
 
@@ -286,8 +289,9 @@ The window carries `opened_at` and `open_ms` while it may pass by itself ([the s
 When a d20 kept for a question is refused for good (for a readied use, also when its target is not found), the question ends too and the Inspiração comes back (see [held rolls](held-rolls.md#a-rerun-that-fails)).
 The readier's player sets the mark on entering the map (`MarkReactionRolling`) and clears it on going back (the same call with `clear`).
 The first set, or the master's call, starts one wait of 120 s, and no later set, clear or call restarts it.
-The master's call on an open READIED window of a player's character, without `clear`, only begins that wait; one already begun writes nothing and tells nothing.
-A set or a clear that changes nothing (already set, already clear) writes nothing and tells nothing.
+The master's call on an open READIED window of a player's character, without `clear`, begins that wait if it has not begun, and records `held_at` each time.
+A call of his on a wait already begun writes `held_at` alone and tells nothing.
+A set or a clear of the player's that changes nothing (already set, already clear) writes nothing and tells nothing.
 One that changes the window (the mark or the beginning of the wait) tells the master and the reactor's player alone, through `Audience{Master, UserID}`: no other player counts the hints of a wait they do not read.
 It is two events, one to the master and one to the reactor's player, each an encounter hint.
 On a fog map the player's copy is blind (revision 0), as every player's hint is there; the master's carries the real revision.
@@ -296,7 +300,7 @@ No later mark or clear changes it.
 An undo that reopens the window (of a spell release, a move release or a pass) starts the wait clean: `rolling` false and no `wait_began_at`, so the next mark begins a new wait.
 The master's row reads whether the player is on the map now (`rolling`), when the wait began (`wait_began_at`) and how long it has run (`waited_ms`).
 `waited_ms` is the server's clock, worked out at each read as now minus `wait_began_at`, 0 before the wait began: a screen with a wrong clock still counts the wait right.
-The master's screen passes the window when the 120 s end, with `AnswerReaction` PASS: the server runs no timer.
+The server passes the window 2 s after the 120 s end ([The automatic pass](reactions.md#the-automatic-pass)).
 The mark also says what the player is busy with (`busy`: the map or the dice), kept beside the flag in the window's trigger (`setMark`).
 A mark that names nothing is the map.
 A mark that only changes `busy` while the flag is on updates it and does not restart the wait; the clear takes `rolling` and `busy` off, and so does the undo that reopens the window.

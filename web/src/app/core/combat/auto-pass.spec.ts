@@ -1,6 +1,5 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Code, ConnectError } from '@connectrpc/connect';
 import { timestampFromMs } from '@bufbuild/protobuf/wkt';
 import { vi } from 'vitest';
 
@@ -17,10 +16,9 @@ import {
 import { MasterAutoPass, autoPassOffers, masterWaitNote } from './auto-pass';
 import { CombatState } from './combat-state';
 import { combatant, encounter, reactionWindow } from './combat-testing';
-import { AUTO_PASS_SECONDS, autoPassKey } from './reaction-autopass';
+import { AUTO_PASS_SECONDS } from './reaction-autopass';
 import { beginReleaseWait } from './release-mark';
 import { masterRowWait } from './readied-wait';
-import { fakeCombatClient } from './combat-client-testing';
 
 /** A start the server gave: the window passes by itself. */
 const opened = { openedAt: timestampFromMs(1000), openMs: 0n };
@@ -63,51 +61,33 @@ function setup(opts: { master?: boolean; enc?: Encounter } = {}) {
   const state = new CombatState();
   state.apply(opts.enc ?? withWindows());
   const master = signal(opts.master ?? true);
-  const api = {
-    answerReaction: vi.fn(async () => ({ encounter: encounter({ revision: 9, round: 7 }) })),
-    skipOpportunity: vi.fn(async () => encounter({ revision: 9, round: 8 })),
-  };
   const pass = TestBed.runInInjectionContext(
     () =>
       new MasterAutoPass({
-        api: fakeCombatClient(api),
-        campaignId: () => 'c',
         encounter: () => state.shown(),
         isMaster: () => master(),
-        state: () => state,
       }),
   );
   TestBed.tick();
-  return { pass, state, api, master };
+  return { pass, state, master };
 }
 
 describe('MasterAutoPass', () => {
   afterEach(() => vi.useRealTimers());
 
-  it('counts down the optional reaction of a player and passes it with its own key when the time is up', async () => {
-    const { pass, state, api } = setup();
+  it('counts down the optional reaction of a player to 0: the server passes it', async () => {
+    const { pass } = setup();
     expect(pass.windowsLeft()).toEqual({ w1: AUTO_PASS_SECONDS });
     await vi.advanceTimersByTimeAsync(10_000);
     expect(pass.windowsLeft()).toEqual({ w1: AUTO_PASS_SECONDS - 10 });
-    expect(api.answerReaction).not.toHaveBeenCalled();
-
-    await vi.advanceTimersByTimeAsync(20_000);
-    expect(api.answerReaction).toHaveBeenCalledTimes(1);
-    expect(api.answerReaction).toHaveBeenCalledWith(
-      'c',
-      'enc',
-      'w1',
-      { use: false },
-      autoPassKey('w1', 1000),
-    );
-    expect(state.shown()?.round).toBe(7);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(pass.windowsLeft()).toEqual({ w1: 0 });
   });
 
   it('runs no clock on a player’s screen', async () => {
-    const { pass, api } = setup({ master: false });
+    const { pass } = setup({ master: false });
     expect(pass.windowsLeft()).toEqual({});
     await vi.advanceTimersByTimeAsync(40_000);
-    expect(api.answerReaction).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -125,32 +105,10 @@ describe('MasterAutoPass', () => {
       opportunityOffers: [offer('o1', 't'), offer('o2', 'g')],
     });
     expect(autoPassOffers(enc).map((o) => o.id)).toEqual(['o1']);
-    const { pass, api } = setup({ enc });
+    const { pass } = setup({ enc });
     expect(pass.offersLeft()).toEqual({ o1: AUTO_PASS_SECONDS });
-    await vi.advanceTimersByTimeAsync(30_000);
-    expect(api.skipOpportunity).toHaveBeenCalledWith('c', 'enc', 'o1', autoPassKey('o1', 1000));
-    expect(api.skipOpportunity).toHaveBeenCalledTimes(1);
-  });
-
-  it('sends the pass again after a failure that is the network’s, never after a refusal', async () => {
-    const { api } = setup();
-    api.answerReaction.mockRejectedValueOnce(new ConnectError('lost', Code.Unavailable));
-    await vi.advanceTimersByTimeAsync(31_000);
-    expect(api.answerReaction).toHaveBeenCalledTimes(2);
-
-    const refused = setup();
-    refused.api.answerReaction.mockRejectedValue(
-      new ConnectError('answered', Code.FailedPrecondition),
-    );
     await vi.advanceTimersByTimeAsync(40_000);
-    expect(refused.api.answerReaction).toHaveBeenCalledTimes(1);
-  });
-
-  it('sends the pass again after a failure that is not a Connect error', async () => {
-    const { api } = setup();
-    api.answerReaction.mockRejectedValueOnce(new TypeError('network'));
-    await vi.advanceTimersByTimeAsync(31_000);
-    expect(api.answerReaction).toHaveBeenCalledTimes(2);
+    expect(pass.offersLeft()).toEqual({ o1: 0 });
   });
 
   it('counts the readied 120 s on a monotonic clock: a wall-clock jump of +1 h mid-wait does not pass the window', async () => {
@@ -167,13 +125,12 @@ describe('MasterAutoPass', () => {
       waitBeganAt: timestampFromMs(t0),
       waitedMs: 10_000n,
     } as never);
-    const { pass, api } = setup({ enc: withWindows({ reactionWindows: [held] }) });
+    const { pass } = setup({ enc: withWindows({ reactionWindows: [held] }) });
     expect(pass.windowsLeft()).toEqual({ r1: 110 });
     await vi.advanceTimersByTimeAsync(5000);
     vi.setSystemTime(t0 + 3_600_000);
     await vi.advanceTimersByTimeAsync(5000);
     expect(pass.windowsLeft()).toEqual({ r1: 100 });
-    expect(api.answerReaction).not.toHaveBeenCalled();
   });
 
   describe("the master's release beginning a readied window's wait (#857)", () => {
@@ -196,85 +153,41 @@ describe('MasterAutoPass', () => {
     });
     const ids = { campaignId: 'c', encounterId: 'enc', windowId: 'r1' };
 
-    it('passes nothing at 30 s while his call is on its way, then follows the wait the server began: 120 s, not 30 s', async () => {
-      const { pass, api, state } = setup({ enc: withWindows({ reactionWindows: [readied()] }) });
+    it('follows the wait the server began with his call: 120 s, not 30 s', async () => {
+      const { pass, state } = setup({ enc: withWindows({ reactionWindows: [readied()] }) });
       await vi.advanceTimersByTimeAsync(29_000);
-      let answer!: (e: Encounter) => void;
-      const call = beginReleaseWait(
+      await beginReleaseWait(
         {
-          markReactionRolling: () => new Promise<Encounter>((resolve) => (answer = resolve)),
+          markReactionRolling: async () =>
+            withWindows({
+              revision: 9,
+              reactionWindows: [readied({ rolling: false, ...began(29_000) })],
+            }),
         } as never,
         ids,
         (e) => state.apply(e),
       );
-      await vi.advanceTimersByTimeAsync(3000);
-      expect(api.answerReaction).not.toHaveBeenCalled();
-      answer(
-        withWindows({
-          revision: 9,
-          reactionWindows: [readied({ rolling: false, ...began(29_000) })],
-        }),
-      );
-      await call;
       TestBed.tick();
       await vi.advanceTimersByTimeAsync(5000);
-      expect(api.answerReaction).not.toHaveBeenCalled();
       expect(pass.windowsLeft()['r1']).toBeGreaterThan(80);
       await vi.advanceTimersByTimeAsync(90_000);
-      expect(api.answerReaction).toHaveBeenCalledOnce();
+      expect(pass.windowsLeft()['r1']).toBe(0);
     });
 
-    it('decides from the window the server sent when the tick runs between the answer’s apply and the effect', async () => {
-      const { pass, api, state } = setup({ enc: withWindows({ reactionWindows: [readied()] }) });
-      await vi.advanceTimersByTimeAsync(29_500);
-      state.apply(
-        withWindows({
-          revision: 9,
-          reactionWindows: [readied({ rolling: false, ...began(29_500) })],
-        }),
-      );
-      // The tick runs right after the apply, before the effect that follows the combat: the clock still holds the old window.
-      vi.setSystemTime(Date.now() + 1000);
-      (pass as unknown as { tick(): void }).tick();
-      expect(api.answerReaction).not.toHaveBeenCalled();
-      TestBed.tick();
-      await vi.advanceTimersByTimeAsync(5000);
-      expect(api.answerReaction).not.toHaveBeenCalled();
-    });
-
-    it('passes a window the server sent without a wait (the call failed) at once when the guard ends', async () => {
-      const { api, state } = setup({ enc: withWindows({ reactionWindows: [readied()] }) });
-      await vi.advanceTimersByTimeAsync(29_000);
-      let refuse!: (e: Error) => void;
-      const call = beginReleaseWait(
-        { markReactionRolling: () => new Promise((_, reject) => (refuse = reject)) } as never,
-        ids,
-        (e) => state.apply(e),
-      );
-      await vi.advanceTimersByTimeAsync(3000);
-      expect(api.answerReaction).not.toHaveBeenCalled();
-      refuse(new Error('gone'));
-      await call;
-      await vi.advanceTimersByTimeAsync(1000);
-      expect(api.answerReaction).toHaveBeenCalledOnce();
-    });
-
-    it('a second master screen reading the wait the first began passes at 120 s, not 30 s, and its row is "Esperando", never "No mapa"', async () => {
+    it('a second master screen reading the wait the first began counts 120 s, not 30 s, and its row is "Esperando", never "No mapa"', async () => {
       const w = readied({ rolling: false, waitBeganAt: timestampFromMs(T0), waitedMs: 0n });
-      const { pass, api } = setup({ enc: withWindows({ reactionWindows: [w] }) });
+      const { pass } = setup({ enc: withWindows({ reactionWindows: [w] }) });
       await vi.advanceTimersByTimeAsync(31_000);
-      expect(api.answerReaction).not.toHaveBeenCalled();
       expect(masterRowWait('Toren', false, pass.windowsLeft()['r1']).text).toBe(
         'Esperando Toren · passa sozinho em 1 min 29 s',
       );
       await vi.advanceTimersByTimeAsync(90_000);
-      expect(api.answerReaction).toHaveBeenCalledOnce();
+      expect(pass.windowsLeft()['r1']).toBe(0);
     });
   });
 
-  it('holds the pass of the window the master is answering, that window only, and gives him 30 s once he goes back (#938)', async () => {
+  it('holds the window the master is answering, that window only, and counts him 30 s once he goes back (#938)', async () => {
     const held = signal<ReadonlySet<string>>(new Set());
-    const answerReaction = vi.fn(async () => ({ encounter: withWindows() }));
     vi.useFakeTimers();
     TestBed.resetTestingModule();
     const state = new CombatState();
@@ -294,12 +207,9 @@ describe('MasterAutoPass', () => {
     const pass = TestBed.runInInjectionContext(
       () =>
         new MasterAutoPass({
-          api: { attacks: { answerReaction }, moves: {} } as never,
-          campaignId: () => 'c',
           encounter: () => state.encounter(),
           isMaster: () => true,
-          state: () => state,
-          ...({ held: () => held() } as object),
+          held: () => held(),
         }),
     );
     TestBed.tick();
@@ -307,14 +217,13 @@ describe('MasterAutoPass', () => {
     held.set(new Set(['w1']));
     TestBed.tick();
     await vi.advanceTimersByTimeAsync(30_000);
-    expect(answerReaction.mock.calls.map((c) => c.at(2 as never))).toEqual(['w2']);
     held.set(new Set());
     TestBed.tick();
     expect(pass.windowsLeft()['w1']).toBe(30);
-    await vi.advanceTimersByTimeAsync(29_000);
-    expect(answerReaction).toHaveBeenCalledOnce();
     await vi.advanceTimersByTimeAsync(1000);
-    expect(answerReaction.mock.calls.map((c) => c.at(2 as never))).toEqual(['w2', 'w1']);
+    expect(pass.windowsLeft()).toEqual({ w1: 29, w2: 0 });
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect(pass.windowsLeft()['w1']).toBe(0);
   });
 
   it('stops the timer with the screen', () => {
@@ -376,10 +285,8 @@ describe('MasterAutoPass with an offer whose attack was rolled and waits (#1580)
   ])('leaves it off the clock while it waits on %s', async (_, over) => {
     const enc = facing(over);
     expect(autoPassOffers(enc)).toEqual([]);
-    const { pass, api } = setup({ enc });
+    const { pass } = setup({ enc });
     expect(pass.offersLeft()).toEqual({});
-    await vi.advanceTimersByTimeAsync(40_000);
-    expect(api.skipOpportunity).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -430,51 +337,35 @@ describe('MasterAutoPass with an offer whose attack was rolled and waits (#1580)
   });
 
   it('counts again from the read that brings the start back once the attack stops waiting', async () => {
-    const { pass, state, api } = setup({ enc: facing() });
+    const { pass, state } = setup({ enc: facing() });
     await vi.advanceTimersByTimeAsync(20_000);
     state.apply(facing({ revision: 3, held: weaponOnGoblin }));
     TestBed.tick();
     expect(pass.offersLeft()).toEqual({});
     await vi.advanceTimersByTimeAsync(40_000);
-    expect(api.skipOpportunity).not.toHaveBeenCalled();
 
     // The server dropped the held attack or its die: the offer's wait starts again.
     state.apply(facing({ revision: 4, startMs: 61_000 }));
     TestBed.tick();
     expect(pass.offersLeft()).toEqual({ o1: AUTO_PASS_SECONDS });
     await vi.advanceTimersByTimeAsync(30_000);
-    expect(api.skipOpportunity).toHaveBeenCalledTimes(1);
-    expect(api.skipOpportunity).toHaveBeenCalledWith('c', 'enc', 'o1', autoPassKey('o1', 61_000));
+    expect(pass.offersLeft()).toEqual({ o1: 0 });
   });
 
-  it('counts and passes the offer of a player’s creature', async () => {
+  it('counts the offer of a player’s creature to 0', async () => {
     const enc = facing({ offers: [offer('o3', 'w')] });
-    const { pass, api } = setup({ enc });
-    expect(pass.offersLeft()).toEqual({ o3: AUTO_PASS_SECONDS });
-    await vi.advanceTimersByTimeAsync(30_000);
-    expect(api.skipOpportunity).toHaveBeenCalledWith('c', 'enc', 'o3', autoPassKey('o3', 1000));
-  });
-
-  it('passes it again when the pass met the roll and was refused', async () => {
-    const { state, api } = setup({ enc: facing() });
-    api.skipOpportunity.mockRejectedValueOnce(new ConnectError('held', Code.FailedPrecondition));
-    await vi.advanceTimersByTimeAsync(30_000);
-    expect(api.skipOpportunity).toHaveBeenCalledTimes(1);
-    state.apply(facing({ revision: 3, held: weaponOnGoblin }));
-    TestBed.tick();
-    state.apply(facing({ revision: 4 }));
-    TestBed.tick();
-    await vi.advanceTimersByTimeAsync(30_000);
-    expect(api.skipOpportunity).toHaveBeenCalledTimes(2);
-  });
-
-  it('passes only the offer whose attack does not wait', async () => {
-    const enc = facing({ offers: [offer('o1', 't'), offer('o3', 'w')], held: weaponOnGoblin });
-    const { pass, api } = setup({ enc });
+    const { pass } = setup({ enc });
     expect(pass.offersLeft()).toEqual({ o3: AUTO_PASS_SECONDS });
     await vi.advanceTimersByTimeAsync(40_000);
-    expect(api.skipOpportunity).toHaveBeenCalledTimes(1);
-    expect(api.skipOpportunity).toHaveBeenCalledWith('c', 'enc', 'o3', autoPassKey('o3', 1000));
+    expect(pass.offersLeft()).toEqual({ o3: 0 });
+  });
+
+  it('counts only the offer whose attack does not wait', async () => {
+    const enc = facing({ offers: [offer('o1', 't'), offer('o3', 'w')], held: weaponOnGoblin });
+    const { pass } = setup({ enc });
+    expect(pass.offersLeft()).toEqual({ o3: AUTO_PASS_SECONDS });
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect(pass.offersLeft()).toEqual({ o3: 0 });
   });
 });
 
