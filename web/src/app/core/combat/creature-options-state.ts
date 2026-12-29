@@ -1,8 +1,8 @@
-import { computed, signal } from '@angular/core';
+import { signal } from '@angular/core';
 
 import type { GetTurnOptionsResponse } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { CombatClient } from './combat-client';
-import { askAgain, RetryLater } from './retry-later';
+import { askAgain, OptionsReads } from './options-reads';
 
 /** What one round of reads leaves: the answers (a failed or skipped read keeps what there was), and which were lost or refused. */
 function readOf(
@@ -39,18 +39,10 @@ function readOf(
  * keeps what this turn had and is asked again, the state settling meanwhile. A refused creature (`askAgain`) keeps
  * what this turn had, is not asked again until the combat changes and holds nobody.
  */
-export class CreatureOptionsState {
+export class CreatureOptionsState extends OptionsReads {
   readonly data = signal<ReadonlyMap<string, GetTurnOptionsResponse>>(new Map());
   /** The creatures whose read was refused with nothing of this turn on screen. */
   readonly unread = signal<ReadonlySet<string>>(new Set());
-  /** The combat revision the answers on screen were asked at. */
-  readonly revision = signal(0);
-  private readonly asked = signal(0);
-  private readonly shown = signal(0);
-  /** A read is out, or it failed and waits to be asked again: what is on screen may be old or missing. */
-  readonly settling = computed(() => this.asked() > this.shown());
-  private turn = '';
-  private readonly later = new RetryLater();
 
   async load(
     api: CombatClient,
@@ -61,20 +53,18 @@ export class CreatureOptionsState {
     turn = '',
     refused: ReadonlySet<string> = new Set(),
   ): Promise<void> {
-    this.later.stop();
-    const mine = this.asked() + 1;
-    this.asked.set(mine);
+    const mine = this.ask();
     if (this.turn !== turn) {
       this.turn = turn;
       this.data.set(new Map());
-      this.later.reset();
+      this.waits = 0;
     }
     this.unread.set(new Set([...this.unread()].filter((id) => refused.has(id))));
     const asking = ids.filter((id) => !refused.has(id));
     const results = await Promise.allSettled(
       asking.map((id) => api.moves.turnOptions(campaignId, encounterId, id)),
     );
-    if (mine !== this.asked()) {
+    if (!this.latest(mine)) {
       return;
     }
     const read = readOf(ids, asking, results, this.data());
@@ -83,26 +73,14 @@ export class CreatureOptionsState {
     this.unread.set(new Set([...skip].filter((id) => !read.data.has(id))));
     this.revision.set(revision);
     if (read.lost) {
-      this.later.after(
-        () => void this.load(api, campaignId, encounterId, ids, revision, turn, skip),
-      );
+      this.askLater(() => void this.load(api, campaignId, encounterId, ids, revision, turn, skip));
       return;
     }
-    this.shown.set(mine);
-    this.later.reset();
+    this.settle(mine);
   }
 
-  /** The live connection is back: what failed is asked again at once. */
-  retry(): void {
-    this.later.now();
-  }
-
-  clear(): void {
-    const mine = this.asked() + 1;
-    this.asked.set(mine);
-    this.shown.set(mine);
-    this.turn = '';
-    this.later.reset();
+  override clear(): void {
+    super.clear();
     this.data.set(new Map());
     this.unread.set(new Set());
   }

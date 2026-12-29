@@ -13,7 +13,11 @@ function scripted(script: (() => Promise<GetTurnOptionsResponse>)[]) {
 }
 
 describe('CreatureOptionsState', () => {
-  beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    // The middle of the jitter: the plain wait.
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+  });
   afterEach(() => vi.useRealTimers());
 
   it('drops the options of the turn that ended', async () => {

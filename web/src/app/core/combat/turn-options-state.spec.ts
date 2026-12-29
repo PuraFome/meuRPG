@@ -107,7 +107,11 @@ describe('TurnOptionsState', () => {
   });
 
   describe('a read that failed', () => {
-    beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      // The middle of the jitter: the plain wait.
+      vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    });
     afterEach(() => vi.useRealTimers());
 
     const down = () => Promise.reject(new Error('down'));
@@ -240,6 +244,7 @@ describe('TurnOptionsState', () => {
     async (code) => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       onTestFinished(() => void vi.useRealTimers());
+      vi.spyOn(Math, 'random').mockReturnValue(0.5);
       const state = new TurnOptionsState();
       const turnOptions = vi.fn(() => Promise.reject(new ConnectError('again', code)));
       await state.load(fakeCombatClient({ turnOptions }), 'c', 'e', 'x');
