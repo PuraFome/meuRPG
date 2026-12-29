@@ -176,8 +176,8 @@ func (e eyes) pair(attacker, target playdb.Combatant, senses link.Senses, target
 	return seen, err
 }
 
-// perceiving is the facts of one attack with what its two sides perceive of each other, and the attacker and each enemy
-// beside it.
+// perceiving is the facts of one attack with what its two sides perceive of each other, and the attacker and each of its
+// enemies.
 func (s *Service) perceiving(ctx context.Context, c *combatTx, f modeFacts, attacker, target playdb.Combatant, senses link.Senses) (modeFacts, error) {
 	e, err := s.eyesOf(ctx, c)
 	if err != nil {

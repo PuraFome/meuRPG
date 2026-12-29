@@ -99,38 +99,28 @@ func expectedSight(seen sight.Pair, attacker, target playdb.Combatant) sight.Pai
 
 // foeNear says c is a creature hostile to the attacker, not incapacitated, within 5 ft of it in pool.
 func (f modeFacts) foeNear(pool []playdb.Combatant, attacker, c playdb.Combatant) bool {
-	return c.ID != attacker.ID && c.Side != attacker.Side && fighting(c) && f.near(pool, c, attacker)
+	return c.Side != attacker.Side && fighting(c) && !slices.Contains(f.down, c.ID) && f.near(pool, c, attacker)
 }
 
-// withFoes is the facts with the pair of the attacker and each enemy beside it, so that each is asked what it sees.
+// withFoes is the facts with the pair of the attacker and each of its enemies, so that each one beside it is asked what
+// it sees.
 func (f modeFacts) withFoes(attacker playdb.Combatant, pairs *sight.Book[playdb.Combatant, sight.Pair]) modeFacts {
 	f.foes = map[string]sight.Pair{}
 	for _, c := range f.cs {
-		if f.foeNear(f.cs, attacker, c) {
+		if c.Side != attacker.Side && fighting(c) {
 			f.foes[c.ID] = pairs.Of(c.ID, c)
 		}
 	}
 	return f
 }
 
-// expectedFoes is expectedSight for each enemy beside the attacker.
-func (f modeFacts) expectedFoes(attacker playdb.Combatant) map[string]sight.Pair {
-	out := map[string]sight.Pair{}
-	for _, c := range f.cs {
-		if pair, ok := f.foes[c.ID]; ok {
-			out[c.ID] = expectedSight(pair, attacker, c)
-		}
-	}
-	return out
-}
-
 // seesShooter says the enemy beside the attacker sees it, as the pair of an attack on that enemy would have it: by a
 // hide, the fog, what its own senses lose and, without a sense that says otherwise, its blindness and the attacker's
-// invisibility. An enemy with no pair of its own is the target of the roll, whose pair is seen: the distance said
-// without a map put it beside.
+// invisibility.
 func (f modeFacts) seesShooter(enemy, attacker playdb.Combatant) bool {
-	if pair, ok := f.foes[enemy.ID]; ok {
-		f.seen = pair
+	f.seen = f.foes[enemy.ID]
+	if f.unread {
+		f.seen = expectedSight(f.seen, attacker, enemy)
 	}
 	if unseen, _ := f.unseenSides(attacker, enemy); unseen {
 		return false

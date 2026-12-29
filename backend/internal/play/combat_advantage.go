@@ -189,9 +189,10 @@ type modeFacts struct {
 	// down are the player's characters at 0 hit points: unconscious for an attack against them.
 	down []string
 	// seen is what the attacker and the target of one attack perceive of each other (perceiving), and foes the same for
-	// the attacker and each enemy beside it, by the enemy's ID (withFoes).
-	seen sight.Pair
-	foes map[string]sight.Pair
+	// the attacker and each of its enemies, by the enemy's ID (withFoes). unread has both read as expectedSight does.
+	seen   sight.Pair
+	foes   map[string]sight.Pair
+	unread bool
 	// sun is the combat's sunlight, off by default (Sunlight Sensitivity and Weakness).
 	sun sunlight
 	// beside is who stands beside whom in a combat without a map: within 5 ft there.
@@ -232,7 +233,7 @@ func (f modeFacts) attackMode(attacker, target playdb.Combatant, attackerTraits 
 	seen := f.scene(attacker, target, attackerTraits, shape, ownTurn, &v)
 	known := combat.AttackMode(seen).Sources
 	// As the viewer would expect it, with nobody's senses and no creature's type known.
-	f.seen, f.foes = expectedSight(f.seen, attacker, target), f.expectedFoes(attacker)
+	f.seen, f.unread = expectedSight(f.seen, attacker, target), true
 	untyped := attackerTraits
 	untyped.CreatureType = ""
 	expected := combat.AttackMode(f.scene(attacker, target, untyped, shape, ownTurn, &v)).Sources
@@ -520,7 +521,7 @@ type turnModes struct {
 	viewer  combatViewer
 	names   func(string) string
 	ownTurn bool
-	// pairs are what the combatant and each listed target perceive of each other.
+	// pairs are what the combatant and each creature it is asked about perceive of each other.
 	pairs *sight.Book[playdb.Combatant, sight.Pair]
 }
 

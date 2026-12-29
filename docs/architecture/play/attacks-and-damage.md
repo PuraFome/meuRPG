@@ -552,7 +552,7 @@ Initiative is untouched.
 - **The shape of an attack** (`shapeOfAttack`, `attackShape`) says whether it is melee or ranged.
   A spell line is melee or ranged as its spell attack says (`link.Attack.SpellAttackType`), and a stat block's melee line is melee.
   A spell line that says neither is ranged when its range is beyond touch.
-  A melee spell line is no melee weapon: it makes no opportunity attack.
+  A cantrip's melee spell line is no melee weapon: it makes no opportunity attack.
   A melee weapon is a thrown weapon when its long range is beyond its melee reach (a spear, a dagger, a javelin).
   A thrown weapon is a melee attack up to its melee reach, and a ranged attack made by throwing it beyond the reach, up to its throwing range.
   The melee reach is 5 ft, or the longer reach the line has (`reach.AttackMelee` reads it for a melee attack).
