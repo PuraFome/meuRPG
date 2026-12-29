@@ -218,6 +218,17 @@ describe('AttackSheet: an open sheet follows the turn’s options', () => {
     expect(t.api.rollAttack).toHaveBeenCalledTimes(2);
   });
 
+  it('sends another die as another roll after a lost answer', async () => {
+    const t = setup();
+    await t.draw();
+    t.api.rollAttack.mockRejectedValue(new ConnectError('down', Code.Unavailable));
+    await t.confirm(3);
+    await t.confirm(4);
+    const [first, other] = t.api.rollAttack.mock.calls as unknown[][];
+    expect(other[5]).not.toEqual(first[5]);
+    expect(other[6]).not.toBe(first[6]);
+  });
+
   it('keeps the subtitle of the result through a read', async () => {
     const t = setup();
     await t.draw();

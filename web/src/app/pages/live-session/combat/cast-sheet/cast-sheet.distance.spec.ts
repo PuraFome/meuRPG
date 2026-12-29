@@ -197,6 +197,42 @@ describe('CastSheet: after a lost answer', () => {
     const chosen = s.el.querySelector<HTMLInputElement>('app-cast-targets input:checked');
     expect(flat(chosen!.closest('label'))).toContain('Goblin 1');
   });
+
+  it('trims the picks when the person takes a lower slot', async () => {
+    const s = setup({
+      spellKey: 'spell:two-bolts',
+      level: 1,
+      slots: [
+        { level: 1, total: 2, free: 2 },
+        { level: 2, total: 2, free: 2 },
+      ],
+      targets: create(SpellTargetsSchema, {
+        spellKey: 'spell:two-bolts',
+        maxTargets: 1,
+        extraTargetPerLevel: true,
+        targets: [open, { ...open, combatantId: 'g3', label: 'Goblin 3' }],
+        distances: [{ distance: IN_REACH, fromFt: 0, toFt: 120 }],
+      }),
+    } as unknown as Partial<CastSheetData>);
+    await s.settle();
+    const slot = async (at: number) => {
+      s.el.querySelectorAll<HTMLInputElement>('app-slot-picker input')[at].click();
+      await s.settle();
+    };
+    const ticked = () => s.el.querySelectorAll('app-cast-targets input:checked');
+    await slot(1);
+    s.choose('Goblin 1');
+    s.choose('Goblin 3');
+    s.castSpell.mockRejectedValue(new ConnectError('down', Code.Unavailable));
+    s.button('Conjurar e rolar no app').click();
+    await s.settle();
+    expect(ticked()).toHaveLength(2);
+    expect(s.castSpell).toHaveBeenCalledTimes(1);
+    await slot(0);
+    s.button('Conjurar e rolar no app').click();
+    await s.settle();
+    expect(s.castSpell.mock.calls[1][5]).toHaveLength(1);
+  });
 });
 
 describe('CastSheet: rays dealt without a map (nm-05 state 12)', () => {

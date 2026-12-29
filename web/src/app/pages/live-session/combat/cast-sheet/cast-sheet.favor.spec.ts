@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { create } from '@bufbuild/protobuf';
+import { Code, ConnectError } from '@connectrpc/connect';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
@@ -174,5 +175,20 @@ describe('CastSheet: the Inspiração on a spell attack', () => {
     await s.cast();
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(s.box()?.checked ?? false).toBe(false);
+  });
+
+  it('stays ticked as it was sent after a lost answer, though the read says it is spent', async () => {
+    const s = await open();
+    s.castSpell.mockRejectedValue(new ConnectError('down', Code.Unavailable));
+    s.box()!.click();
+    s.fixture.detectChanges();
+    await s.cast();
+    TestBed.inject(FavorState).holders.set(new Map());
+    s.fixture.detectChanges();
+    expect(s.box()?.checked).toBe(true);
+    await s.cast();
+    const [first, again] = s.castSpell.mock.calls;
+    expect(again[12].spendFavor).toBe(true);
+    expect(again[7]).toBe(first[7]);
   });
 });

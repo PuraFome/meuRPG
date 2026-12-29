@@ -190,6 +190,27 @@ describe('CastSheet: an open sheet follows the turn’s options', () => {
     expect(t.el.querySelector('.frame__sub')!.classList).not.toContain('frame__sub--under');
   });
 
+  it('sends another mode after a lost answer, still following nothing', async () => {
+    const t = await open();
+    t.castSpell.mockRejectedValue(new ConnectError('down', Code.Unavailable));
+    await t.sheet.caller.cast({ face: 12 });
+    [...t.el.querySelectorAll<HTMLElement>('.radio')]
+      .find((r) => r.textContent!.includes('Desvantagem'))!
+      .querySelector('input')!
+      .click();
+    await t.set({});
+    const reason = t.el.querySelector<HTMLInputElement>('.reason__field')!;
+    reason.value = 'está escuro';
+    reason.dispatchEvent(new Event('input'));
+    // The list changes under the new pick: the sheet still shows it as it was sent.
+    await t.set({ distanceFt: 60 });
+    expect(t.sheet.ch.far().targets[0].distanceFt).toBe(30);
+    await t.sheet.caller.cast({ face: 12 });
+    const [first, other] = t.castSpell.mock.calls as unknown[][];
+    expect(other[10]).toMatchObject({ mode: RollMode.DISADVANTAGE });
+    expect(other[7]).not.toBe(first[7]);
+  });
+
   it('has another key for another face after a lost answer, and the same one for the same face', async () => {
     const t = await open();
     t.castSpell.mockRejectedValue(new ConnectError('down', Code.Unavailable));

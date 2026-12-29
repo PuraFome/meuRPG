@@ -1,6 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { Code, ConnectError } from '@connectrpc/connect';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
@@ -439,5 +440,46 @@ describe('AttackSheet: a second tap on what took the list’s place', () => {
     // A screen reader then clicks the radio alone: it chooses, and does not go on.
     press(s, row.querySelector('input')!, 0);
     expect(s.el.querySelector('.target')).not.toBeNull();
+  });
+});
+
+describe('AttackSheet: another request after a lost answer, with the list unchanged', () => {
+  // jsdom has no scrollTo: the sheet scrolls a refusal into view.
+  const scrollTo = Element.prototype.scrollTo;
+  beforeEach(() => (Element.prototype.scrollTo = () => undefined));
+  afterEach(() => (Element.prototype.scrollTo = scrollTo));
+
+  async function lost() {
+    const s = setup();
+    s.api.rollAttack.mockRejectedValue(new ConnectError('down', Code.Unavailable));
+    s.choose();
+    await s.roll();
+    return s;
+  }
+
+  it('sends another distance as another roll', async () => {
+    const s = await lost();
+    s.chip('Longe');
+    await s.roll('Rolar 2d20 no app');
+    const [first, other] = s.api.rollAttack.mock.calls;
+    expect(other[11]).toMatchObject({ distance: LONG });
+    expect(other[6]).not.toBe(first[6]);
+  });
+
+  it('sends another mode as another roll', async () => {
+    const s = await lost();
+    Array.from(s.el.querySelectorAll<HTMLElement>('app-roll-mode-picker .radio'))
+      .find((r) => flat(r).includes('Desvantagem'))!
+      .querySelector('input')!
+      .click();
+    s.fixture.detectChanges();
+    const reason = s.el.querySelector<HTMLInputElement>('.reason__field')!;
+    reason.value = 'está escuro';
+    reason.dispatchEvent(new Event('input'));
+    s.fixture.detectChanges();
+    await s.roll('Rolar 2d20 no app');
+    const [first, other] = s.api.rollAttack.mock.calls;
+    expect(other[9]).toMatchObject({ mode: RollMode.DISADVANTAGE });
+    expect(other[6]).not.toBe(first[6]);
   });
 });
