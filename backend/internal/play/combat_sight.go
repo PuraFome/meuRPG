@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/jackc/pgx/v5"
+
 	maplink "github.com/PuraFome/meuRPG/backend/internal/maps/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -174,22 +176,23 @@ func (e eyes) pair(attacker, target playdb.Combatant, senses link.Senses, target
 	return seen, err
 }
 
-// perceiving is the facts of one attack with what its two sides perceive of each other.
+// perceiving is the facts of one attack with what its two sides perceive of each other, and the attacker and each enemy
+// beside it.
 func (s *Service) perceiving(ctx context.Context, c *combatTx, f modeFacts, attacker, target playdb.Combatant, senses link.Senses) (modeFacts, error) {
 	e, err := s.eyesOf(ctx, c)
 	if err != nil {
 		return f, err
 	}
-	f.seen, err = e.pair(attacker, target, senses, func() (link.Sheet, error) {
-		return s.bareSheetOf(ctx, c.tx, c.session.CampaignID, target)
-	})
-	return f, err
+	pairs := s.pairsOf(ctx, c.tx, c.session.CampaignID, e, attacker, senses)
+	f.seen = pairs.Of(target.ID, target)
+	f = f.withFoes(attacker, pairs)
+	return f, pairs.Err
 }
 
-// pairsOf is perceiving for the targets a combatant's attacks list, over what a read of the combat already has: once for
-// each, and nothing when no attack lists a target. The caller checks Err after the lists.
-func (s *Service) pairsOf(ctx context.Context, campaignID string, e eyes, who playdb.Combatant, senses link.Senses) *sight.Book[playdb.Combatant, sight.Pair] {
+// pairsOf is what a combatant and each creature it is asked about perceive of each other, over what a read of the combat
+// already has: once for each, and nothing for one nobody asks about. The caller checks Err after the last.
+func (s *Service) pairsOf(ctx context.Context, tx pgx.Tx, campaignID string, e eyes, who playdb.Combatant, senses link.Senses) *sight.Book[playdb.Combatant, sight.Pair] {
 	return sight.NewBook(func(c playdb.Combatant) (sight.Pair, error) {
-		return e.pair(who, c, senses, func() (link.Sheet, error) { return s.bareSheetOf(ctx, nil, campaignID, c) })
+		return e.pair(who, c, senses, func() (link.Sheet, error) { return s.bareSheetOf(ctx, tx, campaignID, c) })
 	})
 }

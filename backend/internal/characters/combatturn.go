@@ -324,7 +324,7 @@ func combatAttack(a rules.Attack) link.Attack {
 		dice = a.VersatileDice // the grip picks the dice the attack rolls, the same ones the rail shows
 	}
 	return link.Attack{
-		Key: a.Key, Name: name, Save: a.SaveDC > 0, Spell: a.Kind == "spell", ToHit: a.AttackBonus,
+		Key: a.Key, Name: name, Save: a.SaveDC > 0, Spell: a.Kind == "spell", SpellAttackType: a.SpellAttackType, ToHit: a.AttackBonus,
 		DiceCount: dice.Count, DiceSides: dice.Sides, DiceBonus: dice.Bonus,
 		DamageType: a.DamageType, RangeFt: a.RangeFt, LongRangeFt: a.LongRangeFt, Melee: a.Melee, ReachFt: a.ReachFt,
 		Beams: a.Beams, Light: a.Light, Unarmed: a.Key == rules.UnarmedStrikeKey, MartialArts: a.MartialArts, AbilityMod: a.AbilityMod,

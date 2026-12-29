@@ -1180,6 +1180,8 @@ type Attack struct {
 	// Kind is "weapon" or "spell".
 	Kind    string
 	Ability Ability
+	// SpellAttackType is "melee" or "ranged" on the line of a spell that makes an attack roll, "" on any other.
+	SpellAttackType string `json:",omitempty"`
 	// CastSpellKey and WeaponKey are set on the line of a cantrip made with a weapon: the spell's key and the
 	// weapon line's. The line is the weapon's (Kind "weapon") with the key "<spell>@<weapon>"; CastAddsPT says
 	// in Portuguese what the spell adds at the character's level and CantripAdds holds the same for the combat.

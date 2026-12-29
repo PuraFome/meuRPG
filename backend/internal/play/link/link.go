@@ -481,6 +481,8 @@ type Attack struct {
 	// Spell says it is a cantrip, cast with the whole action: Extra Attack
 	// belongs to weapon attacks only.
 	Spell bool
+	// SpellAttackType is the spell attack of a spell line, "melee" or "ranged"; "" when the line does not say.
+	SpellAttackType string `json:",omitempty"`
 	// ToHit is added to the d20.
 	ToHit int
 	// DiceCount d DiceSides plus DiceBonus is the damage. DiceCount 0 is a flat

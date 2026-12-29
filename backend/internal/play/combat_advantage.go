@@ -145,8 +145,8 @@ func (s attackShape) rangedAt(dist int32, known bool) bool {
 // physical says the attack is made with Strength or Dexterity.
 func (s attackShape) physical() bool { return combat.ArmorSpoilsAbility(s.Ability) }
 
-// shapeOfAttack reads a sheet's attack. A spell attack with a range beyond touch is
-// a ranged attack; a touch spell is melee.
+// shapeOfAttack reads a sheet's attack. A spell line is melee or ranged as its spell attack says (a stat block's melee
+// line too); one that does not say is ranged when its range is beyond touch.
 func shapeOfAttack(a link.Attack) attackShape {
 	shape := attackShape{
 		Melee: a.Melee, Weapon: a.Weapon || (!a.Spell && !a.Save), UsesStrength: a.Ability == "str", Ability: a.Ability,
@@ -154,7 +154,7 @@ func shapeOfAttack(a link.Attack) attackShape {
 	}
 	switch {
 	case a.Spell:
-		shape.Melee = a.RangeFt <= meleeReachFt
+		shape.Melee = a.Melee || a.SpellAttackType == "melee" || (a.SpellAttackType == "" && a.RangeFt <= meleeReachFt)
 		shape.Weapon = false
 	case a.Melee && a.LongRangeFt > shape.MeleeReachFt:
 		shape.Thrown = true
@@ -188,8 +188,10 @@ type modeFacts struct {
 	surprised []string
 	// down are the player's characters at 0 hit points: unconscious for an attack against them.
 	down []string
-	// seen is what the attacker and the target of one attack perceive of each other (perceiving).
+	// seen is what the attacker and the target of one attack perceive of each other (perceiving), and foes the same for
+	// the attacker and each enemy beside it, by the enemy's ID (withFoes).
 	seen sight.Pair
+	foes map[string]sight.Pair
 	// sun is the combat's sunlight, off by default (Sunlight Sensitivity and Weakness).
 	sun sunlight
 	// beside is who stands beside whom in a combat without a map: within 5 ft there.
@@ -230,7 +232,7 @@ func (f modeFacts) attackMode(attacker, target playdb.Combatant, attackerTraits 
 	seen := f.scene(attacker, target, attackerTraits, shape, ownTurn, &v)
 	known := combat.AttackMode(seen).Sources
 	// As the viewer would expect it, with nobody's senses and no creature's type known.
-	f.seen = expectedSight(f.seen, attacker, target)
+	f.seen, f.foes = expectedSight(f.seen, attacker, target), f.expectedFoes(attacker)
 	untyped := attackerTraits
 	untyped.CreatureType = ""
 	expected := combat.AttackMode(f.scene(attacker, target, untyped, shape, ownTurn, &v)).Sources
@@ -389,26 +391,16 @@ func (f modeFacts) allyLabelNear(attacker, target playdb.Combatant, view *combat
 }
 
 // hostileNear says a hostile creature that can see the attacker and is not
-// incapacitated stands within 5 ft of it (SRD, "Ranged Attacks"). A creature the
-// attacker has made invisible cannot see it (unless Faerie Fire outlines it), and a blinded one cannot. With a view,
+// incapacitated stands within 5 ft of it (SRD, "Ranged Attacks"; seesShooter). With a view,
 // only a creature the viewer sees counts.
 func (f modeFacts) hostileNear(attacker playdb.Combatant, view *combatViewer) bool {
-	if slices.Contains(attacker.Conditions, "condition:invisible") && !hasEffect(f.states, attacker.ID, "spell:faerie-fire") {
-		return false
-	}
 	pool := f.cs
 	if view != nil {
 		pool = coverPool(f.cs, *view)
 	}
-	for _, c := range f.cs {
-		if c.ID == attacker.ID || c.Side == attacker.Side || !fighting(c) || slices.Contains(c.Conditions, "condition:blinded") || (view != nil && !view.sees(c)) {
-			continue
-		}
-		if f.near(pool, c, attacker) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(f.cs, func(c playdb.Combatant) bool {
+		return f.foeNear(pool, attacker, c) && (view == nil || view.sees(c)) && f.seesShooter(c, attacker)
+	})
 }
 
 // ---- reading the combat ----
@@ -559,10 +551,13 @@ func (s *Service) turnModes(ctx context.Context, campaignID string, d *encounter
 		return turnModes{}, err
 	}
 	see := eyes{hiding: hiding, states: statesOf(d.states), zones: d.zones, theatre: isTheatre(d.enc), board: boardOf(d.enc), fog: sight, all: d.cs}.hazed()
-	return turnModes{
-		pairs: s.pairsOf(ctx, campaignID, see, who, sheet.Senses), who: who, sheet: sheet, viewer: v, names: s.namesFor(ctx, campaignID), ownTurn: actsNow(d.enc, who),
+	pairs := s.pairsOf(ctx, nil, campaignID, see, who, sheet.Senses)
+	t := turnModes{
+		pairs: pairs, who: who, sheet: sheet, viewer: v, names: s.namesFor(ctx, campaignID), ownTurn: actsNow(d.enc, who),
 		facts: modeFacts{cs: d.cs, states: states, theatre: isTheatre(d.enc), sight: sight, hiding: hiding, helps: helps, enc: d.enc, surprised: surprised, down: down, sun: sun, beside: d.beside},
-	}, nil
+	}
+	t.facts = t.facts.withFoes(who, pairs)
+	return t, pairs.Err
 }
 
 // annotate fills the mode, the sources and the critical hit of each target of an
