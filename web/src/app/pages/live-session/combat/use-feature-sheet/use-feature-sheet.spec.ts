@@ -78,6 +78,7 @@ describe('UseFeatureSheet (#743)', () => {
       combatantId: 'pensantus',
       userLabel: 'Pensantus',
       option: option(FIRE),
+      current: () => data.option,
       targets: () => targets,
       reading: () => false,
       resource: undefined,
@@ -466,6 +467,8 @@ describe('UseFeatureSheet: the master’s warning', () => {
             combatantId: 'a',
             userLabel: 'Sálvia',
             option: create(ActionOptionSchema, { action: { key: 'feature:x', namePt: 'Marca' } }),
+            current: () =>
+              create(ActionOptionSchema, { enabled: true, action: { key: 'feature:x' } }),
             targets: () => [],
             reading: () => false,
             resource: undefined,

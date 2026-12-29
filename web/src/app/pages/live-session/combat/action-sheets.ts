@@ -256,6 +256,7 @@ export class ActionSheets {
       combatantId: own.id,
       userLabel: own.label,
       option,
+      current: () => options()?.options?.featureActions.find((a) => a.action?.key === key),
       targets: () => options()?.featureTargets.find((t) => t.actionKey === key)?.targets ?? [],
       reading: readingOptionsOf(this.ctx, own.id, false),
       resource: resourceOf(option, this.ctx.ownVitals()?.resources),
