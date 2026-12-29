@@ -88,6 +88,9 @@ func (b zoneMoveShot) changes(ctx context.Context, c *combatTx) (*zoneMoveUndo, 
 	return out, nil
 }
 
+// takenBack says the change's event is taken back: its kind has an undo, or it keeps what the areas did, as an answer does.
+func (c *combatTx) takenBack() bool { return slices.Contains(undoableKinds, c.kind) || c.caught != nil }
+
 // shootCaught takes the shot, when wanted and not taken yet, before the areas do anything because of the change.
 func shootCaught(ctx context.Context, c *combatTx, wanted bool) error {
 	if !wanted || c.caught != nil {
@@ -110,7 +113,7 @@ func keepCaught(ctx context.Context, c *combatTx, payload any) (any, error) {
 	if err == nil && c.kind == eventLastingSaved && ev.Pending != "" { // the damage of the answer itself
 		ev.ZoneMove.Pendings = append(ev.ZoneMove.Pendings, ev.Pending)
 	}
-	ev.ByZoneMove, c.caught = c.kind == eventLastingSaved, nil
+	ev.ByZoneMove = c.kind == eventLastingSaved
 	return ev, err
 }
 

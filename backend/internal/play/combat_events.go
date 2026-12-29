@@ -1014,26 +1014,6 @@ type effectRef struct {
 	Target string `json:"target"`
 }
 
-// linesBefore are the lines the action wrote before its own event about what its undo
-// puts back: the "ended" lines of the effects it ended, the "added" lines of what those
-// left behind, the "revealed" lines of the creatures it revealed and the lines of the
-// table states it began or ended. The undo takes them
-// back with the action (UndoneAlso), so that no log keeps them and they do not stop the
-// undo chain.
-func (ev actionEvent) linesBefore() []string {
-	lines := slices.Concat(ev.EndedLines, ev.FollowUpLines, ev.RevealLines, ev.StateLines, ev.EffectLines)
-	if ev.Parried != nil {
-		lines = append(lines, ev.Parried.Event) // the Parry's line goes with the attack it turned into a miss
-	}
-	if ev.AmmoLine != "" {
-		lines = append(lines, ev.AmmoLine) // the shot's line goes with the attack that fired it
-	}
-	if ev.Readied != nil && ev.Readied.Line != "" {
-		lines = append(lines, ev.Readied.Line) // the readied action's line goes with the action its use ran
-	}
-	return lines
-}
-
 // revealedIDs are the hidden creatures the event made appear: its list, and the targets of
 // its hits that were hidden when the cast was made when RevealedHits says they were revealed.
 func (ev actionEvent) revealedIDs() []string {

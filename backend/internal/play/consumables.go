@@ -179,7 +179,7 @@ func (s *Service) finishConsumable(ctx context.Context, tx pgx.Tx, q *playdb.Que
 		if err != nil {
 			return err
 		}
-		ended, _ := withEndedEffects(fight.c, held, 0).(actionEvent) // an actionEvent in, an actionEvent out
+		ended, _ := withEndedEffects(fight.c, held).(actionEvent) // an actionEvent in, an actionEvent out
 		payload = consumableCombatEvent{ended, consumableLine{run.ev}}
 	}
 	if err := s.appendKeyedEvent(ctx, q, ev, payload); err != nil {

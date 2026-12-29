@@ -185,7 +185,7 @@ func (s *Service) loseToIncapacity(ctx context.Context, c *combatTx, who *playdb
 
 // breakConcentration ends the concentration of a combatant that can hold it no longer, if it has one.
 // own is the event of an action that says the end itself (the master's conditions). With none, the end has its own
-// line, and an action with an undo keeps in its event what ended, for the undo to put back.
+// line, and a change that is taken back keeps in its event what ended, for the undo to put back.
 func (s *Service) breakConcentration(ctx context.Context, c *combatTx, who *playdb.Combatant, own *actionEvent) error {
 	if who.ConcentrationSpell == nil {
 		return nil
@@ -196,20 +196,20 @@ func (s *Service) breakConcentration(ctx context.Context, c *combatTx, who *play
 		return s.stopConcentrating(ctx, c, was, own)
 	}
 	ev := actionEvent{Round: c.enc.Round, Secret: was.Hidden || c.unheard, Actor: was.ID}
-	if slices.Contains(undoableKinds, c.kind) { // the undo walks past the line, as past the one of 0 hit points
+	if c.takenBack() { // the undo walks past the line, as past the one of 0 hit points
 		ev.Reaction = &reactionEvent{Kind: concentrationEnd}
 	}
 	return s.endOnItsLine(ctx, c, was, ev)
 }
 
-// endOnItsLine ends the concentration of was and writes ev as its line. A change with an undo keeps the line and what
+// endOnItsLine ends the concentration of was and writes ev as its line. A change that is taken back keeps the line and what
 // ended, for its event (withEndedEffects).
 func (s *Service) endOnItsLine(ctx context.Context, c *combatTx, was playdb.Combatant, ev actionEvent) error {
 	if err := s.stopConcentrating(ctx, c, was, &ev); err != nil {
 		return err
 	}
 	line, err := insertEventID(ctx, c, eventConditionsSet, &c.actorUserID, nil, ev)
-	if err != nil || !slices.Contains(undoableKinds, c.kind) {
+	if err != nil || !c.takenBack() {
 		return err
 	}
 	c.endedLines = append(c.endedLines, line)

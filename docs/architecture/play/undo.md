@@ -18,6 +18,8 @@ In place of the area's squares it keeps each mark the change wrote.
 The lines of the catches carry `by_zone_move` and go with the action.
 A question opened by such a catch says so (`zone_undo` in its trigger), and its answer keeps its own difference.
 The answer's damage, the concentration it ended and the effects it put on or ended go back with it, and their lines carry `by_zone_move`.
+Its event keeps everything its change ended, as an action's does (`takenBack`), and none of its lines is a step of its own.
+The undo also gives back what the roll of the save paid: the die, the Inspiration, the uses of Indomitable, of a maneuver and of a reroll, and Legendary Resistance.
 The undo first takes back the answers to the action's questions, newest first, each with the hit points it left (`zoneResistsBack`).
 Then it takes back the action's own catches, and last the action.
 A damage rolled or applied by its own action is undone first.
@@ -25,6 +27,7 @@ When hit points changed since by another road, nothing is undone (`UNDO_TARGET_C
 The answer to a question opened without `zone_undo` closes the chain, except the answer to a catch at a cast.
 An event over the budget can drop `zone_move` (`undoHelpers`): it keeps `area_lost` and is not undone.
 A trap that fired after the catch keeps only what the firing did.
+What the action and its areas did before the firing stays in the action's event, written before the trap lands (`closeBefore`).
 An undo that moves a caster lays the areas that follow it where it left the caster, and catches nobody (`takeBackAround`).
 A catch at the start or the end of a turn is not taken back.
 
@@ -219,14 +222,14 @@ This holds for the answer to a concentration save, a question let pass and a use
   A casting left with nobody, by an act that ends an effect (`EndsOn`) or by a cure, is kept in the action's `ended_concentrations` (`releaseEmptyConcentration`).
   A concentration that ends at 0 HP, on a failed save, on a die a roll spent or by an incapacitating condition writes a conditions line marked `concentration_end` (`endOnItsLine`).
   A change that says the end in its own `conc_ended` writes no such line.
-  In a change with no undo, only the end at 0 HP is marked.
-  In a change with an undo, the action's event lists the line in `ended_lines`.
+  In a change that is not taken back, only the end at 0 HP is marked.
+  In a change that is taken back (`takenBack`), its event lists the line in `ended_lines`.
   It also keeps what ended in `ended_concentrations`: combatant, spell, dismissed creatures, riders and Hunter's Marks.
   The undo lists the line in `action_undone.undone_also`.
   It puts the concentration back after the action's own put-back and the fall (`endedConcentrationsBack`); the areas, the readied use and the holds come after it.
   It never writes over another spell the combatant concentrates on since, nor over what a cast that started one of its own puts back.
   The effects come back through `restore`, and their combatants are worked out again after the undo.
-  When a walk, a ride or a teleport fires traps, the last firing's event keeps what ended.
+  When a walk, a ride or a teleport fires traps, what ended before a firing stays in the event written before it, and each firing keeps what it ended.
   A firing written in parts keeps it on its first event.
   A held action a reaction window replayed keeps what it ended in its own event, not in the answer's.
   A waiting hit that goes on keeps none of it in the answer's event, unless the answer declines the reaction (`releaseOne`).

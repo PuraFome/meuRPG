@@ -529,7 +529,7 @@ func (s *Service) recordEffectSaveRoll(ctx context.Context, c *combatTx, x *effe
 	d20, result := step.Roll, x.run.result
 	if step.Bonus != nil {
 		result.InspirationSides, result.InspirationFace = step.Bonus.Sides, step.Bonus.Face
-		x.ev.Res = &resourceEvent{Kind: resBardicUse, Sides: step.Bonus.Sides, Face: step.Bonus.Face} // a retry reads the die back from here
+		x.ev.Res = bardicSpent(step, x.reactor) // a retry reads the die back from here, and the undo holds it again
 	}
 	total := d20.Total + delta
 	saved = combat.SaveSucceeded(total, int(x.dc))

@@ -497,29 +497,25 @@ func (u *undoer) familiarSight(ctx context.Context, ev actionEvent) error {
 	return u.s.sightUndo(ctx, u.c, ev, u.find, u.keep)
 }
 
-// withEndedEffects keeps what the change ended in its event, so that the undo puts it back (RN-22), and the quiet windows
-// it made hold from held on.
-func withEndedEffects(c *combatTx, payload any, held int) any {
+// withEndedEffects keeps what the change ended in its event, so that the undo puts it back (RN-22).
+func withEndedEffects(c *combatTx, payload any) any {
 	ev, ok := payload.(actionEvent)
 	if !ok {
 		return payload
 	}
-	ev.Relabeled = c.relabeled // the undo of a cast reads it in the answers to its catches, which have no undo of their own
-	if !slices.Contains(undoableKinds, c.kind) {
-		if ownLine(c.kind) || (ev.Reaction != nil && ev.Reaction.Used) {
-			ev.Fell = c.fell
-		}
-		return ev
+	if !c.takenBack() {
+		ev.Relabeled = c.relabeled // the undo of a cast reads it in the answers to its catches that have no undo of their own
 	}
-	ev.MadeHold, ev.EndedHolds = c.madeHold[held:], c.endedHolds
-	ev.ClosedWindows = append(ev.ClosedWindows, c.leftWindows...)
-	if len(c.endedEffects)+len(c.endedConcentrations)+len(c.endedZones)+len(c.fell) == 0 {
-		return ev
-	}
-	ev.Restore, ev.EndedLines, ev.FollowUps, ev.FollowUpLines = append(ev.Restore, c.endedEffects...), append(ev.EndedLines, c.endedLines...), c.followUps, c.followUpLines
-	ev.TempCleared, ev.EndedConcentrations, ev.Fell = c.tempCleared, c.endedConcentrations, c.fell
-	ev.EndedZones = c.endedZones
-	return ev
+	fell := c.fell
+	out := c.takeEnded(endedMark{}, ev)
+	c.fell = fell // who fell is still told after the event is written (releasedNow)
+	return out
+}
+
+// moveSince appends to to what from got after the mark, and cuts it from from.
+func moveSince[S ~[]E, E any](to, from *S, mark int) {
+	*to = append(*to, (*from)[mark:]...)
+	*from = slices.Clip((*from)[:mark])
 }
 
 // creatureToPutBack is the creature whose square the undo of ev changes behind the mover's
@@ -548,4 +544,24 @@ func (u *undoRun) refuseCorrected(cs []playdb.Combatant, recent []playdb.ListRec
 		}
 	}
 	return nil
+}
+
+// linesBefore are the lines the action wrote before its own event about what its undo
+// puts back: the "ended" lines of the effects it ended, the "added" lines of what those
+// left behind, the "revealed" lines of the creatures it revealed and the lines of the
+// table states it began or ended. The undo takes them
+// back with the action (UndoneAlso), so that no log keeps them and they do not stop the
+// undo chain.
+func (ev actionEvent) linesBefore() []string {
+	lines := slices.Concat(ev.EndedLines, ev.FollowUpLines, ev.RevealLines, ev.StateLines, ev.EffectLines)
+	if ev.Parried != nil {
+		lines = append(lines, ev.Parried.Event) // the Parry's line goes with the attack it turned into a miss
+	}
+	if ev.AmmoLine != "" {
+		lines = append(lines, ev.AmmoLine) // the shot's line goes with the attack that fired it
+	}
+	if ev.Readied != nil && ev.Readied.Line != "" {
+		lines = append(lines, ev.Readied.Line) // the readied action's line goes with the action its use ran
+	}
+	return lines
 }

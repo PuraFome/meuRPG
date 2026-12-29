@@ -259,8 +259,8 @@ func (s *Service) zoneResistsBack(ctx context.Context, c *combatTx, run *undoRun
 }
 
 // zoneAnswerBack takes back what one answer to a catch did and spent: what it did to the creature, when it keeps that,
-// the creature it revealed, the master's Legendary Resistance, or the Inspiration of the player's character that rolled
-// the save. The undo's transaction puts the row back; it does not stack on a newer grant.
+// the creature it revealed, and all the roll of the save paid. The undo's transaction puts the row back; it does not stack
+// on a newer grant.
 func (s *Service) zoneAnswerBack(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, row playdb.ListRecentSessionEventsRow, ev actionEvent) error {
 	if err := s.takeBackZoneMoveCompanions(ctx, c, run, recent, row, ev); err != nil { // the concentration first: an area returns only with its own
 		return err
@@ -284,6 +284,17 @@ func (s *Service) zoneAnswerBack(ctx context.Context, c *combatTx, run *undoRun,
 	if err := relabelBack(ctx, c, ev.Relabeled); err != nil {
 		return err
 	}
+	if err := quietAgain(ctx, c, ev.MadeHold); err != nil {
+		return err
+	}
+	u := &undoer{s: s, c: c, cs: cs}
+	if err := u.saveRollBack(ctx, reactor, ev); err != nil {
+		return err
+	}
+	if err := u.rollUsesBack(ctx, reactor, ev); err != nil {
+		return err
+	}
+	run.vitals = append(run.vitals, u.vitals...)
 	return spentOnSaveBack(ctx, c, reactor, ev)
 }
 

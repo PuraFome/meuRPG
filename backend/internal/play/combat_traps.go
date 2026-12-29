@@ -229,29 +229,34 @@ func (s *Service) fireInCombat(ctx context.Context, c *combatTx, trap maplink.Tr
 	if err != nil {
 		return nil, err
 	}
+	return ev, s.landTrap(ctx, c, trap, prev, ev, caught)
+}
+
+// landTrap rolls a firing that has started (triggerInCombat) against the combatants it caught, and lands each result.
+func (s *Service) landTrap(ctx context.Context, c *combatTx, trap, prev maplink.Trap, ev *trapFireEvent, caught []playdb.Combatant) error {
 	outcomes, err := s.rollTrapInCombat(ctx, c, trap, prev.Spec.GetEffect(), caught)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	fallWins, err := s.trapFallWindows(ctx, c, prev, caught, outcomes, ev.PointID)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	holdFall := len(fallWins) > 0
 	for i, o := range outcomes {
 		cc, err := s.caughtInCombat(ctx, c, ev.PointID, caught[i], o, holdFall)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		ev.Caught = append(ev.Caught, cc)
 	}
 	if holdFall {
 		ev.Held = true
 		if _, err := s.openWindows(ctx, c, newGroup(), nil, fallWins); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	return ev, nil
+	return nil
 }
 
 // triggerFiredTrap marks the trap triggered, unless the firing extends another (which already

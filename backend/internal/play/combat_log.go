@@ -2102,14 +2102,6 @@ func (e *logEntry) damageApplied(d *playv1.CombatLogDamage, master, targetsOwn, 
 	}
 }
 
-// absorbedAtZero is how much of an applied damage the temporary hit points of a character already at 0 took.
-func (ev actionEvent) absorbedAtZero() int32 {
-	if ev.Before == nil || ev.After == nil || ev.Before.HP > 0 || ev.Before.Shape != nil {
-		return 0
-	}
-	return ev.Before.Temp - ev.After.Temp
-}
-
 // trapEntry is the firing as the viewer gets it: everyone gets the trap (it is
 // public now) and what it did, the master the DCs and armor classes too, and the
 // dice are the master's and the target's own player's.
