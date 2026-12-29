@@ -211,7 +211,7 @@ func TestEachSourceInSightBansItsOwnApproach(t *testing.T) {
 
 	for label, col := range map[string]int32{"Goblin": 7, mummy: 9} {
 		blocked := wantEncounterBlocked(t, a.walk(t, a.caio, e, "Toren", col, 5), reasonFrightened)
-		if got := blocked.GetCombatantIds(); !slices.Equal(got, []string{a.id(t, label)}) {
+		if got := blocked.GetCombatantIds(); !slices.Equal(got, []string{a.id(t, label), a.id(t, "Toren")}) {
 			t.Errorf("toward %s the refusal names %v", label, got)
 		}
 		a.wantStill(t, "Toren", 8, 5)
@@ -494,10 +494,49 @@ func TestAnEndedFearLeavesNoSourceBehind(t *testing.T) {
 		}
 	}
 	blocked := wantEncounterBlocked(t, a.walk(t, a.caio, e, "Toren", 7, 5), reasonFrightened)
-	if got := blocked.GetCombatantIds(); !slices.Equal(got, []string{a.id(t, "Goblin")}) {
+	if got := blocked.GetCombatantIds(); !slices.Equal(got, []string{a.id(t, "Goblin"), a.id(t, "Toren")}) {
 		t.Errorf("toward the caster the refusal names %v", got)
 	}
 	if err := a.walk(t, a.caio, e, "Toren", 9, 5); err != nil {
 		t.Errorf("a move toward the creature whose fear ended: %v", err)
+	}
+}
+
+// A mount the player steers moves as directed: the walk is refused for the fear of the rider and for the mount's, and
+// the refusal names the source and then who is frightened.
+func TestAFrightenedRiderOrMountIsNotSteeredNearerTheSource(t *testing.T) {
+	t.Parallel()
+	for _, afraid := range []string{"Toren", "Ogro"} {
+		t.Run(afraid, func(t *testing.T) {
+			t.Parallel()
+			c := newCave(t)
+			e := c.fight(t)
+			c.steed(t)
+			c.mustMount(t, c.caio, "Toren", "Ogro") // the pair on 7,7, the Goblin 1 on 18,5
+			c.frightenedBy(t, e, afraid, "Goblin 1")
+
+			blocked := wantEncounterBlocked(t, c.armed.walk(t, c.caio, e, "Ogro", 8, 7), reasonFrightened)
+			if got := blocked.GetCombatantIds(); !slices.Equal(got, []string{c.id(t, "Goblin 1"), c.id(t, afraid)}) {
+				t.Errorf("the refusal names %v, want the Goblin 1 and %s", got, afraid)
+			}
+			c.wantStill(t, "Ogro", 7, 7)
+			if err := c.armed.walk(t, c.caio, e, "Ogro", 6, 7); err != nil {
+				t.Errorf("a walk farther from the source: %v", err)
+			}
+		})
+	}
+}
+
+// A rider who fears what the master hides walks the mount toward it, and nothing is said.
+func TestARiderSteersTowardAFearedSourceTheMasterHides(t *testing.T) {
+	t.Parallel()
+	c := newCave(t)
+	e := c.fight(t)
+	c.steed(t)
+	c.mustMount(t, c.caio, "Toren", "Ogro")
+	c.frightenedBy(t, e, "Toren", "Goblin 1")
+	c.hide(t, "Goblin 1")
+	if err := c.armed.walk(t, c.caio, e, "Ogro", 8, 7); err != nil {
+		t.Errorf("a walk toward a source the player does not see: %v", err)
 	}
 }

@@ -59,8 +59,8 @@ func TestAFrightenedPlayerDoesNotWalkNearerTheSource(t *testing.T) {
 	a, e, mummy := glaredFight(t)
 
 	blocked := wantEncounterBlocked(t, a.walk(t, a.caio, e, "Toren", 9, 5), reasonFrightened)
-	if got := blocked.GetCombatantIds(); !slices.Equal(got, []string{a.id(t, mummy)}) {
-		t.Errorf("the refusal names %v, want the mummy", got)
+	if got := blocked.GetCombatantIds(); !slices.Equal(got, []string{a.id(t, mummy), a.id(t, "Toren")}) {
+		t.Errorf("the refusal names %v, want the mummy and Toren", got)
 	}
 	if err := a.walk(t, a.caio, e, "Toren", 8, 4); err != nil {
 		t.Errorf("a move that ends as far from the mummy: %v", err)
