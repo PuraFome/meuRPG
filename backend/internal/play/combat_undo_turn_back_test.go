@@ -161,3 +161,21 @@ func TestUndoTurnEnd_AnAreaOutOfTimeComesBack(t *testing.T) {
 		})
 	}
 }
+
+func TestUndoTurnEnd_ARollModeRequestTheEndClosedIsOpenAgain(t *testing.T) {
+	t.Parallel()
+	for name, answered := range map[string]bool{"waiting for the master": false, "answered and not used": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, e := distanceFight(t)
+			id := a.requestFar(t, e, farInReach)
+			if answered {
+				if err := a.answerMode(t, a.master, e, id, rolledAdvantage); err != nil {
+					t.Fatalf("AnswerRollModeRequest() error = %v", err)
+				}
+			}
+			theEndGoesBack(t, a, e, newUndoWatch(t, a))
+			a.wantWritten(t, `SELECT count(*) FROM roll_mode_requests WHERE status <> 'closed'`)
+		})
+	}
+}
