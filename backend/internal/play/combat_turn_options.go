@@ -313,7 +313,14 @@ func listAttackTargets(res *playv1.GetTurnOptionsResponse, d *encounterData, v c
 		if a.GetAttack().GetSaveDc() > 0 {
 			continue // a saving throw, not an attack roll: the spells list
 		}
-		targets := targetsFor(terrain, d.cs, who, v, reachFt(a.GetAttack().GetRangeFt(), a.GetAttack().GetLongRangeFt()),
+		cs := d.cs
+		if !isTheatre(d.enc) && !placed(who) { // on a map, one with no square reaches nobody
+			cs = nil
+			if a.GetEnabled() {
+				a.Enabled, a.Reason = false, &rulesv1.DisabledReason{Code: rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_NO_VALID_TARGET, TextPt: noValidTargetText}
+			}
+		}
+		targets := targetsFor(terrain, cs, who, v, reachFt(a.GetAttack().GetRangeFt(), a.GetAttack().GetLongRangeFt()),
 			targetScope{theatre: isTheatre(d.enc), ownCaster: a.GetAttack().GetKind() == rulesv1.AttackKind_ATTACK_KIND_SPELL})
 		distances := modes.annotate(a.GetAttack().GetKey(), targets)
 		modes.dropIgnoredCover(a.GetAttack().GetKey(), targets)

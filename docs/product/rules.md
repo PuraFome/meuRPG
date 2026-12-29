@@ -607,6 +607,10 @@ In a battle with several identical NPCs, each rolls its own initiative; the grou
   In a running fight a second roll is refused, the master's too.
   "Desfazer" takes back the roll, then the entry; it closes at the end of a turn, as for every action.
   It is offered on the log line of who came in.
+- **A creature of the master's coming into a running fight on a map** takes a square then. It stands on its character's token when the square has room, else where [Placement](#rn-21-grid-movement) puts a creature without a square.
+  A hidden one is placed too and stays hidden. A player's character, and its creatures, without a token stay for the master to put on the map.
+  When the map has no room, the creature has no square: it has no targets and its attacks are off.
+  A creature that was already in the fight without a square stays as it is.
 - A reserved character (not claimed by a player yet) does not fight.
 - **Shared turn.** Combatants side by side in the order with the same total, players and NPCs, play a single turn: everyone's turn starts together, each with their own economy, each player ends their own part, and the turn passes when the last one ends. Someone alone on a total is a group of one. A reinforcement with the same total acts from the group's next turn. Whoever leaves, dies or is defeated no longer holds the turn.
 

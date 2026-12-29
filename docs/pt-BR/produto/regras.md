@@ -607,6 +607,10 @@ Numa batalha com vários NPCs iguais, cada um rola a própria iniciativa; o grup
   Num combate em andamento, uma segunda rolagem é recusada, também a do mestre.
   "Desfazer" desfaz a rolagem e depois a entrada; o desfazer se fecha no fim de um turno, como em toda ação.
   Ele aparece na linha do registro de quem entrou.
+- **Uma criatura do mestre que entra num combate em andamento, com mapa,** recebe um quadrado na hora. Ela fica na ficha do personagem dela no mapa quando o quadrado tem espaço, senão onde a [Colocação](#rn-21-movimento-na-grade) põe uma criatura sem quadrado.
+  Uma escondida também é colocada e continua escondida. O personagem de um jogador, e as criaturas dele, sem ficha no mapa ficam para o mestre colocar.
+  Quando o mapa não tem espaço, a criatura fica sem quadrado: não tem alvos e os ataques dela ficam desligados.
+  Uma criatura que já estava no combate sem quadrado continua como está.
 - Um personagem reservado (ainda não assumido por um jogador) não luta.
 - **Turno compartilhado.** Combatentes lado a lado na ordem com o mesmo total, jogadores e NPCs, jogam um único turno: o turno de todos começa junto, cada um com a própria economia de ações, cada jogador encerra a própria parte, e o turno passa quando o último termina. Quem está sozinho num total é um grupo de um. Um reforço com o mesmo total age a partir do próximo turno do grupo. Quem sai, morre ou é derrotado deixa de segurar o turno.
 

@@ -217,7 +217,11 @@ func (s *Service) addParticipants(ctx context.Context, c *combatTx, grid link.Gr
 	if err := s.joinOwnCreatures(ctx, c, &j, parts); err != nil {
 		return nil, nil, err
 	}
-	return s.settleJoined(ctx, c, &j)
+	order, added, err = s.settleJoined(ctx, c, &j)
+	if err == nil && c.enc.Status == statusActive { // who joins a running fight takes a square, as at the start
+		order, err = s.placeUnplaced(ctx, c, order, existing)
+	}
+	return order, added, err
 }
 
 // joinParticipant inserts the copies of one participant, named by its monster's name when it has one, else by its character's.

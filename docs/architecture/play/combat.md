@@ -250,6 +250,11 @@ Each NPC rolls its own on the server with `crypto/rand`; the physical die is val
 A player's character comes into a fight by one road at the setup and after it (`addParticipants`).
 It brings its hit points, effects, form, concentration and creatures, and no initiative.
 It stands on its token when its whole space has room there, over no wall and nobody still in the fight (`placeOnToken`, by `roomAt`; a creature of one square may stand on a wall), otherwise off the map.
+In a running fight on a map, `addParticipants` (the road of `AddCombatants` and `AddMonsters`) then puts each NPC that joins without a square on one, by `placeUnplaced`, the placement of `BeginCombat`.
+The NPCs already in the fight are left as they are, and so are players' characters and their creatures.
+A hidden NPC is placed and stays hidden.
+An NPC the map has no room for has no square: `GetTurnOptions` lists no target for it and turns its attacks off with `NO_VALID_TARGET`, as for any combatant without a square on a map.
+The attack itself is not refused to the master, whom `checkReach` lets past a missing square.
 `nextTurnGroup` never gives the turn to a combatant without an initiative, so every road that hands on a turn skips it, creatures that came unrolled too.
 If nobody who can act holds the turn (a defeated combatant left on it holds nothing), the roll starts one.
 Until its first turn begins, the master and the combatant's own player read whether it comes in this round or in the next (`Combatant.first_turn`); a roll that is undone takes it away.

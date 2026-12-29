@@ -410,7 +410,7 @@ func (s *Service) beginWrite(ctx context.Context, c *combatTx) (any, error) {
 		first = []string{cs[0].ID} // everybody defeated: the first of the order starts
 	}
 	// A combat on a map starts with every NPC on it, away from the players.
-	if cs, err = s.placeUnplaced(ctx, c, cs); err != nil {
+	if cs, err = s.placeUnplaced(ctx, c, cs, nil); err != nil {
 		return nil, err
 	}
 	started := c.now

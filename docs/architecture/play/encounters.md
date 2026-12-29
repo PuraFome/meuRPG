@@ -5,6 +5,7 @@
 ## Monsters in combat: "Pôr no combate"
 
 `CombatService.AddMonsters` (`combat_monsters.go`) puts 1 to 10 monsters of an SRD creature into a combat in `SETUP` or `ACTIVE`, like `AddCombatants`, and only the master calls it.
+In a running fight on a map the monsters take squares as they join ([Combat](combat.md#coming-into-a-running-fight)).
 
 **Monsters are copies, in the combat, of a single NPC per campaign and creature** (RN-29, "one per creature"): one for an SRD creature, one for each set of numbers of a table creature.
 `characters` makes it the first time and reuses it (`CombatRoster.MonsterNpc`, `characters/combatmonsters.go`).
