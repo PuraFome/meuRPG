@@ -185,8 +185,8 @@ func TestGetOutsideInspirationGoldenPerViewer(t *testing.T) {
 }
 
 // The die goes onto the combatant with no giver when the stored one has none; a die with less than a
-// round left does not come in and is gone; a player's combatant that leaves in the setup (the
-// only time it may) loses its die, and the one that stays keeps its own.
+// round left does not come in and is gone; a player's combatant that leaves in the setup loses
+// its die, and the one that stays keeps its own.
 func TestBardicInspirationOutsideIntoACombatWithoutItsGiverOrWithLessThanARound(t *testing.T) {
 	t.Parallel()
 	a := newResourceTable(t)
