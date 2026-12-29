@@ -13907,3 +13907,20 @@ func (q *Queries) UseHitRider(ctx context.Context, arg UseHitRiderParams) error 
 	_, err := q.db.Exec(ctx, useHitRider, arg.EncounterID, arg.ID, arg.Choice)
 	return err
 }
+
+const waitOpportunityOfferAgain = `-- name: WaitOpportunityOfferAgain :exec
+UPDATE opportunity_offers
+SET state = 'pending', answered_at = $2
+WHERE id = $1
+`
+
+type WaitOpportunityOfferAgainParams struct {
+	ID         string
+	AnsweredAt *time.Time
+}
+
+// The undo of the turn's end that passed it over: the offer waits as it did before.
+func (q *Queries) WaitOpportunityOfferAgain(ctx context.Context, arg WaitOpportunityOfferAgainParams) error {
+	_, err := q.db.Exec(ctx, waitOpportunityOfferAgain, arg.ID, arg.AnsweredAt)
+	return err
+}

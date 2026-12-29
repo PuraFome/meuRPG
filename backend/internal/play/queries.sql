@@ -1229,6 +1229,12 @@ SET state = $2, attack_pending_id = $3, answered_at = $4
 WHERE id = $1
 RETURNING *;
 
+-- name: WaitOpportunityOfferAgain :exec
+-- The undo of the turn's end that passed it over: the offer waits as it did before.
+UPDATE opportunity_offers
+SET state = 'pending', answered_at = $2
+WHERE id = $1;
+
 -- name: SkipPendingOpportunityOffersOfMover :execrows
 -- The master ended the mover's turn: what it waited for is passed over.
 UPDATE opportunity_offers

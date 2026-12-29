@@ -21,11 +21,12 @@ type turnEnding struct {
 
 // turnBack is the mark that an end of turn can be taken back, and what it goes back to.
 type turnBack struct {
-	Round   int32              `json:"round"`
-	Current string             `json:"current"`
-	Snaps   map[string]turnWas `json:"snaps,omitempty"`
-	Readied []string           `json:"readied,omitempty"` // the readied actions the next start lost
-	Held    []string           `json:"held,omitempty"`    // and who held one of them as a spell
+	Round   int32                                    `json:"round"`
+	Current string                                   `json:"current"`
+	Snaps   map[string]turnWas                       `json:"snaps,omitempty"`
+	Readied []string                                 `json:"readied,omitempty"` // the readied actions the next start lost
+	Held    []string                                 `json:"held,omitempty"`    // and who held one of them as a spell
+	Offers  []playdb.WaitOpportunityOfferAgainParams `json:"offers,omitempty"`  // the opportunity offers the end passes over
 }
 
 // turnWas is what the undo of a turn's end writes back on one combatant.
@@ -90,6 +91,11 @@ func (u *undoer) turnBack(ctx context.Context, ev actionEvent) error {
 		spell := concentrationReadied
 		if err := u.c.q.SetCombatantConcentration(ctx, playdb.SetCombatantConcentrationParams{ID: id, ConcentrationSpell: &spell}); err != nil {
 			return fmt.Errorf("hold the readied spell again: %w", err)
+		}
+	}
+	for _, o := range t.Offers {
+		if err := u.c.q.WaitOpportunityOfferAgain(ctx, o); err != nil {
+			return fmt.Errorf("make the offer wait again: %w", err)
 		}
 	}
 	// The areas' marks of a part of a shared turn are renamed back with it.
