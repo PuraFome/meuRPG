@@ -45,11 +45,8 @@ func TestAnAddedAttackOfATableCreatureTakesTheWholeAction(t *testing.T) {
 		for _, a := range opts.Attacks {
 			got[a.Attack.Key] = a.Option
 		}
-		for k, want := range map[string]Option{slam: tc.slam, ray: tc.ray} {
-			if g := got[k]; g.Enabled != want.Enabled || (want.Reason != nil && (g.Reason == nil || g.Reason.Code != want.Reason.Code)) {
-				t.Errorf("%s: %s = %+v (%+v), want %+v (%+v)", name, k, g, g.Reason, want, want.Reason)
-			}
-		}
+		wantOption(t, name+": slam", got[slam], tc.slam)
+		wantOption(t, name+": ray", got[ray], tc.ray)
 		if opts.Economy.AttacksLeft != tc.left {
 			t.Errorf("%s: attacks left = %d, want %d", name, opts.Economy.AttacksLeft, tc.left)
 		}
@@ -58,5 +55,12 @@ func TestAnAddedAttackOfATableCreatureTakesTheWholeAction(t *testing.T) {
 		if got, want := a.WholeAction(), a.Key == ray; got != want {
 			t.Errorf("%s takes the whole action = %v, want %v", a.Key, got, want)
 		}
+	}
+}
+
+func wantOption(t *testing.T, what string, got, want Option) {
+	t.Helper()
+	if got.Enabled != want.Enabled || (want.Reason != nil && (got.Reason == nil || got.Reason.Code != want.Reason.Code)) {
+		t.Errorf("%s = %+v (%+v), want %+v (%+v)", what, got, got.Reason, want, want.Reason)
 	}
 }

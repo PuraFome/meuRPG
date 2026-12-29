@@ -115,32 +115,45 @@ func TestJoinARunningFightAFullMapLeavesNoSquareAndNoTargets(t *testing.T) {
 	for _, c := range added {
 		a.passTo(t, e, c.GetLabel())
 		res := a.mustOptions(t, a.master, e, c.GetLabel())
-		for _, o := range res.GetOptions().GetAttacks() {
-			attacks++
-			if o.GetEnabled() || o.GetReason().GetCode() != rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_NO_VALID_TARGET {
-				t.Errorf("%s, attack %s: enabled %v, reason %v; want off with NO_VALID_TARGET", c.GetLabel(), o.GetAttack().GetKey(), o.GetEnabled(), o.GetReason())
-			}
-		}
-		for _, l := range res.GetAttackTargets() {
-			if len(l.GetTargets()) != 0 {
-				t.Errorf("%s, targets of %s = %v, want none", c.GetLabel(), l.GetAttackKey(), l.GetTargets())
-			}
-		}
-		for _, l := range res.GetCreatureActionTargets() {
-			actions++
-			if len(l.GetTargets()) != 0 {
-				t.Errorf("%s, targets of the action %s = %v, want none", c.GetLabel(), l.GetActionKey(), l.GetTargets())
-			}
-		}
-		for _, l := range res.GetSpellTargets() {
-			spells++
-			if len(l.GetTargets()) != 0 {
-				t.Errorf("%s, targets of %s = %v, want none", c.GetLabel(), l.GetSpellKey(), l.GetTargets())
-			}
-		}
+		attacks += wantAttacksOff(t, c.GetLabel(), res)
+		actions += len(res.GetCreatureActionTargets())
+		spells += len(res.GetSpellTargets())
+		wantNoTargets(t, c.GetLabel(), res)
 	}
 	if attacks == 0 || actions == 0 || spells == 0 {
 		t.Fatalf("checked %d attacks, %d actions and %d spells, want some of each", attacks, actions, spells)
+	}
+}
+
+// wantAttacksOff checks that every attack is off for having nobody to choose, and says how many there are.
+func wantAttacksOff(t *testing.T, label string, res *playv1.GetTurnOptionsResponse) int {
+	t.Helper()
+	attacks := res.GetOptions().GetAttacks()
+	for _, o := range attacks {
+		if o.GetEnabled() || o.GetReason().GetCode() != rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_NO_VALID_TARGET {
+			t.Errorf("%s, attack %s: enabled %v, reason %v; want off with NO_VALID_TARGET", label, o.GetAttack().GetKey(), o.GetEnabled(), o.GetReason())
+		}
+	}
+	return len(attacks)
+}
+
+// wantNoTargets checks that the lists of the attacks, of the creature's actions and of the spells hold nobody.
+func wantNoTargets(t *testing.T, label string, res *playv1.GetTurnOptionsResponse) {
+	t.Helper()
+	listed := map[string]int{}
+	for _, l := range res.GetAttackTargets() {
+		listed[l.GetAttackKey()] = len(l.GetTargets())
+	}
+	for _, l := range res.GetCreatureActionTargets() {
+		listed[l.GetActionKey()] = len(l.GetTargets())
+	}
+	for _, l := range res.GetSpellTargets() {
+		listed[l.GetSpellKey()] = len(l.GetTargets())
+	}
+	for key, n := range listed {
+		if n != 0 {
+			t.Errorf("%s, targets of %s = %d, want none", label, key, n)
+		}
 	}
 }
 

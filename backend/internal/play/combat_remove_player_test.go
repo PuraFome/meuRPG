@@ -141,7 +141,7 @@ func TestRemovePlayerItsCreaturesLeaveAndItsRiderStands(t *testing.T) {
 	// Pensantus rides its own owl, and the Goblin rides Pensantus.
 	a.execSQL(t, `UPDATE combatants SET mount_kind = 'independent', mounted_on_id = $1 WHERE id = $2`, a.id(t, "Nanquim"), a.id(t, "Pensantus"))
 	a.execSQL(t, `UPDATE combatants SET mount_kind = 'independent', mounted_on_id = $1 WHERE id = $2`, a.id(t, "Pensantus"), a.id(t, "Goblin"))
-	a.execSQL(t, `INSERT INTO combat_holds (grappled_id, grappler_id, encounter_id) VALUES ($1, $2, $3), ($4, $5, $3)`,
+	a.execSQL(t, `INSERT INTO combat_holds (grappled_id, grappler_id, encounter_id, escape_dc, created_at) VALUES ($1, $2, $3, 10, now()), ($4, $5, $3, 10, now())`,
 		a.id(t, "Toren"), a.id(t, "Pensantus"), e.GetId(), a.id(t, "Pensantus"), a.id(t, "Goblin"))
 	e = a.mustRemove(t, e, "Pensantus")
 	if got := labels(e); slices.Contains(got, "Pensantus") || slices.Contains(got, "Nanquim") {

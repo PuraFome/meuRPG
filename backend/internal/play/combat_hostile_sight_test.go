@@ -189,15 +189,19 @@ func TestBeside_AFrightenedShooterHasBothReasons(t *testing.T) {
 			tg := targetOf(a.mustOptions(t, a.master, e, "Toren"), longbowKey, "Goblin")
 			a.h.roller.queue(8, 9)
 			roll := a.mustAttack(t, a.master, e, "Toren", longbowKey, "Goblin", inAppRoll).GetRoll()
-			for what, sources := range map[string][]*playv1.AdvantageSource{"options": tg.GetSources(), "roll": roll.GetSources()} {
-				hostile := slices.ContainsFunc(sources, func(s *playv1.AdvantageSource) bool { return s.GetKind() == sourceHostile })
-				if fear := strings.Contains(sourceTextsOf(sources), "Amedrontado"); !hostile || fear != sees {
-					t.Errorf("%s: sources %v, want the enemy beside, and the fear = %v", what, sources, sees)
-				}
-			}
+			wantHostileAndFear(t, "options", tg.GetSources(), sees)
+			wantHostileAndFear(t, "roll", roll.GetSources(), sees)
 			if tg.GetRollMode() != rolledDisadvantage || roll.GetMode() != rolledDisadvantage {
 				t.Errorf("modes %v and %v, want disadvantage", tg.GetRollMode(), roll.GetMode())
 			}
 		})
+	}
+}
+
+func wantHostileAndFear(t *testing.T, what string, sources []*playv1.AdvantageSource, fear bool) {
+	t.Helper()
+	hostile := slices.ContainsFunc(sources, func(s *playv1.AdvantageSource) bool { return s.GetKind() == sourceHostile })
+	if feared := strings.Contains(sourceTextsOf(sources), "Amedrontado"); !hostile || feared != fear {
+		t.Errorf("%s: sources %v, want the enemy beside, and the fear = %v", what, sources, fear)
 	}
 }

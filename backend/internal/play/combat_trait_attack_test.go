@@ -29,27 +29,32 @@ func TestTheTraitBiteOfAnNPCCostsTheBonusActionOnceTheActionIsSpent(t *testing.T
 		for _, first := range []string{bite, other} {
 			t.Run(tc.name+" after "+first, func(t *testing.T) {
 				t.Parallel()
-				a, e := multiattackFight(t, tc.creature, tc.name)
-				if o := attackOption(a.mustOptions(t, a.master, e, tc.name), bite); !o.GetEnabled() || o.GetBonusRule() == ruleTrait {
-					t.Errorf("the bite with the action free = enabled %v, rule %v, want an attack of the action", o.GetEnabled(), o.GetBonusRule())
-				}
-				a.mustAttack(t, a.master, e, tc.name, first, "Toren", d20(1))
-				a.wantTraitEconomy(t, tc.name, "after the action's attack", true, false)
-				if o := attackOption(a.mustOptions(t, a.master, e, tc.name), bite); !o.GetEnabled() || o.GetBonusRule() != ruleTrait {
-					t.Errorf("the bite with the action spent = enabled %v, rule %v, want the trait's", o.GetEnabled(), o.GetBonusRule())
-				}
-				a.mustAttack(t, a.master, e, tc.name, bite, "Toren", d20(1))
-				a.wantTraitEconomy(t, tc.name, "after the bonus action bite", true, true)
-				_, err := a.attack(t, a.master, e, tc.name, bite, "Toren", d20(1))
-				wantMasterWarned(t, "a second bonus action bite", err, brk(ruleBonusActionUsed, 0, ""))
-				if err := a.undo(t, a.master, e, a.log(t, a.master, e).GetUndoableEventId()); err != nil {
-					t.Fatalf("UndoLastAction() error = %v", err)
-				}
-				a.wantTraitEconomy(t, tc.name, "after the undo", true, false)
-				a.mustAttack(t, a.master, e, tc.name, bite, "Toren", d20(1))
+				wantTraitBite(t, tc.creature, tc.name, bite, first)
 			})
 		}
 	}
+}
+
+func wantTraitBite(t *testing.T, creature, name, bite, first string) {
+	t.Helper()
+	a, e := multiattackFight(t, creature, name)
+	if o := attackOption(a.mustOptions(t, a.master, e, name), bite); !o.GetEnabled() || o.GetBonusRule() == ruleTrait {
+		t.Errorf("the bite with the action free = enabled %v, rule %v, want an attack of the action", o.GetEnabled(), o.GetBonusRule())
+	}
+	a.mustAttack(t, a.master, e, name, first, "Toren", d20(1))
+	a.wantTraitEconomy(t, name, "after the action's attack", true, false)
+	if o := attackOption(a.mustOptions(t, a.master, e, name), bite); !o.GetEnabled() || o.GetBonusRule() != ruleTrait {
+		t.Errorf("the bite with the action spent = enabled %v, rule %v, want the trait's", o.GetEnabled(), o.GetBonusRule())
+	}
+	a.mustAttack(t, a.master, e, name, bite, "Toren", d20(1))
+	a.wantTraitEconomy(t, name, "after the bonus action bite", true, true)
+	_, err := a.attack(t, a.master, e, name, bite, "Toren", d20(1))
+	wantMasterWarned(t, "a second bonus action bite", err, brk(ruleBonusActionUsed, 0, ""))
+	if err := a.undo(t, a.master, e, a.log(t, a.master, e).GetUndoableEventId()); err != nil {
+		t.Fatalf("UndoLastAction() error = %v", err)
+	}
+	a.wantTraitEconomy(t, name, "after the undo", true, false)
+	a.mustAttack(t, a.master, e, name, bite, "Toren", d20(1))
 }
 
 // A wolf has no such trait: the second bite is past the action.

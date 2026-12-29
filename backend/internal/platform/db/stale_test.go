@@ -46,20 +46,21 @@ func TestRetryStale(t *testing.T) {
 			t.Errorf("RetryStale() = %v after %d tries, want %v after 1", err, tries, other)
 		}
 	})
+}
 
-	t.Run("the end of the context stops the waits", func(t *testing.T) {
-		t.Parallel()
-		ctx, cancel := context.WithCancel(t.Context())
-		defer cancel()
-		tries := 0
-		err := RetryStale(ctx, time.Minute, stale, func() error {
-			if tries++; tries == 2 {
-				cancel()
-			}
-			return stale
-		})
-		if !errors.Is(err, context.Canceled) || errors.Is(err, stale) || tries != 2 {
-			t.Errorf("RetryStale() = %v after %d tries, want context.Canceled after 2", err, tries)
+func TestRetryStaleStopsItsWaitsWithTheContext(t *testing.T) {
+	t.Parallel()
+	stale := errors.New("stale")
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	tries := 0
+	err := RetryStale(ctx, time.Minute, stale, func() error {
+		if tries++; tries == 2 {
+			cancel()
 		}
+		return stale
 	})
+	if !errors.Is(err, context.Canceled) || errors.Is(err, stale) || tries != 2 {
+		t.Errorf("RetryStale() = %v after %d tries, want context.Canceled after 2", err, tries)
+	}
 }

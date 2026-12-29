@@ -258,7 +258,7 @@ func TestAHiddenCreaturesSaveHoldsNoOtherDamageAndIsNotTold(t *testing.T) {
 		players: map[string]int32{"Toren": 10, "Pensantus": 5, "Brisa": 1}, setup: true, theatre: true,
 	})
 	a.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) { r.CreatureKey, r.Count, r.Hidden = houndKey, 1, new(false) })
-	const hound = "Cão Infernal"
+	const hound = "Cão infernal"
 	e = a.passTo(t, a.begin(t, a.get(t, a.master)), hound)
 	a.mustAddEffect(t, e, "spell:bless", []string{"Goblin"}, withCaster(t, a, "Goblin"))
 	goblin := a.id(t, "Goblin")
@@ -275,14 +275,7 @@ func TestAHiddenCreaturesSaveHoldsNoOtherDamageAndIsNotTold(t *testing.T) {
 	if w.GetReactorId() != goblin || w.GetHoldsNothing() || !byLabel(t, a.get(t, a.master), "Goblin").GetHidden() {
 		t.Fatalf("the save = %v, want one that holds, of the hidden Goblin", w)
 	}
-	for _, p := range res.GetResult().GetPendingDamages() {
-		if p.GetTargetId() == goblin {
-			continue
-		}
-		if got, err := a.settle(t, a.master, e, p.GetId(), true); err != nil || got.GetStatus() != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_APPLIED {
-			t.Fatalf("ApplyPendingDamage() beside the hidden save = %v, %v; want it applied", got, err)
-		}
-	}
+	a.mustApplyBut(t, e, goblin, res.GetResult().GetPendingDamages())
 
 	a.master.markCurrentMap(t, a.campaignID, a.mapID, streams...)
 	for i, u := range players {
@@ -298,13 +291,34 @@ func TestAHiddenCreaturesSaveHoldsNoOtherDamageAndIsNotTold(t *testing.T) {
 		for _, ev := range streams[i].beforeMarker(t) {
 			read = append(read, ev)
 		}
-		for _, m := range read {
-			raw, err := protojson.Marshal(m)
-			if err != nil {
-				t.Fatalf("marshal: %v", err)
-			}
-			if strings.Contains(string(raw), goblin) || strings.Contains(string(raw), "Goblin") {
-				t.Errorf("%s is told of the hidden creature: %s", labels[i], raw)
+		wantNoneNames(t, labels[i], read, goblin, "Goblin")
+	}
+}
+
+// mustApplyBut applies every damage but the one on the creature.
+func (a *armed) mustApplyBut(t *testing.T, e *playv1.Encounter, but string, pendings []*playv1.PendingDamage) {
+	t.Helper()
+	for _, p := range pendings {
+		if p.GetTargetId() == but {
+			continue
+		}
+		if got, err := a.settle(t, a.master, e, p.GetId(), true); err != nil || got.GetStatus() != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_APPLIED {
+			t.Fatalf("ApplyPendingDamage() beside the hidden save = %v, %v; want it applied", got, err)
+		}
+	}
+}
+
+// wantNoneNames checks that nothing a player reads holds one of the names of a hidden creature.
+func wantNoneNames(t *testing.T, player string, read []proto.Message, names ...string) {
+	t.Helper()
+	for _, m := range read {
+		raw, err := protojson.Marshal(m)
+		if err != nil {
+			t.Fatalf("marshal: %v", err)
+		}
+		for _, name := range names {
+			if strings.Contains(string(raw), name) {
+				t.Errorf("%s is told of the hidden creature: %s", player, raw)
 			}
 		}
 	}
