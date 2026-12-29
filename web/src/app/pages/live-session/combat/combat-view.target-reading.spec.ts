@@ -55,6 +55,7 @@ import { HelpSheet } from './help-sheet/help-sheet';
 import { HideSheet } from './hide-sheet/hide-sheet';
 import { BardicInspirationSheet } from './bardic-inspiration-sheet/bardic-inspiration-sheet';
 import { LayOnHandsSheet } from './lay-on-hands-sheet/lay-on-hands-sheet';
+import { ReadySheet } from './ready-sheet/ready-sheet';
 import { UseFeatureSheet } from './use-feature-sheet/use-feature-sheet';
 
 // A choice on the map follows the turn's options until it is confirmed: a walk makes them old, and old ones offer nothing.
@@ -63,6 +64,7 @@ const READING = 'Lendo as suas opções…';
 const LOST = 'O alvo escolhido não pode mais ser escolhido. Escolha outro.';
 const NOBODY = 'Não há ninguém ao alcance.';
 
+const GONE_READY = 'O que você escolheu não pode mais ser preparado. Escolha de novo.';
 const lost = () => new ConnectError('down', Code.Unavailable);
 
 const toren = (col: number) =>
@@ -127,6 +129,8 @@ function options(near: readonly string[], held = false) {
       standardActions: [
         ['standard:help', 'Ajudar'],
         ['standard:hide', 'Esconder'],
+        ['standard:search', 'Procurar'],
+        ...(near.includes('g2') ? [['standard:dodge', 'Esquivar']] : []),
       ].map(([key, namePt]) =>
         create(ActionOptionSchema, {
           enabled: true,
@@ -146,6 +150,14 @@ function options(near: readonly string[], held = false) {
         }),
       ],
       spells: [
+        create(SpellOptionSchema, {
+          spell: { key: 'spell:burning-hands', name: 'Burning Hands', namePt: 'Mãos', level: 1 },
+          economy: ActionEconomy.ACTION,
+          enabled: true,
+          slots: (near.includes('g2') ? [1, 2] : [2]).map((level) =>
+            create(SlotChoiceSchema, { level, free: 1 }),
+          ),
+        }),
         create(SpellOptionSchema, {
           spell: {
             key: 'spell:magic-missile',
@@ -217,6 +229,7 @@ async function mount(held_ = false) {
   const held: ((o: unknown) => void)[] = [];
   let reads = 0;
   const useFeature = vi.fn(async () => ({ encounter: at(1, 2) }) as never);
+  const readyAction = vi.fn(async () => at(1, 2) as never);
   const m = mountCombatView({
     enc: at(1, 2),
     matches: [PHONE_QUERY],
@@ -225,6 +238,7 @@ async function mount(held_ = false) {
     },
     api: {
       useFeature,
+      readyAction,
       turnOptions: () =>
         reads++ === 0 ? options(['g1', 'g2'], held_) : new Promise((resolve) => held.push(resolve)),
     },
@@ -253,7 +267,12 @@ async function mount(held_ = false) {
   return {
     ...m,
     useFeature,
+    readyAction,
     press,
+    ready: async () => {
+      await m.view.sheets.actions.openReady();
+      await draw();
+    },
     bar,
     draw,
     standard: async (name: string) => {
@@ -614,4 +633,69 @@ describe('CombatView: an open sheet while the options are read', () => {
       expect(send.mock.calls[1]).toEqual(send.mock.calls[0]);
     },
   );
+
+  /** The sheet of "Preparar", with its trigger written and the card of `kind` picked. */
+  async function readySheet(m: Mounted, kind: string) {
+    await m.ready();
+    const s = show(ReadySheet, m.opened[0].config.data);
+    await s.draw();
+    const trigger = s.el.querySelector('textarea')!;
+    trigger.value = 'quando o goblin avançar';
+    trigger.dispatchEvent(new Event('input'));
+    s.button(kind).click();
+    await s.draw();
+    return s;
+  }
+
+  it('"Preparar" sends nothing until they come, and drops an action they no longer offer', async () => {
+    const m = await mount();
+    await m.walk();
+    const s = await readySheet(m, 'Outra');
+    await s.choose('Esquivar');
+    expect(s.text()).toContain(READING);
+    expect(confirmOf(s.el).getAttribute('aria-disabled')).toBe('true');
+    confirmOf(s.el).click();
+    expect(m.readyAction).not.toHaveBeenCalled();
+
+    await m.answer(['g1']);
+    await s.draw();
+    expect(s.text()).not.toContain(READING);
+    expect(s.text()).toContain(GONE_READY);
+    expect(s.text()).not.toContain('Esquivar');
+    expect(s.radio('Procurar')!.checked).toBe(false);
+    expect(confirmOf(s.el).getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('"Preparar" drops a slot that can be spent no more, and picks no other', async () => {
+    const m = await mount();
+    await m.walk();
+    const s = await readySheet(m, 'Magia');
+    await s.choose('Mãos');
+    await m.answer(['g1']);
+    await s.draw();
+    expect(s.text()).toContain(GONE_READY);
+    expect(s.button('2º nível · resta 1').getAttribute('aria-pressed')).toBe('false');
+    expect(confirmOf(s.el).getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('"Preparar" whose answer was lost follows nothing and sends the same request again', async () => {
+    const m = await mount();
+    m.readyAction.mockRejectedValue(lost());
+    const s = await readySheet(m, 'Outra');
+    await s.choose('Esquivar');
+    confirmOf(s.el).click();
+    await s.draw();
+
+    await m.walk();
+    await s.draw();
+    expect(s.text()).not.toContain(READING);
+    await m.answer(['g1']);
+    await s.draw();
+    expect(s.text()).not.toContain(GONE_READY);
+    expect(s.radio('Esquivar')!.checked).toBe(true);
+    confirmOf(s.el).click();
+    await s.draw();
+    expect(m.readyAction.mock.calls).toHaveLength(2);
+    expect(m.readyAction.mock.calls[1]).toEqual(m.readyAction.mock.calls[0]);
+  });
 });
