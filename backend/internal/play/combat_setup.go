@@ -671,12 +671,7 @@ func (s *Service) removeWrite(ctx context.Context, c *combatTx, m authz.Membersh
 	if err != nil {
 		return nil, err
 	}
-	// A character keeps what is on it: it goes back before the row (and the effects with
-	// it) is deleted.
-	if err := s.leaveFight(ctx, c, cs, *gone, target); err != nil {
-		return nil, err
-	}
-	if err := s.letGo(ctx, c, leaving); err != nil {
+	if err := s.letGo(ctx, c, cs, *gone, leaving); err != nil {
 		return nil, err
 	}
 	if cs, err = listCombatants(ctx, c); err != nil { // as letGo left them

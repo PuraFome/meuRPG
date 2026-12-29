@@ -8,7 +8,6 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
-	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
 // The caster of an effect in a combat (SRD 5.1, "Duration", Concentration): a spell held by concentration ends with it
@@ -115,9 +114,10 @@ func (s *Service) castGroupsOf(ctx context.Context, states []playdb.CombatantSta
 	return out, nil
 }
 
-// letGo runs before anybody's turn in a removal: the areas of who leaves end and let go, what it put on the others is
-// ended or freed, and it is out of play until its row goes.
-func (s *Service) letGo(ctx context.Context, c *combatTx, leaving []playdb.Combatant) error {
+// letGo runs before anybody's turn in a removal. The areas of who leaves end first, so their hold is off it when it goes
+// home (leaveFight, before its row and the effects on it are deleted); then what it put on the others is ended or freed,
+// and it is out of play until its row goes.
+func (s *Service) letGo(ctx context.Context, c *combatTx, cs, gone, leaving []playdb.Combatant) error {
 	zs, err := listZones(ctx, c)
 	if err != nil {
 		return err
@@ -128,6 +128,11 @@ func (s *Service) letGo(ctx context.Context, c *combatTx, leaving []playdb.Comba
 				return err
 			}
 		}
+	}
+	if err := s.leaveFight(ctx, c, cs, gone, leaving[0]); err != nil {
+		return err
+	}
+	for _, who := range leaving {
 		if err := s.freeWhatItPut(ctx, c, who); err != nil {
 			return err
 		}
@@ -142,16 +147,14 @@ func (s *Service) letGo(ctx context.Context, c *combatTx, leaving []playdb.Comba
 // releaseArea ends an area of who leaves: it lets go of whoever it held and closes the saves it asks.
 func (s *Service) releaseArea(ctx context.Context, c *combatTx, z *zone) error {
 	c.zoneChanged(z)
+	var err error
 	if z.def.RestrainKey != "" {
-		z.members = &zonedef.Members{} // it holds nobody
-		if err := s.releaseFrom(ctx, c, z); err != nil {
-			return err
-		}
-		if err := s.endKeptEffects(ctx, c, z.row.CastID); err != nil { // the leaver's own hold went home with it
-			return err
-		}
+		z.members = &zonedef.Members{} // it holds nobody, so every save it asks closes too
+		err = s.releaseFrom(ctx, c, z)
+	} else {
+		err = s.closeZoneSaves(ctx, c, endLeftArea, func(t windowTrigger) bool { return t.Zone == z.row.ID })
 	}
-	if err := s.closeZoneSaves(ctx, c, endLeftArea, func(t windowTrigger) bool { return t.Zone == z.row.ID }); err != nil {
+	if err != nil {
 		return err
 	}
 	if err := c.q.DeleteSpellZone(ctx, z.row.ID); err != nil {
@@ -160,52 +163,25 @@ func (s *Service) releaseArea(ctx context.Context, c *combatTx, z *zone) error {
 	return nil
 }
 
-// freeWhatItPut ends or frees the effects on the others that have the leaver as their source or their clock. What lasts
-// until a turn of the leaver's ends, and so does a concentration that does not go on; the rest stays.
+// freeWhatItPut frees or ends what the leaver put on the others (FreeCombatEffects says which is which). Running it again
+// finds nothing.
 func (s *Service) freeWhatItPut(ctx context.Context, c *combatTx, who playdb.Combatant) error {
+	var character *string // of a creature, or of none: no cast of its own is running
+	if backedByCharacter(who) {
+		character = &who.CharacterID
+	}
+	if err := c.q.FreeCombatEffects(ctx, playdb.FreeCombatEffectsParams{
+		EncounterID: c.enc.ID, Leaver: who.ID, CasterID: character, Keeps: who.Kind == kindPlayer,
+	}); err != nil {
+		return fmt.Errorf("take the source off the effects: %w", err)
+	}
 	cs, rows, err := listWithEffects(ctx, c)
 	if err != nil {
 		return err
 	}
-	var casts []playdb.SpellCast
-	if backedByCharacter(who) {
-		if casts, err = c.q.ListLiveSpellCastsOfCaster(ctx, who.CharacterID); err != nil {
-			return fmt.Errorf("list the caster's casts: %w", err)
-		}
-	}
-	casts = slices.DeleteFunc(casts, func(r playdb.SpellCast) bool { return r.Status != castActive })
-	kept := slices.IndexFunc(casts, func(r playdb.SpellCast) bool { return r.Concentrating && who.Kind == kindPlayer })
-	var ended []playdb.CombatantState
-	for _, st := range rows {
-		if st.CombatantID == who.ID || conv.OrZero(st.SourceID) != who.ID && conv.OrZero(st.EndsCombatantID) != who.ID {
-			continue
-		}
-		group, stays := groupThatStays(st, who.ID, casts, kept)
-		if !stays {
-			ended = append(ended, st)
-			continue
-		}
-		if err := c.q.FreeCombatEffect(ctx, playdb.FreeCombatEffectParams{ID: st.ID, Leaver: who.ID, GroupID: group}); err != nil {
-			return fmt.Errorf("take the source off an effect: %w", err)
-		}
-	}
-	return s.endEffectRows(ctx, c, cs, ended, endCasterLeft)
-}
-
-// groupThatStays says whether an effect on somebody else outlives the leaver, and the cast that keeps it then: casts are the
-// leaver's running ones, and kept the one it concentrates on (-1 for none).
-func groupThatStays(st playdb.CombatantState, leaver string, casts []playdb.SpellCast, kept int) (*string, bool) {
-	kind := conv.OrZero(st.DurationKind)
-	if conv.OrZero(st.EndsCombatantID) == leaver && (kind == rules.EffectDurationUntilStartOfTurnOf || kind == rules.EffectDurationUntilEndOfTurnOf) {
-		return nil, false // the clock wins over a concentration
-	}
-	if !st.Concentration || conv.OrZero(st.SourceID) != leaver || slices.ContainsFunc(casts, func(r playdb.SpellCast) bool { return r.ID == conv.OrZero(st.GroupID) }) {
-		return st.GroupID, true
-	}
-	if kept < 0 {
-		return nil, false
-	}
-	return &casts[kept].ID, true // put by hand in another go: it ends with the cast
+	return s.endEffectRows(ctx, c, cs, slices.DeleteFunc(rows, func(st playdb.CombatantState) bool {
+		return st.CombatantID == who.ID || conv.OrZero(st.SourceID) != who.ID && conv.OrZero(st.EndsCombatantID) != who.ID
+	}), endCasterLeft)
 }
 
 // readsEveryCaster says the viewer reads who cast an effect, or that nobody in the fight did: the master alone.

@@ -2666,25 +2666,45 @@ func (q *Queries) FormClockSecondsLeft(ctx context.Context, characterID string) 
 	return seconds_left, err
 }
 
-const freeCombatEffect = `-- name: FreeCombatEffect :exec
-UPDATE combatant_states
-SET source_id = CASE WHEN source_id = $1::UUID THEN NULL ELSE source_id END,
-    ends_combatant_id = CASE WHEN ends_combatant_id = $1::UUID THEN combatant_id ELSE ends_combatant_id END,
-    group_id = $2::UUID
-WHERE id = $3
+const freeCombatEffects = `-- name: FreeCombatEffects :exec
+UPDATE combatant_states AS cs
+SET source_id = CASE WHEN cs.source_id = $1::UUID THEN NULL ELSE cs.source_id END,
+    ends_combatant_id = CASE WHEN cs.ends_combatant_id = $1::UUID THEN cs.combatant_id ELSE cs.ends_combatant_id END,
+    group_id = CASE WHEN cs.concentration AND cs.source_id = $1::UUID THEN (
+        SELECT sc.id FROM spell_casts AS sc
+        WHERE sc.caster_id = $2::UUID AND sc.status = 'active'
+          AND (sc.id = cs.group_id OR (sc.concentrating AND $3::BOOL))
+        ORDER BY sc.id = cs.group_id DESC LIMIT 1
+    ) ELSE cs.group_id END
+WHERE cs.encounter_id = $4 AND cs.kind = 'effect' AND cs.combatant_id <> $1::UUID
+  AND (cs.source_id = $1::UUID OR cs.ends_combatant_id = $1::UUID)
+  AND (cs.ends_combatant_id IS DISTINCT FROM $1::UUID OR cs.duration_kind NOT IN ('until_start_of_turn_of', 'until_end_of_turn_of'))
+  AND (NOT cs.concentration OR cs.source_id IS DISTINCT FROM $1::UUID OR EXISTS (
+        SELECT 1 FROM spell_casts AS sc
+        WHERE sc.caster_id = $2::UUID AND sc.status = 'active'
+          AND (sc.id = cs.group_id OR (sc.concentrating AND $3::BOOL))
+  ))
 `
 
-type FreeCombatEffectParams struct {
-	Leaver  string
-	GroupID *string
-	ID      string
+type FreeCombatEffectsParams struct {
+	Leaver      string
+	CasterID    *string
+	Keeps       bool
+	EncounterID string
 }
 
-// The source of an effect on somebody else leaves the combat: the row loses it, a clock anchored on it is anchored on its target,
-// and group_id is the cast that keeps it. Nothing is left to the foreign key: it would delete the row and leave the bearer's
-// conditions and speed as they were.
-func (q *Queries) FreeCombatEffect(ctx context.Context, arg FreeCombatEffectParams) error {
-	_, err := q.db.Exec(ctx, freeCombatEffect, arg.Leaver, arg.GroupID, arg.ID)
+// The source of effects on others leaves the combat. A row that stays loses it, and a clock anchored on it is anchored on its
+// target. Left as they are, for the caller to end (the foreign key would delete them and leave the bearer's conditions and
+// speed as they were): what lasts until a turn of the leaver's, even under a concentration, and what the leaver held by a
+// concentration that does not go on. It goes on under the row's own cast while that runs, else under the cast the leaver
+// concentrates on, which only a player's character keeps (keeps): the row takes its id. caster_id is the leaver's character.
+func (q *Queries) FreeCombatEffects(ctx context.Context, arg FreeCombatEffectsParams) error {
+	_, err := q.db.Exec(ctx, freeCombatEffects,
+		arg.Leaver,
+		arg.CasterID,
+		arg.Keeps,
+		arg.EncounterID,
+	)
 	return err
 }
 
