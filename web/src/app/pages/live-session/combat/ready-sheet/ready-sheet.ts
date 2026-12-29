@@ -22,6 +22,7 @@ import {
   TRIGGER_HINT,
   readyArgs,
   readyAttackRows,
+  readyGoneText,
   readyKinds,
   readyMissing,
   readyOtherRows,
@@ -69,8 +70,6 @@ export interface ReadySheetData {
   readonly combatants: readonly Combatant[];
   readonly state: CombatState;
 }
-
-const PICK_GONE = 'O que você escolheu não pode mais ser preparado. Escolha de novo.';
 
 /**
  * "Preparar uma ação" (#582, boards 582-01, 582-02 and 582-09): the sheet of the Ready action (`ActionOption.via_ready_action`),
@@ -193,15 +192,19 @@ export class ReadySheet {
   constructor() {
     this.fill();
     const follows = () => !this.sent() && !this.reading();
-    const gone = () => this.error.set(PICK_GONE);
+    const gone = (id?: string) =>
+      this.error.set(readyGoneText(this.rows().find((r) => r.id === id)?.blocked ?? ''));
     dropUnoffered(this.rows, this.key, follows, gone);
     // The same for the slot level: one that can be spent no more goes, and no other is chosen for it.
     effect(() => {
       const level = this.slotLevel();
       const row = this.row();
-      if (level > 0 && row && follows() && !row.slots.some((slot) => slot.level === level)) {
+      if (level > 0 && follows() && !row?.slots.some((slot) => slot.level === level)) {
         this.slotLevel.set(0);
-        gone();
+        // A card that went has been said already.
+        if (row) {
+          gone();
+        }
       }
     });
   }
@@ -256,7 +259,6 @@ export class ReadySheet {
       this.lost.set(false);
       this.callKey.renew();
       this.data.state.apply(enc);
-      this.busy.set(false);
       this.sheet.close(true);
     } catch (err) {
       this.lost.set(answerLost(err));

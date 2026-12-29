@@ -285,6 +285,14 @@ export function readyOtherRows(options: TurnOptions): readonly ReadyRow[] {
   }));
 }
 
+/** What the Ready sheet says when the pick it had goes: with the reason its card still writes, or asking for another. */
+export function readyGoneText(why: string): string {
+  const gone = 'O que você escolheu não pode mais ser preparado';
+  return why
+    ? `${gone}: ${why.charAt(0).toLowerCase()}${why.slice(1).replace(/\.$/, '')}.`
+    : `${gone}. Escolha de novo.`;
+}
+
 /** The trigger as the field stands: how many characters it has (trimmed, as the server counts) and what the field says about it. */
 export function triggerState(
   text: string,

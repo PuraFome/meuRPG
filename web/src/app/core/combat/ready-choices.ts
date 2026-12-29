@@ -62,7 +62,7 @@ export async function readyChoices(
   reads: ChoiceReads,
 ): Promise<ReadonlyMap<string, CastChoice>> {
   const held = spells.filter(
-    (o) => o.spell && !o.grant && o.enabled && o.economy === ActionEconomy.ACTION,
+    (o) => o.spell && !o.grant && o.economy === ActionEconomy.ACTION,
   );
   const summons = await reads.summons().catch(() => new Set<string>());
   const found = await Promise.all(

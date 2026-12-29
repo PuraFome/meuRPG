@@ -71,13 +71,13 @@ export function dropUnoffered(
   rows: () => readonly { readonly id: string; readonly blocked: string }[],
   picked: WritableSignal<string | null>,
   follows: () => boolean,
-  gone: () => void,
+  gone: (id: string) => void,
 ): void {
   effect(() => {
     const id = picked();
     if (id !== null && follows() && !rows().some((r) => r.id === id && !r.blocked)) {
       picked.set(null);
-      gone();
+      gone(id);
     }
   });
 }
