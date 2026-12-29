@@ -1,6 +1,7 @@
 package leaktest
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -95,58 +96,75 @@ func TestTheMapIsReadAgainWhenACharacterLeft(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		hidden bool // the world has the creature the master hides
-		pick   func(t *testing.T, w *lateJoinWorld) string
+		pick   func(w *lateJoinWorld, t *testing.T) string
 		unread bool // no player has the leaver: every read stays
 		want   string
 	}{
-		{name: "a creature the master hides", hidden: true, unread: true, want: changed, pick: func(t *testing.T, w *lateJoinWorld) string {
-			i := slices.IndexFunc(w.encounterOf(w.master).GetCombatants(), (*playv1.Combatant).GetHidden)
-			return w.encounterOf(w.master).GetCombatants()[i].GetId()
-		}},
-		{name: "a creature out of sight in the fog of war", unread: true, want: changed, pick: func(t *testing.T, w *lateJoinWorld) string {
-			id := w.npcIn(t)
-			w.placeForced(w.master, w.encounter.GetId(), placement{id, 15, 2})
-			if w.sees(w.ana, id) || w.sees(w.caio, id) {
-				t.Fatal("a player sees the creature: the row checks nothing")
-			}
-			return id
-		}},
-		{name: "a creature they see", want: logged, pick: func(t *testing.T, w *lateJoinWorld) string {
-			id := w.npcIn(t)
-			if !w.sees(w.ana, id) {
-				t.Fatal("Ana does not see the creature: the row checks nothing")
-			}
-			return id
-		}},
-		{name: "a player's character", want: logged + " map_changed", pick: func(t *testing.T, w *lateJoinWorld) string { return w.comeIn(t) }},
+		{name: "a creature the master hides", hidden: true, unread: true, want: changed, pick: (*lateJoinWorld).hiddenIn},
+		{name: "a creature out of sight in the fog of war", unread: true, want: changed, pick: (*lateJoinWorld).unseenIn},
+		{name: "a creature they see", want: logged, pick: (*lateJoinWorld).seenIn},
+		{name: "a player's character", want: logged + " map_changed", pick: (*lateJoinWorld).comeIn},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			w := newLateJoinWorld(t, tc.hidden)
-			id := tc.pick(t, w)
-			reads := func() map[string]string {
-				return map[string]string{
-					"Ana's combat": plain(t, w.encounterOf(w.ana)), "Ana's log": plain(t, w.logOf(w.ana)),
-					"Caio's combat": plain(t, w.encounterOf(w.caio)), "Caio's log": plain(t, w.logOf(w.caio)),
-					"the table screen": plain(t, w.readScreen(t, tc.name, w.tvReader(), nil)),
-				}
-			}
-			before := reads()
+			id := tc.pick(w, t)
+			before := w.readsOfThoseWithout(t)
 			var after map[string]string
 			ana, caio := w.heardAfter(t, func() {
 				w.remove(t, id)
-				after = reads()
+				after = w.readsOfThoseWithout(t)
 			})
 			if ana != tc.want || caio != tc.want {
 				t.Errorf("Ana heard %q and Caio %q, want %q", ana, caio, tc.want)
 			}
-			for who, was := range before {
-				if tc.unread && after[who] != was {
-					t.Errorf("%s reads after the removal:\n%s\nwant what was read before:\n%s", who, after[who], was)
-				}
+			if tc.unread && !maps.Equal(before, after) {
+				t.Errorf("read after the removal:\n%v\nwant what was read before:\n%v", after, before)
 			}
 		})
 	}
+}
+
+// readsOfThoseWithout is what the players and the table screen read of the combat.
+func (w *lateJoinWorld) readsOfThoseWithout(t *testing.T) map[string]string {
+	t.Helper()
+	return map[string]string{
+		"Ana's combat": plain(t, w.encounterOf(w.ana)), "Ana's log": plain(t, w.logOf(w.ana)),
+		"Caio's combat": plain(t, w.encounterOf(w.caio)), "Caio's log": plain(t, w.logOf(w.caio)),
+		"the table screen": plain(t, w.readScreen(t, "a removal", w.tvReader(), nil)),
+	}
+}
+
+// hiddenIn is the creature the master keeps hidden.
+func (w *lateJoinWorld) hiddenIn(t *testing.T) string {
+	t.Helper()
+	all := w.encounterOf(w.master).GetCombatants()
+	i := slices.IndexFunc(all, (*playv1.Combatant).GetHidden)
+	if i < 0 {
+		t.Fatal("no hidden creature in the combat")
+	}
+	return all[i].GetId()
+}
+
+// unseenIn is a creature of the master behind the wall, which no player sees.
+func (w *lateJoinWorld) unseenIn(t *testing.T) string {
+	t.Helper()
+	id := w.npcIn(t)
+	w.placeForced(w.master, w.encounter.GetId(), placement{id, 15, 2})
+	if w.sees(w.ana, id) || w.sees(w.caio, id) {
+		t.Fatal("a player sees the creature: the row checks nothing")
+	}
+	return id
+}
+
+// seenIn is a creature of the master that Ana sees.
+func (w *lateJoinWorld) seenIn(t *testing.T) string {
+	t.Helper()
+	id := w.npcIn(t)
+	if !w.sees(w.ana, id) {
+		t.Fatal("Ana does not see the creature: the row checks nothing")
+	}
+	return id
 }
 
 // npcIn is a creature of the master that the players are not told is hidden.
