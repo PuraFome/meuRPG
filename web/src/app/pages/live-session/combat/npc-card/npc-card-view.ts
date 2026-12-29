@@ -8,6 +8,7 @@ import {
   type PendingDamage,
   type TargetInReach,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { isDead } from '../../../../core/combat/combat-view';
 import {
   type Attack,
   type Creature,
@@ -92,11 +93,11 @@ export function onlyHealing(pendings: readonly Pick<PendingDamage, 'healing'>[])
 
 /** Why a roll is not offered: a hit whose damage is still to roll or to apply holds the attacker's next attack (the
  * server refuses it too), and so does a combatant that cannot act (incapacitated, lethargy), or one with no square on
- * the map (`card`, whose subject and `theatre` say it). */
+ * the map (`card`, whose subject and `theatre` say it) unless it is defeated. */
 export function rollWhyOf(
   options: GetTurnOptionsResponse | null,
   pendings: readonly Pick<PendingDamage, 'healing'>[],
-  card?: { theatre(): boolean; subject(): Pick<Combatant, 'placed'> },
+  card?: { theatre(): boolean; subject(): Pick<Combatant, 'placed' | 'state' | 'defeated'> },
 ): string {
   if (pendings.length > 0) {
     return onlyHealing(pendings)
@@ -112,7 +113,7 @@ export function rollWhyOf(
   if (off) {
     return reasonText(off.reason, true);
   }
-  return card && !card.theatre() && !card.subject().placed
+  return card && !card.theatre() && !card.subject().placed && !isDead(card.subject())
     ? 'Sem quadrado no mapa. Coloque a criatura num quadrado para ela atacar.'
     : '';
 }
