@@ -27,6 +27,7 @@ type Mark struct {
 	Zone string `json:"zone_id"`
 	Who  string `json:"who"`
 	Turn string `json:"turn"`
+	Was  string `json:"was,omitempty"` // the mark this one took the place of
 }
 
 // Economy is the action and the bonus action of a creature.

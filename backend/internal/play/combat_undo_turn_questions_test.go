@@ -31,7 +31,7 @@ func theLastEndGoesBack(t *testing.T, a *armed, e *playv1.Encounter, w *undoWatc
 	if d := difference(before, w.picture(t)); len(d) != 0 {
 		t.Errorf("after the undo the picture differs: %v", d)
 	}
-	if n := a.countOf(t, `SELECT count(*) - count(DISTINCT id) FROM session_events, jsonb_array_elements_text(payload->'undone_also') id WHERE kind = 'action_undone'`); n != 0 {
+	if n := a.countOf(t, `SELECT count(*) - count(DISTINCT line) FROM session_events, jsonb_array_elements_text(payload->'undone_also') x(line) WHERE kind = 'action_undone'`); n != 0 {
 		t.Errorf("%d lines were taken back twice", n)
 	}
 	a.mustEndTurnRaw(t, e)

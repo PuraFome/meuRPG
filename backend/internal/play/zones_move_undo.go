@@ -131,6 +131,11 @@ func (s *Service) catchesBack(ctx context.Context, c *combatTx, run *undoRun, ki
 		run.vitals = append(run.vitals, vitals...)
 		return err
 	}
+	if kind == eventTurnPartEnded && ev.Turn != nil { // the end renamed the part's marks to the next member: named back first
+		if err := setCurrent(ctx, c, ev.Turn.Current, ev.Turn.Round, c.enc.CurrentCombatantID); err != nil {
+			return err
+		}
+	}
 	cs, err := listCombatants(ctx, c)
 	if err != nil {
 		return err
@@ -212,7 +217,7 @@ func (u *undoer) zoneCreatureBack(ctx context.Context, who playdb.Combatant, m *
 // zonePlaceBack puts the area back on its squares, or its list without a map, with the turns it had caught each creature on.
 func (u *undoer) zonePlaceBack(ctx context.Context, m *zoneMoveUndo) error {
 	for _, k := range m.Marked {
-		if err := unmarkZoneHit(ctx, u.c, k.Zone, k.Who, k.Turn); err != nil {
+		if err := unmarkZoneHit(ctx, u.c, k.Zone, k.Who, k.Turn, k.Was); err != nil {
 			return err
 		}
 	}
@@ -259,7 +264,7 @@ func (s *Service) takeBackZoneMoveCompanions(ctx context.Context, c *combatTx, r
 				continue
 			}
 		}
-		if leftByZoneMove(ev.ZoneMove, row, i < at) {
+		if leftByZoneMove(ev.ZoneMove, row, i < at) && !slices.Contains(run.alsoUndone, row.ID) {
 			run.alsoUndone = append(run.alsoUndone, row.ID)
 		}
 	}
