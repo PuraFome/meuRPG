@@ -1,0 +1,370 @@
+package play
+
+import (
+	"slices"
+	"strconv"
+	"sync"
+	"testing"
+
+	"connectrpc.com/connect"
+
+	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/dbtest"
+)
+
+// The master's undo beside another call, the two let go at once: every write takes the session's row first, so the end is
+// one of the two orders, whole. Each row runs some rounds, each in a fight of its own, and logs which order each took.
+// These tests need the database; nothing reads a PostgreSQL view, so they run on CockroachDB too.
+
+const undoRaceRounds = 10
+
+// undoRace is one round of a row: the two calls, and the check of the end, which says which order the round took.
+type undoRace struct {
+	undo, other func() error
+	check       func(t *testing.T, undoErr, otherErr error) string
+}
+
+func (r undoRace) run() (undoErr, otherErr error) {
+	start := dbtest.NewBarrier(2)
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		start.Wait()
+		undoErr = r.undo()
+	})
+	wg.Go(func() {
+		start.Wait()
+		otherErr = r.other()
+	})
+	wg.Wait()
+	return undoErr, otherErr
+}
+
+func TestTheMastersUndoBesideAnotherCallEndsInOneOfTheTwoOrders(t *testing.T) {
+	t.Parallel()
+	for name, build := range map[string]func(t *testing.T) undoRace{
+		"two undos under two keys":                   twoUndosOfTwoKeys,
+		"the same undo sent twice":                   oneUndoSentTwice,
+		"the undo of a pass and the answer":          undoOfAPassBesideTheAnswer,
+		"the undo of a damage and the concentration": undoOfADamageBesideTheSave,
+		"the undo of a walk and the area's save":     undoOfAWalkBesideTheSave,
+		"the undo of a potion and the master's edit": func(t *testing.T) undoRace {
+			t.Helper()
+			return undoOfAPotionBesideAnEdit(t, true)
+		},
+		"the undo of a potion and the player's edit": func(t *testing.T) undoRace {
+			t.Helper()
+			return undoOfAPotionBesideAnEdit(t, false)
+		},
+		"the undo of a Rebuke's save and a correction": undoOfARebukeBesideACorrection,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			orders := map[string]int{}
+			for i := range undoRaceRounds {
+				t.Run(strconv.Itoa(i), func(t *testing.T) {
+					dbtest.PoolSize(t, 2)
+					r := build(t)
+					undoErr, otherErr := r.run()
+					orders[r.check(t, undoErr, otherErr)]++
+				})
+			}
+			t.Logf("the orders over %d rounds: %v", undoRaceRounds, orders)
+		})
+	}
+}
+
+// wantSamePicture fails unless the combat reads as it did in want.
+func wantSamePicture(t *testing.T, w *undoWatch, want []string) {
+	t.Helper()
+	if d := difference(want, w.picture(t)); len(d) != 0 {
+		t.Errorf("the difference from the expected end = %q, want none", d)
+	}
+}
+
+// twoDamages leaves the Goblin with two damages to undo, and returns the fight as it is between them.
+func twoDamages(t *testing.T) (a *armed, e *playv1.Encounter, w *undoWatch, between []string, older, newer string) {
+	t.Helper()
+	a, e = reactorFight(t, pactWarlock)
+	w = newUndoWatch(t, a)
+	older = a.damageTheGoblin(t, e)
+	between = w.picture(t)
+	newer = a.damageTheGoblin(t, e)
+	return a, e, w, between, older, newer
+}
+
+// wantOneStepBack checks that the newer damage alone was taken back.
+func wantOneStepBack(t *testing.T, a *armed, e *playv1.Encounter, w *undoWatch, between []string, older string) {
+	t.Helper()
+	if got := a.log(t, a.master, e).GetUndoableEventId(); got != older {
+		t.Errorf("the undoable event = %q, want the older damage %q", got, older)
+	}
+	wantSamePicture(t, w, between)
+}
+
+func twoUndosOfTwoKeys(t *testing.T) undoRace {
+	t.Helper()
+	a, e, w, between, older, newer := twoDamages(t)
+	undo := func() error { return a.undo(t, a.master, e, newer) }
+	return undoRace{undo: undo, other: undo, check: func(t *testing.T, first, second error) string {
+		t.Helper()
+		order, lost := "the first call won", second
+		if first != nil {
+			order, lost = "the second call won", first
+		}
+		if (first == nil) == (second == nil) || connect.CodeOf(lost) != connect.CodeAborted {
+			t.Fatalf("the undos = %v and %v, want one applied and one aborted", first, second)
+		}
+		wantOneStepBack(t, a, e, w, between, older)
+		return order
+	}}
+}
+
+func oneUndoSentTwice(t *testing.T) undoRace {
+	t.Helper()
+	a, e, w, between, older, newer := twoDamages(t)
+	req := &playv1.UndoLastActionRequest{CampaignId: a.campaignID, EncounterId: e.GetId(), ExpectedEventId: newer, IdempotencyKey: newKey()}
+	undo := func() error {
+		_, err := a.master.combat.UndoLastAction(t.Context(), connect.NewRequest(req))
+		return err
+	}
+	return undoRace{undo: undo, other: undo, check: func(t *testing.T, first, second error) string {
+		t.Helper()
+		if first != nil || second != nil {
+			t.Fatalf("the undos = %v and %v, want both to succeed", first, second)
+		}
+		wantOneStepBack(t, a, e, w, between, older)
+		return "one key, the orders read the same"
+	}}
+}
+
+// The master passed Pensantus's Shield for Ana, who answers it while the master takes the pass back.
+func undoOfAPassBesideTheAnswer(t *testing.T) undoRace {
+	t.Helper()
+	a, e := casterFight(t)
+	w := newUndoWatch(t, a)
+	passer, window := shieldStrike(true)(t, a, e, func() {})
+	asked := w.picture(t)
+	a.mustAnswer(t, passer, e, window, passAnswer)
+	pass := a.log(t, a.master, e).GetUndoableEventId()
+	return undoRace{
+		undo: func() error { return a.undo(t, a.master, e, pass) },
+		other: func() error {
+			_, err := a.answerReaction(t, a.ana, e, window, useAnswer(1))
+			return err
+		},
+		check: func(t *testing.T, undoErr, answerErr error) string {
+			t.Helper()
+			if undoErr != nil {
+				t.Fatalf("the undo of the pass = %v, want it applied", undoErr)
+			}
+			if answerErr != nil { // late: the pass still stood
+				wantEncounterBlocked(t, answerErr, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_REACTION_ALREADY_ANSWERED)
+				wantSamePicture(t, w, asked)
+				return "the answer first"
+			}
+			if ws, used := a.windows(t, a.master), usedSlots(a.vitals(t, a.pens), 1); len(ws) != 0 || used != 1 {
+				t.Errorf("after the answer: windows %v and %d slots used, want none and 1", ws, used)
+			}
+			return "the undo first"
+		},
+	}
+}
+
+// The Goblin's damage asked Reator's concentration save; Ana answers it while the master takes the damage back.
+func undoOfADamageBesideTheSave(t *testing.T) undoRace {
+	t.Helper()
+	a, e := reactorFight(t, pactWarlock)
+	a.concentrate(t, "Reator", webSpell)
+	newUndoWatch(t, a)
+	full := a.vitals(t, a.pens).GetHitPointsCurrent()
+	rebukeStrike(t, a, e, func() {})
+	save := a.windowOf(t, a.ana, concentrationSaveKind)
+	if save == nil {
+		t.Fatal("the damage asks no concentration save")
+	}
+	damage := a.log(t, a.master, e).GetUndoableEventId()
+	hurt := a.vitals(t, a.pens).GetHitPointsCurrent()
+	return undoRace{
+		undo: func() error { return a.undo(t, a.master, e, damage) },
+		other: func() error {
+			_, err := a.resolveConcentration(t, a.ana, e, save.GetId(), concentrationFace(20))
+			return err
+		},
+		check: func(t *testing.T, undoErr, saveErr error) string {
+			t.Helper()
+			order, wantHP, rebuke := "the save first", hurt, true
+			if saveErr != nil { // late: the damage that asked it is gone
+				wantEncounterBlocked(t, saveErr, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_YOUR_TURN_TO_ANSWER)
+				order, wantHP, rebuke = "the undo first", full, false
+				if undoErr != nil {
+					t.Fatalf("the undo = %v, want it applied", undoErr)
+				}
+			} else if connect.CodeOf(undoErr) != connect.CodeAborted {
+				t.Fatalf("the undo after the save = %v, want aborted", undoErr)
+			}
+			if hp := a.vitals(t, a.pens).GetHitPointsCurrent(); hp != wantHP {
+				t.Errorf("%s: Reator has %d hit points, want %d", order, hp, wantHP)
+			}
+			asks := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_HELLISH_REBUKE) != nil
+			if a.windowOf(t, a.master, concentrationSaveKind) != nil || asks != rebuke {
+				t.Errorf("%s: windows = %v, want no save and a Rebuke = %v", order, a.windows(t, a.master), rebuke)
+			}
+			if a.concentrationAs(t, a.master, "Reator") == "" {
+				t.Errorf("%s: Reator lost the concentration", order)
+			}
+			return order
+		},
+	}
+}
+
+// Toren walked into the web; his player rolls the save while the master takes the walk back. The answer goes with the walk.
+func undoOfAWalkBesideTheSave(t *testing.T) undoRace {
+	t.Helper()
+	c, start := webWalkCave(t)
+	c.thinWeb(t)
+	c.passTo(t, start, "Toren")
+	w := newUndoWatch(t, c.armed)
+	before := w.picture(t)
+	c.walk(t, c.caio, "Toren", 17, 7)
+	save := c.torenSave(t)
+	if save == nil {
+		t.Fatal("the walk asks no save")
+	}
+	e := c.get(t, c.master)
+	walk := c.log(t, c.master, e).GetUndoableEventId()
+	return undoRace{
+		undo: func() error { return c.undo(t, c.master, e, walk) },
+		other: func() error {
+			_, err := c.rollEffectSave(t, c.caio, e, save.GetId(), effectSaveFace(1))
+			return err
+		},
+		check: func(t *testing.T, undoErr, saveErr error) string {
+			t.Helper()
+			if undoErr != nil {
+				t.Fatalf("the undo of the walk = %v, want it applied", undoErr)
+			}
+			order := "the save first"
+			if saveErr != nil { // late: the question went with the walk
+				order = "the undo first"
+				wantCode(t, "the late save", saveErr, connect.CodePermissionDenied)
+			}
+			after := w.picture(t)
+			if left := withoutAnsweredWindows(difference(before, after), after); len(left) != 0 {
+				t.Errorf("%s: the difference from before the walk = %q, want none", order, left)
+			}
+			if ws := c.windows(t, c.master); len(ws) != 0 {
+				t.Errorf("%s: the master reads the questions %v", order, ws)
+			}
+			return order
+		},
+	}
+}
+
+// Toren drank a potion; his sheet is saved, under the revision read before, while the master takes the use back. The sheet
+// is locked in a session (RN-01), so the player's save is always refused and only the master's can go through.
+func undoOfAPotionBesideAnEdit(t *testing.T, byMaster bool) undoRace {
+	t.Helper()
+	const renamed = "Toren Ferreiro"
+	f := newPotionFight(t, potionCommon)
+	f.hurt(t, f.toren, 1)
+	f.mustUse(t, f.caio, f.toren, potionCommon)
+	use := f.lastEventID(t, f.e)
+	editor := f.caio
+	if byMaster {
+		editor = f.master
+	}
+	sheet := f.sheetOf(t, f.toren)
+	edit := &charactersv1.UpdateCharacterRequest{
+		CampaignId: f.campaignID, CharacterId: f.toren.GetId(), Revision: sheet.GetRevision(), Name: renamed, Sheet: sheet.GetSheet(),
+	}
+	return undoRace{
+		undo: func() error { return f.undo(t, f.master, f.e, use) },
+		other: func() error {
+			_, err := editor.characters.UpdateCharacter(t.Context(), connect.NewRequest(edit))
+			return err
+		},
+		check: func(t *testing.T, undoErr, editErr error) string {
+			t.Helper()
+			if undoErr != nil {
+				t.Fatalf("the undo of the use = %v, want it applied", undoErr)
+			}
+			order := wantEditRefusal(t, byMaster, editErr)
+			hp, items := f.vitals(t, f.toren).GetHitPointsCurrent(), f.magicItems(t, f.toren)
+			if hp != 1 || len(items) != 1 || !f.holds(t, f.toren, potionCommon) {
+				t.Errorf("%s: %d hit points and the sheet %v, want 1 and the potion once", order, hp, items)
+			}
+			if got := f.sheetOf(t, f.toren).GetName(); (got == renamed) != (editErr == nil) {
+				t.Errorf("%s: the name = %q after the edit = %v", order, got, editErr)
+			}
+			return order
+		},
+	}
+}
+
+// wantEditRefusal checks what the edit that lost may answer, and says the order.
+func wantEditRefusal(t *testing.T, byMaster bool, editErr error) string {
+	t.Helper()
+	if !byMaster {
+		wantCode(t, "the player's edit", editErr, connect.CodeFailedPrecondition)
+		return "refused in either order"
+	}
+	if editErr == nil {
+		return "the edit first"
+	}
+	wantCode(t, "the edit of a sheet the undo changed", editErr, connect.CodeAborted)
+	return "the undo first"
+}
+
+// sheetOf is the character as the master reads it now.
+func (s *stocked) sheetOf(t *testing.T, c *charactersv1.Character) *charactersv1.Character {
+	t.Helper()
+	res, err := s.master.characters.GetCharacter(t.Context(), connect.NewRequest(&charactersv1.GetCharacterRequest{CampaignId: s.campaignID, CharacterId: c.GetId()}))
+	if err != nil {
+		t.Fatalf("GetCharacter() error = %v", err)
+	}
+	return res.Msg.GetCharacter()
+}
+
+// The master typed the Goblin's save against the Rebuke, and takes it back while correcting the Goblin's hit points.
+func undoOfARebukeBesideACorrection(t *testing.T) undoRace {
+	t.Helper()
+	a, e := rebukeCast(t)
+	window := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_HELLISH_REBUKE).GetId()
+	full, _, _ := a.hp(t, "Goblin")
+	a.h.roller.queue(1, 1, 1)
+	a.mustAnswer(t, a.master, e, window, typedAnswer(1))
+	burnt, _, _ := a.hp(t, "Goblin")
+	save := a.log(t, a.master, e).GetUndoableEventId()
+	correction := &playv1.AdjustCombatantHitPointsRequest{CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Goblin"), IdempotencyKey: newKey()}
+	damageHP(1)(correction)
+	return undoRace{
+		undo: func() error { return a.undo(t, a.master, e, save) },
+		other: func() error {
+			_, err := a.master.combat.AdjustCombatantHitPoints(t.Context(), connect.NewRequest(correction))
+			return err
+		},
+		check: func(t *testing.T, undoErr, adjustErr error) string {
+			t.Helper()
+			if adjustErr != nil {
+				t.Fatalf("the correction = %v, want it applied", adjustErr)
+			}
+			order, wantHP, wantFires := "the undo first", full-1, 0
+			if undoErr != nil {
+				wantCode(t, "the late undo", undoErr, connect.CodeAborted)
+				order, wantHP, wantFires = "the correction first", burnt-1, 1
+			}
+			fires := a.countOf(t, `SELECT count(*) FROM pending_damages WHERE encounter_id = $1 AND attack_key = $2`, e.GetId(), spellHellishRebuke)
+			if hp, _, _ := a.hp(t, "Goblin"); hp != wantHP || fires != wantFires {
+				t.Errorf("%s: the Goblin has %d hit points and %d fires, want %d and %d", order, hp, fires, wantHP, wantFires)
+			}
+			asks := slices.ContainsFunc(a.windows(t, a.master), func(w *playv1.ReactionWindow) bool {
+				return w.GetKind() == playv1.ReactionKind_REACTION_KIND_HELLISH_REBUKE && w.GetSecondStep()
+			})
+			if asks != (undoErr == nil) {
+				t.Errorf("%s: the Goblin's save asked = %v", order, asks)
+			}
+			return order
+		},
+	}
+}

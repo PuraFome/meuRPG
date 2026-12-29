@@ -29,16 +29,20 @@ func (a *armed) wantCaughtBack(t *testing.T, name string, do func()) {
 	}
 	(&cave{armed: a}).undoLast(t)
 	after := w.picture(t)
-	left := slices.DeleteFunc(difference(before, after), func(l string) bool {
-		row := pictureRow(undotest.PathOf(l))
-		return strings.HasPrefix(row, "db/reaction_windows") && slices.Contains(after, row+".answered_at=set")
-	})
-	if len(left) != 0 {
+	if left := withoutAnsweredWindows(difference(before, after), after); len(left) != 0 {
 		t.Errorf("%s: after the undo the combat differs from before by\n%s", name, strings.Join(left, "\n"))
 	}
 	if ws := a.windows(t, a.master); len(ws) != 0 {
 		t.Errorf("%s: after the undo the master reads the questions %v", name, ws)
 	}
+}
+
+// withoutAnsweredWindows is the difference without the rows of the questions answered in the picture after.
+func withoutAnsweredWindows(diff, after []string) []string {
+	return slices.DeleteFunc(diff, func(l string) bool {
+		row := pictureRow(undotest.PathOf(l))
+		return strings.HasPrefix(row, "db/reaction_windows") && slices.Contains(after, row+".answered_at=set")
+	})
 }
 
 // ogreWalksIntoTheBeam has Toren lay Moonbeam at (10,7) and the ogre, on its turn, ready to walk into it.
