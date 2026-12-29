@@ -34,6 +34,7 @@ export class ContestFollow {
     () => !!this.s.started() || !!this.s.held(),
   );
   readonly lost = this.sheet.lost;
+  readonly sent = this.sheet.sent;
   readonly reading = this.sheet.reading;
   /** The id of the line that turns the roll off, while it is said. */
   readonly offBy = computed(() => (this.reading() ? 'contest-reading' : ''));

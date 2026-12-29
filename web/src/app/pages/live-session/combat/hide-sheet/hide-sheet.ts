@@ -66,7 +66,7 @@ export interface HideSheetData {
   readonly economy: () => string;
   /** What the Dexterity (Stealth) check rolls (`contest_state.hide_option`), as the options have it now. */
   readonly option: () => CheckOption | undefined;
-  /** The options those two come from are being read again. */
+  /** Why nothing is sent by those options now (they are being read again, or the turn passed), or `''`. */
   readonly reading: () => string;
   readonly diceMode: DiceMode;
   readonly preference: DicePreference;
@@ -187,6 +187,7 @@ export class HideSheet {
       return me && isPlayer(me) ? { characterId: me.characterId, name: me.label } : null;
     },
     circumstances: () => circumstancesOfNotes(this.mode(), this.notes()),
+    sent: () => this.follow.sent(),
   });
   protected readonly mode = computed(() => this.option()?.mode ?? RollModeKind.NORMAL);
   protected readonly notes = computed(() => this.option()?.notes ?? []);

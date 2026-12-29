@@ -280,6 +280,7 @@ export class ContestSheet {
     favor: inject(FavorState),
     who: () => favorWho(this.initiator()),
     circumstances: () => circumstancesOfNotes(this.check().mode, this.check().notes),
+    sent: () => this.follow.sent(),
   });
   protected readonly rollSkill = computed(() => {
     const roll = this.contest()?.initiatorRoll;
