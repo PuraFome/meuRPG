@@ -1,3 +1,4 @@
+import { Code, ConnectError } from '@connectrpc/connect';
 import {
   ApplicationRef,
   type Type,
@@ -21,6 +22,8 @@ import {
 } from '../../../../gen/meurpg/play/v1/combat_pb';
 import {
   ContestAttackOptionKind,
+  CheckOptionSchema,
+  ContestActionSchema,
   ContestAttackOptionSchema,
   ContestSkill,
   ContestSkillOptionSchema,
@@ -30,6 +33,8 @@ import {
 } from '../../../../gen/meurpg/play/v1/contest_types_pb';
 import {
   ActionEconomy,
+  ActionOptionSchema,
+  ActionSchema,
   AttackKind,
   AttackOptionSchema,
   AttackSchema,
@@ -38,16 +43,21 @@ import {
   TurnOptionsSchema,
 } from '../../../../gen/meurpg/rules/v1/rules_pb';
 import { combatant, encounter } from '../../../core/combat/combat-testing';
+import { ContestClient } from '../../../core/combat/contest-client';
 import { PHONE_QUERY } from '../../../shared/map-view/media-query';
 import { settle } from '../../../../test-settle';
 import { mountCombatView } from './combat-view-testing';
 import { ContestSheet } from './contest-sheet/contest-sheet';
+import { HelpSheet } from './help-sheet/help-sheet';
+import { HideSheet } from './hide-sheet/hide-sheet';
 
 // A choice on the map follows the turn's options until it is confirmed: a walk makes them old, and old ones offer nothing.
 
 const READING = 'Lendo as suas opções…';
 const LOST = 'O alvo escolhido não pode mais ser escolhido. Escolha outro.';
 const NOBODY = 'Não há ninguém ao alcance.';
+
+const lost = () => new ConnectError('down', Code.Unavailable);
 
 const toren = (col: number) =>
   combatant({
@@ -69,6 +79,7 @@ const at = (revision: number, col: number) =>
     gridRows: 16,
     combatants: [
       toren(col),
+      combatant({ id: 'o', label: 'Orla', kind: CombatantKind.PLAYER, side: CombatantSide.PARTY }),
       combatant({ id: 'g1', label: 'Goblin 1', col: 8, row: 5 }),
       combatant({ id: 'g2', label: 'Goblin 2', col: 12, row: 3 }),
     ],
@@ -81,10 +92,20 @@ function options(near: readonly string[], held = false) {
       combatantId: id,
       label: `Goblin ${id[1]}`,
       tooFar: !near.includes(id),
+      distanceFt: near.includes(id) ? 5 : 30,
     }),
   );
   return {
     options: create(TurnOptionsSchema, {
+      standardActions: [
+        ['standard:help', 'Ajudar'],
+        ['standard:hide', 'Esconder'],
+      ].map(([key, namePt]) =>
+        create(ActionOptionSchema, {
+          enabled: true,
+          action: create(ActionSchema, { key, namePt }),
+        }),
+      ),
       attacks: [
         create(AttackOptionSchema, {
           enabled: true,
@@ -135,9 +156,17 @@ function options(near: readonly string[], held = false) {
         ),
       }),
     ],
-    ...(held
-      ? {
-          contestState: create(ContestTurnStateSchema, {
+    contestState: create(ContestTurnStateSchema, {
+      hideActions: [
+        create(ContestActionSchema, {
+          key: 'standard:hide',
+          economy: ActionEconomy.ACTION,
+          enabled: true,
+        }),
+      ],
+      hideOption: create(CheckOptionSchema, { modifier: near.length, known: true }),
+      ...(held
+        ? {
             grappled: true,
             canEscape: true,
             grapplerId: near[0],
@@ -147,9 +176,9 @@ function options(near: readonly string[], held = false) {
                 modifier: near.length,
               }),
             ],
-          }),
-        }
-      : {}),
+          }
+        : {}),
+    }),
     pendingDamages: [],
     resourceTargets: [],
     maneuverDice: [],
@@ -193,14 +222,20 @@ async function mount(held_ = false) {
     press,
     bar,
     draw,
-    attack: () => press('Atacar com Adaga'),
-    grapple: async () => {
+    standard: async (name: string) => {
+      [...m.el.querySelectorAll<HTMLButtonElement>('.std__btn')]
+        .find((b) => b.textContent?.trim() === name)!
+        .click();
+      await draw();
+    },
+    row: async (name: string) => {
       [...m.el.querySelectorAll('app-action-row')]
-        .find((r) => r.querySelector('.row__name')?.textContent?.trim() === 'Agarrar')!
+        .find((r) => r.querySelector('.row__name')?.textContent?.trim() === name)!
         .querySelector('button')!
         .click();
       await draw();
     },
+    attack: () => press('Atacar com Adaga'),
     tap: (id: string) => click(`.cm__pick[data-pick="${id}"]`),
     confirm: () =>
       [...bar().querySelectorAll('button')].find((b) => b.textContent!.includes('Confirmar'))!,
@@ -223,7 +258,11 @@ describe('CombatView: a choice on the map while the options are read', () => {
     'offers nothing from the old square of the %s, and drops a pick the new one does not offer',
     async (action) => {
       const m = await mount();
-      await m[action]();
+      if (action === 'attack') {
+        await m.attack();
+      } else {
+        await m.row('Agarrar');
+      }
       await m.tap('g2');
       expect(m.confirm().getAttribute('aria-disabled')).toBeNull();
       await m.walk();
@@ -342,7 +381,7 @@ describe('CombatView: an open sheet while the options are read', () => {
   it('"Agarrar" rolls nothing until they come, and drops a target they no longer offer', async () => {
     const m = await mount();
     await m.walk();
-    await m.grapple();
+    await m.row('Agarrar');
     await m.press('Escolher na lista');
     const s = show(ContestSheet, m.opened[0].config.data);
     await s.draw();
@@ -363,11 +402,7 @@ describe('CombatView: an open sheet while the options are read', () => {
   it('"Escapar" rolls nothing until they come, and then by what they say', async () => {
     const m = await mount(true);
     await m.walk();
-    [...m.el.querySelectorAll('app-action-row')]
-      .find((r) => r.querySelector('.row__name')?.textContent?.trim() === 'Escapar')!
-      .querySelector('button')!
-      .click();
-    await m.draw();
+    await m.row('Escapar');
     const s = show(ContestSheet, m.opened[0].config.data);
     await s.draw();
     expect(s.text()).toContain(READING);
@@ -378,5 +413,90 @@ describe('CombatView: an open sheet while the options are read', () => {
     expect(s.text()).not.toContain(READING);
     expect(s.text()).toContain('Seu modificador: +1');
     expect(s.button('Rolar no app').getAttribute('aria-disabled')).not.toBe('true');
+  });
+
+  it('"Ajudar" sends nothing until they come, and drops a target that is out of reach now', async () => {
+    const m = await mount();
+    await m.walk();
+    await m.standard('Ajudar');
+    const s = show(HelpSheet, m.opened[0].config.data);
+    await s.draw();
+    await s.choose('Um ataque');
+    await s.draw();
+    s.button('Continuar').click();
+    await s.draw();
+    await s.choose('Orla ataca o Goblin 2');
+    expect(s.text()).toContain(READING);
+    expect(s.button('Ajudar Orla').getAttribute('aria-disabled')).toBe('true');
+
+    await m.answer(['g1']);
+    await s.draw();
+    expect(s.text()).not.toContain(READING);
+    expect(s.text()).toContain(LOST);
+    expect(s.el.querySelector('input[name="help-target"]:checked')).toBeNull();
+    expect(s.button('Ajudar Orla').getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('"Esconder" rolls nothing until they come, and then by what they say', async () => {
+    const m = await mount();
+    await m.walk();
+    await m.standard('Esconder');
+    const s = show(HideSheet, m.opened[0].config.data);
+    await s.draw();
+    expect(s.text()).toContain(READING);
+    expect(s.button('Rolar no app').getAttribute('aria-disabled')).toBe('true');
+
+    await m.answer(['g1']);
+    await s.draw();
+    expect(s.text()).not.toContain(READING);
+    expect(s.text()).toContain('Seu teste de Furtividade: +1.');
+    expect(s.button('Rolar no app').getAttribute('aria-disabled')).not.toBe('true');
+  });
+
+  it('"Ajudar" whose answer was lost follows nothing and sends the same request again', async () => {
+    const m = await mount();
+    const help = vi.spyOn(TestBed.inject(ContestClient), 'help').mockRejectedValue(lost());
+    await m.standard('Ajudar');
+    const s = show(HelpSheet, m.opened[0].config.data);
+    await s.draw();
+    await s.choose('Um ataque');
+    s.button('Continuar').click();
+    await s.draw();
+    await s.choose('Orla ataca o Goblin 2');
+    s.button('Ajudar Orla').click();
+    await s.draw();
+
+    await m.walk();
+    await s.draw();
+    expect(s.text()).not.toContain(READING);
+    await m.answer(['g1']);
+    await s.draw();
+    expect(s.text()).not.toContain(LOST);
+    expect(s.radio('Goblin 2')!.checked).toBe(true);
+    s.button('Ajudar Orla').click();
+    await s.draw();
+    expect(help.mock.calls).toHaveLength(2);
+    expect(help.mock.calls[1]).toEqual(help.mock.calls[0]);
+  });
+
+  it('"Esconder" whose answer was lost follows nothing and sends the same request again', async () => {
+    const m = await mount();
+    const hide = vi.spyOn(TestBed.inject(ContestClient), 'hide').mockRejectedValue(lost());
+    await m.standard('Esconder');
+    const s = show(HideSheet, m.opened[0].config.data);
+    await s.draw();
+    s.button('Rolar no app').click();
+    await s.draw();
+
+    await m.walk();
+    await s.draw();
+    expect(s.text()).not.toContain(READING);
+    await m.answer(['g1']);
+    await s.draw();
+    expect(s.text()).toContain('Seu teste de Furtividade: +2.');
+    s.button('Rolar no app').click();
+    await s.draw();
+    expect(hide.mock.calls).toHaveLength(2);
+    expect(hide.mock.calls[1]).toEqual(hide.mock.calls[0]);
   });
 });
