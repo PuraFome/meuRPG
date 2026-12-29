@@ -15881,9 +15881,9 @@ type TargetInReach struct {
 	Untargetable bool `protobuf:"varint,8,opt,name=untargetable,proto3" json:"untargetable,omitempty"`
 	// The mode the attack rolls with against this target, worked out by the server
 	// (SRD 5.1, "Advantage and Disadvantage"), and the circumstances behind it as the
-	// caller may read them: a source that rests on something the master hides is
-	// counted in the mode and not listed (RN-10). NORMAL when the combat has no
-	// circumstance, never UNSPECIFIED.
+	// caller may read them: a source that rests on something hidden from the caller
+	// counts in the mode, left out or unnamed as "Outra fonte" (RN-10). NORMAL when
+	// the combat has no circumstance, never UNSPECIFIED.
 	RollMode RollMode           `protobuf:"varint,9,opt,name=roll_mode,json=rollMode,proto3,enum=meurpg.play.v1.RollMode" json:"roll_mode,omitempty"`
 	Sources  []*AdvantageSource `protobuf:"bytes,10,rep,name=sources,proto3" json:"sources,omitempty"`
 	// A hit on this target is a critical hit: it is paralyzed or unconscious and the

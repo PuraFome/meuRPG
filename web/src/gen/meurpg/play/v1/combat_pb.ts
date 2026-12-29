@@ -7080,9 +7080,9 @@ export type TargetInReach = Message<"meurpg.play.v1.TargetInReach"> & {
   /**
    * The mode the attack rolls with against this target, worked out by the server
    * (SRD 5.1, "Advantage and Disadvantage"), and the circumstances behind it as the
-   * caller may read them: a source that rests on something the master hides is
-   * counted in the mode and not listed (RN-10). NORMAL when the combat has no
-   * circumstance, never UNSPECIFIED.
+   * caller may read them: a source that rests on something hidden from the caller
+   * counts in the mode, left out or unnamed as "Outra fonte" (RN-10). NORMAL when
+   * the combat has no circumstance, never UNSPECIFIED.
    *
    * @generated from field: meurpg.play.v1.RollMode roll_mode = 9;
    */

@@ -623,10 +623,11 @@ func (s *Service) RemoveCombatant(
 		return nil, err
 	}
 
-	var turnPassed bool
+	var turnPassed, told bool    // told: the removal wrote a line, before its own, that is not the master's alone
 	var gone []playdb.Combatant // who left a running fight, the removed one first
 	res, err := s.write(ctx, combatWrite{m: m, key: key, hash: idem.Hash(req.Msg), kind: eventCombatantRemoved, encounterID: encID}, func(c *combatTx) (any, error) {
 		turnPassed, gone = false, nil
+		defer func() { told = c.wroteOpenLine() }()
 		return s.removeWrite(ctx, c, m, combID, &turnPassed, &gone)
 	})
 	if err != nil {
@@ -639,7 +640,7 @@ func (s *Service) RemoveCombatant(
 		}
 		if len(gone) > 0 {
 			s.publishCreaturesOfCombat(m.CampaignID, gone)
-			s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, !gone[0].Hidden)
+			s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, !gone[0].Hidden || told)
 			if gone[0].Kind == kindPlayer { // the map is read again when a character left: its token moved
 				s.tellCombatMap(m.CampaignID, d.enc.MapID)
 			}

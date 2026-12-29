@@ -35,7 +35,7 @@ import (
 // file reads the combat for the facts they need (conditions, states, squares,
 // sides, who sees whom), keeps the whole truth apart from what a viewer may read
 // (RN-10, RN-20: a circumstance that rests on something the master hides counts in
-// the mode and is never listed), and writes the sentence of each source.
+// the mode and is never named), and writes the sentence of each source.
 
 // The state kinds of combatant_states.
 const (
@@ -208,7 +208,7 @@ type modeResult struct {
 	Mode    combat.RollMode
 	Sources []combat.Source
 	// Shown are the sources the viewer may read, written in Portuguese. A source
-	// that rests on something the viewer does not see is in Mode and not in Shown.
+	// on something the viewer does not see is in Mode, left out or "Outra fonte".
 	Shown []*playv1.AdvantageSource
 	// CriticalOnHit says a hit is a critical hit by the target's condition.
 	CriticalOnHit bool
@@ -229,7 +229,7 @@ func (m modeResult) add(src combat.Source) modeResult {
 }
 
 // attackMode works out the mode of an attack roll. v is the viewer who reads the
-// sources: the facts it does not see count in the mode and are left out of Shown.
+// sources: facts it does not see count in the mode, left out or "Outra fonte".
 func (f modeFacts) attackMode(attacker, target playdb.Combatant, attackerTraits link.Traits, shape attackShape, ownTurn bool, v combatViewer, names func(string) string) modeResult {
 	f.fear = f.fright.fact(v.sees)
 	truth := f.scene(attacker, target, attackerTraits, shape, ownTurn, nil)
