@@ -744,9 +744,9 @@ export const CombatantEffectSchema: GenMessage<CombatantEffect> = /*@__PURE__*/
   messageDesc(file_meurpg_play_v1_combat_rolls, 10);
 
 /**
- * ConditionSource says where a condition of a combatant comes from and when it
- * ends: Stunned from a monk's Stunning Strike ends at the end of the monk's next
- * turn (SRD 5.1, Monk). Conditions the master marks by hand have none.
+ * ConditionSource says where a condition of a combatant comes from: who frightened
+ * it, by a creature's attack or action. Conditions the master marks by hand have
+ * none. Nothing writes an end here, so ends_combatant_id and ends_phase are empty.
  *
  * @generated from message meurpg.play.v1.ConditionSource
  */
@@ -777,7 +777,7 @@ export type ConditionSource = Message<"meurpg.play.v1.ConditionSource"> & {
   endsPhase: StatePhase;
 
   /**
-   * "Atordoado (Kai) · até o fim da vez de Kai".
+   * "Amedrontado (Múmia)".
    *
    * @generated from field: string text_pt = 6;
    */

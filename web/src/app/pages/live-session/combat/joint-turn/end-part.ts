@@ -204,7 +204,7 @@ export class EndPart {
   readonly detail = input('');
   /** The line above the button: "O turno passa quando você e a Brisa encerrarem." */
   readonly note = input('');
-  /** A call is running: a tap asks nothing and ends nothing meanwhile. The master's card counts its options being read again here. */
+  /** A call is running: a tap asks nothing and ends nothing meanwhile. */
   readonly busy = input(false);
   /** The turn's options are being read again after a change of the combat (`TurnOptionsState.settling`): `attacksLeft` and `stillToMake` may be old. */
   readonly settling = input(false);

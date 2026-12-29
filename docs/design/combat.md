@@ -134,7 +134,7 @@ On a player character's turn the master's "Turno" leads with that character's ca
 - Passing the turn of a surprised character asks nothing.
 
 A player's screen says the surprise of their own character and of their own creature, and marks no one else.
-Their map has no walker, "Mover" or metres left.
+The row under their map says "Indisponível: Surpresa." with no metres left, and there is no "Mover".
 The card of a surprised creature says why its "Mover" is off and offers no "Levantar-se".
 
 **The sheets of a fight** (attack, cast, table action, reaction and the rest, the player's and the master's, `shared/sheet/fight-sheets.ts`):
@@ -144,7 +144,7 @@ The card of a surprised creature says why its "Mover" is off and offers no "Leva
 - The log, the XP and the highlights are not sheets of a turn and stay.
 
 **What an area did at the change of turn** (RN-37) is told on the master's page, in sight under every tab.
-While "Quem está na área" is edited on the phone, the notice waits until the edit closes.
+Below 1024 px, while "Quem está na área" is edited, "Turno" does not show it until the edit closes; "Ordem" and "Mapa" do.
 
 - From 1024 px it stands at the top of the right column; below that, in the fixed bar, above "Próximo turno".
 - "Entendi" leaves the open tab as it is and never scrolls.
@@ -321,7 +321,7 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   "Confirmar" is off then, and that line describes it.
   The bar and the card keep their buttons in their places.
   A button that goes with a pick leaves the focus on the title.
-  When they come, a pick no longer offered goes and the bar says "O alvo escolhido não pode mais ser escolhido. Escolha outro."; with nobody left to tap it says "Não há ninguém ao alcance." until the person leaves the choice.
+  When they come, a pick no longer offered goes and the bar says "O alvo escolhido não pode mais ser escolhido. Escolha outro."; with nobody left to tap it says "Não há ninguém ao alcance.", and the choice stays open until the person leaves it; an answer that offers somebody again brings the creatures back.
   The sentence of a pick that went goes too when that creature is offered again.
   The sheets of "Agarrar", "Empurrar", "Escapar", "Ajudar", "Esconder", "Cura pelas Mãos", "Inspiração de Bardo" and "Usar" (of a feature that asks who) follow them too until what they ask is sent: while they are read nothing is rolled or sent, a target no longer offered goes back to the list, unchosen, with the same sentence, and no other is chosen for it.
   Once a pick of "Ajudar" has gone, "Continuar" chooses no target by itself.
@@ -330,7 +330,7 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   While the options are read, the master's NPC card rolls nothing: the app's roll button, or the typed form's submit button, reads "Lendo as opções…", and "Outras ações" and "Ações padrão" are off.
   The typed number, the typed form's hint and link, the asked mode and its reason stay.
   A row of "Magias" still opens the spell's sheet, where a spell that rolls to hit waits for the options too.
-  When the screen holds another creature's options (the master's, once the turn went on), a sheet keeps the last ones it read, says "A vez passou. Feche a folha e abra de novo." and sends nothing.
+  When the screen holds another creature's options (the master's, once the turn went on), a sheet keeps the last ones it read, says "A vez passou. Feche a folha e abra de novo." and sends nothing, but for the cast sheet of a spell that does not roll to hit, which says nothing and still offers "Conjurar".
   It follows the options again when the turn comes back.
   On the "Agarrar" sheet, a maneuver that can no longer be used goes back to "Só agarrar" and to the list, where the golpes are, and the sheet says "O golpe escolhido não pode mais ser usado. Escolha outro."
   A target and a maneuver that go together are both said.

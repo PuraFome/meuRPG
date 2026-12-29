@@ -58,7 +58,7 @@ func (u *undoer) takeEffectsAway(ctx context.Context, ids []string, targets ...s
 
 // featureUsed puts back what a use did: the economy, the feature's state, the use of the resource, the hit points of
 // each target and the effects the use put on them. The turn's other changes after it are not there: a later event closes the
-// chain (the undo takes only the last action).
+// chain or was undone first.
 func (u *undoer) featureUsed(ctx context.Context, ev actionEvent) error {
 	if err := u.lastingBack(ctx, ev); err != nil {
 		return err

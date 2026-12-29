@@ -153,8 +153,8 @@ const (
 const eventDoorOpened = "door_opened"
 
 // The kinds of the reaction window (migration 00196, PM-04): the answer of a window,
-// and a concentration save. The legacy Shield answers keep reaction_used and
-// reaction_declined (their undo knows them).
+// and a concentration save. A used Shield, Parry or Slow Fall keeps reaction_used, and a
+// Shield, Parry or Hellish Rebuke let pass is reaction_declined: their undo knows them.
 const (
 	eventReactionAnswered        = "reaction_answered"
 	eventConcentrationSaveRolled = "concentration_save_rolled"

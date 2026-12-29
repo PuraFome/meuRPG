@@ -147,8 +147,6 @@ func TestUndoOfACastIsRefusedAfterACorrectionOfTheSlots(t *testing.T) {
 	}
 }
 
-// An event that kept no hit points answers as any other: the undo is refused for the character it names, and goes
-// through for one it does not.
 // A concentration that ends at 0 hit points takes its effects, and the line of each ended effect closes the road.
 func TestACorrectionThatEndsTheEffectsOfAConcentrationClosesTheRoad(t *testing.T) {
 	t.Parallel()
