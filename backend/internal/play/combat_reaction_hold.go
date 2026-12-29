@@ -123,9 +123,11 @@ func (*ambientDoneError) Error() string { return "the held action was replayed" 
 func (s *Service) writeAmbient(ctx context.Context, a *ambient, w combatWrite, do func(c *combatTx) (any, error)) (combatResult, error) {
 	c := a.c
 	kind, stamped, characterID := c.kind, c.stamped, c.characterID
-	warn, own := c.warn, c.ownBefore // the replayed action has rules and notes of its own
-	defer func() { c.kind, c.stamped, c.characterID, c.warn, c.ownBefore = kind, stamped, characterID, warn, own }()
-	c.kind, c.characterID, c.warn, c.ownBefore = w.kind, nil, rulewarn.Collector{}, nil
+	warn, own, caught := c.warn, c.ownBefore, c.caught // the replayed action has rules, notes and a shot of the areas of its own
+	defer func() {
+		c.kind, c.stamped, c.characterID, c.warn, c.ownBefore, c.caught = kind, stamped, characterID, warn, own, caught
+	}()
+	c.kind, c.characterID, c.warn, c.ownBefore, c.caught = w.kind, nil, rulewarn.Collector{}, nil, nil
 	before := c.endedMark() // what the answers of the windows ended stays with the answer's event
 	restoreFell := c.setFellAside()
 	defer restoreFell()
