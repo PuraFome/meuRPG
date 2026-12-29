@@ -1,8 +1,9 @@
 package play
 
 import (
-	"sync/atomic"
+	"math"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -66,29 +67,19 @@ func TestListCombatLogRefusesWhoIsNoMemberAndACombatThatIsNotThere(t *testing.T)
 
 // TestCombatChangeGivesUpWhenTheCombatKeepsChanging: the sight is read before the
 // transaction and read again when the combat changed meanwhile; a combat that changes under
-// every try aborts the change after maxSightTries.
+// every try aborts the change once the bound of the tries has passed.
 func TestCombatChangeGivesUpWhenTheCombatKeepsChanging(t *testing.T) {
 	t.Parallel()
 	f := newFogCave(t)
 	e := f.fight(t)
-	var inHook atomic.Bool
-	var reads atomic.Int32
-	// Toren goes behind the walls and back: the combat changes under every try.
-	places := [][2]int32{{7, 12}, {6, 7}}
-	f.h.svc.afterSightRead = func(string) {
-		if !inHook.CompareAndSwap(false, true) {
-			return
-		}
-		defer inHook.Store(false)
-		at := places[reads.Add(1)%2]
-		f.mustMove(t, f.master, "Toren", at[0], at[1])
-	}
+	f.h.svc.staleFor = 200 * time.Millisecond
+	reads := f.changeUnder(t, math.MaxInt32) // every try
 	_, err := f.conditions(t, f.master, e, "Goblin 1", []string{"condition:prone"}, true, false)
 	f.h.svc.afterSightRead = nil
 	if got, want := shapeOf(err), "aborted|aborted: the combat keeps changing: try again"; got != want {
 		t.Errorf("SetCombatantConditions(under a combat that keeps changing) = %s, want %s", got, want)
 	}
-	if got := reads.Load(); got != maxSightTries {
-		t.Errorf("the sight was read %d times, want %d", got, maxSightTries)
+	if got := reads.Load(); got == 0 {
+		t.Error("the sight was never read")
 	}
 }
