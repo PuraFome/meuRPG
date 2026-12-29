@@ -21,6 +21,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	maplink "github.com/PuraFome/meuRPG/backend/internal/maps/link"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/logging"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/tablerules"
 	"github.com/PuraFome/meuRPG/backend/internal/play/beside"
@@ -409,29 +410,28 @@ func (s *Service) write(ctx context.Context, w combatWrite, do func(c *combatTx)
 	// the rows the change has already written. The sight is read with the combat's
 	// revision; once the transaction holds the session lock the revision is checked
 	// again, and a change that got in between makes the sight stale: it is read again
-	// (at most maxSightTries times, then the change is aborted).
-	for try := 1; ; try++ {
+	// (for as long as Service.staleFor lasts, then the change is aborted).
+	var res combatResult
+	err := db.RetryStale(ctx, s.staleFor, errSightStale, func() error {
 		sight, err := s.sightForWrite(ctx, w)
 		if err != nil {
-			return combatResult{}, s.dbError(ctx, "work out what the players see", err)
+			return s.dbError(ctx, "work out what the players see", err)
 		}
 		if s.afterSightRead != nil {
 			s.afterSightRead(w.encounterID) // a test changes the combat here
 		}
-		res, err := s.writeOnce(ctx, w, sight, do)
-		if errors.Is(err, errSightStale) {
-			if try >= maxSightTries {
-				return combatResult{}, connect.NewError(connect.CodeAborted, errors.New("the combat keeps changing: try again"))
-			}
-			continue
-		}
-		if err == nil {
-			// Here, after the transaction returned, so a retried transaction
-			// logs once.
-			s.logCombatEvent(ctx, res)
-		}
-		return res, err
+		res, err = s.writeOnce(ctx, w, sight, do)
+		return err
+	})
+	if errors.Is(err, errSightStale) {
+		return combatResult{}, connect.NewError(connect.CodeAborted, errors.New("the combat keeps changing: try again"))
 	}
+	if err == nil {
+		// Here, after the transaction returned, so a retried transaction
+		// logs once.
+		s.logCombatEvent(ctx, res)
+	}
+	return res, err
 }
 
 // changeRun is what one try of writeOnce keeps for after the commit.
