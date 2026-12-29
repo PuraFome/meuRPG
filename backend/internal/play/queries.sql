@@ -2102,6 +2102,11 @@ WITH changed AS (
 )
 SELECT * FROM changed ORDER BY created_at, id;
 
+-- name: GroupConcentrationEffects :exec
+-- What one concentration of a caster holds, under the one cast that keeps it.
+UPDATE character_effects SET group_id = sqlc.arg(group_id)
+WHERE campaign_id = sqlc.arg(campaign_id) AND source_character_id = sqlc.arg(caster_id)::UUID AND source_key = sqlc.arg(source_key) AND concentration;
+
 -- name: SetCharacterEffectSeconds :exec
 UPDATE character_effects SET seconds_left = $2 WHERE id = $1;
 
@@ -2442,9 +2447,8 @@ RETURNING *;
 DELETE FROM hit_riders WHERE pending_id = $1;
 
 -- name: CountHitRidersOfPending :one
--- Whether the damage already opened a creature's rider or a reminder (one damage offers it once; a feature's offer of the
--- same hit is another).
-SELECT count(*) FROM hit_riders WHERE pending_id = $1 AND kind IN ('creature', 'reminder');
+-- Whether the damage already opened an offer of the kind, a creature's rider or a reminder: one damage offers each once.
+SELECT count(*) FROM hit_riders WHERE pending_id = $1 AND kind = $2;
 
 -- name: GetHitRider :one
 SELECT * FROM hit_riders WHERE encounter_id = $1 AND id = $2;

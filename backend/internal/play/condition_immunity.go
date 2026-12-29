@@ -24,16 +24,17 @@ func sheetImmuneTo(t link.Traits, condition string) bool {
 	})
 }
 
-// immuneToCondition says the combatant's sheet, or its stat block, makes it immune to the condition.
+// immuneToCondition says the combatant is immune to the condition, by its sheet or stat block, or by an effect on it.
 func (c *combatTx) immuneToCondition(ctx context.Context, who playdb.Combatant, condition string) (bool, error) {
 	if condition == "" {
 		return false, nil
 	}
 	sheet, err := c.svc.sheetOf(ctx, c.tx, c.session.CampaignID, who)
-	if err != nil {
-		return false, err
+	if err != nil || sheetImmuneTo(sheet.Traits, condition) {
+		return err == nil, err
 	}
-	return sheetImmuneTo(sheet.Traits, condition), nil
+	states, err := c.svc.readStates(ctx, c.tx, c.enc.ID)
+	return combat.ImmuneTo(effectModsOf(states, who.ID), condition), err
 }
 
 // sheetImmunities are the conditions each of the combatants is immune to by its sheet, by combatant.
@@ -81,7 +82,16 @@ func (s *Service) giveConditionFrom(ctx context.Context, c *combatTx, source, t 
 		h.NoEffectWhy = whyWarded // the refusal and its reason, which only the master reads
 		return nil
 	}
-	return s.giveCondition(ctx, c, t, key, h)
+	if err := s.giveCondition(ctx, c, t, key, h); err != nil || key != frightened {
+		return err
+	}
+	// Who frightened is kept with the condition, for sight of it to be asked; an immune target has none to keep.
+	t, err = asNow(ctx, c, t)
+	sources, entry := readConditionSources(t.ConditionSources), conditionSource{Condition: key, SourceID: source.ID}
+	if err != nil || !slices.Contains(t.Conditions, key) || slices.Contains(sources, entry) {
+		return err
+	}
+	return setConditionSources(ctx, c, &t, append(sources, entry))
 }
 
 // effectSaveExtras are the circumstances of an effect's new save that its sheet does not give: advantage after damage

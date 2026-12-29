@@ -64,14 +64,14 @@ func (s *Service) carriedToCombat(ctx context.Context, c *combatTx, all, added [
 	return s.featureAurasToCombat(ctx, c, all, added)
 }
 
-// giveBackOrDrop gives an effect back to its character when the combat ends, or drops it when it is the aura of a feature:
-// the sheet makes it again in the next combat.
-func (s *Service) giveBackOrDrop(ctx context.Context, c *combatTx, cs []playdb.Combatant, who playdb.Combatant, st playdb.CombatantState) error {
-	if !isFeatureAura(st) {
+// giveBackOrDrop gives an effect back to its character when the combat ends, or drops it: one whose concentration is
+// lost, and the aura of a feature, which the sheet makes again in the next combat.
+func (s *Service) giveBackOrDrop(ctx context.Context, c *combatTx, cs []playdb.Combatant, who playdb.Combatant, st playdb.CombatantState, lost bool) error {
+	if !lost && !isFeatureAura(st) {
 		return s.giveEffectBack(ctx, c, cs, who, st)
 	}
 	if err := c.q.DeleteLastingEffect(ctx, st.ID); err != nil {
-		return fmt.Errorf("end the aura of a feature: %w", err)
+		return fmt.Errorf("end an effect that stays with the fight: %w", err)
 	}
 	return nil
 }

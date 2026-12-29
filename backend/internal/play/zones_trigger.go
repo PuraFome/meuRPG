@@ -346,13 +346,13 @@ func (s *Service) restrainInZone(ctx context.Context, c *combatTx, cs []playdb.C
 	}
 	key := z.def.RestrainKey
 	def, ok := content.CombatEffect(key)
-	if !ok {
-		return nil
+	immune, err := c.immuneToCondition(ctx, who, condRestrained)
+	if err != nil || immune || !ok {
+		return err
 	}
-	dc := z.row.SaveDc
 	made, err := s.addEffects(ctx, c, cs, effectSpec{
 		key: key, sourceKind: "spell", def: def, caster: &owner, group: z.row.CastID, targets: []playdb.Combatant{who},
-		dur: durationSpec{Kind: def.Duration.Kind}, concentration: z.row.Concentration, dc: &dc,
+		dur: durationSpec{Kind: def.Duration.Kind}, concentration: z.row.Concentration, dc: &z.row.SaveDc,
 	})
 	if err != nil {
 		return err

@@ -58,7 +58,7 @@ func outsideSpellHead(d rules.Derived, o combat.OutsideSpell, det *rules.SpellDe
 // outside a combat, each with its slots, its times and what the server applies.
 // `not_found` for a character that is not one of the campaign's living ones.
 func (s *Service) CastingOptions(ctx context.Context, tx pgx.Tx, campaignID, characterID string) ([]*playv1.CastingSpell, error) {
-	_, d, u, content, err := s.outsideCaster(ctx, tx, campaignID, characterID)
+	kind, d, u, content, err := s.outsideCaster(ctx, tx, campaignID, characterID)
 	if err != nil {
 		return nil, err
 	}
@@ -84,6 +84,10 @@ func (s *Service) CastingOptions(ctx context.Context, tx pgx.Tx, campaignID, cha
 		cs.Effect, cs.RollsDice, cs.RollDice = effectKindToProto[effect], dice != "", dice
 		cs.DiceByLevel = diceByLevel(content, det)
 		cs.Summons = effect == link.EffectSummon
+		sp := spellBasics(d, det)
+		spellTargets(&sp, det)
+		spellKinds(&sp, content, d, det, o.Spell.Key)
+		cs.NeedsTarget = link.OutsideSpell{Spell: sp, Effect: effect, NPC: kind != kindPlayer}.NeedsTarget()
 		out = append(out, cs)
 	}
 	return out, nil

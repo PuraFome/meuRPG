@@ -133,6 +133,29 @@ describe('CastingPanel (MR-048)', () => {
     );
   });
 
+  it('reads only the concentration of the caster it is for, not of a cast on them', async () => {
+    const onThem = outsideCast({
+      id: 'b',
+      spellNamePt: 'Pele de Árvore',
+      casterId: 'pensantus',
+      status: OutsideCastStatus.ACTIVE,
+      concentrating: true,
+    });
+    const own = outsideCast({
+      id: 'c',
+      spellNamePt: 'Bênção',
+      status: OutsideCastStatus.ACTIVE,
+      concentrating: true,
+    });
+    const { el, api, fixture, settle } = await setup(false, (a) => (a.active = [onThem]));
+    const line = () => plain(el.querySelector('.casting__status')?.textContent);
+    expect(line()).toBe('Nada sendo conjurado agora. Concentração: nenhuma.');
+    api.active = [onThem, own];
+    fixture.componentRef.setInput('tick', 1);
+    await settle();
+    expect(line()).toBe('Nada sendo conjurado agora. Concentração: Bênção.');
+  });
+
   it('the master has no player line and no "Conjurar fora do combate"', async () => {
     const { el } = await setup(true, () => undefined);
     expect(el.querySelector('.casting__status')).toBeNull();

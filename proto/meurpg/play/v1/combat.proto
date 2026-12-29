@@ -2634,6 +2634,10 @@ enum EncounterBlockedReason {
   // for each such weapon held, also with Extra Attack. The extra action, a bonus action and a reaction are apart.
   // Nothing is written. The master is warned instead.
   ENCOUNTER_BLOCKED_REASON_WEAPON_LOADING = 166;
+  // MoveCombatant: a player's walk or jump would end nearer to a source of fear that the frightened creature (the
+  // mover, or the rider who steers it) sees and the caller sees too. A source the caller does not see refuses
+  // nothing. `combatant_ids` has the source, then who is frightened. Nothing is spent.
+  ENCOUNTER_BLOCKED_REASON_FRIGHTENED = 167;
 }
 
 // FamiliarSightBlockedReason says why "Ver pelos olhos do familiar" was refused
@@ -3066,7 +3070,8 @@ message HitRiderOffer {
   int32 max_ft = 15;
   string save_ability = 16;
   // APPLY alone: the server's sentence of what the effect does and until when, with the target's name as the reader
-  // sees it; the attacker is "você" only to the reader who is its player, and is named to everyone else.
+  // sees it; the attacker is "você" only to the reader who is its player, and is named to everyone else. Also on the
+  // CREATURE offer of a drain and on the REMINDER its failed save leaves (the master's): how far the maximum falls.
   string effect_text_pt = 17;
   // The attack's text as the stat block writes it: on a REMINDER, and on a CREATURE offer whose text says more than
   // the offer applies. Empty otherwise.
@@ -3671,9 +3676,10 @@ message Combatant {
   // Mark on it), for everyone who sees it, except the mark, which only the master
   // and the ranger's player get. An NPC's states are the public chips alone.
   repeated CombatantEffect states = 73;
-  // Where the conditions in `conditions` that come from something (Stunned by a
-  // Stunning Strike) come from and when they end. The condition itself is in
-  // `conditions` as always.
+  // Where the conditions in `conditions` that come from something (Frightened by a
+  // creature's action) come from, only of a condition the reader reads, and only a
+  // source in the fight that they see. The condition itself is in `conditions` as
+  // always.
   repeated ConditionSource condition_sources = 68;
   // Since its last turn: it attacked a hostile creature, and it took damage. They
   // decide whether a rage ends (SRD 5.1, Barbarian, Rage). Only the master and the

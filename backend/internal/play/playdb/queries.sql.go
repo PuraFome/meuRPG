@@ -1153,13 +1153,17 @@ func (q *Queries) CopyDeathSavesToCombatant(ctx context.Context, arg CopyDeathSa
 }
 
 const countHitRidersOfPending = `-- name: CountHitRidersOfPending :one
-SELECT count(*) FROM hit_riders WHERE pending_id = $1 AND kind IN ('creature', 'reminder')
+SELECT count(*) FROM hit_riders WHERE pending_id = $1 AND kind = $2
 `
 
-// Whether the damage already opened a creature's rider or a reminder (one damage offers it once; a feature's offer of the
-// same hit is another).
-func (q *Queries) CountHitRidersOfPending(ctx context.Context, pendingID *string) (int64, error) {
-	row := q.db.QueryRow(ctx, countHitRidersOfPending, pendingID)
+type CountHitRidersOfPendingParams struct {
+	PendingID *string
+	Kind      string
+}
+
+// Whether the damage already opened an offer of the kind, a creature's rider or a reminder: one damage offers each once.
+func (q *Queries) CountHitRidersOfPending(ctx context.Context, arg CountHitRidersOfPendingParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countHitRidersOfPending, arg.PendingID, arg.Kind)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -4531,6 +4535,29 @@ func (q *Queries) GetTrapDamageBySettleKey(ctx context.Context, settleKey *strin
 		&i.SettleHash,
 	)
 	return i, err
+}
+
+const groupConcentrationEffects = `-- name: GroupConcentrationEffects :exec
+UPDATE character_effects SET group_id = $1
+WHERE campaign_id = $2 AND source_character_id = $3::UUID AND source_key = $4 AND concentration
+`
+
+type GroupConcentrationEffectsParams struct {
+	GroupID    string
+	CampaignID string
+	CasterID   string
+	SourceKey  string
+}
+
+// What one concentration of a caster holds, under the one cast that keeps it.
+func (q *Queries) GroupConcentrationEffects(ctx context.Context, arg GroupConcentrationEffectsParams) error {
+	_, err := q.db.Exec(ctx, groupConcentrationEffects,
+		arg.GroupID,
+		arg.CampaignID,
+		arg.CasterID,
+		arg.SourceKey,
+	)
+	return err
 }
 
 const hasAskedCut = `-- name: HasAskedCut :one

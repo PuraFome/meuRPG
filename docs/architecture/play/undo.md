@@ -143,7 +143,7 @@ A readied action ([Readying](readying.md)):
 The walk over those events is `chainRules`, a list of rules read in order, the first that has a say deciding.
 An event that a new change writes beside its own is a new rule there.
 
-Each event stores the before (HP and `defeated`, the economy, the attacks made, the damage state, the death counts, the concentration, the conditions and which of them stood by themselves under an effect (`own_before`), the AC bonus, the form) and what it spent (the slot, the resource use).
+Each event stores the before (HP and `defeated`, the economy, the attacks made, the damage state, the death counts, the concentration, the conditions and which of them stood by themselves under an effect (`own_before`), their sources and notes (`sources_before`), the AC bonus, the form) and what it spent (the slot, the resource use).
 Undo writes it back through the same paths (`character_vitals` for slots, uses and HP; `combatants.slots_used` and `combatants.creature_spent` and, for a persistent NPC, `npc_spell_use` for an NPC's slots, uses, uses a day and Legendary Resistance) and stores an `action_undone` event with the undone event's id.
 The undo of an NPC's cast gives the slot back only when the event says `slot_counted`, and the use of a limited grant when it stores `grant_use`; an at-will cast gives nothing back.
 `takeBack` reads the combatants once and hands the event to the function of its kind in the `undoers` map (`combat_undo_kinds.go`); a new undoable kind needs an entry there and in `undoableKinds`.
@@ -220,7 +220,8 @@ This holds for the answer to a concentration save, a question let pass and a use
   The event keeps the new rows (`follow_ups`) and their lines (`follow_up_lines`); the undo puts the ended effects back (`effectsBack`), deletes those rows, works the combatants out again and takes the lines back in `undone_also`.
 - **The concentration a rage ended.** A barbarian who rages while concentrating loses the concentration (`beginRage` calls `stopConcentrating`); the action's event keeps the spell (`conc_ended`) and the creatures that went with it, and the undo of the rage puts both back, as the undo of a conditions change does.
 - **The concentrations an action ended.**
-  A casting left with nobody, by an act that ends an effect (`EndsOn`) or by a cure, is kept in the action's `ended_concentrations` (`releaseEmptyConcentration`).
+  A casting left with nobody is kept in the action's `ended_concentrations` (`releaseEmptyConcentration`), whether an act that ends an effect (`EndsOn`), a cure, the cast itself, a kept quiet save or a Shield that stops the hit left it so.
+  A passed save that ends it has an undo only when an area asked it: the undo of the walk, the push or the cast takes the answer back with it.
   A concentration that ends at 0 HP, on a failed save, on a die a roll spent or by an incapacitating condition writes a conditions line marked `concentration_end` (`endOnItsLine`).
   A change that says the end in its own `conc_ended` writes no such line.
   In a change that is not taken back, only the end at 0 HP is marked.

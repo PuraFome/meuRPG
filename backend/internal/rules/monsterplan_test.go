@@ -341,3 +341,22 @@ func TestActionSaveSuccessCorrection(t *testing.T) {
 		t.Errorf("OnSuccess = %q, want half", got)
 	}
 }
+
+// A drain's failed save lowers the hit point maximum: the plan says until when. Only an attack's save is one.
+func TestPlanOfADrainSaysUntilWhenTheMaximumStaysLower(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	for key, want := range map[string]string{
+		"monster:specter#life-drain":             "até um descanso longo",
+		"monster:wight#life-drain":               "até um descanso longo",
+		"monster:wraith#life-drain":              "até um descanso longo",
+		"monster:clay-golem#slam":                "até Restauração Maior ou outra magia",
+		"monster:succubus-incubus#draining-kiss": "",
+		"monster:ghoul#claws":                    "",
+	} {
+		p, ok := c.MonsterActionPlan(key)
+		if !ok || p.Save == nil || p.Save.MaxDrop != want {
+			t.Errorf("%s: save = %+v, want the maximum lower %q", key, p.Save, want)
+		}
+	}
+}

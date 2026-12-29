@@ -248,6 +248,9 @@ func (s *Service) landTrap(ctx context.Context, c *combatTx, trap, prev maplink.
 		if err != nil {
 			return err
 		}
+		if err := noteTrapLasting(ctx, c, prev.Spec.GetEffect(), cc); err != nil {
+			return err
+		}
 		ev.Caught = append(ev.Caught, cc)
 	}
 	if holdFall {

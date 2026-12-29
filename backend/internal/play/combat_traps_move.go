@@ -152,7 +152,7 @@ func (s *Service) closeBefore(ctx context.Context, c *combatTx, kind string, own
 	if err := s.releaseLeavers(ctx, c); err != nil {
 		return err
 	}
-	own.OwnBefore, c.ownBefore = c.ownBefore, nil
+	own.conditionsBefore, c.conditionsBefore = c.conditionsBefore, conditionsBefore{}
 	kept, err := keepCaught(ctx, c, c.takeEnded(c.from, own))
 	if err != nil {
 		return err

@@ -16,7 +16,6 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
-	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
 // The damage a spell adds to the caster's hits (a weapon_hit_damage modifier on an effect row of the caster,
@@ -373,10 +372,6 @@ func (s *Service) hitSaveLine(ctx context.Context, c *combatTx, u hitUse, st pla
 
 // hitConditions are the conditions of the list the target is not immune to, nor warded from the attacker's.
 func (s *Service) hitConditions(ctx context.Context, c *combatTx, attacker, target playdb.Combatant, conds []string) ([]string, error) {
-	states, err := s.readStates(ctx, c.tx, c.enc.ID)
-	if err != nil {
-		return nil, err
-	}
 	var out []string
 	for _, k := range conds {
 		immune, err := c.immuneToCondition(ctx, target, k)
@@ -387,7 +382,7 @@ func (s *Service) hitConditions(ctx context.Context, c *combatTx, attacker, targ
 		if err != nil {
 			return nil, err
 		}
-		if !immune && !kept && !combat.ImmuneTo(effectModsOf(states, target.ID), k) {
+		if !immune && !kept {
 			out = append(out, k)
 		}
 	}

@@ -59,7 +59,7 @@ var replayRestoredBy = map[string]string{
 	"creaturesLeft":       "append only during a replay: the restored header hides what it added",
 	"endedConcentrations": "append only during a replay: the restored header hides what it added",
 	"endedZones":          "append only during a replay: the restored header hides what it added",
-	"ownBefore":           "writeAmbient sets it aside (nil) before the replayed action and puts the old map back: a replay writes a map of its own",
+	"conditionsBefore":    "writeAmbient sets both pictures aside (empty) before the replayed action and puts the old ones back: a replay writes maps of its own",
 	"caught":              "writeAmbient sets it aside (nil) before the replayed action and puts it back: a replay takes a shot of its own",
 	"relabeled":           "append only during a replay (takeEnded moves what the replay added to its own event): the restored header hides what it added",
 	"fell":                "append only during a replay: the restored header hides what it added",

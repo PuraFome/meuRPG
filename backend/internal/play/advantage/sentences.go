@@ -98,10 +98,10 @@ func IsSunlight(src combat.Source) bool {
 func HidesSunlight(src combat.Source) bool { return IsSunlight(src) }
 
 // HidesFromPlayers is the hide of whoever is not the master: the sun's sources and the one that rests on the target's
-// creature type and on a ward against the other creature's (RN-10: a player learns nothing of an enemy's type), which a
-// player reads as "Outra fonte".
+// creature type and on a ward against the other creature's (RN-10: a player learns nothing of an enemy's type), and the
+// fear of a source they do not see, which a player reads as "Outra fonte".
 func HidesFromPlayers(src combat.Source) bool {
-	return IsSunlight(src) || src.Kind == combat.SourceTargetCreatureType || src.Kind == combat.SourceTargetWard
+	return IsSunlight(src) || src.Fear.Unread || src.Kind == combat.SourceTargetCreatureType || src.Kind == combat.SourceTargetWard
 }
 
 // FromEffect says the source is the advantage or disadvantage an effect gives by itself, with no condition.
@@ -164,8 +164,11 @@ func (c TextContext) attackerSentence(src combat.Source) (string, bool) {
 		return c.conditionSentence(src.Condition, "desvantagem"), true
 	case combat.SourceSqueezed:
 		return "Espremido: desvantagem nos ataques", true
-	case combat.SourceFrightenedAttacker:
-		return c.conditionSentence(src.Condition, "desvantagem enquanto a fonte do medo está à vista"), true
+	case combat.SourceFrightenedAttacker, combat.SourceFrightenedCheck: // the same words for attacks and checks
+		if src.Fear.Name == "" {
+			return "Amedrontado: desvantagem; a fonte do medo não está registrada", true
+		}
+		return "Amedrontado por " + src.Fear.Name + ": desvantagem", true
 	case combat.SourceInvisibleAttacker:
 		return c.conditionSentence(src.Condition, "vantagem"), true
 	case combat.SourceRecklessAttacker:
@@ -273,7 +276,7 @@ func (c TextContext) otherSentence(src combat.Source) string {
 		return "Efeito ativo: " + modeWord(src.Effect) + " em testes de habilidade"
 	case combat.SourceRestrainedSave:
 		return fmt.Sprintf("%s: desvantagem em testes de resistência de Destreza", c.cond(src.Condition))
-	case combat.SourcePoisonedCheck, combat.SourceFrightenedCheck:
+	case combat.SourcePoisonedCheck:
 		return fmt.Sprintf("%s: desvantagem em testes de habilidade", c.cond(src.Condition))
 	case combat.SourceTargetCreatureType:
 		return fmt.Sprintf("Criatura do tipo %s: %s no teste de resistência", rules.CreatureTypeNamePT(src.Condition), modeWord(src.Effect))

@@ -503,3 +503,28 @@ func TestAnEffectOnTheTargetGivesAdvantageAgainstIt(t *testing.T) {
 		t.Errorf("the bearer's own attack reads %+v, want nothing", own)
 	}
 }
+
+// A frightened creature has disadvantage on attacks and ability checks only while its source is in sight; the source
+// travels with the disadvantage.
+func TestFrightenedCountsOnlyWithItsSourceInSight(t *testing.T) {
+	for name, tc := range map[string]struct {
+		fear Fear
+		want RollMode
+	}{
+		"no source kept":     {want: ModeDisadvantage},
+		"a source in sight":  {fear: Fear{Name: "Mummy"}, want: ModeDisadvantage},
+		"no source in sight": {fear: Fear{OutOfSight: true}, want: ModeNormal},
+	} {
+		c := Creature{Conditions: []string{conditionFrightened}, Fear: tc.fear}
+		attack := AttackMode(AttackScene{Attacker: c}).Sources
+		check := SaveMode(SaveScene{Creature: c, Ability: "wis", Check: true})
+		for what, got := range map[string][]Source{"attack": attack, "check": check} {
+			if Resolve(got) != tc.want {
+				t.Errorf("%s, %s: mode %v, want %v", name, what, Resolve(got), tc.want)
+			}
+			if len(got) == 1 && got[0].Fear != tc.fear {
+				t.Errorf("%s, %s: the source carries %+v, want %+v", name, what, got[0].Fear, tc.fear)
+			}
+		}
+	}
+}

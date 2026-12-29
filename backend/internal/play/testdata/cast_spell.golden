@@ -1809,11 +1809,12 @@ summoned 0
 hidden hits {}
 pending reveal false
 held false
-event spell_cast {"cast_id": "?", "combatant_id": "Pensantus", "concentrate": true, "hits": [{"save": {"bonus_unknown": true, "d20": 19, "dc": 14, "roll_mode": "normal", "saved": true, "total": 19}, "target_id": "Capitão Goblin"}], "hp_kept": true, "key": "spell:hold-person", "round": 1, "slot": {"level": 2}}
+event conditions_set {"combatant_id": "Pensantus", "conc_before": "spell:hold-person", "conc_ended": "spell:hold-person", "reaction": {"kind": "concentration_end"}, "round": 1}
+event spell_cast {"cast_id": "?", "combatant_id": "Pensantus", "concentrate": true, "ended_concentrations": [{"combatant": "Pensantus", "spell": "spell:hold-person"}], "ended_lines": ["?"], "hits": [{"save": {"bonus_unknown": true, "d20": 19, "dc": 14, "roll_mode": "normal", "saved": true, "total": 19}, "target_id": "Capitão Goblin"}], "hp_kept": true, "key": "spell:hold-person", "round": 1, "slot": {"level": 2}}
 combatant Brisa | false | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 combatant Capitão Goblin | false | false | false | false | false | 27 | 0 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 combatant Goblin | false | false | false | false | false | 7 | 0 | 0 | false | {} | {} | - | false | false | false | {} | false | false
-combatant Pensantus | true | false | false | false | false | -1 | -1 | 0 | false | {} | {} | spell:hold-person | true | false | false | {} | false | false
+combatant Pensantus | true | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | true | false | false | {} | false | false
 combatant Toren | false | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 vitals Pensantus | <nil> | 0 | {0,1,0,0,0,0,0,0,0} | 0
 == hunter's mark ==
