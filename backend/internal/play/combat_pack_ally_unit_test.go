@@ -41,7 +41,7 @@ func packTexts(t *testing.T, v combatViewer, allies []playdb.Combatant) ([]strin
 }
 
 // The sentence of Pack Tactics names the first ally in the order that its reader sees; the master and the
-// attacker's player read the one with no name. The mode is the roll's for every reader.
+// attacker's player read the one with no name. With no ally in sight a player reads "Outra fonte". The mode is the roll's for every reader.
 func TestPackTacticsNamesTheAllyItsReaderSees(t *testing.T) {
 	t.Parallel()
 	seen := packCombatant("seen", "Visto", 7, 5, false)
@@ -52,21 +52,21 @@ func TestPackTacticsNamesTheAllyItsReaderSees(t *testing.T) {
 		unseen string
 		// other is what another player reads, self what the attacker's player and the master read.
 		other, self []string
-		// ownerSees says the attacker's player has a source to read.
+		// ownerSees says the attacker's player sees an ally there; without one they read what another player does.
 		ownerSees bool
 	}{
 		"a hidden ally first":  {allies: []playdb.Combatant{hidden, seen}, other: []string{packNamed}, self: []string{packNameless}, ownerSees: true},
 		"a hidden ally after":  {allies: []playdb.Combatant{seen, hidden}, other: []string{packNamed}, self: []string{packNameless}, ownerSees: true},
 		"no hidden ally":       {allies: []playdb.Combatant{seen}, other: []string{packNamed}, self: []string{packNameless}, ownerSees: true},
 		"an unseen ally first": {allies: []playdb.Combatant{far, seen}, unseen: "far", other: []string{packNamed}, self: []string{packNameless}, ownerSees: true},
-		"only a hidden ally":   {allies: []playdb.Combatant{hidden}, self: []string{packNameless}},
+		"only a hidden ally":   {allies: []playdb.Combatant{hidden}, other: []string{"Outra fonte: vantagem"}, self: []string{packNameless}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			unseen := map[string]bool{tc.unseen: true}
 			owners := tc.self
 			if !tc.ownerSees {
-				owners = nil
+				owners = tc.other
 			}
 			for reader, want := range map[string]struct {
 				v     combatViewer

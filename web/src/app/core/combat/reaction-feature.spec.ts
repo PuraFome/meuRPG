@@ -1,7 +1,7 @@
 import { FeatureTriggerKind } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { ReactionKind } from '../../../gen/meurpg/play/v1/combat_pb';
 import { reactionWindow } from './combat-testing';
-import { featureWindowView } from './reaction-feature';
+import { featureWindowFact, featureWindowView } from './reaction-feature';
 
 const halo = (moment: FeatureTriggerKind, over: object = {}) =>
   reactionWindow({
@@ -55,6 +55,14 @@ describe("the player's prompt of a feature window (board 743-02)", () => {
     expect(plain(v.lead)).toBe('A Aranha chegou perto de você.');
     expect(v.question).toBe('Usar a Teia pegajosa?');
     expect(v.useLabel('Aranha')).toBe('Usar na Aranha');
+  });
+
+  it('says who started the turn beside the user, when the window has no distance', () => {
+    const w = halo(FeatureTriggerKind.ENEMY_STARTS_TURN_WITHIN, { distanceFt: undefined });
+    const v = featureWindowView(w, 2);
+    expect(v.lead).toBe('O Zumbi 1 começou a vez junto de você.');
+    expect(v.ariaLabel).toBe('O Zumbi 1 começou a vez junto de você: usar o Halo de esporos?');
+    expect(featureWindowFact(w)).toBe('o Zumbi 1 começou a vez junto de Sálvia');
   });
 
   it('says "Reação" when the window has no feature name', () => {

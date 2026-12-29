@@ -12,16 +12,22 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { create } from '@bufbuild/protobuf';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
-import { EncounterStatus, PendingDamageStatus } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import {
+  EncounterStatus,
+  PendingDamageSchema,
+  PendingDamageStatus,
+} from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { TrapDamage } from '../../../../../gen/meurpg/play/v1/traps_pb';
 import { CastingClient } from '../../../../core/casting/casting-client';
 import { focusWithRing } from '../../../../core/creatures/focus-ring';
 import { hitPointsAfter } from '../../../../core/combat/attack-flow';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import type { CombatState } from '../../../../core/combat/combat-state';
+import { applyHeldReason } from '../../../../core/combat/reaction-master';
 import { isPlayer } from '../../../../core/combat/combat-view';
 import { damageFormula } from '../../../../core/combat/combat-dice';
 import { newKey } from '../../../../core/connect/idempotency';
@@ -137,6 +143,7 @@ export class TrapDamages {
       label: d.damageTypePt ? `Dano ${typeWord} a aplicar` : 'Dano a aplicar',
       text,
       amount,
+      held: this.heldWhy(d),
       beast:
         vitals?.wildShape && amount !== null
           ? effectLine(
@@ -165,6 +172,15 @@ export class TrapDamages {
           }
         : null,
     };
+  }
+
+  /** Why "Aplicar" is off in a fight, or '': a window of the combat holds the damage. A trap's damage has no cast, so
+   * every window that holds the combat holds it, as on the server. */
+  private heldWhy(d: TrapDamage): string {
+    const e = d.encounterId ? this.combat()?.encounter() : null;
+    return e && e.id === d.encounterId
+      ? applyHeldReason(e, create(PendingDamageSchema, { id: d.id, targetId: d.combatantId }))
+      : '';
   }
 
   constructor() {
@@ -205,7 +221,7 @@ export class TrapDamages {
    * be older than the character's effects; it marks the number as the master's only when it differs from its own.
    */
   protected async apply(d: TrapDamage, amount: number | null): Promise<void> {
-    if (amount === null || this.busy()) {
+    if (amount === null || this.busy() || this.heldWhy(d)) {
       return;
     }
     const changed = !d.encounterId || amount !== landing(d) ? amount : undefined;

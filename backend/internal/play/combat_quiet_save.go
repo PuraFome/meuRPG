@@ -231,7 +231,7 @@ func (s *Service) hushWindowAnswer(c *combatTx, w playdb.ReactionWindow, got *an
 
 // wroteOpenLine says the change wrote a line that is not the master's alone.
 func (c *combatTx) wroteOpenLine() bool {
-	return slices.ContainsFunc(c.lines, func(l actionEvent) bool { return !l.Secret })
+	return slices.ContainsFunc(c.lines, func(l actionEvent) bool { return !l.Secret && (!l.Fogged || len(l.SeenBy) > 0) })
 }
 
 // publishSaveAnswered tells the streams of an answered save, and of a damage discarded. Of a quiet one (a window

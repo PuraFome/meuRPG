@@ -6,7 +6,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
-// UnnamedBeside adds to what a player reads of a roll, in a combat without a map, the sources that rest
+// UnnamedBeside adds to what a player reads of a roll, with a map or without, the sources that rest
 // on a creature standing beside which they do not see: they count, and are read as "Outra fonte" (RN-10).
 // truth are the sources of the roll and seen those of what the player sees; hide is the hide so far.
 func UnnamedBeside(truth, seen []combat.Source, hide func(combat.Source) bool) ([]combat.Source, func(combat.Source) bool) {

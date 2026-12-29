@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/settling"
 )
@@ -17,6 +18,10 @@ import (
 // players see of it before the transaction, never inside it (see sightForWrite). Service.txOn notes the combat as it stands
 // under the session's lock, and settlingTx goes on only with the same combat and, with a sight, at the same revision. As
 // for a write, a fog turned on between the two reads is not seen.
+
+// errSettleStale is errSightStale for a settling: only SettlingSight reads again for it, never a write made inside it, whose
+// next try would meet the same read.
+var errSettleStale = errors.New("the combat changed after it was read for a settling")
 
 // settleSight is what one try of SettlingSight carries in its context: the sight, nil without a fog.
 type settleSight = settling.Read[*fogSight]
@@ -38,20 +43,18 @@ func noteSettling(ctx context.Context, v *settleSight, openEncounter func(contex
 // What was read no longer standing under the lock (see settlingTx) makes it read and run again. It implements characters.ReviewHost and
 // characters.CreatureHost.
 func (s *Service) SettlingSight(ctx context.Context, campaignID string, run func(context.Context) error) error {
-	for try := 1; ; try++ {
+	err := db.RetryStale(ctx, s.staleFor, errSettleStale, func() error {
 		v := &settleSight{}
 		v.Sight, v.Combat, v.Err = s.readSettleSight(ctx, campaignID)
 		if s.afterSightRead != nil {
 			s.afterSightRead(v.Combat.ID) // a test changes the combat here
 		}
-		err := run(settling.With(ctx, v))
-		if !errors.Is(err, errSightStale) {
-			return err
-		}
-		if try >= maxSightTries {
-			return connect.NewError(connect.CodeAborted, errors.New("the combat keeps changing: try again"))
-		}
+		return run(settling.With(ctx, v))
+	})
+	if errors.Is(err, errSettleStale) {
+		return connect.NewError(connect.CodeAborted, errors.New("the combat keeps changing: try again"))
 	}
+	return err
 }
 
 // readSettleSight reads the campaign's open combat, if any, and the sight of it.
@@ -85,7 +88,7 @@ func (s *Service) settlingTx(ctx context.Context, c combatTx) (*combatTx, error)
 	case v.Err != nil:
 		return nil, v.Err
 	case !v.Same(v.Sight != nil):
-		return nil, errSightStale
+		return nil, errSettleStale
 	}
 	c.svc, c.sight = s, v.Sight
 	return s.openTx(ctx, c)

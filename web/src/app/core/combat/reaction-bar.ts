@@ -1,12 +1,14 @@
 import {
   type Encounter,
+  type PendingDamage,
   ReactionKind,
   type ReactionWindow,
   CombatantKind,
 } from '../../../gen/meurpg/play/v1/combat_pb';
+import { EffectPhase } from '../../../gen/meurpg/play/v1/lasting_effects_pb';
 import { ofThe } from './move-plan';
-import { listNames } from './joint-turn';
-import { cameToMaster, holdingWindows } from './reactions';
+import { listNames, turnMembers } from './joint-turn';
+import { cameToMaster, contestWindows, holdingWindows } from './reactions';
 
 /** "do Mago 1" for an NPC, "de Pensantus" for a player's character: a player's name takes no article. */
 export function ofReactor(w: ReactionWindow, player: boolean): string {
@@ -18,8 +20,7 @@ export function combatantIsPlayer(e: Encounter, id: string): boolean {
 }
 
 /** Why a held action of the master is off while a window is open: "Espere a reação do Mago 1." or "Responda ao pedido acima.". */
-export function heldReason(e: Encounter): string {
-  const open = holdingWindows(e);
+export function heldReason(e: Encounter, open = holdingWindows(e)): string {
   const of = (w: ReactionWindow): string =>
     ofReactor(w, w.reactorIsPlayer || combatantIsPlayer(e, w.reactorId));
   if (open.length === 0) {
@@ -36,6 +37,40 @@ export function heldReason(e: Encounter): string {
     return `Espere o teste de concentração ${of(first)}.`;
   }
   return first.reactorLabel ? `Espere a reação ${of(first)}.` : 'Responda ao pedido acima.';
+}
+
+/** A save an effect asked on damage: not one of a zone, of a turn's start, or of the end of the turn of who saves. */
+function savesOnDamage(e: Encounter, w: ReactionWindow): boolean {
+  return (
+    w.prompt.case === 'effectSave' &&
+    w.prompt.value.phase === EffectPhase.END &&
+    !w.prompt.value.zoneId &&
+    !turnMembers(e).some((c) => c.id === w.reactorId)
+  );
+}
+
+/** Why "Aplicar" of this damage is off, or ''. A save that another creature owes for the same cast does not hold it.
+ * A window says the dealer and the attack, not the cast; no other cast starts while it holds, so they are enough. */
+export function applyHeldReason(e: Encounter, p: PendingDamage): string {
+  const beside = (w: ReactionWindow): boolean => {
+    if (!p.castId || w.reactorId === p.targetId) {
+      return false;
+    }
+    if (w.kind === ReactionKind.EFFECT_SAVE) {
+      return savesOnDamage(e, w);
+    }
+    return (
+      w.kind === ReactionKind.CONCENTRATION_SAVE &&
+      w.trigger?.actorId === p.attackerId &&
+      w.trigger?.actionKey === p.attackKey
+    );
+  };
+  // A contest's window holds the damage too; the question about hidden creatures does not.
+  const open = [...holdingWindows(e), ...contestWindows(e).filter((w) => !w.holdsNothing)];
+  return heldReason(
+    e,
+    open.filter((w) => !beside(w)),
+  );
 }
 
 /** The master's bar while a window is open: "Esperando a sua reação: Mago 1" or who the master waits on. */

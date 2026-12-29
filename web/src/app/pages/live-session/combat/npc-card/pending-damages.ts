@@ -29,6 +29,7 @@ import { CombatClient } from '../../../../core/combat/combat-client';
 import { newKey } from '../../../../core/connect/idempotency';
 import { RollAnimator, showOfDice } from '../../../../shared/roll-overlay/roll-animator';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
+import { applyHeldReason } from '../../../../core/combat/reaction-master';
 import { GENERIC_FAILURE } from '../../../../core/connect/connect-errors';
 import { takeOutErrorMessage } from '../../../../core/combat/take-out-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
@@ -351,6 +352,9 @@ export class PendingDamages {
 
   /** "Aplicar 5 de dano", or, with `amount`, the master's own number (RN-02). */
   protected apply(p: PendingDamage, amount?: number): Promise<void> {
+    if (applyHeldReason(this.encounter(), p)) {
+      return Promise.resolve(); // the button is off but still focusable
+    }
     return this.run(p, async () => {
       const ignore = this.ignored()[p.id] ?? [];
       const name = `apply:${p.id}:${amount ?? 'rolled'}:${ignore.join(',')}`;

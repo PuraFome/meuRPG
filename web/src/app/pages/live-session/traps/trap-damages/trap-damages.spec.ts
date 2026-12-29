@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { create } from '@bufbuild/protobuf';
 
 import { OutsideCastStatus } from '../../../../../gen/meurpg/play/v1/casting_pb';
-import { PendingDamageStatus } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { PendingDamageStatus, ReactionKind } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { DamageStepKind } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import { TrapDamageSchema } from '../../../../../gen/meurpg/play/v1/traps_pb';
 import { CastingClient } from '../../../../core/casting/casting-client';
@@ -12,7 +12,7 @@ import type { VitalsVm } from '../../../../core/play/live-session.types';
 import { TrapDamages, parseAmount } from './trap-damages';
 import { CombatantKind } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { CombatState } from '../../../../core/combat/combat-state';
-import { combatant, encounter } from '../../../../core/combat/combat-testing';
+import { combatant, encounter, reactionWindow } from '../../../../core/combat/combat-testing';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 
 const damage = (extra = {}) =>
@@ -132,7 +132,10 @@ describe('TrapDamages', () => {
     const fixture = TestBed.createComponent(TrapDamages);
     fixture.componentRef.setInput('damages', [damage({ encounterId: 'enc' })]);
     fixture.componentRef.setInput('campaignId', 'c');
-    fixture.componentRef.setInput('combat', { apply: (e: unknown) => applied.push(e) });
+    fixture.componentRef.setInput('combat', {
+      encounter: () => null,
+      apply: (e: unknown) => applied.push(e),
+    });
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     Array.from(el.querySelectorAll('button'))
@@ -493,5 +496,131 @@ describe('TrapDamages', () => {
       expect(flat(region(el))).toBe('');
       expect(region(el).classList).toContain('mr-visually-hidden');
     });
+  });
+});
+
+describe('TrapDamages: a damage that waits for a window of the combat', () => {
+  const concentrator = combatant({
+    id: 't',
+    label: 'Toren',
+    kind: CombatantKind.PLAYER,
+    characterId: 'ct',
+  });
+  const fight = (revision: number, waiting: boolean) =>
+    encounter({
+      id: 'enc',
+      revision,
+      combatants: [concentrator],
+      reactionWindows: waiting
+        ? [
+            reactionWindow({
+              id: 'w1',
+              kind: ReactionKind.CONCENTRATION_SAVE,
+              reactorId: 't',
+              reactorLabel: 'Toren',
+              reactorIsPlayer: true,
+            }),
+          ]
+        : [],
+    });
+  const hit = (id: string, damageTypePt: string, encounterId = 'enc') =>
+    damage({ id, damageTypePt, encounterId, combatantId: 't' });
+  const WHY = 'Espere o teste de concentração de Toren.';
+
+  function setup(damages: ReturnType<typeof damage>[], start = fight(1, false)) {
+    const applyDamage = vi.fn().mockResolvedValue({ encounter: fight(2, true) });
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: TrapsClient, useValue: {} },
+        { provide: CombatClient, useValue: fakeCombatClient({ applyDamage }) },
+        { provide: CastingClient, useValue: {} },
+      ],
+    });
+    const combat = new CombatState();
+    combat.apply(start);
+    const fixture = TestBed.createComponent(TrapDamages);
+    fixture.componentRef.setInput('damages', damages);
+    fixture.componentRef.setInput('campaignId', 'c');
+    fixture.componentRef.setInput('combat', combat);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const apply = () =>
+      Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Aplicar'))!;
+    const enter = () =>
+      el
+        .querySelector<HTMLInputElement>('.td__input')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    return { fixture, el, combat, applyDamage, apply, enter };
+  }
+
+  it('holds the second damage while the save of the first waits, and frees it when it closes', async () => {
+    const second = hit('d2', 'veneno');
+    const { fixture, el, combat, applyDamage, apply, enter } = setup([
+      hit('d1', 'perfurante'),
+      second,
+    ]);
+    expect(el.textContent).not.toContain('Espere');
+    apply().click();
+    await fixture.whenStable();
+    fixture.componentRef.setInput('damages', [second]);
+    fixture.detectChanges();
+
+    const line = el.querySelector('#held-d2')!;
+    expect(line.textContent?.trim()).toBe(`block${WHY}`);
+    expect(apply().getAttribute('aria-disabled')).toBe('true');
+    expect(apply().getAttribute('aria-describedby')).toBe('held-d2');
+    apply().click();
+    enter();
+    await fixture.whenStable();
+    expect(applyDamage).toHaveBeenCalledTimes(1);
+
+    combat.apply(fight(3, false));
+    fixture.detectChanges();
+    expect(el.querySelector('#held-d2')).toBeNull();
+    expect(apply().getAttribute('aria-disabled')).not.toBe('true');
+    expect(apply().getAttribute('aria-describedby')).toBeNull();
+    enter();
+    await fixture.whenStable();
+    expect(applyDamage).toHaveBeenCalledTimes(2);
+  });
+
+  it('is held by a window another combatant answers, as a damage with no cast is', () => {
+    const start = encounter({
+      id: 'enc',
+      revision: 1,
+      combatants: [concentrator],
+      reactionWindows: [
+        reactionWindow({
+          id: 'w1',
+          kind: ReactionKind.CONCENTRATION_SAVE,
+          reactorId: 'o',
+          reactorLabel: 'Brisa',
+          reactorIsPlayer: true,
+        }),
+      ],
+    });
+    const { el, apply } = setup([hit('d1', 'veneno')], start);
+    expect(el.querySelector('#held-d1')?.textContent).toContain(
+      'Espere o teste de concentração de Brisa.',
+    );
+    expect(apply().getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('stays off when the window closes while the amount is empty', () => {
+    const { fixture, el, combat, apply } = setup([hit('d1', 'veneno')], fight(1, true));
+    const input = el.querySelector<HTMLInputElement>('.td__input')!;
+    input.value = '';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    combat.apply(fight(2, false));
+    fixture.detectChanges();
+    expect(el.querySelector('#held-d1')).toBeNull();
+    expect(apply().getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('has no such line outside a fight', () => {
+    const { el, apply } = setup([hit('d1', 'veneno', '')], fight(1, true));
+    expect(el.textContent).not.toContain('Espere');
+    expect(apply().getAttribute('aria-disabled')).not.toBe('true');
   });
 });

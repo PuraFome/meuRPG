@@ -350,7 +350,7 @@
       [versatile]="lines.versatile(atk)"
       [note]="attackNote(a)"
       [power]="powerLines(a)"
-      [rider]="rider(atk)"
+      [rider]="lines.rider(atk)"
       [button]="asksSave(atk) ? 'Conjurar' : 'Atacar'"
       [icon]="asksSave(atk) ? 'auto_fix_high' : 'swords'"
       [buttonLabel]="(asksSave(atk) ? 'Conjurar ' : 'Atacar com ') + attackName(atk)"
@@ -406,6 +406,7 @@
       [name]="f.action?.namePt ?? ''"
       economy="reaction"
       [detail]="featureDetail(f)"
+      [note]="besideNote(f, theatre())"
       [off]="featureOff(f) || !!locked()"
       [reason]="locked() || reasonText(f.reason)"
     />

@@ -628,6 +628,10 @@ Numa batalha com vários NPCs iguais, cada um rola a própria iniciativa; o grup
   Num combate em andamento, uma segunda rolagem é recusada, também a do mestre.
   "Desfazer" desfaz a rolagem e depois a entrada; o desfazer se fecha no fim de um turno, como em toda ação.
   Ele aparece na linha do registro de quem entrou.
+- **Uma criatura do mestre que entra num combate em andamento, com mapa,** recebe um quadrado na hora. Ela fica na ficha do personagem dela no mapa quando o quadrado tem espaço, senão onde a [Colocação](#rn-21-movimento-na-grade) põe uma criatura sem quadrado.
+  Uma escondida também é colocada e continua escondida. O personagem de um jogador, e as criaturas dele, sem ficha no mapa ficam para o mestre colocar.
+  Quando o mapa não tem espaço, a criatura fica sem quadrado: não tem alvos e os ataques dela ficam desligados.
+  Uma criatura que já estava no combate sem quadrado continua como está.
 - Um personagem reservado (ainda não assumido por um jogador) não luta.
 - **Turno compartilhado.** Combatentes lado a lado na ordem com o mesmo total, jogadores e NPCs, jogam um único turno: o turno de todos começa junto, cada um com a própria economia de ações, cada jogador encerra a própria parte, e o turno passa quando o último termina. Quem está sozinho num total é um grupo de um. Um reforço com o mesmo total age a partir do próximo turno do grupo. Quem sai, morre ou é derrotado deixa de segurar o turno.
 
@@ -826,6 +830,14 @@ Uma condição com duas fontes (um efeito e uma marca do mestre, uma armadilha, 
 Os demais leem uma condição que também se sustenta sozinha como se nenhum efeito a desse, e a lista do mestre mostra os dois cartões, em que encerrar "Do mestre" tira só a marca.
 Tirar uma condição da lista do mestre encerra todas as fontes dela.
 Uma cura encerra todas as fontes da condição que ela cura, inclusive um efeito que a dá. Enquanto um efeito deixa a criatura Derrubada, ela não pode se levantar; sem um efeito assim, levantar-se tira a condição.
+
+O mestre pode tirar o personagem de um jogador de um combate em andamento, mesmo com 0 PV.
+Ele leva o que teria no fim do combate: os efeitos com o tempo que resta e a concentração; um efeito sob uma concentração cujo conjurador caiu ou não guarda efeitos, como um monstro, acaba.
+O que ele pôs nos outros continua neles com o tempo que resta, uma contagem que corria no turno dele passa a correr no turno de quem foi afetado, e uma concentração que segue mantém o que segurava; o que dura até um turno dele acaba, mesmo sob essa concentração, e também o que era mantido por uma concentração que não segue. As áreas dele acabam e soltam quem seguravam.
+As criaturas dele, inclusive a própria montaria, saem junto; outra montaria fica, quem o montava fica no chão, as agarradas dele acabam e as perguntas abertas se fecham, devolvendo uma Inspiração gasta numa delas.
+Um dano ainda por resolver que o cite, ou cite uma dessas criaturas, é resolvido antes. Ele pode voltar como uma entrada tardia. A retirada não pode ser desfeita.
+O registro diz "<nome> saiu do combate.": a todos quando é o personagem de um jogador ou uma criatura que os jogadores veem, só ao mestre quando é uma que ele mantém escondida. As linhas anteriores do personagem de um jogador continuam com o nome dele.
+
 Quem vê um combatente lê que ele está concentrando.
 O mestre e o jogador do próprio combatente leem o nome da magia.
 Os demais leem o nome se ele é do grupo e não o leem se é inimigo, até o mestre escolher para aquele combatente.
@@ -1451,6 +1463,12 @@ Os ataques da criatura seguem a regra de crítico da mesa (RN-24), e o Ataque M�
 O cartão do mestre passa ao próximo ataque da rotina: o primeiro que ainda tem ataques, e com 2 × Garras ele oferece as Garras duas vezes.
 Um ataque que o mestre escolhe à mão continua escolhido até ser rolado.
 Um monstro tem uma ação, uma ação bônus e uma reação por turno, como um personagem; o Ataque Múltiplo, as ações lendárias e as características da ficha dão o resto.
+Algumas características dão um ataque à ação bônus: Rampage (gnoll, hiena gigante: mordida), Pounce (leão, pantera, tigre, tigre-dentes-de-sabre, homem-tigre nas formas híbrida e de tigre: mordida) e Trampling Charge (elefante, mamute, tricerátops: pisão; górgona, cavalo de guerra: cascos).
+Enquanto a ação ou um ataque do Ataque Múltiplo está livre, esse ataque a gasta.
+Quando nenhum sobra, ele gasta a ação bônus, sem aviso.
+Com a ação bônus também usada, o mestre recebe um aviso e o jogador é recusado.
+O app não verifica o que a característica pede antes (um abate, um alvo caído): o mestre julga.
+Um druida na forma de uma criatura dessas tem o mesmo ataque.
 As ações do turno cabem numa rotina do Ataque Múltiplo: um passo que não é ataque (o Olhar Pavoroso de uma múmia, a Presença Aterradora de um dragão) faz parte dessa única ação, antes, entre ou depois dos ataques, tantas vezes quanto a rotina diz.
 Um ataque depois do último, um passo feito uma vez a mais e um passo que o app não consegue ler da ficha geram o [aviso do mestre](#o-aviso-do-mestre).
 Um NPC feito a partir de uma ficha do Bestiário também tem os ataques que a ficha dele não guarda: os de dano fixo, os sem dano e os que vêm depois do terceiro.
@@ -1598,6 +1616,14 @@ Uma magia que alguém pode responder antes fica à espera, e nada é gasto enqua
 O mestre que conjura por alguém lê quem se espera.
 Um jogador que está lendo uma ficha é avisado ali de uma reação, um teste de resistência, um ataque de oportunidade, a resposta a um agarrar ou empurrar ou a escolha de um empurrão vencido que espera por ele, e de mais ninguém, com "Responder" para a sessão ao vivo.
 O teste de concentração, ou o teste que um efeito pede ao sofrer dano, que uma rolagem de dano pede a uma criatura do mestre que o jogador de quem atacou não vê não segura nada: o jogo segue, e o mestre responde quando quiser.
+Um teste que segura o combate ainda deixa o dano de uma conjuração entrar nos outros (PM-04): enquanto toda janela aberta que segura for um teste que o dano dessa conjuração pediu (o de concentração, ou o que um efeito pede ao sofrer dano), o mestre aplica o dano rolado da conjuração, de qualquer dos tipos de dano, em todas as outras criaturas.
+Ao lado de um teste que um efeito pede, o segundo tipo em quem o deve espera. O teste de concentração só abre depois que os dois tipos entraram em quem concentra, então nada dessa criatura fica esperando.
+Os dardos de Mísseis Mágicos não são de nenhuma conjuração e esperam como qualquer outro dano.
+Todo o resto também espera: rolar, mover, atacar, conjurar, o turno, o dano de outra conjuração ou de nenhuma, e todo dano enquanto houver aberta uma janela de outro tipo.
+O que a magia segurada dá continua enquanto o teste espera, um dano já aplicado continua quando a concentração acaba, e cada dano aplicado se desfaz como qualquer outro.
+"Aplicar" fica desligado onde o servidor recusaria e diz por quem espera.
+Fica desligado também ao lado do teste que um efeito pede de uma criatura no próprio turno, que pode ser o do fim do turno.
+A tela lê quem causou o dano e com o quê, não a conjuração: onde só a conjuração distingue dois danos, o botão fica ligado e o servidor decide.
 O teste de resistência de um efeito ou de concentração que uma criatura do mestre faz só entra na espera de um jogador que vê essa criatura.
 O mestre responde por todo NPC, e pode responder por um jogador (o aviso diz isso).
 Não existe "Pular": toda janela é respondida com "Usar" ou "Deixar passar", ou se fecha sozinha e diz por quê, só para o próprio reator (o reator gastou a reação, não pode mais agir, ou aquilo a que reagiria sumiu).
@@ -1703,6 +1729,12 @@ Um jogador lê só as próprias janelas, e os números do gatilho (um total de a
   O app abre a janela para o jogador de quem tem a característica quando uma criatura do outro lado começa o turno dentro da distância, ou sai de fora e entra nela, e quem a tem pode reagir.
   Uma criatura que já estava dentro da distância e se move dentro dela não dispara o gatilho de novo.
   O movimento conta da casa de onde a criatura saiu até a casa onde chegou: uma criatura que atravessa a distância e para fora dela não dispara nada.
+  Sem mapa (RN-25) o app pergunta no começo de um turno, sobre quem está [junto](#rn-25-junto), e um movimento não pergunta nada.
+  Ali não há distância: a janela abre para a característica que espera o começo de um turno, para todo gatilho de 1,5 m ou mais, e nenhuma distância é dita.
+  Uma janela aberta continua quando os dois deixam de estar junto: quem tem a característica ainda responde.
+  Sem ninguém junto, não há janela; um movimento para dentro da distância quem diz é a mesa.
+  A linha da característica no painel do turno avisa: "Sem mapa, o app só pergunta por quem está junto de você; além disso, a mesa decide."
+  A linha da característica que espera só um movimento, que ali nunca é perguntada, diz: "Sem mapa, o app não pergunta por este gatilho: a mesa decide."
   Quem tem a característica é perguntado uma vez sobre cada criatura em cada turno, seja qual for a resposta: uma criatura que sai da distância e volta no mesmo turno não pergunta de novo, e o começo do turno dela e o movimento são uma pergunta só.
   O turno seguinte da criatura pergunta de novo.
   A pergunta não aparece se a reação já foi gasta, se quem a tem não pode reagir, se não enxerga a criatura, se a característica não tem mais usos ou se não dá para mirá-la nessa criatura.
@@ -2009,7 +2041,7 @@ O que uma zona fez na conjuração (Área Escorregadia, Constrição) se desfaz 
   - Num mapa sem névoa, só uma nuvem ou uma Escuridão fazem isso. Uma nuvem entre os dois, ou sobre eles, está no caminho; uma Escuridão cobre quem está nela e não esconde nada além dela. A luz pintada, a luz de base e as paredes não mudam ataque nenhum.
   - Sem grade nenhuma zona tem quadrados: o mestre escolhe o modo. Num mapa sem névoa o seletor de modo do mestre diz "Este mapa não tem névoa: a luz não conta. Se alguém não vê o outro, escolha o modo."
 - **Reações que dependem da visão.** O ataque de oportunidade que o app oferece, a Contramágica e a reação a dano seguem a mesma regra: uma criatura que não percebe quem se move ou quem conjura, através de uma nuvem ou numa Escuridão sem Visão do diabo, visão verdadeira nem visão às cegas ao alcance, não faz nenhuma delas, num mapa com névoa ou sem. O sentido sísmico ao alcance também alcança uma criatura no chão. O ataque de oportunidade que o mestre oferece à mão é decisão dele: nenhuma luz, nuvem ou Escuridão o recusa.
-- **Limites.** O que a visão verdadeira faz além da visão (ilusões, formas verdadeiras, Plano Etéreo) é do mestre. Não há camada pintada para folhagem densa. Um ataque à distância junto de um inimigo que não vê quem atira continua com desvantagem. O teste de Percepção do próprio NPC não lê a luz (issue #1150).
+- **Limites.** O que a visão verdadeira faz além da visão (ilusões, formas verdadeiras, Plano Etéreo) é do mestre. Não há camada pintada para folhagem densa. O teste de Percepção do próprio NPC não lê a luz (issue #1150).
 - **O que os jogadores leem (RN-10).** O mapa mostra uma zona a todos que veem quem a conjurou. A zona de um conjurador escondido é só do mestre, no combate, no registro e nos avisos do stream: a cópia do mestre a marca, a de um jogador não tem rastro dela. A linha de que uma criatura foi atingida nomeia a criatura só para quem a vê e para quem a conjurou; a CD é do mestre, e do jogador do alvo quando a mesa mostra a CD dos testes de resistência (RN-24). Uma criatura que os jogadores não veem não é nomeada por uma zona que a atinge.
 
 As zonas estão em `Encounter.zones` para o mapa desenhar; `MoveSpellZone` move uma (`PreviewSpellZoneMove` diz onde ela pararia), e sem mapa `SetSpellZoneMembers` define quem está em uma.

@@ -65,7 +65,7 @@ func TestEndGameSessionTurnsTheBardsAlliesSwitchOff(t *testing.T) {
 func TestRemoveCombatantTurnsTheBardsAlliesSwitchOff(t *testing.T) {
 	t.Parallel()
 	p := newAllyPlan(charactersv1.CuttingWordsAsk_CUTTING_WORDS_ASK_ALL)
-	p.setup = true // a player's combatant leaves only a combat that has not begun
+	p.setup = true // the removal of a combat that has not begun
 	a, e := allyFight(t, p)
 	a.changeBrisa(t, a.bia, alliesSwitch(true))
 	if _, err := a.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{

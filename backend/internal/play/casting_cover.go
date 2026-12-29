@@ -13,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	maplink "github.com/PuraFome/meuRPG/backend/internal/maps/link"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
@@ -44,15 +45,16 @@ func (s *Service) castSight(ctx context.Context, m authz.Membership) (string, ma
 
 // writeOutside is write for a cast outside a combat: a player's cast reads the sight of the session's map first and carries it
 // into the transaction, which refuses it (errMapStale) when the session's map is no longer the one it was read for, and then
-// the sight is read again, at most maxSightTries times.
+// the sight is read again, for as long as Service.staleFor lasts.
 func (s *Service) writeOutside(ctx context.Context, w combatWrite, do func(c *combatTx) (any, error)) (combatResult, error) {
-	for try := 1; ; try++ {
+	var res combatResult
+	err := db.RetryStale(ctx, s.staleFor, errMapStale, func() error {
 		mapID, sight, err := s.castSight(ctx, w.m)
 		master := viewerOf(w.m).mayGoPast() // whose cast never depends on this read
 		if err != nil && !master {
-			return combatResult{}, err
+			return err
 		}
-		res, err := s.write(ctx, w, func(c *combatTx) (any, error) {
+		res, err = s.write(ctx, w, func(c *combatTx) (any, error) {
 			stale := s.fog != nil && conv.OrZero(c.session.CurrentMapID) != mapID
 			if stale && !master {
 				return nil, errMapStale
@@ -60,14 +62,12 @@ func (s *Service) writeOutside(ctx context.Context, w combatWrite, do func(c *co
 			c.mapSight, c.sightLost = sight, stale || err != nil
 			return do(c)
 		})
-		if errors.Is(err, errMapStale) {
-			if try >= maxSightTries {
-				return combatResult{}, connect.NewError(connect.CodeAborted, errors.New("the session keeps changing: try again"))
-			}
-			continue
-		}
-		return res, err
+		return err
+	})
+	if errors.Is(err, errMapStale) {
+		return combatResult{}, connect.NewError(connect.CodeAborted, errors.New("the session keeps changing: try again"))
 	}
+	return res, err
 }
 
 // knownTerrain is the terrain the viewer knows of the session's current map: the map's own for the master, and for a player

@@ -316,3 +316,42 @@ func TestBonusAttackFrenzy(t *testing.T) {
 		}
 	}
 }
+
+// A line a trait of the stat block gives (#1749): the bonus action attack once the action has none left, whatever took
+// it; while the action is free it is an attack of the action, and an ordinary line stays one.
+func TestBonusAttackOfATraitOfTheStatBlock(t *testing.T) {
+	t.Parallel()
+	srd, err := rules.LoadSRD()
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, ok := srd.MonsterDerived("monster:panther")
+	if !ok {
+		t.Fatal("no panther")
+	}
+	const bite, claw = "monster:panther#bite", "monster:panther#claw"
+	free := Option{Enabled: true}
+	used := Option{Reason: &Reason{Code: ReasonActionUsed}}
+	spent := Option{Reason: &Reason{Code: ReasonBonusActionUsed}}
+	for name, tc := range map[string]struct {
+		turn       TurnState
+		bite, claw Option
+		kind       BonusKind
+	}{
+		"nothing spent":            {TurnState{}, free, free, BonusNone},
+		"after the claw":           {TurnState{ActionUsed: true, AttacksMade: 1, LastAttackKey: claw}, free, used, BonusTrait},
+		"after the bite":           {TurnState{ActionUsed: true, AttacksMade: 1, LastAttackKey: bite}, free, used, BonusTrait},
+		"the action on the rest":   {TurnState{ActionUsed: true}, free, used, BonusTrait},
+		"the bonus action is used": {TurnState{ActionUsed: true, BonusActionUsed: true}, spent, used, BonusTrait},
+	} {
+		for _, a := range Options(d, tc.turn, Usage{}).Attacks {
+			want, kind := tc.claw, BonusNone
+			if a.Attack.Key == bite {
+				want, kind = tc.bite, tc.kind
+			}
+			if a.Enabled != want.Enabled || a.Bonus != kind || (want.Reason != nil && (a.Reason == nil || a.Reason.Code != want.Reason.Code)) {
+				t.Errorf("%s: %s = enabled %v, rule %v, reason %+v, want %+v (%+v) rule %v", name, a.Attack.Key, a.Enabled, a.Bonus, a.Reason, want, want.Reason, kind)
+			}
+		}
+	}
+}

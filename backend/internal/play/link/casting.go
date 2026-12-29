@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -247,4 +248,16 @@ func (a Attack) CantripHit() []combat.Extra {
 		Key: a.CastSpellKey, Source: a.CastSpellKey, DamageType: h.DamageType, Count: h.Count, Sides: h.Sides, Flat: a.CantripAdds.HitBonus,
 		Auto: true, Selected: true, Available: true,
 	}}
+}
+
+// HeldCantripAttack is the attack cantrip of the key that Ready holds as a spell, if the options have one: an
+// attack roll, not a save. A cantrip made with a weapon is one, under its line's key: its release is that
+// line's attack.
+func HeldCantripAttack(opts *rulesv1.TurnOptions, key string) *rulesv1.AttackOption {
+	for _, a := range opts.GetAttacks() {
+		if a.GetAttack().GetKey() == key && CantripLine(a.GetAttack()) && a.GetAttack().GetSaveDc() == 0 {
+			return a
+		}
+	}
+	return nil
 }

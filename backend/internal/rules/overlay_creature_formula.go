@@ -413,7 +413,7 @@ func attackAction(a ResolvedAttack) (srd51.MonsterAction, bool) {
 		head = fmt.Sprintf("Ranged Weapon Attack: %+d to hit, range %s ft., one target.", a.AttackBonus, rng)
 	}
 	return srd51.MonsterAction{
-		Name: a.NamePT, HasAttack: true, AttackBonus: a.AttackBonus,
+		Name: a.NamePT, HasAttack: true, Added: true, AttackBonus: a.AttackBonus,
 		Desc:   fmt.Sprintf("%s Hit: %d (%s) %s damage.", head, max(avg, 0), dice, typ),
 		Damage: []srd51.MonsterDamage{{Dice: dice, DamageType: a.DamageType}},
 	}, true

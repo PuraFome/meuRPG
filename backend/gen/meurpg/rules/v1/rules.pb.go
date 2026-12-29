@@ -2147,8 +2147,8 @@ func (DisabledReasonCode) EnumDescriptor() ([]byte, []int) {
 }
 
 // BonusAttackRule is the rule that makes an attack a bonus action attack right
-// now (SRD 5.1: Two-Weapon Fighting, Martial Arts, Flurry of Blows). All of them
-// follow the Attack action.
+// now (SRD 5.1: Two-Weapon Fighting, Martial Arts, Flurry of Blows, Frenzy, a creature's
+// trait). The first three follow the Attack action.
 type BonusAttackRule int32
 
 const (
@@ -2170,6 +2170,10 @@ const (
 	// the one the frenzied rage began in (SRD 5.1, Barbarian, Path of the Berserker). It needs
 	// no Attack action before it, and keeps the ability modifier in its damage.
 	BonusAttackRule_BONUS_ATTACK_RULE_FRENZY BonusAttackRule = 4
+	// An attack a trait of the stat block gives (SRD 5.1: Rampage, Pounce, Trampling Charge): a
+	// bonus action once no attack of the action is left, whatever took the action. It keeps the
+	// ability modifier in its damage, and the server does not check the trait's condition.
+	BonusAttackRule_BONUS_ATTACK_RULE_TRAIT BonusAttackRule = 5
 )
 
 // Enum value maps for BonusAttackRule.
@@ -2180,6 +2184,7 @@ var (
 		2: "BONUS_ATTACK_RULE_MARTIAL_ARTS",
 		3: "BONUS_ATTACK_RULE_FLURRY_OF_BLOWS",
 		4: "BONUS_ATTACK_RULE_FRENZY",
+		5: "BONUS_ATTACK_RULE_TRAIT",
 	}
 	BonusAttackRule_value = map[string]int32{
 		"BONUS_ATTACK_RULE_UNSPECIFIED":     0,
@@ -2187,6 +2192,7 @@ var (
 		"BONUS_ATTACK_RULE_MARTIAL_ARTS":    2,
 		"BONUS_ATTACK_RULE_FLURRY_OF_BLOWS": 3,
 		"BONUS_ATTACK_RULE_FRENZY":          4,
+		"BONUS_ATTACK_RULE_TRAIT":           5,
 	}
 )
 
@@ -12356,7 +12362,11 @@ type AttackOption struct {
 	// `attack.magic_bonus`: the part of the attack bonus and the damage that is a counting +N.
 	// 0 for a cantrip, an unarmed strike, a creature's, an NPC's and an opportunity attack.
 	// Display only: the server rolls with the numbers already in `attack`.
-	MagicBonus    int32 `protobuf:"varint,9,opt,name=magic_bonus,json=magicBonus,proto3" json:"magic_bonus,omitempty"`
+	MagicBonus int32 `protobuf:"varint,9,opt,name=magic_bonus,json=magicBonus,proto3" json:"magic_bonus,omitempty"`
+	// The attack takes the whole action and none of the turn's attacks, so after it the action is spent. True for
+	// an attack added beside a creature's Multiattack (a table creature's own), false for every other attack, a
+	// cantrip included.
+	WholeAction   bool `protobuf:"varint,10,opt,name=whole_action,json=wholeAction,proto3" json:"whole_action,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -12452,6 +12462,13 @@ func (x *AttackOption) GetMagicBonus() int32 {
 		return x.MagicBonus
 	}
 	return 0
+}
+
+func (x *AttackOption) GetWholeAction() bool {
+	if x != nil {
+		return x.WholeAction
+	}
+	return false
 }
 
 // PowerAttackOption is a trade of attack roll for damage the character may make on a weapon attack.
@@ -13209,7 +13226,10 @@ type ActionOption struct {
 	MasterMayOverride bool `protobuf:"varint,18,opt,name=master_may_override,json=masterMayOverride,proto3" json:"master_may_override,omitempty"`
 	// The text of a table creature's action that the app does not roll (TableCreature.text_actions). Read by the
 	// creature's owner and the master. Empty for every other action.
-	TextPt        string `protobuf:"bytes,19,opt,name=text_pt,json=textPt,proto3" json:"text_pt,omitempty"`
+	TextPt string `protobuf:"bytes,19,opt,name=text_pt,json=textPt,proto3" json:"text_pt,omitempty"`
+	// The kinds of trigger the reaction of a feature action waits for (FeatureTrigger.kinds); empty for any other action.
+	// Without a map the app asks only about a creature beside the user, and the app's row says so.
+	TriggerKinds  []FeatureTriggerKind `protobuf:"varint,20,rep,packed,name=trigger_kinds,json=triggerKinds,proto3,enum=meurpg.rules.v1.FeatureTriggerKind" json:"trigger_kinds,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -13375,6 +13395,13 @@ func (x *ActionOption) GetTextPt() string {
 		return x.TextPt
 	}
 	return ""
+}
+
+func (x *ActionOption) GetTriggerKinds() []FeatureTriggerKind {
+	if x != nil {
+		return x.TriggerKinds
+	}
+	return nil
 }
 
 // FeatureChoice is one option of a feature's use: a key the server checks and the label the player reads.
@@ -16106,7 +16133,7 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"\tmin_level\x18\x02 \x01(\x05R\bminLevel\x125\n" +
 	"\brecharge\x18\x03 \x01(\x0e2\x19.meurpg.rules.v1.RechargeR\brecharge\x12\x17\n" +
 	"\atext_pt\x18d \x01(\tR\x06textPt\x12$\n" +
-	"\x0etext_master_pt\x18e \x01(\tR\ftextMasterPt\"\xbc\x03\n" +
+	"\x0etext_master_pt\x18e \x01(\tR\ftextMasterPt\"\xdf\x03\n" +
 	"\fAttackOption\x12/\n" +
 	"\x06attack\x18\x01 \x01(\v2\x17.meurpg.rules.v1.AttackR\x06attack\x12\x18\n" +
 	"\aenabled\x18\x02 \x01(\bR\aenabled\x127\n" +
@@ -16119,7 +16146,9 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"beams_left\x18\a \x01(\x05R\tbeamsLeft\x12G\n" +
 	"\rpower_attacks\x18\b \x03(\v2\".meurpg.rules.v1.PowerAttackOptionR\fpowerAttacks\x12\x1f\n" +
 	"\vmagic_bonus\x18\t \x01(\x05R\n" +
-	"magicBonus\"\xbe\x02\n" +
+	"magicBonus\x12!\n" +
+	"\fwhole_action\x18\n" +
+	" \x01(\bR\vwholeAction\"\xbe\x02\n" +
 	"\x11PowerAttackOption\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
@@ -16186,7 +16215,7 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"\x04pact\x18\x02 \x01(\bR\x04pact\x12\x12\n" +
 	"\x04free\x18\x03 \x01(\x05R\x04free\x12\x14\n" +
 	"\x05total\x18\x04 \x01(\x05R\x05total\x12\x1a\n" +
-	"\bresource\x18\x05 \x01(\tR\bresource\"\x90\x06\n" +
+	"\bresource\x18\x05 \x01(\tR\bresource\"\xda\x06\n" +
 	"\fActionOption\x12/\n" +
 	"\x06action\x18\x01 \x01(\v2\x17.meurpg.rules.v1.ActionR\x06action\x12\x18\n" +
 	"\aenabled\x18\x02 \x01(\bR\aenabled\x127\n" +
@@ -16210,7 +16239,8 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"\x10via_ready_action\x18\x10 \x01(\bR\x0eviaReadyAction\x12&\n" +
 	"\x0fuse_question_pt\x18\x11 \x01(\tR\ruseQuestionPt\x12.\n" +
 	"\x13master_may_override\x18\x12 \x01(\bR\x11masterMayOverride\x12\x17\n" +
-	"\atext_pt\x18\x13 \x01(\tR\x06textPt\":\n" +
+	"\atext_pt\x18\x13 \x01(\tR\x06textPt\x12H\n" +
+	"\rtrigger_kinds\x18\x14 \x03(\x0e2#.meurpg.rules.v1.FeatureTriggerKindR\ftriggerKinds\":\n" +
 	"\rFeatureChoice\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x17\n" +
 	"\atext_pt\x18\x02 \x01(\tR\x06textPt\"\xae\x02\n" +
@@ -16609,13 +16639,14 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"!DISABLED_REASON_CODE_COMMAND_DONE\x10t\x120\n" +
 	",DISABLED_REASON_CODE_FAMILIAR_NOT_OWNER_TURN\x10u\x120\n" +
 	",DISABLED_REASON_CODE_FAMILIAR_NO_ATTACK_LEFT\x10v\x12'\n" +
-	"#DISABLED_REASON_CODE_WEAPON_LOADING\x10w*\xbd\x01\n" +
+	"#DISABLED_REASON_CODE_WEAPON_LOADING\x10w*\xda\x01\n" +
 	"\x0fBonusAttackRule\x12!\n" +
 	"\x1dBONUS_ATTACK_RULE_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aBONUS_ATTACK_RULE_OFF_HAND\x10\x01\x12\"\n" +
 	"\x1eBONUS_ATTACK_RULE_MARTIAL_ARTS\x10\x02\x12%\n" +
 	"!BONUS_ATTACK_RULE_FLURRY_OF_BLOWS\x10\x03\x12\x1c\n" +
-	"\x18BONUS_ATTACK_RULE_FRENZY\x10\x04*d\n" +
+	"\x18BONUS_ATTACK_RULE_FRENZY\x10\x04\x12\x1b\n" +
+	"\x17BONUS_ATTACK_RULE_TRAIT\x10\x05*d\n" +
 	"\bUseScope\x12\x19\n" +
 	"\x15USE_SCOPE_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eUSE_SCOPE_TURN\x10\x01\x12\x13\n" +
@@ -17033,59 +17064,60 @@ var file_meurpg_rules_v1_rules_proto_depIdxs = []int32{
 	34,  // 180: meurpg.rules.v1.ActionOption.use_scope:type_name -> meurpg.rules.v1.UseScope
 	36,  // 181: meurpg.rules.v1.ActionOption.target_who:type_name -> meurpg.rules.v1.FeatureTargetWho
 	147, // 182: meurpg.rules.v1.ActionOption.choices:type_name -> meurpg.rules.v1.FeatureChoice
-	31,  // 183: meurpg.rules.v1.ListCreaturesRequest.size:type_name -> meurpg.rules.v1.CreatureSize
-	150, // 184: meurpg.rules.v1.ListCreaturesResponse.creatures:type_name -> meurpg.rules.v1.CreatureSummary
-	153, // 185: meurpg.rules.v1.GetCreatureResponse.creature:type_name -> meurpg.rules.v1.Creature
-	150, // 186: meurpg.rules.v1.Creature.summary:type_name -> meurpg.rules.v1.CreatureSummary
-	154, // 187: meurpg.rules.v1.Creature.abilities:type_name -> meurpg.rules.v1.CreatureAbilityScore
-	155, // 188: meurpg.rules.v1.Creature.saving_throws:type_name -> meurpg.rules.v1.CreatureBonus
-	155, // 189: meurpg.rules.v1.Creature.skills:type_name -> meurpg.rules.v1.CreatureBonus
-	157, // 190: meurpg.rules.v1.Creature.vulnerabilities:type_name -> meurpg.rules.v1.CreatureDamageModifier
-	157, // 191: meurpg.rules.v1.Creature.resistances:type_name -> meurpg.rules.v1.CreatureDamageModifier
-	157, // 192: meurpg.rules.v1.Creature.immunities:type_name -> meurpg.rules.v1.CreatureDamageModifier
-	156, // 193: meurpg.rules.v1.Creature.condition_immunities:type_name -> meurpg.rules.v1.CreatureNamedKey
-	80,  // 194: meurpg.rules.v1.Creature.senses:type_name -> meurpg.rules.v1.Sense
-	158, // 195: meurpg.rules.v1.Creature.traits:type_name -> meurpg.rules.v1.CreatureTrait
-	159, // 196: meurpg.rules.v1.Creature.actions:type_name -> meurpg.rules.v1.CreatureAction
-	158, // 197: meurpg.rules.v1.Creature.reactions:type_name -> meurpg.rules.v1.CreatureTrait
-	158, // 198: meurpg.rules.v1.Creature.legendary_actions:type_name -> meurpg.rules.v1.CreatureTrait
-	4,   // 199: meurpg.rules.v1.CreatureAbilityScore.ability:type_name -> meurpg.rules.v1.Ability
-	4,   // 200: meurpg.rules.v1.CreatureBonus.ability:type_name -> meurpg.rules.v1.Ability
-	156, // 201: meurpg.rules.v1.CreatureDamageModifier.types:type_name -> meurpg.rules.v1.CreatureNamedKey
-	162, // 202: meurpg.rules.v1.CreatureAction.damage:type_name -> meurpg.rules.v1.CreatureDamagePart
-	163, // 203: meurpg.rules.v1.CreatureAction.save:type_name -> meurpg.rules.v1.CreatureSave
-	164, // 204: meurpg.rules.v1.CreatureAction.multiattack:type_name -> meurpg.rules.v1.CreatureMultiattackRoutine
-	37,  // 205: meurpg.rules.v1.CreatureAction.kind:type_name -> meurpg.rules.v1.CreatureActionKind
-	38,  // 206: meurpg.rules.v1.CreatureAction.plan_class:type_name -> meurpg.rules.v1.CreatureActionClass
-	160, // 207: meurpg.rules.v1.CreatureAction.hit_condition:type_name -> meurpg.rules.v1.CreatureHitCondition
-	161, // 208: meurpg.rules.v1.CreatureAction.area:type_name -> meurpg.rules.v1.CreatureArea
-	88,  // 209: meurpg.rules.v1.CreatureAction.figures:type_name -> meurpg.rules.v1.DamageFigure
-	39,  // 210: meurpg.rules.v1.CreatureArea.shape:type_name -> meurpg.rules.v1.CreatureAreaShape
-	4,   // 211: meurpg.rules.v1.CreatureSave.ability:type_name -> meurpg.rules.v1.Ability
-	28,  // 212: meurpg.rules.v1.CreatureSave.on_success:type_name -> meurpg.rules.v1.SpellSaveSuccess
-	162, // 213: meurpg.rules.v1.CreatureSave.damage:type_name -> meurpg.rules.v1.CreatureDamagePart
-	165, // 214: meurpg.rules.v1.CreatureMultiattackRoutine.attacks:type_name -> meurpg.rules.v1.CreatureAttackCount
-	111, // 215: meurpg.rules.v1.ContentService.ListContent:input_type -> meurpg.rules.v1.ListContentRequest
-	117, // 216: meurpg.rules.v1.ContentService.GetSpellDetails:input_type -> meurpg.rules.v1.GetSpellDetailsRequest
-	118, // 217: meurpg.rules.v1.ContentService.ListSpells:input_type -> meurpg.rules.v1.ListSpellsRequest
-	113, // 218: meurpg.rules.v1.ContentService.ListMagicItems:input_type -> meurpg.rules.v1.ListMagicItemsRequest
-	148, // 219: meurpg.rules.v1.ContentService.ListCreatures:input_type -> meurpg.rules.v1.ListCreaturesRequest
-	151, // 220: meurpg.rules.v1.ContentService.GetCreature:input_type -> meurpg.rules.v1.GetCreatureRequest
-	40,  // 221: meurpg.rules.v1.ContentService.ListTrapPresets:input_type -> meurpg.rules.v1.ListTrapPresetsRequest
-	42,  // 222: meurpg.rules.v1.ContentService.ListLightPresets:input_type -> meurpg.rules.v1.ListLightPresetsRequest
-	112, // 223: meurpg.rules.v1.ContentService.ListContent:output_type -> meurpg.rules.v1.ListContentResponse
-	120, // 224: meurpg.rules.v1.ContentService.GetSpellDetails:output_type -> meurpg.rules.v1.GetSpellDetailsResponse
-	119, // 225: meurpg.rules.v1.ContentService.ListSpells:output_type -> meurpg.rules.v1.ListSpellsResponse
-	114, // 226: meurpg.rules.v1.ContentService.ListMagicItems:output_type -> meurpg.rules.v1.ListMagicItemsResponse
-	149, // 227: meurpg.rules.v1.ContentService.ListCreatures:output_type -> meurpg.rules.v1.ListCreaturesResponse
-	152, // 228: meurpg.rules.v1.ContentService.GetCreature:output_type -> meurpg.rules.v1.GetCreatureResponse
-	41,  // 229: meurpg.rules.v1.ContentService.ListTrapPresets:output_type -> meurpg.rules.v1.ListTrapPresetsResponse
-	43,  // 230: meurpg.rules.v1.ContentService.ListLightPresets:output_type -> meurpg.rules.v1.ListLightPresetsResponse
-	223, // [223:231] is the sub-list for method output_type
-	215, // [215:223] is the sub-list for method input_type
-	215, // [215:215] is the sub-list for extension type_name
-	215, // [215:215] is the sub-list for extension extendee
-	0,   // [0:215] is the sub-list for field type_name
+	35,  // 183: meurpg.rules.v1.ActionOption.trigger_kinds:type_name -> meurpg.rules.v1.FeatureTriggerKind
+	31,  // 184: meurpg.rules.v1.ListCreaturesRequest.size:type_name -> meurpg.rules.v1.CreatureSize
+	150, // 185: meurpg.rules.v1.ListCreaturesResponse.creatures:type_name -> meurpg.rules.v1.CreatureSummary
+	153, // 186: meurpg.rules.v1.GetCreatureResponse.creature:type_name -> meurpg.rules.v1.Creature
+	150, // 187: meurpg.rules.v1.Creature.summary:type_name -> meurpg.rules.v1.CreatureSummary
+	154, // 188: meurpg.rules.v1.Creature.abilities:type_name -> meurpg.rules.v1.CreatureAbilityScore
+	155, // 189: meurpg.rules.v1.Creature.saving_throws:type_name -> meurpg.rules.v1.CreatureBonus
+	155, // 190: meurpg.rules.v1.Creature.skills:type_name -> meurpg.rules.v1.CreatureBonus
+	157, // 191: meurpg.rules.v1.Creature.vulnerabilities:type_name -> meurpg.rules.v1.CreatureDamageModifier
+	157, // 192: meurpg.rules.v1.Creature.resistances:type_name -> meurpg.rules.v1.CreatureDamageModifier
+	157, // 193: meurpg.rules.v1.Creature.immunities:type_name -> meurpg.rules.v1.CreatureDamageModifier
+	156, // 194: meurpg.rules.v1.Creature.condition_immunities:type_name -> meurpg.rules.v1.CreatureNamedKey
+	80,  // 195: meurpg.rules.v1.Creature.senses:type_name -> meurpg.rules.v1.Sense
+	158, // 196: meurpg.rules.v1.Creature.traits:type_name -> meurpg.rules.v1.CreatureTrait
+	159, // 197: meurpg.rules.v1.Creature.actions:type_name -> meurpg.rules.v1.CreatureAction
+	158, // 198: meurpg.rules.v1.Creature.reactions:type_name -> meurpg.rules.v1.CreatureTrait
+	158, // 199: meurpg.rules.v1.Creature.legendary_actions:type_name -> meurpg.rules.v1.CreatureTrait
+	4,   // 200: meurpg.rules.v1.CreatureAbilityScore.ability:type_name -> meurpg.rules.v1.Ability
+	4,   // 201: meurpg.rules.v1.CreatureBonus.ability:type_name -> meurpg.rules.v1.Ability
+	156, // 202: meurpg.rules.v1.CreatureDamageModifier.types:type_name -> meurpg.rules.v1.CreatureNamedKey
+	162, // 203: meurpg.rules.v1.CreatureAction.damage:type_name -> meurpg.rules.v1.CreatureDamagePart
+	163, // 204: meurpg.rules.v1.CreatureAction.save:type_name -> meurpg.rules.v1.CreatureSave
+	164, // 205: meurpg.rules.v1.CreatureAction.multiattack:type_name -> meurpg.rules.v1.CreatureMultiattackRoutine
+	37,  // 206: meurpg.rules.v1.CreatureAction.kind:type_name -> meurpg.rules.v1.CreatureActionKind
+	38,  // 207: meurpg.rules.v1.CreatureAction.plan_class:type_name -> meurpg.rules.v1.CreatureActionClass
+	160, // 208: meurpg.rules.v1.CreatureAction.hit_condition:type_name -> meurpg.rules.v1.CreatureHitCondition
+	161, // 209: meurpg.rules.v1.CreatureAction.area:type_name -> meurpg.rules.v1.CreatureArea
+	88,  // 210: meurpg.rules.v1.CreatureAction.figures:type_name -> meurpg.rules.v1.DamageFigure
+	39,  // 211: meurpg.rules.v1.CreatureArea.shape:type_name -> meurpg.rules.v1.CreatureAreaShape
+	4,   // 212: meurpg.rules.v1.CreatureSave.ability:type_name -> meurpg.rules.v1.Ability
+	28,  // 213: meurpg.rules.v1.CreatureSave.on_success:type_name -> meurpg.rules.v1.SpellSaveSuccess
+	162, // 214: meurpg.rules.v1.CreatureSave.damage:type_name -> meurpg.rules.v1.CreatureDamagePart
+	165, // 215: meurpg.rules.v1.CreatureMultiattackRoutine.attacks:type_name -> meurpg.rules.v1.CreatureAttackCount
+	111, // 216: meurpg.rules.v1.ContentService.ListContent:input_type -> meurpg.rules.v1.ListContentRequest
+	117, // 217: meurpg.rules.v1.ContentService.GetSpellDetails:input_type -> meurpg.rules.v1.GetSpellDetailsRequest
+	118, // 218: meurpg.rules.v1.ContentService.ListSpells:input_type -> meurpg.rules.v1.ListSpellsRequest
+	113, // 219: meurpg.rules.v1.ContentService.ListMagicItems:input_type -> meurpg.rules.v1.ListMagicItemsRequest
+	148, // 220: meurpg.rules.v1.ContentService.ListCreatures:input_type -> meurpg.rules.v1.ListCreaturesRequest
+	151, // 221: meurpg.rules.v1.ContentService.GetCreature:input_type -> meurpg.rules.v1.GetCreatureRequest
+	40,  // 222: meurpg.rules.v1.ContentService.ListTrapPresets:input_type -> meurpg.rules.v1.ListTrapPresetsRequest
+	42,  // 223: meurpg.rules.v1.ContentService.ListLightPresets:input_type -> meurpg.rules.v1.ListLightPresetsRequest
+	112, // 224: meurpg.rules.v1.ContentService.ListContent:output_type -> meurpg.rules.v1.ListContentResponse
+	120, // 225: meurpg.rules.v1.ContentService.GetSpellDetails:output_type -> meurpg.rules.v1.GetSpellDetailsResponse
+	119, // 226: meurpg.rules.v1.ContentService.ListSpells:output_type -> meurpg.rules.v1.ListSpellsResponse
+	114, // 227: meurpg.rules.v1.ContentService.ListMagicItems:output_type -> meurpg.rules.v1.ListMagicItemsResponse
+	149, // 228: meurpg.rules.v1.ContentService.ListCreatures:output_type -> meurpg.rules.v1.ListCreaturesResponse
+	152, // 229: meurpg.rules.v1.ContentService.GetCreature:output_type -> meurpg.rules.v1.GetCreatureResponse
+	41,  // 230: meurpg.rules.v1.ContentService.ListTrapPresets:output_type -> meurpg.rules.v1.ListTrapPresetsResponse
+	43,  // 231: meurpg.rules.v1.ContentService.ListLightPresets:output_type -> meurpg.rules.v1.ListLightPresetsResponse
+	224, // [224:232] is the sub-list for method output_type
+	216, // [216:224] is the sub-list for method input_type
+	216, // [216:216] is the sub-list for extension type_name
+	216, // [216:216] is the sub-list for extension extendee
+	0,   // [0:216] is the sub-list for field type_name
 }
 
 func init() { file_meurpg_rules_v1_rules_proto_init() }

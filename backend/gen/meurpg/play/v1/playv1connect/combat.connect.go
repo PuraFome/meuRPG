@@ -897,8 +897,10 @@ type CombatServiceClient interface {
 	// once for each copy, with the creature's Dexterity modifier), the players'
 	// state words, the attacks and the XP by enemies work as for any NPC. They
 	// are named "<name> 1" to "<name> N" (a single one keeps the plain name when
-	// no other has it), start hidden unless the request says otherwise, and on a
-	// grid start without a square, for the master to place. The hit points are
+	// no other has it) and start hidden unless the request says otherwise. On a
+	// grid, before the start they come without a square and the start places
+	// them; in a running fight they get one at once; with no room, none. The hit
+	// points are
 	// the creature's average, or rolled from its hit dice, for each monster; the
 	// master's log line says what was rolled. The idempotency key covers the
 	// whole add: a retry with the same parameters answers with the same ids,
@@ -918,15 +920,23 @@ type CombatServiceClient interface {
 	AddMonsters(context.Context, *connect.Request[v1.AddMonstersRequest]) (*connect.Response[v1.AddMonstersResponse], error)
 	// RemoveCombatant takes a combatant out of the combat. Only the master may
 	// call it. If it is acting in an ACTIVE combat, it leaves the turn first: the
-	// turn passes to the next group when nobody who acts is left in its group. A player's combatant can be removed only in SETUP.
+	// turn passes to the next group when nobody who acts is left in its group.
+	//
+	// A player's character may be removed from an ACTIVE combat too, at 0 hit points as well (RN-22). It gets what the
+	// combat's end would give it: its lasting effects and concentration go back to it and its token stays where it
+	// stood. Its creatures, its own mount among them, leave with it; another mount gets its own place back, whoever rode
+	// it stands on the ground, its grapples end and its open questions close, an Inspiration spent on one returning.
+	// An effect on it under a concentration whose caster fell or keeps no effects ends; what it put on the others that no
+	// concentration holds stays on them. Its earlier lines of the log keep its name.
+	// It comes back with AddCombatants. In an ACTIVE combat every removal writes a line of the log
+	// (COMBAT_LOG_KIND_COMBATANT_LEFT), and cannot be undone, nor can what came before it.
 	//
 	// Errors:
 	//   - `not_found`: the combatant is not in this combat.
 	//   - `permission_denied`: the caller is a player.
 	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED), or
-	//     the combatant is a player's and the combat is ACTIVE
-	//     (PLAYER_IN_COMBAT), or a damage the combatant attacked with, or
-	//     took, is still to roll or to apply (PENDING_DAMAGE), unless its
+	//     a damage the combatant, or a creature that leaves with it, attacked with,
+	//     or took, is still to roll, to apply or waiting for a reaction (PENDING_DAMAGE), unless its
 	//     target is a creature that the end of a concentration took out: the
 	//     master settles it first.
 	RemoveCombatant(context.Context, *connect.Request[v1.RemoveCombatantRequest]) (*connect.Response[v1.RemoveCombatantResponse], error)
@@ -3527,8 +3537,10 @@ type CombatServiceHandler interface {
 	// once for each copy, with the creature's Dexterity modifier), the players'
 	// state words, the attacks and the XP by enemies work as for any NPC. They
 	// are named "<name> 1" to "<name> N" (a single one keeps the plain name when
-	// no other has it), start hidden unless the request says otherwise, and on a
-	// grid start without a square, for the master to place. The hit points are
+	// no other has it) and start hidden unless the request says otherwise. On a
+	// grid, before the start they come without a square and the start places
+	// them; in a running fight they get one at once; with no room, none. The hit
+	// points are
 	// the creature's average, or rolled from its hit dice, for each monster; the
 	// master's log line says what was rolled. The idempotency key covers the
 	// whole add: a retry with the same parameters answers with the same ids,
@@ -3548,15 +3560,23 @@ type CombatServiceHandler interface {
 	AddMonsters(context.Context, *connect.Request[v1.AddMonstersRequest]) (*connect.Response[v1.AddMonstersResponse], error)
 	// RemoveCombatant takes a combatant out of the combat. Only the master may
 	// call it. If it is acting in an ACTIVE combat, it leaves the turn first: the
-	// turn passes to the next group when nobody who acts is left in its group. A player's combatant can be removed only in SETUP.
+	// turn passes to the next group when nobody who acts is left in its group.
+	//
+	// A player's character may be removed from an ACTIVE combat too, at 0 hit points as well (RN-22). It gets what the
+	// combat's end would give it: its lasting effects and concentration go back to it and its token stays where it
+	// stood. Its creatures, its own mount among them, leave with it; another mount gets its own place back, whoever rode
+	// it stands on the ground, its grapples end and its open questions close, an Inspiration spent on one returning.
+	// An effect on it under a concentration whose caster fell or keeps no effects ends; what it put on the others that no
+	// concentration holds stays on them. Its earlier lines of the log keep its name.
+	// It comes back with AddCombatants. In an ACTIVE combat every removal writes a line of the log
+	// (COMBAT_LOG_KIND_COMBATANT_LEFT), and cannot be undone, nor can what came before it.
 	//
 	// Errors:
 	//   - `not_found`: the combatant is not in this combat.
 	//   - `permission_denied`: the caller is a player.
 	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED), or
-	//     the combatant is a player's and the combat is ACTIVE
-	//     (PLAYER_IN_COMBAT), or a damage the combatant attacked with, or
-	//     took, is still to roll or to apply (PENDING_DAMAGE), unless its
+	//     a damage the combatant, or a creature that leaves with it, attacked with,
+	//     or took, is still to roll, to apply or waiting for a reaction (PENDING_DAMAGE), unless its
 	//     target is a creature that the end of a concentration took out: the
 	//     master settles it first.
 	RemoveCombatant(context.Context, *connect.Request[v1.RemoveCombatantRequest]) (*connect.Response[v1.RemoveCombatantResponse], error)

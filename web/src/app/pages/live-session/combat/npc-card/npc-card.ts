@@ -254,7 +254,7 @@ export class NpcCard {
   /** What heads the card of one who is not an NPC: "Cura" when all that waits is healing. */
   protected readonly owedWord = computed(() => (onlyHealing(this.pendings()) ? 'Cura' : 'Dano'));
   /** A hit whose damage is still to roll or to apply holds the attacker's next attack: the server refuses it too. */
-  protected readonly rollWhy = computed(() => rollWhyOf(this.options(), this.pendings()));
+  protected readonly rollWhy = computed(() => rollWhyOf(this.options(), this.pendings(), this));
   // Every condition `rollAttack` checks, so an enabled "Confirmar" is never dropped: a new read can change them under the card.
   protected readonly canRoll = computed(
     () =>

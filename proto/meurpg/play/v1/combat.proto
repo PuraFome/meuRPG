@@ -793,8 +793,10 @@ service CombatService {
   // once for each copy, with the creature's Dexterity modifier), the players'
   // state words, the attacks and the XP by enemies work as for any NPC. They
   // are named "<name> 1" to "<name> N" (a single one keeps the plain name when
-  // no other has it), start hidden unless the request says otherwise, and on a
-  // grid start without a square, for the master to place. The hit points are
+  // no other has it) and start hidden unless the request says otherwise. On a
+  // grid, before the start they come without a square and the start places
+  // them; in a running fight they get one at once; with no room, none. The hit
+  // points are
   // the creature's average, or rolled from its hit dice, for each monster; the
   // master's log line says what was rolled. The idempotency key covers the
   // whole add: a retry with the same parameters answers with the same ids,
@@ -815,15 +817,23 @@ service CombatService {
 
   // RemoveCombatant takes a combatant out of the combat. Only the master may
   // call it. If it is acting in an ACTIVE combat, it leaves the turn first: the
-  // turn passes to the next group when nobody who acts is left in its group. A player's combatant can be removed only in SETUP.
+  // turn passes to the next group when nobody who acts is left in its group.
+  //
+  // A player's character may be removed from an ACTIVE combat too, at 0 hit points as well (RN-22). It gets what the
+  // combat's end would give it: its lasting effects and concentration go back to it and its token stays where it
+  // stood. Its creatures, its own mount among them, leave with it; another mount gets its own place back, whoever rode
+  // it stands on the ground, its grapples end and its open questions close, an Inspiration spent on one returning.
+  // An effect on it under a concentration whose caster fell or keeps no effects ends; what it put on the others that no
+  // concentration holds stays on them. Its earlier lines of the log keep its name.
+  // It comes back with AddCombatants. In an ACTIVE combat every removal writes a line of the log
+  // (COMBAT_LOG_KIND_COMBATANT_LEFT), and cannot be undone, nor can what came before it.
   //
   // Errors:
   //   - `not_found`: the combatant is not in this combat.
   //   - `permission_denied`: the caller is a player.
   //   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED), or
-  //     the combatant is a player's and the combat is ACTIVE
-  //     (PLAYER_IN_COMBAT), or a damage the combatant attacked with, or
-  //     took, is still to roll or to apply (PENDING_DAMAGE), unless its
+  //     a damage the combatant, or a creature that leaves with it, attacked with,
+  //     or took, is still to roll, to apply or waiting for a reaction (PENDING_DAMAGE), unless its
   //     target is a creature that the end of a concentration took out: the
   //     master settles it first.
   rpc RemoveCombatant(RemoveCombatantRequest) returns (RemoveCombatantResponse);
@@ -2206,7 +2216,7 @@ enum EncounterBlockedReason {
   // MoveCombatant: another combatant stands on the square. CastSpell and PreviewSpellArea of a sphere that takes a free
   // square (Flaming Sphere): a creature the caster's player sees holds it (`combatant_ids`).
   ENCOUNTER_BLOCKED_REASON_SQUARE_OCCUPIED = 13;
-  // RemoveCombatant: a player's combatant cannot leave an ACTIVE combat.
+  // No longer sent: a player's combatant may leave an ACTIVE combat (RemoveCombatant).
   ENCOUNTER_BLOCKED_REASON_PLAYER_IN_COMBAT = 14;
   // RollAttack, TakeAction: the action of this turn is already used.
   ENCOUNTER_BLOCKED_REASON_ACTION_USED = 15;
@@ -5407,9 +5417,9 @@ message TargetInReach {
   bool untargetable = 8;
   // The mode the attack rolls with against this target, worked out by the server
   // (SRD 5.1, "Advantage and Disadvantage"), and the circumstances behind it as the
-  // caller may read them: a source that rests on something the master hides is
-  // counted in the mode and not listed (RN-10). NORMAL when the combat has no
-  // circumstance, never UNSPECIFIED.
+  // caller may read them: a source that rests on something hidden from the caller
+  // counts in the mode, left out or unnamed as "Outra fonte" (RN-10). NORMAL when
+  // the combat has no circumstance, never UNSPECIFIED.
   RollMode roll_mode = 9;
   repeated AdvantageSource sources = 10;
   // A hit on this target is a critical hit: it is paralyzed or unconscious and the
@@ -7525,6 +7535,10 @@ enum CombatLogKind {
   // A player's character came into a combat that was running ("Brisa entrou no combate"): the actor alone. Everybody reads it,
   // the table screen too, since a player's character is never hidden.
   COMBAT_LOG_KIND_COMBATANT_JOINED = 122;
+  // The master took a combatant out of a running combat ("Toren saiu do combate"): actor_label alone, since the combatant is gone.
+  // Everybody reads it of a player's character, and of a creature the players see; a creature the master keeps hidden gives
+  // only him the line, and on a map with the fog of war a player who did not see it gets none.
+  COMBAT_LOG_KIND_COMBATANT_LEFT = 123;
 }
 
 // CombatLogFavor is a line about the Inspiration (FAVOR_PASSED, FAVOR_REFUNDED and FAVOR_PASS_ANSWERED): the sentence is built for the
@@ -8565,7 +8579,7 @@ enum ReactionKind {
   // turn within the reach, or moved to within it, and the owner may use the feature on it now, or not use it. The window
   // is the owner's player's, the master's for a hidden creature (the player reads nothing). The reactor and the
   // master read, in `trigger`, who it was (`actor_id`, `actor_label`), the feature (`action_key`, `action_name_pt`),
-  // the `distance_ft` and what happened (`feature_trigger`). AnswerReaction USE runs the feature as a reaction on that
+  // the `distance_ft` (none in a combat without a map) and what happened (`feature_trigger`). AnswerReaction USE runs the feature as a reaction on that
   // creature (or on `creature_ids`, which the feature's own targets check); PASS leaves everything unspent.
   REACTION_KIND_FEATURE = 21;
 }

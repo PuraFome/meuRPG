@@ -189,9 +189,6 @@ func (s *Service) sightForWrite(ctx context.Context, w combatWrite) (*fogSight, 
 // the moment the transaction held the session lock: write reads the sight again.
 var errSightStale = errors.New("the combat changed after the sight was read")
 
-// maxSightTries bounds how often a change reads the sight again.
-const maxSightTries = 3
-
 // seesNPC says whether the player sees the NPC combatant. An NPC with no square
 // (a combat in setup, an NPC the master has not placed) is seen by no player.
 func (f *fogSight) seesNPC(userID string, cs []playdb.Combatant, c playdb.Combatant) bool {

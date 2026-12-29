@@ -1,4 +1,8 @@
-import type { Attack } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import {
+  FeatureTriggerKind,
+  type ActionOption,
+  type Attack,
+} from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import type { ActionTabId, ActionTabItem } from '../../../../core/combat/action-tabs';
 import { GRAPPLE_DETAIL, SHOVE_DETAIL } from '../../../../core/combat/contest-view';
 import {
@@ -14,7 +18,22 @@ import type { PactSlotsVm, SlotUsageVm } from '../../../../core/play/resource-us
 export const attackLines = {
   detail: (a: Attack) => attackDetail(a),
   versatile: versatileLine,
+  /** The SRD's own text of a creature's attack, under it (English); a character's attack has none shown. */
+  rider: (a: Attack) => (a.key.includes('#') ? a.notes : ''),
 };
+
+/**
+ * Without a map (RN-25) a reaction that waits for the start of a turn is asked only about who is beside its user; one that
+ * waits for a move alone is never asked.
+ */
+export function besideNote(a: ActionOption, theatre: boolean): string {
+  if (!theatre || a.triggerKinds.length === 0) {
+    return '';
+  }
+  return a.triggerKinds.includes(FeatureTriggerKind.ENEMY_STARTS_TURN_WITHIN)
+    ? 'Sem mapa, o app só pergunta por quem está junto de você; além disso, a mesa decide.'
+    : 'Sem mapa, o app não pergunta por este gatilho: a mesa decide.';
+}
 
 /** The standard actions an extra action may be, by the key the server sends. */
 export const EXTRA_NAMES: Readonly<Record<string, string>> = {

@@ -30,7 +30,7 @@ import {
   removalFor,
   takeOutPlan,
 } from '../../../../core/combat/group-take-out';
-import { heldReason } from '../../../../core/combat/reaction-master';
+import { applyHeldReason, heldReason } from '../../../../core/combat/reaction-master';
 
 /**
  * Which part of a trap's hit a card is: "Armadilha: perfurante (2 de 4)". A trap that fires several times (darts) opens
@@ -353,6 +353,7 @@ export function pendingCard(
     rolled,
     awaiting: p.status === PendingDamageStatus.AWAITING_REACTION,
     held: heldText(p, e, target),
+    applyHeld: rolled ? applyHeldReason(e, p) : '',
     ...sourcesOf(p, e, all, target),
     attacker: attacker?.label ?? '',
     target: target?.label ?? '',

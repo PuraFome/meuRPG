@@ -147,6 +147,16 @@ describe('attackSheetData', () => {
     });
   });
 
+  it('has no count of attacks after an attack that takes the whole action, opened fresh, and keeps it for the others', () => {
+    const shot = create(AttackSchema, { key: 'x#shot' });
+    const options = turn({}, [{ attack: sword }, { attack: shot, wholeAction: true } as never]);
+    options.options!.economy = { attacksLeft: 2, attacksPerAction: 2 } as never;
+    expect(attackSheetData(request({ key: 'x#shot', options }))?.attacksLeft).toBe(0);
+    // One attack of the base made: its count stays. The server disables the added one.
+    options.options!.economy = { attacksLeft: 1, attacksPerAction: 2 } as never;
+    expect(attackSheetData(request({ options }))?.attacksLeft).toBe(1);
+  });
+
   it("falls back to the attack's own beams when the option has none left", () => {
     const eldritch = create(AttackSchema, { key: 'attack:eldritch', beams: 4 });
     const options = turn({}, [{ attack: eldritch }]);
@@ -379,6 +389,16 @@ describe('attackSheetData: a damage reopened after its attack was paid', () => {
   ])('counts %s as it stood before it', (_, options, attacksLeft, beamsLeft) => {
     const data = attackSheetData(request({ options, resume }));
     expect(data).toMatchObject({ attacksLeft, beamsLeft });
+  });
+
+  it('leaves none after an attack that takes the whole action, whatever it counts back', () => {
+    const options = turn({
+      options: create(TurnOptionsSchema, {
+        attacks: [{ attack: beams, wholeAction: true }],
+        economy: { attacksLeft: 0, attacksPerAction: 2 },
+      }),
+    });
+    expect(attackSheetData(request({ options, resume }))?.attacksLeft).toBe(0);
   });
 
   it('counts an attack opened fresh as the options say', () => {
