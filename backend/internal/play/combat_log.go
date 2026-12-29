@@ -441,13 +441,15 @@ func (ev actionEvent) toggled(cs []playdb.Combatant) []string {
 	return slices.DeleteFunc(ids, func(id string) bool { return id == "" })
 }
 
-// heldLineHas says a line the viewer holds (at or below sinceSeq, not Secret, not the master's alone, seen) names one of the combatants.
+// heldLineHas says a line the player holds (at or below sinceSeq, not Secret, not the master's alone, seen) names one of the combatants; an effect's target they did not see is not in theirs.
 func heldLineHas(ids []string, sinceSeq int64, v combatViewer, entries []*logEntry, cs []playdb.Combatant) bool {
 	for _, e := range entries {
 		if e.seq > sinceSeq || e.masterOnly || e.ev.Secret || !e.ev.seenByViewer(v) {
 			continue
 		}
-		if slices.ContainsFunc(ids, func(id string) bool { return e.names(id, v, cs) }) {
+		if slices.ContainsFunc(ids, func(id string) bool {
+			return e.names(id, v, cs) && (e.ev.Lasting == nil || !slices.ContainsFunc(e.ev.Lasting.Seen, func(h effectSeen) bool { return h.Target == id && h.unseenBy(e.ev.CoverUsers, v.userID) }))
+		}) {
 			return true
 		}
 	}
@@ -461,10 +463,10 @@ func (ev actionEvent) heardBy(v combatViewer) bool {
 	return v.master || (!ev.Secret && ev.seenByViewer(v) && !ev.Trap.addsNothingFor(v))
 }
 
-// names says the entry has the combatant as its actor, its target, the creature a Help is aimed at or one of its hits,
-// or as a cantrip's second creature, as a creature of a firing the viewer is given, or as one a Feather Fall saved. A hit the viewer's line leaves out does not count. These
-// are the only fields the visibility rules read today; a rule that reads another combatant of the line (an area's caught
-// list, a rider's target) must extend it. An effect's caster counts only for a viewer who reads it (sawCaster).
+// names says the entry has the combatant as its actor, its target, the creature a Help is aimed at, one of the hits the viewer's
+// line gives, a cantrip's second creature, a creature of a firing the viewer is given, or one a Feather Fall saved. These are
+// the only fields the visibility rules read today; a rule that reads another combatant of the line (an area's caught list, a
+// rider's target) must extend it. An effect's caster counts only for a viewer who reads it (sawCaster).
 func (e *logEntry) names(id string, v combatViewer, cs []playdb.Combatant) bool {
 	if e.ev.Actor == id && (!e.casterLine() || e.sawCaster(combatantsByID(cs)[id], v)) || slices.Contains([]string{e.ev.Target, e.ev.Aimed}, id) || (e.secondWasRead(v) && e.second.Target == id) {
 		return true
