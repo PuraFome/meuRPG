@@ -24564,7 +24564,8 @@ type ListCombatLogResponse struct {
 	// the combat begins.
 	Rounds []*CombatLogRound `protobuf:"bytes,1,rep,name=rounds,proto3" json:"rounds,omitempty"`
 	// The event UndoLastAction would take back now (a UUID), if any. Only the
-	// master gets it; the entry it belongs to has `undoable` set.
+	// master gets it; the entry it belongs to has `undoable` set. An event with no
+	// line of its own is offered on the newest entry.
 	UndoableEventId string `protobuf:"bytes,2,opt,name=undoable_event_id,json=undoableEventId,proto3" json:"undoable_event_id,omitempty"`
 	// The highest event number (session_events.seq) among the entries the caller reads (the master's: among all the combat's events):
 	// the app sends it back as since_seq. It does not move on a write the caller may not see. It is unrelated to
