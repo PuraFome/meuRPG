@@ -221,7 +221,10 @@ What the end and the next start wrote outside the combatants goes back too:
 - the table states a countdown changed or ended are what they were (`turn.states`), and the familiar's sight the start ended is on again (`turn.sights`);
 - temporary hit points the start gave or an ending effect took, a character's or a creature's, are what they were before the end (`temp_cleared`);
 - the damage an effect dealt at the start goes with the areas' damages, and the effect's count of hits is what it was (`turn.fired`);
-- an area that ran out of time is kept with `ended_at`, listed in `ended_zones`, and is live again.
+- an area that ran out of time is kept with `ended_at`, listed in `ended_zones`, and is live again;
+- the roll mode requests the end closed are open as they were (`turn.requests`);
+- an area that drifted stands where it stood (`turn.areas`), and the line of the drift, written with the end, goes back with it;
+- the exhaustion of a Frenzy that ended (`turn.tired`): the level, the hit points and maximum it cut, the death saves the sixth level fills, and the rage itself.
 
 The mark is left out when the end or the next start wrote something else the undo does not give back: the write sets `combatTx.turnFixed`, or tells a character's vitals (`combatTx.told`) without counting them in `combatTx.toldBack`.
 A turn passed by a saving throw's answer, a death or a creature leaving has no mark.
