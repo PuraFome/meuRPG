@@ -29,7 +29,7 @@ An event over the budget can drop `zone_move` (`undoHelpers`): it keeps `area_lo
 A trap that fired after the catch keeps only what the firing did.
 What the action and its areas did before the firing stays in the action's event, written before the trap lands (`closeBefore`).
 An undo that moves a caster lays the areas that follow it where it left the caster, and catches nobody (`takeBackAround`).
-A catch at the start or the end of a turn is not taken back: such an end of turn is not offered ([below](#the-end-of-a-turn)).
+A catch at the start or the end of a turn goes back with the end of the turn that made it ([below](#the-end-of-a-turn)).
 
 ## What can be undone
 
@@ -81,7 +81,7 @@ The windows its damage opened close with it, the concentration save and the save
 A saving throw of an effect answered from a window that holds nothing closes the chain as any other; the one an area asked goes back with the action that asked it.
 The cast is older than its answer, so it is undone after it.
 The use of a limited action is given back by the undo of the event that spent it (`limit_key` on the event): the Recharge action is available again, or the action with uses a day has the use back ([Creatures](creatures.md#limited-actions)).
-The roll of a Recharge action at a turn start (`recharge_rolled`) cannot be undone, and an end of turn that rolled one is not offered.
+The roll of a Recharge action at a turn start (`recharge_rolled`) goes back with the end of the turn that rolled it, and the next end rolls again.
 The death confirmation cannot be undone, and neither can a contest, a monk's or a creature's hit rider, the closing of a reminder, the line of a spell's hit effect, a turn passed by anything but `EndTurn`, an effect's saving throw (so a use of Legendary Resistance on that save, or on a monk's or a creature's rider, is not given back; an answer that goes back with the action that asked it is the exception above).
 A concentration save the master asked (`concentration_save_asked`) is undoable until its owner answers: the undo closes the window.
 Once its owner answers, the answer has an undo of its own ([below](#an-answered-concentration-save)).
@@ -209,14 +209,20 @@ The walk reads the mark and works nothing out.
 The undo writes the turn columns and conditions back, puts the states and effects that ended back with their ids (a rage, a dodge, a reckless attack too), returns the round and the current combatant, and takes back the lines the end and the next start wrote: their ids are the event's `ended_lines`.
 A damage the master passed the turn over stays dropped, and is the next step.
 
+`EndTurn` takes the areas' shot (`shootCaught`) before anything else, so the event keeps in `zone_move` what the areas did and the questions the end and the next start opened (`keepCaught`).
+The undo takes that back first (`catchesBack`): the unanswered questions, the waiting damages and the effects go, the hit points and the areas' marks return, and then the turn does.
+The end of a part first names the part's marks back (`setCurrent`).
+A question of an area that was answered goes back with the end, and a feature's answer is an action of its own, undone first; the answer to an effect's saving throw closes the chain.
+A readied action the next start lost is in `turn.readied` and waits again, and `turn.held` names who holds one of them as a spell.
+
 The mark is left out when the end or the next start wrote anywhere else (`combatTx.turnFixed`, or a character's vitals in `combatTx.told`):
 
 - a character's vitals: a table state counting down, temporary hit points, exhaustion after a Frenzy, a familiar's sight (and a creature's temporary hit points and exhaustion);
-- a readied action lost, or a held spell's cast ended;
+- a readied action lost to a defeat, or a held spell's cast ended;
 - an opportunity offer or a roll mode request passed over, a held roll forgotten (another combatant's too);
-- a question opened or closed;
-- an area that ran out, moved or caught;
-- an effect's damage, or a Recharge rolled.
+- a question closed;
+- an area that ran out or moved by itself;
+- an effect's damage.
 
 A turn passed by a saving throw's answer, a death or a creature leaving has no mark.
 An event over the budget drops `turn` first, with the rows it would put back (`undoHelpers`).

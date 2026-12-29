@@ -23434,12 +23434,16 @@ export const CombatService: GenService<{
    * The end of a turn or of a part of a joint turn (EndTurn) is an action too: its
    * undo gives back each combatant's turn, the states and effects that ended (a
    * rage too), the round and who is on turn, and the damage the end dropped stays
-   * dropped until the next undo. It is not offered when the end or the next start
+   * dropped until the next undo. It also takes away the questions the next start
+   * opened and nobody answered, gives back what the areas did to who started or
+   * ended a turn in them, makes a readied action that start lost ready again and
+   * takes back a Recharge roll. It is not offered when the end or the next start
    * wrote anywhere else: a character's vitals (a table state counting down,
-   * temporary hit points, exhaustion, a familiar's sight), a readied action lost,
-   * an offer, a request or a held roll passed over, an area that ran out, moved or
-   * caught, a question opened or closed, a roll or a damage; nor when the turn
-   * passed by another road (a saving throw's answer, a death, a leaving).
+   * temporary hit points, exhaustion, a familiar's sight), a readied action lost
+   * to a defeat, an offer, a request or a held roll passed over, an area that ran
+   * out or moved by itself, a question closed, a concentration that ended, a damage
+   * of an effect; nor when the turn passed by another road (a saving throw's
+   * answer, a death, a leaving).
    * A cover marked, a creature hidden or shown by the master and a correction
    * of a character's vitals do not: the undo passes over them. The undo of a
    * move gives back the cover of the square it goes back to.
