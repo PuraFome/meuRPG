@@ -283,7 +283,7 @@ export class MoveFlow {
           }
           if (!this.space.refuse(e, c, drop, err)) {
             calls.error.set(
-              fearRefusal(err, e, c) ||
+              fearRefusal(err, e) ||
                 creatureRefusal(err, c) ||
                 combatErrorMessage(err, 'mover o token'),
             );

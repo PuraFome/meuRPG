@@ -141,7 +141,7 @@ export class MoveReleaseFlow {
   refusal(err: unknown, mover?: Combatant | null): string {
     const r = this.current();
     return (
-      fearRefusal(err, this.ctx.encounter(), mover) ||
+      fearRefusal(err, this.ctx.encounter()) ||
       creatureRefusal(err, mover) ||
       releaseRefusal(err, 'mover', r?.master ? r.reactor : undefined)
     );

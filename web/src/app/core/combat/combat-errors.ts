@@ -6,7 +6,6 @@ import {
   GameSessionBlockedSchema,
 } from '../../../gen/meurpg/play/v1/play_pb';
 import {
-  type Combatant,
   type Encounter,
   EncounterBlockedReason,
   type EncounterBlocked,
@@ -60,15 +59,15 @@ export function contestBlocked(err: unknown): ContestBlocked | null {
   return connectErr.findDetails(ContestBlockedSchema)[0] ?? null;
 }
 
-/** A frightened creature's refused walk or jump, naming the source the server sent; `''` for any other error. */
-export function fearRefusal(err: unknown, e: Encounter | null, mover?: Combatant | null): string {
+/** A frightened creature's refused walk or jump, naming who is frightened and the source the server sent; `''` for any other error. */
+export function fearRefusal(err: unknown, e: Encounter | null): string {
   const blocked = encounterBlocked(err);
   if (blocked?.reason !== EncounterBlockedReason.FRIGHTENED) {
     return '';
   }
-  const source = e?.combatants.find((c) => blocked.combatantIds.includes(c.id));
-  const who = mover?.actsOnOwnerBonus ? theCreature(mover) : 'Você';
-  return `${who} está amedrontado: não pode se aproximar de ${source?.label ?? 'quem o assusta'}.`;
+  const [source, who] = blocked.combatantIds.map((id) => e?.combatants.find((c) => c.id === id));
+  const subject = who && !who.mine ? theCreature(who) : 'Você';
+  return `${subject} está amedrontado: não pode se aproximar de ${source?.label ?? 'quem o assusta'}.`;
 }
 
 export function contestBlockedMessage(blocked: ContestBlocked): string {
