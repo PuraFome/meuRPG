@@ -67,7 +67,7 @@ An instance that received unary calls and then goes 3 minutes without one ends t
 Each page then reconnects to the active revision.
 A cold instance never does this.
 
-The open live streams pass the reactions nobody answers, with no scheduler, job or extra instance ([The automatic pass](../architecture/play/reactions.md#the-automatic-pass)).
+The open streams of the session page (not the table screen's) pass the reactions nobody answers, with no scheduler, job or extra instance ([The automatic pass](../architecture/play/reactions.md#the-automatic-pass)).
 Cloud Run gives CPU only while a request is open, and an open stream is one, so the timer runs while somebody watches.
 With nobody connected nothing runs, and nothing is charged for it.
 A pass that fails is tried again at the next heartbeat.

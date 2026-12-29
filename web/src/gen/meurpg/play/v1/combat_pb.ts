@@ -15149,7 +15149,8 @@ export type ReactionWindow = Message<"meurpg.play.v1.ReactionWindow"> & {
    * master alone reads that offer then). With `wait_began_at`, a die being rolled counts from the later of the two.
    *
    * The server passes such a window by itself ("Deixar passar", as the master) 2 s after its wait ends: 30 s from
-   * this moment, or 120 s once `wait_began_at` is set. It does so while a page of the session is connected to
+   * this moment, or 120 s once `wait_began_at` is set, and never before 30 s after the master's last call that says
+   * the step is open (see `MarkReactionRolling`). It does so while a page of the session is connected to
    * WatchGameSession, the master's or a player's (WatchTableScreen alone does not count); with none, the window
    * waits. A wait already over when a stream connects gets a whole wait more on that stream.
    *

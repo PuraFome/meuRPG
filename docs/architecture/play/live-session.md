@@ -259,7 +259,7 @@ The rules of `Service.tx`:
 ### The numbers on events are not ordered
 
 Two writes of a session can commit in one order and send in the other, and a write outside `Service.tx` stamps 0.
-So the number on an event is not compared, deduped or searched for gaps.
+So an app does not compare, dedupe or search for gaps in the numbers of events.
 Only `ready` and `heartbeat` carry the session's own number.
 The heartbeat reads it from the database: one read of one row by its key, per stream, per tick.
 A heartbeat that cannot read it carries 0, which the page ignores.

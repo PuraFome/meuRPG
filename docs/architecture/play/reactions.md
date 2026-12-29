@@ -430,7 +430,7 @@ A window answered, undone, marked or passed by another stream is an ordinary ref
 A page that closes does not cut a pass in half: the look runs on a context of its own.
 
 **The record.** The server records a pass that came alone: its own pass of that window.
-A page's "Deixar passar" is the master's tap, whatever its key.
+A page's "Deixar passar" is the master's tap.
 It tells the record, with the closed window, to the master and the window's reactor alone.
 The screens say "Passou sozinho" from that record, never from their own clock.
 

@@ -243,8 +243,8 @@ func (s *Service) WatchGameSession(
 	return s.watchLoop(ctx, stream, m, sub, session)
 }
 
-// watchLoop sends the stream's events, its heartbeat and its checks until the
-// stream is over.
+// watchLoop sends the stream's events and its heartbeat, makes its checks and passes the reactions
+// nobody answers (reaction_pass.go) until the stream is over.
 func (s *Service) watchLoop(ctx context.Context, stream *connect.ServerStream[playv1.WatchGameSessionResponse], m authz.Membership, sub *live.Subscription, session playdb.GameSession) error {
 	heartbeat := time.NewTicker(s.live.Heartbeat)
 	defer heartbeat.Stop()

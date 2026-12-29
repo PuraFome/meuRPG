@@ -1608,7 +1608,7 @@ A player reads only their own windows, and the numbers of the trigger (an attack
   The 30 seconds count from when the window's turn came, on the server's clock: a reload, another tab or reading the combat again does not start them over.
   After 10 seconds the question is also the master's (MR-053), and the count goes on.
   A window asked again, after an undo, waits its 30 seconds again.
-  The server passes it while at least one person has a page of the session open, the master or a player; the table screen alone passes nothing.
+  The server passes it while at least one person has a page of the session open and connected, the master or a player (a page hidden for 2 minutes disconnects); the table screen alone passes nothing.
   The screens may read 0 s for about 2 seconds before it passes.
   With nobody connected the window waits.
   If its time ran out with nobody connected, it waits a whole time again from when someone returns, and the screens read 0 s until that new wait ends.

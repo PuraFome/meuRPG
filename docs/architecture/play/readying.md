@@ -176,7 +176,7 @@ A change that ends the row (a held spell broken, a readier defeated) closes its 
 The automatic pass of 30 s counts from when the window's turn came, by the server's clock (`opened_at`, `open_ms`); the server passes it ([The automatic pass](reactions.md#the-automatic-pass)).
 It can pass a window whose player is still choosing a square for a move, or a target: the row is then ignored.
 The readier's player sets the mark (`MarkReactionRolling`) on the first touch of the list of creatures or the darts in the window, or on entering the map.
-The player can clear it, and the master's wait is 120 s from `wait_began_at`, not the 30 s of the window.
+The player can clear it, and the wait stays 120 s from `wait_began_at`, not the 30 s of the window.
 The wait is one, begun by whoever acts on the window first: the player's first mark, or the master's call of `MarkReactionRolling` when he opens a release for the player (without `clear`).
 The readier's prompt says it: once the player is on the map, its line reads that the table waits for the player for up to 2 minutes.
 The master's call begins the wait and records `held_at`, and never sets or clears `rolling`: the mark is the reactor player's alone.

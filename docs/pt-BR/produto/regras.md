@@ -1608,7 +1608,7 @@ Um jogador lê só as próprias janelas, e os números do gatilho (um total de a
   Os 30 segundos contam a partir de quando chegou a vez da janela, no relógio do servidor: recarregar, outra aba ou ler o combate de novo não os recomeça.
   Depois de 10 segundos a pergunta também é do mestre (MR-053), e a contagem segue.
   Uma janela perguntada de novo, depois de um desfazer, espera os seus 30 segundos outra vez.
-  O servidor a passa enquanto pelo menos uma pessoa tem uma página da sessão aberta, o mestre ou um jogador; a tela da mesa sozinha não passa nada.
+  O servidor a passa enquanto pelo menos uma pessoa tem uma página da sessão aberta e conectada, o mestre ou um jogador (uma página escondida por 2 minutos se desconecta); a tela da mesa sozinha não passa nada.
   As telas podem mostrar 0 s por cerca de 2 segundos antes de ela passar.
   Sem ninguém conectado, a janela espera.
   Se o tempo dela acabou sem ninguém conectado, ela espera um tempo inteiro outra vez a partir de quando alguém volta, e as telas mostram 0 s até essa nova espera acabar.
