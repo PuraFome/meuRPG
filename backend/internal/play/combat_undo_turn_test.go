@@ -88,6 +88,17 @@ func TestUndoTurnEnd_EverythingTheTurnWroteComesBack(t *testing.T) {
 			t.Helper()
 			a.effectEnding(t, e, "Toren", "end_of_turn")
 		},
+		"a concentration ended by its duration": func(t *testing.T, a *armed, e *playv1.Encounter) {
+			t.Helper()
+			a.mustAddEffect(t, e, holdPerson, []string{"Brisa"}, all(a.rounds(t, 1, "Toren"), a.by(t, "Goblin")))
+			a.execSQL(t, `UPDATE combatant_states SET ends_combatant_id = $1, ends_phase = 'end_of_turn', ends_round = 1, end_save_ability = NULL, start_save_ability = NULL WHERE kind = 'effect'`, a.id(t, "Toren"))
+			a.wantWritten(t, `SELECT count(*) FROM combatants WHERE concentration_spell IS NOT NULL`)
+		},
+		"an effect whose damage fired, ending at the end": func(t *testing.T, a *armed, e *playv1.Encounter) {
+			t.Helper()
+			a.effectEnding(t, e, "Toren", "end_of_turn")
+			a.execSQL(t, `UPDATE combatant_states SET triggers_fired = 1 WHERE kind = 'effect'`)
+		},
 		"an effect with a condition ending at the start": func(t *testing.T, a *armed, e *playv1.Encounter) {
 			t.Helper()
 			a.effectEnding(t, e, "Pensantus", "start_of_turn")
