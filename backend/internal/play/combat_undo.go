@@ -725,8 +725,8 @@ func (s *Service) takeBackAround(ctx context.Context, c *combatTx, run *undoRun,
 	zs, errZones := listZones(ctx, c)
 	cs, err := listCombatants(ctx, c)
 	for _, who := range cs {
-		old, _ := combatantByID(was, who.ID)
-		if err == nil && spaceOf(cs, who) != spaceOf(was, old) {
+		old, _ := combatantByID(was, who.ID) // one with no square then, or not there, has moved
+		if err == nil && placed(who) && (!placed(old) || spaceOf(cs, who) != spaceOf(was, old)) {
 			err = s.followCaster(ctx, c, zs, who.ID, "", c.enc.Round, followResize)
 		}
 	}
