@@ -129,12 +129,13 @@ var leftByATrapFiredByATeleportFromHiding = slices.Concat(
 	deltaOf("+", "vitals", "", `Pensantus.spellSlots[1].used=1`),
 	deltaOf("-", "ana bia caio master", "combat.combatants[1].", `col=12`),
 	deltaOf("-", "db", "character_vitals[#].", `spell_slots_used[1]=0`),
+	slices.Repeat(deltaOf("-", "db", "", `combat_hiding[.encounter_id=#,.hider_id=#,.noticed=false,.observer_id=#,.passive=10,.total=16]={}`), 4),
 	deltaOf("-", "db", "combatants[#].", `bonus_action_used=false | bonus_spell_cast=false | grid_col=12`),
 	deltaOf("-", "master", "", `log.undoable=`),
 )
 
 // A hidden Pensantus casts Misty Step onto a trap, which fires. The undo of the firing alone
-// leaves her on the square and hides her again, while the cast that ended the hiding stands.
+// leaves her on the square and in sight, as the cast that ended the hiding left her.
 func TestUndoOfATrapFiredByATeleportFromHiding(t *testing.T) {
 	t.Parallel()
 	r := newTrapRigOn(t, newMistyCave(t))
@@ -155,9 +156,8 @@ func TestUndoOfATrapFiredByATeleportFromHiding(t *testing.T) {
 			t.Fatal("the cast did not fire the trap and end the hiding")
 		}
 	})
-	// The picture before the cast has her hidden too, so the difference cannot show the hiding.
-	if got := len(c.state(t, r.master).GetHiddenIds()); got != 1 {
-		t.Errorf("hidden combatants after the undo of the firing = %d, want Pensantus hidden again", got)
+	if got := len(c.state(t, r.master).GetHiddenIds()); got != 0 {
+		t.Errorf("hidden combatants after the undo of the firing = %d, want none", got)
 	}
 	r.undoLast(t) // the cast
 	if hidden, sq := len(c.state(t, r.master).GetHiddenIds()), r.squareOf(t, r.master, "Pensantus"); hidden != 1 || sq != [2]int32{12, 7} {

@@ -203,6 +203,12 @@ O mestre também pode corrigir à mão, a qualquer momento da sessão, PV, PV te
   Todo outro consumível, um pergaminho por exemplo, é gasto e registrado sem turno e sem ação.
   A resposta mostra o texto dele para a mesa aplicar, e o mestre decide o tempo dele.
   Um pergaminho de magia não é conjurado.
+  O "Desfazer última ação" do mestre desfaz o uso feito num combate em andamento: a unidade volta ao lugar dela na ficha de onde saiu, também quando foi dada a outro, e voltam a ação, os pontos de vida, os testes contra a morte e o efeito, o que foi substituído também.
+  Um pergaminho, um óleo ou um item só de texto devolve a unidade (e a ação, quando é uma poção).
+  A unidade não entra de novo quando a ficha tem uma entrada com o mesmo id e a mesma chave; uma cópia posta de volta à mão com um id novo não conta, então a ficha fica com as duas.
+  Ela volta sintonizada como estava.
+  Um personagem excluído depois do uso não recebe nada em ficha, e o resto é desfeito.
+  Um uso fora de um combate, ou num combate que não começou, não tem desfazer.
 - **Munição (SRD 5.1, "Weapons": a propriedade de munição).**
   Flechas, virotes, balas de funda e dardos de zarabatana são contados na ficha, um número para cada tipo.
   O dono define a quantidade enquanto a ficha está aberta para edição, e o mestre a qualquer momento.
@@ -248,6 +254,21 @@ O mestre também pode corrigir à mão, a qualquer momento da sessão, PV, PV te
   As duas gastam a ação e um uso.
 - **Magias e recursos.** Uma magia gasta o espaço (ou o espaço de pacto) quando é conjurada, e um reenvio não gasta duas vezes. Uma magia de cura cura na hora, até o máximo, e levanta quem estava em 0. Os usos de classe e raça (Retomar o Fôlego, Surto de Ação, Fúria...) também são contados. Um recurso sem limite mostra "ilimitado".
 - **O "Desfazer última ação" do mestre** desfaz a última ação; cada desfazer também fica registrado.
+  Marcar cobertura, esconder ou mostrar uma criatura e "Ajustar" um personagem não fecham o "Desfazer": ele volta a ação anterior e deixa o que o mestre mudou.
+  Se o "Ajustar" mudou pontos de vida que a ação também mudou, o "Desfazer" é recusado.
+  Ele também é recusado quando o mestre ajustou, depois da ação, um personagem que ela envolve, mesmo que o ajuste seja de outra coisa: o mestre segue à mão.
+  Um "Ajustar" que encerra os efeitos de uma concentração fecha o "Desfazer".
+  "Deixar passar" no Escudo Arcano, no Aparar ou na Repreensão Infernal, e o "Sem reação" do mestre num acerto, é um passo próprio, respondido pelo jogador ou pelo mestre por ele: o primeiro "Desfazer" abre a pergunta de novo, e o segundo desfaz o ataque ou o dano que veio antes.
+  Quando deixar passar faz seguir uma ação que esperava a resposta (uma magia, um ataque, um teste ou uma rolagem de dano), e numa queda ou numa desmontagem, não há o que desfazer.
+  O "Sem reação" do mestre na rolagem de um ataque é a exceção: o "Desfazer" volta o ataque que ele deixou seguir.
+  Com "Sempre", uma magia cuja conjuração esperou o "Sem reação" do mestre não volta: depois da pergunta sobre o acerto dela, só o primeiro "Desfazer" é oferecido.
+  Uma Repreensão Infernal usada se desfaz em dois passos quando o teste de resistência do agressor é do mestre: o primeiro "Desfazer" tira o fogo e o teste espera de novo; o segundo devolve o que a conjuração gastou e a reação, e a pergunta volta ao começo.
+  Quando o app rola o teste na hora, um "Desfazer" só volta tudo.
+  Depois de usar Contramágica ou Palavras de Interrupção, o "Desfazer" não oferece nada anterior.
+  A resposta sobre a Resistência Lendária numa magia que esperava por ela não é um passo: o "Desfazer" passa por ela.
+  A resposta a um teste de concentração, rolada ou "Manter", é um passo próprio: o "Desfazer" abre a pergunta de novo, e o seguinte desfaz a mudança anterior à resposta, que é a que pediu o teste quando nada veio no meio.
+  Quando a resposta a um teste, o "Deixar passar" ou uma reação usada faz passar o turno que esperava um teste de resistência, não há o que desfazer.
+  Ele devolve o que a falha encerrou e o que a rolagem gastou: a Inspiração, o dado guardado, Indomável, um dado de manobra, uma nova rolagem com usos, a Resistência Lendária e o dado de Resistência.
 
 **Descansos** (SRD 5.1, "Resting").
 O mestre faz um descanso curto ou longo pela mesa, depois de uma confirmação que lista o que volta para cada personagem.
@@ -812,6 +833,7 @@ Até lá, os demais não leem o nome de uma concentração enquanto ela mantém 
 A escolha do mestre vale até o fim do combate, inclusive nas concentrações seguintes.
 A concentração de uma magia preparada é lida só pelo mestre e pelo jogador de quem a preparou (RN-10).
 Quando um personagem concentrado leva dano, o jogo pede ao dono o teste de resistência de concentração: Constituição contra CD 10 ou metade do dano, o que for maior (RN-31).
+O "Desfazer" do mestre volta um teste respondido e devolve a concentração que a falha encerrou ([RN-02](#rn-02-pv-e-espaços-de-magia)).
 O teste de concentração conta o golpe inteiro, inclusive o que os PV temporários absorveram.
 Uma característica da mesa pode dar vantagem nesse teste, e em nenhum outro; o app a aplica ("Manter a concentração: vantagem"), e uma desvantagem a anula.
 A linha do teste de concentração no registro diz o nome da magia ao mestre e ao jogador de quem fez o teste; os demais leem que a concentração foi mantida, sem o nome, e não têm linha de um teste que falhou.
@@ -1884,7 +1906,9 @@ Esses traços do SRD 5.1 mudam os números de um combate (Meio-orc, Halfling, Mo
     Ela também vem em todo teste quando dados de um efeito (Bênção, Praga, uma manobra) são somados depois da rolagem.
   - **Quem responde** é o mesmo do Sortudo: o jogador da rolagem, e o mestre depois de 10 segundos.
   - **Desfazer.** Desfazer um teste de morte devolve o uso.
-    O teste de um efeito e o de concentração não se desfazem, então o uso deles continua gasto.
+    Desfazer a resposta de um teste de concentração também devolve o uso.
+    O teste de um efeito não tem desfazer próprio, então o uso dele continua gasto.
+    A resposta ao teste de uma área volta com a ação que o pediu, e o uso volta.
   - **Fora do alcance:** um teste de resistência rolado dentro da ação de outra pessoa (de uma magia, de uma armadilha, de um efeito de acerto, da Repreensão Infernal) nunca é retido, então não pergunta.
     Um NPC e as criaturas do mestre nunca perguntam.
 - **Golpe de Sorte (ladino 20).**
@@ -1958,7 +1982,11 @@ Uma magia que o mestre escreveu para a mesa pode manter a área do mesmo jeito (
   O "Desfazer" do movimento, pelo mestre, leva o dano que espera junto com a linha dele.
   Um dano já rolado ou aplicado é desfeito primeiro, depois o movimento.
 - **Deslocamento e terreno.** Uma criatura que Espíritos Guardiões atinge anda com metade do deslocamento naquele turno. Teia, Área Escorregadia, Constrição e Crescer Espinhos são terreno difícil: um quadrado delas custa o dobro para andar. Quem voa paga o da Teia, que enche o ar, e não o das outras três, que cobrem o chão.
-- **Como uma zona acaba, e a linha dela.** O registro tem uma linha para cada jeito: quem conjurou perdeu a concentração, começou outra magia de concentração (a linha diz que a zona acabou com a magia antiga), o tempo passou, ou o mestre a encerrou. O mestre encerra uma zona com "Encerrar zona"; só ele pode, para uma concentração que acabou fora do app. As linhas de um conjurador escondido são do mestre. O "Desfazer" do mestre sobre a conjuração leva a zona junto com a concentração; o que uma zona fez depois não se desfaz como ação. O que uma zona fez na conjuração (Área Escorregadia, Constrição) se desfaz com ela, inclusive a queda ou a contenção que a resposta de um jogador deu depois; o registro guarda as linhas dos testes.
+- **Como uma zona acaba, e a linha dela.** O registro tem uma linha para cada jeito: quem conjurou perdeu a concentração, começou outra magia de concentração (a linha diz que a zona acabou com a magia antiga), o tempo passou, ou o mestre a encerrou. O mestre encerra uma zona com "Encerrar zona"; só ele pode, para uma concentração que acabou fora do app. As linhas de um conjurador escondido são do mestre. O "Desfazer" do mestre sobre a conjuração leva a zona junto com a concentração. O que uma zona fez depois volta com a ação que o causou.
+O desfazer de uma caminhada, de montar ou desmontar, de um empurrão, da resposta de uma característica ou de um teletransporte leva o que uma zona fez por causa dele.
+Voltam a pergunta, a resposta, o dano, o efeito, os pontos de vida de quem o app rolou, a concentração que acabou, a marca do turno e o que a resposta gastou.
+Um dano rolado ou aplicado por uma ação própria é desfeito antes, por essa ação.
+Se os pontos de vida mudaram depois por outro caminho, nada é desfeito. O que uma zona fez na conjuração (Área Escorregadia, Constrição) se desfaz com ela, inclusive a queda ou a contenção que a resposta de um jogador deu depois. As linhas dos testes saem do registro junto.
 - **O que um jogador lê de uma zona.** Um jogador lê o nome, a forma, os quadrados, "Concentração de <quem conjurou>" e quem está dentro (entre os que ele vê) de qualquer zona cujo conjurador ele vê. O teste, a CD, os dados, o dano, as notas e o tempo são do mestre e do jogador de quem conjurou: outro jogador não lê nenhum deles. A pergunta do teste é a única exceção: o jogador cuja criatura o faz lê a CD quando a mesa mostra a CD dos testes de resistência (RN-24).
 - **Quem é poupado.** Espíritos Guardiões deixa em paz quem conjura e os aliados de quem conjura: a magia deixa quem conjura nomear as criaturas que ela não afeta, e a mesa usa a escolha mais comum. Raio Lunar, Névoa Mortal, Teia, Área Escorregadia, Constrição, Névoa Fétida, Crescer Espinhos e Muralha de Fogo pegam todos, inclusive quem conjura e os aliados.
 - **Como acaba.** Com a concentração (outra magia de concentração, 0 pontos de vida, o mestre encerrando) e com o tempo, contado até o começo do turno de quem conjura: 1 minuto são 10 rodadas (Raio Lunar), 10 minutos são 100 (Espíritos Guardiões, Névoa Mortal), 1 hora são 600 (Teia). Área Escorregadia não pede concentração e acaba só com o tempo, 1 minuto (10 rodadas); Constrição pede 1 minuto de concentração. O "Desfazer" do mestre sobre a conjuração leva a zona junto com a concentração. Névoa Obscurecente dura 1 hora (600 rodadas), Escuridão 10 minutos (100), Névoa Fétida 1 minuto (10), Silêncio 10 minutos (100), Crescer Espinhos 10 minutos (100) e Muralha de Fogo 1 minuto (10), todas por concentração. O "Desfazer" do mestre sobre o que encerrou a concentração traz a área de volta onde ela estava, e ela não pega de novo quem já tinha pegado naquele turno; um teste que ela pedia quando acabou não é pedido de novo.
@@ -2057,7 +2085,7 @@ Não é o cartão acima, e a regra é outra:
 - **O que os jogadores leem.** Nada: o lembrete, o texto e o motivo são só do mestre.
 
 Como é construído: [Ataques e dano](../../architecture/play/attacks-and-damage.md#a-creatures-actions-and-riders).
-**Empurrar ou puxar de uma característica.** Uma característica de uma ficha (a Explosão Repulsiva, ou uma da mesa) pode oferecer empurrar ou puxar a criatura acertada, depois que o dano caiu, ao lado de qualquer outra oferta daquele acerto. O mestre pode desfazer a resposta: a criatura volta e a oferta fica aberta de novo. A exceção é um movimento para uma área no mapa (RN-37) que pede um teste de resistência, ou que uma área acompanha: a resposta não é desfeita, e o mestre devolve a criatura com um movimento forçado. Uma área que não pede teste (Crescer Espinhos) volta junto com o empurrão: o dano dela é desfeito com ele, e um dano já rolado é desfeito antes. O mestre descarta o dano da área que ainda espera. O dano já aplicado (o de uma criatura sem jogador, rolado com o teste dela) não tem um desfazer próprio depois que a linha dele fecha a sequência do desfazer: o mestre devolve os pontos de vida à mão. Uma oferta de uma criatura sem jogador que o mestre dispensa não é contada a nenhum jogador. Uma característica também pode oferecer um efeito que dura: o mestre pode desfazer a resposta, o que tira o efeito, devolve o que ele substituiu e reabre a oferta enquanto o turno continua. A oferta cuja criatura saiu do combate (uma invocação dispensada) sai com ela.
+**Empurrar ou puxar de uma característica.** Uma característica de uma ficha (a Explosão Repulsiva, ou uma da mesa) pode oferecer empurrar ou puxar a criatura acertada, depois que o dano caiu, ao lado de qualquer outra oferta daquele acerto. O mestre pode desfazer a resposta: a criatura volta e a oferta fica aberta de novo. O que uma área no mapa (RN-37) fez por causa do movimento volta junto com ele. A exceção é a resposta que leva junto a área que acompanha a criatura sem que a área pegue ninguém: ela não é desfeita, e o mestre devolve a criatura com um movimento forçado. Uma oferta de uma criatura sem jogador que o mestre dispensa não é contada a nenhum jogador. Uma característica também pode oferecer um efeito que dura: o mestre pode desfazer a resposta, o que tira o efeito, devolve o que ele substituiu e reabre a oferta enquanto o turno continua. A oferta cuja criatura saiu do combate (uma invocação dispensada) sai com ela.
 O jogador de quem ataca e o mestre respondem; num NPC, só o mestre.
 Um ataque próprio de uma criatura da mesa que um personagem tem faz a mesma oferta, só de empurrar ou puxar, ao dono da criatura (RN-35).
 Escolhe-se a distância, até a da característica em passos de 1,5 m, ou dispensa-se.

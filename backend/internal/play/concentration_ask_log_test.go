@@ -1,7 +1,6 @@
 package play
 
 import (
-	"slices"
 	"strings"
 	"testing"
 
@@ -66,7 +65,7 @@ func TestTheLogHasALineForAWaitingAskTheMasterCanUndo(t *testing.T) {
 	}
 }
 
-func TestTheAskedLineStaysWithoutUndoOnceTheOwnerAnswers(t *testing.T) {
+func TestTheAnswersLineHasTheUndoAndTheAsksLineNone(t *testing.T) {
 	t.Parallel()
 	a := newCasters(t)
 	e := a.closeFight(t)
@@ -79,8 +78,8 @@ func TestTheAskedLineStaysWithoutUndoOnceTheOwnerAnswers(t *testing.T) {
 		t.Fatalf("ResolveConcentrationSave() error = %v", err)
 	}
 	entries := a.reactionEntries(t, e)
-	if len(entries) != 2 || slices.ContainsFunc(entries, (*playv1.CombatLogEntry).GetUndoable) {
-		t.Errorf("the lines = %v, want the ask and its answer, neither undoable", entries)
+	if len(entries) != 2 || !entries[0].GetUndoable() || entries[1].GetUndoable() {
+		t.Errorf("the lines = %v, want the answer, undoable, then the ask, without", entries)
 	}
 }
 

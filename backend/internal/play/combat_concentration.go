@@ -32,8 +32,8 @@ import (
 // opened it stays applied, and the turn waits for the owner's answer (the app's die,
 // a typed d20 or "Deixar o mestre rolar por mim") or the master's.
 
-// concentrationEnd marks the event of a concentration that ended at 0 hit points or because its
-// caster was incapacitated, which the undo of what caused it takes back with it.
+// concentrationEnd marks the line of a concentration that ended at 0 hit points, or that a change that is taken back ended for
+// another reason (breakConcentration). No such line closes the undo chain: the undo of what caused it gives it back.
 const concentrationEnd = "concentration_end"
 
 // damageLanded is what a damage did to its target, for what follows it.
@@ -119,16 +119,13 @@ func (s *Service) openConcentrationSave(ctx context.Context, c *combatTx, target
 // endConcentrationAtZero ends the concentration of a target the damage took to 0 hit points: it
 // is incapacitated and loses the concentration with no save (SRD, Duration). group names the change
 // that took it there (the pending damage, or the combatant the master adjusted), so that the undo of
-// that change finds this event and takes it back with it; a change with no undo passes "".
+// that change finds this event and takes it back with it; a change that is not taken back passes "".
 func (s *Service) endConcentrationAtZero(ctx context.Context, c *combatTx, target playdb.Combatant, group string) error {
 	ev := actionEvent{Round: c.enc.Round, Secret: target.Hidden, Actor: target.ID, Reaction: &reactionEvent{Kind: concentrationEnd, Group: group}}
-	if err := s.stopConcentrating(ctx, c, target, &ev); err != nil {
-		return err
-	}
-	return insertEvent(ctx, c, eventConditionsSet, &c.actorUserID, nil, ev)
+	return s.endOnItsLine(ctx, c, target, ev)
 }
 
-// endedConcentration is a concentration an action ended by incapacitating its caster, with what went with it.
+// endedConcentration is a concentration an action ended, with what went with it.
 type endedConcentration struct {
 	Combatant string      `json:"combatant"`
 	Spell     string      `json:"spell"`
@@ -188,7 +185,7 @@ func (s *Service) loseToIncapacity(ctx context.Context, c *combatTx, who *playdb
 
 // breakConcentration ends the concentration of a combatant that can hold it no longer, if it has one.
 // own is the event of an action that says the end itself (the master's conditions). With none, the end has its own
-// line, and an action with an undo keeps in its event what ended, for the undo to put back.
+// line, and a change that is taken back keeps in its event what ended, for the undo to put back.
 func (s *Service) breakConcentration(ctx context.Context, c *combatTx, who *playdb.Combatant, own *actionEvent) error {
 	if who.ConcentrationSpell == nil {
 		return nil
@@ -199,15 +196,20 @@ func (s *Service) breakConcentration(ctx context.Context, c *combatTx, who *play
 		return s.stopConcentrating(ctx, c, was, own)
 	}
 	ev := actionEvent{Round: c.enc.Round, Secret: was.Hidden || c.unheard, Actor: was.ID}
-	undoable := slices.Contains(undoableKinds, c.kind)
-	if undoable { // the undo walks past the line, as past the one of 0 hit points
+	if c.takenBack() { // the undo walks past the line, as past the one of 0 hit points
 		ev.Reaction = &reactionEvent{Kind: concentrationEnd}
 	}
+	return s.endOnItsLine(ctx, c, was, ev)
+}
+
+// endOnItsLine ends the concentration of was and writes ev as its line. A change that is taken back keeps the line and what
+// ended, for its event (withEndedEffects).
+func (s *Service) endOnItsLine(ctx context.Context, c *combatTx, was playdb.Combatant, ev actionEvent) error {
 	if err := s.stopConcentrating(ctx, c, was, &ev); err != nil {
 		return err
 	}
 	line, err := insertEventID(ctx, c, eventConditionsSet, &c.actorUserID, nil, ev)
-	if err != nil || !undoable {
+	if err != nil || !c.takenBack() {
 		return err
 	}
 	c.endedLines = append(c.endedLines, line)
@@ -531,15 +533,7 @@ func (s *Service) endIfFailed(ctx context.Context, c *combatTx, reactor playdb.C
 // save: the line of the log says what stopped (written before the save's own event, as a cast's
 // creatures are).
 func (s *Service) loseConcentration(ctx context.Context, c *combatTx, reactor playdb.Combatant) error {
-	// The save the master asked and rolled at once has an undo, so its event keeps what ended (breakConcentration).
-	if c.kind == eventConcentrationSaveAsked {
-		return s.breakConcentration(ctx, c, &reactor, nil)
-	}
-	stop := actionEvent{Round: c.enc.Round, Secret: reactor.Hidden || c.unheard, Actor: reactor.ID}
-	if err := s.stopConcentrating(ctx, c, reactor, &stop); err != nil {
-		return err
-	}
-	return insertEvent(ctx, c, eventConditionsSet, &c.actorUserID, nil, stop)
+	return s.breakConcentration(ctx, c, &reactor, nil)
 }
 
 // rollConcentration checks the way of rolling, takes the save's d20 from the gate and writes what it
@@ -608,7 +602,9 @@ func (s *Service) rollConcentration(
 	if ev.ManeuverSpent, err = s.spendManeuverDice(ctx, c, reactor.CharacterID, extra); err != nil {
 		return false, err
 	}
-	return recordConcentrationRoll(ev, run, gate, save.Bonus, delta, dc, t.concentrationSpell()), nil
+	kept := recordConcentrationRoll(ev, run, gate, save.Bonus, delta, dc, t.concentrationSpell())
+	ev.Res = bardicSpent(gate, reactor)
+	return kept, nil
 }
 
 // concentrationFavor spends the Inspiration the save asked for, over the modes the save has before it.

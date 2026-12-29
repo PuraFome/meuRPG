@@ -13,46 +13,26 @@ import (
 
 // Snapshot scenarios (undoWatch) of three undos whose effect also shows in a later call.
 
-// leftByACastWhoseWallHurtsAnNPCAtOnce is what the undo of TestUndoOfACastWhoseWallHurtsAnNPCAtOnce leaves.
-var leftByACastWhoseWallHurtsAnNPCAtOnce = slices.Concat(
-	deltaOf("+", "ana bia caio master", "", `log R1 EFFECT id=# Pensantus>Ogro key=spell:wall-of-fire effect=COMBAT_LOG_EFFECT_CHANGE_SAVE_FAILED/zone_cast`),
-	deltaOf("+", "ana bia caio master", "combat.combatants[3].", `state=COMBATANT_STATE_HURT`),
-	deltaOf("+", "db", "combatants[#].", `hp_current=34`),
-	deltaOf("+", "db", "pending_damages[#].", `
-		after_steps=<nil> | amount=25 | applied_amount=<nil> | attack_armor_class=<nil> | attack_key=effect | attack_total=<nil>
-		attacker_id=<nil> | awaited_damage_type_key= | cast_id=<nil> | counted_dice=[] | critical=false | critical_max=0
-		critical_max_rule=false | damage_type=damage-type:fire | dice_bonus=0 | dice_count=5 | dice_sides=8
-		effect_source_key=spell:wall-of-fire | encounter_id=# | extra_dice=0 | faces[0]=5 | faces[1]=5 | faces[2]=5 | faces[3]=5
-		faces[4]=5 | figure=<nil> | half=false | healing=false | landed_before=<nil> | part_rolls=[] | parts=[] | physical=false | roll_total=25
-		savage_dice=0 | status=applied | steps=[] | taken=<nil> | target_id=# | trap_point_id=<nil>`),
-	deltaOf("+", "master", "combat.combatants[3].", `hitPointsCurrent=34`),
-	deltaOf("-", "ana bia caio master", "combat.combatants[3].", `state=COMBATANT_STATE_UNHURT`),
-	deltaOf("-", "db", "combatants[#].", `hp_current=59`),
-	deltaOf("-", "master", "combat.combatants[3].", `hitPointsCurrent=59`),
-)
-
 // The master lays a Wall of Fire with the ogre standing where it burns, and the ogre takes the
-// damage at once. The undo of the cast takes the wall away and leaves the damage, with its line.
+// damage at once. The undo of the cast takes the wall away, with the damage and its line.
 func TestUndoOfACastWhoseWallHurtsAnNPCAtOnce(t *testing.T) {
 	t.Parallel()
 	c := wallCave(t)
 	c.wallFight(t)
 	w := newUndoWatch(t, c.armed)
 	before := hitPointsOf(t, c.armed, "Ogro")
-	var after int32
 
-	w.run(t, "a Wall of Fire laid on an NPC", leftByACastWhoseWallHurtsAnNPCAtOnce, func() {
+	w.run(t, "a Wall of Fire laid on an NPC", nil, func() {
 		c.h.roller.queue(5, 5, 5, 5, 5, 5) // the ogre's Dexterity save, then 5d8
 		if _, err := c.castArea(t, c.master, "Pensantus", wallOfFireKey, slotOfLevel(4), at(7, 8), nil, northWall(playv1.WallSide_WALL_SIDE_LEFT)); err != nil {
 			t.Fatalf("CastSpell() as the master error = %v", err)
 		}
-		after = hitPointsOf(t, c.armed, "Ogro")
-		if after >= before {
+		if after := hitPointsOf(t, c.armed, "Ogro"); after >= before {
 			t.Fatalf("the ogre has %d hit points after the cast, want fewer than %d", after, before)
 		}
 	})
-	if got := hitPointsOf(t, c.armed, "Ogro"); got != after {
-		t.Errorf("the ogre's hit points after the undo = %d, want the %d the wall left", got, after)
+	if got := hitPointsOf(t, c.armed, "Ogro"); got != before {
+		t.Errorf("the ogre's hit points after the undo = %d, want %d", got, before)
 	}
 }
 

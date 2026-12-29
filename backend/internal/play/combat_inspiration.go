@@ -34,6 +34,19 @@ type bonusUse struct {
 	ExpiresRound int32
 }
 
+// bardicSpent is the die a settled roll used, nil for none: the log shows it and the undo gives it back to who held it.
+func bardicSpent(gate gateResult, who playdb.Combatant) *resourceEvent {
+	b := gate.Bonus
+	if b == nil {
+		return nil
+	}
+	res := &resourceEvent{Kind: resBardicUse, Sides: b.Sides, Face: b.Face, FromID: deref(who.InspirationFrom), ExpiresRound: derefInt32(who.InspirationExpiresRound)}
+	if u := gate.Used; u != nil { // the die was spent by an earlier answer: the row kept who gave it
+		res.FromID, res.ExpiresRound = u.From, u.ExpiresRound
+	}
+	return res
+}
+
 // d20Sides is the d20 the held roll was made with.
 const d20Sides = 20
 

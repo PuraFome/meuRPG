@@ -195,12 +195,8 @@ func (s *Service) takeBackTeleport(ctx context.Context, c *combatTx, run *undoRu
 		return nil
 	}
 	at := slices.IndexFunc(recent, func(e playdb.ListRecentSessionEventsRow) bool { return e.ID == last.ID })
-	undone := map[string]bool{}
 	for _, older := range recent[at+1:] {
-		if older.Kind == eventActionUndone {
-			markUndone(undone, older.Payload)
-		}
-		if older.Kind != eventCombatantDismounted || undone[older.ID] {
+		if older.Kind != eventCombatantDismounted {
 			continue
 		}
 		pe, err := readEvent(older.Payload)
@@ -236,7 +232,9 @@ func (f *castFlow) fireTrapOnLanding(ctx context.Context, made actionEvent) (any
 	f.c.warn = rulewarn.Collector{} // the rules are on the cast's own event: the trap's line has none
 	f.out.hook = th
 	f.out.made.Trap = own.Trap
-	return f.out.made, nil
+	firing := f.out.made
+	firing.HidBefore = nil // the undo of the cast gives the hiding back, not the firing's
+	return firing, nil
 }
 
 // castTeleportBack puts the caster back where it stood before a teleport.

@@ -387,7 +387,8 @@ It is offered after the result, a new link of the chain (`held_indomitable.go`).
   - A Lucky reroll that came before is not listed once Indomitable rolls the d20 again, since the new roll replaces the one Lucky made.
 - **Log and undo.** The event keeps `actionEvent.Indomitable` and the result lists a `Reroll` with source `feature:indomitable-1-use`.
   The log reads "Indomitável: 4 → 15" for the owner and the master (RN-10). The undo of a death save gives the use back (`spendResourceBack`).
-  The effect save and the concentration save are not undoable events (they are not in `undoableKinds`), so the use they spent is not given back.
+  The undo of a concentration save gives it back too.
+  The effect save is not an undoable event (it is not in `undoableKinds`), so the use it spent is not given back.
 - **Refusals.** While the question waits, the character's other rolls are refused with `INDOMITABLE_PENDING`.
   The master answers after the player's first 10 seconds, as for Lucky.
 - **Columns** of `inspiration_holds` (migration 00290): `indomitable_ask`, `indomitable_failed`, `indomitable_answer_key`, `indomitable_from`, `indomitable_to`, `die_answer_key`, `die_used`.
@@ -488,7 +489,8 @@ The damage dice are not a held roll: the app rolls them again by itself ([Attack
   The rule is kept on the row (limit, resource, cost, source), so the answer reads nothing from the sheet.
 - **Log and undo.** The roll lists the reroll as Lucky's is listed, with the rule's feature as `source_key`.
   The event of a weapon attack or a cast keeps the uses, and undoing it gives them back.
-  The scene check, the group check and the saves have no undo.
+  The undo of a concentration save gives them back too.
+  The scene check, the group check and the other saves have no undo.
 - **Refusals.** While the question waits, the character's other rolls are refused with `REROLL_PENDING`.
 - **Columns** of `inspiration_holds` ([Play data](../../data/play.md)): `reroll_ask`, `reroll_index`, `reroll_at_most`, `reroll_resource`, `reroll_cost`, `reroll_source`, `reroll_answer_key`, `reroll_from`, `reroll_to`.
   The cleanup of orphan holds keeps a hold with `reroll_ask` set, since a question outside a combat has no die.

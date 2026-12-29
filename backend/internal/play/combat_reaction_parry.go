@@ -116,6 +116,7 @@ func (s *Service) passParry(ctx context.Context, c *combatTx, w playdb.ReactionW
 	}
 	got.result = &playv1.ReactionResult{Kind: playv1.ReactionKind_REACTION_KIND_PARRY, ByMaster: c.master}
 	c.characterID = &reactor.CharacterID
+	got.kind = eventReactionDeclined
 	return nil
 }
 

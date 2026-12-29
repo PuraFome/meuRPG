@@ -81,22 +81,25 @@ func (s *Service) spentCombatState(ctx context.Context, c *combatTx, d effectDie
 
 // endSpentState ends a state of a combat the roll spent, in that combat.
 func (s *Service) endSpentState(ctx context.Context, c *combatTx, st playdb.CombatantState) error {
-	enc, err := c.q.GetEncounterByID(ctx, st.EncounterID)
-	if err != nil {
-		return fmt.Errorf("find the combat of the effect: %w", err)
+	cc := c // in the change's own combat, what ends goes to the change's event, for its undo
+	if st.EncounterID != c.enc.ID {
+		enc, err := c.q.GetEncounterByID(ctx, st.EncounterID)
+		if err != nil {
+			return fmt.Errorf("find the combat of the effect: %w", err)
+		}
+		other := *c
+		other.enc, cc = enc, &other
 	}
-	cc := *c
-	cc.enc = enc
-	cs, err := listCombatants(ctx, &cc)
+	cs, err := listCombatants(ctx, cc)
 	if err != nil {
 		return err
 	}
-	stopped, err := s.stopHeldConcentration(ctx, &cc, cs, st)
+	stopped, err := s.stopHeldConcentration(ctx, cc, cs, st)
 	if err != nil {
 		return err
 	}
 	if !stopped {
-		if err := s.endEffectRows(ctx, &cc, cs, []playdb.CombatantState{st}, endUsed); err != nil {
+		if err := s.endEffectRows(ctx, cc, cs, []playdb.CombatantState{st}, endUsed); err != nil {
 			return err
 		}
 	}

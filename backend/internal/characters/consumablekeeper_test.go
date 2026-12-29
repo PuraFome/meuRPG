@@ -18,7 +18,7 @@ func (et *editorTable) useUp(t *testing.T, characterID, entryID string) (*charac
 	var removed *charactersv1.SheetMagicItem
 	err := et.inTx(t, func(tx pgx.Tx) error {
 		var err error
-		removed, err = et.h.svc.RemoveConsumable(t.Context(), tx, et.campaign, characterID, entryID)
+		removed, _, err = et.h.svc.RemoveConsumable(t.Context(), tx, et.campaign, characterID, entryID)
 		return err
 	})
 	return removed, err

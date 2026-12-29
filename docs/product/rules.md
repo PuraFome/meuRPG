@@ -213,6 +213,12 @@ The master can also correct hit points, temporary hit points, spell slots (and p
   Every other consumable, a scroll for one, is spent and logged with no turn and no action.
   Its answer shows its text for the table to apply, and the master rules on its time.
   A spell scroll is not cast.
+  The master's "Desfazer última ação" takes back a use made in a running combat: the unit goes back to its place on the sheet it came from, also when it was given away, and the action, the hit points, the death saves and the effect go back, a replaced effect too.
+  A scroll, an oil or a text-only item gives back the unit (and the action, when it is a potion).
+  The unit is not added again when the sheet holds an entry with the same id and key; a copy put back by hand under a new id does not count, so the sheet then holds both.
+  It comes back attuned as it was.
+  A character deleted since the use gets nothing on a sheet, and the rest goes back.
+  A use outside a combat, or in a combat that has not begun, has no undo.
 - **Ammunition (SRD 5.1, "Weapons": the ammunition property).**
   Arrows, bolts, sling bullets and blowgun needles are counted on the sheet, one number for each kind.
   The owner sets the count while the sheet is open to editing, and the master at any time.
@@ -248,6 +254,21 @@ The master can also correct hit points, temporary hit points, spell slots (and p
   Both spend the action and a use.
 - **Spells and resources.** A spell spends its slot (or pact slot) when it is cast, and a resend does not spend twice. A healing spell heals at once, up to the maximum, and raises whoever was at 0. Class and race uses (Second Wind, Action Surge, Rage...) are counted too. A resource without a limit shows "ilimitado".
 - **The master's "Desfazer última ação"** undoes the last action; each undo is itself recorded.
+  Marking cover, hiding or showing a creature and "Ajustar" on a character do not close "Desfazer": it takes back the earlier action and leaves what the master changed.
+  If the "Ajustar" changed hit points that the action also changed, "Desfazer" is refused.
+  It is also refused when the master adjusted, after the action, a character it involves, even if the adjustment is about something else: the master goes on by hand.
+  An "Ajustar" that ends the effects of a concentration closes "Desfazer".
+  "Deixar passar" on Shield, Parry or Hellish Rebuke, and the master's "Sem reação" on a hit, is a step of its own, answered by the player or by the master for them: the first "Desfazer" opens the question again, and the second takes back the attack or the damage that came before.
+  When passing lets a waiting action go on (a spell, an attack, a test or a damage roll), and on a fall or a dismount, there is nothing to undo.
+  The master's "Sem reação" on an attack roll is the exception: "Desfazer" takes back the attack it let go on.
+  With "Sempre", a spell whose cast waited for the master's "Sem reação" is not taken back: after the check on its hit, only the first "Desfazer" is offered.
+  A used Hellish Rebuke is undone in two steps when the aggressor's saving throw is the master's: the first "Desfazer" removes the fire and the save waits again; the second gives back what the cast spent and the reaction, and the question returns to its start.
+  When the app rolls the save at once, one "Desfazer" takes back all of it.
+  After a use of Counterspell or Cutting Words, "Desfazer" offers nothing older.
+  The answer about Legendary Resistance on a spell that waited for it is not a step: "Desfazer" passes over it.
+  The answer to a concentration save, rolled or "Manter", is a step of its own: "Desfazer" opens the question again, and the next one undoes the change before the answer, which is what asked the save when nothing came between.
+  It gives back what a failure ended and what the roll spent: the Inspiration, the Bardic Inspiration die, Indomitable, a maneuver die, a reroll with uses, Legendary Resistance and Resistance's die.
+  When the answer to a save, "Deixar passar" or a used reaction passes a turn that was waiting for a saving throw, there is nothing to undo.
 
 **Rests** (SRD 5.1, "Resting").
 The master takes a short or a long rest for the table, after a confirmation that lists what comes back for each character.
@@ -1884,7 +1905,9 @@ These SRD 5.1 traits change the numbers of a combat (Half-Orc, Halfling, Monk, R
     It also comes on every save when dice of an effect (Bless, Bane, a maneuver) are added after the roll.
   - **Who answers** is the same as Lucky: the roller's player, and the master after 10 seconds.
   - **Undo.** Undoing a death save gives the use back.
-    The effect save and the concentration save cannot be undone, so their use stays spent.
+    Undoing the answer to a concentration save gives the use back too.
+    An effect save has no undo of its own, so its use stays spent.
+    The answer to an area's save goes back with the action that asked it, and the use comes back.
   - **Not covered:** a saving throw rolled inside someone else's action (a spell's, a trap's, a hit rider's, a Hellish Rebuke's) is never held, so it does not ask.
     An NPC and the master's own creatures never ask.
 - **Stroke of Luck (rogue 20).**
@@ -1958,7 +1981,7 @@ A spell the master wrote for the table can keep its area the same way ([RN-23](#
   The master's undo of the movement takes the damage that waits away with its line.
   A damage already rolled or applied is undone first, then the movement.
 - **Speed and terrain.** A creature Spirit Guardians catches moves at half speed for that turn. Web, Grease, Entangle and Spike Growth are difficult terrain: a square of them costs double to walk. A flyer pays for Web, which fills the air, and not for the other three, which cover the ground.
-- **How a zone ends, and its line.** The log has a line for each way: the caster lost the concentration, began another concentration spell (the line says the zone ended with the old spell), the time passed, or the master ended it. The master ends a zone with "Encerrar zona"; he alone may, for a concentration that ended outside the app. A hidden caster's lines are the master's. The master's undo of the cast takes the zone away with the concentration; what a zone did afterwards is not undone as an action. What a zone did at the cast (Grease, Entangle) is undone with it, including the fall or the restraint a player's answer gave afterwards; the log keeps the lines of the saves.
+- **How a zone ends, and its line.** The log has a line for each way: the caster lost the concentration, began another concentration spell (the line says the zone ended with the old spell), the time passed, or the master ended it. The master ends a zone with "Encerrar zona"; he alone may, for a concentration that ended outside the app. A hidden caster's lines are the master's. The master's undo of the cast takes the zone away with the concentration. What a zone did afterwards goes back with the action that caused it. What a zone did at the cast (Grease, Entangle) is undone with it, including the fall or the restraint a player's answer gave afterwards. The lines of the saves leave the log with it.
 - **What a player reads of a zone.** A player reads the name, the shape, the squares, "Concentração de <caster>" and who stands in it (of those they see) for any zone whose caster they see. The save, the DC, the dice, the damage, the notes and the time are the master's and the caster's own player's: another player reads none of them. The question of the save is the one exception: the player whose creature rolls it reads its DC when the table shows the DC of a save (RN-24).
 - **Who is spared.** Spirit Guardians leaves the caster and the caster's allies alone: the spell lets the caster name creatures it does not affect, and the table uses the usual choice. Moonbeam, Cloudkill, Web, Grease, Entangle, Stinking Cloud, Spike Growth and Wall of Fire catch everyone, the caster and the caster's allies included.
 - **How it ends.** With the concentration (another concentration spell, 0 hit points, the master ending it) and with its time, counted to the start of the caster's turn: 1 minute is 10 rounds (Moonbeam), 10 minutes 100 (Spirit Guardians, Cloudkill), 1 hour 600 (Web). Grease has no concentration and ends only with its time, 1 minute (10 rounds); Entangle holds 1 minute of concentration. Fog Cloud holds 1 hour (600 rounds), Darkness 10 minutes (100), Stinking Cloud 1 minute (10), Silence 10 minutes (100), Spike Growth 10 minutes (100) and Wall of Fire 1 minute (10), all by concentration. The master's undo of the cast takes the zone away with the concentration. His undo of what ended the concentration brings the area back where it stood, and it does not catch again whom it had caught that turn; a saving throw it was asking when it ended is not asked again.
@@ -2057,7 +2080,7 @@ It is not the card above, and its rule differs:
 - **What players read.** Nothing: the reminder, the text and the reason are the master's alone.
 
 How it is built: [Attacks and damage](../architecture/play/attacks-and-damage.md#a-creatures-actions-and-riders).
-**A feature's push or pull.** A feature of a sheet (Repelling Blast, or one of the table) may offer to push or pull the creature it hit, once the damage has landed, beside any other offer of that hit. The master can undo the answer: the creature is back and the offer is open again. The exception is a move into an area on the map (RN-37) that asks a saving throw, or that an area follows: the answer is not undone, and the master puts the creature back with a forced move. An area that asks no saving throw (Spike Growth) goes back with the push: its damage is undone together with it, and a damage already rolled is undone first. The master discards an area's damage that still waits. One already applied (a non-player creature's, rolled with its save) has no undo of its own once its line has closed the undo chain: the master gives the hit points back by hand. An offer of a non-player creature that the master dismisses is told to no player. An offer whose creature left the fight (a dismissed summon) goes with it. A feature may also offer a lasting effect: the master can undo the answer, which takes the effect off, brings back the one it replaced and opens the offer again while the turn goes on.
+**A feature's push or pull.** A feature of a sheet (Repelling Blast, or one of the table) may offer to push or pull the creature it hit, once the damage has landed, beside any other offer of that hit. The master can undo the answer: the creature is back and the offer is open again. What an area on the map (RN-37) did because of the movement goes back with it. The exception is an answer that takes along the area that follows the creature, when that area catches nobody: it is not undone, and the master puts the creature back with a forced move. An offer of a non-player creature that the master dismisses is told to no player. An offer whose creature left the fight (a dismissed summon) goes with it. A feature may also offer a lasting effect: the master can undo the answer, which takes the effect off, brings back the one it replaced and opens the offer again while the turn goes on.
 The attacker's player and the master answer it; for an NPC, the master alone.
 An own attack of a table creature that a character has makes the same offer, of a push or a pull only, to the creature's owner (RN-35).
 They choose how far, up to the feature's length in steps of 5 ft, or decline.

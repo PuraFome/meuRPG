@@ -1213,10 +1213,16 @@ type CombatServiceClient interface {
 	AdjustCombatantHitPoints(context.Context, *connect.Request[v1.AdjustCombatantHitPointsRequest]) (*connect.Response[v1.AdjustCombatantHitPointsResponse], error)
 	// UndoLastAction takes back the last action, one step ("Desfazer"): an
 	// attack roll, a damage roll, an applied or discarded damage, a standard or
-	// feature action, a spell cast, a reaction used or declined, a death save,
-	// the conditions or the concentration marked, an NPC's hit point change, or
-	// the entry of a player's character into a running fight and the initiative
-	// rolled there. It restores the hit points, the vitals (spell slots, class resources,
+	// feature action, a spell cast, a death save, a concentration save asked or
+	// answered, the conditions or the concentration marked, an NPC's hit point
+	// change, a move, a mount or a dismount, a trap triggered in the combat, a
+	// Shield, Parry, Slow Fall or Hellish Rebuke used, a Shield, Parry, Hellish
+	// Rebuke or feature's question let pass, an opportunity offer turned down, a
+	// use of a consumable in a running combat, or the entry of a player's
+	// character into a running fight and the initiative rolled there. A used
+	// Hellish Rebuke whose saving throw is the master's takes two steps: the save,
+	// then the cast. After a used Counterspell or Cutting Words nothing older is
+	// taken back. It restores the hit points, the vitals (spell slots, class resources,
 	// hit points), the economy, the Escudo bonus, the concentration, the death
 	// save counts, the defeated flag and the pending damage exactly as they
 	// were, and writes a compensating event: the history keeps both. The undone
@@ -1229,13 +1235,18 @@ type CombatServiceClient interface {
 	// sees as the last action (ListCombatLog.undoable_event_id): if another is
 	// the last now, the call changes nothing and fails with `aborted`, so two
 	// masters never undo two things. Only the very last change of the session
-	// can be undone: any later event (a turn passing, a move, a correction of
-	// the vitals) leaves nothing to undo (NOTHING_TO_UNDO).
+	// can be undone: a later event that is no action (a turn passing) leaves nothing
+	// to undo (NOTHING_TO_UNDO).
+	// A cover marked, a creature hidden or shown by the master and a correction
+	// of a character's vitals do not: the undo passes over them. The undo of a
+	// move gives back the cover of the square it goes back to.
 	//
 	// An undo writes back the hit points, temporary hit points, Wild Shape pool and defeat the
 	// action changed only if each of them still holds what the action left. If something
 	// else changed one since, the whole undo is refused and nothing is written. It writes
 	// none of these for a combatant the action did not change.
+	// It is refused too when the master corrected, after the action, a character the
+	// action's stored events name.
 	//
 	// Errors:
 	//   - `not_found`: the combat is not this campaign's.
@@ -1931,8 +1942,8 @@ type CombatServiceClient interface {
 	// applied to a player's character is DAMAGE_RESOLVED: the master corrects the vitals.
 	//
 	// The take-out cannot be undone by UndoLastAction (it is no undoable action, and ends the
-	// chain, as a correction of the hit points does); the roll that follows it can, and puts
-	// the damage back to AWAITING_ROLL with the part still out.
+	// chain); the roll that follows it can, and puts the damage back to AWAITING_ROLL with the
+	// part still out.
 	//
 	// Errors:
 	//   - `not_found`: no such pending damage or part.
@@ -3832,10 +3843,16 @@ type CombatServiceHandler interface {
 	AdjustCombatantHitPoints(context.Context, *connect.Request[v1.AdjustCombatantHitPointsRequest]) (*connect.Response[v1.AdjustCombatantHitPointsResponse], error)
 	// UndoLastAction takes back the last action, one step ("Desfazer"): an
 	// attack roll, a damage roll, an applied or discarded damage, a standard or
-	// feature action, a spell cast, a reaction used or declined, a death save,
-	// the conditions or the concentration marked, an NPC's hit point change, or
-	// the entry of a player's character into a running fight and the initiative
-	// rolled there. It restores the hit points, the vitals (spell slots, class resources,
+	// feature action, a spell cast, a death save, a concentration save asked or
+	// answered, the conditions or the concentration marked, an NPC's hit point
+	// change, a move, a mount or a dismount, a trap triggered in the combat, a
+	// Shield, Parry, Slow Fall or Hellish Rebuke used, a Shield, Parry, Hellish
+	// Rebuke or feature's question let pass, an opportunity offer turned down, a
+	// use of a consumable in a running combat, or the entry of a player's
+	// character into a running fight and the initiative rolled there. A used
+	// Hellish Rebuke whose saving throw is the master's takes two steps: the save,
+	// then the cast. After a used Counterspell or Cutting Words nothing older is
+	// taken back. It restores the hit points, the vitals (spell slots, class resources,
 	// hit points), the economy, the Escudo bonus, the concentration, the death
 	// save counts, the defeated flag and the pending damage exactly as they
 	// were, and writes a compensating event: the history keeps both. The undone
@@ -3848,13 +3865,18 @@ type CombatServiceHandler interface {
 	// sees as the last action (ListCombatLog.undoable_event_id): if another is
 	// the last now, the call changes nothing and fails with `aborted`, so two
 	// masters never undo two things. Only the very last change of the session
-	// can be undone: any later event (a turn passing, a move, a correction of
-	// the vitals) leaves nothing to undo (NOTHING_TO_UNDO).
+	// can be undone: a later event that is no action (a turn passing) leaves nothing
+	// to undo (NOTHING_TO_UNDO).
+	// A cover marked, a creature hidden or shown by the master and a correction
+	// of a character's vitals do not: the undo passes over them. The undo of a
+	// move gives back the cover of the square it goes back to.
 	//
 	// An undo writes back the hit points, temporary hit points, Wild Shape pool and defeat the
 	// action changed only if each of them still holds what the action left. If something
 	// else changed one since, the whole undo is refused and nothing is written. It writes
 	// none of these for a combatant the action did not change.
+	// It is refused too when the master corrected, after the action, a character the
+	// action's stored events name.
 	//
 	// Errors:
 	//   - `not_found`: the combat is not this campaign's.
@@ -4550,8 +4572,8 @@ type CombatServiceHandler interface {
 	// applied to a player's character is DAMAGE_RESOLVED: the master corrects the vitals.
 	//
 	// The take-out cannot be undone by UndoLastAction (it is no undoable action, and ends the
-	// chain, as a correction of the hit points does); the roll that follows it can, and puts
-	// the damage back to AWAITING_ROLL with the part still out.
+	// chain); the roll that follows it can, and puts the damage back to AWAITING_ROLL with the
+	// part still out.
 	//
 	// Errors:
 	//   - `not_found`: no such pending damage or part.

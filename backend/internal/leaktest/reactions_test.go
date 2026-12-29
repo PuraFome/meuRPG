@@ -2,8 +2,11 @@ package leaktest
 
 import (
 	"bytes"
+	"slices"
 	"strings"
 	"testing"
+
+	"google.golang.org/protobuf/proto"
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -265,6 +268,119 @@ func TestHellishRebukeNeverGivesThePlayerTheAggressorsModifier(t *testing.T) {
 			t.Errorf("Caio: %s", f)
 		}
 	}
+}
+
+// An NPC's Hellish Rebuke against a player's character that sees it, and the undo of it, tell a player who does not see
+// the caster nothing. The aggressor's save is rolled at once, so one press takes the answer back. The caster is first out of
+// Ana's sight only; then the master hides it while the question waits (a player cannot attack a hidden creature), and
+// neither player reads more than before.
+func TestAHiddenCastersRebukeAndItsUndoTellAnotherPlayerNothing(t *testing.T) {
+	t.Run("out of Ana's sight", func(t *testing.T) { rebukeAndItsUndo(t, false) })
+	t.Run("hidden by the master", func(t *testing.T) { rebukeAndItsUndo(t, true) })
+}
+
+// rebukersQuestion has Toren hurt an NPC tiefling, which leaves its Hellish Rebuke's question open: the world, the
+// combat, the NPC's combatant and the window.
+func rebukersQuestion(t *testing.T) (*world, *playv1.Encounter, *playv1.Combatant, *playv1.ReactionWindow) {
+	t.Helper()
+	w := newWorld(t)
+	ctx := t.Context()
+	m := w.master
+	sheet := w.fullSheet("class:fighter", "race:tiefling", 9)
+	tiefling := must(m.characters.CreateCharacter(ctx, rq(&charactersv1.CreateCharacterRequest{
+		CampaignId: w.campaign, Kind: charactersv1.CharacterKind_CHARACTER_KIND_BOSS, Name: w.secrets.marker("rebuker-name", w.caio), Sheet: sheet,
+	}))).GetCharacter()
+	hidden := false
+	w.scriptD20(ownFace)
+	e := must(m.combat.AddCombatants(ctx, rq(&playv1.AddCombatantsRequest{
+		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), IdempotencyKey: newKey(), Participants: []*playv1.Participant{{CharacterId: tiefling.GetId(), Hidden: &hidden}},
+	}))).GetEncounter()
+	dagger := w.fullSheet("class:wizard", "race:human", 1)
+	dagger.GetFull().WeaponKeys = []string{"equipment:dagger"}
+	must(m.characters.UpdateCharacter(ctx, rq(&charactersv1.UpdateCharacterRequest{
+		CampaignId: w.campaign, CharacterId: w.toren.GetId(), Revision: w.toren.GetRevision(), Name: w.toren.GetName(), Sheet: dagger,
+	})))
+	toren, devil := w.combatant(w.toren), w.combatantOf(e, tiefling.GetId())
+	w.secrets.id("rebuker-combatant", devil.GetId(), w.caio)
+	w.requireOwnTotal(devil.GetId())
+	w.placeForced(m, e.GetId(), placement{toren.GetId(), 12, 14}, placement{devil.GetId(), 13, 14})
+	w.passTurnsTo(toren.GetId())
+	hit := must(m.combat.RollAttack(ctx, rq(&playv1.RollAttackRequest{
+		CampaignId: w.campaign, EncounterId: e.GetId(), AttackerId: toren.GetId(), AttackKey: "equipment:dagger", TargetId: devil.GetId(),
+		IdempotencyKey: newKey(), Roll: &playv1.RollAttackRequest_D20Face{D20Face: 19},
+	})))
+	pending := hit.GetPendingDamage().GetId()
+	if pending == "" {
+		t.Fatalf("Toren's attack = %v, want a hit", hit.GetRoll())
+	}
+	must(m.combat.RollDamage(ctx, rq(&playv1.RollDamageRequest{CampaignId: w.campaign, EncounterId: e.GetId(), PendingDamageId: pending, IdempotencyKey: newKey(), Roll: &playv1.RollDamageRequest_RollInApp{RollInApp: true}})))
+	window := windowOfKind(m, w, playv1.ReactionKind_REACTION_KIND_HELLISH_REBUKE)
+	if window == nil {
+		t.Fatal("the tiefling has no Hellish Rebuke window after being hurt")
+	}
+	return w, e, devil, window
+}
+
+// rebukeAndItsUndo answers the question and takes the answer back, reading what the players read at each step.
+func rebukeAndItsUndo(t *testing.T, hide bool) {
+	t.Helper()
+	w, e, devil, window := rebukersQuestion(t)
+	ctx, m := t.Context(), w.master
+	readers := []*person{w.ana}
+	if hide {
+		readers = append(readers, w.caio)
+		must(m.combat.SetCombatantHidden(ctx, rq(&playv1.SetCombatantHiddenRequest{CampaignId: w.campaign, EncounterId: e.GetId(), CombatantId: devil.GetId(), IdempotencyKey: newKey(), Hidden: true})))
+	}
+	w.secrets.add(&canary{needle: "Repreensão Infernal", kind: "reaction-name"})
+	w.secrets.add(&canary{needle: "spell:hellish-rebuke", kind: "reaction-spell"})
+	w.secrets.add(&canary{needle: window.GetId(), kind: "reaction-window-id"})
+	before := map[*person][]*playv1.CombatLogRound{}
+	for _, p := range readers {
+		before[p] = w.logRounds(t, p, e.GetId())
+	}
+	check := func(when string) {
+		t.Helper()
+		for _, p := range readers {
+			w.wantNothingBeyond(t, p, when, e.GetId(), before[p], hide)
+		}
+	}
+	answer := must(m.combat.AnswerReaction(ctx, rq(&playv1.AnswerReactionRequest{
+		CampaignId: w.campaign, EncounterId: e.GetId(), WindowId: window.GetId(), Answer: playv1.ReactionChoice_REACTION_CHOICE_USE, UseRacial: true, IdempotencyKey: newKey(),
+	})))
+	if answer.GetResult().GetHellishRebuke().GetSave() == nil {
+		t.Fatalf("the result = %v, want the save rolled at once", answer.GetResult())
+	}
+	check("after the Rebuke")
+	w.undoLast(e.GetId())
+	check("after its undo")
+	needles := []string{"Repreensão Infernal", "spell:hellish-rebuke", window.GetId()}
+	if hide {
+		needles = append(needles, devil.GetId(), devil.GetLabel())
+	}
+	requireClean(t, "the table screen", "the screen after the undo", jsonOf(w.tableScreenOfTheCombat(t)), needles)
+	if windowOfKind(m, w, playv1.ReactionKind_REACTION_KIND_HELLISH_REBUKE) == nil {
+		t.Error("the master reads no window after the undo, want the question asked again")
+	}
+}
+
+// wantNothingBeyond fails when the person's reads hold a canary, or, with sameLog, when the log is not the one in before.
+func (w *world) wantNothingBeyond(t *testing.T, p *person, when, encounterID string, before []*playv1.CombatLogRound, sameLog bool) {
+	t.Helper()
+	for _, r := range w.reads(p) {
+		for _, f := range w.inspect(p, r, nil) {
+			t.Errorf("%s, %s: %s", when, p.name, f)
+		}
+	}
+	same := func(a, b *playv1.CombatLogRound) bool { return proto.Equal(a, b) }
+	if sameLog && !slices.EqualFunc(w.logRounds(t, p, encounterID), before, same) {
+		t.Errorf("%s, %s: the log is not what it was before the answer", when, p.name)
+	}
+}
+
+// logRounds are the rounds of the combat log as the person reads them.
+func (w *world) logRounds(t *testing.T, p *person, encounterID string) []*playv1.CombatLogRound {
+	t.Helper()
+	return must(p.combat.ListCombatLog(t.Context(), rq(&playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: encounterID}))).GetRounds()
 }
 
 // windowOfKind is the first window of the kind that the person reads in the combat.

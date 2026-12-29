@@ -14,6 +14,19 @@ type Undo[HP any] struct {
 	Effects  []string `json:"effects,omitempty"`
 	Pendings []string `json:"pending_ids,omitempty"`
 	Windows  []string `json:"window_ids,omitempty"`
+	// Left are the hit points it left, for who it has hit points to put back.
+	Left map[string]HP `json:"left,omitempty"`
+	// Marked are the marks an action's catches wrote, which moved no area of their own, and Answered the question this
+	// is the answer to.
+	Marked   []Mark `json:"marked,omitempty"`
+	Answered string `json:"answered,omitempty"`
+}
+
+// Mark is the turn an area caught a creature on.
+type Mark struct {
+	Zone string `json:"zone_id"`
+	Who  string `json:"who"`
+	Turn string `json:"turn"`
 }
 
 // Economy is the action and the bonus action of a creature.
@@ -33,7 +46,7 @@ type Creature[HP any] struct {
 // Changed is the undo of a move from the place: of each creature, what it had before and has no longer. A creature
 // that is gone after the move has nothing to put back.
 func Changed[HP any](place Place, before, after []Creature[HP], same func(a, b HP) bool) *Undo[HP] {
-	u := &Undo[HP]{Place: place, HP: map[string]HP{}, Conditions: map[string][]string{}, Economy: map[string]Economy{}}
+	u := &Undo[HP]{Place: place, HP: map[string]HP{}, Left: map[string]HP{}, Conditions: map[string][]string{}, Economy: map[string]Economy{}}
 	for _, was := range before {
 		at := slices.IndexFunc(after, func(c Creature[HP]) bool { return c.ID == was.ID })
 		if at < 0 {
@@ -41,7 +54,7 @@ func Changed[HP any](place Place, before, after []Creature[HP], same func(a, b H
 		}
 		now := after[at]
 		if was.HP != nil && now.HP != nil && !same(*was.HP, *now.HP) {
-			u.HP[was.ID] = *was.HP
+			u.HP[was.ID], u.Left[was.ID] = *was.HP, *now.HP
 		}
 		if !slices.Equal(was.Conditions, now.Conditions) {
 			u.Conditions[was.ID] = append([]string{}, was.Conditions...)

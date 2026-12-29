@@ -323,10 +323,11 @@ export abstract class CombatViewDerivedDirective extends CombatViewStateDirectiv
     }
     return e && this.isMaster() ? revealWhy(e) : '';
   });
-  /** The master's last action is a move: the log's undoable entry says so ("Desfazer o movimento"). */
-  protected readonly canUndoMove = computed(
-    () => this.log.undoable()?.kind === CombatLogKind.MOVED,
-  );
+  /** The master's last action is a move itself ("Desfazer o movimento"): a move's line may offer the undo of a later event. */
+  protected readonly canUndoMove = computed(() => {
+    const line = this.log.undoable();
+    return line?.kind === CombatLogKind.MOVED && line.id === this.log.undoableId();
+  });
   protected readonly turnSide = computed(() => this.subject()?.side ?? CombatantSide.UNSPECIFIED);
   protected readonly turnLabel = computed(() =>
     this.isMaster() ? (this.subject()?.label ?? '') : '',

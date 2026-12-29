@@ -237,15 +237,13 @@ type combatTx struct {
 	// sculpted are the creatures the caster's Sculpt Spells spares in the casting in
 	// progress (nil without it).
 	sculpted map[string]bool
-	// actorUserID is who makes the change, for the events a change writes besides
-	// its own (the creatures it summons or dismisses).
+	// actorUserID is who makes the change, for the events it writes besides its own (the creatures it summons or dismisses).
 	actorUserID      string
 	conditionsBefore // as the change found them (combat_condition_write.go)
 	// svc is the service the change runs in, for what a turn starting does (ending a
 	// familiar's sight); nil in the few places that make a combatTx outside write.
 	svc *Service
-	// told are the vitals of the characters whose Wild Shape form or familiar sight
-	// ended: write tells the streams and the fog after the commit (MR-036).
+	// told are the vitals of characters whose Wild Shape or familiar sight ended: write tells streams and fog after the commit (MR-036).
 	told []*playv1.CharacterVitals
 	// released are who reads what the concentrations (stopConcentrating) and areas (releaseFrom) that
 	// ended changed, and everyone when an asked save waits (askConcentrationWrite).
@@ -258,6 +256,8 @@ type combatTx struct {
 	setupUsers    []string // else who was
 	// endedAir is, for an undo, where the combatants were whose form ended inside the action taken back.
 	endedAir map[string]bool
+	// from is what closeBefore takes from: nothing ended yet, but in a replayed action, what the answers ended before it.
+	from endedMark
 	// zonesMoved says the change put, moved or took away a spell zone that changes what is seen (a cloud, a
 	// darkness): write tells the fog after the commit.
 	zonesMoved bool
@@ -281,7 +281,7 @@ type combatTx struct {
 	// keeps them for the undo (insertEventID).
 	unseated []unseat
 	// areaTouched says an area asked a creature of the change for a save or slowed it, or followed one to another square
-	// (a feature's answer that did any of these is not undone).
+	// (a feature's answer that did any of these and keeps no catch is not undone).
 	areaTouched bool
 	// stamped is the last event insertEvent stamped with who could see it, and
 	// lines every one of them: a change can write several lines (a dropped damage
@@ -304,7 +304,7 @@ type combatTx struct {
 	endedLines    []string
 	followUps     []effectRef
 	followUpLines []string
-	// endedConcentrations are the concentrations the change ended, by incapacitating their casters (loseToIncapacity)
+	// endedConcentrations are the concentrations the change ended, on a line of their own (endOnItsLine)
 	// or by leaving their casting with nobody (releaseEmptyConcentration), kept in its event with the effects.
 	endedConcentrations []endedConcentration
 	leftWindows         []string // the questions closed because their creature left the area (releaseLeavers)
@@ -325,6 +325,7 @@ type combatTx struct {
 	// zoneOut are the lines of the areas spells keep on the map (a creature caught, an area that moved or
 	// ended): written after the change's own event, so the log reads the move and then what it brought.
 	zoneOut []zoneLine
+	caught  *zoneMoveShot // taken before the areas did anything, until the change's event keeps the difference
 	// hash is the request hash kept with the event that carries the change's key.
 	hash *string
 	pass *passPlan // the server's own pass of a wait, nil for a person's call (reaction_pass.go)
@@ -799,7 +800,10 @@ func (r *changeRun) record(ctx context.Context, c *combatTx, w combatWrite, payl
 	if payload, err = sayDropped(ctx, c, c.kind, payload); err != nil {
 		return err
 	}
-	if err := insertEvent(ctx, c, c.kind, &w.m.UserID, &w.key, c.keepRules(withEndedEffects(c, payload, 0))); err != nil {
+	if payload, err = keepCaught(ctx, c, payload); err != nil {
+		return err
+	}
+	if err := insertEvent(ctx, c, c.kind, &w.m.UserID, &w.key, c.keepRules(withEndedEffects(c, payload))); err != nil {
 		return err
 	}
 	r.last = c.stamped
@@ -816,11 +820,6 @@ func (c *combatTx) endedMark() endedMark {
 	}
 }
 
-// takeSince cuts a list at the mark: what came after it, and the list without that.
-func takeSince[S ~[]E, E any](list S, mark int) (since, before S) {
-	return list[mark:], slices.Clip(list[:mark])
-}
-
 // setFellAside gives a replayed action an empty list of who fell, so that its lines and its event name its own falls alone
 // (takeFall empties the list), and of who dropped to 0 (sayDropped). restore puts the ones of before back, then those the
 // replay left unsaid.
@@ -830,29 +829,28 @@ func (c *combatTx) setFellAside() (restore func()) {
 	return func() { c.fell, c.dropped = append(before, c.fell...), append(dropped, c.dropped...) }
 }
 
-// takeEnded puts in a replayed action's event what the replay ended and the windows it made hold, for the undo of that
-// action, and takes them out of the change, so that the answer's event does not put them back a second time. A kind with
-// no undo leaves them, but for who fell prone where the replay's event is a line of the log: that line names them.
+// takeEnded puts in an event what the change ended since the mark and the windows it made hold, for the undo of that event, and
+// takes them out of the change, so that a later event does not put them back a second time. An event that is not taken back
+// leaves them, but for who fell prone where it is a line of the log: that line names them.
 func (c *combatTx) takeEnded(m endedMark, ev actionEvent) any {
-	if !slices.Contains(undoableKinds, c.kind) {
+	if !c.takenBack() {
 		if ownLine(c.kind) || (ev.Reaction != nil && ev.Reaction.Used) {
 			ev.Fell, c.fell = c.fell, nil
 		}
 		return ev
 	}
-	ev.Restore, c.endedEffects = append(ev.Restore, c.endedEffects[m.effects:]...), slices.Clip(c.endedEffects[:m.effects])
-	ev.EndedLines, c.endedLines = takeSince(c.endedLines, m.lines)
-	ev.FollowUps, c.followUps = takeSince(c.followUps, m.followUps)
-	ev.FollowUpLines, c.followUpLines = takeSince(c.followUpLines, m.followUpLines)
-	ev.TempCleared, c.tempCleared = takeSince(c.tempCleared, m.temp)
-	ev.EndedConcentrations, c.endedConcentrations = takeSince(c.endedConcentrations, m.concentrations)
-	ev.EndedZones, c.endedZones = takeSince(c.endedZones, m.zones)
-	ev.EndedHolds, c.endedHolds = takeSince(c.endedHolds, m.grapples)
+	moveSince(&ev.Restore, &c.endedEffects, m.effects)
+	moveSince(&ev.EndedLines, &c.endedLines, m.lines)
+	moveSince(&ev.FollowUps, &c.followUps, m.followUps)
+	moveSince(&ev.FollowUpLines, &c.followUpLines, m.followUpLines)
+	moveSince(&ev.TempCleared, &c.tempCleared, m.temp)
+	moveSince(&ev.EndedConcentrations, &c.endedConcentrations, m.concentrations)
+	moveSince(&ev.EndedZones, &c.endedZones, m.zones)
+	moveSince(&ev.EndedHolds, &c.endedHolds, m.grapples)
+	moveSince(&ev.ClosedWindows, &c.leftWindows, m.windows)
+	moveSince(&ev.MadeHold, &c.madeHold, m.holds)
+	moveSince(&ev.Relabeled, &c.relabeled, m.relabels)
 	ev.Fell, c.fell = c.fell, nil
-	closed, kept := takeSince(c.leftWindows, m.windows)
-	ev.ClosedWindows, c.leftWindows = append(ev.ClosedWindows, closed...), kept
-	ev.MadeHold, c.madeHold = takeSince(c.madeHold, m.holds)
-	ev.Relabeled, c.relabeled = takeSince(c.relabeled, m.relabels)
 	return ev
 }
 
@@ -949,6 +947,7 @@ func insertEventID(ctx context.Context, c *combatTx, kind string, actor, key *st
 		if ev.Beside != nil && !slices.Contains(besideKinds, kind) { // the reading asks for these kinds alone
 			return "", fmt.Errorf("an event of kind %s cannot say who stands beside whom", kind)
 		}
+		ev.ByZoneMove = ev.ByZoneMove || c.kind == eventLastingSaved && c.caught != nil // a line the answer wrote goes back with it
 		var err error
 		ev = c.nameCheckCut(c.keepUnseated(c.takeFall(kind, ev)))
 		if ev, err = c.stampLine(ctx, kind, ev); err != nil { // who could see it, on a fog map
