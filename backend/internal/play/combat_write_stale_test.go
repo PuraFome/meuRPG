@@ -8,9 +8,12 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
 
+	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
+	maplink "github.com/PuraFome/meuRPG/backend/internal/maps/link"
 )
 
 // A write whose sight went stale reads it again for as long as its bound lasts, not a fixed number of times (#1899). These tests
@@ -128,5 +131,51 @@ func TestAStaleSettlingIsReadAgainBySettlingSight(t *testing.T) {
 	}
 	if got := reads.Load(); got != 2 {
 		t.Errorf("the combat was read %d times, want 2", got)
+	}
+}
+
+// changingMapFog changes the session's map after each of the first n reads of what the players see of it.
+type changingMapFog struct {
+	FogSource
+	change func()
+	left   atomic.Int32
+}
+
+func (f *changingMapFog) CombatSight(context.Context, pgx.Tx, string, string) (maplink.CombatSight, error) {
+	if f.left.Add(-1) >= 0 {
+		f.change()
+	}
+	return nil, nil
+}
+
+// An NPC's check reads the session's map again as a combat's write does its sight, and gives up with the same refusal.
+func TestAnNPCsCheckGoesInOnceTheMapStopsChanging(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		changes int32
+		bound   time.Duration
+		want    connect.Code
+	}{
+		"five changes":   {5, time.Minute, 0},
+		"it never stops": {1 << 30, 50 * time.Millisecond, connect.CodeAborted},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			n := newNpcTable(t, charactersv1.CuttingWordsAsk_CUTTING_WORDS_ASK_NEVER)
+			maps := []string{n.mapWith(t, gridColumns), n.mapWith(t, gridColumns)}
+			at := 0
+			fog := &changingMapFog{FogSource: n.h.svc.fog, change: func() {
+				if _, err := n.h.pool.Exec(t.Context(), `UPDATE game_sessions SET current_map_id = $2 WHERE campaign_id = $1 AND ended_at IS NULL`, n.campaignID, maps[at%2]); err != nil {
+					t.Errorf("change the map: %v", err)
+				}
+				at++
+			}}
+			fog.left.Store(tc.changes)
+			n.h.svc.fog, n.h.svc.staleFor = fog, tc.bound
+			_, err := n.roll(t, 12, true)
+			if (tc.want == 0 && err != nil) || (tc.want != 0 && connect.CodeOf(err) != tc.want) {
+				t.Errorf("RollNpcCheck() = %v, want code %v", err, tc.want)
+			}
+		})
 	}
 }
