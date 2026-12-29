@@ -23,7 +23,7 @@ import {
   ContestSkill,
   ContestTargetReason,
 } from '../../../../../gen/meurpg/play/v1/contest_types_pb';
-import { RollAnimator, showOfCheck } from '../../../../shared/roll-overlay/roll-animator';
+import { showOfCheck } from '../../../../shared/roll-overlay/roll-animator';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
@@ -45,6 +45,7 @@ import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { injectSheet, openSheet } from '../../../../shared/sheet/sheet-host';
 import { combatSubject, RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
+import { FightSheets } from '../../../../shared/sheet/fight-sheets';
 
 /** What the page hands the sheet of an NPC's grapple or shove. */
 export interface NpcGrappleData {
@@ -229,7 +230,7 @@ export function openNpcGrappleSheet(
 export class NpcGrappleSheet {
   private readonly api = inject(ContestClient);
   private readonly combat = inject(CombatClient);
-  private readonly animator = inject(RollAnimator);
+  private readonly animator = inject(FightSheets).rollDice();
   private readonly sheet = injectSheet<NpcGrappleData, NpcGrappleResult>();
   protected readonly data = this.sheet.data;
   protected readonly inSheet = this.sheet.inSheet;

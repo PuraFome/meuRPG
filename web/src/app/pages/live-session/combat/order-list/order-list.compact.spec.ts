@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { CombatantKind, CoverDegree } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
+import { MasterHides } from '../contest-master/master-hides';
 import { OrderList } from './order-list';
 
 const rows = [
@@ -235,5 +236,28 @@ describe('OrderList compact rows (C1-02, Main)', () => {
     head('Brisa').click();
     fixture.detectChanges();
     expect(plain(el.querySelector('.row__conc'))).toContain('Concentração: Fogo das Fadas');
+  });
+
+  it('wraps the line of a surprised row whole, hidden or not, and no other line (#1901)', () => {
+    TestBed.overrideProvider(MasterHides, {
+      useValue: { isSurprised: (id: string) => id === 'g1' || id === 'cul' },
+    });
+    const { el } = setup();
+    const lines = Array.from(el.querySelectorAll('li.row .row__sub'));
+    expect(lines.map((n) => n.textContent!.includes('Surpreso'))).toEqual([true, false, true]);
+    expect(lines.map((n) => n.classList.contains('row__sub--wait'))).toEqual([true, false, true]);
+  });
+
+  it('marks the surprised in the folded strip', () => {
+    TestBed.overrideProvider(MasterHides, {
+      useValue: { isSurprised: (id: string) => id === 'pen' },
+    });
+    const { fixture, el } = setup(rows, { foldable: true });
+    el.querySelector<HTMLButtonElement>('[aria-label="Recolher a ordem de iniciativa"]')!.click();
+    fixture.detectChanges();
+    const marks = Array.from(el.querySelectorAll('.strip__token'), (t) =>
+      Array.from(t.querySelectorAll('mat-icon'), (i) => i.textContent!.trim()).includes('bolt'),
+    );
+    expect(marks).toEqual([false, true, false]);
   });
 });

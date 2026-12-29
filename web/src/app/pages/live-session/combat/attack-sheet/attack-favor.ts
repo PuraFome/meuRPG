@@ -8,7 +8,7 @@ import {
 } from '../../../../core/play/favor-spend';
 import { FavorState } from '../../../../core/play/favor-state';
 import type { AttackMode } from './attack-mode';
-import type { AttackSheetData } from './attack-sheet-types';
+import type { AttackState } from './attack-state';
 import type { ModeRequests } from './mode-requests';
 
 /**
@@ -18,7 +18,7 @@ import type { ModeRequests } from './mode-requests';
  * context, by the sheet's field.
  */
 export function attackFavor(
-  data: AttackSheetData,
+  { data, sent }: AttackState,
   mode: () => AttackMode,
   modes: () => ModeRequests,
 ): FavorSpend {
@@ -31,5 +31,6 @@ export function attackFavor(
     byMaster: () => !!data.master,
     circumstances: () => circumstancesOfSources(mode().suggested(), mode().sources()),
     sheetReason: () => (modes().request() ? FAVOR_MODE_ASKED : ''),
+    sent,
   });
 }

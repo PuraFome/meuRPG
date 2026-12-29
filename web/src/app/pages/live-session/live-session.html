@@ -50,6 +50,8 @@
     <button matButton="filled" type="button" class="retry" (click)="retry()">Tentar de novo</button>
   }
   @case ('live') {
+    <!-- The sign-in ended mid-game: said here, once; over a phone's full-screen chat it is said inside the chat. -->
+    <app-signed-out-notice class="signed-out" [show]="noticeOnTop()" [typedLine]="typedLine()" (enter)="signIn()" />
     @if (state.session(); as s) {
       @if (!state.isMaster()) {
         <!-- The question of a bard whose Cutting Words may cut an NPC's check outside a combat (591): over the board or a puzzle. -->
@@ -592,6 +594,7 @@
           [class.split__chat--full]="slot.chatOpen()"
           [class.split__chat--away]="slot.phone() && !slot.chatOpen()"
         >
+          <app-signed-out-notice [show]="noticeInChat()" [typedLine]="typedLine()" (enter)="signIn()" />
           @if (railed() && board.chatTab()) {
             <!-- On a tablet the conversation is the board's "Conversa" tab. -->
           } @else if (railed() && !slot.phone()) {

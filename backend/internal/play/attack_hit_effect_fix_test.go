@@ -143,17 +143,20 @@ func TestTheMastersCheckReleasedPutsTheHitsEffect(t *testing.T) {
 	a.wantEffects(t, e, "after both checks", "Goblin", rayOfFrost, 1)
 }
 
-// An attack that went on through AnswerReaction cannot be undone, so no undo has to give back the row it replaced.
-func TestAHitAnsweredThroughAnswerReactionClosesTheUndoChain(t *testing.T) {
+// A Shield passed through AnswerReaction is undone as one passed through DeclineReaction: the effect the hit replaced
+// comes back and the hit waits again.
+func TestTheUndoOfAPassedAnswerGivesBackTheEffectTheHitReplaced(t *testing.T) {
 	t.Parallel()
 	a, e := beamMageFight(t)
+	speed := a.speedOf(t, "Mago")
 	a.mustAttack(t, a.ana, e, "Pensantus", rayOfFrost, "Mago", d20(9))
 	a.mustAnswer(t, a.master, e, a.shieldWindow(t).GetId(), passAnswer)
 	a.anotherAction(t)
 	a.mustAttack(t, a.ana, e, "Pensantus", rayOfFrost, "Mago", d20(9))
-	attack := lastUndoable(t, a)
 	a.mustAnswer(t, a.master, e, a.shieldWindow(t).GetId(), passAnswer)
-	wantChainClosed(t, a, attack)
+	a.undoLast(t, e)
+	a.wantSlowed(t, e, "after the undo of the second pass", "Mago", 1, speed-10)
+	a.shieldWindow(t)
 }
 
 func TestAnAcidArrowOfAHigherSlotKeepsItsDiceAndDCThroughAPassedShield(t *testing.T) {

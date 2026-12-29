@@ -9,6 +9,7 @@ import { MapTab } from './combat/map-tabs/map-tab';
 import { ImageNews } from './moving/image-news';
 import { MovingView } from './moving/moving-view';
 import { SessionTabs } from './conversation/session-tabs';
+import { SignedOutNotice } from './signed-out-notice/signed-out-notice';
 import { UnreadNotice } from './conversation/unread-notice';
 import { ClueNotice } from './clue-notice/clue-notice';
 import { FreeRollLog } from './free-dice/free-roll-log';
@@ -59,6 +60,7 @@ import { ShownImagePanel } from './shown-image-panel/shown-image-panel';
 
 /** The components and directives the session page's template uses. */
 export const LIVE_SESSION_IMPORTS = [
+  SignedOutNotice,
   RailPanel,
   SessionRail,
   Fold,

@@ -412,16 +412,16 @@ message CombatantEffect {
   bool frenzy = 10;
 }
 
-// ConditionSource says where a condition of a combatant comes from and when it
-// ends: Stunned from a monk's Stunning Strike ends at the end of the monk's next
-// turn (SRD 5.1, Monk). Conditions the master marks by hand have none.
+// ConditionSource says where a condition of a combatant comes from: who frightened
+// it, by a creature's attack or action. Conditions the master marks by hand have
+// none. Nothing writes an end here, so ends_combatant_id and ends_phase are empty.
 message ConditionSource {
   string condition_key = 1;
   string source_id = 2;
   string source_label = 3;
   string ends_combatant_id = 4;
   StatePhase ends_phase = 5;
-  // "Atordoado (Kai) · até o fim da vez de Kai".
+  // "Amedrontado (Múmia)".
   string text_pt = 6;
 }
 

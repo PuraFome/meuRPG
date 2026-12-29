@@ -391,6 +391,23 @@ func TestUndoOfAMoveOverTwoGivesAConcentrationBack(t *testing.T) {
 	}
 }
 
+// An undo that moves no caster leaves an aura where the master put it by hand.
+func TestUndoOfADamageLeavesAnAuraMovedByHandWhereItIs(t *testing.T) {
+	t.Parallel()
+	c := zoneCave(t)
+	e := c.zoneFight(t)
+	c.castSpiritGuardians(t, 3)
+	c.mustMoveBeam(t, c.master, c.oneZone(t, c.master, spiritGuardiansKey).GetId(), 16, 7) // over nobody
+	e = c.passTo(t, e, "Pensantus")
+	hit := c.mustAttack(t, c.ana, e, "Pensantus", fireBolt, "Goblin", d20(19))
+	c.h.roller.queue(1, 1)
+	c.mustDamage(t, c.ana, e, hit.GetPendingDamage().GetId(), inAppDamage)
+	c.undoLast(t)
+	if got := c.oneZone(t, c.master, spiritGuardiansKey).GetOrigin(); got.GetCol() != 16 || got.GetRow() != 7 {
+		t.Errorf("the aura stands on (%d,%d), want (16,7)", got.GetCol(), got.GetRow())
+	}
+}
+
 // A retry of an undone move with the same key is not a second move.
 func TestARetryAfterTheUndoOfAMoveMovesNothing(t *testing.T) {
 	t.Parallel()

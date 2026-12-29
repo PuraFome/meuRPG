@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { CombatantKind } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
+import { MasterHides } from '../contest-master/master-hides';
 import { EndPart } from './end-part';
 import { JointCard } from './joint-card';
 import { JointOthers } from './joint-others';
@@ -42,6 +43,15 @@ describe("JointCard (the master's)", () => {
     expect(buttons.map((b) => b.textContent?.trim())).toEqual(['Encerrar a parte da Brisa']);
     buttons[0].click();
     expect(ended).toEqual(['b']);
+  });
+
+  it('says "Surpreso" by the surprised member, and by no one else (#1901)', () => {
+    TestBed.inject(MasterHides).current.set({ surprised: () => ['b'] } as never);
+    const fixture = TestBed.createComponent(JointCard);
+    fixture.componentRef.setInput('encounter', joint);
+    fixture.detectChanges();
+    const members = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.member'));
+    expect(members.map((m) => m.textContent?.includes('Surpreso'))).toEqual([true, false]);
   });
 
   it("says each member's armor class under a floor", () => {
@@ -149,6 +159,27 @@ describe('JointCard: the part of the member the master acts for', () => {
       expect(ended).toEqual(['p']);
     },
   );
+
+  it('keeps a confirmation made meanwhile when the options show nothing left', () => {
+    const { fixture, el, ended, press } = card('Ainda falta 1 ataque desta ação.');
+    press(end);
+    fixture.componentRef.setInput('actingSettling', true);
+    fixture.detectChanges();
+    press(end, dialog(el)!);
+    fixture.componentRef.setInput('actingStillToMake', '');
+    fixture.componentRef.setInput('actingSettling', false);
+    fixture.detectChanges();
+    expect(ended).toEqual(['p']);
+  });
+
+  it('keeps a tap made meanwhile when the options show nothing left, and asks', () => {
+    const { fixture, el, press } = card('Ainda falta 1 ataque desta ação.', true);
+    press(end);
+    fixture.componentRef.setInput('actingStillToMake', '');
+    fixture.componentRef.setInput('actingSettling', false);
+    fixture.detectChanges();
+    expect(dialog(el)).not.toBeNull();
+  });
 
   it("ends the other member's part at once, as today", () => {
     const { el, ended, press } = card('Ainda falta 1 raio de Rajada Mística.');
@@ -296,4 +327,50 @@ describe('EndPart: the attacks of the action still to make', () => {
       expect(question({ own: spent, attacksLeft: 1, stillToMake })).toBe(`${stillToMake} ${rest}`);
     },
   );
+});
+
+describe('EndPart: a confirmation made while the options are read', () => {
+  function asking() {
+    const fixture = TestBed.createComponent(EndPart);
+    let ended = 0;
+    fixture.componentInstance.endPart.subscribe(() => ended++);
+    fixture.componentRef.setInput('left', 'Ação');
+    fixture.componentRef.setInput('turn', '2:a');
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    el.querySelector('button')!.click();
+    fixture.detectChanges();
+    fixture.componentRef.setInput('settling', true);
+    fixture.detectChanges();
+    const go = () => el.querySelector<HTMLButtonElement>('.btn--go');
+    go()!.click();
+    fixture.detectChanges();
+    const set = (name: string, value: unknown) => {
+      fixture.componentRef.setInput(name, value);
+      fixture.detectChanges();
+    };
+    return { go, set, el, fixture, ended: () => ended };
+  }
+
+  it('ends the part once they are read, saying it waits until then', () => {
+    const t = asking();
+    expect(t.ended()).toBe(0);
+    expect(t.go()!.getAttribute('aria-busy')).toBe('true');
+    t.set('settling', false);
+    expect(t.ended()).toBe(1);
+  });
+
+  it('is taken back by "Voltar"', () => {
+    const t = asking();
+    t.el.querySelector<HTMLButtonElement>('.btn--back')!.click();
+    t.set('settling', false);
+    expect(t.ended()).toBe(0);
+  });
+
+  it('does not outlive the turn it was made in', () => {
+    const t = asking();
+    t.set('turn', '3:a');
+    t.set('settling', false);
+    expect(t.ended()).toBe(0);
+  });
 });

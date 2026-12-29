@@ -50,7 +50,7 @@
       [compact]="true"
       [legend]="false"
       [pick]="r.targeting.mode.marks()"
-      [pickNote]="r.targeting.mode.note()"
+      [pickNote]="r.targeting.mode.mapNote()"
       (pickTap)="r.targeting.mode.tap($event)"
       [ownMovable]="r.myTurn() && !!r.own()?.placed && !r.phone()"
       (tokenDrop)="r.moves.drop($event)"
@@ -61,8 +61,10 @@
           mapFoot
           [own]="me"
           [grappled]="r.contestFacts()?.grappled === true"
+          [surprised]="r.contestFacts()?.surprised === true"
           [locked]="r.waiting()?.title ?? ''"
           [drag]="r.laptop() && !!me.placed"
+          [reading]="r.turn.awaiting()"
         />
       }
     </app-combat-map-card>
@@ -90,7 +92,7 @@
     />
     <app-zones-panel [zones]="r.zoneFlow.views()" />
     @if (r.theatre() && r.own() && !r.ownDown(); as me) {
-      <app-theatre-reaction [used]="r.own()!.reactionUsed" />
+      <app-theatre-reaction [used]="r.own()!.reactionUsed" [surprised]="r.contestFacts()?.surprised === true" />
     }
   </div>
   @if (r.targeting.mode.active() && !r.laptop()) {
@@ -104,6 +106,11 @@
       [busy]="r.busy()"
       [waiting]="r.creatureLocked()"
       [ownerTurn]="r.myTurn() && !r.ownDown() ? r.own() : null"
+      [creatureAttacksLeft]="r.creatureAttacksLeft(ct)"
+      [creatureSettling]="r.creatureOptions.settling()"
+      [creatureUnread]="r.creatureOptions.unread().has(ct.members[0].id)"
+      [unread]="r.turn.unread()"
+      [turn]="r.turnKey()"
       [attacksLeft]="r.attacksLeft()"
       [stillToMake]="r.stillToMake()"
       [settling]="r.turn.settling()"
@@ -122,6 +129,8 @@
       [attacksLeft]="r.attacksLeft()"
       [stillToMake]="r.stillToMake()"
       [optionsSettling]="r.turn.settling()"
+      [optionsUnread]="r.turn.unread()"
+      [turn]="r.turnKey()"
       [busy]="r.busy()"
       [waiting]="r.waiting()?.title ?? ''"
       [surprised]="r.contestFacts()?.surprised === true"

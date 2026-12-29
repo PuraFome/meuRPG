@@ -59,6 +59,7 @@ export type CharacterBlockedReason =
   | 'dice_forced_in_app'
   | 'creature_in_combat'
   | 'creature_limit'
+  | 'summon_live_limit'
   | 'hit_points_average_only'
   | 'table_content_stays'
   | 'attunement_limit'

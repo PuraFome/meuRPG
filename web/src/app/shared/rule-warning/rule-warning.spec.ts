@@ -17,6 +17,7 @@ import { describeConnectError } from '../../core/connect/connect-errors';
 import { MasterWarning } from './master-warning';
 import { openRuleWarning, ruleWarningData } from './rule-warning-sheet';
 import { warningError } from './rule-warning-testing';
+import { FightSheets } from '../sheet/fight-sheets';
 import { nextTurn } from '../../../test-settle';
 
 function dialogText(): string {
@@ -74,6 +75,22 @@ describe('the master warning', () => {
       { subtitle: '', picked: 4 },
     );
     expect(one[0].lines).toEqual([{ left: '4 escolhidos', right: 'no máximo 3' }]);
+  });
+
+  it('asks nothing when the warning arrives after the fight it was sent in is over (#2012)', async () => {
+    const fights = TestBed.inject(FightSheets);
+    fights.show('fight-1');
+    const sent = TestBed.inject(MasterWarning).send(
+      () => subject,
+      'late',
+      () => {
+        fights.show('fight-2');
+        return Promise.reject(spell);
+      },
+    );
+
+    await expect(sent).resolves.toBe(RULE_CANCELLED);
+    expect(dialogText()).toBe('');
   });
 
   it('draws an alert dialog with the list, the focus on "Cancelar", and Esc answering no', async () => {

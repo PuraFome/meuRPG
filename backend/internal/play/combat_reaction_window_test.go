@@ -405,16 +405,24 @@ func concentratingHitOn(t *testing.T, a *armed, damage int) (*armed, *playv1.Enc
 	t.Helper()
 	e := a.castersFightNPCFirst(t)
 	a.concentrate(t, "Pensantus", webSpell)
+	a.blowOnPensantus(t, e, damage)
+	return a, e
+}
+
+// blowOnPensantus is the Capitão's hit on Pensantus for the damage rolled, applied, with his Escudo let go if he has one.
+func (a *armed) blowOnPensantus(t *testing.T, e *playv1.Encounter, damage int) {
+	t.Helper()
 	hit := a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", d20(9))
-	if _, err := a.declineReaction(t, a.ana, e, hit.GetPendingDamage().GetId()); err != nil {
-		t.Fatalf("DeclineReaction() error = %v", err)
+	if a.windowOf(t, a.ana, shieldKind) != nil {
+		if _, err := a.declineReaction(t, a.ana, e, hit.GetPendingDamage().GetId()); err != nil {
+			t.Fatalf("DeclineReaction() error = %v", err)
+		}
 	}
 	a.h.roller.queue(damage)
 	a.mustDamage(t, a.master, e, hit.GetPendingDamage().GetId(), inAppDamage)
 	if _, err := a.settle(t, a.master, e, hit.GetPendingDamage().GetId(), true); err != nil {
 		t.Fatalf("ApplyPendingDamage() error = %v", err)
 	}
-	return a, e
 }
 
 // TestADamageOnAConcentratingCharacterAsksItsOwnerForTheSave: the damage the master applies

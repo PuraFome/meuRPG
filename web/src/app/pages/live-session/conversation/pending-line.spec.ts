@@ -1,13 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 
 import { PendingLine } from './pending-line';
-import type { PendingSend } from '../../../core/conversation/conversation-state';
+import type { ComposerForm, PendingSend } from '../../../core/conversation/conversation-state';
 import type { SendSessionMessageRequest } from '../../../../gen/meurpg/play/v1/session_messages_pb';
 
 function pending(status: PendingSend['status'], error = ''): PendingSend {
   return {
     key: 'k1',
     request: {} as SendSessionMessageRequest,
+    form: {} as ComposerForm,
     text: 'Eu vou até a porta dos fundos.',
     status,
     error,

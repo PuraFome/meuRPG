@@ -19,6 +19,7 @@ import {
   type PendingDamage,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
 import type { MineTab } from '../../../core/combat/mine';
+import { focusOpenTab } from './area-turn-notice/area-turn-notice';
 import { CombatItems } from './combat-items';
 import { FeatureRiderFlow } from './hit-rider/feature-rider-flow';
 import { focusAfterRider, focusLost } from './hit-rider/rider-focus';
@@ -52,6 +53,19 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
       () => {
         if (focusLost(document)) {
           focusAfterRider(document);
+        }
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** "Entendi" on what an area did: its button leaves with it, and the focus goes into the open tab. */
+  protected dismissArea(): void {
+    this.notices.dismissArea();
+    afterNextRender(
+      () => {
+        if (focusLost(document)) {
+          focusOpenTab(this.host.nativeElement);
         }
       },
       { injector: this.injector },
@@ -283,6 +297,7 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     // What the children do through the view: each entry calls the view's method with the arguments the template has always passed.
     answerReveal: (a: RevealAnswer) => this.answerReveal(a),
     focusOrder: () => this.focusOrder(),
+    dismissArea: () => this.dismissArea(),
     undoMove: () => this.undoMove(),
     answerRider: (pick: RiderPick) => this.answerRider(pick),
     featureRiders: this.featureRiders,
@@ -296,6 +311,7 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     creatureAction: (id: string, key: string) => this.creatureAction(id, key),
     useTextAction: (id: string, key: string) => this.useTextAction(id, key),
     creatureAttacked: (id: string) => this.creatureAttacked(id),
+    creatureAttacksLeft: (tab: MineTab) => this.creatureAttacksLeft(tab),
     standUp: () => this.standUp(),
     standUpCreature: (id: string) => this.standUp(id),
     openAttack: (key: string) => this.openAttack(key),

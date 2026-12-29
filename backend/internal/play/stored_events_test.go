@@ -128,8 +128,9 @@ type vitalsEvent struct {
 
 // extraShapes are the files of a kind that the same writer type writes in a second way.
 var extraShapes = map[string][]storedShape{
-	"lasting_effect_added": {storedShapeOf[charEffectEvent]("today-character.json")}, // out of a combat: lasting_effects_charadd.go
-	"lasting_effect_ended": {storedShapeOf[gameTimeEvent]("today-character.json")},   // out of a combat: lasting_effects_chars.go
+	"consumable_used":      {storedShapeOf[consumableCombatEvent]("today-combat.json")}, // in a running combat
+	"lasting_effect_added": {storedShapeOf[charEffectEvent]("today-character.json")},    // out of a combat: lasting_effects_charadd.go
+	"lasting_effect_ended": {storedShapeOf[gameTimeEvent]("today-character.json")},      // out of a combat: lasting_effects_chars.go
 	"favor_granted":        {storedShapeOf[favorGrantedCombatEvent]("today-combat.json")},
 	"favor_passed":         {storedShapeOf[favorPassedCombatEvent]("today-combat.json")},
 	"favor_pass_refused":   {storedShapeOf[favorPassCombatEvent]("today-combat.json")},

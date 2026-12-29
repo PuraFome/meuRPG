@@ -70,6 +70,8 @@ export class RollPicker {
   >(null);
   /** What the buttons are called when the way is a damage roll. */
   readonly appLabel = input('Rolar no app');
+  /** Words the typed form's submit button says in place of "Confirmar" and its number (why it is off for now). */
+  readonly submitWords = input('');
   /** The button that opens the typed field. */
   readonly typeLabel = input('Digitar o resultado');
   /** The master's NPC card has no filled button of its own ("Próximo turno" owns it). */

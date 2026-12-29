@@ -1,7 +1,11 @@
-import type { Combatant, Encounter } from '../../../../gen/meurpg/play/v1/combat_pb';
+import { create } from '@bufbuild/protobuf';
+import {
+  type Combatant,
+  type Encounter,
+  GetTurnOptionsResponseSchema,
+} from '../../../../gen/meurpg/play/v1/combat_pb';
 import { wallUnderDoor } from '../../../core/maps/door-paint';
 import type { DoorSquare } from '../../../core/maps/layers';
-import { resourceFlow } from '../../../core/resources/resource-actions';
 import { openFamiliarEyes } from '../../../shared/familiar-eyes/familiar-eyes-sheet';
 import { openSheet } from '../../../shared/sheet/sheet-host';
 import { openSpellDetails } from '../../../shared/spell-details/open-spell-details';
@@ -10,7 +14,7 @@ import { spellDetailsFromGen } from '../../../shared/spell-details/spell-details
 import { openWildShape } from '../../../shared/wild-shape/wild-shape-sheet';
 import { type DoorSheetData, openDoorSheet } from '../door-sheet/door-sheet';
 import { openTrapSearch } from '../traps/trap-search-sheet/trap-search-sheet';
-import { ActionEconomy } from '../../../../gen/meurpg/rules/v1/rules_pb';
+import { ActionEconomy, TurnOptionsSchema } from '../../../../gen/meurpg/rules/v1/rules_pb';
 import {
   TableActionSheet,
   type TableActionSheetData,
@@ -30,9 +34,14 @@ import { needsSheet, resourceOf, usedNote } from '../../../core/combat/feature-u
 import { readySpeed } from '../../../core/combat/ready';
 import { readyChoices } from '../../../core/combat/ready-choices';
 import { ActionKey } from '../../../core/connect/idempotency';
-import { openBardicInspiration, openFlexibleCasting, openLayOnHands } from './resource-sheets';
+import { openResource, type ResourceFlow } from './resource-sheets';
 import { SpendSheet, type SpendSheetData } from './theatre/spend-sheet';
-import type { CombatSheetsContext } from './combat-sheets-context';
+import {
+  type CombatSheetsContext,
+  liveOptionsOf,
+  readingOptionsOf,
+  sameFight,
+} from './combat-sheets-context';
 import { combatSubject, RULE_CANCELLED } from '../../../core/combat/rule-warning';
 import { MasterWarning } from '../../../shared/rule-warning/master-warning';
 import { inject } from '@angular/core';
@@ -240,13 +249,16 @@ export class ActionSheets {
     option: ActionOption,
   ): Observable<UseFeatureSheetResult | undefined> {
     const key = option.action?.key ?? '';
+    const options = liveOptionsOf(this.ctx, own.id, false);
     const data: UseFeatureSheetData = {
       campaignId: this.ctx.campaignId(),
       encounterId: e.id,
       combatantId: own.id,
       userLabel: own.label,
       option,
-      targets: this.ctx.options()?.featureTargets.find((t) => t.actionKey === key)?.targets ?? [],
+      current: () => options()?.options?.featureActions.find((a) => a.action?.key === key),
+      targets: () => options()?.featureTargets.find((t) => t.actionKey === key)?.targets ?? [],
+      reading: readingOptionsOf(this.ctx, own.id, false),
       resource: resourceOf(option, this.ctx.ownVitals()?.resources),
       master: this.ctx.isMaster(),
       state: this.ctx.state(),
@@ -277,6 +289,7 @@ export class ActionSheets {
     // The sheet opens after the reads, so a second tap before they end would open a second one.
     this.readyOpening = true;
     const campaignId = this.ctx.campaignId();
+    const same = sameFight(this.ctx);
     let choices: Awaited<ReturnType<typeof readyChoices>>;
     try {
       choices = await readyChoices(options.options.spells, {
@@ -291,16 +304,22 @@ export class ActionSheets {
     } finally {
       this.readyOpening = false;
     }
+    if (!same()) {
+      return;
+    }
+    const live = liveOptionsOf(this.ctx, own.id, false);
+    const now = () => live() ?? create(GetTurnOptionsResponseSchema);
     const data: ReadySheetData = {
       campaignId: this.ctx.campaignId(),
       encounterId: e.id,
       combatantId: own.id,
       ownerLabel: own.label,
-      options: options.options,
+      options: () => now().options ?? create(TurnOptionsSchema),
+      reading: readingOptionsOf(this.ctx, own.id, false),
       summaries: new Map(),
       choices,
       theatre: this.ctx.theatre(),
-      ...readySpeed(own.speedFt, options),
+      speedFt: () => readySpeed(own.speedFt, now()),
       concentrating: own.concentrationSpell ? own.concentrationSpellNamePt : '',
       combatants: e.combatants,
       state: this.ctx.state(),
@@ -377,39 +396,9 @@ export class ActionSheets {
     ).subscribe();
   }
 
-  /** The dialog of a class resource (Cura pelas Mãos, Conjuração Flexível, Inspiração de Bardo): `TakeAction` refuses
-   * these actions, `ResourceService` runs them. */
-  resource(
-    flow: NonNullable<ReturnType<typeof resourceFlow>>,
-    key: string,
-    actorId: string,
-    encounterId: string,
-  ): void {
-    const base = {
-      campaignId: this.ctx.campaignId(),
-      encounterId,
-      actorId,
-      vitals: this.ctx.ownVitals,
-      state: this.ctx.state(),
-    };
-    const targets =
-      this.ctx.options()?.resourceTargets.find((t) => t.actionKey === key)?.targets ?? [];
-    switch (flow) {
-      case 'lay-on-hands':
-        openLayOnHands(this.ctx.dialog, this.ctx.bottomSheet, { ...base, targets }).subscribe();
-        break;
-      case 'bardic-give':
-        openBardicInspiration(this.ctx.dialog, this.ctx.bottomSheet, {
-          ...base,
-          targets,
-        }).subscribe();
-        break;
-      default:
-        openFlexibleCasting(this.ctx.dialog, this.ctx.bottomSheet, {
-          ...base,
-          direction: flow === 'flexible-create' ? 'create' : 'convert',
-        }).subscribe();
-    }
+  /** The dialog of a class resource: `TakeAction` refuses these actions, `ResourceService` runs them. */
+  resource(flow: ResourceFlow, key: string, actorId: string, encounterId: string): void {
+    openResource(this.ctx, flow, key, actorId, encounterId);
   }
 
   /** "Ver pelos olhos do Nanquim": the question first; the stream brings the band, the action spent and the blind line. */

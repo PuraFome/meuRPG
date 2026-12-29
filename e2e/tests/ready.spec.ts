@@ -74,10 +74,10 @@ test('um jogador prepara um ataque, lê o cartão e desiste dele na própria vez
 
 /**
  * A spell is held with its slot (boards 582-02): the sheet lists the spells of 1 action with the level, writes the reason in the card of the
- * others (Escudo Arcano is a reaction), warns that the held spell is the concentration, and the card marks it. The server's refusal, when the
- * action was spent meanwhile, is written in the red band of the sheet with what was typed kept.
+ * others (Escudo Arcano is a reaction), warns that the held spell is the concentration, and the card marks it. When the action is spent
+ * meanwhile, the sheet follows the options (#1774): the spell goes with its reason, nothing can be prepared, and what was typed is kept.
  */
-test('um jogador prepara uma magia com o espaço e o servidor recusa quando a ação já foi usada', { tag: ['@RN-31', '@RN-22'] }, async ({ browser }) => {
+test('um jogador prepara uma magia com o espaço e a folha diz quando a ação já foi usada', { tag: ['@RN-31', '@RN-22'] }, async ({ browser }) => {
   test.setTimeout(240_000);
   const master = await newSignedInContext(browser, 'Mestre Teste', { viewport: { width: 1280, height: 900 } });
   const player = await newSignedInContext(browser, 'Jogador Teste', { viewport: { width: 1280, height: 900 } });
@@ -118,10 +118,12 @@ test('um jogador prepara uma magia com o espaço e o servidor recusa quando a a�
     const go = sheet.getByRole('button', { name: 'Preparar Enfeitiçar Pessoa' });
     await expect(go).toBeEnabled();
 
-    // The action is spent meanwhile: the server refuses, the sheet says why and keeps what was typed.
+    // The action is spent meanwhile: the spell is no longer offered, the sheet says why and keeps what was typed.
     await waitForEncounterRevision(p, await combatRPC(m, 'TakeAction', { campaignId, encounterId: begun.id, combatantId: begun.combatants.find((c) => c.label === 'Pensantus')!.id, actionKey: 'standard:dodge' }));
-    await go.click();
-    await expect(sheet.getByRole('alert')).toContainText('Sua ação já foi usada neste turno.');
+    await expect(sheet.getByText('O que você escolheu não pode mais ser preparado: ação já usada.')).toBeVisible();
+    await expect(charm).toContainText('Ação já usada');
+    await expect(go).toHaveCount(0);
+    await expect(sheet.getByRole('button', { name: 'Preparar', exact: true })).toBeDisabled();
     await expect(field).toHaveValue('Se o goblin sair da sombra do pilar');
     await expect(sheet).toBeVisible();
     await sheet.getByRole('button', { name: 'Cancelar' }).click();

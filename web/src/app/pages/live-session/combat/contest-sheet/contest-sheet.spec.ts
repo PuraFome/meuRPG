@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { create } from '@bufbuild/protobuf';
@@ -110,7 +111,8 @@ describe('ContestSheet', () => {
       encounterId: 'enc',
       initiatorId: 't',
       purpose: ContestPurpose.GRAPPLE,
-      attack: grappleOption(),
+      attack: () => grappleOption(),
+      reading: () => '',
       diceMode: DiceMode.PLAYERS_CHOOSE,
       preference: DicePreference.APP,
       state,
@@ -191,7 +193,7 @@ describe('ContestSheet', () => {
           }),
         ],
       });
-      const { el } = setup({ attack: out });
+      const { el } = setup({ attack: () => out });
       expect(el.querySelectorAll('input[type="radio"]')).toHaveLength(1);
     });
 
@@ -255,7 +257,7 @@ describe('ContestSheet', () => {
           ],
         }),
       });
-      const s = setup({ attack: poisoned });
+      const s = setup({ attack: () => poisoned });
       await s.mark();
       s.button('Rolar a disputa')!.click();
       await s.settle();
@@ -314,10 +316,11 @@ describe('ContestSheet', () => {
 
     it('says "Esperando Brisa" for a player, with no footnote about the master', async () => {
       const { el, button, settle, text, data } = setup({
-        attack: create(ContestAttackOptionSchema, {
-          ...grappleOption(),
-          targets: [target('b', CreatureSize.MEDIUM)],
-        }),
+        attack: () =>
+          create(ContestAttackOptionSchema, {
+            ...grappleOption(),
+            targets: [target('b', CreatureSize.MEDIUM)],
+          }),
       });
       await (async () => {
         el.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
@@ -346,7 +349,7 @@ describe('ContestSheet', () => {
         ...grappleOption(),
         rollOption: create(CheckOptionSchema, { modifier: 5, mode: RollModeKind.ADVANTAGE }),
       });
-      const { el, button, mark, settle } = setup({ attack: adv });
+      const { el, button, mark, settle } = setup({ attack: () => adv });
       await mark();
       button('Rolar a disputa')!.click();
       await settle();
@@ -570,10 +573,47 @@ describe('ContestSheet', () => {
         initiatorId: 'b',
         purpose: ContestPurpose.ESCAPE,
         attack: undefined,
-        escape: escapeOptions,
-        holderId: 'h',
+        escape: () => escapeOptions,
+        holderId: () => 'h',
       });
     }
+
+    function holding(holder: () => string, offered: () => boolean) {
+      return setup({
+        initiatorId: 'b',
+        purpose: ContestPurpose.ESCAPE,
+        attack: undefined,
+        escape: () => (offered() ? escapeOptions : []),
+        holderId: () => holder(),
+      });
+    }
+
+    it('keeps the escape while the server offers it, naming nobody when there is no holder to name', async () => {
+      const holder = signal('h');
+      const { el, settle, text } = holding(holder, () => true);
+      holder.set('');
+      await settle();
+      expect(text()).not.toContain('Ninguém está segurando você agora.');
+      expect(text()).not.toContain('Hobgoblin');
+      expect(plain(el.querySelector('.note p')?.textContent)).toContain('alguém');
+      expect(el.querySelectorAll('input[name="contest-skill"]')).toHaveLength(2);
+      expect(el.querySelector('app-check-roll-form')).not.toBeNull();
+    });
+
+    it('offers no roll once no escape is offered, says so, and takes the focus to "Fechar"', async () => {
+      const offered = signal(true);
+      const { el, fixture, settle, text, button } = holding(() => (offered() ? 'h' : ''), offered);
+      document.body.append(fixture.nativeElement);
+      el.querySelector<HTMLInputElement>('input[name="contest-skill"]')!.focus();
+      offered.set(false);
+      await settle();
+      expect(text()).toContain('Ninguém está segurando você agora.');
+      expect(text()).not.toContain('Hobgoblin');
+      expect(el.querySelector('input[name="contest-skill"]')).toBeNull();
+      expect(el.querySelector('app-check-roll-form')).toBeNull();
+      expect(document.activeElement).toBe(button('Fechar'));
+      el.remove();
+    });
 
     it('says the action is used, against whom the test is, and offers the two skills with their modifiers', () => {
       const { el, text } = escape();
@@ -684,7 +724,8 @@ describe('ContestSheet: the master’s warning', () => {
             encounterId: 'enc',
             initiatorId: 't',
             purpose: ContestPurpose.GRAPPLE,
-            attack: grappleOption(),
+            attack: () => grappleOption(),
+            reading: () => '',
             diceMode: DiceMode.PLAYERS_CHOOSE,
             preference: DicePreference.APP,
             state,
@@ -729,7 +770,8 @@ describe("ContestSheet: the master's targets out of the rules", () => {
       encounterId: 'enc',
       initiatorId: 't',
       purpose: ContestPurpose.GRAPPLE,
-      attack: create(ContestAttackOptionSchema, { ...grappleOption(), targets }),
+      attack: () => create(ContestAttackOptionSchema, { ...grappleOption(), targets }),
+      reading: () => '',
       diceMode: DiceMode.PLAYERS_CHOOSE,
       preference: DicePreference.APP,
       state,

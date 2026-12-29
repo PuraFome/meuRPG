@@ -24,8 +24,10 @@ import type { SearchSkills } from '../../../core/traps/trap-search';
 import { type ThrownAttack } from './attack-sheet/attack-sheet-data';
 import type { AttackSheetData } from './attack-sheet/attack-sheet-types';
 import { type CastMapData } from './cast-sheet/cast-sheet';
+import { fightOn } from '../../../shared/sheet/fight-sheets';
 import type { TargetFlow } from './target-mode/target-flow';
 import type { ZoneMoveSheetData } from './zone-move/zone-move-sheet';
+import { OPTIONS_READING, TURN_PASSED } from '../../../shared/sheet/options-reading';
 
 /** The sheet for a combatant of the Attack action: which attack, and what turns it into a reaction, a resume or a held roll. */
 export interface AttackOpen {
@@ -67,6 +69,8 @@ export interface CombatSheetsContext {
   readonly options: () => GetTurnOptionsResponse | null;
   /** The `GetTurnOptions` of each creature the player plays. */
   readonly creatureOptions: () => ReadonlyMap<string, GetTurnOptionsResponse>;
+  /** The options of the one in the spotlight, or of the creatures, are being read again. */
+  readonly optionsSettling: (creature: boolean) => boolean;
   readonly vitals: () => readonly VitalsVm[];
   readonly ownVitals: Signal<VitalsVm | null>;
   readonly casterClasses: () => string;
@@ -92,6 +96,12 @@ export interface CombatSheetsContext {
   readonly note: (text: string) => void;
 }
 
+/** For a sheet that reads before it opens: whether the fight it was asked in is still on screen (#2012). */
+export function sameFight(ctx: Pick<CombatSheetsContext, 'encounter'>): () => boolean {
+  const asked = fightOn(ctx.encounter());
+  return () => fightOn(ctx.encounter()) === asked;
+}
+
 /** The NPC of the card that casts from its card, and what runs when its sheet closes. */
 export interface NpcCaster {
   readonly who: Combatant;
@@ -108,19 +118,42 @@ export function aimsOnMap(req: AttackOpen): boolean {
   return !req.who && !req.asReaction && !req.resume && !req.held && !req.thrown;
 }
 
+/** Whose options the screen holds. */
+type OptionsOwners = Pick<
+  CombatSheetsContext,
+  'own' | 'subject' | 'isMaster' | 'options' | 'creatureOptions'
+>;
+
 /** The options of one combatant as they are when read: a creature's own, else the character's while the screen acts for them,
- * or the NPC's on turn for the master. */
+ * or the NPC's on turn for the master. Once the screen holds another's, the last ones read stay. */
 export function liveOptionsOf(
-  ctx: CombatSheetsContext,
+  ctx: OptionsOwners,
   id: string,
   creature: boolean,
 ): () => GetTurnOptionsResponse | null {
+  let last: GetTurnOptionsResponse | null = null;
   return () => {
     if (creature) {
       return ctx.creatureOptions().get(id) ?? null;
     }
     const acts = ctx.own()?.id === id || (ctx.isMaster() && ctx.subject()?.id === id);
-    return acts ? ctx.options() : null;
+    return (last = acts ? ctx.options() : last);
+  };
+}
+
+/** Why nothing is sent by the options `liveOptionsOf` gives: they are being read again, or are not the screen's now. `''`
+ * when they can be. */
+export function readingOptionsOf(
+  ctx: OptionsOwners & Pick<CombatSheetsContext, 'optionsSettling'>,
+  id: string,
+  creature: boolean,
+): () => string {
+  return () => {
+    const read = creature || ctx.own()?.id === id || (ctx.isMaster() && ctx.subject()?.id === id);
+    if (!read) {
+      return TURN_PASSED;
+    }
+    return ctx.optionsSettling(creature) ? OPTIONS_READING : '';
   };
 }
 

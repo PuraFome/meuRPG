@@ -417,7 +417,7 @@ func TestACutLineIsCompletedInTheDeltaOfTheAnswer(t *testing.T) {
 }
 
 // The undo of the roll the answer wrote puts the line back to waiting, for the master and for the players. The reaction's own event is not
-// one an undo takes back (it is not in undoableKinds): it is never the action the log offers, and asking to undo it is refused.
+// one an undo takes back (of its kind, only a used Hellish Rebuke's is: startsAction): it is never the action the log offers, and asking to undo it is refused.
 func TestUndoingTheAnsweredRollPutsTheCutLineBackToWaiting(t *testing.T) {
 	t.Parallel()
 	a, e := bardTable(t)

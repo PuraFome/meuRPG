@@ -1769,9 +1769,9 @@ func (x *CombatantEffect) GetFrenzy() bool {
 	return false
 }
 
-// ConditionSource says where a condition of a combatant comes from and when it
-// ends: Stunned from a monk's Stunning Strike ends at the end of the monk's next
-// turn (SRD 5.1, Monk). Conditions the master marks by hand have none.
+// ConditionSource says where a condition of a combatant comes from: who frightened
+// it, by a creature's attack or action. Conditions the master marks by hand have
+// none. Nothing writes an end here, so ends_combatant_id and ends_phase are empty.
 type ConditionSource struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	ConditionKey    string                 `protobuf:"bytes,1,opt,name=condition_key,json=conditionKey,proto3" json:"condition_key,omitempty"`
@@ -1779,7 +1779,7 @@ type ConditionSource struct {
 	SourceLabel     string                 `protobuf:"bytes,3,opt,name=source_label,json=sourceLabel,proto3" json:"source_label,omitempty"`
 	EndsCombatantId string                 `protobuf:"bytes,4,opt,name=ends_combatant_id,json=endsCombatantId,proto3" json:"ends_combatant_id,omitempty"`
 	EndsPhase       StatePhase             `protobuf:"varint,5,opt,name=ends_phase,json=endsPhase,proto3,enum=meurpg.play.v1.StatePhase" json:"ends_phase,omitempty"`
-	// "Atordoado (Kai) · até o fim da vez de Kai".
+	// "Amedrontado (Múmia)".
 	TextPt        string `protobuf:"bytes,6,opt,name=text_pt,json=textPt,proto3" json:"text_pt,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

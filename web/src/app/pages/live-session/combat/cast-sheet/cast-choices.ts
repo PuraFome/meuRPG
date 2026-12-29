@@ -45,9 +45,7 @@ import {
   castRowsOf,
   damageChoicesOf,
   damageTypeOf,
-  dartsAfterChange,
   idsWhere,
-  keptTargets,
   picksAfterTargets,
   rayRowsOf,
   reachAskOf,
@@ -59,16 +57,9 @@ import {
 } from './cast-sheet-view';
 import type { CastState } from './cast-state';
 import { CastDistances } from './cast-distances';
+import { fitCast } from './cast-fit';
 import { CastWeapon } from './cast-weapon';
 import type { SculptRow } from './sculpt-picker';
-
-/** What a change of the choices does to the cast being built. */
-export interface CastHooks {
-  /** The choice changed: the key is a new cast's and the typed text is dropped (RN-18). */
-  changed(): void;
-  /** The mode of the d20 changed: a new cast, though the typed text stays. */
-  newCast(): void;
-}
 
 /** The choices of a cast before it is sent: the slot, the targets or darts, the damage type, the ability, the
  * Metamagic options and the creatures Sculpt Spells spares; and what is still missing for the button. */
@@ -157,7 +148,7 @@ export class CastChoices {
   private readonly reachFt = computed(() => reachFtOf(this.s.details()));
   readonly targetList = computed(() => {
     const rows = castRowsOf(
-      this.s.data.targets,
+      this.s.data.targets && { ...this.s.data.targets, targets: [...this.far().targets] },
       this.kind(),
       this.s.data.casterId,
       this.reachFt(),
@@ -297,7 +288,8 @@ export class CastChoices {
   constructor(
     private readonly s: CastState,
     private readonly area: CastArea,
-    private readonly hooks: CastHooks,
+    /** A choice changed: the typed text is dropped (RN-18). */
+    private readonly changed: () => void,
     private readonly canTypeDamage: boolean,
   ) {
     this.grant = s.data.grant ?? null;
@@ -306,11 +298,10 @@ export class CastChoices {
     this.metaOptions = s.data.metamagic ?? [];
     this.sorceryPoints = s.data.sorceryPoints ?? null;
     this.sculptOffered = s.data.sculptSpells ?? false;
-    this.weapon = new CastWeapon(s);
+    this.weapon = new CastWeapon(s, () => this.far().targets);
     this.reach = new CastDistances(s, {
       kind: () => this.kind(),
       aimed: (id) => this.aimed().includes(id),
-      changed: () => this.hooks.newCast(),
     });
     this.far = this.reach.far;
     this.distanceRows = this.reach.rows;
@@ -325,34 +316,18 @@ export class CastChoices {
     effect(() => this.keepFitting());
   }
 
-  /** When the targets list or the slot changes the choice may no longer fit. */
+  /** When the targets list or the slot changes the choice may no longer fit. A cast that is made stays as it was. */
   private keepFitting(): void {
-    const r = this.rule();
-    const ok = new Set(
-      this.targetRows()
-        .filter((t) => !t.blocked)
-        .map((t) => t.id),
-    );
-    const kept = keptTargets(this.s.chosen(), ok, pickLimit(r));
-    if (kept) {
-      this.s.chosen.set(kept);
-      untracked(() => this.hooks.changed());
+    if (this.s.done()) {
+      return;
     }
-    if (r.kind === 'darts') {
-      // Darts place themselves only on a creature within the rules: a warned one is the master's to pick.
-      const dealt = dartsAfterChange(
-        this.s.dealt(),
-        this.targetRows()
-          .filter((t) => !t.blocked && !t.warn)
-          .map((t) => t.id),
-        this.dartsTotal(),
-        !!this.s.cast(),
-        pickLimit(this.rule(), this.dartsTotal()),
-      );
-      if (dealt) {
-        this.s.dealt.set(dealt);
-        untracked(() => this.hooks.changed());
-      }
+    const fits = {
+      rows: this.targetRows(),
+      rule: this.rule(),
+      darts: () => this.dartsTotal(),
+    };
+    if (fitCast(this.s, fits)) {
+      untracked(() => this.changed());
     }
   }
 
@@ -363,7 +338,7 @@ export class CastChoices {
 
   /** A choice was made: the cast being built changes, and the last error is no longer true. */
   private chose(): void {
-    this.hooks.changed();
+    this.changed();
     this.s.error.set('');
   }
 
@@ -445,7 +420,7 @@ export class CastChoices {
   noMetamagic(): void {
     this.s.chosenMeta.set([]);
     this.s.picks.set(NO_PICKS);
-    this.hooks.changed();
+    this.changed();
   }
 
   toggle(id: string): void {

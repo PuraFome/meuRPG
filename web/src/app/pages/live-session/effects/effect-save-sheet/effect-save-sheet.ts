@@ -44,7 +44,7 @@ import { ResourceClient } from '../../../../core/resources/resources-client';
 import { HeldFollow } from '../../../../core/held-rolls/held-follow';
 import { HeldRollPrompt } from '../../../../shared/held-roll-prompt/held-roll-prompt';
 import { rerollShow } from '../../../../shared/held-roll-prompt/held-roll-shows';
-import { RollAnimator, type RollShow } from '../../../../shared/roll-overlay/roll-animator';
+import { type RollShow } from '../../../../shared/roll-overlay/roll-animator';
 import { MultiRoll, type RollField } from '../../../../shared/multi-roll/multi-roll';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
@@ -55,6 +55,7 @@ import { EffectSaveAnswers } from './effect-save-answers';
 import { rollDiceFor, rollDieField } from '../../../../core/effects/roll-die';
 import type { RollDie } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { RollDieOffer } from '../../../../shared/roll-die-offer/roll-die-offer';
+import { FightSheets } from '../../../../shared/sheet/fight-sheets';
 
 /** What the page hands the sheet of an effect's saving throw. */
 export interface EffectSaveSheetData {
@@ -111,7 +112,7 @@ export class EffectSaveSheet {
   private get resources(): ResourceClient {
     return this.lazyInjector.get(ResourceClient);
   }
-  private readonly animator = inject(RollAnimator);
+  private readonly animator = inject(FightSheets).rollDice();
   private readonly sheet = injectSheet<EffectSaveSheetData, void>();
   protected readonly data = this.sheet.data;
   protected readonly inSheet = this.sheet.inSheet;

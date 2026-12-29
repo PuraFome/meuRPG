@@ -103,6 +103,22 @@
   min-height: 100%;
 }
 
+// What an area did stays at the top of the rail while its tab scrolls, and leaves most of the height to it.
+.tri__area:not(.silent) {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  max-height: calc((100dvh - var(--tri-top)) * 0.4);
+  overflow-y: auto;
+  padding: var(--mr-space-4);
+  background: var(--mr-surface);
+}
+
+// The notice brings the gap to what is under it, so "Turno" does not add its own.
+.tri__area:not(.silent) ~ .tri__turn {
+  padding-top: 0;
+}
+
 .unplaced {
   display: flex;
   flex-wrap: wrap;

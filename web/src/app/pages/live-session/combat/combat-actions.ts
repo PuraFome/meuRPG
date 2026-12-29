@@ -36,6 +36,7 @@ export type CombatActionsReads = Pick<
   | 'creatureAction'
   | 'creatureLocked'
   | 'creatureOptions'
+  | 'turn'
   | 'creaturePending'
   | 'creatureTab'
   | 'creatureTrapNotes'

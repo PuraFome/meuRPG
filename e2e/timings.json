@@ -980,7 +980,7 @@
  "[chrome] › npc-check.spec.ts › depois de um teste recusado por um combate, a entrada continua usável e o próximo clique pergunta ao servidor de novo": 4.4,
  "[chrome] › npc-check.spec.ts › dois bardos em ordem: a pergunta só chega ao segundo bardo na sua vez, e \"Continuar sem esperar\" fecha a pergunta do segundo bardo sem gastar nada": 7.3,
  "[chrome] › npc-check.spec.ts › nomes longos quebram dentro da tela: a folha, o cartão do mestre e a pergunta": 5.8,
- "[chrome] › npc-check.spec.ts › o corte que falha não gasta nada: \"Cortando…\" e \"Não deu para cortar agora\"": 6.6,
+ "[chrome] › npc-check.spec.ts › o corte sem resposta deixa a pergunta aberta: \"Cortando…\" e \"Não deu para saber se o corte foi feito\"": 6.6,
  "[chrome] › npc-check.spec.ts › o menu de um NPC em cena abre a folha com ele escolhido e continua aberto depois de um combate recusar o teste": 3.6,
  "[chrome] › npc-check.spec.ts › o mestre digita o d20 e quem corta digita o dado físico: \"Cortar com 4\"": 5.6,
  "[chrome] › npc-check.spec.ts › o mestre esconde o token da criatura depois da rolagem: a pergunta some e o cartão fecha a pergunta como \"Sem resposta\"": 5.7,

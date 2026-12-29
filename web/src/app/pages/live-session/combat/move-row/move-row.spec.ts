@@ -10,6 +10,7 @@ describe('MoveRow', () => {
       locked: string;
       drag: boolean;
       grappled: boolean;
+      reading: boolean;
       left: number;
     }> = {},
   ) {
@@ -65,5 +66,11 @@ describe('MoveRow', () => {
     const grappled = text(setup({ grappled: true }).el);
     expect(grappled).toContain('Indisponível: Agarrada.');
     expect(grappled).not.toContain('Restam');
+  });
+
+  it('says it is reading the options, with no metres, until they come', () => {
+    const el = setup({ reading: true }).el;
+    expect(el.textContent).toContain('Lendo as suas opções…');
+    expect(el.textContent).not.toContain('Restam');
   });
 });

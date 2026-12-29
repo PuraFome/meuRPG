@@ -1,8 +1,9 @@
+import { signal } from '@angular/core';
 import { vi } from 'vitest';
 
 import type { TargetRule } from '../../../../core/combat/cast-flow';
 import type { PickRow } from '../../../../core/combat/target-pick';
-import { type PickSession, TargetMode } from './target-mode';
+import { type PickAction, TargetMode } from './target-mode';
 
 const rows: PickRow[] = [
   { id: 'g1', label: 'Goblin 1', reason: '', note: '' },
@@ -17,17 +18,20 @@ function start(rule: TargetRule = SINGLE) {
   const origin = document.createElement('button');
   document.body.append(origin);
   const mode = new TargetMode((run) => run());
-  const session: PickSession = {
+  const action: PickAction = {
     key: 'spell:fire-bolt',
-    name: 'Raio de Fogo',
-    rows,
-    rule,
-    detail: '+5 para acertar · 1d10 de fogo',
-    foe: true,
     origin,
     open,
+    reading: () => '',
+    live: () => ({
+      name: 'Raio de Fogo',
+      rows,
+      rule,
+      detail: '+5 para acertar · 1d10 de fogo',
+      foe: true,
+    }),
   };
-  mode.begin(session);
+  mode.begin(action);
   return { mode, open, origin };
 }
 
@@ -102,16 +106,41 @@ describe('TargetMode', () => {
   });
 });
 
+describe('TargetMode while the options are read', () => {
+  it('writes no "Longe" and no chip on the map, and keeps the chosen mark', () => {
+    let reading = false;
+    const mode = new TargetMode((run) => run());
+    const content = { name: 'Raio de Fogo', rows, rule: SINGLE, detail: '', foe: true };
+    const tick = signal(0);
+    mode.begin({
+      key: 'spell:fire-bolt',
+      origin: null,
+      open: vi.fn(),
+      reading: () => (tick() > 0 && reading ? 'Lendo as suas opções…' : ''),
+      live: () => content,
+    });
+    mode.tap('g2');
+    mode.tap('g3');
+    reading = true;
+    tick.set(1);
+    expect(mode.marks()?.map((m) => m.note)).toEqual(['', '', '']);
+    expect(mode.marks()?.find((m) => m.id === 'g2')?.count).toBe(1);
+  });
+});
+
 describe('TargetMode for the master acting for a character', () => {
   it('says the character does not see a target it cannot see', () => {
     const mode = new TargetMode((run) => run());
     mode.begin({
       key: 'attack:dagger',
-      name: 'Adaga',
-      rows: [{ id: 'c', label: 'Cultista', reason: 'não vê este alvo', note: '' }],
-      rule: SINGLE,
-      detail: '',
-      foe: true,
+      reading: () => '',
+      live: () => ({
+        name: 'Adaga',
+        rows: [{ id: 'c', label: 'Cultista', reason: 'não vê este alvo', note: '' }],
+        rule: SINGLE,
+        detail: '',
+        foe: true,
+      }),
       origin: null,
       by: 'Pensantus',
       open: vi.fn(),

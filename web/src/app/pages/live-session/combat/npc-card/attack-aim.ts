@@ -1,4 +1,11 @@
-import { computed, effect, signal, untracked } from '@angular/core';
+import {
+  type Signal,
+  type WritableSignal,
+  computed,
+  effect,
+  signal,
+  untracked,
+} from '@angular/core';
 
 import type {
   Combatant,
@@ -21,6 +28,21 @@ export interface AimSources {
   readonly made: () => number;
   /** The default moved the target: what was chosen for the last one (the roll mode, the request key) starts over. */
   readonly moved: () => void;
+}
+
+/** The attack picked stays while it is offered, else it is the first. Call in the card's constructor, before `follow`. */
+export function keepAttackPicked(
+  attacks: Signal<readonly { readonly key: string }[]>,
+  picked: WritableSignal<string>,
+  moved: () => void,
+): void {
+  effect(() => {
+    const keys = attacks().map((a) => a.key);
+    if (!keys.includes(picked())) {
+      picked.set(keys[0] ?? '');
+      moved();
+    }
+  });
 }
 
 /**

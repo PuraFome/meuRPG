@@ -111,7 +111,9 @@ describe('NpcCheckState', () => {
     await state.load('c1');
     failSkip();
     await state.skip('c1');
-    expect(state.error()).toBe('Não deu para continuar sem esperar agora. Tente de novo.');
+    expect(state.error()).toBe(
+      'Não deu para saber se a espera acabou. Aperte de novo: o app repete o mesmo pedido.',
+    );
     expect(state.busy()).toBe(false);
     expect(state.card()?.settled).toBe(false);
     expect(calls.filter((c) => c === 'latest c1')).toHaveLength(2);
@@ -126,6 +128,19 @@ describe('NpcCheckState', () => {
     await state.skip('c1');
     expect(state.card()?.settled).toBe(true);
     expect(state.card()?.rows[0].tag).toBe('Sem resposta');
+    expect(state.error()).toBe('');
+  });
+
+  it('says nothing of a skip whose answer was lost when the read shows the check settled', async () => {
+    const settled = npcCheckRead({ settled: true, total: 17, asks: [] });
+    let reads = 0;
+    const state = new NpcCheckState({
+      latest: () => Promise.resolve(reads++ === 0 ? npcCheckRead() : settled),
+      skip: () => Promise.reject(new ConnectError('x', Code.Unavailable)),
+    });
+    await state.load('c1');
+    await state.skip('c1');
+    expect(state.card()?.settled).toBe(true);
     expect(state.error()).toBe('');
   });
 

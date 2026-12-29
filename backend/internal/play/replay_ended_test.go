@@ -43,7 +43,7 @@ func TestAReplayedActionsEventOwnsWhatTheReplayEnded(t *testing.T) {
 		t.Errorf("the replayed event holds %v, want %v", got, all)
 	}
 	c.kind = eventSpellCast
-	answer, _ := withEndedEffects(c, actionEvent{}, 0).(actionEvent)
+	answer, _ := withEndedEffects(c, actionEvent{}).(actionEvent)
 	if got := lengths(answer); !slices.Equal(got, all) {
 		t.Errorf("the answer's event holds %v, want what came before the replay alone, %v", got, all)
 	}
@@ -54,7 +54,7 @@ func TestAReplayedActionsEventOwnsWhatTheReplayEnded(t *testing.T) {
 	end(quiet)
 	quiet.takeEnded(before, actionEvent{})
 	restore()
-	after, _ := withEndedEffects(quiet, actionEvent{}, 0).(actionEvent)
+	after, _ := withEndedEffects(quiet, actionEvent{}).(actionEvent)
 	if got := lengths(after); !slices.Equal(got, none) {
 		t.Errorf("after a replay that ended something, the answer's event holds %v, want nothing", got)
 	}

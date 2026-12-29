@@ -157,7 +157,9 @@ The resource `indomitable` has 1, 2 or 3 uses (levels 9, 13 and 17) and recharge
 It is spent when the player rerolls a failed saving throw (the held-roll question in [held rolls](held-rolls.md#indomitable-fighter-9-13-and-17)), through `spendResource` on the vitals.
 Keeping the roll spends nothing.
 The undo of a death save gives the use back (`spendResourceBack`).
-The effect save and the concentration save cannot be undone, so the use they spent stays spent.
+The undo of a concentration save gives it back too.
+An effect save has no undo of its own, so the use it spent stays spent.
+The answer to an area's save goes back with the action that asked it, and the use comes back.
 A saving throw rolled inside someone else's call never offers it.
 
 ### Stroke of Luck (rogue 20)

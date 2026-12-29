@@ -23,9 +23,9 @@ import (
 
 // The master's "Desfazer" (MR-012, MR-014): one step back, a compensating
 // event. Only the very last change of the session can be undone, and only
-// when it is one of the actions below: any later event (a turn passing, a move,
-// a correction of the vitals) puts what the action changed beyond a simple
-// put-back, so there is nothing to undo then. The master's confirming a death
+// when it is one of the actions below: a later change that is not one (a turn passing)
+// leaves nothing to undo. The walk passes over some (chainRules), and a correction of the
+// vitals among them refuses the undo of what names the character (refuseCorrected). The master's confirming a death
 // is not one of them: the character is dead in the characters module. The events keep what was before
 // (actionEvent: Before, ActionBefore...), and the undo writes it back.
 
@@ -38,12 +38,14 @@ var undoableKinds = []string{
 	eventLegendarySpent, eventGearSwapped, eventFeatureUsed, eventCombatantMounted, eventCombatantDismounted,
 	eventActionReadied, eventReadiedFired,
 	eventFavorGranted, eventFavorPassed, eventFavorAskRefused, eventFavorPassCanceled,
-	eventConcentrationSaveAsked,
+	eventConcentrationSaveAsked, eventConcentrationSaveRolled,
 	eventCombatantsAdded, eventInitiativeSubmitted, // only the ones of a running fight (lateUndoable)
 	eventLegendarySaveAnswered,
 	eventZoneMoved, // by hand only: the drift of an area keeps nothing to put back (chainAction)
 	eventZoneMembersSet,
-	eventHitRider, // only the answer to a feature's offer (undoableRiderAnswer)
+	eventHitRider,         // only the answer to a feature's offer (undoableRiderAnswer)
+	eventConsumableUsed,   // one used in a running combat (lateUndoable)
+	eventReactionAnswered, // only a Hellish Rebuke's (startsAction)
 }
 
 // leavesHPAlone are the undoable kinds that keep no holds: their undo writes no hit points, but for the temporary ones the
@@ -67,13 +69,9 @@ const recentEvents = 100
 // already, if it belongs to this combat and is an action. Anything else
 // being the last change leaves nothing to undo.
 func lastAction(recent []playdb.ListRecentSessionEventsRow, encounterID string) (playdb.ListRecentSessionEventsRow, bool) {
-	undone := map[string]bool{}
+	recent = notUndone(recent)
 	for _, e := range recent {
 		if e.Kind == eventActionUndone {
-			markUndone(undone, e.Payload)
-			continue
-		}
-		if undone[e.ID] {
 			continue
 		}
 		switch chainVerdictOf(chainEvent{recent: recent, row: e, encounterID: encounterID}) {
@@ -203,8 +201,9 @@ func zoneDamageLine(kind string, ev actionEvent) bool {
 // chainCastZoneCatch: a creature caught by a zone at the cast (Grease, Entangle) is written after the cast's own
 // event, which is what an undo acts on: the line stays, what it changed goes with the cast, and it never closes
 // the undo chain. The same holds for the answer of a player's character to that catch, for the lines of the catches of
-// a move of an area by hand, which go with the move (the answer to one of those closes the chain), and for the line of a
-// damage that asked no save (zoneDamageLine): it goes with the movement that opened it (takeBackZoneDamages). The "revealed" line of a
+// an action or a move of an area by hand, and of the answers to their saves, with the effects an answer put on or ended,
+// which go with it, and for the line of a
+// damage that asked no save (zoneDamageLine): it goes with the movement that opened it. The "revealed" line of a
 // creature an area made appear never closes the chain either; it is undone with the change it belongs to.
 func chainCastZoneCatch(c chainEvent) chainVerdict {
 	if c.row.Kind == eventCombatantHiddenSet { // the line of an area's reveal, written beside the change that made it
@@ -212,7 +211,7 @@ func chainCastZoneCatch(c chainEvent) chainVerdict {
 			return chainSkip
 		}
 	}
-	if c.row.Kind != eventZoneTriggered && c.row.Kind != eventLastingSaved {
+	if !slices.Contains([]string{eventZoneTriggered, eventLastingSaved, eventLastingAdded, eventLastingEnded}, c.row.Kind) {
 		return chainGoOn
 	}
 	if ev, ok := c.payload(); ok && (ev.ByZoneMove || zoneDamageLine(c.row.Kind, ev) || (ev.Lasting != nil && ev.Lasting.Reason == zoneWhyCast)) {
@@ -221,8 +220,8 @@ func chainCastZoneCatch(c chainEvent) chainVerdict {
 	return chainGoOn
 }
 
-// chainConcentrationEnd: a concentration that ended at 0 hit points, or because its caster was
-// incapacitated, is written before the event of what caused it, and goes with it when that is
+// chainConcentrationEnd: the marked line of an ended concentration (concentrationEnd) is written
+// before the event of what caused it, never closes the chain, and goes with it when that is
 // undone.
 func chainConcentrationEnd(c chainEvent) chainVerdict {
 	if ev, ok := c.payload(); ok && ev.Reaction != nil && ev.Reaction.Kind == concentrationEnd {
@@ -313,19 +312,21 @@ func chainHeld(c chainEvent) chainVerdict {
 	return chainGoOn
 }
 
-// chainProtection: a Protection that was used is written beside the attack roll it released and
-// never closes the chain: the undo acts on the attack and gives the reaction back (ProtectedBy).
+// chainProtection: a Protection that was used, and the master's check on an attack roll, are written beside the attack roll
+// they released and never close the chain: the undo acts on the attack (and gives the Protection's reaction back, ProtectedBy).
 func chainProtection(c chainEvent) chainVerdict {
-	if ev, ok := c.payload(); ok && ev.Reaction != nil && ev.Reaction.Kind == string(reaction.ProtectionKind) && ev.Reaction.Used {
+	if ev, ok := c.payload(); ok && ev.Reaction != nil && (ev.Reaction.Kind == string(reaction.ProtectionKind) && ev.Reaction.Used ||
+		ev.Reaction.Kind == string(reaction.MasterCheck) && ev.Reaction.Roll == "attack") {
 		return chainSkip
 	}
 	return chainGoOn
 }
 
 // switchKinds are the master's switches: how a monster's Parry is decided, the sunlight, who reads the name of a
-// concentration and who stands beside a combatant in a combat without a map. Calling the switch again changes it
+// concentration, who stands beside a combatant in a combat without a map, a cover, a creature hidden or shown and
+// a correction of vitals. Calling the switch again changes it
 // back, so the undo passes over them.
-var switchKinds = []string{eventMonsterReactionSet, eventSunlightSet, eventConcentrationNameSet, eventBesideSet}
+var switchKinds = []string{eventMonsterReactionSet, eventSunlightSet, eventConcentrationNameSet, eventBesideSet, eventCoverSet, eventCombatantHiddenSet, eventCharacterVitalsAdjusted}
 
 // chainSwitch: a switch never closes the chain: the undo goes on to the action before it.
 func chainSwitch(c chainEvent) chainVerdict {
@@ -383,7 +384,7 @@ func chainHideDecision(c chainEvent) chainVerdict {
 // chainForcedFall: an action whose change threw a rider at 0 hit points off its mount (the fall is written before the action's own
 // event, with no window: openMountSave) is no action an undo can take back, as the push whose save was answered is not. The change's own
 // events are the ones between the action's and the previous action's: the walk reads them all. A fall marked Apart is of no
-// action's change.
+// action's change. Nor is an answer to a save, a pass or a used reaction whose change passed a held turn (its rows before it have no key).
 func chainForcedFall(c chainEvent) chainVerdict {
 	if !slices.Contains(undoableKinds, c.row.Kind) {
 		return chainGoOn
@@ -392,7 +393,12 @@ func chainForcedFall(c chainEvent) chainVerdict {
 	if i < 0 {
 		return chainGoOn
 	}
+	answer := slices.Contains([]string{eventConcentrationSaveRolled, eventReactionDeclined, eventReactionUsed, eventReactionAnswered}, c.row.Kind)
 	for _, e := range c.recent[i+1:] {
+		answer = answer && e.IdempotencyKey == nil // still in the answer's own change
+		if answer && e.Kind == eventTurnEnded {
+			return chainClose
+		}
 		if startsAction(e) {
 			break // the previous action's event: what is older is not this change's
 		}
@@ -409,7 +415,7 @@ func chainForcedFall(c chainEvent) chainVerdict {
 // chainAction: the action of this combat an undo can take back, or the end of the chain.
 func chainAction(c chainEvent) chainVerdict {
 	e := c.row
-	if !slices.Contains(undoableKinds, e.Kind) || e.EncounterID == nil || *e.EncounterID != c.encounterID {
+	if !startsAction(e) || e.EncounterID == nil || *e.EncounterID != c.encounterID {
 		return chainClose
 	}
 	// A move written before the undo knew moves says where it came from
@@ -424,15 +430,20 @@ func chainAction(c chainEvent) chainVerdict {
 			return chainClose
 		}
 	}
-	if !lateUndoable(c) {
+	if ev, ok := c.payload(); !lateUndoable(c) || ok && ev.AreaLost { // what its areas did was not kept
 		return chainClose
 	}
 	return chainTake
 }
 
-// lateUndoable says an addition or an initiative is one the undo can take back: the entry of a player's character into a
-// running fight, and a roll made in one (#1625). Any other event of the kinds passes as it is.
+// lateUndoable says an addition, an initiative or a use of a consumable is one the undo can take back: the entry of a
+// player's character into a running fight, a roll made in one (#1625) and a use in a running combat. Any other event of
+// the kinds passes as it is.
 func lateUndoable(c chainEvent) bool {
+	if c.row.Kind == eventConsumableUsed { // one in a combat in setup keeps no hit points, and closes the chain
+		ev, ok := c.payload()
+		return ok && ev.HPKept
+	}
 	if c.row.Kind != eventCombatantsAdded && c.row.Kind != eventInitiativeSubmitted {
 		return true
 	}
@@ -506,7 +517,7 @@ type undoRun struct {
 	snapped    string                    // and who it is
 	unpushed   []*forcedMove             // the creatures a cast pushed that the undo put back
 	rearmed    *trapFireEvent            // the trap an undone firing armed again
-	alsoUndone []string                  // the older parts of a firing that went with it
+	alsoUndone []string                  // the events and lines that went back with the action
 	gearOwner  string                    // the owner of the character whose swap was undone: his log changed
 	answer     *actionEvent              // the answer to a kept save that was taken back, for who is told
 	heldBy     []string                  // who a concentration that came back with that undo holds, and whose it is
@@ -550,9 +561,9 @@ func (s *Service) undoInTx(ctx context.Context, c *combatTx, expected string, ru
 	if err := notEnded(c.enc); err != nil {
 		return nil, err
 	}
-	recent, err := c.q.ListRecentSessionEvents(ctx, playdb.ListRecentSessionEventsParams{GameSessionID: c.session.ID, Limit: recentEvents})
+	recent, err := standingEvents(ctx, c.q, c.session.ID)
 	if err != nil {
-		return nil, fmt.Errorf("read the latest events: %w", err)
+		return nil, err
 	}
 	last, ok := lastAction(recent, c.enc.ID)
 	if !ok {
@@ -565,6 +576,10 @@ func (s *Service) undoInTx(ctx context.Context, c *combatTx, expected string, ru
 	if err != nil {
 		return nil, err
 	}
+	cs, err := listCombatants(ctx, c) // before the undo removes a combatant
+	if err != nil {
+		return nil, err
+	}
 	if err := s.takeBackAction(ctx, c, run, recent, last, ev); err != nil {
 		return nil, err
 	}
@@ -574,16 +589,16 @@ func (s *Service) undoInTx(ctx context.Context, c *combatTx, expected string, ru
 	// The undo is told to the players who were told of the action it takes back,
 	// and counts for them alone.
 	run.made = actionEvent{Round: c.enc.Round, Secret: ev.Secret, Fogged: ev.Fogged, SeenBy: ev.SeenBy, Actor: ev.Actor, Target: ev.Target, Undone: last.ID, UndoneKind: last.Kind, UndoneAlso: run.alsoUndone}
-	return run.made, nil
+	return run.made, run.refuseCorrected(cs, recent, last)
 }
 
 // takeBackAction takes one action back with what went with it: the check that its target is as it left it, the
 // action's own put-back, the lines it wrote, and the companions of its kind. The master's undo and the take-out of
 // a part of a group (combat_group_sum.go) both run it, so what depends on a damage is put back by the same code.
 func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, ev actionEvent) error {
-	var err error
-	// Before anything is written: the hit points the action left must still be there.
-	if err := s.checkHolds(ctx, c, ev); err != nil {
+	// Before the action is put back: the areas' answers and catches, and the hit points it left must still be there.
+	err := s.zoneResistsBack(ctx, c, run, recent, last, ev)
+	if err != nil {
 		return err
 	}
 	run.notePushes(last.Kind, &ev)
@@ -599,24 +614,29 @@ func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun,
 	if last.Kind == eventLegendarySaveAnswered {
 		answered = hitIDs(ev.Hits)
 	}
-	readers, err := s.undoReaders(ctx, c, last.Kind, ev.Actor)
+	readers, err := s.undoReaders(ctx, c, last.Kind, ev)
+	if err != nil {
+		return err
+	}
+	was, err := listCombatants(ctx, c) // where each stood, for the areas that follow a caster
 	if err != nil {
 		return err
 	}
 	run.heldBy, err = whoWasHeld(ctx, c, answered, func() (err error) {
-		if run.vitals, err = s.takeBackOf(ctx, c, run, last, ev); err != nil {
+		vitals, err := s.takeBackOf(ctx, c, run, last, ev)
+		if err != nil {
 			return err
 		}
+		run.vitals = append(run.vitals, vitals...)               // beside those of the areas' answers
 		if err := putAirBack(ctx, c, ev.AirBefore); err != nil { // after the forms are back
 			return err
 		}
-		// What the action ended or revealed is as it was (takeBack): the lines it wrote
-		// about it go too.
+		// takeBack put back what the action ended or revealed: the lines about it go too.
 		run.alsoUndone = append(run.alsoUndone, ev.linesBefore()...)
 		if err := quietAgain(ctx, c, ev.MadeHold); err != nil {
 			return err
 		}
-		return s.takeBackAround(ctx, c, run, recent, last, ev)
+		return s.takeBackAround(ctx, c, run, recent, last, ev, was)
 	})
 	if err != nil {
 		return err
@@ -637,7 +657,8 @@ func (u *undoRun) notePushes(kind string, ev *actionEvent) {
 }
 
 // undoReaders reads the combat before the undo, and returns what says, after it, who reads the difference.
-func (s *Service) undoReaders(ctx context.Context, c *combatTx, kind, actor string) (func() (endReaders, error), error) {
+func (s *Service) undoReaders(ctx context.Context, c *combatTx, kind string, ev actionEvent) (func() (endReaders, error), error) {
+	actor, waitsAgain := ev.Actor, kind == eventReactionDeclined && ev.Pending != "" // the damage: the answer told everyone
 	if kind != eventConcentrationSaveAsked {
 		actor = "" // only the caster of an asked save is left out: publishUndone tells of its line
 	}
@@ -650,6 +671,7 @@ func (s *Service) undoReaders(ctx context.Context, c *combatTx, kind, actor stri
 		is.undo = kind != eventConcentrationSaveAsked // the undo of an asked save asks every area
 		read, err := s.changedReaders(ctx, c, was, is, actor)
 		read.own = append(read.own, turnReaders(c.enc, was, is, actor)...)
+		read.all = read.all || waitsAgain
 		return read, err
 	}, err
 }
@@ -661,12 +683,13 @@ func (s *Service) takeBackOf(ctx context.Context, c *combatTx, run *undoRun, las
 		return s.takeBackFavor(ctx, c, last.Kind, last.Payload, ev)
 	case last.Kind == eventGearSwapped: // the swap is the characters module's too: the sheet goes back with the economy
 		return nil, s.takeBackGearSwap(ctx, c, run, last.Payload)
+	case last.Kind == eventConsumableUsed: // and so is the unit of a consumable
+		return s.takeBackConsumable(ctx, c, last, ev)
 	}
 	return s.takeBack(ctx, c, last.Kind, ev)
 }
 
-// noteSnapBack remembers where the creature the undo puts back stands now, if it is
-// placed: the fog follows it when the undo moves it.
+// noteSnapBack remembers where the creature the undo puts back stands, if placed: the fog follows it when it moves.
 func (u *undoRun) noteSnapBack(ctx context.Context, c *combatTx, id string) error {
 	cs, err := listCombatants(ctx, c)
 	if err != nil {
@@ -681,12 +704,11 @@ func (u *undoRun) noteSnapBack(ctx context.Context, c *combatTx, id string) erro
 
 // takeBackAround takes back what goes with the action (takeBackCompanions) and makes a held spell the action broke
 // wait again (brokenReadiedBack).
-func (s *Service) takeBackAround(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, ev actionEvent) error {
-	companions := s.takeBackCompanions
-	if last.Kind == eventZoneMoved || last.Kind == eventZoneMembersSet {
-		companions = s.takeBackZoneMoveCompanions
+func (s *Service) takeBackAround(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, ev actionEvent, was []playdb.Combatant) error {
+	if err := s.takeBackZoneMoveCompanions(ctx, c, run, recent, last, ev); err != nil {
+		return err
 	}
-	if err := companions(ctx, c, run, recent, last, ev); err != nil {
+	if err := s.takeBackCompanions(ctx, c, run, recent, last, ev); err != nil {
 		return err
 	}
 	if err := relabelBack(ctx, c, ev.Relabeled); err != nil { // after the companions: the action's changes are the oldest
@@ -695,41 +717,19 @@ func (s *Service) takeBackAround(ctx context.Context, c *combatTx, run *undoRun,
 	if err := relabel(ctx, c); err != nil { // once, after every label went back: no two copies share one
 		return err
 	}
-	if err := takeBackZoneDamages(ctx, c, run, recent, last); err != nil {
+	if err := s.brokenReadiedBack(ctx, c, run, recent, last); err != nil {
 		return err
 	}
-	return s.brokenReadiedBack(ctx, c, run, recent, last)
-}
-
-// takeBackZoneDamages takes back what the action's movement (a walk, or the push or pull of a feature's answer) opened in zones that ask
-// no save: the damages still to roll, their lines
-// (after it, not undone yet) and the zones' marks. One rolled or applied was taken back before, by the undo of its own events.
-func takeBackZoneDamages(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow) error {
-	if !slices.Contains([]string{eventCombatantMoved, eventCombatantMounted, eventCombatantDismounted, eventSpellCast, eventHitRider}, last.Kind) {
-		return nil
+	// An area that follows a caster the undo moved goes back with it, and catches nobody.
+	zs, errZones := listZones(ctx, c)
+	cs, err := listCombatants(ctx, c)
+	for _, who := range cs {
+		old, _ := combatantByID(was, who.ID) // one with no square then, or not there, has moved
+		if err == nil && placed(who) && (!placed(old) || spaceOf(cs, who) != spaceOf(was, old)) {
+			err = s.followCaster(ctx, c, zs, who.ID, "", c.enc.Round, followResize)
+		}
 	}
-	undone := map[string]bool{}
-	for _, newer := range recent {
-		if newer.ID == last.ID {
-			break
-		}
-		if newer.Kind == eventActionUndone {
-			markUndone(undone, newer.Payload)
-			continue
-		}
-		ev, err := readEvent(newer.Payload)
-		if err != nil || undone[newer.ID] || !zoneDamageLine(newer.Kind, ev) {
-			continue
-		}
-		if err := c.q.DeletePendingDamage(ctx, ev.Pending); err != nil {
-			return fmt.Errorf("delete the zone's damage: %w", err)
-		}
-		if err := unmarkZoneHit(ctx, c, ev.Lasting.Zone, ev.Target, ev.Lasting.Mark); err != nil {
-			return err
-		}
-		run.alsoUndone = append(run.alsoUndone, newer.ID)
-	}
-	return nil
+	return errors.Join(errZones, err)
 }
 
 // takeBackCompanions takes back what goes with the action of its kind: the move for the
@@ -760,9 +760,6 @@ func (s *Service) takeBackCompanions(ctx context.Context, c *combatTx, run *undo
 	}
 	if last.Kind == eventTrapTriggered {
 		return s.takeBackFiring(ctx, c, run, recent, last, ev)
-	}
-	if last.Kind == eventSpellCast && ev.CastID != "" {
-		return s.zoneResistsBack(ctx, c, run, recent, last, ev.CastID)
 	}
 	return nil
 }
@@ -799,60 +796,6 @@ func concentrationEndOf(row playdb.ListRecentSessionEventsRow, groups ...string)
 	return ev, ev.Reaction != nil && ev.Reaction.Kind == concentrationEnd && slices.Contains(groups, ev.Reaction.Group)
 }
 
-// takeBackDrain takes back the heal a drain spell's damage gave its caster.
-// The heal is found by its link to the pending damage, whatever else the landing wrote.
-// A heal an earlier undo took back is skipped.
-// The caster's hit points are as they were, and the line goes. A heal that gave the caster nothing
-// keeps no hit points to put back: its line goes with the damage all the same.
-func (s *Service) takeBackDrain(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, pending string) error {
-	at := slices.IndexFunc(recent, func(e playdb.ListRecentSessionEventsRow) bool { return e.ID == last.ID })
-	undone := map[string]bool{}
-	for _, older := range recent[at+1:] {
-		if older.Kind == eventActionUndone {
-			markUndone(undone, older.Payload)
-			continue
-		}
-		pe, ok := drainOf(older, pending)
-		if !ok || undone[older.ID] {
-			continue
-		}
-		if err := s.putBackDrained(ctx, c, run, pe); err != nil {
-			return err
-		}
-		run.alsoUndone = append(append(run.alsoUndone, older.ID), pe.linesBefore()...)
-		return nil // a landing wrote one heal: older ones were taken back already
-	}
-	return nil
-}
-
-// putBackDrained gives a drain spell's caster the hit points it had before the heal, if the heal kept them.
-func (s *Service) putBackDrained(ctx context.Context, c *combatTx, run *undoRun, heal actionEvent) error {
-	if heal.Before == nil {
-		return nil
-	}
-	cs, err := listCombatants(ctx, c)
-	if err != nil {
-		return err
-	}
-	u := &undoer{s: s, c: c, cs: cs}
-	if who, ok := u.find(heal.Actor); ok {
-		if err := u.putCreatureOrVitals(ctx, who, *heal.Before, heal.DeathBefore); err != nil {
-			return err
-		}
-	}
-	run.vitals = append(run.vitals, u.vitals...)
-	return nil
-}
-
-// drainOf reads the event of the heal a drain spell's damage with the pending id gave; ok is false for any other event.
-func drainOf(row playdb.ListRecentSessionEventsRow, pending string) (ev actionEvent, ok bool) {
-	ev, err := readEvent(row.Payload)
-	if err != nil {
-		return ev, false
-	}
-	return ev, pending != "" && ev.DrainOf == pending
-}
-
 // takeBackFiring takes a firing written as several events back whole.
 func (s *Service) takeBackFiring(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, ev actionEvent) error {
 	run.rearmed = ev.Trap
@@ -871,11 +814,18 @@ func (s *Service) takeBackFiring(ctx context.Context, c *combatTx, run *undoRun,
 // takeBackOlder takes back one older event that goes with the undone action, and keeps
 // the vitals it restored and the lines it wrote.
 func (s *Service) takeBackOlder(ctx context.Context, c *combatTx, run *undoRun, older playdb.ListRecentSessionEventsRow, pe actionEvent) error {
-	more, err := s.takeBack(ctx, c, older.Kind, pe)
+	cs, err := listCombatants(ctx, c)
 	if err != nil {
 		return err
 	}
-	run.vitals = append(run.vitals, more...)
+	// A concentration that is back already (endedConcentrationsBack) is not given twice: its line only leaves the log.
+	if who, ok := combatantByID(cs, pe.Actor); !ok || who.ConcentrationSpell == nil || pe.Reaction == nil || pe.Reaction.Kind != concentrationEnd {
+		more, err := s.takeBack(ctx, c, older.Kind, pe)
+		if err != nil {
+			return err
+		}
+		run.vitals = append(run.vitals, more...)
+	}
 	run.alsoUndone = append(append(run.alsoUndone, older.ID), pe.linesBefore()...)
 	return nil
 }
@@ -934,11 +884,12 @@ func (s *Service) followToSquare(ctx context.Context, campaignID string, d *enco
 // told of the action, everyone where the event is not one of a map with the fog, and there only those the event keeps as
 // having seen it and the owners of the player characters and creatures in it, whose own sheet it changes (RN-10).
 func (s *Service) publishUndone(ctx context.Context, campaignID string, d *encounterData, ev actionEvent, read endReaders) {
-	// Told of no action: the master's text spend, an edit of an area no player was told of, a hidden caster's area or asked
-	// save. No undo goes past a change of who is hidden, so the mark of the event still holds.
+	// Told of no action: the master's text spend, an edit of an area no player was told of, an area
+	// or a concentration save of a caster hidden now. The message carries no line: each player
+	// reads the combat again as it is now.
 	ofZone := ev.UndoneKind == eventZoneMoved || ev.UndoneKind == eventZoneMembersSet
 	caster, ok := combatantByID(d.cs, ev.Actor)
-	ofHidden := ev.UndoneKind == eventConcentrationSaveAsked && (!ok || caster.Hidden)
+	ofHidden := (ev.UndoneKind == eventConcentrationSaveAsked || ev.UndoneKind == eventConcentrationSaveRolled) && (!ok || caster.Hidden)
 	f, err := s.fogSightOf(ctx, campaignID, d.enc)
 	switch {
 	case ofHidden || ev.UndoneKind == eventLegendarySpent || ofZone && ev.Secret:
@@ -1031,7 +982,7 @@ func (s *Service) takeBack(ctx context.Context, c *combatTx, kind string, ev act
 // come back first and the damage's own before overwrites them; any other action ends them before its
 // own changes, so they come back last.
 func (u *undoer) undoWithTemp(ctx context.Context, kind string, undo func(*undoer, context.Context, actionEvent) error, ev actionEvent) error {
-	damage := kind == eventDamageRolled || kind == eventDamageApplied || kind == eventLegendarySaveAnswered
+	damage := kind == eventDamageRolled || kind == eventDamageApplied || kind == eventLegendarySaveAnswered || kind == eventReactionAnswered
 	if damage {
 		if err := u.tempBack(ctx, ev); err != nil {
 			return err
@@ -1086,7 +1037,7 @@ func (s *Service) refreshRestored(ctx context.Context, c *combatTx, rows []playd
 // closeDamageWindows closes the windows a damage opened (a concentration save, a
 // Hellish Rebuke) when the damage is taken back: they were about it.
 func closeDamageWindows(ctx context.Context, c *combatTx, kind string, ev actionEvent) error {
-	if kind != eventDamageRolled && kind != eventDamageApplied && kind != eventLegendarySaveAnswered {
+	if kind != eventDamageRolled && kind != eventDamageApplied && kind != eventLegendarySaveAnswered && kind != eventReactionAnswered {
 		return nil
 	}
 	var pendings []string

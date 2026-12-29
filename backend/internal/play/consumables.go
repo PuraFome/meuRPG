@@ -3,6 +3,7 @@ package play
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -27,12 +28,22 @@ import (
 // The use of a consumable (ChargesService.UseConsumable): a potion, a scroll or another single-use item of the sheet is
 // spent, and what it does is carried out or, for the consumables the app has no effect for, left to the table's text.
 
-// eventConsumableUsed: a consumable was used up. Like the charge events it is not an undoable kind, so it closes the
-// undo chain; its payload (consumableUsedEvent) holds ids, numbers and the catalog's names, never free text.
+// eventConsumableUsed: a consumable was used up. The master's undo takes back one used in a running combat; any other
+// closes the undo chain. Its payload holds ids, numbers and the catalog's names, never free text.
 const eventConsumableUsed = "consumable_used"
 
 // consumableUsedEvent is the payload of consumable_used (consumable.Used).
 type consumableUsedEvent = consumable.Used
+
+// consumableCombatEvent is the payload of a use in a running combat: what its undo puts back (actionEvent) over what
+// its line reads (consumable.Used). The keys they share are written once, from the actionEvent, the shallower one.
+type consumableCombatEvent struct {
+	actionEvent
+	consumableLine
+}
+
+// consumableLine holds consumable.Used one level below actionEvent.
+type consumableLine struct{ consumable.Used }
 
 // consumableCall is what UseConsumable reads from its request: the call (the user's character and the key) and the receiver.
 type consumableCall struct {
@@ -41,6 +52,8 @@ type consumableCall struct {
 	target string
 	// bare says the receiver is the user and no player's character: an NPC has no hit points and no effects of its own outside a combat.
 	bare bool
+	// place is where the entry stood on the sheet.
+	place int
 }
 
 // consumableRun is what the transaction leaves for the answer: the event (which holds the outcome), the text of a use with
@@ -126,7 +139,8 @@ func (s *Service) spendConsumable(ctx context.Context, tx pgx.Tx, use *consumabl
 		return nil, nil, err
 	}
 	use.bare = !userPlays && use.target == use.charText
-	item, err := s.vitals.RemoveConsumable(ctx, tx, use.m.CampaignID, use.charText, use.req.GetEntryId())
+	item, place, err := s.vitals.RemoveConsumable(ctx, tx, use.m.CampaignID, use.charText, use.req.GetEntryId())
+	use.place = place
 	if connect.CodeOf(err) == connect.CodeNotFound {
 		return nil, nil, errItemGone()
 	}
@@ -141,7 +155,7 @@ func (s *Service) spendConsumable(ctx context.Context, tx pgx.Tx, use *consumabl
 // combat's when the user fights in it (the line of the log is the user's), else a plain one.
 func startConsumableRun(session playdb.GameSession, use consumableCall, item *charactersv1.SheetMagicItem, fight *consumableFight, run *consumableRun) keyedEvent {
 	run.target = use.target
-	run.ev = consumableUsedEvent{Entry: item.GetId(), Item: item.GetKey(), Name: item.GetNamePt()}
+	run.ev = consumableUsedEvent{Entry: item.GetId(), Item: item.GetKey(), Name: item.GetNamePt(), Place: use.place, Attuned: item.GetAttuned()}
 	if use.target != use.charText {
 		run.ev.Target = use.target
 	}
@@ -155,7 +169,20 @@ func startConsumableRun(session playdb.GameSession, use consumableCall, item *ch
 
 // finishConsumable writes the event of the use and tells the receiver's vitals, the effects and the combat.
 func (s *Service) finishConsumable(ctx context.Context, tx pgx.Tx, q *playdb.Queries, h *hints, ev keyedEvent, use consumableCall, fight *consumableFight, run *consumableRun) error {
-	if err := s.appendKeyedEvent(ctx, q, ev, run.ev); err != nil {
+	var payload any = run.ev
+	if fight != nil && fight.c.hpBefore != nil { // a running combat: the event keeps what its undo puts back
+		back := fight.back
+		back.Round, back.Actor, back.Target = run.ev.Round, run.ev.Actor, run.ev.TargetCombatant
+		back.ActionBefore, back.BonusBefore = fight.giver.ActionUsed, fight.giver.BonusActionUsed
+		back.ReactionBefore, back.DashedBefore = fight.giver.ReactionUsed, fight.giver.Dashed
+		held, err := s.withHolds(ctx, fight.c, back)
+		if err != nil {
+			return err
+		}
+		ended, _ := withEndedEffects(fight.c, held).(actionEvent) // an actionEvent in, an actionEvent out
+		payload = consumableCombatEvent{ended, consumableLine{run.ev}}
+	}
+	if err := s.appendKeyedEvent(ctx, q, ev, payload); err != nil {
 		return err
 	}
 	var err error
@@ -354,4 +381,22 @@ func (s *Service) consumableRetry(ctx context.Context, tx pgx.Tx, h *hints, done
 	h.replay()
 	s.tellVitalsAfter(h, use.m.CampaignID, slices.Compact([]string{use.charText, use.target})...)
 	return nil
+}
+
+// takeBackConsumable takes back a use in a running combat: the unit goes back to the sheet it came from (the event's
+// character, the giver's also for a gift), whose owner is told, and the rest goes back as a feature's use does. A deleted
+// character has no sheet to take it.
+func (s *Service) takeBackConsumable(ctx context.Context, c *combatTx, last playdb.ListRecentSessionEventsRow, ev actionEvent) ([]*playv1.CharacterVitals, error) {
+	var use consumableUsedEvent
+	if err := json.Unmarshal(last.Payload, &use); err != nil {
+		return nil, fmt.Errorf("read the use of the consumable: %w", err)
+	}
+	if last.CharacterID != nil {
+		entry := &charactersv1.SheetMagicItem{Id: use.Entry, Key: use.Item, Attuned: use.Attuned}
+		if err := s.vitals.RestoreConsumable(ctx, c.tx, c.session.CampaignID, *last.CharacterID, entry, use.Place); err != nil {
+			return nil, err
+		}
+		s.tellVitalsAfter(c.hints, c.session.CampaignID, *last.CharacterID)
+	}
+	return s.takeBack(ctx, c, last.Kind, ev)
 }

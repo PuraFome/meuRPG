@@ -8,6 +8,7 @@
         [creature]="m"
         [warlock]="warlockOf(e, m)"
         [options]="r.creatureOptions.data().get(m.id) ?? null"
+        [unread]="r.creatureOptions.unread().has(m.id)"
         [acting]="ct.acting.includes(m)"
         [command]="commandOf(e, m, r.creatureLocked())"
         [attacked]="r.creatureAttacked(m.id)"
@@ -46,6 +47,10 @@
         (endTurn)="r.nextTurn()"
       />
     </div>
+  } @else if (r.turn.awaiting()) {
+    <p class="offturn__note" role="status">Lendo as suas opções…</p>
+  } @else if (r.turn.unread()) {
+    <p class="offturn__note" role="status">Não deu para ler as opções.</p>
   } @else if (r.options(); as opts) {
     @if (opts.options; as turnOptions) {
       <div class="player__blocks">

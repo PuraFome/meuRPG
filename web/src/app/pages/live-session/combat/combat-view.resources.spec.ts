@@ -226,10 +226,9 @@ describe('CombatView: the class resource dialogs', () => {
     const [component, config] = open.mock.calls[0];
     expect(component).toBe(LayOnHandsSheet);
     expect(config.data.actorId).toBe('t');
-    expect(config.data.targets.map((t: { target: { label: string } }) => t.target.label)).toEqual([
-      'Brisa',
-      'Toren',
-    ]);
+    expect(config.data.targets().map((t: { target: { label: string } }) => t.target.label)).toEqual(
+      ['Brisa', 'Toren'],
+    );
   });
 
   it('opens Conjuração Flexível in the direction of each row', async () => {
@@ -248,7 +247,7 @@ describe('CombatView: the class resource dialogs', () => {
     await view.useFeature('feature:bardic-inspiration-d6');
     const [component, config] = open.mock.calls[0];
     expect(component).toBe(BardicInspirationSheet);
-    expect(config.data.targets).toHaveLength(1);
+    expect(config.data.targets()).toHaveLength(1);
     expect(takeAction).not.toHaveBeenCalled();
   });
 

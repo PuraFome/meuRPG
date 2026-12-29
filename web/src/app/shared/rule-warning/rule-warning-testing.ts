@@ -44,7 +44,9 @@ export function answerWarnings(...answers: boolean[]) {
   const opened: RuleWarningData[] = [];
   const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockImplementation((_c, config) => {
     opened.push(config!.data as RuleWarningData);
-    return { afterClosed: () => of(answers.shift() ?? false) } as never;
+    // One answer for each dialog, however many read it (the fight's sheets listen for its close too).
+    const answer = answers.shift() ?? false;
+    return { afterClosed: () => of(answer) } as never;
   });
   return { open, opened };
 }

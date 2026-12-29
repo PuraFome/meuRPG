@@ -46,7 +46,9 @@ func monsterNpcKey(campaignID, monsterKey string) string {
 // edited, and the combatants already in a fight keep their numbers, which they read from the NPC: its key
 // also holds a digest of the numbers of the sheet the entry makes now (the description, which only repeats the
 // name and notes, is left out), so an edit that changes the numbers makes another NPC and an edit that does
-// not, a rename for one, or one that changes them back, finds the one it had.
+// not, a rename for one, or one that changes them back, finds the one it had. The digest is of what the app
+// copies to the sheet, so when the app copies one more number (the long range of a ranged attack), a creature
+// that has it gets another NPC the next time, with no edit of its entry.
 func (s *Service) monsterNpcKeyOf(content *rules.Content, campaignID, monsterKey string) (string, error) {
 	if !rules.IsTableKey(monsterKey) {
 		return monsterNpcKey(campaignID, monsterKey), nil

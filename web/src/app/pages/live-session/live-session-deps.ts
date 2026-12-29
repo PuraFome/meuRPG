@@ -1,9 +1,9 @@
-import { DOCUMENT, DestroyRef, Injector, inject } from '@angular/core';
+import { DOCUMENT, DestroyRef, Injector, type Signal, inject, linkedSignal } from '@angular/core';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { AuthService } from '../../core/auth/auth.service';
+import { AuthService, type AuthState } from '../../core/auth/auth.service';
 import { CastingClient } from '../../core/casting/casting-client';
 import { CombatClient } from '../../core/combat/combat-client';
 import { SpellCatalog } from '../../core/combat/spell-catalog';
@@ -45,6 +45,8 @@ import { freeRollShow } from './free-dice/free-roll-show';
 export interface LiveSessionServices {
   readonly source: LiveSessionSource;
   readonly auth: AuthService;
+  /** The signed-in person's id, kept when the sign-in ends while the page stays: their lines are still theirs. */
+  readonly userId: Signal<string>;
   readonly xpChanges: XpChanges;
   readonly spellCatalog: SpellCatalog;
   readonly router: Router;
@@ -79,9 +81,17 @@ export interface LiveSessionServices {
 
 /** Reads every service of the page; call it in an injection context (a field initializer of the component). */
 export function injectLiveSessionServices(): LiveSessionServices {
+  const auth = inject(AuthService);
+  const userId = linkedSignal<AuthState, string>({
+    source: () => auth.state(),
+    computation: (me, last) => (me.status === 'signed-in' ? me.user.id : (last?.value ?? '')),
+  });
+  // Read now: a linked signal keeps only what it was once asked for.
+  userId();
   return {
     source: inject(LiveSessionSource),
-    auth: inject(AuthService),
+    auth,
+    userId,
     xpChanges: inject(XpChanges),
     spellCatalog: inject(SpellCatalog),
     router: inject(Router),
@@ -183,10 +193,7 @@ export class LiveSessionParts {
     this.conversation = new ConversationState(
       services.conversationApi,
       () => state.campaignId(),
-      () => {
-        const me = services.auth.state();
-        return me.status === 'signed-in' ? me.user.id : '';
-      },
+      services.userId,
     );
     this.puzzles = new PuzzleSessionState(
       services.puzzlesApi,
@@ -205,5 +212,17 @@ export class LiveSessionParts {
         }
       },
     });
+  }
+}
+
+/** The sign-in ended: a game on screen stays and says so (`SignedOutNotice`); a page still loading goes to sign in. */
+export function signedOut(
+  services: { auth: AuthService; router: { url: string } },
+  phase: string,
+): void {
+  if (phase === 'live') {
+    services.auth.noteSignedOut();
+  } else {
+    services.auth.signIn(services.router.url);
   }
 }

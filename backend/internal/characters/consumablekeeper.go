@@ -19,33 +19,72 @@ import (
 // SRD's English name when the content has no Portuguese one). Like the charges' methods it runs in the caller's
 // transaction, locks the character's row, works on a locked sheet and never asks who the caller is: play authorizes
 // and checks the character is alive first. It deletes the entry's stored charge state and writes the sheet as a save
-// does, so the revision goes up and an open sheet is told it changed. `not_found` for a character that is not in the
-// campaign and an entry that is not on its sheet, `invalid_argument` for an entry whose item is not a consumable.
-func (s *Service) RemoveConsumable(ctx context.Context, tx pgx.Tx, campaignID, characterID, entryID string) (*charactersv1.SheetMagicItem, error) {
+// does, so the revision goes up and an open sheet is told it changed. It also says the entry's place among the magic items,
+// for RestoreConsumable. `not_found` for a character that is not in the campaign and an entry that is not on its sheet,
+// `invalid_argument` for an entry whose item is not a consumable.
+func (s *Service) RemoveConsumable(ctx context.Context, tx pgx.Tx, campaignID, characterID, entryID string) (*charactersv1.SheetMagicItem, int, error) {
 	found, err := s.loadConsumable(ctx, tx, campaignID, characterID, entryID, true)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	q, row, full, at := found.q, found.row, found.full, found.at
+	next := proto.CloneOf(found.full)
+	next.MagicItems = slices.Delete(next.MagicItems, found.at, found.at+1)
+	if err := s.writeMagicItems(ctx, found.q, campaignID, found.row, next); err != nil {
+		return nil, 0, err
+	}
+	return found.item, found.at, nil
+}
+
+// RestoreConsumable puts back a unit RemoveConsumable took, for the undo of its use: the entry (its id, key and
+// attunement) at its place, or at the end of a sheet that is shorter now. An entry that is on the sheet again, under the
+// same id and key, is not added twice; another item that took the id keeps it, and the unit gets a new one. It locks the
+// character's row in the caller's transaction.
+func (s *Service) RestoreConsumable(ctx context.Context, tx pgx.Tx, campaignID, characterID string, entry *charactersv1.SheetMagicItem, at int) error {
+	q := s.queries.WithTx(tx)
+	row, err := s.characterOfItem(ctx, q, campaignID, characterID, true)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return errCharacterNotFound()
+	}
+	if err != nil {
+		return wrap("read the character", err)
+	}
+	sheet, err := loadSheet(row.ID, row.Sheet)
+	if err != nil {
+		return err
+	}
+	full := sheet.GetFull()
+	taken := slices.IndexFunc(full.GetMagicItems(), func(it *charactersv1.SheetMagicItem) bool { return it.GetId() == entry.GetId() })
+	if full == nil || taken >= 0 && full.GetMagicItems()[taken].GetKey() == entry.GetKey() {
+		return nil
+	}
+	attuned := entry.GetAttuned() // keepMagicItems drops it from an entry under a new id
 	next := proto.CloneOf(full)
-	next.MagicItems = slices.Delete(next.MagicItems, at, at+1)
+	next.MagicItems = slices.Insert(next.MagicItems, min(at, len(next.MagicItems)), entry)
+	if taken >= 0 {
+		entry.Id = ""
+		keepMagicItems(full, next)
+	}
+	entry.Attuned = attuned
+	return s.writeMagicItems(ctx, q, campaignID, row, next)
+}
+
+// writeMagicItems writes the sheet of a consumable taken or put back, and drops the stored charges of the entries it
+// no longer has.
+func (s *Service) writeMagicItems(ctx context.Context, q *charactersdb.Queries, campaignID string, row charactersdb.Character, next *charactersv1.FullSheet) error {
 	doc, err := storeJSON.Marshal(&charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: next}})
 	if err != nil {
-		return nil, wrap("encode a sheet", err)
+		return wrap("encode a sheet", err)
 	}
 	_, err = q.UpdateCharacterSheet(ctx, charactersdb.UpdateCharacterSheetParams{
 		CampaignID: campaignID, ID: row.ID, Revision: row.Revision, Name: row.Name, Sheet: doc, Now: s.now(),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, errStaleRevision()
+		return errStaleRevision()
 	}
 	if err != nil {
-		return nil, wrap("update sheet", err)
+		return wrap("update sheet", err)
 	}
-	if err := dropRemovedItemCharges(ctx, q, row.ID, next); err != nil {
-		return nil, err
-	}
-	return found.item, nil
+	return dropRemovedItemCharges(ctx, q, row.ID, next)
 }
 
 // ConsumableItem reads a consumable entry of a character's sheet: the key and the name (see RemoveConsumable), and nothing is

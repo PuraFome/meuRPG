@@ -6,6 +6,8 @@ import { vi } from 'vitest';
 import {
   type Combatant,
   CombatantKind,
+  CombatLogEntrySchema,
+  CombatLogKind,
   CombatantSide,
   CombatantState,
   CoverDegree,
@@ -1222,6 +1224,23 @@ describe('CombatView calls: undoing the move', () => {
     expect(await view.undoMove()).toBe(true);
     expect(callsOf('undo')[0].args).toEqual(['c', 'enc', 'ev1']);
     expect(undone.count()).toBe(1);
+  });
+
+  it('offers the undo of the move only when the last action is the move itself', async () => {
+    for (const [undoableEventId, offered] of [
+      ['ev1', true],
+      ['ev2', false],
+    ] as const) {
+      TestBed.resetTestingModule();
+      const move = create(CombatLogEntrySchema, { ...entry, kind: CombatLogKind.MOVED });
+      const { view, fixture } = mountCombatView({
+        enc: grid('g', goblin()),
+        master: true,
+        api: { log: () => ({ rounds: [{ round: 2, entries: [move] }], undoableEventId }) },
+      });
+      await settle(fixture);
+      expect(view.canUndoMove()).toBe(offered);
+    }
   });
 
   it('counts nothing when the server refuses', async () => {

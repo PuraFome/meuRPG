@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { Code, ConnectError } from '@connectrpc/connect';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
@@ -282,5 +283,22 @@ describe('AttackSheet: the Inspiração (581-03)', () => {
       'Vantagem: Inspiração',
     );
     expect(s.api.rollAttack).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays ticked as it was sent after a lost answer, though the read says it is spent', async () => {
+    const rollAttack = vi.fn().mockRejectedValue(new ConnectError('down', Code.Unavailable));
+    const s = setup({ targets: [target()], api: { rollAttack } });
+    s.chooseTarget();
+    s.tick();
+    s.button('Rolar 2d20 no app')!.click();
+    await s.settle();
+    TestBed.inject(FavorState).holders.set(new Map());
+    s.fixture.detectChanges();
+    expect(s.box()?.checked).toBe(true);
+    s.button('Rolar 2d20 no app')!.click();
+    await s.settle();
+    const [first, again] = rollAttack.mock.calls;
+    expect(again[11].spendFavor).toBe(true);
+    expect(again[6]).toBe(first[6]);
   });
 });

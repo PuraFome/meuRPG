@@ -7,6 +7,7 @@ import {
   PackageCountsSchema,
   type PreviewCampaignImportResponse,
 } from '../../../gen/meurpg/campaignpackage/v1/campaignpackage_pb';
+import { SESSION_ENDED } from '../connect/connect-errors';
 import { formatBytes, joinNames } from '../images/image-format';
 import type { UploadFailureKind } from '../images/upload-errors';
 import { MAX_PACKAGE_BYTES } from './package-problems';
@@ -86,7 +87,7 @@ export function importUploadFailureText(kind: UploadFailureKind): string {
     case 'RATE_LIMITED':
       return 'Muitos envios em pouco tempo.';
     case 'UNAUTHENTICATED':
-      return 'Sua sessão acabou. Entre de novo para continuar.';
+      return SESSION_ENDED;
     case 'PERMISSION_DENIED':
       return 'Este servidor não deixa você importar campanhas.';
     case 'NOT_FOUND':

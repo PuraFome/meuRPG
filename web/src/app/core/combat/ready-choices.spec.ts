@@ -54,7 +54,7 @@ describe('Ready (#857): the spells that ask a choice the release does not send y
     expect(castChoiceOf('spell:bless', null, none)).toBeNull();
   });
 
-  it('reads each held-able spell once and keeps the ones that ask, leaving out the spells of a feature and the ones that are off', async () => {
+  it('reads each held-able spell once and keeps the ones that ask, the ones that are off now too, leaving out the spells of a feature', async () => {
     const read = vi.fn(async (key: string) =>
       key === 'spell:flame-strike'
         ? details(SpellDamageChoice.ALTERNATIVE, ['fire', 'radiant'])
@@ -76,11 +76,13 @@ describe('Ready (#857): the spells that ask a choice the release does not send y
       ['spell:conjure-animals', 'summon'],
       ['spell:flame-strike', 'damage'],
     ]);
-    // The ability spell needs no read (the cast sheet knows it by its key), and a spell that cannot be held is not read.
+    // The ability spell needs no read (the cast sheet knows it by its key), and a reaction is never held. A spell that is
+    // off may come on while the sheet is open.
     expect(read.mock.calls.map(([k]) => k).sort()).toEqual([
       'spell:bless',
       'spell:conjure-animals',
       'spell:flame-strike',
+      'spell:hold-person',
     ]);
   });
 

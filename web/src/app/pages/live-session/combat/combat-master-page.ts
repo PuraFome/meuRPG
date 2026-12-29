@@ -5,6 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { type Encounter, EncounterStatus } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { SessionRail, RailPanel } from '../../../shared/session-rail/session-rail';
 import { TrapDamages } from '../traps/trap-damages/trap-damages';
+import { AreaTurnNotice } from './area-turn-notice/area-turn-notice';
 import { CombatBar } from './combat-bar/combat-bar';
 import { CombatMapCard } from './combat-map-card/combat-map-card';
 import { CombatMasterMap, type CombatMasterMapReads } from './combat-master-map';
@@ -79,6 +80,7 @@ export type CombatMasterPageReads = Pick<
 @Component({
   selector: 'app-combat-master-page',
   imports: [
+    AreaTurnNotice,
     CombatBar,
     CombatMapCard,
     CombatMasterMap,

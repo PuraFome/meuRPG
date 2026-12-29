@@ -348,7 +348,7 @@ describe('CampaignExportPage', () => {
       const { el, fixture } = await renderWithClock();
       pkg.getExportResult = () => Promise.reject(new ConnectError('', Code.Unauthenticated));
       await tick(fixture);
-      expect(text(el)).toContain('Sua sessão acabou.');
+      expect(text(el)).toContain('Você saiu da conta.');
       await tick(fixture, EXPORT_POLL_MS * 3);
       expect(pkg.callsOf('getExport')).toHaveLength(2);
     });

@@ -225,12 +225,7 @@ func (s *Service) deathSaveWrite(ctx context.Context, c *combatTx, call deathSav
 		Physical: roll.Physical, DeathOutcome: outcome, DeathBefore: deathOf(who), DeathHidden: c.rules.DeathSavesHidden,
 		Lucky: gate.Lucky, Indomitable: gate.Indomitable,
 	}
-	if b := gate.Bonus; b != nil { // the die the player added: the log shows it and the undo gives it back
-		out.made.Res = &resourceEvent{Kind: resBardicUse, Sides: b.Sides, Face: b.Face, FromID: deref(who.InspirationFrom), ExpiresRound: derefInt32(who.InspirationExpiresRound)}
-		if u := gate.Used; u != nil { // the die was spent by an earlier answer: the row kept who gave it
-			out.made.Res.FromID, out.made.Res.ExpiresRound = u.From, u.ExpiresRound
-		}
-	}
+	out.made.Res = bardicSpent(gate, who)
 	after, err := s.deathCounts(ctx, c, who, sheet, r, out)
 	if err != nil {
 		return nil, err

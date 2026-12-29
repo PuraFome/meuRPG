@@ -347,8 +347,9 @@ export class AdjustVitals {
           detail: '',
         };
       case 'signed-out':
+        // The live page says it: the sheet makes way.
         this.close(undefined);
-        this.auth.signIn(location.pathname);
+        this.auth.noteSignedOut();
         return { status: 'idle' };
       default:
         return {

@@ -1,6 +1,5 @@
 import { afterNextRender, inject, Injectable, Injector } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
 
 import {
@@ -11,6 +10,7 @@ import {
   type WarnedSend,
 } from '../../core/combat/rule-warning';
 import { Pending } from '../../core/connect/idempotency';
+import { FightSheets } from '../sheet/fight-sheets';
 import { openRuleWarning } from './rule-warning-sheet';
 import type { MasterRuleWarning } from '../../../gen/meurpg/play/v1/rule_warning_pb';
 
@@ -21,7 +21,7 @@ import type { MasterRuleWarning } from '../../../gen/meurpg/play/v1/rule_warning
  */
 @Injectable({ providedIn: 'root' })
 export class MasterWarning {
-  private readonly dialog = inject(MatDialog);
+  private readonly fights = inject(FightSheets);
   private readonly injector = inject(Injector);
   private readonly doc = inject(DOCUMENT);
   /** The confirmed requests still without an answer, by the caller's key. */
@@ -40,8 +40,15 @@ export class MasterWarning {
       // The button may stay disabled until a confirmed send ends: the focus is given back then too.
       return rules ? answer.finally(() => this.focusBack(opener)) : answer;
     };
+    // A warning that arrives once its fight is over asks nothing, and one already asked closes with it.
+    const sameFight = this.fights.same();
     const ask = async (warning: MasterRuleWarning) => {
-      const yes = await firstValueFrom(openRuleWarning(this.dialog, warning, subject()));
+      if (!sameFight()) {
+        return false;
+      }
+      const yes = await firstValueFrom(openRuleWarning(this.fights.dialog, warning, subject()), {
+        defaultValue: false,
+      });
       this.focusBack(opener);
       return yes === true;
     };

@@ -17,7 +17,7 @@ import { type MarksVm, attackMarksFor, markWords } from '../characters/gear';
 import { rechargeText } from './combat-errors';
 import { cannotAct } from './conditions';
 import { aboveOwnLevel, circleLabel } from './combat-grid';
-import { metersText } from '../units';
+import { SQUARE_FT, metersText } from '../units';
 import { joinDots, tight } from '../format/text';
 
 /**
@@ -269,7 +269,9 @@ export function rangeText(attack: Attack, reach = false): string {
     );
   }
   if (isMelee(attack)) {
-    return reach ? `corpo a corpo, ${metersText(attack.rangeFt || 5)}` : 'corpo a corpo';
+    // A reach past the usual 1,5 m is always said.
+    const said = reach || attack.rangeFt > SQUARE_FT;
+    return said ? `corpo a corpo, ${metersText(attack.rangeFt || SQUARE_FT)}` : 'corpo a corpo';
   }
   return `alcance ${metersText(attack.rangeFt)}`;
 }
@@ -297,10 +299,10 @@ export function throwNote(attack: Attack): string {
   return isRangedThrow(attack) ? 'Arremesso: não gasta munição.' : '';
 }
 
-/** A melee attack (a weapon with no range of its own): the only kind an
- * opportunity attack can be. */
+/** A close attack with no range of its own: the server's `melee`, whatever its reach, or one of
+ * 1,5 m at most (a touch spell is not `melee`). */
 export function isMelee(attack: Attack): boolean {
-  return attack.rangeFt <= 5 && attack.longRangeFt === 0;
+  return attack.longRangeFt === 0 && (attack.melee || attack.rangeFt <= SQUARE_FT);
 }
 
 /** "+6 para acertar · 1d10 de fogo · alcance 36 m". */

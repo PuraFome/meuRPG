@@ -2,6 +2,7 @@ import type { Combatant } from '../../../gen/meurpg/play/v1/combat_pb';
 import { tight } from '../format/text';
 import { metersFixed, reachSquares, squaresText } from '../units';
 import { grappledWord } from './contest-view';
+import { SURPRISED_UNAVAILABLE } from './surprise';
 
 /** The line of the movement row under the map ("Restam 9,0 m · 6 quadrados"), its bar, and whether there is a move to make. */
 export interface MoveLine {
@@ -19,13 +20,14 @@ export interface MoveLine {
 
 /**
  * The movement of the player's own turn, in tenths of a foot as the server keeps it and metres with one decimal. A grappled
- * combatant's speed is 0 (SRD 5.1, Conditions): the line says why. After Desengajar the squares say they do not provoke.
+ * combatant's speed is 0 (SRD 5.1, Conditions) and a surprised one does not move: the line says why. After Desengajar the
+ * squares say they do not provoke.
  */
-export function moveLine(own: Combatant, grappled: boolean): MoveLine {
+export function moveLine(own: Combatant, grappled: boolean, surprised = false): MoveLine {
   const left = metersFixed(own.movementLeftDft / 10);
-  if (grappled) {
+  if (grappled || surprised) {
     return {
-      lead: `Indisponível: ${grappledWord(own.label)}.`,
+      lead: surprised ? SURPRISED_UNAVAILABLE : `Indisponível: ${grappledWord(own.label)}.`,
       rest: '',
       left,
       percent: 0,

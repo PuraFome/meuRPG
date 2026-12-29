@@ -80,7 +80,13 @@ const castData = (over: Record<string, unknown> = {}) =>
 describe('TargetFlow: an attack', () => {
   it('starts the choice on the map, brings the map into view and dims what the server leaves out', () => {
     const { flow: f, mode, reveal } = flow();
-    expect(f.attack(attackData(), vi.fn())).toBe(true);
+    expect(
+      f.attack(
+        () => attackData(),
+        () => '',
+        vi.fn(),
+      ),
+    ).toBe(true);
     expect(reveal).toHaveBeenCalled();
     expect(mode.session()?.name).toBe('Raio de Fogo');
     expect(mode.session()?.detail).toBe('+5 para acertar · 1d10 de fogo');
@@ -90,27 +96,59 @@ describe('TargetFlow: an attack', () => {
   it('opens the sheet with the tapped target, or with none for the list', () => {
     const open = vi.fn();
     const { flow: f, mode } = flow();
-    f.attack(attackData(), open);
+    f.attack(
+      () => attackData(),
+      () => '',
+      open,
+    );
     mode.tap('1');
     mode.confirm();
     expect(open).toHaveBeenLastCalledWith('1');
-    f.attack(attackData(), open);
+    f.attack(
+      () => attackData(),
+      () => '',
+      open,
+    );
     mode.list();
     expect(open).toHaveBeenLastCalledWith(null);
   });
 
   it('keeps the sheet when there is no map, nobody to tap or nobody on the map', () => {
-    expect(flow({ onMap: () => false }).flow.attack(attackData(), vi.fn())).toBe(false);
-    expect(flow().flow.attack(attackData([]), vi.fn())).toBe(false);
     expect(
-      flow().flow.attack(
-        attackData([
-          who('1', { untargetable: true, cover: CoverDegree.TOTAL, coverSource: CoverSource.MAP }),
-        ]),
+      flow({ onMap: () => false }).flow.attack(
+        () => attackData(),
+        () => '',
         vi.fn(),
       ),
     ).toBe(false);
-    expect(flow({ placed: () => false }).flow.attack(attackData(), vi.fn())).toBe(false);
+    expect(
+      flow().flow.attack(
+        () => attackData([]),
+        () => '',
+        vi.fn(),
+      ),
+    ).toBe(false);
+    expect(
+      flow().flow.attack(
+        () =>
+          attackData([
+            who('1', {
+              untargetable: true,
+              cover: CoverDegree.TOTAL,
+              coverSource: CoverSource.MAP,
+            }),
+          ]),
+        () => '',
+        vi.fn(),
+      ),
+    ).toBe(false);
+    expect(
+      flow({ placed: () => false }).flow.attack(
+        () => attackData(),
+        () => '',
+        vi.fn(),
+      ),
+    ).toBe(false);
   });
 });
 
@@ -118,7 +156,14 @@ describe('TargetFlow: a spell', () => {
   it('hands out the darts of the lowest slot, a tap each, and gives the sheet the count of each target', () => {
     const open = vi.fn();
     const { flow: f, mode } = flow();
-    expect(f.cast(castData(), 'darts', open)).toBe(true);
+    expect(
+      f.cast(
+        () => castData(),
+        () => '',
+        'darts',
+        open,
+      ),
+    ).toBe(true);
     expect(mode.session()?.rule).toMatchObject({ kind: 'darts', max: 3 });
     expect(mode.marks()?.map((m) => m.id)).toEqual(['1', '2']);
     mode.tap('1');
@@ -145,7 +190,14 @@ describe('TargetFlow: a spell', () => {
         targets: [who('1'), who('me', { label: 'Pensantus' })],
       }),
     });
-    expect(f.cast(data, 'heal', open)).toBe(true);
+    expect(
+      f.cast(
+        () => data,
+        () => '',
+        'heal',
+        open,
+      ),
+    ).toBe(true);
     expect(mode.marks()?.map((m) => m.label)).toEqual(['Goblin 1', 'Pensantus (você)']);
     expect(mode.session()?.foe).toBe(false);
     mode.tap('me');
@@ -163,14 +215,27 @@ describe('TargetFlow: a spell', () => {
         targets: [who('1'), who('me', { label: 'Pensantus' })],
       }),
     });
-    expect(f.cast(data, 'attack', vi.fn())).toBe(true);
+    expect(
+      f.cast(
+        () => data,
+        () => '',
+        'attack',
+        vi.fn(),
+      ),
+    ).toBe(true);
     expect(mode.marks()?.map((m) => m.label)).toEqual(['Goblin 1', 'Pensantus (você)']);
   });
 
   it('lists the caster, as "(você)", among the rows of a cantrip attack, and the hint no longer says "inimigo"', () => {
     const { flow: f, mode } = flow();
     const data = { ...attackData([who('1'), who('me', { label: 'Pensantus' })]), attackerId: 'me' };
-    expect(f.attack(data as unknown as AttackSheetData, vi.fn())).toBe(true);
+    expect(
+      f.attack(
+        () => data as unknown as AttackSheetData,
+        () => '',
+        vi.fn(),
+      ),
+    ).toBe(true);
     expect(mode.marks()?.map((m) => m.label)).toEqual(['Goblin 1', 'Pensantus (você)']);
     expect(mode.session()?.foe).toBe(false);
   });
@@ -178,7 +243,11 @@ describe('TargetFlow: a spell', () => {
   it('says "inimigo" for a spell attack whose caster row is not listed', () => {
     const { flow: f, mode } = flow();
     expect(
-      f.attack({ ...attackData(), attackerId: 'me' } as unknown as AttackSheetData, vi.fn()),
+      f.attack(
+        () => ({ ...attackData(), attackerId: 'me' }) as unknown as AttackSheetData,
+        () => '',
+        vi.fn(),
+      ),
     ).toBe(true);
     expect(mode.session()?.foe).toBe(true);
   });
@@ -191,21 +260,49 @@ describe('TargetFlow: a spell', () => {
       placement: AreaPlacement.POINT,
       targets: [who('1')],
     });
-    expect(f.cast(castData({ targets: area }), 'save', vi.fn())).toBe(false);
-    expect(f.cast(castData({ targets: undefined }), 'plain', vi.fn())).toBe(false);
+    expect(
+      f.cast(
+        () => castData({ targets: area }),
+        () => '',
+        'save',
+        vi.fn(),
+      ),
+    ).toBe(false);
+    expect(
+      f.cast(
+        () => castData({ targets: undefined }),
+        () => '',
+        'plain',
+        vi.fn(),
+      ),
+    ).toBe(false);
     const self = create(SpellTargetsSchema, {
       spellKey: 'spell:shield',
       maxTargets: 0,
       targets: [who('me')],
     });
-    expect(f.cast(castData({ targets: self }), 'plain', vi.fn())).toBe(false);
+    expect(
+      f.cast(
+        () => castData({ targets: self }),
+        () => '',
+        'plain',
+        vi.fn(),
+      ),
+    ).toBe(false);
     const jump = create(SpellTargetsSchema, {
       spellKey: 'spell:misty-step',
       maxTargets: 1,
       teleportRangeFt: 30,
       targets: [who('1')],
     });
-    expect(f.cast(castData({ targets: jump }), 'plain', vi.fn())).toBe(false);
+    expect(
+      f.cast(
+        () => castData({ targets: jump }),
+        () => '',
+        'plain',
+        vi.fn(),
+      ),
+    ).toBe(false);
   });
 });
 
@@ -225,7 +322,15 @@ describe('TargetFlow: a grapple or a shove', () => {
       ],
     });
     const { flow: f, mode } = flow();
-    expect(f.contest(option, 'Agarrar', (id) => `Goblin ${id}`, open)).toBe(true);
+    expect(
+      f.contest(
+        () => option,
+        () => '',
+        'Agarrar',
+        (id) => `Goblin ${id}`,
+        open,
+      ),
+    ).toBe(true);
     expect(mode.marks()?.map((m) => [m.id, m.reason])).toEqual([
       ['1', ''],
       ['2', 'grande demais'],
@@ -275,7 +380,14 @@ describe('TargetFlow: a spell cast on a weapon', () => {
   it('refuses a player a tap on an NPC and on an ally with no weapon that fits, and takes one with it', () => {
     const open = vi.fn();
     const { flow: f, mode } = flow();
-    expect(f.cast(data(), 'plain', open)).toBe(true);
+    expect(
+      f.cast(
+        () => data(),
+        () => '',
+        'plain',
+        open,
+      ),
+    ).toBe(true);
     expect(mode.marks()?.map((m) => [m.id, m.reason])).toEqual([
       ['b', 'Só o mestre escolhe a arma de um NPC'],
       ['r', 'Sem arma que possa receber a magia'],
@@ -295,7 +407,12 @@ describe('TargetFlow: a spell cast on a weapon', () => {
   it('treats an NPC as an ordinary creature for the master', () => {
     const open = vi.fn();
     const { flow: f, mode } = flow();
-    f.cast(data(true), 'plain', open);
+    f.cast(
+      () => data(true),
+      () => '',
+      'plain',
+      open,
+    );
     mode.tap('b');
     mode.confirm();
     expect(open).toHaveBeenCalledWith({ chosen: ['b'], dealt: new Map() });
@@ -303,7 +420,12 @@ describe('TargetFlow: a spell cast on a weapon', () => {
 
   it('changes nothing for a spell with no weapon bonus', () => {
     const { flow: f, mode } = flow();
-    f.cast(data(false, false), 'plain', vi.fn());
+    f.cast(
+      () => data(false, false),
+      () => '',
+      'plain',
+      vi.fn(),
+    );
     expect(mode.marks()?.map((m) => m.reason)).toEqual(['', '', '', 'fora de alcance']);
   });
 });
@@ -327,9 +449,20 @@ describe('TargetFlow and the bar: a target out of the rules', () => {
       ],
     });
   const starts = {
-    'an attack': (f: TargetFlow) => f.attack(attackData(), vi.fn()),
+    'an attack': (f: TargetFlow) =>
+      f.attack(
+        () => attackData(),
+        () => '',
+        vi.fn(),
+      ),
     'a grapple': (f: TargetFlow) =>
-      f.contest(grapple(), 'Agarrar', (id) => `Goblin ${id}`, vi.fn()),
+      f.contest(
+        () => grapple(),
+        () => '',
+        'Agarrar',
+        (id) => `Goblin ${id}`,
+        vi.fn(),
+      ),
   };
   const why = { 'an attack': 'fora de alcance', 'a grapple': 'grande demais' };
 

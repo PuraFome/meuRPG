@@ -30,7 +30,7 @@ import type {
 } from '../../../../core/combat/combat-client-types';
 import type { TypedEntry } from '../../../../core/combat/typed-fields';
 import { ExtraDiceState } from '../../../../core/effects/extra-dice-state';
-import { ActionKey } from '../../../../core/connect/idempotency';
+import { ActionKey, answerLost } from '../../../../core/connect/idempotency';
 import type { FavorSpend } from '../../../../core/play/favor-spend';
 import type { HeldRollController } from '../../../../core/held-rolls/held-roll-controller';
 import { type HeldAnswer, asksLucky } from '../../../../core/held-rolls/held-roll-offer';
@@ -153,6 +153,7 @@ export class AttackRolls {
           figure: this.host.figure?.(),
           dup,
         });
+        this.s.sent.set(true);
         const res = await this.host.warning.send(
           () =>
             combatSubject(data.state.encounter(), data.attackerId, this.host.name, {
@@ -182,6 +183,7 @@ export class AttackRolls {
             ),
         );
         if (res === RULE_CANCELLED) {
+          this.s.sent.set(false);
           return;
         }
         this.host.duplicates?.succeeded(id);
@@ -193,7 +195,11 @@ export class AttackRolls {
         this.settle(res);
         this.play(attackShow(this.host.name, res));
       },
-      (err) => this.fail(err),
+      (err) => {
+        // A lost answer keeps the sheet as it was sent: sent again, it is the same roll.
+        this.s.sent.set(answerLost(err));
+        return this.fail(err);
+      },
     );
   }
 

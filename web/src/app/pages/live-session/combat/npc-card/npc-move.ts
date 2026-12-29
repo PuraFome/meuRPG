@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
   input,
   type WritableSignal,
@@ -12,6 +13,7 @@ import type { Combatant, Encounter } from '../../../../../gen/meurpg/play/v1/com
 import type { JumpLimits } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import type { CombatState } from '../../../../core/combat/combat-state';
+import { MasterHides } from '../contest-master/master-hides';
 import { MasterSpend } from '../theatre/master-spend';
 import { NpcStandUp } from './npc-stand';
 
@@ -25,6 +27,9 @@ import { NpcStandUp } from './npc-stand';
 })
 export class NpcMove {
   private readonly api = inject(CombatClient);
+  private readonly hides = inject(MasterHides);
+  /** A surprised creature does not move: no "Levantar-se" (the chips say its movement is not there). */
+  protected readonly surprised = computed(() => this.hides.isSurprised(this.subject().id));
 
   readonly campaignId = input.required<string>();
   readonly encounter = input.required<Encounter>();

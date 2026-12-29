@@ -2,6 +2,7 @@ package play
 
 import (
 	"context"
+	"slices"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -28,4 +29,52 @@ func (s *Service) drainHeal(ctx context.Context, c *combatTx, p playdb.PendingDa
 		Round: c.enc.Round, Secret: secretOf(caster, target), Actor: caster.ID, Key: p.AttackKey, Heal: true, Amount: hit.Amount,
 		Before: hit.Before, After: hit.After, DeathBefore: hit.DeathBefore, DrainOf: p.ID,
 	})
+}
+
+// takeBackDrain takes back the heal a drain spell's damage gave its caster.
+// The heal is found by its link to the pending damage, whatever else the landing wrote.
+// The caster's hit points are as they were, and the line goes. A heal that gave the caster nothing
+// keeps no hit points to put back: its line goes with the damage all the same.
+func (s *Service) takeBackDrain(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, pending string) error {
+	at := slices.IndexFunc(recent, func(e playdb.ListRecentSessionEventsRow) bool { return e.ID == last.ID })
+	for _, older := range recent[at+1:] {
+		pe, ok := drainOf(older, pending)
+		if !ok {
+			continue
+		}
+		if err := s.putBackDrained(ctx, c, run, pe); err != nil {
+			return err
+		}
+		run.alsoUndone = append(append(run.alsoUndone, older.ID), pe.linesBefore()...)
+		return nil // a landing wrote one heal: older ones were taken back already
+	}
+	return nil
+}
+
+// putBackDrained gives a drain spell's caster the hit points it had before the heal, if the heal kept them.
+func (s *Service) putBackDrained(ctx context.Context, c *combatTx, run *undoRun, heal actionEvent) error {
+	if heal.Before == nil {
+		return nil
+	}
+	cs, err := listCombatants(ctx, c)
+	if err != nil {
+		return err
+	}
+	u := &undoer{s: s, c: c, cs: cs}
+	if who, ok := u.find(heal.Actor); ok {
+		if err := u.putCreatureOrVitals(ctx, who, *heal.Before, heal.DeathBefore); err != nil {
+			return err
+		}
+	}
+	run.vitals = append(run.vitals, u.vitals...)
+	return nil
+}
+
+// drainOf reads the event of the heal a drain spell's damage with the pending id gave; ok is false for any other event.
+func drainOf(row playdb.ListRecentSessionEventsRow, pending string) (ev actionEvent, ok bool) {
+	ev, err := readEvent(row.Payload)
+	if err != nil {
+		return ev, false
+	}
+	return ev, pending != "" && ev.DrainOf == pending
 }

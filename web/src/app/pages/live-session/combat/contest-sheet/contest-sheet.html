@@ -2,6 +2,8 @@
   [title]="title()"
   [subtitle]="subtitle()"
   titleId="contest-t"
+  [reading]="follow.reading()"
+  readingId="contest-reading"
   [phone]="inSheet"
   (closed)="close()"
 >
@@ -14,7 +16,7 @@
     </div>
   }
 
-  @switch (stage()) {
+  @switch (view()) {
     @case ('target') {
       <div class="mr-notice mr-notice--neutral note">
         <mat-icon aria-hidden="true">info</mat-icon>
@@ -161,6 +163,7 @@
         [diceMode]="data.diceMode"
         [preference]="data.preference"
         [busy]="busy()"
+        [offBy]="follow.offBy()"
         [favor]="fav"
         (roll)="roll($event)"
       />
@@ -168,7 +171,7 @@
     }
     @default {
       @if (escape) {
-        <div class="mr-notice mr-notice--neutral note">
+        <div class="mr-notice mr-notice--neutral note" [attr.role]="view() === 'unheld' ? 'alert' : null">
           <mat-icon aria-hidden="true">info</mat-icon>
           <p>{{ intro() }}</p>
         </div>
@@ -247,7 +250,7 @@
             [class.foot__btn--off]="!canRoll()"
             [disabled]="!canRoll() || busy()"
             disabledInteractive
-            [attr.aria-describedby]="why() ? 'contest-why' : null"
+            [attr.aria-describedby]="describedBy()"
             (click)="advance()"
           >
             <mat-icon aria-hidden="true">casino</mat-icon>Rolar a disputa

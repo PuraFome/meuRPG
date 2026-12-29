@@ -194,8 +194,10 @@ export interface BasicAttackFormValue {
   damageDiceSides: number;
   damageBonus: number;
   damageType: DamageTypeKey;
-  /** `BasicAttack.range_ft`, kept as saved: the form has no field for it. */
+  /** `BasicAttack.range_ft`: the reach or the normal range in feet, 0 for a 5 ft reach. */
   rangeFt: number;
+  /** `BasicAttack.long_range_ft`, 0 for none. */
+  longRangeFt: number;
 }
 
 /** The form value for a minion or story NPC (`BasicSheet`) — the "single

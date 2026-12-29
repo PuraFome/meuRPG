@@ -4,7 +4,7 @@ import type { Encounter } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { CombatClient } from '../../../../core/combat/combat-client';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import { type LegendaryNames, legendaryNames } from '../../../../core/combat/legendary-card';
-import type { AttackOpen } from '../combat-sheets-context';
+import { type AttackOpen, sameFight } from '../combat-sheets-context';
 import type { ArmedMove, LegendaryPick } from './legendary-offers';
 
 /** What `LegendaryFlow` reads from the screen it serves. */
@@ -67,8 +67,12 @@ export class LegendaryFlow {
     }
     this.ctx.error.set('');
     this.opening.set({ combatantId: who.id, key: pick.row.key });
+    const same = sameFight(this.ctx);
     try {
       const options = await this.ctx.api.moves.turnOptions(this.ctx.campaignId(), e.id, who.id);
+      if (!same()) {
+        return;
+      }
       if (!options.options?.attacks.some((a) => a.attack?.key === pick.row.attackKey)) {
         this.ctx.error.set('Esse ataque não está na ficha da criatura. Nada foi gasto.');
         return;
@@ -87,6 +91,9 @@ export class LegendaryFlow {
         },
       });
     } catch (err) {
+      if (!same()) {
+        return;
+      }
       this.ctx.error.set(combatErrorMessage(err, 'abrir o ataque'));
     } finally {
       this.opening.set(null);

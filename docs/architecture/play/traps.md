@@ -56,4 +56,5 @@ flowchart LR
 The session map draws traps, chests and lights over the image with `app-map-pins`, on the simple map (`app-map-view`) and the fogged one: `app-fog-map` has the `pins` input, which puts the marks inside the stage (they move and zoom with the image), draws only the points the server sent (the remembered one, `MapPoint.remembered`, dimmed) and takes the three kinds out of the ordinary markers.
 The master's "Ver como" uses the same.
 The marks' legend and the player's "Procurar armadilhas" sit under the map.
+A die typed for the search stays in its field until the server takes the search, or keeps it as the first of two dice.
 The browser computes no rule: the DC, the passive Perception and whether it "passes" come from the server (`TrapNoticer.passes_dc`).

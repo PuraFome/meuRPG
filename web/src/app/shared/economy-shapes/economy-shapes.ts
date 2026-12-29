@@ -31,6 +31,8 @@ export interface EconomyOptions {
   /** Extra Attack: the attacks still left once the first spent the Action. */
   readonly attacksLeft?: number;
   readonly attacksPerAction?: number;
+  /** A surprised creature has none of its action, bonus action and reaction (SRD 5.1, Surprise). */
+  readonly surprised?: boolean;
 }
 
 /** "Reação usada (Escudo Arcano, rodada 2)" while the reaction is spent with a record; otherwise "Reação" and the word. */
@@ -45,7 +47,7 @@ function reactionName(c: EconomyFacts, word: string, cannot: boolean): string {
  * cannot act has all three spent. With Extra Attack, an Action spent by the first attack stays filled while attacks remain.
  */
 export function economyShapes(c: EconomyFacts, options: EconomyOptions = {}): EconomyShape[] {
-  const cannot = cannotAct(c);
+  const cannot = cannotAct(c) || !!options.surprised;
   const left = options.attacksLeft ?? 0;
   const partial = c.actionUsed && left > 0 && (options.attacksPerAction ?? 1) > 1 && !cannot;
   const word = (spent: boolean): string =>
