@@ -390,10 +390,12 @@ func TestTheUndoOfAGiftTellsTheReceiversPlayerNothingOfTheGiversSheet(t *testing
 		CampaignId: w.campaign, CharacterId: w.toren.GetId(), EntryId: entry, TargetCharacterId: w.pens.GetId(), IdempotencyKey: newKey(), RollInApp: true,
 	})))
 	undoable := must(w.master.combat.ListCombatLog(t.Context(), rq(&playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId()}))).GetUndoableEventId()
+	var screen *playv1.GetTableScreenResponse
 	got := w.hiddenOnlyEvents(func() {
 		must(w.master.combat.UndoLastAction(t.Context(), rq(&playv1.UndoLastActionRequest{
 			CampaignId: w.campaign, EncounterId: w.encounter.GetId(), ExpectedEventId: undoable, IdempotencyKey: newKey(),
 		})))
+		screen = w.tableScreenOfTheCombat(t)
 	})
 	hears(t, "Ana", got[w.ana.name], []string{"vitals_changed", "encounter_changed", "combat_log_changed"}, []string{"vitals_changed", "combat_log_changed"})
 	for _, line := range got[w.ana.name] {
@@ -408,5 +410,5 @@ func TestTheUndoOfAGiftTellsTheReceiversPlayerNothingOfTheGiversSheet(t *testing
 	if !told {
 		t.Errorf("the giver's owner was not told of the sheet: %v", got[w.caio.name])
 	}
-	requireClean(t, "the table screen", "the screen after the undo", jsonOf(w.tableScreenOfTheCombat(t)), append([]string{entry, "Poção"}, consumableWords...))
+	requireClean(t, "the table screen", "the screen after the undo", jsonOf(screen), append([]string{entry, "Poção"}, consumableWords...))
 }
