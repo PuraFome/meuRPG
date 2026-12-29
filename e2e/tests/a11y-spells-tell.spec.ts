@@ -281,6 +281,40 @@ async function scanFearCreature(browser: Browser, colorScheme: 'light' | 'dark',
   }
 }
 
+/** Pensantus on (5, 7) and the Capitão who frightens him on (11, 5), so a step to the right is a step nearer. */
+const fearFight = (m: Page, table: CombatTable) =>
+  beginAttackCombatRPC(m, table, { Pensantus: 20, 'Capitão Goblin': 15, 'Goblin 1': 5, 'Goblin 2': 4 }, { Pensantus: [5, 7], 'Capitão Goblin': [11, 5], 'Goblin 1': [9, 9], 'Goblin 2': [14, 10] });
+
+/** The frightened player's attack, whose card names the source, and the walk the server refuses. */
+async function scanFearSource(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const t = await sessionTable(browser, 'Acessibilidade medo fonte', width, colorScheme, {}, fearFight);
+  const { m, p } = t;
+  try {
+    await frighten(m, t, t.id('Capitão Goblin'), t.id('Pensantus'));
+    await expect(p.locator('app-effect-cards').filter({ visible: true }).first()).toContainText('Medo');
+
+    await openActionTab(p, 'Ataques');
+    await p.getByRole('button', { name: 'Atacar com Raio de Fogo' }).click();
+    const attack = p.getByRole('dialog', { name: /Atacar com Raio de Fogo/ });
+    await viaTargetList(p, attack);
+    await attack.locator('label', { hasText: 'Goblin 1' }).click();
+    await expect(attack).toContainText('Amedrontado por Capitão Goblin');
+    await expectScreenPasses(p, `Atacar amedrontado, o cartão que nomeia a fonte ${where}`);
+    await attack.getByRole('button', { name: 'Fechar', exact: true }).first().click();
+    await expect(attack).toHaveCount(0);
+
+    await p.getByRole('button', { name: 'Mover', exact: true }).click();
+    await expect(p.getByRole('heading', { name: 'Mover Pensantus' })).toBeVisible();
+    await p.getByRole('button', { name: 'Um quadrado para a direita' }).click();
+    await p.getByRole('button', { name: 'Mover para cá' }).click();
+    await expect(p.getByText('Você está amedrontado: não pode se aproximar de Capitão Goblin.')).toBeVisible();
+    await expectScreenPasses(p, `Mover amedrontado, o passo recusado ${where}`);
+  } finally {
+    await t.done();
+  }
+}
+
 for (const [scheme, width] of [['light', 1280], ['dark', 390]] as const) {
   const theme = scheme === 'light' ? 'claro' : 'escuro';
   test(`o Cego ou Surdo e as linhas do Toque Arrepiante passam no axe e nas conferências de layout no tema ${theme}, em ${width}px`, { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
@@ -306,5 +340,9 @@ for (const [scheme, width] of [['light', 1280], ['dark', 390]] as const) {
   test(`o teste repetido do Medo na fila do mestre passa no axe e nas conferências de layout no tema ${theme}, em ${width}px`, { tag: ['@a11y', '@MR-014', '@RN-22'] }, async ({ browser }) => {
     test.setTimeout(400_000);
     await scanFearCreature(browser, scheme, width);
+  });
+  test(`o ataque que nomeia a fonte do medo e o passo recusado passam no axe e nas conferências de layout no tema ${theme}, em ${width}px`, { tag: ['@a11y', '@MR-014', '@RN-22'] }, async ({ browser }) => {
+    test.setTimeout(400_000);
+    await scanFearSource(browser, scheme, width);
   });
 }
