@@ -18,36 +18,6 @@ function usable(base: DistanceList, now: DistanceList | null | undefined): now i
   return !!now && !(base.distances.length && !now.distances.length);
 }
 
-function followed(base: DistanceList, now: DistanceList | null | undefined): DistanceList {
-  if (!usable(base, now)) {
-    return base;
-  }
-  return {
-    distances: now.distances,
-    targets: base.targets.map((t) => {
-      const found = now.targets.find((x) => x.combatantId === t.combatantId);
-      return found
-        ? {
-            ...t,
-            state: found.state,
-            distanceFt: found.distanceFt,
-            tooFar: found.tooFar,
-            tooFarDistant: found.tooFarDistant,
-            cover: found.cover,
-            coverSource: found.coverSource,
-            untargetable: found.untargetable,
-            notSeen: found.notSeen,
-            beside: found.beside,
-            atDistance: found.atDistance,
-            rollMode: found.rollMode,
-            sources: found.sources,
-            criticalOnHit: found.criticalOnHit,
-          }
-        : t;
-    }),
-  };
-}
-
 /** The copy, followed by the live list. A list or a target the live one no longer has keeps what was last read. */
 export function followDistances(
   copy: DistanceList,
@@ -55,7 +25,18 @@ export function followDistances(
 ): Signal<DistanceList> {
   return linkedSignal<DistanceList | null | undefined, DistanceList>({
     source: () => live?.(),
-    computation: (now, previous) => followed(previous?.value ?? copy, now),
+    computation: (now, previous) => {
+      const base = previous?.value ?? copy;
+      if (!usable(base, now)) {
+        return base;
+      }
+      return {
+        distances: now.distances,
+        targets: base.targets.map(
+          (t) => now.targets.find((x) => x.combatantId === t.combatantId) ?? t,
+        ),
+      };
+    },
   });
 }
 
