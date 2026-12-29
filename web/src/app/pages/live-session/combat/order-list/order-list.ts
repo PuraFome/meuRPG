@@ -320,6 +320,8 @@ export class OrderList {
   }
 
   protected readonly waits = (c: Combatant) => lacksInitiative(this.encounter(), c);
+  /** The line is read whole, on as many lines as it takes. */
+  protected readonly wraps = (c: Combatant) => this.waits(c) || this.hides.isSurprised(c.id);
 
   /** The limits of a creature's actions, one line each in the opened row (the server sends them to the master and the controller only). */
   protected limits(c: Combatant): readonly LimitLine[] | null {
