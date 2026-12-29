@@ -117,7 +117,7 @@ describe('ReadySheet (#582)', () => {
       summaries: new Map(),
       choices: new Map(),
       theatre: false,
-      speed: () => ({ noSpeed: false, speedFt: 25 }),
+      speedFt: () => 25,
       concentrating: '',
       combatants,
       state,

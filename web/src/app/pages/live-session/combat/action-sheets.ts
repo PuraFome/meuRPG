@@ -319,7 +319,7 @@ export class ActionSheets {
       summaries: new Map(),
       choices,
       theatre: this.ctx.theatre(),
-      speed: () => readySpeed(own.speedFt, now()),
+      speedFt: () => readySpeed(own.speedFt, now()),
       concentrating: own.concentrationSpell ? own.concentrationSpellNamePt : '',
       combatants: e.combatants,
       state: this.ctx.state(),

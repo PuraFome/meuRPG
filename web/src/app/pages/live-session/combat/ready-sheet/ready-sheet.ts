@@ -62,8 +62,8 @@ export interface ReadySheetData {
   readonly choices: ReadonlyMap<string, CastChoice>;
   /** A combat with no map: no square to walk to. */
   readonly theatre: boolean;
-  /** Whether the readier has no speed now, and the metres the readied move may go: the speed now, in feet. */
-  readonly speed: () => { readonly noSpeed: boolean; readonly speedFt: number };
+  /** How far the readied move may go: the speed now, in feet, or 0 when it is not the walking speed. */
+  readonly speedFt: () => number;
   /** The spell the readier concentrates on now ("Névoa Obscurecente"), or `''`. */
   readonly concentrating: string;
   /** Everyone of the combat, to name in the trigger. */
@@ -100,11 +100,11 @@ export class ReadySheet {
   private readonly sent = computed(() => this.busy() || this.lost());
   protected readonly reading = computed(() => !this.sent() && this.data.reading());
   private readonly options = liveUntilSent(() => this.data.options(), this.sent);
-  private readonly speed = liveUntilSent(() => this.data.speed(), this.sent);
+  private readonly speedFt = liveUntilSent(() => this.data.speedFt(), this.sent);
   protected readonly kinds = computed(() =>
     readyKinds(this.options(), { theatre: this.data.theatre }),
   );
-  protected readonly moveText = computed(() => readyMoveText(this.speed().speedFt));
+  protected readonly moveText = computed(() => readyMoveText(this.speedFt()));
   /** The creatures the trigger may name: everyone in the fight but the readier and the fallen. */
   protected readonly targets = this.data.combatants
     .filter((c) => c.id !== this.data.combatantId && c.state !== CombatantState.DEFEATED)

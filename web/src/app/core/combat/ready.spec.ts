@@ -369,22 +369,20 @@ describe('Ready (#582): the name of a held action', () => {
 });
 
 describe('Ready (#582): the speed a readied move may have', () => {
-  const turn = (movementFt: number | null, grappled = false) =>
+  const turn = (movementFt: number | null) =>
     create(GetTurnOptionsResponseSchema, {
       options: create(TurnOptionsSchema, {
         economy: movementFt === null ? undefined : { movement: { speedFt: movementFt } },
       }),
-      contestState: grappled ? { grappled: true } : undefined,
     } as never);
 
   it('does not block a swimmer or a flier with no walking speed: the server takes the most of the speeds on any surface', () => {
-    expect(readySpeed(0, turn(30))).toEqual({ noSpeed: false, speedFt: 0 });
-    expect(readySpeed(30, turn(30))).toEqual({ noSpeed: false, speedFt: 30 });
+    expect(readySpeed(0, turn(30))).toBe(0);
+    expect(readySpeed(30, turn(30))).toBe(30);
   });
 
-  it('blocks it only for a grappled readier or a speed of 0 the server says', () => {
-    expect(readySpeed(30, turn(30, true)).noSpeed).toBe(true);
-    expect(readySpeed(30, turn(0)).noSpeed).toBe(true);
+  it('writes no distance for a speed that is not the walking speed', () => {
+    expect(readySpeed(30, turn(0))).toBe(0);
   });
 
   it('derives nothing from the walking speed when the options carry no movement: the server refuses', () => {
