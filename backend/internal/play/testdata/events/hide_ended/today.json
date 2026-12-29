@@ -839,6 +839,8 @@
   },
   "mode": "x",
   "delta": 1,
+  "of_sheet": true,
+  "line_hp": 1,
   "col": 1,
   "row": 1,
   "cost_ft": 1,

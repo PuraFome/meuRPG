@@ -332,10 +332,14 @@ func putBackConditions(ctx context.Context, c *combatTx, cc trapCaughtEvent, who
 
 // hitPointsAdjusted: the master's correction of a combatant's hit points.
 func (u *undoer) hitPointsAdjusted(ctx context.Context, ev actionEvent) error {
-	if who, ok := u.find(ev.Actor); ok && ev.Before != nil {
-		return u.setHP(ctx, who, *ev.Before)
+	who, ok := u.find(ev.Actor)
+	switch {
+	case !ok || ev.Before == nil:
+		return nil
+	case !holdsHP(who):
+		return u.characterHitBack(ctx, who, ev)
 	}
-	return nil
+	return u.setHP(ctx, who, *ev.Before)
 }
 
 // putHitPoints puts the hit points of a combatant back: its own, or its character's.

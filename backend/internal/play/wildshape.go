@@ -287,29 +287,35 @@ func (s *Service) damageBeast(ctx context.Context, c *combatTx, target playdb.Co
 	if left > 0 {
 		return before, after, nil
 	}
-	// The beast fell: the druid is itself again, with its own numbers.
-	var body link.Character
-	if after, body, err = s.vitals.SetWildShape(ctx, c.tx, c.session.CampaignID, target.CharacterID, "", 0); err != nil {
-		return nil, nil, err
+	ev.Carried = carried
+	after, err = s.beastFalls(ctx, c, target, w.GetBeastKey(), carried, endedByDamage)
+	return before, after, err
+}
+
+// beastFalls ends the form of a druid whose beast is at 0: the druid is itself again, with its own numbers, and the
+// wild_shape_ended event says why.
+func (s *Service) beastFalls(ctx context.Context, c *combatTx, target playdb.Combatant, beast string, carried int32, reason string) (*playv1.CharacterVitals, error) {
+	after, body, err := s.vitals.SetWildShape(ctx, c.tx, c.session.CampaignID, target.CharacterID, "", 0)
+	if err != nil {
+		return nil, err
 	}
 	if err := takeFormClock(ctx, c, target.CharacterID); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	if err := s.reshape(ctx, c, target, body, followResize); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	c.told = append(c.told, after)
-	ev.Carried = carried
 	c.characterID = &target.CharacterID
 	ended := actionEvent{
-		Round: c.enc.Round, Secret: target.Hidden, Actor: target.ID, OwnerCharacter: target.CharacterID, Beast: w.GetBeastKey(),
-		Carried: carried, Reason: endedByDamage, EncounterID: c.enc.ID,
+		Round: c.enc.Round, Secret: target.Hidden, Actor: target.ID, OwnerCharacter: target.CharacterID, Beast: beast,
+		Carried: carried, Reason: reason, EncounterID: c.enc.ID,
 	}
 	ended.keepAir(target)
 	if err := insertEvent(ctx, c, eventWildShapeEnded, &c.actorUserID, nil, ended); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	return before, after, nil
+	return after, nil
 }
 
 // AssumeWildShape implements playv1connect.PlayServiceHandler.

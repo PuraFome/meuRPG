@@ -158,31 +158,42 @@ func TestUndoOfTheMastersHandOnACharacterGivesEverythingBack(t *testing.T) {
 		}
 		return a
 	}
-	down := func(t *testing.T) func(*armed) { return func(a *armed) { a.correct(t, a.toren, hpIs(0)) } }
+	down := func(t *testing.T) func(*armed) { t.Helper(); return func(a *armed) { a.correct(t, a.toren, hpIs(0)) } }
+	// As after the undo of an applied damage: the question stays, closed, and the line of a form that ended stays.
+	closedSave := deltaOf("+", "db", "reaction_windows[#21].", "closed_reason=trigger_gone | encounter_id=#9 | group_id=#20 | hold_id=<nil> | kind=concentration_save | outcome=<nil> | pending_damage_id=<nil> | reactor_id=#4 | status=closed | step=1 | trigger.pending=#4 | trigger.spell=spell:web | trigger.taken=2 | trigger.target=#4")
+	formLine := deltaOf("+", "ana bia caio master", "log ", "R1 WILD_SHAPE id=#28 Sálvia>")
 	for _, c := range []struct {
 		name string
+		want undoDelta
 		prep func(t *testing.T) *armed
 		who  string
 		edit func(*playv1.AdjustCombatantHitPointsRequest)
 	}{
-		{"a damage over temporary hit points", func(t *testing.T) *armed { return fight(t, func(a *armed) { a.correct(t, a.toren, setTempHP(4)) }) }, "Toren", damageHP(6)},
-		{"a damage that drops", func(t *testing.T) *armed { return fight(t, nil) }, "Toren", damageHP(15)},
-		{"massive damage", func(t *testing.T) *armed { return fight(t, nil) }, "Toren", damageHP(9999)},
-		{"a heal from 0", func(t *testing.T) *armed { return fight(t, down(t)) }, "Toren", healHP(5)},
-		{"an exact 0", func(t *testing.T) *armed { return fight(t, nil) }, "Toren", actionsRestSetHP(0)},
-		{"an exact value from 0", func(t *testing.T) *armed { return fight(t, down(t)) }, "Toren", actionsRestSetHP(4)},
-		{"Relentless Endurance", func(t *testing.T) *armed { a, _ := raceFight(t, "race:half-orc", "class:fighter", 1); return a }, "Ragna", damageHP(12)},
-		{"a concentration save owed", concentratingPensantus, "Pensantus", damageHP(2)},
-		{"a concentration ended at 0", concentratingPensantus, "Pensantus", damageHP(9999)},
-		{"an exact 0 while concentrating", concentratingPensantus, "Pensantus", actionsRestSetHP(0)},
-		{"a beast that falls", func(t *testing.T) *armed { s, _ := formWolfFight(t, 3); return s.armed }, "Sálvia", damageHP(16)},
-		{"a beast set to 0", func(t *testing.T) *armed { s, _ := formWolfFight(t, 3); return s.armed }, "Sálvia", actionsRestSetHP(0)},
+		{"a damage over temporary hit points", nil, func(t *testing.T) *armed {
+			t.Helper()
+			return fight(t, func(a *armed) { a.correct(t, a.toren, setTempHP(4)) })
+		}, "Toren", damageHP(6)},
+		{"a damage that drops", nil, func(t *testing.T) *armed { t.Helper(); return fight(t, nil) }, "Toren", damageHP(15)},
+		{"massive damage", nil, func(t *testing.T) *armed { t.Helper(); return fight(t, nil) }, "Toren", damageHP(9999)},
+		{"a heal from 0", nil, func(t *testing.T) *armed { t.Helper(); return fight(t, down(t)) }, "Toren", healHP(5)},
+		{"an exact 0", nil, func(t *testing.T) *armed { t.Helper(); return fight(t, nil) }, "Toren", actionsRestSetHP(0)},
+		{"an exact value from 0", nil, func(t *testing.T) *armed { t.Helper(); return fight(t, down(t)) }, "Toren", actionsRestSetHP(4)},
+		{"Relentless Endurance", nil, func(t *testing.T) *armed {
+			t.Helper()
+			a, _ := raceFight(t, "race:half-orc", "class:fighter", 1)
+			return a
+		}, "Ragna", damageHP(12)},
+		{"a concentration save owed", closedSave, concentratingPensantus, "Pensantus", damageHP(2)},
+		{"a concentration ended at 0", nil, concentratingPensantus, "Pensantus", damageHP(9999)},
+		{"an exact 0 while concentrating", nil, concentratingPensantus, "Pensantus", actionsRestSetHP(0)},
+		{"a beast that falls", formLine, func(t *testing.T) *armed { t.Helper(); s, _ := formWolfFight(t, 3); return s.armed }, "Sálvia", damageHP(16)},
+		{"a beast set to 0", formLine, func(t *testing.T) *armed { t.Helper(); s, _ := formWolfFight(t, 3); return s.armed }, "Sálvia", actionsRestSetHP(0)},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			a := c.prep(t)
 			w := newUndoWatch(t, a)
-			w.run(t, c.name, nil, func() { a.hand(t, c.who, c.edit) })
+			w.run(t, c.name, c.want, func() { a.hand(t, c.who, c.edit) })
 		})
 	}
 }
@@ -213,8 +224,8 @@ func TestTwoDamagesOfTheMasterAtOnceBothCount(t *testing.T) {
 func TestTheLineOfACharactersCorrection(t *testing.T) {
 	t.Parallel()
 	for name, correct := range map[string]func(*testing.T, *armed, int32){
-		"the hand in the combat": func(t *testing.T, a *armed, hp int32) { a.hand(t, "Toren", actionsRestSetHP(hp)) },
-		"Ajustar":                func(t *testing.T, a *armed, hp int32) { a.correct(t, a.toren, hpIs(hp)) },
+		"the hand in the combat": func(t *testing.T, a *armed, hp int32) { t.Helper(); a.hand(t, "Toren", actionsRestSetHP(hp)) },
+		"Ajustar":                func(t *testing.T, a *armed, hp int32) { t.Helper(); a.correct(t, a.toren, hpIs(hp)) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -252,4 +263,28 @@ func (a *armed) wantCorrectionLine(t *testing.T, who *user, e *playv1.Encounter,
 	if !reads && (line.GetHitPointsDelta() != 0 || line.HitPointsAfter != nil) {
 		t.Errorf("another player reads the numbers: %v", line)
 	}
+}
+
+// The save the hand asked can be answered, and the answer taken back.
+func TestAnsweringTheSaveTheMastersDamageAsked(t *testing.T) {
+	t.Parallel()
+	a := concentratingPensantus(t)
+	a.hand(t, "Pensantus", damageHP(2))
+	w := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE)
+	e := a.get(t, a.master)
+	if err := a.concentrationSaveFor(t, a.ana, e, w.GetId(), func(r *playv1.ResolveConcentrationSaveRequest) {
+		r.Roll = &playv1.ResolveConcentrationSaveRequest_D20Face{D20Face: 1}
+	}); err != nil {
+		t.Fatalf("ResolveConcentrationSave() error = %v", err)
+	}
+	if got := byLabel(t, a.get(t, a.master), "Pensantus").GetConcentrationSpell(); got != "" {
+		t.Fatalf("Pensantus concentrates on %q after a failed save, want nothing", got)
+	}
+	if err := a.undo(t, a.master, e, a.log(t, a.master, e).GetUndoableEventId()); err != nil {
+		t.Fatalf("UndoLastAction() error = %v", err)
+	}
+	if got := byLabel(t, a.get(t, a.master), "Pensantus").GetConcentrationSpell(); got != webSpell {
+		t.Errorf("Pensantus concentrates on %q after the undo, want %q", got, webSpell)
+	}
+	a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE)
 }

@@ -98,6 +98,8 @@ So is the master's choice of who reads a concentration's name (`concentration_na
 
 So is the master's list of who stands beside whom (`beside_set`, secret, no log line); the undo of an action gives back the pairs its event changed ([Theatre of the mind](theatre.md#who-stands-beside-whom)).
 So are a cover the master marked (`cover_set`), a creature he hid or showed (`combatant_hidden_set`) and his "Ajustar" of a character's vitals (`character_vitals_adjusted`): the undo goes past them, and the master changes them back by the same control.
+"Dano/Cura" and "Valor exato" (`hit_points_adjusted`) are undone for a character too: the vitals, temporary hit points and death saves, the uses of Relentless Endurance or of a feature that answers a drop, the fall, the effects and concentration it ended, the beast form and the questions it opened (closed with the damage gone) come back through the body an applied damage is undone by (`characterHitBack`).
+As after an applied damage, the log keeps the line of a beast form that ended.
 A cover mark belongs to the square: a move clears it, and the undo of the move gives back the one of the square it goes back to, not one marked on the square it leaves.
 The undo of a cast that revealed hidden creatures hides them again, a creature the master hid and then showed included: the spell never happened, and the players read less, not more.
 An undo is refused (`UNDO_TARGET_CHANGED`) when "Ajustar" changed hit points that the action also wrote (`checkHolds`), and when a character adjusted after the action is named, by its combatant id, in the stored event that goes back or in one that goes back with it (`refuseCorrected`).

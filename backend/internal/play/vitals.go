@@ -143,7 +143,7 @@ func (s *Service) adjustWrite(ctx context.Context, tx pgx.Tx, h *hints, session 
 	if err != nil {
 		return err
 	}
-	asked, err := s.appendAdjustment(ctx, q, session.ID, call, before, adjusted)
+	asked, err := s.appendAdjustment(ctx, q, h, session.ID, call, before, adjusted)
 	if err != nil {
 		return err
 	}
@@ -191,17 +191,29 @@ func (s *Service) adjustAgain(ctx context.Context, tx pgx.Tx, h *hints, session 
 }
 
 // appendAdjustment writes the event of a correction, with what it asks of a concentration (concentrationAsked).
-func (s *Service) appendAdjustment(ctx context.Context, q *playdb.Queries, sessionID string, call adjustCall, before, adjusted *playv1.CharacterVitals) (concentrationCheck, error) {
+func (s *Service) appendAdjustment(ctx context.Context, q *playdb.Queries, h *hints, sessionID string, call adjustCall, before, adjusted *playv1.CharacterVitals) (concentrationCheck, error) {
 	asked, err := s.concentrationAsked(ctx, q, sessionID, before, adjusted)
 	if err != nil {
 		return asked, err
 	}
-	payload, err := vitalsPayload(before, adjusted, asked.kept())
+	enc, who, err := characterCombatant(ctx, q, sessionID, call.charText)
+	if err != nil {
+		return asked, err
+	}
+	kept, encounterID := asked.kept(), (*string)(nil)
+	// The log reads its line in this event when the current hit points of a character in the running fight changed.
+	id, round, actor, hidden, _ := shapeLine(enc, who)
+	ownKept := before.GetHitPointsCurrent() == adjusted.GetHitPointsCurrent()
+	if delta, shown, beast := lineNumbers(hpStateOf(before), hpStateOf(adjusted), ownKept); id != "" && delta != 0 {
+		kept.Line, encounterID = &vitalsdiff.Line{Round: round, Combatant: actor, Secret: hidden, OfSheet: true, Delta: delta, LineHP: shown, Beast: beast}, &id
+		s.tellCorrection(h, call.m.CampaignID, id, !hidden)
+	}
+	payload, err := vitalsPayload(before, adjusted, kept)
 	if err != nil {
 		return asked, err
 	}
 	return asked, s.appendKeyedEvent(ctx, q, keyedEvent{
-		sessionID: sessionID, kind: eventCharacterVitalsAdjusted, userID: call.m.UserID, characterID: &call.charText, key: call.keyText, hash: call.hash,
+		sessionID: sessionID, kind: eventCharacterVitalsAdjusted, userID: call.m.UserID, characterID: &call.charText, key: call.keyText, hash: call.hash, encounterID: encounterID,
 	}, json.RawMessage(payload))
 }
 
@@ -297,6 +309,7 @@ func (s *Service) tellAdjustedAgain(ctx context.Context, tx pgx.Tx, h *hints, se
 	}
 	if found && playerFightsIn(cs, call.charText) {
 		s.tellEncounterRowAfter(h, campaignID, enc)
+		s.tellCorrection(h, campaignID, enc.ID, false) // the players are told by the combat's own hint
 		visionMap = conv.OrZero(enc.MapID)
 	}
 	s.tellVisionAfter(h, campaignID, visionMap)

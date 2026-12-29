@@ -382,7 +382,7 @@ func (f *applyDamageFlow) landNormal(ctx context.Context) error {
 // returnIfDropped takes the mover of an opportunity attack back to where it left the reach, when the damage
 // dropped it to 0 hit points.
 func (f *applyDamageFlow) returnIfDropped(ctx context.Context) error {
-	if f.made.Before.HP > 0 && f.made.After.HP == 0 {
+	if f.p.ID != "" && f.made.Before.HP > 0 && f.made.After.HP == 0 { // the master's hand has no damage
 		var err error
 		f.made.ReturnedFrom, f.made.ReturnBlocked, err = f.s.returnToReach(ctx, f.c, f.p.ID, f.target)
 		return err

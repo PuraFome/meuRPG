@@ -1195,20 +1195,30 @@ type CombatServiceClient interface {
 	//     the action costs), NO_USES (the resource is spent; recharge says when it
 	//     comes back), WRONG_DICE_MODE and COMBATANT_DOWN.
 	TakeAction(context.Context, *connect.Request[v1.TakeActionRequest]) (*connect.Response[v1.TakeActionResponse], error)
-	// AdjustCombatantHitPoints is the master's hand on an NPC's hit points:
-	// "Dano/Cura" (MR-012). One of damage (temporary hit points first), heal
-	// (up to the maximum) or hit_points (an exact value), and, apart or
-	// together, new temporary hit points. A defeated NPC healed above 0 comes
-	// back into the turn order; one that reaches 0 is defeated. A player's
-	// character keeps AdjustCharacterVitals (RN-02).
+	// AdjustCombatantHitPoints is the master's hand on a combatant's hit points:
+	// "Dano/Cura" and "Valor exato" (MR-012). One of damage (temporary hit points
+	// first), heal (up to the maximum) or hit_points (an exact value), and, apart
+	// or together, new temporary hit points. A defeated NPC healed above 0 comes
+	// back into the turn order; one that reaches 0 is defeated.
+	//
+	// A player's character has its numbers in its vitals (RN-02):
+	//   - damage from above 0 goes the road of an applied damage, the amount as
+	//     typed (no resistance, no attacker): temporary hit points, the beast's
+	//     hit points in a beast form with what carries over, Relentless Endurance,
+	//     massive damage, the fall, the effects that end on damage and the
+	//     concentration save it owes (a reaction window). At 0 it changes nothing:
+	//     no failed death save, no death.
+	//   - heal wakes it from 0 and clears its death saves.
+	//   - hit_points is the current hit points, the beast's in a beast form. To 0
+	//     it falls like any drop; from 0 it wakes. The temporary ones stay.
+	//   - the dead keep their numbers.
 	//
 	// Errors:
 	//   - `not_found`: the combat or the combatant is not in this combat.
 	//   - `permission_denied`: the caller is a player.
 	//   - `invalid_argument`: nothing to change, more than one of damage, heal
-	//     and hit_points, a value out of range (damage and heal 0 to 9,999,
-	//     hit_points 0 to the maximum, temporary 0 to 999), or the combatant
-	//     is a player's character.
+	//     and hit_points, or a value out of range (damage and heal 0 to 9,999,
+	//     hit_points 0 to the maximum, temporary 0 to 999).
 	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
 	AdjustCombatantHitPoints(context.Context, *connect.Request[v1.AdjustCombatantHitPointsRequest]) (*connect.Response[v1.AdjustCombatantHitPointsResponse], error)
 	// UndoLastAction takes back the last action, one step ("Desfazer"): an
@@ -1798,7 +1808,8 @@ type CombatServiceClient interface {
 	// AskConcentrationSave asks the Constitution saving throw of a combatant that concentrates on a
 	// spell, for damage the master took from it by hand (AdjustCombatantHitPoints,
 	// PlayService.AdjustCharacterVitals) or for a trap's damage that waited from before the combat
-	// (ApplyTrapDamage), which ask none by themselves. The master only. For a player's
+	// (ApplyTrapDamage), which ask none by themselves, except a damage of AdjustCombatantHitPoints to a
+	// player's character, which opens its own window. The master only. For a player's
 	// character it opens the window a damage opens, which its owner answers
 	// (ResolveConcentrationSave). For an NPC or a creature the app rolls it at once and answers the
 	// die, except for an NPC with a use of Legendary Resistance left, whose window stays open for the
@@ -1838,7 +1849,7 @@ type CombatServiceClient interface {
 	// hit points does not count, nor does damage nobody applied (discarded, or
 	// a player's character's still waiting for the master), nor an action the
 	// master undid. A defeated NPC's last hit counts as a final blow for who
-	// landed it; the master's own hand on an NPC's hit points (AdjustCombatantHitPoints)
+	// landed it; the master's own hand on a combatant's hit points (AdjustCombatantHitPoints)
 	// counts for nobody.
 	//
 	// What each one gets (RN-20): no NPC is ever named, and damage to an NPC the
@@ -3825,20 +3836,30 @@ type CombatServiceHandler interface {
 	//     the action costs), NO_USES (the resource is spent; recharge says when it
 	//     comes back), WRONG_DICE_MODE and COMBATANT_DOWN.
 	TakeAction(context.Context, *connect.Request[v1.TakeActionRequest]) (*connect.Response[v1.TakeActionResponse], error)
-	// AdjustCombatantHitPoints is the master's hand on an NPC's hit points:
-	// "Dano/Cura" (MR-012). One of damage (temporary hit points first), heal
-	// (up to the maximum) or hit_points (an exact value), and, apart or
-	// together, new temporary hit points. A defeated NPC healed above 0 comes
-	// back into the turn order; one that reaches 0 is defeated. A player's
-	// character keeps AdjustCharacterVitals (RN-02).
+	// AdjustCombatantHitPoints is the master's hand on a combatant's hit points:
+	// "Dano/Cura" and "Valor exato" (MR-012). One of damage (temporary hit points
+	// first), heal (up to the maximum) or hit_points (an exact value), and, apart
+	// or together, new temporary hit points. A defeated NPC healed above 0 comes
+	// back into the turn order; one that reaches 0 is defeated.
+	//
+	// A player's character has its numbers in its vitals (RN-02):
+	//   - damage from above 0 goes the road of an applied damage, the amount as
+	//     typed (no resistance, no attacker): temporary hit points, the beast's
+	//     hit points in a beast form with what carries over, Relentless Endurance,
+	//     massive damage, the fall, the effects that end on damage and the
+	//     concentration save it owes (a reaction window). At 0 it changes nothing:
+	//     no failed death save, no death.
+	//   - heal wakes it from 0 and clears its death saves.
+	//   - hit_points is the current hit points, the beast's in a beast form. To 0
+	//     it falls like any drop; from 0 it wakes. The temporary ones stay.
+	//   - the dead keep their numbers.
 	//
 	// Errors:
 	//   - `not_found`: the combat or the combatant is not in this combat.
 	//   - `permission_denied`: the caller is a player.
 	//   - `invalid_argument`: nothing to change, more than one of damage, heal
-	//     and hit_points, a value out of range (damage and heal 0 to 9,999,
-	//     hit_points 0 to the maximum, temporary 0 to 999), or the combatant
-	//     is a player's character.
+	//     and hit_points, or a value out of range (damage and heal 0 to 9,999,
+	//     hit_points 0 to the maximum, temporary 0 to 999).
 	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
 	AdjustCombatantHitPoints(context.Context, *connect.Request[v1.AdjustCombatantHitPointsRequest]) (*connect.Response[v1.AdjustCombatantHitPointsResponse], error)
 	// UndoLastAction takes back the last action, one step ("Desfazer"): an
@@ -4428,7 +4449,8 @@ type CombatServiceHandler interface {
 	// AskConcentrationSave asks the Constitution saving throw of a combatant that concentrates on a
 	// spell, for damage the master took from it by hand (AdjustCombatantHitPoints,
 	// PlayService.AdjustCharacterVitals) or for a trap's damage that waited from before the combat
-	// (ApplyTrapDamage), which ask none by themselves. The master only. For a player's
+	// (ApplyTrapDamage), which ask none by themselves, except a damage of AdjustCombatantHitPoints to a
+	// player's character, which opens its own window. The master only. For a player's
 	// character it opens the window a damage opens, which its owner answers
 	// (ResolveConcentrationSave). For an NPC or a creature the app rolls it at once and answers the
 	// die, except for an NPC with a use of Legendary Resistance left, whose window stays open for the
@@ -4468,7 +4490,7 @@ type CombatServiceHandler interface {
 	// hit points does not count, nor does damage nobody applied (discarded, or
 	// a player's character's still waiting for the master), nor an action the
 	// master undid. A defeated NPC's last hit counts as a final blow for who
-	// landed it; the master's own hand on an NPC's hit points (AdjustCombatantHitPoints)
+	// landed it; the master's own hand on a combatant's hit points (AdjustCombatantHitPoints)
 	// counts for nobody.
 	//
 	// What each one gets (RN-20): no NPC is ever named, and damage to an NPC the

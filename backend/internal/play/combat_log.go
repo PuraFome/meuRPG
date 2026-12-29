@@ -325,7 +325,7 @@ var deltaSafeKinds = map[string]bool{
 	eventEncounterStarted: true, eventInitiativeSubmitted: true, eventInitiativeOrderSet: true, eventCombatBegun: true,
 	eventTurnEnded: true, eventTurnPartEnded: true, eventCombatantMoved: true, eventCombatantMounted: true, eventCombatantDismounted: true,
 	eventAttackRolled: true, eventDamageRolled: true, eventDamageApplied: true, eventDamageDiscarded: true,
-	eventActionTaken: true, eventHitPointsAdjusted: true, eventDeathSaveRolled: true, eventDeathConfirmed: true,
+	eventActionTaken: true, eventHitPointsAdjusted: true, eventCharacterVitalsAdjusted: true, eventDeathSaveRolled: true, eventDeathConfirmed: true,
 	eventConditionsSet: true, eventSpellCast: true, eventReactionUsed: true, eventReactionDeclined: true,
 	eventLegendarySpent: true, eventRechargeRolled: true, eventFeatureUsed: true, eventLegendarySaveAnswered: true, eventBesideSet: true,
 }
@@ -652,7 +652,8 @@ var logHandlers = map[string]logHandler{
 	eventFeatureUsed:             featureUsedLine,
 	eventCombatantHiddenSet:      (*logBuilder).hiddenSet,
 	eventActionTaken:             (*logBuilder).actionTaken,
-	eventHitPointsAdjusted:       masterLine(playv1.CombatLogKind_COMBAT_LOG_KIND_HIT_POINTS_ADJUSTED),
+	eventHitPointsAdjusted:       hitPointsLine,
+	eventCharacterVitalsAdjusted: hitPointsLine,
 	eventDeathSaveRolled:         plainLine(playv1.CombatLogKind_COMBAT_LOG_KIND_DEATH_SAVE),
 	eventDeathConfirmed:          plainLine(playv1.CombatLogKind_COMBAT_LOG_KIND_DEATH_CONFIRMED),
 	eventCharacterRevived:        plainLine(playv1.CombatLogKind_COMBAT_LOG_KIND_CHARACTER_REVIVED),
@@ -1639,7 +1640,10 @@ func (e *logEntry) fillReveal(c *logViewing, out *playv1.CombatLogEntry) bool {
 	return true
 }
 
-func (e *logEntry) fillHitPoints(_ *logViewing, out *playv1.CombatLogEntry) bool {
+func (e *logEntry) fillHitPoints(c *logViewing, out *playv1.CombatLogEntry) bool {
+	if e.ev.OfSheet {
+		return e.fillSheetPoints(c, out)
+	}
 	out.HitPointsDelta = e.ev.Delta
 	if e.ev.After != nil {
 		out.HitPointsAfter = &e.ev.After.HP

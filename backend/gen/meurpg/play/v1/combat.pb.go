@@ -19427,7 +19427,7 @@ func (x *ChannelDivinityTurn) GetTreatedAsSourceName() string {
 	return ""
 }
 
-// AdjustCombatantHitPointsRequest is the master's correction of an NPC.
+// AdjustCombatantHitPointsRequest is the master's correction of a combatant.
 type AdjustCombatantHitPointsRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	CampaignId     string                 `protobuf:"bytes,1,opt,name=campaign_id,json=campaignId,proto3" json:"campaign_id,omitempty"`
@@ -25120,10 +25120,12 @@ type CombatLogEntry struct {
 	DistanceFt int32 `protobuf:"varint,14,opt,name=distance_ft,json=distanceFt,proto3" json:"distance_ft,omitempty"`
 	// REVEAL_CHANGED: whether the combatant is hidden now.
 	NowHidden bool `protobuf:"varint,15,opt,name=now_hidden,json=nowHidden,proto3" json:"now_hidden,omitempty"`
-	// HIT_POINTS_ADJUSTED: the change, negative for damage. Only the master.
+	// HIT_POINTS_ADJUSTED: the change, negative for damage. Only the master, and for a player's character its player too;
+	// the other players read a character's line without it. For a character corrected in a beast form it is the beast's
+	// hit points, and `key` and `key_name_pt` name the beast (for the same readers).
 	HitPointsDelta int32 `protobuf:"varint,16,opt,name=hit_points_delta,json=hitPointsDelta,proto3" json:"hit_points_delta,omitempty"`
-	// The target's hit points after the change. Only the master, and only for
-	// ATTACK entries whose damage is APPLIED and HIT_POINTS_ADJUSTED.
+	// The target's hit points after the change, for ATTACK entries whose damage is APPLIED (only the master) and
+	// HIT_POINTS_ADJUSTED (the readers of `hit_points_delta`; the beast's in a beast form, 0 when it fell).
 	HitPointsAfter *int32 `protobuf:"varint,17,opt,name=hit_points_after,json=hitPointsAfter,proto3,oneof" json:"hit_points_after,omitempty"`
 	// Only the master: the players do not get this entry ("Só o mestre vê").
 	Hidden bool `protobuf:"varint,18,opt,name=hidden,proto3" json:"hidden,omitempty"`

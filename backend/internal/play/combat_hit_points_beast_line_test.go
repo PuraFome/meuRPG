@@ -21,12 +21,13 @@ func TestTheLineOfACorrectionInABeastForm(t *testing.T) {
 		correct func(*testing.T, *shapers)
 		want    func(own int32) beastLine
 	}{
-		{"an exact value of the hand", func(t *testing.T, s *shapers) { s.hand(t, "Sálvia", actionsRestSetHP(2)) }, func(int32) beastLine { return beastLine{-9, 2, wolfKey} }},
-		{"a damage that fells the beast", func(t *testing.T, s *shapers) { s.hand(t, "Sálvia", damageHP(16)) }, func(int32) beastLine { return beastLine{-11, 0, wolfKey} }},
+		{"an exact value of the hand", func(t *testing.T, s *shapers) { t.Helper(); s.hand(t, "Sálvia", actionsRestSetHP(2)) }, func(int32) beastLine { return beastLine{-9, 2, wolfKey} }},
+		{"a damage that fells the beast", func(t *testing.T, s *shapers) { t.Helper(); s.hand(t, "Sálvia", damageHP(16)) }, func(int32) beastLine { return beastLine{-11, 0, wolfKey} }},
 		{"Ajustar on the beast", func(t *testing.T, s *shapers) {
+			t.Helper()
 			s.correct(t, s.bri, func(r *playv1.AdjustCharacterVitalsRequest) { r.WildShapeHitPointsCurrent = new(int32(2)) })
 		}, func(int32) beastLine { return beastLine{-9, 2, wolfKey} }},
-		{"Ajustar on the druid", func(t *testing.T, s *shapers) { s.correct(t, s.bri, hpIs(3)) }, func(own int32) beastLine { return beastLine{delta: 3 - own, after: 3} }},
+		{"Ajustar on the druid", func(t *testing.T, s *shapers) { t.Helper(); s.correct(t, s.bri, hpIs(3)) }, func(own int32) beastLine { return beastLine{delta: 3 - own, after: 3} }},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -35,19 +36,29 @@ func TestTheLineOfACorrectionInABeastForm(t *testing.T) {
 			c.correct(t, s)
 			want := c.want(own)
 			for _, u := range []*user{s.master, s.bia} {
-				line := s.correctionLineOf(t, u, e, "Sálvia")
-				got := beastLine{line.GetHitPointsDelta(), line.GetHitPointsAfter(), line.GetKey()}
-				if got != want || line.HitPointsAfter == nil || (line.GetKeyNamePt() == "") != (want.beast == "") {
-					t.Errorf("the line = %v, want %+v", line, want)
-				}
+				s.wantBeastLine(t, u, e, want)
 			}
 			for _, u := range []*user{s.ana, s.caio} {
-				line := s.correctionLineOf(t, u, e, "Sálvia")
-				if line.GetHitPointsDelta() != 0 || line.HitPointsAfter != nil || line.GetKey() != "" || line.GetKeyNamePt() != "" {
-					t.Errorf("another player reads %v", line)
-				}
+				s.wantNoNumbers(t, u, e)
 			}
 		})
+	}
+}
+
+func (a *armed) wantBeastLine(t *testing.T, u *user, e *playv1.Encounter, want beastLine) {
+	t.Helper()
+	line := a.correctionLineOf(t, u, e, "Sálvia")
+	got := beastLine{line.GetHitPointsDelta(), line.GetHitPointsAfter(), line.GetKey()}
+	if got != want || line.HitPointsAfter == nil || (line.GetKeyNamePt() == "") != (want.beast == "") {
+		t.Errorf("the line = %v, want %+v", line, want)
+	}
+}
+
+func (a *armed) wantNoNumbers(t *testing.T, u *user, e *playv1.Encounter) {
+	t.Helper()
+	line := a.correctionLineOf(t, u, e, "Sálvia")
+	if line.GetHitPointsDelta() != 0 || line.HitPointsAfter != nil || line.GetKey() != "" || line.GetKeyNamePt() != "" {
+		t.Errorf("another player reads %v", line)
 	}
 }
 

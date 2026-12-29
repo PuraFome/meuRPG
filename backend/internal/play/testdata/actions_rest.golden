@@ -117,6 +117,22 @@ combatant Brisa | <nil> | <nil> | false | 0 | 0 | - | false | false | 8 | 8 | fa
 combatant Goblin | 4 | 0 | false | 0 | 0 | - | false | false | 4 | 3 | true | false | false
 combatant Pensantus | <nil> | <nil> | false | 0 | 0 | - | false | false | 10 | 3 | false | false | false
 combatant Toren | <nil> | <nil> | false | 0 | 0 | - | false | false | 3 | 3 | false | false | false
+== adjust a player's character ==
+ok {"armorClass":12,"characterId":"?","col":3,"coverMark":"COVER_DEGREE_NONE","hitPointsCurrent":19,"hitPointsMax":20,"hitPointsTemporary":0,"id":"Toren","initiative":20,"initiativeBonus":2,"initiativeFace":18,"kind":"COMBATANT_KIND_PLAYER","label":"Toren","movementLeftDft":300,"movementLeftFt":30,"placed":true,"row":3,"side":"COMBATANT_SIDE_PARTY","size":"CREATURE_SIZE_MEDIUM","speedDft":300,"speedFt":30,"speedsNow":{"walkDft":300}}
+event hit_points_adjusted {"after": {"hp": 19}, "amount": 1, "before": {"hp": 20}, "combatant_id": "Toren", "death_before": {}, "delta": -1, "holds": {"Toren": {"hp": 19}}, "hp_kept": true, "line_hp": 19, "mode": "damage", "of_sheet": true, "round": 1}
+combatant Brisa | <nil> | <nil> | false | 0 | 0 | - | false | false | 8 | 8 | false | false | false
+combatant Goblin | 7 | 0 | false | 0 | 0 | - | false | false | 4 | 3 | false | false | false
+combatant Pensantus | <nil> | <nil> | false | 0 | 0 | - | false | false | 10 | 3 | false | false | false
+combatant Toren | <nil> | <nil> | false | 0 | 0 | - | false | false | 3 | 3 | false | false | false
+vitals Toren | active | 19 | 0 | {0,0,0,0,0,0,0,0,0} | 0 | {}
+== adjust a player's character for a heal ==
+ok {"armorClass":12,"characterId":"?","col":10,"coverMark":"COVER_DEGREE_NONE","hitPointsCurrent":7,"hitPointsMax":7,"hitPointsTemporary":0,"id":"Pensantus","initiative":12,"initiativeBonus":2,"initiativeFace":10,"kind":"COMBATANT_KIND_PLAYER","label":"Pensantus","movementLeftDft":250,"movementLeftFt":25,"placed":true,"row":3,"side":"COMBATANT_SIDE_PARTY","size":"CREATURE_SIZE_SMALL","speedDft":250,"speedFt":25,"speedsNow":{"walkDft":250}}
+event hit_points_adjusted {"after": {"hp": 7}, "amount": 1, "before": {"hp": 7}, "combatant_id": "Pensantus", "hp_kept": true, "line_hp": 7, "mode": "heal", "of_sheet": true, "round": 1}
+combatant Brisa | <nil> | <nil> | false | 0 | 0 | - | false | false | 8 | 8 | false | false | false
+combatant Goblin | 7 | 0 | false | 0 | 0 | - | false | false | 4 | 3 | false | false | false
+combatant Pensantus | <nil> | <nil> | false | 0 | 0 | - | false | false | 10 | 3 | false | false | false
+combatant Toren | <nil> | <nil> | false | 0 | 0 | - | false | false | 3 | 3 | false | false | false
+vitals Pensantus | active | 7 | 0 | {0,0,0,0,0,0,0,0,0} | 0 | {}
 == adjust only the temporary hit points ==
 ok {"armorClass":12,"characterId":"?","col":4,"coverMark":"COVER_DEGREE_NONE","hitPointsCurrent":7,"hitPointsMax":7,"hitPointsTemporary":5,"id":"Goblin","initiative":3,"initiativeBonus":0,"initiativeFace":3,"kind":"COMBATANT_KIND_NPC","label":"Goblin","movementLeftDft":300,"movementLeftFt":30,"placed":true,"row":3,"side":"COMBATANT_SIDE_ENEMY","size":"CREATURE_SIZE_MEDIUM","speedDft":300,"speedFt":30,"speedsNow":{"walkDft":300},"state":"COMBATANT_STATE_UNHURT"}
 event hit_points_adjusted {"after": {"hp": 7, "temp": 5}, "before": {"hp": 7}, "combatant_id": "Goblin", "holds": {"Goblin": {"hp": 7, "temp": 5}}, "hp_kept": true, "round": 1, "secret": true}
@@ -126,12 +142,6 @@ combatant Pensantus | <nil> | <nil> | false | 0 | 0 | - | false | false | 10 | 3
 combatant Toren | <nil> | <nil> | false | 0 | 0 | - | false | false | 3 | 3 | false | false | false
 == adjust refused a combat that ended ==
 refused failed_precondition: the combat has ended [ENCOUNTER_BLOCKED_REASON_ENCOUNTER_ENDED]
-state unchanged
-== adjust refused a player's character ==
-refused invalid_argument: a player's character keeps its hit points in its vitals: use AdjustCharacterVitals
-state unchanged
-== adjust refused a player's character for a heal ==
-refused invalid_argument: a player's character keeps its hit points in its vitals: use AdjustCharacterVitals
 state unchanged
 == adjust refused a user who is not in the campaign ==
 refused not_found: campaign not found

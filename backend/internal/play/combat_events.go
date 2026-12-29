@@ -701,6 +701,9 @@ type actionEvent struct {
 	// "set"), and Delta the change.
 	Mode  string `json:"mode,omitempty"`
 	Delta int32  `json:"delta,omitempty"`
+	// OfSheet says the hit points are a character sheet's, and LineHP the current ones its line says.
+	OfSheet bool  `json:"of_sheet,omitempty"`
+	LineHP  int32 `json:"line_hp,omitempty"`
 
 	// A move: the square, what it cost the combatant and how far it went, in feet
 	// (rounded down) and in tenths of a foot, which is the exact number (RN-21;

@@ -1,8 +1,9 @@
 package leaktest
 
 import (
-	"bytes"
 	"testing"
+
+	"google.golang.org/protobuf/encoding/protojson"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1/playv1connect"
@@ -23,11 +24,29 @@ func TestTheNumbersOfACharactersCorrectionReachNoOtherPlayer(t *testing.T) {
 		reads bool
 	}{{w.master, true}, {w.caio, true}, {w.ana, false}} {
 		r := c.who.call(playv1connect.CombatServiceListCombatLogProcedure, read)
-		if !bytes.Contains(r.body, []byte("HIT_POINTS_ADJUSTED")) {
-			t.Errorf("%s: the log has no line of the correction: %s", c.who.name, r.body)
+		var log playv1.ListCombatLogResponse
+		if err := protojson.Unmarshal(r.body, &log); err != nil {
+			t.Fatalf("%s: read the log: %v", c.who.name, err)
 		}
-		if got := bytes.Contains(r.body, []byte(`"hitPointsDelta"`)) || bytes.Contains(r.body, []byte(`"hitPointsAfter"`)); got != c.reads {
-			t.Errorf("%s: the log has the numbers = %t, want %t: %s", c.who.name, got, c.reads, r.body)
+		w.wantTorensLine(t, c.who, &log, c.reads)
+	}
+}
+
+func (w *world) wantTorensLine(t *testing.T, who *person, log *playv1.ListCombatLogResponse, reads bool) {
+	t.Helper()
+	toren, lines := w.combatant(w.toren).GetId(), 0
+	for _, round := range log.GetRounds() {
+		for _, l := range round.GetEntries() {
+			if l.GetKind() != playv1.CombatLogKind_COMBAT_LOG_KIND_HIT_POINTS_ADJUSTED || l.GetTargetId() != toren {
+				continue
+			}
+			lines++
+			if got := l.GetHitPointsDelta() != 0 || l.HitPointsAfter != nil; got != reads {
+				t.Errorf("%s: the line has the numbers = %t, want %t: %v", who.name, got, reads, l)
+			}
 		}
+	}
+	if lines != 1 {
+		t.Errorf("%s: %d lines of Toren's correction, want 1", who.name, lines)
 	}
 }

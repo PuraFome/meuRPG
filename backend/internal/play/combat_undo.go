@@ -982,7 +982,7 @@ func (s *Service) takeBack(ctx context.Context, c *combatTx, kind string, ev act
 // come back first and the damage's own before overwrites them; any other action ends them before its
 // own changes, so they come back last.
 func (u *undoer) undoWithTemp(ctx context.Context, kind string, undo func(*undoer, context.Context, actionEvent) error, ev actionEvent) error {
-	damage := kind == eventDamageRolled || kind == eventDamageApplied || kind == eventLegendarySaveAnswered || kind == eventReactionAnswered
+	damage := kind == eventDamageRolled || kind == eventDamageApplied || kind == eventLegendarySaveAnswered || kind == eventReactionAnswered || kind == eventHitPointsAdjusted
 	if damage {
 		if err := u.tempBack(ctx, ev); err != nil {
 			return err
@@ -1037,10 +1037,13 @@ func (s *Service) refreshRestored(ctx context.Context, c *combatTx, rows []playd
 // closeDamageWindows closes the windows a damage opened (a concentration save, a
 // Hellish Rebuke) when the damage is taken back: they were about it.
 func closeDamageWindows(ctx context.Context, c *combatTx, kind string, ev actionEvent) error {
-	if kind != eventDamageRolled && kind != eventDamageApplied && kind != eventLegendarySaveAnswered && kind != eventReactionAnswered {
+	if kind != eventDamageRolled && kind != eventDamageApplied && kind != eventLegendarySaveAnswered && kind != eventReactionAnswered && !ev.OfSheet {
 		return nil
 	}
 	var pendings []string
+	if ev.OfSheet { // the master's hand on a character opens them under its id (handOnVitals)
+		pendings = []string{ev.Actor}
+	}
 	for _, roll := range append([]actionEvent{ev}, ev.Rolls...) { // an answer to a kept save holds its rolls
 		pendings = append(pendings, roll.Pending)
 		for _, h := range roll.Settled {

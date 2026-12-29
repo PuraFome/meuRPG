@@ -17,11 +17,12 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
-// The master's hand on an NPC's hit points (AdjustCombatantHitPoints). The call reads the request, runs the
-// transaction (find the combatant, work out the hit points, write them) and answers with the encounter. The
-// order is pinned by the golden of combat_adjust_hp_golden_test.go.
+// The master's hand on a combatant's hit points (AdjustCombatantHitPoints). The call reads the request, runs the
+// transaction (find the combatant, work out the hit points, write them) and answers with the encounter. A player's
+// character has them in its vitals (combat_hit_points_character.go). The order is pinned by the golden of
+// combat_adjust_hp_golden_test.go.
 
-// The ways the master changes the hit points of an NPC; the event keeps the word.
+// The ways the master changes hit points; the event keeps the word.
 const (
 	adjustDamage = "damage"
 	adjustHeal   = "heal"
@@ -100,7 +101,7 @@ func (s *Service) AdjustCombatantHitPoints(
 	}
 	out, err := s.finish(ctx, m, res, func(ctx context.Context, d *encounterData) {
 		s.publishChangedWithEnd(ctx, m.CampaignID, d, res.released, call.combatantID)
-		s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, false) // the master's correction: his line only
+		s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, res.event != nil && !res.event.Secret) // a creature's line is the master's
 	})
 	if err != nil {
 		return nil, err
@@ -115,6 +116,9 @@ func (s *Service) adjustHitPointsWrite(ctx context.Context, c *combatTx, m authz
 	if err != nil {
 		return nil, err
 	}
+	if !holdsHP(target) {
+		return s.adjustCharacter(ctx, c, target, call)
+	}
 	after, err := hitPointsAfter(target, call)
 	if err != nil {
 		return nil, err
@@ -128,39 +132,43 @@ func (s *Service) adjustHitPointsWrite(ctx context.Context, c *combatTx, m authz
 			return nil, err
 		}
 	}
-	if err := s.endConcentrationOfDownNPC(ctx, c, target, after); err != nil {
+	if err := s.endConcentrationOfDown(ctx, c, target, after); err != nil {
 		return nil, err
 	}
 	if err := touch(ctx, c); err != nil {
 		return nil, err
 	}
 	before := hpOf(target)
-	dc := int32(0)
-	if target.ConcentrationSpell != nil && after.HP > 0 { // at 0 hit points the concentration is over already
-		dc = vitalsdiff.SaveDC(vitalsdiff.HandTaken(call.mode == adjustDamage, call.mode == adjustHeal, call.amount,
-			vitalsdiff.Pool{HP: before.HP, Temp: before.Temp}, vitalsdiff.Pool{HP: after.HP, Temp: after.Temp}))
-	}
 	c.characterID = &target.CharacterID
 	return actionEvent{
 		Round: c.enc.Round, Secret: true, Actor: target.ID, Mode: call.mode, Amount: max(call.amount, 0),
-		Delta: after.HP - before.HP, ConcentrationDC: dc,
+		Delta: after.HP - before.HP, ConcentrationDC: call.saveDC(target, before, after),
 		Before: &before, After: &after,
 	}, nil
 }
 
-// endConcentrationOfDownNPC ends the concentration of an NPC the change brought to 0 hit points: it
+// saveDC is the concentration save the change leaves to ask, none at 0 hit points, where it is over already.
+func (call adjustHitPointsCall) saveDC(target playdb.Combatant, before, after hpState) int32 {
+	if target.ConcentrationSpell == nil || after.HP == 0 {
+		return 0
+	}
+	return vitalsdiff.SaveDC(vitalsdiff.HandTaken(call.mode == adjustDamage, call.mode == adjustHeal, call.amount,
+		vitalsdiff.Pool{HP: before.HP, Temp: before.Temp}, vitalsdiff.Pool{HP: after.HP, Temp: after.Temp}))
+}
+
+// endConcentrationOfDown ends the concentration of a combatant the change brought to 0 hit points: it
 // is unconscious and stops concentrating with no save (SRD 5.1, "Duration"), the same end a damage to
 // 0 has (endConcentrationAtZero), with the effects, the creatures and the log line that follow. The
 // event is written before the adjustment's own, grouped by the combatant, and the undo of the
 // adjustment takes it back.
-func (s *Service) endConcentrationOfDownNPC(ctx context.Context, c *combatTx, target playdb.Combatant, after hpState) error {
+func (s *Service) endConcentrationOfDown(ctx context.Context, c *combatTx, target playdb.Combatant, after hpState) error {
 	if after.HP > 0 || target.ConcentrationSpell == nil {
 		return nil
 	}
 	return s.endConcentrationAtZero(ctx, c, target, target.ID)
 }
 
-// locateHitPointHolder finds the combatant, which has to keep its hit points in the combat.
+// locateHitPointHolder finds the combatant of a combat that has not ended.
 func locateHitPointHolder(ctx context.Context, c *combatTx, m authz.Membership, combatantID string) (playdb.Combatant, error) {
 	if err := notEnded(c.enc); err != nil {
 		return playdb.Combatant{}, err
@@ -169,14 +177,7 @@ func locateHitPointHolder(ctx context.Context, c *combatTx, m authz.Membership, 
 	if err != nil {
 		return playdb.Combatant{}, err
 	}
-	target, err := findCombatant(cs, combatantID, viewerOf(m))
-	if err != nil {
-		return target, err
-	}
-	if !holdsHP(target) {
-		return target, connect.NewError(connect.CodeInvalidArgument, errors.New("a player's character keeps its hit points in its vitals: use AdjustCharacterVitals"))
-	}
-	return target, nil
+	return findCombatant(cs, combatantID, viewerOf(m))
 }
 
 // hitPointsAfter works out the hit points the request leaves.
