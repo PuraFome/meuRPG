@@ -10,6 +10,7 @@ import {
   REROLL_PENDING_TEXT,
   blockedMessage,
   combatErrorMessage,
+  fearRefusal,
   pendingQuestionReasonText,
 } from './combat-errors';
 import { metersText } from '../units';
@@ -159,6 +160,22 @@ describe('combat errors', () => {
         jumpRunningStart: false,
       } as never),
     ).toContain('até 2,4\u00a0m parado');
+  });
+
+  it('names the source a frightened creature may not approach, and says it of a commanded creature', () => {
+    const err = new ConnectError('refused', Code.FailedPrecondition, undefined, [
+      {
+        desc: EncounterBlockedSchema,
+        value: { reason: EncounterBlockedReason.FRIGHTENED, combatantIds: ['m'] },
+      },
+    ]);
+    const e = { combatants: [{ id: 'm', label: 'Múmia' }] } as never;
+    expect(fearRefusal(err, e)).toBe('Você está amedrontado: não pode se aproximar de Múmia.');
+    const owl = { actsOnOwnerBonus: true, label: 'Coruja' } as never;
+    expect(fearRefusal(err, e, owl)).toContain(
+      'Coruja está amedrontado: não pode se aproximar de Múmia.',
+    );
+    expect(fearRefusal(new ConnectError('x', Code.Aborted), e)).toBe('');
   });
 
   it('explains the refusals of walls, enemies and total cover (RN-21, MR-034)', () => {

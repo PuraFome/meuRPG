@@ -3,7 +3,7 @@ import { Injector, computed, effect, inject, signal, untracked } from '@angular/
 import { type Combatant, type Encounter, MoveMode } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { creatureRefusal, creatureSubject } from '../../../core/combat/commanded-words';
 import { type MoveResult } from '../../../core/combat/combat-client-types';
-import { combatErrorMessage } from '../../../core/combat/combat-errors';
+import { combatErrorMessage, fearRefusal } from '../../../core/combat/combat-errors';
 import type { Square } from '../../../core/combat/combat-grid';
 import { masterReach } from '../../../core/combat/combat-derived';
 import { currentCombatant } from '../../../core/combat/combat-view';
@@ -282,7 +282,11 @@ export class MoveFlow {
             return;
           }
           if (!this.space.refuse(e, c, drop, err)) {
-            calls.error.set(creatureRefusal(err, c) || combatErrorMessage(err, 'mover o token'));
+            calls.error.set(
+              fearRefusal(err, e, c) ||
+                creatureRefusal(err, c) ||
+                combatErrorMessage(err, 'mover o token'),
+            );
           }
           void calls.refreshAfter(err);
         },
