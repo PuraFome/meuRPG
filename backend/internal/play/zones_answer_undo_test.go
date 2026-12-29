@@ -100,6 +100,27 @@ func TestUndoOfAWalkIntoAWebGivesBackTheResistanceTheSaveSpent(t *testing.T) {
 	c.wantResistanceAnswerBack(t, "a walk into a web", "Toren", c.caio, func() { c.walk(t, c.caio, "Toren", 17, 7) }, 1, 4)
 }
 
+// The save passes: the d4 it spent was the cast's only effect, so Brisa stops concentrating, and the undo gives back both.
+func TestUndoOfAWalkGivesBackTheCastAPassedSaveEnded(t *testing.T) {
+	t.Parallel()
+	c, e := webWalkCave(t)
+	c.thinWeb(t)
+	c.passTo(t, e, "Toren")
+	c.mustAddEffect(t, c.get(t, c.master), resistanceKey, []string{"Toren"}, withCaster(t, c.armed, "Brisa"))
+	if c.concentrationAs(t, c.master, "Brisa") == "" {
+		t.Fatal("Brisa does not concentrate on the Resistance")
+	}
+	c.wantAnswerBack(t, "a passed save that ends a cast",
+		func() { c.walk(t, c.caio, "Toren", 17, 7) },
+		func() {
+			c.answerInApp(t, c.caio, 20, 4)
+			c.wantWebbed(t, "Toren", false)
+			if cardOf(t, byLabel(t, c.get(t, c.master), "Toren"), resistanceKey) != nil || c.concentrationAs(t, c.master, "Brisa") != "" {
+				t.Fatal("the passed save did not end the cast")
+			}
+		})
+}
+
 func TestUndoOfAPushIntoAnAreaGivesBackTheResistanceTheSaveSpent(t *testing.T) {
 	t.Parallel()
 	a, e := npcGreaseFight(t)
