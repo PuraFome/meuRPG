@@ -2,9 +2,13 @@ package play
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
 	"slices"
+
+	"github.com/jackc/pgx/v5"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -35,6 +39,38 @@ type turnBack struct {
 	Requests []playdb.ReopenRollModeRequestParams `json:"requests,omitempty"` // the roll mode requests the end closes
 	Areas    []playdb.SetSpellZonePlaceParams     `json:"areas,omitempty"`    // where the areas that drifted stood
 	Tired    []tiredWas                           `json:"tired,omitempty"`    // who the end of a Frenzy exhausted
+	Rolls    []json.RawMessage                    `json:"rolls,omitempty"`    // the held rolls the end dropped, as KeepInspirationHold kept them
+}
+
+// keepQuestion keeps a held roll that an end of turn is about to drop, for its undo.
+func (c *combatTx) keepQuestion(ctx context.Context, id string) error {
+	if c.ending == nil {
+		return nil
+	}
+	kept, err := c.q.KeepInspirationHold(ctx, id)
+	if err != nil {
+		return fmt.Errorf("keep the held roll: %w", err)
+	}
+	c.ending.back.Rolls = append(c.ending.back.Rolls, kept)
+	return nil
+}
+
+// questionsBack writes the dropped held rolls again and tells who reads them.
+func (u *undoer) questionsBack(ctx context.Context, rolls []json.RawMessage) error {
+	for _, kept := range rolls {
+		h, err := u.c.q.RestoreInspirationHold(ctx, kept)
+		if errors.Is(err, pgx.ErrNoRows) {
+			continue // it is there already
+		}
+		if err != nil {
+			return fmt.Errorf("write the held roll again: %w", err)
+		}
+		env := combatGate(u.c)
+		if err := env.heldRowChanged(ctx, heldRoll{CampaignID: h.CampaignID, CharacterID: h.CharacterID, UserID: h.UserID, CombatantID: deref(h.CombatantID), EncounterID: deref(h.EncounterID)}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // turnWas is what the undo of a turn's end writes back on one combatant.
@@ -108,7 +144,8 @@ func (u *undoer) turnBack(ctx context.Context, ev actionEvent) error {
 	return setCurrent(ctx, u.c, t.Current, t.Round, u.c.enc.CurrentCombatantID)
 }
 
-// turnElsewhereBack puts back what the end of a turn wrote outside the combatants: offers, requests, areas, table states and familiar sights.
+// turnElsewhereBack puts back what the end of a turn wrote outside the combatants: offers, requests, areas, table states, familiar sights
+// and held rolls.
 func (u *undoer) turnElsewhereBack(ctx context.Context, t *turnBack) error {
 	if err := writeBack(ctx, "make the offer wait again", t.Offers, u.c.q.WaitOpportunityOfferAgain); err != nil {
 		return err
@@ -137,7 +174,7 @@ func (u *undoer) turnElsewhereBack(ctx context.Context, t *turnBack) error {
 		u.keep(after)
 		u.c.told = append(u.c.told, after) // the fog's view changes back
 	}
-	return nil
+	return u.questionsBack(ctx, t.Rolls) // after the offers: a roll's drop had restarted their wait
 }
 
 // writeBack runs write on each thing an end of turn kept as it stood.

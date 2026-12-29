@@ -7053,6 +7053,28 @@ func (q *Queries) KeepFavorRefundPrompt(ctx context.Context, arg KeepFavorRefund
 	return result.RowsAffected(), nil
 }
 
+const keepInspirationHold = `-- name: KeepInspirationHold :one
+SELECT jsonb_build_object(
+    'hold', to_jsonb(h),
+    'windows', (SELECT jsonb_agg(jsonb_build_object('id', w.id, 'at', w.created_at)) FROM reaction_windows w
+        WHERE w.encounter_id = h.encounter_id AND w.reactor_id = h.combatant_id AND w.kind = 'readied' AND w.status = 'open'),
+    'offers', (SELECT jsonb_agg(jsonb_build_object('id', o.id, 'at', o.answered_at)) FROM opportunity_offers o
+        WHERE o.encounter_id = h.encounter_id AND o.reactor_id = h.combatant_id AND o.state = 'pending'),
+    'favor', h.favor_spent AND NOT EXISTS (SELECT 1 FROM favor_refund_prompts p WHERE p.id = h.favor_prompt_id AND p.status = 'returned'),
+    'prompt', (SELECT p.id FROM favor_refund_prompts p WHERE p.id = h.favor_prompt_id AND p.status = 'open')
+)::jsonb AS kept
+FROM inspiration_holds h WHERE h.id = $1
+`
+
+// A held roll as an end of turn drops it, for its undo (RestoreInspirationHold): the row, the waits its delete restarts
+// (DeleteInspirationHold), whether the delete gives the Inspiration back, and the refund prompt it closes then.
+func (q *Queries) KeepInspirationHold(ctx context.Context, id string) ([]byte, error) {
+	row := q.db.QueryRow(ctx, keepInspirationHold, id)
+	var kept []byte
+	err := row.Scan(&kept)
+	return kept, err
+}
+
 const landRiders = `-- name: LandRiders :exec
 UPDATE combatants r
 SET airborne = m.airborne AND r.speed_fly_ft > 0
@@ -11003,6 +11025,89 @@ func (q *Queries) RestoreHuntersMark(ctx context.Context, arg RestoreHuntersMark
 		arg.CreatedAt,
 	)
 	return err
+}
+
+const restoreInspirationHold = `-- name: RestoreInspirationHold :one
+WITH k AS (SELECT $1::jsonb AS j),
+windows AS (
+    UPDATE reaction_windows AS w SET created_at = (x->>'at')::timestamptz
+    FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'windows', 'null'::jsonb), '[]'::jsonb)) AS x
+    WHERE w.id = (x->>'id')::uuid
+    RETURNING w.id
+), offers AS (
+    UPDATE opportunity_offers AS o SET answered_at = (x->>'at')::timestamptz
+    FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'offers', 'null'::jsonb), '[]'::jsonb)) AS x
+    WHERE o.id = (x->>'id')::uuid
+    RETURNING o.id
+), spent AS (
+    DELETE FROM character_favor AS f USING k
+    WHERE (k.j->>'favor')::boolean AND f.character_id = (k.j->'hold'->>'character_id')::uuid
+    RETURNING f.character_id
+), prompt AS (
+    UPDATE favor_refund_prompts AS p SET status = 'open', answered_at = NULL
+    FROM k, spent WHERE p.id = (k.j->>'prompt')::uuid
+    RETURNING p.id
+)
+INSERT INTO inspiration_holds
+SELECT (jsonb_populate_record(NULL::inspiration_holds, (k.j->'hold') || jsonb_build_object('favor_spent',
+    (k.j->'hold'->>'favor_spent')::boolean AND (NOT (k.j->>'favor')::boolean OR EXISTS (SELECT 1 FROM spent))))).*
+FROM k
+ON CONFLICT DO NOTHING
+RETURNING id, campaign_id, character_id, user_id, kind, idempotency_key, request, faces, modifier, total, counted, physical, answer_key, created_at, round, lucky_index, lucky_answer_key, lucky_to, combatant_id, encounter_id, window_hold, indomitable_ask, indomitable_failed, indomitable_answer_key, indomitable_from, indomitable_to, die_answer_key, die_used, stroke_ask, stroke_failed, stroke_answer_key, stroke_from, reroll_ask, reroll_index, reroll_at_most, reroll_resource, reroll_cost, reroll_source, reroll_answer_key, reroll_from, reroll_to, counted_by, favor_spent, favor_prompt_id
+`
+
+// Writes again the held roll KeepInspirationHold kept, under its own id and key. The Inspiration its delete gave back is
+// spent again, and its refund prompt asked again; with none left, the roll comes back without having spent it.
+func (q *Queries) RestoreInspirationHold(ctx context.Context, kept []byte) (InspirationHold, error) {
+	row := q.db.QueryRow(ctx, restoreInspirationHold, kept)
+	var i InspirationHold
+	err := row.Scan(
+		&i.ID,
+		&i.CampaignID,
+		&i.CharacterID,
+		&i.UserID,
+		&i.Kind,
+		&i.IdempotencyKey,
+		&i.Request,
+		&i.Faces,
+		&i.Modifier,
+		&i.Total,
+		&i.Counted,
+		&i.Physical,
+		&i.AnswerKey,
+		&i.CreatedAt,
+		&i.Round,
+		&i.LuckyIndex,
+		&i.LuckyAnswerKey,
+		&i.LuckyTo,
+		&i.CombatantID,
+		&i.EncounterID,
+		&i.WindowHold,
+		&i.IndomitableAsk,
+		&i.IndomitableFailed,
+		&i.IndomitableAnswerKey,
+		&i.IndomitableFrom,
+		&i.IndomitableTo,
+		&i.DieAnswerKey,
+		&i.DieUsed,
+		&i.StrokeAsk,
+		&i.StrokeFailed,
+		&i.StrokeAnswerKey,
+		&i.StrokeFrom,
+		&i.RerollAsk,
+		&i.RerollIndex,
+		&i.RerollAtMost,
+		&i.RerollResource,
+		&i.RerollCost,
+		&i.RerollSource,
+		&i.RerollAnswerKey,
+		&i.RerollFrom,
+		&i.RerollTo,
+		&i.CountedBy,
+		&i.FavorSpent,
+		&i.FavorPromptID,
+	)
+	return i, err
 }
 
 const reviveCombatant = `-- name: ReviveCombatant :exec

@@ -223,7 +223,9 @@ func (s *Service) settleOwnQuestion(ctx context.Context, c *combatTx, v combatVi
 		if !v.runsFor(current) {
 			return heldRefusal(h)
 		}
-		c.turnFixed = true
+		if err := c.keepQuestion(ctx, h.ID); err != nil {
+			return err
+		}
 		if err := stores.forget(ctx, h); err != nil {
 			return fmt.Errorf("forget the question of the turn that ends: %w", err)
 		}

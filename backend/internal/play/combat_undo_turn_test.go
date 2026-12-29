@@ -203,8 +203,8 @@ func wantUnmarkedEnd(t *testing.T, a *armed) {
 	}
 }
 
-// The held question of a player's roll goes with the master's end of the turn.
-func TestUndoTurnEnd_NotOfferedWhenAHeldRollWasForgotten(t *testing.T) {
+// The held question of a player's roll goes with the master's end of the turn, and comes back with its undo.
+func TestUndoTurnEnd_AHeldRollTheEndForgotComesBack(t *testing.T) {
 	t.Parallel()
 	a, e := brisaFight(t, true)
 	a.h.roller.queue(4)
@@ -212,9 +212,7 @@ func TestUndoTurnEnd_NotOfferedWhenAHeldRollWasForgotten(t *testing.T) {
 		t.Fatalf("the roll that holds: error = %v", err)
 	}
 	a.wantWritten(t, `SELECT count(*) FROM inspiration_holds`)
-	a.mustEndTurn(t, a.master, e)
-	wantUnmarkedEnd(t, a)
-	wantEndNotOffered(t, a, e)
+	theEndGoesBack(t, a, e, newUndoWatch(t, a))
 }
 
 func TestUndoTurnEnd_TheWalk(t *testing.T) {

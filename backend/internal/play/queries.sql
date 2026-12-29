@@ -2399,6 +2399,50 @@ RETURNING id, campaign_id, character_id, user_id, combatant_id, encounter_id, wi
 )
 SELECT campaign_id, character_id, user_id, combatant_id, encounter_id, window_hold, idempotency_key, (answer_key IS NULL)::boolean AS unanswered, (favor_spent AND answer_key IS NULL)::boolean AS unsettled_favor, favor_prompt_id FROM changed ORDER BY id;
 
+-- name: KeepInspirationHold :one
+-- A held roll as an end of turn drops it, for its undo (RestoreInspirationHold): the row, the waits its delete restarts
+-- (DeleteInspirationHold), whether the delete gives the Inspiration back, and the refund prompt it closes then.
+SELECT jsonb_build_object(
+    'hold', to_jsonb(h),
+    'windows', (SELECT jsonb_agg(jsonb_build_object('id', w.id, 'at', w.created_at)) FROM reaction_windows w
+        WHERE w.encounter_id = h.encounter_id AND w.reactor_id = h.combatant_id AND w.kind = 'readied' AND w.status = 'open'),
+    'offers', (SELECT jsonb_agg(jsonb_build_object('id', o.id, 'at', o.answered_at)) FROM opportunity_offers o
+        WHERE o.encounter_id = h.encounter_id AND o.reactor_id = h.combatant_id AND o.state = 'pending'),
+    'favor', h.favor_spent AND NOT EXISTS (SELECT 1 FROM favor_refund_prompts p WHERE p.id = h.favor_prompt_id AND p.status = 'returned'),
+    'prompt', (SELECT p.id FROM favor_refund_prompts p WHERE p.id = h.favor_prompt_id AND p.status = 'open')
+)::jsonb AS kept
+FROM inspiration_holds h WHERE h.id = $1;
+
+-- name: RestoreInspirationHold :one
+-- Writes again the held roll KeepInspirationHold kept, under its own id and key. The Inspiration its delete gave back is
+-- spent again, and its refund prompt asked again; with none left, the roll comes back without having spent it.
+WITH k AS (SELECT sqlc.arg(kept)::jsonb AS j),
+windows AS (
+    UPDATE reaction_windows AS w SET created_at = (x->>'at')::timestamptz
+    FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'windows', 'null'::jsonb), '[]'::jsonb)) AS x
+    WHERE w.id = (x->>'id')::uuid
+    RETURNING w.id
+), offers AS (
+    UPDATE opportunity_offers AS o SET answered_at = (x->>'at')::timestamptz
+    FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'offers', 'null'::jsonb), '[]'::jsonb)) AS x
+    WHERE o.id = (x->>'id')::uuid
+    RETURNING o.id
+), spent AS (
+    DELETE FROM character_favor AS f USING k
+    WHERE (k.j->>'favor')::boolean AND f.character_id = (k.j->'hold'->>'character_id')::uuid
+    RETURNING f.character_id
+), prompt AS (
+    UPDATE favor_refund_prompts AS p SET status = 'open', answered_at = NULL
+    FROM k, spent WHERE p.id = (k.j->>'prompt')::uuid
+    RETURNING p.id
+)
+INSERT INTO inspiration_holds
+SELECT (jsonb_populate_record(NULL::inspiration_holds, (k.j->'hold') || jsonb_build_object('favor_spent',
+    (k.j->'hold'->>'favor_spent')::boolean AND (NOT (k.j->>'favor')::boolean OR EXISTS (SELECT 1 FROM spent))))).*
+FROM k
+ON CONFLICT DO NOTHING
+RETURNING *;
+
 -- name: AnswerInspirationHold :exec
 UPDATE inspiration_holds SET answer_key = $2 WHERE id = $1;
 
