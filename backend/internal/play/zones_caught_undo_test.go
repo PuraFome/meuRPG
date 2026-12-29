@@ -78,17 +78,6 @@ func TestUndoOfAWalkIsRefusedAfterTheHitPointsChanged(t *testing.T) {
 	wantEncounterBlocked(t, c.undo(t, c.master, e, last), playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_UNDO_TARGET_CHANGED)
 }
 
-func TestAWalkStoredWithoutWhatItsAreaDidIsNotUndone(t *testing.T) {
-	t.Parallel()
-	c := ogreWalksIntoTheBeam(t)
-	c.h.roller.queue(1, 5, 5)
-	e := c.mustMove(t, c.master, "Ogro", 10, 7)
-	c.execSQL(t, `UPDATE session_events SET payload = payload - 'zone_move' - 'by_zone_move'`)
-	if got := c.log(t, c.master, e).GetUndoableEventId(); got != "" {
-		t.Errorf("the undoable event = %q, want none", got)
-	}
-}
-
 func TestUndoOfAWalkThatAWebCaughtAPlayerOn(t *testing.T) {
 	t.Parallel()
 	for name, face := range map[string]int32{"the question open": 0, "held by the web": 1, "saved": 20} {
@@ -127,19 +116,6 @@ func TestUndoOfAWalkGivesBackTheInspirationTheSaveSpent(t *testing.T) {
 			t.Fatalf("RollEffectSave() error = %v", err)
 		}
 	})
-}
-
-func TestAWalkWhoseQuestionWasStoredBeforeItsAnswerClosesTheChain(t *testing.T) {
-	t.Parallel()
-	c, e := webWalkCave(t)
-	c.thinWeb(t)
-	c.passTo(t, e, "Toren")
-	c.walk(t, c.caio, "Toren", 17, 7)
-	c.execSQL(t, `UPDATE reaction_windows SET trigger = trigger - 'zone_undo'`)
-	c.rollTorenSave(t, 1)
-	if got := c.log(t, c.master, c.get(t, c.master)).GetUndoableEventId(); got != "" {
-		t.Errorf("the undoable event = %q, want none", got)
-	}
 }
 
 func TestUndoOfAWalkTakesItsDamageAfterTheDamagesOwnUndo(t *testing.T) {

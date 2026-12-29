@@ -38,7 +38,7 @@ var undoableKinds = []string{
 	eventLegendarySpent, eventGearSwapped, eventFeatureUsed, eventCombatantMounted, eventCombatantDismounted,
 	eventActionReadied, eventReadiedFired,
 	eventFavorGranted, eventFavorPassed, eventFavorAskRefused, eventFavorPassCanceled,
-	eventConcentrationSaveAsked, eventConcentrationSaveRolled, // a rolled one only with its hit points kept (lateUndoable)
+	eventConcentrationSaveAsked, eventConcentrationSaveRolled,
 	eventCombatantsAdded, eventInitiativeSubmitted, // only the ones of a running fight (lateUndoable)
 	eventLegendarySaveAnswered,
 	eventZoneMoved, // by hand only: the drift of an area keeps nothing to put back (chainAction)
@@ -206,7 +206,7 @@ func zoneDamageLine(kind string, ev actionEvent) bool {
 // the undo chain. The same holds for the answer of a player's character to that catch, for the lines of the catches of
 // an action or a move of an area by hand, and of the answers to their saves, with the effects an answer put on or ended,
 // which go with it, and for the line of a
-// damage that asked no save (zoneDamageLine): it goes with the movement that opened it (takeBackZoneDamages). The "revealed" line of a
+// damage that asked no save (zoneDamageLine): it goes with the movement that opened it. The "revealed" line of a
 // creature an area made appear never closes the chain either; it is undone with the change it belongs to.
 func chainCastZoneCatch(c chainEvent) chainVerdict {
 	if c.row.Kind == eventCombatantHiddenSet { // the line of an area's reveal, written beside the change that made it
@@ -441,7 +441,7 @@ func chainAction(c chainEvent) chainVerdict {
 // lateUndoable says an addition or an initiative is one the undo can take back: the entry of a player's character into a
 // running fight, and a roll made in one (#1625). Any other event of the kinds passes as it is.
 func lateUndoable(c chainEvent) bool {
-	if c.row.Kind == eventConcentrationSaveRolled || c.row.Kind == eventConsumableUsed { // with no hit points kept (a use in a combat in setup keeps none), it closes the chain
+	if c.row.Kind == eventConsumableUsed { // one in a combat in setup keeps no hit points, and closes the chain
 		ev, ok := c.payload()
 		return ok && ev.HPKept
 	}
@@ -717,11 +717,6 @@ func (s *Service) takeBackAround(ctx context.Context, c *combatTx, run *undoRun,
 	if err := relabel(ctx, c); err != nil { // once, after every label went back: no two copies share one
 		return err
 	}
-	if ev.ZoneMove == nil { // an event that keeps what its areas did has these damages among it
-		if err := takeBackZoneDamages(ctx, c, run, recent, last); err != nil {
-			return err
-		}
-	}
 	if err := s.brokenReadiedBack(ctx, c, run, recent, last); err != nil {
 		return err
 	}
@@ -735,37 +730,6 @@ func (s *Service) takeBackAround(ctx context.Context, c *combatTx, run *undoRun,
 		}
 	}
 	return errors.Join(errZones, err)
-}
-
-// takeBackZoneDamages takes back what the action's movement (a walk, or the push or pull of a feature's answer) opened in zones that ask
-// no save: the damages still to roll, their lines
-// (after it, not undone yet) and the zones' marks. One rolled or applied was taken back before, by the undo of its own events.
-func takeBackZoneDamages(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow) error {
-	if !slices.Contains(caughtKinds, last.Kind) {
-		return nil
-	}
-	undone := map[string]bool{}
-	for _, newer := range recent {
-		if newer.ID == last.ID {
-			break
-		}
-		if newer.Kind == eventActionUndone {
-			markUndone(undone, newer.Payload)
-			continue
-		}
-		ev, err := readEvent(newer.Payload)
-		if err != nil || undone[newer.ID] || !zoneDamageLine(newer.Kind, ev) {
-			continue
-		}
-		if err := c.q.DeletePendingDamage(ctx, ev.Pending); err != nil {
-			return fmt.Errorf("delete the zone's damage: %w", err)
-		}
-		if err := unmarkZoneHit(ctx, c, ev.Lasting.Zone, ev.Target, ev.Lasting.Mark); err != nil {
-			return err
-		}
-		run.alsoUndone, run.back = append(run.alsoUndone, newer.ID), append(run.back, newer.Payload...)
-	}
-	return nil
 }
 
 // takeBackCompanions takes back what goes with the action of its kind: the move for the

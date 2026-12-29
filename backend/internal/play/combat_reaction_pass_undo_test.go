@@ -259,9 +259,8 @@ func passAndWantNoUndo(t *testing.T, a *armed, e *playv1.Encounter, u *user, kin
 	}
 }
 
-// The same key twice on a pass answers the same and writes one event. A pass stored as reaction_answered, as the
-// ones written before the undo of a pass, still answers its retry and has nothing to undo.
-func TestARetriedPassWritesOneEventAndAStoredAnswerStaysClosed(t *testing.T) {
+// The same key twice on a pass answers the same and writes one event.
+func TestARetriedPassWritesOneEvent(t *testing.T) {
 	t.Parallel()
 	a, e := casterFight(t)
 	passer, window := shieldStrike(false)(t, a, e, func() {})
@@ -276,11 +275,6 @@ func TestARetriedPassWritesOneEventAndAStoredAnswerStaysClosed(t *testing.T) {
 	pass()
 	if n := a.countOf(t, `SELECT count(*) FROM session_events WHERE idempotency_key = $1 AND kind = $2`, key, eventReactionDeclined); n != 1 {
 		t.Errorf("events of the pass = %d, want 1 reaction_declined", n)
-	}
-	a.execSQL(t, `UPDATE session_events SET kind = $2 WHERE idempotency_key = $1`, key, eventReactionAnswered)
-	pass()
-	if id := a.log(t, a.master, e).GetUndoableEventId(); id != "" {
-		t.Errorf("the log offers the undo of %s after a stored answer, want nothing", id)
 	}
 }
 

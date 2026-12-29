@@ -152,7 +152,6 @@ Its `amount` is what an attack's discarded damage gives the same reader, and 0 w
 The app says "12 de dano perfurante descartado" or "o dano foi descartado".
 [Discarding](#discarding-a-damage-that-waits) lists the ways it happens.
 The undo of a movement (a move, a mount, a dismount, a cast that pushes or teleports, or the push or pull of a feature's answer) takes these damages away with the rest of what the area did.
-For an event with no `zone_move` it takes the damages alone (`takeBackZoneDamages`).
 It deletes the pending damage, the line and the zone's mark on the creature.
 A damage already rolled or applied is undone first, as the newer action.
 A catch at the end of a turn cannot be taken back, because a turn passing is not undoable; its roll can.

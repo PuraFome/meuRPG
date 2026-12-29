@@ -337,25 +337,6 @@ func TestAConcentrationSaveAnsweredAgainIsUndoneAgain(t *testing.T) {
 	}
 }
 
-// A save stored with no hit points kept is no action to undo: it closes the chain.
-func TestAConcentrationSaveStoredWithNoHitPointsKeptClosesTheChain(t *testing.T) {
-	t.Parallel()
-	s := webScene(t)
-	s.ask(t)
-	s.answer(t)
-	var id string
-	err := s.a.h.pool.QueryRow(t.Context(),
-		`UPDATE session_events SET payload = payload - 'hp_kept' - 'holds' WHERE kind = $1 RETURNING id`, eventConcentrationSaveRolled).Scan(&id)
-	if err != nil {
-		t.Fatalf("rewrite the stored save: %v", err)
-	}
-	if got := s.a.log(t, s.a.master, s.e).GetUndoableEventId(); got != "" {
-		t.Errorf("the log offers the undo of %q, want none", got)
-	}
-	err = s.a.undo(t, s.a.master, s.e, id)
-	wantBlockedBy(t, "the undo of an older save", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOTHING_TO_UNDO)
-}
-
 func TestAConcentrationSaveIsNotUndoneAfterTheSaversVitalsWereAdjusted(t *testing.T) {
 	t.Parallel()
 	s := webScene(t)

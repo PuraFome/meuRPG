@@ -74,6 +74,9 @@ func (s *Service) catchWithoutSave(ctx context.Context, c *combatTx, k zoneCatch
 		return nil
 	}
 	f.Count *= max(k.times, 1)
+	if err := shootCaught(ctx, c, slices.Contains(caughtKinds, c.kind)); err != nil {
+		return err
+	}
 	return s.openWaitingDamage(ctx, c, waitingDamage{
 		from: owner, to: k.who, dice: f, round: k.round,
 		line: lastingEvent{Key: k.z.row.SpellKey, Reason: k.why, DType: k.z.row.DamageType, Zone: k.z.row.ID, Mark: k.mark},

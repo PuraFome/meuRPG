@@ -139,7 +139,7 @@ A window the server closed by itself is no step.
 A Shield or Parry asked by the replay of a held attack (after Protection) is passed and undone like any other.
 
 A pass leaves nothing to undo when it lets a held action go on (Counterspell, Cutting Words, Protection, Uncanny Dodge, Deflect Missiles, the maneuver that reduces), and so do the passes of a fall (Feather Fall, Slow Fall), a dismount and the master's check of "Sempre".
-Their events are `reaction_answered`, as is a Shield, Parry or Hellish Rebuke pass stored with that kind: it closes the chain.
+Their events are `reaction_answered`.
 The answer about a cast held for Legendary Resistance does not: the undo passes over it (`chainResistance`).
 The answer to a saving throw kept for the master (`legendary_save_answered`) has an undo of its own.
 
@@ -151,7 +151,6 @@ It gives back what a failed save ended: the concentration, its effects, areas, c
 It gives back what the roll spent: the Inspiration, the Bardic Inspiration die, the use of Indomitable, of a table maneuver or of a reroll rule, Legendary Resistance and a die such as Resistance's.
 The next "Desfazer" takes back the change before the answer, which is what asked the save when nothing came between.
 An answer whose change passed a turn held for a save closes the chain, and so does a Shield, Parry or Hellish Rebuke let pass that does (`chainForcedFall`).
-A save stored with no hit points kept (`hp_kept`) closes the chain (`lateUndoable`).
 
 ## What the befores hold
 

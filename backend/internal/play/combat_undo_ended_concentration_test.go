@@ -180,26 +180,6 @@ func TestUndoOfAReadiedSpellWhoseSaveSpendsResistance(t *testing.T) {
 	})
 }
 
-// A damage event stored without the lists of what it ended is undone by the group of its pending damage, as before.
-func TestUndoOfADamageEventThatKeepsNoEndedLists(t *testing.T) {
-	t.Parallel()
-	c := newAreaCave(t)
-	e := c.areaFight(t)
-	c.concentrate(t, "Goblin 1", huntersMark)
-	fellGoblins(t, c, e, fireballOnGoblins(t, c), "Goblin 1")
-	if _, err := c.h.pool.Exec(t.Context(), `UPDATE session_events SET payload = payload - 'ended_concentrations' - 'ended_lines'`); err != nil {
-		t.Fatalf("strip the lists: %v", err)
-	}
-	if err := c.undo(t, c.master, e, lastUndoable(t, c.armed)); err != nil {
-		t.Fatalf("UndoLastAction() error = %v", err)
-	}
-	if got := c.concentrationAs(t, c.master, "Goblin 1"); got != huntersMark {
-		t.Errorf("after the undo Goblin 1 concentrates on %q, want %q", got, huntersMark)
-	}
-}
-
-// An event one byte over the budget drops one list, its ended lines, and its undo still gives the concentration
-// back, once: the walk by group finds the line of one that is back already.
 func TestUndoOfADamageEventTrimmedToTheBudget(t *testing.T) {
 	t.Parallel()
 	c := newAreaCave(t)

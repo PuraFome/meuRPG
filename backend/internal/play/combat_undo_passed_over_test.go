@@ -149,27 +149,6 @@ func TestUndoOfACastIsRefusedAfterACorrectionOfTheSlots(t *testing.T) {
 
 // An event that kept no hit points answers as any other: the undo is refused for the character it names, and goes
 // through for one it does not.
-func TestACorrectionAfterAnActionThatKeptNoHitPoints(t *testing.T) {
-	t.Parallel()
-	for name, named := range map[string]bool{"of the target": true, "of another character": false} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			a := newArmed(t)
-			e, last := appliedDamageOnToren(t, a)
-			if _, err := a.h.pool.Exec(t.Context(), `UPDATE session_events SET payload = payload - 'hp_kept' - 'holds' WHERE id = $1`, last); err != nil {
-				t.Fatalf("make the event an older one: %v", err)
-			}
-			if named {
-				a.correct(t, a.toren, hpIs(3))
-				a.wantRefused(t, e, last, "Toren")
-				return
-			}
-			a.correct(t, a.pens, hpIs(3))
-			a.wantUndone(t, e, last)
-		})
-	}
-}
-
 // A concentration that ends at 0 hit points takes its effects, and the line of each ended effect closes the road.
 func TestACorrectionThatEndsTheEffectsOfAConcentrationClosesTheRoad(t *testing.T) {
 	t.Parallel()
