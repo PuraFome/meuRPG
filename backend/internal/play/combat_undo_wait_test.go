@@ -126,8 +126,8 @@ func TestThePassOfTheServerIsUndoneAsTheMasters(t *testing.T) {
 			stream := a.joined(t, a.bia)
 			for range 2 {
 				a.passesAt32(t, stream, clock, clock.next(t, 32*time.Second))
-				if n := a.unpassed(t); n != 0 {
-					t.Fatalf("%d question(s) wait after the server's pass, want none", n)
+				for a.unpassed(t) > 0 { // the stream may still have told only the undo before the pass
+					sawChange(t, stream)
 				}
 				a.undoLast(t, e)
 				if d := difference(asked, w.picture(t)); len(d) != 0 {
