@@ -1811,9 +1811,29 @@
     ],
     "window_ids": [
       "x"
-    ]
+    ],
+    "left": {
+      "x": {
+        "hp": 1,
+        "temp": 1,
+        "defeated": true,
+        "shape": {
+          "beast": "x",
+          "hp": 1
+        }
+      }
+    },
+    "marked": [
+      {
+        "zone_id": "x",
+        "who": "x",
+        "turn": "x"
+      }
+    ],
+    "answered": "x"
   },
   "by_zone_move": true,
+  "area_lost": true,
   "zone_members": {
     "added": [
       "x"

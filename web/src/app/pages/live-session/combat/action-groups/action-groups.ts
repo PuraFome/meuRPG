@@ -99,7 +99,6 @@ import {
   specialAttack,
   attackLines,
   besideNote,
-  riderOf,
 } from './action-groups-text';
 import { offersWeaponAttack } from './weapon-offer';
 
@@ -425,13 +424,14 @@ export class ActionGroups {
   protected readonly turnLine = computed(() =>
     turnLineOf(this.own(), {
       grappled: this.grappled(),
+      surprised: this.surprised(),
       mayLand: this.mayLand(),
       blocked: this.theatre() || this.surprised() || this.moveAside(),
       attacksLeft: this.attacksLeft(),
       attacksPerAction: this.attacksPerAction(),
     }),
   );
-  protected readonly movement = computed(() => movementOf(this.own(), this.grappled()));
+  protected readonly movement = computed(() => movementOf(this.own(), this.contest()));
 
   protected readonly attackName = attackName;
 
@@ -531,8 +531,6 @@ export class ActionGroups {
     const wild = this.wild();
     return !!wild && a.action?.key === wild.key;
   }
-
-  protected readonly rider = riderOf;
 
   /** A save cantrip (Chama Sagrada) is in the attacks, but it is cast. */
   protected readonly asksSave = (a: Attack): boolean => a.saveDc > 0;

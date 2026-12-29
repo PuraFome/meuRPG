@@ -1,7 +1,6 @@
 package play
 
 import (
-	"slices"
 	"testing"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -40,7 +39,8 @@ func TestUndoKindCombatantMovedForcesABigCreature(t *testing.T) {
 }
 
 // The ogre goes from (16..17, 2..3) to (17..18, 5..6), with half cover marked on it. A grease zone that asks no save
-// lies on (18, 6) alone, so entering it writes the zone's mark and nothing else.
+// lies on (18, 6) alone, so entering it writes the zone's mark and nothing else,
+// and the undo takes the mark back.
 func TestUndoKindCombatantMovedForcesABigCreatureIntoAZone(t *testing.T) {
 	t.Parallel()
 	c := newCave(t)
@@ -48,15 +48,9 @@ func TestUndoKindCombatantMovedForcesABigCreatureIntoAZone(t *testing.T) {
 	c.mark(t, "Ogro", playv1.CoverDegree_COVER_DEGREE_HALF)
 	c.zoneAt(t, greaseKey, "Pensantus", grid.Square{Col: 18, Row: 6})
 	c.execSQL(t, `UPDATE spell_zones SET save_ability = ''`)
-	ogre := c.id(t, "Ogro")
 	w := newUndoWatch(t, c.armed)
 
-	left := slices.Concat(
-		deltaOf("-", "db", "spell_zones[#].", "hit_marks={}"),
-		deltaOf("+", "db", "spell_zones[#].", "hit_marks."+ogre+"=1:#"),
-		deltaOf("+", "master", "combat.zones[0].", "caughtIds[0]=#"), // the master reads who the zone already caught
-	)
-	w.run(t, "a move of a big creature into a zone by its far square", left, func() {
+	w.run(t, "a move of a big creature into a zone by its far square", nil, func() {
 		c.mustMove(t, c.master, "Ogro", 17, 5)
 		wantSquare(t, c, "Ogro", [2]int32{17, 5})
 	})

@@ -55,36 +55,9 @@ func TestUndoOfEndingAConcentrationThatTakesItsZoneAway(t *testing.T) {
 	}
 }
 
-// leftByACastWhoseSaveSpendsResistance is what the undo of TestUndoOfACastWhoseSaveSpendsResistance leaves.
-var leftByACastWhoseSaveSpendsResistance = slices.Concat(
-	deltaOf("+", "ana bia caio", "", `log R1 CONDITIONS_CHANGED id=# >Brisa`),
-	deltaOf("+", "caio master", "", `log R1 EFFECT id=# Brisa>Toren effect=COMBAT_LOG_EFFECT_CHANGE_ENDED/concentration`),
-	deltaOf("+", "db", "combatants[#].", `concentration_spell=<nil>`),
-	deltaOf("+", "master", "", `log R1 CONDITIONS_CHANGED id=# >Brisa undoable | log R1 HIT_POINTS_ADJUSTED id=# >Goblin hidden | log.undoable=#`),
-	deltaOf("-", "ana bia caio master", "combat.combatants[2].", `concentrating=true | concentrationSpell=spell:resistance | concentrationSpellNamePt=Resistência`),
-	deltaOf("-", "master", "combat.combatants[2].", `concentrationNameSeen=true`),
-	deltaOf("-", "caio master", "combat.combatants[1].effects[0].", `
-		casterId=# | clockTextPt=Restam 10 rodadas: acaba no turno de Brisa, na rodada 11. | concentration=true
-		durationKind=EFFECT_DURATION_KIND_ROUNDS | encounterId=# | endsAt=set | groupId=# | id=#
-		modifiers[0].appliesTo[0]=EFFECT_ROLL_KIND_SAVE | modifiers[0].die=4 | modifiers[0].kind=EFFECT_MODIFIER_KIND_ROLL_DIE
-		modifiers[0].sign=1 | originPt=De Brisa | roundsLeft=10 | sourceKey=spell:resistance | sourceKind=EFFECT_SOURCE_KIND_SPELL
-		sourceNamePt=Resistência | tagsPt[0]=+1d4 em um teste de resistência, uma vez | targetIds[0]=# | targetLabels[0]=Toren`),
-	deltaOf("-", "db", "combatant_states[#].", `
-		amount=0 | audience=owner | combatant_id=# | concentration=true | condition_keys=[] | duration_kind=rounds | encounter_id=#
-		end_save_ability=<nil> | ends_combatant_id=# | ends_phase=start_of_turn | ends_round=11 | follows_key=<nil> | group_id=#
-		kind=effect | modifiers[0].applies_to[0]=save | modifiers[0].die=4 | modifiers[0].kind=roll_die | modifiers[0].once=true
-		modifiers[0].sign=1 | on_fail_effect=<nil> | player_label=<nil> | player_visible=true | save_dc=<nil> | source_id=#
-		source_key=spell:resistance | source_kind=spell | start_save_ability=<nil> | started_round=1 | trigger_damage_type=<nil>
-		trigger_dice=<nil> | trigger_max_triggers=<nil> | triggers_fired=0`),
-	deltaOf("-", "db", "combatants[#].", `concentration_spell=spell:resistance`),
-	deltaOf("-", "master", "", `log R1 HIT_POINTS_ADJUSTED id=# >Goblin undoable hidden | log.undoable=#`),
-	deltaOf("-", "master", "combat.combatants[1].effects[0].", `audience=EFFECT_AUDIENCE_OWNER | endTextPt=Restam 10 rodadas: acaba no turno de Brisa, rodada 11. | playerVisible=true`),
-)
-
 // Brisa concentrates on Resistance on Toren and the last action was the master's damage on the
-// Goblin. Toren's save against Hold Person spends the die: the undo of the cast leaves the effect and
-// the concentration ended, a second undo gives the concentration back with no effect under it, and
-// the damage cannot be undone.
+// Goblin. Toren's save against Hold Person spends the die: the undo of the cast gives the effect and
+// the concentration back and leaves no difference, and a second undo takes the damage back.
 func TestUndoOfACastWhoseSaveSpendsResistance(t *testing.T) {
 	t.Parallel()
 	a := newCasters(t)
@@ -99,33 +72,23 @@ func TestUndoOfACastWhoseSaveSpendsResistance(t *testing.T) {
 	}
 	damage := lastUndoable(t, a)
 
-	w.run(t, "a save that spends Resistance", leftByACastWhoseSaveSpendsResistance, func() {
+	w.run(t, "a save that spends Resistance", nil, func() {
 		a.h.roller.queue(15, 2) // Toren's d20 and the d4: he saves
 		a.mustCast(t, a.ana, e, "Pensantus", holdPerson, slotOfLevel(2), a.at(t, "Toren"), noCastRoll)
 		if cardOf(t, byLabel(t, a.get(t, a.master), "Toren"), resistanceKey) != nil {
 			t.Fatal("Toren still has Resistance after the save")
 		}
 	})
-	a.undoLast(t, a.get(t, a.master)) // the end of Brisa's concentration, an event of its own
-	now := a.get(t, a.master)
-	if got := byLabel(t, now, "Brisa").GetConcentrationSpell(); got != resistanceKey || cardOf(t, byLabel(t, now, "Toren"), resistanceKey) != nil {
-		t.Errorf("after the second undo Brisa concentrates on %q, want Resistance with no effect on Toren", got)
+	if got := lastUndoable(t, a); got != damage {
+		t.Fatalf("after the undo of the cast the log offers %q, want the damage, %q", got, damage)
 	}
+	a.undoLast(t, a.get(t, a.master))
 	wantChainClosed(t, a, damage)
 }
 
-// leftByAreaDamageThatEndsAnotherTargetsConcentration is what the undo of TestUndoOfAreaDamageThatEndsAnotherTargetsConcentration leaves.
-var leftByAreaDamageThatEndsAnotherTargetsConcentration = slices.Concat(
-	deltaOf("+", "ana bia caio master", "", `log R1 CONDITIONS_CHANGED id=# >Goblin 2`),
-	deltaOf("+", "db", "combatants[#].", `concentration_spell=<nil>`),
-	deltaOf("-", "ana bia caio master", "combat.combatants[4].", `concentrating=true`),
-	deltaOf("-", "master", "combat.combatants[4].", `concentrationNameSeen=false | concentrationSpell=spell:hold-person | concentrationSpellNamePt=Imobilizar Pessoa`),
-	deltaOf("-", "db", "combatants[#].", `concentration_spell=spell:hold-person`),
-)
-
 // Goblin 2 concentrates on Hold Person on Brisa, outside a Fireball. The damage rolled for
-// Goblin 1 fells the Goblins: the undo gives the hit points and the Hold Person back, and not Goblin
-// 2's concentration on it.
+// Goblin 1 fells the Goblins: the undo gives the hit points, the Hold Person and Goblin 2's
+// concentration on it back, and leaves no difference.
 func TestUndoOfAreaDamageThatEndsAnotherTargetsConcentration(t *testing.T) {
 	t.Parallel()
 	c := newAreaCave(t)
@@ -140,7 +103,7 @@ func TestUndoOfAreaDamageThatEndsAnotherTargetsConcentration(t *testing.T) {
 	}
 	w := newUndoWatch(t, c.armed)
 
-	w.run(t, "a Fireball that kills the concentrating Goblin", leftByAreaDamageThatEndsAnotherTargetsConcentration, func() {
+	w.run(t, "a Fireball that kills the concentrating Goblin", nil, func() {
 		c.h.roller.queue(2, 2, 2, 2, 2, 2, 2, 2)
 		c.mustDamage(t, c.ana, e, pendings[i].GetId(), inAppDamage)
 		now := c.get(t, c.master)

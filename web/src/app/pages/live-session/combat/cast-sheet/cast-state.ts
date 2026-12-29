@@ -29,6 +29,8 @@ export class CastState {
   readonly picked = signal<RollMode | null>(null);
   readonly reason = signal('');
   readonly busy = signal(false);
+  /** A cast went out and was not refused (held ones too): the server may have made it, so the sheet follows nothing. */
+  readonly sent = signal(false);
   readonly error = signal('');
   readonly cast = signal<SpellCast | null>(null);
   /** The Metamagic options marked: at most one, or Empowered Spell with one other; each may ask for creatures (`picks`). */

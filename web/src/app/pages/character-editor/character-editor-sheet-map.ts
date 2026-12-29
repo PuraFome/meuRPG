@@ -297,6 +297,7 @@ export function toBasicSheetInit(v: BasicCharacterFormValue) {
       damageBonus: a.damageBonus,
       damageType: damageTypeToGen(a.damageType),
       rangeFt: a.rangeFt,
+      longRangeFt: a.longRangeFt,
     })),
     // The deprecated fields go back as read: the server drops them when
     // there are attacks and keeps the old text otherwise.
@@ -457,6 +458,7 @@ export function toFormBasicSheet(name: string, basic: GenBasicSheet): BasicChara
       damageBonus: a.damageBonus,
       damageType: damageTypeFromGen(a.damageType),
       rangeFt: a.rangeFt,
+      longRangeFt: a.longRangeFt,
     })),
     legacyDamage: basic.damage,
     legacyAttackBonus: basic.attackBonus,

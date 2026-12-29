@@ -63,7 +63,12 @@ interface Opened {
 }
 
 function setup(
-  over: { master?: boolean; options?: GetTurnOptionsResponse | null; revision?: number } = {},
+  over: {
+    master?: boolean;
+    options?: GetTurnOptionsResponse | null;
+    revision?: number;
+    target?: ConstructorParameters<typeof ContestHost>[0]['target'];
+  } = {},
 ) {
   const api = new FakeContestClient();
   const opened: Opened[] = [];
@@ -94,7 +99,16 @@ function setup(
       encounter: enc,
       own,
       options,
+      reads: {
+        own,
+        subject: () => null,
+        isMaster: () => master(),
+        options,
+        creatureOptions: () => new Map(),
+        optionsSettling: () => false,
+      },
       state: () => state,
+      target: over.target,
       diceMode: () => DiceMode.PLAYERS_CHOOSE,
       preference: () => DicePreference.APP,
     });
@@ -188,6 +202,30 @@ describe('ContestHost', () => {
     expect(s.opened).toHaveLength(2);
   });
 
+  it('names a creature on the map as the combat has it now', async () => {
+    let labelOf: (id: string) => string = () => '';
+    const flow = {
+      contest: (...args: unknown[]) => {
+        labelOf = args[3] as (id: string) => string;
+        return true;
+      },
+    };
+    const s = setup({
+      target: () => flow as never,
+      options: create(GetTurnOptionsResponseSchema, {
+        contestAttackOptions: [
+          create(ContestAttackOptionSchema, {
+            kind: ContestAttackOptionKind.GRAPPLE,
+            enabled: true,
+          }),
+        ],
+      }),
+    });
+    s.host.openAttack(ContestAttackOptionKind.GRAPPLE);
+    s.enc.set(encounter({ combatants: [toren, combatant({ id: 'n', label: 'Ogro' })] }));
+    expect(labelOf('n')).toBe('Ogro');
+  });
+
   it('does not bring the sheet back when it was closed on the result', async () => {
     const resolved = contestView({
       id: 'ct3',
@@ -225,8 +263,8 @@ describe('ContestHost', () => {
     s.host.openEscape();
     expect(s.opened[0].component).toBe(ContestSheet);
     expect(s.opened[0].data['purpose']).toBe(ContestPurpose.ESCAPE);
-    expect(s.opened[0].data['holderId']).toBe('h');
-    expect((s.opened[0].data['escape'] as unknown[]).length).toBe(1);
+    expect((s.opened[0].data['holderId'] as () => string)()).toBe('h');
+    expect((s.opened[0].data['escape'] as () => unknown[])()).toHaveLength(1);
   });
 
   it('opens Hide with the action key and its economy, and brings back the answer of the master', async () => {
@@ -247,7 +285,7 @@ describe('ContestHost', () => {
     expect(s.host.hideKeys()).toEqual(['feature:cunning-action:hide']);
     s.host.openHide('feature:cunning-action:hide');
     expect(s.opened[0].component).toBe(HideSheet);
-    expect(s.opened[0].data['economy']).toBe('Ação bônus');
+    expect((s.opened[0].data['economy'] as () => string)()).toBe('Ação bônus');
     expect(s.opened[0].data['actionKey']).toBe('feature:cunning-action:hide');
     // Hidden while the master has not decided.
     await s.read(

@@ -300,3 +300,5 @@ A line that crosses both water and a climbable surface names one `surface_extra`
 ## A mark that a move fires
 
 A creature with the [mark of a move](attacks-and-damage.md#the-mark-of-a-move) spends it with its own movement, on a map or with `SpendMovement`.
+
+The undo of a move takes back what a spell's area did because of it ([the undo](undo.md#what-an-area-did-because-of-an-action)).

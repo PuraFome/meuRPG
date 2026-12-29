@@ -1131,10 +1131,16 @@ service CombatService {
 
   // UndoLastAction takes back the last action, one step ("Desfazer"): an
   // attack roll, a damage roll, an applied or discarded damage, a standard or
-  // feature action, a spell cast, a reaction used or declined, a death save,
-  // the conditions or the concentration marked, an NPC's hit point change, or
-  // the entry of a player's character into a running fight and the initiative
-  // rolled there. It restores the hit points, the vitals (spell slots, class resources,
+  // feature action, a spell cast, a death save, a concentration save asked or
+  // answered, the conditions or the concentration marked, an NPC's hit point
+  // change, a move, a mount or a dismount, a trap triggered in the combat, a
+  // Shield, Parry, Slow Fall or Hellish Rebuke used, a Shield, Parry, Hellish
+  // Rebuke or feature's question let pass, an opportunity offer turned down, a
+  // use of a consumable in a running combat, or the entry of a player's
+  // character into a running fight and the initiative rolled there. A used
+  // Hellish Rebuke whose saving throw is the master's takes two steps: the save,
+  // then the cast. After a used Counterspell or Cutting Words nothing older is
+  // taken back. It restores the hit points, the vitals (spell slots, class resources,
   // hit points), the economy, the Escudo bonus, the concentration, the death
   // save counts, the defeated flag and the pending damage exactly as they
   // were, and writes a compensating event: the history keeps both. The undone
@@ -1147,13 +1153,18 @@ service CombatService {
   // sees as the last action (ListCombatLog.undoable_event_id): if another is
   // the last now, the call changes nothing and fails with `aborted`, so two
   // masters never undo two things. Only the very last change of the session
-  // can be undone: any later event (a turn passing, a move, a correction of
-  // the vitals) leaves nothing to undo (NOTHING_TO_UNDO).
+  // can be undone: a later event that is no action (a turn passing) leaves nothing
+  // to undo (NOTHING_TO_UNDO).
+  // A cover marked, a creature hidden or shown by the master and a correction
+  // of a character's vitals do not: the undo passes over them. The undo of a
+  // move gives back the cover of the square it goes back to.
   //
   // An undo writes back the hit points, temporary hit points, Wild Shape pool and defeat the
   // action changed only if each of them still holds what the action left. If something
   // else changed one since, the whole undo is refused and nothing is written. It writes
   // none of these for a combatant the action did not change.
+  // It is refused too when the master corrected, after the action, a character the
+  // action's stored events name.
   //
   // Errors:
   //   - `not_found`: the combat is not this campaign's.
@@ -1291,6 +1302,8 @@ service CombatService {
   //     NO_SLOT (with min_level), NOT_PLACED and TARGET_OUT_OF_REACH (with
   //     missing_ft; a player, also for a target marked `beyond_reach` where no grid says how far it
   //     is), TARGET_DEFEATED and WRONG_DICE_MODE.
+  //   - `failed_precondition` (CharacterBlocked), for a spell that summons:
+  //     CREATURE_LIMIT and SUMMON_LIVE_LIMIT. Nothing is spent and nothing is made.
   //
   // The off-turn release of a readied spell (ReadyService.ReadyAction, kind SPELL): off the caster's turn, a
   // cast of the spell its own open READIED window holds is the release, as the reaction. It is the way to
@@ -1877,8 +1890,8 @@ service CombatService {
   // applied to a player's character is DAMAGE_RESOLVED: the master corrects the vitals.
   //
   // The take-out cannot be undone by UndoLastAction (it is no undoable action, and ends the
-  // chain, as a correction of the hit points does); the roll that follows it can, and puts
-  // the damage back to AWAITING_ROLL with the part still out.
+  // chain); the roll that follows it can, and puts the damage back to AWAITING_ROLL with the
+  // part still out.
   //
   // Errors:
   //   - `not_found`: no such pending damage or part.
@@ -2510,10 +2523,11 @@ enum EncounterBlockedReason {
   // CastSpell, on a map with a grid: the spell lays a wall (Wall of Fire) and the cast came without `wall`.
   // Nothing is spent.
   ENCOUNTER_BLOCKED_REASON_WALL_PLACEMENT_REQUIRED = 125;
-  // UndoLastAction: a combatant's hit points, temporary hit points, Wild Shape pool or defeat are not the
-  // ones the action left, because something else changed them after it (a rest or a level
-  // change, which leave no event). The undo would write the "before" over that change and lose it, so
-  // nothing is undone. `combatant_ids` names the combatants that changed; the numbers are never sent.
+  // UndoLastAction: the undo would write the "before" over a change made after the action, and lose
+  // it, so nothing is undone. Either a combatant's hit points, temporary hit points, Wild Shape pool or
+  // defeat are not the ones the action left (a correction, a rest or a level change), or the master
+  // corrected a character the action's stored events name (UndoLastAction). `combatant_ids`
+  // names the combatants that changed; the numbers are never sent.
   ENCOUNTER_BLOCKED_REASON_UNDO_TARGET_CHANGED = 126;
   // CharacterService.SetEquipped, by a player in a running combat: the body armor
   // cannot be donned or doffed in a fight (SRD 5.1: it takes 1 to 10 minutes). Only the
@@ -2675,7 +2689,7 @@ message EncounterBlocked {
   // MAP_HAS_NO_GRID: the map that needs a grid (a UUID).
   string map_id = 3;
   // INITIATIVE_MISSING: the combatants that have no initiative (UUIDs).
-  // UNDO_TARGET_CHANGED: the combatants whose hit points changed since the action (UUIDs).
+  // UNDO_TARGET_CHANGED: the combatants whose hit points or state changed since the action (UUIDs).
   // SQUARE_OCCUPIED of the master's drop of a creature bigger than a square: who is in the space (UUIDs), each once, in
   // the order of the combat, a mount and its rider both. A player's refusal never carries it.
   repeated string combatant_ids = 4;
@@ -7333,7 +7347,8 @@ message ListCombatLogResponse {
   // the combat begins.
   repeated CombatLogRound rounds = 1;
   // The event UndoLastAction would take back now (a UUID), if any. Only the
-  // master gets it; the entry it belongs to has `undoable` set.
+  // master gets it; the entry it belongs to has `undoable` set. An event with no
+  // line of its own is offered on the newest entry.
   string undoable_event_id = 2;
   // The highest event number (session_events.seq) among the entries the caller reads (the master's: among all the combat's events):
   // the app sends it back as since_seq. It does not move on a write the caller may not see. It is unrelated to

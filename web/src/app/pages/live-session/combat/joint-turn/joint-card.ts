@@ -1,4 +1,14 @@
-import { Component, computed, effect, input, output, signal, untracked } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
@@ -16,6 +26,8 @@ import {
 } from '../../../../core/combat/joint-turn';
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
 import type { CombatantInfo } from '../combat-info';
+import { MasterHides } from '../contest-master/master-hides';
+import { SURPRISED_MARK } from '../../../../core/combat/surprise';
 import { EndPart } from './end-part';
 import { PartState } from './part-state';
 import { combatantArmorClass } from '../../../../core/combat/combat-effects';
@@ -51,6 +63,9 @@ export class JointCard {
   /** "Encerrar a parte da Brisa": the member's combatant ID. */
   readonly endPart = output<string>();
 
+  private readonly part = viewChild(EndPart);
+  /** The person already pressed: the options that show nothing left do not take the button, or what was pressed, away. */
+  protected readonly held = computed(() => this.part()?.holding() ?? false);
   protected readonly joint = computed<JointTurn | null>(() => jointTurn(this.encounter()));
   protected readonly title = computed(
     () => `Turno conjunto: ${listNames((this.joint()?.members ?? []).map((m) => m.label))}`,
@@ -98,6 +113,8 @@ export class JointCard {
     });
   }
 
+  private readonly hides = inject(MasterHides);
+
   protected initial(c: Combatant): string {
     return combatantInitial(c.label);
   }
@@ -112,17 +129,25 @@ export class JointCard {
 
   protected sub(c: Combatant): string {
     const info = this.info().get(c.characterId);
+    const surprised = this.hides.isSurprised(c.id) ? SURPRISED_MARK : '';
     const shown = combatantArmorClass(c);
     const ac = shown === undefined ? '' : `CA ${shown}`;
     if (isCreature(c)) {
-      return [kindWord(c), ac, ofOwner(this.encounter(), c)].filter(Boolean).join(' · ');
+      return [surprised, kindWord(c), ac, ofOwner(this.encounter(), c)].filter(Boolean).join(' · ');
     }
     const first = isPlayer(c) ? (info?.classSummary ?? '') : (info?.kindLabel ?? 'NPC');
-    return [first, ac].filter(Boolean).join(' · ');
+    return [surprised, first, ac].filter(Boolean).join(' · ');
   }
 
   protected chips(c: Combatant): { name: string; word: string; used: boolean }[] {
     const e = partEconomy(c);
+    if (this.hides.isSurprised(c.id)) {
+      return ['Ação', 'Ação bônus', 'Reação', 'Movimento'].map((name) => ({
+        name,
+        word: 'Indisponível',
+        used: true,
+      }));
+    }
     return [
       { name: 'Ação', word: c.actionUsed ? 'Usada' : 'Disponível', used: c.actionUsed },
       {

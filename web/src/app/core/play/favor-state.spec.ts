@@ -1,3 +1,4 @@
+import { Code, ConnectError } from '@connectrpc/connect';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, vi } from 'vitest';
 
@@ -161,9 +162,45 @@ describe('FavorState', () => {
     it('says so when it fails for another reason', async () => {
       const { client, favor } = setup();
       favor.follow('camp');
-      client.grantError = new Error('down');
+      client.grantError = new ConnectError('down', Code.Internal);
       await favor.grant('pens', 'Pensantus');
       expect(favor.note()?.text).toBe(FAVOR_GRANT_FAILED);
+    });
+
+    it('lets the read decide after a lost answer: the name has it', async () => {
+      const { client, favor } = setup();
+      favor.follow('camp');
+      await vi.waitFor(() => expect(client.reads).toHaveLength(1));
+      client.grantError = new ConnectError('down', Code.Unavailable);
+      client.holders = [pens];
+      await favor.grant('pens', 'Pensantus');
+      expect(favor.note()).toEqual({
+        characterId: 'pens',
+        text: 'Pensantus já tem Inspiração.',
+        refused: false,
+      });
+    });
+
+    it('lets the read decide after a lost answer: the name does not have it', async () => {
+      const { client, favor } = setup();
+      favor.follow('camp');
+      client.grantError = new ConnectError('down', Code.Unavailable);
+      await favor.grant('pens', 'Pensantus');
+      expect(favor.note()?.text).toBe(FAVOR_GRANT_FAILED);
+    });
+
+    it('claims nothing when the read after a lost answer fails too', async () => {
+      const { client, favor } = setup();
+      favor.follow('camp');
+      await vi.waitFor(() => expect(client.reads).toHaveLength(1));
+      client.grantError = new ConnectError('down', Code.Unavailable);
+      client.holders = failedRead;
+      await favor.grant('pens', 'Pensantus');
+      expect(favor.note()).toEqual({
+        characterId: 'pens',
+        text: 'Não deu para saber se a Inspiração foi dada. Tente de novo.',
+        refused: true,
+      });
     });
 
     it('says "Só numa sessão aberta." and sends nothing when no session is followed', async () => {

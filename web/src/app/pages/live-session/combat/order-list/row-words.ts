@@ -10,6 +10,7 @@ import { combatPool, ownPool } from '../../../../core/combat/form-pool';
 import { article } from '../../../../core/format/article';
 import { joinDots } from '../../../../core/format/text';
 import type { CombatantInfo } from '../combat-info';
+import { SURPRISED_MARK } from '../../../../core/combat/surprise';
 import {
   armorClassText,
   shieldShownBonus,
@@ -75,6 +76,20 @@ export function compactLine(
   return joinDots(
     [init === null ? '' : `Inic. ${init}`, rowDetail(c, encounter, info, shielded)].filter(Boolean),
   );
+}
+
+/** The line under the name of a closed row: one that waits for its initiative says `waitingDetail`; "Surpreso" comes first. */
+export function closedLine(
+  c: Combatant,
+  encounter: Encounter,
+  info: CombatantInfo | undefined,
+  shown: { readonly waits: boolean; readonly shielded: boolean; readonly inGroup: boolean },
+  surprised: boolean,
+): string {
+  const line = shown.waits
+    ? waitingDetail(c, encounter, rowState(c))
+    : compactLine(c, encounter, info, shown.shielded, shown.inGroup);
+  return joinDots([surprised ? SURPRISED_MARK : '', line].filter(Boolean));
 }
 
 /** The class and the armor class of a row, without the kind label of an NPC or its challenge rating (the opened row says it). */

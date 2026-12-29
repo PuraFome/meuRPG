@@ -24,14 +24,18 @@
     }
     <li class="tile" [class.tile--used]="command() && spent()">
       <span class="tile__name">Movimento</span>
-      <span class="tile__num">{{ moveLeft() }} <small>de {{ moveTotal() }}</small></span>
+      @if (surprised()) {
+        <span class="tile__word">Indisponível</span>
+      } @else {
+        <span class="tile__num">{{ moveLeft() }} <small>de {{ moveTotal() }}</small></span>
+      }
       @if (flies()) {
         <span class="tile__sub">voo</span>
       }
     </li>
   </ul>
-  @if (why()) {
-    <p class="why" [id]="costId() || null"><mat-icon aria-hidden="true">{{ whyIcon() }}</mat-icon>{{ why() }}</p>
+  @if (note()) {
+    <p class="why" [id]="moveHint()"><mat-icon aria-hidden="true">{{ noteIcon() }}</mat-icon>{{ note() }}</p>
   }
 
   <div class="mr-live" role="status">
@@ -108,6 +112,10 @@
     }
   }
 
+  @if (!options()) {
+    <p class="note" role="status">{{ unread() ? 'Não deu para ler as opções.' : 'Lendo os ataques…' }}</p>
+  }
+
   @for (a of texts(); track a.action?.key) {
     <app-action-row
       class="atk text"
@@ -133,7 +141,7 @@
     [disabled]="busy() || off() || spent()"
     disabledInteractive
     [attr.aria-label]="moveLabel()"
-    [attr.aria-describedby]="costId() || null"
+    [attr.aria-describedby]="moveHint()"
     (click)="move.emit()"
   >
     <mat-icon aria-hidden="true">directions_run</mat-icon>{{ moveLabel() }}

@@ -26,7 +26,7 @@ describe('takeOutErrorMessage', () => {
         id === 'z' ? 'Zumbi 1' : undefined,
       ),
     ).toBe(
-      'Não dá para desfazer: os pontos de vida de Zumbi 1 mudaram depois dessa ação, e desfazer apagaria essa mudança. Nada foi desfeito. Corrija os PV à mão.',
+      'Não dá para desfazer: algo mudou em Zumbi 1 depois dessa ação (os pontos de vida, ou um ajuste seu), e desfazer apagaria essa mudança. Nada foi desfeito. Corrija os PV à mão.',
     );
     expect(takeOutErrorMessage(blocked(EncounterBlockedReason.DAMAGE_RESOLVED))).toContain(
       'Nada mudou.',

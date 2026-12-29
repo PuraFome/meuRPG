@@ -90,7 +90,7 @@ func (s *Service) ConcentrationCreatures(ctx context.Context, tx pgx.Tx, campaig
 // SummonCreatures implements play.CombatRoster: it records a casting. A new
 // familiar replaces the old one (the SRD allows one at a time), which is
 // dismissed with the reason "replaced". The creatures start at full hit points.
-// Blocked with CREATURE_LIMIT when the character would keep more than 40.
+// Blocked: CREATURE_LIMIT over 40 creatures kept, SUMMON_LIVE_LIMIT over max_live.
 func (s *Service) SummonCreatures(ctx context.Context, tx pgx.Tx, sm link.Summon) (link.SummonResult, error) {
 	q := s.queries.WithTx(tx)
 	var res link.SummonResult
@@ -221,7 +221,7 @@ func checkSummonLive(ctx context.Context, q *charactersdb.Queries, sm link.Summo
 		return wrap("count the creatures of the spell", err)
 	}
 	if len(live)+len(sm.Creatures) > sm.MaxLive {
-		return errBlocked(charactersv1.CharacterBlockedReason_CHARACTER_BLOCKED_REASON_CREATURE_LIMIT, sm.CharacterID)
+		return errBlocked(charactersv1.CharacterBlockedReason_CHARACTER_BLOCKED_REASON_SUMMON_LIVE_LIMIT, sm.CharacterID)
 	}
 	return nil
 }

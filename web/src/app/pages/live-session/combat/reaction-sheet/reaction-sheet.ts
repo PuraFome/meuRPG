@@ -44,7 +44,6 @@ import { ResourceClient } from '../../../../core/resources/resources-client';
 import { FavorSpendBox } from '../../../../shared/favor-spend/favor-spend';
 import { HeldRollPrompt } from '../../../../shared/held-roll-prompt/held-roll-prompt';
 import { SlotPicker } from '../../../../shared/slot-picker/slot-picker';
-import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
 import { ExtraDice } from '../../effects/extra-dice/extra-dice';
 import { rollDiceFor } from '../../../../core/effects/roll-die';
 import { RollDieOffer } from '../../../../shared/roll-die-offer/roll-die-offer';
@@ -68,6 +67,7 @@ import {
   slotRowsOf,
   throwBackCard,
 } from './reaction-sheet-view';
+import { FightSheets } from '../../../../shared/sheet/fight-sheets';
 
 // The data and the result live in their own file; the page imports them from here.
 export type { ReactionSheetData, ReactionSheetResult } from './reaction-sheet-data';
@@ -145,7 +145,7 @@ export class ReactionSheet {
     data: this.data,
     api: inject(CombatClient),
     resources: () => this.lazyInjector.get(ResourceClient),
-    animator: inject(RollAnimator),
+    animator: inject(FightSheets).rollDice(),
     close: (result) => this.sheet.close(result),
     asked: () => this.asked(),
     chosen: () => this.chosen(),

@@ -50,19 +50,27 @@ describe('LayOnHandsSheet (PM-07c 9 and 9b)', () => {
   const useLayOnHands = vi.fn();
   const close = vi.fn();
 
-  function render(over: { used?: number; targets?: ReturnType<typeof target>[] } = {}) {
+  function render(
+    over: {
+      used?: number;
+      targets?: ReturnType<typeof target>[];
+      vitals?: LayOnHandsSheetData['vitals'];
+    } = {},
+  ) {
     const state = new CombatState();
     state.apply(encounter());
     const data: LayOnHandsSheetData = {
       campaignId: 'camp',
       encounterId: 'enc',
       actorId: 'tavo',
-      targets: over.targets ?? [
-        target('brisa', 'Brisa', { feet: 5 }),
-        target('salvia', 'Sálvia', { feet: 15, far: true }),
-        target('tavo', 'Tavo', { feet: 0 }),
-      ],
-      vitals: signal(pensantusVitals({ resources: pool(over.used ?? 8) })),
+      reading: () => '',
+      targets: () =>
+        over.targets ?? [
+          target('brisa', 'Brisa', { feet: 5 }),
+          target('salvia', 'Sálvia', { feet: 15, far: true }),
+          target('tavo', 'Tavo', { feet: 0 }),
+        ],
+      vitals: over.vitals ?? signal(pensantusVitals({ resources: pool(over.used ?? 8) })),
       state,
     };
     TestBed.resetTestingModule();
@@ -95,7 +103,11 @@ describe('LayOnHandsSheet (PM-07c 9 and 9b)', () => {
       (el.querySelector(`button[aria-label="${label}"]`) as HTMLButtonElement).click();
       fixture.detectChanges();
     };
-    return { fixture, el, settle, button, choose, radio, step, state };
+    const click = (b: HTMLElement) => {
+      b.click();
+      fixture.detectChanges();
+    };
+    return { fixture, el, settle, button, click, choose, radio, step, state };
   }
 
   beforeEach(() => {
@@ -122,13 +134,13 @@ describe('LayOnHandsSheet (PM-07c 9 and 9b)', () => {
 
   it('shows the sentence of the heal and moves it with the stepper', () => {
     const { el, step } = render();
-    expect(flat(el.querySelector('p[role=status]'))).toBe(
+    expect(flat(el.querySelector('p.what[role=status]'))).toBe(
       'Brisa recupera até 5 PV (não passa do máximo). Gasta 5: restam 12 de 25.',
     );
     step('Mais um ponto');
     step('Mais um ponto');
     step('Mais um ponto');
-    expect(flat(el.querySelector('p[role=status]'))).toContain('Gasta 8: restam 9 de 25.');
+    expect(flat(el.querySelector('p.what[role=status]'))).toContain('Gasta 8: restam 9 de 25.');
     expect(flat(el.querySelector('footer, .frame__foot'))).toContain('Curar 8 PV em Brisa');
   });
 
@@ -176,7 +188,7 @@ describe('LayOnHandsSheet (PM-07c 9 and 9b)', () => {
     const { el, button, choose, settle } = render();
     choose('Neutralizar um veneno');
     expect(el.querySelector('.step')).toBeNull();
-    expect(flat(el.querySelector('p[role=status]'))).toContain(
+    expect(flat(el.querySelector('p.what[role=status]'))).toContain(
       'Gasta 5 da reserva (cada doença ou veneno custa 5, separados).',
     );
     button('Neutralizar o veneno de Brisa').click();
@@ -258,6 +270,22 @@ describe('LayOnHandsSheet (PM-07c 9 and 9b)', () => {
     const keys = useLayOnHands.mock.calls.map((c) => c[5] as string);
     expect(keys[0]).toBe(keys[1]);
     expect(keys[2]).not.toBe(keys[0]);
+  });
+
+  it('holds the pool of a touch whose answer was lost, and sends the same request again', async () => {
+    useLayOnHands.mockRejectedValue(new ConnectError('down', Code.Unavailable));
+    const vitals = signal(pensantusVitals({ resources: pool(17) }));
+    const { button, click, settle, fixture } = render({ vitals });
+    click(button('Curar 5 PV em Brisa'));
+    await settle();
+    // The touch was made: 3 points are left in the vitals.
+    vitals.set(pensantusVitals({ resources: pool(22) }));
+    fixture.detectChanges();
+    click(button('Curar'));
+    await settle();
+    expect(flat(button('Curar'))).toContain('Curar 5 PV em Brisa');
+    expect(useLayOnHands.mock.calls).toHaveLength(2);
+    expect(useLayOnHands.mock.calls[1]).toEqual(useLayOnHands.mock.calls[0]);
   });
 
   it('says the pool is empty and asks for nothing when no points are left', () => {

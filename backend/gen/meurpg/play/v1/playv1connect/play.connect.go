@@ -1099,6 +1099,8 @@ type PlayServiceClient interface {
 	//   - `failed_precondition`: no open session (GameSessionBlocked,
 	//     NO_OPEN_SESSION); EncounterBlocked: SUMMON_CHOICE_INVALID,
 	//     NO_SLOT, SUMMON_IN_COMBAT.
+	//   - `failed_precondition` (CharacterBlocked): CREATURE_LIMIT and
+	//     SUMMON_LIVE_LIMIT. Nothing is spent and nothing is made.
 	CastSummon(context.Context, *connect.Request[v1.CastSummonRequest]) (*connect.Response[v1.CastSummonResponse], error)
 	// AssumeWildShape turns a druid into a beast (MR-037, D7): during an
 	// open session, in a combat or out of it. It spends one use of the Forma
@@ -2691,6 +2693,8 @@ type PlayServiceHandler interface {
 	//   - `failed_precondition`: no open session (GameSessionBlocked,
 	//     NO_OPEN_SESSION); EncounterBlocked: SUMMON_CHOICE_INVALID,
 	//     NO_SLOT, SUMMON_IN_COMBAT.
+	//   - `failed_precondition` (CharacterBlocked): CREATURE_LIMIT and
+	//     SUMMON_LIVE_LIMIT. Nothing is spent and nothing is made.
 	CastSummon(context.Context, *connect.Request[v1.CastSummonRequest]) (*connect.Response[v1.CastSummonResponse], error)
 	// AssumeWildShape turns a druid into a beast (MR-037, D7): during an
 	// open session, in a combat or out of it. It spends one use of the Forma

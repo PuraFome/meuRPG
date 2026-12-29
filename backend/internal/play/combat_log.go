@@ -93,7 +93,7 @@ type logEntry struct {
 	noMap bool
 	// masterOnly is a line only the master gets, whatever the combatants.
 	masterOnly bool
-	// askedSave is the line of a concentration save the master asked, the one reaction line he can undo.
+	// askedSave is the line of a concentration save the master asked.
 	askedSave bool
 	// gear is the swap of a GEAR_SWAPPED line: its payload is its own type (equip_event.go).
 	gear gearSwapEvent
@@ -188,8 +188,8 @@ func (snap *logSnapshot) read(ctx context.Context, q *playdb.Queries, m authz.Me
 		return fmt.Errorf("list the combatants: %w", err)
 	}
 	if m.Role == authz.RoleMaster {
-		if snap.recent, err = q.ListRecentSessionEvents(ctx, playdb.ListRecentSessionEventsParams{GameSessionID: session.ID, Limit: recentEvents}); err != nil {
-			return fmt.Errorf("read the latest events: %w", err)
+		if snap.recent, err = standingEvents(ctx, q, session.ID); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -235,6 +235,10 @@ func (s *Service) ListCombatLog(
 		if last, ok := lastAction(snap.recent, snap.enc.ID); ok {
 			lastID = last.ID
 			res.UndoableEventId = last.ID
+			// An event with no line of its own, as a question let pass, is offered on the newest one.
+			if n := len(entries); n > 0 && !slices.ContainsFunc(entries, func(e *logEntry) bool { return e.undoes(last.ID) }) {
+				entries[n-1].undoIDs = append(entries[n-1].undoIDs, last.ID)
+			}
 		}
 	}
 
@@ -1095,7 +1099,8 @@ func (b *logBuilder) reactionAnswered(e playdb.ListEncounterEventsRow, entry *lo
 	// One line for each reaction used (PM-04c, 10); a "Deixar passar" and the
 	// master's one-tap check are no line.
 	re := entry.ev.Reaction
-	if re == nil || re.Kind == string(reaction.MasterCheck) || re.Kind == string(reaction.LegendaryResistance) || (!re.Used && e.Kind == eventReactionAnswered) {
+	if re == nil || re.Kind == string(reaction.MasterCheck) || re.Kind == string(reaction.LegendaryResistance) || (!re.Used && e.Kind == eventReactionAnswered) ||
+		(re.Kind == string(reaction.HellishRebukeKind) && re.SaveDC == 0) { // a Rebuke whose save waits
 		return false
 	}
 	entry.kind = playv1.CombatLogKind_COMBAT_LOG_KIND_REACTION_WINDOW
@@ -1188,8 +1193,8 @@ func (e *logEntry) landApplied(ev actionEvent) {
 	}
 }
 
-// reactionView is view for a reaction's line. The line of a save the master asked is the one with an undo (lastID is empty
-// for a player), and while the save waits it is the master's alone.
+// reactionView is view for a reaction's line. A line has the undo when it stands for the last event (lastID is empty
+// for a player), and while an asked save waits it is the master's alone.
 func (e *logEntry) reactionView(ctx context.Context, v combatViewer, byID map[string]playdb.Combatant, names *keyNames, lastID string) (*playv1.CombatLogEntry, bool) {
 	if !v.gets(e.masterOnly) {
 		return nil, false
@@ -1197,9 +1202,8 @@ func (e *logEntry) reactionView(ctx context.Context, v combatViewer, byID map[st
 	out, ok := e.reactionEntry(ctx, v, byID, names)
 	if ok {
 		out.Fell = e.fellRead(v, byID)
-	}
-	if ok && e.askedSave {
-		out.Undoable, out.Hidden = slices.Contains(e.hosts, lastID), out.Hidden || e.masterOnly
+		out.Undoable = e.undoes(lastID)
+		out.Hidden = out.Hidden || e.masterOnly
 	}
 	return out, ok
 }
@@ -2090,14 +2094,6 @@ func (e *logEntry) damageApplied(d *playv1.CombatLogDamage, master, targetsOwn, 
 	if dc := ap.ConcentrationDC; dc > 0 && showDC {
 		d.ConcentrationDc = &dc
 	}
-}
-
-// absorbedAtZero is how much of an applied damage the temporary hit points of a character already at 0 took.
-func (ev actionEvent) absorbedAtZero() int32 {
-	if ev.Before == nil || ev.After == nil || ev.Before.HP > 0 || ev.Before.Shape != nil {
-		return 0
-	}
-	return ev.Before.Temp - ev.After.Temp
 }
 
 // trapEntry is the firing as the viewer gets it: everyone gets the trap (it is

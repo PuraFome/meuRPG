@@ -159,18 +159,17 @@ func TestWebStopsAPlayersWalkOnItsFirstSquare(t *testing.T) {
 	})
 }
 
-// A non-player's save is rolled at once, in the change that moved it into the web: that move is not one the app undoes.
-func TestAWalkThatAWebCaughtANonPlayerOnIsNotUndone(t *testing.T) {
+// A non-player's save is rolled at once, in the change that moved it into the web: the undo of the move takes both back.
+func TestUndoOfAWalkThatAWebCaughtANonPlayerOn(t *testing.T) {
 	t.Parallel()
 	c, e := webWalkCave(t)
 	c.thinWeb(t)
 	c.passTo(t, e, "Goblin")
-	c.h.roller.queue(1)
-	c.mustMove(t, c.master, "Goblin", 15, 7)
-	c.wantWebbed(t, "Goblin", true)
-	if got := c.log(t, c.master, c.get(t, c.master)).GetUndoableEventId(); got != "" {
-		t.Errorf("the undoable event = %q, want none", got)
-	}
+	c.wantCaughtBack(t, "a walk into a web", func() {
+		c.h.roller.queue(1)
+		c.mustMove(t, c.master, "Goblin", 15, 7)
+		c.wantWebbed(t, "Goblin", true)
+	})
 }
 
 // A readied move is a walk: it stops on the web too.

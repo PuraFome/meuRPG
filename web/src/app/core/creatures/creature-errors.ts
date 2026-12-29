@@ -8,6 +8,7 @@ import {
   EncounterBlockedReason,
   EncounterBlockedSchema,
 } from '../../../gen/meurpg/play/v1/combat_pb';
+import { SUMMON_LIVE_LIMIT_TEXT } from '../characters/character-errors';
 import { sessionClosed } from '../combat/combat-errors';
 import { circleLabel } from '../combat/combat-grid';
 import { describeConnectError } from '../connect/connect-errors';
@@ -51,9 +52,9 @@ const SUMMON_REFUSALS: ReadonlyMap<EncounterBlockedReason, string> = new Map([
 /**
  * The Portuguese message for a failed call of the creatures (MR-037): what
  * happened and how to fix it, by code and by typed detail, never by the
- * message. `CastSummon`'s refusals come as an `EncounterBlocked` or a
- * `GameSessionBlocked`; `GiveCreature` and the correction as a
- * `CharacterBlocked`.
+ * message. `CastSummon`'s refusals come as an `EncounterBlocked`, a
+ * `GameSessionBlocked` or a `CharacterBlocked` (the character can't have more
+ * creatures); `GiveCreature` and the correction as a `CharacterBlocked`.
  */
 export function creatureErrorMessage(err: unknown, action: CreatureAction): string {
   const connectErr = ConnectError.from(err, Code.Unavailable);
@@ -77,6 +78,9 @@ export function creatureErrorMessage(err: unknown, action: CreatureAction): stri
     if (reason === CharacterBlockedReason.CREATURE_LIMIT) {
       return 'O personagem já tem 40 criaturas. Dispense uma antes.';
     }
+    if (reason === CharacterBlockedReason.SUMMON_LIVE_LIMIT) {
+      return SUMMON_LIVE_LIMIT_TEXT;
+    }
     if (reason === CharacterBlockedReason.CREATURE_IN_COMBAT) {
       return 'A criatura está num combate. Corrija os PV dela pela tela do combate.';
     }
@@ -94,6 +98,11 @@ export function creatureErrorMessage(err: unknown, action: CreatureAction): stri
     [Code.Aborted]: 'Algo mudou enquanto você agia. Tente de novo.',
     [Code.Unavailable]: `Não deu para ${WHAT[action]}: o servidor não respondeu. Tente de novo.`,
   });
+}
+
+/** Whether the character itself refused (a `CharacterBlocked`): the words are the creatures', in a fight too. */
+export function characterRefused(err: unknown): boolean {
+  return ConnectError.from(err, Code.Unavailable).findDetails(CharacterBlockedSchema).length > 0;
 }
 
 /** Whether a list read failed because the viewer may not see the creatures (RN-20: another player's). */

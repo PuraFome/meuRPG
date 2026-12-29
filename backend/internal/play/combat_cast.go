@@ -258,8 +258,6 @@ type castFlow struct {
 	// landing is the square a teleport puts the caster on (checkTeleport); nil for any other cast.
 	landing      *grid.Square
 	landing.Miss // the cast is spent and does nothing else
-	// landed is the caster on the landing square once the teleport is written.
-	landed *playdb.Combatant
 	// resist is the savepoint of a cast that a creature's Legendary Resistance may hold; nil for any other.
 	resist *resistScope
 	// quiet are the targets whose failed save waits quietly, and quietHits the hits kept for it (combat_quiet_save.go).

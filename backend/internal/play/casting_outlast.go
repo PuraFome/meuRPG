@@ -51,23 +51,15 @@ func (s *Service) concentrationHolders(ctx context.Context, c *combatTx) ([]ling
 // is the combatant's ID and the spell's), the undone ones left out. With no spell, the entry is the round a combatant
 // came into the running fight.
 func combatConcentrationCasts(ctx context.Context, c *combatTx) (map[[2]string]lingering.Cast, error) {
-	events, err := c.q.ListEncounterEvents(ctx, playdb.ListEncounterEventsParams{EncounterID: &c.enc.ID, Limit: logEventLimit})
+	events, err := liveEvents(ctx, c)
 	if err != nil {
-		return nil, fmt.Errorf("list the combat's events: %w", err)
+		return nil, err
 	}
-	out, undone := map[[2]string]lingering.Cast{}, map[string]bool{}
-	for _, e := range events { // newest first
-		if e.Kind == eventActionUndone {
-			markUndone(undone, e.Payload)
+	out := map[[2]string]lingering.Cast{}
+	for _, e := range events {
+		if e.kind == eventSpellCast || e.kind == eventCreatureSummoned || e.kind == eventCombatantsAdded {
+			noteConcentration(out, e.kind, e.ev)
 		}
-		if undone[e.ID] || (e.Kind != eventSpellCast && e.Kind != eventCreatureSummoned && e.Kind != eventCombatantsAdded) {
-			continue
-		}
-		ev, err := readEvent(e.Payload)
-		if err != nil {
-			return nil, err
-		}
-		noteConcentration(out, e.Kind, ev)
 	}
 	return out, nil
 }

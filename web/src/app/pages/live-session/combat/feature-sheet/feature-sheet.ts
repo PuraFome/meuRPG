@@ -9,7 +9,7 @@ import { effectivePreference } from '../../../../core/campaigns/dice-labels';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { type DamageDie } from '../../../../core/combat/combat-client-types';
 import { rollFormula } from '../../../../core/combat/combat-dice';
-import { RollAnimator, showOfDice } from '../../../../shared/roll-overlay/roll-animator';
+import { showOfDice } from '../../../../shared/roll-overlay/roll-animator';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
@@ -18,6 +18,7 @@ import { injectSheet } from '../../../../shared/sheet/sheet-host';
 import { combatSubject, RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { pastRulesArgs } from '../../../../core/combat/combat-client-turn';
+import { FightSheets } from '../../../../shared/sheet/fight-sheets';
 
 /** What the page hands the feature sheet. */
 export interface FeatureSheetData {
@@ -111,7 +112,7 @@ export interface FeatureSheetData {
 })
 export class FeatureSheet {
   private readonly api = inject(CombatClient);
-  private readonly animator = inject(RollAnimator);
+  private readonly animator = inject(FightSheets).rollDice();
   private readonly sheet = injectSheet<FeatureSheetData, boolean>();
   protected readonly data = this.sheet.data;
   protected readonly inSheet = this.sheet.inSheet;

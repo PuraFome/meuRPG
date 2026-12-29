@@ -11,6 +11,7 @@ import { awaitsRoll, featureNote } from '../../../core/combat/combat-derived';
 import { sheetDamages } from '../../../core/combat/owed-damage';
 import { goneAttacker } from './attack-sheet/attack-sheet-data';
 import { CombatSheets } from './combat-sheets';
+import type { CombatSheetsContext } from './combat-sheets-context';
 import { pressedButton, revealMap } from './target-mode/reveal-map';
 import { TargetFlow } from './target-mode/target-flow';
 import { TargetMode } from './target-mode/target-mode';
@@ -42,7 +43,7 @@ import { actionName, takeWarned } from './combat-take';
 export abstract class CombatViewPartsDirective extends CombatViewActingDirective {
   // Declared by the items directive, which opens what it gives.
   /** Every sheet and dialog the screen opens (`CombatSheets`). */
-  protected readonly sheets = new CombatSheets({
+  private readonly sheetsContext: CombatSheetsContext = {
     dialog: this.dialog,
     bottomSheet: this.bottomSheet,
     api: this.api,
@@ -59,6 +60,8 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
     preference: () => this.dicePreference(),
     options: () => this.options(),
     creatureOptions: () => this.creatureOptions.data(),
+    optionsSettling: (creature) =>
+      creature ? this.creatureOptions.settling() : this.turn.settling(),
     vitals: () => this.vitals(),
     ownVitals: this.ownVitals,
     casterClasses: () => this.casterClasses(),
@@ -76,7 +79,8 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
     calls: this.calls,
     note: (text) => this.actionNote.set(text),
     target: () => this.targeting,
-  });
+  };
+  protected readonly sheets = new CombatSheets(this.sheetsContext);
   /** The player's choice of a target on the map for an attack, a spell or a grapple (C7-04, C7-05); the sheets open with it named. */
   protected readonly targeting = new TargetFlow(
     new TargetMode((run) => afterNextRender(run, { injector: this.injector })),
@@ -165,6 +169,7 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
     encounter: this.encounter,
     own: this.own,
     options: this.options,
+    reads: this.sheetsContext,
     state: () => this.state(),
     diceMode: () => this.diceMode(),
     preference: () => this.dicePreference(),
@@ -276,11 +281,10 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
   /** A standard action of one of the player's creatures: "Ajudar" and "Esconder" open the same sheets as the character's,
    * for the creature (a familiar's Help is the classic one, SRD 5.1 Find Familiar); the others spend its action. */
   protected creatureAction(id: string, key: string): void {
-    const options = this.creatureOptions.data().get(id) ?? null;
     if (key === 'standard:help') {
-      this.contest.openHelpFor(id, options);
+      this.contest.openHelpFor(id, true);
     } else if (key === 'standard:hide') {
-      this.contest.openHideFor(id, key, options);
+      this.contest.openHideFor(id, key, true);
     } else {
       void this.takeActionFor(id, key);
     }

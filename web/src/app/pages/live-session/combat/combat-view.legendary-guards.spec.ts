@@ -110,7 +110,10 @@ describe('Legendary offers: one answer at a time', () => {
     });
 
     it('lets the row be tapped again when the sheet could not be opened', async () => {
-      const { fixture, el, callsOf } = mount(() => Promise.reject(new Error('down')));
+      const turn = { attackTargets: [], spellTargets: [], pendingDamages: [], resourceTargets: [] };
+      const { fixture, el, callsOf } = mount((_campaign, _encounter, id) =>
+        id === 'd' ? Promise.reject(new Error('down')) : Promise.resolve(turn),
+      );
       await settle(fixture);
       rowButton(el, 0, 'Atacar').click();
       await settle(fixture);

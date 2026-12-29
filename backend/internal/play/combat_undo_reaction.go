@@ -43,6 +43,39 @@ func (u *undoer) reactionUsed(ctx context.Context, ev actionEvent) error {
 	return u.hitsWaitAgain(ctx, ev)
 }
 
+// rebukeBack takes back one step of a used Hellish Rebuke. The event of the save has the fire's damage, which goes with
+// what it did; the event of the cast gives back what it paid. The cast alone leaves the window at its first question.
+func (u *undoer) rebukeBack(ctx context.Context, ev actionEvent) error {
+	who, ok := u.find(ev.Actor)
+	if !ok {
+		return nil
+	}
+	fire := actionEvent{Pending: ev.Pending, Target: ev.Target, Applied: ev.Applied, Before: ev.Before}
+	ev.Pending, ev.ACBonusBefore = "", who.AcBonus // no hit waits for this reaction, and a Shield in force stays
+	if err := u.reactionUsed(ctx, ev); err != nil {
+		return err
+	}
+	if fire.Pending != "" {
+		if err := u.damageRolled(ctx, fire); err != nil {
+			return err
+		}
+		if err := u.c.q.DeletePendingDamage(ctx, fire.Pending); err != nil {
+			return fmt.Errorf("take the fire's damage away: %w", err)
+		}
+		return nil
+	}
+	w, err := u.c.q.GetReactionWindowForUpdate(ctx, playdb.GetReactionWindowForUpdateParams{EncounterID: u.c.enc.ID, ID: ev.Reaction.Window})
+	if err != nil {
+		return fmt.Errorf("find the reaction window: %w", err)
+	}
+	t := windowTriggerOf(w)
+	t.CastLevel, t.Racial, t.Dice, t.ByMaster = 0, false, 0, false
+	if _, err := u.c.q.SetReactionWindowStep(ctx, playdb.SetReactionWindowStepParams{ID: w.ID, Step: 1, Trigger: mustJSON(t)}); err != nil {
+		return fmt.Errorf("ask the first question again: %w", err)
+	}
+	return nil
+}
+
 // fallCutsBack puts back the points Slow Fall took off a fall, and the status the damage had (a fall that
 // waited for a window waits for it again).
 func (u *undoer) fallCutsBack(ctx context.Context, ev actionEvent) error {
@@ -58,6 +91,18 @@ func (u *undoer) fallCutsBack(ctx context.Context, ev actionEvent) error {
 		}
 	}
 	return nil
+}
+
+// concentrationSaved: the save waits for its answer again, and what its roll spent comes back.
+func (u *undoer) concentrationSaved(ctx context.Context, ev actionEvent) error {
+	who, ok := u.find(ev.Actor)
+	if !ok {
+		return nil
+	}
+	if err := u.s.reopenWindowOf(ctx, u.c, ev); err != nil {
+		return err
+	}
+	return u.rollPaidBack(ctx, who, ev)
 }
 
 // reactionSpentBack gives back the slot and the maneuver uses the reaction spent.

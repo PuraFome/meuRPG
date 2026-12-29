@@ -118,18 +118,13 @@ function heldOthers(options: TurnOptions): readonly ActionOption[] {
 }
 
 /**
- * Whether Mover is off for lack of speed, and how far the sheet says it goes. The walking speed is not the readier's speed: the
- * server holds the most of the speeds on any surface (`readyMoveFt`), so a swimmer or a flier with 0 to walk can ready a move. Only
- * what the turn options say blocks it (a grapple, a movement of 0); with no movement in them nothing is derived and the server
- * refuses. The distance is written only when it is the walking speed (a Dash or another surface changes it: "até o seu deslocamento").
+ * How far the sheet says a readied move goes. The walking speed is not the readier's speed: the server holds the most of the
+ * speeds on any surface (`readyMoveFt`), so a swimmer or a flier with 0 to walk can ready a move, and only the server refuses one.
+ * The distance is written only when it is the walking speed (a Dash or another surface changes it: "até o seu deslocamento").
  */
-export function readySpeed(
-  walkFt: number,
-  res: GetTurnOptionsResponse,
-): { readonly noSpeed: boolean; readonly speedFt: number } {
+export function readySpeed(walkFt: number, res: GetTurnOptionsResponse): number {
   const best = res.options?.economy?.movement?.speedFt;
-  const noSpeed = res.contestState?.grappled === true || best === 0;
-  return { noSpeed, speedFt: best === undefined || best === walkFt ? walkFt : 0 };
+  return best === undefined || best === walkFt ? walkFt : 0;
 }
 
 /** The kind buttons, in the board's order: "Magia" only for a combatant with spells; "Mover" only on a map, where the window moves the token (#856). */
@@ -283,6 +278,14 @@ export function readyOtherRows(options: TurnOptions): readonly ReadyRow[] {
     slots: [],
     spell: false,
   }));
+}
+
+/** What the Ready sheet says when the pick it had goes: with the reason its card still writes, or asking for another. */
+export function readyGoneText(why: string): string {
+  const gone = 'O que você escolheu não pode mais ser preparado';
+  return why
+    ? `${gone}: ${why.charAt(0).toLowerCase()}${why.slice(1).replace(/\.$/, '')}.`
+    : `${gone}. Escolha de novo.`;
 }
 
 /** The trigger as the field stands: how many characters it has (trimmed, as the server counts) and what the field says about it. */

@@ -58,6 +58,8 @@ export interface AttackSheetRequest {
   readonly legendary?: AttackSheetData['legendary'];
   /** The same options as they are now; `null` or absent keeps the sheet with what it opened with. */
   readonly live?: () => GetTurnOptionsResponse | null | undefined;
+  /** Why nothing is sent by those options now (they are being read again, or the turn passed), or `''`. */
+  readonly reading?: () => string;
   /** A roll of the sheet was held for a question: the page learns the hold. */
   readonly onHeld: (holdId: string) => void;
 }
@@ -104,20 +106,27 @@ function attackFor(req: AttackSheetRequest): FoundAttack | null {
     : findAttack(req.options, req.key, req.thrown);
 }
 
-/** The Extra Attack and bonus-attack numbers: the options' own, with the defaults of a combatant that has no economy. */
+/**
+ * The Extra Attack, beam and bonus-attack counts as they stood before the attack of the sheet: the options' own, with
+ * the defaults of a combatant that has no economy. A reopened damage's attack is paid already, so it is counted back.
+ */
 function economyOf(
   options: GetTurnOptionsResponse | null | undefined,
   option: AttackOption | undefined,
   attack: Attack,
+  paid: boolean,
 ) {
-  const economy = options?.options?.economy;
+  const economy = options?.options?.economy ?? { attacksLeft: 0, attacksPerAction: 1 };
+  const back = paid ? 1 : 0;
+  const bonusLeft = option?.bonusAttacksLeft;
   return {
     bonusRule: option?.bonusRule,
-    bonusAttacksLeft: option?.bonusAttacksLeft,
-    beamsLeft: option?.beamsLeft || attack.beams,
-    // None after an attack that takes the whole action, whatever the turn had.
-    attacksLeft: option?.wholeAction ? 0 : (economy?.attacksLeft ?? 0),
-    attacksPerAction: economy?.attacksPerAction ?? 1,
+    bonusAttacksLeft: bonusLeft === undefined ? undefined : bonusLeft + back,
+    // Opened fresh, no beam left to fire is a new cast's full set.
+    beamsLeft: paid ? (option?.beamsLeft ?? 0) + back : option?.beamsLeft || attack.beams,
+    // None after an attack that takes the whole action, whatever the turn had or a paid one counts back.
+    attacksLeft: option?.wholeAction ? 0 : economy.attacksLeft + back,
+    attacksPerAction: economy.attacksPerAction,
   };
 }
 
@@ -155,12 +164,27 @@ function distancesOf(req: AttackSheetRequest): NonNullable<AttackSheetData['dist
     : (req.options?.attackTargets.find((t) => t.attackKey === req.key)?.distances ?? []);
 }
 
-/** The attack's list in the live options, for a sheet that asks how far. */
-function liveOf(req: AttackSheetRequest): Pick<AttackSheetData, 'live'> {
-  const { live, key } = req;
-  return live && distancesOf(req).length > 0
-    ? { live: () => live()?.attackTargets.find((t) => t.attackKey === key) }
-    : {};
+/** The attack's list and counts in the live options. The throw back and an opportunity offer have their own. */
+function liveOf(req: AttackSheetRequest): Pick<AttackSheetData, 'live' | 'reading'> {
+  const { live, reading, key } = req;
+  if (!live || req.thrown) {
+    return {};
+  }
+  return {
+    live: () => {
+      const options = live();
+      const list = options?.attackTargets.find((t) => t.attackKey === key);
+      const found = findAttack(options, key, undefined);
+      return list && found
+        ? {
+            targets: list.targets,
+            distances: list.distances,
+            ...economyOf(options, found.option, found.attack, !!req.resume),
+          }
+        : null;
+    },
+    reading,
+  };
 }
 
 /** The attack of the chain's familiar is one its warlock gives up: the one place that reads it from the creature. */
@@ -210,7 +234,7 @@ export function attackSheetData(req: AttackSheetRequest): AttackSheetData | null
     ...(req.catchWindowId ? { catchWindowId: req.catchWindowId } : {}),
     ...(req.useExtraAction ? { useExtraAction: req.useExtraAction } : {}),
     ...(req.legendary ? { legendary: req.legendary } : {}),
-    ...economyOf(req.options, found.option, found.attack),
+    ...economyOf(req.options, found.option, found.attack, !!req.resume),
     maneuverDice: maneuverDiceOf(
       req.options,
       found.attack,

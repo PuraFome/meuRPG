@@ -195,9 +195,10 @@ internal/play/combat_protection.go (*Service).answerProtection flag 3
 internal/play/combat_protection.go (modeResult).protectionMode flag 1
 internal/play/combat_reaction_answers.go (*Service).answerCuttingWords flag 3
 internal/play/combat_reaction_answers.go (*Service).answerDeflect flag 5
+internal/play/combat_reaction_answers.go (*Service).answerHellishRebuke flag 1
 internal/play/combat_reaction_answers.go (*Service).answerHellishRebuke role 1
 internal/play/combat_reaction_answers.go (*Service).answerUncannyDodge flag 3
-internal/play/combat_reaction_answers.go (*Service).askAggressorSave flag 3
+internal/play/combat_reaction_answers.go (*Service).askAggressorSave flag 2
 internal/play/combat_reaction_answers.go (*Service).passWindow flag 3
 internal/play/combat_reaction_answers.go (*Service).resolveRebuke flag 1
 internal/play/combat_reaction_counterspell.go (*Service).answerCounterspell flag 4

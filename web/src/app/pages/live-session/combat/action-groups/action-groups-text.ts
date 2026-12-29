@@ -18,6 +18,8 @@ import type { PactSlotsVm, SlotUsageVm } from '../../../../core/play/resource-us
 export const attackLines = {
   detail: (a: Attack) => attackDetail(a),
   versatile: versatileLine,
+  /** The SRD's own text of a creature's attack, under it (English); a character's attack has none shown. */
+  rider: (a: Attack) => (a.key.includes('#') ? a.notes : ''),
 };
 
 /**
@@ -31,11 +33,6 @@ export function besideNote(a: ActionOption, theatre: boolean): string {
   return a.triggerKinds.includes(FeatureTriggerKind.ENEMY_STARTS_TURN_WITHIN)
     ? 'Sem mapa, o app só pergunta por quem está junto de você; além disso, a mesa decide.'
     : 'Sem mapa, o app não pergunta por este gatilho: a mesa decide.';
-}
-
-/** The SRD's own text of a creature's attack, under it (English); a character's attack has none shown. */
-export function riderOf(a: Attack): string {
-  return a.key.includes('#') ? a.notes : '';
 }
 
 /** The standard actions an extra action may be, by the key the server sends. */

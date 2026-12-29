@@ -50,6 +50,16 @@ describe('EndTurn', () => {
     expect(ended).toEqual([1]);
   });
 
+  it('asks in place, with the button’s own words, when no options were read and the action is used', () => {
+    const { fixture, el, ended, end } = setup({ actionUsed: true, bonusActionUsed: true });
+    fixture.componentRef.setInput('unread', true);
+    fixture.detectChanges();
+    end().click();
+    fixture.detectChanges();
+    expect(ended).toEqual([]);
+    expect(el.querySelector('#end-ask')?.textContent?.trim()).toBe('Encerrar turno?');
+  });
+
   it('is the filled button once both are used', () => {
     expect(setup({ actionUsed: true, bonusActionUsed: true }).end().classList).toContain(
       'end--filled',

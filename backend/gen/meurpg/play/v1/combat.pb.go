@@ -1054,10 +1054,11 @@ const (
 	// CastSpell, on a map with a grid: the spell lays a wall (Wall of Fire) and the cast came without `wall`.
 	// Nothing is spent.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WALL_PLACEMENT_REQUIRED EncounterBlockedReason = 125
-	// UndoLastAction: a combatant's hit points, temporary hit points, Wild Shape pool or defeat are not the
-	// ones the action left, because something else changed them after it (a rest or a level
-	// change, which leave no event). The undo would write the "before" over that change and lose it, so
-	// nothing is undone. `combatant_ids` names the combatants that changed; the numbers are never sent.
+	// UndoLastAction: the undo would write the "before" over a change made after the action, and lose
+	// it, so nothing is undone. Either a combatant's hit points, temporary hit points, Wild Shape pool or
+	// defeat are not the ones the action left (a correction, a rest or a level change), or the master
+	// corrected a character the action's stored events name (UndoLastAction). `combatant_ids`
+	// names the combatants that changed; the numbers are never sent.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_UNDO_TARGET_CHANGED EncounterBlockedReason = 126
 	// CharacterService.SetEquipped, by a player in a running combat: the body armor
 	// cannot be donned or doffed in a fight (SRD 5.1: it takes 1 to 10 minutes). Only the
@@ -4632,7 +4633,7 @@ type EncounterBlocked struct {
 	// MAP_HAS_NO_GRID: the map that needs a grid (a UUID).
 	MapId string `protobuf:"bytes,3,opt,name=map_id,json=mapId,proto3" json:"map_id,omitempty"`
 	// INITIATIVE_MISSING: the combatants that have no initiative (UUIDs).
-	// UNDO_TARGET_CHANGED: the combatants whose hit points changed since the action (UUIDs).
+	// UNDO_TARGET_CHANGED: the combatants whose hit points or state changed since the action (UUIDs).
 	// SQUARE_OCCUPIED of the master's drop of a creature bigger than a square: who is in the space (UUIDs), each once, in
 	// the order of the combat, a mount and its rider both. A player's refusal never carries it.
 	CombatantIds []string `protobuf:"bytes,4,rep,name=combatant_ids,json=combatantIds,proto3" json:"combatant_ids,omitempty"`
@@ -24577,7 +24578,8 @@ type ListCombatLogResponse struct {
 	// the combat begins.
 	Rounds []*CombatLogRound `protobuf:"bytes,1,rep,name=rounds,proto3" json:"rounds,omitempty"`
 	// The event UndoLastAction would take back now (a UUID), if any. Only the
-	// master gets it; the entry it belongs to has `undoable` set.
+	// master gets it; the entry it belongs to has `undoable` set. An event with no
+	// line of its own is offered on the newest entry.
 	UndoableEventId string `protobuf:"bytes,2,opt,name=undoable_event_id,json=undoableEventId,proto3" json:"undoable_event_id,omitempty"`
 	// The highest event number (session_events.seq) among the entries the caller reads (the master's: among all the combat's events):
 	// the app sends it back as since_seq. It does not move on a write the caller may not see. It is unrelated to

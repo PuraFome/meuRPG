@@ -48,6 +48,7 @@ import { TableMark } from '../../../../shared/table-mark/table-mark';
 import { ActionRow } from '../action-groups/action-row';
 import { PartState } from '../joint-turn/part-state';
 import { BesideNote } from '../theatre/beside-note';
+import { SURPRISED_UNAVAILABLE } from '../../../../core/combat/surprise';
 
 /**
  * One creature of the player on the page of its turn (MR-037, E9-12 states 3 and 6): the picture, the name, its
@@ -86,6 +87,8 @@ export class CreatureBlock {
   readonly creature = input.required<Combatant>();
   /** Its options (`GetTurnOptions`); `null` until they are read. */
   readonly options = input<GetTurnOptionsResponse | null>(null);
+  /** They could not be read (`CreatureOptionsState.unread`). */
+  readonly unread = input(false);
   /** It may act now (its part of the turn is running). */
   readonly acting = input(false);
   /** Part of a joint turn of two or more: the state pill says whether its part ended. */
@@ -211,9 +214,14 @@ export class CreatureBlock {
   );
   /** A creature of the table's own content: "Da mesa" beside its name. */
   protected readonly fromTable = computed(() => this.creature().monsterKey.endsWith('@mesa'));
-  protected readonly actionWord = computed(() =>
-    this.creature().actionUsed ? 'Usada' : 'Disponível',
-  );
+  /** A surprised creature has no action and no movement (SRD 5.1, Surprise). */
+  protected readonly surprised = computed(() => this.options()?.contestState?.surprised === true);
+  protected readonly actionWord = computed(() => {
+    if (this.surprised()) {
+      return 'Indisponível';
+    }
+    return this.creature().actionUsed ? 'Usada' : 'Disponível';
+  });
   protected readonly flies = computed(() => this.creature().speedFlyFt > 0);
   protected readonly moveLeft = computed(() =>
     tight(metersFixed(this.creature().movementLeftDft / 10)),
@@ -222,9 +230,23 @@ export class CreatureBlock {
     tight(metersFixed(Math.max(1, this.creature().speedDft) / 10)),
   );
   protected readonly spent = computed(
-    () => this.creature().movementLeftDft <= 0 && !this.mayLand(),
+    () => this.surprised() || (this.creature().movementLeftDft <= 0 && !this.mayLand()),
   );
-  protected readonly standRow = computed(() => standUpRow(this.creature()));
+  /** A surprised creature does not move: no "Levantar-se". */
+  protected readonly standRow = computed(() =>
+    this.surprised() ? null : standUpRow(this.creature()),
+  );
+  /** Why "Mover" is off for a surprised creature, when no other reason is on screen; `''` otherwise. */
+  protected readonly stillWhy = computed(() =>
+    this.surprised() && !this.off() ? SURPRISED_UNAVAILABLE : '',
+  );
+  /** The line under the tiles: a surprised creature's reason first, else `why`. "Mover" points to it. */
+  protected readonly note = computed(() => this.stillWhy() || this.why());
+  protected readonly noteIcon = computed(() => (this.stillWhy() ? 'block' : this.whyIcon()));
+  /** The id of that line: the attack rows point at the cost's, so it stays when the reason takes its place. */
+  protected readonly moveHint = computed(
+    () => this.costId() || (this.stillWhy() ? `still-${this.creature().id}` : null),
+  );
   protected readonly moveLabel = computed(() =>
     this.command() ? moveLabel(this.creature()) : `Mover o ${this.creature().label}`,
   );

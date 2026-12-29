@@ -370,16 +370,6 @@ func TestParry_UndoGivesTheReactionBack(t *testing.T) {
 	}
 }
 
-// A pass is an answer, not an action: like the Shield's, it leaves nothing for the undo, and the hit goes on.
-func TestParry_APassIsNotUndoable(t *testing.T) {
-	t.Parallel()
-	a, e, _, w := parriedHit(t, knightHit)
-	a.mustAnswer(t, a.master, e, w.GetId(), passAnswer)
-	if id := a.log(t, a.master, e).GetUndoableEventId(); id != "" {
-		t.Errorf("the undo offers %s after a pass, want nothing", id)
-	}
-}
-
 // What the players read: the wait (the same words as for any NPC that may react), no window, no prompt; and
 // after the answer an ordinary miss in the log with no word of Parry, no armor class and no reaction line.
 func TestParry_WhatThePlayersRead(t *testing.T) {

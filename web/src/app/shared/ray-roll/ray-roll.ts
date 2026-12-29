@@ -78,6 +78,8 @@ export class RayRoll {
   readonly confirmLabel = input.required<string>();
   /** Why the faces cannot be sent yet for a reason outside this piece; it takes the place of the missing d20's sentence. */
   readonly blocked = input('');
+  /** The id of a line outside this piece that says why nothing can be sent now; it adds no line here. */
+  readonly offBy = input('');
   readonly busy = input(false);
   /** No filled button of its own (the master's row, #938). */
   readonly outlined = input(false);
@@ -273,7 +275,7 @@ export class RayRoll {
   }
 
   protected send(): void {
-    if (!this.reason() && !this.busy()) {
+    if (!this.reason() && !this.offBy() && !this.busy()) {
       const rows = this.rows();
       this.confirmed.emit({
         rays: rows.map((r) => r.faces!),

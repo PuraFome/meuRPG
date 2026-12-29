@@ -3,6 +3,7 @@ package play
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -24,6 +25,9 @@ type waitingDamage struct {
 
 // openWaitingDamage opens the pending damage, rolled by whoever rolls the caster's damage, and queues its line.
 func (s *Service) openWaitingDamage(ctx context.Context, c *combatTx, w waitingDamage) error {
+	if err := shootCaught(ctx, c, slices.Contains(caughtKinds, c.kind)); err != nil {
+		return err
+	}
 	id, err := insertWaitingDamage(ctx, c, w)
 	if err != nil {
 		return fmt.Errorf("open the waiting damage: %w", err)

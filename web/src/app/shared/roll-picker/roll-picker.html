@@ -101,7 +101,7 @@
       disabledInteractive
       (click)="blocked() || confirm()"
     >
-      Confirmar{{ confirmNumber() === null ? '' : ' ' + confirmNumber() }}
+      {{ submitWords() || (confirmNumber() === null ? 'Confirmar' : 'Confirmar ' + confirmNumber()) }}
     </button>
     @if (canApp()) {
       <button type="button" class="type__back" (click)="typing.set(false)">

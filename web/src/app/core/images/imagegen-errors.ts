@@ -8,7 +8,7 @@ import {
   ImageGenerationInvalidFieldSchema,
   type ImageGenerationStatus,
 } from '../../../gen/meurpg/maps/v1/imagegen_pb';
-import { describeConnectError } from '../connect/connect-errors';
+import { describeConnectError, SESSION_ENDED } from '../connect/connect-errors';
 import { monthName, resetText } from './imagegen-copy';
 
 /** A refusal said for the master: what happened, and what to do (E10-07 8). */
@@ -100,7 +100,7 @@ export function generateIssue(err: unknown, what: 'generate' | 'edit' = 'generat
         what === 'edit'
           ? 'A imagem que você quer ajustar não existe mais na galeria, ou não foi feita pelo app. Feche o diálogo e abra de novo.'
           : 'Esse mapa, ou uma das imagens escolhidas, não existe mais. Feche o diálogo e abra de novo.',
-      [Code.Unauthenticated]: 'Sua sessão acabou. Entre de novo para gerar a imagem.',
+      [Code.Unauthenticated]: SESSION_ENDED,
       // The monthly and daily limits come as a typed refusal above: a bare `resource_exhausted` is the server's cap on requests alive at once.
       [Code.ResourceExhausted]:
         'Muitas imagens sendo geradas agora. Espere uma terminar e tente de novo.',

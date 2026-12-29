@@ -3,7 +3,7 @@ import { expect } from 'vitest';
 
 /**
  * A part's button while the turn's options are read again, one attack after the other: a tap on the old number is kept
- * and asks once they are fresh, and an open question confirms nothing meanwhile. `root` holds the `app-end-part`, and
+ * and asks once they are fresh, and a confirmation made meanwhile ends the part once they are read. `root` holds the `app-end-part`, and
  * `settling` is the host's input for it.
  */
 export function expectPartWaits(
@@ -48,9 +48,7 @@ export function expectPartWaits(
   tap('app-end-part .btn--go');
   expect(question()).not.toBeNull();
 
+  // The confirmation made meanwhile ends the part once the options are read.
   set(after, false);
-  expect(go.getAttribute('aria-disabled')).not.toBe('true');
-  expect(go.hasAttribute('aria-busy')).toBe(false);
-  tap('app-end-part .btn--go');
   expect(question()).toBeNull();
 }

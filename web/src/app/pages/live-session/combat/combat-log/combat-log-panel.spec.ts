@@ -74,7 +74,7 @@ describe('CombatLogPanel: the error of the undo', () => {
       },
     ]);
     const panel = fixture.componentInstance as unknown as { undoRefusal(e: unknown): string };
-    expect(panel.undoRefusal(refusal)).toMatch(/Goblin 1 mudaram.*Nada foi desfeito/);
+    expect(panel.undoRefusal(refusal)).toMatch(/algo mudou em Goblin 1 depois.*Nada foi desfeito/);
     expect(panel.undoRefusal(new ConnectError('x', Code.Aborted))).toBe(
       'Outra ação aconteceu antes: confira o registro.',
     );

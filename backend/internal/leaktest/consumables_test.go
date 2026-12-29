@@ -209,6 +209,25 @@ func TestAPotionGivenInACombatShowsAThirdPlayerTheLineAndNoNumbers(t *testing.T)
 			t.Errorf("%s read the log: %d %s", p.name, got.status, got.body)
 		}
 	}
+	wantNothingOfAnUndoneUse(w, dani, e.GetId(), logOf)
+}
+
+// wantNothingOfAnUndoneUse has the master undo the use and checks that the third player reads no line of it and no
+// number.
+func wantNothingOfAnUndoneUse(w *world, third *person, encounterID string, logOf func(*person) reply) {
+	w.t.Helper()
+	ctx := w.t.Context()
+	log := &playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: encounterID}
+	undoable := must(w.master.combat.ListCombatLog(ctx, rq(log))).GetUndoableEventId()
+	must(w.master.combat.UndoLastAction(ctx, rq(&playv1.UndoLastActionRequest{CampaignId: w.campaign, EncounterId: encounterID, ExpectedEventId: undoable, IdempotencyKey: newKey()})))
+	after := logOf(third)
+	if contains(after.body, "consumableUse") {
+		w.t.Errorf("the line of the undone use stayed: %s", after.body)
+	}
+	for _, f := range w.inspect(third, after, nil) {
+		w.t.Errorf("%s after the undo: %s", third.name, f)
+	}
+	requireClean(w.t, "the table screen", "the screen after the undo", jsonOf(w.tableScreenOfTheCombat(w.t)), append([]string{"2d4+2", "Poção"}, consumableWords...))
 }
 
 // kinds are the kinds of the events a person heard, in order, from the lines of hiddenOnlyEvents.
@@ -354,4 +373,42 @@ func TestTheListOfReceiversTellsAPlayerOnlyTheWordOfTheOrderOfTheCombat(t *testi
 			t.Errorf("the master's list of the %s has %v, want Pensantus left out", name, g)
 		}
 	}
+}
+
+// The undo of a gift tells the receiver's player of their own character only: nothing of the sheet the unit goes back to
+// (RN-10).
+func TestTheUndoOfAGiftTellsTheReceiversPlayerNothingOfTheGiversSheet(t *testing.T) {
+	w := newWorld(t)
+	w.onTorenTurn()
+	entry := w.holds(w.toren, "item:potion-of-healing-common")
+	torenAt := w.combatant(w.toren)
+	w.placeForced(w.master, w.encounter.GetId(), placement{w.combatant(w.pens).GetId(), torenAt.GetCol(), torenAt.GetRow() + 1})
+	must(w.master.play.AdjustCharacterVitals(t.Context(), rq(&playv1.AdjustCharacterVitalsRequest{
+		CampaignId: w.campaign, CharacterId: w.pens.GetId(), IdempotencyKey: newKey(), ExpectedRevision: w.master.revisionOf(w, w.pens.GetId()), HitPointsCurrent: proto.Int32(1),
+	})))
+	must(w.caio.charges.UseConsumable(t.Context(), rq(&playv1.UseConsumableRequest{
+		CampaignId: w.campaign, CharacterId: w.toren.GetId(), EntryId: entry, TargetCharacterId: w.pens.GetId(), IdempotencyKey: newKey(), RollInApp: true,
+	})))
+	undoable := must(w.master.combat.ListCombatLog(t.Context(), rq(&playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId()}))).GetUndoableEventId()
+	var screen *playv1.GetTableScreenResponse
+	got := w.hiddenOnlyEvents(func() {
+		must(w.master.combat.UndoLastAction(t.Context(), rq(&playv1.UndoLastActionRequest{
+			CampaignId: w.campaign, EncounterId: w.encounter.GetId(), ExpectedEventId: undoable, IdempotencyKey: newKey(),
+		})))
+		screen = w.tableScreenOfTheCombat(t)
+	})
+	hears(t, "Ana", got[w.ana.name], []string{"vitals_changed", "encounter_changed", "combat_log_changed"}, []string{"vitals_changed", "combat_log_changed"})
+	for _, line := range got[w.ana.name] {
+		if strings.HasPrefix(line, "vitals_changed") && strings.Contains(line, w.toren.GetId()) {
+			t.Errorf("Ana hears of the giver: %s", line)
+		}
+	}
+	told := false
+	for _, line := range got[w.caio.name] {
+		told = told || strings.HasPrefix(line, "vitals_changed") && strings.Contains(line, w.toren.GetId())
+	}
+	if !told {
+		t.Errorf("the giver's owner was not told of the sheet: %v", got[w.caio.name])
+	}
+	requireClean(t, "the table screen", "the screen after the undo", jsonOf(screen), append([]string{entry, "Poção"}, consumableWords...))
 }

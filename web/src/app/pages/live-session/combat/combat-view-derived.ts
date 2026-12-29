@@ -280,10 +280,10 @@ export abstract class CombatViewDerivedDirective extends CombatViewStateDirectiv
     const own = this.own();
     return !!e && !!own && cuttingWordsWindowOpen(e, own.id);
   });
-  /** The actions column is a rail: on the player's turn with its options, a creature's page, or off turn with a reaction to say, and with the conversation in it. */
+  /** The actions column is a rail: on the player's turn, with its options, while they are read and when they could not be read; on a creature's page; off turn with a reaction to say; and with the conversation in it. */
   protected readonly railOn = computed(
     () =>
-      (this.myTurn() && !!this.options()) ||
+      (this.myTurn() && (!!this.options() || this.turn.awaiting() || this.turn.unread())) ||
       !!this.creatureTab() ||
       !!this.offRail() ||
       (this.laptop() && this.lateRoll()) ||
@@ -323,10 +323,11 @@ export abstract class CombatViewDerivedDirective extends CombatViewStateDirectiv
     }
     return e && this.isMaster() ? revealWhy(e) : '';
   });
-  /** The master's last action is a move: the log's undoable entry says so ("Desfazer o movimento"). */
-  protected readonly canUndoMove = computed(
-    () => this.log.undoable()?.kind === CombatLogKind.MOVED,
-  );
+  /** The master's last action is a move itself ("Desfazer o movimento"): a move's line may offer the undo of a later event. */
+  protected readonly canUndoMove = computed(() => {
+    const line = this.log.undoable();
+    return line?.kind === CombatLogKind.MOVED && line.id === this.log.undoableId();
+  });
   protected readonly turnSide = computed(() => this.subject()?.side ?? CombatantSide.UNSPECIFIED);
   protected readonly turnLabel = computed(() =>
     this.isMaster() ? (this.subject()?.label ?? '') : '',
@@ -432,7 +433,7 @@ export abstract class CombatViewDerivedDirective extends CombatViewStateDirectiv
   );
   /** The characters at three failures: the master is asked to confirm each death (E6-30). */
   /** The player on turn who has not acted: "Próximo turno" asks before passing. */
-  protected readonly idleOnTurn = computed(() => unactedPlayerOnTurn(this.encounter()));
+  protected readonly idleOnTurn = computed(() => unactedPlayerOnTurn(this.encounter(), this.noAct));
   protected readonly dying = computed(() => (this.isMaster() ? dyingOf(this.encounter()) : []));
   /** The downed player characters whose death save is due this turn: the master rolls it when the player is away (RN-03). */
   protected readonly deathDue = computed(() =>

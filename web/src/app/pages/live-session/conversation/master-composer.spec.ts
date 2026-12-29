@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
-import { of } from 'rxjs';
+import { Code, ConnectError } from '@connectrpc/connect';
+import { of, Subject } from 'rxjs';
 
 import { settle } from '../../../../test-settle';
 
@@ -26,13 +27,16 @@ const DIRECTORY = new Map([
 ]);
 
 describe('MasterComposer', () => {
-  function setup() {
-    const api = new FakeConversationApi();
-    const state = new ConversationState(
-      api,
-      () => 'c1',
-      () => 'm',
-    );
+  /** `from`: the conversation of a composer that was on the page before. */
+  function setup(from?: { api: FakeConversationApi; state: ConversationState }) {
+    const api = from?.api ?? new FakeConversationApi();
+    const state =
+      from?.state ??
+      new ConversationState(
+        api,
+        () => 'c1',
+        () => 'm',
+      );
     const dialog = TestBed.inject(MatDialog);
     const fixture = TestBed.createComponent(MasterComposer);
     fixture.componentRef.setInput('state', state);
@@ -197,5 +201,95 @@ describe('MasterComposer', () => {
     send();
     expect(api.sent).toHaveLength(0);
     expect(el.querySelector('.composer__error')?.textContent).toContain('Escreva uma mensagem.');
+  });
+
+  describe('the audience stays with the text (#1848)', () => {
+    /** The second NPC of the list speaks, to Brisa only, with a picture. */
+    async function whisper() {
+      const made = setup();
+      const { dialog, buttonWith, fixture, el, type } = made;
+      const open = vi
+        .spyOn(dialog, 'open')
+        .mockReturnValue({ afterClosed: () => of(['u-b']) } as never);
+      await settle(fixture);
+      (el.querySelector('.mat-mdc-select-trigger') as HTMLElement).click();
+      await settle(fixture);
+      (document.querySelectorAll('.mr-speaker-panel mat-option')[1] as HTMLElement).click();
+      await settle(fixture);
+      buttonWith('Todos').click();
+      open.mockReturnValue({ afterClosed: () => of(true) } as never);
+      buttonWith('Imagem da galeria').click();
+      await (open.mock.calls[1][1] as { data: ImagePickerData }).data.submit({
+        id: 'img1',
+        name: 'Salão cheio',
+      } as never);
+      type('A porta dos fundos está aberta.');
+      return made;
+    }
+
+    const sent = {
+      text: 'A porta dos fundos está aberta.',
+      speakerKind: Kind.NPC,
+      speakerId: 'npc1',
+      readerUserIds: ['u-b'],
+      imageId: 'img1',
+    };
+
+    it('keeps the voice, the readers and the image in a composer built again', async () => {
+      const first = await whisper();
+      first.fixture.destroy();
+      const next = setup(first);
+      await settle(next.fixture);
+      expect(next.area().value).toBe(sent.text);
+      expect(next.buttonWith('Brisa')).toBeDefined();
+      expect(next.el.querySelector('mat-select')?.textContent).toContain('Bartolo');
+      expect(next.el.querySelector('.composer__chip')?.textContent).toContain('Salão cheio');
+      next.send();
+      expect(next.api.sent[0]).toMatchObject(sent);
+    });
+
+    const refused = () => new ConnectError('x', Code.Unauthenticated);
+
+    it('brings a refused line back with its voice, readers and image', async () => {
+      const { api, send, fixture, area } = await whisper();
+      send();
+      expect(area().value).toBe('');
+      api.failSend(refused());
+      await settle(fixture, 2);
+      expect(area().value).toBe(sent.text);
+      send();
+      expect(api.sent[1]).toMatchObject(sent);
+    });
+
+    it.each([
+      ['the readers', { readerIds: [] }],
+      ['the voice', { speaker: '' }],
+      ['a picture', { image: { id: 'img2', name: 'Porão' } }],
+    ])('keeps a refused line as not sent when %s changed since', async (_, change) => {
+      const { api, state, send, fixture, area } = await whisper();
+      send();
+      state.write(change);
+      api.failSend(refused());
+      await settle(fixture, 2);
+      expect(area().value).toBe('');
+      expect(state.form()).toMatchObject(change);
+      expect(state.pending()).toMatchObject([
+        { status: 'failed', request: { text: sent.text, imageId: 'img1' } },
+      ]);
+    });
+
+    it.each([
+      ['the picture picker', 'Imagem da galeria'],
+      ['"Para"', 'Brisa'],
+    ])('keeps a refused line as not sent while %s is open', async (_, name) => {
+      const { api, state, dialog, buttonWith, send, fixture, area } = await whisper();
+      send();
+      vi.mocked(dialog.open).mockReturnValue({ afterClosed: () => new Subject() } as never);
+      buttonWith(name).click();
+      api.failSend(refused());
+      await settle(fixture, 2);
+      expect(area().value).toBe('');
+      expect(state.pending()).toMatchObject([{ status: 'failed', request: { text: sent.text } }]);
+    });
   });
 });

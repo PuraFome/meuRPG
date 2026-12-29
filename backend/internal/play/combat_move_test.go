@@ -222,17 +222,7 @@ func newCaveSubclassOf(t *testing.T, wizardLevel int32, subclass string, spells 
 // newCaveFrom is the cave with the three heroes (a.toren, a.pens, a.bri) made by heroes.
 func newCaveFrom(t *testing.T, heroes func(a *armed)) *cave {
 	t.Helper()
-	a := newArmedWith(t, heroes)
-	c := &cave{armed: a, terrain: &caveTerrain{}}
-	a.h.svc.terrain = c.terrain
-	c.goblins = a.master.sizedNPC(t, a.campaignID, "Goblin", 7, 12, rulesv1.CreatureSize_CREATURE_SIZE_SMALL)
-	c.ogre = a.master.sizedNPC(t, a.campaignID, "Ogro", 59, 11, rulesv1.CreatureSize_CREATURE_SIZE_LARGE)
-	c.squire = a.master.sizedNPC(t, a.campaignID, "Escudeiro", 11, 13, rulesv1.CreatureSize_CREATURE_SIZE_UNSPECIFIED)
-	a.mapID = a.h.newMapOf(a.campaignID, 24, 1200, 800)
-	if _, err := a.master.play.SetCurrentMap(t.Context(), connect.NewRequest(&playv1.SetCurrentMapRequest{CampaignId: a.campaignID, MapId: a.mapID})); err != nil {
-		t.Fatalf("SetCurrentMap() error = %v", err)
-	}
-	return c
+	return caveAround(t, newArmedWith(t, heroes))
 }
 
 // fight starts the combat in the cave: Toren first, then Pensantus and Brisa,

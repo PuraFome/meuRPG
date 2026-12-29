@@ -40,7 +40,7 @@ sequenceDiagram
   The notice does not appear on the campaign page, on session pages, or for the campaign's master.
 - **The session link** is `/campaigns/<id>/session`, with no secret (RN-07).
   The server decides:
-  - without sign-in: `unauthenticated`, and the app sends to sign-in;
+  - without sign-in: `unauthenticated`, and the app sends to sign-in (a page already in the game stays and says so: [Web](../web.md));
   - a non-member or pending member: `not_found` ("Peça um convite ao mestre", without the campaign name);
   - no open session: `failed_precondition` `GameSessionBlocked` `NO_OPEN_SESSION` ("Nenhuma sessão em andamento").
 
@@ -124,7 +124,7 @@ sequenceDiagram
 | The person already has 8 streams across all campaigns (`DefaultMaxPerUserTotal`) | The new stream is served; the person's oldest, in whichever campaign, ends with `unavailable` (`live.ErrReplaced`, `close_reason` `replaced`), with `GameSessionBlocked` `STREAM_REPLACED` | Reconnects with backoff, like the per-campaign case. The per-campaign cap applies first, then this one |
 | The instance already holds 40 streams (`DefaultMaxStreams`) | The new stream is refused with `unavailable` (`live.ErrFull`, `close_reason` `instance_full`); no stream ends | Reconnects with its growing backoff (1 s up to 30 s). The 40 leave 10 of the 50 concurrent requests for ordinary calls |
 | No unary call for 3 minutes (`instanceIdleLimit`)                      | `unavailable` at the next check (every 60 s)                                               | Reconnects, now to the active revision, and reads the snapshot again                                                                                          |
-| The login session ended (sign-out, revoked, idle, 30 days)             | `unauthenticated` at the next check (every 60 s)                                           | Sends to sign-in                                                                                                                                              |
+| The login session ended (sign-out, revoked, idle, 30 days)             | `unauthenticated` at the next check (every 60 s)                                           | The page stays, says it and offers "Entrar"; one still loading sends to sign-in                                                                                  |
 | The person left the campaign                                           | `not_found` at the next check                                                              | "Peça um convite ao mestre"                                                                                                                                   |
 
 The app reconnects with growing delay (1 s, 2 s, 4 s, up to 30 s, with jitter) and only with the tab visible.
@@ -380,7 +380,7 @@ The web side has two layers, split so the rules are tested without a DOM.
 
 - **`core/conversation`** is plain TypeScript, built in field initializers by the session page (`live-session-deps.ts`), not injected.
   `ConversationClient` wraps `SendSessionMessage`, `ListSessionMessages` and `SignalMasterTyping`; the caller makes the idempotency key.
-  `ConversationState` holds the lines (oldest first, kept once by id wherever they come from: a page, the stream, the answer of the reader's own send), the sends in flight, the unread count and the typing hint.
+  `ConversationState` holds the lines (oldest first, kept once by id wherever they come from: a page, the stream, the answer of the reader's own send), the sends in flight, the composer's form (text, voice, readers, picture), the unread count and the typing hint.
   `message-view.ts` has the pure builders: `viewLine` words and classifies one line for its reader, `readersSummary` and `chooserLine` word the "Para" button and the chooser's live line, `buildSendRequest` checks a draft (text trimmed, 1 to 2,000 characters; a player never names readers, the master never says "só o mestre") before a line is shown as sent.
   `ListenController` plays the voice of one line at a time through a plain audio element created on a tap (see [Design](../../design/session.md#the-conversation-of-the-scene)).
   `conversation-errors.ts` maps the calls' failures to Portuguese sentences.
@@ -390,7 +390,7 @@ The panel is a lazy part of the session page (an `@defer` block opened by `Conve
 
 - **The stream.** The page routes `session_message_added` and `master_typing` from the live stream to the state. The first `ready` reads the newest page (`sync`); "Carregar anteriores" reads older ones with `before_id`.
 - **Unread.** A line of someone else that arrives while the conversation is not on screen (a phone's other tabs, or the browser tab hidden) adds one; showing the conversation clears it. The reader's own lines never count.
-- **Sending.** A line is shown at once as "sending". When the server answers, the line it returns takes its place. If the call fails the line stays with the reason and "Tentar de novo", which sends the same request with the same key, so a line that did reach the server before the connection dropped is stored and published once.
+- **Sending.** A line is shown at once as "sending". When the server answers, the line it returns takes its place. If the call fails the line stays with the reason and "Tentar de novo", which sends the same request with the same key, so a line that did reach the server before the connection dropped is stored and published once. Refused for a lost sign-in, it goes back to the box with its voice, readers, lock and picture, when the box has no text and no picture, neither "Para" nor the picture picker is open, and the voice, readers and lock are the ones the line left; else it stays as not sent.
 - **After a reconnect.** The state reads the gap (`readGap`, up to a few pages of `ListSessionMessages`) and joins it to what is on screen by id, so nothing is shown twice and nothing is missed. While reconnecting the panel says so.
 - **Typing.** The master's composer calls `SignalMasterTyping` at most once in two seconds (the server limits it too); the hint on the players' screens expires by itself.
 - **No Web Storage.** Nothing of the conversation, the voice or a draft goes to `localStorage`, `sessionStorage` or IndexedDB (`web/src/no-web-storage.spec.ts` guards it).
