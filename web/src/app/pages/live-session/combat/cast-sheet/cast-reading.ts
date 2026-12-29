@@ -7,7 +7,6 @@ import { computed } from '@angular/core';
 
 import type { CastChoices } from './cast-choices';
 import type { CastDuplicates } from './cast-duplicates';
-import type { CastRayView } from './cast-ray-view';
 import type { CastSheetData } from './cast-sheet-types';
 
 export class CastReading {
@@ -19,14 +18,13 @@ export class CastReading {
       .filter(Boolean)
       .join(' '),
   );
-  /** The rays' buttons. */
-  readonly rays = computed(() => (this.reading() ? 'Lendo as suas opções…' : this.rv.blocked()));
+  /** The id of the line that turns the typed rays off, while it is said. */
+  readonly offBy = computed(() => (this.reading() ? 'cast-reading' : ''));
   readonly raysNotReady = computed(() => !this.ch.ready() || this.reading());
 
   constructor(
     private readonly data: CastSheetData,
     private readonly ch: CastChoices,
-    private readonly rv: CastRayView,
     private readonly dups: CastDuplicates,
   ) {}
 }

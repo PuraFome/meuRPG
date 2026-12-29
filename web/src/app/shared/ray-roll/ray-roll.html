@@ -58,9 +58,10 @@
         matButton="filled"
         type="submit"
         class="confirm"
-        [class.confirm--quiet]="outlined() && !reason()"
-        [class.confirm--off]="reason()"
-        [disabled]="!!reason() || busy()"
+        [class.confirm--quiet]="outlined() && !reason() && !offBy()"
+        [class.confirm--off]="reason() || offBy()"
+        [disabled]="!!reason() || !!offBy() || busy()"
+        [attr.aria-describedby]="offBy() || null"
         disabledInteractive
       >
         {{ confirmLabel() }}

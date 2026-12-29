@@ -1,4 +1,4 @@
-<app-sheet-frame [title]="heading()" [subtitle]="tx.subtitle()" [subtitleLead]="headLead()" [leadMark]="!!release" [icon]="headIcon()" [phone]="inSheet" [closable]="!release" (closed)="close()">
+<app-sheet-frame [title]="heading()" [subtitle]="tx.subtitle()" [reading]="opts.reading()" readingId="cast-reading" [subtitleLead]="headLead()" [leadMark]="!!release" [icon]="headIcon()" [phone]="inSheet" [closable]="!release" (closed)="close()">
   @if (!s.done() && !gone()) {
     <app-spell-help head-action [name]="data.name" (press)="describe()" />
   }
@@ -305,9 +305,6 @@
           />
         }
       }
-      <p class="wait" id="cast-reading" role="status" [hidden]="!opts.reading()">
-        <mat-icon aria-hidden="true">hourglass_empty</mat-icon><span>Lendo as suas opções…</span>
-      </p>
       @if (ch.kind() === 'attack') {
         @if (md.hasTargets()) {
           <app-favor-spend [control]="fav" [busy]="s.busy()" />
@@ -338,7 +335,8 @@
           [dice]="md.rayDice()"
           [spellName]="data.name"
           [appLabel]="rv.appLabel(castText())"
-          [blocked]="opts.rays()"
+          [blocked]="rv.blocked()"
+          [offBy]="opts.offBy()"
           [notReady]="opts.raysNotReady()"
           [busy]="s.busy()"
           [refused]="rv.dice.ask()"

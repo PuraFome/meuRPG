@@ -5,7 +5,7 @@
 
 import { type Signal, computed, effect, untracked } from '@angular/core';
 
-import { OptionsReading } from '../options-reading';
+import { OptionsReading } from '../../../../shared/sheet/options-reading';
 import { sheetTargetRows } from './attack-sheet-view';
 import { spentOf } from './attack-spent';
 import type { AttackState } from './attack-state';

@@ -264,7 +264,7 @@ export class CastSheet {
   /** The targets' duplicates (Reflexos): the notices, and the d20 typed for a single spell attack. */
   protected readonly dups = new CastDuplicates(this.s, this.ch, () => this.md, this.canApp);
   /** Why the attack roll is off, the options being read again among it. */
-  protected readonly opts = new CastReading(this.data, this.ch, this.rv, this.dups);
+  protected readonly opts = new CastReading(this.data, this.ch, this.dups);
   /** The cast of a spell attack held for a question (Lucky's, then the Bardic Inspiration die's): the sheet asks it before
    * the result is told (`CastQuestions`). */
   protected readonly questions = new CastQuestions({

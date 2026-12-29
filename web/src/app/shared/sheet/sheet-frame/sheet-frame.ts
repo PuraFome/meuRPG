@@ -12,6 +12,8 @@ import {
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
+import { OptionsReading } from '../options-reading';
+
 /**
  * The frame of the combat's sheets and dialogs that scroll inside
  * themselves (the cast sheet, Escudo, "Condições…", Retomar o Fôlego):
@@ -23,7 +25,7 @@ import { MatIconModule } from '@angular/material/icon';
  */
 @Component({
   selector: 'app-sheet-frame',
-  imports: [MatIconModule],
+  imports: [MatIconModule, OptionsReading],
   template: `
     <div class="frame" [class.frame--phone]="phone()" [style.height]="height() || null">
       @if (phone() && handle()) {
@@ -45,7 +47,12 @@ import { MatIconModule } from '@angular/material/icon';
         }
       </div>
       @if (subtitle()) {
-        <p class="frame__sub">@if (subtitleIcon()) {<mat-icon class="frame__sub-icon" aria-hidden="true">{{ subtitleIcon() }}</mat-icon>}@if (lead(); as word) {@if (leadMark()) {<span class="frame__mark" aria-hidden="true"></span>}<b>{{ word }}</b>{{ subtitle().slice(word.length) }}} @else {{{ subtitle() }}}@if (subtitleMore()) {<span class="frame__sub-more">{{ subtitleMore() }}</span>}</p>
+        <div class="frame__sub-box">
+          <p class="frame__sub" [class.frame__sub--under]="reading()">@if (subtitleIcon()) {<mat-icon class="frame__sub-icon" aria-hidden="true">{{ subtitleIcon() }}</mat-icon>}@if (lead(); as word) {@if (leadMark()) {<span class="frame__mark" aria-hidden="true"></span>}<b>{{ word }}</b>{{ subtitle().slice(word.length) }}} @else {{{ subtitle() }}}@if (subtitleMore()) {<span class="frame__sub-more">{{ subtitleMore() }}</span>}</p>
+          @if (readingId()) {
+            <app-options-reading [reading]="reading()" [lineId]="readingId()" />
+          }
+        </div>
       }
       <div #body class="frame__body" [class.frame__body--scrolls]="scrolls()" [attr.tabindex]="focusableBody() && scrolls() ? 0 : null"><ng-content /></div>
       <div class="frame__foot"><ng-content select="[foot]" /></div>
@@ -70,6 +77,10 @@ export class SheetFrame {
       ? this.subtitleLead()
       : '',
   );
+  /** The turn's options are being read again: the line that says it takes the subtitle's place, which keeps its room.
+   * `readingId` is that line's id; a sheet that follows no options gives none. */
+  readonly reading = input(false);
+  readonly readingId = input('');
   readonly titleId = input('sheet-t');
   /** A leading icon before the title (Escudo's shield). */
   readonly icon = input('');

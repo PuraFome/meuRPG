@@ -247,6 +247,7 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   A key or a screen reader press always counts.
   Until the roll is sent, an open sheet follows the turn's options: the roll mode, the targets and the counts.
   While they are read it says "Lendo as suas opções…" and offers no roll.
+  The line takes the place of the subtitle, which keeps its room, so nothing that can be pressed moves when it comes or goes.
   A target picked that is offered no more takes the sheet back to the list, which says so.
   Once sent, the sheet stays as it was, so sending a lost roll again is the same roll.
   An open cast sheet follows its list of targets: a new one appears and a gone one leaves.
