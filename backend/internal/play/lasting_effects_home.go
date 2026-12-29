@@ -416,14 +416,18 @@ func (s *Service) effectRowsToCharacters(ctx context.Context, c *combatTx, cs, o
 	if err != nil {
 		return err
 	}
+	stay, err := s.keepersOf(ctx, c, cs, nil) // of the whole fight: who a concentration is not lost with
+	if err != nil {
+		return err
+	}
 	for _, who := range keeps {
 		for _, st := range rows {
 			if st.CombatantID != who.ID {
 				continue
 			}
-			// At the end, a concentration whose named caster fell or keeps nothing is not given back (SRD 5.1, "Concentration").
-			lost := only == nil && st.Concentration && st.SourceID != nil &&
-				!slices.ContainsFunc(keeps, func(k playdb.Combatant) bool { return k.ID == *st.SourceID && !k.Defeated })
+			// At the end, and for a player's character that leaves, a concentration whose named caster fell or keeps nothing is
+			// not given back (SRD 5.1, "Concentration").
+			lost := lostWithCaster(st, stay, only == nil || who.Kind == kindPlayer)
 			if err := s.giveBackOrDrop(ctx, c, cs, who, st, lost); err != nil {
 				return err
 			}
@@ -433,6 +437,13 @@ func (s *Service) effectRowsToCharacters(ctx context.Context, c *combatTx, cs, o
 		}
 	}
 	return nil
+}
+
+// lostWithCaster says the effect is a concentration whose named caster is none of those in stay, or fell; judged is false
+// for who leaves with what it has (an NPC out of a running fight).
+func lostWithCaster(st playdb.CombatantState, stay []playdb.Combatant, judged bool) bool {
+	return judged && st.Concentration && st.SourceID != nil &&
+		!slices.ContainsFunc(stay, func(k playdb.Combatant) bool { return k.ID == *st.SourceID && !k.Defeated })
 }
 
 // giveEffectBack moves the record of an effect on a combatant back to its character, with the

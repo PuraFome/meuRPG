@@ -216,6 +216,25 @@ func (s *Service) giveBackHoldings(ctx context.Context, c *combatTx, cs, only []
 	return s.keepConcentrations(ctx, c, cs, only, held) // the ones cast in the fight go on after it (casting_outlast.go)
 }
 
+// leaveFight gives a player's character that leaves a running fight what the fight's end would give it (RN-22), and
+// leaves its token, and its creatures', where they stood. Any other leaver, and a fight in setup, gives back the effects.
+func (s *Service) leaveFight(ctx context.Context, c *combatTx, cs, gone []playdb.Combatant, who playdb.Combatant) error {
+	only := []playdb.Combatant{who}
+	if c.enc.Status != statusActive || who.Kind != kindPlayer {
+		return s.effectRowsToCharacters(ctx, c, cs, only)
+	}
+	if err := s.endFrenziedRages(ctx, c, only); err != nil {
+		return err
+	}
+	if err := s.giveBackHoldings(ctx, c, cs, only); err != nil {
+		return err
+	}
+	if c.enc.MapID == nil {
+		return nil
+	}
+	return s.moveTokensToTheirSquares(ctx, c, gone)
+}
+
 // moveTokensToTheirSquares moves the tokens of the player characters, and of the creatures
 // that have one, to where they stand.
 func (s *Service) moveTokensToTheirSquares(ctx context.Context, c *combatTx, cs []playdb.Combatant) error {

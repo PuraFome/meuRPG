@@ -183,8 +183,8 @@ func (snap *logSnapshot) read(ctx context.Context, q *playdb.Queries, m authz.Me
 	if snap.requests, err = q.ListEncounterRollModeRequests(ctx, snap.enc.ID); err != nil {
 		return fmt.Errorf("list the requests: %w", err)
 	}
-	// With the dismissed creatures: their lines survive a concentration ending.
-	if snap.cs, err = q.ListCombatantsWithDismissed(ctx, snap.enc.ID); err != nil {
+	// With the dismissed creatures and the players' characters taken out.
+	if snap.cs, err = combatantsOfLog(ctx, q, snap.enc.ID, snap.events); err != nil {
 		return fmt.Errorf("list the combatants: %w", err)
 	}
 	if m.Role == authz.RoleMaster {

@@ -340,6 +340,8 @@ type actionEvent struct {
 	Joined bool `json:"joined,omitempty"`
 	// Left is the name of Actor on the line of a combatant the master took out of the running fight (#1662): its row is gone.
 	Left string `json:"left,omitempty"`
+	// LeftPlayer is whose it was, when a player's character: its earlier lines keep the name.
+	LeftPlayer *leftPlayer `json:"left_player,omitempty"`
 	latejoin.Kept
 	// NowHidden is the new state of the combatant a combatant_hidden_set event is about,
 	// and says that the one a combatant_removed event names was hidden.

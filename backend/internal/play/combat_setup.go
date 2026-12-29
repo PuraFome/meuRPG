@@ -663,21 +663,17 @@ func (s *Service) removeWrite(ctx context.Context, c *combatTx, m authz.Membersh
 	if err != nil {
 		return nil, err
 	}
-	if err := mayLeave(ctx, c, cs, target); err != nil {
+	leaving := leavingWith(cs, target)
+	if err := mayLeave(ctx, c, cs, leaving); err != nil {
 		return nil, err
 	}
-	ev, err := removalEvent(ctx, c, cs, target, gone)
+	ev, err := removalEvent(ctx, c, leaving, gone)
 	if err != nil {
 		return nil, err
 	}
-	if cs, target, err = s.clearTheWay(ctx, c, cs, target); err != nil {
+	if cs, target, err = s.clearTheWay(ctx, c, cs, leaving, turnPassed); err != nil {
 		return nil, err
 	}
-	// It leaves the turn first; the turn passes when nobody who acts is left.
-	if *turnPassed, err = leaveTurn(ctx, c, cs, target); err != nil {
-		return nil, err
-	}
-	*turnPassed = *turnPassed || inTurn(c.enc, target)
 	// A character keeps what is on it: it goes back before the row (and the effects with
 	// it) is deleted.
 	if err := s.leaveFight(ctx, c, cs, *gone, target); err != nil {
@@ -701,4 +697,77 @@ func (s *Service) removeWrite(ctx context.Context, c *combatTx, m authz.Membersh
 	}
 	c.characterID = &target.CharacterID
 	return ev, nil
+}
+
+// leavingWith is who leaves with the combatant, itself first: a player's character takes its creatures.
+func leavingWith(cs []playdb.Combatant, target playdb.Combatant) []playdb.Combatant {
+	out := []playdb.Combatant{target}
+	for _, o := range cs {
+		if target.Kind == kindPlayer && isCreature(o) && o.CharacterID == target.CharacterID {
+			out = append(out, o)
+		}
+	}
+	return out
+}
+
+// removalEvent is what the removal writes, with its line of the log in a running fight; gone then gets who leaves.
+func removalEvent(ctx context.Context, c *combatTx, leaving []playdb.Combatant, gone *[]playdb.Combatant) (actionEvent, error) {
+	target := leaving[0]
+	ev := actionEvent{Actor: target.ID, NowHidden: target.Hidden}
+	if c.enc.Status != statusActive {
+		return ev, nil
+	}
+	*gone = leaving
+	ev.Round, ev.Left = c.enc.Round, target.Label
+	if target.Kind == kindPlayer {
+		ev.LeftPlayer = &leftPlayer{User: conv.OrZero(target.UserID), Character: target.CharacterID}
+	}
+	return c.stamp(ctx, eventCombatantRemoved, ev) // who saw an NPC leave is read while it still stands there
+}
+
+// mayLeave checks that the combatant and the creatures that go with it may leave: not while a damage still names one.
+func mayLeave(ctx context.Context, c *combatTx, cs, leaving []playdb.Combatant) error {
+	// A damage still to roll or to apply that names one of them (as the attacker or
+	// as the target) goes with it, and the log would keep an attack whose damage never
+	// lands: the master rolls, applies or discards it first.
+	open, err := c.q.ListOpenPendingDamages(ctx, c.enc.ID)
+	if err != nil {
+		return fmt.Errorf("list the pending damage: %w", err)
+	}
+	if slices.ContainsFunc(open, func(p playdb.PendingDamage) bool {
+		names := func(o playdb.Combatant) bool { return o.ID == p.TargetID || o.ID == conv.OrZero(p.AttackerID) }
+		return !emptyHit(p) && slices.ContainsFunc(leaving, names) && slices.ContainsFunc(cs, func(o playdb.Combatant) bool { return o.ID == p.TargetID }) // a dismissed target's holds nothing
+	}) {
+		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_PENDING_DAMAGE, "a damage is still to roll or to apply")
+	}
+	return nil
+}
+
+// clearTheWay writes back the hit points of the creatures that leave, takes out the ones that go with the combatant
+// (leaving is itself first), gives a mount it rides its own place back, and then takes it out of the turn: the turn
+// passes when nobody who acts is left. It returns the combatants and the leaver as they stand then.
+func (s *Service) clearTheWay(ctx context.Context, c *combatTx, cs, leaving []playdb.Combatant, turnPassed *bool) ([]playdb.Combatant, playdb.Combatant, error) {
+	target, dropped := leaving[0], false
+	if err := s.writeBackCreatures(ctx, c, leaving); err != nil {
+		return nil, target, err
+	}
+	if len(leaving) > 1 {
+		staying := slices.Clone(cs) // the leaver starts no turn it will not have
+		staying[slices.IndexFunc(staying, func(o playdb.Combatant) bool { return o.ID == target.ID })].Defeated = true
+		var err error
+		if _, dropped, err = s.dropCombatants(ctx, c, staying, leaving[1:], false); err != nil {
+			return nil, target, err
+		}
+		if cs, err = listCombatants(ctx, c); err != nil { // the turn may have moved with its creatures
+			return nil, target, err
+		}
+		target, _ = combatantByID(cs, target.ID)
+	}
+	cs, _, err := releaseMountOf(ctx, c, cs, target)
+	if err != nil {
+		return nil, target, err
+	}
+	passed, err := leaveTurn(ctx, c, cs, target)
+	*turnPassed = dropped || passed || inTurn(c.enc, target)
+	return cs, target, err
 }

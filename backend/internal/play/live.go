@@ -375,3 +375,10 @@ func (s *Service) sendSessionEnded(ctx context.Context, stream *connect.ServerSt
 	}})
 	return nil
 }
+
+// combatLogChangedMessage is the hint that the combat's log changed.
+func combatLogChangedMessage(encounterID string, full bool) *playv1.WatchGameSessionResponse {
+	return &playv1.WatchGameSessionResponse{Event: &playv1.WatchGameSessionResponse_CombatLogChanged_{
+		CombatLogChanged: &playv1.WatchGameSessionResponse_CombatLogChanged{EncounterId: encounterID, Full: full},
+	}}
+}

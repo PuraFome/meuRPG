@@ -113,11 +113,16 @@ func (s *Service) castGroupsOf(ctx context.Context, states []playdb.CombatantSta
 	return out, nil
 }
 
-// casterLeaves runs before the row of a combatant is deleted: the effects of its active casts on the others stay in the
-// fight without a source. A carried cast keeps its combat until the combat ends (endCarriedCasts).
+// casterLeaves runs before the row of a combatant is deleted: what it put on the others that no concentration holds, and
+// the effects of its active casts, stay in the fight without a source. A carried cast keeps its combat until the combat
+// ends (endCarriedCasts).
 func casterLeaves(ctx context.Context, c *combatTx, who playdb.Combatant) error {
 	if !backedByCharacter(who) {
 		return nil
+	}
+	// With no cast: the states no concentration holds.
+	if err := c.q.TakeSourceOffCombatEffects(ctx, playdb.TakeSourceOffCombatEffectsParams{Leaver: who.ID}); err != nil {
+		return fmt.Errorf("take the caster off the states: %w", err)
 	}
 	casts, err := c.q.ListLiveSpellCastsOfCaster(ctx, who.CharacterID)
 	if err != nil {
@@ -127,7 +132,7 @@ func casterLeaves(ctx context.Context, c *combatTx, who playdb.Combatant) error 
 		if r.Status != castActive {
 			continue
 		}
-		if err := c.q.TakeSourceOffCombatEffects(ctx, playdb.TakeSourceOffCombatEffectsParams{Leaver: who.ID, CastID: r.ID}); err != nil {
+		if err := c.q.TakeSourceOffCombatEffects(ctx, playdb.TakeSourceOffCombatEffectsParams{Leaver: who.ID, CastID: &r.ID}); err != nil {
 			return fmt.Errorf("take the caster off the effects: %w", err)
 		}
 	}

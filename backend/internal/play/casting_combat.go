@@ -65,10 +65,9 @@ func (s *Service) endCarriedCasts(ctx context.Context, c *combatTx, cs, only []p
 	if err != nil {
 		return fmt.Errorf("list the carried casts: %w", err)
 	}
+	// While the fight goes on, only the leaver's go back.
+	carried = slices.DeleteFunc(carried, func(r playdb.SpellCast) bool { return len(only) > 0 && r.CasterID != only[0].CharacterID })
 	for _, r := range carried {
-		if !amongLeavers(only, func(o playdb.Combatant) bool { return o.CharacterID == r.CasterID }) {
-			continue // it fights on
-		}
 		mine := func(o playdb.Combatant) bool { return o.CharacterID == r.CasterID && !isCreature(o) }
 		i := slices.IndexFunc(cs, mine) // copies of an NPC share the character: any of them may hold the spell
 		if i >= 0 && !slices.ContainsFunc(cs, func(o playdb.Combatant) bool { return mine(o) && holdsConcentration(o, r.SpellKey) }) {
@@ -83,11 +82,6 @@ func (s *Service) endCarriedCasts(ctx context.Context, c *combatTx, cs, only []p
 		}
 	}
 	return nil
-}
-
-// amongLeavers says a give-back is for the combatant that match picks: for all of them when the fight ends (only nil).
-func amongLeavers(only []playdb.Combatant, match func(playdb.Combatant) bool) bool {
-	return only == nil || slices.ContainsFunc(only, match)
 }
 
 // closeLostCast ends a carried cast whose concentration no combatant of its caster kept; holds says one of them holds

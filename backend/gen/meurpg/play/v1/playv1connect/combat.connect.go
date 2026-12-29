@@ -926,6 +926,8 @@ type CombatServiceClient interface {
 	// combat's end would give it: its lasting effects and concentration go back to it and its token stays where it
 	// stood. Its creatures, its own mount among them, leave with it; another mount gets its own place back, whoever rode
 	// it stands on the ground, its grapples end and its open questions close, an Inspiration spent on one returning.
+	// An effect on it under a concentration whose caster fell or keeps no effects ends; what it put on the others that no
+	// concentration holds stays on them. Its earlier lines of the log keep its name.
 	// It comes back with AddCombatants. In an ACTIVE combat every removal writes a line of the log
 	// (COMBAT_LOG_KIND_COMBATANT_LEFT), and cannot be undone, nor can what came before it.
 	//
@@ -933,8 +935,8 @@ type CombatServiceClient interface {
 	//   - `not_found`: the combatant is not in this combat.
 	//   - `permission_denied`: the caller is a player.
 	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED), or
-	//     a damage the combatant attacked with, or took, is still to roll, to
-	//     apply or waiting for a reaction (PENDING_DAMAGE), unless its
+	//     a damage the combatant, or a creature that leaves with it, attacked with,
+	//     or took, is still to roll, to apply or waiting for a reaction (PENDING_DAMAGE), unless its
 	//     target is a creature that the end of a concentration took out: the
 	//     master settles it first.
 	RemoveCombatant(context.Context, *connect.Request[v1.RemoveCombatantRequest]) (*connect.Response[v1.RemoveCombatantResponse], error)
@@ -3551,6 +3553,8 @@ type CombatServiceHandler interface {
 	// combat's end would give it: its lasting effects and concentration go back to it and its token stays where it
 	// stood. Its creatures, its own mount among them, leave with it; another mount gets its own place back, whoever rode
 	// it stands on the ground, its grapples end and its open questions close, an Inspiration spent on one returning.
+	// An effect on it under a concentration whose caster fell or keeps no effects ends; what it put on the others that no
+	// concentration holds stays on them. Its earlier lines of the log keep its name.
 	// It comes back with AddCombatants. In an ACTIVE combat every removal writes a line of the log
 	// (COMBAT_LOG_KIND_COMBATANT_LEFT), and cannot be undone, nor can what came before it.
 	//
@@ -3558,8 +3562,8 @@ type CombatServiceHandler interface {
 	//   - `not_found`: the combatant is not in this combat.
 	//   - `permission_denied`: the caller is a player.
 	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED), or
-	//     a damage the combatant attacked with, or took, is still to roll, to
-	//     apply or waiting for a reaction (PENDING_DAMAGE), unless its
+	//     a damage the combatant, or a creature that leaves with it, attacked with,
+	//     or took, is still to roll, to apply or waiting for a reaction (PENDING_DAMAGE), unless its
 	//     target is a creature that the end of a concentration took out: the
 	//     master settles it first.
 	RemoveCombatant(context.Context, *connect.Request[v1.RemoveCombatantRequest]) (*connect.Response[v1.RemoveCombatantResponse], error)

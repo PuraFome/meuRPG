@@ -823,6 +823,8 @@ service CombatService {
   // combat's end would give it: its lasting effects and concentration go back to it and its token stays where it
   // stood. Its creatures, its own mount among them, leave with it; another mount gets its own place back, whoever rode
   // it stands on the ground, its grapples end and its open questions close, an Inspiration spent on one returning.
+  // An effect on it under a concentration whose caster fell or keeps no effects ends; what it put on the others that no
+  // concentration holds stays on them. Its earlier lines of the log keep its name.
   // It comes back with AddCombatants. In an ACTIVE combat every removal writes a line of the log
   // (COMBAT_LOG_KIND_COMBATANT_LEFT), and cannot be undone, nor can what came before it.
   //
@@ -830,8 +832,8 @@ service CombatService {
   //   - `not_found`: the combatant is not in this combat.
   //   - `permission_denied`: the caller is a player.
   //   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED), or
-  //     a damage the combatant attacked with, or took, is still to roll, to
-  //     apply or waiting for a reaction (PENDING_DAMAGE), unless its
+  //     a damage the combatant, or a creature that leaves with it, attacked with,
+  //     or took, is still to roll, to apply or waiting for a reaction (PENDING_DAMAGE), unless its
   //     target is a creature that the end of a concentration took out: the
   //     master settles it first.
   rpc RemoveCombatant(RemoveCombatantRequest) returns (RemoveCombatantResponse);
@@ -7519,7 +7521,8 @@ enum CombatLogKind {
   // the table screen too, since a player's character is never hidden.
   COMBAT_LOG_KIND_COMBATANT_JOINED = 122;
   // The master took a combatant out of a running combat ("Toren saiu do combate"): actor_label alone, since the combatant is gone.
-  // Everybody reads it; a creature the master keeps hidden gives only him the line.
+  // Everybody reads it of a player's character, and of a creature the players see; a creature the master keeps hidden gives
+  // only him the line, and on a map with the fog of war a player who did not see it gets none.
   COMBAT_LOG_KIND_COMBATANT_LEFT = 123;
 }
 

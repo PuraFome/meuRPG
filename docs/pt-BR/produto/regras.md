@@ -809,11 +809,15 @@ Uma condição com duas fontes (um efeito e uma marca do mestre, uma armadilha, 
 Os demais leem uma condição que também se sustenta sozinha como se nenhum efeito a desse, e a lista do mestre mostra os dois cartões, em que encerrar "Do mestre" tira só a marca.
 Tirar uma condição da lista do mestre encerra todas as fontes dela.
 Uma cura encerra todas as fontes da condição que ela cura, inclusive um efeito que a dá. Enquanto um efeito deixa a criatura Derrubada, ela não pode se levantar; sem um efeito assim, levantar-se tira a condição.
-Quem vê um combatente lê que ele está concentrando.
+
 O mestre pode tirar o personagem de um jogador de um combate em andamento, mesmo com 0 PV.
-Ele leva o que teria no fim do combate: os efeitos com o tempo que resta e a concentração.
+Ele leva o que teria no fim do combate: os efeitos com o tempo que resta e a concentração; um efeito sob uma concentração cujo conjurador caiu ou não guarda efeitos, como um monstro, acaba.
+O que ele pôs nos outros e nenhuma concentração mantém continua neles com o tempo que tem, e um fim contado no turno dele passa a ser contado no turno de quem foi afetado.
 As criaturas dele, inclusive a própria montaria, saem junto; outra montaria fica, quem o montava fica no chão, as agarradas dele acabam e as perguntas abertas se fecham, devolvendo uma Inspiração gasta numa delas.
-Um dano ainda por resolver que o cite é resolvido antes. Ele pode voltar como uma entrada tardia. A retirada não pode ser desfeita, e o registro diz "<nome> saiu do combate." a todos (de uma criatura que o mestre mantém escondida, só ao mestre).
+Um dano ainda por resolver que o cite, ou cite uma dessas criaturas, é resolvido antes. Ele pode voltar como uma entrada tardia. A retirada não pode ser desfeita.
+O registro diz "<nome> saiu do combate.": a todos quando é o personagem de um jogador ou uma criatura que os jogadores veem, só ao mestre quando é uma que ele mantém escondida. As linhas anteriores do personagem de um jogador continuam com o nome dele.
+
+Quem vê um combatente lê que ele está concentrando.
 O mestre e o jogador do próprio combatente leem o nome da magia.
 Os demais leem o nome se ele é do grupo e não o leem se é inimigo, até o mestre escolher para aquele combatente.
 Até lá, os demais não leem o nome de uma concentração enquanto ela mantém um efeito que o mestre escondeu.

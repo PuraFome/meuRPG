@@ -170,7 +170,7 @@ A hit by one of its own attacks may offer its owner a push or a pull ([Attacks a
 - **Who enters.** The living creatures of a player character enter when the combat is set up (`StartEncounter`), one row each, without initiative and without a square while the owner has no token.
   The owning player (or the master) rolls initiative with `SubmitInitiative`: one roll per summon (creatures with the same `summon_group_id` get the same d20 and total, and the bonus of whoever rolled; Conjure Animals is SRD rule, and the same holds, by our decision, for Animate Dead); the familiar rolls its own.
   The master can take one out of the combat (`RemoveCombatant`), and it stays in the owner's list.
-  Whoever leaves a combat in preparation takes the creatures along.
+  A player's character that the master takes out of a combat, in preparation or running, takes its creatures along.
   Those of Conjure Animals cast before combat enter with the owner already concentrating.
   A creature given by the master during a combat does not enter it.
   The player's initiative screen lists a "Suas criaturas" section below the character's roll, one row per casting, with the same ways to roll and the same dice-mode rules.

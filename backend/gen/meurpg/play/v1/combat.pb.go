@@ -3531,7 +3531,8 @@ const (
 	// the table screen too, since a player's character is never hidden.
 	CombatLogKind_COMBAT_LOG_KIND_COMBATANT_JOINED CombatLogKind = 122
 	// The master took a combatant out of a running combat ("Toren saiu do combate"): actor_label alone, since the combatant is gone.
-	// Everybody reads it; a creature the master keeps hidden gives only him the line.
+	// Everybody reads it of a player's character, and of a creature the players see; a creature the master keeps hidden gives
+	// only him the line, and on a map with the fog of war a player who did not see it gets none.
 	CombatLogKind_COMBAT_LOG_KIND_COMBATANT_LEFT CombatLogKind = 123
 )
 

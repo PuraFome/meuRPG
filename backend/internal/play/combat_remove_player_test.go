@@ -263,7 +263,8 @@ func TestRemovePlayerWithItsCreatureOnTurnTellsTheTurnChanged(t *testing.T) {
 	stream.ready(t)
 	a.mustRemove(t, e, "Pensantus")
 	a.wantOnTurn(t, "the creature left with its owner", 1, "Sálvia")
-	for ev := stream.nextChange(t); ev.GetTurnChanged() == nil; ev = stream.nextChange(t) {
+	for ev := stream.nextChange(t); ev.GetTurnChanged() == nil; {
+		ev = stream.nextChange(t) // the combat's and the log's hints come too
 	}
 }
 
@@ -271,7 +272,8 @@ func TestRemovePlayerItsEarlierLinesKeepItsName(t *testing.T) {
 	t.Parallel()
 	a := newArmed(t)
 	e := a.closeFight(t)
-	a.mustAttack(t, a.caio, e, "Toren", battleaxe, "Goblin", d20(1))
+	a.h.roller.queue(1) // a natural 1 misses: no damage is left open
+	a.mustAttack(t, a.caio, e, "Toren", battleaxe, "Goblin", inAppRoll)
 	e = a.mustRemove(t, e, "Toren")
 	for who, u := range map[string]*user{"the master": a.master, "its player": a.caio, "another player": a.ana} {
 		var lines []*playv1.CombatLogEntry
