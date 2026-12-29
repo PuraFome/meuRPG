@@ -301,6 +301,31 @@ func TestHidingTheCreatureOfAnOpenFeatureWindowTakesItFromThePlayer(t *testing.T
 	}
 }
 
+// Without a map (RN-25) a hidden goblin beside Toren starts its turn: the window is the master's alone, and no read and no
+// event of the players holds the goblin's name or ids.
+func TestWithoutAMapAHiddenCreatureBesideStartingItsTurnOpensTheFeatureWindowForTheMasterAlone(t *testing.T) {
+	w := haloWorld(t)
+	onMap := w.haloFightOf([]rulesv1.FeatureTriggerKind{rulesv1.FeatureTriggerKind_FEATURE_TRIGGER_KIND_ENEMY_STARTS_TURN_WITHIN}, [2]int32{5, 3}, false)
+	_, ids := w.theatreFight(t, w.toren, &charactersv1.Character{Id: onMap.GetCharacterId()})
+	goblin := w.combatantOf(w.master.currentEncounter(w), onMap.GetCharacterId())
+	w.hide(goblin.GetId(), true)
+	w.markBeside(ids[w.toren.GetId()], goblin.GetId())
+	w.secrets.add(&canary{needle: goblin.GetId(), kind: "feature-window-creature-id"})
+	w.secrets.add(&canary{needle: goblin.GetCharacterId(), kind: "feature-window-character-id"})
+	var window *playv1.ReactionWindow
+	got := w.hiddenOnlyEvents(func() {
+		w.passToGoblin(goblin)
+		window = w.thenTheMasterAnswers(t, goblin, playv1.ReactionChoice_REACTION_CHOICE_USE)
+	})
+	if d := window.GetTrigger().DistanceFt; d != nil {
+		t.Errorf("the window holds the distance %d in a combat without a map", *d)
+	}
+	w.requireWindowHeardByTheMasterAlone(t, got, window)
+	for _, p := range []*person{w.ana, w.caio} {
+		requireClean(t, p.name, "the stream", strings.Join(got[p.name], "\n"), []string{goblin.GetId(), goblin.GetCharacterId(), goblin.GetLabel()})
+	}
+}
+
 // Toren's reaction here is aimed at no creature (it gives him temporary hit points), so no hidden target makes its event secret:
 // the master answers the hidden goblin's window with USE and no player reads a line of the use, or the kind of the line. The master reads it (the positive control).
 func TestAnUnaimedFeatureUsedOnAHiddenCreaturesWindowLeavesNoLineForThePlayers(t *testing.T) {

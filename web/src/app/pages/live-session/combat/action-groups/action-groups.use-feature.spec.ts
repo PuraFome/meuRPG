@@ -170,19 +170,29 @@ describe('ActionGroups: a feature taken with UseFeature (#743)', () => {
     );
   });
 
-  it('says, only without a map, that the app asks only about who is beside (RN-25)', () => {
-    const asks =
+  it('says, only without a map, what the app asks of each trigger (RN-25)', () => {
+    const beside =
       'Sem mapa, o app só pergunta por quem está junto de você; além disso, a mesa decide.';
-    const waits = entity({
-      triggerKinds: [FeatureTriggerKind.ENEMY_STARTS_TURN_WITHIN],
-      action: { key: 'feature:halo', namePt: 'Halo de esporos', economy: ActionEconomy.REACTION },
-    });
-    const { row, fixture } = setup([waits]);
-    const note = () => plain(row('Halo de esporos').querySelector('.row__note')?.textContent);
-    expect(note()).toBe('');
-    fixture.componentRef.setInput('theatre', true);
-    fixture.detectChanges();
-    expect(note()).toBe(asks);
+    const never = 'Sem mapa, o app não pergunta por este gatilho: a mesa decide.';
+    const { ENEMY_STARTS_TURN_WITHIN: starts, ENEMY_MOVES_WITHIN: moves } = FeatureTriggerKind;
+    for (const [triggerKinds, text] of [
+      [[starts], beside],
+      [[moves], never],
+      [[starts, moves], beside],
+    ] as const) {
+      TestBed.resetTestingModule();
+      const action = {
+        key: 'feature:halo',
+        namePt: 'Halo de esporos',
+        economy: ActionEconomy.REACTION,
+      };
+      const { row, fixture } = setup([entity({ triggerKinds: [...triggerKinds], action })]);
+      const note = () => plain(row('Halo de esporos').querySelector('.row__note')?.textContent);
+      expect(note()).toBe('');
+      fixture.componentRef.setInput('theatre', true);
+      fixture.detectChanges();
+      expect(note()).toBe(text);
+    }
   });
 
   it('says nothing of who is beside on a reaction with no trigger', () => {
