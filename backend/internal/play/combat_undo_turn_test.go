@@ -188,16 +188,6 @@ func TestUndoTurnEnd_NotOfferedWhenSomethingElseWasWritten(t *testing.T) {
 			a.mustEndTurn(t, a.master, e)
 			return a, e, `SELECT count(*) FROM roll_mode_requests WHERE status <> 'open'`
 		},
-		"an area out of time": func(t *testing.T) (*armed, *playv1.Encounter, string) {
-			t.Helper()
-			c := druidCave(t)
-			e := c.zoneFight(t)
-			c.mustCastArea(t, c.caio, "Toren", moonbeamKey, slotOfLevel(2), at(18, 7), nil)
-			c.execSQL(t, `UPDATE spell_zones SET ends_round = 1`)
-			e = c.passTo(t, e, "Goblin")
-			c.passTo(t, e, "Toren")
-			return c.armed, e, `SELECT count(*) FROM session_events WHERE kind = 'lasting_effect_ended' AND payload->'lasting'->>'reason' = 'duration' AND NOT EXISTS (SELECT 1 FROM spell_zones)`
-		},
 		"an area that drifted": func(t *testing.T) (*armed, *playv1.Encounter, string) {
 			t.Helper()
 			c := zoneCave(t)

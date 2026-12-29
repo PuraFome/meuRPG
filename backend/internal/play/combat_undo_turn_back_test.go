@@ -145,3 +145,19 @@ func TestUndoTurnEnd_TheDamageOfAnEffectAtTheStartGoesBack(t *testing.T) {
 		})
 	}
 }
+
+func TestUndoTurnEnd_AnAreaOutOfTimeComesBack(t *testing.T) {
+	t.Parallel()
+	for name, concentration := range map[string]bool{"held by a concentration": true, "with no concentration": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := druidCave(t)
+			e := c.zoneFight(t)
+			c.mustCastArea(t, c.caio, "Toren", moonbeamKey, slotOfLevel(2), at(18, 7), nil)
+			c.execSQL(t, `UPDATE spell_zones SET ends_round = 1, concentration = $1`, concentration)
+			e = c.passTo(t, e, "Goblin")
+			theEndInto(t, c.armed, e, "Toren", `SELECT count(*) FROM session_events WHERE kind = 'lasting_effect_ended' AND payload->'lasting'->>'reason' = 'duration'
+				AND NOT EXISTS (SELECT 1 FROM spell_zones WHERE ended_at IS NULL)`)
+		})
+	}
+}
