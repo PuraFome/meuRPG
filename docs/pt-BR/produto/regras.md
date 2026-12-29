@@ -810,6 +810,10 @@ Os demais leem uma condição que também se sustenta sozinha como se nenhum efe
 Tirar uma condição da lista do mestre encerra todas as fontes dela.
 Uma cura encerra todas as fontes da condição que ela cura, inclusive um efeito que a dá. Enquanto um efeito deixa a criatura Derrubada, ela não pode se levantar; sem um efeito assim, levantar-se tira a condição.
 Quem vê um combatente lê que ele está concentrando.
+O mestre pode tirar o personagem de um jogador de um combate em andamento, mesmo com 0 PV.
+Ele leva o que teria no fim do combate: os efeitos com o tempo que resta e a concentração.
+As criaturas dele, inclusive a própria montaria, saem junto; outra montaria fica, quem o montava fica no chão, as agarradas dele acabam e as perguntas abertas se fecham, devolvendo uma Inspiração gasta numa delas.
+Um dano ainda por resolver que o cite é resolvido antes. Ele pode voltar como uma entrada tardia. A retirada não pode ser desfeita, e o registro diz "<nome> saiu do combate." a todos (de uma criatura que o mestre mantém escondida, só ao mestre).
 O mestre e o jogador do próprio combatente leem o nome da magia.
 Os demais leem o nome se ele é do grupo e não o leem se é inimigo, até o mestre escolher para aquele combatente.
 Até lá, os demais não leem o nome de uma concentração enquanto ela mantém um efeito que o mestre escondeu.

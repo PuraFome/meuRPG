@@ -810,6 +810,10 @@ The others read a condition that also stands by itself as if no effect gave it, 
 Taking a condition off the master's list ends every source of it.
 A cure ends every source of the condition it cures, an effect that gives it too. While an effect gives Prone the creature cannot stand up; with no such effect, standing up takes it off.
 Everyone who sees a combatant reads that it is concentrating.
+The master may take a player's character out of a running fight, at 0 hit points too.
+It takes what it would have at the fight's end: its effects with the time they have left, and its concentration.
+Its creatures, its own mount among them, leave with it; another mount stays, whoever rode it stands on the ground, its grapples end and its open questions close, returning an Inspiration spent on one.
+A damage still to settle that names it is settled first. It may come back as a late entry. The removal cannot be undone, and the log says "<nome> saiu do combate." to everybody (for a creature the master keeps hidden, to the master alone).
 The master and the combatant's own player read the name of the spell.
 The others read the name of the party's and not of an enemy's, until the master chooses for that combatant.
 Until then, the others do not read the name of a concentration while it holds an effect the master hid.

@@ -633,6 +633,7 @@ var logHandlers = map[string]logHandler{
 	eventCombatantDismounted:     plainLine(playv1.CombatLogKind_COMBAT_LOG_KIND_DISMOUNTED),
 	eventDoorOpened:              plainLine(playv1.CombatLogKind_COMBAT_LOG_KIND_DOOR_OPENED),
 	eventCombatantsAdded:         (*logBuilder).monstersAdded,
+	eventCombatantRemoved:        combatantLeftLine,
 	eventInitiativeSubmitted:     (*logBuilder).lateRoll,
 	eventLegendarySpent:          masterLine(playv1.CombatLogKind_COMBAT_LOG_KIND_LEGENDARY_SPENT),
 	eventRechargeRolled:          masterLine(playv1.CombatLogKind_COMBAT_LOG_KIND_RECHARGE_ROLLED),
@@ -733,14 +734,6 @@ func (b *logBuilder) entry(e playdb.ListEncounterEventsRow) *logEntry {
 func plainLine(kind playv1.CombatLogKind) logHandler {
 	return func(_ *logBuilder, _ playdb.ListEncounterEventsRow, entry *logEntry) bool {
 		entry.kind = kind
-		return true
-	}
-}
-
-// masterLine is the handler of an event that is a line of the kind for the master alone.
-func masterLine(kind playv1.CombatLogKind) logHandler {
-	return func(_ *logBuilder, _ playdb.ListEncounterEventsRow, entry *logEntry) bool {
-		entry.kind, entry.masterOnly = kind, true
 		return true
 	}
 }
@@ -1388,6 +1381,7 @@ var logFillers = map[playv1.CombatLogKind]logFiller{
 	playv1.CombatLogKind_COMBAT_LOG_KIND_EXHAUSTION:              (*logEntry).fillEffect,
 	playv1.CombatLogKind_COMBAT_LOG_KIND_RESOURCE:                (*logEntry).fillResource,
 	playv1.CombatLogKind_COMBAT_LOG_KIND_MONSTERS_ADDED:          (*logEntry).fillMonsters,
+	playv1.CombatLogKind_COMBAT_LOG_KIND_COMBATANT_LEFT:          (*logEntry).fillLeft,
 	playv1.CombatLogKind_COMBAT_LOG_KIND_LEGENDARY_SPENT:         (*logEntry).fillLegendarySpent,
 	playv1.CombatLogKind_COMBAT_LOG_KIND_RECHARGE_ROLLED:         (*logEntry).fillRechargeRolled,
 	playv1.CombatLogKind_COMBAT_LOG_KIND_GEAR_SWAPPED:            (*logEntry).fillGearSwapped,

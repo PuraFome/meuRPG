@@ -747,7 +747,7 @@ const (
 	// MoveCombatant: another combatant stands on the square. CastSpell and PreviewSpellArea of a sphere that takes a free
 	// square (Flaming Sphere): a creature the caster's player sees holds it (`combatant_ids`).
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SQUARE_OCCUPIED EncounterBlockedReason = 13
-	// RemoveCombatant: a player's combatant cannot leave an ACTIVE combat.
+	// No longer sent: a player's combatant may leave an ACTIVE combat (RemoveCombatant).
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_PLAYER_IN_COMBAT EncounterBlockedReason = 14
 	// RollAttack, TakeAction: the action of this turn is already used.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ACTION_USED EncounterBlockedReason = 15

@@ -56,16 +56,19 @@ func (s *Service) carryCasts(ctx context.Context, c *combatTx, cb playdb.Combata
 	return nil
 }
 
-// endCarriedCasts runs when a combat ends (endEncounter): the concentration its
+// endCarriedCasts runs when a combat ends (endEncounter), or for only those who leave a running one: the concentration its
 // combatants held goes back to the casts. A spell whose concentration ended in the
 // fight (broken, or replaced by another) ends with it; a casting whose concentration
 // broke fails, and no slot was spent (SRD 5.1, "Longer Casting Times").
-func (s *Service) endCarriedCasts(ctx context.Context, c *combatTx, cs []playdb.Combatant) error {
+func (s *Service) endCarriedCasts(ctx context.Context, c *combatTx, cs, only []playdb.Combatant) error {
 	carried, err := c.q.ListCarriedSpellCasts(ctx, &c.enc.ID)
 	if err != nil {
 		return fmt.Errorf("list the carried casts: %w", err)
 	}
 	for _, r := range carried {
+		if !amongLeavers(only, func(o playdb.Combatant) bool { return o.CharacterID == r.CasterID }) {
+			continue // it fights on
+		}
 		mine := func(o playdb.Combatant) bool { return o.CharacterID == r.CasterID && !isCreature(o) }
 		i := slices.IndexFunc(cs, mine) // copies of an NPC share the character: any of them may hold the spell
 		if i >= 0 && !slices.ContainsFunc(cs, func(o playdb.Combatant) bool { return mine(o) && holdsConcentration(o, r.SpellKey) }) {
@@ -80,6 +83,11 @@ func (s *Service) endCarriedCasts(ctx context.Context, c *combatTx, cs []playdb.
 		}
 	}
 	return nil
+}
+
+// amongLeavers says a give-back is for the combatant that match picks: for all of them when the fight ends (only nil).
+func amongLeavers(only []playdb.Combatant, match func(playdb.Combatant) bool) bool {
+	return only == nil || slices.ContainsFunc(only, match)
 }
 
 // closeLostCast ends a carried cast whose concentration no combatant of its caster kept; holds says one of them holds

@@ -176,16 +176,26 @@ func (s *Service) settleEndedCombatants(ctx context.Context, c *combatTx, cs []p
 	if err := s.discardReactions(ctx, c); err != nil {
 		return err
 	}
+	return s.giveBackHoldings(ctx, c, cs, nil)
+}
+
+// giveBackHoldings gives back what the running fight held of its combatants cs: of all of them when it ends, and of only
+// those of only when they leave it while it goes on (RN-22).
+func (s *Service) giveBackHoldings(ctx context.Context, c *combatTx, cs, only []playdb.Combatant) error {
+	leaving := cs
+	if only != nil {
+		leaving = only
+	}
 	// The creatures keep the hit points they had when the fight ended (MR-037).
-	if err := s.writeBackCreatures(ctx, c, cs); err != nil {
+	if err := s.writeBackCreatures(ctx, c, leaving); err != nil {
 		return err
 	}
 	// A familiar's sight begun in the fight ends with it (MR-036).
-	if err := s.endCombatSights(ctx, c, cs); err != nil {
+	if err := s.endCombatSights(ctx, c, leaving); err != nil {
 		return err
 	}
 	// The temporary states that last a number of rounds end with the fight that counted them.
-	if err := s.endCombatStates(ctx, c, cs); err != nil {
+	if err := s.endCombatStates(ctx, c, leaving); err != nil {
 		return err
 	}
 	held, err := s.concentrationHolders(ctx, c)
@@ -193,17 +203,17 @@ func (s *Service) settleEndedCombatants(ctx context.Context, c *combatTx, cs []p
 		return err
 	}
 	// The effects on the characters go back to game time with the rounds they have left.
-	if err := s.effectsToCharacters(ctx, c, cs, nil); err != nil {
+	if err := s.effectsToCharacters(ctx, c, cs, only); err != nil {
 		return err
 	}
-	if err := s.resetCuttingWords(ctx, c, cs); err != nil {
+	if err := s.resetCuttingWords(ctx, c, leaving); err != nil {
 		return err
 	}
 	// The concentration the combatants carried goes back to the casts (casting_combat.go).
-	if err := s.endCarriedCasts(ctx, c, cs); err != nil {
+	if err := s.endCarriedCasts(ctx, c, cs, only); err != nil {
 		return err
 	}
-	return s.keepConcentrations(ctx, c, cs, held) // the ones cast in the fight go on after it (casting_outlast.go)
+	return s.keepConcentrations(ctx, c, cs, only, held) // the ones cast in the fight go on after it (casting_outlast.go)
 }
 
 // moveTokensToTheirSquares moves the tokens of the player characters, and of the creatures

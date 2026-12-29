@@ -110,9 +110,9 @@ type keptCopy struct {
 	det  *rules.SpellDetails
 }
 
-// keepConcentrations runs when a combat ends, after endCarriedCasts. A combat-only character (a bestiary monster) is like
+// keepConcentrations runs after endCarriedCasts, for the same combatants. A combat-only character (a bestiary monster) is like
 // a creature: no cast is kept for it.
-func (s *Service) keepConcentrations(ctx context.Context, c *combatTx, cs []playdb.Combatant, holders []lingering.Holder) error {
+func (s *Service) keepConcentrations(ctx context.Context, c *combatTx, cs, only []playdb.Combatant, holders []lingering.Holder) error {
 	chars, err := s.combatCharacters(ctx, c, cs)
 	if err != nil {
 		return err
@@ -124,7 +124,8 @@ func (s *Service) keepConcentrations(ctx context.Context, c *combatTx, cs []play
 	byChar, order := map[string][]keptCopy{}, []string{}
 	for _, cb := range cs {
 		key := conv.OrZero(cb.ConcentrationSpell)
-		if key == "" || key == concentrationReadied || !backedByCharacter(cb) || cb.Defeated || chars[cb.CharacterID].CombatOnly {
+		if key == "" || key == concentrationReadied || !backedByCharacter(cb) || cb.Defeated || chars[cb.CharacterID].CombatOnly ||
+			!amongLeavers(only, func(o playdb.Combatant) bool { return o.ID == cb.ID }) {
 			continue
 		}
 		k, known, err := s.keptCopyOf(ctx, c, cb, holders, casts[[2]string{cb.ID, key}], casts[[2]string{cb.ID, ""}].Round)

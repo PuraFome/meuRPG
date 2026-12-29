@@ -18314,7 +18314,7 @@ export enum EncounterBlockedReason {
   SQUARE_OCCUPIED = 13,
 
   /**
-   * RemoveCombatant: a player's combatant cannot leave an ACTIVE combat.
+   * No longer sent: a player's combatant may leave an ACTIVE combat (RemoveCombatant).
    *
    * @generated from enum value: ENCOUNTER_BLOCKED_REASON_PLAYER_IN_COMBAT = 14;
    */
@@ -23017,15 +23017,21 @@ export const CombatService: GenService<{
   /**
    * RemoveCombatant takes a combatant out of the combat. Only the master may
    * call it. If it is acting in an ACTIVE combat, it leaves the turn first: the
-   * turn passes to the next group when nobody who acts is left in its group. A player's combatant can be removed only in SETUP.
+   * turn passes to the next group when nobody who acts is left in its group.
+   *
+   * A player's character may be removed from an ACTIVE combat too, at 0 hit points as well (RN-22). It gets what the
+   * combat's end would give it: its lasting effects and concentration go back to it and its token stays where it
+   * stood. Its creatures, its own mount among them, leave with it; another mount gets its own place back, whoever rode
+   * it stands on the ground, its grapples end and its open questions close, an Inspiration spent on one returning.
+   * It comes back with AddCombatants. In an ACTIVE combat every removal writes a line of the log
+   * (COMBAT_LOG_KIND_COMBATANT_LEFT), and cannot be undone, nor can what came before it.
    *
    * Errors:
    *   - `not_found`: the combatant is not in this combat.
    *   - `permission_denied`: the caller is a player.
    *   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED), or
-   *     the combatant is a player's and the combat is ACTIVE
-   *     (PLAYER_IN_COMBAT), or a damage the combatant attacked with, or
-   *     took, is still to roll or to apply (PENDING_DAMAGE), unless its
+   *     a damage the combatant attacked with, or took, is still to roll, to
+   *     apply or waiting for a reaction (PENDING_DAMAGE), unless its
    *     target is a creature that the end of a concentration took out: the
    *     master settles it first.
    *

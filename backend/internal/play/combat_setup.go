@@ -624,9 +624,10 @@ func (s *Service) RemoveCombatant(
 	}
 
 	var turnPassed bool
+	var gone []playdb.Combatant // who left a running fight, the removed one first
 	res, err := s.write(ctx, combatWrite{m: m, key: key, hash: idem.Hash(req.Msg), kind: eventCombatantRemoved, encounterID: encID}, func(c *combatTx) (any, error) {
-		turnPassed = false
-		return s.removeWrite(ctx, c, m, combID, &turnPassed)
+		turnPassed, gone = false, nil
+		return s.removeWrite(ctx, c, m, combID, &turnPassed, &gone)
 	})
 	if err != nil {
 		return nil, s.dbError(ctx, "remove a combatant", err)
@@ -635,6 +636,11 @@ func (s *Service) RemoveCombatant(
 		s.publishEncounterChanged(ctx, m.CampaignID, d.enc)
 		if turnPassed {
 			s.publishTurnChanged(ctx, m.CampaignID, d)
+		}
+		if len(gone) > 0 {
+			s.publishCreaturesOfCombat(m.CampaignID, gone)
+			s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, !gone[0].Hidden)
+			s.tellCombatMap(m.CampaignID, d.enc.MapID)
 		}
 	})
 	if err != nil {
@@ -645,7 +651,7 @@ func (s *Service) RemoveCombatant(
 
 // removeWrite is the transaction of RemoveCombatant: the checks, the creatures that go with
 // the combatant, the turn, and the rows.
-func (s *Service) removeWrite(ctx context.Context, c *combatTx, m authz.Membership, combID string, turnPassed *bool) (any, error) {
+func (s *Service) removeWrite(ctx context.Context, c *combatTx, m authz.Membership, combID string, turnPassed *bool, gone *[]playdb.Combatant) (any, error) {
 	if err := notEnded(c.enc); err != nil {
 		return nil, err
 	}
@@ -660,11 +666,11 @@ func (s *Service) removeWrite(ctx context.Context, c *combatTx, m authz.Membersh
 	if err := mayLeave(ctx, c, cs, target); err != nil {
 		return nil, err
 	}
-	if cs, err = s.releaseCreatures(ctx, c, cs, target); err != nil {
+	ev, err := removalEvent(ctx, c, cs, target, gone)
+	if err != nil {
 		return nil, err
 	}
-	// A mount it carried has its own place back before the turn is settled.
-	if cs, _, err = releaseMountOf(ctx, c, cs, target); err != nil {
+	if cs, target, err = s.clearTheWay(ctx, c, cs, target); err != nil {
 		return nil, err
 	}
 	// It leaves the turn first; the turn passes when nobody who acts is left.
@@ -672,9 +678,9 @@ func (s *Service) removeWrite(ctx context.Context, c *combatTx, m authz.Membersh
 		return nil, err
 	}
 	*turnPassed = *turnPassed || inTurn(c.enc, target)
-	// A character keeps what is on it: the effects go back to game time before the row
-	// (and the effects with it) is deleted.
-	if err := s.effectRowsToCharacters(ctx, c, cs, []playdb.Combatant{target}); err != nil {
+	// A character keeps what is on it: it goes back before the row (and the effects with
+	// it) is deleted.
+	if err := s.leaveFight(ctx, c, cs, *gone, target); err != nil {
 		return nil, err
 	}
 	if err := s.resetWhenLast(ctx, c, cs, target); err != nil {
@@ -694,50 +700,5 @@ func (s *Service) removeWrite(ctx context.Context, c *combatTx, m authz.Membersh
 		return nil, err
 	}
 	c.characterID = &target.CharacterID
-	return map[string]any{"combatant_id": target.ID, "hidden": target.Hidden}, nil
-}
-
-// mayLeave checks that the combatant may leave: not a player in a combat that is running,
-// and not while a damage still names it.
-func mayLeave(ctx context.Context, c *combatTx, cs []playdb.Combatant, target playdb.Combatant) error {
-	if target.Kind == kindPlayer && c.enc.Status == statusActive {
-		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_PLAYER_IN_COMBAT, "a player's combatant cannot leave a combat that is running")
-	}
-	// A damage still to roll or to apply that names the combatant (as the attacker or
-	// as the target) goes with it, and the log would keep an attack whose damage never
-	// lands: the master rolls, applies or discards it first.
-	open, err := c.q.ListOpenPendingDamages(ctx, c.enc.ID)
-	if err != nil {
-		return fmt.Errorf("list the pending damage: %w", err)
-	}
-	if slices.ContainsFunc(open, func(p playdb.PendingDamage) bool {
-		return !emptyHit(p) && (p.TargetID == target.ID || conv.OrZero(p.AttackerID) == target.ID) && slices.ContainsFunc(cs, func(o playdb.Combatant) bool { return o.ID == p.TargetID }) // a dismissed target's holds nothing
-	}) {
-		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_PENDING_DAMAGE, "a damage is still to roll or to apply")
-	}
-	return nil
-}
-
-// releaseCreatures writes back the hit points of the creatures that leave with the combatant,
-// and returns the combatants that are left. A player's character that leaves a combat in
-// SETUP takes its creatures out with it; a creature that leaves keeps the hit points it has.
-func (s *Service) releaseCreatures(ctx context.Context, c *combatTx, cs []playdb.Combatant, target playdb.Combatant) ([]playdb.Combatant, error) {
-	var err error
-	if target.Kind == kindPlayer {
-		owned := slices.DeleteFunc(slices.Clone(cs), func(o playdb.Combatant) bool { return !isCreature(o) || o.CharacterID != target.CharacterID })
-		if len(owned) > 0 {
-			if err := s.writeBackCreatures(ctx, c, owned); err != nil {
-				return nil, err
-			}
-			if cs, _, err = s.dropCombatants(ctx, c, cs, owned, false); err != nil {
-				return nil, err
-			}
-		}
-	}
-	if isCreature(target) {
-		if err := s.writeBackCreatures(ctx, c, []playdb.Combatant{target}); err != nil {
-			return nil, err
-		}
-	}
-	return cs, nil
+	return ev, nil
 }
