@@ -22,7 +22,7 @@ A bestiary monster, copies of one NPC and a creature keep nothing: their rows st
 A condition that outlives the fight and has no row of its own is noted among the combatant's `condition_sources` with `lasts` (`noteLasting`, for a failed save of an attack, an action or a trap, `rules.Outlasts`), and no player reads the note.
 `keepLastingConditions` turns each noted condition the combatant still has, and petrified, into a `character_effects` row that lasts until the master ends it, when the combat ends or the character leaves.
 A timed row of the same condition does not stand in for it.
-A note stays when its condition leaves, so that an undo brings both back; it is void once the condition is given again (`writeConditions`).
+A note and a source of a condition are dropped when the condition stops standing by itself (`writeConditions`, `manualConditions`); the undo restores them from the event's `sources_before`.
 An effect in a combat names the combatant of its caster (`source_id`), which is what ends it with the caster's concentration.
 A caster who comes in after its effects gets them: the effects with no source of its active casts take its combatant, and the clock stays as it is (`linkCasters`, called by `settleJoined`).
 A cast held by concentration takes only the combatant that concentrates on its spell, and none when no combatant does; any other cast takes the first combatant of its caster (`casterCombatantOf`, also used for an effect a character brings in).
@@ -170,7 +170,7 @@ Their entries are in `combat_effects.json`; the slot and, for Magic Weapon, the 
   After a cast, a kept quiet save and a hit that Shield stops, `releaseUnheld` runs it for a spell whose effect applies to `failed_save` or `hit`.
   The concentration stands while an effect of that caster and spell, an open window of the cast or its area stands.
   It ends as for an incapacitated caster.
-  The line is the master's when the targets concerned were hidden.
+  The line is read by who reads the line of the cast, a quiet answer included: it is the master's only for a hidden caster.
 - **Start saves.** `openStartSaves` asks none while what its failure brings, from the same cast, holds the creature.
 - **Ending by a cure** (`combat_cure.go`).
   Lay on Hands against a poison and Heal end every source of the condition they cure: the mark that stands by itself and every effect that gives it (reason `cured`).

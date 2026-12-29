@@ -291,7 +291,7 @@ func (s *Service) useShield(ctx context.Context, c *combatTx, w playdb.ReactionW
 	if _, err := s.closeWindow(ctx, c, w, windowAnswered, reaction.ReasonNone, windowOutcome{Used: true, Slot: slot, Stopped: stopped, ByMaster: c.master}, ""); err != nil {
 		return none, nil, err
 	}
-	if err := s.releaseUnheld(ctx, c, attacker.ID, p.AttackKey, []string{target.ID}); err != nil { // a stopped hit holds nobody
+	if err := s.releaseUnheld(ctx, c, attacker.ID, p.AttackKey); err != nil { // a stopped hit holds nobody
 		return none, nil, err
 	}
 	c.lastAnswered = reaction.Shield

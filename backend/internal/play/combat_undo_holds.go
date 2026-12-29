@@ -63,7 +63,7 @@ func (s *Service) withHolds(ctx context.Context, c *combatTx, payload any) (any,
 	if !ok {
 		return payload, nil
 	}
-	ev.OwnBefore = c.ownBefore
+	ev.conditionsBefore = c.conditionsBefore
 	if c.hpBefore == nil {
 		return ev, nil
 	}

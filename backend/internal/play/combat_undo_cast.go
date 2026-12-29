@@ -278,12 +278,6 @@ func (u *undoer) castHitsBack(ctx context.Context, _ playdb.Combatant, ev action
 // changed its hit points, death saves and conditions; a creature's action gave it a condition.
 func (u *undoer) castHitTargetBack(ctx context.Context, h castHit) error {
 	target, ok := u.find(h.Target)
-	if ok && h.Feared != "" { // the source of fear the hit added goes with it
-		kept := slices.DeleteFunc(readConditionSources(target.ConditionSources), func(cs conditionSource) bool { return cs == conditionSource{Condition: frightened, SourceID: h.Feared} })
-		if err := setConditionSources(ctx, u.c, &target, kept); err != nil {
-			return err
-		}
-	}
 	switch {
 	case ok && (h.Fx != "" || h.Restore != nil): // an effect's temporary hit points leave no Fx
 		return u.castTargetBack(ctx, target, h)

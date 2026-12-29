@@ -624,12 +624,13 @@ func (s *Service) afterConditionsSet(ctx context.Context, c *combatTx, target pl
 }
 
 // conditionSourcesFor says where the conditions of a combatant that come from something
-// come from and when they end, written for the viewer: a source it does not see is left out.
+// come from and when they end: a source out of the fight or unseen is left out, and decorateConditions drops unread conditions.
 func conditionSourcesFor(who playdb.Combatant, cs []playdb.Combatant, v combatViewer, names func(string) string) []*playv1.ConditionSource {
 	var out []*playv1.ConditionSource
+	seen := slices.DeleteFunc(slices.Clone(cs), func(o playdb.Combatant) bool { return !v.sees(o) })
 	for _, src := range readConditionSources(who.ConditionSources) {
-		source, _ := combatantByID(cs, src.SourceID)
-		if src.Lasts || !slices.Contains(manualConditions(who), src.Condition) || source.ID != "" && !v.sees(source) {
+		source, there := combatantByID(seen, src.SourceID)
+		if src.Lasts || src.SourceID != "" && !there {
 			// A note for the end of the fight explains nothing in it, and what a player does not see never explains a condition (RN-10).
 			continue
 		}
@@ -646,7 +647,7 @@ func conditionSourcesFor(who playdb.Combatant, cs []playdb.Combatant, v combatVi
 		if source.Label != "" {
 			item.TextPt += " (" + source.Label + ")"
 		}
-		if ends, ok := combatantByID(cs, src.EndsCombatantID); ok && v.sees(ends) {
+		if ends, ok := combatantByID(seen, src.EndsCombatantID); ok {
 			when := "até o fim da vez de "
 			if src.EndsPhase == "start_of_turn" {
 				when = "até o começo da vez de "

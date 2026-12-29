@@ -215,43 +215,55 @@ func (w *world) checkTheOwnerReadsNoSource(t *testing.T, creatureID string, foe 
 // Frightened is its owner's to read, and so is where it comes from: a companion's player reads neither, whatever became
 // of the source (RN-10).
 func TestTheSourceOfAConditionIsReadWithTheCondition(t *testing.T) {
-	for name, tc := range map[string]struct {
-		source string
-		after  func(rt *rollsTable)
-		kept   bool // the owner reads where the fear comes from
-	}{
+	remove := func(rt *rollsTable) {
+		must(rt.master.combat.RemoveCombatant(rt.t.Context(), rq(&playv1.RemoveCombatantRequest{
+			CampaignId: rt.campaign, EncounterId: rt.encounter.GetId(), CombatantId: rt.ids["Bandido"], IdempotencyKey: newKey(),
+		})))
+	}
+	for name, tc := range map[string]sourceRow{
 		"a source in sight": {source: "Bandido", kept: true},
 		"a hidden source":   {source: "EscondidoA"},
-		"a removed source": {source: "Bandido", after: func(rt *rollsTable) {
-			must(rt.master.combat.RemoveCombatant(rt.t.Context(), rq(&playv1.RemoveCombatantRequest{
-				CampaignId: rt.campaign, EncounterId: rt.encounter.GetId(), CombatantId: rt.ids["Bandido"], IdempotencyKey: newKey(),
-			})))
-		}},
+		"a removed source":  {source: "Bandido", after: remove},
 	} {
-		t.Run(name, func(t *testing.T) {
-			rt := newRollsTable(t)
-			defer func() {
-				if r := recover(); r != nil {
-					t.Fatalf("the table: %v", r)
-				}
-			}()
-			rt.toTurn(labelToren)
-			rt.sourced(labelToren, tc.source, "condition:frightened")
-			if got := rt.combatantOf(rt.master, labelToren).GetConditionSources(); len(got) != 1 {
-				t.Fatalf("the master reads the sources %v, want one (the positive control)", got)
-			}
-			if tc.after != nil {
-				tc.after(rt)
-			}
-			if got := rt.combatantOf(rt.ana, labelToren).GetConditionSources(); len(got) != 0 {
-				t.Errorf("Ana reads the sources %v of a condition she does not read", got)
-			}
-			if body := protojson.Format(rt.combatantOf(rt.ana, labelToren)); strings.Contains(body, fearText) {
-				t.Errorf("Ana reads the fear: %s", body)
-			}
-			if got := rt.combatantOf(rt.caio, labelToren).GetConditionSources(); (len(got) == 1) != tc.kept || len(got) > 1 {
-				t.Errorf("Caio reads the sources %v, want one: %v", got, tc.kept)
-			}
-		})
+		t.Run(name, func(t *testing.T) { checkSourceReaders(t, tc) })
+	}
+}
+
+// sourceRow is who frightens Toren, what happens to it, and whether his player then reads where the fear comes from.
+type sourceRow struct {
+	source string
+	after  func(rt *rollsTable)
+	kept   bool
+}
+
+func checkSourceReaders(t *testing.T, tc sourceRow) {
+	t.Helper()
+	rt := newRollsTable(t)
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("the table: %v", r)
+		}
+	}()
+	rt.toTurn(labelToren)
+	rt.sourced(labelToren, tc.source, "condition:frightened")
+	if got := rt.combatantOf(rt.master, labelToren).GetConditionSources(); len(got) != 1 {
+		t.Fatalf("the master reads the sources %v, want one (the positive control)", got)
+	}
+	if tc.after != nil {
+		tc.after(rt)
+	}
+	ana := rt.combatantOf(rt.ana, labelToren)
+	if got := ana.GetConditionSources(); len(got) != 0 {
+		t.Errorf("Ana reads the sources %v of a condition she does not read", got)
+	}
+	if body := protojson.Format(ana); strings.Contains(body, fearText) {
+		t.Errorf("Ana reads the fear: %s", body)
+	}
+	want := 0
+	if tc.kept {
+		want = 1
+	}
+	if got := rt.combatantOf(rt.caio, labelToren).GetConditionSources(); len(got) != want {
+		t.Errorf("Caio reads the sources %v, want %d", got, want)
 	}
 }

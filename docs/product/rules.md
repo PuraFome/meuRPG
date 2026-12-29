@@ -824,7 +824,7 @@ A druid that falls unconscious returns to its own form, whatever gave the condit
 Casting a second concentration spell ends the first, and the log says that it ended; which spell it was is read by the master and the caster's own player.
 A spell that holds only who fails its save or is hit (Hold Person, Ray of Enfeeblement) stops being concentrated on once it holds nobody, at the cast or with a later save.
 The slot stays spent, and a spell the app only narrates keeps its concentration.
-The line that says it ended is the master's alone when the targets that ended it were hidden from the players.
+Who reads the line of the cast reads the line that says it ended, whatever stood in the area; a hidden caster's line of the end is the master's alone.
 Concentration does not end with a combat: a character or a single NPC still concentrating on a spell when the combat ends keeps it (RN-32).
 A readied spell holds the concentration until it is released or lost (RN-31): readying a spell ends another concentration, and the end of its concentration loses the spell.
 A spell or the master that ends concentration on a summoning spell (Conjure Animals) dismisses the creatures of a player's character's casting.
@@ -840,6 +840,7 @@ Clouds and magical Darkness hide a source on any map; walls and darkness hide it
 With no source kept (a condition the master marks by hand) the disadvantage holds, and so it does outside a combat.
 A player's walk or jump, or the walk of a mount the player steers, that would end nearer to a source the frightened creature sees is refused, be the frightened one the mover or the rider: the squares are still offered and the move is refused. The master moves anyone, and a push or a drag is never refused.
 The roll names the source to whoever sees it ("Amedrontado por Múmia"); a source they do not see reads "Outra fonte".
+Where a condition comes from is read only by who reads that condition, and only while the source is in the fight and they see it.
 In a combat, where the change that gave the condition has an undo (the conditions the master marks, a spell, a trap), undoing it brings the concentration back with its effects, areas, creatures and Hunter's Mark; a change with no undo (an effect the master adds, a creature's rider used on a hit) brings nothing back.
 Outside a combat, the master or a spell that incapacitates a character ends the cast it concentrates on, a casting that takes time fails, and taking the condition off brings nothing back.
 
@@ -2002,6 +2003,7 @@ Tests: `combat_creature_action_test.go` in `internal/play`, `creatureaction_test
 When the save of a creature's action (RN-38) names a condition, a target that fails it gets the condition, like any other condition (RN-22), unless it is immune to it or already has it.
 The SRD words the duration ("for 1 minute") and sometimes a new save at the end of each of the target's turns; the app writes both in the log line and in a note under the result and counts no time, so the master ends the condition.
 The condition of an attack, an action or a trap that lasts more than a minute becomes an effect of the character when the fight ends, and the master ends it outside the combat too; the next fight brings it in.
+That time and the source of a condition end when the condition no longer stands without an effect, and the master's undo leaves both as they were before the act.
 So does a condition that the text ends only by a cure: the death dog's and the otyugh's poison, the erinyes's arrow, and petrified however it was given.
 What ends with the hold (a grapple, a web, a net) and a condition with no time go with the fight.
 The log line says which targets got it. A player reads the condition for a target they own and for one that wears a sign everyone sees; for any other target, only the pass or fail.

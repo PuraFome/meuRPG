@@ -824,7 +824,7 @@ Um druida que fica inconsciente volta à própria forma, seja o que for que deu 
 Conjurar uma segunda magia de concentração encerra a primeira, e o registro diz que ela terminou; qual era a magia é lido pelo mestre e pelo jogador de quem conjurou.
 Uma magia que só prende quem falha no teste ou é atingido (Imobilizar Pessoa, Raio do Enfraquecimento) deixa de pedir concentração quando não prende ninguém, na conjuração ou num teste posterior.
 O espaço de magia continua gasto, e uma magia que o app só narra mantém a concentração.
-A linha que diz que ela terminou é só do mestre quando os alvos que a fizeram terminar estavam escondidos dos jogadores.
+Quem lê a linha da conjuração lê a linha que diz que ela terminou, seja o que for que estivesse na área; a linha do fim de um conjurador escondido é só do mestre.
 A concentração não acaba com o combate: um personagem ou um NPC único que ainda se concentra numa magia quando o combate termina continua com ela (RN-32).
 Uma magia preparada mantém a concentração até ser liberada ou perdida (RN-31): preparar uma magia encerra outra concentração, e o fim da concentração faz perder a magia.
 Uma magia, ou o mestre, que encerra a concentração de uma magia de invocação (Conjurar Animais) dispensa as criaturas da conjuração de um personagem de jogador.
@@ -840,6 +840,7 @@ Nuvens e a Escuridão mágica escondem uma fonte em qualquer mapa; paredes e esc
 Sem fonte registrada (uma condição marcada pelo mestre) a desvantagem continua, e também fora de um combate.
 O passo ou o salto de um jogador, ou o passo de uma montaria que o jogador conduz, que terminaria mais perto de uma fonte que a criatura amedrontada vê é recusado, seja a amedrontada quem se move ou quem cavalga: os quadrados continuam oferecidos e o movimento é recusado. O mestre move qualquer um, e um empurrão ou arrasto nunca é recusado.
 A rolagem diz o nome da fonte a quem a vê ("Amedrontado por Múmia"); uma fonte que ele não vê aparece como "Outra fonte".
+De onde vem uma condição só é lido por quem lê aquela condição, e só enquanto a fonte está no combate e ele a vê.
 Num combate, quando a mudança que deu a condição tem "desfazer" (as condições que o mestre marca, uma magia, uma armadilha), desfazê-la traz de volta a concentração com os efeitos, as áreas, as criaturas e a Marca do Caçador; uma mudança sem "desfazer" (um efeito que o mestre acrescenta, o efeito de um golpe de criatura aplicado num acerto) não traz nada de volta.
 Fora de um combate, o mestre ou uma magia que incapacita um personagem encerra a magia em que ele se concentra, uma conjuração demorada falha, e tirar a condição não traz nada de volta.
 
@@ -2002,6 +2003,7 @@ Testes: `combat_creature_action_test.go` em `internal/play`, `creatureaction_tes
 Quando o teste de uma ação de criatura (RN-38) nomeia uma condição, o alvo que falha recebe a condição, como qualquer outra (RN-22), a menos que seja imune a ela ou já a tenha.
 O SRD diz a duração ("por 1 minuto") e às vezes um novo teste no fim de cada turno do alvo; o app escreve as duas coisas na linha do registro e numa nota sob o resultado e não conta o tempo, então o mestre encerra a condição.
 A condição de um ataque, de uma ação ou de uma armadilha que dura mais de um minuto vira um efeito do personagem quando o combate termina, e o mestre também a encerra fora do combate; o combate seguinte a traz junto.
+Esse tempo e a fonte de uma condição acabam quando a condição deixa de existir sem um efeito, e o "desfazer" do mestre deixa os dois como estavam antes do ato.
 O mesmo vale para uma condição que o texto só encerra com uma cura: o veneno do cão da morte e o do otyugh, a flecha da erínia, e petrificado, como quer que tenha sido dado.
 O que acaba com o que prende (um agarrão, uma teia, uma rede) e uma condição sem tempo vão embora com o combate.
 A linha do registro diz quais alvos a receberam. Um jogador lê a condição de um alvo que é dele e de um que tem um sinal que todos veem; de qualquer outro alvo, só se passou ou falhou.

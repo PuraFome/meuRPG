@@ -51,11 +51,16 @@ func (s *Service) endAndRelease(ctx context.Context, c *combatTx, cs []playdb.Co
 	if err := s.endEffectRows(ctx, c, cs, rows, reason); err != nil {
 		return err
 	}
-	for _, st := range rows {
+	return s.releaseCasters(ctx, c, cs, rows)
+}
+
+// releaseCasters ends the concentration of each caster the ended rows leave holding nobody.
+func (s *Service) releaseCasters(ctx context.Context, c *combatTx, cs []playdb.Combatant, ended []playdb.CombatantState) error {
+	for _, st := range ended {
 		if !st.Concentration {
 			continue
 		}
-		if err := s.releaseEmptyConcentration(ctx, c, cs, conv.OrZero(st.SourceID), conv.OrZero(st.SourceKey), []string{st.CombatantID}); err != nil {
+		if err := s.releaseEmptyConcentration(ctx, c, cs, conv.OrZero(st.SourceID), conv.OrZero(st.SourceKey)); err != nil {
 			return err
 		}
 	}
@@ -73,9 +78,9 @@ func (s *Service) endOnSpellCast(ctx context.Context, c *combatTx, who playdb.Co
 }
 
 // releaseEmptyConcentration ends the caster's concentration on the spell once it holds nobody any more
-// (concentrationHolds); cs is marked, so it ends once. With every one of targets hidden, the line of the end is the
-// master's (RN-10).
-func (s *Service) releaseEmptyConcentration(ctx context.Context, c *combatTx, cs []playdb.Combatant, casterID, key string, targets []string) error {
+// (concentrationHolds); cs is marked, so it ends once. Who reads the cast's line reads the end's, in a quiet answer too:
+// only a hidden caster's is the master's (RN-10).
+func (s *Service) releaseEmptyConcentration(ctx context.Context, c *combatTx, cs []playdb.Combatant, casterID, key string) error {
 	i := slices.IndexFunc(cs, func(o playdb.Combatant) bool { return o.ID == casterID && holdsConcentration(o, key) })
 	if i < 0 {
 		return nil
@@ -85,7 +90,7 @@ func (s *Service) releaseEmptyConcentration(ctx context.Context, c *combatTx, cs
 		return err
 	}
 	defer func(was bool) { c.unheard = was }(c.unheard)
-	c.unheard = c.unheard || allHidden(cs, targets)
+	c.unheard = false
 	return s.breakConcentration(ctx, c, &cs[i], nil)
 }
 
@@ -223,7 +228,7 @@ func castingsOf(rows []playdb.CombatantState, apart bool) []*casting {
 // releaseUnheld releases the concentration of a cast or a hit that may have taken hold of nobody, on a spell that
 // holds only who fails its save or is hit (SRD 5.1: Hold Person, Ray of Enfeeblement); the app does not know whom any
 // other holds.
-func (s *Service) releaseUnheld(ctx context.Context, c *combatTx, casterID, key string, targets []string) error {
+func (s *Service) releaseUnheld(ctx context.Context, c *combatTx, casterID, key string) error {
 	content, err := s.contentOf(ctx, c)
 	if err != nil {
 		return err
@@ -235,5 +240,5 @@ func (s *Service) releaseUnheld(ctx context.Context, c *combatTx, casterID, key 
 	if err != nil {
 		return err
 	}
-	return s.releaseEmptyConcentration(ctx, c, cs, casterID, key, targets)
+	return s.releaseEmptyConcentration(ctx, c, cs, casterID, key)
 }

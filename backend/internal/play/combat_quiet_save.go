@@ -222,11 +222,16 @@ func (s *Service) hushWindowAnswer(c *combatTx, w playdb.ReactionWindow, got *an
 	campaignID, reactor, vitals := c.session.CampaignID, conv.OrZero(w.ReactorID), got.vitals
 	got.publish = func(ctx context.Context, d *encounterData) {
 		s.publishSaveAnswered(ctx, campaignID, d, true, []string{reactor})
-		s.publishLogChanged(ctx, campaignID, d.enc.ID, false)
+		s.publishLogChanged(ctx, campaignID, d.enc.ID, c.wroteOpenLine())
 		for _, v := range vitals {
 			s.publishVitals(ctx, campaignID, v)
 		}
 	}
+}
+
+// wroteOpenLine says the change wrote a line that is not the master's alone.
+func (c *combatTx) wroteOpenLine() bool {
+	return slices.ContainsFunc(c.lines, func(l actionEvent) bool { return !l.Secret })
 }
 
 // publishSaveAnswered tells the streams of an answered save, and of a damage discarded. Of a quiet one (a window
@@ -372,7 +377,7 @@ func (f *castFlow) landQuiet(ctx context.Context, land *quietLanding, chosen []s
 		}
 	}
 	if len(f.out.made.Hits) == 0 {
-		return nil, f.s.releaseUnheld(ctx, f.c, f.caster.ID, f.call.spellKey, hitIDs(land.Hits))
+		return nil, f.s.releaseUnheld(ctx, f.c, f.caster.ID, f.call.spellKey)
 	}
 	// A creature the rule reveals appears before anything here opens a window on it.
 	if revealed, err = f.revealLanded(ctx, f.m, land.Reveal); err != nil {
@@ -391,7 +396,7 @@ func (f *castFlow) landQuiet(ctx context.Context, land *quietLanding, chosen []s
 	if err := f.s.applyLastingSpell(ctx, f.c, f.cs, f.sp, f.slotLevel, f.caster, f.targs, f.abilityKey, &f.out.made); err != nil {
 		return revealed, err
 	}
-	return revealed, f.s.releaseUnheld(ctx, f.c, f.caster.ID, f.call.spellKey, idsOf(f.targs))
+	return revealed, f.s.releaseUnheld(ctx, f.c, f.caster.ID, f.call.spellKey)
 }
 
 // landQuietHit is one creature's kept save: Legendary Resistance when the master chose it, and the damage it leaves.
@@ -449,7 +454,7 @@ func (s *Service) quietPublisher(c *combatTx, ev actionEvent, held, revealed []s
 		} else {
 			s.publishEncounterChangedFor(ctx, campaignID, d, ids...)
 		}
-		s.publishLogChanged(ctx, campaignID, d.enc.ID, len(revealed) > 0 || !ev.Secret)
+		s.publishLogChanged(ctx, campaignID, d.enc.ID, len(revealed) > 0 || !ev.Secret || c.wroteOpenLine())
 		s.publishPushed(ctx, campaignID, d, pushesOf(ev.Hits))
 		for _, vit := range vitals {
 			s.publishVitals(ctx, campaignID, vit)

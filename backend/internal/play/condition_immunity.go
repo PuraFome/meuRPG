@@ -90,7 +90,6 @@ func (s *Service) giveConditionFrom(ctx context.Context, c *combatTx, source, t 
 	if err != nil || !slices.Contains(t.Conditions, key) || slices.Contains(sources, entry) {
 		return err
 	}
-	h.Feared = source.ID
 	return setConditionSources(ctx, c, &t, append(sources, entry))
 }
 

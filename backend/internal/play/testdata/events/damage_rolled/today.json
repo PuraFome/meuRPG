@@ -285,7 +285,6 @@
   "hits": [
     {
       "target_id": "x",
-      "feared": "x",
       "darts": 1,
       "outcome": "x",
       "d20": 1,
@@ -1356,7 +1355,6 @@
     "area": true,
     "hit": {
       "target_id": "x",
-      "feared": "x",
       "darts": 1,
       "outcome": "x",
       "d20": 1,
@@ -1842,6 +1840,9 @@
     "x": [
       "x"
     ]
+  },
+  "sources_before": {
+    "x": {}
   },
   "ended_holds": [
     {

@@ -2,6 +2,7 @@ package play
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 
@@ -21,23 +22,29 @@ func writeConditions(ctx context.Context, c *combatTx, who *playdb.Combatant, li
 	if err := c.q.SetCombatantConditions(ctx, playdb.SetCombatantConditionsParams{ID: who.ID, Conditions: nonNil(list), OwnConditions: own}); err != nil {
 		return fmt.Errorf("set the conditions: %w", err)
 	}
-	had := who.Conditions
 	who.Conditions, who.OwnConditions = list, own
-	// The source of a condition that left, and the note that it lasts (RN-39), stay, so that an undo brings them back
-	// with it, until the condition is given afresh. Who reads a source skips the ones of an absent condition.
-	kept := slices.DeleteFunc(readConditionSources(who.ConditionSources), func(cs conditionSource) bool {
-		if cs.Lasts || cs.SourceID != "" {
-			return slices.Contains(given, cs.Condition) && !slices.Contains(had, cs.Condition)
-		}
-		return !slices.Contains(list, cs.Condition)
-	})
-	if len(kept) == len(readConditionSources(who.ConditionSources)) {
+	// A source, and the note that it lasts (RN-39), end when the condition stops standing by itself.
+	standing, all := manualConditions(*who), readConditionSources(who.ConditionSources)
+	kept := slices.DeleteFunc(slices.Clone(all), func(cs conditionSource) bool { return !slices.Contains(standing, cs.Condition) })
+	if len(kept) == len(all) {
 		return nil
 	}
 	return setConditionSources(ctx, c, who, kept)
 }
 
+// conditionsBefore is own_conditions and condition_sources before the change first wrote them, by combatant, for its undo.
+type conditionsBefore struct {
+	OwnBefore     map[string][]string        `json:"own_before,omitempty"`
+	SourcesBefore map[string]json.RawMessage `json:"sources_before,omitempty"`
+}
+
 func setConditionSources(ctx context.Context, c *combatTx, who *playdb.Combatant, sources []conditionSource) error {
+	if _, noted := c.SourcesBefore[who.ID]; !noted {
+		if c.SourcesBefore == nil {
+			c.SourcesBefore = map[string]json.RawMessage{}
+		}
+		c.SourcesBefore[who.ID] = who.ConditionSources
+	}
 	raw := mustJSON(append([]conditionSource{}, sources...))
 	if err := c.q.SetCombatantConditionSources(ctx, playdb.SetCombatantConditionSourcesParams{ID: who.ID, ConditionSources: raw}); err != nil {
 		return fmt.Errorf("set the sources of the conditions: %w", err)
@@ -46,20 +53,20 @@ func setConditionSources(ctx context.Context, c *combatTx, who *playdb.Combatant
 	return nil
 }
 
-// noteOwn keeps what own_conditions held before the change's first write of it, for the event's undo.
+// noteOwn keeps what own_conditions held before the change's first write of it.
 func (c *combatTx) noteOwn(who playdb.Combatant, next []string) {
-	if _, noted := c.ownBefore[who.ID]; noted || slices.Equal(who.OwnConditions, next) {
+	if _, noted := c.OwnBefore[who.ID]; noted || slices.Equal(who.OwnConditions, next) {
 		return
 	}
-	if c.ownBefore == nil {
-		c.ownBefore = map[string][]string{}
+	if c.OwnBefore == nil {
+		c.OwnBefore = map[string][]string{}
 	}
-	c.ownBefore[who.ID] = who.OwnConditions
+	c.OwnBefore[who.ID] = who.OwnConditions
 }
 
-// ownBack puts back what own_conditions held before the undone action, once everything else is back.
-func ownBack(ctx context.Context, c *combatTx, before map[string][]string) error {
-	if len(before) == 0 {
+// conditionsBack puts both back once everything else is: own_conditions, then the sources.
+func conditionsBack(ctx context.Context, c *combatTx, before conditionsBefore) error {
+	if len(before.OwnBefore)+len(before.SourcesBefore) == 0 {
 		return nil
 	}
 	cs, err := listCombatants(ctx, c)
@@ -67,12 +74,15 @@ func ownBack(ctx context.Context, c *combatTx, before map[string][]string) error
 		return err
 	}
 	for _, who := range cs {
-		was, ok := before[who.ID]
-		if !ok {
-			continue
+		if was, ok := before.OwnBefore[who.ID]; ok {
+			if err := writeConditions(ctx, c, &who, who.Conditions, was, conditions.Without(who.OwnConditions, was)); err != nil {
+				return err
+			}
 		}
-		if err := writeConditions(ctx, c, &who, who.Conditions, was, conditions.Without(who.OwnConditions, was)); err != nil {
-			return err
+		if was, ok := before.SourcesBefore[who.ID]; ok {
+			if err := setConditionSources(ctx, c, &who, readConditionSources(was)); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
