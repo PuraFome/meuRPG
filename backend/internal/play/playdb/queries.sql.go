@@ -12533,6 +12533,21 @@ func (q *Queries) SetLastingEffectSpent(ctx context.Context, arg SetLastingEffec
 	return err
 }
 
+const setLastingEffectTriggers = `-- name: SetLastingEffectTriggers :exec
+UPDATE combatant_states SET triggers_fired = $2 WHERE id = $1
+`
+
+type SetLastingEffectTriggersParams struct {
+	ID            string
+	TriggersFired int32
+}
+
+// The undo of a turn's end: the times the effect's damage had hit before it.
+func (q *Queries) SetLastingEffectTriggers(ctx context.Context, arg SetLastingEffectTriggersParams) error {
+	_, err := q.db.Exec(ctx, setLastingEffectTriggers, arg.ID, arg.TriggersFired)
+	return err
+}
+
 const setLastingEffectVisibility = `-- name: SetLastingEffectVisibility :one
 UPDATE combatant_states
 SET player_visible = $2, audience = $3, player_label = $4

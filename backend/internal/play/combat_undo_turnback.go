@@ -30,6 +30,7 @@ type turnBack struct {
 	Offers  []playdb.WaitOpportunityOfferAgainParams `json:"offers,omitempty"`  // the opportunity offers the end passes over
 	States  []actionEvent                            `json:"states,omitempty"`  // the table states before the next start counted them
 	Sights  []actionEvent                            `json:"sights,omitempty"`  // the familiar sights the next start ended
+	Fired   []playdb.SetLastingEffectTriggersParams  `json:"fired,omitempty"`   // the effects whose damage the next start dealt
 }
 
 // turnWas is what the undo of a turn's end writes back on one combatant.
@@ -114,6 +115,11 @@ func (u *undoer) turnElsewhereBack(ctx context.Context, t *turnBack) error {
 		who, _ := u.find(was.Actor) // one that is gone is no player's: it has no states to put back
 		if err := u.statesBack(ctx, who, was); err != nil {
 			return err
+		}
+	}
+	for _, was := range t.Fired {
+		if err := u.c.q.SetLastingEffectTriggers(ctx, was); err != nil {
+			return fmt.Errorf("take the count of the effect's damage back: %w", err)
 		}
 	}
 	for _, was := range t.Sights {

@@ -2035,6 +2035,10 @@ RETURNING *;
 -- it back (the master's undo of that roll).
 UPDATE combatant_states SET spent_at = sqlc.narg(spent_at) WHERE id = $1 AND kind = 'effect';
 
+-- name: SetLastingEffectTriggers :exec
+-- The undo of a turn's end: the times the effect's damage had hit before it.
+UPDATE combatant_states SET triggers_fired = $2 WHERE id = $1;
+
 -- name: CountLastingEffectTrigger :exec
 -- One more time the effect's damage hit its target.
 UPDATE combatant_states SET triggers_fired = triggers_fired + 1 WHERE id = $1;

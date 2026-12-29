@@ -29,6 +29,7 @@ type zoneMoveShot struct {
 	lines, windows int
 	marked         []zonemove.Mark
 	answered       string
+	pendings       []string // the damages an end of turn's effects opened
 }
 
 // shootZoneMove reads what a move of the zone may change, before it changes anything.
@@ -74,6 +75,7 @@ func (b zoneMoveShot) changes(ctx context.Context, c *combatTx) (*zoneMoveUndo, 
 	}
 	out := zonemove.Changed(b.place, b.creatures, creatures, hpState.same)
 	out.Effects, out.Marked, out.Answered = zonemove.Opened(b.effects, effects), b.marked, b.answered
+	out.Pendings = append(out.Pendings, b.pendings...)
 	for i := b.lines; i < len(c.zoneOut); i++ {
 		c.zoneOut[i].ev.ByZoneMove = true
 		if pending := c.zoneOut[i].ev.Pending; pending != "" {
