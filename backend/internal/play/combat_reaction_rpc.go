@@ -418,11 +418,22 @@ func (s *Service) answerMasterCheck(ctx context.Context, c *combatTx, m authz.Me
 	if use {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("an enemy that can react has its own window: answer that one"))
 	}
+	t := windowTriggerOf(w)
+	got.ev = actionEvent{Round: c.enc.Round, Secret: true, Actor: t.Actor, Reaction: &reactionEvent{Kind: string(reaction.MasterCheck), Window: w.ID, ByMaster: true}}
+	if t.Roll == "attack" {
+		got.ev.Reaction.Roll = t.Roll // the undo of the attack it lets go on passes over it (chainProtection)
+	}
+	// On a hit, with no held action, "Sem reação" is a pass like a Shield's: a step, whose undo asks again.
+	if w.PendingDamageID != nil && w.HoldID == nil {
+		p, err := c.q.GetPendingDamage(ctx, playdb.GetPendingDamageParams{EncounterID: c.enc.ID, ID: *w.PendingDamageID})
+		if err != nil {
+			return fmt.Errorf("find the pending damage: %w", err)
+		}
+		got.ev.Pending, got.ev.PrevStatus, got.kind = p.ID, p.Status, eventReactionDeclined
+	}
 	if _, err := s.closeWindow(ctx, c, w, windowAnswered, reaction.ReasonNone, windowOutcome{ByMaster: true}, ""); err != nil {
 		return err
 	}
-	t := windowTriggerOf(w)
-	got.ev = actionEvent{Round: c.enc.Round, Secret: true, Actor: t.Actor, Reaction: &reactionEvent{Kind: string(reaction.MasterCheck), Window: w.ID, ByMaster: true}}
 	got.result = &playv1.ReactionResult{Kind: playv1.ReactionKind_REACTION_KIND_MASTER_CHECK, ByMaster: true}
 	return nil
 }

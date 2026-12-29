@@ -532,10 +532,16 @@ func creatureToPutBack(ev actionEvent) string {
 // adjusted ("Ajustar") since. Asked after the put-back: the transaction then leaves nothing written.
 func (u *undoRun) refuseCorrected(cs []playdb.Combatant, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow) error {
 	at := slices.IndexFunc(recent, func(e playdb.ListRecentSessionEventsRow) bool { return e.ID == last.ID })
+	went := slices.Clone(last.Payload)
+	for _, e := range recent {
+		if slices.Contains(u.alsoUndone, e.ID) {
+			went = append(went, e.Payload...)
+		}
+	}
 	for _, e := range recent[:at] {
 		if e.Kind == eventCharacterVitalsAdjusted && e.CharacterID != nil {
 			for _, who := range cs { // a creature's character is its owner's: only who holds no hit points of its own counts
-				if id := []byte(who.ID); who.CharacterID == *e.CharacterID && !holdsHP(who) && (bytes.Contains(last.Payload, id) || bytes.Contains(u.back, id)) {
+				if id := []byte(who.ID); who.CharacterID == *e.CharacterID && !holdsHP(who) && bytes.Contains(went, id) {
 					return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_UNDO_TARGET_CHANGED,
 						"something changed the character after the action: nothing was undone",
 						func(b *playv1.EncounterBlocked) { b.CombatantIds = []string{who.ID} })

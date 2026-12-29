@@ -42,9 +42,9 @@ func (s *Service) takeOutOfGroup(ctx context.Context, c *combatTx, run *undoRun,
 		return actionEvent{}, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_DAMAGE_PART_NOT_REMOVABLE, "that part cannot be taken out")
 	}
 	awaited := rolls[ri].Group
-	recent, err := c.q.ListRecentSessionEvents(ctx, playdb.ListRecentSessionEventsParams{GameSessionID: c.session.ID, Limit: recentEvents})
+	recent, err := standingEvents(ctx, c.q, c.session.ID)
 	if err != nil {
-		return actionEvent{}, fmt.Errorf("read the latest events: %w", err)
+		return actionEvent{}, err
 	}
 	row, rolled, err := s.rollToTakeBack(ctx, c, recent, p)
 	if err != nil {
@@ -163,9 +163,9 @@ func isLastAction(recent []playdb.ListRecentSessionEventsRow, encounterID string
 // with the take-out, which refuses with UNDO_TARGET_CHANGED.
 // A damage with a second creature is listed too, though its take-out is refused (noSecondCreature): the screen says why there.
 func (s *Service) takeOutListing(ctx context.Context, d *encounterData, attacker playdb.Combatant) (playdb.PendingDamage, bool, error) {
-	recent, err := s.queries.ListRecentSessionEvents(ctx, playdb.ListRecentSessionEventsParams{GameSessionID: d.enc.GameSessionID, Limit: recentEvents})
+	recent, err := standingEvents(ctx, s.queries, d.enc.GameSessionID)
 	if err != nil {
-		return playdb.PendingDamage{}, false, fmt.Errorf("read the latest events: %w", err)
+		return playdb.PendingDamage{}, false, err
 	}
 	row, ok := lastAction(recent, d.enc.ID)
 	pending, byAttacker := damageRolledBy(row, attacker)
@@ -205,13 +205,8 @@ func takeOutMayApply(d *encounterData, p playdb.PendingDamage, attacker playdb.C
 
 // rollEventOf finds the event of a pending damage's roll that no undo took back, newest first.
 func rollEventOf(recent []playdb.ListRecentSessionEventsRow, pending string) (playdb.ListRecentSessionEventsRow, actionEvent, bool) {
-	undone := map[string]bool{}
-	for _, e := range recent {
-		if e.Kind == eventActionUndone {
-			markUndone(undone, e.Payload)
-			continue
-		}
-		if e.Kind != eventDamageRolled || undone[e.ID] {
+	for _, e := range notUndone(recent) {
+		if e.Kind != eventDamageRolled {
 			continue
 		}
 		ev, err := readEvent(e.Payload)

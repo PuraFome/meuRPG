@@ -41,7 +41,7 @@ It can be undone if it is one of `undoableKinds`:
 - an NPC's HP adjustment;
 - a cast spell (a teleport puts the caster back on the square it left);
 - a Shield, a Parry (the creature gets its reaction back and the hit waits for the window again) or a Slow Fall used;
-- a Shield, Parry or Hellish Rebuke let pass ([below](#a-question-let-pass)), a reaction feature's question let pass, and an opportunity offer turned down or skipped;
+- a Shield, Parry or Hellish Rebuke let pass, the master's check on a hit let pass ([below](#a-question-let-pass)), a reaction feature's question let pass, and an opportunity offer turned down or skipped;
 - a used Hellish Rebuke ([below](#a-used-hellish-rebuke));
 - the answer to a feature's offer of a push, a pull or a lasting effect (above);
 - a death save;
@@ -160,17 +160,18 @@ A roll that started a turn cannot be taken back.
 ### A question let pass
 
 "Deixar passar" on a Shield, Parry or Hellish Rebuke window is a step of its own (`reaction_declined`), whoever answers it, the reactor's player or the master, and whether `AnswerReaction` or `DeclineReaction` does.
-The first "Desfazer" opens the question again: the window waits from that moment, and, for a Shield or a Parry, the hit it held waits for it with its effect taken back.
-A pass has no log line of its own: the undo of a Shield or Parry pass is offered on the attack's line, of a Hellish Rebuke pass on the master's newest line (`ListCombatLog`).
+So is the master's "Sem reação" of "Sempre" on a hit, where no action is held.
+The first "Desfazer" opens the question again: the window waits from that moment, and, for a Shield, a Parry or the check on a hit, the hit it held waits for it with its effect taken back.
+A pass has no log line of its own: the undo of a Shield or Parry pass, or of the check on a hit, is offered on the attack's line, of a Hellish Rebuke pass on the master's newest line (`ListCombatLog`).
 The second takes back what came before it, the attack or the damage.
 The server's own pass of a question nobody answered in time ([The automatic pass](reactions.md#the-automatic-pass)) is a step like the master's.
 A window that closes with no answer, because its reactor can no longer react or its trigger is gone, is no step.
 A Shield or Parry asked by the replay of a held attack (after Protection) is passed and undone like any other.
 
-A pass leaves nothing to undo when it lets a held action go on (Counterspell, Cutting Words, Protection, Uncanny Dodge, Deflect Missiles, the maneuver that reduces), and so do the passes of a fall (Feather Fall, Slow Fall), a dismount and the master's check of "Sempre".
+A pass leaves nothing to undo when it lets a held action go on (Counterspell, Cutting Words, Protection, Uncanny Dodge, Deflect Missiles, the maneuver that reduces), and so do the passes of a fall (Feather Fall, Slow Fall), a dismount and the master's check of "Sempre" on a cast, a check or a damage roll.
 Their events are `reaction_answered`.
 Of the uses written as `reaction_answered`, the undo takes back only a Hellish Rebuke's ([below](#a-used-hellish-rebuke)).
-It passes over a used Protection (`chainProtection`).
+It passes over a used Protection and over the master's check on an attack roll (`chainProtection`), and takes back the attack each let go on.
 The others, a Counterspell and Cutting Words among them, close the chain, so nothing older is offered after them.
 The answer about a cast held for Legendary Resistance does not: the undo passes over it (`chainResistance`).
 The answer to a saving throw kept for the master (`legendary_save_answered`) has an undo of its own.

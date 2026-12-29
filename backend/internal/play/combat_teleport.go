@@ -195,12 +195,8 @@ func (s *Service) takeBackTeleport(ctx context.Context, c *combatTx, run *undoRu
 		return nil
 	}
 	at := slices.IndexFunc(recent, func(e playdb.ListRecentSessionEventsRow) bool { return e.ID == last.ID })
-	undone := map[string]bool{}
 	for _, older := range recent[at+1:] {
-		if older.Kind == eventActionUndone {
-			markUndone(undone, older.Payload)
-		}
-		if older.Kind != eventCombatantDismounted || undone[older.ID] {
+		if older.Kind != eventCombatantDismounted {
 			continue
 		}
 		pe, err := readEvent(older.Payload)

@@ -69,13 +69,9 @@ const recentEvents = 100
 // already, if it belongs to this combat and is an action. Anything else
 // being the last change leaves nothing to undo.
 func lastAction(recent []playdb.ListRecentSessionEventsRow, encounterID string) (playdb.ListRecentSessionEventsRow, bool) {
-	undone := map[string]bool{}
+	recent = notUndone(recent)
 	for _, e := range recent {
 		if e.Kind == eventActionUndone {
-			markUndone(undone, e.Payload)
-			continue
-		}
-		if undone[e.ID] {
 			continue
 		}
 		switch chainVerdictOf(chainEvent{recent: recent, row: e, encounterID: encounterID}) {
@@ -98,6 +94,27 @@ func markUndone(undone map[string]bool, payload []byte) {
 			undone[id] = true
 		}
 	}
+}
+
+// notUndone is the list, newest first, without the events an undo took back. The undos' own events stay: each one is where a
+// change ends, as any event with a key is.
+func notUndone(recent []playdb.ListRecentSessionEventsRow) []playdb.ListRecentSessionEventsRow {
+	undone := map[string]bool{}
+	return slices.DeleteFunc(slices.Clone(recent), func(e playdb.ListRecentSessionEventsRow) bool {
+		if e.Kind == eventActionUndone { // newer than all it took back
+			markUndone(undone, e.Payload)
+		}
+		return undone[e.ID]
+	})
+}
+
+// standingEvents are the session's latest events that no undo took back, newest first.
+func standingEvents(ctx context.Context, q *playdb.Queries, sessionID string) ([]playdb.ListRecentSessionEventsRow, error) {
+	recent, err := q.ListRecentSessionEvents(ctx, playdb.ListRecentSessionEventsParams{GameSessionID: sessionID, Limit: recentEvents})
+	if err != nil {
+		return nil, fmt.Errorf("read the latest events: %w", err)
+	}
+	return notUndone(recent), nil
 }
 
 // chainVerdict is what one rule of the walk says of the event it looks at.
@@ -316,10 +333,11 @@ func chainHeld(c chainEvent) chainVerdict {
 	return chainGoOn
 }
 
-// chainProtection: a Protection that was used is written beside the attack roll it released and
-// never closes the chain: the undo acts on the attack and gives the reaction back (ProtectedBy).
+// chainProtection: a Protection that was used, and the master's check on an attack roll, are written beside the attack roll
+// they released and never close the chain: the undo acts on the attack (and gives the Protection's reaction back, ProtectedBy).
 func chainProtection(c chainEvent) chainVerdict {
-	if ev, ok := c.payload(); ok && ev.Reaction != nil && ev.Reaction.Kind == string(reaction.ProtectionKind) && ev.Reaction.Used {
+	if ev, ok := c.payload(); ok && ev.Reaction != nil && (ev.Reaction.Kind == string(reaction.ProtectionKind) && ev.Reaction.Used ||
+		ev.Reaction.Kind == string(reaction.MasterCheck) && ev.Reaction.Roll == "attack") {
 		return chainSkip
 	}
 	return chainGoOn
@@ -520,8 +538,7 @@ type undoRun struct {
 	snapped    string                    // and who it is
 	unpushed   []*forcedMove             // the creatures a cast pushed that the undo put back
 	rearmed    *trapFireEvent            // the trap an undone firing armed again
-	alsoUndone []string                  // the older parts of a firing that went with it
-	back       []byte                    // the stored payloads of the events that went back with the action
+	alsoUndone []string                  // the events and lines that went back with the action
 	gearOwner  string                    // the owner of the character whose swap was undone: his log changed
 	answer     *actionEvent              // the answer to a kept save that was taken back, for who is told
 	heldBy     []string                  // who a concentration that came back with that undo holds, and whose it is
@@ -565,9 +582,9 @@ func (s *Service) undoInTx(ctx context.Context, c *combatTx, expected string, ru
 	if err := notEnded(c.enc); err != nil {
 		return nil, err
 	}
-	recent, err := c.q.ListRecentSessionEvents(ctx, playdb.ListRecentSessionEventsParams{GameSessionID: c.session.ID, Limit: recentEvents})
+	recent, err := standingEvents(ctx, c.q, c.session.ID)
 	if err != nil {
-		return nil, fmt.Errorf("read the latest events: %w", err)
+		return nil, err
 	}
 	last, ok := lastAction(recent, c.enc.ID)
 	if !ok {
@@ -618,7 +635,7 @@ func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun,
 	if last.Kind == eventLegendarySaveAnswered {
 		answered = hitIDs(ev.Hits)
 	}
-	readers, err := s.undoReaders(ctx, c, last.Kind, ev.Actor)
+	readers, err := s.undoReaders(ctx, c, last.Kind, ev)
 	if err != nil {
 		return err
 	}
@@ -660,7 +677,8 @@ func (u *undoRun) notePushes(kind string, ev *actionEvent) {
 }
 
 // undoReaders reads the combat before the undo, and returns what says, after it, who reads the difference.
-func (s *Service) undoReaders(ctx context.Context, c *combatTx, kind, actor string) (func() (endReaders, error), error) {
+func (s *Service) undoReaders(ctx context.Context, c *combatTx, kind string, ev actionEvent) (func() (endReaders, error), error) {
+	actor, waitsAgain := ev.Actor, kind == eventReactionDeclined && ev.Pending != "" // the damage: the answer told everyone
 	if kind != eventConcentrationSaveAsked {
 		actor = "" // only the caster of an asked save is left out: publishUndone tells of its line
 	}
@@ -673,6 +691,7 @@ func (s *Service) undoReaders(ctx context.Context, c *combatTx, kind, actor stri
 		is.undo = kind != eventConcentrationSaveAsked // the undo of an asked save asks every area
 		read, err := s.changedReaders(ctx, c, was, is, actor)
 		read.own = append(read.own, turnReaders(c.enc, was, is, actor)...)
+		read.all = read.all || waitsAgain
 		return read, err
 	}, err
 }
@@ -828,7 +847,7 @@ func (s *Service) takeBackOlder(ctx context.Context, c *combatTx, run *undoRun, 
 		}
 		run.vitals = append(run.vitals, more...)
 	}
-	run.alsoUndone, run.back = append(append(run.alsoUndone, older.ID), pe.linesBefore()...), append(run.back, older.Payload...)
+	run.alsoUndone = append(append(run.alsoUndone, older.ID), pe.linesBefore()...)
 	return nil
 }
 

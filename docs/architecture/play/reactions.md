@@ -483,7 +483,7 @@ A held action that runs again never asks: what it breaks by then goes through an
 Each reaction is one line (`COMBAT_LOG_KIND_REACTION_WINDOW`) with the master's and the players' text; `reaction_answered`, `concentration_save_rolled` and `concentration_save_asked` (see [Combat log](combat-log.md)) are the session event kinds.
 The line of a concentration save names the spell to the master and the reactor's own player alone; anyone else reads that the concentration was kept, with no name, and no line for a failed save.
 A used Shield keeps `reaction_used` (undoable), and so do a used Slow Fall and a used Parry (the automatic one is undone with the attack).
-A Shield, Parry or Hellish Rebuke let pass writes `reaction_declined` (undoable): the undo opens the question again ([Undo](undo.md#a-question-let-pass)).
+A Shield, Parry or Hellish Rebuke let pass, and the master's check on a hit, writes `reaction_declined` (undoable): the undo opens the question again ([Undo](undo.md#a-question-let-pass)).
 A used Hellish Rebuke writes `reaction_answered`, undoable in one or two steps ([Undo](undo.md#a-used-hellish-rebuke)).
 After a used Counterspell or Cutting Words, nothing older is offered for undo.
 The event of a Cutting Words answer cannot be undone; undoing the roll that completed its line puts the line back to waiting.

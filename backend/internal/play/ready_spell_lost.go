@@ -172,7 +172,7 @@ func (s *Service) brokenReadiedBack(ctx context.Context, c *combatTx, run *undoR
 		if err := c.q.ReopenReadiedAction(ctx, r.id); err != nil {
 			return fmt.Errorf("make the readied spell wait again: %w", err)
 		}
-		run.alsoUndone, run.back = append(run.alsoUndone, older.ID), append(run.back, older.Payload...)
+		run.alsoUndone = append(run.alsoUndone, older.ID)
 	}
 	return nil
 }

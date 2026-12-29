@@ -33,25 +33,19 @@ func (s *Service) drainHeal(ctx context.Context, c *combatTx, p playdb.PendingDa
 
 // takeBackDrain takes back the heal a drain spell's damage gave its caster.
 // The heal is found by its link to the pending damage, whatever else the landing wrote.
-// A heal an earlier undo took back is skipped.
 // The caster's hit points are as they were, and the line goes. A heal that gave the caster nothing
 // keeps no hit points to put back: its line goes with the damage all the same.
 func (s *Service) takeBackDrain(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, pending string) error {
 	at := slices.IndexFunc(recent, func(e playdb.ListRecentSessionEventsRow) bool { return e.ID == last.ID })
-	undone := map[string]bool{}
 	for _, older := range recent[at+1:] {
-		if older.Kind == eventActionUndone {
-			markUndone(undone, older.Payload)
-			continue
-		}
 		pe, ok := drainOf(older, pending)
-		if !ok || undone[older.ID] {
+		if !ok {
 			continue
 		}
 		if err := s.putBackDrained(ctx, c, run, pe); err != nil {
 			return err
 		}
-		run.alsoUndone, run.back = append(append(run.alsoUndone, older.ID), pe.linesBefore()...), append(run.back, older.Payload...)
+		run.alsoUndone = append(append(run.alsoUndone, older.ID), pe.linesBefore()...)
 		return nil // a landing wrote one heal: older ones were taken back already
 	}
 	return nil

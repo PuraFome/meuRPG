@@ -188,8 +188,8 @@ func (snap *logSnapshot) read(ctx context.Context, q *playdb.Queries, m authz.Me
 		return fmt.Errorf("list the combatants: %w", err)
 	}
 	if m.Role == authz.RoleMaster {
-		if snap.recent, err = q.ListRecentSessionEvents(ctx, playdb.ListRecentSessionEventsParams{GameSessionID: session.ID, Limit: recentEvents}); err != nil {
-			return fmt.Errorf("read the latest events: %w", err)
+		if snap.recent, err = standingEvents(ctx, q, session.ID); err != nil {
+			return err
 		}
 	}
 	return nil
