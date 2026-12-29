@@ -172,7 +172,7 @@ func basicDerived(content *rules.Content, b *charactersv1.BasicSheet) rules.Deri
 		// gives the long range of a ranged one too (a goblin's shortbow, 80/320).
 		// It also says whether the attack is magical; an attack the stat block does not have is not.
 		if from, ok := creatureAttackNamed(creature, a.GetName()); ok {
-			attack.Magical = from.Magical
+			attack.Magical, attack.Added = from.Magical, from.Added
 			attack.Melee, attack.LongRangeFt = attack.Melee || from.Melee, from.LongRangeFt
 		}
 		d.Attacks = append(d.Attacks, attack)
@@ -331,7 +331,7 @@ func combatAttack(a rules.Attack) link.Attack {
 		Ability: string(a.Ability), Finesse: a.Finesse, TwoHanded: a.InBothHands(), Weapon: a.Kind == "weapon",
 		Magical: a.Magical, Silvered: a.Silvered, Adamantine: a.Adamantine, Properties: slices.Clone(a.Properties), Proficient: a.Proficient,
 		Ammunition: a.AmmunitionKey, CastSpellKey: a.CastSpellKey, WeaponKey: a.WeaponKey, CantripAdds: a.CantripAdds,
-		Bonuses: a.DamageBonuses, Carried: a.Carried, Enchantable: a.Mundane,
+		Bonuses: a.DamageBonuses, Carried: a.Carried, Enchantable: a.Mundane, Added: a.Added,
 	}
 }
 

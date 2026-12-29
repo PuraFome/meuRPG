@@ -547,10 +547,12 @@ type Attack struct {
 	CastSpellKey string             `json:",omitempty"`
 	WeaponKey    string             `json:",omitempty"`
 	CantripAdds  *rules.CantripAdds `json:",omitempty"`
+	// Added is rules.Attack.Added: a table creature's own attack, which takes the whole action.
+	Added bool `json:",omitempty"`
 }
 
 // WholeAction says the line takes the whole action, as rules.Attack.WholeAction does.
-func (a Attack) WholeAction() bool { return a.Spell || a.CastSpellKey != "" }
+func (a Attack) WholeAction() bool { return a.Added || a.Spell || a.CastSpellKey != "" }
 
 // IsLineOf says the line is that weapon's: the weapon's own line, or a cantrip made with it.
 func (a Attack) IsLineOf(weaponLine string) bool { return weaponLine == cmp.Or(a.WeaponKey, a.Key) }

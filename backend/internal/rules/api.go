@@ -1177,6 +1177,8 @@ type Attack struct {
 	// Key is the weapon or spell key; Name is the SRD's English name and
 	// NamePT ours.
 	Key, Name, NamePT string
+	// Added says it is an attack a table creature adds beside its base's: it takes the whole action (WholeAction).
+	Added bool `json:",omitempty"`
 	// Kind is "weapon" or "spell".
 	Kind    string
 	Ability Ability

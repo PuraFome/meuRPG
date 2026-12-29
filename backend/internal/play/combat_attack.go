@@ -518,7 +518,7 @@ func (f *attackFlow) checkAttack(context.Context) error {
 	if why := f.attack.NotRolled(); why != "" {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New(why))
 	}
-	if f.attack.WholeAction() && f.sheet.Traits.ArmorUntrained { // no spells in armor without proficiency
+	if f.attack.WholeAction() && !f.attack.Added && f.sheet.Traits.ArmorUntrained { // no spells in armor without proficiency
 		return errArmorNotProficient()
 	}
 	if f.call.opportunity() && !reach.Opportunity(f.attack) {
