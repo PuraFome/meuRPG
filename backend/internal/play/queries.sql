@@ -2209,13 +2209,13 @@ SET source_id = sqlc.arg(source)::UUID
 WHERE encounter_id = $1 AND kind = 'effect' AND source_id IS NULL AND group_id = sqlc.arg(cast_id)::UUID;
 
 -- name: TakeSourceOffCombatEffects :exec
--- The caster leaves the combat and its row is deleted: the effects on the others of the casting cast_id, and the ones no
--- concentration holds, lose it as their source, and a clock anchored on it is anchored on their target. The foreign keys
--- would delete them with it.
+-- The caster leaves the combat and its row is deleted: the effects on the others of the casting cast_id, and the ones with
+-- a duration that no concentration holds, lose it as their source, and a clock anchored on it is anchored on their target.
+-- The foreign keys would delete them with it, as they do the ones that last until a turn of the leaver's.
 UPDATE combatant_states
 SET source_id = CASE WHEN source_id = sqlc.arg(leaver)::UUID THEN NULL ELSE source_id END,
     ends_combatant_id = CASE WHEN ends_combatant_id = sqlc.arg(leaver)::UUID THEN combatant_id ELSE ends_combatant_id END
-WHERE (group_id = sqlc.narg(cast_id)::UUID OR NOT concentration) AND kind = 'effect' AND combatant_id <> sqlc.arg(leaver)::UUID
+WHERE (group_id = sqlc.narg(cast_id)::UUID OR (NOT concentration AND duration_kind NOT IN ('until_start_of_turn_of', 'until_end_of_turn_of'))) AND kind = 'effect' AND combatant_id <> sqlc.arg(leaver)::UUID
   AND (source_id = sqlc.arg(leaver)::UUID OR ends_combatant_id = sqlc.arg(leaver)::UUID);
 
 -- name: DeleteCharacterEffectsOfSpell :many

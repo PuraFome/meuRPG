@@ -13660,7 +13660,7 @@ const takeSourceOffCombatEffects = `-- name: TakeSourceOffCombatEffects :exec
 UPDATE combatant_states
 SET source_id = CASE WHEN source_id = $1::UUID THEN NULL ELSE source_id END,
     ends_combatant_id = CASE WHEN ends_combatant_id = $1::UUID THEN combatant_id ELSE ends_combatant_id END
-WHERE (group_id = $2::UUID OR NOT concentration) AND kind = 'effect' AND combatant_id <> $1::UUID
+WHERE (group_id = $2::UUID OR (NOT concentration AND duration_kind NOT IN ('until_start_of_turn_of', 'until_end_of_turn_of'))) AND kind = 'effect' AND combatant_id <> $1::UUID
   AND (source_id = $1::UUID OR ends_combatant_id = $1::UUID)
 `
 
@@ -13669,9 +13669,9 @@ type TakeSourceOffCombatEffectsParams struct {
 	CastID *string
 }
 
-// The caster leaves the combat and its row is deleted: the effects on the others of the casting cast_id, and the ones no
-// concentration holds, lose it as their source, and a clock anchored on it is anchored on their target. The foreign keys
-// would delete them with it.
+// The caster leaves the combat and its row is deleted: the effects on the others of the casting cast_id, and the ones with
+// a duration that no concentration holds, lose it as their source, and a clock anchored on it is anchored on their target.
+// The foreign keys would delete them with it, as they do the ones that last until a turn of the leaver's.
 func (q *Queries) TakeSourceOffCombatEffects(ctx context.Context, arg TakeSourceOffCombatEffectsParams) error {
 	_, err := q.db.Exec(ctx, takeSourceOffCombatEffects, arg.Leaver, arg.CastID)
 	return err

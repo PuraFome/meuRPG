@@ -812,7 +812,7 @@ A cure ends every source of the condition it cures, an effect that gives it too.
 
 The master may take a player's character out of a running fight, at 0 hit points too.
 It takes what it would have at the fight's end: its effects with the time they have left, and its concentration; an effect under a concentration whose caster fell or keeps no effects, such as a monster, ends.
-What it put on the others that no concentration holds stays on them with its time, and an end counted on its turn is counted on the affected one's.
+What it put on the others with a duration, and that no concentration holds, stays on them with the time it has left, counted then on the affected one's turn; what lasts until a turn of its own ends.
 Its creatures, its own mount among them, leave with it; another mount stays, whoever rode it stands on the ground, its grapples end and its open questions close, returning an Inspiration spent on one.
 A damage still to settle that names it, or one of those creatures, is settled first. It may come back as a late entry. The removal cannot be undone.
 The log says "<nome> saiu do combate.": to everybody for a player's character or a creature the players see, to the master alone for one he keeps hidden. The earlier lines of a player's character keep its name.

@@ -257,12 +257,17 @@ func TestRemovePlayerWithItsCreatureOnTurnTellsTheTurnChanged(t *testing.T) {
 	t.Parallel()
 	a := newSummoners(t)
 	a.mustCastSummon(t, a.ana, a.pens, findFamiliar, nil, 0, []string{"monster:owl"}, "Nanquim")
-	e := a.familiarFight(t, map[string]int32{"Toren": 20, "Nanquim": 15, "Sálvia": 14, "Pensantus": 10})
+	e := a.familiarFight(t, map[string]int32{"Toren": 20, "Nanquim": 15, "Pensantus": 14, "Sálvia": 10})
 	e = a.passTo(t, e, "Nanquim")
+	a.mustAddEffect(t, e, "spell:longstrider", []string{"Toren"}, a.rounds(t, 1, "Pensantus"))
+	a.execSQL(t, `UPDATE combatant_states SET ends_round = 1 WHERE ends_combatant_id = $1`, a.id(t, "Pensantus")) // the start of its turn would end it
 	stream := a.master.watch(t, a.campaignID)
 	stream.ready(t)
 	a.mustRemove(t, e, "Pensantus")
 	a.wantOnTurn(t, "the creature left with its owner", 1, "Sálvia")
+	if cardOf(t, byLabel(t, a.get(t, a.master), "Toren"), "spell:longstrider") == nil {
+		t.Error("the leaver started a turn it does not have")
+	}
 	for ev := stream.nextChange(t); ev.GetTurnChanged() == nil; {
 		ev = stream.nextChange(t) // the combat's and the log's hints come too
 	}
