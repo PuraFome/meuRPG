@@ -54,24 +54,26 @@ describe('ContestSheet: the Inspiração on the initiator’s d20', () => {
       encounterId: 'enc',
       initiatorId: 't',
       purpose: ContestPurpose.GRAPPLE,
-      attack: create(ContestAttackOptionSchema, {
-        kind: ContestAttackOptionKind.GRAPPLE,
-        replacesAttack: true,
-        enabled: true,
-        targets: [
-          create(ContestTargetSchema, {
-            combatantId: 'h',
-            size: CreatureSize.MEDIUM,
-            distanceFt: 5,
-            eligible: true,
+      attack: () =>
+        create(ContestAttackOptionSchema, {
+          kind: ContestAttackOptionKind.GRAPPLE,
+          replacesAttack: true,
+          enabled: true,
+          targets: [
+            create(ContestTargetSchema, {
+              combatantId: 'h',
+              size: CreatureSize.MEDIUM,
+              distanceFt: 5,
+              eligible: true,
+            }),
+          ],
+          rollOption: create(CheckOptionSchema, {
+            modifier: 5,
+            known: true,
+            mode: RollModeKind.NORMAL,
           }),
-        ],
-        rollOption: create(CheckOptionSchema, {
-          modifier: 5,
-          known: true,
-          mode: RollModeKind.NORMAL,
         }),
-      }),
+      reading: () => false,
       diceMode: DiceMode.PLAYERS_CHOOSE,
       preference: DicePreference.APP,
       state,

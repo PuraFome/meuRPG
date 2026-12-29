@@ -303,7 +303,8 @@ describe('CombatView, the contests of the player (W7-X)', () => {
     expect(opened[0].component).toBe(ContestSheet);
     expect(opened[0].config.data['purpose']).toBe(ContestPurpose.GRAPPLE);
     expect(opened[0].config.data['initiatorId']).toBe('t');
-    expect((opened[0].config.data['attack'] as { targets: unknown[] }).targets).toHaveLength(1);
+    const attack = opened[0].config.data['attack'] as () => { targets: unknown[] };
+    expect(attack().targets).toHaveLength(1);
   });
 
   it('opens the defender’s sheet, not a reaction sheet, for a CONTEST window the player answers, once', async () => {

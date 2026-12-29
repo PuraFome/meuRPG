@@ -110,7 +110,8 @@ describe('ContestSheet', () => {
       encounterId: 'enc',
       initiatorId: 't',
       purpose: ContestPurpose.GRAPPLE,
-      attack: grappleOption(),
+      attack: () => grappleOption(),
+      reading: () => false,
       diceMode: DiceMode.PLAYERS_CHOOSE,
       preference: DicePreference.APP,
       state,
@@ -191,7 +192,7 @@ describe('ContestSheet', () => {
           }),
         ],
       });
-      const { el } = setup({ attack: out });
+      const { el } = setup({ attack: () => out });
       expect(el.querySelectorAll('input[type="radio"]')).toHaveLength(1);
     });
 
@@ -255,7 +256,7 @@ describe('ContestSheet', () => {
           ],
         }),
       });
-      const s = setup({ attack: poisoned });
+      const s = setup({ attack: () => poisoned });
       await s.mark();
       s.button('Rolar a disputa')!.click();
       await s.settle();
@@ -314,10 +315,11 @@ describe('ContestSheet', () => {
 
     it('says "Esperando Brisa" for a player, with no footnote about the master', async () => {
       const { el, button, settle, text, data } = setup({
-        attack: create(ContestAttackOptionSchema, {
-          ...grappleOption(),
-          targets: [target('b', CreatureSize.MEDIUM)],
-        }),
+        attack: () =>
+          create(ContestAttackOptionSchema, {
+            ...grappleOption(),
+            targets: [target('b', CreatureSize.MEDIUM)],
+          }),
       });
       await (async () => {
         el.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
@@ -346,7 +348,7 @@ describe('ContestSheet', () => {
         ...grappleOption(),
         rollOption: create(CheckOptionSchema, { modifier: 5, mode: RollModeKind.ADVANTAGE }),
       });
-      const { el, button, mark, settle } = setup({ attack: adv });
+      const { el, button, mark, settle } = setup({ attack: () => adv });
       await mark();
       button('Rolar a disputa')!.click();
       await settle();
@@ -570,8 +572,8 @@ describe('ContestSheet', () => {
         initiatorId: 'b',
         purpose: ContestPurpose.ESCAPE,
         attack: undefined,
-        escape: escapeOptions,
-        holderId: 'h',
+        escape: () => escapeOptions,
+        holderId: () => 'h',
       });
     }
 
@@ -684,7 +686,8 @@ describe('ContestSheet: the master’s warning', () => {
             encounterId: 'enc',
             initiatorId: 't',
             purpose: ContestPurpose.GRAPPLE,
-            attack: grappleOption(),
+            attack: () => grappleOption(),
+            reading: () => false,
             diceMode: DiceMode.PLAYERS_CHOOSE,
             preference: DicePreference.APP,
             state,
@@ -729,7 +732,8 @@ describe("ContestSheet: the master's targets out of the rules", () => {
       encounterId: 'enc',
       initiatorId: 't',
       purpose: ContestPurpose.GRAPPLE,
-      attack: create(ContestAttackOptionSchema, { ...grappleOption(), targets }),
+      attack: () => create(ContestAttackOptionSchema, { ...grappleOption(), targets }),
+      reading: () => false,
       diceMode: DiceMode.PLAYERS_CHOOSE,
       preference: DicePreference.APP,
       state,

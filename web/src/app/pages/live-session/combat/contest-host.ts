@@ -184,6 +184,7 @@ export class ContestHost {
       return;
     }
     const options = liveOptionsOf(this.deps.reads, own.id, false);
+    const reading = readingOptionsOf(this.deps.reads, own.id, false);
     const find = () => options()?.contestAttackOptions.find((o) => o.kind === kind);
     const option = find();
     if (!option) {
@@ -194,15 +195,11 @@ export class ContestHost {
     // The target is tapped on the map first (C7-04); the sheet then opens with it chosen.
     const mapped = this.deps
       .target?.()
-      ?.contest(
-        find,
-        readingOptionsOf(this.deps.reads, own.id, false),
-        shove ? 'Empurrar' : 'Agarrar',
-        labelOf,
-        (target) => this.startContest(own.id, e.id, find() ?? option, target),
+      ?.contest(find, reading, shove ? 'Empurrar' : 'Agarrar', labelOf, (target) =>
+        this.startContest(own.id, e.id, option.kind, find, reading, target),
       );
     if (!mapped) {
-      this.startContest(own.id, e.id, option, null);
+      this.startContest(own.id, e.id, option.kind, find, reading, null);
     }
   }
 
@@ -210,7 +207,9 @@ export class ContestHost {
   private startContest(
     initiatorId: string,
     encounterId: string,
-    option: ContestAttackOption,
+    kind: ContestAttackOptionKind,
+    find: () => ContestAttackOption | undefined,
+    reading: () => boolean,
     target: string | null,
   ): void {
     this.track(
@@ -220,10 +219,12 @@ export class ContestHost {
         initiatorId,
         master: this.deps.isMaster(),
         purpose:
-          option.kind === ContestAttackOptionKind.SHOVE
-            ? ContestPurpose.SHOVE
-            : ContestPurpose.GRAPPLE,
-        attack: target ? tappedFirst(option, target) : option,
+          kind === ContestAttackOptionKind.SHOVE ? ContestPurpose.SHOVE : ContestPurpose.GRAPPLE,
+        attack: () => {
+          const option = find();
+          return option && target ? tappedFirst(option, target) : option;
+        },
+        reading,
         ...(target ? { target } : {}),
         diceMode: this.deps.diceMode(),
         preference: this.deps.preference(),
@@ -237,9 +238,12 @@ export class ContestHost {
   /** "Escapar": the action, Atletismo or Acrobacia against whoever holds the character. */
   openEscape(): void {
     const own = this.deps.own();
-    const facts = this.deps.options()?.contestState;
     const e = this.deps.encounter();
-    if (!own || !facts || !e) {
+    if (!own || !e) {
+      return;
+    }
+    const options = liveOptionsOf(this.deps.reads, own.id, false);
+    if (!options()?.contestState) {
       return;
     }
     this.track(
@@ -248,8 +252,9 @@ export class ContestHost {
         encounterId: e.id,
         initiatorId: own.id,
         purpose: ContestPurpose.ESCAPE,
-        escape: facts.escapeOptions,
-        holderId: facts.grapplerId,
+        escape: () => options()?.contestState?.escapeOptions ?? [],
+        holderId: () => options()?.contestState?.grapplerId ?? '',
+        reading: readingOptionsOf(this.deps.reads, own.id, false),
         diceMode: this.deps.diceMode(),
         preference: this.deps.preference(),
         state: this.deps.state(),
@@ -276,6 +281,7 @@ export class ContestHost {
         encounterId: e.id,
         initiatorId,
         purpose,
+        reading: () => false,
         diceMode: this.deps.diceMode(),
         preference: this.deps.preference(),
         state: this.deps.state(),

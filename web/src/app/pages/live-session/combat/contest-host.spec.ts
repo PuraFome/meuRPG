@@ -233,8 +233,8 @@ describe('ContestHost', () => {
     s.host.openEscape();
     expect(s.opened[0].component).toBe(ContestSheet);
     expect(s.opened[0].data['purpose']).toBe(ContestPurpose.ESCAPE);
-    expect(s.opened[0].data['holderId']).toBe('h');
-    expect((s.opened[0].data['escape'] as unknown[]).length).toBe(1);
+    expect((s.opened[0].data['holderId'] as () => string)()).toBe('h');
+    expect((s.opened[0].data['escape'] as () => unknown[])()).toHaveLength(1);
   });
 
   it('opens Hide with the action key and its economy, and brings back the answer of the master', async () => {

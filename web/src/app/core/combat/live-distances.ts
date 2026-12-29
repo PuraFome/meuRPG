@@ -53,3 +53,11 @@ export function followList(
     },
   });
 }
+
+/** What an open sheet shows of the options: live until what it sends is on its way or accepted, then as it was sent. */
+export function liveUntilSent<T>(live: () => T, sent: () => boolean): Signal<T> {
+  return linkedSignal<{ readonly now: T } | null, T>({
+    source: () => (sent() ? null : { now: live() }),
+    computation: (read, previous) => (read ? read.now : previous ? previous.value : live()),
+  });
+}

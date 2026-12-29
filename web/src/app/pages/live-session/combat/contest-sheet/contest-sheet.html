@@ -2,6 +2,8 @@
   [title]="title()"
   [subtitle]="subtitle()"
   titleId="contest-t"
+  [reading]="follow.reading()"
+  readingId="contest-reading"
   [phone]="inSheet"
   (closed)="close()"
 >
@@ -161,6 +163,7 @@
         [diceMode]="data.diceMode"
         [preference]="data.preference"
         [busy]="busy()"
+        [offBy]="follow.offBy()"
         [favor]="fav"
         (roll)="roll($event)"
       />
@@ -247,7 +250,7 @@
             [class.foot__btn--off]="!canRoll()"
             [disabled]="!canRoll() || busy()"
             disabledInteractive
-            [attr.aria-describedby]="why() ? 'contest-why' : null"
+            [attr.aria-describedby]="describedBy()"
             (click)="advance()"
           >
             <mat-icon aria-hidden="true">casino</mat-icon>Rolar a disputa

@@ -317,6 +317,9 @@ function show(component: Type<unknown>, data: unknown) {
   });
   TestBed.inject(ApplicationRef).attachView(sheet.hostView);
   const el = sheet.location.nativeElement as HTMLElement;
+  // In the document, so a click on a radio or a box says it changed.
+  document.body.appendChild(el);
+  onTestFinished(() => el.remove());
   const draw = async () => {
     TestBed.tick();
     await settle({ detectChanges: () => TestBed.tick(), whenStable: async () => undefined }, 2);

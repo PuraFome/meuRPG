@@ -20,14 +20,13 @@ import { ResourceClient } from '../../../../core/resources/resources-client';
 import { HeldRollPrompt } from '../../../../shared/held-roll-prompt/held-roll-prompt';
 import {
   type ContestView,
-  type ContestSkillOption,
   type ManeuverGrappleOption,
   ContestKind,
   ContestPurpose,
   ContestSkill,
   ShoveOutcome,
 } from '../../../../../gen/meurpg/play/v1/contest_types_pb';
-import { ActionKey } from '../../../../core/connect/idempotency';
+import { ActionKey, answerLost } from '../../../../core/connect/idempotency';
 import { showOfCheck } from '../../../../shared/roll-overlay/roll-animator';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import { type CheckDie, ContestClient } from '../../../../core/combat/contest-client';
@@ -41,7 +40,6 @@ import {
   sheetTitle,
   signed,
   sizeWord,
-  skillChoices,
   skillLine,
   skillName,
   waitDetail,
@@ -62,10 +60,10 @@ import {
   maneuverWhy,
   stageOf,
   subtitleOf,
-  targetRowsOf,
   titleOf,
   whyOf,
 } from './contest-sheet-view';
+import { ContestFollow } from './contest-sheet-follow';
 import { CheckRollForm } from '../check-roll-form/check-roll-form';
 import { ContestRoll } from '../contest-roll/contest-roll';
 import { AttackSteps } from '../attack-sheet/attack-steps';
@@ -173,6 +171,15 @@ export class ContestSheet {
     },
     asked: (encounter) => this.data.state.apply(encounter),
   });
+  protected readonly follow = new ContestFollow(this.data, {
+    busy: this.busy,
+    started: this.started,
+    held: () => this.held.offer(),
+    targetId: this.targetId,
+    skill: this.skill,
+    rolling: this.rolling,
+    error: this.error,
+  });
   protected readonly ways = waysOf(this.data);
 
   private readonly startKeys = new ActionKey();
@@ -203,26 +210,28 @@ export class ContestSheet {
 
   // ---- the target ----
 
-  protected readonly rows = computed(() =>
-    targetRowsOf(this.data.attack, this.encounter()?.combatants ?? [], this.data.master),
-  );
+  protected readonly rows = this.follow.rows;
   protected readonly target = computed(
     () => this.rows().find((r) => r.id === this.targetId()) ?? null,
   );
   protected readonly ownSize = computed(() => sizeWord(this.initiator()?.size ?? 0));
   protected readonly limitText = computed(() => limitTextOf(this.ownSize()));
   protected readonly canRoll = computed(
-    () => (!this.needsHand || this.free()) && this.target() !== null,
+    () => (!this.needsHand || this.free()) && this.target() !== null && !this.follow.reading(),
   );
   /** Why "Rolar a disputa" is off, in words: the missing reminder first. */
   protected readonly why = computed(() =>
     whyOf(this.needsHand, this.free(), this.target() !== null),
   );
+  /** The lines that say why "Rolar a disputa" is off. */
+  protected readonly describedBy = computed(
+    () => [this.why() ? 'contest-why' : '', this.follow.offBy()].filter(Boolean).join(' ') || null,
+  );
 
   // ---- the table maneuver that starts a grapple ----
 
   protected readonly maneuvers = computed(() =>
-    this.data.purpose === ContestPurpose.GRAPPLE ? (this.data.attack?.maneuvers ?? []) : [],
+    this.data.purpose === ContestPurpose.GRAPPLE ? (this.follow.attack()?.maneuvers ?? []) : [],
   );
   /** The maneuver picked ("" is a plain grapple, which replaces an attack). */
   protected readonly maneuverKey = signal('');
@@ -250,15 +259,13 @@ export class ContestSheet {
 
   // ---- the roll ----
 
-  protected readonly options = computed<readonly ContestSkillOption[]>(() =>
-    skillChoices(this.data.escape ?? []),
-  );
+  protected readonly options = this.follow.options;
   /** What the chosen check rolls: the Strength (Athletics) option of the attack, or the escape's skill. */
   protected readonly check = computed(() =>
     checkOf(
       this.escape
         ? (this.options().find((x) => x.skill === this.skill()) ?? this.options()[0])
-        : this.data.attack?.rollOption,
+        : this.follow.attack()?.rollOption,
     ),
   );
   protected readonly checkLine = computed(() =>
@@ -282,7 +289,7 @@ export class ContestSheet {
   protected readonly other = computed<Who>(() => {
     const enc = this.encounter();
     const c = this.contest();
-    const id = c?.defenderId ?? (this.escape ? this.data.holderId : this.targetId());
+    const id = c?.defenderId ?? (this.escape ? this.follow.holderId() : this.targetId());
     return whoIs(enc?.combatants.find((x) => x.id === id));
   });
   protected readonly title = computed(() =>
@@ -324,22 +331,6 @@ export class ContestSheet {
     const asks = () => this.busy() || !!this.held.offer() || this.stage() === 'choice';
     holdsQuestionWhile(this.data.state, () => !own() || asks());
     givesWayWhenSettled({ close: () => this.close() }, this.data.state, () => !own() && !asks());
-    // The target tapped on the map starts chosen; with no tap the first one within the rules, as the board draws it.
-    effect(() => {
-      const tapped = this.rows().find((r) => r.id === this.data.target && !r.blocked);
-      // Never a warned one by itself: the master picks it.
-      const first = tapped ?? this.rows().find((r) => !r.blocked && !r.warn);
-      if (this.targetId() === null && first && !this.started()) {
-        this.targetId.set(first.id);
-      }
-    });
-    // The escape starts on the skill that rolls best.
-    effect(() => {
-      const best = this.options()[0];
-      if (this.escape && best && !this.started()) {
-        this.skill.set(best.skill);
-      }
-    });
     // A won shove starts on the choice it can make: "Derrubar", or the push when it is free.
     effect(() => {
       if (this.stage() === 'choice' && this.outcome() === null) {
@@ -402,6 +393,7 @@ export class ContestSheet {
         this.startKeys.keyFor(input),
         (confirmedRules, key) => this.api.start({ ...input, confirmedRules }, key),
       );
+      this.follow.lost.set(false);
       if (res === RULE_CANCELLED) {
         return;
       }
@@ -415,6 +407,7 @@ export class ContestSheet {
       this.opened(res.contest, skill);
       this.startKeys.renew();
     } catch (err) {
+      this.follow.lost.set(answerLost(err));
       this.error.set(this.fav.refused(err) ?? combatErrorMessage(err, 'rolar a disputa'));
     } finally {
       this.busy.set(false);
