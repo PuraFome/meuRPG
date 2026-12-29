@@ -1,4 +1,7 @@
 import { TestBed } from '@angular/core/testing';
+import { Code, ConnectError } from '@connectrpc/connect';
+
+import { settle } from '../../../../test-settle';
 
 import { SessionMessageSpeakerKind as Kind } from '../../../../gen/meurpg/play/v1/session_messages_pb';
 import { ConversationState } from '../../../core/conversation/conversation-state';
@@ -6,13 +9,20 @@ import { FakeConversationApi } from '../../../core/conversation/conversation-tes
 import { PlayerComposer } from './player-composer';
 
 describe('PlayerComposer', () => {
-  function setup(characterId = 'pc1') {
-    const api = new FakeConversationApi();
-    const state = new ConversationState(
-      api,
-      () => 'c1',
-      () => 'u-p',
-    );
+  /** `from`: the conversation of a composer that was on the page before. */
+  function setup(
+    characterId = 'pc1',
+    from?: { api: FakeConversationApi; state: ConversationState },
+  ) {
+    const api = from?.api ?? new FakeConversationApi();
+    const campaign = { id: 'c1' };
+    const state =
+      from?.state ??
+      new ConversationState(
+        api,
+        () => campaign.id,
+        () => 'u-p',
+      );
     const fixture = TestBed.createComponent(PlayerComposer);
     fixture.componentRef.setInput('state', state);
     fixture.componentRef.setInput('characterId', characterId);
@@ -33,8 +43,16 @@ describe('PlayerComposer', () => {
       Array.from(el.querySelectorAll<HTMLLabelElement>('label'))
         .find((l) => l.textContent?.includes(name))
         ?.querySelector('input') as HTMLInputElement;
-    return { api, state, fixture, el, area, type, send, radio };
+    const lock = () => el.querySelector('.composer__private') as HTMLButtonElement;
+    const press = (button: HTMLElement) => {
+      button.click();
+      fixture.detectChanges();
+    };
+    const locked = () => lock().getAttribute('aria-pressed');
+    return { api, state, campaign, fixture, el, area, type, send, radio, lock, press, locked };
   }
+
+  const refused = () => new ConnectError('x', Code.Unauthenticated);
 
   it('labels the field "Mensagem" and the send button "Enviar"', () => {
     const { el } = setup();
@@ -146,5 +164,92 @@ describe('PlayerComposer', () => {
     type('oi');
     area().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true }));
     expect(api.sent).toHaveLength(1);
+  });
+
+  describe('the audience stays with the text (#1848)', () => {
+    it('keeps the lock and the voice in a composer built again, and sends with them', () => {
+      const first = setup();
+      first.press(first.radio('Fora do personagem'));
+      first.press(first.lock());
+      first.type('O anel é falso?');
+      first.fixture.destroy();
+      const next = setup('pc1', first);
+      expect(next.area().value).toBe('O anel é falso?');
+      expect(next.locked()).toBe('true');
+      next.send();
+      expect(next.api.sent[0]).toMatchObject({
+        text: 'O anel é falso?',
+        onlyMaster: true,
+        speakerKind: Kind.OUT_OF_CHARACTER,
+      });
+    });
+
+    it('brings a private line back with the lock that was taken off since', async () => {
+      const { api, type, send, press, lock, locked, area, fixture } = setup();
+      press(lock());
+      type('O anel é falso?');
+      send();
+      press(lock());
+      api.failSend(refused());
+      await settle(fixture, 2);
+      expect(area().value).toBe('O anel é falso?');
+      expect(locked()).toBe('true');
+      send();
+      expect(api.sent[1]).toMatchObject({ text: 'O anel é falso?', onlyMaster: true });
+    });
+
+    it('never joins two refused lines with different audiences', async () => {
+      const { api, state, type, send, press, lock, locked, area, fixture } = setup();
+      press(lock());
+      type('O anel é falso?');
+      send();
+      press(lock());
+      type('Vamos embora.');
+      send();
+      api.failSend(refused());
+      api.failSend(refused());
+      await settle(fixture, 2);
+      expect(area().value).toBe('O anel é falso?');
+      expect(locked()).toBe('true');
+      expect(state.pending()).toMatchObject([
+        {
+          status: 'failed',
+          error: 'Não foi enviada. Você saiu da conta. Entre de novo para continuar.',
+          request: { text: 'Vamos embora.', onlyMaster: false },
+        },
+      ]);
+      state.retry(state.pending()[0].key);
+      expect(api.sent[2]).toMatchObject({ text: 'Vamos embora.', onlyMaster: false });
+      send();
+      expect(api.sent[3]).toMatchObject({ text: 'O anel é falso?', onlyMaster: true });
+    });
+
+    it('leaves the box as it is when something was typed while the line was refused', async () => {
+      const { api, state, type, send, press, lock, locked, area, fixture } = setup();
+      press(lock());
+      type('O anel é falso?');
+      send();
+      press(lock());
+      type('Vamos embora.');
+      api.failSend(refused());
+      await settle(fixture, 2);
+      expect(area().value).toBe('Vamos embora.');
+      expect(locked()).toBe('false');
+      expect(state.pending()).toMatchObject([
+        { status: 'failed', request: { text: 'O anel é falso?', onlyMaster: true } },
+      ]);
+    });
+
+    it('clears the whole form for another campaign', () => {
+      const { state, campaign, type, press, lock, locked, area, fixture } = setup();
+      void state.sync();
+      press(lock());
+      type('O anel é falso?');
+      campaign.id = 'c2';
+      void state.sync();
+      fixture.detectChanges();
+      expect(area().value).toBe('');
+      expect(locked()).toBe('false');
+    });
   });
 });
