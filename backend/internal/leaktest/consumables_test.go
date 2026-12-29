@@ -227,6 +227,7 @@ func wantNothingOfAnUndoneUse(w *world, third *person, encounterID string, logOf
 	for _, f := range w.inspect(third, after, nil) {
 		w.t.Errorf("%s after the undo: %s", third.name, f)
 	}
+	requireClean(w.t, "the table screen", "the screen after the undo", jsonOf(w.tableScreenOfTheCombat(w.t)), append([]string{"2d4+2", "Poção"}, consumableWords...))
 }
 
 // kinds are the kinds of the events a person heard, in order, from the lines of hiddenOnlyEvents.
@@ -407,4 +408,5 @@ func TestTheUndoOfAGiftTellsTheReceiversPlayerNothingOfTheGiversSheet(t *testing
 	if !told {
 		t.Errorf("the giver's owner was not told of the sheet: %v", got[w.caio.name])
 	}
+	requireClean(t, "the table screen", "the screen after the undo", jsonOf(w.tableScreenOfTheCombat(t)), append([]string{entry, "Poção"}, consumableWords...))
 }

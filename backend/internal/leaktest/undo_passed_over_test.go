@@ -45,6 +45,32 @@ func TestAnUndoPastAHiddenCreatureShowsThePlayersNothingOfIt(t *testing.T) {
 			t.Errorf("%s: the log offers to undo %s", p.name, got)
 		}
 	}
+	requireClean(t, "the table screen", "the screen after the undo", jsonOf(w.tableScreenOfTheCombat(t)), []string{hound.GetId(), name})
+}
+
+// tableScreenOfTheCombat pins the combat on the table screen and reads it.
+func (w *world) tableScreenOfTheCombat(t *testing.T) *playv1.GetTableScreenResponse {
+	t.Helper()
+	req := &playv1.GetTableScreenRequest{CampaignId: w.campaign}
+	read := func() *playv1.GetTableScreenResponse {
+		return must(w.master.screen.GetTableScreen(t.Context(), rq(req)))
+	}
+	w.chooseScreen(t, read().GetChoiceRevision(), false, playv1.TableScreenKind_TABLE_SCREEN_KIND_COMBAT)
+	screen := read()
+	if screen.GetStage().GetCombat() == nil {
+		t.Fatalf("the table screen shows %v, want the combat", screen.GetStage().GetKind())
+	}
+	return screen
+}
+
+// wantNoNewTableLine fails when the table screen reads a line it did not read before.
+func wantNoNewTableLine(t *testing.T, was, is *playv1.GetTableScreenResponse) {
+	t.Helper()
+	for _, line := range is.GetStage().GetCombat().GetLog() {
+		if !slices.Contains(was.GetStage().GetCombat().GetLog(), line) {
+			t.Errorf("the table screen reads a new line after the undo: %q", line)
+		}
+	}
 }
 
 // The master undoes a creature's act after he hid or showed it: the streams, the log, the encounter and the options
@@ -66,12 +92,18 @@ func TestAnUndoPastAChangeOfWhoIsHiddenTellsThePlayersNothingNewOfTheCreature(t 
 			})))
 			must(m.combat.SetCombatantHidden(t.Context(), rq(&playv1.SetCombatantHiddenRequest{CampaignId: w.campaign, EncounterId: e, CombatantId: hound.GetId(), IdempotencyKey: newKey(), Hidden: !actedHidden})))
 			before := map[*person]playerView{w.ana: w.viewOf(w.ana, hound), w.caio: w.viewOf(w.caio, hound)}
+			table := w.tableScreenOfTheCombat(t)
 			listeners := map[*person]*streamWatcher{w.ana: w.watchStream(w.ana), w.caio: w.watchStream(w.caio)}
 			log := must(m.combat.ListCombatLog(t.Context(), rq(&playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: e})))
 			must(m.combat.UndoLastAction(t.Context(), rq(&playv1.UndoLastActionRequest{CampaignId: w.campaign, EncounterId: e, ExpectedEventId: log.GetUndoableEventId(), IdempotencyKey: newKey()})))
 			w.settle(listeners[w.ana], listeners[w.caio])
 			for p, was := range before {
 				w.wantNothingNewOfTheAct(p, was, w.viewOf(p, hound), listeners[p], hound.GetId(), hidden)
+			}
+			after := w.tableScreenOfTheCombat(t)
+			wantNoNewTableLine(t, table, after)
+			if !actedHidden { // it ends hidden
+				requireClean(t, "the table screen", "the screen after the undo", jsonOf(after), []string{hound.GetId(), hidden})
 			}
 		})
 	}
@@ -153,6 +185,7 @@ func TestTheUndoOfAHiddenWalkTellsThePlayersOnlyWhereTheCreatureStands(t *testin
 	})))
 	must(m.combat.SetCombatantHidden(t.Context(), rq(&playv1.SetCombatantHiddenRequest{CampaignId: w.campaign, EncounterId: e, CombatantId: hound.GetId(), IdempotencyKey: newKey(), Hidden: false})))
 	before := map[*person][]*playv1.CombatLogEntry{w.ana: w.logOfPerson(w.ana), w.caio: w.logOfPerson(w.caio)}
+	table := w.tableScreenOfTheCombat(t)
 	log := must(m.combat.ListCombatLog(t.Context(), rq(&playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: e})))
 	must(m.combat.UndoLastAction(t.Context(), rq(&playv1.UndoLastActionRequest{CampaignId: w.campaign, EncounterId: e, ExpectedEventId: log.GetUndoableEventId(), IdempotencyKey: newKey()})))
 	for p, was := range before {
@@ -163,6 +196,7 @@ func TestTheUndoOfAHiddenWalkTellsThePlayersOnlyWhereTheCreatureStands(t *testin
 			t.Errorf("%s reads the lines %v after the undo, before %v", p.name, got, was)
 		}
 	}
+	wantNoNewTableLine(t, table, w.tableScreenOfTheCombat(t))
 }
 
 // The walk of a hidden creature into an area, the save the server rolls for it and the undo of the walk tell no player
@@ -198,6 +232,7 @@ func TestTheUndoOfAHiddenCreaturesWalkIntoAnAreaTellsThePlayersNothing(t *testin
 	for _, p := range players {
 		z.wantSeenAs(p, before[p])
 	}
+	requireClean(t, "the table screen", "the screen after the undo", jsonOf(z.tableScreenOfTheCombat(t)), needles)
 	events := z.endAndCollect(watchers)
 	for _, p := range players {
 		requireClean(t, p.name, "the stream of the walk and its undo", bytesOf(events[p]), needles)

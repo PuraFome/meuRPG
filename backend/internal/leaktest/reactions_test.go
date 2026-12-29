@@ -353,6 +353,11 @@ func rebukeAndItsUndo(t *testing.T, hide bool) {
 	check("after the Rebuke")
 	w.undoLast(e.GetId())
 	check("after its undo")
+	needles := []string{"Repreensão Infernal", "spell:hellish-rebuke", window.GetId()}
+	if hide {
+		needles = append(needles, devil.GetId(), devil.GetLabel())
+	}
+	requireClean(t, "the table screen", "the screen after the undo", jsonOf(w.tableScreenOfTheCombat(t)), needles)
 	if windowOfKind(m, w, playv1.ReactionKind_REACTION_KIND_HELLISH_REBUKE) == nil {
 		t.Error("the master reads no window after the undo, want the question asked again")
 	}

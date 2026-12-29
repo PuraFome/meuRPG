@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"sync"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -47,6 +48,7 @@ func TestTheMastersUndoBesideAnotherCallEndsInOneOfTheTwoOrders(t *testing.T) {
 		"the same undo sent twice":                   oneUndoSentTwice,
 		"the undo of a pass and the answer":          undoOfAPassBesideTheAnswer,
 		"the undo of a damage and the concentration": undoOfADamageBesideTheSave,
+		"the undo of a damage and the server's pass": undoOfADamageBesideThePass,
 		"the undo of a walk and the area's save":     undoOfAWalkBesideTheSave,
 		"the undo of a potion and the master's edit": func(t *testing.T) undoRace {
 			t.Helper()
@@ -212,6 +214,46 @@ func undoOfADamageBesideTheSave(t *testing.T) undoRace {
 			}
 			if a.concentrationAs(t, a.master, "Reator") == "" {
 				t.Errorf("%s: Reator lost the concentration", order)
+			}
+			return order
+		},
+	}
+}
+
+// The Goblin's damage asked Ana's Hellish Rebuke; her time is over, and the server passes it while the master takes the
+// damage back.
+func undoOfADamageBesideThePass(t *testing.T) undoRace {
+	t.Helper()
+	a, e := reactorFight(t, pactWarlock)
+	full := a.vitals(t, a.pens).GetHitPointsCurrent()
+	rebukeStrike(t, a, e, func() {})
+	damage := a.log(t, a.master, e).GetUndoableEventId()
+	hurt := a.vitals(t, a.pens).GetHitPointsCurrent()
+	logged := loudLog(a.h)
+	gate := &passGate{s: a.h.svc, campaignID: a.campaignID, since: a.h.clock.Now()}
+	a.h.clock.advance(time.Minute)
+	return undoRace{
+		undo: func() error { return a.undo(t, a.master, e, damage) },
+		other: func() error {
+			gate.look(t.Context())
+			return nil
+		},
+		check: func(t *testing.T, undoErr, _ error) string {
+			t.Helper()
+			order, wantHP, wantPasses := "the undo first", full, 0
+			if undoErr != nil {
+				wantCode(t, "the late undo", undoErr, connect.CodeAborted)
+				order, wantHP, wantPasses = "the pass first", hurt, 1
+			}
+			passes := a.countOf(t, `SELECT count(*) FROM session_events WHERE kind = $1`, eventReactionDeclined)
+			if hp := a.vitals(t, a.pens).GetHitPointsCurrent(); hp != wantHP || passes != wantPasses {
+				t.Errorf("%s: Reator has %d hit points and %d passes are written, want %d and %d", order, hp, passes, wantHP, wantPasses)
+			}
+			if n := a.unpassed(t); n != 0 {
+				t.Errorf("%s: %d wait(s) left, want none", order, n)
+			}
+			if got := logged(); got != "" {
+				t.Errorf("%s: logged above DEBUG:\n%s", order, got)
 			}
 			return order
 		},

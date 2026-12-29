@@ -196,6 +196,7 @@ func TestRN10_TheUndoOfAConcentrationSaveTellsAnotherPlayerNothingOfTheSpell(t *
 	for _, ev := range watcher.since(mark) {
 		requireClean(t, w.ana.name, "the stream of the undo", bytesOf([]*playv1.WatchGameSessionResponse{ev}), []string{teiaPt, teiaKey})
 	}
+	requireClean(t, "the table screen", "the screen after the undo", jsonOf(w.tableScreenOfTheCombat(t)), []string{teiaPt, teiaKey})
 	web := n.reads(t)
 	n.concentrate(t, paralyzeKey)
 	hold := n.reads(t)
@@ -224,6 +225,7 @@ func TestRN10_TheUndoOfAHiddenNPCsConcentrationSaveTellsThePlayersNothing(t *tes
 		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), WindowId: win.GetId(), IdempotencyKey: newKey(),
 		Roll: &playv1.ResolveConcentrationSaveRequest_D20Face{D20Face: 1},
 	})))
+	table := w.tableScreenOfTheCombat(t)
 	players := map[*person]*streamWatcher{w.ana: w.watchStream(w.ana), w.caio: w.watchStream(w.caio)}
 	w.settle(players[w.ana], players[w.caio])
 	before := map[*person][]reply{w.ana: w.reads(w.ana), w.caio: w.reads(w.caio)}
@@ -245,4 +247,7 @@ func TestRN10_TheUndoOfAHiddenNPCsConcentrationSaveTellsThePlayersNothing(t *tes
 			}
 		}
 	}
+	screen := w.tableScreenOfTheCombat(t)
+	wantNoNewTableLine(t, table, screen)
+	requireClean(t, "the table screen", "the screen after the undo", jsonOf(screen), []string{enemy.GetId(), enemy.GetLabel()})
 }
