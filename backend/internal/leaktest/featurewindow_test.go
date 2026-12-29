@@ -113,7 +113,8 @@ func (w *world) passToGoblin(goblin *playv1.Combatant) {
 func (w *world) haloNeedles(windowID string) {
 	w.secrets.add(&canary{needle: windowID, kind: "feature-window-id"})
 	w.secrets.add(&canary{needle: "REACTION_KIND_FEATURE", kind: "feature-window-kind"})
-	w.secrets.add(&canary{needle: "FEATURE_TRIGGER_KIND_", kind: "feature-window-trigger"})
+	// The window's own field: the kinds a feature waits for are in its owner's turn options, whoever is near.
+	w.secrets.add(&canary{needle: `"featureTrigger"`, kind: "feature-window-trigger"})
 	w.secrets.add(&canary{needle: "feature_trigger", kind: "feature-window-trigger-json"})
 }
 
@@ -212,7 +213,7 @@ func (w *world) thenTheMasterAnswers(t *testing.T, goblin *playv1.Combatant, ans
 	}
 	w.haloNeedles(window.GetId())
 	// The positive control: the master reads the window and its kind, so the needles are reachable.
-	if body := w.master.call(playv1connect.CombatServiceGetEncounterProcedure, &playv1.GetEncounterRequest{CampaignId: w.campaign}).body; !strings.Contains(string(body), window.GetId()) || !strings.Contains(string(body), "REACTION_KIND_FEATURE") {
+	if body := w.master.call(playv1connect.CombatServiceGetEncounterProcedure, &playv1.GetEncounterRequest{CampaignId: w.campaign}).body; !strings.Contains(string(body), window.GetId()) || !strings.Contains(string(body), "REACTION_KIND_FEATURE") || !strings.Contains(string(body), `"featureTrigger"`) {
 		t.Error("the master's read does not hold the window: the needles are unreachable")
 	}
 	w.requireNothingOfTheWindow(t, window)
