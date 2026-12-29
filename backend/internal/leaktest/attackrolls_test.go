@@ -479,12 +479,12 @@ func TestAttackRollsReachOnlyWhoMayReadThem(t *testing.T) {
 	rt.checkSmite(t, onUndead, onHuman)
 	rt.endTurn(caio)
 
-	// 5. The barbarian shoots with a hidden enemy at her side: the disadvantage counts, and the
-	// source is not hers to read. A visible enemy at Toren's side, on the same shot, is.
+	// 5. The barbarian shoots with a hidden enemy at her side: the disadvantage counts, and she
+	// reads it as "Outra fonte". A visible enemy at Toren's side, on the same shot, is named.
 	rt.toTurn(labelPens)
 	hiddenSide := rt.targetOf(ana, labelPens, shortbow, "Esqueleto")
-	if hiddenSide.GetRollMode() != playv1.RollMode_ROLL_MODE_DISADVANTAGE || len(hiddenSide.GetSources()) != 0 {
-		t.Errorf("Ana reads the shot as %v, want disadvantage with no source listed", hiddenSide)
+	if hiddenSide.GetRollMode() != playv1.RollMode_ROLL_MODE_DISADVANTAGE || !oneOtherSource(hiddenSide.GetSources()) {
+		t.Errorf("Ana reads the shot as %v, want disadvantage from one other source", hiddenSide)
 	}
 	if masterSide := rt.targetOf(m, labelPens, shortbow, "Esqueleto"); !hasSource(masterSide.GetSources(), playv1.AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY) {
 		t.Fatalf("the master reads the shot as %v, want the hidden enemy among its sources (the positive control)", masterSide)
@@ -495,8 +495,8 @@ func TestAttackRollsReachOnlyWhoMayReadThem(t *testing.T) {
 	rt.take(ana, labelPens, "feature:rage")
 	rt.registerStates(labelPens, true)
 	arrow := rt.mustAttack(ana, labelPens, shortbow, "Esqueleto", []int32{14, 3}, nil)
-	if arrow.GetRoll().GetMode() != playv1.RollMode_ROLL_MODE_DISADVANTAGE || len(arrow.GetRoll().GetSources()) != 0 {
-		t.Errorf("Ana's roll = %v, want disadvantage and no source listed", arrow.GetRoll())
+	if arrow.GetRoll().GetMode() != playv1.RollMode_ROLL_MODE_DISADVANTAGE || !oneOtherSource(arrow.GetRoll().GetSources()) {
+		t.Errorf("Ana's roll = %v, want disadvantage from one other source", arrow.GetRoll())
 	}
 	rt.ask(t, "the barbarian shot and raged")
 	rt.endTurn(ana)
@@ -663,6 +663,11 @@ func (rt *rollsTable) targetOf(p *person, attacker, attackKey, target string) *p
 
 func hasSource(sources []*playv1.AdvantageSource, kind playv1.AdvantageSourceKind) bool {
 	return slices.ContainsFunc(sources, func(s *playv1.AdvantageSource) bool { return s.GetKind() == kind })
+}
+
+// oneOtherSource says the list is one "Outra fonte" and nothing else.
+func oneOtherSource(sources []*playv1.AdvantageSource) bool {
+	return len(sources) == 1 && sources[0].GetKind() == playv1.AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_OTHER_SOURCE && sources[0].GetTextPt() == "Outra fonte"
 }
 
 // attackLine is the line of the log where the attacker hit the target, as p reads the log.
