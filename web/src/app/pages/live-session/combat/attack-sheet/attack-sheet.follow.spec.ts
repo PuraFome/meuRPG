@@ -185,20 +185,4 @@ describe('AttackSheet: an open sheet follows the turn’s options', () => {
     expect(t.api.rollAttack).toHaveBeenCalledTimes(2);
     expect(flat(t.el)).toContain('Você ainda tem 1 ataque desta ação.');
   });
-
-  it('counts from the options as they are now once another d20 makes it another roll', async () => {
-    const t = setup();
-    await t.draw();
-    t.api.rollAttack.mockRejectedValueOnce(new ConnectError('down', Code.Unavailable));
-    await t.confirm(3);
-    t.attacksLeft.set(1);
-    await t.draw();
-    t.api.rollAttack.mockResolvedValueOnce({
-      roll: create(AttackRollSchema, { attackerId: 't', targetId: 'g', attackKey: sword.key }),
-      pending: undefined,
-      encounter: t.state.encounter(),
-    });
-    await t.confirm(4);
-    expect(flat(t.el)).toContain('Sua ação foi usada.');
-  });
 });

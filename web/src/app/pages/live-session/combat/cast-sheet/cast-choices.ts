@@ -321,25 +321,22 @@ export class CastChoices {
     if (first) {
       s.slot.set(first);
     }
-    effect(() => void this.keepFitting());
+    effect(() => this.keepFitting());
   }
 
-  /** When the targets list or the slot changes the choice may no longer fit. A cast that was sent stays as it was.
-   * Says whether a pick was dropped. */
-  keepFitting(): boolean {
+  /** When the targets list or the slot changes the choice may no longer fit. A cast that was sent stays as it was. */
+  private keepFitting(): void {
     if (this.s.sent() || this.s.done()) {
-      return false;
+      return;
     }
     const fits = {
       rows: this.targetRows(),
       rule: this.rule(),
       darts: () => this.dartsTotal(),
     };
-    if (!fitCast(this.s, fits)) {
-      return false;
+    if (fitCast(this.s, fits)) {
+      untracked(() => this.hooks.changed());
     }
-    untracked(() => this.hooks.changed());
-    return true;
   }
 
   /** The Sculpt Spells ids the cast sends. */

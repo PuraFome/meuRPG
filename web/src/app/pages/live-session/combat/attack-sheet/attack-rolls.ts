@@ -76,8 +76,6 @@ export class AttackRolls {
   readonly maneuverUses = computed(() => usesByKey(this.maneuverDice()));
   /** One key per attack roll (target and die): the same values again are a retry, others a new attack. */
   private readonly attackKeys = new ActionKey();
-  /** The key last sent. */
-  private sentKey = '';
   /** The damage of the hit: one key for each die, so the same die again is a retry and another die (typed after an app roll was lost) is a new request. */
   private readonly damageRolls: DamageRolls;
 
@@ -155,7 +153,7 @@ export class AttackRolls {
           figure: this.host.figure?.(),
           dup,
         });
-        this.freeze(key);
+        this.s.sent.set(true);
         const res = await this.host.warning.send(
           () =>
             combatSubject(data.state.encounter(), data.attackerId, this.host.name, {
@@ -203,17 +201,6 @@ export class AttackRolls {
         return this.fail(err);
       },
     );
-  }
-
-  /** The sheet stays as the roll of `key` was sent. Another key is another roll: it counts from the fight as it is now. */
-  private freeze(key: string): void {
-    if (key !== this.sentKey) {
-      this.sentKey = key;
-      this.s.sent.set(false);
-      // Read while open, so the sheet takes the newest list before it closes again.
-      this.s.far();
-    }
-    this.s.sent.set(true);
   }
 
   /** The damage of the hit and the sums typed for it: `DamageRolls`, which the window of a readied attack rolls with too. */

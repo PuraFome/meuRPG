@@ -249,7 +249,6 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   While they are read it says "Lendo as suas opções…" and offers no roll.
   A target picked that is offered no more takes the sheet back to the list, which says so.
   Once sent, the sheet stays as it was, so sending a lost roll again is the same roll.
-  Another die, mode or distance is another roll, which counts from the newest options.
   An open cast sheet follows its list of targets: a new one appears and a gone one leaves.
   One of a spell that rolls to hit waits for the options the same way.
   It stays as it was once the cast is sent, and while a sent cast is held.

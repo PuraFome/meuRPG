@@ -175,7 +175,7 @@ describe('CastSheet: a target that leaves the list takes its picks with it', () 
     expect(t.castSpell).not.toHaveBeenCalled();
   });
 
-  it('leaves a sent cast as it was, and unfreezes it for other ray dice', async () => {
+  it('leaves a sent cast as it was', async () => {
     const t = await open('ray');
     t.castSpell.mockRejectedValue(new ConnectError('lost', Code.Unavailable));
     await t.deal('a', 'a', 'b');
@@ -185,9 +185,5 @@ describe('CastSheet: a target that leaves the list takes its picks with it', () 
     expect(flat(t.el)).toContain('Alvo a');
     await t.answered(first);
     expect(t.sent(1)).toEqual(['a', 'b']);
-    await t.answered({ rays: [[8], [9], [10]] });
-    expect(t.castSpell).toHaveBeenCalledTimes(2);
-    expect(flat(t.el)).not.toContain('Alvo a');
-    expect(t.sheet.ch.missing()).toContain('1 de 3');
   });
 });
