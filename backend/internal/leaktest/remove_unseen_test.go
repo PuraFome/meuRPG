@@ -25,6 +25,14 @@ type unseenArea struct {
 
 func newUnseenArea(t *testing.T) *unseenArea {
 	t.Helper()
+	z := unseenAreaMap(t)
+	z.beginAndCast(t, z.unseenAreaCombatants(t))
+	return z
+}
+
+// unseenAreaMap is the fog map with its stretch of wall, in a running session.
+func unseenAreaMap(t *testing.T) *unseenArea {
+	t.Helper()
 	w := &world{stack: newStack(t), secrets: newSecrets(), pts: map[string]*mapsv1.MapPoint{}, puzzles: map[string]*playv1.Puzzle{}, notes: map[string]string{}}
 	z := &unseenArea{world: w, ids: map[string]string{}}
 	ctx := t.Context()
@@ -38,7 +46,13 @@ func newUnseenArea(t *testing.T) *unseenArea {
 	must(m.maps.SetMapFog(ctx, rq(&mapsv1.SetMapFogRequest{CampaignId: w.campaign, MapId: w.fogMap, FogEnabled: new(true), GroupVision: new(false), BaseLight: mapsv1.LightLevel_LIGHT_LEVEL_DIM.Enum()})))
 	w.session = must(m.play.StartGameSession(ctx, rq(&playv1.StartGameSessionRequest{CampaignId: w.campaign}))).GetGameSession().GetId()
 	must(m.play.SetCurrentMap(ctx, rq(&playv1.SetCurrentMapRequest{CampaignId: w.campaign, MapId: w.fogMap})))
+	return z
+}
 
+// unseenAreaCombatants makes Ana's wizard, Caio's and the two creatures, by their symbols.
+func (z *unseenArea) unseenAreaCombatants(t *testing.T) map[string]*charactersv1.Character {
+	t.Helper()
+	w, m, ctx := z.world, z.master, t.Context()
 	spells := []string{"spell:fireball"}
 	wizard := must(w.ana.characters.CreateCharacter(ctx, rq(&charactersv1.CreateCharacterRequest{
 		CampaignId: w.campaign, Kind: charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, Name: "Pensantus",
@@ -48,14 +62,20 @@ func newUnseenArea(t *testing.T) *unseenArea {
 		}}},
 	}))).GetCharacter()
 	chars := map[string]*charactersv1.Character{"ana": wizard, "caio": w.pc(w.caio, "Vael", "race:gnome")}
-	var participants []*playv1.Participant
 	for sym, name := range map[string]string{"A": "Zorvak", "B": "Quimbul"} {
 		chars[sym] = must(m.characters.CreateCharacter(ctx, rq(&charactersv1.CreateCharacterRequest{
 			CampaignId: w.campaign, Kind: charactersv1.CharacterKind_CHARACTER_KIND_MINION, Name: name,
 			Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Basic{Basic: &charactersv1.BasicSheet{HitPointsMax: 200, ArmorClass: 12, SpeedFt: 30}}},
 		}))).GetCharacter()
-		participants = append(participants, &playv1.Participant{CharacterId: chars[sym].GetId(), Hidden: new(false)})
 	}
+	return chars
+}
+
+// beginAndCast starts the fight, places everyone, passes to Ana's turn and has her cast and roll the damage.
+func (z *unseenArea) beginAndCast(t *testing.T, chars map[string]*charactersv1.Character) {
+	t.Helper()
+	w, m, ctx := z.world, z.master, t.Context()
+	participants := []*playv1.Participant{{CharacterId: chars["A"].GetId(), Hidden: new(false)}, {CharacterId: chars["B"].GetId(), Hidden: new(false)}}
 	e := must(m.combat.StartEncounter(ctx, rq(&playv1.StartEncounterRequest{CampaignId: w.campaign, IdempotencyKey: newKey(), Name: "Caverna", Participants: participants}))).GetEncounter()
 	z.encounter = e.GetId()
 	squares := map[string][2]int32{"ana": {3, 3}, "caio": {20, 12}, "A": {10, 7}, "B": {10, 3}}
@@ -75,13 +95,7 @@ func newUnseenArea(t *testing.T) *unseenArea {
 		}
 	}
 	must(m.combat.BeginCombat(ctx, rq(&playv1.BeginCombatRequest{CampaignId: w.campaign, EncounterId: e.GetId(), IdempotencyKey: newKey()})))
-	for range 20 { // until the wizard's turn
-		cur := must(m.combat.GetEncounter(ctx, rq(&playv1.GetEncounterRequest{CampaignId: w.campaign}))).GetEncounter()
-		if cur.GetCurrentCombatantId() == z.ids["ana"] {
-			break
-		}
-		must(m.combat.EndTurn(ctx, rq(&playv1.EndTurnRequest{CampaignId: w.campaign, EncounterId: e.GetId(), IdempotencyKey: newKey(), ExpectedCombatantId: cur.GetCurrentCombatantId(), ExpectedRound: cur.GetRound()})))
-	}
+	z.passToAna(t)
 	if !w.sees(w.ana, z.ids["A"]) || w.sees(w.ana, z.ids["B"]) {
 		t.Fatal("Ana must see A and not B")
 	}
@@ -99,7 +113,19 @@ func newUnseenArea(t *testing.T) *unseenArea {
 			t.Fatalf("the master's log does not name %s: the spell did not catch it", sym)
 		}
 	}
-	return z
+}
+
+// passToAna ends turns until the wizard's.
+func (z *unseenArea) passToAna(t *testing.T) {
+	t.Helper()
+	w, m, ctx := z.world, z.master, t.Context()
+	for range 20 { // until the wizard's turn
+		cur := must(m.combat.GetEncounter(ctx, rq(&playv1.GetEncounterRequest{CampaignId: w.campaign}))).GetEncounter()
+		if cur.GetCurrentCombatantId() == z.ids["ana"] {
+			break
+		}
+		must(m.combat.EndTurn(ctx, rq(&playv1.EndTurnRequest{CampaignId: w.campaign, EncounterId: z.encounter, IdempotencyKey: newKey(), ExpectedCombatantId: cur.GetCurrentCombatantId(), ExpectedRound: cur.GetRound()})))
+	}
 }
 
 func (z *unseenArea) sinceSeq(t *testing.T, p *person, since int64) *playv1.ListCombatLogResponse {
