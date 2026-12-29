@@ -7,7 +7,7 @@ import {
   type RayDie,
 } from '../../../../core/combat/combat-client-types';
 import { CastBefore, CastHeld } from '../../../../core/combat/cast-wait';
-import { ActionKey, newKey } from '../../../../core/connect/idempotency';
+import { ActionKey, answerLost, newKey } from '../../../../core/connect/idempotency';
 import { HeldRollAsked } from '../../../../core/held-rolls/held-roll-offer';
 import { combatSubject, RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import { releaseRefusal } from '../../../../core/combat/release-text';
@@ -16,7 +16,6 @@ import type { MasterRule } from '../../../../../gen/meurpg/play/v1/rule_warning_
 import { metamagicChoices } from '../../../../core/resources/metamagic';
 import type { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import type { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
-import { answerLost } from '../../../../core/connect/idempotency';
 import { runBusy } from '../../../../shared/sheet/run-busy';
 import { DUPLICATE_REFUSAL, isDuplicateRefusal } from '../../../../core/combat/duplicates';
 import type { CastArea } from './cast-area';
