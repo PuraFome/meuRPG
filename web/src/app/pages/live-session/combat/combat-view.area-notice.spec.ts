@@ -216,6 +216,16 @@ describe('the master reads what an area did at the change of turn (#1977)', () =
     expect(getComputedStyle(host).position).not.toBe('absolute');
   });
 
+  it('stands as far from what is under it as from the top of the rail, only while it says something', async () => {
+    const m = await mount(true, [], turn('s2'), ['(min-width: 1024px)']);
+    const host = m.el.querySelector<HTMLElement>('app-area-turn-notice')!;
+    expect(getComputedStyle(host).paddingBottom).toBe('0px');
+    await m.tell(turn('g', 1, 2), [fell]);
+    const style = getComputedStyle(host);
+    expect(style.paddingBottom).not.toBe('0px');
+    expect(style.paddingBottom).toBe(style.paddingTop);
+  });
+
   const onMap = (who: string, revision: number): Encounter => ({
     ...turn(who, 1, revision),
     mode: EncounterMode.GRID,
