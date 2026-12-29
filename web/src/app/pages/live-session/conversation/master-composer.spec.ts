@@ -248,16 +248,49 @@ describe('MasterComposer', () => {
       expect(next.api.sent[0]).toMatchObject(sent);
     });
 
+    const refused = () => new ConnectError('x', Code.Unauthenticated);
+
     it('brings a refused line back with its voice, readers and image', async () => {
-      const { api, state, send, fixture, area } = await whisper();
+      const { api, send, fixture, area } = await whisper();
       send();
       expect(area().value).toBe('');
-      state.write({ readerIds: [], speaker: '' });
-      api.failSend(new ConnectError('x', Code.Unauthenticated));
+      api.failSend(refused());
       await settle(fixture, 2);
       expect(area().value).toBe(sent.text);
       send();
       expect(api.sent[1]).toMatchObject(sent);
+    });
+
+    it.each([
+      ['the readers', { readerIds: [] }],
+      ['the voice', { speaker: '' }],
+      ['a picture', { image: { id: 'img2', name: 'Porão' } }],
+    ])('keeps a refused line as not sent when %s changed since', async (_, change) => {
+      const { api, state, send, fixture, area } = await whisper();
+      send();
+      state.write(change);
+      api.failSend(refused());
+      await settle(fixture, 2);
+      expect(area().value).toBe('');
+      expect(state.form()).toMatchObject(change);
+      expect(state.pending()).toMatchObject([
+        { status: 'failed', request: { text: sent.text, imageId: 'img1' } },
+      ]);
+    });
+
+    it('brings the line back under an open picture picker, whose picture then takes the place', async () => {
+      const { api, dialog, buttonWith, send, fixture, area, el } = await whisper();
+      send();
+      buttonWith('Imagem da galeria').click();
+      const picker = vi.mocked(dialog.open).mock.calls.at(-1)![1] as { data: ImagePickerData };
+      api.failSend(refused());
+      await settle(fixture, 2);
+      expect(area().value).toBe(sent.text);
+      await picker.data.submit({ id: 'img2', name: 'Porão' } as never);
+      await settle(fixture);
+      expect(el.querySelector('.composer__chip')?.textContent).toContain('Porão');
+      send();
+      expect(api.sent[1]).toMatchObject({ ...sent, imageId: 'img2' });
     });
   });
 });

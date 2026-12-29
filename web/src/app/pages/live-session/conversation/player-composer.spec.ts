@@ -184,18 +184,50 @@ describe('PlayerComposer', () => {
       });
     });
 
-    it('brings a private line back with the lock that was taken off since', async () => {
-      const { api, type, send, press, lock, locked, area, fixture } = setup();
+    it('brings a refused private line back to a box nobody touched', async () => {
+      const { api, state, type, send, press, lock, locked, area, fixture } = setup();
       press(lock());
       type('O anel é falso?');
       send();
-      press(lock());
       api.failSend(refused());
       await settle(fixture, 2);
       expect(area().value).toBe('O anel é falso?');
       expect(locked()).toBe('true');
+      expect(state.pending()).toEqual([]);
+    });
+
+    it.each([
+      ['the lock', { onlyMaster: false }],
+      ['the voice', { as: 'out-of-character' as const }],
+    ])('keeps a refused line as not sent when %s was changed since', async (_, change) => {
+      const { api, state, type, send, press, lock, area, fixture } = setup();
+      press(lock());
+      type('O anel é falso?');
       send();
-      expect(api.sent[1]).toMatchObject({ text: 'O anel é falso?', onlyMaster: true });
+      state.write(change);
+      api.failSend(refused());
+      await settle(fixture, 2);
+      expect(area().value).toBe('');
+      expect(state.form()).toMatchObject(change);
+      expect(state.pending()).toMatchObject([
+        { status: 'failed', request: { text: 'O anel é falso?', onlyMaster: true } },
+      ]);
+    });
+
+    it('brings back the first of two refused lines, and keeps the second as not sent', async () => {
+      const { api, state, type, send, press, lock, area, fixture } = setup();
+      press(lock());
+      type('O anel é falso?');
+      send();
+      type('Vamos embora.');
+      send();
+      api.failSend(refused());
+      api.failSend(refused());
+      await settle(fixture, 2);
+      expect(area().value).toBe('O anel é falso?');
+      expect(state.pending()).toMatchObject([
+        { status: 'failed', request: { text: 'Vamos embora.', onlyMaster: true } },
+      ]);
     });
 
     it('never joins two refused lines with different audiences', async () => {
@@ -209,19 +241,19 @@ describe('PlayerComposer', () => {
       api.failSend(refused());
       api.failSend(refused());
       await settle(fixture, 2);
-      expect(area().value).toBe('O anel é falso?');
-      expect(locked()).toBe('true');
+      expect(area().value).toBe('Vamos embora.');
+      expect(locked()).toBe('false');
       expect(state.pending()).toMatchObject([
         {
           status: 'failed',
           error: 'Não foi enviada. Você saiu da conta. Entre de novo para continuar.',
-          request: { text: 'Vamos embora.', onlyMaster: false },
+          request: { text: 'O anel é falso?', onlyMaster: true },
         },
       ]);
       state.retry(state.pending()[0].key);
-      expect(api.sent[2]).toMatchObject({ text: 'Vamos embora.', onlyMaster: false });
+      expect(api.sent[2]).toMatchObject({ text: 'O anel é falso?', onlyMaster: true });
       send();
-      expect(api.sent[3]).toMatchObject({ text: 'O anel é falso?', onlyMaster: true });
+      expect(api.sent[3]).toMatchObject({ text: 'Vamos embora.', onlyMaster: false });
     });
 
     it('leaves the box as it is when something was typed while the line was refused', async () => {
