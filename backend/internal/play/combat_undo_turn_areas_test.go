@@ -16,7 +16,8 @@ func TestUndoTurnEnd_WhatAnAreaDidComesBack(t *testing.T) {
 			c := druidCave(t)
 			e := c.zoneFight(t)
 			c.mustCastArea(t, c.caio, "Toren", moonbeamKey, slotOfLevel(2), at(7, 7), nil)
-			return c, c.passTo(t, e, "Brisa"), `SELECT count(*) FROM session_events WHERE kind = 'spell_zone_triggered'`
+			e = c.passTo(t, e, "Brisa")
+			return c, e, `SELECT count(*) FROM session_events WHERE kind = 'spell_zone_triggered'`
 		},
 		"a beam that drops the creature that starts there": func(t *testing.T) (*cave, *playv1.Encounter, string) {
 			t.Helper()
@@ -24,7 +25,8 @@ func TestUndoTurnEnd_WhatAnAreaDidComesBack(t *testing.T) {
 			e := c.zoneFight(t)
 			c.mustCastArea(t, c.caio, "Toren", moonbeamKey, slotOfLevel(2), at(7, 7), nil)
 			c.execSQL(t, `UPDATE combatants SET hp_current = 1 WHERE id = $1`, c.id(t, "Ogro"))
-			return c, c.passTo(t, e, "Brisa"), `SELECT count(*) FROM combatants WHERE defeated`
+			e = c.passTo(t, e, "Brisa")
+			return c, e, `SELECT count(*) FROM combatants WHERE defeated`
 		},
 		"a beam that asks a player's save": func(t *testing.T) (*cave, *playv1.Encounter, string) {
 			t.Helper()
@@ -47,7 +49,8 @@ func TestUndoTurnEnd_WhatAnAreaDidComesBack(t *testing.T) {
 			e := c.zoneFight(t)
 			c.execSQL(t, `UPDATE combatants SET hidden = true WHERE id = $1`, c.id(t, "Ogro"))
 			c.mustCastArea(t, c.caio, "Toren", moonbeamKey, slotOfLevel(2), at(7, 7), nil)
-			return c, c.passTo(t, e, "Brisa"), `SELECT count(*) FROM session_events WHERE kind = 'spell_zone_triggered'`
+			e = c.passTo(t, e, "Brisa")
+			return c, e, `SELECT count(*) FROM session_events WHERE kind = 'spell_zone_triggered'`
 		},
 		"damage that waits for the master": func(t *testing.T) (*cave, *playv1.Encounter, string) {
 			t.Helper()
@@ -55,7 +58,8 @@ func TestUndoTurnEnd_WhatAnAreaDidComesBack(t *testing.T) {
 			e := c.zoneFight(t)
 			c.castSpiritGuardians(t, 3)
 			c.put(t, "Ogro", 6, 7)
-			return c, c.passTo(t, e, "Brisa"), `SELECT count(*) FROM pending_damages`
+			e = c.passTo(t, e, "Brisa")
+			return c, e, `SELECT count(*) FROM pending_damages`
 		},
 		"grease on an NPC that ends its turn there": func(t *testing.T) (*cave, *playv1.Encounter, string) {
 			t.Helper()
@@ -63,7 +67,8 @@ func TestUndoTurnEnd_WhatAnAreaDidComesBack(t *testing.T) {
 			e := c.passTo(t, c.zoneFight(t), "Pensantus")
 			c.mustCastArea(t, c.ana, "Pensantus", greaseKey, slotOfLevel(1), at(17, 7), nil)
 			c.put(t, "Ogro", 17, 7)
-			return c, c.passTo(t, e, "Ogro"), `SELECT count(*) FROM session_events WHERE kind = 'spell_zone_triggered' AND payload->'lasting'->>'reason' = 'zone_end'`
+			e = c.passTo(t, e, "Ogro")
+			return c, e, `SELECT count(*) FROM session_events WHERE kind = 'spell_zone_triggered' AND payload->'lasting'->>'reason' = 'zone_end'`
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

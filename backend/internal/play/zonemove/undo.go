@@ -71,3 +71,8 @@ func Changed[HP any](place Place, before, after []Creature[HP], same func(a, b H
 func Opened(before, after []string) []string {
 	return slices.DeleteFunc(slices.Clone(after), func(id string) bool { return slices.Contains(before, id) })
 }
+
+// Nothing says the areas changed nothing and opened nothing.
+func (u *Undo[H]) Nothing() bool {
+	return len(u.HP)+len(u.Left)+len(u.Conditions)+len(u.Economy)+len(u.Effects)+len(u.Marked)+len(u.Windows)+len(u.Pendings) == 0
+}

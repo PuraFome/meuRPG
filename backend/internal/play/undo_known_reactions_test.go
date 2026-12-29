@@ -25,6 +25,9 @@ func labelOnTurn(e *playv1.Encounter) string {
 // leftByDamageThatClosesAnEndOfTurnSave is what the undo of TestUndoOfDamageThatClosesAnEndOfTurnSave leaves.
 var leftByDamageThatClosesAnEndOfTurnSave = slices.Concat(
 	deltaOf("+", "ana bia caio master", "", `combat.currentCombatantId=# | combat.turnGroupIds[0]=#`),
+	// The end that asked the save is offered until the damage passes the turn by itself, which closes the chain.
+	deltaOf("+", "master", "", `log R1 TURN_PART_ENDED id=# Draco> hidden`),
+	deltaOf("-", "master", "", `log R1 TURN_PART_ENDED id=# Draco> undoable hidden`),
 	deltaOf("+", "db", "combatants[#].", `turn_state=idle | turn_state=acting`),
 	deltaOf("+", "db", "encounters[#].", `current_combatant_id=#`),
 	deltaOf("+", "db", "reaction_windows[#].", `answered_at=set | closed_reason=trigger_gone | outcome={} | status=closed`),

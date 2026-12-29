@@ -47,7 +47,8 @@ func (c *combatTx) keepTurn(ctx context.Context, payload any) (any, error) {
 	}
 	if c.turnFixed || len(c.told) > 0 {
 		c.endedEffects = nil // no undo reads the rows, and nothing drops them from an event over the budget
-		return payload, nil
+		ev.ZoneMove = nil    // nor what the areas did
+		return ev, nil
 	}
 	now, err := listCombatants(ctx, c)
 	if err != nil {
