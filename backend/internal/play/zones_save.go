@@ -255,7 +255,7 @@ func (s *Service) zoneResistsBack(ctx context.Context, c *combatTx, run *undoRun
 	if err := s.checkHolds(ctx, c, ev); err != nil {
 		return err
 	}
-	return s.catchesBack(ctx, c, last.Kind, ev)
+	return s.catchesBack(ctx, c, run, last.Kind, ev)
 }
 
 // zoneAnswerBack takes back what one answer to a catch did and spent: what it did to the creature, when it keeps that,
@@ -265,7 +265,7 @@ func (s *Service) zoneAnswerBack(ctx context.Context, c *combatTx, run *undoRun,
 	if err := s.takeBackZoneMoveCompanions(ctx, c, run, recent, row, ev); err != nil { // the concentration first: an area returns only with its own
 		return err
 	}
-	if err := s.catchesBack(ctx, c, row.Kind, ev); err != nil {
+	if err := s.catchesBack(ctx, c, run, row.Kind, ev); err != nil {
 		return err
 	}
 	cs, err := listCombatants(ctx, c)
@@ -288,28 +288,32 @@ func (s *Service) zoneAnswerBack(ctx context.Context, c *combatTx, run *undoRun,
 		return err
 	}
 	u := &undoer{s: s, c: c, cs: cs}
-	if err := u.saveRollBack(ctx, reactor, ev); err != nil {
-		return err
-	}
-	if err := u.rollUsesBack(ctx, reactor, ev); err != nil {
+	if err := u.rollPaidBack(ctx, reactor, ev); err != nil {
 		return err
 	}
 	run.vitals = append(run.vitals, u.vitals...)
-	return spentOnSaveBack(ctx, c, reactor, ev)
+	return nil
 }
 
-// spentOnSaveBack gives back the Inspiration the roller of a saving throw spent, or the master's Legendary Resistance.
-func spentOnSaveBack(ctx context.Context, c *combatTx, who playdb.Combatant, ev actionEvent) error {
+// rollPaidBack gives back all a saving throw's roll paid: what it kept aside, its uses, and the Inspiration the roller
+// spent or the master's Legendary Resistance.
+func (u *undoer) rollPaidBack(ctx context.Context, who playdb.Combatant, ev actionEvent) error {
+	if err := u.saveRollBack(ctx, who, ev); err != nil {
+		return err
+	}
+	if err := u.rollUsesBack(ctx, who, ev); err != nil { // a maneuver's use and a reroll's
+		return err
+	}
 	if ev.Favor && who.CharacterID != "" {
 		// The master's question about that spend has nothing left to refund.
-		if err := favorBackOfRoll(ctx, c.q, c.session.CampaignID, who.CharacterID, ev.FavorPrompt); err != nil {
+		if err := favorBackOfRoll(ctx, u.c.q, u.c.session.CampaignID, who.CharacterID, ev.FavorPrompt); err != nil {
 			return err
 		}
 	}
 	if !ev.Resisted {
 		return nil
 	}
-	if _, err := bumpCreatureSpent(ctx, c.q, who.ID, spentLegendaryResistance, -1); err != nil {
+	if _, err := bumpCreatureSpent(ctx, u.c.q, who.ID, spentLegendaryResistance, -1); err != nil {
 		return fmt.Errorf("give the Legendary Resistance back: %w", err)
 	}
 	return nil

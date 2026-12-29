@@ -123,12 +123,13 @@ func (*ambientDoneError) Error() string { return "the held action was replayed" 
 func (s *Service) writeAmbient(ctx context.Context, a *ambient, w combatWrite, do func(c *combatTx) (any, error)) (combatResult, error) {
 	c := a.c
 	kind, stamped, characterID := c.kind, c.stamped, c.characterID
-	warn, own, caught := c.warn, c.ownBefore, c.caught // the replayed action has rules, notes and a shot of the areas of its own
+	warn, own, caught, from := c.warn, c.ownBefore, c.caught, c.from // the replayed action has these of its own
 	defer func() {
-		c.kind, c.stamped, c.characterID, c.warn, c.ownBefore, c.caught = kind, stamped, characterID, warn, own, caught
+		c.kind, c.stamped, c.characterID, c.warn, c.ownBefore, c.caught, c.from = kind, stamped, characterID, warn, own, caught, from
 	}()
 	c.kind, c.characterID, c.warn, c.ownBefore, c.caught = w.kind, nil, rulewarn.Collector{}, nil, nil
 	before := c.endedMark() // what the answers of the windows ended stays with the answer's event
+	c.from = before
 	restoreFell := c.setFellAside()
 	defer restoreFell()
 	payload, err := do(c)
@@ -157,7 +158,7 @@ func (s *Service) writeAmbient(ctx context.Context, a *ambient, w combatWrite, d
 	ev.OwnBefore = c.ownBefore
 	// The event of the replayed action carries no key: the request's own key
 	// belongs to the event that held it.
-	said, err := sayDropped(ctx, c, w.kind, ev)
+	said, err := sayDropped(ctx, c, c.kind, ev)
 	if err != nil {
 		return combatResult{}, err
 	}
@@ -165,7 +166,7 @@ func (s *Service) writeAmbient(ctx context.Context, a *ambient, w combatWrite, d
 		return combatResult{}, err
 	}
 	ev, _ = said.(actionEvent) // the same event, with who fell in it
-	if err := insertEvent(ctx, c, w.kind, &w.m.UserID, nil, c.keepRules(c.takeEnded(before, ev))); err != nil {
+	if err := insertEvent(ctx, c, c.kind, &w.m.UserID, nil, c.keepRules(c.takeEnded(before, ev))); err != nil {
 		return combatResult{}, err
 	}
 	return combatResult{}, connect.NewError(connect.CodeUnknown, &ambientDoneError{event: ev})

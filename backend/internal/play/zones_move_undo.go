@@ -119,7 +119,7 @@ func keepCaught(ctx context.Context, c *combatTx, payload any) (any, error) {
 
 // catchesBack takes back what the areas did because of the event, if the hit points are still the ones they left.
 // An answer keeps in its event what it ended too, so it goes back as an action does (takeBack).
-func (s *Service) catchesBack(ctx context.Context, c *combatTx, kind string, ev actionEvent) error {
+func (s *Service) catchesBack(ctx context.Context, c *combatTx, run *undoRun, kind string, ev actionEvent) error {
 	if ev.ZoneMove == nil || kind == eventZoneMoved || kind == eventZoneMembersSet { // those are the move itself
 		return nil
 	}
@@ -127,7 +127,8 @@ func (s *Service) catchesBack(ctx context.Context, c *combatTx, kind string, ev 
 		return err
 	}
 	if kind == eventLastingSaved {
-		_, err := s.takeBack(ctx, c, kind, ev)
+		vitals, err := s.takeBack(ctx, c, kind, ev)
+		run.vitals = append(run.vitals, vitals...)
 		return err
 	}
 	cs, err := listCombatants(ctx, c)

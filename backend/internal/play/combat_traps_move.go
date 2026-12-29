@@ -153,7 +153,7 @@ func (s *Service) closeBefore(ctx context.Context, c *combatTx, kind string, own
 		return err
 	}
 	own.OwnBefore, c.ownBefore = c.ownBefore, nil
-	kept, err := keepCaught(ctx, c, c.takeEnded(endedMark{}, own))
+	kept, err := keepCaught(ctx, c, c.takeEnded(c.from, own))
 	if err != nil {
 		return err
 	}

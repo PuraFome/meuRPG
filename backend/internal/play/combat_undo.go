@@ -644,14 +644,15 @@ func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun,
 		return err
 	}
 	run.heldBy, err = whoWasHeld(ctx, c, answered, func() (err error) {
-		if run.vitals, err = s.takeBackOf(ctx, c, run, last, ev); err != nil {
+		vitals, err := s.takeBackOf(ctx, c, run, last, ev)
+		if err != nil {
 			return err
 		}
+		run.vitals = append(run.vitals, vitals...)               // beside those of the areas' answers
 		if err := putAirBack(ctx, c, ev.AirBefore); err != nil { // after the forms are back
 			return err
 		}
-		// What the action ended or revealed is as it was (takeBack): the lines it wrote
-		// about it go too.
+		// takeBack put back what the action ended or revealed: the lines about it go too.
 		run.alsoUndone = append(run.alsoUndone, ev.linesBefore()...)
 		if err := quietAgain(ctx, c, ev.MadeHold); err != nil {
 			return err
@@ -709,8 +710,7 @@ func (s *Service) takeBackOf(ctx context.Context, c *combatTx, run *undoRun, las
 	return s.takeBack(ctx, c, last.Kind, ev)
 }
 
-// noteSnapBack remembers where the creature the undo puts back stands now, if it is
-// placed: the fog follows it when the undo moves it.
+// noteSnapBack remembers where the creature the undo puts back stands, if placed: the fog follows it when it moves.
 func (u *undoRun) noteSnapBack(ctx context.Context, c *combatTx, id string) error {
 	cs, err := listCombatants(ctx, c)
 	if err != nil {
