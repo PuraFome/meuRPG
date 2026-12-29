@@ -53,7 +53,7 @@ export interface ContestSheetData {
   /** An escape: who holds the player (`contest_state.grappler_id`), when they see that creature. */
   readonly holderId?: () => string;
   /** The options those three come from are being read again. */
-  readonly reading: () => boolean;
+  readonly reading: () => string;
   /** The master acts for the character: a target out of the rules stays pickable, and the server warns. */
   readonly master?: boolean;
   readonly diceMode: DiceMode;

@@ -75,7 +75,7 @@ export interface CastSheetData {
   /** The same list as the options have it now: an open sheet follows the targets' roll mode and who is beside whom. */
   readonly liveTargets?: () => SpellTargets | undefined;
   /** The options are being read again after a change of the combat: no attack roll is offered meanwhile. */
-  readonly reading?: () => boolean;
+  readonly reading?: () => string;
   /** How many free slots Escudo could still be cast with; `null` without Escudo. */
   readonly shieldFree: number | null;
   /** Escudo's Portuguese name ("Escudo Arcano"), as the spell list says it. */

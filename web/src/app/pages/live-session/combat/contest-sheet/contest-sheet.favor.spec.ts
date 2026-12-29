@@ -73,7 +73,7 @@ describe('ContestSheet: the Inspiração on the initiator’s d20', () => {
             mode: RollModeKind.NORMAL,
           }),
         }),
-      reading: () => false,
+      reading: () => '',
       diceMode: DiceMode.PLAYERS_CHOOSE,
       preference: DicePreference.APP,
       state,

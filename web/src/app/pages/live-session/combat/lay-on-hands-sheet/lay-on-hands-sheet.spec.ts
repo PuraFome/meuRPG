@@ -63,7 +63,7 @@ describe('LayOnHandsSheet (PM-07c 9 and 9b)', () => {
       campaignId: 'camp',
       encounterId: 'enc',
       actorId: 'tavo',
-      reading: () => false,
+      reading: () => '',
       targets: () =>
         over.targets ?? [
           target('brisa', 'Brisa', { feet: 5 }),

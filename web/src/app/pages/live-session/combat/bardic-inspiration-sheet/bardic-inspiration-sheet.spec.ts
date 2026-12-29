@@ -64,7 +64,7 @@ describe('BardicInspirationSheet (PM-07c 12, give)', () => {
       encounterId: 'enc',
       actorId: 'orla',
       targets: () => targets,
-      reading: () => false,
+      reading: () => '',
       vitals: signal(
         pensantusVitals({
           resources: [{ key: 'bardic_inspiration', total: 3, used: 0, recharge: 'long_rest' }],

@@ -81,7 +81,7 @@ describe('UseFeatureSheet (#743)', () => {
       option: option(FIRE),
       current: () => data.option,
       targets: () => targets,
-      reading: () => false,
+      reading: () => '',
       resource: undefined,
       master: false,
       state,
@@ -493,7 +493,7 @@ describe('UseFeatureSheet: the master’s warning', () => {
             current: () =>
               create(ActionOptionSchema, { enabled: true, action: { key: 'feature:x' } }),
             targets: () => [],
-            reading: () => false,
+            reading: () => '',
             resource: undefined,
             master: true,
             state: new CombatState(),

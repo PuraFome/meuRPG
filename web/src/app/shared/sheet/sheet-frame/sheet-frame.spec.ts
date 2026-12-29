@@ -28,7 +28,7 @@ class SubHost {
   template: `<app-sheet-frame title="Teste" subtitle="Linha um" [reading]="reading()" readingId="r"><p>Corpo</p></app-sheet-frame>`,
 })
 class ReadingHost {
-  reading = signal(false);
+  reading = signal('');
 }
 
 describe('SheetFrame', () => {
@@ -101,7 +101,7 @@ describe('SheetFrame', () => {
     expect(status.getAttribute('role')).toBe('status');
     expect(status.textContent!.trim()).toBe('');
 
-    fixture.componentInstance.reading.set(true);
+    fixture.componentInstance.reading.set('Lendo as suas opções…');
     fixture.detectChanges();
     expect(status.textContent).toContain('Lendo as suas opções…');
     expect(el.querySelector('.frame__sub')).toBe(sub);

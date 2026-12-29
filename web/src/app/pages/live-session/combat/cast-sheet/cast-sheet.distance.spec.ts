@@ -401,7 +401,7 @@ describe('CastSheet: what a mark leaves typed', () => {
 describe('CastSheet: the options being read again', () => {
   it('says so over the subtitle and offers no roll, until they are read', async () => {
     const reading = signal(false);
-    const s = setup({ reading: () => reading() });
+    const s = setup({ reading: () => (reading() ? 'Lendo as suas opções…' : '') });
     await s.settle();
     const status = s.el.querySelector('#cast-reading')!;
     expect(status.getAttribute('role')).toBe('status');
@@ -435,7 +435,7 @@ describe('CastSheet: the options being read again', () => {
         darts: [{ slotLevel: 2, darts: 3 }],
         targets: [open],
       }),
-      reading: () => reading(),
+      reading: () => (reading() ? 'Lendo as suas opções…' : ''),
     } as unknown as Partial<CastSheetData>;
     const s = setup(over);
     await s.settle();

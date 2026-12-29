@@ -17,7 +17,7 @@ function start() {
   const mode = new TargetMode((run) => run());
   mode.begin({
     key: 'spell:bane',
-    reading: () => false,
+    reading: () => '',
     live: () => ({ name: 'Perdição', rows, rule: BANE, detail: '', foe: true }),
     origin: null,
     open: vi.fn(),

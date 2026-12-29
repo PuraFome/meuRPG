@@ -65,7 +65,7 @@ export class TargetFlow {
   /** An attack with a weapon or a spell attack roll. `open` is the attack sheet (with the target, or without). */
   attack(
     build: () => AttackSheetData | null,
-    reading: () => boolean,
+    reading: () => string,
     open: (target: string | null) => void,
   ): boolean {
     const read = (): PickContent | null => {
@@ -89,7 +89,7 @@ export class TargetFlow {
   /** A spell with one target, several, or darts or rays to hand out; an area, a teleport and a spell on the caster keep the sheet. */
   cast(
     build: () => CastSheetData | null,
-    reading: () => boolean,
+    reading: () => string,
     kind: SpellKind,
     open: (preset: CastPreset | null) => void,
   ): boolean {
@@ -124,7 +124,7 @@ export class TargetFlow {
   /** "Agarrar" and "Empurrar": the creatures at reach no more than a size above the player's. */
   contest(
     build: () => ContestAttackOption | undefined,
-    reading: () => boolean,
+    reading: () => string,
     name: string,
     labelOf: (id: string) => string,
     open: (target: string | null) => void,

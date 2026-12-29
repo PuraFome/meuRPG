@@ -92,7 +92,7 @@ describe('ContestSheet: the maneuver, and the rows of the targets', () => {
       initiatorId: 't',
       purpose: ContestPurpose.GRAPPLE,
       attack: () => attack,
-      reading: () => false,
+      reading: () => '',
       diceMode: DiceMode.PLAYERS_CHOOSE,
       preference: DicePreference.APP,
       state,

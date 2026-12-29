@@ -83,7 +83,7 @@ describe('ContestSheet: the roll kept for a question', () => {
             mode: RollModeKind.NORMAL,
           }),
         }),
-      reading: () => false,
+      reading: () => '',
       diceMode: DiceMode.PLAYERS_CHOOSE,
       preference: DicePreference.APP,
       state,

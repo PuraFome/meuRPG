@@ -83,7 +83,7 @@ describe('TargetFlow: an attack', () => {
     expect(
       f.attack(
         () => attackData(),
-        () => false,
+        () => '',
         vi.fn(),
       ),
     ).toBe(true);
@@ -98,7 +98,7 @@ describe('TargetFlow: an attack', () => {
     const { flow: f, mode } = flow();
     f.attack(
       () => attackData(),
-      () => false,
+      () => '',
       open,
     );
     mode.tap('1');
@@ -106,7 +106,7 @@ describe('TargetFlow: an attack', () => {
     expect(open).toHaveBeenLastCalledWith('1');
     f.attack(
       () => attackData(),
-      () => false,
+      () => '',
       open,
     );
     mode.list();
@@ -117,14 +117,14 @@ describe('TargetFlow: an attack', () => {
     expect(
       flow({ onMap: () => false }).flow.attack(
         () => attackData(),
-        () => false,
+        () => '',
         vi.fn(),
       ),
     ).toBe(false);
     expect(
       flow().flow.attack(
         () => attackData([]),
-        () => false,
+        () => '',
         vi.fn(),
       ),
     ).toBe(false);
@@ -138,14 +138,14 @@ describe('TargetFlow: an attack', () => {
               coverSource: CoverSource.MAP,
             }),
           ]),
-        () => false,
+        () => '',
         vi.fn(),
       ),
     ).toBe(false);
     expect(
       flow({ placed: () => false }).flow.attack(
         () => attackData(),
-        () => false,
+        () => '',
         vi.fn(),
       ),
     ).toBe(false);
@@ -159,7 +159,7 @@ describe('TargetFlow: a spell', () => {
     expect(
       f.cast(
         () => castData(),
-        () => false,
+        () => '',
         'darts',
         open,
       ),
@@ -193,7 +193,7 @@ describe('TargetFlow: a spell', () => {
     expect(
       f.cast(
         () => data,
-        () => false,
+        () => '',
         'heal',
         open,
       ),
@@ -218,7 +218,7 @@ describe('TargetFlow: a spell', () => {
     expect(
       f.cast(
         () => data,
-        () => false,
+        () => '',
         'attack',
         vi.fn(),
       ),
@@ -232,7 +232,7 @@ describe('TargetFlow: a spell', () => {
     expect(
       f.attack(
         () => data as unknown as AttackSheetData,
-        () => false,
+        () => '',
         vi.fn(),
       ),
     ).toBe(true);
@@ -245,7 +245,7 @@ describe('TargetFlow: a spell', () => {
     expect(
       f.attack(
         () => ({ ...attackData(), attackerId: 'me' }) as unknown as AttackSheetData,
-        () => false,
+        () => '',
         vi.fn(),
       ),
     ).toBe(true);
@@ -263,7 +263,7 @@ describe('TargetFlow: a spell', () => {
     expect(
       f.cast(
         () => castData({ targets: area }),
-        () => false,
+        () => '',
         'save',
         vi.fn(),
       ),
@@ -271,7 +271,7 @@ describe('TargetFlow: a spell', () => {
     expect(
       f.cast(
         () => castData({ targets: undefined }),
-        () => false,
+        () => '',
         'plain',
         vi.fn(),
       ),
@@ -284,7 +284,7 @@ describe('TargetFlow: a spell', () => {
     expect(
       f.cast(
         () => castData({ targets: self }),
-        () => false,
+        () => '',
         'plain',
         vi.fn(),
       ),
@@ -298,7 +298,7 @@ describe('TargetFlow: a spell', () => {
     expect(
       f.cast(
         () => castData({ targets: jump }),
-        () => false,
+        () => '',
         'plain',
         vi.fn(),
       ),
@@ -325,7 +325,7 @@ describe('TargetFlow: a grapple or a shove', () => {
     expect(
       f.contest(
         () => option,
-        () => false,
+        () => '',
         'Agarrar',
         (id) => `Goblin ${id}`,
         open,
@@ -383,7 +383,7 @@ describe('TargetFlow: a spell cast on a weapon', () => {
     expect(
       f.cast(
         () => data(),
-        () => false,
+        () => '',
         'plain',
         open,
       ),
@@ -409,7 +409,7 @@ describe('TargetFlow: a spell cast on a weapon', () => {
     const { flow: f, mode } = flow();
     f.cast(
       () => data(true),
-      () => false,
+      () => '',
       'plain',
       open,
     );
@@ -422,7 +422,7 @@ describe('TargetFlow: a spell cast on a weapon', () => {
     const { flow: f, mode } = flow();
     f.cast(
       () => data(false, false),
-      () => false,
+      () => '',
       'plain',
       vi.fn(),
     );
@@ -452,13 +452,13 @@ describe('TargetFlow and the bar: a target out of the rules', () => {
     'an attack': (f: TargetFlow) =>
       f.attack(
         () => attackData(),
-        () => false,
+        () => '',
         vi.fn(),
       ),
     'a grapple': (f: TargetFlow) =>
       f.contest(
         () => grapple(),
-        () => false,
+        () => '',
         'Agarrar',
         (id) => `Goblin ${id}`,
         vi.fn(),

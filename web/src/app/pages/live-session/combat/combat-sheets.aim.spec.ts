@@ -53,7 +53,7 @@ describe('CombatSheets: a target picked on the map', () => {
       target: () => ({
         attack: (
           _build: () => AttackSheetData,
-          _reading: () => boolean,
+          _reading: () => string,
           then: (target: string | null) => void,
         ) => {
           picked = then;

@@ -59,7 +59,7 @@ export interface AttackSheetRequest {
   /** The same options as they are now; `null` or absent keeps the sheet with what it opened with. */
   readonly live?: () => GetTurnOptionsResponse | null | undefined;
   /** Those options are being read again. */
-  readonly reading?: () => boolean;
+  readonly reading?: () => string;
   /** A roll of the sheet was held for a question: the page learns the hold. */
   readonly onHeld: (holdId: string) => void;
 }

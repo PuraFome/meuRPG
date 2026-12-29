@@ -91,7 +91,7 @@ function setup(
       attacksLeft: attacksLeft(),
       attacksPerAction: 2,
     }),
-    reading: () => reading(),
+    reading: () => (reading() ? 'Lendo as suas opções…' : ''),
     ...over(list),
   };
   const api = { rollAttack: vi.fn((): Promise<unknown> => new Promise(() => {})) };

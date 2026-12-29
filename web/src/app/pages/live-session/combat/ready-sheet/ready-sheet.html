@@ -132,7 +132,7 @@
         matButton="filled"
         type="button"
         class="pair__btn"
-        [disabled]="!!missing() || reading() || busy()"
+        [disabled]="!!missing() || !!reading() || busy()"
         disabledInteractive
         [attr.aria-describedby]="
           reading() ? 'ready-reading'

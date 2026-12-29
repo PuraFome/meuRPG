@@ -53,7 +53,7 @@ async function open(spell: 'missile' | 'ray' | 'twinned') {
     pact: null,
     targets: live(),
     liveTargets: () => live(),
-    reading: () => false,
+    reading: () => '',
     shieldFree: null,
     attackBonus: 5,
     diceMode: DiceMode.PLAYERS_CHOOSE,

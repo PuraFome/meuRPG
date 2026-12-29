@@ -67,7 +67,7 @@ export interface HideSheetData {
   /** What the Dexterity (Stealth) check rolls (`contest_state.hide_option`), as the options have it now. */
   readonly option: () => CheckOption | undefined;
   /** The options those two come from are being read again. */
-  readonly reading: () => boolean;
+  readonly reading: () => string;
   readonly diceMode: DiceMode;
   readonly preference: DicePreference;
   readonly state: CombatState;

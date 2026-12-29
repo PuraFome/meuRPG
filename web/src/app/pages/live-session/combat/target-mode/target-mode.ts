@@ -37,13 +37,13 @@ export interface PickAction {
   readonly open: (picks: readonly string[] | null) => void;
   /** The content as the options have it now: read again with each answer. */
   readonly live: () => PickContent;
-  /** The options are being read again: what is on screen is old and offers nothing. */
-  readonly reading: () => boolean;
+  /** Why what is on screen offers nothing (`readingOptionsOf`), or `''`. */
+  readonly reading: () => string;
 }
 
 /** The choice as it is drawn. */
 export type PickSession = Omit<PickAction, 'live' | 'reading'> &
-  PickContent & { readonly reading: boolean };
+  PickContent & { readonly reading: string };
 
 /** Why nobody can be tapped while the options are read. */
 const OLD = 'lendo as opções';

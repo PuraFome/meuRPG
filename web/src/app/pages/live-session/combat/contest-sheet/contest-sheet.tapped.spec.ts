@@ -54,7 +54,7 @@ function chosen(tapped?: string): string | null {
     attack: () => option,
     master: true,
     target: tapped,
-    reading: () => false,
+    reading: () => '',
     diceMode: DiceMode.PLAYERS_CHOOSE,
     preference: DicePreference.APP,
     state,

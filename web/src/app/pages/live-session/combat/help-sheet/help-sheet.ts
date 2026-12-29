@@ -53,7 +53,7 @@ export interface HelpSheetData {
    * now. */
   readonly targets: () => readonly HelpTarget[];
   /** The options those come from are being read again. */
-  readonly reading: () => boolean;
+  readonly reading: () => string;
   readonly state: CombatState;
 }
 

@@ -11,16 +11,12 @@ import type { CastSheetData } from './cast-sheet-types';
 import type { CastState } from './cast-state';
 
 export class CastReading {
-  readonly reading = computed(
-    () =>
-      this.ch.kind() === 'attack' &&
-      !this.s.sent() &&
-      !this.s.done() &&
-      !this.stopped() &&
-      !!this.data.reading?.(),
-  );
+  readonly reading = computed(() => {
+    const open = this.ch.kind() === 'attack' && !this.s.sent() && !this.s.done() && !this.stopped();
+    return (open && this.data.reading?.()) || '';
+  });
   /** The buttons of the one d20 field, and of the pair. */
-  readonly blocked = computed(() => this.ch.refused() || this.reading());
+  readonly blocked = computed(() => this.ch.refused() || !!this.reading());
   readonly describedBy = computed(() =>
     [this.dups.noteIds(), this.ch.beyondLineId(), this.reading() ? 'cast-reading' : '']
       .filter(Boolean)
@@ -28,7 +24,7 @@ export class CastReading {
   );
   /** The id of the line that turns the typed rays off, while it is said. */
   readonly offBy = computed(() => (this.reading() ? 'cast-reading' : ''));
-  readonly raysNotReady = computed(() => !this.ch.ready() || this.reading());
+  readonly raysNotReady = computed(() => !this.ch.ready() || !!this.reading());
 
   constructor(
     private readonly data: CastSheetData,

@@ -61,7 +61,7 @@ describe('HideSheet (board W7-Xc 8)', () => {
       combatantId: 'b',
       actionKey: 'standard:hide',
       economy: () => 'Ação',
-      reading: () => false,
+      reading: () => '',
       option: () =>
         create(CheckOptionSchema, { modifier: 7, known: true, mode: RollModeKind.NORMAL }),
       diceMode: DiceMode.PLAYERS_CHOOSE,
@@ -305,7 +305,7 @@ describe('HideSheet: the master’s warning', () => {
             actionKey: 'standard:hide',
             economy: () => 'Ação',
             option: () => undefined,
-            reading: () => false,
+            reading: () => '',
             diceMode: DiceMode.PLAYERS_CHOOSE,
             preference: DicePreference.APP,
             state,

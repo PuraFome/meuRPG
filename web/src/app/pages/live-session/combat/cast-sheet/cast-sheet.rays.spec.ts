@@ -124,7 +124,7 @@ async function open(opts: Opts = {}) {
     preference: DicePreference.APP,
     master: opts.master,
     theatre: opts.theatre,
-    reading: () => !!opts.reading,
+    reading: () => (opts.reading ? 'Lendo as suas opções…' : ''),
     state: {
       encounter: combat,
       apply: vi.fn(),

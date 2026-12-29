@@ -22,7 +22,7 @@ function start(rule: TargetRule = SINGLE) {
     key: 'spell:fire-bolt',
     origin,
     open,
-    reading: () => false,
+    reading: () => '',
     live: () => ({
       name: 'Raio de Fogo',
       rows,
@@ -116,7 +116,7 @@ describe('TargetMode while the options are read', () => {
       key: 'spell:fire-bolt',
       origin: null,
       open: vi.fn(),
-      reading: () => tick() > 0 && reading,
+      reading: () => (tick() > 0 && reading ? 'Lendo as suas opções…' : ''),
       live: () => content,
     });
     mode.tap('g2');
@@ -133,7 +133,7 @@ describe('TargetMode for the master acting for a character', () => {
     const mode = new TargetMode((run) => run());
     mode.begin({
       key: 'attack:dagger',
-      reading: () => false,
+      reading: () => '',
       live: () => ({
         name: 'Adaga',
         rows: [{ id: 'c', label: 'Cultista', reason: 'não vê este alvo', note: '' }],

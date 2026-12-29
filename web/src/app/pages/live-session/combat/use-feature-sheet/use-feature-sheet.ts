@@ -49,7 +49,7 @@ export interface UseFeatureSheetData {
   /** The creatures the caller sees for this action, each with the reason it cannot be picked (`GetTurnOptionsResponse.feature_targets`). */
   readonly targets: () => readonly ResourceTarget[];
   /** The options the targets come from are being read again. */
-  readonly reading: () => boolean;
+  readonly reading: () => string;
   /** The rest resource the use spends from, in the user's vitals, for its name. */
   readonly resource: ResourceUsageVm | undefined;
   /** The master acts: what is done is in the user's name, so the sheet asks to confirm even a use with nothing to choose. */
@@ -178,7 +178,7 @@ const ECONOMY_WORD: Readonly<Partial<Record<ActionEconomy, string>>> = {
             matButton="filled"
             type="button"
             class="pair__btn"
-            [disabled]="!!missing() || reading() || busy()"
+            [disabled]="!!missing() || !!reading() || busy()"
             disabledInteractive
             [attr.aria-describedby]="
               [missing() ? 'use-missing' : '', reading() ? 'use-reading' : ''].join(' ').trim() || null

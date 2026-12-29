@@ -77,7 +77,7 @@ describe('HelpSheet (board W7-Xc 9)', () => {
       master: false,
       allies: [tavo, toren],
       targets: () => [near, far],
-      reading: () => false,
+      reading: () => '',
       state,
       ...over,
     };
@@ -364,7 +364,7 @@ describe('HelpSheet: the master’s warning', () => {
             master: true,
             allies: [tavo],
             targets: () => [near],
-            reading: () => false,
+            reading: () => '',
             state,
           },
         },

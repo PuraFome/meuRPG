@@ -27,6 +27,7 @@ import { type CastMapData } from './cast-sheet/cast-sheet';
 import { fightOn } from '../../../shared/sheet/fight-sheets';
 import type { TargetFlow } from './target-mode/target-flow';
 import type { ZoneMoveSheetData } from './zone-move/zone-move-sheet';
+import { OPTIONS_READING, TURN_PASSED } from '../../../shared/sheet/options-reading';
 
 /** The sheet for a combatant of the Attack action: which attack, and what turns it into a reaction, a resume or a held roll. */
 export interface AttackOpen {
@@ -140,15 +141,19 @@ export function liveOptionsOf(
   };
 }
 
-/** Whether the options `liveOptionsOf` gives are being read again, or are not the screen's now: nothing is sent by them. */
+/** Why nothing is sent by the options `liveOptionsOf` gives: they are being read again, or are not the screen's now. `''`
+ * when they can be. */
 export function readingOptionsOf(
   ctx: OptionsOwners & Pick<CombatSheetsContext, 'optionsSettling'>,
   id: string,
   creature: boolean,
-): () => boolean {
+): () => string {
   return () => {
     const read = creature || ctx.own()?.id === id || (ctx.isMaster() && ctx.subject()?.id === id);
-    return !read || ctx.optionsSettling(creature);
+    if (!read) {
+      return TURN_PASSED;
+    }
+    return ctx.optionsSettling(creature) ? OPTIONS_READING : '';
   };
 }
 

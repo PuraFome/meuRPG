@@ -53,7 +53,7 @@ export const TARGET_GONE = 'O alvo escolhido não pode mais ser escolhido. Escol
 
 /** A sheet follows the options until what it sends is on its way, unanswered or done. `drop` (call it in an injection
  * context) takes away a pick that the rows offer no more and has `gone` say it: nothing else is chosen for it. */
-export function sheetFollow(busy: () => boolean, reading: () => boolean, done: () => boolean) {
+export function sheetFollow(busy: () => boolean, reading: () => string, done: () => boolean) {
   const lost = signal(false);
   const sent = computed(() => busy() || lost() || done());
   const follows = () => !sent() && !reading();
@@ -63,7 +63,7 @@ export function sheetFollow(busy: () => boolean, reading: () => boolean, done: (
     sent,
     failed: (err: unknown) => lost.set(answerLost(err)),
     follows,
-    reading: computed(() => !sent() && reading()),
+    reading: computed(() => (sent() ? '' : reading())),
     keep: <T>(live: () => T) => liveUntilSent(live, sent),
     drop: (
       rows: () => readonly { readonly id: string; readonly blocked: string }[],

@@ -649,7 +649,7 @@ describe('the sheet of a question, when another question comes', () => {
         combatantId: 'me',
         economy: () => 'Ação',
         option: () => undefined,
-        reading: () => false,
+        reading: () => '',
         contests: facts,
       });
       expect(state.questions.onScreen()).toBe(true);

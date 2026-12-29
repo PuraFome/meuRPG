@@ -102,7 +102,7 @@ function tappedWhy(variant: 'bar' | 'card', note: PickNote | null): string | und
             </button>
           }
         </div>
-        <span class="mr-visually-hidden" role="status" aria-live="polite">{{ s.reading ? 'Lendo as suas opções…' : mode().said() || mode().status() }}</span>
+        <span class="mr-visually-hidden" role="status" aria-live="polite">{{ s.reading || mode().said() || mode().status() }}</span>
       </section>
     }
   `,

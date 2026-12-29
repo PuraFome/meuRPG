@@ -46,7 +46,7 @@ describe('HideSheet: the Inspiração (a check sheet, 581-07)', () => {
       combatantId: 'b',
       actionKey: 'standard:hide',
       economy: () => 'Ação',
-      reading: () => false,
+      reading: () => '',
       option: () =>
         create(CheckOptionSchema, {
           modifier: 7,

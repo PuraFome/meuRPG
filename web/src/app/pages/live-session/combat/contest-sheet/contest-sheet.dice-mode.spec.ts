@@ -71,7 +71,7 @@ describe('ContestSheet: the campaign’s dice mode (RN-18)', () => {
             mode: RollModeKind.NORMAL,
           }),
         }),
-      reading: () => false,
+      reading: () => '',
       diceMode,
       preference: DicePreference.APP,
       state,

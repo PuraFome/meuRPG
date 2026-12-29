@@ -62,7 +62,7 @@ async function open() {
     pact: null,
     targets: live(),
     liveTargets: () => live(),
-    reading: () => reading(),
+    reading: () => (reading() ? 'Lendo as suas opções…' : ''),
     shieldFree: null,
     attackBonus: 6,
     diceMode: DiceMode.PHYSICAL,

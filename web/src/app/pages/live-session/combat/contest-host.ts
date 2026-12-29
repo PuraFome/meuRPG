@@ -211,7 +211,7 @@ export class ContestHost {
     encounterId: string,
     kind: ContestAttackOptionKind,
     find: () => ContestAttackOption | undefined,
-    reading: () => boolean,
+    reading: () => string,
     target: string | null,
   ): void {
     this.track(
@@ -283,7 +283,7 @@ export class ContestHost {
         encounterId: e.id,
         initiatorId,
         purpose,
-        reading: () => false,
+        reading: () => '',
         diceMode: this.deps.diceMode(),
         preference: this.deps.preference(),
         state: this.deps.state(),

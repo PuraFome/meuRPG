@@ -57,7 +57,7 @@ export interface CastSheetRequest {
   /** The options as they are now: an open sheet follows who is beside whom. */
   readonly live?: () => GetTurnOptionsResponse | null | undefined;
   /** Those options are being read again. */
-  readonly reading?: () => boolean;
+  readonly reading?: () => string;
   /** The combat has no grid (theatre of the mind), as the server decides it; the sheet asks about the range then (#1475). */
   readonly theatre?: boolean;
 }

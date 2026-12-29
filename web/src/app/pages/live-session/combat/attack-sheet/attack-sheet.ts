@@ -268,7 +268,7 @@ export class AttackSheet {
   protected readonly rows = follow.rowsOf(this.s, this.thrown, this.attack);
   /** The options are being read again: no roll is offered, and the sheet says why. An opportunity attack reads its offer, not them. */
   protected readonly reading = follow.readingOf(this.s);
-  protected readonly rollBlocked = computed(() => this.far.blocked() || this.reading());
+  protected readonly rollBlocked = computed(() => this.far.blocked() || !!this.reading());
   protected readonly rollDescribedBy = follow.rollLinesOf(this.dups, this.far, this.reading);
   protected readonly d20Fields: readonly RollField[] = D20_PAIR_FIELDS;
   protected readonly stepList = computed(() => steps(this.s.stage()));

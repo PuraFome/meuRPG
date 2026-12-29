@@ -113,7 +113,7 @@ describe('ReadySheet (#582)', () => {
       combatantId: 'tor',
       ownerLabel: 'Tor',
       options: () => turn,
-      reading: () => false,
+      reading: () => '',
       summaries: new Map(),
       choices: new Map(),
       theatre: false,

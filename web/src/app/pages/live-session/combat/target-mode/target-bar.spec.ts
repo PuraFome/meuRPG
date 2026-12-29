@@ -13,7 +13,7 @@ function mount(variant: 'bar' | 'card', darts = false) {
     key: 'spell:fire-bolt',
     origin: null,
     open,
-    reading: () => false,
+    reading: () => '',
     live: () => ({
       name: darts ? 'Mísseis Mágicos' : 'Raio de Fogo',
       rows: [
@@ -145,7 +145,7 @@ async function follow(variant: 'bar' | 'card') {
     key,
     origin: null,
     open: vi.fn(),
-    reading: () => reading(),
+    reading: () => (reading() ? 'Lendo as suas opções…' : ''),
     live: () => ({
       name: 'Raio de Fogo',
       rows: rows(),
