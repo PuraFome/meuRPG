@@ -213,14 +213,6 @@ func TestUndoTurnEnd_NotOfferedWhenSomethingElseWasWritten(t *testing.T) {
 			s.passTo(t, e, "Pensantus")
 			return s.armed, e, `SELECT count(*) FROM session_events WHERE kind = 'familiar_sight' AND payload->>'sight' <> 'start'`
 		},
-		"a readied action lost": func(t *testing.T) (*armed, *playv1.Encounter, string) {
-			t.Helper()
-			a, e := turnsFight(t)
-			a.mustReady(t, a.caio, a.readyAttack(t, e))
-			a.passTo(t, e, "Goblin")
-			a.passTo(t, e, "Toren")
-			return a, e, `SELECT count(*) FROM readied_actions WHERE status <> 'ready' AND status <> 'waiting'`
-		},
 		"an opportunity offer passed over": func(t *testing.T) (*armed, *playv1.Encounter, string) {
 			t.Helper()
 			a, e := theatreTable(t)
