@@ -45,7 +45,7 @@ const goblin = (mode: RollMode, over: Partial<TargetInReach> = {}) =>
     ...over,
   }) as unknown as TargetInReach;
 
-function setup(opened = 'g', fromMap = true) {
+function setup(opened = 'g') {
   const state = new CombatState();
   state.apply(
     encounter({
@@ -76,7 +76,6 @@ function setup(opened = 'g', fromMap = true) {
     preference: DicePreference.APP,
     state,
     target: opened,
-    fromMap,
     attacksLeft: 2,
     attacksPerAction: 2,
     live: () => ({
@@ -155,16 +154,6 @@ describe('AttackSheet: an open sheet follows the turn’s options', () => {
     t.list.set([goblin(RollMode.NORMAL, { combatantId: 'h', label: 'Hobgoblin' })]);
     await t.draw();
     expect(t.el.querySelector('.targets')).not.toBeNull();
-    expect(flat(t.el.querySelector('[role="alert"]'))).toContain(
-      'O alvo escolhido não pode mais ser atacado. Escolha outro.',
-    );
-  });
-
-  it('goes back to the targets when the one of a sheet not opened on the map goes', async () => {
-    const t = setup('g', false);
-    await t.draw();
-    t.list.set([goblin(RollMode.NORMAL, { combatantId: 'h', label: 'Hobgoblin' })]);
-    await t.draw();
     expect(flat(t.el.querySelector('[role="alert"]'))).toContain(
       'O alvo escolhido não pode mais ser atacado. Escolha outro.',
     );

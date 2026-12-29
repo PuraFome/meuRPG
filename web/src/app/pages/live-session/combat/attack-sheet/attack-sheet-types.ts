@@ -82,8 +82,6 @@ export interface AttackSheetData {
   };
   /** The creature the player tapped on the map (C7-04): the sheet opens at the roll, with it named and "Trocar" to go back to the list. */
   readonly target?: string;
-  /** `target` was tapped on the map: a list that does not offer it sends the sheet back, even as it opens. */
-  readonly fromMap?: boolean;
   /** The answer to an opportunity offer (E9-13): the target is the mover (so the
    * sheet starts at "Rolar"), the reach is not checked (the attack comes right
    * before it leaves), and the roll names the offer. `byMaster` when the master

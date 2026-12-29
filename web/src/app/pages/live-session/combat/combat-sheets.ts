@@ -111,11 +111,7 @@ export class CombatSheets {
 
   /** The attack sheet, at the roll when the target is already named. */
   private openAttack(req: AttackOpen, data: AttackSheetData, target: string | null): void {
-    const sheet = openAttackSheet(
-      this.ctx,
-      req,
-      target ? { ...data, target, fromMap: true } : data,
-    );
+    const sheet = openAttackSheet(this.ctx, req, target ? { ...data, target } : data);
     trackOpen(
       this.attackOpen,
       // The monk's throw back is part of the reaction's question, and a held roll's sheet is a question of its own.

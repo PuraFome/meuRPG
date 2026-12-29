@@ -229,7 +229,9 @@ describe('AttackSheet: the distance of the target without a map', () => {
   });
 
   it('has no row and sends nothing on a reaction made by hand', async () => {
-    const s = setup({ asReaction: true });
+    // Five feet away: a reaction made by hand reaches it, so it can be picked.
+    const near = { ...target('g1', 'Goblin 1'), distanceFt: 5 };
+    const s = setup({ asReaction: true, targets: [near] });
     s.choose();
     expect(s.el.querySelector('app-distance-row [role="radio"]')).toBeNull();
     await s.roll();

@@ -248,7 +248,6 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   Until the roll is sent, an open sheet follows the turn's options: the roll mode, the targets and the counts.
   While they are read it says "Lendo as suas opções…" and offers no roll.
   A target picked that is offered no more takes the sheet back to the list, which says so.
-  A target tapped on the map is checked against the newest list.
   Once sent, the sheet stays as it was, so sending a lost roll again is the same roll.
   Another die, mode or distance is another roll, which counts from the newest options.
   An open cast sheet follows its list of targets: a new one appears and a gone one leaves.

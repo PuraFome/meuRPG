@@ -46,12 +46,9 @@ export function watchTarget(
   reading: () => boolean,
   back: () => void,
 ): void {
-  const opened = s.far();
   effect(() => {
-    // A target tapped on the map is checked against the list the sheet opens with too: it may be a newer one.
-    const changed = s.far() !== opened || !!s.data.fromMap;
     const gone = target();
-    const lost = changed && s.stage() === 'roll' && !s.data.opportunity;
+    const lost = s.stage() === 'roll' && !s.data.opportunity;
     const read = !reading();
     untracked(() => {
       if (lost && read && (!gone || gone.blocked)) {
