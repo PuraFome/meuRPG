@@ -157,7 +157,7 @@ func (f *cannoneers) killOwner(t *testing.T) {
 }
 
 // A dead owner: the creature keeps its place, the turn never stops there, and its start and end effects still run once a
-// round when the order passes. A player's combatant cannot be removed from a running combat, so death is the only way out.
+// round when the order passes.
 func TestCannonOfADeadOwnerKeepsItsPlaceAndItsClocks(t *testing.T) {
 	t.Parallel()
 	f := newCannoneers(t)

@@ -181,6 +181,7 @@ func TestIssue1258_ATargetWithNoSquareGoesWithNoWarning(t *testing.T) {
 	a.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) {
 		r.CreatureKey, r.Count, r.Name, r.Hidden = bandit, 1, "Salteador", new(false)
 	})
+	a.execSQL(t, `UPDATE combatants SET grid_col = NULL, grid_row = NULL WHERE label = $1`, "Salteador") // it joined with one (#1904)
 	a.mustCast(t, a.master, e, npcMage, holdPerson, slotOfLevel(2), a.at(t, "Salteador"), noCastRoll)
 }
 

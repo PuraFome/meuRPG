@@ -460,7 +460,7 @@ func TestAConcentrationAddedByHandForAPlayersCasterStaysAfterTheFight(t *testing
 func TestWhoLeavesKeepsAMonstersSpellUntilTheMasterEndsIt(t *testing.T) {
 	t.Parallel()
 	a := newBlessParty(t)
-	npc := a.acolyte(t) // a player's combatant cannot leave a running fight; a single NPC keeps its effects as one does
+	npc := a.acolyte(t) // a named NPC goes home with what it has (RN-22)
 	e := a.start(t, plan{
 		npcs: []*playv1.Participant{{CharacterId: npc.GetId()}}, npcRolls: []int{1},
 		players: map[string]int32{"Toren": 10, "Pensantus": 5, "Brisa": 2}, setup: true, theatre: true,

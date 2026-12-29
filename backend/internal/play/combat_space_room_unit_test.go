@@ -217,7 +217,7 @@ func TestSpaceRoomAnNPCWithNoRoomDoesNotStopTheOthers(t *testing.T) {
 	big.Kind, small.Kind = kindNPC, kindNPC
 	big.GridCol, big.GridRow, small.GridCol, small.GridRow = nil, nil, nil, nil
 	c := &combatTx{q: playdb.New(writesNothing{}), enc: playdb.Encounter{GridColumns: 3, GridRows: 3}}
-	out, err := (&Service{}).placeUnplaced(t.Context(), c, []playdb.Combatant{hero, big, small})
+	out, err := (&Service{}).placeUnplaced(t.Context(), c, []playdb.Combatant{hero, big, small}, nil)
 	if err != nil {
 		t.Fatalf("placeUnplaced() error = %v", err)
 	}

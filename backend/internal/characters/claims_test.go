@@ -444,6 +444,31 @@ func TestMR049_SigningInWithALinkNeverClaimsAndTheCardComesBackWithoutTheToken(t
 	}
 }
 
+// A person may hold two links at once, of two campaigns: taking one leaves the other, the one they signed in with, waiting.
+func TestMR049_ClaimingAnotherLinkKeepsTheOneSignedInWith(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	master, lia := h.newUser("Vinicius"), h.newUser("Lia")
+	mirathel, other := h.newCampaign(master, "Mirathel"), h.newCampaign(master, "Outra mesa")
+	hash, _ := secret.Hash(master.link(t, master.reservedByMaster(t, mirathel, "Kai"), 7))
+	if _, err := h.svc.ClaimIntent().(claimIntent).complete(t.Context(), lia.id, hash); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := lia.claim(t, master.link(t, master.reservedByMaster(t, other, "Brisa"), 7)); err != nil {
+		t.Fatalf("ClaimCharacter(the other link) error = %v", err)
+	}
+	card, err := lia.previewClaim(t, "")
+	if err != nil || card.GetCard().GetCharacterName() != "Kai" {
+		t.Fatalf("PreviewClaim(no token) after the other claim = %v, %v; want Kai's card", card, err)
+	}
+	if _, err := lia.claim(t, ""); err != nil {
+		t.Errorf("ClaimCharacter(no token) after the other claim error = %v", err)
+	}
+	if h.memberStatus(mirathel, lia.id) != "active" {
+		t.Error("the link signed in with did not take the person into its campaign")
+	}
+}
+
 func TestMR049_TheLinkSignedInWithIsKeptForTenMinutes(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)

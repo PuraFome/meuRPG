@@ -481,6 +481,8 @@ type Attack struct {
 	// Spell says it is a cantrip, cast with the whole action: Extra Attack
 	// belongs to weapon attacks only.
 	Spell bool
+	// SpellAttackType is the spell attack of a spell line, "melee" or "ranged"; "" when the line does not say.
+	SpellAttackType string `json:",omitempty"`
 	// ToHit is added to the d20.
 	ToHit int
 	// DiceCount d DiceSides plus DiceBonus is the damage. DiceCount 0 is a flat
@@ -545,17 +547,21 @@ type Attack struct {
 	CastSpellKey string             `json:",omitempty"`
 	WeaponKey    string             `json:",omitempty"`
 	CantripAdds  *rules.CantripAdds `json:",omitempty"`
+	// Added is rules.Attack.Added: a table creature's own attack, which takes the whole action.
+	Added bool `json:",omitempty"`
+	// BonusTrait is rules.Attack.BonusTrait: a trait of the stat block gives the line to the bonus action too.
+	BonusTrait bool `json:",omitempty"`
 }
 
 // WholeAction says the line takes the whole action, as rules.Attack.WholeAction does.
-func (a Attack) WholeAction() bool { return a.Spell || a.CastSpellKey != "" }
+func (a Attack) WholeAction() bool { return a.Added || a.Spell || a.CastSpellKey != "" }
 
 // IsLineOf says the line is that weapon's: the weapon's own line, or a cantrip made with it.
 func (a Attack) IsLineOf(weaponLine string) bool { return weaponLine == cmp.Or(a.WeaponKey, a.Key) }
 
 // CantripLine says an attack line of the turn options is a cantrip's, for the action it takes and for when it
-// may be made: an attack cantrip's, or a cantrip made with a weapon (rules.Attack.WholeAction, as the API
-// says the line). Whether it is rolled as a spell or as a weapon is its Kind.
+// may be made: an attack cantrip's, or a cantrip made with a weapon. An added attack takes the whole action too and
+// is no cantrip (AttackOption.whole_action). Whether it is rolled as a spell or as a weapon is its Kind.
 func CantripLine(a *rulesv1.Attack) bool {
 	return a.GetKind() == rulesv1.AttackKind_ATTACK_KIND_SPELL || a.GetCastSpellKey() != ""
 }
@@ -563,18 +569,6 @@ func CantripLine(a *rulesv1.Attack) bool {
 // MadeWithWeapon says the options have attack lines of the cantrip made with a weapon.
 func MadeWithWeapon(opts *rulesv1.TurnOptions, spell string) bool {
 	return slices.ContainsFunc(opts.GetAttacks(), func(a *rulesv1.AttackOption) bool { return a.GetAttack().GetCastSpellKey() == spell })
-}
-
-// HeldCantripAttack is the attack cantrip of the key that Ready holds as a spell, if the options have one: an
-// attack roll, not a save. A cantrip made with a weapon is one, under its line's key: its release is that
-// line's attack.
-func HeldCantripAttack(opts *rulesv1.TurnOptions, key string) *rulesv1.AttackOption {
-	for _, a := range opts.GetAttacks() {
-		if a.GetAttack().GetKey() == key && CantripLine(a.GetAttack()) && a.GetAttack().GetSaveDc() == 0 {
-			return a
-		}
-	}
-	return nil
 }
 
 // NotRolled says why RollAttack does not roll the line, empty when it does.

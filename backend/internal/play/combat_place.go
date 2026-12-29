@@ -114,10 +114,11 @@ func (s *Service) placementFor(ctx context.Context, c *combatTx, cs []playdb.Com
 }
 
 // placeUnplaced puts every NPC of the combat that has no square on one, by the
-// placement rule, so a combat on a map never starts with creatures off it. One the
-// map has no room for stays off it. It returns the combatants as
+// placement rule, so no creature of the master's starts or joins a combat on a map
+// off it. left are the combatants already in the fight, which stay as they are. One
+// the map has no room for stays off it. It returns the combatants as
 // they are afterwards.
-func (s *Service) placeUnplaced(ctx context.Context, c *combatTx, cs []playdb.Combatant) ([]playdb.Combatant, error) {
+func (s *Service) placeUnplaced(ctx context.Context, c *combatTx, cs, left []playdb.Combatant) ([]playdb.Combatant, error) {
 	if isTheatre(c.enc) || !slices.ContainsFunc(cs, func(o playdb.Combatant) bool { return o.Kind == kindNPC && !placed(o) }) {
 		return cs, nil
 	}
@@ -127,7 +128,7 @@ func (s *Service) placeUnplaced(ctx context.Context, c *combatTx, cs []playdb.Co
 	}
 	out := slices.Clone(cs)
 	for i, o := range out {
-		if o.Kind != kindNPC || placed(o) {
+		if o.Kind != kindNPC || placed(o) || slices.ContainsFunc(left, func(l playdb.Combatant) bool { return l.ID == o.ID }) {
 			continue
 		}
 		sq, ok := p.Next(spreadOf(out, o, true).Side)

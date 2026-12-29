@@ -7,6 +7,7 @@ import (
 
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 )
 
 // The caster of an effect in a combat (SRD 5.1, "Duration", Concentration): a spell held by concentration ends with it
@@ -113,25 +114,74 @@ func (s *Service) castGroupsOf(ctx context.Context, states []playdb.CombatantSta
 	return out, nil
 }
 
-// casterLeaves runs before the row of a combatant is deleted: the effects of its active casts on the others stay in the
-// fight without a source. A carried cast keeps its combat until the combat ends (endCarriedCasts).
-func casterLeaves(ctx context.Context, c *combatTx, who playdb.Combatant) error {
-	if !backedByCharacter(who) {
-		return nil
-	}
-	casts, err := c.q.ListLiveSpellCastsOfCaster(ctx, who.CharacterID)
+// letGo runs before anybody's turn in a removal. The areas of who leaves end first, so their hold is off it when it goes
+// home (leaveFight, before its row and the effects on it are deleted); then what it put on the others is ended or freed,
+// and it is out of play until its row goes.
+func (s *Service) letGo(ctx context.Context, c *combatTx, cs, gone, leaving []playdb.Combatant) error {
+	zs, err := listZones(ctx, c)
 	if err != nil {
-		return fmt.Errorf("list the caster's casts: %w", err)
+		return err
 	}
-	for _, r := range casts {
-		if r.Status != castActive {
-			continue
+	for _, who := range leaving {
+		for _, z := range owned(zs, who.ID) {
+			if err := s.releaseArea(ctx, c, z); err != nil {
+				return err
+			}
 		}
-		if err := c.q.TakeSourceOffCombatEffects(ctx, playdb.TakeSourceOffCombatEffectsParams{Leaver: who.ID, CastID: r.ID}); err != nil {
-			return fmt.Errorf("take the caster off the effects: %w", err)
+	}
+	if err := s.leaveFight(ctx, c, cs, gone, leaving[0]); err != nil {
+		return err
+	}
+	for _, who := range leaving {
+		if err := s.freeWhatItPut(ctx, c, who); err != nil {
+			return err
+		}
+		out := playdb.SetCombatantDeathSavesParams{ID: who.ID, DeathSuccesses: who.DeathSuccesses, DeathFailures: who.DeathFailures, DeathSaveRolled: who.DeathSaveRolled, Defeated: true}
+		if err := c.q.SetCombatantDeathSaves(ctx, out); err != nil { // the row alone: the character has not fallen
+			return fmt.Errorf("take who leaves out of play: %w", err)
 		}
 	}
 	return nil
+}
+
+// releaseArea ends an area of who leaves: it lets go of whoever it held and closes the saves it asks.
+func (s *Service) releaseArea(ctx context.Context, c *combatTx, z *zone) error {
+	c.zoneChanged(z)
+	var err error
+	if z.def.RestrainKey != "" {
+		z.members = &zonedef.Members{} // it holds nobody, so every save it asks closes too
+		err = s.releaseFrom(ctx, c, z)
+	} else {
+		err = s.closeZoneSaves(ctx, c, endLeftArea, func(t windowTrigger) bool { return t.Zone == z.row.ID })
+	}
+	if err != nil {
+		return err
+	}
+	if err := c.q.DeleteSpellZone(ctx, z.row.ID); err != nil {
+		return fmt.Errorf("end the area of who leaves: %w", err)
+	}
+	return nil
+}
+
+// freeWhatItPut frees or ends what the leaver put on the others (FreeCombatEffects says which is which). Running it again,
+// as the row goes, frees what the end of an effect left with the leaver as its source (Haste's lethargy).
+func (s *Service) freeWhatItPut(ctx context.Context, c *combatTx, who playdb.Combatant) error {
+	var character *string // of a creature, or of none: no cast of its own is running
+	if backedByCharacter(who) {
+		character = &who.CharacterID
+	}
+	if err := c.q.FreeCombatEffects(ctx, playdb.FreeCombatEffectsParams{
+		EncounterID: c.enc.ID, Leaver: who.ID, CasterID: character, Keeps: who.Kind == kindPlayer,
+	}); err != nil {
+		return fmt.Errorf("take the source off the effects: %w", err)
+	}
+	cs, rows, err := listWithEffects(ctx, c)
+	if err != nil {
+		return err
+	}
+	return s.endEffectRows(ctx, c, cs, slices.DeleteFunc(rows, func(st playdb.CombatantState) bool {
+		return st.CombatantID == who.ID || conv.OrZero(st.SourceID) != who.ID && conv.OrZero(st.EndsCombatantID) != who.ID
+	}), endCasterLeft)
 }
 
 // readsEveryCaster says the viewer reads who cast an effect, or that nobody in the fight did: the master alone.

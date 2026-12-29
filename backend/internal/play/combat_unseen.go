@@ -96,3 +96,35 @@ func expectedSight(seen sight.Pair, attacker, target playdb.Combatant) sight.Pai
 		AttackerOutOfSight: seen.AttackerOutOfShownSight && target.Kind == kindPlayer,
 	}
 }
+
+// foe says c is a creature hostile to the attacker and not incapacitated.
+func (f modeFacts) foe(attacker, c playdb.Combatant) bool {
+	return c.Side != attacker.Side && fighting(c) && !slices.Contains(f.down, c.ID)
+}
+
+// withFoes is the facts with the pair of the attacker and each enemy beside it, so that each is asked what it sees.
+// Without a map it takes every enemy: the distance said for the target may put it beside.
+func (f modeFacts) withFoes(attacker playdb.Combatant, pairs *sight.Book[playdb.Combatant, sight.Pair]) modeFacts {
+	f.foes = map[string]sight.Pair{}
+	for _, c := range f.cs {
+		if f.foe(attacker, c) && (f.theatre || f.near(f.cs, c, attacker)) {
+			f.foes[c.ID] = pairs.Of(c.ID, c)
+		}
+	}
+	return f
+}
+
+// seesShooter says the enemy beside the attacker sees it, as the pair of an attack on that enemy would have it: by a
+// hide, the fog, what its own senses lose and, without a sense that says otherwise, its blindness and the attacker's
+// invisibility.
+func (f modeFacts) seesShooter(enemy, attacker playdb.Combatant) bool {
+	f.seen = f.foes[enemy.ID]
+	if f.unread {
+		f.seen = expectedSight(f.seen, attacker, enemy)
+	}
+	if unseen, _ := f.unseenSides(attacker, enemy); unseen {
+		return false
+	}
+	shows := !slices.Contains(attacker.Conditions, "condition:invisible") || hasEffect(f.states, attacker.ID, "spell:faerie-fire")
+	return f.seen.AttackerPerceived || (shows && !slices.Contains(enemy.Conditions, "condition:blinded"))
+}

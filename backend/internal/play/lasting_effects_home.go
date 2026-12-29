@@ -416,15 +416,16 @@ func (s *Service) effectRowsToCharacters(ctx context.Context, c *combatTx, cs, o
 	if err != nil {
 		return err
 	}
+	casters, err := s.keepersOf(ctx, c, cs, nil) // of the whole fight: who leaves may keep what one that stays holds
+	if err != nil {
+		return err
+	}
 	for _, who := range keeps {
 		for _, st := range rows {
 			if st.CombatantID != who.ID {
 				continue
 			}
-			// At the end, a concentration whose named caster fell or keeps nothing is not given back (SRD 5.1, "Concentration").
-			lost := only == nil && st.Concentration && st.SourceID != nil &&
-				!slices.ContainsFunc(keeps, func(k playdb.Combatant) bool { return k.ID == *st.SourceID && !k.Defeated })
-			if err := s.giveBackOrDrop(ctx, c, cs, who, st, lost); err != nil {
+			if err := s.giveBackOrDrop(ctx, c, cs, who, st, casters, only != nil && who.Kind == kindNPC); err != nil {
 				return err
 			}
 		}

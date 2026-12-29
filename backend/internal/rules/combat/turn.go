@@ -370,11 +370,11 @@ func sheetAttackOption(d rules.Derived, turn TurnState, e Economy, castCantrip b
 		if left := beamsLeft(d, turn, a); left > 0 {
 			ao.Option, ao.BeamsLeft = Option{Enabled: true}, left
 		}
-	case castCantrip:
+	case castCantrip && !a.BonusTrait:
 		// The cantrip took the whole action: no attack of the Attack action is
 		// left, and no bonus action attack follows it.
 		ao.Option = Option{Reason: &Reason{Code: ReasonActionUsed}}
-	case e.AttacksLeft == 0:
+	case e.AttacksLeft == 0 || castCantrip:
 		ao = bonusAttackOption(d, turn, ao)
 	case loadingSpent(d, turn, a):
 		ao.Option = Option{Reason: &Reason{Code: ReasonWeaponLoading}}
@@ -391,7 +391,7 @@ const FlurryOfBlowsKey = "feature:flurry-of-blows"
 
 // bonusTraits is what the bonus action rules read of a sheet attack.
 func bonusTraits(a rules.Attack) AttackTraits {
-	return AttackTraits{Spell: a.WholeAction(), Melee: a.Melee, Light: a.Light, Unarmed: a.Key == rules.UnarmedStrikeKey, MartialArts: a.MartialArts}
+	return AttackTraits{Spell: a.WholeAction(), Melee: a.Melee, Light: a.Light, Unarmed: a.Key == rules.UnarmedStrikeKey, MartialArts: a.MartialArts, Trait: a.BonusTrait}
 }
 
 // ContestAttackKey marks that the Attack action was taken with a grapple or a shove

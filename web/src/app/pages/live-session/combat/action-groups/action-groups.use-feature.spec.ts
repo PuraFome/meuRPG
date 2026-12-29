@@ -7,6 +7,7 @@ import {
   ActionOptionSchema,
   DisabledReasonCode,
   FeatureTargetWho,
+  FeatureTriggerKind,
   TurnOptionsSchema,
   UseScope,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
@@ -167,5 +168,37 @@ describe('ActionGroups: a feature taken with UseFeature (#743)', () => {
     expect(b.getAttribute('aria-label')).toBe(
       'Usar Entidade simbiótica: o mestre pode usar mesmo assim',
     );
+  });
+
+  it('says, only without a map, what the app asks of each trigger (RN-25)', () => {
+    const beside =
+      'Sem mapa, o app só pergunta por quem está junto de você; além disso, a mesa decide.';
+    const never = 'Sem mapa, o app não pergunta por este gatilho: a mesa decide.';
+    const { ENEMY_STARTS_TURN_WITHIN: starts, ENEMY_MOVES_WITHIN: moves } = FeatureTriggerKind;
+    for (const [triggerKinds, text] of [
+      [[starts], beside],
+      [[moves], never],
+      [[starts, moves], beside],
+    ] as const) {
+      TestBed.resetTestingModule();
+      const action = {
+        key: 'feature:halo',
+        namePt: 'Halo de esporos',
+        economy: ActionEconomy.REACTION,
+      };
+      const { row, fixture } = setup([entity({ triggerKinds: [...triggerKinds], action })]);
+      const note = () => plain(row('Halo de esporos').querySelector('.row__note')?.textContent);
+      expect(note()).toBe('');
+      fixture.componentRef.setInput('theatre', true);
+      fixture.detectChanges();
+      expect(note()).toBe(text);
+    }
+  });
+
+  it('says nothing of who is beside on a reaction with no trigger', () => {
+    const { row, fixture } = setup([halo()]);
+    fixture.componentRef.setInput('theatre', true);
+    fixture.detectChanges();
+    expect(row('Halo de esporos').querySelector('.row__note')).toBeNull();
   });
 });

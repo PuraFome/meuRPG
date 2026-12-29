@@ -438,7 +438,7 @@ func TestQuietSave_TheWindowClosesWithNothingLanded(t *testing.T) {
 			t.Helper()
 			a.removeReactionCombatant(t, e, "Draco")
 		}},
-		// A player's character cannot leave a running combat, so this caster is made an NPC first: the road out is the real one.
+		// The caster is made an NPC and taken out by the real removal.
 		{"the caster left", func(t *testing.T, a *armed, e *playv1.Encounter) {
 			t.Helper()
 			a.execSQL(t, `UPDATE combatants SET kind = 'npc', hp_max = 20, hp_current = 20, hp_temp = 0 WHERE id = $1`, a.id(t, "Pensantus"))

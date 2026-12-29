@@ -340,6 +340,7 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   When the card of what was chosen still says why it cannot be held, the sheet says that reason instead and asks for no other pick: "O que você escolheu não pode mais ser preparado: ação já usada."
   A spell that goes takes its slot with it.
 - **Master's card** (`npc-card`): the screen's filled button is "Próximo turno"; "Rolar ataque" is outlined. The result is a block with its head ("Cimitarra em Brisa"), the formula, the pill ("Acertou", "Crítico", "Errou") and "contra CA 18 do Toren"; "Aplicar N de dano" (2 px `accent` outline) with "Não aplicar", which asks on the row. Passing the turn with damage pending asks "Há dano sem aplicar. Passar o turno mesmo assim?". When all that waits is healing, it asks "Há cura sem rolar. Passar o turno mesmo assim?". The roll buttons are off exactly when a roll would be refused.
+  While a save or a reaction holds the damage, "Aplicar" is off, keeps the focus, and the line under it says whom it waits for ("Espere o teste de concentração de Lira.").
   A rolled damage that would kill a player's character outright (RN-03, `instant_death`) carries the "Morte instantânea" mark (`app-instant-death-mark`) between the hit points line, or the typed field, and the buttons: a danger notice with `skull`, what is left over against the maximum, and what "Aplicar" does.
   The amount it reads is the one on "Aplicar", worked out again from the steps when the master ignores a resistance, vulnerability, immunity or reduction (`amountIgnoring`); the server's number is the one that lands.
   It follows the number typed in "Aplicar outro valor" on every key; an amount that takes the mark away is said to a screen reader only.
@@ -500,7 +501,7 @@ The damage of a zone with no save reads "Zona de magia: Nuvem de Adagas" on the 
 
 ## Gridless combat ("teatro da mente")
 
-What depends on place does not exist without a map: no button is disabled "for lack of a map", and the mode's reason is written once ("Sem mapa, o app não sabe onde ninguém está.").
+What depends on place does not exist without a map: no button is disabled "for lack of a map", and the mode's reason is written once ("Sem mapa, o app não sabe onde ninguém está."); a reaction feature that waits for a trigger says on its own row what the app asks there ("Sem mapa, o app só pergunta por quem está junto de você; além disso, a mesa decide.").
 The master has a "Teatro da mente" tag, "Gastar movimento", the offer of an opportunity attack, the panel "Onde cada um está", a per-target cover editor and, on a spell zone's card, "Quem está na área" (see "Spell zones"); who casts an area that moves picks who is in the new one from a list; target lists show no distance in metres and say "O mestre decide quem está ao alcance." No coordinate appears on any screen.
 What the app knows of where people stand is [who stands beside whom](#who-stands-beside-whom) and the [distance said](#distance-to-the-target) for each attack (RN-25).
 

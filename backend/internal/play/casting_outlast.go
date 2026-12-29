@@ -102,13 +102,13 @@ type keptCopy struct {
 	det  *rules.SpellDetails
 }
 
-// keepConcentrations runs when a combat ends, after endCarriedCasts. Who keeps no effects (keepersOf) keeps no cast.
-func (s *Service) keepConcentrations(ctx context.Context, c *combatTx, cs []playdb.Combatant, holders []lingering.Holder) error {
+// keepConcentrations runs after endCarriedCasts, for the same combatants. Who keeps no effects (keepersOf) keeps no cast.
+func (s *Service) keepConcentrations(ctx context.Context, c *combatTx, cs, only []playdb.Combatant, holders []lingering.Holder) error {
 	chars, err := s.combatCharacters(ctx, c, cs)
 	if err != nil {
 		return err
 	}
-	keeps, err := s.keepersOf(ctx, c, cs, nil)
+	keeps, err := s.keepersOf(ctx, c, cs, only)
 	if err != nil {
 		return err
 	}

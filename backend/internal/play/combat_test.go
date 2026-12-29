@@ -770,11 +770,16 @@ func TestMR013_RemoveAndEnd(t *testing.T) {
 	if len(e.GetCombatants()) != 3 || e.GetCurrentCombatantId() == "" || e.GetCurrentCombatantId() == g1.GetId() {
 		t.Fatalf("after removing the combatant on turn: %v, current %s", labels(e), e.GetCurrentCombatantId())
 	}
-	// A player's combatant cannot leave a running combat.
-	_, err = f.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
+	// A player's combatant may leave a running combat (#1662).
+	res, err = f.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
 		CampaignId: f.campaignID, EncounterId: e.GetId(), CombatantId: byLabel(t, e, "Toren").GetId(), IdempotencyKey: newKey(),
 	}))
-	wantEncounterBlocked(t, err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_PLAYER_IN_COMBAT)
+	if err != nil {
+		t.Fatalf("RemoveCombatant(Toren) error = %v", err)
+	}
+	if e = res.Msg.GetEncounter(); len(e.GetCombatants()) != 2 {
+		t.Fatalf("after removing a player's combatant: %v, want 2", labels(e))
+	}
 
 	end := func(key string) *playv1.Encounter {
 		res, err := f.master.combat.EndEncounter(t.Context(), connect.NewRequest(&playv1.EndEncounterRequest{

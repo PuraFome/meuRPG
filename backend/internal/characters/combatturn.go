@@ -181,6 +181,7 @@ func shapeBasicAttack(attack *rules.Attack, creature rules.Derived, a *character
 	attack.LongRangeFt = int(a.GetLongRangeFt())
 	if from, ok := creatureAttackNamed(creature, a.GetName()); ok {
 		attack.Magical = from.Magical
+		attack.Added, attack.BonusTrait = from.Added, from.BonusTrait
 		attack.Melee = from.Melee || ft <= meleeRangeFt
 		if attack.LongRangeFt == 0 {
 			attack.LongRangeFt = from.LongRangeFt
@@ -336,14 +337,14 @@ func combatAttack(a rules.Attack) link.Attack {
 		dice = a.VersatileDice // the grip picks the dice the attack rolls, the same ones the rail shows
 	}
 	return link.Attack{
-		Key: a.Key, Name: name, Save: a.SaveDC > 0, Spell: a.Kind == "spell", ToHit: a.AttackBonus,
+		Key: a.Key, Name: name, Save: a.SaveDC > 0, Spell: a.Kind == "spell", SpellAttackType: a.SpellAttackType, ToHit: a.AttackBonus,
 		DiceCount: dice.Count, DiceSides: dice.Sides, DiceBonus: dice.Bonus,
 		DamageType: a.DamageType, RangeFt: a.RangeFt, LongRangeFt: a.LongRangeFt, Melee: a.Melee, ReachFt: a.ReachFt,
 		Beams: a.Beams, Light: a.Light, Unarmed: a.Key == rules.UnarmedStrikeKey, MartialArts: a.MartialArts, AbilityMod: a.AbilityMod,
 		Ability: string(a.Ability), Finesse: a.Finesse, TwoHanded: a.InBothHands(), Weapon: a.Kind == "weapon",
 		Magical: a.Magical, Silvered: a.Silvered, Adamantine: a.Adamantine, Properties: slices.Clone(a.Properties), Proficient: a.Proficient,
 		Ammunition: a.AmmunitionKey, CastSpellKey: a.CastSpellKey, WeaponKey: a.WeaponKey, CantripAdds: a.CantripAdds,
-		Bonuses: a.DamageBonuses, Carried: a.Carried, Enchantable: a.Mundane,
+		Bonuses: a.DamageBonuses, Carried: a.Carried, Enchantable: a.Mundane, Added: a.Added, BonusTrait: a.BonusTrait,
 	}
 }
 
@@ -514,6 +515,7 @@ var bonusRuleToProto = map[combat.BonusKind]rulesv1.BonusAttackRule{
 	combat.BonusMartialArts: rulesv1.BonusAttackRule_BONUS_ATTACK_RULE_MARTIAL_ARTS,
 	combat.BonusFlurry:      rulesv1.BonusAttackRule_BONUS_ATTACK_RULE_FLURRY_OF_BLOWS,
 	combat.BonusFrenzy:      rulesv1.BonusAttackRule_BONUS_ATTACK_RULE_FRENZY,
+	combat.BonusTrait:       rulesv1.BonusAttackRule_BONUS_ATTACK_RULE_TRAIT,
 }
 
 // turnOptionsToProto copies package combat's TurnOptions into the API's.
@@ -531,7 +533,7 @@ func turnOptionsToProto(o combat.TurnOptions) *rulesv1.TurnOptions {
 		out.Attacks = append(out.Attacks, &rulesv1.AttackOption{
 			Attack: attackToProto(a.Attack), Enabled: a.Enabled, Reason: reasonProto(a.Reason),
 			BonusRule: bonusRuleToProto[a.Bonus], BonusAttacksLeft: i32(a.FlurryLeft), BonusDropsModifier: a.DropsModifier, BeamsLeft: i32(a.BeamsLeft),
-			MagicBonus: i32(a.Attack.MagicBonus),
+			MagicBonus: i32(a.Attack.MagicBonus), WholeAction: a.Attack.Added,
 		})
 	}
 	for _, sp := range o.Spells {
@@ -584,11 +586,20 @@ func useOptionToProto(o *rulesv1.ActionOption, u *rules.ActionUse) {
 		o.Choices = append(o.Choices, &rulesv1.FeatureChoice{Key: c.Key, TextPt: c.TextPT})
 	}
 	o.UseQuestionPt = u.ChoiceLabel
+	if u.Trigger != nil {
+		for _, k := range u.Trigger.Kinds {
+			o.TriggerKinds = append(o.TriggerKinds, featureTriggerKindToProto[k])
+		}
+	}
 }
 
 var (
 	useScopeToProto = map[string]rulesv1.UseScope{
 		rules.UseScopeTurn: rulesv1.UseScope_USE_SCOPE_TURN, rules.UseScopeRound: rulesv1.UseScope_USE_SCOPE_ROUND, rules.UseScopeCombat: rulesv1.UseScope_USE_SCOPE_COMBAT,
+	}
+	featureTriggerKindToProto = map[string]rulesv1.FeatureTriggerKind{
+		rules.FeatureTriggerStartsTurn: rulesv1.FeatureTriggerKind_FEATURE_TRIGGER_KIND_ENEMY_STARTS_TURN_WITHIN,
+		rules.FeatureTriggerMoves:      rulesv1.FeatureTriggerKind_FEATURE_TRIGGER_KIND_ENEMY_MOVES_WITHIN,
 	}
 	featureWhoToProto = map[string]rulesv1.FeatureTargetWho{
 		rules.FeatureWhoSelf: rulesv1.FeatureTargetWho_FEATURE_TARGET_WHO_SELF, rules.FeatureWhoAlly: rulesv1.FeatureTargetWho_FEATURE_TARGET_WHO_ALLY,

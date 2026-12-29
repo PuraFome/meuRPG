@@ -238,9 +238,6 @@ func TestCoreRunningCombatRefusals(t *testing.T) {
 	wantRefusal(t, "a second initiative after the begin", err, connect.CodeFailedPrecondition, "your initiative is already set")
 	wantRefusal(t, "a player's character that is in the running fight already", x.addCombatants(t, &playv1.Participant{CharacterId: x.toren.GetId()}),
 		connect.CodeFailedPrecondition, "a player's character joins a combat once")
-	err = x.remove(t, x.master, "Toren")
-	wantBlockedBy(t, "a player removed from a running combat", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_PLAYER_IN_COMBAT)
-	wantRefusal(t, "a player removed from a running combat", err, connect.CodeFailedPrecondition, "a player's combatant cannot leave a combat that is running")
 	if got := x.eventCount(t); got != before {
 		t.Errorf("the refused calls left %d events, want none", got-before)
 	}
