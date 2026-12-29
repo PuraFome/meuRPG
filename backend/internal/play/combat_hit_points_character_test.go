@@ -163,6 +163,9 @@ func TestUndoOfTheMastersHandOnACharacterGivesEverythingBack(t *testing.T) {
 	// As after the undo of an applied damage: the question stays, closed, and the line of a form that ended stays.
 	closedSave := deltaOf("+", "db", "reaction_windows[#21].", "closed_reason=trigger_gone | encounter_id=#9 | group_id=#20 | hold_id=<nil> | kind=concentration_save | outcome=<nil> | pending_damage_id=<nil> | reactor_id=#4 | status=closed | step=1 | trigger.pending=#4 | trigger.spell=spell:web | trigger.taken=2 | trigger.target=#4")
 	formLine := deltaOf("+", "ana bia caio master", "log ", "R1 WILD_SHAPE id=#28 Sálvia>")
+	// The restored effect writes its two conditions in the other order.
+	reordered := append(deltaOf("+", "db", "combatants[#5].", "conditions[0]=condition:prone | conditions[1]=condition:unconscious"),
+		deltaOf("-", "db", "combatants[#5].", "conditions[0]=condition:unconscious | conditions[1]=condition:prone")...)
 	for _, c := range []struct {
 		name string
 		want undoDelta
@@ -189,6 +192,9 @@ func TestUndoOfTheMastersHandOnACharacterGivesEverythingBack(t *testing.T) {
 		{"an exact 0 while concentrating", nil, concentratingPensantus, "Pensantus", actionsRestSetHP(0)},
 		{"a beast that falls", formLine, func(t *testing.T) *armed { t.Helper(); s, _ := formWolfFight(t, 3); return s.armed }, "Sálvia", damageHP(16)},
 		{"a beast set to 0", formLine, func(t *testing.T) *armed { t.Helper(); s, _ := formWolfFight(t, 3); return s.armed }, "Sálvia", actionsRestSetHP(0)},
+		{"a damage with temporary hit points typed", nil, func(t *testing.T) *armed { t.Helper(); return fight(t, nil) }, "Toren", damageAndTempHP(3, 6)},
+		{"a drop a feature answers", nil, stubbornFight, "Ragna", damageHP(12)},
+		{"an effect the damage ends", reordered, sleepingToren, "Toren", damageHP(2)},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -196,6 +202,48 @@ func TestUndoOfTheMastersHandOnACharacterGivesEverythingBack(t *testing.T) {
 			w := newUndoWatch(t, a)
 			w.run(t, c.name, c.want, func() { a.hand(t, c.who, c.edit) })
 		})
+	}
+}
+
+func damageAndTempHP(damage, temp int32) func(*playv1.AdjustCombatantHitPointsRequest) {
+	return func(r *playv1.AdjustCombatantHitPointsRequest) {
+		damageHP(damage)(r)
+		r.HitPointsTemporary = &temp
+	}
+}
+
+// stubbornFight is a fight in which Ragna has a feature that answers a drop to 0 hit points.
+func stubbornFight(t *testing.T) *armed {
+	t.Helper()
+	a := stubbornTable(t)
+	fxFight(t, a)
+	a.hurt(t, a.toren, 5)
+	return a
+}
+
+// sleepingToren is a fight in which Toren sleeps by an effect that damage ends.
+func sleepingToren(t *testing.T) *armed {
+	t.Helper()
+	a := newArmed(t)
+	a.mustAddEffect(t, a.threeAndAGoblin(t), "spell:sleep", []string{"Toren"}, nil)
+	return a
+}
+
+// As after the undo of an applied damage: the hit points are back and the rage a fall ended stays ended.
+func TestUndoOfTheMastersHandThatEndedARage(t *testing.T) {
+	t.Parallel()
+	a, e := berserkerTable(t, 3, "subclass:berserker")
+	if _, err := a.rage(t, e, false); err != nil {
+		t.Fatalf("TakeAction(Rage) error = %v", err)
+	}
+	top := a.vitals(t, a.bri).GetHitPointsCurrent()
+	a.hand(t, "Brisa", actionsRestSetHP(0))
+	if chip := frenzyChip(t, a.get(t, a.master)); chip != nil {
+		t.Fatalf("Brisa's rage after the fall = %v, want none", chip)
+	}
+	a.mustUndo(t, a.get(t, a.master))
+	if got, chip := a.vitals(t, a.bri).GetHitPointsCurrent(), frenzyChip(t, a.get(t, a.master)); got != top || chip != nil {
+		t.Errorf("after the undo: %d hit points and the rage %v, want %d and none", got, chip, top)
 	}
 }
 
