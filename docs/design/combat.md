@@ -313,9 +313,15 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   A button that goes with a pick leaves the focus on the title.
   When they come, a pick no longer offered goes and the bar says "O alvo escolhido não pode mais ser escolhido. Escolha outro."; with nobody left to tap it says "Não há ninguém ao alcance." until the person leaves the choice.
   The sheets of "Agarrar", "Empurrar", "Escapar", "Ajudar", "Esconder", "Cura pelas Mãos", "Inspiração de Bardo" and "Usar" (of a feature that asks who) follow them too until what they ask is sent: while they are read nothing is rolled or sent, a target no longer offered goes back to the list, unchosen, with the same sentence, and no other is chosen for it.
+  Once a pick of "Ajudar" has gone, "Continuar" chooses no target by itself.
+  "Usar" shows the feature's limits, uses, choices and reason as the options have them; when it can no longer be used its button is off with the reason, or with "Esta característica não pode mais ser usada." once it is offered no more.
+  After a lost answer, "Cura pelas Mãos" also keeps the pool it showed, so the same request is sent again.
+  When the screen holds another creature's options (the master's, once the turn went on), a sheet keeps the last ones it read, says "Lendo as suas opções…" and sends nothing.
   On that sheet, a maneuver that can no longer be used goes back to "Só agarrar" and the sheet says "O golpe escolhido não pode mais ser usado. Escolha outro."
   An "Escapar" with nobody holding the character any more offers no roll and says "Ninguém está segurando você agora."
   The sheet of "Preparar" follows them too until it is sent: an action or a slot no longer offered goes, unchosen, and the sheet says "O que você escolheu não pode mais ser preparado. Escolha de novo."
+  When the card of what was chosen still says why it cannot be held, the sheet says that reason instead and asks for no other pick: "O que você escolheu não pode mais ser preparado: ação já usada."
+  A spell that goes takes its slot with it.
 - **Master's card** (`npc-card`): the screen's filled button is "Próximo turno"; "Rolar ataque" is outlined. The result is a block with its head ("Cimitarra em Brisa"), the formula, the pill ("Acertou", "Crítico", "Errou") and "contra CA 18 do Toren"; "Aplicar N de dano" (2 px `accent` outline) with "Não aplicar", which asks on the row. Passing the turn with damage pending asks "Há dano sem aplicar. Passar o turno mesmo assim?". When all that waits is healing, it asks "Há cura sem rolar. Passar o turno mesmo assim?". The roll buttons are off exactly when a roll would be refused.
   A rolled damage that would kill a player's character outright (RN-03, `instant_death`) carries the "Morte instantânea" mark (`app-instant-death-mark`) between the hit points line, or the typed field, and the buttons: a danger notice with `skull`, what is left over against the maximum, and what "Aplicar" does.
   The amount it reads is the one on "Aplicar", worked out again from the steps when the master ignores a resistance, vulnerability, immunity or reduction (`amountIgnoring`); the server's number is the one that lands.
