@@ -298,6 +298,10 @@ service CombatService {
   // changes nothing and fails with `aborted`, so one tap never ends two parts
   // or two turns.
   //
+  // The master takes an end back with UndoLastAction, a player's own too, unless
+  // the end or the start of the next turn wrote something besides the combat's
+  // turns, states and round (see UndoLastAction).
+  //
   // Nobody may be acting: the members who acted left the fight (the master
   // removed the last one who could act, or its character was deleted), and
   // `current_combatant_id` is empty while the combat is ACTIVE. Then only the
@@ -1153,8 +1157,18 @@ service CombatService {
   // sees as the last action (ListCombatLog.undoable_event_id): if another is
   // the last now, the call changes nothing and fails with `aborted`, so two
   // masters never undo two things. Only the very last change of the session
-  // can be undone: a later event that is no action (a turn passing) leaves nothing
-  // to undo (NOTHING_TO_UNDO).
+  // can be undone: a later event that is no action leaves nothing to undo
+  // (NOTHING_TO_UNDO).
+  //
+  // The end of a turn or of a part of a joint turn (EndTurn) is an action too: its
+  // undo gives back each combatant's turn, the states and effects that ended (a
+  // rage too), the round and who is on turn, and the damage the end dropped stays
+  // dropped until the next undo. It is not offered when the end or the next start
+  // wrote anywhere else: a character's vitals (a table state counting down,
+  // temporary hit points, exhaustion, a familiar's sight), a readied action lost,
+  // an offer, a request or a held roll passed over, an area that ran out, moved or
+  // caught, a question opened or closed, a roll or a damage; nor when the turn
+  // passed by another road (a saving throw's answer, a death, a leaving).
   // A cover marked, a creature hidden or shown by the master and a correction
   // of a character's vitals do not: the undo passes over them. The undo of a
   // move gives back the cover of the square it goes back to.

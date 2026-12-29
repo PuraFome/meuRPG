@@ -5907,10 +5907,11 @@ INSERT INTO combatant_states (
     end_save_ability, start_save_ability, save_dc, on_fail_effect, follows_key,
     trigger_dice, trigger_damage_type, trigger_max_triggers, player_visible, audience, player_label
 ) VALUES (
-    COALESCE($14::UUID, gen_random_uuid()), $1, $2, 'effect', $15, $16, $17, $18, $3, 0, $4,
+    COALESCE($14::UUID, gen_random_uuid()), $1, $2, COALESCE($15::TEXT, 'effect'), $16, $17, $18, $19, $3,
+    COALESCE($20::INT4, 0), $4,
     $5, $6, $7, $8, $9, $10, $11,
-    $19, $20, $21, $22, $23,
-    $24, $25, $26, $12, $13, $27
+    $21, $22, $23, $24, $25,
+    $26, $27, $28, $12, $13, $29
 )
 RETURNING id, encounter_id, combatant_id, kind, source_id, ends_combatant_id, ends_phase, ends_round, started_round, amount, created_at, group_id, source_key, source_kind, concentration, condition_keys, modifiers, duration_kind, end_save_ability, start_save_ability, save_dc, on_fail_effect, follows_key, trigger_dice, trigger_damage_type, trigger_max_triggers, triggers_fired, player_visible, audience, player_label, spent_at
 `
@@ -5930,10 +5931,12 @@ type InsertLastingEffectParams struct {
 	PlayerVisible      bool
 	Audience           string
 	ID                 *string
+	Kind               *string
 	SourceID           *string
 	EndsCombatantID    *string
 	EndsPhase          *string
 	EndsRound          *int32
+	Amount             *int32
 	EndSaveAbility     *string
 	StartSaveAbility   *string
 	SaveDc             *int32
@@ -5964,10 +5967,12 @@ func (q *Queries) InsertLastingEffect(ctx context.Context, arg InsertLastingEffe
 		arg.PlayerVisible,
 		arg.Audience,
 		arg.ID,
+		arg.Kind,
 		arg.SourceID,
 		arg.EndsCombatantID,
 		arg.EndsPhase,
 		arg.EndsRound,
+		arg.Amount,
 		arg.EndSaveAbility,
 		arg.StartSaveAbility,
 		arg.SaveDc,
@@ -10869,8 +10874,9 @@ SET creature_spent = $1, movement_used_ft = $2, movement_used_dft = $3,
     object_interaction_used = $14, reaction_used = $15, reaction_kind = $16,
     reaction_round = $17, attacks_made = $18, action_attack_key = $19,
     bonus_attacks_left = $20, ac_bonus = $21, extra_action_used = $22,
-    death_save_rolled = $23, turn_state = $24
-WHERE id = $25
+    death_save_rolled = $23, turn_state = $24, commanded = $25,
+    attacked_hostile = $26, took_damage = $27, rage_end_pending = $28
+WHERE id = $29
 `
 
 type RestoreCombatantTurnParams struct {
@@ -10898,6 +10904,10 @@ type RestoreCombatantTurnParams struct {
 	ExtraActionUsed       bool
 	DeathSaveRolled       bool
 	TurnState             string
+	Commanded             bool
+	AttackedHostile       bool
+	TookDamage            bool
+	RageEndPending        bool
 	ID                    string
 }
 
@@ -10928,6 +10938,10 @@ func (q *Queries) RestoreCombatantTurn(ctx context.Context, arg RestoreCombatant
 		arg.ExtraActionUsed,
 		arg.DeathSaveRolled,
 		arg.TurnState,
+		arg.Commanded,
+		arg.AttackedHostile,
+		arg.TookDamage,
+		arg.RageEndPending,
 		arg.ID,
 	)
 	return err

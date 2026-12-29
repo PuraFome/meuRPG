@@ -226,7 +226,7 @@ func (s *Service) restoreEffects(ctx context.Context, c *combatTx, rows []playdb
 			SourceID: st.SourceID, EndsCombatantID: st.EndsCombatantID, EndsPhase: st.EndsPhase, EndsRound: st.EndsRound,
 			EndSaveAbility: st.EndSaveAbility, StartSaveAbility: st.StartSaveAbility, SaveDc: st.SaveDc, OnFailEffect: st.OnFailEffect,
 			FollowsKey: st.FollowsKey, TriggerDice: st.TriggerDice, TriggerDamageType: st.TriggerDamageType, TriggerMaxTriggers: st.TriggerMaxTriggers,
-			PlayerLabel: st.PlayerLabel,
+			PlayerLabel: st.PlayerLabel, Kind: &st.Kind, Amount: &st.Amount, // a turn taken back puts rages and dodges back too
 		}
 		if _, err := c.q.InsertLastingEffect(ctx, p); err != nil {
 			return fmt.Errorf("put an effect back: %w", err)

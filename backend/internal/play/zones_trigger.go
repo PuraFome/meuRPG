@@ -134,6 +134,7 @@ func (s *Service) markCaught(ctx context.Context, c *combatTx, cs []playdb.Comba
 	if err := shootCaught(ctx, c, slices.Contains(caughtKinds, c.kind)); err != nil {
 		return false, err
 	}
+	c.turnFixed = true // a catch marks the area, and asks, rolls or deals
 	if err := k.z.markHit(ctx, c, k.who.ID, k.mark); err != nil {
 		return false, err
 	}

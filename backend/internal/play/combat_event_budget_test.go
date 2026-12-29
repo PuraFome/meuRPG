@@ -64,12 +64,12 @@ func encodedWithout(t *testing.T, ev actionEvent, names []string) []byte {
 }
 
 // TestTrimUndoHelpers: an event over the payload budget drops its undo helpers in the
-// fixed order (the line lists, then follow_ups, marks_before, ended_concentrations, ended_zones, closed_windows and zone_move), only the
+// fixed order (the line lists, then follow_ups, marks_before, ended_concentrations, ended_zones, closed_windows, zone_move and turn), only the
 // ones it has and only as many as it takes to fit, and keeps the rest of the event as it
 // was; an event under the budget is written whole.
 func TestTrimUndoHelpers(t *testing.T) {
 	t.Parallel()
-	order := []string{"reveal_lines", "follow_up_lines", "ended_lines", "follow_ups", "marks_before", "ended_concentrations", "ended_zones", "closed_windows", "zone_move"}
+	order := []string{"reveal_lines", "follow_up_lines", "ended_lines", "follow_ups", "marks_before", "ended_concentrations", "ended_zones", "closed_windows", "zone_move", "turn"}
 	var names []string
 	for _, h := range undoHelpers {
 		names = append(names, h.name)
@@ -87,7 +87,7 @@ func TestTrimUndoHelpers(t *testing.T) {
 		want []string // nil: worked out as the shortest prefix of what the event has that fits
 	}{
 		{"under the budget", withHelpers(2, 1, 1, 1, 1, 1), []string{}},
-		{"every list over the budget alone", withHelpers(ids, ids, ids, refs, marks, ids), order[:len(order)-1]}, // it has no area's catches
+		{"every list over the budget alone", withHelpers(ids, ids, ids, refs, marks, ids), order[:len(order)-2]}, // it has no area's catches and ends no turn
 		{"the line lists are enough", withHelpers(ids/3, ids/3, ids/3, 2, 1, 1), nil},
 		{"only the last helper", withHelpers(0, 0, 0, 0, 0, ids), []string{"closed_windows"}},
 		{"the lists that put rows back", withHelpers(0, 0, 0, refs, marks, ids), []string{"follow_ups", "marks_before", "ended_concentrations", "closed_windows"}},

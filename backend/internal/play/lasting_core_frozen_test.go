@@ -128,7 +128,7 @@ func (a *armed) coreEffects(t *testing.T, encounterID string) string {
 // coreEvents prints the events of the open session of the kinds, oldest first.
 func (a *armed) coreEvents(t *testing.T, kinds ...string) string {
 	t.Helper()
-	rows, err := a.h.pool.Query(t.Context(), `SELECT kind, payload::TEXT FROM session_events WHERE kind = ANY($1) ORDER BY seq`, kinds)
+	rows, err := a.h.pool.Query(t.Context(), `SELECT kind, (CASE WHEN payload ? 'turn' THEN jsonb_set(payload, '{turn}', 'true') ELSE payload END)::TEXT FROM session_events WHERE kind = ANY($1) ORDER BY seq`, kinds)
 	if err != nil {
 		t.Fatalf("read the events: %v", err)
 	}
@@ -146,7 +146,7 @@ func (a *armed) coreEvents(t *testing.T, kinds ...string) string {
 	}
 	var b strings.Builder
 	for _, l := range lines {
-		fmt.Fprintf(&b, "%s %s\n", l[0], a.coreCanonical(t, a.coreNames(t, l[1])))
+		fmt.Fprintf(&b, "%s %s\n", l[0], a.coreCanonical(t, a.coreNames(t, castTimePattern.ReplaceAllString(l[1], "<time>"))))
 	}
 	return b.String()
 }

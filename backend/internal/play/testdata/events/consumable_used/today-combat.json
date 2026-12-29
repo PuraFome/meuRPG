@@ -959,6 +959,10 @@
       "ac_bonus": 1,
       "extra_action_used": true,
       "death_save_rolled": true,
+      "commanded": true,
+      "attacked_hostile": true,
+      "took_damage": true,
+      "rage_end_pending": true,
       "turn_state": "x"
     },
     "order": [
@@ -1857,6 +1861,49 @@
     "x"
   ],
   "rule_breaker_id": "x",
+  "turn": {
+    "round": 1,
+    "current": "x",
+    "since": 1,
+    "snaps": {
+      "x": {
+        "creature_spent": {},
+        "movement_used_ft": 1,
+        "movement_used_dft": 1,
+        "last_move_dft": 1,
+        "dashed": true,
+        "disengaged": true,
+        "jump_doubled": true,
+        "mount_move_used": true,
+        "action_surged": true,
+        "spell_cast": true,
+        "bonus_spell_cast": true,
+        "action_used": true,
+        "bonus_action_used": true,
+        "object_interaction_used": true,
+        "reaction_used": true,
+        "reaction_kind": "x",
+        "reaction_round": 1,
+        "attacks_made": 1,
+        "action_attack_key": "x",
+        "bonus_attacks_left": 1,
+        "ac_bonus": 1,
+        "extra_action_used": true,
+        "death_save_rolled": true,
+        "commanded": true,
+        "attacked_hostile": true,
+        "took_damage": true,
+        "rage_end_pending": true,
+        "turn_state": "x",
+        "conditions": [
+          "x"
+        ],
+        "own_conditions": [
+          "x"
+        ]
+      }
+    }
+  },
   "own_before": {
     "x": [
       "x"

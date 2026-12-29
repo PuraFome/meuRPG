@@ -1299,7 +1299,16 @@ func TestCombatUndoRestoresTheLastAction(t *testing.T) {
 	if _, err := a.endTurn(t, a.master, e, true); err != nil {
 		t.Fatalf("EndTurn() error = %v", err)
 	}
-	wantBlockedBy(t, "UndoLastAction after a turn passed", a.undo(t, a.master, e, newKey()), blockedNothingToUndo)
+	wantTheEndBeforeTheDamage(t, a, e, rolled)
+}
+
+// wantTheEndBeforeTheDamage says the end of the turn is the last change, and the damage is not reached past it.
+func wantTheEndBeforeTheDamage(t *testing.T, a *armed, e *playv1.Encounter, damage string) {
+	t.Helper()
+	if id := a.log(t, a.master, e).GetUndoableEventId(); id == "" || id == damage {
+		t.Errorf("after a turn passed the log offers %q, want its end", id)
+	}
+	wantCode(t, "the damage after a turn passed", a.undo(t, a.master, e, damage), connect.CodeAborted)
 }
 
 // wantRefusedKeeping is wantRefused naming Toren, whose hit points stay at hp.
@@ -1934,8 +1943,8 @@ func TestEndTurnDiscardShowsTheDroppedAttackInTheLog(t *testing.T) {
 			t.Errorf("%s's log = %v, want %q", who, l, want)
 		}
 	}
-	if id := a.log(t, a.master, e).GetUndoableEventId(); id != "" {
-		t.Errorf("undoable event after the turn passed = %q, want none", id)
+	if id := a.log(t, a.master, e).GetUndoableEventId(); id == "" {
+		t.Error("nothing to undo after the turn passed, want its end offered")
 	}
 }
 

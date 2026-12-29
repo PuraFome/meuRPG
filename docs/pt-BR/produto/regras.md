@@ -260,6 +260,10 @@ O mestre também pode corrigir à mão, a qualquer momento da sessão, PV, PV te
   Se o "Ajustar" mudou pontos de vida que a ação também mudou, o "Desfazer" é recusado.
   Ele também é recusado quando o mestre ajustou, depois da ação, um personagem que ela envolve, mesmo que o ajuste seja de outra coisa: o mestre segue à mão.
   Um "Ajustar" que encerra os efeitos de uma concentração fecha o "Desfazer".
+  O fim de um turno, ou da parte de um integrante, também é um passo, mesmo quando foi o jogador que encerrou: ele devolve o que o fim e o começo do turno seguinte mudaram no combate (a economia, os estados e efeitos que acabaram, uma fúria, a rodada e quem está na vez).
+  Um dano que o mestre passou por cima ao encerrar o turno continua descartado até o próximo "Desfazer".
+  Ele não é oferecido quando a passagem também mudou algo fora do turno (a ficha de um personagem, uma ação preparada, uma oferta, um pedido ou uma rolagem guardada, uma pergunta, uma área, uma rolagem ou um dano), nem quando o turno passou sozinho.
+  Uma fúria encerrada por um dano ou pela mão do mestre volta com o desfazer dele, menos a de um Frenesi.
   "Deixar passar" no Escudo Arcano, no Aparar ou na Repreensão Infernal, e o "Sem reação" do mestre num acerto, é um passo próprio, respondido pelo jogador ou pelo mestre por ele: o primeiro "Desfazer" abre a pergunta de novo, e o segundo desfaz o ataque ou o dano que veio antes.
   Quando deixar passar faz seguir uma ação que esperava a resposta (uma magia, um ataque, um teste ou uma rolagem de dano), e numa queda ou numa desmontagem, não há o que desfazer.
   O "Sem reação" do mestre na rolagem de um ataque é a exceção: o "Desfazer" volta o ataque que ele deixou seguir.

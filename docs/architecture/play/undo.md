@@ -29,7 +29,7 @@ An event over the budget can drop `zone_move` (`undoHelpers`): it keeps `area_lo
 A trap that fired after the catch keeps only what the firing did.
 What the action and its areas did before the firing stays in the action's event, written before the trap lands (`closeBefore`).
 An undo that moves a caster lays the areas that follow it where it left the caster, and catches nobody (`takeBackAround`).
-A catch at the start or the end of a turn is not taken back.
+A catch at the start or the end of a turn is not taken back: such an end of turn is not offered ([below](#the-end-of-a-turn)).
 
 ## What can be undone
 
@@ -58,7 +58,8 @@ It can be undone if it is one of `undoableKinds`:
 - in a running combat, a grant of Inspiration, an accepted pass, a refusal or a cancel;
 - a player's character brought into a running fight, and an initiative rolled in one;
 - the master's answer to a kept save;
-- a use of a consumable in a running combat.
+- a use of a consumable in a running combat;
+- the end of a turn, or of a part of a joint turn ([below](#the-end-of-a-turn)).
 
 The move of an area by hand (`spell_zone_moved` with `zone_move` in its payload) is one step: the caster's, the master's for the caster and the master's own.
 The undo puts the area back on its squares with the turns it had caught each creature on, gives back what the move spent, and takes away what its catches did and the questions they opened.
@@ -70,8 +71,7 @@ The drift of an area keeps no `zone_move` and cannot be undone by itself.
 Without a map, the caster's move and the master's edit of who is in an area (`spell_zone_members_set`) keep the same `zone_move`, and their undo gives back the list and the marks in place of the squares.
 A legendary action is given back by the undo of the event that spent it (`spend_cost` on the event).
 That is the master-only text spend (`legendary_action_spent`), a legendary attack and a legendary move.
-An undo cannot cross the reset of the creature's own turn: the turn passing is the last event and closes the chain.
-So only the spends after the last turn change can be undone.
+An undo crosses the reset of the creature's own turn only after taking that turn change back, which gives the spent actions back to what they were.
 A legendary attack's undo gives back only the cost, since it spent no action, attack or reaction.
 The undo of a cast gives back the uses of Legendary Resistance the master spent on its saves with the slot and the damage.
 It also takes back the answers to the catches of the cast's zone and what they spent (`zoneResistsBack`).
@@ -81,8 +81,8 @@ The windows its damage opened close with it, the concentration save and the save
 A saving throw of an effect answered from a window that holds nothing closes the chain as any other; the one an area asked goes back with the action that asked it.
 The cast is older than its answer, so it is undone after it.
 The use of a limited action is given back by the undo of the event that spent it (`limit_key` on the event): the Recharge action is available again, or the action with uses a day has the use back ([Creatures](creatures.md#limited-actions)).
-The roll of a Recharge action at a turn start (`recharge_rolled`) cannot be undone, and it closes the chain like the turn change.
-The death confirmation cannot be undone, and neither can a contest, a monk's or a creature's hit rider, the closing of a reminder, the line of a spell's hit effect, a turn passing, an effect's saving throw (so a use of Legendary Resistance on that save, or on a monk's or a creature's rider, is not given back; an answer that goes back with the action that asked it is the exception above).
+The roll of a Recharge action at a turn start (`recharge_rolled`) cannot be undone, and an end of turn that rolled one is not offered.
+The death confirmation cannot be undone, and neither can a contest, a monk's or a creature's hit rider, the closing of a reminder, the line of a spell's hit effect, a turn passed by anything but `EndTurn`, an effect's saving throw (so a use of Legendary Resistance on that save, or on a monk's or a creature's rider, is not given back; an answer that goes back with the action that asked it is the exception above).
 A concentration save the master asked (`concentration_save_asked`) is undoable until its owner answers: the undo closes the window.
 Once its owner answers, the answer has an undo of its own ([below](#an-answered-concentration-save)).
 When the call rolled the save at once (an NPC or a creature), the undo gives back what a failed save ended: the concentration, its effects, creatures, Hunter's Mark and temporary hit points (so it keeps `holds`, and is refused when those hit points changed since).
@@ -198,6 +198,29 @@ It gives back what the roll spent: the Inspiration, the Bardic Inspiration die, 
 The next "Desfazer" takes back the change before the answer, which is what asked the save when nothing came between.
 An answer whose change passed a turn held for a save closes the chain (`chainForcedFall`).
 This holds for the answer to a concentration save, a question let pass and a used reaction.
+
+## The end of a turn
+
+`EndTurn` writes `turn_ended`, or `turn_part_ended` while the joint turn goes on, and the master takes either back, a player's own too (`combat_undo_turnback.go`).
+The event's `turn` is the mark that it can be: the round, who was on turn, the number of the latest event before the end, and each combatant whose turn columns or conditions the change left different, as they were.
+An event without it closes the chain.
+The walk reads the mark and works nothing out.
+
+The undo writes the turn columns and conditions back, puts the states and effects that ended back with their ids (a rage, a dodge, a reckless attack too), returns the round and the current combatant, and takes back the lines the end and the next start wrote.
+A damage the master passed the turn over stays dropped, and is the next step.
+
+The mark is left out when the end or the next start wrote anywhere else (`combatTx.turnFixed`, or a character's vitals in `combatTx.told`):
+
+- a character's vitals: a table state counting down, temporary hit points, exhaustion after a Frenzy, a familiar's sight (and a creature's temporary hit points);
+- a readied action lost, or a held spell's cast ended;
+- an opportunity offer or a roll mode request passed over, a held roll forgotten;
+- a question opened or closed;
+- an area that ran out, moved or caught;
+- an effect's damage, or a Recharge rolled.
+
+A turn passed by a saving throw's answer, a death or a creature leaving has no mark.
+An event over the budget drops `turn` with the rows it would put back (`undoHelpers`).
+An "Ajustar" after the end, on a character the undo would write, refuses it as for any action.
 
 ## What the befores hold
 

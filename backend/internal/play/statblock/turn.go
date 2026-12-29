@@ -57,7 +57,7 @@ func TakenInTurn(events Events, actorID string) (map[string]int, error) {
 	taken, undone := map[string]int{}, []string{}
 	for i := range rows.N {
 		id, kind, payload := rows.At(i)
-		if kind == eventTurnEnded || kind == eventCombatBegun {
+		if kind == eventTurnEnded && !slices.Contains(undone, id) || kind == eventCombatBegun {
 			break
 		}
 		if kind != eventActionUndone && kind != eventSpellCast {
@@ -110,7 +110,7 @@ func ShotsInTurn(events Events, actorID string, attacksMade int32) ([]combat.Sho
 	var undone []string
 	for i := range rows.N {
 		id, kind, payload := rows.At(i)
-		if kind == eventTurnEnded || kind == eventCombatBegun {
+		if kind == eventTurnEnded && !slices.Contains(undone, id) || kind == eventCombatBegun {
 			break
 		}
 		if kind != eventActionUndone && kind != eventActionTaken && kind != eventAttackRolled {

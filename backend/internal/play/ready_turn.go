@@ -68,6 +68,7 @@ func loseReadied(ctx context.Context, c *combatTx, row playdb.ReadiedAction, rou
 // markReadiedLost marks the row lost and writes its readied_lost line; defeated and dismissed say the readier's defeat,
 // or its leaving the order, ended it.
 func markReadiedLost(ctx context.Context, c *combatTx, row playdb.ReadiedAction, who playdb.Combatant, round int32, defeated, dismissed bool) error {
+	c.turnFixed = true
 	if err := c.q.SetReadiedActionStatus(ctx, playdb.SetReadiedActionStatusParams{ID: row.ID, Status: readiedLost}); err != nil {
 		return fmt.Errorf("lose the readied action: %w", err)
 	}

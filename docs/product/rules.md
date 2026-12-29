@@ -260,6 +260,10 @@ The master can also correct hit points, temporary hit points, spell slots (and p
   If the "Ajustar" changed hit points that the action also changed, "Desfazer" is refused.
   It is also refused when the master adjusted, after the action, a character it involves, even if the adjustment is about something else: the master goes on by hand.
   An "Ajustar" that ends the effects of a concentration closes "Desfazer".
+  The end of a turn, or of one member's part, is a step too, also when the player ended it: it gives back what the end and the next turn's start changed in the combat (the economy, the states and effects that ended, a rage, the round and who is on turn).
+  A damage the master passed the turn over stays dropped until the next "Desfazer".
+  It is not offered when the passing also changed something outside the turn (a character's sheet, a readied action, an offer, a request or a held roll, a question, an area, a roll or a damage), or when the turn passed by itself.
+  A rage ended by a damage or by the master's hand comes back with its undo, except a Frenzy.
   "Deixar passar" on Shield, Parry or Hellish Rebuke, and the master's "Sem reação" on a hit, is a step of its own, answered by the player or by the master for them: the first "Desfazer" opens the question again, and the second takes back the attack or the damage that came before.
   When passing lets a waiting action go on (a spell, an attack, a test or a damage roll), and on a fall or a dismount, there is nothing to undo.
   The master's "Sem reação" on an attack roll is the exception: "Desfazer" takes back the attack it let go on.

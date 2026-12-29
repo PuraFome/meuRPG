@@ -43,7 +43,7 @@ func (a *armed) eventTrace(t *testing.T, e *playv1.Encounter, after int) []strin
 	for _, c := range e.GetCombatants() {
 		names[c.GetId()] = c.GetLabel()
 	}
-	rows, err := a.h.pool.Query(t.Context(), `SELECT kind, payload::TEXT FROM session_events ORDER BY seq OFFSET $1`, after)
+	rows, err := a.h.pool.Query(t.Context(), `SELECT kind, (CASE WHEN payload ? 'turn' THEN jsonb_set(payload, '{turn}', 'true') ELSE payload END)::TEXT FROM session_events ORDER BY seq OFFSET $1`, after)
 	if err != nil {
 		t.Fatalf("read the events: %v", err)
 	}
@@ -147,7 +147,7 @@ func TestEndTurnOfAHiddenCombatantIsNotFoundForAPlayer(t *testing.T) {
 	if _, err := a.endTurnAs(t, a.master, e, func(r *playv1.EndTurnRequest) { r.ExpectedCombatantId = goblin }); err != nil {
 		t.Fatalf("the master ending the hidden goblin's turn: %v", err)
 	}
-	wantTrace(t, a.eventTrace(t, e, before), []string{`turn_ended {"discarded": 0, "from": "Goblin", "round": 1, "to": "Toren"}`})
+	wantTrace(t, a.eventTrace(t, e, before), []string{`turn_ended {"combatant_id": "Goblin", "round": 1, "secret": true, "turn": true}`})
 }
 
 // TestEndTurnRefusalsThatHoldThePart: a death save due, and a damage to roll or apply, hold a
@@ -203,7 +203,7 @@ func TestEndTurnWaitsForTheDeathSaveOfAPlayer(t *testing.T) {
 		t.Fatalf("the master passing Toren's part after the save: %v", err)
 	}
 	got := a.eventTrace(t, e, before)
-	if len(got) != 1 || !strings.HasPrefix(got[0], `turn_ended {"discarded": 0, "from": "Toren"`) {
+	if len(got) != 1 || !strings.HasPrefix(got[0], `turn_ended {"combatant_id": "Toren"`) {
 		t.Errorf("events = %v, want one turn_ended from Toren", got)
 	}
 }
@@ -220,10 +220,10 @@ func TestEndTurnWritesOneEventPerPassAndTheRoundTurnsAtTheLast(t *testing.T) {
 	a.mustEndTurn(t, a.bia, e)
 	out := a.mustEndTurn(t, a.master, e) // the goblin: the last of the order
 	wantTrace(t, a.eventTrace(t, e, start), []string{
-		`turn_ended {"discarded": 0, "from": "Toren", "round": 1, "to": "Pensantus"}`,
-		`turn_ended {"discarded": 0, "from": "Pensantus", "round": 1, "to": "Brisa"}`,
-		`turn_ended {"discarded": 0, "from": "Brisa", "round": 1, "to": "Goblin"}`,
-		`turn_ended {"discarded": 0, "from": "Goblin", "round": 2, "to": "Toren"}`,
+		`turn_ended {"combatant_id": "Toren", "round": 1, "turn": true}`,
+		`turn_ended {"combatant_id": "Pensantus", "round": 1, "turn": true}`,
+		`turn_ended {"combatant_id": "Brisa", "round": 1, "turn": true}`,
+		`turn_ended {"combatant_id": "Goblin", "round": 2, "secret": true, "turn": true}`,
 	})
 	if out.GetRound() != 2 || current(out) != "Toren" {
 		t.Errorf("after the last turn: round %d on turn %q, want round 2, Toren", out.GetRound(), current(out))
@@ -244,7 +244,7 @@ func TestEndTurnDiscardWritesTheDroppedDamageBeforeTheTurn(t *testing.T) {
 	}
 	wantTrace(t, a.eventTrace(t, e, start), []string{
 		`damage_discarded {"combatant_id": "Toren", "key": "equipment:battleaxe", "pending_id": "?", "prev_status": "awaiting_roll", "round": 1, "target_id": "Goblin"}`,
-		`turn_ended {"discarded": 1, "from": "Toren", "round": 1, "to": "Pensantus"}`,
+		`turn_ended {"combatant_id": "Toren", "round": 1, "turn": true}`,
 	})
 }
 
@@ -271,7 +271,7 @@ func TestEndTurnPassesOverAHiddenTargetsDamageForAPlayer(t *testing.T) {
 	if _, err := a.endTurn(t, a.caio, e, false); err != nil {
 		t.Fatalf("the player's EndTurn with a hidden target's damage waiting: %v", err)
 	}
-	wantTrace(t, a.eventTrace(t, e, start), []string{`turn_ended {"discarded": 0, "from": "Toren", "round": 1, "to": "Pensantus"}`})
+	wantTrace(t, a.eventTrace(t, e, start), []string{`turn_ended {"combatant_id": "Toren", "round": 1, "turn": true}`})
 	// The damage is still there for the master: the turn of Toren is over, so it is stale to roll
 	// but the pending row was not discarded.
 	var open int
@@ -297,9 +297,9 @@ func TestEndTurnSkipsTheDefeated(t *testing.T) {
 	a.mustEndTurn(t, a.ana, e)
 	out := a.mustEndTurn(t, a.bia, e) // the goblin is defeated: the turn skips it
 	wantTrace(t, a.eventTrace(t, e, start), []string{
-		`turn_ended {"discarded": 0, "from": "Toren", "round": 1, "to": "Pensantus"}`,
-		`turn_ended {"discarded": 0, "from": "Pensantus", "round": 1, "to": "Brisa"}`,
-		`turn_ended {"discarded": 0, "from": "Brisa", "round": 2, "to": "Toren"}`,
+		`turn_ended {"combatant_id": "Toren", "round": 1, "turn": true}`,
+		`turn_ended {"combatant_id": "Pensantus", "round": 1, "turn": true}`,
+		`turn_ended {"combatant_id": "Brisa", "round": 2, "turn": true}`,
 	})
 	if out.GetRound() != 2 || current(out) != "Toren" {
 		t.Errorf("round %d on turn %q, want round 2, Toren", out.GetRound(), current(out))
@@ -509,9 +509,9 @@ func TestEndTurnOfAnNPCGroupIsTheMastersAlone(t *testing.T) {
 	a.mustEndPart(t, a.master, e, "Goblin 2") // the round turns
 	a.mustEndPart(t, a.bia, e, "Brisa")       // the sentinel
 	wantTrace(t, a.eventTrace(t, e, start), []string{
-		`turn_part_ended {"combatant_id": "Goblin 1", "round": 1, "secret": true}`,
-		`turn_ended {"discarded": 0, "from": "Goblin 2", "round": 2, "to": "Brisa"}`,
-		`turn_part_ended {"combatant_id": "Brisa", "round": 2}`,
+		`turn_part_ended {"combatant_id": "Goblin 1", "round": 1, "secret": true, "turn": true}`,
+		`turn_ended {"combatant_id": "Goblin 2", "round": 2, "secret": true, "turn": true}`,
+		`turn_part_ended {"combatant_id": "Brisa", "round": 2, "turn": true}`,
 	})
 	if got, want := publishedPerCall(t, master, 2), []string{"encounter,log", "encounter"}; !slices.Equal(got, want) {
 		t.Errorf("the master's stream: %q, want %q", got, want)

@@ -297,9 +297,12 @@ type combatTx struct {
 	hpBefore map[string]hpState
 	// dropped are who fell to 0 hit points in the change, without a map (fallOnDrop); besideRead who stands beside whom as
 	// last read (storedBeside).
-	dropped       []string
-	besideRead    *beside.State
-	endedEffects  []playdb.CombatantState
+	dropped      []string
+	besideRead   *beside.State
+	endedEffects []playdb.CombatantState
+	// ending is the turn EndTurn is ending, and turnFixed says it wrote something its undo cannot give back (keepTurn).
+	ending        *turnEnding
+	turnFixed     bool
 	endedHolds    []playdb.CombatHold // the grapples the change ended (pruneHolds)
 	endedLines    []string
 	followUps     []effectRef
@@ -801,6 +804,9 @@ func (r *changeRun) record(ctx context.Context, c *combatTx, w combatWrite, payl
 		return err
 	}
 	if payload, err = keepCaught(ctx, c, payload); err != nil {
+		return err
+	}
+	if payload, err = c.keepTurn(ctx, payload); err != nil {
 		return err
 	}
 	if err := insertEvent(ctx, c, c.kind, &w.m.UserID, &w.key, c.keepRules(withEndedEffects(c, payload))); err != nil {

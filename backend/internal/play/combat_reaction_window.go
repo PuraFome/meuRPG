@@ -237,6 +237,7 @@ func (s *Service) openWindows(ctx context.Context, c *combatTx, group string, ho
 		if sp.pending != "" {
 			pending = &sp.pending
 		}
+		c.turnFixed = true
 		w, err := c.q.InsertReactionWindow(ctx, playdb.InsertReactionWindowParams{
 			EncounterID: c.enc.ID, GroupID: group, Kind: string(sp.kind), ReactorID: reactor, PendingDamageID: pending, HoldID: holdID,
 			Step: 1, Trigger: body, CreatedAt: c.now,
@@ -261,6 +262,7 @@ func (s *Service) closeWindow(ctx context.Context, c *combatTx, w playdb.Reactio
 	if reason != reaction.ReasonNone {
 		why = new(string(reason))
 	}
+	c.turnFixed = true
 	closed, err := c.q.CloseReactionWindow(ctx, playdb.CloseReactionWindowParams{ID: w.ID, Status: status, ClosedReason: why, Outcome: body, AnsweredAt: &c.now})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return w, errNotYourTurnToAnswer()

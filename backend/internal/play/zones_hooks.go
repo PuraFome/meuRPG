@@ -414,6 +414,7 @@ func (s *Service) endZonesOutOfTime(ctx context.Context, c *combatTx, zs []*zone
 			left = append(left, z)
 			continue
 		}
+		c.turnFixed = true
 		if err := c.q.DeleteSpellZone(ctx, z.row.ID); err != nil {
 			return nil, fmt.Errorf("end the spell zone: %w", err)
 		}

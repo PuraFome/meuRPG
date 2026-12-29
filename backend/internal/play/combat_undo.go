@@ -44,9 +44,10 @@ var undoableKinds = []string{
 	eventLegendarySaveAnswered,
 	eventZoneMoved, // by hand only: the drift of an area keeps nothing to put back (chainAction)
 	eventZoneMembersSet,
-	eventHitRider,         // only the answer to a feature's offer (undoableRiderAnswer)
-	eventConsumableUsed,   // one used in a running combat (lateUndoable)
-	eventReactionAnswered, // only a Hellish Rebuke's (startsAction)
+	eventHitRider,                      // only the answer to a feature's offer (undoableRiderAnswer)
+	eventConsumableUsed,                // one used in a running combat (lateUndoable)
+	eventReactionAnswered,              // only a Hellish Rebuke's (startsAction)
+	eventTurnEnded, eventTurnPartEnded, // only one with its mark (lateUndoable)
 }
 
 // leavesHPAlone are the undoable kinds that keep no holds: their undo writes no hit points, but for the temporary ones the
@@ -59,6 +60,7 @@ var leavesHPAlone = []string{
 	eventFavorGranted, eventFavorPassed, eventFavorAskRefused, eventFavorPassCanceled,
 	eventHitRider,
 	eventCombatantsAdded, eventInitiativeSubmitted,
+	eventTurnEnded, eventTurnPartEnded,
 }
 
 // recentEvents is how many of the session's latest events the search for the
@@ -439,8 +441,12 @@ func chainAction(c chainEvent) chainVerdict {
 
 // lateUndoable says an addition, an initiative or a use of a consumable is one the undo can take back: the entry of a
 // player's character into a running fight, a roll made in one (#1625) and a use in a running combat. Any other event of
-// the kinds passes as it is.
+// the kinds passes as it is. An end of turn is one only with its mark (keepTurn).
 func lateUndoable(c chainEvent) bool {
+	if c.row.Kind == eventTurnEnded || c.row.Kind == eventTurnPartEnded {
+		ev, ok := c.payload()
+		return ok && ev.Turn != nil
+	}
 	if c.row.Kind == eventConsumableUsed { // one in a combat in setup keeps no hit points, and closes the chain
 		ev, ok := c.payload()
 		return ok && ev.HPKept
@@ -743,6 +749,8 @@ func (s *Service) takeBackCompanions(ctx context.Context, c *combatTx, run *undo
 		return err
 	}
 	switch last.Kind {
+	case eventTurnEnded, eventTurnPartEnded:
+		run.alsoUndone = append(run.alsoUndone, ev.Turn.linesSince(recent, last)...)
 	case eventCombatantsAdded:
 		run.alsoUndone = append(run.alsoUndone, ev.LateJoin.Lines(linesBeforeEvent(recent, last))...)
 	case eventLegendarySaveAnswered:
@@ -842,6 +850,10 @@ func (s *Service) publishUndoRun(ctx context.Context, campaignID string, d *enco
 		return
 	}
 	switch {
+	case ev.UndoneKind == eventTurnEnded || ev.UndoneKind == eventTurnPartEnded: // told as a turn that passes is
+		s.publishTurnChanged(ctx, campaignID, d)
+		s.publishEncounterChanged(ctx, campaignID, d.enc)
+		s.publishLogChange(ctx, campaignID, d.enc.ID, !ev.Secret, true)
 	case run.answer != nil:
 		s.publishAnswerUndone(ctx, campaignID, d, *run.answer, run.heldBy, run.read)
 	case run.rider != nil: // told as the answer was (publishRiderAnswered)

@@ -35,10 +35,12 @@ type turnUndoer struct {
 }
 
 func (u turnUndoer) now(t *testing.T) *playv1.Encounter {
+	t.Helper()
 	return must(u.w.master.combat.GetEncounter(t.Context(), rq(&playv1.GetEncounterRequest{CampaignId: u.w.campaign}))).GetEncounter()
 }
 
 func (u turnUndoer) end(t *testing.T) {
+	t.Helper()
 	cur := u.now(t)
 	for _, c := range cur.GetCombatants() {
 		if c.GetId() == cur.GetCurrentCombatantId() && c.GetDeathSaveDue() { // a downed character's turn waits for its save
@@ -52,6 +54,7 @@ func (u turnUndoer) end(t *testing.T) {
 
 // undo takes back the latest end of a turn, which the log must offer.
 func (u turnUndoer) undo(t *testing.T) {
+	t.Helper()
 	log := must(u.w.master.combat.ListCombatLog(t.Context(), rq(&playv1.ListCombatLogRequest{CampaignId: u.w.campaign, EncounterId: u.w.encounter.GetId()})))
 	if log.GetUndoableEventId() == "" {
 		t.Fatal("the end of the turn is not offered")
@@ -61,6 +64,7 @@ func (u turnUndoer) undo(t *testing.T) {
 
 // endAndUndo ends the turn and takes it back with the players listening, and reads what each of them got.
 func (u turnUndoer) endAndUndo(t *testing.T, what string) {
+	t.Helper()
 	u.end(t)
 	w := u.w
 	listeners := []*streamWatcher{w.watchStream(w.ana), w.watchStream(w.caio)}
@@ -79,6 +83,7 @@ func (u turnUndoer) endAndUndo(t *testing.T, what string) {
 }
 
 func (u turnUndoer) wantNotRead(t *testing.T, what string, p *person) {
+	t.Helper()
 	board := p.call(playv1connect.CombatServiceGetEncounterProcedure, &playv1.GetEncounterRequest{CampaignId: u.w.campaign})
 	log := p.call(playv1connect.CombatServiceListCombatLogProcedure, &playv1.ListCombatLogRequest{CampaignId: u.w.campaign, EncounterId: u.w.encounter.GetId()})
 	for _, body := range [][]byte{board.body, log.body} {

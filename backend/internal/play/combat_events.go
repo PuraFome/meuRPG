@@ -982,10 +982,11 @@ type actionEvent struct {
 	// RulesPassed are the rules the master went past in this action, and RuleBreaker the combatant that broke them (#1257).
 	RulesPassed []playv1.MasterRule `json:"rules_passed,omitempty"`
 	// RulesCoverRestricted says the total cover of RulesPassed is read only by who knows it: RulesCoverSeenBy (user IDs).
-	RulesCoverRestricted bool     `json:"rules_cover_restricted,omitempty"`
-	RulesCoverSeenBy     []string `json:"rules_cover_seen_by,omitempty"`
-	RuleBreaker          string   `json:"rule_breaker_id,omitempty"`
-	conditionsBefore              // as the action found them, for its undo
+	RulesCoverRestricted bool      `json:"rules_cover_restricted,omitempty"`
+	RulesCoverSeenBy     []string  `json:"rules_cover_seen_by,omitempty"`
+	RuleBreaker          string    `json:"rule_breaker_id,omitempty"`
+	Turn                 *turnBack `json:"turn,omitempty"` // an end of turn that can be taken back (combat_undo_turnback.go)
+	conditionsBefore               // as the action found them, for its undo
 	// EndedHolds are the grapples the action ended, as their rows were: its undo puts them back (#1476).
 	EndedHolds []playdb.CombatHold `json:"ended_holds,omitempty"`
 }

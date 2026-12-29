@@ -312,6 +312,7 @@ func (s *Service) dealEffectDamage(ctx context.Context, c *combatTx, who playdb.
 	if err != nil {
 		return false, err
 	}
+	c.turnFixed = true
 	p, err := c.q.InsertEffectPendingDamage(ctx, playdb.InsertEffectPendingDamageParams{
 		EncounterID: c.enc.ID, TargetID: who.ID, Status: status, DiceCount: clamp32(f.Count, 0, 100), DiceSides: clamp32(f.Sides, 0, 100),
 		DiceBonus: clamp32(f.Bonus, -1000, 1000), DamageType: dtype, Faces: faces32(roll.Faces), Amount: &d.amount, RollTotal: new(conv.Int32(roll.Total)),
@@ -435,6 +436,7 @@ func (s *Service) turnTempHP(ctx context.Context, c *combatTx, who playdb.Combat
 	if v != nil {
 		c.told = append(c.told, v)
 	}
+	c.turnFixed = true // an NPC's temporary hit points are no turn column
 	return insertEvent(ctx, c, eventLastingTriggered, &c.actorUserID, nil, actionEvent{
 		Round: round, Secret: s.effectHiddenFrom(st, []playdb.Combatant{who}), Actor: who.ID, Target: who.ID, Key: conv.OrZero(st.SourceKey),
 		Lasting: &lastingEvent{Key: conv.OrZero(st.SourceKey), Change: "temp_hp", Targets: []string{who.ID}, Amount: clamp32(amount, 0, 100), Effects: []string{st.ID}},

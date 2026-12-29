@@ -66,8 +66,12 @@ func (s *Service) addState(ctx context.Context, c *combatTx, who playdb.Combatan
 
 // dropState ends the states of the kind a combatant has, without a line.
 func (s *Service) dropState(ctx context.Context, c *combatTx, id, kind string) error {
-	if _, err := c.q.DeleteStatesOfCombatant(ctx, playdb.DeleteStatesOfCombatantParams{CombatantID: id, Kind: kind}); err != nil {
+	rows, err := c.q.DeleteStatesOfCombatant(ctx, playdb.DeleteStatesOfCombatantParams{CombatantID: id, Kind: kind})
+	if err != nil {
 		return fmt.Errorf("end the state: %w", err)
+	}
+	if c.ending != nil {
+		c.endedEffects = append(c.endedEffects, combatantStates(rows)...)
 	}
 	return nil
 }
@@ -116,6 +120,10 @@ func (s *Service) endRage(ctx context.Context, c *combatTx, who playdb.Combatant
 	}
 	if len(rows) == 0 {
 		return nil
+	}
+	// The undo of what ended it brings it back; not a Frenzy, whose exhaustion stays.
+	if ended := combatantStates(rows); !slices.ContainsFunc(ended, frenzied) {
+		c.endedEffects = append(c.endedEffects, ended...)
 	}
 	if err := c.q.SetCombatantRageFlags(ctx, playdb.SetCombatantRageFlagsParams{ID: who.ID}); err != nil {
 		return fmt.Errorf("clear the rage flags: %w", err)
@@ -194,6 +202,9 @@ func (s *Service) endStatesAtStart(ctx context.Context, c *combatTx, ids []strin
 func (s *Service) afterStatesEnded(ctx context.Context, c *combatTx, rows []playdb.CombatantState, reason string) error {
 	if len(rows) == 0 {
 		return nil
+	}
+	if c.ending != nil {
+		c.endedEffects = append(c.endedEffects, rows...)
 	}
 	cs, err := listCombatants(ctx, c)
 	if err != nil {

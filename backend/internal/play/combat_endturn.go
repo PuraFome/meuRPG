@@ -67,6 +67,9 @@ func (s *Service) endTurnWrite(ctx context.Context, c *combatTx, m authz.Members
 	if !slices.ContainsFunc(cs, func(o playdb.Combatant) bool { return o.TurnState == turnActing }) {
 		return s.restartOrphanedTurn(ctx, c, v, cs, call, out)
 	}
+	if err := noteTurnEnding(ctx, c, cs); err != nil {
+		return nil, err
+	}
 	current, err := endingMember(cs, v, call.expected)
 	if err != nil {
 		return nil, err
@@ -219,6 +222,7 @@ func (s *Service) settleOwnQuestion(ctx context.Context, c *combatTx, v combatVi
 		if !v.runsFor(current) {
 			return heldRefusal(h)
 		}
+		c.turnFixed = true
 		if err := stores.forget(ctx, h); err != nil {
 			return fmt.Errorf("forget the question of the turn that ends: %w", err)
 		}
@@ -238,6 +242,7 @@ func mustNotPassHeldOffers(ctx context.Context, c *combatTx, moverID string) err
 			offers = append(offers, o.ID)
 		}
 	}
+	c.turnFixed = c.turnFixed || len(offers) > 0 // they are passed over
 	return mustOfferNotBeHeld(ctx, c.q, c.enc.ID, "", offers...)
 }
 
@@ -380,7 +385,7 @@ func (s *Service) passTheTurn(ctx context.Context, c *combatTx, cs []playdb.Comb
 	if err := startTurn(ctx, c, next, round); err != nil {
 		return nil, err
 	}
-	return map[string]any{"from": current.ID, "to": next[0], "round": round, "discarded": len(out.dropped)}, nil
+	return actionEvent{Round: round, Secret: partIsMasters(cs, current), Actor: current.ID}, nil
 }
 
 // publishEndTurn tells the streams what the turn ending changed.

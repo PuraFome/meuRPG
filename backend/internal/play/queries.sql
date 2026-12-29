@@ -311,7 +311,8 @@ SET creature_spent = sqlc.arg(creature_spent), movement_used_ft = sqlc.arg(movem
     object_interaction_used = sqlc.arg(object_interaction_used), reaction_used = sqlc.arg(reaction_used), reaction_kind = sqlc.narg(reaction_kind),
     reaction_round = sqlc.narg(reaction_round), attacks_made = sqlc.arg(attacks_made), action_attack_key = sqlc.narg(action_attack_key),
     bonus_attacks_left = sqlc.arg(bonus_attacks_left), ac_bonus = sqlc.arg(ac_bonus), extra_action_used = sqlc.arg(extra_action_used),
-    death_save_rolled = sqlc.arg(death_save_rolled), turn_state = sqlc.arg(turn_state)
+    death_save_rolled = sqlc.arg(death_save_rolled), turn_state = sqlc.arg(turn_state), commanded = sqlc.arg(commanded),
+    attacked_hostile = sqlc.arg(attacked_hostile), took_damage = sqlc.arg(took_damage), rage_end_pending = sqlc.arg(rage_end_pending)
 WHERE id = sqlc.arg(id);
 
 -- name: CarryRiders :exec
@@ -1990,7 +1991,8 @@ INSERT INTO combatant_states (
     end_save_ability, start_save_ability, save_dc, on_fail_effect, follows_key,
     trigger_dice, trigger_damage_type, trigger_max_triggers, player_visible, audience, player_label
 ) VALUES (
-    COALESCE(sqlc.narg(id)::UUID, gen_random_uuid()), $1, $2, 'effect', sqlc.narg(source_id), sqlc.narg(ends_combatant_id), sqlc.narg(ends_phase), sqlc.narg(ends_round), $3, 0, $4,
+    COALESCE(sqlc.narg(id)::UUID, gen_random_uuid()), $1, $2, COALESCE(sqlc.narg(kind)::TEXT, 'effect'), sqlc.narg(source_id), sqlc.narg(ends_combatant_id), sqlc.narg(ends_phase), sqlc.narg(ends_round), $3,
+    COALESCE(sqlc.narg(amount)::INT4, 0), $4,
     $5, $6, $7, $8, $9, $10, $11,
     sqlc.narg(end_save_ability), sqlc.narg(start_save_ability), sqlc.narg(save_dc), sqlc.narg(on_fail_effect), sqlc.narg(follows_key),
     sqlc.narg(trigger_dice), sqlc.narg(trigger_damage_type), sqlc.narg(trigger_max_triggers), $12, $13, sqlc.narg(player_label)

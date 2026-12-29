@@ -14,8 +14,8 @@ import (
 // casters, the areas that ended with a concentration and the windows of a discarded hit. An action must never fail
 // because of them, so an event over undoHelpersBudget drops them, one at a time, until it fits, and its undo then does
 // what it did without them (the lines stay and stop the undo chain, the lethargy stays, the first target stays unmarked,
-// the concentration stays ended, the area stays off the map, the hit goes on to its roll). The last is what an area did
-// because of the event: without it the event is not undone (AreaLost).
+// the concentration stays ended, the area stays off the map, the hit goes on to its roll). The last two are what an area did
+// because of the event and an end of turn: without them the event is not undone (AreaLost, no Turn).
 
 // undoHelpersBudget is how many bytes of Go's encoding an event may take with its undo
 // helpers. The database checks its own text of the JSON, which writes a space after each
@@ -51,6 +51,13 @@ var undoHelpers = []struct {
 		had := ev.ZoneMove != nil
 		if had {
 			ev.ZoneMove, ev.ByZoneMove, ev.AreaLost = nil, false, true
+		}
+		return had
+	}},
+	{"turn", func(ev *actionEvent) bool { // the rows it puts back are of no use without it
+		had := ev.Turn != nil
+		if had {
+			ev.Turn, ev.Restore = nil, nil
 		}
 		return had
 	}},
