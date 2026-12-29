@@ -286,4 +286,38 @@ describe('ContestSheet: the maneuver, and the rows of the targets', () => {
     expect(radios[0].checked).toBe(true);
     expect(textOf(el)).toContain('O golpe escolhido não pode mais ser usado. Escolha outro.');
   });
+
+  const two = [combatant({ id: 'h', label: 'Hobgoblin' }), combatant({ id: 'g', label: 'Goblin' })];
+  const picked = async (targets = ['h']) => {
+    const rows = (ids: string[]) =>
+      ids.map((combatantId) =>
+        create(ContestTargetSchema, { combatantId, size: CreatureSize.MEDIUM, eligible: true }),
+      );
+    const list = signal(option([maneuver({})], rows(targets)));
+    const sheet = setup(option([]), two, { attack: () => list() });
+    sheet.el.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+    sheet.el.querySelectorAll<HTMLInputElement>('input[name="contest-maneuver"]')[1].click();
+    await sheet.settle();
+    return { ...sheet, list, rows };
+  };
+
+  it('goes back to the golpes when the maneuver goes at the roll', async () => {
+    const t = await picked();
+    t.button('Rolar a disputa')!.click();
+    await t.settle();
+    expect(t.el.querySelector('app-check-roll-form')).not.toBeNull();
+    t.list.set(option([maneuver({ enabled: false })], t.rows(['h'])));
+    await t.settle();
+    expect(t.el.querySelector('app-check-roll-form')).toBeNull();
+    expect(t.el.querySelectorAll('input[name="contest-maneuver"]')).toHaveLength(2);
+    expect(t.text()).toContain('O golpe escolhido não pode mais ser usado. Escolha outro.');
+  });
+
+  it('says both when one read takes the target and the maneuver', async () => {
+    const t = await picked(['h', 'g']);
+    t.list.set(option([maneuver({ enabled: false })], t.rows(['g'])));
+    await t.settle();
+    expect(t.text()).toContain('O alvo escolhido não pode mais ser escolhido. Escolha outro.');
+    expect(t.text()).toContain('O golpe escolhido não pode mais ser usado. Escolha outro.');
+  });
 });

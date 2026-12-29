@@ -578,21 +578,41 @@ describe('ContestSheet', () => {
       });
     }
 
-    it('offers no roll once nobody holds the character, and says so without a name', async () => {
-      const holder = signal('h');
-      const { el, settle, text } = setup({
+    function holding(holder: () => string, offered: () => boolean) {
+      return setup({
         initiatorId: 'b',
         purpose: ContestPurpose.ESCAPE,
         attack: undefined,
-        escape: () => (holder() ? escapeOptions : []),
+        escape: () => (offered() ? escapeOptions : []),
         holderId: () => holder(),
       });
+    }
+
+    it('keeps the escape while the server offers it, naming nobody when there is no holder to name', async () => {
+      const holder = signal('h');
+      const { el, settle, text } = holding(holder, () => true);
       holder.set('');
+      await settle();
+      expect(text()).not.toContain('Ninguém está segurando você agora.');
+      expect(text()).not.toContain('Hobgoblin');
+      expect(plain(el.querySelector('.note p')?.textContent)).toContain('alguém');
+      expect(el.querySelectorAll('input[name="contest-skill"]')).toHaveLength(2);
+      expect(el.querySelector('app-check-roll-form')).not.toBeNull();
+    });
+
+    it('offers no roll once no escape is offered, says so, and takes the focus to "Fechar"', async () => {
+      const offered = signal(true);
+      const { el, fixture, settle, text, button } = holding(() => (offered() ? 'h' : ''), offered);
+      document.body.append(fixture.nativeElement);
+      el.querySelector<HTMLInputElement>('input[name="contest-skill"]')!.focus();
+      offered.set(false);
       await settle();
       expect(text()).toContain('Ninguém está segurando você agora.');
       expect(text()).not.toContain('Hobgoblin');
       expect(el.querySelector('input[name="contest-skill"]')).toBeNull();
       expect(el.querySelector('app-check-roll-form')).toBeNull();
+      expect(document.activeElement).toBe(button('Fechar'));
+      el.remove();
     });
 
     it('says the action is used, against whom the test is, and offers the two skills with their modifiers', () => {

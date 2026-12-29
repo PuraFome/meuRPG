@@ -1,5 +1,6 @@
 import { create } from '@bufbuild/protobuf';
 import { signal } from '@angular/core';
+import { Code, ConnectError } from '@connectrpc/connect';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
@@ -166,6 +167,35 @@ describe('CastSheet: the distance of the target without a map', () => {
       'Um inimigo a 1,5 m: desvantagem',
     );
     expect(s.el.querySelector('app-multi-roll')).not.toBeNull();
+  });
+});
+
+describe('CastSheet: after a lost answer', () => {
+  it('stays as it was sent when another distance is picked and the options change', async () => {
+    const live = signal(
+      create(SpellTargetsSchema, {
+        spellKey: 'spell:fire-bolt',
+        maxTargets: 1,
+        targets: [open, beside],
+        distances: [
+          { distance: IN_REACH, fromFt: 0, toFt: 120 },
+          { distance: BEYOND, fromFt: 120, toFt: 0 },
+        ],
+      }),
+    );
+    const s = setup({ targets: live(), liveTargets: () => live() });
+    await s.settle();
+    s.choose('Goblin 1');
+    s.castSpell.mockRejectedValue(new ConnectError('down', Code.Unavailable));
+    s.button('Conjurar e rolar no app').click();
+    await s.settle();
+    Array.from(s.el.querySelectorAll<HTMLElement>('app-distance-row [role="radio"]'))[1].click();
+    await s.settle();
+    live.set({ ...live(), targets: [beside] });
+    await s.settle();
+    expect(flat(s.el.querySelector('app-cast-targets'))).toContain('Goblin 1');
+    const chosen = s.el.querySelector<HTMLInputElement>('app-cast-targets input:checked');
+    expect(flat(chosen!.closest('label'))).toContain('Goblin 1');
   });
 });
 

@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { Code, ConnectError } from '@connectrpc/connect';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 
 import { settle } from '../../../../test-settle';
 
@@ -278,19 +278,18 @@ describe('MasterComposer', () => {
       ]);
     });
 
-    it('brings the line back under an open picture picker, whose picture then takes the place', async () => {
-      const { api, dialog, buttonWith, send, fixture, area, el } = await whisper();
+    it.each([
+      ['the picture picker', 'Imagem da galeria'],
+      ['"Para"', 'Brisa'],
+    ])('keeps a refused line as not sent while %s is open', async (_, name) => {
+      const { api, state, dialog, buttonWith, send, fixture, area } = await whisper();
       send();
-      buttonWith('Imagem da galeria').click();
-      const picker = vi.mocked(dialog.open).mock.calls.at(-1)![1] as { data: ImagePickerData };
+      vi.mocked(dialog.open).mockReturnValue({ afterClosed: () => new Subject() } as never);
+      buttonWith(name).click();
       api.failSend(refused());
       await settle(fixture, 2);
-      expect(area().value).toBe(sent.text);
-      await picker.data.submit({ id: 'img2', name: 'Porão' } as never);
-      await settle(fixture);
-      expect(el.querySelector('.composer__chip')?.textContent).toContain('Porão');
-      send();
-      expect(api.sent[1]).toMatchObject({ ...sent, imageId: 'img2' });
+      expect(area().value).toBe('');
+      expect(state.pending()).toMatchObject([{ status: 'failed', request: { text: sent.text } }]);
     });
   });
 });

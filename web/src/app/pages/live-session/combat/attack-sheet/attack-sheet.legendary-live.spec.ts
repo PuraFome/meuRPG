@@ -107,7 +107,7 @@ async function open(beside: boolean) {
     await settle(fixture);
     return rollAttack.mock.calls.at(-1)![11].distance as AttackDistance;
   };
-  return { turnOptions, chosen, moveOn, sent };
+  return { turnOptions, chosen, moveOn, sent, text: () => flat(el) };
 }
 
 describe("AttackSheet: the master's legendary attack follows the marks", () => {
@@ -150,5 +150,16 @@ describe("AttackSheet: the master's legendary attack follows the marks", () => {
     await s.moveOn();
     expect(s.turnOptions.mock.calls.length).toBeGreaterThan(1);
     expect(s.chosen()).toContain('Junto');
+  });
+
+  it("goes back to the list when the target leaves the creature's options", async () => {
+    const s = await open(false);
+    s.turnOptions.mockResolvedValue(
+      create(GetTurnOptionsResponseSchema, {
+        attackTargets: [{ attackKey: 'm#tail', targets: [], distances }],
+      }),
+    );
+    await s.moveOn();
+    expect(s.text()).toContain('O alvo escolhido não pode mais ser atacado. Escolha outro.');
   });
 });

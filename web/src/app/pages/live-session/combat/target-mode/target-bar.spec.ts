@@ -255,4 +255,32 @@ describe('TargetBar while the options are read', () => {
     expect(t.hint()).toBe('Goblin 3: sem visão');
     t.el.remove();
   });
+
+  it('describes the Confirmar that a read turns off with the line that says it', async () => {
+    const t = await follow('bar');
+    t.mode.tap('g1');
+    t.reading.set(true);
+    await t.draw();
+    const described = t.button('Confirmar')!.getAttribute('aria-describedby');
+    expect(t.el.querySelector(`[id="${described}"]`)?.textContent).toContain(
+      'Lendo as suas opções…',
+    );
+    t.reading.set(false);
+    await t.draw();
+    expect(t.button('Confirmar')!.getAttribute('aria-describedby')).toBeNull();
+    t.el.remove();
+  });
+
+  it('drops the sentence of a pick that went once that creature is offered again', async () => {
+    const t = await follow('bar');
+    const all = t.rows();
+    t.mode.tap('g1');
+    t.rows.set(all.filter((r) => r.id !== 'g1'));
+    await t.draw();
+    expect(t.hint()).toContain('O alvo escolhido não pode mais ser escolhido.');
+    t.rows.set(all);
+    await t.draw();
+    expect(t.hint()).not.toContain('O alvo escolhido');
+    t.el.remove();
+  });
 });

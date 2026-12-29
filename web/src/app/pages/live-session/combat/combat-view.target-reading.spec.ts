@@ -355,6 +355,18 @@ describe('CombatView: a choice on the map while the options are read', () => {
     },
   );
 
+  it('draws no chip on the map while they are read', async () => {
+    const m = await mount();
+    await m.attack();
+    await m.walk();
+    await m.answer(['g1']);
+    await m.tap('g2');
+    expect(m.el.querySelector('.cm__why')?.textContent).toContain('fora de alcance');
+    await m.walk();
+    expect(m.bar().textContent).toContain(READING);
+    expect(m.el.querySelector('.cm__why')).toBeNull();
+  });
+
   it('takes back the darts of a creature that is offered no more, and keeps the others', async () => {
     const m = await mount();
     await m.press('Conjurar Mísseis Mágicos');

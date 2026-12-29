@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { vi } from 'vitest';
 
 import type { TargetRule } from '../../../../core/combat/cast-flow';
@@ -102,6 +103,28 @@ describe('TargetMode', () => {
     mode.tap('g1');
     mode.list();
     expect(open).toHaveBeenCalledWith(null);
+  });
+});
+
+describe('TargetMode while the options are read', () => {
+  it('writes no "Longe" and no chip on the map, and keeps the chosen mark', () => {
+    let reading = false;
+    const mode = new TargetMode((run) => run());
+    const content = { name: 'Raio de Fogo', rows, rule: SINGLE, detail: '', foe: true };
+    const tick = signal(0);
+    mode.begin({
+      key: 'spell:fire-bolt',
+      origin: null,
+      open: vi.fn(),
+      reading: () => tick() > 0 && reading,
+      live: () => content,
+    });
+    mode.tap('g2');
+    mode.tap('g3');
+    reading = true;
+    tick.set(1);
+    expect(mode.marks()?.map((m) => m.note)).toEqual(['', '', '']);
+    expect(mode.marks()?.find((m) => m.id === 'g2')?.count).toBe(1);
   });
 });
 

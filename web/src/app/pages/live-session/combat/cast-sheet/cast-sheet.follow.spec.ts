@@ -189,4 +189,15 @@ describe('CastSheet: an open sheet follows the turn’s options', () => {
     expect(flat(t.el.querySelector('#cast-reading'))).toBe('');
     expect(t.el.querySelector('.frame__sub')!.classList).not.toContain('frame__sub--under');
   });
+
+  it('has another key for another face after a lost answer, and the same one for the same face', async () => {
+    const t = await open();
+    t.castSpell.mockRejectedValue(new ConnectError('down', Code.Unavailable));
+    await t.sheet.caller.cast({ face: 12 });
+    await t.sheet.caller.cast({ face: 12 });
+    await t.sheet.caller.cast({ face: 13 });
+    const keys = t.castSpell.mock.calls.map((c) => (c as unknown[])[7]);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[1]);
+  });
 });
