@@ -316,3 +316,34 @@ func TestMR578_ATableSpellInACombatReplacesItsOwnCombatantsAndTheUndoBringsThemB
 		t.Errorf("after the undo: %d creatures and %d slots spent, want the old two and the first casting's slot", len(back), usedSlots(a.vitals(t, a.pens), 1))
 	}
 }
+
+// In a running combat the limit of the spell holds too: the refused cast spends no slot and adds no creature or combatant.
+func TestMR578_ATableSpellOverItsLimitIsRefusedInACombat(t *testing.T) {
+	t.Parallel()
+	a := newTableSummoners(t)
+	e := a.summonersFight(t)
+	cast := func(e *playv1.Encounter, circle int32, n int) error {
+		t.Helper()
+		_, err := a.cast(t, a.ana, e, "Pensantus", tablePackSpell, slotOfLevel(circle), nil, func(r *playv1.CastSpellRequest) {
+			r.Roll = &playv1.CastSpellRequest_RollInApp{RollInApp: true}
+			r.Summon = &playv1.SummonChoice{CreatureKeys: wolves(n)}
+		})
+		return err
+	}
+	a.h.roller.queue(4, 16)
+	if err := cast(e, 2, 2); err != nil {
+		t.Fatalf("CastSpell(%s) error = %v", tablePackSpell, err)
+	}
+	e = a.turnOf(t, "Pensantus")
+	before := creatureCombatants(e)
+	// Two wolves live, four at most: three more do not fit.
+	if got := charactersBlocked(t, cast(e, 3, 3)); got != charactersv1.CharacterBlockedReason_CHARACTER_BLOCKED_REASON_SUMMON_LIVE_LIMIT {
+		t.Fatalf("CastSpell(over max_live) reason = %v, want SUMMON_LIVE_LIMIT", got)
+	}
+	if usedSlots(a.vitals(t, a.pens), 3) != 0 || len(a.mustCreatures(t, a.ana, a.pens)) != 2 {
+		t.Error("a cast over the limit must spend nothing and make nothing")
+	}
+	if got := creatureCombatants(a.get(t, a.ana)); !slices.Equal(got, before) {
+		t.Errorf("creature combatants = %v, want %v as before the refused cast", got, before)
+	}
+}
