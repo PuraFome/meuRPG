@@ -3,6 +3,7 @@ package play
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -43,8 +44,12 @@ func TestUndoingAUsedConsumablePutsEverythingBack(t *testing.T) {
 		"a potion given to somebody at 0 with death saves": {potionCommon, func(t *testing.T, f *potionFight) {
 			t.Helper()
 			f.hurt(t, f.pens, 0)
-			if _, err := f.h.pool.Exec(t.Context(), `UPDATE combatants SET death_successes = 1, death_failures = 2 WHERE id = $1`, f.id(t, "Pensantus")); err != nil {
-				t.Fatalf("set the death saves: %v", err)
+			for _, face := range []int32{5, 14} { // a failure and a success, each on its own turn
+				f.e = f.passTo(t, f.e, "Pensantus")
+				if _, err := f.deathSave(t, f.master, f.e, "Pensantus", deathFace(face)); err != nil {
+					t.Fatalf("RollDeathSave(%d) error = %v", face, err)
+				}
+				f.e = f.passTo(t, f.e, "Toren")
 			}
 		}, func(t *testing.T, f *potionFight) {
 			t.Helper()
@@ -110,6 +115,37 @@ func TestUndoingAUseOfAnAttunedItemPutsItBackAttuned(t *testing.T) {
 	}
 }
 
+func TestUndoingAUseOfAnAttunedItemAfterTheSheetChanged(t *testing.T) {
+	t.Parallel()
+	const candle = "item:candle-of-invocation"
+	for name, tc := range map[string]struct {
+		added   []string
+		attune  bool
+		attuned bool
+	}{
+		"under a new id it comes back attuned":  {[]string{scrollFirst}, false, true},
+		"with three others attuned it does not": {[]string{"item:cloak-of-protection", "item:ring-of-protection", "item:amulet-of-health"}, true, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newPotionFight(t, candle)
+			f.master.attuneTo(t, f.campaignID, f.toren.GetId(), f.entryOf(t, f.toren, candle))
+			f.mustUse(t, f.caio, f.toren, candle)
+			f.toren = f.withItems(t, f.toren, tc.added...) // the first takes the id the candle left
+			if tc.attune {
+				for _, key := range tc.added {
+					f.master.attuneTo(t, f.campaignID, f.toren.GetId(), f.entryOf(t, f.toren, key))
+				}
+			}
+			f.undoNewest(t)
+			got := f.magicItems(t, f.toren)
+			if want := fmt.Sprintf(" %s %v", candle, tc.attuned); len(got) != len(tc.added)+1 || !strings.HasSuffix(got[0], want) {
+				t.Errorf("after the undo the sheet holds %v, want the candle first, attuned %v", got, tc.attuned)
+			}
+		})
+	}
+}
+
 func TestUndoingAUseAfterTheSheetChanged(t *testing.T) {
 	t.Parallel()
 	t.Run("the unit put back by hand is not added twice", func(t *testing.T) {
@@ -121,6 +157,34 @@ func TestUndoingAUseAfterTheSheetChanged(t *testing.T) {
 		f.undoNewest(t)
 		if got := f.magicItems(t, f.toren); !slices.Equal(got, before) {
 			t.Errorf("after the undo the sheet holds %v, want %v", got, before)
+		}
+	})
+	t.Run("a unit put back by hand under a new id does not stop the used one", func(t *testing.T) {
+		t.Parallel()
+		f := newPotionFight(t, potionCommon, scrollFirst)
+		before := f.magicItems(t, f.toren)
+		f.mustUse(t, f.caio, f.toren, potionCommon)
+		f.toren = f.withItems(t, f.toren, potionCommon) // the scroll holds a higher id, so the copy gets a new one
+		f.undoNewest(t)
+		if got, want := f.magicItems(t, f.toren), append(before, "m3 "+potionCommon+" false"); !slices.Equal(got, want) {
+			t.Errorf("after the undo the sheet holds %v, want %v", got, want)
+		}
+	})
+	t.Run("the user's character was deleted", func(t *testing.T) {
+		t.Parallel()
+		f := newPotionFight(t, potionCommon)
+		f.hurt(t, f.pens, 1)
+		f.mustUse(t, f.caio, f.toren, potionCommon, giveTo(f.pens))
+		id := f.lastEventID(t, f.e)
+		f.execSQL(t, `UPDATE characters SET reserved = true, player_user_id = NULL WHERE id = $1`, f.toren.GetId())
+		if _, err := f.master.characters.DeleteReservedCharacter(t.Context(), connect.NewRequest(&charactersv1.DeleteReservedCharacterRequest{CampaignId: f.campaignID, CharacterId: f.toren.GetId()})); err != nil {
+			t.Fatalf("DeleteReservedCharacter() error = %v", err)
+		}
+		if err := f.undo(t, f.master, f.e, id); err != nil {
+			t.Fatalf("UndoLastAction() error = %v", err)
+		}
+		if hp := f.vitals(t, f.pens).GetHitPointsCurrent(); hp != 1 {
+			t.Errorf("after the undo Pensantus has %d hit points, want 1", hp)
 		}
 	})
 	t.Run("another item under the freed id keeps it, and the unit comes back too", func(t *testing.T) {
@@ -172,8 +236,7 @@ func TestAUseThatTheFightHasNoUndoForClosesTheChain(t *testing.T) {
 	}
 	t.Run("a use of a character outside the combat", func(t *testing.T) {
 		t.Parallel()
-		f := newPotionFight(t, scrollFirst)
-		f.removeFromCombat(t, f.e, "Brisa")
+		f := fightWithout(t, []string{scrollFirst}, "Brisa")
 		if _, err := f.adjustHP(t, f.e, "Goblin", healHP(1)); err != nil {
 			t.Fatalf("AdjustCombatantHitPoints() error = %v", err)
 		}
