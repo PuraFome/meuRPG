@@ -49,5 +49,5 @@ import { MatIconModule } from '@angular/material/icon';
 export class OptionsReading {
   readonly reading = input.required<boolean>();
   readonly lineId = input.required<string>();
-  readonly announces = input.required<boolean>();
+  readonly announces = input(true);
 }
