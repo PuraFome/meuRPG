@@ -230,7 +230,7 @@ It needs only `grep`, and runs in a second.
 
 ### The size caps
 
-The code every session writes is capped in size, in four counts, so that a line moved out of one place shows in another.
+The code every session writes most is capped in size, in four counts, so that a line moved from one of the four places to another shows.
 `.github/play-cap` holds the four numbers, one a line: `play <lines>`, `total <lines>`, `rules <lines>` and `web <lines>`.
 `.github/scripts/play-cap.sh` counts the lines (`wc -l`) of the hand-written files that are no test:
 
