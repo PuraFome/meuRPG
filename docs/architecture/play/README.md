@@ -82,7 +82,7 @@ The combat, casting, wild shape, familiar sight, trap and puzzle calls are descr
 
 ## Subpackages
 
-The package `play` itself is capped in size, and so is its total with every package below it (`.github/play-cap`, [CI](../../ci.md#the-play-size-cap)).
+The package `play` itself is capped in size, and so is its total with every package below it (`.github/play-cap`, [CI](../../ci.md#the-size-caps)).
 The packages under `internal/play` are of three kinds:
 
 | Kind | What it is | What it may import of `play` | Why |
@@ -148,7 +148,7 @@ Logic that needs no store, no transport and no `Service` lives in a logic packag
 | `play/effecttext` | The words of the card of an effect on a character: its own title, the whole length it was given (told only when the catalog gave it), the time it has left, its duration and source kinds as the API spells them, and the note of a hit effect on its part of the damage, the abilities in Portuguese, a list with "e", the line a cast's result says about each target, the modifier, the phase and the audience of an effect as the API says them, its tags, its save's sentence, the notes the master narrates and the reasons a turn option is off |
 | `play/infusion` | The session event kinds of an Artificer's infusions, their payload and the characters a set of changes names |
 | `play/steed` | The rules of Find Steed over plain values: the spells that reach the steed with the caster, the notes of such a cast, and the Intelligence floor read by Hideous Laughter |
-| `play/autopass` | The idempotency key of a reaction window's automatic pass, derived from the window's id as the master's screen derives it, and whether a key is that one |
+| `play/autopass` | Which reaction windows pass by themselves and since when they wait (`Facts.Opened`), and when a wait nobody answered is over (`Due`: the 30 s or 120 s, the master's open step and the wait after a time with nobody watching) |
 | `play/aid` | The arithmetic of Aid's bonus to the hit point maximum: what a new Aid raises, what an ending one takes back and what stays when one of several ends |
 | `play/mount` | The turn options of a mount that carries a rider, over plain values: the rows it disables, the ones its driver does not read and the reason it gives for an action of the mount |
 | `play/copies` | The labels of the copies of a creature in a combat ("Goblin 1", "Goblin 2"): the longest label and whether a label is a numbered copy of a name; the check of the names a casting gives its creatures |

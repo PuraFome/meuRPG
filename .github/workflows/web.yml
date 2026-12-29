@@ -110,6 +110,11 @@ jobs:
             exit 1
           fi
 
+      # The same check as in the backend's `go (lint)` job, which a pull request of the web alone does not run
+      # (docs/ci.md, "The size caps").
+      - name: No more lines of play, the rules and the web than the committed caps
+        run: ../.github/scripts/play-cap.sh
+
       # Prettier formats the TypeScript, SCSS and JSON (not the Angular
       # templates: see web/.prettierignore). `npm run format` fixes it.
       - name: Formatting (Prettier)

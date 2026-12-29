@@ -116,7 +116,7 @@ export class ReactionFlow {
   }
 
   /**
-   * The player moves to the die: the server is told (the master's clock would pass this reaction at 30 s, in the
+   * The player moves to the die: the server is told (the server would pass this reaction at 30 s, in the
    * middle of the roll) and the longer wait counts from now. Before the window's turn it is told when the turn
    * comes, if the player is still at the die. Telling is best effort: if it fails, the roll goes on with the 30 s
    * clock, as before.

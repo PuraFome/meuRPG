@@ -152,7 +152,7 @@ export class OpportunitySheet {
   private options: GetTurnOptionsResponse | null = null;
   /** The reactor's table dice (Golpe Certeiro) for this attack, once read; none for an NPC (the server lists none). */
   protected readonly dieLine = signal('');
-  /** The master's screen passes the offer 30 s after its turn: the start of the offer's own entry, on the monotonic clock. */
+  /** The server passes the offer 30 s after its turn: the start of the offer's own entry, on the monotonic clock. */
   private readonly mono = signal(performance.now());
   private readonly clockTimer = setInterval(() => this.mono.set(performance.now()), CLOCK_TICK_MS);
   protected readonly autoPass = computed(() => {

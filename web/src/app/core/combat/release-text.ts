@@ -161,7 +161,7 @@ export type GoneInput = {
   readonly stillWaiting: boolean;
   readonly reactionUsed: boolean;
   readonly down: boolean;
-  /** The server recorded the window as passed by itself (the master's screen sent it with its auto-pass key). */
+  /** The server recorded the window as passed by itself (the server passed it). */
   readonly passedAlone: boolean;
   readonly afterMap: boolean;
   /** The reactor's name when the master reads the state; leave out for the player. */

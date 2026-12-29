@@ -129,6 +129,20 @@ func (s *Service) PlayerIDs(ctx context.Context, tx pgx.Tx, campaignID string) (
 	return out, nil
 }
 
+// MasterID is the user ID of the campaign's master. Package play passes a reaction nobody answers as the master.
+func (s *Service) MasterID(ctx context.Context, campaignID string) (string, error) {
+	members, err := s.queries.ListMembers(ctx, campaignID)
+	if err != nil {
+		return "", fmt.Errorf("list the members: %w", err)
+	}
+	for _, m := range members {
+		if m.Role == string(authz.RoleMaster) {
+			return m.UserID, nil
+		}
+	}
+	return "", errors.New("the campaign has no master")
+}
+
 // CombatWithoutMap says whether "Iniciar combate" starts without a map by
 // default (RN-24, RN-25): the table's rule "combate com mapa". Package play asks
 // it, in the transaction that starts the combat (tx; nil: the pool), when the
