@@ -27,24 +27,41 @@ func TestARebukeIsUndoneInTwoSteps(t *testing.T) {
 		save  int32
 		fire  []int // the Goblin has 7 hit points
 		hit   func(*playv1.RollAttackRequest)
+		done  func(*testing.T, *armed) bool // what the answers did, or the row tests nothing
 	}{
-		{"a pact slot, the save failed", warlock, pactPayment, 1, []int{1, 1, 1}, d20(15)},
+		{"a pact slot, the save failed", warlock, pactPayment, 1, []int{1, 1, 1}, d20(15), nil},
 		{"the Infernal Legacy, the save made", func(t *testing.T) (*armed, *playv1.Encounter) {
 			t.Helper()
 			return reactorFight(t, tieflingFighter)
-		}, legacyPayment, 20, []int{1, 1, 1}, d20(15)},
+		}, legacyPayment, 20, []int{1, 1, 1}, d20(15), nil},
+		{"the aggressor concentrates and survives", func(t *testing.T) (*armed, *playv1.Encounter) {
+			t.Helper()
+			a, e := warlock(t)
+			a.concentrate(t, "Goblin", webSpell)
+			return a, e
+		}, pactPayment, 1, []int{1, 1, 1}, d20(15), func(t *testing.T, a *armed) bool {
+			t.Helper()
+			return a.windowOf(t, a.master, concentrationSaveKind) != nil
+		}},
 		{"the aggressor felled, its concentration ended", func(t *testing.T) (*armed, *playv1.Encounter) {
 			t.Helper()
 			a, e := warlock(t)
 			a.concentrate(t, "Goblin", webSpell)
 			return a, e
-		}, pactPayment, 1, []int{8, 9, 7}, d20(15)},
+		}, pactPayment, 1, []int{8, 9, 7}, d20(15), func(t *testing.T, a *armed) bool {
+			t.Helper()
+			return byLabel(t, a.get(t, a.master), "Goblin").GetDefeated() && a.concentrationAs(t, a.master, "Goblin") == ""
+		}},
 		{"the cast ended the caster's Invisibility", func(t *testing.T) (*armed, *playv1.Encounter) {
 			t.Helper()
 			a, e := warlock(t)
 			a.veilByHand(t, e, "Reator", "Brisa")
 			return a, e
-		}, pactPayment, 1, []int{1, 1, 1}, disadvantage(15)}, // the Goblin does not see Reator
+		}, pactPayment, 1, []int{1, 1, 1}, disadvantage(15), func(t *testing.T, a *armed) bool { // the Goblin does not see Reator
+			t.Helper()
+			a.wantVeil(t, "Reator", veilKey, false) // fails by itself
+			return true
+		}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -68,6 +85,9 @@ func TestARebukeIsUndoneInTwoSteps(t *testing.T) {
 				}
 			}
 			answer()
+			if tt.done != nil && !tt.done(t, a) {
+				t.Error("the answers did not do what the row is about")
+			}
 			a.undoLast(t, e)
 			same("the save taken back", atSave)
 			// Rolled again and taken back again, then the cast too.
@@ -104,6 +124,9 @@ func TestARebukeRolledAtOnceIsUndoneInOnePress(t *testing.T) {
 	for i := range 2 {
 		a.h.roller.queue(10, 5, 5, 5)
 		a.mustAnswer(t, a.master, e, window, useWith(legacyPayment))
+		if i == 1 { // the master applies the fire on Pipo, and takes that back by its own undo
+			a.applyAndUndoTheFire(t, e)
+		}
 		a.undoLast(t, e)
 		// A count given back stays as 0 on the combatant and on the NPC's own row, as an NPC's slot does (deltaNPCCastZero).
 		want := []string{
@@ -115,6 +138,38 @@ func TestARebukeRolledAtOnceIsUndoneInOnePress(t *testing.T) {
 			t.Errorf("answer %d taken back: the difference = %q, want %q", i+1, d, want)
 		}
 	}
+}
+
+// applyAndUndoTheFire applies the Rebuke's waiting damage on a player's character, and undoes that.
+func (a *armed) applyAndUndoTheFire(t *testing.T, e *playv1.Encounter) {
+	t.Helper()
+	var fire string
+	if err := a.h.pool.QueryRow(t.Context(), `SELECT id FROM pending_damages WHERE encounter_id = $1 AND attack_key = $2`, e.GetId(), spellHellishRebuke).Scan(&fire); err != nil {
+		t.Fatalf("find the fire: %v", err)
+	}
+	if _, err := a.settle(t, a.master, e, fire, true); err != nil {
+		t.Fatalf("ApplyPendingDamage() error = %v", err)
+	}
+	a.undoLast(t, e)
+}
+
+// The cast's event has no line while the save waits: its undo is offered on the newest line, after the cast and after
+// the save was taken back.
+func TestARebukeWaitingForItsSaveIsOfferedOnOneLineOfTheMastersLog(t *testing.T) {
+	t.Parallel()
+	a, e := rebukeCast(t)
+	offered := func(when string) {
+		t.Helper()
+		if got := offeredLines(t, a, a.master, e); len(got) != 1 {
+			t.Errorf("%s: lines offering the undo = %v, want one", when, got)
+		}
+	}
+	offered("after the cast")
+	window := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_HELLISH_REBUKE).GetId()
+	a.h.roller.queue(1, 1, 1)
+	a.mustAnswer(t, a.master, e, window, typedAnswer(1))
+	a.undoLast(t, e)
+	offered("the save taken back")
 }
 
 // Hit points changed since by something that left no event: the undo of the save is refused.

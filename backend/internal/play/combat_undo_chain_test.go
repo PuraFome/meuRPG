@@ -8,6 +8,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/infusion"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
 // These tests need no database: they freeze which events lastAction walks past
@@ -106,6 +107,12 @@ func TestLastActionChain(t *testing.T) {
 		{"a kind an undo cannot take back closes the chain", []chainRow{{id: "x", kind: eventTurnEnded, enc: enc}, under}, ""},
 		{"a save whose change passed the turn closes the chain", []chainRow{{id: "x", kind: eventConcentrationSaveRolled, enc: enc, ev: actionEvent{HPKept: true}}, {id: "t", kind: eventTurnEnded}, under}, ""},
 		{"a pass whose change passed the turn closes the chain", []chainRow{{id: "x", kind: eventReactionDeclined, enc: enc}, {id: "t", kind: eventTurnEnded}, under}, ""},
+		{"a used Hellish Rebuke is an action to undo", []chainRow{{id: "x", kind: eventReactionAnswered, enc: enc, ev: actionEvent{Reaction: &reactionEvent{Kind: string(reaction.HellishRebukeKind), Used: true}}}, under}, "x"},
+		{"a used Uncanny Dodge closes the chain", []chainRow{{id: "x", kind: eventReactionAnswered, enc: enc, ev: actionEvent{Reaction: &reactionEvent{Kind: string(reaction.UncannyDodgeKind), Used: true}}}, under}, ""},
+		{"a used Cutting Words closes the chain", []chainRow{{id: "x", kind: eventReactionAnswered, enc: enc, ev: actionEvent{Reaction: &reactionEvent{Kind: string(reaction.CuttingWords), Used: true}}}, under}, ""},
+		{"a used Counterspell closes the chain", []chainRow{{id: "x", kind: eventReactionAnswered, enc: enc, ev: actionEvent{Reaction: &reactionEvent{Kind: string(reaction.CounterspellKind), Used: true}}}, under}, ""},
+		{"a pass that lets a held action go on closes the chain", []chainRow{{id: "x", kind: eventReactionAnswered, enc: enc, ev: actionEvent{Reaction: &reactionEvent{Kind: string(reaction.CuttingWords)}}}, under}, ""},
+		{"a used answer whose change passed a held turn closes the chain", []chainRow{{id: "x", kind: eventReactionAnswered, enc: enc, ev: actionEvent{Reaction: &reactionEvent{Kind: string(reaction.HellishRebukeKind), Used: true}}}, {id: "t", kind: eventTurnEnded}, under}, ""},
 		{"a cover marked is passed over", []chainRow{{id: "x", kind: eventCoverSet, enc: enc}, under}, "act"},
 		{"a creature the master hid or showed is passed over", []chainRow{{id: "x", kind: eventCombatantHiddenSet, enc: enc}, under}, "act"},
 		{"a correction of the vitals is passed over", []chainRow{{id: "x", kind: eventCharacterVitalsAdjusted}, {id: "d", kind: eventDamageApplied, enc: enc, ev: actionEvent{HPKept: true}}}, "d"},

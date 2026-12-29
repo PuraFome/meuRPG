@@ -267,6 +267,62 @@ func passAndWantNoUndo(t *testing.T, a *armed, e *playv1.Encounter, u *user, kin
 	}
 }
 
+// A used Counterspell or Cutting Words lets a held action go on or stops it: nothing older is offered or taken back
+// through it.
+func TestAUseThatSettlesAHeldActionLeavesNothingToUndo(t *testing.T) {
+	t.Parallel()
+	for name, run := range map[string]func(*testing.T){
+		"Counterspell": func(t *testing.T) {
+			t.Helper()
+			a, e := mageFight(t)
+			a.pensantusTurn(t, e)
+			older := a.damageTheGoblin(t, e)
+			if _, err := a.castMissile(t, e); err != nil {
+				t.Fatalf("CastSpell() error = %v", err)
+			}
+			a.mustAnswer(t, a.master, e, a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_COUNTERSPELL).GetId(), useAnswer(3))
+			a.wantNoUndoOf(t, e, older)
+		},
+		"Cutting Words": func(t *testing.T) {
+			t.Helper()
+			a, e := reactorFight(t, loreBard)
+			older := a.damageTheGoblin(t, e)
+			a.mustAnswer(t, a.ana, e, bardWindow(t, a, e, 8).GetId(), func(r *playv1.AnswerReactionRequest) {
+				r.Answer, r.Roll = playv1.ReactionChoice_REACTION_CHOICE_USE, &playv1.AnswerReactionRequest_Typed{Typed: 5}
+			})
+			a.wantNoUndoOf(t, e, older)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			run(t)
+		})
+	}
+}
+
+// damageTheGoblin is a damage the master can undo, and returns its event.
+func (a *armed) damageTheGoblin(t *testing.T, e *playv1.Encounter) string {
+	t.Helper()
+	if _, err := a.adjustHP(t, e, "Goblin", damageHP(1)); err != nil {
+		t.Fatalf("AdjustCombatantHitPoints() error = %v", err)
+	}
+	id := a.log(t, a.master, e).GetUndoableEventId()
+	if id == "" {
+		t.Fatal("the damage cannot be undone, want it offered before the held action")
+	}
+	return id
+}
+
+func (a *armed) wantNoUndoOf(t *testing.T, e *playv1.Encounter, older string) {
+	t.Helper()
+	if id := a.log(t, a.master, e).GetUndoableEventId(); id != "" {
+		t.Errorf("the log offers the undo of %s after the use, want nothing", id)
+	}
+	if err := a.undo(t, a.master, e, older); err == nil {
+		t.Error("the damage before the held action was undone, want it refused")
+	}
+}
+
 // The same key twice on a pass answers the same and writes one event.
 func TestARetriedPassWritesOneEvent(t *testing.T) {
 	t.Parallel()
