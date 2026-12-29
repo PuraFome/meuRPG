@@ -386,6 +386,6 @@ describe('Ready (#582): the speed a readied move may have', () => {
   });
 
   it('derives nothing from the walking speed when the options carry no movement: the server refuses', () => {
-    expect(readySpeed(0, turn(null))).toEqual({ noSpeed: false, speedFt: 0 });
+    expect(readySpeed(0, turn(null))).toBe(0);
   });
 });
