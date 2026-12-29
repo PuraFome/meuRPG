@@ -170,6 +170,12 @@
               [selected]="layout().railTab()"
               (selectedChange)="layout().railTab.set($event)"
             >
+              <app-area-turn-notice
+                appRailTop
+                class="tri__area"
+                [lines]="r.notices.areaLines()"
+                (dismiss)="r.dismissArea()"
+              />
               <div appRailPanel="turn" class="tri__turn">
                 <app-combat-master-turn
                   [reads]="r"

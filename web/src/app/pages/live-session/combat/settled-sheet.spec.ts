@@ -647,7 +647,9 @@ describe('the sheet of a question, when another question comes', () => {
       const s = await open(HideSheet, shield(), {
         attemptId: 'hd1',
         combatantId: 'me',
-        economy: 'Ação',
+        economy: () => 'Ação',
+        option: () => undefined,
+        reading: () => '',
         contests: facts,
       });
       expect(state.questions.onScreen()).toBe(true);

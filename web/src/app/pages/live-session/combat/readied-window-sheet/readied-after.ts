@@ -26,7 +26,6 @@ import {
 import { heldOfferOf } from '../../../../core/held-rolls/held-roll-offer';
 import { ReleaseAsking } from '../../../../core/combat/release-question';
 import { ResourceClient } from '../../../../core/resources/resources-client';
-import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
 import type { SheetHandle } from '../../../../shared/sheet/sheet-host';
 import { watchGroupSum } from '../attack-sheet/group-sum-follow';
 import { givesReleaseWayToDie, givesWayWhenSettled } from '../settled-sheet';
@@ -34,6 +33,7 @@ import { waitingNow } from '../reaction-queue/master-release-reads';
 import type { ReadiedWindowSheetData } from './readied-window-data';
 import type { ReadiedWindowWait } from './readied-window-wait';
 import { ReleaseResult, type ReleaseRolled, stillToRoll } from './release-result';
+import { FightSheets } from '../../../../shared/sheet/fight-sheets';
 
 export type ReadiedStage = 'ask' | 'roll' | 'held' | 'question' | 'result';
 
@@ -75,7 +75,7 @@ export interface ReadiedSent {
  */
 export class ReadiedAfter {
   private readonly injector = inject(Injector);
-  private readonly animator = inject(RollAnimator);
+  private readonly animator = inject(FightSheets).rollDice();
 
   readonly question = new HeldRollController({
     send: (holdId, answer, key) =>

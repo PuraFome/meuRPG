@@ -29,6 +29,7 @@ import {
   helpedText,
   taskRow,
 } from '../../../../core/combat/help-view';
+import { TARGET_GONE, sheetFollow } from '../../../../core/combat/live-distances';
 import { npcActorName } from '../../../../core/combat/npc-actor';
 import { Segmented, type Segment } from '../../../../shared/segmented/segmented';
 import { AttackSteps } from '../attack-sheet/attack-steps';
@@ -48,8 +49,11 @@ export interface HelpSheetData {
   readonly master: boolean;
   /** The allies the player may help (the same side, standing). */
   readonly allies: readonly HelpAlly[];
-  /** The creatures the helper sees on the other side, with the distance the server worked out. */
-  readonly targets: readonly HelpTarget[];
+  /** The creatures the helper sees on the other side, with the distance the server worked out, as the options have them
+   * now. */
+  readonly targets: () => readonly HelpTarget[];
+  /** Why nothing is sent by those options now (they are being read again, or the turn passed), or `''`. */
+  readonly reading: () => string;
   readonly state: CombatState;
 }
 
@@ -128,6 +132,15 @@ export class HelpSheet {
   protected readonly targetId = signal<string | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
+  private readonly follow = sheetFollow(
+    this.busy,
+    this.data.reading,
+    () => this.stage() === 'done',
+  );
+  protected readonly reading = this.follow.reading;
+  private readonly offered = this.follow.keep(this.data.targets);
+  /** A pick went: from then on nobody is chosen for the person. */
+  private dropped = false;
   private readonly warning = inject(MasterWarning);
   private readonly keys = new ActionKey();
   private readonly frame = viewChild(SheetFrame);
@@ -150,7 +163,7 @@ export class HelpSheet {
   protected readonly targets = computed(() => {
     const ally = this.ally();
     return ally
-      ? this.data.targets.map((t) => ({
+      ? this.offered().map((t) => ({
           id: t.id,
           target: t,
           ...attackRow(ally, t, this.actor, this.data.master),
@@ -165,14 +178,16 @@ export class HelpSheet {
     () => HELP_TASKS.find((t) => t.key === this.taskKey()) ?? null,
   );
   protected readonly chosenTarget = computed(
-    () => this.data.targets.find((t) => t.id === this.targetId()) ?? null,
+    () => this.offered().find((t) => t.id === this.targetId()) ?? null,
   );
-  protected readonly ready = computed(() =>
-    this.kind() === 'check'
-      ? this.chosenTask() !== null
-      : this.data.master
-        ? this.chosenTarget() !== null
-        : this.chosenTarget()?.reachable === true,
+  protected readonly ready = computed(
+    () =>
+      !this.reading() &&
+      (this.kind() === 'check'
+        ? this.chosenTask() !== null
+        : this.data.master
+          ? this.chosenTarget() !== null
+          : this.chosenTarget()?.reachable === true),
   );
   protected readonly helped = computed(() => {
     const ally = this.ally();
@@ -197,6 +212,10 @@ export class HelpSheet {
       }
     });
     effect(() => this.done()?.nativeElement.focus());
+    this.follow.drop(this.targets, this.targetId, () => {
+      this.dropped = true;
+      this.error.set(TARGET_GONE);
+    });
   }
 
   protected setKind(kind: Kind): void {
@@ -216,8 +235,8 @@ export class HelpSheet {
     if (this.allyId() !== null) {
       this.stage.set('what');
       // The first target a help can reach starts chosen, as the board draws it.
-      const first = this.data.targets.find((t) => t.reachable);
-      if (this.kind() === 'attack' && first && this.targetId() === null) {
+      const first = this.offered().find((t) => t.reachable);
+      if (this.kind() === 'attack' && first && this.targetId() === null && !this.dropped) {
         this.targetId.set(first.id);
       }
     }
@@ -250,12 +269,14 @@ export class HelpSheet {
         this.keys.keyFor(input),
         (confirmedRules, key) => this.api.help({ ...input, confirmedRules }, key),
       );
+      this.follow.lost.set(false);
       if (res === RULE_CANCELLED) {
         return;
       }
       this.data.state.apply(res.encounter);
       this.stage.set('done');
     } catch (err) {
+      this.follow.failed(err);
       this.error.set(combatErrorMessage(err, 'ajudar'));
     } finally {
       this.busy.set(false);

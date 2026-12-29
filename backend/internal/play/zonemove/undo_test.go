@@ -21,7 +21,7 @@ func TestChangedKeepsOnlyWhatTheMoveChanged(t *testing.T) {
 		{ID: "ogre", HP: new(49), Conditions: []string{"prone"}},
 	}
 	want := &Undo[int]{
-		Place: place, HP: map[string]int{"ogre": 59}, Conditions: map[string][]string{"goblin": {}},
+		Place: place, HP: map[string]int{"ogre": 59}, Left: map[string]int{"ogre": 49}, Conditions: map[string][]string{"goblin": {}},
 		Economy: map[string]Economy{"druid": {Bonus: true}},
 	}
 	if got := Changed(place, before, after, func(a, b int) bool { return a == b }); !reflect.DeepEqual(got, want) {

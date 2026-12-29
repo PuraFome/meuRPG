@@ -55,7 +55,7 @@ func TestLastActionSkipsWhatAnUndoTookBack(t *testing.T) {
 		{"two undos back", [][3]string{{"u2", eventActionUndone, "b"}, {"u1", eventActionUndone, "c"}, {"c", eventDamageRolled}, {"b", eventAttackRolled}, {"a", eventActionTaken}}, "a"},
 		{"everything undone", [][3]string{{"u", eventActionUndone, "b"}, {"b", eventAttackRolled}}, ""},
 		{"a turn passed after it", [][3]string{{"t", eventTurnEnded}, {"b", eventAttackRolled}}, ""},
-		{"a correction of the vitals after it", [][3]string{{"v", eventCharacterVitalsAdjusted}, {"b", eventDamageApplied}}, ""},
+		{"a correction of the vitals after it", [][3]string{{"v", eventCharacterVitalsAdjusted}, {"b", eventDamageApplied}}, "b"},
 		{"nothing at all", nil, ""},
 	}
 	for _, tt := range tests {

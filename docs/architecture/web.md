@@ -101,7 +101,7 @@ One Connect transport (`web/src/app/core/connect/transport.ts`) serves every gen
 - **`sessionEndedInterceptor`** reacts to `unauthenticated` ([below](#session-state)).
 
 Connect errors become Portuguese messages through a `Code → text` map (`core/connect/connect-errors.ts`).
-`unauthenticated` reads "Sua sessão acabou. Entre de novo para continuar." unless the screen has its own wording, never the "server unavailable" text, which no retry fixes.
+`unauthenticated` reads "Você saiu da conta. Entre de novo para continuar." (`SESSION_ENDED`, the one sentence for a lost sign-in), never the "server unavailable" text, which no retry fixes.
 `unknown`, which the server answers when a commit is ambiguous, reads "Não deu para confirmar se a alteração foi salva. Confira na tela antes de tentar de novo."
 `AcceptInvite`'s `failed_precondition` carries the `InviteUnusable` detail, which `core/campaigns/invite-errors.ts` reads to say why (expired, revoked, used up).
 `core/characters/character-errors.ts` gives every `CharacterBlockedReason` a sentence of its own, and `character-blocked-reasons.spec.ts` walks the generated enum so a reason added to `characters.proto` fails the spec until its sentence exists.
@@ -117,10 +117,17 @@ A campaign the user is not a member of and one that does not exist arrive as the
 | `unknown` | `GetMe` has not returned yet. |
 | `signed-out` | `GetMe` answered `unauthenticated`: at startup, or after another call did (signed out in another tab, "Sair dos outros dispositivos", expiry). |
 | `signed-in` | `GetMe` answered with the user and `sessionExpiresAt`. |
-| `unavailable` | Any other Connect code, or a network failure. It never becomes `signed-out`: a server or database down must not look like a signed-out user. |
+| `unavailable` | Any other Connect code, or a network failure. It never becomes `signed-out`: a server or database down must not look like a signed-out user. A state already `signed-out` stays so. |
 
 - **A session that ends under an open tab** is learned from any unary call: `sessionEndedInterceptor` answers `unauthenticated` from any call except `GetMe` and `SignOut` (the reader itself, which would loop) by asking `AuthService.refresh()` to read `GetMe` again; calls arriving meanwhile share it.
   The account menu then shows "Entrar", the open-sessions poll stops and guarded routes send to sign-in on the next navigation.
+- **The live session page does not leave for the sign-in in the middle of a game**, the master's or a player's.
+  It reads `AuthService.state` and shows `SignedOutNotice`: the sentence once, with "Entrar", which signs in and returns to the same address.
+  The page's unary reads go through `sessionEndedInterceptor`, and the stream's error does not reach it.
+  The page does not wait for the `GetMe` that follows: the stream and the snapshot read call `AuthService.noteSignedOut` (`signedOut` in `live-session-deps.ts`), and a page still loading goes to sign in.
+  The composer's whole form, the text with its voice, readers and picture, is one value in memory (`ConversationState.form`).
+  A conversation line refused for the sign-in goes back with that form to a composer nobody changed since and with no dialog open; else it stays as not sent.
+  The notice says that the typed line is lost with the sign-in only while there is one.
 - **Signing in** is always a full-page navigation to `/auth/login?return_to=<path>`, never an Angular route (`AuthService.signIn`): the server drives the OIDC flow ([Identity](identity.md)).
   `signIn` drops the fragment, which may hold a secret (`/invite#t=...`), and accepts only a path of this site.
 - **`authGuard`** protects the routes that need a session: `signed-in` passes; `signed-out` goes to sign-in with `return_to`; `unavailable` redirects to the "server unavailable" page with the path in `return_to`, so "Tentar de novo" returns to it; `unknown` waits for the first resolved state.

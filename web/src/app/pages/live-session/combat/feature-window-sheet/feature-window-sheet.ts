@@ -9,6 +9,8 @@ import {
   inject,
   Injector,
   signal,
+  untracked,
+  viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -81,6 +83,7 @@ export interface FeatureWindowSheetData {
       [title]="view.title"
       [subtitle]="view.subtitle"
       [phone]="inSheet"
+      [height]="height"
       [closable]="false"
       [focusableBody]="true"
     >
@@ -179,6 +182,8 @@ export class FeatureWindowSheet {
   protected readonly sheet = injectSheet<FeatureWindowSheetData, void>();
   protected readonly data = this.sheet.data;
   protected readonly inSheet = this.sheet.inSheet;
+  /** The dialog is centred, so it opens at its full height: the answers stay put when the list comes. The phone's sheet hangs from the bottom. */
+  protected readonly height = this.inSheet ? '' : 'min(640px, calc(92dvh - 48px))';
 
   protected readonly view = featureWindowView(this.data.window, this.data.round);
   private readonly actorId = this.data.window.trigger?.actorId ?? '';
@@ -232,6 +237,13 @@ export class FeatureWindowSheet {
   protected readonly lockWhileBusy = effect(() => this.sheet.lock(this.busy()));
   protected readonly error = signal<{ readonly lead: string; readonly rest: string } | null>(null);
   private readonly key = new ActionKey();
+  private readonly frame = viewChild.required(SheetFrame);
+  /** A refusal is written at the top of the body, which a long list may have scrolled away. */
+  protected readonly showRefusal = effect(() => {
+    if (this.error()) {
+      untracked(() => queueMicrotask(() => this.frame().scrollToTop()));
+    }
+  });
 
   /** The server passes the window 30 s after its turn: the server's start, counted on the monotonic clock. */
   private readonly mono = signal(performance.now());

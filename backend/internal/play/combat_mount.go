@@ -348,12 +348,5 @@ func (u *undoer) rideBack(ctx context.Context, ev actionEvent, on *string) error
 			return err
 		}
 	}
-	zs, err := listZones(ctx, u.c)
-	if err != nil {
-		return err
-	}
-	if err := u.s.followCaster(ctx, u.c, zs, who.ID, "", u.c.enc.Round, followResize); err != nil { // the rider's area, back with it
-		return err
-	}
 	return u.joinBack(ctx, ev.Join)
 }

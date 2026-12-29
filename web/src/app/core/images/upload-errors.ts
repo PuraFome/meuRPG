@@ -1,4 +1,5 @@
 import type { GalleryUsage } from '../../../gen/meurpg/maps/v1/gallery_pb';
+import { SESSION_ENDED } from '../connect/connect-errors';
 import { formatBytes } from './image-format';
 
 /** What the file picker offers, and the only types the server accepts
@@ -116,7 +117,7 @@ const FAILURE_TEXT: Readonly<Record<UploadFailureKind, (limits: Limits) => strin
     `A galeria está cheia: ${limits.maxImages} imagens ou ${formatBytes(limits.maxBytes)}.`,
   RATE_LIMITED: () => 'Muitos envios em pouco tempo. Espere alguns segundos e tente de novo.',
   NETWORK: () => 'A conexão caiu durante o envio. Tente de novo.',
-  UNAUTHENTICATED: () => 'Sua sessão terminou. Entre de novo e envie outra vez.',
+  UNAUTHENTICATED: () => SESSION_ENDED,
   PERMISSION_DENIED: () => 'Só o mestre da campanha pode enviar imagens.',
   NOT_FOUND: () => 'Essa campanha não existe, ou você não é membro dela.',
   UNAVAILABLE: () => 'O servidor não está recebendo imagens agora. Tente de novo em instantes.',

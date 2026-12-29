@@ -11,9 +11,8 @@ import {
   viewChild,
   viewChildren,
 } from '@angular/core';
-import { MatBottomSheet } from '@angular/material/bottom-sheet';
+import { FightSheets } from '../../../../shared/sheet/fight-sheets';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
@@ -51,7 +50,6 @@ import { HeldFollow } from '../../../../core/held-rolls/held-follow';
 import { heldOfferOf } from '../../../../core/held-rolls/held-roll-offer';
 import { HeldRollPrompt } from '../../../../shared/held-roll-prompt/held-roll-prompt';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
-import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
@@ -87,6 +85,7 @@ import { CastQuestions } from './cast-questions';
 import { CastRays } from './cast-rays';
 import { CastFoot } from './cast-foot';
 import { CastRayView } from './cast-ray-view';
+import { CastReading } from './cast-reading';
 import { RayCountLine } from './ray-count-line';
 import { CastResult, CastSlots } from './cast-result';
 import type { CastSheetData } from './cast-sheet-types';
@@ -113,9 +112,9 @@ export type { CastMapData, CastRelease, CastSheetData } from './cast-sheet-types
  * target). The result lists each target (the roll, the save, the dice) and the
  * damage still to roll comes right under it, in the same two ways of rolling as
  * an attack's. The slot count, the Escudo that lost its slot, the concentration
- * and "Sua ação foi usada" close it. The keys (one for the cast, one for each
- * damage) are made once, so a tap repeated after a lost answer never casts
- * twice. Focus: the title opens first; after the result it goes to "Voltar à
+ * and "Sua ação foi usada" close it. The cast's key follows the request (and
+ * each damage has its own), so the same request sent again after a lost answer
+ * is the same cast. Focus: the title opens first; after the result it goes to "Voltar à
  * sua vez".
  */
 @Component({
@@ -169,10 +168,10 @@ export class CastSheet {
   private readonly destroyRef = inject(DestroyRef);
   /** Read when the player answers about the die: a sheet that never asks does not build the client. */
   private readonly lazyInjector = inject(Injector);
-  private readonly animator = inject(RollAnimator);
+  private readonly animator = inject(FightSheets).rollDice();
   private readonly catalog = inject(SpellCatalog);
-  private readonly dialog = inject(MatDialog);
-  private readonly bottomSheet = inject(MatBottomSheet);
+  private readonly dialog = inject(FightSheets).dialog;
+  private readonly bottomSheet = inject(FightSheets).bottomSheet;
   private readonly sheet = injectSheet<CastSheetData, boolean>();
   protected readonly data = this.sheet.data;
   protected readonly inSheet = this.sheet.inSheet;
@@ -229,22 +228,15 @@ export class CastSheet {
   protected readonly caster = casterView(this.data);
   protected readonly ar = new CastArea(this.s, this.api);
   private readonly pickers = viewChildren(RollPicker);
-  private readonly hooks = {
-    changed: () => {
-      this.caller.newCast();
-      for (const picker of this.pickers()) {
-        picker.clear();
-      }
-    },
-    newCast: () => this.caller.newCast(),
+  private readonly clearTyped = () => {
+    for (const picker of this.pickers()) {
+      picker.clear();
+    }
   };
-  protected readonly ch = new CastChoices(this.s, this.ar, this.hooks, this.canTypeDamage);
-  protected readonly ft = new CastFoot(
-    this.s,
-    this.ch,
-    this.ar,
-    () => this.gone() || this.waiting.wait.held(),
-  );
+  protected readonly ch = new CastChoices(this.s, this.ar, this.clearTyped, this.canTypeDamage);
+  /** The window of a release went away, or the cast waits for somebody's answer. */
+  private readonly stopped = (): boolean => !!this.gone() || this.waiting.wait.held();
+  protected readonly ft = new CastFoot(this.s, this.ch, this.ar, this.stopped);
   /** The master's Inspiração (RN-43): one spell attack at one target, by a player's character; the master's own cast reads
    * "O mestre agindo por …". */
   protected readonly fav: FavorSpend = new FavorSpend({
@@ -258,12 +250,14 @@ export class CastSheet {
     byMaster: () => !!this.data.master,
     circumstances: (): FavorCircumstances =>
       circumstancesOfSources(this.md.suggested(), this.md.sources()),
-    changed: () => this.hooks.newCast(),
+    sent: () => this.s.sent(),
   });
-  protected readonly md: CastMode = new CastMode(this.s, this.ch, this.hooks, this.fav);
+  protected readonly md: CastMode = new CastMode(this.s, this.ch, this.fav);
   protected readonly rv = new CastRayView(this.s, this.ch, this.md, this.canApp);
   /** The targets' duplicates (Reflexos): the notices, and the d20 typed for a single spell attack. */
   protected readonly dups = new CastDuplicates(this.s, this.ch, () => this.md, this.canApp);
+  /** Why the attack roll is off, the options being read again among it. */
+  protected readonly opts = new CastReading(this.data, this.ch, this.dups, this.s, this.stopped);
   /** The cast of a spell attack held for a question (Lucky's, then the Bardic Inspiration die's): the sheet asks it before
    * the result is told (`CastQuestions`). */
   protected readonly questions = new CastQuestions({

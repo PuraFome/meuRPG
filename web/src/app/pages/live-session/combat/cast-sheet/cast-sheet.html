@@ -1,4 +1,4 @@
-<app-sheet-frame [title]="heading()" [subtitle]="tx.subtitle()" [subtitleLead]="headLead()" [leadMark]="!!release" [icon]="headIcon()" [phone]="inSheet" [closable]="!release" (closed)="close()">
+<app-sheet-frame [title]="heading()" [subtitle]="tx.subtitle()" [reading]="opts.reading()" readingId="cast-reading" [subtitleLead]="headLead()" [leadMark]="!!release" [icon]="headIcon()" [phone]="inSheet" [closable]="!release" (closed)="close()">
   @if (!s.done() && !gone()) {
     <app-spell-help head-action [name]="data.name" (press)="describe()" />
   }
@@ -329,14 +329,15 @@
           [canApp]="canApp"
           [preferApp]="preferApp"
           [rays]="dups.rays()"
-          [describedBy]="dups.noteIds()"
+          [describedBy]="opts.describedBy()"
           [total]="ch.rayCount()"
           [modifier]="data.attackBonus"
           [dice]="md.rayDice()"
           [spellName]="data.name"
           [appLabel]="rv.appLabel(castText())"
           [blocked]="rv.blocked()"
-          [notReady]="!ch.ready()"
+          [offBy]="opts.offBy()"
+          [notReady]="opts.raysNotReady()"
           [busy]="s.busy()"
           [refused]="rv.dice.ask()"
           [(typing)]="s.typing"
@@ -355,8 +356,8 @@
           appLabel="Conjurar e rolar no app"
           [hint]="'Role os dois d20 e digite os dois números, na ordem em que saíram (1 a 20 cada). Conta o ' + (md.combine() === 'lower' ? 'menor' : 'maior') + '.'"
           [busy]="s.busy() || !ch.ready()"
-          [blocked]="ch.refused()"
-          [describedBy]="(dups.noteIds() + ' ' + ch.beyondLineId()).trim()"
+          [blocked]="opts.blocked()"
+          [describedBy]="opts.describedBy()"
           [(typing)]="s.typing"
           [waiting]="dups.state.waits()"
           [leadIn]="dups.state.leadIn()"
@@ -374,8 +375,8 @@
           totalNote="Total do ataque"
           [modifier]="data.attackBonus"
           [busy]="s.busy() || !ch.ready()"
-          [blocked]="ch.refused()"
-          [describedBy]="(dups.noteIds() + ' ' + ch.beyondLineId()).trim()"
+          [blocked]="opts.blocked()"
+          [describedBy]="opts.describedBy()"
           [appLabel]="ch.metaCost() > 0 ? castText() : 'Conjurar e rolar no app'"
           [sticky]="true"
           [(typing)]="s.typing"

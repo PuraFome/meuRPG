@@ -14,6 +14,7 @@ export type CombatMasterNpcReads = Pick<
   | 'contest'
   | 'laptop'
   | 'npcCardOn'
+  | 'turn'
   | 'offers'
   | 'options'
   | 'rage'
@@ -47,11 +48,11 @@ export class CombatMasterNpc {
 
   /** "Ajudar" and "Esconder-se" of the card: the players' sheets, with the NPC (`id`) as the actor. */
   protected standardSheet(key: string, id: string): void {
-    const { contest, options } = this.reads();
+    const { contest } = this.reads();
     if (key === 'standard:help') {
-      contest.openHelpFor(id, options());
+      contest.openHelpFor(id, false);
     } else {
-      contest.openHideFor(id, key, options());
+      contest.openHideFor(id, key, false);
     }
   }
 }

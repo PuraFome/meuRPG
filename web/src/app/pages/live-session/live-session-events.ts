@@ -5,7 +5,7 @@ import { LiveStream, type LiveStreamHandlers } from '../../core/play/live-stream
 import type { ShownImageVm } from '../../core/play/live-session.types';
 import { applyVitals } from '../../core/play/vitals';
 import type { LiveSessionLoader } from './live-session-loader';
-import type { LiveSessionParts, LiveSessionServices } from './live-session-deps';
+import { type LiveSessionParts, type LiveSessionServices, signedOut } from './live-session-deps';
 import type { LiveSessionState } from './live-session-state';
 import type { LiveSessionView } from './live-session-view';
 import { changeVitals, readSavesAgain } from './zero-hit-points';
@@ -130,7 +130,7 @@ export class LiveSessionEvents {
       onEnded: () => loader.ended(),
       onFatal: (kind) => {
         if (kind === 'signed-out') {
-          services.auth.signIn(services.router.url);
+          signedOut(services, state.phase());
         } else {
           state.phase.set('no-access');
         }

@@ -131,15 +131,12 @@ func TestTheUndoOfACastWithoutAMapTakesTheZoneAway(t *testing.T) {
 			c := guardiansCave(t)
 			c.theatreZoneFight(t)
 			u, caster, slot := c.caio, "Toren", int32(3)
-			var left undoDelta
 			if spell == greaseKey {
 				c.passTo(t, c.get(t, c.master), "Pensantus")
 				u, caster, slot = c.ana, "Pensantus", 1
-				// The save the cast asked keeps its line, as a Wall of Fire's does.
-				left = deltaOf("+", "ana bia caio master", "", `log R1 EFFECT id=# Pensantus>Ogro key=spell:grease effect=COMBAT_LOG_EFFECT_CHANGE_SAVE_FAILED/zone_cast`)
 			}
 			w := newUndoWatch(t, c.armed)
-			w.run(t, name, left, func() {
+			w.run(t, name, nil, func() {
 				c.castListed(t, u, caster, spell, slot, "Ogro")
 				c.oneZone(t, c.master, spell)
 			})

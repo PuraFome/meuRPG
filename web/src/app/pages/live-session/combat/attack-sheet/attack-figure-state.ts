@@ -25,7 +25,7 @@ export class SheetFigure {
     if (meleeReaction(this.s)) {
       return false;
     }
-    const target = this.s.data.targets.find((t) => t.combatantId === this.s.targetId());
+    const target = this.s.far().targets.find((t) => t.combatantId === this.s.targetId());
     return !!target && withDistance(target, this.distance()).thrownFigure;
   });
   /** The attack with the dice of the figure chosen for it. */

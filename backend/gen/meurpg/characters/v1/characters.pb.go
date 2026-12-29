@@ -538,6 +538,9 @@ const (
 	CharacterBlockedReason_CHARACTER_BLOCKED_REASON_PREPARE_NEEDS_LONG_REST CharacterBlockedReason = 31
 	// The owner's SetPreparedSpells while the character is in a combat that has not ended.
 	CharacterBlockedReason_CHARACTER_BLOCKED_REASON_PREPARE_IN_COMBAT CharacterBlockedReason = 32
+	// A summon that would leave the character with more live creatures of the same
+	// option than its max_live. They are dismissed on the character's sheet.
+	CharacterBlockedReason_CHARACTER_BLOCKED_REASON_SUMMON_LIVE_LIMIT CharacterBlockedReason = 33
 )
 
 // Enum value maps for CharacterBlockedReason.
@@ -576,6 +579,7 @@ var (
 		30: "CHARACTER_BLOCKED_REASON_ITEM_NO_CHARGES",
 		31: "CHARACTER_BLOCKED_REASON_PREPARE_NEEDS_LONG_REST",
 		32: "CHARACTER_BLOCKED_REASON_PREPARE_IN_COMBAT",
+		33: "CHARACTER_BLOCKED_REASON_SUMMON_LIVE_LIMIT",
 	}
 	CharacterBlockedReason_value = map[string]int32{
 		"CHARACTER_BLOCKED_REASON_UNSPECIFIED":             0,
@@ -611,6 +615,7 @@ var (
 		"CHARACTER_BLOCKED_REASON_ITEM_NO_CHARGES":         30,
 		"CHARACTER_BLOCKED_REASON_PREPARE_NEEDS_LONG_REST": 31,
 		"CHARACTER_BLOCKED_REASON_PREPARE_IN_COMBAT":       32,
+		"CHARACTER_BLOCKED_REASON_SUMMON_LIVE_LIMIT":       33,
 	}
 )
 
@@ -5628,7 +5633,11 @@ func (x *BasicSheet) GetCombatOnly() bool {
 
 // BasicAttack is one attack of a basic sheet, with real dice: the d20 plus
 // attack_bonus against the target's armor class, then, on a hit,
-// damage_dice_count d damage_dice_sides plus damage_bonus.
+// damage_dice_count d damage_dice_sides plus damage_bonus. Its reach or range
+// is range_ft and long_range_ft: with no long range, up to 10 ft is a melee
+// attack with that reach (0 is 5 ft); otherwise it is a ranged attack. A sheet
+// made from a creature also follows the creature's stat block for the attack of
+// the same name.
 type BasicAttack struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// What the attack is called, such as "Cimitarra": 1 to 40 characters,
@@ -5644,9 +5653,14 @@ type BasicAttack struct {
 	DamageBonus int32 `protobuf:"varint,5,opt,name=damage_bonus,json=damageBonus,proto3" json:"damage_bonus,omitempty"`
 	// The kind of damage. Required: not DAMAGE_TYPE_UNSPECIFIED.
 	DamageType DamageType `protobuf:"varint,6,opt,name=damage_type,json=damageType,proto3,enum=meurpg.characters.v1.DamageType" json:"damage_type,omitempty"`
-	// The reach or range in feet: 0 to 600. 0 is a melee attack with the
-	// normal reach of 5 ft (1.5 m). The app does not edit it yet.
-	RangeFt       int32 `protobuf:"varint,7,opt,name=range_ft,json=rangeFt,proto3" json:"range_ft,omitempty"`
+	// The reach or the normal range in feet: 0 to 600. 0 is a melee attack with
+	// the normal reach of 5 ft (1.5 m). Up to 10 ft with no long_range_ft it is a
+	// melee attack with that reach; else it is the range of a ranged attack.
+	RangeFt int32 `protobuf:"varint,7,opt,name=range_ft,json=rangeFt,proto3" json:"range_ft,omitempty"`
+	// The long range in feet of a ranged attack, 0 for none: range_ft must then
+	// be over 5, and this at least range_ft and at most 600. Past range_ft and up
+	// to here the attack has disadvantage.
+	LongRangeFt   int32 `protobuf:"varint,8,opt,name=long_range_ft,json=longRangeFt,proto3" json:"long_range_ft,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5726,6 +5740,13 @@ func (x *BasicAttack) GetDamageType() DamageType {
 func (x *BasicAttack) GetRangeFt() int32 {
 	if x != nil {
 		return x.RangeFt
+	}
+	return 0
+}
+
+func (x *BasicAttack) GetLongRangeFt() int32 {
+	if x != nil {
+		return x.LongRangeFt
 	}
 	return 0
 }
@@ -15901,7 +15922,7 @@ const file_meurpg_characters_v1_characters_proto_rawDesc = "" +
 	"monsterKey\x12E\n" +
 	"\x0eability_scores\x18\x0e \x01(\v2\x1e.meurpg.rules.v1.AbilityScoresR\rabilityScores\x12\x1f\n" +
 	"\vcombat_only\x18\x0f \x01(\bR\n" +
-	"combatOnly\"\x9d\x02\n" +
+	"combatOnly\"\xc1\x02\n" +
 	"\vBasicAttack\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
 	"\fattack_bonus\x18\x02 \x01(\x05R\vattackBonus\x12*\n" +
@@ -15910,7 +15931,8 @@ const file_meurpg_characters_v1_characters_proto_rawDesc = "" +
 	"\fdamage_bonus\x18\x05 \x01(\x05R\vdamageBonus\x12A\n" +
 	"\vdamage_type\x18\x06 \x01(\x0e2 .meurpg.characters.v1.DamageTypeR\n" +
 	"damageType\x12\x19\n" +
-	"\brange_ft\x18\a \x01(\x05R\arangeFt\"\xd5\x01\n" +
+	"\brange_ft\x18\a \x01(\x05R\arangeFt\x12\"\n" +
+	"\rlong_range_ft\x18\b \x01(\x05R\vlongRangeFt\"\xd5\x01\n" +
 	"\x0eCharacterStory\x12C\n" +
 	"\vpersonality\x18\x01 \x01(\v2!.meurpg.characters.v1.PersonalityR\vpersonality\x12@\n" +
 	"\n" +
@@ -16728,7 +16750,7 @@ const file_meurpg_characters_v1_characters_proto_rawDesc = "" +
 	"\x10CLAIM_STATE_SENT\x10\x02\x12\x17\n" +
 	"\x13CLAIM_STATE_EXPIRED\x10\x03\x12\x17\n" +
 	"\x13CLAIM_STATE_REVOKED\x10\x04\x12\x14\n" +
-	"\x10CLAIM_STATE_USED\x10\x05*\xae\f\n" +
+	"\x10CLAIM_STATE_USED\x10\x05*\xde\f\n" +
 	"\x16CharacterBlockedReason\x12(\n" +
 	"$CHARACTER_BLOCKED_REASON_UNSPECIFIED\x10\x00\x12)\n" +
 	"%CHARACTER_BLOCKED_REASON_SHEET_LOCKED\x10\x01\x12+\n" +
@@ -16763,7 +16785,8 @@ const file_meurpg_characters_v1_characters_proto_rawDesc = "" +
 	"'CHARACTER_BLOCKED_REASON_ITEM_DESTROYED\x10\x1d\x12,\n" +
 	"(CHARACTER_BLOCKED_REASON_ITEM_NO_CHARGES\x10\x1e\x124\n" +
 	"0CHARACTER_BLOCKED_REASON_PREPARE_NEEDS_LONG_REST\x10\x1f\x12.\n" +
-	"*CHARACTER_BLOCKED_REASON_PREPARE_IN_COMBAT\x10 *r\n" +
+	"*CHARACTER_BLOCKED_REASON_PREPARE_IN_COMBAT\x10 \x12.\n" +
+	"*CHARACTER_BLOCKED_REASON_SUMMON_LIVE_LIMIT\x10!*r\n" +
 	"\x10InfusionItemKind\x12\"\n" +
 	"\x1eINFUSION_ITEM_KIND_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17INFUSION_ITEM_KIND_GEAR\x10\x01\x12\x1d\n" +

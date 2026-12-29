@@ -23,7 +23,7 @@ describe('combat errors', () => {
     expect(message).not.toContain('Flyby');
   });
 
-  it('says an undo was refused because hit points changed, names who, and says nothing was undone', () => {
+  it('says an undo was refused because something changed, names who, and says nothing was undone', () => {
     const blocked = {
       reason: EncounterBlockedReason.UNDO_TARGET_CHANGED,
       combatantIds: ['a', 'b'],
@@ -33,7 +33,7 @@ describe('combat errors', () => {
       ['b', 'Goblin 2'],
     ]);
     expect(undoChangedText(blocked, (id) => names.get(id))).toMatch(
-      /Toren, Goblin 2 mudaram.*Nada foi desfeito/,
+      /algo mudou em Toren, Goblin 2 depois.*Nada foi desfeito/,
     );
     // Without a name on screen the general sentence stands.
     expect(undoChangedText(blocked, () => undefined)).toMatch(/Nada foi desfeito/);

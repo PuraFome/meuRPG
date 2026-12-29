@@ -35,7 +35,7 @@ import { LeaveDialog } from '../leave-question/leave-dialog';
 import { asksInSheet } from '../leave-question/sheet-leave';
 import { newKey } from '../../core/connect/idempotency';
 import { CreaturesClient } from '../../core/creatures/creatures-client';
-import { creatureErrorMessage } from '../../core/creatures/creature-errors';
+import { characterRefused, creatureErrorMessage } from '../../core/creatures/creature-errors';
 import { CREATURE_NAME_MAX, nameCounter } from '../../core/creatures/creature-format';
 import { FIND_FAMILIAR, castVerb } from '../../core/creatures/summon-labels';
 import { SlotPicker } from '../slot-picker/slot-picker';
@@ -431,7 +431,7 @@ export class SummonSheet {
         return;
       }
       this.error.set(
-        this.combat
+        this.combat && !characterRefused(err)
           ? combatErrorMessage(err, 'conjurar a magia')
           : creatureErrorMessage(err, 'cast'),
       );

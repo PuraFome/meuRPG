@@ -418,7 +418,7 @@ func (s *Service) moveInTx(ctx context.Context, a *moveAttempt) (any, error) {
 	if err := s.zonesAfterMove(ctx, a); err != nil { // the areas spells keep on the map (zones_hooks.go)
 		return nil, err
 	}
-	return a.th.finish(ctx, a.c, a.made, a.cs, a.moved)
+	return a.th.finish(ctx, a.c, a.made)
 }
 
 // loadMover finds the combatant in the combat as the caller sees it, and what a

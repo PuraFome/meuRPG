@@ -40,7 +40,7 @@ A summon with its own initiative gives each creature its own `summon_group_id` a
 The turn mode is read from the spell's rule when it is cast and stays in each creature's group: editing the spell changes no creature already made.
 In a combat, a casting of more than one creature with its own initiative needs `roll_in_app`: one typed die is one face, and a typed face is refused with `SUMMON_NEEDS_INITIATIVE` before anything is spent.
 The `creature_summoned` event keeps the roll of the first creature only; each combatant keeps its own initiative.
-`max_live` refuses a casting that would leave more creatures of the spell than it allows (`CREATURE_LIMIT`).
+`max_live` refuses a casting that would leave more creatures of the spell than it allows (`SUMMON_LIVE_LIMIT`; the 40 creatures of a character are `CREATURE_LIMIT`).
 A summon that replaces its own dismisses the creatures of the old casting of the spell (reason `replaced`), in or out of a combat.
 In a combat their combatants leave the order and the map, the room for the new ones counts them as gone, and an undo of the new casting brings the old ones back and removes the new ones.
 The line of a dismissal carries the reason the creature was dismissed for.
@@ -330,8 +330,8 @@ The effect ends or the concentration is kept.
 The line has no roll, no count and no name for the trait.
 The event is the ordinary save event, with `resisted` and `resist_left`, neutral names that no player-visible payload carries.
 The hints are those of a save that passed, so the stream tells a player nothing more.
-The save events are not among the undoable kinds ([Undo](undo.md)), so the use stays spent.
-The one exception is the answer to a zone's catch at a cast: the undo of the cast gives its use back.
+The effect save is not among the undoable kinds ([Undo](undo.md)), so its use stays spent; the exception is the answer to a zone's catch at a cast or on entering, whose use the undo of the cast, or of the action that carried the creature in, gives back.
+The undo of a concentration save gives its use back.
 
 **A player's action that makes the creature save** (`combat_legendary_hold.go`).
 A spell with a saving throw, on one target or many (`CastSpell`), asks the master first when a creature with the trait and a use left that the caster's player sees is among its targets, whether its save passed or failed.
@@ -407,7 +407,8 @@ A creature without the trait, or with no use left, is rolled by the server at on
 A player who sees the creature reads the wait ("Esperando o mestre"), as for any saving throw ([Reactions](reactions.md), `tellsWait`), and, after, a save that passed or failed.
 That the creature is asked at all shows that it has the trait and a use left, as the wait of a cast does.
 The undo of a cast gives back the uses its zone's catches spent.
-The answers to a catch on entering, at a turn start or at a turn end cannot be undone, so their use stays spent.
+The answer to a catch on entering goes back with the action that carried the creature in, and the use comes back.
+The answers to a catch at a turn start or at a turn end cannot be undone, so their use stays spent.
 
 Only the saves of a player's spell and of a hit rider are held for the choice, and the master answers the save of a spell zone with the roll.
 Not offered, so a failed save stands there: a trap's save, the Wisdom save against Turn Undead, the Dexterity save against Hellish Rebuke and the Wisdom save of a goading maneuver.

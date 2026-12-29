@@ -2,7 +2,7 @@ import { type Signal, computed, effect, untracked } from '@angular/core';
 
 import type { AttackDistance } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { SpellRangeKind } from '../../../../../gen/meurpg/rules/v1/rules_pb';
-import { type DistanceList, followDistances } from '../../../../core/combat/live-distances';
+import { type DistanceList, followList } from '../../../../core/combat/live-distances';
 import { type DistanceRow, distanceLineId, distanceRow } from '../../../../core/combat/reach-mark';
 import type { CastState } from './cast-state';
 
@@ -55,13 +55,11 @@ export class CastDistances {
       readonly kind: () => string;
       /** The cast goes to this target. */
       readonly aimed: (id: string) => boolean;
-      /** A choice the cast rolls with changed under the person. */
-      readonly changed: () => void;
     },
   ) {
-    this.far = followDistances(
+    this.far = followList(
       { targets: s.data.targets?.targets ?? [], distances: s.data.targets?.distances ?? [] },
-      s.data.liveTargets,
+      () => (s.sent() || s.done() ? undefined : s.data.liveTargets?.()),
     );
     effect(() => {
       const rows = this.rows();
@@ -81,7 +79,7 @@ export class CastDistances {
     );
   }
 
-  /** The fight changed a choice under the person: another cast, and a pick whose entry went is forgotten. What is typed
+  /** The fight changed a choice under the person: a pick whose entry went is forgotten. What is typed
    * stays: a roll whose number of d20 changes is drawn by another picker. Once the cast is rolled, nothing changes. */
   private follow(rows: ReadonlyMap<string, DistanceRow>): void {
     if (this.s.done()) {
@@ -98,8 +96,5 @@ export class CastDistances {
         Object.entries(d).filter(([id, value]) => !gone.has(id) || rows.get(id)?.value === value),
       ),
     );
-    if (moved.some(([id]) => this.host.aimed(id))) {
-      this.host.changed();
-    }
   }
 }

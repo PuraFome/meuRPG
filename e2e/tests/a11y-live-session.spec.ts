@@ -2014,6 +2014,8 @@ async function scanGroupCheckScreens(browser: Browser, colorScheme: 'light' | 'd
     await combatRPC(m, 'BeginCombat', { campaignId, encounterId: enc.id });
     await expect(p.getByText(/Você está surpres[oa] neste turno/)).toBeVisible();
     await expectScreenPasses(p, `A surpresa do jogador ${where}`);
+    await expect(m.getByRole('button', { name: 'Agir por Vex' })).toBeDisabled();
+    await expectScreenPasses(m, `A vez de quem está surpreso, do mestre ${where}`);
   } finally {
     if (campaignId) {
       await endOpenSessionRPC(m, campaignId);
@@ -2323,6 +2325,13 @@ async function scanConversationScreens(browser: Browser, colorScheme: 'light' | 
     await expect(lineOf(p, npc)).toBeVisible();
     await expect(lineOf(p, whisper)).toContainText('Sussurro do mestre · só você lê');
     await expectScreenPasses(p, `Conversa, do jogador ${where}`);
+
+    // Signed out with a line typed: the sentence, "Entrar" and what signing in loses.
+    await messageBoxOf(p).fill('Eu abro a porta devagar.');
+    await p.context().clearCookies();
+    await p.getByRole('button', { name: 'Enviar', exact: true }).click();
+    await expect(p.getByText('Você saiu da conta. Entre de novo para continuar.').first()).toBeVisible();
+    await expectScreenPasses(p, `Conversa, de quem saiu da conta ${where}`);
   } finally {
     await table.close();
   }

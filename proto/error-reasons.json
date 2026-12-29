@@ -40,7 +40,8 @@
             "ITEM_DESTROYED",
             "ITEM_NO_CHARGES",
             "PREPARE_NEEDS_LONG_REST",
-            "PREPARE_IN_COMBAT"
+            "PREPARE_IN_COMBAT",
+            "SUMMON_LIVE_LIMIT"
           ],
           "unsent": []
         }

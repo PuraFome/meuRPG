@@ -58,7 +58,7 @@ function open(attack: Attack, over: Partial<AttackSheetData> = {}, mode = Encoun
     attackerId: 'w',
     round: 1,
     attack,
-    targets: [],
+    targets: [{ combatantId: 't', label: 'Vex' }],
     diceMode: DiceMode.PLAYERS_CHOOSE,
     preference: DicePreference.APP,
     state,

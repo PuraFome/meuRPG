@@ -107,11 +107,12 @@ export class AuthService {
       // (e.g. fetch rejecting before it reaches the server) should land on
       // `unavailable` too, not on some third, unhandled bucket.
       const connectErr = ConnectError.from(err, Code.Unavailable);
-      this.stateSignal.set(
-        connectErr.code === Code.Unauthenticated
-          ? { status: 'signed-out' }
-          : { status: 'unavailable' },
-      );
+      if (connectErr.code === Code.Unauthenticated) {
+        this.stateSignal.set({ status: 'signed-out' });
+      } else if (this.stateSignal().status !== 'signed-out') {
+        // What is known stays: only a read that says who is signed in takes `signed-out` away.
+        this.stateSignal.set({ status: 'unavailable' });
+      }
     }
   }
 
@@ -152,6 +153,11 @@ export class AuthService {
   async signOutOtherSessions(): Promise<number> {
     const res = await this.client.signOutOtherSessions({});
     return res.endedCount;
+  }
+
+  /** The server answered that the sign-in is gone, on a way `refresh` does not see: the live stream. */
+  noteSignedOut(): void {
+    this.stateSignal.set({ status: 'signed-out' });
   }
 
   /**

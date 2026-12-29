@@ -158,7 +158,7 @@ func rerollUse(r *luckyReroll) *damageRerollUse {
 	return &damageRerollUse{Resource: r.Resource, Cost: r.Cost}
 }
 
-// rollUsesBack gives back the uses the d20 of an attack spent: Stroke of Luck's, a maneuver die's and a reroll rule's.
+// rollUsesBack gives back the uses the d20 of an attack or a save spent: Stroke of Luck's, a maneuver die's and a reroll rule's.
 func (u *undoer) rollUsesBack(ctx context.Context, who playdb.Combatant, ev actionEvent) error {
 	if err := u.usesBack(ctx, who, ev); err != nil {
 		return err
@@ -166,7 +166,7 @@ func (u *undoer) rollUsesBack(ctx context.Context, who playdb.Combatant, ev acti
 	return u.d20RerollBack(ctx, who, ev)
 }
 
-// d20RerollBack gives back the uses a weapon attack or a cast spent on a d20 rolled again.
+// d20RerollBack gives back the uses a weapon attack, a cast or a save spent on a d20 rolled again.
 func (u *undoer) d20RerollBack(ctx context.Context, who playdb.Combatant, ev actionEvent) error {
 	if ev.D20Reroll == nil {
 		return nil

@@ -14,6 +14,8 @@ import type { CombatState } from '../../../../core/combat/combat-state';
 import { spendPlan } from '../../../../core/combat/theatre';
 import { ofThe } from '../../../../core/combat/move-plan';
 import type { JumpLimits } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import { SURPRISED_UNAVAILABLE } from '../../../../core/combat/surprise';
+import { MasterHides } from '../contest-master/master-hides';
 import { PHONE_QUERY, mediaQuery } from '../../../../shared/map-view/media-query';
 import { BesideNote } from './beside-note';
 import { SpendChoice } from './spend-choice';
@@ -37,18 +39,24 @@ let nextId = 0;
         <h3 class="move__title" id="ms-title">Movimento</h3>
         <span class="move__hint">Sem mapa: só o número</span>
       </div>
-      <span class="bar" role="img" [attr.aria-label]="'Restam ' + plan().left + ' de ' + plan().total">
-        <span class="bar__fill" [style.width.%]="plan().leftPercent"></span>
-      </span>
+      @if (!surprised()) {
+        <span class="bar" role="img" [attr.aria-label]="'Restam ' + plan().left + ' de ' + plan().total">
+          <span class="bar__fill" [style.width.%]="plan().leftPercent"></span>
+        </span>
+      }
+      @if (surprised()) {
+        <p class="move__why">{{ unavailable }}</p>
+      }
       <div class="mr-live" role="status">
         @if (left(); as said) {
           <app-beside-note [text]="said" />
         }
       </div>
-      @if (subject().movementLeftFt > 0) {
+      @if (!surprised() && subject().movementLeftFt > 0) {
         <app-spend-rows [choice]="choice" [busy]="busy()" />
       }
-      @if (subject().movementLeftFt > 0 && !view().spent) {
+      @if (surprised()) {
+      } @else if (subject().movementLeftFt > 0 && !view().spent) {
         @if (view().jumping) {
           <p class="move__limit" role="status">Limite {{ ofSubject() }}: <b>{{ view().limitText }}</b>. Para você, vale o número que escolher.</p>
         }
@@ -77,6 +85,9 @@ let nextId = 0;
 })
 export class MasterSpend {
   private readonly api = inject(CombatClient);
+  private readonly hides = inject(MasterHides);
+  protected readonly surprised = computed(() => this.hides.isSurprised(this.subject().id));
+  protected readonly unavailable = SURPRISED_UNAVAILABLE;
 
   readonly campaignId = input.required<string>();
   readonly encounterId = input.required<string>();

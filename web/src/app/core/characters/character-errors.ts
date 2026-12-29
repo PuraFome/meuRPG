@@ -51,6 +51,10 @@ export function livingRefusal(err: unknown): LivingRefusal | null {
     : null;
 }
 
+/** A summon over its own max_live: dismissed on the sheet, not by the 40 creatures of `creature_limit`. */
+export const SUMMON_LIVE_LIMIT_TEXT =
+  'O personagem já tem todas as criaturas que esta opção permite ao mesmo tempo. Dispense uma na ficha antes.';
+
 /**
  * Turns a `CharacterBlocked.reason` into the message the sheet and the
  * editor show as-is. Kept separate from `describeCharacterError` so both can
@@ -84,6 +88,7 @@ const BLOCKED_MESSAGES: Partial<Record<CharacterBlockedReason, string>> = {
   dice_forced_in_app: 'Nesta campanha todos rolam no app: use a rolagem do app.',
   creature_in_combat: 'A criatura está num combate. Mude os PV dela pela tela do combate.',
   creature_limit: 'O personagem já tem 40 criaturas. Dispense uma antes.',
+  summon_live_limit: SUMMON_LIVE_LIMIT_TEXT,
   hit_points_average_only: 'A mesa usa a média nos pontos de vida: o dado não é rolado.',
   table_content_stays:
     'Essa ficha usa opções próprias desta mesa e não pode ir para outra campanha.',
@@ -233,6 +238,7 @@ const BLOCKED_FROM_GEN: Partial<Record<GenCharacterBlockedReason, CharacterBlock
   [GenCharacterBlockedReason.DICE_FORCED_IN_APP]: 'dice_forced_in_app',
   [GenCharacterBlockedReason.CREATURE_IN_COMBAT]: 'creature_in_combat',
   [GenCharacterBlockedReason.CREATURE_LIMIT]: 'creature_limit',
+  [GenCharacterBlockedReason.SUMMON_LIVE_LIMIT]: 'summon_live_limit',
   [GenCharacterBlockedReason.HIT_POINTS_AVERAGE_ONLY]: 'hit_points_average_only',
   [GenCharacterBlockedReason.TABLE_CONTENT_STAYS]: 'table_content_stays',
   [GenCharacterBlockedReason.ATTUNEMENT_LIMIT]: 'attunement_limit',

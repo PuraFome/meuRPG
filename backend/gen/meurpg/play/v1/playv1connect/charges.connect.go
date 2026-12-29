@@ -141,7 +141,7 @@ type ChargesServiceClient interface {
 	// adjacency, and any other consumable never does: a scroll, and an oil of the SRD's potion category, which takes a
 	// minute or ten to apply and is spent and logged as text for the master to judge. A creature with three failed death
 	// saves is dead and receives nothing, for every reader and also at a table that hides death saves; the refusal spends
-	// nothing. A consumable event ends the undo chain. The user's
+	// nothing. The master's undo takes back a use in a running combat; any other use ends the undo chain. The user's
 	// player (or the master, for any character) may use it. The dice follow the table's rule (RN-18). A character with no
 	// hit points of its own outside a combat (an NPC) spends the unit and tells nothing automatic: the master narrates it.
 	//
@@ -361,7 +361,7 @@ type ChargesServiceHandler interface {
 	// adjacency, and any other consumable never does: a scroll, and an oil of the SRD's potion category, which takes a
 	// minute or ten to apply and is spent and logged as text for the master to judge. A creature with three failed death
 	// saves is dead and receives nothing, for every reader and also at a table that hides death saves; the refusal spends
-	// nothing. A consumable event ends the undo chain. The user's
+	// nothing. The master's undo takes back a use in a running combat; any other use ends the undo chain. The user's
 	// player (or the master, for any character) may use it. The dice follow the table's rule (RN-18). A character with no
 	// hit points of its own outside a combat (an NPC) spends the unit and tells nothing automatic: the master narrates it.
 	//

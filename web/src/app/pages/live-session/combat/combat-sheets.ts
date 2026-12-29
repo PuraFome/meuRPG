@@ -4,8 +4,7 @@ import { isRevivify } from '../../../core/revivify/revivify-flow';
 import { openSheet, trackOpen } from '../../../shared/sheet/sheet-host';
 import { SummonSheet, type SummonSheetData } from '../../../shared/summon-sheet/summon-sheet';
 import type { AttackSheetData } from './attack-sheet/attack-sheet';
-import { attackSheetData } from './attack-sheet/attack-sheet-data';
-import { openAttackSheet } from './attack-sheet/open-attack-sheet';
+import { attackNow, openAttackSheet } from './attack-sheet/open-attack-sheet';
 import type { MasterAreaCastData } from './area-cast/master-area-cast-data';
 import {
   type CreatureActionOutcome,
@@ -37,6 +36,8 @@ import {
   aimsOnMap,
   isPlaced,
   liveOptionsOf,
+  readingOptionsOf,
+  sameFight,
   zoneMoverOf,
 } from './combat-sheets-context';
 import { OpportunitySheets } from './opportunity-sheets';
@@ -58,6 +59,7 @@ export class CombatSheets {
   readonly inspirationHandled = new Set<string>();
   /** The summon options `GetSummonOptions` lists, as cast refs (the spell and the feature that grants it), read once for the character. */
   private summonSpells: Promise<ReadonlySet<string>> | null = null;
+  private readonly onHeld = (holdId: string) => void this.inspirationHandled.add(holdId);
   /** The sheets that answer a reaction window. */
   readonly reactions: ReactionSheets;
   /** The offer of an opportunity attack and the attack that answers it. */
@@ -87,38 +89,24 @@ export class CombatSheets {
 
   /** "Atacar": the attack sheet (Alvo, Rolar, Dano) for the character, a creature of theirs or the master's NPC. */
   attack(req: AttackOpen): void {
-    const e = this.ctx.encounter();
-    const attacker = req.who ?? this.ctx.own();
-    if (!e || !attacker) {
-      return;
-    }
-    const data = attackSheetData({
-      key: req.key,
-      campaignId: this.ctx.campaignId(),
-      encounter: e,
-      attacker,
-      options: req.who ? req.creatureOpts : this.ctx.options(),
-      diceMode: this.ctx.diceMode(),
-      preference: this.ctx.preference(),
-      state: this.ctx.state(),
-      master: this.ctx.isMaster(),
-      asReaction: req.asReaction ?? false,
-      useExtraAction: req.useExtraAction ?? false,
-      catchWindowId: req.catchWindowId ?? '',
-      resume: req.resume,
-      held: req.held,
-      live: liveOptionsOf(this.ctx, attacker.id, !!req.who),
-      thrown: req.thrown,
-      legendary: req.legendary,
-      onHeld: (holdId) => this.inspirationHandled.add(holdId),
-    });
+    const data = attackNow(this.ctx, req, this.onHeld);
     if (!data) {
       return;
     }
     // The player's own attack on a turn: the target is tapped on the map first (C7-04); any other opens the sheet at once.
+    // The map follows the options while the person picks, and the sheet opens with them as they are then.
+    const same = sameFight(this.ctx);
     if (
       aimsOnMap(req) &&
-      this.ctx.target?.()?.attack(data, (target) => this.openAttack(req, data, target))
+      this.ctx.target?.()?.attack(
+        () => attackNow(this.ctx, req, this.onHeld),
+        readingOptionsOf(this.ctx, data.attackerId, false),
+        (target) => {
+          if (same()) {
+            this.openAttack(req, attackNow(this.ctx, req, this.onHeld) ?? data, target);
+          }
+        },
+      )
     ) {
       return;
     }
@@ -146,16 +134,21 @@ export class CombatSheets {
   async cast(ref: string): Promise<void> {
     const { key, grantedBy } = splitCastRef(ref);
     const spell = optionOfRef(this.ctx.options()?.options?.spells ?? [], ref);
+    const same = sameFight(this.ctx);
     // A summoning spell (the classes' or a feature's) and Revivificar have their own sheets.
-    if (spell?.spell && (await this.isSummon(key, grantedBy))) {
-      this.summon(key, spell.spell.namePt || spell.spell.name);
+    const summons = !!spell?.spell && (await this.isSummon(key, grantedBy));
+    if (!same()) {
+      return;
+    }
+    if (summons) {
+      this.summon(key, spell!.spell!.namePt || spell!.spell!.name);
       return;
     }
     if (grantedBy === '' && isRevivify(key)) {
       this.revivify();
       return;
     }
-    if (!(await this.castOnMap(ref))) {
+    if (!(await this.castOnMap(ref)) && same()) {
       this.castSheet(ref);
     }
   }
@@ -190,9 +183,20 @@ export class CombatSheets {
     if (!flow || !data) {
       return false;
     }
+    const same = sameFight(this.ctx);
     const details = await this.ctx.catalog.details(this.ctx.campaignId(), key);
-    return flow.cast(data, spellKind(key, details ?? null), (preset) =>
-      this.castSheet(ref, undefined, preset ?? undefined),
+    if (!same()) {
+      return true;
+    }
+    return flow.cast(
+      () => this.castData(ref),
+      readingOptionsOf(this.ctx, data.casterId, false),
+      spellKind(key, details ?? null),
+      (preset) => {
+        if (same()) {
+          this.castSheet(ref, undefined, preset ?? undefined);
+        }
+      },
     );
   }
 
@@ -269,6 +273,7 @@ export class CombatSheets {
       map: this.castMap(),
       theatre: this.ctx.theatre(),
       live: liveOptionsOf(this.ctx, caster.id, false),
+      reading: readingOptionsOf(this.ctx, caster.id, false),
     });
   }
 

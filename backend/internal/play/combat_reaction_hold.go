@@ -122,13 +122,16 @@ func (*ambientDoneError) Error() string { return "the held action was replayed" 
 // writeAmbient is write inside an open transaction (see ambient).
 func (s *Service) writeAmbient(ctx context.Context, a *ambient, w combatWrite, do func(c *combatTx) (any, error)) (combatResult, error) {
 	c := a.c
-	kind, stamped, characterID := c.kind, c.stamped, c.characterID
-	warn, own := c.warn, c.conditionsBefore // the replayed action has rules and notes of its own
+	kind, stamped, characterID, actor := c.kind, c.stamped, c.characterID, c.actorUserID
+	warn, own, caught, from := c.warn, c.conditionsBefore, c.caught, c.from // the replayed action has these of its own
 	defer func() {
-		c.kind, c.stamped, c.characterID, c.warn, c.conditionsBefore = kind, stamped, characterID, warn, own
+		c.kind, c.stamped, c.characterID, c.actorUserID = kind, stamped, characterID, actor
+		c.warn, c.conditionsBefore, c.caught, c.from = warn, own, caught, from
 	}()
-	c.kind, c.characterID, c.warn, c.conditionsBefore = w.kind, nil, rulewarn.Collector{}, conditionsBefore{}
+	c.actorUserID = w.m.UserID // every event of the replay is by who asked for the action, not by who answered
+	c.kind, c.characterID, c.warn, c.conditionsBefore, c.caught = w.kind, nil, rulewarn.Collector{}, conditionsBefore{}, nil
 	before := c.endedMark() // what the answers of the windows ended stays with the answer's event
+	c.from = before
 	restoreFell := c.setFellAside()
 	defer restoreFell()
 	payload, err := do(c)
@@ -157,12 +160,15 @@ func (s *Service) writeAmbient(ctx context.Context, a *ambient, w combatWrite, d
 	ev.conditionsBefore = c.conditionsBefore
 	// The event of the replayed action carries no key: the request's own key
 	// belongs to the event that held it.
-	said, err := sayDropped(ctx, c, w.kind, ev)
+	said, err := sayDropped(ctx, c, c.kind, ev)
 	if err != nil {
 		return combatResult{}, err
 	}
+	if said, err = keepCaught(ctx, c, said); err != nil {
+		return combatResult{}, err
+	}
 	ev, _ = said.(actionEvent) // the same event, with who fell in it
-	if err := insertEvent(ctx, c, w.kind, &w.m.UserID, nil, c.keepRules(c.takeEnded(before, ev))); err != nil {
+	if err := insertEvent(ctx, c, c.kind, &w.m.UserID, nil, c.keepRules(c.takeEnded(before, ev))); err != nil {
 		return combatResult{}, err
 	}
 	return combatResult{}, connect.NewError(connect.CodeUnknown, &ambientDoneError{event: ev})

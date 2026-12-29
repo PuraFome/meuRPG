@@ -1,4 +1,4 @@
-import { computed, effect, signal } from '@angular/core';
+import { computed, effect, linkedSignal, signal } from '@angular/core';
 
 import {
   type AdvantageSource,
@@ -236,6 +236,8 @@ export interface FavorSpendHost {
   readonly sheetReason?: () => string;
   /** The tick changed: the request is another one, so a sheet that keeps one key for a retry makes a new one. */
   readonly changed?: () => void;
+  /** The roll went out and may have been made: who has the Inspiração stays as it was read then, so the box and the request do. */
+  readonly sent?: () => boolean;
 }
 
 /**
@@ -247,16 +249,30 @@ export class FavorSpend {
   /** The box is ticked. Only counts while it can be (`spend`). */
   readonly ticked = signal(false);
 
+  /** Who has it, as last read; a roll that was sent keeps the read it went with. */
+  private readonly read = linkedSignal<
+    { kept: boolean; failed: boolean; holders: ReadonlyMap<string, string> },
+    { failed: boolean; holders: ReadonlyMap<string, string> }
+  >({
+    source: () => ({
+      kept: this.host.sent?.() ?? false,
+      failed: this.host.favor.failed(),
+      holders: this.host.favor.holders(),
+    }),
+    computation: (now, before) => (now.kept && before ? before.value : now),
+  });
+
   readonly view = computed<FavorView | null>(() => {
     const { favor } = this.host;
     const who = this.host.who();
     if (favor.campaignId() === '' || !who) {
       return null;
     }
-    if (favor.failed()) {
+    const { failed, holders } = this.read();
+    if (failed) {
       return { kind: 'off', sub: '', reason: FAVOR_READ_FAILED };
     }
-    const holds = who.characterId === '' ? favor.count() > 0 : favor.has(who.characterId);
+    const holds = who.characterId === '' ? holders.size > 0 : holders.has(who.characterId);
     if (!holds) {
       return null;
     }

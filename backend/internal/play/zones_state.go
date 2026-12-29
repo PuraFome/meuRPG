@@ -13,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonemove"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -163,9 +164,15 @@ func turnMark(round int32, leader string) string { return strconv.Itoa(int(round
 // hitOn says whether the zone already caught the creature on the turn.
 func (z *zone) hitOn(who, mark string) bool { return z.marks[who] == mark }
 
-// markHit writes that the zone caught the creature on the turn.
+// markHit writes that the zone caught the creature on the turn; with an empty mark it forgets the creature.
 func (z *zone) markHit(ctx context.Context, c *combatTx, who, mark string) error {
 	z.marks[who] = mark
+	if mark == "" {
+		delete(z.marks, who)
+	}
+	if c.caught != nil && mark != "" {
+		c.caught.marked = append(c.caught.marked, zonemove.Mark{Zone: z.row.ID, Who: who, Turn: mark})
+	}
 	return z.writeMarks(ctx, c)
 }
 
@@ -181,10 +188,7 @@ func (z *zone) writeMarks(ctx context.Context, c *combatTx) error {
 // unmarkZoneHit takes back the mark that the zone caught the creature on the turn. A catch with no mark (Spike Growth), and a
 // zone that ended, have none.
 func unmarkZoneHit(ctx context.Context, c *combatTx, zoneID, who, mark string) error {
-	if mark == "" {
-		return nil
-	}
-	return markZones(ctx, c, who, "", func(z *zone) bool { return z.row.ID == zoneID && z.hitOn(who, mark) })
+	return markZones(ctx, c, who, "", func(z *zone) bool { return mark != "" && z.row.ID == zoneID && z.hitOn(who, mark) })
 }
 
 // markZones is markHit on each zone of the combat that takes picks.

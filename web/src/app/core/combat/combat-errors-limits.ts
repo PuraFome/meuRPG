@@ -11,7 +11,7 @@ export const GRIP_RULE_TEXT: readonly (readonly [MasterRule, string])[] = [
   [MasterRule.ATTACK_ALREADY_HOLDS, 'Já segura outra criatura com este ataque'],
 ];
 
-/** The refusals of an action of a stat block that is spent (the master and the controller of the creature read them), of armour changed in combat, of a mount that cannot be marked, mounted or dismounted now, of a feature whose target or choice is no longer valid and of a spell that lacks the duplicates' d20 or cannot go on a weapon, and of an attack that already holds as many as it takes: what is wrong and, but for the last, that nothing was spent. The refusal of an undo whose hit points changed is here too: nothing was undone. */
+/** The refusals of an action of a stat block that is spent (the master and the controller of the creature read them), of armour changed in combat, of a mount that cannot be marked, mounted or dismounted now, of a feature whose target or choice is no longer valid and of a spell that lacks the duplicates' d20 or cannot go on a weapon, and of an attack that already holds as many as it takes: what is wrong and, but for the last, that nothing was spent. The refusal of an undo when something changed since the action is here too: nothing was undone. */
 export const LIMITED_ACTION_BLOCKED_TEXT: ReadonlyMap<EncounterBlockedReason, string> = new Map([
   [
     EncounterBlockedReason.CREATURE_ACTION_RECHARGING,
@@ -23,7 +23,7 @@ export const LIMITED_ACTION_BLOCKED_TEXT: ReadonlyMap<EncounterBlockedReason, st
   ],
   [
     EncounterBlockedReason.UNDO_TARGET_CHANGED,
-    'Não dá para desfazer: os pontos de vida de alguém mudaram depois dessa ação, e desfazer apagaria essa mudança. Nada foi desfeito.',
+    'Não dá para desfazer: algo mudou em alguém depois dessa ação (os pontos de vida, ou um ajuste seu), e desfazer apagaria essa mudança. Nada foi desfeito.',
   ],
   [
     EncounterBlockedReason.ARMOR_IN_COMBAT,
@@ -110,5 +110,5 @@ export function undoChangedText(
   const names = blocked.combatantIds.map(labelOf).filter((n): n is string => !!n);
   return names.length === 0
     ? (LIMITED_ACTION_BLOCKED_TEXT.get(blocked.reason) ?? '')
-    : `Não dá para desfazer: os pontos de vida de ${names.join(', ')} mudaram depois dessa ação, e desfazer apagaria essa mudança. Nada foi desfeito.`;
+    : `Não dá para desfazer: algo mudou em ${names.join(', ')} depois dessa ação (os pontos de vida, ou um ajuste seu), e desfazer apagaria essa mudança. Nada foi desfeito.`;
 }

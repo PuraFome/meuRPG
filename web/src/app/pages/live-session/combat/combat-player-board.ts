@@ -64,6 +64,9 @@ export type CombatPlayerBoardReads = Pick<
   | 'waiting'
   | 'wideLayout'
   | 'zoneFlow'
+  | 'turnKey'
+  | 'creatureAttacksLeft'
+  | 'creatureOptions'
 > &
   CombatActionsReads;
 

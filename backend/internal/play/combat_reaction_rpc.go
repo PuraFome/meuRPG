@@ -24,7 +24,7 @@ type answered struct {
 	vitals []*playv1.CharacterVitals
 	result *playv1.ReactionResult
 	// kind is the session event kind when it is not reaction_answered (a Shield
-	// that was used keeps reaction_used, which the undo knows).
+	// that was used keeps reaction_used, and a pass the undo opens again is reaction_declined).
 	kind string
 	// held is the question a roll of the answer waits on (the Counterspell's check): the answer is not made yet.
 	held *playv1.HeldRollOffer
@@ -106,8 +106,12 @@ func (s *Service) answerOpenWindow(ctx context.Context, m authz.Membership, in a
 		return out, err
 	}
 
+	altKind := eventReactionUsed // a retry finds its answer's own kind
+	if in.choice == playv1.ReactionChoice_REACTION_CHOICE_PASS {
+		altKind = eventReactionDeclined
+	}
 	var got answered
-	res, err := s.write(ctx, combatWrite{m: m, key: in.key, hash: idem.Hash(msg), kind: eventReactionAnswered, altKind: eventReactionUsed, encounterID: in.encID, sameHeld: retryOfHeld(msg)}, func(c *combatTx) (any, error) {
+	res, err := s.write(ctx, combatWrite{m: m, key: in.key, hash: idem.Hash(msg), kind: eventReactionAnswered, altKind: altKind, encounterID: in.encID, sameHeld: retryOfHeld(msg)}, func(c *combatTx) (any, error) {
 		got = answered{}
 		return s.answerWindow(ctx, c, m, in, msg, &got)
 	})
@@ -250,7 +254,7 @@ func (s *Service) MarkReactionRolling(
 	var changed bool
 	var reactorUser string
 	// The window's own id is the key: no event is written, so it is never looked up as one.
-	res, err := s.write(ctx, combatWrite{m: m, key: winID, kind: eventReactionAnswered, encounterID: encID}, func(c *combatTx) (any, error) {
+	res, err := s.write(ctx, combatWrite{m: m, key: winID, encounterID: encID}, func(c *combatTx) (any, error) {
 		var err error
 		changed, reactorUser, err = s.markRolling(ctx, c, m, winID, req.Msg.GetClear(), req.Msg.GetBusy())
 		return nil, err
@@ -386,7 +390,7 @@ func (s *Service) answerShield(ctx context.Context, c *combatTx, w playdb.Reacti
 	}
 	if !use {
 		ev, err := s.passShield(ctx, c, w, p, reactor)
-		got.ev = ev
+		got.ev, got.kind = ev, eventReactionDeclined
 		got.result = &playv1.ReactionResult{Kind: playv1.ReactionKind_REACTION_KIND_SHIELD, ByMaster: c.master}
 		return err
 	}
@@ -414,11 +418,22 @@ func (s *Service) answerMasterCheck(ctx context.Context, c *combatTx, m authz.Me
 	if use {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("an enemy that can react has its own window: answer that one"))
 	}
+	t := windowTriggerOf(w)
+	got.ev = actionEvent{Round: c.enc.Round, Secret: true, Actor: t.Actor, Reaction: &reactionEvent{Kind: string(reaction.MasterCheck), Window: w.ID, ByMaster: true}}
+	if t.Roll == "attack" {
+		got.ev.Reaction.Roll = t.Roll // the undo of the attack it lets go on passes over it (chainProtection)
+	}
+	// On a hit, with no held action, "Sem reação" is a pass like a Shield's: a step, whose undo asks again.
+	if w.PendingDamageID != nil && w.HoldID == nil {
+		p, err := c.q.GetPendingDamage(ctx, playdb.GetPendingDamageParams{EncounterID: c.enc.ID, ID: *w.PendingDamageID})
+		if err != nil {
+			return fmt.Errorf("find the pending damage: %w", err)
+		}
+		got.ev.Pending, got.ev.PrevStatus, got.kind = p.ID, p.Status, eventReactionDeclined
+	}
 	if _, err := s.closeWindow(ctx, c, w, windowAnswered, reaction.ReasonNone, windowOutcome{ByMaster: true}, ""); err != nil {
 		return err
 	}
-	t := windowTriggerOf(w)
-	got.ev = actionEvent{Round: c.enc.Round, Secret: true, Actor: t.Actor, Reaction: &reactionEvent{Kind: string(reaction.MasterCheck), Window: w.ID, ByMaster: true}}
 	got.result = &playv1.ReactionResult{Kind: playv1.ReactionKind_REACTION_KIND_MASTER_CHECK, ByMaster: true}
 	return nil
 }

@@ -1449,6 +1449,9 @@ enum CharacterBlockedReason {
   CHARACTER_BLOCKED_REASON_PREPARE_NEEDS_LONG_REST = 31;
   // The owner's SetPreparedSpells while the character is in a combat that has not ended.
   CHARACTER_BLOCKED_REASON_PREPARE_IN_COMBAT = 32;
+  // A summon that would leave the character with more live creatures of the same
+  // option than its max_live. They are dismissed on the character's sheet.
+  CHARACTER_BLOCKED_REASON_SUMMON_LIVE_LIMIT = 33;
 }
 
 // CharacterBlocked is the error detail of CharacterService's
@@ -2231,7 +2234,11 @@ message BasicSheet {
 
 // BasicAttack is one attack of a basic sheet, with real dice: the d20 plus
 // attack_bonus against the target's armor class, then, on a hit,
-// damage_dice_count d damage_dice_sides plus damage_bonus.
+// damage_dice_count d damage_dice_sides plus damage_bonus. Its reach or range
+// is range_ft and long_range_ft: with no long range, up to 10 ft is a melee
+// attack with that reach (0 is 5 ft); otherwise it is a ranged attack. A sheet
+// made from a creature also follows the creature's stat block for the attack of
+// the same name.
 message BasicAttack {
   // What the attack is called, such as "Cimitarra": 1 to 40 characters,
   // one line.
@@ -2246,9 +2253,14 @@ message BasicAttack {
   int32 damage_bonus = 5;
   // The kind of damage. Required: not DAMAGE_TYPE_UNSPECIFIED.
   DamageType damage_type = 6;
-  // The reach or range in feet: 0 to 600. 0 is a melee attack with the
-  // normal reach of 5 ft (1.5 m). The app does not edit it yet.
+  // The reach or the normal range in feet: 0 to 600. 0 is a melee attack with
+  // the normal reach of 5 ft (1.5 m). Up to 10 ft with no long_range_ft it is a
+  // melee attack with that reach; else it is the range of a ranged attack.
   int32 range_ft = 7;
+  // The long range in feet of a ranged attack, 0 for none: range_ft must then
+  // be over 5, and this at least range_ft and at most 600. Past range_ft and up
+  // to here the attack has disadvantage.
+  int32 long_range_ft = 8;
 }
 
 // DamageType is a kind of damage of the SRD 5.1.

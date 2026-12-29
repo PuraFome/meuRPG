@@ -135,9 +135,9 @@ describe('CombatView: Usar a feature taken with UseFeature (#743)', () => {
       userLabel: 'Toren',
       master: false,
     });
-    expect((data['targets'] as { target: { label: string } }[]).map((t) => t.target.label)).toEqual(
-      ['Zumbi 1'],
-    );
+    expect(
+      (data['targets'] as () => { target: { label: string } }[])().map((t) => t.target.label),
+    ).toEqual(['Zumbi 1']);
     expect(m.callsOf('useFeature')).toHaveLength(0);
     expect(m.callsOf('takeAction')).toHaveLength(0);
   });

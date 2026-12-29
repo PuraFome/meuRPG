@@ -1,5 +1,7 @@
 import { computed } from '@angular/core';
 
+import type { TargetInReach } from '../../../../../gen/meurpg/play/v1/combat_pb';
+
 import type { CastTargetRow } from '../../../../core/combat/cast-flow';
 import {
   NO_WEAPON,
@@ -16,7 +18,7 @@ export class CastWeapon {
   /** The server lists a bonus at each slot only for a spell cast on a weapon. */
   readonly asks: boolean;
   private readonly bearer = computed(() =>
-    this.s.data.targets?.targets.find((t) => t.combatantId === this.s.chosen()[0]),
+    this.targets().find((t) => t.combatantId === this.s.chosen()[0]),
   );
   readonly bearerId = computed(() => this.bearer()?.combatantId ?? '');
   readonly choices = computed(() => (this.asks ? (this.bearer()?.weaponChoices ?? []) : []));
@@ -32,7 +34,11 @@ export class CastWeapon {
     ),
   );
   readonly missing = computed(() => (this.asks && !this.key() ? WEAPON_MISSING : ''));
-  constructor(private readonly s: CastState) {
+  constructor(
+    private readonly s: CastState,
+    /** The targets as the fight has them now. */
+    private readonly targets: () => readonly TargetInReach[],
+  ) {
     this.asks = !!s.data.targets?.weaponBonuses.length;
   }
 
@@ -44,7 +50,7 @@ export class CastWeapon {
     }
     const { data } = this.s;
     const why = weaponWhy(
-      data.targets,
+      data.targets && { ...data.targets, targets: [...this.targets()] },
       () => data.state.encounter()?.combatants ?? [],
       !!data.master,
     );

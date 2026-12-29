@@ -967,12 +967,6 @@ build:
   hr-saved/3 kind=COMBAT_LOG_KIND_REACTION_WINDOW
   hr-saved/4 kind=COMBAT_LOG_KIND_REACTION_WINDOW
   hr-saved/5 kind=COMBAT_LOG_KIND_REACTION_WINDOW
-  hr-nodc/0 kind=COMBAT_LOG_KIND_REACTION_WINDOW
-  hr-nodc/1 kind=COMBAT_LOG_KIND_REACTION_WINDOW
-  hr-nodc/2 kind=COMBAT_LOG_KIND_REACTION_WINDOW
-  hr-nodc/3 kind=COMBAT_LOG_KIND_REACTION_WINDOW
-  hr-nodc/4 kind=COMBAT_LOG_KIND_REACTION_WINDOW
-  hr-nodc/5 kind=COMBAT_LOG_KIND_REACTION_WINDOW
   ff/0 kind=COMBAT_LOG_KIND_REACTION_WINDOW
   ff/1 kind=COMBAT_LOG_KIND_REACTION_WINDOW
   ff/2 kind=COMBAT_LOG_KIND_REACTION_WINDOW
@@ -1148,12 +1142,6 @@ build:
   hr-saved/3: {"actor_id":"pc-aria","actor_label":"Aria","at":"2026-01-02T03:05:56Z","hidden":true,"id":"hr-saved/3","kind":"COMBAT_LOG_KIND_REACTION_WINDOW","reaction_text_pt":"Aria usou Repreensão Infernal (3º nível, Legado Infernal) contra Lobo Sombrio: teste de Destreza 1d20 (15) + 2 = 17 contra CD 13: passou; 5 de fogo. (respondido pelo mestre)","round":1}
   hr-saved/4: {"actor_id":"pc-bruno","actor_label":"Bruno","at":"2026-01-02T03:05:57Z","id":"hr-saved/4","kind":"COMBAT_LOG_KIND_REACTION_WINDOW","reaction_text_pt":"Bruno usou Repreensão Infernal (3º nível, Legado Infernal) contra : teste de Destreza 1d20 (15) + 2 = 17 contra CD 13: passou; 5 de fogo. (respondido pelo mestre)","round":1}
   hr-saved/5: {"at":"2026-01-02T03:05:58Z","id":"hr-saved/5","kind":"COMBAT_LOG_KIND_REACTION_WINDOW","reaction_text_pt":"Alguém usou Repreensão Infernal (3º nível, Legado Infernal) contra Aria: teste de Destreza 1d20 (15) + 2 = 17 contra CD 13: passou; 5 de fogo.","round":1}
-  hr-nodc/0: -
-  hr-nodc/1: -
-  hr-nodc/2: -
-  hr-nodc/3: -
-  hr-nodc/4: -
-  hr-nodc/5: -
   ff/0: {"actor_id":"pc-aria","actor_label":"Aria","at":"2026-01-02T03:06:05Z","id":"ff/0","kind":"COMBAT_LOG_KIND_REACTION_WINDOW","reaction_text_pt":"Aria usou Queda Suave: Aria, Lobo Sombrio e Bruno não sofrem dano de queda.","round":1}
   ff/1: {"actor_id":"npc-gob","actor_label":"Goblin 1","at":"2026-01-02T03:06:06Z","id":"ff/1","kind":"COMBAT_LOG_KIND_REACTION_WINDOW","reaction_text_pt":"Goblin 1 usou Queda Suave: Aria, Lobo Sombrio e Bruno não sofrem dano de queda.","round":1}
   ff/2: {"actor_id":"npc-lobo","actor_label":"Lobo Sombrio","at":"2026-01-02T03:06:07Z","hidden":true,"id":"ff/2","kind":"COMBAT_LOG_KIND_REACTION_WINDOW","reaction_text_pt":"Lobo Sombrio usou Queda Suave: Aria, Lobo Sombrio e Bruno não sofrem dano de queda.","round":1}
@@ -1329,12 +1317,6 @@ build:
   hr-saved/3: {"actor_id":"pc-aria","actor_label":"Aria","at":"2026-01-02T03:05:56Z","id":"hr-saved/3","kind":"COMBAT_LOG_KIND_REACTION_WINDOW","reaction_text_pt":"Aria usou Repreensão Infernal. (respondido pelo mestre)","round":1}
   hr-saved/4: {"actor_id":"pc-bruno","actor_label":"Bruno","at":"2026-01-02T03:05:57Z","id":"hr-saved/4","kind":"COMBAT_LOG_KIND_REACTION_WINDOW","reaction_text_pt":"Bruno usou Repreensão Infernal.","round":1}
   hr-saved/5: {"at":"2026-01-02T03:05:58Z","id":"hr-saved/5","kind":"COMBAT_LOG_KIND_REACTION_WINDOW","reaction_text_pt":"Alguém usou Repreensão Infernal contra Aria: Aria passou no teste de resistência e sofreu metade do fogo.","round":1}
-  hr-nodc/0: -
-  hr-nodc/1: -
-  hr-nodc/2: -
-  hr-nodc/3: -
-  hr-nodc/4: -
-  hr-nodc/5: -
   ff/0: {"actor_id":"pc-aria","actor_label":"Aria","at":"2026-01-02T03:06:05Z","id":"ff/0","kind":"COMBAT_LOG_KIND_REACTION_WINDOW","reaction_text_pt":"Aria usou Queda Suave: Aria e Bruno não sofrem dano de queda.","round":1}
   ff/1: {"actor_id":"npc-gob","actor_label":"Goblin 1","at":"2026-01-02T03:06:06Z","id":"ff/1","kind":"COMBAT_LOG_KIND_REACTION_WINDOW","reaction_text_pt":"Goblin 1 usou Queda Suave: Aria e Bruno não sofrem dano de queda.","round":1}
   ff/2: -
@@ -1510,12 +1492,6 @@ build:
   hr-saved/3: -
   hr-saved/4: {"actor_id":"pc-bruno","actor_label":"Bruno","at":"2026-01-02T03:05:57Z","id":"hr-saved/4","kind":"COMBAT_LOG_KIND_REACTION_WINDOW","reaction_text_pt":"Bruno usou Repreensão Infernal. (respondido pelo mestre)","round":1}
   hr-saved/5: {"at":"2026-01-02T03:05:58Z","id":"hr-saved/5","kind":"COMBAT_LOG_KIND_REACTION_WINDOW","reaction_text_pt":"Alguém usou Repreensão Infernal contra Aria: Aria passou no teste de resistência e sofreu metade do fogo.","round":1}
-  hr-nodc/0: -
-  hr-nodc/1: -
-  hr-nodc/2: -
-  hr-nodc/3: -
-  hr-nodc/4: -
-  hr-nodc/5: -
   ff/0: {"actor_id":"pc-aria","actor_label":"Aria","at":"2026-01-02T03:06:05Z","id":"ff/0","kind":"COMBAT_LOG_KIND_REACTION_WINDOW","reaction_text_pt":"Aria usou Queda Suave: Aria e Bruno não sofrem dano de queda.","round":1}
   ff/1: {"actor_id":"npc-gob","actor_label":"Goblin 1","at":"2026-01-02T03:06:06Z","id":"ff/1","kind":"COMBAT_LOG_KIND_REACTION_WINDOW","reaction_text_pt":"Goblin 1 usou Queda Suave: Aria e Bruno não sofrem dano de queda.","round":1}
   ff/2: -
@@ -1691,12 +1667,6 @@ build:
   hr-saved/3: -
   hr-saved/4: {"actor_id":"pc-bruno","actor_label":"Bruno","at":"2026-01-02T03:05:57Z","id":"hr-saved/4","kind":"COMBAT_LOG_KIND_REACTION_WINDOW","reaction_text_pt":"Bruno usou Repreensão Infernal. (respondido pelo mestre)","round":1}
   hr-saved/5: {"at":"2026-01-02T03:05:58Z","id":"hr-saved/5","kind":"COMBAT_LOG_KIND_REACTION_WINDOW","reaction_text_pt":"Alguém usou Repreensão Infernal contra Aria: Aria passou no teste de resistência e sofreu metade do fogo.","round":1}
-  hr-nodc/0: -
-  hr-nodc/1: -
-  hr-nodc/2: -
-  hr-nodc/3: -
-  hr-nodc/4: -
-  hr-nodc/5: -
   ff/0: {"actor_id":"pc-aria","actor_label":"Aria","at":"2026-01-02T03:06:05Z","id":"ff/0","kind":"COMBAT_LOG_KIND_REACTION_WINDOW","reaction_text_pt":"Aria usou Queda Suave: Aria e Bruno não sofrem dano de queda.","round":1}
   ff/1: {"actor_id":"npc-gob","actor_label":"Goblin 1","at":"2026-01-02T03:06:06Z","id":"ff/1","kind":"COMBAT_LOG_KIND_REACTION_WINDOW","reaction_text_pt":"Goblin 1 usou Queda Suave: Aria e Bruno não sofrem dano de queda.","round":1}
   ff/2: -

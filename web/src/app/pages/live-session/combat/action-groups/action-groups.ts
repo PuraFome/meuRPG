@@ -423,13 +423,14 @@ export class ActionGroups {
   protected readonly turnLine = computed(() =>
     turnLineOf(this.own(), {
       grappled: this.grappled(),
+      surprised: this.surprised(),
       mayLand: this.mayLand(),
       blocked: this.theatre() || this.surprised() || this.moveAside(),
       attacksLeft: this.attacksLeft(),
       attacksPerAction: this.attacksPerAction(),
     }),
   );
-  protected readonly movement = computed(() => movementOf(this.own(), this.grappled()));
+  protected readonly movement = computed(() => movementOf(this.own(), this.contest()));
 
   protected readonly attackName = attackName;
 

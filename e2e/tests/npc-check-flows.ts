@@ -421,13 +421,13 @@ export async function loadingFlow(t: NpcTable, v: NpcView): Promise<void> {
   await expectDashed(rolling);
   await see(v, m, 'sheet-rolling', sheet);
   go();
-  await expect(sheet.getByRole('alert')).toContainText('Não deu para rolar agora. Nada foi rolado. Tente de novo.');
+  await expect(sheet.getByRole('alert')).toContainText('Não deu para saber se o teste foi rolado. Aperte de novo: o app pede a mesma rolagem.');
   await see(v, m, 'sheet-roll-error', sheet);
   await m.unroute('**/*PlayService/RollNpcCheck');
   await expect(npcCard(m)).toHaveCount(0);
 }
 
-/** The bard's own failures: "Cortando…" while it is on the way, and "Não deu para cortar agora." (board 591-08 state 7). */
+/** The bard's own failures: "Cortando…" while it is on the way, and the lost answer's words (board 591-08 state 7). */
 export async function cutFailureFlow(t: NpcTable, v: NpcView): Promise<void> {
   const { m, p, campaignId } = t;
   await masterRolls(t, 'Capitão bandido', '13');
@@ -435,7 +435,9 @@ export async function cutFailureFlow(t: NpcTable, v: NpcView): Promise<void> {
   const q = cutSheet(p);
   let release = (): void => undefined;
   const gate = new Promise<void>((resolve) => (release = resolve));
+  let lostKey = '';
   await p.route('**/*ResourceService/AnswerHeldRoll', async (route) => {
+    lostKey = route.request().postDataJSON().idempotencyKey;
     await gate;
     await route.fulfill({ status: 503, contentType: 'application/json', body: '{"code":"unavailable","message":"x"}' });
   });
@@ -446,12 +448,14 @@ export async function cutFailureFlow(t: NpcTable, v: NpcView): Promise<void> {
   await expectDashed(q.getByRole('button', { name: 'Deixar passar' }));
   await see(v, p, 'bard-cutting');
   release();
-  await expect(q.getByRole('alert')).toContainText('Não deu para cortar agora. Nada foi gasto. Tente de novo.');
+  await expect(q.getByRole('alert')).toContainText('Não deu para saber se o corte foi feito. Aperte de novo: o app pede a mesma rolagem.');
   await see(v, p, 'bard-cut-error');
   await p.unroute('**/*ResourceService/AnswerHeldRoll');
-  // Nothing was spent, and the question is still there to answer.
+  // The question is still there to answer, and pressing again sends the same key.
   await expect(q.getByRole('button', { name: 'Deixar passar' })).toBeVisible();
+  const again = p.waitForRequest('**/*ResourceService/AnswerHeldRoll');
   await q.getByRole('button', { name: 'Cortar', exact: true }).click();
+  expect((await again).postDataJSON().idempotencyKey).toBe(lostKey);
   await expect(q).toContainText('Você cortou');
   await expect(q).toContainText('Restam 2');
   await q.getByRole('button', { name: 'Voltar à cena' }).click();

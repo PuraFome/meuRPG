@@ -8,7 +8,11 @@ import {
   CombatantKind,
   ReactionKind,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
-import { AttackOptionSchema, AttackSchema } from '../../../../gen/meurpg/rules/v1/rules_pb';
+import {
+  AttackOptionSchema,
+  AttackSchema,
+  TurnOptionsSchema,
+} from '../../../../gen/meurpg/rules/v1/rules_pb';
 import { combatant, encounter, reactionWindow } from '../../../core/combat/combat-testing';
 import { settle } from '../../../../test-settle';
 import { AttackSheet } from './attack-sheet/attack-sheet';
@@ -218,6 +222,36 @@ describe("CombatView, the master's legendary offers", () => {
         rangeFt: 15,
         damage: '2d8 + 8',
       }),
+    });
+
+    it('opens nothing when another fight begins while the options are read (#2012)', async () => {
+      const none = {
+        options: create(TurnOptionsSchema, {}),
+        attackTargets: [],
+        spellTargets: [],
+        pendingDamages: [],
+        resourceTargets: [],
+      };
+      let answer: (value: unknown) => void = () => undefined;
+      const { fixture, el, opened, state } = mountCombatView({
+        enc: running(),
+        master: true,
+        matches: LAPTOP,
+        api: {
+          turnOptions: (...args) =>
+            args[2] === 'd' ? new Promise((done) => (answer = done)) : none,
+        },
+      });
+      await settle(fixture);
+      Array.from(el.querySelectorAll<HTMLButtonElement>('[data-testid="legendary-row"] button'))
+        .find((b) => plain(b) === 'Atacar')!
+        .click();
+      state.apply(running({ id: 'fight-2' }));
+      await settle(fixture);
+      answer({ ...none, options: create(TurnOptionsSchema, { attacks: [tailAttack] }) });
+      await settle(fixture);
+
+      expect(opened.some((o) => o.component === AttackSheet)).toBe(false);
     });
 
     it("opens the creature's attack sheet with the option, its title and the cost, and spends nothing itself", async () => {

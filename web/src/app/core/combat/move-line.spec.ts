@@ -39,6 +39,15 @@ describe('moveLine', () => {
     );
   });
 
+  it('has no move for a surprised one, as for a grappled one (#1901)', () => {
+    expect(moveLine(own(), false, true)).toMatchObject({
+      lead: 'Indisponível: Surpresa.',
+      rest: '',
+      percent: 0,
+      canMove: false,
+    });
+  });
+
   it('has no move left', () => {
     expect(moveLine(own({ movementLeftDft: 0, movementLeftFt: 0 }), false)).toMatchObject({
       lead: 'Sem movimento',

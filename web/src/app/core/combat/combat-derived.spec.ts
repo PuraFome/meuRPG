@@ -313,6 +313,11 @@ describe('unactedPlayerOnTurn', () => {
       currentCombatantId: 't',
     });
 
+  it('asks nothing for a surprised player, who could not act (#1901)', () => {
+    expect(unactedPlayerOnTurn(turn({}), (id) => id === 't')).toBe('');
+    expect(unactedPlayerOnTurn(turn({}), () => false)).toBe('Toren');
+  });
+
   it('names a player on turn who has not acted', () => {
     expect(unactedPlayerOnTurn(turn({}))).toBe('Toren');
   });

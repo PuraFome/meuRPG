@@ -36,6 +36,14 @@
   }
 }
 
+.card__ranges {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 240px));
+  align-items: start;
+  gap: var(--mr-space-4) var(--mr-space-3);
+}
+
 .card__name {
   grid-column: 1 / -1;
 

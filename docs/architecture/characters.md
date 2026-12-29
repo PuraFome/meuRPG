@@ -131,14 +131,17 @@ The main reasons:
 | `ARCHIVED_CONTENT`, `SWITCHED_OFF_CONTENT`, `TABLE_CONTENT_STAYS` | A new choice of an archived or switched-off table entry, or a sheet with an `@mesa` key moved to another campaign. |
 | `NOT_RESERVED`, `NOT_CLAIMED`, `RESERVED`, `CLAIM_LINK_USED`, `CLAIM_OWN_LINK`, `CHARACTER_IN_COMBAT` | Reserved characters and claim links. |
 | `NO_CHANGES_REQUESTED`, `NOT_DEAD` | `ResubmitCharacter` with no request open; `ReviveCharacter` of a living character. |
-| `CREATURE_IN_COMBAT`, `CREATURE_LIMIT` | A character's creatures (at most 40 at a time). |
+| `CREATURE_IN_COMBAT`, `CREATURE_LIMIT`, `SUMMON_LIVE_LIMIT` | A character's creatures (at most 40 at a time, and at most a summon's `max_live` of it). |
 
 An `invalid_argument` names the field with the proto path (`sheet.full.base_scores.intelligence`) and the `InvalidField` detail, and never repeats what the person typed.
 
 ## The basic (NPC) sheet
 
-`BasicSheet` stores `initiative_bonus` (-10 to +20) and up to three `BasicAttack`: name (1 to 40 characters), attack bonus (-10 to +20), damage dice (1 to 20 dice of 4, 6, 8, 10 or 12 faces), damage bonus (-20 to +40), damage type (the SRD's 13) and reach in feet (0 to 600; 0 is melee, 1.5 m).
-The reach is in the API, but the screen has no field for it: it returns the value as it came.
+`BasicSheet` stores `initiative_bonus` (-10 to +20) and up to three `BasicAttack`: name (1 to 40 characters), attack bonus (-10 to +20), damage dice (1 to 20 dice of 4, 6, 8, 10 or 12 faces), damage bonus (-20 to +40), damage type (the SRD's 13), normal range or reach in feet (`range_ft`, 0 to 600) and long range in feet (`long_range_ft`, 0 for none).
+A long range needs a normal range over 5 ft, is not under it and is at most 600.
+With no long range, a normal range of 0 is a melee attack of 1.5 m and one of up to 10 ft is a melee attack with that reach; anything farther is ranged.
+An attack with the name of one in the creature's stat block is melee or ranged as the block says; a long range on the sheet wins over the block's.
+The screen asks both in metres, in steps of 1.5 m, and empty means none.
 The old free-text `attack_bonus` and `damage` fields ("1d6+2 cortante") stay in the `.proto` only to read sheets saved before the structured attacks.
 
 The conversion happens on read, with no migration: `loadSheet` calls `upgradeLegacyAttack` (`legacy_attack.go`), a pure function that reads "NdS+K type", in Portuguese or English, and turns it into an attack called "Ataque" with the old bonus, zeroing the old fields.
@@ -595,7 +598,7 @@ A player with another living character blocks it (RN-03), and a combat that is n
 `CharacterService.CreateNpcFromCreature` (`npcfromcreature.go`; "Criar NPC", MR-042) makes a named NPC with a basic sheet from the SRD stat block.
 Master only; the kind is `MINION` (the default) or `STORY`, since the full sheet of `ENEMY` and `BOSS` asks for class and race, which a creature lacks.
 
-- The sheet is built from `Content.CreatureByKey` and `MonsterDerived` and passes through the same checks as a typed basic sheet (`cleanBasicSheet`): armor class, average hit points, speed (the walking one, or the largest), initiative (the Dexterity modifier), size, CR, XP, the abilities and up to three weapon or spell attacks with the bonus, the reach and the first damage.
+- The sheet is built from `Content.CreatureByKey` and `MonsterDerived` and passes through the same checks as a typed basic sheet (`cleanBasicSheet`): armor class, average hit points, speed (the walking one, or the largest), initiative (the Dexterity modifier), size, CR, XP, the abilities and up to three weapon or spell attacks with the bonus, the reach or range, the long range of a ranged one and the first damage.
 - `BasicAttack` holds a single damage: the other parts go in the description ("Mordida: +2d6 fogo."); the save and other effects stay in the SRD sheet; an attack without damage or with a die the sheet lacks is left out.
   The combat reads an attack that was left out, and one past the third, from the stat block ([Combat](play/combat.md)).
 - The description also carries, for the master, the Multiattack count in words and the creature's Spellcasting or Innate Spellcasting in Portuguese (`npcspellcasting.go`: ability, DC, attack bonus, and the spells by level with their slots, cut to 1,500 characters): for the master to read; the NPC's own spells in combat come from `rules.Content.MonsterCaster` (see `play/creatures.md`), not from this text.

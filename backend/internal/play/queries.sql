@@ -786,7 +786,7 @@ WHERE encounter_id = $1 AND kind = 'opportunity_offered'
 -- name: ListRecentSessionEvents :many
 -- The session's latest events, newest first (the undo looks for the last action). The drop of a held roll is left out: it
 -- is no action of anybody's, and no walk over these rows may stop on it.
-SELECT id, seq, kind, encounter_id, payload, idempotency_key FROM session_events
+SELECT id, seq, kind, encounter_id, payload, idempotency_key, character_id FROM session_events
 WHERE game_session_id = $1 AND kind <> 'held_roll_dropped'
 ORDER BY seq DESC
 LIMIT $2;

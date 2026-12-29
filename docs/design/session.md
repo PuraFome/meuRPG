@@ -27,6 +27,7 @@ Other panels use a `line` border. A "burgundy border" is never used for anything
 - **Ending the session** asks in place under the bar, in a `role="group"` marked `data-confirm` (clicks are ignored for the first 500 ms) on the warning surface: "**Encerrar a sessão 3?** Ela não reabre depois.", "Cancelar" (focused, with a 2 px accent ring, in the neutral ink) and "Confirmar encerramento", the only one outlined in the danger ink; on a phone the two buttons are full width, equal and 48 px high. Cancelling returns focus to the "Sessão" button; a failure says "Não foi possível encerrar a sessão." under the bar.
   While a combat is running or in setup, a line of its own comes first, above the question and part of the group's name: "O combate acaba com a sessão e não volta na próxima. Para dar o XP, encerre antes com "Encerrar combate"." or "O combate que você está montando acaba com a sessão e não volta na próxima.". It follows the combat while the confirm is open, and it is announced (`aria-live`). While the page has no answer about the combat (the read has not answered yet, or the last one failed) and it shows no open one, the line says "Se houver um combate aberto, ele acaba junto com a sessão." instead.
 - **Reconnecting:** the pill and "desde" stay; the neutral notice, a full-width row under the title (one line on a phone, more when it says that the campaign is open in many pages), says "Reconectando… Última atualização às 21:14. Não dá para rolar sem conexão." (without the time on a phone; once newer pages of the same person replaced this one twice in a row, "O MeuRPG está aberto em muitas páginas suas. Feche uma delas para esta continuar ao vivo." takes the time's place, on a phone too), and "Dados" is off on a dashed border (still focusable, `aria-describedby` points at the notice).
+- **Signed out mid-game:** a warning notice over the page, sticky while it scrolls (inside the full-screen chat on a phone), says "Você saiu da conta. Entre de novo para continuar." with "Entrar", which comes back to the same page. With a line typed and not sent it adds "A mensagem digitada se perde ao entrar.". The page does not leave by itself, and a conversation line that was refused goes back to its box, with no notice of its own, when nobody changed the box since the line left it; otherwise it stays in the conversation as not sent, with "Tentar de novo".
 - **Pinned phone nav** (`app-session-tabs`): under 768 px, "Cena | Ficha | Conversa" is fixed to the bottom of every live screen (64 px plus the safe-area inset), outside the page, so it stays usable while the chat covers it.
   The page keeps `--mr-session-nav` of room under its content, the full-screen chat ends above the nav, and the player's sticky turn bar sits right above it (`bottom: var(--mr-session-nav)`); at 320 x 568 both bars leave the turn usable.
   "Cena" is the page, "Ficha" is the player's panel inside the session (a player without a living character finds the notice that says so; the master's second item is "Grupo", below), "Conversa" the chat; the current one is `aria-current`; the count on "Conversa" (a 20 px pill in `--mr-accent`) is in words in the name and stays live while "Ficha" is open; only the current item is filled, and new messages show as the badge alone. The nav's top line is drawn outside its box (exactly 64 px), so the player's turn bar sits flush above it.
@@ -301,13 +302,15 @@ No text of this feature takes a gender from a creature's name: a name follows "d
   The one filled button names the roll ("Rolar Enganação de Capitão bandido").
   With nothing chosen, or a d20 outside 1 to 20, it is the dashed one with the reason above it ("Escolha quem rola e o teste.", "O d20 vai de 1 a 20."), and "Rolando…" while the roll is on the way.
   A refusal stays in the sheet as an alert: "Um combate começou.", "Só numa sessão aberta.", "Não deu para rolar agora."
-  Each says nothing was rolled.
+  Each of these says nothing was rolled.
+  When the answer is lost the alert says it does not know whether the check was rolled: pressing again asks for the same roll.
 - **The master's card** (`app-npc-check-card`) is under the head of "Ações e rolagens" (or with the entry when no scene is open), titled "Capitão bandido · Enganação".
   It shows the number in a box, how it came ("d20 (13) + 4 = 17"; after a cut "17 − 4 = 13, por enquanto"), "Só você vê", and one row for each bard asked in the party's order.
   The tags are "Esperando Brisa", "Na fila", "Cortou 4", "Deixou passar" and "Sem resposta".
   A question the server closed (the master went on, the creature's token was hidden after the roll, or the bard's player left the scene) reads "Sem resposta" with "d8 · a pergunta foi encerrada · nada gasto".
   Only the formula and its line are a polite live region; the number in the box is read once, as "Total 13".
   While a bard may still answer the card has "Continuar sem esperar" (it closes every open question and keeps the cuts); a skip that fails reads the card again.
+  A lost answer to the skip says it does not know whether the wait ended, unless that read shows the check settled.
   A settled card has the "X" that hides it on this device only: the hidden card is kept for the page, so a scene opening or closing does not bring it back, and a reload shows it again until the next check or the end of the session.
   The "X" sends the focus to the button "Teste de um NPC".
   A creature with no known bonus adds "Sem bônus: Bartolo não tem número para Persuasão. O d20 contou com +0: some o bônus que achar justo."
@@ -323,7 +326,10 @@ No text of this feature takes a gender from a creature's name: a name follows "d
   Letting it pass closes the sheet and leaves "Você deixou passar. Nada foi gasto." on the page for a moment.
   When the question is closed while the sheet is open (the master went on, the creature's token was hidden after the roll, the bard's player left the scene) the open sheet reads "A pergunta foi encerrada. Nada foi gasto." as an alert, with only "Fechar".
   An answer that arrives after that is refused: "A pergunta já foi encerrada. Nada foi gasto." when the server no longer has the question (not found, or no open session), and "Essa pergunta já foi respondida. Nada foi gasto." when this bard answered it already.
-  A failure reads "Não deu para cortar agora. Nada foi gasto. Tente de novo."
+  A failure the server answered reads "Não deu para cortar agora. Nada foi gasto. Tente de novo."
+  A lost answer reads "Não deu para saber se o corte foi feito. Aperte de novo: o app pede a mesma rolagem.", or says it does not know whether the pass was taken.
+  After a cut with a lost answer, nothing says that nothing was spent.
+  A call refused for asking too often was not carried out, and reads as any refusal.
   The content of the sheet is inside a polite live region, and when the phase changes the new primary button takes the focus.
   A different question that comes while a result is on screen or an answer is on its way waits for the sheet to close.
   RN-10: the bard never reads the creature's d20, bonus, total or DC, and no other player reads anything.

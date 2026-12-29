@@ -168,3 +168,11 @@ func (e *logEntry) removalView(v combatViewer, owner bool, out *playv1.CombatLog
 	out.KeyNamePt = e.partLabel
 	return true
 }
+
+// absorbedAtZero is how much of an applied damage the temporary hit points of a character already at 0 took.
+func (ev actionEvent) absorbedAtZero() int32 {
+	if ev.Before == nil || ev.After == nil || ev.Before.HP > 0 || ev.Before.Shape != nil {
+		return 0
+	}
+	return ev.Before.Temp - ev.After.Temp
+}

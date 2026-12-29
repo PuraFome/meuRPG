@@ -8,6 +8,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/infusion"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
 // These tests need no database: they freeze which events lastAction walks past
@@ -53,6 +54,10 @@ func TestLastActionChain(t *testing.T) {
 		rows []chainRow // newest first
 		want string     // "" for nothing to undo
 	}{
+		{"a walk that lost its areas' catches closes the chain", []chainRow{{id: "x", kind: eventCombatantMoved, enc: enc, raw: []byte(`{"from":{},"area_lost":true}`)}, under}, ""},
+		{"an answer's added effect is passed over", []chainRow{{id: "x", kind: eventLastingAdded, enc: enc, ev: actionEvent{ByZoneMove: true}}, under}, "act"},
+		{"an answer's ended effect is passed over", []chainRow{{id: "x", kind: eventLastingEnded, enc: enc, ev: actionEvent{ByZoneMove: true}}, under}, "act"},
+		{"an effect added by hand closes the chain", []chainRow{{id: "x", kind: eventLastingAdded, enc: enc}, under}, ""},
 		{"a summoned creature is passed over", []chainRow{{id: "x", kind: eventCreatureSummoned, enc: enc}, under}, "act"},
 		{"a dismissed creature is passed over", []chainRow{{id: "x", kind: eventCreatureDismissed, enc: enc}, under}, "act"},
 		{"a concentration that ended at 0 hit points is passed over", []chainRow{{id: "x", kind: eventDamageApplied, enc: enc, ev: actionEvent{Reaction: &reactionEvent{Kind: concentrationEnd}}}, under}, "act"},
@@ -100,6 +105,33 @@ func TestLastActionChain(t *testing.T) {
 		{"an undoable kind of another combat closes the chain", []chainRow{{id: "x", kind: eventAttackRolled, enc: "other"}, under}, ""},
 		{"an undoable kind with no combat closes the chain", []chainRow{{id: "x", kind: eventAttackRolled}, under}, ""},
 		{"a kind an undo cannot take back closes the chain", []chainRow{{id: "x", kind: eventTurnEnded, enc: enc}, under}, ""},
+		{"a save whose change passed the turn closes the chain", []chainRow{{id: "x", kind: eventConcentrationSaveRolled, enc: enc, ev: actionEvent{HPKept: true}}, {id: "t", kind: eventTurnEnded}, under}, ""},
+		{"a pass whose change passed the turn closes the chain", []chainRow{{id: "x", kind: eventReactionDeclined, enc: enc}, {id: "t", kind: eventTurnEnded}, under}, ""},
+		{"a used Hellish Rebuke is an action to undo", []chainRow{{id: "x", kind: eventReactionAnswered, enc: enc, ev: actionEvent{Reaction: &reactionEvent{Kind: string(reaction.HellishRebukeKind), Used: true}}}, under}, "x"},
+		{"a used Uncanny Dodge closes the chain", []chainRow{{id: "x", kind: eventReactionAnswered, enc: enc, ev: actionEvent{Reaction: &reactionEvent{Kind: string(reaction.UncannyDodgeKind), Used: true}}}, under}, ""},
+		{"a used Cutting Words closes the chain", []chainRow{{id: "x", kind: eventReactionAnswered, enc: enc, ev: actionEvent{Reaction: &reactionEvent{Kind: string(reaction.CuttingWords), Used: true}}}, under}, ""},
+		{"a used Counterspell closes the chain", []chainRow{{id: "x", kind: eventReactionAnswered, enc: enc, ev: actionEvent{Reaction: &reactionEvent{Kind: string(reaction.CounterspellKind), Used: true}}}, under}, ""},
+		{"a pass that lets a held action go on closes the chain", []chainRow{{id: "x", kind: eventReactionAnswered, enc: enc, ev: actionEvent{Reaction: &reactionEvent{Kind: string(reaction.CuttingWords)}}}, under}, ""},
+		{"a Protection let pass closes the chain", []chainRow{{id: "x", kind: eventReactionAnswered, enc: enc, ev: actionEvent{Reaction: &reactionEvent{Kind: string(reaction.ProtectionKind)}}}, under}, ""},
+		{"a used Deflect Missiles closes the chain", []chainRow{{id: "x", kind: eventReactionAnswered, enc: enc, ev: actionEvent{Reaction: &reactionEvent{Kind: string(reaction.DeflectKind), Used: true}}}, under}, ""},
+		{"a used reducing maneuver closes the chain", []chainRow{{id: "x", kind: eventReactionAnswered, enc: enc, ev: actionEvent{Reaction: &reactionEvent{Kind: string(reaction.ManeuverReduceKind), Used: true}}}, under}, ""},
+		{"a used Feather Fall closes the chain", []chainRow{{id: "x", kind: eventReactionAnswered, enc: enc, ev: actionEvent{Reaction: &reactionEvent{Kind: string(reaction.FeatherFall), Used: true}}}, under}, ""},
+		{"a dismount let pass closes the chain", []chainRow{{id: "x", kind: eventReactionAnswered, enc: enc, ev: actionEvent{Reaction: &reactionEvent{Kind: string(reaction.Dismount)}}}, under}, ""},
+		{"the master's check on an attack roll is passed over to the attack it let go on", []chainRow{{id: "x", kind: eventReactionAnswered, enc: enc, ev: actionEvent{Reaction: &reactionEvent{Kind: string(reaction.MasterCheck), ByMaster: true, Roll: "attack"}}}, under}, "act"},
+		{"a held spell an undo gave back leaves the readying to undo", []chainRow{
+			{id: "u", kind: eventActionUndone, enc: enc, ev: actionEvent{Undone: "t", UndoneAlso: []string{"l"}}},
+			{id: "t", kind: eventTrapTriggered, enc: enc},
+			{id: "l", kind: eventReadiedLost, enc: enc, ev: actionEvent{Readied: &readiedEvent{ID: "r"}}},
+			{id: "x", kind: eventActionReadied, enc: enc, ev: actionEvent{Readied: &readiedEvent{ID: "r"}}},
+		}, "x"},
+		{"the master's check on a cast closes the chain", []chainRow{{id: "x", kind: eventReactionAnswered, enc: enc, ev: actionEvent{Reaction: &reactionEvent{Kind: string(reaction.MasterCheck), ByMaster: true}}}, under}, ""},
+		{"a held action that was dropped closes the chain", []chainRow{{id: "x", kind: eventReactionAnswered, enc: enc, ev: actionEvent{Reaction: &reactionEvent{Kind: reactionHeldDropped, Used: true}}}, under}, ""},
+		{"a used answer whose change passed a held turn closes the chain", []chainRow{{id: "x", kind: eventReactionAnswered, enc: enc, ev: actionEvent{Reaction: &reactionEvent{Kind: string(reaction.HellishRebukeKind), Used: true}}}, {id: "t", kind: eventTurnEnded}, under}, ""},
+		{"a cover marked is passed over", []chainRow{{id: "x", kind: eventCoverSet, enc: enc}, under}, "act"},
+		{"a creature the master hid or showed is passed over", []chainRow{{id: "x", kind: eventCombatantHiddenSet, enc: enc}, under}, "act"},
+		{"a correction of the vitals is passed over", []chainRow{{id: "x", kind: eventCharacterVitalsAdjusted}, {id: "d", kind: eventDamageApplied, enc: enc, ev: actionEvent{HPKept: true}}}, "d"},
+		{"a correction is passed over to an action that writes no hit points", []chainRow{{id: "x", kind: eventCharacterVitalsAdjusted}, under}, "act"},
+		{"a correction older than an action says nothing of it", []chainRow{{id: "d", kind: eventDamageApplied, enc: enc}, {id: "x", kind: eventCharacterVitalsAdjusted}}, "d"},
 		{"an undo and its target are passed over, with the older parts it took", []chainRow{
 			{id: "u", kind: eventActionUndone, enc: enc, ev: actionEvent{Undone: "x", UndoneAlso: []string{"y"}}},
 			{id: "x", kind: eventDamageRolled, enc: enc},

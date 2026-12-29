@@ -106,86 +106,84 @@ func (th *trapHook) enter(s grid.Space) {
 	}
 }
 
-// finish is fireAll over the move's event: cs are the combatants before the move, moved the mover after it.
-func (th *trapHook) finish(ctx context.Context, c *combatTx, made actionEvent, cs []playdb.Combatant, moved playdb.Combatant) (any, error) {
-	return th.fireAll(ctx, c, eventCombatantMoved, c.withSpentMarks(made), cs, moved)
+// finish is fireAll over the move's event.
+func (th *trapHook) finish(ctx context.Context, c *combatTx, made actionEvent) (any, error) {
+	return th.fireAll(ctx, c, eventCombatantMoved, c.withSpentMarks(made))
 }
 
 // fireAll fires the traps entered, one by one, and returns the change's own event: made when none fired, else the last
-// firing, and then made is written now, as kind, so that the firing comes after it in the history (and a retry finds it
-// under the idempotency key). An earlier firing is written as an event of its own.
-func (th *trapHook) fireAll(ctx context.Context, c *combatTx, kind string, made actionEvent, cs []playdb.Combatant, moved playdb.Combatant) (actionEvent, error) {
+// firing. Before each firing lands, the event so far is written (closeBefore), so that it keeps what it did and the firing
+// comes after it in the history.
+func (th *trapHook) fireAll(ctx context.Context, c *combatTx, kind string, made actionEvent) (actionEvent, error) {
 	own := made
 	if th == nil {
 		return own, nil
 	}
-	if len(th.entered) > 0 { // what the areas let go of is the move's to undo, not the firing's
-		mark := c.endedMark()
-		if err := th.s.releaseLeavers(ctx, c); err != nil {
-			return own, err
-		}
-		own, _ = c.takeEnded(mark, own).(actionEvent)
-	}
 	for _, trap := range th.entered {
-		before := c.conditionsBefore // the event written below keeps the notes of what came before this firing
-		c.conditionsBefore = conditionsBefore{}
-		ev, err := th.fire(ctx, c, trap, cs, moved)
+		ev := &trapFireEvent{PointID: trap.PointID, MapID: trap.MapID}
+		prev, err := th.s.triggerInCombat(ctx, c, trap, ev)
+		if errors.Is(err, maplink.ErrTrapNotArmed) {
+			continue // fired or disarmed meanwhile: the mover's change stands
+		}
 		if err != nil {
 			return own, err
 		}
-		if ev == nil {
-			c.conditionsBefore = before
-			continue
+		if err := th.s.closeBefore(ctx, c, kind, own); err != nil {
+			return own, err
 		}
-		own.conditionsBefore = before
-		if err := insertEvent(ctx, c, kind, &c.actorUserID, nil, own); err != nil {
+		kind, c.kind = eventTrapTriggered, eventTrapTriggered
+		if err := th.fire(ctx, c, trap, prev, ev); err != nil {
 			return own, err
 		}
 		th.fired = append(th.fired, ev)
-		kind, c.kind = eventTrapTriggered, eventTrapTriggered
-		own = actionEvent{Round: c.enc.Round, Actor: moved.ID, Trap: ev, StoppedEarly: made.StoppedEarly, OnTurn: made.OnTurn, MoveID: made.MoveID}
+		own = actionEvent{Round: c.enc.Round, Actor: th.mover.ID, Trap: ev, StoppedEarly: made.StoppedEarly, OnTurn: made.OnTurn, MoveID: made.MoveID}
 	}
 	return own, nil
 }
 
-// fire fires a trap on everyone it catches; nil when it was fired or disarmed meanwhile (the mover's change stands).
-func (th *trapHook) fire(ctx context.Context, c *combatTx, trap maplink.Trap, cs []playdb.Combatant, moved playdb.Combatant) (*trapFireEvent, error) {
-	if len(th.fired) > 0 { // the firing before may have hurt the mover
-		var err error
-		if cs, err = listCombatants(ctx, c); err != nil {
-			return nil, err
-		}
-		if now, ok := combatantByID(cs, moved.ID); ok {
-			moved = now
-		}
+// closeBefore writes the event of what came before a firing, with all it ended and its areas' lines.
+func (s *Service) closeBefore(ctx context.Context, c *combatTx, kind string, own actionEvent) error {
+	if err := s.settleSpaces(ctx, c); err != nil {
+		return err
+	}
+	if err := s.pruneHolds(ctx, c, ""); err != nil {
+		return err
+	}
+	if err := s.releaseLeavers(ctx, c); err != nil {
+		return err
+	}
+	own.conditionsBefore, c.conditionsBefore = c.conditionsBefore, conditionsBefore{}
+	kept, err := keepCaught(ctx, c, c.takeEnded(c.from, own))
+	if err != nil {
+		return err
+	}
+	if err := insertEvent(ctx, c, kind, &c.actorUserID, nil, kept); err != nil {
+		return err
+	}
+	c.caught = nil
+	return flushZoneLines(ctx, c)
+}
+
+// fire rolls a firing that has started on everyone it catches, as the change left them until now: the action, its areas
+// and the firings before.
+func (th *trapHook) fire(ctx context.Context, c *combatTx, trap, prev maplink.Trap, ev *trapFireEvent) error {
+	cs, err := listCombatants(ctx, c)
+	if err != nil {
+		return err
+	}
+	moved, ok := combatantByID(cs, th.mover.ID)
+	if !ok {
+		moved = th.mover
 	}
 	// Who is caught: the mover, and, when the trap hits the area, everyone in it.
-	after := slices.Clone(cs)
-	if i := slices.IndexFunc(after, func(o playdb.Combatant) bool { return o.ID == moved.ID }); i >= 0 {
-		after[i] = moved
-	}
-	if rider := riderOf(after, moved.ID); rider != nil { // the rider went along on the mount's square
-		rider.GridCol, rider.GridRow = moved.GridCol, moved.GridRow
-	}
-	after, err := th.s.standingNow(ctx, c, after)
-	if err != nil {
-		return nil, err
-	}
-	if now, ok := combatantByID(after, moved.ID); ok { // the mover may squeeze where it landed
-		moved = now
-	}
 	caught := []playdb.Combatant{moved}
 	if trap.Spec.GetEffect().GetTargets() != rulesv1.TrapTargets_TRAP_TARGETS_MANUAL {
-		caught = inArea(after, trap)
+		caught = inArea(cs, trap)
 		if !slices.ContainsFunc(caught, func(o playdb.Combatant) bool { return o.ID == moved.ID }) {
 			caught = append([]playdb.Combatant{moved}, caught...)
 		}
 	}
-	ev, err := th.s.fireInCombat(ctx, c, trap, caught, false, "")
-	if errors.Is(err, maplink.ErrTrapNotArmed) {
-		return nil, nil
-	}
-	return ev, err
+	return th.s.landTrap(ctx, c, trap, prev, ev, caught)
 }
 
 // after tells the streams about the traps the move changed, after the commit: the

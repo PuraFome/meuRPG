@@ -82,7 +82,7 @@ hold damage | held | {"rolled": {"physical": true, "total": 6}}
 pending 
 event damage_rolled {"combatant_id": "Goblin", "hp_kept": true, "key": "basic:0", "pending_id": "?", "reaction": {"group": "?", "hold": true}, "round": 1, "target_id": "Toren"}
 event damage_rolled {"amount": 3, "combatant_id": "Goblin", "cut_group": "?", "cut_total": 6, "damage_type": "damage-type:slashing", "dice_count": 1, "dice_sides": 6, "key": "basic:0", "modifier": 2, "pending_id": "?", "physical": true, "round": 1, "shown": 3, "target_id": "Toren", "total": 3}
-event reaction_answered {"combatant_id": "Reator", "reaction": {"after": 3, "before": 6, "die": 3, "die_sides": 6, "group": "?", "kind": "cutting_words", "reduction": 3, "roll": "damage", "used": true, "window": "?"}, "round": 1, "target_id": "Goblin"}
+event reaction_answered {"combatant_id": "Reator", "hp_kept": true, "reaction": {"after": 3, "before": 6, "die": 3, "die_sides": 6, "group": "?", "kind": "cutting_words", "reduction": 3, "roll": "damage", "used": true, "window": "?"}, "round": 1, "target_id": "Goblin"}
 combatant Brisa | <nil> | <nil> | false | 0 | 0 | - | false | - | - | false | 8 | 8 | false | false
 combatant Goblin | 7 | 0 | false | 0 | 0 | - | false | - | - | false | 4 | 3 | false | false
 combatant Reator | <nil> | <nil> | false | 0 | 0 | - | false | - | - | true | 4 | 4 | false | false
@@ -97,7 +97,7 @@ hold damage | released | {"rolled": {"physical": true, "total": 6}}
 pending 
 event damage_rolled {"combatant_id": "Goblin", "hp_kept": true, "key": "basic:0", "pending_id": "?", "reaction": {"group": "?", "hold": true}, "round": 1, "target_id": "Toren"}
 event damage_rolled {"amount": 6, "combatant_id": "Goblin", "damage_type": "damage-type:slashing", "dice_count": 1, "dice_sides": 6, "key": "basic:0", "modifier": 2, "pending_id": "?", "physical": true, "round": 1, "shown": 6, "target_id": "Toren", "total": 6}
-event reaction_answered {"combatant_id": "Reator", "reaction": {"kind": "cutting_words", "window": "?"}, "round": 1, "target_id": "Goblin"}
+event reaction_answered {"combatant_id": "Reator", "hp_kept": true, "reaction": {"kind": "cutting_words", "window": "?"}, "round": 1, "target_id": "Goblin"}
 combatant Brisa | <nil> | <nil> | false | 0 | 0 | - | false | - | - | false | 8 | 8 | false | false
 combatant Goblin | 7 | 0 | false | 0 | 0 | - | false | - | - | false | 4 | 3 | false | false
 combatant Reator | <nil> | <nil> | false | 0 | 0 | - | false | - | - | false | 4 | 4 | false | false
@@ -120,7 +120,7 @@ hold damage | held | {"rolled": {"physical": true, "total": 8}}
 == a damage held for Deflect Missiles, then deflected ==
 pending 
 event damage_rolled {"combatant_id": "Goblin", "hp_kept": true, "key": "basic:1", "pending_id": "?", "reaction": {"group": "?", "hold": true}, "round": 1, "target_id": "Reator"}
-event reaction_answered {"combatant_id": "Reator", "reaction": {"before": 8, "caught": true, "die": 8, "die_sides": 10, "kind": "deflect_missiles", "used": true, "window": "?"}, "round": 1, "target_id": "Goblin"}
+event reaction_answered {"combatant_id": "Reator", "hp_kept": true, "reaction": {"before": 8, "caught": true, "die": 8, "die_sides": 10, "kind": "deflect_missiles", "used": true, "window": "?"}, "round": 1, "target_id": "Goblin"}
 combatant Brisa | <nil> | <nil> | false | 0 | 0 | - | false | - | - | false | 8 | 8 | false | false
 combatant Goblin | 7 | 0 | false | 0 | 0 | - | false | - | - | false | 4 | 3 | false | false
 combatant Reator | <nil> | <nil> | false | 0 | 0 | - | false | - | - | true | 4 | 4 | false | false
@@ -132,7 +132,7 @@ hold damage | held | {"rolled": {"physical": true, "total": 8}}
 pending 
 event damage_rolled {"combatant_id": "Goblin", "hp_kept": true, "key": "basic:1", "pending_id": "?", "reaction": {"group": "?", "hold": true}, "round": 1, "target_id": "Reator"}
 event damage_rolled {"amount": 8, "combatant_id": "Goblin", "damage_type": "damage-type:piercing", "dice_count": 1, "dice_sides": 6, "key": "basic:1", "modifier": 2, "pending_id": "?", "physical": true, "round": 1, "shown": 8, "target_id": "Reator", "total": 8}
-event reaction_answered {"combatant_id": "Reator", "reaction": {"kind": "deflect_missiles", "window": "?"}, "round": 1, "target_id": "Goblin"}
+event reaction_answered {"combatant_id": "Reator", "hp_kept": true, "reaction": {"kind": "deflect_missiles", "window": "?"}, "round": 1, "target_id": "Goblin"}
 combatant Brisa | <nil> | <nil> | false | 0 | 0 | - | false | - | - | false | 8 | 8 | false | false
 combatant Goblin | 7 | 0 | false | 0 | 0 | - | false | - | - | false | 4 | 3 | false | false
 combatant Reator | <nil> | <nil> | false | 0 | 0 | - | false | - | - | false | 4 | 4 | false | false
@@ -154,7 +154,7 @@ hold damage | held | {"rolled": {"physical": true, "total": 8}}
 pending 
 event damage_rolled {"combatant_id": "Goblin", "hp_kept": true, "key": "basic:0", "pending_id": "?", "reaction": {"group": "?", "hold": true}, "round": 1, "target_id": "Reator"}
 event damage_rolled {"amount": 4, "combatant_id": "Goblin", "damage_type": "damage-type:slashing", "dice_count": 1, "dice_sides": 6, "key": "basic:0", "modifier": 2, "pending_id": "?", "physical": true, "round": 1, "shown": 4, "target_id": "Reator", "total": 4}
-event reaction_answered {"combatant_id": "Reator", "reaction": {"after": 4, "before": 8, "kind": "uncanny_dodge", "used": true, "window": "?"}, "round": 1, "target_id": "Goblin"}
+event reaction_answered {"combatant_id": "Reator", "hp_kept": true, "reaction": {"after": 4, "before": 8, "kind": "uncanny_dodge", "used": true, "window": "?"}, "round": 1, "target_id": "Goblin"}
 combatant Brisa | <nil> | <nil> | false | 0 | 0 | - | false | - | - | false | 8 | 8 | false | false
 combatant Goblin | 7 | 0 | false | 0 | 0 | - | false | - | - | false | 4 | 3 | false | false
 combatant Reator | <nil> | <nil> | false | 0 | 0 | - | false | - | - | true | 4 | 4 | false | false
@@ -166,7 +166,7 @@ hold damage | released | {"rolled": {"physical": true, "total": 8}}
 pending 
 event damage_rolled {"combatant_id": "Goblin", "hp_kept": true, "key": "basic:0", "pending_id": "?", "reaction": {"group": "?", "hold": true}, "round": 1, "target_id": "Reator"}
 event damage_rolled {"amount": 8, "combatant_id": "Goblin", "damage_type": "damage-type:slashing", "dice_count": 1, "dice_sides": 6, "key": "basic:0", "modifier": 2, "pending_id": "?", "physical": true, "round": 1, "shown": 8, "target_id": "Reator", "total": 8}
-event reaction_answered {"combatant_id": "Reator", "reaction": {"kind": "uncanny_dodge", "window": "?"}, "round": 1, "target_id": "Goblin"}
+event reaction_answered {"combatant_id": "Reator", "hp_kept": true, "reaction": {"kind": "uncanny_dodge", "window": "?"}, "round": 1, "target_id": "Goblin"}
 combatant Brisa | <nil> | <nil> | false | 0 | 0 | - | false | - | - | false | 8 | 8 | false | false
 combatant Goblin | 7 | 0 | false | 0 | 0 | - | false | - | - | false | 4 | 3 | false | false
 combatant Reator | <nil> | <nil> | false | 0 | 0 | - | false | - | - | false | 4 | 4 | false | false
@@ -191,7 +191,7 @@ hold damage | held | {"rolled": {"faces": [5], "total": 8}}
 pending 
 event damage_rolled {"combatant_id": "Toren", "hp_kept": true, "key": "equipment:battleaxe", "pending_id": "?", "reaction": {"group": "?", "hold": true}, "round": 1, "target_id": "Goblin"}
 event damage_rolled {"after": {"defeated": true, "hp": 0}, "amount": 8, "applied": true, "before": {"hp": 7}, "combatant_id": "Toren", "damage_type": "damage-type:slashing", "dice_count": 1, "dice_sides": 10, "faces": [5], "key": "equipment:battleaxe", "modifier": 3, "pending_id": "?", "round": 1, "shown": 8, "target_id": "Goblin", "total": 8}
-event reaction_answered {"combatant_id": "Toren", "reaction": {"by_master": true, "kind": "master_check", "window": "?"}, "round": 1, "secret": true}
+event reaction_answered {"combatant_id": "Toren", "holds": {"Goblin": {"defeated": true, "hp": 0}}, "hp_kept": true, "reaction": {"by_master": true, "kind": "master_check", "window": "?"}, "round": 1, "secret": true}
 combatant Brisa | <nil> | <nil> | false | 0 | 0 | - | false | - | - | false | 8 | 8 | false | false
 combatant Goblin | 0 | 0 | true | 0 | 0 | - | false | - | - | false | 4 | 3 | false | false
 combatant Pensantus | <nil> | <nil> | false | 0 | 0 | - | false | - | - | false | 10 | 3 | false | false
@@ -246,7 +246,7 @@ hold damage | held | {"part_rolls": [{"count": 1, "counted": true, "damage_type"
 pending 
 event damage_rolled {"combatant_id": "Toren", "hp_kept": true, "key": "equipment:rapier", "pending_id": "?", "reaction": {"group": "?", "hold": true}, "round": 1, "target_id": "Goblin"}
 event damage_rolled {"after": {"defeated": true, "hp": 0}, "amount": 12, "applied": true, "before": {"hp": 7}, "combatant_id": "Toren", "damage_type": "damage-type:piercing", "dice_count": 1, "dice_sides": 8, "faces": [3], "feature_before": {"sneak_attack": null}, "key": "equipment:rapier", "modifier": 3, "parts": [{"count": 1, "counted": true, "damage_type": "damage-type:piercing", "faces": [3], "flat": 3, "key": "weapon", "label": "Rapieira", "sides": 8, "sum": 3}, {"count": 2, "counted": true, "damage_type": "damage-type:piercing", "faces": [4, 2], "key": "sneak-attack", "label": "Ataque Furtivo", "sides": 6, "sum": 6}], "pending_id": "?", "round": 1, "shown": 12, "target_id": "Goblin", "total": 12}
-event reaction_answered {"combatant_id": "Toren", "reaction": {"by_master": true, "kind": "master_check", "window": "?"}, "round": 1, "secret": true}
+event reaction_answered {"combatant_id": "Toren", "holds": {"Goblin": {"defeated": true, "hp": 0}}, "hp_kept": true, "reaction": {"by_master": true, "kind": "master_check", "window": "?"}, "round": 1, "secret": true}
 combatant Brisa | <nil> | <nil> | false | 0 | 0 | - | false | - | - | false | 3 | 3 | false | false
 combatant Goblin | 0 | 0 | true | 0 | 0 | - | false | - | - | false | 4 | 3 | false | false
 combatant Pensantus | <nil> | <nil> | false | 0 | 0 | - | false | - | - | false | 12 | 3 | false | false
@@ -774,7 +774,7 @@ damage spell:flame-strike | rolled | false | 4 | 6 | 0 | damage-type:radiant | {
 == fire and radiant of Flame Strike on a concentrating NPC that falls ==
 pending {"amount":8,"attackKey":"spell:flame-strike","attackerId":"Brisa","castId":"?","concentrationDc":14,"damageTypeKey":"damage-type:radiant","damageTypePt":"radiante","diceCount":4,"diceSides":6,"roll":{"diceCount":4,"diceSides":6,"faces":[2,2,2,2],"total":8},"status":"PENDING_DAMAGE_STATUS_APPLIED","targetDefeated":true,"targetId":"Capitão Goblin"}
 event conditions_set {"combatant_id": "Capitão Goblin", "conc_before": "spell:web", "conc_ended": "spell:web", "reaction": {"group": "?", "kind": "concentration_end"}, "round": 1}
-event damage_rolled {"after": {"defeated": true, "hp": 0}, "amount": 8, "applied": true, "before": {"hp": 7}, "combatant_id": "Brisa", "concentration_dc": 14, "damage_type": "damage-type:radiant", "dice_count": 4, "dice_sides": 6, "faces": [2, 2, 2, 2], "holds": {"Capitão Goblin": {"defeated": true, "hp": 0}}, "hp_kept": true, "key": "spell:flame-strike", "pending_id": "?", "round": 1, "settled": [{"after": {"defeated": true, "hp": 0}, "amount": 8, "applied": true, "before": {"hp": 7}, "concentration_dc": 14, "pending_id": "?", "shown": 8, "target_id": "Capitão Goblin"}], "shown": 8, "target_id": "Capitão Goblin", "total": 8}
+event damage_rolled {"after": {"defeated": true, "hp": 0}, "amount": 8, "applied": true, "before": {"hp": 7}, "combatant_id": "Brisa", "concentration_dc": 14, "damage_type": "damage-type:radiant", "dice_count": 4, "dice_sides": 6, "ended_concentrations": [{"combatant": "Capitão Goblin", "spell": "spell:web"}], "ended_lines": ["?"], "faces": [2, 2, 2, 2], "holds": {"Capitão Goblin": {"defeated": true, "hp": 0}}, "hp_kept": true, "key": "spell:flame-strike", "pending_id": "?", "round": 1, "settled": [{"after": {"defeated": true, "hp": 0}, "amount": 8, "applied": true, "before": {"hp": 7}, "concentration_dc": 14, "pending_id": "?", "shown": 8, "target_id": "Capitão Goblin"}], "shown": 8, "target_id": "Capitão Goblin", "total": 8}
 combatant Brisa | <nil> | <nil> | false | 0 | 0 | - | false | - | - | false | 5 | 6 | false | false
 combatant Capitão Goblin | 0 | 0 | true | 0 | 0 | - | false | - | - | false | 4 | 4 | false | false
 combatant Goblin | 7 | 0 | false | 0 | 0 | - | false | - | - | false | 7 | 5 | false | false

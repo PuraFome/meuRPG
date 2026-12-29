@@ -6,7 +6,7 @@ import {
 import { casterOfRevival } from '../../core/revivify/revivify-flow';
 import { applySnapshot } from '../../core/play/vitals';
 import type { CampaignInfoVm, ShownImageVm } from '../../core/play/live-session.types';
-import type { LiveSessionParts, LiveSessionServices } from './live-session-deps';
+import { type LiveSessionParts, type LiveSessionServices, signedOut } from './live-session-deps';
 import type { LiveSessionState } from './live-session-state';
 import { changeVitals } from './zero-hit-points';
 
@@ -306,7 +306,7 @@ export class LiveSessionLoader {
         return;
       case 'signed-out':
         this.closeStream();
-        this.services.auth.signIn(this.services.router.url);
+        signedOut(this.services, this.state.phase());
         return;
       case 'invalid':
         // The request itself is wrong: asking again changes nothing, "Tentar de novo" starts over.

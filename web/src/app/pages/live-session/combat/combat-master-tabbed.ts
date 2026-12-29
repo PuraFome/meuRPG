@@ -3,6 +3,7 @@ import { MatIconModule } from '@angular/material/icon';
 import type { Encounter } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { Fold } from '../../../shared/fold/fold';
 import { TabList } from '../../../shared/tab-list/tab-list';
+import { AreaTurnNotice } from './area-turn-notice/area-turn-notice';
 import { CombatBar } from './combat-bar/combat-bar';
 import { NextTurn } from './combat-bar/next-turn';
 import { SunSwitch } from './combat-bar/sun-switch';
@@ -24,6 +25,7 @@ export type CombatMasterTabbedReads = Pick<
   | 'actingSettling'
   | 'actingStillToMake'
   | 'busy'
+  | 'dismissArea'
   | 'campaignId'
   | 'coverRequest'
   | 'coverTargets'
@@ -57,6 +59,7 @@ export type CombatMasterTabbedReads = Pick<
 @Component({
   selector: 'app-combat-master-tabbed',
   imports: [
+    AreaTurnNotice,
     CombatBar,
     CombatMasterMap,
     CombatMasterTurn,

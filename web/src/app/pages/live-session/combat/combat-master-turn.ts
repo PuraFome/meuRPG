@@ -94,6 +94,9 @@ export type CombatMasterTurnReads = Pick<
   | 'tabId'
   | 'tabs'
   | 'turn'
+  | 'turnKey'
+  | 'creatureAttacksLeft'
+  | 'creatureOptions'
 > &
   CombatActionsReads &
   CombatOrderBlockReads &

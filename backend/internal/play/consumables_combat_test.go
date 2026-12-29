@@ -164,16 +164,10 @@ func TestAResistancePotionInACombatIsAnEffectOfTheReceiverForTheHourInRounds(t *
 	}
 }
 
-func TestAConsumableEventClosesTheUndoChainAndItsRetryIsTheSameUse(t *testing.T) {
+func TestAConsumableUsedInACombatIsTheUndoableActionAndItsRetryIsTheSameUse(t *testing.T) {
 	t.Parallel()
 	f := newPotionFight(t, potionCommon)
 	f.hurt(t, f.toren, 1)
-	if _, err := f.adjustHP(t, f.e, "Goblin", healHP(1)); err != nil {
-		t.Fatalf("AdjustCombatantHitPoints() error = %v", err)
-	}
-	if f.log(t, f.master, f.e).GetUndoableEventId() == "" {
-		t.Fatal("the heal of the goblin is not undoable")
-	}
 	key, entry := newKey(), f.entryOf(t, f.toren, potionCommon)
 	same := func(r *playv1.UseConsumableRequest) { r.IdempotencyKey, r.EntryId = key, entry }
 	first := f.mustUse(t, f.caio, f.toren, potionCommon, same)
@@ -181,8 +175,9 @@ func TestAConsumableEventClosesTheUndoChainAndItsRetryIsTheSameUse(t *testing.T)
 	if again.GetHealed() != first.GetHealed() || again.GetEntryId() != first.GetEntryId() || f.countEvents(t, eventConsumableUsed) != 1 {
 		t.Errorf("the retry answered %v after %v", again, first)
 	}
-	if got := f.log(t, f.master, f.e).GetUndoableEventId(); got != "" {
-		t.Errorf("the undoable event = %q after the drink, want none", got)
+	line := f.line(t, f.master)
+	if got := f.log(t, f.master, f.e).GetUndoableEventId(); !line.GetUndoable() || got != line.GetId() {
+		t.Errorf("the undoable event = %q and the line = %v, want the line of the drink", got, line)
 	}
 }
 

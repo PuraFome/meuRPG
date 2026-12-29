@@ -14,7 +14,7 @@ const (
 )
 
 // Used is the payload of consumable_used. The keys round, combatant_id, target_id and secret are the ones the
-// combat log reads from every event; the rest only the line of the use reads. Outside a combat the event has no combat
+// combat log reads from every event; the line of the use reads the rest, and the undo Entry, Item, Place and Attuned. Outside a combat the event has no combat
 // and no line; in one the line names the item to the table, and its numbers are the master's, the user's owner's and the
 // receiver's owner's alone. Secret is never set.
 type Used struct {
@@ -25,6 +25,9 @@ type Used struct {
 	Entry string `json:"use_entry,omitempty"`
 	Item  string `json:"use_item"`
 	Name  string `json:"use_name_pt,omitempty"`
+	// Place and Attuned are what the undo needs of the entry taken off the sheet, besides its id and key.
+	Place   int  `json:"use_at,omitempty"`
+	Attuned bool `json:"use_attuned,omitempty"`
 	// Outcome is one of the Outcome* values.
 	Outcome string `json:"use_outcome"`
 	// Target is the character that received the effect and TargetCombatant its combatant in a running combat; both are

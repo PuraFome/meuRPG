@@ -28,7 +28,7 @@ import { ActionKey } from '../../../../core/connect/idempotency';
 import { contestHeld, waysOf } from '../contest-held';
 import { ResourceClient } from '../../../../core/resources/resources-client';
 import { HeldRollPrompt } from '../../../../shared/held-roll-prompt/held-roll-prompt';
-import { RollAnimator, showOfCheck } from '../../../../shared/roll-overlay/roll-animator';
+import { showOfCheck } from '../../../../shared/roll-overlay/roll-animator';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import { type CheckDie, ContestClient } from '../../../../core/combat/contest-client';
@@ -57,6 +57,7 @@ import { givesWayWhenSettled, holdsQuestionWhile } from '../settled-sheet';
 import { FavorSpend, circumstancesOfNotes } from '../../../../core/play/favor-spend';
 import { FavorState } from '../../../../core/play/favor-state';
 import { isPlayer } from '../../../../core/combat/combat-view';
+import { FightSheets } from '../../../../shared/sheet/fight-sheets';
 
 /** What the page hands the defender's sheet. */
 export interface ContestAnswerData {
@@ -116,7 +117,7 @@ export function openContestAnswerSheet(
 })
 export class ContestAnswerSheet {
   private readonly api = inject(ContestClient);
-  private readonly animator = inject(RollAnimator);
+  private readonly animator = inject(FightSheets).rollDice();
   private readonly sheet = injectSheet<ContestAnswerData, ContestAnswerResult>();
   protected readonly data = this.sheet.data;
   protected readonly inSheet = this.sheet.inSheet;

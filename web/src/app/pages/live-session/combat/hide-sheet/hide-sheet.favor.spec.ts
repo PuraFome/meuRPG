@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { create } from '@bufbuild/protobuf';
+import { Code, ConnectError } from '@connectrpc/connect';
 
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import { CombatantKind, CombatantSide } from '../../../../../gen/meurpg/play/v1/combat_pb';
@@ -45,13 +46,15 @@ describe('HideSheet: the Inspiração (a check sheet, 581-07)', () => {
       encounterId: 'enc',
       combatantId: 'b',
       actionKey: 'standard:hide',
-      economy: 'Ação',
-      option: create(CheckOptionSchema, {
-        modifier: 7,
-        known: true,
-        mode: opts.mode ?? RollModeKind.NORMAL,
-        notes: (opts.notes ?? []) as never,
-      }),
+      economy: () => 'Ação',
+      reading: () => '',
+      option: () =>
+        create(CheckOptionSchema, {
+          modifier: 7,
+          known: true,
+          mode: opts.mode ?? RollModeKind.NORMAL,
+          notes: (opts.notes ?? []) as never,
+        }),
       diceMode: DiceMode.PLAYERS_CHOOSE,
       preference: DicePreference.APP,
       state,
@@ -121,5 +124,22 @@ describe('HideSheet: the Inspiração (a check sheet, 581-07)', () => {
     await s.settle();
     expect(textOf(s.el.querySelector('[role=alert]')!)).toContain('Você não tem Inspiração.');
     expect(s.box()?.checked ?? false).toBe(false);
+  });
+
+  it('stays ticked as it was sent after a lost answer, though the read says it is spent', async () => {
+    const s = setup();
+    s.api.error = new ConnectError('down', Code.Unavailable);
+    s.box().click();
+    s.fixture.detectChanges();
+    s.button('no app')!.click();
+    await s.settle();
+    TestBed.inject(FavorState).holders.set(new Map());
+    s.fixture.detectChanges();
+    expect(s.box()?.checked).toBe(true);
+    s.button('no app')!.click();
+    await s.settle();
+    const [first, again] = s.api.hides;
+    expect(again.spendFavor).toBe(true);
+    expect(again.key).toBe(first.key);
   });
 });

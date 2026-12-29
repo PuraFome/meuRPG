@@ -2,6 +2,8 @@
   [title]="title()"
   subtitle="Ação"
   titleId="help-t"
+  [reading]="reading()"
+  readingId="help-reading"
   [phone]="inSheet"
   (closed)="close()"
 >
@@ -131,6 +133,7 @@
             [class.foot__btn--off]="!ready()"
             [disabled]="!ready() || busy()"
             disabledInteractive
+            [attr.aria-describedby]="reading() ? 'help-reading' : null"
             (click)="help()"
           >
             {{ button() }}

@@ -217,3 +217,95 @@ describe('the header and the bar of a commanded creature (#874)', () => {
     expect(el.querySelector('app-end-turn')).toBeNull();
   });
 });
+
+describe('the end of the turn of one creature with an attack left', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const wolf = combatant({
+    id: 'w',
+    label: 'Lobo',
+    kind: CombatantKind.CREATURE,
+    ownerCharacterId: 'char-b',
+    controlledByMe: true,
+    actionUsed: true,
+  });
+  const enc = encounter({
+    round: 2,
+    combatants: [nadia, wolf],
+    currentCombatantId: 'w',
+    turnGroupIds: ['w'],
+  });
+  /** The same creature's turn joint with another one's. */
+  const joint = encounter({
+    ...enc,
+    combatants: [nadia, wolf, combatant({ id: 'x', label: 'Brisa', kind: CombatantKind.PLAYER })],
+    turnGroupIds: ['w', 'x'],
+  });
+
+  function mount(
+    kind: typeof CreatureHero | typeof CreatureBar,
+    left: number,
+    settling = false,
+    at = enc,
+  ) {
+    const tabOfIt = mineTabs(at).find((t) => t.id === 'w')!;
+    vi.stubGlobal('matchMedia', () => ({
+      matches: kind === CreatureHero,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    const fixture = TestBed.createComponent<CreatureHero | CreatureBar>(kind);
+    if (kind === CreatureHero) {
+      fixture.componentRef.setInput('encounter', at);
+    } else {
+      fixture.componentRef.setInput('tabs', mineTabs(at));
+    }
+    fixture.componentRef.setInput('tab', tabOfIt);
+    fixture.componentRef.setInput('creatureAttacksLeft', left);
+    fixture.componentRef.setInput('creatureSettling', settling);
+    let ended = 0;
+    fixture.componentInstance.endPart.subscribe(() => ended++);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const press = () => {
+      Array.from(el.querySelectorAll('button'))
+        .find((b) => /Encerrar a vez/.test(flat(b) ?? ''))!
+        .click();
+      fixture.detectChanges();
+    };
+    return { fixture, el, press, ended: () => ended };
+  }
+
+  it.each([CreatureHero, CreatureBar])('asks, naming it (%o)', (kind) => {
+    const m = mount(kind, 1);
+    m.press();
+    expect(flat(m.el.querySelector('.ask__text'))).toBe(
+      'Ainda tem 1 ataque desta ação. Encerrar mesmo?',
+    );
+    expect(m.ended()).toBe(0);
+  });
+
+  it.each([CreatureHero, CreatureBar])('asks in a joint turn too (%o)', (kind) => {
+    const m = mount(kind, 1, false, joint);
+    m.press();
+    expect(flat(m.el.querySelector('.ask__text'))).toBe(
+      'Ainda tem 1 ataque desta ação. Encerrar mesmo?',
+    );
+    expect(m.ended()).toBe(0);
+  });
+
+  it.each([CreatureHero, CreatureBar])('ends at once with none left (%o)', (kind) => {
+    const m = mount(kind, 0);
+    m.press();
+    expect(m.ended()).toBe(1);
+  });
+
+  it.each([CreatureHero, CreatureBar])('waits while its options are read (%o)', (kind) => {
+    const m = mount(kind, 0, true);
+    m.press();
+    expect(m.ended()).toBe(0);
+    m.fixture.componentRef.setInput('creatureSettling', false);
+    m.fixture.detectChanges();
+    expect(m.ended()).toBe(1);
+  });
+});

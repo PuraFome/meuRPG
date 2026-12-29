@@ -607,7 +607,7 @@ type actionEvent struct {
 	// log still says the effects ended and the lines do not stop the undo chain.
 	Restore    []playdb.CombatantState `json:"restore,omitempty"`
 	EndedLines []string                `json:"ended_lines,omitempty"`
-	// EndedConcentrations are those the action ended, by incapacitating their casters (loseToIncapacity) or by
+	// EndedConcentrations are those the action ended, on a line of their own (endOnItsLine) or by
 	// leaving their casting with nobody (releaseEmptyConcentration): its undo puts them back.
 	EndedConcentrations []endedConcentration `json:"ended_concentrations,omitempty"`
 	// EndedZones are the areas that ended with a concentration the action ended (endZonesOf): its undo gives them back.
@@ -969,10 +969,12 @@ type actionEvent struct {
 	// Reaction is what a reaction window did (PM-04), or marks the event that
 	// stands for a held action (combat_reaction_hold.go).
 	Reaction *reactionEvent `json:"reaction,omitempty"`
-	// ZoneMove is what the undo of a move of an area by hand puts back. An area that moved by itself has none, and is not
-	// undone by itself. ByZoneMove marks the lines the catches of a move by hand left: they go with it.
+	// ZoneMove is what the undo of a move of an area by hand, of an action or of the answer to a catch's save puts back of
+	// what the areas did. An area that moved by itself has none, and is not undone by itself. ByZoneMove marks the answers
+	// and the lines that go back with another event. AreaLost says the event dropped ZoneMove to fit (combat_event_budget.go).
 	ZoneMove   *zoneMoveUndo `json:"zone_move,omitempty"`
 	ByZoneMove bool          `json:"by_zone_move,omitempty"`
+	AreaLost   bool          `json:"area_lost,omitempty"`
 	// ZoneMembers is what the master's edit of who is in an area did: its line and its answer.
 	ZoneMembers *zonedef.Edit `json:"zone_members,omitempty"`
 	// RulesPassed are the rules the master went past in this action, and RuleBreaker the combatant that broke them (#1257).
@@ -1008,26 +1010,6 @@ type tempCleared struct {
 type effectRef struct {
 	ID     string `json:"id"`
 	Target string `json:"target"`
-}
-
-// linesBefore are the lines the action wrote before its own event about what its undo
-// puts back: the "ended" lines of the effects it ended, the "added" lines of what those
-// left behind, the "revealed" lines of the creatures it revealed and the lines of the
-// table states it began or ended. The undo takes them
-// back with the action (UndoneAlso), so that no log keeps them and they do not stop the
-// undo chain.
-func (ev actionEvent) linesBefore() []string {
-	lines := slices.Concat(ev.EndedLines, ev.FollowUpLines, ev.RevealLines, ev.StateLines, ev.EffectLines)
-	if ev.Parried != nil {
-		lines = append(lines, ev.Parried.Event) // the Parry's line goes with the attack it turned into a miss
-	}
-	if ev.AmmoLine != "" {
-		lines = append(lines, ev.AmmoLine) // the shot's line goes with the attack that fired it
-	}
-	if ev.Readied != nil && ev.Readied.Line != "" {
-		lines = append(lines, ev.Readied.Line) // the readied action's line goes with the action its use ran
-	}
-	return lines
 }
 
 // revealedIDs are the hidden creatures the event made appear: its list, and the targets of

@@ -158,6 +158,8 @@ export class EndTurn {
    * `attacksLeft` may still be the one from before the action just spent.
    */
   readonly settling = input(false);
+  /** The options could not be read (`TurnOptionsState.unread`): a used action does not say that nothing is left, so it asks. */
+  readonly unread = input(false);
 
   readonly endTurn = output<void>();
 
@@ -171,6 +173,9 @@ export class EndTurn {
       (endTurnIsPrimary(this.own()) && this.nothingLeft()),
   );
   protected readonly question = computed(() => {
+    if (this.unread() && this.own().actionUsed) {
+      return `${this.label()}?`;
+    }
     if (this.stillToMake()) {
       return `${this.stillToMake()} Encerrar mesmo?`;
     }
@@ -213,7 +218,7 @@ export class EndTurn {
     if (
       this.surprised() ||
       cannotAct(this.own()) ||
-      (this.own().actionUsed && this.nothingLeft())
+      (this.own().actionUsed && this.nothingLeft() && !this.unread())
     ) {
       this.endTurn.emit();
       return;

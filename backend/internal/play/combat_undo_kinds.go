@@ -1,6 +1,7 @@
 package play
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"slices"
@@ -38,6 +39,7 @@ var undoers = map[string]func(*undoer, context.Context, actionEvent) error{
 	eventDamageDiscarded:   (*undoer).damageDiscarded,
 	eventHideResolved:      (*undoer).hideResolved,
 	eventFeatureUsed:       (*undoer).featureUsed,
+	eventConsumableUsed:    (*undoer).featureUsed, // its economy, its heal and its effect
 	eventCombatantMoved:    (*undoer).combatantMoved,
 	eventTrapTriggered:     (*undoer).trapTriggered,
 	eventActionTaken:       (*undoer).actionTaken,
@@ -45,6 +47,7 @@ var undoers = map[string]func(*undoer, context.Context, actionEvent) error{
 	eventSpellCast:         (*undoer).spellCast,
 	eventReactionUsed:      (*undoer).reactionUsed,
 	eventReactionDeclined:  (*undoer).reactionDeclined,
+	eventReactionAnswered:  (*undoer).rebukeBack,
 	eventDeathSaveRolled:   (*undoer).deathSaveRolled,
 	eventConditionsSet:     (*undoer).conditionsSet,
 	eventWildShapeStarted:  (*undoer).wildShapeStarted,
@@ -60,11 +63,13 @@ var undoers = map[string]func(*undoer, context.Context, actionEvent) error{
 	eventLegendarySaveAnswered: (*undoer).savesAnswered,
 	eventZoneMoved:             (*undoer).zoneMoveBack,
 	eventZoneMembersSet:        (*undoer).zoneMoveBack,
+	eventLastingSaved:          (*undoer).zoneMoveBack, // the answer to a catch's save (catchesBack)
 
 	eventCombatantMounted:    (*undoer).mountBack,
 	eventCombatantDismounted: (*undoer).dismountBack,
 
-	eventConcentrationSaveAsked: (*undoer).concentrationAsked,
+	eventConcentrationSaveAsked:  (*undoer).concentrationAsked,
+	eventConcentrationSaveRolled: (*undoer).concentrationSaved,
 }
 
 // find is the combatant of that ID among the ones the undo found.
@@ -353,13 +358,8 @@ func (u *undoer) deathSaveRolled(ctx context.Context, ev actionEvent) error {
 	if !ok {
 		return nil
 	}
-	if err := u.dieHeldAgain(ctx, who, ev); err != nil {
+	if err := u.saveRollBack(ctx, who, ev); err != nil {
 		return err
-	}
-	if ev.Indomitable != nil { // the use of Indomitable the new roll spent
-		if err := u.spendResourceBack(ctx, who, indomitableResource); err != nil {
-			return err
-		}
 	}
 	if ev.Before != nil { // a natural 20 brought it back with 1 hit point, or a hook gave hit points
 		after, err := u.putVitals(ctx, who, *ev.Before)
@@ -372,6 +372,14 @@ func (u *undoer) deathSaveRolled(ctx context.Context, ev actionEvent) error {
 		return err
 	}
 	return u.setDeath(ctx, who, ev.DeathBefore)
+}
+
+// saveRollBack gives back what a saving throw's roll kept aside: the held die and the use of Indomitable.
+func (u *undoer) saveRollBack(ctx context.Context, who playdb.Combatant, ev actionEvent) error {
+	if err := u.dieHeldAgain(ctx, who, ev); err != nil || ev.Indomitable == nil {
+		return err
+	}
+	return u.spendResourceBack(ctx, who, indomitableResource)
 }
 
 // conditionsSet: the master's conditions, the concentration it ended and the
@@ -489,29 +497,25 @@ func (u *undoer) familiarSight(ctx context.Context, ev actionEvent) error {
 	return u.s.sightUndo(ctx, u.c, ev, u.find, u.keep)
 }
 
-// withEndedEffects keeps what the change ended in its event, so that the undo puts it back (RN-22), and the quiet windows
-// it made hold from held on.
-func withEndedEffects(c *combatTx, payload any, held int) any {
+// withEndedEffects keeps what the change ended in its event, so that the undo puts it back (RN-22).
+func withEndedEffects(c *combatTx, payload any) any {
 	ev, ok := payload.(actionEvent)
 	if !ok {
 		return payload
 	}
-	ev.Relabeled = c.relabeled // the undo of a cast reads it in the answers to its catches, which have no undo of their own
-	if !slices.Contains(undoableKinds, c.kind) {
-		if ownLine(c.kind) || (ev.Reaction != nil && ev.Reaction.Used) {
-			ev.Fell = c.fell
-		}
-		return ev
+	if !c.takenBack() {
+		ev.Relabeled = c.relabeled // the undo of a cast reads it in the answers to its catches that have no undo of their own
 	}
-	ev.MadeHold, ev.EndedHolds = c.madeHold[held:], c.endedHolds
-	ev.ClosedWindows = append(ev.ClosedWindows, c.leftWindows...)
-	if len(c.endedEffects)+len(c.endedConcentrations)+len(c.endedZones)+len(c.fell) == 0 {
-		return ev
-	}
-	ev.Restore, ev.EndedLines, ev.FollowUps, ev.FollowUpLines = append(ev.Restore, c.endedEffects...), append(ev.EndedLines, c.endedLines...), c.followUps, c.followUpLines
-	ev.TempCleared, ev.EndedConcentrations, ev.Fell = c.tempCleared, c.endedConcentrations, c.fell
-	ev.EndedZones = c.endedZones
-	return ev
+	fell := c.fell
+	out := c.takeEnded(endedMark{}, ev)
+	c.fell = fell // who fell is still told after the event is written (releasedNow)
+	return out
+}
+
+// moveSince appends to to what from got after the mark, and cuts it from from.
+func moveSince[S ~[]E, E any](to, from *S, mark int) {
+	*to = append(*to, (*from)[mark:]...)
+	*from = slices.Clip((*from)[:mark])
 }
 
 // creatureToPutBack is the creature whose square the undo of ev changes behind the mover's
@@ -522,4 +526,69 @@ func creatureToPutBack(ev actionEvent) string {
 		return ev.Target
 	}
 	return ev.Dragged
+}
+
+// refuseCorrected refuses the undo when the action, or an event that went back with it, names a character the master
+// adjusted ("Ajustar") since. Asked after the put-back: the transaction then leaves nothing written.
+func (u *undoRun) refuseCorrected(cs []playdb.Combatant, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow) error {
+	at := slices.IndexFunc(recent, func(e playdb.ListRecentSessionEventsRow) bool { return e.ID == last.ID })
+	went := slices.Clone(last.Payload)
+	for _, e := range recent {
+		if slices.Contains(u.alsoUndone, e.ID) {
+			went = append(went, e.Payload...)
+		}
+	}
+	for _, e := range recent[:at] {
+		if e.Kind == eventCharacterVitalsAdjusted && e.CharacterID != nil {
+			for _, who := range cs { // a creature's character is its owner's: only who holds no hit points of its own counts
+				if id := []byte(who.ID); who.CharacterID == *e.CharacterID && !holdsHP(who) && bytes.Contains(went, id) {
+					return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_UNDO_TARGET_CHANGED,
+						"something changed the character after the action: nothing was undone",
+						func(b *playv1.EncounterBlocked) { b.CombatantIds = []string{who.ID} })
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// notUndone is the list, newest first, without the events an undo took back. The undos' own events stay: each one is where a
+// change ends, as any event with a key is.
+func notUndone(recent []playdb.ListRecentSessionEventsRow) []playdb.ListRecentSessionEventsRow {
+	undone := map[string]bool{}
+	return slices.DeleteFunc(slices.Clone(recent), func(e playdb.ListRecentSessionEventsRow) bool {
+		if e.Kind == eventActionUndone { // newer than all it took back
+			markUndone(undone, e.Payload)
+		}
+		return undone[e.ID]
+	})
+}
+
+// standingEvents are the session's latest events that no undo took back, newest first.
+func standingEvents(ctx context.Context, q *playdb.Queries, sessionID string) ([]playdb.ListRecentSessionEventsRow, error) {
+	recent, err := q.ListRecentSessionEvents(ctx, playdb.ListRecentSessionEventsParams{GameSessionID: sessionID, Limit: recentEvents})
+	if err != nil {
+		return nil, fmt.Errorf("read the latest events: %w", err)
+	}
+	return notUndone(recent), nil
+}
+
+// linesBefore are the lines the action wrote before its own event about what its undo
+// puts back: the "ended" lines of the effects it ended, the "added" lines of what those
+// left behind, the "revealed" lines of the creatures it revealed and the lines of the
+// table states it began or ended. The undo takes them
+// back with the action (UndoneAlso), so that no log keeps them and they do not stop the
+// undo chain.
+func (ev actionEvent) linesBefore() []string {
+	lines := slices.Concat(ev.EndedLines, ev.FollowUpLines, ev.RevealLines, ev.StateLines, ev.EffectLines)
+	if ev.Parried != nil {
+		lines = append(lines, ev.Parried.Event) // the Parry's line goes with the attack it turned into a miss
+	}
+	if ev.AmmoLine != "" {
+		lines = append(lines, ev.AmmoLine) // the shot's line goes with the attack that fired it
+	}
+	if ev.Readied != nil && ev.Readied.Line != "" {
+		lines = append(lines, ev.Readied.Line) // the readied action's line goes with the action its use ran
+	}
+	return lines
 }

@@ -75,6 +75,21 @@
   background: var(--mr-surface);
 }
 
+// What an area did takes a row of its own above the button, and the page leaves room to scroll past it.
+.phone__bar:has(> .phone__area:not(.silent)) {
+  flex-wrap: wrap;
+
+  > .phone__area {
+    flex-basis: 100%;
+    max-height: 40dvh;
+    overflow-y: auto;
+  }
+}
+
+.phone:has(+ .phone__bar > .phone__area:not(.silent)) {
+  padding-bottom: calc(88px + 40dvh);
+}
+
 .phone__next {
   flex: 0 0 auto;
   max-width: 60%;

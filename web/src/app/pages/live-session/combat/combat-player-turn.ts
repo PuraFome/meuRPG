@@ -58,6 +58,8 @@ export type CombatPlayerTurnReads = Pick<
   | 'turn'
   | 'turnAlert'
   | 'waiting'
+  | 'turnKey'
+  | 'creatureAttacksLeft'
 >;
 
 /** The player's turn: the rage question, the hit riders, and the card (the tabs, a creature's page or the turn panel). */

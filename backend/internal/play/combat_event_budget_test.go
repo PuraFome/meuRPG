@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -63,12 +64,12 @@ func encodedWithout(t *testing.T, ev actionEvent, names []string) []byte {
 }
 
 // TestTrimUndoHelpers: an event over the payload budget drops its undo helpers in the
-// fixed order (the line lists, then follow_ups, marks_before, ended_concentrations, ended_zones and closed_windows), only the
+// fixed order (the line lists, then follow_ups, marks_before, ended_concentrations, ended_zones, closed_windows and zone_move), only the
 // ones it has and only as many as it takes to fit, and keeps the rest of the event as it
 // was; an event under the budget is written whole.
 func TestTrimUndoHelpers(t *testing.T) {
 	t.Parallel()
-	order := []string{"reveal_lines", "follow_up_lines", "ended_lines", "follow_ups", "marks_before", "ended_concentrations", "ended_zones", "closed_windows"}
+	order := []string{"reveal_lines", "follow_up_lines", "ended_lines", "follow_ups", "marks_before", "ended_concentrations", "ended_zones", "closed_windows", "zone_move"}
 	var names []string
 	for _, h := range undoHelpers {
 		names = append(names, h.name)
@@ -86,7 +87,7 @@ func TestTrimUndoHelpers(t *testing.T) {
 		want []string // nil: worked out as the shortest prefix of what the event has that fits
 	}{
 		{"under the budget", withHelpers(2, 1, 1, 1, 1, 1), []string{}},
-		{"every list over the budget alone", withHelpers(ids, ids, ids, refs, marks, ids), order},
+		{"every list over the budget alone", withHelpers(ids, ids, ids, refs, marks, ids), order[:len(order)-1]}, // it has no area's catches
 		{"the line lists are enough", withHelpers(ids/3, ids/3, ids/3, 2, 1, 1), nil},
 		{"only the last helper", withHelpers(0, 0, 0, 0, 0, ids), []string{"closed_windows"}},
 		{"the lists that put rows back", withHelpers(0, 0, 0, refs, marks, ids), []string{"follow_ups", "marks_before", "ended_concentrations", "closed_windows"}},
@@ -180,5 +181,18 @@ func TestRevealedIDsReadsTheHitsAndTheList(t *testing.T) {
 		if got := tc.ev.revealedIDs(); !slices.Equal(got, tc.want) && (len(got) != 0 || len(tc.want) != 0) {
 			t.Errorf("%s: revealedIDs = %v, want %v", name, got, tc.want)
 		}
+	}
+}
+
+// An event that loses what its areas did says so, and is no line the undo chain passes over (combat_undo.go).
+func TestTrimUndoHelpersSaysTheAreasCatchesWereLost(t *testing.T) {
+	t.Parallel()
+	ev := actionEvent{Round: 2, Actor: newKey(), ByZoneMove: true, ZoneMove: &zoneMoveUndo{Pendings: budgetIDs(1, undoHelpersBudget/39+10)}}
+	body, _, err := trimUndoHelpers(ev)
+	if err != nil {
+		t.Fatalf("trimUndoHelpers() error = %v", err)
+	}
+	if got := string(body); !strings.Contains(got, `"area_lost":true`) || strings.Contains(got, "by_zone_move") {
+		t.Errorf("the trimmed event = %s, want area_lost and no by_zone_move", got)
 	}
 }

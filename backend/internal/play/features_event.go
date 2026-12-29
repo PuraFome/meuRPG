@@ -58,18 +58,8 @@ func (u *undoer) takeEffectsAway(ctx context.Context, ids []string, targets ...s
 
 // featureUsed puts back what a use did: the economy, the feature's state, the use of the resource, the hit points of
 // each target and the effects the use put on them. The turn's other changes after it are not there: a later event closes the
-// chain (the undo takes only the last action).
+// chain or was undone first.
 func (u *undoer) featureUsed(ctx context.Context, ev actionEvent) error {
-	who, ok := u.find(ev.Actor)
-	if !ok {
-		return nil
-	}
-	if err := u.setEconomy(ctx, who, ev.ActionBefore, ev.BonusBefore, ev.ReactionBefore, ev.DashedBefore); err != nil {
-		return err
-	}
-	if err := u.setRun(ctx, who, ev.RunBefore); err != nil {
-		return err
-	}
 	if err := u.lastingBack(ctx, ev); err != nil {
 		return err
 	}
@@ -80,6 +70,16 @@ func (u *undoer) featureUsed(ctx context.Context, ev actionEvent) error {
 		if err := u.castHitTargetBack(ctx, h); err != nil {
 			return err
 		}
+	}
+	who, ok := u.find(ev.Actor) // what was done to others is back also when the user is gone with its character
+	if !ok {
+		return nil
+	}
+	if err := u.setEconomy(ctx, who, ev.ActionBefore, ev.BonusBefore, ev.ReactionBefore, ev.DashedBefore); err != nil {
+		return err
+	}
+	if err := u.setRun(ctx, who, ev.RunBefore); err != nil {
+		return err
 	}
 	if ev.Resource != "" && who.Kind == kindPlayer {
 		if err := u.spendResourcesBack(ctx, who, ev.Resource, max(ev.PointsSpent, 1)); err != nil {

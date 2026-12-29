@@ -73,6 +73,8 @@ type windowTrigger struct {
 	// Zone is the area a spell keeps on the map that asks the saving throw of an EffectSave window
 	// (zones_save.go); Phase is then why it was caught (zones_trigger.go).
 	Zone string `json:"zone,omitempty"`
+	// ZoneUndo says the answer keeps what it does: the undo of the action that asked takes it back.
+	ZoneUndo bool `json:"zone_undo,omitempty"`
 	// Roll is what Cutting Words answers: "attack", "test" or "damage".
 	Roll string `json:"roll,omitempty"`
 	// Distance is how far the reactor is from the trigger, in feet (0: no map).
@@ -703,10 +705,10 @@ func (s *Service) releaseOne(ctx context.Context, c *combatTx, p playdb.PendingD
 	if err != nil || cur.Status != pendingAwaitingReaction {
 		return false, nil //nolint:nilerr // a hit that cannot be read, or that moved on already, is left alone
 	}
-	rows, lines := len(c.endedEffects), len(c.endedLines)
+	rows, lines, ends := len(c.endedEffects), len(c.endedLines), len(c.endedConcentrations)
 	err = s.hitGoesOn(ctx, c, cur, c.hits.closed[p.ID])
 	if c.kind != eventReactionDeclined { // only its undo takes the landed effect away: another keeps no row it replaced
-		c.endedEffects, c.endedLines = c.endedEffects[:rows], c.endedLines[:lines]
+		c.endedEffects, c.endedLines, c.endedConcentrations = c.endedEffects[:rows], c.endedLines[:lines], c.endedConcentrations[:ends]
 	}
 	return true, err
 }

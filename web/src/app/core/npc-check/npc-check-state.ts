@@ -21,7 +21,9 @@ export class NpcCheckState {
   private readonly current = signal<NpcCheckRead | null>(null);
   private reads = 0;
   private readonly keys: ActionKey;
-  readonly error = signal('');
+  private readonly failure = signal('');
+  /** Why the last skip did not get through; nothing once the check reads as settled, which the card itself then says. */
+  readonly error = computed(() => (this.card()?.settled ? '' : this.failure()));
   readonly busy = signal(false);
 
   /** The card to draw: the check as the server last said it, unless the master hid it. */
@@ -56,6 +58,7 @@ export class NpcCheckState {
   /** A check the master just rolled: it is the new card, and an "X" of an older one never hides it. */
   apply(read: NpcCheckRead): void {
     this.reads++;
+    this.failure.set('');
     this.hidden.set('');
     this.current.set(read);
   }
@@ -75,15 +78,15 @@ export class NpcCheckState {
       return;
     }
     this.busy.set(true);
-    this.error.set('');
+    this.failure.set('');
     try {
       const read = await this.api.skip(campaignId, hold, this.keys.keyFor({ skip: hold }));
       this.keys.renew();
       this.reads++;
       this.current.set(read);
-    } catch {
-      this.error.set(skipErrorText());
+    } catch (err) {
       await this.load(campaignId);
+      this.failure.set(skipErrorText(err));
     } finally {
       this.busy.set(false);
     }

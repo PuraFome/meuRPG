@@ -75,11 +75,21 @@
   }
 }
 
+.frame__sub-box {
+  position: relative;
+  margin-top: -8px;
+}
+
 .frame__sub {
-  margin: -8px 0 0;
+  margin: 0;
   font-size: var(--mr-font-14);
   line-height: 19px;
   color: var(--mr-ink-muted);
+}
+
+// Under the line that says the options are being read.
+.frame__sub--under {
+  visibility: hidden;
 }
 
 // "■ Reação · …": a filled square and the first word in bold before the rest (the boards' release sheets).

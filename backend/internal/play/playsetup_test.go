@@ -400,6 +400,7 @@ func basicAttack(a scenariotest.BasicAttack) *charactersv1.BasicAttack {
 	return &charactersv1.BasicAttack{
 		Name: a.Name, AttackBonus: int32Of(a.Bonus), DamageDiceCount: count, DamageDiceSides: sides, DamageBonus: int32Of(a.DamageBonus),
 		DamageType: charactersv1.DamageType(charactersv1.DamageType_value["DAMAGE_TYPE_"+playUpper(a.Type)]), RangeFt: int32Of(a.RangeFt),
+		LongRangeFt: int32Of(a.LongRangeFt),
 	}
 }
 

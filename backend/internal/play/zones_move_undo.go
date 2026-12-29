@@ -1,7 +1,8 @@
 package play
 
 // The undo of a move of an area by hand, and of the master's edit of who is in one. The move's event keeps what stood before it (the area's place and marks, and
-// what each creature its catches reached had) and what the catches opened; the undo puts all of it back in one step.
+// what each creature its catches reached had) and what the catches opened; the undo puts all of it back in one step. An action
+// that carries a creature into an area, and the answer to the save it then asks, keep the same, with marks in place of the area's.
 
 import (
 	"context"
@@ -17,15 +18,17 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonemove"
 )
 
-// zoneMoveUndo is what the undo of a move of an area by hand puts back.
+// zoneMoveUndo is what an undo puts back of a move of an area by hand, of an action or of the answer to a catch's save.
 type zoneMoveUndo = zonemove.Undo[hpState]
 
-// zoneMoveShot is what stood before a move, to tell what it changed.
+// zoneMoveShot is what stood before the areas did anything, to tell what they changed.
 type zoneMoveShot struct {
 	place          zonemove.Place
 	creatures      []zonemove.Creature[hpState]
 	effects        []string
 	lines, windows int
+	marked         []zonemove.Mark
+	answered       string
 }
 
 // shootZoneMove reads what a move of the zone may change, before it changes anything.
@@ -70,7 +73,7 @@ func (b zoneMoveShot) changes(ctx context.Context, c *combatTx) (*zoneMoveUndo, 
 		return nil, err
 	}
 	out := zonemove.Changed(b.place, b.creatures, creatures, hpState.same)
-	out.Effects = zonemove.Opened(b.effects, effects)
+	out.Effects, out.Marked, out.Answered = zonemove.Opened(b.effects, effects), b.marked, b.answered
 	for i := b.lines; i < len(c.zoneOut); i++ {
 		c.zoneOut[i].ev.ByZoneMove = true
 		if pending := c.zoneOut[i].ev.Pending; pending != "" {
@@ -83,6 +86,56 @@ func (b zoneMoveShot) changes(ctx context.Context, c *combatTx) (*zoneMoveUndo, 
 		}
 	}
 	return out, nil
+}
+
+// takenBack says the change's event is taken back: its kind has an undo, or it keeps what the areas did, as an answer does.
+func (c *combatTx) takenBack() bool { return slices.Contains(undoableKinds, c.kind) || c.caught != nil }
+
+// shootCaught takes the shot, when wanted and not taken yet, before the areas do anything because of the change.
+func shootCaught(ctx context.Context, c *combatTx, wanted bool) error {
+	if !wanted || c.caught != nil {
+		return nil
+	}
+	b, err := shootZoneMove(ctx, c, &zone{})
+	b.lines = 0 // the lines the action queued before its first shot are its areas' too
+	c.caught = &b
+	return err
+}
+
+// keepCaught puts in the change's event what the areas did since the shot. A move by hand keeps its own.
+func keepCaught(ctx context.Context, c *combatTx, payload any) (any, error) {
+	ev, ok := payload.(actionEvent)
+	if !ok || c.caught == nil || ev.ZoneMove != nil {
+		return payload, nil
+	}
+	var err error
+	ev.ZoneMove, err = c.caught.changes(ctx, c)
+	if err == nil && c.kind == eventLastingSaved && ev.Pending != "" { // the damage of the answer itself
+		ev.ZoneMove.Pendings = append(ev.ZoneMove.Pendings, ev.Pending)
+	}
+	ev.ByZoneMove = c.kind == eventLastingSaved
+	return ev, err
+}
+
+// catchesBack takes back what the areas did because of the event, if the hit points are still the ones they left.
+// An answer keeps in its event what it ended too, so it goes back as an action does (takeBack).
+func (s *Service) catchesBack(ctx context.Context, c *combatTx, run *undoRun, kind string, ev actionEvent) error {
+	if ev.ZoneMove == nil || kind == eventZoneMoved || kind == eventZoneMembersSet { // those are the move itself
+		return nil
+	}
+	if err := s.checkHolds(ctx, c, actionEvent{Holds: ev.ZoneMove.Left}); err != nil {
+		return err
+	}
+	if kind == eventLastingSaved {
+		vitals, err := s.takeBack(ctx, c, kind, ev)
+		run.vitals = append(run.vitals, vitals...)
+		return err
+	}
+	cs, err := listCombatants(ctx, c)
+	if err != nil {
+		return err
+	}
+	return (&undoer{s: s, c: c, cs: cs}).zoneMoveBack(ctx, ev)
 }
 
 // zoneMoveBack puts an area moved by hand back where it stood, with its marks, and takes back what its catches did and
@@ -158,6 +211,14 @@ func (u *undoer) zoneCreatureBack(ctx context.Context, who playdb.Combatant, m *
 
 // zonePlaceBack puts the area back on its squares, or its list without a map, with the turns it had caught each creature on.
 func (u *undoer) zonePlaceBack(ctx context.Context, m *zoneMoveUndo) error {
+	for _, k := range m.Marked {
+		if err := unmarkZoneHit(ctx, u.c, k.Zone, k.Who, k.Turn); err != nil {
+			return err
+		}
+	}
+	if m.Zone == "" {
+		return nil // the catches of an action, or of its answer, moved no area
+	}
 	row, err := u.c.q.GetSpellZone(ctx, playdb.GetSpellZoneParams{ID: m.Zone, EncounterID: u.c.enc.ID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil // the move ended its own area (it dropped the caster): it stays ended, as in the undo of a damage
@@ -182,15 +243,15 @@ func (u *undoer) zonePlaceBack(ctx context.Context, m *zoneMoveUndo) error {
 	return z.writeMarks(ctx, u.c)
 }
 
-// takeBackZoneMoveCompanions takes back what goes with a move by hand: the concentrations its damage ended, wherever the
-// lines of its other catches put them, and the lines its catches left.
+// takeBackZoneMoveCompanions takes back what goes with the catches the event keeps: the concentrations their damage ended,
+// wherever the lines of the other catches put them, and the lines they left.
 func (s *Service) takeBackZoneMoveCompanions(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, ev actionEvent) error {
 	if ev.ZoneMove == nil {
 		return nil
 	}
 	at := slices.IndexFunc(recent, func(e playdb.ListRecentSessionEventsRow) bool { return e.ID == last.ID })
 	for i, row := range recent {
-		if i > at {
+		if i > at && !slices.Contains(run.alsoUndone, row.ID) {
 			if end, ok := concentrationEndOf(row, ev.ZoneMove.Pendings...); ok {
 				if err := s.takeBackOlder(ctx, c, run, row, end); err != nil {
 					return err
