@@ -310,17 +310,13 @@ func (s *Service) weighTurnModes(ctx context.Context, m authz.Membership, d *enc
 // listAttackTargets lists who each attack can target.
 func listAttackTargets(res *playv1.GetTurnOptionsResponse, d *encounterData, v combatViewer, who playdb.Combatant, terrain grid.Terrain, modes turnModes) {
 	for _, a := range res.GetOptions().GetAttacks() {
+		if a.GetEnabled() && choosesNobody(isTheatre(d.enc), who) {
+			a.Enabled, a.Reason = false, &rulesv1.DisabledReason{Code: rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_NO_VALID_TARGET, TextPt: noValidTargetText}
+		}
 		if a.GetAttack().GetSaveDc() > 0 {
 			continue // a saving throw, not an attack roll: the spells list
 		}
-		cs := d.cs
-		if !isTheatre(d.enc) && !placed(who) { // on a map, one with no square reaches nobody
-			cs = nil
-			if a.GetEnabled() {
-				a.Enabled, a.Reason = false, &rulesv1.DisabledReason{Code: rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_NO_VALID_TARGET, TextPt: noValidTargetText}
-			}
-		}
-		targets := targetsFor(terrain, cs, who, v, reachFt(a.GetAttack().GetRangeFt(), a.GetAttack().GetLongRangeFt()),
+		targets := targetsFor(terrain, d.cs, who, v, reachFt(a.GetAttack().GetRangeFt(), a.GetAttack().GetLongRangeFt()),
 			targetScope{theatre: isTheatre(d.enc), ownCaster: a.GetAttack().GetKind() == rulesv1.AttackKind_ATTACK_KIND_SPELL})
 		distances := modes.annotate(a.GetAttack().GetKey(), targets)
 		modes.dropIgnoredCover(a.GetAttack().GetKey(), targets)
@@ -441,6 +437,11 @@ func (s *Service) listManeuverDice(ctx context.Context, who playdb.Combatant, re
 // which may take its own caster (SRD 5.1, Targeting Yourself: a cantrip's line or a creature's Spell Attack action).
 type targetScope struct{ theatre, ownCaster bool }
 
+// choosesNobody says the target lists of c are empty: on a map, it has no square.
+func choosesNobody(theatre bool, c playdb.Combatant) bool {
+	return !theatre && !placed(c)
+}
+
 // targetsFor lists who the combatant's attack of the given reach can target,
 // as the viewer sees them: not itself (but for a spell attack, which may take its caster), not a defeated one, not a hidden one
 // for a player (RN-10), in turn order, each with the distance and whether it
@@ -451,7 +452,7 @@ func targetsFor(terrain grid.Terrain, cs []playdb.Combatant, attacker playdb.Com
 	pool := coverPool(cs, v)
 	var out []*playv1.TargetInReach
 	for _, t := range cs {
-		if (t.ID == attacker.ID && !scope.ownCaster) || t.Defeated || !v.sees(t) {
+		if choosesNobody(scope.theatre, attacker) || (t.ID == attacker.ID && !scope.ownCaster) || t.Defeated || !v.sees(t) {
 			continue
 		}
 		cover := coverAgainst(terrain, attacker, t, pool)

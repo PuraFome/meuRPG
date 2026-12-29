@@ -261,8 +261,8 @@ func (s *Service) joinRow(c *combatTx, j *joining, p planned, i int, label strin
 	} else if err := s.npcRow(&row, p, i); err != nil {
 		return row, err
 	}
-	// Never on a square someone already stands on (reinforcements of
-	// an NPC already in the fight): the master places that one.
+	// Never on a square someone already stands on (reinforcements of an NPC already in the fight): that one
+	// comes without a square, and a running fight finds it one (placeUnplaced), else the master places it.
 	if i == 0 {
 		placeOnToken(&row, j, p.char.ID)
 	}

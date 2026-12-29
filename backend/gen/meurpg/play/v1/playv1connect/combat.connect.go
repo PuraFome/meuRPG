@@ -897,8 +897,10 @@ type CombatServiceClient interface {
 	// once for each copy, with the creature's Dexterity modifier), the players'
 	// state words, the attacks and the XP by enemies work as for any NPC. They
 	// are named "<name> 1" to "<name> N" (a single one keeps the plain name when
-	// no other has it), start hidden unless the request says otherwise, and on a
-	// grid start without a square, for the master to place. The hit points are
+	// no other has it) and start hidden unless the request says otherwise. On a
+	// grid, before the start they come without a square and the start places
+	// them; in a running fight they get one at once; with no room, none. The hit
+	// points are
 	// the creature's average, or rolled from its hit dice, for each monster; the
 	// master's log line says what was rolled. The idempotency key covers the
 	// whole add: a retry with the same parameters answers with the same ids,
@@ -3514,8 +3516,10 @@ type CombatServiceHandler interface {
 	// once for each copy, with the creature's Dexterity modifier), the players'
 	// state words, the attacks and the XP by enemies work as for any NPC. They
 	// are named "<name> 1" to "<name> N" (a single one keeps the plain name when
-	// no other has it), start hidden unless the request says otherwise, and on a
-	// grid start without a square, for the master to place. The hit points are
+	// no other has it) and start hidden unless the request says otherwise. On a
+	// grid, before the start they come without a square and the start places
+	// them; in a running fight they get one at once; with no room, none. The hit
+	// points are
 	// the creature's average, or rolled from its hit dice, for each monster; the
 	// master's log line says what was rolled. The idempotency key covers the
 	// whole add: a retry with the same parameters answers with the same ids,

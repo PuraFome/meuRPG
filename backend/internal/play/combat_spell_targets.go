@@ -148,7 +148,7 @@ func spellTargetList(terrain grid.Terrain, cs []playdb.Combatant, caster playdb.
 	pool := coverPool(cs, v)
 	var out []*playv1.TargetInReach
 	for _, t := range cs {
-		if t.Defeated || !v.sees(t) || (sp.SelfOnly() && t.ID != caster.ID) {
+		if t.Defeated || !v.sees(t) || (sp.SelfOnly() && t.ID != caster.ID) || (!sp.SelfOnly() && choosesNobody(theatre, caster)) {
 			continue
 		}
 		cover := coverAgainst(terrain, caster, t, pool)
