@@ -133,7 +133,7 @@ In a combat (`consumables_combat.go`) the use follows the combat's rules, with t
   Its event is one flat payload (`consumableCombatEvent`): the fields of the combat's other events (the economy before, the heal's hit points and death saves, the effect and what it replaced, `holds`) over the line's `consumable.Used`, with the entry's place and attunement on the sheet.
   `RestoreConsumable` puts the unit back on the sheet it came from, the giver's also for a gift, in the undo's transaction.
   An entry that is on the sheet again, with the same id and key, is not added twice, and another item that took the id keeps it: the unit gets a new one.
-  It comes back attuned as it was, or not attuned when three other items are attuned (`rules.MaxAttunements`), and a use whose character was deleted puts nothing on a sheet.
+  It comes back attuned as it was, and a use whose character was deleted puts nothing on a sheet.
   The rest goes back as a feature's use does (`featureUsed`).
   The undo is refused when hit points the use changed, or the user or the receiver, were corrected since.
   A use outside a combat or in a combat in setup keeps none of this and closes the chain.

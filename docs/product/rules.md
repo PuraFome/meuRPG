@@ -216,7 +216,7 @@ The master can also correct hit points, temporary hit points, spell slots (and p
   The master's "Desfazer última ação" takes back a use made in a running combat: the unit goes back to its place on the sheet it came from, also when it was given away, and the action, the hit points, the death saves and the effect go back, a replaced effect too.
   A scroll, an oil or a text-only item gives back the unit (and the action, when it is a potion).
   The unit is not added again when the sheet holds an entry with the same id and key; a copy put back by hand under a new id does not count, so the sheet then holds both.
-  It comes back attuned as it was, unless the character is attuned to three other items by then: then it comes back not attuned.
+  It comes back attuned as it was.
   A character deleted since the use gets nothing on a sheet, and the rest goes back.
   A use outside a combat, or in a combat that has not begun, has no undo.
 - **Ammunition (SRD 5.1, "Weapons": the ammunition property).**

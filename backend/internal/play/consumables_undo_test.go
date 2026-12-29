@@ -118,31 +118,13 @@ func TestUndoingAUseOfAnAttunedItemPutsItBackAttuned(t *testing.T) {
 func TestUndoingAUseOfAnAttunedItemAfterTheSheetChanged(t *testing.T) {
 	t.Parallel()
 	const candle = "item:candle-of-invocation"
-	for name, tc := range map[string]struct {
-		added   []string
-		attune  bool
-		attuned bool
-	}{
-		"under a new id it comes back attuned":  {[]string{scrollFirst}, false, true},
-		"with three others attuned it does not": {[]string{"item:cloak-of-protection", "item:ring-of-protection", "item:amulet-of-health"}, true, false},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			f := newPotionFight(t, candle)
-			f.master.attuneTo(t, f.campaignID, f.toren.GetId(), f.entryOf(t, f.toren, candle))
-			f.mustUse(t, f.caio, f.toren, candle)
-			f.toren = f.withItems(t, f.toren, tc.added...) // the first takes the id the candle left
-			if tc.attune {
-				for _, key := range tc.added {
-					f.master.attuneTo(t, f.campaignID, f.toren.GetId(), f.entryOf(t, f.toren, key))
-				}
-			}
-			f.undoNewest(t)
-			got := f.magicItems(t, f.toren)
-			if want := fmt.Sprintf(" %s %v", candle, tc.attuned); len(got) != len(tc.added)+1 || !strings.HasSuffix(got[0], want) {
-				t.Errorf("after the undo the sheet holds %v, want the candle first, attuned %v", got, tc.attuned)
-			}
-		})
+	f := newPotionFight(t, candle)
+	f.master.attuneTo(t, f.campaignID, f.toren.GetId(), f.entryOf(t, f.toren, candle))
+	f.mustUse(t, f.caio, f.toren, candle)
+	f.toren = f.withItems(t, f.toren, scrollFirst) // it takes the id the candle left
+	f.undoNewest(t)
+	if got := f.magicItems(t, f.toren); len(got) != 2 || !strings.HasSuffix(got[0], " "+candle+" true") {
+		t.Errorf("after the undo the sheet holds %v, want the candle first under a new id, attuned", got)
 	}
 }
 

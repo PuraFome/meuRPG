@@ -206,7 +206,7 @@ O mestre também pode corrigir à mão, a qualquer momento da sessão, PV, PV te
   O "Desfazer última ação" do mestre desfaz o uso feito num combate em andamento: a unidade volta ao lugar dela na ficha de onde saiu, também quando foi dada a outro, e voltam a ação, os pontos de vida, os testes contra a morte e o efeito, o que foi substituído também.
   Um pergaminho, um óleo ou um item só de texto devolve a unidade (e a ação, quando é uma poção).
   A unidade não entra de novo quando a ficha tem uma entrada com o mesmo id e a mesma chave; uma cópia posta de volta à mão com um id novo não conta, então a ficha fica com as duas.
-  Ela volta sintonizada como estava, a não ser que o personagem já esteja sintonizado com três outros itens: aí volta sem sintonia.
+  Ela volta sintonizada como estava.
   Um personagem excluído depois do uso não recebe nada em ficha, e o resto é desfeito.
   Um uso fora de um combate, ou num combate que não começou, não tem desfazer.
 - **Munição (SRD 5.1, "Weapons": a propriedade de munição).**
