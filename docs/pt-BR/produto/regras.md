@@ -1591,9 +1591,13 @@ O mestre que conjura por alguém lê quem se espera.
 Um jogador que está lendo uma ficha é avisado ali de uma reação, um teste de resistência, um ataque de oportunidade, a resposta a um agarrar ou empurrar ou a escolha de um empurrão vencido que espera por ele, e de mais ninguém, com "Responder" para a sessão ao vivo.
 O teste de concentração, ou o teste que um efeito pede ao sofrer dano, que uma rolagem de dano pede a uma criatura do mestre que o jogador de quem atacou não vê não segura nada: o jogo segue, e o mestre responde quando quiser.
 Um teste que segura o combate ainda deixa o dano de uma conjuração entrar nos outros (PM-04): enquanto toda janela aberta que segura for um teste que o dano dessa conjuração pediu (o de concentração, ou o que um efeito pede ao sofrer dano), o mestre aplica o dano rolado da conjuração, de qualquer dos tipos de dano, em todas as outras criaturas.
-O segundo tipo em quem deve o teste espera, e todo o resto também: rolar, mover, atacar, conjurar, o turno, o dano de outra conjuração ou de nenhuma, e todo dano enquanto houver aberta uma janela de outro tipo.
+Ao lado de um teste que um efeito pede, o segundo tipo em quem o deve espera. O teste de concentração só abre depois que os dois tipos entraram em quem concentra, então nada dessa criatura fica esperando.
+Os dardos de Mísseis Mágicos não são de nenhuma conjuração e esperam como qualquer outro dano.
+Todo o resto também espera: rolar, mover, atacar, conjurar, o turno, o dano de outra conjuração ou de nenhuma, e todo dano enquanto houver aberta uma janela de outro tipo.
 O que a magia segurada dá continua enquanto o teste espera, um dano já aplicado continua quando a concentração acaba, e cada dano aplicado se desfaz como qualquer outro.
-"Aplicar" fica desligado onde o servidor recusaria e diz por quem espera; ao lado de um teste que um efeito pede, a tela não sabe de que conjuração é e deixa o botão ligado, e o servidor decide.
+"Aplicar" fica desligado onde o servidor recusaria e diz por quem espera.
+Fica desligado também onde a tela não consegue saber que o teste é desta conjuração: não viu nenhum dano da conjuração entrar naquela criatura (depois de recarregar, ou quando outra tela o resolveu), ou o teste que um efeito pede é de uma criatura no próprio turno.
+Pode ficar ligado enquanto aquela criatura ainda tem um dano desta conjuração na lista e o teste é de outra conjuração; aí o servidor decide.
 O teste de resistência de um efeito ou de concentração que uma criatura do mestre faz só entra na espera de um jogador que vê essa criatura.
 O mestre responde por todo NPC, e pode responder por um jogador (o aviso diz isso).
 Não existe "Pular": toda janela é respondida com "Usar" ou "Deixar passar", ou se fecha sozinha e diz por quê, só para o próprio reator (o reator gastou a reação, não pode mais agir, ou aquilo a que reagiria sumiu).

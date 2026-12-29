@@ -330,7 +330,8 @@ The leaktest has one row for each moment.
 
 `reactionGate` refuses the turn's actions and the damage while a window that holds is open.
 `ApplyPendingDamage` reads the pending damage first and leaves out of the gate the windows of `savesBeside`: a concentration save, or an effect's save asked on damage, of another creature, whose trigger names a damage with the same `cast_id` (NULL matches none).
-The web's `applyHeldReason` mirrors it from what a window says (dealer and attack, not the cast), and leaves "Aplicar" on beside an effect's save.
+The web's `applyHeldReason` mirrors it from what reaches it: a concentration save of the same dealer and attack, or an effect's save asked on damage, whose creature's last damage seen going in (`CombatState.noteApplied`), else one still listed, is of this `cast_id`.
+Where the screen cannot tell (it saw nothing go in on that creature, or the save is at the end of its own turn) "Aplicar" is off.
 
 After every write of a combat, `settleReactions` runs:
 
@@ -352,7 +353,7 @@ Any other failure aborts the transaction: nothing of the call is written, so the
 `db.InTx` tries the call again only after a serialization conflict or a deadlock; any other error goes back to the caller, who can send the answer again.
 What the windows' answers spent (the reactor's slot and reaction) stays spent.
 
-`reactionGate` refuses `EndTurn`, a second action, `RollDamage` and `ApplyPendingDamage` with `REACTION_PENDING` (or `CONCENTRATION_SAVE_PENDING`, or `MOUNT_SAVE_PENDING`) while a window waits, for the master too (who ends the combat or answers).
+`reactionGate` refuses `EndTurn`, a second action, `RollDamage` and `ApplyPendingDamage` (but for a damage beside its cast's own save, above) with `REACTION_PENDING` (or `CONCENTRATION_SAVE_PENDING`, or `MOUNT_SAVE_PENDING`) while a window waits, for the master too (who ends the combat or answers).
 A READIED window holds the gate too, from `FireReadied` until it is answered or closes; a second `FireReadied` of its row is `REACTION_PENDING`.
 Windows are answered in the initiative order inside a group (`NOT_YOUR_TURN_TO_ANSWER` otherwise); two answers at once settle to one.
 A window the reactor can no longer use closes by itself (the Hellish Rebuke's second step above is the exception) and says so, in words, only to its own reactor.

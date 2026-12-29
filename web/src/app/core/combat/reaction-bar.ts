@@ -5,9 +5,10 @@ import {
   type ReactionWindow,
   CombatantKind,
 } from '../../../gen/meurpg/play/v1/combat_pb';
+import { EffectPhase } from '../../../gen/meurpg/play/v1/lasting_effects_pb';
 import { ofThe } from './move-plan';
-import { listNames } from './joint-turn';
-import { cameToMaster, holdingWindows } from './reactions';
+import { listNames, turnMembers } from './joint-turn';
+import { cameToMaster, contestWindows, holdingWindows } from './reactions';
 
 /** "do Mago 1" for an NPC, "de Pensantus" for a player's character: a player's name takes no article. */
 export function ofReactor(w: ReactionWindow, player: boolean): string {
@@ -38,19 +39,41 @@ export function heldReason(e: Encounter, open = holdingWindows(e)): string {
   return first.reactorLabel ? `Espere a reação ${of(first)}.` : 'Responda ao pedido acima.';
 }
 
-/** Why "Aplicar" of this damage is off, or ''. A save that another target of the same cast owes does not hold it; a
- * window says who dealt the damage and with what, not the cast, and an effect's save says neither (the server decides). */
-export function applyHeldReason(e: Encounter, p: PendingDamage): string {
-  const beside = (w: ReactionWindow): boolean =>
-    p.castId !== '' &&
-    w.reactorId !== p.targetId &&
-    (w.kind === ReactionKind.EFFECT_SAVE ||
-      (w.kind === ReactionKind.CONCENTRATION_SAVE &&
-        w.trigger?.actorId === p.attackerId &&
-        w.trigger?.actionKey === p.attackKey));
+/** A save an effect asked on damage: not one of a zone, of a turn's start, or of the end of the turn of who saves. */
+function savesOnDamage(e: Encounter, w: ReactionWindow): boolean {
+  return (
+    w.prompt.case === 'effectSave' &&
+    w.prompt.value.phase === EffectPhase.END &&
+    !w.prompt.value.zoneId &&
+    !turnMembers(e).some((c) => c.id === w.reactorId)
+  );
+}
+
+/** Why "Aplicar" of this damage is off, or ''. A save that another creature owes for the same cast does not hold it.
+ * `tookCast` says the creature's own damage is of this cast: a window says the dealer and the attack, not the cast. */
+export function applyHeldReason(
+  e: Encounter,
+  p: PendingDamage,
+  tookCast: (combatantId: string) => boolean,
+): string {
+  const beside = (w: ReactionWindow): boolean => {
+    if (!p.castId || w.reactorId === p.targetId || !tookCast(w.reactorId)) {
+      return false;
+    }
+    if (w.kind === ReactionKind.EFFECT_SAVE) {
+      return savesOnDamage(e, w);
+    }
+    return (
+      w.kind === ReactionKind.CONCENTRATION_SAVE &&
+      w.trigger?.actorId === p.attackerId &&
+      w.trigger?.actionKey === p.attackKey
+    );
+  };
+  // A contest's window holds the damage too; the question about hidden creatures does not.
+  const open = [...holdingWindows(e), ...contestWindows(e).filter((w) => !w.holdsNothing)];
   return heldReason(
     e,
-    holdingWindows(e).filter((w) => !beside(w)),
+    open.filter((w) => !beside(w)),
   );
 }
 

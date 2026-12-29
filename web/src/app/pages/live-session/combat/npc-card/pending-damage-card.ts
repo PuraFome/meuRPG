@@ -116,8 +116,8 @@ function heldText(p: PendingDamage, e: Encounter, target: Combatant | undefined)
 }
 
 /** Why "Aplicar" of a rolled damage is off, and the id of the line that says it. */
-function applyHeldOf(p: PendingDamage, e: Encounter) {
-  const why = p.status === PendingDamageStatus.ROLLED ? applyHeldReason(e, p) : '';
+function applyHeldOf(p: PendingDamage, e: Encounter, tookCast: (id: string) => boolean) {
+  const why = p.status === PendingDamageStatus.ROLLED ? applyHeldReason(e, p, tookCast) : '';
   return { applyHeld: why, describedBy: why ? `held-${p.id}` : null };
 }
 
@@ -333,6 +333,7 @@ export function pendingCard(
   removals: readonly Removal[] = [],
   saves: readonly SpellSave[] = [],
   ignored?: readonly string[],
+  tookCast: (combatantId: string) => boolean = () => false,
 ) {
   const attacker = e.combatants.find((c) => c.id === p.attackerId);
   const target = e.combatants.find((c) => c.id === p.targetId);
@@ -359,7 +360,7 @@ export function pendingCard(
     rolled,
     awaiting: p.status === PendingDamageStatus.AWAITING_REACTION,
     held: heldText(p, e, target),
-    ...applyHeldOf(p, e),
+    ...applyHeldOf(p, e, tookCast),
     ...sourcesOf(p, e, all, target),
     attacker: attacker?.label ?? '',
     target: target?.label ?? '',

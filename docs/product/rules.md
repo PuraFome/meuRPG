@@ -1591,9 +1591,13 @@ The master casting for somebody reads who is waited for.
 A player who is reading a character sheet is told there of a reaction, a saving throw, an opportunity attack, the answer to a grapple or a shove, or the choice of a won shove that waits for them, and of nobody else's, with "Responder" to the live session.
 The concentration save, or the save an effect asks on damage, that a damage roll asks of a creature of the master's the attacker's player does not see holds nothing: the game goes on, and the master answers it when they choose.
 A save that holds the combat still lets the damage of one cast go in on the others (PM-04): while every open window that holds is a save this cast's damage asked (the concentration save, or the save an effect asks on damage), the master applies the cast's rolled damage, of either damage type, to every other creature.
-The second type on the creature that owes the save waits, and so does everything else: rolling, moving, attacking, casting, the turn, the damage of another cast or of no cast, and every damage while a window of another kind is open.
+Beside a save an effect asks, the second type on the creature that owes it waits. The concentration save opens only after both types went in on the one who concentrates, so nothing of that creature is left to wait.
+Magic Missile's darts are of no cast and wait as any other damage.
+So does everything else: rolling, moving, attacking, casting, the turn, the damage of another cast or of no cast, and every damage while a window of another kind is open.
 What the held spell gives stays while the save waits, a damage already applied stays when the concentration ends, and each applied damage is undone as any other.
-"Aplicar" is off where the server would refuse it and says whom it waits for; beside a save an effect asks, the screen cannot tell the cast and leaves the button on, and the server decides.
+"Aplicar" is off where the server would refuse it and says whom it waits for.
+It is also off where the screen cannot tell the save is of this cast: it saw no damage of the cast go in on that creature (after a reload, or when another screen settled it), or the save an effect asks is of a creature in its own turn.
+It may stay on while that creature still has a damage of this cast listed and the save is of another cast; then the server decides.
 A saving throw of an effect or of concentration that a creature of the master's makes is in the wait only of a player who sees that creature.
 The master answers for every NPC, and may answer for a player (the prompt says so).
 There is no "Pular": every window is answered with "Usar" or "Deixar passar", or it closes by itself and says why, only to its own reactor (the reactor spent its reaction, can no longer act, or what it would react to is gone).

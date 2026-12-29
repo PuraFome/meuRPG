@@ -6,6 +6,8 @@ import {
   CombatantState,
   type Encounter,
   EncounterStatus,
+  type PendingDamage,
+  PendingDamageStatus,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { MovedAway } from './moved-away';
 import { ownerOf } from './creature-names';
@@ -195,6 +197,27 @@ export class CombatState {
   private readonly noted = signal<readonly Removal[]>([]);
   /** Newest first: what this page's master just took out (before the log says it), then the log's. */
   readonly removals = computed(() => [...this.noted(), ...this.logged()]);
+
+  /** The cast ('' for none) of the last damage this page saw go in on each creature. */
+  private readonly appliedCasts = signal<Readonly<Record<string, string>>>({});
+
+  noteApplied(damages: readonly PendingDamage[]): void {
+    const landed = damages.filter((p) => p.status === PendingDamageStatus.APPLIED && !p.healing);
+    if (landed.length) {
+      this.appliedCasts.update((all) => ({
+        ...all,
+        ...Object.fromEntries(landed.map((p) => [p.targetId, p.castId])),
+      }));
+    }
+  }
+
+  /** Whether the creature's damage is of the cast: the last one seen going in on it, else one still listed. */
+  tookCast(combatantId: string, castId: string, listed: readonly PendingDamage[]): boolean {
+    const last = this.appliedCasts()[combatantId];
+    return last === undefined
+      ? listed.some((p) => p.targetId === combatantId && p.castId === castId)
+      : last === castId;
+  }
 
   /** The master took a part out here: its reason is known before the log is read again. */
   noteRemoval(r: Removal): void {

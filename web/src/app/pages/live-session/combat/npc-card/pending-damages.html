@@ -173,7 +173,7 @@
             [disabled]="busy() || otherValue() === null || !!it.applyHeld"
             disabledInteractive
             [attr.aria-describedby]="it.describedBy"
-            (click)="apply(it.p, otherValue()!)"
+            (click)="otherValue() !== null && apply(it.p, otherValue()!)"
           >
             Aplicar {{ otherValue() ?? '' }} de dano
           </button>

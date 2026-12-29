@@ -98,7 +98,7 @@ func (s *Service) ApplyPendingDamage(
 	}
 	out := &applyDamageOut{}
 	res, err := s.write(ctx, combatWrite{m: m, key: call.key, hash: idem.Hash(req.Msg), kind: eventDamageApplied, encounterID: call.encounterID}, func(c *combatTx) (any, error) {
-		return newApplyDamageFlow(s, c, call, out).run(ctx)
+		return (&applyDamageFlow{s: s, c: c, call: call, out: out}).run(ctx)
 	})
 	if err != nil {
 		return nil, s.dbError(ctx, "apply a pending damage", err)
@@ -148,10 +148,6 @@ type applyDamageFlow struct {
 	now  *playv1.CharacterVitals
 	down bool
 	made actionEvent
-}
-
-func newApplyDamageFlow(s *Service, c *combatTx, call applyDamageCall, out *applyDamageOut) *applyDamageFlow {
-	return &applyDamageFlow{s: s, c: c, call: call, out: out}
 }
 
 // run is the transaction: the checks, the amount, the landing and what follows it. It answers the event the
@@ -224,6 +220,9 @@ func savesBeside(ctx context.Context, c *combatTx, p playdb.PendingDamage) (ids 
 		return nil, err
 	}
 	cast, err := c.q.ListCastPendingDamages(ctx, playdb.ListCastPendingDamagesParams{EncounterID: c.enc.ID, CastID: p.CastID})
+	if err != nil {
+		return nil, fmt.Errorf("list the cast's pending damage: %w", err)
+	}
 	for _, w := range open {
 		t, kind := windowTriggerOf(w), reaction.Kind(w.Kind)
 		if (kind == reaction.Concentration || kind == reaction.EffectSave) && t.Target != p.TargetID &&
@@ -231,7 +230,7 @@ func savesBeside(ctx context.Context, c *combatTx, p playdb.PendingDamage) (ids 
 			ids = append(ids, w.ID)
 		}
 	}
-	return ids, err
+	return ids, nil
 }
 
 // settleable refuses a pending damage that cannot be applied now: it waits for a reaction or for its roll,

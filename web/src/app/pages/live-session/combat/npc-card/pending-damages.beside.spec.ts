@@ -52,9 +52,7 @@ describe('PendingDamages beside a save another target owes', () => {
   function setup(targetId: string, opts: Opts = {}) {
     const applyDamage = vi.fn().mockRejectedValue(new Error('no'));
     TestBed.configureTestingModule({
-      providers: [
-        { provide: CombatClient, useValue: fakeCombatClient({ attacks: { applyDamage } }) },
-      ],
+      providers: [{ provide: CombatClient, useValue: fakeCombatClient({ applyDamage }) }],
     });
     const enc = encounter({
       currentCombatantId: opts.current ?? 'mag',

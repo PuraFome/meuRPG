@@ -184,11 +184,16 @@ export class PendingDamages {
       this.state().removals(),
       this.state().saves(),
       this.ignored()[p.id],
+      this.tookCast(p),
     );
     const own = this.figureAttacks();
     const attack =
       own?.attackerId === p.attackerId ? own.attacks.find((a) => a.key === p.attackKey) : undefined;
     return { ...card, figure: figureLine(p, attack, card.weapon), fixed: isFlatDamage(p) };
+  }
+  /** Whether a creature's own damage is of the cast of `p`: it says whose cast the save it owes is. */
+  private tookCast(p: PendingDamage): (combatantId: string) => boolean {
+    return (id) => this.state().tookCast(id, p.castId, [...this.pendings(), ...this.applied()]);
   }
   /** The take-out on its way (the damage's id), and what the server refused. */
   protected readonly taking = signal<string | null>(null);
@@ -294,6 +299,7 @@ export class PendingDamages {
         return;
       }
       this.renewKey(name);
+      this.state().noteApplied([res.pending, ...(res.cast ?? [])]);
       this.state().apply(res.encounter);
       // The master's own dice roll for the NPC, as the damage line on this card shows it (never for a typed sum).
       const show =
@@ -352,7 +358,7 @@ export class PendingDamages {
 
   /** "Aplicar 5 de dano", or, with `amount`, the master's own number (RN-02). */
   protected apply(p: PendingDamage, amount?: number): Promise<void> {
-    if (applyHeldReason(this.encounter(), p)) {
+    if (applyHeldReason(this.encounter(), p, this.tookCast(p))) {
       return Promise.resolve(); // the button is off but still focusable
     }
     return this.run(p, async () => {
@@ -367,6 +373,7 @@ export class PendingDamages {
         ignore,
       );
       this.renewKey(name);
+      this.state().noteApplied([res.pending]);
       this.state().apply(res.encounter);
       const total = totalOf(p, ignore);
       // What landed is the server's number.
