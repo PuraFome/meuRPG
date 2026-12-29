@@ -7,7 +7,7 @@ import type { LogLine } from '../../../../core/combat/combat-log';
 /**
  * What an area did to the master's creatures when the turn changed, on the master's page: the log's own sentences, until
  * touched or the next change of turn. The region is on the page before a notice arrives, so a screen reader says it, and
- * out of the flow until then, so the panel's column gives it no gap.
+ * out of the flow until then, so the fixed bar and the rail give it no gap.
  */
 @Component({
   selector: 'app-area-turn-notice',
@@ -48,27 +48,32 @@ export class AreaTurnNotice {
   readonly dismiss = output<void>();
 }
 
-/** After "Entendi": the focus goes to what the open tab shows, or else to the tab itself. No tab changes. */
+/**
+ * After "Entendi": the focus goes to the first enabled control of the open tab that is in view (in the conversation, the
+ * message box), else to the tab's panel. Nothing scrolls and no tab changes.
+ */
 export function focusOpenTab(root: HTMLElement): void {
-  const shown = root.querySelectorAll<HTMLElement>(
+  const panel = root.querySelector<HTMLElement>(
     '.phone__panel:not([hidden]), .tri__rail .rail__panel:not([hidden])',
   );
-  for (const panel of shown) {
-    const stops = panel.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), [tabindex="0"]',
-    );
-    for (const stop of stops) {
-      if (!stop.closest('[hidden], [inert]')) {
-        stop.focus();
-        if (document.activeElement === stop) {
-          return;
-        }
-      }
-    }
+  if (!panel) {
+    return;
   }
-  root
-    .querySelector<HTMLElement>(
-      '.phone [role="tab"][aria-selected="true"], .tri__rail [role="tab"][aria-selected="true"]',
-    )
-    ?.focus();
+  const controls = panel.matches('.tri__chat')
+    ? 'textarea'
+    : 'button, a[href], input, textarea, [tabindex="0"]';
+  const stop = [...panel.querySelectorAll<HTMLElement>(controls)].find(
+    (el) => !el.matches(':disabled, [aria-disabled="true"]') && inView(el),
+  );
+  if (!stop) {
+    panel.tabIndex = -1;
+  }
+  (stop ?? panel).focus({ preventScroll: true });
+}
+
+/** Whether the middle of the element is what the screen shows there: not scrolled away, hidden or covered. */
+function inView(el: HTMLElement): boolean {
+  const box = el.getBoundingClientRect();
+  const shown = document.elementFromPoint?.(box.x + box.width / 2, box.y + box.height / 2);
+  return !!shown && el.contains(shown);
 }

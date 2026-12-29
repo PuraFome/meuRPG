@@ -25,7 +25,6 @@ export type CombatMasterTabbedReads = Pick<
   | 'actingSettling'
   | 'actingStillToMake'
   | 'busy'
-  | 'notices'
   | 'dismissArea'
   | 'campaignId'
   | 'coverRequest'

@@ -29,8 +29,6 @@ export type CombatMasterPageReads = Pick<
   | 'acting'
   | 'begin'
   | 'busy'
-  | 'notices'
-  | 'dismissArea'
   | 'campaignId'
   | 'chat'
   | 'coverRequest'

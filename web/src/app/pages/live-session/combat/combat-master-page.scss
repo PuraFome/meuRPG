@@ -110,8 +110,13 @@
   z-index: 1;
   max-height: calc((100dvh - var(--tri-top)) * 0.4);
   overflow-y: auto;
-  padding: var(--mr-space-4) var(--mr-space-4) 0;
+  padding: var(--mr-space-4);
   background: var(--mr-surface);
+}
+
+// The notice brings the gap to what is under it, so "Turno" does not add its own.
+.tri__area:not(.silent) ~ .tri__turn {
+  padding-top: 0;
 }
 
 .unplaced {
