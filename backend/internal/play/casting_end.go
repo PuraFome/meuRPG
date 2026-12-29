@@ -40,7 +40,6 @@ func castTargetsOf(r playdb.SpellCast) []castTarget {
 // themselves).
 func (s *Service) closeCast(ctx context.Context, c *combatTx, r playdb.SpellCast, status, reason string) (playdb.SpellCast, []*playv1.CharacterVitals, []string, error) {
 	was := r
-	c.turnFixed = true
 	row, err := c.q.EndSpellCast(ctx, playdb.EndSpellCastParams{ID: r.ID, Status: status, EndReason: &reason, EndedAt: &c.now})
 	if err != nil {
 		return r, nil, nil, fmt.Errorf("end the cast: %w", err)
