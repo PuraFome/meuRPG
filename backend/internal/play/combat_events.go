@@ -970,10 +970,12 @@ type actionEvent struct {
 	// Reaction is what a reaction window did (PM-04), or marks the event that
 	// stands for a held action (combat_reaction_hold.go).
 	Reaction *reactionEvent `json:"reaction,omitempty"`
-	// ZoneMove is what the undo of a move of an area by hand puts back. An area that moved by itself has none, and is not
-	// undone by itself. ByZoneMove marks the lines the catches of a move by hand left: they go with it.
+	// ZoneMove is what the undo of a move of an area by hand, of an action or of the answer to a catch's save puts back of
+	// what the areas did. An area that moved by itself has none, and is not undone by itself. ByZoneMove marks the answers
+	// and the lines that go back with another event. AreaLost says the event dropped ZoneMove to fit (combat_event_budget.go).
 	ZoneMove   *zoneMoveUndo `json:"zone_move,omitempty"`
 	ByZoneMove bool          `json:"by_zone_move,omitempty"`
+	AreaLost   bool          `json:"area_lost,omitempty"`
 	// ZoneMembers is what the master's edit of who is in an area did: its line and its answer.
 	ZoneMembers *zonedef.Edit `json:"zone_members,omitempty"`
 	// RulesPassed are the rules the master went past in this action, and RuleBreaker the combatant that broke them (#1257).

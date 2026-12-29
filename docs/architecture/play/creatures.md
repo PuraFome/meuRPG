@@ -407,7 +407,8 @@ A creature without the trait, or with no use left, is rolled by the server at on
 A player who sees the creature reads the wait ("Esperando o mestre"), as for any saving throw ([Reactions](reactions.md), `tellsWait`), and, after, a save that passed or failed.
 That the creature is asked at all shows that it has the trait and a use left, as the wait of a cast does.
 The undo of a cast gives back the uses its zone's catches spent.
-The answers to a catch on entering, at a turn start or at a turn end cannot be undone, so their use stays spent.
+The answer to a catch on entering goes back with the action that carried the creature in, and the use comes back.
+The answers to a catch at a turn start or at a turn end cannot be undone, so their use stays spent.
 
 Only the saves of a player's spell and of a hit rider are held for the choice, and the master answers the save of a spell zone with the roll.
 Not offered, so a failed save stands there: a trap's save, the Wisdom save against Turn Undead, the Dexterity save against Hellish Rebuke and the Wisdom save of a goading maneuver.

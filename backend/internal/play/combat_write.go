@@ -839,7 +839,7 @@ func (c *combatTx) setFellAside() (restore func()) {
 // action, and takes them out of the change, so that the answer's event does not put them back a second time. A kind with
 // no undo leaves them, but for who fell prone where the replay's event is a line of the log: that line names them.
 func (c *combatTx) takeEnded(m endedMark, ev actionEvent) any {
-	if !slices.Contains(undoableKinds, c.kind) {
+	if !slices.Contains(undoableKinds, c.kind) && ev.ZoneMove == nil { // an answer that keeps its catches is undone too
 		if ownLine(c.kind) || (ev.Reaction != nil && ev.Reaction.Used) {
 			ev.Fell, c.fell = c.fell, nil
 		}
@@ -954,6 +954,7 @@ func insertEventID(ctx context.Context, c *combatTx, kind string, actor, key *st
 		if ev.Beside != nil && !slices.Contains(besideKinds, kind) { // the reading asks for these kinds alone
 			return "", fmt.Errorf("an event of kind %s cannot say who stands beside whom", kind)
 		}
+		ev.ByZoneMove = ev.ByZoneMove || c.kind == eventLastingSaved && c.caught != nil // a line the answer wrote goes back with it
 		var err error
 		ev = c.nameCheckCut(c.keepUnseated(c.takeFall(kind, ev)))
 		if ev, err = c.stampLine(ctx, kind, ev); err != nil { // who could see it, on a fog map

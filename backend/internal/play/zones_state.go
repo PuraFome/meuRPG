@@ -188,7 +188,14 @@ func unmarkZoneHit(ctx context.Context, c *combatTx, zoneID, who, mark string) e
 	if mark == "" {
 		return nil
 	}
-	return markZones(ctx, c, who, "", func(z *zone) bool { return z.row.ID == zoneID && z.hitOn(who, mark) })
+	zs, err := listZones(ctx, c)
+	for _, z := range zs {
+		if err == nil && z.row.ID == zoneID && z.hitOn(who, mark) {
+			delete(z.marks, who)
+			err = z.writeMarks(ctx, c)
+		}
+	}
+	return err
 }
 
 // markZones is markHit on each zone of the combat that takes picks.

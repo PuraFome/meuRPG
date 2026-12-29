@@ -17,12 +17,15 @@ The first catch of one takes the shot a move by hand takes (`shootCaught`), and 
 In place of the area's squares it keeps each mark the change wrote.
 The lines of the catches carry `by_zone_move` and go with the action.
 A question opened by such a catch says so (`zone_undo` in its trigger), and its answer keeps its own difference.
+The answer's damage, the concentration it ended and the effects it put on or ended go back with it, and their lines carry `by_zone_move`.
 The undo first takes back the answers to the action's questions, newest first, each with the hit points it left (`zoneResistsBack`).
 Then it takes back the action's own catches, and last the action.
 A damage rolled or applied by its own action is undone first.
 When hit points changed since by another road, nothing is undone (`UNDO_TARGET_CHANGED`).
 The answer to a question opened without `zone_undo` closes the chain, except the answer to a catch at a cast.
-An event over the budget can drop `zone_move` (`undoHelpers`), and its undo then leaves what the area did.
+An event over the budget can drop `zone_move` (`undoHelpers`): it keeps `area_lost` and is not undone.
+A trap that fired after the catch keeps only what the firing did.
+Every undo lays the areas that follow a caster where it left the caster, and catches nobody (`takeBackAround`).
 A catch at the start or the end of a turn is not taken back.
 
 ## What can be undone
@@ -212,8 +215,9 @@ A save stored with no hit points kept (`hp_kept`) closes the chain (`lateUndoabl
 ## When the event is too large
 
 An action never fails because of what only its undo needs.
-An event whose Go encoding is over `undoHelpersBudget` (14,000 bytes: the database's text is about 8% longer, and the table allows 16 KiB) drops those lists one at a time, in a fixed order, until it fits (`trimUndoHelpers`, `combat_event_budget.go`): the line lists first (`reveal_lines`, `follow_up_lines`, `ended_lines`), then `follow_ups`, `marks_before`, `ended_concentrations`, `ended_zones` and `closed_windows`.
+An event whose Go encoding is over `undoHelpersBudget` (14,000 bytes: the database's text is about 8% longer, and the table allows 16 KiB) drops those lists one at a time, in a fixed order, until it fits (`trimUndoHelpers`, `combat_event_budget.go`): the line lists first (`reveal_lines`, `follow_up_lines`, `ended_lines`), then `follow_ups`, `marks_before`, `ended_concentrations`, `ended_zones`, `closed_windows` and `zone_move`.
 `play` logs a warning with the event's kind and the names of the lists it dropped (never an id).
 The undo of that event then does what it did without them: the lines stay, and an effect's line stops the chain, the lethargy stays, the first target stays unmarked, the concentration stays ended (but one found by its group, above), the area stays off the map, the hit goes on to its roll.
+An event that dropped `zone_move` is not undone.
 `restore` is never dropped.
 A placed area cast with 40 targets fits: each target adds a few hundred bytes (more with a saving throw, two damage types, cover, fog or a hidden target).

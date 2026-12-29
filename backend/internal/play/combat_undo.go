@@ -203,7 +203,8 @@ func zoneDamageLine(kind string, ev actionEvent) bool {
 // chainCastZoneCatch: a creature caught by a zone at the cast (Grease, Entangle) is written after the cast's own
 // event, which is what an undo acts on: the line stays, what it changed goes with the cast, and it never closes
 // the undo chain. The same holds for the answer of a player's character to that catch, for the lines of the catches of
-// an action or a move of an area by hand, and of the answers to their saves, which go with it, and for the line of a
+// an action or a move of an area by hand, and of the answers to their saves, with the effects an answer put on or ended,
+// which go with it, and for the line of a
 // damage that asked no save (zoneDamageLine): it goes with the movement that opened it (takeBackZoneDamages). The "revealed" line of a
 // creature an area made appear never closes the chain either; it is undone with the change it belongs to.
 func chainCastZoneCatch(c chainEvent) chainVerdict {
@@ -212,7 +213,7 @@ func chainCastZoneCatch(c chainEvent) chainVerdict {
 			return chainSkip
 		}
 	}
-	if c.row.Kind != eventZoneTriggered && c.row.Kind != eventLastingSaved {
+	if !slices.Contains([]string{eventZoneTriggered, eventLastingSaved, eventLastingAdded, eventLastingEnded}, c.row.Kind) {
 		return chainGoOn
 	}
 	if ev, ok := c.payload(); ok && (ev.ByZoneMove || zoneDamageLine(c.row.Kind, ev) || (ev.Lasting != nil && ev.Lasting.Reason == zoneWhyCast)) {
@@ -430,7 +431,7 @@ func chainAction(c chainEvent) chainVerdict {
 			return chainClose
 		}
 	}
-	if !lateUndoable(c) {
+	if ev, ok := c.payload(); !lateUndoable(c) || ok && ev.AreaLost { // what its areas did was not kept
 		return chainClose
 	}
 	return chainTake
@@ -714,7 +715,17 @@ func (s *Service) takeBackAround(ctx context.Context, c *combatTx, run *undoRun,
 			return err
 		}
 	}
-	return s.brokenReadiedBack(ctx, c, run, recent, last)
+	if err := s.brokenReadiedBack(ctx, c, run, recent, last); err != nil {
+		return err
+	}
+	// An area that follows its caster goes back where the undo left the caster, and catches nobody.
+	zs, err := listZones(ctx, c)
+	for _, z := range zs {
+		if err == nil {
+			err = s.followCaster(ctx, c, zs, z.row.OwnerID, "", c.enc.Round, followResize)
+		}
+	}
+	return err
 }
 
 // takeBackZoneDamages takes back what the action's movement (a walk, or the push or pull of a feature's answer) opened in zones that ask

@@ -262,10 +262,10 @@ func (s *Service) zoneResistsBack(ctx context.Context, c *combatTx, run *undoRun
 // the creature it revealed, the master's Legendary Resistance, or the Inspiration of the player's character that rolled
 // the save. The undo's transaction puts the row back; it does not stack on a newer grant.
 func (s *Service) zoneAnswerBack(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, row playdb.ListRecentSessionEventsRow, ev actionEvent) error {
-	if err := s.catchesBack(ctx, c, row.Kind, ev); err != nil {
+	if err := s.takeBackZoneMoveCompanions(ctx, c, run, recent, row, ev); err != nil { // the concentration first: an area returns only with its own
 		return err
 	}
-	if err := s.takeBackZoneMoveCompanions(ctx, c, run, recent, row, ev); err != nil {
+	if err := s.catchesBack(ctx, c, row.Kind, ev); err != nil {
 		return err
 	}
 	cs, err := listCombatants(ctx, c)

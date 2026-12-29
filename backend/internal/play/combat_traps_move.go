@@ -138,7 +138,11 @@ func (th *trapHook) fireAll(ctx context.Context, c *combatTx, kind string, made 
 			continue
 		}
 		own.OwnBefore = before
-		if err := insertEvent(ctx, c, kind, &c.actorUserID, nil, own); err != nil {
+		kept, err := keepCaught(ctx, c, own) // what the areas did because of the move stays with the move, not with the firing
+		if err != nil {
+			return own, err
+		}
+		if err := insertEvent(ctx, c, kind, &c.actorUserID, nil, kept); err != nil {
 			return own, err
 		}
 		th.fired = append(th.fired, ev)

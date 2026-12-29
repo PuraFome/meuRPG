@@ -15,7 +15,7 @@ import (
 // because of them, so an event over undoHelpersBudget drops them, one at a time, until it fits, and its undo then does
 // what it did without them (the lines stay and stop the undo chain, the lethargy stays, the first target stays unmarked,
 // the concentration stays ended, the area stays off the map, the hit goes on to its roll). The last is what an area did
-// because of the action: without it the undo leaves that as it is.
+// because of the event: without it the event is not undone (AreaLost).
 
 // undoHelpersBudget is how many bytes of Go's encoding an event may take with its undo
 // helpers. The database checks its own text of the JSON, which writes a space after each
@@ -47,7 +47,13 @@ var undoHelpers = []struct {
 	{"ended_concentrations", func(ev *actionEvent) bool { return dropList(&ev.EndedConcentrations) }},
 	{"ended_zones", func(ev *actionEvent) bool { return dropList(&ev.EndedZones) }},
 	{"closed_windows", func(ev *actionEvent) bool { return dropList(&ev.ClosedWindows) }},
-	{"zone_move", func(ev *actionEvent) bool { had := ev.ZoneMove != nil; ev.ZoneMove = nil; return had }},
+	{"zone_move", func(ev *actionEvent) bool {
+		had := ev.ZoneMove != nil
+		if had {
+			ev.ZoneMove, ev.ByZoneMove, ev.AreaLost = nil, false, true
+		}
+		return had
+	}},
 }
 
 // dropList empties a list and says whether it had anything.

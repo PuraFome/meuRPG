@@ -18,10 +18,10 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonemove"
 )
 
-// zoneMoveUndo is what the undo of a move of an area by hand puts back.
+// zoneMoveUndo is what an undo puts back of a move of an area by hand, of an action or of the answer to a catch's save.
 type zoneMoveUndo = zonemove.Undo[hpState]
 
-// zoneMoveShot is what stood before a move, to tell what it changed.
+// zoneMoveShot is what stood before the areas did anything, to tell what they changed.
 type zoneMoveShot struct {
 	place          zonemove.Place
 	creatures      []zonemove.Creature[hpState]
@@ -94,6 +94,7 @@ func shootCaught(ctx context.Context, c *combatTx, wanted bool) error {
 		return nil
 	}
 	b, err := shootZoneMove(ctx, c, &zone{})
+	b.lines = 0 // the lines the action queued before its first shot are its areas' too
 	c.caught = &b
 	return err
 }
@@ -106,16 +107,24 @@ func keepCaught(ctx context.Context, c *combatTx, payload any) (any, error) {
 	}
 	var err error
 	ev.ZoneMove, err = c.caught.changes(ctx, c)
+	if err == nil && c.kind == eventLastingSaved && ev.Pending != "" { // the damage of the answer itself
+		ev.ZoneMove.Pendings = append(ev.ZoneMove.Pendings, ev.Pending)
+	}
 	ev.ByZoneMove, c.caught = c.kind == eventLastingSaved, nil
 	return ev, err
 }
 
 // catchesBack takes back what the areas did because of the event, if the hit points are still the ones they left.
+// An answer keeps in its event what it ended too, so it goes back as an action does (takeBack).
 func (s *Service) catchesBack(ctx context.Context, c *combatTx, kind string, ev actionEvent) error {
 	if ev.ZoneMove == nil || kind == eventZoneMoved || kind == eventZoneMembersSet { // those are the move itself
 		return nil
 	}
 	if err := s.checkHolds(ctx, c, actionEvent{Holds: ev.ZoneMove.Left}); err != nil {
+		return err
+	}
+	if kind == eventLastingSaved {
+		_, err := s.takeBack(ctx, c, kind, ev)
 		return err
 	}
 	cs, err := listCombatants(ctx, c)
@@ -230,8 +239,8 @@ func (u *undoer) zonePlaceBack(ctx context.Context, m *zoneMoveUndo) error {
 	return z.writeMarks(ctx, u.c)
 }
 
-// takeBackZoneMoveCompanions takes back what goes with a move by hand: the concentrations its damage ended, wherever the
-// lines of its other catches put them, and the lines its catches left.
+// takeBackZoneMoveCompanions takes back what goes with the catches the event keeps: the concentrations their damage ended,
+// wherever the lines of the other catches put them, and the lines they left.
 func (s *Service) takeBackZoneMoveCompanions(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, ev actionEvent) error {
 	if ev.ZoneMove == nil {
 		return nil
