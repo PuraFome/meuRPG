@@ -131,20 +131,20 @@ export class MasterComposer {
   /** "Para": the chooser opens with the readers now chosen; "Cancelar" answers nothing and keeps them. */
   protected chooseReaders(): void {
     const data: AudienceData = { players: this.players(), selected: this.readerIds() };
+    this.state().write({ choosing: true });
     openSheet<AudienceChooser, AudienceData, readonly string[]>(
       this.dialog,
       this.bottomSheet,
       AudienceChooser,
       { data, ariaLabel: 'Quem lê esta mensagem?', labelledBy: 'audience-title' },
     ).subscribe((chosen) => {
-      if (chosen) {
-        this.state().write({ readerIds: chosen });
-      }
+      this.state().write({ choosing: false, ...(chosen ? { readerIds: chosen } : {}) });
     });
   }
 
   /** "Imagem da galeria": the app's own picker; the image waits as a chip until the line is sent. */
   protected pickImage(): void {
+    this.state().write({ choosing: true });
     openImagePicker(
       this.dialog,
       {
@@ -167,7 +167,9 @@ export class MasterComposer {
       },
       this.injector,
       this.phone(),
-    );
+    )
+      .afterClosed()
+      .subscribe(() => this.state().write({ choosing: false }));
   }
 
   protected submit(event?: Event): void {

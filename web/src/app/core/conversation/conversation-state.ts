@@ -68,6 +68,8 @@ export interface ComposerForm {
   readonly readerIds: readonly string[];
   /** The master's picked picture. */
   readonly image: { readonly id: string; readonly name: string } | null;
+  /** One of the composer's dialogs ("Para", the picture picker) is open. */
+  readonly choosing: boolean;
 }
 
 const EMPTY_FORM: ComposerForm = {
@@ -77,6 +79,7 @@ const EMPTY_FORM: ComposerForm = {
   speaker: '',
   readerIds: [],
   image: null,
+  choosing: false,
 };
 
 export type ConversationEntry =
@@ -101,11 +104,12 @@ function union(
   return [...known, ...added].sort((a, b) => timeOf(a) - timeOf(b));
 }
 
-/** The composer as the line `sent` left it: no text, no picture, and the same voice, readers and lock. */
+/** The composer as the line `sent` left it: no text, no picture, no dialog open, and the same voice, readers and lock. */
 function asLeft(now: ComposerForm, sent: ComposerForm): boolean {
   return (
     !now.text.trim() &&
     !now.image &&
+    !now.choosing &&
     now.as === sent.as &&
     now.onlyMaster === sent.onlyMaster &&
     now.speaker === sent.speaker &&
