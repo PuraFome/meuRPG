@@ -102,12 +102,12 @@ func (f modeFacts) foeNear(pool []playdb.Combatant, attacker, c playdb.Combatant
 	return c.Side != attacker.Side && fighting(c) && !slices.Contains(f.down, c.ID) && f.near(pool, c, attacker)
 }
 
-// withFoes is the facts with the pair of the attacker and each of its enemies, so that each one beside it is asked what
-// it sees.
+// withFoes is the facts with the pair of the attacker and each enemy beside it, so that each is asked what it sees.
+// Without a map it takes every enemy: the distance said for the target may put it beside.
 func (f modeFacts) withFoes(attacker playdb.Combatant, pairs *sight.Book[playdb.Combatant, sight.Pair]) modeFacts {
 	f.foes = map[string]sight.Pair{}
 	for _, c := range f.cs {
-		if c.Side != attacker.Side && fighting(c) {
+		if c.Side != attacker.Side && fighting(c) && (f.theatre || f.near(f.cs, c, attacker)) {
 			f.foes[c.ID] = pairs.Of(c.ID, c)
 		}
 	}

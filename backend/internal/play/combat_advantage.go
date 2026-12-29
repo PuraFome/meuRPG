@@ -189,7 +189,7 @@ type modeFacts struct {
 	// down are the player's characters at 0 hit points: unconscious for an attack against them.
 	down []string
 	// seen is what the attacker and the target of one attack perceive of each other (perceiving), and foes the same for
-	// the attacker and each of its enemies, by the enemy's ID (withFoes). unread has both read as expectedSight does.
+	// the attacker and the enemies beside it, by the enemy's ID (withFoes). unread has both read as expectedSight does.
 	seen   sight.Pair
 	foes   map[string]sight.Pair
 	unread bool
