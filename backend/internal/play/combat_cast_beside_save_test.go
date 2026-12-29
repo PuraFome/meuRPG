@@ -12,27 +12,24 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 )
 
 // PM-04, #1927: while the only open questions are the saves that one cast's damage asked, the same cast's damage
 // goes in on the other targets. These tests need the database (MEURPG_TEST_DATABASE_URL).
 
-// castBesideFight puts the three heroes in the blast around (20, 7). A hidden Capitão stands in it too when asked.
-func castBesideFight(t *testing.T, level int32, spell string, hiddenCaptain bool) (*cave, *playv1.Encounter) {
+// castBesideFight puts the three heroes in the blast around (20, 7); the goblins and the captain stand out of it.
+func castBesideFight(t *testing.T, level int32, spell string) (*cave, *playv1.Encounter) {
 	t.Helper()
 	c := newCaveWith(t, level, []string{spell})
-	captain, reveal := [2]int32{12, 13}, []string{"Goblin 1", "Goblin 2", "Goblin 3", "Capitão Goblin"}
-	if hiddenCaptain {
-		captain, reveal = [2]int32{20, 7}, reveal[:3]
-	}
 	e := c.start(t, plan{
 		npcs:     []*playv1.Participant{{CharacterId: c.goblins.GetId(), Count: 3}, {CharacterId: c.capitao.GetId()}},
 		npcRolls: []int{2, 2, 2, 2},
 		players:  map[string]int32{"Toren": 18, "Pensantus": 10, "Brisa": 1},
-		reveal:   reveal,
+		reveal:   []string{"Goblin 1", "Goblin 2", "Goblin 3", "Capitão Goblin"},
 		at: map[string][2]int32{
 			"Pensantus": {20, 8}, "Toren": {21, 8}, "Brisa": {21, 7},
-			"Goblin 1": {18, 7}, "Goblin 2": {22, 8}, "Goblin 3": {20, 3}, "Capitão Goblin": captain,
+			"Goblin 1": {18, 7}, "Goblin 2": {22, 8}, "Goblin 3": {20, 3}, "Capitão Goblin": {12, 13},
 		},
 	})
 	e = c.passTo(t, e, "Pensantus")
@@ -95,7 +92,7 @@ func TestACastsDamageGoesInBesideTheSaveAnotherTargetOwes(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			c, e := castBesideFight(t, 5, fireball, false)
+			c, e := castBesideFight(t, 5, fireball)
 			c.mustAddEffect(t, e, tc.key, tc.on, withCaster(t, c.armed, tc.caster))
 			p := c.castAndRoll(t, e, fireball, 3, "Toren", "Brisa", "Pensantus")
 			c.mustApply(t, e, p["Toren"][0])
@@ -146,31 +143,88 @@ func (c *cave) wantOtherCastsHeld(t *testing.T, e *playv1.Encounter, id string, 
 	c.execSQL(t, `UPDATE pending_damages SET cast_id = $2 WHERE id = $1`, id, castID)
 }
 
-// A spell of two damage types hits everybody with both at once: the others' second type goes in, and the second
-// type of who owes the save waits.
+// A spell of two damage types hits everybody with both at once. An effect's save opens with the first type, so the others'
+// second type goes in and the second type of who owes the save waits. The concentration save opens only after both types
+// went in on the one who concentrates (castConcentrationDC), so nothing of that creature is left to wait.
 func TestTheSecondDamageTypeOfACastGoesInForTheOthers(t *testing.T) {
 	t.Parallel()
 	const iceStorm = "spell:ice-storm"
-	c, e := castBesideFight(t, 7, iceStorm, false)
-	c.mustAddEffect(t, e, "spell:bless", []string{"Brisa"}, withCaster(t, c.armed, "Toren"))
-	p := c.castAndRoll(t, e, iceStorm, 4, "Toren", "Brisa", "Pensantus")
-	for label, ids := range p {
-		if len(ids) != 2 {
-			t.Fatalf("%s has %d pending damages, want one of each type", label, len(ids))
+	cast := func(t *testing.T, key, caster, on string) (*cave, *playv1.Encounter, map[string][]string) {
+		t.Helper()
+		c, e := castBesideFight(t, 7, iceStorm)
+		c.mustAddEffect(t, e, key, []string{on}, withCaster(t, c.armed, caster))
+		p := c.castAndRoll(t, e, iceStorm, 4, "Toren", "Brisa", "Pensantus")
+		for label, ids := range p {
+			if len(ids) != 2 {
+				t.Fatalf("%s has %d pending damages, want one of each type", label, len(ids))
+			}
 		}
+		c.mustApply(t, e, p["Toren"][0])
+		return c, e, p
 	}
+	t.Run("effect save", func(t *testing.T) {
+		t.Parallel()
+		c, e, p := cast(t, "spell:hideous-laughter", "Capitão Goblin", "Toren")
+		if c.windowOf(t, c.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE) == nil {
+			t.Fatalf("the master's windows = %v, want the save the first type asks", c.windows(t, c.master))
+		}
+		for _, id := range slices.Concat(p["Brisa"], p["Pensantus"]) {
+			c.mustApply(t, e, id)
+		}
+		c.wantApplyHeld(t, e, "the second type on who owes the save", p["Toren"][1],
+			playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_REACTION_PENDING)
+	})
+	t.Run("concentration", func(t *testing.T) {
+		t.Parallel()
+		c, e, p := cast(t, "spell:bless", "Toren", "Brisa")
+		if w := c.windowOf(t, c.master, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE); w != nil {
+			t.Fatalf("a concentration save opened after the first type: %v", w)
+		}
+		for _, id := range slices.Concat(p["Brisa"], p["Pensantus"], p["Toren"][1:]) {
+			c.mustApply(t, e, id)
+		}
+		if w := c.windowOf(t, c.master, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE); w.GetReactorId() != c.id(t, "Toren") {
+			t.Errorf("the master's windows = %v, want Toren's save after both types", c.windows(t, c.master))
+		}
+	})
+}
+
+// What the held spell gives still counts for the others: a table spell that Toren concentrates on gives Brisa
+// resistance to fire, and her damage goes in at half while his save waits.
+func TestTheHeldSpellsResistanceCountsForTheOthers(t *testing.T) {
+	t.Parallel()
+	c, e := castBesideFight(t, 5, fireball)
+	mark := tableSpell("Marca de Nanquim", 1, "class:wizard", rulesv1.SpellRangeKind_SPELL_RANGE_KIND_RANGED, tableTarget(rulesv1.TableSpellTargetKind_TABLE_SPELL_TARGET_KIND_CREATURE))
+	mark.Concentration = true
+	mark.Duration = &rulesv1.TableSpellDuration{Kind: rulesv1.SpellDurationKind_SPELL_DURATION_KIND_TIMED, Amount: 1, Unit: rulesv1.SpellDurationUnit_SPELL_DURATION_UNIT_MINUTE, UpTo: true}
+	mark.Effect = &rulesv1.TableSpellEffect{Visibility: rulesv1.TableEffectAudience_TABLE_EFFECT_AUDIENCE_PUBLIC, Modifiers: []*tableMod{{
+		Kind: rulesv1.TableEffectModifierKind_TABLE_EFFECT_MODIFIER_KIND_RESISTANCE, ResistanceKind: rulesv1.TableResistanceKind_TABLE_RESISTANCE_KIND_RESIST,
+		DamageTypes: []string{"damage-type:fire"},
+	}}}
+	if _, err := c.master.table.CreateTableEntry(t.Context(), connect.NewRequest(&rulesv1.CreateTableEntryRequest{
+		CampaignId: c.campaignID, Body: &rulesv1.CreateTableEntryRequest_TableSpell{TableSpell: mark},
+	})); err != nil {
+		t.Fatalf("CreateTableEntry() error = %v", err)
+	}
+	c.mustAddEffect(t, e, tableMark, []string{"Brisa"}, withCaster(t, c.armed, "Toren"))
+	p := c.castAndRoll(t, e, fireball, 3, "Toren", "Brisa", "Pensantus")
 	c.mustApply(t, e, p["Toren"][0])
-	for _, id := range slices.Concat(p["Brisa"], p["Pensantus"]) {
-		c.mustApply(t, e, id)
+	if c.windowOf(t, c.master, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE) == nil {
+		t.Fatalf("the master's windows = %v, want Toren's save", c.windows(t, c.master))
 	}
-	c.wantApplyHeld(t, e, "the second type on who owes the save", p["Toren"][1],
-		playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CONCENTRATION_SAVE_PENDING)
+	bri, pens := c.vitals(t, c.bri).GetHitPointsCurrent(), c.vitals(t, c.pens).GetHitPointsCurrent()
+	c.mustApply(t, e, p["Brisa"][0])
+	c.mustApply(t, e, p["Pensantus"][0])
+	bri, pens = bri-c.vitals(t, c.bri).GetHitPointsCurrent(), pens-c.vitals(t, c.pens).GetHitPointsCurrent()
+	if pens != 8 || bri != 4 {
+		t.Errorf("Pensantus took %d and Brisa %d, want 8 and the half of it", pens, bri)
+	}
 }
 
 // Two of the cast's damages applied at once beside the open save both go in.
 func TestTwoDamagesOfACastApplyAtOnceBesideASave(t *testing.T) {
 	t.Parallel()
-	c, e := castBesideFight(t, 5, fireball, false)
+	c, e := castBesideFight(t, 5, fireball)
 	c.mustAddEffect(t, e, "spell:bless", []string{"Brisa"}, withCaster(t, c.armed, "Toren"))
 	p := c.castAndRoll(t, e, fireball, 3, "Toren", "Brisa", "Pensantus")
 	c.mustApply(t, e, p["Toren"][0])
@@ -194,28 +248,64 @@ func TestTwoDamagesOfACastApplyAtOnceBesideASave(t *testing.T) {
 	}
 }
 
-// RN-10: a hidden creature owes the save, and applying the others' damage tells no player about it.
+// RN-10: a hidden creature's save that holds the combat (the area of one of the master's creatures asked it) lets the
+// others' damage go in, and no player reads the creature, its save or a wait that names it.
 func TestAHiddenCreaturesSaveHoldsNoOtherDamageAndIsNotTold(t *testing.T) {
 	t.Parallel()
-	c, e := castBesideFight(t, 5, fireball, true)
-	captain := c.id(t, "Capitão Goblin")
-	c.mustAddEffect(t, e, "spell:bless", []string{"Goblin 1"}, withCaster(t, c.armed, "Capitão Goblin"))
-	p := c.castAndRoll(t, e, fireball, 3, "Toren", "Brisa", "Pensantus")
-	if w := c.windowOf(t, c.master, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE); w.GetReactorId() != captain {
-		t.Fatalf("the master's windows = %v, want the hidden Capitão's save", c.windows(t, c.master))
+	a := newCastingParty(t)
+	e := a.start(t, plan{
+		npcs: []*playv1.Participant{{CharacterId: a.goblin.GetId()}}, npcRolls: []int{1},
+		players: map[string]int32{"Toren": 10, "Pensantus": 5, "Brisa": 1}, setup: true, theatre: true,
+	})
+	a.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) { r.CreatureKey, r.Count, r.Hidden = houndKey, 1, new(false) })
+	const hound = "Cão Infernal"
+	e = a.passTo(t, a.begin(t, a.get(t, a.master)), hound)
+	a.mustAddEffect(t, e, "spell:bless", []string{"Goblin"}, withCaster(t, a, "Goblin"))
+	goblin := a.id(t, "Goblin")
+
+	players := []*user{a.caio, a.ana, a.bia}
+	labels := []string{"Toren", "Pensantus", "Brisa"}
+	streams := []*watcher{a.caio.watch(t, a.campaignID), a.ana.watch(t, a.campaignID), a.bia.watch(t, a.campaignID)}
+	for _, w := range streams {
+		w.ready(t)
 	}
-	c.mustApply(t, e, p["Brisa"][0])
-	log, err := c.ana.combat.ListCombatLog(t.Context(), connect.NewRequest(&playv1.ListCombatLogRequest{CampaignId: c.campaignID, EncounterId: e.GetId()}))
-	if err != nil {
-		t.Fatalf("ListCombatLog() error = %v", err)
+	res := a.mustUseAction(t, a.master, e, hound, fireBreath, append([]string{"Goblin"}, labels...))
+	a.mustDamage(t, a.master, e, hitOn(res, goblin).GetPendingDamageId(), typedDamage(6))
+	w := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE)
+	if w.GetReactorId() != goblin || w.GetHoldsNothing() || !byLabel(t, a.get(t, a.master), "Goblin").GetHidden() {
+		t.Fatalf("the save = %v, want one that holds, of the hidden Goblin", w)
 	}
-	for _, m := range []proto.Message{c.get(t, c.ana), log.Msg} {
-		raw, err := protojson.Marshal(m)
-		if err != nil {
-			t.Fatalf("marshal: %v", err)
+	for _, p := range res.GetResult().GetPendingDamages() {
+		if p.GetTargetId() == goblin {
+			continue
 		}
-		if strings.Contains(string(raw), captain) || strings.Contains(string(raw), "Capitão") {
-			t.Errorf("a player is told of the hidden creature: %s", raw)
+		if got, err := a.settle(t, a.master, e, p.GetId(), true); err != nil || got.GetStatus() != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_APPLIED {
+			t.Fatalf("ApplyPendingDamage() beside the hidden save = %v, %v; want it applied", got, err)
+		}
+	}
+
+	a.master.markCurrentMap(t, a.campaignID, a.mapID, streams...)
+	for i, u := range players {
+		enc := a.get(t, u)
+		if len(enc.GetReactionWindows()) != 0 {
+			t.Errorf("%s reads the windows %v", labels[i], enc.GetReactionWindows())
+		}
+		options, err := a.options(t, u, e, labels[i])
+		if err != nil {
+			t.Fatalf("GetTurnOptions(%s) error = %v", labels[i], err)
+		}
+		read := []proto.Message{enc, a.log(t, u, e), options}
+		for _, ev := range streams[i].beforeMarker(t) {
+			read = append(read, ev)
+		}
+		for _, m := range read {
+			raw, err := protojson.Marshal(m)
+			if err != nil {
+				t.Fatalf("marshal: %v", err)
+			}
+			if strings.Contains(string(raw), goblin) || strings.Contains(string(raw), "Goblin") {
+				t.Errorf("%s is told of the hidden creature: %s", labels[i], raw)
+			}
 		}
 	}
 }
