@@ -170,7 +170,8 @@ func TestRecharge_OnlyASpentRechargeActionRolls(t *testing.T) {
 }
 
 // The roll is the master's alone: his log shows the line (the positive control), a player's log, the combat a
-// player reads and the stream's hints carry nothing of it, and the turn is not undoable across it.
+// player reads and the stream's hints carry nothing of it. The master alone
+// is offered the end of the turn that rolled it.
 func TestRN20_TheRechargeRollIsTheMastersAlone(t *testing.T) {
 	t.Parallel()
 	a, e, hound := houndFight(t, true)
@@ -191,8 +192,8 @@ func TestRN20_TheRechargeRollIsTheMastersAlone(t *testing.T) {
 			t.Errorf("%s: the log or the combat carries the roll:\n%s", who, js)
 		}
 	}
-	if id := a.log(t, a.master, e).GetUndoableEventId(); id != "" {
-		t.Errorf("the master may undo %q across the turn start, want nothing", id)
+	if a.log(t, a.master, e).GetUndoableEventId() == "" || a.log(t, a.caio, e).GetUndoableEventId() != "" {
+		t.Error("the end that rolled is offered to the master alone")
 	}
 }
 
@@ -317,9 +318,9 @@ func TestRN20_TheRechargeRollIsNotCountedWithoutTheFog(t *testing.T) {
 	}
 }
 
-// The roll at a turn start cannot be undone: it is the latest event, it is no undoable kind, and the use before
-// it stays spent.
-func TestRecharge_TheRollAtTheTurnStartCannotBeUndone(t *testing.T) {
+// The roll at a turn start goes back with the end of the turn that rolled it: its line leaves the master's log and the
+// action is spent again.
+func TestRecharge_TheRollAtTheTurnStartGoesBackWithTheEnd(t *testing.T) {
 	t.Parallel()
 	a, e, hound := houndFight(t, true)
 	a.h.roller.queue(18)
@@ -329,10 +330,14 @@ func TestRecharge_TheRollAtTheTurnStartCannotBeUndone(t *testing.T) {
 	if len(a.rechargeLines(t, a.master, e)) != 1 {
 		t.Fatalf("the master reads no roll line: %v", a.rechargeLines(t, a.master, e))
 	}
-	events := a.events(t)
-	wantBlockedBy(t, "UndoLastAction after the roll", a.undo(t, a.master, e, newKey()), blockedNothingToUndo)
-	if a.events(t) != events {
-		t.Errorf("the refused undo wrote events: %d (was %d)", a.events(t), events)
+	if err := a.undo(t, a.master, e, a.log(t, a.master, e).GetUndoableEventId()); err != nil {
+		t.Fatalf("UndoLastAction(the end) error = %v", err)
+	}
+	if lines := a.rechargeLines(t, a.master, a.get(t, a.master)); len(lines) != 0 {
+		t.Errorf("after the undo the master reads %v", lines)
+	}
+	if l := a.limitedOf(t, a.master, hound, fireBreath); l == nil || l.GetAvailable() {
+		t.Errorf("after the undo the breath reads %v, want it spent", l)
 	}
 }
 

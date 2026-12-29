@@ -243,14 +243,6 @@ func TestUndoTurnEnd_NotOfferedWhenSomethingElseWasWritten(t *testing.T) {
 			a.mustEndTurnRaw(t, e)
 			return a, e, `SELECT count(*) FROM pending_damages`
 		},
-		"a Recharge rolled": func(t *testing.T) (*armed, *playv1.Encounter, string) {
-			t.Helper()
-			a, e, who := creatureFight(t, true, houndKey, false)
-			a.spendByHand(t, who, spentRechargePrefix+fireBreath)
-			a.h.roller.queue(6)
-			e = a.ownTurnAgain(t, e, who)
-			return a, e, `SELECT count(*) FROM session_events WHERE kind = 'recharge_rolled'`
-		},
 		"an area out of time": func(t *testing.T) (*armed, *playv1.Encounter, string) {
 			t.Helper()
 			c := druidCave(t)
