@@ -291,8 +291,7 @@ async function scanFearCreature(browser: Browser, colorScheme: 'light' | 'dark',
 }
 
 /**
- * Pensantus on (5, 7), frightened by the Capitão on (11, 5), so a step to the right is a step nearer. The fear comes before the
- * pages open the session: an attack's sheet keeps the options it opened with.
+ * Pensantus on (5, 7), frightened by the Capitão on (11, 5), so a step to the right is a step nearer.
  */
 const fearFight = async (m: Page, table: CombatTable) => {
   const enc = await beginAttackCombatRPC(m, table, { Pensantus: 20, 'Capitão Goblin': 15, 'Goblin 1': 5, 'Goblin 2': 4 }, { Pensantus: [5, 7], 'Capitão Goblin': [11, 5], 'Goblin 1': [9, 9], 'Goblin 2': [14, 10] });
