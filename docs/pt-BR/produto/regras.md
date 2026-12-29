@@ -812,7 +812,7 @@ Uma cura encerra todas as fontes da condição que ela cura, inclusive um efeito
 
 O mestre pode tirar o personagem de um jogador de um combate em andamento, mesmo com 0 PV.
 Ele leva o que teria no fim do combate: os efeitos com o tempo que resta e a concentração; um efeito sob uma concentração cujo conjurador caiu ou não guarda efeitos, como um monstro, acaba.
-O que ele pôs nos outros continua neles com o tempo que resta, contado então no turno de quem foi afetado, e uma concentração que segue mantém o que segurava; o que dura até um turno dele acaba, mesmo sob essa concentração, e também o que era mantido por uma concentração que não segue. As áreas dele acabam e soltam quem seguravam.
+O que ele pôs nos outros continua neles com o tempo que resta, uma contagem que corria no turno dele passa a correr no turno de quem foi afetado, e uma concentração que segue mantém o que segurava; o que dura até um turno dele acaba, mesmo sob essa concentração, e também o que era mantido por uma concentração que não segue. As áreas dele acabam e soltam quem seguravam.
 As criaturas dele, inclusive a própria montaria, saem junto; outra montaria fica, quem o montava fica no chão, as agarradas dele acabam e as perguntas abertas se fecham, devolvendo uma Inspiração gasta numa delas.
 Um dano ainda por resolver que o cite, ou cite uma dessas criaturas, é resolvido antes. Ele pode voltar como uma entrada tardia. A retirada não pode ser desfeita.
 O registro diz "<nome> saiu do combate.": a todos quando é o personagem de um jogador ou uma criatura que os jogadores veem, só ao mestre quando é uma que ele mantém escondida. As linhas anteriores do personagem de um jogador continuam com o nome dele.
