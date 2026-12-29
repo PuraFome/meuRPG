@@ -7506,6 +7506,9 @@ enum CombatLogKind {
   // A player's character came into a combat that was running ("Brisa entrou no combate"): the actor alone. Everybody reads it,
   // the table screen too, since a player's character is never hidden.
   COMBAT_LOG_KIND_COMBATANT_JOINED = 122;
+  // The master took a combatant out of a running combat ("Toren saiu do combate"): actor_label alone, since the combatant is gone.
+  // Everybody reads it; a creature the master keeps hidden gives only him the line.
+  COMBAT_LOG_KIND_COMBATANT_LEFT = 123;
 }
 
 // CombatLogFavor is a line about the Inspiration (FAVOR_PASSED, FAVOR_REFUNDED and FAVOR_PASS_ANSWERED): the sentence is built for the

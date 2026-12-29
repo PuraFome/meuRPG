@@ -3524,6 +3524,9 @@ const (
 	// A player's character came into a combat that was running ("Brisa entrou no combate"): the actor alone. Everybody reads it,
 	// the table screen too, since a player's character is never hidden.
 	CombatLogKind_COMBAT_LOG_KIND_COMBATANT_JOINED CombatLogKind = 122
+	// The master took a combatant out of a running combat ("Toren saiu do combate"): actor_label alone, since the combatant is gone.
+	// Everybody reads it; a creature the master keeps hidden gives only him the line.
+	CombatLogKind_COMBAT_LOG_KIND_COMBATANT_LEFT CombatLogKind = 123
 )
 
 // Enum value maps for CombatLogKind.
@@ -3578,6 +3581,7 @@ var (
 		117: "COMBAT_LOG_KIND_FAVOR_REFUNDED",
 		118: "COMBAT_LOG_KIND_FAVOR_PASS_ANSWERED",
 		122: "COMBAT_LOG_KIND_COMBATANT_JOINED",
+		123: "COMBAT_LOG_KIND_COMBATANT_LEFT",
 	}
 	CombatLogKind_value = map[string]int32{
 		"COMBAT_LOG_KIND_UNSPECIFIED":             0,
@@ -3629,6 +3633,7 @@ var (
 		"COMBAT_LOG_KIND_FAVOR_REFUNDED":          117,
 		"COMBAT_LOG_KIND_FAVOR_PASS_ANSWERED":     118,
 		"COMBAT_LOG_KIND_COMBATANT_JOINED":        122,
+		"COMBAT_LOG_KIND_COMBATANT_LEFT":          123,
 	}
 )
 
@@ -37239,7 +37244,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x1aDEATH_SAVE_OUTCOME_SUCCESS\x10\x01\x12\x1e\n" +
 	"\x1aDEATH_SAVE_OUTCOME_FAILURE\x10\x02\x12'\n" +
 	"#DEATH_SAVE_OUTCOME_CRITICAL_FAILURE\x10\x03\x12\x1e\n" +
-	"\x1aDEATH_SAVE_OUTCOME_REVIVED\x10\x04*\xb8\r\n" +
+	"\x1aDEATH_SAVE_OUTCOME_REVIVED\x10\x04*\xdc\r\n" +
 	"\rCombatLogKind\x12\x1f\n" +
 	"\x1bCOMBAT_LOG_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18COMBAT_LOG_KIND_RESOURCE\x10Z\x12 \n" +
@@ -37290,7 +37295,8 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x1cCOMBAT_LOG_KIND_FAVOR_PASSED\x10t\x12\"\n" +
 	"\x1eCOMBAT_LOG_KIND_FAVOR_REFUNDED\x10u\x12'\n" +
 	"#COMBAT_LOG_KIND_FAVOR_PASS_ANSWERED\x10v\x12$\n" +
-	" COMBAT_LOG_KIND_COMBATANT_JOINED\x10z*\xb4\x02\n" +
+	" COMBAT_LOG_KIND_COMBATANT_JOINED\x10z\x12\"\n" +
+	"\x1eCOMBAT_LOG_KIND_COMBATANT_LEFT\x10{*\xb4\x02\n" +
 	"\x12WildShapeEndReason\x12%\n" +
 	"!WILD_SHAPE_END_REASON_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aWILD_SHAPE_END_REASON_LEFT\x10\x01\x12 \n" +
