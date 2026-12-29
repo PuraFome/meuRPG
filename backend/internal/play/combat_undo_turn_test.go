@@ -176,15 +176,6 @@ func TestUndoTurnEnd_NotOfferedWhenSomethingElseWasWritten(t *testing.T) {
 			a.mustEndTurn(t, a.master, e)
 			return a, e, `SELECT count(*) FROM session_events WHERE kind = 'exhaustion_changed'`
 		},
-		"an area that drifted": func(t *testing.T) (*armed, *playv1.Encounter, string) {
-			t.Helper()
-			c := zoneCave(t)
-			e := c.passTo(t, c.zoneFight(t), "Pensantus")
-			c.mustCastArea(t, c.ana, "Pensantus", cloudkillKey, slotOfLevel(5), at(17, 7), nil)
-			e = c.passTo(t, e, "Brisa")
-			c.passTo(t, e, "Pensantus")
-			return c.armed, e, `SELECT count(*) FROM spell_zones WHERE (origin_col, origin_row) <> (17, 7) AND EXISTS (SELECT 1 FROM session_events WHERE kind = '` + eventZoneMoved + `')`
-		},
 		"a payload over the size budget": func(t *testing.T) (*armed, *playv1.Encounter, string) {
 			t.Helper()
 			a, e := turnsFight(t)

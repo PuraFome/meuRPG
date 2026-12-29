@@ -179,3 +179,15 @@ func TestUndoTurnEnd_ARollModeRequestTheEndClosedIsOpenAgain(t *testing.T) {
 		})
 	}
 }
+
+func TestUndoTurnEnd_AnAreaThatDriftedGoesBack(t *testing.T) {
+	t.Parallel()
+	c := zoneCave(t)
+	e := c.passTo(t, c.zoneFight(t), "Pensantus")
+	c.mustCastArea(t, c.ana, "Pensantus", cloudkillKey, slotOfLevel(5), at(17, 7), nil)
+	e = c.passTo(t, e, "Brisa")
+	c.execSQL(t, `UPDATE combatants SET grid_col = 22 WHERE label = 'Ogro'`) // the cloud reaches it only where it drifts to
+	theEndInto(t, c.armed, e, "Pensantus", `SELECT count(*) FROM spell_zones z, combatants c
+		WHERE c.label = 'Ogro' AND z.hit_marks::jsonb ? c.id::text AND (z.origin_col, z.origin_row) <> (17, 7)`)
+	c.wantWritten(t, `SELECT count(*) FROM session_events WHERE kind = '`+eventZoneMoved+`'`)
+}
