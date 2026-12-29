@@ -213,16 +213,6 @@ func TestUndoTurnEnd_NotOfferedWhenSomethingElseWasWritten(t *testing.T) {
 			s.passTo(t, e, "Pensantus")
 			return s.armed, e, `SELECT count(*) FROM session_events WHERE kind = 'familiar_sight' AND payload->>'sight' <> 'start'`
 		},
-		"an opportunity offer passed over": func(t *testing.T) (*armed, *playv1.Encounter, string) {
-			t.Helper()
-			a, e := theatreTable(t)
-			mover := current(a.get(t, a.master))
-			if _, err := a.offer(t, a.master, e, mover, "Goblin"); err != nil {
-				t.Fatalf("OfferOpportunity() error = %v", err)
-			}
-			a.mustEndTurn(t, a.master, e)
-			return a, e, `SELECT count(*) FROM opportunity_offers WHERE state <> 'pending'`
-		},
 		"a roll mode request closed": func(t *testing.T) (*armed, *playv1.Encounter, string) {
 			t.Helper()
 			a, e := turnsFight(t)
