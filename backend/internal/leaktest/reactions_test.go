@@ -267,17 +267,17 @@ func TestHellishRebukeNeverGivesThePlayerTheAggressorsModifier(t *testing.T) {
 	}
 }
 
-// A hidden NPC's Hellish Rebuke against a player's character, and the undo of it, tell a player who does not see the
-// caster nothing. The aggressor's save is rolled at once, so one press takes the answer back.
+// An NPC's Hellish Rebuke against a player's character that sees it, and the undo of it, tell a player who does not see
+// the caster nothing (the master's hidden one cannot be attacked by a character). The aggressor's save is rolled at once, so one press takes the answer back.
 func TestAHiddenCastersRebukeAndItsUndoTellAnotherPlayerNothing(t *testing.T) {
 	w := newWorld(t)
 	ctx := t.Context()
 	m := w.master
 	sheet := w.fullSheet("class:fighter", "race:tiefling", 9)
 	tiefling := must(m.characters.CreateCharacter(ctx, rq(&charactersv1.CreateCharacterRequest{
-		CampaignId: w.campaign, Kind: charactersv1.CharacterKind_CHARACTER_KIND_BOSS, Name: w.secrets.marker("rebuker-name"), Sheet: sheet,
+		CampaignId: w.campaign, Kind: charactersv1.CharacterKind_CHARACTER_KIND_BOSS, Name: w.secrets.marker("rebuker-name", w.caio), Sheet: sheet,
 	}))).GetCharacter()
-	hidden := true
+	hidden := false
 	w.scriptD20(ownFace)
 	e := must(m.combat.AddCombatants(ctx, rq(&playv1.AddCombatantsRequest{
 		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), IdempotencyKey: newKey(), Participants: []*playv1.Participant{{CharacterId: tiefling.GetId(), Hidden: &hidden}},
@@ -288,7 +288,7 @@ func TestAHiddenCastersRebukeAndItsUndoTellAnotherPlayerNothing(t *testing.T) {
 		CampaignId: w.campaign, CharacterId: w.toren.GetId(), Revision: w.toren.GetRevision(), Name: w.toren.GetName(), Sheet: dagger,
 	})))
 	toren, devil := w.combatant(w.toren), w.combatantOf(e, tiefling.GetId())
-	w.secrets.id("rebuker-combatant", devil.GetId())
+	w.secrets.id("rebuker-combatant", devil.GetId(), w.caio)
 	w.requireOwnTotal(devil.GetId())
 	w.placeForced(m, e.GetId(), placement{toren.GetId(), 12, 14}, placement{devil.GetId(), 13, 14})
 	w.passTurnsTo(toren.GetId())
@@ -305,7 +305,6 @@ func TestAHiddenCastersRebukeAndItsUndoTellAnotherPlayerNothing(t *testing.T) {
 	if window == nil {
 		t.Fatal("the tiefling has no Hellish Rebuke window after being hurt")
 	}
-	w.encounter = e
 	w.secrets.add(&canary{needle: "Repreensão Infernal", kind: "reaction-name"})
 	w.secrets.add(&canary{needle: "spell:hellish-rebuke", kind: "reaction-spell"})
 	w.secrets.add(&canary{needle: window.GetId(), kind: "reaction-window-id"})
