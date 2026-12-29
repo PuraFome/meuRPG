@@ -775,9 +775,10 @@ service CombatService {
   // A player's character comes with its hit points, effects, form, concentration
   // and creatures, and without an initiative. In an ACTIVE combat no turn is
   // given to it until SubmitInitiative, the log gets a COMBATANT_JOINED line, and
-  // UndoLastAction takes back the roll, then the entry; it closes at the end of a
-  // turn, as for every action. Both are offered on that line (`undoable`). When
-  // nobody who can act holds the turn, the roll starts one and is not undone.
+  // UndoLastAction takes back the roll, then the entry; after the end of a turn it
+  // reaches them only by taking that end back first, so an end that is not offered
+  // closes it, as for every action. Both are offered on that line (`undoable`).
+  // When nobody who can act holds the turn, the roll starts one and is not undone.
   //
   // Errors:
   //   - `not_found`: a participant is not a living character of the campaign.

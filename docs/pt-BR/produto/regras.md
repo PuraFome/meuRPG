@@ -262,7 +262,7 @@ O mestre também pode corrigir à mão, a qualquer momento da sessão, PV, PV te
   Um "Ajustar" que encerra os efeitos de uma concentração fecha o "Desfazer".
   O fim de um turno, ou da parte de um integrante, também é um passo, mesmo quando foi o jogador que encerrou: ele devolve o que o fim e o começo do turno seguinte mudaram no combate (a economia, os estados e efeitos que acabaram, uma fúria, a rodada e quem está na vez).
   Um dano que o mestre passou por cima ao encerrar o turno continua descartado até o próximo "Desfazer".
-  Ele não é oferecido quando a passagem também mudou algo fora do turno (a ficha de um personagem, uma ação preparada, uma oferta, um pedido ou uma rolagem guardada, uma pergunta, uma área, uma rolagem ou um dano), nem quando o turno passou sozinho.
+  Ele não é oferecido quando a passagem também mudou algo fora do turno (a ficha de um personagem, a exaustão de um Frenesi, uma ação preparada, uma oferta, um pedido ou uma rolagem guardada, uma pergunta, uma área, uma rolagem ou um dano), nem quando o turno passou sozinho.
   Uma fúria encerrada por um dano ou pela mão do mestre volta com o desfazer dele, menos a de um Frenesi.
   "Deixar passar" no Escudo Arcano, no Aparar ou na Repreensão Infernal, e o "Sem reação" do mestre num acerto, é um passo próprio, respondido pelo jogador ou pelo mestre por ele: o primeiro "Desfazer" abre a pergunta de novo, e o segundo desfaz o ataque ou o dano que veio antes.
   Quando deixar passar faz seguir uma ação que esperava a resposta (uma magia, um ataque, um teste ou uma rolagem de dano), e numa queda ou numa desmontagem, não há o que desfazer.
@@ -632,7 +632,7 @@ Numa batalha com vários NPCs iguais, cada um rola a própria iniciativa; o grup
   Quando um dado de Inspiração de Bardo acaba, a pergunta dele termina e o jogador rola de novo.
   Quando ninguém que possa agir está com o turno, a rolagem começa um, e isso não se desfaz.
   Num combate em andamento, uma segunda rolagem é recusada, também a do mestre.
-  "Desfazer" desfaz a rolagem e depois a entrada; o desfazer se fecha no fim de um turno, como em toda ação.
+  "Desfazer" desfaz a rolagem e depois a entrada; depois do fim de um turno só se chega a eles desfazendo antes esse fim, então um fim que não é oferecido fecha o desfazer, como em toda ação.
   Ele aparece na linha do registro de quem entrou.
 - Um personagem reservado (ainda não assumido por um jogador) não luta.
 - **Turno compartilhado.** Combatentes lado a lado na ordem com o mesmo total, jogadores e NPCs, jogam um único turno: o turno de todos começa junto, cada um com a própria economia de ações, cada jogador encerra a própria parte, e o turno passa quando o último termina. Quem está sozinho num total é um grupo de um. Um reforço com o mesmo total age a partir do próximo turno do grupo. Quem sai, morre ou é derrotado deixa de segurar o turno.

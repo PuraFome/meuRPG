@@ -310,7 +310,7 @@ The server passes the window after 30 s, as the other optional reactions ([The a
 A creature hidden after its window opened to the player closes it, so the player reads nothing more of the creature (RN-10).
 
 **Undo.** Only the undo of the move that opened the window removes it while it is unanswered (`DeleteUnansweredFeatureWindow`; the move event keeps the ids in `feature_windows`).
-The end of a turn is not undoable, so a window the start of a turn opened is answered or closed, never undone.
+An end of turn that opened a window is not offered to undo, so a window the start of a turn opened is answered or closed, never undone.
 The undo of the use reopens the window (`reopenWindowOf`), and so does the undo of the pass.
 
 **RN-10.** A window of a creature the master hid is the master's alone (`windowTrigger.Hidden`).

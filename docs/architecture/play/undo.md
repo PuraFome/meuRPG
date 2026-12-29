@@ -154,7 +154,7 @@ The undo of an NPC's cast gives the slot back only when the event says `slot_cou
 The undone line disappears from the log.
 
 **A running fight's entry and initiative.**
-"Desfazer" takes back the roll, then the entry; it closes at the end of a turn, as for every action.
+"Desfazer" takes back the roll, then the entry; after the end of a turn it is reached only by taking that end back first, so an end that is not offered closes it, as for every action.
 Only an addition that brought a player's character into a running fight and an initiative rolled in one can be taken back (`lateUndoable`).
 The undo of the roll puts back the order, a mount's initiative, the die and the uses the roll spent or gave back.
 The undo of the entry gives each character back its effects, die, concentration and familiar's sight, removes what came in and restores the order.
@@ -202,24 +202,24 @@ This holds for the answer to a concentration save, a question let pass and a use
 ## The end of a turn
 
 `EndTurn` writes `turn_ended`, or `turn_part_ended` while the joint turn goes on, and the master takes either back, a player's own too (`combat_undo_turnback.go`).
-The event's `turn` is the mark that it can be: the round, who was on turn, the number of the latest event before the end, and each combatant whose turn columns or conditions the change left different, as they were.
+The event's `turn` is the mark that it can be: the round, who was on turn and each combatant whose turn columns or conditions the change left different, as they were.
 An event without it closes the chain.
 The walk reads the mark and works nothing out.
 
-The undo writes the turn columns and conditions back, puts the states and effects that ended back with their ids (a rage, a dodge, a reckless attack too), returns the round and the current combatant, and takes back the lines the end and the next start wrote.
+The undo writes the turn columns and conditions back, puts the states and effects that ended back with their ids (a rage, a dodge, a reckless attack too), returns the round and the current combatant, and takes back the lines the end and the next start wrote: their ids are the event's `ended_lines`.
 A damage the master passed the turn over stays dropped, and is the next step.
 
 The mark is left out when the end or the next start wrote anywhere else (`combatTx.turnFixed`, or a character's vitals in `combatTx.told`):
 
-- a character's vitals: a table state counting down, temporary hit points, exhaustion after a Frenzy, a familiar's sight (and a creature's temporary hit points);
+- a character's vitals: a table state counting down, temporary hit points, exhaustion after a Frenzy, a familiar's sight (and a creature's temporary hit points and exhaustion);
 - a readied action lost, or a held spell's cast ended;
-- an opportunity offer or a roll mode request passed over, a held roll forgotten;
+- an opportunity offer or a roll mode request passed over, a held roll forgotten (another combatant's too);
 - a question opened or closed;
 - an area that ran out, moved or caught;
 - an effect's damage, or a Recharge rolled.
 
 A turn passed by a saving throw's answer, a death or a creature leaving has no mark.
-An event over the budget drops `turn` with the rows it would put back (`undoHelpers`).
+An event over the budget drops `turn` first, with the rows it would put back (`undoHelpers`).
 An "Ajustar" after the end, on a character the undo would write, refuses it as for any action.
 
 ## What the befores hold

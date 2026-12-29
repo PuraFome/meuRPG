@@ -288,7 +288,7 @@ func (s *Service) dropPendingDamageOnEnd(ctx context.Context, c *combatTx, m aut
 			return dropped, fmt.Errorf("discard the pending damage: %w", err)
 		}
 		// One event for each, written before the turn's own, so the log shows
-		// the attack as dropped and an undo stays closed once the turn passes.
+		// the attack as dropped, with an undo of its own after the one of the turn.
 		tgt, _ := findCombatant(cs, p.TargetID, combatViewer{master: true})
 		by, _ := combatantByID(cs, conv.OrZero(p.AttackerID))
 		if err := insertEvent(ctx, c, eventDamageDiscarded, &m.UserID, nil, actionEvent{

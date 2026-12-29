@@ -262,7 +262,7 @@ The master can also correct hit points, temporary hit points, spell slots (and p
   An "Ajustar" that ends the effects of a concentration closes "Desfazer".
   The end of a turn, or of one member's part, is a step too, also when the player ended it: it gives back what the end and the next turn's start changed in the combat (the economy, the states and effects that ended, a rage, the round and who is on turn).
   A damage the master passed the turn over stays dropped until the next "Desfazer".
-  It is not offered when the passing also changed something outside the turn (a character's sheet, a readied action, an offer, a request or a held roll, a question, an area, a roll or a damage), or when the turn passed by itself.
+  It is not offered when the passing also changed something outside the turn (a character's sheet, a Frenzy's exhaustion, a readied action, an offer, a request or a held roll, a question, an area, a roll or a damage), or when the turn passed by itself.
   A rage ended by a damage or by the master's hand comes back with its undo, except a Frenzy.
   "Deixar passar" on Shield, Parry or Hellish Rebuke, and the master's "Sem reação" on a hit, is a step of its own, answered by the player or by the master for them: the first "Desfazer" opens the question again, and the second takes back the attack or the damage that came before.
   When passing lets a waiting action go on (a spell, an attack, a test or a damage roll), and on a fall or a dismount, there is nothing to undo.
@@ -632,7 +632,7 @@ In a battle with several identical NPCs, each rolls its own initiative; the grou
   When a Bardic Inspiration die runs out, its question ends and the player rolls again.
   When nobody who can act holds the turn, the roll starts one, and that is not undone.
   In a running fight a second roll is refused, the master's too.
-  "Desfazer" takes back the roll, then the entry; it closes at the end of a turn, as for every action.
+  "Desfazer" takes back the roll, then the entry; after the end of a turn it is reached only by taking that end back first, so an end that is not offered closes it, as for every action.
   It is offered on the log line of who came in.
 - A reserved character (not claimed by a player yet) does not fight.
 - **Shared turn.** Combatants side by side in the order with the same total, players and NPCs, play a single turn: everyone's turn starts together, each with their own economy, each player ends their own part, and the turn passes when the last one ends. Someone alone on a total is a group of one. A reinforcement with the same total acts from the group's next turn. Whoever leaves, dies or is defeated no longer holds the turn.

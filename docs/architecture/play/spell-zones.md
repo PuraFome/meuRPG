@@ -154,7 +154,7 @@ The app says "12 de dano perfurante descartado" or "o dano foi descartado".
 The undo of a movement (a move, a mount, a dismount, a cast that pushes or teleports, or the push or pull of a feature's answer) takes these damages away with the rest of what the area did.
 It deletes the pending damage, the line and the zone's mark on the creature.
 A damage already rolled or applied is undone first, as the newer action.
-A catch at the end of a turn cannot be taken back, because a turn passing is not undoable; its roll can.
+A catch at the end of a turn is not taken back, because such an end of turn is not offered ([The end of a turn](undo.md#the-end-of-a-turn)); its roll can.
 None of the SRD's zones deals a damage with no save at the start of a turn; a table spell's may (`zonedef.OfSpell`), and that catch cannot be taken back either.
 
 ### Discarding a damage that waits

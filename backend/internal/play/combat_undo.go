@@ -24,7 +24,7 @@ import (
 
 // The master's "Desfazer" (MR-012, MR-014): one step back, a compensating
 // event. Only the very last change of the session can be undone, and only
-// when it is one of the actions below: a later change that is not one (a turn passing)
+// when it is one of the actions below: a later change that is not one (an unmarked turn end)
 // leaves nothing to undo. The walk passes over some (chainRules), and a correction of the
 // vitals among them refuses the undo of what names the character (refuseCorrected). The master's confirming a death
 // is not one of them: the character is dead in the characters module. The events keep what was before
