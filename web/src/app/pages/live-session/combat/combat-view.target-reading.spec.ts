@@ -1,0 +1,266 @@
+import { create } from '@bufbuild/protobuf';
+
+import {
+  AttackTargetsSchema,
+  CombatantKind,
+  CombatantSide,
+  DartsAtSlotSchema,
+  EncounterMode,
+  SpellTargetsSchema,
+  TargetInReachSchema,
+} from '../../../../gen/meurpg/play/v1/combat_pb';
+import {
+  ContestAttackOptionKind,
+  ContestAttackOptionSchema,
+  ContestTargetReason,
+  ContestTargetSchema,
+} from '../../../../gen/meurpg/play/v1/contest_types_pb';
+import {
+  ActionEconomy,
+  AttackKind,
+  AttackOptionSchema,
+  AttackSchema,
+  SlotChoiceSchema,
+  SpellOptionSchema,
+  TurnOptionsSchema,
+} from '../../../../gen/meurpg/rules/v1/rules_pb';
+import { combatant, encounter } from '../../../core/combat/combat-testing';
+import { PHONE_QUERY } from '../../../shared/map-view/media-query';
+import { settle } from '../../../../test-settle';
+import { mountCombatView } from './combat-view-testing';
+
+// A choice on the map follows the turn's options until it is confirmed: a walk makes them old, and old ones offer nothing.
+
+const READING = 'Lendo as suas opções…';
+const LOST = 'O alvo escolhido não pode mais ser escolhido. Escolha outro.';
+const NOBODY = 'Não há ninguém ao alcance.';
+
+const toren = (col: number) =>
+  combatant({
+    id: 'p',
+    label: 'Toren',
+    kind: CombatantKind.PLAYER,
+    side: CombatantSide.PARTY,
+    characterId: 'p-c',
+    mine: true,
+    col,
+    row: 5,
+  });
+const at = (revision: number, col: number) =>
+  encounter({
+    revision,
+    mode: EncounterMode.GRID,
+    currentCombatantId: 'p',
+    gridColumns: 24,
+    gridRows: 16,
+    combatants: [
+      toren(col),
+      combatant({ id: 'g1', label: 'Goblin 1', col: 8, row: 5 }),
+      combatant({ id: 'g2', label: 'Goblin 2', col: 12, row: 3 }),
+    ],
+  });
+
+/** The options of a square: who of the two goblins stands within reach. */
+function options(near: readonly string[]) {
+  const who = ['g1', 'g2'].map((id) =>
+    create(TargetInReachSchema, {
+      combatantId: id,
+      label: `Goblin ${id[1]}`,
+      tooFar: !near.includes(id),
+    }),
+  );
+  return {
+    options: create(TurnOptionsSchema, {
+      attacks: [
+        create(AttackOptionSchema, {
+          enabled: true,
+          attack: create(AttackSchema, {
+            key: 'equipment:dagger',
+            name: 'Dagger',
+            namePt: 'Adaga',
+            kind: AttackKind.WEAPON,
+            rangeFt: 20,
+          }),
+        }),
+      ],
+      spells: [
+        create(SpellOptionSchema, {
+          spell: {
+            key: 'spell:magic-missile',
+            name: 'Magic Missile',
+            namePt: 'Mísseis Mágicos',
+            level: 1,
+          },
+          economy: ActionEconomy.ACTION,
+          enabled: true,
+          slots: [create(SlotChoiceSchema, { level: 1, free: 2 })],
+        }),
+      ],
+    }),
+    attackTargets: [create(AttackTargetsSchema, { attackKey: 'equipment:dagger', targets: who })],
+    spellTargets: [
+      create(SpellTargetsSchema, {
+        spellKey: 'spell:magic-missile',
+        targets: who.filter((t) => !t.tooFar),
+        darts: [create(DartsAtSlotSchema, { slotLevel: 1, darts: 3 })],
+      }),
+    ],
+    contestAttackOptions: [
+      create(ContestAttackOptionSchema, {
+        kind: ContestAttackOptionKind.GRAPPLE,
+        replacesAttack: true,
+        enabled: true,
+        targets: ['g1', 'g2'].map((id) =>
+          create(ContestTargetSchema, {
+            combatantId: id,
+            eligible: near.includes(id),
+            reason: near.includes(id)
+              ? ContestTargetReason.UNSPECIFIED
+              : ContestTargetReason.OUT_OF_REACH,
+          }),
+        ),
+      }),
+    ],
+    pendingDamages: [],
+    resourceTargets: [],
+    maneuverDice: [],
+  };
+}
+
+async function mount() {
+  const held: ((o: unknown) => void)[] = [];
+  let reads = 0;
+  const m = mountCombatView({
+    enc: at(1, 2),
+    matches: [PHONE_QUERY],
+    api: {
+      turnOptions: () =>
+        reads++ === 0 ? options(['g1', 'g2']) : new Promise((resolve) => held.push(resolve)),
+    },
+  });
+  m.mapState.setMap({
+    id: 'map',
+    name: 'Cripta do Corvo',
+    image: { url: '/m.png', width: 100, height: 100 },
+  } as never);
+  const draw = async () => {
+    m.fixture.detectChanges();
+    await settle(m.fixture, 2);
+  };
+  await draw();
+  const click = async (selector: string) => {
+    m.el.querySelector<HTMLButtonElement>(selector)!.click();
+    await draw();
+  };
+  const bar = () => m.el.querySelector('app-target-bar')!;
+  const press = async (text: string) => {
+    [...m.el.querySelectorAll('button')]
+      .find((b) => (b.getAttribute('aria-label') ?? b.textContent!.trim()).endsWith(text))!
+      .click();
+    await draw();
+  };
+  return {
+    ...m,
+    press,
+    bar,
+    draw,
+    attack: () => press('Atacar com Adaga'),
+    grapple: async () => {
+      [...m.el.querySelectorAll('app-action-row')]
+        .find((r) => r.querySelector('.row__name')?.textContent?.trim() === 'Agarrar')!
+        .querySelector('button')!
+        .click();
+      await draw();
+    },
+    tap: (id: string) => click(`.cm__pick[data-pick="${id}"]`),
+    confirm: () =>
+      [...bar().querySelectorAll('button')].find((b) => b.textContent!.includes('Confirmar'))!,
+    marks: () =>
+      [...m.el.querySelectorAll('.cm__pick')].map((b) => b.getAttribute('aria-label') ?? ''),
+    /** Toren walks: the options are read again, and the answer is held. */
+    walk: async () => {
+      m.state.apply(at(2, 4));
+      await draw();
+    },
+    answer: async (near: readonly string[]) => {
+      held.shift()!(options(near));
+      await draw();
+    },
+  };
+}
+
+describe('CombatView: a choice on the map while the options are read', () => {
+  it.each(['attack', 'grapple'] as const)(
+    'offers nothing from the old square of the %s, and drops a pick the new one does not offer',
+    async (action) => {
+      const m = await mount();
+      await m[action]();
+      await m.tap('g2');
+      expect(m.confirm().getAttribute('aria-disabled')).toBeNull();
+      await m.walk();
+      expect(m.bar().textContent).toContain(READING);
+      expect(m.confirm().getAttribute('aria-disabled')).toBe('true');
+      expect(m.marks().filter((name) => name.startsWith('Escolher'))).toEqual([]);
+      await m.tap('g1');
+      expect(m.confirm().getAttribute('aria-disabled')).toBe('true');
+
+      await m.answer(['g1']);
+      expect(m.bar().textContent).not.toContain(READING);
+      expect(m.bar().textContent).toContain(LOST);
+      expect(m.bar().querySelector('[role="status"].mr-visually-hidden')?.textContent).toContain(
+        LOST,
+      );
+      expect(m.confirm().getAttribute('aria-disabled')).toBe('true');
+      expect(m.marks()).toEqual(['Escolher Goblin 1 como alvo', 'Goblin 2: fora de alcance']);
+      await m.tap('g1');
+      expect(m.bar().textContent).not.toContain(LOST);
+      expect(m.confirm().getAttribute('aria-disabled')).toBeNull();
+    },
+  );
+
+  it('takes back the darts of a creature that is offered no more, and keeps the others', async () => {
+    const m = await mount();
+    await m.press('Conjurar Mísseis Mágicos');
+    await m.tap('g1');
+    await m.tap('g2');
+    await m.walk();
+    expect(m.bar().textContent).toContain(READING);
+    await m.answer(['g1']);
+    expect(m.bar().textContent).toContain('1 de 3 dardos');
+    expect(m.bar().textContent).toContain(LOST);
+  });
+
+  it('offers on the map who the walk brought within reach, to one who presses at once', async () => {
+    const m = await mount();
+    await m.walk();
+    await m.attack();
+    expect(m.marks().filter((name) => name.startsWith('Escolher'))).toEqual([]);
+    await m.answer(['g1']);
+    expect(m.marks()).toEqual(['Escolher Goblin 1 como alvo', 'Goblin 2: fora de alcance']);
+  });
+
+  it('says there is nobody to tap, and stays until it is left', async () => {
+    const m = await mount();
+    await m.attack();
+    await m.tap('g1');
+    await m.walk();
+    await m.answer([]);
+    expect(m.bar().textContent).toContain(NOBODY);
+    expect(m.marks()).toEqual([]);
+    expect(m.confirm().getAttribute('aria-disabled')).toBe('true');
+    await m.press('Cancelar');
+    expect(m.el.querySelector('app-target-bar')).toBeNull();
+  });
+
+  it('does not take the focus back when an answer comes', async () => {
+    const m = await mount();
+    await m.attack();
+    const cancel = [...m.bar().querySelectorAll('button')].find((b) =>
+      b.textContent!.includes('Cancelar'),
+    )!;
+    cancel.focus();
+    await m.walk();
+    await m.answer(['g1']);
+    expect(document.activeElement).toBe(cancel);
+  });
+});
