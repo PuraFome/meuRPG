@@ -635,8 +635,9 @@ func (s *Service) resolveEffectSave(ctx context.Context, c *combatTx, cs []playd
 		return s.endAndRelease(ctx, c, cs, []playdb.CombatantState{st}, endSaved)
 	case !saved && save.OnFail != "":
 		next, ok := content.CombatEffect(save.OnFail)
-		if !ok {
-			return nil
+		immune, err := c.immuneToCondition(ctx, target, condRestrained) // the web's, the one effect that brings another
+		if err != nil || immune || !ok {
+			return err
 		}
 		var caster *playdb.Combatant
 		if j := slices.IndexFunc(cs, func(o playdb.Combatant) bool { return o.ID == conv.OrZero(st.SourceID) }); j >= 0 {
