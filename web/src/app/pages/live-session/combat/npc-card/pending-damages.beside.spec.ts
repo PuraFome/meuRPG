@@ -110,6 +110,17 @@ describe('PendingDamages beside a save another target owes', () => {
     expect(el.textContent).toContain('Espere o teste de concentração de Lira.');
   });
 
+  it('draws the line of the reason only while there is one, and points the button at it', () => {
+    const free = setup('kai');
+    expect(free.el.querySelector('.dmg__why')).toBeNull();
+    expect(free.apply().getAttribute('aria-describedby')).toBeNull();
+    TestBed.resetTestingModule();
+    const held = setup('lir');
+    const line = held.el.querySelector('.dmg__why')!;
+    expect(line.id).not.toBe('');
+    expect(held.apply().getAttribute('aria-describedby')).toBe(line.id);
+  });
+
   it('turns it off for a damage of no cast', () => {
     expect(setup('kai', { castId: '' }).off()).toBe(true);
   });
