@@ -1596,8 +1596,8 @@ Os dardos de Mísseis Mágicos não são de nenhuma conjuração e esperam como 
 Todo o resto também espera: rolar, mover, atacar, conjurar, o turno, o dano de outra conjuração ou de nenhuma, e todo dano enquanto houver aberta uma janela de outro tipo.
 O que a magia segurada dá continua enquanto o teste espera, um dano já aplicado continua quando a concentração acaba, e cada dano aplicado se desfaz como qualquer outro.
 "Aplicar" fica desligado onde o servidor recusaria e diz por quem espera.
-Fica desligado também onde a tela não consegue saber que o teste é desta conjuração: não viu nenhum dano da conjuração entrar naquela criatura (depois de recarregar, ou quando outra tela o resolveu), ou o teste que um efeito pede é de uma criatura no próprio turno.
-Pode ficar ligado enquanto aquela criatura ainda tem um dano desta conjuração na lista e o teste é de outra conjuração; aí o servidor decide.
+Fica desligado também ao lado do teste que um efeito pede de uma criatura no próprio turno, que pode ser o do fim do turno.
+A tela lê quem causou o dano e com o quê, não a conjuração: onde só a conjuração distingue dois danos, o botão fica ligado e o servidor decide.
 O teste de resistência de um efeito ou de concentração que uma criatura do mestre faz só entra na espera de um jogador que vê essa criatura.
 O mestre responde por todo NPC, e pode responder por um jogador (o aviso diz isso).
 Não existe "Pular": toda janela é respondida com "Usar" ou "Deixar passar", ou se fecha sozinha e diz por quê, só para o próprio reator (o reator gastou a reação, não pode mais agir, ou aquilo a que reagiria sumiu).

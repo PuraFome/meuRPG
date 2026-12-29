@@ -98,7 +98,7 @@ func (s *Service) ApplyPendingDamage(
 	}
 	out := &applyDamageOut{}
 	res, err := s.write(ctx, combatWrite{m: m, key: call.key, hash: idem.Hash(req.Msg), kind: eventDamageApplied, encounterID: call.encounterID}, func(c *combatTx) (any, error) {
-		return (&applyDamageFlow{s: s, c: c, call: call, out: out}).run(ctx)
+		return newApplyDamageFlow(s, c, call, out).run(ctx)
 	})
 	if err != nil {
 		return nil, s.dbError(ctx, "apply a pending damage", err)
@@ -148,6 +148,10 @@ type applyDamageFlow struct {
 	now  *playv1.CharacterVitals
 	down bool
 	made actionEvent
+}
+
+func newApplyDamageFlow(s *Service, c *combatTx, call applyDamageCall, out *applyDamageOut) *applyDamageFlow {
+	return &applyDamageFlow{s: s, c: c, call: call, out: out}
 }
 
 // run is the transaction: the checks, the amount, the landing and what follows it. It answers the event the
