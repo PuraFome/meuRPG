@@ -31,6 +31,16 @@ func (a *armed) wantAttackCodes(t *testing.T, u *user, label, when string, want 
 	}
 }
 
+// wantWholeAction fails unless the options of the combatant say the whole action for the added attack alone.
+func (a *armed) wantWholeAction(t *testing.T, u *user, label, added string) {
+	t.Helper()
+	for _, o := range a.mustOptions(t, u, a.get(t, a.master), label).GetOptions().GetAttacks() {
+		if key := o.GetAttack().GetKey(); o.GetWholeAction() != (key == added) {
+			t.Errorf("%s: whole_action = %v", key, o.GetWholeAction())
+		}
+	}
+}
+
 // miss is the cannon's attack with a natural 1, so that no damage waits.
 func (c *ordered) miss(t *testing.T, u *user, key string) error {
 	t.Helper()
@@ -58,6 +68,7 @@ func TestAnAddedAttackOfACommandedCreatureIsOnceATurn(t *testing.T) {
 		return map[string]rulesv1.DisabledReasonCode{shot: code, slam: code}
 	}
 	c.wantAttackCodes(t, c.ana, "Canhão", "before", both(codeNone))
+	c.wantWholeAction(t, c.ana, "Canhão", shot)
 	if err := c.miss(t, c.ana, shot); err != nil {
 		t.Fatalf("the added attack: %v", err)
 	}
@@ -111,6 +122,7 @@ func TestAnAddedAttackOfAnNPCMadeFromATableCreatureIsOnceATurn(t *testing.T) {
 	}
 	past := brk(ruleActionUsed, 0, "")
 
+	a.wantWholeAction(t, a.master, "Torre", shot)
 	a.mustAttack(t, a.master, e, "Torre", shot, "Toren", d20(1))
 	a.wantAttackCodes(t, a.master, "Torre", "after the added attack", both(codeActionUsed))
 	for _, key := range []string{shot, slam} {
