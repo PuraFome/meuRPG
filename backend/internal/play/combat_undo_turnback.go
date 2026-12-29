@@ -34,6 +34,7 @@ type turnBack struct {
 
 	Requests []playdb.ReopenRollModeRequestParams `json:"requests,omitempty"` // the roll mode requests the end closes
 	Areas    []playdb.SetSpellZonePlaceParams     `json:"areas,omitempty"`    // where the areas that drifted stood
+	Tired    []tiredWas                           `json:"tired,omitempty"`    // who the end of a Frenzy exhausted
 }
 
 // turnWas is what the undo of a turn's end writes back on one combatant.
@@ -109,21 +110,15 @@ func (u *undoer) turnBack(ctx context.Context, ev actionEvent) error {
 
 // turnElsewhereBack puts back what the end of a turn wrote outside the combatants: offers, requests, areas, table states and familiar sights.
 func (u *undoer) turnElsewhereBack(ctx context.Context, t *turnBack) error {
-	for _, o := range t.Offers {
-		if err := u.c.q.WaitOpportunityOfferAgain(ctx, o); err != nil {
-			return fmt.Errorf("make the offer wait again: %w", err)
-		}
+	if err := writeBack(ctx, "make the offer wait again", t.Offers, u.c.q.WaitOpportunityOfferAgain); err != nil {
+		return err
 	}
-	for _, was := range t.Requests {
-		if err := u.c.q.ReopenRollModeRequest(ctx, was); err != nil {
-			return fmt.Errorf("open the roll mode request again: %w", err)
-		}
+	if err := writeBack(ctx, "open the roll mode request again", t.Requests, u.c.q.ReopenRollModeRequest); err != nil {
+		return err
 	}
-	for _, was := range t.Areas { // one drift for each area
-		u.c.zonesMoved = true
-		if err := u.c.q.SetSpellZonePlace(ctx, was); err != nil {
-			return fmt.Errorf("put the area back: %w", err)
-		}
+	u.c.zonesMoved = u.c.zonesMoved || len(t.Areas) > 0
+	if err := writeBack(ctx, "put the area back", t.Areas, u.c.q.SetSpellZonePlace); err != nil { // one drift for each area
+		return err
 	}
 	for _, was := range slices.Backward(t.States) { // the first of a combatant is what it had
 		who, _ := u.find(was.Actor) // one that is gone is no player's: it has no states to put back
@@ -131,10 +126,8 @@ func (u *undoer) turnElsewhereBack(ctx context.Context, t *turnBack) error {
 			return err
 		}
 	}
-	for _, was := range t.Fired {
-		if err := u.c.q.SetLastingEffectTriggers(ctx, was); err != nil {
-			return fmt.Errorf("take the count of the effect's damage back: %w", err)
-		}
+	if err := writeBack(ctx, "take the count of the effect's damage back", t.Fired, u.c.q.SetLastingEffectTriggers); err != nil {
+		return err
 	}
 	for _, was := range t.Sights {
 		after, err := u.s.vitals.SetFamiliarSight(ctx, u.c.tx, u.c.session.CampaignID, was.OwnerCharacter, was.Creature, true, was.SightConds)
@@ -143,6 +136,16 @@ func (u *undoer) turnElsewhereBack(ctx context.Context, t *turnBack) error {
 		}
 		u.keep(after)
 		u.c.told = append(u.c.told, after) // the fog's view changes back
+	}
+	return nil
+}
+
+// writeBack runs write on each thing an end of turn kept as it stood.
+func writeBack[T any](ctx context.Context, what string, kept []T, write func(context.Context, T) error) error {
+	for _, was := range kept {
+		if err := write(ctx, was); err != nil {
+			return fmt.Errorf("%s: %w", what, err)
+		}
 	}
 	return nil
 }

@@ -126,7 +126,7 @@ func keepCaught(ctx context.Context, c *combatTx, payload any) (any, error) {
 // An answer keeps in its event what it ended too, so it goes back as an action does (takeBack).
 func (s *Service) catchesBack(ctx context.Context, c *combatTx, run *undoRun, kind string, ev actionEvent) error {
 	if ev.ZoneMove == nil || kind == eventZoneMoved || kind == eventZoneMembersSet { // those are the move itself
-		return nil
+		return s.tiredBack(ctx, c, run, ev.Turn)
 	}
 	if err := s.checkHolds(ctx, c, actionEvent{Holds: ev.ZoneMove.Left}); err != nil {
 		return err
@@ -134,6 +134,9 @@ func (s *Service) catchesBack(ctx context.Context, c *combatTx, run *undoRun, ki
 	if kind == eventLastingSaved {
 		vitals, err := s.takeBack(ctx, c, kind, ev)
 		run.vitals = append(run.vitals, vitals...)
+		return err
+	}
+	if err := s.tiredBack(ctx, c, run, ev.Turn); err != nil { // the maximum comes back before the hit points under it
 		return err
 	}
 	if kind == eventTurnPartEnded && ev.Turn != nil { // the end renamed the part's marks to the next member: named back first

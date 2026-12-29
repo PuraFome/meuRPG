@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/jackc/pgx/v5"
-
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
+	"github.com/jackc/pgx/v5"
 )
 
 // The Berserker's Frenzy (SRD 5.1, Barbarian, Path of the Berserker): when the barbarian
@@ -90,12 +90,16 @@ func (s *Service) addExhaustionLevel(ctx context.Context, c *combatTx, who playd
 	}
 	fresh := cs[i] // the hit points of this very change, not the ones read before it
 	before := fresh.ExhaustionLevel
+	was := tiredWas{Successes: fresh.DeathSuccesses, Failures: fresh.DeathFailures, Row: playdb.SetCombatantExhaustionParams{
+		ID: fresh.ID, ExhaustionLevel: fresh.ExhaustionLevel, HpMax: fresh.HpMax, HpCurrent: fresh.HpCurrent,
+		HpMaxBase: fresh.HpMaxBase, EffectSpeedPct: fresh.EffectSpeedPct, Defeated: fresh.Defeated,
+	}}
 	if fresh.Kind == kindPlayer {
 		v, err := s.vitals.GetVitalsTx(ctx, c.tx, c.session.CampaignID, fresh.CharacterID)
 		if err != nil {
 			return err
 		}
-		before = v.GetExhaustionLevel()
+		before, was.HP = v.GetExhaustionLevel(), v.GetHitPointsCurrent()
 	}
 	if before >= combat.MaxExhaustion {
 		return nil
@@ -103,6 +107,9 @@ func (s *Service) addExhaustionLevel(ctx context.Context, c *combatTx, who playd
 	target := before + 1
 	if err := s.raiseExhaustion(ctx, c, fresh, target); err != nil {
 		return err
+	}
+	if c.ending != nil {
+		c.ending.back.Tired = append(c.ending.back.Tired, was)
 	}
 	if err := c.q.SetCombatantExhaustionLevel(ctx, playdb.SetCombatantExhaustionLevelParams{ID: fresh.ID, ExhaustionLevel: target}); err != nil {
 		return fmt.Errorf("copy the exhaustion: %w", err)
@@ -120,7 +127,6 @@ func (s *Service) addExhaustionLevel(ctx context.Context, c *combatTx, who playd
 // vitals, an NPC's in its combatant.
 func (s *Service) raiseExhaustion(ctx context.Context, c *combatTx, fresh playdb.Combatant, target int32) error {
 	if fresh.Kind != kindPlayer {
-		c.turnFixed = true
 		_, err := s.setNPCExhaustion(ctx, c, fresh, target)
 		return err
 	}
@@ -128,7 +134,7 @@ func (s *Service) raiseExhaustion(ctx context.Context, c *combatTx, fresh playdb
 	if err != nil {
 		return err
 	}
-	c.told = append(c.told, after)
+	c.told, c.toldBack = append(c.told, after), c.toldBack+1
 	if target != combat.MaxExhaustion {
 		return nil
 	}
@@ -152,6 +158,49 @@ func (s *Service) endFrenziedRages(ctx context.Context, c *combatTx, cs []playdb
 			if err := s.endRage(ctx, c, cb, "left"); err != nil {
 				return err
 			}
+		}
+	}
+	return nil
+}
+
+// tiredWas is what the undo of a turn's end writes back of a combatant the end exhausted: its row, and a character's hit
+// points and the death saves the sixth level overwrites.
+type tiredWas struct {
+	Row       playdb.SetCombatantExhaustionParams `json:"row"`
+	HP        int32                               `json:"hp,omitempty"`
+	Successes int32                               `json:"successes,omitempty"`
+	Failures  int32                               `json:"failures,omitempty"`
+}
+
+// tiredBack takes back the exhaustion the end of a turn gave, before the hit points under the maximum go back.
+func (s *Service) tiredBack(ctx context.Context, c *combatTx, run *undoRun, t *turnBack) error {
+	if t == nil {
+		return nil
+	}
+	for _, was := range t.Tired {
+		cs, err := listCombatants(ctx, c)
+		if err != nil {
+			return err
+		}
+		if err := c.q.SetCombatantExhaustion(ctx, was.Row); err != nil {
+			return fmt.Errorf("take the exhaustion back: %w", err)
+		}
+		who, here := combatantByID(cs, was.Row.ID)
+		if !here || who.Kind != kindPlayer {
+			continue
+		}
+		if _, _, err := s.vitals.SetExhaustion(ctx, c.tx, c.session.CampaignID, who.CharacterID, was.Row.ExhaustionLevel); err != nil {
+			return err
+		}
+		_, after, err := s.vitalsOf(ctx, c, who.CharacterID, &playv1.AdjustCharacterVitalsRequest{HitPointsCurrent: &was.HP})
+		if err != nil {
+			return err
+		}
+		run.vitals = append(run.vitals, after)
+		if err := s.writeDeathSaves(ctx, c, who, playdb.SetCombatantDeathSavesParams{
+			DeathSuccesses: was.Successes, DeathFailures: was.Failures, DeathSaveRolled: who.DeathSaveRolled, Defeated: was.Row.Defeated,
+		}); err != nil {
+			return fmt.Errorf("put back the death saves: %w", err)
 		}
 	}
 	return nil

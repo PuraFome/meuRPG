@@ -117,8 +117,8 @@ func (s *Service) endRage(ctx context.Context, c *combatTx, who playdb.Combatant
 	if len(rows) == 0 {
 		return nil
 	}
-	// The undo of what ended it brings it back; not a Frenzy, whose exhaustion stays.
-	if ended := combatantStates(rows); !slices.ContainsFunc(ended, frenzied) {
+	// The undo of what ended it brings it back; not a Frenzy, whose exhaustion stays, unless the end of a turn ended it.
+	if ended := combatantStates(rows); c.ending != nil || !slices.ContainsFunc(ended, frenzied) {
 		c.endedEffects = append(c.endedEffects, ended...)
 	}
 	if err := c.q.SetCombatantRageFlags(ctx, playdb.SetCombatantRageFlagsParams{ID: who.ID}); err != nil {
