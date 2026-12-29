@@ -33,9 +33,12 @@ func TestTheAttackOptionSaysWholeActionOnlyForAnAddedAttack(t *testing.T) {
 // A stat block's attack that takes the whole action stays one on a basic sheet, and the long range typed on the sheet is kept.
 func TestASheetsStatBlockAttackKeepsTheWholeActionAndTheTypedLongRange(t *testing.T) {
 	t.Parallel()
-	creature := rules.Derived{Attacks: []rules.Attack{{NamePT: "Canhão", Added: true, LongRangeFt: 320}}}
+	creature := rules.Derived{Attacks: []rules.Attack{{NamePT: "Canhão", Added: true, BonusTrait: true, LongRangeFt: 320}}}
 	attack := rules.Attack{Name: "Canhão", NamePT: "Canhão", Kind: "weapon", RangeFt: 80}
 	shapeBasicAttack(&attack, creature, &charactersv1.BasicAttack{Name: "Canhão", RangeFt: 80, LongRangeFt: 200})
+	if !attack.BonusTrait {
+		t.Error("the bonus trait of the stat block's attack is lost on the sheet")
+	}
 	if !combatAttack(attack).Added || !attack.WholeAction() || attack.Melee || attack.LongRangeFt != 200 {
 		t.Errorf("attack = %+v, want a ranged one of the whole action with a long range of 200", attack)
 	}
