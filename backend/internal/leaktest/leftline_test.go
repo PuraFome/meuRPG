@@ -4,6 +4,8 @@ import (
 	"slices"
 	"testing"
 
+	"google.golang.org/protobuf/proto"
+
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
@@ -17,8 +19,9 @@ func takeOutLeft(t *testing.T, who string, log *playv1.ListCombatLogResponse, na
 			if e.GetKind() != playv1.CombatLogKind_COMBAT_LOG_KIND_COMBATANT_LEFT {
 				return false
 			}
-			if e.GetActorId() != "" || e.GetTargetId() != "" || e.GetTargetLabel() != "" {
-				t.Errorf("%s: the line of who left names more than the name: %v", who, e)
+			alone := &playv1.CombatLogEntry{Id: e.GetId(), Kind: e.GetKind(), At: e.GetAt(), Round: e.GetRound(), ActorLabel: e.GetActorLabel()}
+			if !proto.Equal(e, alone) {
+				t.Errorf("%s: the line of who left says more than the name: %v", who, e)
 			}
 			names = append(names, e.GetActorLabel())
 			return true
