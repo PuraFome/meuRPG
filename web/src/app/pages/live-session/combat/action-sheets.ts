@@ -1,7 +1,6 @@
 import type { Combatant, Encounter } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { wallUnderDoor } from '../../../core/maps/door-paint';
 import type { DoorSquare } from '../../../core/maps/layers';
-import { resourceFlow } from '../../../core/resources/resource-actions';
 import { openFamiliarEyes } from '../../../shared/familiar-eyes/familiar-eyes-sheet';
 import { openSheet } from '../../../shared/sheet/sheet-host';
 import { openSpellDetails } from '../../../shared/spell-details/open-spell-details';
@@ -30,7 +29,7 @@ import { needsSheet, resourceOf, usedNote } from '../../../core/combat/feature-u
 import { readySpeed } from '../../../core/combat/ready';
 import { readyChoices } from '../../../core/combat/ready-choices';
 import { ActionKey } from '../../../core/connect/idempotency';
-import { openBardicInspiration, openFlexibleCasting, openLayOnHands } from './resource-sheets';
+import { openResource, type ResourceFlow } from './resource-sheets';
 import { SpendSheet, type SpendSheetData } from './theatre/spend-sheet';
 import {
   type CombatSheetsContext,
@@ -388,42 +387,9 @@ export class ActionSheets {
     ).subscribe();
   }
 
-  /** The dialog of a class resource (Cura pelas Mãos, Conjuração Flexível, Inspiração de Bardo): `TakeAction` refuses
-   * these actions, `ResourceService` runs them. */
-  resource(
-    flow: NonNullable<ReturnType<typeof resourceFlow>>,
-    key: string,
-    actorId: string,
-    encounterId: string,
-  ): void {
-    const base = {
-      campaignId: this.ctx.campaignId(),
-      encounterId,
-      actorId,
-      vitals: this.ctx.ownVitals,
-      state: this.ctx.state(),
-    };
-    const options = liveOptionsOf(this.ctx, actorId, false);
-    const listed = {
-      targets: () => options()?.resourceTargets.find((t) => t.actionKey === key)?.targets ?? [],
-      reading: readingOptionsOf(this.ctx, actorId, false),
-    };
-    switch (flow) {
-      case 'lay-on-hands':
-        openLayOnHands(this.ctx.dialog, this.ctx.bottomSheet, { ...base, ...listed }).subscribe();
-        break;
-      case 'bardic-give':
-        openBardicInspiration(this.ctx.dialog, this.ctx.bottomSheet, {
-          ...base,
-          ...listed,
-        }).subscribe();
-        break;
-      default:
-        openFlexibleCasting(this.ctx.dialog, this.ctx.bottomSheet, {
-          ...base,
-          direction: flow === 'flexible-create' ? 'create' : 'convert',
-        }).subscribe();
-    }
+  /** The dialog of a class resource: `TakeAction` refuses these actions, `ResourceService` runs them. */
+  resource(flow: ResourceFlow, key: string, actorId: string, encounterId: string): void {
+    openResource(this.ctx, flow, key, actorId, encounterId);
   }
 
   /** "Ver pelos olhos do Nanquim": the question first; the stream brings the band, the action spent and the blind line. */
