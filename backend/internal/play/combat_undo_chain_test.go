@@ -117,6 +117,13 @@ func TestLastActionChain(t *testing.T) {
 		{"a used reducing maneuver closes the chain", []chainRow{{id: "x", kind: eventReactionAnswered, enc: enc, ev: actionEvent{Reaction: &reactionEvent{Kind: string(reaction.ManeuverReduceKind), Used: true}}}, under}, ""},
 		{"a used Feather Fall closes the chain", []chainRow{{id: "x", kind: eventReactionAnswered, enc: enc, ev: actionEvent{Reaction: &reactionEvent{Kind: string(reaction.FeatherFall), Used: true}}}, under}, ""},
 		{"a dismount let pass closes the chain", []chainRow{{id: "x", kind: eventReactionAnswered, enc: enc, ev: actionEvent{Reaction: &reactionEvent{Kind: string(reaction.Dismount)}}}, under}, ""},
+		{"the master's check on an attack roll is passed over to the attack it let go on", []chainRow{{id: "x", kind: eventReactionAnswered, enc: enc, ev: actionEvent{Reaction: &reactionEvent{Kind: string(reaction.MasterCheck), ByMaster: true, Roll: "attack"}}}, under}, "act"},
+		{"a held spell an undo gave back leaves the readying to undo", []chainRow{
+			{id: "u", kind: eventActionUndone, enc: enc, ev: actionEvent{Undone: "t", UndoneAlso: []string{"l"}}},
+			{id: "t", kind: eventTrapTriggered, enc: enc},
+			{id: "l", kind: eventReadiedLost, enc: enc, ev: actionEvent{Readied: &readiedEvent{ID: "r"}}},
+			{id: "x", kind: eventActionReadied, enc: enc, ev: actionEvent{Readied: &readiedEvent{ID: "r"}}},
+		}, "x"},
 		{"the master's check on a cast closes the chain", []chainRow{{id: "x", kind: eventReactionAnswered, enc: enc, ev: actionEvent{Reaction: &reactionEvent{Kind: string(reaction.MasterCheck), ByMaster: true}}}, under}, ""},
 		{"a held action that was dropped closes the chain", []chainRow{{id: "x", kind: eventReactionAnswered, enc: enc, ev: actionEvent{Reaction: &reactionEvent{Kind: reactionHeldDropped, Used: true}}}, under}, ""},
 		{"a used answer whose change passed a held turn closes the chain", []chainRow{{id: "x", kind: eventReactionAnswered, enc: enc, ev: actionEvent{Reaction: &reactionEvent{Kind: string(reaction.HellishRebukeKind), Used: true}}}, {id: "t", kind: eventTurnEnded}, under}, ""},
