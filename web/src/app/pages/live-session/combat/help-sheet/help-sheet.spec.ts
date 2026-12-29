@@ -70,7 +70,8 @@ describe('HelpSheet (board W7-Xc 9)', () => {
       helperId: 'o',
       master: false,
       allies: [tavo, toren],
-      targets: [near, far],
+      targets: () => [near, far],
+      reading: () => false,
       state,
       ...over,
     };
@@ -209,7 +210,7 @@ describe('HelpSheet (board W7-Xc 9)', () => {
   for (const [whom, kind, of] of MASTER_HELPS) {
     it(`lets the master pick a far target acting for ${whom}, warns and sends the confirmed help`, async () => {
       const state = helperOf('w', 'Wight', kind);
-      const t = await toTargets({ helperId: 'w', master: true, state, targets: [far] });
+      const t = await toTargets({ helperId: 'w', master: true, state, targets: () => [far] });
       const [radio] = Array.from(t.radios);
       expect(radio.disabled).toBe(false);
       expect(radio.closest('label')!.classList).not.toContain('card--off');
@@ -242,7 +243,7 @@ describe('HelpSheet (board W7-Xc 9)', () => {
   ] as const) {
     it(`keeps the far row off for a player helping with ${whom}`, async () => {
       const state = helperOf('o', 'Nanquim', kind);
-      const t = await toTargets({ state, targets: [far] });
+      const t = await toTargets({ state, targets: () => [far] });
       expect(t.radios[0].disabled).toBe(true);
       expect(t.text()).toContain('Longe demais: no máximo 1,5 m.');
       expect(t.text()).not.toContain('Fora da regra');
@@ -290,7 +291,7 @@ describe('HelpSheet (board W7-Xc 9)', () => {
       helperId: 'w',
       master: true,
       state,
-      targets: [],
+      targets: () => [],
     });
     expect(textOf(el.querySelector('h2')!)).toBe('Wight ajuda');
     button('Continuar')!.click();
@@ -327,7 +328,8 @@ describe('HelpSheet: the master’s warning', () => {
             helperId: 'o',
             master: true,
             allies: [tavo],
-            targets: [near],
+            targets: () => [near],
+            reading: () => false,
             state,
           },
         },

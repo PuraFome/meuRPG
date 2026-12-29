@@ -15,7 +15,7 @@ import { MatIconModule } from '@angular/material/icon';
 import type { Observable } from 'rxjs';
 
 import { HelpKind } from '../../../../../gen/meurpg/play/v1/contest_types_pb';
-import { ActionKey } from '../../../../core/connect/idempotency';
+import { ActionKey, answerLost } from '../../../../core/connect/idempotency';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import { ContestClient } from '../../../../core/combat/contest-client';
@@ -29,6 +29,7 @@ import {
   helpedText,
   taskRow,
 } from '../../../../core/combat/help-view';
+import { liveUntilSent } from '../../../../core/combat/live-distances';
 import { npcActorName } from '../../../../core/combat/npc-actor';
 import { Segmented, type Segment } from '../../../../shared/segmented/segmented';
 import { AttackSteps } from '../attack-sheet/attack-steps';
@@ -48,8 +49,11 @@ export interface HelpSheetData {
   readonly master: boolean;
   /** The allies the player may help (the same side, standing). */
   readonly allies: readonly HelpAlly[];
-  /** The creatures the helper sees on the other side, with the distance the server worked out. */
-  readonly targets: readonly HelpTarget[];
+  /** The creatures the helper sees on the other side, with the distance the server worked out, as the options have them
+   * now. */
+  readonly targets: () => readonly HelpTarget[];
+  /** The options those come from are being read again. */
+  readonly reading: () => boolean;
   readonly state: CombatState;
 }
 
@@ -65,6 +69,7 @@ const KINDS: readonly Segment<Kind>[] = [
   { value: 'attack', label: 'Um ataque', icon: 'swords' },
 ];
 const AT: Record<Stage, number> = { ally: 0, what: 1, done: 2 };
+const TARGET_GONE = 'O alvo escolhido não pode mais ser escolhido. Escolha outro.';
 
 /** Who the sheet speaks of in the third person: whoever the master acts for, or an NPC. */
 function actorOf(data: HelpSheetData) {
@@ -128,6 +133,11 @@ export class HelpSheet {
   protected readonly targetId = signal<string | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
+  /** The help got no answer: the sheet stays as it was sent. */
+  private readonly lost = signal(false);
+  private readonly sent = computed(() => this.busy() || this.lost() || this.stage() === 'done');
+  protected readonly reading = computed(() => !this.sent() && this.data.reading());
+  private readonly offered = liveUntilSent(() => this.data.targets(), this.sent);
   private readonly warning = inject(MasterWarning);
   private readonly keys = new ActionKey();
   private readonly frame = viewChild(SheetFrame);
@@ -150,7 +160,7 @@ export class HelpSheet {
   protected readonly targets = computed(() => {
     const ally = this.ally();
     return ally
-      ? this.data.targets.map((t) => ({
+      ? this.offered().map((t) => ({
           id: t.id,
           target: t,
           ...attackRow(ally, t, this.actor, this.data.master),
@@ -165,7 +175,7 @@ export class HelpSheet {
     () => HELP_TASKS.find((t) => t.key === this.taskKey()) ?? null,
   );
   protected readonly chosenTarget = computed(
-    () => this.data.targets.find((t) => t.id === this.targetId()) ?? null,
+    () => this.offered().find((t) => t.id === this.targetId()) ?? null,
   );
   protected readonly ready = computed(() =>
     this.kind() === 'check'
@@ -174,6 +184,7 @@ export class HelpSheet {
         ? this.chosenTarget() !== null
         : this.chosenTarget()?.reachable === true,
   );
+  protected readonly canHelp = computed(() => this.ready() && !this.reading());
   protected readonly helped = computed(() => {
     const ally = this.ally();
     return ally
@@ -197,6 +208,22 @@ export class HelpSheet {
       }
     });
     effect(() => this.done()?.nativeElement.focus());
+    this.dropLostTarget();
+  }
+
+  /** A target that the options offer no more goes, and no other is chosen for it. */
+  private dropLostTarget(): void {
+    effect(() => {
+      const rows = this.targets();
+      const id = this.targetId();
+      if (id === null || this.sent() || this.reading()) {
+        return;
+      }
+      if (!rows.some((r) => r.id === id && !r.blocked)) {
+        this.targetId.set(null);
+        this.error.set(TARGET_GONE);
+      }
+    });
   }
 
   protected setKind(kind: Kind): void {
@@ -216,7 +243,7 @@ export class HelpSheet {
     if (this.allyId() !== null) {
       this.stage.set('what');
       // The first target a help can reach starts chosen, as the board draws it.
-      const first = this.data.targets.find((t) => t.reachable);
+      const first = this.offered().find((t) => t.reachable);
       if (this.kind() === 'attack' && first && this.targetId() === null) {
         this.targetId.set(first.id);
       }
@@ -230,7 +257,7 @@ export class HelpSheet {
 
   protected async help(): Promise<void> {
     const ally = this.ally();
-    if (!ally || !this.ready() || this.busy()) {
+    if (!ally || !this.canHelp() || this.busy()) {
       return;
     }
     this.busy.set(true);
@@ -250,12 +277,14 @@ export class HelpSheet {
         this.keys.keyFor(input),
         (confirmedRules, key) => this.api.help({ ...input, confirmedRules }, key),
       );
+      this.lost.set(false);
       if (res === RULE_CANCELLED) {
         return;
       }
       this.data.state.apply(res.encounter);
       this.stage.set('done');
     } catch (err) {
+      this.lost.set(answerLost(err));
       this.error.set(combatErrorMessage(err, 'ajudar'));
     } finally {
       this.busy.set(false);

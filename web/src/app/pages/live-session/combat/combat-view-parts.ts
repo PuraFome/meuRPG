@@ -281,11 +281,10 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
   /** A standard action of one of the player's creatures: "Ajudar" and "Esconder" open the same sheets as the character's,
    * for the creature (a familiar's Help is the classic one, SRD 5.1 Find Familiar); the others spend its action. */
   protected creatureAction(id: string, key: string): void {
-    const options = this.creatureOptions.data().get(id) ?? null;
     if (key === 'standard:help') {
-      this.contest.openHelpFor(id, options);
+      this.contest.openHelpFor(id, true);
     } else if (key === 'standard:hide') {
-      this.contest.openHideFor(id, key, options);
+      this.contest.openHideFor(id, key, true);
     } else {
       void this.takeActionFor(id, key);
     }

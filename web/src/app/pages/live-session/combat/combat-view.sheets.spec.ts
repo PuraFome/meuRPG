@@ -2792,7 +2792,7 @@ describe('CombatView sheets: "Ajudar" and "Esconder-se" of the NPC card', () => 
 
   it('keeps a player’s Help on a phone named "Ajudar"', async () => {
     const m = await setup({ matches: PHONE });
-    m.view.contest.openHelpFor('t', null);
+    m.view.contest.openHelpFor('t', false);
     expect(m.opened[0].config.ariaLabel).toBe('Ajudar');
     expect(m.opened[0].config.ariaLabelledBy).toBeUndefined();
   });

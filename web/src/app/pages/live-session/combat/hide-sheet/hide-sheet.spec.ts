@@ -60,8 +60,10 @@ describe('HideSheet (board W7-Xc 8)', () => {
       encounterId: 'enc',
       combatantId: 'b',
       actionKey: 'standard:hide',
-      economy: 'Ação',
-      option: create(CheckOptionSchema, { modifier: 7, known: true, mode: RollModeKind.NORMAL }),
+      economy: () => 'Ação',
+      reading: () => false,
+      option: () =>
+        create(CheckOptionSchema, { modifier: 7, known: true, mode: RollModeKind.NORMAL }),
       diceMode: DiceMode.PLAYERS_CHOOSE,
       preference: DicePreference.APP,
       state,
@@ -130,7 +132,7 @@ describe('HideSheet (board W7-Xc 8)', () => {
   });
 
   it('says "Ação bônus" for the rogue’s Cunning Action, and "o vê" for a male character', () => {
-    const { text } = setup({ economy: 'Ação bônus', combatantId: 't' });
+    const { text } = setup({ economy: () => 'Ação bônus', combatantId: 't' });
     expect(text()).toContain('Ação bônus · Destreza (Furtividade)');
     expect(text()).toContain('de quem o vê claramente');
   });
@@ -301,8 +303,9 @@ describe('HideSheet: the master’s warning', () => {
             encounterId: 'enc',
             combatantId: 'b',
             actionKey: 'standard:hide',
-            economy: 'Ação',
-            option: undefined,
+            economy: () => 'Ação',
+            option: () => undefined,
+            reading: () => false,
             diceMode: DiceMode.PLAYERS_CHOOSE,
             preference: DicePreference.APP,
             state,

@@ -255,7 +255,7 @@ describe('ContestHost', () => {
     expect(s.host.hideKeys()).toEqual(['feature:cunning-action:hide']);
     s.host.openHide('feature:cunning-action:hide');
     expect(s.opened[0].component).toBe(HideSheet);
-    expect(s.opened[0].data['economy']).toBe('Ação bônus');
+    expect((s.opened[0].data['economy'] as () => string)()).toBe('Ação bônus');
     expect(s.opened[0].data['actionKey']).toBe('feature:cunning-action:hide');
     // Hidden while the master has not decided.
     await s.read(

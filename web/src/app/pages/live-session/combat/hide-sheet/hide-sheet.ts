@@ -22,7 +22,8 @@ import {
   HideAttemptStatus,
   RollModeKind,
 } from '../../../../../gen/meurpg/play/v1/contest_types_pb';
-import { ActionKey } from '../../../../core/connect/idempotency';
+import { ActionKey, answerLost } from '../../../../core/connect/idempotency';
+import { liveUntilSent } from '../../../../core/combat/live-distances';
 import { HeldRollController } from '../../../../core/held-rolls/held-roll-controller';
 import { ResourceClient } from '../../../../core/resources/resources-client';
 import { HeldRollPrompt } from '../../../../shared/held-roll-prompt/held-roll-prompt';
@@ -61,10 +62,12 @@ export interface HideSheetData {
   readonly combatantId: string;
   /** The action that gives Hide: "standard:hide", or the rogue's Cunning Action (a bonus action). */
   readonly actionKey: string;
-  /** "Ação" or "Ação bônus": what the Hide spends. */
-  readonly economy: string;
-  /** What the Dexterity (Stealth) check rolls (`contest_state.hide_option`). */
-  readonly option: CheckOption | undefined;
+  /** "Ação" or "Ação bônus": what the Hide spends, as the options have it now. */
+  readonly economy: () => string;
+  /** What the Dexterity (Stealth) check rolls (`contest_state.hide_option`), as the options have it now. */
+  readonly option: () => CheckOption | undefined;
+  /** The options those two come from are being read again. */
+  readonly reading: () => boolean;
   readonly diceMode: DiceMode;
   readonly preference: DicePreference;
   readonly state: CombatState;
@@ -125,6 +128,14 @@ export class HideSheet {
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   private readonly started = signal(this.data.attemptId ?? '');
+  /** The roll got no answer: the sheet stays as it was sent. */
+  private readonly lost = signal(false);
+  private readonly sent = computed(
+    () => this.busy() || this.lost() || !!this.started() || !!this.held.offer(),
+  );
+  protected readonly reading = computed(() => !this.sent() && this.data.reading());
+  private readonly economy = liveUntilSent(() => this.data.economy(), this.sent);
+  private readonly option = liveUntilSent(() => this.data.option(), this.sent);
   private readonly warning = inject(MasterWarning);
   private readonly injector = inject(Injector);
   /** The question of the Stealth roll when the d20 was kept for one: Lucky's 1, then the Bardic Inspiration die. */
@@ -175,13 +186,13 @@ export class HideSheet {
       const me = this.own();
       return me && isPlayer(me) ? { characterId: me.characterId, name: me.label } : null;
     },
-    circumstances: () => circumstancesOfNotes(this.mode, this.notes),
+    circumstances: () => circumstancesOfNotes(this.mode(), this.notes()),
   });
-  protected readonly mode = this.data.option?.mode ?? RollModeKind.NORMAL;
-  protected readonly notes = this.data.option?.notes ?? [];
-  protected readonly modifier = this.data.option?.modifier ?? 0;
-  protected readonly modifierText = signed(this.modifier);
-  protected readonly subtitle = `${this.data.economy} · Destreza (${CHECK})`;
+  protected readonly mode = computed(() => this.option()?.mode ?? RollModeKind.NORMAL);
+  protected readonly notes = computed(() => this.option()?.notes ?? []);
+  protected readonly modifier = computed(() => this.option()?.modifier ?? 0);
+  protected readonly modifierText = computed(() => signed(this.modifier()));
+  protected readonly subtitle = computed(() => `${this.economy()} · Destreza (${CHECK})`);
   /** "quem a vê claramente" / "quem o vê claramente", by the character's name. */
   protected readonly seen = computed(() => (article(this.own()?.label ?? '') === 'a' ? 'a' : 'o'));
   protected readonly status = computed(() => this.attempt()?.status);
@@ -232,6 +243,7 @@ export class HideSheet {
             ...(rules ? ([rules] as const) : ([] as const)),
           ),
       );
+      this.lost.set(false);
       if (res === RULE_CANCELLED) {
         return;
       }
@@ -249,6 +261,7 @@ export class HideSheet {
       }
       this.attempted(res.attempt);
     } catch (err) {
+      this.lost.set(answerLost(err));
       this.error.set(this.fav.refused(err) ?? combatErrorMessage(err, 'se esconder'));
     } finally {
       this.busy.set(false);

@@ -2,6 +2,8 @@
   [title]="title()"
   subtitle="Ação"
   titleId="help-t"
+  [reading]="reading()"
+  readingId="help-reading"
   [phone]="inSheet"
   (closed)="close()"
 >
@@ -128,9 +130,10 @@
             matButton="filled"
             type="button"
             class="foot__btn foot__btn--main"
-            [class.foot__btn--off]="!ready()"
-            [disabled]="!ready() || busy()"
+            [class.foot__btn--off]="!canHelp()"
+            [disabled]="!canHelp() || busy()"
             disabledInteractive
+            [attr.aria-describedby]="reading() ? 'help-reading' : null"
             (click)="help()"
           >
             {{ button() }}

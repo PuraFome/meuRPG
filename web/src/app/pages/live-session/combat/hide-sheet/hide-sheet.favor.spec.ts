@@ -45,13 +45,15 @@ describe('HideSheet: the Inspiração (a check sheet, 581-07)', () => {
       encounterId: 'enc',
       combatantId: 'b',
       actionKey: 'standard:hide',
-      economy: 'Ação',
-      option: create(CheckOptionSchema, {
-        modifier: 7,
-        known: true,
-        mode: opts.mode ?? RollModeKind.NORMAL,
-        notes: (opts.notes ?? []) as never,
-      }),
+      economy: () => 'Ação',
+      reading: () => false,
+      option: () =>
+        create(CheckOptionSchema, {
+          modifier: 7,
+          known: true,
+          mode: opts.mode ?? RollModeKind.NORMAL,
+          notes: (opts.notes ?? []) as never,
+        }),
       diceMode: DiceMode.PLAYERS_CHOOSE,
       preference: DicePreference.APP,
       state,

@@ -157,7 +157,8 @@ export class ContestHost {
       const attempt = this.contests.attempt(id);
       if (kind === 'hide' && attempt && attempt.status !== HideAttemptStatus.PENDING) {
         this.waiting.delete(key);
-        this.openHideAt(attempt.hiderId, attempt.id);
+        const creature = this.deps.reads.creatureOptions().has(attempt.hiderId);
+        this.openHideAt(attempt.hiderId, creature, attempt.id, '');
         return;
       }
     }
@@ -325,39 +326,37 @@ export class ContestHost {
   openHide(actionKey: string): void {
     const own = this.deps.own();
     if (own) {
-      this.openHideAt(own.id, '', actionKey);
+      this.openHideAt(own.id, false, '', actionKey);
     }
   }
 
-  /** "Esconder" of one of the player's creatures, with the creature's own turn options. */
-  openHideFor(
-    combatantId: string,
-    actionKey: string,
-    options: GetTurnOptionsResponse | null,
-  ): void {
-    this.openHideAt(combatantId, '', actionKey, options);
+  /** "Esconder" of one of the player's creatures (with the creature's own turn options), or of the master's NPC. */
+  openHideFor(combatantId: string, actionKey: string, creature: boolean): void {
+    this.openHideAt(combatantId, creature, '', actionKey);
   }
 
   private openHideAt(
     combatantId: string,
+    creature: boolean,
     attemptId: string,
-    actionKey = '',
-    options: GetTurnOptionsResponse | null = this.deps.options(),
+    actionKey: string,
   ): void {
     const e = this.deps.encounter();
-    const facts = options?.contestState;
     if (!e) {
       return;
     }
-    const action = facts?.hideActions.find((a) => a.key === (actionKey || 'standard:hide'));
+    const options = liveOptionsOf(this.deps.reads, combatantId, creature);
+    const key = actionKey || 'standard:hide';
+    const spends = () => options()?.contestState?.hideActions.find((a) => a.key === key)?.economy;
     this.track(
       openHideSheet(this.deps.dialog, this.deps.bottomSheet, {
         campaignId: this.deps.campaignId(),
         encounterId: e.id,
         combatantId,
-        actionKey: actionKey || action?.key || 'standard:hide',
-        economy: action?.economy === ActionEconomy.BONUS_ACTION ? 'Ação bônus' : 'Ação',
-        option: facts?.hideOption,
+        actionKey: key,
+        economy: () => (spends() === ActionEconomy.BONUS_ACTION ? 'Ação bônus' : 'Ação'),
+        option: () => options()?.contestState?.hideOption,
+        reading: readingOptionsOf(this.deps.reads, combatantId, creature),
         diceMode: this.deps.diceMode(),
         preference: this.deps.preference(),
         state: this.deps.state(),
@@ -377,17 +376,18 @@ export class ContestHost {
   openHelp(): void {
     const own = this.deps.own();
     if (own) {
-      this.openHelpFor(own.id, this.deps.options());
+      this.openHelpFor(own.id, false);
     }
   }
 
   /** "Ajudar" of a combatant of the player's: the character, or a creature with its own turn options (a familiar can't
    * attack, but it can take the Help action: SRD 5.1, Find Familiar). */
-  openHelpFor(helperId: string, options: GetTurnOptionsResponse | null): void {
+  openHelpFor(helperId: string, creature: boolean): void {
     const e = this.deps.encounter();
     if (!e) {
       return;
     }
+    const options = liveOptionsOf(this.deps.reads, helperId, creature);
     this.track(
       openHelpSheet(this.deps.dialog, this.deps.bottomSheet, {
         campaignId: this.deps.campaignId(),
@@ -395,7 +395,8 @@ export class ContestHost {
         helperId,
         master: this.deps.isMaster(),
         allies: helpAllies(e, helperId),
-        targets: helpTargets(options, e, helperId),
+        targets: () => helpTargets(options(), this.deps.encounter() ?? e, helperId),
+        reading: readingOptionsOf(this.deps.reads, helperId, creature),
         state: this.deps.state(),
       }),
       () => undefined,
