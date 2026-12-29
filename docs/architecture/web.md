@@ -123,7 +123,8 @@ A campaign the user is not a member of and one that does not exist arrive as the
   The account menu then shows "Entrar", the open-sessions poll stops and guarded routes send to sign-in on the next navigation.
 - **The live session page does not leave for the sign-in in the middle of a game**, the master's or a player's.
   It reads `AuthService.state` and shows `SignedOutNotice`: the sentence once, with "Entrar", which signs in and returns to the same address.
-  The stream and the page's own reads do not go through the interceptor or must not redirect, so they call `AuthService.noteSignedOut` (`signedOut` in `live-session-deps.ts`); a page still loading goes to sign in.
+  The page's unary reads go through `sessionEndedInterceptor`, and the stream's error does not reach it.
+  The page does not wait for the `GetMe` that follows: the stream and the snapshot read call `AuthService.noteSignedOut` (`signedOut` in `live-session-deps.ts`), and a page still loading goes to sign in.
   The composer's whole form, the text with its voice, readers and picture, is one value in memory (`ConversationState.form`).
   A conversation line refused for the sign-in goes back to an empty box with that form; with text already in the box, the line stays as not sent.
   The notice says that the typed line is lost with the sign-in only while there is one.
