@@ -1002,15 +1002,6 @@ func (s AbilityScore) ownAndCeiling() (own, ceiling int) {
 	return s.OwnScore, max(s.ceiling, MaxNormalScore)
 }
 
-// itemLift is what a worn item's score lifts the ability over the character's own
-// score: 0 with no item, or with one that is not higher.
-func (s AbilityScore) itemLift() int {
-	if s.ItemScore == 0 {
-		return 0
-	}
-	return max(0, s.ItemScore-s.OwnScore)
-}
-
 // SavingThrow is one saving throw on the sheet.
 type SavingThrow struct {
 	Ability    Ability

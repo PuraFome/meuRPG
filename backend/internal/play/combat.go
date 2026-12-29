@@ -122,9 +122,6 @@ func (s *Service) endEncounter(ctx context.Context, c *combatTx, cs []playdb.Com
 	if err := s.settleEndedCombatants(ctx, c, cs); err != nil {
 		return err
 	}
-	if c.enc.MapID == nil {
-		return nil // the map was deleted: nothing to write back to
-	}
 	return s.moveTokensToTheirSquares(ctx, c, cs)
 }
 
@@ -229,15 +226,15 @@ func (s *Service) leaveFight(ctx context.Context, c *combatTx, cs, gone []playdb
 	if err := s.giveBackHoldings(ctx, c, cs, only); err != nil {
 		return err
 	}
-	if c.enc.MapID == nil {
-		return nil
-	}
 	return s.moveTokensToTheirSquares(ctx, c, gone)
 }
 
 // moveTokensToTheirSquares moves the tokens of the player characters, and of the creatures
 // that have one, to where they stand.
 func (s *Service) moveTokensToTheirSquares(ctx context.Context, c *combatTx, cs []playdb.Combatant) error {
+	if c.enc.MapID == nil {
+		return nil // no map, or it was deleted: nothing to write back to
+	}
 	grid := link.Grid{Columns: c.enc.GridColumns, Rows: c.enc.GridRows}
 	var positions []link.TokenPosition
 	for _, cb := range cs {

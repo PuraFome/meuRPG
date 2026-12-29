@@ -701,13 +701,9 @@ func (s *Service) removeWrite(ctx context.Context, c *combatTx, m authz.Membersh
 
 // leavingWith is who leaves with the combatant, itself first: a player's character takes its creatures.
 func leavingWith(cs []playdb.Combatant, target playdb.Combatant) []playdb.Combatant {
-	out := []playdb.Combatant{target}
-	for _, o := range cs {
-		if target.Kind == kindPlayer && isCreature(o) && o.CharacterID == target.CharacterID {
-			out = append(out, o)
-		}
-	}
-	return out
+	return append([]playdb.Combatant{target}, slices.DeleteFunc(slices.Clone(cs), func(o playdb.Combatant) bool {
+		return target.Kind != kindPlayer || !isCreature(o) || o.CharacterID != target.CharacterID
+	})...)
 }
 
 // removalEvent is what the removal writes, with its line of the log in a running fight; gone then gets who leaves.
@@ -720,7 +716,7 @@ func removalEvent(ctx context.Context, c *combatTx, leaving []playdb.Combatant, 
 	*gone = leaving
 	ev.Round, ev.Left = c.enc.Round, target.Label
 	if target.Kind == kindPlayer {
-		ev.LeftPlayer = &leftPlayer{User: conv.OrZero(target.UserID), Character: target.CharacterID}
+		ev.LeftUser, ev.LeftCharacter = target.UserID, target.CharacterID
 	}
 	return c.stamp(ctx, eventCombatantRemoved, ev) // who saw an NPC leave is read while it still stands there
 }
