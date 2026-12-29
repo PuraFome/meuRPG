@@ -16,7 +16,6 @@ import { nextTurn } from '../../../../test-settle';
 import { CastSheet } from './cast-sheet/cast-sheet';
 import { MasterAreaCast } from './area-cast/master-area-cast';
 import type { CombatSheetsContext } from './combat-sheets-context';
-import { beginningWait } from '../../../core/combat/release-mark';
 import { ReleaseSheets } from './release-sheets';
 
 const spell = create(ReadiedActionSchema, {
@@ -180,7 +179,7 @@ describe('ReleaseSheets, the map of a readied action (#857, #856)', () => {
     expect(dialogOpen).toHaveBeenCalledTimes(2);
   });
 
-  it('begins the wait once per opening for the master, with no clear, and the guard is up while the readier’s options are read', async () => {
+  it('begins the wait once per opening for the master, with no clear, while the readier’s options are read', async () => {
     const { sheets, markReactionRolling, turnOptions, release, dialogOpen } = setup({
       master: true,
       hold: true,
@@ -189,14 +188,12 @@ describe('ReleaseSheets, the map of a readied action (#857, #856)', () => {
     expect(markReactionRolling).toHaveBeenCalledTimes(1);
     expect(markReactionRolling).toHaveBeenCalledWith('camp', 'enc', 'w1', false);
     expect(turnOptions).toHaveBeenCalledTimes(1);
-    expect(beginningWait('w1')).toBe(true);
     sheets.open('w1');
     expect(markReactionRolling).toHaveBeenCalledTimes(1);
     release();
     await nextTurn();
     expect(dialogOpen).toHaveBeenCalledTimes(1);
     expect(markReactionRolling).toHaveBeenCalledTimes(1);
-    expect(beginningWait('w1')).toBe(false);
   });
 
   it('leaves no error text when the master’s call is refused, and begins nothing for the player', async () => {

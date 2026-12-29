@@ -6,7 +6,7 @@ import { clockText } from './reaction-clock';
 /**
  * The wait of a readied action's window while its player is on the map (#857, #856, boards 857-08 and 857-09): the 30 s of the window
  * give way to one wait of 2 minutes, at the first entry on the map or the master's opening of the release. The server records when it began (`ReactionWindow.wait_began_at`,
- * once; no later mark or clear changes it) and says how long it has run (`waited_ms`); the master's screen passes the window when the 120 s end
+ * once; no later mark or clear changes it) and says how long it has run (`waited_ms`); the server passes the window when the 120 s end
  * (`waitSecondsLeft`). Pure functions.
  */
 
@@ -45,8 +45,8 @@ export function rollingDice(w: Pick<ReactionWindow, 'rolling' | 'busy'>): boolea
 }
 
 /**
- * The master has the roll step of the window open on his screen (#938, board 938-05). This screen does not pass the window meanwhile, but
- * another one of the master's does when the time ends: the line says how long is left (`seconds`; `undefined` for a window with no clock).
+ * The master has the roll step of the window open on his screen (#938, board 938-05). The server does not pass the window while the
+ * screen reports the step open, and the time runs on all the same: the line says how long is left (`seconds`; `undefined` for a window with no clock).
  */
 export function masterAnsweringText(reactor: string, seconds?: number): string {
   const lead = `Você responde por ${reactor}`;

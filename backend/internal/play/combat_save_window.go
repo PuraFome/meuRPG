@@ -83,7 +83,7 @@ func (s *Service) windowToAnswer(ctx context.Context, c *combatTx, m authz.Membe
 	if err := s.mustBeFirstOfGroup(ctx, c, w); err != nil {
 		return none, reactor, err
 	}
-	return w, reactor, nil
+	return w, reactor, c.judge(w.ID, w.CreatedAt, w.Step == stepSecond, windowTriggerOf(w))
 }
 
 // notTheirs says the player is not the one who answers the window: it is not the reactor's player, the reactor is a creature, or

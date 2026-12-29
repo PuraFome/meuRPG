@@ -14,7 +14,6 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
-	"github.com/PuraFome/meuRPG/backend/internal/play/autopass"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
@@ -88,8 +87,8 @@ type windowTrigger struct {
 	// asks a second one (the master rolls the aggressor's save, which is not the reactor's choice).
 	ByMaster bool `json:"by_master,omitempty"`
 	hitTerms      // of a spell attack's hit, for the effect it leaves when it goes on
-	// Rolling says the reactor's player is using the reaction and rolling its die
-	// (MarkReactionRolling): the master's clock waits longer before it passes the window.
+	// Rolling says, for the screens, that the reactor's player is using the reaction and rolling its die now
+	// (MarkReactionRolling). The longer wait is WaitBegan's: a clear takes Rolling off and leaves it.
 	Rolling bool `json:"rolling,omitempty"`
 	// Busy is what the player is busy with while Rolling: the map or the dice. A mark kept before the choice existed has none
 	// and reads as the map (busyOf).
@@ -97,6 +96,8 @@ type windowTrigger struct {
 	// WaitBegan is when the wait of 120 s began: the reactor's player's first mark or the master's opening of the release,
 	// whichever came first. It is set once, and no later mark or clear changes it.
 	WaitBegan *time.Time `json:"wait_began,omitempty"`
+	// HeldAt is the last time the master's call said the release is still open: the server does not pass the wait for 30 s after it.
+	HeldAt *time.Time `json:"held_at,omitempty"`
 	// Effect is the state (the effect that lasts) an EFFECT_SAVE window asks the saving throw
 	// of, Phase says at the end or the start of the turn, and Damage that the window opened
 	// because the target took damage (advantage on the roll).
@@ -180,7 +181,7 @@ type windowOutcome struct {
 	// Saved lists the creatures a Feather Fall saved, or whose failed saving throw the master turned into a
 	// success with Legendary Resistance.
 	Saved []string `json:"saved,omitempty"`
-	Alone bool     `json:"alone,omitempty"` // passed by itself: the master's "Deixar passar" with the window's auto-pass key
+	Alone bool     `json:"alone,omitempty"` // passed by itself: the server's own pass (reaction_pass.go)
 }
 
 func windowTriggerOf(w playdb.ReactionWindow) windowTrigger {
@@ -249,7 +250,7 @@ func (s *Service) openWindows(ctx context.Context, c *combatTx, group string, ho
 
 // closeWindow answers a window, or closes it by itself with a reason.
 func (s *Service) closeWindow(ctx context.Context, c *combatTx, w playdb.ReactionWindow, status string, reason reaction.Reason, out windowOutcome, spentOn reaction.Kind) (playdb.ReactionWindow, error) {
-	out.Alone = status == windowAnswered && !out.Used && out.ByMaster && autopass.Is(w.ID, c.key, w.CreatedAt)
+	out.Alone = c.pass != nil && c.pass.id == w.ID && status == windowAnswered
 	body, err := json.Marshal(out)
 	if err != nil {
 		return w, fmt.Errorf("encode the window's outcome: %w", err)

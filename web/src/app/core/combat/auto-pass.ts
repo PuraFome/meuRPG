@@ -1,5 +1,4 @@
 import { DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
-import { Code, ConnectError } from '@connectrpc/connect';
 
 import {
   type Encounter,
@@ -8,8 +7,6 @@ import {
   ReadiedKind,
   type ReactionWindow,
 } from '../../../gen/meurpg/play/v1/combat_pb';
-import type { CombatClient } from './combat-client';
-import type { CombatState } from './combat-state';
 import { attackWaits, barText, offersToAnswer, reactorIsMasters } from './opportunity';
 import { revealBarText } from './hidden-reveal';
 import { AutoPassClock, autoPassText } from './reaction-autopass';
@@ -18,26 +15,14 @@ import { masterAnsweringText, masterBarWait, rollingDice } from './readied-wait'
 import { holdingWindows, openWindows } from './reactions';
 import { windowsBarText } from './reaction-master';
 
-/** How often the master's screen looks at the clock of the automatic pass of a player's optional reaction. */
+/** How often the master's screen counts down the automatic pass of a player's optional reaction. */
 const AUTO_PASS_TICK_MS = 1000;
-
-/** The failures of the pass that are the network's, not a refusal: the pass may be sent again. */
-const RETRYABLE: ReadonlySet<Code> = new Set([
-  Code.Unavailable,
-  Code.DeadlineExceeded,
-  Code.Unknown,
-  Code.Internal,
-  Code.Aborted,
-]);
 
 /** What `MasterAutoPass` reads from the screen it serves. */
 export interface AutoPassContext {
-  readonly api: Pick<CombatClient, 'attacks' | 'moves'>;
-  readonly campaignId: () => string;
   readonly encounter: () => Encounter | null;
   readonly isMaster: () => boolean;
-  readonly state: () => CombatState;
-  /** The windows the master is answering on this screen: their pass is not sent (#938). */
+  /** The windows the master is answering on this screen: once he goes back, each counts at least 30 s (#938). */
   readonly held?: () => ReadonlySet<string>;
 }
 
@@ -100,10 +85,10 @@ export function masterWaitNote(
 }
 
 /**
- * The master's screen passes by itself the optional reactions and the opportunity attacks a player leaves unanswered
- * (the ones the server gave a start, `opened_at`): a second-by-second clock runs while any is waiting, and each one that is due is
- * sent with a key of its own (two tabs, or a retry, never answer twice). Call it in an injection context (a field initializer): it watches the
- * combat with an effect and stops its timer with the screen.
+ * The master's count of the optional reactions and the opportunity attacks a player leaves unanswered (the ones the server gave a
+ * start, `opened_at`): a second-by-second clock runs while any is waiting. The server passes each one when its time is up; this
+ * screen sends nothing. Call it in an injection context (a field initializer): it watches the combat with an effect and stops its
+ * timer with the screen.
  */
 export class MasterAutoPass {
   private readonly windowsClock = new AutoPassClock();
@@ -114,11 +99,11 @@ export class MasterAutoPass {
   private readonly mono = signal(performance.now());
   private timer: ReturnType<typeof setInterval> | undefined;
 
-  /** The seconds left of each player's optional reaction the master's screen passes by itself, by window id. */
+  /** The seconds left of each player's optional reaction before it passes by itself, by window id. */
   readonly windowsLeft = computed<Readonly<Record<string, number>>>(() =>
     this.secondsLeft(this.windowsClock, (e) => reactionsOf(e).map((w) => w.id)),
   );
-  /** The seconds left of each such offer the master's screen passes by itself, by offer id. */
+  /** The seconds left of each such offer before it passes by itself, by offer id. */
   readonly offersLeft = computed<Readonly<Record<string, number>>>(() =>
     this.secondsLeft(this.offersClock, (e) => autoPassOffers(e).map((o) => o.id)),
   );
@@ -169,7 +154,7 @@ export class MasterAutoPass {
     return left;
   }
 
-  /** Starts (or stops) the second-by-second clock of the automatic pass for the windows the master's screen waits on. */
+  /** Starts (or stops) the second-by-second clock for the windows the master's screen waits on. */
   private watch(windows: readonly ReactionWindow[], offers: readonly ReactionWindow[]): void {
     const now = Date.now();
     const mono = performance.now();
@@ -187,58 +172,7 @@ export class MasterAutoPass {
   }
 
   private tick(): void {
-    const now = Date.now();
-    const mono = performance.now();
-    this.now.set(now);
-    this.mono.set(mono);
-    const e = this.ctx.encounter();
-    if (!e) {
-      return;
-    }
-    // Decide from the windows as the server sent them, not as the last effect saw them.
-    const master = this.ctx.isMaster();
-    this.windowsClock.sync(master ? reactionsOf(e) : [], mono);
-    this.offersClock.sync(master ? offerWindowsOf(e) : [], mono);
-    for (const due of this.windowsClock.due(now, mono)) {
-      void this.passWindow(e.id, due.id, due.key);
-    }
-    for (const due of this.offersClock.due(now, mono)) {
-      void this.passOffer(e.id, due.id, due.key);
-    }
-  }
-
-  /** The same "Seguir sem esperar" the master taps, with a key of its own; a refusal (answered meanwhile) is ignored quietly. */
-  private async passOffer(encounterId: string, offerId: string, key: string): Promise<void> {
-    try {
-      const res = await this.ctx.api.moves.skipOpportunity(
-        this.ctx.campaignId(),
-        encounterId,
-        offerId,
-        key,
-      );
-      this.ctx.state().apply(res);
-    } catch (err) {
-      if (!(err instanceof ConnectError) || RETRYABLE.has(err.code)) {
-        this.offersClock.release(offerId);
-      }
-    }
-  }
-
-  /** The same "Deixar passar" the master taps, with a key of its own; a refusal (answered meanwhile) is ignored quietly. */
-  private async passWindow(encounterId: string, windowId: string, key: string): Promise<void> {
-    try {
-      const res = await this.ctx.api.attacks.answerReaction(
-        this.ctx.campaignId(),
-        encounterId,
-        windowId,
-        { use: false },
-        key,
-      );
-      this.ctx.state().apply(res.encounter);
-    } catch (err) {
-      if (!(err instanceof ConnectError) || RETRYABLE.has(err.code)) {
-        this.windowsClock.release(windowId);
-      }
-    }
+    this.now.set(Date.now());
+    this.mono.set(performance.now());
   }
 }
