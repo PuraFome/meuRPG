@@ -2000,9 +2000,11 @@ Tests: `combat_creature_action_test.go` in `internal/play`, `creatureaction_test
 
 ## RN-39: A condition a failed save gives
 
-When the save of a creature's action (RN-38) names a condition, a target that fails it gets the condition, like any other condition (RN-22), unless it is immune to it or already has it.
+When the save of a creature's action (RN-38) names a condition, a target that fails it gets the condition, like any other condition (RN-22), unless it is immune to it, by its sheet, its stat block or an effect on it, or already has it.
 The SRD words the duration ("for 1 minute") and sometimes a new save at the end of each of the target's turns; the app writes both in the log line and in a note under the result and counts no time, so the master ends the condition.
 The condition of an attack, an action or a trap that lasts more than a minute becomes an effect of the character when the fight ends, and the master ends it outside the combat too; the next fight brings it in.
+The time that counts is the one of the condition the action gives, never the time of an immunity or of another condition in the same text.
+A condition with no time and no cure, like the charm of the aboleth's Enslave, goes with the fight.
 That time and the source of a condition end when the condition no longer stands without an effect, and the master's undo leaves both as they were before the act.
 So does a condition that the text ends only by a cure: the death dog's and the otyugh's poison, the erinyes's arrow, and petrified however it was given.
 What ends with the hold (a grapple, a web, a net) and a condition with no time go with the fight.

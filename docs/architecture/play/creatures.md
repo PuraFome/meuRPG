@@ -179,7 +179,7 @@ A hit by one of its own attacks may offer its owner a push or a pull ([Attacks a
   `character_id` is empty on a creature, even for the master.
 - **Condition immunities.** The conditions a stat block lists as immune (SRD 5.1: the Black Pudding is immune to prone and charmed) travel on the traits of a creature and of an NPC made from it.
   `monsterDerived` copies them into `Derived.StatBlockConditionImmunities`, `basicDerived` does the same for the NPC, and `Content.ConditionImmunities` lists them with the source `stat-block`.
-  Every place that gives a condition asks `immuneToCondition`, which reads the sheet of a creature as it reads a character's.
+  Every place that gives a condition asks `immuneToCondition`, which reads the sheet of a creature as it reads a character's, and the effects on it.
   A spell that lasts also keeps the stat block check of `noEffectWhy`, which knows the humanoid rule too.
   When the stat block refuses a condition of a spell's effect (`giveCondition`), the hit carries `no_effect_why`.
   Only the master reads it, as `SpellTargetResult.no_effect_reason_master` (RN-20, RN-29); a player's view is that of a hit nothing refused.

@@ -484,15 +484,11 @@ func (s *Service) riderKnocksProne(ctx context.Context, c *combatTx, target play
 
 // riderStuns puts the stunning effect on the target unless it is immune to Stunned, by its sheet or an effect.
 func (s *Service) riderStuns(ctx context.Context, c *combatTx, cs []playdb.Combatant, attacker, target playdb.Combatant, re *riderEvent) error {
-	states, err := s.readStates(ctx, c.tx, c.enc.ID)
+	immune, err := c.immuneToCondition(ctx, target, conditionStunned)
 	if err != nil {
 		return err
 	}
-	sheetImmune, err := c.immuneToCondition(ctx, target, conditionStunned)
-	if err != nil {
-		return err
-	}
-	if sheetImmune || combat.ImmuneTo(effectModsOf(states, target.ID), conditionStunned) {
+	if immune {
 		re.Result = riderSaved
 		return nil
 	}

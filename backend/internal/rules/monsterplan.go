@@ -138,7 +138,7 @@ type ActionSave struct {
 	// ConditionKey is the condition a failed save gives ("condition:paralyzed"),
 	// or "", and ConditionNamePT its Portuguese name.
 	ConditionKey, ConditionNamePT string
-	// Duration is how long the condition lasts, in the SRD's words ("1 minute"),
+	// Duration is how long the condition of the failed save lasts, in the SRD's words ("1 minute"),
 	// or "" when the text gives another end. RepeatSave says the target repeats
 	// the saving throw at the end of each of its turns. Both are notes for the
 	// master; nothing counts the time.
@@ -290,7 +290,7 @@ var (
 	// twoHandedRe is the other damage of a weapon used with two hands: the data
 	// keeps the one-handed damage and the text tells the table the other.
 	twoHandedRe  = regexp.MustCompile(`or \d+ \([0-9d +\-]+\) [a-z]+ damage if used with two hands`)
-	durationRe   = regexp.MustCompile(`\bfor (\d+ (?:minute|hour)s?)\b`)
+	durationRe   = regexp.MustCompile(`\b(?:for|lasts) (\d+ (?:minute|hour|day)s?)\b`)
 	repeatSaveRe = regexp.MustCompile(`repeat the saving throw (?:at the end of|on) each of its turns`)
 )
 
@@ -398,27 +398,42 @@ func mentionedConditions(text string) []string {
 // or be charmed", "or become frightened for 1 minute", "or fall unconscious").
 func failedSaveCondition(text string) string {
 	for _, sentence := range sentences(text) {
-		if !speaksOfSave(sentence) {
-			continue
-		}
-		_, after, ok := strings.Cut(sentence, "saving throw")
-		if !ok {
-			after = sentence
-		}
-		if m := conditionWordRe.FindString(after); m != "" {
+		if m := savedCondition(sentence); m != "" {
 			return "condition:" + m
 		}
 	}
 	return ""
 }
 
-// conditionDuration reads how long the condition of a failed save lasts and
-// whether the target repeats the saving throw each turn.
-func conditionDuration(text string) (duration string, repeat bool) {
-	if m := durationRe.FindStringSubmatch(text); m != nil {
-		duration = m[1]
+// savedCondition is the condition the sentence says a failed save gives, or "".
+func savedCondition(sentence string) string {
+	if !speaksOfSave(sentence) {
+		return ""
 	}
-	return duration, repeatSaveRe.MatchString(text)
+	_, after, ok := strings.Cut(sentence, "saving throw")
+	if !ok {
+		after = sentence
+	}
+	return conditionWordRe.FindString(after)
+}
+
+// conditionEnd reads how long the condition of a failed save lasts and whether only a cure ends it, from the sentence
+// that gives it on. A sentence about an immunity, or that names only other conditions, is not about its end.
+func conditionEnd(text, key string) (duration string, untilCured bool) {
+	word := strings.TrimPrefix(key, "condition:")
+	given := word == "" // a save with no condition keeps the time its text gives
+	for _, sentence := range sentences(text) {
+		given = given || savedCondition(sentence) == word
+		named := mentionedConditions(sentence)
+		if !given || strings.Contains(sentence, "immun") || word != "" && len(named) > 0 && !slices.Contains(named, word) {
+			continue
+		}
+		if m := durationRe.FindStringSubmatch(sentence); m != nil && duration == "" {
+			duration = m[1]
+		}
+		untilCured = untilCured || onlyACureRe.MatchString(sentence)
+	}
+	return duration, untilCured
 }
 
 // areaOf reads the area of an action that affects every creature in it: "60-foot
@@ -495,8 +510,8 @@ func (c *content) planSave(a srd51.MonsterAction, p *ActionPlan, damage []Action
 	if s.ConditionKey != "" {
 		s.ConditionNamePT = c.namePT(s.ConditionKey)
 	}
-	s.Duration, s.RepeatSave = conditionDuration(a.Desc)
-	s.UntilCured = onlyACureRe.MatchString(a.Desc)
+	s.Duration, s.UntilCured = conditionEnd(a.Desc, s.ConditionKey)
+	s.RepeatSave = repeatSaveRe.MatchString(a.Desc)
 	if s.OnHit && maxDropRe.MatchString(a.Desc) {
 		s.MaxDrop = "até um descanso longo"
 		if strings.Contains(a.Desc, "greater restoration") {

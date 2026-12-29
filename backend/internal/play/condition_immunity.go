@@ -24,16 +24,17 @@ func sheetImmuneTo(t link.Traits, condition string) bool {
 	})
 }
 
-// immuneToCondition says the combatant's sheet, or its stat block, makes it immune to the condition.
+// immuneToCondition says the combatant is immune to the condition, by its sheet or stat block, or by an effect on it.
 func (c *combatTx) immuneToCondition(ctx context.Context, who playdb.Combatant, condition string) (bool, error) {
 	if condition == "" {
 		return false, nil
 	}
 	sheet, err := c.svc.sheetOf(ctx, c.tx, c.session.CampaignID, who)
-	if err != nil {
-		return false, err
+	if err != nil || sheetImmuneTo(sheet.Traits, condition) {
+		return err == nil, err
 	}
-	return sheetImmuneTo(sheet.Traits, condition), nil
+	states, err := c.svc.readStates(ctx, c.tx, c.enc.ID)
+	return combat.ImmuneTo(effectModsOf(states, who.ID), condition), err
 }
 
 // sheetImmunities are the conditions each of the combatants is immune to by its sheet, by combatant.

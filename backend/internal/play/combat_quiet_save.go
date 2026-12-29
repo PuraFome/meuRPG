@@ -705,7 +705,9 @@ func (s *Service) publishAnswerUndone(ctx context.Context, campaignID string, d 
 	} else {
 		s.publishEncounterChanged(ctx, campaignID, d.enc)
 	}
-	s.publishLogChange(ctx, campaignID, d.enc.ID, len(revealed) > 0, true)
+	// The line of a concentration's end that goes back was read by the players, unless its caster is hidden.
+	ended := !answer.Secret && slices.ContainsFunc(answer.EndedConcentrations, func(e endedConcentration) bool { return !allHidden(d.cs, []string{e.Combatant}) })
+	s.publishLogChange(ctx, campaignID, d.enc.ID, len(revealed) > 0 || ended, true)
 	if !answer.Secret && len(revealed) == 0 {
 		for _, u := range answer.SeenBy {
 			s.sayOf(ctx)(campaignID, live.Event{Audience: live.Audience{UserID: u}, Message: combatLogChangedMessage(d.enc.ID, false)})

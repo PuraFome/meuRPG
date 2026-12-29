@@ -2000,9 +2000,11 @@ Testes: `combat_creature_action_test.go` em `internal/play`, `creatureaction_tes
 
 ## RN-39: Condição de um teste falho
 
-Quando o teste de uma ação de criatura (RN-38) nomeia uma condição, o alvo que falha recebe a condição, como qualquer outra (RN-22), a menos que seja imune a ela ou já a tenha.
+Quando o teste de uma ação de criatura (RN-38) nomeia uma condição, o alvo que falha recebe a condição, como qualquer outra (RN-22), a menos que seja imune a ela, pela ficha, pelo bloco de estatísticas ou por um efeito, ou já a tenha.
 O SRD diz a duração ("por 1 minuto") e às vezes um novo teste no fim de cada turno do alvo; o app escreve as duas coisas na linha do registro e numa nota sob o resultado e não conta o tempo, então o mestre encerra a condição.
 A condição de um ataque, de uma ação ou de uma armadilha que dura mais de um minuto vira um efeito do personagem quando o combate termina, e o mestre também a encerra fora do combate; o combate seguinte a traz junto.
+O tempo que vale é o da condição que a ação dá, nunca o de uma imunidade ou de outra condição do mesmo texto.
+Uma condição sem tempo e sem cura, como o enfeitiçamento do Escravizar do aboleth, sai com o combate.
 Esse tempo e a fonte de uma condição acabam quando a condição deixa de existir sem um efeito, e o "desfazer" do mestre deixa os dois como estavam antes do ato.
 O mesmo vale para uma condição que o texto só encerra com uma cura: o veneno do cão da morte e o do otyugh, a flecha da erínia, e petrificado, como quer que tenha sido dado.
 O que acaba com o que prende (um agarrão, uma teia, uma rede) e uma condição sem tempo vão embora com o combate.
