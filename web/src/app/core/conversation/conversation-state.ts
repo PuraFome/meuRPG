@@ -350,6 +350,9 @@ export class ConversationState {
       this.discard(key);
       this.receive(message);
     } catch (err) {
+      if (!this.pending().includes(line)) {
+        return; // Another campaign is open: nothing of this line comes back.
+      }
       // Refused for a lost sign-in: the form comes back whole to an empty box. Typed text is never joined to it.
       if (signedOut(err) && !this.form().text.trim()) {
         this.discard(key);

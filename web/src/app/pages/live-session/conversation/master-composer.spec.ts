@@ -249,9 +249,10 @@ describe('MasterComposer', () => {
     });
 
     it('brings a refused line back with its voice, readers and image', async () => {
-      const { api, send, fixture, area } = await whisper();
+      const { api, state, send, fixture, area } = await whisper();
       send();
       expect(area().value).toBe('');
+      state.write({ readerIds: [], speaker: '' });
       api.failSend(new ConnectError('x', Code.Unauthenticated));
       await settle(fixture, 2);
       expect(area().value).toBe(sent.text);

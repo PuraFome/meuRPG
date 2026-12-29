@@ -251,5 +251,17 @@ describe('PlayerComposer', () => {
       expect(area().value).toBe('');
       expect(locked()).toBe('false');
     });
+
+    it('does not bring back in another campaign a line refused for the last one', async () => {
+      const { api, state, campaign, type, send, area, fixture } = setup();
+      void state.sync();
+      type('Vamos embora.');
+      send();
+      campaign.id = 'c2';
+      void state.sync();
+      api.failSend(refused());
+      await settle(fixture, 2);
+      expect(area().value).toBe('');
+    });
   });
 });
