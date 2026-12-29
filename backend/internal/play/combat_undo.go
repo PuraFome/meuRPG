@@ -43,8 +43,9 @@ var undoableKinds = []string{
 	eventLegendarySaveAnswered,
 	eventZoneMoved, // by hand only: the drift of an area keeps nothing to put back (chainAction)
 	eventZoneMembersSet,
-	eventHitRider,       // only the answer to a feature's offer (undoableRiderAnswer)
-	eventConsumableUsed, // one used in a running combat (lateUndoable)
+	eventHitRider,         // only the answer to a feature's offer (undoableRiderAnswer)
+	eventConsumableUsed,   // one used in a running combat (lateUndoable)
+	eventReactionAnswered, // only a Hellish Rebuke's (startsAction)
 }
 
 // leavesHPAlone are the undoable kinds that keep no holds: their undo writes no hit points, but for the temporary ones the
@@ -395,7 +396,7 @@ func chainForcedFall(c chainEvent) chainVerdict {
 	if i < 0 {
 		return chainGoOn
 	}
-	answer := c.row.Kind == eventConcentrationSaveRolled || c.row.Kind == eventReactionDeclined
+	answer := slices.Contains([]string{eventConcentrationSaveRolled, eventReactionDeclined, eventReactionUsed, eventReactionAnswered}, c.row.Kind)
 	for _, e := range c.recent[i+1:] {
 		answer = answer && e.IdempotencyKey == nil // still in the answer's own change
 		if answer && e.Kind == eventTurnEnded {
@@ -417,7 +418,7 @@ func chainForcedFall(c chainEvent) chainVerdict {
 // chainAction: the action of this combat an undo can take back, or the end of the chain.
 func chainAction(c chainEvent) chainVerdict {
 	e := c.row
-	if !slices.Contains(undoableKinds, e.Kind) || e.EncounterID == nil || *e.EncounterID != c.encounterID {
+	if !startsAction(e) || e.EncounterID == nil || *e.EncounterID != c.encounterID {
 		return chainClose
 	}
 	// A move written before the undo knew moves says where it came from
@@ -1037,7 +1038,7 @@ func (s *Service) takeBack(ctx context.Context, c *combatTx, kind string, ev act
 // come back first and the damage's own before overwrites them; any other action ends them before its
 // own changes, so they come back last.
 func (u *undoer) undoWithTemp(ctx context.Context, kind string, undo func(*undoer, context.Context, actionEvent) error, ev actionEvent) error {
-	damage := kind == eventDamageRolled || kind == eventDamageApplied || kind == eventLegendarySaveAnswered
+	damage := kind == eventDamageRolled || kind == eventDamageApplied || kind == eventLegendarySaveAnswered || kind == eventReactionAnswered
 	if damage {
 		if err := u.tempBack(ctx, ev); err != nil {
 			return err
@@ -1092,7 +1093,7 @@ func (s *Service) refreshRestored(ctx context.Context, c *combatTx, rows []playd
 // closeDamageWindows closes the windows a damage opened (a concentration save, a
 // Hellish Rebuke) when the damage is taken back: they were about it.
 func closeDamageWindows(ctx context.Context, c *combatTx, kind string, ev actionEvent) error {
-	if kind != eventDamageRolled && kind != eventDamageApplied && kind != eventLegendarySaveAnswered {
+	if kind != eventDamageRolled && kind != eventDamageApplied && kind != eventLegendarySaveAnswered && kind != eventReactionAnswered {
 		return nil
 	}
 	var pendings []string

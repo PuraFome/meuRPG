@@ -5,6 +5,7 @@ import (
 
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/riders"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
 // What the undo reads of the events of a hit that does more than its damage: the answer to a feature's offer and the
@@ -25,6 +26,10 @@ func featureAnswer(payload []byte) (actionEvent, bool) {
 
 // startsAction says the event is an action's own, so what is older than it is not a newer action's change.
 func startsAction(e playdb.ListRecentSessionEventsRow) bool {
+	if e.Kind == eventReactionAnswered { // of these, an undo takes back a used Hellish Rebuke's alone
+		ev, err := readEvent(e.Payload)
+		return err == nil && ev.Reaction != nil && ev.Reaction.Used && ev.Reaction.Kind == string(reaction.HellishRebukeKind)
+	}
 	if e.Kind != eventHitRider {
 		return slices.Contains(undoableKinds, e.Kind)
 	}

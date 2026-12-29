@@ -340,11 +340,14 @@ func (s *Service) answerHellishRebuke(ctx context.Context, c *combatTx, m authz.
 	if err != nil {
 		return err
 	}
+	got.ev = actionEvent{Round: c.enc.Round, Secret: reactor.Hidden, Actor: reactor.ID, Target: t.Actor, Slot: slot, ReactionBefore: reactor.ReactionUsed}
+	if racial {
+		got.ev.ManeuverSpent = []string{k.st.LegacyResource}
+	}
 	ai := slices.IndexFunc(cs, func(x playdb.Combatant) bool { return x.ID == t.Actor })
 	if ai >= 0 && cs[ai].Kind != kindPlayer {
 		return s.askAggressorSave(ctx, c, w, reactor, t, slot, got)
 	}
-	got.ev = actionEvent{Round: c.enc.Round, Secret: reactor.Hidden, Actor: reactor.ID, Target: t.Actor, Slot: slot, ReactionBefore: reactor.ReactionUsed}
 	return s.resolveRebuke(ctx, c, w, reactor, t, &playv1.AnswerReactionRequest{Roll: &playv1.AnswerReactionRequest_RollInApp{RollInApp: true}}, got)
 }
 
@@ -396,10 +399,7 @@ func (s *Service) askAggressorSave(ctx context.Context, c *combatTx, w playdb.Re
 	if _, err := c.q.SetReactionWindowStep(ctx, playdb.SetReactionWindowStepParams{ID: w.ID, Step: stepSecond, Trigger: body}); err != nil {
 		return fmt.Errorf("ask for the aggressor's saving throw: %w", err)
 	}
-	got.ev = actionEvent{
-		Round: c.enc.Round, Secret: reactor.Hidden, Actor: reactor.ID, Target: t.Actor, Slot: slot, ReactionBefore: reactor.ReactionUsed,
-		Reaction: &reactionEvent{Kind: w.Kind, Window: w.ID, Used: true, ByMaster: c.master, Slot: slot, Racial: t.Racial},
-	}
+	got.ev.Reaction = &reactionEvent{Kind: w.Kind, Window: w.ID, Used: true, ByMaster: c.master, Slot: slot, Racial: t.Racial}
 	got.result = &playv1.ReactionResult{Kind: playv1.ReactionKind_REACTION_KIND_HELLISH_REBUKE, ByMaster: c.master, Used: true, NextWindowId: w.ID}
 	return nil
 }
@@ -535,6 +535,7 @@ func (s *Service) rebukeEvent(c *combatTx, w playdb.ReactionWindow, reactor, agg
 	got.ev.Applied, got.ev.Before, got.ev.After = hit.Applied, hit.Before, hit.After
 	got.ev.Lucky = sv.reroll // the aggressor's save the app rolled again: the master's line says "Sortudo: 1 → 14"
 	got.ev.Actor, got.ev.Target, got.ev.Round, got.ev.Secret = reactor.ID, aggressor.ID, c.enc.Round, reactor.Hidden || aggressor.Hidden
+	got.ev.Pending, got.ev.ReactionBefore = hit.Pending, reactor.ReactionUsed // the undo of the save: the fire goes, the reaction stays spent
 }
 
 // rebukeSaveRoll is the aggressor's save against Hellish Rebuke as the answer shows it, with the d20

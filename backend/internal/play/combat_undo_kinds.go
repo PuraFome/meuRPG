@@ -47,6 +47,7 @@ var undoers = map[string]func(*undoer, context.Context, actionEvent) error{
 	eventSpellCast:         (*undoer).spellCast,
 	eventReactionUsed:      (*undoer).reactionUsed,
 	eventReactionDeclined:  (*undoer).reactionDeclined,
+	eventReactionAnswered:  (*undoer).rebukeBack,
 	eventDeathSaveRolled:   (*undoer).deathSaveRolled,
 	eventConditionsSet:     (*undoer).conditionsSet,
 	eventWildShapeStarted:  (*undoer).wildShapeStarted,
