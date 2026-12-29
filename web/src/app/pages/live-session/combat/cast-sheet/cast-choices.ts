@@ -63,10 +63,8 @@ import type { SculptRow } from './sculpt-picker';
 
 /** What a change of the choices does to the cast being built. */
 export interface CastHooks {
-  /** The choice changed: the key is a new cast's and the typed text is dropped (RN-18). */
+  /** The choice changed: the typed text is dropped (RN-18). */
   changed(): void;
-  /** The mode of the d20 changed: a new cast, though the typed text stays. */
-  newCast(): void;
 }
 
 /** The choices of a cast before it is sent: the slot, the targets or darts, the damage type, the ability, the
@@ -309,7 +307,6 @@ export class CastChoices {
     this.reach = new CastDistances(s, {
       kind: () => this.kind(),
       aimed: (id) => this.aimed().includes(id),
-      changed: () => this.hooks.newCast(),
     });
     this.far = this.reach.far;
     this.distanceRows = this.reach.rows;

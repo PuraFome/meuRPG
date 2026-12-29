@@ -9,7 +9,7 @@ import {
   PendingDamageStatus,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { AttackStage } from '../../../../core/combat/attack-flow';
-import { type DistanceList, followDistances } from '../../../../core/combat/live-distances';
+import type { DistanceList } from '../../../../core/combat/live-distances';
 import type { ExtraPick } from '../../../../core/combat/damage-parts';
 import { SecondChoice, secondWords } from '../../../../core/combat/second-creature';
 import { asksLucky } from '../../../../core/held-rolls/held-roll-offer';
@@ -30,7 +30,7 @@ function initialStage(data: AttackSheetData): AttackStage {
 
 /**
  * The attack as the fight has it now: the options' own list, so a target out of it is gone. A legendary attack's creature
- * is not the one those options are of, so its list keeps what it opened with and follows who is beside whom.
+ * is not the one those options are of, so its sheet reads that creature's own.
  */
 function followAttack(
   stage: Signal<AttackStage>,
@@ -38,13 +38,10 @@ function followAttack(
   data: AttackSheetData,
 ): Signal<LiveAttack> {
   const copy: DistanceList = { targets: data.targets, distances: data.distances ?? [] };
-  if (data.legendary) {
-    const { live } = followLegendary(data);
-    return followDistances(copy, () => (sent() ? undefined : live?.()));
-  }
+  const { live } = followLegendary(data);
   return linkedSignal<{ now: LiveAttack | null | undefined; open: boolean }, LiveAttack>({
     source: () => ({
-      now: data.live?.(),
+      now: live?.(),
       open: !sent() && (stage() === 'target' || stage() === 'roll'),
     }),
     computation: ({ now, open }, previous) => (open && now ? now : (previous?.value ?? copy)),

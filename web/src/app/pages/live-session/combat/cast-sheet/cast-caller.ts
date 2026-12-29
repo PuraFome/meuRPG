@@ -7,7 +7,7 @@ import {
   type RayDie,
 } from '../../../../core/combat/combat-client-types';
 import { CastBefore, CastHeld } from '../../../../core/combat/cast-wait';
-import { ActionKey, answerLost, newKey } from '../../../../core/connect/idempotency';
+import { ActionKey, answerLost } from '../../../../core/connect/idempotency';
 import { HeldRollAsked } from '../../../../core/held-rolls/held-roll-offer';
 import { combatSubject, RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import { releaseRefusal } from '../../../../core/combat/release-text';
@@ -31,10 +31,8 @@ import type { Square } from '../../../../core/combat/combat-grid';
 
 /** The request that casts the spell, and what the sheet does with its answer. Plain class the cast sheet builds. */
 export class CastCaller {
-  /** Made again when the choice changes: a new cast, not a retry. */
-  private castKey = newKey();
-  /** The faces of several rays are part of the request: other faces are another cast, the same ones a retry. */
-  private readonly rayKey = new ActionKey();
+  /** The key follows the whole request: the same one again is a retry, any other is another cast. */
+  private readonly keys = new ActionKey();
   private readonly before = new CastBefore();
 
   constructor(
@@ -64,12 +62,6 @@ export class CastCaller {
       readonly held: (reply: Encounter, before: Encounter) => void;
     },
   ) {}
-
-  /** A new slot, target or dart is a new cast, not a retry. */
-  newCast(): void {
-    this.s.sent.set(false);
-    this.castKey = newKey();
-  }
 
   /** "Conjurar X" (a spell with no attack roll). A list that may hit nobody, with nobody ticked, asks in place first. */
   castNow(): Promise<void> {
@@ -112,24 +104,8 @@ export class CastCaller {
       async () => {
         const slot = this.area.slotRef();
         const flow = this.area.flow;
-        const area = flow ? flow.choice() : null;
         const roll = die ?? (this.choices.kind() === 'pool' ? { inApp: true as const } : null);
         const sculpted = this.choices.sculptedIds();
-        const picked = this.s.picked();
-        // A placed area's key follows its request: the same slot, place and roll again is a retry of it.
-        const key = flow
-          ? this.area.key.keyFor([
-              slot,
-              area,
-              flow.wall(),
-              roll,
-              this.choices.damageType(),
-              sculpted,
-              this.s.tablePicks(),
-            ])
-          : die && 'rays' in die
-            ? this.rayKey.keyFor([this.castKey, die, picked, this.s.reason()])
-            : this.castKey;
         const spend = this.host.md.fav.spend();
         const destination = this.s.teleportFt > 0 ? this.s.destination() : null;
         const rows = this.choices.distanceRows();
@@ -149,6 +125,19 @@ export class CastCaller {
             picked: targets.reduce((n, t) => n + (t.darts || 1), 0),
             beyondFt: (id) => rows.get(id)?.beyondFt,
           });
+        // A pool is always rolled by someone: the server does it when the app rolls every die.
+        const damageType = this.choices.damageType();
+        const mode = this.choices.kind() === 'attack' && !spend ? this.host.md.sent() : undefined;
+        const meta = metamagicChoices(
+          this.s.chosenMeta(),
+          this.s.picks(),
+          this.choices.beyondIds(),
+        );
+        const extras = {
+          ...this.extras(sculpted, destination, spend),
+          ...(dup ? { duplicateD20Face: dup } : {}),
+        };
+        const key = this.keys.keyFor([slot, targets, roll, damageType, mode, meta, extras]);
         const send = (confirmedRules: MasterRule[] | undefined, sendKey: string) =>
           this.host.api.casts.castSpell(
             data.campaignId,
@@ -157,18 +146,13 @@ export class CastCaller {
             data.spellKey,
             slot,
             targets,
-            // A pool is always rolled by someone: the server does it when the app rolls every die.
             roll,
             sendKey,
             undefined,
-            this.choices.damageType(),
-            this.choices.kind() === 'attack' && !spend ? this.host.md.sent() : undefined,
-            metamagicChoices(this.s.chosenMeta(), this.s.picks(), this.choices.beyondIds()),
-            {
-              ...this.extras(sculpted, destination, spend),
-              ...(dup ? { duplicateD20Face: dup } : {}),
-              confirmedRules,
-            },
+            damageType,
+            mode,
+            meta,
+            { ...extras, confirmedRules },
           );
         this.s.sent.set(true);
         const res = await this.before.send(key, data.state.encounter(), () =>

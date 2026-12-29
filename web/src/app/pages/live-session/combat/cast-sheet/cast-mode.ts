@@ -12,7 +12,7 @@ import {
 } from '../../../../core/combat/roll-mode';
 import type { FavorSpend } from '../../../../core/play/favor-spend';
 import type { RollField } from '../../../../shared/multi-roll/multi-roll';
-import type { CastChoices, CastHooks } from './cast-choices';
+import type { CastChoices } from './cast-choices';
 import type { CastState } from './cast-state';
 import { type RayMode, diceText } from './ray-mode';
 
@@ -122,7 +122,6 @@ export class CastMode {
   constructor(
     private readonly s: CastState,
     private readonly choices: CastChoices,
-    private readonly hooks: CastHooks,
     readonly fav: FavorSpend,
   ) {
     this.approval = s.data.master ? 'free' : 'blocked';
@@ -130,6 +129,5 @@ export class CastMode {
 
   set(mode: RollMode): void {
     this.s.picked.set(mode);
-    this.hooks.newCast();
   }
 }

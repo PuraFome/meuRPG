@@ -26,29 +26,7 @@ function usable(base: DistanceList, now: DistanceList | null | undefined): now i
   return !!now && !(base.distances.length && !now.distances.length);
 }
 
-/** The copy, followed by the live list. A list or a target the live one no longer has keeps what was last read. */
-export function followDistances(
-  copy: DistanceList,
-  live: (() => DistanceList | null | undefined) | undefined,
-): Signal<DistanceList> {
-  return linkedSignal<DistanceList | null | undefined, DistanceList>({
-    source: () => live?.(),
-    computation: (now, previous) => {
-      const base = previous?.value ?? copy;
-      if (!usable(base, now)) {
-        return base;
-      }
-      return {
-        distances: now.distances,
-        targets: base.targets.map(
-          (t) => now.targets.find((x) => x.combatantId === t.combatantId) ?? t,
-        ),
-      };
-    },
-  });
-}
-
-/** As `followDistances`, but the list itself is the live one: a new target appears and one gone leaves. */
+/** The copy, followed by the live list: a new target appears and one gone leaves. */
 export function followList(
   copy: DistanceList,
   live: (() => DistanceList | null | undefined) | undefined,

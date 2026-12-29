@@ -230,12 +230,10 @@ export class CastSheet {
   private readonly pickers = viewChildren(RollPicker);
   private readonly hooks = {
     changed: () => {
-      this.caller.newCast();
       for (const picker of this.pickers()) {
         picker.clear();
       }
     },
-    newCast: () => this.caller.newCast(),
   };
   protected readonly ch = new CastChoices(this.s, this.ar, this.hooks, this.canTypeDamage);
   /** The window of a release went away, or the cast waits for somebody's answer. */
@@ -254,9 +252,8 @@ export class CastSheet {
     byMaster: () => !!this.data.master,
     circumstances: (): FavorCircumstances =>
       circumstancesOfSources(this.md.suggested(), this.md.sources()),
-    changed: () => this.hooks.newCast(),
   });
-  protected readonly md: CastMode = new CastMode(this.s, this.ch, this.hooks, this.fav);
+  protected readonly md: CastMode = new CastMode(this.s, this.ch, this.fav);
   protected readonly rv = new CastRayView(this.s, this.ch, this.md, this.canApp);
   /** The targets' duplicates (Reflexos): the notices, and the d20 typed for a single spell attack. */
   protected readonly dups = new CastDuplicates(this.s, this.ch, () => this.md, this.canApp);

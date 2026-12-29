@@ -22,7 +22,6 @@ import type { CastExtras } from '../../../../core/combat/combat-client-types';
 import type { AreaShape } from '../../../../core/combat/spell-area';
 import { WALL_NEXT, WALL_STEPS, laysWall } from '../../../../core/combat/spell-wall';
 import { wallSummary } from '../../../../core/combat/wall-summary';
-import { ActionKey } from '../../../../core/connect/idempotency';
 import type { CastState } from './cast-state';
 import { coverNoteOf } from './cast-sheet-view';
 
@@ -89,8 +88,6 @@ export class CastArea {
           saveAbility(this.s.details()),
         ),
   );
-  /** One key for the cast of a placed area: its request is the same while the slot, place and roll are. */
-  readonly key = new ActionKey();
   readonly combatants = computed<readonly Combatant[]>(
     () => this.s.data.state.encounter()?.combatants ?? [],
   );

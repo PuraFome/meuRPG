@@ -55,8 +55,6 @@ export class CastDistances {
       readonly kind: () => string;
       /** The cast goes to this target. */
       readonly aimed: (id: string) => boolean;
-      /** A choice the cast rolls with changed under the person. */
-      readonly changed: () => void;
     },
   ) {
     this.far = followList(
@@ -81,7 +79,7 @@ export class CastDistances {
     );
   }
 
-  /** The fight changed a choice under the person: another cast, and a pick whose entry went is forgotten. What is typed
+  /** The fight changed a choice under the person: a pick whose entry went is forgotten. What is typed
    * stays: a roll whose number of d20 changes is drawn by another picker. Once the cast is rolled, nothing changes. */
   private follow(rows: ReadonlyMap<string, DistanceRow>): void {
     if (this.s.done()) {
@@ -98,8 +96,5 @@ export class CastDistances {
         Object.entries(d).filter(([id, value]) => !gone.has(id) || rows.get(id)?.value === value),
       ),
     );
-    if (moved.some(([id]) => this.host.aimed(id))) {
-      this.host.changed();
-    }
   }
 }
