@@ -260,7 +260,7 @@ export class UseFeatureSheet {
   protected readonly missing = computed(() => {
     const o = this.current();
     if (!o) {
-      return 'Esta característica não pode mais ser usada.';
+      return this.reading() ? '' : 'Esta característica não pode mais ser usada.';
     }
     if (!o.enabled && !(this.data.master && o.masterMayOverride)) {
       return `${reasonText(o.reason, this.data.master).replace(/\.$/, '')}.`;
