@@ -96,6 +96,7 @@
         <p class="dmg__effect">{{ it.noTakeOut }}</p>
       }
     } @else if (it.rolled) {
+      @let heldId = it.applyHeld ? 'held-' + it.p.id : null;
       <ng-container [ngTemplateOutlet]="figureLine" [ngTemplateOutletContext]="{ $implicit: it.figure }" />
       <div class="dmg__line">
         <span class="dmg__formula">{{ it.line }}</span>
@@ -140,11 +141,7 @@
             (keydown.enter)="otherValue() !== null && apply(it.p, otherValue()!)"
           />
           <mat-hint>
-            @if (otherValue() === null) {
-              Digite um número de 0 a 9.999.
-            } @else {
-              O dado deu {{ it.total }}. Por exemplo, metade por resistência.
-            }
+            {{ otherValue() === null ? 'Digite um número de 0 a 9.999.' : 'O dado deu ' + it.total + '. Por exemplo, metade por resistência.' }}
           </mat-hint>
         </mat-form-field>
       }
@@ -172,7 +169,7 @@
             class="dmg__apply"
             [disabled]="busy() || otherValue() === null || !!it.applyHeld"
             disabledInteractive
-            [attr.aria-describedby]="it.describedBy"
+            [attr.aria-describedby]="heldId"
             (click)="otherValue() !== null && apply(it.p, otherValue()!)"
           >
             Aplicar {{ otherValue() ?? '' }} de dano
@@ -181,14 +178,16 @@
         </div>
       } @else {
         <div class="dmg__buttons">
-          <button matButton="outlined" type="button" class="dmg__apply" [disabled]="busy() || !!it.applyHeld" disabledInteractive [attr.aria-describedby]="it.describedBy" (click)="apply(it.p)">
+          <button matButton="outlined" type="button" class="dmg__apply" [disabled]="busy() || !!it.applyHeld" disabledInteractive [attr.aria-describedby]="heldId" (click)="apply(it.p)">
             Aplicar {{ it.total }} de dano
           </button>
           <button matButton="outlined" type="button" class="dmg__skip" (click)="askDiscard(it.p.id)">Não aplicar</button>
         </div>
         <button #otherLink matButton type="button" class="dmg__other" [attr.data-pending]="it.p.id" (click)="askOther(it.p)">Aplicar outro valor</button>
       }
-      <p class="dmg__why" [id]="'held-' + it.p.id" [hidden]="!it.applyHeld"><mat-icon aria-hidden="true">block</mat-icon>{{ it.applyHeld }}</p>
+      @if (it.applyHeld) {
+        <p class="dmg__why" [id]="heldId"><mat-icon aria-hidden="true">block</mat-icon>{{ it.applyHeld }}</p>
+      }
     } @else if (it.held) {
       <!-- A window waits for an answer (Escudo, Contramágica, the "Sem reação" check): the damage is not rolled yet. -->
       <ng-container [ngTemplateOutlet]="figureLine" [ngTemplateOutletContext]="{ $implicit: it.figure }" />

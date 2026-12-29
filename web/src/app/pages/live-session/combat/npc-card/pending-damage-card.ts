@@ -115,12 +115,6 @@ function heldText(p: PendingDamage, e: Encounter, target: Combatant | undefined)
   return `Espere a reação ${article(target?.label ?? '') === 'a' ? 'da' : 'do'} ${target?.label ?? 'alvo'}.`;
 }
 
-/** Why "Aplicar" of a rolled damage is off, and the id of the line that says it. */
-function applyHeldOf(p: PendingDamage, e: Encounter) {
-  const why = p.status === PendingDamageStatus.ROLLED ? applyHeldReason(e, p) : '';
-  return { applyHeld: why, describedBy: why ? `held-${p.id}` : null };
-}
-
 /** What the roll form of a damage shows: its dice, the sum a typed roll may be and the critical's line (RN-24). With the
  * dice a feature adds to a critical hit, the dice and the sum count them, as the server does. */
 function rollForm(p: PendingDamage) {
@@ -359,7 +353,7 @@ export function pendingCard(
     rolled,
     awaiting: p.status === PendingDamageStatus.AWAITING_REACTION,
     held: heldText(p, e, target),
-    ...applyHeldOf(p, e),
+    applyHeld: rolled ? applyHeldReason(e, p) : '',
     ...sourcesOf(p, e, all, target),
     attacker: attacker?.label ?? '',
     target: target?.label ?? '',
