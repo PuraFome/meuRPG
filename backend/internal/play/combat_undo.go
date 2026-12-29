@@ -438,8 +438,9 @@ func chainAction(c chainEvent) chainVerdict {
 	return chainTake
 }
 
-// lateUndoable says an addition or an initiative is one the undo can take back: the entry of a player's character into a
-// running fight, and a roll made in one (#1625). Any other event of the kinds passes as it is.
+// lateUndoable says an addition, an initiative or a use of a consumable is one the undo can take back: the entry of a
+// player's character into a running fight, a roll made in one (#1625) and a use in a running combat. Any other event of
+// the kinds passes as it is.
 func lateUndoable(c chainEvent) bool {
 	if c.row.Kind == eventConsumableUsed { // one in a combat in setup keeps no hit points, and closes the chain
 		ev, ok := c.payload()

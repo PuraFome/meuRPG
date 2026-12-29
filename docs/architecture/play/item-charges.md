@@ -133,6 +133,7 @@ In a combat (`consumables_combat.go`) the use follows the combat's rules, with t
   Its event is one flat payload (`consumableCombatEvent`): the fields of the combat's other events (the economy before, the heal's hit points and death saves, the effect and what it replaced, `holds`) over the line's `consumable.Used`, with the entry's place and attunement on the sheet.
   `RestoreConsumable` puts the unit back on the sheet it came from, the giver's also for a gift, in the undo's transaction.
   An entry that is on the sheet again, with the same id and key, is not added twice, and another item that took the id keeps it: the unit gets a new one.
+  It comes back attuned as it was, or not attuned when three other items are attuned (`rules.MaxAttunements`), and a use whose character was deleted puts nothing on a sheet.
   The rest goes back as a feature's use does (`featureUsed`).
   The undo is refused when hit points the use changed, or the user or the receiver, were corrected since.
   A use outside a combat or in a combat in setup keeps none of this and closes the chain.
@@ -158,7 +159,7 @@ Any other consumable, and a potion that is only text, only spends the unit, and 
 The same holds for an NPC's own potion: an NPC has no hit points and no effects outside a combat, so the use is spent and logged as text, the master tells what it did, and an NPC is never refused as down.
 `consumable_used` is written with the key of the call, so a retry returns the first answer and spends nothing again.
 Two calls with different keys on one entry give one use: the second finds no entry and is refused with `ITEM_GONE`.
-`consumable_used` is not an undoable kind, so it closes the undo chain ([Undo](undo.md)).
+Outside a combat, `consumable_used` has no undo and closes the undo chain ([Undo](undo.md)).
 The sheet's `effect_pt` says what a potion does ("Cura 2d4 + 2"), and `spell_key` and `spell_name_pt` hold the spell of a scroll that casts its spell and are empty for every other item.
 
 ## Privacy

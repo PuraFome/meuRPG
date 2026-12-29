@@ -12,6 +12,7 @@ import (
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/characters/charactersdb"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/uid"
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
 // RemoveConsumable uses up one unit of a consumable: it takes the entry (one entry of the sheet's magic items is one
@@ -37,7 +38,8 @@ func (s *Service) RemoveConsumable(ctx context.Context, tx pgx.Tx, campaignID, c
 
 // RestoreConsumable puts back a unit RemoveConsumable took, for the undo of its use: the entry (its id, key and
 // attunement) at its place, or at the end of a sheet that is shorter now. An entry that is on the sheet again, under the
-// same id and key, is not added twice; another item that took the id keeps it, and the unit gets a new one. It locks the
+// same id and key, is not added twice; another item that took the id keeps it, and the unit gets a new one. An attuned
+// unit comes back not attuned when the character is attuned to as many other items as it may be. It locks the
 // character's row in the caller's transaction.
 func (s *Service) RestoreConsumable(ctx context.Context, tx pgx.Tx, campaignID, characterID string, entry *charactersv1.SheetMagicItem, at int) error {
 	q := s.queries.WithTx(tx)
@@ -57,12 +59,25 @@ func (s *Service) RestoreConsumable(ctx context.Context, tx pgx.Tx, campaignID, 
 	if full == nil || taken >= 0 && full.GetMagicItems()[taken].GetKey() == entry.GetKey() {
 		return nil
 	}
+	attuned := entry.GetAttuned()
+	if attuned {
+		content, err := s.contentFor(ctx, tx, campaignID)
+		if err != nil {
+			return wrap("read rules content", err)
+		}
+		build, err := s.withInfusions(ctx, q, row.ID, buildOf(full))
+		if err != nil {
+			return err
+		}
+		attuned = rules.AttunedCount(build, content) < rules.MaxAttunements
+	}
 	next := proto.CloneOf(full)
 	next.MagicItems = slices.Insert(next.MagicItems, min(at, len(next.MagicItems)), entry)
 	if taken >= 0 {
 		entry.Id = ""
 		keepMagicItems(full, next)
 	}
+	entry.Attuned = attuned
 	return s.writeMagicItems(ctx, q, campaignID, row, next)
 }
 

@@ -180,14 +180,7 @@ func (s *Service) finishConsumable(ctx context.Context, tx pgx.Tx, q *playdb.Que
 			return err
 		}
 		ended, _ := withEndedEffects(fight.c, held, 0).(actionEvent) // an actionEvent in, an actionEvent out
-		body, err := fight.c.fitBudget(ctx, ev.kind, ended)
-		if err != nil {
-			return err
-		}
-		if back, err = readEvent(body); err != nil {
-			return err
-		}
-		payload = consumableCombatEvent{back, consumableLine{run.ev}}
+		payload = consumableCombatEvent{ended, consumableLine{run.ev}}
 	}
 	if err := s.appendKeyedEvent(ctx, q, ev, payload); err != nil {
 		return err
@@ -391,16 +384,19 @@ func (s *Service) consumableRetry(ctx context.Context, tx pgx.Tx, h *hints, done
 }
 
 // takeBackConsumable takes back a use in a running combat: the unit goes back to the sheet it came from (the event's
-// character, the giver's also for a gift), whose owner is told, and the rest goes back as a feature's use does.
+// character, the giver's also for a gift), whose owner is told, and the rest goes back as a feature's use does. A deleted
+// character has no sheet to take it.
 func (s *Service) takeBackConsumable(ctx context.Context, c *combatTx, last playdb.ListRecentSessionEventsRow, ev actionEvent) ([]*playv1.CharacterVitals, error) {
 	var use consumableUsedEvent
 	if err := json.Unmarshal(last.Payload, &use); err != nil {
 		return nil, fmt.Errorf("read the use of the consumable: %w", err)
 	}
-	entry := &charactersv1.SheetMagicItem{Id: use.Entry, Key: use.Item, Attuned: use.Attuned}
-	if err := s.vitals.RestoreConsumable(ctx, c.tx, c.session.CampaignID, *last.CharacterID, entry, use.Place); err != nil {
-		return nil, err
+	if last.CharacterID != nil {
+		entry := &charactersv1.SheetMagicItem{Id: use.Entry, Key: use.Item, Attuned: use.Attuned}
+		if err := s.vitals.RestoreConsumable(ctx, c.tx, c.session.CampaignID, *last.CharacterID, entry, use.Place); err != nil {
+			return nil, err
+		}
+		s.tellVitalsAfter(c.hints, c.session.CampaignID, *last.CharacterID)
 	}
-	s.tellVitalsAfter(c.hints, c.session.CampaignID, *last.CharacterID)
 	return s.takeBack(ctx, c, last.Kind, ev)
 }
