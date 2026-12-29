@@ -584,6 +584,40 @@ describe('TrapDamages: a damage that waits for a window of the combat', () => {
     expect(applyDamage).toHaveBeenCalledTimes(2);
   });
 
+  it('is held by a window another combatant answers, as a damage with no cast is', () => {
+    const start = encounter({
+      id: 'enc',
+      revision: 1,
+      combatants: [concentrator],
+      reactionWindows: [
+        reactionWindow({
+          id: 'w1',
+          kind: ReactionKind.CONCENTRATION_SAVE,
+          reactorId: 'o',
+          reactorLabel: 'Brisa',
+          reactorIsPlayer: true,
+        }),
+      ],
+    });
+    const { el, apply } = setup([hit('d1', 'veneno')], start);
+    expect(el.querySelector('#held-d1')?.textContent).toContain(
+      'Espere o teste de concentração de Brisa.',
+    );
+    expect(apply().getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('stays off when the window closes while the amount is empty', () => {
+    const { fixture, el, combat, apply } = setup([hit('d1', 'veneno')], fight(1, true));
+    const input = el.querySelector<HTMLInputElement>('.td__input')!;
+    input.value = '';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    combat.apply(fight(2, false));
+    fixture.detectChanges();
+    expect(el.querySelector('#held-d1')).toBeNull();
+    expect(apply().getAttribute('aria-disabled')).toBe('true');
+  });
+
   it('has no such line outside a fight', () => {
     const { el, apply } = setup([hit('d1', 'veneno', '')], fight(1, true));
     expect(el.textContent).not.toContain('Espere');
