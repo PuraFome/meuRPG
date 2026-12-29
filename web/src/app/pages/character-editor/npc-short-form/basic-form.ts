@@ -105,20 +105,16 @@ export function distanceFeet(text: string): number {
   return metersToFeet(readDecimal(text));
 }
 
-/** A distance as the speed is: at most 600 ft (180 m), in 1,5 m steps; empty is none. */
-function distanceError(text: string): ValidationErrors | null {
-  const meters = readDecimal(text);
-  const ft = metersToFeet(meters);
-  if (Number.isNaN(ft) || ft > MAX_RANGE_FT) return { range: true };
-  return Math.round(meters * 10) % (WALK_STEP_METERS * 10) === 0 ? null : { step: true };
-}
-
-/** The step error is for a distance the master types: the one the sheet came with stands, and saves the same feet
- * (a table creature's 33 ft reads "9,9"). */
+/** A distance as the speed is: at most 600 ft (180 m), in 1,5 m steps; empty is none. The step error is for a distance
+ * the master types: the one the sheet came with stands, and saves the same feet (a table creature's 33 ft reads "9,9"). */
 function rangeValidator(stored: string): ValidatorFn {
   return (control) => {
     const text = String(control.value ?? '');
-    return text === stored ? null : distanceError(text);
+    if (text === stored) return null;
+    const meters = readDecimal(text);
+    const ft = metersToFeet(meters);
+    if (Number.isNaN(ft) || ft > MAX_RANGE_FT) return { range: true };
+    return Math.round(meters * 10) % (WALK_STEP_METERS * 10) === 0 ? null : { step: true };
   };
 }
 
