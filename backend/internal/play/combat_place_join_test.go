@@ -89,7 +89,8 @@ func TestJoinARunningFightTheTokenWinsAndAPlayerStaysOff(t *testing.T) {
 	}
 }
 
-// A map with no room leaves the creature without a square: it has no targets and its attacks are off.
+// A map with no room leaves the creature without a square: it has no target in any list and
+// its attacks are off.
 func TestJoinARunningFightAFullMapLeavesNoSquareAndNoTargets(t *testing.T) {
 	t.Parallel()
 	a := newArmed(t)
@@ -100,32 +101,46 @@ func TestJoinARunningFightAFullMapLeavesNoSquareAndNoTargets(t *testing.T) {
 		at:      map[string][2]int32{"Toren": {0, 0}, "Goblin": {1, 0}, "Pensantus": {2, 0}, "Brisa": {3, 0}},
 	})
 	a.execSQL(t, `UPDATE encounters SET grid_columns = 4, grid_rows = 1 WHERE id = $1`, e.GetId())
+	druid := a.master.npcCaster(t, a.campaignID, "Druida")
 	before := a.get(t, a.master)
-	a.h.roller.queue(19)
+	a.h.roller.queue(19, 18, 17)
 	a.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) { r.Count = 1 })
+	a.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) { r.CreatureKey, r.Count = "monster:mummy", 1 })
+	a.mustJoinLate(t, e, druid)
 	added := newcomers(before, a.get(t, a.master))
-	if len(added) != 1 || added[0].GetPlaced() {
-		t.Fatalf("came in = %v, want one without a square", added)
+	if len(added) != 3 || slices.ContainsFunc(added, (*playv1.Combatant).GetPlaced) {
+		t.Fatalf("came in = %v, want three without a square", added)
 	}
-	for range 8 {
-		if a.get(t, a.master).GetCurrentCombatantId() == added[0].GetId() {
-			break
+	var attacks, actions, spells int
+	for _, c := range added {
+		a.passTo(t, e, c.GetLabel())
+		res := a.mustOptions(t, a.master, e, c.GetLabel())
+		for _, o := range res.GetOptions().GetAttacks() {
+			attacks++
+			if o.GetEnabled() || o.GetReason().GetCode() != rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_NO_VALID_TARGET {
+				t.Errorf("%s, attack %s: enabled %v, reason %v; want off with NO_VALID_TARGET", c.GetLabel(), o.GetAttack().GetKey(), o.GetEnabled(), o.GetReason())
+			}
 		}
-		a.pass(t)
-	}
-	res := a.mustOptions(t, a.master, e, added[0].GetLabel())
-	if len(res.GetOptions().GetAttacks()) == 0 {
-		t.Fatal("no attacks to check")
-	}
-	for _, o := range res.GetOptions().GetAttacks() {
-		if o.GetEnabled() || o.GetReason().GetCode() != rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_NO_VALID_TARGET {
-			t.Errorf("attack %s: enabled %v, reason %v; want off with NO_VALID_TARGET", o.GetAttack().GetKey(), o.GetEnabled(), o.GetReason())
+		for _, l := range res.GetAttackTargets() {
+			if len(l.GetTargets()) != 0 {
+				t.Errorf("%s, targets of %s = %v, want none", c.GetLabel(), l.GetAttackKey(), l.GetTargets())
+			}
+		}
+		for _, l := range res.GetCreatureActionTargets() {
+			actions++
+			if len(l.GetTargets()) != 0 {
+				t.Errorf("%s, targets of the action %s = %v, want none", c.GetLabel(), l.GetActionKey(), l.GetTargets())
+			}
+		}
+		for _, l := range res.GetSpellTargets() {
+			spells++
+			if len(l.GetTargets()) != 0 {
+				t.Errorf("%s, targets of %s = %v, want none", c.GetLabel(), l.GetSpellKey(), l.GetTargets())
+			}
 		}
 	}
-	for _, at := range res.GetAttackTargets() {
-		if len(at.GetTargets()) != 0 {
-			t.Errorf("targets of %s = %v, want none", at.GetAttackKey(), at.GetTargets())
-		}
+	if attacks == 0 || actions == 0 || spells == 0 {
+		t.Fatalf("checked %d attacks, %d actions and %d spells, want some of each", attacks, actions, spells)
 	}
 }
 
