@@ -3,6 +3,7 @@ import { test } from './diagnostics';
 
 import { combatRPC, startEncounterRPC } from './combat-support';
 import { openSessionPage } from './live-session-support';
+import { waitForEncounterRevision } from './revision-support';
 import { openActionTab, viaTargetList } from './support';
 import { turnTable } from './turn-table-support';
 
@@ -20,7 +21,8 @@ test('a ficha de ataque do combate que acabou não cobre a iniciativa do próxim
     await expect(sheet.locator('label', { hasText: 'Goblin 1' })).toBeVisible();
 
     await combatRPC(m, 'EndEncounter', { campaignId, encounterId: encounter.id });
-    await startEncounterRPC(m, table, [{ characterId: table.goblinId, count: 1, hidden: false }], 'Outra emboscada');
+    const next = await startEncounterRPC(m, table, [{ characterId: table.goblinId, count: 1, hidden: false }], 'Outra emboscada');
+    await waitForEncounterRevision(p, next, 'the next fight');
 
     await expect(p.getByRole('heading', { name: 'Role a iniciativa' })).toBeVisible();
     await expect(p.getByRole('dialog')).toHaveCount(0);
