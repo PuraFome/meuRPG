@@ -86,7 +86,7 @@ func TestTrimUndoHelpers(t *testing.T) {
 		want []string // nil: worked out as the shortest prefix of what the event has that fits
 	}{
 		{"under the budget", withHelpers(2, 1, 1, 1, 1, 1), []string{}},
-		{"every list over the budget alone", withHelpers(ids, ids, ids, refs, marks, ids), order},
+		{"every list over the budget alone", withHelpers(ids, ids, ids, refs, marks, ids), order[:len(order)-1]}, // it has no area's catches
 		{"the line lists are enough", withHelpers(ids/3, ids/3, ids/3, 2, 1, 1), nil},
 		{"only the last helper", withHelpers(0, 0, 0, 0, 0, ids), []string{"closed_windows"}},
 		{"the lists that put rows back", withHelpers(0, 0, 0, refs, marks, ids), []string{"follow_ups", "marks_before", "ended_concentrations", "closed_windows"}},
