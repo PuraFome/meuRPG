@@ -164,6 +164,7 @@ So is the master's "Sem reação" of "Sempre" on a hit, where no action is held.
 The first "Desfazer" opens the question again: the window waits from that moment, and, for a Shield, a Parry or the check on a hit, the hit it held waits for it with its effect taken back.
 A pass has no log line of its own: the undo of a Shield or Parry pass, or of the check on a hit, is offered on the attack's line, of a Hellish Rebuke pass on the master's newest line (`ListCombatLog`).
 The second takes back what came before it, the attack or the damage.
+After the check on a spell's hit there is no second when the cast waited for a check of its own: that one closes the chain.
 The server's own pass of a question nobody answered in time ([The automatic pass](reactions.md#the-automatic-pass)) is a step like the master's.
 A window that closes with no answer, because its reactor can no longer react or its trigger is gone, is no step.
 A Shield or Parry asked by the replay of a held attack (after Protection) is passed and undone like any other.

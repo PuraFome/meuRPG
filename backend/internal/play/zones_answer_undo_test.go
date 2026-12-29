@@ -420,6 +420,9 @@ func TestACounterspellThatFailsLetsTheTeleportFireTheTrap(t *testing.T) {
 			t.Errorf("%d %s events, want %d", n, kind, want)
 		}
 	}
+	if n := c.countOf(t, `SELECT count(DISTINCT actor_user_id) FROM session_events WHERE kind IN ($1, $2)`, eventSpellCast, eventTrapTriggered); n != 1 {
+		t.Errorf("%d users are the authors of the cast and its firing, want the player alone, not the master who answered", n)
+	}
 	if got := c.log(t, c.master, e).GetUndoableEventId(); got != "" {
 		t.Errorf("the log offers %q after a used Counterspell, want nothing", got)
 	}

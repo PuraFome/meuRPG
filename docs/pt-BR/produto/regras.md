@@ -261,6 +261,7 @@ O mestre também pode corrigir à mão, a qualquer momento da sessão, PV, PV te
   "Deixar passar" no Escudo Arcano, no Aparar ou na Repreensão Infernal, e o "Sem reação" do mestre num acerto, é um passo próprio, respondido pelo jogador ou pelo mestre por ele: o primeiro "Desfazer" abre a pergunta de novo, e o segundo desfaz o ataque ou o dano que veio antes.
   Quando deixar passar faz seguir uma ação que esperava a resposta (uma magia, um ataque, um teste ou uma rolagem de dano), e numa queda ou numa desmontagem, não há o que desfazer.
   O "Sem reação" do mestre na rolagem de um ataque é a exceção: o "Desfazer" volta o ataque que ele deixou seguir.
+  Com "Sempre", uma magia cuja conjuração esperou o "Sem reação" do mestre não volta: depois da pergunta sobre o acerto dela, só o primeiro "Desfazer" é oferecido.
   Uma Repreensão Infernal usada se desfaz em dois passos quando o teste de resistência do agressor é do mestre: o primeiro "Desfazer" tira o fogo e o teste espera de novo; o segundo devolve o que a conjuração gastou e a reação, e a pergunta volta ao começo.
   Quando o app rola o teste na hora, um "Desfazer" só volta tudo.
   Depois de usar Contramágica ou Palavras de Interrupção, o "Desfazer" não oferece nada anterior.

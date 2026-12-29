@@ -122,11 +122,13 @@ func (*ambientDoneError) Error() string { return "the held action was replayed" 
 // writeAmbient is write inside an open transaction (see ambient).
 func (s *Service) writeAmbient(ctx context.Context, a *ambient, w combatWrite, do func(c *combatTx) (any, error)) (combatResult, error) {
 	c := a.c
-	kind, stamped, characterID := c.kind, c.stamped, c.characterID
+	kind, stamped, characterID, actor := c.kind, c.stamped, c.characterID, c.actorUserID
 	warn, own, caught, from := c.warn, c.conditionsBefore, c.caught, c.from // the replayed action has these of its own
 	defer func() {
-		c.kind, c.stamped, c.characterID, c.warn, c.conditionsBefore, c.caught, c.from = kind, stamped, characterID, warn, own, caught, from
+		c.kind, c.stamped, c.characterID, c.actorUserID = kind, stamped, characterID, actor
+		c.warn, c.conditionsBefore, c.caught, c.from = warn, own, caught, from
 	}()
+	c.actorUserID = w.m.UserID // every event of the replay is by who asked for the action, not by who answered
 	c.kind, c.characterID, c.warn, c.conditionsBefore, c.caught = w.kind, nil, rulewarn.Collector{}, conditionsBefore{}, nil
 	before := c.endedMark() // what the answers of the windows ended stays with the answer's event
 	c.from = before

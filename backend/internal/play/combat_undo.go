@@ -96,27 +96,6 @@ func markUndone(undone map[string]bool, payload []byte) {
 	}
 }
 
-// notUndone is the list, newest first, without the events an undo took back. The undos' own events stay: each one is where a
-// change ends, as any event with a key is.
-func notUndone(recent []playdb.ListRecentSessionEventsRow) []playdb.ListRecentSessionEventsRow {
-	undone := map[string]bool{}
-	return slices.DeleteFunc(slices.Clone(recent), func(e playdb.ListRecentSessionEventsRow) bool {
-		if e.Kind == eventActionUndone { // newer than all it took back
-			markUndone(undone, e.Payload)
-		}
-		return undone[e.ID]
-	})
-}
-
-// standingEvents are the session's latest events that no undo took back, newest first.
-func standingEvents(ctx context.Context, q *playdb.Queries, sessionID string) ([]playdb.ListRecentSessionEventsRow, error) {
-	recent, err := q.ListRecentSessionEvents(ctx, playdb.ListRecentSessionEventsParams{GameSessionID: sessionID, Limit: recentEvents})
-	if err != nil {
-		return nil, fmt.Errorf("read the latest events: %w", err)
-	}
-	return notUndone(recent), nil
-}
-
 // chainVerdict is what one rule of the walk says of the event it looks at.
 type chainVerdict int
 
