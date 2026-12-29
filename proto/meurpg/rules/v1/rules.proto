@@ -2688,8 +2688,8 @@ enum DisabledReasonCode {
 }
 
 // BonusAttackRule is the rule that makes an attack a bonus action attack right
-// now (SRD 5.1: Two-Weapon Fighting, Martial Arts, Flurry of Blows). All of them
-// follow the Attack action.
+// now (SRD 5.1: Two-Weapon Fighting, Martial Arts, Flurry of Blows, Frenzy, a creature's
+// trait). The first three follow the Attack action.
 enum BonusAttackRule {
   // The attack is not a bonus action attack now: it is made with the Attack
   // action.
@@ -2709,6 +2709,10 @@ enum BonusAttackRule {
   // the one the frenzied rage began in (SRD 5.1, Barbarian, Path of the Berserker). It needs
   // no Attack action before it, and keeps the ability modifier in its damage.
   BONUS_ATTACK_RULE_FRENZY = 4;
+  // An attack a trait of the stat block gives (SRD 5.1: Rampage, Pounce, Trampling Charge): a
+  // bonus action once no attack of the action is left, whatever took the action. It keeps the
+  // ability modifier in its damage, and the server does not check the trait's condition.
+  BONUS_ATTACK_RULE_TRAIT = 5;
 }
 
 // AttackOption is an attack the character can make.

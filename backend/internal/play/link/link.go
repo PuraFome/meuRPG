@@ -549,6 +549,8 @@ type Attack struct {
 	CantripAdds  *rules.CantripAdds `json:",omitempty"`
 	// Added is rules.Attack.Added: a table creature's own attack, which takes the whole action.
 	Added bool `json:",omitempty"`
+	// BonusTrait is rules.Attack.BonusTrait: a trait of the stat block gives the line to the bonus action too.
+	BonusTrait bool `json:",omitempty"`
 }
 
 // WholeAction says the line takes the whole action, as rules.Attack.WholeAction does.

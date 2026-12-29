@@ -133,7 +133,8 @@ When the action's attacks are all made, a weapon attack goes on as a bonus actio
 - after the Attack action with a light melee weapon, a different light melee weapon (Two-Weapon Fighting; the character must carry two light melee weapons, because the app does not track hands: `BonusAttackTurn.NoSecondLight`; the damage leaves out the ability modifier unless negative or the character has the style);
 - after the Attack action with an unarmed strike or a monk weapon, one unarmed strike (Martial Arts, full modifier);
 - after Flurry of Blows, its two unarmed strikes (`bonus_attacks_left`);
-- for a frenzied rage, a melee weapon attack (see [States](#states)).
+- for a frenzied rage, a melee weapon attack (see [States](#states));
+- for a line a trait of the stat block gives (`Attack.BonusTrait`), that line, whatever took the action (see [the actions of a stat block](../rules-creatures-items.md#the-actions-of-a-stat-block)).
 
 The bonus action attack spends the bonus action (`BONUS_ACTION_USED` when spent), never an attack of the Attack action, and the undo gives it back.
 The server picks the rule from the state of the turn, so the request has no flag; `GetTurnOptions` shows the same choice beforehand and the app lists the attack with the "Ação bônus" tag and a line saying which rule makes it one.

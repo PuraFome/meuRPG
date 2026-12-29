@@ -2147,8 +2147,8 @@ func (DisabledReasonCode) EnumDescriptor() ([]byte, []int) {
 }
 
 // BonusAttackRule is the rule that makes an attack a bonus action attack right
-// now (SRD 5.1: Two-Weapon Fighting, Martial Arts, Flurry of Blows). All of them
-// follow the Attack action.
+// now (SRD 5.1: Two-Weapon Fighting, Martial Arts, Flurry of Blows, Frenzy, a creature's
+// trait). The first three follow the Attack action.
 type BonusAttackRule int32
 
 const (
@@ -2170,6 +2170,10 @@ const (
 	// the one the frenzied rage began in (SRD 5.1, Barbarian, Path of the Berserker). It needs
 	// no Attack action before it, and keeps the ability modifier in its damage.
 	BonusAttackRule_BONUS_ATTACK_RULE_FRENZY BonusAttackRule = 4
+	// An attack a trait of the stat block gives (SRD 5.1: Rampage, Pounce, Trampling Charge): a
+	// bonus action once no attack of the action is left, whatever took the action. It keeps the
+	// ability modifier in its damage, and the server does not check the trait's condition.
+	BonusAttackRule_BONUS_ATTACK_RULE_TRAIT BonusAttackRule = 5
 )
 
 // Enum value maps for BonusAttackRule.
@@ -2180,6 +2184,7 @@ var (
 		2: "BONUS_ATTACK_RULE_MARTIAL_ARTS",
 		3: "BONUS_ATTACK_RULE_FLURRY_OF_BLOWS",
 		4: "BONUS_ATTACK_RULE_FRENZY",
+		5: "BONUS_ATTACK_RULE_TRAIT",
 	}
 	BonusAttackRule_value = map[string]int32{
 		"BONUS_ATTACK_RULE_UNSPECIFIED":     0,
@@ -2187,6 +2192,7 @@ var (
 		"BONUS_ATTACK_RULE_MARTIAL_ARTS":    2,
 		"BONUS_ATTACK_RULE_FLURRY_OF_BLOWS": 3,
 		"BONUS_ATTACK_RULE_FRENZY":          4,
+		"BONUS_ATTACK_RULE_TRAIT":           5,
 	}
 )
 
@@ -16609,13 +16615,14 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"!DISABLED_REASON_CODE_COMMAND_DONE\x10t\x120\n" +
 	",DISABLED_REASON_CODE_FAMILIAR_NOT_OWNER_TURN\x10u\x120\n" +
 	",DISABLED_REASON_CODE_FAMILIAR_NO_ATTACK_LEFT\x10v\x12'\n" +
-	"#DISABLED_REASON_CODE_WEAPON_LOADING\x10w*\xbd\x01\n" +
+	"#DISABLED_REASON_CODE_WEAPON_LOADING\x10w*\xda\x01\n" +
 	"\x0fBonusAttackRule\x12!\n" +
 	"\x1dBONUS_ATTACK_RULE_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aBONUS_ATTACK_RULE_OFF_HAND\x10\x01\x12\"\n" +
 	"\x1eBONUS_ATTACK_RULE_MARTIAL_ARTS\x10\x02\x12%\n" +
 	"!BONUS_ATTACK_RULE_FLURRY_OF_BLOWS\x10\x03\x12\x1c\n" +
-	"\x18BONUS_ATTACK_RULE_FRENZY\x10\x04*d\n" +
+	"\x18BONUS_ATTACK_RULE_FRENZY\x10\x04\x12\x1b\n" +
+	"\x17BONUS_ATTACK_RULE_TRAIT\x10\x05*d\n" +
 	"\bUseScope\x12\x19\n" +
 	"\x15USE_SCOPE_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eUSE_SCOPE_TURN\x10\x01\x12\x13\n" +

@@ -142,7 +142,7 @@ export function bonusPartsText(attack: Attack): string {
   return (attack.bonusParts ?? []).map((p) => ` + ${p.amount} ${p.damageTypePt}`).join('');
 }
 
-/** Whether an attack is made with the bonus action now (off hand, Artes Marciais, Rajada de Golpes, Frenesi). */
+/** Whether an attack is made with the bonus action now (off hand, Artes Marciais, Rajada de Golpes, Frenesi, a trait of the stat block). */
 export function isBonusAttack(o: AttackOption): boolean {
   return o.bonusRule !== BonusAttackRule.UNSPECIFIED;
 }
@@ -165,6 +165,8 @@ export function bonusAttackLine(o: AttackOption): string {
       return `Rajada de Golpes: ${flurryLeftText(o.bonusAttacksLeft)}`;
     case BonusAttackRule.FRENZY:
       return 'Frenesi: ataque corpo a corpo como ação bônus';
+    case BonusAttackRule.TRAIT:
+      return 'Característica da criatura: ataque como ação bônus';
     default:
       return '';
   }
@@ -182,6 +184,7 @@ export function bonusSpentText(rule: BonusAttackRule | undefined, left = 1): str
     case BonusAttackRule.OFF_HAND:
     case BonusAttackRule.MARTIAL_ARTS:
     case BonusAttackRule.FRENZY:
+    case BonusAttackRule.TRAIT:
       return 'Sua ação bônus foi usada.';
     default:
       return '';

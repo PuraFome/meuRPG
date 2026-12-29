@@ -277,6 +277,9 @@ describe('the bonus action attacks', () => {
     expect(bonusAttackLine(option({ bonusRule: BonusAttackRule.MARTIAL_ARTS }))).toBe(
       'Golpe desarmado das Artes Marciais',
     );
+    expect(bonusAttackLine(option({ bonusRule: BonusAttackRule.TRAIT }))).toBe(
+      'Característica da criatura: ataque como ação bônus',
+    );
     const flurry = (bonusAttacksLeft: number) =>
       bonusAttackLine(option({ bonusRule: BonusAttackRule.FLURRY_OF_BLOWS, bonusAttacksLeft }));
     expect(flurry(2)).toBe('Rajada de Golpes: 2 golpes restantes');
@@ -293,6 +296,7 @@ describe('the bonus action attacks', () => {
   it('says what the attack spent once it is made', () => {
     expect(bonusSpentText(BonusAttackRule.OFF_HAND)).toBe('Sua ação bônus foi usada.');
     expect(bonusSpentText(BonusAttackRule.MARTIAL_ARTS)).toBe('Sua ação bônus foi usada.');
+    expect(bonusSpentText(BonusAttackRule.TRAIT)).toBe('Sua ação bônus foi usada.');
     expect(bonusSpentText(BonusAttackRule.FLURRY_OF_BLOWS, 2)).toBe(
       'Rajada de Golpes: 1 golpe restante.',
     );

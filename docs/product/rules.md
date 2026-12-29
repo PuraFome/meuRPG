@@ -1414,6 +1414,12 @@ The creature's attacks follow the table's critical rule (RN-24), and Multiattack
 The master's card goes on to the next attack of the routine: the first one with attacks left, so 2 × Garras offers Garras twice.
 An attack the master picks by hand stays until it is rolled.
 A monster has one action, one bonus action and one reaction a turn, as a character; its Multiattack, its legendary actions and the traits of its stat block give the rest.
+Some traits give an attack to the bonus action: Rampage (gnoll, giant hyena: bite), Pounce (lion, panther, tiger, saber-toothed tiger, weretiger in hybrid and tiger form: bite) and Trampling Charge (elephant, mammoth, triceratops: stomp; gorgon, warhorse: hooves).
+While the action or an attack of the Multiattack is free, that attack costs it.
+Once none is left, it costs the bonus action, with no warning.
+With the bonus action used too, the master is warned and a player is refused.
+The app does not check what the trait asks for first (a kill, a prone target): the master judges it.
+A druid in the form of such a creature has the same attack.
 The turn's actions fit one routine of the Multiattack: a step that is no attack (a mummy's Dreadful Glare, a dragon's Frightful Presence) is part of that one action, before, between or after the attacks, as many times as the routine says.
 An attack after the last, a step made once more and a step the app cannot read from the stat block raise the [master's warning](#the-masters-warning).
 An NPC made from a stat block also has the attacks its sheet does not hold: those with a flat damage, those with no damage, and those after the third.

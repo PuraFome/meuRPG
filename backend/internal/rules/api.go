@@ -1179,6 +1179,9 @@ type Attack struct {
 	Key, Name, NamePT string
 	// Added says it is an attack a table creature adds beside its base's: it takes the whole action (WholeAction).
 	Added bool `json:",omitempty"`
+	// BonusTrait says a trait of the stat block lets the creature make this attack as its bonus action once the action
+	// is spent (Rampage, Pounce, Trampling Charge).
+	BonusTrait bool `json:",omitempty"`
 	// Kind is "weapon" or "spell".
 	Kind    string
 	Ability Ability

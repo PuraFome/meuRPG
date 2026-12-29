@@ -47,6 +47,10 @@ An `ActionPlan` has:
 
 Traits, reactions, legendary actions and spellcasting are not planned.
 
+A trait that gives an attack to the bonus action is the exception.
+`rules/creature_bonustrait.go` reads the trait's text and marks the line it names (`Attack.BonusTrait`; `TestTheTraitsThatGiveABonusActionAttackAreFrozen` pins the lines).
+`combat.BonusAttack` gives such a line the rule `BonusTrait` once the action has no attack left.
+
 **Corrections of action-level data.**
 `creature_corrections` take an optional `action` (the action's name in the stat block) beside `creature` and `field`; `action_save_success` is the one field that belongs to an action, not to the creature: it sets what the action's saving throw does on a success (`half`, `none` or `other`) when the snapshot or the text reading gets it wrong. The loader refuses an unknown action, an action with no saving throw, a value that is not one of the three, an action named on a field of the creature, and two corrections of the same field of the same action. The play flow that uses the plan is in [Attacks and damage](play/attacks-and-damage.md#a-creatures-actions-and-riders); the API sends the plan to the master as `CreatureAction` (`rules.v1`), with `kind`, `plan_class`, `save`, `area` and `text`.
 
