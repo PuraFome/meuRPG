@@ -349,8 +349,8 @@ export class ContestSheet {
         this.frame()?.scrollToTop();
       }
     });
-    // After the result the focus goes to its one action.
-    effect(() => this.done()?.nativeElement.focus());
+    // After the result, or when the roll goes with the escape, the focus goes to the one action.
+    effect(() => this.view() && this.done()?.nativeElement.focus());
   }
 
   protected setFree(value: boolean): void {

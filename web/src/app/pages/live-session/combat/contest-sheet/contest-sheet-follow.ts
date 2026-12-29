@@ -25,6 +25,8 @@ export interface ContestChoice {
   readonly error: WritableSignal<string>;
 }
 
+const MANEUVER_GONE = 'O golpe escolhido não pode mais ser usado. Escolha outro.';
+
 export class ContestFollow {
   private readonly sheet = sheetFollow(
     () => this.s.busy(),
@@ -37,9 +39,9 @@ export class ContestFollow {
   readonly offBy = computed(() => (this.reading() ? 'contest-reading' : ''));
   readonly attack = this.sheet.keep(() => this.data.attack?.());
   readonly holderId = this.sheet.keep(() => this.data.holderId?.());
-  /** An escape with nobody holding the character any more: there is nothing to roll against. */
+  /** An escape the server offers no more. A holder the player does not see has no id, and the escape stays. */
   readonly unheld = liveUntilSent(
-    () => this.data.holderId?.() === '',
+    () => this.data.escape?.().length === 0,
     () => !this.sheet.follows(),
   );
   private readonly escapes = this.sheet.keep(() => this.data.escape?.() ?? []);
@@ -79,13 +81,20 @@ export class ContestFollow {
           opened = true;
           this.s.targetId.set(null);
           this.s.rolling.set(false);
-          this.s.error.set(TARGET_GONE);
+          this.say(TARGET_GONE);
         }
       });
     });
   }
 
-  /** A maneuver that can no longer be used goes back to "Só agarrar", and is said. */
+  /** What one read took is said whole: the target and the maneuver may go together. */
+  private say(gone: string): void {
+    this.s.error.update((was) =>
+      was === TARGET_GONE || was === MANEUVER_GONE ? `${was} ${gone}` : gone,
+    );
+  }
+
+  /** A maneuver that can no longer be used goes back to "Só agarrar", among the golpes, and is said. */
   private followManeuver(): void {
     effect(() => {
       const key = this.s.maneuverKey();
@@ -97,7 +106,8 @@ export class ContestFollow {
       }
       untracked(() => {
         this.s.maneuverKey.set('');
-        this.s.error.set('O golpe escolhido não pode mais ser usado. Escolha outro.');
+        this.s.rolling.set(false);
+        this.say(MANEUVER_GONE);
       });
     });
   }
