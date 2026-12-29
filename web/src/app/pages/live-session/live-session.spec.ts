@@ -3,7 +3,7 @@ import type { LiveStream } from '../../core/play/live-stream';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog } from '@angular/material/dialog';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, of } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
@@ -197,6 +197,12 @@ class FakeLiveSessionSource implements LiveSessionSource {
   }
 
   private later: ((e: LiveEventVm) => void) | null = null;
+  private broken: ((err: Error) => void) | null = null;
+
+  /** The open stream fails. */
+  drop(err: Error): void {
+    this.broken?.(err);
+  }
 
   /** Sends one more event on the open stream. */
   push(event: LiveEventVm): void {
@@ -214,6 +220,7 @@ class FakeLiveSessionSource implements LiveSessionSource {
     for (;;) {
       const next = await new Promise<LiveEventVm>((resolve, reject) => {
         this.later = resolve;
+        this.broken = reject;
         signal.addEventListener('abort', () => reject(new Error('aborted')));
       });
       yield next;
@@ -259,6 +266,11 @@ describe('LiveSession', () => {
   /** The summary of the ended session (MR-032); by default it cannot be read, so the page shows the plain notice. */
   const summary = vi.fn();
   const signIn = vi.fn();
+  /** Who is signed in; `noteSignedOut` is what the page tells it when the stream or a read says the sign-in ended. */
+  const auth = signal<{ status: string; user?: { id: string; displayName: string } }>({
+    status: 'signed-out',
+  });
+  const noteSignedOut = vi.fn(() => auth.set({ status: 'signed-out' }));
   /** The master's rests (PM-07b 9). */
   const resources = { restPreview: vi.fn(), takeRest: vi.fn(), listHeldRolls: vi.fn() };
   const liveCampaignIds = signal<ReadonlySet<string>>(new Set());
@@ -292,6 +304,7 @@ describe('LiveSession', () => {
     );
     revivifyList.mockReset().mockResolvedValue([]);
     signIn.mockClear();
+    auth.set({ status: 'signed-in', user: { id: 'u-pensantus', displayName: 'Caio' } });
     resources.restPreview.mockReset();
     resources.takeRest.mockReset();
     resources.listHeldRolls.mockReset().mockResolvedValue(create(ListHeldRollsResponseSchema, {}));
@@ -347,10 +360,8 @@ describe('LiveSession', () => {
           provide: AuthService,
           useValue: {
             signIn,
-            state: signal({
-              status: 'signed-in',
-              user: { id: 'u-pensantus', displayName: 'Caio' },
-            }),
+            noteSignedOut,
+            state: auth,
           },
         },
         { provide: OpenSessions, useValue: openSessions },
@@ -1140,6 +1151,77 @@ describe('LiveSession', () => {
     source.failWith = new KindError('signed-out');
     await render();
     expect(signIn).toHaveBeenCalled();
+  });
+
+  describe('a sign-in that ends in the middle of the game (#1848)', () => {
+    const SENTENCE = 'Você saiu da conta. Entre de novo para continuar.';
+    const LOST = 'A mensagem digitada se perde ao entrar.';
+    const said = (el: HTMLElement) => (el.textContent ?? '').split(SENTENCE).length - 1;
+    const enter = (el: HTMLElement) =>
+      Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Entrar')!;
+
+    async function mounted() {
+      const fixture = TestBed.createComponent(LiveSession);
+      const el = await settle(fixture);
+      return { fixture, el };
+    }
+
+    it.each([
+      ['the stream', () => source.drop(new KindError('signed-out'))],
+      ['a call', () => auth.set({ status: 'signed-out' })],
+      [
+        'a read of the page',
+        () => {
+          source.snapshot = new KindError('signed-out');
+          source.push({ kind: 'ready' });
+        },
+      ],
+    ])(
+      'learned from %s: stays, says it once with "Entrar", which comes back here',
+      async (_, end) => {
+        const { fixture, el } = await mounted();
+        expect(said(el)).toBe(0);
+        end();
+        await settle(fixture);
+        expect(signIn).not.toHaveBeenCalled();
+        expect(said(el)).toBe(1);
+        expect(el.textContent).toContain('Sessão 4');
+        enter(el).click();
+        expect(signIn).toHaveBeenCalledWith(TestBed.inject(Router).url);
+      },
+    );
+
+    it('says that signing in loses the typed line only while there is one', async () => {
+      const { fixture, el } = await mounted();
+      auth.set({ status: 'signed-out' });
+      await settle(fixture);
+      expect(el.textContent).not.toContain(LOST);
+      const box = el.querySelector<HTMLTextAreaElement>('app-player-composer textarea')!;
+      box.value = 'Eu abro a porta devagar.';
+      box.dispatchEvent(new Event('input'));
+      await settle(fixture);
+      expect(el.textContent).toContain(LOST);
+      box.value = '';
+      box.dispatchEvent(new Event('input'));
+      await settle(fixture);
+      expect(el.textContent).not.toContain(LOST);
+    });
+
+    it("says it on the master's page too", async () => {
+      source.campaign = {
+        name: 'Mirathel',
+        isMaster: true,
+        awaitingApproval: false,
+        diceMode: 1,
+        dicePreference: 1,
+      };
+      const { fixture, el } = await mounted();
+      source.drop(new KindError('signed-out'));
+      await settle(fixture);
+      expect(signIn).not.toHaveBeenCalled();
+      expect(said(el)).toBe(1);
+      expect(enter(el)).toBeDefined();
+    });
   });
 
   describe('the map and the image on show (MR-012, MR-028)', () => {
