@@ -161,8 +161,7 @@ type castHit struct {
 	Extra    []effectDie `json:"extra,omitempty"`
 	Physical bool        `json:"physical,omitempty"`
 	Save     *saveRoll   `json:"save,omitempty"`
-	// countedRoll is the number the spell attack's d20 counted as when a minimum raised it.
-	// D20 is the face as it came up.
+	// countedRoll is the number the spell attack's d20 counted as when a minimum raised it (D20 stays the face).
 	countedRoll
 	// Pushed is the forced move a failed save made (combat_forced.go): nil when the target
 	// stayed where it was.
@@ -984,8 +983,7 @@ type actionEvent struct {
 	RulesCoverRestricted bool     `json:"rules_cover_restricted,omitempty"`
 	RulesCoverSeenBy     []string `json:"rules_cover_seen_by,omitempty"`
 	RuleBreaker          string   `json:"rule_breaker_id,omitempty"`
-	// OwnBefore is own_conditions as the action found it, for the combatants it changed: its undo puts it back.
-	OwnBefore map[string][]string `json:"own_before,omitempty"`
+	conditionsBefore              // as the action found them, for its undo
 	// EndedHolds are the grapples the action ended, as their rows were: its undo puts them back (#1476).
 	EndedHolds []playdb.CombatHold `json:"ended_holds,omitempty"`
 }

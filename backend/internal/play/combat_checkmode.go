@@ -179,6 +179,9 @@ func (s *Service) baseCheckModeOf(ctx context.Context, tx pgx.Tx, campaignID, se
 	if err != nil {
 		return checkMode{}, err
 	}
+	if creature.Fear, err = s.checkFear(ctx, tx, q, campaignID, enc, who, sheet.Senses); err != nil {
+		return checkMode{}, err
+	}
 	sources := combat.SaveMode(combat.SaveScene{
 		Creature: creature, Ability: ability, Check: check, EffectVisible: true,
 		StealthArmor: skillKey == contestrule.SkillStealth && sheet.Traits.StealthDisadvantage, Perception: skillKey == contestrule.SkillPercept,

@@ -17,7 +17,12 @@ The content (the catalogue of effects, with their conditions, dice and modifiers
 
 In a running combat an effect is a `combatant_states` row of kind `effect` with its clock in rounds (`ends_round`, `ends_combatant_id`, `ends_phase`); outside a combat it is a `character_effects` row with its clock in game time (`seconds_left`).
 Taking a character into a combat (`effectsToCombat`, called by `addParticipants`) or ending the combat or removing the character (`effectsToCharacters`) moves the row, with the same id, inside the transaction.
-A monster's or a creature's effects have no outside home and end with the combat.
+Only the combatants that `keepersOf` names have an outside home: a player's character, and a named NPC that stands in the fight once.
+A bestiary monster, copies of one NPC and a creature keep nothing: their rows stay with the combat, and `effectsToCombat` brings nothing into them.
+A condition that outlives the fight and has no row of its own is noted among the combatant's `condition_sources` with `lasts` (`noteLasting`, for a failed save of an attack, an action or a trap, `rules.Outlasts`), and no player reads the note.
+`keepLastingConditions` turns each noted condition the combatant still has, and petrified, into a `character_effects` row that lasts until the master ends it, when the combat ends or the character leaves.
+A timed row of the same condition does not stand in for it.
+A note and a source of a condition are dropped when the condition stops standing by itself (`writeConditions`, `manualConditions`); the undo restores them from the event's `sources_before`.
 An effect in a combat names the combatant of its caster (`source_id`), which is what ends it with the caster's concentration.
 A caster who comes in after its effects gets them: the effects with no source of its active casts take its combatant, and the clock stays as it is (`linkCasters`, called by `settleJoined`).
 A cast held by concentration takes only the combatant that concentrates on its spell, and none when no combatant does; any other cast takes the first combatant of its caster (`casterCombatantOf`, also used for an effect a character brings in).
@@ -114,6 +119,9 @@ Temporary hit points, Aid's raise of the maximum, the master's correction and re
 ## Outside a combat
 
 `castCharacterEffects` writes the rows when a cast that lasts takes effect (`takeEffect`), and `closeCast` deletes the cast's rows with it (`endCharacterEffectsOfCast`).
+When a combat ends, an effect under concentration whose named caster fell or keeps no effects (`keepersOf`) is not given back (`effectRowsToCharacters`).
+One with no caster named is given back.
+A creature that leaves a running fight takes its effects as they are, one held by a monster too, and the master ends it by hand.
 `AdvanceGameTime`, a finished long cast and `TakeRest` move game time on (`advanceGameTime`); an effect whose seconds run out is deleted, and a concentration spell whose time runs out ends (see [Casting](casting.md)).
 `checkModeOf` (scene checks, puzzle hints, trap searches, the checks and saves the master asks for) reads the character's rows when it is not a combatant (`outsideModeOf`): conditions, exhaustion, the advantage on saves, the dice (Bless, Bane) and the fixed bonuses (Pass without Trace) go in the roll, and `checkMode.shownCheck` writes the sources.
 An asked check or save keeps them as notes of the roll instead (`checkMode.effectNotes`; see [Contests](contests.md#asking-for-a-roll-the-group-check)), and `spendOnceEffects` ends a Guidance or Resistance when the roll is written.
@@ -157,6 +165,13 @@ Their entries are in `combat_effects.json`; the slot and, for Magic Weapon, the 
   A cast ends the old effects before it puts its own; an attack ends them after its d20 is settled, so a held attack ends nothing and the attack keeps its advantage.
   The master's undo puts back the row, its clock and the concentration (`ended_concentrations`, [Undo](undo.md)).
   A condition the master marked is not an effect and stays.
+- **Holding nobody** (`releaseEmptyConcentration`, `lasting_effects_ends.go`).
+  It runs after an effect's row ends (an attack or cast, a cure, a passed save).
+  After a cast, a kept quiet save and a hit that Shield stops, `releaseUnheld` runs it for a spell whose effect applies to `failed_save` or `hit`.
+  The concentration stands while an effect of that caster and spell, an open window of the cast or its area stands.
+  It ends as for an incapacitated caster.
+  The line is read by who reads the line of the cast, a quiet answer included: it is the master's only for a hidden caster.
+- **Start saves.** `openStartSaves` asks none while what its failure brings, from the same cast, holds the creature.
 - **Ending by a cure** (`combat_cure.go`).
   Lay on Hands against a poison and Heal end every source of the condition they cure: the mark that stands by itself and every effect that gives it (reason `cured`).
   An effect that gives other conditions too ends whole.

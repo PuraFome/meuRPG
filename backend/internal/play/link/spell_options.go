@@ -1,6 +1,7 @@
 package link
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -49,6 +50,20 @@ func (sp *Spell) AddDamage(m SpellModifier, slotLevel int) {
 		if i >= 0 {
 			sp.Damages[i].Count += m.ExtraDice * over
 		}
+	}
+}
+
+// AddOnce keeps what an option adds apart from the spell's damage: one roll of the cast takes it and no other.
+func (sp *Spell) AddOnce(m SpellModifier, slotLevel int) {
+	d := Die{Key: m.Key, NamePT: m.NamePT, DamageType: cmp.Or(m.BonusType, sp.Damages[0].DamageType), Count: m.Dice, Sides: m.Sides}
+	switch {
+	case m.Change == rules.SpellChangeExtraDice:
+		d.Count, d.Sides = m.ExtraDice*max(slotLevel-sp.Level, 0), sp.Damages[0].Sides
+	case m.Dice == 0:
+		d.Flat = m.Bonus
+	}
+	if d.Count > 0 || d.Flat != 0 {
+		sp.Dies = append(sp.Dies, d)
 	}
 }
 

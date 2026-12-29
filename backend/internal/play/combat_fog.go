@@ -116,16 +116,16 @@ func (s *Service) fogSightOf(ctx context.Context, campaignID string, enc playdb.
 		memo.mu.Lock()
 		defer memo.mu.Unlock()
 		if !memo.done {
-			memo.post, memo.postErr = s.fogSightOfMap(ctx, campaignID, *enc.MapID, enc.Revision)
+			memo.post, memo.postErr = s.fogSightOfMap(ctx, nil, campaignID, *enc.MapID, enc.Revision)
 			memo.done = true
 		}
 		return memo.post, memo.postErr
 	}
-	return s.fogSightOfMap(ctx, campaignID, *enc.MapID, enc.Revision)
+	return s.fogSightOfMap(ctx, nil, campaignID, *enc.MapID, enc.Revision)
 }
 
-func (s *Service) fogSightOfMap(ctx context.Context, campaignID, mapID string, rev int32) (*fogSight, error) {
-	sight, err := s.fog.CombatSight(ctx, nil, campaignID, mapID)
+func (s *Service) fogSightOfMap(ctx context.Context, tx pgx.Tx, campaignID, mapID string, rev int32) (*fogSight, error) {
+	sight, err := s.fog.CombatSight(ctx, tx, campaignID, mapID)
 	if err != nil {
 		return nil, fmt.Errorf("read what the players see: %w", err)
 	}
@@ -133,6 +133,14 @@ func (s *Service) fogSightOfMap(ctx context.Context, campaignID, mapID string, r
 		return nil, nil
 	}
 	return &fogSight{sight: sight, rev: rev}, nil
+}
+
+// fogSightIn is fogSightOf read in a change's transaction, with no memo.
+func (s *Service) fogSightIn(ctx context.Context, tx pgx.Tx, campaignID string, enc playdb.Encounter) (*fogSight, error) {
+	if s.fog == nil || enc.MapID == nil {
+		return nil, nil
+	}
+	return s.fogSightOfMap(ctx, tx, campaignID, *enc.MapID, 0)
 }
 
 // encounterMapOf is the map and the revision of the combat with the id, for a change
@@ -165,7 +173,7 @@ func (s *Service) sightForWrite(ctx context.Context, w combatWrite) (*fogSight, 
 	if err != nil || mapID == "" {
 		return nil, err
 	}
-	f, err := s.fogSightOfMap(ctx, w.m.CampaignID, mapID, rev)
+	f, err := s.fogSightOfMap(ctx, nil, w.m.CampaignID, mapID, rev)
 	if err != nil || f == nil {
 		return f, err
 	}

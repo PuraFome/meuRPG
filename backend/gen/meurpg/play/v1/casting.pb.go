@@ -556,6 +556,8 @@ type CastingSpell struct {
 	// cast at. Not empty means that the cast needs a `weapon_key`; a target with no weapon it may take,
 	// and for a player an NPC, is out in `reach` with its reason. Empty for any other spell.
 	WeaponBonuses []*WeaponBonusAtSlot `protobuf:"bytes,25,rep,name=weapon_bonuses,json=weaponBonuses,proto3" json:"weapon_bonuses,omitempty"`
+	// Whether the spell waits for somebody chosen: a cast of it with nobody is refused. Of the spell, not of the table.
+	NeedsTarget   bool `protobuf:"varint,26,opt,name=needs_target,json=needsTarget,proto3" json:"needs_target,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -763,6 +765,13 @@ func (x *CastingSpell) GetWeaponBonuses() []*WeaponBonusAtSlot {
 		return x.WeaponBonuses
 	}
 	return nil
+}
+
+func (x *CastingSpell) GetNeedsTarget() bool {
+	if x != nil {
+		return x.NeedsTarget
+	}
+	return false
 }
 
 // CastingDice is the dice a cast rolls at one level, "3d8".
@@ -2612,7 +2621,7 @@ const file_meurpg_play_v1_casting_proto_rawDesc = "" +
 	"\x06reason\x18\x01 \x01(\x0e2$.meurpg.play.v1.CastingBlockedReasonR\x06reason\x12\x1b\n" +
 	"\tmin_level\x18\x02 \x01(\x05R\bminLevel\x12\x1d\n" +
 	"\n" +
-	"missing_ft\x18\x03 \x01(\x05R\tmissingFt\"\xad\b\n" +
+	"missing_ft\x18\x03 \x01(\x05R\tmissingFt\"\xd0\b\n" +
 	"\fCastingSpell\x12,\n" +
 	"\x05spell\x18\x01 \x01(\v2\x16.meurpg.rules.v1.SpellR\x05spell\x12\x19\n" +
 	"\bcan_cast\x18\x02 \x01(\bR\acanCast\x12%\n" +
@@ -2644,7 +2653,8 @@ const file_meurpg_play_v1_casting_proto_rawDesc = "" +
 	"\rdice_by_level\x18\x17 \x03(\v2\x1b.meurpg.play.v1.CastingDiceR\vdiceByLevel\x12\x1f\n" +
 	"\vattack_roll\x18\x18 \x01(\bR\n" +
 	"attackRoll\x12H\n" +
-	"\x0eweapon_bonuses\x18\x19 \x03(\v2!.meurpg.play.v1.WeaponBonusAtSlotR\rweaponBonuses\"7\n" +
+	"\x0eweapon_bonuses\x18\x19 \x03(\v2!.meurpg.play.v1.WeaponBonusAtSlotR\rweaponBonuses\x12!\n" +
+	"\fneeds_target\x18\x1a \x01(\bR\vneedsTarget\"7\n" +
 	"\vCastingDice\x12\x14\n" +
 	"\x05level\x18\x01 \x01(\x05R\x05level\x12\x12\n" +
 	"\x04dice\x18\x02 \x01(\tR\x04dice\"\xca\x03\n" +

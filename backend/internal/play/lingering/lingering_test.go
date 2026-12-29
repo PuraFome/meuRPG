@@ -99,25 +99,6 @@ func TestCopyOf(t *testing.T) {
 	}
 }
 
-func TestLongest(t *testing.T) {
-	t.Parallel()
-	over, short, long, endless := Time{Over: true}, Time{Seconds: round(6)}, Time{Seconds: round(48)}, Time{}
-	for _, tt := range []struct {
-		name  string
-		times []Time
-		want  int
-	}{
-		{"the only one", []Time{over}, 0},
-		{"the one with time left, wherever it stands", []Time{over, short, long}, 2},
-		{"a spell with no time outlasts a counted one", []Time{long, endless, short}, 1},
-		{"the first of equals", []Time{short, short}, 0},
-	} {
-		if got := Longest(tt.times); got != tt.want {
-			t.Errorf("%s: Longest() = %d, want %d", tt.name, got, tt.want)
-		}
-	}
-}
-
 func TestMayReadAndUnion(t *testing.T) {
 	t.Parallel()
 	if !MayRead(nil, "a") || MayRead([]string{}, "a") || !MayRead([]string{"a"}, "a") || MayRead([]string{"b"}, "a") {

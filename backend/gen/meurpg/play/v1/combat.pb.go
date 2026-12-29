@@ -1167,6 +1167,10 @@ const (
 	// for each such weapon held, also with Extra Attack. The extra action, a bonus action and a reaction are apart.
 	// Nothing is written. The master is warned instead.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WEAPON_LOADING EncounterBlockedReason = 166
+	// MoveCombatant: a player's walk or jump would end nearer to a source of fear that the frightened creature (the
+	// mover, or the rider who steers it) sees and the caller sees too. A source the caller does not see refuses
+	// nothing. `combatant_ids` has the source, then who is frightened. Nothing is spent.
+	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_FRIGHTENED EncounterBlockedReason = 167
 )
 
 // Enum value maps for EncounterBlockedReason.
@@ -1314,6 +1318,7 @@ var (
 		161: "ENCOUNTER_BLOCKED_REASON_ZONE_MEMBERS_CHANGED",
 		165: "ENCOUNTER_BLOCKED_REASON_ATTACK_ALREADY_HOLDS",
 		166: "ENCOUNTER_BLOCKED_REASON_WEAPON_LOADING",
+		167: "ENCOUNTER_BLOCKED_REASON_FRIGHTENED",
 	}
 	EncounterBlockedReason_value = map[string]int32{
 		"ENCOUNTER_BLOCKED_REASON_UNSPECIFIED":                      0,
@@ -1458,6 +1463,7 @@ var (
 		"ENCOUNTER_BLOCKED_REASON_ZONE_MEMBERS_CHANGED":             161,
 		"ENCOUNTER_BLOCKED_REASON_ATTACK_ALREADY_HOLDS":             165,
 		"ENCOUNTER_BLOCKED_REASON_WEAPON_LOADING":                   166,
+		"ENCOUNTER_BLOCKED_REASON_FRIGHTENED":                       167,
 	}
 )
 
@@ -5655,7 +5661,8 @@ type HitRiderOffer struct {
 	MaxFt       int32          `protobuf:"varint,15,opt,name=max_ft,json=maxFt,proto3" json:"max_ft,omitempty"`
 	SaveAbility string         `protobuf:"bytes,16,opt,name=save_ability,json=saveAbility,proto3" json:"save_ability,omitempty"`
 	// APPLY alone: the server's sentence of what the effect does and until when, with the target's name as the reader
-	// sees it; the attacker is "você" only to the reader who is its player, and is named to everyone else.
+	// sees it; the attacker is "você" only to the reader who is its player, and is named to everyone else. Also on the
+	// CREATURE offer of a drain and on the REMINDER its failed save leaves (the master's): how far the maximum falls.
 	EffectTextPt string `protobuf:"bytes,17,opt,name=effect_text_pt,json=effectTextPt,proto3" json:"effect_text_pt,omitempty"`
 	// The attack's text as the stat block writes it: on a REMINDER, and on a CREATURE offer whose text says more than
 	// the offer applies. Empty otherwise.
@@ -7870,9 +7877,10 @@ type Combatant struct {
 	// Mark on it), for everyone who sees it, except the mark, which only the master
 	// and the ranger's player get. An NPC's states are the public chips alone.
 	States []*CombatantEffect `protobuf:"bytes,73,rep,name=states,proto3" json:"states,omitempty"`
-	// Where the conditions in `conditions` that come from something (Stunned by a
-	// Stunning Strike) come from and when they end. The condition itself is in
-	// `conditions` as always.
+	// Where the conditions in `conditions` that come from something (Frightened by a
+	// creature's action) come from, only of a condition the reader reads, and only a
+	// source in the fight that they see. The condition itself is in `conditions` as
+	// always.
 	ConditionSources []*ConditionSource `protobuf:"bytes,68,rep,name=condition_sources,json=conditionSources,proto3" json:"condition_sources,omitempty"`
 	// Since its last turn: it attacked a hostile creature, and it took damage. They
 	// decide whether a rage ends (SRD 5.1, Barbarian, Rage). Only the master and the
@@ -36918,7 +36926,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x14COMBATANT_STATE_DOWN\x10\x05\x12\x19\n" +
 	"\x15COMBATANT_STATE_DYING\x10\x06\x12\x1a\n" +
 	"\x16COMBATANT_STATE_STABLE\x10\a\x12\x18\n" +
-	"\x14COMBATANT_STATE_DEAD\x10\b*\x946\n" +
+	"\x14COMBATANT_STATE_DEAD\x10\b*\xbe6\n" +
 	"\x16EncounterBlockedReason\x12(\n" +
 	"$ENCOUNTER_BLOCKED_REASON_UNSPECIFIED\x10\x00\x123\n" +
 	"/ENCOUNTER_BLOCKED_REASON_ENCOUNTER_ALREADY_OPEN\x10\x01\x12+\n" +
@@ -37062,7 +37070,8 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"1ENCOUNTER_BLOCKED_REASON_COMMAND_OWNER_CANNOT_ACT\x10\xa0\x01\x122\n" +
 	"-ENCOUNTER_BLOCKED_REASON_ZONE_MEMBERS_CHANGED\x10\xa1\x01\x122\n" +
 	"-ENCOUNTER_BLOCKED_REASON_ATTACK_ALREADY_HOLDS\x10\xa5\x01\x12,\n" +
-	"'ENCOUNTER_BLOCKED_REASON_WEAPON_LOADING\x10\xa6\x01*\x91\x03\n" +
+	"'ENCOUNTER_BLOCKED_REASON_WEAPON_LOADING\x10\xa6\x01\x12(\n" +
+	"#ENCOUNTER_BLOCKED_REASON_FRIGHTENED\x10\xa7\x01*\x91\x03\n" +
 	"\x1aFamiliarSightBlockedReason\x12-\n" +
 	")FAMILIAR_SIGHT_BLOCKED_REASON_UNSPECIFIED\x10\x00\x12-\n" +
 	")FAMILIAR_SIGHT_BLOCKED_REASON_NO_FAMILIAR\x10\x01\x12,\n" +
