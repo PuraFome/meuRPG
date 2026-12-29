@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/undotest"
 )
 
 // The undo of a used Hellish Rebuke: two presses when the aggressor's save is the master's, one when the app rolls it
@@ -80,7 +81,7 @@ func TestARebukeIsUndoneInTwoSteps(t *testing.T) {
 			}
 			same := func(when string, want []string) {
 				t.Helper()
-				if d := difference(want, w.picture(t)); len(d) != 0 {
+				if d := withoutClosedSaves(want, w.picture(t)); len(d) != 0 {
 					t.Errorf("%s: the difference = %q, want none", when, d)
 				}
 			}
@@ -104,11 +105,20 @@ func TestARebukeIsUndoneInTwoSteps(t *testing.T) {
 			// Then the damage that asked the question, which leaves the fight as when it was never answered.
 			a.undoLast(t, e)
 			want := undoneWithNoPass(t, passCase{name: tt.name, fight: tt.fight, strike: strike})
-			if got := difference(before, w.picture(t)); !slices.Equal(acrossFights(got), acrossFights(want)) {
+			if got := withoutClosedSaves(before, w.picture(t)); !slices.Equal(acrossFights(got), acrossFights(want)) {
 				t.Errorf("after the damage's undo, the difference from before it = %q, want %q", got, want)
 			}
 		})
 	}
+}
+
+// withoutClosedSaves is the difference without the rows of the concentration saves closed in the picture after: the undo of a
+// damage closes the save it asked, and the row stays (closeDamageWindows).
+func withoutClosedSaves(before, after []string) []string {
+	return slices.DeleteFunc(difference(before, after), func(l string) bool {
+		row := pictureRow(undotest.PathOf(l))
+		return slices.Contains(after, row+".kind=concentration_save") && slices.Contains(after, row+".closed_reason=trigger_gone")
+	})
 }
 
 // The aggressor is a player's character: the app rolls the save at once, and one press takes all of it back. The
