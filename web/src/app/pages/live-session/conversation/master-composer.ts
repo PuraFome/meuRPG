@@ -67,7 +67,8 @@ interface PickedImage {
         </div>
       </div>
       <app-composer-field
-        [(value)]="text"
+        [value]="state().draft()"
+          (valueChange)="state().draft.set($event)"
         [rows]="3"
         [dashed]="readerIds().length > 0"
         [error]="error()"
@@ -115,7 +116,6 @@ export class MasterComposer {
   protected readonly id = `mc-${nextId++}`;
   /** The NPC's character id; empty is the narrator. */
   protected readonly speaker = signal('');
-  protected readonly text = signal('');
   /** Empty: the whole table. */
   protected readonly readerIds = signal<readonly string[]>([]);
   protected readonly image = signal<PickedImage | null>(null);
@@ -182,7 +182,7 @@ export class MasterComposer {
     const npcId = this.speaker();
     const problem = this.state().send({
       role: 'master',
-      text: this.text(),
+      text: this.state().draft(),
       speaker: npcId === '' ? { kind: 'narrator' } : { kind: 'npc', npcId },
       readerUserIds: this.readerIds(),
       imageId: this.image()?.id,
@@ -190,7 +190,7 @@ export class MasterComposer {
     this.error.set(problem ?? '');
     if (!problem) {
       // The voice and the readers stay: a scene goes on in the same voice and for the same people.
-      this.text.set('');
+      this.state().draft.set('');
       this.image.set(null);
     }
   }

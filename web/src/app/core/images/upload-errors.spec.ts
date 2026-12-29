@@ -138,7 +138,7 @@ describe('uploadFailureMessage, every kind in turn', () => {
     ['QUOTA', 'A galeria está cheia: 300 imagens ou 500 MB.'],
     ['RATE_LIMITED', 'Muitos envios em pouco tempo. Espere alguns segundos e tente de novo.'],
     ['NETWORK', 'A conexão caiu durante o envio. Tente de novo.'],
-    ['UNAUTHENTICATED', 'Sua sessão terminou. Entre de novo e envie outra vez.'],
+    ['UNAUTHENTICATED', 'Você saiu da conta. Entre de novo para continuar.'],
     ['PERMISSION_DENIED', 'Só o mestre da campanha pode enviar imagens.'],
     ['NOT_FOUND', 'Essa campanha não existe, ou você não é membro dela.'],
     ['UNAVAILABLE', 'O servidor não está recebendo imagens agora. Tente de novo em instantes.'],

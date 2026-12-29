@@ -207,3 +207,15 @@ export class LiveSessionParts {
     });
   }
 }
+
+/** The sign-in ended: a game on screen stays and says so (`SignedOutNotice`); a page still loading goes to sign in. */
+export function signedOut(
+  services: { auth: AuthService; router: { url: string } },
+  phase: string,
+): void {
+  if (phase === 'live') {
+    services.auth.noteSignedOut();
+  } else {
+    services.auth.signIn(services.router.url);
+  }
+}

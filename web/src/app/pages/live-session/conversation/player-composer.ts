@@ -23,7 +23,8 @@ type As = 'character' | 'out-of-character';
         <app-composer-field
           class="composer__field"
           [labelled]="false"
-          [(value)]="text"
+          [value]="state().draft()"
+          (valueChange)="state().draft.set($event)"
           [error]="error()"
           [placeholder]="placeholder()"
           (changed)="error.set('')"
@@ -57,7 +58,6 @@ export class PlayerComposer {
   protected readonly choice = signal<As>('character');
   /** "Para: só o mestre" (the default is the whole table). */
   protected readonly onlyMaster = signal(false);
-  protected readonly text = signal('');
   protected readonly error = signal('');
 
   /** Without a living character the only way to speak is out of it. */
@@ -82,14 +82,14 @@ export class PlayerComposer {
     event?.preventDefault();
     const problem = this.state().send({
       role: 'player',
-      text: this.text(),
+      text: this.state().draft(),
       as: this.speech(),
       characterId: this.characterId(),
       onlyMaster: this.onlyMaster(),
     });
     this.error.set(problem ?? '');
     if (!problem) {
-      this.text.set('');
+      this.state().draft.set('');
     }
   }
 }

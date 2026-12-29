@@ -1,5 +1,6 @@
 import { computed, signal } from '@angular/core';
 
+import { SESSION_ENDED } from '../connect/connect-errors';
 import { clockText } from './table-screen-labels';
 import { tableScreenErrorKind } from './table-screen-errors';
 import { type TvScreenVm } from './table-screen-view';
@@ -130,7 +131,7 @@ export class TvScreenState {
       return {
         kind: 'signed-out',
         title: 'Entre para abrir a Tela da mesa.',
-        detail: 'Sua entrada expirou. Entre de novo para ver a tela.',
+        detail: SESSION_ENDED,
       };
     }
     if (this.refused()) {

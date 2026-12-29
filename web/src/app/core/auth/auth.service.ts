@@ -154,6 +154,11 @@ export class AuthService {
     return res.endedCount;
   }
 
+  /** The server answered that the sign-in is gone, on a way `refresh` does not see: the live stream. */
+  noteSignedOut(): void {
+    this.stateSignal.set({ status: 'signed-out' });
+  }
+
   /**
    * Sends the browser to the server's sign-in flow with a full-page
    * navigation (this is a redirect dance with the OIDC provider, not

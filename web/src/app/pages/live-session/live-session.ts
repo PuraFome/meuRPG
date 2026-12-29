@@ -149,6 +149,17 @@ export class LiveSession {
     ),
   });
   protected readonly ownEffects = this.view.ownEffects;
+  /** The sign-in ended with the game on screen: the page stays and says it, inside a phone's chat while that covers it. */
+  private readonly signedOut = computed(() => this.services.auth.state().status === 'signed-out');
+  protected readonly noticeOnTop = computed(() => this.signedOut() && !this.slot.chatOpen());
+  protected readonly noticeInChat = computed(() => this.signedOut() && this.slot.chatOpen());
+  /** A line typed and not sent: signing in loads the page again and loses it. */
+  protected readonly typedLine = computed(
+    () => this.conversation.draft().trim() !== '' || this.conversation.pending().length > 0,
+  );
+  protected signIn(): void {
+    this.services.auth.signIn(this.services.router.url);
+  }
   /** "Mover <nome>" on a phone: the view that takes the board's place. */
   protected readonly moving = new Moving(
     {

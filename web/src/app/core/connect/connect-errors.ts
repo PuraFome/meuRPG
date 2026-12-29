@@ -5,8 +5,11 @@ import {
   RequestRefusedSchema,
 } from '../../../gen/meurpg/system/v1/request_limits_pb';
 
-/** What every call says when the login session is gone: no retry fixes it, signing in again does. */
-export const SESSION_ENDED = 'Sua sessão acabou. Entre de novo para continuar.';
+/**
+ * What the app says when the sign-in is gone: no retry fixes it, signing in again does. "sessão" is the game's evening,
+ * so the sentence names the account.
+ */
+export const SESSION_ENDED = 'Você saiu da conta. Entre de novo para continuar.';
 
 /** What every call says when the server could not tell whether the change was saved (`unknown`): a blind retry could repeat it. */
 export const OUTCOME_UNKNOWN =

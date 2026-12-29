@@ -14,6 +14,11 @@ function noOpenSession(err: unknown): boolean {
   );
 }
 
+/** The sign-in is gone: the live page says it, once, so the conversation does not. */
+export function signedOut(err: unknown): boolean {
+  return ConnectError.from(err, Code.Unavailable).code === Code.Unauthenticated;
+}
+
 /** What a line that did not go says under it (`SendSessionMessage` fails with
  * these codes, see play.proto). Always starts with "Não foi enviada." because the
  * line stays on screen: the reason is what the person can act on. */

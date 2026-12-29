@@ -6,7 +6,7 @@ import {
   SessionMessageSpeakerKind,
 } from '../../../gen/meurpg/play/v1/session_messages_pb';
 import { newKey } from '../connect/idempotency';
-import { readErrorMessage, sendErrorMessage } from './conversation-errors';
+import { readErrorMessage, sendErrorMessage, signedOut } from './conversation-errors';
 import { type Draft, buildSendRequest } from './message-view';
 
 /** The slice of `ConversationClient` the state uses, so a spec hands it a fake. */
@@ -100,6 +100,8 @@ export class ConversationState {
   readonly loaded = signal(false);
   /** Why the last read failed; empty when it did not. */
   readonly error = signal('');
+  /** The line in the composer's box, in memory only: it stays while the page does. */
+  readonly draft = signal('');
   readonly entries = computed<readonly ConversationEntry[]>(() => [
     ...this.lines().map((message) => ({ kind: 'line' as const, message })),
     ...this.pending().map((pending) => ({ kind: 'pending' as const, pending })),
@@ -160,7 +162,7 @@ export class ConversationState {
       this.error.set('');
     } catch (err) {
       if (generation === this.generation) {
-        this.error.set(readErrorMessage(err));
+        this.error.set(signedOut(err) ? '' : readErrorMessage(err));
       }
     }
   }
@@ -180,7 +182,7 @@ export class ConversationState {
         this.hasOlder.set(page.hasOlder);
       }
     } catch (err) {
-      this.error.set(readErrorMessage(err));
+      this.error.set(signedOut(err) ? '' : readErrorMessage(err));
     } finally {
       this.olderRunning = false;
     }
@@ -320,8 +322,18 @@ export class ConversationState {
       this.discard(key);
       this.receive(message);
     } catch (err) {
+      if (signedOut(err)) {
+        this.giveBack(key, request.text);
+        return;
+      }
       this.setPending(key, { status: 'failed', error: sendErrorMessage(err) });
     }
+  }
+
+  /** A line refused for a lost sign-in goes back to the box, before what was typed since: the page says why. */
+  private giveBack(key: string, text: string): void {
+    this.discard(key);
+    this.draft.update((typed) => (typed ? `${text}\n${typed}` : text));
   }
 
   private setPending(key: string, change: Partial<PendingSend>): void {
@@ -362,6 +374,7 @@ export class ConversationState {
     this.openedFor = campaignId;
     this.lines.set([]);
     this.pending.set([]);
+    this.draft.set('');
     this.hasOlder.set(false);
     this.unread.set(0);
     this.loaded.set(false);
