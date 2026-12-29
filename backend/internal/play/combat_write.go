@@ -976,11 +976,7 @@ func insertEventID(ctx context.Context, c *combatTx, kind string, actor, key *st
 			return "", err
 		}
 	}
-	id, err := insertRaw(ctx, c, kind, actor, key, body)
-	if c.ending != nil && kind != eventDamageDiscarded { // a dropped damage's line has its own undo
-		c.ending.lines = append(c.ending.lines, id)
-	}
-	return id, err
+	return insertRaw(ctx, c, kind, actor, key, body)
 }
 
 // The request hash of a change and whether a kept one differs (play/shaping).
@@ -997,7 +993,11 @@ func hashOf(c *combatTx, key *string) *string {
 
 // insertRaw writes an encoded event and returns its ID.
 func insertRaw(ctx context.Context, c *combatTx, kind string, actor, key *string, body []byte) (string, error) {
-	return insertRawAs(ctx, c, kind, actor, c.characterID, key, body)
+	id, err := insertRawAs(ctx, c, kind, actor, c.characterID, key, body)
+	if c.ending != nil && kind != eventDamageDiscarded { // a dropped damage's line has its own undo
+		c.ending.lines = append(c.ending.lines, id)
+	}
+	return id, err
 }
 
 // insertRawAs is insertRaw for an event whose author is not the change's: the user and the character it names.
