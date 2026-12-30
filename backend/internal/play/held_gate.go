@@ -126,7 +126,7 @@ type attackRolled struct {
 // it was made with, Cutting Words already off it.
 func (s *Service) rollHeldAttack(
 	ctx context.Context, c *combatTx, v combatViewer, req *playv1.RollAttackRequest, spec rollSpec,
-	attacker, target playdb.Combatant, attackKey string, truth combat.RollMode, in rollInput, toHit int,
+	attacker, target playdb.Combatant, attackKey string, truth modeResult, in rollInput, toHit int,
 ) (attackRolled, error) {
 	env := combatGate(c)
 	answer, answering := heldReplyOf(ctx)

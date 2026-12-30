@@ -76,7 +76,7 @@ func TestAWeaponCantripOfAHiddenAttackerOrTargetIsNotTold(t *testing.T) {
 	// The hidden NPC on Pensantus.
 	rt.toTurn(npc)
 	must(m.combat.MoveCombatant(t.Context(), rq(&playv1.MoveCombatantRequest{CampaignId: w.campaign, EncounterId: rt.encounter.GetId(), CombatantId: rt.ids[npc], IdempotencyKey: newKey(), Col: 9, Row: 10, Forced: true})))
-	hit := rt.mustAttack(m, npc, npcKey+"@"+dagger, labelPens, []int32{19}, nil)
+	hit := rt.mustAttack(m, npc, npcKey+"@"+dagger, labelPens, []int32{19, 19}, nil)
 	rt.ask(t, "the hidden attacker's hit")
 	rolled := rt.damage(m, hit.GetPendingDamage().GetId(), func(r *playv1.RollDamageRequest) { r.Roll = &playv1.RollDamageRequest_RollInApp{RollInApp: true} })
 	rt.ask(t, "the hidden attacker's damage")

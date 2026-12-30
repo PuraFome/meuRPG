@@ -180,7 +180,7 @@ func TestIssue1260_ASecondSpellInTheTurnIsWarned(t *testing.T) {
 func orcAfterItsAttack(t *testing.T) (*armed, *playv1.Encounter) {
 	t.Helper()
 	a, e := multiattackFight(t, "monster:orc", "Saqueador")
-	a.mustAttack(t, a.master, e, "Saqueador", sword, "Toren", d20(1))
+	a.mustAttack(t, a.master, e, "Saqueador", sword, "Toren", twoDice(1))
 	return a, e
 }
 

@@ -200,6 +200,8 @@ type modeFacts struct {
 	sun sunlight
 	// beside is who stands beside whom in a combat without a map: within 5 ft there.
 	beside beside.State
+	// unmarked leaves the master's mark out, for the mode without it.
+	unmarked bool
 }
 
 // modeResult is the mode of one roll: the truth, and what a viewer may read.
@@ -217,6 +219,16 @@ type modeResult struct {
 	// read and notes write Shown: the circumstances, then the bonus lines.
 	read  advantage.Reading
 	notes []*playv1.AdvantageSource
+	// marked says the master hid the attacker; unmarked are then the circumstances without the mark.
+	marked   bool
+	unmarked []combat.Source
+}
+
+// without is the mode the roll would have if the master had not hidden the attacker, false when the mark changes
+// nothing in it.
+func (m modeResult) without() (combat.RollMode, bool) {
+	mode := combat.Resolve(m.unmarked)
+	return mode, m.marked && mode != m.Mode
 }
 
 // add is the mode with one more circumstance, which the viewer knows: the list is written again.
@@ -224,8 +236,17 @@ func (m modeResult) add(src combat.Source) modeResult {
 	m.Sources = append(slices.Clone(m.Sources), src)
 	m.Mode = combat.Resolve(m.Sources)
 	m.read = m.read.With(src)
+	m.unmarked = append(slices.Clone(m.unmarked), src)
 	m.Shown = append(m.read.List(), m.notes...)
 	return m
+}
+
+// byMark names the unseen attacker after the master's mark, when the mark alone keeps it unseen.
+func (m modeResult) byMark(sources []combat.Source) []combat.Source {
+	if !m.marked {
+		return sources
+	}
+	return advantage.ByMark(sources, m.unmarked)
 }
 
 // attackMode works out the mode of an attack roll. v is the viewer who reads the
@@ -234,13 +255,19 @@ func (f modeFacts) attackMode(attacker, target playdb.Combatant, attackerTraits 
 	f.fear = f.fright.fact(v.sees)
 	truth := f.scene(attacker, target, attackerTraits, shape, ownTurn, nil)
 	out := modeResult{Mode: combat.Resolve(combat.AttackMode(truth).Sources), Sources: combat.AttackMode(truth).Sources, CriticalOnHit: combat.AttackMode(truth).CriticalOnHit}
+	if out.marked = attacker.Hidden; out.marked {
+		g := f
+		g.unmarked = true
+		out.unmarked = combat.AttackMode(g.scene(attacker, target, attackerTraits, shape, ownTurn, nil)).Sources
+	}
 	seen := f.scene(attacker, target, attackerTraits, shape, ownTurn, &v)
-	known := combat.AttackMode(seen).Sources
+	known := out.byMark(combat.AttackMode(seen).Sources)
+	out.Sources = out.byMark(out.Sources)
 	// As the viewer would expect it, with nobody's senses and no creature's type known.
 	f.seen, f.unread = expectedSight(f.seen, attacker, target), true
 	untyped := attackerTraits
 	untyped.CreatureType = ""
-	expected := combat.AttackMode(f.scene(attacker, target, untyped, shape, ownTurn, &v)).Sources
+	expected := out.byMark(combat.AttackMode(f.scene(attacker, target, untyped, shape, ownTurn, &v)).Sources)
 	// The viewer reads their own side's facts and the public ones; the critical hit
 	// of a paralyzed or unconscious target is a condition they see on a target they
 	// picked.
@@ -330,8 +357,7 @@ func (f modeFacts) ambush(s *combat.AttackScene, target playdb.Combatant, traits
 }
 
 // unseen says the observer has not noticed its hider, or a fog map hides the NPC from the observer's player. The
-// master's "hidden" mark is no in-fiction fact (it only keeps a combatant from the players' screens), so it changes no
-// roll. What a creature does not see with its own senses is in the pair of the attack (lostTo).
+// master's "hidden" mark is not read here: it counts for the attacker alone (markedFrom). What a creature does not see with its own senses is in the pair of the attack (lostTo).
 func (f modeFacts) unseen(observer, subject playdb.Combatant) bool {
 	if slices.ContainsFunc(f.hiding, func(h playdb.CombatHiding) bool {
 		return h.HiderID == subject.ID && h.ObserverID == observer.ID && !h.Noticed
@@ -611,7 +637,7 @@ func (t turnModes) annotateShape(shape *attackShape, targets []*playv1.TargetInR
 			continue
 		}
 		r := t.read(t.facts.cs[j], t.aimed(*shape, tg.GetCombatantId()))
-		tg.RollMode, tg.Sources, tg.CriticalOnHit = r.Mode, r.Sources, r.CriticalOnHit
+		tg.RollMode, tg.Sources, tg.CriticalOnHit, tg.ModeWithoutMark = r.Mode, r.Sources, r.CriticalOnHit, r.Without
 		tg.AtDistance = t.entries(t.facts.cs[j], *shape)
 		t.annotateDuplicates(tg, t.facts.cs[j])
 	}
@@ -625,7 +651,11 @@ func (t turnModes) annotateShape(shape *attackShape, targets []*playv1.TargetInR
 func (t turnModes) read(target playdb.Combatant, shape attackShape) distance.Reading {
 	t.facts.seen = t.pairs.Of(target.ID, target)
 	r := t.facts.attackMode(t.who, target, t.sheet.Traits, shape, t.ownTurn, t.viewer, t.names)
-	return distance.Reading{Mode: advantage.ModeToProto[r.Mode], Sources: r.Shown, CriticalOnHit: r.CriticalOnHit}
+	read := distance.Reading{Mode: advantage.ModeToProto[r.Mode], Sources: r.Shown, CriticalOnHit: r.CriticalOnHit}
+	if mode, ok := r.without(); ok && t.viewer.master {
+		read.Without = advantage.ModeToProto[mode]
+	}
+	return read
 }
 
 // aimed is the attack on the target with nothing said of the distance.

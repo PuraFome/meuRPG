@@ -57,9 +57,26 @@ func wantHiddenRoll(t *testing.T, what string, mode, without playv1.RollMode, so
 	}
 }
 
-func askedWith(mode playv1.RollMode, face int32) func(*playv1.RollAttackRequest) {
+// twoDice types the pair of a roll with advantage, both with the face.
+func twoDice(face int32) func(*playv1.RollAttackRequest) {
+	return func(r *playv1.RollAttackRequest) { r.D20Faces = []int32{face, face} }
+}
+
+// rolledOnHidden types the d20 of an NPC's attack on a player's character: the pair when the NPC is hidden.
+func rolledOnHidden(hidden bool, face int32) func(*playv1.RollAttackRequest) {
+	if hidden {
+		return twoDice(face)
+	}
+	return d20(face)
+}
+
+// askedWith types the d20 of a roll with the mode: one face, or the face twice.
+func askedWith(mode playv1.RollMode, face int32, dice int) func(*playv1.RollAttackRequest) {
 	return func(r *playv1.RollAttackRequest) {
 		d20(face)(r)
+		if dice == 2 {
+			r.Roll, r.D20Faces = nil, []int32{face, face}
+		}
 		r.RollMode = mode
 	}
 }
@@ -80,16 +97,8 @@ func TestAnAttackOfAHiddenCreatureProposesAdvantage(t *testing.T) {
 			if len(tg.GetSources()) != 1 || tg.GetSources()[0].GetTextPt() != "Toren não vê o Goblin 2, que você escondeu" {
 				t.Errorf("sources = %v, want the one reason", tg.GetSources())
 			}
-			shot := targetOf(opts, bow, "Toren")
 			if theatre {
-				if len(shot.GetAtDistance()) == 0 {
-					t.Fatal("the bow lists no distance")
-				}
-				for _, at := range shot.GetAtDistance() {
-					if at.GetRollMode() != askAdv || at.GetModeWithoutMark() == askNothing || len(at.GetSources()) != 1 || at.GetSources()[0].GetKind() != hiddenKind {
-						t.Errorf("at %v: %v, want advantage, one reason and the mode without the mark", at.GetDistance(), at)
-					}
-				}
+				wantHiddenAtEachDistance(t, targetOf(opts, bow, "Toren"))
 			}
 			roll := c.mustAttack(t, c.master, e, hiddenGoblin, melee, "Toren", inAppRoll).GetRoll()
 			if roll.GetMode() != askAdv || len(roll.GetD20().GetFaces()) != 2 || len(roll.GetSources()) != 1 || roll.GetSources()[0].GetKind() != hiddenKind {
@@ -103,6 +112,19 @@ func TestAnAttackOfAHiddenCreatureProposesAdvantage(t *testing.T) {
 	}
 }
 
+// wantHiddenAtEachDistance checks that each distance of the bow has the mark's advantage.
+func wantHiddenAtEachDistance(t *testing.T, shot *playv1.TargetInReach) {
+	t.Helper()
+	if len(shot.GetAtDistance()) == 0 {
+		t.Fatal("the bow lists no distance")
+	}
+	for _, at := range shot.GetAtDistance() {
+		if at.GetRollMode() != askAdv || at.GetModeWithoutMark() == askNothing || len(at.GetSources()) != 1 || at.GetSources()[0].GetKind() != hiddenKind {
+			t.Errorf("at %v: %v, want advantage, one reason and the mode without the mark", at.GetDistance(), at)
+		}
+	}
+}
+
 // The mode without the mark needs no reason: "Normal", or "Desvantagem" against a Dodging target, which the dodge does
 // not hold against the mark. With a prone target the mark changes nothing, and "Normal" needs a reason as before.
 func TestTheModeWithoutTheMarkNeedsNoReason(t *testing.T) {
@@ -110,26 +132,22 @@ func TestTheModeWithoutTheMarkNeedsNoReason(t *testing.T) {
 	for name, tc := range map[string]struct {
 		prone, dodge    bool
 		without, choose playv1.RollMode
+		dice            int
 	}{
-		"normal":         {without: askNormal, choose: askNormal},
-		"a dodge":        {dodge: true, without: askDisadv, choose: askDisadv},
-		"a prone target": {prone: true, without: askNothing, choose: askNormal},
+		"normal":         {without: askNormal, choose: askNormal, dice: 1},
+		"a dodge":        {dodge: true, without: askDisadv, choose: askDisadv, dice: 2},
+		"a prone target": {prone: true, without: askNothing, choose: askNormal, dice: 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			c := newCave(t)
 			e := c.ambush(t, c.bestiaryFight(t, false, goblinBeside()), hiddenGoblin)
-			if tc.prone {
-				c.setConditions(t, e, "Toren", "condition:prone")
-			}
-			if tc.dodge {
-				c.dodge(t, e, "Toren")
-			}
+			c.defend(t, e, tc.prone, tc.dodge)
 			opts := c.mustOptions(t, c.master, e, hiddenGoblin)
 			melee, _ := attackKeys(t, opts)
 			tg := targetOf(opts, melee, "Toren")
 			wantHiddenRoll(t, "options", tg.GetRollMode(), tg.GetModeWithoutMark(), tg.GetSources(), askAdv, tc.without, 1)
-			res, err := c.attack(t, c.master, e, hiddenGoblin, melee, "Toren", askedWith(tc.choose, 10))
+			res, err := c.attack(t, c.master, e, hiddenGoblin, melee, "Toren", askedWith(tc.choose, 10, tc.dice))
 			if tc.prone {
 				wantCode(t, "normal with the target prone and no reason", err, connect.CodeInvalidArgument)
 				return
@@ -141,6 +159,17 @@ func TestTheModeWithoutTheMarkNeedsNoReason(t *testing.T) {
 				t.Errorf("mode = %v, want %v", got, tc.choose)
 			}
 		})
+	}
+}
+
+// defend puts Toren prone, or Dodging.
+func (c *cave) defend(t *testing.T, e *playv1.Encounter, prone, dodge bool) {
+	t.Helper()
+	if prone {
+		c.setConditions(t, e, "Toren", "condition:prone")
+	}
+	if dodge {
+		c.dodge(t, e, "Toren")
 	}
 }
 
@@ -273,7 +302,7 @@ func TestAHeldRollOfAHiddenCreatureTakesNormalWithNoReason(t *testing.T) {
 		Classes: []*charactersv1.ClassLevel{{ClassKey: "class:fighter", Level: 2}}, WeaponKeys: []string{rapier},
 	})
 	e := c.ambush(t, c.enemyFight(t, thief), "Ladino")
-	held := c.mustAttack(t, c.master, e, "Ladino", rapier, "Toren", askedWith(askNormal, 1))
+	held := c.mustAttack(t, c.master, e, "Ladino", rapier, "Toren", askedWith(askNormal, 1, 1))
 	if held.GetLuckyOffer() == nil {
 		t.Fatalf("the roll = %v, want the Lucky question", held)
 	}
@@ -300,7 +329,7 @@ func TestAnOpportunityAttackOfAHiddenCreature(t *testing.T) {
 	atk := offers[0].GetAttacks()[0]
 	wantHiddenRoll(t, "offer", atk.GetRollMode(), askNothing, atk.GetSources(), askAdv, askNothing, 1)
 	res := c.mustAttack(t, c.master, e, hiddenGoblin, atk.GetKey(), "Toren", func(r *playv1.RollAttackRequest) {
-		askedWith(askNormal, 10)(r)
+		askedWith(askNormal, 10, 1)(r)
 		r.OpportunityOfferId = offers[0].GetId()
 	})
 	if got := res.GetRoll().GetMode(); got != askNormal {

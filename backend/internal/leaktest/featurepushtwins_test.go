@@ -192,7 +192,11 @@ func (tw pushTwin) hit(t *testing.T, rt *rollsTable) string {
 	if tw.npcHidden {
 		rt.hide(t, tw.pusherName())
 	}
-	return rt.mustAttack(rt.master, tw.pusherName(), dagger, labelToren, []int32{19}, nil).GetPendingDamage().GetId()
+	faces := []int32{19}
+	if tw.npcHidden { // a hidden attacker has advantage against Toren
+		faces = []int32{19, 19}
+	}
+	return rt.mustAttack(rt.master, tw.pusherName(), dagger, labelToren, faces, nil).GetPendingDamage().GetId()
 }
 
 // damageHit rolls the damage of the hit; an enemy's is applied too.

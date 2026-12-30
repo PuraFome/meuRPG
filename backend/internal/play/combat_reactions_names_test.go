@@ -42,7 +42,7 @@ func TestShieldPromptNamesTheAttackerOnlyWhenSeen(t *testing.T) {
 		})); err != nil {
 			t.Fatalf("SetCombatantHidden() error = %v", err)
 		}
-		a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", d20(9))
+		a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", twoDice(9))
 		ps := a.get(t, a.ana).GetReactionPrompts()
 		if len(ps) != 1 || ps[0].GetAttackerLabel() != "" || ps[0].GetAttackNamePt() != "" || ps[0].GetSpellNamePt() != "Escudo Arcano" {
 			t.Errorf("the player's prompt = %v, want no attacker and no attack, but the spell's name", ps)

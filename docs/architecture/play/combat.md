@@ -329,10 +329,14 @@ stateDiagram-v2
 The filter runs on the server (`combat_view.go`).
 `TestRN20_PlayersNeverReceiveHiddenCombatantsOrNPCNumbers` reads the player's response as the app's JSON and searches it for the hidden combatant and the NPC's numbers.
 
+The master's mark also counts in a roll (RN-34). `modeFacts.unseenSides` (`combat_unseen.go`) takes a hidden attacker as unseen by a player's character or creature, so the Dodge and the enemy beside a shooter follow.
+`attackMode` works the roll out a second time with the mark left out: that is `mode_without_mark`, which `chooseMode` takes from the master with no reason, and it names the source `HIDDEN_BY_MASTER` when nothing else keeps the attacker unseen.
+
 | What | The master sees | The player sees |
 | --- | --- | --- |
 | A hidden combatant (a new NPC is born hidden) | All | None: not the id, name or position |
 | A hidden one's turn | The combatant | "Vez do mestre": empty `current_combatant_id`, `master_turn` true; the turn of a creature a player does not see lasts, for that player, until the saving throws that hold it are answered (one that holds nothing, as the save a player's damage asks of a creature they do not see, may still be open when the turn passes) |
+| Advantage because the master hid the attacker (`HIDDEN_BY_MASTER`, `mode_without_mark`) | Both: the reason, and the mode as if the creature were seen | Neither |
 | An NPC's HP and temporary HP | The numbers | One word: Ileso, Ferido, Muito ferido (half or less) or Derrotado |
 | Any combatant's AC | `Combatant.armor_class` and `AttackRoll.target_armor_class` | Never: only Acertou or Errou |
 | An NPC's initiative | Total, d20 and bonus | Only the order |
