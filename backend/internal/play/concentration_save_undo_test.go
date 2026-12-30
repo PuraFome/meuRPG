@@ -369,18 +369,18 @@ func heldForTheSave(t *testing.T) (*armed, *playv1.Encounter, string) {
 	return a, e, w.GetId()
 }
 
-// wantTurnPassedAndNothingToUndo requires that the Goblin's turn is over and no undo is offered.
-func wantTurnPassedAndNothingToUndo(t *testing.T, a *armed, e *playv1.Encounter) {
+// wantTurnBack requires that answer passes the Goblin's turn, and that its undo leaves the table as it was, the turn held.
+func wantTurnBack(t *testing.T, a *armed, answer func()) {
 	t.Helper()
-	if got := current(a.get(t, a.master)); got == "Goblin" || got == "" {
-		t.Fatalf("current = %q, want the next one: the case is not the one under test", got)
-	}
-	if got := a.log(t, a.master, e).GetUndoableEventId(); got != "" {
-		t.Errorf("the log offers the undo of %q after the turn passed, want none", got)
-	}
+	newUndoWatch(t, a).run(t, "the answer that passed the turn", nil, func() {
+		answer()
+		if got := current(a.get(t, a.master)); got == "Goblin" || got == "" {
+			t.Fatalf("current = %q, want the next one: the case is not the one under test", got)
+		}
+	})
 }
 
-func TestASaveWhoseAnswerPassesTheTurnLeavesNothingToUndo(t *testing.T) {
+func TestASaveWhoseAnswerPassesTheTurnGoesBackWithTheTurn(t *testing.T) {
 	t.Parallel()
 	a, e, goblins := heldForTheSave(t)
 	if _, err := a.askConcentration(t, a.master, e, "Pensantus", 10, newKey()); err != nil {
@@ -388,17 +388,15 @@ func TestASaveWhoseAnswerPassesTheTurnLeavesNothingToUndo(t *testing.T) {
 	}
 	a.skipSave(t, e, goblins)
 	s := &answeredScene{a: a, e: e}
-	s.send(t, a.ana, concentrationFace(20))
-	wantTurnPassedAndNothingToUndo(t, a, e)
+	wantTurnBack(t, a, func() { s.send(t, a.ana, concentrationFace(20)) })
 }
 
 // The Goblin's turn waits for no one here by the row written by hand: the app opens a Rebuke's question by a damage, and
 // none lands while a turn waits.
-func TestAPassThatPassesTheTurnLeavesNothingToUndo(t *testing.T) {
+func TestAPassThatPassesTheTurnGoesBackWithTheTurn(t *testing.T) {
 	t.Parallel()
 	a, e := reactorFight(t, pactWarlock)
 	passer, window := rebukeStrike(t, a, e, func() {})
 	a.execSQL(t, `UPDATE combatants SET turn_state = 'ended' WHERE id = $1`, a.id(t, "Goblin"))
-	a.mustAnswer(t, passer, e, window, passAnswer)
-	wantTurnPassedAndNothingToUndo(t, a, e)
+	wantTurnBack(t, a, func() { a.mustAnswer(t, passer, e, window, passAnswer) })
 }
