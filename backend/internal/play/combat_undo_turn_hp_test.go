@@ -6,6 +6,7 @@ import (
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/undotest"
 )
 
 // The master's "Desfazer" of a turn's end writes hit points, the temporary ones among them, only where the end changed
@@ -27,7 +28,7 @@ func (a *armed) typed(t *testing.T, query string, c *charactersv1.Character, n i
 // theEndIsRefused asks for the undo of the last end and requires a refusal that names label and writes nothing.
 func theEndIsRefused(t *testing.T, a *armed, e *playv1.Encounter, label string) {
 	t.Helper()
-	w := newUndoWatch(t, a)
+	w := &undoWatch{a: a, names: undotest.NewNames()} // newUndoWatch corrects the sheets, which refuses the undo by itself
 	before := w.picture(t)
 	err := a.undo(t, a.master, e, a.log(t, a.master, e).GetUndoableEventId())
 	b := wantBlockedBy(t, "UndoLastAction(the end)", err, blockedUndoTargetChanged)
