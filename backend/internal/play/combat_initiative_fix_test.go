@@ -361,8 +361,8 @@ func TestCorrectInitiativeOfACommandedCreatureIsRefusedAndItFollowsItsOwner(t *t
 		}
 	}
 	for _, u := range []*user{f.master, f.ana} {
-		if c := f.cannonOf(t, u); c.InitiativeFace != nil || c.GetInitiative() != 30 {
-			t.Errorf("the cannon = %v, want 30 and no d20: its owner was corrected", c)
+		if c := f.cannonOf(t, u); c.InitiativeFace != nil || c.Initiative != nil {
+			t.Errorf("the cannon = %v, want no total and no d20: a commanded creature shows none of its own", c)
 		}
 	}
 }
