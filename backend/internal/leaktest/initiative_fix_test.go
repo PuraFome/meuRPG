@@ -79,11 +79,76 @@ func correctionRun(t *testing.T, sym string, total int32, hidden, corrects bool)
 		if !corrects {
 			return
 		}
+		before := z.masterPlace(sym)
 		z.correct(sym, total)
+		if hidden && total < int32(20) && z.masterPlace(sym) == before {
+			t.Error("the creature did not move in the master's order: the row checks nothing")
+		}
 		if !slices.ContainsFunc(entriesIn(z.log(z.master)), func(e *playv1.CombatLogEntry) bool {
 			return e.GetKind() == playv1.CombatLogKind_COMBAT_LOG_KIND_INITIATIVE_CORRECTED && e.GetActorId() == z.ids[sym]
 		}) {
 			t.Error("the master reads no line of the correction: the row checks nothing")
 		}
 	})
+}
+
+// masterPlace is where the combatant stands in the order the master reads.
+func (z *effTable) masterPlace(sym string) int {
+	z.t.Helper()
+	return slices.IndexFunc(z.encounterOf(z.master).GetCombatants(), func(c *playv1.Combatant) bool { return c.GetId() == z.ids[sym] })
+}
+
+// undoLast is the master's undo of the last action.
+func (z *effTable) undoLast() {
+	z.t.Helper()
+	must(z.master.combat.UndoLastAction(z.t.Context(), rq(&playv1.UndoLastActionRequest{
+		CampaignId: z.campaign, EncounterId: z.enc.GetId(), ExpectedEventId: z.log(z.master).GetUndoableEventId(), IdempotencyKey: newKey(),
+	})))
+}
+
+// undoRun is what the players read and hear in a new world where the master corrected the creature's total and then
+// undoes it, or leaves it.
+func undoRun(t *testing.T, sym string, total int32, hidden, undoes bool) map[string]string {
+	t.Helper()
+	z := newEffTableWith(t, effOptions{fixedOrder: true, hideB: hidden})
+	z.correct(sym, total)
+	return z.heard(t, func() {
+		if undoes {
+			z.undoLast()
+		}
+	})
+}
+
+func TestTheUndoOfAQuietCorrectionTellsThePlayersNothing(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, sym string
+		total     int32
+		hidden    bool
+	}{
+		{"hidden, at once", "B", 10, true},
+		{"hidden, waiting", "B", 30, true},
+		{"seen, waiting", "A", 30, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			with, without := undoRun(t, tc.sym, tc.total, tc.hidden, true), undoRun(t, tc.sym, tc.total, tc.hidden, false)
+			for reader, want := range without {
+				if with[reader] != want {
+					t.Errorf("%s reads\n%s\nwant\n%s", reader, with[reader], want)
+				}
+			}
+		})
+	}
+}
+
+// The order of a creature the players see goes back with the undo: they are told.
+func TestTheUndoOfASeenCorrectionWorthAtOnceTellsThePlayers(t *testing.T) {
+	t.Parallel()
+	with := undoRun(t, "A", 5, false, true)
+	for _, stream := range []string{"ana's stream", "caio's stream"} {
+		if with[stream] == "" {
+			t.Errorf("%s is empty, want the hint that the combat changed", stream)
+		}
+	}
 }

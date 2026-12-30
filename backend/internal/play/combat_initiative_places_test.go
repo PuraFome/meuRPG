@@ -77,7 +77,13 @@ type play struct {
 // pass gives the turn to the next group, and lists who is in it.
 func (p *play) pass(t *testing.T) []string {
 	t.Helper()
-	ids, newRound, ok := nextTurnGroup(p.cs, p.current, "")
+	return p.passWithout(t, "")
+}
+
+// passWithout is pass when skip is leaving the fight and takes no turn.
+func (p *play) passWithout(t *testing.T, skip string) []string {
+	t.Helper()
+	ids, newRound, ok := nextTurnGroup(p.cs, p.current, skip)
 	if !ok {
 		t.Fatal("nobody can play")
 	}
@@ -113,7 +119,13 @@ func toPlace(t *testing.T, cs []playdb.Combatant, n int) (p *play, acted []strin
 // finish plays the round of the correction out and the whole next one.
 func (p *play) finish(t *testing.T, acted []string) (this, next []string, during []playdb.Combatant) {
 	t.Helper()
-	this = acted
+	return p.finishFrom(t, acted, nil)
+}
+
+// finishFrom is finish when the next round may have begun already, with these turns.
+func (p *play) finishFrom(t *testing.T, acted, begun []string) (this, next []string, during []playdb.Combatant) {
+	t.Helper()
+	this, next = acted, begun
 	for range 3 * len(p.cs) {
 		turn := p.pass(t)
 		switch p.round {
@@ -334,4 +346,168 @@ func TestInitiativePlacesOfAMountRiddenWhileItWaits(t *testing.T) {
 			}
 		}
 	}
+}
+
+// leave takes id out of the fight as leaveTurn does, and lists who the turn passed to, nil when it did not pass.
+func (p *play) leave(t *testing.T, id string) (turn []string) {
+	t.Helper()
+	if on := inCurrent(p.cs, p.current); slices.Contains(on, id) {
+		if others := slices.DeleteFunc(on, func(o string) bool { return o == id }); len(others) > 0 {
+			p.current = others[0]
+		} else {
+			turn = p.passWithout(t, id)
+		}
+	}
+	p.cs = slices.DeleteFunc(slices.Clone(p.cs), func(c playdb.Combatant) bool { return c.ID == id })
+	return turn
+}
+
+// waitingLeaves is one correction that waits, and then its combatant is removed or defeated before the round changes.
+func waitingLeaves(t *testing.T, cs []playdb.Combatant, place int, id string, total int32, removed bool) {
+	t.Helper()
+	p, acted, ok := toPlace(t, cs, place)
+	if !ok {
+		return
+	}
+	what := fmt.Sprintf("turn %d, %s to %d, then gone (removed %v)", place, id, total, removed)
+	p.correct(t, what, id, total)
+	if !slices.ContainsFunc(p.cs, waitsForRound) {
+		return
+	}
+	var next []string
+	stayed := slices.DeleteFunc(slices.Clone(cs), func(c playdb.Combatant) bool { return c.ID == id })
+	if removed {
+		if turn := p.leave(t, id); p.round == 2 {
+			acted = append(acted, turn...)
+		} else {
+			next = turn
+		}
+	} else {
+		p.cs = slices.Clone(p.cs)
+		p.cs[slices.IndexFunc(p.cs, func(c playdb.Combatant) bool { return c.ID == id })].Defeated = true
+	}
+	this, next, _ := p.finishFrom(t, acted, next)
+	onceEach(t, "the round of the correction", what, stayed, this)
+	onceEach(t, "the next round", what, stayed, next)
+}
+
+func TestInitiativePlacesOfOneThatLeavesWhileItWaits(t *testing.T) {
+	t.Parallel()
+	for name, cs := range placeWorlds(t) {
+		if name == "a commanded creature" || name == "a controlled mount and its rider" {
+			continue // leave does not take their followers along
+		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			everyLeaver(t, cs)
+		})
+	}
+}
+
+// everyLeaver runs waitingLeaves for every correctable combatant, place and total.
+func everyLeaver(t *testing.T, cs []playdb.Combatant) {
+	t.Helper()
+	for place := range len(groupRuns(cs)) {
+		for _, c := range cs {
+			if !correctable(cs, c) {
+				continue
+			}
+			for _, total := range totalsAround(cs) {
+				waitingLeaves(t, cs, place, c.ID, total, true)
+				waitingLeaves(t, cs, place, c.ID, total, false)
+			}
+			if t.Failed() {
+				return
+			}
+		}
+	}
+}
+
+// twoCase is the correction of two combatants, one after the other, with the turn at one place.
+func twoCase(t *testing.T, cs []playdb.Combatant, place int, ids [2]string, totals [2]int32) {
+	t.Helper()
+	p, acted, ok := toPlace(t, cs, place)
+	if !ok {
+		return
+	}
+	what := fmt.Sprintf("turn %d, %v to %v", place, ids, totals)
+	for i, id := range ids {
+		p.correct(t, what, id, totals[i])
+	}
+	this, next, during := p.finish(t, acted)
+	onceEach(t, "the round of the correction", what, cs, this)
+	onceEach(t, "the next round", what, cs, next)
+	for i, id := range ids {
+		if got := totalNow(t, during, id); got != totals[i] {
+			t.Errorf("%s: in the next round %s has %d, want %d", what, id, got, totals[i])
+		}
+	}
+}
+
+// pairsOf are the pairs of correctable combatants that do not move together.
+func pairsOf(cs []playdb.Combatant) [][2]string {
+	var out [][2]string
+	for i, a := range cs {
+		for _, b := range cs[i+1:] {
+			if correctable(cs, a) && correctable(cs, b) && !movedWith(cs, a)[b.ID] {
+				out = append(out, [2]string{a.ID, b.ID})
+			}
+		}
+	}
+	return out
+}
+
+func TestInitiativePlacesOfTwoCorrected(t *testing.T) {
+	t.Parallel()
+	for name, cs := range placeWorlds(t) {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			for place := range len(groupRuns(cs)) {
+				everyPair(t, cs, place)
+			}
+		})
+	}
+}
+
+// everyPair runs twoCase for every pair and both totals at one place.
+func everyPair(t *testing.T, cs []playdb.Combatant, place int) {
+	t.Helper()
+	for _, ids := range pairsOf(cs) {
+		for _, first := range totalsAround(cs) {
+			for _, second := range totalsAround(cs) {
+				twoCase(t, cs, place, ids, [2]int32{first, second})
+			}
+			if t.Failed() {
+				return
+			}
+		}
+	}
+}
+
+// A ridden creature of a summon whose others are corrected keeps the new total for when the ride ends, and follows its
+// rider until then: at once before the fight's first turn, and from the next round when it has to wait.
+func TestInitiativeOfARiddenSummonWhoseOthersAreCorrected(t *testing.T) {
+	t.Parallel()
+	cs := ride(t, fightOf(entrant("A", 20), entrant("W1", 12, inPack), entrant("W2", 12, inPack), entrant("C", 8, enemy)), "A", "W1")
+	check := func(t *testing.T, what string, now []playdb.Combatant, kept int32) {
+		t.Helper()
+		ridden, _ := combatantByID(now, "W1")
+		if got := totalNow(t, now, "W1"); got != kept || *ridden.Initiative != 20 {
+			t.Errorf("%s: the ridden wolf keeps %d and has %d, want %d and its rider's 20", what, got, *ridden.Initiative, kept)
+		}
+	}
+	after, waits := correctedOrder(cs, "W2", 3)
+	if waits {
+		t.Fatal("with nobody on turn the total waits")
+	}
+	check(t, "at once", after, 3)
+
+	p, acted, _ := toPlace(t, cs, 0)
+	p.correct(t, "the other wolf to 30", "W2", 30)
+	if !slices.ContainsFunc(p.cs, waitsForRound) {
+		t.Fatal("the total does not wait: the row checks nothing")
+	}
+	check(t, "while it waits", p.cs, 12)
+	_, _, during := p.finish(t, acted)
+	check(t, "in the next round", during, 30)
 }
