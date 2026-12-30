@@ -263,8 +263,8 @@ func (s *Service) closeWindow(ctx context.Context, c *combatTx, w playdb.Reactio
 		why = new(string(reason))
 	}
 	switch {
-	case w.PendingDamageID == nil && (c.ending != nil || status == windowClosed && windowTriggerOf(w).Phase == combat.PhaseEnd):
-		c.leftWindows = append(c.leftWindows, w.ID) // the undo opens it again, and a save asked at a turn's end waits again
+	case w.PendingDamageID == nil && (c.ending != nil || status == windowClosed && (w.Kind == string(reaction.Concentration) || windowTriggerOf(w).Phase == combat.PhaseEnd)):
+		c.leftWindows = append(c.leftWindows, w.ID) // the undo opens it again: a save asked at a turn's end or for a concentration waits again
 	case c.ending != nil && !c.ending.leaving:
 		c.ending.fixed = true // a damage the pass of the turn dropped stays dropped, and so does what waited on it
 	}

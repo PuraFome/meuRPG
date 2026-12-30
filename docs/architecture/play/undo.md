@@ -245,7 +245,8 @@ An "Ajustar" after the end, on a character the undo would write, refuses it as f
 
 A change other than `EndTurn` passes the turn when it releases a turn held for a save (`releaseHeldTurn`: an answer, a damage) or when the creatures on turn leave it with their caster's concentration (`dropCreatureCombatants`).
 It marks the turn before it passes (`beginEnding`), and its undo gives the turn back with what the next start wrote, before its own put-back (`turnFirst`).
-A save asked at a turn's end that the change closed waits again.
+A save asked at a turn's end, or for a concentration, that the change closed waits again, so the turn that came back is held.
+The answer to an area's save is no step of its own: the line of the turn it passed carries `by_zone_move`, the walk goes on to the action that asked, and the undo of that action gives the turn back too.
 A confirmed death, a removal and a sixth level of exhaustion have no undo, so the turn they pass stays passed.
 A released turn whose event kept no mark closes the chain (`chainForcedFall`).
 

@@ -205,7 +205,7 @@ func zoneDamageLine(kind string, ev actionEvent) bool {
 // chainCastZoneCatch: a creature caught by a zone at the cast (Grease, Entangle) is written after the cast's own
 // event, which is what an undo acts on: the line stays, what it changed goes with the cast, and it never closes
 // the undo chain. The same holds for the answer of a player's character to that catch, for the lines of the catches of
-// an action or a move of an area by hand, and of the answers to their saves, with the effects an answer put on or ended,
+// an action or a move of an area by hand, and of the answers to their saves, with the effects an answer put on or ended and the turn it passed,
 // which go with it, and for the line of a
 // damage that asked no save (zoneDamageLine): it goes with the movement that opened it. The "revealed" line of a
 // creature an area made appear never closes the chain either; it is undone with the change it belongs to.
@@ -215,7 +215,7 @@ func chainCastZoneCatch(c chainEvent) chainVerdict {
 			return chainSkip
 		}
 	}
-	if !slices.Contains([]string{eventZoneTriggered, eventLastingSaved, eventLastingAdded, eventLastingEnded}, c.row.Kind) {
+	if !slices.Contains([]string{eventZoneTriggered, eventLastingSaved, eventLastingAdded, eventLastingEnded, eventTurnEnded}, c.row.Kind) {
 		return chainGoOn
 	}
 	if ev, ok := c.payload(); ok && (ev.ByZoneMove || zoneDamageLine(c.row.Kind, ev) || (ev.Lasting != nil && ev.Lasting.Reason == zoneWhyCast)) {
