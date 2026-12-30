@@ -31,7 +31,7 @@ type turnBack struct {
 	Snaps   map[string]turnWas                       `json:"snaps,omitempty"`
 	Readied []string                                 `json:"readied,omitempty"` // the readied actions the next start lost
 	Held    []string                                 `json:"held,omitempty"`    // and who held one of them as a spell
-	Offers  []playdb.WaitOpportunityOfferAgainParams `json:"offers,omitempty"`  // the opportunity offers the end passes over
+	Offers  []playdb.WaitOpportunityOfferAgainParams `json:"offers,omitempty"`  // the opportunity offers the end passes over or skips
 	States  []actionEvent                            `json:"states,omitempty"`  // the table states before the next start counted them
 	Sights  []actionEvent                            `json:"sights,omitempty"`  // the familiar sights the next start ended
 	Fired   []playdb.SetLastingEffectTriggersParams  `json:"fired,omitempty"`   // the effects whose damage the next start dealt
