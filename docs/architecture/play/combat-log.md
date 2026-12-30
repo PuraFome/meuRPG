@@ -179,6 +179,7 @@ Changing the table rules (`SetTableRules`) writes no event either: it moves the 
 
 Each change is written in the same transaction as the change, with ids and numbers only; the event carries the `encounter_id`, the round and whether a hidden combatant was in it.
 A weapon's or action's name never goes in the event: the log reads it from the sheet, on the spot.
+The names of who left a running fight are kept in `combatant_removed` (the combatant's and, for a player's character, its creatures'), since their rows go; `tvline` writes the table screen's sentence from them.
 An `EFFECT` line with change `ENDED` carries `unused` when the effect was an on-hit one that ended with no hit having spent it (see [Lasting effects](lasting-effects.md)).
 It is stored in the line's event and read by the same readers as the line.
 The event of a call that went past a rule keeps `rules_passed` and the combatant that broke it; `CombatLogEntry.rules_passed` carries them only to the master and that combatant's player ([the master's warning](combat.md#the-masters-warning)).

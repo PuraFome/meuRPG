@@ -59,8 +59,10 @@ func TestLeftLineNamesTheCreatures(t *testing.T) {
 	e := a.start(t, plan{
 		npcs: []*playv1.Participant{{CharacterId: a.goblin.GetId()}}, npcRolls: []int{1}, reveal: []string{"Goblin"},
 		players: map[string]int32{"Toren": 18, "Pensantus": 10, "Sálvia": 1, "Esqueleto 1": 2}, // the casting rolls one initiative
-		at: map[string][2]int32{"Toren": {3, 3}, "Goblin": {4, 3}, "Pensantus": {10, 3}, "Sálvia": {6, 6},
-			"Esqueleto 1": {5, 3}, "Esqueleto 2": {5, 4}, "Esqueleto 3": {5, 5}},
+		at: map[string][2]int32{
+			"Toren": {3, 3}, "Goblin": {4, 3}, "Pensantus": {10, 3}, "Sálvia": {6, 6},
+			"Esqueleto 1": {5, 3}, "Esqueleto 2": {5, 4}, "Esqueleto 3": {5, 5},
+		},
 	})
 	names := slices.DeleteFunc(labels(e), func(l string) bool { return !strings.HasPrefix(l, "Esqueleto") })
 	if len(names) != 3 {

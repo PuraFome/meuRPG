@@ -42,7 +42,7 @@ func combatantLeftLine(_ *logBuilder, _ playdb.ListEncounterEventsRow, entry *lo
 
 // fillLeft names who left from the event: its row is gone.
 func (e *logEntry) fillLeft(_ *logViewing, out *playv1.CombatLogEntry) bool {
-	out.ActorLabel = e.ev.Left
+	out.ActorLabel, out.LeftWith = e.ev.Left, e.ev.LeftWith
 	return true
 }
 

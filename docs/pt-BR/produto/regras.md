@@ -841,6 +841,8 @@ O que ele pôs nos outros continua neles com o tempo que resta, uma contagem que
 As criaturas dele, inclusive a própria montaria, saem junto; outra montaria fica, quem o montava fica no chão, as agarradas dele acabam e as perguntas abertas se fecham, devolvendo uma Inspiração gasta numa delas.
 Um dano ainda por resolver que o cite, ou cite uma dessas criaturas, é resolvido antes. Ele pode voltar como uma entrada tardia. A retirada não pode ser desfeita.
 O registro diz "<nome> saiu do combate.": a todos quando é o personagem de um jogador ou uma criatura que os jogadores veem, só ao mestre quando é uma que ele mantém escondida. As linhas anteriores do personagem de um jogador continuam com o nome dele.
+A linha também diz o nome das criaturas que saíram com o personagem de um jogador, a todos que a leem, a tela da mesa inclusive.
+Enquanto o combate corre, o mestre e o jogador daquele personagem sabem quem saiu (e com quais criaturas) até ele estar no combate de novo; o mestre continua sabendo depois do fim, para saber quem recebe XP.
 
 Quem vê um combatente lê que ele está concentrando.
 O mestre e o jogador do próprio combatente leem o nome da magia.

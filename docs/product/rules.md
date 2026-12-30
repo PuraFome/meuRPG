@@ -841,6 +841,8 @@ What it put on the others stays on them with the time it has left, a count that 
 Its creatures, its own mount among them, leave with it; another mount stays, whoever rode it stands on the ground, its grapples end and its open questions close, returning an Inspiration spent on one.
 A damage still to settle that names it, or one of those creatures, is settled first. It may come back as a late entry. The removal cannot be undone.
 The log says "<nome> saiu do combate.": to everybody for a player's character or a creature the players see, to the master alone for one he keeps hidden. The earlier lines of a player's character keep its name.
+The line also names the creatures that left with a player's character, to everybody who reads it, the table screen included.
+While the fight runs, the master and that character's player are told who left (and with which creatures) until it is in the fight again; the master still is after the end, for who receives XP.
 
 Everyone who sees a combatant reads that it is concentrating.
 The master and the combatant's own player read the name of the spell.
