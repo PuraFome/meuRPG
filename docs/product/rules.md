@@ -616,6 +616,10 @@ In a battle with several identical NPCs, each rolls its own initiative; the grou
 
 - The app rolls every NPC copy at once, one roll each (d20 plus the sheet's bonus). The player rolls their own, in the app or typing the physical d20 (RN-18). The exceptions are the creatures of a single summon of a player character, which share one roll, and a creature its owner's bonus action commands, which rolls none.
 - The order is the highest total, then the highest bonus, and when both tie the master decides. Combat starts only with all initiatives in.
+- **Correcting an initiative.** In a running fight the master may change a total, from 1 to 99, of a combatant that has one. A summon's creatures move together; a commanded creature, a mount that carries a rider and a defeated combatant take no correction of their own.
+  It is worth at once when the combatant keeps its place before or after the turn that is running. Otherwise, when it is in that turn, or when either total is the total of the group on turn, it waits and comes in as the round changes, before the first group of the new round is chosen.
+  A new correction replaces the one that waits, and the master may take it back. Nobody acts twice in a round or loses a turn.
+  A player reads their own correction; of an NPC's no player reads a number, only that the order changed.
 - **Coming into a running fight.** The master may bring a player's character into a fight that is running, with its hit points, effects, form, concentration and creatures, and no initiative.
   Its player rolls it, in the app or typing the d20, with everything that touches that roll at the setup, or the master does.
   Until then it waits last, is given no turn, and the fight goes on.

@@ -64,6 +64,7 @@ The mode (`grid` or `theatre`) is chosen at the start and never changes (see [Th
 | `GetEncounter` | Members, filtered | The session's latest combat, including one that just ended, or none |
 | `SubmitInitiative` | The player on their own character; the master on any | d20 rolled in the app (`roll_in_app`) or the typed physical d20 (`d20_face`), under RN-18. In `setup`, and in `active` for a combatant that has no initiative (a second roll there is `INITIATIVE_ALREADY_SET`, the master's too). A character creature's roll sets its whole summon group. A player's character that holds a Bardic Inspiration die, or a halfling's 1, gets a question first (`held_roll_offer`, see held-rolls.md) |
 | `SetInitiativeOrder` | Master | Orders a tie (same total and bonus) |
+| `CorrectInitiative` | Master | `active` only. Corrects a combatant's total, or with no `total` takes back the correction that waits; `dry_run` answers what would happen and writes nothing. `invalid_argument` outside 1 to 99, for the total it has or the one that waits, and for a follower or a defeated one |
 | `BeginCombat` | Master | `active`, round 1, the first in the order on turn. Without someone's initiative: `INITIATIVE_MISSING` with who is missing |
 | `EndTurn` | The member's player; the master (any) | Ends one member's part of the turn; when the last acting member ends, the turn passes to the next group not defeated and, after the last, the round rises. `aborted` if `expected_combatant_id` is no longer a member who acts. Refused with `PENDING_DAMAGE` (damage to roll, to apply, or a reaction of the combatant on turn pending) unless the master passes anyway (`discard_pending_damage`); `DEATH_SAVE_DUE` for a player's character with a death save to roll (the master too: he rolls it with `RollDeathSave`, in the app or with a typed d20, and then ends the turn); `REACTION_PENDING`, `MOUNT_SAVE_PENDING` (a rider's save to stay on its mount), `OPPORTUNITY_PENDING`, `HIDDEN_REVEAL_PENDING` while those wait. If nobody is on turn (the combatant left or its character was deleted) only the master calls, and the turn restarts from the first in the order in the same round |
 | `EndEncounter` | Master | `ended`; the players' tokens go where they stopped, and every combatant backed by a character (a player's or an NPC's) has its Cutting Words allies switch turned off (`settleEndedCombatants`; the end of a game session does the same). Ending again is not an error |
@@ -243,6 +244,11 @@ Movement is in [Movement](movement.md).
 Whoever has not rolled goes last.
 The server stores each position (`order_index`) and rebuilds the order on every roll or reinforcement.
 A player rolls their own initiative once; the master can correct any value.
+In a running fight the master changes a total with `CorrectInitiative` (`combat_initiative_fix.go`), 1 to 99.
+It is worth at once when the combatant keeps its place before or after the group on turn.
+Otherwise, when the combatant is in the turn, or when either total is the total of the group on turn, it waits in `combatants.initiative_next`: the order stays, and `startTurn` puts it in as the round changes, before the first group of the new round is chosen.
+The creatures of one summon move together. A commanded creature, a mount that carries a rider and a defeated combatant take no correction of their own.
+A dry run answers what the call would do (`InitiativeCorrection`); the write sends that answer back as `expected` and is `aborted` when it no longer holds.
 Each NPC rolls its own on the server with `crypto/rand`; the physical die is validated by `platform/dice`.
 
 ## Coming into a running fight
