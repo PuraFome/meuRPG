@@ -1447,7 +1447,16 @@ describe('NpcCard: a creature the master hid attacks (#1916)', () => {
     card.mode.picked.set(RollMode.NORMAL);
     fixture.detectChanges();
     expect(el.querySelector('.reason__field')).toBeNull();
-    await card.rollApp();
+    expect(el.textContent).not.toContain('Motivo');
+    const go = Array.from(el.querySelectorAll('button')).find((b) =>
+      b.textContent!.includes('Rolar ataque'),
+    )!;
+    expect(go.disabled).toBe(false);
+    expect(go.getAttribute('aria-disabled')).not.toBe('true');
+    go.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
     expect(rollAttack.mock.calls[0][9]).toEqual({ mode: RollMode.NORMAL, reason: '' });
     expect(reminder(el)).not.toBeNull();

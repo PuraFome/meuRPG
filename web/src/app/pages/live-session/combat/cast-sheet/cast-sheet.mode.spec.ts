@@ -229,6 +229,8 @@ describe('CastSheet: a creature the master hid casts (#1916)', () => {
     }
     sheet.s.cast.set(create(SpellCastSchema, {}));
     s.fixture.detectChanges();
+    await s.fixture.whenStable();
+    s.fixture.detectChanges();
     return s.el.querySelector('app-hidden-reminder .mr-notice--neutral:not([hidden])');
   }
 

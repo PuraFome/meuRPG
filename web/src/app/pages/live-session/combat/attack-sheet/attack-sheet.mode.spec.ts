@@ -682,7 +682,12 @@ describe('AttackSheet: a creature the master hid attacks (#1916)', () => {
     s.chooseTarget();
     s.pick('Normal');
     expect(s.el.querySelector('.reason__field')).toBeNull();
-    await roll(s);
+    expect(plain(s.el.textContent)).not.toContain('Motivo');
+    const go = s.button('Rolar')!;
+    expect(go.disabled).toBe(false);
+    expect(go.getAttribute('aria-disabled')).not.toBe('true');
+    go.click();
+    await s.fixture.whenStable();
     expect(sent(s)).toMatchObject({ mode: RollMode.NORMAL, reason: '' });
   });
 
@@ -692,8 +697,25 @@ describe('AttackSheet: a creature the master hid attacks (#1916)', () => {
     s.chooseTarget();
     expect(reminder(s)).toBeNull();
     await roll(s);
+    await s.fixture.whenStable();
+    s.fixture.detectChanges();
     expect(reminder(s)).not.toBeNull();
     expect(s.el.querySelector('app-attack-result app-hidden-reminder')).toBeNull();
+  });
+
+  it('reminds nothing while the d20 is still held', async () => {
+    const held = missed();
+    held.mockResolvedValue({
+      ...(await held()),
+      roll: { heldForReaction: true, sources: [], d20: { faces: [3], total: 8 } },
+    });
+    const s = setup({ targets: [target()], master: true, api: { rollAttack: held } });
+    hide(s);
+    s.chooseTarget();
+    await roll(s);
+    await s.fixture.whenStable();
+    s.fixture.detectChanges();
+    expect(reminder(s)).toBeNull();
   });
 
   it('reminds nobody who is not the master', async () => {
