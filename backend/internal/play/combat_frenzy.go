@@ -181,10 +181,13 @@ func (s *Service) tiredBack(ctx context.Context, c *combatTx, run *undoRun, t *t
 		if err != nil {
 			return err
 		}
+		who, here := combatantByID(cs, was.Row.ID)
+		if here {
+			was.Row.HpCurrent = who.HpCurrent // catchesBack's to put back
+		}
 		if err := c.q.SetCombatantExhaustion(ctx, was.Row); err != nil {
 			return fmt.Errorf("take the exhaustion back: %w", err)
 		}
-		who, here := combatantByID(cs, was.Row.ID)
 		if !here || who.Kind != kindPlayer {
 			continue
 		}
