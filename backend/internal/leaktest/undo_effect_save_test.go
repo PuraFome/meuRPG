@@ -34,8 +34,12 @@ func TestTheUndoOfAHiddenEffectSaveTellsNoMoreThanItsAnswer(t *testing.T) {
 	}
 	window := rt.encounterOf(m).GetReactionWindows()[i].GetId()
 
+	// The revision a player reads counts what they could see, and never goes down: it is compared apart.
+	revision := func(p *person) int32 { return rt.encounterOf(p).GetRevision() }
 	reads := func(p *person) string {
-		return normalizeRead(jsonOf(rt.encounterOf(p))) + normalizeRead(jsonOf(rt.logOf(p)))
+		e := rt.encounterOf(p)
+		e.Revision = 0
+		return normalizeRead(jsonOf(e)) + normalizeRead(jsonOf(rt.logOf(p)))
 	}
 	before := map[*person]string{ana: reads(ana), caio: reads(caio)}
 	players := []*person{ana, caio}
@@ -46,6 +50,7 @@ func TestTheUndoOfAHiddenEffectSaveTellsNoMoreThanItsAnswer(t *testing.T) {
 	})))
 	w.marks(listeners)
 	answered := map[*person][]string{ana: kindsSince(listeners[ana], start[ana]), caio: kindsSince(listeners[caio], start[caio])}
+	counted := map[*person]int32{ana: revision(ana), caio: revision(caio)}
 	undoable := rt.logOf(m).GetUndoableEventId()
 	undo := w.marks(listeners)
 	must(m.combat.UndoLastAction(t.Context(), rq(&playv1.UndoLastActionRequest{CampaignId: w.campaign, EncounterId: encounter, ExpectedEventId: undoable, IdempotencyKey: newKey()})))
@@ -59,6 +64,9 @@ func TestTheUndoOfAHiddenEffectSaveTellsNoMoreThanItsAnswer(t *testing.T) {
 			if !slices.Contains(answered[p], kind) {
 				t.Errorf("%s heard %s of the undo, and nothing of the kind of the answer (%v)", p.name, kind, answered[p])
 			}
+		}
+		if got := revision(p); got != counted[p] {
+			t.Errorf("%s reads revision %d after the undo, want the answer's %d", p.name, got, counted[p])
 		}
 		if got := reads(p); got != before[p] {
 			t.Errorf("%s reads the combat differently after the answer and its undo:\n%s\nwant\n%s", p.name, got, before[p])

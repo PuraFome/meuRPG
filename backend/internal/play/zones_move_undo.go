@@ -128,6 +128,9 @@ func keepCaught(ctx context.Context, c *combatTx, payload any) (any, error) {
 		ev.ZoneMove.Pendings = append(ev.ZoneMove.Pendings, ev.Pending)
 	}
 	ev.ByZoneMove = c.areaAnswer()
+	if err == nil && c.kind == eventLastingSaved && !ev.ByZoneMove {
+		ev.ZoneMove.Conditions = nil // the effects that come back give them again
+	}
 	if c.ending != nil && turnEnd(c.kind) && ev.ZoneMove != nil {
 		ev.ZoneMove.Economy = nil  // the turn's own snaps give the actions back
 		if ev.ZoneMove.Nothing() { // an end of turn that reached nobody says nothing of it
@@ -178,8 +181,7 @@ func (u *undoer) effectSaved(ctx context.Context, ev actionEvent) error {
 	if ev.Target != "" {
 		return u.zoneMoveBack(ctx, ev)
 	}
-	who, ok := u.find(ev.Actor)
-	if ok {
+	if who, ok := u.find(ev.Actor); ok {
 		return u.rollPaidBack(ctx, who, ev)
 	}
 	return nil

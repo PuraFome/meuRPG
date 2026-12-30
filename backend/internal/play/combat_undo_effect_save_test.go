@@ -94,8 +94,11 @@ func TestUndoEffectSave_TwoQuestionsOfOneEndGoBackInTheOtherOrder(t *testing.T) 
 
 func TestUndoEffectSave_AnAnswerThatClosedTheOtherQuestionOfItsEffectOpensBoth(t *testing.T) {
 	t.Parallel()
-	a, e, w, _ := goblinSaving(t, laughterKey)
-	if _, err := a.adjustHP(t, e, "Goblin", damageHP(1)); err != nil {
+	a, e := turnsFight(t)
+	a.mustAddEffect(t, e, laughterKey, []string{"Toren"}, a.rounds(t, 10, "Toren"))
+	w := newUndoWatch(t, a)
+	a.mustEndTurnRaw(t, e)
+	if _, err := a.adjustHP(t, e, "Toren", damageHP(1)); err != nil {
 		t.Fatalf("AdjustCombatantHitPoints() error = %v", err)
 	}
 	if n := a.openSaves(t); n != 2 {
@@ -160,8 +163,7 @@ func TestUndoEffectSave_TheLegendaryResistanceComesBack(t *testing.T) {
 
 func TestUndoEffectSave_TheInspirationComesBack(t *testing.T) {
 	t.Parallel()
-	a := fighterTable(t, "race:human")
-	e := a.closeFight(t)
+	a, e := turnsFight(t)
 	f := favorFightOf(t, a, e)
 	a.mustAddEffect(t, e, holdPerson, []string{"Toren"}, a.rounds(t, 10, "Toren"))
 	a.passTo(t, e, "Toren")
