@@ -6,19 +6,6 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
-// An end of turn that also wrote what its undo does not give back, by the settling of the change, is not offered.
-func TestUndoTurnEnd_NotOfferedWhenTheSettlingWrote(t *testing.T) {
-	t.Parallel()
-	for name, run := range map[string]func(t *testing.T){
-		"an offer nobody can answer is skipped": anOfferGoesDead,
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			run(t)
-		})
-	}
-}
-
 func TestUndoTurnEnd_AnotherCombatantsStaleQuestionComesBack(t *testing.T) {
 	t.Parallel()
 	anotherHeldRollGoesStale(t)
@@ -41,20 +28,21 @@ func anotherHeldRollGoesStale(t *testing.T) {
 	theEndGoesBack(t, a, e, newUndoWatch(t, a))
 }
 
-// Goblin 1 has an offer on Toren, who still acts, and no reaction left (written by hand) when Brisa's part ends.
-func anOfferGoesDead(t *testing.T) {
-	t.Helper()
+// Goblin 1 has an offer on Toren, who still acts, and falls as Brisa's part ends.
+func TestUndoTurnEnd_TheOfferOfWhoFellWaitsAgain(t *testing.T) {
+	t.Parallel()
 	a, e := jointFight(t, false)
 	if _, err := a.offer(t, a.master, e, "Toren", "Goblin 1"); err != nil {
 		t.Fatalf("OfferOpportunity() error = %v", err)
 	}
-	a.execSQL(t, `UPDATE combatants SET reaction_used = true WHERE id = $1`, a.id(t, "Goblin 1"))
-	if _, err := a.endPart(t, a.master, e, "Brisa"); err != nil {
-		t.Fatalf("EndTurn(Brisa's part) error = %v", err)
-	}
-	a.wantWritten(t, `SELECT count(*) FROM opportunity_offers WHERE state = 'skipped'`)
-	wantUnmarkedEnd(t, a)
-	wantEndNotOffered(t, a, e)
+	fallsAtEndOf(t, a, e, "Goblin 1", "Brisa")
+	newUndoWatch(t, a).run(t, "the end of Brisa's part", nil, func() {
+		if _, err := a.endPart(t, a.master, e, "Brisa"); err != nil {
+			t.Fatalf("EndTurn(Brisa's part) error = %v", err)
+		}
+		a.wantWritten(t, `SELECT count(*) FROM opportunity_offers WHERE state = 'skipped'`)
+	})
+	a.wantWritten(t, `SELECT count(*) FROM opportunity_offers WHERE state = 'pending'`)
 }
 
 func TestUndoTurnEnd_TwoEndsGoBackOneByOne(t *testing.T) {
