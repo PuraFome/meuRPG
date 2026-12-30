@@ -20,6 +20,7 @@ import {
   type Approval,
   ROLL_MODES,
   isBetter,
+  isUnmarked,
   modeStatus,
   modeWord,
   orNormal,
@@ -48,6 +49,8 @@ let nextId = 0;
 export class RollModePicker {
   readonly suggested = input<RollMode>(RollMode.NORMAL);
   readonly sources = input<readonly AdvantageSource[]>([]);
+  /** The mode without the mark of a creature the master hid: picking it asks no reason. */
+  readonly withoutMark = input(RollMode.UNSPECIFIED);
   /** The master sets any mode; a player asks him for a better one, or cannot (a spell's attack). */
   readonly approval = input<Approval>('request');
   /** The request of this attack, as the combat shows it now. */
@@ -80,7 +83,14 @@ export class RollModePicker {
   protected readonly noFogNote = computed(() => this.fog.off() && this.approval() === 'free');
   protected readonly modes = ROLL_MODES;
   protected readonly status = computed(() =>
-    modeStatus(this.approval(), this.suggested(), this.mode(), this.reason(), this.request()),
+    modeStatus(
+      this.approval(),
+      this.suggested(),
+      this.mode(),
+      this.reason(),
+      this.request(),
+      this.withoutMark(),
+    ),
   );
   protected readonly pending = computed(
     () => this.request()?.status === RollModeRequestStatus.PENDING,
@@ -94,7 +104,11 @@ export class RollModePicker {
   );
   /** The reason field: any change from the suggestion, until the master has answered. */
   protected readonly needsReason = computed(
-    () => this.changed() && !this.answered() && this.status() !== 'blocked',
+    () =>
+      this.changed() &&
+      !this.answered() &&
+      this.status() !== 'blocked' &&
+      !isUnmarked(this.approval(), this.mode(), this.withoutMark()),
   );
   protected readonly reasonLength = computed(() => this.reason().trim().length);
 

@@ -7,7 +7,13 @@ import type {
 import { RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import type { ModeChoice } from '../../../../core/combat/combat-client-types';
 import { withDistance } from '../../../../core/combat/reach-mark';
-import { d20Count, modeStatus, modeWord, orNormal } from '../../../../core/combat/roll-mode';
+import {
+  d20Count,
+  isUnmarked,
+  modeStatus,
+  modeWord,
+  orNormal,
+} from '../../../../core/combat/roll-mode';
 import { modeChoiceOf } from './attack-sheet-view';
 import type { AttackState } from './attack-state';
 import type { ModeRequests } from './mode-requests';
@@ -39,6 +45,7 @@ export class AttackMode {
   private readonly from = computed(() => (this.s.data.opportunity ? this.offered() : this.reach()));
   readonly suggested = computed(() => orNormal(this.from()?.rollMode ?? RollMode.NORMAL));
   readonly sources = computed(() => this.from()?.sources ?? []);
+  readonly withoutMark = computed(() => this.reach()?.modeWithoutMark ?? RollMode.UNSPECIFIED);
   /** The sources listed on their own, where there is no picker to list them: an opportunity attack's. */
   readonly offerSources = computed(() => (this.s.data.opportunity ? this.sources() : []));
   /** The name of the list of sources. */
@@ -56,6 +63,7 @@ export class AttackMode {
       this.chosen(),
       this.requests.reason(),
       this.requests.request(),
+      this.withoutMark(),
     ),
   );
   /** The dice may be rolled: the mode is settled (or the server picks it, for an opportunity attack). */
@@ -96,6 +104,7 @@ export class AttackMode {
       chosen: this.chosen(),
       suggested: this.suggested(),
       reason: this.requests.reason(),
+      unmarked: isUnmarked(this.approval, this.chosen(), this.withoutMark()),
     });
   }
 }

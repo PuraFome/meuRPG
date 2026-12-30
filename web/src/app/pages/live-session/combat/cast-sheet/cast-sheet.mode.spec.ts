@@ -1,9 +1,14 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { create } from '@bufbuild/protobuf';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
-import { CoverDegree, CoverSource } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import {
+  CoverDegree,
+  CoverSource,
+  SpellCastSchema,
+} from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import { ActionEconomy, SpellAttackType } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
@@ -189,9 +194,9 @@ describe('CastSheet: a creature the master hid casts (#1916)', () => {
     });
     const sheet = s.fixture.componentInstance as unknown as {
       md: Mode;
-      choices: { attackedIds: () => string[] };
+      s: { chosen: { set(ids: string[]): void } };
     };
-    sheet.choices.attackedIds = () => ['g', 'h'];
+    sheet.s.chosen.set(['g', 'h']);
     return sheet;
   }
 
@@ -216,11 +221,13 @@ describe('CastSheet: a creature the master hid casts (#1916)', () => {
       encounter({ combatants: [combatant({ id: 'c', label: 'Mago', hidden: true })] } as never),
     );
     const sheet = s.fixture.componentInstance as unknown as {
-      s: { stage: { set(v: string): void } };
+      s: { cast: { set(v: unknown): void } };
       ch: { kind: () => string };
     };
-    sheet.ch.kind = () => kind;
-    sheet.s.stage.set('done');
+    if (kind === 'save') {
+      sheet.ch.kind = () => kind;
+    }
+    sheet.s.cast.set(create(SpellCastSchema, {}));
     s.fixture.detectChanges();
     return s.el.querySelector('app-hidden-reminder .mr-notice--neutral:not([hidden])');
   }

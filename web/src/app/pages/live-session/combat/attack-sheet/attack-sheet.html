@@ -102,6 +102,7 @@
           [class.tight]="s.typing() && s.far().distances.length > 0"
           [suggested]="mode.suggested()"
           [sources]="mode.sources()"
+          [withoutMark]="mode.withoutMark()"
           [approval]="mode.approval"
           [request]="modes.request()"
           [mode]="mode.chosen()"
@@ -255,6 +256,8 @@
           [scrollBody]="body"
         />
       }
+
+      <app-hidden-reminder [campaignId]="data.campaignId" [encounter]="data.state.encounter()" [attackerId]="data.attackerId" [master]="!!data.master" [state]="data.state" />
 
       @if (s.stage() === 'done') {
         @if (s.damage() && dmg.after()) {

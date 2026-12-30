@@ -87,6 +87,7 @@
               approval="free"
               [suggested]="mode.suggested()"
               [sources]="mode.sources()"
+              [withoutMark]="mode.withoutMark()"
               [mode]="mode.chosen()"
               (modeChange)="mode.picked.set($event)"
               [(reason)]="mode.reason"
@@ -279,6 +280,7 @@
         />
       }
     </app-npc-result>
+    <app-hidden-reminder [campaignId]="campaignId()" [encounter]="encounter()" [attackerId]="subject().id" [master]="true" [state]="state()" />
   }
 </ng-template>
 
