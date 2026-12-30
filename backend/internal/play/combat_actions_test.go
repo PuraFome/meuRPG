@@ -755,8 +755,8 @@ func TestMR012_DamageToAnNPCIsAppliedAndDefeatsIt(t *testing.T) {
 			t.Errorf("AdjustCombatantHitPoints(%s) = %v, want invalid_argument", name, err)
 		}
 	}
-	if _, err := a.adjustHP(t, e, "Toren", damageHP(1)); connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Errorf("AdjustCombatantHitPoints(a player's character) = %v, want invalid_argument (use the vitals)", err)
+	if _, err := a.adjustHP(t, e, "Toren", damageHP(1)); err != nil {
+		t.Errorf("AdjustCombatantHitPoints(a player's character) error = %v, want it taken", err)
 	}
 }
 
