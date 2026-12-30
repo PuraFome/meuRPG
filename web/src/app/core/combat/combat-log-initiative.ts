@@ -5,7 +5,7 @@ import {
   CombatLogKind,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { LogLine } from './combat-log-types';
-import { manyOf } from './initiative-fix';
+import { theMany } from './initiative-fix';
 
 /** "… teve a iniciativa corrigida pelo mestre, de 9 para 19, a partir da rodada 3". A line that takes the correction back
  * has in `from` the total that stays. */
@@ -20,11 +20,7 @@ function initiativeLogText(i: CombatLogInitiative): string {
 
 /** The creatures of one casting move together and are named together: "Os 3 Lobos Sombrios". */
 function movedName(actor: string, together: number): string {
-  if (together <= 1) {
-    return actor;
-  }
-  const many = manyOf(actor);
-  return `${many.feminine ? 'As' : 'Os'} ${together} ${many.name}`;
+  return together <= 1 ? actor : theMany(actor, together);
 }
 
 interface InitiativeArgs {

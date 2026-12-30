@@ -54,6 +54,8 @@
     >
       {{ label() }}
     </button>
-    <button matButton type="button" (click)="close()">Cancelar</button>
+    <button matButton type="button" [disabled]="busy()" disabledInteractive (click)="close()">
+      Cancelar
+    </button>
   </div>
 </div>

@@ -63,5 +63,12 @@ describe('the log of a corrected initiative', () => {
     expect(undoLabel(entry({ actorLabel: 'Goblin 2' }), new Set(['Toren']))).toBe(
       'a correção da iniciativa do Goblin 2',
     );
+    const actorLabel = 'Lobo Sombrio 1';
+    expect(undoLabel(entry({ actorLabel, initiative: { together: 3 } }))).toBe(
+      'a correção da iniciativa dos 3 Lobos Sombrios',
+    );
+    expect(undoLabel(entry({ actorLabel: 'Cobra 2', initiative: { together: 2 } }))).toBe(
+      'a correção da iniciativa das 2 Cobras',
+    );
   });
 });

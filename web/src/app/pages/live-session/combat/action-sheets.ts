@@ -34,7 +34,7 @@ import { needsSheet, resourceOf, usedNote } from '../../../core/combat/feature-u
 import { readySpeed } from '../../../core/combat/ready';
 import { readyChoices } from '../../../core/combat/ready-choices';
 import { ActionKey } from '../../../core/connect/idempotency';
-import { CorrectionOpener } from './correct-initiative/open-correct-initiative';
+import { openCorrectInitiative } from './correct-initiative/open-correct-initiative';
 import { openResource, type ResourceFlow } from './resource-sheets';
 import { SpendSheet, type SpendSheetData } from './theatre/spend-sheet';
 import {
@@ -50,11 +50,7 @@ import { inject } from '@angular/core';
 /** The dialogs of one purpose the combat screen opens: the door, a spell's description, the conditions, the adjust of an
  * NPC, the movement spent, the search for traps, a class feature, a class resource, the familiar's eyes and Wild Shape. */
 export class ActionSheets {
-  private readonly correction: CorrectionOpener;
-
-  constructor(private readonly ctx: CombatSheetsContext) {
-    this.correction = new CorrectionOpener(ctx);
-  }
+  constructor(private readonly ctx: CombatSheetsContext) {}
 
   /** The master taps a door of the map: its sheet opens (open, close, lock, or reveal a secret door). The map reads itself again on the stream. */
   door(door: DoorSquare): void {
@@ -146,7 +142,7 @@ export class ActionSheets {
 
   /** "Corrigir iniciativa" and "Mudar a correção" (#1668). */
   correctInitiative(combatantId: string): Promise<void> {
-    return this.correction.open(combatantId);
+    return openCorrectInitiative(this.ctx, combatantId);
   }
 
   /** "Gastar movimento" (a combat without a map): the sheet that asks how far. For the player's character, or for one of their creatures. */

@@ -4,52 +4,44 @@ import { openSheet } from '../../../../shared/sheet/sheet-host';
 import { type CombatSheetsContext, sameFight } from '../combat-sheets-context';
 import type { CorrectInitiativeData } from './correct-initiative';
 
-export class CorrectionOpener {
-  private opening = false;
+/** The screens whose dialog is loading: the sheet opens after the load, so a second tap would open a second one. */
+const opening = new WeakSet<CombatSheetsContext>();
 
-  constructor(private readonly ctx: CombatSheetsContext) {}
-
-  /** Once corrected, the focus goes to the combatant's row. */
-  async open(combatantId: string): Promise<void> {
-    const e = this.ctx.encounter();
-    const combatant = e?.combatants.find((c) => c.id === combatantId);
-    if (!e || !combatant || this.opening) {
-      return;
-    }
-    // The sheet opens after the load, so a second tap before it ends would open a second one.
-    this.opening = true;
-    const same = sameFight(this.ctx);
-    const { CorrectInitiative } = await import('./correct-initiative').finally(
-      () => (this.opening = false),
-    );
-    if (!same()) {
-      return;
-    }
-    const data: CorrectInitiativeData = {
-      campaignId: this.ctx.campaignId(),
-      encounterId: e.id,
-      combatant,
-      state: this.ctx.state(),
-    };
-    openSheet<InstanceType<typeof CorrectInitiative>, CorrectInitiativeData, boolean>(
-      this.ctx.dialog,
-      this.ctx.bottomSheet,
-      CorrectInitiative,
-      {
-        data,
-        ariaLabel: `Corrigir a iniciativa de ${combatant.label}`,
-        labelledBy: 'correct-initiative-title',
-        titleOnPhone: true,
-        width: '480px',
-      },
-    ).subscribe((corrected) => {
-      if (corrected) {
-        // After the sheet gave the focus back to its opener.
-        setTimeout(() => {
-          const row = `[data-combatant="${combatantId}"] .row__head`;
-          focusWithRing(document.querySelector<HTMLElement>(row));
-        });
-      }
-    });
+/** Once corrected, the focus goes to the combatant's row. */
+export async function openCorrectInitiative(
+  ctx: CombatSheetsContext,
+  combatantId: string,
+): Promise<void> {
+  const e = ctx.encounter();
+  const combatant = e?.combatants.find((c) => c.id === combatantId);
+  if (!e || !combatant || opening.has(ctx)) {
+    return;
   }
+  opening.add(ctx);
+  const same = sameFight(ctx);
+  const { CorrectInitiative } = await import('./correct-initiative').finally(() =>
+    opening.delete(ctx),
+  );
+  if (!same()) {
+    return;
+  }
+  openSheet<InstanceType<typeof CorrectInitiative>, CorrectInitiativeData, boolean>(
+    ctx.dialog,
+    ctx.bottomSheet,
+    CorrectInitiative,
+    {
+      data: { campaignId: ctx.campaignId(), encounterId: e.id, combatant, state: ctx.state() },
+      labelledBy: 'correct-initiative-title',
+      titleOnPhone: true,
+      width: '480px',
+    },
+  ).subscribe((corrected) => {
+    if (corrected) {
+      // After the sheet gave the focus back to its opener.
+      setTimeout(() => {
+        const row = `[data-combatant="${combatantId}"] .row__head`;
+        focusWithRing(document.querySelector<HTMLElement>(row));
+      });
+    }
+  });
 }

@@ -45,7 +45,8 @@ const STALE =
 /**
  * "Corrigir iniciativa" (#1668): one number, and before the tap that counts, the server's word on where it puts the
  * combatant and from which round (`CorrectInitiative` dry run). Only the answer of the last number typed counts. The write
- * sends the answer the master read, so a combat that moved meanwhile refuses it. Closes with `true` once corrected.
+ * sends the answer the master read, so a combat that moved meanwhile refuses it. Closes with `true` once corrected, and
+ * with `false` when its combatant leaves the fight or is defeated.
  */
 @Component({
   selector: 'app-correct-initiative',
@@ -87,6 +88,8 @@ export class CorrectInitiative {
   /** The server's answer about the number in the field, `null` while it is awaited. */
   private readonly answer = signal<InitiativeCorrection | null>(null);
   protected readonly error = signal('');
+  /** The last question got no answer: the main button asks it again. */
+  private readonly failed = signal(false);
   protected readonly busy = signal(false);
 
   protected readonly line = computed(() => {
@@ -101,10 +104,16 @@ export class CorrectInitiative {
   });
   private readonly takesBack = computed(() => this.answer()?.change === Change.TAKES_BACK);
   protected readonly off = computed(() => {
+    if (this.failed()) {
+      return false;
+    }
     const change = this.answer()?.change;
     return change !== Change.CORRECTS && change !== Change.TAKES_BACK;
   });
   protected readonly label = computed(() => {
+    if (this.failed()) {
+      return 'Tentar de novo';
+    }
     if (this.takesBack()) {
       return 'Desistir da correção';
     }
@@ -118,16 +127,24 @@ export class CorrectInitiative {
   private asked: number | null = null;
 
   constructor() {
-    // A write in the air cannot be dismissed: its answer is always shown.
+    // While a write is in the air, Esc, the backdrop and "Cancelar" wait for it; the fight's end and a navigation still close.
     effect(() => this.sheet.lock(this.busy()));
     // A new number is asked about after a pause; a combat that moved, at once.
     effect(() => {
       const total = this.total();
       this.revision();
+      const me = this.all().find((x) => x.id === this.data.combatant.id);
       untracked(() => {
+        // It left the fight or fell: there is nothing to correct.
+        if (!me || me.defeated) {
+          this.sheet.close(false);
+          return;
+        }
         const typed = this.asked !== null && this.asked !== total;
         if (typed) {
           this.error.set('');
+          // The answer in hand is of another number. A combat that moved keeps it until the new one comes.
+          this.answer.set(null);
         }
         this.asked = total;
         if (!this.busy()) {
@@ -138,16 +155,17 @@ export class CorrectInitiative {
     inject(DestroyRef).onDestroy(() => this.forget());
   }
 
-  /** Drops the answer in hand and the one on its way. */
+  /** Drops the answer on its way. */
   private forget(): void {
     clearTimeout(this.timer);
     this.asking++;
-    this.answer.set(null);
   }
 
   private ask(pause: number): void {
     this.forget();
+    this.failed.set(false);
     if (!this.valid()) {
+      this.answer.set(null);
       return;
     }
     const mine = this.asking;
@@ -169,6 +187,8 @@ export class CorrectInitiative {
         }
       } catch (err) {
         if (mine === this.asking) {
+          this.answer.set(null);
+          this.failed.set(true);
           this.error.set(combatErrorMessage(err, 'corrigir a iniciativa'));
         }
       }
@@ -176,6 +196,11 @@ export class CorrectInitiative {
   }
 
   protected async save(): Promise<void> {
+    if (this.failed()) {
+      this.error.set('');
+      this.ask(0);
+      return;
+    }
     const expected = this.answer();
     if (this.busy() || this.off() || !expected) {
       return;

@@ -76,7 +76,7 @@ describe('the line of a correction', () => {
       toren,
       16,
       { fromRound: 3, afterId: 'b', sharesIds: ['b'], reason: Reason.PLACE_PASSED },
-      'schedule|Vale a partir da rodada 3.|Toren e Brisa agem no mesmo turno.',
+      'link|Vale a partir da rodada 3.|Toren e Brisa agem no mesmo turno.',
     ],
     [
       'the creatures of one casting',
@@ -122,6 +122,15 @@ describe('the line of a correction', () => {
     ],
   ])('%s', (_name, c, total, answer, words) => {
     expect(said(c, total, answer)).toBe(words);
+  });
+
+  it('agrees with feminine creatures of one casting', () => {
+    const snakes = [1, 2].map((n) =>
+      combatant({ id: `c${n}`, label: `Cobra ${n}`, summonGroupId: 'c' }),
+    );
+    expect(said(snakes[0], 13, { together: 2 })).toBe(
+      'check_circle|Vale agora.|As 2 Cobras dividem uma rolagem e mudam juntas.',
+    );
   });
 
   it('titles a player, a creature and the creatures of one casting', () => {

@@ -65,7 +65,7 @@ describe('OrderList, correcting an initiative', () => {
     expect(foot.contains(fix)).toBe(true);
     expect(foot.querySelector('app-nudge-button')).not.toBeNull();
     expect(row().querySelector('.row__actions app-nudge-button')).toBeNull();
-    expect(fix.getAttribute('aria-label')).toBe('Corrigir a iniciativa de Toren');
+    expect(fix.getAttribute('aria-label')).toBe('Corrigir iniciativa de Toren');
     expect(row().querySelector('.row__open')!.lastElementChild).toBe(foot);
     fix.click();
     expect(asked).toEqual(['t']);
@@ -74,7 +74,7 @@ describe('OrderList, correcting an initiative', () => {
   it('gives a creature its article', () => {
     const { button } = setup(toren(), 'g');
     expect(button('Corrigir iniciativa')!.getAttribute('aria-label')).toBe(
-      'Corrigir a iniciativa do Goblin 1',
+      'Corrigir iniciativa do Goblin 1',
     );
   });
 
@@ -102,6 +102,23 @@ describe('OrderList, correcting an initiative', () => {
     drop.click();
     expect(asked).toEqual(['t']);
     expect(back).toEqual(['t']);
+  });
+
+  it('leaves the focus alone when a refused take back is applied by the round later', async () => {
+    const { fixture, button, show } = setup(toren({ initiativeNext: 19, initiativeNextRound: 3 }));
+    const settle = async (busy: boolean) => {
+      fixture.componentRef.setInput('busy', busy);
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+    const drop = button('Desistir da correção')!;
+    drop.click();
+    await settle(true);
+    await settle(false);
+    drop.blur();
+    show(toren({ initiative: 19 }));
+    await settle(false);
+    expect(document.activeElement).toBe(document.body);
   });
 
   it('puts the focus on "Corrigir iniciativa" once the correction is taken back', async () => {

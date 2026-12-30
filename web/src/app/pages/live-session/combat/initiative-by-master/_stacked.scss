@@ -1,0 +1,23 @@
+// The opened row's two buttons side by side, the icon over the words.
+@mixin pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+
+  button {
+    --mat-button-outlined-container-height: 56px;
+    --mat-button-outlined-label-text-color: var(--mr-ink);
+    flex-direction: column;
+    min-width: 0;
+    height: auto;
+    min-height: 56px;
+    padding: 4px;
+    font-size: var(--mr-font-14);
+    line-height: 16px;
+
+    .mat-icon {
+      display: block;
+      margin: 0 auto 2px;
+    }
+  }
+}

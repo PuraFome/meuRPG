@@ -13,6 +13,7 @@ import { MatIconModule } from '@angular/material/icon';
 
 import type { Combatant } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { isPlayer } from '../../../../core/combat/combat-view';
+import { focusWithRing } from '../../../../core/creatures/focus-ring';
 import { ofOne } from '../../../../core/combat/initiative-fix';
 import { NudgeButton } from '../../nudge-button/nudge-button';
 
@@ -42,7 +43,7 @@ import { NudgeButton } from '../../nudge-button/nudge-button';
               matButton
               type="button"
               class="foot__fix"
-              [attr.aria-label]="'Corrigir a iniciativa ' + of()"
+              [attr.aria-label]="'Corrigir iniciativa ' + of()"
               (click)="correct.emit()"
             >
               Corrigir iniciativa
@@ -75,6 +76,8 @@ import { NudgeButton } from '../../nudge-button/nudge-button';
     }
   `,
   styles: `
+    @use '../initiative-by-master/stacked';
+
     :host:empty {
       display: none;
     }
@@ -96,27 +99,8 @@ import { NudgeButton } from '../../nudge-button/nudge-button';
     }
 
     .foot__two {
-      display: grid;
+      @include stacked.pair;
       flex: 1;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 6px;
-
-      button {
-        --mat-button-outlined-container-height: 56px;
-        --mat-button-outlined-label-text-color: var(--mr-ink);
-        flex-direction: column;
-        min-width: 0;
-        height: auto;
-        min-height: 56px;
-        padding: 4px;
-        font-size: var(--mr-font-14);
-        line-height: 16px;
-
-        .mat-icon {
-          display: block;
-          margin: 0 auto 2px;
-        }
-      }
     }
   `,
 })
@@ -131,19 +115,31 @@ export class RowFoot {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private dropped = false;
+  /** The take back was seen on its way. */
+  private sent = false;
 
   constructor() {
     // Once the correction is gone, the focus that was on "Desistir da correção" goes to "Corrigir iniciativa"; a focus that
     // has gone elsewhere meanwhile is left there.
     afterRenderEffect(() => {
       const waits = this.c().initiativeNext !== undefined; // read first, so the effect follows it
-      if (!this.dropped || waits) {
+      const busy = this.busy();
+      if (!this.dropped) {
+        return;
+      }
+      if (waits) {
+        // Done with the correction still there: the take back was refused.
+        if (busy) {
+          this.sent = true;
+        } else if (this.sent) {
+          this.dropped = false;
+        }
         return;
       }
       this.dropped = false;
       const on = document.activeElement;
       if (on === document.body || this.host.contains(on)) {
-        this.host.querySelector<HTMLElement>('.foot__fix')?.focus();
+        focusWithRing(this.host.querySelector<HTMLElement>('.foot__fix'));
       }
     });
   }
@@ -160,6 +156,7 @@ export class RowFoot {
     // `disabledInteractive` keeps the button focusable, so the click still arrives.
     if (!this.busy()) {
       this.dropped = true;
+      this.sent = false;
       this.takeBack.emit();
     }
   }

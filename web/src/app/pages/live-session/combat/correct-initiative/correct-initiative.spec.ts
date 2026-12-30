@@ -143,6 +143,53 @@ describe('CorrectInitiative', () => {
     expect(preview).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps the line and the button while a combat change is asked about', async () => {
+    const come: ((a: unknown) => void)[] = [];
+    const preview = vi.fn(() => new Promise((resolve) => come.push(resolve)));
+    const { fixture, state, text, off } = open(preview);
+    await wait(fixture);
+    come[0](answer());
+    await wait(fixture);
+    state.apply(encounter({ id: 'e1', revision: 2, combatants: [toren] }));
+    await wait(fixture);
+    expect(preview).toHaveBeenCalledTimes(2);
+    expect(text('[role=status] p')).toContain('Vale a partir da rodada 3.');
+    expect(off()).toBe(false);
+    come[1](answer({ fromRound: 0 }));
+    await wait(fixture);
+    expect(text('[role=status] p')).toContain('Vale agora.');
+  });
+
+  it('asks the same number again after a failed preview', async () => {
+    const preview = vi
+      .fn()
+      .mockRejectedValueOnce(new ConnectError('down', Code.Unavailable))
+      .mockResolvedValue(answer());
+    const { fixture, el, text, save, off } = open(preview);
+    await wait(fixture);
+    expect(save().textContent!.trim()).toBe('Tentar de novo');
+    expect(off()).toBe(false);
+    save().click();
+    await wait(fixture);
+    expect(preview).toHaveBeenCalledTimes(2);
+    expect(preview).toHaveBeenLastCalledWith('c1', 'e1', 't', 9);
+    expect(el.querySelector('[role=alert]')).toBeNull();
+    expect(text('[role=status] p')).toContain('Vale a partir da rodada 3.');
+    expect(save().textContent!.trim()).toBe('Corrigir para 9');
+  });
+
+  it.each([
+    ['left the fight', []],
+    ['is defeated', [{ ...toren, defeated: true }]],
+  ])('closes when its combatant %s', async (_name, combatants) => {
+    const { fixture, state, close } = open(vi.fn(async () => answer()));
+    await wait(fixture);
+    expect(close).not.toHaveBeenCalled();
+    state.apply(encounter({ id: 'e1', revision: 2, combatants }));
+    await wait(fixture);
+    expect(close).toHaveBeenCalledWith(false);
+  });
+
   it('opens with the total that waits and can take the correction back', async () => {
     const preview = vi.fn(async (_c: string, _e: string, _t: string, total: number) =>
       answer(
@@ -176,7 +223,9 @@ describe('CorrectInitiative', () => {
     save().click();
     await wait(fixture);
     save().click();
-    fixture.nativeElement.querySelector('button:not(.fix__save):last-child').click();
+    const cancel = fixture.nativeElement.querySelector('.fix__buttons button:not(.fix__save)');
+    expect(cancel.getAttribute('aria-disabled')).toBe('true');
+    cancel.click();
     expect(TestBed.inject(MatDialogRef).disableClose).toBe(true);
     expect(close).not.toHaveBeenCalled();
     come(encounter({ id: 'e1', revision: 2, combatants: [toren] }));

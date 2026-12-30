@@ -8,7 +8,7 @@ import {
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { listNames } from '../../../../core/combat/joint-turn';
 import { isPlayer } from '../../../../core/combat/combat-view';
-import { manyOf, ofOne } from '../../../../core/combat/initiative-fix';
+import { manyOf, ofMany, ofOne, theMany } from '../../../../core/combat/initiative-fix';
 import { article } from '../../../../core/format/article';
 
 export interface CorrectionLine {
@@ -33,11 +33,7 @@ function casting(c: Combatant, all: readonly Combatant[]): number {
 
 /** "Corrigir a iniciativa de Toren", "do Goblin 1", "dos Lobos Sombrios". */
 export function correctionTitle(c: Combatant, all: readonly Combatant[]): string {
-  if (casting(c, all) <= 1) {
-    return `Corrigir a iniciativa ${ofOne(c)}`;
-  }
-  const many = manyOf(c.label);
-  return `Corrigir a iniciativa ${many.feminine ? 'das' : 'dos'} ${many.name}`;
+  return `Corrigir a iniciativa ${casting(c, all) > 1 ? ofMany(c.label) : ofOne(c)}`;
 }
 
 /** "Toren" for a player's character, "o Goblin 1" for a creature. */
@@ -57,9 +53,8 @@ function subject(c: Combatant, together: number): Subject {
   if (together <= 1) {
     return { name: capital(named(c)), several: false, feminine: false };
   }
-  const many = manyOf(c.label);
-  const art = many.feminine ? 'As' : 'Os';
-  return { name: `${art} ${together} ${many.name}`, several: true, feminine: many.feminine };
+  const { feminine } = manyOf(c.label);
+  return { name: theMany(c.label, together), several: true, feminine };
 }
 
 /** "entre Folha e o Goblin 1", "em primeiro, antes de Folha", "por último, depois do Goblin 2". */
@@ -82,7 +77,7 @@ function whereSaid(c: Combatant, a: InitiativeCorrection, all: readonly Combatan
   const at = place(a, all);
   const sentences: string[] = [];
   if (who.several) {
-    const moved = `${who.name} dividem uma rolagem e mudam juntos`;
+    const moved = `${who.name} dividem uma rolagem e mudam ${who.feminine ? 'juntas' : 'juntos'}`;
     if (sharing.length > 0) {
       sentences.push(`${moved}: agem no mesmo turno que ${listNames(sharing.map(named))}.`);
     } else {
@@ -99,9 +94,7 @@ function whereSaid(c: Combatant, a: InitiativeCorrection, all: readonly Combatan
       sentences.push(acted);
     }
   } else if (sharing.length === 0) {
-    const turnOf = who.several
-      ? `${who.feminine ? 'das' : 'dos'} ${manyOf(c.label).name}`
-      : ofOne(c);
+    const turnOf = who.several ? ofMany(c.label) : ofOne(c);
     sentences.push(
       {
         [Reason.UNSPECIFIED]: '',
@@ -146,11 +139,13 @@ export function correctionLine(
       };
     default: {
       const where = whereSaid(c, a, all);
-      if (a.fromRound > 0) {
-        return { icon: 'schedule', when: `Vale a partir da rodada ${a.fromRound}.`, where };
-      }
-      const icon = a.sharesIds.length > 0 ? 'link' : 'check_circle';
-      return { icon, when: 'Vale agora.', where };
+      const later = a.fromRound > 0;
+      const icon = a.sharesIds.length > 0 ? 'link' : later ? 'schedule' : 'check_circle';
+      return {
+        icon,
+        when: later ? `Vale a partir da rodada ${a.fromRound}.` : 'Vale agora.',
+        where,
+      };
     }
   }
 }

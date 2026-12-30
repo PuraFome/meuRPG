@@ -18,6 +18,18 @@ export function manyOf(label: string): { readonly name: string; readonly feminin
   return { name: pluralName(base), feminine: article(base) === 'a' };
 }
 
+/** "Os 3 Lobos Sombrios": the creatures of one casting, counted. */
+export function theMany(label: string, count: number): string {
+  const many = manyOf(label);
+  return `${many.feminine ? 'As' : 'Os'} ${count} ${many.name}`;
+}
+
+/** "dos Lobos Sombrios", "das 2 Cobras". */
+export function ofMany(label: string, count?: number): string {
+  const many = manyOf(label);
+  return `${many.feminine ? 'das' : 'dos'} ${count ? `${count} ` : ''}${many.name}`;
+}
+
 /** "iniciativa 19 a partir da rodada 3", for the row's description; `''` when nothing waits. */
 export function laterSaid(c: Combatant): string {
   return c.initiativeNext === undefined

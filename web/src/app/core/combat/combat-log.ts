@@ -7,7 +7,7 @@ import {
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { article } from '../format/article';
 import { logLine } from './combat-log-lines';
-import { ofCombatant } from './initiative-fix';
+import { ofCombatant, ofMany } from './initiative-fix';
 import { LogContext, LogGroup, LogLine, NO_CONTEXT } from './combat-log-types';
 
 /**
@@ -117,8 +117,11 @@ const UNDO_LABELS: ReadonlyMap<
 > = new Map([
   [
     CombatLogKind.INITIATIVE_CORRECTED,
-    (e, players) =>
-      `a correção da iniciativa ${ofCombatant(e.actorLabel, players.has(e.actorLabel))}`,
+    (e, players) => {
+      // The creatures of one casting are undone together, and named together.
+      const together = e.initiative?.together ?? 1;
+      return `a correção da iniciativa ${together > 1 ? ofMany(e.actorLabel, together) : ofCombatant(e.actorLabel, players.has(e.actorLabel))}`;
+    },
   ],
   [
     CombatLogKind.ATTACK,
