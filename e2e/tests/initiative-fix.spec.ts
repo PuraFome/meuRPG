@@ -1,0 +1,84 @@
+import { expect } from '@playwright/test';
+import { test } from './diagnostics';
+
+import { getEncounterRPC } from './combat-support';
+import { openOrderRow } from './combat-layout';
+import {
+  closeFight,
+  correctionDialog,
+  finishRound,
+  initiativeFight,
+  LINE_NEXT_ROUND,
+  NOTICE_WAITING,
+  onTurn,
+  orderRow,
+  takeTurn,
+} from './initiative-fix-support';
+import { openSessionPage } from './live-session-support';
+import { waitForEncounterRevision } from './revision-support';
+import { newSignedInContext } from './support';
+
+// "Corrigir iniciativa" in a running fight (#1668, MR-013, RN-19): a total that would take a combatant across the turn
+// waits for the next round, so nobody acts twice or loses a turn.
+
+test(
+  'o mestre corrige a iniciativa de Pensantus para 19 na rodada 2: vale na rodada 3, e cada um age uma vez em cada rodada',
+  { tag: ['@MR-013', '@RN-19'] },
+  async ({ browser }) => {
+    test.setTimeout(180_000);
+    const master = await newSignedInContext(browser, 'Mestre Teste', { viewport: { width: 1280, height: 900 } });
+    const player = await newSignedInContext(browser, 'Jogador Teste', { viewport: { width: 390, height: 844 } });
+    const m = await master.newPage();
+    const p = await player.newPage();
+    let campaignId = '';
+    try {
+      await m.goto('/');
+      await p.goto('/');
+      const fight = await initiativeFight(m, p, `Corrigir iniciativa ${Date.now()}`);
+      campaignId = fight.table.campaignId;
+
+      // Round 2: the Capitão has acted, Goblin 1 is on turn and Pensantus still has to act.
+      const firstRound: string[] = [];
+      let enc = await finishRound(m, campaignId, fight.encounter, firstRound);
+      expect(firstRound).toEqual(['Capitão Goblin', 'Goblin 1', 'Pensantus', 'Goblin 2']);
+      const secondRound: string[] = [];
+      enc = await takeTurn(m, campaignId, enc, secondRound);
+      await openSessionPage(m, campaignId);
+      await openSessionPage(p, campaignId);
+      await waitForEncounterRevision([m, p], enc);
+
+      await openOrderRow(m, 'Pensantus');
+      const row = orderRow(m, fight.pensantusId);
+      await row.getByRole('button', { name: 'Corrigir a iniciativa de Pensantus' }).click();
+      const { dialog, field, line } = correctionDialog(m);
+      await expect(dialog.getByText('Agora: 1d20 (6) + 3 = 9')).toBeVisible();
+      await field.fill('19');
+      await expect(line).toHaveText(LINE_NEXT_ROUND);
+      await dialog.getByRole('button', { name: 'Corrigir para 19' }).click();
+      await expect(dialog).toBeHidden();
+
+      await expect(row.locator('app-row-later')).toContainText('19 na rodada 3');
+      await expect(row.getByRole('button', { name: 'Mudar a correção da iniciativa de Pensantus' })).toBeVisible();
+      await expect(row.getByRole('button', { name: 'Desistir da correção da iniciativa de Pensantus' })).toBeVisible();
+      const notice = p.getByTestId('initiative-corrected').getByRole('paragraph');
+      await expect(notice).toHaveText(NOTICE_WAITING);
+
+      // The turn did not move with the correction, and the rest of round 2 keeps the old order.
+      enc = await getEncounterRPC(m, campaignId);
+      expect([enc.round, onTurn(enc)]).toEqual([2, 'Goblin 1']);
+      enc = await finishRound(m, campaignId, enc, secondRound);
+      expect(secondRound).toEqual(['Capitão Goblin', 'Goblin 1', 'Pensantus', 'Goblin 2']);
+
+      // Round 3 starts in the new order.
+      await waitForEncounterRevision([m, p], enc);
+      await expect(row.locator('app-row-later')).toHaveCount(0);
+      await expect(notice).toHaveText('O mestre corrigiu sua iniciativa para 19. Você age nesta rodada.');
+      const thirdRound: string[] = [];
+      enc = await finishRound(m, campaignId, enc, thirdRound);
+      expect(thirdRound).toEqual(['Capitão Goblin', 'Pensantus', 'Goblin 1', 'Goblin 2']);
+      expect([enc.round, onTurn(enc)]).toEqual([4, 'Capitão Goblin']);
+    } finally {
+      await closeFight(m, campaignId, [master, player]);
+    }
+  },
+);

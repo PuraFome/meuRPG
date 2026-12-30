@@ -1,0 +1,86 @@
+import { expect, type Browser } from '@playwright/test';
+import { test } from './diagnostics';
+
+import { expectScreenPasses, sizeOf } from './a11y-support';
+import { masterLog, openOrderRow } from './combat-layout';
+import {
+  closeFight,
+  correctionDialog,
+  initiativeFight,
+  LINE_AT_ONCE,
+  LINE_NEXT_ROUND,
+  LOG_LINE,
+  NOTICE_WAITING,
+  orderRow,
+  toGoblinTurnOfRoundTwo,
+} from './initiative-fix-support';
+import { openSessionPage } from './live-session-support';
+import { waitForEncounterRevision } from './revision-support';
+import { authStatePath, openCombatLog } from './support';
+
+/** "Corrigir iniciativa" in a running fight (MR-013, #1668): the opened row, the dialog with each of its two lines, the row
+ * whose correction waits, the player's notice and the log's line, for the master and the player. */
+async function scanInitiativeScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const viewport = sizeOf(width);
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  const where = `(${colorScheme}, ${width}px)`;
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const fight = await initiativeFight(m, p, `Acessibilidade iniciativa ${Date.now()}`);
+    campaignId = fight.table.campaignId;
+    const enc = await toGoblinTurnOfRoundTwo(m, campaignId, fight.encounter);
+    await openSessionPage(m, campaignId);
+    await openSessionPage(p, campaignId);
+    await waitForEncounterRevision([m, p], enc);
+
+    await openOrderRow(m, 'Pensantus');
+    const row = orderRow(m, fight.pensantusId);
+    const fix = row.getByRole('button', { name: 'Corrigir a iniciativa de Pensantus' });
+    await expect(fix).toHaveText('Corrigir iniciativa');
+    await expectScreenPasses(m, `Linha aberta com Corrigir iniciativa ${where}`);
+
+    await fix.click();
+    const { dialog, field, line } = correctionDialog(m);
+    await field.fill('11');
+    await expect(line).toHaveText(LINE_AT_ONCE);
+    await expect(dialog.getByRole('button', { name: 'Corrigir para 11' })).toBeVisible();
+    await expectScreenPasses(m, `Corrigir a iniciativa, Vale agora ${where}`);
+    await field.fill('19');
+    await expect(line).toHaveText(LINE_NEXT_ROUND);
+    await expect(dialog.getByRole('button', { name: 'Corrigir para 19' })).toBeVisible();
+    await expectScreenPasses(m, `Corrigir a iniciativa, vale na rodada 3 ${where}`);
+    await dialog.getByRole('button', { name: 'Corrigir para 19' }).click();
+    await expect(dialog).toBeHidden();
+
+    await expect(row.locator('app-row-later')).toContainText('19 na rodada 3');
+    await expect(row.getByRole('button', { name: 'Mudar a correção da iniciativa de Pensantus' })).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Desistir da correção da iniciativa de Pensantus' })).toBeVisible();
+    await expectScreenPasses(m, `Linha com a correção que espera ${where}`);
+
+    await expect(p.getByTestId('initiative-corrected').getByRole('paragraph')).toHaveText(NOTICE_WAITING);
+    await expectScreenPasses(p, `Aviso da iniciativa corrigida, jogador ${where}`);
+
+    await expect(await masterLog(m)).toContainText(LOG_LINE);
+    await expectScreenPasses(m, `Registro com a iniciativa corrigida, mestre ${where}`);
+    await expect(await openCombatLog(p)).toContainText(LOG_LINE);
+    await expectScreenPasses(p, `Registro com a iniciativa corrigida, jogador ${where}`);
+  } finally {
+    await closeFight(m, campaignId, [master, player]);
+  }
+}
+
+for (const [scheme, width] of [['light', 1280], ['light', 390], ['dark', 1280], ['dark', 390]] as const) {
+  test(
+    `a iniciativa corrigida passa no axe e nas conferências de layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`,
+    { tag: ['@a11y', '@MR-013'] },
+    async ({ browser }) => {
+      test.setTimeout(240_000);
+      await scanInitiativeScreens(browser, scheme, width);
+    },
+  );
+}
