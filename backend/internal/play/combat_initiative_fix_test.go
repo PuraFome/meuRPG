@@ -517,9 +517,16 @@ func TestCorrectInitiativeIsUndone(t *testing.T) {
 		first int32 // a waiting total to put before the watched call, 0 for none
 		do    func(t *testing.T, a *armed)
 	}{
-		{"a correction at once", 0, func(t *testing.T, a *armed) { a.fix(t, "Goblin", 10) }},
-		{"a correction that waits", 0, func(t *testing.T, a *armed) { a.fix(t, "Goblin", 19) }},
+		{"a correction at once", 0, func(t *testing.T, a *armed) {
+			t.Helper()
+			a.fix(t, "Goblin", 10)
+		}},
+		{"a correction that waits", 0, func(t *testing.T, a *armed) {
+			t.Helper()
+			a.fix(t, "Goblin", 19)
+		}},
 		{"one taken back", 19, func(t *testing.T, a *armed) {
+			t.Helper()
 			if _, err := a.takeBack(t, "Goblin"); err != nil {
 				t.Fatalf("CorrectInitiative(take back) error = %v", err)
 			}
