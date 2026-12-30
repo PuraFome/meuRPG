@@ -764,6 +764,10 @@ WHERE encounter_id = $1
 ORDER BY seq DESC
 LIMIT $2;
 
+-- name: ListCombatantRemovals :many
+-- A combat's removals, oldest first (session_events_left_idx).
+SELECT id, payload FROM session_events WHERE encounter_id = $1 AND kind = 'combatant_removed' ORDER BY seq;
+
 -- name: ListBesideEvents :many
 -- What a combat's events say of who stands beside whom, oldest first (play/beside). Only these fields, never the
 -- payload: the events of the kinds that can say something and say it, the turns passed and the events that take others back.

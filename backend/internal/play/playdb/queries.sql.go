@@ -7742,6 +7742,36 @@ func (q *Queries) ListCombatReasons(ctx context.Context, arg ListCombatReasonsPa
 	return items, nil
 }
 
+const listCombatantRemovals = `-- name: ListCombatantRemovals :many
+SELECT id, payload FROM session_events WHERE encounter_id = $1 AND kind = 'combatant_removed' ORDER BY seq
+`
+
+type ListCombatantRemovalsRow struct {
+	ID      string
+	Payload []byte
+}
+
+// A combat's removals, oldest first (session_events_left_idx).
+func (q *Queries) ListCombatantRemovals(ctx context.Context, encounterID *string) ([]ListCombatantRemovalsRow, error) {
+	rows, err := q.db.Query(ctx, listCombatantRemovals, encounterID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCombatantRemovalsRow
+	for rows.Next() {
+		var i ListCombatantRemovalsRow
+		if err := rows.Scan(&i.ID, &i.Payload); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCombatantStates = `-- name: ListCombatantStates :many
 SELECT id, encounter_id, combatant_id, kind, source_id, ends_combatant_id, ends_phase, ends_round, started_round, amount, created_at, group_id, source_key, source_kind, concentration, condition_keys, modifiers, duration_kind, end_save_ability, start_save_ability, save_dc, on_fail_effect, follows_key, trigger_dice, trigger_damage_type, trigger_max_triggers, triggers_fired, player_visible, audience, player_label, spent_at FROM combatant_states
 WHERE encounter_id = $1

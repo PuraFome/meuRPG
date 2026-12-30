@@ -2894,6 +2894,20 @@ message Encounter {
   // it. The turn, a move and a mount or a dismount wait for it (MOUNT_SAVE_PENDING). A save that holds nothing is read by the
   // master alone, and nothing waits for it.
   MountSavePrompt mount_save = 35;
+  // The players' characters the master took out of the running fight (RemoveCombatant) and that are not in it again, in the
+  // order of their last leaves, each once: the master gets all, a player only their own, the table screen none. Read while the
+  // fight runs and, by the master, once it ended (who receives XP); never in setup.
+  repeated LeftCharacter left_characters = 36;
+}
+
+// LeftCharacter is a player's character that left the running fight (Encounter.left_characters).
+message LeftCharacter {
+  // The character (a UUID) and the name it had in the fight.
+  string character_id = 1;
+  string label = 2;
+  // The names of its creatures that left with it, in the order of the fight (the same as CombatLogEntry.left_with). Empty
+  // when none did.
+  repeated string creatures = 3;
 }
 
 // MountSavePrompt is the pending save of a rider whose mount was moved against its will or who was knocked prone while
@@ -7956,6 +7970,10 @@ message CombatLogEntry {
 
   // INITIATIVE_CORRECTED: the totals. The actor is the combatant.
   CombatLogInitiative initiative = 142;
+
+  // COMBATANT_LEFT: the names of the creatures of a player's character that left with it, in the order of the fight.
+  // Everybody who reads the line reads them; empty when none did.
+  repeated string left_with = 143;
 }
 
 // CombatLogInitiative is the line of a correction of an initiative.
