@@ -44,12 +44,17 @@ func TestTheDroppedRollOfAnEndedTurnAndItsUndoReachOnlyWhoMayReadThem(t *testing
 	encounter := rt.encounter.GetId()
 	listeners := map[*person]*streamWatcher{ana: w.watchStream(ana), caio: w.watchStream(caio)}
 
+	// Pensantus shares the turn and still acts: the end of a part has a line in the log, the end of a whole turn has none.
+	if _, err := rt.pool.Exec(t.Context(), `UPDATE combatants SET turn_state = 'acting' WHERE id = $1`, rt.ids[labelPens]); err != nil {
+		t.Fatalf("share the turn: %v", err)
+	}
 	rt.endTurn(m)
 	var kept int
-	if err := rt.pool.QueryRow(t.Context(), `SELECT count(*) FROM session_events WHERE kind IN ('turn_ended', 'turn_part_ended') AND payload->'turn' ? 'rolls'`).Scan(&kept); err != nil || kept != 1 {
+	if err := rt.pool.QueryRow(t.Context(), `SELECT count(*) FROM session_events WHERE kind = 'turn_part_ended' AND payload->'turn' ? 'rolls'`).Scan(&kept); err != nil || kept != 1 {
 		t.Fatalf("ends that keep a dropped roll = %d (%v), want 1: the case is not the one under test", kept, err)
 	}
 	watch.readAll(t, "after the end")
+	rt.wantPartEndRead(t, ana)
 	log := must(m.combat.ListCombatLog(t.Context(), rq(&playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: encounter})))
 	must(m.combat.UndoLastAction(t.Context(), rq(&playv1.UndoLastActionRequest{CampaignId: w.campaign, EncounterId: encounter, ExpectedEventId: log.GetUndoableEventId(), IdempotencyKey: newKey()})))
 	watch.wantRollerReads(t, "after the undo")
@@ -60,6 +65,20 @@ func TestTheDroppedRollOfAnEndedTurnAndItsUndoReachOnlyWhoMayReadThem(t *testing
 	// What is built of the whole combat's events, once it is over.
 	must(m.combat.EndEncounter(t.Context(), rq(&playv1.EndEncounterRequest{CampaignId: w.campaign, EncounterId: encounter, IdempotencyKey: newKey()})))
 	watch.clean(t, "Ana", "in the highlights", ana.call(playv1connect.CombatServiceGetCombatHighlightsProcedure, &playv1.GetCombatHighlightsRequest{CampaignId: w.campaign, EncounterId: encounter}))
+}
+
+// wantPartEndRead wants a line of a part's end in what p reads: it is the one built of the event that keeps the roll.
+func (rt *rollsTable) wantPartEndRead(t *testing.T, p *person) {
+	t.Helper()
+	log := must(p.combat.ListCombatLog(t.Context(), rq(&playv1.ListCombatLogRequest{CampaignId: rt.campaign, EncounterId: rt.encounter.GetId()})))
+	for _, r := range log.GetRounds() {
+		if slices.ContainsFunc(r.GetEntries(), func(l *playv1.CombatLogEntry) bool {
+			return l.GetKind() == playv1.CombatLogKind_COMBAT_LOG_KIND_TURN_PART_ENDED
+		}) {
+			return
+		}
+	}
+	t.Fatal("the line of the part's end is not read: the rest proves nothing")
 }
 
 // heldWatch is what of a waiting roll only its readers may read.
