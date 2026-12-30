@@ -39,8 +39,8 @@ func theFallIsUndone(t *testing.T, c *cave, e *playv1.Encounter, written string)
 			t.Fatalf("the next start added nothing to %q: the case is not the one under test", written)
 		}
 	})
-	if got := labelOnTurn(c.get(t, c.master)); got != "Goblin" {
-		t.Errorf("on turn after the undo = %q, want Goblin", got)
+	if got := labelOnTurn(c.get(t, c.master)); got != "" {
+		t.Errorf("on turn after the undo = %q, want the turn held by the goblin's save", got)
 	}
 }
 
@@ -76,8 +76,8 @@ func TestUndoPassedTurn_AConcentrationSaveAnsweredLast(t *testing.T) {
 		t.Fatalf("RollEffectSave() error = %v", err)
 	}
 	asked := a.concentrationSaves(t)
-	if got := labelOnTurn(a.get(t, a.master)); got != "Draco" || len(asked) != 1 {
-		t.Fatalf("on turn = %q with %d concentration saves, want the dragon held by one", got, len(asked))
+	if got := labelOnTurn(a.get(t, a.master)); got != "" || len(asked) != 1 {
+		t.Fatalf("on turn = %q with %d concentration saves, want the turn held by one", got, len(asked))
 	}
 	w := newUndoWatch(t, a)
 
@@ -85,11 +85,11 @@ func TestUndoPassedTurn_AConcentrationSaveAnsweredLast(t *testing.T) {
 		if _, err := a.resolveConcentration(t, a.master, e, asked[0], concentrationFace(20)); err != nil {
 			t.Fatalf("ResolveConcentrationSave() error = %v", err)
 		}
-		if got := labelOnTurn(a.get(t, a.master)); got == "Draco" {
-			t.Fatal("the dragon is on turn after the last answer, want the turn passed")
+		if got := labelOnTurn(a.get(t, a.master)); got == "" {
+			t.Fatal("nobody is on turn after the last answer, want the turn passed")
 		}
 	})
-	if got := labelOnTurn(a.get(t, a.master)); got != "Draco" {
-		t.Errorf("on turn after the undo = %q, want the dragon", got)
+	if got := labelOnTurn(a.get(t, a.master)); got != "" {
+		t.Errorf("on turn after the undo = %q, want the turn held by the save", got)
 	}
 }

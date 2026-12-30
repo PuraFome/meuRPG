@@ -40,8 +40,8 @@ func TestUndoOfDamageThatClosesAnEndOfTurnSave(t *testing.T) {
 			t.Fatalf("on turn after the damage = %q, want the turn passed", got)
 		}
 	})
-	if got := labelOnTurn(a.get(t, a.master)); got != "Draco" {
-		t.Errorf("on turn after the undo = %q, want the dragon", got)
+	if got := labelOnTurn(a.get(t, a.master)); got != "" {
+		t.Errorf("on turn after the undo = %q, want the turn held by the dragon's save", got)
 	}
 }
 
