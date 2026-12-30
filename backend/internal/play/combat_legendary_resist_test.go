@@ -350,19 +350,19 @@ func TestLegendaryResistance_WithoutTheChoiceTheConcentrationEnds(t *testing.T) 
 	}
 }
 
-// The save events are not among the undoable kinds, so a use cannot be given back by "Desfazer última
-// ação": the use stays spent and the undo has nothing to take back.
-func TestLegendaryResistance_ASaveIsNotUndoable(t *testing.T) {
+// The answer to an effect's save is taken back with "Desfazer última ação", and the use comes back.
+func TestLegendaryResistance_TheUndoOfASaveGivesTheUseBack(t *testing.T) {
 	t.Parallel()
 	a, e, w := heldDragon(t)
 	if _, err := a.rollEffectSave(t, a.master, e, w.GetId(), resisting(effectSaveFace(1))); err != nil {
 		t.Fatalf("RollEffectSave() error = %v", err)
 	}
-	if id := a.log(t, a.master, e).GetUndoableEventId(); id != "" {
-		t.Errorf("the log offers to undo %q after the save, want nothing to undo", id)
-	}
 	if got := a.resistanceSpent(t); got != 1 {
-		t.Errorf("spent = %d, want 1", got)
+		t.Fatalf("spent = %d, want 1", got)
+	}
+	a.undoLast(t, e)
+	if got := a.resistanceSpent(t); got != 0 {
+		t.Errorf("spent = %d after the undo, want 0", got)
 	}
 }
 

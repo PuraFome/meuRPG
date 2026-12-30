@@ -1,6 +1,7 @@
 package leaktest
 
 import (
+	"maps"
 	"slices"
 	"testing"
 
@@ -39,40 +40,22 @@ func TestTheUndoOfAHiddenEffectSaveTellsNoMoreThanItsAnswer(t *testing.T) {
 	before := map[*person]string{ana: reads(ana), caio: reads(caio)}
 	players := []*person{ana, caio}
 	listeners := map[*person]*streamWatcher{ana: w.watchStream(ana), caio: w.watchStream(caio), m: w.watchStream(m)}
-	all := []*streamWatcher{listeners[ana], listeners[caio], listeners[m]}
-	since := func(from map[*person]int, p *person) (kinds []string) {
-		for _, ev := range listeners[p].since(from[p]) {
-			if c := eventCase(ev); c != "heartbeat" && c != "current_map_changed" {
-				kinds = append(kinds, c)
-			}
-		}
-		return kinds
-	}
-	mark := func() map[*person]int {
-		w.settle(all...)
-		out := map[*person]int{}
-		for p, sw := range listeners {
-			out[p] = len(sw.since(0))
-		}
-		return out
-	}
-
-	start := mark()
+	start := w.marks(listeners)
 	must(m.lasting.RollEffectSave(t.Context(), rq(&playv1.RollEffectSaveRequest{
 		CampaignId: w.campaign, EncounterId: encounter, WindowId: window, IdempotencyKey: newKey(), Roll: &playv1.RollEffectSaveRequest_D20Face{D20Face: 20},
 	})))
-	w.settle(all...)
-	answered := map[*person][]string{ana: since(start, ana), caio: since(start, caio)}
+	w.marks(listeners)
+	answered := map[*person][]string{ana: kindsSince(listeners[ana], start[ana]), caio: kindsSince(listeners[caio], start[caio])}
 	undoable := rt.logOf(m).GetUndoableEventId()
-	undo := mark()
+	undo := w.marks(listeners)
 	must(m.combat.UndoLastAction(t.Context(), rq(&playv1.UndoLastActionRequest{CampaignId: w.campaign, EncounterId: encounter, ExpectedEventId: undoable, IdempotencyKey: newKey()})))
-	w.settle(all...)
+	w.marks(listeners)
 
-	if len(since(undo, m)) == 0 {
+	if len(kindsSince(listeners[m], undo[m])) == 0 {
 		t.Error("the master heard nothing of the undo (the positive control)")
 	}
 	for _, p := range players {
-		for _, kind := range since(undo, p) {
+		for _, kind := range kindsSince(listeners[p], undo[p]) {
 			if !slices.Contains(answered[p], kind) {
 				t.Errorf("%s heard %s of the undo, and nothing of the kind of the answer (%v)", p.name, kind, answered[p])
 			}
@@ -81,4 +64,25 @@ func TestTheUndoOfAHiddenEffectSaveTellsNoMoreThanItsAnswer(t *testing.T) {
 			t.Errorf("%s reads the combat differently after the answer and its undo:\n%s\nwant\n%s", p.name, got, before[p])
 		}
 	}
+}
+
+// marks settles the streams and says how many events each has.
+func (w *world) marks(listeners map[*person]*streamWatcher) map[*person]int {
+	w.t.Helper()
+	w.settle(slices.Collect(maps.Values(listeners))...)
+	out := map[*person]int{}
+	for p, sw := range listeners {
+		out[p] = len(sw.since(0))
+	}
+	return out
+}
+
+// kindsSince are the kinds of the events a stream got from the mark on, without the clock's and the marker's.
+func kindsSince(sw *streamWatcher, from int) (kinds []string) {
+	for _, ev := range sw.since(from) {
+		if c := eventCase(ev); c != "heartbeat" && c != "current_map_changed" {
+			kinds = append(kinds, c)
+		}
+	}
+	return kinds
 }

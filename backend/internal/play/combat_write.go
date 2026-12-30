@@ -947,7 +947,7 @@ func insertEventID(ctx context.Context, c *combatTx, kind string, actor, key *st
 		if ev.Beside != nil && !slices.Contains(besideKinds, kind) { // the reading asks for these kinds alone
 			return "", fmt.Errorf("an event of kind %s cannot say who stands beside whom", kind)
 		}
-		ev.ByZoneMove = ev.ByZoneMove || c.kind == eventLastingSaved && c.caught != nil // a line the answer wrote goes back with it
+		ev.ByZoneMove = ev.ByZoneMove || c.areaAnswer() // a line it wrote goes back with it
 		var err error
 		ev = c.nameCheckCut(c.keepUnseated(c.takeFall(kind, ev)))
 		if ev, err = c.stampLine(ctx, kind, ev); err != nil { // who could see it, on a fog map

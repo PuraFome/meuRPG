@@ -94,15 +94,20 @@ func TestUndoTurnEnd_AnAnsweredQuestionGoesBackFirst(t *testing.T) {
 	theLastEndGoesBack(t, m.armed, e, w, before)
 }
 
-// The answer to an effect's saving throw has no undo, so the end before it is not offered.
-func TestUndoTurnEnd_NotOfferedAfterAnEffectsSaveWasAnswered(t *testing.T) {
+// The answer to an effect's saving throw is taken back by itself, and then the end that asked it.
+func TestUndoTurnEnd_AnAnsweredEffectSaveGoesBackFirst(t *testing.T) {
 	t.Parallel()
 	a := newCasters(t)
 	e := a.holdTheGoblin(t)
 	a.passTo(t, e, "Goblin")
+	w := newUndoWatch(t, a)
+	before := w.picture(t)
 	a.mustEndTurnRaw(t, e)
-	if _, err := a.rollEffectSave(t, a.master, e, a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE).GetId(), effectSaveFace(1)); err != nil {
-		t.Fatalf("RollEffectSave() error = %v", err)
+	end := a.log(t, a.master, e).GetUndoableEventId()
+	a.mustSave(t, a.master, e, effectSaveFace(1))
+	if got := a.log(t, a.master, e).GetUndoableEventId(); got == "" || got == end {
+		t.Fatalf("the log offers %q after the answer, want the answer", got)
 	}
-	wantEndNotOffered(t, a, e)
+	a.undoLast(t, e)
+	theLastEndGoesBack(t, a, e, w, before)
 }

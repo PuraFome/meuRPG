@@ -42,8 +42,8 @@ var undoableKinds = []string{
 	eventConcentrationSaveAsked, eventConcentrationSaveRolled,
 	eventCombatantsAdded, eventInitiativeSubmitted, // only the ones of a running fight (lateUndoable)
 	eventLegendarySaveAnswered,
-	eventZoneMoved, // by hand only: the drift of an area keeps nothing to put back (chainAction)
-	eventZoneMembersSet,
+	eventZoneMoved,                         // by hand only: the drift of an area keeps nothing to put back (chainAction)
+	eventZoneMembersSet, eventLastingSaved, // of the answers to a save, an effect's alone (startsAction)
 	eventHitRider,                      // only the answer to a feature's offer (undoableRiderAnswer)
 	eventConsumableUsed,                // one used in a running combat (lateUndoable)
 	eventReactionAnswered,              // only a Hellish Rebuke's (startsAction)
@@ -61,7 +61,7 @@ var leavesHPAlone = []string{
 	eventFavorGranted, eventFavorPassed, eventFavorAskRefused, eventFavorPassCanceled,
 	eventHitRider,
 	eventCombatantsAdded, eventInitiativeSubmitted,
-	eventTurnEnded, eventTurnPartEnded,
+	eventTurnEnded, eventTurnPartEnded, eventLastingSaved,
 }
 
 // recentEvents is how many of the session's latest events the search for the
