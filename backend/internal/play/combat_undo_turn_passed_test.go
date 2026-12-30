@@ -116,6 +116,24 @@ func TestUndoPassedTurn_AnAreasAnswerGoesBackWithTheEnd(t *testing.T) {
 					t.Fatalf("the log offers %q after the answer, want the end %q", got, end)
 				}
 			})
+			c.wantWritten(t, `SELECT count(*) FROM session_events u JOIN session_events e ON u.payload->'undone_also' ? e.id::TEXT
+				WHERE u.kind = 'action_undone' AND e.kind = 'turn_ended'`)
 		})
 	}
+}
+
+// The master ends a concentration whose asked save was the last thing the held turn waited for: the undo asks that save again,
+// so the turn waits, and does not pass once more.
+func TestUndoPassedTurn_AnEndedConcentrationAsksItsSaveAgain(t *testing.T) {
+	t.Parallel()
+	a, e := toldFight(t, "Dragão", toldHolding{})
+	a.execSQL(t, `UPDATE combatants SET hidden = false WHERE id = $1`, a.id(t, "Dragão")) // a hidden one's save holds nothing
+	if _, err := a.askConcentration(t, a.master, e, "Dragão", 10, newKey()); err != nil {
+		t.Fatalf("AskConcentrationSave() error = %v", err)
+	}
+	a.execSQL(t, `UPDATE combatants SET turn_state = 'ended' WHERE encounter_id = $1 AND turn_state = 'acting'`, e.GetId())
+	newUndoWatch(t, a).run(t, "the end of the concentration", nil, func() {
+		a.endConcentrationOf(t, e, "Dragão")
+		a.wantWritten(t, `SELECT count(*) FROM session_events WHERE kind = 'turn_ended' AND payload->'after_save' = 'true'`)
+	})
 }
