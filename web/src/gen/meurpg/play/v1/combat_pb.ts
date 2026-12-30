@@ -2060,7 +2060,8 @@ export type Combatant = Message<"meurpg.play.v1.Combatant"> & {
   /**
    * The bonus added to the d20, and the d20 itself. Only the master and the
    * combatant's own player get them. The d20 is unset for the rest of the fight
-   * once the master corrected the total (CorrectInitiative).
+   * once a corrected total has been in force (CorrectInitiative); while a first
+   * correction waits it is still read.
    *
    * @generated from field: optional int32 initiative_bonus = 8;
    */
@@ -2924,7 +2925,8 @@ export type Combatant = Message<"meurpg.play.v1.Combatant"> & {
   /**
    * Set for a combatant that rolled its initiative in a running combat and whose first turn
    * has not begun. Also THIS_ROUND for one whose corrected total is still to have its first
-   * turn, when that comes in this round. Only the master and the combatant's own player get it.
+   * turn, when that comes in this round (not for a defeated one). Only the master and the
+   * combatant's own player get it.
    *
    * @generated from field: meurpg.play.v1.FirstTurn first_turn = 131;
    */
@@ -2932,7 +2934,8 @@ export type Combatant = Message<"meurpg.play.v1.Combatant"> & {
 
   /**
    * The corrected total that waits (CorrectInitiative), and the round it is worth from. Only
-   * the master and the combatant's own player get them.
+   * the master and the combatant's own player get them. Not set on a ridden mount, whose
+   * waiting total is not said.
    *
    * @generated from field: optional int32 initiative_next = 154;
    */
@@ -2945,7 +2948,8 @@ export type Combatant = Message<"meurpg.play.v1.Combatant"> & {
 
   /**
    * A correction waits, or it is worth and no turn of the combatant has begun under it: the
-   * notice to its player still stands. Only the master and the combatant's own player get it.
+   * notice to its player still stands. False for a defeated one. Only the master and the
+   * combatant's own player get it.
    *
    * @generated from field: bool initiative_corrected = 156;
    */
@@ -3854,6 +3858,8 @@ export type CorrectInitiativeResponse = Message<"meurpg.play.v1.CorrectInitiativ
   encounter?: Encounter | undefined;
 
   /**
+   * Unset on a retry with the same idempotency_key.
+   *
    * @generated from field: meurpg.play.v1.InitiativeCorrection correction = 2;
    */
   correction?: InitiativeCorrection | undefined;
@@ -3924,7 +3930,7 @@ export type InitiativeCorrection = Message<"meurpg.play.v1.InitiativeCorrection"
   change: InitiativeCorrection_Change;
 
   /**
-   * It came into the fight and its first turn is in the next round.
+   * It came into the fight and its next turn is in the next round.
    *
    * @generated from field: bool first_next_round = 9;
    */

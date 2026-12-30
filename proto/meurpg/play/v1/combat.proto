@@ -3510,7 +3510,8 @@ message Combatant {
   optional int32 initiative = 7;
   // The bonus added to the d20, and the d20 itself. Only the master and the
   // combatant's own player get them. The d20 is unset for the rest of the fight
-  // once the master corrected the total (CorrectInitiative).
+  // once a corrected total has been in force (CorrectInitiative); while a first
+  // correction waits it is still read.
   optional int32 initiative_bonus = 8;
   optional int32 initiative_face = 9;
   // Only the master: it is tied with another combatant on the same total and
@@ -3897,14 +3898,17 @@ message Combatant {
   repeated string beside_new_ids = 151;
   // Set for a combatant that rolled its initiative in a running combat and whose first turn
   // has not begun. Also THIS_ROUND for one whose corrected total is still to have its first
-  // turn, when that comes in this round. Only the master and the combatant's own player get it.
+  // turn, when that comes in this round (not for a defeated one). Only the master and the
+  // combatant's own player get it.
   FirstTurn first_turn = 131;
   // The corrected total that waits (CorrectInitiative), and the round it is worth from. Only
-  // the master and the combatant's own player get them.
+  // the master and the combatant's own player get them. Not set on a ridden mount, whose
+  // waiting total is not said.
   optional int32 initiative_next = 154;
   int32 initiative_next_round = 155;
   // A correction waits, or it is worth and no turn of the combatant has begun under it: the
-  // notice to its player still stands. Only the master and the combatant's own player get it.
+  // notice to its player still stands. False for a defeated one. Only the master and the
+  // combatant's own player get it.
   bool initiative_corrected = 156;
   // CorrectInitiative takes this combatant. The master alone.
   bool can_correct_initiative = 157;
@@ -4234,6 +4238,7 @@ message CorrectInitiativeRequest {
 message CorrectInitiativeResponse {
   // The combat after the correction. Unset on a dry run.
   Encounter encounter = 1;
+  // Unset on a retry with the same idempotency_key.
   InitiativeCorrection correction = 2;
 }
 
@@ -4275,7 +4280,7 @@ message InitiativeCorrection {
   // How many combatants move together (the creatures of one casting).
   int32 together = 7;
   Change change = 8;
-  // It came into the fight and its first turn is in the next round.
+  // It came into the fight and its next turn is in the next round.
   bool first_next_round = 9;
 }
 

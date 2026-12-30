@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strconv"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -42,7 +41,8 @@ func movedWith(cs []playdb.Combatant, target playdb.Combatant) map[string]bool {
 	return out
 }
 
-// corrected is o with the total in force, last among those tied with it. A ridden mount keeps it for when the ride ends.
+// corrected is o with the total in force, last among those tied with it. A ridden mount keeps it for when the ride ends,
+// and then stands first among those tied (placedAfter).
 func corrected(o playdb.Combatant, total int32) playdb.Combatant {
 	o.InitiativeNext, o.InitiativeCorrected = nil, new(true) // the d20 stays stored: the view withholds it
 	o.OrderIndex += maxCombatants
@@ -67,7 +67,8 @@ func withTotals(cs []playdb.Combatant, totalOf func(playdb.Combatant) *int32) []
 	}
 	for i, o := range out {
 		if lead := leadOf(out, o); lead != nil {
-			out[i] = following(o, *lead)
+			out[i].Initiative, out[i].InitiativeFace = lead.Initiative, lead.InitiativeFace
+			out[i].InitiativeBonus, out[i].TieOrdered = lead.InitiativeBonus, lead.TieOrdered
 		}
 	}
 	out = orderCombatants(out)
@@ -87,12 +88,6 @@ func leadOf(cs []playdb.Combatant, o playdb.Combatant) *playdb.Combatant {
 		return &cs[at]
 	}
 	return nil
-}
-
-// following is o with the initiative of the one it follows.
-func following(o, lead playdb.Combatant) playdb.Combatant {
-	o.Initiative, o.InitiativeFace, o.InitiativeBonus, o.TieOrdered = lead.Initiative, lead.InitiativeFace, lead.InitiativeBonus, lead.TieOrdered
-	return o
 }
 
 // waitsForRound says a combatant has a total waiting for the round to change.
@@ -171,25 +166,22 @@ func mayCorrect(cs []playdb.Combatant, o playdb.Combatant) error {
 	return nil
 }
 
-// cameThisRound says the target's first turn is not of this round, or it came into the fight in it: it has not acted.
-func cameThisRound(ctx context.Context, c *combatTx, cs []playdb.Combatant, target playdb.Combatant) (bool, error) {
+// countsAsFresh says the target has not acted, for the dialog: its first turn is in the next round by its mark, or it is
+// no player's character and came after the fight began (whether it has played since is not read).
+func countsAsFresh(ctx context.Context, c *combatTx, cs []playdb.Combatant, target playdb.Combatant) (bool, error) {
+	if target.Kind != kindPlayer && latejoin.CameLate(target.CreatedAt, c.enc.StartedAt) {
+		return true, nil
+	}
 	marks, err := firstTurnMarks(ctx, c.q, c.enc, cs)
 	if err != nil {
 		return false, err
 	}
-	if (&encounterData{enc: c.enc, cs: cs, marks: marks}).firstTurn(target.ID) == playv1.FirstTurn_FIRST_TURN_NEXT_ROUND {
-		return true, nil
-	}
-	began, err := c.q.RoundStartedAt(ctx, playdb.RoundStartedAtParams{EncounterID: &c.enc.ID, Round: strconv.Itoa(int(c.enc.Round))})
-	if err != nil {
-		return false, fmt.Errorf("find when the round began: %w", err)
-	}
-	return len(began) > 0 && !target.CreatedAt.Before(began[0]), nil
+	return (&encounterData{enc: c.enc, cs: cs, marks: marks}).firstTurn(target.ID) == playv1.FirstTurn_FIRST_TURN_NEXT_ROUND, nil
 }
 
 // correctionOf is what the correction of the target to total does, and the combatants as it leaves them.
 func correctionOf(ctx context.Context, c *combatTx, cs []playdb.Combatant, target playdb.Combatant, total int32) (*playv1.InitiativeCorrection, []playdb.Combatant, error) {
-	fresh, err := cameThisRound(ctx, c, cs, target)
+	fresh, err := countsAsFresh(ctx, c, cs, target)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -275,7 +267,7 @@ func (s *Service) CorrectInitiative(
 	if req.Msg.GetDryRun() {
 		return connect.NewResponse(&playv1.CorrectInitiativeResponse{Correction: answer}), nil
 	}
-	// The line of an NPC is the master's alone, and so is the hint of a hidden one or of one whose order stays as it is.
+	// The line of an NPC or of a hidden one is the master's alone, and so is the hint of an NPC whose order stays as it is.
 	npc := target.Kind == kindNPC
 	quiet := target.Hidden || npc && (answer.GetFromRound() > 0 || answer.GetChange() == playv1.InitiativeCorrection_CHANGE_TAKES_BACK)
 	out, err := s.finish(ctx, m, res, func(ctx context.Context, d *encounterData) {
@@ -284,7 +276,7 @@ func (s *Service) CorrectInitiative(
 		} else {
 			s.publishEncounterChanged(ctx, m.CampaignID, d.enc)
 		}
-		s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, !npc)
+		s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, !npc && !target.Hidden)
 	})
 	if err != nil {
 		return nil, err
@@ -321,8 +313,12 @@ func correctionWrite(
 	if err != nil || req.GetDryRun() {
 		return answer, target, nil, err
 	}
-	if err := mayWriteCorrection(req, answer); err != nil {
-		return nil, target, nil, err
+	switch change := answer.GetChange(); { // the write is the one the master confirmed, and it changes something
+	case req.Total == nil:
+	case !proto.Equal(answer, req.GetExpected()):
+		return nil, target, nil, connect.NewError(connect.CodeAborted, errors.New("the correction does something else now: look again"))
+	case change == playv1.InitiativeCorrection_CHANGE_SAME || change == playv1.InitiativeCorrection_CHANGE_SAME_AS_WAITING:
+		return nil, target, nil, connect.NewError(connect.CodeInvalidArgument, errors.New("the combatant has this total already"))
 	}
 	if err := saveTotals(ctx, c, after); err != nil {
 		return nil, target, nil, err
@@ -334,21 +330,6 @@ func correctionWrite(
 	return answer, target, correctionEvent(c.enc.Round, cs, target, total, answer), nil
 }
 
-// mayWriteCorrection checks that the write is the one the master confirmed and that it changes something.
-func mayWriteCorrection(req *playv1.CorrectInitiativeRequest, answer *playv1.InitiativeCorrection) error {
-	if req.Total == nil {
-		return nil
-	}
-	if !proto.Equal(answer, req.GetExpected()) {
-		return connect.NewError(connect.CodeAborted, errors.New("the correction does something else now: look again"))
-	}
-	switch answer.GetChange() {
-	case playv1.InitiativeCorrection_CHANGE_SAME, playv1.InitiativeCorrection_CHANGE_SAME_AS_WAITING:
-		return connect.NewError(connect.CodeInvalidArgument, errors.New("the combatant has this total already"))
-	}
-	return nil
-}
-
 // correctionEvent is what the correction writes; cs are the combatants as they were, for the undo.
 func correctionEvent(round int32, cs []playdb.Combatant, target playdb.Combatant, total int32, answer *playv1.InitiativeCorrection) actionEvent {
 	line := &latejoin.Correction{From: *target.Initiative, To: total, Round: answer.GetFromRound(), Together: answer.GetTogether()}
@@ -356,9 +337,16 @@ func correctionEvent(round int32, cs []playdb.Combatant, target playdb.Combatant
 		line.To, line.TakenBack = *target.InitiativeNext, true // the total that waited
 	}
 	return actionEvent{
-		Round: round, Actor: target.ID, Secret: target.Kind == kindNPC,
+		Round: round, Actor: target.ID, Secret: target.Kind == kindNPC || target.Hidden,
 		Kept: latejoin.Kept{LateRoll: &latejoin.Roll{Rows: initiativeRows(cs)}, Corrected: line},
 	}
+}
+
+// quietCorrection says the undone event is a correction no player was told of.
+func quietCorrection(d *encounterData, ev actionEvent) bool {
+	who, _ := combatantByID(d.cs, ev.Actor)
+	k := ev.Corrected
+	return k != nil && (who.Hidden || ev.Secret && (k.Round > 0 || k.TakenBack))
 }
 
 // initiativeState puts on p, the copy of c its player or the master reads, where its first turn and its correction
@@ -366,16 +354,12 @@ func correctionEvent(round int32, cs []playdb.Combatant, target playdb.Combatant
 func (d *encounterData) initiativeState(p *playv1.Combatant, c playdb.Combatant, master bool) {
 	p.FirstTurn = d.firstTurn(c.ID)
 	lead := leadOf(d.cs, c)
-	said := c
-	if lead != nil {
-		said = *lead
-	}
-	if said.InitiativeCorrected != nil { // a correction has been in force
+	if cmp.Or(lead, &c).InitiativeCorrected != nil { // a correction has been in force
 		p.InitiativeFace, p.InitiativeTreatedAs, p.InitiativeTreatedAsSource = nil, nil, ""
 	}
-	p.InitiativeCorrected = conv.OrZero(c.InitiativeCorrected)
+	p.InitiativeCorrected = conv.OrZero(c.InitiativeCorrected) && !c.Defeated // no notice for a defeated one
 	if c.InitiativeNext != nil && lead == nil {
-		p.InitiativeNext, p.InitiativeNextRound, p.InitiativeCorrected = c.InitiativeNext, d.enc.Round+1, true
+		p.InitiativeNext, p.InitiativeNextRound, p.InitiativeCorrected = c.InitiativeNext, d.enc.Round+1, !c.Defeated
 	}
 	p.CanCorrectInitiative = master && d.enc.Status == statusActive && mayCorrect(d.cs, c) == nil
 }

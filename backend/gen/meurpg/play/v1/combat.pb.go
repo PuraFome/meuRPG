@@ -7783,7 +7783,8 @@ type Combatant struct {
 	Initiative *int32 `protobuf:"varint,7,opt,name=initiative,proto3,oneof" json:"initiative,omitempty"`
 	// The bonus added to the d20, and the d20 itself. Only the master and the
 	// combatant's own player get them. The d20 is unset for the rest of the fight
-	// once the master corrected the total (CorrectInitiative).
+	// once a corrected total has been in force (CorrectInitiative); while a first
+	// correction waits it is still read.
 	InitiativeBonus *int32 `protobuf:"varint,8,opt,name=initiative_bonus,json=initiativeBonus,proto3,oneof" json:"initiative_bonus,omitempty"`
 	InitiativeFace  *int32 `protobuf:"varint,9,opt,name=initiative_face,json=initiativeFace,proto3,oneof" json:"initiative_face,omitempty"`
 	// Only the master: it is tied with another combatant on the same total and
@@ -8156,14 +8157,17 @@ type Combatant struct {
 	BesideNewIds []string `protobuf:"bytes,151,rep,name=beside_new_ids,json=besideNewIds,proto3" json:"beside_new_ids,omitempty"`
 	// Set for a combatant that rolled its initiative in a running combat and whose first turn
 	// has not begun. Also THIS_ROUND for one whose corrected total is still to have its first
-	// turn, when that comes in this round. Only the master and the combatant's own player get it.
+	// turn, when that comes in this round (not for a defeated one). Only the master and the
+	// combatant's own player get it.
 	FirstTurn FirstTurn `protobuf:"varint,131,opt,name=first_turn,json=firstTurn,proto3,enum=meurpg.play.v1.FirstTurn" json:"first_turn,omitempty"`
 	// The corrected total that waits (CorrectInitiative), and the round it is worth from. Only
-	// the master and the combatant's own player get them.
+	// the master and the combatant's own player get them. Not set on a ridden mount, whose
+	// waiting total is not said.
 	InitiativeNext      *int32 `protobuf:"varint,154,opt,name=initiative_next,json=initiativeNext,proto3,oneof" json:"initiative_next,omitempty"`
 	InitiativeNextRound int32  `protobuf:"varint,155,opt,name=initiative_next_round,json=initiativeNextRound,proto3" json:"initiative_next_round,omitempty"`
 	// A correction waits, or it is worth and no turn of the combatant has begun under it: the
-	// notice to its player still stands. Only the master and the combatant's own player get it.
+	// notice to its player still stands. False for a defeated one. Only the master and the
+	// combatant's own player get it.
 	InitiativeCorrected bool `protobuf:"varint,156,opt,name=initiative_corrected,json=initiativeCorrected,proto3" json:"initiative_corrected,omitempty"`
 	// CorrectInitiative takes this combatant. The master alone.
 	CanCorrectInitiative bool `protobuf:"varint,157,opt,name=can_correct_initiative,json=canCorrectInitiative,proto3" json:"can_correct_initiative,omitempty"`
@@ -10548,7 +10552,8 @@ func (x *CorrectInitiativeRequest) GetExpected() *InitiativeCorrection {
 type CorrectInitiativeResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The combat after the correction. Unset on a dry run.
-	Encounter     *Encounter            `protobuf:"bytes,1,opt,name=encounter,proto3" json:"encounter,omitempty"`
+	Encounter *Encounter `protobuf:"bytes,1,opt,name=encounter,proto3" json:"encounter,omitempty"`
+	// Unset on a retry with the same idempotency_key.
 	Correction    *InitiativeCorrection `protobuf:"bytes,2,opt,name=correction,proto3" json:"correction,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -10615,7 +10620,7 @@ type InitiativeCorrection struct {
 	// How many combatants move together (the creatures of one casting).
 	Together int32                       `protobuf:"varint,7,opt,name=together,proto3" json:"together,omitempty"`
 	Change   InitiativeCorrection_Change `protobuf:"varint,8,opt,name=change,proto3,enum=meurpg.play.v1.InitiativeCorrection_Change" json:"change,omitempty"`
-	// It came into the fight and its first turn is in the next round.
+	// It came into the fight and its next turn is in the next round.
 	FirstNextRound bool `protobuf:"varint,9,opt,name=first_next_round,json=firstNextRound,proto3" json:"first_next_round,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache

@@ -588,7 +588,7 @@ func (s *Service) undoInTx(ctx context.Context, c *combatTx, expected string, ru
 	}
 	// The undo is told to the players who were told of the action it takes back,
 	// and counts for them alone.
-	run.made = actionEvent{Round: c.enc.Round, Secret: ev.Secret, Fogged: ev.Fogged, SeenBy: ev.SeenBy, Actor: ev.Actor, Target: ev.Target, Undone: last.ID, UndoneKind: last.Kind, UndoneAlso: run.alsoUndone}
+	run.made = actionEvent{Round: c.enc.Round, Secret: ev.Secret, Fogged: ev.Fogged, SeenBy: ev.SeenBy, Actor: ev.Actor, Target: ev.Target, Undone: last.ID, UndoneKind: last.Kind, UndoneAlso: run.alsoUndone, Kept: latejoin.Kept{Corrected: ev.Corrected}}
 	return run.made, run.refuseCorrected(cs, recent, last)
 }
 
@@ -892,7 +892,7 @@ func (s *Service) publishUndone(ctx context.Context, campaignID string, d *encou
 	ofHidden := (ev.UndoneKind == eventConcentrationSaveAsked || ev.UndoneKind == eventConcentrationSaveRolled) && (!ok || caster.Hidden)
 	f, err := s.fogSightOf(ctx, campaignID, d.enc)
 	switch {
-	case ofHidden || ev.UndoneKind == eventLegendarySpent || ofZone && ev.Secret:
+	case ofHidden || quietCorrection(d, ev) || ev.UndoneKind == eventLegendarySpent || ofZone && ev.Secret:
 	case err != nil || f == nil || !ev.Fogged:
 		read.all = true
 	default:

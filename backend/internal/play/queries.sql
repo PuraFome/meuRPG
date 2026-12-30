@@ -303,15 +303,6 @@ SET initiative = sqlc.narg(initiative), initiative_face = sqlc.narg(initiative_f
     initiative_next = sqlc.narg(initiative_next), initiative_corrected = sqlc.narg(initiative_corrected)
 WHERE id = sqlc.arg(id);
 
--- name: RoundStartedAt :many
--- When a round of a combat began: its first event of that round, of any kind (a removal or a death may begin it). No row
--- when no event says so.
-SELECT created_at FROM session_events
-WHERE encounter_id = sqlc.arg(encounter_id)
-  AND payload->>'round' = sqlc.arg(round)::TEXT
-ORDER BY seq
-LIMIT 1;
-
 -- name: SetCombatantTurnState :exec
 -- The part a combatant takes of the running turn: 'acting' (the mount that joins its rider's turn after its own passed) or
 -- 'idle' (the mount that gets off and leaves the group); 'commanded' (a commanded creature that joins while its owner's part runs).

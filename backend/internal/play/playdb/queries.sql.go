@@ -11055,41 +11055,6 @@ func (q *Queries) RollModeAskedFromOtherDistance(ctx context.Context, arg RollMo
 	return exists, err
 }
 
-const roundStartedAt = `-- name: RoundStartedAt :many
-SELECT created_at FROM session_events
-WHERE encounter_id = $1
-  AND payload->>'round' = $2::TEXT
-ORDER BY seq
-LIMIT 1
-`
-
-type RoundStartedAtParams struct {
-	EncounterID *string
-	Round       string
-}
-
-// When a round of a combat began: its first event of that round, of any kind (a removal or a death may begin it). No row
-// when no event says so.
-func (q *Queries) RoundStartedAt(ctx context.Context, arg RoundStartedAtParams) ([]time.Time, error) {
-	rows, err := q.db.Query(ctx, roundStartedAt, arg.EncounterID, arg.Round)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []time.Time
-	for rows.Next() {
-		var created_at time.Time
-		if err := rows.Scan(&created_at); err != nil {
-			return nil, err
-		}
-		items = append(items, created_at)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const savePuzzleRun = `-- name: SavePuzzleRun :one
 UPDATE puzzle_runs
 SET seed = $2, start = $3, state = $4, released_hints = $5, shown_at = $6, closed_at = $7,
