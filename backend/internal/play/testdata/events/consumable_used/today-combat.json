@@ -1829,7 +1829,8 @@
       {
         "zone_id": "x",
         "who": "x",
-        "turn": "x"
+        "turn": "x",
+        "was": "x"
       }
     ],
     "answered": "x"
@@ -1901,7 +1902,64 @@
           "x"
         ]
       }
-    }
+    },
+    "readied": [
+      "x"
+    ],
+    "held": [
+      "x"
+    ],
+    "offers": [
+      {
+        "ID": "x",
+        "AnsweredAt": null
+      }
+    ],
+    "states": [
+      {}
+    ],
+    "sights": [
+      {}
+    ],
+    "fired": [
+      {
+        "ID": "x",
+        "TriggersFired": 1
+      }
+    ],
+    "requests": [
+      {
+        "ID": "x",
+        "Status": "x",
+        "AnsweredAt": null
+      }
+    ],
+    "areas": [
+      {
+        "ID": "x",
+        "OriginCol": 1,
+        "OriginRow": 1,
+        "Squares": "AQ=="
+      }
+    ],
+    "tired": [
+      {
+        "row": {
+          "ID": "x",
+          "ExhaustionLevel": 1,
+          "EffectSpeedPct": 1,
+          "Defeated": true,
+          "HpMax": 1,
+          "HpCurrent": 1,
+          "HpMaxBase": 1
+        },
+        "successes": 1,
+        "failures": 1
+      }
+    ],
+    "rolls": [
+      {}
+    ]
   },
   "own_before": {
     "x": [
