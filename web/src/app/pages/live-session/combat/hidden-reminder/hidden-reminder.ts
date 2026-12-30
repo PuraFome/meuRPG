@@ -72,7 +72,7 @@ const HEADS = '.res__head, .res__d20, .sentence, .tg__head, .part';
       background: var(--mr-ground);
     }
 
-    [hidden] {
+    .buttons[hidden] {
       display: none;
     }
 
