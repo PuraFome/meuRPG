@@ -102,7 +102,8 @@ func sightFight(t *testing.T) (*shapers, *playv1.Encounter) {
 	s.nanquim(t)
 	e := s.pensantusFirst(t, nil)
 	s.mustSight(t, s.ana, s.pens, true)
-	return s, s.passTo(t, e, "Nanquim")
+	e = s.passTo(t, e, "Nanquim")
+	return s, e
 }
 
 func aSightEnds(t *testing.T) {
@@ -288,7 +289,8 @@ func berserkerCreature(t *testing.T) (*armed, *playv1.Encounter) {
 		players: map[string]int32{"Toren": 20, "Pensantus": 15, "Brisa": 10}, reveal: []string{"Bruta"},
 		at: map[string][2]int32{"Toren": {3, 3}, "Bruta": {4, 3}, "Pensantus": {8, 3}, "Brisa": {3, 4}},
 	})
-	return a, a.passTo(t, e, "Bruta")
+	e = a.passTo(t, e, "Bruta")
+	return a, e
 }
 
 // rageAsCreature has the master take Fúria, in a frenzy, for the creature.

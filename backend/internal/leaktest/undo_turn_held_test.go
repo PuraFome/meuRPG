@@ -30,7 +30,7 @@ func TestTheDroppedRollOfAnEndedTurnAndItsUndoReachOnlyWhoMayReadThem(t *testing
 	}
 	// Numbers and a text no other answer can hold, written in the waiting roll.
 	text := w.secrets.marker("held-undo-text", caio)
-	face, modifier, total := w.secrets.number("held-undo-face", 7323), w.secrets.number("held-undo-modifier", 7322), w.secrets.number("held-undo-total", 7321)
+	face, modifier, total := w.secrets.number("held-undo-face", 983), w.secrets.number("held-undo-modifier", 7322), w.secrets.number("held-undo-total", 7321)
 	if _, err := rt.pool.Exec(t.Context(), `UPDATE inspiration_holds SET faces = ARRAY[$2::INT4], modifier = $3, total = $4, reroll_source = $5 WHERE id = $1`,
 		offer.GetHoldId(), face, modifier, total, text); err != nil {
 		t.Fatalf("mark the waiting roll: %v", err)

@@ -74,6 +74,8 @@ func TestUndoTurnEnd_TheWaitsADroppedRollRestartedGetTheirTimesBack(t *testing.T
 	t.Parallel()
 	f := newHalflingFavorFight(t)
 	turnQuestions[0].ask(t, f)
+	// The goblin shares the turn and still acts, so its offer goes on waiting as Toren's part ends.
+	f.execSQL(t, `UPDATE combatants SET turn_state = 'acting' WHERE id = $1`, f.id(t, "Goblin"))
 	// Quiet: the readied question does not hold the turn's end.
 	f.execSQL(t, `WITH r AS (INSERT INTO readied_actions (encounter_id, combatant_id, round, trigger_text, kind, action_key, created_at)
 		VALUES ($1, $2, 1, 'Quando o goblin se mexer', 'other', 'standard:dodge', '2020-01-02 03:04:05+00') RETURNING id)
