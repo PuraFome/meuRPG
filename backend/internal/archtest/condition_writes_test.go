@@ -45,6 +45,7 @@ var conditionWriters = map[string]int{
 	"combat_grapple_hold.go:giveHoldsBack":     1,
 	"combat_undo_kinds.go:putBackConditions":   1,
 	"combat_undo_kinds.go:setConditionsBack":   1,
+	"combat_undo_turnback.go:turnBack":         1,
 }
 
 var conditionWrites = []string{"SetCombatantConditions", "SetCombatantEffectState", "writeConditions", "endSightConditions"}

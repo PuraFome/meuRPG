@@ -32,7 +32,7 @@ WHERE id = $1 AND ended_at IS NULL;
 
 -- name: EndSpellZone :exec
 -- A zone whose time ran out is kept, marked, for the undo.
-UPDATE spell_zones SET ended_at = $2 WHERE id = $1;
+UPDATE spell_zones SET ended_at = $2 WHERE id = $1 AND ended_at IS NULL;
 
 -- name: DeleteSpellZone :exec
 DELETE FROM spell_zones WHERE id = $1;

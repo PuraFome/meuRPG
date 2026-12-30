@@ -264,7 +264,7 @@ func hitPointsLine(_ *logBuilder, _ playdb.ListEncounterEventsRow, entry *logEnt
 // fillSheetPoints writes the numbers of a sheet's line, and the beast they are of, for the master and the character's
 // player alone (RN-10).
 func (e *logEntry) fillSheetPoints(c *logViewing, out *playv1.CombatLogEntry) bool {
-	if e.ev.Before == nil || !c.v.master && !c.v.owns(c.target) { // nothing before: the dead, whom nothing changes
+	if e.ev.Before == nil || !c.v.readsHitPointsOf(c.target) { // nothing before: the dead, whom nothing changes
 		return true
 	}
 	was, now := e.ev.Before.HP, e.ev.After.HP

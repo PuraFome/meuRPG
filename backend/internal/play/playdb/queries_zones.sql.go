@@ -142,7 +142,7 @@ func (q *Queries) EndConcentrationZonesOf(ctx context.Context, arg EndConcentrat
 }
 
 const endSpellZone = `-- name: EndSpellZone :exec
-UPDATE spell_zones SET ended_at = $2 WHERE id = $1
+UPDATE spell_zones SET ended_at = $2 WHERE id = $1 AND ended_at IS NULL
 `
 
 type EndSpellZoneParams struct {
