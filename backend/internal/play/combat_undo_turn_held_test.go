@@ -100,3 +100,29 @@ func TestUndoTurnEnd_TheWaitsADroppedRollRestartedGetTheirTimesBack(t *testing.T
 		}
 	}
 }
+
+// The roll the undo writes again is told to those who read its question, the master and the roller's player, and to no
+// other player.
+func TestUndoTurnEnd_TheRollWrittenAgainIsToldToWhoReadsIt(t *testing.T) {
+	t.Parallel()
+	f := newHalflingFavorFight(t)
+	turnQuestions[0].ask(t, f)
+	if err := f.endTurnOfToren(t, f.master, newKey()); err != nil {
+		t.Fatalf("the master's EndTurn() error = %v", err)
+	}
+	f.wantWritten(t, `SELECT count(*) FROM session_events WHERE kind = 'turn_ended' AND payload->'turn' ? 'rolls'`)
+	undoable := f.log(t, f.master, f.e).GetUndoableEventId()
+	streams := f.listen(t)
+	if err := f.undo(t, f.master, f.e, undoable); err != nil {
+		t.Fatalf("UndoLastAction(the end) error = %v", err)
+	}
+	heard := f.heard(t, streams)
+	f.wantWritten(t, `SELECT count(*) FROM inspiration_holds`)
+	for name, want := range map[string]int{"master": 1, "caio": 1, "ana": 0, "bia": 0} {
+		_, after, _ := strings.Cut(heard, name+"[")
+		got, _, _ := strings.Cut(after, "]")
+		if n := strings.Count(got, "HeldRollsChanged"); n != want {
+			t.Errorf("%s heard %d hints of the held rolls, want %d (heard %s)", name, n, want, heard)
+		}
+	}
+}
