@@ -130,7 +130,7 @@
             }
           </span>
           <span class="row__meta">
-            <span class="row__sub" [class.row__sub--wait]="wraps(c)"><span class="row__lead">{{ compactSub(c, inGroup) }}<app-row-waiting [c]="c" [encounter]="encounter()" [lead]="compactSub(c, inGroup)" />@if (sumShield(c) !== 0) {{{ hasLead(c, inGroup) ? ' · ' : '' }}<b>CA {{ shieldSum(c.armorClass!, sumShield(c)) }}</b>}</span>@if (c.inSunlight && c.sunlightTrait !== NoSunTrait) {<span class="row__sun" data-testid="order-sun">{{ hasLead(c, inGroup) || sumShield(c) !== 0 ? ' · ' : '' }}Na luz do sol</span>}@if (holdsReadied(c)) {<span class="row__ready" data-testid="order-readied"><mat-icon aria-hidden="true">alarm</mat-icon>Preparada</span>}</span>
+            <span class="row__sub" [class.row__sub--wait]="wraps(c)"><span class="row__lead">{{ compactSub(c, inGroup) }}<app-row-waiting [c]="c" [encounter]="encounter()" [lead]="compactSub(c, inGroup)" />@if (sumShield(c) !== 0) {{{ hasLead(c, inGroup) ? ' · ' : '' }}<b>CA {{ shieldSum(c.armorClass!, sumShield(c)) }}</b>}</span>@if (c.inSunlight && c.sunlightTrait !== NoSunTrait) {<span class="row__sun" data-testid="order-sun">{{ hasLead(c, inGroup) || sumShield(c) !== 0 ? ' · ' : '' }}Na luz do sol</span>}@if (holdsReadied(c)) {<span class="row__ready" data-testid="order-readied"><mat-icon aria-hidden="true">alarm</mat-icon>Preparada</span>}@if (c.initiativeNext !== undefined) {<span class="row__later"><mat-icon aria-hidden="true">schedule</mat-icon>{{ c.initiativeNext }} na rodada {{ c.initiativeNextRound }}</span>}</span>
           </span>
         </span>
         <span class="row__hp">
@@ -381,10 +381,8 @@
                   }
                 </mat-menu>
               }
-              @if (campaignId() && player(c) && c.characterId) {
-                <app-nudge-button [campaignId]="campaignId()" [characterId]="c.characterId" [name]="c.label" [compact]="true" />
-              }
             </span>
+            <app-row-foot [c]="c" [campaignId]="campaignId()" [busy]="busy()" (correct)="correctInitiative.emit(c.id)" (takeBack)="takeBackCorrection.emit(c.id)" />
           }
         </div>
       }

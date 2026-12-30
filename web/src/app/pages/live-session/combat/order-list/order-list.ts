@@ -45,7 +45,8 @@ import { RowStateLine } from './row-state-line';
 import { RowConcentration, type SendNameSeen } from './row-concentration';
 import { RowCuttingWordsLine } from './row-cutting-words-line';
 import { rowCuttingWords } from './row-cutting-words';
-import { NudgeButton } from '../../nudge-button/nudge-button';
+import { laterSaid } from '../../../../core/combat/initiative-fix';
+import { RowFoot } from './row-foot';
 import { tieNumbers } from '../../../../core/format/text';
 import { withCommanded } from '../../../../core/combat/commanded';
 import type { HeldQuestions } from '../../../../core/held-rolls/held-questions';
@@ -103,7 +104,7 @@ import { PartState } from '../joint-turn/part-state';
     RowHeld,
     RowInitiative,
     RowWaiting,
-    NudgeButton,
+    RowFoot,
     EndAidQuestion,
     FormTag,
     LoseQuestion,
@@ -150,6 +151,11 @@ export class OrderList {
   /** "Rolar por Brisa" and "Digitar pelo jogador" of a combatant without initiative: the setup's calls. */
   readonly rollFor = output<string>();
   readonly typeFace = output<{ id: string; face: number }>();
+
+  /** "Corrigir iniciativa" and "Mudar a correção" (#1668): the combatant's ID. */
+  readonly correctInitiative = output<string>();
+  /** "Desistir da correção": the combatant's ID. */
+  readonly takeBackCorrection = output<string>();
 
   readonly adjust = output<string>();
   /** "Dano/Cura" on an NPC: its combatant ID (`AdjustCombatantHitPoints`). */
@@ -302,7 +308,8 @@ export class OrderList {
     const hp = pool ? `${pool.current} de ${pool.max} PV` : '';
     const waits = this.waits(c) ? 'Falta a iniciativa' : '';
     const surprised = this.hides.isSurprised(c.id) ? SURPRISED_MARK : '';
-    return [c.label, this.current(c) ? 'é a vez' : '', surprised, rowState(c), waits, hp]
+    const later = laterSaid(c);
+    return [c.label, this.current(c) ? 'é a vez' : '', surprised, rowState(c), waits, hp, later]
       .filter(Boolean)
       .join(', ');
   }
