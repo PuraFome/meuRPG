@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/latejoin"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
@@ -110,15 +111,7 @@ func (s *Service) beforeLateRoll(ctx context.Context, c *combatTx, cs []playdb.C
 	if c.enc.Status != statusActive {
 		return nil, nil
 	}
-	late := &latejoin.Roll{}
-	for _, o := range cs {
-		late.Rows = append(late.Rows, latejoin.Row{
-			Place:      latejoin.Place{ID: o.ID, Index: o.OrderIndex, Tie: o.TieOrdered},
-			Initiative: o.Initiative, Face: o.InitiativeFace, CountedAs: o.InitiativeCountedAs, CountedBy: o.InitiativeCountedBy,
-			Bonus: o.InitiativeBonus, Prior: o.MountPriorInit,
-			DieSides: o.InspirationSides, DieFrom: o.InspirationFrom, DieExpires: o.InspirationExpiresRound,
-		})
-	}
+	late := &latejoin.Roll{Rows: initiativeRows(cs)}
 	if target.Kind != kindPlayer || !backedByCharacter(target) {
 		return late, nil
 	}
@@ -131,6 +124,21 @@ func (s *Service) beforeLateRoll(ctx context.Context, c *combatTx, cs []playdb.C
 		late.Used[r.GetKey()] = r.GetUsed()
 	}
 	return late, nil
+}
+
+// initiativeRows is the columns of the combatants that an initiative may change, as they are.
+func initiativeRows(cs []playdb.Combatant) []latejoin.Row {
+	var rows []latejoin.Row
+	for _, o := range cs {
+		rows = append(rows, latejoin.Row{
+			Place:      latejoin.Place{ID: o.ID, Index: o.OrderIndex, Tie: o.TieOrdered},
+			Initiative: o.Initiative, Face: o.InitiativeFace, CountedAs: o.InitiativeCountedAs, CountedBy: o.InitiativeCountedBy,
+			Bonus: o.InitiativeBonus, Prior: o.MountPriorInit,
+			DieSides: o.InspirationSides, DieFrom: o.InspirationFrom, DieExpires: o.InspirationExpiresRound,
+			Next: o.InitiativeNext, Corrected: o.InitiativeCorrected,
+		})
+	}
+	return rows
 }
 
 // lateInitiative ends an initiative rolled in a running fight: it gives the turn when nobody had it, and keeps in the
@@ -178,10 +186,18 @@ func firstTurnMarks(ctx context.Context, q *playdb.Queries, enc playdb.Encounter
 func (d *encounterData) firstTurn(id string) playv1.FirstTurn {
 	mark, ok := d.marks[id]
 	mine, turn, c := latejoin.InTurns(groupRuns(d.cs), id, inTurnsRow)
-	if !ok || c.Initiative == nil || c.ActsOnOwnerBonus { // a commanded creature has none of its own (#874)
+	if c.Initiative == nil || c.ActsOnOwnerBonus { // a commanded creature has none of its own (#874)
 		return playv1.FirstTurn_FIRST_TURN_UNSPECIFIED
 	}
-	return playv1.FirstTurn(mark.First(d.enc.Round, mine, turn, inTurn(d.enc, c)))
+	first := playv1.FirstTurn_FIRST_TURN_UNSPECIFIED
+	if ok {
+		first = playv1.FirstTurn(mark.First(d.enc.Round, mine, turn, inTurn(d.enc, c)))
+	}
+	// A corrected total still to have its first turn, in this round (#1668).
+	if first == playv1.FirstTurn_FIRST_TURN_UNSPECIFIED && conv.OrZero(c.InitiativeCorrected) && c.InitiativeNext == nil && mine > turn {
+		return playv1.FirstTurn_FIRST_TURN_THIS_ROUND
+	}
+	return first
 }
 
 // startWaitingTurn gives the turn, after a roll in a running fight, when nobody who can act holds it: only the ones
@@ -244,12 +260,10 @@ func (u *undoer) rollSlotBack(ctx context.Context, row latejoin.Row) error {
 	}); err != nil {
 		return fmt.Errorf("put back the initiative: %w", err)
 	}
-	if err := q.SetCombatantJoin(ctx, playdb.SetCombatantJoinParams{
-		ID: row.ID, Initiative: row.Initiative, InitiativeFace: row.Face, InitiativeBonus: row.Bonus, TieOrdered: row.Tie, MountPriorInit: row.Prior,
+	if err := q.SetCombatantTotal(ctx, playdb.SetCombatantTotalParams{
+		ID: row.ID, Initiative: row.Initiative, InitiativeFace: row.Face, InitiativeBonus: row.Bonus, TieOrdered: row.Tie,
+		OrderIndex: row.Index, MountPriorInit: row.Prior, InitiativeNext: row.Next, InitiativeCorrected: row.Corrected,
 	}); err != nil {
-		return fmt.Errorf("put back the initiative: %w", err)
-	}
-	if err := q.SetCombatantOrder(ctx, playdb.SetCombatantOrderParams{ID: row.ID, OrderIndex: row.Index, TieOrdered: row.Tie}); err != nil {
 		return fmt.Errorf("put back the turn order: %w", err)
 	}
 	if err := q.SetCombatantInspirationDie(ctx, playdb.SetCombatantInspirationDieParams{

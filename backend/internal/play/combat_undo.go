@@ -36,7 +36,7 @@ var undoableKinds = []string{
 	eventCombatantMoved, eventTrapTriggered, eventWildShapeStarted, eventWildShapeEnded, eventFamiliarSight,
 	eventHideResolved, // only the master's reveal of a hider (undoableHideResolved)
 	eventLegendarySpent, eventGearSwapped, eventFeatureUsed, eventCombatantMounted, eventCombatantDismounted,
-	eventActionReadied, eventReadiedFired,
+	eventActionReadied, eventReadiedFired, eventInitiativeCorrected,
 	eventFavorGranted, eventFavorPassed, eventFavorAskRefused, eventFavorPassCanceled,
 	eventConcentrationSaveAsked, eventConcentrationSaveRolled,
 	eventCombatantsAdded, eventInitiativeSubmitted, // only the ones of a running fight (lateUndoable)
@@ -54,7 +54,7 @@ var undoableKinds = []string{
 var leavesHPAlone = []string{
 	eventAttackRolled, eventDamageDiscarded, eventReactionDeclined, eventConditionsSet,
 	eventCombatantMoved, eventFamiliarSight, eventHideResolved, eventLegendarySpent, eventGearSwapped, eventCombatantMounted, eventCombatantDismounted,
-	eventActionReadied, eventReadiedFired,
+	eventActionReadied, eventReadiedFired, eventInitiativeCorrected,
 	eventFavorGranted, eventFavorPassed, eventFavorAskRefused, eventFavorPassCanceled,
 	eventHitRider,
 	eventCombatantsAdded, eventInitiativeSubmitted,

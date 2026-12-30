@@ -253,14 +253,20 @@ func everyPlace(t *testing.T, cs []playdb.Combatant, twice bool) {
 			if !correctable(cs, c) {
 				continue
 			}
-			for _, total := range totalsAround(cs) {
-				for _, then := range secondTotals(cs, twice) {
-					placeCase(t, cs, place, c.ID, append([]int32{total}, then...)...)
-				}
-				if t.Failed() {
-					return // the first broken case says enough
-				}
-			}
+			everyTotal(t, cs, place, c.ID, twice)
+		}
+	}
+}
+
+// everyTotal runs the corrections of one combatant at one place.
+func everyTotal(t *testing.T, cs []playdb.Combatant, place int, id string, twice bool) {
+	t.Helper()
+	for _, total := range totalsAround(cs) {
+		for _, then := range secondTotals(cs, twice) {
+			placeCase(t, cs, place, id, append([]int32{total}, then...)...)
+		}
+		if t.Failed() {
+			return // the first broken case says enough
 		}
 	}
 }

@@ -691,7 +691,7 @@ func (r combatantReader) read(c playdb.Combatant) *playv1.Combatant {
 	if v.master || v.owns(c) { // the two things that decide whether a rage ends, and the readied action (RN-10)
 		p.AttackedHostileSinceLastTurn, p.TookDamageSinceLastTurn = c.AttackedHostile, c.TookDamage
 		p.Readied = readiedView(d.readied, c, r.names)
-		p.FirstTurn = d.firstTurn(c.ID)
+		d.initiativeState(p, c, v.master)
 	}
 	heldSpellView(p, p.GetReadied(), c, r.names)
 	return p

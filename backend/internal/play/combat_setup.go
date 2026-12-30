@@ -763,7 +763,7 @@ func (s *Service) clearTheWay(ctx context.Context, c *combatTx, cs, leaving []pl
 	if err != nil {
 		return nil, target, err
 	}
-	passed, err := leaveTurn(ctx, c, cs, target)
+	passed, err := leaveTurnReading(ctx, c, target, &cs)
 	*turnPassed = dropped || passed || inTurn(c.enc, target)
 	return cs, target, err
 }
