@@ -2,7 +2,7 @@ import { expect, type Browser } from '@playwright/test';
 import { test } from './diagnostics';
 
 import { expectScreenPasses, sizeOf } from './a11y-support';
-import { masterLog, openOrderRow } from './combat-layout';
+import { masterLog, openOrderRow, openTurn } from './combat-layout';
 import {
   closeFight,
   correctionDialog,
@@ -65,6 +65,7 @@ async function scanInitiativeScreens(browser: Browser, colorScheme: 'light' | 'd
     await expect(p.getByTestId('initiative-corrected').getByRole('paragraph')).toHaveText(NOTICE_WAITING);
     await expectScreenPasses(p, `Aviso da iniciativa corrigida, jogador ${where}`);
 
+    await openTurn(m); // on a phone the log is under "Turno", and the row left "Ordem" open
     await expect(await masterLog(m)).toContainText(LOG_LINE);
     await expectScreenPasses(m, `Registro com a iniciativa corrigida, mestre ${where}`);
     await expect(await openCombatLog(p)).toContainText(LOG_LINE);
