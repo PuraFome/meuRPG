@@ -632,7 +632,7 @@ func (s *Service) landTrapDamageOnVitals(ctx context.Context, tx pgx.Tx, q *play
 		return nil, err
 	}
 	if now.GetWildShape() != nil && left == 0 { // the beast fell: the keeper ended the form, its numbers and its event are ours
-		if vit, err = s.formEnds(ctx, q, tx, sessionID, campaignID, characterID, now.GetWildShape().GetBeastKey(), endedByDamage, carried); err != nil {
+		if vit, _, err = s.formEnds(ctx, q, tx, sessionID, campaignID, characterID, now.GetWildShape().GetBeastKey(), endedByDamage, carried); err != nil {
 			return nil, err
 		}
 	}

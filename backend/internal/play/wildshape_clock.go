@@ -74,29 +74,14 @@ func (s *Service) dropFormlessClocks(ctx context.Context, c *combatTx, cs []play
 		if err != nil {
 			return err
 		}
-		if v.GetWildShape() != nil {
-			err = dropOtherClocks(ctx, c, st)
-		} else {
-			err = dropFormClock(ctx, c.q, who.CharacterID)
-		}
-		if err != nil {
+		if err := dropFormClock(ctx, c.q, who.CharacterID); err != nil { // the one that putting the form back may have started too
 			return err
 		}
-	}
-	return nil
-}
-
-// dropOtherClocks takes away a clock that putting the form back started beside its own row (own), which the undo put back.
-func dropOtherClocks(ctx context.Context, c *combatTx, own playdb.CombatantState) error {
-	rows, err := c.q.ListLastingEffects(ctx, c.enc.ID)
-	if err != nil {
-		return fmt.Errorf("list the effects: %w", err)
-	}
-	for _, o := range rows {
-		if o.ID != own.ID && o.CombatantID == own.CombatantID && conv.OrZero(o.SourceKey) == wildShapeEffect {
-			if err := c.q.DeleteLastingEffect(ctx, o.ID); err != nil {
-				return fmt.Errorf("drop the form's other clock: %w", err)
-			}
+		if v.GetWildShape() == nil {
+			continue
+		}
+		if err := s.restoreEffects(ctx, c, []playdb.CombatantState{st}); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -258,9 +243,12 @@ func (s *Service) formClockRan(ctx context.Context, c *combatTx, characterID, re
 	if w == nil {
 		return nil
 	}
-	after, err := s.formEnds(ctx, c.q, c.tx, c.session.ID, c.session.CampaignID, characterID, w.GetBeastKey(), reason, 0)
+	after, line, err := s.formEnds(ctx, c.q, c.tx, c.session.ID, c.session.CampaignID, characterID, w.GetBeastKey(), reason, 0)
 	if err != nil {
 		return err
+	}
+	if c.ending != nil {
+		c.ending.lines = append(c.ending.lines, line)
 	}
 	c.told = append(c.told, after)
 	if c.hints != nil { // the beast's senses went away (MR-036)

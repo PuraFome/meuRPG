@@ -91,18 +91,18 @@ func shapeLine(enc playdb.Encounter, who playdb.Combatant) (encounterID string, 
 // formEnds ends a druid's form where only the vitals are at hand (it fell to 0 hit
 // points): the form goes, the combatant of the session's combat takes its own numbers
 // back, and a wild_shape_ended event says why, with the damage that carried over
-// to the druid, if any. It returns the vitals after.
-func (s *Service) formEnds(ctx context.Context, q *playdb.Queries, tx pgx.Tx, sessionID, campaignID, characterID, beast, reason string, carried int32) (*playv1.CharacterVitals, error) {
+// to the druid, if any. It returns the vitals after and the ID of that event.
+func (s *Service) formEnds(ctx context.Context, q *playdb.Queries, tx pgx.Tx, sessionID, campaignID, characterID, beast, reason string, carried int32) (after *playv1.CharacterVitals, line string, err error) {
 	after, body, err := s.vitals.SetWildShape(ctx, tx, campaignID, characterID, "", 0)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if err := dropFormClock(ctx, q, characterID); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	enc, was, err := characterCombatant(ctx, q, sessionID, characterID) // before the combatant takes its own speeds back
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	encID, round, actor, hidden, air := shapeLine(enc, was)
 	if err := q.SetCombatantBodyOfCharacter(ctx, playdb.SetCombatantBodyOfCharacterParams{
@@ -112,14 +112,14 @@ func (s *Service) formEnds(ctx context.Context, q *playdb.Queries, tx pgx.Tx, se
 		SpeedSwimFt:      clamp32(body.SpeedSwimFt, 0, 600), SpeedClimbFt: clamp32(body.SpeedClimbFt, 0, 600), SpeedBurrowFt: clamp32(body.SpeedBurrowFt, 0, 600),
 		Hovers: body.Hovers,
 	}); err != nil {
-		return nil, fmt.Errorf("give the combatant its own numbers: %w", err)
+		return nil, "", fmt.Errorf("give the combatant its own numbers: %w", err)
 	}
 	if err := s.relayZonesOfCharacter(ctx, q, tx, campaignID, enc, was); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	seq, err := q.NextSessionEventSeq(ctx, sessionID)
 	if err != nil {
-		return nil, fmt.Errorf("next event number: %w", err)
+		return nil, "", fmt.Errorf("next event number: %w", err)
 	}
 	ended := actionEvent{OwnerCharacter: characterID, Beast: beast, Carried: carried, Reason: reason, EncounterID: encID, Round: round, Actor: actor, Secret: hidden}
 	if actor != "" {
@@ -127,18 +127,19 @@ func (s *Service) formEnds(ctx context.Context, q *playdb.Queries, tx pgx.Tx, se
 	}
 	payload, err := json.Marshal(ended)
 	if err != nil {
-		return nil, fmt.Errorf("encode the event payload: %w", err)
+		return nil, "", fmt.Errorf("encode the event payload: %w", err)
 	}
 	var encounterID *string
 	if encID != "" {
 		encounterID = &encID
 	}
-	if _, err := insertSessionEvent(ctx, q, playdb.InsertSessionEventParams{
+	row, err := insertSessionEvent(ctx, q, playdb.InsertSessionEventParams{
 		GameSessionID: sessionID, Seq: seq, Kind: eventWildShapeEnded, CharacterID: &characterID, Payload: payload, CreatedAt: s.now(), EncounterID: encounterID,
-	}); err != nil {
-		return nil, fmt.Errorf("insert session event: %w", err)
+	})
+	if err != nil {
+		return nil, "", fmt.Errorf("insert session event: %w", err)
 	}
-	return after, nil
+	return after, row.ID, nil
 }
 
 // endFormIfAsleep ends the form of a druid in a combat that has the Unconscious condition, whatever
