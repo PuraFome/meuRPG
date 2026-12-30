@@ -388,8 +388,9 @@ func secondAmountPT(s *CantripSecond) string {
 }
 
 // WholeAction says the line takes the whole action, as an attack cantrip does: a spell's line, or a cantrip
-// made with a weapon. It is no attack of the Attack action and never a bonus action attack.
-func (a Attack) WholeAction() bool { return a.Kind == "spell" || a.CastSpellKey != "" }
+// made with a weapon, or the attack a table creature adds beside its base's. It is no attack of the Attack
+// action (nor of a Multiattack) and never a bonus action attack.
+func (a Attack) WholeAction() bool { return a.Added || a.Kind == "spell" || a.CastSpellKey != "" }
 
 // MoveMarkName is the name of the weapon attack cantrip of the key that adds damage on a move, "" for any other spell.
 func (c *Content) MoveMarkName(key string) string {

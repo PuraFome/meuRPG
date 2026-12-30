@@ -155,12 +155,16 @@ func (s *Service) openStartFeatures(ctx context.Context, c *combatTx, ids []stri
 	if err != nil {
 		return err
 	}
+	beside, err := c.besideNow(ctx)
+	if err != nil {
+		return err
+	}
 	for _, id := range ids {
 		who, ok := combatantByID(cs, id)
 		if !ok {
 			continue
 		}
-		if _, err := s.openFeatureWindows(ctx, c, cs, featureMoment{kind: rules.FeatureTriggerStartsTurn, mover: who}); err != nil {
+		if _, err := s.openFeatureWindows(ctx, c, cs, featureMoment{kind: rules.FeatureTriggerStartsTurn, mover: who, beside: beside}); err != nil {
 			return err
 		}
 	}

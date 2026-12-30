@@ -221,7 +221,7 @@ func deleteCombatant(ctx context.Context, c *combatTx, who playdb.Combatant) err
 	if err := c.svc.pruneHolds(ctx, c, who.ID); err != nil {
 		return err
 	}
-	if err := casterLeaves(ctx, c, who); err != nil { // the foreign keys would delete the effects of its spells on the others
+	if err := c.svc.freeWhatItPut(ctx, c, who); err != nil { // the foreign keys would delete what it put on the others
 		return err
 	}
 	if err := c.q.DeleteCombatant(ctx, who.ID); err != nil {

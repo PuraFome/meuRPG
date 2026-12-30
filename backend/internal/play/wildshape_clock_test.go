@@ -223,7 +223,12 @@ func TestWildShapeClockInACombatExpires(t *testing.T) {
 		}
 	}
 
-	// The end of the turn goes back, and the wolf comes back with it, its clock at its last rounds.
+	s.wantFormBackWithTheTurn(t, e)
+}
+
+// wantFormBackWithTheTurn undoes the end of the turn: the wolf comes back with it, its clock at its last rounds.
+func (s *shapers) wantFormBackWithTheTurn(t *testing.T, e *playv1.Encounter) {
+	t.Helper()
 	if err := s.undo(t, s.master, e, s.log(t, s.master, e).GetUndoableEventId()); err != nil {
 		t.Fatalf("UndoLastAction(the end of the turn) error = %v", err)
 	}

@@ -2230,14 +2230,29 @@ UPDATE combatant_states
 SET source_id = sqlc.arg(source)::UUID
 WHERE encounter_id = $1 AND kind = 'effect' AND source_id IS NULL AND group_id = sqlc.arg(cast_id)::UUID;
 
--- name: TakeSourceOffCombatEffects :exec
--- The caster of a casting leaves the combat and its row is deleted: the effects of the casting on the others lose it as
--- their source, and a clock anchored on it is anchored on their target. The foreign keys would delete them with it.
-UPDATE combatant_states
-SET source_id = CASE WHEN source_id = sqlc.arg(leaver)::UUID THEN NULL ELSE source_id END,
-    ends_combatant_id = CASE WHEN ends_combatant_id = sqlc.arg(leaver)::UUID THEN combatant_id ELSE ends_combatant_id END
-WHERE group_id = sqlc.arg(cast_id)::UUID AND kind = 'effect' AND combatant_id <> sqlc.arg(leaver)::UUID
-  AND (source_id = sqlc.arg(leaver)::UUID OR ends_combatant_id = sqlc.arg(leaver)::UUID);
+-- name: FreeCombatEffects :exec
+-- The source of effects on others leaves the combat. A row that stays loses it, and a clock anchored on it is anchored on its
+-- target. Left as they are, for the caller to end (the foreign key would delete them and leave the bearer's conditions and
+-- speed as they were): what lasts until a turn of the leaver's, even under a concentration, and what the leaver held by a
+-- concentration that does not go on. It goes on under the row's own cast while that runs, else under the cast the leaver
+-- concentrates on, which only a player's character keeps (keeps): the row takes its id. caster_id is the leaver's character.
+UPDATE combatant_states AS cs
+SET source_id = CASE WHEN cs.source_id = sqlc.arg(leaver)::UUID THEN NULL ELSE cs.source_id END,
+    ends_combatant_id = CASE WHEN cs.ends_combatant_id = sqlc.arg(leaver)::UUID THEN cs.combatant_id ELSE cs.ends_combatant_id END,
+    group_id = CASE WHEN cs.concentration AND cs.source_id = sqlc.arg(leaver)::UUID THEN (
+        SELECT sc.id FROM spell_casts AS sc
+        WHERE sc.caster_id = sqlc.narg(caster_id)::UUID AND sc.status = 'active'
+          AND (sc.id = cs.group_id OR (sc.concentrating AND sqlc.arg(keeps)::BOOL))
+        ORDER BY sc.id = cs.group_id DESC LIMIT 1
+    ) ELSE cs.group_id END
+WHERE cs.encounter_id = sqlc.arg(encounter_id) AND cs.kind = 'effect' AND cs.combatant_id <> sqlc.arg(leaver)::UUID
+  AND (cs.source_id = sqlc.arg(leaver)::UUID OR cs.ends_combatant_id = sqlc.arg(leaver)::UUID)
+  AND (cs.ends_combatant_id IS DISTINCT FROM sqlc.arg(leaver)::UUID OR cs.duration_kind NOT IN ('until_start_of_turn_of', 'until_end_of_turn_of'))
+  AND (NOT cs.concentration OR cs.source_id IS DISTINCT FROM sqlc.arg(leaver)::UUID OR EXISTS (
+        SELECT 1 FROM spell_casts AS sc
+        WHERE sc.caster_id = sqlc.narg(caster_id)::UUID AND sc.status = 'active'
+          AND (sc.id = cs.group_id OR (sc.concentrating AND sqlc.arg(keeps)::BOOL))
+  ));
 
 -- name: DeleteCharacterEffectsOfSpell :many
 -- The same spell cast again on a character replaces the first (SRD 5.1, Combining Magical

@@ -24,11 +24,15 @@ const (
 	// after the one the frenzied rage began in (SRD 5.1, Barbarian). It needs no
 	// Attack action before it, and its damage keeps the ability modifier.
 	BonusFrenzy
+	// BonusTrait is a line a trait of the stat block gives (Rampage, Pounce, Trampling Charge): it is made with the
+	// bonus action once the action has no attack left, whatever took it, and its damage keeps the ability modifier.
+	// The condition of the trait is the master's to judge.
+	BonusTrait
 )
 
 // AttackTraits is what the bonus action rules read of an attack.
 type AttackTraits struct {
-	// Spell says it is a cantrip: no bonus action attack goes with it.
+	// Spell says it takes the whole action (a cantrip, an added attack): no bonus action attack goes with it.
 	Spell bool
 	// Melee and Light say it is a light melee weapon.
 	Melee, Light bool
@@ -37,6 +41,8 @@ type AttackTraits struct {
 	// MartialArts says the Martial Arts strike goes with it (the unarmed strike
 	// or a monk weapon, while Martial Arts holds).
 	MartialArts bool
+	// Trait says a trait of the stat block gives the line to the bonus action.
+	Trait bool
 }
 
 // BonusAttackTurn is the state of the turn a bonus action attack reads.
@@ -68,12 +74,15 @@ func SecondLightWeaponMissing(light int) bool { return light < twoWeaponsCount }
 const twoWeaponsCount = 2
 
 // BonusAttack says whether next may be made now as a bonus action attack, and
-// by which rule. Flurry of Blows comes first (its bonus action is already
-// spent), then the Frenzy attack, then the Martial Arts strike, then Two-Weapon
-// Fighting. The Frenzy attack, unlike the others, follows no Attack action.
+// by which rule. It is asked only when the action cannot make the attack. Flurry of Blows comes first (its bonus action is already
+// spent), then the Frenzy attack, a trait's attack, the Martial Arts strike and Two-Weapon
+// Fighting. The Frenzy attack and a trait's follow no Attack action.
 func BonusAttack(turn BonusAttackTurn, next AttackTraits) BonusKind {
 	if turn.FrenzyReady && !turn.BonusUsed && next.Melee && !next.Spell && turn.FlurryLeft == 0 {
 		return BonusFrenzy
+	}
+	if next.Trait && !turn.BonusUsed && turn.FlurryLeft == 0 {
+		return BonusTrait
 	}
 	if !turn.AttackAction || turn.Last.Spell || next.Spell {
 		return BonusNone

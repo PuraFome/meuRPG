@@ -148,7 +148,7 @@ func spellTargetList(terrain grid.Terrain, cs []playdb.Combatant, caster playdb.
 	pool := coverPool(cs, v)
 	var out []*playv1.TargetInReach
 	for _, t := range cs {
-		if t.Defeated || !v.sees(t) || (sp.SelfOnly() && t.ID != caster.ID) {
+		if t.Defeated || !v.sees(t) || !namesTarget(sp, theatre, caster, t) {
 			continue
 		}
 		cover := coverAgainst(terrain, caster, t, pool)
@@ -170,4 +170,12 @@ func spellTargetList(terrain grid.Terrain, cs []playdb.Combatant, caster playdb.
 		out = append(out, target)
 	}
 	return out
+}
+
+// namesTarget says the spell may name t: one on the caster alone names only the caster, any other whom choosesNobody lets.
+func namesTarget(sp link.Spell, theatre bool, caster, t playdb.Combatant) bool {
+	if sp.SelfOnly() {
+		return t.ID == caster.ID
+	}
+	return !choosesNobody(theatre, caster)
 }

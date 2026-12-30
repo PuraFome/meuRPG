@@ -452,7 +452,7 @@ On a map with fog on, the player receives only what their character sees now or 
 - A fog map's image is the master's alone: showing it in the session, leaving it with the players, or using it as a portrait or as another map's background gives a copy.
 - Combat on a fog map is covered in RN-20. The player of a dead character sees what the living party sees. An ended combat has no fog.
 
-**What a player reads of an attack.** The reason of a mode reads "Outra fonte" when it rests on a creature's senses or on an area the player is not shown (a hidden caster's cloud or Darkness). A player never reads which sense a creature has.
+**What a player reads of an attack.** The reason of a mode reads "Outra fonte" when it rests on a creature's senses, on a creature beside that the player does not see, or on an area the player is not shown (a hidden caster's cloud or Darkness). A player never reads which sense a creature has.
 
 **The light in a Perception check.** A Wisdom (Perception) check that names no square (a scene's action, a group check or a roll the master asks for, a puzzle's hint) is read where the character stands, on a map with fog: the combat's map when the character is in a combat, else the map of the open scene's point. It has disadvantage:
 
@@ -638,6 +638,10 @@ In a battle with several identical NPCs, each rolls its own initiative; the grou
   In a running fight a second roll is refused, the master's too.
   "Desfazer" takes back the roll, then the entry; after the end of a turn it is reached only by taking that end back first, so an end that is not offered closes it, as for every action.
   It is offered on the log line of who came in.
+- **A creature of the master's coming into a running fight on a map** takes a square then. It stands on its character's token when the square has room, else where [Placement](#rn-21-grid-movement) puts a creature without a square.
+  A hidden one is placed too and stays hidden. A player's character, and its creatures, without a token stay for the master to put on the map.
+  When the map has no room, the creature has no square: it has no targets and its attacks are off.
+  A creature that was already in the fight without a square stays as it is.
 - A reserved character (not claimed by a player yet) does not fight.
 - **Shared turn.** Combatants side by side in the order with the same total, players and NPCs, play a single turn: everyone's turn starts together, each with their own economy, each player ends their own part, and the turn passes when the last one ends. Someone alone on a total is a group of one. A reinforcement with the same total acts from the group's next turn. Whoever leaves, dies or is defeated no longer holds the turn.
 
@@ -836,6 +840,14 @@ A condition with two sources (an effect and a mark of the master, a trap, a hold
 The others read a condition that also stands by itself as if no effect gave it, and the master's list shows both cards, where ending "Do mestre" takes the mark alone.
 Taking a condition off the master's list ends every source of it.
 A cure ends every source of the condition it cures, an effect that gives it too. While an effect gives Prone the creature cannot stand up; with no such effect, standing up takes it off.
+
+The master may take a player's character out of a running fight, at 0 hit points too.
+It takes what it would have at the fight's end: its effects with the time they have left, and its concentration; an effect under a concentration whose caster fell or keeps no effects, such as a monster, ends.
+What it put on the others stays on them with the time it has left, a count that ran on its turn runs then on the affected one's, and a concentration that goes on keeps the effects it held (a Hunter's Mark goes with who made it); what lasts until a turn of its own ends, even under that concentration, and so does what a concentration that does not go on held. Its areas end and let go of whoever they hold.
+Its creatures, its own mount among them, leave with it; another mount stays, whoever rode it stands on the ground, its grapples end and its open questions close, returning an Inspiration spent on one.
+A damage still to settle that names it, or one of those creatures, is settled first. It may come back as a late entry. The removal cannot be undone.
+The log says "<nome> saiu do combate.": to everybody for a player's character or a creature the players see, to the master alone for one he keeps hidden. The earlier lines of a player's character keep its name.
+
 Everyone who sees a combatant reads that it is concentrating.
 The master and the combatant's own player read the name of the spell.
 The others read the name of the party's and not of an enemy's, until the master chooses for that combatant.
@@ -1461,6 +1473,12 @@ The creature's attacks follow the table's critical rule (RN-24), and Multiattack
 The master's card goes on to the next attack of the routine: the first one with attacks left, so 2 × Garras offers Garras twice.
 An attack the master picks by hand stays until it is rolled.
 A monster has one action, one bonus action and one reaction a turn, as a character; its Multiattack, its legendary actions and the traits of its stat block give the rest.
+Some traits give an attack to the bonus action: Rampage (gnoll, giant hyena: bite), Pounce (lion, panther, tiger, saber-toothed tiger, weretiger in hybrid and tiger form: bite) and Trampling Charge (elephant, mammoth, triceratops: stomp; gorgon, warhorse: hooves).
+While the action or an attack of the Multiattack is free, that attack costs it.
+Once none is left, it costs the bonus action, with no warning.
+With the bonus action used too, the master is warned and a player is refused.
+The app does not check what the trait asks for first (a kill, a prone target): the master judges it.
+A druid in the form of such a creature has the same attack.
 The turn's actions fit one routine of the Multiattack: a step that is no attack (a mummy's Dreadful Glare, a dragon's Frightful Presence) is part of that one action, before, between or after the attacks, as many times as the routine says.
 An attack after the last, a step made once more and a step the app cannot read from the stat block raise the [master's warning](#the-masters-warning).
 An NPC made from a stat block also has the attacks its sheet does not hold: those with a flat damage, those with no damage, and those after the third.
@@ -1608,6 +1626,15 @@ A cast that somebody may answer first waits, and nothing is spent while it does:
 The master casting for somebody reads who is waited for.
 A player who is reading a character sheet is told there of a reaction, a saving throw, an opportunity attack, the answer to a grapple or a shove, or the choice of a won shove that waits for them, and of nobody else's, with "Responder" to the live session.
 The concentration save, or the save an effect asks on damage, that a damage roll asks of a creature of the master's the attacker's player does not see holds nothing: the game goes on, and the master answers it when they choose.
+A save that holds the combat still lets the damage of one cast go in on the others (PM-04): while every open window that holds is a save this cast's damage asked (the concentration save, or the save an effect asks on damage), the master applies the cast's rolled damage, of either damage type, to every other creature.
+Beside a save an effect asks, the second type on the creature that owes it waits. The concentration save opens only after both types went in on the one who concentrates, so nothing of that creature is left to wait.
+Magic Missile's darts are of no cast and wait as any other damage.
+So does everything else: rolling, moving, attacking, casting, the turn, the damage of another cast or of no cast, and every damage while a window of another kind is open.
+What the held spell gives stays while the save waits, a damage already applied stays when the concentration ends, and each applied damage is undone as any other.
+"Aplicar" is off where the server would refuse it and says whom it waits for.
+It is also off beside the save an effect asks of a creature in its own turn, which may be the one of the turn's end.
+Beside a concentration save the screen reads who dealt the damage and with what, not the cast; beside a save an effect asks on damage it reads neither.
+Where that does not tell two damages apart, the button is on and the server decides.
 A saving throw of an effect or of concentration that a creature of the master's makes is in the wait only of a player who sees that creature.
 The master answers for every NPC, and may answer for a player (the prompt says so).
 There is no "Pular": every window is answered with "Usar" or "Deixar passar", or it closes by itself and says why, only to its own reactor (the reactor spent its reaction, can no longer act, or what it would react to is gone).
@@ -1713,6 +1740,12 @@ A player reads only their own windows, and the numbers of the trigger (an attack
   The app opens the window for the owner's player when a creature of the other side starts its turn within the distance, or moves from outside it to inside it, and the owner can react.
   A creature that was already within the distance and moves within it does not trigger it again.
   The move counts from the square it left to the square it reached: a creature that crosses the distance and stops outside it triggers nothing.
+  Without a map (RN-25) the app asks at the start of a turn, about who is [beside](#rn-25-beside), and a move asks nothing.
+  No distance exists there: the window opens for a feature that waits for the start of a turn, for every trigger of 1.5 m or more, and no distance is told.
+  A window that is open stays when the two stop being beside: its owner still answers it.
+  Nobody beside, no window; a move into range is the table's to say.
+  The feature's row on the turn panel says so: "Sem mapa, o app só pergunta por quem está junto de você; além disso, a mesa decide."
+  The row of a feature that waits for a move alone, which is never asked there, says: "Sem mapa, o app não pergunta por este gatilho: a mesa decide."
   The owner is asked once about each creature in each turn, whatever the answer: a creature that goes out of the distance and in again in the same turn does not ask again, and the start of its turn and its move are one question.
   The creature's next turn asks again.
   The owner is not asked when its reaction is spent, it cannot react, it sees nothing of the creature, the feature has no use left or it cannot be aimed at the creature.
@@ -2014,7 +2047,7 @@ A spell the master wrote for the table can keep its area the same way ([RN-23](#
   - On a map without fog, only a cloud or a Darkness does. A cloud between or over the two is in the way; a Darkness covers who stands in it and hides nothing beyond it. Painted light, the base light and walls change no attack.
   - Without a grid no zone has squares: the master picks the mode. On a map without fog the master's mode picker says "Este mapa não tem névoa: a luz não conta. Se alguém não vê o outro, escolha o modo."
 - **Reactions that need sight.** An opportunity attack that the app offers, Counterspell and a reaction to damage follow the same: a creature that cannot sense the mover or the caster, through a cloud or in a Darkness without Devil's Sight, truesight or blindsight in range, gets none, on a map with fog or without. Tremorsense in range also reaches a creature on the ground. The opportunity attack the master offers by hand is the master's call: no light, cloud or Darkness refuses it.
-- **Limits.** What truesight does beyond sight (illusions, true forms, the Ethereal Plane) is the master's. There is no painted layer for dense foliage. A ranged attack beside an enemy that cannot see the shooter keeps its disadvantage. An NPC's own Perception check does not read the light (issue #1150).
+- **Limits.** What truesight does beyond sight (illusions, true forms, the Ethereal Plane) is the master's. There is no painted layer for dense foliage. An NPC's own Perception check does not read the light (issue #1150).
 - **What players read (RN-10).** The map shows a zone to everyone who sees its caster. The zone of a hidden caster is the master's alone, in the combat, the log and the stream hints: the master's copy marks it, a player's has no trace of it. The line that a creature was caught names the creature only to those who see it and the caster; the DC is the master's, and the target's player's when the table shows the DC of a save (RN-24). A creature the players do not see is not named by a zone that hits it.
 
 The zones are in `Encounter.zones` for the map to draw; `MoveSpellZone` moves one (`PreviewSpellZoneMove` says where it would stop), and without a map `SetSpellZoneMembers` sets who is in one.

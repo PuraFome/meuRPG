@@ -80,6 +80,7 @@ func looseOrc(t *testing.T) *cx {
 	x.mustAddMonsters(t, x.e, func(r *playv1.AddMonstersRequest) {
 		r.CreatureKey, r.Count, r.Name, r.Hidden = orcKey, 1, looseOrcName, new(false)
 	})
+	x.execSQL(t, `UPDATE combatants SET grid_col = NULL, grid_row = NULL WHERE label = $1`, looseOrcName) // it joined with one (#1904)
 	x.e = x.passTo(t, x.e, looseOrcName)
 	return x
 }

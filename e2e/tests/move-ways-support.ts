@@ -94,8 +94,7 @@ export async function halflingPath(browser: Browser, name: string, look: { width
   const place = async (creatureKey: string, label: string) => {
     const now = await getEncounterRPC(m, campaignId);
     const added = await combatRPC(m, 'AddMonsters', { campaignId, encounterId: now.id, creatureKey, count: 1, name: label, hidden: false });
-    await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: now.id, combatantId: idOf(added, label), place: true });
-    // The server picks the square of a placement: a move of the master's puts it in the gap.
+    // A creature that joins takes a square of the server's choice: a move of the master's puts it in the gap.
     await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: now.id, combatantId: idOf(added, label), col: 6, row: 7 });
   };
   try {

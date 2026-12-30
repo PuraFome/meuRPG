@@ -64,9 +64,12 @@ func (s *Service) carriedToCombat(ctx context.Context, c *combatTx, all, added [
 	return s.featureAurasToCombat(ctx, c, all, added)
 }
 
-// giveBackOrDrop gives an effect back to its character when the combat ends, or drops it: one whose concentration is
-// lost, and the aura of a feature, which the sheet makes again in the next combat.
-func (s *Service) giveBackOrDrop(ctx context.Context, c *combatTx, cs []playdb.Combatant, who playdb.Combatant, st playdb.CombatantState, lost bool) error {
+// giveBackOrDrop gives an effect back to its character when the combat ends or the character leaves it, or drops it: a
+// concentration whose named caster fell or is none of casters, who keep theirs (SRD 5.1, "Concentration"; an NPC that
+// leaves goes home held), and the aura of a feature, which the sheet makes again in the next combat.
+func (s *Service) giveBackOrDrop(ctx context.Context, c *combatTx, cs []playdb.Combatant, who playdb.Combatant, st playdb.CombatantState, casters []playdb.Combatant, held bool) error {
+	lost := !held && st.Concentration && st.SourceID != nil &&
+		!slices.ContainsFunc(casters, func(k playdb.Combatant) bool { return k.ID == *st.SourceID && !k.Defeated })
 	if !lost && !isFeatureAura(st) {
 		return s.giveEffectBack(ctx, c, cs, who, st)
 	}

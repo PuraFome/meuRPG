@@ -43,9 +43,9 @@ func TestASettlingGoesOnOnlyWithTheSightOfTheCombatAsItStands(t *testing.T) {
 		want  error
 	}{
 		{"the combat that was read", settleSight{Combat: read}, combat, nil},
-		{"the combat ended", settleSight{Combat: read}, nil, errSightStale},
+		{"the combat ended", settleSight{Combat: read}, nil, errSettleStale},
 		{"no combat", settleSight{}, nil, nil},
-		{"a combat begun since the read", settleSight{}, combat, errSightStale},
+		{"a combat begun since the read", settleSight{}, combat, errSettleStale},
 		{"the read failed", settleSight{Err: broken}, combat, broken},
 	} {
 		t.Run(c.name, func(t *testing.T) {

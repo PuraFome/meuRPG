@@ -286,12 +286,16 @@ Two moments open it: a creature of the other side starts its turn (`startTurn`, 
 The turn-start window needs the creature within `range_ft` of the owner.
 The move window needs it within `range_ft` at the end and outside it at the start of the move.
 Only the start and the end square of one `MoveCombatant` count: a creature that crosses the range in one call triggers nothing.
+Without a map (RN-25) `openStartFeatures` hands the moment who stands beside whom (`besideNow`): a creature beside the reactor is within every range from 5 ft up (`within`), and the window keeps no distance.
+A move opens nothing there, since no move says where it ends.
+A window that is open stays when the two stop being beside: `featureGone` does not read the list, and the owner still answers.
+`ActionOption.trigger_kinds` tells the app which rows wait for a trigger, and for which moments, so it can say what is asked without a map.
 The reactor is asked once about each feature for each creature in each turn (`askedThisTurn`): the window's own row is the mark, and `windowTrigger.turn` keeps the turn key (round and whose turn) it opened in.
 A row that is open or answered counts, whatever the answer, so a creature that goes out of the range and in again does not ask again, and the turn-start and the move are one question.
 The undo that deletes the window deletes the mark, and the undo of a pass or a use reopens the row, so the mark follows.
 The creature's next turn has a new turn key and asks again.
 One window opens for each triggered feature of each reactor, all in one new group.
-The reactor is a player's character on the map, of the other side, with its reaction free, not incapacitated, and the feature has a use left.
+The reactor is a player's character on the map (or, without a map, in the fight), of the other side, with its reaction free, not incapacitated, and the feature has a use left.
 The reactor must see the creature (`watches`), and the creature must be a target the feature can aim at.
 A creature the reactor does not see opens no window.
 A creature the master hid opens one for the master whatever the reactor sees, unless the reactor is blinded and has no sense for it.
@@ -324,6 +328,13 @@ The leaktest has one row for each moment.
 
 ## The settle step and the gate
 
+`reactionGate` refuses the turn's actions and the damage while a window that holds is open.
+`ApplyPendingDamage` reads the pending damage first and leaves out of the gate the windows of `savesBeside`: a concentration save, or an effect's save asked on damage, of another creature, whose trigger names a damage with the same `cast_id` (NULL matches none).
+The web's `applyHeldReason` works from what reaches it, since a window carries no cast.
+For a cast's damage on another creature it leaves out a concentration save of the same dealer and attack, and any effect's save asked on damage.
+A damage of another cast, rolled before the save opened, may look the same: there the button is on and the server refuses.
+An effect's save of a creature in its own turn may be the turn's end, so "Aplicar" is off beside it.
+
 After every write of a combat, `settleReactions` runs:
 
 1. it closes the windows that stopped being valid (the reactor spent the reaction, fell or is incapacitated, the trigger is gone) with a reason (`reaction.Closure`), but for the Hellish Rebuke's second step below;
@@ -344,7 +355,7 @@ Any other failure aborts the transaction: nothing of the call is written, so the
 `db.InTx` tries the call again only after a serialization conflict or a deadlock; any other error goes back to the caller, who can send the answer again.
 What the windows' answers spent (the reactor's slot and reaction) stays spent.
 
-`reactionGate` refuses `EndTurn`, a second action, `RollDamage` and `ApplyPendingDamage` with `REACTION_PENDING` (or `CONCENTRATION_SAVE_PENDING`, or `MOUNT_SAVE_PENDING`) while a window waits, for the master too (who ends the combat or answers).
+`reactionGate` refuses `EndTurn`, a second action, `RollDamage` and `ApplyPendingDamage` (but for a damage beside its cast's own save, above) with `REACTION_PENDING` (or `CONCENTRATION_SAVE_PENDING`, or `MOUNT_SAVE_PENDING`) while a window waits, for the master too (who ends the combat or answers).
 A READIED window holds the gate too, from `FireReadied` until it is answered or closes; a second `FireReadied` of its row is `REACTION_PENDING`.
 Windows are answered in the initiative order inside a group (`NOT_YOUR_TURN_TO_ANSWER` otherwise); two answers at once settle to one.
 A window the reactor can no longer use closes by itself (the Hellish Rebuke's second step above is the exception) and says so, in words, only to its own reactor.

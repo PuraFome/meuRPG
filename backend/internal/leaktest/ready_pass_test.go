@@ -116,32 +116,33 @@ func passedRead(t *testing.T, use readiedUse, lose func(rt *rollsTable, target s
 const nextTurn = "next turn, "
 
 // passAndRead has the master let the readied attack pass and reads the fight as the others do.
-func passAndRead(t *testing.T, rt *rollsTable, cur *playv1.Encounter, window string) map[string]string {
+func passAndRead(t *testing.T, rt *rollsTable, cur *playv1.Encounter, window string, left ...string) map[string]string {
 	t.Helper()
 	must(rt.master.combat.AnswerReaction(t.Context(), rq(&playv1.AnswerReactionRequest{
 		CampaignId: rt.campaign, EncounterId: cur.GetId(), WindowId: window, Answer: playv1.ReactionChoice_REACTION_CHOICE_PASS, IdempotencyKey: newKey(),
 	})))
-	return rt.playersRead(t, cur.GetId())
+	return rt.playersRead(t, cur.GetId(), left...)
 }
 
 // passedReadAfterLeaving is passedRead for a target the master takes out of the fight, which ends the question as it goes.
 func passedReadAfterLeaving(t *testing.T, use readiedUse) map[string]string {
 	t.Helper()
 	rt, cur, window, _ := askedReadied(t, use)
+	name := rt.labelOfFighter(t, rt.ids["Esqueleto"])
 	must(rt.master.combat.RemoveCombatant(t.Context(), rq(&playv1.RemoveCombatantRequest{
 		CampaignId: rt.campaign, EncounterId: cur.GetId(), CombatantId: rt.ids["Esqueleto"], IdempotencyKey: newKey(),
 	})))
 	if len(rt.listHeld(rt.master)) != 0 {
 		t.Fatal("the question is still open after the target left")
 	}
-	return passAndRead(t, rt, cur, window)
+	return passAndRead(t, rt, cur, window, name)
 }
 
 // revisions are the counters that tell two runs apart and nothing about the creature.
 var revisions = regexp.MustCompile(`"(revision|seq)":\s*"?-?\d+"?`)
 
 // playersRead is the whole answers of the readier, another player and the table screen.
-func (rt *rollsTable) playersRead(t *testing.T, encounterID string) map[string]string {
+func (rt *rollsTable) playersRead(t *testing.T, encounterID string, left ...string) map[string]string {
 	t.Helper()
 	w := rt.world
 	out := map[string]string{}
@@ -154,6 +155,9 @@ func (rt *rollsTable) playersRead(t *testing.T, encounterID string) map[string]s
 			r.Entries = slices.DeleteFunc(r.Entries, func(e *playv1.CombatLogEntry) bool {
 				return e.GetKind() == playv1.CombatLogKind_COMBAT_LOG_KIND_MOVED
 			})
+		}
+		for _, name := range left {
+			takeOutLeft(t, label, log, name)
 		}
 		logBody, err := protojson.Marshal(log)
 		if err != nil {

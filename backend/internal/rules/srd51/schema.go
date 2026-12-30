@@ -537,6 +537,8 @@ type MonsterAction struct {
 	// list of attacks and counts, and the creature makes one of them. A
 	// stat block with one fixed routine has one.
 	Multiattack [][]MonsterAttackCount `json:"multiattack,omitempty"`
+	// Added says a table creature added the attack beside its base's (rules.Attack.Added); the SRD's data has none.
+	Added bool `json:"added,omitempty"`
 }
 
 // MonsterDamage is one damage part: "2d4+2" and "damage-type:piercing".

@@ -152,7 +152,8 @@ app-instant-death-mark {
   gap: var(--mr-space-3);
 }
 
-.td__done {
+.td__done,
+.td__why {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -165,4 +166,10 @@ app-instant-death-mark {
     height: 18px;
     font-size: var(--mr-font-18);
   }
+}
+
+.td__why {
+  margin-top: var(--mr-space-2);
+  font-weight: 500;
+  color: inherit;
 }

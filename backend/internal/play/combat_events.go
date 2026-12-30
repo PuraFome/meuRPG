@@ -338,6 +338,11 @@ type actionEvent struct {
 	Target string `json:"target_id,omitempty"`
 	// Joined says Actor came into the running fight (#1625): the line of the log. Kept is what is kept of that fight.
 	Joined bool `json:"joined,omitempty"`
+	// Left is the name of Actor on the line of a combatant the master took out of the running fight (#1662): its row is gone.
+	Left string `json:"left,omitempty"`
+	// LeftUser and LeftCharacter are whose it was, when a player's character: its earlier lines keep the name.
+	LeftUser      *string `json:"left_user,omitempty"`
+	LeftCharacter string  `json:"left_character,omitempty"`
 	latejoin.Kept
 	// NowHidden is the new state of the combatant a combatant_hidden_set event is about,
 	// and says that the one a combatant_removed event names was hidden.
@@ -1127,13 +1132,6 @@ func (s *Service) sayLogChange(ctx context.Context, say sayFn, campaignID, encou
 		}
 	}
 	say(campaignID, live.Event{Audience: live.Audience{Players: true}, Message: msg})
-}
-
-// combatLogChangedMessage is the hint that the combat's log changed.
-func combatLogChangedMessage(encounterID string, full bool) *playv1.WatchGameSessionResponse {
-	return &playv1.WatchGameSessionResponse{Event: &playv1.WatchGameSessionResponse_CombatLogChanged_{
-		CombatLogChanged: &playv1.WatchGameSessionResponse_CombatLogChanged{EncounterId: encounterID, Full: full},
-	}}
 }
 
 // stoppedHit is a pending damage that a later Escudo stopped: its id and the

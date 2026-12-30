@@ -67,11 +67,17 @@ func (q *Queries) ClaimReservedCharacter(ctx context.Context, arg ClaimReservedC
 }
 
 const deleteClaimSignIn = `-- name: DeleteClaimSignIn :exec
-DELETE FROM claim_sign_ins WHERE user_id = $1::UUID
+DELETE FROM claim_sign_ins WHERE user_id = $1::UUID AND token_hash = $2
 `
 
-func (q *Queries) DeleteClaimSignIn(ctx context.Context, userID string) error {
-	_, err := q.db.Exec(ctx, deleteClaimSignIn, userID)
+type DeleteClaimSignInParams struct {
+	UserID    string
+	TokenHash []byte
+}
+
+// Forgets the link a person signed in with, when it is this one: another link they hold goes on waiting.
+func (q *Queries) DeleteClaimSignIn(ctx context.Context, arg DeleteClaimSignInParams) error {
+	_, err := q.db.Exec(ctx, deleteClaimSignIn, arg.UserID, arg.TokenHash)
 	return err
 }
 

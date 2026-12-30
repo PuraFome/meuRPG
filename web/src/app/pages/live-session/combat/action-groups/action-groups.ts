@@ -98,6 +98,7 @@ import {
   slotRowsOf,
   specialAttack,
   attackLines,
+  besideNote,
 } from './action-groups-text';
 import { offersWeaponAttack } from './weapon-offer';
 
@@ -513,6 +514,7 @@ export class ActionGroups {
   }
 
   protected readonly featureVerb = featureVerb;
+  protected readonly besideNote = besideNote;
 
   /** Whether a feature is off, why, and the line under its name: what a use costs and what is left (the server's reason, or "Faltam usos"). */
   protected readonly featureOff = featureIsOff;
@@ -528,11 +530,6 @@ export class ActionGroups {
   protected isWild(a: ActionOption): boolean {
     const wild = this.wild();
     return !!wild && a.action?.key === wild.key;
-  }
-
-  /** The SRD's own text of a creature's attack, under it (English); a character's attack has none shown. */
-  protected rider(a: Attack): string {
-    return a.key.includes('#') ? a.notes : '';
   }
 
   /** A save cantrip (Chama Sagrada) is in the attacks, but it is cast. */

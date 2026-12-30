@@ -909,7 +909,7 @@ func (c *content) monsterAttack(m *srd51.Monster, a srd51.MonsterAction, key str
 	melee := strings.HasPrefix(a.Desc, "Melee")
 	at := Attack{
 		Key: key, Name: a.Name, NamePT: cmp.Or(c.namesPT["attack:"+slugOf(a.Name)], a.Name), Kind: "weapon", AttackBonus: a.AttackBonus, Proficient: true,
-		Melee: melee, Notes: a.Desc,
+		Melee: melee, Notes: a.Desc, Added: a.Added, BonusTrait: !a.Added && bonusTraitOf(m, a.Name) != "",
 	}
 	if strings.Contains(a.Desc, "Spell Attack") {
 		at.Kind = "spell"
