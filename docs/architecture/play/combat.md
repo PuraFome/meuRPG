@@ -330,7 +330,7 @@ The filter runs on the server (`combat_view.go`).
 `TestRN20_PlayersNeverReceiveHiddenCombatantsOrNPCNumbers` reads the player's response as the app's JSON and searches it for the hidden combatant and the NPC's numbers.
 
 The master's mark also counts in a roll (RN-34). `modeFacts.unseenSides` (`combat_unseen.go`) takes a hidden attacker as unseen by a player's character or creature, so the Dodge and the enemy beside a shooter follow.
-`attackMode` works the roll out a second time with the mark left out: that is `mode_without_mark`, which `chooseMode` takes from the master with no reason, and it names the source `HIDDEN_BY_MASTER` when nothing else keeps the attacker unseen.
+`attackMode` works the roll out a second time with the mark left out: that is `mode_without_mark`, which `chooseMode` takes from the master with no reason. `attackMode` names the source `HIDDEN_BY_MASTER` (`advantage.ByMark`) when nothing else keeps the attacker unseen.
 
 | What | The master sees | The player sees |
 | --- | --- | --- |
