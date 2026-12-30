@@ -322,8 +322,7 @@ type combatTx struct {
 	// relabeled are the copies the change showed for the first time or gave another number (relabel), kept in
 	// its event for the undo.
 	relabeled []copies.Record
-	// tempCleared are the temporary hit points the ended effects took off, and at an end of turn what was there before a
-	// gift, kept in the event with the ended effects.
+	// tempCleared are the temporary hit points the ended effects took off, kept in the event with the ended effects.
 	tempCleared []tempCleared
 	// madeHold are the quiet windows the change made hold (holdFrom), kept in the event so that the undo makes them quiet.
 	madeHold []string

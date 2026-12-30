@@ -440,9 +440,6 @@ func (s *Service) turnTempHP(ctx context.Context, c *combatTx, who playdb.Combat
 		c.told = append(c.told, v)
 		c.toldBack++
 	}
-	if c.ending != nil { // what was there before the gift comes back with the end
-		c.tempCleared = append(c.tempCleared, tempCleared{Combatant: who.ID, Temp: clamp32(t.temp, 0, maxTempHitPoints)})
-	}
 	return insertEvent(ctx, c, eventLastingTriggered, &c.actorUserID, nil, actionEvent{
 		Round: round, Secret: s.effectHiddenFrom(st, []playdb.Combatant{who}), Actor: who.ID, Target: who.ID, Key: conv.OrZero(st.SourceKey),
 		Lasting: &lastingEvent{Key: conv.OrZero(st.SourceKey), Change: "temp_hp", Targets: []string{who.ID}, Amount: clamp32(amount, 0, 100), Effects: []string{st.ID}},

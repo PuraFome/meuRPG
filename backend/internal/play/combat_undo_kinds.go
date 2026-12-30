@@ -404,18 +404,10 @@ func (u *undoer) conditionsSet(ctx context.Context, ev actionEvent) error {
 	return u.endedConcentrationBack(ctx, who, ev)
 }
 
-// restoredByAreas says an end of turn keeps the combatant's hit points from before it, the temporary ones among them.
-func (ev actionEvent) restoredByAreas(combatant string) bool {
-	if ev.Turn == nil || ev.ZoneMove == nil {
-		return false
-	}
-	_, ok := ev.ZoneMove.HP[combatant]
-	return ok
-}
-
-// tempBack gives back the temporary hit points the ended effects of the action took off (Heroism's).
+// tempBack gives back the temporary hit points the ended effects of the action took off (Heroism's). An end of turn
+// keeps them with its other hit points (catchesBack).
 func (u *undoer) tempBack(ctx context.Context, ev actionEvent) error {
-	if len(ev.TempCleared) == 0 {
+	if len(ev.TempCleared) == 0 || ev.Turn != nil {
 		return nil
 	}
 	cs, err := listCombatants(ctx, u.c)
@@ -424,7 +416,7 @@ func (u *undoer) tempBack(ctx context.Context, ev actionEvent) error {
 	}
 	for _, tc := range slices.Backward(ev.TempCleared) { // the first of a combatant is what it had
 		who, ok := combatantByID(cs, tc.Combatant)
-		if !ok || ev.restoredByAreas(tc.Combatant) {
+		if !ok {
 			continue
 		}
 		temp := min(tc.Temp, maxTempHitPoints)

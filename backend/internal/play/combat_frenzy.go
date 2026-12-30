@@ -7,7 +7,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -100,7 +99,7 @@ func (s *Service) addExhaustionLevel(ctx context.Context, c *combatTx, who playd
 		if err != nil {
 			return err
 		}
-		before, was.HP = v.GetExhaustionLevel(), v.GetHitPointsCurrent()
+		before = v.GetExhaustionLevel()
 	}
 	if before >= combat.MaxExhaustion {
 		return nil
@@ -164,11 +163,10 @@ func (s *Service) endFrenziedRages(ctx context.Context, c *combatTx, cs []playdb
 	return nil
 }
 
-// tiredWas is what the undo of a turn's end writes back of a combatant the end exhausted: its row, and a character's hit
-// points and the death saves the sixth level overwrites.
+// tiredWas is what the undo of a turn's end writes back of a combatant the end exhausted: its row, and a character's
+// death saves, which the sixth level overwrites. The hit points the level cut go back with the others (catchesBack).
 type tiredWas struct {
 	Row       playdb.SetCombatantExhaustionParams `json:"row"`
-	HP        int32                               `json:"hp,omitempty"`
 	Successes int32                               `json:"successes,omitempty"`
 	Failures  int32                               `json:"failures,omitempty"`
 }
@@ -190,10 +188,7 @@ func (s *Service) tiredBack(ctx context.Context, c *combatTx, run *undoRun, t *t
 		if !here || who.Kind != kindPlayer {
 			continue
 		}
-		if _, _, err := s.vitals.SetExhaustion(ctx, c.tx, c.session.CampaignID, who.CharacterID, was.Row.ExhaustionLevel); err != nil {
-			return err
-		}
-		_, after, err := s.vitalsOf(ctx, c, who.CharacterID, &playv1.AdjustCharacterVitalsRequest{HitPointsCurrent: &was.HP})
+		_, after, err := s.vitals.SetExhaustion(ctx, c.tx, c.session.CampaignID, who.CharacterID, was.Row.ExhaustionLevel)
 		if err != nil {
 			return err
 		}
