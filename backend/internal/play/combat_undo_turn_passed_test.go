@@ -1,6 +1,8 @@
 package play
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -104,18 +106,24 @@ func TestUndoPassedTurn_AnAreasAnswerGoesBackWithTheEnd(t *testing.T) {
 			c := sphereCave(t)
 			c.zoneFight(t)
 			c.castSphere(t, 2, 4, 8)
-			newUndoWatch(t, c.armed).run(t, "the end and the answer", nil, func() {
-				c.mustEndTurnRaw(t, c.get(t, c.master))
-				end := c.log(t, c.master, c.get(t, c.master)).GetUndoableEventId()
-				c.h.roller.queue(2, 3)
-				if _, err := c.rollEffectSave(t, c.caio, c.get(t, c.master), c.windowOf(t, c.caio, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE).GetId(), effectSaveFace(face)); err != nil {
-					t.Fatalf("RollEffectSave() error = %v", err)
-				}
-				c.wantWritten(t, `SELECT count(*) FROM session_events WHERE kind = 'turn_ended' AND payload->'after_save' = 'true'`)
-				if got := c.log(t, c.master, c.get(t, c.master)).GetUndoableEventId(); got != end {
-					t.Fatalf("the log offers %q after the answer, want the end %q", got, end)
-				}
-			})
+			w := newUndoWatch(t, c.armed)
+			before := w.picture(t)
+			c.mustEndTurnRaw(t, c.get(t, c.master))
+			end := c.log(t, c.master, c.get(t, c.master)).GetUndoableEventId()
+			c.h.roller.queue(2, 3)
+			if _, err := c.rollEffectSave(t, c.caio, c.get(t, c.master), c.windowOf(t, c.caio, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE).GetId(), effectSaveFace(face)); err != nil {
+				t.Fatalf("RollEffectSave() error = %v", err)
+			}
+			c.wantWritten(t, `SELECT count(*) FROM session_events WHERE kind = 'turn_ended' AND payload->'after_save' = 'true'`)
+			if got := c.log(t, c.master, c.get(t, c.master)).GetUndoableEventId(); got != end {
+				t.Fatalf("the log offers %q after the answer, want the end %q", got, end)
+			}
+			c.undoLast(t)
+			// The answered question stays as the record of its answer, as after the undo of a move of the area.
+			rest := slices.DeleteFunc(difference(before, w.picture(t)), func(l string) bool { return strings.HasPrefix(l, "+ db/reaction_windows[") })
+			if len(rest) != 0 {
+				t.Errorf("after the undo the picture differs: %v", rest)
+			}
 			c.wantWritten(t, `SELECT count(*) FROM session_events u JOIN session_events e ON u.payload->'undone_also' ? e.id::TEXT
 				WHERE u.kind = 'action_undone' AND e.kind = 'turn_ended'`)
 		})
