@@ -15,13 +15,14 @@ import (
 )
 
 // The master's "Desfazer" of a turn's end. What the end and the next start wrote in the combatants, in their states and in the
-// encounter comes back. A write it does not give back (combatTx.turnFixed) leaves the event without its mark.
+// encounter comes back. A write it does not give back (turnEnding.fixed) leaves the event without its mark.
 
 // turnEnding is the turn as EndTurn found it, with the events the end writes before its own.
 type turnEnding struct {
 	cs    []playdb.Combatant
 	lines []string
 	back  turnBack
+	fixed bool // it wrote something its undo cannot give back (keepTurn)
 }
 
 // turnBack is the mark that an end of turn can be taken back, and what it goes back to.
@@ -91,13 +92,25 @@ func turnWasOf(c playdb.Combatant) turnWas {
 	return turnWas{turnSnap: *turnSnapOf(c), Conditions: c.Conditions, Own: c.OwnConditions}
 }
 
-// keepTurn puts the mark in the event of an end of turn that wrote nothing the undo cannot give back.
+// keepLine keeps the line that an end of turn wrote, for its undo.
+func (c *combatTx) keepLine(kind, id string) {
+	if c.ending != nil && kind != eventDamageDiscarded { // a dropped damage's line has its own undo
+		c.ending.lines = append(c.ending.lines, id)
+	}
+}
+
+// keepTurn puts in the change's event what the areas did (keepCaught) and, in the one of an end of turn that wrote nothing
+// the undo cannot give back, its mark.
 func (c *combatTx) keepTurn(ctx context.Context, payload any) (any, error) {
+	payload, err := keepCaught(ctx, c, payload)
+	if err != nil {
+		return nil, err
+	}
 	ev, ok := payload.(actionEvent)
 	if !ok || c.ending == nil {
 		return payload, nil
 	}
-	if c.turnFixed {
+	if c.ending.fixed {
 		c.endedEffects = nil // no undo reads the rows, and nothing drops them from an event over the budget
 		ev.ZoneMove = nil    // nor what the areas did
 		return ev, nil

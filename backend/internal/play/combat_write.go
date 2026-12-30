@@ -298,12 +298,10 @@ type combatTx struct {
 	hpBefore map[string]hpState
 	// dropped are who fell to 0 hit points in the change, without a map (fallOnDrop); besideRead who stands beside whom as
 	// last read (storedBeside).
-	dropped      []string
-	besideRead   *beside.State
-	endedEffects []playdb.CombatantState
-	// ending is the turn EndTurn is ending, and turnFixed says it wrote something its undo cannot give back (keepTurn).
-	ending        *turnEnding
-	turnFixed     bool
+	dropped       []string
+	besideRead    *beside.State
+	endedEffects  []playdb.CombatantState
+	ending        *turnEnding         // the turn EndTurn is ending
 	endedHolds    []playdb.CombatHold // the grapples the change ended (pruneHolds)
 	endedLines    []string
 	followUps     []effectRef
@@ -312,8 +310,7 @@ type combatTx struct {
 	// or by leaving their casting with nobody (releaseEmptyConcentration), kept in its event with the effects.
 	endedConcentrations []endedConcentration
 	leftWindows         []string // the questions the change closed that its undo opens again
-	// endedZones are the areas that ended in the change, kept in its event: with a concentration (endZonesOf), or out of
-	// time at an end of turn.
+	// endedZones are the areas that ended in the change (with a concentration, or out of time as a turn ends), kept in its event.
 	endedZones []string
 	// fell are those a fall of the change put Prone on (putConditions, fallOfEffects), kept in its event for the undo and
 	// the log (takeFall). holdFall is above 0 while a concentration ends (loseToIncapacity): no line takes them then.
@@ -803,9 +800,6 @@ func (r *changeRun) record(ctx context.Context, c *combatTx, w combatWrite, payl
 	if payload, err = sayDropped(ctx, c, c.kind, payload); err != nil {
 		return err
 	}
-	if payload, err = keepCaught(ctx, c, payload); err != nil {
-		return err
-	}
 	if payload, err = c.keepTurn(ctx, payload); err != nil {
 		return err
 	}
@@ -1014,9 +1008,7 @@ func insertRawAs(ctx context.Context, c *combatTx, kind string, actor, character
 	if err != nil {
 		return "", fmt.Errorf("insert session event: %w", err)
 	}
-	if c.ending != nil && kind != eventDamageDiscarded { // a dropped damage's line has its own undo
-		c.ending.lines = append(c.ending.lines, row.ID)
-	}
+	c.keepLine(kind, row.ID)
 	return row.ID, nil
 }
 

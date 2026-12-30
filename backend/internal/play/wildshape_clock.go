@@ -247,9 +247,7 @@ func (s *Service) formClockRan(ctx context.Context, c *combatTx, characterID, re
 	if err != nil {
 		return err
 	}
-	if c.ending != nil {
-		c.ending.lines = append(c.ending.lines, line)
-	}
+	c.keepLine(eventWildShapeEnded, line)
 	c.told = append(c.told, after)
 	if c.hints != nil { // the beast's senses went away (MR-036)
 		s.tellVisionAfter(c.hints, c.session.CampaignID, conv.OrZero(c.session.CurrentMapID))

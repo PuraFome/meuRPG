@@ -1400,7 +1400,7 @@ var logFillers = map[playv1.CombatLogKind]logFiller{
 	playv1.CombatLogKind_COMBAT_LOG_KIND_HIT_RIDER:               (*logEntry).fillHitRider,
 	playv1.CombatLogKind_COMBAT_LOG_KIND_DOOR_OPENED:             (*logEntry).fillDoor,
 	playv1.CombatLogKind_COMBAT_LOG_KIND_REVEAL_CHANGED:          (*logEntry).fillReveal,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_HIT_POINTS_ADJUSTED:     (*logEntry).fillHitPoints,
+	playv1.CombatLogKind_COMBAT_LOG_KIND_HIT_POINTS_ADJUSTED:     (*logEntry).fillSheetPoints,
 	playv1.CombatLogKind_COMBAT_LOG_KIND_ATTACK:                  (*logEntry).fillAttack,
 	playv1.CombatLogKind_COMBAT_LOG_KIND_ACTION:                  (*logEntry).fillAction,
 	playv1.CombatLogKind_COMBAT_LOG_KIND_ROLL_MODE_ANSWERED:      (*logEntry).fillAnswer,
@@ -1635,10 +1635,7 @@ func (e *logEntry) fillReveal(c *logViewing, out *playv1.CombatLogEntry) bool {
 	return true
 }
 
-func (e *logEntry) fillHitPoints(c *logViewing, out *playv1.CombatLogEntry) bool {
-	if e.ev.OfSheet {
-		return e.fillSheetPoints(c, out)
-	}
+func (e *logEntry) fillHitPoints(_ *logViewing, out *playv1.CombatLogEntry) bool {
 	out.HitPointsDelta = e.ev.Delta
 	if e.ev.After != nil {
 		out.HitPointsAfter = &e.ev.After.HP

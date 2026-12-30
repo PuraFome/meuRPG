@@ -255,15 +255,18 @@ func (s *Service) setHitPoints(ctx context.Context, c *combatTx, target playdb.C
 }
 
 // hitPointsLine is the handler of the master's correction: a creature's line is his alone, a character's is for the
-// table, without its numbers for whoever does not play it (fillHitPoints).
+// table, without its numbers for whoever does not play it (fillSheetPoints).
 func hitPointsLine(_ *logBuilder, _ playdb.ListEncounterEventsRow, entry *logEntry) bool {
 	entry.kind, entry.masterOnly = playv1.CombatLogKind_COMBAT_LOG_KIND_HIT_POINTS_ADJUSTED, !entry.ev.OfSheet
 	return true
 }
 
 // fillSheetPoints writes the numbers of a sheet's line, and the beast they are of, for the master and the character's
-// player alone (RN-10).
+// player alone (RN-10). A creature's line has its own (fillHitPoints).
 func (e *logEntry) fillSheetPoints(c *logViewing, out *playv1.CombatLogEntry) bool {
+	if !e.ev.OfSheet {
+		return e.fillHitPoints(c, out)
+	}
 	if e.ev.Before == nil || !c.v.readsHitPointsOf(c.target) { // nothing before: the dead, whom nothing changes
 		return true
 	}

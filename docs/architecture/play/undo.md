@@ -228,7 +228,7 @@ What the end and the next start wrote outside the combatants goes back too:
 - an area that drifted stands where it stood (`turn.areas`), and the line of the drift, written with the end, goes back with it;
 - the exhaustion of a Frenzy that ended (`turn.tired`): the level, the hit points and maximum it cut, the death saves the sixth level fills, and the rage itself.
 
-The mark is left out when the end closed a question that waited on a damage it dropped (`combatTx.turnFixed`).
+The mark is left out when the end closed a question that waited on a damage it dropped (`turnEnding.fixed`).
 A turn passed by a saving throw's answer, a death or a creature leaving has no mark.
 An event over the budget drops `turn` first, with the rows it would put back (`undoHelpers`).
 An "Ajustar" after the end, on a character the undo would write, refuses it as for any action.

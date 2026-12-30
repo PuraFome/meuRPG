@@ -263,8 +263,8 @@ func (s *Service) closeWindow(ctx context.Context, c *combatTx, w playdb.Reactio
 	}
 	if c.ending != nil && w.PendingDamageID == nil {
 		c.leftWindows = append(c.leftWindows, w.ID) // the undo of the end opens it again
-	} else {
-		c.turnFixed = true // a damage the end dropped stays dropped, and so does what waited on it
+	} else if c.ending != nil {
+		c.ending.fixed = true // a damage the end dropped stays dropped, and so does what waited on it
 	}
 	closed, err := c.q.CloseReactionWindow(ctx, playdb.CloseReactionWindowParams{ID: w.ID, Status: status, ClosedReason: why, Outcome: body, AnsweredAt: &c.now})
 	if errors.Is(err, pgx.ErrNoRows) {
