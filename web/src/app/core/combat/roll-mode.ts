@@ -129,7 +129,7 @@ export function extraDieLines(
 export type ModeStatus =
   /** Roll now with this mode. */
   | 'ready'
-  /** A change from the suggestion needs its reason (1 to 120 characters). */
+  /** A change from the suggestion, other than to the mode without the mark, needs its reason (1 to 120 characters). */
   | 'needs-reason'
   /** A better mode than the suggestion: ask the master. */
   | 'needs-request'

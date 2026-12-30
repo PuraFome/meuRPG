@@ -104,4 +104,4 @@
   }
 }
 @let d = result().state.data;
-<app-hidden-reminder [campaignId]="d.campaignId" [encounter]="d.state.encounter()" [attackerId]="d.attackerId" [master]="!!master() && !!result().state.roll()" [state]="d.state" />
+<app-hidden-reminder [campaignId]="d.campaignId" [encounter]="d.state.encounter()" [attackerId]="d.attackerId" [master]="!!master() && result().told()" [state]="d.state" />

@@ -3,6 +3,7 @@ import {
   Component,
   ElementRef,
   Injectable,
+  afterNextRender,
   afterRenderEffect,
   computed,
   inject,
@@ -17,54 +18,51 @@ import type { Encounter } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
+import { turnOf } from '../../../../core/combat/turn-options-state';
 import { article } from '../../../../core/format/article';
 import { upFirst } from '../../../../core/format/text';
 
 /** The "Manter escondido" answers, one for a turn, in the page's memory: they outlast the sheet. */
 @Injectable({ providedIn: 'root' })
 export class HiddenKept {
-  private readonly keys = signal<ReadonlySet<string>>(new Set());
-
-  has(key: string): boolean {
-    return this.keys().has(key);
-  }
-
-  keep(key: string): void {
-    this.keys.update((k) => new Set(k).add(key));
-  }
+  readonly keys = signal<ReadonlySet<string>>(new Set());
 }
 
 const RESULTS = 'app-attack-result, app-cast-result, app-npc-result';
 const HEADS = '.res__head, .res__d20, .sentence, .tg__head, .part';
 
-/** Under the result of a hidden creature's attack (#1916). Never takes the focus; when it goes with it inside, the result's head does. */
+/** Under the result of a hidden creature's attack (#1916). Takes no focus on arriving; when it goes with the focus inside, the result's head takes it. */
 @Component({
   selector: 'app-hidden-reminder',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatButtonModule, MatIconModule],
   template: `
-    @if (drawn()) {
-      @if (error()) {
-        <div class="mr-notice mr-notice--danger" role="alert">
-          <mat-icon aria-hidden="true">error</mat-icon>
-          <p>{{ error() }}</p>
-        </div>
-      }
-      <div class="mr-notice mr-notice--neutral" role="status" [hidden]="!show()">
-        <div class="mr-notice__said">
-          <mat-icon aria-hidden="true">visibility_off</mat-icon>
-          <p><strong>Quem ataca revela onde está.</strong> {{ words().still }}</p>
-        </div>
-        <div class="buttons">
-          <button matButton="outlined" type="button" [disabled]="busy()" (click)="reveal()">{{ words().reveal }}</button>
-          <button matButton="outlined" type="button" (click)="keep()">{{ words().keep }}</button>
-        </div>
+    @if (error()) {
+      <div class="mr-notice mr-notice--danger" role="alert">
+        <mat-icon aria-hidden="true">error</mat-icon>
+        <p>{{ error() }}</p>
       </div>
     }
+    <div [class.mr-notice]="show()" [class.mr-notice--neutral]="show()">
+      <div class="mr-live" role="status">
+        @if (show()) {
+          <div class="mr-notice__said">
+            <mat-icon aria-hidden="true">visibility_off</mat-icon>
+            <p><strong>Quem ataca revela onde está.</strong> {{ words().still }}</p>
+          </div>
+        }
+      </div>
+      @if (drawn()) {
+        <div class="buttons" [hidden]="!show()">
+          <button matButton="outlined" type="button" [disabled]="busy()" disabledInteractive (click)="reveal()">{{ words().reveal }}</button>
+          <button matButton="outlined" type="button" (click)="keep()">{{ words().keep }}</button>
+        </div>
+      }
+    </div>
   `,
   styles: `
-    :host:not(:has([role]:not([hidden]))) {
-      display: none;
+    :host:has(.mr-live:empty):not(:has([role='alert'])) {
+      position: absolute;
     }
 
     .mr-notice--neutral {
@@ -112,17 +110,27 @@ export class HiddenReminder {
   readonly state = input.required<CombatState>();
 
   protected readonly busy = signal(false);
-  protected readonly error = signal('');
   private readonly attacker = computed(() =>
     this.encounter()?.combatants.find((c) => c.id === this.attackerId()),
   );
   private readonly key = computed(() => {
     const e = this.encounter();
-    return `${e?.id}:${e?.round}:${e?.currentCombatantId}:${this.attackerId()}`;
+    return `${e?.id}:${e && turnOf(e)}:${this.attackerId()}`;
   });
+  /** The live region is in the page one render before its text, so that the text is announced. */
+  private readonly rendered = signal(false);
   protected readonly show = computed(
-    () => this.master() && !!this.attacker()?.hidden && !this.kept.has(this.key()),
+    () =>
+      this.rendered() &&
+      this.master() &&
+      !!this.attacker()?.hidden &&
+      !this.kept.keys().has(this.key()),
   );
+  /** Goes with the notice and with the turn. */
+  protected readonly error = linkedSignal({
+    source: () => this.show() && this.key(),
+    computation: () => '',
+  });
   /** Once shown it stays, hidden, so the focus inside it can be moved. */
   protected readonly drawn = linkedSignal<boolean, boolean>({
     source: this.show,
@@ -139,6 +147,7 @@ export class HiddenReminder {
   });
 
   constructor() {
+    afterNextRender(() => this.rendered.set(true));
     afterRenderEffect(() => {
       if (!this.show()) {
         this.leaveFocus();
@@ -147,7 +156,7 @@ export class HiddenReminder {
   }
 
   protected keep(): void {
-    this.kept.keep(this.key());
+    this.kept.keys.update((k) => new Set(k).add(this.key()));
   }
 
   protected async reveal(): Promise<void> {

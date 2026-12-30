@@ -6,6 +6,7 @@ import {
   type AttackRoll,
   type PendingDamage,
   PendingDamageStatus,
+  ReadiedKind,
   type SpellCast,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
@@ -24,7 +25,11 @@ describe('ReadiedReleaseView: the release of a hidden creature (#1916)', () => {
       pendingDamages: [],
     }) as unknown as SpellCast;
 
-  async function draw(master: string, over: Partial<ReleaseRolled> = {}, attack = true) {
+  async function draw(
+    master: string,
+    over: Partial<ReleaseRolled> = {},
+    kind = ReadiedKind.ATTACK,
+  ) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [{ provide: CombatClient, useValue: fakeCombatClient({}) }],
@@ -42,7 +47,7 @@ describe('ReadiedReleaseView: the release of a hidden creature (#1916)', () => {
       name: 'Cimitarra',
       targetLabel: 'Toren',
       rolled: { attackRoll: shot, pendingDamage: undefined, cast: undefined, ...over },
-      ...{ attack },
+      kind,
       diceMode: DiceMode.PLAYERS_CHOOSE,
       preference: DicePreference.APP,
       state,
@@ -67,8 +72,8 @@ describe('ReadiedReleaseView: the release of a hidden creature (#1916)', () => {
 
   it('reminds after a readied spell that rolled to hit, not after a saving throw alone', async () => {
     const spell = (o: AttackOutcome) => ({ attackRoll: undefined, cast: cast(o) });
-    expect(await draw('Goblin 2', spell(AttackOutcome.MISS), false)).not.toBeNull();
-    expect(await draw('Goblin 2', spell(AttackOutcome.UNSPECIFIED), false)).toBeNull();
+    expect(await draw('Goblin 2', spell(AttackOutcome.MISS), ReadiedKind.SPELL)).not.toBeNull();
+    expect(await draw('Goblin 2', spell(AttackOutcome.UNSPECIFIED), ReadiedKind.SPELL)).toBeNull();
   });
 
   it('reminds after a readied attack that was held for a reaction, once it is told', async () => {

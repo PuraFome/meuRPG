@@ -280,7 +280,7 @@
         />
       }
     </app-npc-result>
-    <app-hidden-reminder [campaignId]="campaignId()" [encounter]="encounter()" [attackerId]="subject().id" [master]="true" [state]="state()" />
+    <app-hidden-reminder [campaignId]="campaignId()" [encounter]="encounter()" [attackerId]="subject().id" [master]="!r.held" [state]="state()" />
   }
 </ng-template>
 

@@ -257,7 +257,7 @@
         />
       }
 
-      <app-hidden-reminder [campaignId]="data.campaignId" [encounter]="data.state.encounter()" [attackerId]="data.attackerId" [master]="!!data.master" [state]="data.state" />
+      <app-hidden-reminder [campaignId]="data.campaignId" [encounter]="data.state.encounter()" [attackerId]="data.attackerId" [master]="!!data.master && !!outcome()" [state]="data.state" />
 
       @if (s.stage() === 'done') {
         @if (s.damage() && dmg.after()) {

@@ -102,7 +102,7 @@ export class RollModePicker {
   protected readonly changed = computed(
     () => !this.mixed() && orNormal(this.mode()) !== orNormal(this.suggested()),
   );
-  /** The reason field: any change from the suggestion, until the master has answered. */
+  /** The reason field: any change from the suggestion but to the mode without the mark, until the master has answered. */
   protected readonly needsReason = computed(
     () =>
       this.changed() &&
