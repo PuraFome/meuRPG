@@ -62,11 +62,14 @@ export function playerLabels(
   return new Set((e?.combatants ?? []).filter(isPlayer).map((c) => c.label));
 }
 
-/** The initiative as the master reads it: `1d20 (15) + 4 = 19`. `null`
- * until it is rolled. */
+/** The initiative as the master reads it: `1d20 (15) + 4 = 19`, or the total alone when no d20 face is sent (a corrected
+ * total has none). `null` until there is a total. */
 export function initiativeFormula(c: Combatant): string | null {
-  if (c.initiative === undefined || c.initiativeFace === undefined) {
+  if (c.initiative === undefined) {
     return null;
+  }
+  if (c.initiativeFace === undefined) {
+    return String(c.initiative);
   }
   const bonus = c.initiativeBonus ?? 0;
   const sign = bonus < 0 ? '−' : '+';

@@ -97,6 +97,9 @@ describe('combat view helpers', () => {
     expect(initiativeFormula(low)).toBe('1d20 (15) − 1 = 14');
     const waiting = combatant({ id: 'c', label: 'Toren', initiativeBonus: 2 });
     expect(initiativeFormula(waiting)).toBeNull();
+    // A corrected total has no d20 behind it: the total alone.
+    const corrected = combatant({ id: 'e', label: 'Toren', initiative: 19, initiativeBonus: 3 });
+    expect(initiativeFormula(corrected)).toBe('19');
     const raised = {
       ...c,
       initiativeFace: 3,
