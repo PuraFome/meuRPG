@@ -413,6 +413,9 @@ func (s *Service) releaseHeldTurn(ctx context.Context, c *combatTx) error {
 	if newRound {
 		round++
 	}
+	if err := beginEnding(ctx, c, cs, false); err != nil {
+		return err
+	}
 	if err := startTurn(ctx, c, next, round); err != nil {
 		return err
 	}

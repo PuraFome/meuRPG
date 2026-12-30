@@ -26,6 +26,7 @@ type undoer struct {
 	// holds and kept are the event's: see leavesHP.
 	holds map[string]hpState
 	kept  bool
+	end   bool // the event is an end of turn's: its temporary hit points are with its other hit points (catchesBack)
 }
 
 // undoDFtPerFt is the tenths of a foot in a foot, the unit a move keeps its distances in.
@@ -405,9 +406,9 @@ func (u *undoer) conditionsSet(ctx context.Context, ev actionEvent) error {
 }
 
 // tempBack gives back the temporary hit points the ended effects of the action took off (Heroism's). An end of turn
-// keeps them with its other hit points (catchesBack).
+// keeps them with its other hit points.
 func (u *undoer) tempBack(ctx context.Context, ev actionEvent) error {
-	if len(ev.TempCleared) == 0 || ev.Turn != nil {
+	if len(ev.TempCleared) == 0 || u.end {
 		return nil
 	}
 	cs, err := listCombatants(ctx, u.c)

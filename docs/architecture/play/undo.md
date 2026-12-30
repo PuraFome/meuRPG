@@ -82,7 +82,7 @@ A saving throw of an effect answered from a window that holds nothing closes the
 The cast is older than its answer, so it is undone after it.
 The use of a limited action is given back by the undo of the event that spent it (`limit_key` on the event): the Recharge action is available again, or the action with uses a day has the use back ([Creatures](creatures.md#limited-actions)).
 The roll of a Recharge action at a turn start (`recharge_rolled`) goes back with the end of the turn that rolled it, and the next end rolls again.
-The death confirmation cannot be undone, and neither can a contest, a monk's or a creature's hit rider, the closing of a reminder, the line of a spell's hit effect, a turn passed by anything but `EndTurn`, an effect's saving throw (so a use of Legendary Resistance on that save, or on a monk's or a creature's rider, is not given back; an answer that goes back with the action that asked it is the exception above).
+The death confirmation cannot be undone, and neither can a contest, a monk's or a creature's hit rider, the closing of a reminder, the line of a spell's hit effect, a turn started again after nobody was left on it, an effect's saving throw (so a use of Legendary Resistance on that save, or on a monk's or a creature's rider, is not given back; an answer that goes back with the action that asked it is the exception above).
 A concentration save the master asked (`concentration_save_asked`) is undoable until its owner answers: the undo closes the window.
 Once its owner answers, the answer has an undo of its own ([below](#an-answered-concentration-save)).
 When the call rolled the save at once (an NPC or a creature), the undo gives back what a failed save ended: the concentration, its effects, creatures, Hunter's Mark and temporary hit points (so it keeps `holds`, and is refused when those hit points changed since).
@@ -196,8 +196,7 @@ The undo opens the window again.
 It gives back what a failed save ended: the concentration, its effects, areas, creatures, Hunter's Mark and temporary hit points.
 It gives back what the roll spent: the Inspiration, the Bardic Inspiration die, the use of Indomitable, of a table maneuver or of a reroll rule, Legendary Resistance and a die such as Resistance's.
 The next "Desfazer" takes back the change before the answer, which is what asked the save when nothing came between.
-An answer whose change passed a turn held for a save closes the chain (`chainForcedFall`).
-This holds for the answer to a concentration save, a question let pass and a used reaction.
+An answer whose change passed a turn held for a save gives the turn back with its undo ([below](#a-change-that-passes-the-turn)).
 
 ## The end of a turn
 
@@ -229,9 +228,16 @@ What the end and the next start wrote outside the combatants goes back too:
 - the exhaustion of a Frenzy that ended (`turn.tired`): the level, the hit points and maximum it cut, the death saves the sixth level fills, and the rage itself.
 
 The mark is left out when the end closed a question that waited on a damage it dropped (`turnEnding.fixed`).
-A turn passed by a saving throw's answer, a death or a creature leaving has no mark.
 An event over the budget drops `turn` first, with the rows it would put back (`undoHelpers`).
 An "Ajustar" after the end, on a character the undo would write, refuses it as for any action.
+
+### A change that passes the turn
+
+A change other than `EndTurn` passes the turn when it releases a turn held for a save (`releaseHeldTurn`: an answer, a damage) or when the creatures on turn leave it with their caster's concentration (`dropCreatureCombatants`).
+It marks the turn before it passes (`beginEnding`), and its undo gives the turn back with what the next start wrote, before its own put-back (`turnFirst`).
+A save asked at a turn's end that the change closed waits again.
+A confirmed death, a removal and a sixth level of exhaustion have no undo, so the turn they pass stays passed.
+A released turn whose event kept no mark closes the chain (`chainForcedFall`).
 
 ## What the befores hold
 

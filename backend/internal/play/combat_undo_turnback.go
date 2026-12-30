@@ -11,18 +11,45 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
 
-// The master's "Desfazer" of a turn's end. What the end and the next start wrote in the combatants, in their states and in the
-// encounter comes back. A write it does not give back (turnEnding.fixed) leaves the event without its mark.
+// The master's "Desfazer" of a change that passed or left the turn, a turn's end among them. What the change and the next
+// start wrote comes back. A write it does not give back (turnEnding.fixed) leaves the event without its mark.
 
-// turnEnding is the turn as EndTurn found it, with the events the end writes before its own.
+// turnEnding is the turn as the change that passes it found it, with the events written before the change's own.
 type turnEnding struct {
-	cs    []playdb.Combatant
-	lines []string
-	back  turnBack
-	fixed bool // it wrote something its undo cannot give back (keepTurn)
+	cs      []playdb.Combatant
+	lines   []string
+	back    turnBack
+	leaving bool // creatures leave their turn: what closes meanwhile is the change's own
+	fixed   bool // it wrote something its undo cannot give back (keepTurn)
+}
+
+// beginEnding marks where the turn stands, before it passes, for the undo of the change. A change that no undo takes back,
+// and one already marked, are left as they are.
+func beginEnding(ctx context.Context, c *combatTx, cs []playdb.Combatant, leaving bool) error {
+	if c.ending != nil || !c.takenBack() {
+		return nil
+	}
+	c.ending = &turnEnding{cs: slices.Clone(cs), leaving: leaving, back: turnBack{Round: c.enc.Round, Current: conv.OrZero(c.enc.CurrentCombatantID), Snaps: map[string]turnWas{}}}
+	return shootCaught(ctx, c, true)
+}
+
+// turnEnd says the kind is an end of turn's: its whole undo is turnBack.
+func turnEnd(kind string) bool { return kind == eventTurnEnded || kind == eventTurnPartEnded }
+
+// turnFirst gives the turn back before the undo of a kind other than an end of turn, when its change passed it.
+func turnFirst(kind string, undo func(*undoer, context.Context, actionEvent) error) func(*undoer, context.Context, actionEvent) error {
+	return func(u *undoer, ctx context.Context, ev actionEvent) error {
+		if ev.Turn != nil && !turnEnd(kind) {
+			if err := u.turnBack(ctx, ev); err != nil {
+				return err
+			}
+		}
+		return undo(u, ctx, ev)
+	}
 }
 
 // turnBack is the mark that an end of turn can be taken back, and what it goes back to.
@@ -99,8 +126,8 @@ func (c *combatTx) keepLine(kind, id string) {
 	}
 }
 
-// keepTurn puts in the change's event what the areas did (keepCaught) and, in the one of an end of turn that wrote nothing
-// the undo cannot give back, its mark.
+// keepTurn puts in the change's event what the areas did (keepCaught) and, when the change passed the turn and wrote
+// nothing the undo cannot give back, the mark of the turn.
 func (c *combatTx) keepTurn(ctx context.Context, payload any) (any, error) {
 	payload, err := keepCaught(ctx, c, payload)
 	if err != nil {
@@ -111,16 +138,18 @@ func (c *combatTx) keepTurn(ctx context.Context, payload any) (any, error) {
 		return payload, nil
 	}
 	if c.ending.fixed {
-		c.endedEffects = nil // no undo reads the rows, and nothing drops them from an event over the budget
-		ev.ZoneMove = nil    // nor what the areas did
+		if turnEnd(c.kind) { // any other change keeps what it did itself
+			c.endedEffects = nil // no undo reads the rows, and nothing drops them from an event over the budget
+			ev.ZoneMove = nil    // nor what the areas did
+		}
 		return ev, nil
 	}
-	now, err := listCombatants(ctx, c)
+	now, err := c.q.ListCombatantsWithDismissed(ctx, c.enc.ID) // a creature that left its turn goes back to it
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("list the combatants: %w", err)
 	}
 	ev.Turn = &c.ending.back
-	c.endedLines = c.ending.lines // all of them go back with it
+	c.endedLines = append(c.endedLines, c.ending.lines...) // all of them go back with it
 	for _, was := range c.ending.cs {
 		if is, here := combatantByID(now, was.ID); here && !reflect.DeepEqual(turnWasOf(was), turnWasOf(is)) {
 			ev.Turn.Snaps[was.ID] = turnWasOf(was)
@@ -135,10 +164,7 @@ func (u *undoer) turnBack(ctx context.Context, ev actionEvent) error {
 	if t == nil {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOTHING_TO_UNDO, "this end of turn cannot be undone")
 	}
-	for id, was := range t.Snaps {
-		if _, here := u.find(id); !here {
-			continue
-		}
+	for id, was := range t.Snaps { // a dismissed creature's too: it comes back after this
 		if err := u.c.q.RestoreCombatantTurn(ctx, was.restore(id)); err != nil {
 			return fmt.Errorf("put back the turn: %w", err)
 		}

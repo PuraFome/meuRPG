@@ -15,6 +15,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
@@ -261,10 +262,11 @@ func (s *Service) closeWindow(ctx context.Context, c *combatTx, w playdb.Reactio
 	if reason != reaction.ReasonNone {
 		why = new(string(reason))
 	}
-	if c.ending != nil && w.PendingDamageID == nil {
-		c.leftWindows = append(c.leftWindows, w.ID) // the undo of the end opens it again
-	} else if c.ending != nil {
-		c.ending.fixed = true // a damage the end dropped stays dropped, and so does what waited on it
+	switch {
+	case w.PendingDamageID == nil && (c.ending != nil || status == windowClosed && windowTriggerOf(w).Phase == combat.PhaseEnd):
+		c.leftWindows = append(c.leftWindows, w.ID) // the undo opens it again, and a save asked at a turn's end waits again
+	case c.ending != nil && !c.ending.leaving:
+		c.ending.fixed = true // a damage the pass of the turn dropped stays dropped, and so does what waited on it
 	}
 	closed, err := c.q.CloseReactionWindow(ctx, playdb.CloseReactionWindowParams{ID: w.ID, Status: status, ClosedReason: why, Outcome: body, AnsweredAt: &c.now})
 	if errors.Is(err, pgx.ErrNoRows) {

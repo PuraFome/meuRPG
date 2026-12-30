@@ -591,6 +591,11 @@ func (s *Service) dropCreatureCombatants(ctx context.Context, c *combatTx, ids [
 	leaving := slices.DeleteFunc(slices.Clone(cs), func(o playdb.Combatant) bool {
 		return o.CreatureID == nil || !slices.Contains(ids, *o.CreatureID)
 	})
+	if slices.ContainsFunc(leaving, func(o playdb.Combatant) bool { return o.TurnState == turnActing }) {
+		if err := beginEnding(ctx, c, cs, true); err != nil {
+			return err
+		}
+	}
 	_, _, err = s.dropCombatants(ctx, c, cs, leaving, true)
 	return err
 }

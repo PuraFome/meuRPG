@@ -67,8 +67,7 @@ func (s *Service) endTurnWrite(ctx context.Context, c *combatTx, m authz.Members
 	if !slices.ContainsFunc(cs, func(o playdb.Combatant) bool { return o.TurnState == turnActing }) {
 		return s.restartOrphanedTurn(ctx, c, v, cs, call, out)
 	}
-	c.ending = &turnEnding{cs: slices.Clone(cs), back: turnBack{Round: c.enc.Round, Current: conv.OrZero(c.enc.CurrentCombatantID), Snaps: map[string]turnWas{}}}
-	if err := shootCaught(ctx, c, true); err != nil { // the undo of the end takes back the questions and what the areas did
+	if err := beginEnding(ctx, c, cs, false); err != nil { // the undo of the end takes back the questions and what the areas did
 		return nil, err
 	}
 	current, err := endingMember(cs, v, call.expected)

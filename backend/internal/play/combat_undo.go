@@ -388,7 +388,7 @@ func chainHideDecision(c chainEvent) chainVerdict {
 // chainForcedFall: an action whose change threw a rider at 0 hit points off its mount (the fall is written before the action's own
 // event, with no window: openMountSave) is no action an undo can take back, as the push whose save was answered is not. The change's own
 // events are the ones between the action's and the previous action's: the walk reads them all. A fall marked Apart is of no
-// action's change. Nor is an answer to a save, a pass or a used reaction whose change passed a held turn (its rows before it have no key).
+// action's change. Nor is one whose change passed a held turn (a turn_ended with no key) and kept no mark of the turn.
 func chainForcedFall(c chainEvent) chainVerdict {
 	if !slices.Contains(undoableKinds, c.row.Kind) {
 		return chainGoOn
@@ -397,10 +397,9 @@ func chainForcedFall(c chainEvent) chainVerdict {
 	if i < 0 {
 		return chainGoOn
 	}
-	answer := slices.Contains([]string{eventConcentrationSaveRolled, eventReactionDeclined, eventReactionUsed, eventReactionAnswered}, c.row.Kind)
+	own, _ := c.payload()
 	for _, e := range c.recent[i+1:] {
-		answer = answer && e.IdempotencyKey == nil // still in the answer's own change
-		if answer && e.Kind == eventTurnEnded {
+		if own.Turn == nil && e.Kind == eventTurnEnded && e.IdempotencyKey == nil {
 			return chainClose
 		}
 		if startsAction(e) {
@@ -679,7 +678,7 @@ func (s *Service) undoReaders(ctx context.Context, c *combatTx, kind string, ev 
 		is.undo = kind != eventConcentrationSaveAsked // the undo of an asked save asks every area
 		read, err := s.changedReaders(ctx, c, was, is, actor)
 		read.own = append(read.own, turnReaders(c.enc, was, is, actor)...)
-		read.all = read.all || waitsAgain
+		read.all = read.all || waitsAgain || ev.Turn != nil // a turn that went back is everyone's to read
 		return read, err
 	}, err
 }
@@ -954,8 +953,8 @@ func (s *Service) takeBack(ctx context.Context, c *combatTx, kind string, ev act
 	if !ok {
 		return nil, fmt.Errorf("event kind %q cannot be undone", kind)
 	}
-	u := &undoer{s: s, c: c, cs: cs, holds: ev.Holds, kept: ev.HPKept}
-	if err := u.undoWithTemp(ctx, kind, undo, ev); err != nil {
+	u := &undoer{s: s, c: c, cs: cs, holds: ev.Holds, kept: ev.HPKept, end: turnEnd(kind)}
+	if err := u.undoWithTemp(ctx, kind, turnFirst(kind, undo), ev); err != nil {
 		return nil, err
 	}
 	// The kind's undo wrote conditions as they were read during the action: what the effects put back give is added again.
