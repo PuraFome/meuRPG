@@ -311,7 +311,7 @@ type combatTx struct {
 	// endedConcentrations are the concentrations the change ended, on a line of their own (endOnItsLine)
 	// or by leaving their casting with nobody (releaseEmptyConcentration), kept in its event with the effects.
 	endedConcentrations []endedConcentration
-	leftWindows         []string // the questions closed because their creature left the area (releaseLeavers)
+	leftWindows         []string // the questions the change closed that its undo opens again
 	// endedZones are the areas that ended in the change, kept in its event: with a concentration (endZonesOf), or out of
 	// time at an end of turn.
 	endedZones []string
