@@ -12395,7 +12395,7 @@ func (q *Queries) SetCreatureCombatantLabel(ctx context.Context, arg SetCreature
 const setCreatureCombatantsDismissed = `-- name: SetCreatureCombatantsDismissed :many
 WITH changed AS (
     UPDATE combatants
-    SET dismissed = $1, turn_state = 'idle'
+    SET dismissed = $1, turn_state = CASE WHEN $1 THEN 'idle' ELSE turn_state END
     WHERE encounter_id = $2 AND creature_id = ANY($3::UUID[])
     RETURNING id
 )
@@ -12409,7 +12409,8 @@ type SetCreatureCombatantsDismissedParams struct {
 }
 
 // Hides (or brings back) the combatants of the creatures in the combat. A
-// dismissed one is out of the turn. Returns their IDs.
+// dismissed one is out of the turn, and stays out when it comes back, unless
+// the undo gave it its turn first. Returns their IDs.
 func (q *Queries) SetCreatureCombatantsDismissed(ctx context.Context, arg SetCreatureCombatantsDismissedParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, setCreatureCombatantsDismissed, arg.Dismissed, arg.EncounterID, arg.CreatureIds)
 	if err != nil {

@@ -1094,10 +1094,11 @@ ORDER BY cb.order_index, cb.created_at, cb.id;
 
 -- name: SetCreatureCombatantsDismissed :many
 -- Hides (or brings back) the combatants of the creatures in the combat. A
--- dismissed one is out of the turn. Returns their IDs.
+-- dismissed one is out of the turn, and stays out when it comes back, unless
+-- the undo gave it its turn first. Returns their IDs.
 WITH changed AS (
     UPDATE combatants
-    SET dismissed = sqlc.arg(dismissed), turn_state = 'idle'
+    SET dismissed = sqlc.arg(dismissed), turn_state = CASE WHEN sqlc.arg(dismissed) THEN 'idle' ELSE turn_state END
     WHERE encounter_id = sqlc.arg(encounter_id) AND creature_id = ANY(sqlc.arg(creature_ids)::UUID[])
     RETURNING id
 )

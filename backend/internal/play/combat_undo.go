@@ -386,9 +386,8 @@ func chainHideDecision(c chainEvent) chainVerdict {
 }
 
 // chainForcedFall: an action whose change threw a rider at 0 hit points off its mount (the fall is written before the action's own
-// event, with no window: openMountSave) is no action an undo can take back, as the push whose save was answered is not. The change's own
-// events are the ones between the action's and the previous action's: the walk reads them all. A fall marked Apart is of no
-// action's change. Nor is one whose change passed a held turn (a turn_ended with no key) and kept no mark of the turn.
+// event, with no window: openMountSave) is no action an undo can take back, as the push whose save was answered is not. A fall marked
+// Apart is of no action's change. Nor is one whose change passed a held turn (a turn_ended with no key) and kept no mark of the turn.
 func chainForcedFall(c chainEvent) chainVerdict {
 	if !slices.Contains(undoableKinds, c.row.Kind) {
 		return chainGoOn
@@ -397,9 +396,11 @@ func chainForcedFall(c chainEvent) chainVerdict {
 	if i < 0 {
 		return chainGoOn
 	}
-	own, _ := c.payload()
+	ev, _ := c.payload()
+	passed := ev.Turn == nil
 	for _, e := range c.recent[i+1:] {
-		if own.Turn == nil && e.Kind == eventTurnEnded && e.IdempotencyKey == nil {
+		passed = passed && e.IdempotencyKey == nil // the change's own events come before its action's
+		if passed && e.Kind == eventTurnEnded {
 			return chainClose
 		}
 		if startsAction(e) {
@@ -953,7 +954,7 @@ func (s *Service) takeBack(ctx context.Context, c *combatTx, kind string, ev act
 	if !ok {
 		return nil, fmt.Errorf("event kind %q cannot be undone", kind)
 	}
-	u := &undoer{s: s, c: c, cs: cs, holds: ev.Holds, kept: ev.HPKept, end: turnEnd(kind)}
+	u := &undoer{s: s, c: c, cs: cs, holds: ev.Holds, kept: ev.HPKept}
 	if err := u.undoWithTemp(ctx, kind, turnFirst(kind, undo), ev); err != nil {
 		return nil, err
 	}

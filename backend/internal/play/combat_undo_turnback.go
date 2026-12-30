@@ -149,7 +149,11 @@ func (c *combatTx) keepTurn(ctx context.Context, payload any) (any, error) {
 		return nil, fmt.Errorf("list the combatants: %w", err)
 	}
 	ev.Turn = &c.ending.back
-	c.endedLines = append(c.endedLines, c.ending.lines...) // all of them go back with it
+	for _, id := range c.ending.lines { // all of them go back with it
+		if !slices.Contains(c.endedLines, id) {
+			c.endedLines = append(c.endedLines, id)
+		}
+	}
 	for _, was := range c.ending.cs {
 		if is, here := combatantByID(now, was.ID); here && !reflect.DeepEqual(turnWasOf(was), turnWasOf(is)) {
 			ev.Turn.Snaps[was.ID] = turnWasOf(was)
