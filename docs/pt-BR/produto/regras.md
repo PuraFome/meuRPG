@@ -266,7 +266,7 @@ O mestre também pode corrigir à mão, a qualquer momento da sessão, PV, PV te
   Ele devolve também a oferta de ataque de oportunidade que o fim passou por cima, o estado de mesa que o turno seguinte contou ou acabou, os PV temporários dados ou tirados, a visão pelo familiar que o turno seguinte encerrou, o dano que um efeito causou no começo do turno e a área cujo tempo acabou, com a pergunta que ela fechou.
   E ainda o pedido de vantagem que o fim fechou, o lugar da área que se moveu sozinha e o Frenesi que o turno encerrou, com o nível de exaustão.
   Devolve ainda a classe de armadura e a Forma Selvagem de um efeito que acabou.
-  Ele não é oferecido quando a passagem descartou um dano de que uma pergunta dependia, nem quando a pergunta de um efeito aberta por ela foi respondida.
+  Ele não é oferecido quando a passagem descartou um dano de que uma pergunta dependia.
   Uma ação que faz o turno passar (um dano ou uma resposta que acaba a espera por um teste de resistência, o fim de uma concentração que tira do combate as criaturas do turno) é desfeita junto com o turno: "Desfazer" devolve o turno, o que o começo do turno seguinte mudou e o teste que esperava.
   Uma fúria encerrada por um dano ou pela mão do mestre volta com o desfazer dele, menos a de um Frenesi.
   "Deixar passar" no Escudo Arcano, no Aparar ou na Repreensão Infernal, e o "Sem reação" do mestre num acerto, é um passo próprio, respondido pelo jogador ou pelo mestre por ele: o primeiro "Desfazer" abre a pergunta de novo, e o segundo desfaz o ataque ou o dano que veio antes.
@@ -277,6 +277,7 @@ O mestre também pode corrigir à mão, a qualquer momento da sessão, PV, PV te
   Quando o app rola o teste na hora, um "Desfazer" só volta tudo.
   Depois de usar Contramágica ou Palavras de Interrupção, o "Desfazer" não oferece nada anterior.
   A resposta sobre a Resistência Lendária numa magia que esperava por ela não é um passo: o "Desfazer" passa por ela.
+  A resposta ao teste de resistência de um efeito, rolado ou dispensado, é um passo próprio: o "Desfazer" abre a pergunta de novo, desfaz o que a resposta fez (o efeito que acabou ou entrou, o turno que passou) e devolve o que a rolagem gastou (também a Inspiração e um uso de Resistência Lendária).
   A resposta a um teste de concentração, rolada ou "Manter", é um passo próprio: o "Desfazer" abre a pergunta de novo, e o seguinte desfaz a mudança anterior à resposta, que é a que pediu o teste quando nada veio no meio.
   Ele devolve o que a falha encerrou e o que a rolagem gastou: a Inspiração, o dado guardado, Indomável, um dado de manobra, uma nova rolagem com usos, a Resistência Lendária e o dado de Resistência.
 

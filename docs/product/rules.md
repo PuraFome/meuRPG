@@ -266,7 +266,7 @@ The master can also correct hit points, temporary hit points, spell slots (and p
   It gives back as well an opportunity offer the end passed over, a table state the next turn counted down or ended, temporary hit points given or taken, a familiar's sight the next turn ended, a damage an effect dealt at the start and an area that ran out of time, with the question it closed.
   And also a request for a better roll mode the end closed, the place of an area that drifted, and a Frenzy the turn ended, with its level of exhaustion.
   It gives back too the armor class and the Wild Shape of an effect that ran out.
-  It is not offered when the passing dropped a damage that a question waited on, or when an effect's question it opened was answered.
+  It is not offered when the passing dropped a damage that a question waited on.
   An action that passes the turn (a damage or an answer that ends the wait for a saving throw, the end of a concentration that takes the creatures on turn out of the fight) is undone with the turn: "Desfazer" gives back the turn, what the next turn's start changed and the save that waited.
   A rage ended by a damage or by the master's hand comes back with its undo, except a Frenzy.
   "Deixar passar" on Shield, Parry or Hellish Rebuke, and the master's "Sem reação" on a hit, is a step of its own, answered by the player or by the master for them: the first "Desfazer" opens the question again, and the second takes back the attack or the damage that came before.
@@ -277,6 +277,7 @@ The master can also correct hit points, temporary hit points, spell slots (and p
   When the app rolls the save at once, one "Desfazer" takes back all of it.
   After a use of Counterspell or Cutting Words, "Desfazer" offers nothing older.
   The answer about Legendary Resistance on a spell that waited for it is not a step: "Desfazer" passes over it.
+  The answer to an effect's saving throw, rolled or skipped, is a step of its own: "Desfazer" opens the question again, takes back what the answer did (the effect it ended or added, the turn it passed) and gives back what the roll spent (the Inspiration and a use of Legendary Resistance too).
   The answer to a concentration save, rolled or "Manter", is a step of its own: "Desfazer" opens the question again, and the next one undoes the change before the answer, which is what asked the save when nothing came between.
   It gives back what a failure ended and what the roll spent: the Inspiration, the Bardic Inspiration die, Indomitable, a maneuver die, a reroll with uses, Legendary Resistance and Resistance's die.
 

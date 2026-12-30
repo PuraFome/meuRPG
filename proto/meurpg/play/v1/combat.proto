@@ -1187,8 +1187,8 @@ service CombatService {
   // and gives back table states, temporary hit points, a familiar's sight, the
   // damage an effect dealt at the start and an area that ran out of time. It is
   // not offered when the end or the next start wrote something else it does not
-  // give back; nor when the turn passed by another road (a saving throw's answer,
-  // a death, a leaving).
+  // give back; nor when a death or a leaving passed the turn. The answer to an
+  // effect's saving throw is an action too: its undo asks it again.
   // A cover marked, a creature hidden or shown by the master and a correction
   // of a character's vitals do not: the undo passes over them. The undo of a
   // move gives back the cover of the square it goes back to.
