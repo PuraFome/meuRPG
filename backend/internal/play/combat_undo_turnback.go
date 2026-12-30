@@ -55,6 +55,13 @@ func (c *combatTx) keepQuestion(ctx context.Context, id string) error {
 	return nil
 }
 
+// keepOffer keeps an offer that an end of turn is about to pass over or skip, for its undo.
+func (c *combatTx) keepOffer(o playdb.OpportunityOffer) {
+	if c.ending != nil {
+		c.ending.back.Offers = append(c.ending.back.Offers, playdb.WaitOpportunityOfferAgainParams{ID: o.ID, AnsweredAt: o.AnsweredAt})
+	}
+}
+
 // questionsBack writes the dropped held rolls again and tells who reads them.
 func (u *undoer) questionsBack(ctx context.Context, rolls []json.RawMessage) error {
 	for _, kept := range rolls {

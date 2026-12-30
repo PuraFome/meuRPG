@@ -243,7 +243,7 @@ func mustNotPassHeldOffers(ctx context.Context, c *combatTx, moverID string) err
 	for _, o := range pending {
 		if o.MoverID == moverID {
 			offers = append(offers, o.ID)
-			c.ending.back.Offers = append(c.ending.back.Offers, playdb.WaitOpportunityOfferAgainParams{ID: o.ID, AnsweredAt: o.AnsweredAt})
+			c.keepOffer(o)
 		}
 	}
 	return mustOfferNotBeHeld(ctx, c.q, c.enc.ID, "", offers...)
