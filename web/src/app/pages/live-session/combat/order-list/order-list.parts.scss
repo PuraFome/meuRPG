@@ -332,24 +332,3 @@
   cursor: not-allowed;
   color: var(--mr-ink-muted);
 }
-
-// A corrected initiative that waits (#1668): a second line under the first, which keeps its ellipsis.
-.row__sub:has(.row__later) {
-  flex-wrap: wrap;
-}
-
-.row__later {
-  display: inline-flex;
-  flex: 0 0 100%;
-  align-items: center;
-  gap: 4px;
-  color: var(--mr-ink);
-  font-weight: 500;
-  white-space: nowrap;
-
-  .mat-icon {
-    width: 14px;
-    height: 14px;
-    font-size: var(--mr-font-14);
-  }
-}

@@ -1,6 +1,7 @@
 // The words of a corrected initiative (#1668), shared by the order's row, the player's notice, the log and the undo.
 import { type Combatant, CombatantKind, FirstTurn } from '../../../gen/meurpg/play/v1/combat_pb';
 import { article } from '../format/article';
+import { pluralName } from './creature-names';
 
 /** "de Toren" for a player's character, which takes no article; "do Goblin 1" for a creature. */
 export function ofCombatant(label: string, player: boolean): string {
@@ -9,6 +10,12 @@ export function ofCombatant(label: string, player: boolean): string {
 
 export function ofOne(c: Combatant): string {
   return ofCombatant(c.label, c.kind === CombatantKind.PLAYER);
+}
+
+/** The plural of a numbered creature's label and its gender: "Lobo Sombrio 2" is "Lobos Sombrios", of "os". */
+export function manyOf(label: string): { readonly name: string; readonly feminine: boolean } {
+  const base = label.replace(/\s+\d+$/, '');
+  return { name: pluralName(base), feminine: article(base) === 'a' };
 }
 
 /** "iniciativa 19 a partir da rodada 3", for the row's description; `''` when nothing waits. */

@@ -40,14 +40,17 @@ describe('the log of a corrected initiative', () => {
     });
   });
 
-  it('counts the creatures of one casting that move together', () => {
-    const actorLabel = 'Lobo 1';
-    expect(line({ actorLabel, initiative: { from: 8, to: 13, together: 2 } }).text).toBe(
-      'Lobo 1 e mais 1 criatura tiveram a iniciativa corrigida pelo mestre, de 8 para 13',
+  it('names the creatures of one casting together', () => {
+    const actorLabel = 'Lobo Sombrio 1';
+    expect(line({ actorLabel, initiative: { from: 8, to: 13, together: 3 } }).text).toBe(
+      'Os 3 Lobos Sombrios tiveram a iniciativa corrigida pelo mestre, de 8 para 13',
     );
     expect(
       line({ actorLabel, initiative: { from: 8, to: 13, together: 3, takenBack: true } }).text,
-    ).toBe('Lobo 1 e mais 2 criaturas ficam com a iniciativa 8: o mestre desistiu da correção');
+    ).toBe('Os 3 Lobos Sombrios ficam com a iniciativa 8: o mestre desistiu da correção');
+    expect(line({ actorLabel: 'Cobra 2', initiative: { from: 8, to: 13, together: 2 } }).text).toBe(
+      'As 2 Cobras tiveram a iniciativa corrigida pelo mestre, de 8 para 13',
+    );
   });
 
   it("marks an NPC's line as the master's alone, and writes nothing without the totals", () => {

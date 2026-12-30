@@ -47,6 +47,7 @@ import { RowCuttingWordsLine } from './row-cutting-words-line';
 import { rowCuttingWords } from './row-cutting-words';
 import { laterSaid } from '../../../../core/combat/initiative-fix';
 import { RowFoot } from './row-foot';
+import { RowLater } from './row-later';
 import { tieNumbers } from '../../../../core/format/text';
 import { withCommanded } from '../../../../core/combat/commanded';
 import type { HeldQuestions } from '../../../../core/held-rolls/held-questions';
@@ -105,6 +106,7 @@ import { PartState } from '../joint-turn/part-state';
     RowInitiative,
     RowWaiting,
     RowFoot,
+    RowLater,
     EndAidQuestion,
     FormTag,
     LoseQuestion,
