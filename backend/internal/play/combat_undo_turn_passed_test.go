@@ -93,3 +93,29 @@ func TestUndoPassedTurn_AConcentrationSaveAnsweredLast(t *testing.T) {
 		t.Errorf("on turn after the undo = %q, want the turn held by the save", got)
 	}
 }
+
+// The answer to an area's save at the end of a turn is no step of its own: with the turn it passed, it goes back with the end
+// that asked it.
+func TestUndoPassedTurn_AnAreasAnswerGoesBackWithTheEnd(t *testing.T) {
+	t.Parallel()
+	for name, face := range map[string]int32{"the save made": 20, "the save failed": 1} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := sphereCave(t)
+			c.zoneFight(t)
+			c.castSphere(t, 2, 4, 8)
+			newUndoWatch(t, c.armed).run(t, "the end and the answer", nil, func() {
+				c.mustEndTurnRaw(t, c.get(t, c.master))
+				end := c.log(t, c.master, c.get(t, c.master)).GetUndoableEventId()
+				c.h.roller.queue(2, 3)
+				if _, err := c.rollEffectSave(t, c.caio, c.get(t, c.master), c.windowOf(t, c.caio, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE).GetId(), effectSaveFace(face)); err != nil {
+					t.Fatalf("RollEffectSave() error = %v", err)
+				}
+				c.wantWritten(t, `SELECT count(*) FROM session_events WHERE kind = 'turn_ended' AND payload->'after_save' = 'true'`)
+				if got := c.log(t, c.master, c.get(t, c.master)).GetUndoableEventId(); got != end {
+					t.Fatalf("the log offers %q after the answer, want the end %q", got, end)
+				}
+			})
+		})
+	}
+}
