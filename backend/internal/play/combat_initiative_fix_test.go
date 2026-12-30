@@ -350,13 +350,43 @@ func TestCorrectInitiativeOfACommandedCreatureIsRefusedAndItFollowsItsOwner(t *t
 	cannon := f.cannonOf(t, f.master)
 	f.wantNotCorrectable(t, cannon.GetId())
 
-	f.fix(t, cannonOwner, 30)
-	var total int32
-	if err := f.h.pool.QueryRow(t.Context(), `SELECT initiative FROM combatants WHERE id = $1`, cannon.GetId()).Scan(&total); err != nil {
-		t.Fatalf("read the cannon's initiative: %v", err)
+	f.fix(t, cannonOwner, 30) // the owner is on turn: it waits
+	for f.get(t, f.master).GetRound() < 2 {
+		f.pass(t)
 	}
-	if total != 30 {
-		t.Errorf("the cannon's initiative = %d, want its owner's 30", total)
+	for _, id := range []string{cannon.GetId(), f.id(t, cannonOwner)} {
+		total, face := f.storedInitiative(t, id)
+		if total != 30 || face == 0 {
+			t.Errorf("%s: stored %d (d20 %d), want the owner's 30 and the d20 kept", id, total, face)
+		}
+	}
+	for _, u := range []*user{f.master, f.ana} {
+		if c := f.cannonOf(t, u); c.InitiativeFace != nil || c.GetInitiative() != 30 {
+			t.Errorf("the cannon = %v, want 30 and no d20: its owner was corrected", c)
+		}
+	}
+}
+
+// storedInitiative is the total and the d20 the row has, 0 for none.
+func (a *armed) storedInitiative(t *testing.T, id string) (total, face int32) {
+	t.Helper()
+	if err := a.h.pool.QueryRow(t.Context(),
+		`SELECT COALESCE(initiative, 0), COALESCE(initiative_face, 0) FROM combatants WHERE id = $1`, id,
+	).Scan(&total, &face); err != nil {
+		t.Fatalf("read the initiative: %v", err)
+	}
+	return total, face
+}
+
+func TestCorrectInitiativeThatWaitsKeepsTheD20Read(t *testing.T) {
+	t.Parallel()
+	a := totals(t)
+	a.turnTo(t, 2, "Pensantus")
+	a.fix(t, "Pensantus", 18) // the first correction, and it is on turn: it waits
+	for _, u := range []*user{a.master, a.ana} {
+		if c := byLabel(t, a.get(t, u), "Pensantus"); c.GetInitiativeFace() != 10 || !c.GetInitiativeCorrected() {
+			t.Errorf("Pensantus = %v, want the d20 10 and the notice", c)
+		}
 	}
 }
 
@@ -460,8 +490,38 @@ func TestCorrectInitiativeOfALatecomerBehindTheTurn(t *testing.T) {
 		t.Errorf("Brisa: %v, want acted false and first_next_round", got)
 	}
 
+}
+
+func TestCorrectInitiativeOfANewMonsterInARunningFight(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name  string
+		face  int32
+		first bool // its first turn is in the next round
+	}{
+		{"it stands before the turn", 20, true},
+		{"it stands after the turn", 3, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			a := lateBehindTheTurn(t)
+			id := a.addGoblin(t, tc.face)
+			res, err := a.correction(t, a.master, id, func(r *playv1.CorrectInitiativeRequest) { r.Total, r.DryRun = new(int32(2)), true })
+			if err != nil {
+				t.Fatalf("CorrectInitiative() error = %v", err)
+			}
+			if got := res.GetCorrection(); got.GetActed() || got.GetFirstNextRound() != tc.first {
+				t.Errorf("the new Goblin: %v, want acted false and first_next_round %v", got, tc.first)
+			}
+		})
+	}
+}
+
+// addGoblin puts one more goblin into the running fight, rolling face, and returns its id.
+func (a *armed) addGoblin(t *testing.T, face int32) string {
+	t.Helper()
 	known := a.get(t, a.master).GetCombatants()
-	a.h.roller.queue(3)
+	a.h.roller.queue(int(face))
 	if _, err := a.master.combat.AddCombatants(t.Context(), connect.NewRequest(&playv1.AddCombatantsRequest{
 		CampaignId: a.campaignID, EncounterId: a.get(t, a.master).GetId(), IdempotencyKey: newKey(),
 		Participants: []*playv1.Participant{{CharacterId: a.goblin.GetId()}},
@@ -469,17 +529,12 @@ func TestCorrectInitiativeOfALatecomerBehindTheTurn(t *testing.T) {
 		t.Fatalf("AddCombatants(a goblin) error = %v", err)
 	}
 	for _, c := range a.get(t, a.master).GetCombatants() {
-		if slices.ContainsFunc(known, func(k *playv1.Combatant) bool { return k.GetId() == c.GetId() }) {
-			continue
-		}
-		res, err := a.correction(t, a.master, c.GetId(), func(r *playv1.CorrectInitiativeRequest) { r.Total, r.DryRun = new(int32(2)), true })
-		if err != nil {
-			t.Fatalf("CorrectInitiative(%s) error = %v", c.GetLabel(), err)
-		}
-		if res.GetCorrection().GetActed() || !res.GetCorrection().GetFirstNextRound() {
-			t.Errorf("%s: %v, want acted false and first_next_round", c.GetLabel(), res.GetCorrection())
+		if !slices.ContainsFunc(known, func(k *playv1.Combatant) bool { return k.GetId() == c.GetId() }) {
+			return c.GetId()
 		}
 	}
+	t.Fatal("no goblin came in")
+	return ""
 }
 
 // wantNotice checks what u reads of a combatant after a correction.
@@ -499,6 +554,9 @@ func TestCorrectInitiativeHidesTheD20AndKeepsTheNoticeUntilTheNextTurn(t *testin
 	a := totals(t)
 	a.turnTo(t, 2, "Toren")
 	a.fix(t, "Pensantus", 13)
+	if total, face := a.storedInitiative(t, a.id(t, "Pensantus")); total != 13 || face != 10 {
+		t.Errorf("stored %d (d20 %d), want 13 and the d20 10 kept", total, face)
+	}
 	for _, u := range []*user{a.master, a.ana} {
 		a.wantNotice(t, "before the turn", u, "Pensantus", true, playv1.FirstTurn_FIRST_TURN_THIS_ROUND)
 	}
