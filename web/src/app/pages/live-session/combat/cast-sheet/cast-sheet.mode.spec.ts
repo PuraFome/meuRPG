@@ -170,3 +170,67 @@ describe('CastSheet: the roll mode of a spell attack', () => {
     expect(el.querySelector('.reason__field')).not.toBeNull();
   });
 });
+
+describe('CastSheet: a creature the master hid casts (#1916)', () => {
+  const marked = (id: string, without: RollMode) => ({
+    ...tgt(id, id, RollMode.ADVANTAGE),
+    modeWithoutMark: without,
+  });
+  interface Mode {
+    set(m: RollMode): void;
+    ready(): boolean;
+    sent(): { mode: RollMode; reason: string } | undefined;
+  }
+
+  async function several(second: RollMode) {
+    const s = await open({
+      master: true,
+      targets: [marked('g', RollMode.NORMAL), marked('h', second)],
+    });
+    const sheet = s.fixture.componentInstance as unknown as {
+      md: Mode;
+      choices: { attackedIds: () => string[] };
+    };
+    sheet.choices.attackedIds = () => ['g', 'h'];
+    return sheet;
+  }
+
+  it('is free of a reason when it holds for every target whose suggestion differs', async () => {
+    const { md } = await several(RollMode.NORMAL);
+    md.set(RollMode.NORMAL);
+    expect(md.ready()).toBe(true);
+    expect(md.sent()).toEqual({ mode: RollMode.NORMAL, reason: '' });
+  });
+
+  it('asks a reason when it does not hold for one of them', async () => {
+    const { md } = await several(RollMode.ADVANTAGE);
+    md.set(RollMode.NORMAL);
+    expect(md.ready()).toBe(false);
+  });
+
+  async function cast(kind: 'attack' | 'save', master = true) {
+    const s = await open({ master, targets: [tgt('g', 'Goblin', RollMode.NORMAL)] });
+    const data = (s.fixture.componentInstance as unknown as { data: CastSheetData }).data;
+    const state = data.state as unknown as { encounter: { set(e: unknown): void } };
+    state.encounter.set(
+      encounter({ combatants: [combatant({ id: 'c', label: 'Mago', hidden: true })] } as never),
+    );
+    const sheet = s.fixture.componentInstance as unknown as {
+      s: { stage: { set(v: string): void } };
+      ch: { kind: () => string };
+    };
+    sheet.ch.kind = () => kind;
+    sheet.s.stage.set('done');
+    s.fixture.detectChanges();
+    return s.el.querySelector('app-hidden-reminder .mr-notice--neutral:not([hidden])');
+  }
+
+  it('reminds the master after a spell with an attack roll', async () => {
+    expect(await cast('attack')).not.toBeNull();
+  });
+
+  it('reminds nothing after a saving throw, nor a player', async () => {
+    expect(await cast('save')).toBeNull();
+    expect(await cast('attack', false)).toBeNull();
+  });
+});

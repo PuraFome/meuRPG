@@ -1372,3 +1372,92 @@ describe('NpcCard: the attacks while the options are not here', () => {
     expect(text).toContain('Este combatente não tem ataques na ficha.');
   });
 });
+
+describe('NpcCard: a creature the master hid attacks (#1916)', () => {
+  async function render(hidden: boolean) {
+    TestBed.resetTestingModule();
+    const goblin = combatant({ id: 'npc', label: 'Goblin 2', hidden });
+    const fight = encounter({ currentCombatantId: 'npc', combatants: [goblin] });
+    const rollAttack = vi.fn().mockResolvedValue({
+      roll: { d20: { faces: [2], total: 6, modifier: 4, diceCount: 1 }, outcome: 2 },
+      pending: undefined,
+      encounter: fight,
+    });
+    TestBed.configureTestingModule({
+      providers: [{ provide: CombatClient, useValue: fakeCombatClient({ rollAttack }) }],
+    });
+    const fixture = TestBed.createComponent(NpcCard);
+    fixture.componentRef.setInput('campaignId', 'c');
+    fixture.componentRef.setInput('encounter', fight);
+    fixture.componentRef.setInput('subject', goblin);
+    fixture.componentRef.setInput('state', {
+      apply: vi.fn(),
+      removals: () => [],
+      movedAwayText: () => '',
+      saves: () => [],
+    } as unknown as CombatState);
+    fixture.componentRef.setInput('options', {
+      options: {
+        attacks: [
+          {
+            attack: {
+              key: 'a1',
+              saveDc: 0,
+              attackBonus: 4,
+              namePt: 'Cimitarra',
+              damage: '1d6',
+              damageTypePt: 'cortante',
+              rangeFt: 5,
+              longRangeFt: 0,
+            },
+          },
+        ],
+      },
+      attackTargets: [
+        {
+          attackKey: 'a1',
+          targets: [
+            {
+              combatantId: 't1',
+              label: 'Toren',
+              rollMode: RollMode.ADVANTAGE,
+              modeWithoutMark: RollMode.NORMAL,
+              sources: [],
+            },
+          ],
+        },
+      ],
+      pendingDamages: [],
+    } as never);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const card = fixture.componentInstance as unknown as {
+      mode: { picked: { set(m: RollMode): void } };
+      rollApp(): Promise<void>;
+    };
+    return { fixture, card, rollAttack, el: fixture.nativeElement as HTMLElement };
+  }
+  const reminder = (el: HTMLElement) =>
+    el.querySelector('app-hidden-reminder .mr-notice--neutral:not([hidden])');
+
+  it('rolls the mode it has without the mark with no reason, then reminds under the result', async () => {
+    const { fixture, card, rollAttack, el } = await render(true);
+    expect(reminder(el)).toBeNull();
+    card.mode.picked.set(RollMode.NORMAL);
+    fixture.detectChanges();
+    expect(el.querySelector('.reason__field')).toBeNull();
+    await card.rollApp();
+    fixture.detectChanges();
+    expect(rollAttack.mock.calls[0][9]).toEqual({ mode: RollMode.NORMAL, reason: '' });
+    expect(reminder(el)).not.toBeNull();
+    expect(el.querySelector('app-npc-result app-hidden-reminder')).toBeNull();
+  });
+
+  it('reminds nothing of a creature that is not hidden', async () => {
+    const { fixture, card, el } = await render(false);
+    await card.rollApp();
+    fixture.detectChanges();
+    expect(reminder(el)).toBeNull();
+  });
+});

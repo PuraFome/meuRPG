@@ -641,3 +641,66 @@ describe('AttackSheet: the damage parts', () => {
     ]);
   });
 });
+
+describe('AttackSheet: a creature the master hid attacks (#1916)', () => {
+  const marked = target({
+    rollMode: RollMode.ADVANTAGE,
+    sources: [{ kind: 126, effect: RollMode.ADVANTAGE, textPt: 'Capitão Goblin não vê Toren' }],
+    modeWithoutMark: RollMode.NORMAL,
+  });
+  const sent = (s: ReturnType<typeof setup>) =>
+    (s.api.rollAttack as ReturnType<typeof vi.fn>).mock.calls[0][9];
+  const reminder = (s: ReturnType<typeof setup>) =>
+    s.el.querySelector('app-hidden-reminder .mr-notice--neutral:not([hidden])');
+  const hide = (s: ReturnType<typeof setup>) =>
+    s.state.apply(
+      encounter({
+        currentCombatantId: 't',
+        combatants: [{ ...toren, hidden: true }, cap],
+      } as never),
+    );
+
+  const roll = async (s: ReturnType<typeof setup>) => {
+    await (
+      s.fixture.componentInstance as unknown as { rollAttack(d: object): Promise<void> }
+    ).rollAttack({ inApp: true });
+    s.fixture.detectChanges();
+  };
+  /** A miss whose combat still has the attacker hidden. */
+  const missed = () =>
+    vi.fn().mockResolvedValue({
+      encounter: encounter({
+        currentCombatantId: 't',
+        combatants: [{ ...toren, hidden: true }, cap],
+      } as never),
+      roll: { outcome: AttackOutcome.MISS, sources: [], d20: { faces: [3], total: 8 } },
+      pending: undefined,
+    });
+
+  it("rolls at one tap on the master's Normal, with no reason", async () => {
+    const s = setup({ targets: [marked], master: true });
+    s.chooseTarget();
+    s.pick('Normal');
+    expect(s.el.querySelector('.reason__field')).toBeNull();
+    await roll(s);
+    expect(sent(s)).toMatchObject({ mode: RollMode.NORMAL, reason: '' });
+  });
+
+  it('reminds the master under the result, after a miss, while the attacker is hidden', async () => {
+    const s = setup({ targets: [target()], master: true, api: { rollAttack: missed() } });
+    hide(s);
+    s.chooseTarget();
+    expect(reminder(s)).toBeNull();
+    await roll(s);
+    expect(reminder(s)).not.toBeNull();
+    expect(s.el.querySelector('app-attack-result app-hidden-reminder')).toBeNull();
+  });
+
+  it('reminds nobody who is not the master', async () => {
+    const s = setup({ targets: [target()], api: { rollAttack: missed() } });
+    hide(s);
+    s.chooseTarget();
+    await roll(s);
+    expect(reminder(s)).toBeNull();
+  });
+});
