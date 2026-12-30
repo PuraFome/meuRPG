@@ -10,9 +10,36 @@ import (
 
 // The attack of a creature the master hid proposes advantage because of the mark (RN-10, RN-34). The attacked player,
 // another player and the table screen read the same whether the master rolled it as proposed or as if the creature were
-// seen: in the reaction's window of a hit, in the log before and after the creature is shown, and while a roll is held.
+// seen: in the reaction's window of a hit, in the log before and after the creature is shown, and while a roll is held,
+// in every read and in what their streams send.
 
 const hiddenWords = "que você escondeu"
+
+// markNeedles are the mark's own words. "Outra fonte" alone may be a player's to read: an unseen enemy beside their
+// shooter.
+var markNeedles = []string{hiddenWords, "HIDDEN_BY_MASTER", "modeWithoutMark", "Outra fonte: vantagem"}
+
+// alikeRead blanks what differs between two worlds by nature.
+func alikeRead(s string) string { return revisions.ReplaceAllString(normalizeRead(s), `"$1":0`) }
+
+// playersListen opens the streams of the two players and of the table screen; the returned function adds to the reads
+// what the players' streams sent since, and checks that the screen's carried no content.
+func (rt *rollsTable) playersListen(t *testing.T) func(map[string]string) map[string]string {
+	t.Helper()
+	w := rt.world
+	toren, pens := w.watchStream(rt.caio), w.watchStream(rt.ana)
+	tv := w.watchTV(w.master)
+	w.settle(toren, pens)
+	fromToren, fromPens := toren.count(), pens.count()
+	return func(out map[string]string) map[string]string {
+		t.Helper()
+		w.settle(toren, pens)
+		out[labelToren+" stream"] = alikeRead(strings.Join(eventsAfter(toren, fromToren), "\n"))
+		out[labelPens+" stream"] = alikeRead(strings.Join(eventsAfter(pens, fromPens), "\n"))
+		requireContentless(t, tv, markNeedles)
+		return out
+	}
+}
 
 // wantNothingOfTheMark compares the players' reads of the two worlds and looks in each for the mark's words.
 func wantNothingOfTheMark(t *testing.T, when string, proposed, seen map[string]string) {
@@ -21,7 +48,7 @@ func wantNothingOfTheMark(t *testing.T, when string, proposed, seen map[string]s
 		if proposed[what] != want {
 			t.Errorf("%s: %s = %s\nrolled as if seen = %s", when, what, proposed[what], want)
 		}
-		for _, needle := range []string{hiddenWords, "HIDDEN_BY_MASTER", "modeWithoutMark", "Outra fonte"} {
+		for _, needle := range markNeedles {
 			if strings.Contains(proposed[what], needle) {
 				t.Errorf("%s: %s holds %q", when, what, needle)
 			}
@@ -45,6 +72,7 @@ func hiddenHit(t *testing.T, faces []int32, mode playv1.RollMode) (waiting, roll
 	})
 	w, m := rt.world, rt.master
 	rt.toTurn("EscondidoA")
+	heard := rt.playersListen(t)
 	key := rt.optionsOf(m, "EscondidoA").GetAttackTargets()[0].GetAttackKey()
 	hit := rt.mustAttack(m, "EscondidoA", key, labelToren, faces, func(r *playv1.RollAttackRequest) { r.RollMode = mode })
 	// The positive control: the master reads the reason of the mark.
@@ -55,15 +83,21 @@ func hiddenHit(t *testing.T, faces []int32, mode playv1.RollMode) (waiting, roll
 	if len(e.GetReactionWindows()) != 1 || e.GetReactionWindows()[0].GetKind() != playv1.ReactionKind_REACTION_KIND_SHIELD {
 		t.Fatalf("windows = %v, want Toren's Shield", e.GetReactionWindows())
 	}
-	waiting = rt.playersRead(t, e.GetId())
-	must(rt.caio.combat.AnswerReaction(t.Context(), rq(&playv1.AnswerReactionRequest{
+	waiting = heard(rt.playersRead(t, e.GetId()))
+	answer := must(rt.caio.combat.AnswerReaction(t.Context(), rq(&playv1.AnswerReactionRequest{
 		CampaignId: w.campaign, EncounterId: e.GetId(), WindowId: e.GetReactionWindows()[0].GetId(), Answer: playv1.ReactionChoice_REACTION_CHOICE_PASS, IdempotencyKey: newKey(),
 	})))
-	rolled = rt.playersRead(t, e.GetId())
+	rolled = heard(rt.playersRead(t, e.GetId()))
+	rolled[labelToren+" answer"] = alikeRead(jsonOf(answer))
+	name := rt.combatantOf(m, "EscondidoA").GetLabel()
 	must(m.combat.SetCombatantHidden(t.Context(), rq(&playv1.SetCombatantHiddenRequest{
 		CampaignId: w.campaign, EncounterId: e.GetId(), CombatantId: rt.ids["EscondidoA"], IdempotencyKey: newKey(), Hidden: false,
 	})))
-	return waiting, rolled, rt.playersRead(t, e.GetId())
+	// The creature is shown: its name and its id are no secret from here on.
+	for _, needle := range []string{name, rt.ids["EscondidoA"]} {
+		w.secrets.allowNeedle(needle, rt.caio, rt.ana, w.tvReader())
+	}
+	return waiting, rolled, heard(rt.playersRead(t, e.GetId()))
 }
 
 func TestAHitOfAHiddenCreatureTellsNothingOfTheMark(t *testing.T) {
@@ -94,11 +128,12 @@ func heldHiddenRoll(t *testing.T, faces []int32, mode playv1.RollMode) map[strin
 	w, m := rt.world, rt.master
 	rt.toTurn(npc)
 	must(m.combat.MoveCombatant(t.Context(), rq(&playv1.MoveCombatantRequest{CampaignId: w.campaign, EncounterId: rt.encounter.GetId(), CombatantId: rt.ids[npc], IdempotencyKey: newKey(), Col: 4, Row: 4, Forced: true})))
+	heard := rt.playersListen(t)
 	held := rt.mustAttack(m, npc, dagger, labelToren, faces, func(r *playv1.RollAttackRequest) { r.RollMode = mode })
 	if held.GetLuckyOffer() == nil {
 		t.Fatalf("the roll = %v, want the Lucky question", held)
 	}
-	return rt.playersRead(t, rt.encounter.GetId())
+	return heard(rt.playersRead(t, rt.encounter.GetId()))
 }
 
 func TestAHeldRollOfAHiddenCreatureTellsNothingOfTheMark(t *testing.T) {

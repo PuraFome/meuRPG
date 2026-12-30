@@ -1,6 +1,7 @@
 package play
 
 import (
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -112,15 +113,33 @@ func TestAnAttackOfAHiddenCreatureProposesAdvantage(t *testing.T) {
 	}
 }
 
-// wantHiddenAtEachDistance checks that each distance of the bow has the mark's advantage.
+// wantHiddenAtEachDistance checks each distance of the goblin's bow. Beside Toren, who does not see it, the shot has no
+// disadvantage for him; past the normal range the range's own disadvantage cancels the mark.
 func wantHiddenAtEachDistance(t *testing.T, shot *playv1.TargetInReach) {
 	t.Helper()
-	if len(shot.GetAtDistance()) == 0 {
-		t.Fatal("the bow lists no distance")
+	long := playv1.AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_LONG_RANGE
+	want := map[playv1.AttackDistance]struct {
+		mode, without playv1.RollMode
+		kinds         []playv1.AdvantageSourceKind
+	}{
+		playv1.AttackDistance_ATTACK_DISTANCE_BESIDE:   {askAdv, askDisadv, []playv1.AdvantageSourceKind{hiddenKind}},
+		playv1.AttackDistance_ATTACK_DISTANCE_IN_REACH: {askAdv, askNormal, []playv1.AdvantageSourceKind{hiddenKind}},
+		playv1.AttackDistance_ATTACK_DISTANCE_LONG:     {askNormal, askDisadv, []playv1.AdvantageSourceKind{hiddenKind, long}},
+		playv1.AttackDistance_ATTACK_DISTANCE_BEYOND:   {askNormal, askDisadv, []playv1.AdvantageSourceKind{hiddenKind, long}},
+	}
+	if len(shot.GetAtDistance()) != len(want) {
+		t.Fatalf("the bow lists %v, want the %d distances", shot.GetAtDistance(), len(want))
 	}
 	for _, at := range shot.GetAtDistance() {
-		if at.GetRollMode() != askAdv || at.GetModeWithoutMark() == askNothing || len(at.GetSources()) != 1 || at.GetSources()[0].GetKind() != hiddenKind {
-			t.Errorf("at %v: %v, want advantage, one reason and the mode without the mark", at.GetDistance(), at)
+		var kinds []playv1.AdvantageSourceKind
+		for _, src := range at.GetSources() {
+			kinds = append(kinds, src.GetKind())
+		}
+		slices.Sort(kinds)
+		w := want[at.GetDistance()]
+		slices.Sort(w.kinds)
+		if at.GetRollMode() != w.mode || at.GetModeWithoutMark() != w.without || !slices.Equal(kinds, w.kinds) {
+			t.Errorf("at %v: %v, want %v, %v without the mark and the sources %v", at.GetDistance(), at, w.mode, w.without, w.kinds)
 		}
 	}
 }
@@ -245,7 +264,8 @@ func TestAHiddenShooterBesideAnEnemyInTheGame(t *testing.T) {
 	}
 }
 
-// A spell attack proposes the advantage too, and takes "Normal" with no reason.
+// A spell attack proposes the advantage too, and takes "Normal" with no reason: a levelled spell through CastSpell, a
+// cantrip through RollAttack.
 func TestASpellAttackOfAHiddenCreature(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct{ ask, want playv1.RollMode }{
@@ -255,17 +275,31 @@ func TestASpellAttackOfAHiddenCreature(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			c := newCave(t)
-			mage := c.enemy(t, "Mago", &charactersv1.FullSheet{
-				BaseScores: abilities(10, 14, 12, 16, 10), RaceKey: "race:human",
-				Classes: []*charactersv1.ClassLevel{{ClassKey: "class:wizard", Level: 3}}, CantripKeys: []string{fireBolt},
+			priest := c.enemy(t, "Clérigo", &charactersv1.FullSheet{
+				BaseScores: abilities(10, 14, 12, 10, 16), RaceKey: "race:human",
+				Classes: []*charactersv1.ClassLevel{{ClassKey: "class:cleric", Level: 3}}, PreparedSpellKeys: []string{guidingBolt},
 			})
-			e := c.ambush(t, c.enemyFight(t, mage), "Mago")
-			res := c.mustCast(t, c.master, e, "Mago", fireBolt, nil, c.at(t, "Toren"), func(r *playv1.CastSpellRequest) {
+			e := c.ambush(t, c.enemyFight(t, priest), "Clérigo")
+			res := c.mustCast(t, c.master, e, "Clérigo", guidingBolt, slotOfLevel(1), c.at(t, "Toren"), func(r *playv1.CastSpellRequest) {
 				spellRollInApp(r)
 				r.RollMode = tc.ask
 			})
 			target := res.GetCast().GetTargets()[0]
 			wantHiddenRoll(t, "cast", target.GetAttackMode(), askNothing, target.GetAttackSources(), tc.want, askNothing, 1)
+		})
+		t.Run("cantrip "+name, func(t *testing.T) {
+			t.Parallel()
+			c := newCave(t)
+			mage := c.enemy(t, "Mago", &charactersv1.FullSheet{
+				BaseScores: abilities(10, 14, 12, 16, 10), RaceKey: "race:human",
+				Classes: []*charactersv1.ClassLevel{{ClassKey: "class:wizard", Level: 3}}, CantripKeys: []string{fireBolt},
+			})
+			e := c.ambush(t, c.enemyFight(t, mage), "Mago")
+			roll := c.mustAttack(t, c.master, e, "Mago", fireBolt, "Toren", func(r *playv1.RollAttackRequest) {
+				inAppRoll(r)
+				r.RollMode = tc.ask
+			}).GetRoll()
+			wantHiddenRoll(t, "cantrip", roll.GetMode(), askNothing, roll.GetSources(), tc.want, askNothing, 1)
 		})
 	}
 }
