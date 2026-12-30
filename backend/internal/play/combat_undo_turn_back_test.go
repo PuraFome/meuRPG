@@ -3,6 +3,9 @@ package play
 import (
 	"testing"
 
+	"connectrpc.com/connect"
+
+	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
@@ -211,21 +214,45 @@ func TestUndoTurnEnd_TheExhaustionOfAFrenzyGoesBack(t *testing.T) {
 		})
 		t.Run("a creature's, "+name, func(t *testing.T) {
 			t.Parallel()
-			a, e := turnsFight(t)
-			a.passTo(t, e, "Goblin")
-			exhaust(t, a, e, "Goblin", level)
-			frenziedRow(t, a, e, "Goblin")
+			a, e := berserkerCreature(t)
+			exhaust(t, a, e, "Bruta", level)
+			rageAsCreature(t, a, e)
 			theEndGoesBack(t, a, e, newUndoWatch(t, a))
 			a.wantWritten(t, frenzyWritten)
 		})
 	}
 }
 
-// frenziedRow writes the state row of a frenzied rage on label, whose sheet has no class to rage with.
-func frenziedRow(t *testing.T, a *armed, e *playv1.Encounter, label string) {
+// berserkerCreature is a fight with an NPC whose full sheet is a Berserker's, on turn.
+func berserkerCreature(t *testing.T) (*armed, *playv1.Encounter) {
 	t.Helper()
-	a.execSQL(t, `INSERT INTO combatant_states (encounter_id, combatant_id, kind, source_id, started_round, amount, ends_round, created_at)
-		VALUES ($1, $2, $3, $2, 1, 2, 10, now())`, e.GetId(), a.id(t, label), stateRage)
+	a := newArmed(t)
+	res, err := a.master.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
+		CampaignId: a.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_BOSS, Name: "Bruta",
+		Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
+			BaseScores: abilities(16, 14, 14, 10, 8), RaceKey: "race:human",
+			Classes: []*charactersv1.ClassLevel{classLevel("class:barbarian", 3, "subclass:berserker")}, WeaponKeys: []string{battleaxe},
+		}}},
+	}))
+	if err != nil {
+		t.Fatalf("CreateCharacter() error = %v", err)
+	}
+	e := a.start(t, plan{
+		npcs: []*playv1.Participant{{CharacterId: res.Msg.GetCharacter().GetId()}}, npcRolls: []int{1},
+		players: map[string]int32{"Toren": 20, "Pensantus": 15, "Brisa": 10}, reveal: []string{"Bruta"},
+		at: map[string][2]int32{"Toren": {3, 3}, "Bruta": {4, 3}, "Pensantus": {8, 3}, "Brisa": {3, 4}},
+	})
+	return a, a.passTo(t, e, "Bruta")
+}
+
+// rageAsCreature has the master take Fúria, in a frenzy, for the creature.
+func rageAsCreature(t *testing.T, a *armed, e *playv1.Encounter) {
+	t.Helper()
+	if _, err := a.master.combat.TakeAction(t.Context(), connect.NewRequest(&playv1.TakeActionRequest{
+		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Bruta"), ActionKey: "feature:rage", IdempotencyKey: newKey(), Frenzy: true,
+	})); err != nil {
+		t.Fatalf("TakeAction(feature:rage) error = %v", err)
+	}
 }
 
 func exhaust(t *testing.T, a *armed, e *playv1.Encounter, label string, level int32) {
