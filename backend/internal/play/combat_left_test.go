@@ -119,6 +119,19 @@ func TestLeftCharactersGoWithTheReturnAndCountOnce(t *testing.T) {
 	a.wantLeft(t, a.caio, "after the end, its player")
 }
 
+// Two characters gone: the master reads both in the order of their last leaves, each player only their own.
+func TestLeftCharactersOfTwoWhoLeft(t *testing.T) {
+	t.Parallel()
+	a := newArmed(t)
+	e := a.mustRemove(t, a.closeFight(t), "Toren")
+	e = a.mustRemove(t, e, "Pensantus")
+	a.wantLeft(t, a.master, "both gone", []string{"Toren"}, []string{"Pensantus"})
+	e = a.mustRemove(t, a.mustJoinLate(t, e, a.toren), "Toren")
+	a.wantLeft(t, a.master, "Toren gone last", []string{"Pensantus"}, []string{"Toren"})
+	a.wantLeft(t, a.caio, "Toren's player", []string{"Toren"})
+	a.wantLeft(t, a.ana, "Pensantus's player", []string{"Pensantus"})
+}
+
 // Neither a removed NPC (hidden or not) nor a creature the player dismissed is a leaver.
 func TestLeftCharactersHoldOnlyPlayersCharacters(t *testing.T) {
 	t.Parallel()

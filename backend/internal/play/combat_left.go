@@ -9,9 +9,9 @@ import (
 )
 
 // leftCharactersOf is Encounter.left_characters (#1662): each character once, in the order of the last leaves. The master
-// gets all, a player only their own (RN-10). Read while the fight runs and, by the master, once it ended (who gets XP).
+// gets all, a player only their own, the table screen (no user) none (RN-10). Read while the fight runs and, by the master, once it ended (who gets XP).
 func (s *Service) leftCharactersOf(ctx context.Context, d *encounterData, v combatViewer) ([]*playv1.LeftCharacter, error) {
-	if d.enc.Status != statusActive && (d.enc.Status != statusEnded || !v.master) {
+	if !v.master && (v.userID == "" || d.enc.Status != statusActive) || d.enc.Status != statusActive && d.enc.Status != statusEnded {
 		return nil, nil
 	}
 	rows, err := s.queries.ListCombatantRemovals(ctx, &d.enc.ID)

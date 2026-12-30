@@ -13,8 +13,8 @@ func (w *lateJoinWorld) tableScreen(t *testing.T) string {
 	return plain(t, must(w.master.screen.GetTableScreen(t.Context(), rq(&playv1.GetTableScreenRequest{CampaignId: w.campaign}))))
 }
 
-// Who left is the master's and that player's alone (#1662, RN-10): another player and the table screen learn nothing of
-// Encounter.left_characters.
+// Who left is the master's and that player's alone (#1662, RN-10): another player learns nothing of
+// Encounter.left_characters. The table screen's message (TvCombat) has no field for it.
 func TestLeftCharactersTellNoOtherPlayer(t *testing.T) {
 	t.Parallel()
 	w := newLateJoinWorld(t, false)
@@ -26,9 +26,6 @@ func TestLeftCharactersTellNoOtherPlayer(t *testing.T) {
 		if got := w.encounterOf(c.p).GetLeftCharacters(); len(got) != c.want {
 			t.Errorf("%s reads left_characters %v, want %d", who, got, c.want)
 		}
-	}
-	if screen := w.tableScreen(t); strings.Contains(screen, w.brisa) {
-		t.Errorf("the table screen reads the character that left: %s", screen)
 	}
 }
 
