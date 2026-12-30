@@ -28,20 +28,18 @@ func anotherHeldRollGoesStale(t *testing.T) {
 	theEndGoesBack(t, a, e, newUndoWatch(t, a))
 }
 
-// The ogre has an offer on Pensantus, who shares its turn and still acts, and falls in a wall of fire as its own part ends.
+// The ogre has an offer on Toren, who shares its turn and still acts, and falls beside a flaming sphere as its own part ends.
 func TestUndoTurnEnd_TheOfferOfWhoFellWaitsAgain(t *testing.T) {
 	t.Parallel()
-	c := wallCave(t)
+	c := sphereCave(t)
 	e := c.start(t, plan{
-		npcs: []*playv1.Participant{{CharacterId: c.ogre.GetId()}}, npcRolls: []int{20}, // Pensantus has 20 too, with his bonus
-		players: map[string]int32{"Pensantus": 18, "Toren": 10, "Brisa": 5}, reveal: []string{"Ogro"},
-		at: map[string][2]int32{"Toren": {5, 7}, "Pensantus": {12, 7}, "Brisa": {3, 7}, "Ogro": {16, 7}},
+		npcs: []*playv1.Participant{{CharacterId: c.ogre.GetId()}}, npcRolls: []int{19}, // Toren has 19 too, with his bonus
+		players: map[string]int32{"Toren": 18, "Pensantus": 10, "Brisa": 5}, reveal: []string{"Ogro"},
+		at: map[string][2]int32{"Toren": {5, 7}, "Pensantus": {9, 7}, "Brisa": {3, 7}, "Ogro": {16, 7}},
 	})
-	if _, err := c.castWall(t, 4, northWall(playv1.WallSide_WALL_SIDE_LEFT)); err != nil {
-		t.Fatalf("CastSpell() error = %v", err)
-	}
-	c.execSQL(t, `UPDATE combatants SET hp_current = 1, grid_col = 7, grid_row = 7 WHERE id = $1`, c.id(t, "Ogro"))
-	if _, err := c.offer(t, c.master, e, "Pensantus", "Ogro"); err != nil {
+	c.mustCastArea(t, c.caio, "Toren", flamingSphereKey, slotOfLevel(2), at(13, 7), nil)
+	c.execSQL(t, `UPDATE combatants SET hp_current = 1, grid_col = 14, grid_row = 7 WHERE id = $1`, c.id(t, "Ogro"))
+	if _, err := c.offer(t, c.master, e, "Toren", "Ogro"); err != nil {
 		t.Fatalf("OfferOpportunity() error = %v", err)
 	}
 	newUndoWatch(t, c.armed).run(t, "the end of the ogre's part", nil, func() {
