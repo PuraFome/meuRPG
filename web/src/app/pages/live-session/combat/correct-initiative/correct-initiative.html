@@ -1,0 +1,59 @@
+<div class="fix" [class.fix--sheet]="inSheet">
+  @if (inSheet) {
+    <span class="fix__handle" aria-hidden="true"></span>
+  }
+  <div class="fix__head">
+    <h2 class="fix__title" id="correct-initiative-title" tabindex="-1">{{ title() }}</h2>
+    <span class="fix__sub">{{ sub() }}</span>
+  </div>
+
+  <div class="fix__scroll">
+    <app-vitals-stepper
+      layout="wide"
+      label="Total da iniciativa · o d20 com o bônus"
+      fieldLabel="Total da iniciativa · o d20 com o bônus"
+      [min]="min"
+      [max]="max"
+      [steps]="[5, 1]"
+      [stepLabel]="stepLabel"
+      [(value)]="total"
+    />
+
+    <div class="fix__line" role="status" id="correct-initiative-line">
+      @if (line(); as said) {
+        <div class="mr-notice mr-notice--neutral fix__says">
+          <mat-icon aria-hidden="true">{{ said.icon }}</mat-icon>
+          <p>
+            @if (said.when) {
+              <strong>{{ said.when }}</strong>
+            }
+            {{ said.where }}
+          </p>
+        </div>
+      }
+    </div>
+
+    @if (error()) {
+      <div class="mr-notice mr-notice--danger fix__error" role="alert">
+        <mat-icon aria-hidden="true">error</mat-icon>
+        <p>{{ error() }}</p>
+      </div>
+    }
+  </div>
+
+  <div class="fix__buttons">
+    <button
+      matButton="filled"
+      type="button"
+      class="fix__save"
+      [class.mr-button--off]="off()"
+      [disabled]="off() || busy()"
+      disabledInteractive
+      aria-describedby="correct-initiative-line"
+      (click)="save()"
+    >
+      {{ label() }}
+    </button>
+    <button matButton type="button" (click)="close()">Cancelar</button>
+  </div>
+</div>

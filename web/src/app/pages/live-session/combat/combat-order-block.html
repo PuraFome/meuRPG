@@ -20,6 +20,7 @@
   (foldedChange)="layout().orderFolded.set($event)"
   (coverEdit)="r.coverRequest.set({ id: $event, n: (r.coverRequest()?.n ?? 0) + 1 })"
   (takeBackCorrection)="r.initiative.takeBack($event)"
+  (correctInitiative)="r.sheets.actions.correctInitiative($event)"
   (adjust)="r.adjustFor($event)"
   (adjustNpc)="r.sheets.actions.adjustNpc($event)"
   (conditions)="r.sheets.actions.conditions($event)"

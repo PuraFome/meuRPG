@@ -1,0 +1,83 @@
+:host {
+  display: block;
+}
+
+.fix {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-height: calc(92dvh - 48px);
+  padding: var(--mr-space-5) var(--mr-space-6) var(--mr-space-4);
+
+  &--sheet {
+    max-height: calc(100dvh - 40px);
+    padding: var(--mr-space-2) 2px;
+  }
+}
+
+.fix__handle {
+  align-self: center;
+  width: 36px;
+  height: 4px;
+  margin-bottom: var(--mr-space-3);
+  border-radius: var(--mr-radius-pill);
+  background: var(--mr-control-line);
+}
+
+.fix__head {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--mr-rule);
+}
+
+.fix__title {
+  margin: 0;
+  font-family: var(--mr-font-display);
+  font-weight: 800;
+  font-size: var(--mr-font-26);
+  line-height: 30px;
+  overflow-wrap: anywhere;
+}
+
+.fix__sub {
+  font-size: var(--mr-font-14);
+  color: var(--mr-ink-muted);
+}
+
+// The middle scrolls when the screen is short; the title and the buttons stay.
+.fix__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-top: 14px;
+  overflow-y: auto;
+}
+
+.fix__line:not(:empty) {
+  margin-top: 14px;
+}
+
+.mr-notice {
+  gap: 10px;
+  padding: 10px 14px;
+}
+
+.fix__says {
+  background: var(--mr-ground);
+}
+
+.fix__error {
+  margin-top: 14px;
+}
+
+.fix__buttons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mr-space-2);
+  margin-top: 14px;
+
+  @media (min-width: 768px) {
+    flex-direction: row-reverse;
+    justify-content: flex-start;
+  }
+}
