@@ -185,12 +185,18 @@ export class CombatXp {
     return this.postponed() ? 'later' : 'open';
   });
 
-  /** The party of the combat, with what each one is: who can receive. */
-  private readonly people = computed(() =>
-    this.encounter()
-      .combatants.filter(isPlayer)
-      .map((c) => ({ c, row: this.store.rows().find((r) => r.id === c.characterId) ?? null })),
-  );
+  /** The party of the combat, with what each one is: who can receive. Who left before it ended fought too (#1662). */
+  private readonly people = computed(() => {
+    const left = this.encounter().leftCharacters.map(({ characterId, label }) => ({
+      characterId,
+      label,
+      state: CombatantState.UNSPECIFIED,
+    }));
+    return [...this.encounter().combatants.filter(isPlayer), ...left].map((c) => ({
+      c,
+      row: this.store.rows().find((r) => r.id === c.characterId) ?? null,
+    }));
+  });
   protected readonly checked = computed(
     () =>
       this.checkedIds() ??

@@ -140,6 +140,7 @@ describe("OrderList, a player's character leaves the fight (#1662)", () => {
     const s = setup({ status: EncounterStatus.SETUP });
     s.el.querySelector<HTMLButtonElement>('[data-more="toren"]')!.click();
     s.fixture.detectChanges();
-    expect(items().map(textOf).join(' ')).not.toContain('Remover do combate');
+    const offered = items().filter((i) => !i.hidden);
+    expect(offered.map(textOf).join(' ')).not.toContain('Remover do combate');
   });
 });

@@ -612,11 +612,13 @@ describe('OrderList under Escudo Arcano and Ajuda (PM-03a)', () => {
       fixture.detectChanges();
       return Array.from(document.querySelectorAll('.mat-mdc-menu-item'));
     };
+    // What does not apply to the row is in the menu, hidden.
     const player = menuOf('Sálvia');
     expect(player.map((i) => flat(i))).toEqual([
       'favorite_borderEncerrar Ajuda em Sálvia',
       'editMudar condições',
       'shieldMarcar cobertura',
+      'closeRemover do combate',
     ]);
     expect(player.every((i) => i.querySelector(':scope > .mat-icon') !== null)).toBe(true);
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));

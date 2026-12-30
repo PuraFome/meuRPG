@@ -260,7 +260,17 @@
               (confirm)="confirmEndAid(c.id)"
             />
           }
-          @if (removing() === c.id) {
+          @if (removing() === c.id && leaving(); as q) {
+            <app-lose-question
+              class="row__confirm"
+              [question]="q.question"
+              [text]="q.text"
+              [more]="q"
+              answer="Remover"
+              (cancel)="removing.set(null)"
+              (confirm)="confirmRemove(c.id)"
+            />
+          } @else if (removing() === c.id) {
             <div class="row__confirm" role="alertdialog" [attr.aria-label]="'Remover ' + c.label">
               <p>Remover {{ c.label }} do combate?</p>
               <button matButton="outlined" type="button" #back (click)="removing.set(null)">Voltar</button>
@@ -375,10 +385,11 @@
                     <button mat-menu-item type="button" (click)="side.emit({ id: c.id, side: c.side === Party ? Enemy : Party })">
                       <mat-icon aria-hidden="true">{{ c.side === Party ? 'undo' : 'handshake' }}</mat-icon>{{ c.side === Party ? 'Voltar a ser inimigo' : 'Marcar como aliado' }}
                     </button>
-                    <button mat-menu-item type="button" (click)="ask(c.id)">
-                      <mat-icon aria-hidden="true">close</mat-icon>Remover do combate
-                    </button>
                   }
+                  <!-- Hidden and skipped by the arrow keys where it does not apply: a creature, or a character before the fight runs. -->
+                  <button mat-menu-item type="button" [hidden]="!removable(c)" [disabled]="!removable(c)" (click)="ask(c.id)">
+                    <mat-icon aria-hidden="true">close</mat-icon>Remover do combate
+                  </button>
                 </mat-menu>
               }
             </span>

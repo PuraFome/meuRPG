@@ -6,6 +6,8 @@ import {
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { LogLine } from './combat-log-types';
 import { theMany } from './initiative-fix';
+import { listNames } from './conditions';
+import { creatureParts } from './left-words';
 
 /** "… teve a iniciativa corrigida pelo mestre, de 9 para 19, a partir da rodada 3". A line that takes the correction back
  * has in `from` the total that stays. */
@@ -36,6 +38,14 @@ export const INITIATIVE_LINES: readonly (readonly [
   [
     CombatLogKind.COMBATANT_JOINED,
     ({ base }) => ({ ...base, icon: 'person_add', text: ' entrou no combate' }),
+  ],
+  // A character left it, with its creatures (#1662): the same readers.
+  [
+    CombatLogKind.COMBATANT_LEFT,
+    ({ e, base }) => {
+      const along = e.leftWith.length > 0 ? `, com ${listNames(creatureParts(e.leftWith))}` : '';
+      return { ...base, icon: 'person_remove', text: ` saiu do combate${along}` };
+    },
   ],
   [
     CombatLogKind.INITIATIVE_CORRECTED,

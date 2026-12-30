@@ -25,6 +25,7 @@ export type CombatOrderBlockReads = Pick<
   | 'initiative'
   | 'laptop'
   | 'loseConcentration'
+  | 'options'
   | 'remove'
   | 'reveal'
   | 'setConcentrationNameSeen'

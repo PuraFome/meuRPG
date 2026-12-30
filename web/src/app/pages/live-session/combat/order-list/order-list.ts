@@ -26,6 +26,7 @@ import {
   CoverSource,
   type Encounter,
   EncounterStatus,
+  type PendingDamage,
   SunlightTrait,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import {
@@ -53,6 +54,7 @@ import { withCommanded } from '../../../../core/combat/commanded';
 import type { HeldQuestions } from '../../../../core/held-rolls/held-questions';
 import { dismissText, heldBy, heldSuffix, loseQuestion, loseText } from './lose-words';
 import { InitiativeFocus } from './initiative-focus';
+import { canRemove, leaveQuestion } from './remove-words';
 import { RowHeld, RowInitiative, RowWaiting, lacksInitiative } from './row-initiative';
 import { conditionTags } from '../../../../core/combat/conditions';
 import { holdsReadied } from '../../../../core/combat/ready-card';
@@ -141,6 +143,8 @@ export class OrderList {
   /** The time each form has left by character ("52 min restantes"): only what the viewer may read is in it. */
   readonly formTimes = input<ReadonlyMap<string, string>>(new Map());
   readonly busy = input(false);
+  /** The damages of the fight that still wait, as the master's options list them. */
+  readonly pendingDamages = input<readonly PendingDamage[]>([]);
   /** The master's eye on a concentration's name. */
   readonly nameSeen = input<SendNameSeen>(() => Promise.resolve());
 
@@ -478,6 +482,12 @@ export class OrderList {
   protected canAdjustNpc(c: Combatant): boolean {
     return !isPlayer(c) && c.hitPointsMax !== undefined;
   }
+
+  protected readonly removable = (c: Combatant) => canRemove(this.encounter(), c);
+  /** The question of a player's character; `null` leaves the NPC's bare one. */
+  protected readonly leaving = computed(() =>
+    leaveQuestion(this.encounter(), this.removing(), this.pendingDamages()),
+  );
 
   protected ask(id: string): void {
     this.removing.set(id);
