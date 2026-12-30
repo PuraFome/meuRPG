@@ -40,11 +40,11 @@ func HideWhatItIs(hide func(combat.Source) bool, plain []combat.Source) func(com
 	}
 }
 
-// ByMark renames the unseen attacker of a roll after the master's mark, unless the roll without the mark has it too: then
-// something else keeps the attacker unseen.
-func ByMark(sources, without []combat.Source) []combat.Source {
+// ByMark renames the unseen attacker of a roll after the master's mark, when the attacker is marked and the roll without
+// the mark does not have it too: then something else keeps the attacker unseen.
+func ByMark(sources, without []combat.Source, marked bool) []combat.Source {
 	unseen := func(s combat.Source) bool { return s.Kind == combat.SourceUnseenAttacker }
-	if slices.ContainsFunc(without, unseen) {
+	if !marked || slices.ContainsFunc(without, unseen) {
 		return sources
 	}
 	for i := range sources {

@@ -7977,7 +7977,8 @@ export type AttackRoll = Message<"meurpg.play.v1.AttackRoll"> & {
 
   /**
    * The mode the roll had and the mode the server suggested; they differ when the
-   * caller changed it (then `mode_reason` says why). Only the master and the
+   * caller changed it (then `mode_reason` says why, empty for the change that
+   * needs none, TargetInReach.mode_without_mark). Only the master and the
    * attacker's player: a player never learns how an NPC rolled (RN-20).
    *
    * @generated from field: meurpg.play.v1.RollMode mode = 11;

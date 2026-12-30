@@ -241,14 +241,6 @@ func (m modeResult) add(src combat.Source) modeResult {
 	return m
 }
 
-// byMark names the unseen attacker after the master's mark, when the mark alone keeps it unseen.
-func (m modeResult) byMark(sources []combat.Source) []combat.Source {
-	if !m.marked {
-		return sources
-	}
-	return advantage.ByMark(sources, m.unmarked)
-}
-
 // attackMode works out the mode of an attack roll. v is the viewer who reads the
 // sources: facts it does not see count in the mode, left out or "Outra fonte".
 func (f modeFacts) attackMode(attacker, target playdb.Combatant, attackerTraits link.Traits, shape attackShape, ownTurn bool, v combatViewer, names func(string) string) modeResult {
@@ -261,13 +253,13 @@ func (f modeFacts) attackMode(attacker, target playdb.Combatant, attackerTraits 
 		out.unmarked = combat.AttackMode(g.scene(attacker, target, attackerTraits, shape, ownTurn, nil)).Sources
 	}
 	seen := f.scene(attacker, target, attackerTraits, shape, ownTurn, &v)
-	known := out.byMark(combat.AttackMode(seen).Sources)
-	out.Sources = out.byMark(out.Sources)
+	known := advantage.ByMark(combat.AttackMode(seen).Sources, out.unmarked, out.marked)
+	out.Sources = advantage.ByMark(out.Sources, out.unmarked, out.marked)
 	// As the viewer would expect it, with nobody's senses and no creature's type known.
 	f.seen, f.unread = expectedSight(f.seen, attacker, target), true
 	untyped := attackerTraits
 	untyped.CreatureType = ""
-	expected := out.byMark(combat.AttackMode(f.scene(attacker, target, untyped, shape, ownTurn, &v)).Sources)
+	expected := advantage.ByMark(combat.AttackMode(f.scene(attacker, target, untyped, shape, ownTurn, &v)).Sources, out.unmarked, out.marked)
 	// The viewer reads their own side's facts and the public ones; the critical hit
 	// of a paralyzed or unconscious target is a condition they see on a target they
 	// picked.

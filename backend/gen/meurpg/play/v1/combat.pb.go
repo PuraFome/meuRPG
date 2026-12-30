@@ -17248,7 +17248,8 @@ type AttackRoll struct {
 	// window is answered.
 	HeldForReaction bool `protobuf:"varint,10,opt,name=held_for_reaction,json=heldForReaction,proto3" json:"held_for_reaction,omitempty"`
 	// The mode the roll had and the mode the server suggested; they differ when the
-	// caller changed it (then `mode_reason` says why). Only the master and the
+	// caller changed it (then `mode_reason` says why, empty for the change that
+	// needs none, TargetInReach.mode_without_mark). Only the master and the
 	// attacker's player: a player never learns how an NPC rolled (RN-20).
 	Mode          RollMode `protobuf:"varint,11,opt,name=mode,proto3,enum=meurpg.play.v1.RollMode" json:"mode,omitempty"`
 	SuggestedMode RollMode `protobuf:"varint,12,opt,name=suggested_mode,json=suggestedMode,proto3,enum=meurpg.play.v1.RollMode" json:"suggested_mode,omitempty"`
