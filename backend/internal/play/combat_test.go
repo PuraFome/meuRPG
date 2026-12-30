@@ -909,6 +909,10 @@ func TestMR013_CombatAuthorizationMatrix(t *testing.T) {
 			_, err := u.combat.SetInitiativeOrder(ctx, connect.NewRequest(&playv1.SetInitiativeOrderRequest{CampaignId: campaign, EncounterId: enc, IdempotencyKey: newKey(), CombatantIds: []string{pens, tor}}))
 			return err
 		},
+		"CorrectInitiative": func(u *user, ctx context.Context) error {
+			_, err := u.combat.CorrectInitiative(ctx, connect.NewRequest(&playv1.CorrectInitiativeRequest{CampaignId: campaign, EncounterId: enc, CombatantId: pens, IdempotencyKey: newKey()}))
+			return err
+		},
 		"BeginCombat": func(u *user, ctx context.Context) error {
 			_, err := u.combat.BeginCombat(ctx, connect.NewRequest(&playv1.BeginCombatRequest{CampaignId: campaign, EncounterId: enc, IdempotencyKey: newKey()}))
 			return err
@@ -1049,7 +1053,7 @@ func TestMR013_CombatAuthorizationMatrix(t *testing.T) {
 	}
 
 	masterOnly := map[string]bool{
-		"StartEncounter": true, "GetStartRoster": true, "SetInitiativeOrder": true, "BeginCombat": true, "SetCombatantHidden": true,
+		"StartEncounter": true, "GetStartRoster": true, "SetInitiativeOrder": true, "CorrectInitiative": true, "BeginCombat": true, "SetCombatantHidden": true,
 		"AddCombatants": true, "AddMonsters": true, "RemoveCombatant": true, "EndEncounter": true, "SetCombatantSide": true, "SetCombatantMount": true, "SetCombatantCover": true, "SetMonsterReactionMode": true, "SetSunlight": true,
 		"SetConcentrationNameSeen": true, "SetSpellZoneMembers": true,
 		"OfferOpportunity": true, "WithdrawOpportunity": true, "EndCombatEffect": true, "EndSpellZone": true, "UseCreatureAction": true, "SpendLegendaryAction": true,
