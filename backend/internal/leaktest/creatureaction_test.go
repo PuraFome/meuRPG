@@ -239,6 +239,14 @@ func (w *world) hitToren(who *playv1.Combatant, attackKey string) string {
 	return w.hitTorenFor(who, attackKey, playv1.HitRiderKind_HIT_RIDER_KIND_CREATURE).GetId()
 }
 
+// typedBy is the d20 the master types for the creature's attack on a character: two when it is hidden (advantage, RN-34).
+func typedBy(who *playv1.Combatant, face int32) []int32 {
+	if who.GetHidden() {
+		return []int32{face, face}
+	}
+	return []int32{face}
+}
+
 // hitTorenFor makes the creature hit Toren (a natural 20 typed by the master), rolls and applies the damage, and
 // returns what the hit offered of the kind.
 func (w *world) hitTorenFor(who *playv1.Combatant, attackKey string, kind playv1.HitRiderKind) *playv1.HitRiderOffer {
@@ -250,7 +258,7 @@ func (w *world) hitTorenFor(who *playv1.Combatant, attackKey string, kind playv1
 	})))
 	hit := must(w.master.combat.RollAttack(ctx, rq(&playv1.RollAttackRequest{
 		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), AttackerId: who.GetId(), AttackKey: attackKey, TargetId: w.combatant(w.toren).GetId(),
-		IdempotencyKey: newKey(), Roll: &playv1.RollAttackRequest_D20Face{D20Face: 20},
+		IdempotencyKey: newKey(), D20Faces: typedBy(who, 20),
 	})))
 	if hit.GetPendingDamage().GetId() == "" {
 		w.t.Fatal("the attack left no damage to roll")
