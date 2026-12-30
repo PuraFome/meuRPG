@@ -67,3 +67,36 @@ func TestUndoTurnEnd_AWaitingRollOfTheSaveItAskedGoesWithTheEnd(t *testing.T) {
 	a.mustEndTurnRaw(t, e)
 	a.wantWritten(t, `SELECT count(*) FROM reaction_windows WHERE status = 'open' AND kind = 'effect_save'`)
 }
+
+// A dropped roll restarts the wait of its roller's readied question and pending offer; the undo of the end gives both the
+// times they had.
+func TestUndoTurnEnd_TheWaitsADroppedRollRestartedGetTheirTimesBack(t *testing.T) {
+	t.Parallel()
+	f := newHalflingFavorFight(t)
+	turnQuestions[0].ask(t, f)
+	// Quiet: the readied question does not hold the turn's end.
+	f.execSQL(t, `WITH r AS (INSERT INTO readied_actions (encounter_id, combatant_id, round, trigger_text, kind, action_key, created_at)
+		VALUES ($1, $2, 1, 'Quando o goblin se mexer', 'other', 'standard:dodge', '2020-01-02 03:04:05+00') RETURNING id)
+		INSERT INTO reaction_windows (encounter_id, group_id, kind, reactor_id, trigger, created_at)
+		SELECT $1, gen_random_uuid(), 'readied', $2, jsonb_build_object('quiet', true, 'readied', r.id), '2020-01-02 03:04:05+00' FROM r`, f.e.GetId(), f.id(t, "Toren"))
+	f.execSQL(t, `INSERT INTO opportunity_offers (encounter_id, move_id, mover_id, reactor_id, left_col, left_row, created_at, answered_at)
+		VALUES ($1, gen_random_uuid(), $2, $3, 4, 3, '2020-01-02 03:04:05+00', '2020-01-02 03:04:06+00')`, f.e.GetId(), f.id(t, "Goblin"), f.id(t, "Toren"))
+	const (
+		window = `SELECT count(*) FROM reaction_windows WHERE kind = 'readied' AND status = 'open' AND created_at `
+		offer  = `SELECT count(*) FROM opportunity_offers WHERE state = 'pending' AND answered_at `
+	)
+
+	if err := f.endTurnOfToren(t, f.master, newKey()); err != nil {
+		t.Fatalf("the master's EndTurn() error = %v", err)
+	}
+	f.wantWritten(t, window+`<> '2020-01-02 03:04:05+00'`)
+	f.wantWritten(t, offer+`<> '2020-01-02 03:04:06+00'`)
+	if err := f.undo(t, f.master, f.e, f.log(t, f.master, f.e).GetUndoableEventId()); err != nil {
+		t.Fatalf("UndoLastAction(the end) error = %v", err)
+	}
+	for _, query := range []string{window + `= '2020-01-02 03:04:05+00'`, offer + `= '2020-01-02 03:04:06+00'`} {
+		if n := f.countOf(t, query); n != 1 {
+			t.Errorf("%s = %d, want 1", query, n)
+		}
+	}
+}
