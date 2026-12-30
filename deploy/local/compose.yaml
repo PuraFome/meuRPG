@@ -15,7 +15,7 @@ name: meurpg-local
 services:
   cockroach:
     # Pinned by tag AND by digest (multi-arch manifest list), so the exact
-    # image content is reproducible regardless of what "v26.4.2" points to
+    # image content is reproducible regardless of what "v26.4.3" points to
     # later. v26.4 is a CockroachDB "Regular" release line
     # (production-recommended; it gets LTS patch releases later), and it is
     # the line production runs. The "Innovation" lines (the .1 and .3
