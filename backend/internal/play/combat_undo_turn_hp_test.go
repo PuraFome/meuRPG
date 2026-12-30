@@ -71,6 +71,24 @@ func TestUndoTurnEnd_HitPointsTheEndLeftAloneStay(t *testing.T) {
 	}
 }
 
+func TestUndoTurnEnd_ACreaturesHealAfterTheEndStays(t *testing.T) {
+	t.Parallel()
+	a, e := turnsFight(t)
+	e = a.passTo(t, e, "Goblin")
+	frenziedRow(t, a, e, "Goblin")
+	const hp = `UPDATE combatants SET hp_current = $2 WHERE id = $1`
+	a.execSQL(t, hp, a.id(t, "Goblin"), 2)
+	a.mustEndTurnRaw(t, e)
+	a.wantWritten(t, frenzyWritten)
+	a.execSQL(t, hp, a.id(t, "Goblin"), 5) // healed
+	if err := a.undo(t, a.master, e, a.log(t, a.master, e).GetUndoableEventId()); err != nil {
+		t.Fatalf("UndoLastAction(the end) error = %v", err)
+	}
+	if got, _, _ := a.hp(t, "Goblin"); got != 5 {
+		t.Errorf("hit points = %d, want the heal to stay: 5", got)
+	}
+}
+
 func TestUndoTurnEnd_IsRefusedWhenHitPointsChangedSinceTheEnd(t *testing.T) {
 	t.Parallel()
 	for name, run := range map[string]func(t *testing.T){

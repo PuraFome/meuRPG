@@ -214,13 +214,18 @@ func TestUndoTurnEnd_TheExhaustionOfAFrenzyGoesBack(t *testing.T) {
 			a, e := turnsFight(t)
 			a.passTo(t, e, "Goblin")
 			exhaust(t, a, e, "Goblin", level)
-			// No RPC makes a creature rage: the state row is written as a frenzied rage's.
-			a.execSQL(t, `INSERT INTO combatant_states (encounter_id, combatant_id, kind, source_id, started_round, amount, ends_round, created_at)
-				VALUES ($1, $2, $3, $2, 1, 2, 10, now())`, e.GetId(), a.id(t, "Goblin"), stateRage)
+			frenziedRow(t, a, e, "Goblin")
 			theEndGoesBack(t, a, e, newUndoWatch(t, a))
 			a.wantWritten(t, frenzyWritten)
 		})
 	}
+}
+
+// frenziedRow writes the state row of a frenzied rage on label, whose sheet has no class to rage with.
+func frenziedRow(t *testing.T, a *armed, e *playv1.Encounter, label string) {
+	t.Helper()
+	a.execSQL(t, `INSERT INTO combatant_states (encounter_id, combatant_id, kind, source_id, started_round, amount, ends_round, created_at)
+		VALUES ($1, $2, $3, $2, 1, 2, 10, now())`, e.GetId(), a.id(t, label), stateRage)
 }
 
 func exhaust(t *testing.T, a *armed, e *playv1.Encounter, label string, level int32) {
