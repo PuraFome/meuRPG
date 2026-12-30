@@ -238,6 +238,10 @@ describe('CombatXp (E7-06)', () => {
     await ready(fixture);
     expect(boxes(el).map((b) => b.checked)).toEqual([true, true, true]);
     expect(text(el)).toContain('Toren');
+    award.mockReturnValue(new Promise(() => undefined));
+    give(el).click();
+    await ready(fixture);
+    expect(award.mock.calls[0][3]).toEqual(['cp', 'cb', 'ct']);
   });
 
   it('shows the division live, written out, and moves it when someone is unchecked', async () => {

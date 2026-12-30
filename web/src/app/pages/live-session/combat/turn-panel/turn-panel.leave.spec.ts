@@ -49,9 +49,20 @@ describe('TurnPanel, for the player whose character left the fight (#1662)', () 
     expect(textOf(el.querySelector('.turn__kicker'))).toBe('Combate · Rodada 2 · Vez do mestre');
   });
 
-  it('says nothing of it once the character is back', () => {
+  const left = (characterId: string, label: string) =>
+    create(LeftCharacterSchema, { characterId, label, creatures: [] });
+
+  it('shows the latest one of theirs that left', () => {
+    const el = card([], { leftCharacters: [left('ct', 'Toren'), left('cs', 'Salvia')] });
+    expect(textOf(el.querySelector('.turn__title'))).toBe('Salvia saiu do combate');
+  });
+
+  it('says nothing of it once the character is back, whatever else of theirs is still out', () => {
     const toren = combatant({ id: 't', label: 'Toren', kind: CombatantKind.PLAYER, mine: true });
-    const el = card([], { combatants: [pensantus, toren], leftCharacters: [] });
+    const el = card([], {
+      combatants: [pensantus, toren],
+      leftCharacters: [left('cb', 'Brakk')],
+    });
     expect(textOf(el)).not.toContain('saiu do combate');
   });
 });
