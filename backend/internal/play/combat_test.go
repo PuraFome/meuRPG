@@ -1194,7 +1194,7 @@ func TestSessionEventKindsMatchTheTable(t *testing.T) {
 	want := []string{
 		eventCharacterVitalsAdjusted,
 		eventEncounterStarted, eventInitiativeSubmitted, eventInitiativeOrderSet, eventCombatBegun,
-		eventTurnEnded, eventCombatantMoved, eventCombatantHiddenSet, eventCombatantsAdded,
+		eventTurnEnded, eventInitiativeCorrected, eventCombatantMoved, eventCombatantHiddenSet, eventCombatantsAdded,
 		eventCombatantRemoved, eventEncounterEnded,
 		eventAttackRolled, eventDamageRolled, eventDamageApplied, eventDamageDiscarded,
 		eventActionTaken, eventHitPointsAdjusted, eventActionUndone,
