@@ -19,7 +19,7 @@
 # by digest too, so the build does not depend on a moving frontend image.
 
 # ---- build stage: compile the Angular app -----------------------------------
-FROM node:22-trixie-slim@sha256:f0960f8dc047f358e3fb428f36ccba21732194fa5f0cac849f401e63e62fb9e6 AS web-build
+FROM node:22-trixie-slim@sha256:45721e27b64d8e502e2f73c1662ecc4ec1e21da6c750402cbff7b508b4e42298 AS web-build
 
 WORKDIR /src
 
@@ -34,7 +34,7 @@ COPY web/ .
 RUN npm run build
 
 # ---- build stage: compile static binaries -----------------------------------
-FROM golang:1.27.5-trixie@sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c AS build
+FROM golang:1.27.5-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50 AS build
 
 WORKDIR /src
 
