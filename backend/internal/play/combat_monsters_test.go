@@ -227,7 +227,7 @@ func TestMR042_AMonstersCriticalFollowsTheTablesRule(t *testing.T) {
 		// Bandido 1 rolls a 20 for the initiative: it plays first. No map: no squares.
 		e := a.monsterSetup(t, true)
 		a.h.roller.queue(20)
-		a.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) { r.Count = 1 })
+		a.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) { r.Count, r.Hidden = 1, new(false) })
 		e = a.begin(t, a.get(t, a.master))
 		if e.GetCurrentCombatantId() != a.id(t, "Bandido") {
 			t.Fatalf("%s: %s is on turn, want the Bandido", tc.name, e.GetCurrentCombatantId())
@@ -689,7 +689,9 @@ func TestMR042_MultiattackFollowsTheSRDCount(t *testing.T) {
 	}{{"monster:veteran", "Veterano", 3}, {"monster:brown-bear", "Urso", 2}, {"monster:shambling-mound", "Monticulo", 2}} {
 		e := a.monsterSetup(t, true)
 		a.h.roller.queue(20)
-		a.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) { r.CreatureKey, r.Count, r.Name = tc.key, 1, tc.name })
+		a.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) {
+			r.CreatureKey, r.Count, r.Name, r.Hidden = tc.key, 1, tc.name, new(false)
+		})
 		e = a.begin(t, a.get(t, a.master))
 		left := func() (perAction, atLeft int32) {
 			eco := a.mustOptions(t, a.master, e, tc.name).GetOptions().GetEconomy()

@@ -219,7 +219,7 @@ func TestProtectionIsOfferedOnlyWhenTheRuleHolds(t *testing.T) {
 			if target == "" {
 				target = "Toren"
 			}
-			held := a.mustAttack(t, a.master, e, "Goblin", sword, target, d20(15))
+			held := a.mustAttack(t, a.master, e, "Goblin", sword, target, rolledOnHidden(o.hideGoblin, 15))
 			if a.protectionWindow(t) != nil || a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_PROTECTION) != nil || held.GetRoll().GetHeldForReaction() {
 				t.Errorf("the attack = %v: Protection was offered", held.GetRoll())
 			}

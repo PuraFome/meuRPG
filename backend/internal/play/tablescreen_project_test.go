@@ -290,7 +290,7 @@ func TestTableScreenCombatLogIsWhatEveryPlayerReads(t *testing.T) {
 	a := newArmed(t)
 	e, _ := a.fightWithAnOgre(t)
 	// The ogre (hidden) hits Toren; the master corrects the goblin's hit points; Toren attacks the goblin.
-	a.mustAttack(t, a.master, e, "Ogro Oculto", sword, "Toren", d20(15))
+	a.mustAttack(t, a.master, e, "Ogro Oculto", sword, "Toren", twoDice(15))
 	if _, err := a.adjustHP(t, e, "Goblin", damageHP(1)); err != nil {
 		t.Fatalf("AdjustCombatantHitPoints() error = %v", err)
 	}
