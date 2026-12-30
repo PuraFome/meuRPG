@@ -364,3 +364,15 @@ func TestTheLegendaryAndTheSecondAttackOfAHiddenCreature(t *testing.T) {
 		}
 	})
 }
+
+// The mark is for NPCs alone: a player's creature is never hidden, as their character is not.
+func TestTheMasterCannotHideAPlayersCreature(t *testing.T) {
+	t.Parallel()
+	a := newSummoners(t)
+	a.mustCastSummon(t, a.ana, a.pens, findFamiliar, nil, 0, []string{"monster:owl"}, "Nanquim")
+	e := a.familiarFight(t, map[string]int32{"Toren": 18, "Pensantus": 10, "Sálvia": 1, "Nanquim": 2})
+	_, err := a.master.combat.SetCombatantHidden(t.Context(), connect.NewRequest(&playv1.SetCombatantHiddenRequest{
+		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Nanquim"), IdempotencyKey: newKey(), Hidden: true,
+	}))
+	wantCode(t, "hiding a familiar", err, connect.CodeInvalidArgument)
+}
