@@ -51,3 +51,44 @@ func TestUndoTurnEnd_ALostReadiedSpellIsHeldAgain(t *testing.T) {
 	a.wantWritten(t, `SELECT count(*) FROM readied_actions WHERE status = 'lost'`)
 	theLastEndGoesBack(t, a, e, w, before)
 }
+
+// fallsAtEndOf puts on label, with 1 hit point, an effect that deals 1d4 of fire as anchor's part of the turn of round 1 ends.
+func fallsAtEndOf(t *testing.T, a *armed, e *playv1.Encounter, label, anchor string) {
+	t.Helper()
+	a.mustAddEffect(t, e, blessKey, []string{label}, a.rounds(t, 1, anchor))
+	a.execSQL(t, `UPDATE combatant_states SET ends_combatant_id = $1, ends_phase = 'end_of_turn', ends_round = 1,
+		trigger_dice = '1d4', trigger_damage_type = 'damage-type:fire', trigger_max_triggers = 1 WHERE kind = 'effect' AND source_key = $2`, a.id(t, anchor), blessKey)
+	a.execSQL(t, `UPDATE combatants SET hp_current = 1 WHERE id = $1`, a.id(t, label))
+}
+
+// A creature that falls at an end loses its readied action, and the undo of the end gives it back, a held spell held
+// again. The undo of a damage leaves it lost (TestADefeatedReadierLosesTheReadiedAction).
+func TestUndoTurnEnd_TheReadiedActionOfWhoFellIsReadyAgain(t *testing.T) {
+	t.Parallel()
+	for name, run := range map[string]func(t *testing.T) (*armed, *playv1.Encounter, string){
+		"a move": func(t *testing.T) (*armed, *playv1.Encounter, string) {
+			t.Helper()
+			a, e := turnsFight(t)
+			e = a.passTo(t, e, "Goblin")
+			a.mustReady(t, a.master, &playv1.ReadyActionRequest{
+				CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Goblin"), IdempotencyKey: newKey(),
+				TriggerText: readyTrigger, Kind: playv1.ReadiedKind_READIED_KIND_MOVE,
+			})
+			return a, e, "Goblin"
+		},
+		"a spell": func(t *testing.T) (*armed, *playv1.Encounter, string) {
+			t.Helper()
+			a, e := counterFight(t)
+			a.mustReady(t, a.master, a.readySpell(t, e, "Mago Sombrio", magicMissileSpell, 1, "Toren"))
+			return a, e, "Mago Sombrio"
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, e, who := run(t)
+			fallsAtEndOf(t, a, e, who, who)
+			theEndGoesBack(t, a, e, newUndoWatch(t, a))
+			a.wantWritten(t, `SELECT count(*) FROM session_events WHERE kind = 'readied_lost' AND payload->'readied'->>'defeated' = 'true'`)
+		})
+	}
+}
