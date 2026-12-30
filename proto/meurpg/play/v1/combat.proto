@@ -5465,6 +5465,8 @@ message TargetAtDistance {
   // The master's alone: from this distance the attack is a throw and rolls the thrown dice, the attack's
   // `Attack.app_figure`, as TargetInReach.thrown_figure.
   bool thrown_figure = 5;
+  // The master's alone: from this distance, as TargetInReach.mode_without_mark.
+  RollMode mode_without_mark = 6;
 }
 
 // AttackTargets lists the targets one attack can choose.
@@ -5568,6 +5570,10 @@ message TargetInReach {
   // attack's `Attack.app_figure`. Set for an attack that has a second figure. Without a map it is the one of the distance
   // taken when nothing is said; `at_distance` has one for each distance.
   bool thrown_figure = 17;
+
+  // The master's alone: the mode this roll would have if the master had not hidden the attacker. RollAttack and CastSpell
+  // take it with no reason. UNSPECIFIED when the mark changes nothing in this roll, and always for a player.
+  RollMode mode_without_mark = 18;
 }
 
 // WeaponChoice is one weapon of a target that a spell may be cast on.
@@ -5636,7 +5642,8 @@ message RollAttackRequest {
   // master: ask with RequestRollMode and roll with `roll_mode_request_id`
   // (otherwise `failed_precondition`, ROLL_MODE_NEEDS_APPROVAL). The master may set
   // any mode. Unset takes the server's. The server works the suggestion out again
-  // and never trusts the one the screen showed.
+  // and never trusts the one the screen showed. The master needs no reason for
+  // TargetInReach.mode_without_mark, and none is kept.
   RollMode roll_mode = 12;
   string mode_reason = 13;
   // An answered request (RollModeRequest.id) whose decided mode this roll uses.
