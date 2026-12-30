@@ -404,7 +404,6 @@ func (s *Service) endSight(ctx context.Context, c *combatTx, who playdb.Combatan
 	c.told = append(c.told, after)
 	if c.ending != nil && reason == sightTurnStart {
 		c.ending.back.Sights = append(c.ending.back.Sights, actionEvent{OwnerCharacter: who.CharacterID, Creature: sight.GetCreatureId(), SightConds: sight.GetConditionsGiven()})
-		c.toldBack++
 	}
 	return nil
 }

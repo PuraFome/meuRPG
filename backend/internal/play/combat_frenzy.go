@@ -134,7 +134,7 @@ func (s *Service) raiseExhaustion(ctx context.Context, c *combatTx, fresh playdb
 	if err != nil {
 		return err
 	}
-	c.told, c.toldBack = append(c.told, after), c.toldBack+1
+	c.told = append(c.told, after)
 	if target != combat.MaxExhaustion {
 		return nil
 	}

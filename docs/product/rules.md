@@ -263,9 +263,10 @@ The master can also correct hit points, temporary hit points, spell slots (and p
   The end of a turn, or of one member's part, is a step too, also when the player ended it: it gives back what the end and the next turn's start changed in the combat (the economy, the states and effects that ended, a rage, the round and who is on turn).
   A damage the master passed the turn over stays dropped until the next "Desfazer".
   It also takes away the questions the next turn's start opened and nobody answered (an answered one goes back first, when it has a "Desfazer" of its own), gives back what the areas did to who started or ended a turn in them, makes a readied action the next turn's start lost ready again (a readied spell is held again) and takes back a Recharge roll, which the next end rolls anew.
-  It gives back as well an opportunity offer the end passed over, a table state the next turn counted down or ended, temporary hit points given or taken, a familiar's sight the next turn ended, a damage an effect dealt at the start and an area that ran out of time.
+  It gives back as well an opportunity offer the end passed over, a table state the next turn counted down or ended, temporary hit points given or taken, a familiar's sight the next turn ended, a damage an effect dealt at the start and an area that ran out of time, with the question it closed.
   And also a request for a better roll mode the end closed, the place of an area that drifted, and a Frenzy the turn ended, with its level of exhaustion.
-  It is not offered when the passing also changed something else that the undo does not give back, when an effect's question it opened was answered, or when the turn passed by itself.
+  It gives back too the armor class and the Wild Shape of an effect that ran out.
+  It is not offered when the passing dropped a damage that a question waited on, when an effect's question it opened was answered, or when the turn passed by itself.
   A rage ended by a damage or by the master's hand comes back with its undo, except a Frenzy.
   "Deixar passar" on Shield, Parry or Hellish Rebuke, and the master's "Sem reação" on a hit, is a step of its own, answered by the player or by the master for them: the first "Desfazer" opens the question again, and the second takes back the attack or the damage that came before.
   When passing lets a waiting action go on (a spell, an attack, a test or a damage roll), and on a fall or a dismount, there is nothing to undo.

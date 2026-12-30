@@ -15,7 +15,7 @@ import (
 )
 
 // The master's "Desfazer" of a turn's end. What the end and the next start wrote in the combatants, in their states and in the
-// encounter comes back. A write it does not give back (combatTx.turnFixed, told past toldBack) leaves the event without its mark.
+// encounter comes back. A write it does not give back (combatTx.turnFixed) leaves the event without its mark.
 
 // turnEnding is the turn as EndTurn found it, with the events the end writes before its own.
 type turnEnding struct {
@@ -97,7 +97,7 @@ func (c *combatTx) keepTurn(ctx context.Context, payload any) (any, error) {
 	if !ok || c.ending == nil {
 		return payload, nil
 	}
-	if c.turnFixed || len(c.told) > c.toldBack {
+	if c.turnFixed {
 		c.endedEffects = nil // no undo reads the rows, and nothing drops them from an event over the budget
 		ev.ZoneMove = nil    // nor what the areas did
 		return ev, nil

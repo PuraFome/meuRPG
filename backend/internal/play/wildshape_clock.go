@@ -62,8 +62,8 @@ func takeFormClock(ctx context.Context, c *combatTx, characterID string) error {
 }
 
 // dropFormlessClocks takes away the form clocks an undo put back (rows) for a druid it gave no form back: the end of a
-// form by unconsciousness, or by its time, is not taken back, and neither is its clock. An undo that gives the form back
-// keeps the row, with the time it had left.
+// form by unconsciousness, or by its time, is not taken back, and neither is its clock, but by the undo of a turn's end.
+// An undo that gives the form back keeps the row, with the time it had left, and no other.
 func (s *Service) dropFormlessClocks(ctx context.Context, c *combatTx, cs []playdb.Combatant, rows []playdb.CombatantState) error {
 	for _, st := range rows {
 		who, ok := combatantByID(cs, st.CombatantID)
@@ -75,10 +75,28 @@ func (s *Service) dropFormlessClocks(ctx context.Context, c *combatTx, cs []play
 			return err
 		}
 		if v.GetWildShape() != nil {
-			continue
+			err = dropOtherClocks(ctx, c, st)
+		} else {
+			err = dropFormClock(ctx, c.q, who.CharacterID)
 		}
-		if err := dropFormClock(ctx, c.q, who.CharacterID); err != nil {
+		if err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// dropOtherClocks takes away a clock that putting the form back started beside its own row (own), which the undo put back.
+func dropOtherClocks(ctx context.Context, c *combatTx, own playdb.CombatantState) error {
+	rows, err := c.q.ListLastingEffects(ctx, c.enc.ID)
+	if err != nil {
+		return fmt.Errorf("list the effects: %w", err)
+	}
+	for _, o := range rows {
+		if o.ID != own.ID && o.CombatantID == own.CombatantID && conv.OrZero(o.SourceKey) == wildShapeEffect {
+			if err := c.q.DeleteLastingEffect(ctx, o.ID); err != nil {
+				return fmt.Errorf("drop the form's other clock: %w", err)
+			}
 		}
 	}
 	return nil

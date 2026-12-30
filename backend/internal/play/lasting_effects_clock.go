@@ -438,7 +438,6 @@ func (s *Service) turnTempHP(ctx context.Context, c *combatTx, who playdb.Combat
 	}
 	if v != nil {
 		c.told = append(c.told, v)
-		c.toldBack++
 	}
 	return insertEvent(ctx, c, eventLastingTriggered, &c.actorUserID, nil, actionEvent{
 		Round: round, Secret: s.effectHiddenFrom(st, []playdb.Combatant{who}), Actor: who.ID, Target: who.ID, Key: conv.OrZero(st.SourceKey),
@@ -471,7 +470,6 @@ func (s *Service) clearTempHP(ctx context.Context, c *combatTx, who playdb.Comba
 	}
 	if after != nil {
 		c.told = append(c.told, after)
-		c.toldBack++
 	}
 	return nil
 }

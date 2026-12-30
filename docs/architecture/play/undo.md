@@ -213,11 +213,13 @@ A damage the master passed the turn over stays dropped, and is the next step.
 The undo takes that back first (`catchesBack`): the unanswered questions, the waiting damages and the effects go, the hit points and the areas' marks return, and then the turn does.
 The end of a part first names the part's marks back (`setCurrent`).
 A question of an area that was answered goes back with the end, and a feature's answer is an action of its own, undone first; the answer to an effect's saving throw closes the chain.
-A readied action the next start lost is in `turn.readied` and waits again, and `turn.held` names who holds one of them as a spell.
+A readied action the end lost, whatever lost it, is in `turn.readied` and waits again, and `turn.held` names who holds one of them as a spell.
 
 What the end and the next start wrote outside the combatants goes back too:
 
-- the opportunity offers the end passed over wait again (`turn.offers`);
+- the opportunity offers the end passed over or skipped wait again (`turn.offers`);
+- the questions the end closed are open again, their wait starting over;
+- the armor class an effect that ran out gave, and a Wild Shape whose clock ran out, with its clock;
 - the table states a countdown changed or ended are what they were (`turn.states`), and the familiar's sight the start ended is on again (`turn.sights`);
 - temporary hit points the start gave or an ending effect took, a character's or a creature's, are what they were before the end (`temp_cleared`);
 - the damage an effect dealt at the start goes with the areas' damages, and the effect's count of hits is what it was (`turn.fired`);
@@ -226,7 +228,7 @@ What the end and the next start wrote outside the combatants goes back too:
 - an area that drifted stands where it stood (`turn.areas`), and the line of the drift, written with the end, goes back with it;
 - the exhaustion of a Frenzy that ended (`turn.tired`): the level, the hit points and maximum it cut, the death saves the sixth level fills, and the rage itself.
 
-The mark is left out when the end or the next start wrote something else the undo does not give back: the write sets `combatTx.turnFixed`, or tells a character's vitals (`combatTx.told`) without counting them in `combatTx.toldBack`.
+The mark is left out when the end closed a question that waited on a damage it dropped (`combatTx.turnFixed`).
 A turn passed by a saving throw's answer, a death or a creature leaving has no mark.
 An event over the budget drops `turn` first, with the rows it would put back (`undoHelpers`).
 An "Ajustar" after the end, on a character the undo would write, refuses it as for any action.

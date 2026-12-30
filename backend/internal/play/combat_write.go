@@ -244,8 +244,7 @@ type combatTx struct {
 	// familiar's sight); nil in the few places that make a combatTx outside write.
 	svc *Service
 	// told are the vitals of characters whose Wild Shape or familiar sight ended: write tells streams and fog after the commit (MR-036).
-	told     []*playv1.CharacterVitals
-	toldBack int // how many of them the undo of an end of turn gives back
+	told []*playv1.CharacterVitals
 	// released are who reads what the concentrations (stopConcentrating) and areas (releaseFrom) that
 	// ended changed, and everyone when an asked save waits (askConcentrationWrite).
 	released endReaders
