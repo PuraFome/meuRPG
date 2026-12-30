@@ -165,6 +165,22 @@ func TestUndoTurnEnd_AnAreaOutOfTimeComesBack(t *testing.T) {
 	}
 }
 
+// The master's save of a creature in a web waits, holding nothing, while the web's time runs out.
+func TestUndoTurnEnd_TheQuestionOfAnAreaOutOfTimeWaitsAgain(t *testing.T) {
+	t.Parallel()
+	c := greaseCave(t)
+	e := c.hideVampire(t)
+	c.mustMove(t, c.master, "Pensantus", 18, 7)
+	c.mustCastArea(t, c.ana, "Pensantus", webKey, slotOfLevel(2), at(18, 3), nil)
+	c.mustMove(t, c.master, "Vampiro", 18, 3)
+	if w := c.windowOf(t, c.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE); w == nil || !w.GetHoldsNothing() {
+		t.Fatalf("the master's window = %v, want the vampire's save in the web, holding nothing", w)
+	}
+	c.execSQL(t, `UPDATE spell_zones SET ends_round = 2`)
+	theEndInto(t, c.armed, e, "Pensantus", `SELECT count(*) FROM reaction_windows w WHERE w.status = 'closed' AND EXISTS
+		(SELECT 1 FROM spell_zones z WHERE z.ended_at IS NOT NULL)`)
+}
+
 func TestUndoTurnEnd_ARollModeRequestTheEndClosedIsOpenAgain(t *testing.T) {
 	t.Parallel()
 	for name, answered := range map[string]bool{"waiting for the master": false, "answered and not used": true} {
