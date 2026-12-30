@@ -291,17 +291,13 @@ func leaveTurn(ctx context.Context, c *combatTx, cs []playdb.Combatant, who play
 // leaveTurnReading is leaveTurn that reads the combatants again, into each of lists (the first is the one the turn is
 // settled with), when the turn passed: a round that changed put the waiting initiatives in force (#1668), and saving
 // the old order would write over the new one.
-func leaveTurnReading(ctx context.Context, c *combatTx, who playdb.Combatant, lists ...*[]playdb.Combatant) (bool, error) {
-	passed, err := leaveTurn(ctx, c, *lists[0], who)
-	if err != nil || !passed {
+func leaveTurnReading(ctx context.Context, c *combatTx, who playdb.Combatant, lists ...*[]playdb.Combatant) (passed bool, err error) {
+	if passed, err = leaveTurn(ctx, c, *lists[0], who); err != nil || !passed {
 		return passed, err
 	}
 	now, err := listCombatants(ctx, c)
-	if err != nil {
-		return passed, err
-	}
 	for _, list := range lists {
 		*list = slices.Clone(now)
 	}
-	return passed, nil
+	return passed, err
 }

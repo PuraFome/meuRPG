@@ -13,7 +13,6 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
-	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/latejoin"
@@ -45,14 +44,14 @@ func movedWith(cs []playdb.Combatant, target playdb.Combatant) map[string]bool {
 
 // corrected is o with the total in force, last among those tied with it. A ridden mount keeps it for when the ride ends.
 func corrected(o playdb.Combatant, total int32) playdb.Combatant {
-	o.InitiativeNext, o.InitiativeCorrected, o.InitiativeFace = nil, new(true), nil
+	o.InitiativeNext, o.InitiativeCorrected = nil, new(true) // the d20 stays stored: the view withholds it
 	o.OrderIndex += maxCombatants
 	var p priorInit
 	if json.Unmarshal(o.MountPriorInit, &p) != nil { // not ridden
 		o.Initiative, o.TieOrdered = &total, false
 		return o
 	}
-	p.Initiative, p.Face, p.Tie, p.After = &total, nil, false, ""
+	p.Initiative, p.Tie, p.After = &total, false, ""
 	o.MountPriorInit, _ = json.Marshal(p) // numbers and an id: it cannot fail
 	return o
 }
@@ -67,13 +66,8 @@ func withTotals(cs []playdb.Combatant, totalOf func(playdb.Combatant) *int32) []
 		}
 	}
 	for i, o := range out {
-		if at := seat.Owner(out, seatOf, seatOf(o)); at >= 0 {
-			out[i] = following(o, out[at])
-		}
-	}
-	for i, o := range out {
-		if rider := riderJoined(out, o); rider != nil {
-			out[i] = following(o, *rider)
+		if lead := leadOf(out, o); lead != nil {
+			out[i] = following(o, *lead)
 		}
 	}
 	out = orderCombatants(out)
@@ -81,6 +75,18 @@ func withTotals(cs []playdb.Combatant, totalOf func(playdb.Combatant) *int32) []
 		out[i].OrderIndex = int32(i) // at most 40
 	}
 	return out
+}
+
+// leadOf is the one o takes its initiative from: the rider of a controlled mount or the owner of a commanded creature; nil
+// for one with a place of its own.
+func leadOf(cs []playdb.Combatant, o playdb.Combatant) *playdb.Combatant {
+	if rider := riderJoined(cs, o); rider != nil {
+		return rider
+	}
+	if at := seat.Owner(cs, seatOf, seatOf(o)); at >= 0 {
+		return &cs[at]
+	}
+	return nil
 }
 
 // following is o with the initiative of the one it follows.
@@ -102,45 +108,32 @@ func nextRound(cs []playdb.Combatant) []playdb.Combatant {
 
 // correctedOrder is the combat after the master corrects the total of id, and whether the total waits for the round:
 // it is worth at once when the combatant stays on its side of the turn. The total it has takes a waiting one back.
+// What was in force stays as it was, for a total that waits and for one taken back.
 func correctedOrder(cs []playdb.Combatant, id string, total int32) (after []playdb.Combatant, waits bool) {
 	target, _ := combatantByID(cs, id)
 	moved := movedWith(cs, target)
-	if total == conv.OrZero(target.Initiative) {
-		return takenBack(cs, moved), false
-	}
-	now := withTotals(cs, func(o playdb.Combatant) *int32 {
-		if !moved[o.ID] {
-			return nil
+	var next *int32 // what waits on the moved ones: nothing when the total is the one they have
+	if total != conv.OrZero(target.Initiative) {
+		now := withTotals(cs, func(o playdb.Combatant) *int32 {
+			if !moved[o.ID] {
+				return nil
+			}
+			return &total
+		})
+		mine, turn, _ := latejoin.InTurns(groupRuns(cs), id, inTurnsRow)
+		newMine, newTurn, _ := latejoin.InTurns(groupRuns(now), id, inTurnsRow)
+		if turn < 0 || mine != turn && cmp.Compare(mine, turn) == cmp.Compare(newMine, newTurn) {
+			return now, false
 		}
-		return &total
-	})
-	mine, turn, _ := latejoin.InTurns(groupRuns(cs), id, inTurnsRow)
-	newMine, newTurn, _ := latejoin.InTurns(groupRuns(now), id, inTurnsRow)
-	if turn < 0 || mine != turn && cmp.Compare(mine, turn) == cmp.Compare(newMine, newTurn) {
-		return now, false
+		next = &total
 	}
 	after = slices.Clone(cs)
 	for i := range after {
 		if moved[after[i].ID] {
-			after[i].InitiativeNext, after[i].InitiativeCorrected = &total, new(true)
+			after[i].InitiativeNext = next
 		}
 	}
-	return after, true
-}
-
-// takenBack is cs with no total waiting on the moved ones. One whose d20 the row still has was never corrected.
-func takenBack(cs []playdb.Combatant, moved map[string]bool) []playdb.Combatant {
-	out := slices.Clone(cs)
-	for i, o := range out {
-		if !moved[o.ID] || o.InitiativeNext == nil {
-			continue
-		}
-		out[i].InitiativeNext, out[i].InitiativeCorrected = nil, nil
-		if o.InitiativeFace == nil {
-			out[i].InitiativeCorrected = new(false)
-		}
-	}
-	return out
+	return after, next != nil
 }
 
 // saveTotals writes the initiative columns of every combatant of after, which is in order.
@@ -168,7 +161,7 @@ func saveNextRound(ctx context.Context, c *combatTx) error {
 // mayCorrect says whether the combatant takes a correction of its own.
 func mayCorrect(cs []playdb.Combatant, o playdb.Combatant) error {
 	switch {
-	case o.ActsOnOwnerBonus || riderJoined(cs, o) != nil:
+	case o.ActsOnOwnerBonus || leadOf(cs, o) != nil: // a commanded creature whose owner is gone too
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("the combatant follows another's initiative"))
 	case o.Defeated:
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("a defeated combatant has no turn"))
@@ -176,19 +169,6 @@ func mayCorrect(cs []playdb.Combatant, o playdb.Combatant) error {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_INITIATIVE_MISSING, "the combatant has no initiative yet")
 	}
 	return nil
-}
-
-// changeOfTotal is what the total does to the one of the target.
-func changeOfTotal(target playdb.Combatant, total int32) playv1.InitiativeCorrection_Change {
-	switch {
-	case total == conv.OrZero(target.Initiative) && target.InitiativeNext != nil:
-		return playv1.InitiativeCorrection_CHANGE_TAKES_BACK
-	case total == conv.OrZero(target.Initiative):
-		return playv1.InitiativeCorrection_CHANGE_SAME
-	case target.InitiativeNext != nil && total == *target.InitiativeNext:
-		return playv1.InitiativeCorrection_CHANGE_SAME_AS_WAITING
-	}
-	return playv1.InitiativeCorrection_CHANGE_CORRECTS
 }
 
 // cameThisRound says the target's first turn is not of this round, or it came into the fight in it: it has not acted.
@@ -216,7 +196,15 @@ func correctionOf(ctx context.Context, c *combatTx, cs []playdb.Combatant, targe
 	after, waits := correctedOrder(cs, target.ID, total)
 	mine, turn, _ := latejoin.InTurns(groupRuns(cs), target.ID, inTurnsRow)
 	onNow := inTurn(c.enc, target)
-	out := &playv1.InitiativeCorrection{Change: changeOfTotal(target, total), Acted: mine < turn && !fresh, FirstNextRound: fresh && !onNow && mine <= turn}
+	out := &playv1.InitiativeCorrection{Change: playv1.InitiativeCorrection_CHANGE_CORRECTS, Acted: mine < turn && !fresh, FirstNextRound: fresh && !onNow && mine <= turn}
+	switch same := total == conv.OrZero(target.Initiative); {
+	case same && target.InitiativeNext != nil:
+		out.Change = playv1.InitiativeCorrection_CHANGE_TAKES_BACK
+	case same:
+		out.Change = playv1.InitiativeCorrection_CHANGE_SAME
+	case target.InitiativeNext != nil && total == *target.InitiativeNext:
+		out.Change = playv1.InitiativeCorrection_CHANGE_SAME_AS_WAITING
+	}
 	shown := after
 	if waits {
 		shown = nextRound(after)
@@ -238,8 +226,7 @@ func correctionOf(ctx context.Context, c *combatTx, cs []playdb.Combatant, targe
 func placeIn(out *playv1.InitiativeCorrection, cs []playdb.Combatant, moved map[string]bool, id string) {
 	at := slices.IndexFunc(cs, func(o playdb.Combatant) bool { return o.ID == id })
 	stands := func(o playdb.Combatant) bool {
-		follows := o.ActsOnOwnerBonus && seat.Owner(cs, seatOf, seatOf(o)) >= 0 || riderJoined(cs, o) != nil
-		return !follows && !moved[o.ID]
+		return leadOf(cs, o) == nil && !moved[o.ID]
 	}
 	for i, o := range cs {
 		if moved[o.ID] && !o.Defeated {
@@ -259,115 +246,92 @@ func placeIn(out *playv1.InitiativeCorrection, cs []playdb.Combatant, moved map[
 	}
 }
 
-// correctionCall is what CorrectInitiative reads from its request, checked.
-type correctionCall struct {
-	m           authz.Membership
-	key         string
-	encounterID string
-	combatantID string
-	msg         *playv1.CorrectInitiativeRequest
-}
-
-func readCorrectionCall(ctx context.Context, req *playv1.CorrectInitiativeRequest) (correctionCall, error) {
-	call := correctionCall{msg: req}
-	var err error
-	if call.m, call.key, call.encounterID, err = masterCall(ctx, req.GetCampaignId(), req.GetIdempotencyKey(), req.GetEncounterId()); err != nil {
-		return call, err
-	}
-	if call.combatantID, err = parseCombatID(req.GetCombatantId(), "combatant"); err != nil {
-		return call, err
-	}
-	if req.Total != nil && (req.GetTotal() < minCorrectedTotal || req.GetTotal() > maxCorrectedTotal) {
-		return call, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("total must be %d to %d", minCorrectedTotal, maxCorrectedTotal))
-	}
-	return call, nil
-}
-
-// correctionTold is who hears of a correction.
-type correctionTold struct {
-	answer *playv1.InitiativeCorrection
-	// quiet: the hint of the change is the master's alone; npc: so is the line of the log.
-	quiet, npc bool
-}
-
 // CorrectInitiative implements playv1connect.CombatServiceHandler.
 func (s *Service) CorrectInitiative(
 	ctx context.Context,
 	req *connect.Request[playv1.CorrectInitiativeRequest],
 ) (*connect.Response[playv1.CorrectInitiativeResponse], error) {
-	call, err := readCorrectionCall(ctx, req.Msg)
+	m, key, encounterID, err := masterCall(ctx, req.Msg.GetCampaignId(), req.Msg.GetIdempotencyKey(), req.Msg.GetEncounterId())
 	if err != nil {
 		return nil, err
 	}
-	var told correctionTold
-	res, err := s.write(ctx, combatWrite{m: call.m, key: call.key, hash: idem.Hash(req.Msg), kind: eventInitiativeCorrected, encounterID: call.encounterID}, func(c *combatTx) (any, error) {
-		return correctionWrite(ctx, c, call, &told)
+	combatantID, err := parseCombatID(req.Msg.GetCombatantId(), "combatant")
+	if err != nil {
+		return nil, err
+	}
+	if total := req.Msg.GetTotal(); req.Msg.Total != nil && (total < minCorrectedTotal || total > maxCorrectedTotal) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("total must be %d to %d", minCorrectedTotal, maxCorrectedTotal))
+	}
+	var answer *playv1.InitiativeCorrection
+	var target playdb.Combatant
+	w := combatWrite{m: m, key: key, hash: idem.Hash(req.Msg), kind: eventInitiativeCorrected, encounterID: encounterID}
+	res, err := s.write(ctx, w, func(c *combatTx) (ev any, err error) {
+		answer, target, ev, err = correctionWrite(ctx, c, viewerOf(m), combatantID, req.Msg)
+		return ev, err
 	})
 	if err != nil {
 		return nil, s.dbError(ctx, "correct an initiative", err)
 	}
 	if req.Msg.GetDryRun() {
-		return connect.NewResponse(&playv1.CorrectInitiativeResponse{Correction: told.answer}), nil
+		return connect.NewResponse(&playv1.CorrectInitiativeResponse{Correction: answer}), nil
 	}
-	out, err := s.finish(ctx, call.m, res, func(ctx context.Context, d *encounterData) {
-		if told.quiet {
-			s.publishEncounterChangedToMaster(ctx, call.m.CampaignID, d.enc)
+	// The line of an NPC is the master's alone, and so is the hint of a hidden one or of one whose order stays as it is.
+	npc := target.Kind == kindNPC
+	quiet := target.Hidden || npc && (answer.GetFromRound() > 0 || answer.GetChange() == playv1.InitiativeCorrection_CHANGE_TAKES_BACK)
+	out, err := s.finish(ctx, m, res, func(ctx context.Context, d *encounterData) {
+		if quiet {
+			s.publishEncounterChangedToMaster(ctx, m.CampaignID, d.enc)
 		} else {
-			s.publishEncounterChanged(ctx, call.m.CampaignID, d.enc)
+			s.publishEncounterChanged(ctx, m.CampaignID, d.enc)
 		}
-		s.publishLogChanged(ctx, call.m.CampaignID, d.enc.ID, !told.npc)
+		s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, !npc)
 	})
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&playv1.CorrectInitiativeResponse{Encounter: out, Correction: told.answer}), nil
+	return connect.NewResponse(&playv1.CorrectInitiativeResponse{Encounter: out, Correction: answer}), nil
 }
 
-// correctionWrite is the transaction of CorrectInitiative. A dry run answers no event: nothing is written.
-func correctionWrite(ctx context.Context, c *combatTx, call correctionCall, told *correctionTold) (any, error) {
+// correctionWrite is the transaction of CorrectInitiative: the answer, the target as it was and the event to record. A dry
+// run answers no event: nothing is written.
+func correctionWrite(
+	ctx context.Context, c *combatTx, v combatViewer, combatantID string, req *playv1.CorrectInitiativeRequest,
+) (answer *playv1.InitiativeCorrection, target playdb.Combatant, ev any, err error) {
 	if err := mustBeRunning(c); err != nil {
-		return nil, err
+		return nil, target, nil, err
 	}
 	cs, err := listCombatants(ctx, c)
 	if err != nil {
-		return nil, err
+		return nil, target, nil, err
 	}
-	target, err := findCombatant(cs, call.combatantID, viewerOf(call.m))
-	if err != nil {
-		return nil, err
+	if target, err = findCombatant(cs, combatantID, v); err != nil {
+		return nil, target, nil, err
 	}
 	if err := mayCorrect(cs, target); err != nil {
-		return nil, err
+		return nil, target, nil, err
 	}
-	req, total := call.msg, call.msg.GetTotal()
+	total := req.GetTotal()
 	if req.Total == nil { // takes a waiting correction back
 		if target.InitiativeNext == nil {
-			return nil, connect.NewError(connect.CodeAborted, errors.New("no correction waits"))
+			return nil, target, nil, connect.NewError(connect.CodeAborted, errors.New("no correction waits"))
 		}
 		total = *target.Initiative
 	}
 	answer, after, err := correctionOf(ctx, c, cs, target, total)
-	if err != nil {
-		return nil, err
-	}
-	told.answer = answer
-	if req.GetDryRun() {
-		return nil, nil
+	if err != nil || req.GetDryRun() {
+		return answer, target, nil, err
 	}
 	if err := mayWriteCorrection(req, answer); err != nil {
-		return nil, err
+		return nil, target, nil, err
 	}
 	if err := saveTotals(ctx, c, after); err != nil {
-		return nil, err
+		return nil, target, nil, err
 	}
 	if err := touch(ctx, c); err != nil {
-		return nil, err
+		return nil, target, nil, err
 	}
 	c.characterID = &target.CharacterID
-	ev := correctionEvent(c.enc.Round, cs, target, total, answer)
-	told.npc = ev.Secret
-	told.quiet = target.Hidden || told.npc && (ev.Corrected.Round > 0 || ev.Corrected.TakenBack)
-	return ev, nil
+	return answer, target, correctionEvent(c.enc.Round, cs, target, total, answer), nil
 }
 
 // mayWriteCorrection checks that the write is the one the master confirmed and that it changes something.
@@ -401,16 +365,16 @@ func correctionEvent(round int32, cs []playdb.Combatant, target playdb.Combatant
 // stand. A corrected total has no d20 behind it, so none is shown.
 func (d *encounterData) initiativeState(p *playv1.Combatant, c playdb.Combatant, master bool) {
 	p.FirstTurn = d.firstTurn(c.ID)
+	lead := leadOf(d.cs, c)
 	said := c
-	rider := riderJoined(d.cs, c)
-	if rider != nil {
-		said = *rider
+	if lead != nil {
+		said = *lead
 	}
-	if said.InitiativeCorrected != nil {
+	if said.InitiativeCorrected != nil { // a correction has been in force
 		p.InitiativeFace, p.InitiativeTreatedAs, p.InitiativeTreatedAsSource = nil, nil, ""
 	}
 	p.InitiativeCorrected = conv.OrZero(c.InitiativeCorrected)
-	if c.InitiativeNext != nil && rider == nil {
+	if c.InitiativeNext != nil && lead == nil {
 		p.InitiativeNext, p.InitiativeNextRound, p.InitiativeCorrected = c.InitiativeNext, d.enc.Round+1, true
 	}
 	p.CanCorrectInitiative = master && d.enc.Status == statusActive && mayCorrect(d.cs, c) == nil

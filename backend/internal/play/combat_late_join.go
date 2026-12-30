@@ -194,7 +194,7 @@ func (d *encounterData) firstTurn(id string) playv1.FirstTurn {
 		first = playv1.FirstTurn(mark.First(d.enc.Round, mine, turn, inTurn(d.enc, c)))
 	}
 	// A corrected total still to have its first turn, in this round (#1668).
-	if first == playv1.FirstTurn_FIRST_TURN_UNSPECIFIED && conv.OrZero(c.InitiativeCorrected) && c.InitiativeNext == nil && mine > turn {
+	if first == playv1.FirstTurn_FIRST_TURN_UNSPECIFIED && conv.OrZero(c.InitiativeCorrected) && mine > turn {
 		return playv1.FirstTurn_FIRST_TURN_THIS_ROUND
 	}
 	return first

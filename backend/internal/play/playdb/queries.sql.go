@@ -11057,7 +11057,7 @@ func (q *Queries) RollModeAskedFromOtherDistance(ctx context.Context, arg RollMo
 
 const roundStartedAt = `-- name: RoundStartedAt :many
 SELECT created_at FROM session_events
-WHERE encounter_id = $1 AND kind IN ('turn_ended', 'combat_begun')
+WHERE encounter_id = $1
   AND payload->>'round' = $2::TEXT
 ORDER BY seq
 LIMIT 1
@@ -11068,7 +11068,8 @@ type RoundStartedAtParams struct {
 	Round       string
 }
 
-// When a round of a combat began: its first turn_ended or combat_begun event. No row when no event says so.
+// When a round of a combat began: its first event of that round, of any kind (a removal or a death may begin it). No row
+// when no event says so.
 func (q *Queries) RoundStartedAt(ctx context.Context, arg RoundStartedAtParams) ([]time.Time, error) {
 	rows, err := q.db.Query(ctx, roundStartedAt, arg.EncounterID, arg.Round)
 	if err != nil {
