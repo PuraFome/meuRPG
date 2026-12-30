@@ -223,10 +223,15 @@ func TestWildShapeClockInACombatExpires(t *testing.T) {
 		}
 	}
 
-	// A turn change has no undo, the expiry with it (as for every effect whose time runs out): the
-	// way back to the wolf is a new form (an action, a use), or the master giving the use back.
-	if id := s.log(t, s.master, s.get(t, s.master)).GetUndoableEventId(); id != "" {
-		t.Errorf("undoable event after the expiry = %q, want none (the turn change cannot be undone)", id)
+	// The end of the turn goes back, and the wolf comes back with it, its clock at its last rounds.
+	if err := s.undo(t, s.master, e, s.log(t, s.master, e).GetUndoableEventId()); err != nil {
+		t.Fatalf("UndoLastAction(the end of the turn) error = %v", err)
+	}
+	if round, _ := s.formClocks(t); round == -1 {
+		t.Error("the clock is gone after the undo, want it back with the wolf")
+	}
+	if lines := shapeLines(s.log(t, s.caio, e)); !lastShapeLine(t, lines).GetStarted() {
+		t.Errorf("another player still reads the wolf's end after the undo: %v", lines)
 	}
 }
 

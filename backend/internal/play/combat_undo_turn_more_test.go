@@ -28,21 +28,29 @@ func anotherHeldRollGoesStale(t *testing.T) {
 	theEndGoesBack(t, a, e, newUndoWatch(t, a))
 }
 
-// Goblin 1 has an offer on Toren, who still acts, and falls as Brisa's part ends.
+// The ogre has an offer on Pensantus, who shares its turn and still acts, and falls in a wall of fire as its own part ends.
 func TestUndoTurnEnd_TheOfferOfWhoFellWaitsAgain(t *testing.T) {
 	t.Parallel()
-	a, e := jointFight(t, false)
-	if _, err := a.offer(t, a.master, e, "Toren", "Goblin 1"); err != nil {
+	c := wallCave(t)
+	e := c.start(t, plan{
+		npcs: []*playv1.Participant{{CharacterId: c.ogre.GetId()}}, npcRolls: []int{20}, // Pensantus has 20 too, with his bonus
+		players: map[string]int32{"Pensantus": 18, "Toren": 10, "Brisa": 5}, reveal: []string{"Ogro"},
+		at: map[string][2]int32{"Toren": {5, 7}, "Pensantus": {12, 7}, "Brisa": {3, 7}, "Ogro": {16, 7}},
+	})
+	if _, err := c.castWall(t, 4, northWall(playv1.WallSide_WALL_SIDE_LEFT)); err != nil {
+		t.Fatalf("CastSpell() error = %v", err)
+	}
+	c.execSQL(t, `UPDATE combatants SET hp_current = 1, grid_col = 7, grid_row = 7 WHERE id = $1`, c.id(t, "Ogro"))
+	if _, err := c.offer(t, c.master, e, "Pensantus", "Ogro"); err != nil {
 		t.Fatalf("OfferOpportunity() error = %v", err)
 	}
-	fallsAtEndOf(t, a, e, "Goblin 1", "Brisa")
-	newUndoWatch(t, a).run(t, "the end of Brisa's part", nil, func() {
-		if _, err := a.endPart(t, a.master, e, "Brisa"); err != nil {
-			t.Fatalf("EndTurn(Brisa's part) error = %v", err)
+	newUndoWatch(t, c.armed).run(t, "the end of the ogre's part", nil, func() {
+		if _, err := c.endPart(t, c.master, e, "Ogro"); err != nil {
+			t.Fatalf("EndTurn(the ogre's part) error = %v", err)
 		}
-		a.wantWritten(t, `SELECT count(*) FROM opportunity_offers WHERE state = 'skipped'`)
+		c.wantWritten(t, `SELECT count(*) FROM opportunity_offers WHERE state = 'skipped'`)
 	})
-	a.wantWritten(t, `SELECT count(*) FROM opportunity_offers WHERE state = 'pending'`)
+	c.wantWritten(t, `SELECT count(*) FROM opportunity_offers WHERE state = 'pending'`)
 }
 
 func TestUndoTurnEnd_TwoEndsGoBackOneByOne(t *testing.T) {

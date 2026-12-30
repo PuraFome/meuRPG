@@ -172,6 +172,7 @@ func TestUndoTurnEnd_TheQuestionOfAnAreaOutOfTimeWaitsAgain(t *testing.T) {
 	e := c.hideVampire(t)
 	c.mustMove(t, c.master, "Pensantus", 18, 7)
 	c.mustCastArea(t, c.ana, "Pensantus", webKey, slotOfLevel(2), at(18, 3), nil)
+	c.passTo(t, e, "Toren")
 	c.mustMove(t, c.master, "Vampiro", 18, 3)
 	if w := c.windowOf(t, c.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE); w == nil || !w.GetHoldsNothing() {
 		t.Fatalf("the master's window = %v, want the vampire's save in the web, holding nothing", w)
