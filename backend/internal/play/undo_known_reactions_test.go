@@ -22,40 +22,14 @@ func labelOnTurn(e *playv1.Encounter) string {
 	return ""
 }
 
-// leftByDamageThatClosesAnEndOfTurnSave is what the undo of TestUndoOfDamageThatClosesAnEndOfTurnSave leaves.
-var leftByDamageThatClosesAnEndOfTurnSave = slices.Concat(
-	deltaOf("+", "ana bia caio master", "", `combat.currentCombatantId=# | combat.turnGroupIds[0]=#`),
-	// The end that asked the save is offered until the damage passes the turn by itself, which closes the chain.
-	deltaOf("+", "master", "", `log R1 TURN_PART_ENDED id=# Draco> hidden`),
-	deltaOf("-", "master", "", `log R1 TURN_PART_ENDED id=# Draco> undoable hidden`),
-	deltaOf("+", "master", "log.", `undoable=`),
-	deltaOf("-", "master", "log.", `undoable=#`),
-	deltaOf("+", "db", "combatants[#].", `turn_state=idle | turn_state=acting`),
-	deltaOf("+", "db", "encounters[#].", `current_combatant_id=#`),
-	deltaOf("+", "db", "reaction_windows[#].", `answered_at=set | closed_reason=trigger_gone | outcome={} | status=closed`),
-	deltaOf("-", "ana bia caio", "", `combat.reactionWait.detailPt=O turno continua quando ele responder. | combat.reactionWait.titlePt=Esperando o mestre`),
-	deltaOf("-", "db", "combatants[#].", `turn_state=ended | turn_state=idle`),
-	deltaOf("-", "db", "encounters[#].", `current_combatant_id=#`),
-	deltaOf("-", "db", "reaction_windows[#].", `answered_at=null | closed_reason=<nil> | outcome=<nil> | status=open`),
-	deltaOf("-", "master", "", `combat.reactionWait.titlePt=Esperando a sua reação`),
-	deltaOf("-", "master", "combat.reactionWindows[0].", `
-		answerNow=true | effectSave.ability=wis | effectSave.abilityNamePt=Sabedoria | effectSave.bonusKnown=true
-		effectSave.dc=10 | effectSave.effectId=# | effectSave.mode=normal | effectSave.modifier=7
-		effectSave.phase=EFFECT_PHASE_END | effectSave.skippable=true | effectSave.sourceNamePt=Imobilizar Pessoa
-		effectSave.textPt=Teste de resistência de Sabedoria. Se passar, o efeito acaba sobre você. Se falhar, ele continua.
-		forYou=true | groupId=# | id=# | kind=REACTION_KIND_EFFECT_SAVE | reactorId=# | reactorLabel=Draco
-		status=REACTION_WINDOW_STATUS_OPEN | trigger.actionKey=spell:hold-person | trigger.actionNamePt=Imobilizar Pessoa
-		trigger.targetId=# | trigger.targetLabel=Draco`),
-)
-
 // A held dragon ended its turn and its save waits. The master takes it to 0 hit points, which closes
-// the save and passes the turn: the undo gives the hit points back, and not the save nor the turn.
+// the save and passes the turn: the undo gives back the hit points, the turn and the save that waits.
 func TestUndoOfDamageThatClosesAnEndOfTurnSave(t *testing.T) {
 	t.Parallel()
 	a, e, _ := heldDragon(t)
 	w := newUndoWatch(t, a)
 
-	w.run(t, "a damage to 0 that closes the end-of-turn save", leftByDamageThatClosesAnEndOfTurnSave, func() {
+	w.run(t, "a damage to 0 that closes the end-of-turn save", nil, func() {
 		if _, err := a.adjustHP(t, e, "Draco", damageHP(999)); err != nil {
 			t.Fatalf("AdjustCombatantHitPoints() error = %v", err)
 		}
@@ -66,25 +40,13 @@ func TestUndoOfDamageThatClosesAnEndOfTurnSave(t *testing.T) {
 			t.Fatalf("on turn after the damage = %q, want the turn passed", got)
 		}
 	})
-	if got := labelOnTurn(a.get(t, a.master)); got == "Draco" {
-		t.Errorf("on turn after the undo = %q, want the turn to stay passed", got)
+	if got := labelOnTurn(a.get(t, a.master)); got != "Draco" {
+		t.Errorf("on turn after the undo = %q, want the dragon", got)
 	}
 }
 
-// leftByEndingAConcentrationInItsCreaturesTurn is what the undo of TestUndoOfEndingAConcentrationInItsCreaturesTurn leaves.
-var leftByEndingAConcentrationInItsCreaturesTurn = slices.Concat(
-	deltaOf("+", "ana bia caio master", "", `combat.currentCombatantId=# | combat.turnGroupIds[0]=#`),
-	deltaOf("+", "db", "combatants[#].", `turn_state=acting`),
-	deltaOf("+", "db", "encounters[#].", `current_combatant_id=#`),
-	deltaOf("+", "db db", "combatants[#].", `turn_state=idle`),
-	deltaOf("-", "ana bia caio master", "", `combat.currentCombatantId=# | combat.turnGroupIds[0]=# | combat.turnGroupIds[1]=#`),
-	deltaOf("-", "db", "combatants[#].", `turn_state=idle`),
-	deltaOf("-", "db", "encounters[#].", `current_combatant_id=#`),
-	deltaOf("-", "db db", "combatants[#].", `turn_state=acting`),
-)
-
 // It is the wolves' turn and their druid ends the concentration, which dismisses them and passes the
-// turn: the undo brings the wolves back, and the turn stays with the next one.
+// turn: the undo brings the wolves back, on turn again.
 func TestUndoOfEndingAConcentrationInItsCreaturesTurn(t *testing.T) {
 	t.Parallel()
 	a := newSummoners(t)
@@ -99,7 +61,7 @@ func TestUndoOfEndingAConcentrationInItsCreaturesTurn(t *testing.T) {
 	}
 	w := newUndoWatch(t, a)
 
-	w.run(t, "ending a concentration in the creatures' turn", leftByEndingAConcentrationInItsCreaturesTurn, func() {
+	w.run(t, "ending a concentration in the creatures' turn", nil, func() {
 		if _, err := a.conditions(t, a.bia, e, "Sálvia", nil, false, true); err != nil {
 			t.Fatalf("SetCombatantConditions() error = %v", err)
 		}
@@ -108,8 +70,8 @@ func TestUndoOfEndingAConcentrationInItsCreaturesTurn(t *testing.T) {
 			t.Fatalf("after ending the concentration: %d combatants, %q on turn, want the wolves out and the turn passed", len(now.GetCombatants()), got)
 		}
 	})
-	if a.get(t, a.master).GetCurrentCombatantId() == wolves {
-		t.Error("the wolves are on turn after the undo, want the turn to stay passed")
+	if a.get(t, a.master).GetCurrentCombatantId() != wolves {
+		t.Error("the wolves are not on turn after the undo")
 	}
 }
 
