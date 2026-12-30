@@ -49,7 +49,7 @@ test(
 
       await openOrderRow(m, 'Pensantus');
       const row = orderRow(m, fight.pensantusId);
-      await row.getByRole('button', { name: 'Corrigir a iniciativa de Pensantus' }).click();
+      await row.getByRole('button', { name: 'Corrigir iniciativa de Pensantus' }).click();
       const { dialog, field, line } = correctionDialog(m);
       await expect(dialog.getByText('Agora: 1d20 (6) + 3 = 9')).toBeVisible();
       await field.fill('19');

@@ -40,7 +40,7 @@ async function scanInitiativeScreens(browser: Browser, colorScheme: 'light' | 'd
 
     await openOrderRow(m, 'Pensantus');
     const row = orderRow(m, fight.pensantusId);
-    const fix = row.getByRole('button', { name: 'Corrigir a iniciativa de Pensantus' });
+    const fix = row.getByRole('button', { name: 'Corrigir iniciativa de Pensantus' });
     await expect(fix).toHaveText('Corrigir iniciativa');
     await expectScreenPasses(m, `Linha aberta com Corrigir iniciativa ${where}`);
 
