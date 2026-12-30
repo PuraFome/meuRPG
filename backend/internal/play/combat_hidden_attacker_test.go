@@ -279,7 +279,7 @@ func TestASpellAttackOfAHiddenCreature(t *testing.T) {
 				BaseScores: abilities(10, 14, 12, 10, 16), RaceKey: "race:human",
 				Classes: []*charactersv1.ClassLevel{{ClassKey: "class:cleric", Level: 3}}, PreparedSpellKeys: []string{guidingBolt},
 			})
-			e := c.ambush(t, c.enemyFight(t, priest), "Clérigo")
+			e := c.ambush(t, c.enemyFight(t, priest, 10), "Clérigo")
 			res := c.mustCast(t, c.master, e, "Clérigo", guidingBolt, slotOfLevel(1), c.at(t, "Toren"), func(r *playv1.CastSpellRequest) {
 				spellRollInApp(r)
 				r.RollMode = tc.ask
@@ -294,7 +294,7 @@ func TestASpellAttackOfAHiddenCreature(t *testing.T) {
 				BaseScores: abilities(10, 14, 12, 16, 10), RaceKey: "race:human",
 				Classes: []*charactersv1.ClassLevel{{ClassKey: "class:wizard", Level: 3}}, CantripKeys: []string{fireBolt},
 			})
-			e := c.ambush(t, c.enemyFight(t, mage), "Mago")
+			e := c.ambush(t, c.enemyFight(t, mage, 10), "Mago")
 			roll := c.mustAttack(t, c.master, e, "Mago", fireBolt, "Toren", func(r *playv1.RollAttackRequest) {
 				inAppRoll(r)
 				r.RollMode = tc.ask
@@ -317,13 +317,13 @@ func (c *cave) enemy(t *testing.T, name string, sheet *charactersv1.FullSheet) *
 	return res.Msg.GetCharacter()
 }
 
-// enemyFight is bestiaryFight with one NPC of its own sheet east of Toren.
-func (c *cave) enemyFight(t *testing.T, npc *charactersv1.Character) *playv1.Encounter {
+// enemyFight is bestiaryFight with one NPC of its own sheet east of Toren, who is at column 6: at 7 it is beside him.
+func (c *cave) enemyFight(t *testing.T, npc *charactersv1.Character, col int32) *playv1.Encounter {
 	t.Helper()
 	return c.start(t, plan{
 		players: map[string]int32{"Toren": 18, "Pensantus": 10, "Brisa": 1},
 		npcs:    []*playv1.Participant{{CharacterId: npc.GetId()}}, npcRolls: []int{2}, reveal: []string{npc.GetName()},
-		at: map[string][2]int32{"Toren": {6, 7}, "Pensantus": {5, 8}, "Brisa": {4, 7}, npc.GetName(): {7, 7}},
+		at: map[string][2]int32{"Toren": {6, 7}, "Pensantus": {5, 8}, "Brisa": {4, 7}, npc.GetName(): {col, 7}},
 	})
 }
 
@@ -335,7 +335,7 @@ func TestAHeldRollOfAHiddenCreatureTakesNormalWithNoReason(t *testing.T) {
 		BaseScores: &rulesv1.AbilityScores{Strength: 14, Dexterity: 14, Constitution: 12, Intelligence: 10, Wisdom: 10, Charisma: 8}, RaceKey: "race:halfling",
 		Classes: []*charactersv1.ClassLevel{{ClassKey: "class:fighter", Level: 2}}, WeaponKeys: []string{rapier},
 	})
-	e := c.ambush(t, c.enemyFight(t, thief), "Ladino")
+	e := c.ambush(t, c.enemyFight(t, thief, 7), "Ladino")
 	held := c.mustAttack(t, c.master, e, "Ladino", rapier, "Toren", askedWith(askNormal, 1, 1))
 	if held.GetLuckyOffer() == nil {
 		t.Fatalf("the roll = %v, want the Lucky question", held)
