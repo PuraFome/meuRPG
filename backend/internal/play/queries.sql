@@ -167,13 +167,15 @@ RETURNING *;
 -- same_turn_of is the current combatant that this write replaces by another
 -- member of its group, on the same turn (NULL otherwise): the areas of spells
 -- mark who they caught as "<round>:<current combatant>[:suffix]", and those
--- marks are renamed to the new one (RN-37).
+-- marks are renamed to the new one (RN-37). An undo that goes back to an
+-- earlier round renames none.
 WITH renamed AS (
     UPDATE spell_zones
     SET hit_marks = replace(hit_marks::TEXT,
         '"' || sqlc.arg(round)::INT4::TEXT || ':' || sqlc.narg(same_turn_of)::TEXT,
         '"' || sqlc.arg(round)::INT4::TEXT || ':' || sqlc.narg(current_combatant_id)::UUID::TEXT)::JSONB
     WHERE encounter_id = sqlc.arg(id) AND sqlc.narg(same_turn_of)::TEXT IS NOT NULL
+      AND EXISTS (SELECT 1 FROM encounters AS e WHERE e.id = sqlc.arg(id) AND e.round = sqlc.arg(round))
     RETURNING id -- CockroachDB refuses a WITH clause that returns no column
 )
 UPDATE encounters

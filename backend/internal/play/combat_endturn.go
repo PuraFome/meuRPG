@@ -134,10 +134,13 @@ func (s *Service) restartOrphanedTurn(ctx context.Context, c *combatTx, v combat
 		return nil, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_ACTIVE, "no combatant can take a turn")
 	}
 	out.passed = true
+	if err := beginEnding(ctx, c, cs, false); err != nil { // its undo leaves nobody on turn again
+		return nil, err
+	}
 	if err := startTurn(ctx, c, first, c.enc.Round); err != nil {
 		return nil, err
 	}
-	return map[string]any{"to": first[0], "round": c.enc.Round}, nil
+	return actionEvent{Round: c.enc.Round}, nil
 }
 
 // endingMember is the member whose part ends: the one the screen named, still acting, and one the

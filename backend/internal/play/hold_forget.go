@@ -136,9 +136,10 @@ func writeCutEnd(ctx context.Context, env gateEnv, sessionID string, encounterID
 	if err != nil {
 		return false, fmt.Errorf("next event number: %w", err)
 	}
-	_, err = insertSessionEvent(ctx, env.q, playdb.InsertSessionEventParams{
+	row, err := insertSessionEvent(ctx, env.q, playdb.InsertSessionEventParams{
 		GameSessionID: sessionID, Seq: seq, Kind: eventHeldRollDropped, Payload: body, CreatedAt: env.now, EncounterID: encounterID,
 	})
+	env.c.keepLine(eventHeldRollDropped, row.ID)
 	return true, err
 }
 

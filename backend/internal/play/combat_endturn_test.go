@@ -417,7 +417,7 @@ func TestEndTurnOfAnOrphanedTurn(t *testing.T) {
 	if out.GetRound() != 1 || current(out) != "Toren" || group(out) != "Toren" {
 		t.Errorf("after the restart: round %d on turn %q group %q, want round 1, Toren", out.GetRound(), current(out), group(out))
 	}
-	wantTrace(t, a.eventTrace(t, e, start), []string{`turn_ended {"round": 1, "to": "Toren"}`})
+	wantTrace(t, a.eventTrace(t, e, start), []string{`turn_ended {"round": 1, "turn": true}`})
 }
 
 // TestEndTurnOfAnOrphanedTurnWithoutAnExpectedCombatant: the master's screen may hold no id at

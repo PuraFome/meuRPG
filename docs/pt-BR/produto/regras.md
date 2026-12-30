@@ -266,6 +266,7 @@ O mestre também pode corrigir à mão, a qualquer momento da sessão, PV, PV te
   Ele devolve também a oferta de ataque de oportunidade que o fim passou por cima, o estado de mesa que o turno seguinte contou ou acabou, os PV temporários dados ou tirados, a visão pelo familiar que o turno seguinte encerrou, o dano que um efeito causou no começo do turno e a área cujo tempo acabou, com a pergunta que ela fechou.
   E ainda o pedido de vantagem que o fim fechou, o lugar da área que se moveu sozinha e o Frenesi que o turno encerrou, com o nível de exaustão.
   Devolve ainda a classe de armadura e a Forma Selvagem de um efeito que acabou.
+  Quando ninguém está na vez e o mestre recomeça os turnos, "Desfazer" volta a deixar a vez sem ninguém.
   Ele não é oferecido quando a passagem descartou um dano de que uma pergunta dependia.
   Uma ação que faz o turno passar (um dano ou uma resposta que acaba a espera por um teste de resistência, o fim de uma concentração que tira do combate as criaturas do turno) é desfeita junto com o turno: "Desfazer" devolve o turno, o que o começo do turno seguinte mudou e o teste que esperava.
   Uma fúria encerrada por um dano ou pela mão do mestre volta com o desfazer dele, menos a de um Frenesi.

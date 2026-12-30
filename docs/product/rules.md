@@ -266,6 +266,7 @@ The master can also correct hit points, temporary hit points, spell slots (and p
   It gives back as well an opportunity offer the end passed over, a table state the next turn counted down or ended, temporary hit points given or taken, a familiar's sight the next turn ended, a damage an effect dealt at the start and an area that ran out of time, with the question it closed.
   And also a request for a better roll mode the end closed, the place of an area that drifted, and a Frenzy the turn ended, with its level of exhaustion.
   It gives back too the armor class and the Wild Shape of an effect that ran out.
+  When nobody is on turn and the master starts the turns again, "Desfazer" leaves nobody on turn.
   It is not offered when the passing dropped a damage that a question waited on.
   An action that passes the turn (a damage or an answer that ends the wait for a saving throw, the end of a concentration that takes the creatures on turn out of the fight) is undone with the turn: "Desfazer" gives back the turn, what the next turn's start changed and the save that waited.
   A rage ended by a damage or by the master's hand comes back with its undo, except a Frenzy.

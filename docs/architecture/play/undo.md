@@ -83,7 +83,7 @@ A saving throw of an effect answered from a window that holds nothing closes the
 The cast is older than its answer, so it is undone after it.
 The use of a limited action is given back by the undo of the event that spent it (`limit_key` on the event): the Recharge action is available again, or the action with uses a day has the use back ([Creatures](creatures.md#limited-actions)).
 The roll of a Recharge action at a turn start (`recharge_rolled`) goes back with the end of the turn that rolled it, and the next end rolls again.
-The death confirmation cannot be undone, and neither can a contest, a monk's or a creature's hit rider, the closing of a reminder, the line of a spell's hit effect, a turn started again after nobody was left on it, a monk's or a creature's rider's saving throw (so a use of Legendary Resistance on it is not given back).
+The death confirmation cannot be undone, and neither can a contest, a monk's or a creature's hit rider, the closing of a reminder, the line of a spell's hit effect, a monk's or a creature's rider's saving throw (so a use of Legendary Resistance on it is not given back).
 A concentration save the master asked (`concentration_save_asked`) is undoable until its owner answers: the undo closes the window.
 Once its owner answers, the answer has an undo of its own ([below](#an-answered-concentration-save)).
 When the call rolled the save at once (an NPC or a creature), the undo gives back what a failed save ended: the concentration, its effects, creatures, Hunter's Mark and temporary hit points (so it keeps `holds`, and is refused when those hit points changed since).
@@ -219,7 +219,7 @@ A damage the master passed the turn over stays dropped, and is the next step.
 
 `EndTurn` takes the areas' shot (`shootCaught`) before anything else, so the event keeps in `zone_move` what the areas did and the questions the end and the next start opened (`keepCaught`).
 The undo takes that back first (`catchesBack`): the unanswered questions, the waiting damages and the effects go, the hit points and the areas' marks return, and then the turn does.
-The end of a part first names the part's marks back (`setCurrent`).
+The end of a part first names the part's marks back (`setCurrent`), and an undo that goes back to an earlier round renames none.
 A question of an area that was answered goes back with the end, and a feature's answer is an action of its own, undone first; the answer to an effect's saving throw is an action of its own, undone first ([below](#an-answered-effect-save)).
 A readied action the end lost, whatever lost it, is in `turn.readied` and waits again, and `turn.held` names who holds one of them as a spell.
 
@@ -227,6 +227,7 @@ What the end and the next start wrote outside the combatants goes back too:
 
 - the opportunity offers the end passed over or skipped wait again (`turn.offers`);
 - the questions the end closed are open again, their wait starting over;
+- the lines of a die that came off a held roll the end dropped say again that they wait for the roll (`held_roll_dropped` goes back with the end);
 - the armor class an effect that ran out gave, and a Wild Shape whose clock ran out, with its clock;
 - the table states a countdown changed or ended are what they were (`turn.states`), and the familiar's sight the start ended is on again (`turn.sights`);
 - temporary hit points the start gave or an ending effect took, a character's or a creature's, are what they were before the end (`temp_cleared`);
@@ -247,6 +248,8 @@ It marks the turn before it passes (`beginEnding`), and its undo gives the turn 
 A save asked at a turn's end that the change closed waits again.
 A confirmed death, a removal and a sixth level of exhaustion have no undo, so the turn they pass stays passed.
 A released turn whose event kept no mark closes the chain (`chainForcedFall`).
+
+The master's `EndTurn` when nobody is on turn (`restartOrphanedTurn`) keeps the mark too: its undo takes back what the start wrote and leaves nobody on turn.
 
 ## What the befores hold
 

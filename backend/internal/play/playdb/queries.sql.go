@@ -12477,6 +12477,7 @@ WITH renamed AS (
         '"' || $2::INT4::TEXT || ':' || $7::TEXT,
         '"' || $2::INT4::TEXT || ':' || $3::UUID::TEXT)::JSONB
     WHERE encounter_id = $6 AND $7::TEXT IS NOT NULL
+      AND EXISTS (SELECT 1 FROM encounters AS e WHERE e.id = $6 AND e.round = $2)
     RETURNING id -- CockroachDB refuses a WITH clause that returns no column
 )
 UPDATE encounters
@@ -12502,7 +12503,8 @@ type SetEncounterStateParams struct {
 // same_turn_of is the current combatant that this write replaces by another
 // member of its group, on the same turn (NULL otherwise): the areas of spells
 // mark who they caught as "<round>:<current combatant>[:suffix]", and those
-// marks are renamed to the new one (RN-37).
+// marks are renamed to the new one (RN-37). An undo that goes back to an
+// earlier round renames none.
 func (q *Queries) SetEncounterState(ctx context.Context, arg SetEncounterStateParams) (Encounter, error) {
 	row := q.db.QueryRow(ctx, setEncounterState,
 		arg.Status,

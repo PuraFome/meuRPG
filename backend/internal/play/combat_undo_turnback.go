@@ -121,7 +121,7 @@ func turnWasOf(c playdb.Combatant) turnWas {
 
 // keepLine keeps the line that an end of turn wrote, for its undo.
 func (c *combatTx) keepLine(kind, id string) {
-	if c.ending != nil && kind != eventDamageDiscarded { // a dropped damage's line has its own undo
+	if c != nil && c.ending != nil && kind != eventDamageDiscarded { // a dropped damage's line has its own undo
 		c.ending.lines = append(c.ending.lines, id)
 	}
 }
