@@ -181,6 +181,35 @@ func TestUndoTurnEnd_TheQuestionOfAnAreaOutOfTimeWaitsAgain(t *testing.T) {
 		(SELECT 1 FROM spell_zones z WHERE z.ended_at IS NOT NULL)`)
 }
 
+// An effect that runs out at a turn's start takes something off the character's sheet: the undo of the end gives it back.
+func TestUndoTurnEnd_WhatARunOutEffectTookOffTheSheetComesBack(t *testing.T) {
+	t.Parallel()
+	for name, run := range map[string]func(t *testing.T){"Mage Armor's armor class": mageArmorRunsOut, "a Wild Shape": aWildShapeRunsOut} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			run(t)
+		})
+	}
+}
+
+func mageArmorRunsOut(t *testing.T) {
+	t.Helper()
+	a, e := turnsFight(t)
+	a.mustAddEffect(t, e, mageArmorKey, []string{"Pensantus"}, nil)
+	a.execSQL(t, `UPDATE combatant_states SET ends_combatant_id = $1, ends_phase = 'start_of_turn', ends_round = 1 WHERE source_key = $2`, a.id(t, "Pensantus"), mageArmorKey)
+	theEndGoesBack(t, a, e, newUndoWatch(t, a))
+	a.wantWritten(t, `SELECT count(*) FROM session_events WHERE kind = 'lasting_effect_ended'`)
+}
+
+// The beast is hurt, and its clock runs out as the druid's next turn starts.
+func aWildShapeRunsOut(t *testing.T) {
+	t.Helper()
+	s, e := formWolfFight(t, 0)
+	s.strikeSalvia(t, e, 3)
+	s.execSQL(t, `UPDATE combatant_states SET ends_combatant_id = $1, ends_phase = 'start_of_turn', ends_round = 2 WHERE source_key = $2`, s.id(t, "Sálvia"), wildShapeEffect)
+	theEndInto(t, s.armed, e, "Sálvia", `SELECT count(*) FROM session_events WHERE kind = 'wild_shape_ended'`)
+}
+
 func TestUndoTurnEnd_ARollModeRequestTheEndClosedIsOpenAgain(t *testing.T) {
 	t.Parallel()
 	for name, answered := range map[string]bool{"waiting for the master": false, "answered and not used": true} {
