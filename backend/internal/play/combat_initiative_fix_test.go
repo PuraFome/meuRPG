@@ -642,6 +642,7 @@ func wantDoneOrAborted(t *testing.T, call string, err error) {
 
 // send is a write that reads nothing of the test, for a goroutine.
 func (a *armed) send(t *testing.T, req *playv1.CorrectInitiativeRequest) func() error {
+	t.Helper()
 	return func() error {
 		_, err := a.master.combat.CorrectInitiative(t.Context(), connect.NewRequest(req))
 		return err
