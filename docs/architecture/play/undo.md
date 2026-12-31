@@ -197,6 +197,7 @@ The first "Desfazer" takes back the save: the fire goes with what it did, and th
 The second takes back the cast: the slot or the Infernal Legacy's use and the reaction come back, and the window asks its first question again.
 When the app rolls the save at once (the aggressor is a player's character), there is one event, and one "Desfazer" takes back all of it.
 While the save waits, the cast has no line of its own, and its undo is offered on the master's newest line (`ListCombatLog`).
+A fire that was typed (the table forces physical dice, [Reactions](reactions.md#the-log-and-undo)) is a step of its own before these: the first "Desfazer" puts it back to waiting, with the hit points, the concentration and the fall it brought; on a player's character, the master's apply is undone before it.
 
 ### An answered concentration save
 

@@ -32564,12 +32564,14 @@ func (x *UncannyDodgeResult) GetDamageAfter() int32 {
 type HellishRebukeResult struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The aggressor's save: only the reactor and the master.
-	Save          *DiceRoll `protobuf:"bytes,1,opt,name=save,proto3" json:"save,omitempty"`
-	SaveDc        int32     `protobuf:"varint,2,opt,name=save_dc,json=saveDc,proto3" json:"save_dc,omitempty"`
-	Saved         bool      `protobuf:"varint,3,opt,name=saved,proto3" json:"saved,omitempty"`
-	Damage        int32     `protobuf:"varint,4,opt,name=damage,proto3" json:"damage,omitempty"`
-	Level         int32     `protobuf:"varint,5,opt,name=level,proto3" json:"level,omitempty"`
-	Racial        bool      `protobuf:"varint,6,opt,name=racial,proto3" json:"racial,omitempty"`
+	Save   *DiceRoll `protobuf:"bytes,1,opt,name=save,proto3" json:"save,omitempty"`
+	SaveDc int32     `protobuf:"varint,2,opt,name=save_dc,json=saveDc,proto3" json:"save_dc,omitempty"`
+	Saved  bool      `protobuf:"varint,3,opt,name=saved,proto3" json:"saved,omitempty"`
+	// 0 while the fire waits for its typed roll: the table forces physical dice and
+	// the caster is a player's character (RN-18).
+	Damage        int32 `protobuf:"varint,4,opt,name=damage,proto3" json:"damage,omitempty"`
+	Level         int32 `protobuf:"varint,5,opt,name=level,proto3" json:"level,omitempty"`
+	Racial        bool  `protobuf:"varint,6,opt,name=racial,proto3" json:"racial,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }

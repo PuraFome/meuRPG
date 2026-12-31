@@ -496,6 +496,9 @@ The line of a concentration save names the spell to the master and the reactor's
 A used Shield keeps `reaction_used` (undoable), and so do a used Slow Fall and a used Parry (the automatic one is undone with the attack).
 A Shield, Parry or Hellish Rebuke let pass, and the master's check on a hit, writes `reaction_declined` (undoable): the undo opens the question again ([Undo](undo.md#a-question-let-pass)).
 A used Hellish Rebuke writes `reaction_answered`, undoable in one or two steps ([Undo](undo.md#a-used-hellish-rebuke)).
+Where the campaign forces physical dice (RN-18) and the reactor is a player's character, the fire waits as a pending damage for its typed roll (`RollDamage`, by the player, or by the master typed or in the app), as any spell damage there.
+The event of the save then has `owed`, the answer's `damage` is 0, and the line gives the save with no amount until the roll, and again if the damage is dropped; the roll, the master's apply and a discard join that line.
+A save that takes none of the fire (Evasion) owes nothing.
 After a used Counterspell or Cutting Words, nothing older is offered for undo.
 The event of a Cutting Words answer cannot be undone; undoing the roll that completed its line puts the line back to waiting.
 A spent reaction records its kind and the round in `combatants.reaction_kind` and `reaction_round`.
@@ -518,7 +521,7 @@ The app decides, and says so:
 - the triggers' "see" and 60 ft come from the Player's Handbook reaction texts;
 - a reaction spell cannot be countered by the app;
 - an NPC bard's ability-check rolls are not asked (no flow rolls an enemy's checks);
-- Hellish Rebuke's fire is always rolled in the app;
+- an NPC's Hellish Rebuke's fire is always rolled in the app (a player's character's is typed where the table forces physical dice);
 - Deflect Missiles' free-hand condition is not checked;
 - the shield counts as wielded unless a two-handed weapon is on the sheet, and a versatile weapon is one-handed (the sheet has no hands);
 - Feather Fall's and Slow Fall's trigger is the pit trap (a creature thrown into a fall by another effect has no window).

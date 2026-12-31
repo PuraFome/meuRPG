@@ -16822,6 +16822,9 @@ export type HellishRebukeResult = Message<"meurpg.play.v1.HellishRebukeResult"> 
   saved: boolean;
 
   /**
+   * 0 while the fire waits for its typed roll: the table forces physical dice and
+   * the caster is a player's character (RN-18).
+   *
    * @generated from field: int32 damage = 4;
    */
   damage: number;
@@ -23603,8 +23606,8 @@ export const CombatService: GenService<{
    * use of a consumable in a running combat, or the entry of a player's
    * character into a running fight and the initiative rolled there. A used
    * Hellish Rebuke whose saving throw is the master's takes two steps: the save,
-   * then the cast. After a used Counterspell or Cutting Words nothing older is
-   * taken back. It restores the hit points, the vitals (spell slots, class resources,
+   * then the cast; a fire that was typed is one more, before them. After a used
+   * Counterspell or Cutting Words nothing older is taken back. It restores the hit points, the vitals (spell slots, class resources,
    * hit points), the economy, the Escudo bonus, the concentration, the death
    * save counts, the defeated flag and the pending damage exactly as they
    * were, and writes a compensating event: the history keeps both. The undone
