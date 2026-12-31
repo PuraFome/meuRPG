@@ -11,7 +11,7 @@ import (
 // leftCharactersOf is Encounter.left_characters (#1662): each character once, in the order of the last leaves. The master
 // gets all, a player only their own, the table screen (no user) none (RN-10). Read while the fight runs and, by the master, once it ended (who gets XP).
 func (s *Service) leftCharactersOf(ctx context.Context, d *encounterData, v combatViewer) ([]*playv1.LeftCharacter, error) {
-	if !v.master && (v.userID == "" || d.enc.Status != statusActive) || d.enc.Status != statusActive && d.enc.Status != statusEnded {
+	if v.userID == "" || d.enc.Status != statusActive && (d.enc.Status != statusEnded || !v.runsFight()) {
 		return nil, nil
 	}
 	rows, err := s.queries.ListCombatantRemovals(ctx, &d.enc.ID)
@@ -24,7 +24,7 @@ func (s *Service) leftCharactersOf(ctx context.Context, d *encounterData, v comb
 		if err != nil {
 			return nil, s.dbError(ctx, "read a removal", err)
 		}
-		if ev.LeftCharacter == "" || !v.master && !v.owns(playdb.Combatant{UserID: ev.LeftUser}) {
+		if ev.LeftCharacter == "" || !v.runsFight() && !v.owns(playdb.Combatant{UserID: ev.LeftUser}) {
 			continue
 		}
 		out = slices.DeleteFunc(out, func(l *playv1.LeftCharacter) bool { return l.CharacterId == ev.LeftCharacter })

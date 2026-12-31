@@ -126,7 +126,7 @@ func TestLeftCharactersOfTwoWhoLeft(t *testing.T) {
 	e := a.mustRemove(t, a.closeFight(t), "Toren")
 	e = a.mustRemove(t, e, "Pensantus")
 	a.wantLeft(t, a.master, "both gone", []string{"Toren"}, []string{"Pensantus"})
-	e = a.mustRemove(t, a.mustJoinLate(t, e, a.toren), "Toren")
+	a.mustRemove(t, a.mustJoinLate(t, e, a.toren), "Toren")
 	a.wantLeft(t, a.master, "Toren gone last", []string{"Pensantus"}, []string{"Toren"})
 	a.wantLeft(t, a.caio, "Toren's player", []string{"Toren"})
 	a.wantLeft(t, a.ana, "Pensantus's player", []string{"Pensantus"})

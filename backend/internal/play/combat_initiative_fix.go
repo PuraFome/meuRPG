@@ -349,9 +349,12 @@ func quietCorrection(d *encounterData, ev actionEvent) bool {
 	return k != nil && (who.Hidden || ev.Secret && (k.Round > 0 || k.TakenBack))
 }
 
+// runsFight says the viewer corrects totals, rolls a hidden attacker as if it were seen and reads everybody who left: the master alone.
+func (v combatViewer) runsFight() bool { return v.master }
+
 // initiativeState puts on p, the copy of c its player or the master reads, where its first turn and its correction
 // stand. A corrected total has no d20 behind it, so none is shown.
-func (d *encounterData) initiativeState(p *playv1.Combatant, c playdb.Combatant, master bool) {
+func (d *encounterData) initiativeState(p *playv1.Combatant, c playdb.Combatant, corrects bool) {
 	p.FirstTurn = d.firstTurn(c.ID)
 	lead := leadOf(d.cs, c)
 	if cmp.Or(lead, &c).InitiativeCorrected != nil { // a correction has been in force
@@ -361,5 +364,5 @@ func (d *encounterData) initiativeState(p *playv1.Combatant, c playdb.Combatant,
 	if c.InitiativeNext != nil && lead == nil {
 		p.InitiativeNext, p.InitiativeNextRound, p.InitiativeCorrected = c.InitiativeNext, d.enc.Round+1, !c.Defeated
 	}
-	p.CanCorrectInitiative = master && d.enc.Status == statusActive && mayCorrect(d.cs, c) == nil
+	p.CanCorrectInitiative = corrects && d.enc.Status == statusActive && mayCorrect(d.cs, c) == nil
 }

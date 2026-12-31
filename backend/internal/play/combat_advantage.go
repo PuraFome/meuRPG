@@ -644,7 +644,7 @@ func (t turnModes) read(target playdb.Combatant, shape attackShape) distance.Rea
 	t.facts.seen = t.pairs.Of(target.ID, target)
 	r := t.facts.attackMode(t.who, target, t.sheet.Traits, shape, t.ownTurn, t.viewer, t.names)
 	read := distance.Reading{Mode: advantage.ModeToProto[r.Mode], Sources: r.Shown, CriticalOnHit: r.CriticalOnHit}
-	if mode, ok := r.without(); ok && t.viewer.master {
+	if mode, ok := r.without(); ok && t.viewer.runsFight() {
 		read.Without = advantage.ModeToProto[mode]
 	}
 	return read

@@ -130,7 +130,7 @@ func heldHiddenRoll(t *testing.T, faces []int32, mode playv1.RollMode) map[strin
 	must(m.combat.MoveCombatant(t.Context(), rq(&playv1.MoveCombatantRequest{CampaignId: w.campaign, EncounterId: rt.encounter.GetId(), CombatantId: rt.ids[npc], IdempotencyKey: newKey(), Col: 4, Row: 4, Forced: true})))
 	heard := rt.playersListen(t)
 	held := rt.mustAttack(m, npc, dagger, labelToren, faces, func(r *playv1.RollAttackRequest) { r.RollMode = mode })
-	if held.GetLuckyOffer() == nil {
+	if held.GetHeldRollOffer().GetLucky() == nil {
 		t.Fatalf("the roll = %v, want the Lucky question", held)
 	}
 	return heard(rt.playersRead(t, rt.encounter.GetId()))

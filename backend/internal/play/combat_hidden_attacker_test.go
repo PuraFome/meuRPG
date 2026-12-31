@@ -264,7 +264,7 @@ func TestAHiddenShooterBesideAnEnemyInTheGame(t *testing.T) {
 	}
 }
 
-// A spell attack proposes the advantage too, and takes "Normal" with no reason: a levelled spell through CastSpell, a
+// A spell attack proposes the advantage too, and takes "Normal" with no reason: a leveled spell through CastSpell, a
 // cantrip through RollAttack.
 func TestASpellAttackOfAHiddenCreature(t *testing.T) {
 	t.Parallel()
@@ -337,10 +337,10 @@ func TestAHeldRollOfAHiddenCreatureTakesNormalWithNoReason(t *testing.T) {
 	})
 	e := c.ambush(t, c.enemyFight(t, thief, 7), "Ladino")
 	held := c.mustAttack(t, c.master, e, "Ladino", rapier, "Toren", askedWith(askNormal, 1, 1))
-	if held.GetLuckyOffer() == nil {
+	if held.GetHeldRollOffer().GetLucky() == nil {
 		t.Fatalf("the roll = %v, want the Lucky question", held)
 	}
-	answer, err := c.answerLucky(t, c.master, e, held.GetLuckyOffer().GetHoldId(), rerollTyped(12))
+	answer, err := c.answerLucky(t, c.master, e, held.GetHeldRollOffer().GetHoldId(), rerollTyped(12))
 	if err != nil {
 		t.Fatalf("AnswerLucky() error = %v", err)
 	}

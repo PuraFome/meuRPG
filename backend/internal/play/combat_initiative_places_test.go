@@ -201,7 +201,7 @@ func (p *play) correct(t *testing.T, what, id string, total int32) {
 	p.cs = after
 }
 
-// totalsAround are the new totals to try: above the first, between each two neighbours, equal to each, below the last.
+// totalsAround are the new totals to try: above the first, between each two neighbors, equal to each, below the last.
 func totalsAround(cs []playdb.Combatant) []int32 {
 	var have []int32
 	for _, c := range cs {

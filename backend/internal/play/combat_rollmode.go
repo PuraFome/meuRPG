@@ -84,7 +84,7 @@ func (s *Service) chooseMode(ctx context.Context, c *combatTx, v combatViewer, a
 	if !asked || want == truth.Mode {
 		return out, nil
 	}
-	if mode, ok := truth.without(); ok && v.master && want == mode {
+	if mode, ok := truth.without(); ok && v.runsFight() && want == mode {
 		out.Mode = want // no reason is asked, and none is kept
 		return out, nil
 	}

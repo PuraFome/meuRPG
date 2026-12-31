@@ -489,7 +489,6 @@ func TestCorrectInitiativeOfALatecomerBehindTheTurn(t *testing.T) {
 	if got.GetActed() || !got.GetFirstNextRound() {
 		t.Errorf("Brisa: %v, want acted false and first_next_round", got)
 	}
-
 }
 
 func TestCorrectInitiativeOfANewMonsterInARunningFight(t *testing.T) {
