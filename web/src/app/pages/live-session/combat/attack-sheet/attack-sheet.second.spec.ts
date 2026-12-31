@@ -415,7 +415,7 @@ describe('AttackSheet: the second creature of a weapon cantrip (#868)', () => {
     button(roll).click();
     await settle();
     expect(text()).not.toContain('Essa criatura não está mais na lista');
-    expect(text()).toContain('Esse dano não existe mais.');
+    expect(text()).toContain('Você não pode mais rolar esse dano.');
   });
 
   /** The refusal of the second creature, with the read of the list held until the test lets it answer. */

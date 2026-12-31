@@ -106,7 +106,7 @@ function setup(
         useValue: fakeCombatClient({
           declineOpportunity: async (_c: string, _e: string, id: string) => {
             if (opts.gone) {
-              throw new ConnectError('x', Code.NotFound);
+              throw new ConnectError('x', Code.Aborted);
             }
             declined.push(id);
             return encounter({ opportunityOffers: [] });

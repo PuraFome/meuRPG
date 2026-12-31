@@ -279,6 +279,20 @@ describe('CombatView calls: one client call per action', () => {
     expect(view.error()).toBe('Você não pode fazer isso agora.');
   });
 
+  it.each([
+    ['offers.answer', [{ offer: OFFER }], 'declineOpportunity'],
+    ['offers.skip', [OFFER], 'skipOpportunity'],
+    ['offers.withdraw', [OFFER], 'withdrawOpportunity'],
+  ] as const)('%s says the offer is gone, and the screen updated', async (method, args, name) => {
+    const { view } = mountCombatView({
+      enc: grid('g', goblin(), toren()),
+      master: true,
+      api: { [name]: refuse(Code.Aborted) },
+    });
+    expect(await callPath(view, method, [...args])).toBe(false);
+    expect(view.error()).toBe('Essa oferta não existe mais. A tela foi atualizada.');
+  });
+
   it("the eye of a concentration's name sends the master's choice", async () => {
     const caster = goblin({
       concentrating: true,
