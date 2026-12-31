@@ -168,6 +168,15 @@ describe('joint turns (MR-013)', () => {
     expect(playsBefore(turn)).toBe('do Capitão Goblin');
   });
 
+  it('leaves a defeated one of the turn that is running out of who plays before', () => {
+    const e = encounter({
+      combatants: [brisa, { ...toren, mine: false, defeated: true }, { ...pens, mine: true }],
+      turnGroupIds: ['b', 't'],
+      currentCombatantId: 'b',
+    });
+    expect(playsBefore(e)).toBe('da Brisa');
+  });
+
   it('names the next group from the totals on the master copy, which has no npc_only_groups', () => {
     const e = encounter({
       combatants: [pens, g1, g2, brisa],
