@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -217,6 +218,127 @@ func TestUndoTurnOrder_TheLastSaveAtTheEnd(t *testing.T) {
 		t.Fatalf("saves waiting = %d, want the turn held by one", n)
 	}
 	a.orderGoesBack(t, func() { a.mustSave(t, a.master, e, effectSaveFace(20)) })
+}
+
+// passes are the two ways a window that nobody uses is answered: its player's "Deixar passar" and the server's clock.
+func (a *armed) passes(t *testing.T, u *user, kind playv1.ReactionKind) map[string]func() {
+	t.Helper()
+	return map[string]func(){
+		"its player passes": func() { a.mustAnswer(t, u, a.get(t, a.master), a.windowOf(t, u, kind).GetId(), passAnswer) },
+		"the server's clock passes": func() {
+			g := &passGate{s: a.h.svc, campaignID: a.campaignID, since: a.h.svc.now()}
+			a.h.clock.advance(5 * time.Minute)
+			if err := g.passOver(t.Context()); err != nil {
+				t.Fatalf("passOver() error = %v", err)
+			}
+		},
+	}
+}
+
+// lastHeldBySave ends the round's last turn, the captain's, with a correction that waits and a save that holds it.
+func (a *armed) lastHeldBySave(t *testing.T) *playv1.Encounter {
+	t.Helper()
+	e := a.get(t, a.master)
+	a.mustAddEffect(t, e, holdPerson, []string{"Capitão Goblin"}, a.rounds(t, 10, "Capitão Goblin"))
+	a.turnTo(t, 2, "Capitão Goblin")
+	a.fixThatWaits(t, "Toren")
+	a.mustEndTurnRaw(t, a.get(t, a.master))
+	if n := a.openSaves(t); n != 1 {
+		t.Fatalf("saves waiting = %d, want the turn held by one", n)
+	}
+	return e
+}
+
+// A readied action fired while the save waits holds the turn after it: the pass of its window is what ends the turn.
+func TestUndoTurnOrder_TheReadiedWindowAfterTheSave(t *testing.T) {
+	t.Parallel()
+	for _, how := range []string{"its player passes", "the server's clock passes"} {
+		t.Run(how, func(t *testing.T) {
+			t.Parallel()
+			a := totals(t)
+			a.turnTo(t, 2, "Toren")
+			a.mustReady(t, a.caio, a.readyAttack(t, a.get(t, a.master)))
+			a.turnTo(t, 2, "Goblin")
+			e := a.lastHeldBySave(t)
+			a.mustFire(t, e, "Toren")
+			a.mustSave(t, a.master, e, effectSaveFace(20))
+			a.orderGoesBack(t, a.passes(t, a.caio, kindReadied)[how])
+		})
+	}
+}
+
+// A readied move used after the save opens a feature's window, which holds the turn once more.
+func TestUndoTurnOrder_TheFeatureWindowAfterTheSave(t *testing.T) {
+	t.Parallel()
+	for _, how := range []string{"its player passes", "the server's clock passes"} {
+		t.Run(how, func(t *testing.T) {
+			t.Parallel()
+			m := haloTable(t, whenItMoves)
+			m.fightHalo(t)
+			m.put(t, "Goblin", 12, 5)
+			m.turnTo(t, 1, "Goblin,Capitão Goblin")
+			ready := m.readyMoveRequest(t, m.get(t, m.master))
+			ready.CombatantId = m.id(t, "Goblin")
+			m.mustReady(t, m.master, ready)
+			m.toTheRoundsLastTurn(t)
+			m.fixThatWaits(t, "Toren")
+			m.mustAddEffect(t, m.get(t, m.master), holdPerson, []string{"Capitão Goblin"}, m.rounds(t, 10, "Capitão Goblin"))
+			m.mustEndTurnRaw(t, m.get(t, m.master))
+			m.mustFire(t, m.get(t, m.master), "Goblin")
+			m.mustSave(t, m.master, m.get(t, m.master), effectSaveFace(20))
+			if _, err := m.frozenMove(t, m.master, "Goblin", 7, 5, func(r *playv1.MoveCombatantRequest) { r.ReleaseReadied = true }); err != nil {
+				t.Fatalf("the readied move: %v", err)
+			}
+			m.orderGoesBack(t, m.passes(t, m.ana, kindFeature)[how])
+		})
+	}
+}
+
+// The damage of an enemy's area on a character is only rolled, names no attacker, and is not applied while a window is open
+// (reactionGate): it opens no Hellish Rebuke (rebukeOwed), so none ever holds the turn that ended.
+func TestUndoTurnOrder_AnAreasDamageOpensNoRebuke(t *testing.T) {
+	t.Parallel()
+	c := newCaveFrom(t, func(a *armed) {
+		a.toren = a.caio.caster(t, a.campaignID, "Toren", "class:druid", "race:human", 5, abilities(12, 12, 14, 16, 10), nil, nil, nil, []string{flamingSphereKey})
+		a.pens = a.ana.hero(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 1, abilities(10, 14, 12, 10, 10), nil, []string{fireBolt})
+		a.bri = a.bia.hero(t, a.campaignID, "Brisa", "class:fighter", "race:tiefling", 3, abilities(10, 12, 14, 10, 14), []string{rapier}, nil)
+	})
+	c.start(t, plan{
+		npcs: []*playv1.Participant{{CharacterId: c.goblin.GetId()}}, npcRolls: []int{15},
+		players: map[string]int32{"Toren": 20, "Pensantus": 12, "Brisa": 1}, reveal: []string{"Goblin"},
+		at: map[string][2]int32{"Toren": {5, 7}, "Pensantus": {12, 7}, "Brisa": {9, 7}, "Goblin": {20, 7}},
+	})
+	c.execSQL(t, `UPDATE combatants SET side = 'enemy' WHERE label = 'Toren'`)
+	c.castSphere(t, 2, 9, 8)
+	c.turnTo(t, 1, "Brisa")
+	e := c.get(t, c.master)
+	c.mustAddEffect(t, e, holdPerson, []string{"Brisa"}, c.rounds(t, 10, "Brisa"))
+	c.mustEndTurnRaw(t, e)
+	c.h.roller.queue(2, 3)
+	area := slices.IndexFunc(c.windows(t, c.bia), func(w *playv1.ReactionWindow) bool { return w.GetEffectSave().GetZoneId() != "" })
+	if _, err := c.rollEffectSave(t, c.bia, e, c.windows(t, c.bia)[area].GetId(), effectSaveFace(1)); err != nil {
+		t.Fatalf("RollEffectSave() error = %v", err)
+	}
+	var burn string
+	if err := c.h.pool.QueryRow(t.Context(), `SELECT id::TEXT FROM pending_damages WHERE target_id = $1 AND status = 'rolled'`, c.id(t, "Brisa")).Scan(&burn); err != nil {
+		t.Fatalf("read the area's damage: %v", err)
+	}
+	_, err := c.settle(t, c.master, e, burn, true)
+	wantBlockedBy(t, "the damage while the other save waits", err, blockedReactionPending)
+	c.mustSave(t, c.bia, e, effectSaveFace(20))
+	if now := c.get(t, c.master); now.GetRound() != 2 || group(now) != "Toren" {
+		t.Fatalf("round %d, on turn %q, want Toren in round 2", now.GetRound(), group(now))
+	}
+	hp := c.vitals(t, c.bri).GetHitPointsCurrent()
+	if _, err := c.settle(t, c.master, e, burn, true); err != nil {
+		t.Fatalf("ApplyPendingDamage() error = %v", err)
+	}
+	if got := c.vitals(t, c.bri).GetHitPointsCurrent(); got >= hp || got == 0 {
+		t.Fatalf("Brisa's hit points = %d after %d: the case is not the one under test", got, hp)
+	}
+	if ws := c.windows(t, c.master); len(ws) != 0 {
+		t.Errorf("windows after the area's damage = %v, want none", ws)
+	}
 }
 
 // An area's save answered after the end passes the turn by itself, and the answer is no step of its own: the order
