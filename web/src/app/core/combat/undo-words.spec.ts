@@ -136,6 +136,44 @@ describe('undoWords: the damage steps', () => {
       stays: both,
     });
   });
+
+  it('names only the hit when the damage dropped was never rolled', () => {
+    const dropped = step(UndoStepKind.DAMAGE_DISCARDED, {
+      targetCombatantId: 'g1',
+      amount: 0,
+      notRolled: true,
+    });
+    expect(
+      words(dropped, attack('t', 'Toren', { targetId: 'g1', targetLabel: 'Goblin 1' })),
+    ).toEqual({
+      what: 'o descarte do dano no Goblin 1',
+      stays: 'Fica o ataque do Toren, que acertou.',
+    });
+    expect(words(dropped, spell(damaged())).stays).toBe('Fica a magia do Pensantus.');
+  });
+
+  it('calls a cure dropped a cure, with its number only when it was rolled', () => {
+    const cure = { heal: true, targetCombatantId: 'b' };
+    expect(
+      words(step(UndoStepKind.DAMAGE_DISCARDED, { ...cure, amount: 8 }), spell(damaged())),
+    ).toEqual({ what: 'o descarte da cura de 8 em Brisa', stays: 'Fica a magia do Pensantus.' });
+    expect(
+      words(
+        step(UndoStepKind.DAMAGE_DISCARDED, { ...cure, amount: 0, notRolled: true }),
+        spell(damaged()),
+      ),
+    ).toEqual({ what: 'o descarte da cura em Brisa', stays: 'Fica a magia do Pensantus.' });
+  });
+
+  it('writes no "de 0" and no host with no name', () => {
+    expect(words(step(UndoStepKind.DAMAGE_APPLIED, { amount: 0 }), null).what).toBe(
+      'o dano aplicado em Toren',
+    );
+    expect(words(step(UndoStepKind.DAMAGE_ROLLED), attack('', '')).stays).toBe('');
+    expect(
+      words(step(UndoStepKind.LEGENDARY_SAVE_ANSWERED), { ...spell(), actorLabel: '' }).stays,
+    ).toBe('');
+  });
 });
 
 describe('undoWords: a spell, a trap, an area, a reaction', () => {
@@ -306,6 +344,23 @@ describe('undoWords: the end of a turn', () => {
       what: 'o fim do turno da Brisa',
       stays: 'A vez volta para Brisa. O que Brisa já gastou continua gasto.',
     });
+  });
+});
+
+describe('undoWords: a step with no creature of its own', () => {
+  it('reads "a última ação", with nothing under it', () => {
+    const none = { actorCombatantId: '', targetCombatantId: '' };
+    for (const kind of [
+      UndoStepKind.TURN_ENDED,
+      UndoStepKind.TURN_PART_ENDED,
+      UndoStepKind.MOVE,
+      UndoStepKind.RESOURCE_USED,
+      UndoStepKind.CONCENTRATION_ENDED,
+      UndoStepKind.REACTION_DECLINED,
+      UndoStepKind.OPPORTUNITY_DECLINED,
+    ]) {
+      expect(words(step(kind, none), null)).toEqual({ what: 'a última ação', stays: '' });
+    }
   });
 });
 

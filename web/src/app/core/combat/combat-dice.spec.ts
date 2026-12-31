@@ -21,6 +21,7 @@ import {
   treatedSentence,
   treatedSpeech,
   typedTotal,
+  rollLabel,
 } from './combat-dice';
 
 function roll(over: Partial<DiceRoll>): DiceRoll {
@@ -95,6 +96,15 @@ describe('a typed roll', () => {
     expect(parseSum('9', 2, 12)).toBe(9);
     expect(parseSum('13', 2, 12)).toBeNull();
     expect(parseSum('1', 2, 12)).toBeNull();
+  });
+});
+
+describe('the line above the dice to type', () => {
+  it('says "os dois" for exactly two, "os dados" for three or more, nothing for one', () => {
+    expect(rollLabel('1d10', 1, 'o dano')).toBe('Role 1d10 para o dano');
+    expect(rollLabel('2d10', 2, 'o dano')).toBe('Role 2d10 para o dano: some os dois');
+    expect(rollLabel('3d10', 3, 'o dano')).toBe('Role 3d10 para o dano: some os dados');
+    expect(rollLabel('4d8', 4, 'a cura')).toBe('Role 4d8 para a cura: some os dados');
   });
 });
 

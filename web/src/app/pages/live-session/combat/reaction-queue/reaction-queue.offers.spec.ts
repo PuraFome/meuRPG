@@ -304,7 +304,9 @@ describe("the master's offers in the queue (#557)", () => {
       api.answerParry.mockRejectedValueOnce(new ConnectError('x', Code.NotFound));
       button(el, 'Deixar passar').click();
       await settle(fixture);
-      expect(el.querySelector('[role="alert"]')).not.toBeNull();
+      expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+        'Essa pergunta não existe mais.',
+      );
       expect(button(el, 'Tentar de novo')).toBeUndefined();
       expect(texts(el, '[data-testid="parry-offer"] button')).toHaveLength(2);
     });

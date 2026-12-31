@@ -316,6 +316,9 @@ describe('the damage still to roll', () => {
     expect(damageLabelOf(null, { count: 2, name: '2d8' }, 'Espada')).toBe(
       'Role 2d8 para o dano: some os dois',
     );
+    expect(damageLabelOf(null, { count: 3, name: '3d10' }, 'Espada')).toBe(
+      'Role 3d10 para o dano: some os dados',
+    );
     expect(damageLabelOf(null, null, 'Espada')).toBe('Role  para o dano');
     expect(damageLabelOf(brutal, damageDiceOf(brutal), 'Espada')).not.toBe('');
   });

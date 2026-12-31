@@ -186,6 +186,20 @@ describe('the small kinds', () => {
     );
   });
 
+  it('gives the temporary hit points their numbers when only they were corrected', () => {
+    const line = {
+      kind: CombatLogKind.HIT_POINTS_ADJUSTED,
+      targetLabel: 'Toren',
+      temporaryPoints: true,
+      hitPointsDelta: 5,
+      hitPointsAfter: 5,
+      keyNamePt: 'Lobo',
+    };
+    const said = ' teve os PV temporários ajustados pelo mestre, de 0 para 5';
+    expect(text(line)).toBe(said);
+    expect(text({ ...line, hidden: true }, PLAYER)).toBe(said);
+  });
+
   it('writes the end of a part of a joint turn, in the gender of the name', () => {
     expect(
       text({ kind: CombatLogKind.TURN_PART_ENDED, actorLabel: 'Brisa' }),
