@@ -238,6 +238,9 @@ The end of a part first names the part's marks back (`setCurrent`), and an undo 
 A question of an area that was answered goes back with the end, and a feature's answer is an action of its own, undone first; the answer to an effect's saving throw is an action of its own, undone first ([below](#an-answered-effect-save)).
 A readied action the end lost, whatever lost it, is in `turn.readied` and waits again, and `turn.held` names who holds one of them as a spell.
 
+An end that changed the round put the waiting initiative totals in force (`saveNextRound`): `turn.order` keeps each combatant's initiative columns as they were before that, and the undo writes them back, so the order, each total, each correction that waited and each notice are what they were, and passing the turn again brings the correction into force again.
+An end with no correction waiting keeps no `turn.order`.
+
 What the end and the next start wrote outside the combatants goes back too:
 
 - the opportunity offers the end passed over or skipped wait again (`turn.offers`);
@@ -261,6 +264,7 @@ A change other than `EndTurn` passes the turn when it releases a turn held for a
 It marks the turn before it passes (`beginEnding`), and its undo gives the turn back with what the next start wrote, before its own put-back (`turnFirst`).
 A save asked at a turn's end, or for a concentration, that the change closed waits again, so the turn that came back is held.
 The answer to an area's save is no step of its own: the line of the turn it passed carries `by_zone_move`, the walk goes on to the action that asked, and the undo of that action gives the turn back too.
+When that answer changed the round, the order kept in its own event goes back with the action that asked (`zoneAnswerBack`).
 A change that has no undo of its own closes the chain, also when it passes the turn: a confirmed death, a removal, a sixth level of exhaustion, the master's end of an effect or of its hold on a target (`EndLastingEffect`, `RemoveEffectTarget`) and a correction of a character's vitals (`AdjustCharacterVitals`) that passes the turn.
 An ordinary correction of a character's vitals, one that passes no turn, does not close the chain: the walk passes over it to the action before it.
 To give back the turn alone would leave half of such a change standing.

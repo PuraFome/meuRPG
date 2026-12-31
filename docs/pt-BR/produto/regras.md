@@ -257,11 +257,13 @@ O mestre também pode corrigir à mão, a qualquer momento da sessão, PV, PV te
 - **Magias e recursos.** Uma magia gasta o espaço (ou o espaço de pacto) quando é conjurada, e um reenvio não gasta duas vezes. Uma magia de cura cura na hora, até o máximo, e levanta quem estava em 0. Os usos de classe e raça (Retomar o Fôlego, Surto de Ação, Fúria...) também são contados. Um recurso sem limite mostra "ilimitado".
 - **O "Desfazer última ação" do mestre** desfaz a última ação; cada desfazer também fica registrado.
   O jogador que tem uma rolagem ou uma magia desfeita com a folha aberta, ou o turno desfeito, é avisado, com o que voltou; quem não perdeu a vez não lê nada.
+  Lacuna conhecida: o que voltou depois de um ataque ou uma magia desfeitos não nomeia o uso de uma característica de classe.
   Marcar cobertura, esconder ou mostrar uma criatura e "Ajustar" um personagem não fecham o "Desfazer": ele volta a ação anterior e deixa o que o mestre mudou.
   Se o "Ajustar" mudou pontos de vida que a ação também mudou, o "Desfazer" é recusado.
   Ele também é recusado quando o mestre ajustou, depois da ação, um personagem que ela envolve, mesmo que o ajuste seja de outra coisa: o mestre segue à mão.
   Um "Ajustar" que encerra os efeitos de uma concentração fecha o "Desfazer".
   O fim de um turno, ou da parte de um integrante, também é um passo, mesmo quando foi o jogador que encerrou: até alguém agir, "Desfazer" devolve tudo o que o fim e o começo do turno seguinte mudaram no combate ([os casos](../../architecture/play/undo.md#the-end-of-a-turn)).
+  Se aquele fim começou uma rodada nova, a ordem, cada total de iniciativa, cada correção que ainda esperava e o aviso dela voltam como estavam.
   Um dano que o mestre passou por cima ao encerrar o turno continua descartado, e é o próximo passo.
   Uma pergunta respondida que tem um "Desfazer" próprio volta antes.
   Uma ação que faz o turno passar volta junto com o turno.

@@ -257,11 +257,13 @@ The master can also correct hit points, temporary hit points, spell slots (and p
 - **Spells and resources.** A spell spends its slot (or pact slot) when it is cast, and a resend does not spend twice. A healing spell heals at once, up to the maximum, and raises whoever was at 0. Class and race uses (Second Wind, Action Surge, Rage...) are counted too. A resource without a limit shows "ilimitado".
 - **The master's "Desfazer última ação"** undoes the last action; each undo is itself recorded.
   A player whose roll or cast is taken back with its sheet open, or whose turn is taken back, is told so, with what came back; a player whose turn did not leave them is told nothing.
+  Known gap: what came back after an undone attack or cast does not name the use of a class feature.
   Marking cover, hiding or showing a creature and "Ajustar" on a character do not close "Desfazer": it takes back the earlier action and leaves what the master changed.
   If the "Ajustar" changed hit points that the action also changed, "Desfazer" is refused.
   It is also refused when the master adjusted, after the action, a character it involves, even if the adjustment is about something else: the master goes on by hand.
   An "Ajustar" that ends the effects of a concentration closes "Desfazer".
   The end of a turn, or of one member's part, is a step too, also when the player ended it: until somebody acts, "Desfazer" gives back all that the end and the start of the next turn changed in the fight ([the cases](../architecture/play/undo.md#the-end-of-a-turn)).
+  If that end began a new round, the order, each initiative total, each correction still waiting and its notice come back as they were.
   A damage the master passed the turn over stays dropped, and is the next step.
   An answered question that has a "Desfazer" of its own goes back first.
   An action that passes the turn goes back with the turn.
