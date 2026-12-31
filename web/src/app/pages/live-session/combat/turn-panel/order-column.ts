@@ -94,7 +94,9 @@ import { CombatantToken } from '../../../../shared/combatant-token/combatant-tok
             <span class="row__word" [class.row__word--out]="c.defeated">
               @if (c.defeated) {<mat-icon aria-hidden="true">close</mat-icon>}{{ word(c) }}
             </span>
-            @if (creature(c) && c.initiativeNext !== undefined) {<app-row-later [total]="c.initiativeNext" [round]="c.initiativeNextRound" />}
+            @if (creature(c) && c.initiativeNext !== undefined) {
+              <app-row-later [total]="c.initiativeNext" [round]="c.initiativeNextRound" />
+            }
             @if (c.wildShapeBeastKey && !c.mine) {
               <app-form-tag [beast]="c.wildShapeBeastNamePt" />
             }

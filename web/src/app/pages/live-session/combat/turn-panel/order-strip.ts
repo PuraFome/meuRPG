@@ -88,7 +88,9 @@ import { FormTag } from '../combatant-tags/form-tag';
         </span>
         <span class="chip__name" [class.chip__name--out]="c.defeated">{{ c.label }}</span>
         <span class="chip__sub">{{ word(c) }}</span>
-        @if (creature(c) && c.initiativeNext !== undefined) {<app-row-later [total]="c.initiativeNext" [round]="c.initiativeNextRound" />}
+        @if (creature(c) && c.initiativeNext !== undefined) {
+          <app-row-later [total]="c.initiativeNext" [round]="c.initiativeNextRound" />
+        }
         @if (c.wildShapeBeastKey) {
           <app-form-tag [beast]="c.wildShapeBeastNamePt" />
         }
