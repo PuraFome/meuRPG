@@ -1,4 +1,4 @@
-import { CombatantKind } from '../../../gen/meurpg/play/v1/combat_pb';
+import { CombatantKind, FirstTurn } from '../../../gen/meurpg/play/v1/combat_pb';
 import { combatant, encounter } from './combat-testing';
 import { summonResult } from './summon-result';
 
@@ -49,6 +49,17 @@ describe('what the player reads after Conjurar Animais (E9-12 state 2)', () => {
     const r = summonResult(encounter({ combatants: [canhao] }), ['c']);
     expect(r.text.replace(/\u00a0/g, ' ')).toBe(
       'O Canhão entra no combate. Ele age com a sua ação bônus.',
+    );
+  });
+
+  it('stands in the order of the next round for creatures that play first in it', () => {
+    const late = (n: number) => ({ ...wolf(n), firstTurn: FirstTurn.NEXT_ROUND });
+    const e = encounter({
+      combatants: [order[0], late(1), late(2), order[1]],
+      nextRoundIds: ['g2', 'w1', 'w2', 'g'],
+    });
+    expect(summonResult(e, ['w1', 'w2']).text.replace(/\u00a0/g, ' ')).toContain(
+      'Eles agem juntos, depois do Goblin 2.',
     );
   });
 });

@@ -114,6 +114,7 @@ export function encounter(over: Partial<Encounter> = {}): Encounter {
     opportunityOffers: [],
     deaths: [],
     leftCharacters: [],
+    nextRoundIds: [],
     zones: [],
     rollModeRequests: [],
     sunlightOn: false,
