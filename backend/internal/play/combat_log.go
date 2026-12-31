@@ -1106,7 +1106,7 @@ func (b *logBuilder) reactionAnswered(e playdb.ListEncounterEventsRow, entry *lo
 		return false
 	}
 	entry.kind = playv1.CombatLogKind_COMBAT_LOG_KIND_REACTION_WINDOW
-	b.registerCut(entry)
+	b.registerWaits(entry)
 	return true
 }
 
