@@ -4462,7 +4462,8 @@ test('a arma com Recarga que já disparou passa no axe e nas conferências de la
 });
 
 /** What a player reads when the master undoes (#1666, #1850): the attack sheet with the damage alone undone, then with the
- * whole attack undone, and the turn's card once an ended turn is taken back. The sheet stays open in the player's page. */
+ * whole attack undone, the cast sheet with a spell undone, and the turn's card once an ended turn is taken back. The
+ * sheet stays open in the player's page. */
 async function scanUndoneScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
   const viewport = { width, height: 900 };
   const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport });
@@ -4474,7 +4475,7 @@ async function scanUndoneScreens(browser: Browser, colorScheme: 'light' | 'dark'
   try {
     await m.goto('/');
     await p.goto('/');
-    const table = await tableForCombat(m, p, `Acessibilidade desfazer ${Date.now()}`, true, true);
+    const table = await tableForCombat(m, p, `Acessibilidade desfazer ${Date.now()}`, true, true, { sheet: pensantusCasting });
     campaignId = table.campaignId;
     await beginAttackCombatRPC(m, table, { Pensantus: 20, 'Capitão Goblin': 15, 'Goblin 1': 5, 'Goblin 2': 4 });
     const undo = async () => {
@@ -4504,6 +4505,21 @@ async function scanUndoneScreens(browser: Browser, colorScheme: 'light' | 'dark'
     await expect(p.getByTestId('sheet-undone')).toContainText('O mestre desfez este ataque. Sua ação voltou.');
     await expect(p.getByRole('button', { name: 'Voltar à sua vez' })).toBeFocused();
     await expectScreenPasses(p, `Atacar, o mestre desfez o ataque ${where}`);
+    await p.getByRole('button', { name: 'Voltar à sua vez' }).click();
+
+    // A spell with a slot, cast and not yet rolled: the undo takes back the whole cast.
+    await openActionTab(p, 'Magias');
+    await p.getByRole('button', { name: 'Conjurar Mísseis Mágicos' }).click();
+    await p.getByRole('region', { name: 'Escolha do alvo' }).getByRole('button', { name: 'Escolher na lista' }).click();
+    for (let dart = 0; dart < 3; dart++) {
+      await p.getByRole('button', { name: 'Pôr um dardo em Goblin 1' }).click();
+    }
+    await p.getByRole('dialog').getByRole('button', { name: 'Conjurar Mísseis Mágicos' }).click();
+    await expect(p.getByText('Falta rolar o dano.').first()).toBeVisible();
+    await undo();
+    await expect(p.getByTestId('sheet-undone')).toContainText('O mestre desfez esta magia. Sua ação e o espaço de 1º nível voltaram.');
+    await expect(p.getByRole('button', { name: 'Voltar à sua vez' })).toBeFocused();
+    await expectScreenPasses(p, `Conjurar, o mestre desfez a magia ${where}`);
     await p.getByRole('button', { name: 'Voltar à sua vez' }).click();
 
     // The turn comes round to Pensantus again, and the master takes back the end that brought it.

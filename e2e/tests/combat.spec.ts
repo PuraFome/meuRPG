@@ -775,6 +775,59 @@ test(
   },
 );
 
+test(
+  "a ficha de ataque aberta do jogador diz o dano e depois o ataque que o mestre desfaz",
+  { tag: ["@MR-014", "@RN-02"] },
+  async ({ browser }) => {
+    test.setTimeout(180_000);
+    const { m, p, campaignId, done } = await actingTable(
+      browser,
+      "Desfazer com a ficha aberta",
+      playerFirst,
+    );
+    try {
+      await openSessionPage(m, campaignId);
+      await openSessionPage(p, campaignId);
+      await p.getByRole("button", { name: "Atacar com Raio de Fogo" }).click();
+      await p
+        .getByRole("region", { name: "Escolha do alvo" })
+        .getByRole("button", { name: "Escolher na lista" })
+        .click();
+      await p.locator("label", { hasText: "Goblin 1" }).click();
+      await p.getByRole("button", { name: "Digitar o resultado" }).click();
+      await p.getByLabel(/Role 1d20/).fill("16");
+      await p.getByRole("button", { name: "Confirmar 16" }).click();
+      await p.getByRole("button", { name: "Digitar o resultado" }).click();
+      await p.getByLabel(/Role 1d10/).fill("3");
+      await p.getByRole("button", { name: "Confirmar 3" }).click();
+      await expect(
+        p.getByRole("button", { name: "Voltar à sua vez" }),
+      ).toBeFocused();
+
+      // An NPC's damage lands at once: the first undo takes back the damage alone, the second the attack.
+      await openCombatPanel(m, "Registro");
+      const undo = async () => {
+        await m
+          .getByRole("button", { name: "Desfazer última ação" })
+          .first()
+          .click();
+        await m.getByRole("button", { name: "Desfazer", exact: true }).click();
+        await expect(
+          m.getByRole("alertdialog", { name: "Desfazer a última ação" }),
+        ).toHaveCount(0);
+      };
+      await undo();
+      await expect(p.getByText("O mestre desfez o dano.")).toBeVisible();
+      await undo();
+      await expect(p.getByTestId("sheet-undone")).toContainText(
+        "O mestre desfez este ataque. Sua ação voltou.",
+      );
+    } finally {
+      await done();
+    }
+  },
+);
+
 /** The player's "Ver mapa" opens the whole map, which follows the master's move, and the way back brings the fight again. */
 async function playerWatchesMapMove(
   m: Page,
