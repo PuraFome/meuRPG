@@ -156,7 +156,7 @@ describe('the small kinds', () => {
   });
 
   it('writes the hit points the master changed, down, up or by zero, with or without the total', () => {
-    const base = { kind: CombatLogKind.HIT_POINTS_ADJUSTED, targetLabel: 'Goblin' };
+    const base = { kind: CombatLogKind.HIT_POINTS_ADJUSTED, targetLabel: 'Goblin', hidden: true };
     expect(text({ ...base, hitPointsDelta: 3, hitPointsAfter: 10 })).toMatchInlineSnapshot(
       `" recuperou 3 PV, por ajuste do mestre, agora com 10 PV"`,
     );
@@ -165,6 +165,24 @@ describe('the small kinds', () => {
     );
     expect(text({ ...base, hitPointsDelta: 0, hitPointsAfter: 7 })).toMatchInlineSnapshot(
       `" teve os PV ajustados pelo mestre, agora com 7 PV"`,
+    );
+  });
+
+  it('writes one sentence for the hit points of a character, with the old and new number when sent', () => {
+    const toren = { kind: CombatLogKind.HIT_POINTS_ADJUSTED, targetLabel: 'Toren' };
+    const folha = { kind: CombatLogKind.HIT_POINTS_ADJUSTED, targetLabel: 'Folha' };
+    expect(text({ ...toren, hitPointsDelta: -6, hitPointsAfter: 34 })).toBe(
+      ' teve os PV ajustados pelo mestre, de 40 para 34',
+    );
+    expect(text({ ...toren, hitPointsDelta: 4, hitPointsAfter: 44 })).toBe(
+      ' teve os PV ajustados pelo mestre, de 40 para 44',
+    );
+    expect(text({ ...folha, hitPointsDelta: -6, hitPointsAfter: 2, keyNamePt: 'Lobo' })).toBe(
+      ' teve os PV do Lobo ajustados pelo mestre, de 8 para 2',
+    );
+    expect(text({ ...toren, hitPointsDelta: 0 }, PLAYER)).toBe(' teve os PV ajustados pelo mestre');
+    expect(text({ ...toren, hitPointsDelta: 0, hitPointsAfter: 40 })).toBe(
+      ' teve os PV ajustados pelo mestre',
     );
   });
 
