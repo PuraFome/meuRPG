@@ -1,6 +1,6 @@
 import { effect, untracked } from '@angular/core';
 
-import { CombatLogKind } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { CombatLogKind, PendingDamageStatus } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { openPendingDamages } from '../../../../core/combat/attack-flow';
 import type { CombatClient } from '../../../../core/combat/combat-client';
 import { watchUndoneRoll } from '../../../../core/combat/undone-watch';
@@ -60,7 +60,7 @@ function followUndo(s: AttackState, api: CombatClient): void {
   });
 }
 
-/** Only the damage was undone: it waits for its roll again, read as it is now, with a new key for the new roll. */
+/** The damage waits for its roll, or for the sum of its group, again: read as it is now, with a new key for the new roll. */
 async function rollAgain(s: AttackState, api: CombatClient, n: number): Promise<void> {
   const id = s.damage()?.id ?? s.pending()?.id;
   try {
@@ -72,7 +72,8 @@ async function rollAgain(s: AttackState, api: CombatClient, n: number): Promise<
     const now = openPendingDamages(res.pendingDamages).find((p) => p.id === id);
     if (now) {
       s.redone.set(n);
-      s.typing.set(false);
+      // A group sum is asked in its field (`watchGroupSum`), whichever of the two reads lands last.
+      s.typing.set(now.status === PendingDamageStatus.AWAITING_GROUP_SUM);
       s.secondTaken.set(null);
       s.damage.set(null);
       s.pending.set(now);

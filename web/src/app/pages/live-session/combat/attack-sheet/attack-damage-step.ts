@@ -8,6 +8,7 @@ import {
   effect,
   inject,
   input,
+  untracked,
 } from '@angular/core';
 
 import type { DamageDie } from '../../../../core/combat/combat-client-types';
@@ -84,9 +85,10 @@ export class AttackDamageStep {
   constructor() {
     const host = inject<ElementRef<HTMLElement>>(ElementRef);
     const injector = inject(Injector);
-    // The master took back the damage alone: the step came back under the reader, so the focus goes to its roll.
+    // The master took back the damage alone: the step came back under the reader, so the focus goes to its roll. With the
+    // typed field open (a group sum) the focus stays where it is.
     effect(() => {
-      if (this.state().redone()) {
+      if (this.state().redone() && !untracked(this.state().typing)) {
         afterNextRender(() => host.nativeElement.querySelector<HTMLButtonElement>(ROLL)?.focus(), {
           injector,
         });
