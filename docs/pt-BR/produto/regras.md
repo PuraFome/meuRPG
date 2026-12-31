@@ -263,6 +263,7 @@ O mestre também pode corrigir à mão, a qualquer momento da sessão, PV, PV te
   Ele também é recusado quando o mestre ajustou, depois da ação, um personagem que ela envolve, mesmo que o ajuste seja de outra coisa: o mestre segue à mão.
   Um "Ajustar" que encerra os efeitos de uma concentração fecha o "Desfazer".
   O fim de um turno, ou da parte de um integrante, também é um passo, mesmo quando foi o jogador que encerrou: até alguém agir, "Desfazer" devolve tudo o que o fim e o começo do turno seguinte mudaram no combate ([os casos](../../architecture/play/undo.md#the-end-of-a-turn)).
+  O aviso de uma correção de iniciativa volta junto com o turno que o encerrou.
   Se aquele fim começou uma rodada nova, a ordem, cada total de iniciativa, cada correção que ainda esperava e o aviso dela voltam como estavam.
   Um dano que o mestre passou por cima ao encerrar o turno continua descartado, e é o próximo passo.
   Uma pergunta respondida que tem um "Desfazer" próprio volta antes.

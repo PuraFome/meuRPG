@@ -238,8 +238,9 @@ The end of a part first names the part's marks back (`setCurrent`), and an undo 
 A question of an area that was answered goes back with the end, and a feature's answer is an action of its own, undone first; the answer to an effect's saving throw is an action of its own, undone first ([below](#an-answered-effect-save)).
 A readied action the end lost, whatever lost it, is in `turn.readied` and waits again, and `turn.held` names who holds one of them as a spell.
 
-An end that changed the round put the waiting initiative totals in force (`saveNextRound`): `turn.order` keeps each combatant's initiative columns as they were before that, and the undo writes them back, so the order, each total, each correction that waited and each notice are what they were, and passing the turn again brings the correction into force again.
-An end with no correction waiting keeps no `turn.order`.
+An end that changed the round put the waiting initiative totals in force (`saveNextRound`), and the start of a turn ends the notice of its creature's correction: `turn.order` keeps the initiative columns, as they were, of each combatant whose own changed (`orderWas`), and the undo writes them back, so the order, each total, each correction that waited and each notice are what they were, and passing the turn again brings the correction into force again.
+An end that changed none of them keeps no `turn.order`.
+The server's clock (RN-31) ends no turn: only a saving throw holds a turn that ended, and the clock passes none.
 
 What the end and the next start wrote outside the combatants goes back too:
 

@@ -263,6 +263,7 @@ The master can also correct hit points, temporary hit points, spell slots (and p
   It is also refused when the master adjusted, after the action, a character it involves, even if the adjustment is about something else: the master goes on by hand.
   An "Ajustar" that ends the effects of a concentration closes "Desfazer".
   The end of a turn, or of one member's part, is a step too, also when the player ended it: until somebody acts, "Desfazer" gives back all that the end and the start of the next turn changed in the fight ([the cases](../architecture/play/undo.md#the-end-of-a-turn)).
+  The notice of an initiative correction comes back with the turn that ended it.
   If that end began a new round, the order, each initiative total, each correction still waiting and its notice come back as they were.
   A damage the master passed the turn over stays dropped, and is the next step.
   An answered question that has a "Desfazer" of its own goes back first.
