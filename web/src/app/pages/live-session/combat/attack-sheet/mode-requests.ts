@@ -12,6 +12,7 @@ import type { DistanceRow } from '../../../../core/combat/reach-mark';
 import { ActionKey } from '../../../../core/connect/idempotency';
 import { runBusy } from '../../../../shared/sheet/run-busy';
 import { currentRequest } from './attack-sheet-view';
+import { goneError } from '../../../../core/combat/gone-errors';
 
 /** What `ModeRequests` reads from the sheet it asks for. */
 export interface ModeRequestsContext {
@@ -127,7 +128,7 @@ export class ModeRequests {
         this.picked.set(null);
         this.reason.set('');
       },
-      (err) => this.host.error.set(combatErrorMessage(err, 'cancelar o pedido')),
+      (err) => this.host.error.set(goneError('question', err, 'cancelar o pedido')),
     );
   }
 }

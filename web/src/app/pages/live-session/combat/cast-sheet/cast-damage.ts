@@ -7,7 +7,6 @@ import {
 import { rollGroups } from '../../../../core/combat/cast-flow';
 import { type CombatClient } from '../../../../core/combat/combat-client';
 import { type DamageChoice, type DamageDie } from '../../../../core/combat/combat-client-types';
-import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import { sumTypePt } from '../../../../core/combat/damage-parts';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import {
@@ -18,6 +17,7 @@ import {
 } from '../../../../core/combat/typed-fields';
 import { ActionKey } from '../../../../core/connect/idempotency';
 import { showOfDice, type RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
+import { goneError } from '../../../../core/combat/gone-errors';
 
 /** What `CastDamage` reads from the sheet it rolls for. */
 export interface CastDamageContext {
@@ -150,7 +150,7 @@ export class CastDamage {
       }
       return true;
     } catch (err) {
-      this.host.error.set(combatErrorMessage(err, 'rolar o dano'));
+      this.host.error.set(goneError('damage', err, 'rolar o dano'));
       return false;
     } finally {
       this.host.busy.set(false);

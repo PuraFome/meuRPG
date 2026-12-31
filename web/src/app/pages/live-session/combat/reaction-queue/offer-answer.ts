@@ -1,7 +1,7 @@
 import { type Injector, afterNextRender } from '@angular/core';
 import { Code, ConnectError } from '@connectrpc/connect';
 
-import { combatErrorMessage } from '../../../../core/combat/combat-errors';
+import { goneError } from '../../../../core/combat/gone-errors';
 
 /** What the master's offer says when the answer never reached the server: it is still open, so a retry is safe. */
 export const CONNECTION_TEXT =
@@ -21,7 +21,7 @@ export function offerFailure(err: unknown, what: string): OfferFailure {
   const code = ConnectError.from(err, Code.Unavailable).code;
   return code === Code.Unavailable || code === Code.DeadlineExceeded
     ? { text: CONNECTION_TEXT, connection: true }
-    : { text: combatErrorMessage(err, what), connection: false };
+    : { text: goneError('question', err, what), connection: false };
 }
 
 /** After the card redraws, focus its first answer button or its "Tentar de novo": the button that was pressed may be gone. */

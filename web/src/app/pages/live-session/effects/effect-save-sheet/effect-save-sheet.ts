@@ -18,7 +18,6 @@ import { type ReactionWindow } from '../../../../../gen/meurpg/play/v1/combat_pb
 import type { AnswerHeldRollResponse } from '../../../../../gen/meurpg/play/v1/resources_pb';
 import type { EffectSaveResult } from '../../../../../gen/meurpg/play/v1/lasting_effects_pb';
 import { effectivePreference } from '../../../../core/campaigns/dice-labels';
-import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import { luckyText } from '../../../../core/combat/lucky';
 import { HeldRollController } from '../../../../core/held-rolls/held-roll-controller';
@@ -56,6 +55,7 @@ import { rollDiceFor, rollDieField } from '../../../../core/effects/roll-die';
 import type { RollDie } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { RollDieOffer } from '../../../../shared/roll-die-offer/roll-die-offer';
 import { FightSheets } from '../../../../shared/sheet/fight-sheets';
+import { goneError } from '../../../../core/combat/gone-errors';
 
 /** What the page hands the sheet of an effect's saving throw. */
 export interface EffectSaveSheetData {
@@ -401,7 +401,7 @@ export class EffectSaveSheet {
       return;
     }
     this.error.set(
-      this.fav.refused(err) ?? combatErrorMessage(err, 'rolar o teste de resistência'),
+      this.fav.refused(err) ?? goneError('question', err, 'rolar o teste de resistência'),
     );
   }
 
