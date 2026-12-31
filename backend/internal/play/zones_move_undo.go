@@ -43,18 +43,16 @@ func shootZoneMove(ctx context.Context, c *combatTx, z *zone) (zoneMoveShot, err
 	}, err
 }
 
-// zoneMoveReach reads what the catches of a move may change: the creatures and the effects on them. An end of turn
-// may change a character's hit points too, so its shot reads them.
+// zoneMoveReach reads what the catches of a move may change: the creatures, the characters' hit points among
+// them (the change may pass the turn too), and the effects on them.
 func zoneMoveReach(ctx context.Context, c *combatTx) ([]zonemove.Creature[hpState], []string, error) {
 	cs, err := listCombatants(ctx, c)
 	if err != nil {
 		return nil, nil, err
 	}
-	var sheets map[string]hpState
-	if c.ending != nil || c.kind == eventLastingSaved { // and so may the answer to a save
-		if sheets, _, err = c.svc.hpSnapshot(ctx, c); err != nil {
-			return nil, nil, err
-		}
+	sheets, _, err := c.svc.hpSnapshot(ctx, c)
+	if err != nil {
+		return nil, nil, err
 	}
 	creatures := make([]zonemove.Creature[hpState], len(cs))
 	for i, o := range cs {
