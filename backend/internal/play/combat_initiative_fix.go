@@ -101,6 +101,28 @@ func nextRound(cs []playdb.Combatant) []playdb.Combatant {
 	return withTotals(cs, func(o playdb.Combatant) *int32 { return o.InitiativeNext })
 }
 
+// nextRoundIDs is Encounter.next_round_ids: the combatants of read, a copy of the combat, in the next round's order with
+// only the waiting totals that the copy carries in force, so nothing of another total is told (RN-10, RN-20).
+func (d *encounterData) nextRoundIDs(read []*playv1.Combatant) (out []string) {
+	waiting := make(map[string]*int32, len(read)) // every combatant of the copy, most with nil
+	for _, p := range read {
+		waiting[p.GetId()] = p.InitiativeNext
+	}
+	cs := slices.Clone(d.cs)
+	for i := range cs {
+		cs[i].InitiativeNext = waiting[cs[i].ID]
+	}
+	if !slices.ContainsFunc(cs, waitsForRound) {
+		return nil
+	}
+	for _, o := range nextRound(cs) {
+		if _, read := waiting[o.ID]; read {
+			out = append(out, o.ID)
+		}
+	}
+	return out
+}
+
 // correctedOrder is the combat after the master corrects the total of id, and whether the total waits for the round:
 // it is worth at once when the combatant stays on its side of the turn. The total it has takes a waiting one back.
 // What was in force stays as it was, for a total that waits and for one taken back.

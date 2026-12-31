@@ -982,8 +982,7 @@ func (s *Service) viewFor(ctx context.Context, m authz.Membership, d *encounterD
 	if err := s.decorateEffects(ctx, m, d, v, names, out); err != nil {
 		return nil, err
 	}
-	out.LeftCharacters, err = s.leftCharactersOf(ctx, d, v)
-	return out, err
+	return out, s.listsOf(ctx, d, v, out)
 }
 
 // vitalsByCharacter reads the vitals of the player characters in the combat, by character; nil when there is none.

@@ -8,21 +8,23 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
 
-// leftCharactersOf is Encounter.left_characters (#1662): each character once, in the order of the last leaves. The master
-// gets all, a player only their own, the table screen (no user) none (RN-10). Read while the fight runs and, by the master, once it ended (who gets XP).
-func (s *Service) leftCharactersOf(ctx context.Context, d *encounterData, v combatViewer) ([]*playv1.LeftCharacter, error) {
+// listsOf puts on out the lists read once its combatants are: the next round's order, and Encounter.left_characters
+// (#1662): each character once, in the order of the last leaves. The master gets all, a player only their own, the table
+// screen (no user) none (RN-10). Read while the fight runs and, by the master, once it ended (who gets XP).
+func (s *Service) listsOf(ctx context.Context, d *encounterData, v combatViewer, into *playv1.Encounter) error {
+	into.NextRoundIds = d.nextRoundIDs(into.Combatants)
 	if v.userID == "" || d.enc.Status != statusActive && (d.enc.Status != statusEnded || !v.runsFight()) {
-		return nil, nil
+		return nil
 	}
 	rows, err := s.queries.ListCombatantRemovals(ctx, &d.enc.ID)
 	if err != nil {
-		return nil, s.dbError(ctx, "list the removals", err)
+		return s.dbError(ctx, "list the removals", err)
 	}
 	var out []*playv1.LeftCharacter
 	for _, r := range rows {
 		ev, err := readEvent(r.Payload)
 		if err != nil {
-			return nil, s.dbError(ctx, "read a removal", err)
+			return s.dbError(ctx, "read a removal", err)
 		}
 		if ev.LeftCharacter == "" || !v.runsFight() && !v.owns(playdb.Combatant{UserID: ev.LeftUser}) {
 			continue
@@ -32,5 +34,6 @@ func (s *Service) leftCharactersOf(ctx context.Context, d *encounterData, v comb
 			out = append(out, &playv1.LeftCharacter{CharacterId: ev.LeftCharacter, Label: ev.Left, Creatures: ev.LeftWith})
 		}
 	}
-	return out, nil
+	into.LeftCharacters = out
+	return nil
 }
