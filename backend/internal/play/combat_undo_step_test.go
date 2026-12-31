@@ -126,6 +126,23 @@ func TestUndoStep_WhatWasDroppedSaysItsRollAndItsHeal(t *testing.T) {
 	})
 }
 
+// A fall is rolled before the question of Feather Fall: dropped while it waits, it keeps its amount. A fall has no attacker: the actor
+// is who fell.
+func TestUndoStep_ARolledFallDroppedWhileItWaitsKeepsItsAmount(t *testing.T) {
+	t.Parallel()
+	r, e := fallingRig(t)
+	status, amount := r.fallOf(t, "Toren")
+	if status != pendingAwaitingReaction || amount == 0 {
+		t.Fatalf("Toren's fall = %s for %d, want it rolled and waiting for the reaction", status, amount)
+	}
+	var id string
+	if err := r.h.pool.QueryRow(t.Context(), `SELECT id FROM pending_damages WHERE trap_point_id IS NOT NULL`).Scan(&id); err != nil {
+		t.Fatalf("find the fall: %v", err)
+	}
+	r.drop(t, e, id, false)
+	r.wantStep(t, "the drop", e, r.damageStep(t, stepDiscarded, "Toren", "Toren", amount))
+}
+
 // drop drops the damage by the master's "Não aplicar", or by the end of the turn, whose own step he takes back first.
 func (a *armed) drop(t *testing.T, e *playv1.Encounter, id string, byEnd bool) {
 	t.Helper()
