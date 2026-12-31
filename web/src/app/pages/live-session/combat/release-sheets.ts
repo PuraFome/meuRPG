@@ -6,6 +6,7 @@ import type {
 import { ReadiedKind } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { beginReleaseWait } from '../../../core/combat/release-mark';
 import { readiedOfWindow } from '../../../core/combat/reaction-readied';
+import { undoFollow } from '../../../core/combat/undone-watch';
 import { openSheet } from '../../../shared/sheet/sheet-host';
 import { MasterAreaCast } from './area-cast/master-area-cast';
 import type { MasterAreaCastData } from './area-cast/master-area-cast-data';
@@ -88,6 +89,7 @@ export class ReleaseSheets {
         preference: this.ctx.preference(),
         state: this.ctx.state(),
         map,
+        undo: undoFollow(this.ctx),
       });
       if (!data) {
         this.ctx.note(CANNOT_OPEN);

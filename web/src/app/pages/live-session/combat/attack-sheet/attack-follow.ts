@@ -4,7 +4,7 @@ import { CombatLogKind } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { openPendingDamages } from '../../../../core/combat/attack-flow';
 import type { CombatClient } from '../../../../core/combat/combat-client';
 import { watchUndoneRoll } from '../../../../core/combat/undone-watch';
-import { sheetNotice } from '../sheet-undone';
+import { readersTurn, sheetNotice } from '../sheet-undone';
 import { watchGroupSum } from './group-sum-follow';
 import { watchLostFocus } from './second-refusal';
 import type { AttackSheetData } from './attack-sheet-types';
@@ -24,9 +24,10 @@ function watched(data: AttackSheetData, s: AttackState) {
     kind: CombatLogKind.ATTACK,
     // The monk's throw back is an attack the server builds, with its own key.
     key: data.catchWindowId ? '' : data.attack.key,
-    targetId: () => s.targetId(),
+    targetId: () => s.targetId() ?? data.resume?.pending.targetId ?? null,
     sent: () => s.sent() || s.roll() !== null,
     resumed: !!data.resume,
+    heldOpen: !!data.held,
     attacksLeft: data.attacksLeft,
     attacksPerAction: data.attacksPerAction,
   };
@@ -48,6 +49,7 @@ function followUndo(s: AttackState, api: CombatClient): void {
     lead: 'O mestre desfez este ataque.',
     undone,
     turnLeft: data.undo.turnLeft,
+    mine: () => readersTurn(data.state.encounter()),
     rolled: () => rolled(s),
   });
   effect(() => {

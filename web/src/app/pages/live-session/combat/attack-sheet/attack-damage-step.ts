@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+} from '@angular/core';
 
 import type { DamageDie } from '../../../../core/combat/combat-client-types';
 import type { TypedEntry } from '../../../../core/combat/typed-fields';
@@ -11,6 +21,9 @@ import { AttackDamage } from './attack-damage';
 import { flatDamageOf } from './attack-figure-state';
 import { GroupSumParts } from './group-sum-parts';
 import type { AttackState } from './attack-state';
+
+/** The first button of whatever rolls the damage. */
+const ROLL = 'app-roll-picker button, app-multi-roll button, app-flat-damage button';
 
 /** What the damage step asks of whoever rolls: the app's dice, a typed sum, the sums of the parts, the one sum asked again. */
 export interface DamageActions {
@@ -66,5 +79,18 @@ export class AttackDamageStep {
   }
   protected get picks() {
     return this.state().picks;
+  }
+
+  constructor() {
+    const host = inject<ElementRef<HTMLElement>>(ElementRef);
+    const injector = inject(Injector);
+    // The master took back the damage alone: the step came back under the reader, so the focus goes to its roll.
+    effect(() => {
+      if (this.state().redone()) {
+        afterNextRender(() => host.nativeElement.querySelector<HTMLButtonElement>(ROLL)?.focus(), {
+          injector,
+        });
+      }
+    });
   }
 }

@@ -196,8 +196,8 @@ describe('watchUndoneRoll', () => {
     w.read(logEntry('old'));
     w.read(logEntry('new'), logEntry('old'));
     w.fight({ actionUsed: true });
-    w.read(logEntry('old'));
     w.fight();
+    w.read(logEntry('old'));
     expect(w.undone()).toEqual({ kind: 'action', back: 'Sua ação voltou.' });
   });
 });

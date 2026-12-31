@@ -1,9 +1,17 @@
 import { type Signal, computed, effect, signal, untracked } from '@angular/core';
 
+import type { Encounter } from '../../../../gen/meurpg/play/v1/combat_pb';
+import { turnBanner } from '../../../core/combat/combat-view';
 import type { TurnLeft, TurnLeftLine } from '../../../core/combat/turn-left';
 import type { RollUndone } from '../../../core/combat/undone-watch';
 
-/** What a sheet says in place of everything else; `left` when it is the turn that went, so its button is "Fechar". */
+/** Whether the reader may act in the turn on screen. */
+export function readersTurn(e: Encounter | null): boolean {
+  return !!e && turnBanner(e).mine;
+}
+
+/** What a sheet says in place of everything else; `left` when the turn on screen is not the reader's, so its button is
+ * "Fechar". */
 export interface SheetNotice extends TurnLeftLine {
   readonly left?: boolean;
 }
@@ -16,6 +24,7 @@ export function sheetNotice(of: {
   readonly lead: string;
   readonly undone: Signal<RollUndone | null> | undefined;
   readonly turnLeft: TurnLeft;
+  readonly mine: () => boolean;
   /** Whether something was rolled; `true` for a sheet that is not of the player's turn. */
   readonly rolled: () => boolean;
 }): Signal<SheetNotice | null> {
@@ -31,6 +40,6 @@ export function sheetNotice(of: {
   });
   return computed(() => {
     const u = of.undone?.();
-    return u?.kind === 'action' ? { lead: of.lead, rest: u.back } : left();
+    return u?.kind === 'action' ? { lead: of.lead, rest: u.back, left: !of.mine() } : left();
   });
 }

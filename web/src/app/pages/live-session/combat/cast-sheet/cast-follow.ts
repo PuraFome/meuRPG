@@ -4,7 +4,7 @@ import { CombatLogKind } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { openPendingDamages } from '../../../../core/combat/attack-flow';
 import type { CombatClient } from '../../../../core/combat/combat-client';
 import { watchUndoneRoll } from '../../../../core/combat/undone-watch';
-import { type SheetNotice, sheetNotice } from '../sheet-undone';
+import { type SheetNotice, readersTurn, sheetNotice } from '../sheet-undone';
 import type { CastDamage } from './cast-damage';
 import type { CastState } from './cast-state';
 
@@ -40,6 +40,7 @@ export function followCast(
     lead: 'O mestre desfez esta magia.',
     undone,
     turnLeft: data.undo.turnLeft,
+    mine: () => readersTurn(data.state.encounter()),
     rolled: () => !!data.release || s.sent() || s.done(),
   });
 }

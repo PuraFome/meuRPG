@@ -44,6 +44,8 @@ export interface WatchedRoll {
   readonly sent: () => boolean;
   /** The sheet was reopened at a damage never rolled: the entry is already there. */
   readonly resumed: boolean;
+  /** The sheet was reopened at a held question: the server writes the entry only once it is answered. */
+  readonly heldOpen?: boolean;
   /** Extra Attack: how many attacks of the action remained before this one, and how many it makes. */
   readonly attacksLeft?: number;
   readonly attacksPerAction?: number;
@@ -81,12 +83,9 @@ function count(entry: CombatLogEntry, of: (s: PendingDamageStatus) => boolean): 
   return damagesOf(entry).filter((d) => of(d.status)).length;
 }
 
-/** A hit, or a cast, whose damage is still to roll: none is told yet, or one awaits its roll. */
+/** A hit, or a cast, whose damage is still to roll (a miss has no damage). */
 function waitsForDamage(entry: CombatLogEntry): boolean {
-  const damages = damagesOf(entry);
-  return (
-    damages.length === 0 || damages.some((d) => d.status === PendingDamageStatus.AWAITING_ROLL)
-  );
+  return damagesOf(entry).some((d) => d.status === PendingDamageStatus.AWAITING_ROLL);
 }
 
 function targetsOf(entry: CombatLogEntry): string[] {
@@ -186,7 +185,7 @@ class Follower {
     if (this.roll.resumed) {
       return entries.find((x) => this.matches(x) && waitsForDamage(x)) ?? null;
     }
-    if (!sent) {
+    if (this.roll.heldOpen ? !this.known : !sent) {
       this.known = new Set(entries.map((x) => x.id));
       return null;
     }

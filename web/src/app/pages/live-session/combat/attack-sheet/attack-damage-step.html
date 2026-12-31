@@ -11,9 +11,9 @@
         </div>
       }
     } @else if (!damage().awaited()) {
-      <p class="dmg__what">
+      <p class="dmg__what" [attr.role]="state().redone() ? 'status' : null">
         @if (state().redone()) {
-          <b>O mestre desfez o dano.</b> Role de novo.
+          <b>O mestre desfez {{ state().pending()?.healing ? 'a cura' : 'o dano' }}.</b> Role de novo.
         } @else {
   {{ damage().showCritical() ? damage().intro() : (state().pending()?.critical ? 'Acerto crítico: o dano segue a regra da mesa.' : 'Acertou: role o dano.') }}
         }

@@ -256,7 +256,7 @@ The master can also correct hit points, temporary hit points, spell slots (and p
   Both spend the action and a use.
 - **Spells and resources.** A spell spends its slot (or pact slot) when it is cast, and a resend does not spend twice. A healing spell heals at once, up to the maximum, and raises whoever was at 0. Class and race uses (Second Wind, Action Surge, Rage...) are counted too. A resource without a limit shows "ilimitado".
 - **The master's "Desfazer última ação"** undoes the last action; each undo is itself recorded.
-  A player whose roll, cast or turn is taken back is told so, with what came back; a player whose turn did not leave them is told nothing.
+  A player whose roll or cast is taken back with its sheet open, or whose turn is taken back, is told so, with what came back; a player whose turn did not leave them is told nothing.
   Marking cover, hiding or showing a creature and "Ajustar" on a character do not close "Desfazer": it takes back the earlier action and leaves what the master changed.
   If the "Ajustar" changed hit points that the action also changed, "Desfazer" is refused.
   It is also refused when the master adjusted, after the action, a character it involves, even if the adjustment is about something else: the master goes on by hand.

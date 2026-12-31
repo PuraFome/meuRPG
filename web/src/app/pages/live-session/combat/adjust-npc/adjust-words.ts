@@ -9,6 +9,8 @@ export type AdjustMode = 'damage' | 'heal' | 'exact';
 export interface AdjustPools {
   /** Whose sheet it is. */
   readonly label: string;
+  /** Dead: the server changes nothing, so nothing is previewed. */
+  readonly dead: boolean;
   /** A player's character: at 0 a damage changes nothing. */
   readonly character: boolean;
   /** The character's own, or the NPC's. */
@@ -66,6 +68,9 @@ function after(pool: Pool, typed: AdjustTyped, temporary: number): number {
 /** The line under the title once the change is one that moves hit points: "Depois: ...". */
 export function afterLine(pools: AdjustPools, typed: AdjustTyped): string {
   const { own, beast, label } = pools;
+  if (pools.dead) {
+    return nowLine(pools);
+  }
   if (pools.character && !beast && typed.mode === 'damage' && own.current === 0) {
     return `Agora: 0 de ${own.max} PV · não soma falha contra a morte`;
   }

@@ -22,7 +22,7 @@ import { type HpAdjust } from '../../../../core/combat/combat-client-types';
 import { ActionKey } from '../../../../core/connect/idempotency';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
-import { isPlayer } from '../../../../core/combat/combat-view';
+import { isDead, isPlayer } from '../../../../core/combat/combat-view';
 import { ownPool } from '../../../../core/combat/form-pool';
 import { focusWithRing } from '../../../../core/creatures/focus-ring';
 import type { VitalsVm } from '../../../../core/play/live-session.types';
@@ -165,6 +165,7 @@ export class AdjustNpc {
   private readonly pools = computed<AdjustPools>(() => ({
     label: this.c.label,
     character: this.character,
+    dead: this.character && isDead(this.current()),
     own: this.own(),
     beast: this.beast(),
     temporary: this.temp0(),

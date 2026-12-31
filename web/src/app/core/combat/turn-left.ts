@@ -41,7 +41,8 @@ function placeOf(e: Encounter, ids: readonly string[]): number {
 /** "Brisa", "o Goblin 1", "os Goblins". */
 function toWhom(e: Encounter): string {
   const banner = turnBanner(e);
-  const group = npcGroupOf(e, e.currentCombatantId);
+  // With every member of an NPC group, `current_combatant_id` is empty: the joint turn names them.
+  const group = banner.joint?.npcOnly ? banner.joint.members : npcGroupOf(e, e.currentCombatantId);
   const plural = group && npcPlural(group.map((c) => c.label));
   if (plural) {
     return plural;
@@ -76,6 +77,19 @@ function backLine(before: Turn, e: Encounter): TurnLeftLine | null {
   return who ? { lead: `O mestre devolveu a vez para ${who}.`, rest: NEXT } : null;
 }
 
+/**
+ * Whether two reads are of one turn. A named combatant may change inside its joint turn (one member ends their part);
+ * with none named (the master's turn, a group of NPCs) the turn is its members.
+ */
+function sameTurn(before: Turn, now: Turn): boolean {
+  if (before.round !== now.round) {
+    return false;
+  }
+  return now.currentId
+    ? before.ids.includes(now.currentId)
+    : !before.currentId && before.ids.join() === now.ids.join();
+}
+
 /** Follows the turns of the combat on screen (`CombatState`). It lives with the page: a reload says nothing. */
 export class TurnLeft {
   readonly line = signal<TurnLeftLine | null>(null);
@@ -92,7 +106,7 @@ export class TurnLeft {
     this.seen = now;
     if (!before || before.encounterId !== now.encounterId || now.mine) {
       this.line.set(null);
-    } else if (before.round !== now.round || !before.ids.includes(now.currentId)) {
+    } else if (!sameTurn(before, now)) {
       this.line.set(before.mine ? backLine(before, e) : null);
     }
   }
