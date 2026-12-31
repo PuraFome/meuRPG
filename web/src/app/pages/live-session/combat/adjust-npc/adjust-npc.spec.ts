@@ -419,8 +419,8 @@ describe('"Dano/Cura" on a player\'s character (#1930)', () => {
       const button = sheet.el.querySelector<HTMLButtonElement>('.adj__rest button')!;
       expect(button.textContent?.trim()).toBe('Ajustar Toren');
       button.click();
-      expect(sheet.close).toHaveBeenCalledWith(false);
-      expect(openFull).toHaveBeenCalledTimes(1);
+      expect(sheet.close).toHaveBeenCalledWith('full'); // who opened this one opens it, once the focus is back
+      expect(openFull).not.toHaveBeenCalled();
       expect(sheet.adjustHitPoints).not.toHaveBeenCalled();
     },
   );

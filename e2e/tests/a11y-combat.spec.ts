@@ -413,7 +413,11 @@ async function scanActionScreens(browser: Browser, colorScheme: 'light' | 'dark'
     await expect(m.getByRole('heading', { name: 'Dano ou cura em Pensantus' })).toBeVisible();
     await expect(m.getByRole('button', { name: 'Ajustar Pensantus' })).toBeVisible();
     await expectScreenPasses(m, `Dano/Cura de um personagem ${where}`);
-    await m.getByRole('button', { name: 'Cancelar' }).click();
+    // "Ajustar" closed, the focus is on the button that opened the first sheet.
+    await m.getByRole('button', { name: 'Ajustar Pensantus' }).click();
+    await expect(m.getByRole('heading', { name: 'Ajustar Pensantus' })).toBeFocused();
+    await m.keyboard.press('Escape');
+    await expect(m.getByRole('button', { name: 'Dano/Cura: Pensantus' })).toBeFocused();
     await openOrderRow(m, 'Goblin 1');
     await m.getByRole('button', { name: 'Dano/Cura: Goblin 1' }).click();
     await expect(m.getByRole('heading', { name: 'Dano ou cura em Goblin 1' })).toBeVisible();
