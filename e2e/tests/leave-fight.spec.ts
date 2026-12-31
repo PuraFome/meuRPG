@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { test } from './diagnostics';
 
-import { masterLog } from './combat-layout';
+import { masterLog, openOrderRow } from './combat-layout';
 import { combatRPC } from './combat-support';
 import { closeFight } from './initiative-fix-support';
 import {
@@ -43,6 +43,12 @@ test(
       await openSessionPage(m, campaignId);
       await openSessionPage(p, campaignId);
 
+      // A creature leaves with its character: its own row menu does not offer to remove it.
+      await openOrderRow(m, 'Lobo Cinzento 1');
+      await m.getByRole('button', { name: 'Mais ações para Lobo Cinzento 1' }).click();
+      await expect(m.getByRole('menuitem', { name: 'Mudar condições' })).toBeVisible();
+      await expect(m.getByRole('menuitem', { name: 'Remover do combate' })).toBeHidden();
+      await m.keyboard.press('Escape');
       const { question, remove } = await askToRemove(m);
       await expect(question.getByRole('status')).toHaveText(WAITS_ROLL);
       await expect(remove).toBeDisabled();

@@ -39,7 +39,7 @@ let questions = 0;
             type="button"
             class="danger"
             [class.mr-button--off]="more()?.off"
-            [attr.aria-disabled]="more()?.off || null"
+            [disabled]="!!more()?.off" disabledInteractive
             [attr.aria-describedby]="more()?.off ? why : null"
             (click)="more()?.off || confirm.emit()"
           >

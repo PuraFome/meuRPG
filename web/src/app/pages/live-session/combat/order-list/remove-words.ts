@@ -9,9 +9,9 @@ import {
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { openPendingDamages } from '../../../../core/combat/attack-flow';
 import { isPlayer } from '../../../../core/combat/combat-view';
-import { isCreature } from '../../../../core/combat/creature-names';
+import { isCreature, ofOwner } from '../../../../core/combat/creature-names';
 import { ofCombatant } from '../../../../core/combat/initiative-fix';
-import { afterTurn, listNames, turnMembers } from '../../../../core/combat/joint-turn';
+import { listNames, npcPlural, turnMembers } from '../../../../core/combat/joint-turn';
 import { creatureParts } from '../../../../core/combat/left-words';
 import { article } from '../../../../core/format/article';
 
@@ -81,10 +81,13 @@ function waiting(e: Encounter, leaving: ReadonlySet<string>, pending: readonly P
   }
   const attacker = find(p.attackerId);
   const by = attacker ? ` ${ofCombatant(attacker.label, isPlayer(attacker))}` : '';
-  return {
-    lead: '',
-    text: `Falta rolar ${p.healing ? 'a cura' : 'o dano'}${by} ${on}. Role e aplique em “Turno” primeiro.`,
-  };
+  // One waiting for a reaction or for the group's sum is not to be rolled now.
+  const [to, how] =
+    p.status === PendingDamageStatus.AWAITING_ROLL
+      ? ['rolar', 'Role e aplique']
+      : ['resolver', 'Resolva'];
+  const what = p.healing ? 'a cura' : 'o dano';
+  return { lead: '', text: `Falta ${to} ${what}${by} ${on}. ${how} em “Turno” primeiro.` };
 }
 
 /** Only when one who leaves is on turn: who of a joint turn stays in it, else who is next once all of them are gone. */
@@ -93,20 +96,31 @@ function turnLine(e: Encounter, leaving: ReadonlySet<string>): string {
   if (!group.some((m) => leaving.has(m.id))) {
     return '';
   }
-  const stay = group.filter((m) => !leaving.has(m.id) && !m.turnPartEnded).map((m) => m.label);
+  const stay = group
+    .filter((m) => !leaving.has(m.id) && !m.turnPartEnded && !m.defeated)
+    .map((m) => m.label);
   if (stay.length > 0) {
     return `${listNames(stay)} ${stay.length > 1 ? 'continuam' : 'continua'} na vez.`;
   }
-  const inGroup = new Set(group.map((m) => m.id));
-  const rest = e.combatants.filter((x) => !leaving.has(x.id) || inGroup.has(x.id));
-  const next = afterTurn({ ...e, combatants: rest });
-  if (!next) {
-    return '';
+  // Round the order from the group's last member, as the server does: who has no initiative yet waits.
+  const lastAt = Math.max(...group.map((m) => e.combatants.indexOf(m)));
+  const next = [...e.combatants.slice(lastAt + 1), ...e.combatants.slice(0, lastAt + 1)].filter(
+    (x) =>
+      x.initiative !== undefined &&
+      !x.defeated &&
+      !x.actsOnOwnerBonus &&
+      !leaving.has(x.id) &&
+      !group.includes(x),
+  );
+  const theirs = next.filter((x) => x.initiative === next[0]?.initiative);
+  return theirs.length > 0 ? `O turno passa para ${nameOf(e, theirs)}.` : '';
+}
+
+/** Copies as "os Goblins" (creatures with their owner); anyone else by name, with its article unless a player. */
+function nameOf(e: Encounter, who: readonly Combatant[]): string {
+  const copies = who.some(isPlayer) ? null : npcPlural(who.map((x) => x.label));
+  if (copies) {
+    return who.every(isCreature) ? `${copies} ${ofOwner(e, who[0])}`.trim() : copies;
   }
-  // A player takes no article; "os Goblins" brings its own.
-  const bare =
-    /^(os|as) /.test(next.name) || rest.some((x) => isPlayer(x) && x.label === next.name);
-  const one = next.name.split(' ')[0];
-  const gender = next.plural ? `${article(one.replace(/s$/, ''))}s` : article(next.name);
-  return `O turno passa para ${bare ? '' : `${gender} `}${next.name}.`;
+  return listNames(who.map((x) => (isPlayer(x) ? x.label : `${article(x.label)} ${x.label}`)));
 }

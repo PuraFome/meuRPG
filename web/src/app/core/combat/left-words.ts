@@ -22,7 +22,7 @@ export function creatureParts(names: readonly string[]): string[] {
 
 /** What the turn card says to the player whose character left (the server sends a player only their own), or `null`. */
 export function leftCard(e: Encounter, own: Combatant | null) {
-  const gone = own ? undefined : e.leftCharacters[0];
+  const gone = own ? undefined : e.leftCharacters.at(-1);
   if (!gone) {
     return null;
   }

@@ -11,6 +11,7 @@ export type CombatOrderBlockReads = Pick<
   | 'adjustFor'
   | 'adjustable'
   | 'busy'
+  | 'carried'
   | 'campaignId'
   | 'coverAgainst'
   | 'coverRequest'

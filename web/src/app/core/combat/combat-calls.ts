@@ -5,12 +5,11 @@ import type { Encounter } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { CombatClient } from './combat-client';
 import { combatErrorMessage } from './combat-errors';
 import type { CombatState } from './combat-state';
-import { removeErrorWords } from './take-out-errors';
 import { RULE_CANCELLED, type RuleCancelled } from './rule-warning';
 
 /** What `CombatCalls` reads from the screen it serves. */
 export interface CombatCallsContext {
-  readonly api: Pick<CombatClient, 'turn' | 'moves'>;
+  readonly api: Pick<CombatClient, 'turn'>;
   readonly campaignId: () => string;
   /** The combat as the screen shows it, or `null` before it is read. */
   readonly encounter: () => Encounter | null;
@@ -64,14 +63,6 @@ export class CombatCalls {
     } finally {
       this.busy.set(false);
     }
-  }
-
-  /** "Remover do combate", with its own words for the damage that still waits (#1662). */
-  remove(id: string): Promise<boolean> {
-    return this.run(
-      (e) => this.ctx.api.moves.remove(this.ctx.campaignId(), e.id, id),
-      removeErrorWords,
-    );
   }
 
   /** Runs a call whose refusal the caller says where it was asked: applies the answer, or reads the combat again when stale and

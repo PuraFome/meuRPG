@@ -387,7 +387,7 @@
                     </button>
                   }
                   <!-- Hidden and skipped by the arrow keys where it does not apply: a creature, or a character before the fight runs. -->
-                  <button mat-menu-item type="button" [hidden]="!removable(c)" [disabled]="!removable(c)" (click)="ask(c.id)">
+                  <button mat-menu-item type="button" class="row__remove" [hidden]="!removable(c)" [disabled]="!removable(c)" (click)="ask(c.id)">
                     <mat-icon aria-hidden="true">close</mat-icon>Remover do combate
                   </button>
                 </mat-menu>

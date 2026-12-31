@@ -7,7 +7,7 @@
   [adjustable]="r.adjustable()"
   [formTimes]="r.formTimes()"
   [busy]="r.busy()"
-  [pendingDamages]="r.options()?.pendingDamages ?? []"
+  [pendingDamages]="(r.options() ?? r.carried())?.pendingDamages ?? []"
   [canRoll]="r.heldCanRoll()"
   [heldQuestions]="r.held"
   [heldCanType]="r.heldCanType()"
