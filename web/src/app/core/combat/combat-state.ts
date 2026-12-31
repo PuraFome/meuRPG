@@ -390,7 +390,9 @@ export class CombatState {
    * more than one revision ahead of the copy on screen (the copy lacks what the revisions in between changed, such as a
    * character's hit points, and a patched copy would claim a revision whose data it does not have), or it moves to a
    * combatant who is down, whose start of turn (the death save due) the server sets and the event does not carry, or the
-   * turn that ends or begins may be that of a commanded creature's owner (`passesCommandedTurn`).
+   * turn that ends or begins may be that of a commanded creature's owner (`passesCommandedTurn`), or it begins a new round
+   * while a corrected initiative waits (the server puts the waiting totals in force with the round, and the event does not
+   * carry them).
    * It patches in place only the very next revision, or an event with no number (a player on a fog map), and only a turn that
    * moves on: a part that ended inside a joint turn is read again.
    */
@@ -411,6 +413,9 @@ export class CombatState {
     }
     if (passesCommandedTurn(e, turn.currentCombatantId)) {
       return false;
+    }
+    if (turn.round > e.round && e.combatants.some((c) => c.initiativeNext !== undefined)) {
+      return false; // the round puts the waiting totals in force: a new order
     }
     // A part that ended inside a joint turn moves "current" to another member of the same group, in the same round. The
     // event does not say whose part ended, and a copy that is exactly one revision behind did not take the call that ended

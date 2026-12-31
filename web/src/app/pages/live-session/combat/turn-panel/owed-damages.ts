@@ -9,13 +9,15 @@ import {
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { listNames } from '../../../../core/combat/joint-turn';
 import { type OwedDamage, owedTitle } from '../../../../core/combat/owed-damage';
+import { correctionNotice } from '../../../../core/combat/initiative-fix';
 import { MasterWait } from '../../../../shared/master-wait/master-wait';
 
 /**
  * "Falta rolar o dano" (or "a cura") of a hit of the player's or of a creature of theirs (#948, #1624), said in the turn card
  * (and under the turn bar) with the button that opens the sheet at it. Rolled on a character, it waits for the
  * master. The status region is in the card before anything arrives, so what arrives is read. It also says, after the damages,
- * when a character that came into the fight and rolled has its first turn (`Combatant.first_turn`, from the server).
+ * when a character that came into the fight and rolled has its first turn (`Combatant.first_turn`, from the server), and
+ * that the master corrected the player's initiative.
  */
 @Component({
   selector: 'app-owed-damages',
@@ -55,7 +57,12 @@ import { MasterWait } from '../../../../shared/master-wait/master-wait';
           </div>
         }
       }
-      @if (first(); as line) {
+      @if (corrected(); as c) {
+        <div class="mr-notice mr-notice--neutral" data-testid="initiative-corrected">
+          <mat-icon aria-hidden="true">{{ c.icon }}</mat-icon>
+          <p><strong>{{ c.lead }}</strong> {{ c.rest }}</p>
+        </div>
+      } @else if (first(); as line) {
         <div class="mr-notice mr-notice--neutral" data-testid="first-turn">
           <mat-icon aria-hidden="true">check_circle</mat-icon>
           <p><strong>Iniciativa {{ line.total }}.</strong> Você age {{ line.when }}.</p>
@@ -95,6 +102,8 @@ export class OwedDamages {
   readonly busy = input(false);
   /** The player's own combatant. */
   readonly joined = input<Combatant | null>(null);
+  /** The notice of their corrected initiative (#1668); it takes the place of the latecomer's own. */
+  protected readonly corrected = computed(() => correctionNotice(this.joined()));
   protected readonly first = computed(() => {
     const own = this.joined();
     const when = {

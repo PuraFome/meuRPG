@@ -26,6 +26,7 @@ import {
   CoverSource,
   type Encounter,
   EncounterStatus,
+  type PendingDamage,
   SunlightTrait,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import {
@@ -45,12 +46,15 @@ import { RowStateLine } from './row-state-line';
 import { RowConcentration, type SendNameSeen } from './row-concentration';
 import { RowCuttingWordsLine } from './row-cutting-words-line';
 import { rowCuttingWords } from './row-cutting-words';
-import { NudgeButton } from '../../nudge-button/nudge-button';
+import { laterSaid } from '../../../../core/combat/initiative-fix';
+import { RowFoot } from './row-foot';
+import { RowLater } from './row-later';
 import { tieNumbers } from '../../../../core/format/text';
 import { withCommanded } from '../../../../core/combat/commanded';
 import type { HeldQuestions } from '../../../../core/held-rolls/held-questions';
 import { dismissText, heldBy, heldSuffix, loseQuestion, loseText } from './lose-words';
 import { InitiativeFocus } from './initiative-focus';
+import { canRemove, leaveQuestion } from './remove-words';
 import { RowHeld, RowInitiative, RowWaiting, lacksInitiative } from './row-initiative';
 import { conditionTags } from '../../../../core/combat/conditions';
 import { holdsReadied } from '../../../../core/combat/ready-card';
@@ -103,7 +107,8 @@ import { PartState } from '../joint-turn/part-state';
     RowHeld,
     RowInitiative,
     RowWaiting,
-    NudgeButton,
+    RowFoot,
+    RowLater,
     EndAidQuestion,
     FormTag,
     LoseQuestion,
@@ -138,6 +143,8 @@ export class OrderList {
   /** The time each form has left by character ("52 min restantes"): only what the viewer may read is in it. */
   readonly formTimes = input<ReadonlyMap<string, string>>(new Map());
   readonly busy = input(false);
+  /** The damages of the fight that still wait, as the master's options list them. */
+  readonly pendingDamages = input<readonly PendingDamage[]>([]);
   /** The master's eye on a concentration's name. */
   readonly nameSeen = input<SendNameSeen>(() => Promise.resolve());
 
@@ -150,6 +157,11 @@ export class OrderList {
   /** "Rolar por Brisa" and "Digitar pelo jogador" of a combatant without initiative: the setup's calls. */
   readonly rollFor = output<string>();
   readonly typeFace = output<{ id: string; face: number }>();
+
+  /** "Corrigir iniciativa" and "Mudar a correção" (#1668): the combatant's ID. */
+  readonly correctInitiative = output<string>();
+  /** "Desistir da correção": the combatant's ID. */
+  readonly takeBackCorrection = output<string>();
 
   readonly adjust = output<string>();
   /** "Dano/Cura" on an NPC: its combatant ID (`AdjustCombatantHitPoints`). */
@@ -302,7 +314,8 @@ export class OrderList {
     const hp = pool ? `${pool.current} de ${pool.max} PV` : '';
     const waits = this.waits(c) ? 'Falta a iniciativa' : '';
     const surprised = this.hides.isSurprised(c.id) ? SURPRISED_MARK : '';
-    return [c.label, this.current(c) ? 'é a vez' : '', surprised, rowState(c), waits, hp]
+    const later = laterSaid(c);
+    return [c.label, this.current(c) ? 'é a vez' : '', surprised, rowState(c), waits, hp, later]
       .filter(Boolean)
       .join(', ');
   }
@@ -469,6 +482,12 @@ export class OrderList {
   protected canAdjustNpc(c: Combatant): boolean {
     return !isPlayer(c) && c.hitPointsMax !== undefined;
   }
+
+  protected readonly removable = (c: Combatant) => canRemove(this.encounter(), c);
+  /** The question of a player's character; `null` leaves the NPC's bare one. */
+  protected readonly leaving = computed(() =>
+    leaveQuestion(this.encounter(), this.removing(), this.pendingDamages()),
+  );
 
   protected ask(id: string): void {
     this.removing.set(id);

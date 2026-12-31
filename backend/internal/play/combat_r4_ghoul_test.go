@@ -21,6 +21,7 @@ func TestR4_AGhoulsClawsAtAWizardWithMageArmor(t *testing.T) {
 	e := a.start(t, plan{
 		npcs: []*playv1.Participant{{CharacterId: a.goblin.GetId()}}, npcRolls: []int{1},
 		players: map[string]int32{"Toren": 10, "Pensantus": 5, "Brisa": 1},
+		reveal:  []string{"Goblin"},
 		setup:   true,
 		at:      map[string][2]int32{"Toren": {3, 3}, "Goblin": {4, 3}, "Pensantus": {5, 3}, "Brisa": {7, 5}},
 	})

@@ -5,6 +5,7 @@ import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { AttackDamageStep } from '../attack-sheet/attack-damage-step';
 import { AttackResult } from '../attack-sheet/attack-result';
 import { CastResult } from '../cast-sheet/cast-result';
+import { HiddenReminder } from '../hidden-reminder/hidden-reminder';
 import type { ReleaseResult } from './release-result';
 
 /**
@@ -14,7 +15,7 @@ import type { ReleaseResult } from './release-result';
 @Component({
   selector: 'app-readied-release-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AttackDamageStep, AttackResult, CastResult, MatIconModule, RollPicker],
+  imports: [AttackDamageStep, AttackResult, CastResult, HiddenReminder, MatIconModule, RollPicker],
   templateUrl: './readied-release-view.html',
   styleUrls: [
     '../resource-pick/resource-sheet.scss',

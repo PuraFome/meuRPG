@@ -5,7 +5,7 @@ import {
   EncounterStatus,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { article } from './combat-log';
-import { groupName, ofOwner, pluralName } from './creature-names';
+import { groupFeminine, groupName, isCreature, ofOwner, pluralName } from './creature-names';
 import { orderWithoutCommanded } from './order-rows';
 import { distanceText } from '../units';
 
@@ -192,80 +192,102 @@ export function npcGroupOf(e: Encounter, id: string): readonly Combatant[] | nul
     : null;
 }
 
-/** Who plays after the turn that is running: the first combatant after the
- * group's last member that is not defeated, going round the order, as a name
- * (a group of NPCs a player was told about is "os Goblins", never one of
- * them), and whether it is the caller's own. `null` when nobody follows. */
+/** The order of this round, or of the next one as the server works it out (`next_round_ids`, empty when nothing that the
+ * reader may read waits: then it is the same order). */
+export function orderOf(e: Encounter, nextRound: boolean): Combatant[] {
+  const order = orderWithoutCommanded(e);
+  return nextRound && e.nextRoundIds.length > 0
+    ? e.nextRoundIds.flatMap((id) => order.find((c) => c.id === id) ?? [])
+    : order;
+}
+
+const NOBODY: ReadonlySet<string> = new Set();
+
+/** The turns from the one that is running on: its members, the rest of this round and then the next round, each turn
+ * with who takes it, without the defeated; the turns to come are also without who is `leaving` and a character still
+ * without initiative. Empty when nobody is on turn. The one list of who plays next or before. */
+export function turnsFrom(e: Encounter, leaving: ReadonlySet<string> = NOBODY): Combatant[][] {
+  const members = turnMembers(e);
+  if (members.length === 0) {
+    return [];
+  }
+  const order = orderWithoutCommanded(e);
+  // An NPC with no total is only masked for this reader (RN-20).
+  const plays = (c: Combatant) =>
+    !c.defeated &&
+    !c.actsOnOwnerBonus &&
+    !leaving.has(c.id) &&
+    (c.initiative !== undefined || c.kind === CombatantKind.NPC);
+  const rest = order.slice(Math.max(...members.map((m) => order.indexOf(m))) + 1);
+  const next =
+    e.nextRoundIds.length > 0 ? orderOf(e, true) : order.filter((c) => !members.includes(c));
+  return [
+    members.filter((c) => !c.defeated),
+    ...runs(e, rest.filter(plays), false),
+    ...runs(e, next.filter(plays), true),
+  ];
+}
+
+/** Neighbours with the same total of that round take one turn. A player reads no NPC's total: the groups of NPCs come
+ * from `npc_only_groups`. */
+function runs(e: Encounter, list: readonly Combatant[], nextRound: boolean): Combatant[][] {
+  const total = (c: Combatant) => {
+    // A controlled mount goes where its rider's waiting total takes both.
+    const lead =
+      c.mountKind === 'controlled' ? e.combatants.find((x) => x.id === c.riderId) : undefined;
+    return (nextRound ? (lead ?? c).initiativeNext : undefined) ?? c.initiative;
+  };
+  const together = (a: Combatant, b: Combatant) =>
+    total(a) === undefined
+      ? !!npcGroupOf(e, a.id)?.some((x) => x.id === b.id)
+      : total(a) === total(b);
+  const out: Combatant[][] = [];
+  for (const c of list) {
+    const last = out.at(-1);
+    if (last && together(last[0], c)) {
+      last.push(c);
+    } else {
+      out.push([c]);
+    }
+  }
+  return out;
+}
+
+/** One name for the combatants of a turn: copies of one NPC as "os Goblins", creatures of one owner as "Lobos atrozes da
+ * Sálvia", else their names. `inSentence` puts the articles that "O turno passa para" takes. */
+export function turnName(e: Encounter, who: readonly Combatant[], inSentence = false): string {
+  const labels = who.map((c) => c.label);
+  if (
+    who.length > 1 &&
+    who.every((c) => isCreature(c) && c.ownerCharacterId === who[0].ownerCharacterId)
+  ) {
+    const article = inSentence ? (groupFeminine(who) ? 'as ' : 'os ') : '';
+    return `${article}${groupName(who)} ${ofOwner(e, who[0])}`.trim();
+  }
+  const copies = who.some((c) => c.kind === CombatantKind.PLAYER) ? null : npcPlural(labels);
+  return (
+    copies ??
+    listNames(
+      who.map((c) =>
+        inSentence && c.kind !== CombatantKind.PLAYER ? withArticle(c.label) : c.label,
+      ),
+    )
+  );
+}
+
+/** Who plays after the turn that is running, as one name, and whether the caller is one of them. `null` when nobody
+ * follows. */
 export function afterTurn(
   e: Encounter,
 ): { readonly name: string; readonly mine: boolean; readonly plural: boolean } | null {
-  const list = orderWithoutCommanded(e);
-  const members = turnMembers(e);
-  if (members.length === 0) {
-    return null;
-  }
-  const lastAt = Math.max(...members.map((m) => list.findIndex((c) => c.id === m.id)));
-  const inGroup = new Set(members.map((m) => m.id));
-  for (let step = 1; step <= list.length; step++) {
-    const c = list[(lastAt + step) % list.length];
-    if (c.defeated || c.actsOnOwnerBonus || inGroup.has(c.id)) {
-      continue;
-    }
-    if (c.kind === CombatantKind.CREATURE) {
-      // A player's creatures: "os Lobos atrozes da Sálvia" for a group that shares a total, the creature's name alone.
-      const run = creatureRun(list, list.indexOf(c));
-      const owner = ofOwner(e, c);
-      const name = run.length > 1 ? `${groupName(run)}${owner ? ` ${owner}` : ''}` : c.label;
-      return { name, mine: run.some((m) => m.controlledByMe), plural: run.length > 1 };
-    }
-    const npcGroup = npcGroupOf(e, c.id) ?? masterGroupFrom(list, list.indexOf(c));
-    if (npcGroup) {
-      const labels = npcGroup.map((m) => m.label);
-      return { name: npcPlural(labels) ?? listNames(labels), mine: false, plural: true };
-    }
-    return { name: c.label, mine: c.mine, plural: false };
-  }
-  return null;
-}
-
-/** The creatures from `at` on that share the first one's total and owner (one casting's, in a joint turn), without the defeated. */
-function creatureRun(list: readonly Combatant[], at: number): readonly Combatant[] {
-  const first = list[at];
-  const run: Combatant[] = [];
-  for (let i = at; i < list.length; i++) {
-    const c = list[i];
-    if (
-      c.kind !== CombatantKind.CREATURE ||
-      c.initiative !== first.initiative ||
-      c.ownerCharacterId !== first.ownerCharacterId
-    ) {
-      break;
-    }
-    if (!c.defeated) {
-      run.push(c);
-    }
-  }
-  return run.length > 0 ? run : [first];
-}
-
-/**
- * The master's copy has no `npc_only_groups`: the master reads the groups
- * from the totals, as the order list does. The run of combatants from `at`
- * on with the same total, when it holds an NPC (only the master has an NPC's
- * total, so a player never gets one here), without the defeated; `null` for a
- * turn of one.
- */
-function masterGroupFrom(list: readonly Combatant[], at: number): readonly Combatant[] | null {
-  const first = list[at];
-  if (first.initiative === undefined) {
-    return null;
-  }
-  const run: Combatant[] = [];
-  for (let i = at; i < list.length && list[i].initiative === first.initiative; i++) {
-    run.push(list[i]);
-  }
-  const living = run.filter((c) => !c.defeated);
-  return living.length > 1 && living.some((c) => c.kind !== CombatantKind.PLAYER) ? living : null;
+  const who = turnsFrom(e)[1];
+  return who
+    ? {
+        name: turnName(e, who),
+        mine: who.some((c) => c.mine || c.controlledByMe),
+        plural: who.length > 1,
+      }
+    : null;
 }
 
 /** "Falta a Brisa. O turno passa quando ela encerrar a parte dela.", or the
@@ -318,29 +340,20 @@ export function leftSentence(c: Combatant): string {
     : `${items.slice(0, -1).join(', ')} e ${items[items.length - 1]}`;
 }
 
-/** Who plays right before the caller's own combatant, as "do Capitão Goblin",
- * "dos Goblins" (a group of NPCs a player was told about) or "da Brisa": the
- * nearest combatant before it in the order that is not defeated, going round.
- * `''` when the caller has no combatant or nobody else is in the order. */
+/** Who plays right before the caller's next turn, as "do Capitão Goblin", "dos Goblins" or "de Brisa e Toren". `''` when
+ * no turn to come holds the caller's combatant. */
 export function playsBefore(e: Encounter): string {
-  const list = e.combatants.filter((c) => !c.actsOnOwnerBonus);
-  const at = list.findIndex((c) => c.mine);
+  const turns = turnsFrom(e);
+  const at = turns.findIndex((t, i) => i > 0 && t.some((c) => c.mine));
   if (at < 0) {
     return '';
   }
-  for (let step = 1; step < list.length; step++) {
-    const c = list[(at - step + list.length * 2) % list.length];
-    if (c.defeated) {
-      continue;
-    }
-    const group = npcGroupOf(e, c.id);
-    const named = group ? npcPlural(group.map((m) => m.label)) : null;
-    if (named) {
-      return `d${named}`;
-    }
-    return `${article(c.label) === 'a' ? 'da' : 'do'} ${c.label}`;
+  const who = turns[at - 1];
+  if (who.length === 1) {
+    return `d${withArticle(who[0].label)}`;
   }
-  return '';
+  const said = turnName(e, who, true);
+  return /^[oa]s /.test(said) ? `d${said}` : `de ${turnName(e, who)}`;
 }
 
 /** "O turno passa quando você e a Brisa encerrarem.": the others who still act,

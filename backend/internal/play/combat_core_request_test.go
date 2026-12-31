@@ -44,6 +44,12 @@ func coreCalls() []coreCall {
 			}))
 			return err
 		}},
+		{"CorrectInitiative", true, func(f *fight, u *user, ids coreIDs) error {
+			_, err := u.combat.CorrectInitiative(f.h.t.Context(), connect.NewRequest(&playv1.CorrectInitiativeRequest{
+				CampaignId: f.campaignID, EncounterId: ids.enc, CombatantId: ids.comb, IdempotencyKey: ids.key,
+			}))
+			return err
+		}},
 		{"BeginCombat", true, func(f *fight, u *user, ids coreIDs) error {
 			_, err := u.combat.BeginCombat(f.h.t.Context(), connect.NewRequest(&playv1.BeginCombatRequest{
 				CampaignId: f.campaignID, EncounterId: ids.enc, IdempotencyKey: ids.key,

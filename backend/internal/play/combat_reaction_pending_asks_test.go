@@ -342,7 +342,7 @@ func TestAHiddenRollerFromTheStartIsNotCut(t *testing.T) {
 	t.Parallel()
 	a, e := reactorFight(t, loreBard)
 	setHidden(t, a, e, "Goblin", true)
-	held := a.mustAttack(t, a.master, e, "Goblin", sword, "Toren", d20(8))
+	held := a.mustAttack(t, a.master, e, "Goblin", sword, "Toren", twoDice(8))
 	if held.GetRoll().GetHeldForReaction() || a.windowOf(t, a.ana, playv1.ReactionKind_REACTION_KIND_CUTTING_WORDS) != nil {
 		t.Fatalf("the hidden goblin's attack = %v, want no Cutting Words window", held.GetRoll())
 	}

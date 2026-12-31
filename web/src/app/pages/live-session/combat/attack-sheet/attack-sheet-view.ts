@@ -195,6 +195,8 @@ export function modeChoiceOf(i: {
   readonly chosen: number;
   readonly suggested: number;
   readonly reason: string;
+  /** The mode picked needs no reason (`isUnmarked`): none is sent. */
+  readonly unmarked?: boolean;
 }): ModeChoice | undefined {
   if (!i.hasMode) {
     return undefined;
@@ -207,7 +209,8 @@ export function modeChoiceOf(i: {
       requestId: r.id,
     };
   }
-  return i.chosen === i.suggested ? undefined : { mode: i.chosen, reason: i.reason.trim() };
+  const reason = i.unmarked ? '' : i.reason.trim();
+  return i.chosen === i.suggested ? undefined : { mode: i.chosen, reason };
 }
 
 /** A held roll has no result yet: neither a word nor a pill (the master has not said, or a reaction holds it). */

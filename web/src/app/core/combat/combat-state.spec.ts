@@ -708,3 +708,43 @@ describe("CombatState: a turn of a commanded creature's owner is read again (#87
     });
   });
 });
+
+describe('CombatState: a new round with a corrected initiative waiting (#1668)', () => {
+  const fight = (next?: number) => {
+    const state = new CombatState();
+    const late = combatant({ id: 'b', label: 'B', initiative: 9, initiativeNext: next });
+    state.apply(
+      encounter({
+        id: 'enc',
+        round: 2,
+        currentCombatantId: 'b',
+        combatants: [combatant({ id: 'a', label: 'A', initiative: 15 }), late],
+      }),
+    );
+    return state;
+  };
+  const turn = (round: number) => ({
+    encounterId: 'enc',
+    round,
+    currentCombatantId: 'a',
+    masterTurn: false,
+  });
+
+  it('reads the combat again, leaving the copy as it was', () => {
+    const state = fight(19);
+    expect(state.applyTurn(turn(3))).toBe(false);
+    expect(state.encounter()?.round).toBe(2);
+  });
+
+  it('patches a turn of the same round', () => {
+    const state = fight(19);
+    expect(state.applyTurn(turn(2))).toBe(true);
+    expect(state.encounter()?.currentCombatantId).toBe('a');
+  });
+
+  it('patches a new round when nothing waits', () => {
+    const state = fight();
+    expect(state.applyTurn(turn(3))).toBe(true);
+    expect(state.encounter()?.round).toBe(3);
+  });
+});

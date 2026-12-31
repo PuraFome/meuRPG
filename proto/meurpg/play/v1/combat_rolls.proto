@@ -138,6 +138,9 @@ enum AdvantageSourceKind {
   ADVANTAGE_SOURCE_KIND_CONCENTRATION_KEPT = 124;
   // The square the roller stands on is in dim light, in darkness or in an area that blocks sight (Fog Cloud, Stinking Cloud, Wall of Fire), and the Perception check relies on sight: disadvantage (RN-10, RN-37). The label says which.
   ADVANTAGE_SOURCE_KIND_PERCEPTION_IN_DIM_LIGHT = 125;
+  // The master hid the attacker (Combatant.hidden) and nothing else keeps it unseen: advantage against a player's character
+  // or creature. The master's alone (RN-10).
+  ADVANTAGE_SOURCE_KIND_HIDDEN_BY_MASTER = 126;
 }
 
 // AdvantageSource is one circumstance of a roll, as the caller may read it. A

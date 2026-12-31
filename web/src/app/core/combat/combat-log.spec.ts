@@ -1902,3 +1902,30 @@ describe('a creature a charm passed over', () => {
     expect(logLine(charm(''))?.text).toBe(' conjura Enfeitiçar Pessoa no Goblin 1');
   });
 });
+
+describe('a character that left the running fight (#1662)', () => {
+  const line = (leftWith: string[]) =>
+    logLine(
+      entry({
+        kind: CombatLogKind.COMBATANT_LEFT,
+        actorLabel: 'Folha',
+        targetLabel: '',
+        leftWith,
+      }),
+    );
+
+  it.each([
+    [[], ' saiu do combate'],
+    [['Lobo Sombrio'], ' saiu do combate, com o Lobo Sombrio'],
+    [
+      ['Lobo Sombrio 1', 'Lobo Sombrio 2', 'Lobo Sombrio 3'],
+      ' saiu do combate, com os 3 Lobos Sombrios',
+    ],
+    [
+      ['Lobo Sombrio 1', 'Lobo Sombrio 2', 'Corvo'],
+      ' saiu do combate, com os 2 Lobos Sombrios e o Corvo',
+    ],
+  ])('with %j reads "%s"', (leftWith, text) => {
+    expect(line(leftWith)).toMatchObject({ actor: 'Folha', text, icon: 'person_remove' });
+  });
+});

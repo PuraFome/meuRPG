@@ -2,6 +2,10 @@ import { Component, ElementRef, effect, input, output, viewChild } from '@angula
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
+import type { LeaveQuestion } from './remove-words';
+
+let questions = 0;
+
 /**
  * The master's question when a caster loses concentration (MR-037, E9-12 state 5): a warning box with its icon, the
  * question in bold, what happens in the normal weight, and the two answers the same width ("Voltar", then the one that
@@ -9,16 +13,38 @@ import { MatIconModule } from '@angular/material/icon';
  */
 @Component({
   selector: 'app-lose-question',
+  host: { '[class.wide]': 'more()' },
   imports: [MatButtonModule, MatIconModule],
   template: `
     <div class="box mr-notice mr-notice--warning" role="alertdialog" [attr.aria-label]="question()">
       <mat-icon aria-hidden="true">warning</mat-icon>
       <div class="ask">
         <p class="ask__q">{{ question() }}</p>
-        <p class="ask__text">{{ text() }}</p>
+        <!-- A player's leave changes in place when a damage arrives or is settled: the status is there before it. -->
+        <div [attr.role]="more() ? 'status' : null">
+          <p class="ask__text" [id]="why">
+            @if (more()?.lead; as lead) {
+              <strong>{{ lead }}</strong>
+            }
+            {{ text() }}
+          </p>
+          @for (line of more()?.lines; track $index) {
+            <p class="ask__text">{{ line }}</p>
+          }
+        </div>
         <div class="ask__buttons">
           <button #back matButton="outlined" type="button" (click)="cancel.emit()">Voltar</button>
-          <button matButton="outlined" type="button" class="danger" (click)="confirm.emit()">{{ answer() }}</button>
+          <button
+            matButton="outlined"
+            type="button"
+            class="danger"
+            [class.mr-button--off]="more()?.off"
+            [disabled]="!!more()?.off" disabledInteractive
+            [attr.aria-describedby]="more()?.off ? why : null"
+            (click)="more()?.off || confirm.emit()"
+          >
+            {{ answer() }}
+          </button>
         </div>
       </div>
     </div>
@@ -50,6 +76,19 @@ import { MatIconModule } from '@angular/material/icon';
       line-height: 20px;
     }
 
+    .ask__text + .ask__text {
+      margin-top: 4px;
+    }
+
+    /* As wide as the row's three buttons (#1662). */
+    :host(.wide) {
+      margin-left: -40px;
+
+      button {
+        padding: 0 8px;
+      }
+    }
+
     .ask__buttons {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 200px));
@@ -77,6 +116,9 @@ export class LoseQuestion {
   readonly question = input.required<string>();
   readonly text = input.required<string>();
   readonly answer = input.required<string>();
+  /** The leave of a player's character (#1662): more lines, a bold lead, the answer off. */
+  readonly more = input<LeaveQuestion | null>(null);
+  protected readonly why = `lose-why-${questions++}`;
   readonly cancel = output<void>();
   readonly confirm = output<void>();
   private readonly back = viewChild('back', { read: ElementRef<HTMLButtonElement> });

@@ -32,7 +32,7 @@ describe('TurnPanel', () => {
   });
   beforeEach(onPhone);
   const order = [
-    combatant({ id: 'brisa', label: 'Brisa', kind: CombatantKind.PLAYER }),
+    combatant({ id: 'brisa', label: 'Brisa', kind: CombatantKind.PLAYER, initiative: 20 }),
     combatant({ id: 'cap', label: 'Capitão Goblin', state: CombatantState.HURT }),
     combatant({
       id: 'pen',

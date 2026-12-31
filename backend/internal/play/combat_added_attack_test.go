@@ -114,7 +114,9 @@ func TestAnAddedAttackOfAnNPCMadeFromATableCreatureIsOnceATurn(t *testing.T) {
 	key := createCannonEntry(t, a, &rulesv1.CreateTableEntryRequest{Body: &rulesv1.CreateTableEntryRequest_TableCreature{TableCreature: cannonEntry()}})
 	e := a.monsterSetup(t, true)
 	a.h.roller.queue(20)
-	a.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) { r.CreatureKey, r.Count, r.Name = key, 1, "Torre" })
+	a.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) {
+		r.CreatureKey, r.Count, r.Name, r.Hidden = key, 1, "Torre", new(false)
+	})
 	e = a.begin(t, a.get(t, a.master))
 	const slam, shot = "basic:0", "basic:1"
 	both := func(code rulesv1.DisabledReasonCode) map[string]rulesv1.DisabledReasonCode {
@@ -151,7 +153,9 @@ func TestAnAddedAttackIsTheOneOfTheExtraActionOfHaste(t *testing.T) {
 	key := createCannonEntry(t, a, &rulesv1.CreateTableEntryRequest{Body: &rulesv1.CreateTableEntryRequest_TableCreature{TableCreature: cannonEntry()}})
 	e := a.monsterSetup(t, true)
 	a.h.roller.queue(20)
-	a.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) { r.CreatureKey, r.Count, r.Name = key, 1, "Torre" })
+	a.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) {
+		r.CreatureKey, r.Count, r.Name, r.Hidden = key, 1, "Torre", new(false)
+	})
 	e = a.begin(t, a.get(t, a.master))
 	a.mustAddEffect(t, e, "spell:haste", []string{"Torre"}, a.rounds(t, 1, "Torre"))
 	a.mustAttack(t, a.master, e, "Torre", "basic:1", "Toren", func(r *playv1.RollAttackRequest) { d20(1)(r); useExtra(r) })

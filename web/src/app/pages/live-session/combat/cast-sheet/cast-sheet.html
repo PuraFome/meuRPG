@@ -311,6 +311,7 @@
           <app-roll-mode-picker
             [suggested]="md.unpicked() ? Mode.NORMAL : md.judged()"
             [sources]="md.sources()"
+            [withoutMark]="md.withoutMark()"
             [approval]="md.approval"
             [mixed]="md.unpicked()"
             [differ]="md.mixed()"
@@ -403,6 +404,7 @@
           (typedParts)="rollParts($event)"
         />
       }
+      <app-hidden-reminder [campaignId]="data.campaignId" [encounter]="data.state.encounter()" [attackerId]="data.casterId" [master]="md.reminds()" [state]="data.state" />
       <app-cast-slots [after]="tx.after()" [shieldLost]="tx.shieldLost()" [notes]="tx.notes()" />
     }
     <app-cast-wait [card]="waiting.card()" />

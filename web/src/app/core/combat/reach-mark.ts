@@ -226,6 +226,7 @@ export function withDistance<T extends TargetInReach>(
         rollMode: entry.rollMode,
         sources: entry.sources,
         criticalOnHit: entry.criticalOnHit,
+        modeWithoutMark: entry.modeWithoutMark,
         thrownFigure: entry.thrownFigure,
       }
     : target;

@@ -1,8 +1,8 @@
-import type { Combatant, Encounter } from '../../../gen/meurpg/play/v1/combat_pb';
+import { type Combatant, type Encounter, FirstTurn } from '../../../gen/meurpg/play/v1/combat_pb';
 import { tight } from '../format/text';
 import { article } from './combat-log';
 import { groupFeminine, pluralName } from './creature-names';
-import { npcGroupOf, npcPlural } from './joint-turn';
+import { npcGroupOf, npcPlural, orderOf } from './joint-turn';
 
 /**
  * What the player reads after Conjurar Animais in a combat (MR-037, E9-12 state 2): "Os 2 Lobos atrozes entram no
@@ -17,13 +17,15 @@ export interface SummonResult {
 
 /** "depois do Capitão Goblin", "depois dos Goblins", "antes de todos": who plays right before the group. */
 export function afterWhom(e: Encounter, members: readonly Combatant[]): string {
-  const at = Math.min(...members.map((m) => e.combatants.findIndex((c) => c.id === m.id)));
+  // Creatures that first play in the next round stand in its order.
+  const order = orderOf(e, members[0]?.firstTurn === FirstTurn.NEXT_ROUND);
+  const at = Math.min(...members.map((m) => order.findIndex((c) => c.id === m.id)));
   if (!Number.isFinite(at) || at <= 0) {
     return 'antes de todos';
   }
   const inGroup = new Set(members.map((m) => m.id));
   for (let i = at - 1; i >= 0; i--) {
-    const c = e.combatants[i];
+    const c = order[i];
     if (inGroup.has(c.id) || c.defeated) {
       continue;
     }

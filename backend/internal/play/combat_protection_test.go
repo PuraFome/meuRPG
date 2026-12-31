@@ -1,6 +1,7 @@
 package play
 
 import (
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -22,6 +23,9 @@ type protectorOpts struct {
 	at      [2]int32
 	// hideGoblin leaves the Goblin hidden from the players.
 	hideGoblin bool
+	// guard puts an NPC of the party with the same sheet, "Guarda", next to Toren: it may protect him from a hidden attacker,
+	// which no player sees.
+	guard bool
 }
 
 // protectorAdjacent is where Reator stands next to Toren (3,3).
@@ -57,13 +61,33 @@ func protectionFight(t *testing.T, o protectorOpts) (*armed, *playv1.Encounter) 
 	if !o.hideGoblin {
 		reveal = []string{"Goblin"}
 	}
-	e := a.start(t, plan{
+	p := plan{
 		npcs:     []*playv1.Participant{{CharacterId: a.goblin.GetId()}},
 		npcRolls: []int{3},
 		players:  map[string]int32{"Toren": 18, "Reator": 10, "Brisa": 1},
 		reveal:   reveal,
 		at:       map[string][2]int32{"Toren": {3, 3}, "Goblin": {4, 3}, "Reator": o.at, "Brisa": {8, 8}},
-	})
+	}
+	if o.guard {
+		res, err := a.master.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
+			CampaignId: a.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, Name: "Guarda", Sheet: o.sheet(),
+		}))
+		if err != nil {
+			t.Fatalf("CreateCharacter(Guarda) error = %v", err)
+		}
+		p.npcs = append(p.npcs, &playv1.Participant{CharacterId: res.Msg.GetCharacter().GetId()})
+		p.npcRolls = append(p.npcRolls, 2)
+		p.reveal = append(p.reveal, "Guarda")
+		p.at["Guarda"] = [2]int32{2, 2}
+	}
+	e := a.start(t, p)
+	if o.guard {
+		if _, err := a.master.combat.SetCombatantSide(t.Context(), connect.NewRequest(&playv1.SetCombatantSideRequest{
+			CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Guarda"), IdempotencyKey: newKey(), Side: playv1.CombatantSide_COMBATANT_SIDE_PARTY,
+		})); err != nil {
+			t.Fatalf("SetCombatantSide(Guarda) error = %v", err)
+		}
+	}
 	e = a.passTo(t, e, "Goblin")
 	return a, e
 }
@@ -195,7 +219,7 @@ func TestProtectionIsOfferedOnlyWhenTheRuleHolds(t *testing.T) {
 			if target == "" {
 				target = "Toren"
 			}
-			held := a.mustAttack(t, a.master, e, "Goblin", sword, target, d20(15))
+			held := a.mustAttack(t, a.master, e, "Goblin", sword, target, rolledOnHidden(o.hideGoblin, 15))
 			if a.protectionWindow(t) != nil || a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_PROTECTION) != nil || held.GetRoll().GetHeldForReaction() {
 				t.Errorf("the attack = %v: Protection was offered", held.GetRoll())
 			}
@@ -266,5 +290,40 @@ func TestProtectionBeatsTheModeTheScreenShowedAndTheAppRollsBothDice(t *testing.
 	en := a.lastAttackEntry(t, e)
 	if f := en.GetAttackRoll().GetFaces(); len(f) != 2 || f[0] != 17 || f[1] != 6 || en.GetAttackRoll().GetCountedIndex() != 1 {
 		t.Errorf("the attack = faces %v counting #%d, want 17 and 6 with the 6 counted", f, en.GetAttackRoll().GetCountedIndex())
+	}
+}
+
+// TestProtectionKeepsTheModeWithoutTheMasterMark: the hidden Goblin's attack has advantage from the mark, and an NPC of the
+// party protects Toren. Rolled as if seen, the Protection's disadvantage is all that is left: two dice and no reason asked.
+// Rolled as proposed, the two cancel and one die counts.
+func TestProtectionKeepsTheModeWithoutTheMasterMark(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name  string
+		roll  func(*playv1.RollAttackRequest)
+		faces []int32
+		// counted is the index of the face that counts: the lower one under disadvantage.
+		counted int32
+	}{
+		{name: "as if seen", roll: askedWith(playv1.RollMode_ROLL_MODE_NORMAL, 15, 1), faces: []int32{15, 4}, counted: 1},
+		{name: "as proposed", roll: twoDice(15), faces: []int32{15}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			o := protector()
+			o.at, o.hideGoblin, o.guard = [2]int32{8, 2}, true, true
+			a, e := protectionFight(t, o)
+			held := a.mustAttack(t, a.master, e, "Goblin", sword, "Toren", tt.roll)
+			w := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_PROTECTION)
+			if !held.GetRoll().GetHeldForReaction() || w == nil {
+				t.Fatalf("the attack = %v, want it held for Guarda", held)
+			}
+			a.h.roller.queue(4) // a second d20, if the mode takes one
+			a.mustAnswer(t, a.master, e, w.GetId(), useAnswer(0))
+			got := a.lastAttackEntry(t, e).GetAttackRoll()
+			if !slices.Equal(got.GetFaces(), tt.faces) || got.GetCountedIndex() != tt.counted {
+				t.Errorf("the attack = faces %v counting #%d; want %v counting #%d", got.GetFaces(), got.GetCountedIndex(), tt.faces, tt.counted)
+			}
+		})
 	}
 }

@@ -44,3 +44,10 @@ export function takeOutErrorMessage(
   }
   return combatErrorMessage(err, 'tirar a parte');
 }
+
+/** A removal's own sentence for the damage that still names who would leave (#1662); `''` leaves the usual words. */
+export function removeErrorWords(err: unknown): string {
+  return encounterBlocked(err)?.reason === EncounterBlockedReason.PENDING_DAMAGE
+    ? 'Um dano ainda cita quem sai. Aplique ou descarte em “Turno” antes de remover. Nada mudou.'
+    : '';
+}

@@ -58,7 +58,7 @@ import { AttackMode } from './attack-mode';
 import { BonusChip } from '../../../../shared/bonus-chip/bonus-chip';
 import { WeaponTags } from '../../../../shared/weapon-tags/weapon-tags';
 import { SpellLines } from './spell-lines';
-import { AttackResult } from './attack-result';
+import { ATTACK_RESULT } from './attack-result';
 import { AttackFigure } from '../attack-figure/attack-figure';
 import { SheetFigure } from './attack-figure-state';
 import { watchLostFocus } from './second-refusal';
@@ -105,7 +105,7 @@ export type { AttackSheetData } from './attack-sheet-types';
     SqueezedMark,
     OutsideRuleNote,
     RowReason,
-    AttackResult,
+    ATTACK_RESULT,
     SpellLines,
     WeaponTags,
     BonusChip,

@@ -98,10 +98,12 @@ func IsSunlight(src combat.Source) bool {
 func HidesSunlight(src combat.Source) bool { return IsSunlight(src) }
 
 // HidesFromPlayers is the hide of whoever is not the master: the sun's sources and the one that rests on the target's
-// creature type and on a ward against the other creature's (RN-10: a player learns nothing of an enemy's type), and the
-// fear of a source they do not see, which a player reads as "Outra fonte".
+// creature type and on a ward against the other creature's (RN-10: a player learns nothing of an enemy's type), the
+// fear of a source they do not see, and the master's mark.
+// The mark's term is a guard: a marked attacker is an NPC, and no player is offered its attacks
+// or reads their sources.
 func HidesFromPlayers(src combat.Source) bool {
-	return IsSunlight(src) || src.Fear.Unread || src.Kind == combat.SourceTargetCreatureType || src.Kind == combat.SourceTargetWard
+	return IsSunlight(src) || src.Fear.Unread || src.Kind == combat.SourceTargetCreatureType || src.Kind == combat.SourceTargetWard || src.Kind == combat.SourceHiddenByMaster
 }
 
 // FromEffect says the source is the advantage or disadvantage an effect gives by itself, with no condition.
@@ -225,6 +227,8 @@ func (c TextContext) situationSentence(src combat.Source) (string, bool) {
 		return "Atacante que o alvo não vê: vantagem", true
 	case combat.SourceUnseenTarget:
 		return "Alvo que o atacante não vê: desvantagem", true
+	case combat.SourceHiddenByMaster:
+		return c.Target + " não vê " + article(c.Attacker) + " " + c.Attacker + ", que você escondeu", true
 	case combat.SourceProtection:
 		return "Proteção de " + c.Protector + ": desvantagem", true
 	case combat.SourceLongRange:
@@ -321,3 +325,13 @@ const (
 	// LabelArmorUntrained names the armor or shield the character is not proficient with.
 	LabelArmorUntrained = "Armadura sem proficiência"
 )
+
+// article is "o" or "a" before a creature's name, by the ending of its first word, as the app writes it.
+func article(name string) string {
+	first, _, _ := strings.Cut(strings.ToLower(name), " ")
+	first, _, _ = strings.Cut(first, "-")
+	if strings.HasSuffix(first, "a") {
+		return "a"
+	}
+	return "o"
+}

@@ -77,11 +77,11 @@ func TestPassed(t *testing.T) {
 		"not passed":                 {"other", "goblin", nil},
 		"at the start":               {"", "other", []Passing{{ID: "cannon"}}},
 	} {
-		if got := Passed(runs, same, tc.current, tc.next); !slices.Equal(got, tc.want) {
+		if got := Passed(runs, runs, same, tc.current, tc.next); !slices.Equal(got, tc.want) {
 			t.Errorf("%s: Passed() = %v, want %v", name, got, tc.want)
 		}
 	}
-	if got := Passed([][]Member{{owner, cannon}, {goblin}}, same, "goblin", "owner"); got != nil {
+	if got := Passed([][]Member{{owner, cannon}, {goblin}}, [][]Member{{owner, cannon}, {goblin}}, same, "goblin", "owner"); got != nil {
 		t.Errorf("Passed() with the owner in the fight = %v, want none", got)
 	}
 }

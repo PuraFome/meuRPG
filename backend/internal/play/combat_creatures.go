@@ -420,7 +420,7 @@ func (s *Service) dropCombatants(ctx context.Context, c *combatTx, cs []playdb.C
 		if rest, stored, err = releaseMountBefore(ctx, c, rest, stored, who); err != nil {
 			return nil, false, err
 		}
-		passed, err := leaveTurn(ctx, c, rest, who)
+		passed, err := leaveTurnReading(ctx, c, who, &rest, &stored)
 		if err != nil {
 			return nil, false, err
 		}

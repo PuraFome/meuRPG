@@ -23,6 +23,7 @@ import {
   orderItems,
 } from '../../../../core/combat/joint-turn';
 import { OrderGroup } from '../joint-turn/order-group';
+import { RowLater } from '../order-list/row-later';
 import { CombatantTags, concentrationMark } from '../combatant-tags/combatant-tags';
 import { FormTag } from '../combatant-tags/form-tag';
 
@@ -38,7 +39,7 @@ import { FormTag } from '../combatant-tags/form-tag';
  */
 @Component({
   selector: 'app-order-strip',
-  imports: [CombatantTags, FormTag, CombatantToken, NgTemplateOutlet, OrderGroup],
+  imports: [CombatantTags, FormTag, CombatantToken, NgTemplateOutlet, OrderGroup, RowLater],
   template: `
   <ol class="strip" aria-label="Ordem de iniciativa" tabindex="0">
     @for (item of items(); track key(item)) {
@@ -87,6 +88,9 @@ import { FormTag } from '../combatant-tags/form-tag';
         </span>
         <span class="chip__name" [class.chip__name--out]="c.defeated">{{ c.label }}</span>
         <span class="chip__sub">{{ word(c) }}</span>
+        @if (creature(c) && c.initiativeNext !== undefined) {
+          <app-row-later [total]="c.initiativeNext" [round]="c.initiativeNextRound" />
+        }
         @if (c.wildShapeBeastKey) {
           <app-form-tag [beast]="c.wildShapeBeastNamePt" />
         }
@@ -201,6 +205,11 @@ import { FormTag } from '../combatant-tags/form-tag';
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.chip app-row-later {
+  flex: none;
+  font-size: var(--mr-font-14);
 }
 
 .chip__name--out {

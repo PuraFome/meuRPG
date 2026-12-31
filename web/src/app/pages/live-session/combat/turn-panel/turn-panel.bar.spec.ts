@@ -18,7 +18,7 @@ describe('TurnPanel: the turn bar from 1024px', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   const order = (over: Partial<Combatant> = {}) => [
-    combatant({ id: 'brisa', label: 'Brisa', kind: CombatantKind.PLAYER }),
+    combatant({ id: 'brisa', label: 'Brisa', kind: CombatantKind.PLAYER, initiative: 20 }),
     combatant({
       id: 'pen',
       label: 'Pensantus',
