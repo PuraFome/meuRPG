@@ -215,3 +215,13 @@ describe('how far the target is, in a combat without a map (nm-05)', () => {
     expect(withDistance(marked, BESIDE).thrownFigure).toBe(false);
   });
 });
+
+describe('withDistance: the mode without the mark (#1916)', () => {
+  it('takes the value of the entry of the chosen distance', () => {
+    const target = {
+      modeWithoutMark: 1,
+      atDistance: [{ distance: 3, modeWithoutMark: 3 }],
+    } as unknown as Parameters<typeof withDistance>[0];
+    expect(withDistance(target, 3).modeWithoutMark).toBe(3);
+  });
+});

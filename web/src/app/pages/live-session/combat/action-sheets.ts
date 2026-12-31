@@ -34,6 +34,7 @@ import { needsSheet, resourceOf, usedNote } from '../../../core/combat/feature-u
 import { readySpeed } from '../../../core/combat/ready';
 import { readyChoices } from '../../../core/combat/ready-choices';
 import { ActionKey } from '../../../core/connect/idempotency';
+import { openCorrectInitiative } from './correct-initiative/open-correct-initiative';
 import { openResource, type ResourceFlow } from './resource-sheets';
 import { SpendSheet, type SpendSheetData } from './theatre/spend-sheet';
 import {
@@ -138,6 +139,11 @@ export class ActionSheets {
       labelledBy: 'adjust-npc-title',
       width: '480px',
     }).subscribe();
+  }
+
+  /** "Corrigir iniciativa" and "Mudar a correção" (#1668). */
+  correctInitiative(combatantId: string): Promise<void> {
+    return openCorrectInitiative(this.ctx, combatantId);
   }
 
   /** "Gastar movimento" (a combat without a map): the sheet that asks how far. For the player's character, or for one of their creatures. */

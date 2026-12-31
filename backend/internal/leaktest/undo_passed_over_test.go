@@ -88,7 +88,7 @@ func TestAnUndoPastAChangeOfWhoIsHiddenTellsThePlayersNothingNewOfTheCreature(t 
 			m, e := w.master, w.encounter.GetId()
 			must(m.combat.RollAttack(t.Context(), rq(&playv1.RollAttackRequest{
 				CampaignId: w.campaign, EncounterId: e, AttackerId: hound.GetId(), AttackKey: w.firstAttack(hound), TargetId: w.combatant(w.toren).GetId(),
-				IdempotencyKey: newKey(), Roll: &playv1.RollAttackRequest_D20Face{D20Face: 2},
+				IdempotencyKey: newKey(), D20Faces: typedBy(hound, 2),
 			})))
 			must(m.combat.SetCombatantHidden(t.Context(), rq(&playv1.SetCombatantHiddenRequest{CampaignId: w.campaign, EncounterId: e, CombatantId: hound.GetId(), IdempotencyKey: newKey(), Hidden: !actedHidden})))
 			before := map[*person]playerView{w.ana: w.viewOf(w.ana, hound), w.caio: w.viewOf(w.caio, hound)}

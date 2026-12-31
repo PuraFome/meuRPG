@@ -108,6 +108,7 @@ internal/play/combat_help.go (*Service).mustHaveHelpAction flag 1
 internal/play/combat_hide.go (*Service).hider flag 1
 internal/play/combat_hide.go (*Service).recordHide flag 1
 internal/play/combat_hit_effects.go (*Service).hitTargetGone mint 1
+internal/play/combat_initiative_fix.go (combatViewer).runsFight flag 1 # permanent: a combatViewer question
 internal/play/combat_inspiration.go inspirationOfferView flag 1
 internal/play/combat_lay_on_hands.go (*Service).layOnHandsAnswer flag 1
 internal/play/combat_lay_on_hands.go layOnHandsLogView flag 2

@@ -113,6 +113,8 @@ export function encounter(over: Partial<Encounter> = {}): Encounter {
     npcOnlyGroups: [],
     opportunityOffers: [],
     deaths: [],
+    leftCharacters: [],
+    nextRoundIds: [],
     zones: [],
     rollModeRequests: [],
     sunlightOn: false,

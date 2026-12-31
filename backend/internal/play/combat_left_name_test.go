@@ -91,7 +91,11 @@ func npcLeftFight(t *testing.T, hidden bool) leftFight {
 		players: map[string]int32{"Pensantus": 10, "Toren": 9, "Brisa": 8},
 		at:      map[string][2]int32{"Pensantus": {5, 5}, "Toren": {5, 4}, "Brisa": {8, 8}, who: {4, 4}, other: {12, 8}},
 	})
-	hit := a.mustAttack(t, a.master, e, who, sword, "Pensantus", d20(9))
+	face := d20(9)
+	if hidden {
+		face = func(r *playv1.RollAttackRequest) { r.Roll, r.D20Faces = nil, []int32{9, 9} } // an unseen attacker rolls two
+	}
+	hit := a.mustAttack(t, a.master, e, who, sword, "Pensantus", face)
 	if _, err := a.useReaction(t, a.ana, e, hit.GetPendingDamage().GetId(), slotOfLevel(1)); err != nil {
 		t.Fatalf("UseReaction() error = %v", err)
 	}
@@ -343,16 +347,22 @@ func TestACreatureItsOwnerSendsAwayKeepsTheNameInTheLinesAlreadyRead(t *testing.
 			}
 			f.a.wantTheSameLinesAfter(t, f.e, "Presa", func() { f.a.dismissCreatureAs(t, f.a.ana, wolf) })
 			for reader, u := range f.a.readers() {
-				lines := f.a.entriesOf(t, u, f.e)
-				if slices.ContainsFunc(lines, func(en *playv1.CombatLogEntry) bool {
-					return en.GetKind() == playv1.CombatLogKind_COMBAT_LOG_KIND_COMBATANT_LEFT
-				}) {
-					t.Errorf("%s reads that somebody left:\n%s\nwant no such line of a dismissal", reader, entryList(lines))
-				}
-				if hidden && (u == f.a.caio || u == f.a.bia) && strings.Contains(entryList(lines), "Presa") {
-					t.Errorf("%s reads the name of a hidden creature:\n%s", reader, entryList(lines))
-				}
+				f.wantDismissalUnsaid(t, reader, u, hidden && (u == f.a.caio || u == f.a.bia))
 			}
 		})
+	}
+}
+
+// wantDismissalUnsaid requires that the reader's log has no line that somebody left and, when unnamed, not the wolf's name.
+func (f leftFight) wantDismissalUnsaid(t *testing.T, reader string, u *user, unnamed bool) {
+	t.Helper()
+	lines := f.a.entriesOf(t, u, f.e)
+	if slices.ContainsFunc(lines, func(en *playv1.CombatLogEntry) bool {
+		return en.GetKind() == playv1.CombatLogKind_COMBAT_LOG_KIND_COMBATANT_LEFT
+	}) {
+		t.Errorf("%s reads that somebody left:\n%s\nwant no such line of a dismissal", reader, entryList(lines))
+	}
+	if unnamed && strings.Contains(entryList(lines), "Presa") {
+		t.Errorf("%s reads the name of a hidden creature:\n%s", reader, entryList(lines))
 	}
 }

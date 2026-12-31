@@ -105,7 +105,7 @@ func TestHeldRollsReachOnlyWhoMayReadThem(t *testing.T) {
 	// 3. A goblin the master hides rolls at Ana's barbarian with a die: the question is the master's alone.
 	rt.toTurn("EscondidoB")
 	rt.giveDie("EscondidoB")
-	npc := rt.mustAttack(m, "EscondidoB", "basic:0", labelPens, []int32{13}, nil)
+	npc := rt.mustAttack(m, "EscondidoB", "basic:0", labelPens, []int32{13, 13}, nil)
 	npcOffer := npc.GetHeldRollOffer()
 	if npcOffer == nil || npcOffer.GetCharacterId() != "" || npcOffer.GetCombatantId() != rt.ids["EscondidoB"] {
 		t.Fatalf("the goblin's attack = %v, want its question, with no character id", npc)

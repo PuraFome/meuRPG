@@ -954,9 +954,7 @@ func insertEventID(ctx context.Context, c *combatTx, kind string, actor, key *st
 			return "", err
 		}
 		c.stamped, c.besideRead = &ev, nil
-		if kind != eventTurnEnded { // no line of the log: it widens the audience of no line written beside it
-			c.lines = append(c.lines, ev)
-		}
+		c.keepAudience(kind, ev)
 		payload = ev
 	}
 	body, err := json.Marshal(payload)

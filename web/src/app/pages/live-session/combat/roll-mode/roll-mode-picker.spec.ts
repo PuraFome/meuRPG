@@ -179,3 +179,26 @@ describe('RollModePicker, a map with no fog', () => {
     expect(el.querySelector('[role="radiogroup"]')!.hasAttribute('aria-describedby')).toBe(false);
   });
 });
+
+describe('RollModePicker: the mode the roll has without the mark (#1916)', () => {
+  const marked = {
+    suggested: RollMode.ADVANTAGE,
+    approval: 'free',
+    withoutMark: RollMode.NORMAL,
+  };
+
+  it('asks no reason for the master who picks it', () => {
+    const { el, pick } = setup(marked);
+    pick('Normal');
+    expect(el.querySelector('.reason')).toBeNull();
+  });
+
+  it('asks a reason for any other change, also Normal with the target prone', () => {
+    const other = setup(marked);
+    other.pick('Desvantagem');
+    expect(other.el.querySelector('.reason')).not.toBeNull();
+    const prone = setup({ ...marked, withoutMark: RollMode.ADVANTAGE });
+    prone.pick('Normal');
+    expect(prone.el.querySelector('.reason')).not.toBeNull();
+  });
+});

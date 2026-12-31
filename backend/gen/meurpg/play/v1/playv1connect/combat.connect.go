@@ -56,6 +56,9 @@ const (
 	// CombatServiceSetInitiativeOrderProcedure is the fully-qualified name of the CombatService's
 	// SetInitiativeOrder RPC.
 	CombatServiceSetInitiativeOrderProcedure = "/meurpg.play.v1.CombatService/SetInitiativeOrder"
+	// CombatServiceCorrectInitiativeProcedure is the fully-qualified name of the CombatService's
+	// CorrectInitiative RPC.
+	CombatServiceCorrectInitiativeProcedure = "/meurpg.play.v1.CombatService/CorrectInitiative"
 	// CombatServiceBeginCombatProcedure is the fully-qualified name of the CombatService's BeginCombat
 	// RPC.
 	CombatServiceBeginCombatProcedure = "/meurpg.play.v1.CombatService/BeginCombat"
@@ -390,6 +393,34 @@ type CombatServiceClient interface {
 	//   - `failed_precondition`: the combat is ended (EncounterBlocked,
 	//     ENCOUNTER_ENDED).
 	SetInitiativeOrder(context.Context, *connect.Request[v1.SetInitiativeOrderRequest]) (*connect.Response[v1.SetInitiativeOrderResponse], error)
+	// CorrectInitiative changes the initiative total of a combatant in a running
+	// combat. The turn has a place in the order: when the combatant stays on the
+	// same side of it with the old and the new total, the correction is worth at
+	// once. When it would change sides, when it is in the turn, or when either
+	// total is the total of the group on turn, the new total waits
+	// (Combatant.initiative_next): the order stays and the total comes in when the
+	// round changes. With nobody on turn it is worth at once. A new correction
+	// replaces the waiting one. The creatures of one casting move together. A
+	// commanded creature and a controlled mount that carries a rider have no
+	// correction of their own, and neither does a defeated combatant.
+	//
+	// With `dry_run`, nothing is written: the answer says what the correction would
+	// do, and no encounter is returned. A write with a `total` carries that answer
+	// as `expected`. Without a `total` the waiting correction is taken back.
+	// Only the master may call it.
+	//
+	// Errors:
+	//   - `not_found`: the combatant is not in this combat.
+	//   - `permission_denied`: the caller is a player.
+	//   - `invalid_argument`: a total outside 1 to 99; the total it has while none
+	//     waits, or the one that waits; a commanded creature, a mount that carries
+	//     a rider or a defeated combatant.
+	//   - `failed_precondition`: the combat is not running (NOT_ACTIVE), is ended
+	//     (ENCOUNTER_ENDED), or the combatant has no initiative
+	//     (INITIATIVE_MISSING).
+	//   - `aborted`: `expected` is not the answer of now, or there is nothing to
+	//     take back.
+	CorrectInitiative(context.Context, *connect.Request[v1.CorrectInitiativeRequest]) (*connect.Response[v1.CorrectInitiativeResponse], error)
 	// BeginCombat starts the turns: the combat becomes ACTIVE, in round 1,
 	// with the first group of the order on turn (every member of it acts). Only the master may call
 	// it, and only while the combat is in SETUP. Every combatant must have an
@@ -2136,6 +2167,12 @@ func NewCombatServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(combatServiceMethods.ByName("SetInitiativeOrder")),
 			connect.WithClientOptions(opts...),
 		),
+		correctInitiative: connect.NewClient[v1.CorrectInitiativeRequest, v1.CorrectInitiativeResponse](
+			httpClient,
+			baseURL+CombatServiceCorrectInitiativeProcedure,
+			connect.WithSchema(combatServiceMethods.ByName("CorrectInitiative")),
+			connect.WithClientOptions(opts...),
+		),
 		beginCombat: connect.NewClient[v1.BeginCombatRequest, v1.BeginCombatResponse](
 			httpClient,
 			baseURL+CombatServiceBeginCombatProcedure,
@@ -2516,6 +2553,7 @@ type combatServiceClient struct {
 	getEncounter             *connect.Client[v1.GetEncounterRequest, v1.GetEncounterResponse]
 	submitInitiative         *connect.Client[v1.SubmitInitiativeRequest, v1.SubmitInitiativeResponse]
 	setInitiativeOrder       *connect.Client[v1.SetInitiativeOrderRequest, v1.SetInitiativeOrderResponse]
+	correctInitiative        *connect.Client[v1.CorrectInitiativeRequest, v1.CorrectInitiativeResponse]
 	beginCombat              *connect.Client[v1.BeginCombatRequest, v1.BeginCombatResponse]
 	endTurn                  *connect.Client[v1.EndTurnRequest, v1.EndTurnResponse]
 	moveCombatant            *connect.Client[v1.MoveCombatantRequest, v1.MoveCombatantResponse]
@@ -2602,6 +2640,11 @@ func (c *combatServiceClient) SubmitInitiative(ctx context.Context, req *connect
 // SetInitiativeOrder calls meurpg.play.v1.CombatService.SetInitiativeOrder.
 func (c *combatServiceClient) SetInitiativeOrder(ctx context.Context, req *connect.Request[v1.SetInitiativeOrderRequest]) (*connect.Response[v1.SetInitiativeOrderResponse], error) {
 	return c.setInitiativeOrder.CallUnary(ctx, req)
+}
+
+// CorrectInitiative calls meurpg.play.v1.CombatService.CorrectInitiative.
+func (c *combatServiceClient) CorrectInitiative(ctx context.Context, req *connect.Request[v1.CorrectInitiativeRequest]) (*connect.Response[v1.CorrectInitiativeResponse], error) {
+	return c.correctInitiative.CallUnary(ctx, req)
 }
 
 // BeginCombat calls meurpg.play.v1.CombatService.BeginCombat.
@@ -3062,6 +3105,34 @@ type CombatServiceHandler interface {
 	//   - `failed_precondition`: the combat is ended (EncounterBlocked,
 	//     ENCOUNTER_ENDED).
 	SetInitiativeOrder(context.Context, *connect.Request[v1.SetInitiativeOrderRequest]) (*connect.Response[v1.SetInitiativeOrderResponse], error)
+	// CorrectInitiative changes the initiative total of a combatant in a running
+	// combat. The turn has a place in the order: when the combatant stays on the
+	// same side of it with the old and the new total, the correction is worth at
+	// once. When it would change sides, when it is in the turn, or when either
+	// total is the total of the group on turn, the new total waits
+	// (Combatant.initiative_next): the order stays and the total comes in when the
+	// round changes. With nobody on turn it is worth at once. A new correction
+	// replaces the waiting one. The creatures of one casting move together. A
+	// commanded creature and a controlled mount that carries a rider have no
+	// correction of their own, and neither does a defeated combatant.
+	//
+	// With `dry_run`, nothing is written: the answer says what the correction would
+	// do, and no encounter is returned. A write with a `total` carries that answer
+	// as `expected`. Without a `total` the waiting correction is taken back.
+	// Only the master may call it.
+	//
+	// Errors:
+	//   - `not_found`: the combatant is not in this combat.
+	//   - `permission_denied`: the caller is a player.
+	//   - `invalid_argument`: a total outside 1 to 99; the total it has while none
+	//     waits, or the one that waits; a commanded creature, a mount that carries
+	//     a rider or a defeated combatant.
+	//   - `failed_precondition`: the combat is not running (NOT_ACTIVE), is ended
+	//     (ENCOUNTER_ENDED), or the combatant has no initiative
+	//     (INITIATIVE_MISSING).
+	//   - `aborted`: `expected` is not the answer of now, or there is nothing to
+	//     take back.
+	CorrectInitiative(context.Context, *connect.Request[v1.CorrectInitiativeRequest]) (*connect.Response[v1.CorrectInitiativeResponse], error)
 	// BeginCombat starts the turns: the combat becomes ACTIVE, in round 1,
 	// with the first group of the order on turn (every member of it acts). Only the master may call
 	// it, and only while the combat is in SETUP. Every combatant must have an
@@ -4804,6 +4875,12 @@ func NewCombatServiceHandler(svc CombatServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(combatServiceMethods.ByName("SetInitiativeOrder")),
 		connect.WithHandlerOptions(opts...),
 	)
+	combatServiceCorrectInitiativeHandler := connect.NewUnaryHandler(
+		CombatServiceCorrectInitiativeProcedure,
+		svc.CorrectInitiative,
+		connect.WithSchema(combatServiceMethods.ByName("CorrectInitiative")),
+		connect.WithHandlerOptions(opts...),
+	)
 	combatServiceBeginCombatHandler := connect.NewUnaryHandler(
 		CombatServiceBeginCombatProcedure,
 		svc.BeginCombat,
@@ -5186,6 +5263,8 @@ func NewCombatServiceHandler(svc CombatServiceHandler, opts ...connect.HandlerOp
 			combatServiceSubmitInitiativeHandler.ServeHTTP(w, r)
 		case CombatServiceSetInitiativeOrderProcedure:
 			combatServiceSetInitiativeOrderHandler.ServeHTTP(w, r)
+		case CombatServiceCorrectInitiativeProcedure:
+			combatServiceCorrectInitiativeHandler.ServeHTTP(w, r)
 		case CombatServiceBeginCombatProcedure:
 			combatServiceBeginCombatHandler.ServeHTTP(w, r)
 		case CombatServiceEndTurnProcedure:
@@ -5335,6 +5414,10 @@ func (UnimplementedCombatServiceHandler) SubmitInitiative(context.Context, *conn
 
 func (UnimplementedCombatServiceHandler) SetInitiativeOrder(context.Context, *connect.Request[v1.SetInitiativeOrderRequest]) (*connect.Response[v1.SetInitiativeOrderResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("meurpg.play.v1.CombatService.SetInitiativeOrder is not implemented"))
+}
+
+func (UnimplementedCombatServiceHandler) CorrectInitiative(context.Context, *connect.Request[v1.CorrectInitiativeRequest]) (*connect.Response[v1.CorrectInitiativeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("meurpg.play.v1.CombatService.CorrectInitiative is not implemented"))
 }
 
 func (UnimplementedCombatServiceHandler) BeginCombat(context.Context, *connect.Request[v1.BeginCombatRequest]) (*connect.Response[v1.BeginCombatResponse], error) {

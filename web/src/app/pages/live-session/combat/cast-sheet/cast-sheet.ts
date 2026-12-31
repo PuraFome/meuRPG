@@ -60,6 +60,7 @@ import { AbilityPicker } from '../../effects/ability-picker/ability-picker';
 import { ReleaseBandView } from '../release-band/release-band';
 import { CheckRow } from '../../../../shared/form-fields/check-row';
 import { MultiRoll } from '../../../../shared/multi-roll/multi-roll';
+import { HiddenReminder } from '../hidden-reminder/hidden-reminder';
 import { RollModePicker } from '../roll-mode/roll-mode-picker';
 import { WeaponLine } from '../../casting/weapon-line';
 import { WeaponPicker } from '../../casting/weapon-picker';
@@ -151,6 +152,7 @@ export type { CastMapData, CastRelease, CastSheetData } from './cast-sheet-types
     CastRays,
     RayCountLine,
     RollModePicker,
+    HiddenReminder,
     ReleaseBandView,
     RollPicker,
     SculptPicker,

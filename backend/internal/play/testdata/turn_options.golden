@@ -5878,7 +5878,46 @@ options as options of the goblin to the master on its turn
 - .yourTurn
 state unchanged
 == options of a hidden goblin to the master ==
-options as options of the goblin to the master on its turn (no difference)
+options as options of the goblin to the master on its turn
++ .attackTargets[basic:0].targets[Brisa].modeWithoutMark = "ROLL_MODE_NORMAL"
++ .attackTargets[basic:0].targets[Brisa].sources[ADVANTAGE_SOURCE_KIND_HIDDEN_BY_MASTER].effect = "ROLL_MODE_ADVANTAGE"
++ .attackTargets[basic:0].targets[Brisa].sources[ADVANTAGE_SOURCE_KIND_HIDDEN_BY_MASTER].kind = "ADVANTAGE_SOURCE_KIND_HIDDEN_BY_MASTER"
++ .attackTargets[basic:0].targets[Brisa].sources[ADVANTAGE_SOURCE_KIND_HIDDEN_BY_MASTER].textPt = "Brisa não vê o Goblin, que você escondeu"
++ .attackTargets[basic:0].targets[Pensantus].modeWithoutMark = "ROLL_MODE_NORMAL"
++ .attackTargets[basic:0].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HIDDEN_BY_MASTER].effect = "ROLL_MODE_ADVANTAGE"
++ .attackTargets[basic:0].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HIDDEN_BY_MASTER].kind = "ADVANTAGE_SOURCE_KIND_HIDDEN_BY_MASTER"
++ .attackTargets[basic:0].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HIDDEN_BY_MASTER].textPt = "Pensantus não vê o Goblin, que você escondeu"
++ .attackTargets[basic:0].targets[Toren].modeWithoutMark = "ROLL_MODE_NORMAL"
++ .attackTargets[basic:0].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_HIDDEN_BY_MASTER].effect = "ROLL_MODE_ADVANTAGE"
++ .attackTargets[basic:0].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_HIDDEN_BY_MASTER].kind = "ADVANTAGE_SOURCE_KIND_HIDDEN_BY_MASTER"
++ .attackTargets[basic:0].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_HIDDEN_BY_MASTER].textPt = "Toren não vê o Goblin, que você escondeu"
++ .attackTargets[basic:1].targets[Brisa].modeWithoutMark = "ROLL_MODE_DISADVANTAGE"
++ .attackTargets[basic:1].targets[Brisa].sources[ADVANTAGE_SOURCE_KIND_HIDDEN_BY_MASTER].effect = "ROLL_MODE_ADVANTAGE"
++ .attackTargets[basic:1].targets[Brisa].sources[ADVANTAGE_SOURCE_KIND_HIDDEN_BY_MASTER].kind = "ADVANTAGE_SOURCE_KIND_HIDDEN_BY_MASTER"
++ .attackTargets[basic:1].targets[Brisa].sources[ADVANTAGE_SOURCE_KIND_HIDDEN_BY_MASTER].textPt = "Brisa não vê o Goblin, que você escondeu"
++ .attackTargets[basic:1].targets[Pensantus].modeWithoutMark = "ROLL_MODE_DISADVANTAGE"
++ .attackTargets[basic:1].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HIDDEN_BY_MASTER].effect = "ROLL_MODE_ADVANTAGE"
++ .attackTargets[basic:1].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HIDDEN_BY_MASTER].kind = "ADVANTAGE_SOURCE_KIND_HIDDEN_BY_MASTER"
++ .attackTargets[basic:1].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HIDDEN_BY_MASTER].textPt = "Pensantus não vê o Goblin, que você escondeu"
++ .attackTargets[basic:1].targets[Toren].modeWithoutMark = "ROLL_MODE_DISADVANTAGE"
++ .attackTargets[basic:1].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_HIDDEN_BY_MASTER].effect = "ROLL_MODE_ADVANTAGE"
++ .attackTargets[basic:1].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_HIDDEN_BY_MASTER].kind = "ADVANTAGE_SOURCE_KIND_HIDDEN_BY_MASTER"
++ .attackTargets[basic:1].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_HIDDEN_BY_MASTER].textPt = "Toren não vê o Goblin, que você escondeu"
+- .attackTargets[basic:1].targets[Brisa].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].effect
+- .attackTargets[basic:1].targets[Brisa].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].kind
+- .attackTargets[basic:1].targets[Brisa].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].textPt
+- .attackTargets[basic:1].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].effect
+- .attackTargets[basic:1].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].kind
+- .attackTargets[basic:1].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].textPt
+- .attackTargets[basic:1].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].effect
+- .attackTargets[basic:1].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].kind
+- .attackTargets[basic:1].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].textPt
+~ .attackTargets[basic:0].targets[Brisa].rollMode = "ROLL_MODE_ADVANTAGE"
+~ .attackTargets[basic:0].targets[Pensantus].rollMode = "ROLL_MODE_ADVANTAGE"
+~ .attackTargets[basic:0].targets[Toren].rollMode = "ROLL_MODE_ADVANTAGE"
+~ .attackTargets[basic:1].targets[Brisa].rollMode = "ROLL_MODE_ADVANTAGE"
+~ .attackTargets[basic:1].targets[Pensantus].rollMode = "ROLL_MODE_ADVANTAGE"
+~ .attackTargets[basic:1].targets[Toren].rollMode = "ROLL_MODE_ADVANTAGE"
 state unchanged
 == options of the goblin restrained to the master ==
 options as options of the goblin to the master on its turn

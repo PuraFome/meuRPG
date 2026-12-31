@@ -3,7 +3,7 @@ import {
   CombatantKind,
   type Encounter,
 } from '../../../gen/meurpg/play/v1/combat_pb';
-import { article } from './combat-log';
+import { article } from '../format/article';
 
 /**
  * How the table names a player's creatures (MR-037, E9-12): "Lobo atroz 1", "Lobos atrozes (2)",

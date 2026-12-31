@@ -74,16 +74,17 @@ func nextTurnGroup(cs []playdb.Combatant, current, skip string) (ids []string, n
 	start := slices.IndexFunc(runs, func(g []playdb.Combatant) bool {
 		return slices.ContainsFunc(g, func(c playdb.Combatant) bool { return c.ID == current })
 	})
-	for step := 1; step <= len(runs); step++ {
-		i, wrapped := start+step, false
-		if start < 0 {
-			i = step - 1
+	for _, g := range runs[start+1:] { // from the first when current is gone
+		if ids := livingIDs(g, skip); len(ids) > 0 {
+			return ids, false, true
 		}
-		if i >= len(runs) {
-			i, wrapped = i-len(runs), true
-		}
-		if ids := livingIDs(runs[i], skip); len(ids) > 0 {
-			return ids, wrapped, true
+	}
+	if start < 0 {
+		return nil, false, false
+	}
+	for _, g := range groupRuns(nextRound(cs)) { // the round changes: the waiting initiatives are in force
+		if ids := livingIDs(g, skip); len(ids) > 0 {
+			return ids, true, true
 		}
 	}
 	return nil, false, false
@@ -128,9 +129,14 @@ func startTurn(ctx context.Context, c *combatTx, ids []string, round int32) erro
 		return err
 	}
 	turn := append(slices.Clone(ids), seat.Followers(cs, seatOf, ids)...)
-	passed := seat.Passed(groupRuns(cs), seatOf, conv.OrZero(c.enc.CurrentCombatantID), ids[0])
+	passed := seat.Passed(groupRuns(cs), groupRuns(nextRound(cs)), seatOf, conv.OrZero(c.enc.CurrentCombatantID), ids[0])
 	if err := closeOldTurn(ctx, c, append(seat.IDs(passed), turn...)); err != nil {
 		return err
+	}
+	if round > c.enc.Round {
+		if err := saveNextRound(ctx, c); err != nil {
+			return err
+		}
 	}
 	if err := c.svc.passPlaces(ctx, c, passed, round); err != nil {
 		return err
@@ -280,4 +286,18 @@ func leaveTurn(ctx context.Context, c *combatTx, cs []playdb.Combatant, who play
 		round++
 	}
 	return true, startTurn(ctx, c, next, round)
+}
+
+// leaveTurnReading is leaveTurn that reads the combatants again, into each of lists (the first is the one the turn is
+// settled with), when the turn passed: a round that changed put the waiting initiatives in force (#1668), and saving
+// the old order would write over the new one.
+func leaveTurnReading(ctx context.Context, c *combatTx, who playdb.Combatant, lists ...*[]playdb.Combatant) (passed bool, err error) {
+	if passed, err = leaveTurn(ctx, c, *lists[0], who); err != nil || !passed {
+		return passed, err
+	}
+	now, err := listCombatants(ctx, c)
+	for _, list := range lists {
+		*list = slices.Clone(now)
+	}
+	return passed, err
 }

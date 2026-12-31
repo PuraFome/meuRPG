@@ -296,6 +296,15 @@ SET initiative = sqlc.narg(initiative), initiative_face = sqlc.narg(initiative_f
     tie_ordered = sqlc.arg(tie_ordered), mount_prior_init = sqlc.narg(mount_prior_init)
 WHERE id = sqlc.arg(id);
 
+-- name: SetCombatantTotal :exec
+-- A correction of the initiative (#1668), a waiting one coming into force, or its undo: the total with what goes with it, the
+-- place in the order and what a ridden mount keeps of its own in mount_prior_init.
+UPDATE combatants
+SET initiative = sqlc.narg(initiative), initiative_face = sqlc.narg(initiative_face), initiative_bonus = sqlc.arg(initiative_bonus),
+    tie_ordered = sqlc.arg(tie_ordered), order_index = sqlc.arg(order_index), mount_prior_init = sqlc.narg(mount_prior_init),
+    initiative_next = sqlc.narg(initiative_next), initiative_corrected = sqlc.narg(initiative_corrected)
+WHERE id = sqlc.arg(id);
+
 -- name: SetCombatantTurnState :exec
 -- The part a combatant takes of the running turn: 'acting' (the mount that joins its rider's turn after its own passed) or
 -- 'idle' (the mount that gets off and leaves the group); 'commanded' (a commanded creature that joins while its owner's part runs).
@@ -355,10 +364,12 @@ WHERE id = $1;
 -- made come back, the Escudo bonus ends, a death save is due again, and the
 -- combatant acts ('acting') in the turn that starts. The legendary actions it
 -- spent come back (creature_spent keeps every other key). A creature its owner's
--- bonus action commands is 'commanded' instead, with no order given yet.
+-- bonus action commands is 'commanded' instead, with no order given yet. A
+-- corrected initiative has had its turn (initiative_corrected false).
 UPDATE combatants
 SET creature_spent = creature_spent - 'legendary_actions', movement_used_ft = 0, movement_used_dft = 0, last_move_dft = 0, dashed = false, disengaged = false, jump_doubled = false, mount_move_used = false, action_surged = false, spell_cast = false, bonus_spell_cast = false, action_used = false, bonus_action_used = false, object_interaction_used = false, reaction_used = false, reaction_kind = NULL, reaction_round = NULL,
     attacks_made = 0, action_attack_key = NULL, bonus_attacks_left = 0, ac_bonus = 0, extra_action_used = false, death_save_rolled = false, commanded = false,
+    initiative_corrected = CASE WHEN initiative_corrected THEN false ELSE initiative_corrected END,
     turn_state = CASE WHEN acts_on_owner_bonus THEN 'commanded' ELSE 'acting' END
 WHERE id = $1;
 
@@ -755,6 +766,10 @@ SELECT id, seq, kind, actor_user_id, payload, created_at FROM session_events
 WHERE encounter_id = $1
 ORDER BY seq DESC
 LIMIT $2;
+
+-- name: ListCombatantRemovals :many
+-- A combat's removals, oldest first (session_events_left_idx).
+SELECT id, payload FROM session_events WHERE encounter_id = $1 AND kind = 'combatant_removed' ORDER BY seq;
 
 -- name: ListBesideEvents :many
 -- What a combat's events say of who stands beside whom, oldest first (play/beside). Only these fields, never the

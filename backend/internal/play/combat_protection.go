@@ -107,8 +107,9 @@ func (r modeResult) protectionMode(bearer playdb.Combatant, v combatViewer) mode
 
 // applyProtection gives the replayed attack the disadvantage of a Protection that was used. The request
 // was made under the mode the screen showed before the reaction, so a requested mode equal to it is not a
-// choice and is dropped; the dice the caller typed are made as many as the new mode takes (the extra die
-// is rolled in the app).
+// choice and is dropped, and one equal to the mode without the master's mark is that mode with the
+// Protection. The dice the caller typed are made as many as the new mode takes (the extra die is rolled in
+// the app).
 func (f *attackFlow) applyProtection() error {
 	if f.c.replay == nil || len(f.c.replay.protectors) == 0 {
 		return nil
@@ -118,15 +119,24 @@ func (f *attackFlow) applyProtection() error {
 		bearer = f.cs[i]
 	}
 	before := f.truth.Mode
+	unmarked, marked := f.truth.without()
 	f.truth = f.truth.protectionMode(bearer, f.v)
-	if asked, ok := advantage.ModeFromProto(f.req.GetRollMode()); ok && asked == before && f.req.GetRollModeRequestId() == "" {
-		f.req = withoutRollMode(f.req)
+	if f.req.GetRollModeRequestId() != "" {
+		return nil // the master answered a request: its dice are the caller's
 	}
-	if f.req.GetRollMode() != playv1.RollMode_ROLL_MODE_UNSPECIFIED || f.req.GetRollModeRequestId() != "" {
+	mode := f.truth.Mode
+	switch asked, ok := advantage.ModeFromProto(f.req.GetRollMode()); {
+	case ok && asked == before:
+		f.req = withoutRollMode(f.req)
+	case ok && marked && asked == unmarked: // rolled as if the attacker were seen: it still is, under the Protection
+		mode = combat.Resolve(f.truth.unmarked)
+		f.req = withoutRollMode(f.req)
+		f.req.RollMode = advantage.ModeToProto[mode]
+	case f.req.GetRollMode() != playv1.RollMode_ROLL_MODE_UNSPECIFIED:
 		return nil // the caller or the master chose the mode: its dice are the caller's
 	}
 	var err error
-	f.call.in, err = f.s.diceForMode(f.call.in, f.truth.Mode)
+	f.call.in, err = f.s.diceForMode(f.call.in, mode)
 	return err
 }
 

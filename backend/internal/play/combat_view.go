@@ -691,7 +691,7 @@ func (r combatantReader) read(c playdb.Combatant) *playv1.Combatant {
 	if v.master || v.owns(c) { // the two things that decide whether a rage ends, and the readied action (RN-10)
 		p.AttackedHostileSinceLastTurn, p.TookDamageSinceLastTurn = c.AttackedHostile, c.TookDamage
 		p.Readied = readiedView(d.readied, c, r.names)
-		p.FirstTurn = d.firstTurn(c.ID)
+		d.initiativeState(p, c, v.runsFight())
 	}
 	heldSpellView(p, p.GetReadied(), c, r.names)
 	return p
@@ -982,7 +982,7 @@ func (s *Service) viewFor(ctx context.Context, m authz.Membership, d *encounterD
 	if err := s.decorateEffects(ctx, m, d, v, names, out); err != nil {
 		return nil, err
 	}
-	return out, nil
+	return out, s.listsOf(ctx, d, v, out)
 }
 
 // vitalsByCharacter reads the vitals of the player characters in the combat, by character; nil when there is none.

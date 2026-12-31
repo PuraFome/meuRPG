@@ -1265,7 +1265,7 @@ func TestRN10_AHiddenNPCIsNeverNamedInATheatreCombat(t *testing.T) {
 
 	a.mustSpend(t, a.master, e, "Capitão Goblin", 20)
 	a.passTo(t, e, "Capitão Goblin")
-	if _, err := a.attack(t, a.master, e, "Capitão Goblin", sword, "Toren", d20(15)); err != nil {
+	if _, err := a.attack(t, a.master, e, "Capitão Goblin", sword, "Toren", twoDice(15)); err != nil {
 		t.Fatalf("the hidden Capitão's attack error = %v", err)
 	}
 	a.passTo(t, e, "Toren")

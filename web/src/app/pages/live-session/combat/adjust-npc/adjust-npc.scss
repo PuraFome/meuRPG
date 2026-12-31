@@ -1,26 +1,10 @@
+@use '../number-dialog';
+
 :host {
   display: block;
 }
 
-.adj {
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  max-height: calc(92dvh - 48px);
-  padding: var(--mr-space-5) var(--mr-space-6) var(--mr-space-4);
-
-  &--sheet {
-    max-height: calc(100dvh - 40px);
-    padding: var(--mr-space-2) 2px var(--mr-space-2);
-  }
-}
-
-// The numbers scroll when the screen is short; the title and the buttons stay.
-.adj__scroll {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-}
+@include number-dialog.shell('adj');
 
 // The saved state: what was saved and the concentration line. An empty region takes no room.
 .adj__after {
@@ -55,36 +39,6 @@
     font-size: var(--mr-font-20);
     color: var(--mr-success-ink);
   }
-}
-
-.adj__handle {
-  align-self: center;
-  width: 36px;
-  height: 4px;
-  margin-bottom: var(--mr-space-3);
-  border-radius: var(--mr-radius-pill);
-  background: var(--mr-control-line);
-}
-
-.adj__head {
-  display: flex;
-  flex-direction: column;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--mr-rule);
-}
-
-.adj__title {
-  margin: 0;
-  font-family: var(--mr-font-display);
-  font-weight: 800;
-  font-size: var(--mr-font-26);
-  line-height: 30px;
-  overflow-wrap: anywhere;
-}
-
-.adj__sub {
-  font-size: var(--mr-font-14);
-  color: var(--mr-ink-muted);
 }
 
 .adj__rows {
@@ -149,18 +103,6 @@
 
 .adj__error {
   margin: 14px 0 0;
-}
-
-.adj__buttons {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mr-space-2);
-  margin-top: 14px;
-
-  @media (min-width: 768px) {
-    flex-direction: row-reverse;
-    justify-content: flex-start;
-  }
 }
 
 // "Fechar" alone: full width on a phone, at the right in the dialog.

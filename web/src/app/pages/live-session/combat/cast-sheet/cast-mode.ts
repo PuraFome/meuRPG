@@ -6,6 +6,7 @@ import { withDistance } from '../../../../core/combat/reach-mark';
 import {
   d20Count,
   isBetter,
+  isUnmarked,
   modeStatus,
   modeWord,
   orNormal,
@@ -58,17 +59,34 @@ export class CastMode {
       all.find((m) => isBetter(chosen, m)) ?? all.find((m) => m !== chosen) ?? this.suggested()
     );
   });
+  /** The pick needs no reason: it is the mode without the mark of every target whose suggestion differs from it. */
+  readonly withoutMark = computed(() => {
+    const chosen = this.chosen();
+    const differ = this.attacked().filter((t) => orNormal(t.rollMode) !== chosen);
+    return differ.length > 0 && differ.every((t) => t.modeWithoutMark === chosen)
+      ? chosen
+      : RollMode.UNSPECIFIED;
+  });
+  readonly reminds = computed(() => !!this.s.data.master && this.choices.kind() === 'attack');
   private readonly state = computed(() =>
     this.fav.mode() !== null || this.unpicked()
       ? 'ready'
-      : modeStatus(this.approval, this.judged(), this.chosen(), this.s.reason(), null),
+      : modeStatus(
+          this.approval,
+          this.judged(),
+          this.chosen(),
+          this.s.reason(),
+          null,
+          this.withoutMark(),
+        ),
   );
   /** The mode the request names, with its reason: a pick that differs from a target's suggested mode. A pick that is what
    * every target suggests is no pick, so the server judges each attack roll by its own suggestion. */
   readonly sent = computed(() => {
     const mode = this.s.picked();
+    const unmarked = isUnmarked(this.approval, this.chosen(), this.withoutMark());
     return mode !== null && this.judged() !== this.chosen()
-      ? { mode, reason: this.s.reason().trim() }
+      ? { mode, reason: unmarked ? '' : this.s.reason().trim() }
       : undefined;
   });
   /** The d20 of the attack may be rolled: the mode is settled. */

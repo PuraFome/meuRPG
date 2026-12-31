@@ -7,13 +7,15 @@ import (
 )
 
 // multiattackFight is a theatre combat with one creature of the bestiary (named name) on turn, with
-// Toren and Pensantus as its targets.
+// Toren and Pensantus as its targets. The creature is shown, so its attacks roll as anybody's.
 func multiattackFight(t *testing.T, creature, name string) (*armed, *playv1.Encounter) {
 	t.Helper()
 	a := newArmed(t)
 	e := a.monsterSetup(t, true)
 	a.h.roller.queue(20)
-	a.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) { r.CreatureKey, r.Count, r.Name = creature, 1, name })
+	a.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) {
+		r.CreatureKey, r.Count, r.Name, r.Hidden = creature, 1, name, new(false)
+	})
 	e = a.begin(t, a.get(t, a.master))
 	return a, e
 }

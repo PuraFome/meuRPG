@@ -19,6 +19,9 @@ func TestOfNamesNoTableContent(t *testing.T) {
 	}{
 		{cast("spell:fire-bolt", "Raio de Fogo"), "Pensantus conjurou Raio de Fogo", true},
 		{&playv1.CombatLogEntry{Kind: playv1.CombatLogKind_COMBAT_LOG_KIND_COMBATANT_JOINED, ActorLabel: "Brisa"}, "Brisa entrou no combate", true},
+		{&playv1.CombatLogEntry{Kind: playv1.CombatLogKind_COMBAT_LOG_KIND_COMBATANT_LEFT, ActorLabel: "Toren"}, "Toren saiu do combate", true},
+		{&playv1.CombatLogEntry{Kind: playv1.CombatLogKind_COMBAT_LOG_KIND_COMBATANT_LEFT, ActorLabel: "Folha", LeftWith: []string{"Lobo Sombrio"}}, "Folha saiu do combate, com Lobo Sombrio", true},
+		{&playv1.CombatLogEntry{Kind: playv1.CombatLogKind_COMBAT_LOG_KIND_COMBATANT_LEFT, ActorLabel: "Folha", LeftWith: []string{"Lobo Sombrio 1", "Lobo Sombrio 2", "Lobo Sombrio 3"}}, "Folha saiu do combate, com Lobo Sombrio 1, Lobo Sombrio 2 e Lobo Sombrio 3", true},
 		{cast("spell:raio-de-nanquim@mesa", "Raio de Nanquim"), "Pensantus conjurou uma magia", true},
 		{&playv1.CombatLogEntry{Kind: playv1.CombatLogKind_COMBAT_LOG_KIND_ACTION, ActorLabel: "Toren", Key: "feature:x@mesa:disengage", KeyNamePt: "Passo de Bruma"}, "Toren agiu", true},
 		{&playv1.CombatLogEntry{Kind: playv1.CombatLogKind_COMBAT_LOG_KIND_ACTION, ActorLabel: "Garra-Torta", Key: "monster:garra-torta@mesa#claws", KeyNamePt: "Garras"}, "Garra-Torta agiu", true},

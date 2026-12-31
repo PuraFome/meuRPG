@@ -1879,7 +1879,7 @@ func TestCombatLogChangedPerAudience(t *testing.T) {
 	playerStream.ready(t)
 	goblin := a.id(t, "Goblin")
 
-	a.h.roller.queue(1)                                                       // a natural 1 misses: nothing is left open to hold the turn
+	a.h.roller.queue(1, 1)                                                    // two natural 1s (the hidden goblin has advantage) miss: nothing is left open to hold the turn
 	miss := a.mustAttack(t, a.master, e, "Goblin", sword, "Toren", inAppRoll) // 1. hidden: the master's hint only
 	if miss.GetRoll().GetOutcome() != playv1.AttackOutcome_ATTACK_OUTCOME_MISS || miss.GetPendingDamage() != nil {
 		t.Fatalf("attack = %v, want a miss", miss)

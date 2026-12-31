@@ -427,10 +427,6 @@ export class CombatView extends CombatViewItemsDirective {
     );
   }
 
-  protected remove(id: string): Promise<boolean> {
-    return this.calls.run((e) => this.api.moves.remove(this.campaignId(), e.id, id));
-  }
-
   /** "Dano/Cura" on a character's row. */
   protected adjustFor(id: string): void {
     adjustFromOrder(id, this.encounter(), this.vitals, this.sheets.actions, (v) =>

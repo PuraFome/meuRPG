@@ -45,6 +45,9 @@
   "target_id": "x",
   "joined": true,
   "left": "x",
+  "left_with": [
+    "x"
+  ],
   "left_user": "x",
   "left_character": "x",
   "gone": [
@@ -97,7 +100,9 @@
         "prior": "AQ==",
         "die_sides": 1,
         "die_from": "x",
-        "die_expires": 1
+        "die_expires": 1,
+        "next": 1,
+        "corrected": true
       }
     ],
     "character_id": "x",
@@ -123,6 +128,13 @@
       "ahead": true
     }
   ],
+  "correction": {
+    "from": 1,
+    "to": 1,
+    "round": 1,
+    "taken_back": true,
+    "together": 1
+  },
   "hidden": true,
   "pending_id": "x",
   "no_damage": true,

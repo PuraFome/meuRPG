@@ -512,7 +512,7 @@ func (s *Service) spellAttackD20(ctx context.Context, c *combatTx, sp link.Spell
 	if r.truth, err = s.spellAttackTruth(ctx, c, modes, sp, caster, target, false); err != nil {
 		return r, err
 	}
-	if r.choice, err = s.chooseMode(ctx, c, modes.v, caster, target, sp.Key, r.truth.Mode, modes.ask); err != nil {
+	if r.choice, err = s.chooseMode(ctx, c, modes.v, caster, target, sp.Key, r.truth, modes.ask); err != nil {
 		return r, err
 	}
 	// This roll waits for nobody (MayAsk is false): the gate rolls the d20 and settles it.

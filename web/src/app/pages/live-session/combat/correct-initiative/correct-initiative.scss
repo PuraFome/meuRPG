@@ -1,0 +1,28 @@
+@use '../number-dialog';
+
+:host {
+  display: block;
+}
+
+@include number-dialog.shell('fix');
+
+.fix__scroll {
+  padding-top: 14px;
+}
+
+.fix__line:not(:empty) {
+  margin-top: 14px;
+}
+
+.mr-notice {
+  gap: 10px;
+  padding: 10px 14px;
+}
+
+.fix__says {
+  background: var(--mr-ground);
+}
+
+.fix__error {
+  margin-top: 14px;
+}

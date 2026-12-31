@@ -114,6 +114,14 @@ func (c *combatTx) stampLine(ctx context.Context, kind string, ev actionEvent) (
 	return c.stamp(ctx, kind, ev)
 }
 
+// keepAudience keeps the event for who hears of the change's lines. The end of a turn is no line of the log: it widens the audience
+// of no line written beside it.
+func (c *combatTx) keepAudience(kind string, ev actionEvent) {
+	if kind != eventTurnEnded {
+		c.lines = append(c.lines, ev)
+	}
+}
+
 // npcSquaresOf lists, for each NPC in the event, the squares where it could have
 // been seen.
 func npcSquaresOf(ground grid.Terrain, kind string, ev actionEvent, cs []playdb.Combatant) [][]grid.Square {

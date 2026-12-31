@@ -57,6 +57,7 @@ It can be undone if it is one of `undoableKinds`:
 - a Ready and a readied action;
 - in a running combat, a grant of Inspiration, an accepted pass, a refusal or a cancel;
 - a player's character brought into a running fight, and an initiative rolled in one;
+- a corrected initiative of a running fight, worth at once or waiting, and a waiting one taken back: the total, the place, the correction that waited and the player's notice come back;
 - the master's answer to a kept save;
 - a use of a consumable in a running combat;
 - the end of a turn, or of a part of a joint turn ([below](#the-end-of-a-turn)).

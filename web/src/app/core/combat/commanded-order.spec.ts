@@ -1,7 +1,7 @@
 // Where a commanded creature stands in the order and who is told whose it is (#874).
 import { commandedLine, commandedOf } from './commanded';
 import { orderWithoutCommanded } from './order-rows';
-import { nextCombatant } from './combat-view';
+import { turnBanner } from './combat-view';
 import { orderItems, playsBefore } from './joint-turn';
 import { nadia, canhao, fight, goblin } from './commanded-testing';
 
@@ -38,7 +38,7 @@ describe('a commanded creature in the order', () => {
   });
 
   it('is never who plays next or before', () => {
-    expect(nextCombatant(fight())?.id).toBe('g');
+    expect(turnBanner(fight()).next?.id).toBe('g');
     expect(playsBefore(fight([canhao(), nadia(), goblin({ mine: true })]))).toBe('da Nádia');
   });
 });

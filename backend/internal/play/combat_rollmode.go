@@ -30,7 +30,8 @@ import (
 // and Disadvantage"): the player asks with RequestRollMode and rolls the master's
 // answer. The master sets any mode. Every change carries a reason of 1 to 120
 // characters, kept in combat_reasons or roll_mode_requests (free text never goes in
-// the event, docs/privacy.md) and written in the log.
+// the event, docs/privacy.md) and written in the log. One change needs none: the
+// master rolls a hidden attacker's attack as if it were seen (mode_without_mark).
 
 // maxReasonLength is the longest reason of a change of mode or of a removed extra.
 const maxReasonLength = 120
@@ -71,16 +72,20 @@ type modeChoice struct {
 // changed says the mode is not the suggestion.
 func (m modeChoice) changed() bool { return m.Mode != m.Suggested }
 
-// chooseMode settles the mode of a roll inside its transaction. truth is the mode
-// the sources make. It writes the reason of a free change and closes the combatant's
+// chooseMode settles the mode of a roll inside its transaction. truth is what the
+// sources make. It writes the reason of a free change and closes the combatant's
 // open requests.
-func (s *Service) chooseMode(ctx context.Context, c *combatTx, v combatViewer, attacker, target playdb.Combatant, attackKey string, truth combat.RollMode, ask modeAsk) (modeChoice, error) {
-	out := modeChoice{Mode: truth, Suggested: truth, ByMaster: v.master}
+func (s *Service) chooseMode(ctx context.Context, c *combatTx, v combatViewer, attacker, target playdb.Combatant, attackKey string, truth modeResult, ask modeAsk) (modeChoice, error) {
+	out := modeChoice{Mode: truth.Mode, Suggested: truth.Mode, ByMaster: v.master}
 	if ask.requestID != "" {
 		return useModeRequest(ctx, c, attacker, target, attackKey, ask.requestID, out)
 	}
 	want, asked := advantage.ModeFromProto(ask.want)
-	if !asked || want == truth {
+	if !asked || want == truth.Mode {
+		return out, nil
+	}
+	if mode, ok := truth.without(); ok && v.runsFight() && want == mode {
+		out.Mode = want // no reason is asked, and none is kept
 		return out, nil
 	}
 	var reason string
@@ -90,7 +95,7 @@ func (s *Service) chooseMode(ctx context.Context, c *combatTx, v combatViewer, a
 			return out, err
 		}
 	}
-	if !ask.trusted && !v.master && want.Better(truth) {
+	if !ask.trusted && !v.master && want.Better(truth.Mode) {
 		return out, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ROLL_MODE_NEEDS_APPROVAL, "a better mode needs the master's approval")
 	}
 	out.Mode, out.Reason = want, reason

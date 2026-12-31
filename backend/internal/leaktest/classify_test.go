@@ -255,6 +255,7 @@ var notReads = map[string]classified{
 	playv1connect.CombatServiceSetCombatantSideProcedure:                        {masterWrite, masterOnlyWhy},
 	playv1connect.CombatServiceSetConcentrationNameSeenProcedure:                {masterWrite, masterOnlyWhy},
 	playv1connect.CombatServiceSetInitiativeOrderProcedure:                      {masterWrite, masterOnlyWhy},
+	playv1connect.CombatServiceCorrectInitiativeProcedure:                       {masterWrite, masterOnlyWhy},
 	playv1connect.CombatServiceSkipOpportunityProcedure:                         {masterWrite, masterOnlyWhy},
 	playv1connect.CombatServiceSpendMovementProcedure:                           {playerAction, "a player spends their own movement"},
 	playv1connect.CombatServiceStandUpProcedure:                                 {playerAction, "a player stands up their own prone combatant on its turn; the master any"},

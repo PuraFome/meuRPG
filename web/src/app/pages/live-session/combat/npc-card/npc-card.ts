@@ -54,7 +54,7 @@ import { NpcSpells } from './npc-spells';
 import { NpcStandard } from './npc-standard';
 import { NpcStatus } from './npc-status';
 import { NpcNumbers } from './npc-numbers';
-import { NpcResult } from './npc-result';
+import { NPC_RESULT } from './npc-result';
 import { NpcTabs } from './npc-tabs';
 import { AttackAim, keepAttackPicked } from './attack-aim';
 import { AimWords } from './aim-words';
@@ -128,7 +128,7 @@ import { SqueezedMark } from '../squeezed-mark/squeezed-mark';
     NpcMultiattack,
     NgTemplateOutlet,
     NpcNumbers,
-    NpcResult,
+    NPC_RESULT,
     NpcSpells,
     NpcStandard,
     NpcStatus,

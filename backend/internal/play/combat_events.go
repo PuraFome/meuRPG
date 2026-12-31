@@ -340,6 +340,8 @@ type actionEvent struct {
 	Joined bool `json:"joined,omitempty"`
 	// Left is the name of Actor on the line of a combatant the master took out of the running fight (#1662): its row is gone.
 	Left string `json:"left,omitempty"`
+	// LeftWith are the names of its creatures that left with it, in the order of the fight.
+	LeftWith []string `json:"left_with,omitempty"`
 	// LeftUser and LeftCharacter are whose it was, when a player's character: its earlier lines keep the name.
 	LeftUser      *string  `json:"left_user,omitempty"`
 	LeftCharacter string   `json:"left_character,omitempty"`

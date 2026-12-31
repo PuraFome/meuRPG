@@ -210,7 +210,10 @@ const STEP_WORDS: ReadonlyMap<UndoStepKind, (ask: Ask) => UndoWords> = new Map([
 ]);
 
 /** What the line that offers the undo says of its own action, when the answer names no step. */
-function lineWords(entry: CombatLogEntry | null): UndoWords {
+function lineWords(
+  entry: CombatLogEntry | null,
+  combatants: ReadonlyMap<string, UndoWho>,
+): UndoWords {
   if (!entry) {
     return LAST_ACTION;
   }
@@ -224,7 +227,8 @@ function lineWords(entry: CombatLogEntry | null): UndoWords {
   ) {
     stays = 'Não fica nada desta magia.';
   }
-  return { what: undoLabel(entry), stays };
+  const players = [...combatants.values()].filter((w) => w.player).map((w) => w.name);
+  return { what: undoLabel(entry, new Set(players)), stays };
 }
 
 /**
@@ -238,7 +242,7 @@ export function undoWords(
   turnIds: readonly string[],
 ): UndoWords {
   if (!step) {
-    return lineWords(entry);
+    return lineWords(entry, combatants);
   }
   const alone =
     step.kind === UndoStepKind.TURN_PART_ENDED &&
