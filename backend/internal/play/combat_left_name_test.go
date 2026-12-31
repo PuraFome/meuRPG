@@ -93,7 +93,7 @@ func npcLeftFight(t *testing.T, hidden bool) leftFight {
 	})
 	face := d20(9)
 	if hidden {
-		face = func(r *playv1.RollAttackRequest) { r.Roll, r.D20Faces = nil, []int32{9, 9} } // an unseen attacker rolls two
+		face = twoD20(9) // an unseen attacker rolls two
 	}
 	hit := a.mustAttack(t, a.master, e, who, sword, "Pensantus", face)
 	if _, err := a.useReaction(t, a.ana, e, hit.GetPendingDamage().GetId(), slotOfLevel(1)); err != nil {
