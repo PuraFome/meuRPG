@@ -12,6 +12,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/latejoin"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
 
@@ -66,6 +67,7 @@ type turnBack struct {
 	Areas    []playdb.SetSpellZonePlaceParams     `json:"areas,omitempty"`    // where the areas that drifted stood
 	Tired    []tiredWas                           `json:"tired,omitempty"`    // who the end of a Frenzy exhausted
 	Rolls    []json.RawMessage                    `json:"rolls,omitempty"`    // the held rolls the end dropped, as KeepInspirationHold kept them
+	Order    []latejoin.Row                       `json:"order,omitempty"`    // the initiatives before the waiting totals came into force
 }
 
 // keepQuestion keeps a held roll that an end of turn is about to drop, for its undo.
@@ -178,11 +180,24 @@ func (u *undoer) turnBack(ctx context.Context, ev actionEvent) error {
 			return fmt.Errorf("hold the readied spell again: %w", err)
 		}
 	}
+	if err := u.totalsBack(ctx, t); err != nil {
+		return err
+	}
 	if err := u.turnElsewhereBack(ctx, t); err != nil {
 		return err
 	}
 	// The areas' marks of a part of a shared turn are renamed back with it.
 	return setCurrent(ctx, u.c, t.Current, t.Round, u.c.enc.CurrentCombatantID)
+}
+
+// totalsBack puts back the order, each total and each correction that waited, when the change put them in force.
+func (u *undoer) totalsBack(ctx context.Context, t *turnBack) error {
+	for _, row := range t.Order {
+		if err := u.totalBack(ctx, row); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // turnElsewhereBack puts back what the end of a turn wrote outside the combatants: offers, requests, areas, table states, familiar sights

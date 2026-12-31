@@ -166,11 +166,15 @@ func saveTotals(ctx context.Context, c *combatTx, after []playdb.Combatant) erro
 	return nil
 }
 
-// saveNextRound puts the waiting totals in force, as the round changes.
+// saveNextRound puts the waiting totals in force, as the round changes. A change that can be taken back keeps the order
+// as it stood before the first of them.
 func saveNextRound(ctx context.Context, c *combatTx) error {
 	cs, err := listCombatants(ctx, c)
 	if err != nil || !slices.ContainsFunc(cs, waitsForRound) {
 		return err
+	}
+	if c.ending != nil && c.ending.back.Order == nil {
+		c.ending.back.Order = initiativeRows(cs)
 	}
 	return saveTotals(ctx, c, nextRound(cs))
 }
