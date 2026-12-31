@@ -423,6 +423,7 @@ async function scanActionScreens(browser: Browser, colorScheme: 'light' | 'dark'
     await expect(m.getByRole('heading', { name: 'Dano ou cura em Goblin 1' })).toBeVisible();
     await expectScreenPasses(m, `Dano/Cura de um NPC ${where}`);
     await m.keyboard.press('Escape');
+    await expect(m.getByRole('dialog')).toHaveCount(0);
     await adjustVitalsRPC(m, campaignId, table.characterId, { hitPointsCurrent: 0 });
     await openOrderRow(m, 'Pensantus');
     await m.getByRole('button', { name: 'Dano/Cura: Pensantus' }).click();
@@ -4517,6 +4518,7 @@ async function scanUndoneScreens(browser: Browser, colorScheme: 'light' | 'dark'
     await expect(p.getByRole('button', { name: 'Voltar à sua vez' })).toBeFocused();
     await expectScreenPasses(p, `Atacar, o mestre desfez o ataque ${where}`);
     await p.getByRole('button', { name: 'Voltar à sua vez' }).click();
+    await expect(p.getByRole('dialog')).toHaveCount(0);
 
     // A spell with a slot, cast and not yet rolled: the undo takes back the whole cast.
     await openActionTab(p, 'Magias');
@@ -4532,6 +4534,7 @@ async function scanUndoneScreens(browser: Browser, colorScheme: 'light' | 'dark'
     await expect(p.getByRole('button', { name: 'Voltar à sua vez' })).toBeFocused();
     await expectScreenPasses(p, `Conjurar, o mestre desfez a magia ${where}`);
     await p.getByRole('button', { name: 'Voltar à sua vez' }).click();
+    await expect(p.getByRole('dialog')).toHaveCount(0);
 
     // The turn comes round to Pensantus again, and the master takes back the end that brought it.
     await endTurnOf(p, m, campaignId, 'Pensantus');
@@ -4551,7 +4554,9 @@ async function scanUndoneScreens(browser: Browser, colorScheme: 'light' | 'dark'
     await expect(p.getByTestId('sheet-undone')).toContainText('O mestre devolveu a vez para o Goblin 2.');
     await expectScreenPasses(p, `Atacar, o mestre devolveu a vez com a folha aberta ${where}`);
     await p.getByRole('dialog').getByRole('button', { name: 'Fechar' }).last().click();
-    await expect(p.getByText('O mestre devolveu a vez para o Goblin 2. A sua vem em seguida.')).toBeVisible();
+    // The sheet has the sentence too, until it is out of the page.
+    await expect(p.getByRole('dialog')).toHaveCount(0);
+    await expect(p.getByRole('region', { name: 'Vez no combate' })).toContainText('O mestre devolveu a vez para o Goblin 2. A sua vem em seguida.');
     await expectScreenPasses(p, `O cartão da vez, o mestre devolveu a vez ${where}`);
   } finally {
     if (campaignId) {
