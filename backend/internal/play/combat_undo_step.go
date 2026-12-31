@@ -41,6 +41,6 @@ func undoStepOf(last playdb.ListRecentSessionEventsRow, entries []*logEntry) *pl
 	return &playv1.UndoStep{
 		Kind: cmp.Or(kind, playv1.UndoStepKind_UNDO_STEP_KIND_OTHER), ActorCombatantId: ev.Actor, TargetCombatantId: target,
 		Amount: max(amount, 0), AppliedAtOnce: ev.Applied && target != "", Heal: ev.Heal,
-		NotRolled: last.Kind == eventDamageDiscarded && ev.PrevStatus != pendingRolled,
+		NotRolled: last.Kind == eventDamageDiscarded && ev.PrevStatus != pendingRolled && ev.Amount == 0,
 	}
 }
