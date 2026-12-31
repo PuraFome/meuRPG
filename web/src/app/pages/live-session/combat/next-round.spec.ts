@@ -118,6 +118,25 @@ describe('at the last turn of a round, with a correction that waits', () => {
     expect(leaves(home(first(), wolf(1), wolf(2)), 'brom')).toBe('O turno passa para Toren.');
   });
 
+  it('takes the controlled mount along with its rider, whose total is the one that waits', () => {
+    const mount = combatant({
+      id: 'corcel',
+      label: 'Corcel',
+      kind: CombatantKind.CREATURE,
+      ownerCharacterId: 'toren-c',
+      initiative: 9,
+      mountKind: 'controlled',
+      riderId: 'toren',
+    });
+    const e = first();
+    const ridden = {
+      ...e,
+      combatants: [...e.combatants.slice(0, 2), mount, e.combatants[2]],
+      nextRoundIds: ['toren', 'corcel', 'folha', 'g'],
+    };
+    expect(bar(ridden)).toContain('Em seguida: Toren e Corcel');
+  });
+
   it('names as one a joint turn that the correction makes, and not one that it undoes', () => {
     const made = {
       ...first(),
