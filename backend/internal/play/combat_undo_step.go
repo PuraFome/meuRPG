@@ -35,12 +35,12 @@ func undoStepOf(last playdb.ListRecentSessionEventsRow, entries []*logEntry) *pl
 		return nil
 	}
 	target, amount := ev.Target, ev.Amount
-	if len(ev.Settled) > 1 { // one roll for several creatures names none
-		target, amount = "", ev.Total
+	if len(ev.Settled) > 1 { // one roll for several creatures names none, and says nothing of who took it at once
+		target, amount, ev.Applied = "", ev.Total, false
 	}
 	return &playv1.UndoStep{
 		Kind: cmp.Or(kind, playv1.UndoStepKind_UNDO_STEP_KIND_OTHER), ActorCombatantId: ev.Actor, TargetCombatantId: target,
-		Amount: max(amount, 0), AppliedAtOnce: ev.Applied && target != "", Heal: ev.Heal,
+		Amount: max(amount, 0), AppliedAtOnce: ev.Applied, Heal: ev.Heal,
 		NotRolled: last.Kind == eventDamageDiscarded && ev.PrevStatus != pendingRolled && ev.Amount == 0,
 	}
 }
