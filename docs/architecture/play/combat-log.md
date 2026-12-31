@@ -16,6 +16,7 @@ A line also names who its action made fall prone (`CombatLogEntry.fell`, "Toren 
 A combatant the master took out of the running fight (`RemoveCombatant`) has no row, but the lines written before read the same to each reader.
 The `combatant_removed` event keeps `gone`: the combatant and the creatures that left with it, each with the id, name, kind, player, character, whether it was hidden and what its sheet is read with.
 `withLeft` (`combat_log_known.go`) turns the event into combatants for the log, the highlights and the summary, so a creature that was hidden when it left stays unnamed to the players.
+A creature that its player sends away in the fight (`CreaturesLeaving`) keeps its name in the same way, and its dismissal writes no line.
 An event with no `gone` is read as before: it names a player's character alone.
 
 The log contains: the start and end of the combat; attacks (with the damage, the amount the master applied in place of the rolled one, and the concentration reminder); spells cast (one line with the result on each target); reactions; death saves and the confirmed death; conditions and the end of concentration; standard and feature actions; the movement on turn; a rider's mount and dismount; and, for the master only, an NPC's HP adjustment, the show/hide, the monsters added (`COMBAT_LOG_KIND_MONSTERS_ADDED`, also before round 1), the legendary actions spent on a text option (`COMBAT_LOG_KIND_LEGENDARY_SPENT`) and the offers made by hand.
