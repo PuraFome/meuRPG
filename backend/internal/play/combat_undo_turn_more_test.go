@@ -84,7 +84,7 @@ func TestUndoTurnEnd_TheLinesGoBackButADroppedDamages(t *testing.T) {
 	for query, want := range map[string]int{
 		`SELECT count(*) FROM session_events l JOIN session_events u ON u.kind = 'action_undone' AND u.payload->'undone_also' ? l.id::text WHERE l.kind = 'lasting_effect_ended'`: 1,
 		`SELECT count(*) FROM session_events l JOIN session_events u ON u.kind = 'action_undone' AND u.payload->'undone_also' ? l.id::text WHERE l.kind = 'damage_discarded'`:     0,
-		`SELECT count(*) - count(DISTINCT id) FROM session_events, jsonb_array_elements_text(payload->'undone_also') id WHERE kind = 'action_undone'`:                             0,
+		`SELECT count(*) - count(DISTINCT also.id) FROM session_events, jsonb_array_elements_text(payload->'undone_also') also(id) WHERE kind = 'action_undone'`:                  0,
 	} {
 		if got := a.countOf(t, query); got != want {
 			t.Errorf("%s = %d, want %d", query, got, want)
