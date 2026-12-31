@@ -7573,8 +7573,10 @@ message UndoStep {
   int32 amount = 4;
   // The rolled damage landed with its roll, with no apply of the master's.
   bool applied_at_once = 5;
-  // The amount is a heal.
+  // The damage of the step is a heal, rolled or not.
   bool heal = 6;
+  // DAMAGE_DISCARDED: nobody had rolled the damage, so there is no amount and no roll stays.
+  bool not_rolled = 8;
 }
 
 // CombatLogRound is the entries of one round, the latest first.
@@ -8057,6 +8059,10 @@ message CombatLogEntry {
   // COMBATANT_LEFT: the names of the creatures of a player's character that left with it, in the order of the fight.
   // Everybody who reads the line reads them; empty when none did.
   repeated string left_with = 143;
+
+  // HIT_POINTS_ADJUSTED of a player's character: `hit_points_delta` and `hit_points_after` are of the temporary hit points, because
+  // the correction changed no others. Only who gets the two numbers gets it: the master and the character's player.
+  bool temporary_points = 144;
 }
 
 // CombatLogInitiative is the line of a correction of an initiative.

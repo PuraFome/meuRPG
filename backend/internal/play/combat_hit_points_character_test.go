@@ -7,6 +7,7 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/dbtest"
 )
 
 // The master's hand on the hit points of a player's character (AdjustCombatantHitPoints): the numbers are the
@@ -275,13 +276,16 @@ func TestUndoOfAnAppliedDamageThatEndedARage(t *testing.T) {
 // TestTwoDamagesOfTheMasterAtOnceBothCount: the two corrections take turns under the session's lock.
 func TestTwoDamagesOfTheMasterAtOnceBothCount(t *testing.T) {
 	t.Parallel()
+	dbtest.PoolSize(t, 2)
 	a := newArmed(t)
 	a.threeAndAGoblin(t)
 	top := a.vitals(t, a.toren).GetHitPointsCurrent()
+	start := dbtest.NewBarrier(2)
 	var wg sync.WaitGroup
 	for _, n := range []int32{2, 3} {
 		req := a.handRequest(t, "Toren", damageHP(n))
 		wg.Go(func() {
+			start.Wait()
 			if _, err := a.master.combat.AdjustCombatantHitPoints(t.Context(), connect.NewRequest(req)); err != nil {
 				t.Errorf("AdjustCombatantHitPoints() error = %v", err)
 			}

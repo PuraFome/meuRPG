@@ -1,6 +1,7 @@
 package play
 
 import (
+	"fmt"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
@@ -81,6 +82,72 @@ func TestUndoStep_ADamageDiscarded(t *testing.T) {
 		t.Fatalf("DiscardPendingDamage() error = %v", err)
 	}
 	a.wantStep(t, "the damage discarded", e, a.damageStep(t, stepDiscarded, "Goblin", "Toren", n))
+}
+
+// What was dropped is said by what there was: whether anybody had rolled it, and whether it heals.
+func TestUndoStep_WhatWasDroppedSaysItsRollAndItsHeal(t *testing.T) {
+	t.Parallel()
+	hit := func(t *testing.T) (*armed, *playv1.Encounter, string) {
+		t.Helper()
+		a := newArmed(t)
+		e := a.threeAndAGoblin(t)
+		return a, e, a.mustAttack(t, a.caio, e, "Toren", battleaxe, "Goblin", d20(15)).GetPendingDamage().GetId()
+	}
+	cure := func(t *testing.T) (*armed, *playv1.Encounter, string) {
+		t.Helper()
+		a := newCasters(t)
+		e := a.castersFight(t, 1)
+		a.passTo(t, e, "Brisa")
+		cast := a.mustCast(t, a.bia, e, "Brisa", cureWounds, slotOfLevel(1), a.at(t, "Toren"), noCastRoll)
+		return a, e, a.targetOf(t, e, cast, "Toren").GetPendingDamageId()
+	}
+	for _, c := range []struct {
+		name          string
+		fight         func(*testing.T) (*armed, *playv1.Encounter, string)
+		actor, target string
+		heal          bool
+	}{{"a damage", hit, "Toren", "Goblin", false}, {"a cure", cure, "Brisa", "Toren", true}} {
+		for _, byEnd := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s nobody rolled, dropped by the end of the turn %t", c.name, byEnd), func(t *testing.T) {
+				t.Parallel()
+				a, e, id := c.fight(t)
+				a.drop(t, e, id, byEnd)
+				want := a.stepOf(t, stepDiscarded, c.actor, c.target)
+				want.NotRolled, want.Heal = true, c.heal
+				a.wantStep(t, "the drop", e, want)
+			})
+		}
+	}
+	t.Run("a damage somebody rolled", func(t *testing.T) {
+		t.Parallel()
+		a, e, id, n := goblinHurtsToren(t)
+		a.drop(t, e, id, true)
+		a.wantStep(t, "the drop", e, a.damageStep(t, stepDiscarded, "Goblin", "Toren", n))
+	})
+}
+
+// drop drops the damage by the master's "Não aplicar", or by the end of the turn, whose own step he takes back first.
+func (a *armed) drop(t *testing.T, e *playv1.Encounter, id string, byEnd bool) {
+	t.Helper()
+	if byEnd {
+		a.mustEndTurnDiscarding(t, e)
+		a.mustUndo(t, e)
+		return
+	}
+	if _, err := a.settle(t, a.master, e, id, false); err != nil {
+		t.Fatalf("DiscardPendingDamage() error = %v", err)
+	}
+}
+
+// The turns started again by the master have nobody who ended a turn.
+func TestUndoStep_TheTurnsStartedAgainNameNobody(t *testing.T) {
+	t.Parallel()
+	a := newArmed(t)
+	e := a.threeAndAGoblin(t)
+	a.orphan(t)
+	a.execSQL(t, `UPDATE encounters SET current_combatant_id = NULL`)
+	a.mustEndTurnRaw(t, e)
+	a.wantStep(t, "the restart", e, a.stepOf(t, playv1.UndoStepKind_UNDO_STEP_KIND_TURN_ENDED, "", ""))
 }
 
 func TestUndoStep_ADamageThatLandedAtOnce(t *testing.T) {

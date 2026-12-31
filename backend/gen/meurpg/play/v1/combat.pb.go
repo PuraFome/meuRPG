@@ -25308,8 +25308,10 @@ type UndoStep struct {
 	Amount int32 `protobuf:"varint,4,opt,name=amount,proto3" json:"amount,omitempty"`
 	// The rolled damage landed with its roll, with no apply of the master's.
 	AppliedAtOnce bool `protobuf:"varint,5,opt,name=applied_at_once,json=appliedAtOnce,proto3" json:"applied_at_once,omitempty"`
-	// The amount is a heal.
-	Heal          bool `protobuf:"varint,6,opt,name=heal,proto3" json:"heal,omitempty"`
+	// The damage of the step is a heal, rolled or not.
+	Heal bool `protobuf:"varint,6,opt,name=heal,proto3" json:"heal,omitempty"`
+	// DAMAGE_DISCARDED: nobody had rolled the damage, so there is no amount and no roll stays.
+	NotRolled     bool `protobuf:"varint,8,opt,name=not_rolled,json=notRolled,proto3" json:"not_rolled,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -25382,6 +25384,13 @@ func (x *UndoStep) GetAppliedAtOnce() bool {
 func (x *UndoStep) GetHeal() bool {
 	if x != nil {
 		return x.Heal
+	}
+	return false
+}
+
+func (x *UndoStep) GetNotRolled() bool {
+	if x != nil {
+		return x.NotRolled
 	}
 	return false
 }
@@ -26027,9 +26036,12 @@ type CombatLogEntry struct {
 	Initiative *CombatLogInitiative `protobuf:"bytes,142,opt,name=initiative,proto3" json:"initiative,omitempty"`
 	// COMBATANT_LEFT: the names of the creatures of a player's character that left with it, in the order of the fight.
 	// Everybody who reads the line reads them; empty when none did.
-	LeftWith      []string `protobuf:"bytes,143,rep,name=left_with,json=leftWith,proto3" json:"left_with,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	LeftWith []string `protobuf:"bytes,143,rep,name=left_with,json=leftWith,proto3" json:"left_with,omitempty"`
+	// HIT_POINTS_ADJUSTED of a player's character: `hit_points_delta` and `hit_points_after` are of the temporary hit points, because
+	// the correction changed no others. Only who gets the two numbers gets it: the master and the character's player.
+	TemporaryPoints bool `protobuf:"varint,144,opt,name=temporary_points,json=temporaryPoints,proto3" json:"temporary_points,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *CombatLogEntry) Reset() {
@@ -26620,6 +26632,13 @@ func (x *CombatLogEntry) GetLeftWith() []string {
 		return x.LeftWith
 	}
 	return nil
+}
+
+func (x *CombatLogEntry) GetTemporaryPoints() bool {
+	if x != nil {
+		return x.TemporaryPoints
+	}
+	return false
 }
 
 // CombatLogInitiative is the line of a correction of an initiative.
@@ -36881,14 +36900,16 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x11undoable_event_id\x18\x02 \x01(\tR\x0fundoableEventId\x12\x19\n" +
 	"\blast_seq\x18\x03 \x01(\x03R\alastSeq\x12\x12\n" +
 	"\x04full\x18\x04 \x01(\bR\x04full\x125\n" +
-	"\tundo_step\x18\x05 \x01(\v2\x18.meurpg.play.v1.UndoStepR\bundoStep\"\xee\x01\n" +
+	"\tundo_step\x18\x05 \x01(\v2\x18.meurpg.play.v1.UndoStepR\bundoStep\"\x8d\x02\n" +
 	"\bUndoStep\x120\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1c.meurpg.play.v1.UndoStepKindR\x04kind\x12,\n" +
 	"\x12actor_combatant_id\x18\x02 \x01(\tR\x10actorCombatantId\x12.\n" +
 	"\x13target_combatant_id\x18\x03 \x01(\tR\x11targetCombatantId\x12\x16\n" +
 	"\x06amount\x18\x04 \x01(\x05R\x06amount\x12&\n" +
 	"\x0fapplied_at_once\x18\x05 \x01(\bR\rappliedAtOnce\x12\x12\n" +
-	"\x04heal\x18\x06 \x01(\bR\x04heal\"`\n" +
+	"\x04heal\x18\x06 \x01(\bR\x04heal\x12\x1d\n" +
+	"\n" +
+	"not_rolled\x18\b \x01(\bR\tnotRolled\"`\n" +
 	"\x0eCombatLogRound\x12\x14\n" +
 	"\x05round\x18\x01 \x01(\x05R\x05round\x128\n" +
 	"\aentries\x18\x02 \x03(\v2\x1e.meurpg.play.v1.CombatLogEntryR\aentries\")\n" +
@@ -36919,7 +36940,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\aname_pt\x18\x02 \x01(\tR\x06namePt\x12\x18\n" +
 	"\apenalty\x18\x03 \x01(\x05R\apenalty\x12!\n" +
 	"\fdamage_bonus\x18\x04 \x01(\x05R\vdamageBonus\x12\x16\n" +
-	"\x06hidden\x18\x05 \x01(\bR\x06hidden\"\xbe\x1f\n" +
+	"\x06hidden\x18\x05 \x01(\bR\x06hidden\"\xea\x1f\n" +
 	"\x0eCombatLogEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x121\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1d.meurpg.play.v1.CombatLogKindR\x04kind\x12*\n" +
@@ -37017,7 +37038,8 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\n" +
 	"initiative\x18\x8e\x01 \x01(\v2#.meurpg.play.v1.CombatLogInitiativeR\n" +
 	"initiative\x12\x1c\n" +
-	"\tleft_with\x18\x8f\x01 \x03(\tR\bleftWithB\x13\n" +
+	"\tleft_with\x18\x8f\x01 \x03(\tR\bleftWith\x12*\n" +
+	"\x10temporary_points\x18\x90\x01 \x01(\bR\x0ftemporaryPointsB\x13\n" +
 	"\x11_hit_points_afterB\x15\n" +
 	"\x13_target_armor_class\"\x8a\x01\n" +
 	"\x13CombatLogInitiative\x12\x12\n" +
