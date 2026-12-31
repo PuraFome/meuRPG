@@ -262,11 +262,8 @@ func (s *Service) closeWindow(ctx context.Context, c *combatTx, w playdb.Reactio
 	if reason != reaction.ReasonNone {
 		why = new(string(reason))
 	}
-	switch {
-	case w.PendingDamageID == nil && (c.ending != nil || status == windowClosed && (w.Kind == string(reaction.Concentration) || windowTriggerOf(w).Phase == combat.PhaseEnd)):
+	if w.PendingDamageID == nil && (c.ending != nil || status == windowClosed && (w.Kind == string(reaction.Concentration) || windowTriggerOf(w).Phase == combat.PhaseEnd)) {
 		c.leftWindows = append(c.leftWindows, w.ID) // the undo opens it again: a save asked at a turn's end or for a concentration waits again
-	case c.ending != nil && !c.ending.leaving:
-		c.ending.fixed = true // a damage the pass of the turn dropped stays dropped, and so does what waited on it
 	}
 	closed, err := c.q.CloseReactionWindow(ctx, playdb.CloseReactionWindowParams{ID: w.ID, Status: status, ClosedReason: why, Outcome: body, AnsweredAt: &c.now})
 	if errors.Is(err, pgx.ErrNoRows) {

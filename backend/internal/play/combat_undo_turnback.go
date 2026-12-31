@@ -16,24 +16,22 @@ import (
 )
 
 // The master's "Desfazer" of a change that passed or left the turn, a turn's end among them. What the change and the next
-// start wrote comes back. A write it does not give back (turnEnding.fixed) leaves the event without its mark.
+// start wrote comes back.
 
 // turnEnding is the turn as the change that passes it found it, with the events written before the change's own.
 type turnEnding struct {
-	cs      []playdb.Combatant
-	lines   []string
-	back    turnBack
-	leaving bool // creatures leave their turn: what closes meanwhile is the change's own
-	fixed   bool // it wrote something its undo cannot give back (keepTurn)
+	cs    []playdb.Combatant
+	lines []string
+	back  turnBack
 }
 
 // beginEnding marks where the turn stands, before it passes, for the undo of the change. A change that no undo takes back,
 // and one already marked, are left as they are.
-func beginEnding(ctx context.Context, c *combatTx, cs []playdb.Combatant, leaving bool) error {
+func beginEnding(ctx context.Context, c *combatTx, cs []playdb.Combatant) error {
 	if c.ending != nil || !c.takenBack() {
 		return nil
 	}
-	c.ending = &turnEnding{cs: slices.Clone(cs), leaving: leaving, back: turnBack{Round: c.enc.Round, Current: conv.OrZero(c.enc.CurrentCombatantID), Snaps: map[string]turnWas{}}}
+	c.ending = &turnEnding{cs: slices.Clone(cs), back: turnBack{Round: c.enc.Round, Current: conv.OrZero(c.enc.CurrentCombatantID), Snaps: map[string]turnWas{}}}
 	return shootCaught(ctx, c, true)
 }
 
@@ -126,8 +124,8 @@ func (c *combatTx) keepLine(kind, id string) {
 	}
 }
 
-// keepTurn puts in the change's event what the areas did (keepCaught) and, when the change passed the turn and wrote
-// nothing the undo cannot give back, the mark of the turn.
+// keepTurn puts in the change's event what the areas did (keepCaught) and, when the change passed the turn, the
+// mark of the turn.
 func (c *combatTx) keepTurn(ctx context.Context, payload any) (any, error) {
 	payload, err := keepCaught(ctx, c, payload)
 	if err != nil {
@@ -136,13 +134,6 @@ func (c *combatTx) keepTurn(ctx context.Context, payload any) (any, error) {
 	ev, ok := payload.(actionEvent)
 	if !ok || c.ending == nil {
 		return payload, nil
-	}
-	if c.ending.fixed {
-		if turnEnd(c.kind) { // any other change keeps what it did itself
-			c.endedEffects = nil // no undo reads the rows, and nothing drops them from an event over the budget
-			ev.ZoneMove = nil    // nor what the areas did
-		}
-		return ev, nil
 	}
 	now, err := c.q.ListCombatantsWithDismissed(ctx, c.enc.ID) // a creature that left its turn goes back to it
 	if err != nil {

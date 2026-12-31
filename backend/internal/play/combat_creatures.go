@@ -592,7 +592,7 @@ func (s *Service) dropCreatureCombatants(ctx context.Context, c *combatTx, ids [
 		return o.CreatureID == nil || !slices.Contains(ids, *o.CreatureID)
 	})
 	if slices.ContainsFunc(leaving, func(o playdb.Combatant) bool { return o.TurnState == turnActing }) {
-		if err := beginEnding(ctx, c, cs, true); err != nil {
+		if err := beginEnding(ctx, c, cs); err != nil {
 			return err
 		}
 	}
