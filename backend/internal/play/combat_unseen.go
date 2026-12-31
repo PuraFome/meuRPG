@@ -83,8 +83,14 @@ func (f modeFacts) lostTo(observer, subject playdb.Combatant, lost bool) bool {
 
 // unseenSides says of the attacker and of the target whether the other cannot see it.
 func (f modeFacts) unseenSides(attacker, target playdb.Combatant) (attackerUnseen, targetUnseen bool) {
-	return f.unseen(target, attacker) || f.lostTo(target, attacker, f.seen.AttackerOutOfSight),
+	return f.unseen(target, attacker) || f.lostTo(target, attacker, f.seen.AttackerOutOfSight) || f.markedFrom(target, attacker),
 		f.unseen(attacker, target) || f.lostTo(attacker, target, f.seen.TargetOutOfSight)
+}
+
+// markedFrom says the master hid the attacker from a player's character or creature, which gives it advantage (RN-34):
+// no sense or outline of theirs takes the mark away.
+func (f modeFacts) markedFrom(target, attacker playdb.Combatant) bool {
+	return !f.unmarked && attacker.Hidden && (target.Kind == kindPlayer || isCreature(target))
 }
 
 // expectedSight is what of the pair a reader expects with nobody's senses read: what a player's own character does not

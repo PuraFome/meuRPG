@@ -103,6 +103,13 @@ A character that comes into a running fight rolls its own initiative on its play
 - **After the roll** the card leaves. The turn card shows one neutral notice in its status region, after any damage that waits: "Iniciativa 18. Você age nesta rodada." or "… na próxima rodada.". The server says which (`Combatant.first_turn`); the web never works it out.
 - A refused roll says "Sua iniciativa já foi rolada." in the card's error place. The card shows no other call's error.
 
+### Correcting an initiative in a running fight
+
+- **Where:** the last line of an opened row of "Ordem" (`order-list/row-foot`), at the right: the text action "Corrigir iniciativa", beside the bell on a player's row. While a correction waits it holds "Mudar a correção" and "Desistir da correção" (no question; the focus goes to "Corrigir iniciativa"), and the closed row has a second line, "19 na rodada 3" (`order-list/row-later`).
+- **The dialog** (`correct-initiative`, loaded at its first use) has the shape of "Dano/Cura": the title, "Agora: …", one number (steps of 5 and 1, 1 to 99) and a line in a `role="status"` that says where the combatant goes and from which round. The line is the server's dry run: the web works out no place and no round. The button waits for it, and only the last number's answer counts.
+- A write the combat has moved past is refused in an alert; the number stays and the line is asked again. Once corrected, the focus goes to the row.
+- **The player** reads one neutral notice in the turn card until their next turn under the new total; an NPC's numbers reach no player.
+
 ### The initiative setup
 
 The setup (status `SETUP`) is the bar, the "Ordem de iniciativa" list and, beside or under it, "Quem está surpreso?", "Tudo pronto" and the starting positions. Its parts answer to the width they are given, not to the screen's: from 1600 px the page puts the conversation column (380 to 420 px) beside the board, so the board is about 740 px at every width above, while on a laptop it is up to 1200 px. Container queries do the work (`.setup-wrap`, the list, the bar), never the viewport.

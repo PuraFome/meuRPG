@@ -177,6 +177,18 @@ describe('who cast it and where the revived one returns', () => {
     expect(returnPlace(order('b'), 'toren')?.round).toBe(8);
   });
 
+  it('stands in the next round between its neighbours of that round when a correction waits', () => {
+    const next = { nextRoundIds: ['b', 'p', 't', 'i'] };
+    expect(returnPlace({ ...order('i'), ...next }, 'toren')).toEqual({
+      between: 'entre Pensantus e Ilaria',
+      round: 9,
+    });
+    expect(returnPlace({ ...order('b'), ...next }, 'toren')).toEqual({
+      between: 'entre Brisa e Pensantus',
+      round: 8,
+    });
+  });
+
   it('says nothing without a running combat, a place or a living combatant', () => {
     expect(returnPlace(null, 'toren')).toBeNull();
     expect(returnPlace(order('i'), 'other')).toBeNull();

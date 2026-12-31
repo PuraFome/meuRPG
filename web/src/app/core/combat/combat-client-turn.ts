@@ -3,6 +3,7 @@ import {
   type GetCombatHighlightsResponse,
   type ListCombatLogResponse,
   EncounterMode,
+  type InitiativeCorrection,
   HitRiderChoice,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import {
@@ -18,6 +19,7 @@ import {
 } from './combat-client-types';
 import { confirmedBody, toHitPoints, toParticipant, need } from './combat-client-wire';
 import { type CombatClientBase } from './combat-client-base';
+import { newKey } from '../connect/idempotency';
 import type { MasterRule } from '../../../gen/meurpg/play/v1/rule_warning_pb';
 
 /** The calls that set a combat up, pass its turns and end it, the action menu, undo, the log and the highlights. */
@@ -129,6 +131,49 @@ export class CombatTurnCalls {
         }),
     );
     return need(res.encounter, 'SetInitiativeOrder');
+  }
+
+  /** What correcting a combatant's initiative to `total` would do (`CorrectInitiative` dry run): nothing is written, so there is
+   * no write to retry by key, and each call has a new one. */
+  async previewInitiative(
+    campaignId: string,
+    encounterId: string,
+    combatantId: string,
+    total: number,
+  ): Promise<InitiativeCorrection> {
+    const res = await this.base.client.correctInitiative({
+      campaignId,
+      encounterId,
+      combatantId,
+      idempotencyKey: newKey(),
+      total,
+      dryRun: true,
+    });
+    return need(res.correction, 'CorrectInitiative');
+  }
+
+  /** Corrects a combatant's initiative in a running combat. `expected` is the answer of the preview the master read: when it is
+   * no longer the same, the call is refused (`aborted`). Without a `total` the correction that waits is taken back. */
+  async correctInitiative(
+    campaignId: string,
+    encounterId: string,
+    combatantId: string,
+    total: number | undefined,
+    expected: InitiativeCorrection | undefined,
+  ): Promise<Encounter> {
+    const res = await this.base.keyed(
+      ['correctInitiative', campaignId, encounterId, combatantId, total, expected],
+      (sent) =>
+        this.base.client.correctInitiative({
+          campaignId,
+          encounterId,
+          combatantId,
+          idempotencyKey: sent,
+          ...(total === undefined ? {} : { total }),
+          ...(expected ? { expected } : {}),
+        }),
+    );
+    return need(res.encounter, 'CorrectInitiative');
   }
 
   async begin(campaignId: string, encounterId: string): Promise<Encounter> {

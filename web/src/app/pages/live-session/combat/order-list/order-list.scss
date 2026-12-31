@@ -231,6 +231,7 @@
   display: none;
 }
 
-.row__conditions[hidden] {
+.row__conditions[hidden],
+.row__remove[hidden] {
   display: none;
 }

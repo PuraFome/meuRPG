@@ -204,6 +204,9 @@ const (
 	AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_CONCENTRATION_KEPT AdvantageSourceKind = 124
 	// The square the roller stands on is in dim light, in darkness or in an area that blocks sight (Fog Cloud, Stinking Cloud, Wall of Fire), and the Perception check relies on sight: disadvantage (RN-10, RN-37). The label says which.
 	AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_PERCEPTION_IN_DIM_LIGHT AdvantageSourceKind = 125
+	// The master hid the attacker (Combatant.hidden) and nothing else keeps it unseen: advantage against a player's character
+	// or creature. The master's alone (RN-10).
+	AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_HIDDEN_BY_MASTER AdvantageSourceKind = 126
 )
 
 // Enum value maps for AdvantageSourceKind.
@@ -266,6 +269,7 @@ var (
 		121: "ADVANTAGE_SOURCE_KIND_PERCEIVES_INVISIBLE",
 		124: "ADVANTAGE_SOURCE_KIND_CONCENTRATION_KEPT",
 		125: "ADVANTAGE_SOURCE_KIND_PERCEPTION_IN_DIM_LIGHT",
+		126: "ADVANTAGE_SOURCE_KIND_HIDDEN_BY_MASTER",
 	}
 	AdvantageSourceKind_value = map[string]int32{
 		"ADVANTAGE_SOURCE_KIND_UNSPECIFIED":             0,
@@ -325,6 +329,7 @@ var (
 		"ADVANTAGE_SOURCE_KIND_PERCEIVES_INVISIBLE":     121,
 		"ADVANTAGE_SOURCE_KIND_CONCENTRATION_KEPT":      124,
 		"ADVANTAGE_SOURCE_KIND_PERCEPTION_IN_DIM_LIGHT": 125,
+		"ADVANTAGE_SOURCE_KIND_HIDDEN_BY_MASTER":        126,
 	}
 )
 
@@ -2099,7 +2104,7 @@ const file_meurpg_play_v1_combat_rolls_proto_rawDesc = "" +
 	"\x15ROLL_MODE_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10ROLL_MODE_NORMAL\x10\x01\x12\x17\n" +
 	"\x13ROLL_MODE_ADVANTAGE\x10\x02\x12\x1a\n" +
-	"\x16ROLL_MODE_DISADVANTAGE\x10\x03*\x84\x13\n" +
+	"\x16ROLL_MODE_DISADVANTAGE\x10\x03*\xb0\x13\n" +
 	"\x13AdvantageSourceKind\x12%\n" +
 	"!ADVANTAGE_SOURCE_KIND_UNSPECIFIED\x10\x00\x12&\n" +
 	"\"ADVANTAGE_SOURCE_KIND_PRONE_TARGET\x10\x01\x12(\n" +
@@ -2158,7 +2163,8 @@ const file_meurpg_play_v1_combat_rolls_proto_rawDesc = "" +
 	"!ADVANTAGE_SOURCE_KIND_TARGET_WARD\x10x\x12-\n" +
 	")ADVANTAGE_SOURCE_KIND_PERCEIVES_INVISIBLE\x10y\x12,\n" +
 	"(ADVANTAGE_SOURCE_KIND_CONCENTRATION_KEPT\x10|\x121\n" +
-	"-ADVANTAGE_SOURCE_KIND_PERCEPTION_IN_DIM_LIGHT\x10}*\xb3\x01\n" +
+	"-ADVANTAGE_SOURCE_KIND_PERCEPTION_IN_DIM_LIGHT\x10}\x12*\n" +
+	"&ADVANTAGE_SOURCE_KIND_HIDDEN_BY_MASTER\x10~*\xb3\x01\n" +
 	"\x15RollModeRequestStatus\x12(\n" +
 	"$ROLL_MODE_REQUEST_STATUS_UNSPECIFIED\x10\x00\x12$\n" +
 	" ROLL_MODE_REQUEST_STATUS_PENDING\x10\x01\x12%\n" +

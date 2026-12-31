@@ -254,6 +254,8 @@ type Combatant struct {
 	AttackFigures           []string
 	OwnConditions           []string
 	UnreadName              *string
+	InitiativeNext          *int32
+	InitiativeCorrected     *bool
 }
 
 type CombatantState struct {

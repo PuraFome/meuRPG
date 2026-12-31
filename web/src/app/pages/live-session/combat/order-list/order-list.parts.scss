@@ -2,8 +2,8 @@
   display: block;
 }
 
-// One line: the leading part ellipsizes and "· Na luz do sol" stays whole at the end. Only a row with the "Preparada" mark may wrap:
-// the mark takes a line of its own, so the initiative is never the one cut.
+// One line: the leading part ellipsizes and "· Na luz do sol" stays whole at the end. What has more to say wraps: the
+// "Preparada" mark, a wait for initiative or "Surpreso" (below), and a correction that waits (`order-list.html`).
 .row__sub {
   display: flex;
   overflow: hidden;

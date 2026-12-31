@@ -231,7 +231,7 @@ func TestAnUnseenAttackersCantripIsNotToldInAReactionPrompt(t *testing.T) {
 	a.mustReady(t, a.ana, a.readySpell(t, e, "Pensantus", fireBolt, 0, ""))
 	e = a.passTo(t, e, "Vulto")
 	hideAgain(t, a, e, "Vulto")
-	hit := a.mustAttack(t, a.master, e, "Vulto", emberKey+"@equipment:dagger", "Pensantus", d20(19))
+	hit := a.mustAttack(t, a.master, e, "Vulto", emberKey+"@equipment:dagger", "Pensantus", twoDice(19))
 	a.h.roller.queue(1, 1)
 	a.mustDamage(t, a.master, e, hit.GetPendingDamage().GetId(), inAppDamage)
 	if _, err := a.settle(t, a.master, e, hit.GetPendingDamage().GetId(), true); err != nil {

@@ -3,6 +3,7 @@ package tvline
 
 import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -30,6 +31,8 @@ func Of(e *playv1.CombatLogEntry) (string, bool) {
 	switch e.GetKind() {
 	case playv1.CombatLogKind_COMBAT_LOG_KIND_COMBATANT_JOINED:
 		return actor + " entrou no combate", true
+	case playv1.CombatLogKind_COMBAT_LOG_KIND_COMBATANT_LEFT:
+		return leftLine(actor, e.GetLeftWith()), true
 	case playv1.CombatLogKind_COMBAT_LOG_KIND_MOVED:
 		return actor + " se moveu", true
 	case playv1.CombatLogKind_COMBAT_LOG_KIND_ATTACK:
@@ -45,6 +48,14 @@ func Of(e *playv1.CombatLogEntry) (string, bool) {
 		return actor + " usou " + what, true
 	}
 	return "", false
+}
+
+// leftLine is "Folha saiu do combate, com Lobo Sombrio 1 e Lobo Sombrio 2".
+func leftLine(actor string, with []string) string {
+	if len(with) == 0 {
+		return actor + " saiu do combate"
+	}
+	return actor + " saiu do combate, com " + effecttext.JoinAnd(with)
 }
 
 // castLine is "Pensantus conjurou Bola de Fogo".

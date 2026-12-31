@@ -5,7 +5,7 @@ import {
   EncounterBlockedReason,
   EncounterBlockedSchema,
 } from '../../../gen/meurpg/play/v1/combat_pb';
-import { takeOutErrorMessage } from './take-out-errors';
+import { removeErrorWords, takeOutErrorMessage } from './take-out-errors';
 
 function blocked(reason: EncounterBlockedReason, combatantIds: string[] = []): ConnectError {
   return new ConnectError('x', Code.FailedPrecondition, undefined, [
@@ -37,5 +37,14 @@ describe('takeOutErrorMessage', () => {
     expect(takeOutErrorMessage(new ConnectError('off', Code.Unavailable))).toBe(
       'Não deu para tirar a parte agora. Nada mudou. Tente de novo.',
     );
+  });
+});
+
+describe('removeErrorWords (#1662)', () => {
+  it('says a damage still names who would leave, and nothing about passing the turn', () => {
+    expect(removeErrorWords(blocked(EncounterBlockedReason.PENDING_DAMAGE))).toBe(
+      'Um dano ainda cita quem sai. Aplique ou descarte em “Turno” antes de remover. Nada mudou.',
+    );
+    expect(removeErrorWords(blocked(EncounterBlockedReason.DAMAGE_RESOLVED))).toBe('');
   });
 });

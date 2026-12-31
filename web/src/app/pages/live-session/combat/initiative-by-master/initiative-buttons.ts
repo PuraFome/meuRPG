@@ -35,6 +35,8 @@ import { isPlayer } from '../../../../core/combat/combat-view';
     </button>
   `,
   styles: `
+    @use './stacked';
+
     :host {
       display: contents;
     }
@@ -44,26 +46,8 @@ import { isPlayer } from '../../../../core/combat/combat-view';
     }
 
     :host(.stacked) {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 6px;
+      @include stacked.pair;
       margin-left: -40px;
-
-      button {
-        --mat-button-outlined-container-height: 56px;
-        flex-direction: column;
-        min-width: 0;
-        height: auto;
-        min-height: 56px;
-        padding: 4px;
-        font-size: var(--mr-font-14);
-        line-height: 16px;
-
-        .mat-icon {
-          display: block;
-          margin: 0 auto 2px;
-        }
-      }
     }
   `,
 })

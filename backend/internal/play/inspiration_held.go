@@ -87,7 +87,7 @@ func (s *Service) holdSpellAttack(
 	if spec.Modifier, err = s.spellToHit(ctx, env, spec, forced); err != nil {
 		return nil, err
 	}
-	choice, err := s.chooseMode(ctx, c, modes.v, caster, target, sp.Key, truth.Mode, ask)
+	choice, err := s.chooseMode(ctx, c, modes.v, caster, target, sp.Key, truth, ask)
 	if err != nil {
 		return nil, err
 	}

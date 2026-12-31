@@ -58,13 +58,17 @@
   </section>
 }
 <section class="turn" [class.turn--mine]="banner().mine && !down()" [class.turn--down]="banner().mine && down()" aria-label="Vez no combate">
-  @if (!banner().mine) {
+  @if (gone()) {
+    <span class="mr-label turn__kicker">Combate · {{ round() }} · {{ banner().title }}</span>
+  } @else if (!banner().mine) {
     <span class="mr-label turn__kicker">
       {{ banner().ownEnded ? round() + ' · ' + encounter().name : 'Combate · ' + round() }}
     </span>
   }
   <div class="turn__banner" role="status" aria-live="polite">
-    @if (groupTokens().length > 1) {
+    @if (gone(); as g) {
+      <app-combatant-token [initial]="initial(g)" [size]="30" />
+    } @else if (groupTokens().length > 1) {
       <!-- A group of creatures on turn (the wolves): all its tokens, not the first alone. -->
       <span class="turn__tokens">
         @for (m of groupTokens(); track m.id) {
@@ -83,7 +87,7 @@
       <app-combatant-token initial="M" [npc]="true" [size]="30" />
     }
     <div class="turn__who">
-      <h2 #hero class="turn__title" tabindex="-1">{{ downTitle() || banner().title }}</h2>
+      <h2 #hero class="turn__title" tabindex="-1" [textContent]="gone()?.title || downTitle() || banner().title"></h2>
       @if (banner().mine && !down()) {
         <p class="turn__sub">
           {{ round() }} · {{ encounter().name }}
@@ -94,7 +98,7 @@
       }
       @if (banner().mine && form(); as f) {
         <app-form-chip [beast]="f.name" [time]="formTime()" />
-      } @else if (!banner().mine && banner().who?.wildShapeBeastKey) {
+      } @else if (!gone() && !banner().mine && banner().who?.wildShapeBeastKey) {
         <!-- Another player's turn: the name of the beast, never the time (RN-20). -->
         <app-form-chip [beast]="banner().who!.wildShapeBeastNamePt" />
       }
@@ -106,11 +110,13 @@
       }
     </div>
   </div>
-  @if (pill(); as text) {
+  @if (!gone() && pill(); as text) {
     <app-joint-pill [text]="text" />
   }
 
-  @if (banner().mine && own(); as me) {
+  @if (gone(); as g) {
+    <p class="turn__next">{{ g.text }}</p>
+  } @else if (banner().mine && own(); as me) {
     @if (down()) {
       <p class="turn__next">{{ downText() }}</p>
       <!-- No action banner while down, so a damage that waits is said here. -->
@@ -191,7 +197,7 @@
 </section>
 }
 <ng-template #notes>
-  <app-owed-damages [notices]="onTurnOwed()" [busy]="busy()" (roll)="rollOwed.emit($event)" />
+  <app-owed-damages [notices]="onTurnOwed()" [joined]="own()" [busy]="busy()" (roll)="rollOwed.emit($event)" />
   @for (s of states(); track s.tag) {
     <!-- W7-X: "Escondida" (the player reads only that, never from whom) and "Surpresa", a tag and the sentence under it. -->
     <div class="turn__state" role="status">

@@ -156,7 +156,7 @@ export class CombatLogPanel {
   protected readonly undoable = computed(() => (this.master() ? this.log().undoable() : null));
   protected readonly undoText = computed(() => {
     const e = this.undoable();
-    return e ? `Desfazer ${undoLabel(e)}?` : '';
+    return e ? `Desfazer ${undoLabel(e, this.players())}?` : '';
   });
   /** The list is drawn: always on a laptop, on a phone only the master's, open. */
   protected readonly showList = computed(

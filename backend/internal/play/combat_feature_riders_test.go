@@ -153,7 +153,10 @@ func npcFeatureHitAfter(t *testing.T, before func(a *armed, e *playv1.Encounter)
 	if before != nil {
 		before(a, e)
 	}
-	pd := a.hitFor(t, a.master, e, "Orla", greataxe, "Ragna")
+	hidden := byLabel(t, a.get(t, a.master), "Orla").GetHidden() // a hidden Orla's attack takes two d20
+	res := a.mustAttack(t, a.master, e, "Orla", greataxe, "Ragna", rolledOnHidden(hidden, 19))
+	wantHit(t, greataxe, res, hit)
+	pd := res.GetPendingDamage()
 	a.mustDamage(t, a.master, e, pd.GetId(), typedDamage(2))
 	if got := a.featureOffers(t, a.master); len(got) != 0 {
 		t.Errorf("offers before the damage landed = %v, want none", got)

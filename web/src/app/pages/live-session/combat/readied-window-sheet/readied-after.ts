@@ -362,6 +362,7 @@ export class ReadiedAfter {
       name: data.readied?.actionNamePt ?? '',
       targetLabel: combatants.find((c) => c.id === named)?.label ?? '',
       rolled,
+      kind: data.readied?.kind,
       diceMode: data.diceMode,
       preference: data.preference,
       state: data.state,

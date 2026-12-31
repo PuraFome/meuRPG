@@ -16,6 +16,17 @@ type Kept struct {
 	Arrived *Arrival `json:"arrived,omitempty"`
 	// Came is Roll.Came of a roll that started a turn: that one is not undone, so it keeps no LateRoll.
 	Came []Came `json:"came,omitempty"`
+	// Corrected is the line of a correction of an initiative (#1668); its LateRoll is what the undo puts back.
+	Corrected *Correction `json:"correction,omitempty"`
+}
+
+// Correction is what the line of a corrected initiative says. Round is the one the total waits for, 0 at once.
+type Correction struct {
+	From      int32 `json:"from"`
+	To        int32 `json:"to"`
+	Round     int32 `json:"round,omitempty"`
+	TakenBack bool  `json:"taken_back,omitempty"`
+	Together  int32 `json:"together,omitempty"`
 }
 
 // Arrival is who came into the fight and in which round.
@@ -85,6 +96,9 @@ type Row struct {
 	DieSides   *int32  `json:"die_sides,omitempty"`
 	DieFrom    *string `json:"die_from,omitempty"`
 	DieExpires *int32  `json:"die_expires,omitempty"`
+	// Next and Corrected are the correction of the initiative (#1668).
+	Next      *int32 `json:"next,omitempty"`
+	Corrected *bool  `json:"corrected,omitempty"`
 }
 
 // GiveBack is how many uses to spend of a resource with used uses now to have it as before the roll: negative gives

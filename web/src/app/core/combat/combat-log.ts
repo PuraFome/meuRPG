@@ -7,6 +7,7 @@ import {
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { article } from '../format/article';
 import { logLine } from './combat-log-lines';
+import { ofCombatant, ofMany } from './initiative-fix';
 import { LogContext, LogGroup, LogLine, NO_CONTEXT } from './combat-log-types';
 
 /**
@@ -110,7 +111,18 @@ function attackUndoDamage(e: CombatLogEntry): string {
 }
 
 /** One label per kind of entry the master may undo; the other kinds read "a última ação". */
-const UNDO_LABELS: ReadonlyMap<CombatLogKind, (e: CombatLogEntry) => string> = new Map([
+const UNDO_LABELS: ReadonlyMap<
+  CombatLogKind,
+  (e: CombatLogEntry, players: ReadonlySet<string>) => string
+> = new Map([
+  [
+    CombatLogKind.INITIATIVE_CORRECTED,
+    (e, players) => {
+      // The creatures of one casting are undone together, and named together.
+      const together = e.initiative?.together ?? 1;
+      return `a correção da iniciativa ${together > 1 ? ofMany(e.actorLabel, together) : ofCombatant(e.actorLabel, players.has(e.actorLabel))}`;
+    },
+  ],
   [
     CombatLogKind.ATTACK,
     (e) => {
@@ -154,8 +166,8 @@ const UNDO_LABELS: ReadonlyMap<CombatLogKind, (e: CombatLogEntry) => string> = n
 
 /** The entry the undo would take back, named for the confirmation:
  * "o ataque do Capitão Goblin ao Toren (5 de dano)". */
-export function undoLabel(e: CombatLogEntry): string {
-  return UNDO_LABELS.get(e.kind)?.(e) ?? 'a última ação';
+export function undoLabel(e: CombatLogEntry, players: ReadonlySet<string> = new Set()): string {
+  return UNDO_LABELS.get(e.kind)?.(e, players) ?? 'a última ação';
 }
 
 /** The last entry the master may undo, from the groups' source rounds. */

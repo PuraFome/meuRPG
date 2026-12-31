@@ -265,6 +265,35 @@ service CombatService {
   //     ENCOUNTER_ENDED).
   rpc SetInitiativeOrder(SetInitiativeOrderRequest) returns (SetInitiativeOrderResponse);
 
+  // CorrectInitiative changes the initiative total of a combatant in a running
+  // combat. The turn has a place in the order: when the combatant stays on the
+  // same side of it with the old and the new total, the correction is worth at
+  // once. When it would change sides, when it is in the turn, or when either
+  // total is the total of the group on turn, the new total waits
+  // (Combatant.initiative_next): the order stays and the total comes in when the
+  // round changes. With nobody on turn it is worth at once. A new correction
+  // replaces the waiting one. The creatures of one casting move together. A
+  // commanded creature and a controlled mount that carries a rider have no
+  // correction of their own, and neither does a defeated combatant.
+  //
+  // With `dry_run`, nothing is written: the answer says what the correction would
+  // do, and no encounter is returned. A write with a `total` carries that answer
+  // as `expected`. Without a `total` the waiting correction is taken back.
+  // Only the master may call it.
+  //
+  // Errors:
+  //   - `not_found`: the combatant is not in this combat.
+  //   - `permission_denied`: the caller is a player.
+  //   - `invalid_argument`: a total outside 1 to 99; the total it has while none
+  //     waits, or the one that waits; a commanded creature, a mount that carries
+  //     a rider or a defeated combatant.
+  //   - `failed_precondition`: the combat is not running (NOT_ACTIVE), is ended
+  //     (ENCOUNTER_ENDED), or the combatant has no initiative
+  //     (INITIATIVE_MISSING).
+  //   - `aborted`: `expected` is not the answer of now, or there is nothing to
+  //     take back.
+  rpc CorrectInitiative(CorrectInitiativeRequest) returns (CorrectInitiativeResponse);
+
   // BeginCombat starts the turns: the combat becomes ACTIVE, in round 1,
   // with the first group of the order on turn (every member of it acts). Only the master may call
   // it, and only while the combat is in SETUP. Every combatant must have an
@@ -2865,6 +2894,24 @@ message Encounter {
   // it. The turn, a move and a mount or a dismount wait for it (MOUNT_SAVE_PENDING). A save that holds nothing is read by the
   // master alone, and nothing waits for it.
   MountSavePrompt mount_save = 35;
+  // The players' characters the master took out of the running fight (RemoveCombatant) and that are not in it again, in the
+  // order of their last leaves, each once: the master gets all, a player only their own, the table screen none. Read while the
+  // fight runs and, by the master, once it ended (who receives XP); never in setup.
+  repeated LeftCharacter left_characters = 36;
+  // The combatants of this copy in the order of the next round, with the waiting totals (`Combatant.initiative_next`) that this
+  // copy carries in force; empty when it carries none. So a player reads the next round with their own waiting total alone, and
+  // the table screen none (RN-10, RN-20).
+  repeated string next_round_ids = 37;
+}
+
+// LeftCharacter is a player's character that left the running fight (Encounter.left_characters).
+message LeftCharacter {
+  // The character (a UUID) and the name it had in the fight.
+  string character_id = 1;
+  string label = 2;
+  // The names of its creatures that left with it, in the order of the fight (the same as CombatLogEntry.left_with). Empty
+  // when none did.
+  repeated string creatures = 3;
 }
 
 // MountSavePrompt is the pending save of a rider whose mount was moved against its will or who was knocked prone while
@@ -3480,7 +3527,9 @@ message Combatant {
   // when `acts_on_owner_bonus`, as `initiative_bonus` and `initiative_face` are.
   optional int32 initiative = 7;
   // The bonus added to the d20, and the d20 itself. Only the master and the
-  // combatant's own player get them.
+  // combatant's own player get them. The d20 is unset for the rest of the fight
+  // once a corrected total has been in force (CorrectInitiative); while a first
+  // correction waits it is still read.
   optional int32 initiative_bonus = 8;
   optional int32 initiative_face = 9;
   // Only the master: it is tied with another combatant on the same total and
@@ -3866,8 +3915,21 @@ message Combatant {
   // The ones of `beside_ids` that an attack marked in the turn that runs, for the word "agora" on the master's panel. The master alone.
   repeated string beside_new_ids = 151;
   // Set for a combatant that rolled its initiative in a running combat and whose first turn
-  // has not begun. Only the master and the combatant's own player get it.
+  // has not begun. Also THIS_ROUND for one whose corrected total is still to have its first
+  // turn, when that comes in this round (not for a defeated one). Only the master and the
+  // combatant's own player get it.
   FirstTurn first_turn = 131;
+  // The corrected total that waits (CorrectInitiative), and the round it is worth from. Only
+  // the master and the combatant's own player get them. Not set on a ridden mount, whose
+  // waiting total is not said.
+  optional int32 initiative_next = 154;
+  int32 initiative_next_round = 155;
+  // A correction waits, or it is worth and no turn of the combatant has begun under it: the
+  // notice to its player still stands. False for a defeated one. Only the master and the
+  // combatant's own player get it.
+  bool initiative_corrected = 156;
+  // CorrectInitiative takes this combatant. The master alone.
+  bool can_correct_initiative = 157;
 }
 
 // When a combatant that came into a running combat has its first turn (Combatant.first_turn).
@@ -4173,6 +4235,71 @@ message SetInitiativeOrderRequest {
 // SetInitiativeOrderResponse returns the combat after the new order.
 message SetInitiativeOrderResponse {
   Encounter encounter = 1;
+}
+
+// CorrectInitiativeRequest corrects one combatant's initiative total.
+message CorrectInitiativeRequest {
+  string campaign_id = 1;
+  string encounter_id = 2;
+  string combatant_id = 3;
+  string idempotency_key = 4;
+  // The new total, 1 to 99. Unset takes back the correction that waits.
+  optional int32 total = 5;
+  // Only say what the correction would do.
+  bool dry_run = 6;
+  // The answer of the dry run that the master confirmed. Read for a write with a
+  // `total`.
+  InitiativeCorrection expected = 7;
+}
+
+// CorrectInitiativeResponse says what the correction does.
+message CorrectInitiativeResponse {
+  // The combat after the correction. Unset on a dry run.
+  Encounter encounter = 1;
+  // Unset on a retry with the same idempotency_key.
+  InitiativeCorrection correction = 2;
+}
+
+// InitiativeCorrection is what a correction of an initiative does, worked out
+// from the combat as it is.
+message InitiativeCorrection {
+  // Why a correction waits.
+  enum Reason {
+    // It does not wait, or no reason below tells it.
+    REASON_UNSPECIFIED = 0;
+    // The turn already passed its new place, or has not reached the old one.
+    REASON_PLACE_PASSED = 1;
+    // It already acted in this round.
+    REASON_ACTED = 2;
+    // It is in the turn that runs.
+    REASON_ON_TURN = 3;
+  }
+  // What the call changes.
+  enum Change {
+    CHANGE_UNSPECIFIED = 0;
+    CHANGE_CORRECTS = 1;
+    // The total it has, with nothing waiting.
+    CHANGE_SAME = 2;
+    // The total that already waits.
+    CHANGE_SAME_AS_WAITING = 3;
+    // The waiting correction is taken back.
+    CHANGE_TAKES_BACK = 4;
+  }
+  // The round the new total is first worth in, 0 when it is worth at once.
+  int32 from_round = 1;
+  Reason reason = 2;
+  // It already acted in the round now running.
+  bool acted = 3;
+  // The neighbours in the order where it goes, empty at an end of the order.
+  string after_id = 4;
+  string before_id = 5;
+  // The others with that total, which share its turn.
+  repeated string shares_ids = 6;
+  // How many combatants move together (the creatures of one casting).
+  int32 together = 7;
+  Change change = 8;
+  // It came into the fight and its next turn is in the next round.
+  bool first_next_round = 9;
 }
 
 // BeginCombatRequest starts the turns.
@@ -5356,6 +5483,8 @@ message TargetAtDistance {
   // The master's alone: from this distance the attack is a throw and rolls the thrown dice, the attack's
   // `Attack.app_figure`, as TargetInReach.thrown_figure.
   bool thrown_figure = 5;
+  // The master's alone: from this distance, as TargetInReach.mode_without_mark.
+  RollMode mode_without_mark = 6;
 }
 
 // AttackTargets lists the targets one attack can choose.
@@ -5459,6 +5588,10 @@ message TargetInReach {
   // attack's `Attack.app_figure`. Set for an attack that has a second figure. Without a map it is the one of the distance
   // taken when nothing is said; `at_distance` has one for each distance.
   bool thrown_figure = 17;
+
+  // The master's alone: the mode this roll would have if the master had not hidden the attacker. RollAttack and CastSpell
+  // take it with no reason. UNSPECIFIED when the mark changes nothing in this roll, and always for a player.
+  RollMode mode_without_mark = 18;
 }
 
 // WeaponChoice is one weapon of a target that a spell may be cast on.
@@ -5527,7 +5660,8 @@ message RollAttackRequest {
   // master: ask with RequestRollMode and roll with `roll_mode_request_id`
   // (otherwise `failed_precondition`, ROLL_MODE_NEEDS_APPROVAL). The master may set
   // any mode. Unset takes the server's. The server works the suggestion out again
-  // and never trusts the one the screen showed.
+  // and never trusts the one the screen showed. The master needs no reason for
+  // TargetInReach.mode_without_mark, and none is kept.
   RollMode roll_mode = 12;
   string mode_reason = 13;
   // An answered request (RollModeRequest.id) whose decided mode this roll uses.
@@ -5671,7 +5805,8 @@ message AttackRoll {
   // window is answered.
   bool held_for_reaction = 10;
   // The mode the roll had and the mode the server suggested; they differ when the
-  // caller changed it (then `mode_reason` says why). Only the master and the
+  // caller changed it (then `mode_reason` says why, empty for the change that
+  // needs none, TargetInReach.mode_without_mark). Only the master and the
   // attacker's player: a player never learns how an NPC rolled (RN-20).
   RollMode mode = 11;
   RollMode suggested_mode = 12;
@@ -7546,6 +7681,9 @@ enum CombatLogKind {
   // Everybody reads it of a player's character, and of a creature the players see; a creature the master keeps hidden gives
   // only him the line, and on a map with the fog of war a player who did not see it gets none.
   COMBAT_LOG_KIND_COMBATANT_LEFT = 123;
+  // The master corrected an initiative, or took back a correction that waited. Everybody reads it of a player's character and of
+  // a player's creature; of a creature of the master's, hidden or not, the master alone. `initiative` has the totals.
+  COMBAT_LOG_KIND_INITIATIVE_CORRECTED = 124;
 }
 
 // CombatLogFavor is a line about the Inspiration (FAVOR_PASSED, FAVOR_REFUNDED and FAVOR_PASS_ANSWERED): the sentence is built for the
@@ -7833,6 +7971,25 @@ message CombatLogEntry {
   // whose conditions they may read; a hidden one is in the master's copy alone. A creature the line already calls prone is
   // not in it.
   repeated string fell = 141;
+
+  // INITIATIVE_CORRECTED: the totals. The actor is the combatant.
+  CombatLogInitiative initiative = 142;
+
+  // COMBATANT_LEFT: the names of the creatures of a player's character that left with it, in the order of the fight.
+  // Everybody who reads the line reads them; empty when none did.
+  repeated string left_with = 143;
+}
+
+// CombatLogInitiative is the line of a correction of an initiative.
+message CombatLogInitiative {
+  int32 from = 1;
+  int32 to = 2;
+  // The round the new total is worth from, 0 when it was worth at once.
+  int32 round = 3;
+  // The waiting correction was taken back.
+  bool taken_back = 4;
+  // How many combatants moved together.
+  int32 together = 5;
 }
 
 // CombatLogZoneMembers is the line of an edit of who is in an area, in a combat without a map. The master's alone.

@@ -14,7 +14,8 @@ import { PHONE_QUERY } from '../map-view/media-query';
 /** What a sheet or dialog is opened with: one config for both containers. */
 export interface SheetConfig<D> {
   data: D;
-  ariaLabel: string;
+  /** The name where there is no `labelledBy`, and on the phone of a sheet without `titleOnPhone`. */
+  ariaLabel?: string;
   labelledBy?: string;
   /** `openSheet` on a phone is named by `labelledBy` too (by default it keeps `ariaLabel` there). */
   titleOnPhone?: boolean;

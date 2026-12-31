@@ -9,6 +9,7 @@ import {
   EncounterStatus,
   type PendingDamage,
   PendingDamageStatus,
+  ReadiedKind,
   type SpellCast,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { AttackSchema } from '../../../../../gen/meurpg/rules/v1/rules_pb';
@@ -55,6 +56,7 @@ export interface ReleaseResultInput {
   readonly name: string;
   readonly targetLabel: string;
   readonly rolled: ReleaseRolled;
+  readonly kind: ReadiedKind | undefined;
   readonly diceMode: DiceMode;
   readonly preference: DicePreference;
   readonly state: CombatState;
@@ -95,6 +97,11 @@ export class ReleaseResult {
   readonly outcome = computed(() =>
     this.unsettled() ? null : outcomeOf(this.state.roll(), false),
   );
+  /** Rolled to hit and told: no saving throw alone, no held d20 (#1916). */
+  readonly told = computed(() => {
+    const aimed = this.cast?.targets.some((t) => t.outcome !== AttackOutcome.UNSPECIFIED);
+    return this.state.roll() ? !!this.outcome() : !!aimed || this.input.kind === ReadiedKind.ATTACK;
+  });
   readonly d20Formula = computed(() => {
     const d20 = this.state.roll()?.d20;
     return d20 ? d20Formula(d20, true) : '';

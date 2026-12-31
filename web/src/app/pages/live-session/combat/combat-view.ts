@@ -426,10 +426,6 @@ export class CombatView extends CombatViewItemsDirective {
     );
   }
 
-  protected remove(id: string): Promise<boolean> {
-    return this.calls.run((e) => this.api.moves.remove(this.campaignId(), e.id, id));
-  }
-
   protected adjustFor(characterId: string): void {
     const v = this.vitals().find((x) => x.characterId === characterId);
     if (v) {
