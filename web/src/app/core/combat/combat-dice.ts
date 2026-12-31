@@ -288,6 +288,12 @@ export function diceName(count: number, sides: number): string {
   return `${count}d${sides}`;
 }
 
+/** The line above the dice to type: two are "os dois", more are "os dados", one needs no adding. */
+export function rollLabel(name: string, count: number, goal: string): string {
+  const many = count > 2 ? ': some os dados' : '';
+  return `Role ${name} para ${goal}${count === 2 ? ': some os dois' : many}`;
+}
+
 /** What a typed sum of physical dice may be (Q38): from one per die to every
  * die at its face. */
 export function sumRange(count: number, sides: number): { min: number; max: number } {

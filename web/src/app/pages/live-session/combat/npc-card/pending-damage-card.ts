@@ -10,7 +10,12 @@ import {
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { hitPointsAfter, hitPointsLine } from '../../../../core/combat/attack-flow';
 import { damagedInForm } from '../../../../core/combat/form-pool';
-import { damageFormula, diceName, extraDiceOf } from '../../../../core/combat/combat-dice';
+import {
+  damageFormula,
+  diceName,
+  extraDiceOf,
+  rollLabel,
+} from '../../../../core/combat/combat-dice';
 import { article } from '../../../../core/combat/combat-log';
 import {
   brutalLabel,
@@ -126,14 +131,12 @@ function rollForm(p: PendingDamage) {
   const name = extra ? diceName(diceToRoll(p), p.diceSides) : own.name;
   const range = extra ? typedRange(p) : { min: own.min, max: own.max };
   const goal = p.healing ? 'a cura' : 'o dano';
-  const plain =
-    own.count > 1 ? `Role ${name} para ${goal}: some os dois` : `Role ${name} para ${goal}`;
   // A critical hit follows the table's rule: what to roll, said the way it asks.
   const hint = criticalHintFor(p.criticalRule, own.name, p.criticalMax)?.line;
   return {
     dice: name,
     range,
-    label: extra ? brutalLabel(p, goal) : plain,
+    label: extra ? brutalLabel(p, goal) : rollLabel(name, own.count, goal),
     rollWord: p.healing ? 'Rolar cura' : 'Rolar dano',
     totalNote: p.healing ? 'Cura total' : 'Dano total',
     line: p.roll ? damageFormula(p.roll, p.damageTypePt, extraDiceOf(p), p.criticalMax) : '',

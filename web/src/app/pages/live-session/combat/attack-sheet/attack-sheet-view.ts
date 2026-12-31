@@ -23,7 +23,7 @@ import {
 import { nowBesideText } from '../../../../core/combat/beside';
 import type { ModeChoice } from '../../../../core/combat/combat-client-types';
 import { article } from '../../../../core/combat/combat-log';
-import { diceName, sumRange } from '../../../../core/combat/combat-dice';
+import { diceName, sumRange, rollLabel } from '../../../../core/combat/combat-dice';
 import type { RollField } from '../../../../shared/multi-roll/multi-roll';
 import {
   brutalLabel,
@@ -277,9 +277,7 @@ export function damageLabelOf(
   if (brutal) {
     return brutalLabel(brutal, `${article(attackName)} ${attackName}`);
   }
-  return dice && dice.count > 1
-    ? `Role ${dice.name} para o dano: some os dois`
-    : `Role ${dice?.name ?? ''} para o dano`;
+  return rollLabel(dice?.name ?? '', dice?.count ?? 0, 'o dano');
 }
 
 /** The hint under the typed field of the damage. */
