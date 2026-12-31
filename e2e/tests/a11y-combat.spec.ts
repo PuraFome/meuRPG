@@ -17,6 +17,7 @@ import {
   waitTurnLeaves,
   passTurnsTo,
   passTurnsToAndWait,
+  endTurnOf,
   pensantusCasting,
   tableForCombat,
   toren,
@@ -4523,8 +4524,7 @@ async function scanUndoneScreens(browser: Browser, colorScheme: 'light' | 'dark'
     await p.getByRole('button', { name: 'Voltar à sua vez' }).click();
 
     // The turn comes round to Pensantus again, and the master takes back the end that brought it.
-    await p.getByRole('button', { name: 'Encerrar turno' }).click();
-    await p.getByRole('button', { name: 'Encerrar mesmo' }).click();
+    await endTurnOf(p, m, campaignId, 'Pensantus');
     await passTurnsToAndWait(m, campaignId, 'Pensantus', p);
     await expect(p.getByRole('button', { name: 'Encerrar turno' })).toBeVisible();
     await undo();
