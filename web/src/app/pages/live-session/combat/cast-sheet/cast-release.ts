@@ -8,6 +8,7 @@ import type {
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { ActionEconomy } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import type { CombatState } from '../../../../core/combat/combat-state';
+import type { UndoFollow } from '../../../../core/combat/undone-watch';
 import { heldTargetsOf } from '../../../../core/combat/readied-release';
 import { spellAttackBonus } from '../../../../core/combat/cast-flow';
 import type { CastMapData, CastSheetData } from './cast-sheet-types';
@@ -28,6 +29,8 @@ export interface CastReleaseRequest {
   readonly preference: DicePreference;
   readonly state: CombatState;
   readonly map: CastMapData;
+  /** What the player's sheet follows to say that the master undid; absent for the master. */
+  readonly undo?: UndoFollow;
 }
 
 /**
@@ -65,6 +68,7 @@ export function releaseCastData(req: CastReleaseRequest): CastSheetData | null {
     preference: req.preference,
     state: req.state,
     map: req.map,
+    ...(req.undo ? { undo: req.undo } : {}),
     release: {
       windowId: req.window.id,
       readiedId: req.readied.id,

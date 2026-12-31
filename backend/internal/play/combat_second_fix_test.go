@@ -56,7 +56,8 @@ func (a *armed) secondOfDelta(t *testing.T, u *user, e *playv1.Encounter, base i
 	return second, sent, res
 }
 
-// A page that is open loses the second creature's part when the master hides or removes it, and gets it back when it is shown.
+// A page that is open loses the second creature's part when the master hides it, gets it back when it is shown, and keeps it when
+// the master takes it out of the fight (#1909).
 func TestHidingOrRemovingTheSecondCreatureReachesAnOpenLog(t *testing.T) {
 	t.Parallel()
 	a, e, vulto := vultoFight(t, secondWizard())
@@ -71,7 +72,7 @@ func TestHidingOrRemovingTheSecondCreatureReachesAnOpenLog(t *testing.T) {
 		if !res.GetFull() || !sent || (two != nil) != has {
 			t.Errorf("after %s: another player's delta is full %v, sends the line %v, second creature %v; want the whole log, second %v", when, res.GetFull(), sent, two, has)
 		}
-		if when != "the removal" && a.attackLineOf(t, a.master, e).GetSecondCreature() == nil {
+		if a.attackLineOf(t, a.master, e).GetSecondCreature() == nil {
 			t.Errorf("after %s the master lost the second creature", when)
 		}
 	}
@@ -83,7 +84,7 @@ func TestHidingOrRemovingTheSecondCreatureReachesAnOpenLog(t *testing.T) {
 		})); err != nil {
 			t.Fatalf("RemoveCombatant() error = %v", err)
 		}
-	}, false)
+	}, true)
 }
 
 // takeOutFight is a rogue's cantrip on Pensantus with Brisa as the second creature, both players' characters, the damage

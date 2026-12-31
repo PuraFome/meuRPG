@@ -322,18 +322,26 @@ func TestMR013_ADoubleTapEndsOnePartOnly(t *testing.T) {
 	}
 }
 
-func TestMR013_AnUndoStaysClosedAcrossAPartEnding(t *testing.T) {
+func TestMR013_APartEndingIsTakenBackBeforeWhatCameBefore(t *testing.T) {
 	t.Parallel()
 	a, e := jointFight(t, false)
 	if _, err := a.action(t, a.bia, e, "Brisa", "standard:dodge"); err != nil {
 		t.Fatalf("Brisa's Dodge: %v", err)
 	}
-	if a.log(t, a.master, e).GetUndoableEventId() == "" {
+	dodge := a.log(t, a.master, e).GetUndoableEventId()
+	if dodge == "" {
 		t.Fatal("the Dodge is not undoable before the part ends")
 	}
 	a.mustEndPart(t, a.bia, e, "Brisa")
-	if id := a.log(t, a.master, e).GetUndoableEventId(); id != "" {
-		t.Errorf("after the part ended, the undoable event = %q, want none", id)
+	end := a.log(t, a.master, e).GetUndoableEventId()
+	if end == "" || end == dodge {
+		t.Fatalf("after the part ended, the undoable event = %q, want the end", end)
+	}
+	if err := a.undo(t, a.master, e, end); err != nil {
+		t.Fatalf("UndoLastAction(the end of the part) error = %v", err)
+	}
+	if id := a.log(t, a.master, e).GetUndoableEventId(); id != dodge {
+		t.Errorf("after the part is back, the undoable event = %q, want the Dodge %q", id, dodge)
 	}
 }
 

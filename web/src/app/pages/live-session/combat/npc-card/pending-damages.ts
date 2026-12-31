@@ -28,7 +28,6 @@ import {
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { newKey } from '../../../../core/connect/idempotency';
 import { RollAnimator, showOfDice } from '../../../../shared/roll-overlay/roll-animator';
-import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import { applyHeldReason } from '../../../../core/combat/reaction-master';
 import { GENERIC_FAILURE } from '../../../../core/connect/connect-errors';
 import { takeOutErrorMessage } from '../../../../core/combat/take-out-errors';
@@ -47,6 +46,7 @@ import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import type { DamageChoice } from '../../../../core/combat/combat-client-types';
 import { type TypedField, typedEntries } from '../../../../core/combat/typed-fields';
 import { runBusy } from '../../../../shared/sheet/run-busy';
+import { goneError } from '../../../../core/combat/gone-errors';
 
 /** The whole damage the concentration save of this apply is for, as the server's open question says it (what the
  * temporary hit points absorbed and the other damages of the same cast included), or `undefined` with no question. */
@@ -233,7 +233,7 @@ export class PendingDamages {
     }
     this.tried.set(p);
     await runBusy(this.busy, this.error, work, (err) =>
-      this.error.set(combatErrorMessage(err, p.healing ? 'resolver a cura' : 'resolver o dano')),
+      this.error.set(goneError('damage', err, p.healing ? 'resolver a cura' : 'resolver o dano')),
     );
   }
 

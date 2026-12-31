@@ -45,7 +45,8 @@ import { attackGivesWay } from './attack-give-way';
 import { DuplicatesLabel } from '../duplicates/duplicates-label';
 import { DuplicateDie } from '../duplicates/duplicate-die';
 import { DuplicatesState } from '../duplicates/duplicates-state';
-import { watchGroupSum } from './group-sum-follow';
+import { followServer } from './attack-follow';
+import { UNDONE_PIECES } from '../undone-notice/undone-notice';
 import { headingSubtitle, headingTitle } from './attack-heading';
 import { holdSecondTap } from './hold-second-tap';
 import { MultiRoll, type RollField } from '../../../../shared/multi-roll/multi-roll';
@@ -61,7 +62,6 @@ import { SpellLines } from './spell-lines';
 import { ATTACK_RESULT } from './attack-result';
 import { AttackFigure } from '../attack-figure/attack-figure';
 import { SheetFigure } from './attack-figure-state';
-import { watchLostFocus } from './second-refusal';
 import * as follow from './attack-reading';
 import { AttackRolls } from './attack-rolls';
 import type { AttackSheetData } from './attack-sheet-types';
@@ -128,6 +128,7 @@ export type { AttackSheetData } from './attack-sheet-types';
     follow.OptionsReading,
     RollPicker,
     SourceRows,
+    ...UNDONE_PIECES,
   ],
   templateUrl: './attack-sheet.html',
   styleUrl: './attack-sheet.scss',
@@ -341,8 +342,7 @@ export class AttackSheet {
       vanish: this.vanish,
     });
     this.question.ask(this.data.held?.offer);
-    watchGroupSum(s, this.api);
-    watchLostFocus(s);
+    followServer(s, this.api);
     follow.watchTarget(s, this.target, this.reading, () => this.change());
     // The master answers the question for the roller: the sheet drops it (or shows the next one), so it never offers an answer that is no longer open.
     effect(() => {

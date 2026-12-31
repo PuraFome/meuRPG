@@ -1850,6 +1850,18 @@ describe('CombatView sheets: the door, the spell details and the small dialogs',
     expect(m.opened[0].config.width).toBe('480px');
   });
 
+  it('opens "Ajustar" only once Dano ou cura has closed for it', async () => {
+    const m = await setup({ master: true });
+    const openFull = vi.fn();
+    m.view.sheets.actions.adjustNpc('g', { openFull });
+    m.view.sheets.actions.adjustNpc('g', { openFull });
+    expect(openFull).not.toHaveBeenCalled();
+    m.opened[0].close(true);
+    expect(openFull).not.toHaveBeenCalled();
+    m.opened[1].close('full');
+    expect(openFull).toHaveBeenCalledTimes(1);
+  });
+
   it('opens Dano ou cura for nobody who is not in the combat', async () => {
     const m = await setup({ master: true });
     m.view.sheets.actions.adjustNpc('gone');

@@ -250,6 +250,18 @@ describe('ReactionSheet', () => {
       expect(closed).toEqual(['closed']);
     });
 
+    it('says the player can no longer answer when the attack was taken back', async () => {
+      api.answerReaction.mockRejectedValue(
+        new ConnectError('you cannot answer this reaction', Code.PermissionDenied),
+      );
+      const { fixture, el } = setup();
+      button(el, 'Conjurar Escudo Arcano').click();
+      await flush(fixture);
+      expect(plain(el.querySelector('[role="alert"]')?.textContent)).toContain(
+        'Você não pode mais responder a essa pergunta.',
+      );
+    });
+
     it('keeps the key for the same answer and makes a new one for another slot', async () => {
       api.answerReaction.mockRejectedValue(new ConnectError('timeout', Code.Unavailable));
       const { fixture, el } = setup();

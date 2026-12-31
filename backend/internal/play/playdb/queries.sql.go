@@ -1088,13 +1088,17 @@ func (q *Queries) CloseRollModeRequest(ctx context.Context, arg CloseRollModeReq
 }
 
 const closeRollModeRequestsOf = `-- name: CloseRollModeRequestsOf :many
-WITH changed AS (
-    UPDATE roll_mode_requests
-    SET status = 'closed', answered_at = COALESCE(answered_at, $2)
-    WHERE combatant_id = $1 AND status IN ('pending', 'answered')
-    RETURNING id
+WITH was AS (
+    SELECT q.id, q.status, q.answered_at FROM roll_mode_requests AS q
+    WHERE q.combatant_id = $1 AND q.status IN ('pending', 'answered')
+), changed AS (
+    UPDATE roll_mode_requests AS r
+    SET status = 'closed', answered_at = COALESCE(r.answered_at, $2)
+    FROM was
+    WHERE r.id = was.id
+    RETURNING was.id, was.status, was.answered_at
 )
-SELECT id FROM changed ORDER BY id
+SELECT id, status, answered_at FROM changed ORDER BY id
 `
 
 type CloseRollModeRequestsOfParams struct {
@@ -1102,21 +1106,27 @@ type CloseRollModeRequestsOfParams struct {
 	AnsweredAt  *time.Time
 }
 
+type CloseRollModeRequestsOfRow struct {
+	ID         string
+	Status     string
+	AnsweredAt *time.Time
+}
+
 // A new request, a used one, the end of the turn or of the combat: the open requests
-// of the combatant are closed. The IDs come back for the event, in ID order.
-func (q *Queries) CloseRollModeRequestsOf(ctx context.Context, arg CloseRollModeRequestsOfParams) ([]string, error) {
+// of the combatant are closed. They come back as they were, in ID order.
+func (q *Queries) CloseRollModeRequestsOf(ctx context.Context, arg CloseRollModeRequestsOfParams) ([]CloseRollModeRequestsOfRow, error) {
 	rows, err := q.db.Query(ctx, closeRollModeRequestsOf, arg.CombatantID, arg.AnsweredAt)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []string
+	var items []CloseRollModeRequestsOfRow
 	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
+		var i CloseRollModeRequestsOfRow
+		if err := rows.Scan(&i.ID, &i.Status, &i.AnsweredAt); err != nil {
 			return nil, err
 		}
-		items = append(items, id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -5951,12 +5961,13 @@ INSERT INTO combatant_states (
     id, encounter_id, combatant_id, kind, source_id, ends_combatant_id, ends_phase, ends_round, started_round, amount, created_at,
     group_id, source_key, source_kind, concentration, condition_keys, modifiers, duration_kind,
     end_save_ability, start_save_ability, save_dc, on_fail_effect, follows_key,
-    trigger_dice, trigger_damage_type, trigger_max_triggers, player_visible, audience, player_label
+    trigger_dice, trigger_damage_type, trigger_max_triggers, player_visible, audience, player_label, triggers_fired
 ) VALUES (
-    COALESCE($14::UUID, gen_random_uuid()), $1, $2, 'effect', $15, $16, $17, $18, $3, 0, $4,
+    COALESCE($14::UUID, gen_random_uuid()), $1, $2, COALESCE($15::TEXT, 'effect'), $16, $17, $18, $19, $3,
+    COALESCE($20::INT4, 0), $4,
     $5, $6, $7, $8, $9, $10, $11,
-    $19, $20, $21, $22, $23,
-    $24, $25, $26, $12, $13, $27
+    $21, $22, $23, $24, $25,
+    $26, $27, $28, $12, $13, $29, COALESCE($30::INT4, 0)
 )
 RETURNING id, encounter_id, combatant_id, kind, source_id, ends_combatant_id, ends_phase, ends_round, started_round, amount, created_at, group_id, source_key, source_kind, concentration, condition_keys, modifiers, duration_kind, end_save_ability, start_save_ability, save_dc, on_fail_effect, follows_key, trigger_dice, trigger_damage_type, trigger_max_triggers, triggers_fired, player_visible, audience, player_label, spent_at
 `
@@ -5976,10 +5987,12 @@ type InsertLastingEffectParams struct {
 	PlayerVisible      bool
 	Audience           string
 	ID                 *string
+	Kind               *string
 	SourceID           *string
 	EndsCombatantID    *string
 	EndsPhase          *string
 	EndsRound          *int32
+	Amount             *int32
 	EndSaveAbility     *string
 	StartSaveAbility   *string
 	SaveDc             *int32
@@ -5989,6 +6002,7 @@ type InsertLastingEffectParams struct {
 	TriggerDamageType  *string
 	TriggerMaxTriggers *int32
 	PlayerLabel        *string
+	TriggersFired      *int32
 }
 
 // Effects that last (RN-22): rows of combatant_states of the kind 'effect', one for each
@@ -6010,10 +6024,12 @@ func (q *Queries) InsertLastingEffect(ctx context.Context, arg InsertLastingEffe
 		arg.PlayerVisible,
 		arg.Audience,
 		arg.ID,
+		arg.Kind,
 		arg.SourceID,
 		arg.EndsCombatantID,
 		arg.EndsPhase,
 		arg.EndsRound,
+		arg.Amount,
 		arg.EndSaveAbility,
 		arg.StartSaveAbility,
 		arg.SaveDc,
@@ -6023,6 +6039,7 @@ func (q *Queries) InsertLastingEffect(ctx context.Context, arg InsertLastingEffe
 		arg.TriggerDamageType,
 		arg.TriggerMaxTriggers,
 		arg.PlayerLabel,
+		arg.TriggersFired,
 	)
 	var i CombatantState
 	err := row.Scan(
@@ -7080,6 +7097,28 @@ func (q *Queries) KeepFavorRefundPrompt(ctx context.Context, arg KeepFavorRefund
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const keepInspirationHold = `-- name: KeepInspirationHold :one
+SELECT jsonb_build_object(
+    'hold', to_jsonb(h),
+    'windows', (SELECT jsonb_agg(jsonb_build_object('id', w.id, 'at', w.created_at)) FROM reaction_windows w
+        WHERE w.encounter_id = h.encounter_id AND w.reactor_id = h.combatant_id AND w.kind = 'readied' AND w.status = 'open'),
+    'offers', (SELECT jsonb_agg(jsonb_build_object('id', o.id, 'at', o.answered_at)) FROM opportunity_offers o
+        WHERE o.encounter_id = h.encounter_id AND o.reactor_id = h.combatant_id AND o.state = 'pending'),
+    'favor', h.favor_spent AND NOT EXISTS (SELECT 1 FROM favor_refund_prompts p WHERE p.id = h.favor_prompt_id AND p.status = 'returned'),
+    'prompt', (SELECT p.id FROM favor_refund_prompts p WHERE p.id = h.favor_prompt_id AND p.status = 'open')
+)::jsonb AS kept
+FROM inspiration_holds h WHERE h.id = $1
+`
+
+// A held roll as an end of turn drops it, for its undo (RestoreInspirationHold): the row, the waits its delete restarts
+// (DeleteInspirationHold), whether the delete gives the Inspiration back, and the refund prompt it closes then.
+func (q *Queries) KeepInspirationHold(ctx context.Context, id string) ([]byte, error) {
+	row := q.db.QueryRow(ctx, keepInspirationHold, id)
+	var kept []byte
+	err := row.Scan(&kept)
+	return kept, err
 }
 
 const landRiders = `-- name: LandRiders :exec
@@ -8253,7 +8292,8 @@ const listEncounterCombatEvents = `-- name: ListEncounterCombatEvents :many
 SELECT id, kind, payload FROM session_events
 WHERE encounter_id = $1
   AND kind IN ('attack_rolled', 'damage_rolled', 'damage_applied', 'spell_cast', 'action_taken', 'action_undone', 'damage_part_removed',
-    'reaction_answered', 'reaction_used', 'spell_zone_triggered', 'lasting_effect_triggered', 'legendary_save_answered')
+    'reaction_answered', 'reaction_used', 'spell_zone_triggered', 'lasting_effect_triggered', 'legendary_save_answered',
+    'combatant_removed')
 ORDER BY seq
 LIMIT 20000
 `
@@ -8265,7 +8305,8 @@ type ListEncounterCombatEventsRow struct {
 }
 
 // The events that count in the combat highlights (MR-032), oldest first, with
-// the undos that may take them back (and the take-out of a part of a group, which takes the damage's roll back).
+// the undos that may take them back (and the take-out of a part of a group, which takes the damage's roll back), and
+// the removals, which keep who left.
 func (q *Queries) ListEncounterCombatEvents(ctx context.Context, encounterID *string) ([]ListEncounterCombatEventsRow, error) {
 	rows, err := q.db.Query(ctx, listEncounterCombatEvents, encounterID)
 	if err != nil {
@@ -10873,6 +10914,24 @@ func (q *Queries) ReopenReactionWindow(ctx context.Context, arg ReopenReactionWi
 	return err
 }
 
+const reopenRollModeRequest = `-- name: ReopenRollModeRequest :exec
+UPDATE roll_mode_requests
+SET status = $2, answered_at = $3
+WHERE id = $1
+`
+
+type ReopenRollModeRequestParams struct {
+	ID         string
+	Status     string
+	AnsweredAt *time.Time
+}
+
+// The undo of the turn's end that closed it: the request is open as it was.
+func (q *Queries) ReopenRollModeRequest(ctx context.Context, arg ReopenRollModeRequestParams) error {
+	_, err := q.db.Exec(ctx, reopenRollModeRequest, arg.ID, arg.Status, arg.AnsweredAt)
+	return err
+}
+
 const resetCombatantTurn = `-- name: ResetCombatantTurn :exec
 UPDATE combatants
 SET creature_spent = creature_spent - 'legendary_actions', movement_used_ft = 0, movement_used_dft = 0, last_move_dft = 0, dashed = false, disengaged = false, jump_doubled = false, mount_move_used = false, action_surged = false, spell_cast = false, bonus_spell_cast = false, action_used = false, bonus_action_used = false, object_interaction_used = false, reaction_used = false, reaction_kind = NULL, reaction_round = NULL,
@@ -10955,8 +11014,9 @@ SET creature_spent = $1, movement_used_ft = $2, movement_used_dft = $3,
     object_interaction_used = $14, reaction_used = $15, reaction_kind = $16,
     reaction_round = $17, attacks_made = $18, action_attack_key = $19,
     bonus_attacks_left = $20, ac_bonus = $21, extra_action_used = $22,
-    death_save_rolled = $23, turn_state = $24
-WHERE id = $25
+    death_save_rolled = $23, turn_state = $24, commanded = $25,
+    attacked_hostile = $26, took_damage = $27, rage_end_pending = $28
+WHERE id = $29
 `
 
 type RestoreCombatantTurnParams struct {
@@ -10984,6 +11044,10 @@ type RestoreCombatantTurnParams struct {
 	ExtraActionUsed       bool
 	DeathSaveRolled       bool
 	TurnState             string
+	Commanded             bool
+	AttackedHostile       bool
+	TookDamage            bool
+	RageEndPending        bool
 	ID                    string
 }
 
@@ -11014,6 +11078,10 @@ func (q *Queries) RestoreCombatantTurn(ctx context.Context, arg RestoreCombatant
 		arg.ExtraActionUsed,
 		arg.DeathSaveRolled,
 		arg.TurnState,
+		arg.Commanded,
+		arg.AttackedHostile,
+		arg.TookDamage,
+		arg.RageEndPending,
 		arg.ID,
 	)
 	return err
@@ -11045,6 +11113,89 @@ func (q *Queries) RestoreHuntersMark(ctx context.Context, arg RestoreHuntersMark
 		arg.CreatedAt,
 	)
 	return err
+}
+
+const restoreInspirationHold = `-- name: RestoreInspirationHold :one
+WITH k AS (SELECT $1::jsonb AS j),
+windows AS (
+    UPDATE reaction_windows AS w SET created_at = (x->>'at')::timestamptz
+    FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'windows', 'null'::jsonb), '[]'::jsonb)) AS x
+    WHERE w.id = (x->>'id')::uuid
+    RETURNING w.id
+), offers AS (
+    UPDATE opportunity_offers AS o SET answered_at = (x->>'at')::timestamptz
+    FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'offers', 'null'::jsonb), '[]'::jsonb)) AS x
+    WHERE o.id = (x->>'id')::uuid
+    RETURNING o.id
+), spent AS (
+    DELETE FROM character_favor AS f USING k
+    WHERE (k.j->>'favor')::boolean AND f.character_id = (k.j->'hold'->>'character_id')::uuid
+    RETURNING f.character_id
+), prompt AS (
+    UPDATE favor_refund_prompts AS p SET status = 'open', answered_at = NULL
+    FROM k, spent WHERE p.id = (k.j->>'prompt')::uuid
+    RETURNING p.id
+)
+INSERT INTO inspiration_holds
+SELECT (jsonb_populate_record(NULL::inspiration_holds, (k.j->'hold') || jsonb_build_object('favor_spent',
+    (k.j->'hold'->>'favor_spent')::boolean AND (NOT (k.j->>'favor')::boolean OR EXISTS (SELECT 1 FROM spent))))).*
+FROM k
+ON CONFLICT DO NOTHING
+RETURNING id, campaign_id, character_id, user_id, kind, idempotency_key, request, faces, modifier, total, counted, physical, answer_key, created_at, round, lucky_index, lucky_answer_key, lucky_to, combatant_id, encounter_id, window_hold, indomitable_ask, indomitable_failed, indomitable_answer_key, indomitable_from, indomitable_to, die_answer_key, die_used, stroke_ask, stroke_failed, stroke_answer_key, stroke_from, reroll_ask, reroll_index, reroll_at_most, reroll_resource, reroll_cost, reroll_source, reroll_answer_key, reroll_from, reroll_to, counted_by, favor_spent, favor_prompt_id
+`
+
+// Writes again the held roll KeepInspirationHold kept, under its own id and key. The Inspiration its delete gave back is
+// spent again, and its refund prompt asked again; with none left, the roll comes back without having spent it.
+func (q *Queries) RestoreInspirationHold(ctx context.Context, kept []byte) (InspirationHold, error) {
+	row := q.db.QueryRow(ctx, restoreInspirationHold, kept)
+	var i InspirationHold
+	err := row.Scan(
+		&i.ID,
+		&i.CampaignID,
+		&i.CharacterID,
+		&i.UserID,
+		&i.Kind,
+		&i.IdempotencyKey,
+		&i.Request,
+		&i.Faces,
+		&i.Modifier,
+		&i.Total,
+		&i.Counted,
+		&i.Physical,
+		&i.AnswerKey,
+		&i.CreatedAt,
+		&i.Round,
+		&i.LuckyIndex,
+		&i.LuckyAnswerKey,
+		&i.LuckyTo,
+		&i.CombatantID,
+		&i.EncounterID,
+		&i.WindowHold,
+		&i.IndomitableAsk,
+		&i.IndomitableFailed,
+		&i.IndomitableAnswerKey,
+		&i.IndomitableFrom,
+		&i.IndomitableTo,
+		&i.DieAnswerKey,
+		&i.DieUsed,
+		&i.StrokeAsk,
+		&i.StrokeFailed,
+		&i.StrokeAnswerKey,
+		&i.StrokeFrom,
+		&i.RerollAsk,
+		&i.RerollIndex,
+		&i.RerollAtMost,
+		&i.RerollResource,
+		&i.RerollCost,
+		&i.RerollSource,
+		&i.RerollAnswerKey,
+		&i.RerollFrom,
+		&i.RerollTo,
+		&i.CountedBy,
+		&i.FavorSpent,
+		&i.FavorPromptID,
+	)
+	return i, err
 }
 
 const reviveCombatant = `-- name: ReviveCombatant :exec
@@ -12327,7 +12478,7 @@ func (q *Queries) SetCreatureCombatantLabel(ctx context.Context, arg SetCreature
 const setCreatureCombatantsDismissed = `-- name: SetCreatureCombatantsDismissed :many
 WITH changed AS (
     UPDATE combatants
-    SET dismissed = $1, turn_state = 'idle'
+    SET dismissed = $1, turn_state = CASE WHEN $1 THEN 'idle' ELSE turn_state END
     WHERE encounter_id = $2 AND creature_id = ANY($3::UUID[])
     RETURNING id
 )
@@ -12341,7 +12492,8 @@ type SetCreatureCombatantsDismissedParams struct {
 }
 
 // Hides (or brings back) the combatants of the creatures in the combat. A
-// dismissed one is out of the turn. Returns their IDs.
+// dismissed one is out of the turn, and stays out when it comes back, unless
+// the undo gave it its turn first. Returns their IDs.
 func (q *Queries) SetCreatureCombatantsDismissed(ctx context.Context, arg SetCreatureCombatantsDismissedParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, setCreatureCombatantsDismissed, arg.Dismissed, arg.EncounterID, arg.CreatureIds)
 	if err != nil {
@@ -12408,6 +12560,7 @@ WITH renamed AS (
         '"' || $2::INT4::TEXT || ':' || $7::TEXT,
         '"' || $2::INT4::TEXT || ':' || $3::UUID::TEXT)::JSONB
     WHERE encounter_id = $6 AND $7::TEXT IS NOT NULL
+      AND EXISTS (SELECT 1 FROM encounters AS e WHERE e.id = $6 AND e.round = $2)
     RETURNING id -- CockroachDB refuses a WITH clause that returns no column
 )
 UPDATE encounters
@@ -12433,7 +12586,8 @@ type SetEncounterStateParams struct {
 // same_turn_of is the current combatant that this write replaces by another
 // member of its group, on the same turn (NULL otherwise): the areas of spells
 // mark who they caught as "<round>:<current combatant>[:suffix]", and those
-// marks are renamed to the new one (RN-37).
+// marks are renamed to the new one (RN-37). An undo that goes back to an
+// earlier round renames none.
 func (q *Queries) SetEncounterState(ctx context.Context, arg SetEncounterStateParams) (Encounter, error) {
 	row := q.db.QueryRow(ctx, setEncounterState,
 		arg.Status,
@@ -12637,6 +12791,21 @@ type SetLastingEffectSpentParams struct {
 // it back (the master's undo of that roll).
 func (q *Queries) SetLastingEffectSpent(ctx context.Context, arg SetLastingEffectSpentParams) error {
 	_, err := q.db.Exec(ctx, setLastingEffectSpent, arg.ID, arg.SpentAt)
+	return err
+}
+
+const setLastingEffectTriggers = `-- name: SetLastingEffectTriggers :exec
+UPDATE combatant_states SET triggers_fired = $2 WHERE id = $1
+`
+
+type SetLastingEffectTriggersParams struct {
+	ID            string
+	TriggersFired int32
+}
+
+// The undo of a turn's end: the times the effect's damage had hit before it.
+func (q *Queries) SetLastingEffectTriggers(ctx context.Context, arg SetLastingEffectTriggersParams) error {
+	_, err := q.db.Exec(ctx, setLastingEffectTriggers, arg.ID, arg.TriggersFired)
 	return err
 }
 
@@ -13992,5 +14161,22 @@ type UseHitRiderParams struct {
 
 func (q *Queries) UseHitRider(ctx context.Context, arg UseHitRiderParams) error {
 	_, err := q.db.Exec(ctx, useHitRider, arg.EncounterID, arg.ID, arg.Choice)
+	return err
+}
+
+const waitOpportunityOfferAgain = `-- name: WaitOpportunityOfferAgain :exec
+UPDATE opportunity_offers
+SET state = 'pending', answered_at = $2
+WHERE id = $1
+`
+
+type WaitOpportunityOfferAgainParams struct {
+	ID         string
+	AnsweredAt *time.Time
+}
+
+// The undo of the turn's end that passed it over: the offer waits as it did before.
+func (q *Queries) WaitOpportunityOfferAgain(ctx context.Context, arg WaitOpportunityOfferAgainParams) error {
+	_, err := q.db.Exec(ctx, waitOpportunityOfferAgain, arg.ID, arg.AnsweredAt)
 	return err
 }

@@ -145,6 +145,9 @@ func zonesOfRows(rows []playdb.SpellZone) []*zone {
 
 // place writes where the zone stands now: its origin and the squares it covers there.
 func (z *zone) place(ctx context.Context, c *combatTx, origin grid.Square, squares []grid.Square) error {
+	if c.ending != nil { // the drift, which the undo of the end puts back
+		c.ending.back.Areas = append(c.ending.back.Areas, playdb.SetSpellZonePlaceParams{ID: z.row.ID, OriginCol: z.row.OriginCol, OriginRow: z.row.OriginRow, Squares: z.row.Squares})
+	}
 	z.row.OriginCol, z.row.OriginRow = clamp32(origin.Col, 0, math.MaxInt32), clamp32(origin.Row, 0, math.MaxInt32)
 	z.setSquares(squares)
 	z.row.Squares = zonedef.SquaresToJSON(squares)
@@ -166,12 +169,13 @@ func (z *zone) hitOn(who, mark string) bool { return z.marks[who] == mark }
 
 // markHit writes that the zone caught the creature on the turn; with an empty mark it forgets the creature.
 func (z *zone) markHit(ctx context.Context, c *combatTx, who, mark string) error {
+	was := z.marks[who]
 	z.marks[who] = mark
 	if mark == "" {
 		delete(z.marks, who)
 	}
 	if c.caught != nil && mark != "" {
-		c.caught.marked = append(c.caught.marked, zonemove.Mark{Zone: z.row.ID, Who: who, Turn: mark})
+		c.caught.marked = append(c.caught.marked, zonemove.Mark{Zone: z.row.ID, Who: who, Turn: mark, Was: was})
 	}
 	return z.writeMarks(ctx, c)
 }
@@ -187,8 +191,8 @@ func (z *zone) writeMarks(ctx context.Context, c *combatTx) error {
 
 // unmarkZoneHit takes back the mark that the zone caught the creature on the turn. A catch with no mark (Spike Growth), and a
 // zone that ended, have none.
-func unmarkZoneHit(ctx context.Context, c *combatTx, zoneID, who, mark string) error {
-	return markZones(ctx, c, who, "", func(z *zone) bool { return mark != "" && z.row.ID == zoneID && z.hitOn(who, mark) })
+func unmarkZoneHit(ctx context.Context, c *combatTx, zoneID, who, mark, was string) error {
+	return markZones(ctx, c, who, was, func(z *zone) bool { return mark != "" && z.row.ID == zoneID && z.hitOn(who, mark) })
 }
 
 // markZones is markHit on each zone of the combat that takes picks.

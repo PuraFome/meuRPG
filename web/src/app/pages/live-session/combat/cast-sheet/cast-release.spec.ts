@@ -86,4 +86,10 @@ describe("the cast sheet's data for a held spell released on the map (#857, 857-
   it('gives nothing when the options do not list the held spell', () => {
     expect(releaseCastData(request({ targets: false }))).toBeNull();
   });
+
+  it('follows what the master undoes for the player, and nothing for the master', () => {
+    const undo = { log: {}, turnLeft: {} } as never;
+    expect(releaseCastData({ ...request(), undo })!.undo).toBe(undo);
+    expect(releaseCastData(request())!.undo).toBeUndefined();
+  });
 });

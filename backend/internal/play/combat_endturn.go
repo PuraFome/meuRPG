@@ -67,6 +67,9 @@ func (s *Service) endTurnWrite(ctx context.Context, c *combatTx, m authz.Members
 	if !slices.ContainsFunc(cs, func(o playdb.Combatant) bool { return o.TurnState == turnActing }) {
 		return s.restartOrphanedTurn(ctx, c, v, cs, call, out)
 	}
+	if err := beginEnding(ctx, c, cs); err != nil { // the undo of the end takes back the questions and what the areas did
+		return nil, err
+	}
 	current, err := endingMember(cs, v, call.expected)
 	if err != nil {
 		return nil, err
@@ -131,10 +134,13 @@ func (s *Service) restartOrphanedTurn(ctx context.Context, c *combatTx, v combat
 		return nil, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_ACTIVE, "no combatant can take a turn")
 	}
 	out.passed = true
+	if err := beginEnding(ctx, c, cs); err != nil { // its undo leaves nobody on turn again
+		return nil, err
+	}
 	if err := startTurn(ctx, c, first, c.enc.Round); err != nil {
 		return nil, err
 	}
-	return map[string]any{"to": first[0], "round": c.enc.Round}, nil
+	return actionEvent{Round: c.enc.Round}, nil
 }
 
 // endingMember is the member whose part ends: the one the screen named, still acting, and one the
@@ -219,6 +225,9 @@ func (s *Service) settleOwnQuestion(ctx context.Context, c *combatTx, v combatVi
 		if !v.runsFor(current) {
 			return heldRefusal(h)
 		}
+		if err := c.keepQuestion(ctx, h.ID); err != nil {
+			return err
+		}
 		if err := stores.forget(ctx, h); err != nil {
 			return fmt.Errorf("forget the question of the turn that ends: %w", err)
 		}
@@ -236,6 +245,7 @@ func mustNotPassHeldOffers(ctx context.Context, c *combatTx, moverID string) err
 	for _, o := range pending {
 		if o.MoverID == moverID {
 			offers = append(offers, o.ID)
+			c.keepOffer(o)
 		}
 	}
 	return mustOfferNotBeHeld(ctx, c.q, c.enc.ID, "", offers...)
@@ -279,18 +289,18 @@ func (s *Service) dropPendingDamageOnEnd(ctx context.Context, c *combatTx, m aut
 	if !v.master || !discard {
 		return dropped, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_PENDING_DAMAGE, "a damage is still to roll or to apply")
 	}
-	for i, p := range dropped {
-		var err error
-		if dropped[i], err = c.q.SetPendingDamageStatus(ctx, playdb.SetPendingDamageStatusParams{ID: p.ID, Status: pendingDiscarded, ResolvedAt: &c.now}); err != nil {
-			return dropped, fmt.Errorf("discard the pending damage: %w", err)
+	for _, p := range dropped {
+		windows, err := discardHit(ctx, c, p) // the questions that waited on it close with it, and wait again with its undo
+		if err != nil {
+			return dropped, err
 		}
 		// One event for each, written before the turn's own, so the log shows
-		// the attack as dropped and an undo stays closed once the turn passes.
+		// the attack as dropped, with an undo of its own after the one of the turn.
 		tgt, _ := findCombatant(cs, p.TargetID, combatViewer{master: true})
 		by, _ := combatantByID(cs, conv.OrZero(p.AttackerID))
 		if err := insertEvent(ctx, c, eventDamageDiscarded, &m.UserID, nil, actionEvent{
 			Round: c.enc.Round, Secret: secretOf(by, tgt), Actor: by.ID, Target: p.TargetID, Pending: p.ID, Key: p.AttackKey,
-			Amount: conv.OrZero(p.Amount), PrevStatus: p.Status,
+			Amount: conv.OrZero(p.Amount), PrevStatus: p.Status, Heal: p.Healing, ClosedWindows: windows,
 		}); err != nil {
 			return dropped, err
 		}
@@ -380,7 +390,7 @@ func (s *Service) passTheTurn(ctx context.Context, c *combatTx, cs []playdb.Comb
 	if err := startTurn(ctx, c, next, round); err != nil {
 		return nil, err
 	}
-	return map[string]any{"from": current.ID, "to": next[0], "round": round, "discarded": len(out.dropped)}, nil
+	return actionEvent{Round: round, Secret: partIsMasters(cs, current), Actor: current.ID}, nil
 }
 
 // publishEndTurn tells the streams what the turn ending changed.

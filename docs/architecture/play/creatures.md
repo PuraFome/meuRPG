@@ -408,7 +408,7 @@ A player who sees the creature reads the wait ("Esperando o mestre"), as for any
 That the creature is asked at all shows that it has the trait and a use left, as the wait of a cast does.
 The undo of a cast gives back the uses its zone's catches spent.
 The answer to a catch on entering goes back with the action that carried the creature in, and the use comes back.
-The answers to a catch at a turn start or at a turn end cannot be undone, so their use stays spent.
+The answer to a catch at a turn's start or end goes back with the end of that turn, and the use comes back.
 
 Only the saves of a player's spell and of a hit rider are held for the choice, and the master answers the save of a spell zone with the roll.
 Not offered, so a failed save stands there: a trap's save, the Wisdom save against Turn Undead, the Dexterity save against Hellish Rebuke and the Wisdom save of a goading maneuver.
@@ -453,7 +453,7 @@ Another player has no call that reaches the creature's action.
 
 **What undo does** ([Undo](undo.md)).
 The undo of the use gives it back: the action is available again or has the use back.
-The roll is not undoable, and it closes the chain like the turn change it belongs to.
+The roll goes back with the end of the turn that made it, and the next end rolls again.
 
 **Kept until the long rest.**
 A persistent NPC with a stat block is a character of kind NPC that is not `combat_only`, made from a creature.

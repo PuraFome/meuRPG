@@ -46,6 +46,7 @@ export type CombatPlayerTurnReads = Pick<
   | 'ownVitals'
   | 'partAsking'
   | 'rage'
+  | 'state'
   | 'rollOwed'
   | 'showTabs'
   | 'stickyTurn'

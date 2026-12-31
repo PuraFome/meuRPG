@@ -62,8 +62,8 @@ func takeFormClock(ctx context.Context, c *combatTx, characterID string) error {
 }
 
 // dropFormlessClocks takes away the form clocks an undo put back (rows) for a druid it gave no form back: the end of a
-// form by unconsciousness, or by its time, is not taken back, and neither is its clock. An undo that gives the form back
-// keeps the row, with the time it had left.
+// form by unconsciousness, or by its time, is not taken back, and neither is its clock, but by the undo of a turn's end.
+// An undo that gives the form back keeps the row, with the time it had left, and no other.
 func (s *Service) dropFormlessClocks(ctx context.Context, c *combatTx, cs []playdb.Combatant, rows []playdb.CombatantState) error {
 	for _, st := range rows {
 		who, ok := combatantByID(cs, st.CombatantID)
@@ -74,10 +74,13 @@ func (s *Service) dropFormlessClocks(ctx context.Context, c *combatTx, cs []play
 		if err != nil {
 			return err
 		}
-		if v.GetWildShape() != nil {
+		if err := dropFormClock(ctx, c.q, who.CharacterID); err != nil { // the one that putting the form back may have started too
+			return err
+		}
+		if v.GetWildShape() == nil {
 			continue
 		}
-		if err := dropFormClock(ctx, c.q, who.CharacterID); err != nil {
+		if err := s.restoreEffects(ctx, c, []playdb.CombatantState{st}); err != nil {
 			return err
 		}
 	}
@@ -240,10 +243,11 @@ func (s *Service) formClockRan(ctx context.Context, c *combatTx, characterID, re
 	if w == nil {
 		return nil
 	}
-	after, err := s.formEnds(ctx, c.q, c.tx, c.session.ID, c.session.CampaignID, characterID, w.GetBeastKey(), reason, 0)
+	after, line, err := s.formEnds(ctx, c.q, c.tx, c.session.ID, c.session.CampaignID, characterID, w.GetBeastKey(), reason, 0)
 	if err != nil {
 		return err
 	}
+	c.keepLine(eventWildShapeEnded, line)
 	c.told = append(c.told, after)
 	if c.hints != nil { // the beast's senses went away (MR-036)
 		s.tellVisionAfter(c.hints, c.session.CampaignID, conv.OrZero(c.session.CurrentMapID))

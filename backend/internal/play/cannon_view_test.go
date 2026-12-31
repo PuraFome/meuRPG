@@ -93,18 +93,20 @@ func TestCannonDefeatIsUndoneWithItsTurnStateAndSeat(t *testing.T) {
 	f.wantSeats(t, "undone", cannonOwner, "Canhão", "Sálvia", "Toren", "Goblin")
 }
 
-// The end of a turn is no action the undo takes back: after it nothing is offered to undo, and the state stays.
-func TestCannonTurnEndIsNotUndone(t *testing.T) {
+// The master takes the end of the owner's turn back: the cannon is commanded again.
+func TestCannonTurnEndIsUndone(t *testing.T) {
 	t.Parallel()
 	f := newCannoneers(t)
 	e := f.fightWithCannon(t)
 	id := f.cannonOf(t, f.master).GetId()
 	f.mustEndTurn(t, f.ana, e)
-	if got := f.log(t, f.master, e).GetUndoableEventId(); got != "" {
-		t.Errorf("undoable event after the turn ended = %q, want none", got)
-	}
-	wantBlockedBy(t, "UndoLastAction after the turn ended", f.undo(t, f.master, e, newKey()), playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOTHING_TO_UNDO)
 	if got := f.turnStateOf(t, id); got != turnIdle {
 		t.Errorf("turn state = %q, want %q", got, turnIdle)
+	}
+	if err := f.undo(t, f.master, e, f.log(t, f.master, e).GetUndoableEventId()); err != nil {
+		t.Fatalf("UndoLastAction(the end) error = %v", err)
+	}
+	if got := f.turnStateOf(t, id); got != turnCommanded {
+		t.Errorf("turn state after the undo = %q, want %q", got, turnCommanded)
 	}
 }

@@ -9,7 +9,7 @@ INSERT INTO spell_zones (
 RETURNING *;
 
 -- name: ListSpellZones :many
--- The zones of a combat, oldest first. A zone that ended with its concentration stays for the undo (ended_at) and is not
+-- The zones of a combat, oldest first. A zone that ended (with its concentration, or out of time) stays for the undo (ended_at) and is not
 -- read here, nor by any other read of the live zones.
 SELECT * FROM spell_zones
 WHERE encounter_id = $1 AND ended_at IS NULL
@@ -30,6 +30,10 @@ UPDATE spell_zones
 SET hit_marks = $2
 WHERE id = $1 AND ended_at IS NULL;
 
+-- name: EndSpellZone :exec
+-- A zone whose time ran out is kept, marked, for the undo.
+UPDATE spell_zones SET ended_at = $2 WHERE id = $1 AND ended_at IS NULL;
+
 -- name: DeleteSpellZone :exec
 DELETE FROM spell_zones WHERE id = $1;
 
@@ -49,12 +53,12 @@ SELECT * FROM changed
 ORDER BY created_at, id;
 
 -- name: RestoreConcentrationZones :many
--- The undo gives back the zones that ended with a concentration, each only if its caster concentrates on its spell again.
+-- The undo gives back the zones that ended: one with a concentration only if its caster concentrates on its spell.
 WITH changed AS (
     UPDATE spell_zones AS z
     SET ended_at = NULL
     WHERE z.encounter_id = sqlc.arg(encounter_id) AND z.id = ANY(sqlc.arg(ids)::UUID[]) AND z.ended_at IS NOT NULL
-        AND EXISTS (SELECT 1 FROM combatants AS cb WHERE cb.id = z.owner_id AND cb.concentration_spell = z.spell_key)
+        AND (NOT z.concentration OR EXISTS (SELECT 1 FROM combatants AS cb WHERE cb.id = z.owner_id AND cb.concentration_spell = z.spell_key))
     RETURNING *
 )
 SELECT * FROM changed

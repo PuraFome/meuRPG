@@ -9,6 +9,8 @@ import type { DamageActions } from './attack-damage-step';
 import { damageShow } from './attack-sheet-view';
 import type { AttackState } from './attack-state';
 import { refuseSecond } from './second-refusal';
+import { goneError } from '../../../../core/combat/gone-errors';
+import { Code, ConnectError } from '@connectrpc/connect';
 
 /**
  * The request of the damage of a hit (`RollDamage`) and what its answer does to the state the damage step reads: the combat goes to the
@@ -57,7 +59,7 @@ export class DamageRolls implements DamageActions {
           data.encounterId,
           p.id,
           die,
-          this.keys.keyFor({ die, choice, second }),
+          this.keys.keyFor({ die, choice, second, redone: this.s.redone() || undefined }),
           choice,
           // Named only when a creature was picked: without one the request is the one it always was.
           ...(second ? ([second] as const) : []),
@@ -73,10 +75,13 @@ export class DamageRolls implements DamageActions {
         this.s.typing.set(false);
         this.s.stage.set('done');
       },
-      (err) =>
-        who
-          ? refuseSecond(this.s, this.host.api, who, err, () => this.host.fail(err))
-          : this.host.fail(err),
+      (err) => {
+        const fail = () =>
+          ConnectError.from(err).code === Code.NotFound
+            ? this.s.error.set(goneError('roll', err))
+            : this.host.fail(err);
+        return who ? refuseSecond(this.s, this.host.api, who, err, fail) : fail();
+      },
     );
   }
 

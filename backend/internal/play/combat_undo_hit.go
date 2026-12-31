@@ -30,6 +30,10 @@ func startsAction(e playdb.ListRecentSessionEventsRow) bool {
 		ev, err := readEvent(e.Payload)
 		return err == nil && ev.Reaction != nil && ev.Reaction.Used && ev.Reaction.Kind == string(reaction.HellishRebukeKind)
 	}
+	if e.Kind == eventLastingSaved { // of these, an effect's: an area's goes back with the action that asked it
+		ev, err := readEvent(e.Payload)
+		return err == nil && ev.Target == "" && len(ev.ClosedWindows) > 0
+	}
 	if e.Kind != eventHitRider {
 		return slices.Contains(undoableKinds, e.Kind)
 	}

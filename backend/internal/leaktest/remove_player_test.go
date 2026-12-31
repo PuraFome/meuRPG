@@ -29,36 +29,36 @@ func TestAHiddenCreatureTheMasterRemovesGivesAPlayerNoLine(t *testing.T) {
 	}
 }
 
-// The earlier lines of a creature of the master that he takes out leave the players' log, as before (#1662, RN-10): only the
-// lines of a player's character keep their name.
-func TestTheEarlierLinesOfACreatureTheMasterRemovesLeaveAPlayersLog(t *testing.T) {
+// The earlier lines of a creature of the master that the players see stay in each log when he takes it out (#1909, RN-10): every
+// reader's lines are the ones of before the removal, and who read none of it reads none.
+func TestTheEarlierLinesOfACreatureTheMasterRemovesStayInEachLog(t *testing.T) {
 	t.Parallel()
 	w := newLateJoinWorld(t, false)
-	var id string
+	var id, label string
 	for _, c := range w.encounterOf(w.ana).GetCombatants() {
 		if c.GetKind() == playv1.CombatantKind_COMBATANT_KIND_NPC {
-			id = c.GetId()
+			id, label = c.GetId(), c.GetLabel()
 		}
 	}
 	must(w.master.combat.SetCombatantConditions(t.Context(), rq(&playv1.SetCombatantConditionsRequest{
 		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), CombatantId: id, IdempotencyKey: newKey(), Conditions: &playv1.ConditionList{Keys: []string{"condition:prone"}},
 	})))
-	names := func() (n int) {
-		for _, l := range w.logOfPerson(w.ana) {
-			if l.GetActorId() == id || l.GetTargetId() == id {
-				n++
-			}
+	readers := map[string]*person{"Ana": w.ana, "Caio": w.caio, "Duda": w.duda, "the master": w.master}
+	before, holds := map[string]string{}, map[string]bool{}
+	for who, p := range readers {
+		before[who] = linesOf(t, w.logOf(p))
+		holds[who] = strings.Contains(before[who], id)
+	}
+	if !holds["Ana"] || !holds["the master"] || holds["Duda"] {
+		t.Fatalf("who reads a line of the creature: %v; want Ana and the master among them, and not Duda", holds)
+	}
+	w.remove(t, id)
+	for who, p := range readers {
+		log := w.logOf(p)
+		if holds[who] {
+			takeOutLeft(t, who, log, label)
 		}
-		return n
-	}
-	if names() == 0 {
-		t.Fatal("Ana reads no line of the creature: the row checks nothing")
-	}
-	must(w.master.combat.RemoveCombatant(t.Context(), rq(&playv1.RemoveCombatantRequest{
-		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), CombatantId: id, IdempotencyKey: newKey(),
-	})))
-	if n := names(); n != 0 {
-		t.Errorf("Ana still reads %d lines of the creature", n)
+		wantSameLines(t, who, before[who], linesOf(t, log))
 	}
 }
 

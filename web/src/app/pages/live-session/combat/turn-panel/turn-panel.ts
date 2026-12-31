@@ -48,6 +48,7 @@ import {
   passNote,
   playsBefore,
 } from '../../../../core/combat/joint-turn';
+import type { TurnLeftLine } from '../../../../core/combat/turn-left';
 import { keepClear } from '../../../../shared/scroll-clearance/scroll-clearance';
 import { mediaQuery } from '../../../../shared/map-view/media-query';
 import { FavorState } from '../../../../core/play/favor-state';
@@ -61,6 +62,7 @@ import { JointPill } from '../joint-turn/joint-pill';
 import { CombatantTags } from '../combatant-tags/combatant-tags';
 import { RageStatus } from '../rage-end/rage-status';
 import { EndTurn } from './end-turn';
+import { TurnLeftSentence } from './turn-left-line';
 import { OwedDamages } from './owed-damages';
 import { type OwnHitPoints, OwnNumbers, type OwnSlots } from './own-numbers';
 import { OrderStrip } from './order-strip';
@@ -106,6 +108,7 @@ import { CuttingWordsRow } from '../cutting-words/cutting-words-row';
     RageStatus,
     ReadiedCard,
     TurnReaction,
+    TurnLeftSentence,
     FavorChip,
     FormChip,
   ],
@@ -119,6 +122,8 @@ export class TurnPanel {
   /** A Cutting Words window of the player's own bard is open (the view works it out once), for the bard's row. */
   readonly cuttingWindow = input(false);
   readonly busy = input(false);
+  /** The master put the turn back to who was before this player (`TurnLeft`). */
+  readonly turnLeft = input<TurnLeftLine | null>(null);
   /** Extra Attack: how many attacks remain after the first spent the action
    * (`TurnEconomy`), and how many the Attack action makes. */
   readonly attacksLeft = input(0);
@@ -318,13 +323,14 @@ export class TurnPanel {
   /** "do Capitão Goblin": who plays right before the player's own turn. */
   protected readonly before = computed(() =>
     // One without initiative is last in the order only until it rolls: nobody plays before it yet.
-    this.own()?.initiative === undefined ? '' : playsBefore(this.encounter()),
+    this.own()?.initiative === undefined || this.turnLeft() ? '' : playsBefore(this.encounter()),
   );
   protected readonly nextLine = computed(() => {
     const banner = this.banner();
     // One without initiative is last in the order and has no turn to be next for.
     const waits = this.own()?.initiative === undefined;
-    if (banner.mine || banner.masterTurn || !banner.next || waits) {
+    // A turn that went back says its own sentence where this one stands.
+    if (banner.mine || banner.masterTurn || !banner.next || waits || this.turnLeft()) {
       return null;
     }
     return banner.nextIsMine

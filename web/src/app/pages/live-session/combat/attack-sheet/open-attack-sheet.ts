@@ -1,4 +1,5 @@
 import { openSheet } from '../../../../shared/sheet/sheet-host';
+import { undoFollow } from '../../../../core/combat/undone-watch';
 import {
   type AttackOpen,
   type CombatSheetsContext,
@@ -43,6 +44,7 @@ export function attackNow(
     diceMode: ctx.diceMode(),
     preference: ctx.preference(),
     state: ctx.state(),
+    undo: undoFollow(ctx),
     master: ctx.isMaster(),
     asReaction: req.asReaction ?? false,
     useExtraAction: req.useExtraAction ?? false,

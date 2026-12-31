@@ -1,3 +1,4 @@
+import { Code, ConnectError } from '@connectrpc/connect';
 import { TestBed } from '@angular/core/testing';
 
 import {
@@ -341,6 +342,18 @@ describe('PendingDamages: "Não aplicar" is not confirmed by a double-click (R4)
     fixture.detectChanges();
     return { fixture, byText, discardDamage };
   }
+
+  it('says the damage is gone, not the combat, when the call finds none', async () => {
+    const { fixture, byText, discardDamage } = await setup();
+    discardDamage.mockRejectedValueOnce(new ConnectError('x', Code.NotFound));
+    await vi.advanceTimersByTimeAsync(CONFIRM_GUARD_MS);
+    byText('Descartar').click();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    const said = (fixture.nativeElement as HTMLElement).textContent;
+    expect(said).toContain('Esse dano não existe mais.');
+    expect(said).not.toContain('A tela foi atualizada');
+  });
 
   it('ignores the second click of a double-click on "Descartar", and works after the guard', async () => {
     const { byText, discardDamage } = await setup();

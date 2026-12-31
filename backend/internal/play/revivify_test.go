@@ -183,14 +183,14 @@ func TestRN03_ReviveKeepsThePlaceInTheOrderAndTheCombatantActsOnItsNextTurn(t *t
 	if !logged {
 		t.Errorf("the combat log has no \"O mestre reviveu Toren\" line")
 	}
+	// Revived mid-fight, the revival is not undone by the master's Desfazer.
+	if err := a.undo(t, a.master, now, newKey()); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("UndoLastAction after a revival = %v, want nothing to undo", err)
+	}
 	// It is his turn again when the order comes round: round 2.
 	e = a.turnOf(t, "Toren")
 	if e.GetRound() != 2 {
 		t.Errorf("Toren acts again in round %d, want 2", e.GetRound())
-	}
-	// Revived mid-fight, the revival is not undone by the master's Desfazer.
-	if err := a.undo(t, a.master, e, newKey()); connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Errorf("UndoLastAction after a revival = %v, want nothing to undo", err)
 	}
 }
 

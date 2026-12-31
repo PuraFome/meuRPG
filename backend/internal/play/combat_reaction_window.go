@@ -15,6 +15,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
@@ -260,6 +261,9 @@ func (s *Service) closeWindow(ctx context.Context, c *combatTx, w playdb.Reactio
 	var why *string
 	if reason != reaction.ReasonNone {
 		why = new(string(reason))
+	}
+	if w.PendingDamageID == nil && (c.ending != nil || status == windowClosed && (w.Kind == string(reaction.Concentration) || windowTriggerOf(w).Phase == combat.PhaseEnd)) {
+		c.leftWindows = append(c.leftWindows, w.ID) // the undo opens it again: a save asked at a turn's end or for a concentration waits again
 	}
 	closed, err := c.q.CloseReactionWindow(ctx, playdb.CloseReactionWindowParams{ID: w.ID, Status: status, ClosedReason: why, Outcome: body, AnsweredAt: &c.now})
 	if errors.Is(err, pgx.ErrNoRows) {

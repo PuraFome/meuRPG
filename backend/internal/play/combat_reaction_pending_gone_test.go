@@ -11,9 +11,6 @@ import (
 const (
 	goblinGoneMaster  = "Reator usou Palavras de Interrupção: d6 (5) subtraído do ataque de Goblin."
 	goblinGonePlayers = goblinPendingPlayers
-	// A removed combatant leaves its lines anonymous.
-	removedMaster  = "Reator usou Palavras de Interrupção: d6 (5) subtraído do ataque."
-	removedPlayers = "Reator usou Palavras de Interrupção: o ataque diminuiu."
 )
 
 // A roll that never settles: its roller is removed, or the combat ends, while the question is open. The hold is forgotten with a
@@ -32,7 +29,7 @@ func TestACutLineOfARollThatWillNeverSettleStopsWaiting(t *testing.T) {
 			})); err != nil {
 				t.Fatalf("RemoveCombatant() error = %v", err)
 			}
-		}, removedMaster, removedPlayers},
+		}, goblinGoneMaster, goblinGonePlayers},
 		"the combat ends": {func(t *testing.T, a *armed, e *playv1.Encounter) {
 			t.Helper()
 			a.endEncounter(t, e)

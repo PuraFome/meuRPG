@@ -82,6 +82,7 @@ const strike = create(AttackOptionSchema, {
 
 interface Mounted {
   phone?: boolean;
+  tablet?: boolean;
   attacks?: AttackOption[];
   attacksLeft?: number;
   /** While it says `true` the options of the turn do not come back. */
@@ -90,7 +91,7 @@ interface Mounted {
 
 async function mount(first: ReturnType<typeof enc>, opts: Mounted = {}) {
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: opts.phone ? query === PHONE_QUERY : /min-width: 1024px/.test(query),
+    matches: opts.phone ? query === PHONE_QUERY : !opts.tablet && /min-width: 1024px/.test(query),
     media: query,
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
@@ -220,8 +221,31 @@ describe('the master acts for a player character', () => {
     await settle(fixture);
     button(el, 'Encerrar o turno de Pensantus')!.click();
     await settle(fixture);
+    button(el, 'Passar a vez')!.click();
+    await settle(fixture);
     expect(turnsEnded).toEqual(['p']);
   });
+
+  it.each([
+    ['laptop', {}, ''],
+    ['tablet', { tablet: true }, ''],
+    ['phone', { phone: true }, '.phone__bar '],
+  ] as const)(
+    'on the %s bar, asks before passing the turn of a character who has not acted',
+    async (_, size, host) => {
+      const { fixture, el, turnsEnded } = await mount(enc('p'), size);
+      button(el, 'Agir por Pensantus')!.click();
+      await settle(fixture);
+      el.querySelector<HTMLButtonElement>(`${host}app-next-turn .next`)!.click();
+      await settle(fixture);
+      const ask = el.querySelector<HTMLElement>(`${host}app-next-turn [role="alertdialog"]`)!;
+      expect(plain(ask?.textContent)).toContain('Passar a vez de Pensantus, que ainda não agiu?');
+      expect(turnsEnded).toEqual([]);
+      button(ask, 'Passar a vez')!.click();
+      await settle(fixture);
+      expect(turnsEnded).toEqual(['p']);
+    },
+  );
 
   it('"Voltar ao mestre" gives the rail back without ending the turn', async () => {
     const { fixture, el, turnsEnded } = await mount(enc('p'));

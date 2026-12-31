@@ -1,8 +1,9 @@
 import { Code, ConnectError } from '@connectrpc/connect';
 
 import { EncounterBlockedReason } from '../../../gen/meurpg/play/v1/combat_pb';
-import { combatErrorMessage, encounterBlocked } from './combat-errors';
+import { encounterBlocked } from './combat-errors';
 import { undoChangedText } from './combat-errors-limits';
+import { goneError } from './gone-errors';
 
 /** What the master reads when the server refuses "Tirar e pedir a soma" or "Tirar": every refusal changes nothing. */
 const REFUSALS: ReadonlyMap<EncounterBlockedReason, string> = new Map([
@@ -42,7 +43,7 @@ export function takeOutErrorMessage(
   if (code === Code.Unavailable || code === Code.Unknown || code === Code.Internal) {
     return GENERIC;
   }
-  return combatErrorMessage(err, 'tirar a parte');
+  return goneError('damage', err, 'tirar a parte');
 }
 
 /** A removal's own sentence for the damage that still names who would leave (#1662); `''` leaves the usual words. */

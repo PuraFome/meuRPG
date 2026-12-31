@@ -9,10 +9,10 @@ import {
   RollModeRequestStatus,
 } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
-import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import { requestLine } from '../../../../core/combat/roll-mode';
 import { ActionKey } from '../../../../core/connect/idempotency';
+import { goneError } from '../../../../core/combat/gone-errors';
 
 /**
  * The master's queue of roll mode requests: a player asked for a mode better
@@ -91,7 +91,7 @@ export class RollModeQueue {
       this.state().apply(encounter);
       this.keys.renew();
     } catch (err) {
-      this.error.set(combatErrorMessage(err, 'responder ao pedido'));
+      this.error.set(goneError('question', err, 'responder ao pedido'));
     } finally {
       this.busy.set(false);
     }

@@ -24,6 +24,8 @@ export class CastDamageRoll {
   readonly canType = input.required<boolean>();
   readonly preferApp = input.required<boolean>();
   readonly busy = input.required<boolean>();
+  /** The master took back the damage alone: the line above the dice says so. */
+  readonly redo = input(false);
   readonly typing = model(false);
 
   readonly app = output<void>();

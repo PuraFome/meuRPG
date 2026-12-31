@@ -377,7 +377,8 @@ func (s *Service) loadEffectSave(ctx context.Context, c *combatTx, x *effectSave
 	if x.cs, err = listCombatants(ctx, c); err != nil {
 		return err
 	}
-	return nil
+	c.leftWindows = append(c.leftWindows, x.w.ID) // the undo of the answer asks it again,
+	return shootCaught(ctx, c, true)              // and takes back what it changes
 }
 
 // answerEffectSave answers the save: a skip, or the roll. It says whether the target

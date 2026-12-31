@@ -443,6 +443,7 @@ describe('the combat log sentences (timeline.md, Rodadas 1 and 2)', () => {
         targetLabel: 'Goblin 2',
         hitPointsDelta: -3,
         hitPointsAfter: 4,
+        hidden: true,
       }),
     );
     expect([adjusted?.actor, adjusted?.text]).toEqual([
@@ -593,7 +594,7 @@ describe('the undo label', () => {
       undoable: true,
       damage: { status: PendingDamageStatus.APPLIED, amount: 5 },
     });
-    expect(undoLabel(e)).toBe('o ataque do Capitão Goblin ao Toren (5 de dano)');
+    expect(undoLabel(e)).toBe('o ataque do Capitão Goblin ao Toren');
     expect(
       undoLabel(
         attack({ actorLabel: 'Goblin 3', targetLabel: 'Brisa', outcome: AttackOutcome.MISS }),

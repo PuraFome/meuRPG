@@ -124,6 +124,14 @@ func (b *logBuilder) registerCut(entry *logEntry) {
 	}
 }
 
+// registerWaits remembers an answer a later event completes: a cut's roll, or the damage of a Rebuke's typed fire.
+func (b *logBuilder) registerWaits(entry *logEntry) {
+	b.registerCut(entry)
+	if entry.ev.Reaction.Owed {
+		b.byPending[entry.ev.Pending] = entry
+	}
+}
+
 // noteCut remembers an event that ends the wait of a group of cuts: the roll's own event, or the drop of the held action.
 func (b *logBuilder) noteCut(id, eventKind string, ev actionEvent) {
 	if ev.CutGroup != "" {

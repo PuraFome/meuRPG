@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf';
+import { Code, ConnectError } from '@connectrpc/connect';
 import { TestBed } from '@angular/core/testing';
 import { timestampFromMs } from '@bufbuild/protobuf/wkt';
 import { vi } from 'vitest';
@@ -43,6 +44,7 @@ function setup(
     /** The age of the offer's window at the read, and how long after it the sheet opens. */
     openMs?: bigint;
     later?: number;
+    gone?: boolean;
   } = {},
 ) {
   const state = new CombatState();
@@ -103,6 +105,9 @@ function setup(
         provide: CombatClient,
         useValue: fakeCombatClient({
           declineOpportunity: async (_c: string, _e: string, id: string) => {
+            if (opts.gone) {
+              throw new ConnectError('x', Code.Aborted);
+            }
             declined.push(id);
             return encounter({ opportunityOffers: [] });
           },
@@ -206,6 +211,15 @@ describe('OpportunitySheet', () => {
     await fixture.whenStable();
     expect(declined).toEqual(['o1']);
     expect(closed[1]).toBeNull();
+  });
+
+  it('says the offer is gone, not the combat, when it was taken back', async () => {
+    const { fixture, el } = setup({ gone: true });
+    el.querySelector<HTMLButtonElement>('.stack .btn')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(plain(el.textContent)).toContain('Essa oferta não existe mais.');
+    expect(plain(el.textContent)).not.toContain('A tela foi atualizada');
   });
 
   it('says so when the master answered first, and only closes', () => {

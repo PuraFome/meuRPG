@@ -15,6 +15,7 @@ import { SecondChoice, secondWords } from '../../../../core/combat/second-creatu
 import { asksLucky } from '../../../../core/held-rolls/held-roll-offer';
 import type { AttackSheetData, LiveAttack } from './attack-sheet-types';
 import { followLegendary } from './legendary-live';
+import type { SheetNotice } from '../sheet-undone';
 
 /** Where the sheet opens: at the held roll's question, at the damage never rolled, at the roll of an opportunity attack
  * (the target is the mover), or at the target. */
@@ -70,6 +71,10 @@ export class AttackState {
   /** The targets, the distances that may be said and the counts, as the fight has them now; once sent, as they were. */
   readonly far: Signal<LiveAttack>;
   readonly typing = signal(false);
+  /** What a player's sheet says in place of the rest (`followServer`). */
+  notice: Signal<SheetNotice | null> = signal(null);
+  /** How many times the master took back the damage alone: each roll again has its own key. */
+  readonly redone = signal(0);
   /** Without a map: the attack put the two beside each other. */
   readonly nowBeside = signal(false);
   readonly busy = signal(false);

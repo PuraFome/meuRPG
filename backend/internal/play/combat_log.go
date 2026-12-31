@@ -234,7 +234,7 @@ func (s *Service) ListCombatLog(
 	if v.master {
 		if last, ok := lastAction(snap.recent, snap.enc.ID); ok {
 			lastID = last.ID
-			res.UndoableEventId = last.ID
+			res.UndoableEventId, res.UndoStep = last.ID, undoStepOf(last, entries)
 			// An event with no line of its own, as a question let pass, is offered on the newest one.
 			if n := len(entries); n > 0 && !slices.ContainsFunc(entries, func(e *logEntry) bool { return e.undoes(last.ID) }) {
 				entries[n-1].undoIDs = append(entries[n-1].undoIDs, last.ID)
@@ -656,7 +656,7 @@ var logHandlers = map[string]logHandler{
 	eventFeatureUsed:             featureUsedLine,
 	eventCombatantHiddenSet:      (*logBuilder).hiddenSet,
 	eventActionTaken:             (*logBuilder).actionTaken,
-	eventHitPointsAdjusted:       masterLine(playv1.CombatLogKind_COMBAT_LOG_KIND_HIT_POINTS_ADJUSTED),
+	eventHitPointsAdjusted:       hitPointsLine,
 	eventDeathSaveRolled:         plainLine(playv1.CombatLogKind_COMBAT_LOG_KIND_DEATH_SAVE),
 	eventDeathConfirmed:          plainLine(playv1.CombatLogKind_COMBAT_LOG_KIND_DEATH_CONFIRMED),
 	eventCharacterRevived:        plainLine(playv1.CombatLogKind_COMBAT_LOG_KIND_CHARACTER_REVIVED),
@@ -1107,7 +1107,7 @@ func (b *logBuilder) reactionAnswered(e playdb.ListEncounterEventsRow, entry *lo
 		return false
 	}
 	entry.kind = playv1.CombatLogKind_COMBAT_LOG_KIND_REACTION_WINDOW
-	b.registerCut(entry)
+	b.registerWaits(entry)
 	return true
 }
 
@@ -1402,7 +1402,7 @@ var logFillers = map[playv1.CombatLogKind]logFiller{
 	playv1.CombatLogKind_COMBAT_LOG_KIND_HIT_RIDER:               (*logEntry).fillHitRider,
 	playv1.CombatLogKind_COMBAT_LOG_KIND_DOOR_OPENED:             (*logEntry).fillDoor,
 	playv1.CombatLogKind_COMBAT_LOG_KIND_REVEAL_CHANGED:          (*logEntry).fillReveal,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_HIT_POINTS_ADJUSTED:     (*logEntry).fillHitPoints,
+	playv1.CombatLogKind_COMBAT_LOG_KIND_HIT_POINTS_ADJUSTED:     (*logEntry).fillSheetPoints,
 	playv1.CombatLogKind_COMBAT_LOG_KIND_ATTACK:                  (*logEntry).fillAttack,
 	playv1.CombatLogKind_COMBAT_LOG_KIND_ACTION:                  (*logEntry).fillAction,
 	playv1.CombatLogKind_COMBAT_LOG_KIND_ROLL_MODE_ANSWERED:      (*logEntry).fillAnswer,

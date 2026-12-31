@@ -13,7 +13,7 @@ import {
   type ConcentrationAnswer,
   type ReactionAnswer,
 } from '../../../../core/combat/combat-client-types';
-import { combatErrorMessage, encounterBlocked } from '../../../../core/combat/combat-errors';
+import { encounterBlocked } from '../../../../core/combat/combat-errors';
 import { latestWindow, passesAlone } from '../../../../core/combat/wait-age';
 import type { SlotAfter } from '../../../../core/combat/reactions';
 import { ActionKey } from '../../../../core/connect/idempotency';
@@ -36,6 +36,7 @@ import { RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { inject } from '@angular/core';
 import { answerWarned } from '../answer-warned';
+import { goneError } from '../../../../core/combat/gone-errors';
 
 /** The three steps of the sheet: the question, the die, the answer. */
 export type Step = 'ask' | 'roll' | 'result';
@@ -315,7 +316,7 @@ export class ReactionFlow {
       this.goRoll();
       return;
     }
-    this.error.set(combatErrorMessage(err, what));
+    this.error.set(goneError('question', err, what));
     if (blocked?.reason === EncounterBlockedReason.NOT_YOUR_TURN_TO_ANSWER) {
       try {
         const fresh = await this.host.api.turn.get(this.host.data.campaignId);
@@ -367,7 +368,7 @@ export class ReactionFlow {
         this.host.close();
       },
       (err) => {
-        this.error.set(combatErrorMessage(err, 'guardar a flecha'));
+        this.error.set(goneError('question', err, 'guardar a flecha'));
       },
     );
   }

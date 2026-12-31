@@ -178,3 +178,13 @@
     font-size: var(--mr-font-18);
   }
 }
+
+/* Put aside once the master took back the cast: the notice and its one button stand in their place. */
+.cast__rest {
+  display: contents;
+}
+
+.cast__rest[hidden],
+.cast__gone {
+  display: none !important;
+}

@@ -212,6 +212,8 @@ async function scanCastingScreens(browser: Browser, colorScheme: 'light' | 'dark
     const save = p.getByRole('alertdialog', { name: 'Concentração em risco: teste de resistência de Constituição contra CD 10' });
     await expect(save).toBeVisible();
     await expectScreenPasses(p, `Concentração em risco, o aviso ${where}`);
+    // The applied damage leaves the card when the options come again.
+    await expect(waiting).toHaveCount(1);
     await expect(waiting).toBeDisabled();
     await expect(waiting).toHaveAccessibleDescription(/\S/);
     await expectScreenPasses(m, `Concentração em risco, o cartão do mestre com um dano que espera ${where}`);

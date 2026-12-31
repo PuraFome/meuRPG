@@ -430,8 +430,9 @@ func TestCloudkillsDriftIsNotUndoneByItself(t *testing.T) {
 	if got := c.oneZone(t, c.master, cloudkillKey).GetOrigin().GetCol(); got != 18 {
 		t.Fatalf("the cloud stands at column %d, want 18: it drifted", got)
 	}
-	if id := c.log(t, c.master, c.get(t, c.master)).GetUndoableEventId(); id != "" {
-		t.Errorf("the log offers the undo of %s after the drift, want none", id)
+	c.undoLast(t) // the end of the turn, which the drift came with
+	if got := c.oneZone(t, c.master, cloudkillKey).GetOrigin().GetCol(); got != 16 {
+		t.Errorf("after the undo the cloud stands at column %d, want 16", got)
 	}
 }
 

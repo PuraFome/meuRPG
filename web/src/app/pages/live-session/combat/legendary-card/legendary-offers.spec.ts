@@ -229,6 +229,16 @@ describe("the master's legendary cards", () => {
       expect(button(el, 'Tentar de novo')).toBeUndefined();
     });
 
+    it('speaks of the combat, and of no question, when the action is not found', async () => {
+      const { el, fixture } = setup();
+      api.spendLegendaryAction.mockRejectedValueOnce(new ConnectError('no', Code.NotFound));
+      button(el, 'Usar').click();
+      await settle(fixture);
+      expect(plain(el.querySelector('[data-testid="legendary-error"]'))).toContain(
+        'Esse combate não existe mais',
+      );
+    });
+
     it('turns every row off while an answer is in the air', async () => {
       const { el, fixture } = setup();
       let release: (e: unknown) => void = () => undefined;

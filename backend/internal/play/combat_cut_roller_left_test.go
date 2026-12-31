@@ -93,7 +93,7 @@ func TestACreatureThatLeavesEndsTheCutLinesOfItsRoll(t *testing.T) {
 	for _, road := range []struct {
 		name  string
 		leave func(t *testing.T, fc *forgottenCut, wolf string)
-		// kept says the combatant stays, hidden, so the log still knows the wolf's name.
+		// kept says the log still knows the wolf's name: the combatant stays, hidden, or the removal's event keeps it.
 		kept bool
 		// drops are the held_roll_dropped events that end the wait.
 		drops int
@@ -101,11 +101,11 @@ func TestACreatureThatLeavesEndsTheCutLinesOfItsRoll(t *testing.T) {
 		{"its owner sends it away", func(t *testing.T, fc *forgottenCut, wolf string) {
 			t.Helper()
 			fc.a.dismissCreatureAs(t, fc.a.bia, wolf)
-		}, false, 1},
+		}, true, 1},
 		{"the master removes it from the combat", func(t *testing.T, fc *forgottenCut, _ string) {
 			t.Helper()
 			fc.a.removeFromCombat(t, fc.e, "Lobo atroz 1")
-		}, false, 1},
+		}, true, 1},
 		{"the summoner's concentration ends", func(t *testing.T, fc *forgottenCut, _ string) {
 			t.Helper()
 			dismissWolves(t, fc.a, fc.e)

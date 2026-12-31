@@ -12,10 +12,7 @@ import (
 )
 
 // A bard who cut a roll and leaves the combat before the roll is written changes nothing about the die: it stays off the roll, the
-// line is completed with it under "Alguém", and a second bard answers as before (RN-31; SRD 5.1, "Cutting Words").
-
-// goneBard is the name a line reads once its bard's combatant is gone.
-const goneBard = "Alguém"
+// line is completed with it under the name the bard had, and a second bard answers as before (RN-31; SRD 5.1, "Cutting Words").
 
 // askingBard is an enemy lore bard who is asked about damage rolls and checks too.
 func askingBard(t *testing.T, a *armed, name string) *charactersv1.Character {
@@ -148,7 +145,7 @@ func firstBardCutsAndLeaves(t *testing.T, tb *twoBards, r pipoRoll) bardCut {
 	r.roll(t, tb)
 	bard := tb.cut(t, tb.a.master, typedAnswer(r.dice[0]))
 	tb.a.removeFromCombat(t, tb.e, bard)
-	return bardCut{bard: goneBard, die: r.dice[0]}
+	return bardCut{bard: bard, die: r.dice[0]}
 }
 
 func TestTheDieOfABardWhoLeftStaysOffWhenTheSecondBardAnswers(t *testing.T) {
@@ -197,12 +194,12 @@ func TestTheDieOfABardWhoLeftBeforeTheRollersAnswerStaysOff(t *testing.T) {
 				tb.a.removeFromCombat(t, tb.e, bard)
 			} else {
 				tb.a.removeFromCombat(t, tb.e, bard)
-				tb.wantWaiting(t, bardCut{bard: goneBard, die: 5})
+				tb.wantWaiting(t, bardCut{bard: bard, die: 5})
 				tb.cut(t, tb.a.master, passAnswer)
 			}
-			tb.wantWaiting(t, bardCut{bard: goneBard, die: 5})
+			tb.wantWaiting(t, bardCut{bard: bard, die: 5})
 			keepDie(t, tb)
-			pipoAttackRoll.check(t, tb, []bardCut{{bard: goneBard, die: 5}})
+			pipoAttackRoll.check(t, tb, []bardCut{{bard: bard, die: 5}})
 		})
 	}
 }
@@ -234,8 +231,8 @@ func TestTheDieOfABardWhoLeftStaysOffTheCheckThatAsksItsRoller(t *testing.T) {
 				t.Errorf("the check's total = %d, want %d: the bard's die is off it", roll.GetTotal(), total)
 			}
 			cc.c.wantLines(t, cc.c.e, cc.others,
-				fmt.Sprintf("%s%sd6 (%d) subtraído do teste de Pipo: %d → %d.", goneBard, cutWords, cutDie, total+cutDie, total),
-				goneBard+cutWords+"o teste de Pipo diminuiu.")
+				fmt.Sprintf("%s%sd6 (%d) subtraído do teste de Pipo: %d → %d.", w.GetReactorLabel(), cutWords, cutDie, total+cutDie, total),
+				w.GetReactorLabel()+cutWords+"o teste de Pipo diminuiu.")
 		})
 	}
 }

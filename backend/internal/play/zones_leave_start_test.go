@@ -419,19 +419,19 @@ func TestWebStartSaveClosedWithNoResultCountsForNothing(t *testing.T) {
 	})
 }
 
-// The answer of the save is not undone, so the catch stays; an undo that brings the creature back to the web, or
+// The undo of the answer brings back the catch and the count; an undo that brings the creature back to the web, or
 // opens the question again, leaves the count as the rule says.
 func TestWebStartSaveAndTheUndo(t *testing.T) {
 	t.Parallel()
-	t.Run("the answer is not undone", func(t *testing.T) {
+	t.Run("the undo of the answer asks again", func(t *testing.T) {
 		t.Parallel()
-		c := goblinStart(t)
-		c.answerStart(t, c.master, effectSaveFace(20))
-		if got := c.log(t, c.master, c.get(t, c.master)).GetUndoableEventId(); got != "" {
-			t.Errorf("the undoable event = %q, want none", got)
+		for _, face := range []int32{20, 1} { // the save made, which ends the catch, and failed
+			c := goblinStart(t)
+			newUndoWatch(t, c.armed).run(t, "the answer", nil, func() { c.answerStart(t, c.master, effectSaveFace(face)) })
+			c.answerStart(t, c.master, effectSaveFace(20))
+			c.goblinOutAndIn(t)
+			c.wantNotCaught(t, "Goblin")
 		}
-		c.goblinOutAndIn(t)
-		c.wantNotCaught(t, "Goblin")
 	})
 	t.Run("the undo of the move out after it", func(t *testing.T) {
 		t.Parallel()

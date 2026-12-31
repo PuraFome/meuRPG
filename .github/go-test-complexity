@@ -1153,7 +1153,7 @@ internal/play	play	TestWatchStampsReadyHeartbeatAndEventsWithTheHintNumber	16	19
 internal/play	play	TestWatchTableScreenPresenceReachesTheMastersStreamAlone	24	23
 internal/play	play	TestWhoMayNotAnswerIsRefusedBeforeTheStateIsSaid	12	19
 internal/play	play	TestWholenessOfBodyHealsThreeTimesTheMonkLevel	14	23
-internal/play	play	TestWildShapeClockInACombatExpires	16	17
+internal/play	play	TestWildShapeClockInACombatExpires	15	16
 internal/play	play	TestWildShapeReadOutsideASession	18	16
 internal/play	play	TestWildShapeTimeLeftIsRead	24	35
 internal/play	play	attackRig	7	16

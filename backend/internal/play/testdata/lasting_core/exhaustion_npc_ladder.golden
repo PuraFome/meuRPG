@@ -29,9 +29,9 @@ lower by 6 -> level 0 max 7, current turn "<Toren>"
 Goblin hp 0/7 base - temp 0 defeated=true exh=0 fails=0 conds=[] derived=[] ac+0 speed 100% +0ft noAction=false noReaction=false noMove=false mage=- conc=- turn=idle
 
 events:
-turn_ended {"discarded":0,"from":"<Toren>","round":1,"to":"<Pensantus>"}
-turn_ended {"discarded":0,"from":"<Pensantus>","round":1,"to":"<Brisa>"}
-turn_ended {"discarded":0,"from":"<Brisa>","round":1,"to":"<Goblin>"}
+turn_ended {"combatant_id":"<Toren>","round":1,"turn":true}
+turn_ended {"combatant_id":"<Pensantus>","round":1,"turn":true}
+turn_ended {"combatant_id":"<Brisa>","round":1,"turn":true}
 exhaustion_changed {"combatant_id":"<Goblin>","lasting":{"change":"exhaustion","key":"condition:exhaustion","level":1,"owner_only":true,"targets":["<Goblin>"]},"round":1}
 exhaustion_changed {"combatant_id":"<Goblin>","lasting":{"before":1,"change":"exhaustion","key":"condition:exhaustion","level":2,"owner_only":true,"targets":["<Goblin>"]},"round":1}
 exhaustion_changed {"combatant_id":"<Goblin>","lasting":{"before":2,"change":"exhaustion","key":"condition:exhaustion","level":3,"owner_only":true,"targets":["<Goblin>"]},"round":1}

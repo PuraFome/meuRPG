@@ -136,9 +136,10 @@ func writeCutEnd(ctx context.Context, env gateEnv, sessionID string, encounterID
 	if err != nil {
 		return false, fmt.Errorf("next event number: %w", err)
 	}
-	_, err = insertSessionEvent(ctx, env.q, playdb.InsertSessionEventParams{
+	row, err := insertSessionEvent(ctx, env.q, playdb.InsertSessionEventParams{
 		GameSessionID: sessionID, Seq: seq, Kind: eventHeldRollDropped, Payload: body, CreatedAt: env.now, EncounterID: encounterID,
 	})
+	env.c.keepLine(eventHeldRollDropped, row.ID)
 	return true, err
 }
 
@@ -260,6 +261,9 @@ func (s *Service) pruneQuestions(ctx context.Context, c *combatTx) error {
 			return x.ID == deref(h.CombatantID) && conv.OrZero(x.UserID) != h.UserID
 		})
 		if waits, _ := heldmsg.Waits(h.Kind, h.Request, deref(h.CombatantID), scene); !waits {
+			if err := c.keepQuestion(ctx, h.ID); err != nil {
+				return err
+			}
 			if err := forgetHold(ctx, combatGate(c), h.ID); err != nil {
 				return err
 			}

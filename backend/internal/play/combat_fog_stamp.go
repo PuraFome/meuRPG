@@ -104,12 +104,22 @@ func (c *combatTx) stampChannel(ev actionEvent, cs []playdb.Combatant) actionEve
 
 // stampLine is stamp for the event being written: the line of an event is stamped with who could see it, except one that takes
 // back an earlier action, which keeps the audience of the line it takes back (an undo, and the take-out of a group part, which
-// takes the damage back as an undo does), so the two follow one rule.
+// takes the damage back as an undo does), so the two follow one rule. The end of a turn is not stamped: every player reads the
+// turn pass, so it counts in everybody's revision, and its undo, which copies its audience, does too. A Secret end stays out of
+// the players' log.
 func (c *combatTx) stampLine(ctx context.Context, kind string, ev actionEvent) (actionEvent, error) {
-	if kind == eventActionUndone || (kind == eventDamagePartRemoved && ev.AwaitsSum != "") {
+	if kind == eventActionUndone || kind == eventTurnEnded || (kind == eventDamagePartRemoved && ev.AwaitsSum != "") {
 		return ev, nil
 	}
 	return c.stamp(ctx, kind, ev)
+}
+
+// keepAudience keeps the event for who hears of the change's lines. The end of a turn is no line of the log: it widens the audience
+// of no line written beside it.
+func (c *combatTx) keepAudience(kind string, ev actionEvent) {
+	if kind != eventTurnEnded {
+		c.lines = append(c.lines, ev)
+	}
 }
 
 // npcSquaresOf lists, for each NPC in the event, the squares where it could have

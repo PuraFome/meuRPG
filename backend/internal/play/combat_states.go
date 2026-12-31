@@ -117,6 +117,10 @@ func (s *Service) endRage(ctx context.Context, c *combatTx, who playdb.Combatant
 	if len(rows) == 0 {
 		return nil
 	}
+	// The undo of what ended it brings it back; not a Frenzy, whose exhaustion stays, unless the end of a turn ended it.
+	if ended := combatantStates(rows); c.ending != nil || !slices.ContainsFunc(ended, frenzied) {
+		c.endedEffects = append(c.endedEffects, ended...)
+	}
 	if err := c.q.SetCombatantRageFlags(ctx, playdb.SetCombatantRageFlagsParams{ID: who.ID}); err != nil {
 		return fmt.Errorf("clear the rage flags: %w", err)
 	}
@@ -194,6 +198,9 @@ func (s *Service) endStatesAtStart(ctx context.Context, c *combatTx, ids []strin
 func (s *Service) afterStatesEnded(ctx context.Context, c *combatTx, rows []playdb.CombatantState, reason string) error {
 	if len(rows) == 0 {
 		return nil
+	}
+	if c.ending != nil {
+		c.endedEffects = append(c.endedEffects, rows...)
 	}
 	cs, err := listCombatants(ctx, c)
 	if err != nil {

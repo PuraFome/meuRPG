@@ -453,6 +453,9 @@ type CombatServiceClient interface {
 	// changes nothing and fails with `aborted`, so one tap never ends two parts
 	// or two turns.
 	//
+	// The master takes an end back with UndoLastAction, a player's own too, until
+	// somebody acts.
+	//
 	// Nobody may be acting: the members who acted left the fight (the master
 	// removed the last one who could act, or its character was deleted), and
 	// `current_combatant_id` is empty while the combat is ACTIVE. Then only the
@@ -909,9 +912,10 @@ type CombatServiceClient interface {
 	// A player's character comes with its hit points, effects, form, concentration
 	// and creatures, and without an initiative. In an ACTIVE combat no turn is
 	// given to it until SubmitInitiative, the log gets a COMBATANT_JOINED line, and
-	// UndoLastAction takes back the roll, then the entry; it closes at the end of a
-	// turn, as for every action. Both are offered on that line (`undoable`). When
-	// nobody who can act holds the turn, the roll starts one and is not undone.
+	// UndoLastAction takes back the roll, then the entry; after the end of a turn it
+	// reaches them only by taking that end back first, as for every action. Both are
+	// offered on that line (`undoable`).
+	// When nobody who can act holds the turn, the roll starts one and is not undone.
 	//
 	// Errors:
 	//   - `not_found`: a participant is not a living character of the campaign.
@@ -961,9 +965,10 @@ type CombatServiceClient interface {
 	// it stands on the ground, its grapples end and its open questions close, an Inspiration spent on one returning.
 	// An effect on it under a concentration whose caster fell or keeps no effects ends. What it put on the others stays on
 	// them with its time, held by its concentration too while that goes on; what lasts until a turn of its own ends, and
-	// its areas end and let go of whoever they hold. Its earlier lines of the log keep its name.
+	// its areas end and let go of whoever they hold.
 	// It comes back with AddCombatants. In an ACTIVE combat every removal writes a line of the log
-	// (COMBAT_LOG_KIND_COMBATANT_LEFT), and cannot be undone, nor can what came before it.
+	// (COMBAT_LOG_KIND_COMBATANT_LEFT), and cannot be undone, nor can what came before it. The lines written before read
+	// the same to each reader: whoever left keeps the name, and a creature hidden then stays unnamed to the players.
 	//
 	// Errors:
 	//   - `not_found`: the combatant is not in this combat.
@@ -1242,20 +1247,30 @@ type CombatServiceClient interface {
 	//     the action costs), NO_USES (the resource is spent; recharge says when it
 	//     comes back), WRONG_DICE_MODE and COMBATANT_DOWN.
 	TakeAction(context.Context, *connect.Request[v1.TakeActionRequest]) (*connect.Response[v1.TakeActionResponse], error)
-	// AdjustCombatantHitPoints is the master's hand on an NPC's hit points:
-	// "Dano/Cura" (MR-012). One of damage (temporary hit points first), heal
-	// (up to the maximum) or hit_points (an exact value), and, apart or
-	// together, new temporary hit points. A defeated NPC healed above 0 comes
-	// back into the turn order; one that reaches 0 is defeated. A player's
-	// character keeps AdjustCharacterVitals (RN-02).
+	// AdjustCombatantHitPoints is the master's hand on a combatant's hit points:
+	// "Dano/Cura" and "Valor exato" (MR-012). One of damage (temporary hit points
+	// first), heal (up to the maximum) or hit_points (an exact value), and, apart
+	// or together, new temporary hit points. A defeated NPC healed above 0 comes
+	// back into the turn order; one that reaches 0 is defeated.
+	//
+	// A player's character has its numbers in its vitals (RN-02):
+	//   - damage from above 0 goes the road of an applied damage, the amount as
+	//     typed (no resistance, no attacker): temporary hit points, the beast's
+	//     hit points in a beast form with what carries over, Relentless Endurance,
+	//     massive damage, the fall, the effects that end on damage and the
+	//     concentration save it owes (a reaction window, none in a combat in
+	//     setup). At 0 it changes nothing: no failed death save, no death.
+	//   - heal wakes it from 0 and clears its death saves.
+	//   - hit_points is the current hit points, the beast's in a beast form. To 0
+	//     it falls like any drop; from 0 it wakes. The temporary ones stay.
+	//   - the dead keep their numbers.
 	//
 	// Errors:
 	//   - `not_found`: the combat or the combatant is not in this combat.
 	//   - `permission_denied`: the caller is a player.
 	//   - `invalid_argument`: nothing to change, more than one of damage, heal
-	//     and hit_points, a value out of range (damage and heal 0 to 9,999,
-	//     hit_points 0 to the maximum, temporary 0 to 999), or the combatant
-	//     is a player's character.
+	//     and hit_points, or a value out of range (damage and heal 0 to 9,999,
+	//     hit_points 0 to the maximum, temporary 0 to 999).
 	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
 	AdjustCombatantHitPoints(context.Context, *connect.Request[v1.AdjustCombatantHitPointsRequest]) (*connect.Response[v1.AdjustCombatantHitPointsResponse], error)
 	// UndoLastAction takes back the last action, one step ("Desfazer"): an
@@ -1268,8 +1283,8 @@ type CombatServiceClient interface {
 	// use of a consumable in a running combat, or the entry of a player's
 	// character into a running fight and the initiative rolled there. A used
 	// Hellish Rebuke whose saving throw is the master's takes two steps: the save,
-	// then the cast. After a used Counterspell or Cutting Words nothing older is
-	// taken back. It restores the hit points, the vitals (spell slots, class resources,
+	// then the cast; a fire that was typed is one more, before them. After a used
+	// Counterspell or Cutting Words nothing older is taken back. It restores the hit points, the vitals (spell slots, class resources,
 	// hit points), the economy, the Escudo bonus, the concentration, the death
 	// save counts, the defeated flag and the pending damage exactly as they
 	// were, and writes a compensating event: the history keeps both. The undone
@@ -1282,11 +1297,21 @@ type CombatServiceClient interface {
 	// sees as the last action (ListCombatLog.undoable_event_id): if another is
 	// the last now, the call changes nothing and fails with `aborted`, so two
 	// masters never undo two things. Only the very last change of the session
-	// can be undone: a later event that is no action (a turn passing) leaves nothing
-	// to undo (NOTHING_TO_UNDO).
+	// can be undone: a later event that is no action leaves nothing to undo
+	// (NOTHING_TO_UNDO).
+	//
+	// The end of a turn or of a part of a joint turn (EndTurn) is an action too: its
+	// undo gives back all that the end and the start of the next turn changed in the
+	// combat. A damage the end dropped stays dropped, and is the next undo, which
+	// asks again the question that waited on it. An answered question that has an
+	// undo of its own goes back first. A change that passes the turn is undone with
+	// the turn; one that has no undo of its own leaves nothing to undo, also when it
+	// passes the turn.
 	// A cover marked, a creature hidden or shown by the master and a correction
-	// of a character's vitals do not: the undo passes over them. The undo of a
-	// move gives back the cover of the square it goes back to.
+	// of a character's vitals (AdjustCharacterVitals) that passes no turn do not
+	// close it: the undo passes over them. A correction of the vitals that passes the
+	// turn closes it, as any change with no undo of its own. The undo of a move gives
+	// back the cover of the square it goes back to.
 	//
 	// An undo writes back the hit points, temporary hit points, Wild Shape pool and defeat the
 	// action changed only if each of them still holds what the action left. If something
@@ -1845,7 +1870,8 @@ type CombatServiceClient interface {
 	// AskConcentrationSave asks the Constitution saving throw of a combatant that concentrates on a
 	// spell, for damage the master took from it by hand (AdjustCombatantHitPoints,
 	// PlayService.AdjustCharacterVitals) or for a trap's damage that waited from before the combat
-	// (ApplyTrapDamage), which ask none by themselves. The master only. For a player's
+	// (ApplyTrapDamage), which ask none by themselves, except a damage of AdjustCombatantHitPoints to a
+	// player's character, which opens its own window. The master only. For a player's
 	// character it opens the window a damage opens, which its owner answers
 	// (ResolveConcentrationSave). For an NPC or a creature the app rolls it at once and answers the
 	// die, except for an NPC with a use of Legendary Resistance left, whose window stays open for the
@@ -1885,7 +1911,7 @@ type CombatServiceClient interface {
 	// hit points does not count, nor does damage nobody applied (discarded, or
 	// a player's character's still waiting for the master), nor an action the
 	// master undid. A defeated NPC's last hit counts as a final blow for who
-	// landed it; the master's own hand on an NPC's hit points (AdjustCombatantHitPoints)
+	// landed it; the master's own hand on a combatant's hit points (AdjustCombatantHitPoints)
 	// counts for nobody.
 	//
 	// What each one gets (RN-20): no NPC is ever named, and damage to an NPC the
@@ -3139,6 +3165,9 @@ type CombatServiceHandler interface {
 	// changes nothing and fails with `aborted`, so one tap never ends two parts
 	// or two turns.
 	//
+	// The master takes an end back with UndoLastAction, a player's own too, until
+	// somebody acts.
+	//
 	// Nobody may be acting: the members who acted left the fight (the master
 	// removed the last one who could act, or its character was deleted), and
 	// `current_combatant_id` is empty while the combat is ACTIVE. Then only the
@@ -3595,9 +3624,10 @@ type CombatServiceHandler interface {
 	// A player's character comes with its hit points, effects, form, concentration
 	// and creatures, and without an initiative. In an ACTIVE combat no turn is
 	// given to it until SubmitInitiative, the log gets a COMBATANT_JOINED line, and
-	// UndoLastAction takes back the roll, then the entry; it closes at the end of a
-	// turn, as for every action. Both are offered on that line (`undoable`). When
-	// nobody who can act holds the turn, the roll starts one and is not undone.
+	// UndoLastAction takes back the roll, then the entry; after the end of a turn it
+	// reaches them only by taking that end back first, as for every action. Both are
+	// offered on that line (`undoable`).
+	// When nobody who can act holds the turn, the roll starts one and is not undone.
 	//
 	// Errors:
 	//   - `not_found`: a participant is not a living character of the campaign.
@@ -3647,9 +3677,10 @@ type CombatServiceHandler interface {
 	// it stands on the ground, its grapples end and its open questions close, an Inspiration spent on one returning.
 	// An effect on it under a concentration whose caster fell or keeps no effects ends. What it put on the others stays on
 	// them with its time, held by its concentration too while that goes on; what lasts until a turn of its own ends, and
-	// its areas end and let go of whoever they hold. Its earlier lines of the log keep its name.
+	// its areas end and let go of whoever they hold.
 	// It comes back with AddCombatants. In an ACTIVE combat every removal writes a line of the log
-	// (COMBAT_LOG_KIND_COMBATANT_LEFT), and cannot be undone, nor can what came before it.
+	// (COMBAT_LOG_KIND_COMBATANT_LEFT), and cannot be undone, nor can what came before it. The lines written before read
+	// the same to each reader: whoever left keeps the name, and a creature hidden then stays unnamed to the players.
 	//
 	// Errors:
 	//   - `not_found`: the combatant is not in this combat.
@@ -3928,20 +3959,30 @@ type CombatServiceHandler interface {
 	//     the action costs), NO_USES (the resource is spent; recharge says when it
 	//     comes back), WRONG_DICE_MODE and COMBATANT_DOWN.
 	TakeAction(context.Context, *connect.Request[v1.TakeActionRequest]) (*connect.Response[v1.TakeActionResponse], error)
-	// AdjustCombatantHitPoints is the master's hand on an NPC's hit points:
-	// "Dano/Cura" (MR-012). One of damage (temporary hit points first), heal
-	// (up to the maximum) or hit_points (an exact value), and, apart or
-	// together, new temporary hit points. A defeated NPC healed above 0 comes
-	// back into the turn order; one that reaches 0 is defeated. A player's
-	// character keeps AdjustCharacterVitals (RN-02).
+	// AdjustCombatantHitPoints is the master's hand on a combatant's hit points:
+	// "Dano/Cura" and "Valor exato" (MR-012). One of damage (temporary hit points
+	// first), heal (up to the maximum) or hit_points (an exact value), and, apart
+	// or together, new temporary hit points. A defeated NPC healed above 0 comes
+	// back into the turn order; one that reaches 0 is defeated.
+	//
+	// A player's character has its numbers in its vitals (RN-02):
+	//   - damage from above 0 goes the road of an applied damage, the amount as
+	//     typed (no resistance, no attacker): temporary hit points, the beast's
+	//     hit points in a beast form with what carries over, Relentless Endurance,
+	//     massive damage, the fall, the effects that end on damage and the
+	//     concentration save it owes (a reaction window, none in a combat in
+	//     setup). At 0 it changes nothing: no failed death save, no death.
+	//   - heal wakes it from 0 and clears its death saves.
+	//   - hit_points is the current hit points, the beast's in a beast form. To 0
+	//     it falls like any drop; from 0 it wakes. The temporary ones stay.
+	//   - the dead keep their numbers.
 	//
 	// Errors:
 	//   - `not_found`: the combat or the combatant is not in this combat.
 	//   - `permission_denied`: the caller is a player.
 	//   - `invalid_argument`: nothing to change, more than one of damage, heal
-	//     and hit_points, a value out of range (damage and heal 0 to 9,999,
-	//     hit_points 0 to the maximum, temporary 0 to 999), or the combatant
-	//     is a player's character.
+	//     and hit_points, or a value out of range (damage and heal 0 to 9,999,
+	//     hit_points 0 to the maximum, temporary 0 to 999).
 	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
 	AdjustCombatantHitPoints(context.Context, *connect.Request[v1.AdjustCombatantHitPointsRequest]) (*connect.Response[v1.AdjustCombatantHitPointsResponse], error)
 	// UndoLastAction takes back the last action, one step ("Desfazer"): an
@@ -3954,8 +3995,8 @@ type CombatServiceHandler interface {
 	// use of a consumable in a running combat, or the entry of a player's
 	// character into a running fight and the initiative rolled there. A used
 	// Hellish Rebuke whose saving throw is the master's takes two steps: the save,
-	// then the cast. After a used Counterspell or Cutting Words nothing older is
-	// taken back. It restores the hit points, the vitals (spell slots, class resources,
+	// then the cast; a fire that was typed is one more, before them. After a used
+	// Counterspell or Cutting Words nothing older is taken back. It restores the hit points, the vitals (spell slots, class resources,
 	// hit points), the economy, the Escudo bonus, the concentration, the death
 	// save counts, the defeated flag and the pending damage exactly as they
 	// were, and writes a compensating event: the history keeps both. The undone
@@ -3968,11 +4009,21 @@ type CombatServiceHandler interface {
 	// sees as the last action (ListCombatLog.undoable_event_id): if another is
 	// the last now, the call changes nothing and fails with `aborted`, so two
 	// masters never undo two things. Only the very last change of the session
-	// can be undone: a later event that is no action (a turn passing) leaves nothing
-	// to undo (NOTHING_TO_UNDO).
+	// can be undone: a later event that is no action leaves nothing to undo
+	// (NOTHING_TO_UNDO).
+	//
+	// The end of a turn or of a part of a joint turn (EndTurn) is an action too: its
+	// undo gives back all that the end and the start of the next turn changed in the
+	// combat. A damage the end dropped stays dropped, and is the next undo, which
+	// asks again the question that waited on it. An answered question that has an
+	// undo of its own goes back first. A change that passes the turn is undone with
+	// the turn; one that has no undo of its own leaves nothing to undo, also when it
+	// passes the turn.
 	// A cover marked, a creature hidden or shown by the master and a correction
-	// of a character's vitals do not: the undo passes over them. The undo of a
-	// move gives back the cover of the square it goes back to.
+	// of a character's vitals (AdjustCharacterVitals) that passes no turn do not
+	// close it: the undo passes over them. A correction of the vitals that passes the
+	// turn closes it, as any change with no undo of its own. The undo of a move gives
+	// back the cover of the square it goes back to.
 	//
 	// An undo writes back the hit points, temporary hit points, Wild Shape pool and defeat the
 	// action changed only if each of them still holds what the action left. If something
@@ -4531,7 +4582,8 @@ type CombatServiceHandler interface {
 	// AskConcentrationSave asks the Constitution saving throw of a combatant that concentrates on a
 	// spell, for damage the master took from it by hand (AdjustCombatantHitPoints,
 	// PlayService.AdjustCharacterVitals) or for a trap's damage that waited from before the combat
-	// (ApplyTrapDamage), which ask none by themselves. The master only. For a player's
+	// (ApplyTrapDamage), which ask none by themselves, except a damage of AdjustCombatantHitPoints to a
+	// player's character, which opens its own window. The master only. For a player's
 	// character it opens the window a damage opens, which its owner answers
 	// (ResolveConcentrationSave). For an NPC or a creature the app rolls it at once and answers the
 	// die, except for an NPC with a use of Legendary Resistance left, whose window stays open for the
@@ -4571,7 +4623,7 @@ type CombatServiceHandler interface {
 	// hit points does not count, nor does damage nobody applied (discarded, or
 	// a player's character's still waiting for the master), nor an action the
 	// master undid. A defeated NPC's last hit counts as a final blow for who
-	// landed it; the master's own hand on an NPC's hit points (AdjustCombatantHitPoints)
+	// landed it; the master's own hand on a combatant's hit points (AdjustCombatantHitPoints)
 	// counts for nobody.
 	//
 	// What each one gets (RN-20): no NPC is ever named, and damage to an NPC the

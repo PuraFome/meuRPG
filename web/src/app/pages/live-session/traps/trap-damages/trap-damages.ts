@@ -13,6 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { create } from '@bufbuild/protobuf';
+import { Code, ConnectError } from '@connectrpc/connect';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
@@ -29,6 +30,7 @@ import { CombatClient } from '../../../../core/combat/combat-client';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import { applyHeldReason } from '../../../../core/combat/reaction-master';
 import { isPlayer } from '../../../../core/combat/combat-view';
+import { goneError } from '../../../../core/combat/gone-errors';
 import { damageFormula } from '../../../../core/combat/combat-dice';
 import { newKey } from '../../../../core/connect/idempotency';
 import { trapErrorMessage } from '../../../../core/traps/trap-errors';
@@ -227,7 +229,7 @@ export class TrapDamages {
     const changed = !d.encounterId || amount !== landing(d) ? amount : undefined;
     // One key for each request the server can tell apart: with no number it works the amount out itself.
     const scope = `apply-${changed ?? 'computed'}`;
-    await this.run(async () => {
+    await this.run(d, async () => {
       let asked: { dc: number; castId: string } | undefined;
       let landed = amount;
       if (d.encounterId) {
@@ -299,7 +301,7 @@ export class TrapDamages {
   }
 
   protected async discard(d: TrapDamage): Promise<void> {
-    await this.run(async () => {
+    await this.run(d, async () => {
       if (d.encounterId) {
         const res = await this.combatApi.attacks.discardDamage(
           this.campaignId(),
@@ -316,7 +318,7 @@ export class TrapDamages {
     });
   }
 
-  private async run(work: () => Promise<void>): Promise<void> {
+  private async run(d: TrapDamage, work: () => Promise<void>): Promise<void> {
     if (this.busy()) {
       return;
     }
@@ -326,7 +328,9 @@ export class TrapDamages {
     try {
       await work();
     } catch (err) {
-      this.error.set(trapErrorMessage(err, 'resolver o dano'));
+      const gone =
+        !!d.encounterId && ConnectError.from(err, Code.Unavailable).code === Code.NotFound;
+      this.error.set(gone ? goneError('damage', err) : trapErrorMessage(err, 'resolver o dano'));
     } finally {
       this.busy.set(false);
     }

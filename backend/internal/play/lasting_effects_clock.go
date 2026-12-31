@@ -320,6 +320,10 @@ func (s *Service) dealEffectDamage(ctx context.Context, c *combatTx, who playdb.
 	if err != nil {
 		return false, fmt.Errorf("open the effect's damage: %w", err)
 	}
+	if c.ending != nil { // its undo deletes the damage, as the areas' do, and takes the count back
+		c.caught.pendings = append(c.caught.pendings, p.ID)
+		c.ending.back.Fired = append(c.ending.back.Fired, playdb.SetLastingEffectTriggersParams{ID: st.ID, TriggersFired: st.TriggersFired})
+	}
 	hit, _, err := s.landSettled(ctx, c, p, &who, d)
 	if err != nil {
 		return false, err
@@ -409,11 +413,14 @@ func (s *Service) releaseHeldTurn(ctx context.Context, c *combatTx) error {
 	if newRound {
 		round++
 	}
+	if err := beginEnding(ctx, c, cs); err != nil {
+		return err
+	}
 	if err := startTurn(ctx, c, next, round); err != nil {
 		return err
 	}
 	c.released.all = true // the turn every player reads has passed
-	return insertEvent(ctx, c, eventTurnEnded, &c.actorUserID, nil, map[string]any{"from": members[0].ID, "to": next[0], "round": round, "after_save": true})
+	return insertEvent(ctx, c, eventTurnEnded, &c.actorUserID, nil, map[string]any{"round": round, "secret": partIsMasters(cs, members[0]), "after_save": true, "by_zone_move": c.areaAnswer()})
 }
 
 // turnTempHP gives the temporary hit points an effect gives at the start of a turn: they do not

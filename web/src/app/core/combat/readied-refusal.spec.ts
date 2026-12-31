@@ -6,6 +6,7 @@ import {
   ReadiedActionSchema,
   ReadiedKind,
 } from '../../../gen/meurpg/play/v1/combat_pb';
+import { combatErrorMessage } from './combat-errors';
 import type { ReleasePlan } from './readied-release';
 import { readiedRefusalText } from './readied-refusal';
 
@@ -83,5 +84,8 @@ describe('the refusal of the answer of a readied action (#582)', () => {
     expect(usual(new ConnectError('x', Code.FailedPrecondition), ReadiedKind.SPELL)).not.toContain(
       'dardos',
     );
+    // A target out of sight is "not found" too, with the question still open.
+    const unseen = new ConnectError('combatant not found', Code.NotFound);
+    expect(usual(unseen, ReadiedKind.ATTACK)).toBe(combatErrorMessage(unseen));
   });
 });

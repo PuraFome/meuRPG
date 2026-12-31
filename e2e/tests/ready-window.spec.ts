@@ -691,7 +691,7 @@ test('um Raio Guiador preparado é solto com o d20 e o dano digitados', { tag: [
     await prompt.getByLabel(/Role 1d20 para Raio Guiador/).fill('20');
     await prompt.getByRole('button', { name: 'Confirmar 20' }).click();
     await expect(prompt.locator('app-cast-result').getByRole('region', { name: 'Capitão Goblin' }).locator('.pill')).toHaveText(/Crítico\s*$/);
-    await typeDamage(prompt, /Role 8d6 para o dano: some os dois/, '20');
+    await typeDamage(prompt, /Role 8d6 para o dano: some os dados/, '20');
     await prompt.getByRole('button', { name: 'Voltar à sessão' }).click();
     await expect(prompt).toHaveCount(0);
     await expectReactionUsed(t.p, t.campaignId, 'Brisa');

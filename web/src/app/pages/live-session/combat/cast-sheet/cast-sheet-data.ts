@@ -51,6 +51,7 @@ export interface CastSheetRequest {
   readonly diceMode: DiceMode;
   readonly preference: DicePreference;
   readonly state: CombatState;
+  readonly undo?: CastSheetData['undo'];
   /** The damage of a cast whose sheet was closed before it was rolled. */
   readonly resume?: readonly PendingDamage[];
   readonly map: CastMapData | null;
@@ -211,6 +212,7 @@ export function castSheetData(req: CastSheetRequest): CastSheetData {
     diceMode: req.diceMode,
     preference: req.preference,
     state: req.state,
+    undo: req.undo,
     resume: req.resume,
     map: req.map,
     ...(req.theatre === undefined ? {} : { theatre: req.theatre }),
