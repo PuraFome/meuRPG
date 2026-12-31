@@ -607,31 +607,33 @@ func TestAnEffectLineListsTheTargetsOfTheMomentItWasWritten(t *testing.T) {
 	}
 }
 
-// A target that left the combat before the line is read is left out of it.
-func TestAnEffectLineLeavesOutATargetThatLeftTheCombat(t *testing.T) {
+// A target the master takes out of the combat stays on the effect's lines written before (#1909): each reader reads them as before
+// the removal, the order of the names too. Ana, whom the fog hides B from, never holds its label (RN-10).
+func TestAnEffectLineKeepsATargetThatLeftTheCombat(t *testing.T) {
 	z := newEffTable(t, false)
 	z.mark()
 	z.cast("ana", []string{"A", "B"}, playv1.EffectAudience_EFFECT_AUDIENCE_ALL, 10)
-	must(z.master.combat.RemoveCombatant(t.Context(), rq(&playv1.RemoveCombatantRequest{CampaignId: z.campaign, EncounterId: z.enc.GetId(), CombatantId: z.ids["B"], IdempotencyKey: newKey()})))
-	want := map[string][]string{"ana": {z.label["A"]}, "caio": nil, "master": {z.label["A"]}}
+	before := map[string]string{}
+	for name, p := range z.readers() {
+		before[name] = linesOf(t, z.log(p))
+	}
+	z.remove("B")
+	want := map[string][]string{"ana": {z.label["A"]}, "caio": {z.label["B"]}, "master": {z.label["B"], z.label["A"]}} // in order of name
 	for name, p := range z.readers() {
 		var got []string
-		lines := z.entriesOf(p, effAdded)
-		for _, en := range lines {
+		for _, en := range z.entriesOf(p, effAdded) {
 			got = append(got, en.GetEffect().GetTargetLabels()...)
-		}
-		if name == "caio" && len(lines) != 0 {
-			t.Errorf("Caio reads %d lines, want none", len(lines))
 		}
 		if !slices.Equal(got, want[name]) {
 			t.Errorf("%s reads the labels %v, want %v", name, got, want[name])
 		}
 		log := z.log(p)
-		if name == "caio" { // Caio sees B leave and reads the line of it; Ana, whom the fog hides B from, does not
+		if name != "ana" { // Caio and the master see B leave and read the line of it; Ana does not
 			log = takeOutLeft(t, name, log, z.label["B"])
 		}
-		if name != "master" && strings.Contains(jsonOf(log), z.label["B"]) {
-			t.Errorf("%s's reply holds the label of B", name)
+		wantSameLines(t, name, before[name], linesOf(t, log))
+		if name == "ana" && strings.Contains(jsonOf(log), z.label["B"]) {
+			t.Error("Ana's reply holds the label of B")
 		}
 	}
 }

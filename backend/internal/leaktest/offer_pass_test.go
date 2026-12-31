@@ -9,7 +9,8 @@ import (
 )
 
 // The answer to the question of an opportunity attack that does not find the mover ends the question (RN-10): once the master passed the
-// offer and the turn, the players and the table screen read what they read of a mover that left the fight.
+// offer and the turn, the players and the table screen read what they read of a mover that left the fight, the mover's own lines
+// apart: hidden they go, and out of the fight they stay (#1909).
 
 // skeletonProvokes is the table where the Esqueleto, on its turn, walks out of Toren's reach: Toren's offer waits.
 func skeletonProvokes(t *testing.T) *rollsTable {
@@ -78,7 +79,10 @@ func TestARefusedOpportunityAnswerReadsAsAMoverThatLeftTheFight(t *testing.T) {
 		if len(rt.listHeld(rt.master)) != 0 {
 			t.Fatal("the question is still open after the mover left")
 		}
-		left = rt.playersRead(t, rt.encounter.GetId(), name)
+		left = rt.playersRead(t, rt.encounter.GetId(), func(who string, log *playv1.ListCombatLogResponse) {
+			takeOutLeft(t, who, log, name)
+			takeOutLinesOf(t, who, log, rt.ids["Esqueleto"])
+		})
 	})
 	if len(hidden) == 0 || len(left) == 0 {
 		t.Fatal("a reading is missing")

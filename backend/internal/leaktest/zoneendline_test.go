@@ -7,8 +7,10 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
-// The line of an area's end is judged by its owner (RN-10): with the owner hidden or out of the combat, the players read
-// what they read of an area that ended with its owner already hidden, and the master's line is marked hidden.
+// The line of an area's end is judged by its owner (RN-10): with the owner hidden, the players read what they read of an area
+// that ended with its owner already hidden, and the master's line is marked hidden. Taking the owner out of the combat changes
+// no line (#1909): each reader's are the ones of right before the removal, and an end written while the owner was hidden stays
+// out of the players' log and off the table screen.
 
 // areaOwner is an NPC wizard with the two concentration areas of the rows, its turns in a fixed order.
 var areaOwner = &hiddenCaster{level: 5, spells: []string{"spell:fog-cloud", "spell:web"}, fixedOrder: true}
@@ -47,10 +49,7 @@ var areaEnds = []areaEnd{
 func TestRN10_TheLineOfAnAreasEndIsJudgedByItsOwner(t *testing.T) {
 	for _, e := range areaEnds {
 		t.Run(e.name, func(t *testing.T) {
-			hidden, removed := areaEndReads(t, e, false)
-			wantHidden, wantRemoved := areaEndReads(t, e, true)
-			wantAreaReads(t, "the owner hidden", hidden, wantHidden)
-			wantAreaReads(t, "the owner removed", removed, wantRemoved)
+			wantAreaReads(t, "the owner hidden", areaEndReads(t, e, false), areaEndReads(t, e, true))
 		})
 	}
 }
@@ -65,8 +64,8 @@ func wantAreaReads(t *testing.T, row string, got, want map[string]string) {
 }
 
 // areaEndReads ends the owner's cloud, with the owner hidden before the end or after it, and answers what the players
-// read with the owner hidden and, after the master shows it again, with the owner removed.
-func areaEndReads(t *testing.T, e areaEnd, hiddenFirst bool) (hidden, removed map[string]string) {
+// read with the owner hidden. Then the master shows the owner again and takes it out, which changes no reader's lines.
+func areaEndReads(t *testing.T, e areaEnd, hiddenFirst bool) (hidden map[string]string) {
 	t.Helper()
 	z := newZoneTableOf(t, areaOwner)
 	defer func() {
@@ -82,6 +81,7 @@ func areaEndReads(t *testing.T, e areaEnd, hiddenFirst bool) (hidden, removed ma
 	for _, p := range []*person{z.ana, z.caio} {
 		since[p] = z.combatLog(p, 0).GetLastSeq()
 	}
+	untold := z.linesOfEach(false)
 	needles := []string{z.casterName, z.caster.GetId(), z.casterC, zoneID}
 	if hiddenFirst {
 		z.setHidden(z.casterC, true)
@@ -94,11 +94,36 @@ func areaEndReads(t *testing.T, e areaEnd, hiddenFirst bool) (hidden, removed ma
 	z.wantEndLineMarkedHidden("hidden")
 	hidden = z.areaReads(since, needles)
 	z.setHidden(z.casterC, false)
+	before := z.linesOfEach(false)
+	if hiddenFirst { // the private half: what was written while the owner was hidden is told to nobody after it
+		for _, who := range []string{z.ana.name, z.caio.name, screenReader} {
+			wantSameLines(t, who+", once the owner is shown,", untold[who], before[who])
+		}
+	} else {
+		z.wantEndLineNamed()
+	}
 	must(z.master.combat.RemoveCombatant(t.Context(), rq(&playv1.RemoveCombatantRequest{
 		CampaignId: z.campaign, EncounterId: z.enc.GetId(), CombatantId: z.casterC, IdempotencyKey: newKey(),
 	})))
-	z.wantEndLineMarkedHidden("removed")
-	return hidden, z.areaReads(since, needles, z.casterName)
+	for who, after := range z.linesOfEach(true) {
+		wantSameLines(t, who, before[who], after)
+	}
+	return hidden
+}
+
+// linesOfEach are the lines of the players, the master and the table screen; with left, the one that says the owner left is
+// taken out, which the table screen does not have.
+func (z *zoneTable) linesOfEach(left bool) map[string]string {
+	z.t.Helper()
+	out := map[string]string{screenReader: strings.Join(z.tableScreen().GetStage().GetCombat().GetLog(), "\n")}
+	for _, p := range []*person{z.ana, z.caio, z.master} {
+		log := z.combatLog(p, 0)
+		if left {
+			takeOutLeft(z.t, p.name, log, z.casterName)
+		}
+		out[p.name] = linesOf(z.t, log)
+	}
+	return out
 }
 
 func (z *zoneTable) setHidden(combatantID string, hidden bool) {
@@ -141,24 +166,28 @@ func (z *zoneTable) wantEndLineMarkedHidden(row string) {
 	}
 }
 
+const screenReader = "the table screen"
+
 // areaReads are the whole log, the log since the number read before the end, and the table screen, with the ids, the
 // times and the counters set aside. None of them holds a needle.
-func (z *zoneTable) areaReads(since map[*person]int64, needles []string, left ...string) map[string]string {
+func (z *zoneTable) areaReads(since map[*person]int64, needles []string) map[string]string {
 	z.t.Helper()
-	out := map[string]string{"the table screen": jsonOf(must(z.master.screen.GetTableScreen(z.t.Context(), rq(&playv1.GetTableScreenRequest{CampaignId: z.campaign}))))}
+	out := map[string]string{screenReader: z.areaRead(screenReader, jsonOf(z.tableScreen()), needles)}
 	for _, p := range []*person{z.ana, z.caio} {
 		for what, seq := range map[string]int64{"'s log": 0, "'s log since": since[p]} {
-			log := z.combatLog(p, seq)
-			for _, name := range left {
-				takeOutLeft(z.t, p.name+what, log, name)
-			}
-			out[p.name+what] = jsonOf(log)
+			out[p.name+what] = z.areaRead(p.name+what, jsonOf(z.combatLog(p, seq)), needles)
 		}
 	}
-	symbols := strings.NewReplacer(z.wizardC, "<wizard>", z.warlockC, "<warlock>", z.foeC, "<foe>", z.casterC, "<owner>")
-	for reader, text := range out {
-		requireClean(z.t, reader, "after the end of the area", text, needles)
-		out[reader] = normalizeRead(screenRevision.ReplaceAllString(effCounters.ReplaceAllString(symbols.Replace(text), ""), ""))
-	}
 	return out
+}
+
+func (z *zoneTable) tableScreen() *playv1.GetTableScreenResponse {
+	return must(z.master.screen.GetTableScreen(z.t.Context(), rq(&playv1.GetTableScreenRequest{CampaignId: z.campaign})))
+}
+
+func (z *zoneTable) areaRead(reader, text string, needles []string) string {
+	z.t.Helper()
+	symbols := strings.NewReplacer(z.wizardC, "<wizard>", z.warlockC, "<warlock>", z.foeC, "<foe>", z.casterC, "<owner>")
+	requireClean(z.t, reader, "after the end of the area", text, needles)
+	return normalizeRead(screenRevision.ReplaceAllString(effCounters.ReplaceAllString(symbols.Replace(text), ""), ""))
 }
