@@ -50,11 +50,21 @@ export async function aimBowAtPensantus(master: Page): Promise<Locator> {
   return card;
 }
 
-/** Types the two d20 of the advantage, both high enough to hit. */
-export async function typeHit(card: Locator): Promise<void> {
+/** Types the two d20 of the advantage and reads the verdict on the result. */
+async function typeAdvantage(card: Locator, first: string, second: string, verdict: 'Acertou' | 'Errou'): Promise<void> {
   await card.getByRole('button', { name: 'Digitar o resultado' }).click();
-  await card.getByLabel('Primeiro d20').fill('17');
-  await card.getByLabel('Segundo d20').fill('16');
+  await card.getByLabel('Primeiro d20').fill(first);
+  await card.getByLabel('Segundo d20').fill(second);
   await card.getByRole('button', { name: 'Confirmar', exact: true }).click();
-  await expect(card.locator('app-npc-result')).toContainText('Acertou');
+  await expect(card.locator('app-npc-result')).toContainText(verdict);
+}
+
+/** Both high enough to hit. */
+export function typeHit(card: Locator): Promise<void> {
+  return typeAdvantage(card, '17', '16', 'Acertou');
+}
+
+/** Both low enough to miss. */
+export function typeMiss(card: Locator): Promise<void> {
+  return typeAdvantage(card, '2', '3', 'Errou');
 }

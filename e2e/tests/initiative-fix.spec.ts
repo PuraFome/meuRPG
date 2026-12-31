@@ -82,3 +82,54 @@ test(
     }
   },
 );
+
+test(
+  'no último turno da rodada 2, o "Em seguida" do mestre já conta a correção que espera: é quem tem a vez depois de "Próximo turno"',
+  { tag: ['@MR-013', '@RN-19'] },
+  async ({ browser }) => {
+    test.setTimeout(180_000);
+    const master = await newSignedInContext(browser, 'Mestre Teste', { viewport: { width: 1280, height: 900 } });
+    const player = await newSignedInContext(browser, 'Jogador Teste', { viewport: { width: 390, height: 844 } });
+    const m = await master.newPage();
+    const p = await player.newPage();
+    let campaignId = '';
+    try {
+      await m.goto('/');
+      await p.goto('/');
+      const fight = await initiativeFight(m, p, `Iniciativa, último turno ${Date.now()}`);
+      campaignId = fight.table.campaignId;
+
+      // Round 2's last turn, Goblin 2: Pensantus, 9, has acted.
+      let enc = await finishRound(m, campaignId, fight.encounter, []);
+      for (let i = 0; i < 3; i++) {
+        enc = await takeTurn(m, campaignId, enc, []);
+      }
+      expect([enc.round, onTurn(enc)]).toEqual([2, 'Goblin 2']);
+      await openSessionPage(m, campaignId);
+      await openSessionPage(p, campaignId);
+      await waitForEncounterRevision([m, p], enc);
+
+      const bar = m.getByRole('region', { name: 'Combate', exact: true });
+      await expect(bar.getByText('Em seguida: Capitão Goblin', { exact: true })).toBeVisible();
+
+      // 30 puts him before the Capitão's 21, from round 3 on.
+      await openOrderRow(m, 'Pensantus');
+      await orderRow(m, fight.pensantusId).getByRole('button', { name: 'Corrigir iniciativa de Pensantus' }).click();
+      const { dialog, field, line } = correctionDialog(m);
+      await field.fill('30');
+      await expect(line).toContainText('Vale a partir da rodada 3.');
+      await dialog.getByRole('button', { name: 'Corrigir para 30' }).click();
+      await expect(dialog).toBeHidden();
+
+      await expect(bar.getByText('Em seguida: Pensantus', { exact: true })).toBeVisible();
+      await expect(p.getByText('Você é o próximo: depois dele, Pensantus.')).toBeVisible();
+
+      await m.getByRole('button', { name: 'Próximo turno' }).click();
+      await expect(p.getByRole('heading', { name: 'Sua vez, Pensantus' })).toBeVisible();
+      enc = await getEncounterRPC(m, campaignId);
+      expect([enc.round, onTurn(enc)]).toEqual([3, 'Pensantus']);
+    } finally {
+      await closeFight(m, campaignId, [master, player]);
+    }
+  },
+);
