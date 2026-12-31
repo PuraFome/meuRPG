@@ -11,9 +11,10 @@ const me = (over: object = {}) =>
   combatant({ id: 't', label: 'Toren', kind: CombatantKind.PLAYER, mine: true, ...over });
 
 function watch(over: Partial<WatchedRoll> = {}) {
-  const e = signal(encounter({ combatants: [me(), goblin] }));
+  let revision = 1;
+  const e = signal(encounter({ combatants: [me(), goblin], revision }));
   const sent = signal(false);
-  const { log, tell, loaded } = fakeLog();
+  const { log, tell, loaded, rounds } = fakeLog();
   const undone = TestBed.runInInjectionContext(() =>
     watchUndoneRoll(log, () => e(), {
       encounterId: 'enc',
@@ -26,8 +27,9 @@ function watch(over: Partial<WatchedRoll> = {}) {
     }),
   );
   const step = () => TestBed.tick();
+  /** A newer read of the combat: the server raises the revision with every change. */
   const fight = (self: object = {}, others = [goblin]) => {
-    e.set(encounter({ combatants: [me(self), ...others] }));
+    e.set(encounter({ combatants: [me(self), ...others], revision: ++revision }));
     step();
   };
   /** The roll goes out, and the log then has its entry with the action spent. */
@@ -44,7 +46,7 @@ function watch(over: Partial<WatchedRoll> = {}) {
     tell(...entries);
     step();
   };
-  return { undone, roll, read, fight, sent, loaded, step };
+  return { undone, roll, read, fight, sent, loaded, rounds, step };
 }
 
 describe('watchUndoneRoll', () => {
@@ -98,10 +100,59 @@ describe('watchUndoneRoll', () => {
     const w = watch();
     w.roll();
     w.loaded.set(false);
-    w.read();
-    w.loaded.set(false);
-    w.step();
+    w.rounds.set([]);
+    w.fight();
     expect(w.undone()).toBeNull();
+  });
+
+  describe('the log and the combat are two reads, in either order', () => {
+    const extra = { attacksLeft: 1, attacksPerAction: 2 };
+
+    it('waits for the combat when the log without the attack comes first', () => {
+      const w = watch();
+      w.roll();
+      w.read(logEntry('old'));
+      expect(w.undone()).toBeNull();
+      w.fight();
+      expect(w.undone()).toEqual({ kind: 'action', back: 'Sua ação voltou.' });
+    });
+
+    it('waits the same for the second attack of the action, where nothing comes back', () => {
+      const w = watch(extra);
+      w.roll();
+      w.read(logEntry('old'));
+      expect(w.undone()).toBeNull();
+      w.fight({ actionUsed: true });
+      expect(w.undone()).toEqual({ kind: 'action', back: 'Você ainda tem 1 ataque desta ação.' });
+    });
+
+    it('says the second attack was undone when the combat comes first', () => {
+      const w = watch(extra);
+      w.roll();
+      w.fight({ actionUsed: true });
+      expect(w.undone()).toBeNull();
+      w.read(logEntry('old'));
+      expect(w.undone()).toEqual({ kind: 'action', back: 'Você ainda tem 1 ataque desta ação.' });
+    });
+
+    it('says nothing of a hidden target when the log comes first, nor once the next turn frees the action', () => {
+      const w = watch();
+      w.roll();
+      w.read(logEntry('old'));
+      expect(w.undone()).toBeNull();
+      w.fight({ actionUsed: true }, []);
+      w.fight({}, []);
+      expect(w.undone()).toBeNull();
+    });
+
+    it('says nothing of a hidden target when the combat comes first', () => {
+      const w = watch();
+      w.roll();
+      w.fight({ actionUsed: true }, []);
+      w.read(logEntry('old'));
+      w.fight({}, []);
+      expect(w.undone()).toBeNull();
+    });
   });
 
   it('says the damage alone was undone when it waits for its roll again', () => {

@@ -42,10 +42,20 @@ const pending = create(PendingDamageSchema, {
 });
 
 async function open(over: Partial<AttackSheetData> = {}) {
+  const rollDamage = vi.fn(async (...args: unknown[]) => ({
+    encounter: state.encounter(),
+    pending: { ...pending, id: args[2] as string, status: PendingDamageStatus.APPLIED },
+    cast: [],
+  }));
   const state = new CombatState();
+  let revision = 0;
   const fight = (self: object = {}, current = 't') =>
     state.apply(
-      encounter({ currentCombatantId: current, combatants: [goblin, toren(self)], revision: 1 }),
+      encounter({
+        currentCombatantId: current,
+        combatants: [goblin, toren(self)],
+        revision: ++revision,
+      }),
     );
   fight();
   const { log, tell } = fakeLog();
@@ -59,7 +69,7 @@ async function open(over: Partial<AttackSheetData> = {}) {
     diceMode: DiceMode.APP,
     preference: DicePreference.APP,
     state,
-    log,
+    undo: { log, turnLeft: state.turnLeft },
     ...over,
   } as AttackSheetData;
   TestBed.configureTestingModule({
@@ -68,7 +78,10 @@ async function open(over: Partial<AttackSheetData> = {}) {
       { provide: MatDialogRef, useValue: { close: () => undefined } },
       {
         provide: CombatClient,
-        useValue: fakeCombatClient({ turnOptions: async () => ({ pendingDamages: [pending] }) }),
+        useValue: fakeCombatClient({
+          turnOptions: async () => ({ pendingDamages: [pending] }),
+          rollDamage,
+        }),
       },
     ],
   });
@@ -80,7 +93,13 @@ async function open(over: Partial<AttackSheetData> = {}) {
     fixture.detectChanges();
   };
   await draw();
-  return { el, draw, fight, tell };
+  const rollInApp = async () => {
+    Array.from(el.querySelectorAll('button'))
+      .find((b) => /Rolar .*no app/.test(textOf(b)))!
+      .click();
+    await draw();
+  };
+  return { el, draw, fight, tell, rollDamage, rollInApp };
 }
 
 describe('AttackSheet: the master undoes', () => {
@@ -97,19 +116,37 @@ describe('AttackSheet: the master undoes', () => {
     s.tell();
     await s.draw();
     expect(textOf(s.el)).toContain('O mestre desfez este ataque. Sua ação voltou.');
-    expect(s.el.querySelector('.sheet__close')).toBeNull();
-    expect(s.el.querySelector('app-attack-steps')).toBeNull();
+    expect(s.el.querySelector('.sheet__close')!.classList).toContain('sheet__gone');
+    expect(s.el.querySelector('app-attack-steps')!.closest('[hidden]')).not.toBeNull();
     expect(textOf(s.el.querySelector('.sheet__done')!)).toBe('Voltar à sua vez');
   });
 
   it('asks for the damage again when the damage alone was undone', async () => {
     const s = await waiting();
+    s.tell(hit('AWAITING_ROLL'));
+    await s.draw();
     s.tell(hit('APPLIED'));
     await s.draw();
     s.tell(hit('AWAITING_ROLL'));
     await s.draw();
     await s.draw();
     expect(textOf(s.el)).toContain('O mestre desfez o dano. Role de novo.');
+  });
+
+  it('sends the second roll of the damage with a new key', async () => {
+    const s = await waiting();
+    s.tell(hit('AWAITING_ROLL'));
+    await s.draw();
+    await s.rollInApp();
+    s.tell(hit('APPLIED'));
+    await s.draw();
+    s.tell(hit('AWAITING_ROLL'));
+    await s.draw();
+    await s.draw();
+    await s.rollInApp();
+    const keys = s.rollDamage.mock.calls.map((c) => c[4]);
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).not.toBe(keys[0]);
   });
 
   it('says the turn went back when nothing was rolled, with "Fechar"', async () => {

@@ -35,5 +35,5 @@ export function fakeLog() {
     rounds.set([{ round: 2, entries } as unknown as CombatLogRound]);
     loaded.set(true);
   };
-  return { log, tell, loaded };
+  return { log, tell, loaded, rounds };
 }
