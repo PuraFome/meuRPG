@@ -13,6 +13,8 @@ import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { CombatState } from '../../../../core/combat/combat-state';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
+import { damageIn, fakeLog, logEntry } from '../../../../core/combat/undone-testing';
+import { textOf } from '../../../../core/format/text-testing';
 import { AttackSheet, type AttackSheetData } from './attack-sheet';
 
 const shortsword = {
@@ -189,5 +191,143 @@ describe('AttackSheet: the sum asked again after the master took a part out of a
       extras: [],
       typedParts: [{ damageType: 'damage-type:piercing', sum: 4 }],
     });
+  });
+});
+
+describe('AttackSheet: the take-out reaches a sheet that follows the undo (#1666)', () => {
+  const rolled = {
+    ...(waiting as object),
+    status: PendingDamageStatus.AWAITING_ROLL,
+    awaitedDamageTypeKey: '',
+    partRolls: [],
+    steps: [],
+  } as never;
+  const removal = {
+    attackerId: 'jab',
+    targetId: 'zum',
+    key: 'sneak-attack',
+    name: 'Ataque Furtivo',
+    reason: 'Sem aliado perto do alvo',
+  };
+  const hit = (status: 'AWAITING_ROLL' | 'APPLIED') =>
+    logEntry('a', {
+      actorId: 'jab',
+      targetId: 'zum',
+      key: 'attack:shortsword',
+      damage: damageIn(status),
+    });
+
+  async function open() {
+    const state = new CombatState();
+    let revision = 0;
+    const current = () =>
+      encounter({
+        mode: EncounterMode.THEATRE,
+        currentCombatantId: 'jab',
+        combatants: [
+          combatant({ id: 'jab', label: 'Jabuti', kind: CombatantKind.PLAYER, mine: true }),
+          combatant({ id: 'zum', label: 'Zumbi 1' }),
+        ],
+        revision: ++revision,
+      });
+    state.apply(current());
+    let owed: object = rolled;
+    const rollDamage = vi.fn(async (...args: unknown[]) => {
+      const applied = { ...owed, id: args[2] as string, status: PendingDamageStatus.APPLIED };
+      owed = applied;
+      return { encounter: current(), pending: applied, cast: [] };
+    });
+    const { log, tell } = fakeLog();
+    const data = {
+      campaignId: 'c',
+      encounterId: 'enc',
+      attackerId: 'jab',
+      round: 2,
+      attack: shortsword,
+      targets: [],
+      diceMode: DiceMode.APP,
+      preference: DicePreference.APP,
+      state,
+      undo: { log, turnLeft: state.turnLeft },
+      resume: { pending: rolled, targetLabel: 'Zumbi 1' },
+    } as AttackSheetData;
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: MAT_DIALOG_DATA, useValue: data },
+        { provide: MatDialogRef, useValue: { close: () => undefined } },
+        {
+          provide: CombatClient,
+          useValue: fakeCombatClient({
+            turnOptions: async () => ({ pendingDamages: [owed] }) as never,
+            rollDamage: rollDamage as never,
+          }),
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(AttackSheet);
+    const el = fixture.nativeElement as HTMLElement;
+    const draw = async () => {
+      for (let i = 0; i < 2; i++) {
+        fixture.detectChanges();
+        await fixture.whenStable();
+      }
+      fixture.detectChanges();
+    };
+    await draw();
+    const press = async (words: RegExp) => {
+      Array.from(el.querySelectorAll('button'))
+        .find((b) => words.test(textOf(b)))!
+        .click();
+      await draw();
+    };
+    const field = () => el.querySelector<HTMLInputElement>('input.type__field');
+    // The damage is rolled and applied; then the master takes the extra out.
+    tell(hit('AWAITING_ROLL'));
+    await draw();
+    await press(/Rolar .*no app/);
+    tell(hit('APPLIED'));
+    await draw();
+    const takeOut = async (first: 'removal' | 'log') => {
+      owed = { ...(waiting as object), steps: [] };
+      const reads = [() => state.noteRemoval(removal), () => tell(hit('AWAITING_ROLL'))];
+      for (const read of first === 'removal' ? reads : reads.reverse()) {
+        read();
+        await draw();
+      }
+    };
+    const sendTyped = async (sum: string) => {
+      field()!.value = sum;
+      field()!.dispatchEvent(new Event('input'));
+      await draw();
+      await press(/Aplicar .*de dano/);
+    };
+    return { el, draw, tell, field, takeOut, sendTyped, rollDamage };
+  }
+
+  it.each(['removal', 'log'] as const)(
+    'shows the notice and the open field, with the %s read first',
+    async (first) => {
+      const s = await open();
+      await s.takeOut(first);
+      expect(textOf(s.el)).toContain('O mestre tirou o Ataque Furtivo');
+      expect(textOf(s.el)).toContain('Espada curta, perfurante: 1d6');
+      expect(s.field()).not.toBeNull();
+      expect(document.activeElement?.closest('app-attack-damage-step button') ?? null).toBeNull();
+    },
+  );
+
+  it('opens the field again when the retyped sum is undone, and sends it with a new key', async () => {
+    const s = await open();
+    await s.takeOut('log');
+    await s.sendTyped('4');
+    s.tell(hit('APPLIED'));
+    await s.draw();
+    await s.takeOut('log');
+    expect(s.field()).not.toBeNull();
+    expect(document.activeElement?.closest('app-attack-damage-step button') ?? null).toBeNull();
+    await s.sendTyped('4');
+    const keys = s.rollDamage.mock.calls.slice(1).map((c) => c[4]);
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).not.toBe(keys[0]);
   });
 });
