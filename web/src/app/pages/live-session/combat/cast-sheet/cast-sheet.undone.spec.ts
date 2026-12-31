@@ -43,16 +43,22 @@ const cast = (status: 'AWAITING_ROLL' | 'APPLIED') =>
   });
 
 /** A cast sheet opened again at the damage it never rolled. */
-async function open(over: Partial<CastSheetData> = {}) {
+async function open(over: Partial<CastSheetData> = {}, turn = 'p', owed = pending) {
   const state = new CombatState();
   let revision = 0;
   const fight = (self: object = {}) =>
-    state.apply(encounter({ combatants: [pensantus(self), goblin], revision: ++revision }));
+    state.apply(
+      encounter({
+        currentCombatantId: turn,
+        combatants: [pensantus(self), goblin],
+        revision: ++revision,
+      }),
+    );
   fight({ actionUsed: true, reactionUsed: true });
   const { log, tell } = fakeLog();
   const rollDamage = vi.fn(async (...args: unknown[]) => ({
     encounter: state.encounter(),
-    pending: { ...pending, id: args[2] as string, status: PendingDamageStatus.APPLIED },
+    pending: { ...owed, id: args[2] as string, status: PendingDamageStatus.APPLIED },
     cast: [],
   }));
   const data = {
@@ -74,7 +80,7 @@ async function open(over: Partial<CastSheetData> = {}) {
     attackBonus: 0,
     diceMode: DiceMode.APP,
     preference: DicePreference.APP,
-    resume: [pending],
+    resume: [owed],
     state,
     undo: { log, turnLeft: state.turnLeft },
     ...over,
@@ -87,7 +93,7 @@ async function open(over: Partial<CastSheetData> = {}) {
       {
         provide: CombatClient,
         useValue: fakeCombatClient({
-          turnOptions: async () => ({ pendingDamages: [pending] }),
+          turnOptions: async () => ({ pendingDamages: [owed] }),
           rollDamage,
         }),
       },
@@ -161,5 +167,27 @@ describe('CastSheet: the master undoes', () => {
     const keys = s.rollDamage.mock.calls.map((c) => c[4]);
     expect(keys).toHaveLength(2);
     expect(keys[1]).not.toBe(keys[0]);
+  });
+
+  it('says the heal was undone when what waits again is a heal', async () => {
+    const s = await open({}, 'p', { ...pending, healing: true });
+    s.tell(cast('AWAITING_ROLL'));
+    await s.draw();
+    s.tell(cast('APPLIED'));
+    await s.draw();
+    s.tell(cast('AWAITING_ROLL'));
+    await s.draw();
+    await s.draw();
+    expect(textOf(s.el)).toContain('O mestre desfez a cura. Role de novo.');
+  });
+
+  it('closes with "Fechar" when the turn is not the reader\'s', async () => {
+    const s = await open({}, 'g1');
+    s.tell(cast('AWAITING_ROLL'));
+    await s.draw();
+    s.fight({ reactionUsed: true });
+    s.tell();
+    await s.draw();
+    expect(textOf(s.el.querySelector('app-undone-button button')!)).toBe('Fechar');
   });
 });

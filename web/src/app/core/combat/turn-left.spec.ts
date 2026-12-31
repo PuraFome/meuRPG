@@ -16,6 +16,8 @@ const pen = combatant({
   initiative: 12,
 });
 const goblin = combatant({ id: 'g', label: 'Goblin 1' });
+const g1 = combatant({ id: 'g1', label: 'Goblin 1' });
+const g2 = combatant({ id: 'g2', label: 'Goblin 2' });
 
 function at(current: string, round = 2, over: Partial<Encounter> = {}): Encounter {
   return encounter({
@@ -61,5 +63,16 @@ describe('TurnLeft', () => {
     expect(follow(at('pen'), at('brisa'), at('brisa'))).not.toBeNull();
     expect(follow(at('pen'), at('brisa'), at('pen'))).toBeNull();
     expect(follow(at('pen'), at('brisa'), at('g'))).toBeNull();
+  });
+
+  it('keeps the sentence while the same turn of the master is read again', () => {
+    const master = () => at('', 1, { masterTurn: true });
+    expect(follow(at('pen'), master(), master())?.lead).toBe('A vez voltou para o mestre.');
+  });
+
+  it('keeps the sentence of a group of NPCs, and names them together', () => {
+    const group = () => at('', 2, { turnGroupIds: ['g1', 'g2'], combatants: [g1, g2, pen] });
+    const start = at('pen', 2, { combatants: [g1, g2, pen] });
+    expect(follow(start, group(), group())?.lead).toBe('O mestre devolveu a vez para os Goblins.');
   });
 });

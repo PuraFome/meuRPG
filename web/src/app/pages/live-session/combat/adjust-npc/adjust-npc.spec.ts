@@ -8,6 +8,7 @@ import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import {
   type Combatant,
   CombatantKind,
+  CombatantState,
   EncounterStatus,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { VitalsVm } from '../../../../core/play/live-session.types';
@@ -373,6 +374,13 @@ describe('"Dano/Cura" on a player\'s character (#1930)', () => {
       'damage',
       6,
       'Agora: 0 de 44 PV · não soma falha contra a morte',
+    ],
+    [
+      'a heal on a dead character',
+      toren({ hitPointsCurrent: 0, state: CombatantState.DEAD }),
+      'heal',
+      6,
+      'Agora: 0 de 44 PV',
     ],
   ])('says what %s will do', (_, c, mode, amount, words) => {
     const sheet = open(c);

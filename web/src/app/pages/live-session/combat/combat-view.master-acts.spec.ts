@@ -433,4 +433,45 @@ describe('the master ends a part in a joint turn of two players', () => {
     expect(question(el)).toBeNull();
     expect(turnsEnded).toEqual(['p']);
   });
+
+  const joint = (brisa: Partial<Combatant>, pen: Partial<Combatant>) => ({
+    ...enc('br'),
+    turnGroupIds: ['br', 'p'],
+    combatants: [
+      pensantus({ id: 'br', label: 'Brisa', characterId: 'brisa-c', ...brisa }),
+      pensantus(pen),
+      goblin,
+    ],
+  });
+  const askOf = (el: HTMLElement, host: string) =>
+    plain(el.querySelector(`${host} app-next-turn [role="alertdialog"]`)?.textContent);
+
+  it.each([
+    ['laptop bar', false, 'app-combat-bar'],
+    ['phone bar', true, '.phone__bar'],
+  ])(
+    '%s: in a joint turn, asks nothing about another member who has not acted',
+    async (_, phone, host) => {
+      const { fixture, el, turnsEnded } = await mount(joint({}, { actionUsed: true }), { phone });
+      button(el, 'Agir por Pensantus')!.click();
+      await settle(fixture);
+      el.querySelector<HTMLButtonElement>(`${host} app-next-turn .next`)!.click();
+      await settle(fixture);
+      expect(askOf(el, host)).toBe('');
+      expect(turnsEnded).toEqual(['p']);
+    },
+  );
+
+  it.each([
+    ['laptop bar', false, 'app-combat-bar'],
+    ['phone bar', true, '.phone__bar'],
+  ])('%s: in a joint turn, asks about the member he acts for', async (_, phone, host) => {
+    const { fixture, el, turnsEnded } = await mount(joint({ actionUsed: true }, {}), { phone });
+    button(el, 'Agir por Pensantus')!.click();
+    await settle(fixture);
+    el.querySelector<HTMLButtonElement>(`${host} app-next-turn .next`)!.click();
+    await settle(fixture);
+    expect(askOf(el, host)).toContain('Passar a vez de Pensantus, que ainda não agiu?');
+    expect(turnsEnded).toEqual([]);
+  });
 });

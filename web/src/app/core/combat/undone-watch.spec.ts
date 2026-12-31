@@ -177,4 +177,27 @@ describe('watchUndoneRoll', () => {
     w.fight();
     expect(w.undone()).toEqual({ kind: 'action', back: '' });
   });
+
+  it('follows the hit that waits in a sheet opened again, never a newer miss', () => {
+    const w = watch({ resumed: true });
+    const hit = logEntry('hit', { damage: damageIn('AWAITING_ROLL') });
+    w.read(logEntry('miss'), hit);
+    w.fight({ actionUsed: true });
+    w.read(hit);
+    w.fight();
+    expect(w.undone()).toBeNull();
+    w.read();
+    w.fight();
+    expect(w.undone()).not.toBeNull();
+  });
+
+  it('follows the roll that appears once a held question is answered, in either order', () => {
+    const w = watch({ heldOpen: true, sent: () => false });
+    w.read(logEntry('old'));
+    w.read(logEntry('new'), logEntry('old'));
+    w.fight({ actionUsed: true });
+    w.read(logEntry('old'));
+    w.fight();
+    expect(w.undone()).toEqual({ kind: 'action', back: 'Sua ação voltou.' });
+  });
 });

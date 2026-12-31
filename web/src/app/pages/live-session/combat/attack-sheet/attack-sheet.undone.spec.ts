@@ -41,15 +41,15 @@ const pending = create(PendingDamageSchema, {
   status: PendingDamageStatus.AWAITING_ROLL,
 });
 
-async function open(over: Partial<AttackSheetData> = {}) {
+async function open(over: Partial<AttackSheetData> = {}, turn = 't', owed = pending) {
   const rollDamage = vi.fn(async (...args: unknown[]) => ({
     encounter: state.encounter(),
-    pending: { ...pending, id: args[2] as string, status: PendingDamageStatus.APPLIED },
+    pending: { ...owed, id: args[2] as string, status: PendingDamageStatus.APPLIED },
     cast: [],
   }));
   const state = new CombatState();
   let revision = 0;
-  const fight = (self: object = {}, current = 't') =>
+  const fight = (self: object = {}, current = turn) =>
     state.apply(
       encounter({
         currentCombatantId: current,
@@ -79,7 +79,7 @@ async function open(over: Partial<AttackSheetData> = {}) {
       {
         provide: CombatClient,
         useValue: fakeCombatClient({
-          turnOptions: async () => ({ pendingDamages: [pending] }),
+          turnOptions: async () => ({ pendingDamages: [owed] }),
           rollDamage,
         }),
       },
@@ -156,6 +156,66 @@ describe('AttackSheet: the master undoes', () => {
     expect(textOf(s.el)).toContain(
       'O mestre devolveu a vez para o Goblin 1. A sua vem em seguida.',
     );
+    expect(textOf(s.el.querySelector('.sheet__done')!)).toBe('Fechar');
+  });
+
+  it('says the heal was undone when what waits again is a heal', async () => {
+    const heal = { ...pending, healing: true };
+    const s = await open(
+      { resume: { pending: heal, targetLabel: 'Goblin 1' } as AttackSheetData['resume'] },
+      't',
+      heal,
+    );
+    s.tell(hit('AWAITING_ROLL'));
+    await s.draw();
+    s.tell(hit('APPLIED'));
+    await s.draw();
+    s.tell(hit('AWAITING_ROLL'));
+    await s.draw();
+    await s.draw();
+    expect(textOf(s.el)).toContain('O mestre desfez a cura. Role de novo.');
+  });
+
+  it('announces the damage undone alone and puts the focus on the button that rolls it', async () => {
+    const s = await waiting();
+    s.tell(hit('AWAITING_ROLL'));
+    await s.draw();
+    await s.rollInApp();
+    s.tell(hit('APPLIED'));
+    await s.draw();
+    s.tell(hit('AWAITING_ROLL'));
+    await s.draw();
+    await s.draw();
+    const status = [...s.el.querySelectorAll('[role=status]')].map((e) => textOf(e));
+    expect(status.join(' ')).toContain('O mestre desfez o dano. Role de novo.');
+    expect(document.activeElement).toBe(
+      s.el.querySelector('app-attack-damage-step app-roll-picker button'),
+    );
+  });
+
+  it('keeps to its own target: another creature attacked and undone says nothing', async () => {
+    const s = await waiting();
+    const other = logEntry('b', { targetId: 'g2', damage: damageIn('AWAITING_ROLL') });
+    s.fight({ actionUsed: true });
+    s.tell(other, hit('AWAITING_ROLL'));
+    await s.draw();
+    s.fight();
+    s.tell(hit('AWAITING_ROLL'));
+    await s.draw();
+    expect(s.el.querySelector('[data-testid=sheet-undone]')).toBeNull();
+  });
+
+  it('closes with "Fechar" when the turn is not the reader\'s', async () => {
+    const s = await open(
+      { resume: { pending, targetLabel: 'Goblin 1' } as AttackSheetData['resume'] },
+      'g',
+    );
+    s.fight({ reactionUsed: true });
+    s.tell(hit('AWAITING_ROLL'));
+    await s.draw();
+    s.fight();
+    s.tell();
+    await s.draw();
     expect(textOf(s.el.querySelector('.sheet__done')!)).toBe('Fechar');
   });
 });
