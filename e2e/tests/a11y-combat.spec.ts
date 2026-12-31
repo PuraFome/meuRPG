@@ -4460,3 +4460,72 @@ test('a arma com Recarga que já disparou passa no axe e nas conferências de la
   test.setTimeout(240_000);
   await scanLoadingRefusal(browser, 'dark', 390);
 });
+
+/** What a player reads when the master undoes (#1666, #1850): the attack sheet with the damage alone undone, then with the
+ * whole attack undone, and the turn's card once an ended turn is taken back. The sheet stays open in the player's page. */
+async function scanUndoneScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const viewport = { width, height: 900 };
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  const where = `(${colorScheme}, ${width}px)`;
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const table = await tableForCombat(m, p, `Acessibilidade desfazer ${Date.now()}`, true, true);
+    campaignId = table.campaignId;
+    await beginAttackCombatRPC(m, table, { Pensantus: 20, 'Capitão Goblin': 15, 'Goblin 1': 5, 'Goblin 2': 4 });
+    const undo = async () => {
+      const { id } = await getEncounterRPC(m, campaignId);
+      const log = await callRPC(m, 'meurpg.play.v1.CombatService/ListCombatLog', { campaignId, encounterId: id });
+      const { undoableEventId } = (await log.json()) as { undoableEventId: string };
+      await combatRPC(m, 'UndoLastAction', { campaignId, encounterId: id, expectedEventId: undoableEventId });
+    };
+
+    await openSessionPage(p, campaignId);
+    await p.getByRole('button', { name: 'Atacar com Raio de Fogo' }).click();
+    await p.getByRole('region', { name: 'Escolha do alvo' }).getByRole('button', { name: 'Escolher na lista' }).click();
+    await p.locator('label', { hasText: 'Goblin 1' }).click();
+    await p.getByRole('button', { name: 'Digitar o resultado' }).click();
+    await p.getByLabel(/Role 1d20/).fill('16');
+    await p.getByRole('button', { name: 'Confirmar 16' }).click();
+    await p.getByRole('button', { name: 'Digitar o resultado' }).click();
+    await p.getByLabel(/Role 1d10/).fill('3');
+    await p.getByRole('button', { name: 'Confirmar 3' }).click();
+    await expect(p.getByRole('button', { name: 'Voltar à sua vez' })).toBeFocused();
+
+    // An NPC's damage lands at once: the first undo takes back the damage alone, the second the attack.
+    await undo();
+    await expect(p.getByText('O mestre desfez o dano.')).toBeVisible();
+    await expectScreenPasses(p, `Atacar, o mestre desfez o dano ${where}`);
+    await undo();
+    await expect(p.getByTestId('sheet-undone')).toContainText('O mestre desfez este ataque. Sua ação voltou.');
+    await expect(p.getByRole('button', { name: 'Voltar à sua vez' })).toBeFocused();
+    await expectScreenPasses(p, `Atacar, o mestre desfez o ataque ${where}`);
+    await p.getByRole('button', { name: 'Voltar à sua vez' }).click();
+
+    // The turn comes round to Pensantus again, and the master takes back the end that brought it.
+    await p.getByRole('button', { name: 'Encerrar turno' }).click();
+    await p.getByRole('button', { name: 'Encerrar mesmo' }).click();
+    await passTurnsToAndWait(m, campaignId, 'Pensantus', p);
+    await expect(p.getByRole('button', { name: 'Encerrar turno' })).toBeVisible();
+    await undo();
+    await expect(p.getByText('O mestre devolveu a vez para o Goblin 2. A sua vem em seguida.')).toBeVisible();
+    await expectScreenPasses(p, `O cartão da vez, o mestre devolveu a vez ${where}`);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const [scheme, width] of [['light', 390], ['dark', 1440]] as const) {
+  test(`o que o jogador lê quando o mestre desfaz passa no axe e no layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    await scanUndoneScreens(browser, scheme, width);
+  });
+}
