@@ -115,25 +115,13 @@ export class RowFoot {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private dropped = false;
-  /** The take back was seen on its way. */
-  private sent = false;
 
   constructor() {
     // Once the correction is gone, the focus that was on "Desistir da correção" goes to "Corrigir iniciativa"; a focus that
     // has gone elsewhere meanwhile is left there.
     afterRenderEffect(() => {
-      const waits = this.c().initiativeNext !== undefined; // read first, so the effect follows it
-      const busy = this.busy();
-      if (!this.dropped) {
-        return;
-      }
-      if (waits) {
-        // Done with the correction still there: the take back was refused.
-        if (busy) {
-          this.sent = true;
-        } else if (this.sent) {
-          this.dropped = false;
-        }
+      // Read first, so the effect follows it.
+      if (this.c().initiativeNext !== undefined || !this.dropped) {
         return;
       }
       this.dropped = false;
@@ -156,7 +144,6 @@ export class RowFoot {
     // `disabledInteractive` keeps the button focusable, so the click still arrives.
     if (!this.busy()) {
       this.dropped = true;
-      this.sent = false;
       this.takeBack.emit();
     }
   }

@@ -104,23 +104,6 @@ describe('OrderList, correcting an initiative', () => {
     expect(back).toEqual(['t']);
   });
 
-  it('leaves the focus alone when a refused take back is applied by the round later', async () => {
-    const { fixture, button, show } = setup(toren({ initiativeNext: 19, initiativeNextRound: 3 }));
-    const settle = async (busy: boolean) => {
-      fixture.componentRef.setInput('busy', busy);
-      fixture.detectChanges();
-      await fixture.whenStable();
-    };
-    const drop = button('Desistir da correção')!;
-    drop.click();
-    await settle(true);
-    await settle(false);
-    drop.blur();
-    show(toren({ initiative: 19 }));
-    await settle(false);
-    expect(document.activeElement).toBe(document.body);
-  });
-
   it('puts the focus on "Corrigir iniciativa" once the correction is taken back', async () => {
     const { fixture, button, show } = setup(toren({ initiativeNext: 19, initiativeNextRound: 3 }));
     const drop = button('Desistir da correção')!;
