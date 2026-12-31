@@ -328,3 +328,29 @@ func TestRemovalOfAHiddenNPCTellsAPlayerNothingSince(t *testing.T) {
 		t.Errorf("since %d after a hidden NPC left = full %v, %v, last %d; want nothing", before.GetLastSeq(), after.GetFull(), after.GetRounds(), after.GetLastSeq())
 	}
 }
+
+// TestACreatureItsOwnerSendsAwayKeepsTheNameInTheLinesAlreadyRead also holds that the dismissal writes no line that it left, and
+// that one hidden by then (no call hides a player's creature: the row is written) names itself to no other player.
+func TestACreatureItsOwnerSendsAwayKeepsTheNameInTheLinesAlreadyRead(t *testing.T) {
+	t.Parallel()
+	for name, hidden := range map[string]bool{"seen": false, "hidden": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := characterLeftFight(t)
+			var wolf string
+			if err := f.a.h.pool.QueryRow(t.Context(), `UPDATE combatants SET hidden = $2 WHERE id = $1 RETURNING creature_id`, f.a.id(t, "Presa"), hidden).Scan(&wolf); err != nil {
+				t.Fatalf("find the wolf: %v", err)
+			}
+			f.a.wantTheSameLinesAfter(t, f.e, "Presa", func() { f.a.dismissCreatureAs(t, f.a.ana, wolf) })
+			for reader, u := range f.a.readers() {
+				lines := f.a.entriesOf(t, u, f.e)
+				if slices.ContainsFunc(lines, func(en *playv1.CombatLogEntry) bool { return en.GetKind() == playv1.CombatLogKind_COMBAT_LOG_KIND_COMBATANT_LEFT }) {
+					t.Errorf("%s reads that somebody left:\n%s\nwant no such line of a dismissal", reader, entryList(lines))
+				}
+				if hidden && (u == f.a.caio || u == f.a.bia) && strings.Contains(entryList(lines), "Presa") {
+					t.Errorf("%s reads the name of a hidden creature:\n%s", reader, entryList(lines))
+				}
+			}
+		})
+	}
+}

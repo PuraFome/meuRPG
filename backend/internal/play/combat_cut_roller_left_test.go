@@ -101,7 +101,7 @@ func TestACreatureThatLeavesEndsTheCutLinesOfItsRoll(t *testing.T) {
 		{"its owner sends it away", func(t *testing.T, fc *forgottenCut, wolf string) {
 			t.Helper()
 			fc.a.dismissCreatureAs(t, fc.a.bia, wolf)
-		}, false, 1},
+		}, true, 1},
 		{"the master removes it from the combat", func(t *testing.T, fc *forgottenCut, _ string) {
 			t.Helper()
 			fc.a.removeFromCombat(t, fc.e, "Lobo atroz 1")
