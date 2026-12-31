@@ -150,7 +150,7 @@ export class CastDamage {
       }
       return true;
     } catch (err) {
-      this.host.error.set(goneError('damage', err, 'rolar o dano'));
+      this.host.error.set(goneError('roll', err, 'rolar o dano'));
       return false;
     } finally {
       this.host.busy.set(false);

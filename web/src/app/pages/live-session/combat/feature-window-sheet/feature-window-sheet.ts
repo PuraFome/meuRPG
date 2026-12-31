@@ -373,6 +373,6 @@ export class FeatureWindowSheet {
   private refusal(err: unknown): { readonly lead: string; readonly rest: string } {
     const blocked = encounterBlocked(err);
     const own = blocked ? featureRefusalText(blocked, (id) => this.labelOf(id)) : '';
-    return leadOf(own || goneError('question', err, 'responder à reação'));
+    return leadOf(own || goneError('aimed', err, 'responder à reação'));
   }
 }

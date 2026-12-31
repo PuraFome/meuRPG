@@ -23,7 +23,7 @@ export function readiedRefusalText(
   ) {
     return `Não deu para soltar a magia com essa escolha. Confira ${asked(plan)}. ${lossText(readied.slotLevel)}`;
   }
-  return goneError('question', err, doing);
+  return goneError('aimed', err, doing);
 }
 
 /** What the window asks of a held spell: its targets, and the darts or rays when it splits them. */

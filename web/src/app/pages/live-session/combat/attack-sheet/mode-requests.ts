@@ -128,7 +128,7 @@ export class ModeRequests {
         this.picked.set(null);
         this.reason.set('');
       },
-      (err) => this.host.error.set(goneError('question', err, 'cancelar o pedido')),
+      (err) => this.host.error.set(goneError('request', err, 'cancelar o pedido')),
     );
   }
 }

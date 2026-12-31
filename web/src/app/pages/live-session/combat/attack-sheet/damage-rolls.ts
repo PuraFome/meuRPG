@@ -78,7 +78,7 @@ export class DamageRolls implements DamageActions {
       (err) => {
         const fail = () =>
           ConnectError.from(err).code === Code.NotFound
-            ? this.s.error.set(goneError('damage', err))
+            ? this.s.error.set(goneError('roll', err))
             : this.host.fail(err);
         return who ? refuseSecond(this.s, this.host.api, who, err, fail) : fail();
       },
