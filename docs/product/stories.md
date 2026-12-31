@@ -427,7 +427,7 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
   While damage is unapplied, "Próximo turno" asks "Há dano sem aplicar. Passar o turno mesmo assim?".
   Armor class is master-only.
 - **Given** the turn of a player's character that has not acted (no Action, no bonus action, no movement spent), **when** the master taps "Próximo turno", **then** the app asks in place "Passar a vez de Toren, que ainda não agiu?" with "Cancelar" and "Passar a vez" (a turn that passed does not come back); an NPC's turn, a character who acted and a character at 0 hit points are not asked: the death save is the whole of their turn, so once it is made "Próximo turno" passes at once.
-- **Given** the combat log, **when** anyone reads it, **then** it shows the rounds, newest first, as each audience may read it, with the header "Em andamento desde 20:05". The master undoes the last action by name ("Desfazer o ataque do Capitão Goblin ao Toren (5 de dano)?").
+- **Given** the combat log, **when** anyone reads it, **then** it shows the rounds, newest first, as each audience may read it, with the header "Em andamento desde 20:05". The master undoes the last action one step at a time, and the question names the step that goes back and what stays ("Desfazer o dano de 5 aplicado em Toren?", "Ficam o ataque do Goblin 1 e o dano rolado.").
 
 **Rests and class resources**
 - **Given** the master takes a short or long rest, **when** they confirm the list of what comes back, **then** the resources recharge as the SRD says; a player spends hit dice by die size at the end of a short rest (with a bard in the party, the first die of each short rest also brings the Song of Rest die).

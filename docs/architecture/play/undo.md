@@ -161,6 +161,10 @@ Any other event with no line of its own is `OTHER`, as is the master's "Sem rea√
 One roll that settled several creatures names no target.
 The field is absent when the event's own line says the step.
 A new undoable kind goes in the table of `TestUndoStep_EveryUndoableKindHasItsWords`.
+The web words the question from it (`core/combat/undo-words.ts`): the step that goes back, and below it what stays.
+The entry that has the button gives the words the step does not carry, as the spell's or the area's name.
+With no `undo_step` the words are the entry's own.
+The button follows `undoable_event_id`, so it is offered even when no entry is marked.
 
 **A running fight's entry and initiative.**
 "Desfazer" takes back the roll, then the entry; after the end of a turn it is reached only by taking that end back first, as for every action.
