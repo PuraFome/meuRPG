@@ -36,7 +36,17 @@ export class UndoneNotice {
   template: `@if (notice(); as n) {
     <button #button matButton="filled" type="button" [class]="look()" (click)="done.emit()">{{ n.left ? 'Fechar' : label() }}</button>
   }`,
-  styles: ':host { display: contents; }',
+  styles: `
+    :host {
+      display: contents;
+    }
+
+    button {
+      --mat-button-filled-container-height: 48px;
+      --mat-button-filled-focus-state-layer-opacity: 0;
+      width: 100%;
+    }
+  `,
 })
 export class UndoneButton {
   readonly notice = input.required<SheetNotice | null>();
