@@ -758,3 +758,117 @@ func TestTwoCorrectionsOfOneCombatantAtOnce(t *testing.T) {
 		t.Errorf("initiative_next = %d (19: %v, 18: %v)", got, first, second)
 	}
 }
+
+// nextRoundOf are the labels of next_round_ids as u reads them.
+func (a *armed) nextRoundOf(t *testing.T, u *user) string {
+	t.Helper()
+	e := a.get(t, u)
+	var out []string
+	for _, id := range e.GetNextRoundIds() {
+		i := slices.IndexFunc(e.GetCombatants(), func(c *playv1.Combatant) bool { return c.GetId() == id })
+		if i < 0 {
+			t.Fatalf("next_round_ids names %s, which is not in the copy", id)
+		}
+		out = append(out, e.GetCombatants()[i].GetLabel())
+	}
+	return orderOf(out)
+}
+
+// wantNextRound fails unless the master and Toren's player read this next round and Pensantus' player reads none.
+func (a *armed) wantNextRound(t *testing.T, when, master, toren string) {
+	t.Helper()
+	for who, c := range map[string]struct {
+		u    *user
+		want string
+	}{"the master": {a.master, master}, "Toren's player": {a.caio, toren}, "another player": {a.ana, ""}} {
+		if got := a.nextRoundOf(t, c.u); got != c.want {
+			t.Errorf("%s: %s reads the next round %q, want %q", when, who, got, c.want)
+		}
+	}
+}
+
+func TestCorrectInitiativeSendsTheOrderOfTheNextRound(t *testing.T) {
+	t.Parallel()
+	a := totals(t)
+	a.turnTo(t, 2, "Pensantus")
+	a.wantNextRound(t, "nothing waits", "", "")
+	a.fix(t, "Toren", 3) // it acted: it waits
+	const next = "Brisa,Pensantus,Goblin,Capitão Goblin,Toren"
+	a.wantNextRound(t, "waiting", next, next)
+	if _, err := a.takeBack(t, "Toren"); err != nil {
+		t.Fatalf("CorrectInitiative(take back) error = %v", err)
+	}
+	a.wantNextRound(t, "taken back", "", "")
+	a.fix(t, "Toren", 3)
+	a.turnTo(t, 3, "Brisa")
+	a.wantNextRound(t, "the round changed", "", "")
+}
+
+func TestCorrectInitiativeSendsTheNextRoundOfASummonOfThree(t *testing.T) {
+	t.Parallel()
+	a := newSummoners(t)
+	e := a.toSalvia(t, a.summonersFight(t))
+	res, err := a.cast(t, a.bia, e, "Sálvia", conjureAnimals, slotOfLevel(3), nil, func(r *playv1.CastSpellRequest) {
+		r.Roll = &playv1.CastSpellRequest_D20Face{D20Face: 8}
+		r.Summon = &playv1.SummonChoice{Option: 2, CreatureKeys: []string{"monster:ape", "monster:ape", "monster:ape", "monster:ape"}}
+	})
+	if err != nil {
+		t.Fatalf("CastSpell(conjure animals) error = %v", err)
+	}
+	ids := res.GetSummonedCombatantIds()
+	if _, err := a.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
+		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: ids[3], IdempotencyKey: newKey(),
+	})); err != nil {
+		t.Fatalf("RemoveCombatant() error = %v", err)
+	}
+	three := ids[:3]
+	// The summon goes to the other end of the order from the side of the turn it is on, so the total waits.
+	order := a.get(t, a.master)
+	at := func(id string) int {
+		return slices.IndexFunc(order.GetCombatants(), func(c *playv1.Combatant) bool { return c.GetId() == id })
+	}
+	total, first := int32(1), false
+	if at(three[0]) > at(order.GetCurrentCombatantId()) {
+		total, first = 99, true
+	}
+	answer, err := a.correction(t, a.master, three[0], func(r *playv1.CorrectInitiativeRequest) { r.Total, r.DryRun = &total, true })
+	if err != nil {
+		t.Fatalf("CorrectInitiative(dry run) error = %v", err)
+	}
+	if _, err := a.correction(t, a.master, three[0], func(r *playv1.CorrectInitiativeRequest) {
+		r.Total, r.Expected = &total, answer.GetCorrection()
+	}); err != nil {
+		t.Fatalf("CorrectInitiative() error = %v", err)
+	}
+	for who, u := range map[string]*user{"the master": a.master, "their owner": a.bia} {
+		next := a.get(t, u).GetNextRoundIds()
+		end := 0
+		if !first {
+			end = len(next) - len(three)
+		}
+		if len(next) != len(a.get(t, u).GetCombatants()) || end < 0 {
+			t.Fatalf("%s reads next_round_ids %v, want the whole copy", who, next)
+		}
+		for _, id := range next[end : end+len(three)] {
+			if !slices.Contains(three, id) {
+				t.Errorf("%s reads next_round_ids %v, want the three creatures %v together at the end it moves to", who, next, three)
+			}
+		}
+	}
+}
+
+// A ridden mount takes its rider's place, so the correction that waits for the ride's end changes no next round.
+func TestCorrectInitiativeWaitingOnARiddenMountSendsNoNextRound(t *testing.T) {
+	t.Parallel()
+	c := newCave(t)
+	c.fight(t)
+	c.steed(t)
+	c.fix(t, "Ogro", 30) // before Toren, who is on turn: it waits
+	if got := c.nextRoundOf(t, c.master); !strings.HasPrefix(got, "Ogro,") {
+		t.Errorf("before the mount the master reads the next round %q, want the Ogro first", got)
+	}
+	c.mustMount(t, c.caio, "Toren", "Ogro")
+	if got := c.nextRoundOf(t, c.master); got != "" {
+		t.Errorf("the master reads the next round %q, want none", got)
+	}
+}

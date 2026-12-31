@@ -5038,8 +5038,12 @@ type Encounter struct {
 	// order of their last leaves, each once: the master gets all, a player only their own, the table screen none. Read while the
 	// fight runs and, by the master, once it ended (who receives XP); never in setup.
 	LeftCharacters []*LeftCharacter `protobuf:"bytes,36,rep,name=left_characters,json=leftCharacters,proto3" json:"left_characters,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// The combatants of this copy in the order of the next round, with the waiting totals (`Combatant.initiative_next`) that this
+	// copy carries in force; empty when it carries none. So a player reads the next round with their own waiting total alone, and
+	// the table screen none (RN-10, RN-20).
+	NextRoundIds  []string `protobuf:"bytes,37,rep,name=next_round_ids,json=nextRoundIds,proto3" json:"next_round_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Encounter) Reset() {
@@ -5299,6 +5303,13 @@ func (x *Encounter) GetMountSave() *MountSavePrompt {
 func (x *Encounter) GetLeftCharacters() []*LeftCharacter {
 	if x != nil {
 		return x.LeftCharacters
+	}
+	return nil
+}
+
+func (x *Encounter) GetNextRoundIds() []string {
+	if x != nil {
+		return x.NextRoundIds
 	}
 	return nil
 }
@@ -34869,7 +34880,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x12jump_running_start\x18\t \x01(\bR\x10jumpRunningStart\x12^\n" +
 	"\x15familiar_sight_reason\x18\x14 \x01(\x0e2*.meurpg.play.v1.FamiliarSightBlockedReasonR\x13familiarSightReason\x12#\n" +
 	"\rspace_squares\x18\n" +
-	" \x01(\x05R\fspaceSquares\"\xb9\r\n" +
+	" \x01(\x05R\fspaceSquares\"\xdf\r\n" +
 	"\tEncounter\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x127\n" +
@@ -34912,7 +34923,8 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x10sunlight_squares\x18\" \x03(\v2\x1e.meurpg.play.v1.SunlightSquareR\x0fsunlightSquares\x12>\n" +
 	"\n" +
 	"mount_save\x18# \x01(\v2\x1f.meurpg.play.v1.MountSavePromptR\tmountSave\x12F\n" +
-	"\x0fleft_characters\x18$ \x03(\v2\x1d.meurpg.play.v1.LeftCharacterR\x0eleftCharacters\"f\n" +
+	"\x0fleft_characters\x18$ \x03(\v2\x1d.meurpg.play.v1.LeftCharacterR\x0eleftCharacters\x12$\n" +
+	"\x0enext_round_ids\x18% \x03(\tR\fnextRoundIds\"f\n" +
 	"\rLeftCharacter\x12!\n" +
 	"\fcharacter_id\x18\x01 \x01(\tR\vcharacterId\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x1c\n" +

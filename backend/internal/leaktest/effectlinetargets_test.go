@@ -39,8 +39,8 @@ func newEffTable(t *testing.T, hideB bool) *effTable {
 	return newEffTableWith(t, effOptions{hideB: hideB})
 }
 
-// effOptions are the ways the table differs: B hidden, a map without fog, and the order of turns fixed.
-type effOptions struct{ hideB, noFog, fixedOrder bool }
+// effOptions are the ways the table differs: B hidden, a map without fog, no map at all, and the order of turns fixed.
+type effOptions struct{ hideB, noFog, noMap, fixedOrder bool }
 
 // effFaces are the initiative faces that fix the order of turns: Ana, Caio, A, B, C.
 var effFaces = map[string]int32{"ana": 16, "caio": 14, "A": 8, "B": 6, "C": 4}
@@ -71,7 +71,11 @@ func newEffTableWith(t *testing.T, o effOptions) *effTable {
 	w.paint(w.fogMap, mapsv1.MapLayer_MAP_LAYER_WALL, 1, wall)
 	must(m.maps.SetMapFog(ctx, rq(&mapsv1.SetMapFogRequest{CampaignId: w.campaign, MapId: w.fogMap, FogEnabled: new(!o.noFog), GroupVision: new(false), BaseLight: mapsv1.LightLevel_LIGHT_LEVEL_DIM.Enum()})))
 	w.session = must(m.play.StartGameSession(ctx, rq(&playv1.StartGameSessionRequest{CampaignId: w.campaign}))).GetGameSession().GetId()
-	must(m.play.SetCurrentMap(ctx, rq(&playv1.SetCurrentMapRequest{CampaignId: w.campaign, MapId: w.fogMap})))
+	mode := playv1.EncounterMode_ENCOUNTER_MODE_THEATRE
+	if !o.noMap {
+		mode = playv1.EncounterMode_ENCOUNTER_MODE_UNSPECIFIED
+		must(m.play.SetCurrentMap(ctx, rq(&playv1.SetCurrentMapRequest{CampaignId: w.campaign, MapId: w.fogMap})))
+	}
 
 	anaPC := w.pc(w.ana, "Pensantus", "race:gnome")
 	caioPC := w.pc(w.caio, "Vael", "race:gnome")
@@ -85,25 +89,32 @@ func newEffTableWith(t *testing.T, o effOptions) *effTable {
 		chars[sym] = npc
 		participants = append(participants, &playv1.Participant{CharacterId: npc.GetId(), Hidden: new(false)})
 	}
-	e := must(m.combat.StartEncounter(ctx, rq(&playv1.StartEncounterRequest{CampaignId: w.campaign, IdempotencyKey: newKey(), Name: "Caverna", Participants: participants}))).GetEncounter()
+	e := must(m.combat.StartEncounter(ctx, rq(&playv1.StartEncounterRequest{CampaignId: w.campaign, IdempotencyKey: newKey(), Name: "Caverna", Mode: mode, Participants: participants}))).GetEncounter()
 	for _, cb := range e.GetCombatants() {
 		z.enter(o, e.GetId(), chars, cb)
 	}
 	z.enc = e
-	for _, sym := range effOrder {
-		z.put(sym, effSquares[sym][0], effSquares[sym][1])
-	}
-	w.place(w.fogMap, anaPC.GetId(), 3, 5)
-	w.place(w.fogMap, caioPC.GetId(), 20, 12)
-	for _, sym := range []string{"A", "B", "C"} {
-		w.place(w.fogMap, chars[sym].GetId(), 0, 0)
-		w.showToken(w.fogMap, chars[sym].GetId())
+	if !o.noMap {
+		z.layOut(chars)
 	}
 	if o.hideB {
 		must(m.combat.SetCombatantHidden(ctx, rq(&playv1.SetCombatantHiddenRequest{CampaignId: w.campaign, EncounterId: e.GetId(), CombatantId: z.ids["B"], IdempotencyKey: newKey(), Hidden: true})))
 	}
 	z.enc = must(m.combat.BeginCombat(ctx, rq(&playv1.BeginCombatRequest{CampaignId: w.campaign, EncounterId: e.GetId(), IdempotencyKey: newKey()}))).GetEncounter()
 	return z
+}
+
+// layOut puts the combatants in their squares and their tokens on the map.
+func (z *effTable) layOut(chars map[string]*charactersv1.Character) {
+	for _, sym := range effOrder {
+		z.put(sym, effSquares[sym][0], effSquares[sym][1])
+	}
+	z.place(z.fogMap, chars["ana"].GetId(), 3, 5)
+	z.place(z.fogMap, chars["caio"].GetId(), 20, 12)
+	for _, sym := range []string{"A", "B", "C"} {
+		z.place(z.fogMap, chars[sym].GetId(), 0, 0)
+		z.showToken(z.fogMap, chars[sym].GetId())
+	}
 }
 
 // enter records the combatant's symbol and label, and submits the initiative of a player's combatant, and of an NPC too

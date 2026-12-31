@@ -2898,6 +2898,10 @@ message Encounter {
   // order of their last leaves, each once: the master gets all, a player only their own, the table screen none. Read while the
   // fight runs and, by the master, once it ended (who receives XP); never in setup.
   repeated LeftCharacter left_characters = 36;
+  // The combatants of this copy in the order of the next round, with the waiting totals (`Combatant.initiative_next`) that this
+  // copy carries in force; empty when it carries none. So a player reads the next round with their own waiting total alone, and
+  // the table screen none (RN-10, RN-20).
+  repeated string next_round_ids = 37;
 }
 
 // LeftCharacter is a player's character that left the running fight (Encounter.left_characters).
