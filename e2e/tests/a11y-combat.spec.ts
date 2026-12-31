@@ -422,6 +422,12 @@ async function scanActionScreens(browser: Browser, colorScheme: 'light' | 'dark'
     await m.getByRole('button', { name: 'Dano/Cura: Goblin 1' }).click();
     await expect(m.getByRole('heading', { name: 'Dano ou cura em Goblin 1' })).toBeVisible();
     await expectScreenPasses(m, `Dano/Cura de um NPC ${where}`);
+    await m.keyboard.press('Escape');
+    await adjustVitalsRPC(m, campaignId, table.characterId, { hitPointsCurrent: 0 });
+    await openOrderRow(m, 'Pensantus');
+    await m.getByRole('button', { name: 'Dano/Cura: Pensantus' }).click();
+    await expect(m.getByRole('dialog')).toContainText(/\b0 de \d+ PV/);
+    await expectScreenPasses(m, `Dano/Cura de um personagem com 0 PV ${where}`);
   } finally {
     if (campaignId) {
       await endOpenSessionRPC(m, campaignId);
@@ -4531,7 +4537,20 @@ async function scanUndoneScreens(browser: Browser, colorScheme: 'light' | 'dark'
     await endTurnOf(p, m, campaignId, 'Pensantus');
     await passTurnsToAndWait(m, campaignId, 'Pensantus', p);
     await expect(p.getByRole('button', { name: 'Encerrar turno' })).toBeVisible();
+    // The player's attack sheet is open, nothing rolled, when the master reads the question and takes the turn back.
+    await p.getByRole('button', { name: 'Atacar com Raio de Fogo' }).click();
+    await p.getByRole('region', { name: 'Escolha do alvo' }).getByRole('button', { name: 'Escolher na lista' }).click();
+    await expect(p.getByRole('heading', { name: 'Atacar com Raio de Fogo' })).toBeVisible();
+    await openSessionPage(m, campaignId);
+    await openCombatPanel(m, 'Registro');
+    await m.getByRole('button', { name: 'Desfazer última ação' }).click();
+    await expect(m.getByText('Desfazer o fim do turno do Goblin 2?')).toBeVisible();
+    await expectScreenPasses(m, `Desfazer o fim de um turno ${where}`);
+    await m.getByRole('button', { name: 'Voltar' }).click();
     await undo();
+    await expect(p.getByTestId('sheet-undone')).toContainText('O mestre devolveu a vez para o Goblin 2.');
+    await expectScreenPasses(p, `Atacar, o mestre devolveu a vez com a folha aberta ${where}`);
+    await p.getByRole('dialog').getByRole('button', { name: 'Fechar' }).last().click();
     await expect(p.getByText('O mestre devolveu a vez para o Goblin 2. A sua vem em seguida.')).toBeVisible();
     await expectScreenPasses(p, `O cartão da vez, o mestre devolveu a vez ${where}`);
   } finally {
