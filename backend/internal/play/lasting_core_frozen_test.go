@@ -156,7 +156,7 @@ func (a *armed) coreEvents(t *testing.T, kinds ...string) string {
 func (a *armed) coreCanonical(t *testing.T, payload string) string {
 	t.Helper()
 	var v any
-	if err := json.Unmarshal([]byte(payload), &v); err != nil {
+	if err := json.Unmarshal([]byte(sortEmbeddedJSON(t, payload)), &v); err != nil {
 		t.Fatalf("read a payload: %v", err)
 	}
 	// The target a line names is the first row of the casting, in a random order for the rows made
