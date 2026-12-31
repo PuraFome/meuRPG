@@ -383,6 +383,6 @@ The replay runs in a savepoint (`releaseHold`): a refusal drops the held cast an
 | `readied_fired` with `opened` (the fire) | None | Yes, while its window was not answered |
 | `readied_fired` with `ended: ignored` (the pass) | `READIED_FIRED` (105), status `IGNORED` | Yes |
 | The used action's event with `readied.ended: fired` | `READIED_FIRED` (105), status `FIRED`, before the action's own line | Yes, with the action |
-| `readied_lost` | `READIED_LOST` (106) | Passed over by the undo of the change that defeated or dismissed the readier |
+| `readied_lost` | `READIED_LOST` (106) | With the end of the turn that lost it; passed over by the undo of an action that defeated or dismissed the readier |
 | `readied_lost` with `ended: broken` | `READIED_LOST` (106), status `BROKEN` | With the change that ended the concentration, when it gives it back |
 | `readied_lost` with `ended: ignored` (a spell's pass) | `READIED_LOST` (106), status `IGNORED` | With the pass |

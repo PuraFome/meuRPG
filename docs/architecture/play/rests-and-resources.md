@@ -158,7 +158,7 @@ It is spent when the player rerolls a failed saving throw (the held-roll questio
 Keeping the roll spends nothing.
 The undo of a death save gives the use back (`spendResourceBack`).
 The undo of a concentration save gives it back too.
-An effect save has no undo of its own, so the use it spent stays spent.
+The undo of an effect save gives it back too.
 The answer to an area's save goes back with the action that asked it, and the use comes back.
 A saving throw rolled inside someone else's call never offers it.
 

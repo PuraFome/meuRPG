@@ -6,6 +6,7 @@ import {
   type CombatLogEntry,
   type CombatLogRound,
   type ListCombatLogResponse,
+  type UndoStep,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { CombatClient } from './combat-client';
 import { undoableEntry } from './combat-log';
@@ -25,6 +26,8 @@ export class CombatLogState {
   readonly rounds = signal<readonly CombatLogRound[]>([]);
   /** The event `UndoLastAction` would take back; only the master gets it. */
   readonly undoableId = signal('');
+  /** What that event takes back, when the line that offers it would not say it (`undo_step`). */
+  readonly undoStep = signal<UndoStep | undefined>(undefined);
   readonly loaded = signal(false);
   readonly undoable = computed(() => undoableEntry(this.rounds()));
   private asked = 0;
@@ -56,12 +59,18 @@ export class CombatLogState {
     }
   }
 
+  /** Whether what is held was read for this combat. */
+  holds(encounterId: string): boolean {
+    return this.heldFor === encounterId;
+  }
+
   private apply(res: ListCombatLogResponse, asked: boolean, encounterId: string): void {
     const whole = res.full || asked;
     this.rounds.set(whole ? res.rounds : mergeRounds(this.rounds(), res.rounds));
     // The flag of a held entry may be old: it is right only on the entry this answer sends.
     this.rounds.update((rounds) => withUndoable(rounds, res));
     this.undoableId.set(res.undoableEventId);
+    this.undoStep.set(res.undoStep);
     this.lastSeq = res.lastSeq;
     this.heldFor = encounterId;
     this.needFull = false;
@@ -72,6 +81,7 @@ export class CombatLogState {
     this.asked++;
     this.rounds.set([]);
     this.undoableId.set('');
+    this.undoStep.set(undefined);
     this.loaded.set(false);
     this.lastSeq = WHOLE_LOG;
     this.heldFor = '';

@@ -1,4 +1,5 @@
 import type { Combatant } from '../../../gen/meurpg/play/v1/combat_pb';
+import { hitPointsAfter } from './attack-flow';
 
 /** Hit points as a pair. */
 export interface Pool {
@@ -38,4 +39,16 @@ export function vitalsPool(v: {
   return v.wildShape
     ? { current: v.wildShape.hitPointsCurrent, max: v.wildShape.hitPointsMax }
     : { current: v.hitPointsCurrent, max: v.hitPointsMax };
+}
+
+/** The beast's and the druid's own hit points after a damage: temporary ones first, then the beast's; what it cannot
+ * take passes to the druid (SRD 5.1, "Wild Shape"). */
+export function damagedInForm(
+  beast: number,
+  own: number,
+  temporary: number,
+  amount: number,
+): { readonly beast: number; readonly own: number } {
+  const over = Math.max(0, amount - temporary - beast);
+  return { beast: hitPointsAfter(beast, temporary, amount), own: hitPointsAfter(own, 0, over) };
 }

@@ -1,8 +1,8 @@
 import { Code, ConnectError } from '@connectrpc/connect';
 
 import { type ReadiedAction, ReadiedKind } from '../../../gen/meurpg/play/v1/combat_pb';
-import { combatErrorMessage } from './combat-errors';
 import type { ReleasePlan } from './readied-release';
+import { goneError } from './gone-errors';
 
 /**
  * The words of a refused answer of a readied action. A held spell is released with `AnswerReaction`, which carries the targets with
@@ -23,7 +23,7 @@ export function readiedRefusalText(
   ) {
     return `Não deu para soltar a magia com essa escolha. Confira ${asked(plan)}. ${lossText(readied.slotLevel)}`;
   }
-  return combatErrorMessage(err, doing);
+  return goneError('aimed', err, doing);
 }
 
 /** What the window asks of a held spell: its targets, and the darts or rays when it splits them. */

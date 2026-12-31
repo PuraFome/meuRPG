@@ -353,8 +353,8 @@ func TestLegendarySpend_MoveToTheSameSquareIsRefusedAndSpendsNothing(t *testing.
 	}
 }
 
-// The undo of each of the three gives the actions back, and only the last action can be undone: a turn that
-// passed in between closes the chain, so an undo cannot cross the reset at the creature's own turn.
+// The undo of each of the three gives the actions back, and only the last change can be undone: a turn that
+// passed in between is taken back first.
 func TestLegendarySpend_UndoGivesTheActionsBack(t *testing.T) {
 	t.Parallel()
 	a, e := onToren(t)
@@ -376,11 +376,16 @@ func TestLegendarySpend_UndoGivesTheActionsBack(t *testing.T) {
 		t.Errorf("after the undo of the attack: spent = %d, action %v, attacks %d; want 0, false, 0", got, d.GetActionUsed(), a.attacksOf(t, "Draco"))
 	}
 
-	// A turn that passed closes the chain: the spend cannot be undone, and its reset is not crossed.
+	// A turn that passed is the last change: its end is taken back first, then the spend.
 	a.mustSpendLegendary(t, e, "Draco", "detect")
+	spend := a.log(t, a.master, e).GetUndoableEventId()
 	e = a.passTo(t, e, "Pensantus")
-	if id := a.log(t, a.master, e).GetUndoableEventId(); id != "" {
-		t.Errorf("after the turn passed the master may undo %q, want nothing", id)
+	if id := a.log(t, a.master, e).GetUndoableEventId(); id == "" || id == spend {
+		t.Fatalf("after the turn passed the log offers %q, want its end", id)
+	}
+	a.undoLast(t, e)
+	if id := a.log(t, a.master, e).GetUndoableEventId(); id != spend {
+		t.Errorf("after the end is taken back the log offers %q, want the spend %q", id, spend)
 	}
 }
 

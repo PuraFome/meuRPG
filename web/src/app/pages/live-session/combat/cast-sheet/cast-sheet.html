@@ -1,8 +1,10 @@
-<app-sheet-frame [title]="heading()" [subtitle]="tx.subtitle()" [reading]="opts.reading()" readingId="cast-reading" [subtitleLead]="headLead()" [leadMark]="!!release" [icon]="headIcon()" [phone]="inSheet" [closable]="!release" (closed)="close()">
+<app-sheet-frame [title]="heading()" [subtitle]="tx.subtitle()" [reading]="opts.reading()" readingId="cast-reading" [subtitleLead]="headLead()" [leadMark]="!!release" [icon]="headIcon()" [phone]="inSheet" [closable]="closable()" (closed)="close()">
   @if (!s.done() && !gone()) {
-    <app-spell-help head-action [name]="data.name" (press)="describe()" />
+    <app-spell-help head-action [class.cast__gone]="!!notice()" [name]="data.name" (press)="describe()" />
   }
   <div class="body">
+    <app-undone-notice [notice]="notice()" />
+    <div class="cast__rest" [hidden]="!!notice()">
     @if (s.error()) {
       <div class="mr-notice mr-notice--danger" role="alert">
         <mat-icon aria-hidden="true">error</mat-icon>
@@ -398,6 +400,7 @@
           [canType]="canTypeDamage"
           [preferApp]="preferApp"
           [busy]="s.busy()"
+          [redo]="!!damage.redone()"
           [(typing)]="s.typing"
           (app)="damage.rollAll()"
           (typed)="rollTyped($event)"
@@ -408,15 +411,19 @@
       <app-cast-slots [after]="tx.after()" [shieldLost]="tx.shieldLost()" [notes]="tx.notes()" />
     }
     <app-cast-wait [card]="waiting.card()" />
+    </div>
   </div>
 
+  <div foot [class.cast__gone]="!notice()">
+    <app-undone-button [notice]="notice()" [label]="caster.doneLabel" look="cast" (done)="close()" />
+  </div>
   @if (waiting.exit(); as f) {
-    <div foot>
+    <div foot [class.cast__gone]="!!notice()">
       <button #back [matButton]="f.look" type="button" class="cast" [attr.data-testid]="f.testid" (click)="close()">{{ f.label }}</button>
     </div>
   }
   @if (areaFoot(); as f) {
-    <div foot>
+    <div foot [class.cast__gone]="!!notice()">
       @if (release) {
         <p class="wait" role="status"><mat-icon aria-hidden="true">hourglass_empty</mat-icon><span data-testid="release-wait">{{ waitLine }}</span></p>
       }
@@ -488,7 +495,7 @@
     </div>
   }
   @if (ft.shown() === 'plain') {
-    <div foot>
+    <div foot [class.cast__gone]="!!notice()">
       @if (tx.endsConcentration(); as ends) {
         <!-- A concentration spell cast over another one: what it ends, and what goes with it (the combat's own data). -->
         <p class="ends" role="status"><mat-icon aria-hidden="true">hourglass_empty</mat-icon><span><b>{{ ends.ends }}</b>@if (ends.goes) { {{ ends.goes }}}</span></p>
@@ -527,11 +534,11 @@
     </div>
   }
   @if (s.done() && !damage.owed()) {
-    <div foot>
+    <div foot [class.cast__gone]="!!notice()">
       <button #back matButton="filled" type="button" class="cast" (click)="close()">{{ caster.doneLabel }}</button>
     </div>
   } @else if (ft.shown() === 'count') {
     <!-- An attack spell's buttons are in its roll; its foot holds only the count of the rays past the slot. -->
-    <div foot><app-over-limit [id]="ft.id" [text]="ft.over()" /></div>
+    <div foot [class.cast__gone]="!!notice()"><app-over-limit [id]="ft.id" [text]="ft.over()" /></div>
   }
 </app-sheet-frame>

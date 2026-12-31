@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { Code, ConnectError } from '@connectrpc/connect';
 import { create } from '@bufbuild/protobuf';
 
 import { OutsideCastStatus } from '../../../../../gen/meurpg/play/v1/casting_pb';
@@ -144,6 +145,37 @@ describe('TrapDamages', () => {
     await fixture.whenStable();
     expect(calls).toEqual(['combat-apply enc d1 undefined']);
     expect(applied).toHaveLength(1);
+  });
+
+  it.each([
+    ['enc', 'Esse dano não existe mais.'],
+    ['', 'Essa armadilha, ou um desses personagens, não existe mais. Feche e tente de novo.'],
+  ])('says what is gone, in the combat "%s": %s', async (encounterId, said) => {
+    const gone = () => Promise.reject(new ConnectError('not found', Code.NotFound));
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: TrapsClient, useValue: { applyDamage: gone, discardDamage: gone } },
+        {
+          provide: CombatClient,
+          useValue: fakeCombatClient({ applyDamage: gone, discardDamage: gone }),
+        },
+        { provide: CastingClient, useValue: {} },
+      ],
+    });
+    const fixture = TestBed.createComponent(TrapDamages);
+    fixture.componentRef.setInput('damages', [damage({ encounterId })]);
+    fixture.componentRef.setInput('campaignId', 'c');
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    for (const steps of [['Aplicar 7 de dano'], ['Não aplicar', 'Descartar']]) {
+      for (const name of steps) {
+        const press = Array.from(el.querySelectorAll('button'));
+        press.find((b) => b.textContent?.includes(name))!.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+      }
+      expect(el.querySelector('[role=alert]')?.textContent).toContain(said);
+    }
   });
 
   it('in a combat sends no amount for the number the steps leave', async () => {

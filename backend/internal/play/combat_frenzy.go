@@ -90,6 +90,10 @@ func (s *Service) addExhaustionLevel(ctx context.Context, c *combatTx, who playd
 	}
 	fresh := cs[i] // the hit points of this very change, not the ones read before it
 	before := fresh.ExhaustionLevel
+	was := tiredWas{Successes: fresh.DeathSuccesses, Failures: fresh.DeathFailures, Row: playdb.SetCombatantExhaustionParams{
+		ID: fresh.ID, ExhaustionLevel: fresh.ExhaustionLevel, HpMax: fresh.HpMax, HpCurrent: fresh.HpCurrent,
+		HpMaxBase: fresh.HpMaxBase, EffectSpeedPct: fresh.EffectSpeedPct, Defeated: fresh.Defeated,
+	}}
 	if fresh.Kind == kindPlayer {
 		v, err := s.vitals.GetVitalsTx(ctx, c.tx, c.session.CampaignID, fresh.CharacterID)
 		if err != nil {
@@ -103,6 +107,9 @@ func (s *Service) addExhaustionLevel(ctx context.Context, c *combatTx, who playd
 	target := before + 1
 	if err := s.raiseExhaustion(ctx, c, fresh, target); err != nil {
 		return err
+	}
+	if c.ending != nil {
+		c.ending.back.Tired = append(c.ending.back.Tired, was)
 	}
 	if err := c.q.SetCombatantExhaustionLevel(ctx, playdb.SetCombatantExhaustionLevelParams{ID: fresh.ID, ExhaustionLevel: target}); err != nil {
 		return fmt.Errorf("copy the exhaustion: %w", err)
@@ -151,6 +158,48 @@ func (s *Service) endFrenziedRages(ctx context.Context, c *combatTx, cs []playdb
 			if err := s.endRage(ctx, c, cb, "left"); err != nil {
 				return err
 			}
+		}
+	}
+	return nil
+}
+
+// tiredWas is what the undo of a turn's end writes back of a combatant the end exhausted: its row, and a character's
+// death saves, which the sixth level overwrites. The hit points the level cut go back with the others (catchesBack).
+type tiredWas struct {
+	Row       playdb.SetCombatantExhaustionParams `json:"row"`
+	Successes int32                               `json:"successes,omitempty"`
+	Failures  int32                               `json:"failures,omitempty"`
+}
+
+// tiredBack takes back the exhaustion the end of a turn gave, before the hit points under the maximum go back.
+func (s *Service) tiredBack(ctx context.Context, c *combatTx, run *undoRun, t *turnBack) error {
+	if t == nil {
+		return nil
+	}
+	for _, was := range t.Tired {
+		cs, err := listCombatants(ctx, c)
+		if err != nil {
+			return err
+		}
+		who, here := combatantByID(cs, was.Row.ID)
+		if here {
+			was.Row.HpCurrent = who.HpCurrent // catchesBack's to put back
+		}
+		if err := c.q.SetCombatantExhaustion(ctx, was.Row); err != nil {
+			return fmt.Errorf("take the exhaustion back: %w", err)
+		}
+		if !here || who.Kind != kindPlayer {
+			continue
+		}
+		_, after, err := s.vitals.SetExhaustion(ctx, c.tx, c.session.CampaignID, who.CharacterID, was.Row.ExhaustionLevel)
+		if err != nil {
+			return err
+		}
+		run.vitals = append(run.vitals, after)
+		if err := s.writeDeathSaves(ctx, c, who, playdb.SetCombatantDeathSavesParams{
+			DeathSuccesses: was.Successes, DeathFailures: was.Failures, DeathSaveRolled: who.DeathSaveRolled, Defeated: was.Row.Defeated,
+		}); err != nil {
+			return fmt.Errorf("put back the death saves: %w", err)
 		}
 	}
 	return nil

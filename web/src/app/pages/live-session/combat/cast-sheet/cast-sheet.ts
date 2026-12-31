@@ -79,6 +79,8 @@ import { CastDamage } from './cast-damage';
 import { CastDamageRoll } from './cast-damage-roll';
 import { describeSpell } from './cast-describe';
 import { CastDuplicates } from './cast-duplicates';
+import { followCast } from './cast-follow';
+import { UNDONE_PIECES } from '../undone-notice/undone-notice';
 import { focusAreaSteps } from './cast-focus';
 import { DuplicateDie } from '../duplicates/duplicate-die';
 import { D20_FIELDS, CastMode } from './cast-mode';
@@ -161,6 +163,7 @@ export type { CastMapData, CastRelease, CastSheetData } from './cast-sheet-types
     TeleportMap,
     WeaponLine,
     WeaponPicker,
+    ...UNDONE_PIECES,
   ],
   templateUrl: './cast-sheet.html',
   styleUrl: './cast-sheet.scss',
@@ -322,6 +325,9 @@ export class CastSheet {
       finishRelease: () => this.mark?.finish(),
     },
   );
+  /** What the player's sheet says in place of the rest once the master undid (`followCast`). */
+  protected readonly notice = followCast(this.s, this.damage, this.api);
+  protected readonly closable = computed(() => !this.release && !this.notice());
   // What the specs next to this one reach by name.
   protected readonly offer = this.questions.held.offer;
   protected readonly cast = this.s.cast;
@@ -411,7 +417,7 @@ export class CastSheet {
 
   /** While it waits the title is the spell's name alone. */
   protected readonly heading = computed(() =>
-    this.waiting.on() ? this.data.name : this.tx.title(),
+    this.waiting.on() || this.notice() ? this.data.name : this.tx.title(),
   );
 
   /** "Confirmar local" (or the second tap): the list of who is inside. */

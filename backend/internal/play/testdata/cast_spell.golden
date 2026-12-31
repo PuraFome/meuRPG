@@ -219,10 +219,10 @@ window counterspell | open | - | 1
 hold cast | held | false
 == a cast in a beast form ==
 refused failed_precondition: a druid in a beast form cannot cast spells
-event turn_ended {"discarded": 0, "from": "Pensantus", "round": 1, "to": "Toren"}
-event turn_ended {"discarded": 0, "from": "Toren", "round": 1, "to": "Capitão Goblin"}
-event turn_part_ended {"combatant_id": "Capitão Goblin", "round": 1, "secret": true}
-event turn_ended {"discarded": 0, "from": "Goblin", "round": 2, "to": "Sálvia"}
+event turn_ended {"combatant_id": "Pensantus", "round": 1, "turn": true}
+event turn_ended {"combatant_id": "Toren", "round": 1, "turn": true}
+event turn_part_ended {"combatant_id": "Capitão Goblin", "round": 1, "secret": true, "turn": true}
+event turn_ended {"combatant_id": "Goblin", "round": 2, "secret": true, "turn": true}
 combatant Capitão Goblin | false | false | false | false | false | 27 | 0 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 combatant Goblin | false | false | false | false | false | 7 | 0 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 combatant Pensantus | false | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | false | false | false | {} | false | false
@@ -274,7 +274,7 @@ summoned 0
 hidden hits {}
 pending reveal false
 held false
-event turn_ended {"discarded": 0, "from": "Capitão Goblin", "round": 1, "to": "Pensantus"}
+event turn_ended {"combatant_id": "Capitão Goblin", "round": 1, "secret": true, "turn": true}
 event combatant_moved {"col": 7, "combatant_id": "Capitão Goblin", "distance_dft": 150, "distance_ft": 15, "from": {"airborne": false, "col": 4, "cover": "none", "placed": true, "row": 4}, "round": 1, "row": 4, "secret": true}
 event combatant_moved {"col": 7, "combatant_id": "Goblin", "distance_dft": 100, "distance_ft": 10, "from": {"airborne": false, "col": 9, "cover": "none", "placed": true, "row": 5}, "round": 1, "row": 5}
 event combatant_moved {"col": 5, "combatant_id": "Toren", "distance_dft": 112, "distance_ft": 11, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 5}, "round": 1, "row": 3}
@@ -327,7 +327,7 @@ summoned 0
 hidden hits {"hiddenHits":["Capitão Goblin"]}
 pending reveal false
 held false
-event turn_ended {"discarded": 0, "from": "Capitão Goblin", "round": 1, "to": "Pensantus"}
+event turn_ended {"combatant_id": "Capitão Goblin", "round": 1, "secret": true, "turn": true}
 event combatant_moved {"col": 7, "combatant_id": "Capitão Goblin", "distance_dft": 150, "distance_ft": 15, "from": {"airborne": false, "col": 4, "cover": "none", "placed": true, "row": 4}, "round": 1, "row": 4, "secret": true}
 event combatant_moved {"col": 7, "combatant_id": "Goblin", "distance_dft": 100, "distance_ft": 10, "from": {"airborne": false, "col": 9, "cover": "none", "placed": true, "row": 5}, "round": 1, "row": 5}
 event combatant_moved {"col": 5, "combatant_id": "Toren", "distance_dft": 112, "distance_ft": 11, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 5}, "round": 1, "row": 3}
@@ -349,7 +349,7 @@ summoned 0
 hidden hits {"hiddenHits":["Capitão Goblin"]}
 pending reveal false
 held false
-event turn_ended {"discarded": 0, "from": "Capitão Goblin", "round": 1, "to": "Pensantus"}
+event turn_ended {"combatant_id": "Capitão Goblin", "round": 1, "secret": true, "turn": true}
 event combatant_moved {"col": 7, "combatant_id": "Capitão Goblin", "distance_dft": 150, "distance_ft": 15, "from": {"airborne": false, "col": 4, "cover": "none", "placed": true, "row": 4}, "round": 1, "row": 4, "secret": true}
 event combatant_moved {"col": 7, "combatant_id": "Goblin", "distance_dft": 100, "distance_ft": 10, "from": {"airborne": false, "col": 9, "cover": "none", "placed": true, "row": 5}, "round": 1, "row": 5}
 event combatant_moved {"col": 5, "combatant_id": "Toren", "distance_dft": 112, "distance_ft": 11, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 5}, "round": 1, "row": 3}
@@ -372,7 +372,7 @@ summoned 0
 hidden hits {"hiddenHits":["Capitão Goblin"]}
 pending reveal false
 held false
-event turn_ended {"discarded": 0, "from": "Capitão Goblin", "round": 1, "to": "Pensantus"}
+event turn_ended {"combatant_id": "Capitão Goblin", "round": 1, "secret": true, "turn": true}
 event combatant_moved {"col": 7, "combatant_id": "Capitão Goblin", "distance_dft": 150, "distance_ft": 15, "from": {"airborne": false, "col": 4, "cover": "none", "placed": true, "row": 4}, "round": 1, "row": 4, "secret": true}
 event combatant_moved {"col": 7, "combatant_id": "Goblin", "distance_dft": 100, "distance_ft": 10, "from": {"airborne": false, "col": 9, "cover": "none", "placed": true, "row": 5}, "round": 1, "row": 5}
 event combatant_moved {"col": 5, "combatant_id": "Toren", "distance_dft": 112, "distance_ft": 11, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 5}, "round": 1, "row": 3}
@@ -589,8 +589,8 @@ summoned 0
 hidden hits {}
 pending reveal false
 held false
-event turn_ended {"discarded": 0, "from": "Pensantus", "round": 1, "to": "Toren"}
-event turn_ended {"discarded": 0, "from": "Toren", "round": 1, "to": "Brisa"}
+event turn_ended {"combatant_id": "Pensantus", "round": 1, "turn": true}
+event turn_ended {"combatant_id": "Toren", "round": 1, "turn": true}
 event character_vitals_adjusted {"after": {"hit_dice_used": 0, "hit_points_current": 3, "hit_points_temporary": 0}, "before": {"hit_dice_used": 0, "hit_points_current": 44, "hit_points_temporary": 0}}
 event spell_cast {"cast_id": "?", "combatant_id": "Brisa", "fx_kind": "flat_heal", "hits": [{"death_before": {}, "fx": "affected", "healed": 41, "hp_before": 3, "restore": {"hp": 3}, "target_id": "Toren"}], "holds": {"Toren": {"hp": 44}}, "hp_kept": true, "key": "spell:heal", "round": 1, "slot": {"level": 6}}
 combatant Brisa | true | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | true | false | false | {} | false | false
@@ -758,7 +758,7 @@ summoned 0
 hidden hits {}
 pending reveal false
 held true
-event turn_ended {"discarded": 0, "from": "Pensantus", "round": 1, "to": "Brisa"}
+event turn_ended {"combatant_id": "Pensantus", "round": 1, "turn": true}
 event spell_cast {"combatant_id": "Brisa", "hp_kept": true, "key": "spell:sacred-flame", "reaction": {"group": "?", "hold": true}, "round": 1}
 combatant Brisa | false | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 combatant Goblin | false | false | false | false | false | 7 | 0 | 0 | false | {} | {} | - | false | false | false | {} | false | false
@@ -887,7 +887,7 @@ refused invalid_argument: Sculpt Spells is for spells of the school of evocation
 state unchanged
 == a spell at a hidden creature as the master ==
 refused not_found: combatant not found
-event turn_ended {"discarded": 0, "from": "Capitão Goblin", "round": 1, "to": "Pensantus"}
+event turn_ended {"combatant_id": "Capitão Goblin", "round": 1, "secret": true, "turn": true}
 combatant Brisa | false | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 combatant Capitão Goblin | false | false | false | false | true | 27 | 0 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 combatant Goblin | false | false | false | false | false | 7 | 0 | 0 | false | {} | {} | - | false | false | false | {} | false | false
@@ -895,7 +895,7 @@ combatant Pensantus | false | false | false | false | false | -1 | -1 | 0 | fals
 combatant Toren | false | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 == a spell at a hidden creature as the player ==
 refused not_found: combatant not found
-event turn_ended {"discarded": 0, "from": "Capitão Goblin", "round": 1, "to": "Pensantus"}
+event turn_ended {"combatant_id": "Capitão Goblin", "round": 1, "secret": true, "turn": true}
 combatant Brisa | false | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 combatant Capitão Goblin | false | false | false | false | true | 27 | 0 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 combatant Goblin | false | false | false | false | false | 7 | 0 | 0 | false | {} | {} | - | false | false | false | {} | false | false
@@ -910,8 +910,8 @@ summoned 0
 hidden hits {}
 pending reveal false
 held false
-event turn_ended {"discarded": 0, "from": "Pensantus", "round": 1, "to": "Toren"}
-event turn_ended {"discarded": 0, "from": "Toren", "round": 1, "to": "Brisa"}
+event turn_ended {"combatant_id": "Pensantus", "round": 1, "turn": true}
+event turn_ended {"combatant_id": "Toren", "round": 1, "turn": true}
 event spell_cast {"cast_id": "?", "combatant_id": "Brisa", "hits": [{"d20": 16, "lasting": "applied", "modifier": 5, "outcome": "hit", "pending_id": "?", "physical": true, "roll_mode": "normal", "suggested_mode": "normal", "target_ac": 12, "target_id": "Goblin", "total": 21}], "hp_kept": true, "key": "spell:guiding-bolt", "lasting": {"change": "added", "effects": ["?"], "key": "spell:guiding-bolt", "targets": ["Goblin"]}, "round": 1, "slot": {"level": 1}}
 combatant Brisa | true | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | true | false | false | {} | false | false
 combatant Capitão Goblin | false | false | false | false | false | 27 | 0 | 0 | false | {} | {} | - | false | false | false | {} | false | false
@@ -1218,11 +1218,11 @@ hidden hits {}
 pending reveal false
 held false
 event spell_cast {"cast_id": "?", "combatant_id": "Brisa", "concentrate": true, "hits": [{"lasting": "applied", "target_id": "Toren"}], "hp_kept": true, "key": "spell:bless", "lasting": {"change": "added", "effects": ["?"], "key": "spell:bless", "targets": ["Toren"]}, "round": 1, "slot": {"level": 1}}
-event turn_ended {"discarded": 0, "from": "Brisa", "round": 1, "to": "Goblin"}
-event turn_part_ended {"combatant_id": "Goblin", "round": 1, "secret": true}
-event turn_ended {"discarded": 0, "from": "Capitão Goblin", "round": 2, "to": "Pensantus"}
-event turn_ended {"discarded": 0, "from": "Pensantus", "round": 2, "to": "Toren"}
-event turn_ended {"discarded": 0, "from": "Toren", "round": 2, "to": "Brisa"}
+event turn_ended {"combatant_id": "Brisa", "round": 1, "turn": true}
+event turn_part_ended {"combatant_id": "Goblin", "round": 1, "secret": true, "turn": true}
+event turn_ended {"combatant_id": "Capitão Goblin", "round": 2, "secret": true, "turn": true}
+event turn_ended {"combatant_id": "Pensantus", "round": 2, "turn": true}
+event turn_ended {"combatant_id": "Toren", "round": 2, "turn": true}
 event lasting_effect_ended {"combatant_id": "Brisa", "lasting": {"change": "ended", "effects": ["?"], "key": "spell:bless", "owner_only": true, "reason": "concentration", "targets": ["Toren"]}, "round": 2, "target_id": "Toren"}
 event spell_cast {"cast_id": "?", "combatant_id": "Brisa", "conc_before": "spell:bless", "conc_ended": "spell:bless", "concentrate": true, "ended_lines": ["?"], "hits": [{"lasting": "applied", "target_id": "Pensantus"}, {"lasting": "applied", "target_id": "Brisa"}], "hp_kept": true, "key": "spell:bless", "lasting": {"change": "added", "effects": ["?", "?"], "key": "spell:bless", "targets": ["Pensantus", "Brisa"]}, "restore": [{"Amount": 0, "Audience": "owner", "CombatantID": "Toren", "Concentration": true, "ConditionKeys": [], "CreatedAt": "<time>", "DurationKind": "rounds", "EncounterID": "?", "EndSaveAbility": null, "EndsCombatantID": "Brisa", "EndsPhase": "start_of_turn", "EndsRound": 11, "FollowsKey": null, "GroupID": "?", "ID": "?", "Kind": "effect", "Modifiers": "W3siYXBwbGllc190byI6IFsiYXR0YWNrIiwgInNhdmUiXSwgImRpZSI6IDQsICJraW5kIjogInJvbGxfZGllIiwgInNpZ24iOiAxfV0=", "OnFailEffect": null, "PlayerLabel": null, "PlayerVisible": true, "SaveDc": 13, "SourceID": "Brisa", "SourceKey": "spell:bless", "SourceKind": "spell", "SpentAt": null, "StartSaveAbility": null, "StartedRound": 1, "TriggerDamageType": null, "TriggerDice": null, "TriggerMaxTriggers": null, "TriggersFired": 0}], "round": 2, "slot": {"level": 1}}
 combatant Brisa | true | false | false | false | false | -1 | -1 | 0 | false | {} | {} | spell:bless | true | false | false | {} | false | false
@@ -1374,12 +1374,12 @@ pending reveal false
 held false
 event creature_summoned {"character_id": "?", "combatant_id": "Sálvia", "creature_ids": ["?", "?"], "key": "spell:conjure-animals", "monster_keys": ["monster:dire-wolf", "monster:dire-wolf"], "round": 1, "source": "conjure_animals", "summon_roll": {"bonus": 2, "face": 11, "total": 13}}
 event spell_cast {"cast_id": "?", "character_id": "?", "combatant_id": "Sálvia", "concentrate": true, "creature_ids": ["?", "?"], "hp_kept": true, "key": "spell:conjure-animals", "monster_keys": ["monster:dire-wolf", "monster:dire-wolf"], "round": 1, "slot": {"level": 3}, "source": "conjure_animals", "summon_roll": {"bonus": 2, "face": 11, "total": 13}}
-event turn_ended {"discarded": 0, "from": "Sálvia", "round": 1, "to": "Toren"}
-event turn_ended {"discarded": 0, "from": "Toren", "round": 1, "to": "?"}
-event turn_part_ended {"combatant_id": "?", "round": 1}
-event turn_ended {"discarded": 0, "from": "?", "round": 1, "to": "Goblin"}
-event turn_ended {"discarded": 0, "from": "Goblin", "round": 2, "to": "Pensantus"}
-event turn_ended {"discarded": 0, "from": "Pensantus", "round": 2, "to": "Sálvia"}
+event turn_ended {"combatant_id": "Sálvia", "round": 1, "turn": true}
+event turn_ended {"combatant_id": "Toren", "round": 1, "turn": true}
+event turn_part_ended {"combatant_id": "?", "round": 1, "turn": true}
+event turn_ended {"combatant_id": "?", "round": 1, "turn": true}
+event turn_ended {"combatant_id": "Goblin", "round": 2, "secret": true, "turn": true}
+event turn_ended {"combatant_id": "Pensantus", "round": 2, "turn": true}
 event creature_dismissed {"character_id": "?", "combatant_id": "Sálvia", "creature_ids": ["?"], "reason": "concentration", "round": 2}
 event creature_dismissed {"character_id": "?", "combatant_id": "Sálvia", "creature_ids": ["?"], "reason": "concentration", "round": 2}
 event creature_summoned {"character_id": "?", "combatant_id": "Sálvia", "creature_ids": ["?", "?"], "key": "spell:conjure-animals", "monster_keys": ["monster:dire-wolf", "monster:dire-wolf"], "round": 2, "source": "conjure_animals", "summon_roll": {"bonus": 2, "face": 12, "total": 14}}
@@ -1844,11 +1844,11 @@ hidden hits {}
 pending reveal false
 held false
 event spell_cast {"cast_id": "?", "combatant_id": "Brisa", "concentrate": true, "hits": [{"target_id": "Goblin"}], "hp_kept": true, "key": "spell:hunters-mark", "round": 1, "slot": {"level": 1}}
-event turn_ended {"discarded": 0, "from": "Brisa", "round": 1, "to": "Goblin"}
-event turn_part_ended {"combatant_id": "Goblin", "round": 1, "secret": true}
-event turn_ended {"discarded": 0, "from": "Capitão Goblin", "round": 2, "to": "Pensantus"}
-event turn_ended {"discarded": 0, "from": "Pensantus", "round": 2, "to": "Toren"}
-event turn_ended {"discarded": 0, "from": "Toren", "round": 2, "to": "Brisa"}
+event turn_ended {"combatant_id": "Brisa", "round": 1, "turn": true}
+event turn_part_ended {"combatant_id": "Goblin", "round": 1, "secret": true, "turn": true}
+event turn_ended {"combatant_id": "Capitão Goblin", "round": 2, "secret": true, "turn": true}
+event turn_ended {"combatant_id": "Pensantus", "round": 2, "turn": true}
+event turn_ended {"combatant_id": "Toren", "round": 2, "turn": true}
 event spell_cast {"cast_id": "?", "combatant_id": "Brisa", "conc_before": "spell:hunters-mark", "conc_ended": "spell:hunters-mark", "concentrate": true, "hits": [{"target_id": "Capitão Goblin"}], "hp_kept": true, "key": "spell:hunters-mark", "marks_before": [{"created_at": "<time>", "id": "?", "round": 1, "source": "Brisa", "target": "Goblin"}], "round": 2, "slot": {"level": 1}}
 combatant Brisa | false | true | false | false | false | -1 | -1 | 0 | false | {} | {} | spell:hunters-mark | false | true | false | {} | false | false
 combatant Capitão Goblin | false | false | false | false | false | 27 | 0 | 0 | false | {} | {} | - | false | false | false | {} | false | false
@@ -1981,7 +1981,7 @@ damage Pensantus | Goblin | spell:magic-missile | awaiting_roll | false | 3 | 4 
 vitals Pensantus | <nil> | 0 | {1,0,0,0,0,0,0,0,0} | 0
 == metamagic for a paladin ==
 refused invalid_argument: spell_key is not one of the caster's spells
-event turn_ended {"discarded": 0, "from": "Nael", "round": 1, "to": "Tavo"}
+event turn_ended {"combatant_id": "Nael", "round": 1, "turn": true}
 combatant Capitão Goblin | false | false | false | false | false | 27 | 0 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 combatant Goblin | false | false | false | false | false | 7 | 0 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 combatant Nael | false | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | false | false | false | {} | false | false

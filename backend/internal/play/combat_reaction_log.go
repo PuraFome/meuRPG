@@ -110,7 +110,7 @@ type reactionFacts struct {
 	seesReactor bool
 	seesOther   bool
 	numbers     bool   // the dice and the damage numbers are the viewer's to read
-	who         string // the reactor's label, "Alguém" when it left the combat
+	who         string // the reactor's label, "Alguém" when the log does not know it
 	by          string // " (respondido pelo mestre)" for the master's own answer to a player
 }
 
@@ -298,15 +298,33 @@ func (f *reactionFacts) hellishRebuke() (string, bool) {
 	if !f.seesOther {
 		return fmt.Sprintf("%s usou Repreensão Infernal.%s", f.who, f.by), true
 	}
+	_, landed := f.rebukeAmount()
 	agg := " contra " + f.other.Label
 	dc := ""
 	if f.v.saveDCFor(f.other) { // the player of the aggressor, whose save the app rolled, when the table shows the DC
 		dc = fmt.Sprintf(" (CD %d)", re.SaveDC)
 	}
+	result, fire := "falhou", " e sofreu fogo"
 	if re.Saved {
-		return fmt.Sprintf("%s usou Repreensão Infernal%s: %s passou no teste de resistência%s e sofreu metade do fogo.%s", f.who, agg, f.other.Label, dc, f.by), true
+		result, fire = "passou", " e sofreu metade do fogo"
 	}
-	return fmt.Sprintf("%s usou Repreensão Infernal%s: %s falhou no teste de resistência%s e sofreu fogo.%s", f.who, agg, f.other.Label, dc, f.by), true
+	if !landed {
+		fire = ""
+	}
+	return fmt.Sprintf("%s usou Repreensão Infernal%s: %s %s no teste de resistência%s%s.%s", f.who, agg, f.other.Label, result, dc, fire, f.by), true
+}
+
+// rebukeAmount is the fire of the Rebuke's line, and whether it is in: a typed one once it is rolled, unless dropped.
+func (f *reactionFacts) rebukeAmount() (int32, bool) {
+	switch e := f.e; {
+	case !f.re.Owed:
+		return f.re.Fire, true
+	case e.dmg == nil || e.status == playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_DISCARDED:
+		return 0, false
+	case e.applied != nil: // the master's apply on a character
+		return e.applied.Amount, true
+	}
+	return f.e.dmg.Amount, true
 }
 
 // hellishRebukeMaster is the master's line, with the aggressor's save.
@@ -320,8 +338,12 @@ func (f *reactionFacts) hellishRebukeMaster() string {
 	if !re.Saved {
 		result = "falhou"
 	}
+	fire := ""
+	if amount, landed := f.rebukeAmount(); landed {
+		fire = fmt.Sprintf("; %d de fogo", amount)
+	}
 	// The d20 the app rolled again for a halfling player's save (combat_lucky.go), with the numbers.
-	return fmt.Sprintf("%s usou Repreensão Infernal (%s) %s: teste de Destreza 1d20 (%s) + %d = %d contra CD %d: %s; %d de fogo.%s%s", f.who, rebukeCost(re), agg[1:], f.e.ev.FaceText(re.SaveD20), re.SaveBonus, f.e.ev.Value(re.SaveD20)+re.SaveBonus, re.SaveDC, result, re.Fire, lucky.Note(f.e.ev.Lucky), f.by)
+	return fmt.Sprintf("%s usou Repreensão Infernal (%s) %s: teste de Destreza 1d20 (%s) + %d = %d contra CD %d: %s%s.%s%s", f.who, rebukeCost(re), agg[1:], f.e.ev.FaceText(re.SaveD20), re.SaveBonus, f.e.ev.Value(re.SaveD20)+re.SaveBonus, re.SaveDC, result, fire, lucky.Note(f.e.ev.Lucky), f.by)
 }
 
 func (f *reactionFacts) featherFall() (string, bool) {

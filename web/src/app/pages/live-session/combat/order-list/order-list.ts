@@ -163,6 +163,7 @@ export class OrderList {
   /** "Desistir da correção": the combatant's ID. */
   readonly takeBackCorrection = output<string>();
 
+  /** "Dano/Cura" on a player's character: its character ID. */
   readonly adjust = output<string>();
   /** "Dano/Cura" on an NPC: its combatant ID (`AdjustCombatantHitPoints`). */
   readonly adjustNpc = output<string>();

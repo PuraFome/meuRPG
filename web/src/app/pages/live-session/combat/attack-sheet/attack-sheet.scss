@@ -294,3 +294,13 @@
 app-source-rows[hidden] {
   display: none;
 }
+
+/* Put aside once the master took back the roll: the notice and its one button stand in their place. */
+.sheet__rest {
+  display: contents;
+}
+
+.sheet__rest[hidden],
+.sheet__gone {
+  display: none !important;
+}

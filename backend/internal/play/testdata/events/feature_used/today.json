@@ -50,6 +50,20 @@
   ],
   "left_user": "x",
   "left_character": "x",
+  "gone": [
+    {
+      "id": "x",
+      "label": "x",
+      "kind": "x",
+      "character_id": "x",
+      "user_id": "x",
+      "creature_id": "x",
+      "monster_key": "x",
+      "summon_attack": "x",
+      "hidden": true,
+      "acts_on_owner_bonus": true
+    }
+  ],
   "late_join": {
     "added": [
       "x"
@@ -854,6 +868,7 @@
   },
   "mode": "x",
   "delta": 1,
+  "of_sheet": true,
   "col": 1,
   "row": 1,
   "cost_ft": 1,
@@ -973,6 +988,10 @@
       "ac_bonus": 1,
       "extra_action_used": true,
       "death_save_rolled": true,
+      "commanded": true,
+      "attacked_hostile": true,
+      "took_damage": true,
+      "rage_end_pending": true,
       "turn_state": "x"
     },
     "order": [
@@ -1751,6 +1770,7 @@
     "save_dc": 1,
     "saved": true,
     "fire": 1,
+    "owed": true,
     "why": "x",
     "kept": true,
     "cause": "x",
@@ -1839,7 +1859,8 @@
       {
         "zone_id": "x",
         "who": "x",
-        "turn": "x"
+        "turn": "x",
+        "was": "x"
       }
     ],
     "answered": "x"
@@ -1871,6 +1892,123 @@
     "x"
   ],
   "rule_breaker_id": "x",
+  "turn": {
+    "round": 1,
+    "current": "x",
+    "snaps": {
+      "x": {
+        "creature_spent": {},
+        "movement_used_ft": 1,
+        "movement_used_dft": 1,
+        "last_move_dft": 1,
+        "dashed": true,
+        "disengaged": true,
+        "jump_doubled": true,
+        "mount_move_used": true,
+        "action_surged": true,
+        "spell_cast": true,
+        "bonus_spell_cast": true,
+        "action_used": true,
+        "bonus_action_used": true,
+        "object_interaction_used": true,
+        "reaction_used": true,
+        "reaction_kind": "x",
+        "reaction_round": 1,
+        "attacks_made": 1,
+        "action_attack_key": "x",
+        "bonus_attacks_left": 1,
+        "ac_bonus": 1,
+        "extra_action_used": true,
+        "death_save_rolled": true,
+        "commanded": true,
+        "attacked_hostile": true,
+        "took_damage": true,
+        "rage_end_pending": true,
+        "turn_state": "x",
+        "conditions": [
+          "x"
+        ],
+        "own_conditions": [
+          "x"
+        ]
+      }
+    },
+    "readied": [
+      "x"
+    ],
+    "held": [
+      "x"
+    ],
+    "offers": [
+      {
+        "ID": "x",
+        "AnsweredAt": null
+      }
+    ],
+    "states": [
+      {}
+    ],
+    "sights": [
+      {}
+    ],
+    "fired": [
+      {
+        "ID": "x",
+        "TriggersFired": 1
+      }
+    ],
+    "requests": [
+      {
+        "ID": "x",
+        "Status": "x",
+        "AnsweredAt": null
+      }
+    ],
+    "areas": [
+      {
+        "ID": "x",
+        "OriginCol": 1,
+        "OriginRow": 1,
+        "Squares": "AQ=="
+      }
+    ],
+    "tired": [
+      {
+        "row": {
+          "ID": "x",
+          "ExhaustionLevel": 1,
+          "EffectSpeedPct": 1,
+          "Defeated": true,
+          "HpMax": 1,
+          "HpCurrent": 1,
+          "HpMaxBase": 1
+        },
+        "successes": 1,
+        "failures": 1
+      }
+    ],
+    "rolls": [
+      {}
+    ],
+    "order": [
+      {
+        "id": "x",
+        "index": 1,
+        "tie": true,
+        "initiative": 1,
+        "face": 1,
+        "counted_as": 1,
+        "counted_by": "x",
+        "bonus": 1,
+        "prior": "AQ==",
+        "die_sides": 1,
+        "die_from": "x",
+        "die_expires": 1,
+        "next": 1,
+        "corrected": true
+      }
+    ]
+  },
   "own_before": {
     "x": [
       "x"

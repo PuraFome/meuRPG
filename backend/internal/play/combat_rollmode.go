@@ -525,8 +525,14 @@ func (s *Service) cancelRollMode(ctx context.Context, c *combatTx, m authz.Membe
 // closeRequestsOf closes the open roll mode requests of a combatant: its turn
 // ended, or its attack used one. It returns how many it closed.
 func closeRequestsOf(ctx context.Context, c *combatTx, combatantID string) error {
-	if _, err := c.q.CloseRollModeRequestsOf(ctx, playdb.CloseRollModeRequestsOfParams{CombatantID: combatantID, AnsweredAt: &c.now}); err != nil {
+	rows, err := c.q.CloseRollModeRequestsOf(ctx, playdb.CloseRollModeRequestsOfParams{CombatantID: combatantID, AnsweredAt: &c.now})
+	if err != nil {
 		return fmt.Errorf("close the roll mode requests: %w", err)
+	}
+	if c.ending != nil {
+		for _, r := range rows {
+			c.ending.back.Requests = append(c.ending.back.Requests, playdb.ReopenRollModeRequestParams(r))
+		}
 	}
 	return nil
 }

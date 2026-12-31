@@ -301,6 +301,7 @@ type combatTx struct {
 	dropped       []string
 	besideRead    *beside.State
 	endedEffects  []playdb.CombatantState
+	ending        *turnEnding         // the turn the change passes or leaves, as it found it (beginEnding)
 	endedHolds    []playdb.CombatHold // the grapples the change ended (pruneHolds)
 	endedLines    []string
 	followUps     []effectRef
@@ -308,8 +309,8 @@ type combatTx struct {
 	// endedConcentrations are the concentrations the change ended, on a line of their own (endOnItsLine)
 	// or by leaving their casting with nobody (releaseEmptyConcentration), kept in its event with the effects.
 	endedConcentrations []endedConcentration
-	leftWindows         []string // the questions closed because their creature left the area (releaseLeavers)
-	// endedZones are the areas that ended with a concentration in the change (endZonesOf), kept in its event.
+	leftWindows         []string // the questions the change closed that its undo opens again
+	// endedZones are the areas that ended in the change (with a concentration, or out of time as a turn ends), kept in its event.
 	endedZones []string
 	// fell are those a fall of the change put Prone on (putConditions, fallOfEffects), kept in its event for the undo and
 	// the log (takeFall). holdFall is above 0 while a concentration ends (loseToIncapacity): no line takes them then.
@@ -318,8 +319,7 @@ type combatTx struct {
 	// relabeled are the copies the change showed for the first time or gave another number (relabel), kept in
 	// its event for the undo.
 	relabeled []copies.Record
-	// tempCleared are the temporary hit points the ended effects took off, kept in the event
-	// with the ended effects.
+	// tempCleared are the temporary hit points the ended effects took off, kept in the event with the ended effects.
 	tempCleared []tempCleared
 	// madeHold are the quiet windows the change made hold (holdFrom), kept in the event so that the undo makes them quiet.
 	madeHold []string
@@ -800,7 +800,7 @@ func (r *changeRun) record(ctx context.Context, c *combatTx, w combatWrite, payl
 	if payload, err = sayDropped(ctx, c, c.kind, payload); err != nil {
 		return err
 	}
-	if payload, err = keepCaught(ctx, c, payload); err != nil {
+	if payload, err = c.keepTurn(ctx, payload); err != nil {
 		return err
 	}
 	if err := insertEvent(ctx, c, c.kind, &w.m.UserID, &w.key, c.keepRules(withEndedEffects(c, payload))); err != nil {
@@ -947,14 +947,14 @@ func insertEventID(ctx context.Context, c *combatTx, kind string, actor, key *st
 		if ev.Beside != nil && !slices.Contains(besideKinds, kind) { // the reading asks for these kinds alone
 			return "", fmt.Errorf("an event of kind %s cannot say who stands beside whom", kind)
 		}
-		ev.ByZoneMove = ev.ByZoneMove || c.kind == eventLastingSaved && c.caught != nil // a line the answer wrote goes back with it
+		ev.ByZoneMove = ev.ByZoneMove || c.areaAnswer() // a line it wrote goes back with it
 		var err error
 		ev = c.nameCheckCut(c.keepUnseated(c.takeFall(kind, ev)))
 		if ev, err = c.stampLine(ctx, kind, ev); err != nil { // who could see it, on a fog map
 			return "", err
 		}
 		c.stamped, c.besideRead = &ev, nil
-		c.lines = append(c.lines, ev)
+		c.keepAudience(kind, ev)
 		payload = ev
 	}
 	body, err := json.Marshal(payload)
@@ -1008,6 +1008,7 @@ func insertRawAs(ctx context.Context, c *combatTx, kind string, actor, character
 	if err != nil {
 		return "", fmt.Errorf("insert session event: %w", err)
 	}
+	c.keepLine(kind, row.ID)
 	return row.ID, nil
 }
 

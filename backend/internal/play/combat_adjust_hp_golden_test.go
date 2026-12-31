@@ -112,8 +112,8 @@ func actionsRestAdjustments() []goldenScenario {
 			t.Helper()
 			endEncounter(t, a, e)
 		}},
-		{name: "adjust refused a player's character", label: "Toren", edit: damageHP(1)},
-		{name: "adjust refused a player's character for a heal", label: "Pensantus", edit: actionsRestHealBy(1)},
+		{name: "adjust a player's character", label: "Toren", edit: damageHP(1)},
+		{name: "adjust a player's character for a heal", label: "Pensantus", edit: actionsRestHealBy(1)},
 		{name: "adjust a damage", edit: damageHP(3)},
 		{name: "adjust a damage that defeats the goblin", edit: damageHP(7)},
 		{name: "adjust a damage over the hit points", edit: damageHP(100)},

@@ -118,15 +118,15 @@ const LINE_BUILDERS: ReadonlyMap<CombatLogKind, (args: LineArgs) => LogLine | nu
       };
     },
   ],
-  // The server puts the NPC whose hit points changed in the target.
+  // The server puts whoever's hit points changed in the target.
   [
     CombatLogKind.HIT_POINTS_ADJUSTED,
-    ({ e, base }) => {
+    ({ e, base, ctx }) => {
       return {
         ...base,
         actor: e.actorLabel || e.targetLabel,
         icon: 'healing',
-        text: hitPointsText(e),
+        text: hitPointsText(e, ctx),
       };
     },
   ],

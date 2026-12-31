@@ -72,6 +72,8 @@ test('o mestre age pelo Pensantus: a faixa, "Voltar ao mestre" e um só botão p
     // The master ends the character's turn: the captain's comes.
     await m.getByRole('button', { name: 'Agir por Pensantus' }).click();
     await m.getByRole('button', { name: 'Encerrar o turno de Pensantus' }).click();
+    // Pensantus has not acted, so the turn does not pass before the question is answered.
+    await m.getByRole('alertdialog', { name: 'Passar a vez de Pensantus, que ainda não agiu?' }).getByRole('button', { name: 'Passar a vez' }).click();
     await expect(m.getByText('Vez do Capitão Goblin').first()).toBeVisible();
     await expect(m.getByText('Você está agindo por Pensantus')).toHaveCount(0);
     await expect(p.getByRole('heading', { name: 'Sua vez, Pensantus' })).toHaveCount(0);

@@ -716,7 +716,7 @@ func removalEvent(ctx context.Context, c *combatTx, leaving []playdb.Combatant, 
 		return ev, nil
 	}
 	*gone = leaving
-	ev.Round, ev.Left = c.enc.Round, target.Label
+	ev.Round, ev.Left, ev.Gone = c.enc.Round, target.Label, leaversOf(c.enc, leaving)
 	for _, o := range leaving[1:] {
 		ev.LeftWith = append(ev.LeftWith, o.Label)
 	}

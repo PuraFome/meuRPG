@@ -7,7 +7,6 @@ import {
 import { rollGroups } from '../../../../core/combat/cast-flow';
 import { type CombatClient } from '../../../../core/combat/combat-client';
 import { type DamageChoice, type DamageDie } from '../../../../core/combat/combat-client-types';
-import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import { sumTypePt } from '../../../../core/combat/damage-parts';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import {
@@ -18,6 +17,7 @@ import {
 } from '../../../../core/combat/typed-fields';
 import { ActionKey } from '../../../../core/connect/idempotency';
 import { showOfDice, type RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
+import { goneError } from '../../../../core/combat/gone-errors';
 
 /** What `CastDamage` reads from the sheet it rolls for. */
 export interface CastDamageContext {
@@ -83,6 +83,16 @@ export class CastDamage {
     this.pendings.set(new Map(pendings.map((p) => [p.id, p])));
   }
 
+  /** How many times the master took back a damage of the cast alone. */
+  readonly redone = signal(0);
+
+  /** These damages wait for their roll again: the next one of each is a new request, with a new key. */
+  redo(again: readonly PendingDamage[], n: number): void {
+    again.forEach((p) => this.keys.delete(p.id));
+    this.pendings.set(new Map([...this.pendings(), ...again.map((p) => [p.id, p] as const)]));
+    this.redone.set(n);
+  }
+
   /** "Rolar no app": every damage still owed is rolled, one call each. */
   async rollAll(): Promise<void> {
     for (const group of this.groups()) {
@@ -140,7 +150,7 @@ export class CastDamage {
       }
       return true;
     } catch (err) {
-      this.host.error.set(combatErrorMessage(err, 'rolar o dano'));
+      this.host.error.set(goneError('roll', err, 'rolar o dano'));
       return false;
     } finally {
       this.host.busy.set(false);

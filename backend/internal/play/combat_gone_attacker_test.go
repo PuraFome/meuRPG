@@ -336,7 +336,7 @@ func TestTheDamageIsDiscardedInTheLogWithTheCreaturesRowOrTheFight(t *testing.T)
 		leave func(*armed, *testing.T, *playv1.Encounter)
 		by    string
 	}{
-		"its player sends it away": {(*armed).sendWolfAway, ""},
+		"its player sends it away": {(*armed).sendWolfAway, conjuredWolf},
 		"the fight ends after it":  {(*armed).letGoAndEnd, conjuredWolf},
 	} {
 		t.Run(name, func(t *testing.T) {

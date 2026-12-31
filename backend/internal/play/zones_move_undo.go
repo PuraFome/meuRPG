@@ -29,6 +29,7 @@ type zoneMoveShot struct {
 	lines, windows int
 	marked         []zonemove.Mark
 	answered       string
+	pendings       []string // the damages an end of turn's effects opened
 }
 
 // shootZoneMove reads what a move of the zone may change, before it changes anything.
@@ -42,9 +43,14 @@ func shootZoneMove(ctx context.Context, c *combatTx, z *zone) (zoneMoveShot, err
 	}, err
 }
 
-// zoneMoveReach reads what the catches of a move may change: the creatures and the effects on them.
+// zoneMoveReach reads what the catches of a move may change: the creatures, the characters' hit points among
+// them (the change may pass the turn too), and the effects on them.
 func zoneMoveReach(ctx context.Context, c *combatTx) ([]zonemove.Creature[hpState], []string, error) {
 	cs, err := listCombatants(ctx, c)
+	if err != nil {
+		return nil, nil, err
+	}
+	sheets, _, err := c.svc.hpSnapshot(ctx, c)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -53,6 +59,8 @@ func zoneMoveReach(ctx context.Context, c *combatTx) ([]zonemove.Creature[hpStat
 		creatures[i] = zonemove.Creature[hpState]{ID: o.ID, Conditions: o.Conditions, Economy: zonemove.Economy{Action: o.ActionUsed, Bonus: o.BonusActionUsed}}
 		if holdsHP(o) {
 			creatures[i].HP = new(hpOf(o))
+		} else if hp, ok := sheets[o.ID]; ok {
+			creatures[i].HP = &hp
 		}
 	}
 	rows, err := c.q.ListLastingEffects(ctx, c.enc.ID)
@@ -74,6 +82,7 @@ func (b zoneMoveShot) changes(ctx context.Context, c *combatTx) (*zoneMoveUndo, 
 	}
 	out := zonemove.Changed(b.place, b.creatures, creatures, hpState.same)
 	out.Effects, out.Marked, out.Answered = zonemove.Opened(b.effects, effects), b.marked, b.answered
+	out.Pendings = append(out.Pendings, b.pendings...)
 	for i := b.lines; i < len(c.zoneOut); i++ {
 		c.zoneOut[i].ev.ByZoneMove = true
 		if pending := c.zoneOut[i].ev.Pending; pending != "" {
@@ -90,6 +99,9 @@ func (b zoneMoveShot) changes(ctx context.Context, c *combatTx) (*zoneMoveUndo, 
 
 // takenBack says the change's event is taken back: its kind has an undo, or it keeps what the areas did, as an answer does.
 func (c *combatTx) takenBack() bool { return slices.Contains(undoableKinds, c.kind) || c.caught != nil }
+
+// areaAnswer says the change answers an area's save that keeps what it does for the action that asked.
+func (c *combatTx) areaAnswer() bool { return c.caught != nil && c.caught.answered != "" }
 
 // shootCaught takes the shot, when wanted and not taken yet, before the areas do anything because of the change.
 func shootCaught(ctx context.Context, c *combatTx, wanted bool) error {
@@ -113,29 +125,64 @@ func keepCaught(ctx context.Context, c *combatTx, payload any) (any, error) {
 	if err == nil && c.kind == eventLastingSaved && ev.Pending != "" { // the damage of the answer itself
 		ev.ZoneMove.Pendings = append(ev.ZoneMove.Pendings, ev.Pending)
 	}
-	ev.ByZoneMove = c.kind == eventLastingSaved
+	ev.ByZoneMove = c.areaAnswer()
+	if err == nil && c.kind == eventLastingSaved && !ev.ByZoneMove {
+		ev.ZoneMove.Conditions = nil // the effects that come back give them again
+	}
+	if c.ending != nil && turnEnd(c.kind) && ev.ZoneMove != nil {
+		ev.ZoneMove.Economy = nil  // the turn's own snaps give the actions back
+		if ev.ZoneMove.Nothing() { // an end of turn that reached nobody says nothing of it
+			ev.ZoneMove = nil
+		}
+	}
 	return ev, err
 }
 
-// catchesBack takes back what the areas did because of the event, if the hit points are still the ones they left.
-// An answer keeps in its event what it ended too, so it goes back as an action does (takeBack).
+// catchesBack takes back what the areas did because of the event, if the hit points are still the ones they left. An
+// end of turn keeps there every hit point it changed, the temporary ones among them.
+// An area's answer keeps in its event what it ended too, so it goes back as an action does (takeBack).
 func (s *Service) catchesBack(ctx context.Context, c *combatTx, run *undoRun, kind string, ev actionEvent) error {
 	if ev.ZoneMove == nil || kind == eventZoneMoved || kind == eventZoneMembersSet { // those are the move itself
-		return nil
+		return s.tiredBack(ctx, c, run, ev.Turn)
 	}
 	if err := s.checkHolds(ctx, c, actionEvent{Holds: ev.ZoneMove.Left}); err != nil {
 		return err
 	}
-	if kind == eventLastingSaved {
+	if kind == eventLastingSaved && ev.Target != "" {
 		vitals, err := s.takeBack(ctx, c, kind, ev)
 		run.vitals = append(run.vitals, vitals...)
 		return err
+	}
+	if err := s.tiredBack(ctx, c, run, ev.Turn); err != nil { // the maximum comes back before the hit points under it
+		return err
+	}
+	if kind == eventTurnPartEnded && ev.Turn != nil { // the end renamed the part's marks to the next member: named back first
+		if err := setCurrent(ctx, c, ev.Turn.Current, ev.Turn.Round, c.enc.CurrentCombatantID); err != nil {
+			return err
+		}
 	}
 	cs, err := listCombatants(ctx, c)
 	if err != nil {
 		return err
 	}
-	return (&undoer{s: s, c: c, cs: cs}).zoneMoveBack(ctx, ev)
+	u := &undoer{s: s, c: c, cs: cs}
+	err = u.zoneMoveBack(ctx, ev)
+	run.vitals = append(run.vitals, u.vitals...)
+	if kind == eventLastingSaved && ev.Secret {
+		run.answer = &ev // told to no more than the answer was
+	}
+	return err
+}
+
+// effectSaved undoes the answer to a save: an area's catch (zoneAnswerBack gives its roll back), or what an effect's paid.
+func (u *undoer) effectSaved(ctx context.Context, ev actionEvent) error {
+	if ev.Target != "" {
+		return u.zoneMoveBack(ctx, ev)
+	}
+	if who, ok := u.find(ev.Actor); ok {
+		return u.rollPaidBack(ctx, who, ev)
+	}
+	return nil
 }
 
 // zoneMoveBack puts an area moved by hand back where it stood, with its marks, and takes back what its catches did and
@@ -194,7 +241,7 @@ func (u *undoer) zoneCreaturesBack(ctx context.Context, m *zoneMoveUndo) error {
 
 func (u *undoer) zoneCreatureBack(ctx context.Context, who playdb.Combatant, m *zoneMoveUndo) error {
 	if hp, ok := m.HP[who.ID]; ok {
-		if err := u.setHP(ctx, who, hp); err != nil {
+		if err := u.putHitPoints(ctx, who, hp); err != nil {
 			return err
 		}
 	}
@@ -212,7 +259,7 @@ func (u *undoer) zoneCreatureBack(ctx context.Context, who playdb.Combatant, m *
 // zonePlaceBack puts the area back on its squares, or its list without a map, with the turns it had caught each creature on.
 func (u *undoer) zonePlaceBack(ctx context.Context, m *zoneMoveUndo) error {
 	for _, k := range m.Marked {
-		if err := unmarkZoneHit(ctx, u.c, k.Zone, k.Who, k.Turn); err != nil {
+		if err := unmarkZoneHit(ctx, u.c, k.Zone, k.Who, k.Turn, k.Was); err != nil {
 			return err
 		}
 	}
@@ -259,7 +306,7 @@ func (s *Service) takeBackZoneMoveCompanions(ctx context.Context, c *combatTx, r
 				continue
 			}
 		}
-		if leftByZoneMove(ev.ZoneMove, row, i < at) {
+		if leftByZoneMove(ev.ZoneMove, row, i < at) && !slices.Contains(run.alsoUndone, row.ID) {
 			run.alsoUndone = append(run.alsoUndone, row.ID)
 		}
 	}

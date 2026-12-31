@@ -342,9 +342,10 @@ type actionEvent struct {
 	Left string `json:"left,omitempty"`
 	// LeftWith are the names of its creatures that left with it, in the order of the fight.
 	LeftWith []string `json:"left_with,omitempty"`
-	// LeftUser and LeftCharacter are whose it was, when a player's character: its earlier lines keep the name.
-	LeftUser      *string `json:"left_user,omitempty"`
-	LeftCharacter string  `json:"left_character,omitempty"`
+	// LeftUser and LeftCharacter: whose it was, if a player's. Who may return is listed by them (combat_left.go); earlier lines read Gone.
+	LeftUser      *string  `json:"left_user,omitempty"`
+	LeftCharacter string   `json:"left_character,omitempty"`
+	Gone          []leaver `json:"gone,omitempty"` // all whose rows that removal took: the first and the creatures with it
 	latejoin.Kept
 	// NowHidden is the new state of the combatant a combatant_hidden_set event is about,
 	// and says that the one a combatant_removed event names was hidden.
@@ -704,10 +705,12 @@ type actionEvent struct {
 	SunlightSquares int    `json:"sunlight_squares,omitempty"`
 	// Readied is the readied action of action_readied, readied_fired and readied_lost (ready.go).
 	Readied *readiedEvent `json:"readied,omitempty"`
-	// Mode is how the master changed an NPC's hit points ("damage", "heal",
+	// Mode is how the master changed a combatant's hit points ("damage", "heal",
 	// "set"), and Delta the change.
 	Mode  string `json:"mode,omitempty"`
 	Delta int32  `json:"delta,omitempty"`
+	// OfSheet says the hit points are a character sheet's: its line is read from Before and After.
+	OfSheet bool `json:"of_sheet,omitempty"`
 
 	// A move: the square, what it cost the combatant and how far it went, in feet
 	// (rounded down) and in tenths of a foot, which is the exact number (RN-21;
@@ -987,10 +990,11 @@ type actionEvent struct {
 	// RulesPassed are the rules the master went past in this action, and RuleBreaker the combatant that broke them (#1257).
 	RulesPassed []playv1.MasterRule `json:"rules_passed,omitempty"`
 	// RulesCoverRestricted says the total cover of RulesPassed is read only by who knows it: RulesCoverSeenBy (user IDs).
-	RulesCoverRestricted bool     `json:"rules_cover_restricted,omitempty"`
-	RulesCoverSeenBy     []string `json:"rules_cover_seen_by,omitempty"`
-	RuleBreaker          string   `json:"rule_breaker_id,omitempty"`
-	conditionsBefore              // as the action found them, for its undo
+	RulesCoverRestricted bool      `json:"rules_cover_restricted,omitempty"`
+	RulesCoverSeenBy     []string  `json:"rules_cover_seen_by,omitempty"`
+	RuleBreaker          string    `json:"rule_breaker_id,omitempty"`
+	Turn                 *turnBack `json:"turn,omitempty"` // an end of turn that can be taken back (combat_undo_turnback.go)
+	conditionsBefore               // as the action found them, for its undo
 	// EndedHolds are the grapples the action ended, as their rows were: its undo puts them back (#1476).
 	EndedHolds []playdb.CombatHold `json:"ended_holds,omitempty"`
 }

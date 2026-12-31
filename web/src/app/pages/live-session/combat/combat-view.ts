@@ -15,6 +15,7 @@ import {
   CoverDegree,
   EncounterStatus,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
+import { adjustFromOrder } from './adjust-npc/adjust-from-order';
 import { turnOf } from '../../../core/combat/turn-options-state';
 import {
   type MineTab,
@@ -426,11 +427,11 @@ export class CombatView extends CombatViewItemsDirective {
     );
   }
 
-  protected adjustFor(characterId: string): void {
-    const v = this.vitals().find((x) => x.characterId === characterId);
-    if (v) {
-      this.adjust.emit(v);
-    }
+  /** "Dano/Cura" on a character's row. */
+  protected adjustFor(id: string): void {
+    adjustFromOrder(id, this.encounter(), this.vitals, this.sheets.actions, (v) =>
+      this.adjust.emit(v),
+    );
   }
 
   /** "Adicionar combatente": the start dialog, with the characters out of the fight and the NPCs. */

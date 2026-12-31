@@ -34,6 +34,7 @@ import {
   raysShow,
 } from '../../../../shared/roll-overlay/roll-animator';
 import type { SlotAfter } from './cast-result';
+import { rollLabel } from '../../../../core/combat/combat-dice';
 
 /** What the cast sheet shows once a spell is cast: the result lines, the titles, the notes and the dice to show. */
 
@@ -250,7 +251,7 @@ export function nextRollOf(
     pending: p,
     name,
     range,
-    label: count > 1 ? `Role ${name} para o dano: some os dois` : `Role ${name} para o dano`,
+    label: rollLabel(name, count, 'o dano'),
     what: p.healing ? `Cura em ${who.join(', ')}` : `Dano em ${who.join(', ')}`,
     count: groups.length,
     // A critical spell attack follows the table's rule: what to roll, said the way it asks (RN-24).

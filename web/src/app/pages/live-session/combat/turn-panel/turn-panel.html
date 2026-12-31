@@ -149,6 +149,7 @@
         </div>
       }
     }
+    <app-turn-left-line [line]="turnLeft()" />
     @if (banner().ownEnded) {
       <p class="turn__next" role="status">{{ missing() }}</p>
       <app-joint-others mode="summary" [encounter]="encounter()" />

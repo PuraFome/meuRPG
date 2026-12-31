@@ -148,7 +148,7 @@
       [label]="r.acting() ? 'Encerrar o turno de ' + r.acting()!.label : 'Próximo turno'"
       [stillToMake]="r.actingStillToMake()"
       [settling]="r.actingSettling()"
-      [idle]="r.acting() ? '' : r.idleOnTurn()"
+      [idle]="r.idleOnTurn()"
       [joint]="!!r.joint()"
       [quiet]="r.offers.offering()"
       (next)="r.nextTurn($event)"

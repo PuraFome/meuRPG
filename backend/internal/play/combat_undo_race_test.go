@@ -45,6 +45,7 @@ func TestTheMastersUndoBesideAnotherCallEndsInOneOfTheTwoOrders(t *testing.T) {
 	t.Parallel()
 	for name, build := range map[string]func(t *testing.T) undoRace{
 		"two undos under two keys":                   twoUndosOfTwoKeys,
+		"the undo of a turn's end and an action":     undoOfAnEndBesideTheNextAction,
 		"the same undo sent twice":                   oneUndoSentTwice,
 		"the undo of a pass and the answer":          undoOfAPassBesideTheAnswer,
 		"the undo of a damage and the concentration": undoOfADamageBesideTheSave,
@@ -73,6 +74,38 @@ func TestTheMastersUndoBesideAnotherCallEndsInOneOfTheTwoOrders(t *testing.T) {
 			}
 			t.Logf("the orders over %d rounds: %v", undoRaceRounds, orders)
 		})
+	}
+}
+
+// The master takes back the end of Toren's turn while Ana takes Pensantus's first action.
+func undoOfAnEndBesideTheNextAction(t *testing.T) undoRace {
+	t.Helper()
+	a, e := turnsFight(t)
+	w := newUndoWatch(t, a)
+	before := w.picture(t)
+	a.mustEndTurn(t, a.master, e)
+	end := a.log(t, a.master, e).GetUndoableEventId()
+	return undoRace{
+		undo: func() error { return a.undo(t, a.master, e, end) },
+		other: func() error {
+			_, err := a.action(t, a.ana, e, "Pensantus", "standard:dodge")
+			return err
+		},
+		check: func(t *testing.T, undoErr, actErr error) string {
+			t.Helper()
+			if (undoErr == nil) == (actErr == nil) {
+				t.Fatalf("the undo = %v and the action = %v, want exactly one applied", undoErr, actErr)
+			}
+			if undoErr == nil {
+				wantSamePicture(t, w, before)
+				return "the undo first"
+			}
+			wantCode(t, "the late undo", undoErr, connect.CodeAborted)
+			if got := current(a.get(t, a.master)); got != "Pensantus" {
+				t.Errorf("current = %q, want Pensantus's turn to stand", got)
+			}
+			return "the action first"
+		},
 	}
 }
 

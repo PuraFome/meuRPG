@@ -51,6 +51,27 @@
   }
 }
 
+.adj__rest {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+
+  span {
+    font-size: var(--mr-font-14);
+    line-height: 19px;
+    color: var(--mr-ink-muted);
+  }
+
+  button {
+    flex: none;
+    min-height: 44px;
+    padding-right: 0;
+    --mat-button-text-label-text-color: var(--mr-accent-text);
+  }
+}
+
 .modes {
   display: flex;
   gap: 8px;

@@ -408,7 +408,7 @@ A player who sees the creature reads the wait ("Esperando o mestre"), as for any
 That the creature is asked at all shows that it has the trait and a use left, as the wait of a cast does.
 The undo of a cast gives back the uses its zone's catches spent.
 The answer to a catch on entering goes back with the action that carried the creature in, and the use comes back.
-The answers to a catch at a turn start or at a turn end cannot be undone, so their use stays spent.
+The answer to a catch at a turn's start or end goes back with the end of that turn, and the use comes back.
 
 Only the saves of a player's spell and of a hit rider are held for the choice, and the master answers the save of a spell zone with the roll.
 Not offered, so a failed save stands there: a trap's save, the Wisdom save against Turn Undead, the Dexterity save against Hellish Rebuke and the Wisdom save of a goading maneuver.
@@ -453,7 +453,7 @@ Another player has no call that reaches the creature's action.
 
 **What undo does** ([Undo](undo.md)).
 The undo of the use gives it back: the action is available again or has the use back.
-The roll is not undoable, and it closes the chain like the turn change it belongs to.
+The roll goes back with the end of the turn that made it, and the next end rolls again.
 
 **Kept until the long rest.**
 A persistent NPC with a stat block is a character of kind NPC that is not `combat_only`, made from a creature.
@@ -561,7 +561,8 @@ The state lives in the vitals (`familiar_sight_creature_id`, `familiar_sight_in_
 | `PlayService.StartFamiliarSight` | Checks the familiar (`FAMILIAR_SIGHT_BLOCKED`: `NO_FAMILIAR`, `NOT_ON_MAP`, `TOO_FAR`, `ALREADY_SEEING`, `NO_MAP`, in `familiar_sight_reason`). Outside combat it lasts until the player stops, and ends when the character enters a combat or the combat starts (`reason: combat`; in a combat in preparation, `COMBAT_NOT_BEGUN`); the positions are those of the tokens on the current map (it needs a grid). In combat it spends the action, on the character's turn, the positions are the combatants', and it ends at the start of their next turn (`startTurn` calls `endFamiliarSights`, `reason: turn`) or with the end of the combat (`endCombatSights`, no event). While it lasts the character is blind and deaf and the player sees only what the familiar sees (the character's own view leaves the calculation; with "Visão do grupo" the other characters' views still count). In combat the combatant gains `blinded` and `deafened` (only those it did not already have, kept in `conditions_given`: ending removes only those); outside it the notice is the `FamiliarSightState` in the vitals. It is a reminder for the master, like every condition (RN-22) |
 | `PlayService.StopFamiliarSight` | The player stops whenever they like: removes the conditions and does not return the action. `NOT_SEEING` if not seeing |
 
-The master's undo undoes only the start in combat (returns the action and removes the conditions); the end is not undone.
+The master's undo takes back the start in combat (returns the action and removes the conditions).
+An end that came with the start of the character's turn goes back with the end of the turn before it ([The end of a turn](undo.md#the-end-of-a-turn)); a stop by the player is not taken back.
 On the map, `PartyVision` sends `link.PartyMember.Eyes` (the creature and its senses) and `maps` adds one more observer at the square where the creature is (its token, or the combatant while a combat runs: `CombatPositions.Creatures`), only while it is within 30 m of the character (`familiarEyes`): beyond that the familiar's sight leaves, the player sees nothing new (the character is still blind) and what was seen is remembered.
 `play` notifies the fog (`MapKeeper.VisionChanged`, after the commit) on assuming or leaving the form and on starting or stopping the sight.
 If the familiar is dismissed with the eyes on outside a combat, the sight ends by itself; in a combat, dismissing it ends the sight in the same transaction (`CreaturesLeaving`, called by the characters module inside `play.Service.InSession`, with the session's row held; the dismissal moves the session's number once and the streams hear `creatures_changed` and `encounter_changed` with it, after the commit), the conditions it gave go back, the vitals forget it and a `familiar_sight` stop event has the reason `gone`.

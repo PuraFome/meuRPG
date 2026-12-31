@@ -260,16 +260,24 @@ func (u *undoer) rollSlotBack(ctx context.Context, row latejoin.Row) error {
 	}); err != nil {
 		return fmt.Errorf("put back the initiative: %w", err)
 	}
-	if err := q.SetCombatantTotal(ctx, playdb.SetCombatantTotalParams{
-		ID: row.ID, Initiative: row.Initiative, InitiativeFace: row.Face, InitiativeBonus: row.Bonus, TieOrdered: row.Tie,
-		OrderIndex: row.Index, MountPriorInit: row.Prior, InitiativeNext: row.Next, InitiativeCorrected: row.Corrected,
-	}); err != nil {
-		return fmt.Errorf("put back the turn order: %w", err)
+	if err := u.totalBack(ctx, row); err != nil {
+		return err
 	}
 	if err := q.SetCombatantInspirationDie(ctx, playdb.SetCombatantInspirationDieParams{
 		ID: row.ID, Sides: row.DieSides, FromID: row.DieFrom, ExpiresRound: row.DieExpires,
 	}); err != nil {
 		return fmt.Errorf("put back the die: %w", err)
+	}
+	return nil
+}
+
+// totalBack puts back the columns of the order: what saveTotals writes.
+func (u *undoer) totalBack(ctx context.Context, row latejoin.Row) error {
+	if err := u.c.q.SetCombatantTotal(ctx, playdb.SetCombatantTotalParams{
+		ID: row.ID, Initiative: row.Initiative, InitiativeFace: row.Face, InitiativeBonus: row.Bonus, TieOrdered: row.Tie,
+		OrderIndex: row.Index, MountPriorInit: row.Prior, InitiativeNext: row.Next, InitiativeCorrected: row.Corrected,
+	}); err != nil {
+		return fmt.Errorf("put back the turn order: %w", err)
 	}
 	return nil
 }

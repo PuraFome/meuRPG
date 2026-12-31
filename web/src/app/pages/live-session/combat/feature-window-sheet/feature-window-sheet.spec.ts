@@ -286,6 +286,18 @@ describe('FeatureWindowSheet (#743, board 743-02)', () => {
     expect(button('Usar no Zumbi 1').hasAttribute('disabled')).toBe(false);
   });
 
+  it.each([
+    [Code.PermissionDenied, 'Você não pode mais responder a essa pergunta.'],
+    [Code.NotFound, 'Esse combate não existe mais, ou você não o vê.'], // the creature named is out of sight
+  ])('says of a refusal with code %i: %s', async (code, said) => {
+    answerReaction.mockRejectedValue(new ConnectError('não', code));
+    const { el, settle, button } = setup();
+    await settle();
+    button('Usar no Zumbi 1').click();
+    await settle();
+    expect(flat(el.querySelector('[role=alert]'))).toContain(said);
+  });
+
   it('scrolls to the top of the body, where the refusal is written', async () => {
     answerReaction.mockRejectedValue(new ConnectError('não', Code.FailedPrecondition));
     const { fixture, settle, button } = setup();

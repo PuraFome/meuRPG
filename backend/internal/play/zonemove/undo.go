@@ -27,6 +27,7 @@ type Mark struct {
 	Zone string `json:"zone_id"`
 	Who  string `json:"who"`
 	Turn string `json:"turn"`
+	Was  string `json:"was,omitempty"` // the mark this one took the place of
 }
 
 // Economy is the action and the bonus action of a creature.
@@ -69,4 +70,9 @@ func Changed[HP any](place Place, before, after []Creature[HP], same func(a, b H
 // Opened are the ids that are there after the move and were not before it.
 func Opened(before, after []string) []string {
 	return slices.DeleteFunc(slices.Clone(after), func(id string) bool { return slices.Contains(before, id) })
+}
+
+// Nothing says the areas changed nothing and opened nothing.
+func (u *Undo[H]) Nothing() bool {
+	return len(u.HP)+len(u.Left)+len(u.Conditions)+len(u.Economy)+len(u.Effects)+len(u.Marked)+len(u.Windows)+len(u.Pendings) == 0
 }
