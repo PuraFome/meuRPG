@@ -29,9 +29,28 @@ func combatantsOfLog(ctx context.Context, q *playdb.Queries, encounterID string,
 
 // leaver is what a removal keeps of each combatant whose row goes: what its lines and numbers are read with.
 type leaver struct {
-	ID, Label, Kind, CharacterID                 string
-	UserID, CreatureID, MonsterKey, SummonAttack *string
-	Hidden, ActsOnOwnerBonus                     bool
+	ID               string  `json:"id"`
+	Label            string  `json:"label"`
+	Kind             string  `json:"kind"`
+	CharacterID      string  `json:"character_id,omitempty"`
+	UserID           *string `json:"user_id,omitempty"`
+	CreatureID       *string `json:"creature_id,omitempty"`
+	MonsterKey       *string `json:"monster_key,omitempty"`
+	SummonAttack     *string `json:"summon_attack,omitempty"`
+	Hidden           bool    `json:"hidden,omitempty"`
+	ActsOnOwnerBonus bool    `json:"acts_on_owner_bonus,omitempty"`
+}
+
+// leaversOf is what the event of a removal keeps of who leaves the running fight; nothing in setup, where no line was read yet.
+func leaversOf(enc playdb.Encounter, leaving []playdb.Combatant) []leaver {
+	if enc.Status != statusActive {
+		return nil
+	}
+	out := make([]leaver, 0, len(leaving))
+	for _, c := range leaving {
+		out = append(out, leaver{ID: c.ID, Label: c.Label, Kind: c.Kind, CharacterID: c.CharacterID, UserID: c.UserID, Hidden: c.Hidden, CreatureID: c.CreatureID, MonsterKey: c.MonsterKey, SummonAttack: c.SummonAttack, ActsOnOwnerBonus: c.ActsOnOwnerBonus})
+	}
+	return out
 }
 
 // withLeft adds to cs who the event took out of the running fight (none for any other event).

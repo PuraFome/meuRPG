@@ -716,12 +716,9 @@ func removalEvent(ctx context.Context, c *combatTx, leaving []playdb.Combatant, 
 		return ev, nil
 	}
 	*gone = leaving
-	ev.Round, ev.Left = c.enc.Round, target.Label
+	ev.Round, ev.Left, ev.Gone = c.enc.Round, target.Label, leaversOf(c.enc, leaving)
 	if target.Kind == kindPlayer {
 		ev.LeftUser, ev.LeftCharacter = target.UserID, target.CharacterID
-	}
-	for _, who := range leaving {
-		ev.Gone = append(ev.Gone, leaver{who.ID, who.Label, who.Kind, who.CharacterID, who.UserID, who.CreatureID, who.MonsterKey, who.SummonAttack, who.Hidden, who.ActsOnOwnerBonus})
 	}
 	return c.stamp(ctx, eventCombatantRemoved, ev) // who saw an NPC leave is read while it still stands there
 }
