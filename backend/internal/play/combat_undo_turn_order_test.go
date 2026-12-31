@@ -26,13 +26,19 @@ func (a *armed) fixThatWaits(t *testing.T, label string) {
 	t.Fatalf("no total of %s waits for the round", label)
 }
 
-// toTheRoundsLastTurn passes turns until the last of the order is on turn.
+// toTheRoundsLastTurn passes turns until the last of the order is on turn, alone or the last of a shared turn to end.
 func (a *armed) toTheRoundsLastTurn(t *testing.T) {
 	t.Helper()
 	for range 40 {
 		e := a.get(t, a.master)
 		order := labels(e)
-		if slices.Contains(strings.Split(group(e), ","), order[len(order)-1]) {
+		acting := len(e.GetTurnGroupIds())
+		for _, c := range e.GetCombatants() {
+			if c.GetTurnPartEnded() {
+				acting--
+			}
+		}
+		if acting == 1 && slices.Contains(strings.Split(group(e), ","), order[len(order)-1]) {
 			return
 		}
 		a.pass(t)
@@ -104,23 +110,40 @@ func (a *armed) masterEnds(t *testing.T) func() {
 func TestUndoTurnOrder_ACorrectionThatWaitedWaitsAgain(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
-		label string
-		total int32
-		next  string
+		during string
+		label  string
+		total  int32
+		next   string
 	}{
-		"to be first":            {"Goblin", 30, "Goblin,Toren,Brisa,Pensantus,Capitão Goblin"},
-		"to leave the first one": {"Toren", 3, "Brisa,Pensantus,Goblin,Capitão Goblin,Toren"},
+		"to be first":              {"Goblin", "Capitão Goblin", 30, "Capitão Goblin,Toren,Brisa,Pensantus,Goblin"},
+		"to leave the first place": {"Capitão Goblin", "Toren", 3, "Brisa,Pensantus,Goblin,Capitão Goblin,Toren"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			a := totals(t)
-			a.turnTo(t, 2, "Capitão Goblin")
+			a.turnTo(t, 2, tc.during)
 			a.fix(t, tc.label, tc.total)
 			if got := a.nextRoundOf(t, a.master); got != tc.next {
 				t.Fatalf("the next round = %q, want %q", got, tc.next)
 			}
+			a.turnTo(t, 2, "Capitão Goblin")
 			a.orderGoesBack(t, a.masterEnds(t))
 		})
+	}
+}
+
+// The notice of a correction in force ends when its creature's turn starts, in the middle of a round too.
+func TestUndoTurnOrder_TheNoticeOfACorrectionGoesBack(t *testing.T) {
+	t.Parallel()
+	a := totals(t)
+	a.turnTo(t, 2, "Brisa")
+	a.fix(t, "Goblin", 13)
+	if !byLabel(t, a.get(t, a.master), "Goblin").GetInitiativeCorrected() {
+		t.Fatal("the Goblin has no notice: the case is not the one under test")
+	}
+	theEndGoesBack(t, a, a.get(t, a.master), newUndoWatch(t, a))
+	if !byLabel(t, a.get(t, a.master), "Goblin").GetInitiativeCorrected() {
+		t.Error("the notice did not come back with the end")
 	}
 }
 
@@ -286,8 +309,9 @@ func TestUndoTurnOrder_CorrectionsBeforeAndAfterTheEnd(t *testing.T) {
 func TestUndoTurnOrder_NoPlayerReadsTheTotalThatWaitsForAnNPC(t *testing.T) {
 	t.Parallel()
 	a := totals(t)
+	a.turnTo(t, 2, "Goblin")
+	a.fix(t, "Capitão Goblin", 30)
 	a.turnTo(t, 2, "Capitão Goblin")
-	a.fix(t, "Goblin", 30)
 	players := []*user{a.caio, a.ana, a.bia}
 	var next []string
 	for _, u := range players {
@@ -295,8 +319,8 @@ func TestUndoTurnOrder_NoPlayerReadsTheTotalThatWaitsForAnNPC(t *testing.T) {
 	}
 	theEndGoesBack(t, a, a.get(t, a.master), newUndoWatch(t, a))
 	for i, u := range players {
-		if g := byLabel(t, a.get(t, u), "Goblin"); g.InitiativeNext != nil || g.Initiative != nil {
-			t.Errorf("a player reads the Goblin's totals: %v", g)
+		if g := byLabel(t, a.get(t, u), "Capitão Goblin"); g.InitiativeNext != nil || g.Initiative != nil {
+			t.Errorf("a player reads the captain's totals: %v", g)
 		}
 		if got := a.nextRoundOf(t, u); got != next[i] {
 			t.Errorf("a player reads the next round %q, want %q", got, next[i])
