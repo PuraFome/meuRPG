@@ -234,7 +234,7 @@ func (s *Service) ListCombatLog(
 	if v.master {
 		if last, ok := lastAction(snap.recent, snap.enc.ID); ok {
 			lastID = last.ID
-			res.UndoableEventId = last.ID
+			res.UndoableEventId, res.UndoStep = last.ID, undoStepOf(last, entries)
 			// An event with no line of its own, as a question let pass, is offered on the newest one.
 			if n := len(entries); n > 0 && !slices.ContainsFunc(entries, func(e *logEntry) bool { return e.undoes(last.ID) }) {
 				entries[n-1].undoIDs = append(entries[n-1].undoIDs, last.ID)

@@ -7,10 +7,11 @@ import (
 
 	campaignsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/campaigns/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
 
 // ListCombatLogResponse.undo_step says what UndoLastAction takes back, from the event and not from the line that offers it.
-// These tests need the database.
+// These tests need the database, but for the table of kinds.
 
 const (
 	stepRolled    = playv1.UndoStepKind_UNDO_STEP_KIND_DAMAGE_ROLLED
@@ -232,5 +233,41 @@ func TestUndoStep_TheAnswerAboutLegendaryResistance(t *testing.T) {
 	got := a.log(t, a.master, a.get(t, a.master)).GetUndoStep()
 	if got.GetKind() != playv1.UndoStepKind_UNDO_STEP_KIND_LEGENDARY_SAVE_ANSWERED {
 		t.Errorf("undo_step = %v, want the answer about Legendary Resistance", got)
+	}
+}
+
+// Every kind the master can undo is named by a step, is told by the words of a line of its own, or is the last action: a new
+// kind is put in one of the three here.
+func TestUndoStep_EveryUndoableKindHasItsWords(t *testing.T) {
+	t.Parallel()
+	const step, line, lastAct = "a step", "its own line", "the last action"
+	words := map[string]string{
+		eventDamageRolled: step, eventDamageApplied: step, eventDamageDiscarded: step, eventCombatantMoved: step, eventLegendarySaveAnswered: step,
+		eventReactionDeclined: step, eventTurnEnded: step, eventTurnPartEnded: step,
+		eventAttackRolled: line, eventActionTaken: line, eventHitPointsAdjusted: line, eventSpellCast: line, eventReactionUsed: line,
+		eventDeathSaveRolled: line, eventConditionsSet: line, eventTrapTriggered: line, eventWildShapeStarted: line, eventWildShapeEnded: line,
+		eventHideResolved: line, eventLegendarySpent: line, eventGearSwapped: line, eventFeatureUsed: line, eventCombatantMounted: line,
+		eventCombatantDismounted: line, eventActionReadied: line, eventReadiedFired: line, eventFavorGranted: line, eventFavorPassed: line,
+		eventFavorAskRefused: line, eventFavorPassCanceled: line, eventConcentrationSaveAsked: line, eventConcentrationSaveRolled: line,
+		eventCombatantsAdded: line, eventInitiativeSubmitted: line, eventZoneMoved: line, eventZoneMembersSet: line, eventLastingSaved: line,
+		eventHitRider: line, eventConsumableUsed: line, eventReactionAnswered: line,
+		eventFamiliarSight: lastAct,
+	}
+	for _, kind := range undoableKinds {
+		last := playdb.ListRecentSessionEventsRow{ID: "event", Kind: kind, Payload: []byte("{}")}
+		_, mapped := undoStepKinds[kind]
+		alone, onItsLine := undoStepOf(last, nil), undoStepOf(last, []*logEntry{{id: last.ID}})
+		var ok bool
+		switch words[kind] {
+		case step:
+			ok = mapped && onItsLine != nil
+		case line:
+			ok = !mapped && logHandlers[kind] != nil && onItsLine == nil && alone.GetKind() == playv1.UndoStepKind_UNDO_STEP_KIND_OTHER
+		case lastAct:
+			ok = !mapped && logHandlers[kind] == nil && alone.GetKind() == playv1.UndoStepKind_UNDO_STEP_KIND_OTHER
+		}
+		if !ok {
+			t.Errorf("%s: wanted %q, and undo_step is %v alone and %v on its own line", kind, words[kind], alone, onItsLine)
+		}
 	}
 }
