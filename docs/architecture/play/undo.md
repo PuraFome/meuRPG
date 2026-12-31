@@ -267,6 +267,16 @@ A released turn whose event kept no mark closes the chain (`chainForcedFall`).
 
 The master's `EndTurn` when nobody is on turn (`restartOrphanedTurn`) keeps the mark too: its undo takes back what the start wrote and leaves nobody on turn.
 
+## How the player's page knows
+
+No message says that something was undone: the page reads it from what it already has (`web/src/app/core/combat/undone-watch.ts`, `turn-left.ts`).
+
+- A player's attack or cast sheet claims the combat log entry of its own roll: the newest one of its actor and kind that the log did not have before the roll went out, or, for a sheet opened again at a damage never rolled, the one that waits for its damage. An entry's id is its first event's id and stays.
+- The entry leaving the log is the roll undone, unless its target left the fight as this reader sees it and nothing the roll spent came back: then the master only hid the target.
+- A damage of the entry going from rolled or applied back to waiting for its roll is the damage undone. Applied back to rolled says nothing.
+- The turn went back when it was the player's and is now somebody's earlier in (round, order). A turn of the master's that the player does not see says so only when the round went down: in the same round nothing is said.
+- The sentences live with the page: a reload loses them.
+
 ## What the befores hold
 
 - **The hit points the action left.** An undo is refused when a hit point value it would overwrite is not the one the action left.

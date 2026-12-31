@@ -239,6 +239,8 @@ It draws one bonus chip: solid when any counts, dashed only when none does, the 
 It is hidden from a screen reader, because each chip carries its word.
 It wraps by whole items.
 
+- **What the player reads when the master undoes.** An open attack or cast sheet shows "O mestre desfez este ataque." or "O mestre desfez esta magia." with what came back ("Sua ação e o espaço de 3º nível voltaram.", "Você ainda tem 1 ataque desta ação.", or nothing) in place of its steps, result and roll, with no "×" and one focused button, "Voltar à sua vez" or "Fechar". With only the damage undone the sheet goes back to the damage step: "O mestre desfez o dano. Role de novo.". A turn put back says "O mestre devolveu a vez para Brisa. A sua vem em seguida." on the turn's card, and on a sheet open with nothing rolled, with "Fechar".
+
 ## Distance and units
 
 Every distance the screen writes comes from `core/units.ts`: 1 square = 1.5 m = 5 ft.
