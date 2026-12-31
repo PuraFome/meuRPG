@@ -24,6 +24,7 @@ import {
 } from './cast-sheet/cast-sheet-data';
 import { ZoneMoveSheet, type ZoneMoveSheetData } from './zone-move/zone-move-sheet';
 import { zoneMoveTitle } from '../../../core/combat/zone-move';
+import { undoFollow } from '../../../core/combat/undone-watch';
 import { spellKind } from '../../../core/combat/cast-flow';
 import { castRefOfKey, optionOfRef, splitCastRef } from '../../../core/combat/cast-ref';
 import type { CastPreset } from './target-mode/target-flow';
@@ -269,7 +270,7 @@ export class CombatSheets {
       diceMode: this.ctx.diceMode(),
       preference: this.ctx.preference(),
       state: this.ctx.state(),
-      log: this.ctx.log,
+      undo: undoFollow(this.ctx),
       resume,
       map: this.castMap(),
       theatre: this.ctx.theatre(),

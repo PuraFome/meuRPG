@@ -11,7 +11,7 @@ import type {
   SlotChoice,
   SpellGrantOption,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
-import type { UndoneLog } from '../../../../core/combat/undone-watch';
+import type { UndoFollow } from '../../../../core/combat/undone-watch';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import type { MapLayers } from '../../../../core/maps/layers';
 import type { Vision } from '../../../../core/maps/vision';
@@ -90,8 +90,8 @@ export interface CastSheetData {
   readonly preference: DicePreference;
   /** Where each answer's combat goes (the page's copy of the combat). */
   readonly state: CombatState;
-  /** The page's combat log, where a player's sheet reads that its cast was undone. */
-  readonly log?: UndoneLog;
+  /** Given to a player's sheet, which says that its cast was undone; absent for the master's, which follows nothing. */
+  readonly undo?: UndoFollow;
   /** The master casts it (for an NPC or a character): any roll mode, with no need to ask. */
   readonly master?: boolean;
   /** The NPC that casts: the sheet names it and speaks to the master about it; absent for a character, the master acting for one included. */

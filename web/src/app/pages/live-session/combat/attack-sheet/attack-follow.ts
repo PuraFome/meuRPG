@@ -14,10 +14,7 @@ import type { AttackState } from './attack-state';
 export function followServer(s: AttackState, api: CombatClient): void {
   watchGroupSum(s, api);
   watchLostFocus(s);
-  // The master's own sheets are not told: he undid it.
-  if (!s.data.master) {
-    followUndo(s, api);
-  }
+  followUndo(s, api);
 }
 
 function watched(data: AttackSheetData, s: AttackState) {
@@ -43,17 +40,18 @@ function rolled({ data, sent, roll }: AttackState): boolean {
 
 function followUndo(s: AttackState, api: CombatClient): void {
   const { data } = s;
-  const undone = data.log
-    ? watchUndoneRoll(data.log, () => data.state.encounter(), watched(data, s))
-    : undefined;
+  if (!data.undo) {
+    return;
+  }
+  const undone = watchUndoneRoll(data.undo.log, () => data.state.encounter(), watched(data, s));
   s.notice = sheetNotice({
     lead: 'O mestre desfez este ataque.',
     undone,
-    turnLeft: data.state.turnLeft,
+    turnLeft: data.undo.turnLeft,
     rolled: () => rolled(s),
   });
   effect(() => {
-    const u = undone?.();
+    const u = undone();
     if (u?.kind === 'damage') {
       untracked(() => void rollAgain(s, api, u.n));
     }

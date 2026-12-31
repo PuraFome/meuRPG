@@ -10,7 +10,7 @@ import type { CastState } from './cast-state';
 
 /**
  * What the player's cast sheet says when the master undoes: the whole cast (the notice), or its damage alone (the sheet
- * asks for the roll again). Call it in the sheet's injection context; the master's own sheets are not told.
+ * asks for the roll again). Call it in the sheet's injection context; a sheet given no `undo` follows nothing.
  */
 export function followCast(
   s: CastState,
@@ -18,22 +18,20 @@ export function followCast(
   api: Pick<CombatClient, 'moves'>,
 ): Signal<SheetNotice | null> {
   const { data } = s;
-  if (data.master) {
+  if (!data.undo) {
     return signal(null);
   }
-  const undone = data.log
-    ? watchUndoneRoll(data.log, () => data.state.encounter(), {
-        encounterId: data.encounterId,
-        actorId: data.casterId,
-        kind: CombatLogKind.SPELL_CAST,
-        key: data.spellKey,
-        sent: () => s.sent() || s.done(),
-        resumed: !!data.resume,
-        slotPaidBefore: !!data.release,
-      })
-    : undefined;
+  const undone = watchUndoneRoll(data.undo.log, () => data.state.encounter(), {
+    encounterId: data.encounterId,
+    actorId: data.casterId,
+    kind: CombatLogKind.SPELL_CAST,
+    key: data.spellKey,
+    sent: () => s.sent() || s.done(),
+    resumed: !!data.resume,
+    slotPaidBefore: !!data.release,
+  });
   effect(() => {
-    const u = undone?.();
+    const u = undone();
     if (u?.kind === 'damage') {
       untracked(() => void rollAgain(s, damage, api, u.n));
     }
@@ -41,7 +39,7 @@ export function followCast(
   return sheetNotice({
     lead: 'O mestre desfez esta magia.',
     undone,
-    turnLeft: data.state.turnLeft,
+    turnLeft: data.undo.turnLeft,
     rolled: () => !!data.release || s.sent() || s.done(),
   });
 }

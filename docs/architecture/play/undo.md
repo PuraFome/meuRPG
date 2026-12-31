@@ -273,6 +273,7 @@ No message says that something was undone: the page reads it from what it alread
 
 - A player's attack or cast sheet claims the combat log entry of its own roll: the newest one of its actor and kind that the log did not have before the roll went out, or, for a sheet opened again at a damage never rolled, the one that waits for its damage. An entry's id is its first event's id and stays.
 - The entry leaving the log is the roll undone, unless its target left the fight as this reader sees it and nothing the roll spent came back: then the master only hid the target.
+- The log and the combat are two reads: once the entry has left, and unless the combat in hand already shows something given back, the verdict waits for a combat whose `revision` is higher than the one held at the last log read that had the entry.
 - A damage of the entry going from rolled or applied back to waiting for its roll is the damage undone. Applied back to rolled says nothing.
 - The turn went back when it was the player's and is now somebody's earlier in (round, order). A turn of the master's that the player does not see says so only when the round went down: in the same round nothing is said.
 - The sentences live with the page: a reload loses them.

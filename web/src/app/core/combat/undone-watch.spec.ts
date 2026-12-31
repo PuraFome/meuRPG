@@ -174,6 +174,7 @@ describe('watchUndoneRoll', () => {
     const w = watch({ resumed: true });
     w.read(logEntry('new', { damage: damageIn('AWAITING_ROLL') }));
     w.read();
+    w.fight();
     expect(w.undone()).toEqual({ kind: 'action', back: '' });
   });
 });

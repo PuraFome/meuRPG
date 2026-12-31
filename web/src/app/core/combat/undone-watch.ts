@@ -4,15 +4,33 @@ import {
   type CombatLogDamage,
   type CombatLogEntry,
   CombatLogKind,
+  type CombatLogRound,
   type Combatant,
   type Encounter,
   PendingDamageStatus,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { CombatLogState } from './combat-log-state';
 import { ownerOf } from './creature-names';
+import type { TurnLeft } from './turn-left';
 
 /** The log of the page, as a sheet reads it. */
 export type UndoneLog = Pick<CombatLogState, 'rounds' | 'loaded' | 'holds'>;
+
+/** What a player's sheet follows to say that the master took its roll, or the turn, back. */
+export interface UndoFollow {
+  readonly log: UndoneLog;
+  readonly turnLeft: TurnLeft;
+}
+
+/** What the page gives a sheet it opens: nothing for the master, whose own undo needs no telling. */
+export function undoFollow(page: {
+  readonly isMaster: () => boolean;
+  readonly log?: UndoneLog;
+  readonly state: () => { readonly turnLeft: TurnLeft };
+}): UndoFollow | undefined {
+  const { log } = page;
+  return page.isMaster() || !log ? undefined : { log, turnLeft: page.state().turnLeft };
+}
 
 /** The roll a sheet made, or is about to make. */
 export interface WatchedRoll {
@@ -103,7 +121,7 @@ function spellWords(roll: WatchedRoll, entry: CombatLogEntry) {
   return { slot, points };
 }
 
-/** "Sua ação e o espaço de 3º nível voltaram.": `''''` when nothing came back. */
+/** "Sua ação e o espaço de 3º nível voltaram.": `''` when nothing came back. */
 function backWords(roll: WatchedRoll, entry: CombatLogEntry, freed: readonly Spendable[]): string {
   const left = roll.attacksLeft ?? 0;
   if ((roll.attacksPerAction ?? 1) > 1 && left > 0 && left < (roll.attacksPerAction ?? 1)) {
@@ -129,11 +147,18 @@ class Follower {
   private readonly freed = new Set<Spendable>();
   private redone = 0;
   private over = false;
+  /** The combat's revision at the last read of the log that still had the entry. */
+  private heldAt = 0;
 
   constructor(private readonly roll: WatchedRoll) {}
 
-  /** What this read of the log and of the combat says was undone, if anything new. */
-  read(entries: readonly CombatLogEntry[], e: Encounter, sent: boolean): RollUndone | null {
+  /** What this read of the log (`newLog`) or of the combat says was undone, if anything new. */
+  read(
+    entries: readonly CombatLogEntry[],
+    e: Encounter,
+    sent: boolean,
+    newLog: boolean,
+  ): RollUndone | null {
     if (this.over) {
       return null;
     }
@@ -142,6 +167,7 @@ class Follower {
       if (!this.entry) {
         return null;
       }
+      this.heldAt = e.revision;
     }
     const before = this.entry;
     const now = entries.find((x) => x.id === before.id);
@@ -149,6 +175,9 @@ class Follower {
       return this.gone(before, e);
     }
     this.entry = now;
+    if (newLog) {
+      this.heldAt = e.revision;
+    }
     spent(e, this.roll.actorId).forEach((flag) => this.freed.add(flag));
     return this.damageBack(before, now);
   }
@@ -175,15 +204,22 @@ class Follower {
     );
   }
 
-  /** The entry left the log. With its target gone and nothing given back, the master only hid the target: nothing. */
+  /**
+   * The entry left the log. The log and the combat are two reads: with nothing given back in the combat in hand, the
+   * verdict waits for a combat as new as that log (an undo and a hide both raise the revision). With its target gone
+   * and nothing given back, the master only hid the target: nothing.
+   */
   private gone(entry: CombatLogEntry, e: Encounter): RollUndone | null {
     const now = spent(e, this.roll.actorId);
     const freed = [...this.freed].filter((flag) => !now.includes(flag));
+    if (freed.length === 0 && e.revision <= this.heldAt) {
+      return null;
+    }
+    this.over = true;
     const there = targetsOf(entry).every((id) => e.combatants.some((c) => c.id === id));
     if (!there && freed.length === 0) {
       return null;
     }
-    this.over = true;
     return { kind: 'action', back: backWords(this.roll, entry, freed) };
   }
 
@@ -205,6 +241,7 @@ export function watchUndoneRoll(
 ): Signal<RollUndone | null> {
   const undone = signal<RollUndone | null>(null);
   const follower = new Follower(roll);
+  let lastRounds: readonly CombatLogRound[] | null = null;
   effect(() => {
     const rounds = log.rounds();
     const loaded = log.loaded();
@@ -214,10 +251,13 @@ export function watchUndoneRoll(
       if (!loaded || !e || e.id !== roll.encounterId || !log.holds(e.id)) {
         return;
       }
+      const newLog = rounds !== lastRounds;
+      lastRounds = rounds;
       const found = follower.read(
         rounds.flatMap((r) => r.entries),
         e,
         sent,
+        newLog,
       );
       if (found) {
         undone.set(found);
