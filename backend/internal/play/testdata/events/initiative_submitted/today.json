@@ -1744,6 +1744,7 @@
     "save_dc": 1,
     "saved": true,
     "fire": 1,
+    "owed": true,
     "why": "x",
     "kept": true,
     "cause": "x",
