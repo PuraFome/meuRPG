@@ -122,6 +122,15 @@ describe('TurnAlert', () => {
     expect(s.alert.shaking()).toBe(true);
   });
 
+  it('fires again when the turn comes back after the master took it away', () => {
+    const s = setup();
+    s.alert.observe(null);
+    s.alert.observe(pen);
+    s.alert.observe(null);
+    s.alert.observe(pen);
+    expect(s.vibrate).toHaveBeenCalledTimes(2);
+  });
+
   it('does not fire again on repeated stream updates of the same turn', () => {
     const s = setup();
     s.alert.observe(null);
