@@ -12,15 +12,20 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
-import type { Combatant, Encounter } from '../../../../../gen/meurpg/play/v1/combat_pb';
-import { hitPointsAfter } from '../../../../core/combat/attack-flow';
+import {
+  type Combatant,
+  type Encounter,
+  EncounterStatus,
+} from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { type HpAdjust } from '../../../../core/combat/combat-client-types';
 import { ActionKey } from '../../../../core/connect/idempotency';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import { isPlayer } from '../../../../core/combat/combat-view';
+import { ownPool } from '../../../../core/combat/form-pool';
 import { focusWithRing } from '../../../../core/creatures/focus-ring';
+import type { VitalsVm } from '../../../../core/play/live-session.types';
 import { ConcentrationLine } from '../../concentration-line/concentration-line';
 import {
   type ConcentrationLineData,
@@ -28,17 +33,26 @@ import {
 } from '../../concentration-line/concentration-line.types';
 import { VitalsStepper } from '../../vitals-stepper/vitals-stepper';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
+import {
+  type AdjustMode,
+  type AdjustPools,
+  afterLine,
+  fullGroups,
+  nowLine,
+  ofBeast,
+} from './adjust-words';
 
 export interface AdjustNpcData {
   readonly campaignId: string;
   readonly encounterId: string;
   readonly combatant: Combatant;
   readonly state: CombatState;
+  /** A player's character: its vitals, and the way to the full "Ajustar" sheet. */
+  readonly vitals?: VitalsVm;
+  readonly openFull?: () => void;
 }
 
-type Mode = 'damage' | 'heal' | 'exact';
-
-const MODES: readonly { value: Mode; label: string }[] = [
+const MODES: readonly { value: AdjustMode; label: string }[] = [
   { value: 'damage', label: 'Dano' },
   { value: 'heal', label: 'Cura' },
   { value: 'exact', label: 'Valor exato' },
@@ -50,13 +64,13 @@ export const MAX_AMOUNT = 9999;
 export const MAX_TEMPORARY = 999;
 
 /**
- * "Dano/Cura" on an NPC (MR-012, E5-05's "Ajustar"): the master's hand on its
- * hit points. One of damage, heal or an exact value, and, apart or together,
+ * "Dano/Cura" on an NPC or a player's character (MR-012, E5-05's "Ajustar"): the master's hand on its
+ * hit points (the beast's, for a druid in a Wild Shape form). One of damage, heal or an exact value, and, apart or together,
  * new temporary hit points; the line under says what the PV will be. A
  * defeated NPC healed above 0 comes back into the turn (the server does it).
  * One idempotency key per set of numbers: a retry after a failure repeats it.
  * When the answer brings a concentration DC the sheet stays, with what was saved, the concentration line and
- * "Fechar" (#1627).
+ * "Fechar" (#1627). A character's sheet ends with the way to "Ajustar".
  */
 @Component({
   selector: 'app-adjust-npc',
@@ -76,14 +90,33 @@ export class AdjustNpc {
   private readonly current = computed(
     () => this.data.state.encounter()?.combatants.find((x) => x.id === this.c.id) ?? this.c,
   );
-  protected readonly hp = computed(() => this.current().hitPointsCurrent ?? 0);
-  protected readonly max = computed(() => this.current().hitPointsMax ?? 0);
+  private readonly character = isPlayer(this.c);
+  protected readonly beast = computed<AdjustPools['beast']>(() => {
+    const now = this.current();
+    const current = now.wildShapeHitPointsCurrent;
+    const max = now.wildShapeHitPointsMax;
+    return this.character && current !== undefined && max !== undefined
+      ? { current, max, name: now.wildShapeBeastNamePt || 'Forma animal' }
+      : null;
+  });
+  private readonly own = computed(
+    () =>
+      ownPool(this.current()) ?? {
+        current: this.current().hitPointsCurrent ?? 0,
+        max: this.current().hitPointsMax ?? 0,
+      },
+  );
+  /** The pool a number is typed for: the beast's in a form. */
+  protected readonly hp = computed(() => (this.beast() ?? this.own()).current);
+  protected readonly max = computed(() => (this.beast() ?? this.own()).max);
   protected readonly temp0 = computed(() => this.current().hitPointsTemporary ?? 0);
   protected readonly modes = MODES;
   protected readonly maxAmount = MAX_AMOUNT;
   protected readonly maxTemporary = MAX_TEMPORARY;
+  protected readonly rest =
+    this.character && this.data.vitals ? fullGroups(this.data.vitals) : null;
 
-  protected readonly mode = signal<Mode>('damage');
+  protected readonly mode = signal<AdjustMode>('damage');
   protected readonly amount = signal(0);
   protected readonly temporary = signal(this.c.hitPointsTemporary ?? 0);
   protected readonly busy = signal(false);
@@ -99,9 +132,18 @@ export class AdjustNpc {
   protected readonly amountMax = computed(() =>
     this.mode() === 'exact' ? this.max() : MAX_AMOUNT,
   );
-  protected readonly amountLabel = computed(() =>
-    this.mode() === 'damage' ? 'Dano sofrido' : this.mode() === 'heal' ? 'PV curados' : 'PV exatos',
-  );
+  protected readonly amountLabel = computed(() => {
+    const beast = this.beast();
+    const exact = beast ? `PV exatos ${ofBeast(beast.name)}` : 'PV exatos';
+    return { damage: 'Dano sofrido', heal: 'PV curados', exact }[this.mode()];
+  });
+  protected readonly hint = computed(() => {
+    const beast = this.beast();
+    if (this.mode() === 'exact') {
+      return `máximo ${this.max()}${beast ? ', 0 encerra a forma' : ''}`;
+    }
+    return beast && this.mode() === 'damage' ? `sai ${ofBeast(beast.name)} primeiro` : 'até 9.999';
+  });
   protected readonly valid = computed(() => {
     const whole = (n: number, max: number) => Number.isInteger(n) && n >= 0 && n <= max;
     return whole(this.amount(), this.amountMax()) && whole(this.temporary(), MAX_TEMPORARY);
@@ -120,21 +162,21 @@ export class AdjustNpc {
     const temporary = this.temporary() !== this.temp0() ? this.temporary() : undefined;
     return change || temporary !== undefined ? { change, temporary } : null;
   });
-  protected readonly after = computed(() => {
-    const a = this.amount();
-    switch (this.mode()) {
-      case 'damage':
-        return hitPointsAfter(this.hp(), this.temp0(), a);
-      case 'heal':
-        return Math.min(this.max(), this.hp() + a);
-      default:
-        return a;
-    }
-  });
+  private readonly pools = computed<AdjustPools>(() => ({
+    label: this.c.label,
+    character: this.character,
+    own: this.own(),
+    beast: this.beast(),
+    temporary: this.temp0(),
+  }));
   protected readonly preview = computed(() =>
-    this.adjust()?.change
-      ? `Depois: ${this.after()} de ${this.max()} PV`
-      : `Agora: ${this.hp()} de ${this.max()} PV`,
+    !this.line() && this.adjust()?.change
+      ? afterLine(this.pools(), {
+          mode: this.mode(),
+          amount: this.amount(),
+          temporary: this.temporary(),
+        })
+      : nowLine(this.pools()),
   );
 
   protected readonly amountStep = (step: number) => (step < 0 ? `Tirar ${-step}` : `Somar ${step}`);
@@ -195,7 +237,10 @@ export class AdjustNpc {
     change: HpAdjust['change'],
   ): ConcentrationLineData | null {
     const now = encounter.combatants.find((x) => x.id === before.id);
-    if (dc <= 0 || !now?.concentrationSpell) {
+    // A damage to a character in a running combat opens the save's window on the server: the sheet asks no second one.
+    const opened =
+      this.character && change?.kind === 'damage' && encounter.status === EncounterStatus.ACTIVE;
+    if (dc <= 0 || !now?.concentrationSpell || opened) {
       return null;
     }
     // As the server counts the master's hand: a damage is its amount; anything else, what each pool fell.
@@ -218,6 +263,14 @@ export class AdjustNpc {
         state: this.data.state,
       },
     };
+  }
+
+  /** "Ajustar": this sheet closes, nothing typed is saved, and the full one opens. */
+  protected openFull(): void {
+    if (!this.busy()) {
+      this.sheet.close(false);
+      this.data.openFull?.();
+    }
   }
 
   /** The title, never "Fechar": a stray Enter closes nothing. */

@@ -4,7 +4,7 @@
   }
   <div class="adj__head">
     <h2 class="adj__title" id="adjust-npc-title" tabindex="-1" #title>Dano ou cura em {{ c.label }}</h2>
-    <span class="adj__sub">{{ line() ? 'Agora: ' + hp() + ' de ' + max() + ' PV' : preview() }}{{ temp0() > 0 ? ' · ' + temp0() + ' temporários' : '' }}</span>
+    <span class="adj__sub">{{ preview() }}</span>
   </div>
 
   <div class="adj__after" role="status">
@@ -44,7 +44,7 @@
       <app-vitals-stepper
         layout="wide"
         [label]="amountLabel()"
-        [hint]="mode() === 'exact' ? 'máximo ' + max() : 'até 9.999'"
+        [hint]="hint()"
         [max]="amountMax()"
         [steps]="[5, 1]"
         [fieldLabel]="amountLabel()"
@@ -59,6 +59,12 @@
         [stepLabel]="tempStep"
         [(value)]="temporary"
       />
+      @if (rest !== null) {
+        <div class="adj__rest">
+          <span>{{ rest }}</span>
+          <button matButton type="button" (click)="openFull()">Ajustar {{ c.label }}</button>
+        </div>
+      }
     </div>
 
     @if (error()) {

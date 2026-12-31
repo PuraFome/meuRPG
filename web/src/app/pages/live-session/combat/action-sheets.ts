@@ -119,8 +119,8 @@ export class ActionSheets {
     ).subscribe();
   }
 
-  /** "Dano/Cura" on an NPC (`AdjustCombatantHitPoints`). */
-  adjustNpc(combatantId: string): void {
+  /** "Dano/Cura" (`AdjustCombatantHitPoints`); a character's brings its vitals and the way to "Ajustar". */
+  adjustNpc(combatantId: string, full?: Pick<AdjustNpcData, 'vitals' | 'openFull'>): void {
     const e = this.ctx.encounter();
     const combatant = e?.combatants.find((c) => c.id === combatantId);
     if (!e || !combatant) {
@@ -132,6 +132,7 @@ export class ActionSheets {
         encounterId: e.id,
         combatant,
         state: this.ctx.state(),
+        ...full,
       },
       ariaLabel: `Dano ou cura em ${combatant.label}`,
       labelledBy: 'adjust-npc-title',

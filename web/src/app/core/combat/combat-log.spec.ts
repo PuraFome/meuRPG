@@ -443,6 +443,7 @@ describe('the combat log sentences (timeline.md, Rodadas 1 and 2)', () => {
         targetLabel: 'Goblin 2',
         hitPointsDelta: -3,
         hitPointsAfter: 4,
+        hidden: true,
       }),
     );
     expect([adjusted?.actor, adjusted?.text]).toEqual([

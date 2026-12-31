@@ -9,6 +9,7 @@ import {
   PendingDamageStatus,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { hitPointsAfter, hitPointsLine } from '../../../../core/combat/attack-flow';
+import { damagedInForm } from '../../../../core/combat/form-pool';
 import { damageFormula, diceName, extraDiceOf } from '../../../../core/combat/combat-dice';
 import { article } from '../../../../core/combat/combat-log';
 import {
@@ -90,13 +91,15 @@ export function effectLine(target: HitPointsTarget, total: number): string {
   if (target.wildShapeBeastKey === '' || beastCurrent === undefined || beastMax === undefined) {
     return plainLine(target, total);
   }
+  const temporary = target.hitPointsTemporary ?? 0;
+  const left = damagedInForm(beastCurrent, target.hitPointsCurrent ?? 0, temporary, total);
   const line = hitPointsLine(
     target.wildShapeBeastNamePt || 'Forma animal',
     beastCurrent,
     beastMax,
-    hitPointsAfter(beastCurrent, target.hitPointsTemporary ?? 0, total),
+    left.beast,
   );
-  const over = total - (target.hitPointsTemporary ?? 0) - beastCurrent;
+  const over = total - temporary - beastCurrent;
   if (over > 0 && target.hitPointsMax !== undefined) {
     return `${line}; o resto (${over}) passa para ${plainLine(target, over, 0)}`;
   }

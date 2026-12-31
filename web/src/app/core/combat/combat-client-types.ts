@@ -365,7 +365,7 @@ export interface ConcentrationOutcome {
   readonly held?: HeldRollOffer;
 }
 
-/** One adjustment of an NPC's hit points ("Dano/Cura"): at most one of the
+/** One adjustment of a combatant's hit points ("Dano/Cura"): at most one of the
  * three, and, apart or together, new temporary hit points. */
 export interface HpAdjust {
   readonly change?: { readonly kind: 'damage' | 'heal' | 'exact'; readonly value: number };

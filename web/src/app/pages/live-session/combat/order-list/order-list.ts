@@ -151,6 +151,7 @@ export class OrderList {
   readonly rollFor = output<string>();
   readonly typeFace = output<{ id: string; face: number }>();
 
+  /** "Dano/Cura" on a player's character: its character ID. */
   readonly adjust = output<string>();
   /** "Dano/Cura" on an NPC: its combatant ID (`AdjustCombatantHitPoints`). */
   readonly adjustNpc = output<string>();

@@ -203,7 +203,21 @@ export function channelNotes(e: CombatLogEntry): string[] {
   return [...heals, ...turns];
 }
 
-export function hitPointsText(e: CombatLogEntry): string {
+/** A character's correction is one sentence for the table, with the old and new number for who was sent them. */
+function sheetPointsText(e: CombatLogEntry): string {
+  const now = e.hitPointsAfter;
+  if (now === undefined || e.hitPointsDelta === 0) {
+    return ' teve os PV ajustados pelo mestre';
+  }
+  const beast = e.keyNamePt ? ` ${article(e.keyNamePt) === 'a' ? 'da' : 'do'} ${e.keyNamePt}` : '';
+  return ` teve os PV${beast} ajustados pelo mestre, de ${now - e.hitPointsDelta} para ${now}`;
+}
+
+export function hitPointsText(e: CombatLogEntry, ctx: LogContext): string {
+  // An NPC's line is the master's alone (hidden); a character's is the table's, unless the character is hidden.
+  if (ctx.players.has(e.actorLabel || e.targetLabel) || !e.hidden) {
+    return sheetPointsText(e);
+  }
   const n = Math.abs(e.hitPointsDelta);
   const after = e.hitPointsAfter === undefined ? '' : `, agora com ${e.hitPointsAfter} PV`;
   if (e.hitPointsDelta < 0) {
