@@ -849,7 +849,7 @@ window uncanny_dodge | open | - | 1 | {"actor": "Goblin", "damage": 6, "distance
 hold damage | held | {"rolled": {"physical": true, "total": 6}}
 == discard a healing ==
 pending {"attackKey":"spell:cure-wounds","attackerId":"Brisa","bonus":3,"castId":"?","diceCount":1,"diceSides":8,"healing":true,"status":"PENDING_DAMAGE_STATUS_DISCARDED","targetId":"Toren"}
-event damage_discarded {"combatant_id": "Brisa", "key": "spell:cure-wounds", "pending_id": "?", "prev_status": "awaiting_roll", "round": 1, "target_id": "Toren"}
+event damage_discarded {"combatant_id": "Brisa", "heal": true, "key": "spell:cure-wounds", "pending_id": "?", "prev_status": "awaiting_roll", "round": 1, "target_id": "Toren"}
 combatant Brisa | <nil> | <nil> | false | 0 | 0 | - | false | false | 5 | 6 | false | false | false
 combatant Capitão Goblin | 27 | 0 | false | 0 | 0 | - | false | false | 4 | 6 | false | false | false
 combatant Goblin | 7 | 0 | false | 0 | 0 | - | false | false | 7 | 5 | false | false | false
