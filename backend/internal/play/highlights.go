@@ -10,6 +10,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
@@ -102,14 +103,15 @@ type highlightTally struct {
 // tallyHighlights folds a combat's events, oldest first, into the numbers of
 // each player's character, in the order of the combatants.
 func tallyHighlights(events []playdb.ListEncounterCombatEventsRow, combatants []playdb.Combatant) []*characterTally {
-	h, out := newHighlightTally(combatants)
 	undone := map[string]bool{}
 	for _, e := range events {
 		// The take-out of a part of a group takes the damage's roll back as an undo does (combat_group_sum.go).
 		if e.Kind == eventActionUndone || e.Kind == eventDamagePartRemoved {
 			markUndone(undone, e.Payload)
 		}
+		combatants = withLeft(combatants, e.Kind, e.Payload) // who was taken out keeps the numbers
 	}
+	h, out := newHighlightTally(combatants)
 	for _, e := range events {
 		if e.Kind == eventActionUndone || undone[e.ID] {
 			continue
@@ -128,17 +130,18 @@ func tallyHighlights(events []playdb.ListEncounterCombatEventsRow, combatants []
 func newHighlightTally(combatants []playdb.Combatant) (*highlightTally, []*characterTally) {
 	h := &highlightTally{byCombatant: map[string]*characterTally{}, ally: map[string]bool{}}
 	var out []*characterTally
+	seen := map[string]*characterTally{} // a character that left and came back has two combatants and one tally
 	for _, c := range combatants {
 		h.ally[c.ID] = inParty(c)
 		if c.Kind != kindPlayer {
 			continue
 		}
-		t := &characterTally{characterID: c.CharacterID, name: c.Label}
-		if c.UserID != nil {
-			t.userID = *c.UserID
+		t := seen[c.CharacterID]
+		if t == nil {
+			t = &characterTally{characterID: c.CharacterID, name: c.Label, userID: conv.OrZero(c.UserID)}
+			seen[c.CharacterID], out = t, append(out, t)
 		}
 		h.byCombatant[c.ID] = t
-		out = append(out, t)
 	}
 	return h, out
 }

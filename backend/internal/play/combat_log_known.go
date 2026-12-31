@@ -18,18 +18,35 @@ func (e *logEntry) combatantsKnown(byID map[string]playdb.Combatant) bool {
 }
 
 // combatantsOfLog are the combatants the log's lines are read with: the combat's, the dismissed creatures too (their lines
-// survive a concentration ending), and the players' characters the master took out, so their earlier lines keep the name.
+// survive a concentration ending), and those the master took out, so their earlier lines keep the name.
 func combatantsOfLog(ctx context.Context, q *playdb.Queries, encounterID string, events []playdb.ListEncounterEventsRow) ([]playdb.Combatant, error) {
 	cs, err := q.ListCombatantsWithDismissed(ctx, encounterID)
 	for _, e := range events {
-		if e.Kind != eventCombatantRemoved {
-			continue
-		}
-		if ev, bad := readEvent(e.Payload); bad == nil && ev.LeftCharacter != "" {
-			cs = append(cs, playdb.Combatant{ID: ev.Actor, Kind: kindPlayer, Label: ev.Left, UserID: ev.LeftUser, CharacterID: ev.LeftCharacter})
-		}
+		cs = withLeft(cs, e.Kind, e.Payload)
 	}
 	return cs, err
+}
+
+// leaver is what a removal keeps of each combatant whose row goes: what its lines and numbers are read with.
+type leaver struct {
+	ID, Label, Kind, CharacterID                 string
+	UserID, CreatureID, MonsterKey, SummonAttack *string
+	Hidden, ActsOnOwnerBonus                     bool
+}
+
+// withLeft adds to cs who the event took out of the running fight (none for any other event).
+func withLeft(cs []playdb.Combatant, kind string, payload []byte) []playdb.Combatant {
+	if kind != eventCombatantRemoved {
+		return cs
+	}
+	ev, _ := readEvent(payload)                   // one that cannot be read is empty: nobody left
+	if ev.Gone == nil && ev.LeftCharacter != "" { // written before the list: a player's character alone
+		ev.Gone = []leaver{{ID: ev.Actor, Label: ev.Left, Kind: kindPlayer, UserID: ev.LeftUser, CharacterID: ev.LeftCharacter}}
+	}
+	for _, l := range ev.Gone {
+		cs = append(cs, playdb.Combatant{ID: l.ID, Label: l.Label, Kind: l.Kind, CharacterID: l.CharacterID, UserID: l.UserID, Hidden: l.Hidden, CreatureID: l.CreatureID, MonsterKey: l.MonsterKey, SummonAttack: l.SummonAttack, ActsOnOwnerBonus: l.ActsOnOwnerBonus})
+	}
+	return cs
 }
 
 // combatantLeftLine is the line of a combatant the master took out of the running fight (#1662): everybody's, and the

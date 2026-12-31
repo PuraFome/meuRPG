@@ -341,8 +341,9 @@ type actionEvent struct {
 	// Left is the name of Actor on the line of a combatant the master took out of the running fight (#1662): its row is gone.
 	Left string `json:"left,omitempty"`
 	// LeftUser and LeftCharacter are whose it was, when a player's character: its earlier lines keep the name.
-	LeftUser      *string `json:"left_user,omitempty"`
-	LeftCharacter string  `json:"left_character,omitempty"`
+	LeftUser      *string  `json:"left_user,omitempty"`
+	LeftCharacter string   `json:"left_character,omitempty"`
+	Gone          []leaver `json:"gone,omitempty"` // all whose rows that removal took: the first and the creatures with it
 	latejoin.Kept
 	// NowHidden is the new state of the combatant a combatant_hidden_set event is about,
 	// and says that the one a combatant_removed event names was hidden.

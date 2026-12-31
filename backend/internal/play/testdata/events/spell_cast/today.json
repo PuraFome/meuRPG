@@ -47,6 +47,20 @@
   "left": "x",
   "left_user": "x",
   "left_character": "x",
+  "gone": [
+    {
+      "ID": "x",
+      "Label": "x",
+      "Kind": "x",
+      "CharacterID": "x",
+      "UserID": "x",
+      "CreatureID": "x",
+      "MonsterKey": "x",
+      "SummonAttack": "x",
+      "Hidden": true,
+      "ActsOnOwnerBonus": true
+    }
+  ],
   "late_join": {
     "added": [
       "x"
