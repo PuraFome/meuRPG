@@ -406,6 +406,13 @@ async function scanActionScreens(browser: Browser, colorScheme: 'light' | 'dark'
     await expect(m.getByText('Ficam o ataque do Capitão Goblin e o dano rolado.')).toBeVisible();
     await expectScreenPasses(m, `Desfazer a última ação ${where}`);
     await m.getByRole('button', { name: 'Voltar' }).click();
+    // A player's character opens the same sheet, which ends with the way to "Ajustar".
+    await openOrderRow(m, 'Pensantus');
+    await m.getByRole('button', { name: 'Dano/Cura: Pensantus' }).click();
+    await expect(m.getByRole('heading', { name: 'Dano ou cura em Pensantus' })).toBeVisible();
+    await expect(m.getByRole('button', { name: 'Ajustar Pensantus' })).toBeVisible();
+    await expectScreenPasses(m, `Dano/Cura de um personagem ${where}`);
+    await m.getByRole('button', { name: 'Cancelar' }).click();
     await openOrderRow(m, 'Goblin 1');
     await m.getByRole('button', { name: 'Dano/Cura: Goblin 1' }).click();
     await expect(m.getByRole('heading', { name: 'Dano ou cura em Goblin 1' })).toBeVisible();
