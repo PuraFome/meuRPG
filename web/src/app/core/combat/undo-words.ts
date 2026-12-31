@@ -78,9 +78,11 @@ function hostStays({ step, entry }: Ask): string {
   if (!entry) {
     return '';
   }
-  const rolled = step.kind === UndoStepKind.DAMAGE_ROLLED;
+  // What stays of a hit: only the hit itself when the damage goes back, or was never rolled.
+  const rolled = hitOnly(step);
   switch (entry.kind) {
     case CombatLogKind.ATTACK:
+      if (!entry.actorLabel) return '';
       return chainStays(`o ataque ${ofName({ name: entry.actorLabel, player: false })}`, rolled);
     case CombatLogKind.SPELL_CAST:
       return spellStays(step, entry);
@@ -90,17 +92,22 @@ function hostStays({ step, entry }: Ask): string {
       return 'Fica a área.';
     case CombatLogKind.REACTION:
     case CombatLogKind.REACTION_WINDOW:
+      if (!entry.actorLabel) return '';
       return `Fica a reação ${ofName({ name: entry.actorLabel, player: false })}.`;
     default:
       return '';
   }
 }
 
+const hitOnly = (step: UndoStep): boolean =>
+  step.kind === UndoStepKind.DAMAGE_ROLLED || step.notRolled;
+
 const chainStays = (first: string, rolled: boolean): string =>
   rolled ? `Fica ${first}, que acertou.` : `Ficam ${first} e o dano rolado.`;
 
 /** A spell's damage: "que acertou" only for a spell attack that hit the step's creature, and the saves of one roll for several. */
 function spellStays(step: UndoStep, entry: CombatLogEntry): string {
+  if (!entry.actorLabel) return '';
   const magic = `a magia ${ofName({ name: entry.actorLabel, player: false })}`;
   const targets = entry.spell?.targets ?? [];
   if (step.targetCombatantId === '') {
@@ -110,10 +117,10 @@ function spellStays(step: UndoStep, entry: CombatLogEntry): string {
   }
   const outcome = targets.find((t) => t.targetId === step.targetCombatantId)?.outcome;
   const hit = outcome === AttackOutcome.HIT || outcome === AttackOutcome.CRITICAL_HIT;
-  if (step.heal || (step.kind === UndoStepKind.DAMAGE_ROLLED && !hit)) {
+  if (step.heal || (hitOnly(step) && !hit)) {
     return `Fica ${magic}.`;
   }
-  return chainStays(magic, step.kind === UndoStepKind.DAMAGE_ROLLED);
+  return chainStays(magic, hitOnly(step));
 }
 
 /** The name one roll for several creatures is told by: the spell's, the area's or the trap's. */
@@ -124,25 +131,28 @@ const sourceName = (entry: CombatLogEntry | null): string =>
 function damageWords(ask: Ask): UndoWords {
   const { step, target } = ask;
   const stays = hostStays(ask);
-  const amount = `${step.heal ? 'a cura' : 'o dano'} de ${step.amount}`;
+  // No number for what was never rolled.
+  const of = step.amount && !step.notRolled ? ` de ${step.amount}` : '';
+  const amount = `${step.heal ? 'a cura' : 'o dano'}${of}`;
   if (step.targetCombatantId === '') {
     const source = sourceName(ask.entry);
     return source && !step.heal
       ? {
-          what: `a rolagem do dano de ${step.amount} ${ofName({ name: source, player: false })}`,
+          what: `a rolagem do dano${of} ${ofName({ name: source, player: false })}`,
           stays,
         }
       : LAST_ACTION;
   }
+  if (step.kind === UndoStepKind.DAMAGE_DISCARDED) {
+    return { what: `o descarte ${step.heal ? 'da cura' : 'do dano'}${of} ${on(target)}`, stays };
+  }
   if (step.heal) {
     return { what: `${amount} ${on(target)}`, stays };
   }
-  const damage = `dano de ${step.amount}`;
+  const damage = `dano${of}`;
   switch (step.kind) {
     case UndoStepKind.DAMAGE_APPLIED:
       return { what: `${amount} aplicado ${on(target)}`, stays };
-    case UndoStepKind.DAMAGE_DISCARDED:
-      return { what: `o descarte do ${damage} ${on(target)}`, stays };
     default:
       return step.appliedAtOnce
         ? { what: `${amount} ${on(target)}`, stays }
@@ -157,55 +167,61 @@ const turnWords = ({ actor }: Ask): UndoWords => ({
   stays: `A vez volta para ${subject(actor)}. ${spent(actor)}`,
 });
 
+/** A step whose words name a creature says nothing of one when the step has none. */
+const named =
+  (words: (ask: Ask) => UndoWords) =>
+  (ask: Ask): UndoWords =>
+    ask.step.actorCombatantId || ask.step.targetCombatantId ? words(ask) : LAST_ACTION;
+
 const STEP_WORDS: ReadonlyMap<UndoStepKind, (ask: Ask) => UndoWords> = new Map([
   [UndoStepKind.DAMAGE_ROLLED, damageWords],
   [UndoStepKind.DAMAGE_APPLIED, damageWords],
   [UndoStepKind.DAMAGE_DISCARDED, damageWords],
-  [UndoStepKind.MOVE, ({ actor }) => ({ what: `o movimento ${ofName(actor)}`, stays: '' })],
+  [UndoStepKind.MOVE, named(({ actor }) => ({ what: `o movimento ${ofName(actor)}`, stays: '' }))],
   [
     UndoStepKind.RESOURCE_USED,
-    ({ actor, entry }) => {
+    named(({ actor, entry }) => {
       const name =
         RESOURCE_NAMES.get(entry?.resource?.key ?? '') ??
         (entry?.keyNamePt || 'uma característica');
       return { what: `o uso de ${name} ${ofName(actor)}`, stays: '' };
-    },
+    }),
   ],
   [
     UndoStepKind.CONCENTRATION_ENDED,
-    ({ step, actor, target }) => ({
+    named(({ step, actor, target }) => ({
       what: `o fim da concentração ${ofName(step.targetCombatantId ? target : actor)}`,
       stays: '',
-    }),
+    })),
   ],
   [
     UndoStepKind.LEGENDARY_SAVE_ANSWERED,
     ({ entry }) => ({
       what: 'a resposta sobre a Resistência Lendária',
       stays:
-        entry?.kind === CombatLogKind.SPELL_CAST
+        entry?.kind === CombatLogKind.SPELL_CAST && entry.actorLabel
           ? `Fica a magia ${ofName({ name: entry.actorLabel, player: false })}, e a pergunta volta.`
           : '',
     }),
   ],
   [
     UndoStepKind.REACTION_DECLINED,
-    ({ actor }) => ({
+    named(({ actor }) => ({
       what: `o "Deixar passar" ${ofSubject(actor)}`,
       stays: `A pergunta volta para ${subject(actor)}.`,
-    }),
+    })),
   ],
   [
     UndoStepKind.OPPORTUNITY_DECLINED,
-    ({ actor }) => ({
+    named(({ actor }) => ({
       what: `a resposta ${ofSubject(actor)} ao ataque de oportunidade`,
       stays: `A oferta volta para ${subject(actor)}.`,
-    }),
+    })),
   ],
-  [UndoStepKind.TURN_ENDED, turnWords],
+  [UndoStepKind.TURN_ENDED, named(turnWords)],
   [
     UndoStepKind.TURN_PART_ENDED,
-    (ask) => ({ what: `o fim da parte ${ofName(ask.actor)}`, stays: spent(ask.actor) }),
+    named((ask) => ({ what: `o fim da parte ${ofName(ask.actor)}`, stays: spent(ask.actor) })),
   ],
 ]);
 
