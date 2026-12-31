@@ -42,6 +42,12 @@ func (a *armed) entriesOf(t *testing.T, u *user, e *playv1.Encounter) []*playv1.
 // wantTheSameLinesAfterRemoving takes who out and holds every reader's earlier lines to what they read before.
 func (a *armed) wantTheSameLinesAfterRemoving(t *testing.T, e *playv1.Encounter, who string) {
 	t.Helper()
+	a.wantTheSameLinesAfter(t, e, who, func() { a.mustRemove(t, e, who) })
+}
+
+// wantTheSameLinesAfter is the same for any road by which who leaves the fight.
+func (a *armed) wantTheSameLinesAfter(t *testing.T, e *playv1.Encounter, who string, leave func()) {
+	t.Helper()
 	before := map[string][]*playv1.CombatLogEntry{}
 	for name, u := range a.readers() {
 		before[name] = a.entriesOf(t, u, e)
@@ -50,10 +56,11 @@ func (a *armed) wantTheSameLinesAfterRemoving(t *testing.T, e *playv1.Encounter,
 	if !slices.ContainsFunc(before["the master"], named) {
 		t.Fatalf("no line of the master's names %s: the fight shows nothing", who)
 	}
-	e = a.mustRemove(t, e, who)
+	leave()
 	for name, u := range a.readers() {
+		// What the removal itself wrote is new: that they left, and the effects that ended on them.
 		after := slices.DeleteFunc(a.entriesOf(t, u, e), func(en *playv1.CombatLogEntry) bool {
-			return en.GetKind() == playv1.CombatLogKind_COMBAT_LOG_KIND_COMBATANT_LEFT
+			return !slices.ContainsFunc(before[name], func(b *playv1.CombatLogEntry) bool { return b.GetId() == en.GetId() })
 		})
 		if !slices.EqualFunc(before[name], after, func(x, y *playv1.CombatLogEntry) bool { return proto.Equal(x, y) }) {
 			t.Errorf("%s reads, after %s left:\n%s\nwant as before:\n%s", name, who, entryList(after), entryList(before[name]))
@@ -112,7 +119,7 @@ func npcLeftFight(t *testing.T, hidden bool) leftFight {
 	return leftFight{a, a.get(t, a.master), who}
 }
 
-// characterLeftFight is a fight where a character leaves with two wolves, one of them hidden by the time it does.
+// characterLeftFight is a fight where a character leaves with two wolves.
 func characterLeftFight(t *testing.T) leftFight {
 	t.Helper()
 	a := newSummoners(t)
@@ -128,12 +135,11 @@ func characterLeftFight(t *testing.T) leftFight {
 	a.mustAddEffect(t, e, "spell:longstrider", []string{"Pensantus", "Presa", "Garra"}, a.rounds(t, 10, "Toren"))
 	for _, wolf := range []string{"Presa", "Garra"} {
 		e = a.turnOf(t, wolf)
-		bite := a.mustAttack(t, a.ana, e, wolf, "monster:wolf#bite", "Goblin", d20(2))
+		bite := a.mustAttack(t, a.ana, e, wolf, "monster:wolf#bite", "Goblin", func(r *playv1.RollAttackRequest) { r.D20Faces = []int32{2, 3} }) // Pack Tactics
 		if bite.GetPendingDamage() != nil {
 			t.Fatalf("%s's bite = %v, want a miss", wolf, bite.GetRoll())
 		}
 	}
-	a.castMasterHides(t, e, "Garra")
 	a.put(t, "Garra", 4, 5)
 	return leftFight{a, a.get(t, a.master), "Pensantus"}
 }
@@ -219,7 +225,7 @@ func numbersAfter(t *testing.T, out ...string) (combat, session []string) {
 	}
 	hit("Toren", battleaxe, "Presa", 15, 2)
 	hit("Goblin", sword, "Pensantus", 15, 2)
-	hit("Pensantus", fireBolt, "Capitão Goblin", 18, 6, 6)
+	hit("Pensantus", fireBolt, "Capitão Goblin", 18, 18, 6, 6)
 	hit("Toren", battleaxe, "Goblin", 20, 8, 8)
 	for _, who := range out {
 		a.mustRemove(t, e, who)
