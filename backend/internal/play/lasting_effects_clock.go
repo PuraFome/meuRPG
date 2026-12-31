@@ -420,7 +420,7 @@ func (s *Service) releaseHeldTurn(ctx context.Context, c *combatTx) error {
 		return err
 	}
 	c.released.all = true // the turn every player reads has passed
-	return insertEvent(ctx, c, eventTurnEnded, &c.actorUserID, nil, map[string]any{"round": round, "after_save": true, "by_zone_move": c.areaAnswer() && !c.ending.fixed})
+	return insertEvent(ctx, c, eventTurnEnded, &c.actorUserID, nil, map[string]any{"round": round, "secret": partIsMasters(cs, members[0]), "after_save": true, "by_zone_move": c.areaAnswer() && !c.ending.fixed})
 }
 
 // turnTempHP gives the temporary hit points an effect gives at the start of a turn: they do not
