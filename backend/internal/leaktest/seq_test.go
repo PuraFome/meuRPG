@@ -59,6 +59,7 @@ var hintFieldRows = map[protoreflect.FullName]string{
 	"meurpg.play.v1.ListCombatLogRequest.since_seq":                         "an input: the caller's own number, and the answer to it is the answer the caller would get from the whole log (TestAPlayersSinceSeqAnswerIgnoresWhatTheyCannotSee)",
 	"meurpg.play.v1.ListCombatLogResponse.rounds":                           "the lines the caller may read: the canaries of the matrix's ListCombatLog row",
 	"meurpg.play.v1.ListCombatLogResponse.undoable_event_id":                "the master's alone (the matrix's master-only rule)",
+	"meurpg.play.v1.ListCombatLogResponse.undo_step":                        "the master's alone (TestNoPlayerReadsTheStepTheUndoTakesBack)",
 	"meurpg.play.v1.ListCombatLogResponse.last_seq":                         "a counter of the events the caller may read; a write the caller cannot see leaves it where it was (TestAPlayersSinceSeqAnswerIgnoresWhatTheyCannotSee)",
 	"meurpg.play.v1.ListCombatLogResponse.full":                             "a flag; a player's is set only for what the player may see (TestAPlayersSinceSeqAnswerIgnoresWhatTheyCannotSee)",
 	"meurpg.play.v1.CombatLogEntry.seq":                                     "the entry's own event number: it follows the entry's visibility, an entry the caller may not read is not in the answer at all",
