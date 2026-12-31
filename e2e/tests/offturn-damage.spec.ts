@@ -240,7 +240,7 @@ test(
     const { campaignId } = table;
     try {
       await setTableRulesRPC(m, campaignId, { diceMode: 'DICE_MODE_PHYSICAL' });
-      const enc = await beginAttackCombatRPC(m, table, { 'Capitão Goblin': 20, 'Goblin 1': 6, 'Goblin 2': 5, Selene: 3 }, {
+      const enc = await beginAttackCombatRPC(m, table, { 'Capitão Goblin': 20, 'Goblin 1': 6, 'Goblin 2': 5, Selene: 1 }, {
         'Capitão Goblin': [6, 7],
         'Goblin 1': [14, 9],
         'Goblin 2': [14, 10],
@@ -265,11 +265,13 @@ test(
       expect(await hitPoints()).toBe(23);
       await openSessionPage(m, campaignId);
 
-      await p.getByRole('button', { name: 'Conjurar Repreensão Infernal' }).click();
+      await p.getByRole('button', { name: 'Usar Repreensão Infernal' }).click();
       await p.getByRole('button', { name: 'Fechar' }).click();
       // The captain fails its saving throw.
-      await m.getByLabel(/Role 1d20 para o teste/).fill('3');
-      await m.getByRole('button', { name: 'Confirmar 3' }).click();
+      const save = m.getByRole('region', { name: 'Repreensão Infernal de Selene' });
+      await save.getByRole('button', { name: 'Digitar o resultado' }).click();
+      await save.getByLabel(/Role 1d20/).fill('3');
+      await save.getByRole('button', { name: 'Confirmar 3' }).click();
 
       await p.getByRole('button', { name: 'Rolar o dano' }).click();
       await p.getByLabel(/Role 3d10/).fill('17');
