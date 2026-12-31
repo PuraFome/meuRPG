@@ -242,9 +242,9 @@ func summonedQuestion(t *testing.T) *forgottenCut {
 	wolf := byLabel(t, a.get(t, a.master), "Lobo atroz 1").GetCreatureId()
 	players := readers{"Pensantus's player": a.ana, "Toren's player": a.caio, "Sálvia's player": a.bia}
 	fc := &forgottenCut{a: a, e: e, players: players, bard: "Bardo", roller: "Lobo atroz 1"}
-	// The roller's name goes with its combatant.
-	fc.after = "Bardo" + cutWords + "d6 (5) subtraído do ataque."
-	fc.playersAfter = "Bardo" + cutWords + "o ataque diminuiu."
+	// The line keeps the name of a roller that is gone.
+	fc.after = "Bardo" + cutWords + "d6 (5) subtraído do ataque de Lobo atroz 1."
+	fc.playersAfter = "Bardo" + cutWords + "o ataque de Lobo atroz 1 diminuiu."
 	fc.forget = func(t *testing.T) { t.Helper(); a.dismissCreatureAs(t, a.bia, wolf) }
 	return fc
 }
@@ -281,9 +281,9 @@ var forgetPaths = []struct {
 	{"the roller is removed from the combat", func(t *testing.T) *forgottenCut {
 		t.Helper()
 		fc := goblinQuestion(t)
-		// The roller's name goes with its combatant, so the lines of this row alone lose it.
-		fc.after = "Reator" + cutWords + "d6 (5) subtraído do ataque."
-		fc.playersAfter = "Reator" + cutWords + "o ataque diminuiu."
+		// The line keeps the name of a roller that is gone.
+		fc.after = "Reator" + cutWords + "d6 (5) subtraído do ataque de Goblin."
+		fc.playersAfter = "Reator" + cutWords + "o ataque de Goblin diminuiu."
 		fc.forget = func(t *testing.T) { t.Helper(); fc.a.removeFromCombat(t, fc.e, "Goblin") }
 		return fc
 	}},
@@ -291,15 +291,14 @@ var forgetPaths = []struct {
 		t.Helper()
 		fc := onTurnAgainst(t, "Toren") // the target stays when the bard goes, so the question waits for the turn's end
 		fc.a.removeFromCombat(t, fc.e, "Bardo")
-		fc.bard = "Alguém"
 		fc.forget = func(t *testing.T) { t.Helper(); fc.a.mustEndTurn(t, fc.a.master, fc.e) }
 		return fc
 	}},
 	{"the removed bard is the target", func(t *testing.T) *forgottenCut {
 		t.Helper()
 		fc := onTurn(t)
-		fc.after = "Alguém" + cutWords + "d6 (5) subtraído do ataque de Pipo."
-		fc.playersAfter = "Alguém" + cutWords + "o ataque de Pipo diminuiu."
+		fc.after = "Bardo" + cutWords + "d6 (5) subtraído do ataque de Pipo."
+		fc.playersAfter = "Bardo" + cutWords + "o ataque de Pipo diminuiu."
 		fc.forget = func(t *testing.T) { t.Helper(); fc.a.removeFromCombat(t, fc.e, "Bardo") }
 		return fc
 	}},

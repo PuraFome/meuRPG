@@ -344,7 +344,9 @@ func TestACreatureItsOwnerSendsAwayKeepsTheNameInTheLinesAlreadyRead(t *testing.
 			f.a.wantTheSameLinesAfter(t, f.e, "Presa", func() { f.a.dismissCreatureAs(t, f.a.ana, wolf) })
 			for reader, u := range f.a.readers() {
 				lines := f.a.entriesOf(t, u, f.e)
-				if slices.ContainsFunc(lines, func(en *playv1.CombatLogEntry) bool { return en.GetKind() == playv1.CombatLogKind_COMBAT_LOG_KIND_COMBATANT_LEFT }) {
+				if slices.ContainsFunc(lines, func(en *playv1.CombatLogEntry) bool {
+					return en.GetKind() == playv1.CombatLogKind_COMBAT_LOG_KIND_COMBATANT_LEFT
+				}) {
 					t.Errorf("%s reads that somebody left:\n%s\nwant no such line of a dismissal", reader, entryList(lines))
 				}
 				if hidden && (u == f.a.caio || u == f.a.bia) && strings.Contains(entryList(lines), "Presa") {
