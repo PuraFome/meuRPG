@@ -217,7 +217,7 @@ func (st *secondTable) unseenAttacker(t *testing.T) {
 	shown := st.unseenNow(st.npc)
 	st.toTurn(st.npc)
 	st.move(t, st.npc, 1, 4)
-	hit := st.mustAttack(st.master, st.npc, st.key+"@"+dagger, labelPens, []int32{19}, nil)
+	hit := st.mustAttack(st.master, st.npc, st.key+"@"+dagger, labelPens, []int32{19, 19}, nil)
 	rolled := st.damage(st.master, hit.GetPendingDamage().GetId(), secondInApp(st.ids[labelToren]))
 	st.ask(t, "an unseen attacker with a second creature in sight")
 	for _, p := range []*person{st.caio, st.ana} {

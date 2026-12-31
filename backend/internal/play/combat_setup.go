@@ -717,6 +717,9 @@ func removalEvent(ctx context.Context, c *combatTx, leaving []playdb.Combatant, 
 	}
 	*gone = leaving
 	ev.Round, ev.Left = c.enc.Round, target.Label
+	for _, o := range leaving[1:] {
+		ev.LeftWith = append(ev.LeftWith, o.Label)
+	}
 	if target.Kind == kindPlayer {
 		ev.LeftUser, ev.LeftCharacter = target.UserID, target.CharacterID
 	}
@@ -763,7 +766,7 @@ func (s *Service) clearTheWay(ctx context.Context, c *combatTx, cs, leaving []pl
 	if err != nil {
 		return nil, target, err
 	}
-	passed, err := leaveTurn(ctx, c, cs, target)
+	passed, err := leaveTurnReading(ctx, c, target, &cs)
 	*turnPassed = dropped || passed || inTurn(c.enc, target)
 	return cs, target, err
 }

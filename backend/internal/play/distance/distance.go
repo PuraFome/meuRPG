@@ -207,6 +207,8 @@ type Reading struct {
 	Mode          playv1.RollMode
 	Sources       []*playv1.AdvantageSource
 	CriticalOnHit bool
+	// Without is the mode without the master's mark, UNSPECIFIED when the mark changes nothing.
+	Without playv1.RollMode
 }
 
 // Entries are how the attack rolls against one target from each distance the caller may say. A player
@@ -223,7 +225,7 @@ func (a Attack) Entries(master, isBeside bool, read func(ft int32) Reading) []*p
 		if master || d != beyond {
 			r = read(a.Feet(d))
 		}
-		out = append(out, &playv1.TargetAtDistance{Distance: d, RollMode: r.Mode, Sources: r.Sources, CriticalOnHit: r.CriticalOnHit})
+		out = append(out, &playv1.TargetAtDistance{Distance: d, RollMode: r.Mode, Sources: r.Sources, CriticalOnHit: r.CriticalOnHit, ModeWithoutMark: r.Without})
 	}
 	return out
 }

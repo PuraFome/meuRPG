@@ -129,7 +129,7 @@ export function extraDieLines(
 export type ModeStatus =
   /** Roll now with this mode. */
   | 'ready'
-  /** A change from the suggestion needs its reason (1 to 120 characters). */
+  /** A change from the suggestion, other than to the mode without the mark, needs its reason (1 to 120 characters). */
   | 'needs-reason'
   /** A better mode than the suggestion: ask the master. */
   | 'needs-request'
@@ -150,6 +150,13 @@ export function reasonValid(reason: string): boolean {
   return text.length >= 1 && text.length <= REASON_MAX && !/[\r\n]/.test(text);
 }
 
+/** The pick is the mode without the master's hidden mark (`mode_without_mark`, master only): no reason is asked. */
+export function isUnmarked(approval: Approval, chosen: RollMode, withoutMark: RollMode): boolean {
+  return (
+    approval === 'free' && withoutMark !== RollMode.UNSPECIFIED && orNormal(chosen) === withoutMark
+  );
+}
+
 /** Where the roll mode stands: what the screen asks before the dice may be rolled. */
 export function modeStatus(
   approval: Approval,
@@ -157,6 +164,7 @@ export function modeStatus(
   chosen: RollMode,
   reason: string,
   request: RollModeRequest | null,
+  withoutMark = RollMode.UNSPECIFIED,
 ): ModeStatus {
   if (request?.status === RollModeRequestStatus.PENDING) {
     return 'pending';
@@ -164,7 +172,7 @@ export function modeStatus(
   if (request?.status === RollModeRequestStatus.ANSWERED) {
     return 'ready';
   }
-  if (rank(chosen) === rank(suggested)) {
+  if (rank(chosen) === rank(suggested) || isUnmarked(approval, chosen, withoutMark)) {
     return 'ready';
   }
   if (isBetter(chosen, suggested) && approval !== 'free') {

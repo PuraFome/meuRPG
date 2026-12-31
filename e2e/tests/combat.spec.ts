@@ -534,7 +534,7 @@ test('o mestre ajusta PV, mostra, esconde e remove um NPC; o jogador vê o mapa 
       attackerId: enc.combatants.find((c) => c.label === 'Goblin 1')!.id,
       attackKey: 'basic:0',
       targetId: enc.combatants.find((c) => c.label === 'Pensantus')!.id,
-      d20Face: 3,
+      d20Faces: [3, 3], // unseen, it attacks with advantage: two dice
     });
     await waitForEncounterRevision([m, p], rolled);
     await expect(await masterLog(m)).toContainText('Goblin 1');

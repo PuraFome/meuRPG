@@ -91,7 +91,7 @@ func TestAFrighteningSourceOutOfSightTakesTheFearAway(t *testing.T) {
 	}
 }
 
-// The master's hidden mark changes no roll: the player keeps the disadvantage, reads "Outra fonte" in place of the
+// The master's hidden mark on a frightening source changes no roll of the frightened: the player keeps the disadvantage, reads "Outra fonte" in place of the
 // name and is refused no move.
 func TestAFrighteningSourceTheMasterHidesIsNotNamedAndRefusesNoMove(t *testing.T) {
 	t.Parallel()

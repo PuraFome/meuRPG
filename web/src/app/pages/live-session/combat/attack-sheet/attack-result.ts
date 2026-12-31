@@ -6,6 +6,7 @@ import { article } from '../../../../core/combat/combat-log';
 import { coverBonusText, degreeWord, sourceWord } from '../../../../core/combat/cover';
 import { luckyText } from '../../../../core/combat/lucky';
 import { weaponAlone } from '../../../../core/combat/second-creature';
+import { HiddenReminder } from '../hidden-reminder/hidden-reminder';
 import { DamageBreakdown } from '../damage-parts/damage-breakdown';
 import { D20Faces } from '../roll-mode/d20-faces';
 import { BesideNote } from '../theatre/beside-note';
@@ -222,3 +223,5 @@ export class AttackResult {
     return `${upFirst(`${article(this.targetLabel())} ${this.targetLabel()}`)} estava com ${word}${from ? ` (${from})` : ''}${bonus ? `: ${bonus}` : ''}.`;
   });
 }
+
+export const ATTACK_RESULT = [AttackResult, HiddenReminder] as const;

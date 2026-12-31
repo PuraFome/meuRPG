@@ -53,7 +53,7 @@ func storedShapeOf[T any](file string) storedShape { return storedShape{file, re
 // actionEventKinds are the kinds whose writer marshals an actionEvent: every event of a combat, and the
 // lines of traps, creatures, lasting effects and Wild Shape.
 var actionEventKinds = []string{
-	"encounter_started", "initiative_submitted", "initiative_order_set", "combat_begun", "turn_ended", "combatant_moved",
+	"encounter_started", "initiative_submitted", "initiative_order_set", "initiative_corrected", "combat_begun", "turn_ended", "combatant_moved",
 	"combatant_hidden_set", "combatants_added", "combatant_removed", "encounter_ended", "attack_rolled", "damage_rolled",
 	"damage_applied", "damage_discarded", "action_taken", "hit_points_adjusted", "action_undone", "spell_cast", "legendary_save_answered", "reaction_used",
 	"reaction_declined", "death_save_rolled", "death_confirmed", "conditions_set", "turn_part_ended", "trap_searched",

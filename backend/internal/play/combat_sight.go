@@ -161,8 +161,8 @@ func (s *Service) sees(ctx context.Context, c *combatTx, r, actor playdb.Combata
 	return err == nil && e.perceives(r, actor, sheet.Senses), err
 }
 
-// pair is what the attacker and the target perceive of each other. The hidden mark of the master changes no roll, so
-// knows is not asked. A sense only adds to what a creature perceives, so the target's sheet is read only when it does
+// pair is what the attacker and the target perceive of each other. What the master's hidden mark gives a roll is
+// worked out apart (unseenSides), so knows is not asked. A sense only adds to what a creature perceives, so the target's sheet is read only when it does
 // not perceive the attacker without one.
 func (e eyes) pair(attacker, target playdb.Combatant, senses link.Senses, targetSheet func() (link.Sheet, error)) (sight.Pair, error) {
 	out, back := e.look(attacker, target, senses), e.look(target, attacker, link.Senses{})

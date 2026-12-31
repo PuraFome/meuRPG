@@ -93,6 +93,8 @@ export async function beginVrockFight(master: Page, player: Page, name: string):
       await passTurnsTo(master, campaignId, vrock.label);
       await master.reload();
       await openSessionPage(master, campaignId);
+      // The attacks open above the rest of the card when the turn's options arrive, and move it down: the card is whole from here.
+      await expect(card.locator('app-attack-choice')).toBeVisible();
     },
   };
 }

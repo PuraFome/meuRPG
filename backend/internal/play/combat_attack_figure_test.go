@@ -112,7 +112,9 @@ func TestFigure_ACopyHasItsOwn(t *testing.T) {
 		npcs: []*playv1.Participant{{CharacterId: a.goblin.GetId()}}, npcRolls: []int{1},
 		players: map[string]int32{"Toren": 10, "Pensantus": 5, "Brisa": 1}, reveal: []string{"Goblin"}, setup: true, theatre: true,
 	})
-	res := a.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) { r.CreatureKey, r.Count = "monster:hobgoblin", 2 })
+	res := a.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) {
+		r.CreatureKey, r.Count, r.Hidden = "monster:hobgoblin", 2, new(false)
+	})
 	labels := map[string]string{}
 	for _, c := range res.GetEncounter().GetCombatants() {
 		labels[c.GetId()] = c.GetLabel()

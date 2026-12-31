@@ -134,6 +134,19 @@ export class CombatInitiative {
     }
   }
 
+  /** "Desistir da correção": takes the correction that waits back. */
+  takeBack(combatantId: string): Promise<boolean> {
+    return this.ctx.calls.run((e) =>
+      this.ctx.api.turn.correctInitiative(
+        this.ctx.campaignId(),
+        e.id,
+        combatantId,
+        undefined,
+        undefined,
+      ),
+    );
+  }
+
   setOrder(ids: string[]): Promise<boolean> {
     return this.ctx.calls.run((e) => this.ctx.api.turn.setOrder(this.ctx.campaignId(), e.id, ids));
   }

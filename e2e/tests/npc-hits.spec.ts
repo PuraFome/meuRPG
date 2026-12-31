@@ -77,10 +77,17 @@ async function armorTurn(browser: Browser, name: string, hidden: boolean) {
 }
 
 /** The master types a hit (a d20 of 15 against Vex), rolls the damage and applies it from the NPC card. */
-async function hitAndApplyFromCard(m: Page, card: ReturnType<Page['getByRole']>): Promise<void> {
+async function hitAndApplyFromCard(m: Page, card: ReturnType<Page['getByRole']>, hidden = false): Promise<void> {
   await card.getByRole('button', { name: 'Digitar o resultado' }).click();
-  await card.getByLabel(/Role 1d20/).fill('15');
-  await card.getByRole('button', { name: 'Confirmar 15' }).click();
+  if (hidden) {
+    // Unseen, it attacks with advantage: two dice.
+    await card.getByLabel('Primeiro d20').fill('15');
+    await card.getByLabel('Segundo d20').fill('15');
+    await card.getByRole('button', { name: 'Confirmar', exact: true }).click();
+  } else {
+    await card.getByLabel(/Role 1d20/).fill('15');
+    await card.getByRole('button', { name: 'Confirmar 15' }).click();
+  }
   await card.getByRole('button', { name: 'Rolar dano' }).click();
   await card.getByRole('button', { name: /Aplicar \d+ de dano/ }).click();
 }
@@ -101,7 +108,7 @@ test('o atacante escondido não dá nome na ficha: "Alguém acertou você", e o 
   test.setTimeout(180_000);
   const { m, p, card, done } = await armorTurn(browser, 'Pancada escondida', true);
   try {
-    await hitAndApplyFromCard(m, card);
+    await hitAndApplyFromCard(m, card, true);
     await expect(p.locator('[role=status]').filter({ hasText: /^Alguém acertou você: \d+ de dano de concussão\./ }).first()).toBeAttached();
     const lines = (await statusLines(p)).join(' ');
     expect(lines).not.toContain('O mestre ajustou');

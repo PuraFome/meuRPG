@@ -36,6 +36,7 @@ import { contestText } from './combat-log-contest';
 import { effectEndedText, effectEntryLine, exhaustionLogText } from './combat-log-effects';
 import { LogContext, LogLine, NO_CONTEXT } from './combat-log-types';
 import { gearSwapText, lineNotes, removedName } from './combat-log-words';
+import { INITIATIVE_LINES } from './combat-log-initiative';
 import { MOUNT_LINES } from './combat-log-mount';
 import {
   followsReadiedFire,
@@ -234,13 +235,6 @@ const LINE_BUILDERS: ReadonlyMap<CombatLogKind, (args: LineArgs) => LogLine | nu
       return { ...base, icon: 'sports_martial_arts', text: hitRiderText(e) };
     },
   ],
-  // A player's character came into the running fight (RN-19): everyone who sees it reads the line.
-  [
-    CombatLogKind.COMBATANT_JOINED,
-    ({ base }) => {
-      return { ...base, icon: 'person_add', text: ' entrou no combate' };
-    },
-  ],
   // A move opened a closed door (RN-26): "Toren abriu a porta." The server sends the line only to who saw or remembers the door.
   [
     CombatLogKind.DOOR_OPENED,
@@ -248,6 +242,7 @@ const LINE_BUILDERS: ReadonlyMap<CombatLogKind, (args: LineArgs) => LogLine | nu
       return { ...base, icon: 'door_open', text: ' abriu a porta' };
     },
   ],
+  ...INITIATIVE_LINES,
   ...MOUNT_LINES,
   ...ITEM_USE_LINES,
   ...CONSUMABLE_LINES,

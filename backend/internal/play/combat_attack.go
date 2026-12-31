@@ -759,7 +759,7 @@ func (f *attackFlow) rollD20(ctx context.Context) error {
 	f.strokeSpec(ctx) // before the attack's d20, after the duplicates'
 	f.attack.ToHit += rollbonus.Total(rollBonusesOf(f.modeIn.states, f.attacker.ID, rules.RollAppliesAttack, ""))
 	f.attack.ToHit -= f.powerPenalty() // a held roll's replay reads the bonus the roll was made with, so this counts once
-	f.rolled, err = f.s.rollHeldAttack(ctx, f.c, f.v, f.pinnedRequest(), f.spec, f.attacker, f.target, f.attackKey, f.truth.Mode, f.call.in, f.attack.ToHit)
+	f.rolled, err = f.s.rollHeldAttack(ctx, f.c, f.v, f.pinnedRequest(), f.spec, f.attacker, f.target, f.attackKey, f.truth, f.call.in, f.attack.ToHit)
 	if err != nil || f.rolled.Held != nil {
 		return err
 	}

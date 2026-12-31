@@ -68,7 +68,11 @@ func (f *fogCave) strikesUnseen(t *testing.T, e *playv1.Encounter, target string
 	f.mustMove(t, f.master, "Goblin 1", col, row)
 	f.setHidden(t, e, "Goblin 1")
 	f.h.roller.queue(3)
-	hit := f.mustAttack(t, f.master, e, "Goblin 1", sword, target, d20(19))
+	roll := d20(19)
+	if target == "Toren" { // a player's character does not see a hidden attacker: two d20
+		roll = twoDice(19)
+	}
+	hit := f.mustAttack(t, f.master, e, "Goblin 1", sword, target, roll)
 	f.mustDamage(t, f.master, e, hit.GetPendingDamage().GetId(), inAppDamage)
 	return hit.GetPendingDamage().GetId()
 }

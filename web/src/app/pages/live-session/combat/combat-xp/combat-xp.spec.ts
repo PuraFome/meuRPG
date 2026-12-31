@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
-import { create } from '@bufbuild/protobuf';
+import { create, type MessageInitShape } from '@bufbuild/protobuf';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { of } from 'rxjs';
 
@@ -11,6 +11,7 @@ import {
   CombatantKind,
   CombatantState,
   EncounterStatus,
+  LeftCharacterSchema,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import {
   AwardXPResponseSchema,
@@ -94,7 +95,10 @@ describe('CombatXp (E7-06)', () => {
     dialogOpen.mockReset().mockReturnValue({ afterClosed: () => of(undefined) });
   });
 
-  function setup(combatants = [...goblins, ...party]) {
+  function setup(
+    combatants = [...goblins, ...party],
+    leftCharacters: MessageInitShape<typeof LeftCharacterSchema>[] = [],
+  ) {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -108,7 +112,12 @@ describe('CombatXp (E7-06)', () => {
     fixture.componentRef.setInput('campaignId', 'camp-1');
     fixture.componentRef.setInput(
       'encounter',
-      encounter({ id: 'enc-1', status: EncounterStatus.ENDED, combatants }),
+      encounter({
+        id: 'enc-1',
+        status: EncounterStatus.ENDED,
+        combatants,
+        leftCharacters: leftCharacters.map((l) => create(LeftCharacterSchema, l)),
+      }),
     );
     fixture.componentInstance.stateChange.subscribe((s) => states.push(s));
     fixture.detectChanges();
@@ -219,6 +228,20 @@ describe('CombatXp (E7-06)', () => {
     expect(text(el)).toContain('Está viva, então recebe a parte dela.');
     expect(text(el)).toContain('Morreu: não recebe XP.');
     expect(text(el)).toContain('Não recebe');
+  });
+
+  it('lists and checks a character that left the fight before it ended (#1662)', async () => {
+    const { fixture, el } = setup(
+      [...goblins, party[0], party[2]],
+      [{ characterId: 'ct', label: 'Toren' }],
+    );
+    await ready(fixture);
+    expect(boxes(el).map((b) => b.checked)).toEqual([true, true, true]);
+    expect(text(el)).toContain('Toren');
+    award.mockReturnValue(new Promise(() => undefined));
+    give(el).click();
+    await ready(fixture);
+    expect(award.mock.calls[0][3]).toEqual(['cp', 'cb', 'ct']);
   });
 
   it('shows the division live, written out, and moves it when someone is unchecked', async () => {

@@ -39,6 +39,7 @@ import {
   turnBanner,
 } from '../../../../core/combat/combat-view';
 import { isCreature } from '../../../../core/combat/creature-names';
+import { leftCard } from '../../../../core/combat/left-words';
 import { conditionTags } from '../../../../core/combat/conditions';
 import {
   leftSentence,
@@ -203,6 +204,8 @@ export class TurnPanel {
   });
   protected readonly round = computed(() => roundLabel(this.encounter().round));
   protected readonly own = computed(() => ownCombatant(this.encounter()));
+  /** The player's character left the fight (#1662): the card says so in place of the turn. */
+  protected readonly gone = computed(() => leftCard(this.encounter(), this.own()));
   /** The action the player's character holds for its trigger, read off its turn (#582): the master decides when it happens. */
   protected readonly readied = computed(() => {
     const me = this.own();
@@ -344,7 +347,7 @@ export class TurnPanel {
     });
   }
 
-  protected initial(c: Combatant): string {
+  protected initial(c: Pick<Combatant, 'label'>): string {
     return combatantInitial(c.label);
   }
 

@@ -42,7 +42,20 @@ func combatantLeftLine(_ *logBuilder, _ playdb.ListEncounterEventsRow, entry *lo
 
 // fillLeft names who left from the event: its row is gone.
 func (e *logEntry) fillLeft(_ *logViewing, out *playv1.CombatLogEntry) bool {
-	out.ActorLabel = e.ev.Left
+	out.ActorLabel, out.LeftWith = e.ev.Left, e.ev.LeftWith
+	return true
+}
+
+// correctedLine is the line of a corrected initiative (#1668): the master's alone for an NPC.
+func correctedLine(_ *logBuilder, _ playdb.ListEncounterEventsRow, entry *logEntry) bool {
+	entry.kind, entry.masterOnly = playv1.CombatLogKind_COMBAT_LOG_KIND_INITIATIVE_CORRECTED, entry.ev.Secret
+	return entry.ev.Corrected != nil
+}
+
+// fillInitiative says from what total to what the initiative was corrected.
+func (e *logEntry) fillInitiative(_ *logViewing, out *playv1.CombatLogEntry) bool {
+	k := e.ev.Corrected
+	out.Initiative = &playv1.CombatLogInitiative{From: k.From, To: k.To, Round: k.Round, TakenBack: k.TakenBack, Together: k.Together}
 	return true
 }
 

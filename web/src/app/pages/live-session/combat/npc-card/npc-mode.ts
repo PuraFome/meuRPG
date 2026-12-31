@@ -3,7 +3,7 @@ import { computed, signal } from '@angular/core';
 import { RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import type { TargetInReach } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { ModeChoice } from '../../../../core/combat/combat-client-types';
-import { d20Count, modeStatus, orNormal } from '../../../../core/combat/roll-mode';
+import { d20Count, isUnmarked, modeStatus, orNormal } from '../../../../core/combat/roll-mode';
 
 /**
  * The master's choice of how an NPC's d20 is rolled, as the player's attack dialog has it: the mode the server suggests
@@ -15,13 +15,21 @@ export class NpcRollMode {
   readonly reason = signal('');
   readonly suggested = computed(() => orNormal(this.target()?.rollMode ?? RollMode.NORMAL));
   readonly sources = computed(() => this.target()?.sources ?? []);
+  readonly withoutMark = computed(() => this.target()?.modeWithoutMark ?? RollMode.UNSPECIFIED);
   readonly criticalOnHit = computed(() => this.target()?.criticalOnHit ?? false);
   readonly chosen = computed<RollMode>(() => this.picked() ?? this.suggested());
   /** The target is known and the mode is settled (a changed mode needs its reason). */
   readonly ready = computed(
     () =>
       !this.target() ||
-      modeStatus('free', this.suggested(), this.chosen(), this.reason(), null) === 'ready',
+      modeStatus(
+        'free',
+        this.suggested(),
+        this.chosen(),
+        this.reason(),
+        null,
+        this.withoutMark(),
+      ) === 'ready',
   );
   readonly faceCount = computed(() => d20Count(this.chosen()));
   readonly combine = computed(() => (this.chosen() === RollMode.DISADVANTAGE ? 'lower' : 'higher'));
@@ -36,8 +44,9 @@ export class NpcRollMode {
 
   /** What the roll sends about the mode: nothing when the suggestion stands. */
   choice(): ModeChoice | undefined {
-    return this.chosen() === this.suggested()
-      ? undefined
-      : { mode: this.chosen(), reason: this.reason().trim() };
+    const reason = isUnmarked('free', this.chosen(), this.withoutMark())
+      ? ''
+      : this.reason().trim();
+    return this.chosen() === this.suggested() ? undefined : { mode: this.chosen(), reason };
   }
 }

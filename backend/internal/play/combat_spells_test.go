@@ -1983,7 +1983,7 @@ func TestRN20_PlayersNeverReceiveSpellAndReactionSecrets(t *testing.T) {
 	}
 
 	// The hidden Capitão hits Pensantus: the prompt has no attacker.
-	hit := a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", d20(9))
+	hit := a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", twoDice(9))
 	note("Pensantus's player", a.get(t, a.ana), a.log(t, a.ana, e))
 	note("Toren's player", a.get(t, a.caio), a.log(t, a.caio, e))
 	res, err := a.useReaction(t, a.ana, e, hit.GetPendingDamage().GetId(), slotOfLevel(1))
@@ -2548,7 +2548,7 @@ func TestShieldAgainstAHiddenAttackerIsNotInOthersLog(t *testing.T) {
 	}
 	before := lines()
 
-	hit := a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", d20(9))
+	hit := a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", twoDice(9))
 	if _, err := a.useReaction(t, a.ana, e, hit.GetPendingDamage().GetId(), slotOfLevel(1)); err != nil {
 		t.Fatalf("UseReaction() error = %v", err)
 	}

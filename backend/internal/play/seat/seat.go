@@ -82,24 +82,23 @@ type Passing struct {
 }
 
 // Passed are the commanded creatures of owners out of the fight (gone or dead) whose place the order passes as the turn
-// goes from the group of current to the group of next, that group included. runs are the groups of the order; a current
-// in none of them ("" at the start) passes from the first.
-func Passed[T any](runs [][]T, of func(T) Member, current, next string) []Passing {
+// goes from the group of current to the group of next, that group included. runs are the groups of the order and again
+// those of the next round's; a current in none of them ("" at the start) passes from the first.
+func Passed[T any](runs, again [][]T, of func(T) Member, current, next string) []Passing {
 	all := slices.Concat(runs...)
 	holds := func(g []T, id string) bool { return slices.ContainsFunc(g, func(c T) bool { return of(c).ID == id }) }
 	start := slices.IndexFunc(runs, func(g []T) bool { return holds(g, current) })
+	ahead := slices.Clone(runs[start+1:])
+	here := len(ahead)
+	if start >= 0 {
+		ahead = append(ahead, again...)
+	}
 	var out []Passing
-	for step := 1; step <= len(runs); step++ {
-		i := start + step
-		if start < 0 {
-			i = step - 1
-		}
-		wrapped := i >= len(runs)
-		run := runs[i%len(runs)]
+	for i, run := range ahead {
 		for _, c := range run {
 			m := of(c)
 			if o := Owner(all, of, m); m.Commanded && !m.Down && (o < 0 || of(all[o]).Down) {
-				out = append(out, Passing{ID: m.ID, Wrapped: wrapped})
+				out = append(out, Passing{ID: m.ID, Wrapped: i >= here})
 			}
 		}
 		if holds(run, next) {

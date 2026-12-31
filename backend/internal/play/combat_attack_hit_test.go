@@ -41,7 +41,7 @@ func TestApplyingAnNPCsHitTellsOnlyTheTargetsPlayerWhoHit(t *testing.T) {
 			target, other := a.bia.watch(t, a.campaignID), a.caio.watch(t, a.campaignID)
 			target.setLag(50 * time.Millisecond) // the delivery is late: the test waits for it, it does not read the channel as it is
 			a.h.roller.queue(4)
-			hit := a.mustAttack(t, a.master, e, "Goblin", sword, "Brisa", d20(18))
+			hit := a.mustAttack(t, a.master, e, "Goblin", sword, "Brisa", rolledOnHidden(tc.hidden, 18))
 			id := hit.GetPendingDamage().GetId()
 			dmg := a.mustDamage(t, a.master, e, id, inAppDamage).GetPendingDamage()
 			if got := attackHitsOf(a.streamHeard(t, target)); len(got) != 0 {

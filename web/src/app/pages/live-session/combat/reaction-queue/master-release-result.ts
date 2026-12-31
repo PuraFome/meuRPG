@@ -32,6 +32,7 @@ export function masterResult(of: {
     name: picked.readied.actionNamePt,
     targetLabel: encounter.combatants.find((c) => c.id === named)?.label ?? '',
     rolled,
+    kind: picked.readied.kind,
     diceMode: DiceMode.PLAYERS_CHOOSE,
     preference: DicePreference.APP,
     state,
