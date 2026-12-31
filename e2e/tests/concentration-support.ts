@@ -71,11 +71,13 @@ export async function concentrationInCombat(browser: Browser, colorScheme: Schem
     const own = await ownHitPoints(p);
     await openOrderRow(m, 'Pensantus');
     await m.getByRole('button', { name: 'Dano/Cura: Pensantus' }).click();
-    const sheet = m.getByRole('dialog', { name: /Dano ou cura em Pensantus/ });
-    await sheet.getByRole('button', { name: 'Somar 5' }).click();
+    // A damage there opens the save by itself; the line that offers it is the one of "Ajustar", which that sheet opens.
+    await m.getByRole('dialog', { name: /Dano ou cura em Pensantus/ }).getByRole('button', { name: 'Ajustar Pensantus' }).click();
+    const sheet = m.getByRole('dialog', { name: /Ajustar Pensantus/ });
+    await sheet.getByRole('button', { name: 'Tirar 5 PV' }).click();
     await sheet.getByRole('button', { name: 'Salvar ajuste' }).click();
     await expect(sheet.getByRole('status')).toContainText('Pensantus se concentra em Teia.');
-    await expect(sheet.getByRole('heading', { name: 'Dano ou cura em Pensantus' })).toBeFocused();
+    await expect(sheet.getByRole('heading', { name: 'Ajustar Pensantus' })).toBeFocused();
     await expect(own.line).toContainText(new RegExp(`\\b${own.current - 5} de ${own.max}(?!\\d)`));
     const ask = sheet.getByRole('button', { name: 'Pedir o teste' });
     expect((await ask.boundingBox())!.height).toBeGreaterThanOrEqual(44);
