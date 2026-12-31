@@ -157,10 +157,14 @@ func TestTheLogOfATypedRebukeSaysTheFireOnlyOnceItIsRolled(t *testing.T) {
 		owed, typed              string // the end of the master's line
 		playersOwed, playersDone string
 	}{
-		{"the save failed", 1, 3, ": falhou.", ": falhou; 3 de fogo.",
-			who + "falhou no teste de resistência.", who + "falhou no teste de resistência e sofreu fogo."},
-		{"the save made", 20, 9, ": passou.", ": passou; 4 de fogo.",
-			who + "passou no teste de resistência.", who + "passou no teste de resistência e sofreu metade do fogo."},
+		{
+			"the save failed", 1, 3, ": falhou.", ": falhou; 3 de fogo.",
+			who + "falhou no teste de resistência.", who + "falhou no teste de resistência e sofreu fogo.",
+		},
+		{
+			"the save made", 20, 9, ": passou.", ": passou; 4 de fogo.",
+			who + "passou no teste de resistência.", who + "passou no teste de resistência e sofreu metade do fogo.",
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -298,7 +302,8 @@ func ninjaFight(t *testing.T) (*armed, *playv1.Encounter) {
 		players: map[string]int32{"Toren": 18, "Reator": 10, "Brisa": 1}, reveal: []string{"Ninja"},
 		at: map[string][2]int32{"Toren": {3, 3}, "Ninja": {4, 3}, "Reator": {4, 4}, "Brisa": {8, 8}},
 	})
-	return a, a.passTo(t, e, "Ninja")
+	e = a.passTo(t, e, "Ninja")
+	return a, e
 }
 
 // Evasion: a passed save takes none of the fire, so nothing is owed; a failed one takes half of what is typed.

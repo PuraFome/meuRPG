@@ -186,8 +186,8 @@ func fogLeftFight(t *testing.T) leftFight {
 func TestRemovalKeepsTheNameInTheLinesAlreadyRead(t *testing.T) {
 	t.Parallel()
 	for name, fight := range map[string]func(*testing.T) leftFight{
-		"an NPC in the open":        func(t *testing.T) leftFight { return npcLeftFight(t, false) },
-		"a hidden NPC":              func(t *testing.T) leftFight { return npcLeftFight(t, true) },
+		"an NPC in the open":        func(t *testing.T) leftFight { t.Helper(); return npcLeftFight(t, false) },
+		"a hidden NPC":              func(t *testing.T) leftFight { t.Helper(); return npcLeftFight(t, true) },
 		"a character and creatures": characterLeftFight,
 		"a mounted steed":           mountLeftFight,
 		"an NPC on a map with fog":  fogLeftFight,
