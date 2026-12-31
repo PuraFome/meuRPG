@@ -249,6 +249,7 @@ It is worth at once when the combatant keeps its place before or after the group
 It waits when the turn is between the old and the new place, when it is that combatant's turn, or when the old or the new total is the one on turn.
 It is then kept in `combatants.initiative_next`: the order stays, and `startTurn` puts it in as the round changes, before the first group of the new round is chosen.
 While a total waits, `Encounter.next_round_ids` carries the next round's order with the waiting totals the reader may read in force (the master all, a player their own, the table screen none), and the page takes who comes next from it: it works out no order of its own.
+It is empty for a reader with none to read, and the page then goes round the order in force.
 The creatures of one summon move together. A commanded creature, a mount that carries a rider and a defeated combatant take no correction of their own.
 A dry run answers what the call would do (`InitiativeCorrection`); the write sends that answer back as `expected` and is `aborted` when it no longer holds.
 Each NPC rolls its own on the server with `crypto/rand`; the physical die is validated by `platform/dice`.

@@ -204,8 +204,8 @@ export function orderOf(e: Encounter, nextRound: boolean): Combatant[] {
 const NOBODY: ReadonlySet<string> = new Set();
 
 /** The turns from the one that is running on: its members, the rest of this round and then the next round, each turn
- * with who takes it, without the defeated, who is `leaving` and a character still without initiative. Empty when nobody is
- * on turn. The one list of who plays next or before. */
+ * with who takes it, without the defeated; the turns to come are also without who is `leaving` and a character still
+ * without initiative. Empty when nobody is on turn. The one list of who plays next or before. */
 export function turnsFrom(e: Encounter, leaving: ReadonlySet<string> = NOBODY): Combatant[][] {
   const members = turnMembers(e);
   if (members.length === 0) {

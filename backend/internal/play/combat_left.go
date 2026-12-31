@@ -8,7 +8,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
 
-// listsOf puts on out the lists read once its combatants are: the next round's order, and Encounter.left_characters
+// listsOf puts on into the lists read once its combatants are: the next round's order, and Encounter.left_characters
 // (#1662): each character once, in the order of the last leaves. The master gets all, a player only their own, the table
 // screen (no user) none (RN-10). Read while the fight runs and, by the master, once it ended (who gets XP).
 func (s *Service) listsOf(ctx context.Context, d *encounterData, v combatViewer, into *playv1.Encounter) error {

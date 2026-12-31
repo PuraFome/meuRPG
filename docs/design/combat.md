@@ -108,7 +108,7 @@ A character that comes into a running fight rolls its own initiative on its play
 - **Where:** the last line of an opened row of "Ordem" (`order-list/row-foot`), at the right: the text action "Corrigir iniciativa", beside the bell on a player's row. While a correction waits it holds "Mudar a correção" and "Desistir da correção" (no question; the focus goes to "Corrigir iniciativa"), and the closed row has a second line, "19 na rodada 3" (`order-list/row-later`).
 - **The dialog** (`correct-initiative`, loaded at its first use) has the shape of "Dano/Cura": the title, "Agora: …", one number (steps of 5 and 1, 1 to 99) and a line in a `role="status"` that says where the combatant goes and from which round. The line is the server's dry run: the web works out no place and no round. The button waits for it, and only the last number's answer counts.
 - A write the combat has moved past is refused in an alert; the number stays and the line is asked again. Once corrected, the focus goes to the row.
-- **The player** reads one neutral notice in the turn card until their next turn under the new total; an NPC's numbers reach no player.
+- **The player** reads one neutral notice in the turn card until their next turn under the new total. A creature's owner gets no notice: its row or chip in "Ordem" has the same second line, "19 na rodada 3" (`turn-panel/order-column`, `turn-panel/order-strip`). An NPC's numbers reach no player.
 
 ### A player's character leaves a running fight
 
