@@ -234,12 +234,11 @@ test(
     const player = await newSignedInContext(browser, 'Jogador Teste', { viewport });
     const m = await master.newPage();
     const p = await player.newPage();
-    let campaignId = '';
+    await m.goto('/');
+    await p.goto('/');
+    const table = await tableForCombat(m, p, `Repreensão digitada ${Date.now()}`, true, true, { build: warlockBuild(3), sheet: warlockSheet[3] });
+    const { campaignId } = table;
     try {
-      await m.goto('/');
-      await p.goto('/');
-      const table = await tableForCombat(m, p, `Repreensão digitada ${Date.now()}`, true, true, { build: warlockBuild(3), sheet: warlockSheet[3] });
-      campaignId = table.campaignId;
       await setTableRulesRPC(m, campaignId, { diceMode: 'DICE_MODE_PHYSICAL' });
       const enc = await beginAttackCombatRPC(m, table, { 'Capitão Goblin': 20, 'Goblin 1': 6, 'Goblin 2': 5, Selene: 3 }, {
         'Capitão Goblin': [6, 7],
@@ -278,9 +277,7 @@ test(
       await expect.poll(hitPoints).toBe(6);
       await expect(p.getByTestId('owed-damage')).toHaveCount(0);
     } finally {
-      if (campaignId) {
-        await endOpenSessionRPC(m, campaignId);
-      }
+      await endOpenSessionRPC(m, campaignId);
       await master.close();
       await player.close();
     }
