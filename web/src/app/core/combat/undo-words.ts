@@ -73,16 +73,21 @@ function whoIs(
   return label ? { name: label, player: false } : SOMEONE;
 }
 
+const OF_NOBODY: ReadonlySet<CombatLogKind> = new Set([
+  CombatLogKind.TRAP_TRIGGERED,
+  CombatLogKind.EFFECT,
+]);
+
 /** What stays of the entry that hosts a damage or a heal. */
 function hostStays({ step, entry }: Ask): string {
-  if (!entry) {
+  // Only an area and a trap stay with nobody's name.
+  if (!entry || !(entry.actorLabel || OF_NOBODY.has(entry.kind))) {
     return '';
   }
   // What stays of a hit: only the hit itself when the damage goes back, or was never rolled.
   const rolled = hitOnly(step);
   switch (entry.kind) {
     case CombatLogKind.ATTACK:
-      if (!entry.actorLabel) return '';
       return chainStays(`o ataque ${ofName({ name: entry.actorLabel, player: false })}`, rolled);
     case CombatLogKind.SPELL_CAST:
       return spellStays(step, entry);
@@ -92,7 +97,6 @@ function hostStays({ step, entry }: Ask): string {
       return 'Fica a área.';
     case CombatLogKind.REACTION:
     case CombatLogKind.REACTION_WINDOW:
-      if (!entry.actorLabel) return '';
       return `Fica a reação ${ofName({ name: entry.actorLabel, player: false })}.`;
     default:
       return '';
@@ -107,7 +111,6 @@ const chainStays = (first: string, rolled: boolean): string =>
 
 /** A spell's damage: "que acertou" only for a spell attack that hit the step's creature, and the saves of one roll for several. */
 function spellStays(step: UndoStep, entry: CombatLogEntry): string {
-  if (!entry.actorLabel) return '';
   const magic = `a magia ${ofName({ name: entry.actorLabel, player: false })}`;
   const targets = entry.spell?.targets ?? [];
   if (step.targetCombatantId === '') {
@@ -132,7 +135,7 @@ function damageWords(ask: Ask): UndoWords {
   const { step, target } = ask;
   const stays = hostStays(ask);
   // No number for what was never rolled.
-  const of = step.amount && !step.notRolled ? ` de ${step.amount}` : '';
+  const of = step.notRolled ? '' : ` de ${step.amount}`;
   const amount = `${step.heal ? 'a cura' : 'o dano'}${of}`;
   if (step.targetCombatantId === '') {
     const source = sourceName(ask.entry);

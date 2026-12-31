@@ -200,7 +200,7 @@ export class LegendaryOffers {
       key.renew();
       this.state().apply(next);
     } catch (err) {
-      const failure = offerFailure(err, 'usar a ação lendária');
+      const failure = offerFailure(err, 'usar a ação lendária', false);
       this.setFailure(combatantId, failure);
       if (!failure.connection) {
         // A refusal is an answer: the next try is a new spend, and the card may be stale.

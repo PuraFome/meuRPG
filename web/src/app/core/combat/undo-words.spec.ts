@@ -165,9 +165,9 @@ describe('undoWords: the damage steps', () => {
     ).toEqual({ what: 'o descarte da cura em Brisa', stays: 'Fica a magia do Pensantus.' });
   });
 
-  it('writes no "de 0" and no host with no name', () => {
+  it('writes the 0 of a damage that was rolled, and no host with no name', () => {
     expect(words(step(UndoStepKind.DAMAGE_APPLIED, { amount: 0 }), null).what).toBe(
-      'o dano aplicado em Toren',
+      'o dano de 0 aplicado em Toren',
     );
     expect(words(step(UndoStepKind.DAMAGE_ROLLED), attack('', '')).stays).toBe('');
     expect(
