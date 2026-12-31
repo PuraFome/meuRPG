@@ -849,10 +849,8 @@ func TestCorrectInitiativeSendsTheNextRoundOfASummonOfThree(t *testing.T) {
 		if len(next) != len(a.get(t, u).GetCombatants()) || end < 0 {
 			t.Fatalf("%s reads next_round_ids %v, want the whole copy", who, next)
 		}
-		for _, id := range next[end : end+len(three)] {
-			if !slices.Contains(three, id) {
-				t.Errorf("%s reads next_round_ids %v, want the three creatures %v together at the end it moves to", who, next, three)
-			}
+		if got := slices.Sorted(slices.Values(next[end : end+len(three)])); !slices.Equal(got, slices.Sorted(slices.Values(three))) {
+			t.Errorf("%s reads next_round_ids %v, want the three creatures %v together at the end it moves to", who, next, three)
 		}
 	}
 }
