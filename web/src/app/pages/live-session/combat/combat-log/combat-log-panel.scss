@@ -102,6 +102,14 @@
   flex: 1 1 100%;
   margin: 0;
   font-weight: 700;
+  text-wrap: balance;
+}
+
+// What stays after the undo: the second line, in the weight of the text.
+.ask__stays {
+  margin-top: -6px;
+  font-weight: 400;
+  line-height: 20px;
 }
 
 .ask .mat-mdc-outlined-button {
