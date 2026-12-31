@@ -13,6 +13,7 @@ import {
   onTurn,
   orderRow,
   takeTurn,
+  toGoblinTurnOfRoundTwo,
 } from './initiative-fix-support';
 import { openSessionPage } from './live-session-support';
 import { waitForEncounterRevision } from './revision-support';
@@ -99,20 +100,11 @@ test(
       const fight = await initiativeFight(m, p, `Iniciativa, último turno ${Date.now()}`);
       campaignId = fight.table.campaignId;
 
-      // Round 2's last turn, Goblin 2: Pensantus, 9, has acted.
-      let enc = await finishRound(m, campaignId, fight.encounter, []);
-      for (let i = 0; i < 3; i++) {
-        enc = await takeTurn(m, campaignId, enc, []);
-      }
-      expect([enc.round, onTurn(enc)]).toEqual([2, 'Goblin 2']);
+      // Round 2, before Pensantus's own turn: 30 would take it from him, so it waits, to put him before the Capitão's 21.
+      let enc = await toGoblinTurnOfRoundTwo(m, campaignId, fight.encounter);
       await openSessionPage(m, campaignId);
       await openSessionPage(p, campaignId);
       await waitForEncounterRevision([m, p], enc);
-
-      const bar = m.getByRole('region', { name: 'Combate', exact: true });
-      await expect(bar.getByText('Em seguida: Capitão Goblin', { exact: true })).toBeVisible();
-
-      // 30 puts him before the Capitão's 21, from round 3 on.
       await openOrderRow(m, 'Pensantus');
       await orderRow(m, fight.pensantusId).getByRole('button', { name: 'Corrigir iniciativa de Pensantus' }).click();
       const { dialog, field, line } = correctionDialog(m);
@@ -121,6 +113,12 @@ test(
       await dialog.getByRole('button', { name: 'Corrigir para 30' }).click();
       await expect(dialog).toBeHidden();
 
+      // Round 2's last turn: the Capitão is first in the order in force, and Pensantus in round 3's.
+      enc = await takeTurn(m, campaignId, await getEncounterRPC(m, campaignId), []);
+      enc = await takeTurn(m, campaignId, enc, []);
+      expect([enc.round, onTurn(enc)]).toEqual([2, 'Goblin 2']);
+      await waitForEncounterRevision([m, p], enc);
+      const bar = m.getByRole('region', { name: 'Combate', exact: true });
       await expect(bar.getByText('Em seguida: Pensantus', { exact: true })).toBeVisible();
       await expect(p.getByText('Você é o próximo: depois dele, Pensantus.')).toBeVisible();
 
