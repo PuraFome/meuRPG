@@ -221,7 +221,11 @@ export function turnsFrom(e: Encounter, leaving: ReadonlySet<string> = NOBODY): 
   const rest = order.slice(Math.max(...members.map((m) => order.indexOf(m))) + 1);
   const next =
     e.nextRoundIds.length > 0 ? orderOf(e, true) : order.filter((c) => !members.includes(c));
-  return [members, ...runs(e, rest.filter(plays), false), ...runs(e, next.filter(plays), true)];
+  return [
+    members.filter((c) => !c.defeated),
+    ...runs(e, rest.filter(plays), false),
+    ...runs(e, next.filter(plays), true),
+  ];
 }
 
 /** Neighbours with the same total of that round take one turn. A player reads no NPC's total: the groups of NPCs come
