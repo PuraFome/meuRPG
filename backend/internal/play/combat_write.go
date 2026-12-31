@@ -301,7 +301,7 @@ type combatTx struct {
 	dropped       []string
 	besideRead    *beside.State
 	endedEffects  []playdb.CombatantState
-	ending        *turnEnding         // the turn EndTurn is ending
+	ending        *turnEnding         // the turn the change passes or leaves, as it found it (beginEnding)
 	endedHolds    []playdb.CombatHold // the grapples the change ended (pruneHolds)
 	endedLines    []string
 	followUps     []effectRef

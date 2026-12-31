@@ -25849,9 +25849,9 @@ type CombatLogEntry struct {
 	Kind  CombatLogKind          `protobuf:"varint,2,opt,name=kind,proto3,enum=meurpg.play.v1.CombatLogKind" json:"kind,omitempty"`
 	At    *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=at,proto3" json:"at,omitempty"`
 	Round int32                  `protobuf:"varint,4,opt,name=round,proto3" json:"round,omitempty"`
-	// Who did it, and to whom. The label is the combatant's, "Goblin 2". Empty
-	// when the combatant left the combat meanwhile. The actor is empty too on the
-	// line of an effect whose caster the reader does not see.
+	// Who did it, and to whom. The label is the combatant's, "Goblin 2"; one that
+	// left the combat keeps it on the lines written before. The actor is empty on
+	// the line of an effect whose caster the reader does not see.
 	ActorId     string `protobuf:"bytes,5,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
 	ActorLabel  string `protobuf:"bytes,6,opt,name=actor_label,json=actorLabel,proto3" json:"actor_label,omitempty"`
 	TargetId    string `protobuf:"bytes,7,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
@@ -25873,10 +25873,11 @@ type CombatLogEntry struct {
 	NowHidden bool `protobuf:"varint,15,opt,name=now_hidden,json=nowHidden,proto3" json:"now_hidden,omitempty"`
 	// HIT_POINTS_ADJUSTED: the change, negative for damage. Only the master, and for a player's character its player too;
 	// the other players read a character's line without it. For a character corrected in a beast form it is the beast's
-	// hit points, and `key` and `key_name_pt` name the beast (for the same readers).
+	// hit points (unless `temporary_points`), and `key` and `key_name_pt` name the beast (for the same readers).
 	HitPointsDelta int32 `protobuf:"varint,16,opt,name=hit_points_delta,json=hitPointsDelta,proto3" json:"hit_points_delta,omitempty"`
 	// The target's hit points after the change, for ATTACK entries whose damage is APPLIED (only the master) and
-	// HIT_POINTS_ADJUSTED (the readers of `hit_points_delta`; the beast's in a beast form, 0 when it fell).
+	// HIT_POINTS_ADJUSTED (the readers of `hit_points_delta`; the beast's in a beast form, 0 when it fell, unless
+	// `temporary_points`).
 	HitPointsAfter *int32 `protobuf:"varint,17,opt,name=hit_points_after,json=hitPointsAfter,proto3,oneof" json:"hit_points_after,omitempty"`
 	// Only the master: the players do not get this entry ("Só o mestre vê").
 	Hidden bool `protobuf:"varint,18,opt,name=hidden,proto3" json:"hidden,omitempty"`

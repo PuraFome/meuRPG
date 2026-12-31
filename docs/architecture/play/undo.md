@@ -156,7 +156,7 @@ The undo of an NPC's cast gives the slot back only when the event says `slot_cou
 The undone line disappears from the log.
 
 The entry that offers the undo words its own action, which is not always the step that goes back.
-`ListCombatLog` then names the step in `undo_step`, for the master alone, worked out from the event and not from the line (`undoStepOf`): its kind, the actor and the target by combatant id, the amount of a damage or a heal, whether it landed with its roll (`applied_at_once`) and whether it is a heal.
+`ListCombatLog` then names the step in `undo_step`, for the master alone, worked out from the event and not from the line (`undoStepOf`): its kind, the actor and the target by combatant id, the amount of a damage or a heal, whether it landed with its roll (`applied_at_once`), whether it is a heal and, for a damage that was not applied, whether nobody had rolled it (`not_rolled`).
 It is set for a damage rolled, applied or discarded, a move, the use of a class resource, a concentration that ended alone, the answer about Legendary Resistance, a question let pass, an opportunity attack turned down and the end of a turn or of one's part of it (`undoStepKinds`).
 Any other event with no line of its own is `OTHER`, as is the master's "Sem reação".
 One roll that settled several creatures names no target.
@@ -268,7 +268,7 @@ It marks the turn before it passes (`beginEnding`), and its undo gives the turn 
 A save asked at a turn's end, or for a concentration, that the change closed waits again, so the turn that came back is held.
 The answer to an area's save is no step of its own: the line of the turn it passed carries `by_zone_move`, the walk goes on to the action that asked, and the undo of that action gives the turn back too.
 When that answer changed the round, the order kept in its own event goes back with the action that asked (`zoneAnswerBack`).
-A change that has no undo of its own closes the chain, also when it passes the turn: a confirmed death, a removal, a sixth level of exhaustion, the master's end of an effect or of its hold on a target (`EndLastingEffect`, `RemoveEffectTarget`) and a correction of a character's vitals (`AdjustCharacterVitals`) that passes the turn.
+A change that has no undo of its own closes the chain, also when it passes the turn: a confirmed death, a removal, a sixth level of exhaustion, a rider thrown at 0 hit points, the master's end of an effect or of its hold on a target (`EndLastingEffect`, `RemoveEffectTarget`) and a correction of a character's vitals (`AdjustCharacterVitals`) that passes the turn.
 An ordinary correction of a character's vitals, one that passes no turn, does not close the chain: the walk passes over it to the action before it.
 To give back the turn alone would leave half of such a change standing.
 A released turn whose event kept no mark closes the chain (`chainForcedFall`).

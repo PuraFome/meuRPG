@@ -110,7 +110,7 @@ type reactionFacts struct {
 	seesReactor bool
 	seesOther   bool
 	numbers     bool   // the dice and the damage numbers are the viewer's to read
-	who         string // the reactor's label, "Alguém" when it left the combat
+	who         string // the reactor's label, "Alguém" when the log does not know it
 	by          string // " (respondido pelo mestre)" for the master's own answer to a player
 }
 

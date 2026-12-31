@@ -313,7 +313,7 @@ SET turn_state = $2
 WHERE id = $1;
 
 -- name: RestoreCombatantTurn :exec
--- The undo of a mount puts back every column the join of a turn reset (ResetCombatantTurn) and the turn state.
+-- The undo of a mount or of a passed turn puts back what a turn's start resets (ResetCombatantTurn, bar the initiative's) and the turn state.
 UPDATE combatants
 SET creature_spent = sqlc.arg(creature_spent), movement_used_ft = sqlc.arg(movement_used_ft), movement_used_dft = sqlc.arg(movement_used_dft),
     last_move_dft = sqlc.arg(last_move_dft), dashed = sqlc.arg(dashed), disengaged = sqlc.arg(disengaged), jump_doubled = sqlc.arg(jump_doubled),

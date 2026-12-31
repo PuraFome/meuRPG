@@ -9,7 +9,7 @@ import (
 )
 
 // The master's "Desfazer" takes the end of a turn back: what the end and the next start wrote in the combatants, in their
-// states and in the encounter comes back whole (undoWatch), and an end that wrote anything elsewhere is not offered.
+// states and in the encounter comes back whole (undoWatch), as does what they wrote elsewhere; an end too big for its event is not offered.
 
 // turnsFight is a fight of Toren, Pensantus, Brisa and a Goblin, in this order, with Toren on turn.
 func turnsFight(t *testing.T) (*armed, *playv1.Encounter) {

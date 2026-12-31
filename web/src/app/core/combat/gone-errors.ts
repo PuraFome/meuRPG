@@ -17,7 +17,7 @@ const GONE = {
   offer: { [Code.Aborted]: 'Essa oferta não existe mais.' },
   /** A player is refused a question that is gone and one that is not theirs in the same way (RN-10): one sentence for both. */
   question: { [Code.NotFound]: ASKED, [Code.PermissionDenied]: CLOSED },
-  /** The answer that names creatures: one out of sight is "not found", with the question still open. */
+  /** An answer that may name creatures: one out of sight is "not found", with the question still open. */
   aimed: { [Code.PermissionDenied]: CLOSED },
   /** The player's own request, taken back. */
   request: { [Code.NotFound]: ASKED },

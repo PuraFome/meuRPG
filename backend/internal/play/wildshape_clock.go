@@ -227,10 +227,10 @@ func (s *Service) formClocksGone(ctx context.Context, c *combatTx, rows []playdb
 	return nil
 }
 
-// formClockRan ends a form where the change has no undo to give it back: its clock ran out, or the druid fell
-// unconscious outside a combat (closeIncapacitated). The character is itself again, the combatant (when there is one)
-// has its own numbers back, the clock goes and a wild_shape_ended event says why. A character with no vitals (an NPC)
-// has no form.
+// formClockRan ends a form by its clock, run out or ended by the master, or because the druid fell unconscious outside a
+// combat (closeIncapacitated). Only a clock that ran out as a turn passed comes back, with the undo of what passed it.
+// The character is itself again, the combatant (when there is one) has its own numbers back, the clock goes and a
+// wild_shape_ended event says why. A character with no vitals (an NPC) has no form.
 func (s *Service) formClockRan(ctx context.Context, c *combatTx, characterID, reason string) error {
 	now, err := s.vitals.GetVitalsTx(ctx, c.tx, c.session.CampaignID, characterID)
 	if connect.CodeOf(err) == connect.CodeNotFound {

@@ -11051,7 +11051,7 @@ type RestoreCombatantTurnParams struct {
 	ID                    string
 }
 
-// The undo of a mount puts back every column the join of a turn reset (ResetCombatantTurn) and the turn state.
+// The undo of a mount or of a passed turn puts back what a turn's start resets (ResetCombatantTurn, bar the initiative's) and the turn state.
 func (q *Queries) RestoreCombatantTurn(ctx context.Context, arg RestoreCombatantTurnParams) error {
 	_, err := q.db.Exec(ctx, restoreCombatantTurn,
 		arg.CreatureSpent,

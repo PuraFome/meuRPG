@@ -12863,9 +12863,9 @@ export type CombatLogEntry = Message<"meurpg.play.v1.CombatLogEntry"> & {
   round: number;
 
   /**
-   * Who did it, and to whom. The label is the combatant's, "Goblin 2". Empty
-   * when the combatant left the combat meanwhile. The actor is empty too on the
-   * line of an effect whose caster the reader does not see.
+   * Who did it, and to whom. The label is the combatant's, "Goblin 2"; one that
+   * left the combat keeps it on the lines written before. The actor is empty on
+   * the line of an effect whose caster the reader does not see.
    *
    * @generated from field: string actor_id = 5;
    */
@@ -12938,7 +12938,7 @@ export type CombatLogEntry = Message<"meurpg.play.v1.CombatLogEntry"> & {
   /**
    * HIT_POINTS_ADJUSTED: the change, negative for damage. Only the master, and for a player's character its player too;
    * the other players read a character's line without it. For a character corrected in a beast form it is the beast's
-   * hit points, and `key` and `key_name_pt` name the beast (for the same readers).
+   * hit points (unless `temporary_points`), and `key` and `key_name_pt` name the beast (for the same readers).
    *
    * @generated from field: int32 hit_points_delta = 16;
    */
@@ -12946,7 +12946,8 @@ export type CombatLogEntry = Message<"meurpg.play.v1.CombatLogEntry"> & {
 
   /**
    * The target's hit points after the change, for ATTACK entries whose damage is APPLIED (only the master) and
-   * HIT_POINTS_ADJUSTED (the readers of `hit_points_delta`; the beast's in a beast form, 0 when it fell).
+   * HIT_POINTS_ADJUSTED (the readers of `hit_points_delta`; the beast's in a beast form, 0 when it fell, unless
+   * `temporary_points`).
    *
    * @generated from field: optional int32 hit_points_after = 17;
    */

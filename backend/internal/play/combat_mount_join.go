@@ -266,7 +266,7 @@ func releaseMountOf(ctx context.Context, c *combatTx, cs []playdb.Combatant, who
 }
 
 // turnSnap is what the start of a turn resets on a combatant (ResetCombatantTurn) and its turn state, as the undo of a mount that took
-// a part of its rider's turn puts it back.
+// a part of its rider's turn, or of a change that passed the turn (turnWas), puts it back.
 type turnSnap struct {
 	CreatureSpent         json.RawMessage `json:"creature_spent,omitempty"`
 	MovementUsedFt        int32           `json:"movement_used_ft,omitempty"`

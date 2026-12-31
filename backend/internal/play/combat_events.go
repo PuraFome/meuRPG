@@ -342,7 +342,7 @@ type actionEvent struct {
 	Left string `json:"left,omitempty"`
 	// LeftWith are the names of its creatures that left with it, in the order of the fight.
 	LeftWith []string `json:"left_with,omitempty"`
-	// LeftUser and LeftCharacter are whose it was, when a player's character: its earlier lines keep the name.
+	// LeftUser and LeftCharacter: whose it was, if a player's. Who may return is listed by them (combat_left.go); earlier lines read Gone.
 	LeftUser      *string  `json:"left_user,omitempty"`
 	LeftCharacter string   `json:"left_character,omitempty"`
 	Gone          []leaver `json:"gone,omitempty"` // all whose rows that removal took: the first and the creatures with it

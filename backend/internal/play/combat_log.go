@@ -1290,8 +1290,8 @@ func (e *logEntry) visibility(v combatViewer, byID map[string]playdb.Combatant, 
 }
 
 // visibleToTable is what a player may see: nothing with a hidden combatant in it, when it happened or now (the master hiding
-// one again takes its lines back), nor about one that left the combat, as it would be anonymous. An effect's line is not judged
-// by its caster: who does not see it reads no actor (unnamingCaster).
+// one again takes its lines back). One that left the combat is judged as it was when it left (withLeft). An effect's line is
+// not judged by its caster: who does not see it reads no actor (unnamingCaster).
 func (e *logEntry) visibleToTable(v combatViewer, byID map[string]playdb.Combatant, actor, target playdb.Combatant) bool {
 	visible := !e.masterOnly && !e.ev.Secret && (!actor.Hidden || e.casterLine()) && !target.Hidden && !byID[e.ev.Aimed].Hidden && e.combatantsKnown(byID)
 	if e.kind == playv1.CombatLogKind_COMBAT_LOG_KIND_REACTION && (e.ev.AttackerHidden || byID[e.ev.Target].Hidden) && !v.owns(actor) {
