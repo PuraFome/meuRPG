@@ -290,12 +290,13 @@ func ninjaFight(t *testing.T) (*armed, *playv1.Encounter) {
 	a := newArmedWith(t, func(a *armed) {
 		a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:fighter", "race:human", 5, abilities(16, 13, 14, 10, 8), []string{battleaxe}, nil)
 		a.pens = pactWarlock(t, a)
+		a.bri = a.bia.caster(t, a.campaignID, "Brisa", "class:cleric", "race:human", 3, abilities(10, 16, 14, 16, 8), []string{maceKey}, []string{sacredFlame}, nil, []string{cureWounds})
 	})
 	npc := a.master.fullNPC(t, a.campaignID, "Ninja", "race:human", "class:monk", 7, abilities(10, 16, 14, 10, 14), []string{rapier})
 	e := a.start(t, plan{
 		npcs: []*playv1.Participant{{CharacterId: npc.GetId()}}, npcRolls: []int{3},
-		players: map[string]int32{"Toren": 18, "Reator": 10}, reveal: []string{"Ninja"},
-		at: map[string][2]int32{"Toren": {3, 3}, "Ninja": {4, 3}, "Reator": {4, 4}},
+		players: map[string]int32{"Toren": 18, "Reator": 10, "Brisa": 1}, reveal: []string{"Ninja"},
+		at: map[string][2]int32{"Toren": {3, 3}, "Ninja": {4, 3}, "Reator": {4, 4}, "Brisa": {8, 8}},
 	})
 	return a, a.passTo(t, e, "Ninja")
 }
@@ -402,20 +403,10 @@ func TestTheEndOfTheWarlocksTurnDropsTheFireStillToRoll(t *testing.T) {
 func TestATypedRebukeCountsOnceInTheHighlights(t *testing.T) {
 	t.Parallel()
 	a, e := owedFire(t, 1)
-	damage := func() string {
-		t.Helper()
-		for _, line := range categories(a.mustHighlights(t, a.master, e)) {
-			if strings.HasPrefix(line, "MOST_DAMAGE ") {
-				return line
-			}
-		}
-		return ""
-	}
-	if got := damage(); got != "" {
-		t.Errorf("before the roll: %q, want no damage dealt", got)
-	}
 	a.typeFire(t, a.ana, e, 3)
-	if got, want := damage(), "MOST_DAMAGE 3: Reator"; got != want {
-		t.Errorf("after the roll: %q, want %q", got, want)
+	a.endEncounter(t, e) // the highlights are of an ended combat
+	lines := categories(a.mustHighlights(t, a.master, e))
+	if want := "MOST_DAMAGE 3: Reator"; !slices.Contains(lines, want) {
+		t.Errorf("categories = %q, want %q in them", lines, want)
 	}
 }
