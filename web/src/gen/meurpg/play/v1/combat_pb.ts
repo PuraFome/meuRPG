@@ -3944,7 +3944,9 @@ export type InitiativeCorrection = Message<"meurpg.play.v1.InitiativeCorrection"
   reason: InitiativeCorrection_Reason;
 
   /**
-   * It already acted in the round now running.
+   * It already acted in the round now running. Never said of a combatant that is no player's
+   * character and came after the fight began: it may have acted, and `first_next_round` says when
+   * its next turn is.
    *
    * @generated from field: bool acted = 3;
    */

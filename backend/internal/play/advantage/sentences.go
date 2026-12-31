@@ -99,9 +99,9 @@ func HidesSunlight(src combat.Source) bool { return IsSunlight(src) }
 
 // HidesFromPlayers is the hide of whoever is not the master: the sun's sources and the one that rests on the target's
 // creature type and on a ward against the other creature's (RN-10: a player learns nothing of an enemy's type), the
-// fear of a source they do not see, and the master's mark, which a player reads as "Outra fonte". No player reaches the
-// mark's source today (the marked attacker is an NPC, whose attacks no player is offered or reads the sources of): its
-// term is a guard.
+// fear of a source they do not see, and the master's mark.
+// The mark's term is a guard: a marked attacker is an NPC, and no player is offered its attacks
+// or reads their sources.
 func HidesFromPlayers(src combat.Source) bool {
 	return IsSunlight(src) || src.Fear.Unread || src.Kind == combat.SourceTargetCreatureType || src.Kind == combat.SourceTargetWard || src.Kind == combat.SourceHiddenByMaster
 }

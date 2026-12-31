@@ -4288,7 +4288,9 @@ message InitiativeCorrection {
   // The round the new total is first worth in, 0 when it is worth at once.
   int32 from_round = 1;
   Reason reason = 2;
-  // It already acted in the round now running.
+  // It already acted in the round now running. Never said of a combatant that is no player's
+  // character and came after the fight began: it may have acted, and `first_next_round` says when
+  // its next turn is.
   bool acted = 3;
   // The neighbours in the order where it goes, empty at an end of the order.
   string after_id = 4;

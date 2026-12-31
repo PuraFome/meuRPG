@@ -110,6 +110,17 @@ A character that comes into a running fight rolls its own initiative on its play
 - A write the combat has moved past is refused in an alert; the number stays and the line is asked again. Once corrected, the focus goes to the row.
 - **The player** reads one neutral notice in the turn card until their next turn under the new total; an NPC's numbers reach no player.
 
+### A player's character leaves a running fight
+
+- **The question** opens in the row, from "Mais", "Remover do combate" (`app-lose-question` with more lines): who leaves with its creatures, what goes along, who has the turn then when it was theirs, and the way back. While a damage names one of them, "Remover" is off and the text says which. The focus opens on "Voltar". An NPC keeps the bare question.
+- **The player's card** is the turn card with "Toren saiu do combate", the turn in the small line and the order under it, until the character is back or the fight ends.
+- **"Quem recebe"** lists whoever left, ticked.
+
+### The attack of a creature the master hid
+
+- **The mode:** with the mark alone keeping the attacker unseen and nothing else on the roll, "Vantagem" is suggested, with the one reason "Toren não vê o Goblin 2, que você escondeu". Where the attack's sheet has "Como rolar o d20", the mode as if the creature were seen is one tap, with no "Motivo"; any other change asks for it.
+- **The reminder** (`hidden-reminder`), under the result of a hit or a miss and outside it: "Quem ataca revela onde está. O Goblin 2 continua escondido dos jogadores.", with "Revelar Goblin 2" and "Manter escondido", two outlined buttons of the same size. It holds nothing and takes no focus. "Manter escondido" lasts for the rest of that turn. When it goes with the focus inside, the focus goes to the result's head.
+
 ### The initiative setup
 
 The setup (status `SETUP`) is the bar, the "Ordem de iniciativa" list and, beside or under it, "Quem está surpreso?", "Tudo pronto" and the starting positions. Its parts answer to the width they are given, not to the screen's: from 1600 px the page puts the conversation column (380 to 420 px) beside the board, so the board is about 740 px at every width above, while on a laptop it is up to 1200 px. Container queries do the work (`.setup-wrap`, the list, the bar), never the viewport.
@@ -273,7 +284,7 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   A spell with several attack rolls (Raio Ardente's rays, or one for each target) takes its typed d20s in one step (`app-ray-roll`), one row for each ray in the order of the targets and of each target's rays, and "Confirmar os 3 raios".
   Where the player chooses the dice, "Conjurar e rolar no app" and "Digitar o resultado" come first and typing opens the rows.
   A ray moved to another target empties its own field and a new mode empties them all; a refusal keeps what was typed.
-  With targets whose modes differ and none picked the button waits with "Com dados físicos, escolha um alvo por vez."; a pick is judged against every target's suggested mode (a reason if one differs; for a player, "Só o mestre dá Vantagem aqui." if it is better than one). A pick that is what every target suggests is sent as no mode, and asks no reason. The second target of a Twinned Spell has its own ray.
+  With targets whose modes differ and none picked the button waits with "Com dados físicos, escolha um alvo por vez."; a pick is judged against every target's suggested mode (a reason if one differs, but for the master's pick of the mode without the mark of every target that differs; for a player, "Só o mestre dá Vantagem aqui." if it is better than one). A pick that is what every target suggests is sent as no mode, and asks no reason. The second target of a Twinned Spell has its own ray.
   The rows stay while the mode waits for its reason ("Escreva o motivo antes de confirmar."), and take the focus only after "Digitar o resultado" or a refusal.
   A ray may take another number of d20 than asked (Zombaria Viciosa counts for the first attack roll alone): the server's refusal names it, spends nothing, and the named ray and those after it get that many fields, with "Os raios 2 e 3 levam só um d20 cada: digite de novo." (or "levam dois d20 cada: digite os dois de cada um.") and no reason. The sentence and the fields stay while the mode, the slot, the targets and the rays do, through an update of the combat.
   Under the steppers, "3 de 3 raios distribuídos."; while one has no target, the count is above the app's button.

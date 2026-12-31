@@ -10696,7 +10696,9 @@ type InitiativeCorrection struct {
 	// The round the new total is first worth in, 0 when it is worth at once.
 	FromRound int32                       `protobuf:"varint,1,opt,name=from_round,json=fromRound,proto3" json:"from_round,omitempty"`
 	Reason    InitiativeCorrection_Reason `protobuf:"varint,2,opt,name=reason,proto3,enum=meurpg.play.v1.InitiativeCorrection_Reason" json:"reason,omitempty"`
-	// It already acted in the round now running.
+	// It already acted in the round now running. Never said of a combatant that is no player's
+	// character and came after the fight began: it may have acted, and `first_next_round` says when
+	// its next turn is.
 	Acted bool `protobuf:"varint,3,opt,name=acted,proto3" json:"acted,omitempty"`
 	// The neighbours in the order where it goes, empty at an end of the order.
 	AfterId  string `protobuf:"bytes,4,opt,name=after_id,json=afterId,proto3" json:"after_id,omitempty"`

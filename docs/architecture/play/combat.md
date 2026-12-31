@@ -246,7 +246,8 @@ The server stores each position (`order_index`) and rebuilds the order on every 
 A player rolls their own initiative once; the master can correct any value.
 In a running fight the master changes a total with `CorrectInitiative` (`combat_initiative_fix.go`), 1 to 99.
 It is worth at once when the combatant keeps its place before or after the group on turn.
-It waits when the turn is between the old and the new place, when it is that combatant's turn, or when the new total is the one on turn: it is then kept in `combatants.initiative_next`: the order stays, and `startTurn` puts it in as the round changes, before the first group of the new round is chosen.
+It waits when the turn is between the old and the new place, when it is that combatant's turn, or when the old or the new total is the one on turn.
+It is then kept in `combatants.initiative_next`: the order stays, and `startTurn` puts it in as the round changes, before the first group of the new round is chosen.
 While a total waits, `Encounter.next_round_ids` carries the next round's order with the waiting totals the reader may read in force (the master all, a player their own, the table screen none), and the page takes who comes next from it: it works out no order of its own.
 The creatures of one summon move together. A commanded creature, a mount that carries a rider and a defeated combatant take no correction of their own.
 A dry run answers what the call would do (`InitiativeCorrection`); the write sends that answer back as `expected` and is `aborted` when it no longer holds.
