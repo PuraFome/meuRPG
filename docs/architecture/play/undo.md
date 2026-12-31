@@ -240,7 +240,9 @@ A readied action the end lost, whatever lost it, is in `turn.readied` and waits 
 
 An end that changed the round put the waiting initiative totals in force (`saveNextRound`), and the start of a turn ends the notice of its creature's correction: `turn.order` keeps the initiative columns, as they were, of each combatant whose own changed (`orderWas`), and the undo writes them back, so the order, each total, each correction that waited and each notice are what they were, and passing the turn again brings the correction into force again.
 An end that changed none of them keeps no `turn.order`.
-The server's clock (RN-31) ends no turn: only a saving throw holds a turn that ended, and the clock passes none.
+The server's clock (RN-31) can end a turn: a saving throw holds the turn that ended, and a readied action fired meanwhile, or the feature's window its move opens, holds it after the save, so the pass of that window, by its player or by the clock, is what passes the turn.
+That pass keeps the mark, and its undo gives back the turn, the order and the question.
+A Hellish Rebuke never holds a turn that ended: the damage of an area names no attacker (`rebukeOwed`), and no other damage is applied while a window is open (`reactionGate`).
 
 What the end and the next start wrote outside the combatants goes back too:
 
