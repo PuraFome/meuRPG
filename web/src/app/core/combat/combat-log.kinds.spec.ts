@@ -46,7 +46,7 @@ describe('undoLabel', () => {
     );
   });
 
-  it('adds the damage once rolled, "errou" for a miss, and nothing while the damage waits', () => {
+  it('adds "errou" for a miss and nothing for a damage, whose steps have their own words', () => {
     const hit = { kind: CombatLogKind.ATTACK, actorLabel: 'Goblin', targetLabel: 'Toren' };
     expect(
       label({
@@ -54,7 +54,7 @@ describe('undoLabel', () => {
         outcome: AttackOutcome.HIT,
         damage: { status: PendingDamageStatus.APPLIED, amount: 5 } as never,
       }),
-    ).toMatchInlineSnapshot(`"o ataque do Goblin ao Toren (5 de dano)"`);
+    ).toMatchInlineSnapshot(`"o ataque do Goblin ao Toren"`);
     expect(
       label({
         ...hit,

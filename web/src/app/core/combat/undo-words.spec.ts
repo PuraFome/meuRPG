@@ -1,0 +1,320 @@
+import { create } from '@bufbuild/protobuf';
+
+import {
+  AttackOutcome,
+  CombatLogDamageSchema,
+  CombatLogEffectSchema,
+  CombatLogEntrySchema,
+  CombatLogKind,
+  CombatLogResourceSchema,
+  CombatLogSpellSchema,
+  CombatLogSpellTargetSchema,
+  PendingDamageStatus,
+  SaveResult,
+  TrapFiringSchema,
+  UndoStepKind,
+  UndoStepSchema,
+} from '../../../gen/meurpg/play/v1/combat_pb';
+import { undoWords, type UndoWho } from './undo-words';
+
+const who = new Map<string, UndoWho>([
+  ['t', { name: 'Toren', player: true }],
+  ['b', { name: 'Brisa', player: true }],
+  ['p', { name: 'Pensantus', player: true }],
+  ['g1', { name: 'Goblin 1', player: false }],
+  ['a', { name: 'Aranha', player: false }],
+]);
+
+type Step = Parameters<typeof create<typeof UndoStepSchema>>[1];
+type Entry = Parameters<typeof create<typeof CombatLogEntrySchema>>[1];
+
+const words = (step: Step | null, entry: Entry | null, turnIds: string[] = []) =>
+  undoWords(
+    step ? create(UndoStepSchema, step) : undefined,
+    entry ? create(CombatLogEntrySchema, entry) : null,
+    who,
+    turnIds,
+  );
+
+const attack = (actorId: string, actorLabel: string, more: Entry = {}): Entry => ({
+  kind: CombatLogKind.ATTACK,
+  actorId,
+  actorLabel,
+  targetId: 't',
+  targetLabel: 'Toren',
+  outcome: AttackOutcome.HIT,
+  ...more,
+});
+const spell = (targets: Entry['spell'] = {}): Entry => ({
+  kind: CombatLogKind.SPELL_CAST,
+  actorId: 'p',
+  actorLabel: 'Pensantus',
+  keyNamePt: 'Bola de Fogo',
+  spell: create(CombatLogSpellSchema, targets),
+});
+const damaged = (over: { outcome?: AttackOutcome; save?: SaveResult } = {}) => ({
+  targets: [
+    create(CombatLogSpellTargetSchema, {
+      targetId: 't',
+      damage: create(CombatLogDamageSchema, { status: PendingDamageStatus.ROLLED }),
+      ...over,
+    }),
+  ],
+});
+const step = (kind: UndoStepKind, more: Step = {}): Step => ({
+  kind,
+  actorCombatantId: 'g1',
+  targetCombatantId: 't',
+  amount: 5,
+  ...more,
+});
+
+describe('undoWords: the attack', () => {
+  it('names a miss and leaves no second line', () => {
+    expect(words(null, attack('g1', 'Goblin 1', { outcome: AttackOutcome.MISS }))).toEqual({
+      what: 'o ataque do Goblin 1 ao Toren (errou)',
+      stays: '',
+    });
+  });
+
+  it('says nothing of a hit stays, whatever the damage', () => {
+    for (const outcome of [AttackOutcome.HIT, AttackOutcome.CRITICAL_HIT]) {
+      const damage = create(CombatLogDamageSchema, {
+        status: PendingDamageStatus.APPLIED,
+        amount: 5,
+      });
+      expect(words(null, attack('g1', 'Goblin 1', { outcome, damage }))).toEqual({
+        what: 'o ataque do Goblin 1 ao Toren',
+        stays: 'Não fica nada deste ataque.',
+      });
+    }
+  });
+});
+
+describe('undoWords: the damage steps', () => {
+  const entry = attack('g1', 'Goblin 1');
+  const both = 'Ficam o ataque do Goblin 1 e o dano rolado.';
+
+  it('names the damage the master applied', () => {
+    expect(words(step(UndoStepKind.DAMAGE_APPLIED), entry)).toEqual({
+      what: 'o dano de 5 aplicado em Toren',
+      stays: both,
+    });
+  });
+
+  it('names a roll that waits for the master', () => {
+    expect(words(step(UndoStepKind.DAMAGE_ROLLED), entry)).toEqual({
+      what: 'a rolagem do dano de 5 em Toren',
+      stays: 'Fica o ataque do Goblin 1, que acertou.',
+    });
+  });
+
+  it('names a roll that landed at once, on a creature with its article', () => {
+    expect(
+      words(
+        step(UndoStepKind.DAMAGE_ROLLED, {
+          actorCombatantId: 't',
+          targetCombatantId: 'g1',
+          amount: 13,
+          appliedAtOnce: true,
+        }),
+        attack('t', 'Toren', { targetId: 'g1', targetLabel: 'Goblin 1' }),
+      ),
+    ).toEqual({ what: 'o dano de 13 no Goblin 1', stays: 'Fica o ataque do Toren, que acertou.' });
+    expect(
+      words(
+        step(UndoStepKind.DAMAGE_ROLLED, { targetCombatantId: 'a', appliedAtOnce: true }),
+        entry,
+      ).what,
+    ).toBe('o dano de 5 na Aranha');
+  });
+
+  it('names "Não aplicar"', () => {
+    expect(words(step(UndoStepKind.DAMAGE_DISCARDED), entry)).toEqual({
+      what: 'o descarte do dano de 5 em Toren',
+      stays: both,
+    });
+  });
+});
+
+describe('undoWords: a spell, a trap, an area, a reaction', () => {
+  it('keeps the magic in the second line', () => {
+    expect(words(step(UndoStepKind.DAMAGE_APPLIED), spell(damaged())).stays).toBe(
+      'Ficam a magia do Pensantus e o dano rolado.',
+    );
+    expect(
+      words(step(UndoStepKind.DAMAGE_ROLLED), spell(damaged({ outcome: AttackOutcome.HIT }))).stays,
+    ).toBe('Fica a magia do Pensantus, que acertou.');
+    expect(
+      words(step(UndoStepKind.DAMAGE_ROLLED), spell(damaged({ save: SaveResult.FAILED }))).stays,
+    ).toBe('Fica a magia do Pensantus.');
+  });
+
+  it('names one roll for several by the spell, with the saves it asked', () => {
+    const one = step(UndoStepKind.DAMAGE_ROLLED, { targetCombatantId: '', amount: 28 });
+    expect(words(one, spell(damaged({ save: SaveResult.FAILED })))).toEqual({
+      what: 'a rolagem do dano de 28 da Bola de Fogo',
+      stays: 'Fica a magia do Pensantus, com os testes de resistência.',
+    });
+    expect(words(one, spell(damaged())).stays).toBe('Fica a magia do Pensantus.');
+  });
+
+  it('names a heal', () => {
+    expect(
+      words(step(UndoStepKind.DAMAGE_ROLLED, { heal: true, amount: 8 }), spell(damaged())),
+    ).toEqual({ what: 'a cura de 8 em Toren', stays: 'Fica a magia do Pensantus.' });
+  });
+
+  it('names the whole cast, and says when nothing of it stays', () => {
+    expect(words(null, spell(damaged()))).toEqual({
+      what: 'a magia Bola de Fogo do Pensantus',
+      stays: 'Não fica nada desta magia.',
+    });
+    expect(words(null, spell()).stays).toBe('');
+  });
+
+  it('keeps the trap, the area and the reaction', () => {
+    const trap: Entry = {
+      kind: CombatLogKind.TRAP_TRIGGERED,
+      trap: create(TrapFiringSchema, { name: 'Fosso' }),
+    };
+    const area: Entry = {
+      kind: CombatLogKind.EFFECT,
+      effect: create(CombatLogEffectSchema, { sourceNamePt: 'Nuvem de Adagas' }),
+    };
+    const rebuke: Entry = { kind: CombatLogKind.REACTION, actorId: 'g1', actorLabel: 'Goblin 1' };
+    expect(words(step(UndoStepKind.DAMAGE_APPLIED), trap).stays).toBe(
+      'Fica a armadilha disparada.',
+    );
+    expect(words(step(UndoStepKind.DAMAGE_APPLIED), area).stays).toBe('Fica a área.');
+    expect(words(step(UndoStepKind.DAMAGE_ROLLED), rebuke).stays).toBe('Fica a reação do Goblin 1.');
+    expect(
+      words(step(UndoStepKind.DAMAGE_ROLLED, { targetCombatantId: '', amount: 9 }), area).what,
+    ).toBe('a rolagem do dano de 9 da Nuvem de Adagas');
+  });
+
+  it('names the answer about Legendary Resistance', () => {
+    expect(words(step(UndoStepKind.LEGENDARY_SAVE_ANSWERED), spell(damaged()))).toEqual({
+      what: 'a resposta sobre a Resistência Lendária',
+      stays: 'Fica a magia do Pensantus, e a pergunta volta.',
+    });
+  });
+});
+
+describe('undoWords: the answers and the other steps', () => {
+  const entry = attack('g1', 'Goblin 1');
+
+  it('names a question let pass', () => {
+    expect(words(step(UndoStepKind.REACTION_DECLINED, { actorCombatantId: 'b' }), entry)).toEqual({
+      what: 'o "Deixar passar" de Brisa',
+      stays: 'A pergunta volta para Brisa.',
+    });
+    expect(words(step(UndoStepKind.REACTION_DECLINED), entry)).toEqual({
+      what: 'o "Deixar passar" do Goblin 1',
+      stays: 'A pergunta volta para o Goblin 1.',
+    });
+  });
+
+  it('names an opportunity offer turned down', () => {
+    expect(
+      words(step(UndoStepKind.OPPORTUNITY_DECLINED, { actorCombatantId: 't' }), entry),
+    ).toEqual({
+      what: 'a resposta de Toren ao ataque de oportunidade',
+      stays: 'A oferta volta para Toren.',
+    });
+  });
+
+  it('names a move and a concentration that ended', () => {
+    expect(words(step(UndoStepKind.MOVE, { actorCombatantId: 't' }), entry)).toEqual({
+      what: 'o movimento do Toren',
+      stays: '',
+    });
+    expect(
+      words(
+        step(UndoStepKind.CONCENTRATION_ENDED, {
+          actorCombatantId: 'b',
+          targetCombatantId: '',
+        }),
+        entry,
+      ),
+    ).toEqual({ what: 'o fim da concentração da Brisa', stays: '' });
+  });
+
+  it('keeps the words of a change of conditions', () => {
+    expect(
+      words(null, { kind: CombatLogKind.CONDITIONS_CHANGED, targetLabel: 'Brisa' }).what,
+    ).toBe('a mudança de condições da Brisa');
+  });
+
+  it('names the use of a class resource by its feature', () => {
+    for (const [key, name] of [
+      ['feature:lay-on-hands', 'Cura pelas Mãos'],
+      ['feature:bardic-inspiration', 'Inspiração de Bardo'],
+      ['feature:flexible-casting-creating-spell-slots', 'Conjuração Flexível'],
+      ['feature:flexible-casting-converting-spell-slot', 'Conjuração Flexível'],
+    ]) {
+      const used: Entry = {
+        kind: CombatLogKind.RESOURCE,
+        resource: create(CombatLogResourceSchema, { key }),
+      };
+      expect(words(step(UndoStepKind.RESOURCE_USED, { actorCombatantId: 't' }), used)).toEqual({
+        what: `o uso de ${name} do Toren`,
+        stays: '',
+      });
+    }
+  });
+
+  it('reads "a última ação" for another step, a kind it does not know and no entry', () => {
+    const last = { what: 'a última ação', stays: '' };
+    expect(words(step(UndoStepKind.OTHER), entry)).toEqual(last);
+    expect(words(step(99 as UndoStepKind), entry)).toEqual(last);
+    expect(words(step(UndoStepKind.UNSPECIFIED), entry)).toEqual(last);
+    expect(words(null, null)).toEqual(last);
+  });
+});
+
+describe('undoWords: the end of a turn', () => {
+  const end = (actorCombatantId: string) => step(UndoStepKind.TURN_ENDED, { actorCombatantId });
+  const part = (actorCombatantId: string) =>
+    step(UndoStepKind.TURN_PART_ENDED, { actorCombatantId });
+
+  it('names whose turn comes back and says what stays spent', () => {
+    expect(words(end('b'), null)).toEqual({
+      what: 'o fim do turno da Brisa',
+      stays: 'A vez volta para Brisa. O que Brisa já gastou continua gasto.',
+    });
+    expect(words(end('g1'), null)).toEqual({
+      what: 'o fim do turno do Goblin 1',
+      stays: 'A vez volta para o Goblin 1. O que o Goblin 1 já gastou continua gasto.',
+    });
+  });
+
+  it('names the part of a joint turn, with no turn coming back', () => {
+    expect(words(part('b'), null, ['b', 't'])).toEqual({
+      what: 'o fim da parte da Brisa',
+      stays: 'O que Brisa já gastou continua gasto.',
+    });
+    // The group on turn is another one: the page cannot tell, and keeps the word the server sent.
+    expect(words(part('b'), null, ['g1']).what).toBe('o fim da parte da Brisa');
+  });
+
+  it('calls a part of a group of one a turn', () => {
+    expect(words(part('b'), null, ['b'])).toEqual({
+      what: 'o fim do turno da Brisa',
+      stays: 'A vez volta para Brisa. O que Brisa já gastou continua gasto.',
+    });
+  });
+});
+
+describe('undoWords: a creature that is no longer listed', () => {
+  it('takes the label of the entry with the same id, else "alguém"', () => {
+    const gone = step(UndoStepKind.DAMAGE_APPLIED, { targetCombatantId: 'x' });
+    expect(
+      words(gone, attack('g1', 'Goblin 1', { targetId: 'x', targetLabel: 'Ogro' })).what,
+    ).toBe('o dano de 5 aplicado no Ogro');
+    expect(words(gone, attack('g1', 'Goblin 1')).what).toBe('o dano de 5 aplicado em alguém');
+    expect(words(step(UndoStepKind.MOVE, { actorCombatantId: 'x' }), null).what).toBe(
+      'o movimento de alguém',
+    );
+  });
+});

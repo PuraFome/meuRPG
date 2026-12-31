@@ -462,7 +462,8 @@ test('o goblin do mestre ataca: ele vê a CA, aplica o dano (os PV do jogador mu
     // Undo takes back the last action only, named in the question; the damage discarded comes back to be decided.
     await openCombatPanel(m, 'Registro');
     await m.getByRole('button', { name: 'Desfazer última ação' }).first().click();
-    await expect(m.getByText(/Desfazer o ataque do Capitão Goblin ao Pensantus/).or(m.getByText(/Desfazer o ataque do Capitão Goblin à Pensantus/))).toBeVisible();
+    await expect(m.getByText(/Desfazer o descarte do dano de \d+ em Pensantus\?/)).toBeVisible();
+    await expect(m.getByText('Ficam o ataque do Capitão Goblin e o dano rolado.')).toBeVisible();
     await expect(m.getByRole('button', { name: 'Voltar' }).last()).toBeFocused();
     await m.getByRole('button', { name: 'Desfazer', exact: true }).click();
     await expect(m.getByRole('alertdialog', { name: 'Desfazer a última ação' })).toHaveCount(0);

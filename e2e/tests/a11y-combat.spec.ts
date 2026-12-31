@@ -393,7 +393,8 @@ async function scanActionScreens(browser: Browser, colorScheme: 'light' | 'dark'
     const lineHeight = await logTitle.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
     expect((await logTitle.boundingBox())?.height ?? Infinity).toBeLessThanOrEqual(lineHeight + 1);
     await m.getByRole('button', { name: 'Desfazer última ação' }).click();
-    await expect(m.getByText(/Desfazer o ataque do Capitão Goblin/)).toBeVisible();
+    await expect(m.getByText(/Desfazer o dano de \d+ aplicado em /)).toBeVisible();
+    await expect(m.getByText('Ficam o ataque do Capitão Goblin e o dano rolado.')).toBeVisible();
     await expectScreenPasses(m, `Desfazer a última ação ${where}`);
     await m.getByRole('button', { name: 'Voltar' }).click();
     await openOrderRow(m, 'Goblin 1');

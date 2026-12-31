@@ -593,7 +593,7 @@ describe('the undo label', () => {
       undoable: true,
       damage: { status: PendingDamageStatus.APPLIED, amount: 5 },
     });
-    expect(undoLabel(e)).toBe('o ataque do Capitão Goblin ao Toren (5 de dano)');
+    expect(undoLabel(e)).toBe('o ataque do Capitão Goblin ao Toren');
     expect(
       undoLabel(
         attack({ actorLabel: 'Goblin 3', targetLabel: 'Brisa', outcome: AttackOutcome.MISS }),
