@@ -934,9 +934,10 @@ type CombatServiceClient interface {
 	// it stands on the ground, its grapples end and its open questions close, an Inspiration spent on one returning.
 	// An effect on it under a concentration whose caster fell or keeps no effects ends. What it put on the others stays on
 	// them with its time, held by its concentration too while that goes on; what lasts until a turn of its own ends, and
-	// its areas end and let go of whoever they hold. Its earlier lines of the log keep its name.
+	// its areas end and let go of whoever they hold.
 	// It comes back with AddCombatants. In an ACTIVE combat every removal writes a line of the log
-	// (COMBAT_LOG_KIND_COMBATANT_LEFT), and cannot be undone, nor can what came before it.
+	// (COMBAT_LOG_KIND_COMBATANT_LEFT), and cannot be undone, nor can what came before it. The lines written before read
+	// the same to each reader: whoever left keeps the name, and a creature hidden then stays unnamed to the players.
 	//
 	// Errors:
 	//   - `not_found`: the combatant is not in this combat.
@@ -3603,9 +3604,10 @@ type CombatServiceHandler interface {
 	// it stands on the ground, its grapples end and its open questions close, an Inspiration spent on one returning.
 	// An effect on it under a concentration whose caster fell or keeps no effects ends. What it put on the others stays on
 	// them with its time, held by its concentration too while that goes on; what lasts until a turn of its own ends, and
-	// its areas end and let go of whoever they hold. Its earlier lines of the log keep its name.
+	// its areas end and let go of whoever they hold.
 	// It comes back with AddCombatants. In an ACTIVE combat every removal writes a line of the log
-	// (COMBAT_LOG_KIND_COMBATANT_LEFT), and cannot be undone, nor can what came before it.
+	// (COMBAT_LOG_KIND_COMBATANT_LEFT), and cannot be undone, nor can what came before it. The lines written before read
+	// the same to each reader: whoever left keeps the name, and a creature hidden then stays unnamed to the players.
 	//
 	// Errors:
 	//   - `not_found`: the combatant is not in this combat.

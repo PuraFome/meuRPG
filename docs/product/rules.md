@@ -845,7 +845,7 @@ It takes what it would have at the fight's end: its effects with the time they h
 What it put on the others stays on them with the time it has left, a count that ran on its turn runs then on the affected one's, and a concentration that goes on keeps the effects it held (a Hunter's Mark goes with who made it); what lasts until a turn of its own ends, even under that concentration, and so does what a concentration that does not go on held. Its areas end and let go of whoever they hold.
 Its creatures, its own mount among them, leave with it; another mount stays, whoever rode it stands on the ground, its grapples end and its open questions close, returning an Inspiration spent on one.
 A damage still to settle that names it, or one of those creatures, is settled first. It may come back as a late entry. The removal cannot be undone.
-The log says "<nome> saiu do combate.": to everybody for a player's character or a creature the players see, to the master alone for one he keeps hidden. The earlier lines of a player's character keep its name.
+The log says "<nome> saiu do combate.": to everybody for a player's character or a creature the players see, to the master alone for one he keeps hidden. Whoever it is, an NPC, a monster or a creature that left with a character too, the lines written before read the same to each reader as before the removal: the name stays, and a creature that was hidden when it left stays unnamed to the players. The combat highlights and the session summary count them as if they had not left.
 
 Everyone who sees a combatant reads that it is concentrating.
 The master and the combatant's own player read the name of the spell.
