@@ -1185,8 +1185,10 @@ service CombatService {
   // the turn; one that has no undo of its own leaves nothing to undo, also when it
   // passes the turn.
   // A cover marked, a creature hidden or shown by the master and a correction
-  // of a character's vitals do not close it: the undo passes over them. The undo of a
-  // move gives back the cover of the square it goes back to.
+  // of a character's vitals (AdjustCharacterVitals) that passes no turn do not
+  // close it: the undo passes over them. A correction of the vitals that passes the
+  // turn closes it, as any change with no undo of its own. The undo of a move gives
+  // back the cover of the square it goes back to.
   //
   // An undo writes back the hit points, temporary hit points, Wild Shape pool and defeat the
   // action changed only if each of them still holds what the action left. If something
