@@ -47,6 +47,7 @@ export interface AttackSheetRequest {
   readonly diceMode: DiceMode;
   readonly preference: DicePreference;
   readonly state: CombatState;
+  readonly log?: AttackSheetData['log'];
   readonly master: boolean;
   readonly asReaction: boolean;
   readonly useExtraAction: boolean;
@@ -227,6 +228,7 @@ export function attackSheetData(req: AttackSheetRequest): AttackSheetData | null
     diceMode: req.diceMode,
     preference: req.preference,
     state: req.state,
+    log: req.log,
     asReaction: req.asReaction,
     ...givenUpOf(req.attacker),
     ...orderOf(req),

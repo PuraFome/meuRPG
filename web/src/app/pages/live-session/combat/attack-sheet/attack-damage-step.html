@@ -12,7 +12,11 @@
       }
     } @else if (!damage().awaited()) {
       <p class="dmg__what">
-        {{ damage().showCritical() ? damage().intro() : (state().pending()?.critical ? 'Acerto crítico: o dano segue a regra da mesa.' : 'Acertou: role o dano.') }}
+        @if (state().redone()) {
+          <b>O mestre desfez o dano.</b> Role de novo.
+        } @else {
+  {{ damage().showCritical() ? damage().intro() : (state().pending()?.critical ? 'Acerto crítico: o dano segue a regra da mesa.' : 'Acertou: role o dano.') }}
+        }
       </p>
     }
     @if (damage().awaited(); as a) {

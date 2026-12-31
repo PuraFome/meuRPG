@@ -13,6 +13,7 @@ import type {
   PowerAttackOption,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import type { CombatState } from '../../../../core/combat/combat-state';
+import type { UndoneLog } from '../../../../core/combat/undone-watch';
 import type { OrderSpend } from '../../../../core/combat/commanded-words';
 
 /** What an open sheet follows of the options: the targets and distances of its attack, and the counts before it. */
@@ -48,6 +49,8 @@ export interface AttackSheetData {
   readonly preference: DicePreference;
   /** Where each answer's combat goes (the page's copy of the combat). */
   readonly state: CombatState;
+  /** The page's combat log, where a player's sheet reads that its roll was undone. */
+  readonly log?: UndoneLog;
   /** An opportunity attack: a melee attack off turn that spends the reaction
    * instead of the action (`RollAttack.as_reaction`). */
   readonly asReaction?: boolean;

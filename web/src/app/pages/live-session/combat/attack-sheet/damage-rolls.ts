@@ -57,7 +57,7 @@ export class DamageRolls implements DamageActions {
           data.encounterId,
           p.id,
           die,
-          this.keys.keyFor({ die, choice, second }),
+          this.keys.keyFor({ die, choice, second, redone: this.s.redone() || undefined }),
           choice,
           // Named only when a creature was picked: without one the request is the one it always was.
           ...(second ? ([second] as const) : []),

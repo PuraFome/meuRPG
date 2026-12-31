@@ -43,6 +43,7 @@ export function attackNow(
     diceMode: ctx.diceMode(),
     preference: ctx.preference(),
     state: ctx.state(),
+    log: ctx.log,
     master: ctx.isMaster(),
     asReaction: req.asReaction ?? false,
     useExtraAction: req.useExtraAction ?? false,

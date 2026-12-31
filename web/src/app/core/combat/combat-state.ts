@@ -11,6 +11,7 @@ import { MovedAway } from './moved-away';
 import { ownerOf } from './creature-names';
 import { type Removal, type SpellSave } from './group-take-out';
 import { turnMembers } from './joint-turn';
+import { TurnLeft } from './turn-left';
 import { QuestionQueue } from './question-queue';
 import { isTheatre } from './theatre';
 import { turnHolder } from './turn-stand';
@@ -169,6 +170,9 @@ export class CombatState {
     return this.movedAway.text(this.encounter(), combatantId);
   }
 
+  /** The master put the turn back to who was before the player ("O mestre devolveu a vez"). */
+  readonly turnLeft = new TurnLeft();
+
   /** `null` while the session has had no combat. */
   readonly encounter = signal<Encounter | null>(null);
   /** Whether `encounter` is something the server said: `false` while no read was answered and after a read that failed, when
@@ -249,6 +253,7 @@ export class CombatState {
     this.known.set(true);
     this.encounter.set(next);
     this.movedAway.follow(next);
+    this.turnLeft.follow(next);
   }
 
   private noteLeftFight(next: Encounter | null): void {
@@ -286,6 +291,7 @@ export class CombatState {
     this.known.set(true);
     this.encounter.set(next);
     this.movedAway.follow(next);
+    this.turnLeft.follow(next);
     return true;
   }
 
@@ -372,6 +378,7 @@ export class CombatState {
     this.passedAloneIds.set(new Set());
     this.known.set(false);
     this.encounter.set(null);
+    this.turnLeft.follow(null);
     this.dismissedId.set(null);
     this.moving.set(false);
     this.mapOpen.set(false);
@@ -431,6 +438,7 @@ export class CombatState {
       turnGroupIds: [],
       combatants: e.combatants.map((c) => startOfTurn(c, takesTurn(e, turn.currentCombatantId, c))),
     });
+    this.turnLeft.follow(this.encounter());
     return true;
   }
 

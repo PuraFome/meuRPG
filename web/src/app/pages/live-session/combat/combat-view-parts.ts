@@ -55,6 +55,7 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
     subject: () => this.subject(),
     isMaster: () => this.isMaster(),
     state: () => this.state(),
+    log: this.log,
     endTurnWords: (err) => this.endTurnWords(err),
     diceMode: () => this.diceMode(),
     preference: () => this.dicePreference(),

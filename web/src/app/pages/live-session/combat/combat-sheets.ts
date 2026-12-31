@@ -269,6 +269,7 @@ export class CombatSheets {
       diceMode: this.ctx.diceMode(),
       preference: this.ctx.preference(),
       state: this.ctx.state(),
+      log: this.ctx.log,
       resume,
       map: this.castMap(),
       theatre: this.ctx.theatre(),

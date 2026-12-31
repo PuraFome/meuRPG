@@ -59,6 +59,11 @@ export class CombatLogState {
     }
   }
 
+  /** Whether what is held was read for this combat. */
+  holds(encounterId: string): boolean {
+    return this.heldFor === encounterId;
+  }
+
   private apply(res: ListCombatLogResponse, asked: boolean, encounterId: string): void {
     const whole = res.full || asked;
     this.rounds.set(whole ? res.rounds : mergeRounds(this.rounds(), res.rounds));
