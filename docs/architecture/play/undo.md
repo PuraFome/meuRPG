@@ -154,6 +154,14 @@ The undo of an NPC's cast gives the slot back only when the event says `slot_cou
 `expected_event_id` is the log's `undoable_event_id`; if it is already another, the call is `aborted`, and two masters never undo two things.
 The undone line disappears from the log.
 
+The entry that offers the undo words its own action, which is not always the step that goes back.
+`ListCombatLog` then names the step in `undo_step`, for the master alone, worked out from the event and not from the line (`undoStepOf`): its kind, the actor and the target by combatant id, the amount of a damage or a heal, whether it landed with its roll (`applied_at_once`) and whether it is a heal.
+It is set for a damage rolled, applied or discarded, a move, the use of a class resource, a concentration that ended alone, the answer about Legendary Resistance, a question let pass, an opportunity attack turned down and the end of a turn or of one's part of it (`undoStepKinds`).
+Any other event with no line of its own is `OTHER`, as is the master's "Sem reação".
+One roll that settled several creatures names no target.
+The field is absent when the event's own line says the step.
+A new undoable kind goes in the table of `TestUndoStep_EveryUndoableKindHasItsWords`.
+
 **A running fight's entry and initiative.**
 "Desfazer" takes back the roll, then the entry; after the end of a turn it is reached only by taking that end back first, as for every action.
 Only an addition that brought a player's character into a running fight and an initiative rolled in one can be taken back (`lateUndoable`).
