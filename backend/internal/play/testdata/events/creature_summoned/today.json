@@ -1989,6 +1989,24 @@
     ],
     "rolls": [
       {}
+    ],
+    "order": [
+      {
+        "id": "x",
+        "index": 1,
+        "tie": true,
+        "initiative": 1,
+        "face": 1,
+        "counted_as": 1,
+        "counted_by": "x",
+        "bonus": 1,
+        "prior": "AQ==",
+        "die_sides": 1,
+        "die_from": "x",
+        "die_expires": 1,
+        "next": 1,
+        "corrected": true
+      }
     ]
   },
   "own_before": {

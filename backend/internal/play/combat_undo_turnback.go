@@ -67,7 +67,7 @@ type turnBack struct {
 	Areas    []playdb.SetSpellZonePlaceParams     `json:"areas,omitempty"`    // where the areas that drifted stood
 	Tired    []tiredWas                           `json:"tired,omitempty"`    // who the end of a Frenzy exhausted
 	Rolls    []json.RawMessage                    `json:"rolls,omitempty"`    // the held rolls the end dropped, as KeepInspirationHold kept them
-	Order    []latejoin.Row                       `json:"order,omitempty"`    // the initiatives before the waiting totals came into force
+	Order    []latejoin.Row                       `json:"order,omitempty"`    // the places, totals and notices of the order that changed, as they were
 }
 
 // keepQuestion keeps a held roll that an end of turn is about to drop, for its undo.
@@ -148,11 +148,27 @@ func (c *combatTx) keepTurn(ctx context.Context, payload any) (any, error) {
 		}
 	}
 	for _, was := range c.ending.cs {
-		if is, here := combatantByID(now, was.ID); here && !reflect.DeepEqual(turnWasOf(was), turnWasOf(is)) {
+		is, here := combatantByID(now, was.ID)
+		if !here {
+			continue
+		}
+		if !reflect.DeepEqual(turnWasOf(was), turnWasOf(is)) {
 			ev.Turn.Snaps[was.ID] = turnWasOf(was)
 		}
+		ev.Turn.Order = append(ev.Turn.Order, orderWas(was, is)...)
 	}
 	return ev, nil
+}
+
+// orderWas is the combatant's row of the order as it was, when the change moved it: a waiting total came into force or
+// the notice of a correction ended with the start of its turn. The inspiration die is not the order's.
+func orderWas(was, is playdb.Combatant) []latejoin.Row {
+	was.InspirationSides, was.InspirationFrom, was.InspirationExpiresRound = is.InspirationSides, is.InspirationFrom, is.InspirationExpiresRound
+	before := initiativeRows([]playdb.Combatant{was})
+	if reflect.DeepEqual(before, initiativeRows([]playdb.Combatant{is})) {
+		return nil
+	}
+	return before
 }
 
 // turnBack puts back the turns of the combatants, their conditions, the round and who is on turn.
@@ -190,7 +206,7 @@ func (u *undoer) turnBack(ctx context.Context, ev actionEvent) error {
 	return setCurrent(ctx, u.c, t.Current, t.Round, u.c.enc.CurrentCombatantID)
 }
 
-// totalsBack puts back the order, each total and each correction that waited, when the change put them in force.
+// totalsBack puts back what the change moved in the order: places, totals, corrections that waited and notices.
 func (u *undoer) totalsBack(ctx context.Context, t *turnBack) error {
 	for _, row := range t.Order {
 		if err := u.totalBack(ctx, row); err != nil {
