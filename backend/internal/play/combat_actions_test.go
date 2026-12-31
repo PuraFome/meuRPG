@@ -2023,9 +2023,9 @@ func TestCombatLogKeepsTheNewestEvents(t *testing.T) {
 	}
 }
 
-// TestCombatLogHidesEntriesOfCombatantsThatLeft: a combatant removed from the
-// combat leaves its lines anonymous, and a player does not get those.
-func TestCombatLogHidesEntriesOfCombatantsThatLeft(t *testing.T) {
+// TestCombatLogKeepsTheNameOfCombatantsThatLeft: a combatant removed from the
+// combat keeps its name in the lines written before, for every reader.
+func TestCombatLogKeepsTheNameOfCombatantsThatLeft(t *testing.T) {
 	t.Parallel()
 	a := newArmed(t)
 	e := a.threeAndAGoblin(t)
@@ -2037,23 +2037,12 @@ func TestCombatLogHidesEntriesOfCombatantsThatLeft(t *testing.T) {
 	})); err != nil {
 		t.Fatalf("RemoveCombatant() error = %v", err)
 	}
-	for _, r := range a.log(t, a.caio, e).GetRounds() {
-		for _, en := range r.GetEntries() {
-			if en.GetKind() == playv1.CombatLogKind_COMBAT_LOG_KIND_ATTACK {
-				t.Errorf("a player got an anonymous entry: %v", en)
-			}
+	for who, u := range map[string]*user{"a player": a.caio, "the master": a.master} {
+		if !slices.ContainsFunc(a.entriesOf(t, u, e), func(en *playv1.CombatLogEntry) bool {
+			return en.GetKind() == playv1.CombatLogKind_COMBAT_LOG_KIND_ATTACK && en.GetTargetLabel() == "Goblin" && !en.GetHidden()
+		}) {
+			t.Errorf("%s reads no attack on the Goblin by name", who)
 		}
-	}
-	found := false
-	for _, r := range a.log(t, a.master, e).GetRounds() {
-		for _, en := range r.GetEntries() {
-			if en.GetKind() == playv1.CombatLogKind_COMBAT_LOG_KIND_ATTACK && en.GetHidden() {
-				found = true
-			}
-		}
-	}
-	if !found {
-		t.Error("the master's log lacks the entry, marked as his alone")
 	}
 }
 
