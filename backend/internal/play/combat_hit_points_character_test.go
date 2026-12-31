@@ -1,7 +1,9 @@
 package play
 
 import (
+	"maps"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -273,19 +275,25 @@ func TestUndoOfAnAppliedDamageThatEndedARage(t *testing.T) {
 	}
 }
 
-// TestTwoDamagesOfTheMasterAtOnceBothCount: the two corrections take turns under the session's lock.
+// TestTwoDamagesOfTheMasterAtOnceBothCount: the two corrections take turns, by the session's lock and, without it, by the
+// SERIALIZABLE transactions: both damages count, and the line of the second starts where the first one ended.
 func TestTwoDamagesOfTheMasterAtOnceBothCount(t *testing.T) {
 	t.Parallel()
 	dbtest.PoolSize(t, 2)
 	a := newArmed(t)
-	a.threeAndAGoblin(t)
+	e := a.threeAndAGoblin(t)
 	top := a.vitals(t, a.toren).GetHitPointsCurrent()
 	start := dbtest.NewBarrier(2)
+	var met atomic.Int32
+	a.h.svc.afterSightRead = func(string) { // both have read the combat and neither has begun to write
+		if met.Add(1) <= 2 {
+			start.Wait()
+		}
+	}
 	var wg sync.WaitGroup
 	for _, n := range []int32{2, 3} {
 		req := a.handRequest(t, "Toren", damageHP(n))
 		wg.Go(func() {
-			start.Wait()
 			if _, err := a.master.combat.AdjustCombatantHitPoints(t.Context(), connect.NewRequest(req)); err != nil {
 				t.Errorf("AdjustCombatantHitPoints() error = %v", err)
 			}
@@ -294,6 +302,16 @@ func TestTwoDamagesOfTheMasterAtOnceBothCount(t *testing.T) {
 	wg.Wait()
 	if got := a.vitals(t, a.toren).GetHitPointsCurrent(); got != top-5 {
 		t.Errorf("hit points = %d, want %d", got, top-5)
+	}
+	left := map[int32]int32{} // what each damage left
+	for _, l := range a.logEntries(t, a.master, e) {
+		if l.GetKind() == playv1.CombatLogKind_COMBAT_LOG_KIND_HIT_POINTS_ADJUSTED {
+			left[-l.GetHitPointsDelta()] = l.GetHitPointsAfter()
+		}
+	}
+	twoFirst, threeFirst := map[int32]int32{2: top - 2, 3: top - 5}, map[int32]int32{3: top - 3, 2: top - 5}
+	if !maps.Equal(left, twoFirst) && !maps.Equal(left, threeFirst) {
+		t.Errorf("the damages left %v, want one after the other: %v or %v", left, twoFirst, threeFirst)
 	}
 }
 
