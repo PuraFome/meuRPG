@@ -278,6 +278,9 @@ func (e *logEntry) fillSheetPoints(c *logViewing, out *playv1.CombatLogEntry) bo
 		}
 		out.Key, out.KeyNamePt = form.Beast, c.names.contentName(c.ctx, form.Beast)
 	}
+	if was == now && e.ev.Before.Temp != e.ev.After.Temp {
+		was, now, out.TemporaryPoints = e.ev.Before.Temp, e.ev.After.Temp, true
+	}
 	out.HitPointsDelta, out.HitPointsAfter = now-was, &now
 	return true
 }

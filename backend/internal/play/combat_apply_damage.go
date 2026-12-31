@@ -570,7 +570,7 @@ func (f *discardDamageFlow) describe(windows []string) {
 	f.out.quiet = mastersAlone(f.p)
 	f.made = actionEvent{
 		Round: f.c.enc.Round, Secret: secretOf(f.attacker, f.target) || mastersAlone(f.p), Actor: f.attacker.ID, Target: f.target.ID, Pending: f.p.ID, Key: f.p.AttackKey,
-		Amount: conv.OrZero(f.p.Amount), PrevStatus: f.p.Status, ClosedWindows: windows,
+		Amount: conv.OrZero(f.p.Amount), PrevStatus: f.p.Status, Heal: f.p.Healing, ClosedWindows: windows,
 	}
 }
 

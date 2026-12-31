@@ -300,7 +300,7 @@ func (s *Service) dropPendingDamageOnEnd(ctx context.Context, c *combatTx, m aut
 		by, _ := combatantByID(cs, conv.OrZero(p.AttackerID))
 		if err := insertEvent(ctx, c, eventDamageDiscarded, &m.UserID, nil, actionEvent{
 			Round: c.enc.Round, Secret: secretOf(by, tgt), Actor: by.ID, Target: p.TargetID, Pending: p.ID, Key: p.AttackKey,
-			Amount: conv.OrZero(p.Amount), PrevStatus: p.Status, ClosedWindows: windows,
+			Amount: conv.OrZero(p.Amount), PrevStatus: p.Status, Heal: p.Healing, ClosedWindows: windows,
 		}); err != nil {
 			return dropped, err
 		}

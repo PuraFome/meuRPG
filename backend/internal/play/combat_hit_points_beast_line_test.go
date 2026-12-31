@@ -24,7 +24,7 @@ func TestTheLineOfACorrectionInABeastForm(t *testing.T) {
 	}{
 		{"an exact value of the hand", func(t *testing.T, s *shapers) { t.Helper(); s.hand(t, "Sálvia", actionsRestSetHP(2)) }, beastLine{-9, 2, wolfKey, false}},
 		{"a damage that fells the beast", func(t *testing.T, s *shapers) { t.Helper(); s.hand(t, "Sálvia", damageHP(16)) }, beastLine{-11, 0, wolfKey, false}},
-		{"temporary hit points alone", func(t *testing.T, s *shapers) { t.Helper(); s.hand(t, "Sálvia", onlyTempHP(6)) }, beastLine{6, 6, wolfKey, true}},
+		{"temporary hit points alone", func(t *testing.T, s *shapers) { t.Helper(); s.hand(t, "Sálvia", onlyTempHP(6)) }, beastLine{3, 6, wolfKey, true}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
