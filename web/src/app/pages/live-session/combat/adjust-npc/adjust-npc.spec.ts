@@ -409,10 +409,8 @@ describe('"Dano/Cura" on a player\'s character (#1930)', () => {
   ])(
     'ends with the way to "Ajustar", in the groups it has (%#)',
     (spellSlots, pactSlots, words) => {
-      const openFull = vi.fn();
       const sheet = open(toren(), {
         vitals: vitals({ spellSlots, pactSlots }),
-        openFull,
       });
       sheet.type('damage', 6);
       expect(sheet.el.querySelector('.adj__rest span')?.textContent?.trim()).toBe(words);
@@ -420,7 +418,6 @@ describe('"Dano/Cura" on a player\'s character (#1930)', () => {
       expect(button.textContent?.trim()).toBe('Ajustar Toren');
       button.click();
       expect(sheet.close).toHaveBeenCalledWith('full'); // who opened this one opens it, once the focus is back
-      expect(openFull).not.toHaveBeenCalled();
       expect(sheet.adjustHitPoints).not.toHaveBeenCalled();
     },
   );

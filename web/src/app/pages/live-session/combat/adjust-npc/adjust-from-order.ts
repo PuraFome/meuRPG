@@ -1,7 +1,7 @@
 import { type Encounter, EncounterStatus } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { isPlayer } from '../../../../core/combat/combat-view';
 import type { VitalsVm } from '../../../../core/play/live-session.types';
-import type { AdjustNpcData } from './adjust-npc';
+import type { AdjustFull } from './adjust-npc';
 
 /** "Dano/Cura" on a character's row: in a running combat the hit points' sheet, from which "Ajustar" opens; elsewhere
  * "Ajustar" itself. A character with no vitals row opens nothing. */
@@ -10,7 +10,7 @@ export function adjustFromOrder(
   encounter: Encounter | null,
   vitals: () => readonly VitalsVm[],
   sheets: {
-    adjustNpc(id: string, full: Pick<AdjustNpcData, 'vitals' | 'openFull'>): void;
+    adjustNpc(id: string, full: AdjustFull): void;
   },
   full: (v: VitalsVm) => void,
 ): void {

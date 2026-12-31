@@ -47,9 +47,14 @@ export interface AdjustNpcData {
   readonly encounterId: string;
   readonly combatant: Combatant;
   readonly state: CombatState;
-  /** A player's character: its vitals, and the way to the full "Ajustar" sheet. */
+  /** A player's character: its vitals. */
   readonly vitals?: VitalsVm;
-  readonly openFull?: () => void;
+}
+
+/** What a player's character brings to its "Dano/Cura". */
+export interface AdjustFull {
+  readonly vitals?: VitalsVm;
+  readonly openFull: () => void;
 }
 
 const MODES: readonly { value: AdjustMode; label: string }[] = [
@@ -80,7 +85,8 @@ export const MAX_TEMPORARY = 999;
 })
 export class AdjustNpc {
   private readonly api = inject(CombatClient);
-  private readonly sheet = injectSheet<AdjustNpcData, boolean>();
+  /** Closes with whether something was saved, or `'full'`: who opened it opens "Ajustar". */
+  private readonly sheet = injectSheet<AdjustNpcData, boolean | 'full'>();
   protected readonly data = this.sheet.data;
   protected readonly inSheet = this.sheet.inSheet;
   protected readonly c = this.data.combatant;
@@ -266,11 +272,10 @@ export class AdjustNpc {
     };
   }
 
-  /** "Ajustar": this sheet closes, nothing typed is saved, and the full one opens. */
+  /** "Ajustar": this sheet closes, nothing typed is saved, and who opened it opens the full one. */
   protected openFull(): void {
     if (!this.busy()) {
-      this.sheet.close(false);
-      this.data.openFull?.();
+      this.sheet.close('full');
     }
   }
 

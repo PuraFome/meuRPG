@@ -20,7 +20,7 @@ import {
   type TableActionSheetData,
 } from './table-action-sheet/table-action-sheet';
 import type { ActionOption } from '../../../../gen/meurpg/rules/v1/rules_pb';
-import { AdjustNpc, type AdjustNpcData } from './adjust-npc/adjust-npc';
+import { type AdjustFull, AdjustNpc, type AdjustNpcData } from './adjust-npc/adjust-npc';
 import { ConditionsDialog, type ConditionsData } from './conditions-dialog/conditions-dialog';
 import { FeatureSheet, type FeatureSheetData } from './feature-sheet/feature-sheet';
 import {
@@ -121,24 +121,29 @@ export class ActionSheets {
   }
 
   /** "Dano/Cura" (`AdjustCombatantHitPoints`); a character's brings its vitals and the way to "Ajustar". */
-  adjustNpc(combatantId: string, full?: Pick<AdjustNpcData, 'vitals' | 'openFull'>): void {
+  adjustNpc(combatantId: string, full?: AdjustFull): void {
     const e = this.ctx.encounter();
     const combatant = e?.combatants.find((c) => c.id === combatantId);
     if (!e || !combatant) {
       return;
     }
-    openSheet<AdjustNpc, AdjustNpcData, boolean>(this.ctx.dialog, this.ctx.bottomSheet, AdjustNpc, {
+    openSheet<AdjustNpc, AdjustNpcData, unknown>(this.ctx.dialog, this.ctx.bottomSheet, AdjustNpc, {
       data: {
         campaignId: this.ctx.campaignId(),
         encounterId: e.id,
         combatant,
         state: this.ctx.state(),
-        ...full,
+        vitals: full?.vitals,
       },
       ariaLabel: `Dano ou cura em ${combatant.label}`,
       labelledBy: 'adjust-npc-title',
       width: '480px',
-    }).subscribe();
+    }).subscribe((result) => {
+      // Once this sheet is gone, so that "Ajustar" gives the focus back to the button of the row.
+      if (result === 'full') {
+        full?.openFull();
+      }
+    });
   }
 
   /** "Corrigir iniciativa" and "Mudar a correção" (#1668). */
