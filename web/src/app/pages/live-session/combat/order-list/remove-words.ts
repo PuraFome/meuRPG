@@ -9,9 +9,9 @@ import {
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { openPendingDamages } from '../../../../core/combat/attack-flow';
 import { isPlayer } from '../../../../core/combat/combat-view';
-import { isCreature, ofOwner } from '../../../../core/combat/creature-names';
+import { isCreature } from '../../../../core/combat/creature-names';
 import { ofCombatant } from '../../../../core/combat/initiative-fix';
-import { listNames, npcPlural, turnMembers } from '../../../../core/combat/joint-turn';
+import { listNames, turnMembers, turnName, turnsFrom } from '../../../../core/combat/joint-turn';
 import { creatureParts } from '../../../../core/combat/left-words';
 import { article } from '../../../../core/format/article';
 
@@ -102,25 +102,6 @@ function turnLine(e: Encounter, leaving: ReadonlySet<string>): string {
   if (stay.length > 0) {
     return `${listNames(stay)} ${stay.length > 1 ? 'continuam' : 'continua'} na vez.`;
   }
-  // Round the order from the group's last member, as the server does: who has no initiative yet waits.
-  const lastAt = Math.max(...group.map((m) => e.combatants.indexOf(m)));
-  const next = [...e.combatants.slice(lastAt + 1), ...e.combatants.slice(0, lastAt + 1)].filter(
-    (x) =>
-      x.initiative !== undefined &&
-      !x.defeated &&
-      !x.actsOnOwnerBonus &&
-      !leaving.has(x.id) &&
-      !group.includes(x),
-  );
-  const theirs = next.filter((x) => x.initiative === next[0]?.initiative);
-  return theirs.length > 0 ? `O turno passa para ${nameOf(e, theirs)}.` : '';
-}
-
-/** Copies as "os Goblins" (creatures with their owner); anyone else by name, with its article unless a player. */
-function nameOf(e: Encounter, who: readonly Combatant[]): string {
-  const copies = who.some(isPlayer) ? null : npcPlural(who.map((x) => x.label));
-  if (copies) {
-    return who.every(isCreature) ? `${copies} ${ofOwner(e, who[0])}`.trim() : copies;
-  }
-  return listNames(who.map((x) => (isPlayer(x) ? x.label : `${article(x.label)} ${x.label}`)));
+  const next = turnsFrom(e, leaving)[1];
+  return next ? `O turno passa para ${turnName(e, next, true)}.` : '';
 }

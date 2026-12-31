@@ -83,8 +83,8 @@ describe('at the last turn of a round, with a correction that waits', () => {
       ...e,
       combatants: [...e.combatants.slice(0, 2), { ...e.combatants[2], mine: true }],
     });
-    expect(card(own(first()))).toContain('em seguida: Toren');
-    expect(card(own(leaving()))).toContain('em seguida: Toren');
+    expect(card(own(first()))).toMatch(/em seguida: Toren/i);
+    expect(card(own(leaving()))).toMatch(/em seguida: Toren/i);
   });
 
   it('says after whom the own turn comes, in the order of the next round', () => {

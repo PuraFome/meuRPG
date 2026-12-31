@@ -9,7 +9,6 @@ import {
   isDown,
   playerWord,
   moveInGroup,
-  nextCombatant,
   pendingFormula,
   stateWord,
   tieGroups,
@@ -215,9 +214,9 @@ describe('combat view helpers', () => {
 
   describe('the turn banner', () => {
     const order = [
-      combatant({ id: 'brisa', label: 'Brisa', kind: CombatantKind.PLAYER }),
+      combatant({ id: 'brisa', label: 'Brisa', kind: CombatantKind.PLAYER, initiative: 20 }),
       combatant({ id: 'cap', label: 'Capitão Goblin' }),
-      combatant({ id: 'pen', label: 'Pensantus', kind: CombatantKind.PLAYER, mine: true }),
+      combatant({ id: 'pen', label: 'Pensantus', kind: CombatantKind.PLAYER, mine: true, initiative: 12 }),
       combatant({ id: 'g1', label: 'Goblin 1', defeated: true }),
     ];
 
@@ -260,7 +259,7 @@ describe('combat view helpers', () => {
 
     it('skips a defeated combatant and goes round the order', () => {
       const e = encounter({ combatants: order, currentCombatantId: 'pen' });
-      expect(nextCombatant(e)?.label).toBe('Brisa');
+      expect(turnBanner(e).next?.label).toBe('Brisa');
     });
 
     it('says "Vez do mestre" for a hidden turn, with no name and no next', () => {
@@ -339,7 +338,7 @@ describe('combat view helpers', () => {
 
     it('has no next when it is the only one standing', () => {
       const alone = encounter({ combatants: [order[0]], currentCombatantId: 'brisa' });
-      expect(nextCombatant(alone)).toBeNull();
+      expect(turnBanner(alone).next).toBeNull();
     });
   });
 });

@@ -10,7 +10,14 @@ import { treatedSourceName } from './combat-dice';
 import { article } from './combat-log';
 import { stateWord } from './state-word';
 import { creatureTurnTitle, isCreature } from './creature-names';
-import { afterTurn, jointTurn, listNames, type JointTurn, npcPlural } from './joint-turn';
+import {
+  afterTurn,
+  jointTurn,
+  listNames,
+  type JointTurn,
+  npcPlural,
+  turnsFrom,
+} from './joint-turn';
 
 export { stateWord };
 
@@ -192,24 +199,6 @@ export function currentCombatant(e: Encounter): Combatant | null {
   return e.combatants.find((c) => c.id === e.currentCombatantId) ?? null;
 }
 
-/** Who plays after the current one: the next that is not defeated, going
- * round the order. `null` when the current is the only one, or nobody is on
- * turn (a player never knows about a hidden one in between). */
-export function nextCombatant(e: Encounter): Combatant | null {
-  const list = e.combatants;
-  const at = list.findIndex((c) => c.id === e.currentCombatantId);
-  if (at < 0) {
-    return null;
-  }
-  for (let step = 1; step < list.length; step++) {
-    const c = list[(at + step) % list.length];
-    if (!c.defeated && !c.actsOnOwnerBonus) {
-      return c;
-    }
-  }
-  return null;
-}
-
 /** The turn banner of the combat bar (master) and of the player's screen. */
 export interface TurnBanner {
   /** "Vez do Capitão Goblin", "Vez do mestre", "Sua vez, Pensantus", or, in a
@@ -303,7 +292,8 @@ export function soloTitle(e: Encounter, who: Combatant | null): string {
 
 function soloBanner(e: Encounter, after: TurnBanner['after']): TurnBanner {
   const who = currentCombatant(e);
-  const next = nextCombatant(e);
+  const turn = turnsFrom(e)[1];
+  const next = turn?.find((c) => c.mine) ?? turn?.[0] ?? null;
   return {
     title: soloTitle(e, who),
     who,
