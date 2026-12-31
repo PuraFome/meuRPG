@@ -30,6 +30,7 @@ import { FormTag } from '../combatant-tags/form-tag';
 import { OrderGroup } from '../joint-turn/order-group';
 import { PartState } from '../joint-turn/part-state';
 import { OrderPair } from './order-pair';
+import { RowLater } from '../order-list/row-later';
 import type { OwnHitPoints } from './own-numbers';
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
 
@@ -51,6 +52,7 @@ import { CombatantToken } from '../../../../shared/combatant-token/combatant-tok
     OrderGroup,
     OrderPair,
     PartState,
+    RowLater,
   ],
   template: `
     <section class="panel" aria-labelledby="order-col-title">
@@ -92,6 +94,7 @@ import { CombatantToken } from '../../../../shared/combatant-token/combatant-tok
             <span class="row__word" [class.row__word--out]="c.defeated">
               @if (c.defeated) {<mat-icon aria-hidden="true">close</mat-icon>}{{ word(c) }}
             </span>
+            @if (creature(c) && c.initiativeNext !== undefined) {<app-row-later [total]="c.initiativeNext" [round]="c.initiativeNextRound" />}
             @if (c.wildShapeBeastKey && !c.mine) {
               <app-form-tag [beast]="c.wildShapeBeastNamePt" />
             }

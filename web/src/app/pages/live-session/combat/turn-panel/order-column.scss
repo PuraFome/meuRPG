@@ -104,6 +104,11 @@
   color: var(--mr-ink-muted);
 }
 
+.row__text app-row-later {
+  flex: none;
+  font-size: var(--mr-font-14);
+}
+
 .row__word--out {
   color: var(--mr-danger-ink);
 }

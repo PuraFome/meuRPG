@@ -216,7 +216,13 @@ describe('combat view helpers', () => {
     const order = [
       combatant({ id: 'brisa', label: 'Brisa', kind: CombatantKind.PLAYER, initiative: 20 }),
       combatant({ id: 'cap', label: 'Capitão Goblin' }),
-      combatant({ id: 'pen', label: 'Pensantus', kind: CombatantKind.PLAYER, mine: true, initiative: 12 }),
+      combatant({
+        id: 'pen',
+        label: 'Pensantus',
+        kind: CombatantKind.PLAYER,
+        mine: true,
+        initiative: 12,
+      }),
       combatant({ id: 'g1', label: 'Goblin 1', defeated: true }),
     ];
 
