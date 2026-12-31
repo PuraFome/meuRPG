@@ -209,13 +209,16 @@ function sheetPointsText(e: CombatLogEntry): string {
   if (now === undefined || e.hitPointsDelta === 0) {
     return ' teve os PV ajustados pelo mestre';
   }
+  if (e.temporaryPoints) {
+    return ` teve os PV temporários ajustados pelo mestre, de ${now - e.hitPointsDelta} para ${now}`;
+  }
   const beast = e.keyNamePt ? ` ${article(e.keyNamePt) === 'a' ? 'da' : 'do'} ${e.keyNamePt}` : '';
   return ` teve os PV${beast} ajustados pelo mestre, de ${now - e.hitPointsDelta} para ${now}`;
 }
 
 export function hitPointsText(e: CombatLogEntry, ctx: LogContext): string {
   // An NPC's line is the master's alone (hidden); a character's is the table's, unless the character is hidden.
-  if (ctx.players.has(e.actorLabel || e.targetLabel) || !e.hidden) {
+  if (e.temporaryPoints || ctx.players.has(e.actorLabel || e.targetLabel) || !e.hidden) {
     return sheetPointsText(e);
   }
   const n = Math.abs(e.hitPointsDelta);
