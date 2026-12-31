@@ -293,6 +293,15 @@ async function scanActionScreens(browser: Browser, colorScheme: 'light' | 'dark'
     campaignId = table.campaignId;
     await beginAttackCombatRPC(m, table, { Pensantus: 20, 'Capitão Goblin': 15, 'Goblin 1': 5, 'Goblin 2': 4 });
 
+    // The master acts for Pensantus, who has done nothing yet: ending that turn asks first.
+    await openSessionPage(m, campaignId);
+    await m.getByRole('button', { name: 'Agir por Pensantus' }).click();
+    await m.getByRole('button', { name: 'Encerrar o turno de Pensantus' }).click();
+    await expect(m.getByRole('alertdialog', { name: 'Passar a vez de Pensantus, que ainda não agiu?' })).toBeVisible();
+    await expectScreenPasses(m, `Encerrar o turno de quem não agiu, o mestre agindo ${where}`);
+    await m.getByRole('button', { name: 'Cancelar' }).click();
+    await m.getByRole('button', { name: 'Voltar ao mestre' }).click();
+
     // The player's turn: the groups, the question when the action is free, and the attack.
     await openSessionPage(p, campaignId);
     await expect(p.getByRole('button', { name: 'Atacar com Raio de Fogo' })).toBeVisible();
