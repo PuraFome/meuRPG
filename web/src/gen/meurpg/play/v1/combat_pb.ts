@@ -22387,9 +22387,8 @@ export const CombatService: GenService<{
    * changes nothing and fails with `aborted`, so one tap never ends two parts
    * or two turns.
    *
-   * The master takes an end back with UndoLastAction, a player's own too, unless
-   * the end or the start of the next turn wrote something besides the combat's
-   * turns, states and round (see UndoLastAction).
+   * The master takes an end back with UndoLastAction, a player's own too, until
+   * somebody acts.
    *
    * Nobody may be acting: the members who acted left the fight (the master
    * removed the last one who could act, or its character was deleted), and
@@ -22984,8 +22983,8 @@ export const CombatService: GenService<{
    * and creatures, and without an initiative. In an ACTIVE combat no turn is
    * given to it until SubmitInitiative, the log gets a COMBATANT_JOINED line, and
    * UndoLastAction takes back the roll, then the entry; after the end of a turn it
-   * reaches them only by taking that end back first, so an end that is not offered
-   * closes it, as for every action. Both are offered on that line (`undoable`).
+   * reaches them only by taking that end back first, as for every action. Both are
+   * offered on that line (`undoable`).
    * When nobody who can act holds the turn, the roll starts one and is not undone.
    *
    * Errors:
@@ -23459,19 +23458,14 @@ export const CombatService: GenService<{
    * (NOTHING_TO_UNDO).
    *
    * The end of a turn or of a part of a joint turn (EndTurn) is an action too: its
-   * undo gives back each combatant's turn, the states and effects that ended (a
-   * rage too), the round and who is on turn, and the damage the end dropped stays
-   * dropped until the next undo. It also takes away the questions the next start
-   * opened and nobody answered, gives back what the areas did to who started or
-   * ended a turn in them, makes a readied action that start lost ready again and
-   * takes back a Recharge roll, makes a passed over opportunity offer wait again,
-   * and gives back table states, temporary hit points, a familiar's sight, the
-   * damage an effect dealt at the start and an area that ran out of time. It is
-   * not offered when the end or the next start wrote something else it does not
-   * give back; nor when a death or a leaving passed the turn. The answer to an
-   * effect's saving throw is an action too: its undo asks it again.
+   * undo gives back all that the end and the start of the next turn changed in the
+   * combat. A damage the end dropped stays dropped, and is the next undo, which
+   * asks again the question that waited on it. An answered question that has an
+   * undo of its own goes back first. A change that passes the turn is undone with
+   * the turn; one that has no undo of its own leaves nothing to undo, also when it
+   * passes the turn.
    * A cover marked, a creature hidden or shown by the master and a correction
-   * of a character's vitals do not: the undo passes over them. The undo of a
+   * of a character's vitals do not close it: the undo passes over them. The undo of a
    * move gives back the cover of the square it goes back to.
    *
    * An undo writes back the hit points, temporary hit points, Wild Shape pool and defeat the

@@ -260,15 +260,11 @@ The master can also correct hit points, temporary hit points, spell slots (and p
   If the "Ajustar" changed hit points that the action also changed, "Desfazer" is refused.
   It is also refused when the master adjusted, after the action, a character it involves, even if the adjustment is about something else: the master goes on by hand.
   An "Ajustar" that ends the effects of a concentration closes "Desfazer".
-  The end of a turn, or of one member's part, is a step too, also when the player ended it: it gives back what the end and the next turn's start changed in the combat (the economy, the states and effects that ended, a rage, the round and who is on turn).
-  A damage the master passed the turn over stays dropped until the next "Desfazer".
-  It also takes away the questions the next turn's start opened and nobody answered (an answered one goes back first, when it has a "Desfazer" of its own), gives back what the areas did to who started or ended a turn in them, makes a readied action the next turn's start lost ready again (a readied spell is held again) and takes back a Recharge roll, which the next end rolls anew.
-  It gives back as well an opportunity offer the end passed over, a table state the next turn counted down or ended, temporary hit points given or taken, a familiar's sight the next turn ended, a damage an effect dealt at the start and an area that ran out of time, with the question it closed.
-  And also a request for a better roll mode the end closed, the place of an area that drifted, and a Frenzy the turn ended, with its level of exhaustion.
-  It gives back too the armor class and the Wild Shape of an effect that ran out.
-  When nobody is on turn and the master starts the turns again, "Desfazer" leaves nobody on turn.
-  It is not offered when the passing dropped a damage that a question waited on.
-  An action that passes the turn (a damage or an answer that ends the wait for a saving throw, the end of a concentration that takes the creatures on turn out of the fight) is undone with the turn: "Desfazer" gives back the turn, what the next turn's start changed and the save that waited.
+  The end of a turn, or of one member's part, is a step too, also when the player ended it: until somebody acts, "Desfazer" gives back all that the end and the start of the next turn changed in the fight ([the cases](../architecture/play/undo.md#the-end-of-a-turn)).
+  A damage the master passed the turn over stays dropped, and is the next step.
+  An answered question that has a "Desfazer" of its own goes back first.
+  An action that passes the turn goes back with the turn.
+  What has no "Desfazer" of its own closes it, also when it passes the turn.
   A rage ended by a damage or by the master's hand comes back with its undo, except a Frenzy.
   "Deixar passar" on Shield, Parry or Hellish Rebuke, and the master's "Sem reação" on a hit, is a step of its own, answered by the player or by the master for them: the first "Desfazer" opens the question again, and the second takes back the attack or the damage that came before.
   When passing lets a waiting action go on (a spell, an attack, a test or a damage roll), and on a fall or a dismount, there is nothing to undo.
@@ -638,7 +634,7 @@ In a battle with several identical NPCs, each rolls its own initiative; the grou
   When a Bardic Inspiration die runs out, its question ends and the player rolls again.
   When nobody who can act holds the turn, the roll starts one, and that is not undone.
   In a running fight a second roll is refused, the master's too.
-  "Desfazer" takes back the roll, then the entry; after the end of a turn it is reached only by taking that end back first, so an end that is not offered closes it, as for every action.
+  "Desfazer" takes back the roll, then the entry; after the end of a turn it is reached only by taking that end back first, as for every action.
   It is offered on the log line of who came in.
 - **A creature of the master's coming into a running fight on a map** takes a square then. It stands on its character's token when the square has room, else where [Placement](#rn-21-grid-movement) puts a creature without a square.
   A hidden one is placed too and stays hidden. A player's character, and its creatures, without a token stay for the master to put on the map.

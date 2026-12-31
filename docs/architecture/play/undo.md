@@ -79,7 +79,7 @@ It also takes back the answers to the catches of the cast's zone and what they s
 The undo of the master's answer to a kept save (`legendary_save_answered`, `savesAnswered`) takes back what the answer landed: its damage rolls, the hits with their pending damages, forced moves, effects and conditions, the creatures it made appear and the use of Legendary Resistance.
 Its window opens again on the master's screen, and the players are told what the answer told them and, when only the master would hear, those who read a difference the undo makes.
 The windows its damage opened close with it, the concentration save and the save an effect asks for damage.
-A saving throw of an effect answered from a window that holds nothing closes the chain as any other; the one an area asked goes back with the action that asked it.
+The answer to an effect's saving throw is an action of its own ([below](#an-answered-effect-save)); the one an area asked goes back with the action that asked it.
 The cast is older than its answer, so it is undone after it.
 The use of a limited action is given back by the undo of the event that spent it (`limit_key` on the event): the Recharge action is available again, or the action with uses a day has the use back ([Creatures](creatures.md#limited-actions)).
 The roll of a Recharge action at a turn start (`recharge_rolled`) goes back with the end of the turn that rolled it, and the next end rolls again.
@@ -155,7 +155,7 @@ The undo of an NPC's cast gives the slot back only when the event says `slot_cou
 The undone line disappears from the log.
 
 **A running fight's entry and initiative.**
-"Desfazer" takes back the roll, then the entry; after the end of a turn it is reached only by taking that end back first, so an end that is not offered closes it, as for every action.
+"Desfazer" takes back the roll, then the entry; after the end of a turn it is reached only by taking that end back first, as for every action.
 Only an addition that brought a player's character into a running fight and an initiative rolled in one can be taken back (`lateUndoable`).
 The undo of the roll puts back the order, a mount's initiative, the die and the uses the roll spent or gave back.
 The undo of the entry gives each character back its effects, die, concentration and familiar's sight, removes what came in and restores the order.
@@ -216,6 +216,7 @@ The walk reads the mark and works nothing out.
 
 The undo writes the turn columns and conditions back, puts the states and effects that ended back with their ids (a rage, a dodge, a reckless attack too), returns the round and the current combatant, and takes back the lines the end and the next start wrote: their ids are the event's `ended_lines`.
 A damage the master passed the turn over stays dropped, and is the next step.
+Its `damage_discarded` keeps the questions that waited on it (`closed_windows`, `discardHit`), as a discard by hand does, so they wait again with the damage and not before.
 
 `EndTurn` takes the areas' shot (`shootCaught`) before anything else, so the event keeps in `zone_move` what the areas did and the questions the end and the next start opened (`keepCaught`).
 The undo takes that back first (`catchesBack`): the unanswered questions, the waiting damages and the effects go, the hit points and the areas' marks return, and then the turn does.
@@ -237,7 +238,6 @@ What the end and the next start wrote outside the combatants goes back too:
 - an area that drifted stands where it stood (`turn.areas`), and the line of the drift, written with the end, goes back with it;
 - the exhaustion of a Frenzy that ended (`turn.tired`): the level, the hit points and maximum it cut, the death saves the sixth level fills, and the rage itself.
 
-The mark is left out when the end closed a question that waited on a damage it dropped (`turnEnding.fixed`).
 An event over the budget drops `turn` first, with the rows it would put back (`undoHelpers`).
 An "Ajustar" after the end, on a character the undo would write, refuses it as for any action.
 
@@ -247,7 +247,8 @@ A change other than `EndTurn` passes the turn when it releases a turn held for a
 It marks the turn before it passes (`beginEnding`), and its undo gives the turn back with what the next start wrote, before its own put-back (`turnFirst`).
 A save asked at a turn's end, or for a concentration, that the change closed waits again, so the turn that came back is held.
 The answer to an area's save is no step of its own: the line of the turn it passed carries `by_zone_move`, the walk goes on to the action that asked, and the undo of that action gives the turn back too.
-A confirmed death, a removal and a sixth level of exhaustion have no undo, so the turn they pass stays passed.
+A change that has no undo of its own closes the chain, also when it passes the turn: a confirmed death, a removal, a sixth level of exhaustion, the master's end of an effect or of its hold on a target (`EndLastingEffect`, `RemoveEffectTarget`) and a correction of a character's vitals (`AdjustCharacterVitals`).
+To give back the turn alone would leave half of such a change standing.
 A released turn whose event kept no mark closes the chain (`chainForcedFall`).
 
 The master's `EndTurn` when nobody is on turn (`restartOrphanedTurn`) keeps the mark too: its undo takes back what the start wrote and leaves nobody on turn.
@@ -278,7 +279,7 @@ The master's `EndTurn` when nobody is on turn (`restartOrphanedTurn`) keeps the 
 - **The concentration a rage ended.** A barbarian who rages while concentrating loses the concentration (`beginRage` calls `stopConcentrating`); the action's event keeps the spell (`conc_ended`) and the creatures that went with it, and the undo of the rage puts both back, as the undo of a conditions change does.
 - **The concentrations an action ended.**
   A casting left with nobody is kept in the action's `ended_concentrations` (`releaseEmptyConcentration`), whether an act that ends an effect (`EndsOn`), a cure, the cast itself, a kept quiet save or a Shield that stops the hit left it so.
-  An effect's own save that passes and ends it has no undo. A save that ends it by the die it spent goes back when a concentration asked it (its own undo), or when an area asked it because of an action (the undo of the walk, the push or the cast).
+  A save that ends a concentration, by its result or by the die it spent, goes back too: an effect's and a concentration's by their own undo, an area's with the action that asked it (the walk, the push, the cast or the end of the turn).
   A concentration that ends at 0 HP, on a failed save, on a die a roll spent or by an incapacitating condition writes a conditions line marked `concentration_end` (`endOnItsLine`).
   A change that says the end in its own `conc_ended` writes no such line.
   In a change that is not taken back, only the end at 0 HP is marked.
@@ -301,7 +302,7 @@ The master's `EndTurn` when nobody is on turn (`restartOrphanedTurn`) keeps the 
   The cast's event keeps the marks it took off (`marks_before`, `clearHuntersMark`), and its undo writes them back with their ids (`marksBack`, `RestoreHuntersMark`).
 - **A Hunter's Mark a concentration ended.** A rage, a damage to 0 HP, a failed concentration save and the master's end of the concentration end the Hunter's Mark with `stopConcentrating`, which takes the mark off its target; the event keeps it (`marks_before`) and `endedConcentrationBack` writes it back with the concentration, for every undo that gives a concentration back.
   A mark whose target or caster left the combat stays off.
-- **The zone a cast kept.** A cast of a spell that keeps an area on the map (see [Spell zones](spell-zones.md)) stores the zone with the cast's `cast_id`; the undo of the cast deletes the zone with that id, together with the concentration it gives back. What a zone later did because an action carried a creature into it goes back with that action ([above](#what-an-area-did-because-of-an-action)). What it did at a turn's start or end, and its drift, closes the chain. The damage a [mark of a move](attacks-and-damage.md#the-mark-of-a-move) fired goes with its move, and the undo puts the mark back.
+- **The zone a cast kept.** A cast of a spell that keeps an area on the map (see [Spell zones](spell-zones.md)) stores the zone with the cast's `cast_id`; the undo of the cast deletes the zone with that id, together with the concentration it gives back. What a zone later did because an action carried a creature into it goes back with that action ([above](#what-an-area-did-because-of-an-action)). What it did at a turn's start or end, and its drift, go back with [that end](#the-end-of-a-turn). The damage a [mark of a move](attacks-and-damage.md#the-mark-of-a-move) fired goes with its move, and the undo puts the mark back.
 - **A mount, a dismount and a mount's move.** The event keeps the rider's square, `movement_used_dft` and `mount_move_used`; the undo puts the link, the squares and the counters of both rows back, and a mount's rider goes back with it (`carryRider`; see [Movement](movement.md#mounted-combat)).
 - **A rider's save.** The push or the prone that opened a rider's save is undoable until `RollMountSave` answers it, and the undo closes the window with it (the window looks at the mount's square and the rider's condition). The roll (`mount_save_rolled`, and `rider_thrown` before it on a fall) is a closing event, so what came before it cannot be undone.
 - **A rider's dismount.** A mount knocked prone or defeated is undoable until the window is answered, and the undo of the prone closes the window with it. The answer (`reaction_answered`) is a closing event, and so is the `rider_thrown` of a pass, so the landing cannot be undone.

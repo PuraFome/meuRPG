@@ -490,7 +490,7 @@ The damage dice are not a held roll: the app rolls them again by itself ([Attack
   The rule is kept on the row (limit, resource, cost, source), so the answer reads nothing from the sheet.
 - **Log and undo.** The roll lists the reroll as Lucky's is listed, with the rule's feature as `source_key`.
   The event of a weapon attack or a cast keeps the uses, and undoing it gives them back.
-  The undo of a concentration save gives them back too.
+  The undo of a concentration save or of an effect's save gives them back too.
   The scene check, the group check and the other saves have no undo of their own; the save an area asked goes back with the action that asked it, and gives the uses back.
 - **Refusals.** While the question waits, the character's other rolls are refused with `REROLL_PENDING`.
 - **Columns** of `inspiration_holds` ([Play data](../../data/play.md)): `reroll_ask`, `reroll_index`, `reroll_at_most`, `reroll_resource`, `reroll_cost`, `reroll_source`, `reroll_answer_key`, `reroll_from`, `reroll_to`.

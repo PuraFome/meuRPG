@@ -260,15 +260,11 @@ O mestre também pode corrigir à mão, a qualquer momento da sessão, PV, PV te
   Se o "Ajustar" mudou pontos de vida que a ação também mudou, o "Desfazer" é recusado.
   Ele também é recusado quando o mestre ajustou, depois da ação, um personagem que ela envolve, mesmo que o ajuste seja de outra coisa: o mestre segue à mão.
   Um "Ajustar" que encerra os efeitos de uma concentração fecha o "Desfazer".
-  O fim de um turno, ou da parte de um integrante, também é um passo, mesmo quando foi o jogador que encerrou: ele devolve o que o fim e o começo do turno seguinte mudaram no combate (a economia, os estados e efeitos que acabaram, uma fúria, a rodada e quem está na vez).
-  Um dano que o mestre passou por cima ao encerrar o turno continua descartado até o próximo "Desfazer".
-  Ele também retira as perguntas que o começo do turno seguinte abriu e ninguém respondeu (a respondida volta antes, quando tem um "Desfazer" próprio), devolve o que as áreas fizeram com quem começou ou terminou o turno nelas, deixa de novo preparada a ação que o começo do turno seguinte perdeu (a magia preparada volta a ser mantida) e desfaz a rolagem de Recarga, que o próximo encerramento rola de novo.
-  Ele devolve também a oferta de ataque de oportunidade que o fim passou por cima, o estado de mesa que o turno seguinte contou ou acabou, os PV temporários dados ou tirados, a visão pelo familiar que o turno seguinte encerrou, o dano que um efeito causou no começo do turno e a área cujo tempo acabou, com a pergunta que ela fechou.
-  E ainda o pedido de vantagem que o fim fechou, o lugar da área que se moveu sozinha e o Frenesi que o turno encerrou, com o nível de exaustão.
-  Devolve ainda a classe de armadura e a Forma Selvagem de um efeito que acabou.
-  Quando ninguém está na vez e o mestre recomeça os turnos, "Desfazer" volta a deixar a vez sem ninguém.
-  Ele não é oferecido quando a passagem descartou um dano de que uma pergunta dependia.
-  Uma ação que faz o turno passar (um dano ou uma resposta que acaba a espera por um teste de resistência, o fim de uma concentração que tira do combate as criaturas do turno) é desfeita junto com o turno: "Desfazer" devolve o turno, o que o começo do turno seguinte mudou e o teste que esperava.
+  O fim de um turno, ou da parte de um integrante, também é um passo, mesmo quando foi o jogador que encerrou: até alguém agir, "Desfazer" devolve tudo o que o fim e o começo do turno seguinte mudaram no combate ([os casos](../../architecture/play/undo.md#the-end-of-a-turn)).
+  Um dano que o mestre passou por cima ao encerrar o turno continua descartado, e é o próximo passo.
+  Uma pergunta respondida que tem um "Desfazer" próprio volta antes.
+  Uma ação que faz o turno passar volta junto com o turno.
+  O que não tem um "Desfazer" próprio fecha o desfazer, também quando faz o turno passar.
   Uma fúria encerrada por um dano ou pela mão do mestre volta com o desfazer dele, menos a de um Frenesi.
   "Deixar passar" no Escudo Arcano, no Aparar ou na Repreensão Infernal, e o "Sem reação" do mestre num acerto, é um passo próprio, respondido pelo jogador ou pelo mestre por ele: o primeiro "Desfazer" abre a pergunta de novo, e o segundo desfaz o ataque ou o dano que veio antes.
   Quando deixar passar faz seguir uma ação que esperava a resposta (uma magia, um ataque, um teste ou uma rolagem de dano), e numa queda ou numa desmontagem, não há o que desfazer.
@@ -638,7 +634,7 @@ Numa batalha com vários NPCs iguais, cada um rola a própria iniciativa; o grup
   Quando um dado de Inspiração de Bardo acaba, a pergunta dele termina e o jogador rola de novo.
   Quando ninguém que possa agir está com o turno, a rolagem começa um, e isso não se desfaz.
   Num combate em andamento, uma segunda rolagem é recusada, também a do mestre.
-  "Desfazer" desfaz a rolagem e depois a entrada; depois do fim de um turno só se chega a eles desfazendo antes esse fim, então um fim que não é oferecido fecha o desfazer, como em toda ação.
+  "Desfazer" desfaz a rolagem e depois a entrada; depois do fim de um turno só se chega a eles desfazendo antes esse fim, como em toda ação.
   Ele aparece na linha do registro de quem entrou.
 - **Uma criatura do mestre que entra num combate em andamento, com mapa,** recebe um quadrado na hora. Ela fica na ficha do personagem dela no mapa quando o quadrado tem espaço, senão onde a [Colocação](#rn-21-movimento-na-grade) põe uma criatura sem quadrado.
   Uma escondida também é colocada e continua escondida. O personagem de um jogador, e as criaturas dele, sem ficha no mapa ficam para o mestre colocar.
