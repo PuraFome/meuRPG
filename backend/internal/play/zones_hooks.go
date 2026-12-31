@@ -414,14 +414,18 @@ func (s *Service) endZonesOutOfTime(ctx context.Context, c *combatTx, zs []*zone
 			left = append(left, z)
 			continue
 		}
-		if err := c.q.DeleteSpellZone(ctx, z.row.ID); err != nil {
+		c.endedZones = append(c.endedZones, z.row.ID) // kept, marked, for the undo of the end of the turn
+		if err := c.q.EndSpellZone(ctx, playdb.EndSpellZoneParams{ID: z.row.ID, EndedAt: &c.now}); err != nil {
 			return nil, fmt.Errorf("end the spell zone: %w", err)
 		}
 		c.zoneChanged(z)
 		if err := s.closeZoneWindows(ctx, c, z.row.ID, endDuration); err != nil {
 			return nil, err
 		}
-		c.queueZone(eventLastingEnded, zoneEvent(z, round, ownerHidden(cs, z), "ended", endDuration))
+		// Written now: a queued line comes after what the undo of the end keeps.
+		if _, err := insertEventID(ctx, c, eventLastingEnded, &c.actorUserID, nil, zoneEvent(z, round, ownerHidden(cs, z), "ended", endDuration)); err != nil {
+			return nil, err
+		}
 	}
 	return left, nil
 }
@@ -469,8 +473,9 @@ func (s *Service) drift(ctx context.Context, c *combatTx, z *zone, cs []playdb.C
 	if err := s.relocate(ctx, c, z, terrain, grid.Space{At: to}, mark, round); err != nil {
 		return err
 	}
-	c.queueZone(eventZoneMoved, zoneEvent(z, round, owner.Hidden, "zone_moved", ""))
-	return nil
+	// Written now: a queued line comes after what the undo of the end keeps.
+	_, err := insertEventID(ctx, c, eventZoneMoved, &c.actorUserID, nil, zoneEvent(z, round, owner.Hidden, "zone_moved", ""))
+	return err
 }
 
 // catchWhoStarts catches each creature that starts its turn in a zone.

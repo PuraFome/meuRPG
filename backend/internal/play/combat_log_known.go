@@ -18,18 +18,54 @@ func (e *logEntry) combatantsKnown(byID map[string]playdb.Combatant) bool {
 }
 
 // combatantsOfLog are the combatants the log's lines are read with: the combat's, the dismissed creatures too (their lines
-// survive a concentration ending), and the players' characters the master took out, so their earlier lines keep the name.
+// survive a concentration ending), and those the master took out, so their earlier lines keep the name.
 func combatantsOfLog(ctx context.Context, q *playdb.Queries, encounterID string, events []playdb.ListEncounterEventsRow) ([]playdb.Combatant, error) {
 	cs, err := q.ListCombatantsWithDismissed(ctx, encounterID)
 	for _, e := range events {
-		if e.Kind != eventCombatantRemoved {
-			continue
-		}
-		if ev, bad := readEvent(e.Payload); bad == nil && ev.LeftCharacter != "" {
-			cs = append(cs, playdb.Combatant{ID: ev.Actor, Kind: kindPlayer, Label: ev.Left, UserID: ev.LeftUser, CharacterID: ev.LeftCharacter})
-		}
+		cs = withLeft(cs, e.Kind, e.Payload)
 	}
 	return cs, err
+}
+
+// leaver is what a removal keeps of each combatant whose row goes: what its lines and numbers are read with.
+type leaver struct {
+	ID               string  `json:"id"`
+	Label            string  `json:"label"`
+	Kind             string  `json:"kind"`
+	CharacterID      string  `json:"character_id,omitempty"`
+	UserID           *string `json:"user_id,omitempty"`
+	CreatureID       *string `json:"creature_id,omitempty"`
+	MonsterKey       *string `json:"monster_key,omitempty"`
+	SummonAttack     *string `json:"summon_attack,omitempty"`
+	Hidden           bool    `json:"hidden,omitempty"`
+	ActsOnOwnerBonus bool    `json:"acts_on_owner_bonus,omitempty"`
+}
+
+// leaversOf is what the event of a removal keeps of who leaves the running fight; nothing in setup, where no line was read yet.
+func leaversOf(enc playdb.Encounter, leaving []playdb.Combatant) []leaver {
+	if enc.Status != statusActive {
+		return nil
+	}
+	out := make([]leaver, 0, len(leaving))
+	for _, c := range leaving {
+		out = append(out, leaver{ID: c.ID, Label: c.Label, Kind: c.Kind, CharacterID: c.CharacterID, UserID: c.UserID, Hidden: c.Hidden, CreatureID: c.CreatureID, MonsterKey: c.MonsterKey, SummonAttack: c.SummonAttack, ActsOnOwnerBonus: c.ActsOnOwnerBonus})
+	}
+	return out
+}
+
+// withLeft adds to cs who the event took out of the running fight (none for any other event).
+func withLeft(cs []playdb.Combatant, kind string, payload []byte) []playdb.Combatant {
+	if kind != eventCombatantRemoved {
+		return cs
+	}
+	ev, _ := readEvent(payload)                   // one that cannot be read is empty: nobody left
+	if ev.Gone == nil && ev.LeftCharacter != "" { // written before the list: a player's character alone
+		ev.Gone = []leaver{{ID: ev.Actor, Label: ev.Left, Kind: kindPlayer, UserID: ev.LeftUser, CharacterID: ev.LeftCharacter}}
+	}
+	for _, l := range ev.Gone {
+		cs = append(cs, playdb.Combatant{ID: l.ID, Label: l.Label, Kind: l.Kind, CharacterID: l.CharacterID, UserID: l.UserID, Hidden: l.Hidden, CreatureID: l.CreatureID, MonsterKey: l.MonsterKey, SummonAttack: l.SummonAttack, ActsOnOwnerBonus: l.ActsOnOwnerBonus})
+	}
+	return cs
 }
 
 // combatantLeftLine is the line of a combatant the master took out of the running fight (#1662): everybody's, and the

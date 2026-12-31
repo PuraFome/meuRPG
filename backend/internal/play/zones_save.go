@@ -268,6 +268,11 @@ func (s *Service) zoneAnswerBack(ctx context.Context, c *combatTx, run *undoRun,
 	if err := s.catchesBack(ctx, c, run, row.Kind, ev); err != nil {
 		return err
 	}
+	if ev.Turn != nil { // the answer passed the turn: the order goes back with the end that asked it
+		if err := (&undoer{s: s, c: c}).totalsBack(ctx, ev.Turn); err != nil {
+			return err
+		}
+	}
 	cs, err := listCombatants(ctx, c)
 	if err != nil {
 		return err

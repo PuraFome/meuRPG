@@ -266,7 +266,7 @@ func releaseMountOf(ctx context.Context, c *combatTx, cs []playdb.Combatant, who
 }
 
 // turnSnap is what the start of a turn resets on a combatant (ResetCombatantTurn) and its turn state, as the undo of a mount that took
-// a part of its rider's turn puts it back.
+// a part of its rider's turn, or of a change that passed the turn (turnWas), puts it back.
 type turnSnap struct {
 	CreatureSpent         json.RawMessage `json:"creature_spent,omitempty"`
 	MovementUsedFt        int32           `json:"movement_used_ft,omitempty"`
@@ -291,6 +291,10 @@ type turnSnap struct {
 	AcBonus               int32           `json:"ac_bonus,omitempty"`
 	ExtraActionUsed       bool            `json:"extra_action_used,omitempty"`
 	DeathSaveRolled       bool            `json:"death_save_rolled,omitempty"`
+	Commanded             bool            `json:"commanded,omitempty"`
+	AttackedHostile       bool            `json:"attacked_hostile,omitempty"`
+	TookDamage            bool            `json:"took_damage,omitempty"`
+	RageEndPending        bool            `json:"rage_end_pending,omitempty"`
 	TurnState             string          `json:"turn_state"`
 }
 
@@ -302,6 +306,20 @@ func turnSnapOf(c playdb.Combatant) *turnSnap {
 		ObjectInteractionUsed: c.ObjectInteractionUsed, ReactionUsed: c.ReactionUsed, ReactionKind: c.ReactionKind, ReactionRound: c.ReactionRound,
 		AttacksMade: c.AttacksMade, ActionAttackKey: c.ActionAttackKey, BonusAttacksLeft: c.BonusAttacksLeft, AcBonus: c.AcBonus,
 		ExtraActionUsed: c.ExtraActionUsed, DeathSaveRolled: c.DeathSaveRolled, TurnState: c.TurnState,
+		Commanded: c.Commanded, AttackedHostile: c.AttackedHostile, TookDamage: c.TookDamage, RageEndPending: c.RageEndPending,
+	}
+}
+
+// restore writes the snapshot back on the combatant.
+func (t turnSnap) restore(id string) playdb.RestoreCombatantTurnParams {
+	return playdb.RestoreCombatantTurnParams{
+		ID: id, CreatureSpent: t.CreatureSpent, MovementUsedFt: t.MovementUsedFt, MovementUsedDft: t.MovementUsedDft, LastMoveDft: t.LastMoveDft,
+		Dashed: t.Dashed, Disengaged: t.Disengaged, JumpDoubled: t.JumpDoubled, MountMoveUsed: t.MountMoveUsed, ActionSurged: t.ActionSurged,
+		SpellCast: t.SpellCast, BonusSpellCast: t.BonusSpellCast, ActionUsed: t.ActionUsed, BonusActionUsed: t.BonusActionUsed,
+		ObjectInteractionUsed: t.ObjectInteractionUsed, ReactionUsed: t.ReactionUsed, ReactionKind: t.ReactionKind, ReactionRound: t.ReactionRound,
+		AttacksMade: t.AttacksMade, ActionAttackKey: t.ActionAttackKey, BonusAttacksLeft: t.BonusAttacksLeft, AcBonus: t.AcBonus,
+		ExtraActionUsed: t.ExtraActionUsed, DeathSaveRolled: t.DeathSaveRolled, TurnState: t.TurnState,
+		Commanded: t.Commanded, AttackedHostile: t.AttackedHostile, TookDamage: t.TookDamage, RageEndPending: t.RageEndPending,
 	}
 }
 
@@ -432,14 +450,7 @@ func (u *undoer) joinBack(ctx context.Context, j *joinUndo) error {
 		return fmt.Errorf("put back the initiative of the mount: %w", err)
 	}
 	if t := j.Turn; t != nil {
-		if err := q.RestoreCombatantTurn(ctx, playdb.RestoreCombatantTurnParams{
-			ID: j.Mount, CreatureSpent: t.CreatureSpent, MovementUsedFt: t.MovementUsedFt, MovementUsedDft: t.MovementUsedDft, LastMoveDft: t.LastMoveDft,
-			Dashed: t.Dashed, Disengaged: t.Disengaged, JumpDoubled: t.JumpDoubled, MountMoveUsed: t.MountMoveUsed, ActionSurged: t.ActionSurged,
-			SpellCast: t.SpellCast, BonusSpellCast: t.BonusSpellCast, ActionUsed: t.ActionUsed, BonusActionUsed: t.BonusActionUsed,
-			ObjectInteractionUsed: t.ObjectInteractionUsed, ReactionUsed: t.ReactionUsed, ReactionKind: t.ReactionKind, ReactionRound: t.ReactionRound,
-			AttacksMade: t.AttacksMade, ActionAttackKey: t.ActionAttackKey, BonusAttacksLeft: t.BonusAttacksLeft, AcBonus: t.AcBonus,
-			ExtraActionUsed: t.ExtraActionUsed, DeathSaveRolled: t.DeathSaveRolled, TurnState: t.TurnState,
-		}); err != nil {
+		if err := q.RestoreCombatantTurn(ctx, t.restore(j.Mount)); err != nil {
 			return fmt.Errorf("put back the mount's turn: %w", err)
 		}
 	}

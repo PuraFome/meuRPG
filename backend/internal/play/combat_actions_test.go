@@ -755,8 +755,8 @@ func TestMR012_DamageToAnNPCIsAppliedAndDefeatsIt(t *testing.T) {
 			t.Errorf("AdjustCombatantHitPoints(%s) = %v, want invalid_argument", name, err)
 		}
 	}
-	if _, err := a.adjustHP(t, e, "Toren", damageHP(1)); connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Errorf("AdjustCombatantHitPoints(a player's character) = %v, want invalid_argument (use the vitals)", err)
+	if _, err := a.adjustHP(t, e, "Toren", damageHP(1)); err != nil {
+		t.Errorf("AdjustCombatantHitPoints(a player's character) error = %v, want it taken", err)
 	}
 }
 
@@ -1299,7 +1299,16 @@ func TestCombatUndoRestoresTheLastAction(t *testing.T) {
 	if _, err := a.endTurn(t, a.master, e, true); err != nil {
 		t.Fatalf("EndTurn() error = %v", err)
 	}
-	wantBlockedBy(t, "UndoLastAction after a turn passed", a.undo(t, a.master, e, newKey()), blockedNothingToUndo)
+	wantTheEndBeforeTheDamage(t, a, e, rolled)
+}
+
+// wantTheEndBeforeTheDamage says the end of the turn is the last change, and the damage is not reached past it.
+func wantTheEndBeforeTheDamage(t *testing.T, a *armed, e *playv1.Encounter, damage string) {
+	t.Helper()
+	if id := a.log(t, a.master, e).GetUndoableEventId(); id == "" || id == damage {
+		t.Errorf("after a turn passed the log offers %q, want its end", id)
+	}
+	wantCode(t, "the damage after a turn passed", a.undo(t, a.master, e, damage), connect.CodeAborted)
 }
 
 // wantRefusedKeeping is wantRefused naming Toren, whose hit points stay at hp.
@@ -1934,8 +1943,8 @@ func TestEndTurnDiscardShowsTheDroppedAttackInTheLog(t *testing.T) {
 			t.Errorf("%s's log = %v, want %q", who, l, want)
 		}
 	}
-	if id := a.log(t, a.master, e).GetUndoableEventId(); id != "" {
-		t.Errorf("undoable event after the turn passed = %q, want none", id)
+	if id := a.log(t, a.master, e).GetUndoableEventId(); id == "" {
+		t.Error("nothing to undo after the turn passed, want its end offered")
 	}
 }
 
@@ -2014,9 +2023,9 @@ func TestCombatLogKeepsTheNewestEvents(t *testing.T) {
 	}
 }
 
-// TestCombatLogHidesEntriesOfCombatantsThatLeft: a combatant removed from the
-// combat leaves its lines anonymous, and a player does not get those.
-func TestCombatLogHidesEntriesOfCombatantsThatLeft(t *testing.T) {
+// TestCombatLogKeepsTheNameOfCombatantsThatLeft: a combatant removed from the
+// combat keeps its name in the lines written before, for every reader.
+func TestCombatLogKeepsTheNameOfCombatantsThatLeft(t *testing.T) {
 	t.Parallel()
 	a := newArmed(t)
 	e := a.threeAndAGoblin(t)
@@ -2028,23 +2037,12 @@ func TestCombatLogHidesEntriesOfCombatantsThatLeft(t *testing.T) {
 	})); err != nil {
 		t.Fatalf("RemoveCombatant() error = %v", err)
 	}
-	for _, r := range a.log(t, a.caio, e).GetRounds() {
-		for _, en := range r.GetEntries() {
-			if en.GetKind() == playv1.CombatLogKind_COMBAT_LOG_KIND_ATTACK {
-				t.Errorf("a player got an anonymous entry: %v", en)
-			}
+	for who, u := range map[string]*user{"a player": a.caio, "the master": a.master} {
+		if !slices.ContainsFunc(a.entriesOf(t, u, e), func(en *playv1.CombatLogEntry) bool {
+			return en.GetKind() == playv1.CombatLogKind_COMBAT_LOG_KIND_ATTACK && en.GetTargetLabel() == "Goblin" && !en.GetHidden()
+		}) {
+			t.Errorf("%s reads no attack on the Goblin by name", who)
 		}
-	}
-	found := false
-	for _, r := range a.log(t, a.master, e).GetRounds() {
-		for _, en := range r.GetEntries() {
-			if en.GetKind() == playv1.CombatLogKind_COMBAT_LOG_KIND_ATTACK && en.GetHidden() {
-				found = true
-			}
-		}
-	}
-	if !found {
-		t.Error("the master's log lacks the entry, marked as his alone")
 	}
 }
 

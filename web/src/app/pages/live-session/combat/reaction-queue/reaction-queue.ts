@@ -24,7 +24,6 @@ import {
   type ConcentrationAnswer,
   type ReactionAnswer,
 } from '../../../../core/combat/combat-client-types';
-import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import { ofThe } from '../../../../core/combat/move-plan';
 import { type QueueItem, masterQueue } from '../../../../core/combat/reaction-queue';
@@ -67,6 +66,7 @@ import { ReactionQueueWords } from './reaction-queue-words';
 import { ReadiedWaitLine } from './readied-wait-line';
 import { MasterReleaseStep } from './master-release-step';
 import { answerWarned, spentSlotAnswer } from '../answer-warned';
+import { goneError } from '../../../../core/combat/gone-errors';
 
 let nextId = 0;
 
@@ -388,7 +388,7 @@ export class ReactionQueue extends ReactionQueueWords {
       if (more) {
         this.extraWindow.set(w.id);
       }
-      this.error.set(more || combatErrorMessage(err, 'resolver o teste de concentração'));
+      this.error.set(more || goneError('question', err, 'resolver o teste de concentração'));
     } finally {
       this.busy.set(false);
     }
@@ -431,7 +431,7 @@ export class ReactionQueue extends ReactionQueueWords {
       if (more) {
         this.extraWindow.set(w.id);
       }
-      this.error.set(more || combatErrorMessage(err, 'resolver o teste de resistência'));
+      this.error.set(more || goneError('question', err, 'resolver o teste de resistência'));
     } finally {
       this.busy.set(false);
     }

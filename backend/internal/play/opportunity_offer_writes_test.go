@@ -17,6 +17,7 @@ var questionWrites = map[string]string{
 	"SkipPendingOpportunityOffersOfMover":       "takes offers out of pending with no attack: the change ends the questions of their attacks",
 	"SkipPendingOpportunityOffersBetweenAllies": "takes offers out of pending with no attack: the change ends the questions of their attacks",
 	"DeleteOpportunityOffersOfMove":             "deletes the offers of an undone move: the change ends the questions of their attacks",
+	"WaitOpportunityOfferAgain":                 "makes a passed over offer wait again: a question its reactor held comes back after it, by the same undo",
 
 	// reaction_windows
 	"InsertReactionWindow":              "opens a window, which no question names yet",
@@ -35,6 +36,7 @@ var questionWrites = map[string]string{
 
 	// inspiration_holds
 	"InsertInspirationHold":            "asks a question",
+	"RestoreInspirationHold":           "asks a dropped question again: the Inspiration its drop gave back is spent again, once",
 	"DeleteInspirationHold":            "drops one question: called by hold_forget.go only, which gives the Inspiration back; restarts the wait it held",
 	"DeleteInspirationHoldsOf":         "drops a roller's questions: called by hold_forget.go only, which gives the Inspiration back",
 	"DeleteOrphanInspirationHolds":     "drops the questions of a die that ran out: called by hold_forget.go only, which gives the Inspiration back",

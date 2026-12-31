@@ -1,13 +1,16 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from './diagnostics';
 
-import { combatRPC, endTurnOf, getEncounterRPC, beginAttackCombatRPC, torenSheet, toren } from './combat-support';
+import { combatRPC, endTurnOf, getEncounterRPC, beginAttackCombatRPC, tableForCombat, torenSheet, toren } from './combat-support';
+import { warlockBuild, warlockSheet } from './levelup-support';
 import { DRAGON } from './legendary-support';
-import { openSessionPage } from './live-session-support';
+import { endOpenSessionRPC, openSessionPage } from './live-session-support';
 import { movingTable, tapSquare } from './move-support';
 import { idOf, legendaryHitRPC, playRPC, rollDamageRPC } from './offturn-damage-support';
 import { goblinTrigger, readyRPC } from './ready-support';
 import { openOnHerTurn, refusedEnd, wolfHitBeforeHerTurn } from './own-turn-damage-support';
+import { newSignedInContext } from './support';
+import { setTableRulesRPC } from './table-rules-support';
 import { beginTheatreRPC, startTheatreRPC, theatreTable } from './theatre-support';
 
 // The damage of a creature's hit on a player's turn (#1623): an opportunity attack, a legendary action and a readied action.
@@ -217,6 +220,68 @@ test(
       await endTurnOf(p, m, campaignId, 'Sálvia');
     } finally {
       await t.done();
+    }
+  },
+);
+
+test(
+  'o bruxo, numa mesa de dados físicos, digita o fogo da Repreensão Infernal na vez do goblin',
+  { tag: ['@MR-034', '@RN-18', '@RN-02'] },
+  async ({ browser }) => {
+    test.setTimeout(240_000);
+    const viewport = { width: 1280, height: 900 };
+    const master = await newSignedInContext(browser, 'Mestre Teste', { viewport });
+    const player = await newSignedInContext(browser, 'Jogador Teste', { viewport });
+    const m = await master.newPage();
+    const p = await player.newPage();
+    await m.goto('/');
+    await p.goto('/');
+    const table = await tableForCombat(m, p, `Repreensão digitada ${Date.now()}`, true, true, { build: warlockBuild(3), sheet: warlockSheet[3] });
+    const { campaignId } = table;
+    try {
+      await setTableRulesRPC(m, campaignId, { diceMode: 'DICE_MODE_PHYSICAL' });
+      const enc = await beginAttackCombatRPC(m, table, { 'Capitão Goblin': 20, 'Goblin 1': 6, 'Goblin 2': 5, Selene: 1 }, {
+        'Capitão Goblin': [6, 7],
+        'Goblin 1': [14, 9],
+        'Goblin 2': [14, 10],
+      });
+      const scope = { campaignId, encounterId: enc.id };
+      const captain = idOf(enc, 'Capitão Goblin');
+      const hitPoints = async () => (await getEncounterRPC(m, campaignId)).combatants.find((c) => c.label === 'Capitão Goblin')!.hitPointsCurrent;
+      await openSessionPage(p, campaignId);
+
+      // The captain hits her on its own turn, and the master rolls and applies the damage.
+      const { options } = await playRPC<{ options: { attacks: { attack: { key: string } }[] } }>(m, 'GetTurnOptions', { ...scope, combatantId: captain });
+      const { pendingDamage } = await playRPC<{ pendingDamage: { id: string } }>(m, 'RollAttack', {
+        ...scope,
+        attackerId: captain,
+        attackKey: options.attacks[0].attack.key,
+        targetId: idOf(enc, 'Selene'),
+        d20Face: 19,
+        idempotencyKey: crypto.randomUUID(),
+      });
+      await playRPC(m, 'RollDamage', { ...scope, pendingDamageId: pendingDamage.id, typedSum: 4, idempotencyKey: crypto.randomUUID() });
+      await playRPC(m, 'ApplyPendingDamage', { ...scope, pendingDamageId: pendingDamage.id, idempotencyKey: crypto.randomUUID() });
+      expect(await hitPoints()).toBe(23);
+      await openSessionPage(m, campaignId);
+
+      await p.getByRole('button', { name: 'Usar Repreensão Infernal' }).click();
+      await p.getByRole('button', { name: 'Fechar' }).click();
+      // The captain fails its saving throw.
+      const save = m.getByRole('region', { name: 'Repreensão Infernal de Selene' });
+      await save.getByRole('button', { name: 'Digitar o resultado' }).click();
+      await save.getByLabel(/Role 1d20/).fill('3');
+      await save.getByRole('button', { name: 'Confirmar 3' }).click();
+
+      await p.getByRole('button', { name: 'Rolar o dano' }).click();
+      await p.getByLabel(/Role 3d10/).fill('17');
+      await p.getByRole('button', { name: 'Confirmar 17' }).click();
+      await expect.poll(hitPoints).toBe(6);
+      await expect(p.getByTestId('owed-damage')).toHaveCount(0);
+    } finally {
+      await endOpenSessionRPC(m, campaignId);
+      await master.close();
+      await player.close();
     }
   },
 );

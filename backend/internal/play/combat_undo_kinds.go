@@ -57,6 +57,8 @@ var undoers = map[string]func(*undoer, context.Context, actionEvent) error{
 	eventActionReadied:     (*undoer).readiedBack,
 	eventReadiedFired:      (*undoer).readiedFiredBack,
 	eventHitRider:          (*undoer).riderAnswered,
+	eventTurnEnded:         (*undoer).turnBack,
+	eventTurnPartEnded:     (*undoer).turnBack,
 
 	eventCombatantsAdded:       (*undoer).entryBack,
 	eventInitiativeSubmitted:   (*undoer).rollBack,
@@ -64,7 +66,7 @@ var undoers = map[string]func(*undoer, context.Context, actionEvent) error{
 	eventLegendarySaveAnswered: (*undoer).savesAnswered,
 	eventZoneMoved:             (*undoer).zoneMoveBack,
 	eventZoneMembersSet:        (*undoer).zoneMoveBack,
-	eventLastingSaved:          (*undoer).zoneMoveBack, // the answer to a catch's save (catchesBack)
+	eventLastingSaved:          (*undoer).effectSaved,
 
 	eventCombatantMounted:    (*undoer).mountBack,
 	eventCombatantDismounted: (*undoer).dismountBack,
@@ -333,10 +335,15 @@ func putBackConditions(ctx context.Context, c *combatTx, cc trapCaughtEvent, who
 
 // hitPointsAdjusted: the master's correction of a combatant's hit points.
 func (u *undoer) hitPointsAdjusted(ctx context.Context, ev actionEvent) error {
-	if who, ok := u.find(ev.Actor); ok && ev.Before != nil {
-		return u.setHP(ctx, who, *ev.Before)
+	who, ok := u.find(ev.Actor)
+	switch {
+	case !ok || ev.Before == nil:
+		return nil
+	case !holdsHP(who):
+		ev.Target = ev.Actor // damageApplied's own road: a correction has no pending damage that waits again
+		return u.damageApplied(ctx, ev)
 	}
-	return nil
+	return u.setHP(ctx, who, *ev.Before)
 }
 
 // putHitPoints puts the hit points of a combatant back: its own, or its character's.
@@ -398,7 +405,8 @@ func (u *undoer) conditionsSet(ctx context.Context, ev actionEvent) error {
 	return u.endedConcentrationBack(ctx, who, ev)
 }
 
-// tempBack gives back the temporary hit points the ended effects of the action took off (Heroism's).
+// tempBack gives back the temporary hit points the ended effects of the action took off (Heroism's). One whose hit
+// points the event keeps from before the turn passed has them there (catchesBack).
 func (u *undoer) tempBack(ctx context.Context, ev actionEvent) error {
 	if len(ev.TempCleared) == 0 {
 		return nil
@@ -407,9 +415,13 @@ func (u *undoer) tempBack(ctx context.Context, ev actionEvent) error {
 	if err != nil {
 		return err
 	}
-	for _, tc := range ev.TempCleared {
+	var before map[string]hpState
+	if ev.Turn != nil && ev.ZoneMove != nil {
+		before = ev.ZoneMove.HP
+	}
+	for _, tc := range slices.Backward(ev.TempCleared) { // the first of a combatant is what it had
 		who, ok := combatantByID(cs, tc.Combatant)
-		if !ok {
+		if _, there := before[tc.Combatant]; there || !ok {
 			continue
 		}
 		temp := min(tc.Temp, maxTempHitPoints)
@@ -470,7 +482,7 @@ func (u *undoer) endedConcentrationsBack(ctx context.Context, ev actionEvent) er
 	return nil
 }
 
-// endedZonesBack gives back the areas that ended with a concentration, as they were: an area whose caster is gone, or
+// endedZonesBack gives back the areas that ended, as they were: one of a concentration whose caster is gone, or
 // concentrates on something else by now, stays ended.
 func (u *undoer) endedZonesBack(ctx context.Context, ids []string) error {
 	if len(ids) == 0 {

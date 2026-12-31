@@ -87,7 +87,8 @@ function setup(
     campaignId: () => 'camp',
     encounter: () => e,
     isMaster: () => over.master ?? false,
-    state: () => ({ apply }),
+    state: () => ({ apply, turnLeft: {} }),
+    log: {},
     diceMode: () => 0,
     preference: () => 0,
     releaseMove,
@@ -226,5 +227,12 @@ describe('ReleaseSheets, the map of a readied action (#857, #856)', () => {
     sheets.open('nope');
     expect(releaseMove).not.toHaveBeenCalled();
     expect(turnOptions).not.toHaveBeenCalled();
+  });
+
+  it('gives the player’s release sheet what it follows to say the master undid', async () => {
+    const { sheets, dialogOpen } = setup();
+    sheets.open('w1');
+    await nextTurn();
+    expect(dialogOpen.mock.calls[0][1].data.undo).toBeDefined();
   });
 });

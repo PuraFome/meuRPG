@@ -279,6 +279,20 @@ describe('CombatView calls: one client call per action', () => {
     expect(view.error()).toBe('Você não pode fazer isso agora.');
   });
 
+  it.each([
+    ['offers.answer', [{ offer: OFFER }], 'declineOpportunity'],
+    ['offers.skip', [OFFER], 'skipOpportunity'],
+    ['offers.withdraw', [OFFER], 'withdrawOpportunity'],
+  ] as const)('%s says the offer is gone, and the screen updated', async (method, args, name) => {
+    const { view } = mountCombatView({
+      enc: grid('g', goblin(), toren()),
+      master: true,
+      api: { [name]: refuse(Code.Aborted) },
+    });
+    expect(await callPath(view, method, [...args])).toBe(false);
+    expect(view.error()).toBe('Essa oferta não existe mais. A tela foi atualizada.');
+  });
+
   it("the eye of a concentration's name sends the master's choice", async () => {
     const caster = goblin({
       concentrating: true,
@@ -858,16 +872,33 @@ describe('CombatView calls: small signals', () => {
     expect(view.settledTurn()).toBe('');
   });
 
-  it('adjustFor emits the vitals row of the character, and nothing for one without a row', () => {
+  it('adjustFor opens "Dano ou cura" for a character in a running combat, with the way to "Ajustar"', () => {
     const row = { characterId: 'toren-c' };
     const { fixture, view } = mountCombatView({
-      enc: grid('t', toren()),
+      enc: grid('t', toren({ hitPointsMax: 44 })),
+      inputs: { vitals: [row] },
+    });
+    const emitted: unknown[] = [];
+    fixture.componentInstance.adjust.subscribe((v: unknown) => emitted.push(v));
+    const open = vi.spyOn(view.sheets.actions, 'adjustNpc').mockImplementation(() => undefined);
+    view.adjustFor('toren-c');
+    view.adjustFor('other');
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenCalledWith('t', expect.objectContaining({ vitals: row }));
+    expect(emitted).toEqual([]);
+    (open.mock.calls[0][1] as { openFull(): void }).openFull();
+    expect(emitted).toEqual([row]);
+  });
+
+  it('adjustFor emits the vitals row outside a running combat', () => {
+    const row = { characterId: 'toren-c' };
+    const { fixture, view } = mountCombatView({
+      enc: encounter({ status: EncounterStatus.SETUP, combatants: [toren()] }),
       inputs: { vitals: [row] },
     });
     const emitted: unknown[] = [];
     fixture.componentInstance.adjust.subscribe((v: unknown) => emitted.push(v));
     view.adjustFor('toren-c');
-    view.adjustFor('other');
     expect(emitted).toEqual([row]);
   });
 

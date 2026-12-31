@@ -4,6 +4,8 @@ import {
   CombatLogEntrySchema,
   CombatLogRoundSchema,
   ListCombatLogResponseSchema,
+  UndoStepKind,
+  UndoStepSchema,
   type ListCombatLogResponse,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { CombatClient } from './combat-client';
@@ -195,6 +197,23 @@ describe('CombatLogState (since_seq)', () => {
     answers.push(answer([], { lastSeq: 30 }));
     await log.load(api, 'c1', 'e1');
     expect(log.undoable()).toBeNull();
+  });
+
+  it('keeps the step of the answer, and forgets it when an answer comes without one', async () => {
+    const withStep = answer([[1, [entry('a', 10)]]], {
+      lastSeq: 10,
+      full: true,
+      undoableEventId: 'ev-a',
+    });
+    withStep.undoStep = create(UndoStepSchema, { kind: UndoStepKind.MOVE, amount: 2 });
+    answers.push(withStep, answer([], { lastSeq: 10, undoableEventId: 'ev-b' }));
+    await log.load(api, 'c1', 'e1');
+    expect(log.undoStep()?.kind).toBe(UndoStepKind.MOVE);
+    await log.load(api, 'c1', 'e1');
+    expect(log.undoStep()).toBeUndefined();
+    log.undoStep.set(withStep.undoStep);
+    log.clear();
+    expect(log.undoStep()).toBeUndefined();
   });
 
   it('starts over for another combat', async () => {

@@ -61,6 +61,7 @@ var replayRestoredBy = map[string]string{
 	"endedZones":          "append only during a replay: the restored header hides what it added",
 	"conditionsBefore":    "writeAmbient sets both pictures aside (empty) before the replayed action and puts the old ones back: a replay writes maps of its own",
 	"caught":              "writeAmbient sets it aside (nil) before the replayed action and puts it back: a replay takes a shot of its own",
+	"ending":              "beginEnding assigns a new one, which the copy takes away; one from before the replay gets only ids of rows the refusal takes out and values as they were, which an undo finds unchanged",
 	"relabeled":           "append only during a replay (takeEnded moves what the replay added to its own event): the restored header hides what it added",
 	"fell":                "append only during a replay: the restored header hides what it added",
 	"endedHolds":          "append only during a replay: takeEnded puts the grapples the replay ended on its own event, so they go with it, and the restored header hides what it added",

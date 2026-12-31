@@ -189,7 +189,7 @@ export class CombatCombatantCalls {
     return need(res.encounter, 'EndCombatEffect');
   }
 
-  /** The master's "Dano/Cura" on an NPC. */
+  /** The master's "Dano/Cura" on a combatant, an NPC or a player's character. */
   async adjustHitPoints(
     campaignId: string,
     encounterId: string,

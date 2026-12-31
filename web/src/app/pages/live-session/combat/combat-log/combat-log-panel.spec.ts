@@ -14,6 +14,8 @@ import {
   CombatantKind,
   EncounterBlockedReason,
   EncounterBlockedSchema,
+  UndoStepKind,
+  UndoStepSchema,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { CombatLogState } from '../../../../core/combat/combat-log-state';
@@ -172,5 +174,98 @@ describe('CombatLogPanel: the notice of a concentration that ended with no hit',
     expect(notice(el)).toBeNull();
     feed(ended('a'));
     expect(notice(el)).toBeNull();
+  });
+});
+
+describe('CombatLogPanel: the question of the undo', () => {
+  function open(set: (log: CombatLogState) => void) {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: CombatClient, useValue: {} },
+        { provide: MatDialog, useValue: { open: vi.fn() } },
+        { provide: MatBottomSheet, useValue: { open: vi.fn() } },
+      ],
+    });
+    const log = new CombatLogState();
+    set(log);
+    const fixture = TestBed.createComponent(CombatLogPanel);
+    fixture.componentRef.setInput('log', log);
+    fixture.componentRef.setInput(
+      'encounter',
+      encounter({
+        combatants: [
+          combatant({ id: 't', label: 'Toren', kind: CombatantKind.PLAYER }),
+          combatant({ id: 'g1', label: 'Goblin 1' }),
+        ],
+      }),
+    );
+    fixture.componentRef.setInput('campaignId', 'c');
+    fixture.componentRef.setInput('state', new CombatState());
+    fixture.componentRef.setInput('master', true);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const ask = async () => {
+      const button = [...el.querySelectorAll('button')].find((b) =>
+        b.textContent?.includes('Desfazer última ação'),
+      )!;
+      button.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      return el.querySelector('[role="alertdialog"]')!;
+    };
+    return { el, ask };
+  }
+
+  const applied = (log: CombatLogState) => {
+    log.rounds.set([
+      create(CombatLogRoundSchema, {
+        round: 2,
+        entries: [
+          create(CombatLogEntrySchema, {
+            id: 'a',
+            kind: CombatLogKind.ATTACK,
+            actorId: 'g1',
+            actorLabel: 'Goblin 1',
+            targetId: 't',
+            targetLabel: 'Toren',
+            undoable: true,
+          }),
+        ],
+      }),
+    ]);
+    log.undoableId.set('ev');
+    log.undoStep.set(
+      create(UndoStepSchema, {
+        kind: UndoStepKind.DAMAGE_APPLIED,
+        actorCombatantId: 'g1',
+        targetCombatantId: 't',
+        amount: 5,
+      }),
+    );
+    log.loaded.set(true);
+  };
+
+  it('has the step and what stays, both describing the dialog, and the focus on "Voltar"', async () => {
+    const { ask } = open(applied);
+    const dialog = await ask();
+    const lines = [...dialog.querySelectorAll('p')];
+    expect(lines.map((p) => p.textContent?.trim())).toEqual([
+      'Desfazer o dano de 5 aplicado em Toren?',
+      'Ficam o ataque do Goblin 1 e o dano rolado.',
+    ]);
+    expect(dialog.getAttribute('aria-describedby')).toBe(lines.map((p) => p.id).join(' '));
+    expect(document.activeElement?.textContent?.trim()).toBe('Voltar');
+  });
+
+  it('offers the undo of a step with no entry of its own, with one line', async () => {
+    const { ask } = open((log) => {
+      log.undoableId.set('ev');
+      log.undoStep.set(create(UndoStepSchema, { kind: UndoStepKind.OTHER }));
+      log.loaded.set(true);
+    });
+    const dialog = await ask();
+    const lines = [...dialog.querySelectorAll('p')];
+    expect(lines.map((p) => p.textContent?.trim())).toEqual(['Desfazer a última ação?']);
+    expect(dialog.getAttribute('aria-describedby')).toBe(lines[0].id);
   });
 });

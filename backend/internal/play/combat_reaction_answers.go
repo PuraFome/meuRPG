@@ -313,7 +313,7 @@ func (s *Service) answerHellishRebuke(ctx context.Context, c *combatTx, m authz.
 		if m.Role != authz.RoleMaster {
 			return errWindowDenied()
 		}
-		return s.resolveRebuke(ctx, c, w, reactor, t, req, got)
+		return s.resolveRebuke(ctx, c, m, w, reactor, t, req, got)
 	}
 	if !use {
 		got.kind = eventReactionDeclined
@@ -349,7 +349,7 @@ func (s *Service) answerHellishRebuke(ctx context.Context, c *combatTx, m authz.
 	if ai >= 0 && cs[ai].Kind != kindPlayer {
 		return s.askAggressorSave(ctx, c, w, t, got)
 	}
-	return s.resolveRebuke(ctx, c, w, reactor, t, &playv1.AnswerReactionRequest{Roll: &playv1.AnswerReactionRequest_RollInApp{RollInApp: true}}, got)
+	return s.resolveRebuke(ctx, c, m, w, reactor, t, &playv1.AnswerReactionRequest{Roll: &playv1.AnswerReactionRequest_RollInApp{RollInApp: true}}, got)
 }
 
 // rebukePayment is what the answer pays for the spell: the Infernal Legacy (a 2nd-level cast, no slot)
@@ -409,8 +409,8 @@ type rebukeSave struct {
 	saved  bool
 }
 
-// resolveRebuke rolls the aggressor's saving throw and puts the fire on it.
-func (s *Service) resolveRebuke(ctx context.Context, c *combatTx, w playdb.ReactionWindow, reactor playdb.Combatant, t windowTrigger, req *playv1.AnswerReactionRequest, got *answered) error {
+// resolveRebuke rolls the aggressor's saving throw and puts the fire on it, or leaves it to be typed (rebukeFire).
+func (s *Service) resolveRebuke(ctx context.Context, c *combatTx, m authz.Membership, w playdb.ReactionWindow, reactor playdb.Combatant, t windowTrigger, req *playv1.AnswerReactionRequest, got *answered) error {
 	cs, err := listCombatants(ctx, c)
 	if err != nil {
 		return err
@@ -430,11 +430,6 @@ func (s *Service) resolveRebuke(ctx context.Context, c *combatTx, w playdb.React
 	}
 	// Evasion: the aggressor's Dexterity save that passes takes none of the fire, one that fails takes half.
 	share := combat.HalfSaveShare(combat.Creature{Conditions: aggressor.Conditions, Evasion: sheet.Traits.Evasion}, "dex", sv.saved)
-	// The fire: the server rolls it in the app (2d10 and a d10 for each slot level above the 1st).
-	fire, err := dice.Roll(s.roller, dice.Expr{Count: int(t.Dice), Sides: hellishDieSides})
-	if err != nil {
-		return fmt.Errorf("roll the fire: %w", err)
-	}
 	p, err := c.q.InsertPendingDamage(ctx, playdb.InsertPendingDamageParams{
 		EncounterID: c.enc.ID, AttackerID: &reactor.ID, TargetID: aggressor.ID, AttackKey: spellHellishRebuke, Status: pendingAwaitingRoll,
 		DiceCount: t.Dice, DiceSides: hellishDieSides, DamageType: "damage-type:fire", CreatedAt: c.now, Half: share == combat.ShareHalf,
@@ -446,18 +441,19 @@ func (s *Service) resolveRebuke(ctx context.Context, c *combatTx, w playdb.React
 	if w.Step == stepSecond { // the master only rolled the aggressor's save: the choice was the reactor's
 		byMaster = t.ByMaster
 	}
-	fire, counted, err := s.floorRebuke(ctx, c, reactor, fire)
-	if err != nil {
-		return err
+	hit, owed := damageHit{Pending: p.ID}, false
+	if share != combat.ShareNone {
+		if owed, err = s.rebukeTyped(ctx, c, m, reactor); err != nil {
+			return err
+		}
 	}
-	hit, vit, err := s.landRolled(ctx, c, p, aggressor, fire, counted, share)
-	if err != nil {
-		return err
-	}
-	if vit != nil {
-		got.vitals = append(got.vitals, vit)
+	if !owed {
+		if hit, err = s.rebukeFire(ctx, c, p, reactor, aggressor, share, got); err != nil {
+			return err
+		}
 	}
 	s.rebukeEvent(c, w, reactor, aggressor, t, sv, hit, byMaster, got)
+	got.ev.Reaction.Owed = owed
 	if _, err := s.closeWindow(ctx, c, w, windowAnswered, reaction.ReasonNone, windowOutcome{ByMaster: byMaster, Used: true, Slot: got.ev.Reaction.Slot, Racial: t.Racial}, ""); err != nil {
 		return err
 	}
@@ -469,6 +465,33 @@ func (s *Service) resolveRebuke(ctx context.Context, c *combatTx, w playdb.React
 		}},
 	}
 	return nil
+}
+
+// rebukeTyped says the fire waits for its typed roll: the reactor is a player's character and the table forces physical
+// dice (RN-18), as for any spell damage there.
+func (s *Service) rebukeTyped(ctx context.Context, c *combatTx, m authz.Membership, reactor playdb.Combatant) (bool, error) {
+	if reactor.Kind != kindPlayer {
+		return false, nil
+	}
+	force, err := s.dice.ForcedDice(ctx, c.tx, c.session.CampaignID, m.UserID)
+	return force == DiceForcedPhysical, err
+}
+
+// rebukeFire rolls the fire in the app (2d10 and a d10 for each slot level above the 1st) and lands it.
+func (s *Service) rebukeFire(ctx context.Context, c *combatTx, p playdb.PendingDamage, reactor, aggressor playdb.Combatant, share combat.SaveShare, got *answered) (damageHit, error) {
+	fire, err := dice.Roll(s.roller, dice.Expr{Count: int(p.DiceCount), Sides: hellishDieSides})
+	if err != nil {
+		return damageHit{}, fmt.Errorf("roll the fire: %w", err)
+	}
+	fire, counted, err := s.floorRebuke(ctx, c, reactor, fire)
+	if err != nil {
+		return damageHit{}, err
+	}
+	hit, vit, err := s.landRolled(ctx, c, p, aggressor, fire, counted, share)
+	if vit != nil {
+		got.vitals = append(got.vitals, vit)
+	}
+	return hit, err
 }
 
 // rebukeSave rolls the aggressor's Dexterity saving throw against the caster's DC. A player rolls in

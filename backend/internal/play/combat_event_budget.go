@@ -11,11 +11,11 @@ import (
 // 00200). Some lists an event keeps only so that the master's undo puts back more than
 // the action itself needs: the lines it takes back with the action, what an effect that
 // ended left behind, the Hunter's Marks a cast took off, the concentrations an action ended by incapacitating their
-// casters, the areas that ended with a concentration and the windows of a discarded hit. An action must never fail
+// casters, the areas that ended and the windows of a discarded hit. An action must never fail
 // because of them, so an event over undoHelpersBudget drops them, one at a time, until it fits, and its undo then does
 // what it did without them (the lines stay and stop the undo chain, the lethargy stays, the first target stays unmarked,
-// the concentration stays ended, the area stays off the map, the hit goes on to its roll). The last is what an area did
-// because of the event: without it the event is not undone (AreaLost).
+// the concentration stays ended, the area stays off the map, the hit goes on to its roll). The last two are what an area did
+// because of the event. An end of turn's mark goes first: without it, or without what the areas did, the event is not undone (no Turn, AreaLost).
 
 // undoHelpersBudget is how many bytes of Go's encoding an event may take with its undo
 // helpers. The database checks its own text of the JSON, which writes a space after each
@@ -26,13 +26,20 @@ import (
 // put back), and dropping its helpers there would undo less than the table allows.
 const undoHelpersBudget = 14000
 
-// undoHelpers are those lists, in the order an event over the budget drops them: the
-// lists of line IDs first, which only tidy the log and the undo chain, then the lists
-// that put rows back.
+// undoHelpers are those lists, in the order an event over the budget drops them: a
+// turn's mark (an end kept with half of its lists must not be offered), the lists of line IDs, which
+// only tidy the log and the undo chain, then the lists that put rows back.
 var undoHelpers = []struct {
 	name string
 	drop func(*actionEvent) bool
 }{
+	{"turn", func(ev *actionEvent) bool { // the rows it puts back are of no use without it
+		had := ev.Turn != nil
+		if had {
+			ev.Turn, ev.Restore = nil, nil
+		}
+		return had
+	}},
 	{"reveal_lines", func(ev *actionEvent) bool { return dropList(&ev.RevealLines) }},
 	{"follow_up_lines", func(ev *actionEvent) bool {
 		return dropList(&ev.FollowUpLines)

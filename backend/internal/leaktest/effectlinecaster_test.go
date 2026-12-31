@@ -321,22 +321,29 @@ func TestRN10_TheLineOfACastThatLeftAnEffectGoesWithItsHiddenCaster(t *testing.T
 	}
 }
 
-// Caio sees NPC B, so he reads its name on the line; Ana does not. The line stays when B leaves the combat, naming nobody.
+// Caio sees NPC B, so he reads its name on the line; Ana does not. Both lines stay as they were when B leaves the combat (#1909):
+// his keeps the name, and hers goes on naming nobody.
 func TestRN10_ASeenCasterIsNamedAndItsLineStaysWhenItLeaves(t *testing.T) {
 	z := newEffTable(t, false)
 	z.mark()
 	z.castFrom("spell:longstrider", "B", []string{"ana"}, 10)
-	for name, want := range map[string]string{"ana": "", "caio": z.label["B"]} {
-		got := z.entriesOf(z.readers()[name], effAdded)
-		if len(got) != 1 || got[0].GetActorLabel() != want {
-			t.Errorf("%s reads %v, want one line with the actor %q", name, got, want)
+	want := map[string]string{"ana": "", "caio": z.label["B"], "master": z.label["B"]}
+	named := func(when string) {
+		for name, p := range z.readers() {
+			got := z.entriesOf(p, effAdded)
+			if len(got) != 1 || got[0].GetActorLabel() != want[name] || (got[0].GetActorId() == "") != (want[name] == "") {
+				t.Errorf("%s, %s reads %v, want one line with the actor %q", when, name, got, want[name])
+			}
 		}
 	}
-	must(z.master.combat.RemoveCombatant(t.Context(), rq(&playv1.RemoveCombatantRequest{CampaignId: z.campaign, EncounterId: z.enc.GetId(), CombatantId: z.ids["B"], IdempotencyKey: newKey()})))
-	for name, p := range map[string]*person{"ana": z.ana, "caio": z.caio} {
-		got := z.entriesOf(p, effAdded)
-		if len(got) != 1 || got[0].GetActorId() != "" || got[0].GetActorLabel() != "" {
-			t.Errorf("after B left, %s reads %v, want the line with no actor", name, got)
-		}
+	named("before B leaves")
+	before := map[string]*playv1.CombatLogEntry{}
+	for name, p := range z.readers() {
+		before[name] = z.entriesOf(p, effAdded)[0]
+	}
+	z.remove("B")
+	named("after B left")
+	for name, p := range z.readers() {
+		wantSameLines(t, name, plain(t, before[name]), plain(t, z.entriesOf(p, effAdded)[0]))
 	}
 }

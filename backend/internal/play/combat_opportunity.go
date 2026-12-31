@@ -238,6 +238,7 @@ func (s *Service) pruneOffers(ctx context.Context, c *combatTx) error {
 		if _, err := c.q.SetOpportunityOfferState(ctx, playdb.SetOpportunityOfferStateParams{ID: o.ID, State: offerSkipped, AnsweredAt: &c.now}); err != nil {
 			return fmt.Errorf("skip an offer nobody can answer: %w", err)
 		}
+		c.keepOffer(o)
 		// The mover's player always read the offer; the reactor's only as their page showed it.
 		c.released.own = append(c.released.own, byID[o.MoverID])
 		if c.offerShown(byID, cs, o) {

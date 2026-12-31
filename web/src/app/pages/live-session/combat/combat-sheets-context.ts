@@ -15,6 +15,7 @@ import {
 import type { CombatClient } from '../../../core/combat/combat-client';
 import type { CombatCalls } from '../../../core/combat/combat-calls';
 import type { CombatState } from '../../../core/combat/combat-state';
+import type { UndoneLog } from '../../../core/combat/undone-watch';
 import type { SpellCatalog } from '../../../core/combat/spell-catalog';
 import type { CreaturesClient } from '../../../core/creatures/creatures-client';
 import type { MapState } from '../../../core/maps/map-state';
@@ -61,6 +62,8 @@ export interface CombatSheetsContext {
   readonly subject: () => Combatant | null;
   readonly isMaster: () => boolean;
   readonly state: () => CombatState;
+  /** The page's combat log (a player's sheet reads there that its roll was undone). */
+  readonly log?: UndoneLog;
   /** The words of a refused end of turn, or `''` for the usual ones. */
   readonly endTurnWords: (err: unknown) => string;
   readonly diceMode: () => DiceMode;

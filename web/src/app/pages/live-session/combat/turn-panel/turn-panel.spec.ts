@@ -328,6 +328,22 @@ describe('TurnPanel', () => {
       expect(plain.querySelector('app-cutting-words-row app-action-row')).toBeNull();
     });
   });
+
+  it('says the turn went back to who was before, where "Você é o próximo" stands', () => {
+    const fixture = TestBed.createComponent(TurnPanel);
+    fixture.componentRef.setInput(
+      'encounter',
+      encounter({ currentCombatantId: 'brisa', combatants: order }),
+    );
+    fixture.componentRef.setInput('turnLeft', {
+      lead: 'O mestre devolveu a vez para Brisa.',
+      rest: 'A sua vem em seguida.',
+    });
+    fixture.detectChanges();
+    const line = (fixture.nativeElement as HTMLElement).querySelector('.turn__next')!;
+    expect(line.getAttribute('role')).toBe('status');
+    expect(textOf(line)).toBe('O mestre devolveu a vez para Brisa. A sua vem em seguida.');
+  });
 });
 
 describe('TurnPanel as a beast (MR-037, E9-11 state 3)', () => {

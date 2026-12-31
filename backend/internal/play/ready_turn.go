@@ -37,7 +37,8 @@ func loseReadiedAtTurnStart(ctx context.Context, c *combatTx, ids []string, roun
 // their turns are skipped, so the start of the next turn, which ends a readied action, would never come. It runs in
 // settleChange, after every change to a combat, so no path that writes `defeated` or `dismissed` is missed; the line is
 // written before the change's own event, and the undo of that change goes past it (chainReadiedDefeat) and leaves the row
-// lost: a revived or returned readier does not get it back, and its Ready cannot be undone any more (chainReadied).
+// lost: a revived or returned readier does not get it back, and its Ready cannot be undone any more (chainReadied). The
+// undo of a turn's end is the exception: it makes ready again what the end lost (turnBack.Readied).
 // FireReadied refuses a defeated, dismissed, down or incapacitated readier all the same: this keeps none waiting, it never
 // replaces that check. It takes the waiting rows and every combatant (the dismissed too) and gives back the rows still waiting.
 func loseReadiedOfDefeated(ctx context.Context, c *combatTx, rows []playdb.ReadiedAction, cs []playdb.Combatant) ([]playdb.ReadiedAction, error) {
@@ -68,6 +69,12 @@ func loseReadied(ctx context.Context, c *combatTx, row playdb.ReadiedAction, rou
 // markReadiedLost marks the row lost and writes its readied_lost line; defeated and dismissed say the readier's defeat,
 // or its leaving the order, ended it.
 func markReadiedLost(ctx context.Context, c *combatTx, row playdb.ReadiedAction, who playdb.Combatant, round int32, defeated, dismissed bool) error {
+	if c.ending != nil { // the undo of the end makes it ready again, whatever lost it
+		c.ending.back.Readied = append(c.ending.back.Readied, row.ID)
+		if row.Kind == readiedSpell { // its concentration ends with it
+			c.ending.back.Held = append(c.ending.back.Held, who.ID)
+		}
+	}
 	if err := c.q.SetReadiedActionStatus(ctx, playdb.SetReadiedActionStatusParams{ID: row.ID, Status: readiedLost}); err != nil {
 		return fmt.Errorf("lose the readied action: %w", err)
 	}
@@ -77,7 +84,7 @@ func markReadiedLost(ctx context.Context, c *combatTx, row playdb.ReadiedAction,
 }
 
 // chainReadiedDefeat: a readied action lost to its readier's defeat (or dismissal) is written before the event of the change that
-// defeated it, and never closes the undo's chain: the undo acts on that change, and the row stays lost.
+// defeated it, and never closes the undo's chain: the undo acts on that change (only a turn's end gives the row back).
 func chainReadiedDefeat(c chainEvent) chainVerdict {
 	if c.row.Kind != eventReadiedLost {
 		return chainGoOn

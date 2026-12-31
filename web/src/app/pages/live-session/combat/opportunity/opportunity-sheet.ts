@@ -18,7 +18,6 @@ import type {
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { ownCombatant } from '../../../../core/combat/combat-view';
-import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import {
   type ReactorAttack,
@@ -35,6 +34,7 @@ import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
 import { givesWayToDie, givesWayWhenSettled } from '../settled-sheet';
 import { ownDie } from '../../../../core/combat/die-first';
+import { goneError } from '../../../../core/combat/gone-errors';
 
 /** How often the prompt's countdown redraws, in ms. */
 const CLOCK_TICK_MS = 1000;
@@ -237,7 +237,7 @@ export class OpportunitySheet {
       );
       this.sheet.close(null);
     } catch (err) {
-      this.error.set(combatErrorMessage(err, 'responder'));
+      this.error.set(goneError('offer', err, 'responder'));
     } finally {
       this.busy.set(false);
     }

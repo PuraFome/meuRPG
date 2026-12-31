@@ -10,16 +10,23 @@
       <app-options-reading [reading]="reading()" lineId="attack-reading" />
       </div>
     </div>
-    <button type="button" class="sheet__close" aria-label="Fechar" [disabled]="s.busy()" (click)="close()">
+    <button type="button" class="sheet__close" [class.sheet__gone]="!!s.notice()" aria-label="Fechar" [disabled]="s.busy()" (click)="close()">
       <mat-icon aria-hidden="true">close</mat-icon>
     </button>
   </div>
 
-  @if (!s.typing()) {
-    <app-attack-steps [steps]="stepList()" />
-  }
+  <div class="sheet__rest" [hidden]="!!s.notice()">
+    @if (!s.typing()) {
+      <app-attack-steps [steps]="stepList()" />
+    }
+  </div>
 
   <div #body class="sheet__body" data-roll>
+  <app-undone-notice [notice]="s.notice()" />
+  <div class="sheet__foot" [class.sheet__gone]="!s.notice()">
+    <app-undone-button [notice]="s.notice()" [label]="doneLabel" look="sheet__done" (done)="close()" />
+  </div>
+  <div class="sheet__rest" [hidden]="!!s.notice()">
   @if (s.error()) {
     <div class="mr-notice mr-notice--danger" role="alert">
       <mat-icon aria-hidden="true">error</mat-icon>
@@ -284,6 +291,7 @@
       }
     }
   }
+  </div>
 
   </div>
 </div>

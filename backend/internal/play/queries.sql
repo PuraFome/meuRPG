@@ -167,13 +167,15 @@ RETURNING *;
 -- same_turn_of is the current combatant that this write replaces by another
 -- member of its group, on the same turn (NULL otherwise): the areas of spells
 -- mark who they caught as "<round>:<current combatant>[:suffix]", and those
--- marks are renamed to the new one (RN-37).
+-- marks are renamed to the new one (RN-37). An undo that goes back to an
+-- earlier round renames none.
 WITH renamed AS (
     UPDATE spell_zones
     SET hit_marks = replace(hit_marks::TEXT,
         '"' || sqlc.arg(round)::INT4::TEXT || ':' || sqlc.narg(same_turn_of)::TEXT,
         '"' || sqlc.arg(round)::INT4::TEXT || ':' || sqlc.narg(current_combatant_id)::UUID::TEXT)::JSONB
     WHERE encounter_id = sqlc.arg(id) AND sqlc.narg(same_turn_of)::TEXT IS NOT NULL
+      AND EXISTS (SELECT 1 FROM encounters AS e WHERE e.id = sqlc.arg(id) AND e.round = sqlc.arg(round))
     RETURNING id -- CockroachDB refuses a WITH clause that returns no column
 )
 UPDATE encounters
@@ -311,7 +313,7 @@ SET turn_state = $2
 WHERE id = $1;
 
 -- name: RestoreCombatantTurn :exec
--- The undo of a mount puts back every column the join of a turn reset (ResetCombatantTurn) and the turn state.
+-- The undo of a mount or of a passed turn puts back what a turn's start resets (ResetCombatantTurn, bar the initiative's) and the turn state.
 UPDATE combatants
 SET creature_spent = sqlc.arg(creature_spent), movement_used_ft = sqlc.arg(movement_used_ft), movement_used_dft = sqlc.arg(movement_used_dft),
     last_move_dft = sqlc.arg(last_move_dft), dashed = sqlc.arg(dashed), disengaged = sqlc.arg(disengaged), jump_doubled = sqlc.arg(jump_doubled),
@@ -320,7 +322,8 @@ SET creature_spent = sqlc.arg(creature_spent), movement_used_ft = sqlc.arg(movem
     object_interaction_used = sqlc.arg(object_interaction_used), reaction_used = sqlc.arg(reaction_used), reaction_kind = sqlc.narg(reaction_kind),
     reaction_round = sqlc.narg(reaction_round), attacks_made = sqlc.arg(attacks_made), action_attack_key = sqlc.narg(action_attack_key),
     bonus_attacks_left = sqlc.arg(bonus_attacks_left), ac_bonus = sqlc.arg(ac_bonus), extra_action_used = sqlc.arg(extra_action_used),
-    death_save_rolled = sqlc.arg(death_save_rolled), turn_state = sqlc.arg(turn_state)
+    death_save_rolled = sqlc.arg(death_save_rolled), turn_state = sqlc.arg(turn_state), commanded = sqlc.arg(commanded),
+    attacked_hostile = sqlc.arg(attacked_hostile), took_damage = sqlc.arg(took_damage), rage_end_pending = sqlc.arg(rage_end_pending)
 WHERE id = sqlc.arg(id);
 
 -- name: CarryRiders :exec
@@ -978,11 +981,13 @@ WHERE game_session_id = sqlc.arg(game_session_id) AND character_id = sqlc.arg(ch
 
 -- name: ListEncounterCombatEvents :many
 -- The events that count in the combat highlights (MR-032), oldest first, with
--- the undos that may take them back (and the take-out of a part of a group, which takes the damage's roll back).
+-- the undos that may take them back (and the take-out of a part of a group, which takes the damage's roll back), and
+-- the removals, which keep who left.
 SELECT id, kind, payload FROM session_events
 WHERE encounter_id = $1
   AND kind IN ('attack_rolled', 'damage_rolled', 'damage_applied', 'spell_cast', 'action_taken', 'action_undone', 'damage_part_removed',
-    'reaction_answered', 'reaction_used', 'spell_zone_triggered', 'lasting_effect_triggered', 'legendary_save_answered')
+    'reaction_answered', 'reaction_used', 'spell_zone_triggered', 'lasting_effect_triggered', 'legendary_save_answered',
+    'combatant_removed')
 ORDER BY seq
 LIMIT 20000;
 
@@ -1108,10 +1113,11 @@ ORDER BY cb.order_index, cb.created_at, cb.id;
 
 -- name: SetCreatureCombatantsDismissed :many
 -- Hides (or brings back) the combatants of the creatures in the combat. A
--- dismissed one is out of the turn. Returns their IDs.
+-- dismissed one is out of the turn, and stays out when it comes back, unless
+-- the undo gave it its turn first. Returns their IDs.
 WITH changed AS (
     UPDATE combatants
-    SET dismissed = sqlc.arg(dismissed), turn_state = 'idle'
+    SET dismissed = sqlc.arg(dismissed), turn_state = CASE WHEN sqlc.arg(dismissed) THEN 'idle' ELSE turn_state END
     WHERE encounter_id = sqlc.arg(encounter_id) AND creature_id = ANY(sqlc.arg(creature_ids)::UUID[])
     RETURNING id
 )
@@ -1242,6 +1248,12 @@ UPDATE opportunity_offers
 SET state = $2, attack_pending_id = $3, answered_at = $4
 WHERE id = $1
 RETURNING *;
+
+-- name: WaitOpportunityOfferAgain :exec
+-- The undo of the turn's end that passed it over: the offer waits as it did before.
+UPDATE opportunity_offers
+SET state = 'pending', answered_at = $2
+WHERE id = $1;
 
 -- name: SkipPendingOpportunityOffersOfMover :execrows
 -- The master ended the mover's turn: what it waited for is passed over.
@@ -1531,14 +1543,24 @@ WHERE id = $1 AND status <> 'closed';
 
 -- name: CloseRollModeRequestsOf :many
 -- A new request, a used one, the end of the turn or of the combat: the open requests
--- of the combatant are closed. The IDs come back for the event, in ID order.
-WITH changed AS (
-    UPDATE roll_mode_requests
-    SET status = 'closed', answered_at = COALESCE(answered_at, $2)
-    WHERE combatant_id = $1 AND status IN ('pending', 'answered')
-    RETURNING id
+-- of the combatant are closed. They come back as they were, in ID order.
+WITH was AS (
+    SELECT q.id, q.status, q.answered_at FROM roll_mode_requests AS q
+    WHERE q.combatant_id = $1 AND q.status IN ('pending', 'answered')
+), changed AS (
+    UPDATE roll_mode_requests AS r
+    SET status = 'closed', answered_at = COALESCE(r.answered_at, $2)
+    FROM was
+    WHERE r.id = was.id
+    RETURNING was.id, was.status, was.answered_at
 )
-SELECT id FROM changed ORDER BY id;
+SELECT id, status, answered_at FROM changed ORDER BY id;
+
+-- name: ReopenRollModeRequest :exec
+-- The undo of the turn's end that closed it: the request is open as it was.
+UPDATE roll_mode_requests
+SET status = $2, answered_at = $3
+WHERE id = $1;
 
 -- name: InsertCombatReason :one
 INSERT INTO combat_reasons (encounter_id, kind, reason, created_at)
@@ -2003,12 +2025,13 @@ INSERT INTO combatant_states (
     id, encounter_id, combatant_id, kind, source_id, ends_combatant_id, ends_phase, ends_round, started_round, amount, created_at,
     group_id, source_key, source_kind, concentration, condition_keys, modifiers, duration_kind,
     end_save_ability, start_save_ability, save_dc, on_fail_effect, follows_key,
-    trigger_dice, trigger_damage_type, trigger_max_triggers, player_visible, audience, player_label
+    trigger_dice, trigger_damage_type, trigger_max_triggers, player_visible, audience, player_label, triggers_fired
 ) VALUES (
-    COALESCE(sqlc.narg(id)::UUID, gen_random_uuid()), $1, $2, 'effect', sqlc.narg(source_id), sqlc.narg(ends_combatant_id), sqlc.narg(ends_phase), sqlc.narg(ends_round), $3, 0, $4,
+    COALESCE(sqlc.narg(id)::UUID, gen_random_uuid()), $1, $2, COALESCE(sqlc.narg(kind)::TEXT, 'effect'), sqlc.narg(source_id), sqlc.narg(ends_combatant_id), sqlc.narg(ends_phase), sqlc.narg(ends_round), $3,
+    COALESCE(sqlc.narg(amount)::INT4, 0), $4,
     $5, $6, $7, $8, $9, $10, $11,
     sqlc.narg(end_save_ability), sqlc.narg(start_save_ability), sqlc.narg(save_dc), sqlc.narg(on_fail_effect), sqlc.narg(follows_key),
-    sqlc.narg(trigger_dice), sqlc.narg(trigger_damage_type), sqlc.narg(trigger_max_triggers), $12, $13, sqlc.narg(player_label)
+    sqlc.narg(trigger_dice), sqlc.narg(trigger_damage_type), sqlc.narg(trigger_max_triggers), $12, $13, sqlc.narg(player_label), COALESCE(sqlc.narg(triggers_fired)::INT4, 0)
 )
 RETURNING *;
 
@@ -2041,6 +2064,10 @@ RETURNING *;
 -- disadvantage to; Guiding Bolt: the attack roll against its bearer it gave advantage to); NULL gives
 -- it back (the master's undo of that roll).
 UPDATE combatant_states SET spent_at = sqlc.narg(spent_at) WHERE id = $1 AND kind = 'effect';
+
+-- name: SetLastingEffectTriggers :exec
+-- The undo of a turn's end: the times the effect's damage had hit before it.
+UPDATE combatant_states SET triggers_fired = $2 WHERE id = $1;
 
 -- name: CountLastingEffectTrigger :exec
 -- One more time the effect's damage hit its target.
@@ -2406,6 +2433,50 @@ WHERE kind <> 'npc_check'
 RETURNING id, campaign_id, character_id, user_id, combatant_id, encounter_id, window_hold, idempotency_key, favor_spent, favor_prompt_id, answer_key
 )
 SELECT campaign_id, character_id, user_id, combatant_id, encounter_id, window_hold, idempotency_key, (answer_key IS NULL)::boolean AS unanswered, (favor_spent AND answer_key IS NULL)::boolean AS unsettled_favor, favor_prompt_id FROM changed ORDER BY id;
+
+-- name: KeepInspirationHold :one
+-- A held roll as an end of turn drops it, for its undo (RestoreInspirationHold): the row, the waits its delete restarts
+-- (DeleteInspirationHold), whether the delete gives the Inspiration back, and the refund prompt it closes then.
+SELECT jsonb_build_object(
+    'hold', to_jsonb(h),
+    'windows', (SELECT jsonb_agg(jsonb_build_object('id', w.id, 'at', w.created_at)) FROM reaction_windows w
+        WHERE w.encounter_id = h.encounter_id AND w.reactor_id = h.combatant_id AND w.kind = 'readied' AND w.status = 'open'),
+    'offers', (SELECT jsonb_agg(jsonb_build_object('id', o.id, 'at', o.answered_at)) FROM opportunity_offers o
+        WHERE o.encounter_id = h.encounter_id AND o.reactor_id = h.combatant_id AND o.state = 'pending'),
+    'favor', h.favor_spent AND NOT EXISTS (SELECT 1 FROM favor_refund_prompts p WHERE p.id = h.favor_prompt_id AND p.status = 'returned'),
+    'prompt', (SELECT p.id FROM favor_refund_prompts p WHERE p.id = h.favor_prompt_id AND p.status = 'open')
+)::jsonb AS kept
+FROM inspiration_holds h WHERE h.id = $1;
+
+-- name: RestoreInspirationHold :one
+-- Writes again the held roll KeepInspirationHold kept, under its own id and key. The Inspiration its delete gave back is
+-- spent again, and its refund prompt asked again; with none left, the roll comes back without having spent it.
+WITH k AS (SELECT sqlc.arg(kept)::jsonb AS j),
+windows AS (
+    UPDATE reaction_windows AS w SET created_at = (x->>'at')::timestamptz
+    FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'windows', 'null'::jsonb), '[]'::jsonb)) AS x
+    WHERE w.id = (x->>'id')::uuid
+    RETURNING w.id
+), offers AS (
+    UPDATE opportunity_offers AS o SET answered_at = (x->>'at')::timestamptz
+    FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'offers', 'null'::jsonb), '[]'::jsonb)) AS x
+    WHERE o.id = (x->>'id')::uuid
+    RETURNING o.id
+), spent AS (
+    DELETE FROM character_favor AS f USING k
+    WHERE (k.j->>'favor')::boolean AND f.character_id = (k.j->'hold'->>'character_id')::uuid
+    RETURNING f.character_id
+), prompt AS (
+    UPDATE favor_refund_prompts AS p SET status = 'open', answered_at = NULL
+    FROM k, spent WHERE p.id = (k.j->>'prompt')::uuid
+    RETURNING p.id
+)
+INSERT INTO inspiration_holds
+SELECT (jsonb_populate_record(NULL::inspiration_holds, (k.j->'hold') || jsonb_build_object('favor_spent',
+    (k.j->'hold'->>'favor_spent')::boolean AND (NOT (k.j->>'favor')::boolean OR EXISTS (SELECT 1 FROM spent))))).*
+FROM k
+ON CONFLICT DO NOTHING
+RETURNING *;
 
 -- name: AnswerInspirationHold :exec
 UPDATE inspiration_holds SET answer_key = $2 WHERE id = $1;

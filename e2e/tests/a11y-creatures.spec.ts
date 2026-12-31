@@ -279,6 +279,14 @@ async function scanCreatureCombatScreens(browser: Browser, colorScheme: 'light' 
     await t.goto(sessionRoute(campaignId));
     await expect(t.getByText('Na forma de Lobo').first()).toBeVisible();
     await expectScreenPasses(t, `A forma da Sálvia, vista por outro jogador ${where}`);
+    // The master's "Dano/Cura" of a druid in a form works on the beast's hit points.
+    await m.goto(sessionRoute(campaignId));
+    await openOrderRow(m, 'Sálvia');
+    await m.getByRole('button', { name: 'Dano/Cura: Sálvia' }).click();
+    await expect(m.getByRole('heading', { name: 'Dano ou cura em Sálvia' })).toBeVisible();
+    await expect(m.getByText('sai do Lobo primeiro')).toBeVisible();
+    await expectScreenPasses(m, `Dano/Cura de uma druida na forma ${where}`);
+    await m.getByRole('button', { name: 'Cancelar' }).click();
 
     // The beast falls: the notice that stays.
     await hitAndApply(m, campaignId, 'Goblin 1', 'Sálvia', 30);

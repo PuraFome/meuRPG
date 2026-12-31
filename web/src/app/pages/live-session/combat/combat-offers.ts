@@ -16,6 +16,7 @@ import type { CombatantInfo } from './combat-info';
 import { type MasterAnswer } from './opportunity/opportunity-card';
 import { combatSubject } from '../../../core/combat/rule-warning';
 import { MasterWarning } from '../../../shared/rule-warning/master-warning';
+import { goneError } from '../../../core/combat/gone-errors';
 
 /** What `CombatOffers` reads from the screen it serves. */
 export interface CombatOffersContext {
@@ -37,6 +38,9 @@ export interface CombatOffersContext {
     options: GetTurnOptionsResponse | undefined,
   ) => void;
 }
+
+/** The offer the master answers, skips or takes back may be gone already; `run` reads the combat again. */
+const offerGone = (err: unknown): string => goneError('offer', err, undefined, true);
 
 /**
  * The master's side of the opportunity attacks (E9-13): the form that offers one, on a map or off it, his answers for
@@ -187,8 +191,9 @@ export class CombatOffers {
   /** The master answers for an NPC: "Não atacar", or "Atacar com <arma>". */
   answer(a: MasterAnswer): Promise<boolean> | void {
     if (!a.attack) {
-      return this.ctx.calls.run((e) =>
-        this.ctx.api.moves.declineOpportunity(this.ctx.campaignId(), e.id, a.offer.id),
+      return this.ctx.calls.run(
+        (e) => this.ctx.api.moves.declineOpportunity(this.ctx.campaignId(), e.id, a.offer.id),
+        offerGone,
       );
     }
     this.ctx.attack(a.offer, a.attack.key, this.reactorOptions().get(a.offer.id));
@@ -196,15 +201,17 @@ export class CombatOffers {
 
   /** "Seguir sem esperar": the master passes over an offer the player does not answer. */
   skip(offer: OpportunityOffer): Promise<boolean> {
-    return this.ctx.calls.run((e) =>
-      this.ctx.api.moves.skipOpportunity(this.ctx.campaignId(), e.id, offer.id),
+    return this.ctx.calls.run(
+      (e) => this.ctx.api.moves.skipOpportunity(this.ctx.campaignId(), e.id, offer.id),
+      offerGone,
     );
   }
 
   /** "Retirar a oferta": the master takes back an offer nobody answered; the reactor keeps its reaction. */
   withdraw(offer: OpportunityOffer): Promise<boolean> {
-    return this.ctx.calls.run((e) =>
-      this.ctx.api.moves.withdrawOpportunity(this.ctx.campaignId(), e.id, offer.id),
+    return this.ctx.calls.run(
+      (e) => this.ctx.api.moves.withdrawOpportunity(this.ctx.campaignId(), e.id, offer.id),
+      offerGone,
     );
   }
 

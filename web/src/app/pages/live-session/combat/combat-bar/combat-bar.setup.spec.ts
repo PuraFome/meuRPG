@@ -110,5 +110,37 @@ describe('CombatBar while the master acts for a character', () => {
     const labels = [...el.querySelectorAll('button')].map((b) => b.textContent?.trim() ?? '');
     expect(labels.some((t) => t.includes('Encerrar o turno de Pensantus'))).toBe(true);
     expect(labels.some((t) => t.includes('Próximo turno'))).toBe(false);
+    el.querySelector<HTMLButtonElement>('app-next-turn .next')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('[role="alertdialog"]')?.textContent).toContain(
+      'Passar a vez de Pensantus, que ainda não agiu?',
+    );
+  });
+
+  it.each([
+    ['another member has not acted', {}, { actionUsed: true }],
+    ['the member he acts for has not acted', { actionUsed: true }, {}],
+  ])('in a joint turn keeps the button off and asks nothing, when %s', (_, brisa, pen) => {
+    const fixture = TestBed.createComponent(CombatBar);
+    fixture.componentRef.setInput(
+      'encounter',
+      encounter({
+        status: EncounterStatus.ACTIVE,
+        currentCombatantId: 'br',
+        turnGroupIds: ['br', 'p'],
+        combatants: [
+          combatant({ id: 'br', label: 'Brisa', kind: CombatantKind.PLAYER, ...brisa }),
+          combatant({ id: 'p', label: 'Pensantus', kind: CombatantKind.PLAYER, ...pen }),
+        ],
+      }),
+    );
+    fixture.componentRef.setInput('actingFor', 'Pensantus');
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const next = el.querySelector<HTMLButtonElement>('app-next-turn .next')!;
+    expect(next.getAttribute('aria-disabled')).toBe('true');
+    next.click();
+    fixture.detectChanges();
+    expect(el.querySelector('[role="alertdialog"]')).toBeNull();
   });
 });

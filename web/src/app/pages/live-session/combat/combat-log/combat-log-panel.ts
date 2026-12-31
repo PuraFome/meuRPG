@@ -36,12 +36,12 @@ import {
   latestLine,
   logGroups,
   truncateGroups,
-  undoLabel,
 } from '../../../../core/combat/combat-log';
 import { isPlayer } from '../../../../core/combat/combat-view';
 import { type Lapse, LapseNotices, lapseNoticeText } from '../../../../core/combat/lapse-notice';
 import { ruleOwners } from '../../../../core/combat/rules-past';
 import { isTheatre } from '../../../../core/combat/theatre';
+import { undoWords } from '../../../../core/combat/undo-words';
 import { PHONE_QUERY, mediaQuery } from '../../../../shared/map-view/media-query';
 import { Fold } from '../../../../shared/fold/fold';
 import { openSheet } from '../../../../shared/sheet/sheet-host';
@@ -56,7 +56,7 @@ import { LogSheet, type LogSheetData } from './log-sheet';
  * master's says "9 entradas" and opens in place; the player's shows the
  * latest entry in one line, and its 48px chevron opens the tall sheet
  * (E6-15). The master's "Desfazer última ação" asks in place, naming the
- * action from the log entry, the focus on "Voltar"; it sends the log's
+ * step that goes back and what stays (`undoWords`), the focus on "Voltar"; it sends the log's
  * `undoable_event_id`, and an `aborted` means someone acted first.
  */
 @Component({
@@ -66,6 +66,9 @@ import { LogSheet, type LogSheetData } from './log-sheet';
   styleUrl: './combat-log-panel.scss',
 })
 export class CombatLogPanel {
+  private static count = 0;
+  protected readonly askId = `log-undo-${CombatLogPanel.count++}`;
+
   private readonly api = inject(CombatClient);
   private readonly undone = inject(CombatUndone);
   private readonly dialog = inject(MatDialog);
@@ -153,10 +156,17 @@ export class CombatLogPanel {
     const n = entryCount(this.groups());
     return `${n} ${n === 1 ? 'entrada' : 'entradas'}`;
   });
-  protected readonly undoable = computed(() => (this.master() ? this.log().undoable() : null));
-  protected readonly undoText = computed(() => {
-    const e = this.undoable();
-    return e ? `Desfazer ${undoLabel(e, this.players())}?` : '';
+  /** The master has something to take back, with or without an entry marked for it. */
+  protected readonly canUndo = computed(() => this.master() && this.log().undoableId() !== '');
+  protected readonly question = computed(() => {
+    const { combatants, turnGroupIds, currentCombatantId } = this.encounter();
+    const words = undoWords(
+      this.log().undoStep(),
+      this.log().undoable(),
+      new Map(combatants.map((c) => [c.id, { name: c.label, player: isPlayer(c) }])),
+      turnGroupIds.length > 0 ? turnGroupIds : [currentCombatantId],
+    );
+    return { text: `Desfazer ${words.what}?`, stays: words.stays };
   });
   /** The list is drawn: always on a laptop, on a phone only the master's, open. */
   protected readonly showList = computed(

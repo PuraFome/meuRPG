@@ -116,12 +116,12 @@ func passedRead(t *testing.T, use readiedUse, lose func(rt *rollsTable, target s
 const nextTurn = "next turn, "
 
 // passAndRead has the master let the readied attack pass and reads the fight as the others do.
-func passAndRead(t *testing.T, rt *rollsTable, cur *playv1.Encounter, window string, left ...string) map[string]string {
+func passAndRead(t *testing.T, rt *rollsTable, cur *playv1.Encounter, window string, takeOut ...logEdit) map[string]string {
 	t.Helper()
 	must(rt.master.combat.AnswerReaction(t.Context(), rq(&playv1.AnswerReactionRequest{
 		CampaignId: rt.campaign, EncounterId: cur.GetId(), WindowId: window, Answer: playv1.ReactionChoice_REACTION_CHOICE_PASS, IdempotencyKey: newKey(),
 	})))
-	return rt.playersRead(t, cur.GetId(), left...)
+	return rt.playersRead(t, cur.GetId(), takeOut...)
 }
 
 // passedReadAfterLeaving is passedRead for a target the master takes out of the fight, which ends the question as it goes.
@@ -135,14 +135,17 @@ func passedReadAfterLeaving(t *testing.T, use readiedUse) map[string]string {
 	if len(rt.listHeld(rt.master)) != 0 {
 		t.Fatal("the question is still open after the target left")
 	}
-	return passAndRead(t, rt, cur, window, name)
+	return passAndRead(t, rt, cur, window, func(who string, log *playv1.ListCombatLogResponse) { takeOutLeft(t, who, log, name) })
 }
 
 // revisions are the counters that tell two runs apart and nothing about the creature.
 var revisions = regexp.MustCompile(`"(revision|seq)":\s*"?-?\d+"?`)
 
+// logEdit takes out of a person's log what a comparison sets aside.
+type logEdit func(who string, log *playv1.ListCombatLogResponse)
+
 // playersRead is the whole answers of the readier, another player and the table screen.
-func (rt *rollsTable) playersRead(t *testing.T, encounterID string, left ...string) map[string]string {
+func (rt *rollsTable) playersRead(t *testing.T, encounterID string, takeOut ...logEdit) map[string]string {
 	t.Helper()
 	w := rt.world
 	out := map[string]string{}
@@ -156,8 +159,8 @@ func (rt *rollsTable) playersRead(t *testing.T, encounterID string, left ...stri
 				return e.GetKind() == playv1.CombatLogKind_COMBAT_LOG_KIND_MOVED
 			})
 		}
-		for _, name := range left {
-			takeOutLeft(t, label, log, name)
+		for _, edit := range takeOut {
+			edit(label, log)
 		}
 		logBody, err := protojson.Marshal(log)
 		if err != nil {

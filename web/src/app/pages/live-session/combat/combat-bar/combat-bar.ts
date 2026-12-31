@@ -86,12 +86,10 @@ export class CombatBar {
   protected readonly nextLabel = computed(() =>
     this.actingFor() ? `Encerrar o turno de ${this.actingFor()}` : 'Próximo turno',
   );
-  /** The player character on turn who has not acted: passing their turn asks first (never while the master acts for one). */
+  /** The player character on turn who has not acted: passing their turn asks first, also while the master acts for them. */
   private readonly hides = inject(MasterHides);
   protected readonly idle = computed(() =>
-    this.actingFor()
-      ? ''
-      : unactedPlayerOnTurn(this.encounter(), (id) => this.hides.isSurprised(id)),
+    unactedPlayerOnTurn(this.encounter(), (id) => this.hides.isSurprised(id)),
   );
   /** The combat is played without a map (RN-25): the pill says it, and the end of the combat leaves no tokens behind. */
   readonly theatre = input(false);

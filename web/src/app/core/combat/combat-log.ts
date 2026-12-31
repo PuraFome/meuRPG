@@ -3,7 +3,6 @@ import {
   type CombatLogEntry,
   CombatLogKind,
   type CombatLogRound,
-  PendingDamageStatus,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { article } from '../format/article';
 import { logLine } from './combat-log-lines';
@@ -98,18 +97,6 @@ function ofThe(name: string): string {
   return article(name) === 'a' ? 'da' : 'do';
 }
 
-/** " (5 de dano)", " (errou)" or nothing: what the attack to be undone did. */
-function attackUndoDamage(e: CombatLogEntry): string {
-  if (e.outcome === AttackOutcome.MISS) {
-    return ' (errou)';
-  }
-  return e.damage &&
-    e.damage.status !== PendingDamageStatus.AWAITING_ROLL &&
-    e.damage.status !== PendingDamageStatus.AWAITING_GROUP_SUM
-    ? ` (${e.damage.amount} de dano)`
-    : '';
-}
-
 /** One label per kind of entry the master may undo; the other kinds read "a última ação". */
 const UNDO_LABELS: ReadonlyMap<
   CombatLogKind,
@@ -128,7 +115,8 @@ const UNDO_LABELS: ReadonlyMap<
     (e) => {
       const target = e.targetLabel || 'alguém';
       const to = article(target) === 'a' ? 'à' : 'ao';
-      return `o ataque ${ofThe(e.actorLabel)} ${e.actorLabel} ${to} ${target}${attackUndoDamage(e)}`;
+      const miss = e.outcome === AttackOutcome.MISS ? ' (errou)' : '';
+      return `o ataque ${ofThe(e.actorLabel)} ${e.actorLabel} ${to} ${target}${miss}`;
     },
   ],
   [
@@ -164,8 +152,8 @@ const UNDO_LABELS: ReadonlyMap<
   ],
 ]);
 
-/** The entry the undo would take back, named for the confirmation:
- * "o ataque do Capitão Goblin ao Toren (5 de dano)". */
+/** The entry's own action, named for the confirmation when the answer names no step (`undoWords`):
+ * "o ataque do Capitão Goblin ao Toren". */
 export function undoLabel(e: CombatLogEntry, players: ReadonlySet<string> = new Set()): string {
   return UNDO_LABELS.get(e.kind)?.(e, players) ?? 'a última ação';
 }

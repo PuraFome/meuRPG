@@ -19,7 +19,7 @@ func takeOutLeft(t *testing.T, who string, log *playv1.ListCombatLogResponse, na
 			if e.GetKind() != playv1.CombatLogKind_COMBAT_LOG_KIND_COMBATANT_LEFT {
 				return false
 			}
-			alone := &playv1.CombatLogEntry{Id: e.GetId(), Kind: e.GetKind(), At: e.GetAt(), Round: e.GetRound(), ActorLabel: e.GetActorLabel()}
+			alone := &playv1.CombatLogEntry{Id: e.GetId(), Kind: e.GetKind(), At: e.GetAt(), Round: e.GetRound(), ActorLabel: e.GetActorLabel(), Seq: e.GetSeq()} // Seq: the master's copy numbers its lines
 			if !proto.Equal(e, alone) {
 				t.Errorf("%s: the line of who left says more than the name: %v", who, e)
 			}
@@ -32,6 +32,47 @@ func takeOutLeft(t *testing.T, who string, log *playv1.ListCombatLogResponse, na
 	}
 	log.Rounds = slices.DeleteFunc(log.Rounds, func(r *playv1.CombatLogRound) bool { return len(r.GetEntries()) == 0 })
 	return log
+}
+
+// takeOutLinesOf takes the lines a combatant made, or was the target of, out of a person's log, which holds one at least.
+func takeOutLinesOf(t *testing.T, who string, log *playv1.ListCombatLogResponse, id string) {
+	t.Helper()
+	n := 0
+	for _, r := range log.GetRounds() {
+		r.Entries = slices.DeleteFunc(r.Entries, func(e *playv1.CombatLogEntry) bool {
+			its := e.GetActorId() == id || e.GetTargetId() == id
+			if its {
+				n++
+			}
+			return its
+		})
+	}
+	if n == 0 {
+		t.Errorf("%s reads no line of who left", who)
+	}
+	log.Rounds = slices.DeleteFunc(log.Rounds, func(r *playv1.CombatLogRound) bool { return len(r.GetEntries()) == 0 })
+}
+
+// linesOf are the lines of a log as the reader has them. The numbers of the log are set aside, and the mark of the one line the
+// master can undo, which goes with the last event and not with the line.
+func linesOf(t *testing.T, log *playv1.ListCombatLogResponse) string {
+	t.Helper()
+	lines := proto.Clone(&playv1.ListCombatLogResponse{Rounds: log.GetRounds()}).(*playv1.ListCombatLogResponse)
+	for _, r := range lines.GetRounds() {
+		for _, e := range r.GetEntries() {
+			e.Undoable = false
+		}
+	}
+	return plain(t, lines)
+}
+
+// wantSameLines holds #1909: who the master takes out of the fight stays on the lines written before, so a reader's lines right
+// after the removal are the ones they read right before it, to the letter. The line of the removal is taken out first.
+func wantSameLines(t *testing.T, who, before, after string) {
+	t.Helper()
+	if after != before {
+		t.Errorf("%s reads after the removal:\n%s\nwant what they read before it:\n%s", who, after, before)
+	}
 }
 
 // labelOfFighter is the label the master reads for a combatant, taken before it leaves.

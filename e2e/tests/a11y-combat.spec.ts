@@ -17,6 +17,7 @@ import {
   waitTurnLeaves,
   passTurnsTo,
   passTurnsToAndWait,
+  endTurnOf,
   pensantusCasting,
   tableForCombat,
   toren,
@@ -293,6 +294,15 @@ async function scanActionScreens(browser: Browser, colorScheme: 'light' | 'dark'
     campaignId = table.campaignId;
     await beginAttackCombatRPC(m, table, { Pensantus: 20, 'Capitão Goblin': 15, 'Goblin 1': 5, 'Goblin 2': 4 });
 
+    // The master acts for Pensantus, who has done nothing yet: ending that turn asks first.
+    await openSessionPage(m, campaignId);
+    await m.getByRole('button', { name: 'Agir por Pensantus' }).click();
+    await m.getByRole('button', { name: 'Encerrar o turno de Pensantus' }).click();
+    await expect(m.getByRole('alertdialog', { name: 'Passar a vez de Pensantus, que ainda não agiu?' })).toBeVisible();
+    await expectScreenPasses(m, `Encerrar o turno de quem não agiu, o mestre agindo ${where}`);
+    await m.getByRole('button', { name: 'Cancelar' }).click();
+    await m.getByRole('button', { name: 'Voltar ao mestre' }).click();
+
     // The player's turn: the groups, the question when the action is free, and the attack.
     await openSessionPage(p, campaignId);
     await expect(p.getByRole('button', { name: 'Atacar com Raio de Fogo' })).toBeVisible();
@@ -393,13 +403,32 @@ async function scanActionScreens(browser: Browser, colorScheme: 'light' | 'dark'
     const lineHeight = await logTitle.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
     expect((await logTitle.boundingBox())?.height ?? Infinity).toBeLessThanOrEqual(lineHeight + 1);
     await m.getByRole('button', { name: 'Desfazer última ação' }).click();
-    await expect(m.getByText(/Desfazer o ataque do Capitão Goblin/)).toBeVisible();
+    await expect(m.getByText(/Desfazer o dano de \d+ aplicado em /)).toBeVisible();
+    await expect(m.getByText('Ficam o ataque do Capitão Goblin e o dano rolado.')).toBeVisible();
     await expectScreenPasses(m, `Desfazer a última ação ${where}`);
     await m.getByRole('button', { name: 'Voltar' }).click();
+    // A player's character opens the same sheet, which ends with the way to "Ajustar".
+    await openOrderRow(m, 'Pensantus');
+    await m.getByRole('button', { name: 'Dano/Cura: Pensantus' }).click();
+    await expect(m.getByRole('heading', { name: 'Dano ou cura em Pensantus' })).toBeVisible();
+    await expect(m.getByRole('button', { name: 'Ajustar Pensantus' })).toBeVisible();
+    await expectScreenPasses(m, `Dano/Cura de um personagem ${where}`);
+    // "Ajustar" closed, the focus is on the button that opened the first sheet.
+    await m.getByRole('button', { name: 'Ajustar Pensantus' }).click();
+    await expect(m.getByRole('heading', { name: 'Ajustar Pensantus' })).toBeFocused();
+    await m.keyboard.press('Escape');
+    await expect(m.getByRole('button', { name: 'Dano/Cura: Pensantus' })).toBeFocused();
     await openOrderRow(m, 'Goblin 1');
     await m.getByRole('button', { name: 'Dano/Cura: Goblin 1' }).click();
     await expect(m.getByRole('heading', { name: 'Dano ou cura em Goblin 1' })).toBeVisible();
     await expectScreenPasses(m, `Dano/Cura de um NPC ${where}`);
+    await m.keyboard.press('Escape');
+    await expect(m.getByRole('dialog')).toHaveCount(0);
+    await adjustVitalsRPC(m, campaignId, table.characterId, { hitPointsCurrent: 0 });
+    await openOrderRow(m, 'Pensantus');
+    await m.getByRole('button', { name: 'Dano/Cura: Pensantus' }).click();
+    await expect(m.getByRole('dialog')).toContainText(/\b0 de \d+ PV/);
+    await expectScreenPasses(m, `Dano/Cura de um personagem com 0 PV ${where}`);
   } finally {
     if (campaignId) {
       await endOpenSessionRPC(m, campaignId);
@@ -4443,3 +4472,104 @@ test('a arma com Recarga que já disparou passa no axe e nas conferências de la
   test.setTimeout(240_000);
   await scanLoadingRefusal(browser, 'dark', 390);
 });
+
+/** What a player reads when the master undoes (#1666, #1850): the attack sheet with the damage alone undone, then with the
+ * whole attack undone, the cast sheet with a spell undone, and the turn's card once an ended turn is taken back. The
+ * sheet stays open in the player's page. */
+async function scanUndoneScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const viewport = { width, height: 900 };
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  const where = `(${colorScheme}, ${width}px)`;
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const table = await tableForCombat(m, p, `Acessibilidade desfazer ${Date.now()}`, true, true, { sheet: pensantusCasting });
+    campaignId = table.campaignId;
+    await beginAttackCombatRPC(m, table, { Pensantus: 20, 'Capitão Goblin': 15, 'Goblin 1': 5, 'Goblin 2': 4 });
+    const undo = async () => {
+      const { id } = await getEncounterRPC(m, campaignId);
+      const log = await callRPC(m, 'meurpg.play.v1.CombatService/ListCombatLog', { campaignId, encounterId: id });
+      const { undoableEventId } = (await log.json()) as { undoableEventId: string };
+      await combatRPC(m, 'UndoLastAction', { campaignId, encounterId: id, expectedEventId: undoableEventId });
+    };
+
+    await openSessionPage(p, campaignId);
+    await p.getByRole('button', { name: 'Atacar com Raio de Fogo' }).click();
+    await p.getByRole('region', { name: 'Escolha do alvo' }).getByRole('button', { name: 'Escolher na lista' }).click();
+    await p.locator('label', { hasText: 'Goblin 1' }).click();
+    await p.getByRole('button', { name: 'Digitar o resultado' }).click();
+    await p.getByLabel(/Role 1d20/).fill('16');
+    await p.getByRole('button', { name: 'Confirmar 16' }).click();
+    await p.getByRole('button', { name: 'Digitar o resultado' }).click();
+    await p.getByLabel(/Role 1d10/).fill('3');
+    await p.getByRole('button', { name: 'Confirmar 3' }).click();
+    await expect(p.getByRole('button', { name: 'Voltar à sua vez' })).toBeFocused();
+
+    // An NPC's damage lands at once: the first undo takes back the damage alone, the second the attack.
+    await undo();
+    await expect(p.getByText('O mestre desfez o dano.')).toBeVisible();
+    await expectScreenPasses(p, `Atacar, o mestre desfez o dano ${where}`);
+    await undo();
+    await expect(p.getByTestId('sheet-undone')).toContainText('O mestre desfez este ataque. Sua ação voltou.');
+    await expect(p.getByRole('button', { name: 'Voltar à sua vez' })).toBeFocused();
+    await expectScreenPasses(p, `Atacar, o mestre desfez o ataque ${where}`);
+    await p.getByRole('button', { name: 'Voltar à sua vez' }).click();
+    await expect(p.getByRole('dialog')).toHaveCount(0);
+
+    // A spell with a slot, cast and not yet rolled: the undo takes back the whole cast.
+    await openActionTab(p, 'Magias');
+    await p.getByRole('button', { name: 'Conjurar Mísseis Mágicos' }).click();
+    await p.getByRole('region', { name: 'Escolha do alvo' }).getByRole('button', { name: 'Escolher na lista' }).click();
+    for (let dart = 0; dart < 3; dart++) {
+      await p.getByRole('button', { name: 'Pôr um dardo em Goblin 1' }).click();
+    }
+    await p.getByRole('dialog').getByRole('button', { name: 'Conjurar Mísseis Mágicos' }).click();
+    await expect(p.getByText('Falta rolar o dano.').first()).toBeVisible();
+    await undo();
+    await expect(p.getByTestId('sheet-undone')).toContainText('O mestre desfez esta magia. Sua ação e o espaço de 1º nível voltaram.');
+    await expect(p.getByRole('button', { name: 'Voltar à sua vez' })).toBeFocused();
+    await expectScreenPasses(p, `Conjurar, o mestre desfez a magia ${where}`);
+    await p.getByRole('button', { name: 'Voltar à sua vez' }).click();
+    await expect(p.getByRole('dialog')).toHaveCount(0);
+
+    // The turn comes round to Pensantus again, and the master takes back the end that brought it.
+    await endTurnOf(p, m, campaignId, 'Pensantus');
+    await passTurnsToAndWait(m, campaignId, 'Pensantus', p);
+    await expect(p.getByRole('button', { name: 'Encerrar turno' })).toBeVisible();
+    // The player's attack sheet is open, nothing rolled, when the master reads the question and takes the turn back.
+    await p.getByRole('button', { name: 'Atacar com Raio de Fogo' }).click();
+    await p.getByRole('region', { name: 'Escolha do alvo' }).getByRole('button', { name: 'Escolher na lista' }).click();
+    await expect(p.getByRole('heading', { name: 'Atacar com Raio de Fogo' })).toBeVisible();
+    await openSessionPage(m, campaignId);
+    await openCombatPanel(m, 'Registro');
+    await m.getByRole('button', { name: 'Desfazer última ação' }).click();
+    await expect(m.getByText('Desfazer o fim do turno do Goblin 2?')).toBeVisible();
+    await expectScreenPasses(m, `Desfazer o fim de um turno ${where}`);
+    await m.getByRole('button', { name: 'Voltar' }).click();
+    await undo();
+    await expect(p.getByTestId('sheet-undone')).toContainText('O mestre devolveu a vez para o Goblin 2.');
+    await expectScreenPasses(p, `Atacar, o mestre devolveu a vez com a folha aberta ${where}`);
+    await p.getByRole('dialog').getByRole('button', { name: 'Fechar' }).last().click();
+    // The sheet has the sentence too, until it is out of the page.
+    await expect(p.getByRole('dialog')).toHaveCount(0);
+    await expect(p.getByRole('region', { name: 'Vez no combate' })).toContainText('O mestre devolveu a vez para o Goblin 2. A sua vem em seguida.');
+    await expectScreenPasses(p, `O cartão da vez, o mestre devolveu a vez ${where}`);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const [scheme, width] of [['light', 390], ['dark', 1440]] as const) {
+  test(`o que o jogador lê quando o mestre desfaz passa no axe e no layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    await scanUndoneScreens(browser, scheme, width);
+  });
+}

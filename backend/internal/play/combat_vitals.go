@@ -30,7 +30,7 @@ func (s *Service) changeVitals(ctx context.Context, q *playdb.Queries, tx pgx.Tx
 	// A druid whose own hit points reach 0 is itself again (SRD): the beast form
 	// ends, whatever took them there (damage, the master's hand, a spell).
 	if after.GetWildShape() != nil && after.GetHitPointsMax() > 0 && after.GetHitPointsCurrent() == 0 {
-		if after, err = s.formEnds(ctx, q, tx, sessionID, campaignID, characterID, after.GetWildShape().GetBeastKey(), endedAtZero, 0); err != nil {
+		if after, _, err = s.formEnds(ctx, q, tx, sessionID, campaignID, characterID, after.GetWildShape().GetBeastKey(), endedAtZero, 0); err != nil {
 			return nil, nil, err
 		}
 	}

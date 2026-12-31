@@ -81,6 +81,7 @@ type reactionEvent struct {
 	SaveDC    int32 `json:"save_dc,omitempty"`
 	Saved     bool  `json:"saved,omitempty"`
 	Fire      int32 `json:"fire,omitempty"`
+	Owed      bool  `json:"owed,omitempty"` // the fire was left to be typed: its damage events carry the amount
 	// HeldDropped marks the event of a held action that could not happen after its answers (its
 	// kind in Roll, the refusal in Why): a line for the master only.
 	Why string `json:"why,omitempty"`

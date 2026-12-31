@@ -72,3 +72,27 @@ func TestAPlayersCharacterLeavingClosesTheUndo(t *testing.T) {
 		})
 	}
 }
+
+// An end of turn older than the removal is not offered. One after it is, and goes back whole: what the leaver had put on
+// the fight, an area of its concentration among it, was gone before that end and is in nothing it kept.
+func TestAnEndOfTurnGoesBackOnlyAfterACharacterLeft(t *testing.T) {
+	t.Parallel()
+	c := druidCave(t)
+	e := c.zoneFight(t)
+	c.mustCastArea(t, c.caio, "Toren", moonbeamKey, slotOfLevel(2), at(20, 7), nil)
+	c.wantWritten(t, `SELECT count(*) FROM spell_zones WHERE ended_at IS NULL`)
+	e = c.mustEndTurn(t, c.master, e)
+	older := c.log(t, c.master, e).GetUndoableEventId()
+	if older == "" {
+		t.Fatal("the end before the removal is not offered: the rest proves nothing")
+	}
+	c.armed.removeFromCombat(t, e, "Toren")
+	if got := c.log(t, c.master, e).GetUndoableEventId(); got != "" {
+		t.Errorf("undoable event after the removal = %q, want none", got)
+	}
+	wantBlockedBy(t, "the undo of the older end", c.undo(t, c.master, e, older), playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOTHING_TO_UNDO)
+	if n := c.countOf(t, `SELECT count(*) FROM spell_zones WHERE ended_at IS NULL`); n != 0 {
+		t.Errorf("areas after their caster left = %d, want none", n)
+	}
+	theEndGoesBack(t, c.armed, e, newUndoWatch(t, c.armed))
+}

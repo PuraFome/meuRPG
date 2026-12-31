@@ -21,7 +21,7 @@ import type {
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { ActionOption } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
-import { combatErrorMessage, encounterBlocked } from '../../../../core/combat/combat-errors';
+import { encounterBlocked } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import {
   asksTargets,
@@ -48,6 +48,7 @@ import { RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { answerWarned } from '../answer-warned';
 import { givesWayWhenSettled } from '../settled-sheet';
+import { goneError } from '../../../../core/combat/gone-errors';
 
 /** How often the prompt's countdown redraws, in ms. */
 const CLOCK_TICK_MS = 1000;
@@ -372,6 +373,6 @@ export class FeatureWindowSheet {
   private refusal(err: unknown): { readonly lead: string; readonly rest: string } {
     const blocked = encounterBlocked(err);
     const own = blocked ? featureRefusalText(blocked, (id) => this.labelOf(id)) : '';
-    return leadOf(own || combatErrorMessage(err, 'responder à reação'));
+    return leadOf(own || goneError('aimed', err, 'responder à reação'));
   }
 }

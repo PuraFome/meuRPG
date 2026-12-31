@@ -1,3 +1,8 @@
+@if (redo()) {
+  <p class="dmg__what" role="status">
+    <b>O mestre desfez {{ roll().pending.healing ? 'a cura' : 'o dano' }}.</b> Role de novo.
+  </p>
+}
 <p class="dmg__what">
   {{ roll().what }}.{{ roll().crit && (!canApp() || typing()) ? ' ' + roll().crit : '' }}
   @if (roll().count > 1) {

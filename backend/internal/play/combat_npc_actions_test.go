@@ -441,8 +441,9 @@ func helpAgainstTheHobgoblin(t *testing.T) (*armed, *cx) {
 	return a, c
 }
 
-// An aimed creature that left the combat is unknown, as an actor or a target that left is: no line for a player.
-func TestAHelpAgainstATargetThatLeftTheCombatGivesThePlayersNoLine(t *testing.T) {
+// An aimed creature the master took out keeps its name, as an actor or a target does (#1909): the players' line stays, unless
+// the creature was hidden when it left.
+func TestAHelpAgainstATargetThatLeftTheCombatReadsAsBefore(t *testing.T) {
 	t.Parallel()
 	for name, hiddenFirst := range map[string]bool{"removed while seen": false, "hidden then removed": true} {
 		t.Run(name, func(t *testing.T) {
@@ -456,7 +457,7 @@ func TestAHelpAgainstATargetThatLeftTheCombatGivesThePlayersNoLine(t *testing.T)
 			})); err != nil {
 				t.Fatalf("RemoveCombatant(%s) error = %v", c.hob, err)
 			}
-			c.wantHelpedLines(t, "with the target gone", 0)
+			c.wantHelpedLines(t, "with the target gone", map[bool]int{false: 1, true: 0}[hiddenFirst])
 		})
 	}
 }

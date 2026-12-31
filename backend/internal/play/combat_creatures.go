@@ -525,7 +525,7 @@ func (s *Service) discardDamageOf(ctx context.Context, c *combatTx, cs, leaving 
 		target, _ := findCombatant(cs, p.TargetID, combatViewer{master: true})
 		if err := insertEvent(ctx, c, eventDamageDiscarded, &c.actorUserID, nil, actionEvent{
 			Round: c.enc.Round, Secret: secretOf(attacker, target), Actor: attacker.ID, Target: p.TargetID, Pending: p.ID, Key: p.AttackKey,
-			Amount: conv.OrZero(p.Amount), PrevStatus: p.Status,
+			Amount: conv.OrZero(p.Amount), PrevStatus: p.Status, Heal: p.Healing,
 		}); err != nil {
 			return err
 		}
@@ -591,6 +591,11 @@ func (s *Service) dropCreatureCombatants(ctx context.Context, c *combatTx, ids [
 	leaving := slices.DeleteFunc(slices.Clone(cs), func(o playdb.Combatant) bool {
 		return o.CreatureID == nil || !slices.Contains(ids, *o.CreatureID)
 	})
+	if slices.ContainsFunc(leaving, func(o playdb.Combatant) bool { return o.TurnState == turnActing }) {
+		if err := beginEnding(ctx, c, cs); err != nil {
+			return err
+		}
+	}
 	_, _, err = s.dropCombatants(ctx, c, cs, leaving, true)
 	return err
 }
