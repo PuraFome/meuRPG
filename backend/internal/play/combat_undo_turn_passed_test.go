@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
@@ -143,5 +144,67 @@ func TestUndoPassedTurn_AnEndedConcentrationAsksItsSaveAgain(t *testing.T) {
 	newUndoWatch(t, a).run(t, "the end of the concentration", nil, func() {
 		a.endConcentrationOf(t, e, "Dragão")
 		a.wantWritten(t, `SELECT count(*) FROM session_events WHERE kind = 'turn_ended' AND payload->'after_save' = 'true'`)
+	})
+}
+
+// The master ends the turn over a hit that waits for the mage's Shield: the first undo gives the turn back with the damage still
+// dropped, the second gives the damage back and its question waits again, so the Shield can still be used.
+func TestUndoTurnEnd_TheQuestionOfADroppedDamageWaitsAgainWithIt(t *testing.T) {
+	t.Parallel()
+	a, e := mageFight(t)
+	w := newUndoWatch(t, a)
+	a.mustAttack(t, a.caio, e, "Toren", battleaxe, "Mago", d20(9))
+	before := w.picture(t)
+	asked := a.windowOf(t, a.master, shieldKind)
+	if asked == nil {
+		t.Fatal("no Shield is asked: the case is not the one under test")
+	}
+	a.mustEndTurnDiscarding(t, e)
+	a.wantWritten(t, `SELECT count(*) FROM reaction_windows WHERE status <> 'open'`)
+
+	a.undoLast(t, a.get(t, a.master))
+	if got := labelOnTurn(a.get(t, a.master)); got != "Toren" {
+		t.Errorf("on turn after the first undo = %q, want Toren", got)
+	}
+	a.wantWritten(t, `SELECT count(*) FROM pending_damages WHERE status = 'discarded'`)
+	if got := a.windowOf(t, a.master, shieldKind); got != nil {
+		t.Errorf("the Shield of a damage still dropped is asked: %v", got)
+	}
+
+	a.undoLast(t, a.get(t, a.master))
+	if rest := difference(before, w.picture(t)); len(rest) != 0 {
+		t.Errorf("after the second undo the picture differs: %v", rest)
+	}
+	if res := a.mustAnswer(t, a.master, e, asked.GetId(), useAnswer(1)); !res.GetResult().GetShield().GetStopped() {
+		t.Errorf("the answer's result = %v, want the hit stopped by the Shield", res.GetResult())
+	}
+}
+
+// A creature carried out of a web into a Moonbeam: the area catches it, and the save the web asked, the last the held turn waited
+// for, goes with it, so the turn passes to Toren, whom Heroism gives temporary hit points. The undo takes these back too.
+func TestUndoPassedTurn_ACharactersPointsGoBackAfterAnAreasCatch(t *testing.T) {
+	t.Parallel()
+	c := newCaveOf(t, 5, []string{webSpell}, func(a *armed) *charactersv1.Character {
+		return a.caio.druidBarbarian(t, a.campaignID, []string{moonbeamKey})
+	})
+	c.zoneFight(t)
+	c.mustCastArea(t, c.caio, "Toren", moonbeamKey, slotOfLevel(2), at(14, 7), nil)
+	c.toStartOf(t, "Pensantus")
+	c.h.roller.queue(1) // the goblin fails
+	c.mustCastArea(t, c.ana, "Pensantus", webSpell, slotOfLevel(2), at(20, 7), nil)
+	c.toStartOf(t, "Goblin")
+	c.startSave(t, c.master)
+	c.emptyTheDice()
+	e := c.get(t, c.master)
+	c.mustAddEffect(t, e, heroismKey, []string{"Toren"}, withCaster(t, c.armed, "Brisa"))
+	c.execSQL(t, `UPDATE combatants SET turn_state = 'ended' WHERE encounter_id = $1 AND turn_state = 'acting'`, e.GetId())
+	newUndoWatch(t, c.armed).run(t, "the move that passes the turn", nil, func() {
+		c.h.roller.queue(20, 1, 1)
+		c.mustMove(t, c.master, "Goblin", 14, 7)
+		c.wantWritten(t, `SELECT count(*) FROM session_events WHERE kind = 'turn_ended' AND payload->'after_save' = 'true'`)
+		c.wantWritten(t, `SELECT count(*) FROM session_events WHERE kind = 'spell_zone_triggered'`)
+		if got := c.vitals(t, c.toren).GetHitPointsTemporary(); got == 0 {
+			t.Fatal("Heroism gave Toren no temporary hit points: the case is not the one under test")
+		}
 	})
 }

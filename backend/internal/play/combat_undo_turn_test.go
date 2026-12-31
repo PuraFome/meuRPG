@@ -160,13 +160,6 @@ func (a *armed) wantWritten(t *testing.T, query string) {
 func TestUndoTurnEnd_NotOfferedWhenSomethingElseWasWritten(t *testing.T) {
 	t.Parallel()
 	for name, run := range map[string]func(t *testing.T) (*armed, *playv1.Encounter, string){
-		"a window closed with the dropped damage": func(t *testing.T) (*armed, *playv1.Encounter, string) {
-			t.Helper()
-			a, e := mageFight(t)
-			a.mustAttack(t, a.caio, e, "Toren", battleaxe, "Mago", d20(9))
-			a.mustEndTurnDiscarding(t, e)
-			return a, e, `SELECT count(*) FROM reaction_windows WHERE status <> 'open'`
-		},
 		"a payload over the size budget": func(t *testing.T) (*armed, *playv1.Encounter, string) {
 			t.Helper()
 			a, e := turnsFight(t)
