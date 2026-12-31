@@ -7388,6 +7388,53 @@ message ListCombatLogResponse {
   // True when the rounds are the whole log and replace what the app holds: since_seq was 0, or a write after it may have changed
   // how the entries it holds are seen (an undo the caller may see; see ListCombatLogRequest.since_seq). False when the rounds hold only the entries that are new or changed, which the app puts in place by id.
   bool full = 4;
+  // What the event of `undoable_event_id` takes back, when the words of the line that offers it would not say it. Only the
+  // master gets it, for the combat of the log, while that event is the one to undo. Absent when the line's own words are true
+  // (an attack, a spell, a feature, a death saving throw): the app then words the step from the entry that has the button.
+  UndoStep undo_step = 5;
+}
+
+// The kind of step UndoLastAction takes back (ListCombatLogResponse.undo_step).
+enum UndoStepKind {
+  UNDO_STEP_KIND_UNSPECIFIED = 0;
+  // A damage or a heal that was rolled.
+  UNDO_STEP_KIND_DAMAGE_ROLLED = 1;
+  // A damage the master applied.
+  UNDO_STEP_KIND_DAMAGE_APPLIED = 2;
+  // A damage the master did not apply.
+  UNDO_STEP_KIND_DAMAGE_DISCARDED = 3;
+  // A move or a jump.
+  UNDO_STEP_KIND_MOVE = 4;
+  // The use of a class resource (Lay on Hands, Bardic Inspiration, Flexible Casting).
+  UNDO_STEP_KIND_RESOURCE_USED = 5;
+  // A concentration that ended, with no change of conditions.
+  UNDO_STEP_KIND_CONCENTRATION_ENDED = 6;
+  // The master's answer about Legendary Resistance.
+  UNDO_STEP_KIND_LEGENDARY_SAVE_ANSWERED = 7;
+  // A question let pass: the actor is who let it pass.
+  UNDO_STEP_KIND_REACTION_DECLINED = 8;
+  // An opportunity attack turned down: the actor is who had the offer, the target who moved.
+  UNDO_STEP_KIND_OPPORTUNITY_DECLINED = 9;
+  // The end of a turn: the actor is whose turn ended.
+  UNDO_STEP_KIND_TURN_ENDED = 10;
+  // The end of one member's part of a joint turn: the actor is the member.
+  UNDO_STEP_KIND_TURN_PART_ENDED = 11;
+  // Any other event with no line of its own: the app words it as the last action.
+  UNDO_STEP_KIND_OTHER = 12;
+}
+
+// The step UndoLastAction would take back now. The creatures are combatant ids, empty when the step names none.
+message UndoStep {
+  UndoStepKind kind = 1;
+  string actor_combatant_id = 2;
+  // The creature of a damage or a heal; empty for one roll that settled several.
+  string target_combatant_id = 3;
+  // The damage or the heal, as it landed or was rolled; never negative. For one roll that settled several, the roll.
+  int32 amount = 4;
+  // The rolled damage landed with its roll, with no apply of the master's.
+  bool applied_at_once = 5;
+  // The amount is a heal.
+  bool heal = 6;
 }
 
 // CombatLogRound is the entries of one round, the latest first.
