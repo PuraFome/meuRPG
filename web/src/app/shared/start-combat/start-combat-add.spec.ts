@@ -10,7 +10,7 @@ import { TableRulesClient } from '../../core/campaigns/table-rules';
 import { CombatClient } from '../../core/combat/combat-client';
 import { encounter } from '../../core/combat/combat-testing';
 import { CreaturesClient } from '../../core/creatures/creatures-client';
-import { FakeCreaturesClient } from '../../core/creatures/creatures-testing';
+import { FakeCreaturesClient, flat } from '../../core/creatures/creatures-testing';
 import { BANDIT, GOBLIN } from '../../core/encounters/encounters-testing';
 import { RosterClient } from '../../core/maps/roster-client';
 import { CreaturePick } from '../creature-pick/creature-pick';
@@ -131,6 +131,19 @@ describe('StartCombatDialog: monsters picked in add mode', () => {
     };
     return { el, settle, pick, cmp, go };
   }
+
+  it('"Adicionar combatentes" counts the campaign NPCs and the picked creatures together', async () => {
+    const { el, settle, pick, cmp } = await setup();
+    const count = () =>
+      flat(el.querySelector('#npcs-title')?.parentElement?.querySelector('.sec__count')!);
+    expect(count()).toContain('0 NPCs no combate');
+    pick().picked.emit(GOBLIN);
+    await settle();
+    expect(count()).toContain('1 NPC no combate');
+    cmp.setCount('npc-1', 2);
+    await settle();
+    expect(count()).toContain('3 NPCs no combate');
+  });
 
   it('two Goblins enable "Adicionar" and call addMonsters once with count 2, never add', async () => {
     const { el, settle, pick, go } = await setup();
