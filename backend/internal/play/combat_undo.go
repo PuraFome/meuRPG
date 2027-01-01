@@ -442,30 +442,6 @@ func chainAction(c chainEvent) chainVerdict {
 	return chainTake
 }
 
-// lateUndoable says an addition, an initiative or a use of a consumable is one the undo can take back: the entry of a
-// player's character into a running fight, a roll made in one (#1625) and a use in a running combat. Any other event of
-// the kinds passes as it is. An end of turn and a master's end of an effect or an area are ones only with their mark (keepTurn), a removal
-// only with its copy and its mark.
-func lateUndoable(c chainEvent) bool {
-	if c.row.Kind == eventCombatantRemoved {
-		ev, ok := c.payload()
-		return ok && ev.Removed != "" && ev.Turn != nil
-	}
-	if turnEnd(c.row.Kind) || c.row.Kind == eventLastingEnded {
-		ev, ok := c.payload()
-		return ok && ev.Turn != nil
-	}
-	if c.row.Kind == eventConsumableUsed { // one in a combat in setup keeps no hit points, and closes the chain
-		ev, ok := c.payload()
-		return ok && ev.HPKept
-	}
-	if c.row.Kind != eventCombatantsAdded && c.row.Kind != eventInitiativeSubmitted {
-		return true
-	}
-	ev, ok := c.payload()
-	return ok && (ev.LateJoin != nil || ev.LateRoll != nil)
-}
-
 // linesBeforeEvent are the events older than last, as latejoin reads them.
 func linesBeforeEvent(recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow) []latejoin.Line {
 	at := slices.IndexFunc(recent, func(e playdb.ListRecentSessionEventsRow) bool { return e.ID == last.ID })
@@ -1069,30 +1045,6 @@ func (s *Service) refreshRestored(ctx context.Context, c *combatTx, rows []playd
 	}
 	slices.Sort(targets)
 	return s.refreshCombatants(ctx, c, slices.Compact(targets)...)
-}
-
-// closeDamageWindows closes the windows a damage opened (a concentration save, a
-// Hellish Rebuke) when the damage is taken back: they were about it.
-func closeDamageWindows(ctx context.Context, c *combatTx, kind string, ev actionEvent) error {
-	if kind != eventDamageRolled && kind != eventDamageApplied && kind != eventLegendarySaveAnswered && kind != eventReactionAnswered && kind != eventHitPointsAdjusted {
-		return nil
-	}
-	var pendings []string
-	for _, roll := range append([]actionEvent{ev}, ev.Rolls...) { // an answer to a kept save holds its rolls
-		pendings = append(pendings, roll.Pending)
-		for _, h := range roll.Settled {
-			pendings = append(pendings, h.Pending)
-		}
-	}
-	for _, id := range pendings {
-		if id == "" {
-			continue
-		}
-		if err := c.q.CloseOpenReactionWindowsOfPending(ctx, playdb.CloseOpenReactionWindowsOfPendingParams{EncounterID: c.enc.ID, Pending: id, AnsweredAt: c.now}); err != nil {
-			return fmt.Errorf("close the windows of a damage taken back: %w", err)
-		}
-	}
-	return nil
 }
 
 // nonNil is the list, or an empty one: the conditions column is never NULL.

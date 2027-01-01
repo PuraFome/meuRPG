@@ -607,3 +607,27 @@ func (ev actionEvent) linesBefore() []string {
 	}
 	return lines
 }
+
+// lateUndoable says an addition, an initiative or a use of a consumable is one the undo can take back: the entry of a
+// player's character into a running fight, a roll made in one (#1625) and a use in a running combat. Any other event of
+// the kinds passes as it is. An end of turn and a master's end of an effect or an area are ones only with their mark (keepTurn), a removal
+// only with its copy and its mark.
+func lateUndoable(c chainEvent) bool {
+	if c.row.Kind == eventCombatantRemoved {
+		ev, ok := c.payload()
+		return ok && ev.Removed != "" && ev.Turn != nil
+	}
+	if turnEnd(c.row.Kind) || c.row.Kind == eventLastingEnded {
+		ev, ok := c.payload()
+		return ok && ev.Turn != nil
+	}
+	if c.row.Kind == eventConsumableUsed { // one in a combat in setup keeps no hit points, and closes the chain
+		ev, ok := c.payload()
+		return ok && ev.HPKept
+	}
+	if c.row.Kind != eventCombatantsAdded && c.row.Kind != eventInitiativeSubmitted {
+		return true
+	}
+	ev, ok := c.payload()
+	return ok && (ev.LateJoin != nil || ev.LateRoll != nil)
+}
