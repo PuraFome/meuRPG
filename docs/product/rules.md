@@ -2031,7 +2031,7 @@ A spell the master wrote for the table can keep its area the same way ([RN-23](#
   They may roll it at once, on anyone's turn.
   It holds only the caster's own turn, also at 0 hit points and for a character marked dead from its page, who keeps its place until the master confirms the death (a confirmed death leaves the turn order, with no turn to hold, and its damage can still be rolled), the master can always settle it for an absent player, and a damage on a creature the player does not see, or on one that a concentration took out of the fight (for the master too), holds nothing.
   The log line of the meeting says that the damage is not rolled yet, and takes the amount with the roll.
-  A damage discarded before it landed (by the master, by a turn that passed over it, by a creature that left the fight or by its end) makes the line say so: the rolled amount "descartado", or "o dano foi descartado" if it was never rolled.
+  A damage discarded before it landed (by the master, by a turn that passed over it, by a creature that left the fight or by its end) makes the line say so: the amount "descartado" (after the steps for the master and the hurt character's player, as rolled for everybody else), or "o dano foi descartado" if it was never rolled.
   The master's undo of the movement takes the damage that waits away with its line.
   A damage already rolled or applied is undone first, then the movement.
 - **Speed and terrain.** A creature Spirit Guardians catches moves at half speed for that turn. Web, Grease, Entangle and Spike Growth are difficult terrain: a square of them costs double to walk. A flyer pays for Web, which fills the air, and not for the other three, which cover the ground.

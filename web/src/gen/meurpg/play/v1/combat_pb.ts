@@ -12549,7 +12549,8 @@ export type UndoStep = Message<"meurpg.play.v1.UndoStep"> & {
   targetCombatantId: string;
 
   /**
-   * The damage or the heal, as it landed or was rolled; never negative. For one roll that settled several, the roll.
+   * The damage or the heal, as it landed or was rolled, and for DAMAGE_DISCARDED the amount after the target's
+   * steps; never negative. For one roll that settled several, the roll.
    *
    * @generated from field: int32 amount = 4;
    */
@@ -13770,7 +13771,9 @@ export type CombatLogEffect = Message<"meurpg.play.v1.CombatLogEffect"> & {
   rerolled: Reroll[];
 
   /**
-   * DAMAGE: the damage type's Portuguese name and the amount rolled.
+   * DAMAGE: the damage type's Portuguese name and the amount. On a character, the master and the character's own
+   * player read it after the steps while it waits and once discarded, then as applied; every other player reads
+   * the amount rolled.
    * SAVED and SAVE_FAILED of a zone's spell that burns: the damage of that save (RN-20). The master and the damaged
    * character's own player read the amount it takes: as it stands while it waits for the master, then as applied.
    * Every other player reads it as rolled (halved on a passed save), never changed by what the target resists.
@@ -13858,11 +13861,11 @@ export type CombatLogEffect = Message<"meurpg.play.v1.CombatLogEffect"> & {
   awaitsRoll: boolean;
 
   /**
-   * A DAMAGE line of a zone or of an effect whose damage was discarded before it landed (by the master,
-   * by a turn that passed over it, by a creature that left the fight or by its end). `amount` is what
-   * the damage's roll gave, read as an attack's discarded damage is; 0 when it was never rolled, and
-   * then it says nothing. A roll that came to 0 and was then discarded is 0 too, and reads as never
-   * rolled. Never true together with awaits_roll.
+   * A DAMAGE line of a zone or of an effect, or a zone's saving throw line, whose damage was discarded before
+   * it landed (by the master, by a turn that passed over it, by a creature that left the fight or by its end).
+   * `amount` is what each reader read while it waited; 0 when it was never rolled, and then it says nothing.
+   * A roll that came to 0 and was then discarded is 0 too, and reads as never rolled.
+   * Never true together with awaits_roll.
    *
    * @generated from field: bool discarded = 23;
    */
@@ -14659,10 +14662,10 @@ export type CombatLogDamage = Message<"meurpg.play.v1.CombatLogDamage"> & {
   roll?: DiceRoll | undefined;
 
   /**
-   * The damage (for the target's player, the damage they take). Zero until
-   * rolled. Once the master applied it, a player who does not own a character target
-   * reads, on an attack's line, what TrapDamageDone.amount says, and on the line of a
-   * spell or of a creature's action the amount as rolled.
+   * The damage. Zero until rolled. While it waits for the master and once it was discarded, the master and the
+   * target's own player read it after the target's steps, and every other player as rolled. Once the master
+   * applied it, a player who does not own a character target reads, on an attack's line, what
+   * TrapDamageDone.amount says, and on the line of a spell or of a creature's action the amount as rolled.
    *
    * @generated from field: int32 amount = 3;
    */
@@ -15285,7 +15288,9 @@ export type TrapDamageDone = Message<"meurpg.play.v1.TrapDamageDone"> & {
   roll?: DiceRoll | undefined;
 
   /**
-   * The damage: half the roll for a creature that passed a save that halves. Once
+   * The damage: half the roll for a creature that passed a save that halves. In the
+   * combat's log, while it waits and once discarded, the master and the character's own
+   * player read it after the steps. Once
    * applied, what the master applied (the steps of the target's resistance,
    * vulnerability or immunity, or the master's own number). A player who does not own
    * the target reads an NPC's or a creature's damage that its modifiers changed as
@@ -19052,7 +19057,8 @@ export enum EncounterBlockedReason {
    * for an opportunity attack. For a player, an offer on the combatant (or on a
    * member of the same player's turn group) is not answered yet, or the attack
    * an answered offer made still has its damage to roll, apply or discard
-   * ("Esperando a reação do mestre"). The master never gets it. The screen reads
+   * ("Um ataque de oportunidade ainda espera resposta."). The master gets it only
+   * for an offer that a readied move made. The screen reads
    * Encounter.opportunity_offers to say who it waits for. (RollAttack with
    * `opportunity_offer_id` refuses a player's used reaction with REACTION_USED, and a
    * defeated or down reactor with the usual reasons.)

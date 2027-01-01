@@ -517,7 +517,7 @@ func (s *Service) DeclineReaction(
 	return connect.NewResponse(&playv1.DeclineReactionResponse{Encounter: out}), nil
 }
 
-// stoppedHit is a pending damage a later Escudo stopped: the status the undo puts back and the armor class (AC) then.
+// stoppedHit is another waiting hit that Escudo's armor class (AC) was compared with: one it stopped keeps the status the undo puts back.
 type stoppedHit struct {
 	Pending    string `json:"pending"`
 	PrevStatus string `json:"prev_status"`

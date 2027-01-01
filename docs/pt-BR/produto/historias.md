@@ -313,7 +313,7 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 - **Dado** a iniciativa, **quando** o mestre olha para ela, **então** os totais mostram a soma (`1d20 (15) + 4 = 19`), um empate aparece uma vez e o mestre o ordena, "Esperando …" tem "Digitar pelo jogador", e "Começar o combate" fica bloqueado com o motivo.
 - **Dado** um combate em andamento, **quando** o mestre usa "Corrigir iniciativa" numa linha e digita um total, **então** o diálogo diz para onde o combatente vai e a partir de qual rodada antes do toque, e um total que não pode valer agora espera, mostrado na linha ("19 na rodada 3") até o mestre mudá-lo, desistir dele ou a rodada mudar (RN-19).
 - **Dado** um combate em andamento, **quando** o turno passa, **então** a rodada sobe depois do último combatente, e o movimento, a ação e a reação de cada um voltam no início do turno dele. O mestre tem "Próximo turno" e "Encerrar combate" (que pergunta antes), o jogador tem "Encerrar turno".
-  Com um dano ou uma cura ainda em aberto, a pergunta diz o que será descartado e de quem é.
+  Com um dano ou uma cura ainda em aberto, a pergunta diz o que será descartado e quem o receberia.
   Um dano que espera aparece para o mestre com o número que será aplicado.
 - **Dado** um combatente que o jogador não pode ver, **quando** a vez dele chega, **então** a barra diz "Vez do mestre", e nenhum combatente ou número de NPC escondido chega ao jogador (RN-20).
 - **Dado** um jogador cujo personagem tem criaturas (um familiar, um animal que o mestre deu, criaturas invocadas), **quando** a iniciativa está aberta, **então** ele também vê "Iniciativa de <nome>" para cada criatura que ainda não rolou (MR-037).
@@ -512,7 +512,7 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 #### Critérios de aceite
 - **Dado** uma campanha no modo por inimigos e dois goblins derrotados (50 XP cada), **quando** o encontro termina, **então** os 100 XP são divididos entre os quatro personagens do grupo, 25 para cada. Um resto é arredondado para baixo, perdido e informado ("2 XP se perdem na divisão").
 - **Dado** uma campanha por inimigos, **quando** o combate termina, **então** o mestre usa o nível de desafio (ND) do NPC ou digita o XP (os dois jeitos contam igual) **e** escolhe quem recebe a divisão. Só personagens de jogador vivos recebem XP.
-- **Dado** o fim de um combate, **quando** o resumo mostra "Experiência do combate", **então** "Dar 116 XP a cada um" o dá, e "Agora não" deixa a linha "XP do combate ainda não dado". O XP de um encontro não pode ser dado duas vezes.
+- **Dado** o fim de um combate, **quando** o resumo mostra "Experiência do combate", **então** "Dar 116 XP a cada um" o dá, e "Agora não" deixa a linha "XP do combate ainda não dado", a não ser num combate cujos derrotados não dão XP. O XP de um encontro não pode ser dado duas vezes.
 - **Dado** o "Ao ser derrotado" do editor de NPC, **quando** o mestre define o ND, **então** ele preenche o XP, e "Usar 50 XP" volta ao valor da tabela. Um jogador nunca lê o XP de um NPC (RN-20).
 - **Dado** uma campanha no modo por marcos, **quando** o mestre registra um marco, **então** os personagens que o mestre escolhe (todos os personagens vivos do grupo vêm pré-marcados) ganham "Pode subir de nível" **e** nenhum XP é contado. A marca some quando o nível sobe.
 - **Dado** os modos por inimigos ou por ouro, **quando** o mestre dá XP ao grupo por conta própria ("Dar XP"), **então** o XP vai para as fichas **e** o histórico da campanha mostra quem deu, quando e por quê.

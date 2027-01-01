@@ -12,7 +12,7 @@ import {
 
 /** What the card of the one on turn reads of the combat log. */
 export interface ActorLog {
-  /** Their newest attack was stopped by the target's Escudo, with the raised class for the master. */
+  /** What the log says of their newest attack: stopped by the target's Escudo, or the class it was compared with last, for the master. */
   readonly reactionStopped: Signal<LoggedStop>;
   /** The d6 rolled for the creature at the start of its turn (a Recharge action it had spent). */
   readonly rechargeRolls: Signal<RechargeRoll[]>;
