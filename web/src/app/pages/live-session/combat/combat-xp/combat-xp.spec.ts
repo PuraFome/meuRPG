@@ -330,6 +330,35 @@ describe('CombatXp (E7-06)', () => {
     expect(award.mock.calls[0][3]).toEqual(['cp', 'ct', 'cb', 'cs']);
   });
 
+  it('drops from the split a ticked character that left the living list (#1692)', async () => {
+    experience.mockResolvedValue(experienceOf({ cp: 2600, ct: 2250, cb: 1950, cs: 2000 }));
+    const { fixture, el } = setup();
+    await ready(fixture);
+    boxes(el)[3].click(); // Sálvia, who did not fight
+    fixture.detectChanges();
+    expect(el.querySelector('app-xp-split .split__sum')?.textContent).toContain('÷ 4');
+
+    experience.mockResolvedValue(experienceOf({ cp: 2600, ct: 2250, cb: 1950 }));
+    TestBed.inject(XpChanges).bump();
+    await ready(fixture);
+    expect(el.querySelector('app-xp-split .split__sum')?.textContent).toContain('÷ 3');
+    expect(give(el).textContent?.trim()).toBe(`Dar 116${nbsp}XP a cada um`);
+    award.mockReturnValue(new Promise(() => undefined));
+    give(el).click();
+    await ready(fixture);
+    expect(award.mock.calls[0][3]).toEqual(['cp', 'ct', 'cb']);
+  });
+
+  it('tells "Dar XP", opened later, who fought (#1692)', async () => {
+    experience.mockResolvedValue(experienceOf({ cp: 2600, ct: 2250, cb: 1950, cs: 2000 }));
+    const { fixture, el } = setup();
+    await ready(fixture);
+    notNow(el).click();
+    await ready(fixture);
+    el.querySelector<HTMLButtonElement>('.later')!.click();
+    expect(dialogOpen.mock.calls[0][1].data.fought).toEqual(['cp', 'ct', 'cb']);
+  });
+
   it('gives no XP for a fallen NPC that was on the side of the party at the end', async () => {
     const ally = combatant({
       id: 'al',
