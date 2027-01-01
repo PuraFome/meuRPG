@@ -1088,6 +1088,7 @@ export type UseCreatureActionRequest = Message<"meurpg.play.v1.UseCreatureAction
   /**
    * The area on a map, as CastSpellRequest chooses it: a point (sphere, cylinder) or a
    * direction (cone, line, cube). Neither for an action centered on the creature.
+   * A point is a square of the map for the master; a player's may be past the edge, as in CastSpellRequest.
    *
    * @generated from oneof meurpg.play.v1.UseCreatureActionRequest.area
    */
@@ -9974,6 +9975,9 @@ export type CastSpellRequest = Message<"meurpg.play.v1.CastSpellRequest"> & {
    * a grid (see CastSpell and PreviewSpellArea). At most one is set: a point for a
    * sphere, a cylinder or one cube at a distance, a direction for a cone, a line
    * and a cube of a Self spell. A sphere or a cylinder that is Self takes neither.
+   * A player's point may be past the edge of the map, negative numbers too, as far
+   * as any map reaches: it comes into being on the near side. The master's point is
+   * on the map.
    *
    * @generated from oneof meurpg.play.v1.CastSpellRequest.area
    */
@@ -10310,12 +10314,11 @@ export const MetamagicChoiceSchema: GenMessage<MetamagicChoice> = /*@__PURE__*/
   messageDesc(file_meurpg_play_v1_combat, 156);
 
 /**
- * SpellOrigin is a square of the grid the caster chose as the point of origin of an
- * area: col 0 to grid_columns - 1 and row 0 to grid_rows - 1, from the top left. A
- * player's point may be past the edge of the map, negative numbers too: a point past
- * the edge comes into being on the near side. The master's point is on the map. On a
- * map with the fog of war, what a player is told of an area placed at a point may
- * hold squares past the edge.
+ * SpellOrigin is a square of the grid, counted from the top left: `col` 0 to
+ * grid_columns - 1 and `row` 0 to grid_rows - 1 are on the map, any other number,
+ * negative too, is past its edge. Each request field that carries one says who may
+ * pick past the edge. On a map with the fog of war, what a player is told of an area
+ * placed at a point may hold squares past the edge.
  *
  * @generated from message meurpg.play.v1.SpellOrigin
  */
@@ -10460,7 +10463,8 @@ export type MoveSpellZoneRequest = Message<"meurpg.play.v1.MoveSpellZoneRequest"
   zoneId: string;
 
   /**
-   * The new point of origin. Not set without a map.
+   * The new point of origin. Not set without a map. A player's point may be past the edge only on a map with the fog
+   * of war (MoveSpellZone says which squares are refused).
    *
    * @generated from field: meurpg.play.v1.SpellOrigin origin = 4;
    */
@@ -10667,7 +10671,7 @@ export type PreviewSpellZoneMoveRequest = Message<"meurpg.play.v1.PreviewSpellZo
   zoneId: string;
 
   /**
-   * The square picked.
+   * The square picked, as MoveSpellZoneRequest.origin.
    *
    * @generated from field: meurpg.play.v1.SpellOrigin origin = 4;
    */
@@ -10865,7 +10869,7 @@ export type PreviewSpellAreaRequest = Message<"meurpg.play.v1.PreviewSpellAreaRe
   slot?: SpellSlot | undefined;
 
   /**
-   * Where it is placed: as in CastSpellRequest.
+   * Where it is placed: as in CastSpellRequest, a player's point past the edge of the map included.
    *
    * @generated from oneof meurpg.play.v1.PreviewSpellAreaRequest.area
    */
@@ -10913,8 +10917,9 @@ export const PreviewSpellAreaRequestSchema: GenMessage<PreviewSpellAreaRequest> 
 export type PreviewSpellAreaResponse = Message<"meurpg.play.v1.PreviewSpellAreaResponse"> & {
   /**
    * The point of origin the area really has: the one asked for, or the near side
-   * of a wall for a player's point behind it; for a shape that comes out of the
-   * caster, the square of the caster's space it starts from.
+   * for a player's point behind a wall they know or, on a map without the fog of
+   * war, past the edge; for a shape that comes out of the caster, the square of
+   * the caster's space it starts from.
    *
    * @generated from field: meurpg.play.v1.SpellOrigin origin = 1;
    */
@@ -10954,8 +10959,8 @@ export type PreviewSpellAreaResponse = Message<"meurpg.play.v1.PreviewSpellAreaR
   rangeFt: number;
 
   /**
-   * True when the point of origin is not the one asked for (a wall was in the
-   * way).
+   * True when the point of origin is not the one asked for (a wall, or the edge of
+   * a map shown with one, was in the way).
    *
    * @generated from field: bool moved = 6;
    */
@@ -24303,6 +24308,10 @@ export const CombatService: GenService<{
    * is in the way comes into being on the near side of the wall (SRD, "Targets"):
    * `origin` of the answer is the effective one (the master is not held to this,
    * and the preview does not hold the master to the range: the cast warns).
+   * The edge of the map is an obstruction too: a player's point past it comes into
+   * being on the near side. On a map with the fog of war the preview answers such a
+   * point as any square the player has not seen; without the fog, `origin` is the
+   * last square of the line on the map and `moved` is true.
    *
    * The cover of each target is measured from the point of origin, not from the
    * caster, and counts only when the spell's saving throw is a Dexterity one
@@ -24323,7 +24332,8 @@ export const CombatService: GenService<{
    *     character.
    *   - `invalid_argument`: the spell is not one of the caster's, is no placed area,
    *     the slot does not fit, both or neither of origin and direction for a spell
-   *     that needs one, a point off the map, or a direction with both numbers 0.
+   *     that needs one, a point off the map for the master or farther than any map reaches for a player, or a
+   *     direction with both numbers 0.
    *     While the caster's READIED window holds this spell, off its turn, the preview reads it at the
    *     slot level the spell was held with: it takes no free slot of that level and reads no slot from
    *     the request (the release spends none).
@@ -24354,8 +24364,10 @@ export const CombatService: GenService<{
    * replaces the zone's, and who was not in it is caught as one that comes in. The master's own way there, with no
    * cost, is SetSpellZoneMembers.
    *
-   * On a map, the picked square of any area is refused only where the caller's map says so (as in the preview): off the
-   * map, or drawn to them as a wall (a secret door is drawn as one). The master's map is the real one. Where the picked
+   * On a map, the picked square of any area is refused only where the caller's map says so (as in the preview): drawn
+   * to them as a wall (a secret door is drawn as one), or off a map that shows its edge (the master's, and a player's
+   * without the fog of war). On a player's map with the fog of war a square past the edge is taken and comes into being
+   * on the near side; one farther than any map reaches is refused. The master's map is the real one. Where the picked
    * square turns out to be blocked, for the caster's move (`by_caster` too), the move is taken, its cost is spent, and
    * the area stands on the last square of the straight line to it that nothing blocks (its own square, if there is
    * none). A wall the line only crosses stops no area but the sphere.
@@ -24369,7 +24381,7 @@ export const CombatService: GenService<{
    *
    * Errors:
    *   - `invalid_argument`: the zone is not one that moves by an action (for a player, and
-   *     with `by_caster`), or the square is off the map or a wall the caller knows.
+   *     with `by_caster`), or the square is one the caller may not pick (above) or a wall they know.
    *     On a map, `combatant_ids` or `rammed_id`; without one, an `origin`, more than 200 listed or one twice, a
    *     creature the zone spares, the master without `by_caster`, `combatant_ids` for the sphere or `rammed_id` for
    *     any other zone.
@@ -24395,7 +24407,7 @@ export const CombatService: GenService<{
    * caller knows it (the walls and the creatures they see). It writes nothing.
    *
    * Errors:
-   *   - `invalid_argument`: a combat without a map, a square off the map or a wall the caller knows, or a zone
+   *   - `invalid_argument`: a combat without a map, a square MoveSpellZone does not take from this caller, or a zone
    *     that is not moved by an action (for a player, and with `by_caster`).
    *   - `not_found`, `permission_denied`, `failed_precondition` (NOT_ACTIVE, or a wall zone): as MoveSpellZone;
    *     a player who does not play the caster gets MoveSpellZone's refusal.

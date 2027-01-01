@@ -86,7 +86,7 @@ func mayPick(v combatViewer, g grid.Grid, sq grid.Square) bool {
 }
 
 // aimedOn is planOn for an area: one placed at a point on a fog map runs over a map with no edge (a grid with negative
-// sides), so nothing told of it says where the map ends.
+// sides), so neither the preview nor the cast's answer says where the map ends.
 func aimedOn(v combatViewer, actual grid.Terrain, known *grid.Terrain, at playv1.AreaPlacement) grid.Terrain {
 	shown := planOn(v, actual, known)
 	if known != nil && at == playv1.AreaPlacement_AREA_PLACEMENT_POINT {

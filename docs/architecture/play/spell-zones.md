@@ -263,7 +263,7 @@ The caster says the wall in `CastSpellRequest.wall` and `PreviewSpellAreaRequest
   The distance is the map's own (`grid.RangeFt`), so 60 feet are 12 squares along a row and 9 along a diagonal.
 - **The squares of a ring.** The radius is half the diameter taken up to the next multiple of 5, and the ring is the squares at that distance from the point, which is not one of them.
   A diameter of 20 feet is 16 squares and a diameter of 10 feet is the 8 squares around the point.
-- **The terrain.** A square off the map or a wall of the map is left out; a straight wall ends at the first such square, and a ring is cut by the line of effect from its point.
+- **The terrain.** A square off the map or a wall of the map is left out; a straight wall ends at the first such square, and a ring is cut by the line of effect from its point. A player's preview and the cast's own answer on a map with the fog of war run on the map they know, which shows no edge: there only a wall they know cuts the wall.
 - **The damaging side.** The cast stores the wall in `spell_zones` (`wall_side`, `wall_dx`, `wall_dy`, `wall_length_ft`, migration 00311), and the zone keeps the squares the damage reaches (`reach`): the wall's own squares and the squares within 10 feet of one of them on the damaging side.
   For a wall that runs east the left side is north.
   For a ring the inner side is the squares closer to the point than the ring.

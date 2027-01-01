@@ -6306,6 +6306,7 @@ type UseCreatureActionRequest struct {
 	TargetIds []string `protobuf:"bytes,5,rep,name=target_ids,json=targetIds,proto3" json:"target_ids,omitempty"`
 	// The area on a map, as CastSpellRequest chooses it: a point (sphere, cylinder) or a
 	// direction (cone, line, cube). Neither for an action centered on the creature.
+	// A point is a square of the map for the master; a player's may be past the edge, as in CastSpellRequest.
 	//
 	// Types that are valid to be assigned to Area:
 	//
@@ -20754,6 +20755,9 @@ type CastSpellRequest struct {
 	// a grid (see CastSpell and PreviewSpellArea). At most one is set: a point for a
 	// sphere, a cylinder or one cube at a distance, a direction for a cone, a line
 	// and a cube of a Self spell. A sphere or a cylinder that is Self takes neither.
+	// A player's point may be past the edge of the map, negative numbers too, as far
+	// as any map reaches: it comes into being on the near side. The master's point is
+	// on the map.
 	//
 	// Types that are valid to be assigned to Area:
 	//
@@ -21407,12 +21411,11 @@ func (x *MetamagicChoice) GetBeyondReach() bool {
 	return false
 }
 
-// SpellOrigin is a square of the grid the caster chose as the point of origin of an
-// area: col 0 to grid_columns - 1 and row 0 to grid_rows - 1, from the top left. A
-// player's point may be past the edge of the map, negative numbers too: a point past
-// the edge comes into being on the near side. The master's point is on the map. On a
-// map with the fog of war, what a player is told of an area placed at a point may
-// hold squares past the edge.
+// SpellOrigin is a square of the grid, counted from the top left: `col` 0 to
+// grid_columns - 1 and `row` 0 to grid_rows - 1 are on the map, any other number,
+// negative too, is past its edge. Each request field that carries one says who may
+// pick past the edge. On a map with the fog of war, what a player is told of an area
+// placed at a point may hold squares past the edge.
 type SpellOrigin struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Col           int32                  `protobuf:"varint,1,opt,name=col,proto3" json:"col,omitempty"`
@@ -21659,7 +21662,8 @@ type MoveSpellZoneRequest struct {
 	EncounterId string                 `protobuf:"bytes,2,opt,name=encounter_id,json=encounterId,proto3" json:"encounter_id,omitempty"`
 	// The zone (Encounter.zones.id).
 	ZoneId string `protobuf:"bytes,3,opt,name=zone_id,json=zoneId,proto3" json:"zone_id,omitempty"`
-	// The new point of origin. Not set without a map.
+	// The new point of origin. Not set without a map. A player's point may be past the edge only on a map with the fog
+	// of war (MoveSpellZone says which squares are refused).
 	Origin *SpellOrigin `protobuf:"bytes,4,opt,name=origin,proto3" json:"origin,omitempty"`
 	// Makes a retry harmless.
 	IdempotencyKey string `protobuf:"bytes,5,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
@@ -22030,7 +22034,7 @@ type PreviewSpellZoneMoveRequest struct {
 	EncounterId string                 `protobuf:"bytes,2,opt,name=encounter_id,json=encounterId,proto3" json:"encounter_id,omitempty"`
 	// The zone (Encounter.zones.id).
 	ZoneId string `protobuf:"bytes,3,opt,name=zone_id,json=zoneId,proto3" json:"zone_id,omitempty"`
-	// The square picked.
+	// The square picked, as MoveSpellZoneRequest.origin.
 	Origin *SpellOrigin `protobuf:"bytes,4,opt,name=origin,proto3" json:"origin,omitempty"`
 	// As MoveSpellZoneRequest.by_caster.
 	ByCaster      bool `protobuf:"varint,5,opt,name=by_caster,json=byCaster,proto3" json:"by_caster,omitempty"`
@@ -22375,7 +22379,7 @@ type PreviewSpellAreaRequest struct {
 	SpellKey string `protobuf:"bytes,4,opt,name=spell_key,json=spellKey,proto3" json:"spell_key,omitempty"`
 	// The slot, as in CastSpellRequest. Unset for a cantrip.
 	Slot *SpellSlot `protobuf:"bytes,5,opt,name=slot,proto3" json:"slot,omitempty"`
-	// Where it is placed: as in CastSpellRequest.
+	// Where it is placed: as in CastSpellRequest, a player's point past the edge of the map included.
 	//
 	// Types that are valid to be assigned to Area:
 	//
@@ -22514,8 +22518,9 @@ func (*PreviewSpellAreaRequest_Direction) isPreviewSpellAreaRequest_Area() {}
 type PreviewSpellAreaResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The point of origin the area really has: the one asked for, or the near side
-	// of a wall for a player's point behind it; for a shape that comes out of the
-	// caster, the square of the caster's space it starts from.
+	// for a player's point behind a wall they know or, on a map without the fog of
+	// war, past the edge; for a shape that comes out of the caster, the square of
+	// the caster's space it starts from.
 	Origin *SpellOrigin `protobuf:"bytes,1,opt,name=origin,proto3" json:"origin,omitempty"`
 	// The squares inside, in rows from the top.
 	Squares []*SpellOrigin `protobuf:"bytes,2,rep,name=squares,proto3" json:"squares,omitempty"`
@@ -22530,8 +22535,8 @@ type PreviewSpellAreaResponse struct {
 	// area placed at a point, 0 for a spell that comes out of the caster. The screen
 	// dims the squares beyond it.
 	RangeFt int32 `protobuf:"varint,5,opt,name=range_ft,json=rangeFt,proto3" json:"range_ft,omitempty"`
-	// True when the point of origin is not the one asked for (a wall was in the
-	// way).
+	// True when the point of origin is not the one asked for (a wall, or the edge of
+	// a map shown with one, was in the way).
 	Moved bool `protobuf:"varint,6,opt,name=moved,proto3" json:"moved,omitempty"`
 	// The squares of a wall's burning side (Wall of Fire), as SpellZone.burning_squares; empty for any other
 	// spell.
