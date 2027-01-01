@@ -1,4 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  linkedSignal,
+} from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
 import type { Combatant } from '../../../../../gen/meurpg/play/v1/combat_pb';
@@ -47,8 +53,8 @@ export interface OwnHitPoints {
         }
       </span>
     }
-    @if (hitPoints()?.temporary; as temporary) {
-      <span class="num num--temp">+{{ temporary }} temporários</span>
+    @if ((hadTemporary() && !block()) || temporary()) {
+      <span class="num num--temp">+{{ temporary() }} temporários</span>
     }
     @if (hit() && block()) {
       <span class="num num--hit">{{ hit() }}</span>
@@ -86,6 +92,13 @@ export class OwnNumbers {
   readonly hitShort = input('');
   /** The card's own block off the turn: the hit points large, the rest beside them, one height in every state. */
   readonly block = input(false);
+
+  protected readonly temporary = computed(() => this.hitPoints()?.temporary ?? 0);
+  /** The one row keeps a tag it has shown, as "+0": losing it could take a line, and what is under it would move. */
+  protected readonly hadTemporary = linkedSignal<number, boolean>({
+    source: this.temporary,
+    computation: (now, before) => now > 0 || !!before?.value,
+  });
 
   /** `armorClass` is without the bonus and the floor, which are the combatant's. */
   protected readonly shownArmorClass = computed(() => {

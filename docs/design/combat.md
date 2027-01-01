@@ -26,6 +26,7 @@ The browser draws what the server sends (reach from `GetMoveOptions`, totals, ve
   For 8 seconds after a hit its sentence takes the place of the armor class and the slots.
 - **On the own turn** the line of numbers wraps as its numbers need.
   A hit stands beside the hit points, over the temporary ones, the armor class and the slots, and the line keeps its height.
+  A "+N temporários" that the line has shown stays as "+0 temporários" when the last point goes, so nothing under the line moves.
   It has a short form: "7 de dano do Lobo Sombrio", "7 de dano de alguém", "14 de dano de fogo", "ajuste do mestre".
   Only the end of a long name is cut, and a screen reader gets the whole sentence.
   From 1024 px the sentence takes the place of "Em seguida" on the turn's bar.
