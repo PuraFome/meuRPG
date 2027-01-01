@@ -265,6 +265,8 @@ test(
       await hurtTheConcentrating(m, p, campaignId);
       const save = p.getByRole('alertdialog', { name: /^Concentração em risco: teste de resistência de Constituição/ });
       await expect(save.getByText(/^Seu modificador: [+−]\d+\.$/)).toBeVisible();
+      const said = await save.getByText(/^Seu modificador/).innerText();
+      const modifier = Number(said.replace('−', '-').match(/[+-]\d+/)![0]);
       await save.getByRole('button', { name: 'Digitar o resultado' }).click();
       // Both dice are on the sheet at once, the d4 under the name of what gives it.
       await save.getByLabel('Resultado do d4 (Bênção)').fill('3');
@@ -282,7 +284,8 @@ test(
       await expect(p.getByRole('alertdialog')).toHaveCount(1);
 
       // One answer with both dice, and the offer opens.
-      await save.getByRole('button', { name: 'Confirmar 14' }).click();
+      // The button reads the total, the d4 counted.
+      await save.getByRole('button', { name: `Confirmar ${14 + modifier + 3}`, exact: true }).click();
       await expect(offer).toBeVisible();
       await expect(save).toHaveCount(0);
       await expect(p.getByRole('alertdialog')).toHaveCount(1);

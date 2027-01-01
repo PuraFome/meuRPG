@@ -88,8 +88,9 @@
             }
             @if (typingSave()) {
               @if (extra.fields().length > 0) {
-                <app-extra-dice [fields]="extra.fields()" [(faces)]="extra.faces" />
+                <app-extra-dice [fields]="extra.fields()" [keep]="true" [(faces)]="extra.faces" />
               }
+              @let total = save.total();
               @if (save.dice() === 1) {
                 <app-roll-picker
                   [canApp]="false"
@@ -97,6 +98,9 @@
                   [min]="1"
                   [max]="20"
                   [modifier]="save.bonus()"
+                  [typedFormula]="total.formula"
+                  [confirmTotal]="!!total.formula"
+                  [waiting]="total.waiting"
                   label="Role 1d20 para o teste de resistência de Constituição"
                   hint="Role o seu dado e digite o número que saiu (1 a 20)."
                   totalNote="Teste de Constituição"
@@ -108,7 +112,8 @@
                   [fields]="save.pair"
                   [canApp]="false"
                   [canType]="true"
-                  [modifier]="save.bonus()"
+                  [modifier]="total.modifier"
+                  [waiting]="total.waiting"
                   [combine]="save.mode() === 'advantage' ? 'higher' : 'lower'"
                   totalNote="Teste de Constituição"
                   hint="Role os dois d20 e digite os dois números, na ordem em que saíram (1 a 20 cada)."

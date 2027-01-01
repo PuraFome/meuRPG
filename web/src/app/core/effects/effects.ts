@@ -162,25 +162,27 @@ export interface ExtraDieField {
   readonly hint?: string;
 }
 
+/** An aura for the bearer's enemies gives nothing to the bearer, though its card carries what it gives. */
+function actingOnBearer(effects: readonly LastingEffect[] | undefined): readonly LastingEffect[] {
+  return (effects ?? []).filter((e) => e.affects !== 'enemies');
+}
+
 /** The dice the effects on a combatant add to (sign 1) or take from (sign -1) a kind of roll, as the caller may read them. */
 export function rollDiceOf(
   effects: readonly LastingEffect[] | undefined,
   kind: EffectRollKind,
 ): readonly { readonly name: string; readonly faces: number; readonly sign: number }[] {
-  return (effects ?? []).flatMap((e) =>
+  return actingOnBearer(effects).flatMap((e) =>
     e.modifiers
       .filter((m) => m.kind === EffectModifierKind.ROLL_DIE && m.appliesTo.includes(kind))
       .map((m) => ({ name: e.sourceNamePt, faces: m.die, sign: m.sign })),
   );
 }
 
-/** The flat bonuses the effects on a combatant add to its saving throws of the ability, by name ("Marca de Nanquim +3"): only
- * of the effects the caller was sent, and only those with a name to read. */
-export function saveBonusNames(
-  effects: readonly LastingEffect[] | undefined,
-  ability: string,
-): string[] {
-  return (effects ?? [])
+/** The flat bonuses the effects on a combatant add to its saving throws, by name ("Marca de Nanquim +3"). Only what adds:
+ * the abilities of a bonus are not sent, and the only one limited to an ability takes away (Lentidão, on Dexterity). */
+export function saveBonusNames(effects: readonly LastingEffect[] | undefined): string[] {
+  return actingOnBearer(effects)
     .filter((e) => e.sourceNamePt !== '')
     .flatMap((e) =>
       e.modifiers
@@ -188,7 +190,7 @@ export function saveBonusNames(
           (m) =>
             m.kind === EffectModifierKind.ROLL_BONUS &&
             m.appliesTo.includes(EffectRollKind.SAVE) &&
-            (m.abilities.length === 0 || m.abilities.includes(ability)),
+            m.value > 0,
         )
         .map((m) => `${e.sourceNamePt} ${signed(m.value)}`),
     );

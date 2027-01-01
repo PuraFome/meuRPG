@@ -4,6 +4,8 @@ import type { Encounter, ReactionWindow } from '../../../../../gen/meurpg/play/v
 import { autoPassText, rollingText } from '../../../../core/combat/reaction-autopass';
 import { zoneCasterLabel } from '../../../../core/effects/zone-save';
 import type { RollField } from '../../../../shared/multi-roll/multi-roll';
+import { totalWithExtras } from '../attack-sheet/typed-extras';
+import { QueueExtraDice } from './queue-extra-dice';
 import {
   bonusWord,
   concentrationBonus,
@@ -35,6 +37,13 @@ import {
 @Directive()
 export abstract class ReactionQueueWords {
   abstract readonly encounter: InputSignal<Encounter>;
+
+  /** The d4 an effect adds to a typed save: of the effects on the creature, or as the server's refusal said. */
+  protected readonly extra = new QueueExtraDice();
+  /** The live total of a typed concentration save, the dice of its effects counted. */
+  protected concentrationTotal(w: ReactionWindow) {
+    return totalWithExtras(this.extra.of(w.id), concentrationBonus(w));
+  }
 
   protected readonly autoText = autoPassText;
   protected readonly rollingText = rollingText;

@@ -192,8 +192,10 @@
               @if (lrBox(card.window); as box) {
                 <app-resistance-box [box]="box" [checked]="lrTicked().has(card.window.id)" (checkedChange)="setLr(card.window.id, $event)" [disabled]="busy()" />
               }
-              @if (extra.window() === card.window.id && extra.fields().length > 0) {
-                <app-extra-dice [fields]="extra.fields()" [(faces)]="extra.faces" />
+              @let dice = extra.of(card.window.id);
+              @let total = concentrationTotal(card.window);
+              @if (dice.fields().length > 0) {
+                <app-extra-dice [fields]="dice.fields()" [keep]="true" [(faces)]="dice.faces" />
               }
               @if (concentrationModeLine(card.window)) {
                 <p class="card__sub" role="status">{{ concentrationModeLine(card.window) }}</p>
@@ -204,25 +206,29 @@
                   [min]="1"
                   [max]="20"
                   [modifier]="concentrationBonus(card.window)"
+                  [typedFormula]="total.formula"
+                  [confirmTotal]="!!total.formula"
+                  [waiting]="total.waiting"
                   [label]="'Role 1d20 para o teste de Constituição ' + ofTheLabel(card.window.reactorLabel)"
                   hint="Role o seu dado e digite o número que saiu (1 a 20)."
                   totalNote="Teste de Constituição"
                   [appLabel]="'Rolar o teste ' + ofTheLabel(card.window.reactorLabel)"
                   [busy]="busy()"
-                  (typingChange)="$event && extra.askSave(card.window.id, reactorEffects(card.window))"
+                  (typingChange)="$event && extra.askSave(card.window.id)"
                   (app)="concentrate(card.window, { kind: 'app' })"
                   (typed)="concentrate(card.window, { kind: 'typed', face: $event })"
                 />
               } @else {
                 <app-multi-roll
                   [fields]="pair"
-                  [modifier]="concentrationBonus(card.window)"
+                  [modifier]="total.modifier"
+                  [waiting]="total.waiting"
                   [combine]="concentrationMode(card.window) === 'advantage' ? 'higher' : 'lower'"
                   totalNote="Teste de Constituição"
                   [appLabel]="'Rolar o teste ' + ofTheLabel(card.window.reactorLabel)"
                   hint="Role os dois d20 e digite os dois números, na ordem em que saíram (1 a 20 cada)."
                   [busy]="busy()"
-                  (typingChange)="$event && extra.askSave(card.window.id, reactorEffects(card.window))"
+                  (typingChange)="$event && extra.askSave(card.window.id)"
                   (app)="concentrate(card.window, { kind: 'app' })"
                   (typed)="concentrate(card.window, { kind: 'typed', face: $event[0], second: $event[1] })"
                 />
@@ -254,8 +260,9 @@
             @if (lrBox(card.window); as box) {
               <app-resistance-box [box]="box" [checked]="lrTicked().has(card.window.id)" (checkedChange)="setLr(card.window.id, $event)" [disabled]="busy()" />
             }
-            @if (extra.window() === card.window.id && extra.fields().length > 0) {
-              <app-extra-dice [fields]="extra.fields()" [(faces)]="extra.faces" />
+            @let dice = extra.of(card.window.id);
+            @if (dice.fields().length > 0) {
+              <app-extra-dice [fields]="dice.fields()" [(faces)]="dice.faces" />
             }
             @if (effectSaveMode(card.window) === 'normal') {
               <app-roll-picker

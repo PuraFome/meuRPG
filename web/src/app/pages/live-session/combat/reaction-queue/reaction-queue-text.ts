@@ -192,7 +192,7 @@ export function concentrationMasterText(w: ReactionWindow, player = false): stri
 export function concentrationRule(w: ReactionWindow, effects?: readonly LastingEffect[]): string {
   const damage = w.trigger?.damageTaken ?? 0;
   const p = concentrationPrompt(w);
-  const names = saveBonusNames(effects, 'con');
+  const names = saveBonusNames(effects);
   const included = names.length > 0 ? ` (inclui ${names.join(', ')})` : '';
   const bonus = p?.bonusKnown
     ? ` · Constituição ${ofThe([w.reactorLabel])}: ${signed(p.saveBonus)}${included}`

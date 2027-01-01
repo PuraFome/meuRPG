@@ -7,16 +7,27 @@ import {
 import { dieFields, rollDiceOf } from '../../../../core/effects/effects';
 import { ExtraDiceState } from '../../../../core/effects/extra-dice-state';
 
-/** The dice effects add to a save the master types on a card of the queue, with the card's window. */
-export class QueueExtraDice extends ExtraDiceState {
-  /** The window the dice are asked for. */
-  readonly window = signal('');
+/** The dice effects add to the saves the master types on the cards of the queue, each window with its own. */
+export class QueueExtraDice {
+  private readonly windows = new Map<string, ExtraDiceState>();
+  /** The windows whose concentration save the master is typing. */
+  private readonly typing = signal<ReadonlySet<string>>(new Set());
+
+  of(windowId: string): ExtraDiceState {
+    const state = this.windows.get(windowId) ?? new ExtraDiceState();
+    this.windows.set(windowId, state);
+    return state;
+  }
 
   /** The master types the concentration save of his creature: the dice of its effects are asked with the d20. */
-  askSave(windowId: string, effects: readonly LastingEffect[] | undefined): void {
-    if (this.window() !== windowId) {
-      this.asked.set(dieFields(rollDiceOf(effects, EffectRollKind.SAVE)));
-      this.window.set(windowId);
+  askSave(windowId: string): void {
+    this.typing.update((ids) => new Set(ids).add(windowId));
+  }
+
+  /** The fields of the saves being typed follow the effects as they are now. */
+  follow(effectsOf: (windowId: string) => readonly LastingEffect[] | undefined): void {
+    for (const id of this.typing()) {
+      this.of(id).seed(dieFields(rollDiceOf(effectsOf(id), EffectRollKind.SAVE)));
     }
   }
 }
