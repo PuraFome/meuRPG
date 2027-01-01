@@ -414,6 +414,7 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   A ring adds a card under its controls: "Anel de 6 m · 16 quadrados" and "Na muralha agora: …" with the creatures the server named.
   [Spell zones](../architecture/play/spell-zones.md#the-web-onde-fica) has the rules.
 - **Reactions and opportunity attacks** open an `alertdialog` by themselves, with no close button or Esc, and focus on the safe choice ("Deixar passar", "Não atacar"). The result shows only what the player may read: their own numbers, never an NPC's total or armor class.
+  The opportunity attack's question reads the attacks when it opens; after 10 s with no answer it says "Não deu para ler os seus ataques. Dá para tentar de novo, ou não atacar." and offers "Tentar de novo", and the first answer that comes lists the attacks once.
   The question of a table feature lists whom it may be aimed at once the reactor's options are read.
   From a tablet up its dialog opens at its full height, and on a phone it hangs from the bottom, so the answers do not move when the list comes.
   The question and the list scroll above the answers.
