@@ -162,6 +162,7 @@ describe('MasterAreaCast: the master lays a Muralha de Fogo for an NPC', () => {
   });
 
   it('says it is calculating under the map on a phone, and over it on a wider screen', async () => {
+    onTestFinished(() => void vi.unstubAllGlobals());
     for (const phone of [true, false]) {
       vi.stubGlobal('matchMedia', () => ({
         matches: phone,
@@ -184,7 +185,6 @@ describe('MasterAreaCast: the master lays a Muralha de Fogo for an NPC', () => {
       const area = el.querySelector('app-area-map')!;
       const order = phone ? Node.DOCUMENT_POSITION_FOLLOWING : Node.DOCUMENT_POSITION_PRECEDING;
       expect(area.compareDocumentPosition(words[0]) & order).toBeTruthy();
-      vi.unstubAllGlobals();
     }
   });
 

@@ -1,11 +1,16 @@
-import { afterEach, vi } from 'vitest';
+import { onTestFinished, vi } from 'vitest';
 
 /** The width of a map's box on the phone, and the height of its window. */
 export const PHONE_WIDTH = 354;
 export const PHONE_HEIGHT = 320;
 
-/** A screen for a spec: `phone` answers the width queries, `coarse` the pointer ones; every box measures the phone's. */
+/** A screen for one test: `phone` answers the width queries, `coarse` the pointer ones; every box measures the phone's. It is
+ * called in the test (a hook registered there would not run), and is undone when that test ends, with any other global it stubs. */
 export function stubScreen(phone: boolean, coarse = phone): void {
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: query.includes('max-width') ? phone : coarse,
     addEventListener: () => undefined,
@@ -15,6 +20,7 @@ export function stubScreen(phone: boolean, coarse = phone): void {
     'ResizeObserver',
     class {
       observe = () => undefined;
+      unobserve = () => undefined;
       disconnect = () => undefined;
     },
   );
@@ -26,10 +32,6 @@ export function stubScreen(phone: boolean, coarse = phone): void {
     width: PHONE_WIDTH,
     height: PHONE_HEIGHT,
   } as DOMRect);
-  afterEach(() => {
-    vi.restoreAllMocks();
-    vi.unstubAllGlobals();
-  });
 }
 
 /** The side of a square of the map as drawn, in px; `null` while the whole map is fitted. */
