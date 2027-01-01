@@ -31,19 +31,25 @@ func TestTheMasterReadsAGroupVerdictOnlyWhenItIsSettled(t *testing.T) {
 			}
 			for i, face := range tc.faces {
 				a.mustRollGroup(t, []*user{a.caio, a.ana, a.bia}[i], asked.GetId(), face)
-				v := a.groupView(t, a.master)
-				if v.GetVerdictKnown() != tc.known[i] || (tc.known[i] && v.GetGroupPassed() != tc.want) || (!tc.known[i] && v.GetGroupPassed()) {
-					t.Errorf("after %d answers the master reads known %v, passed %v, want %v, %v", i+1, v.GetVerdictKnown(), v.GetGroupPassed(), tc.known[i], tc.want)
-				}
-				if p := a.groupView(t, a.caio); p.GetVerdictKnown() || p.GetGroupPassed() {
-					t.Errorf("Toren's player reads a verdict before the close: %v", p)
-				}
+				a.wantOpenVerdict(t, i+1, tc.known[i], tc.known[i] && tc.want)
 			}
 			closed := a.mustCloseGroup(t, asked.GetId())
 			if !closed.GetVerdictKnown() {
 				t.Errorf("the master reads no verdict on the closed check: %v", closed)
 			}
 		})
+	}
+}
+
+// wantOpenVerdict checks what is read of an open check after so many answers: the master the verdict once it is known,
+// Toren's player none.
+func (a *armed) wantOpenVerdict(t *testing.T, answers int, known, passed bool) {
+	t.Helper()
+	if v := a.groupView(t, a.master); v.GetVerdictKnown() != known || v.GetGroupPassed() != passed {
+		t.Errorf("after %d answers the master reads known %v, passed %v, want %v, %v", answers, v.GetVerdictKnown(), v.GetGroupPassed(), known, passed)
+	}
+	if p := a.groupView(t, a.caio); p.GetVerdictKnown() || p.GetGroupPassed() {
+		t.Errorf("Toren's player reads a verdict before the close: %v", p)
 	}
 }
 

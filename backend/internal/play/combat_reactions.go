@@ -342,8 +342,11 @@ func (s *Service) shieldStops(ctx context.Context, c *combatTx, w playdb.Reactio
 }
 
 // shieldedClass is the armor class Escudo raises a compared one to: the bonus the target had goes, and the floor is
-// applied last.
+// applied last. Nothing compared (a Magic Missile) has no class to raise.
 func shieldedClass(target playdb.Combatant, compared int32) int32 {
+	if compared == 0 {
+		return 0
+	}
 	return clamp32(combat.FinalArmorClass(int(target.EffectAcMin), int(compared), -int(target.AcBonus), combat.ShieldACBonus), 0, math.MaxInt32)
 }
 

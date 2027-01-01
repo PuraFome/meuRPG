@@ -8,6 +8,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effectmods"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -76,13 +77,8 @@ func (s *Service) putHitRows(
 	if sp.CasterDC > 0 {
 		spec.dc = new(clamp32(sp.CasterDC, 1, 40))
 	}
-	marked := hits.Trigger == rules.HitTriggerMarkedTarget && len(targs) == 1
-	own := spec
-	if _, audience := spec.visibilityOf(); marked && audience == audienceAll {
-		own.audience = audienceOwner
-	}
-	rows, err := s.addEffects(ctx, c, cs, own)
-	if err != nil || !marked {
+	rows, err := s.addEffects(ctx, c, cs, spec)
+	if err != nil || hits.Trigger != rules.HitTriggerMarkedTarget || len(targs) != 1 {
 		return rows, err
 	}
 	if slices.ContainsFunc(onTargets, func(r playdb.CombatantState) bool { return r.CombatantID == targs[0].ID }) {
@@ -139,4 +135,11 @@ func (ev *effectViewer) markedIDOf(f playdb.CombatantState, caster playdb.Combat
 		}
 	}
 	return ""
+}
+
+// othersCasterRow says the row is the caster's own of a spell that marks one creature and the viewer does not play the
+// caster: such a player reads the mark alone.
+func (ev *effectViewer) othersCasterRow(st playdb.CombatantState) bool {
+	hit, ok := effectmods.HitModifier(effectModifiers(st))
+	return ok && hit.Trigger == rules.HitTriggerMarkedTarget && !ev.v.owns(ev.byID[conv.OrZero(st.SourceID)])
 }

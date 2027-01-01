@@ -107,7 +107,7 @@ func (ev *effectViewer) readsEffect(st playdb.CombatantState) bool {
 		return true
 	}
 	target, ok := ev.byID[st.CombatantID]
-	return ok && (ev.v.readsEffect(st, target) || ev.casterReads(st))
+	return ok && !ev.othersCasterRow(st) && (ev.v.readsEffect(st, target) || ev.casterReads(st))
 }
 
 // casterReads says the viewer plays the caster of a spell on another player character's weapon: they read it
