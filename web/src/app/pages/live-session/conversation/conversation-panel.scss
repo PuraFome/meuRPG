@@ -1,12 +1,15 @@
 :host {
-  display: block;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
 }
 
+// Where its room has a height, the panel takes no more than it and the feed alone scrolls, so the box to write in stays in view.
 .panel {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
   border: 1px solid var(--mr-line);
   border-radius: var(--mr-radius-lg);
   background: var(--mr-surface);
@@ -68,6 +71,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--mr-space-4);
+  min-height: 0;
   max-height: min(520px, 60dvh);
   margin: 0;
   padding: var(--mr-space-4);
@@ -156,6 +160,27 @@
   .panel__compose {
     border-top-color: var(--mr-line);
     background: var(--mr-surface);
+  }
+}
+
+// In a rail (from 1024px) the panel fills the room the rail leaves, with the box at its bottom.
+@media (min-width: 1024px) {
+  :host-context(app-session-rail) {
+    flex: 1 1 0;
+    min-height: 0;
+
+    .panel {
+      flex: 1 1 auto;
+    }
+
+    .panel__feed {
+      flex: 1 1 0;
+      max-height: none;
+    }
+
+    .panel__compose {
+      margin-top: auto;
+    }
   }
 }
 

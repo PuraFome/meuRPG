@@ -99,10 +99,6 @@
   padding: var(--mr-space-4);
 }
 
-.tri__chat {
-  min-height: 100%;
-}
-
 // What an area did stays at the top of the rail while its tab scrolls, and leaves most of the height to it.
 .tri__area:not(.silent) {
   position: sticky;

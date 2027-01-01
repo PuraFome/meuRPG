@@ -53,6 +53,17 @@
     position: sticky;
     top: var(--mr-space-4);
   }
+
+  // The column is no taller than the room under the bars: the conversation's feed scrolls, not the box out of the window.
+  .split__chat:not(.split__chat--rail) {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - var(--mr-rail-top, 124px));
+
+    app-conversation {
+      min-height: 0;
+    }
+  }
 }
 
 @media (max-width: 767.98px) {
