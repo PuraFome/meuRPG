@@ -1139,13 +1139,6 @@ func (s *Service) sayLogChange(ctx context.Context, say sayFn, campaignID, encou
 	say(campaignID, live.Event{Audience: live.Audience{Players: true}, Message: msg})
 }
 
-// stoppedHit is a pending damage a later Escudo stopped: the status the undo puts back and the armor class (AC) then.
-type stoppedHit struct {
-	Pending    string `json:"pending"`
-	PrevStatus string `json:"prev_status"`
-	AC         int32  `json:"ac,omitempty"`
-}
-
 // jsonUnmarshal decodes a stored JSON column.
 func jsonUnmarshal(raw []byte, v any) error {
 	if len(raw) == 0 {
