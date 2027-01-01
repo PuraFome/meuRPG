@@ -20,6 +20,10 @@ import type { MapLayers } from '../../core/maps/layers';
 import type { Vision } from '../../core/maps/vision';
 import { metersFixed, metersText } from '../../core/units';
 import { CombatMap, type Chosen, type CombatMapImage, type Reach } from '../combat-map/combat-map';
+import { AreaNudge } from './area-nudge';
+import { AreaWindow } from './area-window';
+
+let nextId = 0;
 
 /**
  * The square a teleport spell (Passo Nebuloso) takes the caster to, picked on the battle map the way a move is picked: the
@@ -36,10 +40,22 @@ import { CombatMap, type Chosen, type CombatMapImage, type Reach } from '../comb
 @Component({
   selector: 'app-teleport-map',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CombatMap, MatIconModule],
+  imports: [AreaNudge, AreaWindow, CombatMap, MatIconModule],
   template: `
-    <p class="hint">{{ hint() }}</p>
+    <p class="hint" [id]="id">
+      {{ hint(win.touch()) }}
+      <span [class.mr-visually-hidden]="win.touch()">{{ keys() }}</span>
+    </p>
+    <app-area-window
+      #win
+      [columns]="columns()"
+      [focus]="frame()?.square ?? caster()"
+      [off]="!win.phone()"
+    >
     <app-combat-map
+      [cellPx]="win.cell()"
+      [squarePicker]="{ hintId: id, sides: win.phone() }"
+      (keydown)="keepKeyed($event, win)"
       [image]="image()"
       [mapName]="mapName()"
       [columns]="columns()"
@@ -54,6 +70,12 @@ import { CombatMap, type Chosen, type CombatMapImage, type Reach } from '../comb
       [showTurn]="false"
       (choose)="choose($event)"
       (confirm)="say()"
+    />
+    </app-area-window>
+    <app-area-nudge
+      [shown]="win.phone() && win.small() && !!frame()"
+      [labelId]="id + '-nudge'"
+      (step)="nudge($event, win)"
     />
     @if (refusal(); as text) {
       <div class="mr-notice mr-notice--danger" role="alert">
@@ -99,9 +121,10 @@ export class TeleportMap {
 
   /** The last square tried, with the verdict: the frame on the map and the words under it. */
   private readonly tried = signal<{ square: Square; verdict: Verdict } | null>(null);
+  protected readonly id = `teleport-map-${nextId++}`;
   protected readonly spoken = signal('');
 
-  private readonly caster = computed<Square | null>(() => {
+  protected readonly caster = computed<Square | null>(() => {
     const c = this.combatants().find((x) => x.id === this.casterId() && x.placed);
     return c ? { col: c.col, row: c.row } : null;
   });
@@ -120,12 +143,18 @@ export class TeleportMap {
   /** The squares the distances are measured from. */
   private readonly held = computed(() => casterSpace(this.scene()));
 
-  protected readonly hint = computed(() => {
+  /** The words over the map: on a finger the two gestures, and the keys leave the screen. */
+  protected hint(touch: boolean): string {
     const reach = metersText(this.reachFt());
+    const start = touch ? 'Toque para escolher' : 'Escolha no mapa';
+    const pan = touch ? '; arraste para mover o mapa' : '';
     return this.master()
-      ? `Escolha no mapa o espaço de chegada (até ${reach}). Sem escolher, a ficha fica onde está e você a move depois. As setas movem o quadrado.`
-      : `Escolha no mapa o espaço para onde você vai, até ${reach}, num lugar que você vê. As setas movem o quadrado a partir de você.`;
-  });
+      ? `${start} o espaço de chegada (até ${reach})${pan}. Sem escolher, a ficha fica onde está e você a move depois.`
+      : `${start} o espaço para onde você vai, até ${reach}, num lugar que você vê${pan}.`;
+  }
+  protected readonly keys = computed(() =>
+    this.master() ? 'As setas movem o quadrado.' : 'As setas movem o quadrado a partir de você.',
+  );
   /** The dashed circle of the reach, and the squares that can be picked tinted. */
   protected readonly reach = computed<Reach | null>(() => {
     const origin = this.caster();
@@ -153,6 +182,28 @@ export class TeleportMap {
     };
   });
   protected readonly refusal = computed(() => verdictText(this.tried()?.verdict ?? 'ok'));
+
+  /** "Ajustar o ponto": a square over from the one in the frame. */
+  protected nudge(by: Square, win: AreaWindow): void {
+    const at = this.frame()?.square;
+    if (at) {
+      this.choose({ col: at.col + by.col, row: at.row + by.row });
+      this.keep(win);
+    }
+  }
+
+  protected keepKeyed(event: KeyboardEvent, win: AreaWindow): void {
+    if (event.key.startsWith('Arrow')) {
+      this.keep(win);
+    }
+  }
+
+  private keep(win: AreaWindow): void {
+    const tried = this.tried();
+    if (tried) {
+      win.keep({ kind: 'point', square: tried.square });
+    }
+  }
 
   /** A click or an arrow on a square: it is the pick if it can be used, and the words say so either way. */
   protected choose(tapped: Square): void {

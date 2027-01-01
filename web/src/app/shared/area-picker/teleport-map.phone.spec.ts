@@ -31,7 +31,7 @@ function seen(columns: number, rows: number): Vision {
   for (let row = 0; row < 6; row++) {
     states.fill(3, row * columns, row * columns + 8);
   }
-  return { columns, rows, states, fogEnabled: true } as unknown as Vision;
+  return { columns, rows, states, fogEnabled: true, tiles: [] } as unknown as Vision;
 }
 
 async function setup(

@@ -69,6 +69,12 @@ function landing(scene: TeleportScene): LandingQuestion {
 
 /** A square tried, as the top left of the caster's space: pulled back so that the whole space is on the map. */
 export function onMap(scene: TeleportScene, square: Square): Square {
+  // A player on a map with fog is not told where it ends: a square past the edge is one more square not seen.
+  const { columns, rows, master, fog } = scene;
+  const off = square.col < 0 || square.row < 0 || square.col >= columns || square.row >= rows;
+  if (off && !master && fog?.fogEnabled) {
+    return square;
+  }
   return clampCorner(square, landingSide(landing(scene).mover), scene.columns, scene.rows);
 }
 
