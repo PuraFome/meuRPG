@@ -439,6 +439,37 @@ describe('PendingDamages: one card for one roll', () => {
     expect(api.applyDamage).not.toHaveBeenCalled();
   });
 
+  it('turns the other value off, with the reason, when a wait arrives while its field is open', async () => {
+    const s = setup(cone());
+    await press(s, s.more('t'));
+    await press(s, s.button('Aplicar outro valor em Toren', s.overlay));
+    const other = s.button('Aplicar 9 de dano');
+    expect(other.getAttribute('aria-disabled')).not.toBe('true');
+    s.setEncounter(
+      encounter({
+        currentCombatantId: 'ogro',
+        combatants: enc.combatants,
+        reactionWindows: [
+          {
+            kind: ReactionKind.CONCENTRATION_SAVE,
+            reactorId: 'toren',
+            trigger: { actorId: 'ogro', actionKey: 'spell:cone-of-cold' },
+          },
+        ],
+      } as never),
+    );
+    await s.settle();
+    expect(other.getAttribute('aria-disabled')).toBe('true');
+    const why = s.el.querySelector(`#${other.getAttribute('aria-describedby')}`);
+    expect(why?.textContent).toContain('block');
+    await press(s, other);
+    s.el
+      .querySelector('.who__other input')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await s.settle();
+    expect(api.applyDamage).not.toHaveBeenCalled();
+  });
+
   const hurt = (healing: object) =>
     encounter({
       currentCombatantId: 'ogro',
@@ -490,6 +521,17 @@ describe('PendingDamages: one card for one roll', () => {
     expect(s.rows()[1]).toContain('não aplicada');
     read();
     expect(seen.join(' ').toLowerCase()).not.toMatch(/dano|aplicado/);
+  });
+
+  it('says "cura" when the healing of a card is gone', async () => {
+    const s = setup([cure('b', 'brisa'), cure('f', 'folha')]);
+    s.setEncounter(hurt({}));
+    await s.settle();
+    api.applyDamage.mockRejectedValue(new ConnectError('gone', Code.NotFound));
+    await press(s, s.button('Aplicar nos 2'));
+    expect(s.el.querySelector('.dmg [role=alert]')!.textContent).toContain(
+      'Essa cura não existe mais.',
+    );
   });
 
   it('speaks of a healing for one target too', async () => {
