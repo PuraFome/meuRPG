@@ -95,9 +95,9 @@ async function placesTheLateOne(t: Awaited<ReturnType<typeof fightTable>>, brisa
   await openSessionPage(p, campaignId);
   await expect(m.locator('app-order-list').getByRole('button', { name: /^Brisa/ })).toBeVisible();
   await expect(p.getByRole('list', { name: 'Ordem de iniciativa' })).toContainText('Brisa');
-  await expect(m.getByText('Sem quadrado no mapa.')).toBeVisible();
-  await m.getByRole('button', { name: 'Colocar Brisa' }).click();
-  await expect(m.getByText('Sem quadrado no mapa.')).toHaveCount(0);
+  await expect(m.getByText('Brisa está sem quadrado no mapa.')).toBeVisible();
+  await m.getByRole('button', { name: 'Colocar Brisa perto do grupo' }).click();
+  await expect(m.getByText(/sem quadrado no mapa/i)).toHaveCount(0);
   await expect(m.locator(`.cm__tk[data-id="${brisaId}"]`)).toBeVisible();
   await expect(p.locator(`.cm__tk[data-id="${brisaId}"]`)).toBeVisible();
 }
