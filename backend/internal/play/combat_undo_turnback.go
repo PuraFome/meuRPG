@@ -121,7 +121,15 @@ type turnWas struct {
 }
 
 func turnWasOf(c playdb.Combatant) turnWas {
-	return turnWas{turnSnap: *turnSnapOf(c), Conditions: c.Conditions, Own: c.OwnConditions}
+	return turnWas{turnSnap: *turnSnapOf(c), Conditions: nonNil(c.Conditions), Own: nonNil(c.OwnConditions)}
+}
+
+// unlessSame leaves out the conditions the change left alone: what an answer does to them from then on stays.
+func (w turnWas) unlessSame(is playdb.Combatant) turnWas {
+	if slices.Equal(w.Conditions, is.Conditions) && slices.Equal(w.Own, is.OwnConditions) {
+		w.Conditions, w.Own = nil, nil
+	}
+	return w
 }
 
 // keepLine keeps the line that an end of turn wrote, for its undo.
@@ -157,8 +165,8 @@ func (c *combatTx) keepTurn(ctx context.Context, payload any) (any, error) {
 		if !here {
 			continue
 		}
-		if !reflect.DeepEqual(turnWasOf(was), turnWasOf(is)) {
-			ev.Turn.Snaps[was.ID] = turnWasOf(was)
+		if w := turnWasOf(was); !reflect.DeepEqual(w, turnWasOf(is)) {
+			ev.Turn.Snaps[was.ID] = w.unlessSame(is)
 		}
 		ev.Turn.Order = append(ev.Turn.Order, orderWas(was, is)...)
 	}
@@ -186,7 +194,7 @@ func (u *undoer) turnBack(ctx context.Context, ev actionEvent) error {
 		if err := u.c.q.RestoreCombatantTurn(ctx, was.restore(id)); err != nil {
 			return fmt.Errorf("put back the turn: %w", err)
 		}
-		if err := u.c.q.SetCombatantConditions(ctx, playdb.SetCombatantConditionsParams{ID: id, Conditions: nonNil(was.Conditions), OwnConditions: nonNil(was.Own)}); err != nil {
+		if err := u.c.q.SetCombatantConditions(ctx, playdb.SetCombatantConditionsParams{ID: id, Conditions: was.Conditions, OwnConditions: was.Own}); err != nil {
 			return fmt.Errorf("put back the conditions: %w", err)
 		}
 	}

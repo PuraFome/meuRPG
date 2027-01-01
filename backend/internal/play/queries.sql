@@ -575,9 +575,9 @@ SET concentration_spell = $2
 WHERE id = $1;
 
 -- name: SetCombatantConditions :exec
--- The condition labels the master marked (RN-22).
+-- The condition labels the master marked (RN-22). NULL leaves them as they are.
 UPDATE combatants
-SET conditions = $2, own_conditions = $3
+SET conditions = COALESCE($2, conditions), own_conditions = COALESCE($3, own_conditions)
 WHERE id = $1;
 
 -- name: SetCombatantInspirationDie :exec
@@ -2453,19 +2453,10 @@ SELECT jsonb_build_object(
 )::jsonb AS kept
 FROM inspiration_holds h WHERE h.id = $1;
 
--- name: KeepInspirationHoldsOf :many
--- KeepInspirationHold for every hold that waits for an answer and that the combatants ids or their characters own
--- (ListOpenInspirationHolds says who owns what), for the undo of their removal.
-SELECT jsonb_build_object(
-    'hold', to_jsonb(h),
-    'windows', (SELECT jsonb_agg(jsonb_build_object('id', w.id, 'at', w.created_at)) FROM reaction_windows w
-        WHERE w.encounter_id = h.encounter_id AND w.reactor_id = h.combatant_id AND w.kind = 'readied' AND w.status = 'open'),
-    'offers', (SELECT jsonb_agg(jsonb_build_object('id', o.id, 'at', o.answered_at)) FROM opportunity_offers o
-        WHERE o.encounter_id = h.encounter_id AND o.reactor_id = h.combatant_id AND o.state = 'pending'),
-    'favor', h.favor_spent AND NOT EXISTS (SELECT 1 FROM favor_refund_prompts p WHERE p.id = h.favor_prompt_id AND p.status = 'returned'),
-    'prompt', (SELECT p.id FROM favor_refund_prompts p WHERE p.id = h.favor_prompt_id AND p.status = 'open')
-)::jsonb AS kept
-FROM inspiration_holds h
+-- name: ListInspirationHoldsOfLeavers :many
+-- The holds that wait for an answer and that the combatants ids or their characters own (ListOpenInspirationHolds says who
+-- owns what), for the undo of their removal.
+SELECT h.id FROM inspiration_holds h
 WHERE h.answer_key IS NULL
   AND h.kind <> 'npc_check'
   AND ((h.encounter_id = sqlc.arg(encounter)::UUID AND h.combatant_id = ANY(sqlc.arg(ids)::UUID[]))
