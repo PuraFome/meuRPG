@@ -124,13 +124,20 @@ describe('GroupCheckCard', () => {
     expect(textOf(el)).toContain('Abrir a folha');
   });
 
-  it('promises no result of the group while the DC is not shown', async () => {
+  it('says the result of the group stays with the master while the DC is not shown', async () => {
     const { el, settle } = setup(
       groupCheck({ youRoll: false, members: [member({ answered: true })] }),
     );
     await settle();
-    expect(textOf(el)).toContain('Esperando o mestre. Ele encerra o teste quando quiser.');
-    expect(textOf(el)).not.toContain('O resultado do grupo');
+    expect(textOf(el)).toContain('Esperando o mestre. O resultado do grupo fica com o mestre.');
+  });
+
+  it('says the result stays with the master for a check judged one by one', async () => {
+    const { el, settle } = setup(
+      groupCheck({ group: false, youRoll: false, members: [member({ answered: true })] }),
+    );
+    await settle();
+    expect(textOf(el)).toContain('Esperando o mestre. O resultado fica com o mestre.');
   });
 
   it('says nothing for a closed check whose result the master did not show', async () => {

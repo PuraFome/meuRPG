@@ -117,7 +117,7 @@ describe('GroupCheckSheet (board W7-Xc 10)', () => {
     expect(el.querySelector('.roll__total')?.textContent).toBe('19');
     expect(textOf(el.querySelector('.roll__formula')!)).toBe('1d20 (12) + 7');
     expect(textOf(el.querySelector('[data-testid="group-wait"]')!)).toBe(
-      'Esperando o mestre. Ele encerra o teste quando quiser.',
+      'Esperando o mestre. O resultado do grupo fica com o mestre.',
     );
     expect(button('Fechar a folha')).toBeTruthy();
     expect(state.own()?.answered).toBe(true);
@@ -185,7 +185,14 @@ describe('GroupCheckSheet (board W7-Xc 10)', () => {
     expect(text()).toContain('O grupo falhou.');
   });
 
-  it('says only that the master closed it when the DC stays with the master', () => {
+  it('says the result stays with the master for an open check judged one by one', () => {
+    const { el } = setup(groupCheck({ group: false, members: [member({ answered: true })] }));
+    expect(textOf(el.querySelector('[data-testid="group-wait"]')!)).toBe(
+      'Esperando o mestre. O resultado fica com o mestre.',
+    );
+  });
+
+  it('says the result of a closed check stays with the master when the DC does', () => {
     const closed = groupCheck({
       open: false,
       members: [
@@ -193,7 +200,8 @@ describe('GroupCheckSheet (board W7-Xc 10)', () => {
       ],
     });
     const { text, el } = setup(closed);
-    expect(text()).toContain('O mestre encerrou o teste.');
+    expect(text()).toContain('O resultado do grupo fica com o mestre.');
+    expect(text()).not.toContain('O mestre encerrou o teste.');
     expect(text()).not.toMatch(/passou|falhou/i);
     expect(el.querySelector('[data-testid="group-wait"]')).toBeNull();
   });
