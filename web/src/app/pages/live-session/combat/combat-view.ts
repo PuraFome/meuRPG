@@ -167,7 +167,7 @@ export class CombatView extends CombatViewItemsDirective {
       // Drawing or stowing a shield or a weapon changes the grip of a versatile weapon, which the options carry: the gear is read too.
       void [who.wildShapeBeastKey, this.gearFlow.gear()];
       untracked(
-        () => void this.turn.load(this.api, campaignId, e.id, who.id, e.revision, this.turnStamp()),
+        () => void this.turn.load(this.api, campaignId, e.id, who.id, e.revision, this.turnId()),
       );
     });
     // Options that could not be read are asked again as soon as the live connection is back (the page bumps `logTick`).
@@ -316,16 +316,9 @@ export class CombatView extends CombatViewItemsDirective {
         return;
       }
       void e.revision;
+      const turn = this.turnId();
       untracked(
-        () =>
-          void this.creatureOptions.load(
-            this.api,
-            campaignId,
-            e.id,
-            ids,
-            e.revision,
-            this.turnStamp(),
-          ),
+        () => void this.creatureOptions.load(this.api, campaignId, e.id, ids, e.revision, turn),
       );
     });
     // When the form ends without the druid asking (the beast fell to 0, the master ended it), the player is told, until they touch it:

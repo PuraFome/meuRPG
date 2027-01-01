@@ -359,14 +359,14 @@ export abstract class CombatViewStateDirective {
   protected readonly active = computed(() => this.encounter()?.status === EncounterStatus.ACTIVE);
   protected readonly ended = computed(() => this.encounter()?.status === EncounterStatus.ENDED);
   /** The turn on screen (`turnOf`), kept while a member of its group stays. */
-  protected readonly turnStamp = linkedSignal<Encounter | null, string>({
+  protected readonly turnId = linkedSignal<Encounter | null, string>({
     source: () => this.encounter(),
     computation: (e, previous) => (e ? turnOf(e, previous?.value) : ''),
   });
   /** Changes only when the turn passes (or the combat ends): a string, so the effects that read it ignore the combat's other updates. */
   protected readonly turnKey = computed(() => {
     const e = this.encounter();
-    return e && e.status === EncounterStatus.ACTIVE ? `${e.id}:${this.turnStamp()}` : '';
+    return e && e.status === EncounterStatus.ACTIVE ? `${e.id}:${this.turnId()}` : '';
   });
   /** A refused end of turn of a player who owes a roll says which; `''` leaves the usual words. */
   protected endTurnWords(err: unknown): string {
