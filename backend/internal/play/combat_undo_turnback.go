@@ -134,7 +134,7 @@ func (c *combatTx) keepTurn(ctx context.Context, payload any) (any, error) {
 		return nil, err
 	}
 	ev, ok := payload.(actionEvent)
-	if !ok || c.ending == nil {
+	if !ok || c.ending == nil || c.ranHeld && c.kind == eventCombatantRemoved { // what went on would stay: no mark
 		return payload, nil
 	}
 	now, err := c.q.ListCombatantsWithDismissed(ctx, c.enc.ID) // a creature that left its turn goes back to it

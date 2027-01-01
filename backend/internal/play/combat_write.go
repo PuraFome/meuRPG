@@ -357,6 +357,7 @@ type combatTx struct {
 	// cutCheck and cutCheckTotal are the group and total of a check a Cutting Words die came off in this change.
 	cutCheck      string
 	cutCheckTotal int32
+	ranHeld       bool // a held action or a waiting hit went on in this change: a removal then offers no undo
 	// spaceTerrain is the terrain the spaces are worked out on, once read (standingNow); nil again when a door opens.
 	spaceTerrain *grid.Terrain
 	// warn collects the rules a master's change breaks (combat_warning.go).

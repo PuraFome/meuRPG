@@ -17,9 +17,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
 
-// The master's "Desfazer" of "Remover do combate" in a running fight (#2087). The removal keeps a copy of the rows it takes
-// or changes (removed_rows) and how it left who leaves; the undo writes the rows back, and the turn goes back with ev.Turn.
-// The tokens stay: in a fight the squares count, and the fight's end writes each token on its combatant's.
+// The master's "Desfazer" of "Remover do combate" in a running fight (#2087), as docs/architecture/play/undo.md says.
 
 // keepRemoval marks the turn and reads, before anything is written, what a running fight loses; setup has no undo.
 func (s *Service) keepRemoval(ctx context.Context, c *combatTx, cs, leaving []playdb.Combatant) ([]byte, error) {
@@ -120,7 +118,7 @@ func (s *Service) rowsBack(ctx context.Context, c *combatTx, run *undoRun, ev ac
 		return ev, nil
 	}
 	row, err := c.q.TakeRemovedRows(ctx, playdb.TakeRemovedRowsParams{ID: ev.Removed, EncounterID: c.enc.ID})
-	if errors.Is(err, pgx.ErrNoRows) { // it went with the account of the player whose character left
+	if errors.Is(err, pgx.ErrNoRows) { // it went with the account of the player of who left, null for an NPC
 		return ev, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOTHING_TO_UNDO, "there is no action to undo")
 	}
 	if err != nil {

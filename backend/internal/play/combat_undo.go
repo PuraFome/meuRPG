@@ -443,11 +443,11 @@ func chainAction(c chainEvent) chainVerdict {
 
 // lateUndoable says an addition, an initiative or a use of a consumable is one the undo can take back: the entry of a
 // player's character into a running fight, a roll made in one (#1625) and a use in a running combat. Any other event of
-// the kinds passes as it is. An end of turn is one only with its mark (keepTurn), a removal only with its copy (storeRemoval).
+// the kinds passes as it is. An end of turn is one only with its mark (keepTurn), a removal only with its copy and its mark (keepTurn).
 func lateUndoable(c chainEvent) bool {
 	if c.row.Kind == eventCombatantRemoved {
 		ev, ok := c.payload()
-		return ok && ev.Removed != ""
+		return ok && ev.Removed != "" && ev.Turn != nil
 	}
 	if c.row.Kind == eventTurnEnded || c.row.Kind == eventTurnPartEnded {
 		ev, ok := c.payload()
