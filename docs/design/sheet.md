@@ -114,7 +114,10 @@ The browser draws what the server sends and computes no rule: multiclass prerequ
 - **Resources** (`resource-counters`, `shared/count-pips`): inside a session the sheet shows "Recursos" right after the combat numbers, one read-only box per resource (name, "2 de 3", pips, and when it comes back), then "Espaços de magia" with a row per spell level and the pact slots as "Pacto · 2º nível".
   Outside a session the sheet shows the maximums only. Nothing in the block takes focus.
 - **Session vitals** (`pages/live-session/player-vitals`): the HP box with a 2 px `accent` border and a bar (`aria-hidden`: the numbers say it all), the AC shield, temporary HP and hit dice, and the spell slots counted by the free ones ("1 livre de 4"). The states that are on (a stance, a form) are small pills under the name, each with the rounds left ("2 rodadas", nothing for one that lasts until it ends).
-  In combat the block is compact. On the master's "Grupo" row the HP bar is 6 px and the words "Abaixo da metade" or "Inconsciente" appear when needed; a druid in a beast form carries a `mr-tag` with the beast and its pool.
+  In combat the block is compact. On the master's "Grupo" row the HP bar is 6 px and the words "Abaixo da metade" or "Inconsciente" appear when needed.
+  At 0 hit points "Grupo" reads "Estável" at three successes, "Morrendo · 3 falhas" at three failures and otherwise "Inconsciente · 1 sucesso, 2 falhas".
+  The phone reads "Estável", or "Inconsciente" and "Testes contra a morte: 1 sucesso, 2 falhas"; while a combat runs the counts are the combat's.
+  A druid in a beast form carries a `mr-tag` with the beast and its pool.
   Hit dice are written by size everywhere ("5d10 e 1d6").
 - **Creatures** (`creatures-panel`, `creature-card`, `creature-page`): a "Criaturas" panel after "Combate" and "Magias", only for whoever can have a creature; HP numbers reach the owner and the master only (RN-20), and for others the panel does not exist.
   A creature whose table summon states a time shows that line ("Fica por até 1 hora.") with the clock icon under its name, on the card and in the page's header.
