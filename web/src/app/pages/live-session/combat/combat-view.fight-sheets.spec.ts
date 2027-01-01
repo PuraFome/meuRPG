@@ -194,7 +194,9 @@ async function openOne(open: (view: Openers) => unknown, over: Partial<MountOpti
 }
 
 const noticeOf = (m: Awaited<ReturnType<typeof mount>>) =>
-  m.el.querySelector('[data-testid="reaction-closed"]')?.textContent ?? '';
+  ['reaction-closed', 'rider-gone']
+    .map((id) => m.el.querySelector(`[data-testid="${id}"]`)?.textContent ?? '')
+    .join('');
 
 describe('the sheets of a turn (#1879)', () => {
   it.each(OPENERS)('closes the %s sheet when the turn passes, and says so', async (_, open) => {
@@ -273,6 +275,112 @@ describe('a sheet that still has something to settle (#1879)', () => {
 
     await show(m, MINE_AGAIN());
     expect(m.opened[0].closed).toBe(true);
+    expect(noticeOf(m)).toBe('');
+  });
+});
+
+const owl = combatant({
+  id: 'o',
+  label: 'Coruja',
+  monsterKey: 'owl',
+  placed: false,
+  controlledByMe: true,
+} as never);
+/** Sheets with a standing of their own, each noting when the page closes it. */
+function told(m: Awaited<ReturnType<typeof mount>>, ...standings: string[]): string[] {
+  const order: string[] = [];
+  standings.forEach((standing, i) =>
+    TestBed.inject(FightSheets).tell(
+      m.opened[i].ref,
+      () => standing as Standing,
+      () => {
+        order.push(standing);
+        m.opened[i].close();
+      },
+    ),
+  );
+  return order;
+}
+
+describe('whose turn closes a sheet (#1879)', () => {
+  it("closes a sheet when a creature's turn passes", async () => {
+    const withOwl = (over: object) => fight({ combatants: [toren, owl, goblin], ...over });
+    const m = await openOne((v) => v.sheets.actions.wildShape(), {
+      enc: withOwl({ currentCombatantId: 'o' }),
+    });
+
+    await show(m, withOwl({ revision: 5, currentCombatantId: 'g' }));
+
+    expect(m.opened[0].closed).toBe(true);
+    expect(noticeOf(m)).toContain('A vez passou.');
+  });
+
+  it("closes a sheet when the character's part of a joint turn ends", async () => {
+    const joint = (ended: boolean) =>
+      fight({
+        revision: ended ? 5 : 1,
+        turnGroupIds: ['t', 'g'],
+        combatants: [{ ...toren, turnPartEnded: ended }, goblin],
+      });
+    const m = await openOne((v) => v.sheets.actions.wildShape(), { enc: joint(false) });
+
+    await show(m, joint(true));
+
+    expect(m.opened[0].closed).toBe(true);
+  });
+});
+
+describe('a turn that goes back (#1879)', () => {
+  const order = (over: object) => fight({ combatants: [goblin, toren], ...over });
+
+  it('closes nothing and says nothing, and the sheet still goes when the turn passes', async () => {
+    const m = await openOne((v) => v.sheets.actions.wildShape(), { enc: order({}) });
+
+    await show(m, order({ revision: 5, currentCombatantId: 'g' }));
+
+    expect(m.opened[0].closed).toBe(false);
+    expect(noticeOf(m)).toBe('');
+
+    await show(m, order({ revision: 6 }));
+    await show(m, order({ revision: 7, round: 2, currentCombatantId: 'g' }));
+    expect(m.opened[0].closed).toBe(true);
+  });
+
+  it('forgets that the turn passed when the undo gives it back', async () => {
+    const m = await openOne((v) => v.openAttack('attack:longsword'));
+    const standing = signal<Standing>('waits');
+    TestBed.inject(FightSheets).tell(m.opened[0].ref, () => standing());
+    await show(m, PASSED());
+
+    await show(m, fight({ ...ZONE, revision: 6 }));
+    standing.set('unsent');
+    await settle(m.fixture);
+
+    expect(m.opened[0].closed).toBe(false);
+  });
+});
+
+describe('what is over a sheet, and a sheet on its way out (#1879)', () => {
+  it('closes a description with the sheet under it, the description first, and leaves a window', async () => {
+    const m = await openOne((v) => v.sheets.actions.wildShape());
+    (m.view as unknown as Openers).sheets.actions.spend();
+    (m.view as unknown as Openers).sheets.actions.searchTraps();
+    await settle(m.fixture);
+    const order = told(m, 'unsent', 'detail', 'apart');
+
+    await show(m, PASSED());
+
+    expect(m.opened.map((o) => o.closed)).toEqual([true, true, false]);
+    expect(order).toEqual(['detail', 'unsent']);
+  });
+
+  it('says nothing of a sheet that closed by itself and is still leaving the screen', async () => {
+    const m = await openOne((v) => v.sheets.actions.wildShape(), { animated: true });
+    const ref = m.opened[0].ref as { close?: () => void; dismiss?: () => void };
+    (ref.close ?? ref.dismiss)?.();
+
+    await show(m, PASSED());
+
     expect(noticeOf(m)).toBe('');
   });
 });

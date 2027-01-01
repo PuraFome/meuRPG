@@ -65,6 +65,8 @@ export interface MountOptions {
   readonly mapState?: MapState;
   /** The media queries that match (e.g. `PHONE_QUERY`, `'(min-width: 1024px)'`); a phone's sheets open as bottom sheets, with an `ariaLabel`. */
   readonly matches?: readonly string[];
+  /** A closed sheet keeps its result stream open, as one still on its way out of the screen does. */
+  readonly animated?: boolean;
 }
 
 /** The members of `CombatView` the specs reach into (protected or private in the class). */
@@ -138,7 +140,9 @@ export function mountCombatView(opts: MountOptions) {
         if (value !== undefined) {
           result.next(value);
         }
-        result.complete();
+        if (!opts.animated) {
+          result.complete();
+        }
       },
     };
     opened.push(sheet);
