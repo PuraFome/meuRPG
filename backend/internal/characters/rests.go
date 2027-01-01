@@ -212,18 +212,6 @@ func hookHeal(h rules.EventHook, maxHP int, roll hookDice) (int, error) {
 	return max(amount, 0), nil
 }
 
-// resourceOf is the resource of the vitals with the key, nil when there is none.
-func resourceOf(v *playv1.CharacterVitals, key string) *playv1.ResourceUsage {
-	if key == "" {
-		return nil
-	}
-	i := slices.IndexFunc(v.GetResources(), func(r *playv1.ResourceUsage) bool { return r.GetKey() == key })
-	if i < 0 {
-		return nil
-	}
-	return v.GetResources()[i]
-}
-
 // restPactSlots gives back the spent pact magic slots, when the rest does.
 func restPactSlots(kind string, after *playv1.CharacterVitals, preview *playv1.RestPreview) {
 	if p := after.GetPactSlots(); p != nil && p.GetUsed() > 0 && rules.PactSlotsReturnOn(kind) {
@@ -523,10 +511,11 @@ func (s *Service) restEaseExhaustion(ctx context.Context, tx pgx.Tx, campaignID 
 	return before, after, nil
 }
 
-// writeVitals stores the vitals a plan produced for a row: the hit points (current ones only when a long rest or a heal
-// set them), the temporary ones, the slots used and created, the pact slots, the hit dice by size and the resources. What
-// the view cannot show (the usage of a slot level or a resource the sheet lost) is kept as it was, except that a long
-// rest clears every slot level.
+// writeVitals stores the vitals a plan produced for a row: the hit points
+// (current ones only when a long rest or a heal set them), the temporary ones, the
+// slots used and created, the pact slots, the hit dice by size and the resources.
+// What the view cannot show (the usage of a slot level or a resource the sheet lost)
+// is kept as it was, except that a long rest clears every slot level.
 func (s *Service) writeVitals(ctx context.Context, q *charactersdb.Queries, row vitalsRow, after *playv1.CharacterVitals, clearSlots bool) (charactersdb.UpsertVitalsRow, error) {
 	used, created := restedSlots(row, after, clearSlots)
 	pactUsed := conv.OrZero(row.PactSlotsUsed)

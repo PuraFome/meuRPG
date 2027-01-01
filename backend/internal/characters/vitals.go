@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/proto"
@@ -673,4 +674,16 @@ func positive(n int32) *int32 {
 		return nil
 	}
 	return &n
+}
+
+// resourceOf is the resource of the vitals with the key, nil when there is none.
+func resourceOf(v *playv1.CharacterVitals, key string) *playv1.ResourceUsage {
+	if key == "" {
+		return nil
+	}
+	i := slices.IndexFunc(v.GetResources(), func(r *playv1.ResourceUsage) bool { return r.GetKey() == key })
+	if i < 0 {
+		return nil
+	}
+	return v.GetResources()[i]
 }
