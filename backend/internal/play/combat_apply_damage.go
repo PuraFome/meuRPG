@@ -77,12 +77,10 @@ type applyDamageOut struct {
 	hit *attackHit
 }
 
-// attackHit is the damage that landed on a player's character, as its player reads it (AttackHit).
+// attackHit is the damage that landed on a player's character, and the player who reads it.
 type attackHit struct {
-	pendingID, actor, typePT string
-	amount, temporaryTaken   int32
-	playerUserID             string
-	noAttackRoll             bool
+	told         *playv1.WatchGameSessionResponse_AttackHit
+	playerUserID string
 }
 
 // ApplyPendingDamage implements playv1connect.CombatServiceHandler.
@@ -650,12 +648,17 @@ func (f *applyDamageFlow) hitFor() *attackHit {
 	if user == "" {
 		return nil // a character with no player hears nothing
 	}
-	hit := &attackHit{pendingID: f.p.ID, amount: f.amount, typePT: damageTypePT[f.p.DamageType], playerUserID: user}
-	hit.temporaryTaken, hit.noAttackRoll = f.made.TemporaryTaken, f.p.AttackTotal == nil
-	if !f.attacker.Hidden && !hit.noAttackRoll {
-		hit.actor = f.attacker.Label
+	told := &playv1.WatchGameSessionResponse_AttackHit{
+		Id:             f.p.ID,
+		Amount:         f.amount,
+		DamageTypePt:   damageTypePT[f.p.DamageType],
+		NoAttackRoll:   f.p.AttackTotal == nil,
+		TemporaryTaken: f.made.TemporaryTaken,
 	}
-	return hit
+	if !f.attacker.Hidden && !told.GetNoAttackRoll() {
+		told.ActorLabel = f.attacker.Label
+	}
+	return &attackHit{told: told, playerUserID: user}
 }
 
 // publishAttackHit tells the target's player a damage landed on the character: to that player only.
@@ -665,15 +668,6 @@ func (s *Service) publishAttackHit(campaignID string, hit *attackHit) {
 	}
 	s.send(campaignID, live.Event{
 		Audience: live.Audience{UserID: hit.playerUserID},
-		Message: &playv1.WatchGameSessionResponse{Event: &playv1.WatchGameSessionResponse_AttackHit_{
-			AttackHit: &playv1.WatchGameSessionResponse_AttackHit{
-				Id:             hit.pendingID,
-				ActorLabel:     hit.actor,
-				Amount:         hit.amount,
-				DamageTypePt:   hit.typePT,
-				NoAttackRoll:   hit.noAttackRoll,
-				TemporaryTaken: hit.temporaryTaken,
-			},
-		}},
+		Message:  &playv1.WatchGameSessionResponse{Event: &playv1.WatchGameSessionResponse_AttackHit_{AttackHit: hit.told}},
 	})
 }
