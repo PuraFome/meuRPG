@@ -1084,6 +1084,7 @@ func (b *logBuilder) reactionUsed(e playdb.ListEncounterEventsRow, entry *logEnt
 	}
 	for _, h := range ev.StillHit {
 		if host, ok := b.byPending[h.Pending]; ok {
+			host.hosts = append(host.hosts, e.ID)
 			host.raiseArmorClass(h.Pending, h.AC)
 		}
 	}
