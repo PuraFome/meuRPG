@@ -68,7 +68,7 @@ export function hitShort(hurt: OwnHit | 'correction'): string {
 
 /** What the temporary hit points took of a damage: "", ", 8 nos PV temporários" or ", tudo nos PV temporários", with what is
  * left of them when they took it all: ", tudo nos PV temporários (restam 3)". */
-export function temporaryTakenWords(amount: number, taken: number, left = 0): string {
+export function temporaryTakenWords(amount: number, taken = 0, left = 0): string {
   if (taken <= 0) {
     return '';
   }
