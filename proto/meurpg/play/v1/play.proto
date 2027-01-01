@@ -2005,6 +2005,9 @@ message WatchGameSessionResponse {
   // than the one on screen.
   message VitalsChanged {
     CharacterVitals vitals = 1;
+    // True when the master has just changed the hit points by hand and the current, temporary or maximum ones (a beast
+    // form's current ones count) are not what they were, a fact of this message alone that no read of the vitals has.
+    bool corrected = 2;
   }
 
   // SessionEnded says the watched session ended. The app then reads the

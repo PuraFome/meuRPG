@@ -5852,8 +5852,11 @@ func (x *WatchGameSessionResponse_Heartbeat) GetSessionSeq() int64 {
 // character's player get it. Apply it only if its revision is larger
 // than the one on screen.
 type WatchGameSessionResponse_VitalsChanged struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Vitals        *CharacterVitals       `protobuf:"bytes,1,opt,name=vitals,proto3" json:"vitals,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Vitals *CharacterVitals       `protobuf:"bytes,1,opt,name=vitals,proto3" json:"vitals,omitempty"`
+	// True when the master has just changed the hit points by hand and the current, temporary or maximum ones (a beast
+	// form's current ones count) are not what they were, a fact of this message alone that no read of the vitals has.
+	Corrected     bool `protobuf:"varint,2,opt,name=corrected,proto3" json:"corrected,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5893,6 +5896,13 @@ func (x *WatchGameSessionResponse_VitalsChanged) GetVitals() *CharacterVitals {
 		return x.Vitals
 	}
 	return nil
+}
+
+func (x *WatchGameSessionResponse_VitalsChanged) GetCorrected() bool {
+	if x != nil {
+		return x.Corrected
+	}
+	return false
 }
 
 // SessionEnded says the watched session ended. The app then reads the
@@ -6762,7 +6772,7 @@ const file_meurpg_play_v1_play_proto_rawDesc = "" +
 	"\x04used\x18\x03 \x01(\x05R\x04used\":\n" +
 	"\x17WatchGameSessionRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
-	"campaignId\"\xd05\n" +
+	"campaignId\"\xee5\n" +
 	"\x18WatchGameSessionResponse\x12F\n" +
 	"\x05ready\x18\x01 \x01(\v2..meurpg.play.v1.WatchGameSessionResponse.ReadyH\x00R\x05ready\x12R\n" +
 	"\theartbeat\x18\x02 \x01(\v22.meurpg.play.v1.WatchGameSessionResponse.HeartbeatH\x00R\theartbeat\x12_\n" +
@@ -6877,9 +6887,10 @@ const file_meurpg_play_v1_play_proto_rawDesc = "" +
 	"sessionSeq\x1a,\n" +
 	"\tHeartbeat\x12\x1f\n" +
 	"\vsession_seq\x18\x01 \x01(\x03R\n" +
-	"sessionSeq\x1aH\n" +
+	"sessionSeq\x1af\n" +
 	"\rVitalsChanged\x127\n" +
-	"\x06vitals\x18\x01 \x01(\v2\x1f.meurpg.play.v1.CharacterVitalsR\x06vitals\x1aN\n" +
+	"\x06vitals\x18\x01 \x01(\v2\x1f.meurpg.play.v1.CharacterVitalsR\x06vitals\x12\x1c\n" +
+	"\tcorrected\x18\x02 \x01(\bR\tcorrected\x1aN\n" +
 	"\fSessionEnded\x12>\n" +
 	"\fgame_session\x18\x01 \x01(\v2\x1b.meurpg.play.v1.GameSessionR\vgameSession\x1a*\n" +
 	"\x11CurrentMapChanged\x12\x15\n" +
