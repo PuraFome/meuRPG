@@ -177,8 +177,11 @@ export function tableWaits(
   question: WaitingQuestion | null,
   sheetOpen: boolean,
 ): 'question' | 'turn' | null {
+  if (e?.status !== EncounterStatus.ACTIVE) {
+    return null;
+  }
   if (question && !sheetOpen) {
     return 'question';
   }
-  return e?.status === EncounterStatus.ACTIVE && playsTurn(e) ? 'turn' : null;
+  return playsTurn(e) ? 'turn' : null;
 }

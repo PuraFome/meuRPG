@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 
 import { EncounterStatus } from '../../../../gen/meurpg/play/v1/combat_pb';
 import type { CombatState } from '../../../core/combat/combat-state';
+import { vitalsPool } from '../../../core/combat/form-pool';
 import { hitSentence } from '../../../core/combat/own-hit';
 import { tableStrip } from '../../../core/combat/table-strip';
 import { TurnAlert } from '../../../core/combat/turn-alert';
@@ -48,7 +49,7 @@ export class TableStrip {
       return null;
     }
     const hit = hurt ? hitSentence(hurt, own.hitPointsTemporary) : null;
-    const pv = { current: own.hitPointsCurrent, max: own.hitPointsMax };
+    const pv = vitalsPool(own);
     return tableStrip(e, this.waits(), this.combat().asked(), hit, pv);
   });
 }
