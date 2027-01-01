@@ -7,7 +7,7 @@ import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { CombatState } from '../../../../core/combat/combat-state';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
-import { settle } from '../../../../../test-settle';
+import { settle, stubScrollIntoView } from '../../../../../test-settle';
 import { NpcCard } from './npc-card';
 
 // The master attacks without scrolling: the form comes first and folds the choice of the d20; a damage that waits takes
@@ -69,7 +69,11 @@ const roll = (outcome: AttackOutcome) => ({
   targetArmorClass: 14,
 });
 
-async function render(outcome: AttackOutcome, mode = RollMode.NORMAL) {
+async function render(
+  outcome: AttackOutcome,
+  mode = RollMode.NORMAL,
+  over: Record<string, unknown> = {},
+) {
   const enc = encounter({ combatants: [goblin, toren] });
   const hit = outcome === AttackOutcome.HIT;
   const rollAttack = vi.fn(async () => ({
@@ -85,7 +89,7 @@ async function render(outcome: AttackOutcome, mode = RollMode.NORMAL) {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
-      { provide: CombatClient, useValue: fakeCombatClient({ rollAttack, applyDamage }) },
+      { provide: CombatClient, useValue: fakeCombatClient({ rollAttack, applyDamage, ...over }) },
     ],
   });
   const state = new CombatState();
@@ -211,5 +215,250 @@ describe('NpcCard: a damage that waits takes the form’s place', () => {
     tap(button(el, 'Aplicar 13 de dano'), 1);
     await settle(fixture, 2);
     expect(applyDamage).toHaveBeenCalledTimes(1);
+  });
+});
+
+/** The live regions that say a damage was done with, whatever part of the card they are in. */
+const saidDone = (el: HTMLElement) =>
+  Array.from(el.querySelectorAll('[role="status"]'))
+    .map((n) => text(n))
+    .filter((t) => /aplicado|descartado/.test(t));
+
+async function applyIt(fixture: ComponentFixture<NpcCard>, words = 'Aplicar 13 de dano') {
+  const apply = button(fixture.nativeElement, words);
+  apply.focus();
+  apply.click();
+  await settle(fixture, 2);
+}
+
+describe('NpcCard: one announcement for a damage that is done with', () => {
+  it('drops the block and says the line at once, before the options are read again', async () => {
+    const { fixture, el } = await render(AttackOutcome.HIT);
+    await rollIt(fixture, [pending]);
+    await applyIt(fixture);
+    expect(el.querySelector('.dmg')).toBeNull();
+    expect(saidDone(el)).toHaveLength(1);
+    expect(saidDone(el)[0]).toContain('Clava grande em Toren: 19, acertou. Dano de 13 aplicado.');
+    expect(el.querySelector('.settled')).toBeNull();
+    fixture.componentRef.setInput('options', options([]));
+    await settle(fixture);
+    expect(saidDone(el)).toHaveLength(1);
+  });
+
+  it('never shows the note of the first hit under the damage of the next one', async () => {
+    const second = { ...pending, id: 'p2', amount: 7 };
+    const { fixture, rollAttack, el } = await render(AttackOutcome.HIT);
+    await rollIt(fixture, [pending]);
+    await applyIt(fixture);
+    fixture.componentRef.setInput('options', options([]));
+    await settle(fixture);
+    rollAttack.mockResolvedValueOnce({
+      roll: roll(AttackOutcome.HIT),
+      pending: second,
+      encounter: encounter({ combatants: [goblin, hurt] }),
+    });
+    button(el, 'Rolar ataque').click();
+    await settle(fixture, 2);
+    expect(saidDone(el)).toHaveLength(0);
+    fixture.componentRef.setInput('options', options([second]));
+    await settle(fixture);
+    expect(saidDone(el)).toHaveLength(0);
+    expect(el.querySelector('.settled')).toBeNull();
+  });
+
+  it('says the line once the damage of a roll that a reaction held is applied', async () => {
+    const held = { ...roll(AttackOutcome.HIT), heldForReaction: true };
+    const { fixture, el } = await render(AttackOutcome.HIT, RollMode.NORMAL, {
+      rollAttack: vi.fn(async () => ({
+        roll: held,
+        encounter: encounter({ combatants: [goblin, toren] }),
+      })),
+    });
+    await rollIt(fixture, [pending]);
+    await applyIt(fixture);
+    fixture.componentRef.setInput('options', options([]));
+    await settle(fixture);
+    expect(text(el.querySelector('app-npc-result .last'))).toContain(
+      'Clava grande em Toren: Dano de 13 aplicado.',
+    );
+    expect(saidDone(el)).toHaveLength(1);
+  });
+
+  it('gives the form back with no line when the damage is not there on the re-read', async () => {
+    const { fixture, el } = await render(AttackOutcome.HIT);
+    button(el, 'Rolar ataque').click();
+    await settle(fixture, 2);
+    fixture.componentRef.setInput('reading', true);
+    await settle(fixture);
+    expect(el.querySelector('.aim')).toBeNull();
+    // The answer of the read asked after the roll: another screen has settled the damage meanwhile.
+    fixture.componentRef.setInput('options', options([]));
+    fixture.componentRef.setInput('reading', false);
+    await settle(fixture);
+    expect(el.querySelector('.aim')).not.toBeNull();
+    expect(el.querySelector('app-npc-result .last')).toBeNull();
+    expect(text(el.querySelector('app-npc-result'))).not.toContain('acertou');
+  });
+
+  it('names the attack and the target of a damage that waits after a reload', async () => {
+    const { fixture, el } = await render(AttackOutcome.HIT);
+    fixture.componentRef.setInput(
+      'options',
+      options([{ ...pending, status: PendingDamageStatus.AWAITING_ROLL }]),
+    );
+    await settle(fixture);
+    expect(text(el.querySelector('app-npc-result .dmg'))).toContain('Clava grande em Toren');
+    expect(button(el, 'Rolar dano')).toBeDefined();
+  });
+});
+
+describe('NpcCard: the master sees what his own press gave', () => {
+  const heads = (scroll: { mock: { contexts: unknown[] } }) =>
+    scroll.mock.contexts.map((c) => (c as Element).className);
+
+  it('brings the head of the result into view after the roll, moving as little as it can', async () => {
+    const scroll = stubScrollIntoView();
+    const { fixture } = await render(AttackOutcome.HIT);
+    expect(scroll).not.toHaveBeenCalled();
+    await rollIt(fixture, [pending]);
+    expect(heads(scroll)).toEqual(['res__head']);
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+  });
+
+  it('brings the line into view after "Aplicar"', async () => {
+    const scroll = stubScrollIntoView();
+    const { fixture } = await render(AttackOutcome.HIT);
+    await rollIt(fixture, [pending]);
+    scroll.mockClear();
+    await applyIt(fixture);
+    expect(heads(scroll)).toEqual(['last']);
+  });
+
+  it('moves nothing for what only arrives from the table', async () => {
+    const scroll = stubScrollIntoView();
+    const { fixture } = await render(AttackOutcome.HIT);
+    fixture.componentRef.setInput('options', options([pending]));
+    await settle(fixture);
+    fixture.componentRef.setInput('options', options([]));
+    await settle(fixture);
+    expect(scroll).not.toHaveBeenCalled();
+  });
+});
+
+describe('NpcCard: the focus after the press that removed its button', () => {
+  const chosen = (el: HTMLElement) =>
+    el.querySelector<HTMLInputElement>('app-attack-choice input[type="radio"]:checked');
+
+  it('goes to the chosen attack after "Aplicar"', async () => {
+    const { fixture, el } = await render(AttackOutcome.HIT);
+    await rollIt(fixture, [pending]);
+    await applyIt(fixture);
+    expect(chosen(el)).not.toBeNull();
+    expect(document.activeElement).toBe(chosen(el));
+  });
+
+  it('goes to the chosen attack after "Descartar"', async () => {
+    const discardDamage = vi.fn(async () => ({
+      encounter: encounter({ combatants: [goblin, toren] }),
+    }));
+    const { fixture, el } = await render(AttackOutcome.HIT, RollMode.NORMAL, { discardDamage });
+    await rollIt(fixture, [pending]);
+    button(el, 'Não aplicar').click();
+    await settle(fixture);
+    await applyIt(fixture, 'Descartar');
+    expect(document.activeElement).toBe(chosen(el));
+  });
+
+  it('goes to the chosen attack after a "Rolar dano" that applies at once', async () => {
+    const rollDamage = vi.fn(async () => ({
+      pending: { ...pending, status: PendingDamageStatus.APPLIED },
+      encounter: encounter({ combatants: [goblin, hurt] }),
+    }));
+    const { fixture, el } = await render(AttackOutcome.HIT, RollMode.NORMAL, { rollDamage });
+    await rollIt(fixture, [{ ...pending, status: PendingDamageStatus.AWAITING_ROLL }]);
+    await applyIt(fixture, 'Rolar dano');
+    expect(document.activeElement).toBe(chosen(el));
+  });
+
+  it('goes to the head of the sum that "Tirar" on an applied damage asks for', async () => {
+    const part = (over: Record<string, unknown>) => ({
+      key: 'weapon',
+      labelPt: 'Clava grande',
+      diceCount: 1,
+      diceSides: 12,
+      flat: 2,
+      damageTypeKey: 'damage-type:bludgeoning',
+      damageTypePt: 'concussão',
+      choosable: false,
+      selected: false,
+      available: false,
+      auto: false,
+      ...over,
+    });
+    const extra = part({
+      key: 'sneak-attack',
+      labelPt: 'Ataque Furtivo',
+      diceCount: 2,
+      diceSides: 6,
+      flat: 0,
+      choosable: true,
+      selected: true,
+      available: true,
+    });
+    const rolled = (over: Record<string, unknown>) => ({
+      partKey: 'weapon',
+      labelPt: 'Clava grande',
+      diceCount: 1,
+      diceSides: 12,
+      faces: [],
+      flat: 2,
+      sum: 13,
+      counted: true,
+      damageTypeKey: 'damage-type:bludgeoning',
+      rerolled: [],
+      hitEffect: false,
+      ...over,
+    });
+    const applied = {
+      ...pending,
+      status: PendingDamageStatus.APPLIED,
+      steps: [],
+      parts: [part({}), extra],
+      partRolls: [
+        rolled({}),
+        rolled({ partKey: 'sneak-attack', labelPt: 'Ataque Furtivo', flat: 0, sum: 0 }),
+      ],
+    };
+    const waiting = {
+      ...applied,
+      status: PendingDamageStatus.AWAITING_GROUP_SUM,
+      awaitedDamageTypeKey: 'damage-type:bludgeoning',
+      parts: [part({}), { ...extra, selected: false, available: false }],
+      partRolls: [],
+    };
+    const removeDamagePart = vi.fn(async () => ({
+      encounter: encounter({ combatants: [goblin, toren] }),
+      pending: waiting,
+      cast: [],
+    }));
+    const { fixture, el } = await render(AttackOutcome.HIT, RollMode.NORMAL, { removeDamagePart });
+    fixture.componentRef.setInput('options', options([applied]));
+    await settle(fixture);
+    const take = button(el, 'Tirar');
+    take.focus();
+    take.click();
+    await settle(fixture);
+    const field = el.querySelector<HTMLInputElement>('.ask__field')!;
+    field.value = 'motivo';
+    field.dispatchEvent(new Event('input'));
+    await settle(fixture);
+    field.focus();
+    el.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await settle(fixture, 2);
+    fixture.componentRef.setInput('options', options([waiting]));
+    await settle(fixture, 2);
+    const head = el.querySelector('app-npc-result .dmg__head');
+    expect(head).not.toBeNull();
+    expect(document.activeElement).toBe(head);
   });
 });

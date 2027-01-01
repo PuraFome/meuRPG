@@ -50,6 +50,8 @@ describe('"Pôr no combate": the names, the room and the key (MR-042, RN-29)', (
   it('names the monsters of one creature for the end-of-combat XP', () => {
     expect(groupLabel(['Bandido 1', 'Bandido 2', 'Bandido 3'])).toBe('Bandido 1 a 3');
     expect(groupLabel(['Bandido 1', 'Bandido 2'])).toBe('Bandido 1 e 2');
+    // Two that tie in the initiative may come in the other order.
+    expect(groupLabel(['Bandido 2', 'Bandido 1'])).toBe('Bandido 1 e 2');
     expect(groupLabel(['Ogro'])).toBe('Ogro');
     expect(groupLabel(['Salteador', 'Bandido 2'])).toBe('Salteador, Bandido 2');
   });

@@ -196,6 +196,20 @@ describe('HiddenReminder (#1916)', () => {
     expect(notice(await draw(joint(['g', 'h'])))).toBeNull();
   });
 
+  it('gives the focus to the card’s status line when that is the result’s head', async () => {
+    const f = await draw(fight('Goblin 2'));
+    const host = f.nativeElement as HTMLElement;
+    const card = document.createElement('div');
+    card.innerHTML = '<app-npc-result><p class="last">Arco curto em Toren: 9, errou.</p></app-npc-result>';
+    document.body.append(card);
+    card.append(host);
+    button(f, 'Manter escondido').focus();
+    button(f, 'Manter escondido').click();
+    await settle(f);
+    expect(document.activeElement).toBe(card.querySelector('.last'));
+    card.remove();
+  });
+
   function headBefore(f: ComponentFixture<HiddenReminder>) {
     const host = f.nativeElement as HTMLElement;
     const result = document.createElement('app-attack-result');
