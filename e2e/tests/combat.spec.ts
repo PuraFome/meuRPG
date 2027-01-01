@@ -26,7 +26,7 @@ import {
 } from './combat-support';
 import type { CharacterBuild } from './support';
 import { addEffectRPC } from './effects-support';
-import { endOpenSessionRPC, openSessionPage, openSheetTab, clickStartCombat, expectStartCombatOffered } from './live-session-support';
+import { endOpenSessionRPC, openSessionPage, openSheetTab, clickStartCombat, expectStartCombatOffered, showMasterTab } from './live-session-support';
 import { expectScreenPasses } from './a11y-support';
 import { typeD20 } from './contests-support';
 import { boxOf, callRPC, layoutSize, newSignedInContext, openActionTab, openSpentGroup, pensantus, viaTargetList } from './support';
@@ -1292,6 +1292,37 @@ test('a vez de quem está caído não passa sem o teste contra a morte, nem para
     await combatRPC(m, 'RollDeathSave', { campaignId, encounterId: enc.id, combatantId: enc.currentCombatantId, d20Face: 14 });
     enc = await combatRPC(m, 'EndTurn', turn);
     expect(enc.combatants.find((c) => c.id === enc.currentCombatantId)?.label).not.toBe('Pensantus');
+
+    // After a fight the phone and "Grupo" tell the stable from the dying, and still after a reload.
+    await openSessionPage(m, campaignId);
+    const pills = p.getByRole('status');
+    const party = m.locator('app-party-panel');
+    await combatRPC(m, 'EndEncounter', { campaignId, encounterId: enc.id });
+    for (const after of [
+      { faces: [14, 14, 14], phone: 'Estável', master: 'Estável' },
+      { faces: [1, 5], phone: 'Testes contra a morte: 0 sucessos, 3 falhas', master: 'Morrendo · 3 falhas' },
+    ]) {
+      // A new fall starts the counts at 0, and a new fight asks for the saves.
+      await adjustVitalsRPC(m, campaignId, table.characterId, { hitPointsCurrent: 1 });
+      await adjustVitalsRPC(m, campaignId, table.characterId, { hitPointsCurrent: 0 });
+      let fight = await beginAttackCombatRPC(m, table, playerFirst);
+      for (const d20Face of after.faces) {
+        fight = await passTurnsTo(m, campaignId, 'Pensantus');
+        const own = fight.combatants.find((c) => c.label === 'Pensantus')!.id;
+        await combatRPC(m, 'RollDeathSave', { campaignId, encounterId: fight.id, combatantId: own, d20Face });
+        fight = await combatRPC(m, 'EndTurn', { campaignId, encounterId: fight.id, expectedCombatantId: own });
+      }
+      await combatRPC(m, 'EndEncounter', { campaignId, encounterId: fight.id });
+      await showMasterTab(m, 'grupo');
+      await expect(pills.getByText(after.phone, { exact: true })).toBeVisible();
+      await expect(party.getByText(after.master, { exact: true })).toBeVisible();
+      await p.reload();
+      await m.reload();
+      await showMasterTab(m, 'grupo');
+      await expect(pills.getByText(after.phone, { exact: true })).toBeVisible();
+      await expect(party.getByText(after.master, { exact: true })).toBeVisible();
+      await expect(p.getByText('Morrendo')).toHaveCount(0);
+    }
   } finally {
     await done();
   }

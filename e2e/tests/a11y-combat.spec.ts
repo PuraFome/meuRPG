@@ -4,7 +4,7 @@ import { expect, type Browser, type Locator, type Page } from '@playwright/test'
 import { test } from './diagnostics';
 import { pickerState, watchReads, type ReadAges } from './a11y-diagnostics';
 import { expectLoaded } from './loaded';
-import { openSheetTab, endOpenSessionRPC, openSessionPage, clickStartCombat, expectStartCombatOffered } from './live-session-support';
+import { openSheetTab, endOpenSessionRPC, openSessionPage, clickStartCombat, expectStartCombatOffered, showMasterTab } from './live-session-support';
 import { placeTokenRPC } from './maps-support';
 import {
   type Encounter,
@@ -1779,6 +1779,31 @@ async function scanAidScreens(browser: Browser, colorScheme: 'light' | 'dark', w
     await expect(p.locator('app-combat-stats').getByText('5 de 28')).toBeVisible({ timeout: 30_000 });
     await expectLoaded(p);
     await expectScreenPasses(p, `A ficha com Ajuda ${where}`);
+
+    // After a fight, the stable and the dying on the player's panel and on the master's "Grupo".
+    await openSessionPage(p, campaignId);
+    let fight = await getEncounterRPC(m, campaignId);
+    await combatRPC(m, 'EndEncounter', { campaignId, encounterId: fight.id });
+    for (const after of [
+      { faces: [14, 14, 14], phone: 'Estável', master: 'Estável' },
+      { faces: [1, 5], phone: 'Testes contra a morte: 0 sucessos, 3 falhas', master: 'Morrendo · 3 falhas' },
+    ]) {
+      await adjustVitalsRPC(m, campaignId, table.characterId, { hitPointsCurrent: 1 });
+      await adjustVitalsRPC(m, campaignId, table.characterId, { hitPointsCurrent: 0 });
+      await beginAttackCombatRPC(m, table, { Pensantus: 20, Brisa: 15, 'Capitão Goblin': 10, 'Goblin 1': 5, 'Goblin 2': 4 });
+      for (const d20Face of after.faces) {
+        fight = await passTurnsTo(m, campaignId, 'Pensantus');
+        const own = fight.combatants.find((c) => c.label === 'Pensantus')!.id;
+        await combatRPC(m, 'RollDeathSave', { campaignId, encounterId: fight.id, combatantId: own, d20Face });
+        fight = await combatRPC(m, 'EndTurn', { campaignId, encounterId: fight.id, expectedCombatantId: own });
+      }
+      await combatRPC(m, 'EndEncounter', { campaignId, encounterId: fight.id });
+      await showMasterTab(m, 'grupo');
+      await expect(p.getByRole('status').getByText(after.phone, { exact: true })).toBeVisible();
+      await expect(m.locator('app-party-panel').getByText(after.master, { exact: true })).toBeVisible();
+      await expectScreenPasses(p, `Depois do combate, ${after.master} no jogador ${where}`);
+      await expectScreenPasses(m, `Depois do combate, ${after.master} no Grupo ${where}`);
+    }
   } finally {
     await close();
     if (campaignId) {
