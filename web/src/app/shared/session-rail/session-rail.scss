@@ -16,7 +16,9 @@
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    height: calc(100dvh - var(--mr-rail-top, 124px));
+    height: calc(100dvh - var(--mr-rail-top, 124px) - var(--mr-rail-tail, 48px));
+    // A card tall enough to push the rail far down does not squeeze it away: the page scrolls to it.
+    min-height: min(320px, calc(100dvh - var(--mr-rail-top, 124px) - 48px));
     // `clip`, not `hidden`: nothing may scroll the card itself (a focused control inside it scrolls its panel), so the tabs stay put.
     overflow: clip;
   }

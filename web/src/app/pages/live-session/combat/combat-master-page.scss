@@ -89,7 +89,7 @@
 
 // The rail is a card: its tab list on top, the panels inside it, the cards of "Turno" without a frame of their own.
 .tri__rail {
-  height: calc(100dvh - var(--tri-top) - var(--tri-tail));
+  height: calc(100dvh - var(--tri-top) - var(--mr-rail-tail, var(--tri-tail)));
   border: 1px solid var(--mr-line);
   border-radius: var(--mr-radius-lg);
   background: var(--mr-surface);
