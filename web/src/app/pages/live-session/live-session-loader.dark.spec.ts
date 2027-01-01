@@ -30,3 +30,25 @@ describe('LiveSessionLoader: the master’s light warning follows what moves', (
     expect(dark.refresh).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('LiveSessionLoader: the combat after a walk', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('reads it once for the several squares of one walk, and again for the next walk', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const subject = new LiveSessionLoader(
+      {} as LiveSessionServices,
+      {} as LiveSessionState,
+      {} as LiveSessionParts,
+    );
+    const read = vi.spyOn(subject, 'loadCombat').mockResolvedValue(undefined);
+    subject.scheduleCombatRead();
+    subject.scheduleCombatRead();
+    subject.scheduleCombatRead();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(read).toHaveBeenCalledTimes(1);
+    subject.scheduleCombatRead();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+});

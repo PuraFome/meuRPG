@@ -2,6 +2,7 @@ import { CombatState } from '../../core/combat/combat-state';
 import { combatant, encounter } from '../../core/combat/combat-testing';
 import {
   type Combatant,
+  type Encounter,
   CombatantKind,
   EncounterMode,
 } from '../../../gen/meurpg/play/v1/combat_pb';
@@ -51,6 +52,7 @@ function setup(
     readSnapshot: vi.fn(readSnapshot),
     scheduleVision: vi.fn(),
     loadCombat: vi.fn(),
+    scheduleCombatRead: vi.fn(),
     reloadMaps: vi.fn(),
   };
   const view = { inTheatre: () => false };
@@ -424,5 +426,58 @@ describe('LiveSessionEvents: a move that changes an order to a creature', () => 
   it('only patches the square on the page of a reader the server tells nothing of the order', () => {
     expect(moved('pet', {})).not.toHaveBeenCalled();
     expect(moved('owner', {})).not.toHaveBeenCalled();
+  });
+});
+
+describe('LiveSessionEvents: the movement left after a walk of who is on turn', () => {
+  function walk(over: Partial<Encounter>, master = true, combatantId = 'b') {
+    const combat = new CombatState();
+    combat.apply(
+      encounter({
+        id: 'e1',
+        currentCombatantId: 'b',
+        combatants: [
+          combatant({ id: 'b', label: 'Brisa' }),
+          combatant({ id: 't', label: 'Toren' }),
+        ],
+        ...over,
+      }),
+    );
+    const { priv, loader } = setup(() => Promise.resolve(true), true, combat, master);
+    priv.combatHandlers(1).onCombatantMoved({ encounterId: 'e1', combatantId, col: 7, row: 8 });
+    return loader;
+  }
+
+  it('asks the master’s page for one read of the combat, not one at each square', () => {
+    const loader = walk({});
+    expect(loader.scheduleCombatRead).toHaveBeenCalledTimes(1);
+    expect(loader.loadCombat).not.toHaveBeenCalled();
+  });
+
+  it('asks nothing on a player’s page', () => {
+    const loader = walk({}, false);
+    expect(loader.scheduleCombatRead).not.toHaveBeenCalled();
+    expect(loader.loadCombat).not.toHaveBeenCalled();
+  });
+
+  it('asks nothing when somebody who is not on turn moved', () => {
+    expect(walk({}, true, 't').scheduleCombatRead).not.toHaveBeenCalled();
+  });
+
+  it('asks for a member of a joint turn, until their part ends', () => {
+    const joint = { turnGroupIds: ['b', 't'] };
+    expect(walk(joint, true, 't').scheduleCombatRead).toHaveBeenCalledTimes(1);
+    const ended = walk(
+      {
+        ...joint,
+        combatants: [
+          combatant({ id: 'b', label: 'Brisa' }),
+          combatant({ id: 't', label: 'Toren', turnPartEnded: true }),
+        ],
+      },
+      true,
+      't',
+    );
+    expect(ended.scheduleCombatRead).not.toHaveBeenCalled();
   });
 });
