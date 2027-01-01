@@ -171,8 +171,8 @@ export class HideSheet {
   protected readonly actor = npcActorName(this.data.state.encounter(), this.data.combatantId);
   /** The character the master acts for, by name; `''` for the player's own. */
   private readonly actedFor = this.data.master
-    ? (this.data.state.encounter()?.combatants.find((c) => c.id === this.data.combatantId)
-        ?.label ?? '')
+    ? (this.data.state.encounter()?.combatants.find((c) => c.id === this.data.combatantId)?.label ??
+      '')
     : '';
   protected readonly who = this.actor || this.actedFor || 'Você';
   protected readonly checkOf = this.actor

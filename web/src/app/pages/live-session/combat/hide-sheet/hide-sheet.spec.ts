@@ -256,7 +256,9 @@ describe('HideSheet (board W7-Xc 8)', () => {
     const contests = new ContestState();
     contests.applyAttempt(hideAttempt({ id: 'hd1', status: HideAttemptStatus.APPLIED }));
     const after = setup({ attemptId: 'hd1', contests, master: true } as Partial<HideSheetData>);
-    expect(after.text()).toContain('Brisa sai do esconderijo quando atacar, conjurar ou for vista.');
+    expect(after.text()).toContain(
+      'Brisa sai do esconderijo quando atacar, conjurar ou for vista.',
+    );
     expect(after.text()).not.toMatch(/Você/);
   });
 
