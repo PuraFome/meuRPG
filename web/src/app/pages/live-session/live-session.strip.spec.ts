@@ -185,8 +185,8 @@ describe('LiveSession: the strip of what waits', () => {
     );
     const fixture = TestBed.createComponent(LiveSession);
     await settle(fixture);
-    const inside = fixture.componentInstance as unknown as { slot: { onScreen(): boolean } };
-    expect(inside.slot.onScreen()).toBe(false);
+    const inside = fixture.componentInstance as unknown as { slot: { railShown(): boolean } };
+    expect(inside.slot.railShown()).toBe(false);
   });
 
   it('has no strip from 1024px', async () => {
