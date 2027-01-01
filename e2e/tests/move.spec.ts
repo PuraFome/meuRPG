@@ -729,10 +729,11 @@ test(
       await p.getByRole('button', { name: 'Mover', exact: true }).click();
       await tapSquare(p, 3, 7);
       // The move tells the master's page the square alone: it reads the fight again for the movement left.
-      const read = m.waitForResponse((res) => res.url().endsWith('/GetEncounter') && res.ok());
+      const left = m.getByTestId('act-as-card').locator('.tile', { hasText: 'Deslocamento' }).locator('dd');
+      const whole = await left.innerText();
       await p.getByRole('button', { name: 'Mover para cá' }).click();
       await expect(p.getByRole('heading', { name: 'Sua vez, Pensantus' })).toBeVisible();
-      await read;
+      await expect(left).not.toHaveText(whole);
       const walker = (await getEncounterRPC(m, campaignId)).combatants.find((c) => c.label === 'Pensantus')!.id;
       await m.getByRole('button', { name: 'Próximo turno' }).click();
       await expect.poll(async () => (await getEncounterRPC(m, campaignId)).currentCombatantId).not.toBe(walker);

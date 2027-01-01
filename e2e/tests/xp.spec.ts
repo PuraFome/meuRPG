@@ -185,6 +185,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 900 
         const read = p.waitForResponse((res) => res.url().endsWith('/GetEncounter') && res.ok());
         await p.reload();
         await read;
+        // The map, with its name, is on the page the player reads after the fight was read.
+        await expect(p.locator('#session-map-heading')).toContainText(' · ');
         await m.reload();
         await expect(line).toBeVisible();
         await expect(m.getByRole('heading', { name: 'Combate encerrado' })).toHaveCount(0);

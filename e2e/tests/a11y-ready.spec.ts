@@ -1184,7 +1184,7 @@ async function expectChipIconWhole(m: Page): Promise<void> {
   expect((await icon.boundingBox())!.width).toBeGreaterThanOrEqual(13.5);
 }
 
-/** "Você responde por X · passa sozinho em 24 s" takes at most two lines of 18px in the phone bar's chip (with its padding and border). */
+/** "Esperando X · passa sozinho em 1 min 48 s" takes at most two lines of 18px in the phone bar's chip (with its padding and border). */
 async function expectChipInTwoLines(m: Page): Promise<void> {
   const chip = m.locator('.phone__bar > .mr-tag');
   await expect(chip).toContainText('passa sozinho em');
@@ -1203,6 +1203,13 @@ async function expectChipInTwoLines(m: Page): Promise<void> {
     const words = (await line.boundingBox())!;
     expect(box.x + box.width - (words.x + words.width)).toBeGreaterThanOrEqual(6);
   }
+}
+
+/** The turn button of the phone's bar is whole inside the screen, and the chip's icon beside it too. */
+async function expectTurnButtonInside(m: Page, width: number): Promise<void> {
+  const next = (await m.getByRole('button', { name: 'Próximo turno' }).boundingBox())!;
+  expect(next.x + next.width).toBeLessThanOrEqual(width);
+  await expectChipIconWhole(m);
 }
 
 /** The master's side of the same release (boards 938-05 and 938-06, cards 5 and 12): his queue row and the step inside it. */
@@ -1227,11 +1234,17 @@ async function scanMasterRollScreens(browser: Browser, colorScheme: 'light' | 'd
       expect((await step.getByRole('button', { name }).boundingBox())!.height).toBeLessThan(60);
     }
     if (width === 390) {
-      // The bar's long wait breaks in lines and leaves the turn button whole inside the screen.
-      const next = (await m.getByRole('button', { name: 'Próximo turno' }).boundingBox())!;
-      expect(next.x + next.width).toBeLessThanOrEqual(width);
-      await expectChipIconWhole(m);
+      // With the step open the band says who answers, and no time.
+      const chip = m.locator('.phone__bar > .mr-tag');
+      await expect(chip).toContainText('Você responde por Pensantus');
+      await expect(chip).not.toContainText('passa sozinho');
+      await expectTurnButtonInside(m, width);
+      // With the step closed the bar's long wait is back: it breaks in lines and leaves the turn button whole inside the screen.
+      await step.getByRole('button', { name: 'Voltar' }).click();
       await expectChipInTwoLines(m);
+      await expectTurnButtonInside(m, width);
+      await openMasterStep(queue);
+      await step.scrollIntoViewIfNeeded();
     }
     await scan(m, 'mestre-escolha', 'o mestre antes de escolher como rolar');
     await step.getByRole('button', { name: 'Digitar por Pensantus' }).click();

@@ -458,7 +458,8 @@ async function scanXpScreens(browser: Browser, colorScheme: 'light' | 'dark', wi
     campaigns.push(campaignId);
     await winCombatRPC(m, combat);
     // Going live takes several calls in a row, as in `openSessionPage`: wait up to 30 s.
-    await openLive(m, `/campaigns/${campaignId}/session`, 'XP do combate ainda não dado', 30_000);
+    await m.goto(`/campaigns/${campaignId}/session`);
+    await expect(m.getByRole('button', { name: /XP do combate ainda não dado/ })).toBeVisible({ timeout: 30_000 });
     await expectScreenPasses(m, `Combate que já tinha acabado, a linha do XP ${where}`);
     await m.getByRole('button', { name: /XP do combate ainda não dado/ }).click();
     await expect(m.getByRole('heading', { name: 'Combate encerrado' })).toBeVisible();

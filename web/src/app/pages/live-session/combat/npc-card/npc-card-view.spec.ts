@@ -148,7 +148,6 @@ describe('npc card view', () => {
       word: 'Errou: o Escudo Arcano segurou',
       hit: false,
     });
-    // The class the shield raised, as the log's entry has it, and not the one the d20 was first read against.
     // A Parry raised no class: the server's 15 is under the total of 16, so no class is said.
     const parried = last({ targetArmorClass: 15, d20: { total: 16, dice: [], faces: [] } });
     expect(resultOf(parried, e, true, 'Escudo Arcano')!.against).toBe('');
@@ -160,6 +159,7 @@ describe('npc card view', () => {
       outcome: AttackOutcome.MISS,
     });
     expect(resultOf(one, e, false, 'Escudo')!.against).toBe('contra CA 15 da Brisa');
+    // The class the shield raised, as the log's entry has it, and not the one the d20 was first read against.
     const shielded = last({ targetArmorClass: 13, d20: { total: 16, dice: [], faces: [] } });
     expect(resultOf(shielded, e, 18, 'Escudo Arcano')).toMatchObject({
       word: 'Errou: o Escudo Arcano segurou',
