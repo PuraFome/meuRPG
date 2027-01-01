@@ -52,6 +52,10 @@ describe('"Pôr no combate": the names, the room and the key (MR-042, RN-29)', (
     expect(groupLabel(['Bandido 1', 'Bandido 2'])).toBe('Bandido 1 e 2');
     // Two that tie in the initiative may come in the other order.
     expect(groupLabel(['Bandido 2', 'Bandido 1'])).toBe('Bandido 1 e 2');
+    // "a" only when every number between is in the group; with a gap each one stands by its number.
+    expect(groupLabel(['Goblin 5', 'Goblin 1', 'Goblin 2'])).toBe('Goblin 1, 2 e 5');
+    expect(groupLabel(['Goblin 4', 'Goblin 2', 'Goblin 3'])).toBe('Goblin 2 a 4');
+    expect(groupLabel(['Goblin 1', 'Goblin 5'])).toBe('Goblin 1 e 5');
     expect(groupLabel(['Ogro'])).toBe('Ogro');
     expect(groupLabel(['Salteador', 'Bandido 2'])).toBe('Salteador, Bandido 2');
   });
