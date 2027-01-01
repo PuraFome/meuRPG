@@ -52,7 +52,6 @@ function setup(
     readSnapshot: vi.fn(readSnapshot),
     scheduleVision: vi.fn(),
     loadCombat: vi.fn(),
-    scheduleCombatRead: vi.fn(),
     reloadMaps: vi.fn(),
   };
   const view = { inTheatre: () => false };
@@ -430,7 +429,11 @@ describe('LiveSessionEvents: a move that changes an order to a creature', () => 
 });
 
 describe('LiveSessionEvents: the movement left after a walk of who is on turn', () => {
-  function walk(over: Partial<Encounter>, master = true, combatantId = 'b') {
+  afterEach(() => vi.useRealTimers());
+
+  /** The reads of the combat after two squares of one walk. */
+  async function walk(over: Partial<Encounter>, master = true, combatantId = 'b') {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const combat = new CombatState();
     combat.apply(
       encounter({
@@ -444,40 +447,35 @@ describe('LiveSessionEvents: the movement left after a walk of who is on turn', 
       }),
     );
     const { priv, loader } = setup(() => Promise.resolve(true), true, combat, master);
-    priv.combatHandlers(1).onCombatantMoved({ encounterId: 'e1', combatantId, col: 7, row: 8 });
-    return loader;
+    const handlers = priv.combatHandlers(1);
+    handlers.onCombatantMoved({ encounterId: 'e1', combatantId, col: 7, row: 8 });
+    handlers.onCombatantMoved({ encounterId: 'e1', combatantId, col: 8, row: 8 });
+    await vi.advanceTimersByTimeAsync(1000);
+    return loader.loadCombat.mock.calls.length;
   }
 
-  it('asks the master’s page for one read of the combat, not one at each square', () => {
-    const loader = walk({});
-    expect(loader.scheduleCombatRead).toHaveBeenCalledTimes(1);
-    expect(loader.loadCombat).not.toHaveBeenCalled();
+  it('reads the combat once on the master’s page, not one time at each square', async () => {
+    expect(await walk({})).toBe(1);
   });
 
-  it('asks nothing on a player’s page', () => {
-    const loader = walk({}, false);
-    expect(loader.scheduleCombatRead).not.toHaveBeenCalled();
-    expect(loader.loadCombat).not.toHaveBeenCalled();
+  it('reads nothing on a player’s page', async () => {
+    expect(await walk({}, false)).toBe(0);
   });
 
-  it('asks nothing when somebody who is not on turn moved', () => {
-    expect(walk({}, true, 't').scheduleCombatRead).not.toHaveBeenCalled();
+  it('reads nothing when somebody who is not on turn moved', async () => {
+    expect(await walk({}, true, 't')).toBe(0);
   });
 
-  it('asks for a member of a joint turn, until their part ends', () => {
+  it('reads for a member of a joint turn, until their part ends', async () => {
     const joint = { turnGroupIds: ['b', 't'] };
-    expect(walk(joint, true, 't').scheduleCombatRead).toHaveBeenCalledTimes(1);
-    const ended = walk(
-      {
-        ...joint,
-        combatants: [
-          combatant({ id: 'b', label: 'Brisa' }),
-          combatant({ id: 't', label: 'Toren', turnPartEnded: true }),
-        ],
-      },
-      true,
-      't',
-    );
-    expect(ended.scheduleCombatRead).not.toHaveBeenCalled();
+    expect(await walk(joint, true, 't')).toBe(1);
+    const ended = {
+      ...joint,
+      combatants: [
+        combatant({ id: 'b', label: 'Brisa' }),
+        combatant({ id: 't', label: 'Toren', turnPartEnded: true }),
+      ],
+    };
+    expect(await walk(ended, true, 't')).toBe(0);
   });
 });

@@ -61,6 +61,7 @@ The browser draws what the server sends (reach from `GetMoveOptions`, totals, ve
 ### The master's combat
 
 - **Combat bar** (`combat-bar`): under the app bar, sticky from 1024 px. It has the round and the name, the token with "Vez do Goblin 1", "Em seguida: …", the tags that wait ("Falta aplicar 5 de dano", "Esperando 2 respostas"; during a reaction, "Falta responder por Seraphin" while the player's answer is due and "Falta o teste da Armadura animada" while the master rolls the aggressor's save), "Encerrar combate" (outlined, asks in place) and "Próximo turno", the one filled button on the screen: the conversation's "Enviar" is outlined while a combat runs. While the initiative is set up the bar holds "Começar o combate" (dashed and `aria-disabled` until everyone has rolled, the reason linked by `aria-describedby`) and "Cancelar combate".
+  After a walk of who is on turn the master's page reads the combat once for the movement spent, so "Próximo turno" asks nothing of a character who walked.
   A damage that waits says one number, the one applying it would take, after resistance, vulnerability and immunity; a reader without that number reads the rolled one, and the log reads what was sent.
   With something waiting, the question of "Encerrar combate" first names what is discarded and who takes it, in initiative order ("Será descartado: 9 de dano no Goblin 2 e 5 de dano em Toren.", "dano por rolar no Goblin 2").
   "Tirar" asks without the two numbers when the steps change the damage.

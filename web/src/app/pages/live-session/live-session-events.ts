@@ -1,5 +1,6 @@
-import { EncounterMode } from '../../../gen/meurpg/play/v1/combat_pb';
+import { type Encounter, EncounterMode } from '../../../gen/meurpg/play/v1/combat_pb';
 import { ownHitOf } from '../../core/combat/own-hit';
+import { actingIds } from '../../core/combat/joint-turn';
 import { moveNeedsRead } from '../../core/combat/space';
 import { LiveStream, type LiveStreamHandlers } from '../../core/play/live-stream';
 import type { ShownImageVm } from '../../core/play/live-session.types';
@@ -13,6 +14,11 @@ import { changeVitals, readSavesAgain } from './zero-hit-points';
 const isOwn = (state: LiveSessionState, characterId: string) =>
   state.ownVitals()?.characterId === characterId;
 
+const movedOnTurn = (e: Encounter | null, id: string) => !!e && actingIds(e).includes(id);
+
+/** The squares of one walk come close together: they are waited for before the one read. */
+const WALK_DEBOUNCE_MS = 120;
+
 /** How long "O mestre está chamando você." stays on the page if the player does not dismiss it, in ms. */
 export const CALLING_NOTICE_MS = 10_000;
 
@@ -23,6 +29,8 @@ export class LiveSessionEvents {
   private mapEvents = 0;
   private imageEvents = 0;
   private callingTimer: ReturnType<typeof setTimeout> | undefined;
+
+  private walkTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     private readonly services: LiveSessionServices,
@@ -239,6 +247,9 @@ export class LiveSessionEvents {
           !parts.combat.applyMove(move, state.isMaster())
         ) {
           void loader.loadCombat(generation);
+        } else if (state.isMaster() && movedOnTurn(parts.combat.encounter(), move.combatantId)) {
+          // The master's page asks before it passes the turn of who has not moved, so it reads the movement spent.
+          this.readAfterWalk(generation);
         }
       },
       onCombatLogChanged: (full) => {
@@ -361,5 +372,13 @@ export class LiveSessionEvents {
     // The switch is per image: a new image, or none, starts with it off.
     state.shownKeep.set(false);
     state.shownImage.set(image);
+  }
+
+  /** One read of the combat for the squares of one walk: a move says only the square, not the movement it spent. */
+  private readAfterWalk(generation: number): void {
+    this.walkTimer ??= setTimeout(() => {
+      this.walkTimer = undefined;
+      void this.loader.loadCombat(generation);
+    }, WALK_DEBOUNCE_MS);
   }
 }
