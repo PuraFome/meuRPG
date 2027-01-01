@@ -21,8 +21,9 @@ func TestTheTypedDistanceDecidesForAnAttackOfTheStatBlock(t *testing.T) {
 		{"a ranged one left empty is melee, without the block's long range", "monster:goblin", "Arco curto", 0, true, 0, 0, 0},
 		{"a ranged one typed keeps the block's long range", "monster:goblin", "Arco curto", 80, false, 0, 80, 320},
 		{"a thrown one typed over 10 ft is melee and thrown", "monster:mage", "Adaga", 20, true, 0, 20, 60},
+		{"a thrown one typed at 5 ft stays melee and thrown", "monster:mage", "Adaga", 5, true, 0, 5, 60},
 		{"a melee one typed at 10 ft reaches 10 ft", "monster:goblin", "Cimitarra", 10, true, 10, 10, 0},
-		{"a thrown one typed at 10 ft reaches 10 ft", "monster:mage", "Adaga", 10, true, 10, 10, 0},
+		{"a thrown one typed at 10 ft reaches 10 ft", "monster:mage", "Adaga", 10, true, 10, 10, 60},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

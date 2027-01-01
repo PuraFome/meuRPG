@@ -84,3 +84,26 @@ func TestRN20_TheOtherHitShieldStoppedHasTheRaisedArmorClass(t *testing.T) {
 		t.Errorf("the master reads the classes %v, want both %d", after, before[0]+5)
 	}
 }
+
+// A Magic Missile meets no armor class: the master's line of the cast Shield stopped shows none.
+func TestRN20_AMagicMissileShieldStoppedHasNoArmorClass(t *testing.T) {
+	t.Parallel()
+	a, e := counterFight(t)
+	if _, err := a.cast(t, a.master, e, "Mago Sombrio", magicMissileSpell, slotOfLevel(1), []*playv1.SpellTarget{darts(a, t, "Pensantus", 3)}, noCastRoll); err != nil {
+		t.Fatalf("CastSpell(Magic Missile) error = %v", err)
+	}
+	a.mustAnswer(t, a.ana, e, a.windowOf(t, a.ana, playv1.ReactionKind_REACTION_KIND_COUNTERSPELL).GetId(), passAnswer)
+	a.mustAnswer(t, a.ana, e, a.windowOf(t, a.ana, playv1.ReactionKind_REACTION_KIND_SHIELD).GetId(), useAnswer(1))
+	var seen int
+	for _, en := range logEntries(a.log(t, a.master, e)) {
+		for _, tg := range en.GetSpell().GetTargets() {
+			seen++
+			if tg.TargetArmorClass != nil {
+				t.Errorf("the master reads the armor class %d on a Magic Missile", tg.GetTargetArmorClass())
+			}
+		}
+	}
+	if seen == 0 {
+		t.Fatal("the master reads no target of the cast, so it proves nothing")
+	}
+}
