@@ -712,3 +712,19 @@ describe('CreatureActions: a surprised NPC (#2089)', () => {
     expect(text(root)).toContain(SURPRISED_WHY);
   });
 });
+
+describe('CreatureActions: the damage of a breath', () => {
+  it('stays on the card after no damage of it waits', async () => {
+    const { fixture, root, use } = await open({ theatre: true });
+    use('Sopro de fogo').click();
+    await settle(fixture);
+    const waits = ['pd1', 'pd2'].map((id) => create(PendingDamageSchema, { id }));
+    fixture.componentRef.setInput('pendings', waits);
+    await settle(fixture);
+    const card = root.querySelector('app-pending-damages');
+    expect(card).not.toBeNull();
+    fixture.componentRef.setInput('pendings', []);
+    await settle(fixture);
+    expect(root.querySelector('app-pending-damages')).toBe(card);
+  });
+});

@@ -7,6 +7,7 @@ import {
   CombatantKind,
   PendingDamageSchema,
   PendingDamageStatus,
+  ReactionKind,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
@@ -90,7 +91,11 @@ describe('PendingDamages: one card for one roll', () => {
     };
     const button = (name: string, root: Element = el) =>
       Array.from(root.querySelectorAll('button')).find((b) => flat(b).includes(name))!;
+    const emitted = vi.fn();
+    fixture.componentInstance.settledNote.subscribe(emitted);
     return {
+      emitted,
+      setEncounter: (e: typeof enc) => fixture.componentRef.setInput('encounter', e),
       el,
       overlay,
       settle,
@@ -265,5 +270,167 @@ describe('PendingDamages: one card for one roll', () => {
     TestBed.tick();
     expect(s.text()).toContain('Cone de Frio do Ogro em Brisa');
     expect(s.button('Aplicar 39 de dano')).toBeTruthy();
+  });
+
+  const waiting = { status: PendingDamageStatus.AWAITING_ROLL, roll: undefined, amount: 0 };
+  const line = (s: ReturnType<typeof setup>) => s.el.querySelector<HTMLElement>('.settled');
+  const live = (s: ReturnType<typeof setup>) =>
+    s.el.querySelector('span[role=status]')!.textContent!.trim();
+
+  /** Presses a button and reads the answer: the menu's items are in the overlay. */
+  async function press(s: ReturnType<typeof setup>, b: HTMLButtonElement) {
+    b.click();
+    await s.settle();
+    await s.settle();
+  }
+
+  it('lets a damage that waits again leave the done ones, and names only who was applied', async () => {
+    const s = setup(cone());
+    s.answers(api.applyDamage);
+    await press(s, s.button('Aplicar nos 3'));
+    s.set([damage('f', 'folha'), damage('t', 'toren')]); // "Desfazer" twice
+    await s.settle();
+    expect(line(s)).toBeNull();
+    await press(s, s.more('f'));
+    await press(s, s.button('Aplicar só em Folha', s.overlay));
+    expect(s.text()).not.toContain('aplicado em');
+    expect(s.rows()).toHaveLength(2);
+    expect(document.activeElement).toBe(s.more('t'));
+    await press(s, s.button('Aplicar em Toren'));
+    expect(line(s)!.textContent).toContain('Dano aplicado em Folha e Toren.');
+  });
+
+  it('finishes when no damage waits, whoever else left, and focuses only rows that exist', async () => {
+    const s = setup([
+      damage('g', 'gob', waiting),
+      damage('b', 'brisa', waiting),
+      damage('f', 'folha', waiting),
+    ]);
+    s.set([damage('b', 'brisa'), damage('f', 'folha')]); // the player rolled; the goblin took it
+    await s.settle();
+    s.answers(api.applyDamage);
+    await press(s, s.more('f'));
+    await press(s, s.button('Aplicar só em Folha', s.overlay));
+    expect(document.activeElement).toBe(s.more('b'));
+    await press(s, s.button('Aplicar em Brisa'));
+    expect(line(s)!.textContent).toContain('Dano aplicado em Brisa e Folha.');
+    expect(s.text()).not.toContain('Goblin');
+    expect(document.activeElement).toBe(line(s));
+  });
+
+  it('rolls with a member that still waits, and keeps a refusal until the next press', async () => {
+    const s = setup(['b', 'f'].map((id) => damage(id, id === 'b' ? 'brisa' : 'folha', waiting)));
+    s.answers(api.discardDamage);
+    const first = api.discardDamage.getMockImplementation() as (...args: unknown[]) => void;
+    api.discardDamage.mockImplementationOnce(first);
+    api.discardDamage.mockImplementationOnce(async () => {
+      throw new ConnectError('no', Code.Internal);
+    });
+    await press(s, s.el.querySelector<HTMLButtonElement>('.top button')!);
+    await press(s, s.button('Não aplicar em ninguém', s.overlay));
+    await press(s, s.button('Descartar'));
+    expect(s.el.querySelector('.dmg [role=alert]')).toBeTruthy();
+    api.rollDamage.mockImplementation(async () => ({
+      encounter: enc,
+      pending: damage('f', 'folha'),
+      cast: [],
+    }));
+    await press(s, s.button('Rolar dano'));
+    expect(api.rollDamage.mock.calls[0][2]).toBe('f');
+    expect(s.el.querySelector('.dmg [role=alert]')).toBeNull();
+  });
+
+  it('keeps the concentration reminders over the calls of the card, until each is answered', async () => {
+    const holds = { concentrationSpellNamePt: 'Teia' };
+    const asks = (...who: string[]) =>
+      encounter({
+        currentCombatantId: 'ogro',
+        combatants: enc.combatants.map((c) => ({ ...c, ...holds })),
+        reactionWindows: who.map((reactorId) => ({
+          reactorId,
+          prompt: { case: 'concentrationSave', value: { dc: 15, damageTaken: 39 } },
+        })),
+      } as never);
+    const s = setup(cone());
+    s.setEncounter(asks());
+    let fail = false;
+    api.applyDamage.mockImplementation(async (_c, _e, id: string) => {
+      if (fail) {
+        fail = false;
+        throw new ConnectError('no', Code.Internal);
+      }
+      fail = id === 'b';
+      s.set(cone().filter((p) => p.id !== 'b' && (id === 'b' || p.id !== id)));
+      const target = id === 'b' ? 'brisa' : id === 'f' ? 'folha' : 'toren';
+      const e = id === 'b' ? asks('brisa') : asks('brisa', target);
+      s.setEncounter(e);
+      return { encounter: e, pending: damage(id, target, { concentrationDc: 15 }), cast: [] };
+    });
+    await press(s, s.button('Aplicar nos 3'));
+    await press(s, s.button('Aplicar nos outros 2'));
+    const reminders = () =>
+      Array.from(s.el.querySelectorAll('.mr-notice--warning')).map((n) => n.textContent!);
+    expect(reminders().join()).toContain('Brisa está concentrada');
+    expect(reminders()).toHaveLength(3);
+    s.setEncounter(asks('toren'));
+    await s.settle();
+    expect(reminders()).toHaveLength(1);
+    expect(reminders()[0]).toContain('Toren');
+  });
+
+  it('sends the note of a settled roll when the roll leaves nobody waiting', async () => {
+    const s = setup([damage('g', 'gob', waiting), damage('o', 'ogro', waiting)]);
+    const landed = (id: string, target: string) =>
+      damage(id, target, { status: PendingDamageStatus.APPLIED });
+    api.rollDamage.mockImplementation(async () => {
+      s.set([]);
+      return { encounter: enc, pending: landed('o', 'ogro'), cast: [landed('g', 'gob')] };
+    });
+    await press(s, s.button('Rolar dano'));
+    expect(s.emitted).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns the focus to the button that opened the form on "Voltar"', async () => {
+    const s = setup(cone());
+    await press(s, s.more('f'));
+    await press(s, s.button('Aplicar outro valor em Folha', s.overlay));
+    await press(s, s.button('Voltar'));
+    expect(document.activeElement).toBe(s.more('f'));
+    const title = s.el.querySelector<HTMLButtonElement>('.top button')!;
+    await press(s, title);
+    await press(s, s.button('Não aplicar em ninguém', s.overlay));
+    await press(s, s.button('Voltar'));
+    expect(document.activeElement).toBe(title);
+  });
+
+  it('focuses a closing line that is read once, not hidden and not announced besides', async () => {
+    const s = setup(cone());
+    s.answers(api.applyDamage);
+    await press(s, s.button('Aplicar nos 3'));
+    expect(document.activeElement).toBe(line(s));
+    expect(line(s)!.getAttribute('aria-hidden')).toBeNull();
+    expect(live(s)).toBe('');
+  });
+
+  it('does nothing on a press of "Aplicar nos N" while it gives a reason for being off', async () => {
+    const s = setup(cone());
+    s.setEncounter(
+      encounter({
+        currentCombatantId: 'ogro',
+        combatants: enc.combatants,
+        reactionWindows: [
+          {
+            kind: ReactionKind.CONCENTRATION_SAVE,
+            reactorId: 'toren',
+            trigger: { actorId: 'ogro', actionKey: 'spell:cone-of-cold' },
+          },
+        ],
+      } as never),
+    );
+    await s.settle();
+    const all = s.button('Aplicar nos 3');
+    expect(all.getAttribute('aria-disabled')).toBe('true');
+    await press(s, all);
+    expect(api.applyDamage).not.toHaveBeenCalled();
   });
 });
