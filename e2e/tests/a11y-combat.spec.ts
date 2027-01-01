@@ -1797,7 +1797,7 @@ async function scanAidScreens(browser: Browser, colorScheme: 'light' | 'dark', w
         await combatRPC(m, 'RollDeathSave', { campaignId, encounterId: fight.id, combatantId: own, d20Face });
         fight = await combatRPC(m, 'EndTurn', { campaignId, encounterId: fight.id, expectedCombatantId: own });
       }
-      await combatRPC(m, 'EndEncounter', { campaignId, encounterId: fight.id });
+      await waitForEncounterRevision(m, await combatRPC(m, 'EndEncounter', { campaignId, encounterId: fight.id }));
       await m.getByRole('button', { name: 'Voltar à sessão' }).click(); // the summary of the fight stands over the tabs
       await showMasterTab(m, 'grupo');
       await expect(p.getByRole('status').getByText(after.phone, { exact: true })).toBeVisible();

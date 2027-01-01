@@ -1312,7 +1312,7 @@ test('a vez de quem está caído não passa sem o teste contra a morte, nem para
         await combatRPC(m, 'RollDeathSave', { campaignId, encounterId: fight.id, combatantId: own, d20Face });
         fight = await combatRPC(m, 'EndTurn', { campaignId, encounterId: fight.id, expectedCombatantId: own });
       }
-      await combatRPC(m, 'EndEncounter', { campaignId, encounterId: fight.id });
+      await waitForEncounterRevision(m, await combatRPC(m, 'EndEncounter', { campaignId, encounterId: fight.id }));
       await m.getByRole('button', { name: 'Voltar à sessão' }).click(); // the summary of the fight stands over the tabs
       await showMasterTab(m, 'grupo');
       await expect(pills.getByText(after.phone, { exact: true })).toBeVisible();

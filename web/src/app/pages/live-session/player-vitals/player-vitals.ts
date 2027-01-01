@@ -107,7 +107,7 @@ export class PlayerVitals {
   readonly armorClassBonus = input<number | null>(null);
   /** The Escudo Arcano is up (`arcaneShieldUp`); `null` outside a combat, which is not the shield ending. */
   readonly arcaneShield = input<boolean | null>(null);
-  /** The death saves of the player's own combatant while a combat runs; `null` without one (the pill then says only "Inconsciente"). */
+  /** The death saves of the player's own combatant while a combat runs; `null` without one (the vitals then give the word and the counts). */
   readonly ownDeathSaves = input<{ successes: number; failures: number } | null>(null);
 
   /** Whether it is the character's own turn in the combat: the death save is rolled then (SRD 5.1), so off turn the card says so. */

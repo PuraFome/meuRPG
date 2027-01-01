@@ -4,7 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 /**
  * The label of a lasting effect or state under the vitals cards (PM-03a): an icon and a sentence in a pill.
  * The tone says which: `shield` (Escudo Arcano) and `accent` (a tag), both in the accent, `aid` (Ajuda, the warning colours), `down`
- * (Inconsciente, the accent filled), `ok` (Acordado, the success colours) and `neutral` (the death save counts).
+ * (Inconsciente, the accent filled), `ok` (Acordado, the success colours) and `neutral` (the death save counts and "Estável").
  * The host carries `effect` and `effect--<tone>`.
  */
 @Component({
