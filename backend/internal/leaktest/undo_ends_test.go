@@ -221,3 +221,37 @@ func TestTheEndOfAHiddenCastersAreaAndItsUndoReadLikeNothingToThePlayers(t *test
 		}
 	}
 }
+
+// The undo of a secret end that takes a line away from the log tells who reads that line that the log changed, and
+// nobody else: a hidden Haste ends and leaves the public line of its lethargy.
+func TestTheUndoOfAHiddenEndTellsWhoReadsTheLineItTakesAway(t *testing.T) {
+	t.Parallel()
+	const changed = "combat_log_changed"
+	for name, row := range map[string]struct {
+		opts   effOptions
+		target string
+		told   [2]bool // Ana, Caio
+	}{
+		"a creature both see, with no fog": {effOptions{fixedOrder: true, noFog: true}, "A", [2]bool{true, true}},
+		"a creature Ana alone sees":        {effOptions{fixedOrder: true}, "A", [2]bool{true, false}},
+		"a creature nobody sees":           {effOptions{fixedOrder: true}, "C", [2]bool{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			end := hiddenEnd{
+				opts: row.opts,
+				add: func(z *effTable) string {
+					return z.addHidden("spell:haste", row.target, "", playv1.EffectDurationKind_EFFECT_DURATION_KIND_ROUNDS)
+				},
+				press: pressEndOfEffect(playv1.EffectEndScope_EFFECT_END_SCOPE_THIS),
+			}
+			pressed, undone := hiddenEndReads(t, end, end.press), hiddenEndReads(t, end, end.wholeCycle(t))
+			for i, told := range row.told {
+				was, is := strings.Count(pressed.heard[i], changed), strings.Count(undone.heard[i], changed)
+				if told && (was == 0 || is <= was) || !told && (was != 0 || is != 0) {
+					t.Errorf("player %d heard %q after the end and %q with its undo, told the line = %v", i, pressed.heard[i], undone.heard[i], told)
+				}
+			}
+		})
+	}
+}

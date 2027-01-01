@@ -98,3 +98,45 @@ func TestAnUndoneRemovalOfAHiddenCreatureReadsLikeNoneToThePlayers(t *testing.T)
 		}
 	}
 }
+
+// logsAroundTwoRemovals are each player's log before, between and after in a world where B is hidden or shown as first
+// says, and then as last says when it leaves. With earlier, B also left the first time and the master took that back.
+func logsAroundTwoRemovals(t *testing.T, first, last, earlier bool) map[string]string {
+	t.Helper()
+	z := newEffTableWith(t, effOptions{fixedOrder: true})
+	must(z.master.combat.SetCombatantConditions(t.Context(), rq(&playv1.SetCombatantConditionsRequest{
+		CampaignId: z.campaign, EncounterId: z.enc.GetId(), CombatantId: z.ids["B"], IdempotencyKey: newKey(),
+		Conditions: &playv1.ConditionList{Keys: []string{"condition:prone"}},
+	})))
+	if !strings.Contains(linesOf(t, z.log(z.caio)), z.ids["B"]) {
+		t.Fatal("Caio reads no line of B: the row checks nothing")
+	}
+	out := map[string]string{}
+	read := func(when string) {
+		for _, p := range []*person{z.ana, z.caio} {
+			out[when+", "+p.name] = normalizeRead(linesOf(t, z.log(p)))
+		}
+	}
+	read("before")
+	z.hide("B", first)
+	if earlier {
+		z.remove("B")
+		z.undoLast()
+	}
+	z.hide("B", last)
+	read("between")
+	z.remove("B")
+	read("after")
+	return out
+}
+
+// Of a creature that left more than once, the last removal that no undo took back counts (RN-10).
+func TestTheLogOfAPlayerCountsTheLastRemovalThatNoUndoTookBack(t *testing.T) {
+	t.Parallel()
+	for name, row := range map[string]struct{ first, last bool }{"one order": {true, false}, "the other order": {false, true}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			wantSameRemovalReads(t, name, logsAroundTwoRemovals(t, row.first, row.last, true), logsAroundTwoRemovals(t, row.first, row.last, false))
+		})
+	}
+}
