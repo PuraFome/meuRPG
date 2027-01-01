@@ -90,10 +90,4 @@ export class ConcentrationQuestion {
   });
 
   readonly total = computed(() => totalWithExtras(this.host.flow.extra, this.bonus()));
-
-  /** "Digitar o resultado": every die is asked at once, those of the effects the reader was sent included. A die of an effect it
-   * was not sent is learned from the server's refusal. */
-  type(): void {
-    this.host.flow.typingSave.set(true);
-  }
 }
