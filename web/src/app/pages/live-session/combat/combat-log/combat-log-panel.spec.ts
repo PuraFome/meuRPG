@@ -81,6 +81,43 @@ describe('CombatLogPanel: the error of the undo', () => {
       'Outra ação aconteceu antes: confira o registro.',
     );
   });
+
+  it.each([
+    ['alone', [], ['b1'], 'algo mudou em Brisa depois'],
+    ['with a creature', ['Presa'], ['b1', 'p1'], 'algo mudou em Brisa ou Presa depois'],
+  ])('names who left %s from the line that offers the undo', (_, leftWith, ids, said) => {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: CombatClient, useValue: {} },
+        { provide: MatDialog, useValue: { open: vi.fn() } },
+        { provide: MatBottomSheet, useValue: { open: vi.fn() } },
+      ],
+    });
+    const log = new CombatLogState();
+    const left = { id: 'l', kind: CombatLogKind.COMBATANT_LEFT, actorLabel: 'Brisa', leftWith };
+    log.rounds.set([
+      create(CombatLogRoundSchema, {
+        round: 1,
+        entries: [create(CombatLogEntrySchema, { ...left, undoable: true })],
+      }),
+    ]);
+    const fixture = TestBed.createComponent(CombatLogPanel);
+    fixture.componentRef.setInput('log', log);
+    fixture.componentRef.setInput('encounter', encounter({ round: 1 }));
+    fixture.componentRef.setInput('campaignId', 'c');
+    fixture.componentRef.setInput('state', new CombatState());
+    const refusal = new ConnectError('changed', Code.FailedPrecondition, undefined, [
+      {
+        desc: EncounterBlockedSchema,
+        value: create(EncounterBlockedSchema, {
+          reason: EncounterBlockedReason.UNDO_TARGET_CHANGED,
+          combatantIds: ids,
+        }),
+      },
+    ]);
+    const panel = fixture.componentInstance as unknown as { undoRefusal(e: unknown): string };
+    expect(panel.undoRefusal(refusal)).toContain(said);
+  });
 });
 
 describe('CombatLogPanel: the notice of a concentration that ended with no hit', () => {
