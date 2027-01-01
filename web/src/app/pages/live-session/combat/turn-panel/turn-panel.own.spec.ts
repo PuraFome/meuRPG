@@ -72,7 +72,19 @@ describe('TurnPanel: the own numbers and a hit', () => {
     expect(line.getAttribute('role')).toBe('status');
     expect(plain(line)).toContain('PV 19 de 24');
     expect(plain(line)).toContain(text);
-    expect(plain(line)).not.toContain('CA 12');
+  });
+
+  it('keeps the calm numbers laid out under the hit on the own turn, so the height stays', () => {
+    const { fixture, el } = setup('pen', true);
+    fixture.componentRef.setInput('slots', {
+      usage: [{ level: 1, total: 4, used: 0 }],
+      pact: null,
+    });
+    fixture.detectChanges();
+    const line = el.querySelector('app-own-numbers')!;
+    expect(plain(line)).toContain('CA 12');
+    expect(plain(line)).toContain('+8 temporários');
+    expect(line.querySelector('[role=group]')).not.toBeNull();
   });
 
   it('keeps the block for a character that is down on its own turn', () => {

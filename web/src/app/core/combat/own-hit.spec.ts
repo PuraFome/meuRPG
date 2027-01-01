@@ -109,6 +109,6 @@ describe('hitShort: the line of the own turn', () => {
   });
 
   it("keeps the correction's sentence as it is", () => {
-    expect(hitShort('correction')).toBe('O mestre ajustou os seus PV.');
+    expect(hitShort('correction')).toBe('ajuste do mestre');
   });
 });
