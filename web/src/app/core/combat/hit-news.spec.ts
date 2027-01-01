@@ -7,7 +7,7 @@ import type { OwnHit } from './own-hit';
 describe('HitNews', () => {
   const visible = signal(true);
   const ownHit = signal<OwnHit | null>(null);
-  const correction = signal('');
+  const correction = signal(0);
   const shown = signal<Hurt | null>(null);
   const tick = (ms: number) => {
     vi.advanceTimersByTime(ms);
@@ -17,7 +17,7 @@ describe('HitNews', () => {
     vi.useFakeTimers();
     visible.set(true);
     ownHit.set(null);
-    correction.set('');
+    correction.set(0);
     shown.set(null);
     TestBed.runInInjectionContext(() => new HitNews(visible, ownHit, correction, shown));
     TestBed.tick();
@@ -48,10 +48,14 @@ describe('HitNews', () => {
     tick(0);
     tick(7000);
     expect(shown()).toMatchObject({ id: '2' });
-    correction.set('log-9');
+    correction.set(9);
     tick(0);
     expect(shown()).toBe('correction');
     tick(8000);
+    expect(shown()).toBeNull();
+    // The same correction told again moves nothing.
+    correction.set(9);
+    tick(0);
     expect(shown()).toBeNull();
   });
 });

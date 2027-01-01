@@ -426,3 +426,51 @@ describe('LiveSessionEvents: a move that changes an order to a creature', () => 
     expect(moved('owner', {})).not.toHaveBeenCalled();
   });
 });
+
+describe("LiveSessionEvents: the master's correction of the hit points (#1920)", () => {
+  function page(master = false) {
+    const combat = new CombatState();
+    const mine = { characterId: 'me', revision: 3 };
+    let vitals = [mine, { ...mine, characterId: 'other' }];
+    const state = {
+      vitals: Object.assign(() => vitals, {
+        update: (f: (v: typeof vitals) => typeof vitals) => (vitals = f(vitals)),
+      }),
+      ownVitals: () => vitals[0],
+      isMaster: () => master,
+      groupCheckTick: { update: () => undefined },
+    };
+    const events = new LiveSessionEvents(
+      { favor: { refresh: () => undefined } } as never,
+      state as never,
+      { combat, scene: { refresh: () => undefined } } as never,
+      {} as never,
+      { loadPlayerSheet: () => undefined, scheduleVision: () => undefined } as never,
+    );
+    const handlers = (
+      events as unknown as {
+        sessionHandlers(c: string, g: number): { onCorrected(v: unknown): void };
+      }
+    ).sessionHandlers('c1', 1);
+    return { handlers, combat, mine };
+  }
+
+  it("takes the revision of the player's own, so that a repeat of the message says nothing twice", () => {
+    const { handlers, combat, mine } = page();
+    expect(combat.corrected()).toBe(0);
+    handlers.onCorrected({ ...mine, revision: 4 });
+    handlers.onCorrected({ ...mine, revision: 4 });
+    expect(combat.corrected()).toBe(4);
+    handlers.onCorrected({ ...mine, revision: 5 });
+    expect(combat.corrected()).toBe(5);
+  });
+
+  it("is not another character's, and says nothing to the master", () => {
+    const player = page();
+    player.handlers.onCorrected({ ...player.mine, characterId: 'other', revision: 4 });
+    expect(player.combat.corrected()).toBe(0);
+    const master = page(true);
+    master.handlers.onCorrected({ ...master.mine, revision: 4 });
+    expect(master.combat.corrected()).toBe(0);
+  });
+});

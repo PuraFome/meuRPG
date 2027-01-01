@@ -66,6 +66,7 @@ describe('LiveStream: what each message hands the page', () => {
     handlers = {
       onReady: vi.fn(),
       onVitals: vi.fn(),
+      onCorrected: vi.fn(),
       onCurrentMap: vi.fn(),
       onMapChanged: vi.fn(),
       onTokenMoved: vi.fn(),
@@ -347,6 +348,17 @@ describe('LiveStream: what each message hands the page', () => {
     await flush();
     expect(stream.lastMessageAt()!.getTime()).toBeGreaterThan(first!.getTime());
     expect(stream.status()).toBe('live');
+  });
+
+  it("tells a correction of the master's besides the vitals, and no other change (#1920)", async () => {
+    stream.start();
+    const vitals = { characterId: 'c1', revision: 2 } as never;
+    last().push({ kind: 'ready' });
+    last().push({ kind: 'vitals', vitals });
+    last().push({ kind: 'vitals', vitals, corrected: true });
+    await flush();
+    expect(handlers.onVitals).toHaveBeenCalledTimes(2);
+    expect(handlers.onCorrected).toHaveBeenCalledExactlyOnceWith(vitals);
   });
 
   it('ignores a message of a kind it does not know, and keeps the stream', async () => {
