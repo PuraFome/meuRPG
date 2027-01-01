@@ -177,7 +177,8 @@ export class CombatMapCard {
   protected readonly fogLoading = signal(false);
   protected readonly fogLegend = computed(() => {
     const v = this.fog();
-    return v ? visionLegend(v) : null;
+    const l = v && visionLegend(v);
+    return l && { ...l, unseen: l.unseen || this.view() !== null };
   });
   constructor() {
     // Paint mode ends with the sun, with the scope "Todo o mapa" or when the controls go.

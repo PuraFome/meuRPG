@@ -1,4 +1,4 @@
-import { type WritableSignal } from '@angular/core';
+import { type Signal, type WritableSignal } from '@angular/core';
 
 import { type ViewTransform, clampTransform, distance, zoomAround } from './map-geometry';
 
@@ -14,12 +14,12 @@ export interface GestureMove {
 export interface GestureHost {
   interactive(): boolean;
   viewport(): HTMLElement;
-  readonly transform: WritableSignal<ViewTransform>;
+  readonly transform: Signal<ViewTransform>;
   size(): { width: number; height: number };
   /** The largest zoom. */
   max(): number;
-  /** The person panned or zoomed. */
-  touched(): void;
+  /** Takes a panned or zoomed view. */
+  view(next: ViewTransform): void;
   /** Where a screen point falls on the image. */
   at(clientX: number, clientY: number): { xBp: number; yBp: number };
   readonly override: WritableSignal<GestureMove | null>;
@@ -116,8 +116,7 @@ export class MapGestures {
     } else if (!g.touch) {
       const { width, height } = this.host.size();
       const panned = { ...g.origin, x: g.origin.x + dx, y: g.origin.y + dy };
-      this.host.transform.set(clampTransform(panned, width, height, this.host.max()));
-      this.host.touched();
+      this.host.view(clampTransform(panned, width, height, this.host.max()));
     }
   }
 
@@ -170,8 +169,7 @@ export class MapGestures {
       height,
       this.host.max(),
     );
-    this.host.touched();
-    this.host.transform.set(
+    this.host.view(
       clampTransform(
         { ...zoomed, x: zoomed.x + (mid.x - pinch.mid.x), y: zoomed.y + (mid.y - pinch.mid.y) },
         width,
@@ -189,7 +187,7 @@ export class MapGestures {
     const rect = this.host.viewport().getBoundingClientRect();
     const t = this.host.transform();
     const next = t.scale * (event.deltaY < 0 ? WHEEL_STEP : 1 / WHEEL_STEP);
-    this.host.transform.set(
+    this.host.view(
       zoomAround(
         t,
         next,
@@ -200,6 +198,5 @@ export class MapGestures {
         this.host.max(),
       ),
     );
-    this.host.touched();
   }
 }

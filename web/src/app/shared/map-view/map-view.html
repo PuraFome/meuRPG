@@ -112,7 +112,7 @@
         type="button"
         class="mv__btn"
         aria-label="Reduzir"
-        [disabled]="scale() <= 1"
+        [disabled]="shown.atMin()"
         (click)="zoomOut()"
       >
         <mat-icon aria-hidden="true">remove</mat-icon>

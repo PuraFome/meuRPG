@@ -23,7 +23,6 @@ import {
   bpToPercent,
   centroid,
   focusTransform,
-  labelSide,
   squareKey,
   nudge,
   resizeTransform,
@@ -94,7 +93,7 @@ const PREVIEW_SCALE = 2;
  *   100 % is the whole image, up to 400 %. A parent that draws its own
  *   toolbar calls `zoomIn()`, `zoomOut()` and `fit()` and reads `scale()`.
  * - **Dragging** (`edit`: points and tokens, `tokens`: tokens). The arrow
- *   keys move the selected item 0,5 % (Shift: 5 %). The position is
+ *   keys move the selected item 0,5 % (Shift: 5 %), and in a window a quarter of a square (Shift: one). The position is
  *   reported on drop or on key release (`moved`); the parent saves it.
  * - **Who sees what.** The master sees every point and token, hidden ones
  *   drawn dashed. Anyone else gets only the revealed and the visible, even
@@ -243,7 +242,7 @@ export class MapView {
     transform: this.transform,
     size: () => this.size(),
     max: () => this.shown.max(),
-    touched: () => this.shown.touched.set(true),
+    view: (next) => this.shown.set(next),
     at: (x, y) => this.shown.bpAt(x, y),
     override: this.override,
     movable: (item) => this.movable(item),
@@ -347,11 +346,11 @@ export class MapView {
   // ---- the toolbar's calls ----
 
   zoomIn(): void {
-    this.zoomBy(1);
+    this.shown.step(1);
   }
 
   zoomOut(): void {
-    this.zoomBy(-1);
+    this.shown.step(-1);
   }
 
   /** "Ajustar": the whole image, or the window, which is then followed again. */
@@ -363,7 +362,7 @@ export class MapView {
   /** Zooms in on a spot (a basis-point position), as the chips of the party do on a phone. */
   focusOn(at: { xBp: number; yBp: number }, scale = PREVIEW_SCALE): void {
     if (this.size().width > 0) {
-      this.transform.set(this.shown.focus(at, scale));
+      this.shown.focus(at, scale);
     }
   }
 
@@ -386,10 +385,6 @@ export class MapView {
   centerBp(): { xBp: number; yBp: number } {
     const rect = this.viewport().nativeElement.getBoundingClientRect();
     return this.shown.bpAt(rect.left + rect.width / 2, rect.top + rect.height / 2);
-  }
-
-  private zoomBy(direction: 1 | -1): void {
-    this.transform.set(this.shown.step(this.transform(), direction));
   }
 
   // ---- where things are drawn ----
@@ -425,7 +420,7 @@ export class MapView {
 
   /** Where the label sits until it is measured (and in a test, which has no layout). */
   protected side(at: { xBp: number; yBp: number }): string {
-    return labelSide(at.xBp, at.yBp);
+    return this.shown.sideOf(at);
   }
 
   protected groupSelected(g: LabelGroup): boolean {
@@ -486,7 +481,7 @@ export class MapView {
       return;
     }
     const from = this.override() ?? target;
-    const to = nudge(event.key, event.shiftKey, from.xBp, from.yBp);
+    const to = nudge(event.key, event.shiftKey, from.xBp, from.yBp, this.windowed()?.vision);
     if (to) {
       event.preventDefault();
       this.nudging = true;

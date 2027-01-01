@@ -15,6 +15,7 @@ export const ZOOM_STEP = 0.25;
 /** An arrow key moves the selected item 0,5 %; Shift 5 %. */
 export const NUDGE_BP = 50;
 export const NUDGE_SHIFT_BP = 500;
+const NUDGE_SQUARES = 0.25;
 
 /** What the view reads of a point (the generated `MapPoint` fits it). */
 export interface ViewPoint {
@@ -148,24 +149,28 @@ export function screenToBp(
   };
 }
 
-/** What an arrow key does to a position (0,5 %, Shift 5 %); `null` for a
- * key that is not an arrow. */
+/** What an arrow key does to a position (0,5 %, Shift 5 %; with `squares`, a quarter
+ * of a square of that grid, Shift a whole one); `null` for a key that is not an arrow. */
 export function nudge(
   key: string,
   shift: boolean,
   xBp: number,
   yBp: number,
+  squares?: { columns: number; rows: number },
 ): { xBp: number; yBp: number } | null {
   const step = shift ? NUDGE_SHIFT_BP : NUDGE_BP;
+  const part = (shift ? 1 : NUDGE_SQUARES) * BP_MAX;
+  const across = squares ? part / squares.columns : step;
+  const down = squares ? part / squares.rows : step;
   switch (key) {
     case 'ArrowLeft':
-      return { xBp: clampBp(xBp - step), yBp };
+      return { xBp: clampBp(xBp - across), yBp };
     case 'ArrowRight':
-      return { xBp: clampBp(xBp + step), yBp };
+      return { xBp: clampBp(xBp + across), yBp };
     case 'ArrowUp':
-      return { xBp, yBp: clampBp(yBp - step) };
+      return { xBp, yBp: clampBp(yBp - down) };
     case 'ArrowDown':
-      return { xBp, yBp: clampBp(yBp + step) };
+      return { xBp, yBp: clampBp(yBp + down) };
     default:
       return null;
   }

@@ -17,10 +17,12 @@ import {
   BP_MAX,
   IDENTITY,
   MAX_SCALE,
+  MIN_SCALE,
   type ViewTransform,
   clampBp,
   clampTransform,
   focusTransform,
+  labelSide,
   screenToBp,
   slideToSquare,
   stepScale,
@@ -31,6 +33,8 @@ import {
 const LARGEST_SQUARE = 88;
 /** Basis points to one percent. */
 const PERCENT = BP_MAX / 100;
+/** Float noise in a scale or an offset is no difference. */
+const NOISE = 1e-6;
 
 export interface Windowed {
   readonly known: SquareWindow;
@@ -55,6 +59,14 @@ function frameIn(known: SquareWindow, { width, height }: Size): Framed {
     width,
     height,
   };
+}
+
+/** The smallest rectangle holding both. */
+function holding(a: SquareWindow, b: SquareWindow): SquareWindow {
+  const col = Math.min(a.col, b.col);
+  const row = Math.min(a.row, b.row);
+  const cols = Math.max(a.col + a.cols, b.col + b.cols) - col;
+  return { col, row, cols, rows: Math.max(a.row + a.rows, b.row + b.rows) - row };
 }
 
 /** `t` on another frame: the same size of square, and the same square in the middle. */
@@ -91,12 +103,17 @@ function offStage(at: Bp, board: Board): Bp {
 
 /** The window's side of `MapView`: what is framed, and whether the view still follows it. */
 export class MapWindow {
+  /** The stage the view is on. */
+  private last: Framed | null = null;
   /** The person panned or zoomed: the view no longer follows what is newly seen. */
   readonly touched = signal(false);
-  /** `null` without a window. */
+  /** The stage: the window's own, and while the view is touched one that holds the last stage too. `null` without a window. */
   readonly framed = computed<Framed | null>(() => {
     const w = this.windowed();
-    return w && this.size().width > 0 ? frameIn(w.known, this.size()) : null;
+    const held = this.touched() && this.last;
+    return w && this.size().width > 0
+      ? frameIn(held ? holding(held, w.known) : w.known, this.size())
+      : null;
   });
   readonly max = computed(() => {
     const f = this.framed();
@@ -108,7 +125,8 @@ export class MapWindow {
     const f = this.framed();
     return w && f ? boardOf(f, w.vision.columns, w.vision.rows) : null;
   });
-  readonly atMax = computed(() => this.transform().scale >= this.max());
+  readonly atMin = computed(() => this.transform().scale <= MIN_SCALE + NOISE);
+  readonly atMax = computed(() => this.transform().scale >= this.max() - NOISE);
   /** Whether "Ajustar" has something to do. */
   readonly canFit = computed(() => (this.windowed() ? this.touched() : this.transform().scale > 1));
 
@@ -118,16 +136,16 @@ export class MapWindow {
     private readonly transform: WritableSignal<ViewTransform>,
     private readonly viewport: () => HTMLElement,
   ) {
-    // A window fits what was seen until the person touches the view; then every square keeps its place.
-    let last: Framed | null = null;
+    // A window fits what was seen until the person touches the view; then every square keeps its size and place.
     effect(() => {
       const frame = this.framed();
       const max = this.max();
       untracked(() => {
         if (frame) {
-          const t = this.touched() && last ? keepSquares(transform(), last, frame) : IDENTITY;
+          const held = this.touched() && this.last;
+          const t = held ? keepSquares(transform(), held, frame) : IDENTITY;
           transform.set(clampTransform(t, frame.width, frame.height, max));
-          last = frame;
+          this.last = frame;
         }
       });
     });
@@ -139,11 +157,25 @@ export class MapWindow {
     return offStage(screenToBp(clientX, clientY, rect, this.transform()), this.board());
   }
 
-  /** The view zoomed in on a spot, which is then no longer followed. */
-  focus(at: Bp, scale: number): ViewTransform {
+  /** Takes `next` as the view. Only what changes it is a touch. */
+  set(next: ViewTransform): void {
+    const t = this.transform();
+    if (Math.max(...[next.scale - t.scale, next.x - t.x, next.y - t.y].map(Math.abs)) > NOISE) {
+      this.touched.set(true);
+      this.transform.set(next);
+    }
+  }
+
+  /** The view zoomed in on a spot. */
+  focus(at: Bp, scale: number): void {
     const { width, height } = this.size();
-    this.touched.set(true);
-    return focusTransform(inStage(at, this.board()), scale, width, height, this.max());
+    this.set(focusTransform(inStage(at, this.board()), scale, width, height, this.max()));
+  }
+
+  /** The side of a label, from where it stands in the stage. */
+  sideOf(at: Bp): string {
+    const { xBp, yBp } = inStage(at, this.board());
+    return labelSide(xBp, yBp);
   }
 
   /** `t` slid to show the square holding `at`, on the squares of the stage. */
@@ -155,11 +187,11 @@ export class MapWindow {
   }
 
   /** One step of the − and + buttons, around the middle. */
-  step(t: ViewTransform, direction: 1 | -1): ViewTransform {
+  step(direction: 1 | -1): void {
     const { width, height } = this.size();
     const max = this.max();
-    this.touched.set(true);
+    const t = this.transform();
     const next = stepScale(t.scale, direction, max);
-    return zoomAround(t, next, width / 2, height / 2, width, height, max);
+    this.set(zoomAround(t, next, width / 2, height / 2, width, height, max));
   }
 }
