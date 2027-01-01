@@ -42,6 +42,7 @@ import { ExtraDice } from '../../effects/extra-dice/extra-dice';
 import { DistanceRowView } from '../distance-row/distance-row';
 import { AttackDamageStep } from './attack-damage-step';
 import { attackGivesWay } from './attack-give-way';
+import { holdsQuestionWhile } from '../settled-sheet';
 import { DuplicatesLabel } from '../duplicates/duplicates-label';
 import { DuplicateDie } from '../duplicates/duplicate-die';
 import { DuplicatesState } from '../duplicates/duplicates-state';
@@ -342,6 +343,8 @@ export class AttackSheet {
       vanish: this.vanish,
     });
     this.question.ask(this.data.held?.offer);
+    // A question asked on this sheet is on screen: no pill says that it waits.
+    holdsQuestionWhile(this.data.state, () => !!this.question.offer());
     followServer(s, this.api);
     follow.watchTarget(s, this.target, this.reading, () => this.change());
     // The master answers the question for the roller: the sheet drops it (or shows the next one), so it never offers an answer that is no longer open.
