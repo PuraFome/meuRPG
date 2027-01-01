@@ -6,7 +6,7 @@ import { beginAttackCombatRPC, combatRPC, getEncounterRPC, startEncounterRPC, ta
 import { test } from './diagnostics';
 import { endOpenSessionRPC, openSessionPage } from './live-session-support';
 import { waitForEncounterRevision } from './revision-support';
-import { authStatePath, boxOf, openActionTab } from './support';
+import { authStatePath, boxOf, openActionTab, viaTargetList } from './support';
 
 // A notice goes when the page has caught up or its turn is long past (#1918).
 
@@ -72,6 +72,52 @@ for (const [scheme, width, lines] of [['light', 390, 2], ['dark', 390, 2], ['dar
   test(`o que passou sem resposta fica num só aviso, e sai depois de um turno, no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@MR-014', '@RN-35'] }, async ({ browser }) => {
     test.setTimeout(240_000);
     await lapses(browser, scheme, width, lines);
+  });
+}
+
+/** The master passes the turn while the player's attack sheet is at the roll: the sheet goes, and the page says why. */
+async function turnTakesSheet(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const viewport = sizeOf(width);
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const table = await tableForCombat(m, p, `A vez levou a folha ${Date.now()}`, true, true);
+    campaignId = table.campaignId;
+    const enc = await beginAttackCombatRPC(m, table, { Pensantus: 20, 'Capitão Goblin': 5, 'Goblin 1': 4, 'Goblin 2': 3 });
+    await openSessionPage(p, campaignId);
+    await p.getByRole('button', { name: 'Atacar com Raio de Fogo' }).click();
+    const sheet = p.getByRole('dialog', { name: 'Atacar com Raio de Fogo' });
+    await viaTargetList(p, sheet);
+    await sheet.locator('label', { hasText: 'Goblin 1' }).click();
+    await expect(sheet.getByRole('button', { name: 'Rolar no app' })).toBeVisible();
+
+    const next = await combatRPC(m, 'EndTurn', { campaignId, encounterId: enc.id, expectedCombatantId: enc.currentCombatantId });
+    await waitForEncounterRevision(p, next);
+    await expect(sheet).toHaveCount(0);
+    const notice = p.getByTestId('reaction-closed');
+    await expect(notice).toContainText('A vez passou.');
+    await expectScreenPasses(p, `Jogador, a vez passou e a folha fechou ${where}`);
+    await notice.getByRole('button', { name: 'Entendi' }).click();
+    await expect(notice).toHaveCount(0);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const [scheme, width] of [['light', 390], ['dark', 390], ['light', 1280], ['dark', 1280]] as const) {
+  test(`a página diz que a vez passou quando a folha fecha sozinha, no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    await turnTakesSheet(browser, scheme, width);
   });
 }
 

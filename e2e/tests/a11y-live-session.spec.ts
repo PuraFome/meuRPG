@@ -2001,9 +2001,21 @@ async function scanGroupCheckScreens(browser: Browser, colorScheme: 'light' | 'd
     await expect(open).toContainText('1 de 1 responderam');
     await expectScreenPasses(m, `O teste em grupo aberto do mestre ${where}`);
     await open.getByRole('button', { name: 'Encerrar o teste' }).click();
-    await expect(sheet.getByText('O mestre encerrou o teste.')).toBeVisible();
-    await expectScreenPasses(p, `O teste em grupo, o resultado ${where}`);
-    await closeSheet(sheet);
+    await expect(sheet).toHaveCount(0);
+    await expect(open).toBeHidden();
+    await expectScreenPasses(p, `O teste em grupo, depois do fim, sem a folha ${where}`);
+
+    // A check the master ends with no answer: the sheet goes and the card says why.
+    await m.getByRole('button', { name: 'Pedir teste em grupo' }).click();
+    await ask.getByRole('button', { name: 'Pedir o teste' }).click();
+    await expect(sheet).toContainText('O mestre pede um teste de');
+    await open.getByRole('button', { name: 'Encerrar o teste' }).click();
+    await expect(sheet).toHaveCount(0);
+    const ended = p.getByText('O mestre encerrou o teste.');
+    await expect(ended).toBeVisible();
+    await expectScreenPasses(p, `O teste em grupo encerrado sem resposta, o cartão ${where}`);
+    await p.getByRole('button', { name: 'Dispensar' }).click();
+    await expect(ended).toHaveCount(0);
 
     // The combat's setup: "Quem está surpreso?", then the player's own state.
     let enc = await startEncounterRPC(m, table, [{ characterId: table.goblinId, count: 2, hidden: false }]);

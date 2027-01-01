@@ -28,12 +28,14 @@ import type { CharacterBuild } from './support';
 import { addEffectRPC } from './effects-support';
 import { endOpenSessionRPC, openSessionPage, openSheetTab, clickStartCombat, expectStartCombatOffered } from './live-session-support';
 import { expectScreenPasses } from './a11y-support';
+import { typeD20 } from './contests-support';
 import { boxOf, callRPC, layoutSize, newSignedInContext, openActionTab, openSpentGroup, pensantus, viaTargetList } from './support';
 import { placeTokenRPC } from './maps-support';
 import { setTableRulesRPC } from './table-rules-support';
 import { sq20, thirdPlayer, trapTable } from './trap-support';
 import { masterLog, openCombatPanel, openOrderRow } from './combat-layout';
 import { gargoyleTable, npcCardOf } from './master-warning-support';
+import { damageCombatantRPC } from './rests-support';
 import { waitForEncounterRevision } from './revision-support';
 
 // The combat on screen (Etapa 6, slice 6.5a, MR-013, RN-18 to RN-22): the
@@ -373,6 +375,53 @@ test('o jogador rola o ataque no app: o resultado mostra a conta e nunca a CA', 
     }
     await expect(sheet.getByText(/CA/)).toHaveCount(0);
     await sheet.getByRole('button', { name: 'Voltar à sua vez' }).click();
+  } finally {
+    await done();
+  }
+});
+
+test('a folha de ataque fecha quando o mestre passa a vez: sem rolar a página diz "A vez passou.", e com o resultado ele fica como foi dito', { tag: ['@MR-014'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const { m, p, campaignId, done } = await actingTable(browser, 'Folha na passagem da vez', playerFirst);
+  const passFromPensantus = async () => {
+    const now = await getEncounterRPC(m, campaignId);
+    const next = await combatRPC(m, 'EndTurn', { campaignId, encounterId: now.id, expectedCombatantId: now.currentCombatantId });
+    await waitForEncounterRevision(p, next);
+  };
+  try {
+    await openSessionPage(p, campaignId);
+    const attack = p.getByRole('button', { name: 'Atacar com Raio de Fogo' });
+    const sheet = p.getByRole('dialog', { name: 'Atacar com Raio de Fogo' });
+    const notice = p.getByTestId('reaction-closed');
+
+    // At the roll, nothing sent: the sheet goes with the turn and the page says why.
+    await attack.click();
+    await viaTargetList(p, sheet);
+    await sheet.locator('label', { hasText: 'Goblin 1' }).click();
+    await expect(sheet.getByRole('button', { name: 'Rolar no app' })).toBeVisible();
+    await passFromPensantus();
+    await expect(sheet).toHaveCount(0);
+    await expect(notice).toContainText('A vez passou.');
+    await notice.getByRole('button', { name: 'Entendi' }).click();
+    await expect(notice).toHaveCount(0);
+
+    // With the result shown: a natural 20 and 2 of damage, then the goblin falls to something else.
+    await passTurnsToAndWait(m, campaignId, 'Pensantus', p);
+    await attack.click();
+    await viaTargetList(p, sheet);
+    await sheet.locator('label', { hasText: 'Goblin 1' }).click();
+    await typeD20(sheet, 20);
+    await sheet.getByRole('button', { name: 'Digitar o resultado' }).click();
+    await sheet.getByLabel(/Role 2d10/).fill('2');
+    await sheet.getByRole('button', { name: 'Confirmar 2' }).click();
+    await expect(sheet.getByText('2 de fogo')).toBeVisible();
+    await waitForEncounterRevision(p, await damageCombatantRPC(m, campaignId, 'Goblin 1', 100));
+    await expect(sheet.getByText('2 de fogo')).toBeVisible();
+    await expect(sheet.getByText(/derrotado/)).toHaveCount(0);
+
+    await passFromPensantus();
+    await expect(sheet).toHaveCount(0);
+    await expect(notice).toHaveCount(0);
   } finally {
     await done();
   }
