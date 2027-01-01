@@ -38,6 +38,9 @@ var aRowOfEach = []string{
 	`INSERT INTO opportunity_offers (encounter_id, move_id, mover_id, reactor_id, attack_pending_id, state, created_at) SELECT $3, gen_random_uuid(), $2, $1, id, 'attacked', now() FROM pending_damages WHERE target_id = $1`,
 	`INSERT INTO reaction_windows (encounter_id, group_id, kind, status, reactor_id, pending_damage_id, trigger, created_at) SELECT $3, gen_random_uuid(), 'shield', 'answered', $1, id, '{"n": 7}', now() FROM pending_damages WHERE target_id = $1`,
 	`INSERT INTO reaction_holds (encounter_id, group_id, kind, actor_id, actor_user_id, actor_is_master, request, created_at) VALUES ($3, gen_random_uuid(), 'attack', $1, gen_random_uuid(), true, '\x0102', now())`,
+	// An answered window of the leaver's own held action, whose reactor stays.
+	`INSERT INTO reaction_windows (encounter_id, group_id, kind, status, reactor_id, hold_id, trigger, created_at)
+		SELECT $3, group_id, 'cutting_words', 'answered', $2, id, '{}', now() FROM reaction_holds WHERE actor_id = $1`,
 	`INSERT INTO character_effects (campaign_id, character_id, group_id, source_key, source_kind, duration_kind, condition_keys, created_at) VALUES ($5, $4, gen_random_uuid(), 'spell:bless', 'spell', 'until_dismissed', ARRAY['condition:prone'], now())`,
 	`INSERT INTO character_inspiration (character_id, campaign_id, sides, seconds_left) VALUES ($4, $5, 8, 60)`,
 	`INSERT INTO spell_casts (campaign_id, game_session_id, caster_id, spell_key, status, started_at, roll_faces) VALUES ($5, $6, $4, 'spell:bless', 'active', now(), ARRAY[1, 2])`,
@@ -83,10 +86,7 @@ func TestTheCopyOfWhoLeavesHoldsARowOfEveryTableAndGivesItBack(t *testing.T) {
 	}
 	var tables []string
 	for table, rows := range kept {
-		want := 1
-		if table == "pending_damages" {
-			want = 2
-		}
+		want := max(1, map[string]int{"pending_damages": 2, "reaction_windows": 2}[table])
 		if len(rows) != want {
 			t.Errorf("the copy holds %d rows of %s, want %d", len(rows), table, want)
 		}
