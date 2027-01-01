@@ -405,10 +405,12 @@ async function scanHiddenAreaScreens(browser: Browser, colorScheme: 'light' | 'd
     const map = sheet.getByRole('application', { name: 'Mapa: escolha o ponto da Sono' });
     await expect(map).toBeFocused();
     if (!hiddenInArea) {
-      await expect(sheet.getByRole('group', { name: 'Zoom do mapa' })).toBeVisible();
-      await sheet.getByRole('button', { name: 'Aproximar o mapa' }).click();
+      // A phone opens the picker at its closest step.
+      await expect(sheet.getByRole('button', { name: 'Aproximar o mapa' })).toHaveAttribute('aria-disabled', 'true');
       await expectScreenPasses(p, `Conjurar Sono, o mapa de 40 colunas aproximado ${where}`);
       await sheet.getByRole('button', { name: 'Afastar o mapa' }).click();
+      await expect(sheet.getByRole('button', { name: 'Aproximar o mapa' })).not.toHaveAttribute('aria-disabled', 'true');
+      await expectScreenPasses(p, `Conjurar Sono, o mapa de 40 colunas afastado um passo ${where}`);
     }
     await map.press('c');
     await sheet.getByRole('listbox', { name: 'Centrar em…' }).getByRole('option', { name: /Goblin 1/ }).click();
