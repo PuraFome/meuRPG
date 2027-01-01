@@ -408,7 +408,7 @@ test(
       // The master reads that the goblin's move waits for a player, and can go on without them.
       const card = m.getByRole('group', { name: 'Ataque de oportunidade de Pensantus' });
       await expect(card.getByText('Esperando a reação do jogador de Pensantus')).toBeVisible();
-      await expect(m.getByText('Esperando a reação do jogador de Pensantus').first()).toBeVisible();
+      await expect(m.getByText('Esperando a reação de Pensantus').first()).toBeVisible();
 
       // "Atacar com Adaga" hands over to the attack sheet with the goblin as the target.
       await prompt.getByRole('button', { name: 'Atacar com Adaga' }).click();
