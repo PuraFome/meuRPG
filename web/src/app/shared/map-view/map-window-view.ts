@@ -24,7 +24,6 @@ import {
   focusTransform,
   labelSide,
   screenToBp,
-  slideToSquare,
   stepScale,
   zoomAround,
 } from './map-geometry';
@@ -157,11 +156,12 @@ export class MapWindow {
     return offStage(screenToBp(clientX, clientY, rect, this.transform()), this.board());
   }
 
-  /** Takes `next` as the view. Only what changes it is a touch. */
+  /** Takes `next` as the view. Only what changes it is a touch, and the fitted view is untouched. */
   set(next: ViewTransform): void {
     const t = this.transform();
     if (Math.max(...[next.scale - t.scale, next.x - t.x, next.y - t.y].map(Math.abs)) > NOISE) {
-      this.touched.set(true);
+      const fitted = [next.scale - 1, next.x, next.y].every((d) => Math.abs(d) <= NOISE);
+      this.touched.set(!fitted);
       this.transform.set(next);
     }
   }
@@ -176,14 +176,6 @@ export class MapWindow {
   sideOf(at: Bp): string {
     const { xBp, yBp } = inStage(at, this.board());
     return labelSide(xBp, yBp);
-  }
-
-  /** `t` slid to show the square holding `at`, on the squares of the stage. */
-  slide(t: ViewTransform, at: Bp, grid: { columns: number; rows: number }): ViewTransform {
-    const { width, height } = this.size();
-    const f = this.framed();
-    const squares = f ? { columns: f.cols, rows: f.rows } : grid;
-    return slideToSquare(t, inStage(at, this.board()), squares, width, height, this.max());
   }
 
   /** One step of the − and + buttons, around the middle. */

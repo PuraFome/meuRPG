@@ -261,6 +261,18 @@ describe("FogMap, a player's map with fog", () => {
     expect(most.off(FIT)).toBe(true);
   });
 
+  it('is untouched again at the fitted view, and follows what is newly seen', () => {
+    const wider = { ...MIDDLE, columns: 40 };
+    const map = create(wider);
+    map.size(600, 440);
+    map.press('Ampliar');
+    map.press('Reduzir');
+    expect([map.off('Reduzir'), map.off(FIT)]).toEqual([true, true]);
+    const before = map.place();
+    map.see(seen(wider, 9));
+    expect(map.place()).not.toEqual(before);
+  });
+
   it('turns "Ampliar" and "Reduzir" off at their ends, whatever the float noise', () => {
     const map = create(CORNER, { vision: seen(CORNER, 0), tokens: [] });
     map.size(444, 440);

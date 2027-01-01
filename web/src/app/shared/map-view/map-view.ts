@@ -26,6 +26,7 @@ import {
   squareKey,
   nudge,
   resizeTransform,
+  slideToSquare,
   tokenKey,
   tokenInitial,
   visiblePoints,
@@ -368,8 +369,9 @@ export class MapView {
 
   /** Slides, at the same zoom, only when the square holding `at` is outside the window, until it is one square inside. */
   keepInView(at: { xBp: number; yBp: number }, grid: { columns: number; rows: number }): void {
-    if (this.size().width > 0 && grid.columns > 0 && grid.rows > 0) {
-      this.transform.update((t) => this.shown.slide(t, at, grid));
+    const { width, height } = this.size();
+    if (width > 0 && grid.columns > 0 && grid.rows > 0) {
+      this.transform.update((t) => slideToSquare(t, at, grid, width, height));
     }
   }
 
