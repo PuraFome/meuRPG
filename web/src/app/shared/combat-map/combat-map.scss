@@ -62,7 +62,7 @@
     position: absolute;
   }
 
-  ::ng-deep svg:not(.cm__grid) {
+  ::ng-deep svg {
     overflow: visible;
   }
 }

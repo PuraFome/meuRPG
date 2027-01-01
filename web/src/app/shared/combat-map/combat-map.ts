@@ -185,14 +185,14 @@ export class CombatMap {
   /** Whether the first load of the fog map is still going (a tile that arrives later is not a load). */
   readonly fogLoadingChange = output<boolean>();
 
-  protected readonly shownView = computed(() =>
+  readonly shownView = computed(() =>
     this.windowed() ? fightWindow(this.fog(), this.combatants(), this.isMaster()) : this.view(),
   );
   /** The squares the frame shows, and where the grid's drawing lies in a window. */
   protected readonly win = computed(() => frameOf(this.shownView(), this.columns(), this.rows()));
   protected readonly board = computed(() => boardOf(this.shownView(), this.columns(), this.rows()));
 
-  private readonly surface = viewChild.required<ElementRef<HTMLElement>>('surface');
+  private readonly surface = viewChild<ElementRef<HTMLElement>>('surface');
 
   /** The token under the pointer while it is dragged, and where. */
   protected readonly drag = signal<TokenDrop | null>(null);
@@ -211,6 +211,8 @@ export class CombatMap {
     master: () => this.isMaster(),
     combatants: () => this.combatants(),
     grid: () => ({ columns: this.columns(), rows: this.rows() }),
+    frame: () => this.win(),
+    windowFog: () => (this.shownView() ? this.fog() : null),
     layers: () => this.layers(),
     drag: () => this.drag(),
     cursor: () => this.cursor(),
@@ -219,14 +221,13 @@ export class CombatMap {
     rules: () => this.dragRules(),
     chosen: () => this.chosen()?.space ?? null,
   });
-  private readonly surfaceEl = viewChild<ElementRef<HTMLElement>>('surface');
   protected readonly layer = new PickLayer(
     () => this.pick(),
     () => this.pickNote(),
     () => this.shown(),
     () => ({ columns: this.columns(), rows: this.rows(), view: this.win() }),
     watchUnit(
-      () => this.surfaceEl()?.nativeElement,
+      () => this.surface()?.nativeElement,
       () => this.win().cols,
     ),
     (c) => this.box(c),
@@ -239,7 +240,7 @@ export class CombatMap {
     const cell = this.cellPx();
     return cell ? cell * this.win().cols : null;
   });
-  protected readonly gridPath = computed(() => gridPath(this.columns(), this.rows()));
+  protected readonly gridPath = computed(() => gridPath(this.win()));
   /** The squares the reach tints (the server's list). */
   protected readonly reachCells = computed<readonly Square[]>(() => this.reach()?.squares ?? []);
   /** The circle of the movement left, in squares (a square straight is 50 tenths of a foot). */
@@ -420,7 +421,7 @@ export class CombatMap {
   // ---- pointer ----
 
   private squareUnder(event: PointerEvent | MouseEvent): Square {
-    return squareIn(this.win(), this.surface().nativeElement, event);
+    return squareIn(this.win(), this.surface()!.nativeElement, event);
   }
 
   protected onPointerDown(event: PointerEvent): void {
@@ -432,7 +433,7 @@ export class CombatMap {
     this.picked.set(token.id);
     const grab = this.space.grabbed(token, this.squareUnder(event));
     this.dragging = { id: token.id, moved: false, pointer: event.pointerId, grab };
-    this.surface().nativeElement.setPointerCapture?.(event.pointerId);
+    this.surface()?.nativeElement.setPointerCapture?.(event.pointerId);
   }
 
   protected onPointerMove(event: PointerEvent): void {

@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { combatant, spellZone } from '../../core/combat/combat-testing';
@@ -80,22 +80,12 @@ function inFrame(el: HTMLElement, axis: 'left' | 'top', size: 'width' | 'height'
 
 describe('CombatMap in a window', () => {
   it('draws the grid lines over the whole window, whatever the size of the map', () => {
-    const drawn = MAPS.map((map) => {
-      const { el } = setup(map);
-      const svg = el.querySelector<SVGElement>('.cm__grid')!;
-      const board = el.querySelector<HTMLElement>('.cm__board')!.style;
-      return {
-        viewBox: svg.getAttribute('viewBox'),
-        d: svg.querySelector('path')!.getAttribute('d'),
-        left: Math.round(inFrame(el, 'left', 'width', svg.style.left)),
-        top: Math.round(inFrame(el, 'top', 'height', svg.style.top)),
-        width: Math.round((parseFloat(board.width) * parseFloat(svg.style.width)) / 100),
-        height: Math.round((parseFloat(board.height) * parseFloat(svg.style.height)) / 100),
-      };
-    });
-    expect(drawn[0]).toEqual(drawn[1]);
-    expect(drawn[0]).toMatchObject({ viewBox: '0 0 10 8', left: 0, top: 0, width: 100 });
-    expect(drawn[0].height).toBe(100);
+    const [small, large] = MAPS.map((map) =>
+      setup(map).el.querySelector('.cm__grid path')!.getAttribute('d'),
+    );
+    expect(small).toBe(large);
+    // From the window's first corner to its last, past the grid's sides.
+    expect(small).toMatch(/^M-1 -1V7M0 -1V7.*M-1 7H9$/);
   });
 
   for (const map of MAPS) {
@@ -138,6 +128,7 @@ describe('CombatMap in a window', () => {
 });
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CombatMap, ZoneLayer],
   template: `
     <app-combat-map
@@ -176,7 +167,7 @@ describe('the letter of a zone in a window', () => {
       fixture.detectChanges();
       const el = fixture.nativeElement as HTMLElement;
       const badge = el.querySelector<HTMLElement>('.zl__badge')!;
-      const [, x] = /, ([\d.]+)%,/.exec(badge.getAttribute('style') ?? '') ?? [];
+      const [, x] = /, (-?[\d.]+)%,/.exec(badge.style.left) ?? [];
       return Math.round(inFrame(el, 'left', 'width', x));
     });
     expect(letters[0]).toBe(letters[1]);

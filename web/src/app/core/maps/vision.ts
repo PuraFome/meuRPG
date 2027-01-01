@@ -134,6 +134,12 @@ export function shadeRuns(vision: Vision): ShadeRun[] {
   return runs;
 }
 
+/** Whether the viewer knows anything of the square: none outside the grid. */
+export function knownAt({ columns, states }: Vision, s: { col: number; row: number }): boolean {
+  const inside = s.col >= 0 && s.col < columns && s.row >= 0;
+  return inside && (states[s.row * columns + s.col] ?? Sight.Unseen) !== Sight.Unseen;
+}
+
 /** How many squares the viewer sees now (a wall next to a seen square counts:
  * it is seen). Counting, not rules: the server decided each square. */
 export function seenCount(vision: Vision): number {

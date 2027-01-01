@@ -42,13 +42,13 @@ const HALF = 0.5;
         <ng-content />
       </div>
       @if (!phone() && last() > 0) {
-        <app-area-zoom [zoom]="step()" [last]="last()" (zoomChange)="chosen.set($event)" />
+        <app-area-zoom [zoom]="step()" [last]="last()" (zoomChange)="chosen.set(steps()[$event])" />
       }
     </div>
     <div class="below">
       <div class="below__legend"><ng-content select="[legend]" /></div>
       @if (phone() && last() > 0) {
-        <app-area-zoom [below]="true" [zoom]="step()" [last]="last()" (zoomChange)="chosen.set($event)" />
+        <app-area-zoom [below]="true" [zoom]="step()" [last]="last()" (zoomChange)="chosen.set(steps()[$event])" />
       }
     </div>
   `,
@@ -112,7 +112,7 @@ export class AreaWindow {
     () => this.cols(),
   );
   /** The sides of a square, step by step: the whole map first (`null`), the closest last. */
-  private readonly steps = computed<readonly (number | null)[]>(() => {
+  protected readonly steps = computed<readonly (number | null)[]>(() => {
     if (this.off()) {
       return [null];
     }
@@ -123,11 +123,15 @@ export class AreaWindow {
   });
   /** 0 with no zoom: the map is whole and there is nothing to pan. */
   readonly last = computed(() => this.steps().length - 1);
-  /** The step the person chose; until then a phone is at the closest and a wider screen at the whole map. */
-  protected readonly chosen = signal<number | null>(null);
-  protected readonly step = computed(() =>
-    Math.min(this.last(), this.chosen() ?? (this.phone() ? this.last() : 0)),
-  );
+  /** The side chosen, kept when the steps change; until then a phone is at the closest, a wider screen at the whole map. */
+  protected readonly chosen = signal<number | null | undefined>(undefined);
+  protected readonly step = computed(() => {
+    const side = this.chosen();
+    if (side === undefined) {
+      return this.phone() ? this.last() : 0;
+    }
+    return Math.max(0, this.steps().indexOf(side));
+  });
   readonly cell = computed(() => this.steps()[this.step()] ?? null);
   /** The squares are too small to be sure of a tap. */
   readonly small = computed(
@@ -139,6 +143,18 @@ export class AreaWindow {
       if (this.cell() !== null && this.phone()) {
         untracked(() => this.show(this.focus()));
       }
+    });
+    // A window that starts sooner than before is scrolled by as much: each square stays where it was on screen.
+    let was = { col: 0, row: 0, cell: null as number | null };
+    afterRenderEffect(() => {
+      const { col, row } = this.view() ?? { col: 0, row: 0 };
+      const cell = this.cell();
+      if (cell !== null && was.cell === cell) {
+        const box = this.scroller().nativeElement;
+        box.scrollLeft += (was.col - col) * cell;
+        box.scrollTop += (was.row - row) * cell;
+      }
+      was = { col, row, cell };
     });
   }
 

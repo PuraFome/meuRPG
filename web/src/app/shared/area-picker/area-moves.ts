@@ -2,7 +2,7 @@ import type { PreviewSpellAreaResponse } from '../../../gen/meurpg/play/v1/comba
 import type { AreaPick } from '../../core/combat/area-flow';
 import { type Square, arrowStep, squareCenter } from '../../core/combat/combat-grid';
 import type { Combatant } from '../../../gen/meurpg/play/v1/combat_pb';
-import { squareIn } from '../combat-map/map-window';
+import { keptIn, squareIn } from '../combat-map/map-window';
 import { standingSquares } from '../combat-map/space-box';
 import {
   type AreaShape,
@@ -54,10 +54,7 @@ export function clampSquare(
   rows: number,
   from: Square = { col: 0, row: 0 },
 ): Square {
-  return {
-    col: Math.min(from.col + columns - 1, Math.max(from.col, s.col)),
-    row: Math.min(from.row + rows - 1, Math.max(from.row, s.row)),
-  };
+  return keptIn({ col: from.col, row: from.row, cols: columns, rows }, s);
 }
 
 /** The point the arrows move to: from the hover or the placed point, else from the caster (the corner if it is not on the map). */

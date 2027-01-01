@@ -196,7 +196,9 @@ export abstract class CombatViewStateDirective {
   protected readonly image = computed(() => {
     const e = this.encounter();
     const map = this.mapState().map();
-    return e && map && map.id === e.mapId && map.image
+    // A player's map with fog is drawn only from what they see: nothing of it until that has arrived.
+    const waits = !this.isMaster() && map?.fogEnabled && !this.fogVision();
+    return e && map && map.id === e.mapId && map.image && !waits
       ? { url: map.image.url, width: map.image.width, height: map.image.height }
       : null;
   });
