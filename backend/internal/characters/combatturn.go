@@ -184,7 +184,7 @@ func shapeBasicAttack(attack *rules.Attack, creature rules.Derived, a *character
 		attack.Magical = from.Magical
 		attack.Added, attack.BonusTrait = from.Added, from.BonusTrait
 		// The typed distance decides; a melee attack the block gives a long range is a throw.
-		attack.Melee = ft <= meleeRangeFt || from.Melee && (ft <= maxReachFt || from.LongRangeFt > 0)
+		attack.Melee = ft <= meleeRangeFt || from.Melee && (ft <= max(maxReachFt, from.ReachFt) || from.LongRangeFt > 0)
 		switch {
 		case attack.LongRangeFt > 0:
 		case !attack.Melee || ft > maxReachFt:
