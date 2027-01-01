@@ -255,7 +255,7 @@ export class GroupCheckSheet {
       return true;
     }
     const told = check.verdictKnown || !!this.own()?.passedKnown;
-    return !check.open && (this.stage() === 'roll' || told);
+    return !check.open && (!this.own()?.answered || told);
   }
 
   protected async rollWith(die: CheckDie): Promise<void> {
