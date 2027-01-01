@@ -1,4 +1,4 @@
-import { effect, inject, Injectable, signal, untracked } from '@angular/core';
+import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog } from '@angular/material/dialog';
 import type { Observable } from 'rxjs';
@@ -65,6 +65,8 @@ export class FightSheets {
   private readonly animator = inject(RollAnimator);
   private readonly open = signal<readonly Held[]>([]);
   private readonly turn = signal<SeenTurn | null>(null);
+  /** The turn the sheets are judged by: the combat may already hold the next one. */
+  readonly turnKey = computed(() => `${this.turn()?.round}:${this.turn()?.currentId}`);
   private passed: () => void = () => undefined;
   private fight = '';
 

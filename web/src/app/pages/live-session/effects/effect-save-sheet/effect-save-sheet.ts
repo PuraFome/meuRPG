@@ -116,7 +116,8 @@ export class EffectSaveSheet {
   private get resources(): ResourceClient {
     return this.lazyInjector.get(ResourceClient);
   }
-  private readonly animator = inject(FightSheets).rollDice();
+  private readonly sheets = inject(FightSheets);
+  private readonly animator = this.sheets.rollDice();
   private readonly sheet = injectSheet<EffectSaveSheetData, void>();
   protected readonly data = this.sheet.data;
   protected readonly inSheet = this.sheet.inSheet;
@@ -250,18 +251,14 @@ export class EffectSaveSheet {
   /** One key per answer (how it is rolled): the same tap again is a retry, another way is a new request. */
   private readonly keys = new ActionKey();
 
-  private readonly turnNow = computed(() => {
-    const e = this.data.state.encounter();
-    return `${e?.round}:${e?.currentCombatantId}`;
-  });
   /** The turn whose end asks this save: the answer lets it pass, so the result stays for the turn that follows. */
   private readonly turnEnding =
-    this.prompt().phase === EffectPhase.END ? untracked(this.turnNow) : null;
+    this.prompt().phase === EffectPhase.END ? untracked(this.sheets.turnKey) : null;
 
   constructor() {
     sheetStands(
       () =>
-        this.stage() === 'result' && !this.busy() && this.turnNow() !== this.turnEnding
+        this.stage() === 'result' && !this.busy() && this.sheets.turnKey() !== this.turnEnding
           ? 'result'
           : 'apart',
       () => this.close(),
