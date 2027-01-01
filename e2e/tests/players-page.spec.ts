@@ -5,7 +5,7 @@ import { adjustVitalsRPC, passTurnsToAndWait } from './combat-support';
 import { openConversaTable, say } from './conversa-support';
 import { openSessionPage, showMasterTab } from './live-session-support';
 import { damageCombatantRPC } from './rests-support';
-import { askedTable, blockOf, closeQuestion, goblinHits, heightOf, lineOf, nav, stripOf, vexTable, wizardTable } from './players-page-support';
+import { askedTable, blockOf, closeQuestion, goblinHits, heightOf, lineOf, nav, stripOf, vexTable, wizardTable, wolfTable } from './players-page-support';
 
 // The player's own page in a fight (#1920): the table's wait on the tabs away from the fight, what a hit does there and on the
 // card, and the mark of the unread lines after a reload.
@@ -151,6 +151,43 @@ for (const [level, levels] of [[9, 5], [17, 9]]) {
     }
   });
 }
+
+test('um golpe com a aba da criatura aberta é dito na linha do personagem, sem mexer na tela', { tag: ['@MR-014', '@MR-037', '@RN-02'] }, async ({ browser }) => {
+  test.setTimeout(180_000);
+  const t = await wolfTable(browser, 'Golpe na aba do lobo');
+  const p = t.p;
+  try {
+    await p.clock.install();
+    await openSessionPage(p, t.campaignId);
+    await passTurnsToAndWait(t.m, t.campaignId, 'Lobo Cinzento', p);
+    const creature = p.locator('app-creature-hero');
+    await expect(creature).toBeVisible();
+    // The wolf's turn passes, and the page rests on its tab.
+    await passTurnsToAndWait(t.m, t.campaignId, 'Goblin 1', p);
+    const line = lineOf(p);
+    await expect(line).toContainText('PV 24 de 24');
+    await expect(creature).toBeVisible();
+    // The column above (the row's place under the creature's card) and the row's own height.
+    const place = async () => {
+      const row = (await line.boundingBox())!;
+      return [Math.round(row.y - (await creature.boundingBox())!.y), Math.round(row.height)];
+    };
+    const before = await place();
+    await goblinHits(t);
+    await expect(line).toContainText('O Goblin 1 acertou você');
+    await expect(line).toContainText('PV 19 de 24');
+    expect(await place()).toEqual(before);
+    await p.clock.runFor(9_000);
+    await expect(line).not.toContainText('acertou você');
+    expect(await place()).toEqual(before);
+    await adjustVitalsRPC(t.m, t.campaignId, t.table.characterId, { hitPointsCurrent: 15 });
+    await expect(line).toContainText('O mestre ajustou os seus PV.');
+    await expect(line).toContainText('PV 15 de 24');
+    expect(await place()).toEqual(before);
+  } finally {
+    await t.done().catch(() => undefined);
+  }
+});
 
 test('um golpe lido em "Conversa" aparece na faixa', { tag: ['@MR-014', '@RN-02'] }, async ({ browser }) => {
   test.setTimeout(180_000);

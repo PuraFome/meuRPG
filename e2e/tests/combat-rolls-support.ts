@@ -1,6 +1,7 @@
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 
 import { beginAttackCombatRPC, tableForCombat, type CombatTable } from './combat-support';
+import { giveCreatureRPC } from './creatures-support';
 import { placeTokenRPC } from './maps-support';
 import { sq20, thirdPlayer, type ThirdPlayer } from './trap-support';
 import { endOpenSessionRPC } from './live-session-support';
@@ -67,6 +68,8 @@ export interface RollsTable {
 export interface RollsExtras {
   before?: (campaignId: string, master: Page) => Promise<CharacterBuild>;
   ally?: { build: CharacterBuild; col: number; row: number };
+  /** A creature the master gives the character before the fight, so it comes in with them: its SRD key and name. */
+  creature?: { key: string; name: string };
 }
 
 export async function rollsTable(
@@ -85,6 +88,9 @@ export async function rollsTable(
   await m.goto('/');
   await p.goto('/');
   const table = await tableForCombat(m, p, `${name} ${Date.now()}`, true, true, { build: who, sheet, before: extras.before });
+  if (extras.creature) {
+    await giveCreatureRPC(m, table.campaignId, table.characterId, extras.creature.key, extras.creature.name);
+  }
   const ally = extras.ally ? await thirdPlayer(browser, { m, p, table, campaignId: table.campaignId, done: async () => undefined }, extras.ally.build, {}, { colorScheme: look.colorScheme, width: look.playerWidth, deviceScaleFactor: look.deviceScaleFactor }) : undefined;
   if (ally && extras.ally) {
     const at = sq20(extras.ally.col, extras.ally.row);

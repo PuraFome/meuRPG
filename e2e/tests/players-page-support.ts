@@ -17,6 +17,9 @@ export const vexTable = (browser: Browser, name: string, look: Look = {}) => rol
 // Without Escudo: its reaction would hold the damage.
 const noShield = { ...pensantusAttacks, preparedSpellKeys: pensantusAttacks.preparedSpellKeys.filter((key) => key !== 'spell:shield') };
 
+/** Vex with a wolf of theirs in the fight, which plays after them: the page opens the wolf's tab on its turn. */
+export const wolfTable = (browser: Browser, name: string) => rollsTable(browser, name, vex, { weaponKeys: ['equipment:rapier'] }, { ...vexFaces, Vex: 15, 'Lobo Cinzento': 10 }, {}, { creature: { key: 'monster:wolf', name: 'Lobo Cinzento' } });
+
 /** A wizard with slots in Vex's place: a caster's line of numbers wraps. */
 export const wizardTable = (browser: Browser, name: string, level = 3) => rollsTable(browser, name, { ...pensantus, level }, noShield, { 'Capitão Goblin': 20, Pensantus: 10, 'Goblin 1': 5, 'Goblin 2': 4 });
 
