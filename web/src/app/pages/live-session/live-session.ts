@@ -1,3 +1,4 @@
+import { tableWaits } from '../../core/combat/waiting-question';
 import {
   Component,
   ElementRef,
@@ -234,6 +235,12 @@ export class LiveSession {
     return !!this.combat.encounter()?.combatants.some((c) => c.characterId === characterId);
   }
 
+  /** What the table waits of the player (the pill of the first tab, the strip); nothing for the master. */
+  protected readonly waits = computed(() =>
+    this.state.isMaster()
+      ? null
+      : tableWaits(this.combat.encounter(), this.combat.asked(), this.combat.questions.onScreen()),
+  );
   /** The master's phone in a combat: "Grupo" is open (the party's panel shows, the combat waits behind it). */
   protected readonly combatGroup = signal(false);
   protected readonly combatGroupEnds = effect(() => {

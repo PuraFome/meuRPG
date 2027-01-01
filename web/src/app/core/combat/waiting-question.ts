@@ -168,6 +168,9 @@ export function pageQuestion(
   return waitingQuestion(e) ?? asked ?? heldQuestion(e);
 }
 
+/** The words of what waits, on the session's tabs. */
+export const WAIT_WORDS = { turn: 'Sua vez', question: 'Espera você' } as const;
+
 /** What the table waits of the player: a question whose sheet is closed, before the turn of somebody they play. */
 export function tableWaits(
   e: Encounter | null,
