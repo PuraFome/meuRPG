@@ -1,5 +1,6 @@
 import {
   AttackOutcome,
+  CombatLogEffectChange,
   type CombatLogEntry,
   CombatLogKind,
   type UndoStep,
@@ -9,6 +10,7 @@ import { article } from '../format/article';
 import { undoLabel } from './combat-log';
 import { withCreatures } from './combat-log-initiative';
 import { inThe, the } from './combat-log-words';
+import { listNames } from './conditions';
 
 /**
  * The words of the master's question before "Desfazer": what goes back and what stays. They come from the event that
@@ -239,6 +241,21 @@ function leaveWords({ actorLabel, leftWith }: CombatLogEntry): UndoWords {
   };
 }
 
+/**
+ * The end of an effect or of an area. An area's event carries its spell's key (the entry's `key`) and names only the
+ * caster as its target; an effect's carries no key and names the creatures it was on.
+ */
+function endWords({ key, effect }: CombatLogEntry, players: ReadonlySet<string>): UndoWords {
+  if (!effect?.sourceNamePt) {
+    return LAST_ACTION;
+  }
+  const labels = key ? [] : effect.targetLabels;
+  const where = labels.map((name) => on({ name, player: players.has(name) }));
+  const named =
+    where.length > 2 ? `${where[0]}, ${where[1]} e mais ${where.length - 2}` : listNames(where);
+  return { what: `o fim de ${effect.sourceNamePt} ${named}`.trimEnd(), stays: '' };
+}
+
 /** What the line that offers the undo says of its own action, when the answer names no step. */
 function lineWords(
   entry: CombatLogEntry | null,
@@ -250,6 +267,10 @@ function lineWords(
   if (entry.kind === CombatLogKind.COMBATANT_LEFT) {
     return leaveWords(entry);
   }
+  const players = new Set([...combatants.values()].filter((w) => w.player).map((w) => w.name));
+  if (entry.effect?.change === CombatLogEffectChange.ENDED) {
+    return endWords(entry, players);
+  }
   let stays = '';
   const hit = entry.outcome === AttackOutcome.HIT || entry.outcome === AttackOutcome.CRITICAL_HIT;
   if (entry.kind === CombatLogKind.ATTACK && hit) {
@@ -260,8 +281,7 @@ function lineWords(
   ) {
     stays = 'Não fica nada desta magia.';
   }
-  const players = [...combatants.values()].filter((w) => w.player).map((w) => w.name);
-  return { what: undoLabel(entry, new Set(players)), stays };
+  return { what: undoLabel(entry, players), stays };
 }
 
 /**

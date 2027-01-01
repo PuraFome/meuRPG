@@ -3,6 +3,7 @@ import { create } from '@bufbuild/protobuf';
 import {
   AttackOutcome,
   CombatLogDamageSchema,
+  CombatLogEffectChange,
   CombatLogEffectSchema,
   CombatLogEntrySchema,
   CombatLogKind,
@@ -374,6 +375,52 @@ describe('undoWords: a removal from the fight', () => {
       what: 'a saída da Folha, com os 3 Lobos Sombrios',
       stays: allBack,
     });
+  });
+});
+
+describe('undoWords: the end of an effect or of an area', () => {
+  const ended = (sourceNamePt: string, targetLabels: string[], key = ''): Entry => ({
+    kind: CombatLogKind.EFFECT,
+    key,
+    effect: create(CombatLogEffectSchema, {
+      change: CombatLogEffectChange.ENDED,
+      sourceNamePt,
+      targetLabels,
+    }),
+  });
+  const what = (entry: Entry) => words(null, entry).what;
+
+  it('names the effect and whom it was on, with no second line', () => {
+    expect(words(null, ended('Teia', ['Goblin 1', 'Goblin 2']))).toEqual({
+      what: 'o fim de Teia no Goblin 1 e no Goblin 2',
+      stays: '',
+    });
+    expect(what(ended('Bênção', ['Toren']))).toBe('o fim de Bênção em Toren');
+  });
+
+  it('names two of more, then how many more', () => {
+    expect(what(ended('Teia', ['Goblin 1', 'Toren', 'Goblin 2']))).toBe(
+      'o fim de Teia no Goblin 1, em Toren e mais 1',
+    );
+    const five = ['Goblin 1', 'Goblin 2', 'Goblin 3', 'Goblin 4', 'Goblin 5'];
+    expect(what(ended('Teia', five))).toBe('o fim de Teia no Goblin 1, no Goblin 2 e mais 3');
+  });
+
+  it('names a target the players do not see, which the master reads', () => {
+    expect(what(ended('Teia', ['Assassino Oculto']))).toBe('o fim de Teia no Assassino Oculto');
+  });
+
+  it('names an area alone, never its caster', () => {
+    expect(words(null, ended('Névoa', ['Pensantus'], 'spell:fog-cloud'))).toEqual({
+      what: 'o fim de Névoa',
+      stays: '',
+    });
+  });
+
+  it('reads "a última ação" with no name of the source, or no effect on the entry', () => {
+    expect(what(ended('', ['Goblin 1']))).toBe('a última ação');
+    // A condition marked by hand: the entry says who, and carries no effect.
+    expect(what({ kind: CombatLogKind.EFFECT, actorLabel: 'Goblin 1' })).toBe('a última ação');
   });
 });
 
