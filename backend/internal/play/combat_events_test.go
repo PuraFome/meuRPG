@@ -118,6 +118,37 @@ func TestBuildLogMergesTheDamageIntoTheAttack(t *testing.T) {
 	}
 }
 
+// TestBuildLogShieldJoinsTheOtherHitsLines: a reaction's event is one of the events of each other hit it compared,
+// stopped or not: a read since before it brings those lines and the master's undo shows on them. A player hears of it
+// only when it is not Secret.
+func TestBuildLogShieldJoinsTheOtherHitsLines(t *testing.T) {
+	t.Parallel()
+	for _, secret := range []bool{false, true} {
+		hit := func(id string, seq int32, pending string) playdb.ListEncounterEventsRow {
+			row := eventRow(t, id, eventAttackRolled, actionEvent{Round: 1, Actor: "cap", Target: "tor", Outcome: outcomeHit, Pending: pending})
+			row.Seq = seq
+			return row
+		}
+		shield := eventRow(t, "r", eventReactionUsed, actionEvent{Round: 1, Secret: secret, Actor: "tor", Pending: "p3", Stopped: true,
+			AlsoStopped: []stoppedHit{{Pending: "p1", AC: 20}}, StillHit: []stoppedHit{{Pending: "p2", AC: 20}}})
+		shield.Seq = 4
+		events := []playdb.ListEncounterEventsRow{hit("a1", 1, "p1"), hit("a2", 2, "p2"), hit("a3", 3, "p3"), shield}
+		for _, v := range []combatViewer{{master: true}, {userID: "u"}} {
+			entries := buildLog(events)
+			stampSeqs(entries, events, v)
+			for i, e := range entries[:3] {
+				want := int64(4)
+				if secret && !v.master {
+					want = int64(i + 1)
+				}
+				if e.seq != want || !e.undoes("r") {
+					t.Errorf("secret %v, master %v, line %s: seq %d, undo %v; want %d and true", secret, v.master, e.id, e.seq, e.undoes("r"), want)
+				}
+			}
+		}
+	}
+}
+
 func TestTargetsAndReach(t *testing.T) {
 	t.Parallel()
 	at := func(id string, col, row int32, hidden, defeated bool) playdb.Combatant {
