@@ -4,7 +4,7 @@ import { expectLoaded } from './loaded';
 import { endOpenSessionRPC, openSessionPage, showMasterTab, startSessionRPC, tableWithPensantus } from './live-session-support';
 import { placeTokenRPC } from './maps-support';
 import { attackCombatSquares, beginAttackCombatRPC, combatRPC, getEncounterRPC, pensantusCasting, tableForCombat } from './combat-support';
-import { authStatePath, callRPC, newSignedInContext, openActionTab, openCombatLog, openSpentGroup, viaTargetList } from './support';
+import { authStatePath, boxOf, callRPC, newSignedInContext, openActionTab, openCombatLog, openSpentGroup, viaTargetList } from './support';
 import { FAVOR_WIDTHS, favorBox, favorCheck, favorShotScale, favorViewport, holdersRPC, setConditionsRPC, shootFavor, tickFavor, grantFavorRPC } from './favor-support';
 import { sq20, thirdPlayer, type TrapTable } from './trap-support';
 import { brisa } from './combat-support';
@@ -277,7 +277,10 @@ async function expectTabWords(page: Page): Promise<void> {
     for (const tab of await tabs.all()) {
       const word = tab.locator('.tl__label');
       await expect(word, `a tab shows its word at ${width}px`).toBeVisible();
-      await expect.poll(() => word.evaluate((el) => el.scrollWidth - el.clientWidth), `the word is whole at ${width}px`).toBeLessThanOrEqual(0);
+      await expect.poll(async () => (await boxOf(tab)).height, `a tab is a 48px target at ${width}px`).toBeGreaterThanOrEqual(48);
+      const [outer, inner] = [await boxOf(tab), await boxOf(word)];
+      expect(inner.x, `the word starts inside its tab at ${width}px`).toBeGreaterThanOrEqual(outer.x);
+      expect(inner.x + inner.width, `the word ends inside its tab at ${width}px`).toBeLessThanOrEqual(outer.x + outer.width);
     }
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `no sideways scroll at ${width}px`)

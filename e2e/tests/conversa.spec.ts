@@ -1,8 +1,12 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from './diagnostics';
 
+import { combatRPC, passTurnsTo, startEncounterRPC, tableForCombat } from './combat-support';
+
 import { TOREN_ACCOUNT, chooseReaders, feedOf, lineOf, messageBoxOf, onlyMaster, openConversaTable, say } from './conversa-support';
+import { endOpenSessionRPC, openSessionPage } from './live-session-support';
 import { pickRadio } from './move-support';
+import { newSignedInContext } from './support';
 
 // The scene's conversation (MR-051, RN-36): who reads a line. Each test makes its own campaign with
 // the master, Pensantus and Toren on the session page at a desktop width, where the "Conversa" panel
@@ -171,21 +175,35 @@ const chatSizes = [
   { width: 390, height: 844 },
 ];
 
-/** Opens the chat if the screen is a phone's, and asserts that the box to write in is whole inside the window, the page not scrolled. */
-async function expectBoxInWindow(page: Page, width: number, lastLine: string): Promise<void> {
-  if (width < 768) {
-    await page.getByRole('button', { name: /^Conversa( \d+, \d+ mensage(?:m|ns) novas?)?$/ }).click();
-  }
-  await expect(lineOf(page, lastLine)).toBeAttached();
+/** Asserts that the box to write in and "Enviar" are whole inside the window, the page not scrolled. */
+async function expectComposerInWindow(page: Page): Promise<void> {
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(messageBoxOf(page)).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Enviar', exact: true })).toBeInViewport({ ratio: 1 });
 }
 
-test('a caixa de escrever fica dentro da janela quando a conversa é longa', { tag: ['@MR-051'] }, async ({ browser }) => {
+/** The air between the bottom of the line and the top of the composer under it. */
+async function gapUnder(page: Page, text: string, composer: string): Promise<number> {
+  const line = (await lineOf(page, text).boundingBox())!;
+  const box = (await page.locator(composer).boundingBox())!;
+  return box.y - (line.y + line.height);
+}
+
+test('a caixa de escrever fica dentro da janela, logo abaixo da conversa curta ou longa', { tag: ['@MR-051'] }, async ({ browser }) => {
   test.setTimeout(180_000);
   const table = await openConversaTable(browser, `Conversa longa ${Date.now()}`);
   const { master, pensantus } = table;
   try {
+    const first = 'A porta range.';
+    await say(master, first);
+    await expect(lineOf(pensantus, first)).toBeVisible();
+    for (const [page, composer] of [
+      [master, 'app-master-composer'],
+      [pensantus, 'app-player-composer'],
+    ] as const) {
+      await expect.poll(() => gapUnder(page, first, composer), 'the box sits right under a short conversation').toBeLessThan(40);
+    }
+
     let lastLine = '';
     for (let i = 1; i <= 16; i++) {
       lastLine = `Linha ${i}: o corredor segue frio e as tochas tremem sobre as pedras molhadas do chão`;
@@ -197,15 +215,66 @@ test('a caixa de escrever fica dentro da janela quando a conversa é longa', { t
       for (const size of chatSizes) {
         await page.setViewportSize(size);
         await page.reload();
-        await expectBoxInWindow(page, size.width, lastLine);
+        if (size.width < 768) {
+          await page.getByRole('button', { name: /^Conversa( \d+, \d+ mensage(?:m|ns) novas?)?$/ }).click();
+        }
+        await expect(lineOf(page, lastLine)).toBeAttached();
+        await expectComposerInWindow(page);
         const feed = feedOf(page);
         // The feed is what scrolls; at its top the box is still there.
         await expect.poll(() => feed.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
         await feed.evaluate((el) => el.scrollTo(0, 0));
-        await expect(messageBoxOf(page)).toBeInViewport({ ratio: 1 });
+        await expectComposerInWindow(page);
       }
     }
   } finally {
     await table.close();
+  }
+});
+
+test('no combate a caixa de escrever e "Enviar" ficam dentro da janela, para o mestre e o jogador', { tag: ['@MR-051'] }, async ({ browser }) => {
+  test.setTimeout(180_000);
+  const viewport = { width: 1600, height: 900 };
+  const masterContext = await newSignedInContext(browser, 'Mestre Teste', { viewport });
+  const playerContext = await newSignedInContext(browser, 'Jogador Teste', { viewport });
+  const master = await masterContext.newPage();
+  const player = await playerContext.newPage();
+  let campaignId = '';
+  try {
+    await Promise.all([master.goto('/'), player.goto('/')]);
+    const table = await tableForCombat(master, player, `Conversa combate ${Date.now()}`);
+    campaignId = table.campaignId;
+    let encounter = await startEncounterRPC(master, table, [{ characterId: table.captainId, count: 1 }]);
+
+    // While the initiative is rolled no rail draws the master's conversation: from 1600px it is a column.
+    await openSessionPage(master, campaignId);
+    await expect(messageBoxOf(master)).toBeVisible({ timeout: 30_000 });
+    await expectComposerInWindow(master);
+
+    // The Capitão acts first, so the player is off turn, with no turn bar sticking above the rail.
+    for (const c of encounter.combatants) {
+      const d20Face = c.label === 'Capitão Goblin' ? 20 : 2;
+      encounter = await combatRPC(master, 'SubmitInitiative', { campaignId, encounterId: encounter.id, combatantId: c.id, d20Face });
+    }
+    await combatRPC(master, 'BeginCombat', { campaignId, encounterId: encounter.id });
+
+    const openChat = async (page: Page) => {
+      await page.setViewportSize({ width: 1280, height: 657 });
+      await openSessionPage(page, campaignId);
+      await page.getByRole('tab', { name: /^Conversa/ }).click();
+      await expect(messageBoxOf(page)).toBeVisible({ timeout: 30_000 });
+      await expectComposerInWindow(page);
+    };
+    await openChat(master);
+    await openChat(player);
+    // On the player's turn the turn bar sticks above the rail.
+    await passTurnsTo(master, campaignId, 'Pensantus');
+    await openChat(player);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(master, campaignId);
+    }
+    await playerContext.close();
+    await masterContext.close();
   }
 });
