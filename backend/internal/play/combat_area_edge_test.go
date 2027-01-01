@@ -128,7 +128,13 @@ func TestAPointPastTheEdgeReadsAsAnySquareNotSeen(t *testing.T) {
 		}
 	}
 
-	// Past the north edge: with column 4 opened up to the edge, no wall stands between the caster and the point.
+	wantSameAnswersPastTheNorthEdge(t, small, large)
+}
+
+// wantSameAnswersPastTheNorthEdge opens column 4 up to the north edge of both maps, so no wall stands between the caster
+// and a point past it, and fails unless both answer alike.
+func wantSameAnswersPastTheNorthEdge(t *testing.T, small, large *fogCave) {
+	t.Helper()
 	var column []*mapsv1.MapSquare
 	for row := range int32(6) {
 		column = append(column, &mapsv1.MapSquare{Col: 4, Row: row})
@@ -157,17 +163,13 @@ func TestACastPastTheEdgeLandsOnTheLastSquare(t *testing.T) {
 		if err != nil {
 			t.Fatalf("PreviewSpellArea() error = %v", err)
 		}
-		if got := preview.GetOrigin(); got.GetCol() != -2 || got.GetRow() != 7 {
-			t.Errorf("larger %v: the preview puts the area at %v, want the point as picked", larger, got)
-		}
+		wantAsPicked(t, "the preview", preview.GetOrigin(), -2, 7)
 		key := newKey()
 		for _, call := range []string{"the cast", "the retry"} {
 			res := f.mustCastArea(t, f.ana, "Pensantus", flamingSphereKey, slotOfLevel(2), at(-2, 7), nil,
 				func(r *playv1.CastSpellRequest) { r.IdempotencyKey = key })
 			want := &playv1.SpellArea{Origin: preview.GetOrigin(), Squares: preview.GetSquares()}
-			if got := res.GetArea().GetOrigin(); got.GetCol() != -2 || got.GetRow() != 7 {
-				t.Errorf("larger %v: %s puts the area at %v, want the point as picked", larger, call, got)
-			}
+			wantAsPicked(t, call, res.GetArea().GetOrigin(), -2, 7)
 			if !proto.Equal(res.GetArea(), want) {
 				t.Errorf("larger %v: %s answers the area %v, the preview %v", larger, call, res.GetArea(), want)
 			}
@@ -204,6 +206,24 @@ func TestAWallNotSeenBeforeTheEdgeStopsThePointFirst(t *testing.T) {
 		if hit["Goblin 1"] == nil || hit["Goblin 2"] != nil {
 			t.Errorf("larger %v: the Fireball hit %v, want it on the near side of the wall: Goblin 1 and not Goblin 2", larger, hit)
 		}
+	}
+}
+
+// wantMissingFt fails unless each refusal says the point is out of range by the feet.
+func wantMissingFt(t *testing.T, call string, feet int32, errs ...error) {
+	t.Helper()
+	for _, err := range errs {
+		if got := wantBlockedBy(t, call, err, outOfReach); got.GetMissingFt() != feet {
+			t.Errorf("%s: missing_ft = %d, want %d", call, got.GetMissingFt(), feet)
+		}
+	}
+}
+
+// wantAsPicked fails unless the origin is the square picked.
+func wantAsPicked(t *testing.T, call string, got *playv1.SpellOrigin, col, row int32) {
+	t.Helper()
+	if got.GetCol() != col || got.GetRow() != row {
+		t.Errorf("%s puts the area at %v, want the point as picked", call, got)
 	}
 }
 
@@ -252,11 +272,7 @@ func TestAPointPastTheEdgeIsRefusedAsAnySquareNotSeen(t *testing.T) {
 		// Out of range: 22 squares where the sphere reaches 12.
 		a, b := call(small, small.ana, 26, 7), call(large, large.ana, 26, 7)
 		wantSameRefusal(t, name+" out of range", a, b, connect.CodeFailedPrecondition)
-		for _, err := range []error{a, b} {
-			if got := wantBlockedBy(t, name+" out of range", err, outOfReach); got.GetMissingFt() != 50 {
-				t.Errorf("%s: missing_ft = %d, want 50", name, got.GetMissingFt())
-			}
-		}
+		wantMissingFt(t, name+" out of range", 50, a, b)
 		for _, far := range [][2]int32{{1001, 7}, {4, -1001}} {
 			wantSameRefusal(t, name+" farther than any map", call(small, small.ana, far[0], far[1]), call(large, large.ana, far[0], far[1]), connect.CodeInvalidArgument)
 		}
@@ -281,10 +297,9 @@ func beamOnMapOfSize(t *testing.T, larger bool) (*fogCave, string) {
 	return f, zone
 }
 
-func TestTheMoveOfAKeptAreaPastTheEdge(t *testing.T) {
-	t.Parallel()
-	small, beamSmall := beamOnMapOfSize(t, false)
-	large, beamLarge := beamOnMapOfSize(t, true)
+// wantSameMovePreviews fails unless both maps preview the beam's move past the edge, or near it, at the point picked.
+func wantSameMovePreviews(t *testing.T, small, large *fogCave, beamSmall, beamLarge string) {
+	t.Helper()
 	for _, to := range [][2]int32{{-2, 7}, {26, 7}, {23, 7}} {
 		a, errSmall := small.previewMove(t, small.caio, beamSmall, to[0], to[1], false)
 		b, errLarge := large.previewMove(t, large.caio, beamLarge, to[0], to[1], false)
@@ -296,6 +311,13 @@ func TestTheMoveOfAKeptAreaPastTheEdge(t *testing.T) {
 			t.Errorf("preview of the move to %v = %v on the small map, %v on the large, want the point as picked", to, a, b)
 		}
 	}
+}
+
+func TestTheMoveOfAKeptAreaPastTheEdge(t *testing.T) {
+	t.Parallel()
+	small, beamSmall := beamOnMapOfSize(t, false)
+	large, beamLarge := beamOnMapOfSize(t, true)
+	wantSameMovePreviews(t, small, large, beamSmall, beamLarge)
 	for name, to := range map[string]struct {
 		col, row int32
 		code     connect.Code
@@ -303,13 +325,8 @@ func TestTheMoveOfAKeptAreaPastTheEdge(t *testing.T) {
 		_, errSmall := small.moveBeam(t, small.caio, beamSmall, to.col, to.row)
 		_, errLarge := large.moveBeam(t, large.caio, beamLarge, to.col, to.row)
 		wantSameRefusal(t, name, errSmall, errLarge, to.code)
-		if to.code != connect.CodeFailedPrecondition {
-			continue
-		}
-		for _, err := range []error{errSmall, errLarge} {
-			if got := wantBlockedBy(t, name, err, outOfReach); got.GetMissingFt() != 20 {
-				t.Errorf("%s: missing_ft = %d, want 20", name, got.GetMissingFt())
-			}
+		if to.code == connect.CodeFailedPrecondition {
+			wantMissingFt(t, name, 20, errSmall, errLarge)
 		}
 	}
 	_, err := small.moveBeam(t, small.master, beamSmall, -2, 7, byCaster())
