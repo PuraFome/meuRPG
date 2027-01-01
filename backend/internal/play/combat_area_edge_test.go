@@ -326,3 +326,31 @@ func TestTheMoveOfASpherePastTheEdge(t *testing.T) {
 		t.Errorf("previews = %v and %v, want both at the point as picked", previews[0], previews[1])
 	}
 }
+
+// The cast asked again with the same key after the combat ended carries no drawing for a player: nothing then says what
+// they know of the map.
+func TestACastRepeatedAfterTheCombatEndedHasNoDrawing(t *testing.T) {
+	t.Parallel()
+	f := edgeFight(t, false)
+	f.paintWall(t, 19, 7)
+	e := f.get(t, f.master)
+	req := &playv1.CastSpellRequest{
+		CampaignId: f.campaignID, EncounterId: e.GetId(), CasterId: f.id(t, "Pensantus"), SpellKey: fireball, Slot: slotOfLevel(3),
+		Area: &playv1.CastSpellRequest_Origin{Origin: at(26, 7)}, IdempotencyKey: newKey(),
+	}
+	first, err := f.ana.combat.CastSpell(t.Context(), connect.NewRequest(req))
+	if err != nil {
+		t.Fatalf("CastSpell() error = %v", err)
+	}
+	if got := first.Msg.GetArea().GetOrigin(); got.GetCol() != 26 || got.GetRow() != 7 {
+		t.Fatalf("the cast puts the area at %v, want the point as picked", got)
+	}
+	f.endCombat(t, e)
+	again, err := f.ana.combat.CastSpell(t.Context(), connect.NewRequest(req))
+	if err != nil {
+		t.Fatalf("CastSpell() again error = %v", err)
+	}
+	if again.Msg.GetCast() == nil || again.Msg.GetArea() != nil {
+		t.Errorf("the repeated cast = %v with the area %v, want the cast and no drawing", again.Msg.GetCast(), again.Msg.GetArea())
+	}
+}
