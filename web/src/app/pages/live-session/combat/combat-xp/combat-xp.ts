@@ -188,7 +188,11 @@ export class CombatXp {
     if (this.award()) {
       return 'given';
     }
-    return this.postponed() || this.reminder() ? 'later' : 'open';
+    if (!this.postponed() && !this.reminder()) {
+      return 'open';
+    }
+    // With no XP to give there is nothing to come back to.
+    return this.total() > 0 ? 'later' : 'none';
   });
   /** What is drawn: a reminder has nothing but the quiet line. */
   protected readonly drawn = computed<CombatXpState>(() =>
