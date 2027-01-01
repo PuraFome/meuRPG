@@ -40,9 +40,13 @@ export class LiveSessionEvents {
     private readonly loader: LiveSessionLoader,
   ) {}
 
-  /** Clears the timer of the "chamando você" line. */
+  /** Reads of the combat that a hint asked for and that have not answered. */
+  private hintReads = 0;
+
+  /** Clears the timers: the "chamando você" line and the read after a walk. */
   dispose(): void {
     clearTimeout(this.callingTimer);
+    clearTimeout(this.walkTimer);
     this.parts.conversation.dispose();
   }
 
@@ -210,7 +214,7 @@ export class LiveSessionEvents {
           change.revision === 0 ||
           change.revision > current.revision
         ) {
-          void loader.loadCombat(generation);
+          this.readForHint(generation);
         }
         // A trap that fired in the combat leaves damage that waits for the master. Without a map none fires in it, but a
         // change of the combat (a rage that starts or ends) moves what a damage that waits lands.
@@ -374,11 +378,19 @@ export class LiveSessionEvents {
     state.shownImage.set(image);
   }
 
-  /** One read of the combat for the squares of one walk: a move says only the square, not the movement it spent. */
+  /** The read an `encounter_changed` asks for. It stands for the read of a walk that waits. */
+  private readForHint(generation: number): void {
+    clearTimeout(this.walkTimer);
+    this.hintReads++;
+    void Promise.resolve(this.loader.loadCombat(generation)).finally(() => this.hintReads--);
+  }
+
+  /** One read of the combat for the squares of one walk: a move says only the square, not the movement it spent.
+   * None while a hint's read is out: a square applied meanwhile makes that read start again. */
   private readAfterWalk(generation: number): void {
-    this.walkTimer ??= setTimeout(() => {
-      this.walkTimer = undefined;
-      void this.loader.loadCombat(generation);
-    }, WALK_DEBOUNCE_MS);
+    clearTimeout(this.walkTimer);
+    if (this.hintReads === 0) {
+      this.walkTimer = setTimeout(() => void this.loader.loadCombat(generation), WALK_DEBOUNCE_MS);
+    }
   }
 }
