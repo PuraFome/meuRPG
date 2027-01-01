@@ -97,4 +97,38 @@ describe('OwnNumbers', () => {
     expect(text).not.toContain('19 de 28');
     expect(text).toContain('CA 13');
   });
+
+  // #1920: the player's card. The master's card uses the same line and takes nothing of it.
+  it("is no live region on the master's card, and has neither a hit nor the block", () => {
+    const { el } = render({ armorClass: 12 });
+    expect(el.getAttribute('role')).toBeNull();
+    expect(el.getAttribute('aria-atomic')).toBeNull();
+    expect(el.className).not.toMatch(/block|hurt|player/);
+    expect(el.querySelector('.num--hit')).toBeNull();
+  });
+
+  it("reads what changed on the player's card", () => {
+    const { el } = render({ player: true });
+    expect(el.getAttribute('role')).toBe('status');
+    expect(el.getAttribute('aria-atomic')).toBe('false');
+  });
+
+  const full = 'O Lobo Sombrio acertou você: 7 de dano cortante.';
+  const short = '7 de dano do Lobo Sombrio';
+
+  it('shows the short form on the line, and gives a screen reader the whole sentence, once', () => {
+    const { el } = render({ player: true, armorClass: 12, hit: full, hitShort: short });
+    const seen = el.querySelector('.num--hit [aria-hidden=true]');
+    expect(seen?.textContent?.trim()).toBe(short);
+    expect(el.querySelector('.num--hit .mr-visually-hidden')?.textContent?.trim()).toBe(full);
+    expect(el.textContent).not.toContain('CA 12');
+    expect(el.classList).toContain('hurt');
+  });
+
+  it('shows the whole sentence in the block', () => {
+    const { el, text } = render({ player: true, block: true, hit: full, hitShort: short });
+    expect(text).toContain(full);
+    expect(text).not.toContain(short);
+    expect(el.querySelector('.num--hit [aria-hidden=true]')).toBeNull();
+  });
 });

@@ -1,4 +1,4 @@
-import { ownHitOf, ownHitSentence, temporaryTakenWords } from './own-hit';
+import { ownHitOf, ownHitSentence, temporaryTakenWords, hitShort } from './own-hit';
 
 describe('ownHitOf', () => {
   it("says the attack's damage, with who did it", () => {
@@ -83,5 +83,29 @@ describe('ownHitSentence', () => {
   it('writes nothing of the temporary hit points when they took none', () => {
     expect(temporaryTakenWords(5, 0)).toBe('');
     expect(temporaryTakenWords(0, 0)).toBe('');
+  });
+});
+
+describe('hitShort: the line of the own turn', () => {
+  const blow = {
+    id: '1',
+    actorLabel: 'Lobo Sombrio',
+    amount: 7,
+    damageTypePt: 'Cortante',
+    noAttackRoll: false,
+    temporaryTaken: 0,
+  };
+
+  it.each([
+    ['7 de dano do Lobo Sombrio', {}],
+    ['7 de dano da Armadura animada', { actorLabel: 'Armadura animada' }],
+    ['7 de dano de alguém', { actorLabel: '' }],
+    ['14 de dano de fogo', { actorLabel: '', amount: 14, damageTypePt: 'Fogo', noAttackRoll: true }],
+  ])('%s', (words, over) => {
+    expect(hitShort(ownHitOf({ ...blow, ...over }))).toBe(words);
+  });
+
+  it("keeps the correction's sentence as it is", () => {
+    expect(hitShort('correction')).toBe('O mestre ajustou os seus PV.');
   });
 });
