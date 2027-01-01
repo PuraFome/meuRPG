@@ -71,6 +71,8 @@ export class DamageBreakdown {
   readonly error = input('');
   /** The keys of the sources the master told the app to leave out. */
   readonly ignored = model<readonly string[]>([]);
+  /** Whose damage this is, where several ticks are on the page: each one's accessible name says it. */
+  readonly who = input('');
 
   readonly remove = output<{ partKey: string; reason: string }>();
   /** The master went back from the panel: what the server refused is old news. */

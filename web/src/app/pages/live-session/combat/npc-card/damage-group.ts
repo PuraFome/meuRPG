@@ -33,6 +33,7 @@ import {
 import { stepLine } from '../../../../core/combat/roll-mode';
 import type { SecondChoice } from '../../../../core/combat/second-creature';
 import { InstantDeathNotice } from '../../../../shared/instant-death-mark/instant-death-mark';
+import { DamageBreakdown } from '../damage-parts/damage-breakdown';
 import { FlatDamage } from '../attack-figure/flat-damage';
 import { DamageRoll, type DamageRollForm } from './damage-roll';
 
@@ -43,6 +44,7 @@ export interface MemberCard extends DamageRollForm {
   readonly held: string;
   readonly applyHeld: string;
   readonly line: string;
+  readonly targetDown: boolean;
   readonly dice: string;
   readonly fixed: boolean;
 }
@@ -51,6 +53,8 @@ export interface MemberView {
   readonly p: PendingDamage;
   readonly done?: Done;
   readonly v: MemberCard;
+  /** The sources the master ignores in this damage. */
+  readonly ignored: readonly string[];
 }
 
 /** The member the one roll is made with: one still waiting, and a whole damage before a half (it says the roll's total). */
@@ -65,6 +69,7 @@ export function leadOf<T extends Pick<MemberView, 'p' | 'done'>>(members: readon
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-damage-group',
   imports: [
+    DamageBreakdown,
     DamageRoll,
     FlatDamage,
     InstantDeathNotice,
@@ -100,6 +105,7 @@ export class DamageGroup {
   readonly applyAll = output<void>();
   readonly applyOne = output<{ p: PendingDamage; amount?: number }>();
   readonly skip = output<PendingDamage>();
+  readonly ignore = output<{ id: string; keys: readonly string[] }>();
   readonly askAll = output<void>();
   readonly discardAll = output<void>();
   readonly back = output<void>();

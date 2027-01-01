@@ -195,7 +195,9 @@ export class PendingDamages {
   });
   protected readonly items = computed(() =>
     this.cards().map((raw) => {
-      const members = raw.members.filter((m) => !m.away).map((m) => ({ ...m, v: this.card(m.p) }));
+      const members = raw.members
+        .filter((m) => !m.away)
+        .map((m) => ({ ...m, v: this.card(m.p), ignored: this.ignored()[m.p.id] ?? [] }));
       return { raw, key: raw.key, group: raw.group, members, lead: leadOf(members) };
     }),
   );

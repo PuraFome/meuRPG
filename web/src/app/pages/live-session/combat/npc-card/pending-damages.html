@@ -17,6 +17,7 @@
       (applyAll)="calls.applyMembers(card.raw)"
       (applyOne)="calls.applyMembers(card.raw, $event)"
       (skip)="calls.discardMembers(card.raw, $event)"
+      (ignore)="setIgnored($event.id, $event.keys)"
       (askAll)="discarding.set(card.key)"
       (discardAll)="calls.discardMembers(card.raw)"
       (back)="discarding.set(null)"

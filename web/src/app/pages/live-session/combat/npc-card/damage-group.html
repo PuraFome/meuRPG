@@ -32,12 +32,16 @@
         <li>
           <span class="who__t">
             <span class="who__n">{{ r.v.target }} <small>· {{ r.share }}</small></span>
-            @for (s of r.steps; track $index) {
-              <span class="who__s who__s--strong">{{ s }}</span>
+            @if (r.done === undefined) {
+              <app-damage-breakdown [master]="true" [rolls]="[]" [steps]="r.p.steps" [busy]="busy()" [who]="r.v.target" [ignored]="r.ignored" (ignoredChange)="ignore.emit({ id: r.id, keys: $event })" />
+            } @else {
+              @for (s of r.steps; track $index) {
+                <span class="who__s who__s--strong">{{ s }}</span>
+              }
             }
             <span class="who__s">{{ r.hp }}</span>
             @if (r.done === undefined) {
-              <app-instant-death-mark [death]="r.p.instantDeath" [amount]="other() === r.id ? otherValue() : r.v.total" [rolled]="r.v.total" [name]="r.v.target" />
+              <app-instant-death-mark [death]="r.p.instantDeath" [amount]="other() === r.id ? otherValue() : r.v.total" [rolled]="r.v.total" [name]="r.v.target" [down]="r.v.targetDown" />
             }
           </span>
           @if (r.done === undefined) {
