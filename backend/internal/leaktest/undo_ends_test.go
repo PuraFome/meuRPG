@@ -92,7 +92,9 @@ func TestTheEndOfAHiddenEffectAndItsUndoReadLikeNothingToThePlayers(t *testing.T
 	const key = "spell:longstrider"
 	rounds, held := playv1.EffectDurationKind_EFFECT_DURATION_KIND_ROUNDS, playv1.EffectDurationKind_EFFECT_DURATION_KIND_CONCENTRATION
 	fixed, hidden := effOptions{fixedOrder: true}, effOptions{fixedOrder: true, hideB: true}
+	open := effOptions{fixedOrder: true, noFog: true}
 	onA := func(z *effTable) string { return z.addHidden(key, "A", "", rounds) }
+	heldA := func(z *effTable) string { return z.addHidden("spell:hold-person", "A", "", rounds) } // its condition is the master's to read
 	ofB := func(z *effTable) string { return z.addHidden("spell:bless", "B", "B", held) }
 	// A condition marked by hand on a creature no player sees, on a map with no fog.
 	unseen := effOptions{fixedOrder: true, hideB: true, noFog: true}
@@ -106,6 +108,7 @@ func TestTheEndOfAHiddenEffectAndItsUndoReadLikeNothingToThePlayers(t *testing.T
 	for name, row := range map[string]hiddenEnd{
 		"Encerrar, a condition marked by hand":    {unseen, marked, pressEndOfEffect(playv1.EffectEndScope_EFFECT_END_SCOPE_THIS)},
 		"Encerrar, a hidden effect":               {fixed, onA, pressEndOfEffect(playv1.EffectEndScope_EFFECT_END_SCOPE_THIS)},
+		"Encerrar, a hidden effect's condition":   {open, heldA, pressEndOfEffect(playv1.EffectEndScope_EFFECT_END_SCOPE_THIS)},
 		"Encerrar, a hidden caster's":             {hidden, ofB, pressEndOfEffect(playv1.EffectEndScope_EFFECT_END_SCOPE_THIS)},
 		"Encerrar a hidden caster's whole effect": {hidden, ofB, pressEndOfEffect(playv1.EffectEndScope_EFFECT_END_SCOPE_CONCENTRATION_GROUP)},
 		"Tirar de um alvo, a hidden effect": {fixed, onA, func(z *effTable, id string) {
@@ -132,52 +135,6 @@ func toldMore(t *testing.T, when, told, quiet string) {
 	t.Helper()
 	if withoutRoster(told) != withoutRoster(quiet) || len(strings.Fields(told)) <= len(strings.Fields(quiet)) {
 		t.Errorf("%s: a player heard %q, want %q and that the combat changed", when, told, quiet)
-	}
-}
-
-// wantConditionRead requires that each player reads the condition on the creature, or does not, and the log it read.
-func (z *effTable) wantConditionRead(t *testing.T, sym, key string, has bool, logs map[*person]string) {
-	t.Helper()
-	for p, log := range logs {
-		cs := z.encounterOf(p).GetCombatants()
-		i := slices.IndexFunc(cs, func(c *playv1.Combatant) bool { return c.GetId() == z.ids[sym] })
-		if i < 0 || slices.Contains(cs[i].GetConditions(), key) != has {
-			t.Errorf("%s reads %s on %s: want %v", p.name, key, sym, has)
-		}
-		if got := plain(t, z.log(p)); got != log {
-			t.Errorf("%s reads the log %s, want %s", p.name, got, log)
-		}
-	}
-}
-
-// A hidden effect gives a creature a condition that the players read: the end and its undo each change what they read,
-// so each tells them that the combat changed. The log tells them nothing of it.
-func TestTheEndOfAHiddenEffectsConditionAndItsUndoAreToldToWhoReadsIt(t *testing.T) {
-	t.Parallel()
-	const key = "condition:paralyzed"
-	row := hiddenEnd{
-		effOptions{fixedOrder: true, noFog: true},
-		func(z *effTable) string {
-			return z.addHidden("spell:hold-person", "A", "", playv1.EffectDurationKind_EFFECT_DURATION_KIND_ROUNDS)
-		},
-		pressEndOfEffect(playv1.EffectEndScope_EFFECT_END_SCOPE_THIS),
-	}
-	run := func(undoes bool) removalReads {
-		return hiddenEndReads(t, row, func(z *effTable, id string) {
-			logs := map[*person]string{z.ana: plain(t, z.log(z.ana)), z.caio: plain(t, z.log(z.caio))}
-			z.wantConditionRead(t, "A", key, true, logs)
-			row.press(z, id)
-			z.wantConditionRead(t, "A", key, false, logs)
-			if undoes {
-				z.undoLast()
-				z.wantConditionRead(t, "A", key, true, logs)
-			}
-		})
-	}
-	quiet, pressed, undone := hiddenEndReads(t, row, nil), run(false), run(true)
-	for i, want := range quiet.heard {
-		toldMore(t, "the press", pressed.heard[i], want)
-		toldMore(t, "the undo", undone.heard[i], pressed.heard[i])
 	}
 }
 
