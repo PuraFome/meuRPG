@@ -34,6 +34,14 @@ Other panels use a `line` border. A "burgundy border" is never used for anything
   The open section is a 48 px pill (`--mr-accent-soft`, the ink at 12:1 on it); in the dark theme it has a 2 px `--mr-accent` ring too, since the soft maroon alone is 1.1:1 against the bar.
   While the nav is pinned the page's footer links are not drawn (`body.mr-live-phone`), so nothing sits under it.
   For the master it is "Cena | Grupo | Conversa" ("Combate | Grupo | Conversa" in a combat, where "Grupo" opens the party's panel and the combat waits behind it): "Cena" and "Grupo" choose a tab of the board, "Grupo" carries the amber count of casts waiting.
+- **What waits for the player** (`tableWaits`, `core/combat/waiting-question.ts`): a question whose sheet is closed, before the turn of somebody they play.
+  While a fight runs the player's first tab reads "Combate", with an amber pill "Sua vez" or "Espera você" under the word (names "Combate, sua vez" and "Combate, espera você").
+  From 1024 px the rail's "Ações" tab carries the same pill.
+- **The strip** (`app-table-strip` over `app-waiting-strip`): under 1024 px, on "Conversa" and on "Ficha", never on the fight page.
+  It says one thing at a time: the question with "Responder", then the turn with "Jogar", then a hit on the player's character.
+  With the turn card off the screen, the turn alert shakes the strip.
+  A hit that comes while another is up takes its second line for 8 seconds.
+  A reader at the end of the conversation stays at the end when the strip comes or goes.
 - **Sticky bars never cover what has the focus** (`keepClear`, `shared/scroll-clearance`): while a bar sticks to the top or the bottom of the screen (the player's turn bar at 1024 px and up, the pinned bar with "Encerrar turno" below that), the page's `scroll-padding` on that side is the bar's height, its offset and 16 px, followed with a `ResizeObserver`; a bar that flows with the page leaves it clear.
 
 ## The master's session outside combat
@@ -220,6 +228,8 @@ It draws what `ConversationState` holds; the server decides who may read a line,
   From 1600 px the column is drawn only where no rail is, as for the master while the initiative is rolled.
   On a phone (under 768 px) `app-session-tabs` is a three-part nav "Cena | Ficha | Conversa" ("Cena | Grupo | Conversa" for the master outside a combat): "Cena" is the page, "Ficha" opens the player's panel inside the session, and "Conversa" opens the full-screen view over the page (the page behind is `inert`).
   The unread count is a 20 px pill in `--mr-accent` on "Conversa", capped at "99+"; the button's name says it in words ("Conversa, 3 mensagens novas"). The full-screen view has a back arrow "Voltar à sessão" and the scene's name under the title ("Você é o mestre" for the master). The count is of lines that arrived while the conversation was not on screen (the phone's other tabs, or the browser tab hidden) and clears when it is shown.
+  The page keeps the last line read in its entry of `history.state` (`ReadMark`), so the count survives a reload.
+  Nothing is sent or stored elsewhere, and a new tab starts without the mark.
   While the count is above 0 and the chat is closed a phone also draws one `mr-notice--neutral` row at the very top of the column, above the board: the message icon, "Conversa: 3 mensagens novas" ("1 mensagem nova") and "Abrir", all one 44 px button that opens the chat.
   The row is in the flow (never fixed or sticky, so it covers no icon) and is not drawn at 0, so the turn's actions stay right under the title in the normal case; with news they sit one row lower.
   It is not a live region: the open panel's log already announces each line once.

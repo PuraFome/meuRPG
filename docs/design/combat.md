@@ -21,7 +21,17 @@ The browser draws what the server sends (reach from `GetMoveOptions`, totals, ve
   The master's order row has "+8 temp." before "24/24", and open it reads "CA 12 · 24 de 24 PV · 8 temporários".
   The master's card "Vez do Pensantus" has a line in the tile of the hit points.
   Another player sees nothing of them.
-- **The sentence of a hit** is said to the target's player by the screen reader region of the vitals.
+- **The player's own block** (`app-own-numbers`): off the turn the card has the hit points, the temporary ones, the armor class and the slots.
+  Under 1024 px it is 78 px high in every state; from 1024 px it is one row of 20 px.
+  For 8 seconds after a hit its sentence takes the place of the armor class and the slots.
+- **On the own turn** the line of numbers is one row.
+  A hit takes the place of the armor class and the slots in a short form: "7 de dano do Lobo Sombrio", "7 de dano de alguém", "14 de dano de fogo".
+  Only the end of a long name is cut, and a screen reader gets the whole sentence.
+  From 1024 px the sentence takes the place of "Em seguida" on the turn's bar.
+- **The master corrects the hit points:** "O mestre ajustou os seus PV." stands in the same place for 8 seconds.
+- **The 8 seconds** count only while the page is visible, and a newer hit starts them again.
+- **A change of the hit points is said once:** by the card or, on "Ficha", by the strip; the vitals add only what those leave out.
+- **The sentence of a hit** is said to the target's player.
   With an attack roll it reads "O Goblin 1 acertou você: 5 de dano cortante."; a hidden attacker is "Alguém".
   With no attack roll it names nobody: "Você levou 14 de dano de fogo.".
   When the temporary hit points took some, it ends ", 8 nos PV temporários." or ", tudo nos PV temporários (resta 1).".
@@ -67,7 +77,8 @@ The browser draws what the server sends (reach from `GetMoveOptions`, totals, ve
 - **How long a refusal stays** (`CombatCalls.follow`, every viewer): the notice at the top stays until another call of the screen answers, the turn passes, or the fight ends or is another.
   Every sentence of that notice is said through `CombatCalls.say`, why a drag stopped at a door included.
   The turn is the one the page shows after the refusal's own read of the combat.
-  "Ainda falta rolar ou aplicar o dano do ataque antes de passar o turno." also goes when no damage waits on a page that has read the turn's options, whoever applied it.
+  "Ainda falta rolar ou aplicar o dano do ataque antes de passar o turno." also goes when a damage that the page showed is over, whoever applied it.
+  If the page never showed one, it stays.
   The initiative card and the "Mover" page drop their copy with it.
 - **An offer left without an answer** (`app-combat-view`, `data-testid="rider-gone"`): the pushes, pulls and effects that went with the turn share one notice at the top, with one "Entendi".
   "A vez passou. Ficou sem resposta: Onda de Choque em Goblin 1.", or "Ficaram sem resposta: A em B, C em D."
