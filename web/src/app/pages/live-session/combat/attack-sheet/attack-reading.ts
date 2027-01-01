@@ -10,7 +10,7 @@ import type { Attack } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { takesWholeAction } from '../../../../core/combat/combat-options';
 import { OptionsReading } from '../../../../shared/sheet/options-reading';
 import { sheetTargetRows } from './attack-sheet-view';
-import { spentOf } from './attack-spent';
+import { reopenedByReaction, spentOf } from './attack-spent';
 import type { AttackState } from './attack-state';
 
 export { OptionsReading };
@@ -18,9 +18,11 @@ export { OptionsReading };
 /** What the attack spent, counted from the options as they were when it rolled. */
 export function spentNow(s: AttackState, name: string, attack: Attack): Signal<string> {
   const whole = takesWholeAction(attack);
+  // Read as the sheet opens: once the damage is rolled, no line waits any more.
+  const byReaction = reopenedByReaction(s.data);
   return computed(() => {
     const off = offTurn(s.data.state.encounter(), s.data.attackerId);
-    return spentOf({ ...s.data, ...s.far() }, name, whole, off);
+    return spentOf({ ...s.data, ...s.far() }, name, whole, off, byReaction);
   });
 }
 

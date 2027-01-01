@@ -464,6 +464,7 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   An older read that fails while a newer one is out says nothing.
   When the list takes a focused "Tentar de novo" off, the focus goes to "Não atacar".
   The opportunity attack's sheet closes with "Fechar" off turn and says "Sua reação foi usada.", also for a d20 held for a question and opened again.
+  A damage reopened off turn says it when every line of the log for that hit that still waits for the roll was made with the reaction; otherwise, or with the log not read, it says nothing of what was spent.
   The question of a table feature lists whom it may be aimed at once the reactor's options are read.
   From a tablet up its dialog opens at its full height, and on a phone it hangs from the bottom, so the answers do not move when the list comes.
   The question and the list scroll above the answers.

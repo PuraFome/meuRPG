@@ -1,5 +1,7 @@
+import { CombatLogKind } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { BonusAttackRule } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { beamSpentText, bonusSpentText } from '../../../../core/combat/combat-options';
+import { waitsForDamage } from '../../../../core/combat/undone-watch';
 import { orderSpentOf } from './attack-heading';
 import type { AttackSheetData } from './attack-sheet-types';
 
@@ -44,11 +46,33 @@ export function spentText(i: {
   return 'Sua ação foi usada.';
 }
 
+/** Whether the page's log tells that the hit of the reopened damage was made with the reaction: every line that still
+ * waits for the roll of that attack on that target says so. */
+export function reopenedByReaction(data: AttackSheetData): boolean {
+  const log = data.undo?.log;
+  const p = data.resume?.pending;
+  if (!log || !p || !log.loaded() || !log.holds(data.encounterId)) {
+    return false;
+  }
+  const lines = log
+    .rounds()
+    .flatMap((r) => r.entries)
+    .filter(
+      (x) =>
+        x.kind === CombatLogKind.ATTACK &&
+        x.actorId === p.attackerId &&
+        x.key === p.attackKey &&
+        x.targetId === p.targetId &&
+        waitsForDamage(x),
+    );
+  return lines.length > 0 && lines.every((x) => x.asReaction);
+}
+
 /**
- * Off turn: the reaction when the data says one was spent, and no sentence for a damage reopened that does not say what
- * it spent. `null` reads as on the turn.
+ * Off turn: the reaction when the data, or the log (`byReaction`), says one was spent, and no sentence for a damage
+ * reopened that neither tells. `null` reads as on the turn.
  */
-function offTurnSpent(data: AttackSheetData): string | null {
+function offTurnSpent(data: AttackSheetData, byReaction: boolean): string | null {
   if (data.opportunity?.byMaster || data.givenUpAttack) {
     return null;
   }
@@ -56,7 +80,10 @@ function offTurnSpent(data: AttackSheetData): string | null {
   if (data.asReaction || data.catchWindowId || (data.held && !data.order)) {
     return 'Sua reação foi usada.';
   }
-  return data.resume && !data.order ? '' : null;
+  if (!data.resume || data.order) {
+    return null;
+  }
+  return byReaction ? 'Sua reação foi usada.' : '';
 }
 
 /** What the attack of the sheet spent; nothing to say for an attacker that left the fight. */
@@ -65,6 +92,7 @@ export function spentOf(
   name: string,
   cantrip: boolean,
   off = false,
+  byReaction = false,
 ): string {
   if (data.attackerGone) {
     return '';
@@ -73,7 +101,7 @@ export function spentOf(
     return legendarySpentText(data.legendary);
   }
   return (
-    (off ? offTurnSpent(data) : null) ??
+    (off ? offTurnSpent(data, byReaction) : null) ??
     orderSpentOf(data) ??
     spentText({
       byMaster: !!data.opportunity?.byMaster,
