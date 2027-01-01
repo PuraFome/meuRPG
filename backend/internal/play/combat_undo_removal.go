@@ -145,7 +145,7 @@ func (s *Service) rowsBack(ctx context.Context, c *combatTx, run *undoRun, ev ac
 		return ev, fmt.Errorf("seat the riders again: %w", err)
 	}
 	run.back = gone
-	run.turnMoved = ev.Turn != nil && (ev.Turn.Current != conv.OrZero(c.enc.CurrentCombatantID) || ev.Turn.Round != c.enc.Round)
+	run.turnMoved = ev.Turn.movedFrom(c.enc)
 	c.zonesMoved = true          // who is back sees again, and its areas are there: the fog is read again
 	var bearers, states []string // the effects the copy wrote back, and who they are on
 	for _, st := range kept["combatant_states"] {

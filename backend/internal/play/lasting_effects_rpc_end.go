@@ -17,9 +17,18 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
 
-// endedPublisher tells the table that effects ended: the combat, the log and the turn.
-func (s *Service) endedPublisher(campaignID string) func(ctx context.Context, d *encounterData) {
+// endedPublisher tells the table that effects ended: the combat, the log and the turn. A hidden end that wrote no line a
+// player reads, on nobody of the party, and passed no turn is told to the master alone (RN-10).
+func (s *Service) endedPublisher(campaignID string, res combatResult) func(ctx context.Context, d *encounterData) {
 	return func(ctx context.Context, d *encounterData) {
+		read := func(l actionEvent) bool { // a player reads the line, or is on it
+			return !l.Secret && (!l.Fogged || len(l.SeenBy) > 0) || l.Lasting != nil && slices.ContainsFunc(targetsOf(d.cs, l.Lasting.Targets), inParty)
+		}
+		if ev := res.event; ev != nil && ev.Secret && ev.Lasting != nil && !res.released.all && !slices.ContainsFunc(res.lines, read) {
+			s.publishEncounterChangedToMaster(ctx, campaignID, d.enc)
+			s.publishLogChanged(ctx, campaignID, d.enc.ID, false)
+			return
+		}
 		s.publishEncounterChanged(ctx, campaignID, d.enc)
 		s.publishLogChanged(ctx, campaignID, d.enc.ID, false)
 		s.publishTurnChanged(ctx, campaignID, d)
@@ -58,7 +67,7 @@ func (s *Service) EndLastingEffect(
 	if err != nil {
 		return nil, s.dbError(ctx, "end an effect", err)
 	}
-	out, err := s.finish(ctx, m, res, s.endedPublisher(m.CampaignID))
+	out, err := s.finish(ctx, m, res, s.endedPublisher(m.CampaignID, res))
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +82,7 @@ func (s *Service) endEffectTx(ctx context.Context, c *combatTx, rawID string, sc
 	if err := notEnded(c.enc); err != nil {
 		return nil, err
 	}
-	cs, err := listCombatants(ctx, c)
+	cs, err := endingCombatants(ctx, c, true)
 	if err != nil {
 		return nil, err
 	}
@@ -134,6 +143,16 @@ func combatantIDsOf(rows []playdb.CombatantState) []string {
 	return ids
 }
 
+// endingCombatants reads the combatants before the first write of a master's end. In a running fight it also marks the
+// turn (beginEnding) when kept says what ends can come back: without the mark the end is no step of "Desfazer".
+func endingCombatants(ctx context.Context, c *combatTx, kept bool) ([]playdb.Combatant, error) {
+	cs, err := listCombatants(ctx, c)
+	if err != nil || !kept || c.enc.Status != statusActive {
+		return cs, err
+	}
+	return cs, beginEnding(ctx, c, cs)
+}
+
 // stopCasterOf makes the caster stop concentrating, with the line of the combat log, when it holds
 // a spell.
 func (s *Service) stopCasterOf(ctx context.Context, c *combatTx, cs []playdb.Combatant, casterID string) error {
@@ -144,6 +163,7 @@ func (s *Service) stopCasterOf(ctx context.Context, c *combatTx, cs []playdb.Com
 	if err := c.q.SetCombatantConcentration(ctx, playdb.SetCombatantConcentrationParams{ID: cs[i].ID}); err != nil {
 		return fmt.Errorf("end the concentration: %w", err)
 	}
+	c.endedConcentrations = append(c.endedConcentrations, endedConcentration{Combatant: casterID, Spell: *cs[i].ConcentrationSpell})
 	if err := s.endZonesOf(ctx, c, cs[i], zoneEndConcentration); err != nil { // the areas it keeps on the map go with it
 		return err
 	}
@@ -200,7 +220,7 @@ func (s *Service) RemoveEffectTarget(
 	if err != nil {
 		return nil, s.dbError(ctx, "take a target off an effect", err)
 	}
-	out, err := s.finish(ctx, m, res, s.endedPublisher(m.CampaignID))
+	out, err := s.finish(ctx, m, res, s.endedPublisher(m.CampaignID, res))
 	if err != nil {
 		return nil, err
 	}
@@ -221,7 +241,7 @@ func (s *Service) removeTargetTx(ctx context.Context, c *combatTx, effID, combID
 	if i < 0 {
 		return nil, errEffectNotFound()
 	}
-	cs, err := listCombatants(ctx, c)
+	cs, err := endingCombatants(ctx, c, true)
 	if err != nil {
 		return nil, err
 	}

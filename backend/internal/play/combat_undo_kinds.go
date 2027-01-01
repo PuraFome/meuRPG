@@ -60,6 +60,7 @@ var undoers = map[string]func(*undoer, context.Context, actionEvent) error{
 	eventTurnEnded:         (*undoer).turnBack,
 	eventCombatantRemoved:  (*undoer).turnBack,
 	eventTurnPartEnded:     (*undoer).turnBack,
+	eventLastingEnded:      (*undoer).turnBack,
 
 	eventCombatantsAdded:       (*undoer).entryBack,
 	eventInitiativeSubmitted:   (*undoer).rollBack,

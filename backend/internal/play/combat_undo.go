@@ -49,6 +49,7 @@ var undoableKinds = []string{
 	eventReactionAnswered,              // only a Hellish Rebuke's (startsAction)
 	eventTurnEnded, eventTurnPartEnded, // only one with its mark (lateUndoable)
 	eventCombatantRemoved, // only one of a running fight, with its copy (lateUndoable)
+	eventLastingEnded,     // only the master's own end, with its mark (lateUndoable, startsAction)
 }
 
 // leavesHPAlone are the undoable kinds that keep no holds: their undo writes no hit points, but for the temporary ones the
@@ -443,13 +444,14 @@ func chainAction(c chainEvent) chainVerdict {
 
 // lateUndoable says an addition, an initiative or a use of a consumable is one the undo can take back: the entry of a
 // player's character into a running fight, a roll made in one (#1625) and a use in a running combat. Any other event of
-// the kinds passes as it is. An end of turn is one only with its mark (keepTurn), a removal only with its copy and its mark (keepTurn).
+// the kinds passes as it is. An end of turn and a master's end of an effect or an area are ones only with their mark (keepTurn), a removal
+// only with its copy and its mark.
 func lateUndoable(c chainEvent) bool {
 	if c.row.Kind == eventCombatantRemoved {
 		ev, ok := c.payload()
 		return ok && ev.Removed != "" && ev.Turn != nil
 	}
-	if c.row.Kind == eventTurnEnded || c.row.Kind == eventTurnPartEnded {
+	if turnEnd(c.row.Kind) || c.row.Kind == eventLastingEnded {
 		ev, ok := c.payload()
 		return ok && ev.Turn != nil
 	}
@@ -537,7 +539,8 @@ type undoRun struct {
 	read       endReaders                // who reads the difference the undo makes
 	rider      *actionEvent              // the answer to a feature's offer that was taken back, for who is told
 	back       []playdb.Combatant        // who a removal that was taken back brought back, the removed one first
-	turnMoved  bool                      // and whether the turn or the round went back with them
+	turnMoved  bool                      // whether the turn or the round went back, with them or with a master's end
+	quiet      bool                      // a master's end kept from the players was taken back
 }
 
 // UndoLastAction implements playv1connect.CombatServiceHandler.
@@ -619,7 +622,7 @@ func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun,
 	if err != nil {
 		return err
 	}
-	run.notePushes(last.Kind, &ev)
+	run.notePushes(c.enc, last.Kind, &ev)
 	if id := creatureToPutBack(ev); id != "" {
 		if err := run.noteSnapBack(ctx, c, id); err != nil {
 			return err
@@ -663,8 +666,11 @@ func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun,
 	return err
 }
 
-// notePushes remembers the creatures the action pushed and, of the answer to a hit's offer, the answer itself.
-func (u *undoRun) notePushes(kind string, ev *actionEvent) {
+// notePushes remembers the creatures the action pushed and, of the answer to a hit's offer, the answer itself. It also
+// notes whether a turn goes back, and a master's end of something hidden: told to the readers of its difference (RN-10).
+func (u *undoRun) notePushes(enc playdb.Encounter, kind string, ev *actionEvent) {
+	u.turnMoved = u.turnMoved || turnEnd(kind) || kind == eventLastingEnded && ev.Turn.movedFrom(enc)
+	u.quiet = kind == eventLastingEnded && ev.Secret && ev.Lasting != nil
 	u.unpushed = pushesOf(ev.Hits)
 	if kind == eventHitRider {
 		u.rider = ev
@@ -680,6 +686,7 @@ func (s *Service) undoReaders(ctx context.Context, c *combatTx, kind string, ev 
 	if kind != eventConcentrationSaveAsked {
 		actor = "" // only the caster of an asked save is left out: publishUndone tells of its line
 	}
+	moved := ev.Turn.movedFrom(c.enc) // asked before the turn goes back
 	was, err := s.readUndoState(ctx, c)
 	return func() (endReaders, error) {
 		is, err := s.readUndoState(ctx, c)
@@ -689,7 +696,8 @@ func (s *Service) undoReaders(ctx context.Context, c *combatTx, kind string, ev 
 		is.undo = kind != eventConcentrationSaveAsked // the undo of an asked save asks every area
 		read, err := s.changedReaders(ctx, c, was, is, actor)
 		read.own = append(read.own, turnReaders(c.enc, was, is, actor)...)
-		read.all = read.all || waitsAgain || ev.Turn != nil // a turn that went back is everyone's to read
+		// A turn that went back is everyone's to read; a master's end is marked also when no turn passed.
+		read.all = read.all || waitsAgain || ev.Turn != nil && (kind != eventLastingEnded || moved)
 		return read, err
 	}, err
 }
@@ -865,7 +873,7 @@ func (s *Service) publishUndoRun(ctx context.Context, campaignID string, d *enco
 	switch {
 	case ev.UndoneKind == eventCombatantRemoved:
 		s.tellRemoval(ctx, campaignID, d, run.back, run.turnMoved, !ev.Secret, true)
-	case turnEnd(ev.UndoneKind): // told as a turn that passes is
+	case run.turnMoved: // a turn passed or went back: told as a turn that passes is
 		s.publishTurnChanged(ctx, campaignID, d)
 		s.publishEncounterChanged(ctx, campaignID, d.enc)
 		s.publishLogChange(ctx, campaignID, d.enc.ID, !ev.Secret, true)
@@ -875,7 +883,7 @@ func (s *Service) publishUndoRun(ctx context.Context, campaignID string, d *enco
 		s.publishRiderAnswered(ctx, campaignID, d, run.rider)
 		s.publishLogChange(ctx, campaignID, d.enc.ID, !ev.Secret, true)
 	default:
-		s.publishUndone(ctx, campaignID, d, ev, run.read)
+		s.publishUndone(ctx, campaignID, d, ev, run.read, run.quiet)
 		s.publishLogChange(ctx, campaignID, d.enc.ID, !ev.Secret, true) // the undo rewrote the log: full
 	}
 	if run.gearOwner != "" { // the swap's line was the owner's too
@@ -909,9 +917,10 @@ func (s *Service) followToSquare(ctx context.Context, campaignID string, d *enco
 }
 
 // publishUndone tells the combat changed after an undo: the readers of the difference it makes (read) and those who were
-// told of the action, everyone where the event is not one of a map with the fog, and there only those the event keeps as
-// having seen it and the owners of the player characters and creatures in it, whose own sheet it changes (RN-10).
-func (s *Service) publishUndone(ctx context.Context, campaignID string, d *encounterData, ev actionEvent, read endReaders) {
+// told of the action (but for a master's end of something hidden, quiet), everyone where the event is not one of a map
+// with the fog, and there only those the event keeps as having seen it and the owners of the player characters and
+// creatures in it, whose own sheet it changes (RN-10).
+func (s *Service) publishUndone(ctx context.Context, campaignID string, d *encounterData, ev actionEvent, read endReaders, quiet bool) {
 	// Told of no action: the master's text spend, an edit of an area no player was told of, an area
 	// or a concentration save of a caster hidden now. The message carries no line: each player
 	// reads the combat again as it is now.
@@ -920,7 +929,7 @@ func (s *Service) publishUndone(ctx context.Context, campaignID string, d *encou
 	ofHidden := (ev.UndoneKind == eventConcentrationSaveAsked || ev.UndoneKind == eventConcentrationSaveRolled) && (!ok || caster.Hidden)
 	f, err := s.fogSightOf(ctx, campaignID, d.enc)
 	switch {
-	case ofHidden || quietCorrection(d, ev) || ev.UndoneKind == eventLegendarySpent || ofZone && ev.Secret:
+	case quiet || ofHidden || quietCorrection(d, ev) || ev.UndoneKind == eventLegendarySpent || ofZone && ev.Secret:
 	case err != nil || f == nil || !ev.Fogged:
 		read.all = true
 	default:

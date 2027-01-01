@@ -58,11 +58,17 @@ func (s *Service) endZoneIn(ctx context.Context, c *combatTx, zoneID string) (ac
 		return actionEvent{}, fmt.Errorf("find the spell zone: %w", err)
 	}
 	z, _ := readZone(row)
-	cs, err := listCombatants(ctx, c)
+	cs, err := endingCombatants(ctx, c, z != nil) // an area the catalog no longer knows cannot come back
 	if err != nil {
 		return actionEvent{}, err
 	}
-	if err := c.q.DeleteSpellZone(ctx, zoneID); err != nil {
+	if z == nil {
+		err = c.q.DeleteSpellZone(ctx, zoneID)
+	} else { // kept, marked, for the undo
+		c.endedZones = append(c.endedZones, zoneID)
+		err = c.q.EndSpellZone(ctx, playdb.EndSpellZoneParams{ID: zoneID, EndedAt: &c.now})
+	}
+	if err != nil {
 		return actionEvent{}, fmt.Errorf("end the spell zone: %w", err)
 	}
 	c.zoneChanged(z)
