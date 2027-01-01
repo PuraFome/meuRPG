@@ -145,11 +145,12 @@ func TestAPointPastTheEdgeReadsNoHiddenCreature(t *testing.T) {
 			t.Fatalf("%v", r)
 		}
 	}()
-	const pickCol, pickRow = -2, wizardRow
+	// The squares 5 feet from the point picked hold both places the creature stands on, and so do those of where it lands.
+	const pickCol, pickRow = -1, wizardRow
 	spots := []struct {
 		name     string
 		col, row int32
-	}{{"far away", awayCol, awayRow}, {"where it lands", 0, wizardRow}, {"5 feet from there", 1, wizardRow}}
+	}{{"far away", awayCol, awayRow}, {"where it lands", 0, wizardRow}, {"5 feet from there", 0, wizardRow + 1}}
 	var preview string
 	var cast sphereCastRead
 	for _, spot := range spots {

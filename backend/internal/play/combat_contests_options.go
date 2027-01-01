@@ -26,12 +26,12 @@ import (
 // "Hide", "Help", "Surprise"): the special attacks under "Atacar", the facts of the
 // combatant's turn (grappled, holding, hidden, surprised) and the Hide and Help actions.
 
-// contestTargets lists who a grapple or a shove may aim at, as the viewer sees them: every
-// combatant they see, not defeated, in the order of targetOrder (the whole table without a map, where the master judges
-// the reach). A creature more than one size larger is listed with its reason. One beyond the
-// reach, or with no square, is left out of a player's list; the master's lists the one beyond
-// the reach with its reason and the one with no square as eligible. eligible false refuses a
-// player and warns the master.
+// contestTargets lists who a grapple or a shove may aim at, as the viewer sees them, in the order
+// of targetOrder: every combatant they see, not defeated (the whole table without a map, where the
+// master judges the reach). A creature more than one size larger is listed with its reason. One
+// beyond the reach, or with no square, is left out of a player's list; the master's lists the one
+// beyond the reach with its reason and the one with no square as eligible. eligible false refuses
+// a player and warns the master.
 func contestTargets(enc playdb.Encounter, cs []playdb.Combatant, who playdb.Combatant, v combatViewer, reachFt int) []*playv1.ContestTarget {
 	var out []*playv1.ContestTarget
 	for _, t := range targetOrder(cs, who, true) {
