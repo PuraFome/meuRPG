@@ -3277,7 +3277,7 @@ async function cardOnTurn(m: Page, campaignId: string, label: string): Promise<L
   return card;
 }
 
-/** The card's "Rolar ataque": off while a roll or a damage is out. A scan waits for it to settle. */
+/** The card's "Rolar ataque": off while a roll is out, and gone while a damage takes its place. A scan waits for it to settle. */
 function rollButton(card: Locator): Locator {
   return card.getByRole('button', { name: 'Rolar ataque' });
 }
@@ -3314,7 +3314,7 @@ async function scanChosenFigures(browser: Browser, colorScheme: 'light' | 'dark'
     await typeD20(card, 19);
     const damage = m.getByRole('group', { name: 'Dano de Wight em Duergar' });
     await expect(damage).toContainText('Espada longa · 1d10 + 2, duas mãos');
-    await expect(rollButton(card)).toBeDisabled();
+    await expect(rollButton(card)).toHaveCount(0);
     await expectScreenPasses(m, `O cartão do dano diz a figura ${where}`);
 
     card = await cardOnTurn(m, campaignId, 'Duergar');
@@ -3370,7 +3370,7 @@ async function scanFiguresTheAppReads(browser: Browser, colorScheme: 'light' | '
     await typeD20(card, 19);
     const flat = m.getByRole('group', { name: 'Dano de Rato em Ettercap' });
     await expect(flat).toContainText('Dano fixo de 1: não há dado para rolar.');
-    await expect(rollButton(card)).toBeDisabled();
+    await expect(rollButton(card)).toHaveCount(0);
     await expectScreenPasses(m, `O dano fixo não pede dado ${where}`);
     await flat.getByRole('button', { name: 'Calcular o dano' }).click();
     // As any damage the app rolls for an NPC, it is applied at once.
@@ -3383,7 +3383,7 @@ async function scanFiguresTheAppReads(browser: Browser, colorScheme: 'light' | '
     await expectScreenPasses(m, `A linha de um ataque sem dano ${where}`);
     await aimAt(m, card, 'Rato');
     await typeD20(card, 19);
-    await expect(card).toContainText('Acertou');
+    await expect(card).toContainText('acertou');
     await expect(m.getByRole('group', { name: 'Dano de Ettercap em Rato' })).toHaveCount(0);
     await expect(rollButton(card)).toBeEnabled();
     await expectScreenPasses(m, `Um acerto sem dano não abre cartão ${where}`);
