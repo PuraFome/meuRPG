@@ -858,8 +858,9 @@ Um dano ainda por resolver que o cite, ou cite uma dessas criaturas, é resolvid
 O "Desfazer" do mestre volta a retirada de um combate em andamento num passo só, quem quer que tenha saído, e com ele as criaturas que saíram com o personagem de um jogador.
 Eles voltam a estar lá como antes: os mesmos pontos de vida, condições, efeitos neles e postos por eles nos outros, concentração, áreas, iniciativa e lugar na ordem, quadrado, quem montava quem, ação preparada e economia do turno, e o turno fica como estava.
 Nada é rolado de novo, e o que veio antes da retirada pode então ser desfeito também.
-Um passo posterior da sessão volta antes ou fecha o "Desfazer", como em qualquer ação: um personagem de jogador que voltou por "Adicionar combatentes" volta antes.
-O "Desfazer" é recusado, dizendo quem e nenhum número, quando uma ficha que saiu mudou desde então (os pontos de vida, ou uma criatura curada na ficha do dono) ou não existe mais, e quando o combate já acabou.
+O "Desfazer" é recusado, dizendo quem e nenhum número, quando algo de quem saiu mudou desde então (os pontos de vida, também os temporários, a exaustão, a ficha própria de uma criatura, ou o que ele mantém fora do combate, como um efeito ou o dado de Inspiração) ou quando a ficha não existe mais.
+Um passo mais novo da sessão (uma magia conjurada pela ficha, um efeito que alguém encerrou) não é uma recusa desse tipo: ele fecha o "Desfazer", como em qualquer ação, a menos que tenha o próprio desfazer, que vem antes, como o de um personagem de jogador que voltou por "Adicionar combatentes".
+Um combate encerrado não tem "Desfazer".
 Uma criatura dispensada pela ficha do dono continua a fechar o "Desfazer", e a retirada durante a preparação não tem "Desfazer".
 A linha da retirada sai do registro com o desfazer, e quem voltou deixa de estar entre os que saíram no fim do combate.
 A retirada de um combatente escondido, o passo dela e o desfazer dela são só do mestre.

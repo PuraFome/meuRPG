@@ -858,8 +858,9 @@ A damage still to settle that names it, or one of those creatures, is settled fi
 The master's "Desfazer" takes back a removal from a running fight as one step, whoever left, and the creatures that left with a player's character with it.
 They stand there as before: the same hit points, conditions, effects on them and put by them on others, concentration, areas, initiative and place in the order, square, rider and mount, readied action and turn economy, and the turn is as it was.
 Nothing is rolled again, and what came before the removal can then be undone too.
-A later step of the session goes back first or closes the "Desfazer", as for any action: a player's character that came back with "Adicionar combatentes" goes back first.
-The "Desfazer" is refused, naming who and no number, when a sheet that left changed since (its hit points, or a creature healed on its owner's sheet) or is gone, and when the fight has ended.
+The "Desfazer" is refused, naming who and no number, when something of who left changed since (hit points, temporary ones too, exhaustion, a creature's own sheet, or what they hold outside the fight, as an effect or the Inspiration die) or when the sheet is gone.
+A newer step of the session (a spell cast from a sheet, an effect somebody ended) is not a refusal of that kind: it closes the "Desfazer", as for any action, unless it has an undo of its own, which goes back first, as for a player's character that came back with "Adicionar combatentes".
+A fight that ended has no "Desfazer".
 A creature dismissed from its owner's sheet still closes the "Desfazer", and a removal during setup has none.
 The removal's line leaves the log with the undo, and who came back is no longer among those who left at the end of the fight.
 A hidden combatant's removal, its step and its undo are the master's alone.

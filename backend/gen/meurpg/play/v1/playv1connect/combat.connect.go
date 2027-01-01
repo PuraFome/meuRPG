@@ -1308,18 +1308,22 @@ type CombatServiceClient interface {
 	// undo of its own goes back first. A change that passes the turn is undone with
 	// the turn; one that has no undo of its own leaves nothing to undo, also when it
 	// passes the turn.
-	// The undo of a removal from a running fight is one step: who left, and the creatures that left with a player's
-	// character, come back with the same ids and all they had, on them and put by them on others, and the turn; nothing is
-	// rolled again, and what came before can then be undone. The line leaves the log and `Encounter.left_characters`
-	// no longer has who came back. It is refused (UNDO_TARGET_CHANGED) when a sheet that left changed since or is gone.
-	// What the character explored on the map, the hit points the removal wrote on a creature's own sheet and the bard's
-	// switch for allies' rolls, which stays off, are not given back. A creature dismissed from its owner's sheet has no
-	// undo. A hidden combatant's removal and its undo are the master's alone.
 	// A cover marked, a creature hidden or shown by the master and a correction
 	// of a character's vitals (AdjustCharacterVitals) that passes no turn do not
 	// close it: the undo passes over them. A correction of the vitals that passes the
 	// turn closes it, as any change with no undo of its own. The undo of a move gives
 	// back the cover of the square it goes back to.
+	//
+	// The undo of a removal from a running fight is one step: who left, and the creatures that left with a player's
+	// character, come back with the same ids and all they had, on them and put by them on others, and the turn; nothing is
+	// rolled again, and what came before can then be undone. The line leaves the log and `Encounter.left_characters`
+	// no longer has who came back. It is refused (UNDO_TARGET_CHANGED) when something of who left changed since (hit
+	// points, temporary ones too, exhaustion, a creature's own sheet, an effect or the Inspiration die they hold outside
+	// the fight) or a sheet is gone. A newer step of the session (a spell cast from a sheet, an effect somebody ended) is
+	// not a refusal of that kind: it closes the undo, as for any action.
+	// What the character explored on the map, the hit points the removal wrote on a creature's own sheet and the bard's
+	// switch for allies' rolls, which stays off, are not given back. A creature dismissed from its owner's sheet has no
+	// undo. A hidden combatant's removal and its undo are the master's alone.
 	//
 	// An undo writes back the hit points, temporary hit points, Wild Shape pool and defeat the
 	// action changed only if each of them still holds what the action left. If something
@@ -4028,18 +4032,22 @@ type CombatServiceHandler interface {
 	// undo of its own goes back first. A change that passes the turn is undone with
 	// the turn; one that has no undo of its own leaves nothing to undo, also when it
 	// passes the turn.
-	// The undo of a removal from a running fight is one step: who left, and the creatures that left with a player's
-	// character, come back with the same ids and all they had, on them and put by them on others, and the turn; nothing is
-	// rolled again, and what came before can then be undone. The line leaves the log and `Encounter.left_characters`
-	// no longer has who came back. It is refused (UNDO_TARGET_CHANGED) when a sheet that left changed since or is gone.
-	// What the character explored on the map, the hit points the removal wrote on a creature's own sheet and the bard's
-	// switch for allies' rolls, which stays off, are not given back. A creature dismissed from its owner's sheet has no
-	// undo. A hidden combatant's removal and its undo are the master's alone.
 	// A cover marked, a creature hidden or shown by the master and a correction
 	// of a character's vitals (AdjustCharacterVitals) that passes no turn do not
 	// close it: the undo passes over them. A correction of the vitals that passes the
 	// turn closes it, as any change with no undo of its own. The undo of a move gives
 	// back the cover of the square it goes back to.
+	//
+	// The undo of a removal from a running fight is one step: who left, and the creatures that left with a player's
+	// character, come back with the same ids and all they had, on them and put by them on others, and the turn; nothing is
+	// rolled again, and what came before can then be undone. The line leaves the log and `Encounter.left_characters`
+	// no longer has who came back. It is refused (UNDO_TARGET_CHANGED) when something of who left changed since (hit
+	// points, temporary ones too, exhaustion, a creature's own sheet, an effect or the Inspiration die they hold outside
+	// the fight) or a sheet is gone. A newer step of the session (a spell cast from a sheet, an effect somebody ended) is
+	// not a refusal of that kind: it closes the undo, as for any action.
+	// What the character explored on the map, the hit points the removal wrote on a creature's own sheet and the bard's
+	// switch for allies' rolls, which stays off, are not given back. A creature dismissed from its owner's sheet has no
+	// undo. A hidden combatant's removal and its undo are the master's alone.
 	//
 	// An undo writes back the hit points, temporary hit points, Wild Shape pool and defeat the
 	// action changed only if each of them still holds what the action left. If something

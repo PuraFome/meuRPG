@@ -90,8 +90,6 @@ Seven tables expire rows by CockroachDB row-level TTL; everything else lives unt
 The TTL job runs daily, hourly for `oidc_login_states`.
 Queries keep filtering the expiry column, because an expired row exists until the job passes.
 
-`removed_rows` has no TTL: a copy goes when the undo of its removal writes it back, or when the fight ends, and it is deleted with the fight. No copy outlives a release, since a release waits until no session is open.
-
 | Table | TTL expression | Effect |
 | --- | --- | --- |
 | `auth_sessions` | `expires_at` | A `CHECK` also forbids a session longer than 30 days. |
@@ -101,6 +99,8 @@ Queries keep filtering the expiry column, because an expired row exists until th
 | `claim_sign_ins` | `expires_at` | The link a person signed in with is kept only as long as the login state that carried it. |
 | `campaign_members` | `pending_expires_at` | A pending member who never made the character disappears (RN-15). `NULL` for everyone else. |
 | `characters` | `CASE WHEN kind = 'player' AND player_user_id IS NULL AND campaign_id IS NULL THEN created_at END` | Deletes only the orphan: a player character with no player and no campaign. `TestOrphanedPlayerCharactersAreDeletedByTheDatabase` checks the expression on real rows. |
+
+One exception: `removed_rows` has no TTL and does not wait for its parent to be deleted. A copy goes when the undo of its removal writes it back, or when the fight ends, and it is deleted with the fight. A copy is not made to outlive a release: a release waits for a time with no open session when it can.
 
 CockroachDB rewrites a table's TTL expression whenever a column is added.
 So every `ADD COLUMN` on `characters` sets the TTL expression again at its end; without it the second run of the migration leaves the table different (`TestMigrationsAreSafeToRerun`).

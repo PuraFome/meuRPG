@@ -396,9 +396,9 @@ No other player does (RN-10).
 ## `removed_rows`
 
 The copy of who `RemoveCombatant` took out of a running fight, one row for each removal, for the master's undo alone.
-`encounter_id` (`CASCADE`, indexed); `kept` (JSONB: the whole rows that went or changed, one list for each table, by its name); `home` (JSONB: how the removal left the characters and creatures outside the fight, compared before the undo).
+`encounter_id` (`CASCADE`, indexed); `kept` (JSONB: the whole rows that went or changed, the riders who stay among them, one list for each table, by its name); `home` (JSONB: only how the removal left the characters and creatures outside the fight, compared before the undo).
 A row goes when its undo writes the rows back, and every row of a fight when the fight ends.
-No copy outlives a release, since a release waits until no session is open, so its rows have every column of today.
+A copy is not made to outlive a release (a release waits for a time with no open session when it can), so the undo makes no provision for a column added since.
 
 ## Who reads
 

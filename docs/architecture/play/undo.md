@@ -183,8 +183,8 @@ The undo (`combat_undo_removal.go`) takes the copy (`TakeRemovedRows`, its only 
 The same combatants are there: hit points, conditions, effects on them and put by them on others, concentration, areas, initiative and place in the order, square, rider and mount, readied action, held rolls and economy.
 Nothing is rolled again, the step before the removal can be undone next, its log line goes, and whoever came back is no longer in `Encounter.left_characters`.
 
-- It is refused (`UNDO_TARGET_CHANGED`, naming who, never a number) when a sheet that left changed since (hit points, a creature healed on its owner's sheet) or is gone, or the master corrected one of them; an ended fight refuses it as any undo.
-- A later step of the session goes back first or closes the chain, as for any undo: a player's character that came back with `AddCombatants` goes back first.
+- It is refused (`UNDO_TARGET_CHANGED`, naming who, never a number) when something of who left changed since (hit points, temporary ones too, exhaustion, a creature's own sheet, or what they hold outside the fight, as an effect or the Inspiration die), when a sheet is gone, or when the master corrected one of them; an ended fight refuses it as any undo.
+- A newer step of the session (a spell cast from a sheet, an effect somebody ended) is not a refusal of that kind: it closes the chain, as for any undo, unless it has an undo of its own, which goes back first, as for a player's character that came back with `AddCombatants`.
 - Only a removal with a copy can be undone (`lateUndoable`): one made in setup, one recorded with no copy and a creature dismissed from its owner's sheet (`creature_dismissed`) close the chain.
 - A hidden combatant's removal, its step and its undo are the master's alone.
 - What stays: what the character explored on the map, the hit points the removal wrote on a creature's own sheet, and the bard's "Também nas jogadas de aliados", which stays off.
