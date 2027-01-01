@@ -10,6 +10,7 @@ import { Nudger } from '../../../core/combat/nudger';
 import { CombatantToken } from '../../../shared/combatant-token/combatant-token';
 import { PartyMemberInfoVm, VitalsVm } from '../../../core/play/live-session.types';
 import { SessionXp } from '../session-xp/session-xp';
+import { joinDots } from '../../../core/format/text';
 import { initialOf } from '../../../core/play/scene-view';
 import { SlotDots } from '../../../shared/slot-dots/slot-dots';
 import { hitPointsPercent, hitPointsState, slotRowLabel } from '../../../core/play/vitals';
@@ -52,7 +53,13 @@ export class PartyPanel {
 
   protected readonly aidTag = aidTagForMaster;
   protected readonly percent = hitPointsPercent;
-  protected readonly hpState = hitPointsState;
+  /** The panel is the master's, so it reads "Morrendo"; the death save counts go beside the word. */
+  protected readonly hpState = (v: VitalsVm) => {
+    const state = hitPointsState(v, 'master');
+    return (
+      state && { ...state, text: joinDots([state.label, ...(state.counts ? [state.counts] : [])]) }
+    );
+  };
   protected readonly slotRowLabel = slotRowLabel;
   protected readonly nudger = inject(Nudger);
   protected readonly initial = initialOf;

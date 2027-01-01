@@ -199,7 +199,7 @@ describe('PartyPanel: a character at 0 hit points after a fight', () => {
   it('tells the master the stable from the dying, and the counts of the others', () => {
     expect(tags(3, 0)).toEqual(['Estável']);
     expect(tags(1, 3)).toEqual(['Morrendo · 3 falhas']);
-    expect(tags(1, 2)).toEqual(['Inconsciente', '1 sucesso, 2 falhas']);
+    expect(tags(1, 2)).toEqual(['Inconsciente · 1 sucesso, 2 falhas']);
     expect(tags(0, 0)).toEqual(['Inconsciente']);
   });
 });

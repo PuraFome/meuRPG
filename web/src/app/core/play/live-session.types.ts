@@ -28,6 +28,9 @@ export interface VitalsVm {
   readonly name: string;
   /** Empty when the player deleted their account (RN-16). */
   readonly playerUserId: string;
+  /** The death save counts the character keeps at 0 hit points (RN-03); 0 or absent with hit points. */
+  readonly deathSuccesses?: number;
+  readonly deathFailures?: number;
   readonly hitPointsCurrent: number;
   readonly hitPointsMax: number;
   readonly hitPointsTemporary: number;

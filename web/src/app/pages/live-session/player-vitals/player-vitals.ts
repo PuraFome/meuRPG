@@ -51,6 +51,7 @@ import {
   hitPointsPercent,
   slotLevelLabel,
   slotRowLabel,
+  hitPointsState,
 } from '../../../core/play/vitals';
 import type { OwnFight } from '../own-fight';
 
@@ -190,10 +191,15 @@ export class PlayerVitals {
   protected readonly exhaustionLabel = exhaustionLabel;
   /** At 0 hit points in the character's own shape: "Inconsciente" and the death save counts. */
   protected readonly down = computed(() => this.vitals().hitPointsCurrent <= 0);
-  /** "1 sucesso, 1 falha", or empty when no combat tells the counts. */
+  /** The word at 0 hit points. While a combat tells the counts it stays "Inconsciente"; after it, the vitals say. */
+  protected readonly downState = computed(() => {
+    const state = this.ownDeathSaves() ? null : hitPointsState(this.vitals(), 'player');
+    return state ?? { label: 'Inconsciente', tone: 'danger' as const };
+  });
+  /** "1 sucesso, 1 falha": the combat's while it runs, else the vitals'; empty without marks. */
   protected readonly deathSaves = computed(() => {
     const s = this.ownDeathSaves();
-    return s ? countsSentence(s.successes, s.failures) : '';
+    return s ? countsSentence(s.successes, s.failures) : (this.downState().counts ?? '');
   });
   /** Ajuda raised the hit points of a character at 0: it is awake and the death saves are cleared, for a while. */
   protected readonly woke = signal(false);

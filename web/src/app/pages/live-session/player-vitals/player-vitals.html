@@ -101,7 +101,9 @@
   <!-- The labels of the effects and states under the two cards; a live region, so they are said when they come and go. -->
   <div class="effects" role="status">
     @if (down() && !pools()) {
-      <app-effect-pill tone="down">Inconsciente</app-effect-pill>
+      <app-effect-pill [tone]="downState().tone === 'neutral' ? 'neutral' : 'down'">{{
+        downState().label
+      }}</app-effect-pill>
       @if (deathSaves(); as saves) {
         <app-effect-pill tone="neutral">Testes contra a morte: {{ saves }}</app-effect-pill>
       }
