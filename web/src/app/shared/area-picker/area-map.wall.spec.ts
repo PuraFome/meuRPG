@@ -155,10 +155,22 @@ describe('AreaMap: a wall', () => {
     pointer('pointerup', 3, 4);
     expect(places).toEqual([{ kind: 'point', square: { col: 3, row: 4 } }]);
     expect(aimed).toEqual([]);
+    pointer('pointerdown', 3, 4);
+    pointer('pointermove', 7, 4);
+    pointer('pointerup', 7, 1);
+    expect(aimed).toEqual([{ square: { col: 3, row: 4 }, direction: { dx: 1, dy: -1 } }]);
+  });
+
+  it('a finger that drags pans the map: only a tap sets the start, and the buttons the way', () => {
+    const { places, aimed, pointer } = setup();
     pointer('pointerdown', 3, 4, 'touch');
     pointer('pointermove', 7, 4, 'touch');
     pointer('pointerup', 7, 1, 'touch');
-    expect(aimed).toEqual([{ square: { col: 3, row: 4 }, direction: { dx: 1, dy: -1 } }]);
+    expect(places).toEqual([]);
+    expect(aimed).toEqual([]);
+    pointer('pointerdown', 3, 4, 'touch');
+    pointer('pointerup', 3, 4, 'touch');
+    expect(places).toEqual([{ kind: 'point', square: { col: 3, row: 4 } }]);
   });
 
   it('a drag on a ring is only a tap on its center, and has no direction', () => {

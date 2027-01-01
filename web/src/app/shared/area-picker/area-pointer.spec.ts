@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { type AreaPick, samePick } from '../../core/combat/area-flow';
 import { AreaPointer } from './area-pointer';
 
-/** Each square is 20 px, and a touch chooses the square `lift` pixels above itself. */
+/** Each square is 20 px. */
 const SQ = 20;
 const at = (col: number, row: number): AreaPick => ({ kind: 'point', square: { col, row } });
 
@@ -14,7 +14,7 @@ function setup() {
   let confirms = 0;
   const pointer = new AreaPointer({
     readOnly: () => false,
-    pickUnder: (e, lift) => at(Math.floor(e.clientX / SQ), Math.floor((e.clientY - lift) / SQ)),
+    pickUnder: (e) => at(Math.floor(e.clientX / SQ), Math.floor(e.clientY / SQ)),
     hover,
     setHover: (pick) => hover.set(pick),
     tap: (pick) => {
@@ -53,11 +53,10 @@ const X = 6 * SQ + 10;
 const Y = 8 * SQ + 10;
 
 describe('AreaPointer', () => {
-  it('a still tap chooses the square under the finger, with no lift and no dotted line', () => {
+  it('a still tap chooses the square under the finger, and shows nothing before it lifts', () => {
     const t = setup();
     t.down(X, Y);
-    expect(t.hover()).toEqual(at(6, 8));
-    expect(t.pointer.finger()).toBeNull();
+    expect(t.hover()).toBeNull();
     t.up(X, Y);
     expect(t.places).toEqual([at(6, 8)]);
   });
@@ -76,41 +75,19 @@ describe('AreaPointer', () => {
     const t = setup();
     t.down(X, Y);
     t.move(X + 8, Y);
-    expect(t.pointer.finger()).toBeNull();
-    expect(t.hover()).toEqual(at(6, 8));
     t.up(X, Y + 8);
     expect(t.places).toEqual([at(6, 8)]);
   });
 
-  it('past 8 px it drags: the template follows 44 px above the finger, with the dotted line', () => {
-    const t = setup();
-    t.down(X, Y);
-    t.move(X + 40, Y);
-    expect(t.pointer.finger()).not.toBeNull();
-    expect(t.hover()).toEqual(at(8, 6));
-    t.up(X + 40, Y);
-    expect(t.places).toEqual([at(8, 6)]);
-    expect(t.pointer.finger()).toBeNull();
-  });
-
-  it('a drag that comes back stays a drag to the end of the touch', () => {
+  it('past 8 px it is a pan: nothing is chosen, even when the finger comes back', () => {
     const t = setup();
     t.down(X, Y);
     t.move(X + 40, Y);
     t.move(X, Y);
-    expect(t.pointer.finger()).not.toBeNull();
     t.up(X, Y);
-    expect(t.places).toEqual([at(6, 6)]);
-  });
-
-  it('after a drag, a tap on the square where the area stands confirms it', () => {
-    const t = setup();
     t.down(X, Y);
-    t.move(X + 40, Y);
     t.up(X + 40, Y);
-    t.down(8 * SQ + 10, 6 * SQ + 10);
-    t.up(8 * SQ + 10, 6 * SQ + 10);
-    expect(t.confirms()).toBe(1);
+    expect(t.places).toEqual([]);
   });
 
   it('the pen is the same', () => {
@@ -121,17 +98,14 @@ describe('AreaPointer', () => {
     t.down(X, Y, 'pen');
     t.move(X + 40, Y, 'pen');
     t.up(X + 40, Y, 'pen');
-    expect(t.places.at(-1)).toEqual(at(8, 6));
+    expect(t.places).toHaveLength(1);
   });
 
-  it('a cancelled drag places nothing, and the next touch starts still', () => {
+  it('a touch the browser takes to scroll places nothing, and the next one starts still', () => {
     const t = setup();
     t.down(X, Y);
-    t.move(X + 40, Y);
     t.pointer.cancel();
-    expect(t.hover()).toBeNull();
-    expect(t.pointer.finger()).toBeNull();
-    t.up(X + 40, Y);
+    t.up(X, Y);
     expect(t.places).toEqual([]);
     t.down(X, Y);
     t.up(X, Y);

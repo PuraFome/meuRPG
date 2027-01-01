@@ -4,6 +4,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
 import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError } from '@connectrpc/connect';
+import { onTestFinished } from 'vitest';
 
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import {
@@ -213,6 +214,38 @@ describe('CastSheet: an area spell placed on the map', () => {
     expect(call[12]).toEqual({ area: { origin: { col: 6, row: 4 } } });
     expect(plain(el.querySelector('.frame__title')?.textContent)).toBe('Bola de Fogo conjurada');
     expect(button('Voltar à sua vez')).toBeDefined();
+  });
+
+  it('keeps a line over the buttons once placed, with how many creatures you see in the area', async () => {
+    const one = await open({ answer: preview([{ id: 'g1', label: 'Goblin 1' }]) });
+    await one.placeAt(6, 4);
+    expect(plain(one.el.querySelector('[foot] .missing')?.textContent)).toContain(
+      'Você vê 1 criatura na área.',
+    );
+    const two = await open({
+      answer: preview([
+        { id: 't', label: 'Toren', ally: true },
+        { id: 'g1', label: 'Goblin 1' },
+      ]),
+    });
+    await two.placeAt(6, 4);
+    expect(plain(two.el.querySelector('[foot] .missing')?.textContent)).toContain(
+      'Você vê 2 criaturas na área.',
+    );
+  });
+
+  it('scrolls nothing when a picked place is refused', async () => {
+    const scrolled = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrolled;
+    onTestFinished(() => {
+      Element.prototype.scrollIntoView = original;
+    });
+    const t = await open();
+    t.previewSpellArea.mockRejectedValue(new ConnectError('no', Code.InvalidArgument));
+    await t.placeAt(6, 4);
+    expect(t.el.querySelector('app-area-refusal')).not.toBeNull();
+    expect(scrolled).not.toHaveBeenCalled();
   });
 
   it('sends a retry of the same cast with the same key', async () => {

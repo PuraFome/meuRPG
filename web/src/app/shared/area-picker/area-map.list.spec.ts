@@ -193,11 +193,9 @@ describe('AreaMap, keys and pointers', () => {
     expect(places).toEqual([{ kind: 'direction', direction: expect.anything() }]);
   });
 
-  it('takes a pen like a finger, ignores another pointer, and a cancel clears the finger', () => {
-    const { el, pointer, places } = setup();
+  it('takes a pen like a finger, and a cancel places nothing', () => {
+    const { pointer, places } = setup();
     pointer('pointerdown', 4, 2, 'pen');
-    pointer('pointermove', 5, 2, 'pen');
-    expect(el.querySelector('.am__finger, [class*="finger"]')).not.toBeNull();
     pointer('pointercancel', 4, 2, 'pen');
     pointer('pointerup', 4, 2, 'pen');
     expect(places).toEqual([]);
