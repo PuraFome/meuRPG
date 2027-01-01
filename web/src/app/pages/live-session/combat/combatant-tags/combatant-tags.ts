@@ -213,7 +213,7 @@ export class CombatantTags {
   readonly label = input('');
   /** See `concentrationMark`: `null` for none. */
   readonly concentration = input<string | null>(null);
-  /** Whether a condition says where it comes from (", Ogro"). */
+  /** Whether a condition or a state says where it comes from (", Ogro", " por Brisa"). */
   readonly causes = input(true);
   /** One tag only, with "+N" for the rest. */
   readonly compact = input(false);
@@ -235,7 +235,7 @@ export class CombatantTags {
     const names = this.names();
     return [
       ...this.states().map((s) => {
-        const chip = stateChip(s, this.people());
+        const chip = stateChip(s, this.people(), this.causes());
         return {
           key: `state:${s.id}`,
           text: chip.text,

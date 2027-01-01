@@ -18,7 +18,7 @@ export function conditionsSaid(c: Combatant, people: readonly Combatant[]): stri
   const squeezed = squeezedLabel(c.effectLabels);
   const names = rowTags(c);
   const marks = squeezed && !names.includes(squeezed) ? [...names, squeezed] : names;
-  return [...c.states.map((s) => stateChip(s, people).text), ...marks];
+  return [...c.states.map((s) => stateChip(s, people, false).text), ...marks];
 }
 
 /** The name of a row's head ("Goblin 1, é a vez, 7 de 7 PV"): who, whether it is their turn, their state and hit points. */
