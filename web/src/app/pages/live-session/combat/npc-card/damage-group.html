@@ -63,11 +63,11 @@
             <div class="who__other">
               <mat-form-field appearance="outline" class="other__field" subscriptSizing="dynamic">
                 <mat-label>{{ words().title }} a aplicar em {{ r.v.target }}</mat-label>
-                <input #otherField matInput type="text" inputmode="numeric" maxlength="4" autocomplete="off" [value]="otherText()" [attr.aria-invalid]="otherValue() === null" (input)="otherInput.emit($event)" (keydown.enter)="otherValue() !== null && applyOne.emit({ p: r.p, amount: otherValue()! })" />
+                <input #otherField matInput type="text" inputmode="numeric" maxlength="4" autocomplete="off" [value]="otherText()" [attr.aria-invalid]="otherValue() === null" (input)="otherInput.emit($event)" (keydown.enter)="!r.v.applyHeld && otherValue() !== null && applyOne.emit({ p: r.p, amount: otherValue()! })" />
                 <mat-hint>{{ otherValue() === null ? 'Digite um número de 0 a 9.999.' : 'O dado deu ' + r.v.total + '.' + words().example }}</mat-hint>
               </mat-form-field>
               <div class="dmg__buttons">
-                <button matButton="outlined" type="button" class="dmg__apply" [disabled]="busy() || otherValue() === null" disabledInteractive (click)="otherValue() !== null && applyOne.emit({ p: r.p, amount: otherValue()! })">
+                <button matButton="outlined" type="button" class="dmg__apply" [disabled]="busy() || otherValue() === null || !!r.v.applyHeld" disabledInteractive [attr.aria-describedby]="r.v.applyHeld ? 'held-' + head().p.id : null" (click)="!r.v.applyHeld && otherValue() !== null && applyOne.emit({ p: r.p, amount: otherValue()! })">
                   Aplicar {{ otherValue() ?? '' }} de {{ words().noun }}
                 </button>
                 <button matButton="outlined" type="button" class="dmg__skip" (click)="closeOther.emit(r.id)">Voltar</button>

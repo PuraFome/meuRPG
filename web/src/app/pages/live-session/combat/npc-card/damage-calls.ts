@@ -76,8 +76,11 @@ export class DamageCalls {
     }
     this.tried.set(p);
     this.errorAt.set(card);
+    const [about, what] = p.healing
+      ? (['healing', 'resolver a cura'] as const)
+      : (['damage', 'resolver o dano'] as const);
     await runBusy(this.busy, this.error, work, (err) =>
-      this.error.set(goneError('damage', err, p.healing ? 'resolver a cura' : 'resolver o dano')),
+      this.error.set(goneError(about, err, what)),
     );
   }
 
