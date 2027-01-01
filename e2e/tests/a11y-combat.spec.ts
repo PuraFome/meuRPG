@@ -1858,7 +1858,7 @@ async function scanTemporaryScreens(browser: Browser, colorScheme: 'light' | 'da
     await expect(order.getByText('+8 temp.')).toBeVisible();
     await expectScreenPasses(m, `A linha fechada do mestre com PV temporários ${where}`);
     await openOrderRow(m, 'Pensantus');
-    await expect(order.getByText(/23 de 23 PV · 8 temporários/)).toBeVisible();
+    await expect(order.getByText(/23 de 23 PV\s·\s8 temporários/)).toBeVisible();
     await expectScreenPasses(m, `A linha aberta do mestre com PV temporários ${where}`);
 
     await passTurnsToAndWait(m, campaignId, 'Pensantus', p);
