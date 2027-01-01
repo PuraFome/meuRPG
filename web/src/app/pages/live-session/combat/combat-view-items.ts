@@ -48,6 +48,10 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     note: (text) => this.actionNote.set(text),
     onTurnPanel: () => !this.isMaster() && this.myTurn() && !this.ownDown() && !this.creatureTab(),
   });
+  /** A sheet with something unsent closed with its turn: said in the same notice. */
+  protected turnPassed(): void {
+    this.featureRiders.gone.turnPassed();
+  }
   /** "Entendi" on a rider's notice: its button leaves with it, and the focus goes on. */
   protected dismissGone(): void {
     this.featureRiders.gone.clear();

@@ -187,10 +187,8 @@ export abstract class CombatViewStateDirective {
     inject(DestroyRef).onDestroy(() => this.fightSheets.show(''));
   }
 
-  /** A sheet with something unsent closed with its turn: said where a window that closed by itself is. */
-  private turnPassed(): void {
-    this.state().noteReactionClosed('turn', 'A vez passou.');
-  }
+  /** Says that a sheet with something unsent closed with its turn. */
+  protected abstract turnPassed(): void;
 
   /** The fight is on a map with no fog: the light does not count, and the master's roll mode picker says so. */
   private readonly combatFog = inject(CombatFog);

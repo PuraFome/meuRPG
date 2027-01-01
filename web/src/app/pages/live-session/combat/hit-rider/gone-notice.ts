@@ -48,19 +48,33 @@ function fitted(lapses: readonly Lapse[]): string {
   return named > 0 ? sentence(passed, dead, named) : '';
 }
 
+const PASSED = 'A vez passou.';
+
+/** The lapses' sentence, and that the turn passed when a sheet closed with it. */
+function said(lapses: string, closed: boolean): string {
+  return !closed || lapses.startsWith(PASSED) ? lapses : `${PASSED} ${lapses}`.trim();
+}
+
 /**
  * What passed without an answer, in one notice. It stays through the turn that follows the one it was raised in and goes
  * with the one after; another lapse joins it and starts that life again.
  */
 export class GoneNotice {
   private readonly lapses = signal<readonly Lapse[]>([]);
-  readonly text = computed(() => fitted(this.lapses()));
+  private readonly closed = signal(false);
+  readonly text = computed(() => said(fitted(this.lapses()), this.closed()));
   private turns = 0;
   private seen: ReturnType<typeof turnSeen> | null = null;
 
   add(what: string, passed: boolean): void {
     this.turns = 0;
     this.lapses.update((all) => [...all, { what, passed }]);
+  }
+
+  /** A sheet with something unsent closed with its turn: it lives as a lapse does. */
+  turnPassed(): void {
+    this.turns = 0;
+    this.closed.set(true);
   }
 
   /** The combat on screen: another turn counts, and neither the group of a joint turn arriving late nor a part ending is one. */
@@ -74,5 +88,6 @@ export class GoneNotice {
 
   clear(): void {
     this.lapses.set([]);
+    this.closed.set(false);
   }
 }
