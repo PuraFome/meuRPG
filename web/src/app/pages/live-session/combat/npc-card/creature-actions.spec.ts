@@ -32,6 +32,8 @@ import type { CombatState } from '../../../../core/combat/combat-state';
 import { combatant, creatureAction, encounter } from '../../../../core/combat/combat-testing';
 import { settle } from '../../../../../test-settle';
 import { CreatureActions, type CreatureAreaRequest } from './creature-actions';
+import { SURPRISED_WHY } from '../../../../core/combat/surprise';
+import { MasterHides } from '../contest-master/master-hides';
 import { answerWarnings, warningError } from '../../../../shared/rule-warning/rule-warning-testing';
 import { MasterRule } from '../../../../../gen/meurpg/play/v1/rule_warning_pb';
 import { nextTurn } from '../../../../../test-settle';
@@ -694,5 +696,19 @@ describe('CreatureActions: a squeezed target (#973)', () => {
     expect(el.querySelector('app-check-box .mr-visually-hidden')?.textContent).toBe(
       'Alvo: Ogro, a 3,0 m, Espremido',
     );
+  });
+});
+
+describe('CreatureActions: a surprised NPC (#2089)', () => {
+  it('has "Usar" off with the reason of the attack roll', async () => {
+    const { fixture, root, use, useCreatureAction } = await open();
+    TestBed.inject(MasterHides).current.set({ surprised: () => ['hound'] } as never);
+    await settle(fixture);
+    const button = use('Forma etérea');
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    button.click();
+    await settle(fixture);
+    expect(useCreatureAction).not.toHaveBeenCalled();
+    expect(text(root)).toContain(SURPRISED_WHY);
   });
 });

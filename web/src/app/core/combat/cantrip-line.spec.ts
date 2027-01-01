@@ -13,10 +13,11 @@ describe('the "Truque" tag of an attack row (#1814)', () => {
     const weapon = { kind: AttackKind.WEAPON, castSpellKey: 'spell:booming-blade' };
     expect(attackTagsOf(option('spell:booming-blade@weapon:club', weapon))).toEqual(['Truque']);
     expect(attackTagsOf(option('monster:lamia#intoxicating-touch'))).toEqual([]);
-    expect(attackTagsOf(option('monster:lamia@mesa#intoxicating-touch'))).toEqual([]);
+    expect(attackTagsOf(option('creature:lamia@mesa#intoxicating-touch'))).toEqual([]);
   });
 
   it('leaves what the attack costs as it is', () => {
     expect(takesWholeAction(option('monster:lamia#intoxicating-touch').attack!)).toBe(true);
+    expect(takesWholeAction(option('creature:lamia@mesa#intoxicating-touch').attack!)).toBe(true);
   });
 });
