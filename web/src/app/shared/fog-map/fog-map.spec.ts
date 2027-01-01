@@ -261,6 +261,7 @@ describe('FogMap', () => {
     expect(Array.from(el.querySelectorAll('.mr-legend li'), (li) => plain(li))).toEqual([
       'Visto',
       'Penumbra',
+      'Não visto',
       'P Você',
     ]);
   });
