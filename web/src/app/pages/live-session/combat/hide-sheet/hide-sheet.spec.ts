@@ -239,6 +239,14 @@ describe('HideSheet (board W7-Xc 8)', () => {
     expect(text()).toContain('Você está escondida.');
   });
 
+  it('tells a master acting for a character that it is in Stealth, by name (#1902)', () => {
+    const contests = new ContestState();
+    contests.applyAttempt(hideAttempt({ id: 'hd1', status: HideAttemptStatus.APPLIED }));
+    const { text } = setup({ attemptId: 'hd1', contests, master: true } as Partial<HideSheetData>);
+    expect(text()).toContain('Brisa está em Furtividade.');
+    expect(text()).not.toContain('Você está escondid');
+  });
+
   it('speaks of an NPC in the third person, and closes after the roll: the master decides on the card', async () => {
     const state = new CombatState();
     state.encounter.set(

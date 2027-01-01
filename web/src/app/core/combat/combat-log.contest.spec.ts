@@ -50,8 +50,8 @@ describe('the contest lines of the combat log (W7-X)', () => {
     [ContestLogLine.SURPRISED, 'Brisa', '', ' está surpresa'],
     [ContestLogLine.SURPRISE_CLEARED, 'Brisa', '', ' não está mais surpresa'],
     [ContestLogLine.STOOD_UP, 'Brisa', '', ' se levantou'],
-    [ContestLogLine.HIDE_REVEALED, 'Brisa', '', ' não está mais escondida'],
-    [ContestLogLine.HIDE_REVEALED, 'Nael', '', ' não está mais escondido'],
+    [ContestLogLine.HIDE_REVEALED, 'Brisa', '', ' não está mais em Furtividade'],
+    [ContestLogLine.HIDE_REVEALED, 'Nael', '', ' não está mais em Furtividade'],
   ])('%s', (kind, actor, target, text) => {
     expect(line(kind, actor, target)?.text).toBe(text);
   });
