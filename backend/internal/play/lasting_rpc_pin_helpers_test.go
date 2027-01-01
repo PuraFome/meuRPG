@@ -314,7 +314,7 @@ func (a *armed) rpcEvents(t *testing.T, kinds ...string) string {
 	var lines []string
 	for _, r := range found {
 		var v any
-		if err := json.Unmarshal([]byte(r.payload), &v); err != nil {
+		if err := json.Unmarshal([]byte(sortEmbeddedJSON(t, r.payload)), &v); err != nil {
 			t.Fatalf("read a payload: %v", err)
 		}
 		rpcAnyTarget(v, labels)
