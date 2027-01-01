@@ -165,4 +165,15 @@ describe('GroupCheckCard', () => {
     await settle();
     expect(textOf(el.querySelector('button')!)).toBe('Abrir a folha');
   });
+
+  it('says the master ended a check the player never answered', async () => {
+    const { el, settle, fixture } = setup();
+    await settle();
+
+    api.group = groupCheck({ youRoll: false, open: false, members: [member()] });
+    fixture.componentRef.setInput('tick', 1);
+    await settle();
+
+    expect(textOf(el)).toContain('O mestre encerrou o teste.');
+  });
 });

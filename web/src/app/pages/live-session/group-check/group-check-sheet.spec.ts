@@ -370,3 +370,88 @@ describe('GroupCheckSheet (board W7-Xc 10)', () => {
     });
   });
 });
+
+describe('GroupCheckSheet: what ends it (#1879)', () => {
+  let api: FakeContestClient;
+  let close: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    Element.prototype.scrollTo = vi.fn() as never;
+  });
+
+  function setup(view = asking()) {
+    api = new FakeContestClient();
+    close = vi.fn();
+    const state = new GroupCheckState();
+    state.apply(view);
+    const data: GroupCheckSheetData = {
+      campaignId: 'c',
+      diceMode: DiceMode.PLAYERS_CHOOSE,
+      preference: DicePreference.APP,
+      state,
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ContestClient, useValue: api.as() },
+        { provide: MAT_DIALOG_DATA, useValue: data },
+        { provide: MatDialogRef, useValue: { close, disableClose: false } },
+      ],
+    });
+    const fixture = TestBed.createComponent(GroupCheckSheet);
+    fixture.detectChanges();
+    const settle = async () => {
+      for (let i = 0; i < 3; i++) {
+        await fixture.whenStable();
+        fixture.detectChanges();
+      }
+    };
+    const roll = () =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
+        .find((b) => textOf(b).includes('Rolar no app'))!
+        .click();
+    return { state, settle, roll };
+  }
+
+  const answered = () =>
+    groupCheck({ youRoll: false, members: [member({ answered: true })] });
+
+  it.each([
+    ['the master ends the check', () => groupCheck({ ...asking(), open: false })],
+    ['the master replaces it', () => groupCheck({ ...asking(), id: 'check-2' })],
+    ['the same player answers on another page', answered],
+  ])('closes with its roll unsent when %s', async (_, next) => {
+    const { state, settle } = setup();
+    await settle();
+    expect(close).not.toHaveBeenCalled();
+
+    state.apply(next());
+    await settle();
+
+    expect(close).toHaveBeenCalled();
+  });
+
+  it('keeps the result on the page that rolled until the check ends', async () => {
+    const { state, settle, roll } = setup();
+    api.group = answered();
+    roll();
+    await settle();
+    expect(close).not.toHaveBeenCalled();
+
+    state.apply(groupCheck({ ...answered(), open: false }));
+    await settle();
+
+    expect(close).toHaveBeenCalled();
+  });
+
+  it('stays while its request is in the air', async () => {
+    const { state, settle, roll } = setup();
+    api.rollGroupCheck = () => new Promise(() => undefined);
+    roll();
+    await settle();
+
+    state.apply(groupCheck({ ...asking(), open: false }));
+    await settle();
+
+    expect(close).not.toHaveBeenCalled();
+  });
+});

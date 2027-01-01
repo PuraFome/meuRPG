@@ -5,6 +5,7 @@ import type { Observable } from 'rxjs';
 
 import { type Encounter, EncounterStatus } from '../../../gen/meurpg/play/v1/combat_pb';
 import { RollAnimator } from '../roll-overlay/roll-animator';
+import type { Standing } from './turn-standing';
 
 /** The fight on screen, as its sheets know it: `''` when there is none or it is over. */
 export function fightOn(e: Encounter | null): string {
@@ -79,6 +80,17 @@ export class FightSheets {
         }
       },
     };
+  }
+
+  private readonly told = new WeakMap<object, { standing: () => Standing; close?: () => void }>();
+
+  /** What a sheet says of itself (`sheetStands`), by its dialog's or bottom sheet's ref. */
+  tell(ref: object, standing: () => Standing, close?: () => void): void {
+    this.told.set(ref, { standing, close });
+  }
+
+  standingOf(ref: object): Standing | undefined {
+    return this.told.get(ref)?.standing();
   }
 
   private hold(close: () => void, closed: Observable<unknown> | undefined): void {

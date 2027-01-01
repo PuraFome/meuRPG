@@ -38,6 +38,8 @@ export interface Opened {
   readonly close: (result?: unknown) => void;
   /** It was closed: by `close` above, or by the page through the ref (`close`, `dismiss`). */
   readonly closed: boolean;
+  /** The dialog's or bottom sheet's ref the view got. */
+  readonly ref: object;
 }
 
 /** One call to the combat client: its name and the arguments it got. */
@@ -130,6 +132,7 @@ export function mountCombatView(opts: MountOptions) {
       component,
       config,
       closed: false,
+      ref: {} as object,
       close: (value?: unknown) => {
         sheet.closed = true;
         if (value !== undefined) {
@@ -145,14 +148,16 @@ export function mountCombatView(opts: MountOptions) {
     open: (component: Type<unknown>, config: Opened['config']) => {
       const closed = new Subject<unknown>();
       const sheet = record(component, config, closed);
-      return { afterClosed: () => closed.asObservable(), close: sheet.close };
+      sheet.ref = { afterClosed: () => closed.asObservable(), close: sheet.close };
+      return sheet.ref;
     },
   };
   const bottomSheet = {
     open: (component: Type<unknown>, config: Opened['config']) => {
       const closed = new Subject<unknown>();
       const sheet = record(component, config, closed);
-      return { afterDismissed: () => closed.asObservable(), dismiss: sheet.close };
+      sheet.ref = { afterDismissed: () => closed.asObservable(), dismiss: sheet.close };
+      return sheet.ref;
     },
   };
   TestBed.configureTestingModule({

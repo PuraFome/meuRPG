@@ -6,6 +6,7 @@ import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1
 import {
   CombatantKind,
   CombatantSide,
+  CombatantState,
   CoverDegree,
   CoverSource,
   CriticalDamageRule,
@@ -22,6 +23,7 @@ import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { AttackSheet, type AttackSheetData } from './attack-sheet';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { answerWarnings, warningError } from '../../../../shared/rule-warning/rule-warning-testing';
+import { FightSheets } from '../../../../shared/sheet/fight-sheets';
 import { nextTurn, settle } from '../../../../../test-settle';
 
 const plain = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').trim();
@@ -505,5 +507,56 @@ describe('AttackSheet: a squeezed target (#973)', () => {
     });
     const rows = Array.from(state.el.querySelectorAll('label.target'));
     expect(rows.map((r) => !!r.querySelector('.squeezed'))).toEqual([false, true]);
+  });
+});
+
+describe('AttackSheet: what it says, and what ends it (#1879)', () => {
+  const rolled = {
+    id: 'p1',
+    attackerId: 't',
+    targetId: 'cap',
+    status: PendingDamageStatus.APPLIED,
+    amount: 2,
+    damageTypePt: 'fogo',
+    roll: { diceCount: 1, diceSides: 8, faces: [2], modifier: 0, total: 2, physical: false },
+  };
+  const api = {
+    rollDamage: async () => ({
+      encounter: encounter({ combatants: [toren, brisa, cap] }),
+      pending: rolled,
+    }),
+  };
+  const rollIt = async () => {
+    const m = setup({ diceMode: DiceMode.PLAYERS_CHOOSE, pending: {}, api });
+    const ref = TestBed.inject(MatDialogRef);
+    expect(TestBed.inject(FightSheets).standingOf(ref)).toBe('waits');
+    [...m.el.querySelectorAll('button')]
+      .find((b) => plain(b.textContent).includes('Rolar dano no app'))!
+      .click();
+    await m.fixture.whenStable();
+    m.fixture.detectChanges();
+    return { ...m, ref };
+  };
+
+  it('reports a damage to roll as something that waits, and the damage rolled as a result', async () => {
+    const { ref } = await rollIt();
+    expect(TestBed.inject(FightSheets).standingOf(ref)).toBe('result');
+  });
+
+  it('keeps its words when the target falls later', async () => {
+    const { el, fixture } = await rollIt();
+    const said = plain(el.querySelector('.after')?.textContent);
+    expect(said).not.toBe('');
+
+    const data = TestBed.inject(MAT_DIALOG_DATA) as AttackSheetData;
+    data.state.apply(
+      encounter({
+        revision: 9,
+        combatants: [toren, brisa, { ...cap, state: CombatantState.DEFEATED }],
+      }),
+    );
+    fixture.detectChanges();
+
+    expect(plain(el.querySelector('.after')?.textContent)).toBe(said);
   });
 });

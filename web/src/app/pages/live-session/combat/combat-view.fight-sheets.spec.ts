@@ -1,14 +1,20 @@
 // A sheet opened for a fight closes when that fight ends or is no longer the one on screen (#2012).
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import { create } from '@bufbuild/protobuf';
 
 import {
   type Encounter,
   EncounterMode,
   EncounterStatus,
+  SpellZoneSchema,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { TurnOptionsSchema } from '../../../../gen/meurpg/rules/v1/rules_pb';
 import { combatant, encounter } from '../../../core/combat/combat-testing';
 import { settle } from '../../../../test-settle';
+import { FightSheets } from '../../../shared/sheet/fight-sheets';
+import type { Standing } from '../../../shared/sheet/turn-standing';
+import { openUseConsumable } from '../../../shared/consumable-use/use-consumable-sheet';
 import { type MountOptions, mountCombatView } from './combat-view-testing';
 
 const toren = combatant({ id: 't', label: 'Toren', characterId: 'toren-c', mine: true } as never);
@@ -78,11 +84,11 @@ describe('the sheets of a fight (#2012)', () => {
     expect(m.opened[0].closed).toBe(true);
   });
 
-  it('closes nothing on a change inside the same fight', async () => {
+  it('closes nothing on a change inside the same turn', async () => {
     const m = await mount();
     m.view.openAttack('attack:longsword');
 
-    await show(m, fight({ revision: 5, round: 3, currentCombatantId: 'g' }));
+    await show(m, fight({ revision: 5 }));
 
     expect(m.opened[0].closed).toBe(false);
   });
@@ -99,5 +105,143 @@ describe('the sheets of a fight (#2012)', () => {
     await asked;
 
     expect(m.opened).toHaveLength(0);
+  });
+});
+
+/** The turn goes to the Goblin, and comes back in the next round. */
+const PASSED = () => fight({ ...ZONE, revision: 5, currentCombatantId: 'g' });
+const MINE_AGAIN = () => fight({ revision: 7, round: 2 });
+const PASSED_AGAIN = () => fight({ revision: 9, round: 2, currentCombatantId: 'g' });
+
+const feature = { action: { key: 'feature:x', namePt: 'Toque' }, choices: [], targetMax: 0 };
+const OPENERS: readonly [string, (view: any) => unknown][] = [
+  ['attack', (v) => v.openAttack('attack:longsword')],
+  ['feature-sheet (second wind)', (v) => v.sheets.actions.secondWind(toren, fight(), 'Retomar', 1)],
+  ['use-feature', (v) => v.sheets.actions.useFeature(toren, fight(), feature).subscribe()],
+  ['table-action', (v) => v.sheets.actions.tableAction(toren, fight(), feature)],
+  ['ready', (v) => v.sheets.actions.openReady()],
+  ['spend', (v) => v.sheets.actions.spend()],
+  ['search traps', (v) => v.sheets.actions.searchTraps()],
+  ['wild-shape', (v) => v.sheets.actions.wildShape()],
+  ['lay-on-hands', (v) => v.sheets.actions.resource('lay-on-hands', 'k', 't', 'encounter-1')],
+  ['flexible-casting', (v) => v.sheets.actions.resource('flexible-create', 'k', 't', 'encounter-1')],
+  ['bardic-inspiration', (v) => v.sheets.actions.resource('bardic-give', 'k', 't', 'encounter-1')],
+  ['help', (v) => v.contest.openHelp()],
+  ['hide', (v) => v.contest.openHide('standard:hide')],
+  ['cast', (v) => v.sheets.castSheet('spell:bolt')],
+  ['revivify', (v) => v.sheets.cast('spell:revivify')],
+  ['summon', (v) => v.sheets.cast('spell:summon')],
+  ['zone-move', (v) => v.sheets.moveZone('z', () => undefined, true)],
+  ['contest (escape)', (v) => v.contest.openEscape()],
+  ['contest (grapple)', (v) => v.contest.openAttack(1)],
+  ['use-consumable', (v) => openUseConsumable(v.dialog, v.bottomSheet, {} as never).subscribe()],
+];
+
+const spellOf = (key: string) => ({ enabled: true, spell: { key, name: key, level: 0 } });
+const wide = {
+  options: create(TurnOptionsSchema, {
+    attacks: [{ enabled: true, attack: sword }],
+    spells: [spellOf('spell:bolt'), spellOf('spell:summon'), spellOf('spell:revivify')],
+  }),
+  contestState: { grapplerId: 'g', escapeOptions: [], hideActions: [] },
+  contestAttackOptions: [{ kind: 1, targets: [] }],
+} as never;
+const SUMMONS = { summonOptions: async () => ({ spells: [{ spellKey: 'spell:summon' }] }) };
+const ZONE = { zones: [create(SpellZoneSchema, { id: 'z', spellNamePt: 'Raio' })] };
+
+async function openOne(open: (view: any) => unknown, over: Partial<MountOptions> = {}) {
+  const m = await mount({
+    enc: fight(ZONE),
+    turnOptions: () => wide,
+    creatures: SUMMONS,
+    ...over,
+  });
+  await open(m.view);
+  await settle(m.fixture);
+  expect(m.opened).toHaveLength(1);
+  return m;
+}
+
+const noticeOf = (m: Awaited<ReturnType<typeof mount>>) =>
+  m.el.querySelector('[data-testid="reaction-closed"]')?.textContent ?? '';
+
+describe('the sheets of a turn (#1879)', () => {
+  it.each(OPENERS)('closes the %s sheet when the turn passes, and says so', async (_, open) => {
+    const m = await openOne(open);
+
+    await show(m, PASSED());
+
+    expect(m.opened[0].closed).toBe(true);
+    expect(noticeOf(m)).toContain('A vez passou.');
+  });
+
+  it('keeps a sheet opened off turn until the own turn has come and passed', async () => {
+    const m = await openOne((v) => v.openAttack('attack:longsword'), { enc: PASSED() });
+
+    await show(m, fight({ revision: 6, currentCombatantId: 'x', combatants: [toren, goblin] }));
+    expect(m.opened[0].closed).toBe(false);
+
+    await show(m, MINE_AGAIN());
+    expect(m.opened[0].closed).toBe(false);
+
+    await show(m, PASSED_AGAIN());
+    expect(m.opened[0].closed).toBe(true);
+  });
+
+  it("leaves the master's own sheets open when the turn passes", async () => {
+    const m = await openOne((v) => v.sheets.actions.conditions('g'), { master: true });
+
+    await show(m, PASSED());
+
+    expect(m.opened[0].closed).toBe(false);
+    expect(noticeOf(m)).toBe('');
+  });
+});
+
+describe('a sheet that still has something to settle (#1879)', () => {
+  it.each([
+    ['a request in the air', 'waits'],
+    ['a held d20', 'waits'],
+    ['a damage to type', 'waits'],
+  ] as const)('stays past the turn with %s, and closes once it is settled', async (_, waits) => {
+    const m = await openOne((v) => v.openAttack('attack:longsword'));
+    const standing = signal<Standing>(waits);
+    TestBed.inject(FightSheets).tell(m.opened[0].ref, () => standing());
+
+    await show(m, PASSED());
+    expect(m.opened[0].closed).toBe(false);
+
+    standing.set('unsent');
+    await settle(m.fixture);
+    expect(m.opened[0].closed).toBe(true);
+    expect(noticeOf(m)).toContain('A vez passou.');
+  });
+
+  it('keeps a result until the turn passes, and closes it with no notice', async () => {
+    const m = await openOne((v) => v.openAttack('attack:longsword'));
+    TestBed.inject(FightSheets).tell(m.opened[0].ref, () => 'result');
+    await show(m, fight({ ...ZONE, revision: 3 }));
+    expect(m.opened[0].closed).toBe(false);
+
+    await show(m, PASSED());
+
+    expect(m.opened[0].closed).toBe(true);
+    expect(noticeOf(m)).toBe('');
+  });
+
+  it("keeps a window's sheet until its result, which gives way when the turn it was shown in passes", async () => {
+    const m = await openOne((v) => v.openAttack('attack:longsword'));
+    const standing = signal<Standing>('apart');
+    TestBed.inject(FightSheets).tell(m.opened[0].ref, () => standing());
+    await show(m, PASSED());
+    expect(m.opened[0].closed).toBe(false);
+
+    standing.set('result');
+    await settle(m.fixture);
+    expect(m.opened[0].closed).toBe(false);
+
+    await show(m, MINE_AGAIN());
+    expect(m.opened[0].closed).toBe(true);
+    expect(noticeOf(m)).toBe('');
   });
 });
