@@ -53,6 +53,8 @@ export class DamageCalls {
   readonly focusedLine = signal('');
   /** What became of the damages settled here or applied by the roll. */
   readonly done = signal<ReadonlyMap<string, Done>>(new Map());
+  /** What the temporary hit points took of each applied damage: "8 nos PV temporários". */
+  readonly taken = signal<ReadonlyMap<string, string>>(new Map());
   private listed: ReadonlySet<string> = new Set();
 
   constructor(private readonly h: DamageCallsHost) {}
@@ -87,7 +89,9 @@ export class DamageCalls {
     );
   }
 
-  record(id: string, what: Done): void {
+  record(id: string, what: Done, taken = 0): void {
+    const words = what === 'skipped' ? '' : temporaryTakenWords(what, taken).slice(2);
+    this.taken.update((all) => new Map(all).set(id, words));
     this.done.update((all) => new Map(all).set(id, what));
   }
 
@@ -188,7 +192,7 @@ export class DamageCalls {
     landed: number,
   ): void {
     this.renewKey(name);
-    this.record(p.id, landed);
+    this.record(p.id, landed, res.pending.temporaryTaken);
     this.h.state().apply(res.encounter);
     this.h.other.set(null);
     const target = res.encounter.combatants.find((c) => c.id === p.targetId);

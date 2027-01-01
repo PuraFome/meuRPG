@@ -227,6 +227,7 @@ export class PendingDamages {
       ...card,
       figure: figureLine(p, attack, card.weapon),
       fixed: isFlatDamage(p),
+      taken: this.calls.taken().get(p.id),
       heldId: card.applyHeld ? `held-${p.id}` : null,
       words: damageWords(p.healing),
       // A spell zone's damage names the zone in its own line: no title beside it.
@@ -345,7 +346,7 @@ export class PendingDamages {
       // A creature's damage lands with the roll: its row says what it took.
       for (const q of [res.pending, ...(res.cast ?? [])]) {
         if (q.status === PendingDamageStatus.APPLIED) {
-          this.calls.record(q.id, landedAmount(q) ?? 0);
+          this.calls.record(q.id, landedAmount(q) ?? 0, q.temporaryTaken);
         }
       }
       this.state().apply(res.encounter);

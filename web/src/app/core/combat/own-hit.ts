@@ -42,15 +42,13 @@ export function ownHitOf(hit: AttackHit): OwnHit {
   const a = hit.actorLabel && article(hit.actorLabel);
   const who = hit.actorLabel ? `${a === 'a' ? 'A' : 'O'} ${hit.actorLabel}` : 'Alguém';
   const from = hit.actorLabel ? `d${a} ${hit.actorLabel}` : 'de alguém';
-  const blow = `${hit.amount} de ${damageWords(hit.damageTypePt)}.`;
+  const blow = `${hit.amount} de ${damageWords(hit.damageTypePt)}`;
   return {
     id: hit.id,
-    text: hit.noAttackRoll ? `Você levou ${blow}` : `${who} acertou você: ${blow}`,
+    text: hit.noAttackRoll ? `Você levou ${blow}.` : `${who} acertou você: ${blow}.`,
     amount: hit.amount,
     temporaryTaken: hit.temporaryTaken,
-    short: hit.noAttackRoll
-      ? `${hit.amount} de ${damageWords(hit.damageTypePt)}`
-      : `${hit.amount} de dano ${from}`,
+    short: hit.noAttackRoll ? blow : `${hit.amount} de dano ${from}`,
   };
 }
 
@@ -81,7 +79,6 @@ export function temporaryTakenWords(amount: number, taken = 0, left = 0): string
 
 /** The whole sentence of a hit, with what the temporary hit points took. */
 export function ownHitSentence(hit: OwnHit, temporaryLeft: number): string {
-  const { amount = 0, temporaryTaken = 0 } = hit;
-  const words = temporaryTakenWords(amount, temporaryTaken, temporaryLeft);
+  const words = temporaryTakenWords(hit.amount ?? 0, hit.temporaryTaken, temporaryLeft);
   return `${hit.text.slice(0, -1)}${words}.`;
 }

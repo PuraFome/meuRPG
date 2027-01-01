@@ -478,6 +478,7 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   Under a step of a row that waits is the tick of the card of one damage ("Ignorar a resistência", a vulnerability, an immunity or a reduction too), for that target alone: its number, its hit points after, "Aplicar só em X" and "Aplicar nos N" follow it, and the bar does not.
   The row's ⋮ offers "Aplicar só em Brisa", "Aplicar outro valor em Brisa" and "Não aplicar em Brisa".
   A row that is done says "39 aplicado" or "não aplicado", and the focus goes to the next row's ⋮.
+  When the temporary hit points took some, a line of the row says "8 nos PV temporários" or "tudo nos PV temporários".
   Its steps leave out the ones the master ignored.
   "Voltar" returns the focus to the button that opened the question or the field.
   The buttons that give a reason for being off do nothing when pressed.
