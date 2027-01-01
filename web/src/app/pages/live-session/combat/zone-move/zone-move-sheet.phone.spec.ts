@@ -11,6 +11,7 @@ import {
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { combatant, encounter, spellZone } from '../../../../core/combat/combat-testing';
+import { AreaOverlay } from '../../../../shared/area-picker/area-overlay';
 import { CombatMap } from '../../../../shared/combat-map/combat-map';
 import { stubScreen } from '../../../../../test-phone';
 import { settle, stubScrollIntoView } from '../../../../../test-settle';
@@ -43,11 +44,22 @@ async function open(
     columns?: number;
     combatants?: ReturnType<typeof combatant>[];
     preview?: () => Promise<PreviewSpellZoneMoveResponse>;
+    /** A screen the spec can turn between a phone and a wider one. */
+    turns?: boolean;
   } = {},
 ) {
   TestBed.resetTestingModule();
   stubScreen(over.phone ?? true);
   const preview = vi.fn(over.preview ?? covering);
+  const turned: ((event: { matches: boolean }) => void)[] = [];
+  if (over.turns) {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: true,
+      addEventListener: (_: string, listener: (typeof turned)[number]) =>
+        query.includes('max-width') && turned.push(listener),
+      removeEventListener: () => undefined,
+    }));
+  }
   const zone = spellZone({
     id: 'z1',
     spellKey: over.sphere ? 'spell:flaming-sphere' : 'spell:moonbeam',
@@ -55,6 +67,9 @@ async function open(
     origin: { col: 4, row: 4 },
     moveRangeFt: 60,
   });
+  const board = signal(
+    encounter({ combatants: over.combatants ?? [brisa, goblin, other], zones: [zone] }),
+  );
   const data: ZoneMoveSheetData = {
     campaignId: 'c',
     encounterId: 'enc',
@@ -68,12 +83,7 @@ async function open(
       layers: null,
       fog: null,
     },
-    state: {
-      encounter: signal(
-        encounter({ combatants: over.combatants ?? [brisa, goblin, other], zones: [zone] }),
-      ),
-      apply: vi.fn(),
-    } as never,
+    state: { encounter: board, apply: vi.fn() } as never,
   };
   TestBed.configureTestingModule({
     providers: [
@@ -92,7 +102,20 @@ async function open(
       .triggerEventHandler('choose', { col, row: 4 });
     await settle(fixture);
   };
-  return { fixture, el, preview, line, pick };
+  const turn = async (phone: boolean) => {
+    turned.forEach((listener) => listener({ matches: phone }));
+    await settle(fixture);
+  };
+  const revise = async (revision: number) => {
+    board.set(encounter({ combatants: [brisa, goblin], zones: [zone], revision }));
+    await settle(fixture);
+  };
+  const off = () => el.querySelector('.foot .btn--go')!.getAttribute('aria-disabled') === 'true';
+  const drawn = () =>
+    fixture.debugElement
+      .queryAll(By.directive(AreaOverlay))
+      .map((d) => (d.componentInstance as AreaOverlay).squares());
+  return { fixture, el, preview, line, pick, turn, revise, off, drawn };
 }
 
 describe('ZoneMoveSheet on a phone', () => {
@@ -135,9 +158,6 @@ describe('ZoneMoveSheet on a phone', () => {
     const waiting = await open({ preview: () => new Promise(() => undefined) });
     await waiting.pick(7);
     expect(waiting.line()).toBe('Vendo quem está na área…');
-    const failed = await open({ preview: () => Promise.reject(new Error('no')) });
-    await failed.pick(7);
-    expect(failed.line()).toBe('Toque no mapa para escolher o ponto.');
   });
 
   it('scrolls nothing after a tap, and holds the height of the sheet', async () => {
@@ -147,6 +167,59 @@ describe('ZoneMoveSheet on a phone', () => {
     expect(plain(t.el.querySelector('app-move-summary')?.textContent)).toContain('4,5 m');
     expect(scroll).not.toHaveBeenCalled();
     expect(t.el.querySelector<HTMLElement>('.frame')!.style.height).toBe('86dvh');
+  });
+});
+
+describe('ZoneMoveSheet on a phone: the answer of the server', () => {
+  it('says a refused preview in the line, for any area, and keeps the move off', async () => {
+    const t = await open({ preview: () => Promise.reject(new Error('no')) });
+    await t.pick(7);
+    expect(t.line()).toBe('Algo deu errado. Tente de novo.');
+    expect(t.off()).toBe(true);
+    const sphere = await open({ sphere: true, preview: () => Promise.reject(new Error('no')) });
+    await sphere.pick(6);
+    expect(sphere.line()).toBe('Algo deu errado. Tente de novo.');
+    expect(sphere.el.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('counts nothing for an answer past the range', async () => {
+    const t = await open({
+      sphere: true,
+      preview: () =>
+        Promise.resolve(
+          answer({ origin: { col: 6, row: 4 }, nearSquares: [{ col: 7, row: 4 }], missingFt: 5 }),
+        ),
+    });
+    await t.pick(6);
+    expect(t.line()).toContain('Longe demais');
+    expect(t.off()).toBe(true);
+  });
+
+  it('draws the squares the server answered, as it counts them', async () => {
+    const t = await open();
+    await t.pick(7);
+    expect(t.drawn().at(-1)).toEqual([
+      expect.objectContaining({ col: 7, row: 4 }),
+      expect.objectContaining({ col: 8, row: 4 }),
+    ]);
+  });
+
+  it('never counts the answer of another square', async () => {
+    const t = await open({ turns: true });
+    await t.pick(7);
+    await t.turn(false);
+    await t.pick(12);
+    await t.turn(true);
+    expect(t.preview).toHaveBeenLastCalledWith('c', 'enc', 'z1', { col: 12, row: 4 }, false);
+    await t.turn(false);
+    expect(t.drawn().at(-1)).not.toContainEqual(expect.objectContaining({ col: 8, row: 4 }));
+  });
+
+  it('asks again after a change of the combat, for an area that is no sphere too', async () => {
+    const t = await open();
+    await t.pick(7);
+    await t.revise(9);
+    expect(t.preview).toHaveBeenCalledTimes(2);
   });
 });
 

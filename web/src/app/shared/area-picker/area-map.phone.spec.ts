@@ -336,6 +336,15 @@ describe('AreaMap: the words follow the finger', () => {
     expect(hint(wall.el)).not.toContain('rraste');
   });
 
+  it('says nothing of dragging where the map has no zoom', async () => {
+    for (const phone of [true, false]) {
+      const t = await setup({ phone, coarse: true, columns: 8, rows: 6 });
+      expect(hint(t.el)).toContain('Toque para escolher o ponto.');
+      expect(hint(t.el)).not.toContain('rraste');
+      TestBed.resetTestingModule();
+    }
+  });
+
   it('keeps the words of a mouse where the pointer is fine', async () => {
     const t = await setup({ phone: false });
     expect(hint(t.el)).toContain('Toque no mapa ou arraste');

@@ -64,8 +64,9 @@ async function setup(
     await fixture.whenStable();
   };
   const alert = () => plain(el.querySelector('[role="alert"] p')?.textContent);
+  const line = () => plain(fixture.componentInstance.line());
   const live = () => plain(el.querySelector('[role="status"]')?.textContent);
-  return { fixture, el, picks, choose, press, alert, live };
+  return { fixture, el, picks, choose, press, alert, line, live };
 }
 
 describe('TeleportMap on a phone', () => {
@@ -93,7 +94,9 @@ describe('TeleportMap on a phone', () => {
     );
     await t.fixture.whenStable();
     expect(t.picks).toEqual([null]);
-    expect(t.alert()).toBe('Esse espaço não está disponível');
+    // a phone says it in the line over the buttons, and not a second time under the map
+    expect(t.line()).toBe('Esse espaço não está disponível');
+    expect(t.el.querySelector('[role="alert"]')).toBeNull();
   });
 
   it('answers a square past the edge as any square not seen, on a map of either size', async () => {
@@ -101,7 +104,7 @@ describe('TeleportMap on a phone', () => {
       const t = await setup({ columns, rows, fog: seen(columns, rows) });
       // column 8 is past the small map's edge, and not seen on the large one
       await t.choose(8, 4);
-      const said = [t.picks, t.alert(), t.live()];
+      const said = [t.picks, t.line(), t.live()];
       TestBed.resetTestingModule();
       return said;
     };
@@ -109,6 +112,40 @@ describe('TeleportMap on a phone', () => {
     expect(small).toEqual(await tap(20, 12));
     expect(small[0]).toEqual([null]);
     expect(small[1]).toBe('Esse espaço não está disponível');
+  });
+
+  it('answers a square past the west edge as any square not seen, on a map of either size', async () => {
+    const tap = async (columns: number, rows: number) => {
+      const t = await setup({ columns, rows, fog: seen(columns, rows) });
+      await t.choose(-1, 4);
+      const said = [t.picks, t.line(), t.live()];
+      TestBed.resetTestingModule();
+      return said;
+    };
+    const small = await tap(8, 6);
+    expect(small).toEqual(await tap(20, 12));
+    expect(small[0]).toEqual([null]);
+    expect(small[1]).toBe('Esse espaço não está disponível');
+  });
+
+  it('brings a square the arrows or the nudge moved out of the window back into it', async () => {
+    const t = await setup();
+    const box = t.el.querySelector<HTMLElement>('.scroller')!;
+    await t.choose(30, 20);
+    box.scrollLeft = 0;
+    const group = t.el.querySelector('[role="group"][tabindex="0"]')!;
+    group.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    await t.fixture.whenStable();
+    expect(box.scrollLeft).toBeGreaterThan(0);
+    await t.press('Afastar o mapa');
+    box.scrollLeft = 0;
+    await t.press('Um quadrado para a direita');
+    expect(box.scrollLeft).toBeGreaterThan(0);
+  });
+
+  it('says nothing of dragging where the whole map already fits', async () => {
+    const t = await setup({ columns: 8, rows: 6 });
+    expect(plain(t.el.querySelector('.hint')!.firstChild?.textContent)).not.toContain('arraste');
   });
 
   it('offers "Ajustar o ponto" under 44 px', async () => {

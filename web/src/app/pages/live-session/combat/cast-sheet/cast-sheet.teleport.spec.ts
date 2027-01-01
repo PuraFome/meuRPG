@@ -19,6 +19,8 @@ import { fakeCombatClient } from '../../../../core/combat/combat-client-testing'
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { TeleportMap } from '../../../../shared/area-picker/teleport-map';
+import { CombatMap } from '../../../../shared/combat-map/combat-map';
+import { stubScreen } from '../../../../../test-phone';
 import { settle } from '../../../../../test-settle';
 import { CastSheet, type CastSheetData } from './cast-sheet';
 
@@ -56,6 +58,7 @@ async function open(
     castSpell?: ReturnType<typeof vi.fn>;
     /** The phone's bottom sheet instead of the dialog. */
     sheet?: boolean;
+    combatants?: readonly ReturnType<typeof combatant>[];
   } = {},
 ) {
   TestBed.resetTestingModule();
@@ -91,7 +94,10 @@ async function open(
     diceMode: DiceMode.PLAYERS_CHOOSE,
     preference: DicePreference.APP,
     master: over.master ?? over.npc ?? false,
-    state: { encounter: signal(encounter({ combatants: [pensantus] })), apply: vi.fn() },
+    state: {
+      encounter: signal(encounter({ combatants: [...(over.combatants ?? [pensantus])] })),
+      apply: vi.fn(),
+    },
     map:
       over.map === false
         ? null
@@ -130,7 +136,13 @@ async function open(
     fixture.debugElement.query(By.directive(TeleportMap)).componentInstance.pick.emit({ col, row });
     await settle(fixture);
   };
-  return { fixture, el, cast, pickSquare, castSpell };
+  /** A square tried on the map itself, with the picker's own judgement. */
+  const tap = async (col: number, row: number) => {
+    fixture.debugElement.query(By.directive(CombatMap)).triggerEventHandler('choose', { col, row });
+    await settle(fixture);
+  };
+  const line = () => plain(el.querySelector('[foot] .missing')?.lastChild?.textContent);
+  return { fixture, el, cast, pickSquare, castSpell, tap, line };
 }
 
 describe('CastSheet: a teleport spell on the map', () => {
@@ -234,5 +246,39 @@ describe('CastSheet: a teleport spell on the map', () => {
     expect(phone.el.querySelector<HTMLElement>('.frame')!.style.height).toBe('86dvh');
     const dialog = await open();
     expect(dialog.el.querySelector<HTMLElement>('.frame')!.style.height).toBe('');
+  });
+});
+
+describe('CastSheet: a teleport spell on a phone', () => {
+  const goblin = combatant({ id: 'g1', label: 'Goblin 1', col: 3, row: 4 });
+  const phone = () => {
+    stubScreen(true);
+    return open({ sheet: true, combatants: [pensantus, goblin] });
+  };
+
+  it('keeps one line over the buttons: what to do, then the distance or the refusal', async () => {
+    const t = await phone();
+    expect(t.line()).toBe('Escolha no mapa o espaço para onde você vai.');
+    await t.tap(4, 4);
+    expect(t.line()).toBe('Espaço a 3,0 m de você.');
+    await t.tap(9, 4);
+    expect(t.line()).toBe('Longe demais');
+    await t.tap(3, 4);
+    expect(t.line()).toBe('Esse espaço não está disponível');
+    expect(t.el.querySelector('[role="alert"]')).toBeNull();
+    // the picker's live region says each pick; the line is not a second one
+    expect(t.el.querySelector('[foot] .missing')!.getAttribute('role')).toBeNull();
+    expect(t.el.querySelectorAll('[foot] .missing')).toHaveLength(1);
+  });
+
+  it('puts "Cancelar" beside the confirm, and holds the height only while the square is picked', async () => {
+    const t = await phone();
+    expect(t.cast().parentElement!.classList).toContain('actions--place');
+    const frame = () => t.el.querySelector<HTMLElement>('.frame')!.style.height;
+    expect(frame()).toBe('86dvh');
+    await t.tap(4, 4);
+    t.cast().click();
+    await settle(t.fixture);
+    expect(frame()).toBe('');
   });
 });

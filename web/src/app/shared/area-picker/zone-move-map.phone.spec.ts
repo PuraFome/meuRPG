@@ -81,6 +81,27 @@ describe('ZoneMoveMap on a phone', () => {
     expect(hint.querySelector('.mr-visually-hidden')!.textContent).toContain('As setas');
   });
 
+  it('says nothing of dragging where the whole map already fits', async () => {
+    const t = await setup({ columns: 8, rows: 6 });
+    expect(plain(t.el.querySelector('.hint')!.firstChild?.textContent)).toBe(
+      'Toque para escolher o ponto.',
+    );
+  });
+
+  it('brings a square the arrows or the nudge moved out of the window back into it', async () => {
+    const t = await setup();
+    await t.pick(20, 14);
+    const group = t.el.querySelector('[role="group"][tabindex="0"]')!;
+    t.scroller().scrollLeft = 0;
+    group.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    await t.fixture.whenStable();
+    expect(t.scroller().scrollLeft).toBeGreaterThan(0);
+    await t.press('Afastar o mapa');
+    t.scroller().scrollLeft = 0;
+    await t.press('Um quadrado para a direita');
+    expect(t.scroller().scrollLeft).toBeGreaterThan(0);
+  });
+
   it('takes a tap on a token as its square', async () => {
     const t = await setup();
     t.el.querySelector('[data-id="g1"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
