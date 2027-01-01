@@ -62,6 +62,7 @@ The browser draws what the server sends (reach from `GetMoveOptions`, totals, ve
 
 - **Combat bar** (`combat-bar`): under the app bar, sticky from 1024 px. It has the round and the name, the token with "Vez do Goblin 1", "Em seguida: …", the tags that wait ("Falta aplicar 5 de dano", "Esperando 2 respostas"; during a reaction, "Falta responder por Seraphin" while the player's answer is due and "Falta o teste da Armadura animada" while the master rolls the aggressor's save), "Encerrar combate" (outlined, asks in place) and "Próximo turno", the one filled button on the screen: the conversation's "Enviar" is outlined while a combat runs. While the initiative is set up the bar holds "Começar o combate" (dashed and `aria-disabled` until everyone has rolled, the reason linked by `aria-describedby`) and "Cancelar combate".
   After a walk of who is on turn the master's page reads the combat once for the movement spent, so "Próximo turno" asks nothing of a character who walked.
+  With several targets waiting, the tag counts them and adds nothing up: "Falta aplicar o dano em 4".
   A damage that waits says one number, the one applying it would take, after resistance, vulnerability and immunity; a reader without that number reads the rolled one, and the log reads what was sent.
   With something waiting, the question of "Encerrar combate" first names what is discarded and who takes it, in initiative order ("Será descartado: 9 de dano no Goblin 2 e 5 de dano em Toren.", "dano por rolar no Goblin 2").
   "Tirar" asks without the two numbers when the steps change the damage.
@@ -89,7 +90,7 @@ The browser draws what the server sends (reach from `GetMoveOptions`, totals, ve
   A damage with no attacker (a web that burns, a spell's zone) is titled "Dano em Toren", grouped by target. One whose creature left the fight has the same title, and the damages of that creature stay together.
   A player character's damage still to roll gives the master the roll here, and the card of that character's own turn has the same roll.
   A healing still to roll is named as one on the card and the bar ("Cura de Brisa em Toren", "Rolar cura", "Falta rolar a cura de Brisa").
-  The bar shows this damage only when the one on turn owes nothing, and only the first group: "Falta aplicar 5 de dano de Goblin 1" (or "em Toren", with no attacker in the fight), "Falta rolar o dano de Goblin 1", or "Falta a reação do alvo", which names nobody.
+  The bar shows this damage only when the one on turn owes nothing, and only the first group: "Falta aplicar 5 de dano de Goblin 1" (or "em Toren", with no attacker in the fight), "Falta aplicar o dano de Goblin 1 em 2" with several targets, "Falta rolar o dano de Goblin 1", or "Falta a reação do alvo", which names nobody.
   "Próximo turno" asks nothing about it, since passing the turn does not discard it.
   On a phone the tag shows, first that applies: what the one on turn owes, what the table waits for, this damage.
   While the one on turn owes only the target's reaction and the table has a wait to say, the tag shows the wait, with its count when it has one.
@@ -391,6 +392,26 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   It follows the number typed in "Aplicar outro valor" on every key; an amount that takes the mark away is said to a screen reader only.
   An NPC never has it, and no player's screen shows it.
   The reminder of a concentration save names the whole blow and the DC ("30 de dano, CD 15"); a character taken to 0 hit points has no reminder, as its concentration has ended.
+- **Damage of one roll** (`app-damage-group`): the damages of one cast or breath with the same type, and all healing or all harm, are one card.
+  A damage rolled alone has its own card.
+  The title is the action and whose it is ("Bola de Fogo do Ogro"), or "Dano do Ogro em 3" when the action has no name.
+  A ⋮ beside the title offers "Não aplicar em ninguém", which asks in place ("Descartar o dano em 3?").
+  Before the roll the card has the dice, "uma rolagem só, para os 3", and who takes "Dano inteiro" and who takes "Metade".
+  After it come the formula, one button ("Aplicar nos 3", "Aplicar nos outros 2" or "Aplicar em Brisa") and the list "Quem foi pego".
+  Each row has the name, its share, what changes it, the hit points before and after, the number and a ⋮.
+  The row's ⋮ offers "Aplicar só em Brisa", "Aplicar outro valor em Brisa" and "Não aplicar em Brisa".
+  A row that is done says "39 aplicado" or "não aplicado", and the focus goes to the next row's ⋮.
+  "Voltar" returns the focus to the button that opened the question or the field.
+  The buttons that give a reason for being off do nothing when pressed.
+  A creature's damage lands with the roll, and its row says what it took.
+  When a player rolled the cast, the card has rows for the characters that wait only.
+  The card closes when none of its damages waits, with a line that names who was applied ("Dano aplicado em Brisa e Toren.").
+  That line takes the focus and is read once.
+  A damage that "Desfazer" brings back waits again in a card.
+  The card of a creature's action stays under its result after the last apply.
+  The concentration reminders stay, one for each character, until the save is answered or the turn passes.
+  A healing card says "Rolar cura", "cura" and "aplicada" in every sentence, and its rows add the points back.
+  A spell zone's damage names the zone in its own line only ("Zona de magia: Nuvem de Adagas").
 - **Cast sheet:** levels are radio cards with `slot-dots`; a slot with none free is dashed with "Sem espaço livre"; the last slot warns in `warning-surface`.
   With Distant Spell chosen, the targets blocked as too far are the ones the server marks beyond the doubled range, and the row has no number of its own: "Longe demais, mesmo com Magia Distante".
   A spell that rolls to hit has the [distance row](#distance-to-the-target) in a combat without a map.

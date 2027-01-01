@@ -427,6 +427,8 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
   Um alvo que o mestre escolhe à mão fica enquanto estiver na lista, até um novo turno.
   A lista mantém a ordem do servidor.
   "Rolar ataque" funciona no app ou digitado ("Acertou contra CA 18 do Toren"), e "Aplicar 5 de dano" / "Não aplicar" (que pergunta "Descartar o dano de 5?").
+  Uma rolagem para vários alvos é um cartão só, com "Aplicar nos 3" sobre uma linha para cada alvo.
+  Cada linha pode ser aplicada sozinha, com outro valor, ou não ser aplicada.
   Enquanto há dano sem aplicar, "Próximo turno" pergunta "Há dano sem aplicar. Passar o turno mesmo assim?".
   A classe de armadura é só do mestre.
 - **Dado** a vez de um personagem de jogador que ainda não agiu (sem Ação, sem ação bônus, sem movimento gasto), **quando** o mestre toca em "Próximo turno", **então** o app pergunta no lugar "Passar a vez de Toren, que ainda não agiu?" com "Cancelar" e "Passar a vez" (um turno passado só volta com "Desfazer última ação" até a próxima criatura agir); a mesma pergunta vem, no mesmo lugar, de "Encerrar o turno de Toren" enquanto o mestre age pelo personagem; a vez de um NPC, de um personagem que agiu e de um personagem a 0 pontos de vida não perguntam: o teste contra a morte é a vez inteira dele, então depois de feito "Próximo turno" passa na hora.

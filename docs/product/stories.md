@@ -427,6 +427,8 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
   A target the master picks by hand stays while it is listed, until a new turn.
   The list keeps the server's order.
   "Rolar ataque" works in the app or typed ("Acertou contra CA 18 do Toren"), and "Aplicar 5 de dano" / "Não aplicar" (which asks "Descartar o dano de 5?").
+  A roll for several targets is one card, with "Aplicar nos 3" over one row for each target.
+  Each row can be applied alone, with another value, or not at all.
   While damage is unapplied, "Próximo turno" asks "Há dano sem aplicar. Passar o turno mesmo assim?".
   Armor class is master-only.
 - **Given** the turn of a player's character that has not acted (no Action, no bonus action, no movement spent), **when** the master taps "Próximo turno", **then** the app asks in place "Passar a vez de Toren, que ainda não agiu?" with "Cancelar" and "Passar a vez" (a turn that passed goes back with "Desfazer última ação" only until the next creature acts); the same question comes, in the same place, from "Encerrar o turno de Toren" while the master acts for the character; an NPC's turn, a character who acted and a character at 0 hit points are not asked: the death save is the whole of their turn, so once it is made "Próximo turno" passes at once.
