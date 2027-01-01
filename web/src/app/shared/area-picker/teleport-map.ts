@@ -54,7 +54,7 @@ let nextId = 0;
     >
     <app-combat-map
       [cellPx]="win.cell()"
-      [squarePicker]="{ hintId: id, sides: win.phone() }"
+      [squarePicker]="win.touch() ? { hintId: id, sides: win.phone() } : null"
       (keydown)="keepKeyed($event, win)"
       [image]="image()"
       [mapName]="mapName()"

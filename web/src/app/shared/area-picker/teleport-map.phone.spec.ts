@@ -130,4 +130,11 @@ describe('TeleportMap with a mouse', () => {
     expect(hint.querySelector('.mr-visually-hidden')).toBeNull();
     expect(plain(hint.textContent)).toContain('As setas movem o quadrado a partir de você.');
   });
+
+  it('leaves a click on a token as nothing', async () => {
+    const t = await setup({ phone: false });
+    t.el.querySelector('[data-id="g1"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await t.fixture.whenStable();
+    expect(t.picks).toEqual([]);
+  });
 });
