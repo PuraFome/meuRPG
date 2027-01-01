@@ -18,6 +18,8 @@ const overlap = (a: Box, b: Box): boolean =>
 const anyOverlap = (some: Box[], others: Box[]): boolean => some.some((a) => others.some((b) => overlap(a, b)));
 /** Nothing of the boxes sticks out of the frame sideways. */
 const within = (boxes: Box[], frame: Box): boolean => boxes.every((b) => b.x >= frame.x - 1 && b.x + b.width <= frame.x + frame.width + 1);
+/** Nor above or below it, with the same 3px of height a line may reach past. */
+const withinHeight = (boxes: Box[], frame: Box): boolean => boxes.every((b) => b.y >= frame.y - 3 && b.y + b.height <= frame.y + frame.height + 3);
 
 /** The rectangles the element's words take on screen. */
 const textBoxes = (el: Locator): Promise<Box[]> =>
@@ -71,6 +73,7 @@ async function checkSetupButtons(browser: Browser): Promise<void> {
         expect.soft(anyOverlap([buttons[i], ...own], named), `"${which}" sobre o nome ${where}`).toBe(false);
         expect.soft(buttons[i].height, `"${which}" com 44px ou mais ${where}`).toBeGreaterThanOrEqual(44);
         expect.soft(within(own, buttons[i]), `o texto de "${which}" inteiro ${where}`).toBe(true);
+        expect.soft(withinHeight(own, buttons[i]), `o texto de "${which}" inteiro por cima e por baixo ${where}`).toBe(true);
       }
       expect.soft(within([...named, ...sum, ...buttons, ...words.flat()], await boxOf(row)), `nada sai da linha ${where}`).toBe(true);
       expect.soft(await m.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `sem rolagem lateral ${where}`).toBe(true);
