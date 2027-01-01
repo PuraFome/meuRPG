@@ -191,3 +191,16 @@ func TestUndoEnds_AnAreaOfAForgottenSpellClosesTheWay(t *testing.T) {
 	c.wantWritten(t, `SELECT count(*) FROM session_events WHERE kind = 'lasting_effect_ended'`)
 	wantEndNotOffered(t, c.armed, e)
 }
+
+// An end whose event is too large to keep what it ended is no step.
+func TestUndoEnds_AnEndOverTheSizeBudgetIsNoStep(t *testing.T) {
+	t.Parallel()
+	a := newBlessParty(t)
+	e := a.closeFight(t)
+	a.mustAddEffect(t, e, "spell:longstrider", []string{"Toren"}, nil)
+	a.execSQL(t, `INSERT INTO combatant_states SELECT (jsonb_populate_record(s, jsonb_build_object('id', gen_random_uuid()))).*
+		FROM combatant_states s, generate_series(1, 40) WHERE s.kind = 'effect'`) // forty rows of it make the event too large
+	a.pressEnd(e, "spell:longstrider", "Toren", oneOnly)(t)
+	a.wantNoEndMarked(t)
+	wantEndNotOffered(t, a, e)
+}
