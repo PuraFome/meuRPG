@@ -1082,8 +1082,10 @@ func (b *logBuilder) reactionUsed(e playdb.ListEncounterEventsRow, entry *logEnt
 			host.stopByShield(h.Pending, h.AC)
 		}
 	}
-	if ev.Reaction != nil && ev.Reaction.Kind == string(reaction.Shield) {
-		b.raiseOpenHits(ev)
+	for _, h := range ev.StillHit {
+		if host, ok := b.byPending[h.Pending]; ok {
+			host.raiseArmorClass(h.Pending, h.AC)
+		}
 	}
 	return true
 }

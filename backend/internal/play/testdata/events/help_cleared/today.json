@@ -622,6 +622,13 @@
       "ac": 1
     }
   ],
+  "still_hit": [
+    {
+      "pending": "x",
+      "prev_status": "x",
+      "ac": 1
+    }
+  ],
   "attacks_before": 1,
   "as_reaction": true,
   "gave": {

@@ -285,7 +285,7 @@ func (s *Service) useShield(ctx context.Context, c *combatTx, w playdb.ReactionW
 	// The bonus holds for every attack on the target until its next turn, so the
 	// other hits already made, still waiting for the reaction or for their damage,
 	// are compared again too.
-	also, err := s.stopOtherHits(ctx, c, p, target)
+	also, still, err := s.stopOtherHits(ctx, c, p, target)
 	if err != nil {
 		return none, nil, err
 	}
@@ -299,7 +299,7 @@ func (s *Service) useShield(ctx context.Context, c *combatTx, w playdb.ReactionW
 	c.characterID = &target.CharacterID
 	return actionEvent{
 		Round: c.enc.Round, Secret: target.Hidden, AttackerHidden: attacker.Hidden, Actor: target.ID, Target: attacker.ID, Pending: p.ID, Key: shield, Slot: slot,
-		Stopped: stopped, AlsoStopped: also, ReactionBefore: target.ReactionUsed, ACBonusBefore: target.AcBonus, PrevStatus: p.Status,
+		Stopped: stopped, AlsoStopped: also, StillHit: still, ReactionBefore: target.ReactionUsed, ACBonusBefore: target.AcBonus, PrevStatus: p.Status,
 		Reaction: &reactionEvent{Kind: string(reaction.Shield), Window: w.ID, Used: true, Slot: slot, Stopped: stopped, ByMaster: c.master, Magic: windowTriggerOf(w).Magic, AC: shieldedClass(target, cmp.Or(windowTriggerOf(w).ACSum, windowTriggerOf(w).AC))},
 	}, vitals, nil
 }
@@ -451,13 +451,12 @@ func (s *Service) shieldChange(ctx context.Context, c *combatTx, v combatViewer,
 // stopOtherHits discards the hits on the target, other than answered, that the
 // Escudo's armor class stops: each is compared again with the armor class it was
 // compared with (cover included) plus the Escudo's 5, as the answered one is. It
-// returns what it discarded, for the undo.
-func (s *Service) stopOtherHits(ctx context.Context, c *combatTx, answered playdb.PendingDamage, target playdb.Combatant) ([]stoppedHit, error) {
+// returns what it discarded, for the undo, and the ones that still hit, for the log.
+func (s *Service) stopOtherHits(ctx context.Context, c *combatTx, answered playdb.PendingDamage, target playdb.Combatant) (out, still []stoppedHit, err error) {
 	open, err := c.q.ListOpenPendingDamages(ctx, c.enc.ID)
 	if err != nil {
-		return nil, fmt.Errorf("list the pending damage: %w", err)
+		return nil, nil, fmt.Errorf("list the pending damage: %w", err)
 	}
-	var out []stoppedHit
 	for _, o := range open {
 		if o.ID == answered.ID || o.TargetID != target.ID || o.AttackTotal == nil || o.AttackArmorClass == nil ||
 			(o.Status != pendingAwaitingReaction && o.Status != pendingAwaitingRoll) {
@@ -465,17 +464,18 @@ func (s *Service) stopOtherHits(ctx context.Context, c *combatTx, answered playd
 		}
 		ac := shieldedClass(target, *o.AttackArmorClass)
 		if *o.AttackTotal >= ac {
+			still = append(still, stoppedHit{Pending: o.ID, AC: ac})
 			continue
 		}
 		if _, err := c.q.SetPendingDamageStatus(ctx, playdb.SetPendingDamageStatusParams{ID: o.ID, Status: pendingDiscarded, ResolvedAt: &c.now}); err != nil {
-			return nil, fmt.Errorf("stop the other hit: %w", err)
+			return nil, nil, fmt.Errorf("stop the other hit: %w", err)
 		}
 		if err := s.endHitEffect(ctx, c, o.ID); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		out = append(out, stoppedHit{Pending: o.ID, PrevStatus: o.Status, AC: ac})
 	}
-	return out, nil
+	return out, still, nil
 }
 
 // DeclineReaction implements playv1connect.CombatServiceHandler.
