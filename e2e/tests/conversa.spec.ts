@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { type Browser, expect, type Page } from '@playwright/test';
 import { test } from './diagnostics';
 
 import { combatRPC, passTurnsTo, startEncounterRPC, tableForCombat } from './combat-support';
@@ -190,6 +190,15 @@ async function gapUnder(page: Page, text: string, composer: string): Promise<num
   return box.y - (line.y + line.height);
 }
 
+/** Reloads the page at a size, with the conversation in view: on a phone it is behind its tab. */
+async function reloadChatAt(page: Page, size: { width: number; height: number }): Promise<void> {
+  await page.setViewportSize(size);
+  await page.reload();
+  if (size.width < 768) {
+    await page.getByRole('button', { name: /^Conversa( \d+, \d+ mensage(?:m|ns) novas?)?$/ }).click();
+  }
+}
+
 test('a caixa de escrever fica dentro da janela, logo abaixo da conversa curta ou longa', { tag: ['@MR-051'] }, async ({ browser }) => {
   test.setTimeout(180_000);
   const table = await openConversaTable(browser, `Conversa longa ${Date.now()}`);
@@ -214,11 +223,7 @@ test('a caixa de escrever fica dentro da janela, logo abaixo da conversa curta o
     }
     for (const page of [master, pensantus]) {
       for (const size of chatSizes) {
-        await page.setViewportSize(size);
-        await page.reload();
-        if (size.width < 768) {
-          await page.getByRole('button', { name: /^Conversa( \d+, \d+ mensage(?:m|ns) novas?)?$/ }).click();
-        }
+        await reloadChatAt(page, size);
         await expect(lineOf(page, lastLine)).toBeAttached();
         await expectComposerInWindow(page);
         const feed = feedOf(page);
@@ -233,8 +238,8 @@ test('a caixa de escrever fica dentro da janela, logo abaixo da conversa curta o
   }
 });
 
-test('no combate a caixa de escrever e "Enviar" ficam dentro da janela, para o mestre e o jogador', { tag: ['@MR-051'] }, async ({ browser }) => {
-  test.setTimeout(180_000);
+/** The composer is whole in the window for the master and the player, in the initiative, off turn and on turn. */
+async function composerInFight(browser: Browser): Promise<void> {
   const viewport = { width: 1600, height: 900 };
   const masterContext = await newSignedInContext(browser, 'Mestre Teste', { viewport });
   const playerContext = await newSignedInContext(browser, 'Jogador Teste', { viewport });
@@ -278,4 +283,9 @@ test('no combate a caixa de escrever e "Enviar" ficam dentro da janela, para o m
     await playerContext.close();
     await masterContext.close();
   }
+}
+
+test('no combate a caixa de escrever e "Enviar" ficam dentro da janela, para o mestre e o jogador', { tag: ['@MR-051'] }, async ({ browser }) => {
+  test.setTimeout(180_000);
+  await composerInFight(browser);
 });
