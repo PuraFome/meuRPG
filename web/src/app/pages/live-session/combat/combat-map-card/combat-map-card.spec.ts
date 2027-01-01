@@ -177,32 +177,56 @@ describe('CombatMapCard, a player on a fog map', () => {
     ],
   });
 
-  it('crops to what the player knows, wider than the card so the tokens are readable', () => {
+  const surface = (el: HTMLElement) => el.querySelector<HTMLElement>('.cm__surface')!;
+  const frame = (el: HTMLElement) => [
+    el.querySelector<HTMLElement>('.cm')!.style.getPropertyValue('--cols'),
+    el.querySelector<HTMLElement>('.cm')!.style.getPropertyValue('--rows'),
+    surface(el).style.aspectRatio,
+  ];
+
+  it('is a window on what the player knows, two squares around and no narrower than tall', () => {
     const { el } = mount({
       isMaster: false,
       encounter: standing,
       fog: decodeVision(visionResponse(grid('BBBB'))),
     });
-    const crop = el.querySelector<HTMLElement>('.card__crop--on');
-    expect(crop).not.toBeNull();
-    // 4 known columns and 3 rows, two squares around: 8 x 7 squares, shown as at least a square, of a 20-column grid.
-    expect(el.querySelector<HTMLElement>('.card__shift')?.style.width).toBe('250%');
+    // 4 known columns and 3 rows: 8 x 7 squares.
+    expect(frame(el)).toEqual(['8', '7', '8 / 7']);
   });
 
-  it('shows the whole map when the player knows most of it, and to the master', () => {
-    const everything = Array.from({ length: 14 }, () => 'B'.repeat(20));
-    expect(
-      mount({ isMaster: false, fog: decodeVision(visionResponse(everything)) }).el.querySelector(
-        '.card__crop--on',
-      ),
-    ).toBeNull();
+  it('has the same frame and legend whatever the size of the map', () => {
+    const shown = (columns: number, rows: number) => {
+      const states = Array.from({ length: rows }, (_, r) =>
+        Array.from({ length: columns }, (_, c) =>
+          c >= 1 && c <= 6 && r >= 1 && r <= 4 ? 'B' : '.',
+        ).join(''),
+      );
+      const { el } = mount({
+        isMaster: false,
+        encounter: encounter({
+          gridColumns: columns,
+          gridRows: rows,
+          combatants: standing.combatants.map((c) => ({ ...c, col: 2, row: 2 })),
+        }),
+        fog: decodeVision(visionResponse(states)),
+      });
+      const said = [frame(el), el.querySelector('app-map-layers-legend')?.textContent];
+      TestBed.resetTestingModule();
+      return said;
+    };
+    expect(shown(8, 6)).toEqual(shown(20, 12));
+    // Also when the player knows nearly the whole map.
+    expect(shown(8, 6)[0]).toEqual(['10', '8', '10 / 8']);
+  });
+
+  it('shows the whole map to the master, and on a map without fog', () => {
     const master = mount({
       isMaster: true,
       encounter: standing,
       fog: decodeVision(visionResponse(grid('BBBB'))),
     });
-    expect(master.el.querySelector('.card__crop--on')).toBeNull();
-    expect(mount({ isMaster: false }).el.querySelector('.card__crop--on')).toBeNull();
+    expect(frame(master.el).slice(0, 2)).toEqual(['20', '14']);
+    expect(frame(mount({ isMaster: false }).el)[0]).toBe(String(encounter().gridColumns));
   });
 });
 
