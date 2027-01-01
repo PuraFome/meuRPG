@@ -152,6 +152,8 @@ type logSnapshot struct {
 	// the reasons and the requests the events point at
 	reasons  []playdb.CombatReason
 	requests []playdb.RollModeRequest
+	// after is what each pending damage with steps comes to after them, which only its row keeps.
+	after []playdb.ListEncounterAfterStepsRow
 }
 
 // readLogSnapshot reads the combat's events, its combatants and the master's undo marker
@@ -182,6 +184,9 @@ func (snap *logSnapshot) read(ctx context.Context, q *playdb.Queries, m authz.Me
 	}
 	if snap.requests, err = q.ListEncounterRollModeRequests(ctx, snap.enc.ID); err != nil {
 		return fmt.Errorf("list the requests: %w", err)
+	}
+	if snap.after, err = q.ListEncounterAfterSteps(ctx, snap.enc.ID); err != nil {
+		return fmt.Errorf("list the damages after their steps: %w", err)
 	}
 	// With the dismissed creatures and the players' characters taken out.
 	if snap.cs, err = combatantsOfLog(ctx, q, snap.enc.ID, snap.events); err != nil {
@@ -253,7 +258,7 @@ func (s *Service) ListCombatLog(
 func (s *Service) logEntries(ctx context.Context, m authz.Membership, snap *logSnapshot) []*logEntry {
 	slices.Reverse(snap.events) // oldest first, as buildLog reads them
 	entries := buildLog(snap.events)
-	rolls := newLogRolls(snap.reasons, snap.requests, s.namesFor(ctx, m.CampaignID))
+	rolls := newLogRolls(snap.reasons, snap.requests, snap.after, s.namesFor(ctx, m.CampaignID))
 	for _, e := range entries {
 		e.rolls, e.noMap = rolls, snap.enc.MapID == nil
 	}
@@ -1447,16 +1452,6 @@ func (e *logEntry) fillEffect(c *logViewing, out *playv1.CombatLogEntry) bool {
 	return true
 }
 
-// awaitedDamage fills the line of a damage the master settles after it (zoneTriggered): waiting or discarded (nobody can roll one whose creature
-// is dismissed), and the amount this viewer reads (awaitedAmount), nothing else of the damage (RN-10).
-func (e *logEntry) awaitedDamage(c *logViewing, le *playv1.CombatLogEffect) {
-	if le != nil {
-		waiting := e.status == playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_ROLL
-		le.AwaitsRoll, le.Discarded = waiting && !c.target.Dismissed, waiting && c.target.Dismissed || e.status == playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_DISCARDED
-		e.awaitedAmount(c, le)
-	}
-}
-
 func (e *logEntry) fillResource(c *logViewing, out *playv1.CombatLogEntry) bool {
 	out.Resource = resourceLogView(e.ev, c.v, c.actor, c.target)
 	if e.ev.Res != nil && e.ev.Res.Kind == resBardicGive && !c.v.master && !c.v.owns(c.actor) && !c.v.owns(c.target) {
@@ -1620,11 +1615,11 @@ func (e *logEntry) spellRiderKey(c *logViewing, out *playv1.CombatLogEntry, r *r
 // riderDamage adds the damage a creature's rider opened, as the viewer gets a cast target's.
 func (e *logEntry) riderDamage(c *logViewing, out *playv1.CombatLogHitRider, r *riderEvent) {
 	if dl, ok := e.pend[r.Pending]; ok {
-		out.Damage = dl.view(c.v, c.actor, c.target)
+		out.Damage = dl.view(c.v, e.rolls, c.actor, c.target)
 	}
 	for _, id := range r.More {
 		if dl, ok := e.pend[id]; ok {
-			out.MoreDamages = append(out.MoreDamages, dl.view(c.v, c.actor, c.target))
+			out.MoreDamages = append(out.MoreDamages, dl.view(c.v, e.rolls, c.actor, c.target))
 		}
 	}
 }
@@ -1684,6 +1679,7 @@ func (e *logEntry) attackDamage(c *logViewing, dice bool, out *playv1.CombatLogE
 	v := c.v
 	d := e.damage(dice, v.master, v.master || v.owns(c.target), v.saveDCFor(c.target), out)
 	e.dressDamage(d, v, dice, v.master || (c.target.Kind == kindPlayer && v.owns(c.target)), holdsHP(c.target))
+	e.rolls.owed(d, e.ev.Pending, v, c.target)
 	return d
 }
 
@@ -1954,12 +1950,12 @@ func (e *logEntry) spellTargetView(v combatViewer, h castHit, caster, target pla
 		if slices.Contains(e.stopped, h.Pending) { // Escudo stopped the spell attack
 			t.Outcome = playv1.AttackOutcome_ATTACK_OUTCOME_MISS
 		} else {
-			t.Damage = dl.view(v, caster, target)
+			t.Damage = dl.view(v, e.rolls, caster, target)
 		}
 	}
 	for _, id := range h.More { // the other damage types of the spell
 		if dl, ok := e.pend[id]; ok {
-			t.MoreDamages = append(t.MoreDamages, dl.view(v, caster, target))
+			t.MoreDamages = append(t.MoreDamages, dl.view(v, e.rolls, caster, target))
 		}
 	}
 	return t
@@ -1968,7 +1964,7 @@ func (e *logEntry) spellTargetView(v combatViewer, h castHit, caster, target pla
 // view is a spell target's damage or heal as the viewer gets it: the amount that
 // landed, the dice to the master and the caster's player, what the master
 // overruled to him alone.
-func (d *damageLog) view(v combatViewer, caster, target playdb.Combatant) *playv1.CombatLogDamage {
+func (d *damageLog) view(v combatViewer, rolls *logRolls, caster, target playdb.Combatant) *playv1.CombatLogDamage {
 	out := &playv1.CombatLogDamage{Status: d.status}
 	if d.discarded != nil && d.discarded.ConcentrationDC > 0 && v.saveDCFor(target) {
 		dc := d.discarded.ConcentrationDC
@@ -1989,6 +1985,7 @@ func (d *damageLog) view(v combatViewer, caster, target playdb.Combatant) *playv
 		return out
 	}
 	d.viewLanded(out, v, target)
+	rolls.owed(out, d.hit.Pending, v, target)
 	return out
 }
 
