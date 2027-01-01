@@ -384,7 +384,8 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   When the card of what was chosen still says why it cannot be held, the sheet says that reason instead and asks for no other pick: "O que você escolheu não pode mais ser preparado: ação já usada."
   A spell that goes takes its slot with it.
 - **Master's card** (`npc-card`): the screen's filled button is "Próximo turno"; "Rolar ataque" is outlined. The result is a block with its head ("Cimitarra em Brisa"), the formula, the pill ("Acertou", "Crítico", "Errou") and "contra CA 18 do Toren"; "Aplicar N de dano" (2 px `accent` outline) with "Não aplicar", which asks on the row. Passing the turn with damage pending asks "Há dano sem aplicar. Passar o turno mesmo assim?". When all that waits is healing, it asks "Há cura sem rolar. Passar o turno mesmo assim?". The roll buttons are off exactly when a roll would be refused.
-  The block says "contra CA N" of the class a stopped attack was judged against only when it is higher than the total (Escudo raised it); a Parry's says none.
+  The block says "contra CA N" of the class the attack was compared with last: after Escudo, the raised one, whether it stopped the hit or not.
+  A stopped attack says it only when it is higher than the total, so a Parry's says none.
   The log adds "(CA N)" after "o Escudo Arcano segurou" only when N is higher than the attack's total, so a Parry's line has no class.
   While a save or a reaction holds the damage, "Aplicar" is off, keeps the focus, and the line under it says whom it waits for ("Espere o teste de concentração de Lira.").
   A rolled damage that would kill a player's character outright (RN-03, `instant_death`) carries the "Morte instantânea" mark (`app-instant-death-mark`) between the hit points line, or the typed field, and the buttons: a danger notice with `skull`, what is left over against the maximum, and what "Aplicar" does.

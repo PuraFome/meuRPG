@@ -1072,6 +1072,8 @@ func (b *logBuilder) reactionUsed(e playdb.ListEncounterEventsRow, entry *logEnt
 			host.parried = append(host.parried, ev.Pending)
 		case ev.Stopped:
 			host.stopByShield(ev.Pending, ev.Reaction.armorClass())
+		case !parry:
+			host.raiseArmorClass(ev.Pending, ev.Reaction.armorClass())
 		}
 	}
 	for _, h := range ev.AlsoStopped {
@@ -1079,6 +1081,9 @@ func (b *logBuilder) reactionUsed(e playdb.ListEncounterEventsRow, entry *logEnt
 			host.hosts = append(host.hosts, e.ID)
 			host.stopByShield(h.Pending, h.AC)
 		}
+	}
+	if ev.Reaction != nil && ev.Reaction.Kind == string(reaction.Shield) {
+		b.raiseOpenHits(ev)
 	}
 	return true
 }

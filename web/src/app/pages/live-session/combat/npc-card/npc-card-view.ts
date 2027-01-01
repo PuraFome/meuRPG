@@ -8,6 +8,7 @@ import {
   type PendingDamage,
   type TargetInReach,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import type { LoggedStop } from '../../../../core/combat/combat-derived';
 import { isDead } from '../../../../core/combat/combat-view';
 import {
   type Attack,
@@ -221,20 +222,28 @@ function verdictOf(roll: AttackRoll, stopped: boolean, shield: string, destroyed
     : { word, icon: 'close', tone: 'miss' };
 }
 
+/** The roll with the class the log has for it (the one it was compared with last), and what stopped it. */
+function asLogged(sent: AttackRoll, logged: LoggedStop) {
+  if (typeof logged !== 'object') {
+    return { roll: sent, stopped: logged };
+  }
+  const same = logged.targetId === sent.targetId && logged.total === sent.d20?.total;
+  return { roll: same ? { ...sent, targetArmorClass: logged.ac } : sent, stopped: false as const };
+}
+
 /** The result box of the last roll. Escudo can turn a hit into a miss after the roll (the master's answer, or the
  * player's), and a reaction that holds the roll (Palavras de Interrupção) leaves no outcome until it is answered. */
 export function resultOf(
   last: LastRoll | null,
   e: Encounter,
-  /** `false` for a roll nothing stopped; the class the reaction stopped it at, or `true`, for one it stopped. */
-  stopped: boolean | number,
+  logged: LoggedStop,
   shield: string,
   attacks: readonly Attack[] = [],
 ) {
   if (!last) {
     return null;
   }
-  const roll = last.roll;
+  const { roll, stopped } = asLogged(last.roll, logged);
   const attack = attacks.find((a) => a.key === roll.attackKey);
   const target = e.combatants.find((c) => c.id === roll.targetId);
   const duplicate = duplicateOf(roll);

@@ -63,6 +63,7 @@ The undo gives the use back, as it gives a slot back.
 The same path serves any reaction spell the window handles.
 The attacker's sheet follows the answer: on each `encounter_changed` it reads `GetTurnOptions` again, a pending damage that is gone (Shield stopped the hit) turns the result into a miss, and one back in `AWAITING_ROLL` goes on to the damage.
 The player learns only that, never the armor class.
+The master's line of each hit compared with the raised class has that class, whether Escudo stopped it or not, the other hits that still waited included.
 
 ```mermaid
 sequenceDiagram

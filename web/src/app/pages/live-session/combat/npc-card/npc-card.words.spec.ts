@@ -43,8 +43,7 @@ describe('NpcCard: the words of the card', () => {
       subject?: Record<string, unknown>;
       options?: unknown;
       theatre?: boolean;
-      stopped?: boolean;
-      line?: Record<string, unknown>;
+      stopped?: boolean | { targetId: string; total: number; ac: number };
       roll?: Record<string, unknown>;
       people?: ReturnType<typeof combatant>[];
     } = {},
@@ -83,7 +82,6 @@ describe('NpcCard: the words of the card', () => {
     fixture.componentRef.setInput('options', opts.options ?? options());
     fixture.componentRef.setInput('theatre', opts.theatre ?? false);
     fixture.componentRef.setInput('reactionStopped', opts.stopped ?? false);
-    fixture.componentRef.setInput('attackLine', opts.line ?? null);
     fixture.detectChanges();
     return fixture;
   }
@@ -104,11 +102,11 @@ describe('NpcCard: the words of the card', () => {
   });
 
   it('says the class the log has for the same roll: the one a Shield that stopped nothing raised', async () => {
-    const line = { targetId: 'toren', attackRoll: { total: 17 }, targetArmorClass: 16 };
-    const el = await rolled(open({ roll: { targetArmorClass: 11 }, line }));
+    const line = { targetId: 'toren', total: 17, ac: 16 };
+    const el = await rolled(open({ roll: { targetArmorClass: 11 }, stopped: line }));
     expect(el.querySelector('.res__against')?.textContent).toBe('contra CA 16 do Toren');
-    const other = { ...line, attackRoll: { total: 9 } };
-    const older = await rolled(open({ roll: { targetArmorClass: 11 }, line: other }));
+    const other = { ...line, total: 9 };
+    const older = await rolled(open({ roll: { targetArmorClass: 11 }, stopped: other }));
     expect(older.querySelector('.res__against')?.textContent).toBe('contra CA 11 do Toren');
   });
 
