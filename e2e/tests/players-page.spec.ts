@@ -163,7 +163,7 @@ test('um golpe com a aba da criatura aberta é dito na linha do personagem, sem 
     const creature = p.locator('app-creature-hero');
     await expect(creature).toBeVisible();
     // The wolf's turn passes, and the page rests on its tab.
-    await passTurnsToAndWait(t.m, t.campaignId, 'Goblin 1', p);
+    await passTurnsToAndWait(t.m, t.campaignId, 'Goblin 2', p);
     const line = lineOf(p);
     await expect(line).toContainText('PV 24 de 24');
     await expect(creature).toBeVisible();
