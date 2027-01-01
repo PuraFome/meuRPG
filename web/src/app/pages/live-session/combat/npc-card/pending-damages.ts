@@ -215,7 +215,8 @@ export class PendingDamages {
       ...card,
       figure: figureLine(p, attack, card.weapon),
       fixed: isFlatDamage(p),
-      castTitle: this.titleOf(p),
+      heldId: card.applyHeld ? `held-${p.id}` : null,
+      heading: this.titleOf(p) || (this.named() ? card.title : ''),
     };
   }
   /** The title of a cast's or a spell's damage that has a name; `''` for any other. */

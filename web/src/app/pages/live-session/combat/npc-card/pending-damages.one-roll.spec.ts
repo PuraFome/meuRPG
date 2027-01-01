@@ -100,8 +100,8 @@ describe('PendingDamages: one card for one roll', () => {
       rows: () => Array.from(el.querySelectorAll('.who > li')).map(flat),
       more: (id: string) => el.querySelector<HTMLButtonElement>(`[data-row-menu="${id}"]`)!,
       /** The server's answer: the damage of `id` leaves the list. */
-      answers: (mock: ReturnType<typeof vi.fn>) =>
-        mock.mockImplementation(async (_c: string, _e: string, id: string) => {
+      answers: (mock: { mockImplementation: (f: (...args: string[]) => unknown) => unknown }) =>
+        mock.mockImplementation(async (_c, _e, id) => {
           const gone = list.find((p) => p.id === id)!;
           set(list.filter((p) => p.id !== id));
           return { encounter: enc, pending: gone, cast: [] };
