@@ -8350,8 +8350,13 @@ type Combatant struct {
 	InitiativeCorrected bool `protobuf:"varint,156,opt,name=initiative_corrected,json=initiativeCorrected,proto3" json:"initiative_corrected,omitempty"`
 	// CorrectInitiative takes this combatant. The master alone.
 	CanCorrectInitiative bool `protobuf:"varint,157,opt,name=can_correct_initiative,json=canCorrectInitiative,proto3" json:"can_correct_initiative,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// The combatants under an effect that this one's concentration holds, itself included, each
+	// once, in the order of the combatants. The master gets all of them. The combatant's own
+	// player gets the ones they see, and only under an effect whose name they read on that
+	// creature. Empty for everybody else.
+	ConcentrationTargetIds []string `protobuf:"bytes,158,rep,name=concentration_target_ids,json=concentrationTargetIds,proto3" json:"concentration_target_ids,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *Combatant) Reset() {
@@ -9189,6 +9194,13 @@ func (x *Combatant) GetCanCorrectInitiative() bool {
 		return x.CanCorrectInitiative
 	}
 	return false
+}
+
+func (x *Combatant) GetConcentrationTargetIds() []string {
+	if x != nil {
+		return x.ConcentrationTargetIds
+	}
+	return nil
 }
 
 // The Cutting Words settings of one bard, as the combat reads them (Combatant.cutting_words).
@@ -35393,7 +35405,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\bswim_dft\x18\x03 \x01(\x05R\aswimDft\x12\x1b\n" +
 	"\tclimb_dft\x18\x04 \x01(\x05R\bclimbDft\x12\x1d\n" +
 	"\n" +
-	"burrow_dft\x18\x05 \x01(\x05R\tburrowDft\"\x9e,\n" +
+	"burrow_dft\x18\x05 \x01(\x05R\tburrowDft\"\xd9,\n" +
 	"\tCombatant\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x121\n" +
@@ -35529,7 +35541,8 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x0finitiative_next\x18\x9a\x01 \x01(\x05H\fR\x0einitiativeNext\x88\x01\x01\x123\n" +
 	"\x15initiative_next_round\x18\x9b\x01 \x01(\x05R\x13initiativeNextRound\x122\n" +
 	"\x14initiative_corrected\x18\x9c\x01 \x01(\bR\x13initiativeCorrected\x125\n" +
-	"\x16can_correct_initiative\x18\x9d\x01 \x01(\bR\x14canCorrectInitiativeB\r\n" +
+	"\x16can_correct_initiative\x18\x9d\x01 \x01(\bR\x14canCorrectInitiative\x129\n" +
+	"\x18concentration_target_ids\x18\x9e\x01 \x03(\tR\x16concentrationTargetIdsB\r\n" +
 	"\v_initiativeB\x13\n" +
 	"\x11_initiative_bonusB\x12\n" +
 	"\x10_initiative_faceB\x15\n" +

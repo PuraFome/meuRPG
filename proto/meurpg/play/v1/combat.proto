@@ -3956,6 +3956,11 @@ message Combatant {
   bool initiative_corrected = 156;
   // CorrectInitiative takes this combatant. The master alone.
   bool can_correct_initiative = 157;
+  // The combatants under an effect that this one's concentration holds, itself included, each
+  // once, in the order of the combatants. The master gets all of them. The combatant's own
+  // player gets the ones they see, and only under an effect whose name they read on that
+  // creature. Empty for everybody else.
+  repeated string concentration_target_ids = 158;
 }
 
 // When a combatant that came into a running combat has its first turn (Combatant.first_turn).
