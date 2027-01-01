@@ -7,6 +7,12 @@ import type { OwnHit } from './own-hit';
 export type Hurt = OwnHit | 'correction';
 
 /**
+ * What else says a change of the hit points, so the vitals do not say it again: `card`, the turn card's own numbers
+ * (they say all of it); `bar`, the turn bar, and `strip`, which say a hit and no cure; `false`, nothing.
+ */
+export type SaidElsewhere = false | 'card' | 'bar' | 'strip';
+
+/**
  * Keeps the latest hit in `shown` for `TOAST_MS` of a visible page: a hidden one stops the count, so a locked phone
  * still finds it. A new one starts the time again. Call it in an injection context.
  */

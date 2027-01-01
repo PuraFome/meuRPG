@@ -10,6 +10,9 @@ import {
   input,
   output,
   viewChild,
+  DestroyRef,
+  untracked,
+  type WritableSignal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -24,6 +27,7 @@ import {
 import type { ContestTurnState } from '../../../../../gen/meurpg/play/v1/contest_types_pb';
 import type { EffectNote } from '../../../../../gen/meurpg/play/v1/lasting_effects_pb';
 import type { Hurt } from '../../../../core/combat/hit-news';
+import type { SaidElsewhere } from '../../../../core/combat/hit-news';
 import { hitSentence } from '../../../../core/combat/own-hit';
 import { contestNotes } from '../../../../core/combat/contest-view';
 import { noteParts } from '../../../../core/effects/effects';
@@ -157,6 +161,8 @@ export class TurnPanel {
     const hurt = this.hurt();
     return hurt ? hitSentence(hurt, this.hitPoints()?.temporary ?? 0) : '';
   });
+  /** Told who says the character's numbers while the card is on screen. */
+  readonly numbersSaid = input<WritableSignal<SaidElsewhere> | null>(null);
   protected readonly after = computed(() => (this.hit() ? null : this.banner().after));
   /** The name of the spell the player is concentrating on, or `''`. */
   readonly concentration = input('');
@@ -355,6 +361,11 @@ export class TurnPanel {
   });
 
   constructor() {
+    effect(() => {
+      const said = this.gone() ? false : this.compact() ? 'bar' : 'card';
+      untracked(() => this.numbersSaid()?.set(said));
+    });
+    inject(DestroyRef).onDestroy(() => this.numbersSaid()?.set(false));
     // From 1024px the turn bar sticks under the page's bars: what is focused or scrolled into view stops below it.
     keepClear(() => this.bar()?.nativeElement, 'top');
     // Focus moves to the hero when the turn arrives, once, so the next Tab

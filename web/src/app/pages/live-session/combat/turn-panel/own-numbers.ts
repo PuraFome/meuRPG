@@ -29,7 +29,8 @@ export interface OwnHitPoints {
  */
 @Component({
   selector: 'app-own-numbers',
-  host: { role: 'status', '[class.block]': 'block()' },
+  // Only what changed is read, so the line is not news again when a hit leaves.
+  host: { role: 'status', 'aria-atomic': 'false', '[class.block]': 'block()' },
   imports: [MatIconModule, SlotDots],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `

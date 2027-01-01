@@ -43,6 +43,7 @@ import { openHitDice } from '../hit-dice-sheet/hit-dice-sheet';
 import { PrepareNotice } from '../prepare-notice/prepare-notice';
 import { WildPools } from '../../../shared/wild-shape/wild-pools';
 import { PlayerSheetVm, VitalsVm } from '../../../core/play/live-session.types';
+import type { SaidElsewhere } from '../../../core/combat/hit-news';
 import { type OwnHit, ownHitSentence } from '../../../core/combat/own-hit';
 import { SlotDots } from '../../../shared/slot-dots/slot-dots';
 import {
@@ -309,8 +310,8 @@ export class PlayerVitals {
   protected readonly announcement = signal('');
   /** The latest attack that hurt this character, from the combat log (`null` outside a combat or without one). */
   readonly lastHit = input<OwnHit | null>(null);
-  /** A fight's turn card and strip say the hits and the master's corrections, so they are not said here too. */
-  readonly saidElsewhere = input(false);
+  /** What else says the change in a fight, so it is said once. */
+  readonly saidElsewhere = input<SaidElsewhere>(false);
   private hitStarted = false;
   private hitSeen = '';
   private hitSeenAt = 0;
@@ -357,7 +358,7 @@ export class PlayerVitals {
         return;
       }
       const elsewhere = untracked(() => this.saidElsewhere());
-      this.announcement.set(elsewhere ? numbers : `O mestre ajustou: ${numbers}`);
+      this.announcement.set(elsewhere === 'card' ? '' : elsewhere ? numbers : `O mestre ajustou: ${numbers}`);
     });
     // The log can arrive after the hit points: the adjustment just announced was the attack's damage.
     effect(() => {
@@ -383,7 +384,9 @@ export class PlayerVitals {
 
   private sayHit(hit: OwnHit, temporaryLeft: number, numbers: string): void {
     const elsewhere = untracked(() => this.saidElsewhere());
-    this.announcement.set(elsewhere ? '' : `${ownHitSentence(hit, temporaryLeft)} ${numbers}`);
+    const full = `${ownHitSentence(hit, temporaryLeft)} ${numbers}`;
+    // Beside the bar, which says only the sentence, the numbers are said here.
+    this.announcement.set(!elsewhere ? full : elsewhere === 'bar' ? numbers : '');
   }
 
   /** From 0 to above 0 while Ajuda is on: the "Acordado" pill, for WOKE_NOTICE_MS; back to 0 or no Ajuda clears it. */
