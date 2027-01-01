@@ -410,6 +410,10 @@ export class CastSheet {
   );
   protected readonly headIcon = computed(() => (this.release && !this.s.done() ? 'alarm' : ''));
 
+  /** A phone's line for the square of a teleport (the picker's live region says it). */
+  private readonly teleport = viewChild(TeleportMap);
+  protected readonly teleportLine = computed(() => this.teleport()?.line() ?? '');
+
   /** An area draws its own foot, until the cast is made, held or its window gone. */
   protected readonly areaFoot = computed(() =>
     this.s.done() || this.gone() || this.waiting.on() ? null : this.ar.flow,

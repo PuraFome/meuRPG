@@ -1,4 +1,4 @@
-<app-sheet-frame [title]="heading()" [subtitle]="tx.subtitle()" [reading]="opts.reading()" readingId="cast-reading" [subtitleLead]="headLead()" [leadMark]="!!release" [icon]="headIcon()" [phone]="inSheet" [height]="s.teleportFt && inSheet ? '86dvh' : ''" [closable]="closable()" (closed)="close()">
+<app-sheet-frame [title]="heading()" [subtitle]="tx.subtitle()" [reading]="opts.reading()" readingId="cast-reading" [subtitleLead]="headLead()" [leadMark]="!!release" [icon]="headIcon()" [phone]="inSheet" [height]="s.teleportFt && ft.shown() && inSheet ? '86dvh' : ''" [closable]="closable()" (closed)="close()">
   @if (!s.done() && !gone()) {
     <app-spell-help head-action [class.cast__gone]="!!notice()" [name]="data.name" (press)="describe()" />
   }
@@ -501,8 +501,8 @@
         <p class="ends" role="status"><mat-icon aria-hidden="true">hourglass_empty</mat-icon><span><b>{{ ends.ends }}</b>@if (ends.goes) { {{ ends.goes }}}</span></p>
       }
       <app-weapon-line [asks]="ch.weapon.asks" [missing]="ch.missing()" [text]="ch.weapon.line()" />
-      @if (ch.blockLine()) {
-        <p class="missing" role="status"><mat-icon aria-hidden="true">block</mat-icon>{{ ch.blockLine() }}</p>
+      @if ((s.destination() && ch.blockLine()) || teleportLine() || ch.blockLine(); as line) {
+        <p class="missing" [attr.role]="teleportLine() ? null : 'status'"><mat-icon aria-hidden="true">{{ ch.ready() ? 'check_circle' : 'block' }}</mat-icon>{{ line }}</p>
       } @else if (ch.dartsLine()) {
         <p class="missing" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon>{{ ch.dartsLine() }}</p>
       }
@@ -516,7 +516,7 @@
         </div>
       } @else {
       <!-- Two real buttons of the same width side by side; stacked under 480px, "Conjurar" on top. -->
-      <div class="actions">
+      <div class="actions" [class.actions--place]="s.teleportFt > 0">
         <button
           matButton="filled"
           type="button"

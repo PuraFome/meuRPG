@@ -117,7 +117,8 @@ export class AreaWindow {
     }
     return this.columns() > BIG_MAP_COLUMNS ? ZOOM_CELLS : [null];
   });
-  protected readonly last = computed(() => this.steps().length - 1);
+  /** 0 with no zoom: the map is whole and there is nothing to pan. */
+  readonly last = computed(() => this.steps().length - 1);
   /** The step the person chose; until then a phone is at the closest and a wider screen at the whole map. */
   protected readonly chosen = signal<number | null>(null);
   protected readonly step = computed(() =>

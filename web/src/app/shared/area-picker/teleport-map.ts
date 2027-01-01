@@ -20,6 +20,7 @@ import type { MapLayers } from '../../core/maps/layers';
 import type { Vision } from '../../core/maps/vision';
 import { metersFixed, metersText } from '../../core/units';
 import { CombatMap, type Chosen, type CombatMapImage, type Reach } from '../combat-map/combat-map';
+import { PHONE_QUERY, mediaQuery } from '../map-view/media-query';
 import { AreaNudge } from './area-nudge';
 import { AreaWindow } from './area-window';
 
@@ -43,7 +44,7 @@ let nextId = 0;
   imports: [AreaNudge, AreaWindow, CombatMap, MatIconModule],
   template: `
     <p class="hint" [id]="id">
-      {{ hint(win.touch()) }}
+      {{ hint(win.touch(), win.phone() && win.last() > 0) }}
       <span [class.mr-visually-hidden]="win.touch()">{{ keys() }}</span>
     </p>
     <app-area-window
@@ -77,7 +78,7 @@ let nextId = 0;
       [labelId]="id + '-nudge'"
       (step)="nudge($event, win)"
     />
-    @if (refusal(); as text) {
+    @if (!win.phone() && refusal(); as text) {
       <div class="mr-notice mr-notice--danger" role="alert">
         <mat-icon aria-hidden="true">block</mat-icon>
         <p>{{ text }}</p>
@@ -143,11 +144,11 @@ export class TeleportMap {
   /** The squares the distances are measured from. */
   private readonly held = computed(() => casterSpace(this.scene()));
 
-  /** The words over the map: on a finger the two gestures, and the keys leave the screen. */
-  protected hint(touch: boolean): string {
+  /** The words over the map: on a finger the tap, the drag where the map pans, and the keys leave the screen. */
+  protected hint(touch: boolean, pans: boolean): string {
     const reach = metersText(this.reachFt());
     const start = touch ? 'Toque para escolher' : 'Escolha no mapa';
-    const pan = touch ? '; arraste para mover o mapa' : '';
+    const pan = pans ? '; arraste para mover o mapa' : '';
     return this.master()
       ? `${start} o espaço de chegada (até ${reach})${pan}. Sem escolher, a ficha fica onde está e você a move depois.`
       : `${start} o espaço para onde você vai, até ${reach}, num lugar que você vê${pan}.`;
@@ -182,6 +183,15 @@ export class TeleportMap {
     };
   });
   protected readonly refusal = computed(() => verdictText(this.tried()?.verdict ?? 'ok'));
+  private readonly phone = mediaQuery(PHONE_QUERY);
+  /** A player's line over the buttons of a phone: the refusal, else how far the square is; empty until one is tried. */
+  readonly line = computed(() => {
+    if (this.master() || !this.phone()) {
+      return '';
+    }
+    const far = this.frame()?.label;
+    return this.refusal() || (far ? `Espaço a ${far} de você.` : '');
+  });
 
   /** "Ajustar o ponto": a square over from the one in the frame. */
   protected nudge(by: Square, win: AreaWindow): void {

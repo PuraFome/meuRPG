@@ -309,7 +309,7 @@ export class AreaMap {
       nearFt: this.nearFt(),
       rangeFt: this.rangeFt(),
       distanceFt: pick ? this.distanceOf(pick) : 0,
-      touch: !!this.window()?.touch(),
+      screen: this.window(),
     });
   });
   protected readonly mapLabel = computed(() =>
