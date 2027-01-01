@@ -1662,6 +1662,14 @@ async function scanRageScreens(browser: Browser, colorScheme: 'light' | 'dark', 
     await expect(p.getByText('Em fúria').first()).toBeVisible();
     await expectScreenPasses(p, `Sua vez, em fúria ${where}`);
 
+    // The state the player turned on is in the master's "Efeitos", to read only.
+    await openSessionPage(m, campaignId);
+    await openCombatPanel(m, 'Efeitos');
+    const state = m.getByRole('region', { name: 'Efeitos em jogo' }).first().getByTestId('state-row');
+    await expect(state).toContainText('Grog ligou');
+    await expect(state.getByRole('button')).toHaveCount(0);
+    await expectScreenPasses(m, `Efeitos em jogo, um estado que o jogador ligou ${where}`);
+
     // Ending the turn without attacking or taking damage asks before the rage ends (after the
     // question about the free action).
     await p.getByRole('button', { name: 'Encerrar turno' }).click();
