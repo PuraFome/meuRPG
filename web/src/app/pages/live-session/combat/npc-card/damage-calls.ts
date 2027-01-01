@@ -2,41 +2,14 @@ import { Injector, afterNextRender, inject, signal, type WritableSignal } from '
 
 import type { Encounter, PendingDamage } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
-import { article } from '../../../../core/combat/combat-log';
 import { type DamageCard, type Done, settledLine } from '../../../../core/combat/damage-cards';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import { goneError } from '../../../../core/combat/gone-errors';
 import { applyHeldReason } from '../../../../core/combat/reaction-master';
 import { newKey } from '../../../../core/connect/idempotency';
 import { runBusy } from '../../../../shared/sheet/run-busy';
+import { Reminders } from './concentration-reminders';
 import { landedAmount, totalOf } from './pending-damage-card';
-
-/** The whole damage the concentration save of this apply is for, as the server's open question says it (what the
- * temporary hit points absorbed and the other damages of the same cast included), or `undefined` with no question. */
-function blowOf(e: Encounter, p: PendingDamage, applied: PendingDamage): number | undefined {
-  return (e.reactionWindows ?? [])
-    .flatMap((w) =>
-      w.reactorId === p.targetId && w.prompt.case === 'concentrationSave' ? [w.prompt.value] : [],
-    )
-    .filter((q) => q.dc === applied.concentrationDc)
-    .at(-1)?.damageTaken;
-}
-
-/** "Toren está concentrado em Bênção. Teste de Constituição, 30 de dano, CD 15. ..." */
-function reminderFor(
-  dc: number | undefined,
-  target:
-    { label: string; concentrationSpellNamePt: string; hitPointsCurrent?: number } | undefined,
-  damage: number | undefined,
-): string {
-  // At 0 hit points the concentration has ended: there is nothing to remind of.
-  if (dc === undefined || !target?.concentrationSpellNamePt || target.hitPointsCurrent === 0) {
-    return '';
-  }
-  const he = article(target.label) === 'a' ? 'ela' : 'ele';
-  const blow = damage === undefined ? '' : `${damage} de dano, `;
-  return `${target.label} está concentrad${article(target.label) === 'a' ? 'a' : 'o'} em ${target.concentrationSpellNamePt}. Teste de Constituição, ${blow}CD ${dc}. O app só lembra: se ${he} falhar, encerre a concentração em "Condições…".`;
-}
 
 /** What the calls read and write of the card that makes them. */
 export interface DamageCallsHost {
@@ -67,9 +40,12 @@ export class DamageCalls {
   /** The damage of the last request, as it was then: a refusal is about that state of it. */
   readonly tried = signal<PendingDamage | null>(null);
   /** The reminders after a hit on those who concentrate (RN-22): the save DC, one for each. */
-  readonly reminders = signal<readonly string[]>([]);
+  readonly reminders = new Reminders();
+  /** The closing line that takes the focus: it is read there, so it is not announced besides. */
+  readonly focusedLine = signal('');
   /** What became of the damages settled here or applied by the roll. */
   readonly done = signal<ReadonlyMap<string, Done>>(new Map());
+  private listed: ReadonlySet<string> = new Set();
 
   constructor(private readonly h: DamageCallsHost) {}
 
@@ -104,13 +80,22 @@ export class DamageCalls {
     this.done.update((all) => new Map(all).set(id, what));
   }
 
+  /** A damage listed anew waits again ("Desfazer"): what became of it no longer holds, nor does the closing line. */
+  waitsNow(ids: readonly string[]): void {
+    const back = ids.filter((id) => !this.listed.has(id) && this.done().has(id));
+    this.listed = new Set(ids);
+    if (back.length) {
+      this.done.update((all) => new Map([...all].filter(([id]) => !back.includes(id))));
+      this.h.settled.set('');
+    }
+  }
+
   /** "Aplicar 5 de dano", or, with `amount`, the master's own number (RN-02). */
   apply(p: PendingDamage, amount?: number): Promise<void> {
     if (applyHeldReason(this.h.encounter(), p)) {
       return Promise.resolve(); // the button is off but still focusable
     }
     return this.run(p, async () => {
-      this.reminders.set([]);
       const { name, total, answer } = this.request(p, amount);
       const res = await answer;
       // What landed is the server's number.
@@ -134,7 +119,6 @@ export class DamageCalls {
       await this.sendDiscard(p);
       this.h.discarding.set(null);
       this.h.settled.set(`Dano de ${totalOf(p, this.h.ignored(p.id))} descartado.`);
-      this.reminders.set([]);
     });
   }
 
@@ -154,12 +138,14 @@ export class DamageCalls {
   /** The line that stays when no member of a card waits any more. */
   finish(card: DamageCard): void {
     const done = this.done();
-    if (card.members.every((m) => done.has(m.p.id))) {
+    if (card.members.every((m) => m.away || done.has(m.p.id))) {
       const applied = card.members
-        .filter((m) => done.get(m.p.id) !== 'skipped')
+        .filter((m) => typeof done.get(m.p.id) === 'number')
         .map((m) => this.h.encounter().combatants.find((c) => c.id === m.p.targetId)?.label ?? '');
       this.h.discarding.set(null);
-      this.h.settled.set(settledLine(applied, card.members[0].p.healing));
+      const line = settledLine(applied, card.members[0].p.healing);
+      this.focusedLine.set(line);
+      this.h.settled.set(line);
       this.focus('.settled');
     }
   }
@@ -191,14 +177,7 @@ export class DamageCalls {
     this.h.state().apply(res.encounter);
     this.h.other.set(null);
     const target = res.encounter.combatants.find((c) => c.id === p.targetId);
-    const reminder = reminderFor(
-      res.pending.concentrationDc,
-      target,
-      blowOf(res.encounter, p, res.pending),
-    );
-    if (reminder) {
-      this.reminders.update((all) => [...all, reminder]);
-    }
+    this.reminders.add(res.encounter, p, res.pending, target);
     this.h.settledNote();
   }
 
@@ -228,7 +207,6 @@ export class DamageCalls {
     return this.run(
       first,
       async () => {
-        this.reminders.set([]);
         for (const p of damages) {
           this.tried.set(p);
           await send(p);
@@ -245,7 +223,7 @@ export class DamageCalls {
     const done = this.done();
     const at = card.members.findIndex((m) => m.p.id === id);
     const next = [...card.members.slice(at + 1), ...card.members.slice(0, at)].find(
-      (m) => !done.has(m.p.id),
+      (m) => !m.away && !done.has(m.p.id),
     );
     if (next) {
       this.focus(`[data-row-menu="${next.p.id}"]`);

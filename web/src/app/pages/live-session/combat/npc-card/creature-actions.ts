@@ -186,6 +186,8 @@ export class CreatureActions {
       reminder: o.result.reminder,
       lines: targetLines(o.result, this.labels(), half),
       notes: resultNotes(o.result),
+      // The card of the damage stays with the result, after its last damage too.
+      damaged: ids.size > 0,
       pendings: this.pendings().filter((p) => ids.has(p.id)),
     };
   });

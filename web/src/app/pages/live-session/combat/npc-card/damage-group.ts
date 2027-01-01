@@ -47,6 +47,12 @@ export interface MemberView {
   readonly v: MemberCard;
 }
 
+/** The member the one roll is made with: one still waiting, and a whole damage before a half (it says the roll's total). */
+export function leadOf<T extends Pick<MemberView, 'p' | 'done'>>(members: readonly T[]): T {
+  const waiting = members.filter((m) => m.done === undefined);
+  return waiting.find((m) => !m.p.half) ?? waiting[0] ?? members[0];
+}
+
 /** The one card of a roll the server makes for several (RN-02): the dice and who is hit before it, then a row for each
  * target with "Aplicar nos N" over them. It says what the master asks; `PendingDamages` makes the calls. */
 @Component({
@@ -67,6 +73,7 @@ export interface MemberView {
 })
 export class DamageGroup {
   private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   readonly members = input.required<readonly MemberView[]>();
   readonly encounter = input.required<Encounter>();
@@ -113,11 +120,16 @@ export class DamageGroup {
     });
   }
 
+  /** "Voltar" of the question about everybody: the focus returns to the title's menu button. */
+  protected keep(): void {
+    this.back.emit();
+    afterNextRender(() => this.host.querySelector<HTMLElement>('[data-all-menu]')?.focus(), {
+      injector: this.injector,
+    });
+  }
+
   protected readonly waiting = computed(() => this.members().filter((m) => m.done === undefined));
-  /** The member the one roll is made with; a whole damage says the roll's own total. */
-  protected readonly head = computed(
-    () => this.waiting().find((m) => !m.p.half) ?? this.waiting()[0],
-  );
+  protected readonly head = computed(() => leadOf(this.members()));
   protected readonly rolled = computed(() => this.head().p.status === PendingDamageStatus.ROLLED);
   protected readonly held = computed(
     () => this.waiting().find((m) => m.v.applyHeld)?.v.applyHeld ?? '',

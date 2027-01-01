@@ -49,7 +49,7 @@ import {
   type DamageCard,
   type Done,
 } from '../../../../core/combat/damage-cards';
-import { DamageGroup } from './damage-group';
+import { DamageGroup, leadOf } from './damage-group';
 import { DamageCalls } from './damage-calls';
 
 /**
@@ -88,6 +88,7 @@ export class PendingDamages {
   private readonly api = inject(CombatClient);
   private readonly animator = inject(RollAnimator);
   private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   readonly pendings = input.required<readonly PendingDamage[]>();
   /** The applied damage a take-out could still undo (the master's options list it with the status APPLIED): drawn only as
@@ -122,7 +123,7 @@ export class PendingDamages {
     encounter: () => this.encounter(),
     state: () => this.state(),
     ignored: (id) => this.ignored()[id],
-    host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    host: this.host,
     settled: this.settled,
     discarding: this.discarding,
     other: this.other,
@@ -142,8 +143,18 @@ export class PendingDamages {
       this.turnKey();
       untracked(() => {
         this.settled.set('');
-        this.calls.reminders.set([]);
+        this.calls.reminders.clear();
       });
+    });
+    effect(() => {
+      const ids = this.listed()
+        .filter((p) => p.status !== PendingDamageStatus.APPLIED)
+        .map((p) => p.id);
+      untracked(() => this.calls.waitsNow(ids));
+    });
+    effect(() => {
+      const encounter = this.encounter();
+      untracked(() => this.calls.reminders.follow(encounter));
     });
     // The damage moved on (the player rolled it first, someone else settled it): the refusal is stale.
     effect(() => {
@@ -182,12 +193,10 @@ export class PendingDamages {
     computation: (s, before) => damageCards(s.items, before?.value ?? [], s.done, s.order),
   });
   protected readonly items = computed(() =>
-    this.cards().map((raw) => ({
-      raw,
-      key: raw.key,
-      group: raw.group,
-      members: raw.members.filter((m) => !m.away).map((m) => ({ ...m, v: this.card(m.p) })),
-    })),
+    this.cards().map((raw) => {
+      const members = raw.members.filter((m) => !m.away).map((m) => ({ ...m, v: this.card(m.p) }));
+      return { raw, key: raw.key, group: raw.group, members, lead: leadOf(members) };
+    }),
   );
   /** A `named` place with no card and no note left to read. */
   protected readonly silent = computed(
@@ -195,7 +204,7 @@ export class PendingDamages {
       this.named() &&
       !this.items().length &&
       !this.settled() &&
-      !this.calls.reminders().length &&
+      !this.calls.reminders.texts().length &&
       !this.calls.error(),
   );
 
@@ -338,6 +347,11 @@ export class PendingDamages {
       if (group) {
         this.calls.finish(group);
       }
+      // No character to wait for: the master's card stays for what the roll did.
+      const landed = [res.pending, ...(res.cast ?? [])];
+      if (landed.every((q) => q.status === PendingDamageStatus.APPLIED)) {
+        this.settledNote.emit();
+      }
       // The master's own dice roll for the NPC, as the damage line on this card shows it (never for a typed sum).
       const show =
         'inApp' in die
@@ -382,10 +396,11 @@ export class PendingDamages {
   protected closeOther(id: string): void {
     this.other.set(null);
     afterNextRender(
-      () =>
-        this.otherLinks()
-          .find((b) => b.nativeElement.dataset['pending'] === id)
-          ?.nativeElement.focus(),
+      () => {
+        const link = this.otherLinks().find((b) => b.nativeElement.dataset['pending'] === id);
+        const row = this.host.querySelector<HTMLElement>(`[data-row-menu="${id}"]`);
+        (link?.nativeElement ?? row)?.focus();
+      },
       { injector: this.injector },
     );
   }

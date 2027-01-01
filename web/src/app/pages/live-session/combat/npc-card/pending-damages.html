@@ -5,15 +5,15 @@
       [encounter]="encounter()"
       [busy]="busy()"
       [flat]="flat()"
-      [second]="secondOf(card.members[0].p.id)"
+      [second]="secondOf(card.lead.p.id)"
       [(typing)]="typing"
       [error]="errorOf(card.key)"
       [discarding]="discarding() === card.key"
       [other]="other()"
       [otherText]="otherText()"
       [otherValue]="otherValue()"
-      (app)="rollInApp(card.members[0].p)"
-      (typed)="typedRoll(card.members[0], $event)"
+      (app)="rollInApp(card.lead.p)"
+      (typed)="typedRoll(card.lead, $event)"
       (applyAll)="calls.applyMembers(card.raw)"
       (applyOne)="calls.applyMembers(card.raw, $event)"
       (skip)="calls.discardMembers(card.raw, $event)"
@@ -240,11 +240,11 @@
   </div>
   }
 }
-<span class="mr-visually-hidden" role="status">{{ settled() }}</span>
+<span class="mr-visually-hidden" role="status">{{ settled() === calls.focusedLine() ? '' : settled() }}</span>
 @if (settled()) {
-  <p class="settled" aria-hidden="true" tabindex="-1"><mat-icon>check</mat-icon>{{ settled() }}</p>
+  <p class="settled" [attr.aria-hidden]="settled() === calls.focusedLine() ? null : 'true'" tabindex="-1"><mat-icon>check</mat-icon>{{ settled() }}</p>
 }
-@for (r of calls.reminders(); track r) {
+@for (r of calls.reminders.texts(); track r) {
   <div class="mr-notice mr-notice--warning" role="status">
     <mat-icon aria-hidden="true">info</mat-icon>
     <p>{{ r }}</p>

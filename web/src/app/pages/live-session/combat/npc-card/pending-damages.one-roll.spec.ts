@@ -353,6 +353,8 @@ describe('PendingDamages: one card for one roll', () => {
       } as never);
     const s = setup(cone());
     s.setEncounter(asks());
+    const who: Record<string, string> = { b: 'brisa', f: 'folha', t: 'toren' };
+    let left = cone();
     let fail = false;
     api.applyDamage.mockImplementation(async (_c, _e, id: string) => {
       if (fail) {
@@ -360,11 +362,11 @@ describe('PendingDamages: one card for one roll', () => {
         throw new ConnectError('no', Code.Internal);
       }
       fail = id === 'b';
-      s.set(cone().filter((p) => p.id !== 'b' && (id === 'b' || p.id !== id)));
-      const target = id === 'b' ? 'brisa' : id === 'f' ? 'folha' : 'toren';
-      const e = id === 'b' ? asks('brisa') : asks('brisa', target);
-      s.setEncounter(e);
-      return { encounter: e, pending: damage(id, target, { concentrationDc: 15 }), cast: [] };
+      left = left.filter((p) => p.id !== id);
+      s.set(left);
+      s.setEncounter(asks());
+      const pending = damage(id, who[id], { concentrationDc: 15 });
+      return { encounter: asks(), pending, cast: [] };
     });
     await press(s, s.button('Aplicar nos 3'));
     await press(s, s.button('Aplicar nos outros 2'));
@@ -372,10 +374,13 @@ describe('PendingDamages: one card for one roll', () => {
       Array.from(s.el.querySelectorAll('.mr-notice--warning')).map((n) => n.textContent!);
     expect(reminders().join()).toContain('Brisa está concentrada');
     expect(reminders()).toHaveLength(3);
-    s.setEncounter(asks('toren'));
+    s.setEncounter(asks('brisa')); // the server's question about Brisa is open
     await s.settle();
-    expect(reminders()).toHaveLength(1);
-    expect(reminders()[0]).toContain('Toren');
+    expect(reminders()).toHaveLength(3);
+    s.setEncounter(asks()); // and answered
+    await s.settle();
+    expect(reminders()).toHaveLength(2);
+    expect(reminders().join()).not.toContain('Brisa');
   });
 
   it('sends the note of a settled roll when the roll leaves nobody waiting', async () => {
