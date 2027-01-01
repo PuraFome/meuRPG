@@ -44,7 +44,8 @@ test('uma pergunta fechada sem resposta volta com "Responder", e "Espera você" 
   }
 });
 
-/** A hit off the turn and on it: the block and the line keep one height before, during and after, at 320 and 390 px. */
+/** A hit off the turn and on it: the block and the line keep one height before, during and after, at 320 and 390 px.
+ * On the own turn the buttons under the line do not move either, once the sentence has left. */
 async function checkOneHeight(browser: Browser, turn: 'off' | 'own', temporary: number, who = 'Vex'): Promise<void> {
   const t = await (who === 'Vex' ? vexTable : wizardTable)(browser, `Uma altura ${turn} ${temporary} ${who}`);
   const p = t.p;
@@ -66,13 +67,25 @@ async function checkOneHeight(browser: Browser, turn: 'off' | 'own', temporary: 
       }
       return got;
     };
+    const below = async () => {
+      const got: number[] = [];
+      for (const width of [320, 390]) {
+        await p.setViewportSize({ width, height: 844 });
+        const move = p.getByRole('button', { name: 'Mover', exact: true });
+        await expect(move).toBeVisible();
+        got.push(Math.round((await move.boundingBox())!.y - (await part.boundingBox())!.y));
+      }
+      return got;
+    };
     const before = await heights();
+    const buttons = turn === 'own' ? await below() : [];
     // The block is 78 px; the rogue's line is one row, a caster's may wrap.
     for (const h of before) {
       expect(turn === 'off' ? h === 78 : who !== 'Vex' || h <= 20, `${h}px`).toBeTruthy();
     }
     await goblinHits(t, 5, who);
-    await expect(part).toContainText(temporary ? 'nos PV temporários' : 'acertou você');
+    // With fewer points than the hit, the sentence says how many they took.
+    await expect(part).toContainText(temporary ? `${temporary < 5 ? `${temporary} ` : ''}nos PV temporários` : 'acertou você');
     expect(await heights()).toEqual(before);
     if (turn === 'own') {
       // The number is never cut: only the end of a long name gives way.
@@ -90,22 +103,27 @@ async function checkOneHeight(browser: Browser, turn: 'off' | 'own', temporary: 
     await p.clock.runFor(9_000);
     await expect(part).not.toContainText('acertou você');
     expect(await heights()).toEqual(before);
+    if (turn === 'own') {
+      expect(await below()).toEqual(buttons);
+    }
   } finally {
     await t.done().catch(() => undefined);
   }
 }
 
 for (const turn of ['off', 'own'] as const) {
-  for (const temporary of [0, 8]) {
-    test(`um golpe ${turn === 'off' ? 'fora da vez' : 'na própria vez'} não muda a altura do cartão, ${temporary ? 'com' : 'sem'} PV temporários`, { tag: ['@MR-014', '@RN-02'] }, async ({ browser }) => {
+  for (const temporary of [0, 3, 8]) {
+    test(`um golpe ${turn === 'off' ? 'fora da vez' : 'na própria vez'} não muda a altura do cartão, ${temporary === 3 ? 'com o último dos' : temporary ? 'com' : 'sem'} PV temporários`, { tag: ['@MR-014', '@RN-02'] }, async ({ browser }) => {
       test.setTimeout(180_000);
       await checkOneHeight(browser, turn, temporary);
     });
   }
-  test(`um golpe ${turn === 'off' ? 'fora da vez' : 'na própria vez'} não muda a altura do cartão de quem conjura, com PV temporários`, { tag: ['@MR-014', '@RN-02'] }, async ({ browser }) => {
-    test.setTimeout(180_000);
-    await checkOneHeight(browser, turn, 8, 'Pensantus');
-  });
+  for (const temporary of [3, 8]) {
+    test(`um golpe ${turn === 'off' ? 'fora da vez' : 'na própria vez'} não muda a altura do cartão de quem conjura, ${temporary === 3 ? 'com o último dos' : 'com'} PV temporários`, { tag: ['@MR-014', '@RN-02'] }, async ({ browser }) => {
+      test.setTimeout(180_000);
+      await checkOneHeight(browser, turn, temporary, 'Pensantus');
+    });
+  }
 }
 
 for (const [level, levels] of [[9, 5], [17, 9]]) {
