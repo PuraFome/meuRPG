@@ -9,6 +9,7 @@ import { of } from 'rxjs';
 import { XpMode } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import {
   CombatantKind,
+  CombatantSide,
   CombatantState,
   EncounterStatus,
   LeftCharacterSchema,
@@ -327,6 +328,22 @@ describe('CombatXp (E7-06)', () => {
     give(el).click();
     await ready(fixture);
     expect(award.mock.calls[0][3]).toEqual(['cp', 'cb', 'ct', 'cs']);
+  });
+
+  it('gives no XP for a fallen NPC that was on the side of the party at the end', async () => {
+    const ally = combatant({
+      id: 'al',
+      label: 'Batedor',
+      defeated: true,
+      state: CombatantState.DEFEATED,
+      xpValue: 100,
+      side: CombatantSide.PARTY,
+    });
+    const { fixture, el } = setup([...goblins, ally, ...party]);
+    await ready(fixture);
+    expect(el.querySelector('.total__n')?.textContent).toBe(`350${nbsp}XP`);
+    expect(text(el)).toContain('Total dos 4 derrotados');
+    expect(text(el)).not.toContain('Batedor');
   });
 
   describe('giving it', () => {
