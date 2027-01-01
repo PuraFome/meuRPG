@@ -1,11 +1,12 @@
 <div
   class="cm"
-  [style.--cols]="columns()"
-  [style.--rows]="rows()"
+  [style.--cols]="win().cols"
+  [style.--rows]="win().rows"
   [style.width.px]="widthPx()"
   [class.cm--scroll]="cellPx() !== null"
   [class.cm--pick]="!!pick()"
   [class.cm--squares]="!!squarePicker()"
+  [class.cm--window]="!!shownView()"
 >
   <div
     #surface
@@ -24,6 +25,17 @@
     (keydown)="onKeydown($event)"
     (blur)="onBlur()"
   >
+    <!-- The drawing, in the grid's own squares: in a window it lies where the window puts it. -->
+    <div
+      class="cm__board"
+      [style.left.%]="board()?.left"
+      [style.top.%]="board()?.top"
+      [style.width.%]="board()?.width"
+      [style.height.%]="board()?.height"
+      [style.--cols]="columns()"
+      [style.--rows]="rows()"
+      [style.--cm-past]="board()?.past"
+    >
     @if (fog(); as v) {
       <app-fog-base [vision]="v" [layers]="layers()" (settledChange)="fogSettled.emit($event)" (loadingChange)="fogLoadingChange.emit($event)" />
     } @else {
@@ -86,7 +98,7 @@
           [style.left.%]="(at.col / columns()) * 100"
           [style.top.%]="(at.row / rows()) * 100"
         >
-          <span class="cm__tag" [class.cm__tag--right]="at.col * 2 > columns()" [class.cm__tag--above]="at.row + 2 >= rows()">Saiu do alcance aqui</span>
+          <span class="cm__tag" [class.cm__tag--right]="(at.col - win().col) * 2 > win().cols" [class.cm__tag--above]="at.row + 2 >= win().row + win().rows">Saiu do alcance aqui</span>
         </span>
       }
     }
@@ -128,7 +140,7 @@
           <line [attr.x1]="line.x1" [attr.y1]="line.y1" [attr.x2]="line.x2" [attr.y2]="line.y2" />
         </svg>
       }
-      <app-chosen-frame [frame]="f" [columns]="columns()" [rows]="rows()" [roomBelow]="!costAbove(f.square)" />
+      <app-chosen-frame [frame]="f" [columns]="columns()" [rows]="rows()" [view]="shownView()" [roomBelow]="!costAbove(f.square)" />
     }
 
     @for (c of shown(); track c.id) {
@@ -207,6 +219,7 @@
     }
     <!-- A picker's own marks over the map, in its squares (the area picker): placed by z-index among the map's. -->
     <ng-content />
+    </div>
   </div>
 
   <ul class="mr-visually-hidden">

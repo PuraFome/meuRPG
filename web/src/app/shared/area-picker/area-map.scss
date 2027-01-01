@@ -186,7 +186,8 @@
 // The layer that takes the taps and the keys: over the whole map, under nothing.
 .am__app {
   position: absolute;
-  inset: 0;
+  // In a window the taps and the keys reach past the grid, as far as it goes.
+  inset: var(--cm-past, 0);
   z-index: 6;
   cursor: crosshair;
   // One finger pans the window, or the page under a map that fits it.

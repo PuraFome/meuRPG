@@ -157,7 +157,7 @@ describe('ZoneMoveMap on a phone', () => {
 
   it('steps past the edge only for a player on a map with fog', async () => {
     const states = new Uint8Array(2400).fill(1);
-    const fog = { fogEnabled: true, states, tiles: [] } as unknown as Vision;
+    const fog = { columns: 60, rows: 40, fogEnabled: true, states, tiles: [] } as unknown as Vision;
     const edge = async (over: Parameters<typeof setup>[0]) => {
       const t = await setup({ columns: 60, rows: 40, ...over });
       await t.press('Afastar o mapa');

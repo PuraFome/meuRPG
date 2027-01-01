@@ -36,6 +36,7 @@
         <div #scroller class="move__scroll">
           <app-combat-map
             [fog]="fog()"
+            [windowed]="readOnly()"
             [image]="image()"
             [mapName]="mapName()"
             [columns]="encounter().gridColumns"

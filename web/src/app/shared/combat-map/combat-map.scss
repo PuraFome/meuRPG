@@ -45,6 +45,28 @@
   cursor: default;
 }
 
+// No window: the drawing is the surface itself.
+.cm__board {
+  display: contents;
+}
+
+// A window: black where it goes past the grid, as a square not seen, and nothing of the drawing is cut at the grid's
+// side. A tile still on its way is striped under the black, so no stripe ends at the edge either.
+.cm--window .cm__surface {
+  --fb-wait-layer: 1;
+  overflow: hidden;
+  background: var(--mr-map-fog);
+
+  .cm__board {
+    display: block;
+    position: absolute;
+  }
+
+  ::ng-deep svg:not(.cm__grid) {
+    overflow: visible;
+  }
+}
+
 .cm__img,
 .cm__grid,
 .cm__path {

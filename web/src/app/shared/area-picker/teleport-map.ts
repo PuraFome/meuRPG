@@ -17,7 +17,7 @@ import {
   verdictText,
 } from '../../core/combat/teleport-pick';
 import type { MapLayers } from '../../core/maps/layers';
-import type { Vision } from '../../core/maps/vision';
+import { fightWindow, type Vision } from '../../core/maps/vision';
 import { metersFixed, metersText } from '../../core/units';
 import { CombatMap, type Chosen, type CombatMapImage, type Reach } from '../combat-map/combat-map';
 import { PHONE_QUERY, mediaQuery } from '../map-view/media-query';
@@ -51,6 +51,7 @@ let nextId = 0;
       #win
       [columns]="columns()"
       [focus]="frame()?.square ?? caster()"
+      [view]="view()"
       [off]="!win.phone()"
     >
     <app-combat-map
@@ -65,6 +66,7 @@ let nextId = 0;
       [isMaster]="master()"
       [layers]="layers()"
       [fog]="fog()"
+      [view]="view()"
       [reach]="reach()"
       [chosen]="frame()"
       [pickSquares]="true"
@@ -125,6 +127,10 @@ export class TeleportMap {
   protected readonly id = `teleport-map-${nextId++}`;
   protected readonly spoken = signal('');
 
+  /** A player on a map with fog: the window that stands for the map. */
+  protected readonly view = computed(() =>
+    fightWindow(this.fog(), this.combatants(), this.master()),
+  );
   protected readonly caster = computed<Square | null>(() => {
     const c = this.combatants().find((x) => x.id === this.casterId() && x.placed);
     return c ? { col: c.col, row: c.row } : null;

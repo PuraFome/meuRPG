@@ -191,6 +191,7 @@
       >
         <app-combat-map
           [fog]="fog()"
+          [view]="view()"
           (fogSettled)="onFogSettled($event)"
           (fogLoadingChange)="onFogLoading($event)"
           [image]="image()"

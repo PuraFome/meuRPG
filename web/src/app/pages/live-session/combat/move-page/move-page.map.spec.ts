@@ -31,7 +31,6 @@ async function look(columns: number, rows: number) {
       cm.style.getPropertyValue('--rows'),
       cm.style.width,
     ],
-    ratio: el.querySelector<HTMLElement>('.move__map')!.style.getPropertyValue('--move-ratio'),
     words: el.querySelector('.move')!.textContent,
   };
   TestBed.resetTestingModule();

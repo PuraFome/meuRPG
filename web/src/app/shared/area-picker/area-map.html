@@ -4,7 +4,7 @@
 
 <ng-container *ngTemplateOutlet="tooFar; context: { $implicit: over() }" />
 
-<app-area-window #win [columns]="columns()" [focus]="origin() ?? body()?.held?.[0] ?? null" [off]="readOnly()">
+<app-area-window #win [columns]="columns()" [view]="view()" [focus]="origin() ?? body()?.held?.[0] ?? null" [off]="readOnly()">
 <app-combat-map
   class="map"
   [cellPx]="win.cell()"
@@ -16,6 +16,7 @@
   [isMaster]="master()"
   [layers]="layers()"
   [fog]="fog()"
+  [view]="view()"
   [showTurn]="false"
   [chosen]="refusedFrame()"
 >

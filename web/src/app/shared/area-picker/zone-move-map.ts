@@ -11,11 +11,12 @@ import { DFT_PER_FOOT } from '../../core/combat/teleport-pick';
 import { zoneMovePreview, zoneRangeText, zoneSquareSpoken } from '../../core/combat/zone-move';
 import { NEAR_FT } from '../../core/combat/zone-pattern';
 import type { MapLayers } from '../../core/maps/layers';
-import type { Vision } from '../../core/maps/vision';
+import { fightWindow, type Vision } from '../../core/maps/vision';
 import { metersFixed, metersText } from '../../core/units';
 import { CombatMap, type Chosen, type CombatMapImage, type Reach } from '../combat-map/combat-map';
+import { frameOf, keptIn } from '../combat-map/map-window';
 import { ZoneSwatch } from '../combat-map/zone-layer/zone-swatch';
-import { clampSquare, holdsToken } from './area-moves';
+import { holdsToken } from './area-moves';
 import { nearPaths } from './area-near';
 import { AreaNudge } from './area-nudge';
 import { AreaOverlay } from './area-overlay';
@@ -50,6 +51,7 @@ let nextId = 0;
       #win
       [columns]="columns()"
       [focus]="picked() ?? zone().origin ?? null"
+      [view]="view()"
       [off]="!win.phone()"
     >
     <app-combat-map
@@ -64,6 +66,7 @@ let nextId = 0;
       [isMaster]="master()"
       [layers]="layers()"
       [fog]="fog()"
+      [view]="view()"
       [reach]="reach()"
       [chosen]="frame()"
       [pickSquares]="true"
@@ -209,6 +212,10 @@ export class ZoneMoveMap {
   protected readonly spoken = signal('');
   /** The last square picked, before the sheet hands it back in `picked`. */
   private last: Square | null = null;
+  /** A player on a map with fog: the window that stands for the map. */
+  protected readonly view = computed(() =>
+    fightWindow(this.fog(), this.combatants(), this.master()),
+  );
   protected readonly nearText = metersText(NEAR_FT);
   /** Where the sphere would stand, as the server says. */
   protected readonly stop = computed<Square | null>(() => {
@@ -254,13 +261,12 @@ export class ZoneMoveMap {
     return holdsToken(at ?? null, this);
   }
 
-  /** "Ajustar o ponto": a square over, past the edge too for a player on a map with fog, who is not told where it is. */
+  /** "Ajustar o ponto": a square over, inside the map or the window that stands for it. */
   protected nudge(by: Square, win: AreaWindow): void {
     const at = this.picked();
     if (at) {
-      const edge = !this.master() && this.fog() ? -1 : this.columns();
-      const to = { col: at.col + by.col, row: at.row + by.row };
-      const square = clampSquare(to, edge, this.rows());
+      const frame = frameOf(this.view(), this.columns(), this.rows());
+      const square = keptIn(frame, { col: at.col + by.col, row: at.row + by.row });
       this.choose(square);
       win.keep({ kind: 'point', square });
     }

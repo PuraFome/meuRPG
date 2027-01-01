@@ -14,19 +14,19 @@ import type { Combatant } from '../../../gen/meurpg/play/v1/combat_pb';
 import {
   DFT_PER_SQUARE,
   type Square,
-  squareAt,
   squareCenter,
   stepSquare,
 } from '../../core/combat/combat-grid';
 import { clampCorner, spaceSide } from '../../core/combat/space';
 import { areaLine } from '../area-picker/area-moves';
 import { type Chosen, ChosenFrame } from './chosen-frame';
+import { boardOf, frameOf, squareIn } from './map-window';
 import type { DoorSquare, MapLayers } from '../../core/maps/layers';
 import { conditionTags } from '../../core/combat/conditions';
 import { combatantInitial, isPlayer } from '../../core/combat/combat-view';
 import { isCreature } from '../../core/combat/creature-names';
 import { CombatantToken } from '../combatant-token/combatant-token';
-import type { Vision } from '../../core/maps/vision';
+import { fightWindow, type SquareWindow, type Vision } from '../../core/maps/vision';
 import { FogBase } from '../fog-map/fog-base';
 import { DoorPicks } from '../map-layers/door-picks';
 import { MapLayersOverlay } from '../map-layers/map-layers';
@@ -129,6 +129,11 @@ export class CombatMap {
   readonly layers = input<MapLayers | null>(null);
   /** A player's map with the fog of war on (MR-036, E9-03): what they see, drawn with the tiles the server made for them in place of the image. */
   readonly fog = input<Vision | null>(null);
+  /** A window of squares that is the map's frame in place of the grid, past its edge too (a player on a map with fog:
+   * `fightWindow`). Squares outside the grid are black, like the ones not seen. */
+  readonly view = input<SquareWindow | null>(null);
+  /** The map works the window out itself, from its fog and combatants ("Ver mapa"). */
+  readonly windowed = input(false);
   readonly offers = input<readonly OfferMark[]>([]);
   readonly chosen = input<Chosen | null>(null);
   /** Where the creature the mover drags ends up if the mover goes to the chosen square: a dashed token (W7-X). */
@@ -180,6 +185,13 @@ export class CombatMap {
   /** Whether the first load of the fog map is still going (a tile that arrives later is not a load). */
   readonly fogLoadingChange = output<boolean>();
 
+  protected readonly shownView = computed(() =>
+    this.windowed() ? fightWindow(this.fog(), this.combatants(), this.isMaster()) : this.view(),
+  );
+  /** The squares the frame shows, and where the grid's drawing lies in a window. */
+  protected readonly win = computed(() => frameOf(this.shownView(), this.columns(), this.rows()));
+  protected readonly board = computed(() => boardOf(this.shownView(), this.columns(), this.rows()));
+
   private readonly surface = viewChild.required<ElementRef<HTMLElement>>('surface');
 
   /** The token under the pointer while it is dragged, and where. */
@@ -212,17 +224,20 @@ export class CombatMap {
     () => this.pick(),
     () => this.pickNote(),
     () => this.shown(),
-    () => ({ columns: this.columns(), rows: this.rows() }),
+    () => ({ columns: this.columns(), rows: this.rows(), view: this.win() }),
     watchUnit(
       () => this.surfaceEl()?.nativeElement,
-      () => this.columns(),
+      () => this.win().cols,
     ),
     (c) => this.box(c),
   );
-  protected readonly aspect = computed(() => `${this.image().width} / ${this.image().height}`);
+  protected readonly aspect = computed(() => {
+    const v = this.shownView();
+    return v ? `${v.cols} / ${v.rows}` : `${this.image().width} / ${this.image().height}`;
+  });
   protected readonly widthPx = computed(() => {
     const cell = this.cellPx();
-    return cell ? cell * this.columns() : null;
+    return cell ? cell * this.win().cols : null;
   });
   protected readonly gridPath = computed(() => gridPath(this.columns(), this.rows()));
   /** The squares the reach tints (the server's list). */
@@ -261,7 +276,7 @@ export class CombatMap {
       return null;
     }
     const sides = this.squarePicker()?.sides;
-    return areaLine(token, frame.square, this.columns(), this.rows(), sides);
+    return areaLine(token, frame.square, this.columns(), this.rows(), sides, this.win().row);
   });
 
   /** A forced drag in progress: the square the token left, and the line from it to where it is now. */
@@ -308,9 +323,10 @@ export class CombatMap {
   protected costAbove(at: Square): boolean {
     const door = (row: number) =>
       (this.layers()?.doors ?? []).some((d) => d.col === at.col && d.row === row);
-    const belowFree = at.row + 2 < this.rows() && !door(at.row + 1);
-    const aboveFree = at.row > 0 && !door(at.row - 1);
-    return !belowFree && (aboveFree || at.row + 2 >= this.rows());
+    const { row, rows } = this.win();
+    const belowFree = at.row + 2 < row + rows && !door(at.row + 1);
+    const aboveFree = at.row > row && !door(at.row - 1);
+    return !belowFree && (aboveFree || at.row + 2 >= row + rows);
   }
 
   protected initial(c: Combatant): string {
@@ -375,7 +391,8 @@ export class CombatMap {
     const at = { col: Math.floor(box.col), row: Math.floor(box.row) };
     const own = new Set(this.cells(c));
     const taken = new Set([...this.occupied()].filter((cell) => !own.has(cell)));
-    return pillSide(at, box.span, taken, this.columns(), this.rows());
+    const map = this.win();
+    return pillSide(at, box.span, taken, map.cols, map.rows, map);
   }
 
   protected left(s: Square): number {
@@ -403,13 +420,7 @@ export class CombatMap {
   // ---- pointer ----
 
   private squareUnder(event: PointerEvent | MouseEvent): Square {
-    const rect = this.surface().nativeElement.getBoundingClientRect();
-    return squareAt(
-      (event.clientX - rect.left) / rect.width,
-      (event.clientY - rect.top) / rect.height,
-      this.columns(),
-      this.rows(),
-    );
+    return squareIn(this.win(), this.surface().nativeElement, event);
   }
 
   protected onPointerDown(event: PointerEvent): void {
@@ -515,8 +526,10 @@ export class CombatMap {
     // The space of a big creature stops at the edge.
     const mover = this.shown().find((c) => c.id === this.keyboardId());
     const side = mover ? spaceSide(mover) : 1;
-    const step = stepSquare(base, key, this.columns(), this.rows());
-    const next = clampCorner(step, side, this.columns(), this.rows());
+    const { col, row, cols, rows } = this.win();
+    const within = { col: base.col - col, row: base.row - row };
+    const step = clampCorner(stepSquare(within, key, cols, rows), side, cols, rows);
+    const next = { col: step.col + col, row: step.row + row };
     if (this.pickSquares()) {
       this.choose.emit(next);
     } else {

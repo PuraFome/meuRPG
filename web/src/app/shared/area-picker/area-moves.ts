@@ -1,7 +1,8 @@
 import type { PreviewSpellAreaResponse } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { AreaPick } from '../../core/combat/area-flow';
-import { type Square, arrowStep, squareAt, squareCenter } from '../../core/combat/combat-grid';
+import { type Square, arrowStep, squareCenter } from '../../core/combat/combat-grid';
 import type { Combatant } from '../../../gen/meurpg/play/v1/combat_pb';
+import { squareIn } from '../combat-map/map-window';
 import { standingSquares } from '../combat-map/space-box';
 import {
   type AreaShape,
@@ -15,6 +16,7 @@ import {
 } from '../../core/combat/spell-area';
 import { type Body, edgeSquare } from '../../core/combat/space';
 import type { MapLayers } from '../../core/maps/layers';
+import type { SquareWindow } from '../../core/maps/vision';
 import { metersFixed } from '../../core/units';
 
 /** Half a square: from a square's corner to its center, or to its side. */
@@ -45,14 +47,16 @@ export function originOf(
   return o ? { col: o.col, row: o.row } : pick.square;
 }
 
-/** The square kept on the map; with negative sides the map has no edge to keep it in. */
-export function clampSquare(s: Square, columns: number, rows: number): Square {
-  if (columns < 0) {
-    return s;
-  }
+/** The square kept on the map, or in the window that stands for it (`from`: its first square). */
+export function clampSquare(
+  s: Square,
+  columns: number,
+  rows: number,
+  from: Square = { col: 0, row: 0 },
+): Square {
   return {
-    col: Math.min(columns - 1, Math.max(0, s.col)),
-    row: Math.min(rows - 1, Math.max(0, s.row)),
+    col: Math.min(from.col + columns - 1, Math.max(from.col, s.col)),
+    row: Math.min(from.row + rows - 1, Math.max(from.row, s.row)),
   };
 }
 
@@ -64,6 +68,7 @@ export function movedPoint(
   n: number,
   columns: number,
   rows: number,
+  first?: Square,
 ): AreaPick {
   const base = from?.kind === 'point' ? from.square : (caster ?? { col: 0, row: 0 });
   return {
@@ -72,6 +77,7 @@ export function movedPoint(
       { col: base.col + step.dc * n, row: base.row + step.dr * n },
       columns,
       rows,
+      first,
     ),
   };
 }
@@ -91,6 +97,8 @@ export function areaLine(
   columns: number,
   rows: number,
   sides = false,
+  /** The first row the map shows. */
+  first = 0,
 ) {
   if (!caster || !origin) {
     return null;
@@ -100,7 +108,7 @@ export function areaLine(
   const span = Math.max(Math.abs(origin.col - caster.col), Math.abs(origin.row - caster.row));
   const cut = sides && span ? HALF / span : 0;
   const top = Math.min(caster.row, origin.row);
-  const clear = top > 0 ? top - 1 : Math.max(caster.row, origin.row) + 1;
+  const clear = top > first ? top - 1 : Math.max(caster.row, origin.row) + 1;
   return {
     x1: a.x + (b.x - a.x) * cut,
     y1: a.y + (b.y - a.y) * cut,
@@ -128,15 +136,9 @@ export function edgeMarkOf(
   };
 }
 
-/** The square under a pointer. */
-export function squareUnder(event: MouseEvent, columns: number, rows: number): Square {
-  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-  return squareAt(
-    (event.clientX - rect.left) / Math.max(rect.width, 1),
-    (event.clientY - rect.top) / Math.max(rect.height, 1),
-    columns,
-    rows,
-  );
+/** The square under a pointer, on the map or on the window that stands for it. */
+export function squareUnder(event: MouseEvent, view: SquareWindow): Square {
+  return squareIn(view, event.currentTarget as HTMLElement, event);
 }
 
 /** What a key does in the "Centrar em…" list: the active option's new place, `'choose'` or `'close'`; `null` for a key it leaves alone. */
@@ -205,15 +207,14 @@ export function arrowPick(
   from: AreaPick | null,
   caster: Square | null,
   isPoint: boolean,
-  columns: number,
-  rows: number,
+  view: SquareWindow,
 ): AreaPick | null {
   const step = arrowStep(event.key);
   if (!step) {
     return null;
   }
   return isPoint
-    ? movedPoint(from, caster, step, event.shiftKey ? SHIFT_STEP : 1, columns, rows)
+    ? movedPoint(from, caster, step, event.shiftKey ? SHIFT_STEP : 1, view.cols, view.rows, view)
     : turnedDirection(from, step.dc + step.dr);
 }
 
@@ -231,15 +232,21 @@ export function pickOf(square: Square, isPoint: boolean, caster: Square | null):
   return direction ? { kind: 'direction', direction } : null;
 }
 
+/** Works out squares in a window's own numbering, so that they are cut at its sides and not at the grid's. */
+export function inWindow(
+  view: SquareWindow,
+  from: readonly Square[],
+  squares: (from: readonly Square[]) => readonly Square[],
+): Square[] {
+  const local = from.map((s) => ({ col: s.col - view.col, row: s.row - view.row }));
+  return squares(local).map((s) => ({ col: s.col + view.col, row: s.row + view.row }));
+}
+
 /** The path over the squares beyond a point spell's range from the squares the caster holds; `''` with no range or no
  * caster on the map. */
-export function beyondPath(
-  held: readonly Square[],
-  range: number,
-  columns: number,
-  rows: number,
-): string {
-  return held.length && range > 0 ? cellsPath(beyondRange(held, range, columns, rows)) : '';
+export function beyondPath(held: readonly Square[], range: number, view: SquareWindow): string {
+  const beyond = (from: readonly Square[]) => beyondRange(from, range, view.cols, view.rows);
+  return held.length && range > 0 ? cellsPath(inWindow(view, held, beyond)) : '';
 }
 
 /** The squares the picker draws for a pick before or without the server's answer. With `ownSquare` (a sphere that has squares
@@ -248,13 +255,18 @@ export function templateOf(
   pick: AreaPick | null,
   caster: Square | null,
   area: AreaShape,
-  columns: number,
-  rows: number,
+  view: SquareWindow,
   ownSquare: boolean,
 ): readonly Square[] {
-  return ownSquare && pick?.kind === 'point'
-    ? [pick.square]
-    : outlineOf(pick, caster, area, columns, rows);
+  if (!pick || (ownSquare && pick.kind === 'point')) {
+    return pick?.kind === 'point' ? [pick.square] : [];
+  }
+  // The pick and the square it leaves from, in the window's numbering.
+  const at = pick.kind === 'point' ? pick.square : caster;
+  return inWindow(view, at ? [at] : [], ([local]) => {
+    const moved = pick.kind === 'point' ? { ...pick, square: local } : pick;
+    return outlineOf(moved, local ?? null, area, view.cols, view.rows);
+  });
 }
 
 /** What the map draws of who stands where: a creature the players do not see counts for the master alone. */

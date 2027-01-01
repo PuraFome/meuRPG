@@ -39,7 +39,7 @@ import { MapLayersLegend } from '../../../../shared/map-layers/map-layers-legend
 import { pickWindow, turnWindow } from './pick-window';
 import {
   type Vision,
-  knownWindow,
+  fightWindow,
   tileProgress,
   tileRects,
   visionLegend,
@@ -60,10 +60,6 @@ import { MapLines } from '../map-lines/map-lines';
  * answer, drawn as it comes. "Movimento forçado" (a teleport, a push or a pull)
  * is a box under it that makes the next drag skip the opportunity attacks.
  */
-/** The squares kept around what the player knows when the card crops the map, and the share of the grid above which it does not. */
-const CROP_MARGIN = 2;
-const CROP_MAX_SHARE = 0.6;
-
 @Component({
   selector: 'app-combat-map-card',
   imports: [
@@ -202,6 +198,10 @@ export class CombatMapCard {
   /** "Tela cheia": the browser's full screen for the card (the map with its switches), for a table that shows the
    * combat on a big screen. */
   protected readonly fullscreen = fullscreenOfHost();
+  /** A player on a map with fog: the window that stands for the map (`app-combat-map`'s `view`). */
+  protected readonly view = computed(() =>
+    fightWindow(this.fog(), this.encounter().combatants, this.isMaster()),
+  );
   /** The map's width over its height, so on full screen the map is as wide as the screen's height lets it be. */
   protected readonly mapAspect = computed(() => {
     const ratio = this.crop()?.ratio;
@@ -209,17 +209,15 @@ export class CombatMapCard {
       const [w, h] = ratio.split('/').map(Number);
       return w / Math.max(h, 1);
     }
-    const { width, height } = this.image();
+    const view = this.view();
+    const { width, height } = view ? { width: view.cols, height: view.rows } : this.image();
     return width / Math.max(1, height);
   });
-  /** With the fog on, the map card shows the part of the grid the player knows (two squares around it), so the tokens are
-   * readable when the explored area is a small part of the grid; "Ver mapa" has the whole map. */
+  /** The part of the map a phone shows while a target is chosen, or on the player's own turn; none in a window. */
   protected readonly crop = computed(() => {
-    const vision = this.fog();
     const e = this.encounter();
-    const columns = vision?.columns ?? e.gridColumns;
-    const rows = vision?.rows ?? e.gridRows;
-    const win = this.cropWindow(vision, columns, rows);
+    const [columns, rows] = [e.gridColumns, e.gridRows];
+    const win = this.view() ? null : this.cropWindow(columns, rows);
     if (!win) {
       return null;
     }
@@ -235,18 +233,10 @@ export class CombatMapCard {
     };
   });
 
-  /** The squares the card shows: what the fog lets the player know, or, while they choose a target on a phone, the part of the map
-   * that holds them and the creatures offered. */
-  private cropWindow(vision: Vision | null, columns: number, rows: number) {
+  /** The squares the card shows while a player chooses a target on a phone (the part of the map that holds them and the
+   * creatures offered), or on their own turn. */
+  private cropWindow(columns: number, rows: number) {
     const e = this.encounter();
-    if (vision && !this.isMaster()) {
-      const known = knownWindow(
-        vision,
-        e.combatants.filter((c) => c.placed),
-        CROP_MARGIN,
-      );
-      return known && known.cols * known.rows < CROP_MAX_SHARE * columns * rows ? known : null;
-    }
     const offered = new Set((this.pick() ?? []).map((m) => m.id));
     const mine = this.own()?.id;
     const own = e.combatants.find((c) => c.id === mine && c.placed);

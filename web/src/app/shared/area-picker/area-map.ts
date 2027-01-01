@@ -37,12 +37,13 @@ import {
   rangeFromSpace,
 } from '../../core/combat/spell-area';
 import type { MapLayers } from '../../core/maps/layers';
-import type { Vision } from '../../core/maps/vision';
+import { fightWindow, type Vision } from '../../core/maps/vision';
 import { type WallChoice, wallZoneView } from '../../core/combat/spell-wall';
 import { metersText } from '../../core/units';
 import { CombatMap, type Chosen, type CombatMapImage } from '../combat-map/combat-map';
 import { ZoneLayer } from '../combat-map/zone-layer/zone-layer';
 import { ZoneSwatch } from '../combat-map/zone-layer/zone-swatch';
+import { frameOf, keptIn } from '../combat-map/map-window';
 import { CombatantToken } from '../combatant-token/combatant-token';
 import { MapLayersLegend } from '../map-layers/map-layers-legend';
 import { AreaAnnouncer } from './area-announcer';
@@ -54,7 +55,6 @@ import {
   areaLine,
   beyondPath,
   pickOf,
-  clampSquare,
   holdsToken,
   leavesFrom,
   originOf,
@@ -154,6 +154,11 @@ export class AreaMap {
   readonly dismiss = output<void>();
 
   protected readonly id = `area-map-${nextId++}`;
+  /** A player on a map with fog: the window that stands for the map. */
+  protected readonly view = computed(() =>
+    fightWindow(this.fog(), this.combatants(), this.master()),
+  );
+  private readonly win = computed(() => frameOf(this.view(), this.columns(), this.rows()));
   private readonly app = viewChild<ElementRef<HTMLElement>>('app');
   private readonly listbox = viewChild<ElementRef<HTMLElement>>('listbox');
   private readonly centerButton = viewChild<ElementRef<HTMLButtonElement>>('center');
@@ -165,14 +170,14 @@ export class AreaMap {
   private readonly hoverByKey = signal(false);
   protected readonly pointer = new AreaPointer({
     readOnly: () => this.readOnly(),
-    pickUnder: (event) => this.pickAt(squareUnder(event, this.columns(), this.rows())),
+    pickUnder: (event) => this.pickAt(squareUnder(event, this.win())),
     hover: this.hover,
     setHover: (pick, byKey) => this.setHover(pick, byKey),
     tap: (pick) => this.tap(pick),
   });
   private readonly wallDrag = new WallDrag({
     readOnly: () => this.readOnly(),
-    squareAt: (event) => squareUnder(event, this.columns(), this.rows()),
+    squareAt: (event) => squareUnder(event, this.win()),
     hover: (pick) => this.setHover(pick, false),
     tap: (pick) => this.tap(pick),
     aimed: (square, direction) => this.aim(square, direction),
@@ -230,14 +235,7 @@ export class AreaMap {
     }
     return p && this.filled()
       ? p.squares.map((q) => ({ col: q.col, row: q.row }))
-      : templateOf(
-          this.shown(),
-          this.leaves(),
-          this.area(),
-          this.columns(),
-          this.rows(),
-          this.nearFt() > 0,
-        );
+      : templateOf(this.shown(), this.leaves(), this.area(), this.win(), this.nearFt() > 0);
   });
   /** The squares near the placed sphere, as the server answered them. */
   protected readonly near = computed(() =>
@@ -285,15 +283,11 @@ export class AreaMap {
   protected readonly line = computed(() => {
     const to = this.origin();
     const from = to && this.nearest(to);
-    return areaLine(from, to, this.columns(), this.rows(), this.phone());
+    return areaLine(from, to, this.columns(), this.rows(), this.phone(), this.win().row);
   });
-  /** A player on a map with fog is not told where it ends: the steps of a point are not held at the edge. */
-  private readonly edge = computed(() => (!this.master() && this.fog() ? -1 : this.columns()));
   /** The squares beyond the range, dimmed (a point spell with a range). */
   protected readonly dimPath = computed(() =>
-    this.isPoint()
-      ? beyondPath(this.body()?.held ?? [], this.rangeFt(), this.columns(), this.rows())
-      : '',
+    this.isPoint() ? beyondPath(this.body()?.held ?? [], this.rangeFt(), this.win()) : '',
   );
   protected readonly rangeText = computed(() => metersText(this.rangeFt()));
   protected readonly hasHidden = computed(
@@ -446,8 +440,7 @@ export class AreaMap {
       this.hover() ?? this.placed() ?? this.pickAtRefused(),
       this.body()?.held[0] ?? null,
       this.isPoint(),
-      this.edge(),
-      this.rows(),
+      this.win(),
     );
     if (next) {
       event.preventDefault();
@@ -468,11 +461,7 @@ export class AreaMap {
     if (pick?.kind !== 'point') {
       return;
     }
-    const square = clampSquare(
-      { col: pick.square.col + dc, row: pick.square.row + dr },
-      this.edge(),
-      this.rows(),
-    );
+    const square = keptIn(this.win(), { col: pick.square.col + dc, row: pick.square.row + dr });
     this.tap({ kind: 'point', square });
     this.window()?.keep({ kind: 'point', square });
   }

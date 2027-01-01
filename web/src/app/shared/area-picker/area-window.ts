@@ -12,6 +12,7 @@ import {
 
 import type { AreaPick } from '../../core/combat/area-flow';
 import type { Square } from '../../core/combat/combat-grid';
+import type { SquareWindow } from '../../core/maps/vision';
 import { watchUnit } from '../combat-map/measure-unit';
 import { PHONE_QUERY, mediaQuery } from '../map-view/media-query';
 import { BIG_MAP_COLUMNS, PHONE_CELLS, ZOOM_CELLS } from './area-moves';
@@ -92,6 +93,9 @@ const HALF = 0.5;
 })
 export class AreaWindow {
   readonly columns = input.required<number>();
+  /** The squares the map shows when it is a window and not the grid (the same `view` as the map's). */
+  readonly view = input<SquareWindow | null>(null);
+  private readonly cols = computed(() => this.view()?.cols ?? this.columns());
   /** The square kept in the middle when the view opens or a step changes: the chosen point, else the caster. */
   readonly focus = input<Square | null>(null);
   /** The map only shows: the whole of it, and no zoom. */
@@ -105,7 +109,7 @@ export class AreaWindow {
   /** The side of a square of the whole map in this box, in px (0 until it is measured). */
   private readonly fit = watchUnit(
     () => this.scroller().nativeElement,
-    () => this.columns(),
+    () => this.cols(),
   );
   /** The sides of a square, step by step: the whole map first (`null`), the closest last. */
   private readonly steps = computed<readonly (number | null)[]>(() => {
@@ -115,7 +119,7 @@ export class AreaWindow {
     if (this.phone()) {
       return [null, ...PHONE_CELLS.filter((px) => px > this.fit())];
     }
-    return this.columns() > BIG_MAP_COLUMNS ? ZOOM_CELLS : [null];
+    return this.cols() > BIG_MAP_COLUMNS ? ZOOM_CELLS : [null];
   });
   /** 0 with no zoom: the map is whole and there is nothing to pan. */
   readonly last = computed(() => this.steps().length - 1);
@@ -151,8 +155,8 @@ export class AreaWindow {
     if (
       this.phone() &&
       px !== null &&
-      (out(square.col, box.scrollLeft, box.clientWidth) ||
-        out(square.row, box.scrollTop, box.clientHeight))
+      (out(square.col - (this.view()?.col ?? 0), box.scrollLeft, box.clientWidth) ||
+        out(square.row - (this.view()?.row ?? 0), box.scrollTop, box.clientHeight))
     ) {
       this.show(square);
     }
@@ -163,8 +167,8 @@ export class AreaWindow {
     const box = this.scroller().nativeElement;
     const px = this.cell();
     if (square && px !== null) {
-      box.scrollLeft = (square.col + HALF) * px - box.clientWidth / 2;
-      box.scrollTop = (square.row + HALF) * px - box.clientHeight / 2;
+      box.scrollLeft = (square.col - (this.view()?.col ?? 0) + HALF) * px - box.clientWidth / 2;
+      box.scrollTop = (square.row - (this.view()?.row ?? 0) + HALF) * px - box.clientHeight / 2;
     }
   }
 }

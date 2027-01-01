@@ -71,7 +71,9 @@ export class MapScroll {
       width: el.clientWidth,
       height: el.clientHeight,
     });
-    el.scrollLeft = at.left;
-    el.scrollTop = at.top;
+    // In a window the grid's drawing is set off from the frame's start; otherwise its box is the frame's.
+    const board = el.querySelector<HTMLElement>('.cm__board');
+    el.scrollLeft = at.left + (board?.offsetLeft ?? 0);
+    el.scrollTop = at.top + (board?.offsetTop ?? 0);
   }
 }
