@@ -14897,11 +14897,12 @@ type PendingDamage struct {
 	EffectSourceNamePt string `protobuf:"bytes,100,opt,name=effect_source_name_pt,json=effectSourceNamePt,proto3" json:"effect_source_name_pt,omitempty"`
 	// The Portuguese name of what `attack_key` names: a stat block action ("Mordida"; its
 	// English name when it has none), a table spell ("spell:...@mesa": the damage a cantrip's
-	// mark opens), or the spell of a cantrip made with a weapon ("Lâmina de Brasa", without
-	// the weapon). Filled in only when the viewer's `attack_key` holds a "#" (a stat block
-	// action), is a table spell's or holds "@mesa@" (such a cantrip), so it is empty where the
-	// key is kept back from the viewer. The rule is this field's alone: the combat log gives a
-	// player the action's name (RN-20).
+	// mark opens), the spell of a cantrip made with a weapon ("Lâmina de Brasa", without
+	// the weapon), or, for the master alone, an SRD spell ("Bola de Fogo"). Filled in only when
+	// the viewer's `attack_key` holds a "#" (a stat block action), is a table spell's or holds
+	// "@mesa@" (such a cantrip), or the viewer is the master and it is a spell's, so it is empty
+	// where the key is kept back from the viewer. The rule is this field's alone: the combat log
+	// gives a player the action's name (RN-20).
 	ActionNamePt string `protobuf:"bytes,101,opt,name=action_name_pt,json=actionNamePt,proto3" json:"action_name_pt,omitempty"`
 	// Where this damage kills the target outright (SRD 5.1: the damage left after
 	// reaching 0 hit points, or all of it at 0, equals or passes the hit point
@@ -27125,6 +27126,9 @@ type CombatLogEffect struct {
 	// showed a 1 (`source_key` "trait:lucky"); `d20` is the new face.
 	Rerolled []*Reroll `protobuf:"bytes,15,rep,name=rerolled,proto3" json:"rerolled,omitempty"`
 	// DAMAGE: the damage type's Portuguese name and the amount rolled.
+	// SAVED and SAVE_FAILED of a zone's spell that burns: the damage of that save (RN-20). The master and the damaged
+	// character's own player read the amount it takes: as it stands while it waits for the master, then as applied.
+	// Every other player reads it as rolled (halved on a passed save), never changed by what the target resists.
 	DamageTypePt string `protobuf:"bytes,10,opt,name=damage_type_pt,json=damageTypePt,proto3" json:"damage_type_pt,omitempty"`
 	Amount       int32  `protobuf:"varint,11,opt,name=amount,proto3" json:"amount,omitempty"`
 	// EXHAUSTION: the level now, and the level before.

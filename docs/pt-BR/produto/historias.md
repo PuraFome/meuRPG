@@ -313,6 +313,8 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 - **Dado** a iniciativa, **quando** o mestre olha para ela, **então** os totais mostram a soma (`1d20 (15) + 4 = 19`), um empate aparece uma vez e o mestre o ordena, "Esperando …" tem "Digitar pelo jogador", e "Começar o combate" fica bloqueado com o motivo.
 - **Dado** um combate em andamento, **quando** o mestre usa "Corrigir iniciativa" numa linha e digita um total, **então** o diálogo diz para onde o combatente vai e a partir de qual rodada antes do toque, e um total que não pode valer agora espera, mostrado na linha ("19 na rodada 3") até o mestre mudá-lo, desistir dele ou a rodada mudar (RN-19).
 - **Dado** um combate em andamento, **quando** o turno passa, **então** a rodada sobe depois do último combatente, e o movimento, a ação e a reação de cada um voltam no início do turno dele. O mestre tem "Próximo turno" e "Encerrar combate" (que pergunta antes), o jogador tem "Encerrar turno".
+  Com um dano ou uma cura ainda em aberto, a pergunta diz o que será descartado e de quem é.
+  Um dano que espera aparece para o mestre com o número que será aplicado.
 - **Dado** um combatente que o jogador não pode ver, **quando** a vez dele chega, **então** a barra diz "Vez do mestre", e nenhum combatente ou número de NPC escondido chega ao jogador (RN-20).
 - **Dado** um jogador cujo personagem tem criaturas (um familiar, um animal que o mestre deu, criaturas invocadas), **quando** a iniciativa está aberta, **então** ele também vê "Iniciativa de <nome>" para cada criatura que ainda não rolou (MR-037).
 - **Dado** a vez do jogador, **quando** ele abre "Mover", **então** vê o alcance ("Mover 3 m. 2 quadrados para a direita e 1 quadrado para baixo. Depois restam 4,5 m."), "Longe demais: faltam 1,5 m" ou "Ocupado" para um caminho recusado, e no desktop pode arrastar a peça dentro do alcance. O app não deixa o jogador passar do movimento do turno (RN-21); o mestre pode.
@@ -425,6 +427,8 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
   Um alvo que o mestre escolhe à mão fica enquanto estiver na lista, até um novo turno.
   A lista mantém a ordem do servidor.
   "Rolar ataque" funciona no app ou digitado ("Acertou contra CA 18 do Toren"), e "Aplicar 5 de dano" / "Não aplicar" (que pergunta "Descartar o dano de 5?").
+  Uma rolagem para vários alvos é um cartão só, com "Aplicar nos 3" sobre uma linha para cada alvo.
+  Cada linha pode ser aplicada sozinha, com outro valor, ou não ser aplicada.
   Enquanto há dano sem aplicar, "Próximo turno" pergunta "Há dano sem aplicar. Passar o turno mesmo assim?".
   A classe de armadura é só do mestre.
 - **Dado** a vez de um personagem de jogador que ainda não agiu (sem Ação, sem ação bônus, sem movimento gasto), **quando** o mestre toca em "Próximo turno", **então** o app pergunta no lugar "Passar a vez de Toren, que ainda não agiu?" com "Cancelar" e "Passar a vez" (um turno passado só volta com "Desfazer última ação" até a próxima criatura agir); a mesma pergunta vem, no mesmo lugar, de "Encerrar o turno de Toren" enquanto o mestre age pelo personagem; a vez de um NPC, de um personagem que agiu e de um personagem a 0 pontos de vida não perguntam: o teste contra a morte é a vez inteira dele, então depois de feito "Próximo turno" passa na hora.

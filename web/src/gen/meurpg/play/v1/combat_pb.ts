@@ -6511,11 +6511,12 @@ export type PendingDamage = Message<"meurpg.play.v1.PendingDamage"> & {
   /**
    * The Portuguese name of what `attack_key` names: a stat block action ("Mordida"; its
    * English name when it has none), a table spell ("spell:...@mesa": the damage a cantrip's
-   * mark opens), or the spell of a cantrip made with a weapon ("Lâmina de Brasa", without
-   * the weapon). Filled in only when the viewer's `attack_key` holds a "#" (a stat block
-   * action), is a table spell's or holds "@mesa@" (such a cantrip), so it is empty where the
-   * key is kept back from the viewer. The rule is this field's alone: the combat log gives a
-   * player the action's name (RN-20).
+   * mark opens), the spell of a cantrip made with a weapon ("Lâmina de Brasa", without
+   * the weapon), or, for the master alone, an SRD spell ("Bola de Fogo"). Filled in only when
+   * the viewer's `attack_key` holds a "#" (a stat block action), is a table spell's or holds
+   * "@mesa@" (such a cantrip), or the viewer is the master and it is a spell's, so it is empty
+   * where the key is kept back from the viewer. The rule is this field's alone: the combat log
+   * gives a player the action's name (RN-20).
    *
    * @generated from field: string action_name_pt = 101;
    */
@@ -13770,6 +13771,9 @@ export type CombatLogEffect = Message<"meurpg.play.v1.CombatLogEffect"> & {
 
   /**
    * DAMAGE: the damage type's Portuguese name and the amount rolled.
+   * SAVED and SAVE_FAILED of a zone's spell that burns: the damage of that save (RN-20). The master and the damaged
+   * character's own player read the amount it takes: as it stands while it waits for the master, then as applied.
+   * Every other player reads it as rolled (halved on a passed save), never changed by what the target resists.
    *
    * @generated from field: string damage_type_pt = 10;
    */
