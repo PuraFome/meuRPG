@@ -189,8 +189,9 @@ func (f *applyDamageFlow) run(ctx context.Context) (any, error) {
 	}
 	f.c.characterID = &f.target.CharacterID
 	f.out.made = f.made
-	f.out.hit = f.hitFor()
-	return f.made, nil
+	cs, err := listCombatants(ctx, f.c)
+	f.out.hit = f.hitFor(append(cs, f.attacker)) // with an attacker that left the fight, judged where it stood
+	return f.made, err
 }
 
 // locate checks the combat and the hit the master settles, and finds its two combatants.
@@ -640,10 +641,9 @@ func attackTotalOf(sp link.Spell, hit *castHit) *int32 {
 	return &hit.Total
 }
 
-// hitFor is what the target's player hears of the blow: who hit (nobody by name when the attacker is hidden or nobody
-// rolled an attack), how much landed, of what type and what the temporary hit points took of it. The log line of a secret
-// hit is the master's alone, so the sheet reads this instead.
-func (f *applyDamageFlow) hitFor() *attackHit {
+// hitFor is what the target's player hears of the blow: who hit (no name unless that player sees the attacker and an attack was rolled),
+// how much landed, of what type and what the temporary hit points took of it. A secret hit's log line is the master's, so the sheet reads this.
+func (f *applyDamageFlow) hitFor(cs []playdb.Combatant) *attackHit {
 	user := f.now.GetPlayerUserId()
 	if user == "" {
 		return nil // a character with no player hears nothing
@@ -655,7 +655,7 @@ func (f *applyDamageFlow) hitFor() *attackHit {
 		NoAttackRoll:   f.p.AttackTotal == nil,
 		TemporaryTaken: f.made.TemporaryTaken,
 	}
-	if !f.attacker.Hidden && !told.GetNoAttackRoll() {
+	if f.c.playerViewer(user, cs).sees(f.attacker) && !told.GetNoAttackRoll() {
 		told.ActorLabel = f.attacker.Label
 	}
 	return &attackHit{told: told, playerUserID: user}

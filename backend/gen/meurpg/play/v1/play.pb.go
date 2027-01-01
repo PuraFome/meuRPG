@@ -4605,8 +4605,9 @@ type WatchGameSessionResponse_AttackHit struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The pending damage that was applied (a UUID).
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// The attacker's name. Empty in two cases: the attacker is hidden from this player (the app says "Alguém"), or
-	// nobody rolled an attack for the damage (`no_attack_roll`).
+	// The attacker's name, when this player sees the attacker as the fight stands when the damage lands: not hidden by
+	// the master, and in sight where the map has fog. Empty when the player does not see it (the app says "Alguém"), or
+	// when nobody rolled an attack for the damage (`no_attack_roll`).
 	ActorLabel string `protobuf:"bytes,2,opt,name=actor_label,json=actorLabel,proto3" json:"actor_label,omitempty"`
 	// What landed after the target's resistances and the master's last word, as the master settled it.
 	Amount int32 `protobuf:"varint,3,opt,name=amount,proto3" json:"amount,omitempty"`
