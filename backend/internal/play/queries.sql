@@ -1716,9 +1716,9 @@ WHERE encounter_id = $1
 ORDER BY created_at, id;
 
 -- name: ListEncounterAfterSteps :many
--- What each pending damage of the combat comes to after its steps, for the log.
-SELECT id, after_steps FROM pending_damages
-WHERE encounter_id = $1 AND after_steps IS NOT NULL
+-- What each pending damage of the combat with an amount comes to: after its steps, when it has them, for the log.
+SELECT id, COALESCE(after_steps, amount)::INT4 AS amount_after FROM pending_damages
+WHERE encounter_id = $1 AND amount IS NOT NULL
 ORDER BY id;
 
 -- name: ListEncounterCombatReasons :many

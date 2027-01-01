@@ -28,7 +28,7 @@ type logRolls struct {
 	reasons  map[string]string
 	requests map[string]playdb.RollModeRequest
 	names    func(string) string
-	// after is what each pending damage with steps comes to after them, which only its row keeps.
+	// after is what each pending damage comes to, as its row and its card say it.
 	after map[string]int32
 }
 
@@ -41,7 +41,7 @@ func newLogRolls(reasons []playdb.CombatReason, requests []playdb.RollModeReques
 		out.requests[r.ID] = r
 	}
 	for _, r := range after {
-		out.after[r.ID] = *r.AfterSteps // the query gives no NULL
+		out.after[r.ID] = r.AmountAfter
 	}
 	return out
 }
@@ -188,7 +188,7 @@ func (v combatViewer) readsStepsOf(target playdb.Combatant) bool {
 	return v.master || (target.Kind == kindPlayer && v.owns(target))
 }
 
-// afterOf is what a pending damage comes to after its steps, and rolled for one with none.
+// afterOf is what a pending damage comes to, and rolled for one whose row has no amount.
 func (r *logRolls) afterOf(pending string, rolled int32) int32 {
 	if r != nil {
 		if n, ok := r.after[pending]; ok {

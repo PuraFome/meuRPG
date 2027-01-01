@@ -54,7 +54,7 @@ type trapView struct {
 	status func(pendingID string) (playv1.PendingDamageStatus, bool)
 	// amount says what the master applied when it is not the rolled amount.
 	amount func(pendingID string) (applied, others int32, ok bool)
-	// rolls has what a damage comes to after its steps, nil outside the log.
+	// rolls has what a damage comes to on its row, nil outside the log.
 	rolls *logRolls
 }
 
@@ -158,7 +158,7 @@ func (v trapView) damageProto(d trapDamageEvent, mine bool) *playv1.TrapDamageDo
 	if now, ok := v.statusOf(d.Pending); ok {
 		status = now
 	}
-	if mine {
+	if mine && !d.Applied { // one applied at the firing keeps what landed
 		d.Amount = v.rolls.afterOf(d.Pending, d.Amount) // what the master applied, read next, wins
 	}
 	if !mine && d.Shown > 0 {

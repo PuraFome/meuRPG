@@ -152,7 +152,7 @@ type logSnapshot struct {
 	// the reasons and the requests the events point at
 	reasons  []playdb.CombatReason
 	requests []playdb.RollModeRequest
-	// after is what each pending damage with steps comes to after them, which only its row keeps.
+	// after is what each pending damage comes to, as its row and its card say it.
 	after []playdb.ListEncounterAfterStepsRow
 }
 
