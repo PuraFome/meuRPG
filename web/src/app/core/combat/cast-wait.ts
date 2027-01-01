@@ -15,7 +15,7 @@ import { HeldRollAsked, heldOfferOf } from '../held-rolls/held-roll-offer';
 import { isReadiedWindow, readiedOfWindow } from './reaction-readied';
 import { SPELL_REACTIONS_TITLE } from './reaction-groups';
 import { RULE_CANCELLED, type RuleCancelled } from './rule-warning';
-import { reactionCards, windowsBarText } from './reaction-master';
+import { reactionCards, tableWaits } from './reaction-master';
 import { MASTER_WAIT_TITLE, reactionWait } from './reactions';
 
 /**
@@ -232,6 +232,6 @@ export class CastWaitWatch {
   /** The master reads who is waited for as the band says it; the server's title only with nobody listed. */
   private awaited(): string {
     const now = this.encounter();
-    return (now && windowsBarText(now)) || ((now && reactionWait(now)?.title) ?? UNTITLED);
+    return (now && tableWaits(now).text) || ((now && reactionWait(now)?.title) ?? UNTITLED);
   }
 }

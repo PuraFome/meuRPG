@@ -123,22 +123,6 @@ export function waitingText(
   return { title: `Esperando a reação ${listNames(who)}`, detail };
 }
 
-/** "Esperando a sua reação: Goblin 2" on the master's bar, for the offers he answers for NPCs; or
- * who he waits on when the reactor is a player's ("Esperando a reação do Caio (Toren)"). */
-export function barText(e: Encounter, playerName: (characterId: string) => string): string {
-  const own = offersToAnswer(e).filter((o) => reactorIsMasters(e, o));
-  if (own.length > 0) {
-    return `Esperando a sua reação: ${listNames(own.map((o) => o.reactorLabel))}`;
-  }
-  const other = offersToAnswer(e)[0];
-  if (!other) {
-    return '';
-  }
-  const who = combatant(e, other.reactorId);
-  const name = who ? playerName(who.characterId) : '';
-  return `Esperando a reação ${name ? `${ofThe([name])} (${other.reactorLabel})` : `do jogador de ${other.reactorLabel}`}`;
-}
-
 /** The player's question: "O Goblin 2 está saindo do seu alcance. Ataque de oportunidade?"; when the one who would react is one of
  * their creatures, it is named ("…do alcance do Lobo atroz 1"), never "seu". */
 export function playerQuestion(offer: OpportunityOffer, reactorIsCharacter = true): string {

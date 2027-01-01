@@ -12,8 +12,7 @@ import { CastWaitWatch } from './cast-wait';
 import { combatant, encounter, reactionWindow } from './combat-testing';
 import { awaitedLine, heldReason } from './reaction-bar';
 
-const player = (id: string, label: string) =>
-  combatant({ id, label, kind: CombatantKind.PLAYER });
+const player = (id: string, label: string) => combatant({ id, label, kind: CombatantKind.PLAYER });
 
 /** In initiative order. */
 const combatants = [
@@ -73,7 +72,7 @@ function table(windows: ReactionWindow[], offers: ReturnType<typeof offer>[] = [
   } as never);
 }
 
-const band = (e: Encounter, left: Record<string, number> = {}) => masterWaitNote(e, left, () => '');
+const band = (e: Encounter, left: Record<string, number> = {}) => masterWaitNote(e, left);
 
 describe('who the table waits for', () => {
   it("puts the master's own roll before a late player, with no clock", () => {

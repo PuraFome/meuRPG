@@ -9,7 +9,7 @@ import {
   reactionCards,
   reactionName,
   slotOptions,
-  windowsBarText,
+  tableWaits,
 } from './reaction-master';
 
 const plain = (text: string) => text.replace(/ /g, ' ');
@@ -331,13 +331,13 @@ describe("what the master's held actions say", () => {
       combatants,
       reactionWindows: [reactionWindow({ id: 's', reactorId: 'm1', reactorLabel: 'Mago 1' })],
     } as never);
-    expect(windowsBarText(npc)).toBe('Esperando a sua reação: Mago 1');
+    expect(tableWaits(npc).text).toBe('Esperando a sua reação: Mago 1');
     const player = encounter({
       combatants,
       reactionWindows: [counter('a', 'pen', 'Pensantus')],
     } as never);
-    expect(windowsBarText(player)).toBe('Esperando a reação de Pensantus');
-    expect(windowsBarText(encounter())).toBe('');
+    expect(tableWaits(player).text).toBe('Esperando a reação de Pensantus');
+    expect(tableWaits(encounter()).text).toBe('');
   });
 
   it('names each reaction as names_pt.json does', () => {
@@ -476,7 +476,7 @@ describe("the master's card for an effect's saving throw (RN-22)", () => {
       expect(plain(card.cost)).toContain('Gasta a reação e um espaço de 1º nível (3 de 4 livres)');
       expect(card.cost).toContain('10 s');
     }
-    expect(windowsBarText(e)).toBe('Falta responder por Pensantus');
+    expect(tableWaits(e).text).toBe('Falta responder por Pensantus');
   });
 
   it("a player's reaction nobody answered in 10 s is a card of its own with the numbers, and the bar asks the master", () => {
@@ -516,7 +516,7 @@ describe("the master's card for an effect's saving throw (RN-22)", () => {
       expect(plain(card.cost)).toContain('Gasta a reação e um uso inato (2 de 3 livres)');
       expect(card.cost).toContain('10 s');
     }
-    expect(windowsBarText(e)).toBe('Falta responder por Pensantus');
+    expect(tableWaits(e).text).toBe('Falta responder por Pensantus');
   });
 
   it("says what waits for the master's roll, not an answer due, once the player answered Repreensão Infernal", () => {
@@ -541,7 +541,7 @@ describe("the master's card for an effect's saving throw (RN-22)", () => {
         } as never,
         ...extra,
       } as never);
-    expect(windowsBarText(encounter({ combatants, reactionWindows: [rebuke()] } as never))).toBe(
+    expect(tableWaits(encounter({ combatants, reactionWindows: [rebuke()] } as never)).text).toBe(
       'Falta o teste da Armadura animada',
     );
     const late = reactionWindow({
@@ -553,8 +553,8 @@ describe("the master's card for an effect's saving throw (RN-22)", () => {
       unanswered: true,
     } as never);
     expect(
-      windowsBarText(encounter({ combatants, reactionWindows: [late, rebuke()] } as never)),
-    ).toBe('Falta responder por Pensantus e o teste da Armadura animada');
+      tableWaits(encounter({ combatants, reactionWindows: [late, rebuke()] } as never)).text,
+    ).toBe('Falta o teste da Armadura animada e responder por Pensantus');
   });
 
   it("asks the master's own roll of Repreensão Infernal before any wait, late or not", () => {
@@ -568,7 +568,7 @@ describe("the master's card for an effect's saving throw (RN-22)", () => {
       prompt: { case: 'hellishRebukeSave', value: { aggressorLabel: 'Hobgoblin' } } as never,
     } as never);
     const e = encounter({ combatants, reactionWindows: [counter('a', 'nael', 'Nael'), rebuke] });
-    expect(windowsBarText(e)).toBe('Falta o teste do Hobgoblin');
+    expect(tableWaits(e).text).toBe('Falta o teste do Hobgoblin e a reação de Nael');
   });
 
   it('names the players waited for in initiative order', () => {
@@ -576,7 +576,7 @@ describe("the master's card for an effect's saving throw (RN-22)", () => {
       combatants,
       reactionWindows: [counter('a', 'brisa', 'Brisa'), counter('b', 'pen', 'Pensantus')],
     });
-    expect(windowsBarText(e)).toBe('Esperando a reação de Pensantus e Brisa');
+    expect(tableWaits(e).text).toBe('Esperando a reação de Pensantus e Brisa');
   });
 
   it('gives the master the names, and a player only what the server wrote for them', () => {
