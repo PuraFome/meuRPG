@@ -28,7 +28,7 @@ import type { ContestTurnState } from '../../../../../gen/meurpg/play/v1/contest
 import type { EffectNote } from '../../../../../gen/meurpg/play/v1/lasting_effects_pb';
 import type { Hurt } from '../../../../core/combat/hit-news';
 import type { SaidElsewhere } from '../../../../core/combat/hit-news';
-import { hitShort, hitSentence } from '../../../../core/combat/own-hit';
+import { hitSentence } from '../../../../core/combat/own-hit';
 import { contestNotes } from '../../../../core/combat/contest-view';
 import { noteParts } from '../../../../core/effects/effects';
 import { attackerLeft, owedDamages } from '../../../../core/combat/owed-damage';
@@ -163,10 +163,6 @@ export class TurnPanel {
   });
   /** Told who says the character's numbers while the card is on screen. */
   readonly numbersSaid = input<WritableSignal<SaidElsewhere> | null>(null);
-  protected readonly short = computed(() => {
-    const hurt = this.hurt();
-    return hurt ? hitShort(hurt) : '';
-  });
   protected readonly after = computed(() => (this.hit() ? null : this.banner().after));
   /** The name of the spell the player is concentrating on, or `''`. */
   readonly concentration = input('');

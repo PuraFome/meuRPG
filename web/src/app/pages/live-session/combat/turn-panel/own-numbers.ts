@@ -2,14 +2,19 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   input,
   linkedSignal,
+  untracked,
+  type WritableSignal,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
 import type { Combatant } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { freeText } from '../../../../core/combat/cast-flow';
 import { combatPool } from '../../../../core/combat/form-pool';
+import type { Hurt, SaidElsewhere } from '../../../../core/combat/hit-news';
+import { hitShort, hitSentence } from '../../../../core/combat/own-hit';
 import type { PactSlotsVm, SlotUsageVm } from '../../../../core/play/resource-usage.types';
 import { SlotDots } from '../../../../shared/slot-dots/slot-dots';
 import { armorClassNow } from '../../../../core/combat/combat-effects';
@@ -47,13 +52,13 @@ export interface OwnHitPoints {
         <mat-icon aria-hidden="true">favorite_border</mat-icon><b>PV {{ pv }}</b>
         @if (hit() && !block()) {
           <span class="num--hit">
-            <span class="short" aria-hidden="true">{{ hitShort() || hit() }}</span>
+            <span class="short" aria-hidden="true">{{ short() }}</span>
             <span class="mr-visually-hidden">{{ hit() }}</span>
           </span>
         }
       </span>
     }
-    @if ((hadTemporary() && !block()) || temporary()) {
+    @if (temporary() !== null && (temporary() || !block())) {
       <span class="num num--temp">+{{ temporary() }} temporários</span>
     }
     @if (hit() && block()) {
@@ -86,19 +91,35 @@ export class OwnNumbers {
   /** Where the numbers come from when the combatant has none: the player's vitals. */
   readonly hitPoints = input<OwnHitPoints | null>(null);
 
-  /** A hit's sentence, which takes the place of the armor class and the slots. */
-  readonly hit = input('');
-  /** Its short form, which the one row shows. */
-  readonly hitShort = input('');
+  /** What hurt the character a moment ago: its sentence takes the place of the armor class and the slots. */
+  readonly hurt = input<Hurt | null>(null);
+  /** Told that this line says the character's numbers, by a line that stands without the turn's card. */
+  readonly says = input<WritableSignal<SaidElsewhere> | null>(null);
   /** The card's own block off the turn: the hit points large, the rest beside them, one height in every state. */
   readonly block = input(false);
 
-  protected readonly temporary = computed(() => this.hitPoints()?.temporary ?? 0);
-  /** The one row keeps a tag it has shown, as "+0": losing it could take a line, and what is under it would move. */
-  protected readonly hadTemporary = linkedSignal<number, boolean>({
-    source: this.temporary,
-    computation: (now, before) => now > 0 || !!before?.value,
+  /** `null` until there are some: the one row then keeps the tag, as "+0", so that it loses no line. */
+  protected readonly temporary = linkedSignal<number, number | null>({
+    source: () => this.hitPoints()?.temporary ?? 0,
+    computation: (now, before) => now || (before?.value == null ? null : 0),
   });
+
+  protected readonly hit = computed(() => {
+    const hurt = this.hurt();
+    return hurt ? hitSentence(hurt, this.temporary() ?? 0) : '';
+  });
+  protected readonly short = computed(() => {
+    const hurt = this.hurt();
+    return hurt ? hitShort(hurt) : '';
+  });
+
+  constructor() {
+    effect((onCleanup) => {
+      const says = this.says();
+      untracked(() => says?.set('card'));
+      onCleanup(() => says?.set(false));
+    });
+  }
 
   /** `armorClass` is without the bonus and the floor, which are the combatant's. */
   protected readonly shownArmorClass = computed(() => {

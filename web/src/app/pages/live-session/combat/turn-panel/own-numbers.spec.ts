@@ -124,9 +124,10 @@ describe('OwnNumbers', () => {
 
   const full = 'O Lobo Sombrio acertou você: 7 de dano cortante.';
   const short = '7 de dano do Lobo Sombrio';
+  const hurt = { id: '1', text: full, short };
 
   it('shows the short form on the line, and gives a screen reader the whole sentence, once', () => {
-    const { el } = render({ armorClass: 12, hit: full, hitShort: short });
+    const { el } = render({ armorClass: 12, hurt });
     const seen = el.querySelector('.num--hit [aria-hidden=true]');
     expect(seen?.textContent?.trim()).toBe(short);
     expect(el.querySelector('.num--hit .mr-visually-hidden')?.textContent?.trim()).toBe(full);
@@ -134,7 +135,7 @@ describe('OwnNumbers', () => {
   });
 
   it('shows the whole sentence in the block', () => {
-    const { el, text } = render({ block: true, hit: full, hitShort: short });
+    const { el, text } = render({ block: true, hurt });
     expect(text).toContain(full);
     expect(text).not.toContain(short);
     expect(el.querySelector('.num--hit [aria-hidden=true]')).toBeNull();

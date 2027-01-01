@@ -8,6 +8,7 @@ import type { CombatViewReads } from './combat-view-reads';
 import { MineTabs } from './mine-tabs/mine-tabs';
 import { RageQuestion } from './rage-end/rage-question';
 import { OwedDamages } from './turn-panel/owed-damages';
+import { OwnNumbers } from './turn-panel/own-numbers';
 import { TurnPanel } from './turn-panel/turn-panel';
 
 /** What `CombatPlayerTurn` reads of the view and the actions it calls. */
@@ -66,7 +67,7 @@ export type CombatPlayerTurnReads = Pick<
 /** The player's turn: the rage question, the hit riders, and the card (the tabs, a creature's page or the turn panel). */
 @Component({
   selector: 'app-combat-player-turn',
-  imports: [CreatureHero, HitRiderCard, MineTabs, OwedDamages, RageQuestion, TurnPanel],
+  imports: [CreatureHero, HitRiderCard, MineTabs, OwedDamages, OwnNumbers, RageQuestion, TurnPanel],
   templateUrl: './combat-player-turn.html',
   styleUrl: './combat-player-turn.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
