@@ -1,6 +1,7 @@
 import { expect, type Browser, type Locator, type Page } from '@playwright/test';
 import { test } from './diagnostics';
 import { expectLoaded } from './loaded';
+import { favorCheck, grantFavorRPC } from './favor-support';
 import { diceTable, openDice, stepModifier } from './free-dice-support';
 import { chooseReaders, lineOf, messageBoxOf, openConversaTable, say } from './conversa-support';
 import {
@@ -348,6 +349,13 @@ async function scanSceneScreens(browser: Browser, colorScheme: 'light' | 'dark',
     await sheet.getByLabel(/Role 1d20 para Investigação/).fill('11');
     await expect(sheet.getByRole('status').filter({ hasText: '11 + 6 = 17' })).toBeVisible();
     await expectScreenPasses(p, `Rolar a ação, número valido ${where}`);
+    // With the master's Inspiração ticked the sheet asks for both d20; unticked, the number typed is back in its one field.
+    await grantFavorRPC(m, campaignId, table.characterId);
+    await favorCheck(sheet).check();
+    await expect(sheet.getByLabel('Segundo d20')).toBeVisible();
+    await expectScreenPasses(p, `Rolar a ação, dois d20 com a Inspiração ${where}`);
+    await favorCheck(sheet).uncheck();
+    await expect(sheet.getByLabel(/Role 1d20 para Investigação/)).toHaveValue('11');
     await sheet.getByRole('button', { name: 'Confirmar 11' }).click();
     await expect(sheet.getByText('Seu total em Investigação')).toBeVisible();
     await expectScreenPasses(p, `Rolar a ação, resultado ${where}`);
