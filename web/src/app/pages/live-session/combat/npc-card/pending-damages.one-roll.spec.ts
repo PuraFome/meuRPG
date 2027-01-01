@@ -11,6 +11,7 @@ import {
   ReactionKind,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { DamageStepKind } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
+import { pendingNote } from '../../../../core/combat/attack-flow';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { CombatState } from '../../../../core/combat/combat-state';
@@ -680,5 +681,96 @@ describe('PendingDamages: one card for one roll', () => {
     expect(s.rows()[1]).not.toContain('Morte instantânea');
     await press(s, tickOf(s, 'Toren'));
     expect(s.rows()[1]).toContain('Morte instantânea');
+  });
+
+  it('leaves the ignored step out of the settled row, as the applied number does', async () => {
+    const s = setup([
+      damage('b', 'brisa'),
+      damage('t', 'toren', step(DamageStepKind.RESISTANCE, 19, 9)),
+    ]);
+    await press(s, tickOf(s, 'Toren'));
+    s.answers(api.applyDamage);
+    await press(s, s.more('t'));
+    await press(s, s.button('Aplicar só em Toren', s.overlay));
+    expect(s.rows()[1]).toContain('19 aplicado');
+    expect(s.rows()[1]).not.toContain('19 → 9');
+  });
+
+  const partRoll = (partKey: string, labelPt: string, diceCount: number, flat: number) => ({
+    partKey,
+    labelPt,
+    diceCount,
+    diceSides: 8,
+    faces: diceCount ? [6, 3, 8, 5, 2, 7, 4, 4] : [],
+    flat,
+    sum: diceCount ? 39 : 0,
+    counted: true,
+    damageTypeKey: 'damage-type:cold',
+  });
+  const extra = {
+    parts: [{ key: 'own' }, { key: 'cast-die:aura', auto: true }],
+    partRolls: [
+      partRoll('own', 'Cone de Frio', 8, 0),
+      partRoll('cast-die:aura', 'Aura do Inverno', 0, 3),
+    ],
+  };
+
+  it('shows the table by part of the roll once over the rows, also after its damage is applied', async () => {
+    const s = setup([damage('b', 'brisa', extra), damage('f', 'folha')]);
+    const table = () => s.el.querySelectorAll('[aria-label="Dano por parte"]');
+    const check = () => {
+      expect(table()).toHaveLength(1);
+      expect(table()[0].textContent).toContain('Aura do Inverno');
+      expect(table()[0].textContent).toContain('automático');
+      expect(table()[0].querySelector('button')).toBeNull();
+      expect(s.el.querySelector('.who [aria-label="Dano por parte"]')).toBeNull();
+    };
+    check();
+    s.answers(api.applyDamage);
+    await press(s, s.more('b'));
+    await press(s, s.button('Aplicar só em Brisa', s.overlay));
+    check();
+  });
+
+  it('keeps the number the bar says while a resistance is ticked', async () => {
+    const pendings = [damage('t', 'toren', step(DamageStepKind.RESISTANCE, 19, 9))];
+    const s = setup(pendings);
+    expect(pendingNote(pendings)).toBe('Falta aplicar 9 de dano');
+    await press(s, s.el.querySelector<HTMLInputElement>('.step__toggle input')!);
+    expect(s.button('Aplicar 19 de dano')).toBeTruthy();
+    expect(pendingNote(pendings)).toBe('Falta aplicar 9 de dano');
+  });
+
+  it('sends the ignored source with another value typed on a ticked row', async () => {
+    const s = setup([
+      damage('b', 'brisa'),
+      damage('t', 'toren', step(DamageStepKind.RESISTANCE, 19, 9)),
+    ]);
+    await press(s, tickOf(s, 'Toren'));
+    await press(s, s.more('t'));
+    await press(s, s.button('Aplicar outro valor em Toren', s.overlay));
+    s.answers(api.applyDamage);
+    await press(s, s.button('Aplicar 19 de dano'));
+    expect(api.applyDamage.mock.calls.map((c) => [c[2], c[3], c[5]])).toEqual([
+      ['t', 19, ['race:x']],
+    ]);
+  });
+
+  it('uses a new key for a retry made after another tick', async () => {
+    const s = setup([
+      damage('b', 'brisa'),
+      damage('t', 'toren', step(DamageStepKind.RESISTANCE, 19, 9)),
+    ]);
+    api.applyDamage.mockRejectedValue(new ConnectError('no', Code.Internal));
+    const apply = async () => {
+      await press(s, s.more('t'));
+      await press(s, s.button('Aplicar só em Toren', s.overlay));
+    };
+    await apply();
+    await press(s, tickOf(s, 'Toren'));
+    await apply();
+    const [first, second] = api.applyDamage.mock.calls;
+    expect(second[4]).not.toBe(first[4]);
+    expect([first[5], second[5]]).toEqual([[], ['race:x']]);
   });
 });
