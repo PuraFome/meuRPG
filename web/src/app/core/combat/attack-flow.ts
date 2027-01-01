@@ -280,6 +280,10 @@ export function pendingNote(
 ): string | null {
   const rolled = pendings.filter((p) => p.status === PendingDamageStatus.ROLLED);
   if (rolled.length > 0) {
+    const targets = new Set(rolled.map((p) => p.targetId)).size;
+    if (targets > 1) {
+      return `Falta aplicar o dano em ${targets}`; // a sum nobody takes says nothing
+    }
     const sum = rolled.reduce((n, p) => n + landingAmount(p), 0);
     return `Falta aplicar ${sum} de dano`;
   }
