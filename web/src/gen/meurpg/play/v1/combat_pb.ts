@@ -10311,7 +10311,11 @@ export const MetamagicChoiceSchema: GenMessage<MetamagicChoice> = /*@__PURE__*/
 
 /**
  * SpellOrigin is a square of the grid the caster chose as the point of origin of an
- * area: col 0 to grid_columns - 1 and row 0 to grid_rows - 1, from the top left.
+ * area: col 0 to grid_columns - 1 and row 0 to grid_rows - 1, from the top left. A
+ * player's point may be past the edge of the map, negative numbers too: a point past
+ * the edge comes into being on the near side. The master's point is on the map. On a
+ * map with the fog of war, what a player is told of an area placed at a point may
+ * hold squares past the edge.
  *
  * @generated from message meurpg.play.v1.SpellOrigin
  */

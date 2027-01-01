@@ -105,7 +105,7 @@ func (s *Service) PreviewSpellZoneMove(
 		return nil, s.dbError(ctx, "read the terrain the caller knows", err)
 	}
 	to := squareOfOrigin(req.Msg.GetOrigin())
-	if !z.area().Free(shown, to) {
+	if !z.takes(v, shown.Grid, shown, to) {
 		return nil, errMoveSquare()
 	}
 	eyes, rangeFt := v, 0
@@ -125,10 +125,15 @@ func (s *Service) shownTerrain(ctx context.Context, campaignID string, enc playd
 		return terrain, err
 	}
 	known, err := sight.knownTerrain(ctx, nil, v)
-	return planOn(v, terrain, known), err
+	return aimedOn(v, terrain, known, playv1.AreaPlacement_AREA_PLACEMENT_POINT), err
 }
 
 func (z *zone) area() zonemove.Area { return zonemove.Area{Def: z.def, SizeFt: z.sizeFt()} }
+
+// takes says the viewer may move the area to the square: one they may pick, free on the map they are shown.
+func (z *zone) takes(v combatViewer, g grid.Grid, shown grid.Terrain, to grid.Square) bool {
+	return mayPick(v, g, to) && z.area().Free(shown, to)
+}
 
 func squareOfOrigin(o *playv1.SpellOrigin) grid.Square {
 	return grid.Square{Col: int(o.GetCol()), Row: int(o.GetRow())}
@@ -219,7 +224,7 @@ func (s *Service) moveOnMap(ctx context.Context, c *combatTx, m authz.Membership
 	if err != nil {
 		return actionEvent{}, err
 	}
-	if !z.area().Free(planOn(v, terrain, known), ask.to) {
+	if !z.takes(v, terrain.Grid, aimedOn(v, terrain, known, playv1.AreaPlacement_AREA_PLACEMENT_POINT), ask.to) {
 		return actionEvent{}, errMoveSquare()
 	}
 	if forCaster {

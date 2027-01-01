@@ -51,13 +51,13 @@ type areaChoice struct {
 }
 
 // areaChoiceOf reads the request's point or direction. It checks only what
-// the numbers themselves say (a point is on the map, a direction is one of the
-// eight); that it is the choice the spell takes is for areaPlan.
-func areaChoiceOf(origin *playv1.SpellOrigin, dir *playv1.SpellDirection, g grid.Grid) (areaChoice, error) {
+// the numbers themselves say (a point is one the viewer may pick, a direction is one
+// of the eight); that it is the choice the spell takes is for areaPlan.
+func areaChoiceOf(origin *playv1.SpellOrigin, dir *playv1.SpellDirection, v combatViewer, g grid.Grid) (areaChoice, error) {
 	var out areaChoice
 	if origin != nil {
 		sq := grid.Square{Col: int(origin.GetCol()), Row: int(origin.GetRow())}
-		if !g.Contains(sq) {
+		if !mayPick(v, g, sq) {
 			return areaChoice{}, connect.NewError(connect.CodeInvalidArgument, errors.New("the point of origin must be a square of the map"))
 		}
 		out.origin = &sq
@@ -73,6 +73,26 @@ func areaChoiceOf(origin *playv1.SpellOrigin, dir *playv1.SpellDirection, g grid
 		return areaChoice{}, connect.NewError(connect.CodeInvalidArgument, errors.New("set the point of origin or the direction, not both"))
 	}
 	return out, nil
+}
+
+// mayPick says the viewer may pick the square: the master one of the map, a player also one past its edge, where the
+// point comes into being on the near side, up to a bound far past any map and the same for every map.
+func mayPick(v combatViewer, g grid.Grid, sq grid.Square) bool {
+	const farthest = 1000 // a grid is at most 200 x 400
+	if v.master {
+		return g.Contains(sq)
+	}
+	return max(sq.Col, -sq.Col, sq.Row, -sq.Row) <= farthest
+}
+
+// aimedOn is planOn for an area: one placed at a point on a fog map runs over a map with no edge (a grid with negative
+// sides), so nothing told of it says where the map ends.
+func aimedOn(v combatViewer, actual grid.Terrain, known *grid.Terrain, at playv1.AreaPlacement) grid.Terrain {
+	shown := planOn(v, actual, known)
+	if known != nil && at == playv1.AreaPlacement_AREA_PLACEMENT_POINT {
+		shown.Grid = grid.Grid{Columns: -1, Rows: -1}
+	}
+	return shown
 }
 
 // areaTarget is a creature inside the area.
@@ -338,7 +358,7 @@ func (p *areaPlan) leastCover(in areaInput, origin, o playdb.Combatant, space gr
 
 // squareRef is the square as a combatant stores it.
 func squareRef(sq grid.Square) (col, row *int32) {
-	return new(clamp32(sq.Col, 0, math.MaxInt32)), new(clamp32(sq.Row, 0, math.MaxInt32))
+	return new(clamp32(sq.Col, math.MinInt32, math.MaxInt32)), new(clamp32(sq.Row, math.MinInt32, math.MaxInt32))
 }
 
 // markOnly is the cover pair of a creature reached around a corner: no cover of the
@@ -468,7 +488,7 @@ func (s *Service) previewPlan(
 	ctx context.Context, m authz.Membership, msg *playv1.PreviewSpellAreaRequest, enc playdb.Encounter, cs []playdb.Combatant,
 	v combatViewer, sight *fogSight, caster playdb.Combatant, sp link.Spell,
 ) (areaPlan, error) {
-	choice, err := areaChoiceOf(msg.GetOrigin(), msg.GetDirection(), grid.Grid{Columns: int(enc.GridColumns), Rows: int(enc.GridRows)})
+	choice, err := areaChoiceOf(msg.GetOrigin(), msg.GetDirection(), v, grid.Grid{Columns: int(enc.GridColumns), Rows: int(enc.GridRows)})
 	if err != nil {
 		return areaPlan{}, err
 	}
@@ -486,7 +506,7 @@ func (s *Service) previewPlan(
 	}
 	// The player is shown the map as they know it: a wall they have not seen is no
 	// edge of an area they are told about (RN-10).
-	plan, err := planShown(areaInput{v: v, cs: cs, caster: caster, sp: sp, choice: choice, wall: wall}, planOn(v, terrain, known))
+	plan, err := planShown(areaInput{v: v, cs: cs, caster: caster, sp: sp, choice: choice, wall: wall}, aimedOn(v, terrain, known, zonedef.PlacementOf(sp)))
 	if err != nil || plan.near == nil {
 		return plan, err
 	}
@@ -578,7 +598,7 @@ func (s *Service) areaProto(ctx context.Context, res combatResult, ev actionEven
 		if err != nil {
 			return nil, err
 		}
-		terrain = planOn(v, terrain, known)
+		terrain = aimedOn(v, terrain, known, zonedef.PlacementOf(sp))
 	}
 	var choice areaChoice
 	switch zonedef.PlacementOf(sp) {
