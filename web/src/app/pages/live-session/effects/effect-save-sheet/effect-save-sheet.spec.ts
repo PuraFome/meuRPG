@@ -16,6 +16,7 @@ import { encounter, reactionWindow } from '../../../../core/combat/combat-testin
 import { EffectsClient } from '../../../../core/effects/effects-client';
 import { heldAnswer, heldDie } from '../../../../core/held-rolls/held-roll-testing';
 import { ResourceClient } from '../../../../core/resources/resources-client';
+import { watchStanding } from '../../../../shared/sheet/turn-standing-testing';
 import { EffectSaveSheet, type EffectSaveSheetData } from './effect-save-sheet';
 
 const plain = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ').trim();
@@ -152,6 +153,19 @@ describe('EffectSaveSheet', () => {
       expect(
         el.querySelector('ol[aria-label="Passos do teste"] [aria-current="step"]'),
       ).not.toBeNull();
+    });
+
+    it('keeps its result for the turn that follows: the answer is what let its own turn pass', async () => {
+      const standing = watchStanding();
+      const { fixture, el, state } = setup();
+      api.rollEffectSave.mockResolvedValue({ result: passed });
+      button(el, 'Rolar no app').click();
+      await flush(fixture);
+      expect(plain(el.textContent)).toContain('Passou');
+      expect(standing()).toBe('apart');
+      state.apply(encounter({ revision: 99, currentCombatantId: 'next' } as never));
+      await flush(fixture);
+      expect(standing()).toBe('result');
     });
 
     it.each([
