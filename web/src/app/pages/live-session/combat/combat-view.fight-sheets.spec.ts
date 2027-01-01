@@ -262,6 +262,28 @@ describe('a sheet that still has something to settle (#1879)', () => {
     expect(noticeOf(m)).toBe('');
   });
 
+  it.each([
+    ['after the turn passed', false],
+    ['as the turn passes', true],
+  ])('keeps a result that comes %s, until the next turn passes', async (_, atOnce) => {
+    const m = await openOne((v) => v.openAttack('attack:longsword'));
+    const standing = signal<Standing>('waits');
+    TestBed.inject(FightSheets).tell(m.opened[0].ref, () => standing());
+    await show(m, fight({ ...ZONE, revision: 3 }));
+
+    if (atOnce) {
+      standing.set('result');
+    }
+    await show(m, PASSED());
+    standing.set('result');
+    await settle(m.fixture);
+    expect(m.opened[0].closed).toBe(false);
+
+    await show(m, MINE_AGAIN());
+    expect(m.opened[0].closed).toBe(true);
+    expect(noticeOf(m)).toBe('');
+  });
+
   it("keeps a window's sheet until its result, which gives way when the turn it was shown in passes", async () => {
     const m = await openOne((v) => v.openAttack('attack:longsword'));
     const standing = signal<Standing>('apart');
