@@ -76,9 +76,8 @@ func appliedHit(t *testing.T, a *armed, e *playv1.Encounter, w *watcher, id, key
 	return res, got[0]
 }
 
-// wantTaken checks what the temporary hit points took in the hit, in the answer and in its repeat, and that no list
-// carries the number.
-func wantTaken(t *testing.T, a *armed, e *playv1.Encounter, attacker, id, key string, amount int32, res *playv1.ApplyPendingDamageResponse, hit *playv1.WatchGameSessionResponse_AttackHit, want int32) {
+// wantTaken checks what the temporary hit points took in the hit, in the answer and in its repeat.
+func wantTaken(t *testing.T, a *armed, e *playv1.Encounter, id, key string, amount int32, res *playv1.ApplyPendingDamageResponse, hit *playv1.WatchGameSessionResponse_AttackHit, want int32) {
 	t.Helper()
 	if hit.GetTemporaryTaken() != want || res.GetPendingDamage().GetTemporaryTaken() != want {
 		t.Errorf("the temporary hit points took %d in the hit and %d in the answer, want %d", hit.GetTemporaryTaken(), res.GetPendingDamage().GetTemporaryTaken(), want)
@@ -89,12 +88,6 @@ func wantTaken(t *testing.T, a *armed, e *playv1.Encounter, attacker, id, key st
 	}
 	if got := again.GetPendingDamage().GetTemporaryTaken(); got != want {
 		t.Errorf("the repeat says %d, want %d", got, want)
-	}
-	// The attacker's options list the damages, for the master the one a take-out could undo too.
-	for _, p := range a.mustOptions(t, a.master, e, attacker).GetPendingDamages() {
-		if p.GetTemporaryTaken() != 0 {
-			t.Errorf("a list carries %d of temporary hit points on %s", p.GetTemporaryTaken(), p.GetId())
-		}
 	}
 }
 
@@ -129,7 +122,14 @@ func TestAHitSaysWhatTheTemporaryHitPointsTook(t *testing.T) {
 			if hit.GetNoAttackRoll() || hit.GetActorLabel() != "Goblin" {
 				t.Errorf("the hit = %v, want the Goblin's, with an attack roll", hit)
 			}
-			wantTaken(t, a, e, "Goblin", id, key, tc.amount, res, hit, tc.want)
+			wantTaken(t, a, e, id, key, tc.amount, res, hit, tc.want)
+			// A list that holds a row: Toren's reaction attack leaves a damage waiting beside the applied one.
+			if _, err := a.attackAs(t, a.master, e, "Toren", rapier, "Goblin", d20(19), true); err != nil {
+				t.Fatalf("Toren's reaction attack error = %v", err)
+			}
+			if list := a.mustOptions(t, a.master, e, "Toren").GetPendingDamages(); len(list) != 1 || list[0].GetTemporaryTaken() != 0 {
+				t.Errorf("Toren's list = %v, want one damage with no temporary hit points taken", list)
+			}
 		})
 	}
 }
@@ -168,7 +168,7 @@ func TestAHitOnABeastFormSaysWhatTheTemporaryHitPointsTook(t *testing.T) {
 			s.mustDamage(t, s.master, e, id, typedDamage(4))
 			key := newKey()
 			res, hit := appliedHit(t, s.armed, e, target, id, key, 7)
-			wantTaken(t, s.armed, e, "Capitão Goblin", id, key, 7, res, hit, tc.want)
+			wantTaken(t, s.armed, e, id, key, 7, res, hit, tc.want)
 		})
 	}
 }

@@ -24,7 +24,7 @@ func hitsOf(sw *streamWatcher, n int) []*playv1.WatchGameSessionResponse_AttackH
 }
 
 // What the temporary hit points took from a blow on Toren reaches the master in the answer of the apply and Caio in his
-// hit: another player, the table screen and every list read nothing of it, and nobody but the master repeats his apply.
+// hit: another player and the table screen read nothing of it, and nobody but the master repeats his apply.
 func TestWhatTemporaryHitPointsTookFromAHitIsTheTargetsAndTheMasters(t *testing.T) {
 	const temp, blow = 817, 821
 	w := newWorld(t)
@@ -58,14 +58,8 @@ func TestWhatTemporaryHitPointsTookFromAHitIsTheTargetsAndTheMasters(t *testing.
 		}
 	}
 	requireContentless(t, tv, []string{"temporaryTaken", "attackHit"})
-	options := func(p *person, of *playv1.Combatant) string {
-		return jsonOf(must(p.combat.GetTurnOptions(t.Context(), rq(&playv1.GetTurnOptionsRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId(), CombatantId: of.GetId()}))))
-	}
-	if anyHolds(w.reads(w.ana), "temporaryTaken") || contains([]byte(options(w.ana, w.combatant(w.pens))), "temporaryTaken") {
-		t.Error("Ana reads the field")
-	}
-	if anyHolds(w.reads(w.caio), "temporaryTaken") || contains([]byte(options(w.master, bandit)), "temporaryTaken") {
-		t.Error("a list carries the field")
+	if anyHolds(w.reads(w.ana), "temporaryTaken") || anyHolds(w.reads(w.caio), "temporaryTaken") {
+		t.Error("a player's reads carry the field")
 	}
 	if screen := protojsonText(w.readScreen(t, "after the blow", w.tvReader(), nil)); contains([]byte(screen), "temporaryTaken") {
 		t.Error("the table screen carries the field")
