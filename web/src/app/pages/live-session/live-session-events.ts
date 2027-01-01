@@ -42,7 +42,7 @@ export class LiveSessionEvents {
     private readonly loader: LiveSessionLoader,
   ) {}
 
-  /** Reads of the combat that a hint asked for and that have not answered. */
+  /** Reads of the combat a hint asked for that still stand for the read of a walk: unanswered, asked under 2 s ago. */
   private hintReads = 0;
 
   /** Clears the timers: the "chamando você" line and the read after a walk. */
