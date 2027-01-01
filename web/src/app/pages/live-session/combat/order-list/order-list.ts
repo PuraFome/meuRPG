@@ -78,6 +78,8 @@ import { EndAidQuestion } from './end-aid-question';
 import { LoseQuestion } from './lose-question';
 import { OrderLegend } from './order-legend';
 import { RowCover } from './row-cover';
+import { squeezedLabel } from '../../../../core/combat/squeezed-label';
+import { stateChip } from '../combatant-tags/state-text';
 import { isDown, isDying, closedLine, rowFacts, rowState, sumShield } from './row-words';
 import { rowsBelow } from './rows-below';
 import { ShieldWatch } from './shield-watch';
@@ -299,6 +301,11 @@ export class OrderList {
     this.openIds.set(next);
   }
 
+  /** A tap on a closed row's conditions opens it; it never closes one. */
+  protected openRow(id: string): void {
+    this.openIds.set(new Set([...this.openIds(), id]));
+  }
+
   protected fold(on: boolean): void {
     this.folded.set(on);
   }
@@ -319,6 +326,19 @@ export class OrderList {
     return [c.label, this.current(c) ? 'é a vez' : '', surprised, rowState(c), waits, hp, later]
       .filter(Boolean)
       .join(', ');
+  }
+
+  /** What the row's conditions list says, state by state and then condition by condition. */
+  protected conditionsSaid(c: Combatant): string[] {
+    const squeezed = squeezedLabel(c.effectLabels);
+    const names = this.tags(c);
+    const marks = squeezed && !names.includes(squeezed) ? [...names, squeezed] : names;
+    return [...c.states.map((s) => stateChip(s, this.rows()).text), ...marks];
+  }
+
+  /** The head's description: its name, and the conditions drawn under it. */
+  protected headSaid(c: Combatant): string {
+    return [this.headName(c), ...this.conditionsSaid(c)].join(', ');
   }
 
   /** The line under the name of a compact row: "Inic. 14 · CA 15", or the state word first ("Escondido · inic. 7"). */

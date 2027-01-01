@@ -144,6 +144,12 @@
   background: var(--mr-accent-soft);
 }
 
+// The conditions under the head, the whole width of the row, wrapped: they are read without opening it.
+.mo-tags {
+  padding: 0 8px 8px;
+  cursor: pointer;
+}
+
 // Three failed death saves: the master is asked to confirm (E6-30).
 .row--dying {
   background: var(--mr-danger-surface);
