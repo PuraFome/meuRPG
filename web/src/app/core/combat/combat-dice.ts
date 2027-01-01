@@ -170,12 +170,14 @@ export function treatedPreview(
 }
 
 /** A roll for a sentence: the app's `1d20 (14) = 14`, a typed one `16 + 5 = 21
- * · dado físico` (or just `1 · dado físico` for a bare d20: `1 = 1` reads as a typo). */
-export function rollText(roll: DiceRoll): string {
+ * · dado físico` (or just `1 · dado físico` for a bare d20: `1 = 1` reads as a typo); `named` is as in `extraDiceText`. */
+export function rollText(roll: DiceRoll, named = false): string {
+  const formula = rollFormula(roll, named);
   if (!roll.physical || roll.treatedAs !== undefined) {
-    return rollFormula(roll);
+    return formula;
   }
-  return roll.modifier === 0 ? `${roll.total} · dado físico` : `${rollFormula(roll)} · dado físico`;
+  const bare = roll.modifier === 0 && !(named && roll.extraDice?.length);
+  return bare ? `${roll.total} · dado físico` : `${formula} · dado físico`;
 }
 
 /** The d20 a table feature's floor raised, as the server sends it beside a roll that has no DiceRoll: the number it counted
