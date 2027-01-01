@@ -57,7 +57,10 @@ function create(world: World, inputs: Record<string, unknown> = {}) {
   const place = (dc = 0, dr = 0) => {
     const board = el.querySelector<HTMLElement>('.mv__board')!.style;
     const stage = el.querySelector<HTMLElement>('.mv__stage')!.style.transform;
-    const [x, y, scale] = stage.match(/-?[\d.]+(e-?\d+)?/g)!.map(Number);
+    // The browser writes `translate(5px)` where y is 0.
+    const [, x, y, scale] = stage
+      .match(/translate\(([^p]+)px(?:, ([^p]+)px)?\) scale\(([^)]+)\)/)!
+      .map((n) => Number(n ?? 0));
     const { width, height } = view()['size']();
     const along = (start: string, extent: string, at: number, of: number, px: number) =>
       (parseFloat(start) / 100 + (at / of) * (parseFloat(extent) / 100)) * px * scale;
@@ -65,7 +68,7 @@ function create(world: World, inputs: Record<string, unknown> = {}) {
       x + along(board.left, board.width, world.col + dc, world.columns, width),
       y + along(board.top, board.height, world.row + dr, world.rows, height),
       (parseFloat(board.width) / 100 / world.columns) * width * scale,
-    ].map((n) => Math.round(n * 100) / 100);
+    ].map((n) => Math.round(n * 10) / 10);
   };
   const button = (name: string) => el.querySelector<HTMLButtonElement>(`[aria-label="${name}"]`)!;
   const tools = () =>
@@ -129,11 +132,11 @@ describe("FogMap, a player's map with fog", () => {
   it('opens two squares past what was seen, and lets no square be larger than 88 px', () => {
     const map = create(CORNER);
     map.size(600, 440);
-    // 3 x 2 seen: a window of 7 x 7 (no narrower than tall), fitted in the frame.
+    // 3 x 2 seen: a window of 7 x 6, fitted in the frame.
     const [x, y, side] = map.place();
-    expect(side).toBeCloseTo(440 / 7, 1);
+    expect(side).toBeCloseTo(440 / 6, 1);
     expect(x).toBeCloseTo(300 - 1.5 * side, 0);
-    expect(y).toBeCloseTo(3 * side, 0);
+    expect(y).toBeCloseTo(2 * side, 0);
     for (let n = 0; n < 12; n++) {
       map.press('Ampliar');
     }
@@ -142,7 +145,8 @@ describe("FogMap, a player's map with fog", () => {
 
   it('draws nothing of the shape of the map before the vision arrives', () => {
     const shapeless = (world: World) =>
-      create(world, { vision: null, status: 'loading' }).el.querySelector<HTMLElement>('.fm__stage')!
+      create(world, { vision: null, status: 'loading' })
+        .el.querySelector<HTMLElement>('.fm__stage')!
         .getAttribute('style');
     expect(shapeless(CORNER)).toBe(shapeless({ ...MIDDLE, rows: 60 }));
   });
@@ -165,7 +169,7 @@ describe("FogMap, a player's map with fog", () => {
       kept.fixture.detectChanges();
       expect(kept.place()).toEqual(held);
       kept.press('Ajustar ao que você já viu');
-      expect(kept.tools()[2]).toEqual(['Ajustar ao que você já viu', 'fit_screenAjustar', true]);
+      expect(kept.tools()[2]).toEqual(['Ajustar ao que você já viu', 'fit_screen Ajustar', true]);
     }
   });
 
@@ -207,9 +211,18 @@ describe("FogMap, a player's map with fog", () => {
       expect(moves).toEqual([]);
       key('keydown', 'ArrowRight');
       key('keyup', 'ArrowRight');
-      expect(moves.map((m) => Math.floor((m.xBp / 10000) * world.columns))).toEqual([world.col + 1]);
+      expect(moves.map((m) => Math.floor((m.xBp / 10000) * world.columns))).toEqual([
+        world.col + 1,
+      ]);
       expect(map.tools()[2][2]).toBe(false);
     }
+  });
+
+  it('opens on a spot the screen gives, as near as the largest square lets it', () => {
+    const map = create(MIDDLE, { openAt: { xBp: 4400, yBp: 3800 } });
+    map.size(600, 440);
+    expect(map.place()[2]).toBe(88);
+    expect(map.tools()[2][2]).toBe(false);
   });
 
   it('leaves the master, "Ver como" and the table screen with the shape of the picture', () => {

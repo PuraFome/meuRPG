@@ -50,6 +50,12 @@
   display: contents;
 }
 
+// A small window keeps its squares at 88 px or less. The picker sizes its own.
+.cm--window:not(.cm--scroll) {
+  max-width: calc(var(--cols) * 88px);
+  margin-inline: auto;
+}
+
 // A window: black where it goes past the grid, as a square not seen, and nothing of the drawing is cut at the grid's
 // side. A tile still on its way is striped under the black, so no stripe ends at the edge either.
 .cm--window .cm__surface {

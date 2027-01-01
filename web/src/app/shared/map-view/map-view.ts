@@ -17,11 +17,13 @@ import { MatIconModule } from '@angular/material/icon';
 
 import {
   IDENTITY,
+  WHOLE,
   ViewPoint,
   ViewToken,
   ViewTransform,
   bpToPercent,
   centroid,
+  clampTransform,
   focusTransform,
   labelSide,
   squareKey,
@@ -37,6 +39,18 @@ import {
   zoomAround,
 } from './map-geometry';
 import { pointHidden } from './map-labels';
+import {
+  type Framed,
+  type Windowed,
+  boardShare,
+  frameIn,
+  inStage,
+  keepSquares,
+  limitsOf,
+  offStage,
+  seenAt,
+  squareNudge,
+} from './map-window-view';
 import { MapGestures } from './map-gestures';
 import { placeLabels } from './map-label-placer';
 import { MapMarker } from './map-marker/map-marker';
@@ -155,6 +169,12 @@ export class MapView {
     null,
   );
 
+  /**
+   * A player's map with fog: the view is a window on what was seen, in a frame the screen gives. It follows what is newly
+   * seen until the person touches it.
+   */
+  readonly windowed = input<Windowed | null>(null);
+
   /** A player's own token, the only one that may be dragged where the master does not move all (B2: the switch of the map is on). */
   readonly onlyToken = input<string | null>(null);
 
@@ -184,6 +204,26 @@ export class MapView {
 
   /** The zoom, 1 to 4 (the editor's toolbar reads it). */
   readonly scale = computed(() => this.transform().scale);
+  private readonly touched = signal(false);
+  /** The window padded to the shape of the frame, in squares; `null` without a window. */
+  protected readonly framed = computed<Framed | null>(() => {
+    const w = this.windowed();
+    return w && this.size().width > 0 ? frameIn(w.known, this.size()) : null;
+  });
+  private readonly limits = computed(() => {
+    const w = this.windowed();
+    const f = this.framed();
+    return w && f ? limitsOf(w.known, f) : WHOLE;
+  });
+  /** Where the grid's drawing lies in the stage; `null` where the drawing is the stage. */
+  protected readonly board = computed(() => boardShare(this.windowed(), this.framed()));
+  /** How many squares the stage is wide, which sizes a token. */
+  protected readonly cols = computed(
+    () => this.framed()?.squares.columns ?? (this.squares() || null),
+  );
+  readonly atMax = computed(() => this.scale() >= this.limits().max);
+  /** Whether "Ajustar" has something to do. */
+  readonly canFit = computed(() => (this.windowed() ? this.touched() : this.scale() > 1));
 
   protected readonly shownPoints = computed(() => visiblePoints(this.points(), this.isMaster()));
   protected readonly shownTokens = computed(() => visibleTokens(this.tokens(), this.isMaster()));
@@ -236,11 +276,18 @@ export class MapView {
     viewport: () => this.viewport().nativeElement,
     transform: this.transform,
     size: () => this.size(),
+    limits: () => this.limits(),
+    touched: () => this.touched.set(true),
+    at: (x, y) => this.bpAt(x, y),
     override: this.override,
     movable: (item) => this.movable(item),
     itemOf: (target) => this.itemOf(target),
     report: (move) => this.report(move),
-    emptyClick: (at) => this.emptyClick.emit(at),
+    emptyClick: (at) => {
+      if (seenAt(this.windowed(), at)) {
+        this.emptyClick.emit(at);
+      }
+    },
   });
   private nudging = false;
   private startedAt = '';
@@ -259,6 +306,10 @@ export class MapView {
         }
         const before = this.size();
         this.size.set({ width, height });
+        // A window is placed again by its own effect.
+        if (this.windowed()) {
+          return;
+        }
         // With an opening spot the map is the person's: a new size shows the same place.
         this.transform.update((t) =>
           resizeTransform(t, before, width, height, this.openAt() !== null),
@@ -297,12 +348,26 @@ export class MapView {
       untracked(() => this.settled.set(null));
     });
 
+    // A window fits what was seen until the person touches the view; then every square keeps its place.
+    let last: Framed | null = null;
+    effect(() => {
+      const frame = this.framed();
+      const limits = this.limits();
+      untracked(() => {
+        if (frame) {
+          const t = this.touched() && last ? keepSquares(this.transform(), last, frame) : IDENTITY;
+          this.transform.set(clampTransform(t, frame.width, frame.height, limits));
+          last = frame;
+        }
+      });
+    });
+
     // The map opens on a spot the screen chose: once for `openAt`, and for `startAt` until the spot changes (it never pulls the map
     // back while it is used).
     effect(() => {
       const own = this.openAt();
-      const spot = own ?? this.startAt();
-      const { width, height } = this.size();
+      const spot = own ?? (this.windowed() ? null : this.startAt());
+      const { width } = this.size();
       if (!spot || width === 0) {
         return;
       }
@@ -310,7 +375,7 @@ export class MapView {
         const key = own ? 'own' : `${spot.xBp}:${spot.yBp}`;
         if (this.startedAt !== key) {
           this.startedAt = key;
-          this.transform.set(focusTransform(spot, PREVIEW_SCALE, width, height));
+          this.focusOn(spot);
         }
       });
     });
@@ -341,16 +406,22 @@ export class MapView {
     this.zoomBy(-1);
   }
 
-  /** "Ajustar à tela": the whole image. */
+  /** "Ajustar": the whole image, or the window, which is then followed again. */
   fit(): void {
-    this.transform.set(IDENTITY);
+    const { width, height } = this.size();
+    this.touched.set(false);
+    this.transform.set(
+      this.windowed() ? clampTransform(IDENTITY, width, height, this.limits()) : IDENTITY,
+    );
   }
 
   /** Zooms in on a spot (a basis-point position), as the chips of the party do on a phone. */
   focusOn(at: { xBp: number; yBp: number }, scale = PREVIEW_SCALE): void {
     const { width, height } = this.size();
     if (width > 0) {
-      this.transform.set(focusTransform(at, scale, width, height));
+      this.touched.set(true);
+      const spot = inStage(at, this.board());
+      this.transform.set(focusTransform(spot, scale, width, height, this.limits()));
     }
   }
 
@@ -358,7 +429,11 @@ export class MapView {
   keepInView(at: { xBp: number; yBp: number }, grid: { columns: number; rows: number }): void {
     const { width, height } = this.size();
     if (width > 0 && grid.columns > 0 && grid.rows > 0) {
-      this.transform.update((t) => slideToSquare(t, at, grid, width, height));
+      const spot = inStage(at, this.board());
+      const squares = this.framed()?.squares;
+      this.transform.update((t) =>
+        slideToSquare(t, spot, squares ?? grid, width, height, this.limits()),
+      );
     }
   }
 
@@ -373,20 +448,21 @@ export class MapView {
    * lands ("Adicionar token"). */
   centerBp(): { xBp: number; yBp: number } {
     const rect = this.viewport().nativeElement.getBoundingClientRect();
-    return screenToBp(
-      rect.left + rect.width / 2,
-      rect.top + rect.height / 2,
-      rect,
-      this.transform(),
-    );
+    return this.bpAt(rect.left + rect.width / 2, rect.top + rect.height / 2);
+  }
+
+  private bpAt(clientX: number, clientY: number): { xBp: number; yBp: number } {
+    const rect = this.viewport().nativeElement.getBoundingClientRect();
+    return offStage(screenToBp(clientX, clientY, rect, this.transform()), this.board());
   }
 
   private zoomBy(direction: 1 | -1): void {
     const { width, height } = this.size();
     const t = this.transform();
-    this.transform.set(
-      zoomAround(t, stepScale(t.scale, direction), width / 2, height / 2, width, height),
-    );
+    const limits = this.limits();
+    const next = stepScale(t.scale, direction, limits);
+    this.touched.set(true);
+    this.transform.set(zoomAround(t, next, width / 2, height / 2, width, height, limits));
   }
 
   // ---- where things are drawn ----
@@ -483,9 +559,13 @@ export class MapView {
       return;
     }
     const from = this.override() ?? target;
-    const to = nudge(event.key, event.shiftKey, from.xBp, from.yBp);
+    const w = this.windowed();
+    const to = w
+      ? squareNudge(event.key, event.shiftKey, from, w)
+      : nudge(event.key, event.shiftKey, from.xBp, from.yBp);
     if (to) {
       event.preventDefault();
+      this.touched.set(true);
       this.nudging = true;
       this.override.set({ ...target, ...to });
     }
@@ -506,6 +586,10 @@ export class MapView {
   /** Tells the parent where an item went, and remembers it until the parent's
    * new input arrives (see `settled`). */
   private report(move: MapMove): void {
+    // In a window only a square seen takes a drop: past the grid reads as any square not seen.
+    if (!seenAt(this.windowed(), move)) {
+      return;
+    }
     this.settled.set(move);
     this.moved.emit(move);
   }

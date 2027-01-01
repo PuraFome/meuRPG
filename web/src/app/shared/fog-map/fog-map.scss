@@ -17,6 +17,10 @@
   }
 }
 
+:host(:fullscreen) .fm {
+  min-height: 100%;
+}
+
 .fm {
   display: flex;
   flex-direction: column;
@@ -69,6 +73,22 @@
   margin-inline: auto;
 }
 
+// A player's map with fog: as wide as its card and as tall as the window leaves, whatever the map.
+.fm__stage--window {
+  display: grid;
+  max-width: none;
+  height: max(320px, 100dvh - 360px);
+}
+
+:host(:fullscreen) .fm__stage--window {
+  flex: 1 0 320px;
+  max-width: none;
+
+  ::ng-deep .mv-wrap {
+    max-width: none;
+  }
+}
+
 .fm__stage--waiting {
   overflow: hidden;
   border-radius: var(--mr-radius-md);
@@ -115,6 +135,14 @@
     cursor: default;
     opacity: 0.55;
   }
+}
+
+// "Ajustar" with its word.
+.fm__btn--fit {
+  gap: var(--mr-space-2);
+  width: auto;
+  padding: 0 var(--mr-space-3);
+  font: inherit;
 }
 
 .fm__hint {

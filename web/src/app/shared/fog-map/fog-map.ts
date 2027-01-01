@@ -17,7 +17,14 @@ import { combatantInitial } from '../../core/combat/combat-view';
 import type { FogError, FogStatus } from '../../core/maps/fog-view';
 import { type DoorSquare, hasLayers, type MapLayers, NO_LAYERS } from '../../core/maps/layers';
 import { tokenKey } from '../../core/maps/map-state';
-import { type Vision, Sight, seenCount, tileRects, visionLegend } from '../../core/maps/vision';
+import {
+  type Vision,
+  Sight,
+  fightWindow,
+  seenCount,
+  tileRects,
+  visionLegend,
+} from '../../core/maps/vision';
 import { CombatantToken } from '../combatant-token/combatant-token';
 import { DoorPicks } from '../map-layers/door-picks';
 import { MapLayersLegend } from '../map-layers/map-layers-legend';
@@ -152,6 +159,28 @@ export class FogMap {
     width: this.imageWidth(),
     height: this.imageHeight(),
   }));
+  /** A player's own map with fog: its frame is the screen's, before the vision arrives too. */
+  protected readonly framed = computed(
+    () =>
+      !this.isMaster() &&
+      !this.forCharacter() &&
+      this.tools() &&
+      this.vision()?.fogEnabled !== false,
+  );
+  /** What that frame shows: the window the fight's map has too. */
+  protected readonly windowed = computed(() => {
+    const vision = this.vision();
+    if (!vision || !this.framed()) {
+      return null;
+    }
+    const squares = this.tokens().map((t) => ({
+      col: Math.floor((t.xBp / 10000) * vision.columns),
+      row: Math.floor((t.yBp / 10000) * vision.rows),
+      placed: true,
+    }));
+    const known = fightWindow(vision, squares, false);
+    return known && { known, vision };
+  });
   protected readonly noLayers = NO_LAYERS;
   protected readonly layerSet = computed(() => this.layers() ?? NO_LAYERS);
 

@@ -1,10 +1,10 @@
 import { type WritableSignal } from '@angular/core';
 
 import {
+  type Limits,
   type ViewTransform,
   clampTransform,
   distance,
-  screenToBp,
   zoomAround,
 } from './map-geometry';
 
@@ -22,6 +22,11 @@ export interface GestureHost {
   viewport(): HTMLElement;
   readonly transform: WritableSignal<ViewTransform>;
   size(): { width: number; height: number };
+  limits(): Limits;
+  /** The person panned or zoomed. */
+  touched(): void;
+  /** Where a screen point falls on the image. */
+  at(clientX: number, clientY: number): { xBp: number; yBp: number };
   readonly override: WritableSignal<GestureMove | null>;
   /** The item as something the mode lets the person move, with its position; `null` otherwise. */
   movable(item: string | null): GestureMove | null;
@@ -111,18 +116,13 @@ export class MapGestures {
       }
     }
     if (target) {
-      const at = screenToBp(
-        event.clientX,
-        event.clientY,
-        this.host.viewport().getBoundingClientRect(),
-        this.host.transform(),
-      );
+      const at = this.host.at(event.clientX, event.clientY);
       this.host.override.set({ ...target, ...at });
     } else if (!g.touch) {
       const { width, height } = this.host.size();
-      this.host.transform.set(
-        clampTransform({ ...g.origin, x: g.origin.x + dx, y: g.origin.y + dy }, width, height),
-      );
+      const panned = { ...g.origin, x: g.origin.x + dx, y: g.origin.y + dy };
+      this.host.transform.set(clampTransform(panned, width, height, this.host.limits()));
+      this.host.touched();
     }
   }
 
@@ -153,14 +153,7 @@ export class MapGestures {
       return;
     }
     if (!g.item) {
-      this.host.emptyClick(
-        screenToBp(
-          event.clientX,
-          event.clientY,
-          this.host.viewport().getBoundingClientRect(),
-          this.host.transform(),
-        ),
-      );
+      this.host.emptyClick(this.host.at(event.clientX, event.clientY));
     }
   }
 
@@ -180,12 +173,15 @@ export class MapGestures {
       pinch.mid.y - rect.top,
       width,
       height,
+      this.host.limits(),
     );
+    this.host.touched();
     this.host.transform.set(
       clampTransform(
         { ...zoomed, x: zoomed.x + (mid.x - pinch.mid.x), y: zoomed.y + (mid.y - pinch.mid.y) },
         width,
         height,
+        this.host.limits(),
       ),
     );
   }
@@ -206,7 +202,9 @@ export class MapGestures {
         event.clientY - rect.top,
         rect.width,
         rect.height,
+        this.host.limits(),
       ),
     );
+    this.host.touched();
   }
 }

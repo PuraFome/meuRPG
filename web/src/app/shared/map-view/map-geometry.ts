@@ -80,18 +80,42 @@ export function clampBp(bp: number): number {
   return clamp(Math.round(bp), 0, BP_MAX);
 }
 
-/** The zoom level the buttons and the wheel reach: 1 to 4. */
-export function clampScale(scale: number): number {
-  return clamp(scale, MIN_SCALE, MAX_SCALE);
+/** How far a view goes: its largest zoom, and the box it pans over, as shares of the stage. */
+export interface Limits {
+  readonly max: number;
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly bottom: number;
+}
+
+export const WHOLE: Limits = { max: MAX_SCALE, left: 0, right: 1, top: 0, bottom: 1 };
+
+/** The zoom level the buttons and the wheel reach: 1 to 4, or to the limits' own. */
+export function clampScale(scale: number, limits = WHOLE): number {
+  return clamp(scale, MIN_SCALE, limits.max);
+}
+
+/** One side of `clampTransform`: the box covers the viewport, or, smaller than it, stays centred. */
+function clampSide(at: number, view: number, scale: number, low: number, high: number): number {
+  const side = view * scale;
+  return (high - low) * side < view
+    ? (view - (low + high) * side) / 2
+    : clamp(at, view - high * side, 0 - low * side);
 }
 
 /** Keeps the image covering the viewport: no empty edge shows when zoomed. */
-export function clampTransform(t: ViewTransform, width: number, height: number): ViewTransform {
-  const scale = clampScale(t.scale);
+export function clampTransform(
+  t: ViewTransform,
+  width: number,
+  height: number,
+  limits = WHOLE,
+): ViewTransform {
+  const scale = clampScale(t.scale, limits);
   return {
     scale,
-    x: clamp(t.x, width - width * scale, 0),
-    y: clamp(t.y, height - height * scale, 0),
+    x: clampSide(t.x, width, scale, limits.left, limits.right),
+    y: clampSide(t.y, height, scale, limits.top, limits.bottom),
   };
 }
 
@@ -104,20 +128,22 @@ export function zoomAround(
   py: number,
   width: number,
   height: number,
+  limits = WHOLE,
 ): ViewTransform {
-  const next = clampScale(scale);
+  const next = clampScale(scale, limits);
   const ratio = next / t.scale;
   return clampTransform(
     { scale: next, x: px - (px - t.x) * ratio, y: py - (py - t.y) * ratio },
     width,
     height,
+    limits,
   );
 }
 
 /** The next zoom level of the − and + buttons, snapped to 25 % steps. */
-export function stepScale(scale: number, direction: 1 | -1): number {
+export function stepScale(scale: number, direction: 1 | -1, limits = WHOLE): number {
   const steps = Math.round(scale / ZOOM_STEP) + direction;
-  return clampScale(steps * ZOOM_STEP);
+  return clampScale(steps * ZOOM_STEP, limits);
 }
 
 /** "125 %", as the zoom readout says it (a no-break space before the %). */
@@ -255,8 +281,9 @@ export function focusTransform(
   scale: number,
   width: number,
   height: number,
+  limits = WHOLE,
 ): ViewTransform {
-  const s = clampScale(scale);
+  const s = clampScale(scale, limits);
   return clampTransform(
     {
       scale: s,
@@ -265,6 +292,7 @@ export function focusTransform(
     },
     width,
     height,
+    limits,
   );
 }
 
@@ -313,6 +341,7 @@ export function slideToSquare(
   grid: { columns: number; rows: number },
   width: number,
   height: number,
+  limits = WHOLE,
 ): ViewTransform {
   const cellW = (width * t.scale) / grid.columns;
   const cellH = (height * t.scale) / grid.rows;
@@ -323,7 +352,7 @@ export function slideToSquare(
   if (dx === 0 && dy === 0) {
     return t;
   }
-  const slid = clampTransform({ scale: t.scale, x: t.x + dx, y: t.y + dy }, width, height);
+  const slid = clampTransform({ scale: t.scale, x: t.x + dx, y: t.y + dy }, width, height, limits);
   // The image's edge may leave nothing to move: the same object then, so nothing is drawn again.
   return slid.x === t.x && slid.y === t.y ? t : slid;
 }

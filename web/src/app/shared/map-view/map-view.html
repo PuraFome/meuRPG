@@ -1,4 +1,4 @@
-<div class="mv-wrap" [style.--mv-ar]="ratio()">
+<div class="mv-wrap" [class.mv-wrap--window]="!!windowed()" [style.--mv-ar]="ratio()">
   <div appRelayEvents
     #viewport
     class="mv"
@@ -8,7 +8,8 @@
     [class.mv--grid]="squares() > 0"
     [class.mv--faded]="faded()"
     [class.mv--compact]="size().width > 0 && size().width < 520"
-    [style.aspect-ratio]="aspect()"
+    [class.mv--window]="!!windowed()"
+    [style.aspect-ratio]="windowed() ? null : aspect()"
     [attr.role]="interactive() ? 'group' : 'img'"
     [attr.aria-label]="(interactive() ? 'Mapa ' : 'Prévia do mapa ') + mapName()"
     (pointerdown)="onPointerDown($event)"
@@ -29,8 +30,15 @@
       [class.mv__stage--grid]="squares() > 0"
       [style.transform]="transformCss()"
       [style.--s]="transform().scale"
-      [style.--cols]="squares() || null"
+      [style.--cols]="cols()"
     >
+      <div
+        class="mv__board"
+        [style.left.%]="board()?.left"
+        [style.top.%]="board()?.top"
+        [style.width.%]="board()?.width"
+        [style.height.%]="board()?.height"
+      >
       @if (image().url) {
         <img
           appRetryImage
@@ -91,6 +99,7 @@
           </span>
         </span>
       }
+      </div>
     </div>
 
     @if (hint(); as text) {
@@ -113,7 +122,7 @@
         type="button"
         class="mv__btn mv__btn--in"
         aria-label="Ampliar"
-        [disabled]="scale() >= 4"
+        [disabled]="atMax()"
         (click)="zoomIn()"
       >
         <mat-icon aria-hidden="true">add</mat-icon>
