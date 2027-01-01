@@ -52,7 +52,7 @@ func (r removed) wantRefused(t *testing.T) {
 		t.Errorf("combatant_ids = %v, want who left (%v)", got, r.leavers)
 	}
 	var ce *connect.Error
-	if !errors.As(err, &ce) || strings.ContainsAny(ce.Message(), "0123456789") {
+	if !errors.As(err, &ce) || strings.ContainsAny(ce.Message(), "0123456789") { // canary-ok: the refusal is a fixed sentence, and no digit at all may be in it
 		t.Errorf("message = %v, want one with no number", err)
 	}
 	if n := r.a.countOf(t, `SELECT count(*) FROM session_events`); n != events {
