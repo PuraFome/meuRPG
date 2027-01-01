@@ -327,7 +327,7 @@ describe('CombatXp (E7-06)', () => {
     award.mockReturnValue(new Promise(() => undefined));
     give(el).click();
     await ready(fixture);
-    expect(award.mock.calls[0][3]).toEqual(['cp', 'cb', 'ct', 'cs']);
+    expect(award.mock.calls[0][3]).toEqual(['cp', 'ct', 'cb', 'cs']);
   });
 
   it('gives no XP for a fallen NPC that was on the side of the party at the end', async () => {

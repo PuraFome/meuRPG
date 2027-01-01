@@ -188,35 +188,52 @@ export class CombatXp {
     return this.postponed() ? 'later' : 'open';
   });
 
-  /** The party of the combat, with what each one is: who can receive. Who left before it ended fought too (#1662). */
+  /**
+   * Who can receive: every living player character of the campaign. First the ones of the combat (who left before it
+   * ended fought too, #1662), then the ones that did not fight (`fought` false).
+   */
   private readonly people = computed(() => {
     const left = this.encounter().leftCharacters.map(({ characterId, label }) => ({
       characterId,
       label,
       state: CombatantState.UNSPECIFIED,
     }));
-    return [...this.encounter().combatants.filter(isPlayer), ...left].map((c) => ({
-      c,
-      row: this.store.rows().find((r) => r.id === c.characterId) ?? null,
-    }));
+    const fought = [...this.encounter().combatants.filter(isPlayer), ...left];
+    const ids = new Set(fought.map((c) => c.characterId));
+    const rows = this.store.rows();
+    return [
+      ...fought.map((c) => ({
+        c,
+        row: rows.find((r) => r.id === c.characterId) ?? null,
+        fought: true,
+      })),
+      ...rows
+        .filter((r) => !ids.has(r.id))
+        .map((row) => ({
+          c: { characterId: row.id, label: row.name, state: CombatantState.UNSPECIFIED },
+          row,
+          fought: false,
+        })),
+    ];
   });
   protected readonly checked = computed(
     () =>
       this.checkedIds() ??
       new Set(
         this.people()
-          .filter((p) => p.row && p.c.state !== CombatantState.DEAD)
+          .filter((p) => p.fought && p.row && p.c.state !== CombatantState.DEAD)
           .map((p) => p.c.characterId),
       ),
   );
   protected readonly split = computed(() => splitXp(this.total(), this.checked().size));
 
   protected readonly recipients = computed<Recipient[]>(() =>
-    this.people().map(({ c, row }) => {
+    this.people().map(({ c, row, fought }) => {
       const on = this.checked().has(c.characterId);
       const dead = c.state === CombatantState.DEAD || !row;
       const feminine = article(c.label) === 'a';
-      const classLine = this.info().get(c.characterId)?.classSummary || '';
+      const classLine =
+        this.info().get(c.characterId)?.classSummary || (fought ? '' : (row?.sub ?? ''));
       return {
         id: c.characterId,
         name: c.label,
@@ -233,11 +250,13 @@ export class CombatXp {
             : undefined,
         note: dead
           ? 'Morreu: não recebe XP.'
-          : on && isDown(c)
-            ? feminine
-              ? 'Está viva, então recebe a parte dela.'
-              : 'Está vivo, então recebe a parte dele.'
-            : undefined,
+          : !fought
+            ? 'Não lutou neste combate.'
+            : on && isDown(c)
+              ? feminine
+                ? 'Está viva, então recebe a parte dela.'
+                : 'Está vivo, então recebe a parte dele.'
+              : undefined,
       };
     }),
   );

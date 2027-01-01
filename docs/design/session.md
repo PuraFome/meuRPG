@@ -338,7 +338,7 @@ No text of this feature takes a gender from a creature's name: a name follows "d
 
 ## Experience and level up
 
-- **Who receives** (`xp-recipients`, `app-check-box`): one row per character with the name, a lower line and "+116 XP" or "Não recebe" in words (the empty box is never the only signal).
+- **Who receives** (`xp-recipients`, `app-check-box`): one row per character with the name, a lower line and "+116 XP" or "Não recebe" in words (the empty box is never the only signal). After a combat the list holds every living player character of the campaign: those who fought come first, ticked unless dead; one who did not fight is unticked, with the line "Não lutou neste combate.", and ticking it changes the split. The lead reads "Por inimigos derrotados. Marque quem recebe: por padrão, quem lutou e está vivo."
 - **Split line** (`xp-split`): the big number and the written calculation; the polite live region only says "116 XP para cada.".
 - **The two buttons** (`xp-actions`): two real buttons of the same size, 44 px side by side on desktop, 48 px stacked on a phone, the filled one first; while invalid the filled one is dashed with the reason above it, linked by `aria-describedby`.
 - Dialogs ("Dar XP", "Registrar marco") use `sheet-frame` so the title and footer stay in reach at 320 × 568.
