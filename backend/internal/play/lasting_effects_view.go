@@ -444,6 +444,39 @@ func (ev *effectViewer) saveProto(ability, phase string, dc *int32, ownCaster bo
 	return out
 }
 
+// concentrationTargets are the combatants under an effect that c's concentration holds, c too: all for the master, for
+// c's own player those they read the effect's name on, none for anybody else (RN-10).
+func (ev *effectViewer) concentrationTargets(c playdb.Combatant) (ids []string) {
+	if !ev.v.master && !ev.v.owns(c) {
+		return nil
+	}
+	under := map[string]bool{}
+	for _, g := range groupsOf(ev.d.states) {
+		for _, st := range g.rows {
+			if st.Concentration && conv.OrZero(st.SourceID) == c.ID && ev.readsNameOn(st) {
+				under[st.CombatantID], under[ev.markedIDOf(st, c)] = true, true
+			}
+		}
+	}
+	for _, o := range ev.d.cs { // each once, in the order of the combatants
+		if under[o.ID] {
+			ids = append(ids, o.ID)
+		}
+	}
+	return ids
+}
+
+// readsNameOn says the viewer reads the name of the row's effect on the creature that carries it: its label or its card.
+func (ev *effectViewer) readsNameOn(st playdb.CombatantState) bool {
+	on, ok := ev.byID[st.CombatantID]
+	if !ev.v.master && (!ok || !(ev.v.owns(on) || ev.v.sees(on)) || !ev.readsEffect(st)) {
+		return false
+	}
+	card := &playv1.Combatant{}
+	ev.decorateCard(card, on, st)
+	return ev.v.master || len(card.Effects) > 0 || ev.labelFor(st) != ""
+}
+
 // decorateEncounter puts what the effects add on the combatants of a view the viewer reads.
 func (s *Service) decorateEffects(ctx context.Context, m authz.Membership, d *encounterData, v combatViewer, names func(string) string, out *playv1.Encounter) error {
 	ev, err := s.effectViewerFor(ctx, m, d, v, names)
@@ -456,6 +489,7 @@ func (s *Service) decorateEffects(ctx context.Context, m authz.Membership, d *en
 			continue
 		}
 		ev.decorate(p, c)
+		p.ConcentrationTargetIds = ev.concentrationTargets(c)
 	}
 	return nil
 }
