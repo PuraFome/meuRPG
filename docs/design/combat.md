@@ -55,14 +55,17 @@ The browser draws what the server sends (reach from `GetMoveOptions`, totals, ve
   There is no "Salvar": each change calls `SetCuttingWords` with only what changed, shows at once, and the sheet is `aria-busy` with "Salvando..." until the answer.
   A refusal puts the control back and shows a danger notice at the top with the value it went back to.
 - **How long a refusal stays** (`CombatCalls.follow`, every viewer): the notice at the top stays until another call of the screen answers, the turn passes, or the fight ends or is another.
+  Every sentence of that notice is said through `CombatCalls.say`, why a drag stopped at a door included.
   The turn is the one the page shows after the refusal's own read of the combat.
-  "Ainda falta rolar ou aplicar o dano do ataque antes de passar o turno." also goes when no damage waits any more, whoever applied it.
+  "Ainda falta rolar ou aplicar o dano do ataque antes de passar o turno." also goes when no damage waits on a page that has read the turn's options, whoever applied it.
   The initiative card and the "Mover" page drop their copy with it.
 - **An offer left without an answer** (`app-combat-view`, `data-testid="rider-gone"`): the pushes, pulls and effects that went with the turn share one notice at the top, with one "Entendi".
   "A vez passou. Ficou sem resposta: Onda de Choque em Goblin 1.", or "Ficaram sem resposta: A em B, C em D."
   It names what fits in two lines of a phone, at least one, and counts the rest ("e mais 2").
-  One that stopped counting within its turn reads "X não vale mais." in the same notice.
+  One that stopped counting within its turn reads "X não vale mais." in the same notice; when it does not fit after the unanswered ones it reads "Outra não vale mais." ("Outras 2 não valem mais.").
   It stays through the turn that follows the one it came in and goes with the one after; another lapse joins it and starts that again.
+  A joint turn counts once: neither its members arriving after the turn nor one of them ending their part is another turn.
+  If it leaves by itself with the focus inside, the focus goes where "Entendi" sends it.
 - **Turn alert** (`core/combat/turn-alert.ts`): when the turn passes to a combatant the player plays, the screen warns once: vibration where the browser has it, a two-note Web Audio chime (only after the first tap on the page), a 0.5 s shake of the turn panel (`.mr-nudge`) and, while the tab is hidden, the title "● Sua vez · MeuRPG". It never fires on page load, on a repeated stream update, or for the master's or an NPC's turn. Under reduced motion the shake is a still 2 px outline. The switch "Avisar na minha vez (som e vibração)" turns off sound and vibration only and is kept in memory.
 - **Master's nudge:** "Chamar a atenção" (`app-nudge-button`) fires the alert on one player's screen and shows "O mestre está chamando você." (`app-calling-notice`), which leaves by itself after 10 s.
 - **Joint turn:** combatants with the same initiative play one turn. The "Turno conjunto" box is a 1.5 px `control-line` frame (never a side stripe); each member shows "Ainda age" or "Encerrou" as icon and word; each player ends their own part ("Encerrar a minha parte", outlined, asks in place and names any beam, strike or attack of the action still to make before what is left, and a tap while the turn's options are read again is kept, with the button off and `aria-busy`, and asks once they are fresh; a confirmation made meanwhile is kept and ends the part once they are read, whatever they say is left); there is no "end the group's turn". The combat bar keeps "Próximo turno" in its place, dashed and `aria-disabled`, with the reason "Cada um encerra a parte no painel Turno" under it, on the desktop bar and the phone's pinned bar, so "Encerrar combate" never moves into its spot.
