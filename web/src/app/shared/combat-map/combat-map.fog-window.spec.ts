@@ -17,12 +17,13 @@ const VIEW = { col: -1, row: -1, cols: 10, rows: 8 };
 /** 100 px a square of the window. */
 const PX = 100;
 
-const seen = (columns: number, rows: number): Vision =>
+/** Columns 1 to 6 and rows 1 to 4 seen, all of it `by` squares over. */
+const seen = (columns: number, rows: number, by = 0): Vision =>
   decodeVision(
     visionResponse(
       Array.from({ length: rows }, (_, r) =>
         Array.from({ length: columns }, (_, c) =>
-          c >= 1 && c <= 6 && r >= 1 && r <= 4 ? 'B' : '.',
+          c >= 1 + by && c <= 6 + by && r >= 1 + by && r <= 4 + by ? 'B' : '.',
         ).join(''),
       ),
     ),
@@ -69,7 +70,7 @@ function setup([columns, rows]: readonly [number, number], mover = me) {
     surface.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
     fixture.detectChanges();
   };
-  return { el, token, send, drag, key, drops };
+  return { fixture, el, token, send, drag, key, drops };
 }
 
 /** A box given in percent of the grid's drawing, in percent of the window. */
@@ -88,16 +89,33 @@ describe('CombatMap in a window', () => {
     expect(small).toMatch(/^M-1 -1V7M0 -1V7.*M-1 7H9$/);
   });
 
+  it('counts the squares of its list of tokens from the window, and from the grid for the master', () => {
+    const listed = (columns: number, rows: number, by: number, master = false) => {
+      const { fixture, el } = setup([columns, rows], { ...me, col: 2 + by, row: 2 + by });
+      fixture.componentRef.setInput('fog', seen(columns, rows, by));
+      fixture.componentRef.setInput('isMaster', master);
+      fixture.detectChanges();
+      return /Pensantus, coluna -?\d+, linha -?\d+/.exec(el.textContent ?? '')?.[0];
+    };
+    expect(listed(8, 6, 0)).toBe('Pensantus, coluna 4, linha 4');
+    expect(listed(30, 24, 11)).toBe('Pensantus, coluna 4, linha 4');
+    expect(listed(30, 24, 11, true)).toBe('Pensantus, coluna 14, linha 14');
+  });
+
   for (const map of MAPS) {
     describe(`a drag on a ${map[0]} x ${map[1]} map`, () => {
-      it('drops on a square seen, and on none not seen, past the edge or inside', () => {
+      it('says of a drop that its square is not seen, past the edge or inside', () => {
         const t = setup(map);
         t.drag(-1, 2);
         t.drag(0, 2);
         t.drag(8, 6);
-        expect(t.drops).toEqual([]);
         t.drag(4, 3);
-        expect(t.drops).toEqual([{ id: 'p', col: 4, row: 3 }]);
+        expect(t.drops).toEqual([
+          { id: 'p', col: -1, row: 2, unseen: true },
+          { id: 'p', col: 0, row: 2, unseen: true },
+          { id: 'p', col: 8, row: 6, unseen: true },
+          { id: 'p', col: 4, row: 3 },
+        ]);
       });
 
       it('answers Enter after the arrows like the pointer', () => {
@@ -106,22 +124,27 @@ describe('CombatMap in a window', () => {
         t.key('ArrowLeft');
         t.key('ArrowLeft');
         t.key('Enter');
-        expect(t.drops).toEqual([]);
+        expect(t.drops).toEqual([{ id: 'p', col: -1, row: 2, unseen: true }]);
         t.key('ArrowRight');
         t.key('Enter');
-        expect(t.drops).toEqual([{ id: 'p', col: 3, row: 2 }]);
+        expect(t.drops.at(-1)).toEqual({ id: 'p', col: 3, row: 2 });
       });
 
-      it('takes a big token to the sides of the window, and drops it only on squares seen', () => {
+      it('takes a big token to the sides of the window, and says when a square of its space is not seen', () => {
         const t = setup(map, big);
         t.send('pointerdown', 2, 2);
         t.send('pointermove', -1, 2);
         expect(Math.round(inFrame(t.el, 'left', 'width', t.token().style.left))).toBe(10);
         t.send('pointerup', -1, 2);
         t.drag(6, 3);
-        expect(t.drops).toEqual([]);
+        // where it stands, nothing is dropped
+        t.drag(2, 2);
         t.drag(5, 3);
-        expect(t.drops).toEqual([{ id: 'p', col: 5, row: 3 }]);
+        expect(t.drops).toEqual([
+          { id: 'p', col: -1, row: 2, unseen: true },
+          { id: 'p', col: 6, row: 3, unseen: true },
+          { id: 'p', col: 5, row: 3 },
+        ]);
       });
     });
   }

@@ -26,6 +26,8 @@ async function setup(
     master?: boolean;
     fog?: Vision;
     combatants?: ReturnType<typeof combatant>[];
+    /** Where the area stands. */
+    origin?: Square;
   } = {},
 ) {
   stubScreen(over.phone ?? true, over.coarse ?? over.phone ?? true);
@@ -37,7 +39,11 @@ async function setup(
   ref.setInput('columns', columns);
   ref.setInput('rows', rows);
   ref.setInput('combatants', over.combatants ?? [goblin, unseen]);
-  ref.setInput('zone', zone);
+  const origin = over.origin;
+  ref.setInput(
+    'zone',
+    origin ? spellZone({ id: 'z1', sizeFt: 5, origin, squares: [origin] }) : zone,
+  );
   ref.setInput('rangeFt', 60);
   ref.setInput('master', over.master ?? false);
   ref.setInput('fog', over.fog ?? null);
@@ -59,7 +65,8 @@ async function setup(
   const scroller = () => el.querySelector<HTMLElement>('.scroller')!;
   const diamonds = () =>
     [...el.querySelectorAll<HTMLElement>('.ao__diamond')].map((d) => parseFloat(d.style.left));
-  return { fixture, el, picks, pick, press, scroller, diamonds, columns };
+  const live = () => plain(el.querySelector('p[role="status"]')?.textContent);
+  return { fixture, el, picks, pick, press, scroller, diamonds, columns, live };
 }
 
 describe('ZoneMoveMap on a phone', () => {
@@ -153,6 +160,34 @@ describe('ZoneMoveMap on a phone', () => {
     await t.press('Afastar o mapa');
     await t.press('Um quadrado para a direita');
     expect(t.picks.at(-1)).toEqual({ col: 25, row: 14 });
+  });
+
+  it('counts the name of a square from the window', async () => {
+    // the same 8 x 6 squares seen, with the area in them
+    const names = async (columns: number, rows: number, at: Square, master = false) => {
+      const states = new Uint8Array(columns * rows);
+      for (let row = at.row; row < at.row + 6; row++) {
+        states.fill(3, row * columns + at.col, row * columns + at.col + 8);
+      }
+      const fog = { columns, rows, fogEnabled: true, states, tiles: [] } as unknown as Vision;
+      const origin = { col: at.col + 1, row: at.row + 1 };
+      const t = await setup({ columns, rows, fog, master, origin, combatants: [] });
+      await t.press('Afastar o mapa');
+      await t.pick(origin.col, origin.row);
+      const said: string[] = [];
+      for (const way of ['direita', 'esquerda', 'esquerda', 'esquerda', 'esquerda']) {
+        await t.press(`Um quadrado para a ${way}`);
+        said.push(t.live());
+      }
+      TestBed.resetTestingModule();
+      return said;
+    };
+    const corner = await names(8, 6, { col: 0, row: 0 });
+    expect(await names(40, 30, { col: 17, row: 12 })).toEqual(corner);
+    expect(corner[0]).toMatch(/^Coluna 5, linha 4, /);
+    expect(corner[4]).toMatch(/^Coluna 1, linha 4, /);
+    // the master's count is the grid's
+    expect((await names(40, 30, { col: 17, row: 12 }, true))[0]).toMatch(/^Coluna 20, linha 14, /);
   });
 
   it('steps past the edge only for a player on a map with fog', async () => {

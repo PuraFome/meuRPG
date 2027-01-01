@@ -25,17 +25,25 @@ const plain = (t: string | null | undefined) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-/** The same part seen on any map: the first 8 columns and 6 rows. */
-function seen(columns: number, rows: number): Vision {
+/** The same part seen on any map: 8 columns and 6 rows, from `at`. */
+function seen(columns: number, rows: number, at: Square = { col: 0, row: 0 }): Vision {
   const states = new Uint8Array(columns * rows);
-  for (let row = 0; row < 6; row++) {
-    states.fill(3, row * columns, row * columns + 8);
+  for (let row = at.row; row < at.row + 6; row++) {
+    states.fill(3, row * columns + at.col, row * columns + at.col + 8);
   }
   return { columns, rows, states, fogEnabled: true, tiles: [] } as unknown as Vision;
 }
 
 async function setup(
-  over: { phone?: boolean; columns?: number; rows?: number; fog?: Vision } = {},
+  over: {
+    phone?: boolean;
+    columns?: number;
+    rows?: number;
+    fog?: Vision;
+    master?: boolean;
+    /** How far everyone stands from where they are on the first map. */
+    at?: Square;
+  } = {},
 ) {
   stubScreen(over.phone ?? true);
   const columns = over.columns ?? 60;
@@ -44,7 +52,12 @@ async function setup(
   ref.setInput('image', { url: 'map.png', width: 1200, height: 800 });
   ref.setInput('columns', columns);
   ref.setInput('rows', over.rows ?? 40);
-  ref.setInput('combatants', [caster, goblin]);
+  const at = over.at ?? { col: 0, row: 0 };
+  ref.setInput(
+    'combatants',
+    [caster, goblin].map((c) => ({ ...c, col: c.col + at.col, row: c.row + at.row })),
+  );
+  ref.setInput('master', over.master ?? false);
   ref.setInput('casterId', 'p');
   ref.setInput('reachFt', 30);
   ref.setInput('fog', over.fog ?? null);
@@ -126,6 +139,38 @@ describe('TeleportMap on a phone', () => {
     expect(small).toEqual(await tap(20, 12));
     expect(small[0]).toEqual([null]);
     expect(small[1]).toBe('Esse espaço não está disponível');
+  });
+
+  it('counts the name of a square from the window', async () => {
+    const names = async (columns: number, rows: number, at: Square) => {
+      const t = await setup({ columns, rows, at, fog: seen(columns, rows, at) });
+      const said: string[] = [];
+      for (const [col, row] of [
+        [-2, -2],
+        [-1, 4],
+        [6, 4],
+        [9, 7],
+      ]) {
+        await t.choose(at.col + col, at.row + row);
+        said.push(t.live());
+      }
+      await t.press('Afastar o mapa');
+      await t.press('Um quadrado para a esquerda');
+      said.push(t.live());
+      TestBed.resetTestingModule();
+      return said;
+    };
+    const corner = await names(8, 6, { col: 0, row: 0 });
+    expect(await names(40, 30, { col: 17, row: 12 })).toEqual(corner);
+    expect(corner[0]).toMatch(/^Coluna 1, linha 1, /);
+    expect(corner[2]).toMatch(/^Coluna 9, linha 7, .*Escolhido\.$/);
+  });
+
+  it('counts the name of a square from the grid for the master', async () => {
+    const at = { col: 17, row: 12 };
+    const t = await setup({ columns: 40, rows: 30, at, fog: seen(40, 30, at), master: true });
+    await t.choose(23, 16);
+    expect(t.live()).toMatch(/^Coluna 24, linha 17, /);
   });
 
   it('brings a square the arrows or the nudge moved out of the window back into it', async () => {
