@@ -109,13 +109,29 @@ describe('the log lines of spell zones', () => {
       );
     const head = `Tor entrou no Raio Lunar e ${verb} no teste de Constituição`;
     const radiant = { amount: 5, damageTypePt: 'radiante' };
-    expect(line(radiant)).toBe(`${head}: sofreu 5 de dano radiante`);
+    expect(line(radiant)).toBe(`${head}: 5 de dano radiante`);
     expect(line({ damageTypePt: 'radiante', awaitsRoll: true })).toBe(
       `${head}: o dano ainda vai ser rolado`,
     );
     expect(line({ ...radiant, discarded: true })).toBe(`${head}: 5 de dano radiante descartado`);
     expect(line({ discarded: true })).toBe(`${head}: o dano foi descartado`);
     expect(line({})).toBe(head);
+  });
+
+  it('ends a save made a success by Resistência Lendária in the damage, with one colon (#1682)', () => {
+    const e = effect({
+      change: CombatLogEffectChange.SAVED,
+      reason: 'zone_enter',
+      targetLabels: ['Draco'],
+      abilityNamePt: 'Constituição',
+      resisted: true,
+      resistedLeft: 2,
+      amount: 5,
+      damageTypePt: 'radiante',
+    });
+    expect(text(e, true)).toBe(
+      'O Draco falhou no teste de Constituição contra Raio Lunar e usou Resistência Lendária: sucesso (restam 2), 5 de dano radiante',
+    );
   });
 
   it('says a creature came into a zone, with the numbers only for the master', () => {
@@ -153,7 +169,7 @@ describe('the log lines of spell zones', () => {
       amount: 11,
       damageTypePt: 'cortante',
     });
-    expect(text(e)).toBe('Tor entrou na Nuvem de Adagas e sofreu 11 de dano cortante');
+    expect(text(e)).toBe('Tor entrou na Nuvem de Adagas: 11 de dano cortante');
   });
 
   it('says the damage of a creature that travelled through a zone', () => {
@@ -165,7 +181,7 @@ describe('the log lines of spell zones', () => {
       amount: 7,
       damageTypePt: 'perfurante',
     });
-    expect(text(e)).toBe('Tor andou no Crescer Espinhos e sofreu 7 de dano perfurante');
+    expect(text(e)).toBe('Tor andou no Crescer Espinhos: 7 de dano perfurante');
   });
 
   it.each([

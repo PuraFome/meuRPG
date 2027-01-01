@@ -24,8 +24,10 @@ import {
   SpellTargetsSchema,
   TargetInReachSchema,
   CombatantState,
+  SaveOutcome,
   SpellCastSchema,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { LastingEffectOutcome } from '../../../../../gen/meurpg/play/v1/lasting_effects_pb';
 import { RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import {
   AttackKind,
@@ -687,6 +689,54 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
       stepButton(s.el, 'Digitar por Tor').click();
       await settle(s.fixture);
       expect(step(s.el).querySelector('input')?.value).toBe('');
+    });
+
+    it('names the condition a released held spell gave, as the master reads it (#1934)', async () => {
+      const s = setup({
+        kind: ReadiedKind.SPELL,
+        actionKey: 'spell:hold-person',
+        actionNamePt: 'Imobilizar Pessoa',
+        targetCombatantId: 'z1',
+      });
+      api.answerReaction.mockImplementation(async () => ({
+        encounter: encounter({
+          revision: 5,
+          reactionWindows: [],
+          combatants: [
+            combatant({
+              id: 'z1',
+              label: 'Zumbi 1',
+              effects: [
+                {
+                  sourceKey: 'spell:hold-person',
+                  casterId: 'tor',
+                  conditionNamesPt: ['Paralisado'],
+                },
+              ],
+            } as never),
+          ],
+        } as never),
+        result: { used: true },
+        cast: create(SpellCastSchema, {
+          spellKey: 'spell:hold-person',
+          targets: [
+            {
+              combatantId: 'z1',
+              save: { outcome: SaveOutcome.FAILED },
+              lastingEffect: LastingEffectOutcome.APPLIED,
+            },
+          ],
+        } as never),
+      }));
+      await settle(s.fixture);
+      await settle(s.fixture);
+      buttons(s.el)
+        .find((b) => plain(b.textContent) === 'Soltar por Tor')!
+        .click();
+      await settle(s.fixture);
+      expect(plain(s.el.querySelector('app-cast-result')?.textContent)).toContain(
+        'Condição Paralisado.',
+      );
     });
 
     it('draws the title of a weapon’s damage compact, as the d20’s', async () => {

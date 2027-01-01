@@ -13,9 +13,11 @@ import {
   ReadiedActionSchema,
   ReadiedKind,
   ReadiedStatus,
+  SaveOutcome,
   SpellCastSchema,
   SpellTargetsSchema,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { LastingEffectOutcome } from '../../../../../gen/meurpg/play/v1/lasting_effects_pb';
 import { SpellDetailsSchema, TurnOptionsSchema } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
@@ -236,6 +238,33 @@ describe('ReadiedWindowSheet: the damage of a release with no dice of its own (#
     s.button('Rolar 2d4 no app').click();
     await s.settle();
     expect(rollDamage.mock.calls[0]).toContainEqual({ inApp: true });
+  });
+
+  it('names the condition the failed save gave, which the target did not have before (#1934)', async () => {
+    const held = cast(flame, [damage(flame.key)]);
+    answerReaction.mockResolvedValue({
+      encounter: encounter({
+        revision: 5,
+        combatants: [
+          combatant({ id: 'caio', label: 'Caio', mine: true }),
+          combatant({ id: 'z1', label: 'Zumbi 1', conditionNamesPt: ['Paralisado'] }),
+        ],
+      } as never),
+      cast: create(SpellCastSchema, {
+        spellKey: flame.key,
+        targets: [
+          {
+            combatantId: 'z1',
+            save: { outcome: SaveOutcome.FAILED },
+            lastingEffect: LastingEffectOutcome.APPLIED,
+          },
+        ],
+        pendingDamages: held.cast.pendingDamages,
+      } as never),
+    });
+    const s = setup(flame);
+    await release(s);
+    expect(flat(s.el.querySelector('app-cast-result'))).toContain('Condição Paralisado.');
   });
 
   it('closes on the answer when the cast left nothing to roll', async () => {
