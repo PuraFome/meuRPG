@@ -712,6 +712,7 @@
     ],
     "owner_only": true,
     "unused": true,
+    "mark_caster": "x",
     "zone": "x",
     "mark": "x",
     "quiet": "AQ=="
