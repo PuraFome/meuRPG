@@ -209,6 +209,18 @@ describe('GroupCheckMaster, the master asks the party for a check', () => {
     });
   });
 
+  it('tells the board how many answered the check, once it was read', async () => {
+    const { api, fixture, settle } = setup();
+    const told: { id: string; count: number }[] = [];
+    fixture.componentInstance.answered.subscribe((a) => told.push(a));
+    await settle();
+    expect(told).toEqual([{ id: '', count: 0 }]);
+    api.group = openCheck();
+    fixture.componentRef.setInput('tick', 1);
+    await settle();
+    expect(told.at(-1)).toEqual({ id: 'gc1', count: 2 });
+  });
+
   describe('"Pela audição ou pelo olfato"', () => {
     const pickTest = (el: HTMLElement, key: string) => {
       const select = el.querySelector<HTMLSelectElement>('select')!;
