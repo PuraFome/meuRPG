@@ -18,6 +18,10 @@ export function contestStands(
     if (view() === 'choice') {
       return 'apart';
     }
+    // The other side has still to answer.
+    if (view() === 'wait') {
+      return 'waits';
+    }
     return contest() || view() === 'unheld' ? 'result' : 'unsent';
   }, close);
 }

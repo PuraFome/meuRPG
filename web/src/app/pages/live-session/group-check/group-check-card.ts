@@ -99,10 +99,10 @@ export class GroupCheckCard {
       const waits = this.mode() === 'roll';
       untracked(() => this.needsRoll.emit(waits));
     });
-    // A new check that waits for this player's roll opens its sheet, once.
+    // A new check that waits for this player's roll opens its sheet, once: after the sheet on screen, when there is one.
     effect(() => {
       const c = this.check();
-      if (c?.open && c.youRoll && !this.opened.has(c.id) && !untracked(() => this.sheetOpen())) {
+      if (c?.open && c.youRoll && !this.opened.has(c.id) && !this.sheetOpen()) {
         this.opened.add(c.id);
         untracked(() => this.openSheet());
       }

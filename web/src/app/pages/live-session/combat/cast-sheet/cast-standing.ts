@@ -1,5 +1,6 @@
 import { sheetStands, type Standing } from '../../../../shared/sheet/turn-standing';
 import { waitStanding } from '../../../../shared/sheet/wait-standing';
+import { damageLeft } from '../damage-left';
 import type { CastDamage } from './cast-damage';
 import type { CastQuestions } from './cast-questions';
 import type { CastState } from './cast-state';
@@ -18,10 +19,20 @@ export interface CastStood {
 
 /** Tells `FightSheets` where the cast sheet stands (`Standing`). Call it in the sheet's injection context. */
 export function castStands(cast: CastStood, close: () => void): void {
-  sheetStands(() => castStanding(cast), close);
+  const { data } = cast.s;
+  const left = damageLeft({
+    ...data,
+    actorId: data.casterId,
+    ids: () =>
+      cast.damage
+        .groups()
+        .flat()
+        .map((p) => p.id),
+  });
+  sheetStands(() => castStanding(cast, left), close);
 }
 
-function castStanding(cast: CastStood): Standing {
+function castStanding(cast: CastStood, left: () => boolean): Standing {
   const { s, damage, questions, waiting } = cast;
   if (s.busy()) {
     return 'waits';
@@ -29,8 +40,11 @@ function castStanding(cast: CastStood): Standing {
   if (cast.notice()) {
     return 'apart';
   }
-  if (questions.held.offer() || damage.owed()) {
+  if (questions.held.offer()) {
     return 'waits';
+  }
+  if (damage.owed()) {
+    return left() ? 'result' : 'waits';
   }
   if (waiting.on()) {
     return waitStanding(waiting.wait) ?? 'waits';

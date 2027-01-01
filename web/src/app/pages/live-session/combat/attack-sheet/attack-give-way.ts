@@ -3,6 +3,7 @@ import { awaitsReaction } from '../../../../core/combat/attack-flow';
 import { ownDie } from '../../../../core/combat/die-first';
 import type { HeldRollController } from '../../../../core/held-rolls/held-roll-controller';
 import type { HeldVanishWatch } from '../../../../core/held-rolls/held-vanish';
+import { damageLeft } from '../damage-left';
 import { givesWayToDie, givesWayWhenSettled } from '../settled-sheet';
 import { sheetStands, type Standing } from '../../../../shared/sheet/turn-standing';
 import type { AttackSheetData } from './attack-sheet-types';
@@ -21,8 +22,14 @@ export interface AttackAsking {
  * Call it in the sheet's injection context. */
 export function attackGivesWay(sheet: AttackAsking): void {
   const { opportunity, catchWindowId, held, state } = sheet.data;
+  const { s, data } = sheet;
+  const left = damageLeft({
+    ...data,
+    actorId: data.attackerId,
+    ids: () => (s.stage() === 'damage' ? [s.pending()?.id ?? ''] : []),
+  });
   sheetStands(
-    () => standing(sheet),
+    () => standing(sheet, left),
     () => sheet.close(),
   );
   if (opportunity ? !opportunity.byMaster : !!catchWindowId || !!held) {
@@ -34,7 +41,7 @@ export function attackGivesWay(sheet: AttackAsking): void {
 }
 
 /** Where the attack stands when the turn passes (`Standing`). An offer and a caught missile are not of a turn. */
-function standing({ data, s, question, vanish }: AttackAsking): Standing {
+function standing({ data, s, question, vanish }: AttackAsking, left: () => boolean): Standing {
   // What the master undid, or a turn that went back, stays until the person closes it.
   if (s.notice()) {
     return 'apart';
@@ -42,8 +49,11 @@ function standing({ data, s, question, vanish }: AttackAsking): Standing {
   if (s.asking()) {
     return question.offer() || !vanish.notice() ? 'waits' : 'result';
   }
-  if (s.busy() || s.stage() === 'damage') {
+  if (s.busy()) {
     return 'waits';
+  }
+  if (s.stage() === 'damage') {
+    return left() ? 'result' : 'waits';
   }
   if (s.stage() === 'done') {
     return awaitsReaction(s.pending()) || s.roll()?.heldForReaction ? 'waits' : 'result';

@@ -216,14 +216,17 @@ export class GroupCheckSheet {
 
   constructor() {
     // Nothing is left here once the check is over, or when the player answered it on another page. A request in the air and
-    // a question about the held d20 keep the sheet until they are settled; the card says the rest.
+    // a question about the held d20 keep the sheet until they are settled; the card says the rest. A check that ended
+    // without showing the DC leaves the card with nothing to say, so the page that rolled keeps the sheet.
     effect(() => {
       const check = this.check();
       const answered = !!this.own()?.answered;
       if (this.busy() || this.held.offer()) {
         return;
       }
-      const over = !check || check.id !== this.openedFor || !check.open;
+      const told = !!check?.verdictKnown || !!this.own()?.passedKnown;
+      const over =
+        !check || check.id !== this.openedFor || (!check.open && (this.stage() === 'roll' || told));
       const elsewhere =
         this.openedToRoll && answered && !this.rolledHere && !this.follow.vanish.notice();
       if (over || elsewhere) {
