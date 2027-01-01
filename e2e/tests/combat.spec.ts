@@ -1490,15 +1490,17 @@ test('no celular, um toque parado põe a Bola de Fogo no quadrado tocado, e o se
     await openActionTab(p, 'Magias');
     await p.getByRole('button', { name: 'Conjurar Bola de Fogo' }).click();
     const sheet = p.getByRole('dialog', { name: 'Conjurar Bola de Fogo' });
-    const map = sheet.getByRole('application', { name: 'Mapa: escolha o ponto da Bola de Fogo' });
-    await map.scrollIntoViewIfNeeded();
-    const box = (await map.boundingBox())!;
+    // The part of the map the sheet shows: the map itself is wider than a phone.
+    const window = sheet.locator('app-area-window .scroller');
+    await window.scrollIntoViewIfNeeded();
+    await scrollStill(window);
+    const box = (await window.boundingBox())!;
     const tap = { x: box.x + box.width * 0.625, y: box.y + box.height * 0.55 };
     await p.touchscreen.tap(tap.x, tap.y);
-    // The diamond marks the square's center: within half a square of the finger, not 44 px above it.
+    // The diamond marks the square's center: within half a square of 44 px of the finger, not 44 px above it.
     const diamond = (await sheet.locator('.am__diamond').boundingBox())!;
-    expect(Math.abs(diamond.x + diamond.width / 2 - tap.x)).toBeLessThan(10);
-    expect(Math.abs(diamond.y + diamond.height / 2 - tap.y)).toBeLessThan(10);
+    expect(Math.abs(diamond.x + diamond.width / 2 - tap.x)).toBeLessThanOrEqual(22);
+    expect(Math.abs(diamond.y + diamond.height / 2 - tap.y)).toBeLessThanOrEqual(22);
     await p.touchscreen.tap(tap.x, tap.y);
     await expect(sheet.getByRole('heading', { name: 'Quem está na área' })).toBeVisible();
   } finally {

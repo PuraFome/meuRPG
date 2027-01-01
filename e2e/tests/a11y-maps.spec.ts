@@ -2034,7 +2034,9 @@ async function scanFullFightScreens(browser: Browser, colorScheme: 'light' | 'da
       const where = `(${colorScheme}, ${width}px)`;
       await m.setViewportSize(sizeOf(width));
       await openSessionPage(m, campaignId);
-      await openMap(m);
+      if (width < 1024) {
+        await m.getByRole('tab', { name: /^Mapa/ }).click();
+      }
       await m.getByRole('button', { name: 'Ver mapa' }).click();
       const leave = m.getByRole('button', { name: width < 1024 ? 'Fechar o mapa' : 'Sair da tela cheia' });
       await expect(leave).toBeVisible();
