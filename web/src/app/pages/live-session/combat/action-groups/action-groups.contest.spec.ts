@@ -41,6 +41,7 @@ function setup(inputs: {
   conditions?: string[];
   standUpCostDft?: number;
   theatre?: boolean;
+  master?: boolean;
 }) {
   const fixture = TestBed.createComponent(ActionGroups);
   const ref = fixture.componentRef;
@@ -59,6 +60,7 @@ function setup(inputs: {
   ref.setInput('theatre', inputs.theatre ?? false);
   ref.setInput('contestAttacks', inputs.contestAttacks ?? []);
   ref.setInput('contest', inputs.contest);
+  ref.setInput('master', inputs.master ?? false);
   const kinds: ContestAttackOptionKind[] = [];
   let escapes = 0;
   let stands = 0;
@@ -170,6 +172,17 @@ describe('ActionGroups: the special attacks, escape and the states of the turn (
       });
       expect(textOf(el.querySelector('[data-testid="hidden-note"]')!)).toBe(
         'Atacar de onde você está escondida dá vantagem ao ataque. Depois do ataque, acertando ou errando, você deixa de estar escondida para todos.',
+      );
+    });
+
+    it("tells the master, who acts for the character, with the skill's name", () => {
+      const { el } = setup({
+        contest: create(ContestTurnStateSchema, { hidden: true }),
+        label: 'Brisa',
+        master: true,
+      });
+      expect(textOf(el.querySelector('[data-testid="hidden-note"]')!)).toBe(
+        'Atacar em Furtividade dá vantagem ao ataque. Depois do ataque, acertando ou errando, a Furtividade acaba para todos.',
       );
     });
 

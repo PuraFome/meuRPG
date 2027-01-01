@@ -3088,7 +3088,7 @@ async function scanStandardActions(browser: Browser, colorScheme: 'light' | 'dar
     await apply.click();
     await expect(decision).toHaveCount(0);
     const status = card.locator('app-npc-status').getByRole('status');
-    await expect(status).toContainText('Batedor está escondido de Pensantus.');
+    await expect(status).toContainText('Batedor está em Furtividade: Pensantus não nota.');
     await expect(status).toContainText('Os jogadores ainda veem o Batedor. Para tirá-lo da tela deles, use “Esconder” na ordem.');
     await expectScreenPasses(m, `Ações padrão, depois de aplicar o esconderijo ${where}`);
     await expectPlayerReadsOnlyTheTry(log, 'Batedor');

@@ -15,6 +15,7 @@ import { combatant, encounter } from './combat-testing';
 import {
   answerWait,
   applyLabel,
+  appliedStealthSaid,
   byWho,
   escapeDcOf,
   groupProgress,
@@ -149,6 +150,11 @@ describe('what the master reads of a Hide', () => {
   it('words the button by the count', () => {
     expect(applyLabel(3)).toBe('Aplicar Furtividade (3 não notam)');
     expect(applyLabel(1)).toBe('Aplicar Furtividade (1 não nota)');
+    expect(appliedStealthSaid('Goblin 1', 3)).toBe(
+      'Furtividade de Goblin 1 aplicada: 3 não notam.',
+    );
+    expect(appliedStealthSaid('Goblin 1', 1)).toBe('Furtividade de Goblin 1 aplicada: 1 não nota.');
+    expect(appliedStealthSaid('Goblin 1', 0)).toBe('Furtividade de Goblin 1 aplicada: todos notam.');
     expect(applyLabel(0)).toBe('Aplicar: ninguém é enganado');
   });
 });
@@ -240,10 +246,10 @@ describe('what the master reads of the surprise', () => {
   it('says who the master said is in plain sight, in a sentence of its own', () => {
     // A total over the passive Perception that does not beat: the master said the creature sees that one.
     expect(detail(14, R.NOTICES, [hider(2, 19)])).toBe(
-      'Percepção passiva 14. Nota Goblin 2, que você disse estar à vista.',
+      'Percepção passiva 14. Nota Goblin 2, que está à vista.',
     );
     expect(detail(14, R.NOTICES, [hider(1, 14), hider(2, 19)])).toBe(
-      'Percepção passiva 14. Nota Goblin 1 (Furtividade 14). Nota Goblin 2, que você disse estar à vista.',
+      'Percepção passiva 14. Nota Goblin 1 (Furtividade 14). Nota Goblin 2, que está à vista.',
     );
   });
 
