@@ -85,7 +85,7 @@ type InsertRemovedRowsParams struct {
 
 // Runs after the removal's writes. Of the questions, the held actions, the effects and the readied actions, the copy keeps
 // only what the removal took or changed (more than a wait's start): what was never out of the fight stays as it is. A kept
-// question that still waited behind another of its group says so (waited), and what is still there says how it was left.
+// question that still waited with others of its group says so (waited), and what is still there says how it was left.
 func (q *Queries) InsertRemovedRows(ctx context.Context, arg InsertRemovedRowsParams) (string, error) {
 	row := q.db.QueryRow(ctx, insertRemovedRows,
 		arg.EncounterID,
@@ -307,7 +307,7 @@ type RestoreLeaversParams struct {
 }
 
 // Writes the rows of the copy that are gone, with their ids. A question or an offer that waits again waits from at (RN-31).
-// A question that waited behind others of its group, none of which waits now, is asked of nobody: its action went on.
+// A question that waited with others of its group, none of which waits now, is asked of nobody: its action went on.
 func (q *Queries) RestoreLeavers(ctx context.Context, arg RestoreLeaversParams) error {
 	_, err := q.db.Exec(ctx, restoreLeavers, arg.Kept, arg.At)
 	return err

@@ -40,7 +40,7 @@ SELECT jsonb_build_object(
 -- name: InsertRemovedRows :one
 -- Runs after the removal's writes. Of the questions, the held actions, the effects and the readied actions, the copy keeps
 -- only what the removal took or changed (more than a wait's start): what was never out of the fight stays as it is. A kept
--- question that still waited behind another of its group says so (waited), and what is still there says how it was left.
+-- question that still waited with others of its group says so (waited), and what is still there says how it was left.
 WITH k AS (SELECT sqlc.arg(kept)::jsonb AS j)
 INSERT INTO removed_rows (encounter_id, kept, home, user_id)
 SELECT sqlc.arg(encounter_id), k.j || jsonb_build_object(
@@ -95,7 +95,7 @@ SELECT 1;
 
 -- name: RestoreLeavers :exec
 -- Writes the rows of the copy that are gone, with their ids. A question or an offer that waits again waits from at (RN-31).
--- A question that waited behind others of its group, none of which waits now, is asked of nobody: its action went on.
+-- A question that waited with others of its group, none of which waits now, is asked of nobody: its action went on.
 WITH k AS (SELECT sqlc.arg(kept)::jsonb AS j, sqlc.arg(at)::timestamptz AS at),
 combatants_back AS (
     INSERT INTO combatants SELECT (jsonb_populate_record(NULL::combatants, x)).* FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'combatants', 'null'::jsonb), '[]'::jsonb)) AS x RETURNING 1
