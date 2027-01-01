@@ -16,11 +16,21 @@ One map component, `shared/map-view`, serves the editor, the player's viewer and
 - The box has the image's aspect ratio (nothing moves while it loads) and never exceeds `--fm-max-h`, 78 vh by default.
 - **Where it opens** (`openAt`): a screen may give the spot, shown at 2x once; after that the map keeps its place and zoom whatever the tokens do, a new size shows the same place, and `keepInView` slides it, at the same zoom, only when a square is outside the window (by more than half a pixel), until it is one square inside (in a window under two squares, until it is wholly visible; a square larger than the window is centred). A hidden map measures 0 and keeps everything.
 - Points and tokens sit at base points (0 to 10000) as a percentage.
-- Zoom 100% to 400% without a library: wheel around the pointer, two-finger pinch (one finger still scrolls the page), drag to pan, and the 44 px buttons "Reduzir", "Ampliar", "Ajustar à tela" and "Tela cheia" (`aria-pressed`; the browser's full screen, left out where the API does not exist; `FullscreenOverlay` keeps dialogs working). On a phone the buttons sit below the map.
+- Zoom 100% to 400% without a library: wheel around the pointer, two-finger pinch (one finger still scrolls the page), drag to pan, and the 44 px buttons "Reduzir", "Ampliar", "Ajustar à tela" and "Tela cheia" (`aria-pressed`; the browser's full screen, left out where the API does not exist; `FullscreenOverlay` keeps dialogs working). On a phone the buttons sit below the map. For a player on a map with fog "Ajustar à tela" is "Ajustar ao que você já viu" ([below](#a-players-map-on-a-map-with-fog)).
 - Modes: `preview` (still), `view` (pans and zooms, points open), `tokens` (the master drags tokens) and `edit` (drags points).
 - A point marker's shape tells its kind: diamond with crossed swords (Batalha), rounded square with stairs (Submapa), circle with a speech bubble (Cena de RP); 34 px with a 44 px touch area. Hidden is dashed with `ink-muted` icon and the seal. Chosen is a 3 px `accent` border.
 - A label is a pill below the marker; the map measures it and slides it inside the image (`placeLabel`, `shared/map-view/map-geometry.ts`). Points on the same square share one label.
 - A token is a 26 px `ink` disc with the initial; the player's own has an `accent` halo and "(você)".
+
+## A player's map on a map with fog
+
+A player on a map with fog sees the window of what their character has seen or remembers, with two squares of black on each side (`knownWindow` and `fightWindow`, `core/maps/vision.ts`). The edge of the window is drawn the same for every map, also where the map ends, so it says nothing about the map's size. A square past the map's edge reads and answers as any square never seen. The session's map, the fight's card, "Ver mapa", the pickers and "Mover" use this window; the master, and a map with no fog, have the whole grid.
+
+The session's frame follows the screen, not the picture: as wide as its card and as tall as the window leaves, 320 px at least. The window is the smallest zoom and the limit of the pan at every zoom, and the largest zoom is a square of 88 px. "Ajustar ao que você já viu" (the word "Ajustar" on the button) fits it again. When something new is seen the view follows only if the player has not touched it; else it stays and "Ajustar" lights up.
+
+## Picking a point on a phone
+
+One control picks every point on a phone (`shared/area-picker`: an area's first placement, the move of a kept one, a wall and a teleport). It opens with squares of 44 px, centred on the point chosen, or else on the caster (on the area, in a move). The zoom buttons sit under the map beside the legend, with the steps 44, 30 and 22 px and the whole map. One finger pans; a finger that stays still chooses. A tap never moves the window, and the drag that stops a scroll chooses nothing. The sheet of an area's point also has "Centrar em…", a list of the places to centre it on. With squares under 44 px, "Ajustar o ponto" moves the chosen point one square at a time.
 
 ## Legend
 
