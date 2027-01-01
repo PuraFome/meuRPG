@@ -585,6 +585,8 @@ type actionEvent struct {
 	DeathBefore   *deathState `json:"death_before,omitempty"`
 	DeathOutcome  string      `json:"death_outcome,omitempty"`
 	FailuresAdded int32       `json:"failures_added,omitempty"`
+	// TemporaryTaken is what the temporary hit points took of an applied damage.
+	TemporaryTaken int32 `json:"temporary_taken,omitempty"`
 	// DeathHidden says the table hid the death saves when this event was written
 	// (RN-24): the owner and the master read its rolls and failures, nobody else, and
 	// a later change of the rule never rewrites it, as the fog's SeenBy does not.

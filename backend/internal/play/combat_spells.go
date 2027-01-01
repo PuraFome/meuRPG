@@ -871,10 +871,14 @@ func (s *Service) openDarts(ctx context.Context, c *combatTx, cs []playdb.Combat
 // hit's Pending, the others go to its More.
 func (s *Service) openSpellPending(ctx context.Context, c *combatTx, sp link.Spell, dmg link.Dice, caster, target playdb.Combatant, healing, half bool, hit *castHit) error {
 	castID := c.castID
+	var attackTotal *int32 // a spell attack's roll is behind each damage it opens, a miss's half too
+	if sp.AttackType != "" {
+		attackTotal = &hit.Total
+	}
 	p, err := c.q.InsertPendingDamage(ctx, playdb.InsertPendingDamageParams{
 		EncounterID: c.enc.ID, AttackerID: &caster.ID, TargetID: target.ID, AttackKey: sp.Key, Status: pendingAwaitingRoll,
 		DiceCount: clamp32(dmg.Count, 0, 100), DiceSides: clamp32(dmg.Sides, 0, 100), DiceBonus: clamp32(dmg.Bonus, -1000, 1000), DamageType: dmg.DamageType,
-		CreatedAt: c.now, CastID: &castID, Healing: healing, Half: half,
+		CreatedAt: c.now, CastID: &castID, Healing: healing, Half: half, AttackTotal: attackTotal,
 	})
 	if err != nil {
 		return fmt.Errorf("open the pending damage: %w", err)
