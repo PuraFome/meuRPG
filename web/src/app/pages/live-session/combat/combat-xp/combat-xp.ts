@@ -234,15 +234,19 @@ export class CombatXp {
         })),
     ];
   });
-  protected readonly checked = computed(
-    () =>
-      this.checkedIds() ??
-      new Set(
-        this.people()
-          .filter((p) => p.fought && p.row && p.c.state !== CombatantState.DEAD)
-          .map((p) => p.c.characterId),
-      ),
+  /** Who may be ticked now: living (not dead, and still in the campaign's list). */
+  private readonly eligible = computed(() =>
+    this.people().filter((p) => p.row && p.c.state !== CombatantState.DEAD),
   );
+  /** Who is ticked: a person who left the list leaves the split with it. */
+  protected readonly checked = computed(() => {
+    const ticked = this.checkedIds();
+    return new Set(
+      this.eligible()
+        .filter((p) => ticked?.has(p.c.characterId) ?? p.fought)
+        .map((p) => p.c.characterId),
+    );
+  });
   protected readonly split = computed(() => splitXp(this.total(), this.checked().size));
 
   protected readonly recipients = computed<Recipient[]>(() =>
@@ -366,6 +370,9 @@ export class CombatXp {
       campaignId: this.campaignId(),
       xpMode: this.store.xpMode(),
       rows: this.store.rows(),
+      fought: this.eligible()
+        .filter((p) => p.fought)
+        .map((p) => p.c.characterId),
       reason: `Combate: ${enc.name}`.slice(0, REASON_MAX),
       amount: this.total() > 0 ? this.total() : undefined,
       encounterId: enc.id,
