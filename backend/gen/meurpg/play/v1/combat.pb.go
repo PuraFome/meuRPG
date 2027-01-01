@@ -14947,8 +14947,7 @@ type PendingDamage struct {
 	// alone when the damage has no attacker.
 	MoveMarkNamePt string `protobuf:"bytes,106,opt,name=move_mark_name_pt,json=moveMarkNamePt,proto3" json:"move_mark_name_pt,omitempty"`
 	// How much of the damage that landed the temporary hit points took. Filled only in the answer of ApplyPendingDamage and
-	// of its repeat (the master reads it, and the target's own player where such an answer reaches them). In every list it
-	// is 0, and a 0 there tells nothing.
+	// of its repeat, which the master alone reads. In every list it is 0, and a 0 there tells nothing.
 	TemporaryTaken int32 `protobuf:"varint,107,opt,name=temporary_taken,json=temporaryTaken,proto3" json:"temporary_taken,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache

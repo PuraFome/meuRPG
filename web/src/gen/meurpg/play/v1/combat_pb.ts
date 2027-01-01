@@ -6593,8 +6593,7 @@ export type PendingDamage = Message<"meurpg.play.v1.PendingDamage"> & {
 
   /**
    * How much of the damage that landed the temporary hit points took. Filled only in the answer of ApplyPendingDamage and
-   * of its repeat (the master reads it, and the target's own player where such an answer reaches them). In every list it
-   * is 0, and a 0 there tells nothing.
+   * of its repeat, which the master alone reads. In every list it is 0, and a 0 there tells nothing.
    *
    * @generated from field: int32 temporary_taken = 107;
    */
