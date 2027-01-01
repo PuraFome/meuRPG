@@ -149,6 +149,35 @@ func TestBuildLogShieldJoinsTheOtherHitsLines(t *testing.T) {
 	}
 }
 
+// TestTheLineOfACastersRowIsForWhoReadsIt: a mark's line on several creatures, or on the caster alone, gives another
+// player the marked creature or nothing.
+func TestTheLineOfACastersRowIsForWhoReadsIt(t *testing.T) {
+	t.Parallel()
+	owner := "ana"
+	byID := map[string]playdb.Combatant{"pen": {ID: "pen", Kind: kindPlayer, UserID: &owner}, "gob": {ID: "gob", Kind: kindNPC}}
+	for name, tc := range map[string]struct {
+		targets []string
+		v       combatViewer
+		want    []string
+		unused  bool
+	}{
+		"both, the caster's player":  {[]string{"gob", "pen"}, combatViewer{userID: owner}, []string{"gob", "pen"}, true},
+		"both, another player":       {[]string{"gob", "pen"}, combatViewer{userID: "caio"}, []string{"gob"}, false},
+		"caster's alone, its player": {[]string{"pen"}, combatViewer{userID: owner}, []string{"pen"}, true},
+		"caster's alone, another":    {[]string{"pen"}, combatViewer{userID: "caio"}, nil, false},
+		"caster's alone, the master": {[]string{"pen"}, combatViewer{master: true}, []string{"pen"}, true},
+	} {
+		e := &logEntry{
+			kind: playv1.CombatLogKind_COMBAT_LOG_KIND_EFFECT,
+			ev:   actionEvent{Lasting: &lastingEvent{Change: "ended", Targets: tc.targets, Unused: true, MarkCaster: "pen"}},
+		}
+		got, ok := e.forViewer(tc.v, byID)
+		if ok != (tc.want != nil) || ok && (!slices.Equal(got.ev.Lasting.Targets, tc.want) || got.ev.Lasting.Unused != tc.unused) {
+			t.Errorf("%s: a line = %v, want targets %v, unused %v", name, ok, tc.want, tc.unused)
+		}
+	}
+}
+
 func TestTargetsAndReach(t *testing.T) {
 	t.Parallel()
 	at := func(id string, col, row int32, hidden, defeated bool) playdb.Combatant {

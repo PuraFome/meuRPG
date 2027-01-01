@@ -110,6 +110,26 @@ func TestRN10_TheTableReadsTheEndOfAMarkOnItsLine(t *testing.T) {
 	}
 }
 
+// The master takes the caster's own row off alone: the line of its end is for who reads that row.
+func TestRN10_TheEndOfTheCastersRowAloneIsForWhoReadsIt(t *testing.T) {
+	t.Parallel()
+	a, e := markedGoblin(t)
+	held := a.effectsOf(t, e, "Pensantus", tableMark)
+	if _, err := a.master.lasting.RemoveEffectTarget(t.Context(), connect.NewRequest(&playv1.RemoveEffectTargetRequest{
+		CampaignId: a.campaignID, EncounterId: e.GetId(), IdempotencyKey: newKey(), EffectId: held[0].GetId(), CombatantId: a.id(t, "Pensantus"),
+	})); err != nil {
+		t.Fatalf("RemoveEffectTarget() error = %v", err)
+	}
+	for who, tc := range map[string]struct {
+		u     *user
+		reads bool
+	}{"the master": {a.master, true}, "Ana": {a.ana, true}, "Caio": {a.caio, false}, "Bia": {a.bia, false}} {
+		if line := a.endedLine(t, tc.u, e); (line != nil) != tc.reads {
+			t.Errorf("%s reads the ending line %v, want %v", who, line != nil, tc.reads)
+		}
+	}
+}
+
 func TestTheMarkAndTheCastersRowEndWithTheConcentration(t *testing.T) {
 	t.Parallel()
 	a, e := markedGoblin(t)
