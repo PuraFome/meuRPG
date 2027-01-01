@@ -70,6 +70,7 @@ import {
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
 import type { CombatantInfo } from '../combat-info';
 import { CombatantTags } from '../combatant-tags/combatant-tags';
+import { HiddenBand, type Reveal } from './hidden-band';
 import { FormTag } from '../combatant-tags/form-tag';
 import { EndAidQuestion } from './end-aid-question';
 import { LoseQuestion } from './lose-question';
@@ -101,6 +102,7 @@ import { PartState } from '../joint-turn/part-state';
   selector: 'app-order-list',
   imports: [
     FavorChip,
+    HiddenBand,
     RowHeld,
     RowInitiative,
     RowWaiting,
@@ -165,6 +167,8 @@ export class OrderList {
   /** "Dano/Cura" on an NPC: its combatant ID (`AdjustCombatantHitPoints`). */
   readonly adjustNpc = output<string>();
   readonly reveal = output<{ id: string; hidden: boolean }>();
+  /** "Revelar" and "Esconder" of the band over the order. */
+  readonly band = output<Reveal>();
   readonly remove = output<string>();
   /** "Perdeu a concentração": ends the spell the combatant holds (the creatures it kept go with it). */
   readonly endConcentration = output<string>();

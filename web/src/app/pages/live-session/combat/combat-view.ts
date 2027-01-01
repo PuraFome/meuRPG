@@ -33,6 +33,7 @@ import { MapTab } from './map-tabs/map-tab';
 import { MasterLayout } from './master-layout';
 import { keepFocusClear } from './sticky-room';
 import { openAddCombatants } from './add-combatants';
+import type { Reveal } from './order-list/hidden-band';
 import { answerRiderWarned } from './hit-rider/answer-rider';
 import { MasterReleases } from './reaction-queue/master-releases';
 import { type RiderPick } from './hit-rider/hit-rider-card';
@@ -406,7 +407,7 @@ export class CombatView extends CombatViewItemsDirective {
     return this.calls.run((e) => this.api.turn.end(this.campaignId(), e.id));
   }
 
-  protected reveal(change: { id: string; hidden: boolean }): Promise<boolean> {
+  protected reveal(change: Reveal): Promise<boolean> {
     return this.calls.run((e) =>
       this.api.moves.setHidden(this.campaignId(), e.id, change.id, change.hidden),
     );
@@ -476,10 +477,9 @@ export class CombatView extends CombatViewItemsDirective {
   /** "Colocar no mapa": the server picks each square, by the rule that places the
    * NPCs when the combat begins. One call each, in order; a refusal stops there. */
   protected async place(ids: readonly string[]): Promise<void> {
+    let ok = true;
     for (const id of ids) {
-      if (!(await this.calls.run((e) => this.api.moves.place(this.campaignId(), e.id, id)))) {
-        return;
-      }
+      ok &&= await this.calls.run((e) => this.api.moves.place(this.campaignId(), e.id, id));
     }
   }
 

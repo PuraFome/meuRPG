@@ -21,7 +21,7 @@ function setup(rows = [...goblins, ogre]) {
     fixture.detectChanges();
   };
   at();
-  const sent: { ids: readonly string[]; hidden: boolean }[] = [];
+  const sent: unknown[] = [];
   fixture.componentInstance.band.subscribe((b) => sent.push(b));
   const el = fixture.nativeElement as HTMLElement;
   const click = (name: string) => {
@@ -42,20 +42,20 @@ describe('The band of hidden creatures', () => {
     const two = setup(goblins);
     expect(flat(two.el.querySelector('.mo-band b'))).toBe('2 escondidos');
     two.click('Revelar os 2 escondidos aos jogadores');
-    expect(two.sent).toEqual([{ ids: ['g1', 'g2'], hidden: false }]);
+    expect(two.sent).toEqual([{ id: ['g1', 'g2'], hidden: false }]);
   });
 
   it('offers each kind of a mixed band, and hides again what it showed', () => {
     const { el, sent, click, at } = setup();
     click('Revelar aos jogadores');
     const items = Array.from(document.querySelectorAll('[mat-menu-item]')).map(flat);
-    expect(items).toEqual(['Todos os escondidos 3', 'Goblin 1 e 2 2', 'Ogro 1']);
+    expect(items).toEqual(['Todos os escondidos 3', 'Goblin 1 e 2 2', 'Ogro']);
     (document.querySelectorAll('[mat-menu-item]')[1] as HTMLElement).click();
-    expect(sent).toEqual([{ ids: ['g1', 'g2'], hidden: false }]);
+    expect(sent).toEqual([{ id: ['g1', 'g2'], hidden: false }]);
     at([...shown, ogre]);
     expect(flat(el.querySelector('[role=status] .mo-shown b'))).toBe('Goblin 1 e 2 à vista');
     click('Esconder de novo Goblin 1 e 2');
-    expect(sent[1]).toEqual({ ids: ['g1', 'g2'], hidden: true });
+    expect(sent[1]).toEqual({ id: ['g1', 'g2'], hidden: true });
     at([...shown, ogre], 'g2');
     expect(el.querySelector('.mo-shown')).toBeNull();
   });

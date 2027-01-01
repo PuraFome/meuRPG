@@ -36,6 +36,7 @@
     @if (titled() && rows().length > crowded) {
       <span class="order__count" [attr.aria-label]="rows().length + ' combatentes'">{{ rows().length }}</span>
     }
+    <app-hidden-band [encounter]="encounter()" [ownLine]="titled()" [busy]="busy()" (ask)="band.emit($event)" />
     <span class="order__tools">
       @if (live()) {
         <button type="button" class="order__tool" aria-label="Adicionar combatente" (click)="add.emit()">

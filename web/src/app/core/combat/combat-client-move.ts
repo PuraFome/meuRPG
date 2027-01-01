@@ -341,16 +341,17 @@ export class CombatMoveCalls {
   async setHidden(
     campaignId: string,
     encounterId: string,
-    combatantId: string,
+    /** One creature, or a band shown or hidden in one change. */
+    who: string | readonly string[],
     hidden: boolean,
   ): Promise<Encounter> {
     const res = await this.base.keyed(
-      ['setCombatantHidden', campaignId, encounterId, combatantId, hidden],
+      ['setCombatantHidden', campaignId, encounterId, who, hidden],
       (sent) =>
         this.base.client.setCombatantHidden({
           campaignId,
           encounterId,
-          combatantId,
+          ...(typeof who === 'string' ? { combatantId: who } : { combatantIds: [...who] }),
           idempotencyKey: sent,
           hidden,
         }),
