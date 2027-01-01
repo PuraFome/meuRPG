@@ -45,6 +45,7 @@ function setup(
     openMs?: bigint;
     later?: number;
     gone?: boolean;
+    load?: OpportunitySheetData['load'];
   } = {},
 ) {
   const state = new CombatState();
@@ -72,6 +73,9 @@ function setup(
     offer,
     round: 2,
     load: async () => {
+      if (opts.load) {
+        return opts.load();
+      }
       if (opts.fail) {
         throw new Error('down');
       }
@@ -196,6 +200,44 @@ describe('OpportunitySheet', () => {
     el.querySelector<HTMLButtonElement>('.stack .btn')!.click();
     await fixture.whenStable();
     expect(declined).toEqual(['o1']);
+  });
+
+  it('says after 10 s that the attacks did not come, reads again on a press, and lists the first answer once', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const answers: ((name: string) => void)[] = [];
+      const load: OpportunitySheetData['load'] = () =>
+        new Promise((resolve) =>
+          answers.push((name) =>
+            resolve({
+              attacks: [{ key: name, name, detail: `${name} +5`, attack: null }],
+              options: create(GetTurnOptionsResponseSchema),
+            }),
+          ),
+        );
+      const { fixture, el } = setup({ load });
+      const names = () =>
+        Array.from(el.querySelectorAll('.stack .btn'), (b) => plain(b.textContent));
+      await vi.advanceTimersByTimeAsync(9_999);
+      fixture.detectChanges();
+      expect(plain(el.textContent)).toContain('Lendo os seus ataques…');
+      await vi.advanceTimersByTimeAsync(1);
+      fixture.detectChanges();
+      expect(plain(el.textContent)).toContain('Não deu para ler os seus ataques.');
+      expect(names()).toEqual(['Não atacar', 'Tentar de novo']);
+      el.querySelectorAll<HTMLButtonElement>('.stack .btn')[1].click();
+      expect(answers).toHaveLength(2);
+      // The first read answers late: its attacks are listed, and the second answer adds nothing.
+      answers[0]('Espada longa');
+      await vi.advanceTimersByTimeAsync(0);
+      answers[1]('Adaga');
+      await vi.advanceTimersByTimeAsync(60_000);
+      fixture.detectChanges();
+      expect(el.querySelectorAll('.weapons li')).toHaveLength(1);
+      expect(names()).toEqual(['Não atacar', 'Atacar com Espada longa']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('turns the offer down, and hands the attack over on "Atacar"', async () => {
