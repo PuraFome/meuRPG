@@ -18,7 +18,6 @@ import {
   OpportunitySheet,
   type OpportunityAnswer,
   type OpportunitySheetData,
-  OPPORTUNITY_READ_MS,
 } from './opportunity/opportunity-sheet';
 import type { CombatSheetsContext } from './combat-sheets-context';
 
@@ -96,7 +95,6 @@ export class OpportunitySheets {
           this.ctx.campaignId(),
           e.id,
           offer.reactorId,
-          OPPORTUNITY_READ_MS,
         );
         return {
           options,

@@ -398,8 +398,7 @@ export class CombatMoveCalls {
     campaignId: string,
     encounterId: string,
     combatantId: string,
-    timeoutMs?: number,
   ): Promise<GetTurnOptionsResponse> {
-    return this.base.client.getTurnOptions({ campaignId, encounterId, combatantId }, { timeoutMs });
+    return this.base.client.getTurnOptions({ campaignId, encounterId, combatantId });
   }
 }

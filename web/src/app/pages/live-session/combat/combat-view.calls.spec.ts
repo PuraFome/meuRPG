@@ -1231,14 +1231,6 @@ describe('CombatView calls: opportunity attacks', () => {
     });
   });
 
-  it("gives the read of the reactor's attacks 10 s to answer", async () => {
-    const { view, opened, callsOf } = mountCombatView({ enc: withOffer(), master: true });
-    view.sheets.opportunities.opportunity(offer());
-    const data = opened.at(-1)!.config.data as { load: () => Promise<unknown> };
-    await data.load().catch(() => undefined);
-    expect(callsOf('turnOptions').at(-1)!.args[3]).toBe(10_000);
-  });
-
   it('openOpportunity does nothing without a combat', () => {
     const { view, state, opened } = mountCombatView({ enc: withOffer(), master: true });
     state.apply(null);

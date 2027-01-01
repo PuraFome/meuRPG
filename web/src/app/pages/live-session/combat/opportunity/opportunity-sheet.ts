@@ -8,6 +8,7 @@ import {
   inject,
   Injector,
   signal,
+  untracked,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -39,7 +40,7 @@ import { goneError } from '../../../../core/combat/gone-errors';
 /** How often the prompt's countdown redraws, in ms. */
 const CLOCK_TICK_MS = 1000;
 /** How long the prompt waits for the reactor's attacks before it says they did not come. */
-export const OPPORTUNITY_READ_MS = 10_000;
+const OPPORTUNITY_READ_MS = 10_000;
 
 /** What the page hands the opportunity prompt. */
 export interface OpportunitySheetData {
@@ -69,8 +70,8 @@ export type OpportunityAnswer = {
  * its ring: it is a keyboard-style focus); the answers are stacked at the same width,
  * the first weapon's "Atacar com <arma>" the one filled button, with a line of numbers per
  * weapon above them ("Espada longa +5 · 1d8 + 3 cortante"). The weapons are read when the
- * prompt opens: until they are in the attack buttons are off and say why, and if the read fails
- * or takes more than 10 s the prompt says so and offers "Tentar de novo" ("Não atacar" always works, so the offer is
+ * prompt opens, and again when the live connection comes back with none listed: until they are in the attack buttons are
+ * off and say why, and if a read fails or 10 s pass the prompt says so and offers "Tentar de novo" ("Não atacar" always works, so the offer is
  * never stuck). A chosen attack closes the prompt and hands over to the attack sheet, with
  * the mover as its target. It says what is spent (the reaction), never the target's armor
  * class. If the master answered or skipped meanwhile, it says so and only closes.
@@ -200,6 +201,7 @@ export class OpportunitySheet {
       (e) => !this.busy() && !!ownDie(e, this.data.offer.reactorId),
     );
     void this.read();
+    this.readOnReconnect();
     // The safe answer has the focus, and its ring: the sheet opens for a keyboard-style answer.
     afterNextRender(
       () =>
@@ -212,11 +214,29 @@ export class OpportunitySheet {
     );
   }
 
-  protected async read(): Promise<void> {
+  /** The live connection came back (`logTick`): with no attacks listed, they are read again. */
+  private readOnReconnect(): void {
+    const opened = this.data.state.logTick();
+    effect(() => {
+      if (this.data.state.logTick() !== opened) {
+        untracked(() => {
+          if (!this.attacks() && !this.gone()) {
+            // While the wait runs it goes on; once the sentence is up, this is "Tentar de novo".
+            void this.read(this.readFailed());
+          }
+        });
+      }
+    });
+  }
+
+  /** Reads the attacks; `wait` starts the 10 s again. */
+  protected async read(wait = true): Promise<void> {
     const mine = ++this.reads;
-    this.readFailed.set(false);
-    clearTimeout(this.readTimer);
-    this.readTimer = setTimeout(() => this.readFailed.set(true), OPPORTUNITY_READ_MS);
+    if (wait) {
+      this.readFailed.set(false);
+      clearTimeout(this.readTimer);
+      this.readTimer = setTimeout(() => this.readFailed.set(true), OPPORTUNITY_READ_MS);
+    }
     try {
       this.list(await this.data.load());
     } catch {
