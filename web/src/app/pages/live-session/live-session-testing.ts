@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { vi } from 'vitest';
 
 import {
   CampaignInfoVm,
@@ -29,7 +30,7 @@ export class FakeLiveSessionSource implements LiveSessionSource {
     dicePreference: 1,
   };
   snapshot: LiveSnapshotVm | Error = {
-    session: { sessionId: 's4', sessionNumber: 4, startedAt: new Date(2026, 8, 30, 20, 5) },
+    session: { sessionId: 's4', sessionNumber: 4, startedAt: new Date('2026-09-30T20:05:00') },
     vitals: [pensantusVitals()],
     currentMapId: null,
     shownImage: null,
@@ -107,8 +108,10 @@ export class FakeLiveSessionSource implements LiveSessionSource {
     return Promise.resolve(this.sheet);
   }
 
+  private readonly creatureArmorClass = 13;
+
   getCreatureArmorClass(): Promise<number | null> {
-    return Promise.resolve(13);
+    return Promise.resolve(this.creatureArmorClass);
   }
   getPartyInfo(): Promise<ReadonlyMap<string, PartyMemberInfoVm>> {
     return Promise.resolve(this.party);

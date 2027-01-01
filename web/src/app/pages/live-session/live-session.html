@@ -714,6 +714,7 @@
         [conditionNames]="ownEffects.conditions()"
         [combatStatus]="combat.encounter()?.status ?? 0"
         [inCombat]="fights(v.characterId)"
+        [fight]="view.ownFight()"
         [diceMode]="state.campaign()?.diceMode ?? 1"
         [dicePreference]="state.campaign()?.dicePreference ?? 1"
         [foot]="false"
@@ -726,6 +727,7 @@
         [tick]="state.castsTick()"
         [diceMode]="state.campaign()?.diceMode ?? 1"
         [preference]="state.campaign()?.dicePreference ?? 1"
+        [fight]="view.ownFight()"
       >
         @if (state.playerSheet()?.revivify) {
           <button matButton="outlined" type="button" class="revivify" (click)="sheets.openRevivify()">

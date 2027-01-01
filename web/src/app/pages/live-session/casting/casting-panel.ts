@@ -41,6 +41,7 @@ import { castingErrorText } from '../../../core/casting/casting-errors';
 import { rulesPast } from '../../../core/combat/rules-past';
 import { ActionKey } from '../../../core/connect/idempotency';
 import { RulesPastLine } from '../../../shared/rules-past/rules-past-line';
+import { type OwnFight, castingStatus } from '../own-fight';
 import { openCastOut } from './cast-out-sheet';
 import { openCastConfirm } from './confirm-sheet';
 
@@ -75,6 +76,8 @@ export class CastingPanel {
   readonly tick = input(0);
   readonly diceMode = input(DiceMode.UNSPECIFIED);
   readonly preference = input(DicePreference.UNSPECIFIED);
+  /** The running fight the player's character is in: nothing is cast outside it, and it says what is concentrated on. */
+  readonly fight = input<OwnFight | null>(null);
 
   protected readonly active = signal<readonly OutsideCast[]>([]);
   protected readonly log = signal<readonly OutsideCast[]>([]);
@@ -91,12 +94,10 @@ export class CastingPanel {
   protected readonly lasting = computed(() => this.active().filter(isActive));
   /** The player's line under "Magias": the cast going on, and the concentration held (or none). */
   protected readonly status = computed(() => {
-    const going = this.going()[0];
     const holding = this.lasting().find(
       (c) => c.concentrating && c.casterId === this.characterId(),
     );
-    const first = going ? `Conjurando ${going.spellNamePt}.` : 'Nada sendo conjurado agora.';
-    return `${first} Concentração: ${holding ? holding.spellNamePt : 'nenhuma'}.`;
+    return castingStatus(this.going()[0]?.spellNamePt, holding?.spellNamePt, this.fight());
   });
   protected readonly lines = computed(() =>
     this.log()

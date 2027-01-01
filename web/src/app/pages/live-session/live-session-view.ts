@@ -18,6 +18,7 @@ import type { PickRow } from '../../shared/person-pick/person-pick';
 import { OwnEffects } from './effects/own-effects';
 import type { LiveSessionParts } from './live-session-deps';
 import type { LiveSessionState } from './live-session-state';
+import { ownFightOf } from './own-fight';
 
 /** The line under the players' "O combate acabou" title: the name, the rounds and how many enemies fell. */
 function highlightsSubOf(e: Encounter | null): string {
@@ -142,6 +143,12 @@ export class LiveSessionView {
     const own = e.combatants.find((c) => c.mine);
     return own ? { successes: own.deathSuccesses, failures: own.deathFailures } : null;
   });
+  /** The running fight the player's character is in, as the "Ficha" tab reads it; `null` between fights. */
+  readonly ownFight = computed(() =>
+    this.state.isMaster()
+      ? null
+      : ownFightOf(this.parts.combat.encounter(), this.state.ownCharacterId()),
+  );
   /** The player's bonuses for "Procurar armadilhas" (the derived sheet). */
   readonly trapSkills = computed(() => this.state.playerSheet()?.skills ?? null);
   /** The players' names by character, for "de Caio" on the session's highlights (master only). */

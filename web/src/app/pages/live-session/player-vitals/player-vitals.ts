@@ -52,6 +52,7 @@ import {
   slotLevelLabel,
   slotRowLabel,
 } from '../../../core/play/vitals';
+import type { OwnFight } from '../own-fight';
 
 /** How long "Acordado · testes contra a morte zerados" stays under the cards. */
 const WOKE_NOTICE_MS = 30000;
@@ -114,6 +115,8 @@ export class PlayerVitals {
   readonly combatStatus = input(0);
   /** Whether the character is among the combatants. */
   readonly inCombat = input(false);
+  /** The running fight the character is in: hit dice are for between fights, so their button is not drawn. */
+  readonly fight = input<OwnFight | null>(null);
   /** The states that are on, each with the rounds left in words ("2 rodadas"; nothing for one that lasts until it ends). */
   protected readonly states = computed(() =>
     (this.vitals().states ?? []).map((s) => ({
