@@ -107,6 +107,32 @@ for (const turn of ['off', 'own'] as const) {
   });
 }
 
+for (const [level, levels] of [[9, 5], [17, 9]]) {
+  test(`com ${levels} níveis de espaço, nada sai do cartão fora da vez`, { tag: ['@MR-014', '@RN-02'] }, async ({ browser }) => {
+    test.setTimeout(180_000);
+    const t = await wizardTable(browser, `Espaços ${levels}`, level);
+    try {
+      await adjustVitalsRPC(t.m, t.campaignId, t.table.characterId, { hitPointsTemporary: 8 });
+      await openSessionPage(t.p, t.campaignId);
+      const block = blockOf(t.p);
+      for (const width of [320, 390]) {
+        await t.p.setViewportSize({ width, height: 844 });
+        expect(await heightOf(block)).toBe(78);
+        const outside = await block.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          return [...el.querySelectorAll('.num, .slot')].filter((part) => {
+            const r = part.getBoundingClientRect();
+            return r.right > box.right + 1 || r.top < box.top - 1 || r.bottom > box.bottom + 1;
+          }).length;
+        });
+        expect(outside, `${width}px`).toBe(0);
+      }
+    } finally {
+      await t.done().catch(() => undefined);
+    }
+  });
+}
+
 test('um golpe lido em "Conversa" aparece na faixa', { tag: ['@MR-014', '@RN-02'] }, async ({ browser }) => {
   test.setTimeout(180_000);
   const t = await vexTable(browser, 'Golpe na conversa');

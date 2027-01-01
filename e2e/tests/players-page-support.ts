@@ -1,7 +1,7 @@
 import { expect, type Browser, type Locator, type Page } from '@playwright/test';
 
 import { rollsTable, pipo, vex, type RollsTable } from './combat-rolls-support';
-import { combatRPC, getEncounterRPC, toren } from './combat-support';
+import { combatRPC, getEncounterRPC, toren, pensantusAttacks } from './combat-support';
 import { openSessionPage } from './live-session-support';
 import { callRPC, pensantus } from './support';
 
@@ -15,7 +15,7 @@ export const vexFaces = { 'Capitão Goblin': 20, Vex: 10, 'Goblin 1': 5, 'Goblin
 export const vexTable = (browser: Browser, name: string, look: Look = {}) => rollsTable(browser, name, vex, { weaponKeys: ['equipment:rapier'] }, vexFaces, look);
 
 /** A wizard with slots in Vex's place: a caster's line of numbers wraps. */
-export const wizardTable = (browser: Browser, name: string) => rollsTable(browser, name, pensantus, { weaponKeys: ['equipment:dagger'] }, { 'Capitão Goblin': 20, Pensantus: 10, 'Goblin 1': 5, 'Goblin 2': 4 });
+export const wizardTable = (browser: Browser, name: string, level = 3) => rollsTable(browser, name, { ...pensantus, level }, pensantusAttacks, { 'Capitão Goblin': 20, Pensantus: 10, 'Goblin 1': 5, 'Goblin 2': 4 });
 
 /** Goblin 1, which stands beside the player's character (`target`), hits them as a reaction (so it works off its turn) and the master applies `amount`. */
 export async function goblinHits(t: RollsTable, amount = 5, target = 'Vex'): Promise<void> {
