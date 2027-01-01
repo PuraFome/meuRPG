@@ -91,6 +91,17 @@ func wantTaken(t *testing.T, a *armed, e *playv1.Encounter, id, key string, amou
 	}
 }
 
+// wantNoneTakenInAList reads a list that holds a row: Toren's reaction attack leaves a damage waiting beside the applied one.
+func wantNoneTakenInAList(t *testing.T, a *armed, e *playv1.Encounter) {
+	t.Helper()
+	if _, err := a.attackAs(t, a.master, e, "Toren", rapier, "Goblin", d20(19), true); err != nil {
+		t.Fatalf("Toren's reaction attack error = %v", err)
+	}
+	if list := a.mustOptions(t, a.master, e, "Toren").GetPendingDamages(); len(list) != 1 || list[0].GetTemporaryTaken() != 0 {
+		t.Errorf("Toren's list = %v, want one damage with no temporary hit points taken", list)
+	}
+}
+
 func TestAHitSaysWhatTheTemporaryHitPointsTook(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -123,13 +134,7 @@ func TestAHitSaysWhatTheTemporaryHitPointsTook(t *testing.T) {
 				t.Errorf("the hit = %v, want the Goblin's, with an attack roll", hit)
 			}
 			wantTaken(t, a, e, id, key, tc.amount, res, hit, tc.want)
-			// A list that holds a row: Toren's reaction attack leaves a damage waiting beside the applied one.
-			if _, err := a.attackAs(t, a.master, e, "Toren", rapier, "Goblin", d20(19), true); err != nil {
-				t.Fatalf("Toren's reaction attack error = %v", err)
-			}
-			if list := a.mustOptions(t, a.master, e, "Toren").GetPendingDamages(); len(list) != 1 || list[0].GetTemporaryTaken() != 0 {
-				t.Errorf("Toren's list = %v, want one damage with no temporary hit points taken", list)
-			}
+			wantNoneTakenInAList(t, a, e)
 		})
 	}
 }
