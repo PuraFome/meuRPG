@@ -329,6 +329,32 @@ describe('CombatMapCard: "Tela cheia"', () => {
   });
 });
 
+describe('CombatMapCard: "Ver mapa" of the fight in full screen', () => {
+  let fs: ReturnType<typeof stubFullscreen> | undefined;
+  afterEach(() => fs?.restore());
+
+  it('says what the fight says, and leaves the full screen to it', () => {
+    for (const browser of [true, false]) {
+      fs = stubFullscreen(browser);
+      const { fixture, el } = mount({ fightFull: false });
+      fs.track(el);
+      const opened = vi.fn();
+      fixture.componentInstance.openMap.subscribe(opened);
+      const button = el.querySelector<HTMLButtonElement>('.card__full')!;
+      expect(plain(button.textContent)).toContain('Ver mapa');
+      expect(button.getAttribute('aria-pressed')).toBe('false');
+      button.click();
+      expect(opened).toHaveBeenCalledTimes(1);
+      expect(fs.request).not.toHaveBeenCalled();
+      fixture.componentRef.setInput('fightFull', true);
+      fixture.detectChanges();
+      expect(plain(button.textContent)).toContain('Sair da tela cheia');
+      expect(button.getAttribute('aria-pressed')).toBe('true');
+      fs.restore();
+    }
+  });
+});
+
 describe('CombatMapCard: the zones the spells keep', () => {
   const zone = (over: Parameters<typeof spellZone>[0]) =>
     spellZone({
