@@ -91,7 +91,7 @@ export type { AttackSheetData } from './attack-sheet-types';
  * "Crítico" or "Errou". The two keys (one for the d20, one for the damage)
  * are made once, so a tap repeated after a lost answer never rolls twice.
  * The damage of a hit that closed before its roll comes back as `resume`.
- * Focus: the title opens first; after the result it goes to "Voltar à sua vez".
+ * Focus: the title opens first; after the result it goes to the sheet's last button.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -277,7 +277,7 @@ export class AttackSheet {
     () =>
       this.target()?.label ?? this.data.resume?.targetLabel ?? this.s.reopened?.targetLabel ?? '',
   );
-  protected readonly doneLabel = this.data.opportunity ? 'Fechar' : 'Voltar à sua vez';
+  protected readonly doneLabel = follow.doneLabelOf(this.s);
   protected readonly canApp = this.data.diceMode !== DiceMode.PHYSICAL;
   protected readonly canType = this.data.diceMode !== DiceMode.APP;
   protected readonly preferApp =

@@ -44,8 +44,27 @@ export function spentText(i: {
   return 'Sua ação foi usada.';
 }
 
+/**
+ * Off turn: the reaction when the data says one was spent, and no sentence for a damage reopened that does not say what
+ * it spent. `null` reads as on the turn.
+ */
+function offTurnSpent(data: AttackSheetData): string | null {
+  if (data.opportunity?.byMaster || data.givenUpAttack) {
+    return null;
+  }
+  if (data.asReaction || data.catchWindowId) {
+    return 'Sua reação foi usada.';
+  }
+  return data.resume && !data.order ? '' : null;
+}
+
 /** What the attack of the sheet spent; nothing to say for an attacker that left the fight. */
-export function spentOf(data: AttackSheetData, name: string, cantrip: boolean): string {
+export function spentOf(
+  data: AttackSheetData,
+  name: string,
+  cantrip: boolean,
+  off = false,
+): string {
   if (data.attackerGone) {
     return '';
   }
@@ -53,6 +72,7 @@ export function spentOf(data: AttackSheetData, name: string, cantrip: boolean): 
     return legendarySpentText(data.legendary);
   }
   return (
+    (off ? offTurnSpent(data) : null) ??
     orderSpentOf(data) ??
     spentText({
       byMaster: !!data.opportunity?.byMaster,

@@ -3,6 +3,7 @@
  * goes back to the targets when the one picked is offered no more. Call `watchTarget` in the sheet's injection context.
  */
 
+import { offTurn } from '../../../../core/combat/joint-turn';
 import { type Signal, computed, effect, untracked } from '@angular/core';
 
 import type { Attack } from '../../../../../gen/meurpg/rules/v1/rules_pb';
@@ -17,7 +18,19 @@ export { OptionsReading };
 /** What the attack spent, counted from the options as they were when it rolled. */
 export function spentNow(s: AttackState, name: string, attack: Attack): Signal<string> {
   const whole = takesWholeAction(attack);
-  return computed(() => spentOf({ ...s.data, ...s.far() }, name, whole));
+  return computed(() => {
+    const off = offTurn(s.data.state.encounter(), s.data.attackerId);
+    return spentOf({ ...s.data, ...s.far() }, name, whole, off);
+  });
+}
+
+/** The sheet's last button: on the turn it goes back to it; off turn, and on an opportunity attack, it closes. */
+export function doneLabelOf(s: AttackState): Signal<string> {
+  return computed(() =>
+    s.data.opportunity || offTurn(s.data.state.encounter(), s.data.attackerId)
+      ? 'Fechar'
+      : 'Voltar à sua vez',
+  );
 }
 
 /**

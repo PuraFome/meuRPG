@@ -50,6 +50,7 @@ const combat = (over: Record<string, unknown> = {}, me = mine()) =>
   encounter({
     id: 'enc',
     revision: 1,
+    currentCombatantId: me.id,
     reactionWait: wait('Esperando o mestre'),
     combatants: [me, goblin],
     ...over,

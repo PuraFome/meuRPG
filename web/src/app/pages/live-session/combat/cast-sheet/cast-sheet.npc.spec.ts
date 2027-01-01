@@ -84,7 +84,10 @@ describe('CastSheet: an NPC casts', () => {
       theatre: true,
       diceMode: DiceMode.PLAYERS_CHOOSE,
       preference: DicePreference.APP,
-      state: { encounter: signal(encounter({ combatants })), apply: vi.fn() },
+      state: {
+        encounter: signal(encounter({ combatants, currentCombatantId: 'g' })),
+        apply: vi.fn(),
+      },
       ...over,
     } as unknown as CastSheetData;
     TestBed.configureTestingModule({
