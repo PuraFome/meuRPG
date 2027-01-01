@@ -18,6 +18,8 @@ const movedOnTurn = (e: Encounter | null, id: string) => !!e && actingIds(e).inc
 
 /** The squares of one walk come close together: they are waited for before the one read. */
 const WALK_DEBOUNCE_MS = 120;
+/** How long a hint's read that has not answered stands for the read of a walk. */
+const HINT_WAIT_MS = 2_000;
 
 /** How long "O mestre está chamando você." stays on the page if the player does not dismiss it, in ms. */
 export const CALLING_NOTICE_MS = 10_000;
@@ -382,11 +384,22 @@ export class LiveSessionEvents {
   private readForHint(generation: number): void {
     clearTimeout(this.walkTimer);
     this.hintReads++;
-    void Promise.resolve(this.loader.loadCombat(generation)).finally(() => this.hintReads--);
+    let counted = true;
+    const uncount = () => {
+      if (counted) {
+        counted = false;
+        this.hintReads--;
+      }
+    };
+    const wait = setTimeout(uncount, HINT_WAIT_MS);
+    void Promise.resolve(this.loader.loadCombat(generation)).finally(() => {
+      clearTimeout(wait);
+      uncount();
+    });
   }
 
   /** One read of the combat for the squares of one walk: a move says only the square, not the movement it spent.
-   * None while a hint's read is out: a square applied meanwhile makes that read start again. */
+   * None while a hint's read asked less than 2 s ago is out: a square applied meanwhile makes that read start again. */
   private readAfterWalk(generation: number): void {
     clearTimeout(this.walkTimer);
     if (this.hintReads === 0) {
