@@ -87,7 +87,7 @@ async function scanCreatureScreens(browser: Browser, colorScheme: 'light' | 'dar
       await dialog.getByLabel('Nome, em português ou inglês').fill('ma');
       await dialog.getByLabel('Tipo').selectOption('beast');
       await dialog.getByLabel('Nível de desafio').selectOption('1/8');
-      await expect(dialog.getByText('2 de 334 · em ordem de nome')).toBeVisible();
+      await expect(dialog.getByText('2 de 334', { exact: true })).toBeVisible();
       await dialog.locator('label', { hasText: /Mastim/ }).click();
       await expect(dialog.getByText(/com os PV do livro \(5\)/)).toBeVisible();
       await expectScreenPasses(m, `Dar uma criatura, o Mastim escolhido ${where}`);

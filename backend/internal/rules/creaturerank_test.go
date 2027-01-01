@@ -30,6 +30,10 @@ func TestListCreaturesSearchOrder(t *testing.T) {
 		{"capitals and spaces", "  LOBO ", wolves},
 		{"a prefix that is not a whole word", "orc", []string{"monster:orc", "monster:killer-whale", "monster:swarm-of-bats"}},
 		{"an exact English name", "mage", []string{"monster:mage", "monster:archmage"}},
+		// "Batedor" begins with "bat" too and comes before "Morcego" in Portuguese.
+		{"an exact English name before an earlier Portuguese prefix", "bat", []string{"monster:bat", "monster:scout"}},
+		// "Urso-coruja" is "Owlbear"; "Coruja gigante" has "owl" in the middle and comes before it in Portuguese.
+		{"an English prefix before an earlier name that only has it inside", "owl", []string{"monster:owl", "monster:owlbear", "monster:giant-owl"}},
 		{"an exact English name that no Portuguese name has", "wolf", []string{"monster:wolf", "monster:giant-wolf-spider"}},
 		{"an accent in the query", "Rã", []string{"monster:frog"}},
 		{"no accent in the query", "aguia", []string{"monster:eagle", "monster:giant-eagle"}},
