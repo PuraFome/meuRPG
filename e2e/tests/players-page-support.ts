@@ -14,8 +14,11 @@ export const vexFaces = { 'Capitão Goblin': 20, Vex: 10, 'Goblin 1': 5, 'Goblin
 
 export const vexTable = (browser: Browser, name: string, look: Look = {}) => rollsTable(browser, name, vex, { weaponKeys: ['equipment:rapier'] }, vexFaces, look);
 
+// Without Escudo: its reaction would hold the damage.
+const noShield = { ...pensantusAttacks, preparedSpellKeys: pensantusAttacks.preparedSpellKeys.filter((key) => key !== 'spell:shield') };
+
 /** A wizard with slots in Vex's place: a caster's line of numbers wraps. */
-export const wizardTable = (browser: Browser, name: string, level = 3) => rollsTable(browser, name, { ...pensantus, level }, pensantusAttacks, { 'Capitão Goblin': 20, Pensantus: 10, 'Goblin 1': 5, 'Goblin 2': 4 });
+export const wizardTable = (browser: Browser, name: string, level = 3) => rollsTable(browser, name, { ...pensantus, level }, noShield, { 'Capitão Goblin': 20, Pensantus: 10, 'Goblin 1': 5, 'Goblin 2': 4 });
 
 /** Goblin 1, which stands beside the player's character (`target`), hits them as a reaction (so it works off its turn) and the master applies `amount`. */
 export async function goblinHits(t: RollsTable, amount = 5, target = 'Vex'): Promise<void> {
