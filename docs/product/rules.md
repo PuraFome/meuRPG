@@ -120,6 +120,10 @@ The master can also correct hit points, temporary hit points, spell slots (and p
 - **Values last** from one session to the next. The maximums come from the sheet, and a character whose hit points were never set is at full hit points whatever the maximum becomes.
 - **The master's hand in a combat.** "Dano/Cura" and "Valor exato" work on a player's character as on an NPC, without resistances. Damage from above 0 has every rule of a damage (temporary hit points, the beast form's hit points, Relentless Endurance, massive damage, the fall, the concentration save). At 0 it changes nothing: no failed death save and no death. An exact value is the current hit points (the beast's in a beast form) and leaves the temporary ones. The dead are not changed. A combat still in setup asks no concentration save. The master can undo each correction on its own: what another one opened stays.
 - **The line of a correction** of a character's hit points by these controls is in the combat log. The master and the character's player read the change and the hit points (and the beast, in a beast form), or the temporary hit points when the correction changed those alone; the other players read the line without the numbers and without which of the two it was.
+- **Temporary hit points on the screen.** They are written apart from the hit points, as "temporários", never in the sum, and only while there are some.
+  The character's player and the master read them; the other players do not.
+  After a damage, the master and the target's player read how much of it the temporary hit points took.
+  A damage that nobody rolled an attack for (a trap, an effect, a spell with a saving throw) names nobody to the target's player.
 - **Damage.** Temporary hit points go first, and hit points stop at 0 (RN-03).
   - On an NPC, a monster or a character's creature the damage lands at once, after resistances, vulnerabilities and immunities of its SRD creature (immunity makes it 0, resistance halves it rounded down, vulnerability doubles it).
     A resistance or immunity "from nonmagical attacks" applies to an attack that is not magical.

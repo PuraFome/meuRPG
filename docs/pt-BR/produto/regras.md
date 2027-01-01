@@ -120,6 +120,10 @@ O mestre também pode corrigir à mão, a qualquer momento da sessão, PV, PV te
 - **Os valores duram** de uma sessão para a outra. Os máximos vêm da ficha, e um personagem cujos PV nunca foram definidos está com PV cheios, qualquer que passe a ser o máximo.
 - **A mão do mestre no combate.** "Dano/Cura" e "Valor exato" valem para o personagem de um jogador como para um NPC, sem resistências. O dano a partir de mais de 0 tem todas as regras de um dano (PV temporários, PV da fera na Forma Selvagem, Relentless Endurance, dano massivo, a queda, a salvaguarda de concentração). Em 0 ele não muda nada: nem falha em salvaguarda contra a morte, nem morte. O valor exato são os PV atuais (os da fera na Forma Selvagem) e deixa os temporários como estão. Os mortos não mudam. Um combate ainda em preparação não pede salvaguarda de concentração. O mestre pode desfazer cada correção sozinha: o que outra abriu continua.
 - **A linha de uma correção** dos PV de um personagem por esses controles fica no registro do combate. O mestre e o jogador do personagem leem a mudança e os PV (e a fera, na Forma Selvagem), ou os PV temporários quando a correção mudou só esses; os outros jogadores leem a linha sem os números e sem qual dos dois foi.
+- **Os PV temporários na tela.** Eles são escritos à parte dos PV, como "temporários", nunca na soma, e só enquanto há algum.
+  O jogador do personagem e o mestre os leem; os outros jogadores, não.
+  Depois de um dano, o mestre e o jogador do alvo leem quanto dele os PV temporários tomaram.
+  Um dano em que ninguém rolou um ataque (uma armadilha, um efeito, uma magia com salvaguarda) não dá nome a ninguém para o jogador do alvo.
 - **Dano.** Os PV temporários vão primeiro, e os PV param em 0 (RN-03).
   - Num NPC, num monstro ou numa criatura de um personagem, o dano vale na hora, depois das resistências, vulnerabilidades e imunidades da criatura do SRD dele (imunidade zera, resistência divide por dois arredondando para baixo, vulnerabilidade dobra).
     Uma resistência ou imunidade "a ataques não mágicos" vale para um ataque que não é mágico.
