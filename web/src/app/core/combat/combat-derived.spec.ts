@@ -27,6 +27,7 @@ import {
   opportunityAttacks,
   pendingRollOf,
   stoppedByReaction,
+  stoppedClass,
   trapNote,
 } from './combat-derived';
 import { combatant, encounter } from './combat-testing';
@@ -230,6 +231,15 @@ describe('the combat log reads', () => {
     expect(stoppedByReaction(rounds, 'g')).toBe(true);
     expect(stoppedByReaction(rounds, 'other')).toBe(false);
     expect(stoppedByReaction([], 'g')).toBe(false);
+  });
+
+  it('reads the class the newest attack was stopped at', () => {
+    const entry = (over: object) => ({ kind: CombatLogKind.ATTACK, actorId: 'g', ...over });
+    const stopped = entry({ stoppedByReaction: true, targetArmorClass: 18 });
+    expect(stoppedClass([round(1, [stopped])], 'g')).toBe(18);
+    const hit = entry({ stoppedByReaction: false, targetArmorClass: 13 });
+    expect(stoppedClass([round(2, [hit]), round(1, [stopped])], 'g')).toBeUndefined();
+    expect(stoppedClass([], 'g')).toBeUndefined();
   });
 
   it('says what a trap did to the player this round, in the first trap that caught them', () => {

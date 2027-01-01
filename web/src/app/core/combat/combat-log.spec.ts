@@ -138,6 +138,23 @@ describe('the combat log sentences (timeline.md, Rodadas 1 and 2)', () => {
     ).toBe(' atira no Pensantus com o Arco curto: errou, o Escudo Arcano segurou');
   });
 
+  it('names the class Escudo raised for the master, who alone receives it', () => {
+    const line = logLine(
+      attack({
+        actorLabel: 'Capitão Goblin',
+        targetLabel: 'Pensantus',
+        key: 'equipment:shortbow',
+        keyNamePt: 'Arco curto',
+        outcome: AttackOutcome.MISS,
+        stoppedByReaction: true,
+        targetArmorClass: 18,
+      }),
+    );
+    expect(line?.text).toBe(
+      ' atira no Pensantus com o Arco curto: errou, o Escudo Arcano segurou (CA 18)',
+    );
+  });
+
   it('says a miss, a critical, a pending and a discarded damage', () => {
     expect(
       logLine(
