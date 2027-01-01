@@ -7,6 +7,7 @@ import {
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { article } from '../format/article';
 import { undoLabel } from './combat-log';
+import { withCreatures } from './combat-log-initiative';
 import { inThe, the } from './combat-log-words';
 
 /**
@@ -228,6 +229,16 @@ const STEP_WORDS: ReadonlyMap<UndoStepKind, (ask: Ask) => UndoWords> = new Map([
   ],
 ]);
 
+/** A removal: who left, and the creatures that went along, come back as they were. */
+function leaveWords({ actorLabel, leftWith }: CombatLogEntry): UndoWords {
+  const who = ofName({ name: actorLabel, player: false });
+  const back = leftWith.length > 0 ? 'Voltam como estavam' : 'Volta como estava';
+  return {
+    what: `a saída ${who}${withCreatures(leftWith)}`,
+    stays: `${back}, no mesmo lugar da ordem.`,
+  };
+}
+
 /** What the line that offers the undo says of its own action, when the answer names no step. */
 function lineWords(
   entry: CombatLogEntry | null,
@@ -235,6 +246,9 @@ function lineWords(
 ): UndoWords {
   if (!entry) {
     return LAST_ACTION;
+  }
+  if (entry.kind === CombatLogKind.COMBATANT_LEFT) {
+    return leaveWords(entry);
   }
   let stays = '';
   const hit = entry.outcome === AttackOutcome.HIT || entry.outcome === AttackOutcome.CRITICAL_HIT;

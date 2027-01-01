@@ -363,7 +363,7 @@ describe('undoWords: a removal from the fight', () => {
 
   it('names the creature that left with them, and says both come back', () => {
     expect(words(null, left('Folha', ['Lobo Sombrio']))).toEqual({
-      what: 'a saída da Folha, com Lobo Sombrio',
+      what: 'a saída da Folha, com o Lobo Sombrio',
       stays: allBack,
     });
   });
