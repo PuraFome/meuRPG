@@ -1698,14 +1698,6 @@ async function scanRageScreens(browser: Browser, colorScheme: 'light' | 'dark', 
     await expect(p.getByText('Em fúria').first()).toBeVisible();
     await expectScreenPasses(p, `Sua vez, em fúria ${where}`);
 
-    // The state the player turned on is in the master's "Efeitos", to read only.
-    await openSessionPage(m, campaignId);
-    await openCombatPanel(m, 'Efeitos');
-    const state = m.getByRole('region', { name: 'Efeitos em jogo' }).first().getByTestId('state-row');
-    await expect(state).toContainText('Grog ligou');
-    await expect(state.getByRole('button')).toHaveCount(0);
-    await expectScreenPasses(m, `Efeitos em jogo, um estado que o jogador ligou ${where}`);
-
     // Ending the turn without attacking or taking damage asks before the rage ends (after the
     // question about the free action).
     await p.getByRole('button', { name: 'Encerrar turno' }).click();
@@ -1760,6 +1752,65 @@ test('a fúria passa no axe e nas conferências de layout no tema escuro, no cel
   test.setTimeout(240_000);
   await scanRageScreens(browser, 'dark', 390);
 });
+
+// A state of a table's own feature that the player turns on (#2034): the master's "Efeitos" lists it, to read only.
+async function scanTableStateScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const viewport = sizeOf(width);
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  const where = `(${colorScheme}, ${width}px)`;
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const table = await tableForCombat(m, p, `Acessibilidade postura ${Date.now()}`, true, true);
+    campaignId = table.campaignId;
+    const featKey = await createEntryRPC(m, campaignId, 'tableFeat', {
+      namePt: 'Postura de Teste',
+      descPt: ['Você assume uma postura por um minuto.'],
+      effects: [
+        { type: 'resource', resource: 'posturas_de_teste', max: '1', recharge: 'short_rest' },
+        { type: 'state', stateName: 'postura', durationRounds: '10', endsOn: ['dismiss'], resource: 'posturas_de_teste', economy: 'bonus_action', textPt: 'Postura firme.' },
+      ],
+    });
+    await giveFeatRPC(m, campaignId, table.characterId, featKey);
+    const got = await callRPC(p, 'meurpg.characters.v1.CharacterService/GetCharacter', { campaignId, characterId: table.characterId });
+    expect(got.ok(), await got.text()).toBeTruthy();
+    const stateKey = (await got.json()).character.derived.states[0].key as string;
+
+    const enc = await beginAttackCombatRPC(m, table, { Pensantus: 20, 'Capitão Goblin': 10, 'Goblin 1': 5, 'Goblin 2': 4 });
+    const took = await callRPC(p, 'meurpg.play.v1.CombatService/TakeAction', {
+      campaignId, encounterId: enc.id, combatantId: enc.combatants.find((c) => c.label === 'Pensantus')!.id, actionKey: stateKey, idempotencyKey: crypto.randomUUID(),
+    });
+    expect(took.ok(), await took.text()).toBeTruthy();
+
+    await openSessionPage(m, campaignId);
+    await openCombatPanel(m, 'Efeitos');
+    const state = m.getByRole('region', { name: 'Efeitos em jogo' }).first().getByTestId('state-row');
+    await expect(state.getByRole('heading', { name: 'Postura de Teste' })).toBeVisible();
+    await expect(state).toContainText('Pensantus ligou');
+    await expect(state).toContainText('Restam 10 rodadas.');
+    await expect(state.getByRole('button')).toHaveCount(0);
+    await expectScreenPasses(m, `Efeitos em jogo, um estado que o jogador ligou ${where}`);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  for (const width of [1280, 390]) {
+    test(`o estado que o jogador ligou passa no axe e nas conferências de layout em "Efeitos", no tema ${colorScheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@MR-025'] }, async ({ browser }) => {
+      test.setTimeout(240_000);
+      await scanTableStateScreens(browser, colorScheme, width);
+    });
+  }
+}
 
 // ---- Ajuda, Crítico Brutal, Talento Confiável and the jump that leaves a reach (PM-03a, PM-03b, PM-03c) ----
 
