@@ -131,7 +131,7 @@ describe('CombatView: every sentence said on the page has that life (#1918)', ()
   });
 
   it.each([false, true])(
-    'about a damage that waits, with none on the page, is gone at once (master: %s)',
+    'about a damage that waits, with none ever on the page, stays: it is all that says it (master: %s)',
     async (master) => {
       const view = mountCombatView({ master, enc: fight([]) });
       await settle(view.fixture, 3);
@@ -139,7 +139,7 @@ describe('CombatView: every sentence said on the page has that life (#1918)', ()
         throw blocked(EncounterBlockedReason.PENDING_DAMAGE);
       });
       await settle(view.fixture, 3);
-      expect(alertOf(view.el)).toBe('');
+      expect(alertOf(view.el)).toContain('Ainda falta rolar ou aplicar');
     },
   );
 
