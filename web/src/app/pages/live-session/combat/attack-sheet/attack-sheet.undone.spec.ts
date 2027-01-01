@@ -16,6 +16,7 @@ import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { damageIn, fakeLog, logEntry } from '../../../../core/combat/undone-testing';
 import { textOf } from '../../../../core/format/text-testing';
 import { AttackSheet } from './attack-sheet';
+import { watchStanding } from '../../../../shared/sheet/turn-standing-testing';
 import type { AttackSheetData } from './attack-sheet-types';
 
 const sword = {
@@ -150,6 +151,7 @@ describe('AttackSheet: the master undoes', () => {
   });
 
   it('says the turn went back when nothing was rolled, with "Fechar"', async () => {
+    const standing = watchStanding();
     const s = await open();
     s.fight({}, 'g');
     await s.draw();
@@ -157,6 +159,8 @@ describe('AttackSheet: the master undoes', () => {
       'O mestre devolveu a vez para o Goblin 1. A sua vem em seguida.',
     );
     expect(textOf(s.el.querySelector('.sheet__done')!)).toBe('Fechar');
+    // The words stay readable: no turn closes the sheet under them.
+    expect(standing()).toBe('apart');
   });
 
   it('says the heal was undone when what waits again is a heal', async () => {

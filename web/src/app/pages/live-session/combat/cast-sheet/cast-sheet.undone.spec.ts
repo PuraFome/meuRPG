@@ -18,6 +18,7 @@ import { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { damageIn, fakeLog, logEntry } from '../../../../core/combat/undone-testing';
 import { textOf } from '../../../../core/format/text-testing';
 import { CastSheet, type CastSheetData } from './cast-sheet';
+import { watchStanding } from '../../../../shared/sheet/turn-standing-testing';
 
 const pensantus = (over: object = {}) =>
   combatant({ id: 'p', label: 'Pensantus', kind: CombatantKind.PLAYER, mine: true, ...over });
@@ -123,6 +124,7 @@ describe('CastSheet: the master undoes', () => {
   });
 
   it('says the cast was undone, with the action and the slot back', async () => {
+    const standing = watchStanding();
     const s = await open();
     s.tell(cast('AWAITING_ROLL'));
     await s.draw();
@@ -132,6 +134,8 @@ describe('CastSheet: the master undoes', () => {
     expect(s.notice()).toContain(
       'O mestre desfez esta magia. Sua ação e o espaço de 3º nível voltaram.',
     );
+    // The words stay readable: no turn closes the sheet under them.
+    expect(standing()).toBe('apart');
   });
 
   it('names no slot for a release, whose slot was spent when the spell was readied', async () => {
