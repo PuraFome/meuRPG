@@ -68,7 +68,7 @@ export function centerLabel(placement: AreaPlacement): string {
 }
 
 /** The hint under the step's title before anything is placed. */
-export function beforeHint(placement: AreaPlacement, area: AreaShape): string {
+export function beforeHint(placement: AreaPlacement, area: AreaShape, touch = false): string {
   if (placement === AreaPlacement.DIRECTION) {
     const out =
       area.shape === SpellAreaShape.CUBE ? 'O cubo encosta em você' : 'A área sai de você';
@@ -81,7 +81,10 @@ export function beforeHint(placement: AreaPlacement, area: AreaShape): string {
     area.shape === SpellAreaShape.CUBE
       ? `A área tem ${size} de lado (${squares})`
       : `${area.shape === SpellAreaShape.CYLINDER ? 'O cilindro' : 'A esfera'} tem ${size} de raio (${squares})`;
-  return tight(`Toque no mapa ou arraste para escolher o ponto. ${shape}.`);
+  const how = touch
+    ? 'Toque para escolher o ponto; arraste para mover o mapa.'
+    : 'Toque no mapa ou arraste para escolher o ponto.';
+  return tight(`${how} ${shape}.`);
 }
 
 /** The same for an area that takes a free square and asks who is near it (Flaming Sphere). */

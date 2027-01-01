@@ -1,18 +1,11 @@
 @if (!readOnly()) {
   <p class="hint" [id]="id + '-hint'">{{ hint() }}</p>
 }
-@if (refusal()) {
-  <div class="mr-notice mr-notice--danger" role="alert">
-    <mat-icon aria-hidden="true">error</mat-icon>
-    <p><strong>Fora do alcance.</strong> {{ refusal() }}</p>
-  </div>
-}
 
-<div class="zoomable">
-<div class="scroller" [class.scroller--zoomed]="cell() !== null">
+<app-area-window #win [columns]="columns()" [focus]="origin() ?? body()?.held?.[0] ?? null" [off]="readOnly()">
 <app-combat-map
   class="map"
-  [cellPx]="cell()"
+  [cellPx]="win.cell()"
   [image]="image()"
   [mapName]="mapName()"
   [columns]="columns()"
@@ -44,17 +37,15 @@
         <line class="am__measure-halo" [attr.x1]="l.x1" [attr.y1]="l.y1" [attr.x2]="l.x2" [attr.y2]="l.y2" />
         <line class="am__measure" [attr.x1]="l.x1" [attr.y1]="l.y1" [attr.x2]="l.x2" [attr.y2]="l.y2" />
       }
-      @if (finger(); as f) {
-        @if (line(); as l) {
-          <line class="am__finger" [attr.x1]="f.x" [attr.y1]="f.y" [attr.x2]="l.x2" [attr.y2]="l.y2" />
-        }
-      }
     </svg>
     @if (origin(); as o) {
       @if (wall()) {
         <span class="am__start" aria-hidden="true" [style.left.%]="pct(o.col + 0.5, columns())" [style.top.%]="pct(o.row + 0.5, rows())" [style.width.%]="pct(1, columns())" [style.height.%]="pct(1, rows())"></span>
       } @else {
-        <span class="am__diamond" aria-hidden="true" [style.left.%]="pct(o.col + 0.5, columns())" [style.top.%]="pct(o.row + 0.5, rows())"></span>
+        @if (occupied()) {
+          <span class="am__frame" aria-hidden="true" [style.left.%]="pct(o.col, columns())" [style.top.%]="pct(o.row, rows())" [style.width.%]="pct(1, columns())" [style.height.%]="pct(1, rows())"></span>
+        }
+        <span class="am__diamond" aria-hidden="true" [style.left.%]="pct(o.col + (occupied() ? 0.9 : 0.5), columns())" [style.top.%]="pct(o.row + (occupied() ? 0.1 : 0.5), rows())"></span>
       }
     }
     @if (edgeMark(); as m) {
@@ -78,20 +69,36 @@
       tabindex="0"
       [attr.aria-label]="mapLabel()"
       [attr.aria-describedby]="readOnly() ? null : id + '-hint'"
-      (pointerdown)="gesture().down($event)"
-      (pointermove)="gesture().move($event)"
-      (pointerup)="gesture().up($event)"
+      (pointerdown)="gesture($event).down($event)"
+      (pointermove)="gesture($event).move($event)"
+      (pointerup)="gesture($event).up($event)"
       (pointerleave)="onPointerLeave($event)"
       (pointercancel)="onPointerCancel()"
       (keydown)="onKeydown($event)"
     ></div>
   </div>
 </app-combat-map>
-</div>
-@if (zoomable()) {
-  <app-area-zoom [(zoom)]="zoom" />
+<div legend>
+@if (layers(); as l) {
+  <app-map-layers-legend [layers]="l" label="Legenda do mapa">
+    <ng-container ngProjectAs="[before]">
+      <ng-container *ngTemplateOutlet="own" />
+    </ng-container>
+  </app-map-layers-legend>
+} @else {
+  <ul class="mr-legend" aria-label="Legenda do mapa">
+    <ng-container *ngTemplateOutlet="own" />
+  </ul>
 }
 </div>
+</app-area-window>
+
+@if (refusal()) {
+  <div class="mr-notice mr-notice--danger" role="alert">
+    <mat-icon aria-hidden="true">error</mat-icon>
+    <p><strong>Fora do alcance.</strong> {{ refusal() }}</p>
+  </div>
+}
 
 <ng-template #own>
   @if (wall(); as w) {
@@ -112,20 +119,9 @@
     <li><span class="mr-swatch sw-dim" aria-hidden="true"></span>Fora do alcance ({{ rangeText() }})</li>
   }
 </ng-template>
-@if (layers(); as l) {
-  <app-map-layers-legend [layers]="l" label="Legenda do mapa">
-    <ng-container ngProjectAs="[before]">
-      <ng-container *ngTemplateOutlet="own" />
-    </ng-container>
-  </app-map-layers-legend>
-} @else {
-  <ul class="mr-legend" aria-label="Legenda do mapa">
-    <ng-container *ngTemplateOutlet="own" />
-  </ul>
-}
 
 @if (!readOnly()) {
-  <app-area-nudge [shown]="isPoint() && !!(placed() ?? refused())" [labelId]="id + '-nudge'" (step)="nudge($event.col, $event.row)" />
+  <app-area-nudge [shown]="win.small() && isPoint() && !!(placed() ?? refused())" [labelId]="id + '-nudge'" (step)="nudge($event.col, $event.row)" />
 
   <div class="center">
     <button

@@ -1,6 +1,8 @@
 import type { PreviewSpellAreaResponse } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { AreaPick } from '../../core/combat/area-flow';
 import { type Square, arrowStep, squareAt, squareCenter } from '../../core/combat/combat-grid';
+import type { Combatant } from '../../../gen/meurpg/play/v1/combat_pb';
+import { standingSquares } from '../combat-map/space-box';
 import {
   type AreaShape,
   areaSquares,
@@ -18,13 +20,16 @@ import { metersFixed } from '../../core/units';
 /** Half a square: from a square's corner to its center, or to its side. */
 const HALF = 0.5;
 
-/** Sides of a square when a big map is zoomed in so that a finger hits one; the first step fits the map to the screen. */
+/** Sides of a square when a big map is zoomed in on a wide screen; the first step fits the map to the screen. */
 const CELL_PX_NEAR = 22;
 const CELL_PX_CLOSE = 30;
 const CELL_PX_CLOSEST = 40;
+const CELL_PX_FINGER = 44;
 export const ZOOM_CELLS = [null, CELL_PX_NEAR, CELL_PX_CLOSE, CELL_PX_CLOSEST] as const;
 /** A map wider than this many squares gets the zoom: its squares are too small to tap at the screen's width. */
 export const BIG_MAP_COLUMNS = 30;
+/** The sides of a square a phone steps through over the whole map: at the largest a finger is sure of its square. */
+export const PHONE_CELLS = [CELL_PX_NEAR, CELL_PX_CLOSE, CELL_PX_FINGER] as const;
 
 /** The effective point of origin of a pick: the server's when it answered for it, else its own square; none for a direction. */
 export function originOf(
@@ -38,8 +43,11 @@ export function originOf(
   return o ? { col: o.col, row: o.row } : pick.square;
 }
 
-/** The square kept on the map. */
+/** The square kept on the map; with negative sides the map has no edge to keep it in. */
 export function clampSquare(s: Square, columns: number, rows: number): Square {
+  if (columns < 0) {
+    return s;
+  }
   return {
     col: Math.min(columns - 1, Math.max(0, s.col)),
     row: Math.min(rows - 1, Math.max(0, s.row)),
@@ -72,23 +80,27 @@ export function turnedDirection(from: AreaPick | null, turn: number): AreaPick {
   return { kind: 'direction', direction: base ? rotate(base, turn) : { dx: 1, dy: 0 } };
 }
 
-/** The dashed line from the caster (the square it holds nearest to the point) to the point, with its length ("7,5 m"), in squares of the map. */
+/** The dashed line from the caster (the square it holds nearest to the point) to the point, with its length ("7,5 m"), in
+ * squares of the map: from centre to centre, or with `sides` from the side of one square to the side of the other. */
 export function areaLine(
   caster: Square | null,
   origin: Square | null,
   columns: number,
   rows: number,
+  sides = false,
 ) {
   if (!caster || !origin) {
     return null;
   }
   const a = squareCenter(caster, columns, rows);
   const b = squareCenter(origin, columns, rows);
+  const span = Math.max(Math.abs(origin.col - caster.col), Math.abs(origin.row - caster.row));
+  const cut = sides && span ? HALF / span : 0;
   return {
-    x1: a.x,
-    y1: a.y,
-    x2: b.x,
-    y2: b.y,
+    x1: a.x + (b.x - a.x) * cut,
+    y1: a.y + (b.y - a.y) * cut,
+    x2: b.x - (b.x - a.x) * cut,
+    y2: b.y - (b.y - a.y) * cut,
     label: metersFixed(rangeFt(caster, origin)),
     mx: (a.x + b.x) / 2,
     my: (a.y + b.y) / 2,
@@ -111,29 +123,15 @@ export function edgeMarkOf(
   };
 }
 
-/** The square under a pointer, `lift` pixels above it (a finger covers what it chooses). */
-export function squareUnder(
-  event: PointerEvent,
-  lift: number,
-  columns: number,
-  rows: number,
-): Square {
+/** The square under a pointer. */
+export function squareUnder(event: PointerEvent, columns: number, rows: number): Square {
   const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
   return squareAt(
     (event.clientX - rect.left) / Math.max(rect.width, 1),
-    (event.clientY - lift - rect.top) / Math.max(rect.height, 1),
+    (event.clientY - rect.top) / Math.max(rect.height, 1),
     columns,
     rows,
   );
-}
-
-/** Where the finger is, in percent of the map. */
-export function fingerAt(event: PointerEvent): { x: number; y: number } {
-  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-  return {
-    x: ((event.clientX - rect.left) / Math.max(rect.width, 1)) * 100,
-    y: ((event.clientY - rect.top) / Math.max(rect.height, 1)) * 100,
-  };
 }
 
 /** What a key does in the "Centrar em…" list: the active option's new place, `'choose'` or `'close'`; `null` for a key it leaves alone. */
@@ -252,4 +250,29 @@ export function templateOf(
   return ownSquare && pick?.kind === 'point'
     ? [pick.square]
     : outlineOf(pick, caster, area, columns, rows);
+}
+
+/** What the map draws of who stands where: a creature the players do not see counts for the master alone. */
+interface Standing {
+  combatants(): readonly Combatant[];
+  master(): boolean;
+  columns(): number;
+  rows(): number;
+}
+
+/** A token drawn on the map holds the square. */
+export function holdsToken(at: Square | null, on: Standing): boolean {
+  return (
+    !!at &&
+    on
+      .combatants()
+      .some(
+        (c) =>
+          c.placed &&
+          (on.master() || !c.hidden) &&
+          standingSquares(c, null, on.columns(), on.rows()).some(
+            (s) => s.col === at.col && s.row === at.row,
+          ),
+      )
+  );
 }

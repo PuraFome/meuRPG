@@ -18,8 +18,7 @@ const HEIGHT = 320;
 /** Each square is 20 px for the pointer (the picker's layer is stubbed at 20 px a square). */
 const SQ = 20;
 
-const plain = (t: string | null | undefined) =>
-  (t ?? '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
+const plain = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').trim();
 
 const caster = combatant({
   id: 'p',

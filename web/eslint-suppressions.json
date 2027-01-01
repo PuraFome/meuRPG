@@ -2021,7 +2021,7 @@
   },
   "src/app/shared/area-picker/area-map.html": {
     "@angular-eslint/template/cyclomatic-complexity": {
-      "count": 4
+      "count": 2
     }
   },
   "src/app/shared/campaign-document/document-format.ts": {
