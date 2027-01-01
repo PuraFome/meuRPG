@@ -154,7 +154,9 @@ describe('what the master reads of a Hide', () => {
       'Furtividade de Goblin 1 aplicada: 3 não notam.',
     );
     expect(appliedStealthSaid('Goblin 1', 1)).toBe('Furtividade de Goblin 1 aplicada: 1 não nota.');
-    expect(appliedStealthSaid('Goblin 1', 0)).toBe('Furtividade de Goblin 1 aplicada: todos notam.');
+    expect(appliedStealthSaid('Goblin 1', 0)).toBe(
+      'Furtividade de Goblin 1 aplicada: todos notam.',
+    );
     expect(applyLabel(0)).toBe('Aplicar: ninguém é enganado');
   });
 });

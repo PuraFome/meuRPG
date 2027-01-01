@@ -173,6 +173,15 @@ export function applyLabel(notNoticing: number): string {
   return `Aplicar Furtividade (${notNoticing} ${notNoticing === 1 ? 'não nota' : 'não notam'})`;
 }
 
+/** What the master hears once Stealth is applied: "Furtividade de Goblin 1 aplicada: 3 não notam.". */
+export function appliedStealthSaid(label: string, notNoticing: number): string {
+  const who =
+    notNoticing === 0
+      ? 'todos notam'
+      : `${notNoticing} ${notNoticing === 1 ? 'não nota' : 'não notam'}`;
+  return `Furtividade de ${label} aplicada: ${who}.`;
+}
+
 /** How many of the observers do not notice the hider: those the total beats and the master did not mark "Vê claramente". */
 export function notNoticing(rows: readonly ObserverRow[], clearly: ReadonlySet<string>): number {
   return rows.filter((r) => !r.noticed && !clearly.has(r.id)).length;
@@ -281,7 +290,7 @@ function someNames(names: readonly string[]): string {
 /**
  * Whom a creature that notices notices (the server's `beats` decides, never the numbers): the hiders whose Stealth does
  * not beat it, and, apart, those with a total over its passive Perception that it sees all the same, because the master
- * said they are in plain sight. With no such hider, it notices who does not use Stealth.
+ * is in plain sight (the master's mark or the server's own). With no such hider, it notices who does not use Stealth.
  */
 function noticedSentences(e: Encounter, s: SurpriseSuggestion): string {
   const seen = s.hiders.filter((h) => !h.beats);
@@ -294,7 +303,7 @@ function noticedSentences(e: Encounter, s: SurpriseSuggestion): string {
   }
   if (inSight.length > 0) {
     const names = inSight.map((h) => labelOf(e, h.combatantId));
-    sentences.push(`Nota ${someNames(names)}, que você disse estar à vista.`);
+    sentences.push(`Nota ${someNames(names)}, que está à vista.`);
   }
   return sentences.join(' ') || 'Nota quem não usa Furtividade.';
 }

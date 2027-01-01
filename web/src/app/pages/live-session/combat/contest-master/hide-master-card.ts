@@ -19,12 +19,13 @@ import { isPlayer } from '../../../../core/combat/combat-view';
 import { isCreature } from '../../../../core/combat/creature-names';
 import {
   REFUSAL_MAX,
+  appliedStealthSaid,
   applyLabel,
   notNoticing,
   observerRows,
 } from '../../../../core/combat/contest-master';
 import type { ContestState } from '../../../../core/combat/contest-state';
-import { hiddenWord, pronoun } from '../../../../core/combat/contest-view';
+import { pronoun } from '../../../../core/combat/contest-view';
 import { ActionKey } from '../../../../core/connect/idempotency';
 
 let nextId = 0;
@@ -188,6 +189,7 @@ export class HideMasterCard {
       refusal: refuse ? this.reason().trim() : '',
       seesClearlyIds: refuse ? [] : [...this.clearly()].sort(),
     };
+    const unaware = notNoticing(this.rows(), this.clearly());
     this.busy.set(true);
     this.error.set('');
     try {
@@ -202,7 +204,7 @@ export class HideMasterCard {
       this.said.emit(
         refuse
           ? `Esconderijo de ${this.hiderLabel()} recusado.`
-          : `${this.hiderLabel()} está ${hiddenWord(this.hiderLabel())}.`,
+          : appliedStealthSaid(this.hiderLabel(), unaware),
       );
     } catch (err) {
       this.error.set(combatErrorMessage(err, 'decidir o esconderijo'));
