@@ -181,7 +181,7 @@ func (ev *effectViewer) decorateConditions(p *playv1.Combatant, c playdb.Combata
 
 // readsCard says the viewer gets the card of an effect on c: the master, c's own player and casterReads.
 func (ev *effectViewer) readsCard(c playdb.Combatant, own playdb.CombatantState) bool {
-	return (ev.v.master || ev.v.owns(c) || ev.casterReads(own)) && ev.hasCard(own)
+	return (ev.v.readsHitPointsOf(c) || ev.casterReads(own)) && ev.hasCard(own)
 }
 
 // hasCard says an effect has a card of its own: a condition the master only marked is the
@@ -450,7 +450,7 @@ func (ev *effectViewer) concentrationTargets(c playdb.Combatant) (ids []string) 
 			continue
 		}
 		mark := st.Kind == stateMark && conv.OrZero(c.ConcentrationSpell) == huntersMark
-		if mark || isEffect(st) && st.Concentration && !usedUp(st) && ev.readsEffect(st) && (ev.v.master || ev.readsCard(on, st) || ev.labelFor(st) != "") {
+		if mark || isEffect(st) && st.Concentration && !usedUp(st) && ev.readsEffect(st) && (ev.v.readsEveryCaster() || ev.readsCard(on, st) || ev.labelFor(st) != "") {
 			ids = append(ids, st.CombatantID, ev.markedIDOf(st, c))
 		}
 	}

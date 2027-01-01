@@ -537,6 +537,13 @@ func (s *Service) carryHitPoints(ctx context.Context, q *charactersdb.Queries, c
 	return now.hitPoints > was.hitPoints, nil
 }
 
+// countsOnlyAtZero takes the death save counts off a copy of the vitals that has hit points.
+func countsOnlyAtZero(v *playv1.CharacterVitals) {
+	if v.GetHitPointsCurrent() > 0 {
+		v.DeathSuccesses, v.DeathFailures = 0, 0
+	}
+}
+
 // SetHitPointsMaxBonus puts the bonus Aid adds to a character's maximum hit
 // points at bonus (0 or more; 0 ends the spell) inside tx, and returns the vitals
 // before and after. The current hit points follow the bonus: a bonus that grew
