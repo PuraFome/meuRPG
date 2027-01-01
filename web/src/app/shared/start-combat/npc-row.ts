@@ -54,10 +54,10 @@ import { CombatantToken } from '../combatant-token/combatant-token';
       <span class="ally">
         <app-check-box
           [label]="'Aliado: ' + name()"
+          text="Aliado"
           [checked]="ally()"
           (toggle)="allyChange.emit(!ally())"
         />
-        <span aria-hidden="true">Aliado</span>
       </span>
     }
     <span class="hide">
@@ -171,10 +171,13 @@ import { CombatantToken } from '../combatant-token/combatant-token';
       display: flex;
       grid-area: ally;
       align-items: center;
-      gap: 12px;
       min-height: 44px;
-      padding-inline-start: 10px;
       font-size: var(--mr-font-15);
+
+      // Under the switch the box starts where it does; its 44px target overhangs.
+      @media (min-width: 768px) {
+        padding-inline-start: 10px;
+      }
     }
 
     .hide {

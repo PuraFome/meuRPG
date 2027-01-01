@@ -32,11 +32,11 @@
     @if (titled()) {
       <mat-icon class="order__icon" aria-hidden="true">swords</mat-icon>
     }
-    <h2 class="order__title" [class.mr-visually-hidden]="!titled()">Ordem</h2>
+    <h2 class="order__title" tabindex="-1" [class.mr-visually-hidden]="!titled()">Ordem</h2>
     @if (titled() && rows().length > crowded) {
       <span class="order__count" [attr.aria-label]="rows().length + ' combatentes'">{{ rows().length }}</span>
     }
-    <app-hidden-band [encounter]="encounter()" [ownLine]="titled()" [busy]="busy()" (ask)="band.emit($event)" />
+    <app-hidden-band [encounter]="encounter()" [ownLine]="titled()" [busy]="busy()" [line]="bandLine" (ask)="band.emit($event)" />
     <span class="order__tools">
       @if (live()) {
         <button type="button" class="order__tool" aria-label="Adicionar combatente" (click)="add.emit()">

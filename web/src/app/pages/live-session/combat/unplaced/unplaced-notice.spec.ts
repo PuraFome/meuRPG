@@ -88,6 +88,7 @@ function server(
     combatants?: ReturnType<typeof combatant>[];
     mapId?: string;
     refuse?: Readonly<Record<string, EncounterBlockedReason | 'fail'>>;
+    matches?: readonly string[];
   } = {},
 ) {
   const mapState = new MapState(async () => ({}) as never);
@@ -113,7 +114,8 @@ function server(
     enc = { ...enc, revision: enc.revision + 1, combatants };
     return enc;
   };
-  const mounted = mountCombatView({ enc, master: true, mapState, api: { place, get: () => enc } });
+  const api = { place, get: () => enc };
+  const mounted = mountCombatView({ enc, master: true, mapState, api, matches: over.matches });
   const ids = () => mounted.callsOf('place').map((c) => c.args[2]);
   return { ...mounted, ids };
 }
@@ -198,7 +200,8 @@ describe('"Colocar os N agora"', () => {
       fixture.detectChanges();
       await fixture.whenStable();
     };
-    const two = server({ combatants: [player(false), band[0]] });
+    // The laptop's layout: nothing of the master's page is in a hidden tab.
+    const two = server({ combatants: [player(false), band[0]], matches: ['(min-width: 1024px)'] });
     await focusAndPress(two.fixture, two.el, 'Tentar de novo');
     expect(flat(document.activeElement as HTMLElement)).toBe('Colocar Brisa no mapa');
     await focusAndPress(two.fixture, two.el, 'Colocar Brisa no mapa');

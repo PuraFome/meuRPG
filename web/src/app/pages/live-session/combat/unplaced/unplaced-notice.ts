@@ -4,6 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 
 import {
   type Combatant,
+  CombatantKind,
   CombatantSide,
   type Encounter,
   EncounterStatus,
@@ -11,6 +12,7 @@ import {
 import { isPlayer } from '../../../../core/combat/combat-view';
 import { listNames } from '../../../../core/combat/joint-turn';
 import { groupLabel } from '../../../../core/combat/monsters';
+import { FocusAfter } from '../focus-after';
 
 /** "Goblin 1 e 2 e Ogro": the copies of one name together. */
 export function namedByKind(list: readonly Combatant[]): string {
@@ -31,38 +33,47 @@ export function namedByKind(list: readonly Combatant[]): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatButtonModule, MatIconModule],
   template: `
-    @if (others().length > 0) {
-      <div class="mr-notice" [class]="setup() ? 'mr-notice--neutral' : 'mr-notice--warning'">
-        <mat-icon aria-hidden="true">{{ setup() ? 'pin_drop' : 'warning' }}</mat-icon>
+    @if (waiting().length > 0) {
+      <div class="mr-notice mr-notice--neutral">
+        <mat-icon aria-hidden="true">pin_drop</mat-icon>
         <div class="body">
-          @if (setup()) {
-            <p>
-              <strong>{{ waiting() }} ainda sem quadrado no mapa.</strong> Quando o combate começar,
-              o app coloca:
-            </p>
-            <ul>
-              @if (around().length > 0) {
-                <li>
-                  <strong>{{ named(around()) }}</strong>
+          <p>
+            <strong>{{ waitingText() }} ainda sem quadrado no mapa.</strong> Quando o combate começar,
+            o app coloca:
+          </p>
+          <ul>
+            @if (around().length > 0) {
+              <li>
+                <strong>{{ named(around()) }}</strong>
+                @if (onPoint() !== undefined) {
                   {{ onPoint() ? 'em volta do ponto do encontro' : 'perto do meio do mapa' }}
-                </li>
-              }
-              @if (beside().length > 0) {
-                <li>
-                  <strong>{{ named(beside()) }}</strong>, {{ beside().length > 1 ? 'aliados' : 'aliado' }},
-                  perto do grupo
-                </li>
-              }
-            </ul>
-            <p>Para escolher outro lugar, coloque agora e arraste no mapa.</p>
-          } @else {
-            <p>
-              <strong>{{ named(others()) }} {{ others().length > 1 ? 'ficaram' : 'ficou' }} fora do mapa:</strong>
-              não há quadrado livre.
-            </p>
-          }
-          <button matButton="outlined" type="button" [disabled]="busy()" (click)="place.emit(ids(others()))">
-            {{ setup() ? placeAll() : 'Tentar de novo' }}
+                }
+              </li>
+            }
+            @if (beside().length > 0) {
+              <li>
+                <strong>{{ named(beside()) }}</strong>, {{ beside().length > 1 ? 'aliados' : 'aliado' }},
+                perto do grupo
+              </li>
+            }
+          </ul>
+          <p>Para escolher outro lugar, coloque agora e arraste no mapa.</p>
+          <button matButton="outlined" type="button" [disabled]="busy()" (click)="press(ids(waiting()))">
+            {{ placeAll() }}
+          </button>
+        </div>
+      </div>
+    }
+    @if (out().length > 0) {
+      <div class="mr-notice mr-notice--warning">
+        <mat-icon aria-hidden="true">warning</mat-icon>
+        <div class="body">
+          <p>
+            <strong>{{ named(out()) }} {{ out().length > 1 ? 'ficaram' : 'ficou' }} fora do mapa:</strong>
+            não há quadrado livre.
+          </p>
+          <button matButton="outlined" type="button" [disabled]="busy()" (click)="press(ids(out()))">
+            Tentar de novo
           </button>
         </div>
       </div>
@@ -75,7 +86,7 @@ export function namedByKind(list: readonly Combatant[]): string {
             <strong>{{ c.label }} está sem quadrado no mapa.</strong> Um personagem de jogador só
             entra no mapa quando você coloca.
           </p>
-          <button matButton="outlined" type="button" [disabled]="busy()" (click)="place.emit([c.id])">
+          <button matButton="outlined" type="button" [disabled]="busy()" (click)="press([c.id])">
             Colocar {{ c.label }} {{ group() ? 'perto do grupo' : 'no mapa' }}
           </button>
           <p>Depois, arraste até o quadrado certo.</p>
@@ -110,36 +121,64 @@ export function namedByKind(list: readonly Combatant[]): string {
 export class UnplacedNotice {
   readonly encounter = input.required<Encounter>();
   readonly unplaced = input.required<readonly Combatant[]>();
-  /** The fight's battle point is on the map the page holds. */
-  readonly onPoint = input(false);
+  /** The fight's battle point is on the map the page holds; `undefined` when the page does not know. */
+  readonly onPoint = input<boolean | undefined>(false);
+  /** Whom the last "Colocar" found no free square for. */
+  readonly refused = input<ReadonlySet<string>>(new Set());
   readonly busy = input(false);
-  /** The combatants to place, in the fight's order. */
+  /** The combatants to place, in the order to place them. */
   readonly place = output<readonly string[]>();
 
   protected readonly setup = computed(() => this.encounter().status === EncounterStatus.SETUP);
   protected readonly players = computed(() => this.unplaced().filter(isPlayer));
-  protected readonly others = computed(() => this.unplaced().filter((c) => !isPlayer(c)));
+  /** The NPCs: the server places no one else by itself, and a player's creature waits for the master. */
+  private readonly npcs = computed(() =>
+    this.unplaced().filter((c) => c.kind === CombatantKind.NPC),
+  );
+  /** Left out for lack of room: every NPC once the fight runs, before it those a "Colocar" could not place. */
+  protected readonly out = computed(() =>
+    this.npcs().filter((c) => !this.setup() || this.refused().has(c.id)),
+  );
+  /** Before the fight, those the app places when it begins. */
+  protected readonly waiting = computed(() => this.npcs().filter((c) => !this.out().includes(c)));
   /** A player's character has a square, so an ally goes beside it. */
   protected readonly group = computed(() =>
     this.encounter().combatants.some((c) => isPlayer(c) && c.placed),
   );
   protected readonly beside = computed(() =>
-    this.group() ? this.others().filter((c) => c.side === CombatantSide.PARTY) : [],
+    this.group() ? this.waiting().filter((c) => c.side === CombatantSide.PARTY) : [],
   );
   protected readonly around = computed(() =>
-    this.others().filter((c) => !this.beside().includes(c)),
+    this.waiting().filter((c) => !this.beside().includes(c)),
   );
   protected readonly named = namedByKind;
-  protected readonly waiting = computed(() => {
-    const list = this.others();
+  protected readonly waitingText = computed(() => {
+    const list = this.waiting();
     return list.length > 1 ? `${list.length}` : list[0].label;
   });
   protected readonly placeAll = computed(() => {
-    const list = this.others();
+    const list = this.waiting();
     return `Colocar ${list.length > 1 ? `os ${list.length}` : list[0].label} agora`;
   });
+  private readonly focus = new FocusAfter(
+    () =>
+      this.unplaced()
+        .map((c) => c.id)
+        .join(),
+    () => this.busy(),
+    (host) =>
+      host.querySelector<HTMLElement>('button') ??
+      document.querySelector<HTMLElement>('app-order-list h2, app-initiative-setup h2'),
+  );
 
+  protected press(ids: readonly string[]): void {
+    this.focus.arm();
+    this.place.emit(ids);
+  }
+
+  /** Who is not of the party first, as the server does when the combat begins; each side in the order's own order. */
   protected ids(list: readonly Combatant[]): string[] {
-    return list.map((c) => c.id);
+    const ally = (c: Combatant) => Number(c.side === CombatantSide.PARTY);
+    return [...list].sort((a, b) => ally(a) - ally(b)).map((c) => c.id);
   }
 }

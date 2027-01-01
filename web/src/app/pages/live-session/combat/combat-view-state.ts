@@ -202,17 +202,17 @@ export abstract class CombatViewStateDirective {
       : null;
   });
   protected readonly mapName = computed(() => this.mapState().map()?.name ?? '');
-  /** The fight's battle point is on the map the page holds (only the open map's points are read). */
+  /** The fight's battle point is on the map the page holds (only the open map's points are read); `undefined` while the page
+   * holds another map or none, and so does not know. */
   protected readonly onBattlePoint = computed(() => {
     const e = this.encounter();
     const map = this.mapState().map();
-    return (
-      !!e &&
-      map?.id === e.mapId &&
-      this.mapState()
-        .points()
-        .some((p) => p.id === e.mapPointId)
-    );
+    if (!e || map?.id !== e.mapId) {
+      return undefined;
+    }
+    return this.mapState()
+      .points()
+      .some((p) => p.id === e.mapPointId);
   });
   /** The combat is played without a map (RN-25): a list instead of a map, movement by number, the master's offers (E10-04). */
   protected readonly theatre = computed(() => isTheatre(this.encounter()));

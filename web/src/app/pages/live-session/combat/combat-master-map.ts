@@ -13,6 +13,7 @@ export type CombatMasterMapReads = Pick<
   | 'layers'
   | 'mapName'
   | 'moves'
+  | 'noRoom'
   | 'onBattlePoint'
   | 'offerMarks'
   | 'offers'

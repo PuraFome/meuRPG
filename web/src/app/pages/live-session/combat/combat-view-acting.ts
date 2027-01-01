@@ -7,6 +7,7 @@ import type { MineTab } from '../../../core/combat/mine';
 import { moveLine } from '../../../core/combat/move-line';
 import { economyShapes } from '../../../shared/economy-shapes/economy-shapes';
 import { CombatViewDerivedDirective } from './combat-view-derived';
+import { Placing } from './unplaced/placing';
 
 /**
  * What the master's "Turno" reads to act for a player character (C8-01, C8-02): the card with "Agir por …" while he does not, the
@@ -15,6 +16,10 @@ import { CombatViewDerivedDirective } from './combat-view-derived';
  */
 @Directive()
 export abstract class CombatViewActingDirective extends CombatViewDerivedDirective {
+  protected readonly placing = new Placing((id, words) =>
+    this.calls.run((e) => this.api.moves.place(this.campaignId(), e.id, id), words),
+  );
+
   /** The attacks left in the routine of the one creature of a tab, for the end of its turn. */
   protected creatureAttacksLeft(tab: MineTab): number {
     const options = this.creatureOptions.data().get(tab.members[0].id);

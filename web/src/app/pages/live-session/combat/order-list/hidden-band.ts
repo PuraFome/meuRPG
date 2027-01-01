@@ -18,12 +18,27 @@ import {
   type Encounter,
   EncounterStatus,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { holdSecondTap } from '../attack-sheet/hold-second-tap';
+import { FocusAfter } from '../focus-after';
 import { namedByKind } from '../unplaced/unplaced-notice';
 
 /** A creature, or a band in one change, to show or to hide again. */
 export interface Reveal {
   readonly id: string | readonly string[];
   readonly hidden: boolean;
+}
+
+/** What the last "Revelar" asked for, and who stays hidden once it is done. */
+interface Asked {
+  readonly ids: readonly string[];
+  readonly turn: string;
+  readonly left: string;
+  seen: boolean;
+}
+
+/** The line that follows "Revelar", held by the order so that folding it keeps the line. */
+export class BandLine {
+  readonly asked = signal<Asked | null>(null);
 }
 
 /**
@@ -34,11 +49,11 @@ export interface Reveal {
   selector: 'app-hidden-band',
   changeDetection: ChangeDetectionStrategy.OnPush,
   // On the phone the band stands in the head; with a title, on a line of its own under it.
-  host: { '[class.own]': 'ownLine()' },
+  host: { '[class.own]': 'ownLine()', '[class.idle]': 'idle()' },
   imports: [MatButtonModule, MatDividerModule, MatIconModule, MatMenuModule],
   template: `
     @if (hidden().length >= 2) {
-      <div class="mo-band">
+      <div class="mo-band" tabindex="-1">
         <mat-icon aria-hidden="true">visibility_off</mat-icon>
         <b>{{ hidden().length }} escondidos</b>
         @if (kinds().length === 1) {
@@ -77,14 +92,14 @@ export interface Reveal {
     }
     <div role="status">
       @if (shown(); as s) {
-        <p class="mo-shown">
+        <p class="mo-shown" tabindex="-1">
           <mat-icon aria-hidden="true">visibility</mat-icon><b>{{ s.label }} à vista</b>
           <button
             matButton
             type="button"
             [disabled]="busy()"
             [attr.aria-label]="'Esconder de novo ' + s.label"
-            (click)="ask.emit({ id: s.ids, hidden: true })"
+            (click)="hide(s.ids)"
           >
             Esconder
           </button>
@@ -101,6 +116,11 @@ export interface Reveal {
     :host(.own) {
       order: 1;
       flex-basis: 100%;
+    }
+
+    // With nothing to say it takes no line and no gap; the live region stays in the page.
+    :host(.idle) {
+      position: absolute;
     }
 
     .mo-band,
@@ -153,29 +173,38 @@ export class HiddenBand {
       .sort()
       .join(),
   );
-  /** What the last "Revelar" asked for, and who stays hidden once it is done. */
-  private readonly asked = signal<{
-    readonly ids: readonly string[];
-    readonly label: string;
-    readonly turn: string;
-    readonly left: string;
-    seen: boolean;
-  } | null>(null);
+  readonly line = input(new BandLine());
   protected readonly shown = computed(() => {
-    const a = this.asked();
-    return a && a.turn === this.turn() && a.left === this.who() ? a : null;
+    const a = this.line().asked();
+    if (!a || a.turn !== this.turn() || a.left !== this.who()) {
+      return null;
+    }
+    // Who has left the fight since is neither named nor sent.
+    const members = this.encounter().combatants.filter((c) => a.ids.includes(c.id));
+    return members.length ? { ids: members.map((c) => c.id), label: namedByKind(members) } : null;
   });
+  protected readonly idle = computed(() => this.hidden().length < 2 && !this.shown());
+  private readonly focus = new FocusAfter(
+    () => this.who(),
+    () => this.busy(),
+    (host) =>
+      host.querySelector<HTMLElement>('.mo-shown') ??
+      host.querySelector<HTMLElement>('.mo-band') ??
+      host.closest('.order')?.querySelector<HTMLElement>('h2'),
+  );
 
   constructor() {
+    // "Esconder" stands where "Revelar" stood: the second tap of one gesture presses neither.
+    holdSecondTap(() => `${!!this.shown()}|${this.hidden().length}`);
     // Once the line was said and the turn or who is hidden moved on, it does not come back.
     effect(() => {
       const now = this.shown();
       untracked(() => {
-        const a = this.asked();
-        if (now) {
-          now.seen = true;
+        const a = this.line().asked();
+        if (now && a) {
+          a.seen = true;
         } else if (a?.seen) {
-          this.asked.set(null);
+          this.line().asked.set(null);
         }
       });
     });
@@ -186,13 +215,13 @@ export class HiddenBand {
     const left = this.hidden()
       .map((c) => c.id)
       .filter((id) => !ids.includes(id));
-    this.asked.set({
-      ids,
-      label: namedByKind(members),
-      turn: this.turn(),
-      left: left.sort().join(),
-      seen: false,
-    });
+    this.focus.arm();
+    this.line().asked.set({ ids, turn: this.turn(), left: left.sort().join(), seen: false });
     this.ask.emit({ id: ids, hidden: false });
+  }
+
+  protected hide(ids: readonly string[]): void {
+    this.focus.arm();
+    this.ask.emit({ id: ids, hidden: true });
   }
 }

@@ -30,6 +30,7 @@
               [encounter]="e"
               [unplaced]="r.unplaced()"
               [onPoint]="r.onBattlePoint()"
+              [refused]="r.noRoom()"
               [busy]="r.busy()"
               (place)="r.place($event)"
             />

@@ -70,7 +70,7 @@ import {
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
 import type { CombatantInfo } from '../combat-info';
 import { CombatantTags } from '../combatant-tags/combatant-tags';
-import { HiddenBand, type Reveal } from './hidden-band';
+import { BandLine, HiddenBand, type Reveal } from './hidden-band';
 import { FormTag } from '../combatant-tags/form-tag';
 import { EndAidQuestion } from './end-aid-question';
 import { LoseQuestion } from './lose-question';
@@ -231,6 +231,7 @@ export class OrderList {
   /** The combatant whose cover mark is open. */
   protected readonly marking = signal<string | null>(null);
   protected readonly focus = new InitiativeFocus(() => this.encounter());
+  protected readonly bandLine = new BandLine();
   protected readonly Party = CombatantSide.PARTY;
   protected readonly Enemy = CombatantSide.ENEMY;
   private readonly back = viewChild('back', { read: ElementRef<HTMLButtonElement> });

@@ -46,6 +46,7 @@ export type CombatMasterPageReads = Pick<
   | 'legendaryLeft'
   | 'mapName'
   | 'moves'
+  | 'noRoom'
   | 'onBattlePoint'
   | 'nextTurn'
   | 'actingSettling'
