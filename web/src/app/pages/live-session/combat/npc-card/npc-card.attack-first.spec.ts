@@ -312,6 +312,81 @@ describe('NpcCard: one announcement for a damage that is done with', () => {
   });
 });
 
+describe('NpcCard: the card of a damage for several', () => {
+  const lira = combatant({ id: 't2', label: 'Lira', hitPointsCurrent: 9, hitPointsMax: 9 });
+  const both = encounter({ combatants: [goblin, toren, lira] });
+  const of = (id: string, targetId: string) => ({
+    ...pending,
+    id,
+    targetId,
+    attackKey: 'spell:cone',
+    actionNamePt: 'Cone de Frio',
+    castId: 'cone',
+    damageTypeKey: 'cold',
+    steps: [],
+  });
+  const waiting = [of('p1', 't1'), of('p2', 't2')];
+  const answer = (id: string) => ({
+    pending: {
+      ...of(id, 't1'),
+      status: PendingDamageStatus.APPLIED,
+    },
+    encounter: both,
+  });
+
+  async function several(applyDamage: unknown) {
+    const { fixture, el } = await render(AttackOutcome.HIT, RollMode.NORMAL, { applyDamage });
+    fixture.componentRef.setInput('encounter', both);
+    fixture.componentRef.setInput('options', options(waiting));
+    await settle(fixture);
+    return { fixture, el };
+  }
+
+  it('ends with its own line in sight, read once and with the focus, over the form that came back', async () => {
+    const { fixture, el } = await several(vi.fn(async (_c, _e, id: string) => answer(id)));
+    expect(el.querySelectorAll('app-pending-damages .dmg')).toHaveLength(1);
+    expect(el.querySelector('.aim')).toBeNull();
+    await applyIt(fixture, 'Aplicar nos 2');
+    fixture.componentRef.setInput('options', options([]));
+    await settle(fixture, 2);
+    const closing = el.querySelector<HTMLElement>('.settled')!;
+    expect(text(closing)).toContain('Dano aplicado em Toren e Lira.');
+    expect(closing.closest('.mr-visually-hidden')).toBeNull();
+    expect(document.activeElement).toBe(closing);
+    expect(saidDone(el)).toHaveLength(0);
+    expect(el.querySelector('.aim')).not.toBeNull();
+  });
+
+  it('gives a single damage its one line in the card, with the focus on the form and no second note', async () => {
+    const { fixture, el } = await render(AttackOutcome.HIT);
+    await rollIt(fixture, [pending]);
+    await applyIt(fixture);
+    fixture.componentRef.setInput('options', options([]));
+    await settle(fixture, 2);
+    expect(el.querySelector('.settled')).toBeNull();
+    expect(saidDone(el)).toHaveLength(1);
+    expect(document.activeElement).toBe(el.querySelector('app-attack-choice input:checked'));
+  });
+
+  it('keeps its line after a single damage was settled before it on the same turn', async () => {
+    const { fixture, el } = await render(AttackOutcome.HIT, RollMode.NORMAL, {
+      applyDamage: vi.fn(async (_c, _e, id: string) => answer(id)),
+    });
+    await rollIt(fixture, [pending]);
+    await applyIt(fixture);
+    fixture.componentRef.setInput('encounter', both);
+    fixture.componentRef.setInput('options', options([]));
+    await settle(fixture);
+    fixture.componentRef.setInput('options', options([of('p3', 't1'), of('p2', 't2')]));
+    await settle(fixture);
+    await applyIt(fixture, 'Aplicar nos 2');
+    fixture.componentRef.setInput('options', options([]));
+    await settle(fixture, 2);
+    expect(text(el.querySelector('.settled'))).toContain('Dano aplicado em Toren e Lira.');
+    expect(el.querySelector('app-npc-result .last')).toBeNull();
+  });
+});
+
 describe('NpcCard: the master sees what his own press gave', () => {
   const heads = (scroll: { mock: { contexts: unknown[] } }) =>
     scroll.mock.contexts.map((c) => (c as Element).className);

@@ -69,14 +69,14 @@ function lineOf(
     <app-npc-result
       [result]="gone() ? null : result()"
       [line]="line()"
-      [waiting]="waiting()"
+      [waiting]="waiting() || several()"
       [beside]="last()?.beside ?? ''"
     >
       <app-pending-damages
         [flat]="!!result() && !line()"
-        [quiet]="!drawn().length"
+        [quiet]="!drawn().length && !several()"
         [headed]="!result()"
-        (outcome)="done.set($event)"
+        (outcome)="done.set($event); several.set(!$event)"
         (awaitsSum)="awaitSum($event)"
         (settledNote)="settledNote.emit()"
         [pendings]="drawn()"
@@ -123,6 +123,11 @@ export class NpcOutcome {
   protected readonly done = linkedSignal<unknown, DamageOutcome | null>({
     source: () => [this.subjectId(), this.last(), this.undone.count()],
     computation: () => null,
+  });
+  /** A card of several was what ended last: it says its own closing line, under the form. */
+  protected readonly several = linkedSignal<unknown, boolean>({
+    source: () => [this.subjectId(), this.last(), this.undone.count()],
+    computation: () => false,
   });
   /** The damages to draw. The one just done with goes at once: the options that still list it are from before. */
   protected readonly drawn = computed(() => {

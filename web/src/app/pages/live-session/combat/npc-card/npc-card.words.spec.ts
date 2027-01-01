@@ -43,7 +43,7 @@ describe('NpcCard: the words of the card', () => {
       subject?: Record<string, unknown>;
       options?: unknown;
       theatre?: boolean;
-      stopped?: boolean;
+      stopped?: boolean | number | { targetId: string; total: number; ac: number };
       roll?: Record<string, unknown>;
       people?: ReturnType<typeof combatant>[];
     } = {},
@@ -60,7 +60,8 @@ describe('NpcCard: the words of the card', () => {
       },
       // A hit owes its damage, which keeps the whole result on the card; a miss owes nothing.
       pending:
-        opts.stopped || opts.roll?.['outcome'] === AttackOutcome.MISS
+        (opts.stopped && typeof opts.stopped !== 'object') ||
+        opts.roll?.['outcome'] === AttackOutcome.MISS
           ? undefined
           : { id: 'p1', attackerId: 'npc', targetId: 'toren' },
       encounter: encounter({ combatants: [] }),
@@ -105,6 +106,15 @@ describe('NpcCard: the words of the card', () => {
     expect(el.querySelector('.res__formula')?.textContent).toBe('1d20 (13) + 4 = 17');
   });
 
+  it('says the class the log has for the same roll: the one a Shield that stopped nothing raised', async () => {
+    const line = { targetId: 'toren', total: 17, ac: 16 };
+    const el = await rolled(open({ roll: { targetArmorClass: 11 }, stopped: line }));
+    expect(el.querySelector('.res__against')?.textContent).toBe('contra CA 16 do Toren');
+    const other = { ...line, total: 9 };
+    const older = await rolled(open({ roll: { targetArmorClass: 11 }, stopped: other }));
+    expect(older.querySelector('.res__against')?.textContent).toBe('contra CA 11 do Toren');
+  });
+
   it('says "da" for a feminine target', async () => {
     const el = await rolled(
       open({
@@ -140,6 +150,26 @@ describe('NpcCard: the words of the card', () => {
     const el = await rolled(f);
     // The shield's class is not the one the roll was compared with: none is said.
     expect(line(el)).toBe('17, errou: o Escudo Arcano segurou.');
+  });
+
+  it('reads in the line the class the log has for the roll, whether the shield stopped it or not', async () => {
+    const at = (total: number) => ({ ...d20, total });
+    const through = { targetId: 'toren', total: 24, ac: 20 };
+    const hit = { targetArmorClass: 15, d20: at(24) };
+    const held = await rolled(open({ stopped: through, roll: hit }));
+    expect(held.querySelector('.pill')?.textContent).toContain('Acertou');
+    expect(held.querySelector('.res__against')?.textContent).toBe('contra CA 20 do Toren');
+    const stopped = await rolled(
+      open({ stopped: 20, roll: { targetArmorClass: 15, d20: at(18) } }),
+    );
+    expect(line(stopped)).toBe('18, errou: o Escudo Arcano segurou (CA 20).');
+    const missed = await rolled(
+      open({
+        stopped: { targetId: 'toren', total: 14, ac: 20 },
+        roll: { targetArmorClass: 15, d20: at(14), outcome: AttackOutcome.MISS },
+      }),
+    );
+    expect(line(missed)).toBe('14, errou contra CA 20.');
   });
 
   it('reads a physical d20 and a roll with no dice as they are', async () => {

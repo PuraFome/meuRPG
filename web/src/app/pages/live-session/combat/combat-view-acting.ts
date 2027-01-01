@@ -1,4 +1,4 @@
-import { computed, Directive } from '@angular/core';
+import { computed, Directive, inject } from '@angular/core';
 
 import { attacksLeftWords, stillToMakeWords } from '../../../core/combat/combat-options';
 import { isDead, isDown, isPlayer, soloTitle } from '../../../core/combat/combat-view';
@@ -8,6 +8,7 @@ import { moveLine } from '../../../core/combat/move-line';
 import { economyShapes } from '../../../shared/economy-shapes/economy-shapes';
 import { CombatViewDerivedDirective } from './combat-view-derived';
 import { Placing } from './unplaced/placing';
+import { MasterHides } from './contest-master/master-hides';
 
 /**
  * What the master's "Turno" reads to act for a player character (C8-01, C8-02): the card with "Agir por …" while he does not, the
@@ -25,6 +26,15 @@ export abstract class CombatViewActingDirective extends CombatViewDerivedDirecti
     const options = this.creatureOptions.data().get(tab.members[0].id);
     return options?.options?.economy?.attacksLeft ?? 0;
   }
+
+  private readonly masterFacts = inject(MasterHides);
+  /** The surprised creatures this screen may know of: a player's own (their options), all of them for the master. */
+  protected readonly surprisedCreatures = computed<readonly string[]>(() => [
+    ...[...this.creatureOptions.data()]
+      .filter(([, o]) => o.contestState?.surprised)
+      .map(([id]) => id),
+    ...(this.masterFacts.current()?.surprised() ?? []),
+  ]);
 
   /** The beams and strikes still to make, said by both end buttons; from the same options as `attacksLeft`. */
   protected readonly stillToMake = computed(() =>

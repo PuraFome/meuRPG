@@ -53,6 +53,7 @@ export type CombatMasterPageReads = Pick<
   | 'actingStillToMake'
   | 'offers'
   | 'otherOwed'
+  | 'endLoss'
   | 'owed'
   | 'place'
   | 'refreshed'

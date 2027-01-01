@@ -8,6 +8,7 @@ import {
   type PendingDamage,
   type TargetInReach,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import type { LoggedStop } from '../../../../core/combat/combat-derived';
 import { isDead } from '../../../../core/combat/combat-view';
 import {
   type Attack,
@@ -15,6 +16,7 @@ import {
   DisabledReasonCode,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { isHit, outcomeWord } from '../../../../core/combat/attack-flow';
+import { classRaised } from '../../../../core/combat/raised-class';
 import { attackName, reasonText } from '../../../../core/combat/combat-options';
 import { rollFormula } from '../../../../core/combat/combat-dice';
 import { article } from '../../../../core/combat/combat-log';
@@ -40,6 +42,7 @@ import type { RollField } from '../../../../shared/multi-roll/multi-roll';
 import { nowBesideText } from '../../../../core/combat/beside';
 import type { AttackResult } from '../../../../core/combat/combat-client-types';
 import { combatantArmorClass } from '../../../../core/combat/combat-effects';
+import { SURPRISED_WHY } from '../../../../core/combat/surprise';
 
 /** The d20 the master types when the roll has advantage or disadvantage: one field for each die. */
 export const D20_FIELDS: readonly RollField[] = [
@@ -103,6 +106,9 @@ export function rollWhyOf(
     return onlyHealing(pendings)
       ? 'Role a cura anterior antes de rolar outro ataque.'
       : 'Role ou aplique o dano do ataque anterior antes de rolar outro.';
+  }
+  if (options?.contestState?.surprised) {
+    return SURPRISED_WHY;
   }
   const off = (options?.options?.attacks ?? []).find(
     (a) =>
@@ -172,13 +178,25 @@ function resultWord(roll: AttackRoll, stopped: boolean, shield: string): string 
   return stopped ? `Errou: o ${shield} segurou` : outcomeWord(roll.outcome);
 }
 
-/** The armor class the roll was compared with ("contra CA 18 do Toren"), or `''` when the server sent none. */
-function againstText(roll: AttackRoll, target: Combatant | undefined): string {
-  if (roll.targetArmorClass === undefined) {
+/** The armor class the roll was compared with last, when it can be said: a miss a reaction stopped says it only when it
+ * is the one the reaction raised. */
+function comparedWith(roll: AttackRoll, stopped: boolean | number): number | undefined {
+  const ac = typeof stopped === 'number' ? stopped : roll.targetArmorClass;
+  return stopped === false || classRaised(ac, roll.d20?.total) ? ac : undefined;
+}
+
+/** "contra CA 18 do Toren", or `''` when there is no class to say. */
+function againstText(
+  roll: AttackRoll,
+  target: Combatant | undefined,
+  stopped: boolean | number,
+): string {
+  const ac = comparedWith(roll, stopped);
+  if (ac === undefined) {
     return '';
   }
   const label = target?.label ?? '';
-  return `contra CA ${roll.targetArmorClass} ${article(label) === 'a' ? 'da' : 'do'} ${label}`;
+  return `contra CA ${ac} ${article(label) === 'a' ? 'da' : 'do'} ${label}`;
 }
 
 /** What the duplicates' d20 of the roll says, or `null` for an ordinary attack. */
@@ -226,13 +244,26 @@ function dieOf({ d20 }: AttackRoll) {
 
 type Verdict = ReturnType<typeof verdictOf>;
 
-/** The roll in the card's line: "19, acertou." or, for a miss, the armor class it did not reach: "9, errou contra CA 14.". */
-function saidOf(roll: AttackRoll, { word, tone }: Verdict, noClass: boolean): string {
-  const against =
-    tone === 'hit' || noClass || roll.targetArmorClass === undefined
-      ? ''
-      : ` contra CA ${roll.targetArmorClass}`;
+/** The roll in the card's line: "19, acertou.", "9, errou contra CA 14." or, stopped by a reaction that raised the class,
+ * "18, errou: o Escudo Arcano segurou (CA 20).". */
+function saidOf(
+  roll: AttackRoll,
+  { word, tone }: Verdict,
+  stopped: boolean | number,
+  struck = false,
+): string {
+  const ac = tone === 'hit' || struck ? undefined : comparedWith(roll, stopped);
+  const against = ac === undefined ? '' : stopped === false ? ` contra CA ${ac}` : ` (CA ${ac})`;
   return `${roll.d20?.total ?? 0}, ${word.charAt(0).toLowerCase()}${word.slice(1)}${against}.`;
+}
+
+/** The roll with the class the log has for it (the one it was compared with last), and what stopped it. */
+function asLogged(sent: AttackRoll, logged: LoggedStop) {
+  if (typeof logged !== 'object') {
+    return { roll: sent, stopped: logged };
+  }
+  const same = logged.targetId === sent.targetId && logged.total === sent.d20?.total;
+  return { roll: same ? { ...sent, targetArmorClass: logged.ac } : sent, stopped: false as const };
 }
 
 /** The result box of the last roll. Escudo can turn a hit into a miss after the roll (the master's answer, or the
@@ -240,29 +271,29 @@ function saidOf(roll: AttackRoll, { word, tone }: Verdict, noClass: boolean): st
 export function resultOf(
   last: LastRoll | null,
   e: Encounter,
-  stopped: boolean,
+  logged: LoggedStop,
   shield: string,
   attacks: readonly Attack[] = [],
 ) {
   if (!last) {
     return null;
   }
-  const roll = last.roll;
+  const { roll, stopped } = asLogged(last.roll, logged);
   const attack = attacks.find((a) => a.key === roll.attackKey);
   const target = e.combatants.find((c) => c.id === roll.targetId);
   const duplicate = duplicateOf(roll);
-  const verdict = verdictOf(roll, stopped, shield, !!duplicate?.destroyed);
+  const verdict = verdictOf(roll, !!stopped, shield, !!duplicate?.destroyed);
   return {
     duplicate,
     ...verdict,
-    said: saidOf(roll, verdict, stopped || !!duplicate?.struck),
+    said: saidOf(roll, verdict, stopped, duplicate?.struck),
     held: roll.heldForReaction,
-    hit: landed(roll, stopped),
+    hit: landed(roll, !!stopped),
     // The head of the block (C7-02): "Cimitarra em Brisa".
     head: attack && target ? `${attackName(attack)} em ${target.label}` : '',
     ...dieOf(roll),
     // A duplicate's armor class is nobody's to read.
-    against: duplicate?.struck ? '' : againstText(roll, target),
+    against: duplicate?.struck ? '' : againstText(roll, target, stopped),
   };
 }
 

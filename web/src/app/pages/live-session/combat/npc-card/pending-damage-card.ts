@@ -1,5 +1,6 @@
 import { rolledDice } from '../../../../core/combat/damage-parts';
 import { partsFlat, splitFields, typedBonusLine } from '../../../../core/combat/typed-fields';
+import { damageWords } from '../../../../core/combat/damage-cards';
 import { amountIgnoring } from '../../../../core/combat/amount-ignoring';
 import { weaponAlone } from '../../../../core/combat/second-creature';
 import {
@@ -95,11 +96,27 @@ export function hitPointsText(target: Combatant | undefined): string {
     : `${target.label}: ${target.hitPointsCurrent ?? 0} de ${target.hitPointsMax} PV`;
 }
 
-/** "Dano de 13 aplicado.", or the master's own number beside what the die gave. */
-export function appliedText(done: number, rolled: number, typed?: number): string {
+/** "Dano de 13 aplicado.", "Cura de 8 aplicada.", or the master's own number beside what the die gave. */
+export function appliedText(
+  healing: boolean,
+  done: number,
+  rolled: number,
+  typed?: number,
+): string {
+  const words = damageWords(healing);
+  const plural = healing || done === 1 ? words.applied : 'aplicados';
   return typed === undefined || typed === rolled
-    ? `Dano de ${done} aplicado.`
-    : `${done} de dano ${done === 1 ? 'aplicado' : 'aplicados'} (o dado deu ${rolled}).`;
+    ? `${words.title} de ${done} ${words.applied}.`
+    : `${done} de ${words.noun} ${plural} (o dado deu ${rolled}).`;
+}
+
+/** The target's hit points before and after a healing: up to the maximum, the beast's in Wild Shape. */
+function healedLine(target: HitPointsTarget, total: number): string {
+  const beast = target.wildShapeBeastKey !== '' && target.wildShapeHitPointsCurrent !== undefined;
+  const label = beast ? target.wildShapeBeastNamePt || 'Forma animal' : target.label;
+  const now = (beast ? target.wildShapeHitPointsCurrent : target.hitPointsCurrent) ?? 0;
+  const max = beast ? target.wildShapeHitPointsMax : target.hitPointsMax;
+  return max === undefined ? '' : hitPointsLine(label, now, max, Math.min(max, now + total));
 }
 
 /** The target's hit points before and after the damage. A druid in Wild Shape loses the temporary points first, then
@@ -137,6 +154,11 @@ function heldText(p: PendingDamage, e: Encounter, target: Combatant | undefined)
   return `Espere a reação ${article(target?.label ?? '') === 'a' ? 'da' : 'do'} ${target?.label ?? 'alvo'}.`;
 }
 
+/** The word after the number of a roll: its damage type, or "cura" for a healing, which has none. */
+function typeOrCure(p: PendingDamage): string {
+  return p.damageTypePt || (p.healing ? 'cura' : '');
+}
+
 /** What the roll form of a damage shows: its dice, the sum a typed roll may be and the critical's line (RN-24). With the
  * dice a feature adds to a critical hit, the dice and the sum count them, as the server does. */
 function rollForm(p: PendingDamage) {
@@ -153,7 +175,7 @@ function rollForm(p: PendingDamage) {
     label: extra ? brutalLabel(p, goal) : rollLabel(name, own.count, goal),
     rollWord: p.healing ? 'Rolar cura' : 'Rolar dano',
     totalNote: p.healing ? 'Cura total' : 'Dano total',
-    line: p.roll ? damageFormula(p.roll, p.damageTypePt, extraDiceOf(p), p.criticalMax) : '',
+    line: p.roll ? damageFormula(p.roll, typeOrCure(p), extraDiceOf(p), p.criticalMax) : '',
     crit: p.critical ? ((extra ? criticalSentence(p, p.damageTypePt) : hint) ?? '') : '',
     typedHint: extra
       ? brutalTypedHint(p)
@@ -380,7 +402,7 @@ export function pendingCard(
     ...names(p, attacker, target),
     targetDown: atZero(target),
     ...rollForm(p),
-    effect: rolled && target ? effectLine(target, total) : '',
+    effect: rolled && target ? (p.healing ? healedLine : effectLine)(target, total) : '',
   };
 }
 
