@@ -68,6 +68,7 @@ describe('CastSheet: Metamagic (PM-07c 11)', () => {
       options?: CastSheetData['metamagic'];
       /** A target between the range and the doubled range (120 ft, Hold Person at 60 ft) and one beyond both (130 ft). */
       holdPerson?: boolean;
+      targets?: ReturnType<typeof reach>[];
     } = {},
   ) {
     TestBed.resetTestingModule();
@@ -98,7 +99,7 @@ describe('CastSheet: Metamagic (PM-07c 11)', () => {
                 tooFarDistant: true,
               }),
             ]
-          : [reach('g1', 'Goblin 1', 20), reach('g2', 'Goblin 2', 25)],
+          : (over.targets ?? [reach('g1', 'Goblin 1', 20), reach('g2', 'Goblin 2', 25)]),
       }),
       shieldFree: null,
       shieldName: '',
@@ -190,6 +191,23 @@ describe('CastSheet: Metamagic (PM-07c 11)', () => {
     expect(boxes[0].disabled).toBe(false);
     expect(boxes[1].disabled).toBe(true);
     expect(el.textContent).not.toContain('Magia Potencializada');
+  });
+
+  it('names who is down with the word among the creatures Careful Spell protects', async () => {
+    const down = create(TargetInReachSchema, {
+      combatantId: 'b',
+      label: 'Brisa',
+      distanceFt: 20,
+      state: CombatantState.DOWN,
+    });
+    const { settle, check, meta } = open({
+      targets: [down, reach('g1', 'Goblin 1', 25)],
+      options: [option('feature:metamagic-careful-spell', 'Magia Cuidadosa', 1)],
+    });
+    await settle();
+    check('Magia Cuidadosa');
+    const names = Array.from(meta()!.querySelectorAll('.careful .check'), (l) => flat(l).trim());
+    expect(names).toEqual(['Brisa (Caída)', 'Goblin 1']);
   });
 
   it('shows no Metamagic at all for a caster that knows none', async () => {

@@ -264,6 +264,51 @@ describe('CreatureActions: who is down', () => {
   });
 });
 
+describe('CreatureActions: the shared rows as the combat goes', () => {
+  const ticked = (root: HTMLElement) =>
+    Object.fromEntries(
+      [...root.querySelector('[role="group"]')!.querySelectorAll('li')].map((li) => [
+        li.querySelector(':scope > span')!.textContent!.replace(/\s+/g, ' ').trim(),
+        li.querySelector<HTMLInputElement>('input')!.checked,
+      ]),
+    );
+  const box = (root: HTMLElement, name: string) =>
+    [...root.querySelectorAll('li')]
+      .find((li) => li.textContent!.includes(name))!
+      .querySelector<HTMLInputElement>('input')!;
+
+  it('unticks who falls after a pick by hand, and keeps who was ticked while down', async () => {
+    const { fixture, root } = await open({
+      theatre: true,
+      people: [toren, { ...brisa, state: CombatantState.DOWN }, orc],
+    });
+    box(root, 'Brisa').click();
+    box(root, 'Orc').click();
+    await settle(fixture);
+    fixture.componentRef.setInput(
+      'encounter',
+      encounter({
+        combatants: [
+          hound,
+          { ...toren, state: CombatantState.DOWN },
+          { ...brisa, state: CombatantState.DOWN },
+          orc,
+        ],
+      }),
+    );
+    await settle(fixture);
+    expect(ticked(root)).toEqual({ 'Brisa Caída': true, 'Toren Caído': false, Orc: true });
+  });
+
+  it('leaves out who was defeated', async () => {
+    const { root } = await open({
+      theatre: true,
+      people: [toren, { ...orc, defeated: true }],
+    });
+    expect(ticked(root)).toEqual({ Toren: true });
+  });
+});
+
 describe('CreatureActions: using a save action', () => {
   it('starts the targets on the hostile creatures (the party, for an enemy) and lets the master change them, in a labelled group', async () => {
     const { root } = await open({ theatre: true });

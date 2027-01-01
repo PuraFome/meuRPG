@@ -7,7 +7,11 @@ import { onTestFinished } from 'vitest';
 
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
-import { CombatantKind, CombatantState } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import {
+  CombatantKind,
+  CombatantSide,
+  CombatantState,
+} from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { MasterRule } from '../../../../../gen/meurpg/play/v1/rule_warning_pb';
 import { answerWarnings, warningError } from '../../../../shared/rule-warning/rule-warning-testing';
 import { combatant, encounter, spellZone } from '../../../../core/combat/combat-testing';
@@ -165,6 +169,28 @@ describe('ZoneMoveSheet without a map', () => {
     await settle(s.fixture);
     expect(s.move).toHaveBeenCalledWith('c', 'enc', 'z1', []);
     expect(s.close).toHaveBeenCalledWith(true);
+  });
+
+  it('says the word of a player at 0 hit points and lists the other side first', async () => {
+    const s = await openList({
+      combatants: [
+        combatant({ id: 'bartolo', label: 'Bartolo', kind: CombatantKind.PLAYER, mine: true }),
+        combatant({
+          id: 'brisa',
+          label: 'Brisa',
+          kind: CombatantKind.PLAYER,
+          state: CombatantState.DOWN,
+        }),
+        combatant({
+          id: 'g1',
+          label: 'Goblin 1',
+          kind: CombatantKind.NPC,
+          side: CombatantSide.ENEMY,
+        }),
+      ],
+    });
+    expect(s.names()).toEqual(['Goblin 1', 'Bartolo (você)', 'Brisa']);
+    expect(plain(s.el.textContent)).toContain('Caída');
   });
 
   it('leaves hidden creatures out for the master acting for a player character', async () => {
