@@ -568,7 +568,7 @@ func (f *castFlow) wallOfRequest() (*wall.Spec, error) {
 
 // planPlacedArea places the area the request chose and takes its creatures as the targets.
 func (f *castFlow) planPlacedArea(ctx context.Context) error {
-	choice, err := areaChoiceOf(f.req.GetOrigin(), f.req.GetDirection(), f.v, grid.Grid{Columns: int(f.c.enc.GridColumns), Rows: int(f.c.enc.GridRows)})
+	choice, err := areaChoiceOf(f.req.GetOrigin(), f.req.GetDirection(), f.v.mayPick(grid.Grid{Columns: int(f.c.enc.GridColumns), Rows: int(f.c.enc.GridRows)}))
 	if err != nil {
 		return err
 	}

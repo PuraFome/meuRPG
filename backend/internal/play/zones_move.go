@@ -132,7 +132,7 @@ func (z *zone) area() zonemove.Area { return zonemove.Area{Def: z.def, SizeFt: z
 
 // takes says the viewer may move the area to the square: one they may pick, free on the map they are shown.
 func (z *zone) takes(v combatViewer, g grid.Grid, shown grid.Terrain, to grid.Square) bool {
-	return mayPick(v, g, to) && z.area().Free(shown, to)
+	return v.mayPick(g)(to) && z.area().Free(shown, to)
 }
 
 func squareOfOrigin(o *playv1.SpellOrigin) grid.Square {

@@ -51,13 +51,13 @@ type areaChoice struct {
 }
 
 // areaChoiceOf reads the request's point or direction. It checks only what
-// the numbers themselves say (a point is one the viewer may pick, a direction is one
+// the numbers themselves say (a point is one that may be picked, a direction is one
 // of the eight); that it is the choice the spell takes is for areaPlan.
-func areaChoiceOf(origin *playv1.SpellOrigin, dir *playv1.SpellDirection, v combatViewer, g grid.Grid) (areaChoice, error) {
+func areaChoiceOf(origin *playv1.SpellOrigin, dir *playv1.SpellDirection, mayPick func(grid.Square) bool) (areaChoice, error) {
 	var out areaChoice
 	if origin != nil {
 		sq := grid.Square{Col: int(origin.GetCol()), Row: int(origin.GetRow())}
-		if !mayPick(v, g, sq) {
+		if !mayPick(sq) {
 			return areaChoice{}, connect.NewError(connect.CodeInvalidArgument, errors.New("the point of origin must be a square of the map"))
 		}
 		out.origin = &sq
@@ -75,14 +75,19 @@ func areaChoiceOf(origin *playv1.SpellOrigin, dir *playv1.SpellDirection, v comb
 	return out, nil
 }
 
-// mayPick says the viewer may pick the square: the master one of the map, a player also one past its edge, where the
+// mayPick says which squares the viewer may pick: the master one of the map, a player also one past its edge, where the
 // point comes into being on the near side, up to a bound far past any map and the same for every map.
-func mayPick(v combatViewer, g grid.Grid, sq grid.Square) bool {
+func (v combatViewer) mayPick(g grid.Grid) func(grid.Square) bool {
 	const farthest = 1000 // a grid is at most 200 x 400
 	if v.master {
-		return g.Contains(sq)
+		return g.Contains
 	}
-	return max(sq.Col, -sq.Col, sq.Row, -sq.Row) <= farthest
+	return func(sq grid.Square) bool { return max(sq.Col, -sq.Col, sq.Row, -sq.Row) <= farthest }
+}
+
+// readsAreaOf says whether an answer repeated to the viewer still draws its area: to a player while the combat runs.
+func (v combatViewer) readsAreaOf(enc playdb.Encounter) bool {
+	return v.master || enc.Status != statusEnded
 }
 
 // aimedOn is planOn for an area: one placed at a point on a fog map runs over a map with no edge (a grid with negative
@@ -488,7 +493,7 @@ func (s *Service) previewPlan(
 	ctx context.Context, m authz.Membership, msg *playv1.PreviewSpellAreaRequest, enc playdb.Encounter, cs []playdb.Combatant,
 	v combatViewer, sight *fogSight, caster playdb.Combatant, sp link.Spell,
 ) (areaPlan, error) {
-	choice, err := areaChoiceOf(msg.GetOrigin(), msg.GetDirection(), v, grid.Grid{Columns: int(enc.GridColumns), Rows: int(enc.GridRows)})
+	choice, err := areaChoiceOf(msg.GetOrigin(), msg.GetDirection(), v.mayPick(grid.Grid{Columns: int(enc.GridColumns), Rows: int(enc.GridRows)}))
 	if err != nil {
 		return areaPlan{}, err
 	}
@@ -580,7 +585,7 @@ func (s *Service) areaProto(ctx context.Context, res combatResult, ev actionEven
 		return nil, s.dbError(ctx, "list the combatants", err)
 	}
 	i := slices.IndexFunc(cs, func(c playdb.Combatant) bool { return c.ID == ev.Actor })
-	if i < 0 || !placed(cs[i]) || !v.master && enc.Status == statusEnded {
+	if i < 0 || !placed(cs[i]) || !v.readsAreaOf(enc) {
 		return nil, nil // the caster left the combat meanwhile, or a player asks again once it ended
 	}
 	caster := cs[i]
