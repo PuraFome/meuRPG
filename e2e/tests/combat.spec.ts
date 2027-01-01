@@ -1699,6 +1699,7 @@ test('Ajuda sobre quem está a 0 PV: acorda, a ficha mostra o efeito, e o mestre
     await openSessionPage(m, campaignId);
 
     // Before: at 0, the two pills of the board, with the counts of the combatant's death saves.
+    const pills = p.getByRole('status');
     await expect(pills.getByText('Inconsciente', { exact: true })).toBeVisible();
     await expect(pills.getByText('Testes contra a morte: 0 sucessos, 0 falhas')).toBeVisible();
 
