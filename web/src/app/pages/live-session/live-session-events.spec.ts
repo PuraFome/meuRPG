@@ -32,7 +32,7 @@ function setup(
       refreshDamages: () => undefined,
       tokensMoved: () => undefined,
     },
-    conversation: { sync: () => calls.push('conversation') },
+    conversation: { sync: () => calls.push('conversation'), dispose: () => undefined },
     combat: combatState ?? {
       touchLog,
       encounter: () => (openCombat ? { id: 'e1', revision: 3 } : null),
@@ -88,7 +88,7 @@ function setup(
       }): void;
     };
   };
-  return { priv, loader, touchLog, calls, ticks };
+  return { events, priv, loader, touchLog, calls, ticks };
 }
 
 describe('LiveSessionEvents: a heartbeat ahead of the stream', () => {
@@ -477,5 +477,74 @@ describe('LiveSessionEvents: the movement left after a walk of who is on turn', 
       ],
     };
     expect(await walk(ended, true, 't')).toBe(0);
+  });
+});
+
+describe('LiveSessionEvents: the one read of a walk', () => {
+  afterEach(() => vi.useRealTimers());
+
+  /** The master's page in a combat at revision 3, with Brisa on turn; `square` is one square of her walk. */
+  function onTurn() {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const combat = new CombatState();
+    combat.apply(
+      encounter({
+        id: 'e1',
+        revision: 3,
+        currentCombatantId: 'b',
+        combatants: [combatant({ id: 'b', label: 'Brisa' })],
+      }),
+    );
+    const { events, priv, loader } = setup(() => Promise.resolve(true), true, combat, true);
+    const square = (generation = 1) =>
+      priv
+        .combatHandlers(generation)
+        .onCombatantMoved({ encounterId: 'e1', combatantId: 'b', col: 7, row: 8 });
+    // The hint of an opportunity offer the walk made.
+    const offer = () =>
+      priv.combatHandlers(1).onEncounterChanged({ encounterId: 'e1', revision: 4 });
+    const reads = async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+      return loader.loadCombat.mock.calls;
+    };
+    return { events, square, offer, reads };
+  }
+
+  it('reads nothing once the page is left', async () => {
+    const { events, square, reads } = onTurn();
+    square();
+    events.dispose();
+    expect(await reads()).toEqual([]);
+  });
+
+  it('reads for the newest generation of the page', async () => {
+    const { square, reads } = onTurn();
+    square(1);
+    square(2);
+    expect(await reads()).toEqual([[2]]);
+  });
+
+  it('reads once for a walk that makes an offer, when the squares come first', async () => {
+    const { square, offer, reads } = onTurn();
+    square();
+    square();
+    offer();
+    expect(await reads()).toEqual([[1]]);
+  });
+
+  it('reads once for a walk that makes an offer, when the offer comes first', async () => {
+    const { square, offer, reads } = onTurn();
+    offer();
+    square();
+    square();
+    expect(await reads()).toEqual([[1]]);
+  });
+
+  it('reads after a walk once the read of an earlier hint has answered', async () => {
+    const { square, offer, reads } = onTurn();
+    offer();
+    await vi.advanceTimersByTimeAsync(0);
+    square();
+    expect(await reads()).toHaveLength(2);
   });
 });
