@@ -21,6 +21,7 @@ import {
   waitsForSomething,
 } from '../../../../core/combat/attack-flow';
 import { castRows, effectSentence } from '../../../../core/combat/cast-flow';
+import { awaitedLine } from '../../../../core/combat/reaction-master';
 import type { CombatClient } from '../../../../core/combat/combat-client';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import { isPlayer } from '../../../../core/combat/combat-view';
@@ -220,16 +221,20 @@ export class ReleaseResult {
     if (!e || e.status !== EncounterStatus.ACTIVE) {
       return this.settle([]);
     }
-    try {
-      const res = await this.input.api.moves.turnOptions(
-        this.input.campaignId,
-        this.input.encounterId,
-        this.input.attackerId,
-      );
-      this.settle(res.pendingDamages);
-    } catch {
-      // The sheet keeps asking; the next change of the combat reads again.
-    }
+    return this.state.reread.read(
+      () =>
+        this.input.api.moves.turnOptions(
+          this.input.campaignId,
+          this.input.encounterId,
+          this.input.attackerId,
+        ),
+      (res) => this.settle(res.pendingDamages),
+    );
+  }
+
+  /** Who is waited for, while a hit or a cast waits. */
+  awaited(master: boolean): string {
+    return awaitedLine(this.input.state.encounter(), master);
   }
 
   /** The damages still to roll, as the server has them now: one rolled (it waits for the master) or gone is no longer owed, one

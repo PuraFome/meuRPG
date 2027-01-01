@@ -127,7 +127,10 @@ export class ReadiedAfter {
     this.release = h.data.asking ?? new ReleaseAsking(h.data.readied, h.data.window);
     givesWayWhenSettled(h.sheet, h.data.state, () => h.gone() || this.spent());
     givesReleaseWayToDie(h.sheet, h.data, this.release, h.stage, h.busy);
-    inject(DestroyRef).onDestroy(() => (this.destroyed = true));
+    inject(DestroyRef).onDestroy(() => {
+      this.destroyed = true;
+      this.result()?.state.reread.clear();
+    });
     effect(() => this.release.inAir.set(h.busy() || this.question.busy()));
     effect(() => {
       if (this.dismissable()) {

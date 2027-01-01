@@ -62,7 +62,7 @@ export function masterWaitNote(
   }
   const mine = openWindows(e).find((w) => answering.has(w.id));
   if (mine) {
-    return masterAnsweringText(mine.reactorLabel, left[mine.id]);
+    return masterAnsweringText(mine.reactorLabel);
   }
   const soonest = Math.min(...Object.values(left));
   const text = windowsBarText(e);
@@ -79,7 +79,8 @@ export function masterWaitNote(
       dice,
     );
   }
-  return text && Number.isFinite(soonest)
+  // The master's own roll has no clock, whatever another window counts.
+  return text && Number.isFinite(soonest) && !text.startsWith('Falta o teste')
     ? `${text} · ${autoPassText(soonest).toLowerCase()}`
     : text;
 }

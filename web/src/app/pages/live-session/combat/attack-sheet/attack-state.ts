@@ -12,6 +12,8 @@ import { landingAmount } from '../../../../core/combat/amount-ignoring';
 import type { AttackStage } from '../../../../core/combat/attack-flow';
 import type { DistanceList } from '../../../../core/combat/live-distances';
 import type { ExtraPick } from '../../../../core/combat/damage-parts';
+import { awaitedLine } from '../../../../core/combat/reaction-master';
+import { SheetReread } from '../../../../core/combat/sheet-reread';
 import { SecondChoice, secondWords } from '../../../../core/combat/second-creature';
 import { asksLucky } from '../../../../core/held-rolls/held-roll-offer';
 import type { AttackSheetData, LiveAttack } from './attack-sheet-types';
@@ -127,6 +129,12 @@ export class AttackState {
       ? [`O dano em ${t.label} espera o mestre.`]
       : [];
   });
+  /** Who is waited for while the hit's damage waits. */
+  readonly waitingLine = computed(() =>
+    awaitedLine(this.data.state.encounter(), !!this.data.master),
+  );
+  /** The read of a hit or a damage that waits. */
+  readonly reread = new SheetReread();
   /** The extras marked in the damage step. */
   readonly picks = signal<readonly ExtraPick[]>([]);
 

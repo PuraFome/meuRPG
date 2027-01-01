@@ -8,7 +8,13 @@ import {
 import { EffectPhase } from '../../../gen/meurpg/play/v1/lasting_effects_pb';
 import { ofThe } from './move-plan';
 import { listNames, turnMembers } from './joint-turn';
-import { cameToMaster, contestWindows, holdingWindows } from './reactions';
+import {
+  MASTER_WAIT_TITLE,
+  cameToMaster,
+  contestWindows,
+  holdingWindows,
+  reactionWait,
+} from './reactions';
 
 /** "do Mago 1" for an NPC, "de Pensantus" for a player's character: a player's name takes no article. */
 export function ofReactor(w: ReactionWindow, player: boolean): string {
@@ -73,25 +79,33 @@ export function applyHeldReason(e: Encounter, p: PendingDamage): string {
   );
 }
 
-/** The master's bar while a window is open: "Esperando a sua reação: Mago 1" or who the master waits on. */
+/** The names of who answers these windows, each once, in initiative order. */
+function inOrder(e: Encounter, windows: readonly ReactionWindow[]): string {
+  const at = (w: ReactionWindow): number => e.combatants.findIndex((c) => c.id === w.reactorId);
+  return listNames([
+    ...new Set([...windows].sort((a, b) => at(a) - at(b)).map((w) => w.reactorLabel)),
+  ]);
+}
+
+/**
+ * Who the table waits for, as the master reads it: the band, and the sheets that wait. The master's own roll that is
+ * missing comes first; then "Esperando a sua reação: Mago 1", or the players by name.
+ */
 export function windowsBarText(e: Encounter): string {
   const open = holdingWindows(e);
   if (open.length === 0) {
     return '';
   }
+  // Repreensão Infernal's second step is the master's roll of the aggressor's save, late or not.
+  const rolls = open.filter((w) => w.secondStep && w.prompt.case === 'hellishRebukeSave');
   // A player's reaction that came to the master after 10 s without an answer (C8-04).
-  const late = open.filter(cameToMaster);
-  if (late.length > 0) {
-    // Repreensão Infernal's second step is the master's roll of the aggressor's save: the player has answered already.
-    const rolls = late.filter((w) => w.secondStep && w.prompt.case === 'hellishRebukeSave');
-    const due = late.filter((w) => !rolls.includes(w));
+  const due = open.filter((w) => cameToMaster(w) && !rolls.includes(w));
+  if (rolls.length > 0 || due.length > 0) {
     const aggressors = rolls.flatMap((w) =>
       w.prompt.case === 'hellishRebukeSave' ? [w.prompt.value.aggressorLabel] : [],
     );
     const parts = [
-      due.length > 0
-        ? `responder por ${listNames([...new Set(due.map((w) => w.reactorLabel))])}`
-        : '',
+      due.length > 0 ? `responder por ${inOrder(e, due)}` : '',
       rolls.length > 0 ? `o teste ${ofThe([...new Set(aggressors)])}` : '',
     ];
     return `Falta ${parts.filter(Boolean).join(' e ')}`;
@@ -105,8 +119,16 @@ export function windowsBarText(e: Encounter): string {
   );
   if (mine.length > 0 || asked) {
     return mine.length > 0
-      ? `Esperando a sua reação: ${listNames([...new Set(mine.map((w) => w.reactorLabel))])}`
+      ? `Esperando a sua reação: ${inOrder(e, mine)}`
       : 'Esperando a sua resposta';
   }
-  return `Esperando a reação de ${listNames([...new Set(open.map((w) => w.reactorLabel))])}`;
+  return `Esperando a reação de ${inOrder(e, open)}`;
+}
+
+/** The line of a sheet whose hit or cast waits: the master reads who is awaited, a player what the server wrote for them. */
+export function awaitedLine(e: Encounter | null, master: boolean): string {
+  if (master) {
+    return `${(e && windowsBarText(e)) || 'Falta a reação do alvo'}.`;
+  }
+  return `${(e && reactionWait(e)?.title) || MASTER_WAIT_TITLE}.`;
 }

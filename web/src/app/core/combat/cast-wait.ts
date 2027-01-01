@@ -15,7 +15,7 @@ import { HeldRollAsked, heldOfferOf } from '../held-rolls/held-roll-offer';
 import { isReadiedWindow, readiedOfWindow } from './reaction-readied';
 import { SPELL_REACTIONS_TITLE } from './reaction-groups';
 import { RULE_CANCELLED, type RuleCancelled } from './rule-warning';
-import { reactionCards } from './reaction-master';
+import { reactionCards, windowsBarText } from './reaction-master';
 import { MASTER_WAIT_TITLE, reactionWait } from './reactions';
 
 /**
@@ -204,7 +204,7 @@ export class CastWaitWatch {
     }
     return {
       icon: 'hourglass_top',
-      title: this.master ? this.serverTitle() : MASTER_WAIT_TITLE,
+      title: this.master ? this.awaited() : MASTER_WAIT_TITLE,
       detail: this.master ? this.masterLine(w) : w.release ? WAITS : `${WAITS} ${NOTHING_SPENT}`,
     };
   });
@@ -229,9 +229,10 @@ export class CastWaitWatch {
       .join(' ');
   }
 
-  /** The master reads who is waited for, as the server writes it. */
-  private serverTitle(): string {
+  /** The master reads who is waited for: the server's title, or their own roll when that is what is missing. */
+  private awaited(): string {
     const now = this.encounter();
-    return (now && reactionWait(now)?.title) ?? UNTITLED;
+    const own = now ? windowsBarText(now) : '';
+    return own.startsWith('Falta') ? own : ((now && reactionWait(now)?.title) ?? UNTITLED);
   }
 }

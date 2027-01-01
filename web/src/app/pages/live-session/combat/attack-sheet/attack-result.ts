@@ -135,7 +135,7 @@ import {
             } @else if (duplicate()?.struck) {
               <span class="part__line">{{ noDamage }}</span>
             } @else if (waiting()) {
-              <span class="part__line">Esperando o mestre.</span>
+              <span class="part__line">{{ waitingLine() }}</span>
             } @else {
               <span class="part__line">Sem dano: o ataque errou.</span>
             }
@@ -170,6 +170,8 @@ export class AttackResult {
   readonly damage = input<PendingDamage | null>(null);
   /** The hit's damage waits for the target's reaction (Escudo): it is not a miss. */
   readonly waiting = input(false);
+  /** Who is waited for while it does. */
+  readonly waitingLine = input('');
   readonly damageLine = input('');
   /** The attack hit and there is no damage to say (a Net, a web): the outcome says it all, and "Dano" would call it a miss. */
   protected readonly hitWithNone = computed(
