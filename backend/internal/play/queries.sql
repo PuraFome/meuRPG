@@ -2461,7 +2461,7 @@ WHERE h.answer_key IS NULL
   AND h.kind <> 'npc_check'
   AND ((h.encounter_id = sqlc.arg(encounter)::UUID AND h.combatant_id = ANY(sqlc.arg(ids)::UUID[]))
     OR (h.combatant_id IS NULL AND h.character_id = ANY(sqlc.arg(characters)::UUID[])))
-ORDER BY h.created_at;
+ORDER BY h.created_at, h.id;
 
 -- name: RestoreInspirationHold :one
 -- Writes again the held roll KeepInspirationHold kept, under its own id and key. The Inspiration its delete gave back is

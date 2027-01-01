@@ -8708,7 +8708,7 @@ WHERE h.answer_key IS NULL
   AND h.kind <> 'npc_check'
   AND ((h.encounter_id = $1::UUID AND h.combatant_id = ANY($2::UUID[]))
     OR (h.combatant_id IS NULL AND h.character_id = ANY($3::UUID[])))
-ORDER BY h.created_at
+ORDER BY h.created_at, h.id
 `
 
 type ListInspirationHoldsOfLeaversParams struct {

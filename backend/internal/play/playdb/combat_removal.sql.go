@@ -145,7 +145,7 @@ SELECT c.id, c.character_id, jsonb_build_array(c.conditions, c.concentration_spe
     (SELECT jsonb_agg(to_jsonb(t) ORDER BY t.id) FROM combatant_states AS t WHERE t.combatant_id = c.id AND t.kind = 'effect'),
     (SELECT jsonb_agg(to_jsonb(t) ORDER BY t.grappled_id) FROM combat_holds AS t WHERE t.grappled_id = c.id OR t.grappler_id = c.id)
 )::text AS state
-FROM combatants AS c WHERE c.encounter_id = $1 AND c.kind = 'player'
+FROM combatants AS c WHERE c.encounter_id = $1 AND c.kind = 'player' ORDER BY c.id
 `
 
 type ListOwnStatesRow struct {
