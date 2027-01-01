@@ -229,10 +229,9 @@ export class CastWaitWatch {
       .join(' ');
   }
 
-  /** The master reads who is waited for: the server's title, or their own roll when that is what is missing. */
+  /** The master reads who is waited for as the band says it; the server's title only with nobody listed. */
   private awaited(): string {
     const now = this.encounter();
-    const own = now ? windowsBarText(now) : '';
-    return own.startsWith('Falta') ? own : ((now && reactionWait(now)?.title) ?? UNTITLED);
+    return (now && windowsBarText(now)) || ((now && reactionWait(now)?.title) ?? UNTITLED);
   }
 }

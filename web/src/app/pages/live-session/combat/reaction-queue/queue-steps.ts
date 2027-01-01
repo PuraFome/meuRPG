@@ -13,7 +13,7 @@ export function focusKey(card: ReactionCard | undefined): string {
 export function focusFirst(queue: HTMLElement): void {
   const ready = '[data-initial]:not([disabled])';
   const first = queue
-    .querySelector('.card')
+    .querySelector('.card, .offer')
     ?.querySelector<HTMLElement>(`${ready}, app-roll-picker button:not([disabled])`);
   (first ?? queue.querySelector<HTMLElement>(ready))?.focus();
 }

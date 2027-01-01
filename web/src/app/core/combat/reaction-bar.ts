@@ -88,8 +88,9 @@ function inOrder(e: Encounter, windows: readonly ReactionWindow[]): string {
 }
 
 /**
- * Who the table waits for, as the master reads it: the band, and the sheets that wait. The master's own roll that is
- * missing comes first; then "Esperando a sua reação: Mago 1", or the players by name.
+ * Who the table waits for, as the master reads it: the band, and the sheets that wait. What the master must do comes
+ * first (answer for a late player, then the missing roll); then who is awaited: the master's creatures ("Esperando a
+ * sua reação: Mago 1"), else the players by name.
  */
 export function windowsBarText(e: Encounter): string {
   const open = holdingWindows(e);

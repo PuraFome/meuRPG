@@ -70,7 +70,8 @@ export function masterWaitNote(
   const readied = holdingWindows(e).find(
     (w) => w.kind === ReactionKind.READIED && left[w.id] === soonest,
   );
-  if (readied && text && Number.isFinite(soonest)) {
+  const owesRoll = text.includes('o teste ');
+  if (readied && text && !owesRoll && Number.isFinite(soonest)) {
     const dice = rollingDice(readied);
     return masterBarWait(
       readied.reactorLabel,
