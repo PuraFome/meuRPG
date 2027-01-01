@@ -855,6 +855,7 @@ O que ele pôs nos outros continua neles com o tempo que resta, uma contagem que
 As criaturas dele, inclusive a própria montaria, saem junto; outra montaria fica, quem o montava fica no chão, as agarradas dele acabam e as perguntas abertas se fecham, devolvendo uma Inspiração gasta numa delas.
 Um dano ainda por resolver que o cite, ou cite uma dessas criaturas, é resolvido antes. Ele pode voltar como uma entrada tardia.
 
+Num combate em andamento, cada "Encerrar" de um efeito, "Tirar de um alvo" e "Encerrar zona" do mestre é um passo do "Desfazer": o que acabou volta a estar lá como estava.
 O "Desfazer" do mestre volta a retirada de um combate em andamento num passo só: quem saiu, com as criaturas dele, volta a estar lá como estava, e o turno também.
 Ele é recusado, dizendo quem e nenhum número, quando o que saiu mudou desde então, ou quando o combate acabou.
 A retirada de um combatente escondido e o desfazer dela são só do mestre ([os casos](../../architecture/play/undo.md#a-removal-from-a-running-fight)).

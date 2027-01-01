@@ -62,7 +62,8 @@ It can be undone if it is one of `undoableKinds`:
 - a use of a consumable in a running combat;
 - the end of a turn, or of a part of a joint turn ([below](#the-end-of-a-turn));
 - the answer to an effect's saving throw ([below](#an-answered-effect-save));
-- a removal from a running fight ([below](#a-removal-from-a-running-fight)).
+- a removal from a running fight ([below](#a-removal-from-a-running-fight));
+- the master's end of an effect or an area in a running fight ([below](#the-masters-end-of-an-effect-or-an-area)).
 
 The move of an area by hand (`spell_zone_moved` with `zone_move` in its payload) is one step: the caster's, the master's for the caster and the master's own.
 The undo puts the area back on its squares with the turns it had caught each creature on, gives back what the move spent, and takes away what its catches did and the questions they opened.
@@ -190,6 +191,30 @@ Nothing is rolled again, the step before the removal can be undone next, its log
 - A hidden combatant's removal, its step and its undo are the master's alone.
 - The copy of a player's character that left goes with the player's account ([`removed_rows`](../../data/combat.md#removed_rows)): an undo whose copy is gone answers "nothing to undo" (`NOTHING_TO_UNDO`) and writes nothing.
 - What stays: what the character explored on the map, the hit points the removal wrote on a creature's own sheet, and the bard's "Também nas jogadas de aliados", which stays off.
+
+### The master's end of an effect or an area
+
+In a running fight, `EndLastingEffect` (a condition marked by hand included), `RemoveEffectTarget` and `EndSpellZone` are each one step (`lasting_effect_ended`).
+Before its first write the end marks the turn (`beginEnding`), and its event keeps the mark in `turn` (`keepTurn`).
+A line that another action writes for an end it made is a `lasting_effect_ended` too, with no mark: it belongs to that action.
+
+The undo (`turnBack`, beside what every undo puts back) gives back:
+
+- the effects that ended, with their ids and clocks, and the conditions;
+- the temporary hit points, and it takes away what the end left behind, such as Haste's lethargy;
+- the concentration that ending all of it stopped, and that concentration's line;
+- the area, which was kept with `ended_at` ([`spell_zones`](../../data/combat.md#spell_zones));
+- the question the end closed and the held roll it dropped, also when no turn passed;
+- the turn, when the end passed it.
+
+An end is no step, and closes the chain, when its event has no mark:
+
+- one made in setup;
+- one whose event was too large to keep the mark (`combat_event_budget.go`);
+- an "Encerrar zona" on an area of a spell the catalog no longer has, whose row is deleted;
+- one that let a waiting action or hit go on (`combatTx.ranHeld`).
+
+"Desfazer" is the master's alone, and the undo of a hidden end is told only to who reads a difference it makes (RN-10).
 
 ### A question let pass
 

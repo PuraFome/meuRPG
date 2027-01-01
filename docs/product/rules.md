@@ -855,6 +855,7 @@ What it put on the others stays on them with the time it has left, a count that 
 Its creatures, its own mount among them, leave with it; another mount stays, whoever rode it stands on the ground, its grapples end and its open questions close, returning an Inspiration spent on one.
 A damage still to settle that names it, or one of those creatures, is settled first. It may come back as a late entry.
 
+In a running fight, each of the master's "Encerrar" on an effect, "Tirar de um alvo" and "Encerrar zona" is one step of "Desfazer": what ended is there again as it was.
 The master's "Desfazer" takes back a removal from a running fight as one step: who left, with its creatures, stands there as it was, and the turn too.
 It is refused, naming who and no number, when what left has changed since, or when the fight is over.
 A hidden combatant's removal and its undo are the master's alone ([the cases](../architecture/play/undo.md#a-removal-from-a-running-fight)).

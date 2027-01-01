@@ -24415,7 +24415,7 @@ export const CombatService: GenService<{
   /**
    * EndSpellZone ends the area a spell keeps on the map, at the master's word (the caster's
    * concentration ended outside the app). Only the master may call it. The log tells that the
-   * zone ended and the master ended it.
+   * zone ended and the master ended it. In a running fight the master's undo takes it back.
    *
    * Errors:
    *   - `permission_denied`: the caller is not the master.
