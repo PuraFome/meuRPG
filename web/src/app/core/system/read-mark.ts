@@ -7,7 +7,7 @@ const READ_MARK = 'readMark';
 
 interface Mark {
   readonly campaign: string;
-  readonly session: string;
+  /** Empty for a conversation with no line. */
   readonly line: string;
 }
 
@@ -35,14 +35,14 @@ export class ReadMark {
       });
   }
 
-  read(campaign: string): { session: string; line: string } | null {
-    const mark = this.mark;
-    return mark?.campaign === campaign ? { session: mark.session, line: mark.line } : null;
+  read(campaign: string): { line: string } | null {
+    return this.mark?.campaign === campaign ? { line: this.mark.line } : null;
   }
 
-  keep(campaign: string, { id, gameSessionId }: { id: string; gameSessionId: string }): void {
-    if (this.mark?.line !== id) {
-      this.mark = { campaign, session: gameSessionId, line: id };
+  keep(campaign: string, last: { id: string } | undefined): void {
+    const line = last?.id ?? '';
+    if (this.mark?.campaign !== campaign || this.mark.line !== line) {
+      this.mark = { campaign, line };
       this.put();
     }
   }

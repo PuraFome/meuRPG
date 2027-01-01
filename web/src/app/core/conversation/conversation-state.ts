@@ -38,8 +38,8 @@ const REAL_TIMERS: ConversationTimers = {
 
 /** Where the last line read is kept over a reload (`ReadMark`). */
 export interface ReadMarks {
-  read(campaignId: string): { session: string; line: string } | null;
-  keep(campaignId: string, line: SessionMessage): void;
+  read(campaignId: string): { line: string } | null;
+  keep(campaignId: string, line: SessionMessage | undefined): void;
 }
 
 /** The server answers more than one `SignalMasterTyping` per 2 s with nothing; the client does not even ask. */
@@ -191,17 +191,16 @@ export class ConversationState {
 
   /** The newest line on screen is the last one read; not before the first page, which is compared with the mark. */
   private keepRead(): void {
-    const last = this.lines().at(-1);
-    if (this.loaded() && last) {
-      this.marks.keep(this.campaignId(), last);
+    if (this.loaded()) {
+      this.marks.keep(this.campaignId(), this.lines().at(-1));
     }
   }
 
-  /** The first page after a reload: the lines of others after the mark are unread (all of them when it is older). */
+  /** The first page after a reload: the lines of others after the mark are unread, all of them when it is not on the page. */
   private countFromMark(): void {
     const lines = this.lines();
     const mark = this.marks.read(this.campaignId());
-    if (this.visible || !mark || mark.session !== lines.at(-1)?.gameSessionId) {
+    if (this.visible || !mark) {
       this.keepRead();
       return;
     }
