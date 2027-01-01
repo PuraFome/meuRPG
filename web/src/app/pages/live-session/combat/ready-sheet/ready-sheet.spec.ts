@@ -530,10 +530,9 @@ describe('ReadySheet, who the trigger names', () => {
     const el = fixture.nativeElement as HTMLElement;
     const named = () => Array.from(el.querySelectorAll('#ready-target option')).map(flat).slice(1);
     const kind = (label: string) => {
-      const input = Array.from(el.querySelectorAll<HTMLInputElement>('input[type=radio]')).find(
-        (i) => flat(i.closest('label')).includes(label),
-      )!;
-      input.dispatchEvent(new Event('change'));
+      Array.from(el.querySelectorAll('button'))
+        .find((b) => flat(b).endsWith(label))!
+        .click();
       fixture.detectChanges();
     };
     return { named, kind };

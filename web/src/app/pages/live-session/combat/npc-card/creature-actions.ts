@@ -28,12 +28,12 @@ import {
   SpellSaveSuccess,
   type TurnOptions,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
-import { isHostile } from '../../../../core/combat/attack-flow';
+import { isFallen, isHostile, targetOrder } from '../../../../core/combat/attack-flow';
 import { CombatUndone } from '../../../../core/combat/combat-undone';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
-import { isDown } from '../../../../core/combat/combat-view';
+import { downWord } from '../../../../core/combat/combat-view';
 import {
   actionLines,
   actionName,
@@ -48,6 +48,7 @@ import {
   usageText,
 } from '../../../../core/combat/creature-action';
 import { textSource } from '../../../../core/creatures/creature-format';
+import { joinDots } from '../../../../core/format/text';
 import { ActionTargetRows } from './action-target-rows';
 import { squeezedLabel } from '../../../../core/combat/squeezed-label';
 import type { CreatureActionOutcome } from '../area-cast/master-creature-area';
@@ -127,9 +128,16 @@ export class CreatureActions {
   /** What the master ticked or unticked in the shared rows before the list of an action came, by action key and combatant. */
   private readonly early = signal<ReadonlyMap<string, boolean>>(new Map());
 
-  /** Everyone who can be named: not the creature itself, not who is down. */
-  protected readonly candidates = computed(() =>
-    this.encounter().combatants.filter((c) => c.id !== this.subject().id && !isDown(c)),
+  /** Everyone who can be named but the creature itself. The shared rows are of actions that ask a save: they harm. */
+  protected readonly candidates = computed(() => {
+    const others = this.encounter().combatants.filter((c) => c.id !== this.subject().id);
+    return targetOrder(others, this.subject().side, true);
+  });
+  /** Who the boxes start ticked on: the hostile ones that stand. */
+  private readonly foes = computed(() =>
+    this.candidates()
+      .filter((c) => isHostile(this.subject().side, c.side) && !isFallen(c))
+      .map((c) => c.id),
   );
   protected readonly labels = computed(
     () => new Map(this.encounter().combatants.map((c) => [c.id, c.label])),
@@ -143,7 +151,7 @@ export class CreatureActions {
     this.candidates().map((c) => ({
       id: c.id,
       label: c.label,
-      note: '',
+      note: downWord(c),
       far: false,
       checked: this.chosen().has(c.id),
       squeezed: squeezedLabel(c.effectLabels),
@@ -190,12 +198,9 @@ export class CreatureActions {
   constructor() {
     // Read as they come, so that none is missed before its action is spent.
     effect(() => this.lists());
-    // The targets start on the hostile creatures (the party against the enemies) until the master picks his own.
+    // The targets start on the standing hostile creatures until the master picks his own.
     effect(() => {
-      const side = this.subject().side;
-      const ids = this.candidates()
-        .filter((c) => isHostile(side, c.side))
-        .map((c) => c.id);
+      const ids = this.foes();
       untracked(() => {
         if (this.pickedByHand) {
           // Keep his picks, drop who left the list.
@@ -274,11 +279,7 @@ export class CreatureActions {
       return this.chosen();
     }
     const picked = this.picks().get(a.key);
-    const foes = new Set(
-      this.candidates()
-        .filter((c) => isHostile(this.subject().side, c.side))
-        .map((c) => c.id),
-    );
+    const foes = new Set(this.foes());
     return new Set(
       list
         .filter((t) =>
@@ -298,7 +299,12 @@ export class CreatureActions {
       this.listOf(a)?.map((t) => ({
         id: t.combatantId,
         label: t.label,
-        note: `${distanceText(t.distanceFt, t.tooFar)}${coverNoteOf(t)}`.replace(/^ · /, ''),
+        note: joinDots(
+          [
+            downWord(t),
+            `${distanceText(t.distanceFt, t.tooFar)}${coverNoteOf(t)}`.replace(/^ · /, ''),
+          ].filter(Boolean),
+        ),
         far: t.tooFar,
         checked: chosen.has(t.combatantId),
         squeezed: squeezedLabel(

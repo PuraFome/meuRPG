@@ -20,7 +20,7 @@ import { readiedAim } from './readied-aim';
 import { attackPickRows, castPickRows } from './target-pick';
 import { targetRowsOf } from '../../pages/live-session/combat/contest-sheet/contest-sheet-view';
 
-const plain = (s: string) => s.replace(/ /g, ' ');
+const plain = (s: string) => s.replace(/\u00a0/g, ' ');
 const { PARTY, ENEMY } = CombatantSide;
 const person = (id: string, label: string, state: CombatantState, side = PARTY) =>
   combatant({ id, label, state, side, kind: CombatantKind.PLAYER });
@@ -75,7 +75,7 @@ describe('a target at 0 hit points is said in every place it is picked', () => {
     expect(helpAllies(e, 'b')).toMatchObject([{ word: 'Estável' }, { word: '' }]);
     const targets = helpTargets(create(GetTurnOptionsResponseSchema), e, 'h');
     const subs = targets.map((t) => plain(attackRow({ ...t, who: t.who }, t).sub));
-    expect(subs).toEqual(['Caída', 'Estável', '']);
+    expect(subs.map((s) => s.split(' · ').slice(0, -1).join())).toEqual(['Caída', 'Estável', '']);
   });
 
   describe('a readied spell with no list from the server', () => {

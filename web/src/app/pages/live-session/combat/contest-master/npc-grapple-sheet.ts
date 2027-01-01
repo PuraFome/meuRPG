@@ -15,6 +15,7 @@ import { MatIconModule } from '@angular/material/icon';
 import type { Observable } from 'rxjs';
 
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
+import type { Combatant } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import {
   type ContestAttackOption,
   ContestAttackOptionKind,
@@ -33,9 +34,11 @@ import {
   ESCAPE_DC_MIN,
   byWho,
   escapeDcOf,
+  reasonWord,
 } from '../../../../core/combat/contest-master';
 import type { ContestState } from '../../../../core/combat/contest-state';
-import { isPlayer } from '../../../../core/combat/combat-view';
+import { targetOrder } from '../../../../core/combat/attack-flow';
+import { downWord, isPlayer } from '../../../../core/combat/combat-view';
 import { sizeWord, skillLine, whoIs } from '../../../../core/combat/contest-view';
 import { ofThe } from '../../../../core/combat/move-plan';
 import { joinDots } from '../../../../core/format/text';
@@ -261,9 +264,11 @@ export class NpcGrappleSheet {
       ? picked
       : (this.initiators()[0]?.id ?? '');
   });
-  protected readonly targets = computed(() =>
-    this.combatants().filter((c) => c.id !== this.initiatorId() && !c.defeated),
-  );
+  protected readonly targets = computed(() => {
+    const who = this.combatants().find((c) => c.id === this.initiatorId());
+    const others = this.combatants().filter((c) => c !== who && !c.defeated);
+    return who ? targetOrder(others, who.side, true) : others;
+  });
   protected readonly targetId = computed(() => {
     const picked = this.pickedTarget();
     return this.targets().some((c) => c.id === picked) ? picked : (this.targets()[0]?.id ?? '');
@@ -331,15 +336,9 @@ export class NpcGrappleSheet {
   }
 
   /** "Ogro · grande demais": a native option holds text only. */
-  protected optionText(c: { readonly id: string; readonly label: string }): string {
-    const reason = this.reasons().get(c.id);
-    const word =
-      reason === ContestTargetReason.TOO_BIG
-        ? 'grande demais'
-        : reason === ContestTargetReason.OUT_OF_REACH
-          ? 'fora do alcance'
-          : '';
-    return joinDots([c.label, word].filter(Boolean));
+  protected optionText(c: Combatant): string {
+    const word = reasonWord(this.reasons().get(c.id));
+    return joinDots([c.label, downWord(c), word].filter(Boolean));
   }
 
   private async readOptions(id: string): Promise<void> {

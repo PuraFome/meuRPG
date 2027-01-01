@@ -12,6 +12,7 @@ import {
   ContestSkill,
   ContestStatus,
   ContestWinner,
+  ContestTargetReason,
   ShoveBlockedReason,
   SurpriseSuggestionReason,
 } from '../../../gen/meurpg/play/v1/contest_types_pb';
@@ -295,4 +296,16 @@ export function surpriseRows(
     detail: surpriseDetail(e, s),
     suggested: s.suggested,
   }));
+}
+
+/** Why a target breaks a rule, as a native option says it after the name; `''` when it breaks none. */
+export function reasonWord(reason: ContestTargetReason | undefined): string {
+  switch (reason) {
+    case ContestTargetReason.TOO_BIG:
+      return 'grande demais';
+    case ContestTargetReason.OUT_OF_REACH:
+      return 'fora do alcance';
+    default:
+      return '';
+  }
 }

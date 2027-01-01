@@ -6,6 +6,8 @@ import {
   type AttackOption,
   type SpellOption,
   type TurnOptions,
+  SpellAttackType,
+  type SpellDetails,
 } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { joinDots, tight } from '../format/text';
 import { CHOICE_ASKS, type CastChoice } from './ready-choices';
@@ -378,3 +380,18 @@ export function readyMissing(
 }
 
 export { heldName } from './ready-held';
+
+/** Reads a spell's details as `read` does, and notes in `harming` the ones that attack, ask a save or deal damage: what the
+ * server lists the other side first for. */
+export function notingHarm(
+  read: (key: string) => Promise<SpellDetails | null>,
+  harming: Set<string>,
+): (key: string) => Promise<SpellDetails | null> {
+  return async (key) => {
+    const d = await read(key);
+    if (d && (d.attackType !== SpellAttackType.UNSPECIFIED || d.save || d.damage.length > 0)) {
+      harming.add(key);
+    }
+    return d;
+  };
+}

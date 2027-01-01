@@ -6,7 +6,8 @@ import {
 import { type Who, named, ofNamed, possessive, pronoun, whoIs } from './contest-view';
 import { bodyOf, rangeBetween } from './space';
 import { metersText } from '../units';
-import { tight, upFirst } from '../format/text';
+import { joinDots, tight, upFirst } from '../format/text';
+import { downWord } from './combat-view';
 
 /**
  * What the Help sheet lists (W7-X, board W7-Xc 9): the allies the player may help, the tasks a check help names and the
@@ -45,6 +46,8 @@ export interface HelpAlly {
   readonly id: string;
   readonly label: string;
   readonly who: Who;
+  /** "Caída", "Estável" or "Morrendo" for one at 0 hit points, else `''`. */
+  readonly word?: string;
 }
 
 /** The allies of the helper: the same side, standing in the combat, never the helper itself. */
@@ -61,7 +64,7 @@ export function helpAllies(e: Encounter, helperId: string): readonly HelpAlly[] 
         !c.defeated &&
         c.state !== CombatantState.DEAD,
     )
-    .map((c) => ({ id: c.id, label: c.label, who: whoIs(c) }));
+    .map((c) => ({ id: c.id, label: c.label, who: whoIs(c), word: downWord(c) }));
 }
 
 /** A creature the ally's first attack may aim at, with how far it is from the helper. */
@@ -72,6 +75,7 @@ export interface HelpTarget {
   /** In feet; `undefined` where the combat has no map (the master judges the reach). */
   readonly distanceFt: number | undefined;
   readonly reachable: boolean;
+  readonly word?: string;
 }
 
 /** The creatures the helper sees on the other side, with the distance the server worked out for the helper's own attacks and spells. */
@@ -110,6 +114,7 @@ export function helpTargets(
         id: c.id,
         label: c.label,
         who: whoIs(c),
+        word: downWord(c),
         distanceFt,
         reachable: distanceFt === undefined || distanceFt <= HELP_REACH_FT,
       };
@@ -141,7 +146,12 @@ export function attackRow(
     : tight(`Longe demais: no máximo ${metersText(HELP_REACH_FT)}.`);
   return {
     name: `${ally.label} ataca ${the}`,
-    sub: tight(far ? (target.reachable ? `${upFirst(the)} está ${far}.` : `${upFirst(far)}.`) : ''),
+    sub: joinDots(
+      [
+        target.word ?? '',
+        tight(far ? (target.reachable ? `${upFirst(the)} está ${far}.` : `${upFirst(far)}.`) : ''),
+      ].filter(Boolean),
+    ),
     blocked: master ? '' : why,
     warn: master ? why : '',
   };

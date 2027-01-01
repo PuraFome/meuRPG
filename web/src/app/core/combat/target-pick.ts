@@ -3,6 +3,7 @@ import type { Attack } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { joinDots, tight } from '../format/text';
 import { listing } from './cover';
 import { damageText } from './combat-options';
+import { saidName } from './combat-view';
 import { cantripAddsLine } from './cantrip-line';
 import { type TargetRule, pickLimit } from './cast-flow';
 
@@ -74,7 +75,7 @@ export function attackPickRows(
   return targets.map((t) => {
     const reason = reasonOf(t, master);
     const warn = warnOf(t, master);
-    const label = t.combatantId === casterId ? `${t.label} (você)` : t.label;
+    const label = t.combatantId === casterId ? `${t.label} (você)` : saidName(t);
     const note = reason || t.tooFar ? '' : farNote(t, attack);
     return { id: t.combatantId, label, reason, note, ...(warn ? { warn } : {}) };
   });
@@ -91,7 +92,7 @@ export function castPickRows(
     .filter((t) => self || t.combatantId !== casterId)
     .map((t) => ({
       id: t.combatantId,
-      label: t.combatantId === casterId ? `${t.label} (você)` : t.label,
+      label: t.combatantId === casterId ? `${t.label} (você)` : saidName(t),
       reason: reasonOf(t, master),
       ...(warnOf(t, master) ? { warn: warnOf(t, master) } : {}),
       note: '',

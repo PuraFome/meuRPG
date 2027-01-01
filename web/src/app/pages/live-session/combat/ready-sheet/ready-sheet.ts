@@ -36,6 +36,9 @@ import {
   readyLegend,
   readyMoveText,
 } from '../../../../core/combat/ready-text';
+import { targetOrder } from '../../../../core/combat/attack-flow';
+import { downWord } from '../../../../core/combat/combat-view';
+import { joinDots } from '../../../../core/format/text';
 import type { CastChoice } from '../../../../core/combat/ready-choices';
 import { needsCondition } from '../../../../core/effects/condition-choice';
 import { ActionKey } from '../../../../core/connect/idempotency';
@@ -60,6 +63,8 @@ export interface ReadySheetData {
   readonly summaries: ReadonlyMap<string, string>;
   /** The spells that ask an ability, creatures or a damage type when they are cast: the window sends none of them yet, so they stay off. */
   readonly choices: ReadonlyMap<string, CastChoice>;
+  /** The spells of the list that attack, ask a save or deal damage, by key. */
+  readonly harming?: ReadonlySet<string>;
   /** A combat with no map: no square to walk to. */
   readonly theatre: boolean;
   /** How far the readied move may go: the speed now, in feet, or 0 when it is not the walking speed. */
@@ -103,10 +108,6 @@ export class ReadySheet {
     readyKinds(this.options(), { theatre: this.data.theatre }),
   );
   protected readonly moveText = computed(() => readyMoveText(this.speedFt()));
-  /** The creatures the trigger may name: everyone in the fight but the readier and the fallen. */
-  protected readonly targets = this.data.combatants
-    .filter((c) => c.id !== this.data.combatantId && c.state !== CombatantState.DEFEATED)
-    .map((c) => ({ id: c.id, label: c.label }));
 
   protected readonly kind = signal<ReadyKind>(
     this.kinds().find((k) => !k.blocked)?.key ?? 'attack',
@@ -131,6 +132,27 @@ export class ReadySheet {
     }
   });
   protected readonly row = computed(() => this.rows().find((r) => r.id === this.key()));
+  /** The creatures the trigger may name: everyone in the fight but the readier and the defeated, ordered by what is readied. */
+  protected readonly targets = computed(() => {
+    const own = this.data.combatants.find((c) => c.id === this.data.combatantId);
+    const others = this.data.combatants.filter(
+      (c) => c !== own && c.state !== CombatantState.DEFEATED,
+    );
+    return (own ? targetOrder(others, own.side, this.harms()) : others).map((c) => ({
+      id: c.id,
+      label: joinDots([c.label, downWord(c)].filter(Boolean)),
+    }));
+  });
+  /** A readied attack harms; a spell does when it is a cantrip of the attacks or one of `harming`. */
+  private readonly harms = computed(() => {
+    const key = this.key() ?? '';
+    return (
+      this.kind() === 'attack' ||
+      (this.kind() === 'spell' &&
+        (this.options().attacks.some((a) => a.attack?.key === key) ||
+          !!this.data.harming?.has(key)))
+    );
+  });
   protected readonly conditionKey = signal('');
   protected readonly asksCondition = computed(
     () => this.kind() === 'spell' && needsCondition(this.key() ?? ''),

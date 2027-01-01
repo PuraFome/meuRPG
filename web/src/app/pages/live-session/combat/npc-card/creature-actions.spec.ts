@@ -239,7 +239,7 @@ describe('CreatureActions: who is down', () => {
       ['Toren', true],
       ['Orc', false],
     ]);
-    expect(group.querySelector('input')!.getAttribute('aria-label')).toBe('Alvo: Brisa, Caída');
+    expect(group.querySelector('.mr-visually-hidden')!.textContent).toBe('Alvo: Brisa, Caída');
   });
 
   it('says it in the list of the action, before the distance, and does not tick it', async () => {
