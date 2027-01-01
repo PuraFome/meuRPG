@@ -103,3 +103,34 @@ describe('GoneNotice: what left without an answer, in one notice (#1918)', () =>
     expect(notice.text()).toBe('');
   });
 });
+
+describe('GoneNotice: a sheet the turn closed (#1879)', () => {
+  it('says the turn passed, alone or with what was left without an answer', () => {
+    const alone = new GoneNotice();
+    alone.turnPassed();
+    expect(alone.text()).toBe('A vez passou.');
+
+    const left = new GoneNotice();
+    left.turnPassed();
+    left.add(LONG, true);
+    expect(left.text()).toBe(`A vez passou. Ficou sem resposta: ${LONG}.`);
+
+    const dead = new GoneNotice();
+    dead.add(LONG, false);
+    dead.turnPassed();
+    expect(dead.text()).toBe(`A vez passou. ${LONG} não vale mais.`);
+  });
+
+  it('lives as long as the lapses do, and goes with "Entendi"', () => {
+    const notice = new GoneNotice();
+    const pass = turns(notice);
+    notice.turnPassed();
+    pass();
+    expect(notice.text()).toBe('A vez passou.');
+    pass();
+    expect(notice.text()).toBe('');
+    notice.turnPassed();
+    notice.clear();
+    expect(notice.text()).toBe('');
+  });
+});

@@ -195,9 +195,9 @@ async function openOne(open: (view: Openers) => unknown, over: Partial<MountOpti
 }
 
 const noticeOf = (m: Awaited<ReturnType<typeof mount>>) =>
-  ['reaction-closed', 'rider-gone']
-    .map((id) => m.el.querySelector(`[data-testid="${id}"]`)?.textContent ?? '')
-    .join('');
+  m.el.querySelector('[data-testid="rider-gone"]')?.textContent ?? '';
+const windowWords = (m: Awaited<ReturnType<typeof mount>>) =>
+  m.el.querySelector('[data-testid="reaction-closed"] p')?.textContent ?? '';
 
 describe('the sheets of a turn (#1879)', () => {
   it.each(OPENERS)('closes the %s sheet when the turn passes, and says so', async (_, open) => {
@@ -384,5 +384,17 @@ describe('what is over a sheet, and a sheet on its way out (#1879)', () => {
     await show(m, PASSED());
 
     expect(noticeOf(m)).toBe('');
+  });
+});
+
+describe('the notice of a turn that passed (#1879)', () => {
+  it("leaves the server's word about a window as it was", async () => {
+    const m = await openOne((v) => v.sheets.actions.wildShape());
+    m.state.noteReactionClosed('w1', 'A janela fechou.');
+
+    await show(m, PASSED());
+
+    expect(windowWords(m)).toBe('A janela fechou.');
+    expect(noticeOf(m)).toContain('A vez passou.');
   });
 });
