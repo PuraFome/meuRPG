@@ -336,7 +336,7 @@ The check runs in the same transaction as the write, so two corrections from one
 The "Ajustar" sheet also returns spent uses of resources (`resources_used`), sets the hit dice by size (`hit_dice_used_by_die`, or the older sum `hit_dice_used`, never both) and, for a druid in a beast form, the beast's hit points (`wild_shape_hit_points_current`; 0 ends the form).
 In one transaction `play` locks the session row, checks the key, asks `characters` to store and writes the `session_events` row, and moves the hint number; after `COMMIT` it publishes `vitals_changed`.
 The same key again stores nothing, tells `vitals_changed` again and answers with the HP as they are now (`TestAdjustCharacterVitalsIsIdempotent`, `TestAdjustCharacterVitalsHints`); the same key for another character is `invalid_argument`.
-The message says `corrected` when the hit points are not what they were (`vitalsdiff.Corrected`), after "Ajustar" and after `AdjustCombatantHitPoints` on a character.
+The message says `corrected` when the hit points are not what they were (`vitalsdiff.Numbers.HitPoints`), after "Ajustar" and after `AdjustCombatantHitPoints` on a character.
 A repeat of "Ajustar" says it again from the event's payload; a repeat of `AdjustCombatantHitPoints` tells the vitals without it (`TestAdjustCharacterVitalsSaysACorrectionOfTheHitPoints`).
 Event numbers come out as 1, 2, 3 without a gap, even for simultaneous corrections (`TestSessionEventsAreOrderedPerSession`).
 A correction during a combat with that character raises the encounter's revision and publishes `encounter_changed`.
