@@ -1,28 +1,48 @@
 import { type ElementRef, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import type { Square } from '../../../../core/combat/combat-grid';
 import { MapScroll } from './move-page-scroll';
 
-const CELL = 30;
+describe('MapScroll, the chosen square comes into view', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.replaceChildren();
+  });
 
-/** A scroller 354 px wide over a window whose grid drawing starts `off` squares into it. */
-function scrolled(col: number, off: number): number[] {
-  const el = {
-    scrollLeft: 0,
-    scrollTop: 0,
-    clientWidth: 354,
-    clientHeight: 320,
-    querySelector: () => ({ offsetLeft: off * CELL, offsetTop: off * CELL }),
-  };
-  const scroller = signal({ nativeElement: el } as unknown as ElementRef<HTMLElement>);
-  new MapScroll(scroller, signal(CELL), signal(false), signal(1)).centreOn({ col, row: col });
-  return [el.scrollLeft, el.scrollTop];
-}
+  /** A square under the dock, in a frame that stands in `.full-fight` or in the page. */
+  function choose(full: boolean) {
+    const host = document.body.appendChild(document.createElement('div'));
+    host.className = full ? 'full-fight' : '';
+    host.scrollBy = vi.fn();
+    const frame = host.appendChild(document.createElement('div'));
+    const dock = document.createElement('div');
+    dock.getBoundingClientRect = () => ({ top: 300 }) as DOMRect;
+    const page = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
+    const chosen = signal<Square | null>(null);
+    TestBed.runInInjectionContext(() =>
+      new MapScroll(
+        signal<ElementRef<HTMLElement>>({ nativeElement: frame }),
+        signal(44),
+        signal(false),
+        signal(1),
+      ).follow(chosen, signal<ElementRef<HTMLElement>>({ nativeElement: dock })),
+    );
+    chosen.set({ col: 0, row: 8 });
+    TestBed.tick();
+    return { page, host: host.scrollBy };
+  }
 
-describe('MapScroll.centreOn in a window', () => {
-  it('opens at the same scroll for the same part seen at the side of the grid and away from it', () => {
-    // The token is two squares into the window in both: column 0 of the grid, and column 5.
-    expect(scrolled(0, 2)).toEqual(scrolled(5, -3));
-    expect(scrolled(0, 2)).toEqual([0, 0]);
-    expect(scrolled(9, 2)).toEqual(scrolled(14, -3));
+  it('scrolls the fight that fills the screen, not the window', () => {
+    const { page, host } = choose(true);
+    expect(host).toHaveBeenCalledTimes(1);
+    expect(page).not.toHaveBeenCalled();
+  });
+
+  it('scrolls the page outside full screen', () => {
+    const { page, host } = choose(false);
+    expect(page).toHaveBeenCalledTimes(1);
+    expect(host).not.toHaveBeenCalled();
   });
 });

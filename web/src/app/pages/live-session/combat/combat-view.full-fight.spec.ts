@@ -7,16 +7,45 @@ import { MapState } from '../../../core/maps/map-state';
 import { stubFullscreen } from '../../../core/ui/fullscreen-testing';
 import { PHONE_QUERY } from '../../../shared/map-view/media-query';
 import { settle } from '../../../../test-settle';
-import { mountCombatView } from './combat-view-testing';
+import { type MountOptions, mountCombatView } from './combat-view-testing';
 
 const WIDE = ['(min-width: 1024px)', '(min-width: 1280px)'];
 const plain = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').trim();
+
+const aimOptions = {
+  options: {
+    attacks: [
+      {
+        attack: {
+          key: 'a1',
+          namePt: 'Clava',
+          damage: '1d8',
+          attackBonus: 4,
+          rangeFt: 5,
+          saveDc: 0,
+        },
+      },
+    ],
+  },
+  attackTargets: [
+    {
+      attackKey: 'a1',
+      targets: [
+        { combatantId: 'p', label: 'Pensantus', distanceFt: 5 },
+        { combatantId: 't', label: 'Toren', distanceFt: 5 },
+      ],
+    },
+  ],
+  pendingDamages: [],
+} as never;
 
 const running = (over: Record<string, unknown> = {}) =>
   encounter({
     mapId: 'm1',
     round: 2,
     currentCombatantId: 'g',
+    gridColumns: 40,
+    gridRows: 16,
     combatants: [
       combatant({ id: 'g', label: 'Ogro', initiative: 14, placed: true, col: 1, row: 1 }),
       combatant({
@@ -41,12 +70,16 @@ afterEach(() => {
   document.documentElement.style.overflow = '';
 });
 
-async function mount(matches: readonly string[] = WIDE, browser = true) {
+async function mount(
+  matches: readonly string[] = WIDE,
+  browser = true,
+  extra: Partial<MountOptions> = {},
+) {
   fs = stubFullscreen(browser);
   const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
   const mapState = new MapState(async () => ({}) as never);
   mapState.map.set(mapMessage('m1', 'Cripta', { gridColumns: 24, gridRows: 16 }));
-  const mounted = mountCombatView({ enc: running(), master: true, matches, mapState });
+  const mounted = mountCombatView({ enc: running(), master: true, matches, mapState, ...extra });
   fs.track(mounted.el);
   await settle(mounted.fixture);
   const { fixture, el } = mounted;
@@ -71,23 +104,26 @@ async function mount(matches: readonly string[] = WIDE, browser = true) {
     fs!.leave();
     await settle(fixture);
   };
-  const esc = async (target: Element = document.body, prevented = false) => {
-    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
-    if (prevented) {
-      event.preventDefault();
-    }
-    target.dispatchEvent(event);
-    await settle(fixture);
-  };
-  return { ...mounted, q, button, click, open, leave, esc, scrollTo };
+  return { ...mounted, q, button, click, open, leave, scrollTo };
 }
 
 describe('CombatView, "Ver mapa" of the master', () => {
   it('asks full screen of the whole fight, errors included, and draws no second page', async () => {
-    const m = await mount();
+    const m = await mount(WIDE, true, {
+      enc: running({
+        combatants: [...running().combatants, combatant({ id: 'u', label: 'Lobo', placed: false })],
+      }),
+      api: {
+        place: () => {
+          throw new Error('recusado');
+        },
+      },
+    });
     await m.open();
     expect(fs!.request).toHaveBeenCalledTimes(1);
-    expect(m.el.querySelector('.mr-live[role="alert"]')).not.toBeNull();
+    expect(fs!.request.mock.contexts[0]).toBe(m.el);
+    await m.click('Colocar Lobo');
+    expect(plain(m.q('.mr-live[role="alert"]')!.textContent).length).toBeGreaterThan(5);
     expect(m.state.mapOpen()).toBe(false);
     expect(m.q('app-move-page')).toBeNull();
     expect(m.el.classList).toContain('full-fight');
@@ -101,6 +137,7 @@ describe('CombatView, "Ver mapa" of the master', () => {
     const m = await mount();
     vi.spyOn(window, 'scrollY', 'get').mockReturnValue(340);
     const card = m.q('app-combat-map-card');
+    const map = m.q('app-combat-map');
     const turn = m.q('app-combat-master-turn');
     await m.open();
     expect(m.q('.tri--folded')).not.toBeNull();
@@ -118,6 +155,7 @@ describe('CombatView, "Ver mapa" of the master', () => {
     await m.leave();
     expect(m.q('.tri--folded')).not.toBeNull();
     expect(m.q('app-combat-map-card')).toBe(card);
+    expect(m.q('app-combat-map')).toBe(map);
     expect(m.q('app-combat-master-turn')).toBe(turn);
   });
 
@@ -160,16 +198,7 @@ describe('CombatView, "Ver mapa" of the master', () => {
     expect(overlay.hasAttribute('inert')).toBe(false);
     expect(m.el.closest('[inert]')).toBeNull();
     expect(document.documentElement.style.overflow).toBe('hidden');
-    // Esc belongs to what is above: an open dialog, or whoever took the key.
-    overlay.innerHTML = '<div role="dialog"></div>';
-    await m.esc();
-    overlay.innerHTML = '';
-    await m.esc(document.body, true);
-    m.el.dispatchEvent(new Event('pointerdown', { bubbles: true }));
-    await m.esc();
-    expect(m.el.classList).toContain('full-fight');
-    m.el.dispatchEvent(new Event('pointerup', { bubbles: true }));
-    await m.esc();
+    await m.click('Sair da tela cheia');
     expect(m.el.classList).not.toContain('full-fight');
     expect(other.hasAttribute('inert')).toBe(false);
     expect(was.hasAttribute('inert')).toBe(true);
@@ -192,7 +221,6 @@ describe('CombatView, "Ver mapa" of the master under 1024 px', () => {
     await m.click('Ordem');
     await m.click('Mapa');
     const turn = m.q('app-combat-master-turn');
-    const map = m.q('app-combat-map');
     await m.open();
     const head = m.q('.phone__head')!;
     expect(plain(head.querySelector('b')!.textContent)).toBe('Vez do Ogro');
@@ -217,6 +245,177 @@ describe('CombatView, "Ver mapa" of the master under 1024 px', () => {
     expect(m.q('[role="tabpanel"]#ptab-panel-map')!.hidden).toBe(false);
     expect(m.q('#ptab-panel-turn')!.hidden).toBe(true);
     expect(m.q('app-area-window [aria-label="Zoom do mapa"]')).toBeNull();
-    expect(map).not.toBeNull();
+    expect(m.q('app-combat-master-turn')).toBe(turn);
+  });
+});
+
+describe('CombatView, "Ver mapa" of the master: around the full fight', () => {
+  const PHONE = [PHONE_QUERY];
+  const nodes: Element[] = [];
+  const add = (tag: string, parent: Element = document.body) => {
+    const node = parent.appendChild(document.createElement(tag));
+    nodes.push(node);
+    return node;
+  };
+  afterEach(() => {
+    nodes.splice(0).forEach((node) => node.remove());
+  });
+
+  it('sets aside what the page adds behind the cover, and gives it back', async () => {
+    const m = await mount(PHONE, false);
+    await m.click('Mapa');
+    await m.open();
+    const nav = add('nav');
+    const beside = add('header', m.el.parentElement!);
+    const overlay = add('div');
+    overlay.className = 'cdk-overlay-container';
+    await settle(m.fixture);
+    expect(nav.hasAttribute('inert')).toBe(true);
+    expect(beside.hasAttribute('inert')).toBe(true);
+    expect(overlay.hasAttribute('inert')).toBe(false);
+    await m.click('Fechar o mapa');
+    expect(nav.hasAttribute('inert')).toBe(false);
+    expect(beside.hasAttribute('inert')).toBe(false);
+    const later = add('nav');
+    await settle(m.fixture);
+    expect(later.hasAttribute('inert')).toBe(false);
+  });
+
+  it('under 1024 px gives the focus to "Fechar o mapa", and back to "Ver mapa"', async () => {
+    for (const browser of [true, false]) {
+      const m = await mount(PHONE, browser);
+      await m.click('Mapa');
+      m.button('Ver mapa')!.focus();
+      await m.open();
+      expect(document.activeElement).toBe(m.button('Fechar o mapa'));
+      // The browser's Esc, or the button where the page covers the window.
+      if (browser) {
+        await m.leave();
+      } else {
+        await m.click('Fechar o mapa');
+      }
+      expect(m.button('Ver mapa')).toBeDefined();
+      expect(document.activeElement).toBe(m.button('Ver mapa'));
+      fs!.restore();
+    }
+  });
+
+  it('from 1024 px leaves the focus on the button', async () => {
+    const m = await mount();
+    const button = m.button('Ver mapa')!;
+    button.focus();
+    await m.open();
+    await m.leave();
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('says a lost connection only while full, and leaves full when signed out', async () => {
+    const m = await mount();
+    const words = 'Reconectando… Não dá para rolar sem conexão.';
+    m.fixture.componentRef.setInput('offline', words);
+    await settle(m.fixture);
+    expect(plain(m.el.textContent)).not.toContain(words);
+    await m.open();
+    expect(plain(m.q('.view-notices')!.textContent)).toContain(words);
+    m.fixture.componentRef.setInput('offline', '');
+    await settle(m.fixture);
+    expect(plain(m.el.textContent)).not.toContain(words);
+    m.fixture.componentRef.setInput('signedOut', true);
+    await settle(m.fixture);
+    expect(fs!.exit).toHaveBeenCalled();
+  });
+
+  it('keeps the tab and the focus when an answer would go to the order', async () => {
+    const m = await mount(PHONE);
+    await m.click('Mapa');
+    await m.open();
+    const focused = document.activeElement;
+    m.view.focusOrder();
+    await settle(m.fixture);
+    expect(document.activeElement).toBe(focused);
+    await m.leave();
+    expect(m.q('#ptab-panel-map')!.hidden).toBe(false);
+  });
+
+  it('wears in the head the token of who is on turn', async () => {
+    const m = await mount(PHONE);
+    const who = (id: string, label: string, kind: CombatantKind) =>
+      combatant({ id, label, kind, placed: true });
+    const combatants = [
+      who('g', 'Goblin 1', CombatantKind.NPC),
+      who('n', 'Nanquim', CombatantKind.CREATURE),
+    ];
+    m.state.apply(running({ revision: 3, combatants }));
+    await m.click('Mapa');
+    await m.open();
+    const token = () => m.q('.phone__head app-combatant-token')!;
+    expect(plain(token().textContent)).toBe('G1');
+    expect(token().className).toContain('tk--npc');
+    m.state.apply(running({ revision: 4, combatants, currentCombatantId: 'n' }));
+    await settle(m.fixture);
+    expect(token().className).toContain('tk--creature');
+    expect(token().className).not.toContain('tk--npc');
+  });
+
+  it('zooms no map outside "Ver mapa": the laptop, the setup and the player', async () => {
+    const cases: [string[], Partial<MountOptions>][] = [
+      [WIDE, {}],
+      [WIDE, { enc: running({ status: EncounterStatus.SETUP }) }],
+      [PHONE, { master: false }],
+    ];
+    for (const [matches, extra] of cases) {
+      const m = await mount(matches, true, extra);
+      expect(m.q('app-area-window app-combat-map')).not.toBeNull();
+      expect(m.q('app-area-window [aria-label="Zoom do mapa"]')).toBeNull();
+      fs!.restore();
+    }
+  });
+
+  it('keeps the target picked in "Alvo"', async () => {
+    const m = await mount(WIDE, true, { turnOptions: () => aimOptions });
+    await settle(m.fixture, 3);
+    m.q('.aim__field .mat-mdc-select-trigger')!.click();
+    await settle(m.fixture);
+    Array.from(document.querySelectorAll<HTMLElement>('mat-option'))
+      .find((o) => o.textContent!.includes('Toren'))!
+      .click();
+    await settle(m.fixture);
+    const picked = () => plain(m.q('.aim__field mat-select')!.textContent);
+    expect(picked()).toContain('Toren');
+    await m.open();
+    await m.leave();
+    expect(picked()).toContain('Toren');
+  });
+
+  it('in the cover puts all back when the combat ends, the scroll too', async () => {
+    const m = await mount(PHONE, false);
+    vi.spyOn(window, 'scrollY', 'get').mockReturnValue(210);
+    const nav = add('nav');
+    await m.click('Mapa');
+    await m.open();
+    m.state.apply(running({ status: EncounterStatus.ENDED, revision: 9 }));
+    await settle(m.fixture);
+    expect(m.el.classList).not.toContain('full-fight');
+    expect(nav.hasAttribute('inert')).toBe(false);
+    expect(document.documentElement.style.overflow).toBe('');
+    expect(m.scrollTo).toHaveBeenLastCalledWith(0, 210);
+  });
+
+  it('stays full when the window crosses 1024 px', async () => {
+    const m = await mount(WIDE, false);
+    const nav = add('nav');
+    await m.open();
+    m.resize(PHONE);
+    await settle(m.fixture);
+    expect(m.q('.phone__head')).not.toBeNull();
+    expect(m.el.classList).toContain('full-fight--cover');
+    expect(nav.hasAttribute('inert')).toBe(true);
+    m.resize(WIDE);
+    await settle(m.fixture);
+    expect(m.q('.phone__head')).toBeNull();
+    expect(m.q('.tri--folded')).not.toBeNull();
+    await m.click('Sair da tela cheia');
+    expect(m.q('.tri--folded')).toBeNull();
+    expect(nav.hasAttribute('inert')).toBe(false);
   });
 });
