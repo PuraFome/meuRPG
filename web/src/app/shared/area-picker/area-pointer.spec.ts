@@ -26,16 +26,13 @@ function setup() {
       places.push(pick);
     },
   });
-  const event = (x: number, y: number, kind: string) =>
+  const event = (x: number, y: number, kind: string | undefined) =>
     ({
       pointerType: kind,
       pointerId: 1,
       clientX: x,
       clientY: y,
       button: 0,
-      currentTarget: {
-        getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 400 }),
-      },
     }) as unknown as PointerEvent;
   return {
     pointer,
@@ -45,6 +42,10 @@ function setup() {
     down: (x: number, y: number, kind = 'touch') => pointer.down(event(x, y, kind)),
     move: (x: number, y: number, kind = 'touch') => pointer.move(event(x, y, kind)),
     up: (x: number, y: number, kind = 'touch') => pointer.up(event(x, y, kind)),
+    click: (x: number, y: number, kind: string | undefined = 'touch') =>
+      pointer.click(event(x, y, kind)),
+    /** A click with no pointerType, as older Safari sends it. */
+    bare: (x: number, y: number) => pointer.click(event(x, y, undefined)),
   };
 }
 
@@ -53,62 +54,54 @@ const X = 6 * SQ + 10;
 const Y = 8 * SQ + 10;
 
 describe('AreaPointer', () => {
-  it('a still tap chooses the square under the finger, and shows nothing before it lifts', () => {
+  it("a finger chooses on the browser's click alone, and shows nothing before it", () => {
     const t = setup();
     t.down(X, Y);
-    expect(t.hover()).toBeNull();
+    t.move(X, Y);
     t.up(X, Y);
+    expect(t.hover()).toBeNull();
+    expect(t.places).toEqual([]);
+    t.click(X, Y);
     expect(t.places).toEqual([at(6, 8)]);
   });
 
-  it('a second still tap on the same square confirms that square and no other', () => {
+  it('a second tap on the same square confirms that square and no other', () => {
     const t = setup();
-    t.down(X, Y);
-    t.up(X, Y);
-    t.down(X, Y);
-    t.up(X, Y);
+    for (let i = 0; i < 2; i++) {
+      t.down(X, Y);
+      t.click(X, Y);
+    }
     expect(t.places).toEqual([at(6, 8)]);
     expect(t.confirms()).toBe(1);
   });
 
-  it('a tap that trembles up to 8 px stays a tap', () => {
-    const t = setup();
-    t.down(X, Y);
-    t.move(X + 8, Y);
-    t.up(X, Y + 8);
-    expect(t.places).toEqual([at(6, 8)]);
-  });
-
-  it('past 8 px it is a pan: nothing is chosen, even when the finger comes back', () => {
+  it('a pan, which the browser ends with no click, chooses nothing', () => {
     const t = setup();
     t.down(X, Y);
     t.move(X + 40, Y);
-    t.move(X, Y);
-    t.up(X, Y);
-    t.down(X, Y);
-    t.up(X + 40, Y);
+    t.pointer.cancel();
     expect(t.places).toEqual([]);
   });
 
-  it('the pen is the same', () => {
+  it('a click with no pointerType takes the one of the last pointerdown', () => {
     const t = setup();
     t.down(X, Y, 'pen');
     t.up(X, Y, 'pen');
+    t.bare(X, Y);
     expect(t.places).toEqual([at(6, 8)]);
-    t.down(X, Y, 'pen');
-    t.move(X + 40, Y, 'pen');
-    t.up(X + 40, Y, 'pen');
+    t.down(X, Y, 'mouse');
+    t.bare(X + SQ, Y);
     expect(t.places).toHaveLength(1);
   });
 
-  it('a touch the browser takes to scroll places nothing, and the next one starts still', () => {
+  it('the mouse chooses on the release, and its click adds nothing', () => {
     const t = setup();
-    t.down(X, Y);
-    t.pointer.cancel();
-    t.up(X, Y);
-    expect(t.places).toEqual([]);
-    t.down(X, Y);
-    t.up(X, Y);
+    t.move(X, Y, 'mouse');
+    expect(t.hover()).toEqual(at(6, 8));
+    t.down(X, Y, 'mouse');
+    t.up(X, Y, 'mouse');
+    t.click(X, Y, 'mouse');
     expect(t.places).toEqual([at(6, 8)]);
+    expect(t.confirms()).toBe(0);
   });
 });

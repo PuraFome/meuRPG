@@ -234,6 +234,26 @@ describe('CastSheet: an area spell placed on the map', () => {
     );
   });
 
+  it('drops "Vendo quem está na área…" when the preview fails', async () => {
+    const t = await open();
+    t.previewSpellArea.mockRejectedValue(new ConnectError('no', Code.Unavailable));
+    await t.placeAt(6, 4);
+    const line = plain(t.el.querySelector('[foot] .missing')?.textContent);
+    expect(line).not.toContain('Vendo');
+    expect(line).toContain('Toque no mapa para escolher o ponto.');
+  });
+
+  it('says it in one status line, the same element before and after the tap', async () => {
+    const t = await open({ answer: preview([{ id: 'g1', label: 'Goblin 1' }]) });
+    const line = t.el.querySelector('[foot] .missing')!;
+    await t.placeAt(6, 4);
+    expect(line.isConnected).toBe(true);
+    expect(line.getAttribute('role')).toBe('status');
+    expect(plain(line.textContent)).toContain('Você vê 1 criatura na área.');
+    // the count's line is the phone's: a wider screen hides it
+    expect(line.classList).toContain('missing--count');
+  });
+
   it('scrolls nothing when a picked place is refused', async () => {
     const scrolled = vi.fn();
     const original = Element.prototype.scrollIntoView;
@@ -531,6 +551,17 @@ describe('CastSheet: Flaming Sphere', () => {
     keepsArea: true,
     castHitsNobody: true,
     nearFt: 5,
+  });
+
+  it('says who is near it, not in it, in the line over the buttons', async () => {
+    const t = await open({
+      targets: sphereTargets,
+      answer: preview([{ id: 't', label: 'Toren' }]),
+    });
+    await t.placeAt(6, 4);
+    expect(plain(t.el.querySelector('[foot] .missing')?.textContent)).toContain(
+      'Você vê 1 criatura perto dela.',
+    );
   });
 
   it('says where it appears, lists who is near with no ally warning and asks no confirmation of nobody', async () => {

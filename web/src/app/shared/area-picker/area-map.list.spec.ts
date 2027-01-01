@@ -198,6 +198,7 @@ describe('AreaMap, keys and pointers', () => {
     pointer('pointerdown', 4, 2, 'pen');
     pointer('pointercancel', 4, 2, 'pen');
     pointer('pointerup', 4, 2, 'pen');
+    pointer('click', 4, 2, 'pen');
     expect(places).toEqual([]);
     pointer('pointermove', 4, 2, 'touch');
     pointer('pointerleave', 4, 2, 'touch');

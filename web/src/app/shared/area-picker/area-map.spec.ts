@@ -161,6 +161,7 @@ describe('AreaMap: placing a point', () => {
     expect(cellCount(el)).toBe(0);
     expect(places).toEqual([]);
     pointer('pointerup', 7, 4, 'touch');
+    pointer('click', 7, 4, 'touch');
     expect(places).toEqual([{ kind: 'point', square: { col: 7, row: 4 } }]);
   });
 

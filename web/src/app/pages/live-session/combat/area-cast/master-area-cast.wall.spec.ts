@@ -148,6 +148,46 @@ describe('MasterAreaCast: the master lays a Muralha de Fogo for an NPC', () => {
     });
   });
 
+  it('keeps one line of its own row over the two buttons, before and after the side', async () => {
+    const { el, settle, map, side } = await open();
+    const line = el.querySelector('[foot] app-area-seen-line')!;
+    expect(line.classList).toContain('foot__row');
+    expect(plain(line.textContent)).toContain('Toque no mapa para marcar onde a muralha fica.');
+    map.place.emit({ kind: 'point', square: { col: 6, row: 4 } });
+    await settle();
+    expect(plain(line.textContent)).toContain('Escolha o lado que queima.');
+    await side('Abaixo');
+    expect(plain(line.textContent)).toContain('Você vê 1 criatura na área.');
+    expect(el.querySelectorAll('[foot] [role="status"]')).toHaveLength(1);
+  });
+
+  it('says it is calculating under the map on a phone, and over it on a wider screen', async () => {
+    for (const phone of [true, false]) {
+      vi.stubGlobal('matchMedia', () => ({
+        matches: phone,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }));
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          observe = () => undefined;
+          disconnect = () => undefined;
+        },
+      );
+      const { el, settle, map, previewSpellArea } = await open();
+      previewSpellArea.mockReturnValue(new Promise(() => undefined));
+      map.place.emit({ kind: 'point', square: { col: 6, row: 4 } });
+      await settle();
+      const words = [...el.querySelectorAll('.status__line')];
+      expect(words).toHaveLength(1);
+      const area = el.querySelector('app-area-map')!;
+      const order = phone ? Node.DOCUMENT_POSITION_FOLLOWING : Node.DOCUMENT_POSITION_PRECEDING;
+      expect(area.compareDocumentPosition(words[0]) & order).toBeTruthy();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('goes to the list with "Próximo: quem está nela" and casts with the wall', async () => {
     const { el, button, settle, castSpell, map, side } = await open();
     map.place.emit({ kind: 'point', square: { col: 6, row: 4 } });

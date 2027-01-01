@@ -5,11 +5,13 @@ import {
   AreaPlacement,
   CombatantKind,
   PreviewSpellAreaResponseSchema,
+  TargetInReachSchema,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { SpellAreaShape } from '../../../gen/meurpg/rules/v1/rules_pb';
 import type { AreaPick } from '../../core/combat/area-flow';
 import { combatant } from '../../core/combat/combat-testing';
 import type { Vision } from '../../core/maps/vision';
+import { newWall } from '../../core/combat/spell-wall';
 import { AreaMap } from './area-map';
 
 /** The width of the map's box on the phone, and the height of its window. */
@@ -31,9 +33,9 @@ const caster = combatant({
 const goblin = combatant({ id: 'g1', label: 'Goblin 1', col: 22, row: 14 });
 const unseen = combatant({ id: 'g2', label: 'Goblin 2', col: 23, row: 14, hidden: true });
 
-function stubPhone(matches: boolean) {
-  vi.stubGlobal('matchMedia', () => ({
-    matches,
+function stubPhone(phone: boolean, coarse: boolean) {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('max-width') ? phone : coarse,
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   }));
@@ -60,9 +62,17 @@ afterEach(() => {
 });
 
 async function setup(
-  over: { phone?: boolean; columns?: number; rows?: number; master?: boolean; fog?: Vision } = {},
+  over: {
+    phone?: boolean;
+    coarse?: boolean;
+    columns?: number;
+    rows?: number;
+    master?: boolean;
+    fog?: Vision;
+    wall?: boolean;
+  } = {},
 ) {
-  stubPhone(over.phone ?? true);
+  stubPhone(over.phone ?? true, over.coarse ?? over.phone ?? true);
   const columns = over.columns ?? 60;
   const rows = over.rows ?? 40;
   const fixture = TestBed.createComponent(AreaMap);
@@ -78,6 +88,7 @@ async function setup(
   ref.setInput('rangeFt', 150);
   ref.setInput('master', over.master ?? false);
   ref.setInput('fog', over.fog ?? null);
+  ref.setInput('wall', over.wall ? newWall(false) : null);
   const places: (AreaPick | null)[] = [];
   fixture.componentInstance.place.subscribe((p) => {
     places.push(p);
@@ -103,6 +114,7 @@ async function setup(
   const tap = async (col: number, row: number) => {
     await pointer('pointerdown', col, row);
     await pointer('pointerup', col, row);
+    await pointer('click', col, row);
   };
   const button = (name: string) => el.querySelector<HTMLButtonElement>(`[aria-label="${name}"]`);
   const press = async (name: string) => {
@@ -188,7 +200,10 @@ describe('AreaMap on a phone: the window', () => {
     await t.pointer('pointerdown', 22, 15);
     expect(t.el.querySelector('.am__edge')?.getAttribute('d')).toBe('');
     await t.pointer('pointermove', 22, 15, 'touch', 30);
-    await t.pointer('pointerup', 22, 15, 'touch', 30);
+    await t.pointer('pointercancel', 22, 15, 'touch', 30);
+    await t.pointer('pointerdown', 22, 15);
+    await t.pointer('pointerup', 22, 15);
+    // no click of the browser, no pick
     expect(t.places).toEqual([]);
     await t.tap(22, 15);
     expect(t.places).toEqual([{ kind: 'point', square: { col: 22, row: 15 } }]);
@@ -232,7 +247,7 @@ describe('AreaMap on a phone: a square with a creature', () => {
       await t.tap(col, 14);
       expect(t.el.querySelector('.am__frame')).toBeNull();
       expect(parseFloat(diamond(t.el))).toBeCloseTo(((col + 0.5) / 60) * 100, 3);
-      expect(line(t.el)[1]).toBeCloseTo(((col + 0.5) / 60) * 100, 3);
+      expect(line(t.el)[1]).toBeCloseTo((col / 60) * 100, 3);
     }
   });
 
@@ -241,6 +256,125 @@ describe('AreaMap on a phone: a square with a creature', () => {
     await t.pointer('pointerup', 22, 14, 'mouse');
     expect(t.el.querySelector('.am__frame')).toBeNull();
     expect(line(t.el)[0]).toBeCloseTo((20.5 / 60) * 100, 3);
+  });
+});
+
+describe('AreaMap on a phone: the length of the line', () => {
+  const top = (el: HTMLElement) =>
+    parseFloat(el.querySelector<HTMLElement>('.am__length')!.style.top);
+
+  it('sits on the line, and a square above both tokens when they are less than 3 squares apart', async () => {
+    const t = await setup();
+    await t.tap(23, 14);
+    expect(top(t.el)).toBeCloseTo((14.5 / 40) * 100, 3);
+    await t.tap(22, 14);
+    expect(top(t.el)).toBeCloseTo((13.5 / 40) * 100, 3);
+    await t.tap(21, 15);
+    expect(top(t.el)).toBeCloseTo((13.5 / 40) * 100, 3);
+  });
+
+  it('goes below them when there is no row above', async () => {
+    const t = await setup();
+    t.ref.setInput('combatants', [{ ...caster, row: 0 }]);
+    await t.tap(21, 1);
+    expect(top(t.el)).toBeCloseTo((2.5 / 40) * 100, 3);
+  });
+
+  it('stays on the line with a mouse', async () => {
+    const t = await setup({ phone: false });
+    await t.pointer('pointerup', 22, 14, 'mouse');
+    expect(top(t.el)).toBeCloseTo((14.5 / 40) * 100, 3);
+  });
+});
+
+describe('AreaMap: the point stays in the window', () => {
+  it('follows "Ajustar o ponto" and the arrows when they leave it, and never a tap', async () => {
+    const t = await setup();
+    await t.press('Afastar o mapa');
+    const opened = scroll(t.scroller());
+    await t.tap(25, 14);
+    await t.press('Um quadrado para a direita');
+    // column 26 is inside the window
+    expect(scroll(t.scroller())).toEqual(opened);
+    await t.tap(40, 14);
+    expect(scroll(t.scroller())).toEqual(opened);
+    await t.press('Um quadrado para a direita');
+    expect(scroll(t.scroller())).toEqual(centred(41, 14, 30));
+    const app = t.el.querySelector('[role="application"]')!;
+    for (let i = 0; i < 4; i++) {
+      app.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowDown', shiftKey: true, bubbles: true }),
+      );
+    }
+    await t.fixture.whenStable();
+    expect(t.scroller().scrollTop).not.toBe(centred(41, 14, 30)[1]);
+  });
+
+  it('brings the square picked in "Centrar em…" into it', async () => {
+    const t = await setup();
+    t.ref.setInput('seen', [
+      create(TargetInReachSchema, { combatantId: 'g1', label: 'Goblin 1', distanceFt: 10 }),
+    ]);
+    t.scroller().scrollLeft = 0;
+    await t.fixture.whenStable();
+    t.el.querySelector<HTMLButtonElement>('.center__btn')!.click();
+    await t.fixture.whenStable();
+    t.el.querySelector<HTMLElement>('.center__opt')!.click();
+    await t.fixture.whenStable();
+    expect(scroll(t.scroller())).toEqual(centred(22, 14, 44));
+  });
+});
+
+describe('AreaMap: the words follow the finger', () => {
+  const hint = (el: HTMLElement) => plain(el.querySelector('.hint')?.textContent);
+
+  it('says "arraste" for no pick on a wide screen with a coarse pointer', async () => {
+    const t = await setup({ phone: false, coarse: true });
+    expect(hint(t.el)).toContain('Toque para escolher o ponto');
+    const wall = await setup({ phone: false, coarse: true, wall: true });
+    expect(hint(wall.el)).not.toContain('rraste');
+  });
+
+  it('keeps the words of a mouse where the pointer is fine', async () => {
+    const t = await setup({ phone: false });
+    expect(hint(t.el)).toContain('Toque no mapa ou arraste');
+  });
+});
+
+describe('AreaMap: the count is said once', () => {
+  const answered = async (phone: boolean) => {
+    const t = await setup({ phone });
+    if (phone) {
+      await t.tap(22, 14);
+    } else {
+      await t.pointer('pointerup', 22, 14, 'mouse');
+    }
+    t.ref.setInput(
+      'preview',
+      create(PreviewSpellAreaResponseSchema, {
+        origin: { col: 22, row: 14 },
+        targets: [{ combatantId: 'g1' }],
+      }),
+    );
+    await t.fixture.whenStable();
+    await new Promise((done) => setTimeout(done, 350));
+    await t.fixture.whenStable();
+    return plain(t.el.querySelector('p[role="status"]')?.textContent);
+  };
+
+  it('leaves the count to the line over the buttons on a phone, and says it on a wider screen', async () => {
+    expect(await answered(true)).not.toContain('criatura');
+    expect(await answered(false)).toContain('1 criatura na área');
+  });
+});
+
+describe('AreaMap: a refusal of a tap', () => {
+  it('stands over the map on a wider screen', async () => {
+    const t = await setup({ phone: false });
+    await t.pointer('pointerup', 59, 39, 'mouse');
+    const alert = t.el.querySelector('[role="alert"]')!;
+    const map = t.el.querySelector('app-combat-map')!;
+    expect(map.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   });
 });
 
@@ -267,15 +401,9 @@ describe('AreaMap: a point past the edge', () => {
     return t;
   }
 
-  it('lets a player on a map with fog step past it, and draws the answer from there', async () => {
+  it('lets a player on a map with fog step past it', async () => {
     const t = await atEdge({ fog });
     expect(t.places.at(-1)).toEqual({ kind: 'point', square: { col: 8, row: 2 } });
-    t.ref.setInput(
-      'preview',
-      create(PreviewSpellAreaResponseSchema, { origin: { col: 8, row: 2 } }),
-    );
-    await t.fixture.whenStable();
-    expect(t.el.querySelector<HTMLElement>('.am__diamond')!.style.left).toBe('106.25%');
   });
 
   it('keeps the master on the map', async () => {

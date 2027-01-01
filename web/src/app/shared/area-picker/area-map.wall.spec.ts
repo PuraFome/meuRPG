@@ -170,6 +170,7 @@ describe('AreaMap: a wall', () => {
     expect(aimed).toEqual([]);
     pointer('pointerdown', 3, 4, 'touch');
     pointer('pointerup', 3, 4, 'touch');
+    pointer('click', 3, 4, 'touch');
     expect(places).toEqual([{ kind: 'point', square: { col: 3, row: 4 } }]);
   });
 
