@@ -213,6 +213,9 @@ describe("CombatMap: the attacker's own side (#1925)", () => {
     expect(token('g1').classList.contains('cm__tk--aim')).toBe(true);
     expect(token('g3').classList.contains('cm__tk--dim')).toBe(true);
     expect(el.querySelector('.cm__pick')).toBeNull();
+    // The ring is a pseudo-element, which jsdom does not draw: its rule is read.
+    const css = Array.from(document.querySelectorAll('style'), (s) => s.textContent).join('');
+    expect(css).toMatch(/\.cm__tk--aim[^{]*:after\s*\{[^}]*pointer-events:\s*none/);
 
     const drops: unknown[] = [];
     fixture.componentInstance.tokenDrop.subscribe((d) => drops.push(d));

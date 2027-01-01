@@ -791,9 +791,9 @@ describe('CreatureActions: the side of the creature that acts (#1925)', () => {
   it('lists the other side first, then its own under a heading, marked with the handshake', async () => {
     const { root } = await open({ theatre: true });
     const rows = [...root.querySelectorAll('.targets__row')];
-    expect(rows.map((r) => (r.textContent ?? '').includes('do lado do Cão Infernal'))).toEqual(
-      rows.map((r) => (r.textContent ?? '').includes('Orc')),
-    );
+    const mine = (r: Element) => (r.textContent ?? '').includes('do lado do Cão Infernal');
+    expect(rows.map(mine)).toEqual([false, false, true]);
+    expect(rows[2].textContent).toContain('Orc');
     expect(root.querySelector('.targets .side')!.textContent).toContain('Do lado do Cão Infernal');
   });
 });

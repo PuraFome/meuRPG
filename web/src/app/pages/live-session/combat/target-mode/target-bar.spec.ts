@@ -317,3 +317,43 @@ describe('TargetBar with an ally among the targets', () => {
     expect(mode.status()).toBe('Brisa é o alvo, do seu lado');
   });
 });
+
+describe('TargetBar: the side of the one picked (#1925)', () => {
+  function picked(variant: 'bar' | 'card') {
+    const mode = new TargetMode((run) => run());
+    mode.begin({
+      key: 'spell:fire-bolt',
+      origin: null,
+      open: vi.fn(),
+      reading: () => '',
+      live: () => ({
+        name: 'Raio de Fogo',
+        rows: [
+          { id: 'b', label: 'Brisa', reason: '', note: '', ofSide: 'do seu lado' },
+          { id: 'g1', label: 'Goblin 1', reason: 'fora de alcance', note: '' },
+        ],
+        rule: { kind: 'single', max: 1, min: 1 },
+        detail: '',
+        foe: true,
+      }),
+    });
+    const fixture = TestBed.createComponent(TargetBar);
+    fixture.componentRef.setInput('mode', mode);
+    fixture.componentRef.setInput('variant', variant);
+    mode.tap('b');
+    fixture.detectChanges();
+    return { fixture, mode, el: fixture.nativeElement as HTMLElement };
+  }
+
+  it("keeps the side on the laptop's card when a dimmed creature is tapped", () => {
+    const { fixture, mode, el } = picked('card');
+    mode.tap('g1');
+    fixture.detectChanges();
+    expect(el.querySelector('.head__hint')?.textContent).toContain('Brisa está do seu lado.');
+  });
+
+  it('gives the handshake the gap of an icon before the words', () => {
+    const { el } = picked('bar');
+    expect(getComputedStyle(el.querySelector('.head__side')!).marginRight).toBe('6px');
+  });
+});

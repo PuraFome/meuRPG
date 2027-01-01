@@ -1,10 +1,11 @@
-import { create } from '@bufbuild/protobuf';
+import { type MessageInitShape, create } from '@bufbuild/protobuf';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import {
+  CombatantSide,
   CombatantState,
   SpellCastSchema,
   SpellTargetsSchema,
@@ -58,127 +59,137 @@ const reach = (id: string, label: string, feet: number) =>
     distanceFt: feet,
   });
 
-describe('CastSheet: Metamagic (PM-07c 11)', () => {
-  const castSpell = vi.fn();
-  const close = vi.fn();
+const castSpell = vi.fn();
+const close = vi.fn();
 
-  function open(
-    over: {
-      points?: { left: number; total: number } | null;
-      options?: CastSheetData['metamagic'];
-      /** A target between the range and the doubled range (120 ft, Hold Person at 60 ft) and one beyond both (130 ft). */
-      holdPerson?: boolean;
-      targets?: ReturnType<typeof reach>[];
-      people?: ReturnType<typeof combatant>[];
-    } = {},
-  ) {
-    TestBed.resetTestingModule();
-    const nael = combatant({ id: 'n', label: 'Nael', mine: true, characterId: 'nc' });
-    const data = {
-      campaignId: 'c',
-      encounterId: 'enc',
-      casterId: 'n',
-      round: 2,
+function sheet(
+  over: {
+    points?: { left: number; total: number } | null;
+    options?: CastSheetData['metamagic'];
+    /** A target between the range and the doubled range (120 ft, Hold Person at 60 ft) and one beyond both (130 ft). */
+    holdPerson?: boolean;
+    targets?: ReturnType<typeof reach>[];
+    people?: ReturnType<typeof combatant>[];
+    side?: CombatantSide;
+    details?: MessageInitShape<typeof SpellDetailsSchema>;
+  } = {},
+) {
+  TestBed.resetTestingModule();
+  const nael = combatant({
+    id: 'n',
+    label: 'Nael',
+    mine: true,
+    characterId: 'nc',
+    side: over.side,
+  });
+  const data = {
+    campaignId: 'c',
+    encounterId: 'enc',
+    casterId: 'n',
+    round: 2,
+    spellKey: 'spell:ray-of-frost',
+    name: 'Raio de Gelo',
+    level: 0,
+    concentration: false,
+    cantripDice: '1d8',
+    economy: ActionEconomy.ACTION,
+    slots: [],
+    usage: [],
+    pact: null,
+    targets: create(SpellTargetsSchema, {
       spellKey: 'spell:ray-of-frost',
-      name: 'Raio de Gelo',
-      level: 0,
-      concentration: false,
-      cantripDice: '1d8',
-      economy: ActionEconomy.ACTION,
-      slots: [],
-      usage: [],
-      pact: null,
-      targets: create(SpellTargetsSchema, {
-        spellKey: 'spell:ray-of-frost',
-        maxTargets: 1,
-        targets: over.holdPerson
-          ? [
-              create(TargetInReachSchema, { ...reach('g1', 'Goblin 1', 120), tooFar: true }),
-              create(TargetInReachSchema, {
-                ...reach('g2', 'Goblin 2', 130),
-                tooFar: true,
-                tooFarDistant: true,
-              }),
-            ]
-          : (over.targets ?? [reach('g1', 'Goblin 1', 20), reach('g2', 'Goblin 2', 25)]),
-      }),
-      shieldFree: null,
-      shieldName: '',
-      attackBonus: 0,
-      diceMode: DiceMode.PLAYERS_CHOOSE,
-      preference: DicePreference.APP,
-      state: {
-        encounter: signal(encounter({ combatants: [nael, ...(over.people ?? [])] })),
-        apply: vi.fn(),
-      },
-      metamagic: over.options ?? [
-        option('feature:metamagic-twinned-spell', 'Magia Duplicada', 1),
-        option(
-          'feature:metamagic-careful-spell',
-          'Magia Cuidadosa',
-          1,
-          'O Raio de Gelo não pede teste de resistência.',
-        ),
-      ],
-      sorceryPoints: over.points === undefined ? { left: 5, total: 5 } : over.points,
-    } as unknown as CastSheetData;
-    TestBed.configureTestingModule({
-      providers: [
-        { provide: CombatClient, useValue: fakeCombatClient({ castSpell }) },
-        {
-          provide: SpellCatalog,
-          useValue: {
-            details: () =>
-              Promise.resolve(
-                create(
-                  SpellDetailsSchema,
-                  over.holdPerson ? { range: { kind: SpellRangeKind.RANGED, distanceFt: 60 } } : {},
-                ),
+      maxTargets: 1,
+      targets: over.holdPerson
+        ? [
+            create(TargetInReachSchema, { ...reach('g1', 'Goblin 1', 120), tooFar: true }),
+            create(TargetInReachSchema, {
+              ...reach('g2', 'Goblin 2', 130),
+              tooFar: true,
+              tooFarDistant: true,
+            }),
+          ]
+        : (over.targets ?? [reach('g1', 'Goblin 1', 20), reach('g2', 'Goblin 2', 25)]),
+    }),
+    shieldFree: null,
+    shieldName: '',
+    attackBonus: 0,
+    diceMode: DiceMode.PLAYERS_CHOOSE,
+    preference: DicePreference.APP,
+    state: {
+      encounter: signal(encounter({ combatants: [nael, ...(over.people ?? [])] })),
+      apply: vi.fn(),
+    },
+    metamagic: over.options ?? [
+      option('feature:metamagic-twinned-spell', 'Magia Duplicada', 1),
+      option(
+        'feature:metamagic-careful-spell',
+        'Magia Cuidadosa',
+        1,
+        'O Raio de Gelo não pede teste de resistência.',
+      ),
+    ],
+    sorceryPoints: over.points === undefined ? { left: 5, total: 5 } : over.points,
+  } as unknown as CastSheetData;
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: CombatClient, useValue: fakeCombatClient({ castSpell }) },
+      {
+        provide: SpellCatalog,
+        useValue: {
+          details: () =>
+            Promise.resolve(
+              create(
+                SpellDetailsSchema,
+                over.holdPerson
+                  ? { range: { kind: SpellRangeKind.RANGED, distanceFt: 60 } }
+                  : (over.details ?? {}),
               ),
-          },
+            ),
         },
-        { provide: MAT_DIALOG_DATA, useValue: data },
-        { provide: MatDialogRef, useValue: { close, disableClose: false } },
-      ],
-    });
-    const fixture = TestBed.createComponent(CastSheet);
+      },
+      { provide: MAT_DIALOG_DATA, useValue: data },
+      { provide: MatDialogRef, useValue: { close, disableClose: false } },
+    ],
+  });
+  const fixture = TestBed.createComponent(CastSheet);
+  fixture.detectChanges();
+  const el = fixture.nativeElement as HTMLElement;
+  const settle = async () => {
+    await fixture.whenStable();
     fixture.detectChanges();
-    const el = fixture.nativeElement as HTMLElement;
-    const settle = async () => {
-      await fixture.whenStable();
-      fixture.detectChanges();
-      await fixture.whenStable();
-      fixture.detectChanges();
-    };
-    const button = (text: string) =>
-      Array.from(el.querySelectorAll('button')).find((b) => flat(b).includes(text));
-    const meta = () => el.querySelector('app-metamagic-picker');
-    const check = (label: string) => {
-      const box = Array.from(
-        meta()!.querySelectorAll<HTMLInputElement>('input[type=checkbox]'),
-      ).find((c) => flat(c.closest('label')).includes(label))!;
-      box.checked = !box.checked;
-      box.dispatchEvent(new Event('change'));
-      fixture.detectChanges();
-    };
-    const pickRadio = (scope: Element, label: string) => {
-      const r = Array.from(scope.querySelectorAll<HTMLInputElement>('input[type=radio]')).find(
-        (x) => flat(x.closest('label')).includes(label),
-      )!;
-      r.checked = true;
-      r.dispatchEvent(new Event('change'));
-      fixture.detectChanges();
-    };
-    return { fixture, el, settle, button, meta, check, pickRadio };
-  }
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+  const button = (text: string) =>
+    Array.from(el.querySelectorAll('button')).find((b) => flat(b).includes(text));
+  const meta = () => el.querySelector('app-metamagic-picker');
+  const check = (label: string) => {
+    const box = Array.from(meta()!.querySelectorAll<HTMLInputElement>('input[type=checkbox]')).find(
+      (c) => flat(c.closest('label')).includes(label),
+    )!;
+    box.checked = !box.checked;
+    box.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  };
+  const pickRadio = (scope: Element, label: string) => {
+    const r = Array.from(scope.querySelectorAll<HTMLInputElement>('input[type=radio]')).find((x) =>
+      flat(x.closest('label')).includes(label),
+    )!;
+    r.checked = true;
+    r.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  };
+  return { fixture, el, settle, button, meta, check, pickRadio };
+}
 
+describe('CastSheet: Metamagic (PM-07c 11)', () => {
   beforeEach(() => {
     castSpell.mockReset();
     close.mockReset();
   });
 
   it('lists only the known options with their cost, the one the spell does not take greyed with the reason', async () => {
-    const { el, settle, meta } = open();
+    const { el, settle, meta } = sheet();
     await settle();
     expect(flat(meta()?.querySelector('h3'))).toBe(
       'Metamagia · 2 opções conhecidas · Pontos de Feitiçaria: 5 de 5',
@@ -201,7 +212,7 @@ describe('CastSheet: Metamagic (PM-07c 11)', () => {
       distanceFt: 20,
       state: CombatantState.DOWN,
     });
-    const { settle, check, meta } = open({
+    const { settle, check, meta } = sheet({
       targets: [down, reach('g1', 'Goblin 1', 25)],
       people: [combatant({ id: 'b', label: 'Brisa', state: CombatantState.DOWN })],
       options: [option('feature:metamagic-careful-spell', 'Magia Cuidadosa', 1)],
@@ -213,13 +224,13 @@ describe('CastSheet: Metamagic (PM-07c 11)', () => {
   });
 
   it('shows no Metamagic at all for a caster that knows none', async () => {
-    const { meta, settle } = open({ options: [] });
+    const { meta, settle } = sheet({ options: [] });
     await settle();
     expect(meta()).toBeNull();
   });
 
   it('shows what was chosen, the cost on the button and what is missing (the second target of Twinned Spell)', async () => {
-    const { el, settle, check, button } = open();
+    const { el, settle, check, button } = sheet();
     await settle();
     check('Magia Duplicada');
     expect(flat(el.querySelector('.mm__line'))).toBe('Você escolheu: Magia Duplicada (1 ponto).');
@@ -240,7 +251,7 @@ describe('CastSheet: Metamagic (PM-07c 11)', () => {
       }),
       summoned: [],
     });
-    const { el, settle, check, button, pickRadio } = open();
+    const { el, settle, check, button, pickRadio } = sheet();
     await settle();
     check('Magia Duplicada');
     pickRadio(el.querySelector('app-cast-targets')!, 'Goblin 1');
@@ -269,7 +280,7 @@ describe('CastSheet: Metamagic (PM-07c 11)', () => {
   });
 
   it('lists the targets by the doubled range once Distant Spell is chosen (#1103)', async () => {
-    const { el, settle, check, pickRadio } = open({
+    const { el, settle, check, pickRadio } = sheet({
       holdPerson: true,
       options: [option('feature:metamagic-distant-spell', 'Magia Distante', 1)],
     });
@@ -292,7 +303,7 @@ describe('CastSheet: Metamagic (PM-07c 11)', () => {
   });
 
   it('"Sem Metamagia" unmarks the option and the cast goes without it', async () => {
-    const { el, settle, check, button } = open();
+    const { el, settle, check, button } = sheet();
     await settle();
     check('Magia Duplicada');
     button('Sem Metamagia')!.click();
@@ -303,7 +314,7 @@ describe('CastSheet: Metamagic (PM-07c 11)', () => {
   });
 
   it('greys the other options with the reason once one is marked, except Empowered Spell', async () => {
-    const { meta, settle, check } = open({
+    const { meta, settle, check } = sheet({
       options: [
         option('feature:metamagic-twinned-spell', 'Magia Duplicada', 1),
         option('feature:metamagic-heightened-spell', 'Magia Aumentada', 3),
@@ -318,7 +329,7 @@ describe('CastSheet: Metamagic (PM-07c 11)', () => {
   });
 
   it('says the points are not enough instead of casting, and sends nothing', async () => {
-    const { el, settle, check, button, pickRadio } = open({
+    const { el, settle, check, button, pickRadio } = sheet({
       points: { left: 0, total: 5 },
       options: [option('feature:metamagic-twinned-spell', 'Magia Duplicada', 1)],
     });
@@ -331,5 +342,37 @@ describe('CastSheet: Metamagic (PM-07c 11)', () => {
     button('Conjurar e gastar 1 ponto')!.click();
     await settle();
     expect(castSpell).not.toHaveBeenCalled();
+  });
+});
+
+describe("CastSheet: the caster's side (#1925)", () => {
+  const ally = (id: string, label: string) => combatant({ id, label, side: CombatantSide.PARTY });
+  const open = (targets: ReturnType<typeof reach>[], over: Record<string, unknown> = {}) =>
+    sheet({
+      side: CombatantSide.PARTY,
+      people: [ally('b', 'Brisa'), ally('t', 'Toren')],
+      targets,
+      ...over,
+    });
+  const foes = [reach('g1', 'Goblin 1', 20), reach('g2', 'Goblin 2', 25)];
+  const friends = [reach('b', 'Brisa', 5), reach('t', 'Toren', 5)];
+
+  it('heads its own side in the list of targets, and in the second one of Twinned Spell', async () => {
+    const { el, settle, check, pickRadio } = open([...foes, ...friends]);
+    await settle();
+    const targets = el.querySelector('app-cast-targets')!;
+    expect(targets.textContent).toContain('Do seu lado');
+    check('Magia Duplicada');
+    // The first of its side is the first target: the heading goes to the next one.
+    pickRadio(targets, 'Brisa');
+    const second = el.querySelector('app-metamagic-picker app-resource-pick')!;
+    expect(second.textContent).toContain('Do seu lado');
+    expect(second.querySelectorAll('.side--end').length).toBe(1);
+  });
+
+  it('heads a save spell that lists only allies', async () => {
+    const { el, settle } = open(friends, { details: { save: {} } });
+    await settle();
+    expect(el.querySelector('app-cast-targets')!.textContent).toContain('Do seu lado');
   });
 });

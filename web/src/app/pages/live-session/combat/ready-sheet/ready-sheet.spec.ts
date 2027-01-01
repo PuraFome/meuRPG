@@ -559,7 +559,10 @@ describe('ReadySheet, who the trigger names', () => {
     expect(named()).toEqual(harmsFirst);
     kind('Outra');
     expect(named()).toEqual(ownFirst);
-    expect(open(options(), attackList('b')).named()).toEqual(ownFirst);
+    // An attack harms whoever its list begins with.
+    const onlyAllies = open(options(), attackList('b'));
+    expect(onlyAllies.named()).toEqual(harmsFirst);
+    expect(onlyAllies.group()).toBe('Do seu lado');
     expect(open(options()).named()).toEqual(harmsFirst);
   });
 

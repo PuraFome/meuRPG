@@ -198,3 +198,23 @@ describe('target-pick: the words of the side', () => {
     expect(words(['g'], ally).lead).toBeUndefined();
   });
 });
+
+describe('target-pick: darts with an ally offered', () => {
+  const darts = (sides: ReadonlyMap<string, string>) =>
+    pickWords({
+      name: 'Mísseis Mágicos',
+      rule: DARTS,
+      picks: [],
+      labels: new Map(),
+      detail: '',
+      foe: true,
+      sides,
+    }).hint;
+
+  it('says that allies have no ring', () => {
+    expect(darts(new Map([['b', 'do seu lado']]))).toBe(
+      'Cada toque põe um dardo; um alvo pode levar vários. Aliados ficam sem anel.',
+    );
+    expect(darts(new Map())).toBe('Cada toque põe um dardo; um alvo pode levar vários.');
+  });
+});

@@ -49,7 +49,7 @@ const options = {
 } as never;
 
 describe('NpcCard: "Alvo" tells the side of the creature (#1925)', () => {
-  async function open() {
+  async function open(theatre = false) {
     TestBed.configureTestingModule({
       providers: [{ provide: CombatClient, useValue: fakeCombatClient({}) }],
     });
@@ -61,12 +61,14 @@ describe('NpcCard: "Alvo" tells the side of the creature (#1925)', () => {
     set('subject', goblin);
     set('state', {
       apply: vi.fn(),
+      encounter: () => encounter({ combatants: people }),
       removals: () => [],
       movedAwayText: () => '',
       saves: () => [],
     } as unknown as CombatState);
     set('options', options);
     set('mapAim', aim);
+    set('theatre', theatre);
     await settle(fixture);
     return { fixture, aim, el: fixture.nativeElement as HTMLElement };
   }
@@ -95,5 +97,30 @@ describe('NpcCard: "Alvo" tells the side of the creature (#1925)', () => {
     await settle(fixture);
     const panel = document.querySelector<HTMLElement>('.nc-aim-panel')!;
     expect(panel.style.maxHeight).toBe(`${window.innerHeight - 8}px`);
+  });
+
+  it('puts the handshake of a warned row just before its gavel', async () => {
+    const { fixture, el } = await open();
+    el.querySelector<HTMLElement>('.aim__field .mat-mdc-select-trigger')!.click();
+    await settle(fixture);
+    const gavel = document.querySelector('mat-optgroup mat-option .aim__gavel')!;
+    expect(gavel.previousElementSibling?.classList.contains('side--end')).toBe(true);
+    fixture.destroy();
+  });
+
+  it('takes the aim off the map when the turn passes', async () => {
+    const { fixture, aim } = await open();
+    expect(aim()).not.toBeNull();
+    // The new turn's options are not read yet.
+    fixture.componentRef.setInput('options', undefined);
+    await settle(fixture);
+    expect(aim()).toBeNull();
+    fixture.destroy();
+  });
+
+  it('never tells an aim without a map', async () => {
+    const { fixture, aim } = await open(true);
+    expect(aim()).toBeNull();
+    fixture.destroy();
   });
 });

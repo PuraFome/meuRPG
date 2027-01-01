@@ -855,3 +855,25 @@ describe("CombatMapCard: the marks of the master's map (#1925)", () => {
     expect(map.aim()).toBe(aim);
   });
 });
+
+describe("CombatMapCard: the legend of the monster's aim (#1925)", () => {
+  const aim = { ring: new Set<string>(), dim: new Set<string>(), legend: 'Alvo do Goblin 1' };
+  const pick = [{ id: 'p', label: 'Pensantus', reason: '', note: '', count: 0, mode: 'offer' }];
+  const swatch = (el: HTMLElement, words: string) =>
+    Array.from(el.querySelectorAll('.legend li'))
+      .find((li) => plain(li.textContent) === words)!
+      .querySelector<HTMLElement>('.mr-swatch')!;
+
+  it('draws its ring solid, and not the offer ring', () => {
+    const { el } = mount({ aim, pick });
+    expect(getComputedStyle(swatch(el, 'Alvo do Goblin 1')).borderStyle).toBe('solid');
+    expect(swatch(el, 'Pode receber a oferta').classList.contains('mr-swatch--aim')).toBe(false);
+  });
+
+  it('leaves the ringed "Vez" out while the aim is on', () => {
+    const entries = (el: HTMLElement) =>
+      Array.from(el.querySelectorAll('.legend li'), (li) => plain(li.textContent));
+    expect(entries(mount().el)).toContain('Vez');
+    expect(entries(mount({ aim }).el)).not.toContain('Vez');
+  });
+});

@@ -135,3 +135,48 @@ describe('ReadiedAimList: a held spell that keeps its area, without a map', () =
     }
   });
 });
+
+describe('ReadiedAimList: the side in a held spell', () => {
+  const me = combatant({ id: 'me', label: 'Pensantus', side: CombatantSide.PARTY });
+  const ally = combatant({ id: 'b', label: 'Brisa', side: CombatantSide.PARTY });
+  const goblin = combatant({ id: 'g1', label: 'Goblin 1' });
+
+  async function held(spellTargets: object[], combatants: (typeof me)[]) {
+    const turnOptions = vi
+      .fn()
+      .mockResolvedValue(create(GetTurnOptionsResponseSchema, { spellTargets }));
+    TestBed.configureTestingModule({
+      providers: [{ provide: CombatClient, useValue: fakeCombatClient({ turnOptions }) }],
+    });
+    const fixture = TestBed.createComponent(ReadiedAimList);
+    for (const [name, value] of Object.entries({
+      campaignId: 'c',
+      encounterId: 'enc',
+      readied: create(ReadiedActionSchema, { kind: ReadiedKind.SPELL, actionKey: 'spell:bane' }),
+      encounter: encounter({ combatants }),
+      reactorId: 'me',
+    })) {
+      fixture.componentRef.setInput(name, value);
+    }
+    await settle(fixture);
+    return text(fixture.nativeElement as HTMLElement);
+  }
+
+  const bane = (ids: string[]) =>
+    create(SpellTargetsSchema, {
+      spellKey: 'spell:bane',
+      maxTargets: 1,
+      targets: ids.map((id) => create(TargetInReachSchema, { combatantId: id, label: id })),
+    });
+
+  it('heads its own side in the list the server gives', async () => {
+    expect(await held([bane(['g1', 'b'])], [me, ally, goblin])).toContain('Do seu lado');
+  });
+
+  it('tells no side and keeps the order of the fight when the server lists nothing', async () => {
+    const said = await held([], [goblin, me, ally]);
+    expect(said).not.toContain('Do seu lado');
+    expect(said.indexOf('Goblin 1')).toBeLessThan(said.indexOf('Pensantus'));
+    expect(said.indexOf('Pensantus')).toBeLessThan(said.indexOf('Brisa'));
+  });
+});
