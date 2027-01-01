@@ -692,12 +692,7 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
     });
 
     it('names the condition a released held spell gave, as the master reads it (#1934)', async () => {
-      const s = setup({
-        kind: ReadiedKind.SPELL,
-        actionKey: 'spell:hold-person',
-        actionNamePt: 'Imobilizar Pessoa',
-        targetCombatantId: 'z1',
-      });
+      const s = await open();
       api.answerReaction.mockImplementation(async () => ({
         encounter: encounter({
           revision: 5,
@@ -728,11 +723,8 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
           ],
         } as never),
       }));
-      await settle(s.fixture);
-      await settle(s.fixture);
-      buttons(s.el)
-        .find((b) => plain(b.textContent) === 'Soltar por Tor')!
-        .click();
+      await typeD20(s, '14');
+      stepButton(s.el, 'Confirmar 14').click();
       await settle(s.fixture);
       expect(plain(s.el.querySelector('app-cast-result')?.textContent)).toContain(
         'Condição Paralisado.',
