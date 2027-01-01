@@ -341,7 +341,8 @@ export class LiveSession {
   });
   /** The player's rail says whether its "Conversa" tab is the open one (the slot counts the lines only while it is). */
   protected readonly railShownFollows = effect(() => {
-    const shown = this.playerRail() && this.slot.railTab() === 'chat';
+    // Until the fight is read, the rail may be about to become the combat's: the chat in it is not yet read.
+    const shown = this.playerRail() && this.combat.known() && this.slot.railTab() === 'chat';
     if (this.playerRail()) {
       this.slot.railShown.set(shown);
     }
