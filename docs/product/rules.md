@@ -679,6 +679,7 @@ The master sees everything.
 A player sees a group only if it has a player character.
 A group of NPCs belongs to the master: the player sees the NPCs by name, with no box and no total, and on their turn reads "Vez dos Goblins".
 A hidden member is never named: the turn waits for the master's part as "Falta o mestre".
+A defeated member leaves the shared turn; undoing the damage gives its part back.
 
 **Spells and reactions.**
 

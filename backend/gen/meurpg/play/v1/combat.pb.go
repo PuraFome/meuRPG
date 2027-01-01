@@ -5039,7 +5039,8 @@ type Encounter struct {
 	// it is, the ones who still act and the ones whose part ended
 	// (Combatant.turn_part_ended). Empty in SETUP, when ENDED and when nobody is
 	// on turn. A group of one has one id. A creature that acts with its owner's
-	// bonus action (Combatant.acts_on_owner_bonus) is never a member.
+	// bonus action (Combatant.acts_on_owner_bonus) is never a member, and a
+	// defeated one has left the turn, but for the last with a part open.
 	//   - The master gets every member.
 	//   - A player gets it only for a group that holds a player's character,
 	//     without any member hidden from them, and for a group of NPCs alone

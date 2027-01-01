@@ -63,6 +63,11 @@ func livingIDs(group []playdb.Combatant, skip string) []string {
 	return ids
 }
 
+// sharedIDs are the group's IDs as the turn is told: a defeated member has left it, but for current (see firstActing).
+func sharedIDs(group []playdb.Combatant, current string) []string {
+	return idsOf(slices.DeleteFunc(slices.Clone(group), func(c playdb.Combatant) bool { return c.Defeated && c.ID != current }))
+}
+
 // nextTurnGroup says who takes the turn after the group that holds current:
 // the living members of the next group that has any, in order, and whether
 // the round changed to find it (it wrapped past the last group). skip is a

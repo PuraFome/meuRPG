@@ -741,12 +741,10 @@ describe("CombatState: a turn of a commanded creature's owner is read again (#87
       ).toBe(true);
     });
 
-    it('gives a fresh economy to every tied member, of any kind', () => {
-      const spent = { ...owner, actionUsed: true };
-      const state = new CombatState();
-      state.apply(encounter({ currentCombatantId: 'z', combatants: [before, tied, spent] }));
-      state.applyTurn({ encounterId: 'enc', round: 2, currentCombatantId: 'g', masterTurn: false });
-      expect(state.encounter()!.combatants.find((c) => c.id === 'n')!.actionUsed).toBe(false);
+    it('reads it again for a tie of any kind, since the turn is shared', () => {
+      expect(turnTo('g', { currentCombatantId: 'z', combatants: [before, tied, owner] })).toBe(
+        false,
+      );
     });
   });
 });

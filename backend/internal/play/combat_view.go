@@ -461,8 +461,8 @@ type turnView struct {
 
 // turnFor works out the turn for the viewer.
 //
-//   - The master sees the whole group, and its first member who acts is the
-//     current one.
+//   - The master sees the group without its defeated members (sharedIDs), and
+//     its first member who acts is the current one.
 //   - A player sees a group that holds a player's character with the members
 //     they see (never a hidden one), and the first of them who acts is the
 //     current one. When every member who acts is hidden, it is the master's
@@ -487,7 +487,7 @@ func (d *encounterData) turnFor(v combatViewer) turnView {
 	if !someone {
 		return turnView{}
 	}
-	return turnView{currentID: first.ID, groupIDs: idsOf(members), flags: true}
+	return turnView{currentID: first.ID, groupIDs: sharedIDs(members, first.ID), flags: true}
 }
 
 // saveMakers are who makes each saving throw of an effect or of a concentration that holds the combat.
@@ -508,24 +508,20 @@ func (d *encounterData) saveMakers() []playdb.Combatant {
 // saving throws that wait. With nobody acting, the turn goes on only while there are such throws and
 // the player sees none of who makes them: it is then the master's.
 func playerTurn(v combatViewer, members, saving []playdb.Combatant) turnView {
-	var seen []playdb.Combatant
-	for _, c := range members {
-		if v.sees(c) {
-			seen = append(seen, c)
-		}
-	}
+	seen := slices.DeleteFunc(slices.Clone(members), func(c playdb.Combatant) bool { return !v.sees(c) })
 	hasPlayer := slices.ContainsFunc(members, inParty) // a player's character or its creature: a player plays it
 	first, visibleActs := firstActing(seen)
+	group := sharedIDs(seen, first.ID)
 	if !visibleActs {
 		if _, acts := firstActing(members); !acts && (len(saving) == 0 || slices.ContainsFunc(saving, v.sees)) {
 			return turnView{}
 		}
-		return turnView{masterTurn: true, groupIDs: idsOf(seen), flags: hasPlayer} // only hidden members act
+		return turnView{masterTurn: true, groupIDs: group, flags: hasPlayer} // only hidden members act
 	}
-	if !hasPlayer && len(seen) > 1 {
-		return turnView{groupIDs: idsOf(seen)} // NPCs alone: named by the group, none picked
+	if !hasPlayer && len(group) > 1 {
+		return turnView{groupIDs: group} // NPCs alone: named by the group, none picked
 	}
-	return turnView{currentID: first.ID, groupIDs: idsOf(seen), flags: hasPlayer}
+	return turnView{currentID: first.ID, groupIDs: group, flags: hasPlayer}
 }
 
 // firstActing is the member whose part is running. A living member is the

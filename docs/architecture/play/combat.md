@@ -314,6 +314,7 @@ stateDiagram-v2
   The player sees `master_turn` while it waits (the rule of a hidden member above).
 - **A save that holds the turn.** The turn of a creature a player does not see lasts, for that player, until the saving throws that hold it are answered (`playerTurn`, `saveMakers`). A save that holds nothing, as the one a player's damage asks of a creature they do not see, may still be open when the turn passes.
 - **Who still acts.** `othersActing` counts members whose part has not ended and who are not defeated; a member that dies or is taken to 0 HP (an NPC) never holds the group, and the current member is the first living one (`turnFor`).
+- **A defeated member leaves the turn.** It is not in `turn_group_ids`, for the master or a player (`sharedIDs`), but for the last one with a part open, which `firstActing` names. Its `turn_state` is not written, so undoing the damage gives its part back.
 - **Start of the turn.** `startTurn` ends what ends at the start of effects, resets for each living member the movement, action, bonus action, Dash, reaction, Shield bonus and the death save due (`ResetCombatantTurn`), and points `current_combatant_id` at the first.
 - **"Is it their turn"** is always `actsNow` (in the turn and the part not ended): `MoveCombatant`, `RollAttack`, `RollDamage`, `TakeAction`, `CastSpell`, the death saves, the reactions and `GetTurnOptions`.
   The master takes an ended part or a passed turn back ([Undo](undo.md#the-end-of-a-turn)).
@@ -326,6 +327,7 @@ stateDiagram-v2
   No stream event of its own: `encounter_changed` and `turn_changed` suffice.
 - **On the web.** `core/combat/joint-turn.ts` (pure) groups the order; the master's card is `joint-card`, and `end-part` and `joint-others` are the player's.
   `CombatState.applyTurn` reads the combat again when `turn_changed` moves the current combatant inside the same round (a part ended in the group): the event does not say whose part ended. The screen that made the call already holds the answer, which is newer than the event.
+  It also reads it when the turn that begins is shared as far as the page can tell (a tied combatant that is not defeated, or, for a player, a group of NPCs with no current combatant): the event does not say who is in it. A turn of one is patched in place.
 
 ## Who sees what (RN-10, RN-20)
 
