@@ -447,13 +447,36 @@ func takeOutOfTheTurn(ctx context.Context, c *combatTx, cs []playdb.Combatant, w
 }
 
 // writeDeathSaves writes a combatant's death saves and, for a player's character, the counts kept
-// with its vitals. A character with hit points keeps none, so a change of hit points comes first.
+// with its vitals, told again when they changed. A character with hit points keeps none, so a change of hit points comes
+// first.
 func (s *Service) writeDeathSaves(ctx context.Context, c *combatTx, who playdb.Combatant, p playdb.SetCombatantDeathSavesParams) error {
 	p.ID = who.ID
 	if err := c.q.SetCombatantDeathSaves(ctx, p); err != nil || who.Kind != kindPlayer {
 		return err
 	}
-	return s.vitals.SetKeptDeathSaves(ctx, c.tx, who.CharacterID, p.DeathSuccesses, p.DeathFailures)
+	err := s.vitals.SetKeptDeathSaves(ctx, c.tx, who.CharacterID, p.DeathSuccesses, p.DeathFailures)
+	if err == nil && (p.DeathSuccesses != who.DeathSuccesses || p.DeathFailures != who.DeathFailures) {
+		err = s.tellCounts(ctx, c, who.CharacterID)
+	}
+	return err
+}
+
+// tellCounts queues the vitals of a character at 0 hit points, its counts as they stand, to be told after the commit.
+func (s *Service) tellCounts(ctx context.Context, c *combatTx, characterID string) error {
+	now, err := s.vitals.GetVitalsTx(ctx, c.tx, c.session.CampaignID, characterID)
+	if err == nil && now.GetHitPointsCurrent() == 0 {
+		c.told = append(c.told, now)
+	}
+	return err
+}
+
+// recount puts new counts on copies of a character's vitals read before they were written: those are told last.
+func recount(characterID string, successes, failures int32, copies ...*playv1.CharacterVitals) {
+	for _, v := range copies {
+		if v.GetCharacterId() == characterID && v.GetHitPointsCurrent() == 0 {
+			v.DeathSuccesses, v.DeathFailures = successes, failures
+		}
+	}
 }
 
 // playerJoined ends the familiar's sight a joining player's character had (MR-036: an action of a turn there), makes one

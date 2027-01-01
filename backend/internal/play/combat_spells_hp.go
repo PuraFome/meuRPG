@@ -448,6 +448,7 @@ func (s *Service) dropToZero(ctx context.Context, c *combatTx, t fxTarget, h *ca
 	}); err != nil {
 		return nil, fmt.Errorf("fail the death saves: %w", err)
 	}
+	recount(t.c.CharacterID, 0, combat.DeathSaveGoal, after)
 	return after, s.breakConcentration(ctx, c, &t.c, nil)
 }
 

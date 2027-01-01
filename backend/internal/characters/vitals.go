@@ -210,6 +210,8 @@ func vitalsToProto(row vitalsRow, m vitalsMax) *playv1.CharacterVitals {
 	if row.HitPointsCurrent != nil {
 		v.HitPointsCurrent = min(*row.HitPointsCurrent, v.HitPointsMax)
 	}
+	v.DeathSuccesses, v.DeathFailures = conv.OrZero(row.DeathSuccesses), conv.OrZero(row.DeathFailures)
+	countsOnlyAtZero(v)
 	// The hit dice spent, by size: the sum is the count the older clients read.
 	spent := hitDiceUsedOf(row, m)
 	v.HitDiceUsed = i32(spent.Total())
@@ -381,6 +383,7 @@ func (s *Service) AdjustVitals(ctx context.Context, tx pgx.Tx, campaignID, chara
 	if err := s.saveStateChange(ctx, tx, r.row.ID, before, after); err != nil {
 		return nil, nil, err
 	}
+	countsOnlyAtZero(after)
 	after.Revision = saved.Revision
 	after.UpdatedAt = timestamppb.New(saved.UpdatedAt)
 	return before, after, nil
@@ -576,6 +579,7 @@ func (s *Service) SetHitPointsMaxBonus(ctx context.Context, tx pgx.Tx, campaignI
 	}
 	after = proto.CloneOf(before)
 	after.HitPointsMaxBonus, after.HitPointsMax, after.HitPointsCurrent = bonus, newMax, current
+	countsOnlyAtZero(after)
 	after.Revision, after.UpdatedAt = saved.Revision, timestamppb.New(saved.UpdatedAt)
 	return before, after, nil
 }

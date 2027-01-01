@@ -342,6 +342,7 @@ func (f *applyDamageFlow) countFailures(ctx context.Context, dmg combat.DamageRe
 	if err != nil {
 		return err
 	}
+	recount(target.CharacterID, after.Successes, after.Failures, f.out.vitals)
 	f.made.DeathBefore, f.made.Death, f.made.FailuresAdded, f.made.DeathHidden = deathOf(f.target), after, added, f.c.rules.DeathSavesHidden
 	return nil
 }

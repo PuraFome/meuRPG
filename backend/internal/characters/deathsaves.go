@@ -6,12 +6,20 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/characters/charactersdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
 // The death save counts kept with a character's vitals (play.RestKeeper, RN-03). Like the
 // other methods of the vitals keeper they take no caller and run in the transaction given.
+
+// countsOnlyAtZero takes the death save counts off a copy of the vitals that has hit points.
+func countsOnlyAtZero(v *playv1.CharacterVitals) {
+	if v.GetHitPointsCurrent() > 0 {
+		v.DeathSuccesses, v.DeathFailures = 0, 0
+	}
+}
 
 // failedThrice says the character of the row is at 0 hit points with three failed death saves:
 // it is dead, and no rest or hit die gives it anything.

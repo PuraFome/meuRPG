@@ -61,6 +61,36 @@ func nothingOfPensantus(t *testing.T, w *world, what string, r reply) {
 	}
 }
 
+// anotherAsksForHer makes each request that answers with vitals, as the other player, on her character.
+func anotherAsksForHer(t *testing.T, w *world, when string) {
+	t.Helper()
+	camp, id, encounter, pens := w.campaign, w.pens.GetId(), w.encounter.GetId(), w.combatant(w.pens).GetId()
+	slot := &playv1.SpellSlot{Level: 1}
+	for procedure, req := range map[string]proto.Message{
+		playv1connect.PlayServiceGetLiveSessionProcedure:        &playv1.GetLiveSessionRequest{CampaignId: camp},
+		playv1connect.PlayServiceAdjustCharacterVitalsProcedure: &playv1.AdjustCharacterVitalsRequest{CampaignId: camp, CharacterId: id, IdempotencyKey: newKey(), HitPointsCurrent: proto.Int32(1)},
+		playv1connect.ResourceServiceTakeRestProcedure:          &playv1.TakeRestRequest{CampaignId: camp, Kind: playv1.RestKind_REST_KIND_LONG, IdempotencyKey: newKey()},
+		playv1connect.ResourceServiceSpendHitDiceProcedure: &playv1.SpendHitDiceRequest{
+			CampaignId: camp, CharacterId: id, Faces: 6, IdempotencyKey: newKey(),
+			Roll: &playv1.SpendHitDiceRequest_RollInApp{RollInApp: true},
+		},
+		playv1connect.ResourceServiceUseArcaneRecoveryProcedure:     &playv1.UseArcaneRecoveryRequest{CampaignId: camp, CharacterId: id, IdempotencyKey: newKey()},
+		playv1connect.ResourceServiceUseNaturalRecoveryProcedure:    &playv1.UseNaturalRecoveryRequest{CampaignId: camp, CharacterId: id, IdempotencyKey: newKey()},
+		playv1connect.ResourceServiceCreateSpellSlotProcedure:       &playv1.CreateSpellSlotRequest{CampaignId: camp, EncounterId: encounter, ActorId: pens, SlotLevel: 1, IdempotencyKey: newKey()},
+		playv1connect.ResourceServiceConvertSpellSlotProcedure:      &playv1.ConvertSpellSlotRequest{CampaignId: camp, EncounterId: encounter, ActorId: pens, SlotLevel: 1, IdempotencyKey: newKey()},
+		playv1connect.ResourceServiceGiveBardicInspirationProcedure: &playv1.GiveBardicInspirationRequest{CampaignId: camp, EncounterId: encounter, ActorId: pens, TargetId: pens, IdempotencyKey: newKey()},
+		playv1connect.PlayServiceAssumeWildShapeProcedure:           &playv1.AssumeWildShapeRequest{CampaignId: camp, CharacterId: id, BeastKey: "monster:wolf", IdempotencyKey: newKey()},
+		playv1connect.PlayServiceLeaveWildShapeProcedure:            &playv1.LeaveWildShapeRequest{CampaignId: camp, CharacterId: id, IdempotencyKey: newKey()},
+		playv1connect.PlayServiceStartFamiliarSightProcedure:        &playv1.StartFamiliarSightRequest{CampaignId: camp, CharacterId: id, IdempotencyKey: newKey()},
+		playv1connect.PlayServiceStopFamiliarSightProcedure:         &playv1.StopFamiliarSightRequest{CampaignId: camp, CharacterId: id, IdempotencyKey: newKey()},
+		playv1connect.PlayServiceCastSummonProcedure:                &playv1.CastSummonRequest{CampaignId: camp, CharacterId: id, SpellKey: "spell:find-familiar", Ritual: true},
+		playv1connect.CastingServiceCastSpellOutsideCombatProcedure: &playv1.CastSpellOutsideCombatRequest{CampaignId: camp, CasterCharacterId: id, SpellKey: "spell:mage-armor", Slot: slot, IdempotencyKey: newKey()},
+		playv1connect.ChargesServiceUseConsumableProcedure:          &playv1.UseConsumableRequest{CampaignId: camp, CharacterId: id, EntryId: w.pensPotion, IdempotencyKey: newKey(), RollInApp: true},
+	} {
+		nothingOfPensantus(t, w, when+": "+procedure, w.caio.call(procedure, req))
+	}
+}
+
 // wantReadsCounts fails unless every copy of her vitals in the live session p reads has these counts.
 func wantReadsCounts(t *testing.T, w *world, p *person, when, want string) {
 	t.Helper()
@@ -74,6 +104,7 @@ func wantReadsCounts(t *testing.T, w *world, p *person, when, want string) {
 }
 
 func checkDeathCountReaders(t *testing.T, shown campaignsv1.DeathSaveVisibility) {
+	t.Helper()
 	w := newWorld(t)
 	ctx, m, ana, caio := t.Context(), w.master, w.ana, w.caio
 	rules := must(m.campaigns.GetTableRules(ctx, rq(&campaignsv1.GetTableRulesRequest{CampaignId: w.campaign}))).GetRules()
@@ -81,100 +112,21 @@ func checkDeathCountReaders(t *testing.T, shown campaignsv1.DeathSaveVisibility)
 	must(m.campaigns.SetTableRules(ctx, rq(&campaignsv1.SetTableRulesRequest{CampaignId: w.campaign, Rules: rules})))
 	watchers := map[*person]*streamWatcher{m: w.watchStream(m), ana: w.watchStream(ana), caio: w.watchStream(caio)}
 	encounter := w.encounter.GetId()
-	pens := w.combatant(w.pens).GetId()
 
-	// Her turn comes again and she rolls a success, over the failure the fixture left.
-	for range 60 {
-		cur := must(m.combat.GetEncounter(ctx, rq(&playv1.GetEncounterRequest{CampaignId: w.campaign}))).GetEncounter()
-		if w.combatantOf(cur, w.pens.GetId()).GetDeathSaveDue() {
-			break
-		}
-		must(m.combat.EndTurn(ctx, rq(&playv1.EndTurnRequest{CampaignId: w.campaign, EncounterId: encounter, IdempotencyKey: newKey(), ExpectedCombatantId: cur.GetCurrentCombatantId(), ExpectedRound: cur.GetRound()})))
-	}
-	must(ana.combat.RollDeathSave(ctx, rq(&playv1.RollDeathSaveRequest{
-		CampaignId: w.campaign, EncounterId: encounter, CombatantId: pens, IdempotencyKey: newKey(), Roll: &playv1.RollDeathSaveRequest_D20Face{D20Face: 12},
-	})))
+	pensRollsASuccess(t, w)
 	wantReadsCounts(t, w, m, "in the fight", "1/1")
 	wantReadsCounts(t, w, ana, "in the fight", "1/1")
 
-	slot := &playv1.SpellSlot{Level: 1}
-	another := func(when string) {
-		t.Helper()
-		id, camp := w.pens.GetId(), w.campaign
-		for procedure, req := range map[string]proto.Message{
-			playv1connect.PlayServiceGetLiveSessionProcedure:        &playv1.GetLiveSessionRequest{CampaignId: camp},
-			playv1connect.PlayServiceAdjustCharacterVitalsProcedure: &playv1.AdjustCharacterVitalsRequest{CampaignId: camp, CharacterId: id, IdempotencyKey: newKey(), HitPointsCurrent: proto.Int32(1)},
-			playv1connect.ResourceServiceTakeRestProcedure:          &playv1.TakeRestRequest{CampaignId: camp, Kind: playv1.RestKind_REST_KIND_LONG, IdempotencyKey: newKey()},
-			playv1connect.ResourceServiceSpendHitDiceProcedure: &playv1.SpendHitDiceRequest{CampaignId: camp, CharacterId: id, Faces: 6, IdempotencyKey: newKey(),
-				Roll: &playv1.SpendHitDiceRequest_RollInApp{RollInApp: true}},
-			playv1connect.ResourceServiceUseArcaneRecoveryProcedure:     &playv1.UseArcaneRecoveryRequest{CampaignId: camp, CharacterId: id, IdempotencyKey: newKey()},
-			playv1connect.ResourceServiceUseNaturalRecoveryProcedure:    &playv1.UseNaturalRecoveryRequest{CampaignId: camp, CharacterId: id, IdempotencyKey: newKey()},
-			playv1connect.ResourceServiceCreateSpellSlotProcedure:       &playv1.CreateSpellSlotRequest{CampaignId: camp, EncounterId: encounter, ActorId: pens, SlotLevel: 1, IdempotencyKey: newKey()},
-			playv1connect.ResourceServiceConvertSpellSlotProcedure:      &playv1.ConvertSpellSlotRequest{CampaignId: camp, EncounterId: encounter, ActorId: pens, SlotLevel: 1, IdempotencyKey: newKey()},
-			playv1connect.ResourceServiceGiveBardicInspirationProcedure: &playv1.GiveBardicInspirationRequest{CampaignId: camp, EncounterId: encounter, ActorId: pens, TargetId: pens, IdempotencyKey: newKey()},
-			playv1connect.PlayServiceAssumeWildShapeProcedure:           &playv1.AssumeWildShapeRequest{CampaignId: camp, CharacterId: id, BeastKey: "monster:wolf", IdempotencyKey: newKey()},
-			playv1connect.PlayServiceLeaveWildShapeProcedure:            &playv1.LeaveWildShapeRequest{CampaignId: camp, CharacterId: id, IdempotencyKey: newKey()},
-			playv1connect.PlayServiceStartFamiliarSightProcedure:        &playv1.StartFamiliarSightRequest{CampaignId: camp, CharacterId: id, IdempotencyKey: newKey()},
-			playv1connect.PlayServiceStopFamiliarSightProcedure:         &playv1.StopFamiliarSightRequest{CampaignId: camp, CharacterId: id, IdempotencyKey: newKey()},
-			playv1connect.PlayServiceCastSummonProcedure:                &playv1.CastSummonRequest{CampaignId: camp, CharacterId: id, SpellKey: "spell:find-familiar", Ritual: true},
-			playv1connect.CastingServiceCastSpellOutsideCombatProcedure: &playv1.CastSpellOutsideCombatRequest{CampaignId: camp, CasterCharacterId: id, SpellKey: "spell:mage-armor", Slot: slot, IdempotencyKey: newKey()},
-			playv1connect.ChargesServiceUseConsumableProcedure:          &playv1.UseConsumableRequest{CampaignId: camp, CharacterId: id, EntryId: w.pensPotion, IdempotencyKey: newKey(), RollInApp: true},
-		} {
-			nothingOfPensantus(t, w, when+": "+procedure, caio.call(procedure, req))
-		}
-	}
 	w.pensPotion = w.holds(w.pens, "item:potion-of-healing-common")
-	another("in the fight")
+	anotherAsksForHer(t, w, "in the fight")
 
 	must(m.combat.EndEncounter(ctx, rq(&playv1.EndEncounterRequest{CampaignId: w.campaign, EncounterId: encounter, IdempotencyKey: newKey()})))
 	wantReadsCounts(t, w, m, "after the fight", "1/1")
 	wantReadsCounts(t, w, ana, "after the fight", "1/1")
-	another("after the fight")
+	anotherAsksForHer(t, w, "after the fight")
 
-	// A key the owner used, sent again by another player: she spends a hit die while she can, then falls again.
-	set := func(hp int32) {
-		t.Helper()
-		must(m.play.AdjustCharacterVitals(ctx, rq(&playv1.AdjustCharacterVitalsRequest{
-			CampaignId: w.campaign, CharacterId: w.pens.GetId(), IdempotencyKey: newKey(), ExpectedRevision: m.revisionOf(w, w.pens.GetId()), HitPointsCurrent: &hp,
-		})))
-	}
-	set(1)
-	spend := &playv1.SpendHitDiceRequest{CampaignId: w.campaign, CharacterId: w.pens.GetId(), Faces: 6, IdempotencyKey: newKey(), Roll: &playv1.SpendHitDiceRequest_RollInApp{RollInApp: true}}
-	if r := ana.call(playv1connect.ResourceServiceSpendHitDiceProcedure, spend); !r.ok() {
-		t.Fatalf("the owner spends a hit die: %d %s", r.status, r.body)
-	}
-	set(0)
-	if _, err := w.pool.Exec(ctx, `UPDATE character_vitals SET death_successes = 1, death_failures = 1 WHERE character_id = $1`, w.pens.GetId()); err != nil {
-		t.Fatalf("the counts: %v", err)
-	}
-	nothingOfPensantus(t, w, "the owner's key again", caio.call(playv1connect.ResourceServiceSpendHitDiceProcedure, spend))
-	again := ana.call(playv1connect.ResourceServiceSpendHitDiceProcedure, spend)
-	if !again.ok() || fmt.Sprint(countsIn(again.msg.ProtoReflect(), w.pens.GetId())) != "[1/1]" {
-		t.Errorf("the owner's repeat reads %d %s, want her vitals with the counts", again.status, again.body)
-	}
-
-	// A bard's die to her, and a potion another player gives her.
-	sheet := w.fullSheet("class:bard", "race:human", 3)
-	sheet.GetFull().Classes[0].Subclass = &charactersv1.ClassLevel_SubclassKey{SubclassKey: "subclass:lore"}
-	cur := must(m.characters.GetCharacter(ctx, rq(&charactersv1.GetCharacterRequest{CampaignId: w.campaign, CharacterId: w.toren.GetId()}))).GetCharacter()
-	w.toren = must(m.characters.UpdateCharacter(ctx, rq(&charactersv1.UpdateCharacterRequest{
-		CampaignId: w.campaign, CharacterId: cur.GetId(), Revision: cur.GetRevision(), Name: cur.GetName(), Sheet: sheet,
-	}))).GetCharacter()
-	die := caio.call(playv1connect.ResourceServiceGiveBardicInspirationOutsideProcedure, &playv1.GiveBardicInspirationOutsideRequest{
-		CampaignId: w.campaign, TargetCharacterId: w.pens.GetId(), IdempotencyKey: newKey(),
-	})
-	if !die.ok() {
-		t.Errorf("the bard's die: %d %s", die.status, die.body)
-	}
-	nothingOfPensantus(t, w, "a bard's die to her", die)
-	potion := w.holds(w.toren, "item:potion-of-healing-common")
-	given := caio.call(playv1connect.ChargesServiceUseConsumableProcedure, &playv1.UseConsumableRequest{
-		CampaignId: w.campaign, CharacterId: w.toren.GetId(), EntryId: potion, TargetCharacterId: w.pens.GetId(), IdempotencyKey: newKey(), RollInApp: true,
-	})
-	if !given.ok() {
-		t.Errorf("the potion given to her: %d %s", given.status, given.body)
-	}
-	nothingOfPensantus(t, w, "a potion given to her", given)
+	ownersKeyAgain(t, w)
+	giftsToHer(t, w)
 
 	must(m.play.EndGameSession(ctx, rq(&playv1.EndGameSessionRequest{CampaignId: w.campaign, GameSessionId: w.session})))
 	for p, sw := range watchers {
@@ -199,4 +151,74 @@ func checkDeathCountReaders(t *testing.T, shown campaignsv1.DeathSaveVisibility)
 			t.Errorf("%s's stream heard the counts %v, want 1/1 among them", p.name, heard)
 		}
 	}
+}
+
+// ownersKeyAgain has the other player send a key the owner used: she spends a hit die while she can, then falls again.
+func ownersKeyAgain(t *testing.T, w *world) {
+	t.Helper()
+	ctx, m, ana, caio := t.Context(), w.master, w.ana, w.caio
+	set := func(hp int32) {
+		t.Helper()
+		must(m.play.AdjustCharacterVitals(ctx, rq(&playv1.AdjustCharacterVitalsRequest{
+			CampaignId: w.campaign, CharacterId: w.pens.GetId(), IdempotencyKey: newKey(), ExpectedRevision: m.revisionOf(w, w.pens.GetId()), HitPointsCurrent: &hp,
+		})))
+	}
+	set(1)
+	spend := &playv1.SpendHitDiceRequest{CampaignId: w.campaign, CharacterId: w.pens.GetId(), Faces: 6, IdempotencyKey: newKey(), Roll: &playv1.SpendHitDiceRequest_RollInApp{RollInApp: true}}
+	if r := ana.call(playv1connect.ResourceServiceSpendHitDiceProcedure, spend); !r.ok() {
+		t.Fatalf("the owner spends a hit die: %d %s", r.status, r.body)
+	}
+	set(0)
+	if _, err := w.pool.Exec(ctx, `UPDATE character_vitals SET death_successes = 1, death_failures = 1 WHERE character_id = $1`, w.pens.GetId()); err != nil {
+		t.Fatalf("the counts: %v", err)
+	}
+	nothingOfPensantus(t, w, "the owner's key again", caio.call(playv1connect.ResourceServiceSpendHitDiceProcedure, spend))
+	again := ana.call(playv1connect.ResourceServiceSpendHitDiceProcedure, spend)
+	if !again.ok() || fmt.Sprint(countsIn(again.msg.ProtoReflect(), w.pens.GetId())) != "[1/1]" {
+		t.Errorf("the owner's repeat reads %d %s, want her vitals with the counts", again.status, again.body)
+	}
+}
+
+// giftsToHer has the other player give her a bard's die and a potion: neither answers with her vitals.
+func giftsToHer(t *testing.T, w *world) {
+	t.Helper()
+	ctx, m, caio := t.Context(), w.master, w.caio
+	sheet := w.fullSheet("class:bard", "race:human", 3)
+	sheet.GetFull().Classes[0].Subclass = &charactersv1.ClassLevel_SubclassKey{SubclassKey: "subclass:lore"}
+	cur := must(m.characters.GetCharacter(ctx, rq(&charactersv1.GetCharacterRequest{CampaignId: w.campaign, CharacterId: w.toren.GetId()}))).GetCharacter()
+	w.toren = must(m.characters.UpdateCharacter(ctx, rq(&charactersv1.UpdateCharacterRequest{
+		CampaignId: w.campaign, CharacterId: cur.GetId(), Revision: cur.GetRevision(), Name: cur.GetName(), Sheet: sheet,
+	}))).GetCharacter()
+	die := caio.call(playv1connect.ResourceServiceGiveBardicInspirationOutsideProcedure, &playv1.GiveBardicInspirationOutsideRequest{
+		CampaignId: w.campaign, TargetCharacterId: w.pens.GetId(), IdempotencyKey: newKey(),
+	})
+	if !die.ok() {
+		t.Errorf("the bard's die: %d %s", die.status, die.body)
+	}
+	nothingOfPensantus(t, w, "a bard's die to her", die)
+	potion := w.holds(w.toren, "item:potion-of-healing-common")
+	given := caio.call(playv1connect.ChargesServiceUseConsumableProcedure, &playv1.UseConsumableRequest{
+		CampaignId: w.campaign, CharacterId: w.toren.GetId(), EntryId: potion, TargetCharacterId: w.pens.GetId(), IdempotencyKey: newKey(), RollInApp: true,
+	})
+	if !given.ok() {
+		t.Errorf("the potion given to her: %d %s", given.status, given.body)
+	}
+	nothingOfPensantus(t, w, "a potion given to her", given)
+}
+
+// pensRollsASuccess has her turn come again and rolls a success, over the failure the fixture left.
+func pensRollsASuccess(t *testing.T, w *world) {
+	t.Helper()
+	ctx, m, ana := t.Context(), w.master, w.ana
+	encounter, pens := w.encounter.GetId(), w.combatant(w.pens).GetId()
+	for range 60 {
+		cur := must(m.combat.GetEncounter(ctx, rq(&playv1.GetEncounterRequest{CampaignId: w.campaign}))).GetEncounter()
+		if w.combatantOf(cur, w.pens.GetId()).GetDeathSaveDue() {
+			break
+		}
+		must(m.combat.EndTurn(ctx, rq(&playv1.EndTurnRequest{CampaignId: w.campaign, EncounterId: encounter, IdempotencyKey: newKey(), ExpectedCombatantId: cur.GetCurrentCombatantId(), ExpectedRound: cur.GetRound()})))
+	}
+	must(ana.combat.RollDeathSave(ctx, rq(&playv1.RollDeathSaveRequest{
+		CampaignId: w.campaign, EncounterId: encounter, CombatantId: pens, IdempotencyKey: newKey(), Roll: &playv1.RollDeathSaveRequest_D20Face{D20Face: 12},
+	})))
 }

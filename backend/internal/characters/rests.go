@@ -523,12 +523,12 @@ func (s *Service) restEaseExhaustion(ctx context.Context, tx pgx.Tx, campaignID 
 	return before, after, nil
 }
 
-// writeVitals stores the vitals a plan produced for a row: the hit points
-// (current ones only when a long rest or a heal set them), the temporary ones, the
-// slots used and created, the pact slots, the hit dice by size and the resources.
-// What the view cannot show (the usage of a slot level or a resource the sheet lost)
-// is kept as it was, except that a long rest clears every slot level.
+// writeVitals stores the vitals a plan produced for a row: the hit points (current ones only when a long rest or a heal
+// set them), the temporary ones, the slots used and created, the pact slots, the hit dice by size and the resources. What
+// the view cannot show (the usage of a slot level or a resource the sheet lost) is kept as it was, except that a long
+// rest clears every slot level.
 func (s *Service) writeVitals(ctx context.Context, q *charactersdb.Queries, row vitalsRow, after *playv1.CharacterVitals, clearSlots bool) (charactersdb.UpsertVitalsRow, error) {
+	countsOnlyAtZero(after)
 	used, created := restedSlots(row, after, clearSlots)
 	pactUsed := conv.OrZero(row.PactSlotsUsed)
 	if p := after.GetPactSlots(); p != nil {

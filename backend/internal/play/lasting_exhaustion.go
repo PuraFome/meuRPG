@@ -319,6 +319,7 @@ func (s *Service) setCharacterExhaustion(ctx context.Context, c *combatTx, subje
 		if err := s.writeDeathSaves(ctx, c, *who, playdb.SetCombatantDeathSavesParams{DeathSuccesses: 0, DeathFailures: combat.DeathSaveGoal, DeathSaveRolled: who.DeathSaveRolled, Defeated: who.Defeated}); err != nil {
 			return fmt.Errorf("take the character to the death confirmation: %w", err)
 		}
+		recount(who.CharacterID, 0, combat.DeathSaveGoal, done.vitals)
 	}
 	return nil
 }

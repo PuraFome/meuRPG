@@ -201,6 +201,7 @@ func (s *Service) tiredBack(ctx context.Context, c *combatTx, run *undoRun, t *t
 		}); err != nil {
 			return fmt.Errorf("put back the death saves: %w", err)
 		}
+		recount(who.CharacterID, was.Successes, was.Failures, run.vitals...)
 	}
 	return nil
 }

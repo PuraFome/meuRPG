@@ -236,7 +236,7 @@ func (s *Service) keepStable(ctx context.Context, c *combatTx, characterID strin
 		return err
 	}
 	if who == nil {
-		return s.vitals.SetKeptDeathSaves(ctx, c.tx, characterID, combat.DeathSaveGoal, 0)
+		return cmp.Or(s.vitals.SetKeptDeathSaves(ctx, c.tx, characterID, combat.DeathSaveGoal, 0), s.tellCounts(ctx, c, characterID))
 	}
 	p := playdb.SetCombatantDeathSavesParams{DeathSuccesses: combat.DeathSaveGoal, DeathSaveRolled: who.DeathSaveRolled, Defeated: who.Defeated}
 	if err := s.writeDeathSaves(ctx, c, *who, p); err != nil {
