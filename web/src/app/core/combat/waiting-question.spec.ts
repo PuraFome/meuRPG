@@ -392,6 +392,12 @@ describe('what waits for the player on the session page', () => {
     expect(tableWaits(null, null, false)).toBeNull();
   });
 
+  it('is nothing once the fight is over, even with a question that was never answered', () => {
+    const question = { icon: 'x', title: 't', line: 'l' };
+    const over = fight({ status: EncounterStatus.ENDED, currentCombatantId: 'me' });
+    expect(tableWaits(over, question, false)).toBeNull();
+  });
+
   it('is not the turn of somebody whose part of a joint turn ended', () => {
     const done = combatant({ id: 'me', label: 'Lyra', mine: true, turnPartEnded: true });
     const e = fight({ combatants: [done, toren], turnGroupIds: ['me', 'them'] });

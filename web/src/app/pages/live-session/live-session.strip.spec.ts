@@ -19,7 +19,8 @@ import { QuietConversationApi } from '../../core/conversation/conversation-testi
 import { MapsClient } from '../../core/maps/maps-client';
 import { FakeMapsClient } from '../../core/maps/maps-testing';
 import { RosterClient } from '../../core/maps/roster-client';
-import { LiveSessionSource } from '../../core/play/live-session.types';
+import { type LiveSnapshotVm, LiveSessionSource } from '../../core/play/live-session.types';
+import { pensantusVitals } from '../../core/play/live-testing';
 import { SceneClient } from '../../core/play/scene-client';
 import { FakeSceneClient } from '../../core/play/scene-testing';
 import { LiveSession } from './live-session';
@@ -151,6 +152,23 @@ describe('LiveSession: the strip of what waits', () => {
     expect(said).toContain('Restam');
   });
 
+  it('says the hit points of the beast after a hit on a druid in a Wild Shape form', async () => {
+    const source = TestBed.inject(LiveSessionSource) as FakeLiveSessionSource;
+    const snapshot = source.snapshot as LiveSnapshotVm;
+    const wildShape = {
+      beastKey: 'monster:brown-bear',
+      beastNamePt: 'Urso-pardo',
+      hitPointsCurrent: 24,
+      hitPointsMax: 34,
+    };
+    source.snapshot = { ...snapshot, vitals: [pensantusVitals({ wildShape })] };
+    const p = await page(running('g'));
+    await p.open('sheet');
+    p.inside.combat.hurt.set({ id: 'h', text: 'O Goblin 1 acertou você: 5 de dano cortante.' });
+    await settle(p.fixture);
+    expect(plain(p.strip()?.textContent)).toContain('Restam 24 de 34 PV.');
+  });
+
   it('has no strip for the master', async () => {
     const source = TestBed.inject(LiveSessionSource) as FakeLiveSessionSource;
     source.campaign = { ...source.campaign, isMaster: true };
@@ -158,6 +176,15 @@ describe('LiveSession: the strip of what waits', () => {
     await p.open('sheet');
     expect(p.inside.state.isMaster()).toBe(true);
     expect(p.strip()).toBeNull();
+  });
+
+  it('does not count the chat as on screen from 1024px until the fight is read', async () => {
+    width = 'desktop';
+    vi.spyOn(TestBed.inject(CombatClient).turn, 'get').mockReturnValue(new Promise(() => undefined));
+    const fixture = TestBed.createComponent(LiveSession);
+    await settle(fixture);
+    const inside = fixture.componentInstance as unknown as { slot: { onScreen(): boolean } };
+    expect(inside.slot.onScreen()).toBe(false);
   });
 
   it('has no strip from 1024px', async () => {
