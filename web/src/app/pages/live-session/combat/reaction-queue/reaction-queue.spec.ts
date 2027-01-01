@@ -8,6 +8,11 @@ import { combatant, encounter, reactionWindow } from '../../../../core/combat/co
 import { nextTurn } from '../../../../../test-settle';
 import { ReactionQueue } from './reaction-queue';
 import { MasterReleases } from './master-releases';
+import { lastingEffect } from '../../../../core/effects/effects-testing';
+import {
+  EffectModifierKind,
+  EffectRollKind,
+} from '../../../../../gen/meurpg/play/v1/lasting_effects_pb';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { answerWarnings, warningError } from '../../../../shared/rule-warning/rule-warning-testing';
 import { MasterRule } from '../../../../../gen/meurpg/play/v1/rule_warning_pb';
@@ -566,6 +571,51 @@ describe("ReactionQueue, the master's side of the reaction windows", () => {
     expect(api.answerReaction.mock.lastCall?.[3]).toEqual({
       use: true,
       confirmedRules: [MasterRule.REACTION_USED],
+    });
+  });
+
+  describe("the concentration save of the master's creature", () => {
+    it('names the flat bonus and asks for the d4 as soon as the master types', async () => {
+      const window = reactionWindow({
+        id: 'w',
+        kind: ReactionKind.CONCENTRATION_SAVE,
+        reactorId: 'hob',
+        reactorLabel: 'Hobgoblin',
+        trigger: { damageTaken: 9, slotEffects: [] } as never,
+        prompt: {
+          case: 'concentrationSave',
+          value: { spellNamePt: 'Voo', dc: 10, saveBonus: 5, bonusKnown: true },
+        } as never,
+      } as never);
+      const { fixture, el } = setup([window]);
+      const effects = [
+        lastingEffect({
+          id: 'bless',
+          modifiers: [
+            {
+              kind: EffectModifierKind.ROLL_DIE,
+              die: 4,
+              sign: 1,
+              appliesTo: [EffectRollKind.SAVE],
+            },
+            { kind: EffectModifierKind.ROLL_BONUS, value: 3, appliesTo: [EffectRollKind.SAVE] },
+          ],
+        }),
+      ];
+      fixture.componentRef.setInput(
+        'encounter',
+        encounter({
+          combatants: [combatant({ id: 'hob', label: 'Hobgoblin', effects })],
+          reactionWindows: [window],
+        } as never),
+      );
+      fixture.detectChanges();
+      expect(plain(el.textContent)).toContain('+5 (inclui Bênção +3)');
+      button(el, 'Digitar o resultado').click();
+      await flush(fixture);
+      expect(plain(el.querySelector('app-extra-dice')?.textContent)).toContain(
+        'Resultado do d4 (Bênção)',
+      );
     });
   });
 });
