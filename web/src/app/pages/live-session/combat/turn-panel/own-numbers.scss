@@ -103,12 +103,20 @@
   height: 78px;
 
   .num:first-child {
-    grid-area: 1 / 1 / span 3;
+    grid-area: 1 / 1 / span 2;
     font-size: var(--mr-font-18);
   }
 
   .num:not(:first-child) {
     grid-column: 2;
+  }
+
+  // The slots take the card's whole width and wrap: five levels do not fit beside the hit points.
+  .num[role='group'] {
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    gap: 0 6px;
+    line-height: 18px;
   }
 }
 
