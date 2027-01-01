@@ -4,6 +4,7 @@ import { test } from './diagnostics';
 import { adjustVitalsRPC, passTurnsToAndWait } from './combat-support';
 import { openConversaTable, say } from './conversa-support';
 import { openSessionPage, showMasterTab } from './live-session-support';
+import { damageCombatantRPC } from './rests-support';
 import { askedTable, blockOf, closeQuestion, goblinHits, heightOf, lineOf, nav, stripOf, vexTable, wizardTable } from './players-page-support';
 
 // The player's own page in a fight (#1920): the table's wait on the tabs away from the fight, what a hit does there and on the
@@ -204,6 +205,10 @@ test('de 1024 px para cima o cartão fora da vez tem uma linha só, e o golpe na
     await adjustVitalsRPC(t.m, t.campaignId, t.table.characterId, { hitPointsCurrent: 15 });
     await expect(bar).toContainText('O mestre ajustou os seus PV.');
     await expect(bar).not.toContainText('Em seguida:');
+    // One made on the character in the fight says it again, once the first one left.
+    await expect(bar).toContainText('Em seguida:', { timeout: 15_000 });
+    await damageCombatantRPC(t.m, t.campaignId, 'Vex', 2);
+    await expect(bar).toContainText('O mestre ajustou os seus PV.');
   } finally {
     await t.done().catch(() => undefined);
   }
