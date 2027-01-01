@@ -247,6 +247,19 @@ describe('HideSheet (board W7-Xc 8)', () => {
     expect(text()).not.toContain('Você está escondid');
   });
 
+  it('names the character in the master’s sheet, before and after the roll', () => {
+    const before = setup({ master: true } as Partial<HideSheetData>);
+    expect(before.text()).toContain('Brisa não se esconde de quem a vê claramente.');
+    expect(before.text()).toContain('O teste de Furtividade de Brisa: +7.');
+    expect(before.text()).not.toMatch(/Você|Seu teste/);
+    TestBed.resetTestingModule();
+    const contests = new ContestState();
+    contests.applyAttempt(hideAttempt({ id: 'hd1', status: HideAttemptStatus.APPLIED }));
+    const after = setup({ attemptId: 'hd1', contests, master: true } as Partial<HideSheetData>);
+    expect(after.text()).toContain('Brisa sai do esconderijo quando atacar, conjurar ou for vista.');
+    expect(after.text()).not.toMatch(/Você/);
+  });
+
   it('speaks of an NPC in the third person, and closes after the roll: the master decides on the card', async () => {
     const state = new CombatState();
     state.encounter.set(

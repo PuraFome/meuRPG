@@ -359,6 +359,23 @@ describe('CombatXp (E7-06)', () => {
     expect(dialogOpen.mock.calls[0][1].data.fought).toEqual(['cp', 'ct', 'cb']);
   });
 
+  it('tells "Dar XP" that a character dead at the end fought too', async () => {
+    const dead = combatant({
+      id: 's',
+      label: 'Sálvia',
+      kind: CombatantKind.PLAYER,
+      characterId: 'cs',
+      state: CombatantState.DEAD,
+    });
+    experience.mockResolvedValue(experienceOf({ cp: 2600, ct: 2250, cb: 1950, cs: 2000 }));
+    const { fixture, el } = setup([...goblins, ...party, dead]);
+    await ready(fixture);
+    notNow(el).click();
+    await ready(fixture);
+    el.querySelector<HTMLButtonElement>('.later')!.click();
+    expect(dialogOpen.mock.calls[0][1].data.fought).toEqual(['cp', 'ct', 'cb', 'cs']);
+  });
+
   it('gives no XP for a fallen NPC that was on the side of the party at the end', async () => {
     const ally = combatant({
       id: 'al',
