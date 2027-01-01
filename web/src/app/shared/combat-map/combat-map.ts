@@ -20,9 +20,8 @@ import {
 import { clampCorner, spaceSide } from '../../core/combat/space';
 import { areaLine } from '../area-picker/area-moves';
 import { type Chosen, ChosenFrame } from './chosen-frame';
-import { boardOf, frameOf, squareIn } from './map-window';
+import { boardOf, frameOf, listedText, squareIn } from './map-window';
 import type { DoorSquare, MapLayers } from '../../core/maps/layers';
-import { conditionTags } from '../../core/combat/conditions';
 import { combatantInitial, isPlayer } from '../../core/combat/combat-view';
 import { isCreature } from '../../core/combat/creature-names';
 import { CombatantToken } from '../combatant-token/combatant-token';
@@ -73,6 +72,8 @@ export interface DraggedMark {
 
 export interface TokenDrop extends Square {
   readonly id: string;
+  /** In a window: a square of the space is not seen, in the grid or past it. */
+  readonly unseen?: true;
 }
 
 /**
@@ -303,14 +304,7 @@ export class CombatMap {
   });
 
   protected readonly listed = computed(() =>
-    this.shown().map((c) => ({
-      id: c.id,
-      text: [
-        `${c.label}, coluna ${c.col + 1}, linha ${c.row + 1}`,
-        ...conditionTags(c),
-        ...(c.squeezed ? ['Espremido'] : []),
-      ].join(', '),
-    })),
+    this.shown().map((c) => ({ id: c.id, text: listedText(c, this.shownView()) })),
   );
 
   protected readonly canMove = computed(
@@ -454,8 +448,14 @@ export class CombatMap {
     }
     const drop = this.drag();
     this.drag.set(null);
-    if (event.type === 'pointerup' && d.moved && drop && !this.space.inPlace(drop)) {
-      this.tokenDrop.emit(drop);
+    if (event.type === 'pointerup' && d.moved && drop) {
+      this.letGo(drop);
+    }
+  }
+
+  private letGo(at: TokenDrop): void {
+    if (!this.space.inPlace(at)) {
+      this.tokenDrop.emit(this.space.unseen(at) ? { ...at, unseen: true } : at);
     }
   }
 
@@ -509,9 +509,7 @@ export class CombatMap {
     // A big creature outlined from whoever is on turn drops with no click before.
     const id = this.space.held()?.id ?? this.picked() ?? this.ownMoveId();
     if (cursor && id) {
-      if (!this.space.inPlace({ id, ...cursor })) {
-        this.tokenDrop.emit({ id, ...cursor });
-      }
+      this.letGo({ id, ...cursor });
       this.cursor.set(null);
     }
   }

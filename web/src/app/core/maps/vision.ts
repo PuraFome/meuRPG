@@ -221,6 +221,11 @@ export function fightWindow(
   return { ...known, col: known.col - Math.floor((cols - known.cols) / 2), cols };
 }
 
+/** The column and the row a square is named by: counted from the first square of the window, or of the grid without one. */
+export function squareCount(at: Square, view: Square | null): Square {
+  return { col: at.col - (view?.col ?? 0) + 1, row: at.row - (view?.row ?? 0) + 1 };
+}
+
 /** Which states are on the map, for the legend (it names only what is drawn). */
 export interface VisionLegend {
   readonly seen: boolean;

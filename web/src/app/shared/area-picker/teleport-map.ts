@@ -226,7 +226,7 @@ export class TeleportMap {
     const square = onMap(this.scene(), tapped);
     const verdict = this.judge()(square);
     this.tried.set({ square, verdict });
-    this.spoken.set(squareSpoken(square, this.held(), verdict));
+    this.spoken.set(squareSpoken(square, this.held(), verdict, this.view()));
     this.pick.emit(verdict === 'ok' ? square : null);
   }
 
@@ -235,7 +235,7 @@ export class TeleportMap {
     const tried = this.tried();
     const square = tried?.square ?? this.picked();
     if (square) {
-      this.spoken.set(squareSpoken(square, this.held(), tried?.verdict ?? 'ok'));
+      this.spoken.set(squareSpoken(square, this.held(), tried?.verdict ?? 'ok', this.view()));
     }
   }
 }

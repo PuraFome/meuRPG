@@ -1,6 +1,6 @@
 import type { Combatant } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { MapLayers } from '../maps/layers';
-import { Sight, type Vision } from '../maps/vision';
+import { Sight, squareCount, type Vision } from '../maps/vision';
 import { metersFixed } from '../units';
 import { DFT_PER_SQUARE, type Square } from './combat-grid';
 import {
@@ -158,8 +158,10 @@ export function squareSpoken(
   square: Square,
   from: readonly Square[] | null,
   verdict: Verdict,
+  view: Square | null = null,
 ): string {
-  const place = `Coluna ${square.col + 1}, linha ${square.row + 1}`;
+  const { col, row } = squareCount(square, view);
+  const place = `Coluna ${col}, linha ${row}`;
   const far = from?.length ? `, a ${metersFixed(rangeFromSpace(from, square))}` : '';
   return verdict === 'ok'
     ? `${place}${far}. Escolhido.`

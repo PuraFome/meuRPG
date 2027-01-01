@@ -280,7 +280,7 @@ export class ZoneMoveMap {
 
   protected choose(square: Square): void {
     this.last = square;
-    this.spoken.set(zoneSquareSpoken(square, this.previewOf(square)));
+    this.spoken.set(zoneSquareSpoken(square, this.previewOf(square), this.view()));
     this.pick.emit(square);
   }
 

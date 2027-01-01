@@ -1,9 +1,18 @@
+import type { Combatant } from '../../../gen/meurpg/play/v1/combat_pb';
 import { type Square, squareAt } from '../../core/combat/combat-grid';
-import type { SquareWindow } from '../../core/maps/vision';
+import { conditionTags } from '../../core/combat/conditions';
+import { squareCount, type SquareWindow } from '../../core/maps/vision';
 
 /** The squares a map's frame shows: its window, else the grid. */
 export function frameOf(view: SquareWindow | null, columns: number, rows: number): SquareWindow {
   return view ?? { col: 0, row: 0, cols: columns, rows };
+}
+
+/** A token in the list for a screen reader: its name, its square and its conditions. */
+export function listedText(c: Combatant, view: SquareWindow | null): string {
+  const { col, row } = squareCount(c, view);
+  const squeezed = c.squeezed ? ['Espremido'] : [];
+  return [`${c.label}, coluna ${col}, linha ${row}`, ...conditionTags(c), ...squeezed].join(', ');
 }
 
 /** The square of the frame under a pointer over `surface`. */

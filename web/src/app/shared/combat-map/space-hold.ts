@@ -162,14 +162,17 @@ export class SpaceHold {
     return { col: kept.col + col, row: kept.row + row };
   }
 
-  /** A token let go for nothing, which goes back: a big creature where it stands, or any in a window on a square not
-   * seen, in the grid or past it. */
+  /** A big creature let go where it stands: nothing to move and nothing to ask. */
   inPlace(drop: Square & { readonly id: string }): boolean {
     const c = this.combatant(drop.id);
-    const side = c ? spaceSide(c) : 1;
+    return !!c && spaceSide(c) > 1 && c.col === drop.col && c.row === drop.row;
+  }
+
+  /** In a window, a token let go on a square not seen, in the grid or past it. */
+  unseen(drop: Square & { readonly id: string }): boolean {
+    const c = this.combatant(drop.id);
     const fog = this.from.windowFog();
-    const unseen = !!fog && !blockSquares(drop, side).every((s) => knownAt(fog, s));
-    return unseen || (side > 1 && c?.col === drop.col && c.row === drop.row);
+    return !!fog && !blockSquares(drop, c ? spaceSide(c) : 1).every((s) => knownAt(fog, s));
   }
 
   private combatant(id: string): Combatant | undefined {
