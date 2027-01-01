@@ -347,6 +347,36 @@ describe('undoWords: the end of a turn', () => {
   });
 });
 
+describe('undoWords: a removal from the fight', () => {
+  const left = (actorLabel: string, leftWith: string[] = []): Entry => ({
+    kind: CombatLogKind.COMBATANT_LEFT,
+    actorLabel,
+    leftWith,
+  });
+  const back = 'Volta como estava, no mesmo lugar da ordem.';
+  const allBack = 'Voltam como estavam, no mesmo lugar da ordem.';
+
+  it('names who left', () => {
+    expect(words(null, left('Goblin 1'))).toEqual({ what: 'a saída do Goblin 1', stays: back });
+    expect(words(null, left('Brisa'))).toEqual({ what: 'a saída da Brisa', stays: back });
+  });
+
+  it('names the creature that left with them, and says both come back', () => {
+    expect(words(null, left('Folha', ['Lobo Sombrio']))).toEqual({
+      what: 'a saída da Folha, com Lobo Sombrio',
+      stays: allBack,
+    });
+  });
+
+  it('counts the creatures of one casting', () => {
+    const wolves = ['Lobo Sombrio 1', 'Lobo Sombrio 2', 'Lobo Sombrio 3'];
+    expect(words(null, left('Folha', wolves))).toEqual({
+      what: 'a saída da Folha, com os 3 Lobos Sombrios',
+      stays: allBack,
+    });
+  });
+});
+
 describe('undoWords: a step with no creature of its own', () => {
   it('reads "a última ação", with nothing under it', () => {
     const none = { actorCombatantId: '', targetCombatantId: '' };

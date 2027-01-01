@@ -268,4 +268,24 @@ describe('CombatLogPanel: the question of the undo', () => {
     expect(lines.map((p) => p.textContent?.trim())).toEqual(['Desfazer a última ação?']);
     expect(dialog.getAttribute('aria-describedby')).toBe(lines[0].id);
   });
+
+  it('asks about a removal from its line, with no step in the answer', async () => {
+    const { el, ask } = open((log) => {
+      const left = { id: 'l', kind: CombatLogKind.COMBATANT_LEFT, actorLabel: 'Brisa' };
+      log.rounds.set([
+        create(CombatLogRoundSchema, {
+          round: 2,
+          entries: [create(CombatLogEntrySchema, { ...left, undoable: true })],
+        }),
+      ]);
+      log.undoableId.set('ev');
+      log.loaded.set(true);
+    });
+    const dialog = await ask();
+    expect(el.textContent).toContain('saiu do combate');
+    expect([...dialog.querySelectorAll('p')].map((p) => p.textContent?.trim())).toEqual([
+      'Desfazer a saída da Brisa?',
+      'Volta como estava, no mesmo lugar da ordem.',
+    ]);
+  });
 });
