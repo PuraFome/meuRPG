@@ -101,6 +101,10 @@ export abstract class CombatViewStateDirective {
   readonly vitals = input<readonly VitalsVm[]>([]);
   readonly partyInfo = input<ReadonlyMap<string, PartyMemberInfoVm>>(new Map());
   readonly sessionNumber = input(0);
+  /** The session header's words for a lost connection, said here while the fight is full; '' when all is well. */
+  readonly offline = input('');
+  /** The sign-in ended: the fight leaves full, so the page's notice and its "Entrar" are there. */
+  readonly signedOut = input(false);
   /** The players' "O combate acabou" card is above: the summary does not repeat its heading on screen. */
   readonly cardAbove = input(false);
   /** The player's own armor class from their sheet (without Escudo's +5), for the Escudo result. */

@@ -51,6 +51,7 @@ export type CombatMasterPageReads = Pick<
   | 'actingSettling'
   | 'actingStillToMake'
   | 'offers'
+  | 'offline'
   | 'otherOwed'
   | 'owed'
   | 'place'

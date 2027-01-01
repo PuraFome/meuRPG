@@ -278,6 +278,7 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     initiative: this.initiative,
     refreshed: this.refreshed,
     sessionNumber: this.sessionNumber,
+    offline: this.offline,
     traps: this.traps,
     chat: this.chat,
     stickyTurn: this.stickyTurn,

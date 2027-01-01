@@ -316,7 +316,7 @@ describe('CombatView, "Ver mapa" of the master: around the full fight', () => {
     await settle(m.fixture);
     expect(plain(m.el.textContent)).not.toContain(words);
     await m.open();
-    expect(plain(m.q('.view-notices')!.textContent)).toContain(words);
+    expect(plain(m.q('app-combat-master-page > [role="status"]')!.textContent)).toContain(words);
     m.fixture.componentRef.setInput('offline', '');
     await settle(m.fixture);
     expect(plain(m.el.textContent)).not.toContain(words);
