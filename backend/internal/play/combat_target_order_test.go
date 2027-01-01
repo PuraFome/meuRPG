@@ -48,6 +48,21 @@ func wantIDs(t *testing.T, what string, got []string, want ...string) {
 	}
 }
 
+// A dead ally comes before a dead enemy that stands earlier in the order: Revivify helps. No database.
+func TestTheRevivifyListPutsTheCastersSideFirst(t *testing.T) {
+	t.Parallel()
+	cs := sidedFight()
+	cs[1].Defeated, cs[2].Defeated = true, true // g1, then p2
+	sc := revivifyScene{d: &encounterData{enc: playdb.Encounter{Mode: modeTheatre}, cs: cs}, v: combatViewer{master: true}, caster: cs[0]}
+	res := &playv1.PreviewRevivifyResponse{}
+	listRevivifyTargets(res, rules.ReviveSpec{WindowRounds: 10}, sc, sc.v)
+	var got []string
+	for _, tg := range res.GetTargets() {
+		got = append(got, tg.GetTargetId())
+	}
+	wantIDs(t, "Revivify of p1", got, "p2", "g1")
+}
+
 // The order of a list follows what is being done (#2050): what attacks, asks a save or deals damage shows the other side of who
 // acts first; everything else shows their own side first; each side in the order of the fight. An attack of a weapon or of a
 // creature's action leaves the attacker out; a spell attack and a spell list the caster. No database.
@@ -149,10 +164,13 @@ func (a *armed) wantBySide(t *testing.T, who string) (attack, heal []string) {
 	return slices.Concat(foes, own), slices.Concat(ownAndWho, foes)
 }
 
-// wantListsBySide checks the lists of Sálvia, read by her player, and of the enemies' healer, read by the master.
+// wantListsBySide checks the lists of the enemies' healer, read by the master, and of Sálvia, read by her player, each on
+// its own turn (a spell is listed only for who can cast it now); the healer comes first in the order, and Sálvia is left on turn.
 func (a *armed) wantListsBySide(t *testing.T, e *playv1.Encounter, when string) {
 	t.Helper()
-	for who, u := range map[string]*user{"Sálvia": a.bia, "Curandeiro": a.master} {
+	for _, r := range []targetRead{{a.master, "Curandeiro"}, {a.bia, "Sálvia"}} {
+		who, u := r.who, r.u
+		a.passTo(t, e, who)
 		attack, heal := a.attackAndHealLists(t, u, e, who)
 		wantAttack, wantHeal := a.wantBySide(t, who)
 		if !slices.Equal(attack, wantAttack) {
@@ -200,13 +218,12 @@ func TestIssue2050_TheTargetListsKeepTheSidesTogetherAcrossRounds(t *testing.T) 
 	a, healer := newSummoningHealers(t)
 	e := a.start(t, plan{
 		npcs:     []*playv1.Participant{{CharacterId: healer}, {CharacterId: a.goblin.GetId()}},
-		npcRolls: []int{2, 1},
+		npcRolls: []int{17, 1}, // the healer acts before Sálvia, so its first round is read before the summon
 		players:  map[string]int32{"Pensantus": 20, "Sálvia": 15, "Toren": 12},
 		reveal:   []string{"Curandeiro", "Goblin"},
 		theatre:  true,
 	})
 	a.wantListsBySide(t, e, "round 1")
-	a.toSalvia(t, e)
 	if _, err := a.summonWolves(t, a.bia, e, 14); err != nil {
 		t.Fatalf("Conjurar Animais error = %v", err)
 	}

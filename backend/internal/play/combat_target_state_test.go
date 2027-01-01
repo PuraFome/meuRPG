@@ -128,26 +128,43 @@ func TestIssue2032_TheAttackAndSpellListsSayTheWordOfTheOrder(t *testing.T) {
 func TestIssue1939_TheResourceListsSayTheWordOfTheOrder(t *testing.T) {
 	t.Parallel()
 	for name, c := range downCases {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			a := newResourceTable(t)
-			e := a.resourceFight(t)
-			a.correct(t, a.pens, hpIs(0))
-			a.dropTo(t, "Nael", c.successes, c.failures)
-			a.wantWordOf(t, "Nael", c.master, c.player)
-			seen := a.wantWordsOfTheOrder(t, e, "Nael", []targetRead{{a.master, "Tavo"}, {a.caio, "Tavo"}, {a.master, "Orla"}, {a.bia, "Orla"}})
-			wantNamedIn(t, seen, "attack", "resource")
-		})
+		for table, hidden := range map[string]bool{"saves shown": false, "saves hidden": true} {
+			t.Run(name+", "+table, func(t *testing.T) {
+				t.Parallel()
+				a := newResourceTable(t)
+				e := a.resourceFight(t)
+				if hidden {
+					a.setRules(t, hiddenDeath)
+				}
+				a.correct(t, a.pens, hpIs(0))
+				a.dropTo(t, "Nael", c.successes, c.failures)
+				a.wantWordOf(t, "Nael", c.master, c.player)
+				seen := a.wantWordsOfTheOrder(t, e, "Nael", []targetRead{{a.master, "Tavo"}, {a.caio, "Tavo"}, {a.master, "Orla"}, {a.bia, "Orla"}})
+				wantNamedIn(t, seen, "attack", "resource")
+			})
+		}
 	}
 }
 
 func TestIssue1939_TheFeatureListsSayTheWordOfTheOrder(t *testing.T) {
 	t.Parallel()
-	m := newFeatureTable(t)
-	e := m.fight(t)
-	m.correct(t, m.toren, hpIs(0))
-	seen := m.wantWordsOfTheOrder(t, e, "Toren", []targetRead{{m.master, "Pensantus"}, {m.ana, "Pensantus"}})
-	wantNamedIn(t, seen, "feature")
+	for name, c := range downCases {
+		for table, hidden := range map[string]bool{"saves shown": false, "saves hidden": true} {
+			t.Run(name+", "+table, func(t *testing.T) {
+				t.Parallel()
+				m := newFeatureTable(t)
+				e := m.fight(t)
+				if hidden {
+					m.setRules(t, hiddenDeath)
+				}
+				m.correct(t, m.toren, hpIs(0))
+				m.dropTo(t, "Toren", c.successes, c.failures)
+				m.wantWordOf(t, "Toren", c.master, c.player)
+				seen := m.wantWordsOfTheOrder(t, e, "Toren", []targetRead{{m.master, "Pensantus"}, {m.ana, "Pensantus"}})
+				wantNamedIn(t, seen, "feature")
+			})
+		}
+	}
 }
 
 func TestIssue2032_TheCreatureActionListsSayTheWordOfTheOrder(t *testing.T) {
@@ -156,6 +173,18 @@ func TestIssue2032_TheCreatureActionListsSayTheWordOfTheOrder(t *testing.T) {
 	a.correct(t, a.toren, hpIs(0))
 	seen := a.wantWordsOfTheOrder(t, e, "Toren", []targetRead{{a.master, "Guardião"}})
 	wantNamedIn(t, seen, "creature action")
+	// The glare asks a save: the party comes before the goblin, which is on the mummy's side (#2050).
+	var glare []string
+	for _, l := range a.mustOptions(t, a.master, e, "Guardião").GetCreatureActionTargets() {
+		if l.GetActionKey() == mummyGlare {
+			for _, tg := range l.GetTargets() {
+				glare = append(glare, tg.GetLabel())
+			}
+		}
+	}
+	if len(glare) < 2 || glare[len(glare)-1] != "Goblin" {
+		t.Errorf("the glare's list = %v, want the party first and the goblin last", glare)
+	}
 }
 
 // playerOptionsWorld is what each player reads of their options, with or without a hidden captain in the fight, and
