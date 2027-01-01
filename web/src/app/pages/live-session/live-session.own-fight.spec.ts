@@ -165,6 +165,11 @@ describe('LiveSession: "Ficha" in a fight (#1921)', () => {
       [holding({ concentrationTargetIds: ['me', 'g1'] }), ...goblins(1)],
       ', em Pensantus e Goblin 1',
     ],
+    [
+      'a list in another order than the combatants',
+      [holding({ concentrationTargetIds: ['g2', 'g1'] }), ...goblins(2)],
+      ', em Goblin 1 e Goblin 2',
+    ],
     ['only the caster', [holding({ concentrationTargetIds: ['me'] })], ''],
     [
       'a creature the reader has no combatant for',
