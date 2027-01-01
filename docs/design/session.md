@@ -184,7 +184,7 @@ The player's page outside a combat (`live-session.html`, the `player-board` bloc
   The sheet "Conjurar fora do combate" asks "Qual arma?" under "Quem você toca" for a spell cast on a weapon, with the footer line over its buttons ([combat.md](combat.md#rolling-and-results)).
 - **"Ficha" in a fight** (only a phone has the tab then): while a running combat has the character as a combatant, "Conjurar fora do combate" and "Gastar dados de vida" are not drawn.
   The line under "Magias" reads the concentration the fight holds, and on whom it is: "Concentração: Teia.", "Concentração: Teia, em Goblin 1.", "em Goblin 1 e Goblin 2", and with more than two "em Goblin 1, Goblin 2 e mais 3".
-  The names come from `Combatant.concentration_target_ids`: the creatures under an effect of that concentration that the player sees and whose effect they read by name there, and the creature a mark is on. When the caster is the only one, no name is said.
+  The names come from `Combatant.concentration_target_ids`: the creatures under an effect of that concentration that the player sees and whose effect they read by name there, and the creature the caster's mark is on (a table spell's, or Hunter's Mark) while they see it. The names come in the order of the fight's combatants. When the caster is the only one, no name is said.
   A concentration begun before the fight is the fight's while it runs: with none there the line reads "Concentração: nenhuma.".
   "Nada sendo conjurado agora." is not said there.
   During the setup of a combat and after it ends the tab is as between fights (`own-fight.ts`).
