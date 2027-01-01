@@ -33,6 +33,18 @@ func TestAGridWithNegativeSidesHasNoEdge(t *testing.T) {
 			t.Errorf("%v on the zero grid is not a wall", sq)
 		}
 	}
+}
+
+// The walls painted on a terrain with no edge stop what they stop on any other, and an area past the painted squares has
+// its shape.
+func TestWallsStillStopOnATerrainWithNoEdge(t *testing.T) {
+	t.Parallel()
+	endless := open(6,
+		"...#..",
+		"......",
+	)
+	endless.Grid = grid.Grid{Columns: -1, Rows: -1}
+	past, left := grid.Square{Col: 9, Row: 0}, grid.Square{Col: -3, Row: -2}
 	wall := grid.Square{Col: 3, Row: 0}
 	if !endless.BlocksEffect(wall) {
 		t.Error("a painted wall stops nothing on a terrain with no edge")
