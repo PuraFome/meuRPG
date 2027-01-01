@@ -93,6 +93,31 @@ describe('the log lines of spell zones', () => {
     );
   });
 
+  it.each([
+    ['failed', CombatLogEffectChange.SAVE_FAILED, 'falhou'],
+    ['passed', CombatLogEffectChange.SAVED, 'passou'],
+  ])('ends the line of a %s save in the damage the server sent (#1682)', (_, change, verb) => {
+    const line = (fields: MessageInitShape<typeof CombatLogEffectSchema>) =>
+      text(
+        effect({
+          change,
+          reason: 'zone_enter',
+          targetLabels: ['Tor'],
+          abilityNamePt: 'Constituição',
+          ...fields,
+        }),
+      );
+    const head = `Tor entrou no Raio Lunar e ${verb} no teste de Constituição`;
+    const radiant = { amount: 5, damageTypePt: 'radiante' };
+    expect(line(radiant)).toBe(`${head}: sofreu 5 de dano radiante`);
+    expect(line({ damageTypePt: 'radiante', awaitsRoll: true })).toBe(
+      `${head}: o dano ainda vai ser rolado`,
+    );
+    expect(line({ ...radiant, discarded: true })).toBe(`${head}: 5 de dano radiante descartado`);
+    expect(line({ discarded: true })).toBe(`${head}: o dano foi descartado`);
+    expect(line({})).toBe(head);
+  });
+
   it('says a creature came into a zone, with the numbers only for the master', () => {
     const e = effect({
       change: CombatLogEffectChange.SAVE_FAILED,
