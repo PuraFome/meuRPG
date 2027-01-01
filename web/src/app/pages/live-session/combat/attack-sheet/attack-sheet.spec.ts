@@ -513,14 +513,28 @@ describe('AttackSheet: what is called a cantrip (#1814)', () => {
   it.each([
     ['spell:fire-bolt', true],
     ['monster:lamia#intoxicating-touch', false],
-  ])('of %s says no slot was spent only for a cantrip', (key, cantrip) => {
+  ])('of %s says no slot was spent only for a cantrip', async (key, cantrip) => {
+    const rollAttack = vi.fn().mockResolvedValue({
+      encounter: encounter({ combatants: [toren, cap] }),
+      roll: create(AttackRollSchema, {}),
+      pending: undefined,
+    });
     const { fixture, el } = setup({
       diceMode: DiceMode.PLAYERS_CHOOSE,
       attack: { ...longsword, key, kind: AttackKind.SPELL },
+      targets: [{ combatantId: 'cap', label: 'Capitão Goblin' }],
+      api: { rollAttack },
     });
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (fixture.componentInstance as any).s.stage.set('done');
-    fixture.detectChanges();
+    el.querySelector('label.target input')!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    );
+    await settle(fixture);
+    Array.from(el.querySelectorAll('button'))
+      .find((b) => plain(b.textContent).includes('Rolar no app'))!
+      .click();
+    await nextTurn();
+    await settle(fixture);
+    expect(plain(el.textContent)).toContain('foi usada');
     expect(plain(el.textContent).includes('Truque: nenhum espaço')).toBe(cantrip);
   });
 });
