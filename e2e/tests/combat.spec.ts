@@ -1322,7 +1322,6 @@ test('a vez de quem está caído não passa sem o teste contra a morte, nem para
 
     // After a fight the phone and "Grupo" tell the stable from the dying, and still after a reload.
     await openSessionPage(m, campaignId);
-    const pills = p.getByRole('status');
     const party = m.locator('app-party-panel');
     await combatRPC(m, 'EndEncounter', { campaignId, encounterId: enc.id });
     for (const after of [
@@ -1342,12 +1341,12 @@ test('a vez de quem está caído não passa sem o teste contra a morte, nem para
       await waitForEncounterRevision(m, await combatRPC(m, 'EndEncounter', { campaignId, encounterId: fight.id }));
       await m.getByRole('button', { name: 'Voltar à sessão' }).click(); // the summary of the fight stands over the tabs
       await showMasterTab(m, 'grupo');
-      await expect(pills.getByText(after.phone, { exact: true })).toBeVisible();
+      await expect((await openSheetTab(p)).getByRole('status').getByText(after.phone, { exact: true })).toBeVisible();
       await expect(party.getByText(after.master, { exact: true })).toBeVisible();
       await p.reload();
       await m.reload();
       await showMasterTab(m, 'grupo');
-      await expect(pills.getByText(after.phone, { exact: true })).toBeVisible();
+      await expect((await openSheetTab(p)).getByRole('status').getByText(after.phone, { exact: true })).toBeVisible();
       await expect(party.getByText(after.master, { exact: true })).toBeVisible();
       await expect(p.getByText('Morrendo')).toHaveCount(0);
     }
@@ -1700,7 +1699,6 @@ test('Ajuda sobre quem está a 0 PV: acorda, a ficha mostra o efeito, e o mestre
     await openSessionPage(m, campaignId);
 
     // Before: at 0, the two pills of the board, with the counts of the combatant's death saves.
-    const pills = p.getByRole('status');
     await expect(pills.getByText('Inconsciente', { exact: true })).toBeVisible();
     await expect(pills.getByText('Testes contra a morte: 0 sucessos, 0 falhas')).toBeVisible();
 
