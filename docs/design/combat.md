@@ -173,15 +173,21 @@ The card of a surprised creature says why its "Mover" is off and offers no "Leva
 - One closes when its fight ends or another fight is on screen, also with an answer on its way; the answer, when it arrives, opens nothing, throws no dice and does not change the fight on screen, and the result is in the log.
 - On the master's page, also while he acts for a character, a change inside the same fight closes none.
 - On a player's page, one also closes when the turn it was opened for passes.
+- The turn is that of anyone the player plays, their character or a creature of theirs; in a joint turn it ends with their part.
+- An undo that gives the turn back closes none and says nothing, and a sheet that says what the master undid stays until the person closes it.
 - One opened off turn waits for the player's own turn and closes after it passes.
-- One with something still to send closes, and the page says "A vez passou." with "Entendi", where it says that a window closed by itself.
+- One with something still to send closes, and the page says "A vez passou." in the notice of the offers left without an answer (`rider-gone`), with its "Entendi" and its life.
+- With offers left too, one sentence follows the other: "A vez passou. Ficou sem resposta: ...".
+- The server's word about a window is not touched.
 - A die's face typed and not sent goes with the sheet.
-- One stays while its request is on the way, while a held d20 asks, while a cast waits for an answer or while its damage is still to roll.
+- One stays while its request is on the way, while a held d20 asks, while a cast or a contest waits for the other side or while its damage is still to roll.
+- A damage the master rolls, applies or discards is no longer waited for.
 - It closes when that is settled.
 - One that shows its result closes with the turn and says nothing.
 - A window or an offer (a reaction, an opportunity attack, a readied action, a saving throw, a contest to answer) is not ended by the turn while it asks.
 - Its result closes with the turn that showed it.
-- A spell's description, "Ver pelos olhos" and "Palavras de Interrupção" are not ended by the turn.
+- A spell's description and "Ver pelos olhos" go with the sheet under them; opened from the page they are not ended by the turn.
+- "Palavras de Interrupção" is not ended by the turn.
 - The attack's and the spell's result keep the words they were first shown with.
 - What befalls the target later does not change them.
 - The same answer's damage and held roll are still added to the result.
