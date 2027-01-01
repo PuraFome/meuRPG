@@ -156,6 +156,15 @@ class WithZone {
   ];
 }
 
+describe('a small window', () => {
+  it('keeps its squares at 88 px or less', () => {
+    const { el } = setup(MAPS[0]);
+    const map = el.querySelector<HTMLElement>('.cm--window')!;
+    expect(map.style.getPropertyValue('--cols')).toBe(String(VIEW.cols));
+    expect(getComputedStyle(map).maxWidth).toBe(`${VIEW.cols * 88}px`);
+  });
+});
+
 describe('the letter of a zone in a window', () => {
   it('is kept to the window, whatever the size of the map', () => {
     const letters = MAPS.map(([columns, rows]) => {

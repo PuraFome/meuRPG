@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { textOf } from '../../core/format/text-testing';
 import { mapToken } from '../../core/maps/maps-testing';
 import { decodeVision, type Vision } from '../../core/maps/vision';
+import { stubFullscreen } from '../../core/ui/fullscreen-testing';
 import { visionResponse } from '../../core/maps/vision-testing';
 import { type MapMove, MapView } from '../map-view/map-view';
 import { FogMap } from './fog-map';
@@ -99,7 +100,25 @@ function create(world: World, inputs: Record<string, unknown> = {}) {
     fire('pointerup', 300 + dx, 200 + dy);
     fixture.detectChanges();
   };
-  return { fixture, el, view, size, place, tools, press, drag };
+  /** A click of the mouse on a point of the frame. */
+  const tap = (x: number, y: number) => {
+    const surface = el.querySelector<HTMLElement>('.mv')!;
+    const { width, height } = view()['size']();
+    surface.getBoundingClientRect = () => ({ left: 0, top: 0, width, height }) as DOMRect;
+    for (const type of ['pointerdown', 'pointerup']) {
+      surface.dispatchEvent(
+        Object.assign(new Event(type, { bubbles: true }), {
+          pointerId: 1,
+          button: 0,
+          pointerType: 'mouse',
+          clientX: x,
+          clientY: y,
+        }),
+      );
+    }
+    fixture.detectChanges();
+  };
+  return { fixture, el, view, size, place, tools, press, drag, tap };
 }
 
 describe("FogMap, a player's map with fog", () => {
@@ -191,30 +210,71 @@ describe("FogMap, a player's map with fog", () => {
     expect(off(map)).toBe(false);
   });
 
-  it('moves the own token by a square with the arrows and drops it only on a square seen', () => {
+  it('tells a drop on a square not seen, and its arrows do not touch the view', () => {
     for (const world of [CORNER, MIDDLE]) {
       const map = create(world, { onlyToken: 'p' });
       map.size(600, 440);
       const moves: MapMove[] = [];
       map.fixture.componentInstance.moved.subscribe((m) => moves.push(m));
-      const key = (type: string, name: string) => {
+      for (const type of ['keydown', 'keyup']) {
         map.el
           .querySelector('[data-item="token:p"]')!
-          .dispatchEvent(new KeyboardEvent(type, { key: name, bubbles: true }));
+          .dispatchEvent(new KeyboardEvent(type, { key: 'ArrowUp', bubbles: true }));
         map.fixture.detectChanges();
-      };
-      // Up and left of the first square seen is not seen, in the grid or past it.
-      for (const name of ['ArrowUp', 'ArrowLeft']) {
-        key('keydown', name);
-        key('keyup', name);
       }
-      expect(moves).toEqual([]);
-      key('keydown', 'ArrowRight');
-      key('keyup', 'ArrowRight');
-      expect(moves.map((m) => Math.floor((m.xBp / 10000) * world.columns))).toEqual([
-        world.col + 1,
-      ]);
-      expect(map.tools()[2][2]).toBe(false);
+      const { xBp, yBp } = token(world);
+      expect(moves.map((m) => [m.xBp, m.yBp])).toEqual([[xBp, yBp - 50]]);
+      expect(map.tools()[2][2]).toBe(true);
+    }
+  });
+
+  it('tells a tap on a square not seen with its square, and one past the grid as at its edge', () => {
+    const taps = (world: World, dc: number, dr: number) => {
+      const map = create(world);
+      map.size(600, 440);
+      const told: { xBp: number; yBp: number }[] = [];
+      map.fixture.componentInstance.emptyClick.subscribe((at) => told.push(at));
+      const [x, y, side] = map.place(dc, dr);
+      map.tap(x + side / 2, y + side / 2);
+      return told;
+    };
+    const [inside] = taps(MIDDLE, 0, -1);
+    expect([
+      Math.floor((inside.xBp / 10000) * MIDDLE.columns),
+      Math.floor((inside.yBp / 10000) * MIDDLE.rows),
+    ]).toEqual([MIDDLE.col, MIDDLE.row - 1]);
+    expect(taps(CORNER, -1, 0).map((at) => at.xBp)).toEqual([0]);
+  });
+
+  it('keeps a square its size and place when the frame grows after a touch', () => {
+    const map = create(MIDDLE, { vision: seen(MIDDLE, 9) });
+    map.size(600, 440);
+    for (let n = 0; n < 4; n++) {
+      map.press('Ampliar');
+    }
+    const [x, y, side] = map.place();
+    map.size(700, 500);
+    const after = map.place();
+    expect(after[0]).toBeCloseTo(x + 50, 0);
+    expect(after[1]).toBeCloseTo(y + 30, 0);
+    expect(after[2]).toBeCloseTo(side, 0);
+  });
+
+  it('keeps the frame in full screen, and fits it to the screen', () => {
+    const screen = stubFullscreen(true);
+    try {
+      const map = create(CORNER);
+      map.size(600, 440);
+      screen.enter(map.fixture.nativeElement as HTMLElement);
+      map.fixture.detectChanges();
+      map.size(1280, 800);
+      const frame = map.el.querySelector<HTMLElement>('.fm__stage')!;
+      expect(map.el.querySelector('[aria-label="Sair da tela cheia"]')).not.toBeNull();
+      expect(frame.classList).toContain('fm__stage--window');
+      expect(frame.style.aspectRatio).toBe('');
+      expect(map.place()[2]).toBe(88);
+    } finally {
+      screen.restore();
     }
   });
 
@@ -225,8 +285,9 @@ describe("FogMap, a player's map with fog", () => {
     expect(map.tools()[2][2]).toBe(false);
   });
 
-  it('leaves the master, "Ver como" and the table screen with the shape of the picture', () => {
-    for (const inputs of [{ isMaster: true }, { forCharacter: 'p' }, { tools: false }]) {
+  it('leaves the master, "Ver como", the table screen and a map without fog as the picture is', () => {
+    const noFog = { vision: { ...seen(CORNER), fogEnabled: false } };
+    for (const inputs of [{ isMaster: true }, { forCharacter: 'p' }, { tools: false }, noFog]) {
       const map = create(CORNER, inputs);
       map.size(600, 440);
       const frame = map.el.querySelector<HTMLElement>('.fm__stage')!;
