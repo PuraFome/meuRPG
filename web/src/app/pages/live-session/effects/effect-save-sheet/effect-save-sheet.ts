@@ -56,6 +56,7 @@ import type { RollDie } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { RollDieOffer } from '../../../../shared/roll-die-offer/roll-die-offer';
 import { FightSheets } from '../../../../shared/sheet/fight-sheets';
 import { goneError } from '../../../../core/combat/gone-errors';
+import { sheetStands } from '../../../../shared/sheet/turn-standing';
 
 /** What the page hands the sheet of an effect's saving throw. */
 export interface EffectSaveSheetData {
@@ -247,6 +248,10 @@ export class EffectSaveSheet {
   private readonly keys = new ActionKey();
 
   constructor() {
+    sheetStands(
+      () => (this.stage() === 'result' && !this.busy() ? 'result' : 'apart'),
+      () => this.close(),
+    );
     givesWayWhenSettled(this.sheet, this.data.state, () => this.stage() !== 'ask' && !this.busy());
     givesWindowWayToDie(
       this.sheet,

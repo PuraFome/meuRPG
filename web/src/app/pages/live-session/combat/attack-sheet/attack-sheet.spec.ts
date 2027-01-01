@@ -531,7 +531,7 @@ describe('AttackSheet: what it says, and what ends it (#1879)', () => {
     const ref = TestBed.inject(MatDialogRef);
     expect(TestBed.inject(FightSheets).standingOf(ref)).toBe('waits');
     [...m.el.querySelectorAll('button')]
-      .find((b) => plain(b.textContent).includes('Rolar dano no app'))!
+      .find((b) => plain(b.textContent).includes('no app'))!
       .click();
     await m.fixture.whenStable();
     m.fixture.detectChanges();

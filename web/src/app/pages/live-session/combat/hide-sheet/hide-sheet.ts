@@ -54,6 +54,7 @@ import { npcActorName } from '../../../../core/combat/npc-actor';
 import { combatSubject, RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { FightSheets } from '../../../../shared/sheet/fight-sheets';
+import { sheetStands } from '../../../../shared/sheet/turn-standing';
 
 /** What the page hands the Hide sheet. */
 export interface HideSheetData {
@@ -203,6 +204,10 @@ export class HideSheet {
   protected readonly refusal = computed(() => refusalParts(this.attempt()?.refusal ?? ''));
 
   constructor() {
+    sheetStands(
+      () => (this.busy() || this.held.offer() ? 'waits' : this.started() ? 'result' : 'unsent'),
+      () => this.close(),
+    );
     effect(() => this.sheet.lock(this.busy()));
     // Once the attempt is made the sheet asks nothing: it gives way to a question, and holds the screen until then.
     const made = () => !!this.started() && !this.busy() && !this.held.offer();

@@ -26,6 +26,9 @@
               <p><b>Esperando o mestre.</b> Ele encerra {{ asked() }} quando quiser.</p>
             }
           }
+          @case ('ended') {
+            <p>O mestre encerrou o teste.</p>
+          }
           @case ('result') {
             <p><b>{{ heading() }}: {{ c.skillNamePt }}.</b> {{ line() }}</p>
           }
@@ -39,6 +42,9 @@
         }
         @case ('wait') {
           <button matButton="outlined" type="button" class="card__btn" (click)="openSheet()">Abrir a folha</button>
+        }
+        @case ('ended') {
+          <button matButton="outlined" type="button" class="card__btn" (click)="dismiss()">Dispensar</button>
         }
         @case ('result') {
           <button matButton="outlined" type="button" class="card__btn" (click)="dismiss()">Dispensar</button>

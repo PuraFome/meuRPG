@@ -8,6 +8,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { SpellDetailsVm } from './spell-details.types';
 import { SpellBody } from './spell-body';
 import { spellSubtitle } from './spell-details-format';
+import { sheetStands } from '../sheet/turn-standing';
 
 export interface SpellDetailsData {
   /** The Portuguese name the "?" belongs to: the title shows it while the details load. */
@@ -60,6 +61,8 @@ export class SpellDetails {
   });
 
   constructor() {
+    // Nothing of the turn is in it.
+    sheetStands(() => 'apart');
     void this.load();
   }
 

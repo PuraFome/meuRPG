@@ -43,6 +43,7 @@ import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import type { CastMapData } from '../cast-sheet/cast-sheet';
 import { CastTargets } from '../cast-sheet/cast-targets';
 import { MoveSummary } from './move-summary';
+import { sheetStands } from '../../../../shared/sheet/turn-standing';
 
 /** What the page hands the move picker of a zone. */
 export interface ZoneMoveSheetData {
@@ -212,6 +213,10 @@ export class ZoneMoveSheet {
   });
 
   constructor() {
+    sheetStands(
+      () => (this.busy() ? 'waits' : 'unsent'),
+      () => this.close(),
+    );
     effect(() => this.sheet.lock(this.busy()));
     // The combat changed under the sheet: where the sphere stops and whom it hits are asked again for the square picked.
     const opened = this.revision();

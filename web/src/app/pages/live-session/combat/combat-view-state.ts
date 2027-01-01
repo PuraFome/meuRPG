@@ -16,6 +16,7 @@ import {
   untracked,
 } from '@angular/core';
 import { FightSheets, fightOn } from '../../../shared/sheet/fight-sheets';
+import { turnSeen } from '../../../core/combat/turn-left';
 import { MasterHides } from './contest-master/master-hides';
 import type { DiceMode, DicePreference } from '../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import { CombatClient } from '../../../core/combat/combat-client';
@@ -179,10 +180,17 @@ export abstract class CombatViewStateDirective {
   protected readonly encounter = computed(() => this.state().shown());
   constructor() {
     effect(() => {
-      const fight = fightOn(this.encounter());
-      untracked(() => this.fightSheets.show(fight));
+      const e = this.encounter();
+      const fight = fightOn(e);
+      const turn = !this.isMaster() && e?.status === EncounterStatus.ACTIVE ? turnSeen(e) : null;
+      untracked(() => this.fightSheets.show(fight, turn, () => this.turnPassed()));
     });
     inject(DestroyRef).onDestroy(() => this.fightSheets.show(''));
+  }
+
+  /** A sheet with something unsent closed with its turn: said where a window that closed by itself is. */
+  private turnPassed(): void {
+    this.state().noteReactionClosed('turn', 'A vez passou.');
   }
 
   /** The fight is on a map with no fog: the light does not count, and the master's roll mode picker says so. */

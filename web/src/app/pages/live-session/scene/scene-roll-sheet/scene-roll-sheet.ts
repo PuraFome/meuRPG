@@ -42,7 +42,7 @@ import type { HeldAnswer } from '../../../../core/held-rolls/held-roll-offer';
 import { ResourceClient } from '../../../../core/resources/resources-client';
 import { SceneClient, type SceneDie } from '../../../../core/play/scene-client';
 import { sceneBlocked, sceneErrorMessage } from '../../../../core/play/scene-errors';
-import type { SceneState } from '../../../../core/play/scene-state';
+import { sameScene, type SceneState } from '../../../../core/play/scene-state';
 import { checkFloorOf, type CheckFloor, treatedPreview } from '../../../../core/combat/combat-dice';
 import { luckyText } from '../../../../core/combat/lucky';
 import {
@@ -280,6 +280,16 @@ export class SceneRollSheet {
   protected readonly rollLabel = `Role 1d20 para ${this.action.checkName} (${this.bonusText})`;
 
   constructor() {
+    // A roll not sent goes with its scene: closed, or given way to another. One in the air or held stays until settled.
+    let openedIn = this.data.state.scene();
+    effect(() => {
+      const scene = this.data.state.scene();
+      openedIn ??= scene;
+      const over = !!openedIn && (!scene || !sameScene(openedIn, scene));
+      if (over && !this.roll() && !this.busy() && !this.held.offer()) {
+        untracked(() => this.sheet.close(false));
+      }
+    });
     // The master answers the question for the roller: the sheet drops it, so it never offers an answer that is no longer open.
     effect(() => {
       this.data.heldTick?.();

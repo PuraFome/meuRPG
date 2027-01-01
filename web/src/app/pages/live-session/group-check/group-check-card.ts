@@ -65,8 +65,14 @@ export class GroupCheckCard {
     if (c.open) {
       return c.youRoll ? ('roll' as const) : ('wait' as const);
     }
-    const shown = !!this.own()?.passedKnown || c.verdictKnown;
-    return shown && this.dismissed() !== c.id ? ('result' as const) : ('none' as const);
+    if (this.dismissed() === c.id) {
+      return 'none' as const;
+    }
+    if (this.own()?.passedKnown || c.verdictKnown) {
+      return 'result' as const;
+    }
+    // The check this page asked the player for is over with no roll of theirs: the card says why its sheet closed.
+    return this.opened.has(c.id) && !this.own()?.answered ? ('ended' as const) : ('none' as const);
   });
   /** "Teste em grupo" for a group check; "Teste" (or "Teste de resistência") for a request judged one by one. */
   protected readonly heading = computed(() => groupCheckHeading(this.check()));

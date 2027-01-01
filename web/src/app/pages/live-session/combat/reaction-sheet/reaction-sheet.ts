@@ -65,6 +65,7 @@ import {
   throwBackCard,
 } from './reaction-sheet-view';
 import { FightSheets } from '../../../../shared/sheet/fight-sheets';
+import { sheetStands } from '../../../../shared/sheet/turn-standing';
 
 // The data and the result live in their own file; the page imports them from here.
 export type { ReactionSheetData, ReactionSheetResult } from './reaction-sheet-data';
@@ -311,6 +312,11 @@ export class ReactionSheet {
   private readonly keepButton = viewChild('keep', { read: ElementRef<HTMLButtonElement> });
 
   constructor() {
+    sheetStands(
+      () =>
+        this.stage() === 'result' && !this.busy() && !this.throwQuestion() ? 'result' : 'apart',
+      () => this.done(),
+    );
     // A caught missile that can still be thrown back is a question of its own.
     givesWayWhenSettled(
       this.sheet,

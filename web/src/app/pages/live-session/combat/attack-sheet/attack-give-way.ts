@@ -4,6 +4,7 @@ import { ownDie } from '../../../../core/combat/die-first';
 import type { HeldRollController } from '../../../../core/held-rolls/held-roll-controller';
 import type { HeldVanishWatch } from '../../../../core/held-rolls/held-vanish';
 import { givesWayToDie, givesWayWhenSettled } from '../settled-sheet';
+import { sheetStands, type Standing } from '../../../../shared/sheet/turn-standing';
 import type { AttackSheetData } from './attack-sheet-types';
 import type { AttackState } from './attack-state';
 
@@ -20,12 +21,34 @@ export interface AttackAsking {
  * Call it in the sheet's injection context. */
 export function attackGivesWay(sheet: AttackAsking): void {
   const { opportunity, catchWindowId, held, state } = sheet.data;
+  sheetStands(
+    () => standing(sheet),
+    () => sheet.close(),
+  );
   if (opportunity ? !opportunity.byMaster : !!catchWindowId || !!held) {
     givesWayWhenSettled(sheet, state, () => settled(sheet));
   }
   if (opportunity && !opportunity.byMaster) {
     givesWayToDie(sheet, state, (e) => behindDie(sheet, e));
   }
+}
+
+/** Where the attack stands when the turn passes (`Standing`). An offer and a caught missile are not of a turn. */
+function standing({ data, s, question, vanish }: AttackAsking): Standing {
+  if (s.asking()) {
+    return question.offer() || !vanish.notice() ? 'waits' : 'result';
+  }
+  if (s.busy() || s.stage() === 'damage') {
+    return s.notice() ? 'result' : 'waits';
+  }
+  if (s.notice()) {
+    return 'result';
+  }
+  if (s.stage() === 'done') {
+    return awaitsReaction(s.pending()) || s.roll()?.heldForReaction ? 'waits' : 'result';
+  }
+  const offered = (!!data.opportunity && !data.opportunity.byMaster) || !!data.catchWindowId;
+  return offered ? 'apart' : 'unsent';
 }
 
 /** The roll is still to make and a die of the character, which this sheet does not ask, comes before it. */

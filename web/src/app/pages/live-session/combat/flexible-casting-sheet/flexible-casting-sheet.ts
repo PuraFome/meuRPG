@@ -29,6 +29,7 @@ import type { VitalsVm } from '../../../../core/play/live-session.types';
 import { type PickRow, ResourcePick } from '../resource-pick/resource-pick';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
+import { sheetStands } from '../../../../shared/sheet/turn-standing';
 
 /** What the page hands "Conjuração Flexível". */
 export interface FlexibleCastingSheetData {
@@ -282,5 +283,12 @@ export class FlexibleCastingSheet {
       return;
     }
     this.sheet.close(this.done() !== null);
+  }
+
+  constructor() {
+    sheetStands(
+      () => (this.busy() ? 'waits' : this.done() ? 'result' : 'unsent'),
+      () => this.close(),
+    );
   }
 }
