@@ -11,8 +11,8 @@
   background: var(--mr-ground);
 
   // Room is left for the chips, the zoom row and the legend under the map.
-  .fm__stage,
-  .fm__stage ::ng-deep .mv-wrap {
+  .fm__stage:not(.fm__stage--window),
+  .fm__stage:not(.fm__stage--window) ::ng-deep .mv-wrap {
     max-width: calc((100vh - 200px) * var(--fm-ar, 1.5));
   }
 }
@@ -82,11 +82,6 @@
 
 :host(:fullscreen) .fm__stage--window {
   flex: 1 0 320px;
-  max-width: none;
-
-  ::ng-deep .mv-wrap {
-    max-width: none;
-  }
 }
 
 .fm__stage--waiting {

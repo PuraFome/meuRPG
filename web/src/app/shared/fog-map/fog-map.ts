@@ -13,6 +13,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { CharacterKind } from '../../../gen/meurpg/characters/v1/characters_pb';
 import type { MapPoint, MapToken } from '../../../gen/meurpg/maps/v1/maps_pb';
 import { isPinKind } from '../../core/traps/trap-text';
+import { squareAt } from '../../core/combat/combat-grid';
 import { combatantInitial } from '../../core/combat/combat-view';
 import type { FogError, FogStatus } from '../../core/maps/fog-view';
 import { type DoorSquare, hasLayers, type MapLayers, NO_LAYERS } from '../../core/maps/layers';
@@ -28,7 +29,7 @@ import {
 import { CombatantToken } from '../combatant-token/combatant-token';
 import { DoorPicks } from '../map-layers/door-picks';
 import { MapLayersLegend } from '../map-layers/map-layers-legend';
-import { centroid, tokenInitial, ViewToken } from '../map-view/map-geometry';
+import { BP_MAX, centroid, tokenInitial, ViewToken } from '../map-view/map-geometry';
 import { type MapMove, MapView } from '../map-view/map-view';
 import { PHONE_QUERY, mediaQuery } from '../map-view/media-query';
 import { MapPins } from '../map-pins/map-pins';
@@ -174,12 +175,23 @@ export class FogMap {
       return null;
     }
     const squares = this.tokens().map((t) => ({
-      col: Math.floor((t.xBp / 10000) * vision.columns),
-      row: Math.floor((t.yBp / 10000) * vision.rows),
+      ...squareAt(t.xBp / BP_MAX, t.yBp / BP_MAX, vision.columns, vision.rows),
       placed: true,
     }));
     const known = fightWindow(vision, squares, false);
     return known && { known, vision };
+  });
+  /** The zoom row: which buttons are off, and what "Ajustar" says. */
+  protected readonly zoom = computed(() => {
+    const view = this.vision() ? this.view() : undefined;
+    const framed = this.framed();
+    return {
+      out: (view?.scale() ?? 1) <= 1,
+      in: view?.shown.atMax() ?? true,
+      fit: !view?.shown.canFit(),
+      label: framed ? 'Ajustar ao que você já viu' : 'Ajustar à tela',
+      word: framed ? 'Ajustar' : '',
+    };
   });
   protected readonly noLayers = NO_LAYERS;
   protected readonly layerSet = computed(() => this.layers() ?? NO_LAYERS);

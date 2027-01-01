@@ -1,12 +1,6 @@
 import { type WritableSignal } from '@angular/core';
 
-import {
-  type Limits,
-  type ViewTransform,
-  clampTransform,
-  distance,
-  zoomAround,
-} from './map-geometry';
+import { type ViewTransform, clampTransform, distance, zoomAround } from './map-geometry';
 
 /** What is selected on the map, and where it moved: see `MapMove` in `map-view`. */
 export interface GestureMove {
@@ -22,7 +16,8 @@ export interface GestureHost {
   viewport(): HTMLElement;
   readonly transform: WritableSignal<ViewTransform>;
   size(): { width: number; height: number };
-  limits(): Limits;
+  /** The largest zoom. */
+  max(): number;
   /** The person panned or zoomed. */
   touched(): void;
   /** Where a screen point falls on the image. */
@@ -121,7 +116,7 @@ export class MapGestures {
     } else if (!g.touch) {
       const { width, height } = this.host.size();
       const panned = { ...g.origin, x: g.origin.x + dx, y: g.origin.y + dy };
-      this.host.transform.set(clampTransform(panned, width, height, this.host.limits()));
+      this.host.transform.set(clampTransform(panned, width, height, this.host.max()));
       this.host.touched();
     }
   }
@@ -173,7 +168,7 @@ export class MapGestures {
       pinch.mid.y - rect.top,
       width,
       height,
-      this.host.limits(),
+      this.host.max(),
     );
     this.host.touched();
     this.host.transform.set(
@@ -181,7 +176,7 @@ export class MapGestures {
         { ...zoomed, x: zoomed.x + (mid.x - pinch.mid.x), y: zoomed.y + (mid.y - pinch.mid.y) },
         width,
         height,
-        this.host.limits(),
+        this.host.max(),
       ),
     );
   }
@@ -202,7 +197,7 @@ export class MapGestures {
         event.clientY - rect.top,
         rect.width,
         rect.height,
-        this.host.limits(),
+        this.host.max(),
       ),
     );
     this.host.touched();

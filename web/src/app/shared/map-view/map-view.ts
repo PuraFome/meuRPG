@@ -17,40 +17,23 @@ import { MatIconModule } from '@angular/material/icon';
 
 import {
   IDENTITY,
-  WHOLE,
   ViewPoint,
   ViewToken,
   ViewTransform,
   bpToPercent,
   centroid,
-  clampTransform,
   focusTransform,
   labelSide,
   squareKey,
   nudge,
   resizeTransform,
-  screenToBp,
-  slideToSquare,
-  stepScale,
   tokenKey,
   tokenInitial,
   visiblePoints,
   visibleTokens,
-  zoomAround,
 } from './map-geometry';
 import { pointHidden } from './map-labels';
-import {
-  type Framed,
-  type Windowed,
-  boardShare,
-  frameIn,
-  inStage,
-  keepSquares,
-  limitsOf,
-  offStage,
-  seenAt,
-  squareNudge,
-} from './map-window-view';
+import { MapWindow, type Windowed } from './map-window-view';
 import { MapGestures } from './map-gestures';
 import { placeLabels } from './map-label-placer';
 import { MapMarker } from './map-marker/map-marker';
@@ -169,10 +152,7 @@ export class MapView {
     null,
   );
 
-  /**
-   * A player's map with fog: the view is a window on what was seen, in a frame the screen gives. It follows what is newly
-   * seen until the person touches it.
-   */
+  /** A player's map with fog: a window on what was seen, in a frame the screen gives, followed until touched. */
   readonly windowed = input<Windowed | null>(null);
 
   /** A player's own token, the only one that may be dragged where the master does not move all (B2: the switch of the map is on). */
@@ -204,26 +184,12 @@ export class MapView {
 
   /** The zoom, 1 to 4 (the editor's toolbar reads it). */
   readonly scale = computed(() => this.transform().scale);
-  private readonly touched = signal(false);
-  /** The window padded to the shape of the frame, in squares; `null` without a window. */
-  protected readonly framed = computed<Framed | null>(() => {
-    const w = this.windowed();
-    return w && this.size().width > 0 ? frameIn(w.known, this.size()) : null;
-  });
-  private readonly limits = computed(() => {
-    const w = this.windowed();
-    const f = this.framed();
-    return w && f ? limitsOf(w.known, f) : WHOLE;
-  });
-  /** Where the grid's drawing lies in the stage; `null` where the drawing is the stage. */
-  protected readonly board = computed(() => boardShare(this.windowed(), this.framed()));
-  /** How many squares the stage is wide, which sizes a token. */
-  protected readonly cols = computed(
-    () => this.framed()?.squares.columns ?? (this.squares() || null),
+  readonly shown = new MapWindow(
+    this.windowed,
+    this.size,
+    this.transform,
+    () => this.viewport().nativeElement,
   );
-  readonly atMax = computed(() => this.scale() >= this.limits().max);
-  /** Whether "Ajustar" has something to do. */
-  readonly canFit = computed(() => (this.windowed() ? this.touched() : this.scale() > 1));
 
   protected readonly shownPoints = computed(() => visiblePoints(this.points(), this.isMaster()));
   protected readonly shownTokens = computed(() => visibleTokens(this.tokens(), this.isMaster()));
@@ -276,18 +242,14 @@ export class MapView {
     viewport: () => this.viewport().nativeElement,
     transform: this.transform,
     size: () => this.size(),
-    limits: () => this.limits(),
-    touched: () => this.touched.set(true),
-    at: (x, y) => this.bpAt(x, y),
+    max: () => this.shown.max(),
+    touched: () => this.shown.touched.set(true),
+    at: (x, y) => this.shown.bpAt(x, y),
     override: this.override,
     movable: (item) => this.movable(item),
     itemOf: (target) => this.itemOf(target),
     report: (move) => this.report(move),
-    emptyClick: (at) => {
-      if (seenAt(this.windowed(), at)) {
-        this.emptyClick.emit(at);
-      }
-    },
+    emptyClick: (at) => this.emptyClick.emit(at),
   });
   private nudging = false;
   private startedAt = '';
@@ -348,20 +310,6 @@ export class MapView {
       untracked(() => this.settled.set(null));
     });
 
-    // A window fits what was seen until the person touches the view; then every square keeps its place.
-    let last: Framed | null = null;
-    effect(() => {
-      const frame = this.framed();
-      const limits = this.limits();
-      untracked(() => {
-        if (frame) {
-          const t = this.touched() && last ? keepSquares(this.transform(), last, frame) : IDENTITY;
-          this.transform.set(clampTransform(t, frame.width, frame.height, limits));
-          last = frame;
-        }
-      });
-    });
-
     // The map opens on a spot the screen chose: once for `openAt`, and for `startAt` until the spot changes (it never pulls the map
     // back while it is used).
     effect(() => {
@@ -408,32 +356,21 @@ export class MapView {
 
   /** "Ajustar": the whole image, or the window, which is then followed again. */
   fit(): void {
-    const { width, height } = this.size();
-    this.touched.set(false);
-    this.transform.set(
-      this.windowed() ? clampTransform(IDENTITY, width, height, this.limits()) : IDENTITY,
-    );
+    this.shown.touched.set(false);
+    this.transform.set(IDENTITY);
   }
 
   /** Zooms in on a spot (a basis-point position), as the chips of the party do on a phone. */
   focusOn(at: { xBp: number; yBp: number }, scale = PREVIEW_SCALE): void {
-    const { width, height } = this.size();
-    if (width > 0) {
-      this.touched.set(true);
-      const spot = inStage(at, this.board());
-      this.transform.set(focusTransform(spot, scale, width, height, this.limits()));
+    if (this.size().width > 0) {
+      this.transform.set(this.shown.focus(at, scale));
     }
   }
 
   /** Slides, at the same zoom, only when the square holding `at` is outside the window, until it is one square inside. */
   keepInView(at: { xBp: number; yBp: number }, grid: { columns: number; rows: number }): void {
-    const { width, height } = this.size();
-    if (width > 0 && grid.columns > 0 && grid.rows > 0) {
-      const spot = inStage(at, this.board());
-      const squares = this.framed()?.squares;
-      this.transform.update((t) =>
-        slideToSquare(t, spot, squares ?? grid, width, height, this.limits()),
-      );
+    if (this.size().width > 0 && grid.columns > 0 && grid.rows > 0) {
+      this.transform.update((t) => this.shown.slide(t, at, grid));
     }
   }
 
@@ -448,21 +385,11 @@ export class MapView {
    * lands ("Adicionar token"). */
   centerBp(): { xBp: number; yBp: number } {
     const rect = this.viewport().nativeElement.getBoundingClientRect();
-    return this.bpAt(rect.left + rect.width / 2, rect.top + rect.height / 2);
-  }
-
-  private bpAt(clientX: number, clientY: number): { xBp: number; yBp: number } {
-    const rect = this.viewport().nativeElement.getBoundingClientRect();
-    return offStage(screenToBp(clientX, clientY, rect, this.transform()), this.board());
+    return this.shown.bpAt(rect.left + rect.width / 2, rect.top + rect.height / 2);
   }
 
   private zoomBy(direction: 1 | -1): void {
-    const { width, height } = this.size();
-    const t = this.transform();
-    const limits = this.limits();
-    const next = stepScale(t.scale, direction, limits);
-    this.touched.set(true);
-    this.transform.set(zoomAround(t, next, width / 2, height / 2, width, height, limits));
+    this.transform.set(this.shown.step(this.transform(), direction));
   }
 
   // ---- where things are drawn ----
@@ -559,13 +486,9 @@ export class MapView {
       return;
     }
     const from = this.override() ?? target;
-    const w = this.windowed();
-    const to = w
-      ? squareNudge(event.key, event.shiftKey, from, w)
-      : nudge(event.key, event.shiftKey, from.xBp, from.yBp);
+    const to = nudge(event.key, event.shiftKey, from.xBp, from.yBp);
     if (to) {
       event.preventDefault();
-      this.touched.set(true);
       this.nudging = true;
       this.override.set({ ...target, ...to });
     }
@@ -586,10 +509,6 @@ export class MapView {
   /** Tells the parent where an item went, and remembers it until the parent's
    * new input arrives (see `settled`). */
   private report(move: MapMove): void {
-    // In a window only a square seen takes a drop: past the grid reads as any square not seen.
-    if (!seenAt(this.windowed(), move)) {
-      return;
-    }
     this.settled.set(move);
     this.moved.emit(move);
   }

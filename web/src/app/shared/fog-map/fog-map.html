@@ -118,17 +118,15 @@
     @if (tools()) {
       <div class="fm__tools">
         <div class="fm__zoom" role="group" aria-label="Zoom do mapa">
-          <button type="button" class="fm__btn" aria-label="Reduzir" [disabled]="!vision() || (view()?.scale() ?? 1) <= 1" (click)="zoomOut()">
+          <button type="button" class="fm__btn" aria-label="Reduzir" [disabled]="zoom().out" (click)="zoomOut()">
             <mat-icon aria-hidden="true">remove</mat-icon>
           </button>
-          <button type="button" class="fm__btn" aria-label="Ampliar" [disabled]="!vision() || (view()?.atMax() ?? false)" (click)="zoomIn()">
+          <button type="button" class="fm__btn" aria-label="Ampliar" [disabled]="zoom().in" (click)="zoomIn()">
             <mat-icon aria-hidden="true">add</mat-icon>
           </button>
-          <button type="button" class="fm__btn" [class.fm__btn--fit]="framed()" [attr.aria-label]="framed() ? 'Ajustar ao que você já viu' : 'Ajustar à tela'" [disabled]="!vision() || !view()?.canFit()" (click)="fit()">
+          <button type="button" class="fm__btn" [class.fm__btn--fit]="zoom().word" [attr.aria-label]="zoom().label" [disabled]="zoom().fit" (click)="fit()">
             <mat-icon aria-hidden="true">fit_screen</mat-icon>
-            @if (framed()) {
-              <span>Ajustar</span>
-            }
+            <span>{{ zoom().word }}</span>
           </button>
           @if (fullscreen.available) {
             <button type="button" class="fm__btn" [attr.aria-label]="fullscreen.active() ? 'Sair da tela cheia' : 'Tela cheia'" [attr.aria-pressed]="fullscreen.active()" (click)="fullscreen.toggle()">

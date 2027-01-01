@@ -8,7 +8,6 @@
     [class.mv--grid]="squares() > 0"
     [class.mv--faded]="faded()"
     [class.mv--compact]="size().width > 0 && size().width < 520"
-    [class.mv--window]="!!windowed()"
     [style.aspect-ratio]="windowed() ? null : aspect()"
     [attr.role]="interactive() ? 'group' : 'img'"
     [attr.aria-label]="(interactive() ? 'Mapa ' : 'Prévia do mapa ') + mapName()"
@@ -30,14 +29,14 @@
       [class.mv__stage--grid]="squares() > 0"
       [style.transform]="transformCss()"
       [style.--s]="transform().scale"
-      [style.--cols]="cols()"
+      [style.--cols]="shown.framed()?.cols ?? (squares() || null)"
     >
       <div
         class="mv__board"
-        [style.left.%]="board()?.left"
-        [style.top.%]="board()?.top"
-        [style.width.%]="board()?.width"
-        [style.height.%]="board()?.height"
+        [style.left.%]="shown.board()?.left"
+        [style.top.%]="shown.board()?.top"
+        [style.width.%]="shown.board()?.width"
+        [style.height.%]="shown.board()?.height"
       >
       @if (image().url) {
         <img
@@ -122,7 +121,7 @@
         type="button"
         class="mv__btn mv__btn--in"
         aria-label="Ampliar"
-        [disabled]="atMax()"
+        [disabled]="shown.atMax()"
         (click)="zoomIn()"
       >
         <mat-icon aria-hidden="true">add</mat-icon>
