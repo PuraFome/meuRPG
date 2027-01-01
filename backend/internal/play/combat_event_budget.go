@@ -36,7 +36,7 @@ var undoHelpers = []struct {
 	{"turn", func(ev *actionEvent) bool { // the rows it puts back are of no use without it
 		had := ev.Turn != nil
 		if had {
-			ev.Turn, ev.Restore = nil, nil
+			ev.Turn, ev.Restore, ev.Removed = nil, nil, ""
 		}
 		return had
 	}},

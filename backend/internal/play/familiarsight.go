@@ -458,6 +458,9 @@ func (s *Service) endCombatSights(ctx context.Context, c *combatTx, cs []playdb.
 			return err
 		}
 		c.told = append(c.told, after)
+		if c.ending != nil { // the undo of the removal looks through it again
+			c.ending.back.Sights = append(c.ending.back.Sights, actionEvent{OwnerCharacter: who.CharacterID, Creature: sight.GetCreatureId(), SightConds: sight.GetConditionsGiven()})
+		}
 	}
 	return nil
 }

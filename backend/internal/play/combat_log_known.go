@@ -2,6 +2,7 @@ package play
 
 import (
 	"context"
+	"slices"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -63,7 +64,12 @@ func withLeft(cs []playdb.Combatant, kind string, payload []byte) []playdb.Comba
 		ev.Gone = []leaver{{ID: ev.Actor, Label: ev.Left, Kind: kindPlayer, UserID: ev.LeftUser, CharacterID: ev.LeftCharacter}}
 	}
 	for _, l := range ev.Gone {
-		cs = append(cs, playdb.Combatant{ID: l.ID, Label: l.Label, Kind: l.Kind, CharacterID: l.CharacterID, UserID: l.UserID, Hidden: l.Hidden, CreatureID: l.CreatureID, MonsterKey: l.MonsterKey, SummonAttack: l.SummonAttack, ActsOnOwnerBonus: l.ActsOnOwnerBonus})
+		row := playdb.Combatant{ID: l.ID, Label: l.Label, Kind: l.Kind, CharacterID: l.CharacterID, UserID: l.UserID, Hidden: l.Hidden, CreatureID: l.CreatureID, MonsterKey: l.MonsterKey, SummonAttack: l.SummonAttack, ActsOnOwnerBonus: l.ActsOnOwnerBonus}
+		if at := slices.IndexFunc(cs, func(o playdb.Combatant) bool { return o.ID == l.ID }); at < 0 {
+			cs = append(cs, row)
+		} else if cs[at].EncounterID == "" { // an earlier removal's, undone since: a row of the fight says it itself
+			cs[at] = row
+		}
 	}
 	return cs
 }

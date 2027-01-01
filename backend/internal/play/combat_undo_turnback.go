@@ -42,7 +42,7 @@ func turnEnd(kind string) bool { return kind == eventTurnEnded || kind == eventT
 // turnFirst gives the turn back before the undo of a kind other than an end of turn, when its change passed it.
 func turnFirst(kind string, undo func(*undoer, context.Context, actionEvent) error) func(*undoer, context.Context, actionEvent) error {
 	return func(u *undoer, ctx context.Context, ev actionEvent) error {
-		if ev.Turn != nil && !turnEnd(kind) {
+		if ev.Turn != nil && !turnEnd(kind) && kind != eventCombatantRemoved {
 			if err := u.turnBack(ctx, ev); err != nil {
 				return err
 			}
