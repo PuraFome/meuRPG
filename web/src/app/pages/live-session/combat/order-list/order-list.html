@@ -6,7 +6,7 @@
     </button>
     <ol class="strip__list">
       @for (c of flat(); track c.id) {
-        <li>
+        <li [class.mo-turn]="current(c) || inTurn(c)">
           <button type="button" class="strip__token" [attr.aria-label]="headName(c)" (click)="openFromStrip(c.id)">
             <app-combatant-token
               [initial]="initial(c)"
@@ -61,7 +61,7 @@
     <ol class="order__list">
       @for (item of items(); track key(item)) {
         @if (item.kind === 'group') {
-          <li>
+          <li [class.mo-turn]="item.onTurn">
             <app-order-group
               class="bleed"
               [total]="item.total"
@@ -95,10 +95,10 @@
     <ng-container *ngTemplateOutlet="withCommanded(encounter(), c).length > 1 ? pairTpl : rowTpl; context: { $implicit: c, inGroup }" />
   </ng-template>
   <ng-template #pairTpl let-c let-inGroup="inGroup">
-    <li><app-order-pair [members]="withCommanded(encounter(), c)" [row]="rowTpl" [turn]="current(c)" [grouped]="inGroup" /></li>
+    <li [class.mo-turn]="!inGroup && current(c)"><app-order-pair [members]="withCommanded(encounter(), c)" [row]="rowTpl" [turn]="current(c)" [grouped]="inGroup" /></li>
   </ng-template>
-  <ng-template #rowTpl let-c let-inGroup="inGroup" let-under="under">
-    <li [class.row--under]="under" class="row" [class.row--open]="isOpen(c)" [class.row--effects]="shield(c) !== 0 || aid(c) > 0" [class.row--turn]="current(c)" [class.row--dying]="dying(c)" [class.row--fallen]="down(c)" [class.on-danger]="dying(c)" [attr.data-combatant]="c.id">
+  <ng-template #rowTpl let-c let-inGroup="inGroup" let-under="under" let-paired="grouped">
+    <li [class.mo-turn]="!inGroup && paired === undefined && current(c)" [class.row--under]="under" class="row" [class.row--open]="isOpen(c)" [class.row--effects]="shield(c) !== 0 || aid(c) > 0" [class.row--turn]="current(c)" [class.row--dying]="dying(c)" [class.row--fallen]="down(c)" [class.on-danger]="dying(c)" [attr.data-combatant]="c.id">
       <button
         type="button"
         class="row__head"

@@ -11,7 +11,8 @@
   box-sizing: border-box;
   max-height: inherit;
   padding: 0;
-  overflow: hidden;
+  // Clipped, not scrolled: the held row of the turn sticks to the list, or to the page where the page scrolls.
+  overflow: clip;
 }
 
 .order__head {
@@ -99,7 +100,13 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  overflow-anchor: none;
   padding: 4px 4px 12px;
+
+  // Below the laptop's layout the list is as tall as its rows and the page scrolls.
+  @media (max-width: 1023.98px) {
+    overflow-y: visible;
+  }
 }
 
 .order__list,
@@ -154,6 +161,36 @@
   display: block;
   padding: 0 8px 8px;
   cursor: pointer;
+}
+
+// The row of the turn held at the edge of the list it would leave by: part of the list, with no shadow and a line on its
+// side, closed to its head (a shared turn to the box's first line). The same row, not a copy (`turn-row.ts`).
+li.mo-turn:not(.row) {
+  display: flow-root;
+}
+
+.mo-held {
+  position: sticky;
+  z-index: 2;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: 3px;
+    background: var(--mr-accent);
+  }
+
+  &:not(.row--turn) {
+    background: var(--mr-surface);
+  }
+
+  .row__open,
+  .row--under,
+  .rows {
+    display: none;
+  }
 }
 
 // Three failed death saves: the master is asked to confirm (E6-30).

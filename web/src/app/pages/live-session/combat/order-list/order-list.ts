@@ -78,7 +78,8 @@ import { OrderLegend } from './order-legend';
 import { RowCover } from './row-cover';
 import { isDown, isDying, closedLine, rowFacts, sumShield } from './row-words';
 import { conditionsSaid, headName, rowTags } from './head-words';
-import { rowsBelow } from './rows-below';
+import { pageDown, rowsBelow } from './rows-below';
+import { TurnRow } from './turn-row';
 import { ShieldWatch } from './shield-watch';
 import { DeathRow } from '../death-saves/death-marks';
 import { OrderGroup } from '../joint-turn/order-group';
@@ -262,22 +263,12 @@ export class OrderList {
         }
       });
     });
-    // The "Mais N abaixo" cue follows the rows and the room: a list that changes or a window that resizes.
-    effect(() => {
-      this.items();
-      this.folded();
-      queueMicrotask(() => this.measure());
-    });
-    const observer =
-      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this.measure());
-    effect(() => {
-      const el = this.scroller()?.nativeElement;
-      observer?.disconnect();
-      if (el) {
-        observer?.observe(el);
-      }
-    });
-    inject(DestroyRef).onDestroy(() => observer?.disconnect());
+    // The row of the turn, and the "Mais N abaixo" cue that follows the rows and the room.
+    new TurnRow(
+      this.encounter,
+      () => [this.items(), this.folded(), this.openIds()],
+      () => this.measure(),
+    );
     // Opening the confirmation puts the focus on the safe button.
     effect(() => this.back()?.nativeElement.focus({ focusVisible: true } as FocusOptions));
   }
@@ -358,8 +349,7 @@ export class OrderList {
   }
 
   protected scrollDown(): void {
-    const el = this.scroller()?.nativeElement;
-    el?.scrollTo({ top: el.scrollTop + el.clientHeight, behavior: 'smooth' });
+    pageDown(this.scroller()?.nativeElement);
   }
 
   protected initial(c: Combatant): string {
