@@ -46,7 +46,8 @@ export class DamageCalls {
   readonly tried = signal<PendingDamage | null>(null);
   /** The reminders after a hit on those who concentrate (RN-22): the save DC, one for each. */
   readonly reminders = new Reminders();
-  /** The closing line that takes the focus: it is read there, so it is not announced besides. */
+  /** The closing line that takes the focus: it is read there, so it is not announced besides.
+   * Cleared when the focus is elsewhere, so that the live region says it. */
   readonly focusedLine = signal('');
   /** What became of the damages settled here or applied by the roll. */
   readonly done = signal<ReadonlyMap<string, Done>>(new Map());
@@ -157,7 +158,7 @@ export class DamageCalls {
       const line = settledLine(applied, card.members[0].p.healing);
       this.focusedLine.set(line);
       this.h.settled.set(line);
-      this.focus('.settled');
+      this.focus('.settled', () => this.focusedLine.set(''));
     }
   }
 
@@ -241,9 +242,18 @@ export class DamageCalls {
     }
   }
 
-  private focus(selector: string): void {
-    afterNextRender(() => this.h.host.querySelector<HTMLElement>(selector)?.focus(), {
-      injector: this.injector,
-    });
+  /** Moves the focus only when nobody else has it (a question that just opened keeps its own). */
+  private focus(selector: string, elsewhere?: () => void): void {
+    afterNextRender(
+      () => {
+        const at = document.activeElement;
+        if (at && at !== document.body && !this.h.host.contains(at)) {
+          elsewhere?.();
+        } else {
+          this.h.host.querySelector<HTMLElement>(selector)?.focus();
+        }
+      },
+      { injector: this.injector },
+    );
   }
 }
