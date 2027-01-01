@@ -618,7 +618,8 @@
   "also_stopped": [
     {
       "pending": "x",
-      "prev_status": "x"
+      "prev_status": "x",
+      "ac": 1
     }
   ],
   "attacks_before": 1,
