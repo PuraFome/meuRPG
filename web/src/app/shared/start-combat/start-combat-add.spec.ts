@@ -4,6 +4,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
 
 import { DiceMode, DicePreference } from '../../../gen/meurpg/campaigns/v1/campaigns_pb';
+import { CombatantSide } from '../../../gen/meurpg/play/v1/combat_pb';
 import { CharacterKind } from '../../../gen/meurpg/characters/v1/characters_pb';
 import { CampaignsService } from '../../core/campaigns/campaigns.service';
 import { TableRulesClient } from '../../core/campaigns/table-rules';
@@ -172,6 +173,30 @@ describe('StartCombatDialog: monsters picked in add mode', () => {
     expect(adds).toHaveLength(1);
     expect(adds[0].specs).toMatchObject([{ characterId: 'npc-1', count: 1 }]);
     expect(monsterCalls).toHaveLength(1);
+  });
+
+  it('sends an ally on the party’s side, shown, unless the master hid it again (#1683)', async () => {
+    const { el, settle, pick, cmp, go } = await setup();
+    cmp.setCount('npc-1', 1);
+    pick().picked.emit(GOBLIN);
+    await settle();
+    const npcRow = () => el.querySelector('app-npc-row')!;
+    const tick = async (name: string) => {
+      el.querySelector<HTMLInputElement>(`app-npc-row input[aria-label="Aliado: ${name}"]`)?.click();
+      await settle();
+    };
+    await tick('Guarda');
+    expect(flat(npcRow().querySelector('.word'))).toBe('À vista no início');
+    expect(flat(npcRow())).toContain('Luta do lado do grupo.');
+    await tick('Guarda');
+    expect(flat(npcRow().querySelector('.word'))).toBe('Escondido no início');
+    await tick('Guarda');
+    await tick('Goblin');
+    el.querySelector<HTMLButtonElement>('[aria-label="Escondido no início: Goblin"]')!.click();
+    await settle();
+    await go();
+    expect(adds[0].specs).toMatchObject([{ side: CombatantSide.PARTY, hidden: false }]);
+    expect(monsterCalls[0]).toMatchObject({ side: CombatantSide.PARTY, hidden: true });
   });
 
   it('a retry after a failure reuses the key of what did not enter', async () => {
