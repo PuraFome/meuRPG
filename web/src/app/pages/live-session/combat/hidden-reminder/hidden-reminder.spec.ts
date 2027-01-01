@@ -183,6 +183,19 @@ describe('HiddenReminder (#1916)', () => {
     expect(notice(f)).toBeNull();
   });
 
+  it('stays kept when a member of the joint turn falls and comes back, also drawn again', async () => {
+    const joint = (group: string[]) => ({ ...fight('Goblin 2'), turnGroupIds: group }) as Encounter;
+    const f = await draw(joint(['g', 'h']));
+    button(f, 'Manter escondido').click();
+    f.detectChanges();
+    f.componentRef.setInput('encounter', joint(['g']));
+    f.detectChanges();
+    expect(notice(f)).toBeNull();
+    f.destroy();
+    expect(notice(await draw(joint(['g'])))).toBeNull();
+    expect(notice(await draw(joint(['g', 'h'])))).toBeNull();
+  });
+
   function headBefore(f: ComponentFixture<HiddenReminder>) {
     const host = f.nativeElement as HTMLElement;
     const result = document.createElement('app-attack-result');

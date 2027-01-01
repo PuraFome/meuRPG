@@ -57,6 +57,51 @@ describe('joint turns (MR-013)', () => {
     });
   });
 
+  describe('orderItems with a defeated member that left the shared turn', () => {
+    const down = combatant({ id: 'c', label: 'Capitão Goblin', initiative: 19, defeated: true });
+    const named = (items: ReturnType<typeof orderItems>) =>
+      items.map((i) =>
+        i.kind === 'group'
+          ? `[${i.members.map((m) => m.label).join('+')}]${i.onTurn ? ' on turn' : ''}`
+          : i.combatant.label,
+      );
+    const running = { turnGroupIds: ['b', 't'], currentCombatantId: 'b' };
+    const elsewhere = { turnGroupIds: ['p'], currentCombatantId: 'p' };
+
+    it('never breaks the box, on turn or off it, for the master and for a player', () => {
+      for (const master of [true, false]) {
+        const seen = master ? down : { ...down, initiative: undefined };
+        const combatants = [brisa, seen, toren, pens];
+        expect(named(orderItems(encounter({ combatants, ...running }), master))).toEqual([
+          '[Brisa+Toren] on turn',
+          'Capitão Goblin',
+          'Pensantus',
+        ]);
+        expect(named(orderItems(encounter({ combatants, ...elsewhere }), master))).toEqual([
+          '[Brisa+Toren]',
+          'Capitão Goblin',
+          'Pensantus',
+        ]);
+      }
+    });
+
+    it('keeps its own place when no box forms around it', () => {
+      const alone = encounter({ combatants: [brisa, down, pens], ...elsewhere });
+      expect(named(orderItems(alone, true))).toEqual(['Brisa', 'Capitão Goblin', 'Pensantus']);
+      const first = encounter({ combatants: [down, brisa, toren], ...elsewhere });
+      expect(named(orderItems(first, true))).toEqual(['Capitão Goblin', '[Brisa+Toren]']);
+    });
+
+    it('stays in the box while the server still names it in the turn', () => {
+      const e = encounter({
+        combatants: [brisa, down, toren],
+        turnGroupIds: ['b', 'c'],
+        currentCombatantId: 'c',
+      });
+      expect(named(orderItems(e, true))).toEqual(['[Brisa+Capitão Goblin] on turn', 'Toren']);
+    });
+  });
+
   describe('the turn that is running', () => {
     it('is null for a turn of one', () => {
       expect(
