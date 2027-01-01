@@ -4,7 +4,11 @@ import (
 	"slices"
 	"testing"
 
+	"connectrpc.com/connect"
+
+	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -44,9 +48,10 @@ func wantIDs(t *testing.T, what string, got []string, want ...string) {
 	}
 }
 
-// Every list of targets shows the other side of who acts first, then their own, each in the order of the fight (#2050). An
-// attack of a weapon or of a creature's action leaves the attacker out; a spell attack and a spell list the caster. No database.
-func TestTargetListsPutTheOtherSideFirst(t *testing.T) {
+// The order of a list follows what is being done (#2050): what attacks, asks a save or deals damage shows the other side of who
+// acts first; everything else shows their own side first; each side in the order of the fight. An attack of a weapon or of a
+// creature's action leaves the attacker out; a spell attack and a spell list the caster. No database.
+func TestTargetListsPutTheSideOfWhatIsDoneFirst(t *testing.T) {
 	t.Parallel()
 	cs := sidedFight()
 	p1, g1 := cs[0], cs[1]
@@ -58,79 +63,146 @@ func TestTargetListsPutTheOtherSideFirst(t *testing.T) {
 	wantIDs(t, "a weapon or an action of g1", listedIDs(targetsFor(board, cs, g1, v, 5, weapon)), "p1", "p2", "g2")
 	wantIDs(t, "a spell attack of p1", listedIDs(targetsFor(board, cs, p1, v, 5, targetScope{theatre: true, ownCaster: true})), "g1", "g2", "p1", "p2")
 
-	spell := link.Spell{Key: "spell:x", RangeKind: rules.RangeRanged, RangeFt: 30}
-	wantIDs(t, "a spell of p1", listedIDs(spellTargetList(board, cs, p1, v, spell, true)), "g1", "g2", "p1", "p2")
-	wantIDs(t, "a spell of g1", listedIDs(spellTargetList(board, cs, g1, v, spell, true)), "p1", "p2", "g1", "g2")
-
 	var contest []string
 	for _, tg := range contestTargets(theatre, cs, p1, v, 5) {
 		contest = append(contest, tg.GetCombatantId())
 	}
 	wantIDs(t, "a grapple of p1", contest, "g1", "g2", "p2")
 
+	wantIDs(t, "Lay on Hands of p1", resourceIDs(layOnHandsTargets(board, cs, p1, v, true).GetTargets()), "p1", "p2", "g1", "g2")
+	wantIDs(t, "Bardic Inspiration of p1", resourceIDs(bardicInspirationTargets(board, cs, p1, v, theatre).GetTargets()), "p2", "g1", "g2")
+
 	scene := featureScene{enc: theatre, cs: cs, who: p1, v: v}
-	wantIDs(t, "a feature of p1", resourceIDs(scene.candidates(link.FeatureUse{})), "g1", "g2", "p1", "p2")
-	wantIDs(t, "Lay on Hands of p1", resourceIDs(layOnHandsTargets(board, cs, p1, v, true).GetTargets()), "p1", "g1", "g2", "p2")
-	wantIDs(t, "Bardic Inspiration of p1", resourceIDs(bardicInspirationTargets(board, cs, p1, v, theatre).GetTargets()), "g1", "g2", "p2")
+	wantIDs(t, "a helping feature of p1", resourceIDs(scene.candidates(link.FeatureUse{TargetWho: rules.FeatureWhoAlly})), "p1", "p2", "g1", "g2")
+	wantIDs(t, "a feature against enemies", resourceIDs(scene.candidates(link.FeatureUse{TargetWho: rules.FeatureWhoEnemy})), "g1", "g2", "p1", "p2")
 
 	if want := sidedFight(); !slices.EqualFunc(cs, want, func(a, b playdb.Combatant) bool { return a.ID == b.ID }) {
 		t.Errorf("the lists changed the order of the fight: %v", cs)
 	}
 }
 
-// firstAttackList are the labels of the first attack's targets u reads for the combatant.
-func (a *armed) firstAttackList(t *testing.T, u *user, e *playv1.Encounter, label string) []string {
-	t.Helper()
-	lists := a.mustOptions(t, u, e, label).GetAttackTargets()
-	if len(lists) == 0 {
-		t.Fatalf("%s has no attack list", label)
+// A spell's list follows what the spell states: an attack roll, a saving throw or damage; a heal or none of those.
+func TestSpellTargetListsPutTheSideOfWhatTheSpellDoesFirst(t *testing.T) {
+	t.Parallel()
+	cs := sidedFight()
+	p1, g1 := cs[0], cs[1]
+	v := combatViewer{master: true}
+	for name, c := range map[string]struct {
+		spell link.Spell
+		harms bool
+	}{
+		"attack roll":   {link.Spell{AttackType: "ranged"}, true},
+		"saving throw":  {link.Spell{SaveAbility: "dex"}, true},
+		"damage":        {link.Spell{Damages: []link.Dice{{Count: 1, Sides: 4}}}, true},
+		"heal":          {link.Spell{Heal: &link.Dice{Count: 1, Sides: 8}}, false},
+		"none of those": {link.Spell{}, false},
+	} {
+		c.spell.Key, c.spell.RangeKind, c.spell.RangeFt = "spell:x", rules.RangeRanged, 30
+		party, enemy := []string{"p1", "p2"}, []string{"g1", "g2"}
+		ofP1, ofG1 := slices.Concat(party, enemy), slices.Concat(enemy, party)
+		if c.harms {
+			ofP1, ofG1 = ofG1, ofP1
+		}
+		wantIDs(t, name+" of p1", listedIDs(spellTargetList(grid.Terrain{}, cs, p1, v, c.spell, true)), ofP1...)
+		wantIDs(t, name+" of g1", listedIDs(spellTargetList(grid.Terrain{}, cs, g1, v, c.spell, true)), ofG1...)
 	}
-	var out []string
-	for _, tg := range lists[0].GetTargets() {
-		out = append(out, tg.GetLabel())
-	}
-	return out
 }
 
-// wantBySide is the labels of the order of the fight the list of who must show: the other side, then who's own, without who.
-func (a *armed) wantBySide(t *testing.T, who string) []string {
+// attackAndHealLists are the labels of the first attack's targets and of Cure Wounds' that u reads for the combatant.
+func (a *armed) attackAndHealLists(t *testing.T, u *user, e *playv1.Encounter, label string) (attack, heal []string) {
+	t.Helper()
+	res := a.mustOptions(t, u, e, label)
+	if len(res.GetAttackTargets()) == 0 {
+		t.Fatalf("%s has no attack list", label)
+	}
+	for _, tg := range res.GetAttackTargets()[0].GetTargets() {
+		attack = append(attack, tg.GetLabel())
+	}
+	for _, l := range res.GetSpellTargets() {
+		if l.GetSpellKey() == cureWounds && len(heal) == 0 {
+			for _, tg := range l.GetTargets() {
+				heal = append(heal, tg.GetLabel())
+			}
+		}
+	}
+	return attack, heal
+}
+
+// wantBySide is what the lists of who must show, from the order of the fight: the attack's with the other side first and
+// without who, the heal's with who's own side first and with who.
+func (a *armed) wantBySide(t *testing.T, who string) (attack, heal []string) {
 	t.Helper()
 	e := a.get(t, a.master)
 	side := byLabel(t, e, who).GetSide()
-	var foes, own []string
+	var foes, own, ownAndWho []string
 	for _, c := range e.GetCombatants() {
 		switch {
-		case c.GetLabel() == who:
 		case c.GetSide() != side:
 			foes = append(foes, c.GetLabel())
-		default:
+		case c.GetLabel() != who:
 			own = append(own, c.GetLabel())
+			fallthrough
+		default:
+			ownAndWho = append(ownAndWho, c.GetLabel())
 		}
 	}
-	return append(foes, own...)
+	return slices.Concat(foes, own), slices.Concat(ownAndWho, foes)
 }
 
-// wantListsBySide checks Toren's list, read by his player, and a goblin's, read by the master.
+// wantListsBySide checks the lists of Sálvia, read by her player, and of the enemies' healer, read by the master.
 func (a *armed) wantListsBySide(t *testing.T, e *playv1.Encounter, when string) {
 	t.Helper()
-	toren, goblin := a.firstAttackList(t, a.caio, e, "Toren"), a.firstAttackList(t, a.master, e, "Goblin 1")
-	if !slices.Equal(toren, a.wantBySide(t, "Toren")) || !slices.Equal(goblin, a.wantBySide(t, "Goblin 1")) {
-		t.Errorf("%s: Toren = %v, Goblin 1 = %v; want the other side first, each in the order", when, toren, goblin)
+	for who, u := range map[string]*user{"Sálvia": a.bia, "Curandeiro": a.master} {
+		attack, heal := a.attackAndHealLists(t, u, e, who)
+		wantAttack, wantHeal := a.wantBySide(t, who)
+		if !slices.Equal(attack, wantAttack) {
+			t.Errorf("%s: the attack list of %s = %v, want %v", when, who, attack, wantAttack)
+		}
+		if !slices.Equal(heal, wantHeal) {
+			t.Errorf("%s: the heal list of %s = %v, want %v", when, who, heal, wantHeal)
+		}
 	}
-	if !slices.Equal(toren[:2], []string{"Goblin 1", "Goblin 2"}) {
-		t.Errorf("%s: Toren's first rows = %v, want the goblins", when, toren[:2])
+	if attack, _ := a.attackAndHealLists(t, a.bia, e, "Sálvia"); !slices.Equal(attack[:2], []string{"Curandeiro", "Goblin"}) {
+		t.Errorf("%s: Sálvia's first rows = %v, want the enemies", when, attack[:2])
 	}
 }
 
-// A creature summoned between two rounds does not move an enemy's row (#2050). It needs the database.
-func TestIssue2050_TheTargetListKeepsTheEnemiesRowsAcrossRounds(t *testing.T) {
+// newSummoningHealers is a party whose druid summons and heals, and an enemy cleric who heals.
+func newSummoningHealers(t *testing.T) (*armed, string) {
+	t.Helper()
+	var healer string
+	a := newArmedWith(t, func(a *armed) {
+		scores := &rulesv1.AbilityScores{Strength: 14, Dexterity: 12, Constitution: 14, Intelligence: 10, Wisdom: 16, Charisma: 8}
+		a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:fighter", "race:human", 5, scores, []string{battleaxe}, nil)
+		a.pens = a.ana.caster(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 3, scores, nil, []string{fireBolt},
+			[]string{magicMissileSpell}, []string{magicMissileSpell})
+		a.bri = a.bia.caster(t, a.campaignID, "Sálvia", "class:druid", "race:human", 5, scores, nil, nil, nil,
+			[]string{conjureAnimals, cureWounds})
+		res, err := a.master.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
+			CampaignId: a.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, Name: "Curandeiro",
+			Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
+				BaseScores: scores, RaceKey: "race:human", Classes: []*charactersv1.ClassLevel{{ClassKey: "class:cleric", Level: 3}},
+				PreparedSpellKeys: []string{cureWounds}, WeaponKeys: []string{maceKey},
+			}}},
+		}))
+		if err != nil {
+			t.Fatalf("CreateCharacter(Curandeiro) error = %v", err)
+		}
+		healer = res.Msg.GetCharacter().GetId()
+	})
+	return a, healer
+}
+
+// A creature summoned between two rounds does not move an enemy's row in an attack's list, and a heal's list keeps each
+// side together (#2050). It needs the database.
+func TestIssue2050_TheTargetListsKeepTheSidesTogetherAcrossRounds(t *testing.T) {
 	t.Parallel()
-	a := newSummoners(t)
+	a, healer := newSummoningHealers(t)
 	e := a.start(t, plan{
-		npcs:     []*playv1.Participant{{CharacterId: a.goblin.GetId(), Count: 2}},
+		npcs:     []*playv1.Participant{{CharacterId: healer}, {CharacterId: a.goblin.GetId()}},
 		npcRolls: []int{2, 1},
 		players:  map[string]int32{"Pensantus": 20, "Sálvia": 15, "Toren": 12},
-		reveal:   []string{"Goblin 1", "Goblin 2"},
+		reveal:   []string{"Curandeiro", "Goblin"},
 		theatre:  true,
 	})
 	a.wantListsBySide(t, e, "round 1")
