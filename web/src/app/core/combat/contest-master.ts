@@ -289,7 +289,7 @@ function someNames(names: readonly string[]): string {
 
 /**
  * Whom a creature that notices notices (the server's `beats` decides, never the numbers): the hiders whose Stealth does
- * not beat it, and, apart, those with a total over its passive Perception that it sees all the same, because the master
+ * not beat it, and, apart, those with a total over its passive Perception that it sees all the same, because the hider
  * is in plain sight (the master's mark or the server's own). With no such hider, it notices who does not use Stealth.
  */
 function noticedSentences(e: Encounter, s: SurpriseSuggestion): string {

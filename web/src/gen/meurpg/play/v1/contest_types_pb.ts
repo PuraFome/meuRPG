@@ -2169,7 +2169,7 @@ export enum ContestLogLine {
   STOOD_UP = 17,
 
   /**
-   * The master ended the actor's hiding ("Brisa não está mais escondida"). The master and
+   * The master ended the actor's hiding ("Brisa não está mais em Furtividade"). The master and
    * the actor's player only; never who noticed (RN-10).
    *
    * @generated from enum value: CONTEST_LOG_LINE_HIDE_REVEALED = 18;

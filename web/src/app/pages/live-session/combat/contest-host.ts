@@ -362,6 +362,7 @@ export class ContestHost {
         preference: this.deps.preference(),
         state: this.deps.state(),
         contests: this.contests,
+        master: this.deps.isMaster(),
         ...(attemptId ? { attemptId } : {}),
       }),
       (r) => {

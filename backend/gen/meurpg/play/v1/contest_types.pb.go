@@ -962,7 +962,7 @@ const (
 	ContestLogLine_CONTEST_LOG_LINE_SURPRISE_CLEARED ContestLogLine = 16
 	// The actor stood up from Prone ("Brisa se levantou"). Everyone who sees the actor.
 	ContestLogLine_CONTEST_LOG_LINE_STOOD_UP ContestLogLine = 17
-	// The master ended the actor's hiding ("Brisa não está mais escondida"). The master and
+	// The master ended the actor's hiding ("Brisa não está mais em Furtividade"). The master and
 	// the actor's player only; never who noticed (RN-10).
 	ContestLogLine_CONTEST_LOG_LINE_HIDE_REVEALED ContestLogLine = 18
 )
