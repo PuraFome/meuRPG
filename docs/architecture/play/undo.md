@@ -185,7 +185,7 @@ The same combatants are there: hit points, conditions, effects on them and put b
 Nothing is rolled again, the step before the removal can be undone next, its log line goes, and whoever came back is no longer in `Encounter.left_characters`.
 
 - It is refused (`UNDO_TARGET_CHANGED`, naming who, never a number) when something of who left changed since (hit points, temporary ones too, exhaustion, a creature's own sheet, or what they hold outside the fight, as an effect or the Inspiration die), when a sheet is gone, or when the master corrected one of them; an ended fight refuses it as any undo.
-- A newer step of the session (a spell cast from a sheet, an effect somebody ended) is not a refusal of that kind: it closes the chain, as for any undo, unless it has an undo of its own, which goes back first, as for a player's character that came back with `AddCombatants`.
+- A newer step of the session (a spell cast from a sheet) is not a refusal of that kind: it closes the chain, as for any undo, unless it has an undo of its own, which goes back first, as for a player's character that came back with `AddCombatants`.
 - Only a removal with a copy can be undone (`lateUndoable`): one made in setup, one recorded with no copy and a creature dismissed from its owner's sheet (`creature_dismissed`) close the chain.
 - A removal that let a waiting action or hit go on is not offered: what went on would stay while its question came back (`combatTx.ranHeld`).
 - A hidden combatant's removal, its step and its undo are the master's alone.
