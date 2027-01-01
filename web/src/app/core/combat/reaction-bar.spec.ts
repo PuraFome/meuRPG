@@ -3,7 +3,9 @@ import { create } from '@bufbuild/protobuf';
 import {
   CombatantKind,
   type Encounter,
+  HeldRollKind,
   ReactionKind,
+  ReactionRollKind,
   ReactionWaitSchema,
   type ReactionWindow,
 } from '../../../gen/meurpg/play/v1/combat_pb';
@@ -24,6 +26,7 @@ const combatants = [
   player('elo', 'Elowen'),
   combatant({ id: 'm1', label: 'Mago 1' }),
   combatant({ id: 'hob', label: 'Hobgoblin' }),
+  ...[1, 2, 3, 4, 5].map((n) => combatant({ id: `g${n}`, label: `Goblin ${n}` })),
 ];
 
 const labelOf = (id: string) => combatants.find((c) => c.id === id)!.label;
@@ -34,7 +37,7 @@ const windowOf = (reactorId: string, over: Record<string, unknown> = {}) =>
     kind: ReactionKind.COUNTERSPELL,
     reactorId,
     reactorLabel: labelOf(reactorId),
-    reactorIsPlayer: reactorId !== 'm1' && reactorId !== 'hob',
+    reactorIsPlayer: !['m1', 'hob'].includes(reactorId) && !/^g\d$/.test(reactorId),
     ...over,
   } as never);
 
@@ -49,17 +52,17 @@ const roll = windowOf('sal', {
 });
 
 /** An opportunity offer and the window the server lists for it. */
-function offer(reactorId: string, over: Record<string, unknown> = {}) {
+function offer(reactorId: string, moverId = 'hob') {
   const id = `o-${reactorId}`;
   return {
     offer: {
       id,
       reactorId,
       reactorLabel: labelOf(reactorId),
-      moverId: 'hob',
+      moverId,
       forYou: true,
     } as never,
-    window: windowOf(reactorId, { id, kind: ReactionKind.OPPORTUNITY, ...over }),
+    window: windowOf(reactorId, { id, kind: ReactionKind.OPPORTUNITY }),
   };
 }
 
@@ -90,8 +93,31 @@ describe('who the table waits for', () => {
     expect(band(e)).toBe('Esperando a reação de Toren e Brisa');
   });
 
-  it('asks the master to answer for the late player of an offer', () => {
-    expect(band(table([], [offer('t', { unanswered: true })]))).toBe('Falta responder por Toren');
+  /** A window on the roll of an offer's attack: `reactor` answers the hit of `actor`. */
+  const onRoll = (reactor: string, actor: string) =>
+    windowOf(reactor, {
+      trigger: { actorId: actor, targetId: reactor, rollKind: ReactionRollKind.ATTACK },
+    });
+
+  it("names the reactor alone when a player's rolled offer waits on a window", () => {
+    const e = table([onRoll('hob', 't')], [offer('t')]);
+    expect(band(e)).toBe('Esperando a sua reação: Hobgoblin');
+  });
+
+  it("names the reactor alone when the master's rolled offer waits on a window", () => {
+    const e = table([onRoll('brisa', 'm1')], [offer('m1', 'brisa')]);
+    expect(band(e)).toBe('Esperando a reação de Brisa');
+  });
+
+  it('keeps an offer that waits on its roller own die', () => {
+    const e = table([], [offer('t')]);
+    e.combatants[0] = combatant({
+      id: 't',
+      label: 'Toren',
+      kind: CombatantKind.PLAYER,
+      heldRollOffer: { kind: HeldRollKind.WEAPON_ATTACK, targetId: 'hob' } as never,
+    });
+    expect(band(e)).toBe('Esperando a reação de Toren');
   });
 
   it('joins an offer and a window', () => {
@@ -120,6 +146,29 @@ describe('who the table waits for', () => {
     expect(band(e)).toBe('Falta a reação de Toren e responder por Brisa');
   });
 
+  it('counts in each group the ones of that group left out', () => {
+    const e = table([
+      late('pen'),
+      ...['t', 'nael', 'brisa', 'sal', 'elo'].map((id) => windowOf(id)),
+    ]);
+    expect(band(e)).toBe('Falta a reação de Toren, Nael e mais 3, e responder por Pensantus');
+  });
+
+  it('gives each group its own room', () => {
+    const e = table([late('pen'), ...['nael', 'brisa', 'sal', 'elo'].map((id) => windowOf(id))]);
+    expect(band(e)).toBe('Falta responder por Pensantus e a reação de Nael, Brisa e mais 2');
+  });
+
+  it("cuts the names of the master's creatures too", () => {
+    const goblins = [1, 2, 3, 4, 5].map((n) => windowOf(`g${n}`));
+    expect(band(table(goblins))).toBe(
+      'Esperando a sua reação: Goblin 1, Goblin 2, Goblin 3 e mais 2',
+    );
+    expect(band(table([...goblins, windowOf('brisa')]))).toBe(
+      'Falta a sua reação (Goblin 1, Goblin 2, Goblin 3 e mais 2), e a reação de Brisa',
+    );
+  });
+
   it('says how many more when the names do not fit', () => {
     const ids = ['elo', 'sal', 'brisa', 'nael', 'pen', 't'];
     const e = table(ids.map((id) => windowOf(id)));
@@ -136,7 +185,7 @@ describe('who the table waits for', () => {
       windowOf('sal'),
     ]);
     expect(band(e)).toBe(
-      'Falta o teste do Hobgoblin, responder por Toren e a reação de Pensantus, Nael, Brisa e mais 1',
+      'Falta o teste do Hobgoblin, responder por Toren e a reação de Pensantus e mais 3',
     );
   });
 
@@ -151,6 +200,10 @@ describe('who the table waits for', () => {
   it('holds an action with the same sentence when two are awaited', () => {
     const e = table([windowOf('brisa'), windowOf('pen')]);
     expect(heldReason(e)).toBe('Esperando a reação de Pensantus e Brisa.');
+  });
+
+  it("holds an action with the master's own roll sentence, also alone", () => {
+    expect(heldReason(table([roll]))).toBe('Falta o teste do Hobgoblin.');
   });
 
   it('says the same on the band, on a sheet and on the card of a cast that waits', () => {
