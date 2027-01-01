@@ -1825,7 +1825,7 @@ async function scanConsumableCombatScreens(browser: Browser, colorScheme: 'light
     const dying = p.getByRole('dialog', { name: /^Usar / });
     await dying.getByRole('button', { name: 'Dar a…' }).click();
     await expect(dying.getByRole('radio', { name: /Brisa/ })).toBeChecked();
-    await goblinHits({ m, campaignId }, 1, 'Brisa');
+    await goblinHits({ m, campaignId }, 1, 'Brisa', [19, 18]);
     // The third failure leaves her "Morrendo" for the master, who has not confirmed the death: the combat already refuses her as a receiver.
     const brisaNow = (await getEncounterRPC(m, campaignId)).combatants.find((c) => c.id === brisaSecond)!;
     expect(brisaNow.state, 'Brisa after the damage').toBe('COMBATANT_STATE_DYING');
