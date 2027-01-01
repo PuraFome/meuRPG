@@ -3,32 +3,34 @@ import { MatIconModule } from '@angular/material/icon';
 
 import type { AreaPlacement } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { AreaFlow } from '../../core/combat/area-flow';
-import { notPlacedReason, seenText } from '../../core/combat/area-text';
+import { seenText } from '../../core/combat/area-text';
 
 /**
- * The line over the buttons of the place step of the master's dialog, on a phone alone (a wider screen says it beside the
- * map): why there is nothing to confirm yet, then how many are in the area. A wall has its own line.
+ * The one line over the buttons of the place step of the master's dialog: why there is nothing to confirm yet, then how many
+ * are in the area. A wider screen shows it only for a wall that still lacks something.
  */
 @Component({
   selector: 'app-area-seen-line',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatIconModule],
+  host: { '[class.wide]': '!!flow().wall() && !flow().ready()' },
   template: `
-    @if (flow().step() !== 'list' && !flow().wall()) {
-      <p role="status">
-        <mat-icon aria-hidden="true">{{ flow().placed() ? 'visibility' : 'block' }}</mat-icon>{{ text() }}
-      </p>
-    }
+    <p role="status">
+      <mat-icon aria-hidden="true">{{ flow().ready() ? 'visibility' : 'block' }}</mat-icon>{{ text() }}
+    </p>
   `,
   styles: `
     :host {
       display: none;
     }
 
+    :host(.wide) {
+      display: block;
+    }
+
     @media (max-width: 767.98px) {
       :host {
         display: block;
-        flex: 1 1 100%;
       }
     }
 
@@ -52,10 +54,15 @@ import { notPlacedReason, seenText } from '../../core/combat/area-text';
 export class AreaSeenLine {
   readonly flow = input.required<AreaFlow>();
   readonly placement = input.required<AreaPlacement>();
+  readonly nearFt = input(0);
 
-  protected readonly text = computed(() =>
-    this.flow().placed()
-      ? seenText(this.flow().preview()?.targets.length)
-      : notPlacedReason(this.placement()),
-  );
+  protected readonly text = computed(() => {
+    const flow = this.flow();
+    if (flow.wall() && !flow.ready()) {
+      return flow.placed()
+        ? 'Escolha o lado que queima.'
+        : 'Toque no mapa para marcar onde a muralha fica.';
+    }
+    return seenText(flow.preview(), flow.loading(), this.placement(), this.nearFt());
+  });
 }

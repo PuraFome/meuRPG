@@ -46,7 +46,7 @@
         (dismiss)="close()"
       />
       @if (flow.wall(); as w) {
-        <app-wall-controls part="size" [wall]="w" [dice]="dice()" [disabled]="flow.step() === 'list'" (changed)="flow.setWall($event)" />
+        <app-wall-controls part="size" [wall]="w" [dice]="dice()" [loading]="flow.loading()" [stops]="flow.stops()" [disabled]="flow.step() === 'list'" (changed)="flow.setWall($event)" />
       }
     </div>
     <div class="col">
@@ -121,7 +121,6 @@
     </div>
   } @else {
   <div foot class="foot" [class.foot--pair]="flow.step() !== 'list'">
-    <app-area-seen-line [flow]="flow" [placement]="placement" />
     @if (release) {
       <p class="footnote" role="status" data-testid="release-foot">{{ foot }}</p>
     }
@@ -146,9 +145,7 @@
         </button>
       }
     } @else {
-      @if (flow.wall() && !flow.ready()) {
-        <p class="missing" role="status"><mat-icon aria-hidden="true">block</mat-icon>{{ flow.placed() ? 'Escolha o lado que queima.' : 'Toque no mapa para marcar onde a muralha fica.' }}</p>
-      }
+      <app-area-seen-line class="foot__row" [flow]="flow" [placement]="placement" [nearFt]="nearFt" />
       <button
         matButton="filled"
         type="button"

@@ -114,7 +114,7 @@
             />
           }
           @if (f.wall(); as w) {
-            <app-wall-controls part="size" [wall]="w" [dice]="ar.dice()" (changed)="f.setWall($event)" />
+            <app-wall-controls part="size" [wall]="w" [dice]="ar.dice()" [loading]="f.loading()" [stops]="f.stops()" (changed)="f.setWall($event)" />
           }
           @if (ar.summary(); as sum) {
             <!-- The ring as the server laid it (board 640-04): its squares and who it names in them. -->
@@ -429,13 +429,10 @@
         <p class="wait" role="status"><mat-icon aria-hidden="true">hourglass_empty</mat-icon><span data-testid="release-wait">{{ waitLine }}</span></p>
       }
       @if (f.step() === 'place') {
-        @if (ch.missing()) {
-          <p class="missing" role="status"><mat-icon aria-hidden="true">block</mat-icon>{{ ch.missing() }}</p>
-        } @else if (!f.ready()) {
-          <p class="missing" role="status"><mat-icon aria-hidden="true">block</mat-icon>{{ ar.notReady() }}</p>
-        } @else {
-          <p class="missing" role="status"><mat-icon aria-hidden="true">visibility</mat-icon>{{ ar.seenLine() }}</p>
-        }
+        <!-- One status line: why there is nothing to confirm yet, then (on a phone) how many are in the area. -->
+        <p class="missing" role="status" [class.missing--count]="!ch.missing() && f.ready()">
+          <mat-icon aria-hidden="true">{{ ch.missing() || !f.ready() ? 'block' : 'visibility' }}</mat-icon>{{ ch.missing() || (f.ready() ? ar.seenLine() : ar.notReady()) }}
+        </p>
         <!-- The wall's board has "Cancelar" and "Próximo" side by side; the other areas' buttons stack. -->
         <div class="actions actions--place" [class.actions--stack]="!f.wall()" [class.actions--pair]="!!f.wall()">
           <button

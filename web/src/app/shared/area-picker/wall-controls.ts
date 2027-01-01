@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 
 import type { WallSide } from '../../../gen/meurpg/play/v1/combat_pb';
@@ -18,6 +19,7 @@ import {
   switchShape,
 } from '../../core/combat/spell-wall';
 import { metersText } from '../../core/units';
+import { PHONE_QUERY, mediaQuery } from '../map-view/media-query';
 
 let nextId = 0;
 
@@ -49,12 +51,13 @@ const PAD: readonly (Direction | null)[] = [
  * "Onde fica" of a spell that lays a wall (Wall of Fire): the shape, the direction of a line, the length (or the diameter of a
  * ring) a square at a time and the side that burns. It draws nothing on the map and asks nothing: it reports the wall it
  * would now be (`changed`) and the page sends it to the server. The direction pad is the keyboard's way to what a drag on the
- * map does. `part` splits it around the map on a phone: the shape above it, the rest below.
+ * map does. `part` splits it around the map: the shape above it, the rest below. What the server is doing and what stopped the
+ * wall are said with the shape, and on a phone under the map.
  */
 @Component({
   selector: 'app-wall-controls',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatIconModule],
+  imports: [MatIconModule, NgTemplateOutlet],
   templateUrl: './wall-controls.html',
   styleUrl: './wall-controls.scss',
 })
@@ -71,6 +74,7 @@ export class WallControls {
   readonly changed = output<WallChoice>();
 
   protected readonly id = `wall-controls-${nextId++}`;
+  protected readonly phone = mediaQuery(PHONE_QUERY);
   protected readonly pad = PAD.map((d) => (d ? this.cell(d) : null));
   protected readonly sides = computed(() => sideChoices(this.wall()));
   protected readonly picked = computed(() => sidePicked(this.wall()));

@@ -80,7 +80,9 @@ export class CastArea {
     this.flow?.wall() && this.flow.placed() ? 'Escolha o lado que queima.' : this.notPlaced,
   );
   /** The line over the buttons once the place is picked. */
-  readonly seenLine = computed(() => seenText(this.flow?.preview()?.targets.length));
+  readonly seenLine = computed(() =>
+    seenText(this.flow?.preview(), !!this.flow?.loading(), this.placement, this.nearFt),
+  );
   /** The ring's card under its controls, from the server's preview; not while a newer one is on its way. */
   readonly summary = computed(() =>
     this.flow?.loading()

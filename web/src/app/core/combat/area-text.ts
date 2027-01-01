@@ -167,14 +167,22 @@ export function placedHint(
   );
 }
 
-/** The line over the buttons once the place is picked: how many the reader sees in the area (`undefined`: not answered yet). */
-export function seenText(n: number | undefined): string {
-  if (n === undefined) {
-    return 'Vendo quem está na área…';
+/** The line over the buttons once the place is picked: how many the reader sees in the area, or near it (`nearFt`). With no
+ * answer it says one is on its way (`asking`), else what is to be done. */
+export function seenText(
+  answer: { readonly targets: readonly unknown[] } | null | undefined,
+  asking: boolean,
+  placement: AreaPlacement,
+  nearFt = 0,
+): string {
+  if (!answer) {
+    return asking ? 'Vendo quem está na área…' : notPlacedReason(placement);
   }
+  const n = answer.targets.length;
+  const { where } = nearWords(nearFt) ?? INSIDE_WORDS;
   return n
-    ? `Você vê ${n} ${n === 1 ? 'criatura' : 'criaturas'} na área.`
-    : 'Você não vê ninguém na área.';
+    ? `Você vê ${n} ${n === 1 ? 'criatura' : 'criaturas'} ${where}.`
+    : `Você não vê ninguém ${where}.`;
 }
 
 /** Why "Confirmar local" is not ready: nothing placed yet. */

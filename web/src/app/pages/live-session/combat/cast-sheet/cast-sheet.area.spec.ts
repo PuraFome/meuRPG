@@ -258,8 +258,22 @@ describe('CastSheet: an area spell placed on the map', () => {
     const scrolled = vi.fn();
     const original = Element.prototype.scrollIntoView;
     Element.prototype.scrollIntoView = scrolled;
+    // a phone
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe = () => undefined;
+        disconnect = () => undefined;
+      },
+    );
     onTestFinished(() => {
       Element.prototype.scrollIntoView = original;
+      vi.unstubAllGlobals();
     });
     const t = await open();
     t.previewSpellArea.mockRejectedValue(new ConnectError('no', Code.InvalidArgument));

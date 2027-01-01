@@ -9,14 +9,9 @@
       <mat-icon aria-hidden="true">{{ wall().ring ? 'check' : 'radio_button_unchecked' }}</mat-icon>Anel
     </label>
   </div>
-  <div class="status" role="status">
-    @if (loading()) {
-      <p class="status__line"><mat-icon aria-hidden="true">hourglass_empty</mat-icon>Calculando onde a muralha fica…</p>
-    }
-    @if (stops(); as why) {
-      <p class="status__warn"><mat-icon aria-hidden="true">warning</mat-icon>{{ why }}</p>
-    }
-  </div>
+  @if (!phone()) {
+    <ng-container *ngTemplateOutlet="status" />
+  }
 } @else {
   @if (!wall().ring) {
     <div class="block">
@@ -81,4 +76,19 @@
     }
     <p class="note">{{ sideNote() }}</p>
   </div>
+  @if (phone()) {
+    <ng-container *ngTemplateOutlet="status" />
+  }
 }
+
+<!-- Over the map, so on a phone it goes under it, where a tap moves nothing. -->
+<ng-template #status>
+  <div class="status" role="status">
+    @if (loading()) {
+      <p class="status__line"><mat-icon aria-hidden="true">hourglass_empty</mat-icon>Calculando onde a muralha fica…</p>
+    }
+    @if (stops(); as why) {
+      <p class="status__warn"><mat-icon aria-hidden="true">warning</mat-icon>{{ why }}</p>
+    }
+  </div>
+</ng-template>

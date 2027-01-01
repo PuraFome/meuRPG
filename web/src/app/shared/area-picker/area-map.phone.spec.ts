@@ -12,6 +12,7 @@ import type { AreaPick } from '../../core/combat/area-flow';
 import { combatant } from '../../core/combat/combat-testing';
 import type { Vision } from '../../core/maps/vision';
 import { newWall } from '../../core/combat/spell-wall';
+import { AreaAnnouncer } from './area-announcer';
 import { AreaMap } from './area-map';
 
 /** The width of the map's box on the phone, and the height of its window. */
@@ -292,9 +293,9 @@ describe('AreaMap: the point stays in the window', () => {
     const t = await setup();
     await t.press('Afastar o mapa');
     const opened = scroll(t.scroller());
-    await t.tap(25, 14);
+    await t.tap(24, 14);
     await t.press('Um quadrado para a direita');
-    // column 26 is inside the window
+    // column 25 is inside the window
     expect(scroll(t.scroller())).toEqual(opened);
     await t.tap(40, 14);
     expect(scroll(t.scroller())).toEqual(opened);
@@ -344,6 +345,7 @@ describe('AreaMap: the words follow the finger', () => {
 describe('AreaMap: the count is said once', () => {
   const answered = async (phone: boolean) => {
     const t = await setup({ phone });
+    const said = vi.spyOn(AreaAnnouncer.prototype, 'say');
     if (phone) {
       await t.tap(22, 14);
     } else {
@@ -357,9 +359,7 @@ describe('AreaMap: the count is said once', () => {
       }),
     );
     await t.fixture.whenStable();
-    await new Promise((done) => setTimeout(done, 350));
-    await t.fixture.whenStable();
-    return plain(t.el.querySelector('p[role="status"]')?.textContent);
+    return said.mock.calls.map(([text]) => plain(text)).join(' | ');
   };
 
   it('leaves the count to the line over the buttons on a phone, and says it on a wider screen', async () => {
