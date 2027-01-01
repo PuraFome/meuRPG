@@ -161,7 +161,7 @@ func TestTheLineOfACastersRowIsForWhoReadsIt(t *testing.T) {
 		unused  bool
 	}{
 		"both, the caster's player":  {[]string{"gob", "pen"}, combatViewer{userID: owner}, []string{"gob", "pen"}, true},
-		"both, another player":       {[]string{"gob", "pen"}, combatViewer{userID: "caio"}, []string{"gob"}, false},
+		"both, another player":       {[]string{"gob", "pen"}, combatViewer{userID: "caio"}, []string{"gob"}, true},
 		"caster's alone, its player": {[]string{"pen"}, combatViewer{userID: owner}, []string{"pen"}, true},
 		"caster's alone, another":    {[]string{"pen"}, combatViewer{userID: "caio"}, nil, false},
 		"caster's alone, the master": {[]string{"pen"}, combatViewer{master: true}, []string{"pen"}, true},
