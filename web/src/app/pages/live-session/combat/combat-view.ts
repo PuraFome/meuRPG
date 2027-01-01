@@ -16,7 +16,6 @@ import {
   EncounterStatus,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { adjustFromOrder } from './adjust-npc/adjust-from-order';
-import { turnOf } from '../../../core/combat/turn-options-state';
 import {
   type MineTab,
   actingTab,
@@ -168,7 +167,7 @@ export class CombatView extends CombatViewItemsDirective {
       // Drawing or stowing a shield or a weapon changes the grip of a versatile weapon, which the options carry: the gear is read too.
       void [who.wildShapeBeastKey, this.gearFlow.gear()];
       untracked(
-        () => void this.turn.load(this.api, campaignId, e.id, who.id, e.revision, turnOf(e)),
+        () => void this.turn.load(this.api, campaignId, e.id, who.id, e.revision, this.turnStamp()),
       );
     });
     // Options that could not be read are asked again as soon as the live connection is back (the page bumps `logTick`).
@@ -319,7 +318,14 @@ export class CombatView extends CombatViewItemsDirective {
       void e.revision;
       untracked(
         () =>
-          void this.creatureOptions.load(this.api, campaignId, e.id, ids, e.revision, turnOf(e)),
+          void this.creatureOptions.load(
+            this.api,
+            campaignId,
+            e.id,
+            ids,
+            e.revision,
+            this.turnStamp(),
+          ),
       );
     });
     // When the form ends without the druid asking (the beast fell to 0, the master ended it), the player is told, until they touch it:

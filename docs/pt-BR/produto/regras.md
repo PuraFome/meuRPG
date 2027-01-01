@@ -679,7 +679,7 @@ O mestre vê tudo.
 Um jogador vê um grupo só se ele tem um personagem de jogador.
 Um grupo de NPCs pertence ao mestre: o jogador vê os NPCs pelo nome, sem caixa e sem total, e no turno deles lê "Vez dos Goblins".
 Um membro escondido nunca é nomeado: o turno espera a parte do mestre como "Falta o mestre".
-Um membro derrotado sai do turno conjunto; desfazer o dano devolve a parte dele.
+Um membro derrotado sai do turno conjunto; se deixa de estar derrotado, tem a parte dele de volta.
 
 **Magias e reações.**
 

@@ -12,6 +12,7 @@ import {
   input,
   output,
   signal,
+  linkedSignal,
   DestroyRef,
   untracked,
 } from '@angular/core';
@@ -35,7 +36,7 @@ import { TurnAlert } from '../../../core/combat/turn-alert';
 import { PHONE_QUERY, mediaQuery } from '../../../shared/map-view/media-query';
 import type { PartyMemberInfoVm, VitalsVm } from '../../../core/play/live-session.types';
 import { CreaturesClient } from '../../../core/creatures/creatures-client';
-import { EncounterStatus } from '../../../../gen/meurpg/play/v1/combat_pb';
+import { type Encounter, EncounterStatus } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { isTheatre } from '../../../core/combat/theatre';
 import { CreatureOptionsState } from '../../../core/combat/creature-options-state';
 import { CHARACTER_TAB, type MineTab, mineTabs, ownCreatures } from '../../../core/combat/mine';
@@ -357,10 +358,15 @@ export abstract class CombatViewStateDirective {
   protected readonly setup = computed(() => this.encounter()?.status === EncounterStatus.SETUP);
   protected readonly active = computed(() => this.encounter()?.status === EncounterStatus.ACTIVE);
   protected readonly ended = computed(() => this.encounter()?.status === EncounterStatus.ENDED);
+  /** The turn on screen (`turnOf`), kept while a member of its group stays. */
+  protected readonly turnStamp = linkedSignal<Encounter | null, string>({
+    source: () => this.encounter(),
+    computation: (e, previous) => (e ? turnOf(e, previous?.value) : ''),
+  });
   /** Changes only when the turn passes (or the combat ends): a string, so the effects that read it ignore the combat's other updates. */
   protected readonly turnKey = computed(() => {
     const e = this.encounter();
-    return e && e.status === EncounterStatus.ACTIVE ? `${e.id}:${turnOf(e)}` : '';
+    return e && e.status === EncounterStatus.ACTIVE ? `${e.id}:${this.turnStamp()}` : '';
   });
   /** A refused end of turn of a player who owes a roll says which; `''` leaves the usual words. */
   protected endTurnWords(err: unknown): string {

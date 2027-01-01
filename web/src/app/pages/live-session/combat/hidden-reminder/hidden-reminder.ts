@@ -26,6 +26,8 @@ import { upFirst } from '../../../../core/format/text';
 @Injectable({ providedIn: 'root' })
 export class HiddenKept {
   readonly keys = signal<ReadonlySet<string>>(new Set());
+  /** The turn of the last answer (`turnOf`): a reminder drawn again goes on from it. */
+  turn = '';
 }
 
 const RESULTS = 'app-attack-result, app-cast-result, app-npc-result';
@@ -113,10 +115,13 @@ export class HiddenReminder {
   private readonly attacker = computed(() =>
     this.encounter()?.combatants.find((c) => c.id === this.attackerId()),
   );
-  private readonly key = computed(() => {
-    const e = this.encounter();
-    return `${e?.id}:${e && turnOf(e)}:${this.attackerId()}`;
+  private readonly turn = linkedSignal<Encounter | null | undefined, string>({
+    source: () => this.encounter(),
+    computation: (e, previous) => (e ? turnOf(e, previous?.value || this.kept.turn) : ''),
   });
+  private readonly key = computed(
+    () => `${this.encounter()?.id}:${this.turn()}:${this.attackerId()}`,
+  );
   /** The live region is in the page one render before its text, so that the text is announced. */
   private readonly rendered = signal(false);
   protected readonly show = computed(
@@ -156,6 +161,7 @@ export class HiddenReminder {
   }
 
   protected keep(): void {
+    this.kept.turn = this.turn();
     this.kept.keys.update((k) => new Set(k).add(this.key()));
   }
 

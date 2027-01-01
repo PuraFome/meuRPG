@@ -129,7 +129,9 @@ export type OrderItem =
  * two or more adjacent combatants with the same total is a box. A player has
  * only the totals of the players, so a box is a run of players with the same
  * total (an NPC-only group never shows a box: RN-20), plus the NPCs the
- * server names in the group on turn when it holds a player's character.
+ * server names in the group on turn when it holds a player's character. A
+ * defeated one that has left the turn that is running is in no box and breaks
+ * none: it comes right after the box its neighbours form around it.
  */
 export function orderItems(e: Encounter, master: boolean): OrderItem[] {
   const list = orderWithoutCommanded(e);
@@ -139,6 +141,8 @@ export function orderItems(e: Encounter, master: boolean): OrderItem[] {
   const inTurnGroup = new Set(onTurnHoldsPlayer ? onTurn.map((c) => c.id) : []);
   const out: OrderItem[] = [];
   let run: Combatant[] = [];
+  let down: Combatant[] = [];
+  const single = (combatant: Combatant) => ({ kind: 'single' as const, combatant });
   const flush = () => {
     if (run.length > 1) {
       const total = run.find((c) => c.initiative !== undefined)?.initiative ?? 0;
@@ -149,11 +153,21 @@ export function orderItems(e: Encounter, master: boolean): OrderItem[] {
         onTurn: onTurn.length > 1 && run.some((c) => onTurn.some((t) => t.id === c.id)),
       });
     } else {
-      out.push(...run.map((combatant) => ({ kind: 'single' as const, combatant })));
+      out.push(...run.map(single));
     }
+    out.push(...down.map(single));
     run = [];
+    down = [];
   };
   for (const c of list) {
+    if (c.defeated && !onTurn.some((t) => t.id === c.id)) {
+      if (run.length > 0) {
+        down.push(c);
+      } else {
+        out.push(single(c));
+      }
+      continue;
+    }
     const joins = run.length > 0 && sameGroup(run[0], c, master, inTurnGroup);
     if (!joins) {
       flush();
