@@ -30,7 +30,13 @@ function setup(rows = [...goblins, ogre]) {
       .click();
     fixture.detectChanges();
   };
-  return { el, sent, click, at };
+  const tap = (name: string, detail: number) => {
+    Array.from(el.querySelectorAll('button'))
+      .find((b) => (b.getAttribute('aria-label') ?? flat(b)) === name)!
+      .dispatchEvent(new MouseEvent('click', { detail, bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+  };
+  return { el, sent, click, tap, at, fixture };
 }
 
 const shown = goblins.map((g) => hidden(g.id, g.label, g.bestiaryCreatureKey, false));
@@ -58,5 +64,88 @@ describe('The band of hidden creatures', () => {
     expect(sent[1]).toEqual({ id: ['g1', 'g2'], hidden: true });
     at([...shown, ogre], 'g2');
     expect(el.querySelector('.mo-shown')).toBeNull();
+  });
+});
+
+const REVEAL_TWO = 'Revelar os 2 escondidos aos jogadores';
+const HIDE_TWO = 'Esconder de novo Goblin 1 e 2';
+
+describe('The band of hidden creatures, under the hand', () => {
+  it('ignores the second tap of a double tap, on "Revelar" and on "Esconder"', () => {
+    const { sent, tap, at } = setup(goblins);
+    tap(REVEAL_TWO, 1);
+    at(shown);
+    tap(HIDE_TWO, 2);
+    expect(sent).toHaveLength(1);
+    tap(HIDE_TWO, 1);
+    at(goblins);
+    tap(REVEAL_TWO, 2);
+    expect(sent).toHaveLength(2);
+    tap(REVEAL_TWO, 1);
+    expect(sent).toHaveLength(3);
+  });
+
+  it('hides again only who is still in the fight, and names only them', () => {
+    const { el, sent, click, at } = setup();
+    click('Revelar aos jogadores');
+    (document.querySelectorAll('[mat-menu-item]')[1] as HTMLElement).click();
+    at([shown[0], ogre]);
+    expect(flat(el.querySelector('.mo-shown b'))).toBe('Goblin 1 à vista');
+    click('Esconder de novo Goblin 1');
+    expect(sent[1]).toEqual({ id: ['g1'], hidden: true });
+  });
+
+  it('keeps the line while the order is folded to its strip', () => {
+    const { el, click, at, fixture } = setup(goblins);
+    fixture.componentRef.setInput('foldable', true);
+    click(REVEAL_TWO);
+    at(shown);
+    click('Recolher a ordem de iniciativa');
+    click('Abrir a ordem de iniciativa');
+    expect(flat(el.querySelector('.mo-shown b'))).toBe('Goblin 1 e 2 à vista');
+  });
+
+  it('takes no room of its own with nothing to say', () => {
+    const band = (el: HTMLElement) => el.querySelector('app-hidden-band')!.classList;
+    expect(band(setup([goblins[0]]).el).contains('idle')).toBe(true);
+    const two = setup(goblins);
+    expect(band(two.el).contains('idle')).toBe(false);
+    two.click(REVEAL_TWO);
+    two.at(shown);
+    expect(band(two.el).contains('idle')).toBe(false);
+  });
+
+  it('moves the focus to the line that takes the button’s place, and back', async () => {
+    const { el, at, click, fixture } = setup(goblins);
+    const press = async (name: string, next: typeof goblins) => {
+      el.querySelector<HTMLElement>(`[aria-label="${name}"]`)!.focus();
+      click(name);
+      at(next);
+      await fixture.whenStable();
+    };
+    await press(REVEAL_TWO, shown);
+    expect(document.activeElement).toBe(el.querySelector('.mo-shown'));
+    await press(HIDE_TWO, goblins);
+    expect(document.activeElement).toBe(el.querySelector('.mo-band'));
+  });
+
+  it('moves the focus to "Ordem" when nothing takes the button’s place', async () => {
+    const { el, at, click, fixture } = setup(goblins);
+    el.querySelector<HTMLElement>(`[aria-label="${REVEAL_TWO}"]`)!.focus();
+    click(REVEAL_TWO);
+    at([goblins[0]]);
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(el.querySelector('.order__title'));
+  });
+
+  it('says nothing is shown when the reveal is refused', () => {
+    const { el, click, fixture } = setup(goblins);
+    click(REVEAL_TWO);
+    fixture.componentRef.setInput('busy', true);
+    fixture.detectChanges();
+    fixture.componentRef.setInput('busy', false);
+    fixture.detectChanges();
+    expect(el.querySelector('.mo-shown')).toBeNull();
+    expect(el.querySelector('.mo-band')).not.toBeNull();
   });
 });

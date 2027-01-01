@@ -175,6 +175,18 @@ describe('StartCombatDialog: monsters picked in add mode', () => {
     expect(monsterCalls).toHaveLength(1);
   });
 
+  it('ticks "Aliado" when the word is tapped (#1683)', async () => {
+    const { el, settle, cmp } = await setup();
+    cmp.setCount('npc-1', 1);
+    await settle();
+    const word = Array.from(el.querySelectorAll<HTMLElement>('app-npc-row .ally span')).find(
+      (s) => flat(s) === 'Aliado',
+    )!;
+    word.click();
+    await settle();
+    expect(el.querySelector<HTMLInputElement>('app-npc-row .ally input')!.checked).toBe(true);
+  });
+
   it('sends an ally on the party’s side, shown, unless the master hid it again (#1683)', async () => {
     const { el, settle, pick, cmp, go } = await setup();
     cmp.setCount('npc-1', 1);
