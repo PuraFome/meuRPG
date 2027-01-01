@@ -8175,6 +8175,9 @@ message CombatLogEffect {
   // showed a 1 (`source_key` "trait:lucky"); `d20` is the new face.
   repeated Reroll rerolled = 15;
   // DAMAGE: the damage type's Portuguese name and the amount rolled.
+  // SAVED and SAVE_FAILED of a zone's spell that burns: the damage of that save (RN-20). The master and the damaged
+  // character's own player read the amount it takes: as it stands while it waits for the master, then as applied.
+  // Every other player reads it as rolled (halved on a passed save), never changed by what the target resists.
   string damage_type_pt = 10;
   int32 amount = 11;
   // EXHAUSTION: the level now, and the level before.

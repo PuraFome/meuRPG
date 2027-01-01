@@ -90,6 +90,8 @@ sequenceDiagram
 
 `RollDamage` and `ApplyPendingDamage` on a blow waiting for the reaction give `REACTION_PENDING`; the attacker's `EndTurn` gives `PENDING_DAMAGE` (only the master passes, discarding).
 The +5 stays in `combatants.ac_bonus` until the start of the character's next turn (`ResetCombatantTurn`): every attack in the meantime uses the sheet's AC plus the bonus, and the bonus never alters the sheet (RN-04).
+When Shield turns a hit to a miss, the master's line of the attack has the raised armor class, also for another waiting hit the same Shield stopped.
+No player's line has an armor class.
 The opportunity attack is `RollAttack` with `as_reaction`: a melee attack off turn spending the reaction in place of the action.
 The familiar of the Pact of the Chain has none: its `as_reaction` attack is one its warlock gives up ([creatures](creatures.md#what-the-combat-does-with-a-creature)).
 

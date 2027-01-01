@@ -21,6 +21,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
+	"github.com/PuraFome/meuRPG/backend/internal/play/groupverdict"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -863,23 +864,25 @@ func (s *Service) buildGroupCheckView(ctx context.Context, m authz.Membership, c
 		return nil, err
 	}
 	out := s.groupCheckHeader(check, len(members), viewer.master)
-	passed, err := s.addGroupMembers(ctx, out, m.CampaignID, check, members, viewer)
+	passed, missing, err := s.addGroupMembers(ctx, out, m.CampaignID, check, members, viewer)
 	if err != nil {
 		return nil, err
 	}
-	setGroupVerdict(out, check, viewer.master, passed, len(members))
+	setGroupVerdict(out, check, viewer.master, passed, missing, len(members))
 	return out, nil
 }
 
 // addGroupMembers adds to the view the members the viewer may read (all for the master, the
-// viewer's own for a player) and counts the ones who passed, of all the members.
-func (s *Service) addGroupMembers(ctx context.Context, out *playv1.GroupCheckView, campaignID string, check playdb.GroupCheck, members []playdb.GroupCheckMember, viewer groupViewer) (int, error) {
+// viewer's own for a player) and counts the ones who passed and the ones still to answer, of all the members.
+func (s *Service) addGroupMembers(ctx context.Context, out *playv1.GroupCheckView, campaignID string, check playdb.GroupCheck, members []playdb.GroupCheckMember, viewer groupViewer) (passed, missing int, err error) {
 	names := s.groupMemberNames(ctx, campaignID, members)
-	passed := 0
 	for _, mb := range members {
 		roll, err := decodeRoll(mb.Roll)
 		if err != nil {
-			return 0, err
+			return 0, 0, err
+		}
+		if roll == nil {
+			missing++
 		}
 		didPass := roll != nil && check.Dc != nil && int(roll.Total) >= int(*check.Dc)
 		if didPass {
@@ -891,11 +894,11 @@ func (s *Service) addGroupMembers(ctx context.Context, out *playv1.GroupCheckVie
 		}
 		view := groupMemberViewOf(check, mb, roll, names[mb.CharacterID], viewer.master, didPass)
 		if err := s.addLiveParts(ctx, out, campaignID, check, view, isMine); err != nil {
-			return 0, err
+			return 0, 0, err
 		}
 		out.Members = append(out.Members, view)
 	}
-	return passed, nil
+	return passed, missing, nil
 }
 
 // addLiveParts adds what is worked out on each read for a member who has not answered: on another's row, which the master
@@ -1036,15 +1039,16 @@ func (s *Service) groupYourOption(ctx context.Context, campaignID string, check 
 }
 
 // setGroupVerdict sets the group's count and verdict on the view: none when each roll is judged
-// alone; the master always (with a DC); the players only when the check is closed with the DC shown.
-func setGroupVerdict(out *playv1.GroupCheckView, check playdb.GroupCheck, master bool, passed, askedCount int) {
+// alone; the master the count always, the verdict (with a DC) once it is settled; the players only when the check is
+// closed with the DC shown.
+func setGroupVerdict(out *playv1.GroupCheckView, check playdb.GroupCheck, master bool, passed, missing, askedCount int) {
 	switch {
 	case !check.IsGroup:
 		// Each roll is judged alone: no count and no group verdict.
 	case master:
 		out.PassedCount = clamp32(passed, 0, math.MaxInt32)
 		out.Needed = clamp32(combat.GroupCheckNeeded(askedCount), 0, math.MaxInt32)
-		if check.Dc != nil {
+		if check.Dc != nil && (check.Status != "open" || groupverdict.Settled(passed, missing, askedCount)) {
 			out.VerdictKnown, out.GroupPassed = true, combat.GroupCheckPasses(passed, askedCount)
 		}
 	case check.Status != "open" && check.ShowDc && check.Passed != nil:

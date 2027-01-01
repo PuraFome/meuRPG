@@ -1,6 +1,7 @@
 package play
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -299,7 +300,7 @@ func (s *Service) useShield(ctx context.Context, c *combatTx, w playdb.ReactionW
 	return actionEvent{
 		Round: c.enc.Round, Secret: target.Hidden, AttackerHidden: attacker.Hidden, Actor: target.ID, Target: attacker.ID, Pending: p.ID, Key: shield, Slot: slot,
 		Stopped: stopped, AlsoStopped: also, ReactionBefore: target.ReactionUsed, ACBonusBefore: target.AcBonus, PrevStatus: p.Status,
-		Reaction: &reactionEvent{Kind: string(reaction.Shield), Window: w.ID, Used: true, Slot: slot, Stopped: stopped, ByMaster: c.master, Magic: windowTriggerOf(w).Magic},
+		Reaction: &reactionEvent{Kind: string(reaction.Shield), Window: w.ID, Used: true, Slot: slot, Stopped: stopped, ByMaster: c.master, Magic: windowTriggerOf(w).Magic, AC: shieldedClass(target, cmp.Or(windowTriggerOf(w).ACSum, windowTriggerOf(w).AC))},
 	}, vitals, nil
 }
 
@@ -338,6 +339,12 @@ func (s *Service) shieldStops(ctx context.Context, c *combatTx, w playdb.Reactio
 		base = int(*p.AttackArmorClass) - int(target.AcBonus)
 	}
 	return windowTriggerOf(w).Magic || int(conv.OrZero(p.AttackTotal)) < combat.FinalArmorClass(int(target.EffectAcMin), base, combat.ShieldACBonus), nil
+}
+
+// shieldedClass is the armor class Escudo raises a compared one to: the bonus the target had goes, and the floor is
+// applied last.
+func shieldedClass(target playdb.Combatant, compared int32) int32 {
+	return clamp32(combat.FinalArmorClass(int(target.EffectAcMin), int(compared), -int(target.AcBonus), combat.ShieldACBonus), 0, math.MaxInt32)
 }
 
 // passShield lets the hit go on ("Não usar"): the window is answered and, when it was
@@ -453,7 +460,8 @@ func (s *Service) stopOtherHits(ctx context.Context, c *combatTx, answered playd
 			(o.Status != pendingAwaitingReaction && o.Status != pendingAwaitingRoll) {
 			continue
 		}
-		if int(*o.AttackTotal) >= combat.FinalArmorClass(int(target.EffectAcMin), int(*o.AttackArmorClass), -int(target.AcBonus), combat.ShieldACBonus) {
+		ac := shieldedClass(target, *o.AttackArmorClass)
+		if *o.AttackTotal >= ac {
 			continue
 		}
 		if _, err := c.q.SetPendingDamageStatus(ctx, playdb.SetPendingDamageStatusParams{ID: o.ID, Status: pendingDiscarded, ResolvedAt: &c.now}); err != nil {
@@ -462,7 +470,7 @@ func (s *Service) stopOtherHits(ctx context.Context, c *combatTx, answered playd
 		if err := s.endHitEffect(ctx, c, o.ID); err != nil {
 			return nil, err
 		}
-		out = append(out, stoppedHit{Pending: o.ID, PrevStatus: o.Status})
+		out = append(out, stoppedHit{Pending: o.ID, PrevStatus: o.Status, AC: ac})
 	}
 	return out, nil
 }

@@ -13770,6 +13770,9 @@ export type CombatLogEffect = Message<"meurpg.play.v1.CombatLogEffect"> & {
 
   /**
    * DAMAGE: the damage type's Portuguese name and the amount rolled.
+   * SAVED and SAVE_FAILED of a zone's spell that burns: the damage of that save (RN-20). The master and the damaged
+   * character's own player read the amount it takes: as it stands while it waits for the master, then as applied.
+   * Every other player reads it as rolled (halved on a passed save), never changed by what the target resists.
    *
    * @generated from field: string damage_type_pt = 10;
    */

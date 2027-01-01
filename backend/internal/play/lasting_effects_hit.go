@@ -19,7 +19,8 @@ import (
 // the cast used (Dice set, PerSlotDice zeroed, as effectmods.DefAtSlot does for a trigger), and the spell's save DC.
 // For the trigger marked_target the cast also writes a second row of the same group on the TARGET: a mark with
 // no modifier and no condition, as visible to the players as the effect (they read its name and nothing more),
-// whose source is the caster. An effect that also has what a spell does to its targets (conditions, other
+// whose source is the caster. The public mark is on the marked creature alone: the caster's own row is then read by
+// the caster's player and the master. An effect that also has what a spell does to its targets (conditions, other
 // modifiers) leaves that on them as a row of its own, which is then the mark. The pair is found by the
 // group, the key and the source, so it needs no column of its own, ends with the caster's concentration like any
 // row it holds, and the undo of the cast (ev.Lasting.Effects) takes both away. A recast ends the old pair first:
@@ -75,8 +76,13 @@ func (s *Service) putHitRows(
 	if sp.CasterDC > 0 {
 		spec.dc = new(clamp32(sp.CasterDC, 1, 40))
 	}
-	rows, err := s.addEffects(ctx, c, cs, spec)
-	if err != nil || hits.Trigger != rules.HitTriggerMarkedTarget || len(targs) != 1 {
+	marked := hits.Trigger == rules.HitTriggerMarkedTarget && len(targs) == 1
+	own := spec
+	if _, audience := spec.visibilityOf(); marked && audience == audienceAll {
+		own.audience = audienceOwner
+	}
+	rows, err := s.addEffects(ctx, c, cs, own)
+	if err != nil || !marked {
 		return rows, err
 	}
 	if slices.ContainsFunc(onTargets, func(r playdb.CombatantState) bool { return r.CombatantID == targs[0].ID }) {

@@ -27125,6 +27125,9 @@ type CombatLogEffect struct {
 	// showed a 1 (`source_key` "trait:lucky"); `d20` is the new face.
 	Rerolled []*Reroll `protobuf:"bytes,15,rep,name=rerolled,proto3" json:"rerolled,omitempty"`
 	// DAMAGE: the damage type's Portuguese name and the amount rolled.
+	// SAVED and SAVE_FAILED of a zone's spell that burns: the damage of that save (RN-20). The master and the damaged
+	// character's own player read the amount it takes: as it stands while it waits for the master, then as applied.
+	// Every other player reads it as rolled (halved on a passed save), never changed by what the target resists.
 	DamageTypePt string `protobuf:"bytes,10,opt,name=damage_type_pt,json=damageTypePt,proto3" json:"damage_type_pt,omitempty"`
 	Amount       int32  `protobuf:"varint,11,opt,name=amount,proto3" json:"amount,omitempty"`
 	// EXHAUSTION: the level now, and the level before.

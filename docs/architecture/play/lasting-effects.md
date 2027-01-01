@@ -338,6 +338,7 @@ How the hit uses it is in [Attacks and damage](attacks-and-damage.md#a-spells-hi
   `marked_target` also writes a row on the target: no modifier, no condition, the same group, key and source as the caster's row (`markSpec`).
   A target row the effect already has is the mark.
   Nothing but the spell's name (or its `player_label_pt`) is read on it, and it is as visible as the effect is: hidden by the master or an `owner` audience, it is hidden.
+  The public mark is on the marked creature alone: the caster's row is read by the master and the caster's player.
   The pair is found by group, key and source (`carriesMark`), so it needs no column.
   The cast needs exactly one target and not the caster (`checkHitTargets`, `failed_precondition` before anything is spent).
   The mark ends with the concentration.

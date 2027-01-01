@@ -1073,6 +1073,7 @@ func (b *logBuilder) reactionUsed(e playdb.ListEncounterEventsRow, entry *logEnt
 		case ev.Stopped:
 			host.setStatus(ev.Pending, playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_DISCARDED)
 			host.stopped = append(host.stopped, ev.Pending)
+			host.raiseArmorClass(ev.Pending, ev.Reaction.armorClass())
 		}
 	}
 	for _, h := range ev.AlsoStopped {
@@ -1080,6 +1081,7 @@ func (b *logBuilder) reactionUsed(e playdb.ListEncounterEventsRow, entry *logEnt
 			host.hosts = append(host.hosts, e.ID)
 			host.setStatus(h.Pending, playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_DISCARDED)
 			host.stopped = append(host.stopped, h.Pending)
+			host.raiseArmorClass(h.Pending, h.AC)
 		}
 	}
 	return true
@@ -1441,14 +1443,17 @@ func (e *logEntry) fillEffect(c *logViewing, out *playv1.CombatLogEntry) bool {
 	return true
 }
 
-// awaitedDamage fills the line of a damage rolled after it (zoneTriggered): waiting or discarded (nobody can roll one whose creature
-// is dismissed), and the amount an attack's line gives this viewer, nothing else of the damage (RN-10).
+// awaitedDamage fills the line of a damage the master settles after it (zoneTriggered): waiting or discarded (nobody can roll one whose creature
+// is dismissed), the amount applied to who reads the target's hit points, and the amount an attack's line gives this viewer, nothing else of the damage (RN-10).
 func (e *logEntry) awaitedDamage(c *logViewing, le *playv1.CombatLogEffect) {
 	if le != nil {
 		waiting := e.status == playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_ROLL
 		le.AwaitsRoll, le.Discarded = waiting && !c.target.Dismissed, waiting && c.target.Dismissed || e.status == playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_DISCARDED
-		if e.dmg != nil {
+		switch {
+		case e.dmg != nil:
 			le.Amount = e.attackDamage(c, false, &playv1.CombatLogEntry{}).GetAmount() // its other fields are not the line's
+		case e.applied != nil && c.v.readsHitPointsOf(c.target): // a zone's saving throw, once applied; the others read it as rolled (RN-20)
+			le.Amount = e.applied.Amount
 		}
 	}
 }
